@@ -75,4 +75,43 @@ public class PartyDestroyedRowTests
         runner.Answer(null);
         Assert.False(player.KeepsCombatRow24);
     }
+    [Fact]
+    public void With_no_fight_before_it_the_npc_share_window_keeps_the_area_command_line()
+    {
+        // A COMBAT with no monsters goes straight to the NPC share (0x6866 → 0x695E): nothing draws row 24 before the
+        // share's key line, so the area's command line stays under the typed text (DOSBox-X s66, test save E).
+        if (TestRig.PorDir() is not { } dir)
+            return;
+        var content = new PorGameDirectory(dir);
+        using var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = TestRig.Player(runner, () => game!.Memory, typesText: true);
+        game = PorGame.FromSave(content, PorViewArt.Load(content), content.Find("SAVGAMA.DAT")!,
+            new PorPlayer(player, player, player, player), 7);
+        game.Memory.TypesText = true;
+        game.Memory.GameSpeed = 4;
+        var screen = new ExploreScreen(game, player, runner, new TestRig.NoHost());
+        var input = new ActionInput(InputBindings.Defaults());
+        var frame = new IndexedFrame(320, 200);
+
+        screen.Draw(frame, input);
+        var areaRow = frame.Pixels.Skip(Row24 * frame.Width).Take(8 * frame.Width).ToArray();
+        Assert.Contains(areaRow, v => v != 0); // the command line
+
+        var gnoll = new EclCharacter { Name = "GNOLL" };
+        gnoll[0x10C] = 0;
+        gnoll[0x10D] = 1;
+        var trade = player.Trade(null)!;
+        runner.Start(() => VenueScreens.Loot(trade, new AfterCombatOutcome(false, false, true, true, 90, 9), duel: false, [gnoll]));
+        Assert.True(runner.Pending is DelayRequest { Chained: true });
+        screen.Draw(frame, input);
+        Assert.NotNull(player.Window);
+        Assert.Equal(areaRow, frame.Pixels.Skip(Row24 * frame.Width).Take(8 * frame.Width).ToArray());
+
+        for (int guard = 0; runner.Pending is DelayRequest && guard < 2000; guard++)
+            runner.Answer(null);
+        Assert.IsType<KeyRequest>(runner.Pending);
+        screen.Draw(frame, input);
+        Assert.NotEqual(areaRow, frame.Pixels.Skip(Row24 * frame.Width).Take(8 * frame.Width).ToArray());
+    }
 }

@@ -146,10 +146,10 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x16EE3 | W | read whole s52 (Overland.Step) |
 | 0x17054 | W | read whole s52 (AreaLoop.Execute / MenuCommand) |
 | 0x17438 | W | read whole s52; Knock sets no face (Core sets both: original bug, fixed s53/s54), $6DC9 cleared only in modes 1-4 |
-| 0x17CD2 | W | read whole s52 (CampScreens.CastMenu) |
+| 0x17CD2 | W | read whole s52 (CampScreens.CastMenu); s66: the empty list's message over the stale page fixed, seen (s66-lane-A-screens.md) |
 | 0x17FAB | W | read whole s52 (CampRest.RestForPreparation) |
 | 0x18668 | W | read whole s51 / s52 |
-| 0x187ED | W | read whole s52 (CampSpells.Display) |
+| 0x187ED | W | read whole s52 (CampSpells.Display); s66: ends with START 0x3379, fixed, seen (s66-lane-A-screens.md) |
 | 0x18C22 | W | read whole s52 (CampScreens.Magic) |
 | 0x18FB1 | W | read whole s60 lane A, seen in DOSBox-X and the Client (Select / Place extended keys); before: read whole s52 (CampScreens.Order) |
 | 0x19116 | W | read whole s52 (CampScreens.Drop, CampParty.Drop) |
@@ -160,7 +160,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x19AE0 | W | read whole s52 (PartyMenuFlow.Run, PartyMenu.Enabled) |
 | 0x1B8B6 | W | read whole s52 (PartyMenuFlow.Drop) |
 | 0x1C9EC | W | read whole s52 (PartyMenu.TryAdd); the unset first-pick count is recounted (original bug, fixed s53/s54) |
-| 0x1CD66 | W | read whole s52 (PartyMenuFlow.Portrait); Left arrow leaves in DOS, not followed (Client menu keys) |
+| 0x1CD66 | W | read whole s52 (PartyMenuFlow.Portrait); s66: keypad flag 0, Left does not leave (s52 note wrong); colours 0 / 15 / 10 and the portrait-only redraw fixed, seen 0 px (s66-lane-A-screens.md) |
 | 0x1CE5E | W | read whole s60 lane V, seen (editor frames from COMSPR 25 / 153, 0 px) |
 | 0x1CF3D | W | read whole s60 lane V, seen (editor screen 0 px) |
 | 0x1DFF6 | W | read whole s52 (PorRoster.Entries) |

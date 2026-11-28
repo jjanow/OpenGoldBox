@@ -97,7 +97,11 @@ block offset  VM address     content
     party-killed window, then **the camp menu over the dead party** (every Save / View / Magic / Rest / Alter works);
     on its Exit vector 3 runs nothing (0x3EB7 tests DS:49FF first), 0x4172 skips the command read and the area loop
     ends (back to DOS). DOSBox-X s60 (`por_test_saves.py` camp-wipe) and the Client (`AreaLoop.Encamp`) alike; before
-    s60 Core skipped the menu.
+    s60 Core skipped the menu. **No shipped script reaches it** (s66, every block's vector-2 flow followed through
+    GOTO / GOSUB / ON / IF edges with `ecl.py`'s walker): the 29 vector-2 paths hold only COMPARE / IF / SAVE / AND /
+    SUB / MUL / GETTABLE / CMPAND, SPRITEOFF, CALL $2C90 (view redraw) or $C018 (wall re-read), EXIT / RETURN, and one
+    NEWECL 0 (block 8, which 0x3B19 does not follow). No DAMAGE, COMBAT, SPELL, ROB, ADDNPC or PROGRAM, so a dead
+    party at the camp (and its Save) needs a community module; the engine keeps the program's behaviour there.
   - The script init 0x7689 sets $6DD2 = $6DD3 = 0, so rest is never interrupted unless the script sets them.
 - **On load** (script init 0x7689): PC = $9900, the GOSUB stack is cleared, the six compare flags are cleared,
   $6DE1 = 255, $6DD2 = $6DD3 = 0, $49E5 = 0, and after reading the vectors $49E6 = 1 (display bytes too: DS:84E0,
@@ -383,8 +387,9 @@ The two cells are stored straight into the area, not through the VM writer. DOSB
 the same start) holds $6DC0 = 2, $6DC1 = 1 with a wall one square ahead.
 
 The sprite renderer takes a one-based frame slot. The 3D call at 0x7AA8 passes distance + 1. Other view modes
-pass slot 2 at 0x7AB7. The renderer at 0x2E7D6 looks up that slot in the loaded frame table. The Client uses the
-last available frame if the chosen art has fewer frames than the requested slot (s31).
+pass slot 2 at 0x7AB7. The renderer at 0x2E7D6 looks up that slot in the loaded frame table; a slot past the
+block's frames is nil and nothing is drawn (read s60, seen s66: the six DOS two-frame blocks show no sprite at
+distance 2, `s66-lane-V-sprites.md`). Under Amiga art the Client uses the last available frame (s31).
 
 **The encounter draw 0x7A21** (P s39; args: a far pointer to DS:84C8, distance, close-up, sprite; callers SETUPMON
 0x1188, APPROACH 0x158C, ENCMENU 0x2D88 and its approaches 0x3033 / 0x30A7 / 0x31B4 / 0x323B / 0x32A8, all with

@@ -581,8 +581,52 @@ public class CampPlayTests
         Assert.Equal(r.Game.Memory.Party!.Members[0].Name.ToUpperInvariant(), page.Rows[1]);
         Assert.Equal(" ", page.Rows[^1]);
         Assert.Equal(["EXIT"], page.Actions);
+        Assert.False(r.Player.Text.IsEmpty);                   // the camp's opening message is under the page
         Key(r, Keys.Enter);                                    // any key that ends the list leaves
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // the Magic menu
+        Assert.True(r.Player.Text.IsEmpty);                    // START 0x3379 at Display's end (DOSBox-X s66)
+        Assert.False(r.Player.TextBoxFramed);
+        r.Runner.Dispose();
+    }
+
+    [Fact]
+    public void The_no_spells_message_after_the_last_cast_stands_over_the_stale_list()
+    {
+        // DOSBox-X s66: once the last memorised spell is cast the list comes back empty and draws nothing (0x239D6), so
+        // the no-spells message stands over the page the cast left, its menu line on row 24; then START 0x3379.
+        if (Dir() is null)
+            return;
+        var r = Start();
+        var who = r.Game.Memory.Party!.Current!;
+        for (int i = 0; i < 21; i++)
+            who[0x17 + i] = 0;
+        who[0x17] = 1; // one memorised spell (no target question)
+        Press(r, GameAction.Encamp);
+        Key(r, Keys.M);
+        Key(r, Keys.C);
+        var list = Assert.IsType<ListRequest>(r.Runner.Pending);
+        Key(r, Keys.Enter);
+        object? lastUnder = null;
+        int delays = 0;
+        for (int guard = 0; r.Runner.Pending is not ChoiceRequest && r.Runner.Pending is not null && guard < 4000; guard++)
+        {
+            if (r.Runner.Pending is DelayRequest)
+            {
+                lastUnder = r.Player.PageUnder; // one frame at a time: the last delay is the no-spells message's
+                delays++;
+                Thread.Sleep(5);
+                r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                r.Screen.Update(r.Input);
+            }
+            else
+                Key(r, Keys.Enter);
+        }
+        Assert.True(delays > 0);
+        Assert.Equal(0, who[0x17]);                            // the spell is gone
+        Assert.Same(list, lastUnder);                          // the message's pause: the old list still under it
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // the Magic menu
+        Assert.Null(r.Player.PageUnder);
+        Assert.True(r.Player.Text.IsEmpty);
         r.Runner.Dispose();
     }
 

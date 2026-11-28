@@ -309,10 +309,17 @@ quit at once before s64).
      level 1; max := (that + the Con bonus 0x1D8B0) / classes, or 1 when a negative bonus leaves too little; current :=
      max; 0xB1 := 0xB1 / classes. Con bonus: DS:408E[Con] per base class, +1 above 16 and +1 above 17 for class code 2;
    - the page (View 0x21084) runs the stat recalculation START 0x1758 (derived fields in the record).
-7. **Name** (`PartyMsg.CharacterName`, 15 characters, stored upper case; asked again while empty; the Amiga: 14, as
+7. **Name** (`PartyMsg.CharacterName`, 15 characters, stored upper case; asked again while empty; START 0x7A73, so the
+   typed text from the prompt's length + 1, column 17, no cursor glyph: DOSBox-X s66, the Client typed from column 16, fixed;
+   its "_" after the text is its own; the Amiga: 14, as
    typed, por-art-formats.md "Creation's name"), **portrait** (0x1CD66: words key
-   `PartyMsg.PortraitMenu`, head 1..14 and body 1..12 step and wrap, the third word keeps (s52: the loop also leaves on the extended Left
-   arrow, scan 0x4B like K, and then puts back the portrait it had on entry; the Client keeps Left for the lit word); pictures HEAD3/BODY3 blocks
+   `PartyMsg.PortraitMenu`, head 1..14 and body 1..12 step and wrap, the third word keeps (s66: the menu routine runs with the keypad flag 0,
+   so an extended key never comes back and the loop's test on 'K' with extended = 0 is the only way out; s52's note that the extended
+   Left arrow (scan 0x4B) leaves was wrong: DOSBox-X s66, Left and keypad 4 do nothing). The menu's colours are 0 / 15 / 10
+   (0x1CDAF–0x1CDBD: the words white, their capitals and the lit word green), and each pass redraws only the portrait
+   (0x21084's picture part, GAME.OVR 03D0:04F9) over the page the keep question left, drawn before the name was typed: no
+   name on row 1 (DOSBox-X s66; the Client drew the whole page with the name and the menu in the usual colours, fixed
+   `PartyMenuScreen`); pictures HEAD3/BODY3 blocks
    DS:286F[head] / DS:287D[body]), **icon** (0x1D1AC, below), then SaveChar (section 5). The record is freed: the
    character is in the roster, not the party.
 

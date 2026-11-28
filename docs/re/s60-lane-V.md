@@ -35,7 +35,8 @@ whole 320 × 200 screen unless stated), `exec` oracle + test, `read` branch by b
    10, 67, 74, 119 and SPRIT8 113, 116 (frame 1 is an 88 × 88 picture). The Client drew the last frame. Under Amiga
    art the clamp to the last frame stays. An entry outside 1..3 stops the program with an error line and quits; this
    is not modelled, and the encounter draw passes only distance + 1 or 2. Test: `ArtSettingTests`, the two-frame
-   block case. Read only, not seen on screen (no encounter with these sprites at distance 2 was set up).
+   block case. Read only in s60; seen in s66 (all six blocks at distance 2, 1 and 0, DOSBox-X vs the Client 0 px,
+   `s66-lane-V-sprites.md`).
 
 ## Rows
 
@@ -155,9 +156,11 @@ None. The three fixes are differences from the program, not original bugs.
 
 ## Open
 
-- The six two-frame sprites at distance 2 were not seen in DOSBox-X (read only).
-- The introduction, end game, overland view and a mirrored combat icon were not re-compared this session. They rest on
-  the earlier checks: s22, s29, s58 and the s19+ overland checks.
+- The six two-frame sprites at distance 2 were not seen in DOSBox-X (read only). Closed s66, see s66-lane-V-sprites.md.
+- The introduction and end game were not re-compared this session: closed s66, see `s66-lane-V-replay.md` (every
+  Client frame equal to a DOSBox-X frame).
+- A mirrored combat icon: closed s66, see s66-lane-V-sprites.md.
+- The overland view was not re-compared this session. It rests on the earlier checks: s58 and the s19+ overland checks.
 - 49FD / 49FE stay `[?]` on real hardware (reason above).
 
 ## Ledger evidence

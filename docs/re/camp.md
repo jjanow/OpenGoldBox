@@ -418,7 +418,10 @@ scroll (slot 12); a still-hidden scroll adds nothing. The page title is the char
 words (0x23973–0x239BF); with an action (Cast, Memorize, Scribe: 0x27018–0x27026) the prompt 0x27053.
 
 **Cast (0x17CD2)**: DS:6DB5 := nil; the check; then the memorised list (Cast) until nothing is chosen: the text box is
-cleared and the spell cast (0x27C38); an empty list → the no-spells message (0x17CBA). Run under emulation (s64 lane U,
+cleared and the spell cast (0x27C38); an empty list → the no-spells message (0x17CBA); an empty list draws nothing (0x239D6 returns before its window), so
+after the last spell is cast or lost the message stands over the stale list page with row 24 as the cast left it, and
+only then START 0x3379 (DOSBox-X s66: Darkstar's Sleep lost, Brother Sean's last Bless; the Client showed the camp
+screen under it before s66, fixed: `CampScreens.CastMenu` keeps that page under the message). Run under emulation (s64 lane U,
 `por_venuemenu_oracle.py` campCast, Client `VenueMenuProgramTests`): the check with argument 1, the page (kind 1) with its
 position word −1 on every call, the frame and box (START 0x3F10 / 0x4047) before each cast 0x27C38(spell, 0, 1), the
 message through START 0x16EC with row 10 and the pause, START 0x3379 at the end only after a list or a cast. **The cast 0x27C38 outside a fight**:
@@ -548,7 +551,9 @@ out of memory goes to the HeapError handler 0x004A (start-menu.md §1, not porte
 empty entry, flag 0) is built the same way inline (0x187F4–0x18833). One window START 03F1:02E8 (1, 1, 38, 22, colour 15, the title centred on row 1), then
 0x2D669 (overlay stub 03C5:0034) with empty prompt and word, colours 11 / 10 / 15, keypad flag 1, the window
 (1, 4)–(38, 22) (19 rows: the empty entry on row 4, the first name on row 5) and the Exit flag; START 03C5:0043 frees
-the list and START 0x27D9 empties the text window. Client: `CampScreens.Display` (`SpellPageLayout.CentredTitle`),
+the list and START 0x3379 redraws the camp screen (read s66; earlier notes said 0x27D9): the text box emptied, the
+party list and the picture drawn again (DOSBox-X s66: the camp's opening message gone after Exit; the Client kept it
+before s66, fixed: `CampScreens.Display` ends with the camp redraw as Cast does). Client: `CampScreens.Display` (`SpellPageLayout.CentredTitle`),
 test `CampPlayTests.Display_is_the_programs_list_…`.
 
 ## Alter (0x1948A) — P

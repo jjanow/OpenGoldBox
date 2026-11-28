@@ -970,7 +970,8 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     /// alone (body.dax has no block 0; FS-UAE s45, block 26's overland). DOS's lie past START's initialised data (DS
     /// 0–0x442F) and the Turbo Pascal start-up clears nothing, so they hold what memory held when START loaded: 0, 0 in
     /// DOSBox-X (s46, a state taken at the party menu after a plain boot, and the residue probe at the first heal list),
-    /// whose RAM starts cleared; on a real machine whatever was there `[?]`. DOSBox-X s46: a temple and a shop entered
+    /// whose RAM starts cleared; on a real machine whatever was there (an uninitialised read: an original bug, fixed
+    /// by starting at 0, 0 as DOSBox-X and the Amiga do; `original-bugs.md`, s66). DOSBox-X s46: a temple and a shop entered
     /// right after PICTURE with $6DE1 = 5 (head 5 + body 2) show that portrait in the box, also again after the heal list.
     /// </summary>
     public (byte Head, byte Body) VenuePortrait { get; private set; }

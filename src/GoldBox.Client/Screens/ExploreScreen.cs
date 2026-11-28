@@ -1069,7 +1069,7 @@ public sealed class ExploreScreen : IScreen
     /// the camp's Magic menu stays while Memorize types its slot message).
     /// </summary>
     private ChoiceRequest? _keptMenu;
-    /// <summary>Row 24's pixels in the last combat frame drawn (the party-destroyed window keeps them).</summary>
+    /// <summary>Row 24's pixels in the last combat or area frame drawn (the party-destroyed and NPC share windows keep them).</summary>
     private byte[]? _combatRow24;
     private int _keptSelected;
     private bool _keptMenuDrawn;
@@ -1161,8 +1161,9 @@ public sealed class ExploreScreen : IScreen
                 DrawLine(f, font, Commands, _highlight.Start(Commands.Length), 0); // the DAMAGE wipe's pause: row 24 kept (DOSBox-X s22)
             return;
         }
-        // The area screen is up: a later window (a COMBAT with no monsters straight to the share) has no fight row 24.
-        _combatRow24 = null;
+        // The area screen is up: a later window with no fight before it (a COMBAT with no monsters straight to the NPC
+        // share, 0x6866 → 0x695E) keeps the area's row 24 instead, taken at the end of this draw (DOSBox-X s66, save E:
+        // the command line under the typed share text until the key line).
         // Frame cells as on the original screen: outer box, the divider under the view and party list, the divider
         // between view and party list, the view's own box, the box over the command line.
         bool overlandBoxed = OverlandUi.Shown(_game) && OverlandBoxed;
@@ -1303,6 +1304,16 @@ public sealed class ExploreScreen : IScreen
             Chrome.Clear(f, c, r, 1);
             Chrome.Text(f, font, c, r, g.ToString(), Chrome.White);
         }
+        // Row 24 as this area screen leaves it, for a window that comes up with nothing drawing the row first. DOS only:
+        // the Amiga's menu routine blanks row 24 on its ways out (see the kept-menu case above), and its share window
+        // after a COMBAT with no monsters was not seen in FS-UAE, so the Amiga keeps the blank row as before.
+        if (AmigaView.On)
+            _combatRow24 = null;
+        else
+        {
+            _combatRow24 ??= new byte[f.Width * 8];
+            Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
+        }
     }
 
     /// <summary>
@@ -1380,11 +1391,12 @@ public sealed class ExploreScreen : IScreen
             DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.ScriptText, Pens(h), h.MenuColours);
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
         }
-        else if (pending is DelayRequest { BottomLine: null } && _player.Interface == Venue.Shop && keptMenuWasDrawn
+        else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp && keptMenuWasDrawn
             && _keptMenu is { } kept && !AmigaView.On)
         {
             // The temple's entries (D s51): the menu routine leaves row 24 as its question drew it, so the pay question's
-            // line (the answer lit) stays under the "is cured" text and the handlers' messages after it.
+            // line (the answer lit) stays under the "is cured" text and the handlers' messages after it. The camp's
+            // Cast the same (D s66): a combat-only spell's "lose it" line stays under the no-spells message after it.
             Chrome.Clear(f, 0, MenuRow, 40);
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);

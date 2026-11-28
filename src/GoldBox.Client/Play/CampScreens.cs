@@ -701,6 +701,7 @@ public static class CampScreens
         if (!(c.CastCheck?.Invoke() ?? Allowed(c, CampActivity.Cast)))
             return;
         bool drawn = false; // [bp−4]: a list was drawn or a spell cast → START 0x27D9 at the end (0x17D90)
+        ListRequest? stale = null; // the page the last cast stood over (an empty list draws none over it)
         while (c.Party.Current is { } who)
         {
             var (spell, notEmpty) = c.CastPage?.Invoke() ?? SpellPage(c, CampSpells.ListKind.InMemory, Msg.CastAction);
@@ -708,7 +709,20 @@ public static class CampScreens
             if (spell == 0)
             {
                 if (!notEmpty)
-                    Say(c, who, c.Text[Msg.NoSpellsMemorised]);
+                {
+                    // An empty list draws nothing (0x239D6 returns before its window), so after a cast the message
+                    // stands over the page left from that cast, its menu line kept on row 24 (DOSBox-X s66: the last
+                    // spell cast, then the no-spells message over the stale list, then START 0x3379).
+                    c.Trade.ShowPageUnder(stale);
+                    try
+                    {
+                        Say(c, who, c.Text[Msg.NoSpellsMemorised]);
+                    }
+                    finally
+                    {
+                        c.Trade.ShowPageUnder(null);
+                    }
+                }
                 if (drawn)
                     Redrawn(c);
                 return;
@@ -717,7 +731,8 @@ public static class CampScreens
             // spell list and its inside blanked (03F1:0137), the spell is cast (0x27C38) with its messages in the box,
             // then the position word goes back to −1, so the next list draws its page afresh (0x239D6 / 0x270A2 draw
             // the window and title only for a position below 0). Row 24 keeps the list's menu line (DOSBox-X s29).
-            c.Trade.ShowPageUnder(c.LastPage);
+            stale = c.LastPage;
+            c.Trade.ShowPageUnder(stale);
             try
             {
                 if (c.CastSpell is { } cast)
@@ -1218,6 +1233,10 @@ public static class CampScreens
                 AmigaTitlePen = AmigaView.On ? VenueScreens.WindowTitlePen : null,
             },
         });
+        // At its end (read s66) the list is freed (03C5:0043), then START 0x3379 redraws the camp screen as Cast's end does: the text
+        // box emptied, the party list and the picture drawn again (DOSBox-X s66: the camp's opening message gone and
+        // the picture's next frame after Exit).
+        Redrawn(c);
     }
 
     /// <summary>Display's list window (1, 4)–(38, 22): its first row and its rows.</summary>

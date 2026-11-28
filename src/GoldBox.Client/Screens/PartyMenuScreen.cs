@@ -755,9 +755,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 DrawPick(f, p, input);
                 break;
             case SheetRequest s:
-                // The Amiga's portrait menu (hunk 10 +0x374A) draws only the portrait window (hunk 19 +0x14C4) over the
-                // sheet the keep question left, drawn before the name was asked: no name row (FS-UAE s46).
-                DrawSheet(f, s.Character, hideName: s.IsPortraitMenu && AmigaView.On);
+                // The portrait menu draws only the portrait window over the sheet the keep question left, drawn before
+                // the name was asked: no name row. DOS 0x1CD66 → 0x21084's portrait part only (DOSBox-X s66); the Amiga
+                // hunk 10 +0x374A → hunk 19 +0x14C4 (FS-UAE s46).
+                DrawSheet(f, s.Character, hideName: s.IsPortraitMenu);
                 break;
             case CharacterPageRequest cp:
                 // The list routine draws its rows again without the highlight when it returns (DOSBox-X s39: the coin
@@ -785,7 +786,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Line(f, p.Prompt, PromptColour, p.Actions, _word, WordsStart(p.Prompt, true));
                 break;
             case SheetRequest s:
-                Line(f, s.Prompt, PromptColour, s.Actions, _word, amigaPens: s.IsPortraitMenu ? AmigaView.PortraitMenuPens : null);
+                // DOS 0x1CD66 calls the menu routine with colours 0 / 15 / 10 (0x1CDAF–0x1CDBD): the words white, their
+                // capitals and the lit word green (DOSBox-X s66).
+                Line(f, s.Prompt, PromptColour, s.Actions, _word, amigaPens: s.IsPortraitMenu ? AmigaView.PortraitMenuPens : null,
+                    colours: s.IsPortraitMenu && !AmigaView.On ? PortraitMenuColours : null);
                 break;
             case CharacterPageRequest cp:
                 Line(f, cp.Prompt, PromptColour, cp.Entries, _word);
@@ -1045,6 +1049,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
 
     private string? Texts(string key) => Program?.Text("PartyMsg." + key);
 
+    /// <summary>The portrait menu's word colours (0x1CD66: [bp+0x10] 15 for the words, [bp+0x0E] 10 for capitals and the lit word).</summary>
+    internal static readonly (byte Words, byte Lit) PortraitMenuColours = (Chrome.White, Chrome.Green);
+
     private void DrawTextEntry(IndexedFrame f, TextRequest t, ActionInput input)
     {
         string prompt = AmigaView.Case(t.Prompt);   // the requester draws its prompt as it is (FS-UAE s43: creation's name prompt)
@@ -1054,7 +1061,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         else
         {
             Chrome.Text(f, font, 0, MenuRow, Fit(prompt, 40), PromptColour);
-            Chrome.Text(f, font, prompt.Length, MenuRow, Fit(_typed + "_", Math.Max(0, 40 - prompt.Length)), Chrome.White);
+            // START 0x7A73 draws each typed character from the prompt's length + 1 (0x7B0E; DOSBox-X s66: creation's
+            // name from column 17); the "_" after it is the Client's.
+            Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + "_", Math.Max(0, 39 - prompt.Length)), Chrome.White);
         }
         if (input.LastDevice == InputDevice.Keyboard)
             return;

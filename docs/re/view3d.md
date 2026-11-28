@@ -347,7 +347,9 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   lie past START's initialised data (DS 0–0x442F) and nothing writes them at start-up: the Turbo Pascal System init
   (START 0xAF80) clears no data, so they hold what memory held when START loaded. DOSBox-X, whose RAM starts cleared:
   0, 0 (a state at the party menu after a plain boot; the residue probe at the first heal list, por-art-formats.md
-  "Creation's list labels"); a real machine `[?]` (whatever was there). HEAD3 and HEAD4 have a block 0, HEAD2 (the
+  "Creation's list labels"); a real machine whatever was there: an uninitialised read, so the first shop or temple of a session could show any
+  head and body (or none). Fixed as an original bug (s66, `original-bugs.md`): the engine starts at 0, 0, as DOSBox-X
+  and the Amiga. HEAD3 and HEAD4 have a block 0, HEAD2 (the
   slums, DOSBox-X s22's shop) has none. **After a portrait** (DOSBox-X s46, scratch saves: save A with vector 0 =
   `SAVE 5 → $6DE1`, `PICTURE 2`, then the temple or the shop as test saves G / F): the temple and the shop show head 5
   + body 2 in the box, the temple again after the heal list (the probe logged 05 02); the Client pixel-equal but its

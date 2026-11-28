@@ -45,6 +45,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Add with an unset count | The first pick in Add reads a party count that was never set. | The party is counted first. | 0x1C9EC (s53) | `start-menu.md` |
 | No chosen weapon | 0xBF8A calls 0x2250A with no weapon chosen. | The call is skipped. | 0xBF8A (s53) | `combat-menu.md` |
 | Alt-X and a hostile with no map slot | Alt-X zeroes the map's slot count when it meets a hostile with no slot. | That hostile is skipped. | (s51) | `combat-menu.md` |
+| The first venue portrait | The shop and temple box draws the head and body last shown in a close-up (DS:49FD / 49FE). Before the first close-up of a session these bytes were never set: they hold whatever memory held when the game loaded, so the box could show a random head and body, or nothing. | They start at 0, 0, as in DOSBox-X and on the Amiga (head 0 alone where the disk has it). | START 0x3379, 0x79E4 (s60, s66) | `view3d.md` |
 | The AI's spell list | The monster AI can pick a spell that is still pending. | Pending spells are skipped. | (s50) | `spells-effects.md` |
 
 ## Screens and input

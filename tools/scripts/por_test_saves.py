@@ -29,6 +29,11 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
+    sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
+                 D 8: map 16 at 3,4 E, wall sets 9 / 20 / 23), one step on runs SETUPMON S, 2, P (P = PIC 12 on
+                 disk 6, 27 on disk 8), a one-word HMENU, APPROACH, HMENU, APPROACH, HMENU: SPRIT<D> block S at
+                 distance 2, 1, then the close-up. S is 10, 67, 74 or 119 on disk 6, 113 or 116 on disk 8;
+                 sprite-6-4 is a three-frame control (its far frame at distance 2)
 
 The texts written by I are this tool's own. Nothing from the game is stored in this file.
 The folder can stay GOLDBOX_POR_DIR afterwards: the tests that count the release's files read a copy without these.
@@ -75,6 +80,15 @@ NAMED = {
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
 }
 VECTOR = {'camp-wipe': 2}  # the vector that runs the test code (0 unless named here)
+SETUPMON, APPROACH = 0x0C, 0x0D
+WAIT = bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT')
+# disk -> (map, wall-set ids, x, y, facing, close-up PIC) for the sprite-D-S saves: a corridor with two open squares
+# ahead after the step (geo.py ascii), the wall sets the map's own vector loads
+PLACES = {6: (28, (1, 2, 9), 2, 2, 2, 12), 8: (16, (9, 20, 23), 3, 4, 2, 27)}
+for _d, _blocks in ((6, (4, 10, 67, 74, 119)), (8, (113, 116))):
+    for _b in _blocks:
+        NAMED['sprite-%d-%d' % (_d, _b)] = (bytes([SETUPMON]) + imm(_b, 2, PLACES[_d][5]) + WAIT + bytes([APPROACH])
+                                           + WAIT + bytes([APPROACH]) + WAIT)
 
 
 def main(argv):
@@ -86,8 +100,20 @@ def main(argv):
     game = Path(argv[1])
     base = (game / 'SAVGAMA.DAT').read_bytes()
 
-    def save(slot, code, chars=None, vector=0):
+    def cell(d, area, base_addr, addr, value):
+        struct.pack_into('<H', d, area + 2 * (addr - base_addr), value)
+
+    def save(slot, code, chars=None, vector=0, place=None):
         d = bytearray(base)
+        if place:  # docs/re/save-format.md: disk byte, $49C5 map, $4AFA-$4AFF wall sets, $6E12, position
+            disk, (m, walls, x, y, facing, _) = place, PLACES[place]
+            d[0] = disk
+            cell(d, 1, 0x4900, 0x49C5, m)
+            for i, w in enumerate(walls):
+                cell(d, 1, 0x4900, 0x4AFA + i, w)
+                cell(d, 1, 0x4900, 0x4AFD + i, i + 1)
+            cell(d, 2049, 0x6B00, 0x6E12, disk)
+            d[12801:12806] = bytes([x, y, facing, 0, 0])
         vectors = b''.join(b'\x01\x01' + struct.pack('<H', 0x9920 if k == vector else 0x991F) for k in range(5))
         area = vectors + bytes(0x1F - 0x14) + b'\x00' + code + b'\x00'
         d[SCRIPT:SCRIPT + 7680] = area + bytes(7680 - len(area))
@@ -120,7 +146,8 @@ def main(argv):
     save('I', bytes([PRINT]) + text('FIRST TEXT BEFORE THE HALL.') + bytes([PROGRAM]) + imm(0) + bytes([PRINT])
          + text('SECOND.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'))
     for slot, name in named:
-        save(slot, NAMED[name], vector=VECTOR.get(name, 0))
+        place = int(name.split('-')[1]) if name.startswith('sprite-') else None
+        save(slot, NAMED[name], vector=VECTOR.get(name, 0), place=place)
         print(name, 'in slot', slot)
     print('saves B-I written to', game)
     return 0

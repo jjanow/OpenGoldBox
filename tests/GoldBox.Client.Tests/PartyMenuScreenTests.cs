@@ -546,6 +546,43 @@ public class PartyMenuScreenTests
         Assert.Equal("  ", sheet.Character.Name);
     }
 
+    /// <summary>
+    /// DOSBox-X s66: the name is typed by START 0x7A73 from the prompt's length + 1 (column 17); the portrait menu
+    /// (0x1CD66) redraws only the portrait over the page left from before the name, so row 1 has no name, and its line
+    /// takes the colours 15 (words) and 10 (capitals and the lit word).
+    /// </summary>
+    [Fact]
+    public void Creation_types_the_name_after_the_prompt_and_the_portrait_menu_is_the_programs()
+    {
+        if (Dir() is null)
+            return;
+        using var r = Start(31);
+        r.Key(Keys.C);
+        for (int i = 0; i < 5; i++)
+            r.Key(Keys.Down);
+        r.Key(Keys.Enter);
+        r.Key(Keys.Down);
+        r.Key(Keys.Enter);
+        r.Key(Keys.Enter);
+        r.Key(Keys.Enter);
+        r.Key(Keys.Y);
+        var name = Assert.IsType<TextRequest>(r.Runner.Pending);
+        Assert.Equal(16, name.Prompt.Length);     // "CHARACTER NAME: "
+        r.Key(Keys.H);
+        r.Key(Keys.I);
+        var typed = Drawn(r);
+        Assert.Equal([0], Cell(typed, 16, 24));   // the column after the prompt stays blank
+        Assert.Contains((byte)15, Cell(typed, 17, 24));
+        Assert.Contains((byte)15, Cell(typed, 18, 24));
+        r.Key(Keys.Enter);
+        Assert.IsType<SheetRequest>(r.Runner.Pending);
+        var page = Drawn(r);
+        Assert.Equal([0], Cell(page, 1, 1));       // no name on row 1
+        Assert.Equal([0], Cell(page, 2, 1));
+        // "HEAD BODY KEEP", HEAD lit: H E green (lit), B green (capital), O white, K green, E white.
+        Assert.Equal([10, 10, 10, 15, 10, 15], new[] { 0, 1, 5, 6, 10, 11 }.Select(c => Cell(page, c, 24).Max()));
+    }
+
     [Fact]
     public void The_icon_editor_has_the_programs_menus_and_colours()
     {

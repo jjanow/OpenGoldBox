@@ -39,7 +39,8 @@ Two Client differences found on the way, both fixed:
 
 Noted, not a question: a dead party at this camp can Save (the program writes it; a Load of it starts with every member
 dead). It needs a vector 2 with a party-killing DAMAGE, which the shipped scripts would have to contain; not checked
-which, if any, do.
+which, if any, do. **s66: none do** (`ecl-format.md` "Vector roles": no vector-2 path in the 29 blocks holds a
+DAMAGE or any other opcode that can harm the party).
 
 ## 2. The game Save / Load roster-file deletes (0x1FD3E, 0x1F5E8) — decided s61, built (an option, off by default)
 
@@ -118,9 +119,10 @@ lane added:
   speed menu), Alter → Pics (the two toggles and Exit), Rest (the rest-time line at zero and its menu), the
   camp menu, Order (§3), the camp over a dead party (§1): the same text, colours and places (the Client's grey key
   hints aside). Seen for 0x192C8, 0x1948A, 0x243BC, 0x196A0, 0x18FB1.
-- Not done: the drawing rows of the party menu / creation (0x19AE0, 0x1CD66) and the camp's Display / Cast (0x187ED,
-  0x17CD2) were not compared on screen this session (s33–s35 / s38 compared them before the ledger); open if the main
-  session wants a fresh frame compare.
+- Not done here: the drawing rows of the party menu / creation (0x19AE0, 0x1CD66) and the camp's Display / Cast (0x187ED,
+  0x17CD2) were not compared on screen this session (s33–s35 / s38 compared them before the ledger). **Closed s66**:
+  compared again in DOSBox-X, four Client differences fixed (the typed name's column, the portrait menu's colours and
+  name row, Display's exit redraw, the no-spells message over the stale list); see `s66-lane-A-screens.md`.
 
 ## Ledger evidence
 
