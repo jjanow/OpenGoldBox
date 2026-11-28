@@ -1014,6 +1014,28 @@ public class PartyMenuScreenTests
     }
 
     [Fact]
+    public void The_items_trade_pick_on_the_party_menu_blanks_the_menu()
+    {
+        // DOSBox-X s68 (the hall of slot C, View → Items → Trade): 0x2276E's START 0x3379 with DS:49F3 = 0 blanks the
+        // screen inside the frame, then the pick draws the party list only; no menu entries under it.
+        if (Dir() is null)
+            return;
+        using var r = WithTwoFighters();
+        r.Key(Keys.V);
+        r.Key(Keys.I);
+        Assert.IsType<CharacterPageRequest>(r.Runner.Pending);
+        r.Key(Keys.None);
+        r.Key(Keys.T);
+        var pick = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        Assert.True(pick.PartySelect);
+        var fp = Drawn(r);
+        Assert.Contains(Chrome.White, Cell(fp, 1, 4));         // the viewer lit
+        for (int row = 12; row <= 22; row++)
+            for (int col = 1; col < 39; col++)
+                Assert.Single(Cell(fp, col, row));             // nothing under the list
+    }
+
+    [Fact]
     public void Views_items_and_coin_lists_take_the_list_top_to_0_so_create_shows_its_labels()
     {
         // Read s45: View's Items (0x21F32: position 0 on entry, 0x21F5F) and the coin list of Drop (0x2365B) call the

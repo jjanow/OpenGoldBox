@@ -57,6 +57,12 @@ public class StartupProgramTests
         Assert.Equal((0xDB, 0xE8), (B(0x6F68), B(0x6F69)));
         Assert.Equal(6, BackdropRule.Ground(0xDB));
         Assert.Equal(0, B(0x49FF)); // the party-destroyed flag cleared
+        // The wall-set words DS:6AAE + 4k (set) / DS:6AB0 + 4k (slot) of slots 1..3 (0xE926–0xE963): the engine's
+        // start-up cache, which the party menu's Save before Begin writes (PorGame.UnstartedSave, 0x1FE70).
+        int W(int ds) => B(ds) | B(ds + 1) << 8;
+        var cache = new WallSetCache();
+        for (int k = 1; k <= 3; k++)
+            Assert.Equal((cache.Set(k), cache.Slot(k)), ((ushort)W(0x6AAE + 4 * k), (ushort)W(0x6AB0 + 4 * k)));
         var order = root.GetProperty("log").EnumerateArray().Select(e => e[0].GetString()).Where(n => n is "tiles" or "picture" or "icon" or "blockread").ToList();
         Assert.Equal(["tiles", "tiles", "picture", "picture", .. Enumerable.Repeat("icon", 13), "blockread"], order);
     }

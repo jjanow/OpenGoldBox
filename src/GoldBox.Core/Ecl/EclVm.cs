@@ -1430,7 +1430,11 @@ public sealed class EclVm
 
     /// <summary>
     /// LOADPIECES (P, handler 0x19BA): o1 = 127 loads wall set 0 into slot 1 only. Else, if $49E7 and $49E8 are both
-    /// non-zero, o1 goes to slot 1 and o3 to slot 3. Else each slot k gets set o_k (255 empties it).
+    /// non-zero, o1 goes to slot 1 and o3 to slot 3. Else each slot k gets set o_k; 255 marks it empty (only the
+    /// cache words DS:6AAE / 6AB0 + 4k := 0xFFFF; its walls and tiles stay). In the two-flag branch the program hands
+    /// a 255 to the loader 0x2F6FF, which finds no WALLDEF block 255 and stops the game with its load error: an original
+    /// bug, fixed (s68, docs/re/original-bugs.md): a 255 there is the other branch's empty slot. No shipped script
+    /// reaches it (the flags are set only in Valjevo Castle and the graveyard, whose LOADPIECES name no 255).
     /// </summary>
     private void DoLoadPieces()
     {
@@ -1441,8 +1445,6 @@ public sealed class EclVm
             return;
         }
         int[] slots = ReadMem(0x49E7) != 0 && ReadMem(0x49E8) != 0 ? [1, 3] : [1, 2, 3];
-        if (slots.Length == 2)
-            Diag("[?] LOADPIECES with $49E7/$49E8 set: whether 255 empties the slot here is not read");
         foreach (var k in slots)
             WallSet(k, o[k - 1] == 255 ? null : o[k - 1]);
     }

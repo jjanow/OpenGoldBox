@@ -8,7 +8,9 @@ using Microsoft.Xna.Framework.Input;
 
 namespace GoldBox.Client.Tests;
 
-/// <summary>The camp through the explore screen and the action layer, on save A (skipped without GOLDBOX_POR_DIR).</summary>
+/// <summary>The camp through the explore screen and the action layer, on save A (skipped without GOLDBOX_POR_DIR).
+/// In the <see cref="AmigaViewStatic"/> collection: one test sets <see cref="AmigaView.On"/>.</summary>
+[Collection(AmigaViewStatic.Name)]
 public class CampPlayTests
 {
     private static string? Dir()
@@ -627,6 +629,96 @@ public class CampPlayTests
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // the Magic menu
         Assert.Null(r.Player.PageUnder);
         Assert.True(r.Player.Text.IsEmpty);
+        r.Runner.Dispose();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Row_24_under_the_delays_after_a_camp_question_keeps_the_question_on_DOS_and_is_blank_on_the_Amiga(bool amiga)
+    {
+        // DOSBox-X s67: a combat-only spell's lose-it question answered Yes, then the no-spells message: row 24 keeps the
+        // question's line. The Amiga menu routine blanks row 24 on its way out (FS-UAE s44; s68 the temple's cure message
+        // after the pay question over a blank row): under the Amiga pages the row is blank under the delays.
+        if (Dir() is null)
+            return;
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = amiga;
+            var r = Start();
+            var who = r.Game.Memory.Party!.Current!;
+            for (int i = 0; i < 21; i++)
+                who[0x17 + i] = 0;
+            who[0x17] = 21; // Sleep alone: combat-only, so the cast asks whether to lose it
+            Press(r, GameAction.Encamp);
+            Key(r, Keys.M);
+            Key(r, Keys.C);
+            Assert.IsType<ListRequest>(r.Runner.Pending);
+            Key(r, Keys.Enter);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending);    // the lose-it question
+            var f = new IndexedFrame(320, 200);
+            r.Screen.Draw(f, r.Input);
+            Assert.Contains(Row(f, 24), p => p != 0);         // the question's line
+            Key(r, Keys.Y);
+            Assert.IsType<DelayRequest>(r.Runner.Pending);     // the no-spells message's pause
+            var g = new IndexedFrame(320, 200);
+            r.Screen.Draw(g, r.Input);
+            if (amiga)
+                Assert.All(Row(g, 24), p => Assert.Equal(0, p));
+            else
+                Assert.Contains(Row(g, 24), p => p != 0);
+            r.Runner.Dispose();
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    [Fact]
+    public void The_command_lines_cast_keeps_the_lose_it_line_under_the_no_spells_message()
+    {
+        // DOSBox-X s68: the command line's Cast (0x17CD2 with DS:49F3 = 4) of a last combat-only spell answered Yes: the
+        // no-spells message stands over the stale list and row 24 keeps the question's line (as the camp's, s66), not the
+        // list's menu line.
+        if (Dir() is null)
+            return;
+        var r = Start();
+        var party = r.Game.Memory.Party!;
+        var mage = party.Members[4];                           // Darkstar, the magic-user of save A
+        while (!ReferenceEquals(party.Current, mage))
+            Press(r, GameAction.NextMember);
+        for (int i = 0; i < 21; i++)
+            mage[0x17 + i] = 0;
+        mage[0x17] = 21;                                       // Sleep: combat only
+        Press(r, GameAction.Cast);
+        Assert.IsType<ListRequest>(r.Runner.Pending);
+        var f = new IndexedFrame(320, 200);
+        r.Screen.Draw(f, r.Input);
+        var listLine = Row(f, 24);
+        Key(r, Keys.Enter);
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // lose it?
+        r.Screen.Draw(f, r.Input);
+        var question = Row(f, 24);
+        Key(r, Keys.Y);
+        int seen = 0;
+        for (int guard = 0; r.Runner.Pending is DelayRequest && guard < 4000; guard++)
+        {
+            if (r.Player.PageUnder is not null)
+            {
+                r.Screen.Draw(f, r.Input);
+                var line = Row(f, 24);
+                Assert.NotEqual(listLine, line);
+                Assert.Equal(question.AsSpan(0, 8 * 8).ToArray(), line.AsSpan(0, 8 * 8).ToArray()); // the prompt's first columns, row 0 of the glyphs
+                seen++;
+            }
+            Thread.Sleep(5);
+            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            r.Screen.Update(r.Input);
+        }
+        Assert.True(seen > 0);
+        Assert.Equal(0, mage[0x17]);
         r.Runner.Dispose();
     }
 

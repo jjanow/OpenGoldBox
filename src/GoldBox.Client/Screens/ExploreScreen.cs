@@ -98,8 +98,11 @@ public sealed class ExploreScreen : IScreen
             player.ViewDrawn(); // the view replaces the picture, sprite or blank on screen
             Interlocked.Increment(ref _viewRedraws); // and a picture kept on screen (DrawView)
         };
+        player.PositionLineSource = () => StatusLine(game, player.CampingLine);
+        game.Loop.TravelFacingSet += player.PositionLineNow; // the overland arrow's new facing on the line before the step
         game.Loop.ViewDrawn += () =>
         {
+            player.PositionLineNow(); // a turn draws the line after the view (0x17266); A leaves it as it was
             player.ViewDrawn(); // a turn or the area map (0x2EEF4) draws over the picture or blank (DOSBox-X s42)
             Interlocked.Increment(ref _viewRedraws);
         };
@@ -213,6 +216,7 @@ public sealed class ExploreScreen : IScreen
         }
         if (command == AreaCommand.Forward)
             _player.Text.Clear(); // [?] when the original clears the text window is not read; we clear on a step
+        _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
         _runner.Start(() => _game.Loop.Execute(command));
         if (_runner.Fault is { } e)
             Report(e);
@@ -231,6 +235,7 @@ public sealed class ExploreScreen : IScreen
             return;
         _player.Notice = null;
         Took(command == AreaCommand.View ? 'V' : 'C');
+        _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
         _runner.Start(() => _game.Loop.MenuCommand(command));
         if (_runner.Fault is { } e)
             Report(e);
@@ -1071,6 +1076,9 @@ public sealed class ExploreScreen : IScreen
     private ChoiceRequest? _keptMenu;
     /// <summary>Row 24's pixels in the last combat or area frame drawn (the party-destroyed and NPC share windows keep them).</summary>
     private byte[]? _combatRow24;
+    /// <summary><see cref="CombatView.Row24Writes"/> and <see cref="CombatView.Row24Clears"/> when
+    /// <see cref="_combatRow24"/> was last taken from a combat frame.</summary>
+    private (int Writes, int Clears)? _combatRow24Seen;
     private int _keptSelected;
     private bool _keptMenuDrawn;
 
@@ -1098,6 +1106,7 @@ public sealed class ExploreScreen : IScreen
             // The pixels stay; the palette goes back (the combat screen swaps EGA colours 0 and 8, CombatScreen.SwapGrey).
             for (int i = 0; i < _combatRow24.Length; i++)
                 _combatRow24[i] = _combatRow24[i] switch { 0 => 8, 8 => 0, var v => v };
+            _combatRow24Seen = (_player.FightView.Row24Writes, _player.FightView.Row24Clears);
             return;
         }
         // A request the logic thread posted after this frame's Update: take its opening highlight before drawing it (D s39:
@@ -1156,7 +1165,15 @@ public sealed class ExploreScreen : IScreen
             else if (pending is DelayRequest or null && _player.PagePromptStands)
                 DrawKeyLine(f, font, StalePagePrompt, input); // the wipe's message typed over the page prompt (FS-UAE s45)
             else if (_player.KeepsCombatRow24 && _combatRow24 is { } row24 && row24.Length == f.Width * 8)
-                Array.Copy(row24, 0, f.Pixels, MenuRow * 8 * f.Width, row24.Length); // the fight's last row 24 (DOSBox-X s39)
+            {
+                // The fight's last row 24 (DOSBox-X s39). A message whose pause ended the fight's last step (the
+                // teammate-dying line at the round's end, START 0x1693) was cleared after its pause though the last
+                // frame drawn still showed it: the row is blank then (DOSBox-X s68, save D's wipe).
+                if (_combatRow24Seen is var (seenWrites, seenClears) && _player.FightView.Row24Clears != seenClears
+                    && _player.FightView.Row24Writes == seenWrites)
+                    Array.Clear(row24);
+                Array.Copy(row24, 0, f.Pixels, MenuRow * 8 * f.Width, row24.Length);
+            }
             else if (pending is DelayRequest && !_player.WindowAfterFight)
                 DrawLine(f, font, Commands, _highlight.Start(Commands.Length), 0); // the DAMAGE wipe's pause: row 24 kept (DOSBox-X s22)
             return;
@@ -1307,6 +1324,7 @@ public sealed class ExploreScreen : IScreen
         // Row 24 as this area screen leaves it, for a window that comes up with nothing drawing the row first. DOS only:
         // the Amiga's menu routine blanks row 24 on its ways out (see the kept-menu case above), and its share window
         // after a COMBAT with no monsters was not seen in FS-UAE, so the Amiga keeps the blank row as before.
+        _combatRow24Seen = null;
         if (AmigaView.On)
             _combatRow24 = null;
         else
@@ -1392,11 +1410,21 @@ public sealed class ExploreScreen : IScreen
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
         }
         else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp && keptMenuWasDrawn
+            && AmigaView.On)
+        {
+            // The Amiga menu routine blanks row 24 on its way out (FS-UAE s44): the temple's "is cured." after the pay
+            // question stands over a blank row (FS-UAE s68), not the heal list's line under it.
+            Chrome.Clear(f, 0, MenuRow, 40);
+            _keptMenuDrawn = true;
+        }
+        else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp or null
+            && keptMenuWasDrawn
             && _keptMenu is { } kept && !AmigaView.On)
         {
             // The temple's entries (D s51): the menu routine leaves row 24 as its question drew it, so the pay question's
             // line (the answer lit) stays under the "is cured" text and the handlers' messages after it. The camp's
-            // Cast the same (D s66): a combat-only spell's "lose it" line stays under the no-spells message after it.
+            // Cast the same (D s66): a combat-only spell's "lose it" line stays under the no-spells message after it;
+            // the command line's Cast too (Interface null, DS:49F3 = 4; DOSBox-X s68).
             Chrome.Clear(f, 0, MenuRow, 40);
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);
@@ -1516,9 +1544,10 @@ public sealed class ExploreScreen : IScreen
     /// The program drew the position line now (START 0x34AB at a member pick 0x173D9 or a CALL $2C90 redraw 0x3A83):
     /// it shows the party's square again, whatever a script switch or a DAMAGE line left.
     /// </summary>
-    private void PositionLineDrawn()
+    private void PositionLineDrawn(bool now = true)
     {
-        _player.PositionLineErased = false;
+        if (now)
+            _player.PositionLineErased = false; // (ViewRedrawn took the line at the redraw itself)
         _staleLine = null;
         _lineAtCommand = null;
     }
@@ -1532,16 +1561,18 @@ public sealed class ExploreScreen : IScreen
     /// step, so the line keeps the old square until the next command (DOSBox-X s21: walking east off the slums at
     /// 15,4 into script 0 still shows "15,4 E"). Encounters and menus in the new area's entry leave it as well.
     /// </summary>
-    private string ShownStatusLine()
+    internal string ShownStatusLine()
     {
         if (_player.PositionLineDraws != _positionLineDrawsSeen)
         {
             _positionLineDrawsSeen = _player.PositionLineDraws;
-            PositionLineDrawn();
+            PositionLineDrawn(now: false);
         }
         if (_staleLine is null && _lineAtCommand is not null && _game.Vm.CurrentScript != _scriptAtCommand)
             _staleLine = _lineAtCommand;
-        var line = _staleLine ?? StatusLine(_game, _player.CampingLine);
+        // While a command runs, the line as the program last drew it (ClientPlayer.DrawnPositionLine): a script's own
+        // writes to the position or the clock show at the next draw point only (DOSBox-X / FS-UAE s68, block 26).
+        var line = _staleLine ?? (_runner.Busy ? _player.DrawnPositionLine : null) ?? StatusLine(_game, _player.CampingLine);
         if (!_player.PositionLineHeld)
         {
             _heldLine = null;

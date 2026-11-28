@@ -17,6 +17,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Long text hang | The text routine loops forever on a string of 255 or more characters. | The text is drawn. | START 0x77F8 (s48) | `ecl-format.md` |
 | Items page endless loop | With a stale item count (an empty list, a count above 0) the Items page loops forever. | The page is left. | 0x21FB1 (s51) | `camp.md` |
 | Sound suspend hang | Turning sound back on (Ctrl-S) while a sound is inside its auto-stop bracket leaves the timer interrupt chained to itself: the game freezes at the next tick. | No hang. | START 0x8C5B (s64, s65) | `s64-lane-S.md` 3.2 |
+| Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
 
 ## Numbers that wrap or go wrong
 
@@ -46,6 +47,8 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | No chosen weapon | 0xBF8A calls 0x2250A with no weapon chosen. | The call is skipped. | 0xBF8A (s53) | `combat-menu.md` |
 | Alt-X and a hostile with no map slot | Alt-X zeroes the map's slot count when it meets a hostile with no slot. | That hostile is skipped. | (s51) | `combat-menu.md` |
 | The first venue portrait | The shop and temple box draws the head and body last shown in a close-up (DS:49FD / 49FE). Before the first close-up of a session these bytes were never set: they hold whatever memory held when the game loaded, so the box could show a random head and body, or nothing. | They start at 0, 0, as in DOSBox-X and on the Amiga (head 0 alone where the disk has it). | START 0x3379, 0x79E4 (s60, s66) | `view3d.md` |
+| Wilderness arena on an unlisted terrain | A wilderness fight on a square whose terrain code the arena's class switch does not list (a few overland squares) builds its river, trees and features from a stale stack byte, which changes with memory layout and earlier dice. | Those squares count as class 0 (open land with no features of their own). | 0xCE75 (s68) | `combat-map.md` |
+| The vampire's charm gaze range | The charm gaze sights its target with a range word it never sets. It normally holds a leftover that puts no limit on the range, but when the last character the vampire's target search tested is invisible or blinking the leftover is 0 and the gaze cannot land that turn. | No range limit, every turn. | 0x10AD2, handler 84 (s68) | `spells-effects.md` |
 | The AI's spell list | The monster AI can pick a spell that is still pending. | Pending spells are skipped. | (s50) | `spells-effects.md` |
 
 ## Screens and input

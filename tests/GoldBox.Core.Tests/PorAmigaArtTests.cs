@@ -614,6 +614,11 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.EndsWith(":", c.Strings[PorAmigaText.LootItemsPromptKey]);
         Assert.Equal(24, c.Pens[PorAmigaText.TreasureClaimPen]);
         Assert.DoesNotContain("DOS", c.Strings[PorAmigaText.PartyMenuKey + 10], StringComparison.OrdinalIgnoreCase);
+        // s68: the end game's 13 lines as the Amiga draws them (FS-UAE: no quotation marks), each fitting the text box.
+        var end = Enumerable.Range(0, 13).Select(i => c.Strings[PorAmigaText.EndLineKey + i]).ToList();
+        Assert.All(end, l => Assert.InRange(l.Length, 1, 38));
+        Assert.All(end, l => Assert.DoesNotContain('"', l));
+        Assert.False(c.Strings.ContainsKey(PorAmigaText.EndLineKey + 13));
         var hunks = AmigaHunks.Parse(program);
         var disagree = (byte[])program.Clone();
         disagree[hunks[4].DataOffset!.Value + 0x236D] = 0x1A;   // the two DAMAGE key waits no longer agree

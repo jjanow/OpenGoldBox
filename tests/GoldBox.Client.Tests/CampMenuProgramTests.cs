@@ -179,7 +179,8 @@ public class CampMenuProgramTests
     /// (Order 0x18FB1, Drop 0x19116, Speed 0x192C8, the icon editor 0x1D1AC, the Pics loop on DS:49F5 / 49F6) against the
     /// program's runs in the same fixture: <see cref="CampScreens.Magic"/> and <see cref="CampScreens.Alter"/> on the same
     /// keys must run the same entries with the same member current, toggle the same picture flags and leave on the same
-    /// key.
+    /// key. Magic's entries are the ones <see cref="CampScreens.Magic"/> itself reports running
+    /// (<see cref="CampContext.MagicEntry"/>), so Cast / Memorize / Scribe are told apart end to end (s68).
     /// </summary>
     [OracleFact]
     public void Magic_0x18C22_and_Alter_0x1948A_run_the_program_s_entries_for_each_key()
@@ -257,7 +258,9 @@ public class CampMenuProgramTests
                         if (rootMenu)
                         {
                             picked = (char)key;
-                            if (names.TryGetValue((char)key, out var nm))
+                            // Magic's entries are logged by CampScreens.Magic itself (MagicEntry, s68: the dispatch
+                            // end to end); Alter's by the key taken here.
+                            if (kind == "alter" && names.TryGetValue((char)key, out var nm))
                                 got.Add("C:" + nm + "@" + Here());
                         }
                         return i;
@@ -298,6 +301,8 @@ public class CampMenuProgramTests
                 Random = _ => 0,
             };
             camp = CampScreenTests.Camp(t);
+            if (kind == "magic")
+                camp.MagicEntry = nm => got.Add("C:" + nm + "@" + Here());
             var st0 = k.GetProperty("log")[0].GetProperty("state");
             camp.Memory.Write(CampSettings.PicturesCell, (ushort)(st0.GetProperty("pics").GetInt32() | st0.GetProperty("msgs").GetInt32() << 1));
             try

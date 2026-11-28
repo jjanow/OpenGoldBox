@@ -731,6 +731,72 @@ public class HallPlayTests
         }
     }
 
+    /// <summary>DOSBox-X s68 (the hall of slot C): View → Items → Trade draws the pick on START 0x3379 case 0, the
+    /// party list alone with no hall menu under it; the party pages' overlay stays up for the pick and draws it.</summary>
+    [Fact]
+    public void Hall_view_items_trade_pick_stays_on_the_overlay_with_no_menu_under_it()
+    {
+        if (Dir() is null)
+            return;
+        var dir = new PorGameDirectory(Dir()!);
+        var art = PorViewArt.Load(dir);
+        var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(dir), Game = () => game };
+        game = PorGame.FromSave(dir, art, dir.Find("SAVGAMA.DAT")!, new PorPlayer(player, player, player, player), 7);
+        var program = dir.Program()!;
+        var folder = Directory.CreateTempSubdirectory("hall-trade-");
+        try
+        {
+            var flow = new PartyMenuFlow(runner.Ask, new PartyMenuTexts(program, player.Resources), program.CreationTables()!,
+                PorFight.Kit(dir)!.Items, new PorRoster(folder.FullName), 1)
+            {
+                Resources = player.Resources,
+            };
+            flow.Party = game.Memory.Party!;
+            flow.Random = game.Rng;
+            flow.GameMemory = game.Memory;
+            foreach (var it in game.Memory.Party!.Current!.Items)
+                it[0x34] = 0;                                // unreadied: Trade lets it go (0x21DAA)
+            player.HallHooks.View = flow.View;
+            var host = new Stack();
+            var input = new ActionInput(InputBindings.Defaults());
+            var screen = new ExploreScreen(game, player, runner, host)
+            {
+                PartyPages = () => new PartyMenuScreen(flow, runner, host, game.Art.Font, player.Resources,
+                    new ClientArt(dir, art, new ScreenPalette(), PorArtChoice.Dos), _ => null!) { Overlay = true },
+            };
+            var r = new Rig(screen, game, runner, input, player);
+            runner.Start(() => player.TrainingHall());
+            Settle(r);
+            Key(r, Keys.V);
+            Settle(r);
+            var view = Assert.IsType<SheetRequest>(runner.Pending);
+            Frame(r);
+            var overlay = Assert.IsType<PartyMenuScreen>(Assert.Single(host.Pushed));
+            runner.Answer(view.Actions.ToList().IndexOf("ITEMS"));
+            Settle(r);
+            var items = Assert.IsType<CharacterPageRequest>(runner.Pending);
+            runner.Answer(new ListAnswer(items.Entries.ToList().IndexOf("TRADE"), 0));
+            Settle(r);
+            var pick = Assert.IsType<ChoiceRequest>(runner.Pending);
+            Assert.True(pick.PartySelect);
+            overlay.Update(input);
+            Assert.Equal(0, host.Pops);                      // the overlay stays for the pick
+            var f = new IndexedFrame(320, 200);
+            overlay.Draw(f, input);
+            for (int row = 12; row <= 22; row++)
+                for (int x = 8; x < 312; x++)
+                    for (int y = 0; y < 8; y++)
+                        Assert.Equal(0, f[x, row * 8 + y]);  // no hall menu under the party list
+            runner.Dispose();
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private sealed class NoScreen : IScreen
     {
         public GameAction? MapClick(ScreenClick click) => null;

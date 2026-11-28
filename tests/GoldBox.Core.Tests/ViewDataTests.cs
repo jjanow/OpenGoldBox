@@ -179,6 +179,24 @@ public class PorViewRealDataTests
         }
     }
 
+    /// <summary>
+    /// LOADPIECES 255 (handler 0x19BA, s68): only the slot's cache words become 0xFFFF; its wall bytes and tiles stay
+    /// as the program leaves them (ECL7 22 / 23 and ECL8 13 empty slot 3 this way).
+    /// </summary>
+    [PorFact]
+    public void An_emptied_wall_slot_keeps_its_walls_and_tiles()
+    {
+        var art = PorViewArt.Load(PorData.Open());
+        art.LoadWallSet(8, 3, 9);
+        var before = art.Walls.Data.ToArray();
+        var symbol = before.Skip(2 * WallBuffer.SlotSize).First(b => b != 0);
+        var tile = art.Symbols.Tile(symbol).ToArray();
+        art.LoadWallSet(8, 3, null);
+        Assert.Equal(before, art.Walls.Data.ToArray());
+        Assert.Equal(tile, art.Symbols.Tile(symbol).ToArray());
+        Assert.Equal((0xFFFF, 0xFFFF), (art.WallCache.Set(3), art.WallCache.Slot(3)));
+    }
+
     [PorFact]
     public void Slums_entry_from_save_A()
     {

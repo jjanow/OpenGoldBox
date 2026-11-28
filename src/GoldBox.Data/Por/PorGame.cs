@@ -385,7 +385,13 @@ public sealed class PorGame
         FinishEntry(follow: false, redraw: !outdoors);
     }
 
-    /// <summary>Enters area script <paramref name="script"/> with fresh VM memory at a square: script init, then vector 4.</summary>
+    /// <summary>
+    /// Enters area script <paramref name="script"/> with fresh VM memory at a square (the Client's <c>--area</c> jump):
+    /// as the game loop's first pass 0x403E on that block, DS:49F3 := 4, or 3 for blocks 25–27 with $49E6 = 0
+    /// (0x405D–0x408E), then the script init and vector 4. A NEWECL in vector 4 is not followed here: 0x403E reads the
+    /// first command, runs its vector and only then switches (0x41A1 → 0x3EFA), as <see cref="AreaLoop.Execute"/>
+    /// does with the switch left pending (s68; it had been followed at once).
+    /// </summary>
     /// <param name="started">Called with the game before the script init runs (as for a load's entry).</param>
     public static PorGame Enter(IPorContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player, uint seed,
         Action<PorGame>? started = null)
@@ -396,11 +402,12 @@ public sealed class PorGame
         g.Memory.Position.X = (byte)x;
         g.Memory.Position.Y = (byte)y;
         g.Memory.Position.Facing = (byte)facing;
+        g.Memory.InterfaceState = (byte)(script is >= 25 and <= 27 && g.Memory.Read(AreaLoop.View3DCell) == 0 ? 3 : 4);
         g.Vm.LoadScript(script, disk);
         started?.Invoke(g);
         g.EntryRun = g.Vm.RunVector(EclLayout.VectorInit);
         g.Vm.CommandRead();
-        g.FinishEntry(follow: true);
+        g.FinishEntry(follow: false);
         return g;
     }
 
@@ -451,9 +458,7 @@ public sealed class PorGame
     {
         var m = new EclMemory(profile: content.VmProfile);
         NewGameState(content, m, party);
-        ushort[] wallSets = [0, 0xFFFF, 0xFFFF, 1, 0xFFFF, 0xFFFF];
-        for (int k = 0; k < wallSets.Length; k++)
-            m.Write((ushort)(0x4AFA + k), wallSets[k]);
+        new GoldBox.Core.Explore.WallSetCache().WriteTo(m); // the start-up's words (StartupProgramTests)
         return MenuSave(content, m, party, letter);
     }
 
@@ -493,7 +498,8 @@ public sealed class PorGame
         Memory.InterfaceState = 4; // 0x405D (the new game's block 0 is a 3D area)
         EntryRun = Vm.RunVector(EclLayout.VectorInit);
         Vm.CommandRead();
-        FinishEntry(follow: true);
+        // A NEWECL in vector 4 waits for the first command (0x403E: the command read, its vector, then 0x41A1).
+        FinishEntry(follow: false);
     }
 
     /// <summary>

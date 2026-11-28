@@ -148,7 +148,10 @@ creature still able to act (the caller searches a new target).
 Status line "move left" = +6 shr 1. Key check. +6 shr 1 ≤ 0 or initiative ≤ 0 → finish. Not fleeing and class
 (0x2F) 5 (magic-user) → finish: magic-users never close in.
 
-Base direction: towards the target (0x14E38 on +0x0A; `[?]` with no target the program reads a nil pointer); when
+Base direction: towards the target (0x14E38 on +0x0A; the far pointer is passed by value and only compared in the
+slot search 0x31399, so with no target, 0000:0000, nothing is read through it: the direction is toward the first slot
+1..DS:5F2A holding nil, else slot 0's entry DS:5F27 / 5F28; s68 under emulation, `por_niltarget_oracle.py`. Not
+reached in play: 0xB6FC calls 0xB3B2 only in its flee loop or after a target search 0x15FDF that found one); when
 fleeing **+0x15 = 1d2** and d = f − ((f + 2) mod 4) shr 1 from the area facing f = DS:6AAF (0, 2, 4, 6), byte; on
 the party side + 4; mod 8. (Facing 0 → 7, 2 → 2, 4 → 3, 6 → 6 for monsters.)
 

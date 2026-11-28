@@ -20,11 +20,18 @@ public class OverlandScreenTests
 
     private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
 
-    private static Rig Start(int script = 26, int x = 10, int y = 20, uint seed = 7)
+    private static Rig Start(int script = 26, int x = 10, int y = 20, uint seed = 7, int facing = Facing.North,
+        params (ushort Cell, ushort Value)[] cells)
     {
         var dir = new PorGameDirectory(Dir()!);
         var savePath = dir.Find("SAVGAMA.DAT")!;
-        var save = PorSaveGame.PlaceOnOverland(File.ReadAllBytes(savePath), dir, script, x, y, Facing.North);
+        var save = PorSaveGame.PlaceOnOverland(File.ReadAllBytes(savePath), dir, script, x, y, facing);
+        foreach (var (cell, value) in cells)
+        {
+            int o = PorSaveGame.Off4900 + 2 * (cell - 0x4900);
+            save[o] = (byte)value;
+            save[o + 1] = (byte)(value >> 8);
+        }
         var runner = new ScriptRunner();
         PorGame? game = null;
         var player = TestRig.Player(runner, () => game!.Memory);
@@ -131,6 +138,38 @@ public class OverlandScreenTests
     }
 
     [Fact]
+    public void The_pyramid_question_after_the_recovery_stands_under_the_position_line_as_last_drawn()
+    {
+        if (Dir() is null)
+            return;
+        // DOSBox-X and FS-UAE s68 (save-overland 27 3,20 W, $4AB3 = 254, $4AA2 = 0; West twice, Return): block 26's
+        // vector 0 types the recovery text, puts the party on 7,17 and redraws (CALL $2C90), then moves it to 6,16 and
+        // calls $2C90 again with no redraw flag up, so the pyramid's question stands under "20,17 W", not 19,16.
+        var r = Start(27, 3, 20, facing: Facing.West, cells: [(0x4AB3, 254), (0x4AA2, 0)]);
+        Press(r, GameAction.TurnLeft);
+        Settle(r);
+        Press(r, GameAction.TurnLeft);
+        for (int guard = 0; r.Runner.Pending is { } p && guard < 5000; guard++)
+        {
+            if (p is ChoiceRequest c && c.Items.Count == 2)
+                break; // the pyramid's ENTER / GO BACK
+            if (p is DelayRequest)
+            {
+                Thread.Sleep(5); // the recovery's pan and the DELAYs pass in real time
+                r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                r.Screen.Update(r.Input);
+            }
+            else
+                Press(r, GameAction.Confirm);
+        }
+        Assert.True(r.Runner.Pending is ChoiceRequest { Items.Count: 2 });
+        Assert.Equal((6, 16), Where(r));
+        Assert.StartsWith("19,16 W", ExploreScreen.StatusLine(r.Game, false));
+        Assert.StartsWith("20,17 W", r.Screen.ShownStatusLine());
+        r.Runner.Dispose();
+    }
+
+    [Fact]
     public void A_river_turns_the_party_back_with_the_programs_message_flashed_on_row_24()
     {
         if (Dir() is null)
@@ -144,6 +183,7 @@ public class OverlandScreenTests
         Assert.Equal(("THE RIVER'S STENCH DRIVES YOU BACK.", (byte)14), d.BottomLine);
         Assert.Equal(TimeSpan.FromMilliseconds(900), d.Duration);
         Assert.Null(r.Player.Notice);
+        Assert.StartsWith("18,19 E", r.Screen.ShownStatusLine()); // DOSBox-X / FS-UAE s68: the new facing on the line
         var f = new IndexedFrame(320, 200);
         r.Screen.Draw(f, r.Input);
         Assert.Equal(14, Row24Colour(f, 0));               // 'T' at column 0

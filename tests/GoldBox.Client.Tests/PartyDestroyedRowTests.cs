@@ -76,6 +76,51 @@ public class PartyDestroyedRowTests
         Assert.False(player.KeepsCombatRow24);
     }
     [Fact]
+    public void A_message_cleared_after_the_last_drawn_fight_frame_leaves_row_24_blank()
+    {
+        // DOSBox-X s68 (save D with the goblins made sure to win): the teammate-dying line at the round's end (START
+        // 0x1693: row 24, the pause, the row cleared) is the fight's last; the window then types over a blank row 24.
+        // The Client's last combat frame may still show the line (the fight ends before the next draw).
+        if (TestRig.PorDir() is not { } dir)
+            return;
+        var content = new PorGameDirectory(dir);
+        using var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = TestRig.Player(runner, () => game!.Memory, typesText: true);
+        game = PorGame.FromSave(content, PorViewArt.Load(content), content.Find("SAVGAMA.DAT")!,
+            new PorPlayer(player, player, player, player), 7);
+        game.Memory.TypesText = true;
+        var screen = new ExploreScreen(game, player, runner, new TestRig.NoHost());
+        var input = new ActionInput(InputBindings.Defaults());
+        var frame = new IndexedFrame(320, 200);
+        var icon = new byte[64];
+        Array.Fill(icon, (byte)0xFF);
+        var map = new CombatMap(new CombatTables(new byte[64 * 4], icon, new byte[16], new byte[16], [7, 2, 3, 6],
+            new byte[8], new byte[8], new byte[60]));
+        player.FightView.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), map);
+        runner.Start(() =>
+        {
+            player.FightView.PageMessage = "A PARTY MEMBER IS DYING";
+            runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(500)));
+            player.FightView.PageMessage = null;                  // its pause ends: cleared, no frame drawn
+            player.FightView.Clear();
+            player.PartyDestroyed(null!);
+        });
+        Assert.IsType<DelayRequest>(runner.Pending);
+        screen.Draw(frame, input);
+        Assert.True(RowHas(frame, Chrome.Green));                 // the last frame drawn shows the line
+        runner.Answer(null);
+        Assert.IsType<DelayRequest>(runner.Pending);
+        screen.Draw(frame, input);
+        Assert.NotNull(player.Window);
+        Assert.All(frame.Pixels.Skip(Row24 * frame.Width).Take(8 * frame.Width), v => Assert.Equal(0, v));
+        for (int guard = 0; runner.Pending is DelayRequest && guard < 2000; guard++)
+            runner.Answer(null);
+        runner.Answer(null);
+    }
+
+    [Fact]
     public void With_no_fight_before_it_the_npc_share_window_keeps_the_area_command_line()
     {
         // A COMBAT with no monsters goes straight to the NPC share (0x6866 → 0x695E): nothing draws row 24 before the

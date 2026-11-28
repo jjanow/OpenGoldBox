@@ -234,6 +234,12 @@ public sealed class AreaLoop
     public event Action? ViewDrawn;
 
     /// <summary>
+    /// An overland arrow set the party's facing: the position line shows the new facing from here on (DOSBox-X and
+    /// FS-UAE s68: the river's message on row 24 stands under "18,19 E" after East from 18,19 N), before the step.
+    /// </summary>
+    public event Action? TravelFacingSet;
+
+    /// <summary>
     /// The view redraw's state part (0x2DCF4): the event byte of the party's square is read again; the area map is
     /// switched off where $49FB ≠ 0. The program does this when DS:49FA = 1 or $49E6 ≠ 0 (0x2DCFA–0x2DD15).
     /// </summary>
@@ -452,6 +458,11 @@ public sealed class AreaLoop
             case AreaCommand.TravelEast: Memory.Position.Facing = Facing.East; break;
             case AreaCommand.TravelSouth: Memory.Position.Facing = Facing.South; break;
             case AreaCommand.TravelWest: Memory.Position.Facing = Facing.West; break;
+        }
+        if (command is AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth or AreaCommand.TravelWest)
+            TravelFacingSet?.Invoke();
+        switch (command)
+        {
             case AreaCommand.TurnLeft:
                 Sound.Cue(GoldBox.Core.Sound.SoundCue.Step);
                 Turn(Facing.Left(Memory.Position.Facing));

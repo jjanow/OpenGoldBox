@@ -229,6 +229,11 @@ To test a rule in a fight the game does not offer where you need it, build the f
   1-in-10,000 rare terrains 28/29 into an outdoor fight (`combat-menu.md` "Ground"): the seed that a wanted arena
   needs is found offline with `ArenaBuilder` once the number of draws between the state and the builder is known
   (rebuild the boot's own arena from its seed for each count until one matches).
+- **The same dice without states** (s68): in s68 loading an edited state crashed DOSBox-X or garbled its screen, at
+  the party menu too (machine svga_s3 and ega). Instead, in the DOSBox-X copy only, replace the start-up's Randomize
+  call at GAME.OVR file offset 0xEBD5 (`9A 47 12 F8 0A`, a far call to START 0xC1C7) with five `90` bytes: RandSeed
+  then keeps its initial 0, and the Client started with `--seed 0` draws the same numbers. With the same keys both
+  sides then placed and played whole fights alike (`s68-lane-D.md` section 6). The Client's copy needs no patch.
 - **Frame sampling**: python-xlib `get_image` on the window in a loop (~500 grabs a second on Xvfb), each distinct
   frame kept with its time; per frame the bounding box of changed pixels in the map, panel and bottom row gives a
   flight's positions and timing, compared line by line with the Client's window sampled the same way (its window

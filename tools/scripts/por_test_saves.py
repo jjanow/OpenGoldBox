@@ -27,6 +27,8 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  money and items), then TREASURE (no items), SAVE 1 -> $6E6C, COMBAT: a shop to Appraise the gems in
     shop-stock   CLRMON, TREASURE (three random items), SAVE 1 -> $6E6C, COMBAT: a shop with stock to Buy
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
+    money-temple CLRMON, TREASURE 20 copper, silver, electrum and gold and 250 platinum, COMBAT (a loot to Take every
+                 coin kind from), then SAVE 1 -> $6DE2, COMBAT: a temple (250 platinum pay a 1000-gold cure; s68)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
@@ -78,6 +80,8 @@ NAMED = {
     'long-text': bytes([PRINTCLR]) + text(('LONG TEST TEXT FOR THE PRINT ' * 9)[:255]) + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT'),
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
+    'money-temple': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, SAVE]) + imm(1)
+    + b'\x01\xe2\x6d' + bytes([COMBAT]),
 }
 VECTOR = {'camp-wipe': 2}  # the vector that runs the test code (0 unless named here)
 SETUPMON, APPROACH = 0x0C, 0x0D

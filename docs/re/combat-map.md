@@ -61,8 +61,13 @@ reached).
 
 **Wilderness builder 0xD785.** Every cell 23; the code under the party (DS:3648[y][x], x from VM $49C3 + 13 when
 DS:49FA = 3, + 26 when 4; y from $49C4) gives a class (0xCE75, a bit mask by code ranges; first matching arm wins; once
-VM $4AB3 = 255 a class with bit 7 loses it and gains bit 0; a code no arm names leaves the class as stack residue
-`[?]`). Then:
+VM $4AB3 = 255 a class with bit 7 loses it and gains bit 0). A code no arm names (0x00, 0x05, 0x86, 0xBB, 0xF7–0xF9,
+0xFB, 0xFD–0xFF; on the map 0x05 ×5, 0x86 ×6, 0xBB, 0xF9, 0xFB, 0xFD, 0xFE, 0xFF once each, none impassable, all in a
+script's window) never writes the class local [bp−2], so 0xCE75 returns the stack's leftover. Under emulation of the
+fight start (s68): the river's two calls read what was there before the fight start, the trees' calls a byte the river
+pushed (it follows the dice), the features' calls a byte the dice routine pushed (it moves with the stack address).
+Not a rule of the game: an original stale value, fixed as class 0 (`original-bugs.md`; `por_terrainclass_oracle.py`
+for all 256 codes). Then:
 - river 0xD1AF: 1d100 against 35 (class bit 0x20) or 75 (bit 0x10), else 0; start column 34 − 5d4, moved left until
   (column + 2) mod 7 = 0; each row while the column ≤ 49: terrain 50/51, a ford (52/53) on 1d20 = 1 or while the ford
   count is odd, column + 1; no ford at all: one at row 16 − 1d9 and the next row, one column further.

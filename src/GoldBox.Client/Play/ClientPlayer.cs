@@ -318,8 +318,36 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     /// </summary>
     public bool PagePromptStands => _pagePrompted;
 
-    /// <summary>The position line was blanked by a DAMAGE line and not drawn again yet.</summary>
-    public bool PositionLineErased { get; set; }
+    /// <summary>
+    /// The position line was blanked by a DAMAGE line and not drawn again yet. Clearing it is a draw of the line (each
+    /// site is one of the program's draw points of START 0x34AB): the line is taken then (<see cref="DrawnPositionLine"/>).
+    /// </summary>
+    public bool PositionLineErased
+    {
+        get => _positionLineErased;
+        set
+        {
+            _positionLineErased = value;
+            if (!value)
+                PositionLineNow();
+        }
+    }
+    private bool _positionLineErased;
+
+    /// <summary>
+    /// The position line as the program last drew it (START 0x34AB), taken through <see cref="PositionLineSource"/> at
+    /// each draw point: the explore screen shows it while a command runs, so a script's later writes to the position or
+    /// the clock show only at the next draw. DOSBox-X and FS-UAE s68: block 26's recovery path puts the party on 7,17,
+    /// redraws (CALL $2C90), then moves it to 6,16 and calls $2C90 again with no redraw flag up, so the pyramid's
+    /// question stands under "20,17"; the Client had shown the live "19,16".
+    /// </summary>
+    public string? DrawnPositionLine { get; private set; }
+
+    /// <summary>The position line's text now (set by the explore screen).</summary>
+    public Func<string>? PositionLineSource { get; set; }
+
+    /// <summary>The program drew the position line now (<see cref="DrawnPositionLine"/>).</summary>
+    public void PositionLineNow() => DrawnPositionLine = PositionLineSource?.Invoke();
 
     /// <summary>The text window's page prompt was shown (it stays on the bottom line until something else is drawn there).</summary>
     private bool _pagePrompted;
@@ -1345,7 +1373,12 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             RosterDrawn = ReleaseRosterNames,
             VenueRedrawn = VenueDrawn,
             RosterDrawnLit = ReleaseRosterNamesLit,
-            HoldPositionLine = on => PositionLineHeld = on,
+            HoldPositionLine = on =>
+            {
+                PositionLineHeld = on;
+                if (!on)
+                    PositionLineNow(); // the line drawn again after the rest (0x1804A)
+            },
             Text = Resources.Texts,
             CombatTexts = Resources.CombatTexts,
             ListWords = ListWords(Resources.CombatTexts),

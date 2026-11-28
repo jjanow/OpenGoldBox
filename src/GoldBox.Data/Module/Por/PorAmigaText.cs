@@ -271,6 +271,18 @@ public static class PorAmigaText
     /// <summary>The coin take's row names, kinds 0–6 (copper … jewellery), capitalised as the Amiga's list shows them
     /// (hunk 19 +0x3B08 → hunk 31 +0x2D6, 11 bytes each; DOS's kinds list uses its own case). Read s60.</summary>
     public const string CoinListKey = "Coin.ListName";
+
+    /// <summary>
+    /// The end game's 13 lines (keys <c>EndGame.Line0</c>–<c>12</c>), as the Amiga program draws them (hunk 13
+    /// +0x26E4–+0x283E: each a <c>pea</c> of its string in hunk 14 for the string routine, pen 28). They are DOS's
+    /// texts without the quotation marks and with one double space made single (FS-UAE s68); left out unless all
+    /// thirteen are found so.
+    /// </summary>
+    public const string EndLineKey = "EndGame.Line";
+
+    /// <summary>Where the end game pushes each line's string (the <c>pea</c>'s operand: hunk 13 offset).</summary>
+    private static readonly int[] EndLinePeas =
+        [0x26E6, 0x26FC, 0x2712, 0x2750, 0x2766, 0x277C, 0x2792, 0x27AC, 0x27C2, 0x27F8, 0x2812, 0x2828, 0x283E];
     private const int CoinKinds = 7, CoinListStride = 11;
 
     /// <summary>DAMAGE's press-enter key waits (hunk 16 +0x46D2–0x46DC after the party-killed window, hunk 4
@@ -711,6 +723,12 @@ public static class PorAmigaText
                     for (int k = 0; k < CoinKinds; k++)
                         strings[CoinListKey + k] = names[k]!;
             }
+            // The end game's lines (s68): each a pea (4879) of a relocated string; all or none.
+            var endLines = EndLinePeas.Select(at => In(13, at - 2, 6) && Word(13, at - 2) == 0x4879
+                ? CString(Pointer(13, at), 60) : null).ToArray();
+            if (endLines.All(l => l is { Length: > 0 }))
+                for (int i = 0; i < endLines.Length; i++)
+                    strings[EndLineKey + i] = endLines[i]!;
             // Creation's developer names (s45): left out when the code is not laid out so (nothing else depends on them).
             if (ReadDevelopers(program, hunks, relocs) is var (devPen, blocks))
             {

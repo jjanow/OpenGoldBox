@@ -112,8 +112,22 @@ public sealed class CombatView
     /// <summary>The text window handler 131 draws over the current screen during its pause.</summary>
     public TextWindow? ItemEffectText { get; set; }
     /// <summary>The message routine's line (START 0x1693: row 24, green) while a page waits out its pause.</summary>
-    public string? PageMessage { get => _pageMessage; set { _pageMessage = value; if (value is not null) Row24Written(); } }
+    public string? PageMessage
+    {
+        get => _pageMessage;
+        set
+        {
+            if (value is null && _pageMessage is not null)
+                Row24Clears++;
+            _pageMessage = value;
+            if (value is not null)
+                Row24Written();
+        }
+    }
     private string? _pageMessage;
+    /// <summary>How often <see cref="PageMessage"/> went (the message routine's row 24 cleared after its pause): a fight
+    /// that ends right after such a clear leaves row 24 blank, though no frame may have been drawn in between.</summary>
+    public int Row24Clears { get; private set; }
     /// <summary>The spell list page a camp-only pick leaves on screen under its message (0x14C0F: START 0x2233 writes
     /// row 24 over the list before the redraw; DOSBox-X s49), drawn with no highlighted row while
     /// <see cref="PageMessage"/> shows.</summary>

@@ -207,7 +207,7 @@ start-up under Best / Amiga when the module has all nine pages; after the title'
 black (the reserved run made black) with song 1 still playing, then stops the song and hands over. Departures: a key,
 pad button or click also counts (full controller support), and one that comes during a fade or set-up ends the
 pages at the next wait or hold (the Amiga reads the button's level only then); nothing skips the closing 3 s (the
-Amiga reads nothing then).
+Amiga reads nothing then). **Seen s68 (FS-UAE, PAL, against the Client `--art amiga` and `--art best`):** all nine pages and the black between them equal pixel for pixel once the intro's screen is moved **2 pixels left and 1 down**: the intro's own screen (its copper list, hunk 4) shows 2 pixels right of and 1 above the program's screen, whose main menu after the intro is 0 pixels off at the Client's origin. The Client draws the intro at the game screen's origin (question for the user, s68-lane-M.md). Best plays the same pages (0 pixels off against Amiga).
 
 **After the intro: hunk 25 +0x12A8 (read s28, P; no emulator run).** The program calls it right after `intro`
 returns (hunk 10 +0x594) and before PlaySong(0) (+0x59A), so song 1 plays on through it. It is the Amiga's copy of

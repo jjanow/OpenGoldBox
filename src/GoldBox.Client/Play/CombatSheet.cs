@@ -64,6 +64,16 @@ public static class CombatSheet
         Or(r.SheetCoin(kind), kind is >= 0 and < 7 ? Coins[kind] : "?");
 
     /// <summary>
+    /// The coin's name in Trade's and Drop's amount question ("How much " + name + " will you trade? / drop? "): DOS's
+    /// DS:0FFA name (upper-cased on the DOS pages); under the Amiga pages the amount label Take's question uses too (the
+    /// strings 0x2581C copies, <see cref="GameText.Coin"/>; Amiga hunk 20 +0x3A8, "electrum" and "silver" in lower
+    /// case): FS-UAE s68, the electrum question's first letter is the font's lower-case e (its row 3 differs from the
+    /// capital E the DS:0FFA name gave).
+    /// </summary>
+    public static string AmountCoinName(ClientResources r, int kind) =>
+        AmigaView.On && kind is >= 0 and < 7 ? r.Texts.Coin(kind) : CoinName(r, kind);
+
+    /// <summary>
     /// The coin kind of a picked coin row: the money Trade, Drop and Take hand the row's text (the DS:0FFA name first)
     /// to 0x2581C, which reads the kind back from it (<see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind
     /// when it reads none (no DS:0FFA name gets there).

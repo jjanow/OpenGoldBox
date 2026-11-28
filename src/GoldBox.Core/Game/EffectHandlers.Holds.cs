@@ -384,9 +384,12 @@ public sealed partial class EffectHandlers
     /// The range word handler 84 passes to the sight routine: its local [bp−2] is never written before the call, so the
     /// routine gets what the stack held there. DOSBox-X (s49, residue probe <c>tools/dosbox/handlerprobe.s</c>) read
     /// 0x3E58 at every one of 12 gazes in two vampire fights (handler BP 0x3D64 each time: the AI turn 0xABCF → 0xB6FC
-    /// → class 0x0E → 0x2B04A → 0x2AEEA, the only path to the handler); it looks like a saved frame pointer (its writer
-    /// was not traced). The sight limit 2 × 0x3E58 + 1 = 0x7CB1 half squares is never reached on a 50 × 25 arena, so in
-    /// practice the gaze has no range. Sampled, not proven for every turn.
+    /// → class 0x0E → 0x2B04A → 0x2AEEA, the only path to the handler). Writers (s68, under emulation): the turn's last
+    /// may-target test 0x13880 leaves there either 0x2AEEA's saved BP (0x3E58, its last trigger lookup found and
+    /// dispatched: a vampire's own 0x7E) or START 0x2D39's not-found flags (0x0000: the last candidate tested was vetoed
+    /// by Invisibility or Blink, so the class-0 lookup was skipped); the 0x0000 case makes the gaze fail
+    /// (spells-effects.md). The sight limit 2 × 0x3E58 + 1 = 0x7CB1 half squares is never reached on a 50 × 25 arena,
+    /// so here the gaze has no range; the 0x0000 case is not followed: an uninitialised word, fixed as an original bug (s68, original-bugs.md).
     /// </summary>
     public const int CharmGazeRangeResidue = 0x3E58;
 

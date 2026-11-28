@@ -31,6 +31,9 @@ public sealed class CampContext
     /// its redraws (0x17D96, the target pick's 0x27AFA) draw the exploring screen, not the camp's. Null in the camp.
     /// </summary>
     public Action? InterfaceRedraw { get; init; }
+    /// <summary>Called with the entry Magic (0x18C22) is about to run ("cast", "memorize", "scribe", "display", "rest"),
+    /// for the dispatch check against the program (CampMenuProgramTests); null in play.</summary>
+    public Action<string>? MagicEntry { get; set; }
 
     /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.</summary>
     public OutsideEffectMessages OutsideMessages(bool resting) =>
@@ -617,18 +620,23 @@ public static class CampScreens
                 case '<' or '>' or '=':
                     continue;
                 case 'C':
+                    c.MagicEntry?.Invoke("cast");
                     CastMenu(c);
                     break;
                 case 'M':
+                    c.MagicEntry?.Invoke("memorize");
                     Memorise(c);
                     break;
                 case 'S':
+                    c.MagicEntry?.Invoke("scribe");
                     Scribe(c);
                     break;
                 case 'D':
+                    c.MagicEntry?.Invoke("display");
                     Display(c);
                     break;
                 case 'R':
+                    c.MagicEntry?.Invoke("rest");
                     if (Rest(c))
                         return true;
                     break;

@@ -423,7 +423,9 @@ public static class HallScreens
                         text.Clear();
                         break;
                     case EndGameLine l:
-                        text.Put(l.Row, 1, AmigaView.Case(player.Resources.HallTexts.End(l.Text)), 10);
+                        // Under the Amiga pages the program's own strings (no quotation marks; FS-UAE s68).
+                        text.Put(l.Row, 1, amiga && AmigaView.On && AmigaView.Strings.TryGetValue(GoldBox.Data.Module.Por.PorAmigaText.EndLineKey + l.Text, out var own)
+                            ? own : AmigaView.Case(player.Resources.HallTexts.End(l.Text)), 10);
                         break;
                     case EndGamePicture p:
                         scene.Layers.RemoveAll(x => x.Animation);

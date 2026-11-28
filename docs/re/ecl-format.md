@@ -264,7 +264,11 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
     write $49E6 themselves (0 and 1 in ECL6 block 25 and ECL7 block 26).
   - LOADPIECES: o1 = 127 loads wall set 0 into slot 1 only. Else, if $49E7 and $49E8 are both non-zero, o1 goes to
     slot 1 and o3 to slot 3 (o2 skipped). Else for each slot k = 1..3: o_k ≠ 255 loads `WALLDEF<d>.DAX` set o_k
-    into slot k (0x2F6FF), o_k = 255 empties the slot.
+    into slot k (0x2F6FF), o_k = 255 empties the slot: only its cache words (DS:6AAE / 6AB0 + 4k) become 0xFFFF, the
+    wall bytes and tiles stay as they were (no shipped map draws a wall type of a slot its area empties: ECL7 22 / 23
+    and ECL8 13 empty slot 3, and their maps use wall types up to 10 only). In the two-flag branch the program passes a
+    255 straight to 0x2F6FF, which reads no WALLDEF block 255 and stops with its load error; the engine treats it as the
+    other branch's 255 (original bug, fixed s68, `original-bugs.md`). No shipped script has a 255 there.
   - The view is redrawn once a LOADFILES and a LOADPIECES have both run since the area was entered (DS:4433/4434).
 - **NEWECL** (0x1917): $49F2 = current script id, then loads `ECL<d>.DAX` block v (0x7814; retries until the block
   reads) and runs the script init 0x7689 at once.

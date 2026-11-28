@@ -219,6 +219,15 @@ opened door resets them. Nothing sets DS:6DE0 to 0. Model: `GoldBox.Core.Doors` 
   0x166CB seals the face and the menu is not shown; B / P / K as above, any other answer does nothing), 0 does
   nothing; a step not taken plays the bump sound (DS:2622). Either branch then redraws (START 0x34AB); at the end the
   picture frames (0x2E55D on DS:6ABE, START 0x6BD5 on DS:6B01 / 6B06) are freed and DS:6B00 / 6B05 set to 0xFF.
+- **The position line as drawn (s68).** START 0x34AB draws the line only at its draw points (a turn, the step or bump,
+  a member pick, the camp, START 0x3379, CALL $2C90 when it redraws, the overland arrow's new facing); between them a
+  script's own writes to the position or the clock do not show. DOSBox-X and FS-UAE (save-overland 27 at 3,20 W with
+  $4AB3 = 254, $4AA2 = 0; West twice, Return): block 26's vector 0 types the land's-recovery text, puts the party on
+  7,17 and redraws (CALL $2C90), then puts it on 6,16 and calls $2C90 again with no redraw flag up, so the pyramid's
+  question stands under "20,17 W" (both originals); the Client had shown the live "19,16 W". On the overland an arrow
+  sets the facing and the line shows it before the step: the river's message on row 24 stands under the new facing
+  (DOSBox-X and FS-UAE, 18,19 N, East). Client: `ClientPlayer.DrawnPositionLine`, taken at each draw point and shown
+  while a command runs (`ExploreScreen.ShownStatusLine`); at the command prompt the line is the live one, as before.
 - After a success the party steps (0x16E06, which resets the three flags). After a failure the step is not taken,
   and the area loop goes on to vector 1 as after any step command.
 - Dice: the game's dice routine (far call to GAME.OVR unit stub B0:48, routine 0x2BCCD) with (count, sides). With
@@ -624,8 +633,10 @@ DOS's order. The differences are in the tiles:
   map changes no pen twice, so in place equals DOS's copy.
 - **Its generator** (hunk 27 +0x72C8) is not RandSeed: a state byte s at hunk 27 +0x7314 (0 at load) becomes
   (T1[s & 15] << 4 | T2[s >> 4]) + the beam position bytes $DFF007 and $DFF006 (VHPOSR), mod 256; the tables are hunk 27
-  +0x7315 and +0x7325. The pattern hangs on machine timing `[?]` (the Client feeds the beam bytes from its own random
-  source); the game's random numbers do not move.
+  +0x7315 and +0x7325. The pattern hangs on machine timing (settled s68: no Disable / Forbid around the loop, and two FS-UAE boots of
+  the same save and keys gave the same first and last views but random passes 30–880 pixels apart, so the original
+  does not repeat its own pattern); the Client feeds the beam bytes from its own random source; the game's random
+  numbers do not move.
 
 The sheets are loaded once by the game init (hunk 25 +0x12A8 → +0x15F6, SQRPACI blocks 1 and 2); the combat grounds
 and BACPAC overwrite the low sheet from tile 0 (hunk 22 +0x177A, at most 42 tiles), so the recolour stays for the

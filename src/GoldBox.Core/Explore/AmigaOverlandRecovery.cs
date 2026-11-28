@@ -97,8 +97,9 @@ public static class AmigaOverlandRecovery
     /// (High[s &amp; 15] &lt;&lt; 4 | Low[s &gt;&gt; 4]) + VHPOSR low byte ($DFF007, the beam's horizontal position) +
     /// VHPOSR high byte ($DFF006, the vertical position's low 8 bits), mod 256, and is returned (the two nibble tables
     /// are the module's, <see cref="AmigaOverlandRecoveryTables.High"/> / <see cref="AmigaOverlandRecoveryTables.Low"/>).
-    /// [?] The beam bytes depend on the machine's timing (when each call runs against the display); the Client feeds
-    /// them from its own random source, so the dissolve's pattern is not FS-UAE's.
+    /// The beam bytes depend on the machine's timing (when each call runs against the display; nothing disables
+    /// interrupts or DMA around the loop), so the original does not repeat its own pattern (two FS-UAE boots, s68: the
+    /// random passes differ, the first and last views are equal); the Client feeds them from its own random source.
     /// </summary>
     public sealed class Generator(AmigaOverlandRecoveryTables tables)
     {

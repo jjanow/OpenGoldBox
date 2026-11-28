@@ -126,7 +126,8 @@ public sealed class PorViewArt
     /// <summary>
     /// LoadWallSet for <c>WALLDEF&lt;disk&gt;.DAX</c> record <paramref name="set"/> into <paramref name="slot"/>, with its
     /// tiles: a one-block record id i uses 8X8D block i; a k-block record uses 8X8D blocks i·10+1 … i·10+k, id 0
-    /// counted as 10 (geo-format.md "WALLDEF / 8X8D"). Null empties the slot. Each tile block goes in through
+    /// counted as 10 (geo-format.md "WALLDEF / 8X8D"). Null (LOADPIECES 255) only marks the slot empty in
+    /// <see cref="WallCache"/>: its walls and tiles stay, as the program's. Each tile block goes in through
     /// 0x32270 (block, symbol block; view3d.md "The tile-block loader 0x32270"): symbol blocks 0–4 only (the WALLDEF
     /// size check keeps a wall set within slots 1–3, so the guard never refuses one), the block read from
     /// <c>8X8D&lt;disk&gt;</c>, and a missing block a fatal error (here <see cref="FormatException"/>).
@@ -141,9 +142,8 @@ public sealed class PorViewArt
     {
         if (set is not { } id)
         {
-            Walls.Clear(slot);
-            Symbols.SetBlock(slot, null);
-            _blockSource[slot] = null;
+            // LOADPIECES 255 (handler 0x19BA): only the cache words become 0xFFFF; the slot's wall bytes and tiles stay
+            // as they are (s68: the engine had zeroed them; no shipped map draws a wall type of an emptied slot).
             WallCache.Emptied(slot);
             return;
         }

@@ -225,8 +225,11 @@ public static class ArenaBuilder
     /// <summary>
     /// 0xCE75: the feature class of a wilderness terrain code (DS:465A), a bit mask: 1 roads/towns, 2 open land,
     /// 4 light woods/hills, 8 forest, 0x10 / 0x20 river chances, 0x40 rough, 0x80 swamp. Once VM $4AB3 = 255 a class with
-    /// bit 7 loses it and gains bit 0. The first matching arm wins (some codes are listed twice); a code no arm names
-    /// leaves the class unset [?] (stack residue; taken as 0).
+    /// bit 7 loses it and gains bit 0. The first matching arm wins (some codes are listed twice). A code no arm names
+    /// (0x00, 0x05, 0x86, 0xBB, 0xF7–0xF9, 0xFB, 0xFD–0xFF; on the map 0x05 five times, 0x86 six, the others once) never
+    /// sets the local, so the program returns a stack leftover: in the fight start a byte pushed by an earlier call,
+    /// which moves with the DOS stack address and the dice, and differs between the three builders' calls (s68 lane R,
+    /// under emulation). An original stale value, fixed: class 0 (docs/re/original-bugs.md).
     /// </summary>
     public static byte TerrainClass(byte code, bool yarashDone)
     {

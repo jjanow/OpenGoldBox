@@ -122,7 +122,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 || (_background is CharacterPageRequest { PickRows: true } && r is DelayRequest { BottomLine: not null })
                 || (_background is CharacterPageRequest && flow.TextOverPage is not null
                     && r is ChoiceRequest { Vertical: false } or DelayRequest or KeyRequest)
-                || (!viewPages && r is TextRequest or ChoiceRequest or KeyRequest && _background is not null and not IconRequest))
+                || (!viewPages && r is TextRequest or ChoiceRequest or KeyRequest && _background is not null and not IconRequest)
+                // the hall's View → Trade: the pick on START 0x3379 case 0 (the party list only, no hall menu under it;
+                // DOSBox-X s68, the hall of slot C), drawn here as on the party menu
+                || (flow.PickScreen && r is ChoiceRequest { PartySelect: true } or DelayRequest or KeyRequest))
                 return false;
             _switched = true;
             host.Pop();

@@ -543,7 +543,10 @@ public sealed class MonsterAi : IFightController
         }
         int dir;
         if (rec[Fleeing] == 0)
-            dir = rec.Other is { } t ? f.Geometry.DirectionToward(c, t) & 0xFF : 0; // [?] no target: the program reads a nil pointer
+            // No target (+0x0A nil): 0x14E38 looks the nil pointer up in the slots like any other (s68). Not reached
+            // in play: 0xB6FC calls here only fleeing or after a target search that set one.
+            dir = rec.Other is { } t ? f.Geometry.DirectionToward(c, t) & 0xFF
+                : f.Geometry is CombatMap m ? m.DirectionToward(c, null) & 0xFF : 0;
         else
         {
             rec[StepRow] = D(f, 2);

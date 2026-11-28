@@ -48,7 +48,7 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
     /// entry, looked at last, gives 0 anyway. In the program only Alt-X on a hostile creature without a slot writes that
     /// count (0x1638E), which the engine does not (<see cref="ClearIconSize"/>, decided s51); the wrap is kept as 0x31399's.
     /// </summary>
-    public int Slot(EclCharacter c)
+    public int Slot(EclCharacter? c)
     {
         int last = SlotCount == 0 ? MaxSlots : Math.Max(SlotCount, 1);
         for (int i = 1; i <= last && i <= MaxSlots; i++)
@@ -57,8 +57,9 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         return 0;
     }
 
-    /// <summary>0x31321 / 0x31349: the creature's arena cell (slot 0's entry when it has no slot).</summary>
-    public (int X, int Y) Position(EclCharacter c) => SlotPosition(Slot(c));
+    /// <summary>0x31321 / 0x31349: the creature's arena cell (slot 0's entry when it has no slot). A nil pointer is
+    /// looked up as any other: the first slot holding nil (0x31399 compares pointers only).</summary>
+    public (int X, int Y) Position(EclCharacter? c) => SlotPosition(Slot(c));
     /// <summary>0x31371: its icon size (0 once off the map).</summary>
     public int IconSize(EclCharacter c) => _size[Slot(c)];
     public bool OnMap(EclCharacter c) => Slot(c) is > 0 and var k && _size[k] > 0;
@@ -503,10 +504,13 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
 
     /// <summary>
     /// 0x14E38: the direction from one creature to another, the first d = 0, 1, … with the other's cell in the cone of d
-    /// (<see cref="IsDirToward"/>, from cell to cell); the same cell gives 0. [?] With a cell off the arena no cone
-    /// holds and the program's loop runs into the undefined directions; 8 here.
+    /// (<see cref="IsDirToward"/>, from cell to cell); the same cell gives 0. Both cells come from the slot search
+    /// (0x31399, pointers compared, nothing read through them): a nil <paramref name="to"/> (0xB3B2 with no target,
+    /// s68 under emulation: no read of 0000:0000) aims at the first slot holding nil, else slot 0's entry. [?] With a
+    /// cell off the arena no cone holds and the program's loop (the cone test 0x300CD refuses every direction there, 8 included)
+    /// never ends; 8 here.
     /// </summary>
-    public int DirectionToward(EclCharacter from, EclCharacter to)
+    public int DirectionToward(EclCharacter from, EclCharacter? to)
     {
         var (x1, y1) = Position(from);
         var (x2, y2) = Position(to);
