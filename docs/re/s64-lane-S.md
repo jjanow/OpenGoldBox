@@ -71,7 +71,10 @@ driver's own; the uninstalls then leave the timer chaining to itself (endless lo
 turning sound on (0x89E9) calls it during play; whether a key read happens inside a bracket was not checked. The
 oracle keeps suspends outside brackets; the engine's `Suspend` there does not hang.
 
-## 4. Questions for the user
+## 4. Questions for the user (decided s65)
+
+Question 1 and 3.2 were decided with lane T's clock question (user, s65): the slip is not followed and the
+suspend-in-a-bracket hang is not followed, both original bugs fixed (`original-bugs.md`).
 
 1. Sound time quirk (3.1): keep the engine's fixed two-tick delay (inaudible difference), or model the program's
    clock? Suggested: keep.

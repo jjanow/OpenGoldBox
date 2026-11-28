@@ -1407,7 +1407,7 @@ public sealed class ExploreScreen : IScreen
             {
                 string question = Fit(AmigaView.Case(t.Prompt) + " ", 40);
                 Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
-                // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
+                // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
                 Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
             }
             if (input.LastDevice != InputDevice.Keyboard)

@@ -1,0 +1,69 @@
+# Original bugs fixed in the engine
+
+The engine plays Pool of Radiance (DOS v1.3, and the Amiga version's art and text) the way the original program does,
+routine by routine. Where the original has a plain bug (a crash, a hang, a wrapped number, a stale value, a wrong
+screen), the engine fixes it instead of copying it. Each fix below is always on (it is not an option), is written
+down in the spec file named, and has a test. Quirks that are a matter of taste, not bugs, stay as the original or
+become options (off = original); they are not listed here.
+
+Addresses are offsets in the DOS v1.3 program (START.EXE or the GAME.OVR overlay) where the fault sits, for anyone
+who wants to look in their own copy. "s" numbers are the work sessions in which each was found and decided.
+
+## Crashes and hangs
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The wild boar double free | A wild boar revived in a fight and still in play when its revive effect runs out: the program frees its record twice and stops with "Runtime error 204". | The boar dies and the fight goes on. | 0x2AF10 (s39) | `combat-menu.md` |
+| Long text hang | The text routine loops forever on a string of 255 or more characters. | The text is drawn. | START 0x77F8 (s48) | `ecl-format.md` |
+| Items page endless loop | With a stale item count (an empty list, a count above 0) the Items page loops forever. | The page is left. | 0x21FB1 (s51) | `camp.md` |
+| Sound suspend hang | Turning sound back on (Ctrl-S) while a sound is inside its auto-stop bracket leaves the timer interrupt chained to itself: the game freezes at the next tick. | No hang. | START 0x8C5B (s64, s65) | `s64-lane-S.md` 3.2 |
+
+## Numbers that wrap or go wrong
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Take's maximum | The most coins you can take is cut to the low 16 bits of the pool, and taking can wrap the coin and weight words past 65535. | The maximum is the smaller of the pool, the room left in the coin word and the room left in the weight word. | (s48, s50) | `shop-format.md` |
+| Money Trade's weight | Trading coins to another member adds the coins' weight back to the giver. | The giver's weight goes down. | 0x250D5 (s42) | `camp.md` |
+| Raise dead's maximum HP | The Constitution adjustment uses the wrong division and a Constitution-14 slip, so the new maximum HP is off. | Maximum HP loses the hall's Constitution bonus for the old Constitution minus that for the new, per level. | 0x4A87 (s61) | `shop-format.md` |
+| Constitution bonus out of range | Effect handlers 90 / 97 with Constitution below 4 or above 20 add whatever is left on the stack. | Below 4 adds 0, above 20 adds +5. | (s50) | `spells-effects.md` |
+| The clock's minute slip | The time of day keeps only the low 16 bits of minutes × 6000, so the clock jumps back about 10 minutes at minutes 11, 22, 33, 44 and 55 of each hour. A wait across such a moment runs about 10 minutes longer unless a key ends it; the end game reads no key, so a few end games in a hundred freeze on one frame for about 11 minutes. Sounds across it stop a tick early. | Waits and sounds last their set time whatever the time of day. | START 0x7CCF, 0x8AE0 (s64, s65) | `s64-lane-T.md`, `s64-lane-S.md` 3.1 |
+
+## Poison and the effect lock
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Temple poison cure | The cure's handler clears the effect lock partway, so a second poison record survives and can kill the character during the paid cure. | Every poison record is removed with the lock held. | 0x4CC8 (s51) | `shop-format.md` |
+| Neutralize poison (spell 58) | The same lock fault: a second poison record kills the target. | Every poison record is removed under the lock. | 0x29E65 (s51) | `spells-effects.md` |
+
+## Stale pointers and values
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The remembered spell target | When the remembered target leaves the party (Remove, Load), the program keeps a pointer to the freed record. | The target is forgotten. | DS:6DB5 (s51) | `camp.md` |
+| Single-target spells with no target | Spells 10, 12, 14, 26, 28, 37, 43, 56–59 and 62 cast with no target act on a stale creature pointer. | The dice are drawn as in the original (so the random numbers stay in step) and nobody is affected. | DS:6C95 (s53) | `spells-effects.md` |
+| Cloak Ready | Readying a cloak calls effect handler 89 with a nil record. | The nil call is skipped (the effect is still added). | 0x11B35 (s53) | `spells-effects.md` |
+| Add with an unset count | The first pick in Add reads a party count that was never set. | The party is counted first. | 0x1C9EC (s53) | `start-menu.md` |
+| No chosen weapon | 0xBF8A calls 0x2250A with no weapon chosen. | The call is skipped. | 0xBF8A (s53) | `combat-menu.md` |
+| Alt-X and a hostile with no map slot | Alt-X zeroes the map's slot count when it meets a hostile with no slot. | That hostile is skipped. | (s51) | `combat-menu.md` |
+| The AI's spell list | The monster AI can pick a spell that is still pending. | Pending spells are skipped. | (s50) | `spells-effects.md` |
+
+## Screens and input
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The money amount's stale digits | The amount line is drawn over the old one without clearing it, and Backspace blanks the cell after the last digit. After a Backspace or a number cut to the maximum, old digits stay on screen while the real value is different (maximum 10: type 1, 4, it shows 10; Backspace still shows 10, the value is 1). | The screen shows the real amount. | 0x24F1D (s64, s65) | `camp.md`, `s64-lane-Q.md` |
+| Extended key leftovers | Polling the keyboard with an arrow or F-key waiting takes only half of the key; the other half is read next as a letter (an arrow during a fight's set-up arrives as H, P, K or M). | The whole key is taken. | START 0x8AB2 (s64, s65) | `s64-lane-T.md` |
+| Temple message wiped | The temple question's clear flag erases the priest's message. | The message stays. | (s48) | `shop-format.md` |
+| Hall Load marker | A hall Load leaves icon block 0 in marker slot 11. | The slots are reloaded. | (s48) | `training.md` |
+| Scroll-list overflows | The scroll list's row counter runs past 49 rows and its 21-byte row buffer overflows. | Not modelled: lists stay within their bounds. | DS:4843 (s50) | `item-format.md` |
+| Knock | Knock opens only one face of the door. | Both faces are passable, as Bash and Pick do. | 0x16D13, 0x17438 (s53) | `geo-format.md` |
+| Appraise with an empty pack | Keeping an appraised gem or jewel with an empty pack loses it (the count goes down, no item is added). | The gem or jewel becomes the first item. | 0x26AFB, 0x26E4E (s53) | `shop-format.md` |
+| The title's lightning | At the original machine speed the title's lightning loop runs too fast to ever show. | The lightning shows (run at the rate where it appears). | (s23) | `start-menu.md` |
+
+## Amiga version
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The hall's quit question | The Amiga hall's quit question names DOS instead of Workbench. | It names Workbench. | (s48) | `training.md` |
+| Rake and hold handlers | The Amiga program's effect handlers 73, 74 and 77 are empty. | The DOS rules apply. | (s48) | `spells-effects.md` |
+| Escape in lists | Whether Escape leaves an Amiga list depends on an uninitialised byte (the key before it). | Escape always leaves, as on DOS. | (s61) | `s60-lane-M.md` |

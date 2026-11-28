@@ -8,7 +8,7 @@ compares its own output), **not run** (still W by citation).
 
 | Routine | Status | Oracle / test | Note |
 |---|---|---|---|
-| 0x24F1D money amount input | exec, ported | `por_money_oracle.py` input (500) / `MoneyProgramTests.The_amount_input_0x24F1D_…` (Core) | the value and row 24's cells after the prompt before every key, as `MoneyInput` (new, used by the three screens) keeps them; the line's place and colour. Stale digits ported, question 1 |
+| 0x24F1D money amount input | exec, ported | `por_money_oracle.py` input (500) / `MoneyProgramTests.The_amount_input_0x24F1D_…` (Core) | the value and row 24's cells after the prompt before every key, as `MoneyInput` (new, used by the three screens) keeps them; the line's place and colour. Stale digits: the program's cells modelled (`ProgramCells`), the engine shows the line (fixed, s65) |
 | 0x2568A drop step | exec | dropCoins (300) / `The_drop_step_0x2568A_matches_DropCoins` | coins, weight 0x102, the pool DS:67F4 (32-bit) per DS:49F3 0..6 |
 | 0x234E1 View's Drop | exec | drop (300) / `MoneyProgramTests.View_s_Drop_0x234E1_matches_DropMoney` (Core, the fight's copy) and `MoneyTradeProgramTests.View_s_Drop_0x234E1_matches_CharacterView_DropMoney` (Client, the hall / camp / shop / loot / command-line copy; DS:49F3 5 left out) | the kinds per coin list (highest first), picks, amounts (keys through `MoneyInput`), coins, weight, pool after; 0x2581C, 0x24F1D, 0x2568A run inside |
 | 0x23190 money Trade | exec, fixed | trade (300; 200 compared) / `MoneyTradeProgramTests` (Client) | redraws, member-pick starts (DS:471A), kinds per list, refusals on row 24, every member's coins, the target after. Fix, section 3 |
@@ -65,7 +65,7 @@ compares its own output), **not run** (still W by citation).
    (an effect row is " " + its text), so effects stand one column right of the names. The Client had no space
    (src/GoldBox.Client/Play/CampScreens.cs:1177–1193; CampPlayTests updated). DOS only: the Amiga's Display is its
    own code and was not run, so its rows stay as they were. Spec: camp.md "Display".
-4. **The money input's screen** (ported, see question 1): `MoneyInput` (src/GoldBox.Core/Game/MoneyInput.cs) replaces
+4. **The money input's screen** (stale digits fixed by decision s65, see section 4): `MoneyInput` (src/GoldBox.Core/Game/MoneyInput.cs) replaces
    the three copies of the typing rule in ExploreScreen, PartyMenuScreen and CombatScreen and is drawn from its cells
    (the fight screen's pad steps, ours, set its line clean and the keys go on from the stepped value).
 
@@ -90,7 +90,8 @@ touched by this lane).
    without blanking, and Backspace blanks the cell one past the last character. So after a Backspace, or after a
    number above the maximum shrinks to it, the old last digits stay on screen while the value is the shorter line's
    (e.g. maximum 10: typing 1, 4 shows "10"; Backspace leaves "10" on screen with the value 1). The Client now shows
-   what DOS shows. Fix it (draw the line as it is), as an option, or keep it?
+   what DOS shows. **Decided (user, s65): fixed, not an option.** The engine draws the line itself (`MoneyInput.Shown`
+   = `Typed`); the program's cells stay modelled as `ProgramCells` for the emulation test. `original-bugs.md`.
 
 ## 5. Left open
 

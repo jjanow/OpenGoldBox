@@ -835,7 +835,7 @@ public sealed class CombatScreen
                 // digits typed in white, no cursor.
                 string question = Fit(t.Prompt + " ", 40);
                 Text(f, 0, MenuRow, question, Chrome.Green);
-                // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
+                // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
                 Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
             }
                 if (input.LastDevice != InputDevice.Keyboard)

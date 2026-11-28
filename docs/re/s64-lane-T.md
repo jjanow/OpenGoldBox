@@ -80,7 +80,9 @@ row-24 lines and their pauses, the effect frames' order (stored, mirrored, + 128
 DS:49E2 + 1 rounds for an effect, the scroll only when not wholly in view, the intro's pages, flashes, keys during a
 burst (the burst runs out first) and end times, the credits page pixel for pixel.
 
-## Questions for the user
+## Questions for the user (decided s65)
+
+Both decided as proposed (user, s65): fixes, not options (`original-bugs.md`).
 
 1. **GetTime's minute slip (START 0x7CCF).** The minutes' product m · 6000 keeps only its low 16 bits, so the
    hundredths count is short by 65536 from minute 11 of each hour and falls back about 595 s at minutes 11, 22, 33, 44

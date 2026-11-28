@@ -78,10 +78,12 @@ public class MoneyProgramTests
             {
                 if (x.TryGetProperty("key", out var k))
                 {
-                    // before each key: the prompt and the cells after it as MoneyInput keeps them
-                    string want = (prompt + input.Shown).PadRight(40)[..40];
+                    // before each key: the prompt and the cells after it as MoneyInput models the program's
+                    string want = (prompt + input.ProgramCells).PadRight(40)[..40];
                     Assert.True(want == new string(row.Cells), $"{where}: row 24 '{new string(row.Cells)}', engine '{want}'");
-                    if (input.Shown != input.Typed)
+                    // the fix (s65): the engine draws the line itself, never the program's stale digits
+                    Assert.Equal(input.Typed, input.Shown);
+                    if (input.ProgramCells != input.Typed)
                         stale++;
                     last = k.GetInt32();
                     if (last == 8)
