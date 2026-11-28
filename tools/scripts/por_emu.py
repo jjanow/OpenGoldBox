@@ -114,6 +114,9 @@ class Emu:
             uc.reg_write(UC_X86_REG_CS, self.unitseg[cs])
             uc.reg_write(UC_X86_REG_IP, r)
             return
+        if intno == 0x21 and getattr(self, 'dos', None) is not None:
+            self.dos.call(self)  # an oracle's DOS file services (por_dosfs.py)
+            return
         raise RuntimeError('int %#x at %04x:%04x (trap the routine that calls it)' % (intno, cs, ip))
 
     def _code(self, uc, addr, _size, _ud):

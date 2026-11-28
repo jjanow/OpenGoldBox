@@ -10,7 +10,12 @@ namespace GoldBox.Client.Play;
 /// A 24-pixel-wide picture of frame indices, row-major (a ground tile, an icon, a combat sprite): EGA 0–15 for DOS art,
 /// a <see cref="ScreenPalette"/> run for art with its own palette (0 stays 0 = see-through on icons).
 /// </summary>
-public sealed record CombatPicture(int Width, int Height, byte[] Pixels);
+/// <summary>
+/// A combat picture. <paramref name="Clear"/>, when set, is the program's see-through mask (true = see-through), kept
+/// apart from the pixels where a recolour can turn a drawn pixel into index 0 (<see cref="CombatArt.Party"/>);
+/// without it index 0 is see-through.
+/// </summary>
+public sealed record CombatPicture(int Width, int Height, byte[] Pixels, bool[]? Clear = null);
 
 /// <summary>
 /// The combat screen's DOS art (docs/re/por-art-formats.md): the 24×24 ground tiles (DUNGCOM.DAX in a 3D area,
@@ -163,20 +168,26 @@ public sealed class CombatArt
     /// recolours a CPIC picture on load through the tables DS:0CD2 → DS:0CE2: colour 13 (light magenta) becomes 8 (dark
     /// grey, black on the combat palette); the DOS art only ([?] what the Amiga art needs is not checked).
     /// </summary>
-    public CombatPicture? Monster(int picture, bool attack)
+    /// <param name="disk">The disk byte DS:5376 when the picture was loaded (LOADMON): 0x31C34 reads CPIC&lt;disk&gt;, and
+    /// the files are not all alike (CPIC3 and CPIC4 block 24 differ; s64 lane X, icon-loader oracle). That disk's file
+    /// is tried first, then the others (0: the first file that has the block).</param>
+    public CombatPicture? Monster(int picture, bool attack, int disk = 0)
     {
         int id = (picture & 0x7F) + (attack ? 128 : 0);
-        if (!_cpic.TryGetValue(id, out var p))
+        int key = disk << 8 | id;
+        if (!_cpic.TryGetValue(key, out var p))
         {
             p = null;
-            for (int d = 1; d <= 8 && p is null; d++)
+            foreach (int d in (disk is >= 1 and <= 8 ? [disk] : Array.Empty<int>()).Concat(Enumerable.Range(1, 8)))
             {
+                if (p is not null)
+                    break;
                 var s = Single(_dir, $"CPIC{d}", id, _choice, _paletteBase);
                 p = One(s);
                 if (p is not null && s is (_, 0))
                     p = p with { Pixels = MonsterColours(p.Pixels) };
             }
-            _cpic[id] = p;
+            _cpic[key] = p;
         }
         return p;
     }
@@ -224,10 +235,14 @@ public sealed class CombatArt
             Or(body, px, w, h);
         if (head is not null)
             Or(head, px, w, h);
+        // The mask is the merged one (0x1E315 ANDs the masks): see-through where head and body are both colour 0.
+        // The recolour (START 0x649C) changes the pixels only, so a colour byte with a zero nibble turns drawn pixels
+        // into colour 0 that stay opaque: the program draws them black (run under emulation s64, IconBuildProgramTests).
+        var clear = px.Select(v => v == 0).ToArray();
         var map = ColourMap(c);
         for (int i = 0; i < px.Length; i++)
             px[i] = map[px[i]];
-        return new CombatPicture(w, h, px);
+        return new CombatPicture(w, h, px, clear);
     }
 
     /// <summary>
@@ -299,7 +314,7 @@ public sealed class CombatArt
     }
 
     /// <summary>
-    /// Draws <paramref name="p"/> at (x, y), index 0 see-through (the icon loader 0x31C34 reads every block with
+    /// Draws <paramref name="p"/> at (x, y), index 0 see-through, or the picture's own mask when it has one (the icon loader 0x31C34 reads every block with
     /// colour 0 as the see-through colour: START 0x4751's mask, set by 0x4640 where a pixel is 0; read s60), mirrored when <paramref name="mirror"/>, clipped to <paramref name="clip"/>.
     /// </summary>
     public static void Draw(IndexedFrame f, CombatPicture p, int x, int y, bool mirror, (int X0, int Y0, int X1, int Y1) clip,
@@ -315,8 +330,9 @@ public sealed class CombatArt
                 int xx = x + c;
                 if (xx < clip.X0 || xx >= clip.X1)
                     continue;
-                byte v = p.Pixels[r * p.Width + (mirror ? p.Width - 1 - c : c)];
-                if (v != 0 || opaque)
+                int i = r * p.Width + (mirror ? p.Width - 1 - c : c);
+                byte v = p.Pixels[i];
+                if (opaque || (p.Clear is { } m ? !m[i] : v != 0))
                     f[xx, yy] = v;
             }
         }

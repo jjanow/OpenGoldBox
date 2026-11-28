@@ -427,7 +427,8 @@ emptied), the lit word kept. **Summary** (0x5E94, s12): the text box is cleared,
 result line: with DS:443A (a hostile that did not flee) or a duel (DS:84D4): in a duel the duel-lost text when
 DS:84DA = 0, else the duel-won text; outside a duel the party-won text. Otherwise the party-fled text when DS:443B is
 set, else the treasure-found text (a COMBAT with no monsters). Then the experience line (the duelist's or each character's share,
-DS:84D6) and a key prompt through the menu routine. **Rows (s21, read and DOSBox-X):** the screen is a full-screen window
+DS:84D6; after the party-fled and the duel-lost texts the share shown is 0, whatever was passed: s64, run under
+emulation, `por_summary_oracle.py` / `SummaryProgramTests`) and a key prompt through the menu routine. **Rows (s21, read and DOSBox-X):** the screen is a full-screen window
 (START 03F1:02E8 with 1, 1, 38, 22, no title); colour 10 at column 1: the result on row 3, the experience text and the
 share on row 5, the "experience points" text on row 7; then the menu routine 0x2CC8C on the lower-case press-enter text
 with colours 15, 15, 15 (all white). The routine starts an entry at each digit or capital (set at its CS:00AB, 0x2C99A),

@@ -29,7 +29,13 @@ public sealed class IndexedFrame(int width, int height)
                 Pixels[yy * Width + xx] = colour;
     }
 
-    /// <summary>Draws an 8×8 tile (64 indices). <paramref name="masked"/>: pixels of <see cref="MaskColour"/> are skipped.</summary>
+    /// <summary>
+    /// Draws an 8×8 tile (64 indices). <paramref name="masked"/>: pixels of <see cref="MaskColour"/> are skipped;
+    /// unmasked they draw as colour 0. The program reads every 8X8D block with colour 13 as the see-through colour and a
+    /// mask (the loader 0x32270 → START 0x4751, flag 1), and the decode 0x48E5 stores those pixels as 0, so the piece draw
+    /// START 0x4F14 without its mask flag shows them black (run under emulation s64, DrawProgramTests). Block 202, the
+    /// area map's set, has no colour-13 pixel, so no shipped screen changed.
+    /// </summary>
     public void DrawTile(int x, int y, ReadOnlySpan<byte> tile, bool masked)
     {
         if (tile.Length < 64)
@@ -45,7 +51,7 @@ public sealed class IndexedFrame(int width, int height)
                 byte p = tile[r * 8 + c];
                 if (xx < 0 || xx >= Width || (masked && p == MaskColour))
                     continue;
-                Pixels[yy * Width + xx] = p;
+                Pixels[yy * Width + xx] = p == MaskColour ? (byte)0 : p;
             }
         }
     }

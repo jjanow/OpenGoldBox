@@ -111,7 +111,7 @@ public static class CharacterView
     /// loot step). Returns the character as the page now shows it: <paramref name="shownBefore"/>'s bytes with the new
     /// money words, since the loop redraws only the money lines (encumbrance and the rest keep their old values).
     /// </summary>
-    private static EclCharacter DropMoney(TradeContext t, EclCharacter c, Venue venue,
+    internal static EclCharacter DropMoney(TradeContext t, EclCharacter c, Venue venue,
         Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?> coins, EclCharacter shownBefore)
     {
         var shown = new EclCharacter(shownBefore.Record);
@@ -555,14 +555,19 @@ public static class CharacterView
     /// with DS:471A := the pick, until the coin list is left: the money lines (0x21547), the coin list of the viewed
     /// member and the amount (the input 0x24F1D, at most what it holds) with Trade's own texts, then the transfer
     /// 0x250D5 (<see cref="TradeRules.GiveCoins"/>; refused: the overloaded message on row 24). With no money left Trade
-    /// ends; leaving the coin list after a transfer goes back to the redraw and the pick (0x23468 → 0x2315D: the flag
-    /// [bp−0x131] the last transfer cleared). Leaving the first coin list before any transfer reads that flag
-    /// unwritten `[?]` (stack contents): the Client ends Trade there.
+    /// ends; leaving the coin list after a transfer of this Trade (in this pass or an earlier one) goes back to the
+    /// redraw and the pick (0x23468 → 0x2315D: the flag [bp−0x131] the last transfer cleared, kept across passes).
+    /// Leaving a coin list before any transfer reads that flag unwritten `[?]` (stack contents): the Client ends Trade
+    /// there.
     /// </summary>
-    private static void TradeMoney(TradeContext t, EclCharacter c,
+    internal static void TradeMoney(TradeContext t, EclCharacter c,
         Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?> coins)
     {
         var texts = new CoinTexts(t.Text[Msg.TradeSelectCoin], t.Text[Msg.TradeHowMuch], t.Text[Msg.WillYouTrade]);
+        // The flag [bp−0x131] is the routine's own local: a transfer that leaves money clears it, and it keeps that value
+        // through later redraws and picks, so leaving a coin list after any transfer of this Trade goes back to the pick
+        // (s64 lane Q, run under emulation: por_money_oracle.py, MoneyTradeProgramTests).
+        bool traded = false;
         while (true)
         {
             InterfaceRedraw(t);
@@ -572,7 +577,6 @@ public static class CharacterView
             var shown = new EclCharacter(c.Record);
             shown.Items.AddRange(c.Items);
             t.TradeTarget = pick;
-            bool traded = false;
             while (true)
             {
                 for (int i = 0; i < 2 * FightItemScreens.CoinKinds; i++)

@@ -328,6 +328,10 @@ public sealed class EclVm
             ["vectors"] = string.Join(",", Vectors.Select(JsonlTraceWriter.Hex)),
         });
         var r = RunVector(Profile.InitVector, maxSteps);
+        // 0x40CD-0x40D6: after vector 4 the area loop writes $49F2 = the block now current (DS:84DC), so a NEWECL in
+        // this vector 4 leaves the new block there, not the old one NEWECL wrote (s64 lane X, area-loop oracle).
+        if (PorHandlers)
+            Memory.Write(0x49F2, (ushort)CurrentScript);
         CommandRead();
         return r;
     }
@@ -462,7 +466,9 @@ public sealed class EclVm
             Memory.PreviousViewMode = Memory.ViewMode; // DS:49F9 := DS:49FA (0x3F28)
             Memory.ViewMode = 1;
             last = RunVector(Profile.InitVector, maxStepsPerRun);
-            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
+            // 0x3EFA never tests DS:49FF: after a vector that destroyed the party the pass goes on (view mode, redraw,
+            // vectors 0 and 1, which then run nothing, and the current member restored; s64 lane X, area-loop oracle).
+            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript or EclStopReason.ExternalStop))
                 return last;
             LoadPending();
             if (ReadMem(Profile.Cells.ViewFlag) == 0 && CurrentScript is >= 25 and <= 27)
@@ -495,14 +501,14 @@ public sealed class EclVm
             }
             ScriptChanged = false;
             last = RunVector(0, maxStepsPerRun);
-            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
+            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript or EclStopReason.ExternalStop))
                 return last;
             if (ScriptChanged)
                 continue;
             last = RunVector(1, maxStepsPerRun);
             if (Memory.Party is { } party)
                 party.SetCurrent(saved);
-            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
+            if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript or EclStopReason.ExternalStop))
                 return last;
         }
         return last;

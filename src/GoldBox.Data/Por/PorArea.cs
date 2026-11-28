@@ -106,12 +106,15 @@ public sealed class PorArea
         // whose vector 4 loads none shows the saved walls.
         sg.ApplyTo(vm.Memory);
         if (vm.Memory.ViewMode < 2)
+        {
+            art.WallCache.Restore(vm.Memory);
             for (int i = 1; i <= 3; i++)
             {
                 short id = (short)vm.Memory.Read((ushort)(0x4AF9 + i));
                 if (id >= 0)
                     host.WallSetLoaded?.Invoke(vm.Memory.Read((ushort)(0x4AFC + i)) & 0xFF, id & 0xFF);
             }
+        }
         var run = sg.LoadGame(vm);
         return Finish(content, sg.ScriptId, sg.Disk, new PartyPosition(sg.X, sg.Y, sg.Facing), vm, host, recorder, run);
     }

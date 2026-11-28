@@ -6,15 +6,15 @@ Every routine of the v1.3 program (`START.EXE` and `GAME.OVR`) that the game run
 
 | Status | Meaning | Count |
 |---|---|---|
-| **W** ported whole | the Core / Client code follows the routine | 780 |
-| … W by execution | an oracle runs it (or runs its caller, for state routines), the ECL golden captures cover it, or it is empty | 625 |
-| … W by citation | the C# names its entry and the spec reads it with no open `[?]` on those lines: read and ported per the comments, not verified branch by branch | 155 |
+| **W** ported whole | the Core / Client code follows the routine | 776 |
+| … W by execution | an oracle runs it (or runs its caller, for state routines), the ECL golden captures cover it, or it is empty | 772 |
+| … W by citation | the C# names its entry and the spec reads it with no open `[?]` on those lines: read and ported per the comments, not verified branch by branch | 4 |
 | **P** patched by symptom | partly built: the C# names only inside addresses, or the spec lines carry `[?]`, or the behaviour was built from emulator observations | 0 |
 | **U** unchecked | no evidence that the engine matches it (not cited, or read in a spec but not ported) | 0 |
-| N not ported by design | platform work the module format replaces: DAX reading (the importer), disk numbers, memory release, the code wheel | 32 |
+| N not ported by design | platform work the module format replaces: DAX reading (the importer), disk numbers, memory release, BIOS video mode set / restore, the code wheel | 36 |
 | L library | Turbo Pascal run-time library, overlay manager, Crt and DOS units (one line per segment below) | 143 |
 
-Total: 955 routines (280 START, 675 GAME.OVR). W + P + U = 780 game routines.
+Total: 955 routines (280 START, 675 GAME.OVR). W + P + U = 776 game routines.
 
 Evidence column: `oracle` = a `tools/scripts/por_*_oracle.py` runs the routine under unicorn and a Core test compares (`oracle (caller)`: run inside a called routine, not trapped; drawing, text and sound callees excluded since the oracles compare state, not pixels); `golden` = an ECL handler or VM helper covered by the golden DOSBox captures EclVm matches; `C#` / `C# (inside)` = a C# comment names the entry / only addresses inside it; `spec` / `spec (inside)` = the same for `docs/*.md`; `[?]`×n = spec lines on the entry with an open question; `seen only` = every spec line on the entry is a DOSBox-X / FS-UAE observation. Port = the C# type.member whose comment names the entry. Kind: **play** = rules, state or branching; **pres** = drawing, text, sound, input timing.
 
@@ -26,7 +26,7 @@ The generator scripts are in `tools/scripts/ledger/` (s47). Set `GOLDBOX_POR_DIR
 2. Recursive descent with capstone (16-bit) from the entry point (START 0x0006), every stub entry and the sound timer interrupt (START 0x9ECA, installed through INT 21h 25h): near calls stay in the segment / unit, far calls resolve through the stubs, and decoding stops at stub paragraphs. Then a sweep for routine prologues (`55 89 E5`, `55 8B EC`) not yet covered. What stays uncovered is string constants kept in the code segments.
 3. Indirect calls: the program has three, all through tables it fills at run time: the spell routines (DS:6B84, built by 0x2A42B, called from 0x27C38; its entry 0 is a procedure variable, the target pick 0x148BE, stored by the fight at 0x988C and by the builders at 0x11EB6 / 0x2A479 and called at 0x27D88), the effect handlers (DS:6828, built by 0x11DFD, called from 0x2AEEA) and the TP run-time. The tables were read by running the two builders (`por_spell_oracle.py` set-up). The ECL dispatcher (0x3C73) is a compare chain of near calls; its opcode → handler map is in the ECL section below.
 4. Citations: every `0x` number in `docs/*.md`, `docs/re/*.md` (surveys and prior art left out) and in C# comments under `src/`: after `START` / `START.EXE` (and numbers chained to it, unless no START routine holds the number) a START address, `SSSS:OOOO` resolved by segment or stub, a range `0xA–0xB` counts for every entry inside it, otherwise a GAME.OVR offset (4–5 digits, or an exact routine entry); numbers after `+`, `$`, `DS:`, `hunk n` or `Amiga` are skipped. A citation counts for the routine whose decoded instructions hold it; "entry" means the routine's first address. The oracles were read by hand (their `e.call` targets count, trapped routines do not).
-5. Rows marked with a note in the gap lists were checked by hand; the rest follow the rule in "Statuses". The count is 210 START and 2274 GAME.OVR addresses cited, on 759 routines.
+5. Rows marked with a note in the gap lists were checked by hand; the rest follow the rule in "Statuses". The count is 212 START and 2279 GAME.OVR addresses cited, on 761 routines.
 
 ## Title to ending: screens and paths
 
@@ -34,19 +34,19 @@ Each path's root routines and everything they call, without entering another pat
 
 | Code | Path | Roots | Routines | W | P | U | Play gaps (P + U, kind play) |
 |---|---|---|---|---|---|---|---|
-| Su | Start-up, title, introduction | START 0x0006, START 0x4354, 0x06FB, 0x0AA9, 0x2EA4C, 0xE600 | 86 | 86 | 0 | 0 | — |
-| Pm | Party menu, creation, Modify, icons, roster | 0x19AE0, 0x19EEB, 0x1BA1E, 0x1D1AC, 0x1E684, 0x1EAD2 | 455 | 455 | 0 | 0 | — |
-| Ex | Area loop, 3D view, area map, overland, doors | 0x403E, 0x17054, 0x17438, 0x2DCF4, 0x2EEF4, 0x2DE38 | 465 | 465 | 0 | 0 | — |
-| Ecl | ECL VM and host opcodes | 0x3C73, 0x3EB7, 0x7689, 0x7814 | 386 | 386 | 0 | 0 | — |
-| Enc | Encounters (monsters, close-up, menu, parley, surprise) | 0x2C3E, 0x3311, 0x155D, 0x240F, 0x236F, 0x1196, 0x10FA, 0x1EEAA, 0x7A21 | 85 | 85 | 0 | 0 | — |
-| Cb | Combat (map, menu, moves, AI, spells, effects, items, after combat) | 0x24E1, 0x9881, 0x6AA5 | 518 | 518 | 0 | 0 | — |
-| Cp | Camp (all menus, rest, Memorize, Scribe, Cast, Alter) | 0x196A0, 0x24A66 | 462 | 462 | 0 | 0 | — |
-| Sh | Shops, temples, venues (PROGRAM, CALL) | 0x7212, 0x5280, 0x3B56, 0x3A15 | 469 | 469 | 0 | 0 | — |
+| Su | Start-up, title, introduction | START 0x0006, START 0x4354, 0x06FB, 0x0AA9, 0x2EA4C, 0xE600 | 83 | 83 | 0 | 0 | — |
+| Pm | Party menu, creation, Modify, icons, roster | 0x19AE0, 0x19EEB, 0x1BA1E, 0x1D1AC, 0x1E684, 0x1EAD2 | 452 | 452 | 0 | 0 | — |
+| Ex | Area loop, 3D view, area map, overland, doors | 0x403E, 0x17054, 0x17438, 0x2DCF4, 0x2EEF4, 0x2DE38 | 462 | 462 | 0 | 0 | — |
+| Ecl | ECL VM and host opcodes | 0x3C73, 0x3EB7, 0x7689, 0x7814 | 382 | 382 | 0 | 0 | — |
+| Enc | Encounters (monsters, close-up, menu, parley, surprise) | 0x2C3E, 0x3311, 0x155D, 0x240F, 0x236F, 0x1196, 0x10FA, 0x1EEAA, 0x7A21 | 82 | 82 | 0 | 0 | — |
+| Cb | Combat (map, menu, moves, AI, spells, effects, items, after combat) | 0x24E1, 0x9881, 0x6AA5 | 514 | 514 | 0 | 0 | — |
+| Cp | Camp (all menus, rest, Memorize, Scribe, Cast, Alter) | 0x196A0, 0x24A66 | 459 | 459 | 0 | 0 | — |
+| Sh | Shops, temples, venues (PROGRAM, CALL) | 0x7212, 0x5280, 0x3B56, 0x3A15 | 466 | 466 | 0 | 0 | — |
 | Tl | Treasure and loot | 0x26F6 | 32 | 32 | 0 | 0 | — |
-| Lv | Training and level up | 0x1C32D, 0x2AA87 | 66 | 66 | 0 | 0 | — |
-| Sv | Save and load | 0x1FD3E, 0x1F5E8 | 46 | 46 | 0 | 0 | — |
-| End | End game | 0x20941, 0x206A3 | 52 | 52 | 0 | 0 | — |
-| Kd | Party killed / destroyed | 0x34BB, 0x5A47 | 286 | 286 | 0 | 0 | — |
+| Lv | Training and level up | 0x1C32D, 0x2AA87 | 64 | 64 | 0 | 0 | — |
+| Sv | Save and load | 0x1FD3E, 0x1F5E8 | 43 | 43 | 0 | 0 | — |
+| End | End game | 0x20941, 0x206A3 | 49 | 49 | 0 | 0 | — |
+| Kd | Party killed / destroyed | 0x34BB, 0x5A47 | 283 | 283 | 0 | 0 | — |
 
 The Paths column of the unit tables below uses these codes (the paths whose closure holds the routine).
 
@@ -62,14 +62,16 @@ None since s52: every play row is W or N (the W-by-citation rows are listed in t
 
 None since s63: every presentation row is W or N.
 
-### Closed in s63
+### Still by citation (s64)
 
-Rows that left the ranked lists this session (their status stays in the unit tables). Earlier lanes' reads are in `s52-lane-A.md` … `s52-lane-F.md`, `s60-lane-T.md`, `-V`, `-A`, `-C`, `-M` and under "Statuses set by hand".
+s64 ran the W-by-citation rows under emulation in nine lanes: each has an oracle and a test that compares the routine's own output (state, pixels, strings or port writes); per-oracle roots, traps and credit are in `s64-lane-S.md`, `-T`, `-V`, `-X`, `-P`, `-F`, `-Q`, `-R`, `-U`. Earlier lanes' reads are in `s52-lane-A.md` … `s52-lane-F.md`, `s60-lane-T.md`, `-V`, `-A`, `-C`, `-M` and under "Statuses set by hand". These rows stay W by citation:
 
 | Routine | Role | St | Note |
 |---|---|---|---|
-| 0x2581C | coin row parser: the picked row's coin kind and its amount-question label | W | done s63: read whole and run under emulation (`por_coinrow_oracle.py`, `CoinRowProgramTests`); the Client takes the kind back from the row (`CombatSheet.PickedCoin`) |
-| 0x32270 | 8X8D tile-block loader into symbol blocks 0–4 (start-up, wall sets); fatal when missing | W | read whole s63 (view3d.md "The tile-block loader 0x32270"): slot guard 0–4, 8X8D<disk>, fatal when missing; `PorViewArt` |
+| START 0x46BB | picture decode helper, CGA mode only | W | runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release]) |
+| START 0x5B49 | mirror primitive of 0x5C07, CGA | W | runs only in CGA mode (0x5C07's CGA mirror); the engine draws EGA |
+| START 0x5BD6 | mirror primitive of 0x5C07, Tandy | W | runs only in Tandy mode (0x5C07's Tandy mirror); the engine draws EGA |
+| START 0x36FE | overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own) | W | read whole s64 lane T: its own output is DS:49F3 := 3; the five drawing routines it calls are their own rows, run by execution |
 
 Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory release, the code wheel) and the library segments, which the module format and .NET replace.
 
@@ -217,7 +219,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x2F6FF | W | read whole s52 (s52-lane-F.md) |
 | 0x2F9BE | W | read whole s52 (s52-lane-F.md) |
 | 0x3083F | W | read whole s52: palette restore when DS:4A1E = 1 |
-| 0x31A8E | W | read whole s52 (s52-lane-F.md) |
+| 0x31A8E | N | s64 lane F: DAX reading and a copy into DS:5E52; the importer and the module art replace it |
 | 0x31B5D | W | read whole s52 (s52-lane-F.md) |
 | 0x31C34 | W | read whole s52 (s52-lane-F.md) |
 | 0x32123 | N | s60 lane T: debug only, the Client has no debug mode |
@@ -243,7 +245,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x32CA | W | read whole s52 (s52-lane-F.md) |
 | START 0x3379 | W | read whole s60 lane T (every case; the open `[?]` is about indirect callers) |
 | START 0x34AB | W | read whole s52 (s52-lane-F.md) |
-| START 0x36FE | W | read whole s52 (s52-lane-F.md) |
+| START 0x36FE | W | s64 lane T: read whole; its only own output is DS:49F3 := 3, its callees are their own rows |
 | START 0x3728 | W | read whole s52 (s52-lane-F.md) |
 | START 0x37E8 | W | read whole s52 (s52-lane-F.md) |
 | START 0x3F10 | W | read whole s52 (s52-lane-F.md) |
@@ -251,22 +253,22 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x41F8 | W | read whole s52 (s52-lane-F.md) |
 | START 0x4354 | W | read whole s60 lane V (five POOL.CFG lines; the Client: EGA, --sound, full introduction) |
 | START 0x4640 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x46BB | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x470F | W | read s60 lane V (video mode set / restore) |
-| START 0x473F | W | read s60 lane V (video mode set / restore) |
+| START 0x46BB | W | s64 lane S: runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release]) |
+| START 0x470F | N | s64 lane S: BIOS video mode set; no game state or pixels, MonoGame owns the display |
+| START 0x473F | N | s64 lane S: BIOS video mode restore; no game state or pixels, MonoGame owns the display |
 | START 0x4751 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x48E5 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x4F14 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x53B1 | W | read whole s52 (s52-lane-F.md) |
 | START 0x5AC4 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x5B49 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x5BD6 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
+| START 0x5B49 | W | s64 lane V: runs only in CGA mode; the engine draws EGA |
+| START 0x5BD6 | W | s64 lane V: runs only in Tandy mode; the engine draws EGA |
 | START 0x5C07 | W | read whole s52 (s52-lane-F.md) |
 | START 0x5F91 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x6192 | W | read whole s52 (s52-lane-F.md) |
 | START 0x649C | W | EGA mode run s58 (por_recolour_oracle.py, OverlandRecovery.Recolour); CGA/Tandy modes not modelled |
 | START 0x6ACE | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x6BD5 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
+| START 0x6BD5 | N | s64 lane S: memory release (run untrapped in por_picture_oracle.py, frees logged, nothing to port) |
 | START 0x6C72 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x704D | W | read whole s52 (s52-lane-F.md) |
 | START 0x7090 | N | s60 lane T: machine level (EGA registers, video pages, cell fill, clear) |
@@ -375,13 +377,13 @@ Library segments (status L, not listed one by one):
 | 0AA2 (START 0xAA20…) | 22 | Turbo Pascal overlay manager (INT 3Fh handler, overlay buffer, reads from GAME.OVR) |
 | 0AF8 (START 0xAF80…) | 95 | Turbo Pascal System unit: heap (GetMem / FreeMem), strings, sets, longint and real arithmetic, file I/O, Halt |
 
-#### Segment 0000: main program (1 routines: W 1 (0 by execution))
+#### Segment 0000: main program (1 routines: W 1 (1 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x0006 | main program: unit inits, configuration, introduction, code wheel, party menu, view colours, area loop, party-destroyed exit | W | play | Su | C#, spec | Program, GameClock.BackdropRule |
+| START 0x0006 | main program: unit inits, configuration, introduction, code wheel, party menu, view colours, area loop, party-destroyed exit | W | play | Su | oracle, C#, spec | Program, GameClock.BackdropRule |
 
-#### Segment 00BA: game core helpers (stats, messages, distance, lists, screen redraws) (52 routines: W 52 (48 by execution))
+#### Segment 00BA: game core helpers (stats, messages, distance, lists, screen redraws) (52 routines: W 52 (51 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -408,14 +410,14 @@ Library segments (status L, not listed one by one):
 | START 0x202B | remove a memorised spell | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightRules.ApplyAttackDamage, FightSpells, FightSpells.RemoveSpell |
 | START 0x20A9 | unlink and free an item | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CharacterView.DropOnPage, DropSpentWeapon, FightSpells.UseItemNow |
 | START 0x2197 | append an item copy to a character | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | TradeRules.GiveItem, EffectHandlers.SpiritualHammer |
-| START 0x2233 | row-24 message | W | pres | Pm Ex Ecl Cb Cp Sh Lv Kd | C#, spec | HallPicture.HallState, HallScreens.Password, CombatView.KeptList |
+| START 0x2233 | row-24 message | W | pres | Pm Ex Ecl Cb Cp Sh Lv Kd | oracle, C#, spec | HallPicture.HallState, HallScreens.Password, CombatView.KeptList |
 | START 0x228C | combat / status message line | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightSpells.CombatCastStep |
 | START 0x2383 | clear the message window | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec, `[?]`×1 | CombatChooser.Attach, CombatChooser.PrintCreatureMessage, CombatChooser.ClearMessageWindow |
 | START 0x23B6 | character name in its colour (in play, hostile) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | oracle (caller), C#, spec | PorAmigaText, CombatChooser.NameColour, CharacterView.LetGoOnPage |
 | START 0x2432 | draw an icon at a cell (picture, slot, mirror) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FlightAnimation, FlightAnimation.SpellBlock, FlightAnimation.AimCursor |
 | START 0x257E | hit / effect icon flash with delays | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.ShowHit, FightSpells.CastNow, FightSpells.HoldPerson |
 | START 0x25C9 | moving icon (flight path) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Flying, CombatChooser.FlightPathMax, CombatChooser.Flight |
-| START 0x2B8B | effect message (text and pause) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | C#, spec, `[?]`×1 | PorTextCatalog, CombatChooser.EffectMessage, CombatChooser.EffectTextMessage |
+| START 0x2B8B | effect message (text and pause) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorTextCatalog, CombatChooser.EffectMessage, CombatChooser.EffectTextMessage |
 | START 0x2D39 | find a creature's effect record by id | W | play | Pm Ex Ecl Enc Cb Cp Sh Tl Lv Kd | oracle (caller), C#, spec | MonsterAi.CrossingEffects, EffectHandlers.CharmGaze, EffectHandlers.TriggerEffect |
 | START 0x2DC8 | what a hit does (HP, status) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | ClientPlayer.DamageApplied, FightRules.InflictDamage, EffectHandlers.NonWeaponDamage |
 | START 0x2EEA | healed-amount message | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorTextCatalog.Image, CombatChooser.HealedWords, CombatChooser.EffectMessage |
@@ -424,12 +426,12 @@ Library segments (status L, not listed one by one):
 | START 0x2FD3 | count enemies within range | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | FightSpells.CastOneSide, FightSpells.EnemiesBeside, MonsterAi.EnemiesWithin |
 | START 0x30FB | distance between two creatures | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | NoFightEffects.IFightGeometry, IFightGeometry, FightRules.RangePenalty |
 | START 0x31D7 | end a creature's actions | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightRules.EndActions, FightSpells.ContinueCastingAuto, FightSpells.UseItemNow |
-| START 0x3226 | Guard | W | play | Cb | C#, spec | PorTextCatalog.Image, CombatChooser.Attach, MonsterAi.FinishRound |
+| START 0x3226 | Guard | W | play | Cb | oracle, C#, spec | PorTextCatalog.Image, CombatChooser.Attach, MonsterAi.FinishRound |
 | START 0x3262 | spell table entry (DS:31FA + 16·id) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorSpellData.Spells, FightSpells, FightSpells.CasterLevel |
 | START 0x32CA | 3D layout frame (inner boxes) | W | pres | Pm Ex Ecl Cb Cp Sh End | oracle (caller), C#, spec | ClientPlayer.DrawInterface, ClientPlayer.WindowsDrawn, Draw |
 | START 0x3379 | screen redraw by case (hall, camp, loot, shop pictures and boxes) | W | pres | Pm Ex Ecl Cb Cp Sh End | oracle (caller), C#, spec, `[?]`×2 | ClientPlayer, ExploreScreen |
 | START 0x34AB | position line | W | pres | Pm Ex Ecl Cb Cp Sh End | oracle (caller), C#, spec | ClientPlayer.DrawInterface, PositionLineDrawn, ShownStatusLine |
-| START 0x36FE | overland interface redraw | W | pres | Ex | C#, spec | PorGame.RunLoadedEntry, ClientPlayer.OtherLayout, AreaLoop.OverlandInterfacePending |
+| START 0x36FE | overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own) | W | pres | Ex | C#, spec | PorGame.RunLoadedEntry, ClientPlayer.OtherLayout, AreaLoop.OverlandInterfacePending |
 | START 0x3728 | screen clear | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.Notice, FightSpells.CombatCastStep, FightMenu.Cast |
 | START 0x37E8 | ask whom (member pick prompt) | W | pres | Pm Ex Ecl Cb Cp Sh | oracle (caller), C#, spec | PorTextCatalog.Image, MemberPick, MemberPick.Run |
 | START 0x39A3 | has a ranged weapon | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightRules.HasRangedWeapon |
@@ -438,47 +440,47 @@ Library segments (status L, not listed one by one):
 | START 0x3AF7 | race level limit | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | FightKit.WireLevels, EffectHandlers.RaceLevelLimit, LevelStatsTables.LevelStats |
 | START 0x3C3E | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Segment 03F1: windows and frames (4 routines: W 4 (1 by execution))
+#### Segment 03F1: windows and frames (4 routines: W 4 (4 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x3F10 | window frame draw | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | C#, spec | OutsideEffectMessages.Message, TradeContext.FrameTextBox, RestUi.CastMenu |
-| START 0x4047 | window inside blank | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | C#, spec | PartyMenuFlow.Add, CharacterView.ProgramItems, CharacterView.DropOnPage |
-| START 0x41F8 | window (frame and cleared inside) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | C#, spec | PorAmigaFrame, KeyRequest.WindowLine, ListRequest.SpellPageLayout |
+| START 0x3F10 | window frame draw | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | OutsideEffectMessages.Message, TradeContext.FrameTextBox, RestUi.CastMenu |
+| START 0x4047 | window inside blank | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | oracle, C#, spec | PartyMenuFlow.Add, CharacterView.ProgramItems, CharacterView.DropOnPage |
+| START 0x41F8 | window (frame and cleared inside) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | PorAmigaFrame, KeyRequest.WindowLine, ListRequest.SpellPageLayout |
 | START 0x4277 | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 
-#### Segment 042B: start-up configuration (1 routines: W 1 (0 by execution))
+#### Segment 042B: start-up configuration (1 routines: W 1 (1 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x4354 | start-up configuration: command line, video mode, sound device, installer flags (only the `F` line read) | W | pres | Su | C#, spec | Program |
+| START 0x4354 | start-up configuration: command line, video mode, sound device, installer flags (only the `F` line read) | W | pres | Su | oracle, C#, spec | Program, PcSoundDevice.PcSoundConfig, PcSoundConfig.FromLetter |
 
-#### Segment 0464: pictures: read, decode, draw (20 routines: W 20 (1 by execution))
+#### Segment 0464: pictures: read, decode, draw (20 routines: W 17 (14 by execution), N 3)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x4640 | [?] picture decode helper | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | C# | CombatArt.Draw |
-| START 0x46BB | [?] picture buffer helper | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | C# | OverlandRecovery.Recolour |
-| START 0x470F | [?] picture helper (start-up) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | — | — |
-| START 0x473F | [?] picture block free / release | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | spec | — |
-| START 0x4751 | picture block read (DAX block → buffer) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | C#, spec | CombatArt.Draw |
-| START 0x48E5 | [?] picture decode (block unpack into the off-screen buffer) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | — | — |
-| START 0x4F14 | [?] masked piece draw (tiles, wall pieces) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | spec | — |
-| START 0x53B1 | picture block draw (FINAL, frames) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | C#, spec | CombatChooser.DrawFlying, CombatScreen.DrawMap, EndGameLine.EndGamePicture |
-| START 0x5AC4 | [?] picture draw helper | W | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
-| START 0x5B49 | [?] picture draw helper | W | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
-| START 0x5BD6 | [?] picture draw helper | W | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
-| START 0x5C07 | [?] picture draw variant (with 0x5AC4 / 0x5B49 / 0x5BD6) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | C#, spec | CombatScreen.Mirrored |
-| START 0x5F91 | picture block draw at a screen cell | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | spec | — |
-| START 0x6192 | off-screen buffer to EGA memory | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | C#, spec | OverlandRecovery, EffectHandlers.PutOutOfPlay |
-| START 0x649C | picture block recolour (from/to maps, random dissolve) | W | play | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | C#, spec | OverlandRecovery, OverlandRecovery.Colours, OverlandRecovery.Recolour |
-| START 0x6ACE | [?] palette flash / picture show | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | C#, spec | OverlandRecovery.Recolour |
-| START 0x6BD5 | picture memory free | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | spec | — |
-| START 0x6C72 | [?] recolour (icon palette, backdrop) | W | pres | Pm Ex | C# | DrawIcons |
-| START 0x704D | palette register flash (INT 10h) | W | pres | Su Pm Ex Ecl Cb Cp Sh Kd | C#, spec | Intro.FlashRegister |
+| START 0x4640 | [?] picture decode helper | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C# | CombatArt.Draw |
+| START 0x46BB | picture decode helper, CGA mode only | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | C# | OverlandRecovery.Recolour |
+| START 0x470F | BIOS video mode set | N | pres | Su | — | — |
+| START 0x473F | BIOS video mode restore (also on a fatal halt) | N | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | spec | — |
+| START 0x4751 | picture block read (DAX block → buffer) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C#, spec | CombatArt.Draw, IndexedFrame.DrawTile |
+| START 0x48E5 | [?] picture decode (block unpack into the off-screen buffer) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C#, spec | IndexedFrame.DrawTile |
+| START 0x4F14 | [?] masked piece draw (tiles, wall pieces) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | IndexedFrame.DrawTile |
+| START 0x53B1 | picture block draw (FINAL, frames) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | CombatChooser.DrawFlying, CombatScreen.DrawMap, EndGameLine.EndGamePicture |
+| START 0x5AC4 | mirror primitive of 0x5C07, EGA | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle | — |
+| START 0x5B49 | mirror primitive of 0x5C07, CGA | W | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
+| START 0x5BD6 | mirror primitive of 0x5C07, Tandy | W | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
+| START 0x5C07 | [?] picture draw variant (with 0x5AC4 / 0x5B49 / 0x5BD6) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | CombatScreen.Mirrored |
+| START 0x5F91 | picture block draw at a screen cell | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | oracle, spec | — |
+| START 0x6192 | off-screen buffer to EGA memory | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | DrawIconPair, OverlandRecovery, EffectHandlers.PutOutOfPlay |
+| START 0x649C | picture block recolour (from/to maps, random dissolve) | W | play | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C#, spec | CombatArt.Party, OverlandRecovery, OverlandRecovery.Colours |
+| START 0x6ACE | picture record allocation (record header) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | oracle, C#, spec | OverlandRecovery.Recolour |
+| START 0x6BD5 | picture memory free | N | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | spec | — |
+| START 0x6C72 | rectangle fill in a picture buffer | W | pres | Pm Ex | oracle, C# | DrawIconPair |
+| START 0x704D | palette register flash (INT 10h) | W | pres | Su Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | Intro.FlashRegister |
 | START 0x708A | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 
-#### Segment 0709: text, input, time (20 routines: W 14 (4 by execution), N 6)
+#### Segment 0709: text, input, time (20 routines: W 14 (14 by execution), N 6)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -487,20 +489,20 @@ Library segments (status L, not listed one by one):
 | START 0x7130 | [?] text set-up helper | N | pres | Su | — | — |
 | START 0x7147 | [?] window / box fill helper | N | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | — | — |
 | START 0x720C | [?] palette / colour set-up (start-up) | N | pres | Su | — | — |
-| START 0x726F | glyph draw | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | C#, spec | PorAmigaRunes, TextWindow, TextWindow.ScreenRight |
-| START 0x767B | see `combat-map.md` Start messages | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv Kd | C#, spec | CombatChooser.BattleBegins, ClientPlayer.Flash |
-| START 0x76B6 | string draw (column, row, colour) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | C#, spec | CombatChooser.BattleBegins, SpellPageLayout.WholeTitle, TradeContext.ShowPageBare |
-| START 0x7737 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | C#, spec | TextWindow.Typed, TextWindow.OriginalWordEndHang, TextWindow.PrintDos |
-| START 0x77A4 | text window helper (typing state) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | C#, spec | TextWindow.PrintDos |
+| START 0x726F | glyph draw | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, C#, spec | PorAmigaRunes, TextWindow, TextWindow.ScreenRight |
+| START 0x767B | see `combat-map.md` Start messages | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv Kd | oracle, C#, spec | CombatChooser.BattleBegins, ClientPlayer.Flash |
+| START 0x76B6 | string draw (column, row, colour) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, C#, spec | CombatChooser.BattleBegins, SpellPageLayout.WholeTitle, TradeContext.ShowPageBare |
+| START 0x7737 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | TextWindow.Typed, TextWindow.OriginalWordEndHang, TextWindow.PrintDos |
+| START 0x77A4 | text window helper (typing state) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | TextWindow.PrintDos |
 | START 0x77F8 | text window (typing, paging) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | Calls.KeyPagePen, PorProgram.PagePrompt, CombatView.Panel, TextWindow.PrintDos (s48: the 255-character hang fixed, the original behind TextWindow.OriginalWordEndHang) |
 | START 0x7A73 | line input (INPUTSTR, names) | W | pres | Su Pm Ecl | oracle, C#, spec | TextRequest.Takes, ClientPlayer.InputNumber, Answer |
 | START 0x7BF6 | number input (INPUTNUM) | W | pres | Ecl | oracle, C#, spec | AmigaView.Number, ClientPlayer.InputNumber, DosLineInput |
-| START 0x7C85 | row-24 key prompt | W | pres | Pm Ex Ecl Enc Cb Cp Sh Tl Sv Kd | C#, spec | PorAmigaText, Setup.PenSites, Calls.KeyPagePen |
-| START 0x7CCF | GetTime (hundredths) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End | C#, spec | PictureAnimation, EndGamePicture.EndGameAnimation, DosClock |
+| START 0x7C85 | row-24 key prompt | W | pres | Pm Ex Ecl Enc Cb Cp Sh Tl Sv Kd | oracle, C#, spec | PorAmigaText, Setup.PenSites, Calls.KeyPagePen |
+| START 0x7CCF | GetTime (hundredths) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End | oracle, C#, spec | PictureAnimation, EndGamePicture.EndGameAnimation, DosClock |
 | START 0x7D3B | [?] text / box helper (Items page, View) | N | pres | Pm Ex Cb Cp Sh | — | — |
-| START 0x7DF8 | bottom-line message for game speed × 225 ms | W | pres | Pm Ex Lv | C#, spec | Calls.TimedWarnPen, HallPicture.HallState, HallScreens.Message |
-| START 0x7E4E | game-speed delay | W | pres | Pm Ex Ecl Cb Cp Sh Lv Sv End Kd | C#, spec | CombatChooser.MessageMs, AmigaView.MessagePause, CharacterView.PauseOnly |
-| START 0x7E63 | box blank after a pick | W | pres | Pm Ex Ecl Enc Cb Cp Sh End Kd | C#, spec | TextWindow.Clear, TextWindow.ClearRect, TextWindow.PrintDos |
+| START 0x7DF8 | bottom-line message for game speed × 225 ms | W | pres | Pm Ex Lv | oracle, C#, spec | Calls.TimedWarnPen, HallPicture.HallState, HallScreens.Message |
+| START 0x7E4E | game-speed delay | W | pres | Pm Ex Ecl Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | CombatChooser.MessageMs, AmigaView.MessagePause, CharacterView.PauseOnly |
+| START 0x7E63 | box blank after a pick | W | pres | Pm Ex Ecl Enc Cb Cp Sh End Kd | oracle, C#, spec | TextWindow.Clear, TextWindow.ClearRect, TextWindow.PrintDos |
 | START 0x8012 | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 
 #### Segment 0802: DAX archive reader (open, index, block read, unpack) (18 routines: N 18)
@@ -526,28 +528,28 @@ Library segments (status L, not listed one by one):
 | START 0x897D | [?] disk helper | N | play | Pm Ecl Sv | spec | — |
 | START 0x8988 | empty routine (unit init or empty handler) | N | pres | Su | — | — |
 
-#### Segment 0899: disk number, keys while busy, sound stop (5 routines: W 5 (4 by execution))
+#### Segment 0899: disk number, keys while busy, sound stop (5 routines: W 5 (5 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x8990 | sound stop command | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle (caller), C#, spec | Program, PartyMenuFlow.Run |
-| START 0x89E9 | keys while busy (toggles) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle (caller), C#, spec | Waiting.ReadingKeys |
+| START 0x8990 | sound stop command | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle (caller), C#, spec | Program, HallScreens.Run, PartyMenuFlow.Run |
+| START 0x89E9 | keys while busy (toggles) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle (caller), C#, spec | Waiting.ReadingKeys, MoneyInput |
 | START 0x8A94 | key flush | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | oracle (caller), C#, spec | TextWindow.PrintDos, IntroLine.Intro, Intro.Key |
-| START 0x8AB2 | key poll (no action) | W | pres | Cb | C#, spec | Waiting.Discard, FightKit.AiKey, FightKit.Create |
+| START 0x8AB2 | key poll (no action) | W | pres | Cb | oracle, C#, spec | Waiting.Discard, FightKit.AiKey, FightKit.Create |
 | START 0x8ACC | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Segment 08AE: sound driver (PC speaker / Tandy, timer interrupt) (16 routines: W 16 (9 by execution))
+#### Segment 08AE: sound driver (PC speaker / Tandy, timer interrupt) (16 routines: W 16 (16 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| START 0x8AE0 | sound: driver entry | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | spec | — |
-| START 0x8B4C | sound: driver helper | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | — | — |
-| START 0x8BBC | sound: driver start | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | C#, spec | ISoundPorts.PcSoundDevice |
-| START 0x8C5B | sound: device set-up | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | — | — |
-| START 0x8C85 | sound: tune cue | W | pres | Su Pm Ex Ecl Cb Cp Sh Kd | spec | — |
+| START 0x8AE0 | sound time (BIOS minutes × 6000 + hundredths, low 16 bits) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, spec | — |
+| START 0x8B4C | sound delay on the sound time | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
+| START 0x8BBC | sound command (tune start / stop through the driver) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, C#, spec | ISoundPorts.PcSoundDevice |
+| START 0x8C5B | sound suspend / resume (timer uninstall and reinstall) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
+| START 0x8C85 | sound auto-stop set | W | pres | Su Pm Ex Ecl Cb Cp Sh Kd | oracle, spec | — |
 | START 0x8CB2 | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 | START 0x9E5C | sound: timer install | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
-| START 0x9E91 | sound: timer restore | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | — | — |
+| START 0x9E91 | sound timer uninstall (CS:13B1) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, spec | — |
 | START 0x9ECA | sound: timer interrupt (tick) | W | pres | — | oracle | — |
 | START 0x9F57 | sound: per-tick voice step (from the timer interrupt) | W | pres | — | oracle (caller) | — |
 | START 0x9FCC | sound: per-tick voice step (from the timer interrupt) | W | pres | — | oracle (caller) | — |
@@ -555,7 +557,7 @@ Library segments (status L, not listed one by one):
 | START 0xA0EB | sound: port write helper | W | pres | — | oracle (caller) | — |
 | START 0xA222 | sound: PC-speaker tune programmer | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
 | START 0xA28E | sound: Tandy tune programmer | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
-| START 0xA2FA | sound: driver helper | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | — | — |
+| START 0xA2FA | sound output gate | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle | — |
 
 ### GAME.OVR
 
@@ -566,13 +568,13 @@ Library segments (status L, not listed one by one):
 | 0x004A | HeapError handler (installed by 0x00B4): out of memory → warning, the game save while DS:49D0 ≠ 0 until it succeeds, then quit | N | play | — | spec | — |
 | 0x00B4 | unit 0x16 init (START 0xF1): installs 0x004A as Turbo Pascal's HeapError (DS:4414 / 4416) | N | play | Su | C#, spec | Program |
 
-#### Unit 0x00D4–0x08E1 (stub 19): introduction (4 routines: W 4 (1 by execution))
+#### Unit 0x00D4–0x08E1 (stub 19): introduction (4 routines: W 4 (4 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x00D4 | introduction wait (time or key, key flush) | W | pres | Su | spec | — |
-| 0x02DA | introduction credits page | W | pres | Su | C#, spec | PorTextCatalog, IntroScreen.DrawCredits, IntroStep |
-| 0x06FB | the introduction: logo, title, credits | W | pres | Su | C#, spec | Program, IntroScreen, IntroLine.Intro |
+| 0x00D4 | introduction wait (time or key, key flush) | W | pres | Su | oracle, spec | — |
+| 0x02DA | introduction credits page | W | pres | Su | oracle, C#, spec | PorTextCatalog, IntroScreen.DrawCredits, IntroStep |
+| 0x06FB | the introduction: logo, title, credits | W | pres | Su | oracle, C#, spec | Program, IntroScreen, IntroLine.Intro |
 | 0x08DD | empty routine (unit init or empty handler) | W | play | Su | C# (inside) | PorProgram |
 
 #### Unit 0x09AC–0x0D09 (stub 1C): code wheel (2 routines: W 1 (1 by execution), N 1)
@@ -582,7 +584,7 @@ Library segments (status L, not listed one by one):
 | 0x0AA9 | code wheel (copy protection) | N | pres | Su | C#, spec | Program |
 | 0x0D05 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x0D46–0x4252 (stub 1F): ECL opcode handlers, dispatcher, run loop, area loop (56 routines: W 56 (50 by execution))
+#### Unit 0x0D46–0x4252 (stub 1F): ECL opcode handlers, dispatcher, run loop, area loop (56 routines: W 56 (56 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -605,7 +607,7 @@ Library segments (status L, not listed one by one):
 | 0x1833 | ECL CMPAND handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
 | 0x1898 | ECL IFEQ/IFNE/IFLT/IFGT/IFLE/IFGE handler | W | play | Ecl | golden, C# (inside) | Carrying, EclVm |
 | 0x1917 | ECL NEWECL handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
-| 0x19BA | ECL LOADFILES/LOADPIECES handler | W | play | Ecl | golden, C#, spec | EclVm.DoLoadFiles, EclVm.DoLoadPieces, EclMemory.FilesLoadedSinceSwitch |
+| 0x19BA | ECL LOADFILES/LOADPIECES handler | W | play | Ecl | golden, C#, spec | WallSetCache, WallSetCache.Emptied, EclVm.DoLoadFiles |
 | 0x1B35 | ECL AND/OR handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
 | 0x1BA4 | ECL GETTABLE handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
 | 0x1C02 | ECL SAVETABLE handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
@@ -613,9 +615,9 @@ Library segments (status L, not listed one by one):
 | 0x1E17 | ECL HMENU handler | W | play | Ecl | golden, C#, spec | PorTextCatalog.Overlay, ClientPlayer.OneWordSwap, EclVm.Execute |
 | 0x1FA3 | ECL CLRMON handler | W | play | Ecl | golden, spec | — |
 | 0x200C | ECL PARTYSTR handler | W | play | Ecl | golden, C#, spec | EclVm.PartyStrength |
-| 0x211D | CHKPARTY helper: writes a VM cell (0x814A) | W | play | Ecl | C# (inside), spec (inside) | PartyMenuFlow, AmigaView |
+| 0x211D | CHKPARTY helper: writes a VM cell (0x814A) | W | play | Ecl | oracle, C# (inside), spec (inside) | PartyMenuFlow, AmigaView |
 | 0x217B | ECL CHKPARTY handler | W | play | Ecl | golden, C#, spec | EclVm, EclPartyRules, EclPartyRules.CheckParty |
-| 0x236F | ECL PSURPRISE handler | W | play | Enc | golden, C#, spec (inside) | OutsideEffectMessages.Message |
+| 0x236F | ECL PSURPRISE handler | W | play | Enc | golden, C#, spec (inside) | OutsideEffectMessages.Cut40 |
 | 0x240F | ECL SURPRISE handler | W | play | Enc | golden, C#, spec | EclVm.Execute |
 | 0x24E1 | ECL COMBAT handler | W | play | Cb | golden, C#, spec | EncounterHost.Combat, IEncounterUi.ICombatRunner |
 | 0x263E | ECL ONGOTO/ONGOSUB handler | W | play | Ecl | golden, C#, spec | CombatChooser.Flight, EclVm.Execute, EclVm.LoadVariadic |
@@ -634,21 +636,21 @@ Library segments (status L, not listed one by one):
 | 0x38C4 | ECL ADDNPC handler | W | play | Ecl | golden, C#, spec | EclVm.DoAddNpc |
 | 0x3949 | ECL SPELL handler | W | play | Ecl | golden, C#, spec | EclVm, EclPartyRules, EclPartyRules.Spell |
 | 0x3A15 | ECL CALL handler | W | play | Sh | golden, C#, spec | EncounterHost.AfterCombatStep, EclProfiles.Por13 |
-| 0x3B19 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Ex Sh | C#, spec | AreaCommand, AreaLoop.Encamp, EclVm.ProgramCamp |
+| 0x3B19 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Ex Sh | oracle, C#, spec | AreaCommand, AreaLoop.Encamp, EclVm.ProgramCamp |
 | 0x3B56 | ECL PROGRAM handler | W | play | Sh | golden, C#, spec | ClientPlayer.ProgramCamp, EclVm, IEclHost |
 | 0x3BC3 | ECL PROTECT handler | W | play | Ecl | golden, C#, spec | ClientPlayer.DrawGlyphs, EclVm, IEclHost |
-| 0x3C73 | ECL opcode dispatcher (compare chain on DS:6F7F) | W | play | Ecl | C# (inside), spec (inside) | EffectHandlers.Holds, PorOverland |
-| 0x3EB7 | ECL run loop | W | play | Ecl | C#, spec | AreaLoop.Encamp, EncounterHost.Vm, EclVm.RunVector |
-| 0x3EFA | after a script switch: vector 4, then 0 and 1 | W | play | Ex | C#, spec | AreaLoop.Run, AreaLoop.Encamp, OverlandRecovery |
-| 0x403E | area loop (vectors 0/1, steps, party-defeated exit) | W | play | Ex | C#, spec | PorGame.LoadInHall, PorGame.RunLoadedEntry, PorGame.NewGameScript |
+| 0x3C73 | ECL opcode dispatcher (compare chain on DS:6F7F) | W | play | Ecl | oracle, C# (inside), spec (inside) | EffectHandlers.Holds, PorOverland |
+| 0x3EB7 | ECL run loop | W | play | Ecl | oracle, C#, spec | AreaLoop.Encamp, EncounterHost.Vm, EclVm.RunVector |
+| 0x3EFA | after a script switch: vector 4, then 0 and 1 | W | play | Ex | oracle, C#, spec | AreaLoop.Run, AreaLoop.Execute, AreaLoop.Encamp |
+| 0x403E | area loop (vectors 0/1, steps, party-defeated exit) | W | play | Ex | oracle, C#, spec | PorGame.LoadInHall, PorGame.RunLoadedEntry, PorGame.NewGameScript |
 | 0x424E | empty routine (unit init or empty handler) | W | play | Su | C# (inside) | EclVm, EclOpcodes |
 
-#### Unit 0x4577–0x54AD (stub 22): temple (12 routines: W 12 (8 by execution))
+#### Unit 0x4577–0x54AD (stub 22): temple (12 routines: W 12 (12 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x458A | see `shop-format.md` Temple | W | play | Sh | C#, spec | VenueScreens.HealList, VenueScreens.Heal, TempleRules |
-| 0x4636 | see `shop-format.md` Price checks | W | play | Sh | C#, spec | VenueScreens.HealList, VenueScreens.PayColours, Payer.Pay |
+| 0x458A | see `shop-format.md` Temple | W | play | Sh | oracle, C#, spec | VenueScreens.HealList, VenueScreens.Heal, TempleRules |
+| 0x4636 | see `shop-format.md` Price checks | W | play | Sh | oracle, C#, spec | VenueScreens.HealList, VenueScreens.PayColours, Payer.Pay |
 | 0x47C0 | temple cure blindness: 33 removed through 0x2AF10 | W | play | Sh | oracle, C#, spec | TempleRules.Apply |
 | 0x4864 | temple cure 1: six effects (DS:0114) removed through 0x2AF10 under the lock DS:681F | W | play | Sh | oracle, C#, spec | TempleRules.CureDisease |
 | 0x4978 | temple cures 2–4: heal 1d8 / 2d8+1 / 3d8+3 through 0x2C647 (flag 0; handler 0x4E revives) | W | play | Sh | oracle, C#, spec | TempleRules.Apply, EffectHandlers.RestoreHitPoints |
@@ -656,35 +658,35 @@ Library segments (status L, not listed one by one):
 | 0x4CC8 | temple cure poison: 55, 22, 15 removed through 0x2AF10 under DS:681F (s51 decision: every record, lock held throughout; handler 22's lock clearing and kill fixed) | W | play | Sh | oracle, C#, spec | TempleRules.CurePoison |
 | 0x4DB1 | temple remove curse (DS:6C95 := member, spell routine 0x29558) | W | play | Sh | oracle, C#, spec | TempleRules.RemoveCurse |
 | 0x4E9F | temple stone to flesh | W | play | Sh | oracle, C#, spec | TempleRules.Apply |
-| 0x4F4E | temple heal list | W | play | Sh | C#, spec | PorProgram.TempleNames, SpellPageLayout.WholeTitle, VenueScreens.Temple |
-| 0x5280 | temple | W | play | Sh | C#, spec | VenueScreens, VenueScreens.PriceField, EncounterHost.Combat, MoneyScreens.StayForMoney (s48: the go-back question no longer clears the priest's message) |
+| 0x4F4E | temple heal list | W | play | Sh | oracle, C#, spec | PorProgram.TempleNames, SpellPageLayout.WholeTitle, VenueScreens.Temple |
+| 0x5280 | temple | W | play | Sh | oracle, C#, spec | VenueScreens, VenueScreens.PriceField, EncounterHost.Combat, MoneyScreens.StayForMoney (s48: the go-back question no longer clears the priest's message) |
 | 0x54A9 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x557E–0x6BF3 (stub 25): after combat (share, award, removal, party defeated) (12 routines: W 12 (6 by execution))
+#### Unit 0x557E–0x6BF3 (stub 25): after combat (share, award, removal, party defeated) (12 routines: W 12 (12 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x557E | after combat: experience share | W | play | Kd | C#, spec | AfterCombat.Share |
+| 0x557E | after combat: experience share | W | play | Kd | oracle, C#, spec | AfterCombat.Share |
 | 0x58D3 | after combat: award | W | play | Kd | oracle, C#, spec | CombatRules.ExperienceFor, CombatRules.AwardExperience |
-| 0x5A47 | see `start-menu.md` After combat | W | play | Kd | C#, spec | ClientPlayer.KeepsCombatRow24, EncounterHost.Vm, AfterCombat |
-| 0x5E94 | see `combat-format.md` After combat | W | play | Cb | C#, spec | VenueScreens, VenueScreens.MemberMessage, VenueScreens.Loot |
+| 0x5A47 | see `start-menu.md` After combat | W | play | Kd | oracle, C#, spec | ClientPlayer.KeepsCombatRow24, EncounterHost.Vm, AfterCombat |
+| 0x5E94 | see `combat-format.md` After combat | W | play | Cb | oracle, C#, spec | VenueScreens, VenueScreens.MemberMessage, VenueScreens.Loot |
 | 0x6092 | see `combat-format.md` After combat | W | play | Cb | oracle, C#, spec | VenueScreens.ItemPage, RestUi.LootDetect, TakeSteps.TakeItems |
 | 0x6184 | see `combat-format.md` After combat | W | play | Cb | oracle, C#, spec | VenueScreens.TakeItems, LootRules.ExtendedKey, TakeSteps.Items |
 | 0x62B6 | see `combat-format.md` Loot menu | W | play | Cb | oracle, C#, spec | PorTextCatalog, VenueScreens.LootTake, LootRules.ExtendedKey |
 | 0x644B | loot menu (View, Take, Pool, Share, Detect, Exit; D casts 0x27C38) | W | play | Cb | oracle, C#, spec | LootRules, LootRules.ExtendedKey (s51 decision: Del / Shift-F1 / Shift-F3 as the program, F10 only with Detect on the line), VenueScreens.LootMenu, CampScreens.LootDetect |
-| 0x672A | after combat: removal of the monsters | W | play | Cb | C#, spec | ClientPlayer.KeepsCombatRow24, ClientPlayer.Trade, EncounterState.Monsters |
-| 0x6866 | see `combat-format.md` After combat | W | play | Cb | C#, spec | VenueScreens.MemberMessage, ClientPlayer.Trade, OverlandRecovery.Recolour |
-| 0x6AA5 | after combat | W | play | Cb | C#, spec | ClientPlayer.KeepsCombatRow24, Draw, EncounterHost.Combat |
+| 0x672A | after combat: removal of the monsters | W | play | Cb | oracle, C#, spec | ClientPlayer.KeepsCombatRow24, ClientPlayer.Trade, EncounterState.Monsters |
+| 0x6866 | see `combat-format.md` After combat | W | play | Cb | oracle, C#, spec | VenueScreens.MemberMessage, ClientPlayer.Trade, OverlandRecovery.Recolour |
+| 0x6AA5 | after combat | W | play | Cb | oracle, C#, spec | ClientPlayer.KeepsCombatRow24, Draw, EncounterHost.Combat |
 | 0x6BEF | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x6CD4–0x7470 (stub 28): shop (5 routines: W 5 (2 by execution))
+#### Unit 0x6CD4–0x7470 (stub 28): shop (5 routines: W 5 (5 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x6D04 | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | W | play | Sh | C#, spec | TradeContext.StoredItemName, VenueScreens.Buy, VenueScreens.ItemPage |
+| 0x6D04 | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | W | play | Sh | oracle, C#, spec | TradeContext.StoredItemName, VenueScreens.Buy, VenueScreens.ItemPage |
 | 0x6F0D | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | VenueScreens.Buy, VenueScreens.TakeItems, TakeSteps.TakeItems |
-| 0x7035 | see `combat-format.md` Shop | W | play | Sh | C#, spec | VenueScreens.Buy, ShopRules.GiveCopy, BuyResult.Buy |
-| 0x7212 | shop | W | play | Sh | C#, spec | VenueScreens, VenueScreens.VenueWord, EncounterHost.Combat |
+| 0x7035 | see `combat-format.md` Shop | W | play | Sh | oracle, C#, spec | TradeContext.SubRoutine, VenueScreens.Buy, ShopRules.GiveCopy |
+| 0x7212 | shop | W | play | Sh | oracle, C#, spec | VenueScreens, VenueScreens.VenueWord, EncounterHost.Combat |
 | 0x746C | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
 #### Unit 0x74D3–0x96EC (stub 2B): ECL VM helpers (operands, VM memory, text), script loader, encounter draw (33 routines: W 33 (33 by execution))
@@ -725,46 +727,46 @@ Library segments (status L, not listed one by one):
 | 0x959F | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | W | play | Kd | golden, C#, spec | Calls.KeyDamagePen, Calls.DamageLinePen, PorTextCatalog.Overlay |
 | 0x96E8 | empty routine (unit init or empty handler) | W | play | Su | golden | — |
 
-#### Unit 0x9807–0xAA85 (stub 35): the fight (top level, clean-up, round loop) (14 routines: W 13 (2 by execution), N 1)
+#### Unit 0x9807–0xAA85 (stub 35): the fight (top level, clean-up, round loop) (14 routines: W 13 (13 by execution), N 1)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x9807 | fight clean-up: frees the creature list and the arena | N | play | Cb | C# (inside), spec | EclMemory, EclProfile |
-| 0x9881 | the fight (top level) | W | play | Cb | C#, spec | CombatChooser.BattleBegins, EncounterHost.Combat, ICombatRunner |
+| 0x9881 | the fight (top level) | W | play | Cb | oracle, C#, spec | CombatChooser.BattleBegins, EncounterHost.Combat, ICombatRunner |
 | 0x9938 | next creature to act | W | play | Cb | oracle, C#, spec, `[?]`×1 | CombatRules.NextCreature, EndActionsController.Fight, Fight.NextCreature |
-| 0x99FD | see `combat-format.md` Data the combat code uses | W | play | Cb | C#, spec | CombatChooser.TurnStarted, CombatChooser.TurnEnded, EndActionsController.Fight |
-| 0x9B21 | see `combat-format.md` The fight | W | play | Cb | C#, spec | GameAction, CombatView.CombatChooser, CombatChooser.TurnStarted |
-| 0x9E6D | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatMsg, FightCommand, IFightMenuChooser |
-| 0xA087 | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatMsg, GameClock, EndOfRoundCreature |
-| 0xA1E6 | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatPlayer, CombatChooser.ChooseMove, CombatMsg |
-| 0xA54C | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatMsg, FightMenu.AttackByMove |
-| 0xA64C | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatMsg, FightCommand.DoneCommand, IFightMenuChooser |
-| 0xA806 | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatMsg, FightMenu.Bandage, Fight.PartyMemberDying |
-| 0xA8FD | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | CombatMsg, DoneCommand.SpeedCommand, IFightMenuChooser |
-| 0xAA32 | see `combat-format.md` Program units of the fight | W | play | Cb | C#, spec | FightMenu.MakeQuick |
+| 0x99FD | see `combat-format.md` Data the combat code uses | W | play | Cb | oracle, C#, spec | CombatChooser.TurnStarted, CombatChooser.TurnEnded, EndActionsController.Fight |
+| 0x9B21 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | GameAction, CombatView.CombatChooser, CombatChooser.TurnStarted |
+| 0x9E6D | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatMsg, FightCommand, IFightMenuChooser |
+| 0xA087 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, GameClock, EndOfRoundCreature |
+| 0xA1E6 | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatPlayer, CombatChooser.ChooseMove, CombatMsg |
+| 0xA54C | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatMsg, FightMenu.AttackByMove |
+| 0xA64C | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatMsg, FightCommand.DoneCommand, IFightMenuChooser |
+| 0xA806 | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatMsg, FightMenu.Bandage, Fight.PartyMemberDying |
+| 0xA8FD | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | CombatMsg, DoneCommand.SpeedCommand, IFightMenuChooser |
+| 0xAA32 | see `combat-format.md` Program units of the fight | W | play | Cb | oracle, C#, spec | FightMenu.MakeQuick |
 | 0xAA81 | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0xABC0–0xC4E6 (stub 38): monster AI (15 routines: W 15 (9 by execution))
+#### Unit 0xABC0–0xC4E6 (stub 38): monster AI (15 routines: W 15 (15 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0xABCF | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatChooser.Attach, CombatChooser.TurnStarted, CombatMsg |
-| 0xADC3 | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
+| 0xABCF | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatChooser.Attach, CombatChooser.TurnStarted, CombatMsg |
+| 0xADC3 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
 | 0xAE15 | see `combat-format.md` The fight | W | play | Cb | oracle (caller), C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
 | 0xAEAB | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, FightSpells.FindCureTarget |
 | 0xAFA4 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, FightSpells.UseItem |
 | 0xB105 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, FightSpells.CastAuto |
 | 0xB235 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | PorProgram.AiStepOffsetsBase, CombatMsg, CombatChooser.AiSays |
-| 0xB3B2 | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
-| 0xB6FC | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
+| 0xB3B2 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
+| 0xB6FC | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
 | 0xBB0F | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi |
-| 0xBB81 | see `combat-format.md` The fight | W | play | Cb | C#, spec | Waiting.TakeAiKey, GameAction, CombatMsg |
+| 0xBB81 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | Waiting.TakeAiKey, GameAction, CombatMsg |
 | 0xBC97 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | AiMessage.MonsterAi, MonsterAi.FinishRound, MonsterAi.CheckMorale |
 | 0xBE4D | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | AiMessage.MonsterAi, MonsterAi.WeaponPriority |
-| 0xBF8A | see `combat-format.md` The fight | W | play | Cb | C#, spec | CombatChooser.Attach, AiMessage.MonsterAi, MonsterAi.PanelRedrawn |
+| 0xBF8A | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | CombatChooser.Attach, AiMessage.MonsterAi, MonsterAi.PanelRedrawn |
 | 0xC4E2 | empty routine (unit init or empty handler) | W | play | Su | C#, spec | AiMessage.MonsterAi |
 
-#### Unit 0xC5D1–0xE562 (stub 3B): combat map: build, terrain, placement (23 routines: W 23 (20 by execution))
+#### Unit 0xC5D1–0xE562 (stub 3B): combat map: build, terrain, placement (23 routines: W 23 (23 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -783,20 +785,20 @@ Library segments (status L, not listed one by one):
 | 0xD2E4 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle (caller), C#, spec | ArenaBuilder.BuildWilderness, ArenaBuilder.PlaceTrees |
 | 0xD46F | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle (caller), C#, spec | ArenaBuilder.BuildWilderness, ArenaBuilder.ScatterFeatures |
 | 0xD785 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle, C#, spec | CombatArena, CombatArena.ArenaBuilder, ArenaBuilder.BuildWilderness |
-| 0xD815 | see `combat-menu.md` Ground, program read (P, s26). | W | play | Cb | C#, spec | CombatArt.Ground, FightStartArea.FightPlacement, FightPlacement.Start |
-| 0xD8B2 | see `combat-format.md` Data the combat code uses | W | play | Cb | C#, spec | EncounterState.NotParty, EncounterHost.StartFight, AfterCombat.NotParty |
+| 0xD815 | see `combat-menu.md` Ground, program read (P, s26). | W | play | Cb | oracle, C#, spec | CombatArt.Ground, FightStartArea.FightPlacement, FightPlacement.Start |
+| 0xD8B2 | see `combat-format.md` Data the combat code uses | W | play | Cb | oracle, C#, spec | EncounterState.NotParty, EncounterHost.StartFight, AfterCombat.NotParty |
 | 0xD9D4 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle (caller), C#, spec | TeamGrid.FullyOff |
 | 0xDA05 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle (caller), C#, spec | FightPlacement.InitRecords, TeamGrid.TryPlaceAt |
 | 0xDB48 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle (caller), C#, spec | FightPlacement.InitRecords, TeamGrid.FindPlacement |
 | 0xDFC6 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Cb | oracle, C#, spec | Waiting.Discard, FightKit.Create, FightStartArea.FightPlacement |
-| 0xE402 | see `combat-format.md` The fight | W | play | Cb | C#, spec | PorTextCatalog, Waiting.Discard, CombatChooser.BattleBegins |
+| 0xE402 | see `combat-format.md` The fight | W | play | Cb | oracle, C#, spec | PorTextCatalog, Waiting.Discard, CombatChooser.BattleBegins |
 | 0xE55E | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0xE5D3–0xEBEC (stub 3E): game start-up (VM zones, start values) (2 routines: W 2 (1 by execution))
+#### Unit 0xE5D3–0xEBEC (stub 3E): game start-up (VM zones, start values) (2 routines: W 2 (2 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0xE600 | game start-up: VM zones, start values, tables | W | play | Su | C#, spec | PorGame.NewGameScript, PorGame.NewGameState, PorViewArt.Load |
+| 0xE600 | game start-up: VM zones, start values, tables | W | play | Su | oracle, C#, spec | PorGame.NewGameScript, PorGame.NewGameState, PorViewArt.Load |
 | 0xEBE8 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
 #### Unit 0xEC5B–0x12508 (stub 41): effect handlers (127 routines: W 127 (127 by execution))
@@ -931,7 +933,7 @@ Library segments (status L, not listed one by one):
 | 0x11DFD | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | W | play | Su | oracle, C#, spec | EffectHandlers.Holds, EffectHandlers.LightningBreath, EffectHandlers |
 | 0x12504 | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0x127FB–0x1646C (stub 68): combat rules: round start, attacks, moves, turn undead, AI casts (39 routines: W 39 (37 by execution))
+#### Unit 0x127FB–0x1646C (stub 68): combat rules: round start, attacks, moves, turn undead, AI casts (39 routines: W 39 (39 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -947,7 +949,7 @@ Library segments (status L, not listed one by one):
 | 0x1364D | see `combat-format.md` Start of round | W | play | Cb | oracle (caller), C#, spec | FightRules.AttacksFromRate |
 | 0x1367D | see `combat-menu.md` The player's combat menu, sweep attacks and turn undead (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatMsg, MonsterAi.MoveAttack, IFightMoves.IFightMap |
 | 0x13880 | see `combat-menu.md` Combat record and DS cells used here | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | MonsterAi.CanTarget, FightMenu.TriggerTargetDefender, FightMenu.Targetable |
-| 0x13965 | see `combat-format.md` Attacks | W | play | Cb | oracle, C#, spec | CombatMsg, MonsterAi.TryTurnUndead, TurnUndead |
+| 0x13965 | see `combat-format.md` Attacks | W | play | Cb | oracle, C#, spec | CombatMsg, MonsterAi.TryTurnUndead, FightMenu.SubRoutine |
 | 0x13B4C | see `combat-menu.md` Turn undead , cleric) | W | play | Cb | oracle, C#, spec | MonsterAi.TryTurnUndead, TurnUndead.NextTarget |
 | 0x13C01 | see `combat-format.md` Attacks | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | RollAttacks, Fight.MakeAttack, EffectHandlers.Recalculate |
 | 0x13FF1 | see `combat-format.md` Attacks | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | MonsterAi.MoveAttack, Fight.NoteAttackDirection, FightMoves.GuardsAttack |
@@ -968,18 +970,18 @@ Library segments (status L, not listed one by one):
 | 0x155F5 | see `combat-menu.md` Manual | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatMoveRequest.CombatCursorRequest, CombatChooser.ChooseManual, CombatMsg |
 | 0x15AE1 | see `combat-menu.md` Candidates | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightMenu.AimAt, IFightMap |
 | 0x15B84 | see `combat-menu.md` Aim | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightMenu.Aim, FightMenu.AimAt, FightMenu.AimFlight |
-| 0x15D53 | see `combat-format.md` Attacks | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatChooser.AimItem, FightSpells.UseItemNow, FightMenu.CanAttack |
+| 0x15D53 | see `combat-format.md` Attacks | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatChooser.AimItem, FightSpells.UseItemNow, FightMenu.SubRoutine |
 | 0x15FDF | see `combat-format.md` Attacks | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells.AimAuto, MonsterAi.AcquireTarget, FightState.IgnoreObstacles |
-| 0x161CD | effect handler 73 | W | play | Pm Ex Ecl Cb Cp Sh Kd | C#, spec | EffectHandlers.Holds, EffectHandlers.CallHoldHandlers |
-| 0x16281 | effect handler 74 | W | play | Pm Ex Ecl Cb Cp Sh Kd | C#, spec | EffectHandlers.CallHoldHandlers, EffectHandlers.Hold |
+| 0x161CD | effect handler 73 | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers.Holds, EffectHandlers.CallHoldHandlers |
+| 0x16281 | effect handler 74 | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers.CallHoldHandlers, EffectHandlers.Hold |
 | 0x1638E | Alt-X debugging switch | W | play | Cb | oracle, C#, spec | PorTextCatalog.Overlay, GameAction, CombatChooser.Notice, CombatMap.ClearIconSize (s51 decision: original bug fixed, a hostile with no slot is skipped instead of zeroing the slot count DS:5F2A) |
 | 0x16468 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x166CB–0x17776 (stub 72): explore: doors, steps, commands (14 routines: W 14 (8 by execution))
+#### Unit 0x166CB–0x17776 (stub 72): explore: doors, steps, commands (14 routines: W 14 (14 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x166CB | see `geo-format.md` Barriers (plane 3) | W | play | Ex | C#, spec | PorTextCatalog.Overlay, AreaMessage, AreaLoop.DoorMenu |
+| 0x166CB | see `geo-format.md` Barriers (plane 3) | W | play | Ex | oracle, C#, spec | PorTextCatalog.Overlay, AreaMessage, AreaLoop.DoorMenu |
 | 0x167D4 | see `geo-format.md` Barriers (plane 3) | W | play | Ex | oracle (caller), C#, spec | AreaLoop.DoorMenu, DoorMap.SetFace, DoorRules.Knock |
 | 0x16901 | some party member has a level in class k (door menu) | W | play | Ex | oracle, spec | — |
 | 0x1695F | door Bash | W | play | Ex | oracle, C#, spec | DoorRules, DoorRules.Bash |
@@ -987,14 +989,14 @@ Library segments (status L, not listed one by one):
 | 0x16C76 | see `geo-format.md` Door menu | W | play | Ex | oracle (caller), C#, spec | DoorMember.SlotOf |
 | 0x16CB9 | some party member has spell n memorised (door menu, via 0x16C76) | W | play | Ex | oracle, spec | — |
 | 0x16D13 | door Knock | W | play | Ex | oracle, C#, spec | AreaLoop.DoorMenu, DoorRules, DoorRules.KnockSpell |
-| 0x16D58 | see `ecl-format.md` Forward key | W | play | Ex | C#, spec | StepAction.ForwardKeyAction, Attempt.PorEncounterData, AreaCommand |
-| 0x16E06 | see `ecl-format.md` Steps, doors and script switches (program read s11) | W | play | Ex | C#, spec | GameClock, IAreaUi.AreaLoop, AreaLoop.Move |
-| 0x16EE3 | see `geo-format.md` Wilderness (overland) | W | play | Ex | C#, spec | AreaLoop.Step, Overland, Overland.Step |
-| 0x17054 | explore command routine (menu keys) | W | play | Ex | C#, spec | ExploreScreen.RunMenu, AreaLoop, IAreaUi.AreaLoop |
-| 0x17438 | party step / door menu / turn | W | play | Ex | C#, spec | RunVectorAction.StepAction, Attempt.PorEncounterData, ExploreScreen.Run |
+| 0x16D58 | see `ecl-format.md` Forward key | W | play | Ex | oracle, C#, spec | StepAction.ForwardKeyAction, Attempt.PorEncounterData, AreaCommand |
+| 0x16E06 | see `ecl-format.md` Steps, doors and script switches (program read s11) | W | play | Ex | oracle, C#, spec | GameClock, IAreaUi.AreaLoop, AreaLoop.Move |
+| 0x16EE3 | see `geo-format.md` Wilderness (overland) | W | play | Ex | oracle, C#, spec | AreaLoop.Step, Overland, Overland.Step |
+| 0x17054 | explore command routine (menu keys) | W | play | Ex | oracle, C#, spec | ExploreScreen.RunMenu, AreaLoop, IAreaUi.AreaLoop |
+| 0x17438 | party step / door menu / turn | W | play | Ex | oracle, C#, spec | RunVectorAction.StepAction, Attempt.PorEncounterData, ExploreScreen.Run |
 | 0x17772 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x17831–0x1980E (stub 75): camp: Memorize, Scribe, preparation time, party order (23 routines: W 23 (13 by execution))
+#### Unit 0x17831–0x1980E (stub 75): camp: Memorize, Scribe, preparation time, party order (23 routines: W 23 (23 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1003,41 +1005,41 @@ Library segments (status L, not listed one by one):
 | 0x179CD | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | CampSpells, CampSpells.Check, CampSpells.ResetScribe |
 | 0x17A45 | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | CampSpells, CampSpells.Check, CampSpells.ResetParty |
 | 0x17A8D | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | SpellLists.SlotBox, CampSpells, CampSpells.ResetParty |
-| 0x17B9D | see `camp.md` Check | W | play | Ex Cp | oracle, C#, spec | RestUi.Allowed, RestUi.CastMenu, RestUi.Memorise |
-| 0x17CD2 | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Ex Cp | C#, spec | GameAction, SpellLists.CampScreens, RestUi.CastMenu |
+| 0x17B9D | see `camp.md` Check | W | play | Ex Cp | oracle, C#, spec | CampContext.CastCheck, RestUi.Allowed, RestUi.CastMenu |
+| 0x17CD2 | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Ex Cp | oracle, C#, spec | GameAction, CampContext.CastCheck, SpellLists.CampScreens |
 | 0x17DD5 | see `camp.md` Magic menu | W | play | Cp | oracle (caller), C#, spec | ListRequest.SpellPageLayout, SpellLists.SlotBox, RestUi.SlotMessage |
-| 0x17FAB | see `camp.md` Camp menu | W | play | Cp | C#, spec | SpellLists.CampScreens, CampScreens.Camp, CampScreens.Save |
+| 0x17FAB | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, CampScreens.Camp, CampScreens.Save |
 | 0x18055 | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | CampSpells, CampSpells.ResetParty, CampSpells.Sort |
 | 0x1813B | see `camp.md` Memorize | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Memorise, CampSpells |
 | 0x1838C | see `camp.md` Scribe | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Scribe, CampSpells |
-| 0x18668 | Display list (0x187ED): append an entry (the text's first 40 bytes, flag +0x29) at the tail | W | play | Cp | C#, spec | RestUi.Display, CampSpells |
-| 0x187ED | see `camp.md` Display | W | play | Cp | C#, spec | SpellPageLayout.CentredTitle, GameText._effectLabels, SpellLists.CampScreens |
-| 0x18C22 | see `camp.md` Camp menu | W | play | Cp | C#, spec | SpellLists.CampScreens, RestUi.ClearMessages, RestUi.Magic |
+| 0x18668 | Display list (0x187ED): append an entry (the text's first 40 bytes, flag +0x29) at the tail | W | play | Cp | oracle, C#, spec | RestUi.Display, CampSpells |
+| 0x187ED | see `camp.md` Display | W | play | Cp | oracle, C#, spec | SpellPageLayout.CentredTitle, GameText._effectLabels, SpellLists.CampScreens |
+| 0x18C22 | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.ClearMessages, RestUi.Magic |
 | 0x18CDA | see `camp.md` Alter | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveUp |
 | 0x18E32 | see `camp.md` Alter | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveDown |
-| 0x18FB1 | see `camp.md` Order | W | play | Cp | C#, spec | SpellLists.CampScreens, RestUi.Order |
-| 0x19116 | see `camp.md` Drop | W | play | Cp | C#, spec | SpellLists.CampScreens, RestUi.Drop, CampParty |
-| 0x192C8 | see `camp.md` Speed | W | play | Cp | C#, spec | SpellLists.CampScreens, RestUi.Speed, CampParty |
-| 0x1948A | see `camp.md` Camp menu | W | play | Cp | C#, spec | SpellLists.CampScreens, RestUi.PicsLine, RestUi.Alter |
-| 0x196A0 | camp menu | W | play | Cp | C#, spec | PorProgram.CampMenu, VenueScreens, VenueScreens.TakeItems |
+| 0x18FB1 | see `camp.md` Order | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Order |
+| 0x19116 | see `camp.md` Drop | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Drop, CampParty |
+| 0x192C8 | see `camp.md` Speed | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Speed, CampParty |
+| 0x1948A | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.PicsLine, RestUi.Alter |
+| 0x196A0 | camp menu | W | play | Cp | oracle, C#, spec | PorProgram.CampMenu, VenueScreens, VenueScreens.TakeItems |
 | 0x1980A | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x1997F–0x1DDD7 (stub 78): party menu, creation, Modify, training hall, icon editor (19 routines: W 18 (12 by execution), N 1)
+#### Unit 0x1997F–0x1DDD7 (stub 78): party menu, creation, Modify, training hall, icon editor (19 routines: W 18 (18 by execution), N 1)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x1997F | free a creature record | N | play | Pm Ecl Cb Cp Kd | C# | PorTextCatalog |
-| 0x19AE0 | party menu / hall menu | W | play | Pm | C#, spec | PorTextCatalog, PorGame.LoadInMenu, PorGame.LoadInHall |
+| 0x19AE0 | party menu / hall menu | W | play | Pm | oracle, C#, spec | PorTextCatalog, PorGame.LoadInMenu, PorGame.LoadInHall |
 | 0x19EEB | Create: character creation | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, ModifyRequest.PartyMenuFlow, PartyMenuFlow.Create |
-| 0x1B8B6 | see `start-menu.md` Drop | W | play | Pm | C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Drop, PartyMenuItem.PartyMenu |
+| 0x1B8B6 | see `start-menu.md` Drop | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Drop, PartyMenuItem.PartyMenu |
 | 0x1B9B2 | see `start-menu.md` Modify | W | play | Pm | oracle (caller), spec | — |
 | 0x1BA1E | Modify | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, IconRequest.ModifyRequest, ModifyRequest.PartyMenuFlow |
 | 0x1C32D | Train Character (level up) | W | play | Lv | oracle, C#, spec | PorTextCatalog, HallText.HallScreens, HallScreens.Train |
-| 0x1C9EC | see `start-menu.md` Add | W | play | Pm | C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu |
+| 0x1C9EC | see `start-menu.md` Add | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu |
 | 0x1CC10 | see `start-menu.md` Remove | W | play | Pm Ecl Cb Cp Kd | oracle (caller), C#, spec | HallScreens.Run, HallTrainer.HallHooks, PartyMenuFlow.Remove |
-| 0x1CD66 | see `start-menu.md` 3. Create | W | play | Pm | C#, spec | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait |
-| 0x1CE5E | icon editor: preview draw (recoloured icon) | W | pres | Pm | C#, spec, seen only | DrawIcons |
-| 0x1CF3D | icon recolour into slot 12 from the record | W | pres | Pm | C# (inside), spec | CombatArt |
+| 0x1CD66 | see `start-menu.md` 3. Create | W | play | Pm | oracle, C#, spec | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait |
+| 0x1CE5E | icon editor: preview draw (recoloured icon) | W | pres | Pm | oracle, C#, spec | DrawIconPair |
+| 0x1CF3D | icon recolour into slot 12 from the record | W | pres | Pm | oracle, C# (inside), spec | CombatArt |
 | 0x1D1AC | icon editor | W | pres | Pm | oracle, C#, spec | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon |
 | 0x1D8B0 | see `start-menu.md` 3. Create | W | play | Pm Lv | oracle (caller), C#, spec | CharacterModify.HpMinimum, CharacterCreation.Roll, CharacterCreation.ConHpBonus |
 | 0x1D932 | see `start-menu.md` Modify | W | play | Pm | oracle, C#, spec | CharacterModify.HpMinimum |
@@ -1046,35 +1048,35 @@ Library segments (status L, not listed one by one):
 | 0x1DC6C | see `training.md` Train Character | W | play | Lv | oracle (caller), C#, spec | Entry.Train, Entry.Pay |
 | 0x1DDD3 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x1DFE6–0x203CA (stub 7C): roster and save files, monster loader (14 routines: W 12 (1 by execution), N 2)
+#### Unit 0x1DFE6–0x203CA (stub 7C): roster and save files, monster loader (14 routines: W 12 (12 by execution), N 2)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x1DFF6 | see `start-menu.md` Add | W | play | Pm | C#, spec | PorRoster, PorRoster.Mark, PorRoster.Entries |
-| 0x1E19E | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm | C#, spec | PorRoster.WriteEntries |
+| 0x1DFF6 | see `start-menu.md` Add | W | play | Pm | oracle, C#, spec | PorRoster, PorRoster.Mark, PorRoster.Entries |
+| 0x1E19E | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm | oracle, C#, spec | PorRoster.WriteEntries |
 | 0x1E294 | save directory check: MkDir of the save path DS:537A, IOResult other than 0 / 5 → the save-disk prompt (drive DS:537B), again | N | play | Pm Sv | spec | — |
-| 0x1E315 | icon picture build: head ORed into the body (EGA OR / AND) | W | pres | Pm Ecl Sv | C#, spec | CombatArt.Party, CombatArt.Or |
-| 0x1E468 | combat icon: builds the record's icon in slot 0xBF through scratch slot 11 | W | pres | Pm Ecl Sv | C#, spec | CombatArt.Party, CombatScreen.Icon |
-| 0x1E684 | character save (roster file) | W | play | Pm | C#, spec | PorRoster, PorRoster.Save, HallTrainer.HallHooks |
-| 0x1EAD2 | character load (roster file) | W | play | Pm | C#, spec | PorRoster, PorRoster.Load |
-| 0x1EEAA | monster loader (MON<d>CHA / ITM / SPC) | W | play | Enc | C#, spec | EncounterHost.LoadMonsterRecord |
-| 0x1F248 | see `ecl-format.md` ADDNPC v1, v2 | W | play | Ecl | C#, spec | PorProgram.NpcPortraitBases, EncounterHost.CreateNpc, IEncounterData |
-| 0x1F42C | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ecl Sv | C#, spec | PorParty.RefreshOnLoad, HallScreens.Run, CombatScreen.Icon |
-| 0x1F5E8 | game load (from the party menu) | W | play | Sv | C#, spec | PorTextCatalog, PorGame.LoadAtPartyMenu, PorGame.Loaded, PorGame.ReloadSavedMap (s48: a hall Load reloads the marker slots) |
-| 0x1FD3E | game save | W | play | Sv | C#, spec | PorSaveGame.Build, PorParty.Save, PorGame.UnstartedSave |
+| 0x1E315 | icon picture build: head ORed into the body (EGA OR / AND) | W | pres | Pm Ecl Sv | oracle, C#, spec | CombatArt.Party, CombatArt.Or |
+| 0x1E468 | combat icon: builds the record's icon in slot 0xBF through scratch slot 11 | W | pres | Pm Ecl Sv | oracle, C#, spec | CombatArt.Party, CombatScreen.Icon |
+| 0x1E684 | character save (roster file) | W | play | Pm | oracle, C#, spec | PorRoster, PorRoster.Save, HallTrainer.HallHooks |
+| 0x1EAD2 | character load (roster file) | W | play | Pm | oracle, C#, spec | PorRoster, PorRoster.Load |
+| 0x1EEAA | monster loader (MON<d>CHA / ITM / SPC) | W | play | Enc | oracle, C#, spec | EncounterHost.LoadMonsterRecord |
+| 0x1F248 | see `ecl-format.md` ADDNPC v1, v2 | W | play | Ecl | oracle, C#, spec | PorProgram.NpcPortraitBases, EncounterHost.CreateNpc, IEncounterData |
+| 0x1F42C | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ecl Sv | oracle, C#, spec | PorParty.RefreshOnLoad, HallScreens.Run, CombatScreen.Icon |
+| 0x1F5E8 | game load (from the party menu) | W | play | Sv | oracle, C#, spec | PorTextCatalog, PorGame.LoadAtPartyMenu, PorGame.Loaded, PorGame.ReloadSavedMap (s48: a hall Load reloads the marker slots) |
+| 0x1FD3E | game save | W | play | Sv | oracle, C#, spec | PorSaveGame.Build, PorParty.Save, PorGame.UnstartedSave |
 | 0x202BB | NEWECL helper: when ECL<disk>.dax is missing, the save-and-exit / insert-disk menu; S steps the party back one square, saves and quits | N | play | Ecl | spec | — |
 | 0x203C6 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2069D–0x20F97 (stub 82): end game (4 routines: W 4 (1 by execution))
+#### Unit 0x2069D–0x20F97 (stub 82): end game (4 routines: W 4 (4 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x206A3 | end-game animation | W | pres | End | C#, spec | DelayRequest.Chained, EndGamePicture.EndGameAnimation, EndGame.FrameTime |
-| 0x20941 | end game | W | play | End | C#, spec | PorTextCatalog, HallScreens.Learn, ClientPlayer.ProgramCamp |
-| 0x20D50 | the land recovers after Yarash: river tiles recoloured, animated pan (script switch, Load) | W | play | Ex Sv | C#, spec | OverlandDocument.Recovery, PorGame.LoadRecovery, PorOverlandRecovery |
+| 0x206A3 | end-game animation | W | pres | End | oracle, C#, spec | DelayRequest.Chained, EndGamePicture.EndGameAnimation, EndGame.FrameTime |
+| 0x20941 | end game | W | play | End | oracle, C#, spec | PorTextCatalog, HallScreens.Learn, ClientPlayer.ProgramCamp |
+| 0x20D50 | the land recovers after Yarash: river tiles recoloured, animated pan (script switch, Load) | W | play | Ex Sv | oracle, C#, spec | OverlandDocument.Recovery, PorGame.LoadRecovery, PorOverlandRecovery |
 | 0x20F93 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2103A–0x23B4B (stub 85): items: View, Items page, Trade, use, halve / join (21 routines: W 21 (18 by execution))
+#### Unit 0x2103A–0x23B4B (stub 85): items: View, Items page, Trade, use, halve / join (21 routines: W 21 (21 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1082,7 +1084,7 @@ Library segments (status L, not listed one by one):
 | 0x21547 | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | ClientResources.Gender, CharacterView.Run, CharacterView.DropMoney |
 | 0x21642 | see `start-menu.md` After every key but Exit | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CharacterView.Run, CharacterView.TradeMoney, CombatChooser.ChooseView |
 | 0x2193B | see `start-menu.md` Modify | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatSheet, CombatSheet.Build, DrawSheet |
-| 0x21AED | View menu (character page) | W | play | Pm Ex Cb Cp Sh | C#, spec | Program, GameAction, HallScreens.Run, SpellLists.ShowMemorised, PartyMenuFlow.View |
+| 0x21AED | View menu (character page) | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | Program, GameAction, HallScreens.Run, SpellLists.ShowMemorised, PartyMenuFlow.View |
 | 0x21DAA | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CharacterView, CharacterView.ProgramItems, CharacterView.SellOnPage |
 | 0x21F32 | View's Items page (Ready, Use, Trade, Drop, Halve, Join, Sell, Id) | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | Program, CombatChooser.Choose, SheetRequest.CharacterPageRequest, ItemCommands.Ready, ItemCommands.Drop, CharacterView.ProgramItems, TradeContext.ItemHandler, TradeContext.ItemEffects |
 | 0x2250A | Ready / unready an item (refusals: cursed, class, slot, hands; item handler 0x2AEEA) | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatChooser.Attach, PartyMenuFlow.View, CharacterView, ItemCommands.Ready (s51: the slot-taken words name the item in the slot; hands full quiet for a computer-controlled creature in a fight) |
@@ -1092,15 +1094,15 @@ Library segments (status L, not listed one by one):
 | 0x22AC4 | see `camp.md` Magic menu | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatMsg, TradeContext.UseItem, CombatChooser.ChooseScrollSpell |
 | 0x22D28 | see `camp.md` Sell and Id over the Items page | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CharacterView.SellOnPage, TradeContext.TalkOverItemsPage, Draw |
 | 0x22F8C | shop Id box | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CharacterView.IdentifyOnPage, CharacterView.Identify, TradeContext.TalkOverItemsPage |
-| 0x23190 | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ex Cb Cp Sh | C#, spec | PorTextCatalog.Overlay, PartyMenuFlow.Coins, CharacterView |
-| 0x234E1 | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ex Cb Cp Sh | C#, spec | Program, SheetRequest.CharacterPageRequest, CharacterPageRequest.PickRows |
+| 0x23190 | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | PorTextCatalog.Overlay, PartyMenuFlow.Coins, CharacterView |
+| 0x234E1 | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | Program, SheetRequest.CharacterPageRequest, CharacterPageRequest.PickRows |
 | 0x23795 | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | TradeRules.GiveItem, ShopRules.CanCarry, ShopRules.GiveCopy |
 | 0x23819 | party member selection (Home / End; any other key → the first member) | W | play | Pm Ex Ecl Enc Cb Cp Sh | oracle, C#, spec | PartySelection.Select |
 | 0x238F8 | see `shop-format.md` Gold total | W | play | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | Money, Money.CharacterGold |
 | 0x239D6 | spell list window (type, action) | W | pres | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | PorTextCatalog, HallScreens.Learn, CombatChooser.ChooseSpell |
 | 0x23B47 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x23DCC–0x24C30 (stub 8C): effect timeouts, camp time, rest (15 routines: W 15 (14 by execution))
+#### Unit 0x23DCC–0x24C30 (stub 8C): effect timeouts, camp time, rest (15 routines: W 15 (15 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1110,7 +1112,7 @@ Library segments (status L, not listed one by one):
 | 0x241A1 | see `camp.md` Rest → | W | play | Ex Ecl Cb Cp | oracle, C#, spec | PorGame, GameClock, GameClock.Advance |
 | 0x24246 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | CampTime, CampState.CampTime, CampTime.Decrement |
 | 0x24331 | rest-time two-digit number text | W | pres | Cp | oracle, C#, spec | CampTime.TwoDigits, CampScreens.RestUi.Two |
-| 0x243BC | see `camp.md` Rest → | W | play | Cp | C#, spec | RestUi.Draw, CampTime.TwoDigits, ICampRestUi |
+| 0x243BC | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | RestUi.Draw, CampTime.TwoDigits, ICampRestUi |
 | 0x244ED | see `camp.md` Rest-time menu | W | play | Cp | oracle, C#, spec | ChoiceRequest.LeftAnswer, RestUi.ChooseRestTime, ICampRestUi |
 | 0x2463D | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | RestUi.PartyHealed, CampState.HealTicks, ICampRestUi |
 | 0x246F1 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | ICampRestUi, CampRest.PrepTick, CampSpells |
@@ -1120,7 +1122,7 @@ Library segments (status L, not listed one by one):
 | 0x24A66 | rest loop | W | play | Cp | oracle, C#, spec | TradeContext.HoldPositionLine, SpellLists.CampScreens, CampScreens.Save |
 | 0x24C2C | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x24C89–0x26EE3 (stub 8F): money, treasure and loot (22 routines: W 22 (19 by execution))
+#### Unit 0x24C89–0x26EE3 (stub 8F): money, treasure and loot (22 routines: W 22 (22 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1132,22 +1134,22 @@ Library segments (status L, not listed one by one):
 | 0x24DB9 | see `shop-format.md` Paying | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | Money, Money.SetCharacterGold |
 | 0x24E0E | see `shop-format.md` Money | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | Money, Money.SetPoolGold |
 | 0x24E8C | see `shop-format.md` Add platinum | W | play | Sh | oracle, C#, spec | Money, Money.AddPlatinum |
-| 0x24F1D | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | C#, spec | PartyMenuFlow.Coins, AmigaView.Number, AmigaView.AmountLength |
+| 0x24F1D | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | PartyMenuFlow.Coins, AmigaView.Number, AmigaView.AmountLength |
 | 0x250D5 | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CharacterView.TradeMoney, PartyMenuScreen.HandOver, TradeRules.GiveCoins |
-| 0x25191 | see `combat-format.md` Loot menu | W | play | Cb Sh | oracle, C#, spec | CoinTexts.MoneyScreens, MoneyScreens.Pool, IdentifyResult.PoolMoney |
+| 0x25191 | see `combat-format.md` Loot menu | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Pool |
 | 0x25269 | see `shop-format.md` Shop menu | W | play | Cb Sh | oracle, C#, spec | IdentifyResult.Share |
-| 0x252C3 | see `combat-format.md` Loot menu | W | play | Cb Sh | oracle, C#, spec | CoinTexts.MoneyScreens, MoneyScreens.Share, LootRules.ExtendedKey |
-| 0x2568A | see `combat-menu.md` View / Use | W | play | Pm Ex Cb Cp Sh | C#, spec | CharacterView.DropMoney, FightItemScreens.DropMoney, FightItemScreens.DropCoins |
+| 0x252C3 | see `combat-format.md` Loot menu | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Share |
+| 0x2568A | see `combat-menu.md` View / Use | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CharacterView.DropMoney, FightItemScreens.DropMoney, FightItemScreens.DropCoins |
 | 0x25711 | see `shop-format.md` Take | W | play | Cb Sh | oracle, C#, spec | MoneyScreens.Take, IdentifyResult.TakeMaximum, IdentifyResult.Take |
 | 0x2581C | coin row parser: the picked row's coin kind and its amount-question label | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | PartyMenuFlow.Coins, MoneyScreens.Take, CombatChooser.ChooseCoins |
-| 0x25974 | see `combat-format.md` After combat | W | play | Cb Sh | C#, spec | CoinTexts.MoneyScreens, MoneyScreens.Take, TakeSteps.Coins, MoneyScreens.TakeMaximum (s48: the maximum is the pool up to 65535) |
+| 0x25974 | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Take, MoneyScreens.TakeMaximum (s48: the maximum is the pool up to 65535) |
 | 0x25C07 | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | TradeContext.PoolHasMoney, MoneyScreens.StayForMoney, VenueScreens.Shop |
 | 0x25C5B | see `item-format.md` Types 1–59, 73, 77, 93 | W | play | Tl | oracle, C#, spec | TreasureMaker.PlusRoll |
 | 0x25C99 | see `ecl-format.md` Encounters (program read 2026-11-17) | W | play | Tl | oracle, C#, spec | EncounterHost.ItemMaker, TreasureMaker |
-| 0x2663B | see `combat-format.md` Shop | W | play | Sh | oracle, C#, spec | CoinTexts.MoneyScreens, MoneyScreens.Appraise, VenueScreens.Appraise |
+| 0x2663B | see `combat-format.md` Shop | W | play | Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Appraise |
 | 0x26EDF | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x27018–0x2A7CC (stub 96): spells: cast, spell lists, spell routines 1–67 (74 routines: W 74 (72 by execution))
+#### Unit 0x27018–0x2A7CC (stub 96): spells: cast, spell lists, spell routines 1–67 (74 routines: W 74 (74 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1159,7 +1161,7 @@ Library segments (status L, not listed one by one):
 | 0x27741 | see `combat-menu.md` Cast , from the menu with no spell) | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells.AimAuto, FightSpells, FightSpells.Range |
 | 0x277EE | see `spells-effects.md` Duration | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells, FightSpells.Duration |
 | 0x278DB | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | PorTextCatalog, FightSpells, FightSpells.Around |
-| 0x27AA9 | spell routine for spell 0 | W | play | Pm Ex Cb Cp Sh | C#, spec | MemberPick, RestUi.PickTarget, RestUi.UseItem, SpellGlobals.Ds6DB5 (s51: the remembered target on the game memory, kept across View / Use; cleared when its member leaves the party, an original bug fixed by decision: SpellGlobals.MemberLeft / PartyReplaced) |
+| 0x27AA9 | spell routine for spell 0 | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | MemberPick, RestUi.PickTarget, RestUi.UseItem, SpellGlobals.Ds6DB5 (s51: the remembered target on the game memory, kept across View / Use; cleared when its member leaves the party, an original bug fixed by decision: SpellGlobals.MemberLeft / PartyReplaced) |
 | 0x27C38 | cast a spell (pick, aim, routine call) | W | play | Pm Ex Cb Cp Sh | oracle (out of a fight; the fight branch against the program's rules, Core by citation), C#, spec | CampCast.Run, FightSpells.CastNow, FightMenu.CastNow, LootRules.Detect (s51: the loot menu's D 0x6605) |
 | 0x27F67 | see `spells-effects.md` Spells | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | FightSpells.CastOneSide, EffectTexts, EffectTexts.BySpell |
 | 0x28027 | spell routine for spell 1 | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | FightSpells.Routine |
@@ -1222,7 +1224,7 @@ Library segments (status L, not listed one by one):
 | 0x2A0F1 | effect handler 88 | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorTextCatalog, CombatMsg, EffectHandlers.CallHoldHandlers |
 | 0x2A255 | see `combat-menu.md` View / Use | W | play | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | TradeContext.IsScroll, FightSpells.IsScroll, FightSpells.UseItemNow |
 | 0x2A2A2 | see `camp.md` Rest → | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells.UseItemNow, FightSpells.SpendItem, FightSpells.RemoveScrollSpell |
-| 0x2A332 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Cb Cp Sh | C#, spec | CombatMsg, CombatChooser.SayCast, RestUi.CastOne |
+| 0x2A332 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatMsg, CombatChooser.SayCast, RestUi.CastOne |
 | 0x2A42B | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Su | oracle, C#, spec | RestUi.UseItem, FightSpells, SpellGlobals.Ds6DB5 |
 | 0x2A7C8 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
@@ -1236,7 +1238,7 @@ Library segments (status L, not listed one by one):
 | 0x2ADB0 | see `start-menu.md` 3. Create | W | play | Pm Lv | oracle (caller), C#, spec | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply |
 | 0x2AEE5 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2AEEA–0x2C820 (stub B0): effect list: call handler, add / remove effect, dice, heal (24 routines: W 24 (23 by execution))
+#### Unit 0x2AEEA–0x2C820 (stub B0): effect list: call handler, add / remove effect, dice, heal (24 routines: W 24 (24 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1245,7 +1247,7 @@ Library segments (status L, not listed one by one):
 | 0x2B04A | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | InAuraRange, EffectHandlers.CharmGazeRangeResidue, EffectHandlers |
 | 0x2B1E4 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | BaseItemTable.IFightEffects, IFightEffects, FightRules.TriggerDamageAttacker |
 | 0x2B9D1 | terrain effects (stinking cloud) after a step and at the end of round | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | IFightEffects, EndOfRoundCreature, FightMenu.Move |
-| 0x2BB39 | see `combat-format.md` The fight | W | play | Kd | C#, spec | EclPartyRules.Hits |
+| 0x2BB39 | see `combat-format.md` The fight | W | play | Kd | oracle, C#, spec | EclPartyRules.Hits |
 | 0x2BBA1 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightRules.AttackRoll, FightSpells.Resolve |
 | 0x2BC4D | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers, EffectCells.SaveRoll, EffectHandlers.SavingThrow |
 | 0x2BCCD | see `camp.md` Rest → | W | play | Pm Ex Ecl Enc Cb Cp Sh Tl Lv Kd | oracle, C#, spec | IFightGeometry.FightRules, FightRules.Dice, AiMessage.MonsterAi |
@@ -1265,26 +1267,26 @@ Library segments (status L, not listed one by one):
 | 0x2C753 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorTextCatalog, OutsideEffectMessages.Show, CombatMsg |
 | 0x2C81C | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0x2C8CF–0x2DB18 (stub 3C5): menus and lists (menu routine, list window, yes / no) (20 routines: W 20 (12 by execution))
+#### Unit 0x2C8CF–0x2DB18 (stub 3C5): menus and lists (menu routine, list window, yes / no) (20 routines: W 20 (20 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x2C8CF | list window: entry k of a list | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle (caller), C# | ListWindowRoutine |
-| 0x2C936 | list window: the list's length | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine |
+| 0x2C936 | list window: the list's length | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine |
 | 0x2C99A | menu routine: parse the menu words (digits and capitals start words) | W | play | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | KeyRequest.MenuEntries, Draw.WordCount, DrawLine |
 | 0x2CAA9 | menu routine: draw the menu line | W | play | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | DrawLine |
 | 0x2CC8C | menu routine (horizontal words) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | PorAmigaText, Setup.PenSites, DosKeys.KeypadMenuScan |
 | 0x2CFCA | see `start-menu.md` 1a. The introduction | W | play | Su Pm Ecl Cb Cp Sv | oracle (caller), C#, spec | CombatView.Row24Writes, CombatChooser.Attach, CombatChooser.BattleBegins |
-| 0x2CFE0 | list window: last label at or above k (result unused by 0x2D073) | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine |
-| 0x2D073 | list window: the rows from the top | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine, Draw.DrawRows |
-| 0x2D1A6 | list window: first non-space index | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine, Draw.Trimmed |
-| 0x2D1F2 | list window: last non-space index | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine, Draw.Trimmed |
-| 0x2D238 | list window: the highlighted row | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine, Draw.DrawLit |
-| 0x2D2D7 | list window: the row unlit | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C# | ListWindowRoutine, Draw.DrawLit |
+| 0x2CFE0 | list window: last label at or above k (result unused by 0x2D073) | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine |
+| 0x2D073 | list window: the rows from the top | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine, Draw.DrawRows |
+| 0x2D1A6 | list window: first non-space index | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine, Draw.Trimmed |
+| 0x2D1F2 | list window: last non-space index | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine, Draw.Trimmed |
+| 0x2D238 | list window: the highlighted row | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine, Draw.DrawLit |
+| 0x2D2D7 | list window: the row unlit | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C# | ListWindowRoutine, Draw.DrawLit |
 | 0x2D3D2 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | SpellPageLayout.ListPaging, ListWindowRoutine, ListPage.Step |
 | 0x2D502 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | MenuHighlight.ListEntered, MenuHighlight.ListPaged, ListWindowRoutine |
 | 0x2D594 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | SpellPageLayout.ListPaging, ListWindowRoutine, ExploreScreen.ListAnswer |
-| 0x2D669 | vertical list / item list window | W | pres | Pm Ex Ecl Cb Cp Sh Lv | C#, spec, `[?]`×1 | PartyMenuRequest.PickRequest, SheetRequest.CharacterPageRequest, PartyMenuFlow.Pick |
+| 0x2D669 | vertical list / item list window | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec, `[?]`×1 | PartyMenuRequest.PickRequest, SheetRequest.CharacterPageRequest, PartyMenuFlow.Pick |
 | 0x2D9A0 | yes / no question | W | pres | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | Calls.YesNoWarnPen, HallTrainer.YesNo, CombatChooser.YesNo |
 | 0x2DA0F | [?] not read; called by 0x19EEB, 0x1C4E | W | play | Pm Ecl Sh | oracle (caller) | — |
 | 0x2DAC2 | see `camp.md` Magic menu | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle (caller), spec | — |
@@ -1301,19 +1303,19 @@ Library segments (status L, not listed one by one):
 | 0x2DCF4 | 3D view / overland redraw (window, backdrop, marker) | W | pres | Ex | oracle (caller), C#, spec | ClientPlayer.ViewBoxBlank, ClientPlayer.DrawInterface, ClientPlayer.SwitchRedrawn |
 | 0x2DE27 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2DE38–0x2E0BF (stub 3CD): overland view (3 routines: W 3 (1 by execution))
+#### Unit 0x2DE38–0x2E0BF (stub 3CD): overland view (3 routines: W 3 (3 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x2DE38 | overland view draw | W | pres | Ex | oracle (caller), C#, spec | PorOverlandArt.DrawTiles, ClientPlayer.RecoveryView, DrawView |
-| 0x2E03F | see `geo-format.md` Overland view, move and entry (program read s19; Core `Overland`, Data `PorOverlandArt`) | W | play | Ex | C#, spec | Draw, AreaLoop.OverlandLayout |
+| 0x2DE38 | overland view draw | W | pres | Ex | oracle, C#, spec | PorOverlandArt.DrawTiles, ClientPlayer.RecoveryView, DrawView |
+| 0x2E03F | see `geo-format.md` Overland view, move and entry (program read s19; Core `Overland`, Data `PorOverlandArt`) | W | play | Ex | oracle, C#, spec | Draw, AreaLoop.OverlandLayout |
 | 0x2E0BB | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2E0CE–0x2E892 (stub 3D0): pictures and sprites (loader, frames, free) (10 routines: W 10 (8 by execution))
+#### Unit 0x2E0CE–0x2E892 (stub 3D0): pictures and sprites (loader, frames, free) (10 routines: W 10 (10 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x2E0CE | picture frame draw | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End | spec | — |
+| 0x2E0CE | picture frame draw | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End | oracle, spec | — |
 | 0x2E11E | [?] not read; called by 0x2E765 | W | play | Pm Ex Ecl Enc Cb Cp Sh End | oracle (caller) | — |
 | 0x2E13E | [?] not read; called by 0x2E765 | W | play | Pm Ex Ecl Enc Cb Cp Sh End | oracle (caller) | — |
 | 0x2E170 | picture / sprite loader (frame table DS:6ABE) | W | pres | Pm Ex Ecl Enc Cb Cp Sh End | oracle (caller), C#, spec | PictureAnimation, ViewPicture.ViewPictures, ViewPictures.Find |
@@ -1321,10 +1323,10 @@ Library segments (status L, not listed one by one):
 | 0x2E5C7 | see `start-menu.md` Modify | W | play | Pm Ex Cb Cp Sh | oracle (caller), spec | — |
 | 0x2E6A7 | see `combat-format.md` Shop | W | play | Pm Ex Ecl Enc Cb Cp Sh End | oracle (caller), spec | — |
 | 0x2E765 | see `combat-format.md` Shop | W | play | Pm Ex Ecl Enc Cb Cp Sh End | oracle (caller), spec | — |
-| 0x2E7D6 | sprite renderer (encounter close-up frame) | W | pres | Enc | C#, spec | ViewPictures.DrawSprite |
+| 0x2E7D6 | sprite renderer (encounter close-up frame) | W | pres | Enc | oracle, C#, spec | ViewPictures.DrawSprite |
 | 0x2E88E | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x2E8F7–0x2FB01 (stub 3D5): 3D view drawing, wall sets (13 routines: W 13 (11 by execution))
+#### Unit 0x2E8F7–0x2FB01 (stub 3D5): 3D view drawing, wall sets (13 routines: W 13 (13 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
@@ -1338,8 +1340,8 @@ Library segments (status L, not listed one by one):
 | 0x2EE71 | see `combat-format.md` CALL ids (handler | W | play | Ex Sh | oracle (caller), C#, spec | AreaLoop.EventHere, AreaMap, EncounterHost.StepForward |
 | 0x2EEEA | 3D view: flush the screen buffer | W | pres | Ex | oracle (caller) | — |
 | 0x2EEF4 | 3D view draw (Draw3DView) | W | pres | Ex | oracle (caller), C#, spec | ExploreScreen, AmigaMenuPens.DrawRoster, AreaLoop.ViewDrawn |
-| 0x2F6FF | wall-set loader (WALLDEF<d>) | W | pres | Ecl Enc Sv | C#, spec | EclMemory.WallSetRequested |
-| 0x2F9BE | see `ecl-format.md` Where the scripts live | W | play | Ecl Sv | C#, spec | Attempt.PorEncounterData, AreaLoop.LoadMap |
+| 0x2F6FF | wall-set loader (WALLDEF<d>) | W | pres | Ecl Enc Sv | oracle, C#, spec | WallSetCache, WallSetCache.Loaded, EclMemory.WallSetRequested |
+| 0x2F9BE | see `ecl-format.md` Where the scripts live | W | play | Ecl Sv | oracle, C#, spec | Attempt.PorEncounterData, AreaLoop.LoadMap |
 | 0x2FAFD | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
 #### Unit 0x2FB52–0x3072F (stub 3DB): combat screen: aim, map draw (8 routines: W 8 (8 by execution))
@@ -1355,14 +1357,14 @@ Library segments (status L, not listed one by one):
 | 0x3045B | see `combat-menu.md` Candidates | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | FightSpells.AimAuto, CombatCastOutcome.IFightTargetList, MonsterAi.AreaAround |
 | 0x3072B | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0x3073A–0x31A39 (stub 3E0): combat arena: cells, targets, icons, distance (23 routines: W 23 (22 by execution))
+#### Unit 0x3073A–0x31A39 (stub 3E0): combat arena: cells, targets, icons, distance (23 routines: W 23 (23 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x3073A | see `combat-menu.md` The downed picture | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.HitMarkerSize, CombatScreen.DrawMap, CombatMap |
 | 0x307A2 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), spec | — |
 | 0x3081D | see `start-menu.md` Icon editor | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatPage.Grey, CombatScreen, DrawIcons |
-| 0x3083F | see `combat-format.md` The fight | W | pres | Pm Ex Cb Cp Sh | C#, spec | CombatPage.Grey |
+| 0x3083F | see `combat-format.md` The fight | W | pres | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatPage.Grey |
 | 0x30861 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C# (inside), spec | CombatArt |
 | 0x30A0F | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Scroll, CombatChooser.Downed, Fight.TurnEnded |
 | 0x30ADA | see `combat-menu.md` Menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers.PutOutOfPlay, CombatMap, CombatMap.Rebuild |
@@ -1383,15 +1385,15 @@ Library segments (status L, not listed one by one):
 | 0x319D2 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.CursorSize, CombatChooser.Centered, CombatChooser.TurnStarted |
 | 0x31A35 | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
-#### Unit 0x31A6C–0x320B0 (stub 3E9): tiles and icons (close-ups, area map) (6 routines: W 6 (4 by execution))
+#### Unit 0x31A6C–0x320B0 (stub 3E9): tiles and icons (close-ups, area map) (6 routines: W 5 (5 by execution), N 1)
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x31A8E | see `combat-menu.md` The combat screen (Client) | W | play | Ecl Cb | C#, spec | OverlandPicture.PorOverlandArt, CombatPicture.CombatArt, CombatArt.RareFirstTile |
+| 0x31A8E | tile set loader (DAX read, copy into DS:5E52) | N | play | Ecl Cb | C#, spec | OverlandPicture.PorOverlandArt, CombatPicture.CombatArt, CombatArt.RareFirstTile |
 | 0x31B5D | overland / area-map tile draw | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | OverlandPicture.PorOverlandArt, CombatArt.Ground |
 | 0x31BBA | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ecl Cb Cp Sv Kd | oracle (caller), C#, spec | CombatArt.Party |
-| 0x31C34 | see `start-menu.md` 3. Create | W | play | Su Pm Ex Ecl Enc Cb Sh Sv | C#, spec | CombatArt.Monster, CombatArt.Party, CombatArt.Draw |
-| 0x31F68 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatScreen.Mirrored |
+| 0x31C34 | see `start-menu.md` 3. Create | W | play | Su Pm Ex Ecl Enc Cb Sh Sv | oracle, C#, spec | CombatArt.Monster, CombatArt.Party, CombatArt.Draw |
+| 0x31F68 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatScreen.Mirrored, DrawIconPair |
 | 0x320AC | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
 #### Unit 0x3211F–0x3221A (stub 3EE): text page (2 routines: W 1 (1 by execution), N 1)
@@ -1401,11 +1403,11 @@ Library segments (status L, not listed one by one):
 | 0x32123 | debug display (DS:49F7: `START STING` + Ctrl-D only) | N | pres | Pm Ex Ecl Cb Cp Sh Kd | — | — |
 | 0x32216 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
-#### Unit 0x32235–0x324E6 (stub 428): picture load with disk check (3 routines: W 3 (2 by execution))
+#### Unit 0x32235–0x324E6 (stub 428): picture load with disk check (3 routines: W 3 (3 by execution))
 
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
-| 0x32270 | 8X8D tile-block loader into symbol blocks 0–4 (start-up, wall sets); fatal when missing | W | pres | Su Ecl Enc Sv | C#, spec | PorViewArt.Load, PorViewArt.LoadWallSet |
+| 0x32270 | 8X8D tile-block loader into symbol blocks 0–4 (start-up, wall sets); fatal when missing | W | pres | Su Ecl Enc Sv | oracle, C#, spec | PorViewArt.Load, PorViewArt.LoadWallSet, IndexedFrame.DrawTile |
 | 0x32392 | wall / tile piece draw | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle (caller), spec (inside) | — |
 | 0x324E2 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 

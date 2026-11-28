@@ -1111,6 +1111,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     private void ShowHit(EclCharacter c, string text, bool effect = false)
     {
+        if (text.Length > 40) // 0x2B9B: the text is copied into a string[40] first (every caller; s64 under emulation)
+            text = text[..40];
         View.Page = null;
         View.Mode = CombatMode.Watch;
         var sound = View.Fight?.State.Sound;

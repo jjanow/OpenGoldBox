@@ -752,6 +752,13 @@ value from before the switch (0x3F28).
     and entering it (1 → 2..4) never does. 0x2DCF4 itself re-reads the event byte only when DS:49FA = 1 or $49E6 ≠ 0.
     Before vector 4, when DS:49F9 > 1 and DS:49FA = 1, a message is printed (0x3F9E–0x3FCD). Modelled in
     `EclVm.FollowScriptChanges` (s15).
+  - **DS:49FF in a switch** (party destroyed): 0x3EFA never tests it, so a vector 4 that destroyed the party is
+    followed by the view mode, the redraw and vectors 0 and 1 (which run nothing: 0x3EB7 tests DS:49FF first) and the
+    current member restored. With DS:49FF already set when the command routine returns (a loaded game's vector 4
+    destroyed the party), 0x403E runs no camp, Look, vector or step, only a pending switch (0x41A1), then ends; after a
+    camp whose vector 2 or 3 destroyed the party it goes back to 0x40FF with the same key and follows a switch those
+    vectors left the same way. After the entry's vector 4, 0x40CD writes $49F2 = DS:84DC (a NEWECL there leaves the
+    new block, not the old one NEWECL wrote). Run under emulation s64 (`por_arealoop_oracle.py`, `AreaLoopProgramTests`).
   - **NEWECL in a vector 4** after a switch: the newest script's vectors 0 and 1 run, not its vector 4.
   - **NEWECL in a vector 4 on area entry / Load** (0x403E): nothing runs at once (0x40A8 runs vector 4 and goes on
     to the command loop). DS:442F stays set, so after the next key's vector 0 (or vector 1 in search mode) 0x3EFA

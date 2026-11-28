@@ -285,32 +285,44 @@ public sealed class FightMenu
         }
     }
 
+    /// <summary>
+    /// [Test seam] Replaces the sub-routine a main-menu command calls (Move 0xA1E6, View 0x21AED, Aim 0x15D53, Use
+    /// 0x21F32, Cast 0x14C0F, Turn 0x13965, Done 0xA64C), as the oracle's traps do: returns its "done" (Turn's is not
+    /// read). What <see cref="Perform"/> does around the call (the recalculation after View / Use, Turn's end of
+    /// actions) still runs.
+    /// </summary>
+    internal Func<FightCommand, bool>? SubRoutine { get; set; }
+
     /// <summary>Runs one command of the main menu (0x9BA1–0x9DC0). Returns "done".</summary>
     public bool Perform(FightCommand cmd)
     {
         var c = Creature;
+        var sub = SubRoutine;
         switch (cmd)
         {
             case FightCommand.Move:
-                return Move();
+                return sub?.Invoke(cmd) ?? Move();
             case FightCommand.View:
             {
-                bool done = Screens.View(Fight, c, this);
+                bool done = sub?.Invoke(cmd) ?? Screens.View(Fight, c, this);
                 FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects);
                 return done;
             }
             case FightCommand.Aim:
-                return Aim();
+                return sub?.Invoke(cmd) ?? Aim();
             case FightCommand.Use:
             {
-                bool done = Screens.Use(Fight, c, this);
+                bool done = sub?.Invoke(cmd) ?? Screens.Use(Fight, c, this);
                 FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects);
                 return done;
             }
             case FightCommand.Cast:
-                return Cast();
+                return sub?.Invoke(cmd) ?? Cast();
             case FightCommand.Turn:
-                TurnUndead.Run(Fight, c, TurnTable, Notice);
+                if (sub is not null)
+                    sub(cmd);
+                else
+                    TurnUndead.Run(Fight, c, TurnTable, Notice);
                 Fight.EndActions(c);
                 return true;
             case FightCommand.Quick:
@@ -318,7 +330,7 @@ public sealed class FightMenu
                 Ai.Act(Fight, c, true);
                 return true;
             case FightCommand.Done:
-                return DoneMenu();
+                return sub?.Invoke(cmd) ?? DoneMenu();
             case FightCommand.ToggleQuickMagic:
                 Fight.State.QuickMagic = !Fight.State.QuickMagic;
                 Notice(Fight.State.QuickMagic ? FightNotice.MagicOn : FightNotice.MagicOff);
@@ -568,14 +580,16 @@ public sealed class FightMenu
     }
 
     /// <summary>
-    /// 0x15193: a defender on the other side (START 0x2F57) or computer-controlled is attacked without a question. A
-    /// player-controlled ally asks first; yes: VM $6E33 = 1 (DS:6DE2 = 1 too, a byte nothing reads), every okay NPC
-    /// (status 0, 0x84 &gt; 0x7F) becomes hostile and forgets its target, the teams are counted again.
+    /// 0x15193: a defender whose enemy side (START 0x2F57) is the attacker's hostile byte is attacked without a
+    /// question, and so is anyone when the attacker is computer-controlled (its 0x10F ≠ 0); else the question first;
+    /// yes: VM $6E33 = 1 (DS:6DE2 = 1 too, a byte nothing reads), every okay NPC (status 0, 0x84 &gt; 0x7F) becomes
+    /// hostile and forgets its target, the teams are counted again. s64 lane R (run under emulation): the program
+    /// tests the attacker's 0x10F, not the defender's (Core had attacked a Quick ally without the question).
     /// </summary>
     public bool CanAttack(EclCharacter defender)
     {
         var c = Creature;
-        if (defender[FightRules.Hostile] == FightSearch.EnemySide(c) || defender[CombatRules.AutoCombat] != 0)
+        if (FightSearch.EnemySide(defender) == c[FightRules.Hostile] || c[CombatRules.AutoCombat] != 0)
             return true;
         if (!Chooser.ConfirmAttackAlly(this, defender))
             return false;

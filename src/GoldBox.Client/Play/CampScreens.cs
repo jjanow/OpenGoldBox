@@ -43,6 +43,17 @@ public sealed class CampContext
 
     /// <summary>The spell list page last asked (null when the last list was empty).</summary>
     internal ListRequest? LastPage { get; set; }
+
+    /// <summary>[Test seam] The camp Cast menu's sub-routines as the oracle traps them (0x17CD2): the check 0x17B9D
+    /// (true: allowed), the spell page 0x239D6 (the spell, 0 for none, and whether the list had any) and the cast
+    /// 0x27C38 (the member and the spell). Null: the Client's own.</summary>
+    internal Func<bool>? CastCheck { get; init; }
+
+    /// <inheritdoc cref="CastCheck"/>
+    internal Func<(int Spell, bool NotEmpty)>? CastPage { get; init; }
+
+    /// <inheritdoc cref="CastCheck"/>
+    internal Action<EclCharacter, int>? CastSpell { get; init; }
 }
 
 /// <summary>Where a spell list was left: the highlighted row and the window's top (the caller's position word, DS:6B29).</summary>
@@ -360,8 +371,9 @@ public static class CampScreens
 
     // ---- Save (0x1FD3E) --------------------------------------------------------------------------------------------
 
-    /// <summary>The slot menu A..J (Escape gives up); then the save is written (0x1FD3E).</summary>
-    public static void Save(CampContext c)
+    /// <summary>The slot menu A..J (Escape gives up); then the save is written (0x1FD3E). True when it was written
+    /// (DS:557D := 1 at 0x2028F).</summary>
+    public static bool Save(CampContext c)
     {
         var (items, keys) = ParseMenu(c.Text.Original(Msg.SaveSlots));
         int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, -1)
@@ -371,7 +383,7 @@ public static class CampScreens
             Animates = c.State.Camping, // 0x1FD7B: DS:49F3 = 2
         }) is int a ? a : -1;
         if (i < 0 || i >= items.Count || keys[i] is < 'A' or > 'J')
-            return;
+            return false;
         // The Amiga's game save (hunk 16 +0x155A) leaves the text window alone: its saving line and the
         // character files' disk-access line go to row 24 through the string routine for the disk's time
         // (hunk 16 +0x1780, +0x564…; machine time, not shown, as the script load's row-24 line), and row 24 is blanked
@@ -379,11 +391,16 @@ public static class CampScreens
         bool amiga = AmigaView.On;
         if (!amiga)
             c.Dialog.Show(c.Text[Msg.Saving]);
+        bool written = true;
         if (c.Save?.Invoke(keys[i]) is { } problem)
+        {
             c.Dialog.Say(AmigaView.Case(problem), colour: 14);
+            written = false;
+        }
         else if (amiga)
-            return;
+            return true;
         c.Dialog.Text.Clear();
+        return written;
     }
 
     // ---- Rest (0x17FAB, 0x24A66) -----------------------------------------------------------------------------------
@@ -681,12 +698,12 @@ public static class CampScreens
     {
         if (c.Cast is { } cc)
             cc.Remembered = null;
-        if (!Allowed(c, CampActivity.Cast))
+        if (!(c.CastCheck?.Invoke() ?? Allowed(c, CampActivity.Cast)))
             return;
         bool drawn = false; // [bp−4]: a list was drawn or a spell cast → START 0x27D9 at the end (0x17D90)
         while (c.Party.Current is { } who)
         {
-            var (spell, notEmpty) = SpellPage(c, CampSpells.ListKind.InMemory, Msg.CastAction);
+            var (spell, notEmpty) = c.CastPage?.Invoke() ?? SpellPage(c, CampSpells.ListKind.InMemory, Msg.CastAction);
             drawn |= notEmpty;
             if (spell == 0)
             {
@@ -703,7 +720,10 @@ public static class CampScreens
             c.Trade.ShowPageUnder(c.LastPage);
             try
             {
-                CastOne(c, who, spell);
+                if (c.CastSpell is { } cast)
+                    cast(who, spell);
+                else
+                    CastOne(c, who, spell);
             }
             finally
             {
@@ -769,7 +789,8 @@ public static class CampScreens
         // (1, 19), the word at column length + 2, the spell name at (1, 20) in colour 10, PauseOnly, START 0x2383.
         var name = AmigaView.Case(who.Name);
         var w = c.Dialog.Text;
-        w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
+        // (1, 18)–(38, 22): row 17 is not blanked (START 0x4047 at 0x2A3C7; s64 lane T, the Client cleared from row 17).
+        w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         w.Put(TextWindow.Top + 2, TextWindow.Left, name, 11);
         w.Put(TextWindow.Top + 2, TextWindow.Left + name.Length + 1, c.Text[Msg.Casts].Trim(), 10);
         w.Put(TextWindow.Top + 3, TextWindow.Left, SpellName(c, spell), 10);
@@ -1154,8 +1175,8 @@ public static class CampScreens
     }
 
     /// <summary>
-    /// Display (0x187ED, P s34): the list starts with an empty entry, then per member the name (a label), its effects
-    /// (<see cref="CampSpells.Display"/>, no indent) or the none text, and an empty entry. One full-screen window
+    /// Display (0x187ED, P s34): the list starts with an empty entry (" "), then per member the name (a label), its
+    /// effects (<see cref="CampSpells.Display"/>, each after one space) or the none text, and an empty entry (" "). One full-screen window
     /// (START 03F1:02E8 with 1, 1, 38, 22, its title centred in white), then 0x2D669 with the window (1, 4)–(38, 22),
     /// colours 11 / 10 / 15, no prompt, no action word and Exit: the empty entry on row 4, the first name on row 5,
     /// " Exit" from column 1 (D: s33). Display only: any key that ends the list leaves. Each entry after the first is
@@ -1164,7 +1185,12 @@ public static class CampScreens
     /// </summary>
     public static void Display(CampContext c)
     {
-        var rows = new List<string> { "" };
+        // The empty entries and every effect row start with the one-space string CS:0EBE (" " + the text, 0x18AE7–0x18B0C;
+        // run under emulation s64: por_campdisplay_oracle.py, CampDisplayProgramTests), so the effects stand one column
+        // right of the names; the none text carries its own leading space. DOS only: the Amiga's Display is its own
+        // code, not run here, so it keeps the rows as they were.
+        string sp = AmigaView.On ? "" : " ";
+        var rows = new List<string> { sp };
         var labels = new HashSet<int>();
         foreach (var m in c.Party.Members)
         {
@@ -1172,12 +1198,12 @@ public static class CampScreens
             rows.Add(AmigaView.Case(m.Name));
             var lines = c.Spells.Display(m);
             foreach (var l in lines)
-                rows.Add(AmigaView.Case(l.Spell > 0 ? SpellName(c, l.Spell)
+                rows.Add(sp + AmigaView.Case(l.Spell > 0 ? SpellName(c, l.Spell)
                     : l.Funky ? c.Text[Msg.Funky] + l.EffectId.ToString(CultureInfo.InvariantCulture)
                     : c.Text.EffectLabel(l.EffectId) ?? $"EFFECT {l.EffectId.ToString(CultureInfo.InvariantCulture)}"));
             if (lines.Count == 0)
                 rows.Add(AmigaView.Case(c.Text[Msg.NoSpellEffects]));
-            rows.Add("");
+            rows.Add(sp);
         }
         var paging = SpellLists.Paging(c.Resources.CombatTexts, memorize: false, wordsAt: 0) with { Rows = DisplayRows };
         c.Dialog.Page(new ListRequest([], rows, ["EXIT"], 0, FirstRow: DisplayFirstRow)

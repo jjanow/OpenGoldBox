@@ -178,6 +178,19 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// <summary>An answer to the menu: the hidden J (0x19E2C; the screen gives it for the action <c>HallJ</c>).</summary>
     public const char PasswordAnswer = HallScreens.PasswordKey;
 
+    /// <summary>An answer to the menu: the letter of an entry not shown. The menu routine 0x2CC8C returns only the hotkeys
+    /// of its line, and the party menu passes the fixed line DS:05F0 with every entry's letter and J
+    /// (<see cref="MenuHotkeys"/>), so a hidden entry's letter comes back: it runs nothing but still clears DS:557D
+    /// (0x19CB3: any non-extended key but E and S), so Exit asks for a save again; Escape (0) and space too. Other letters
+    /// are not returned.</summary>
+    public static readonly object OtherKey = new();
+
+    /// <summary>The hotkeys of the menu routine's line DS:05F0 (v1.3): the eleven entries' letters and J.</summary>
+    public const string MenuHotkeys = "CDMTVARLSBEJ";
+
+    /// <summary>DS:557D as the loop holds it (tests).</summary>
+    internal bool Saved => _saved;
+
     private string? _notice;
     private bool[]? _enabled;
     /// <summary>DS:557D: a save was written since the last menu key other than E and S (set at 0x2028F).</summary>
@@ -231,6 +244,11 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
                 _saved = false;
                 if (Trainer() is { } h && HallScreens.Password(h))
                     DebugFlag = true;
+                continue;
+            }
+            if (ReferenceEquals(answer, OtherKey))
+            {
+                _saved = false; // 0x19CB3, then no entry matches: the menu again
                 continue;
             }
             if (answer is not int pick)
@@ -417,7 +435,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     }
 
     /// <summary>The portrait pick (0x1CD66): Head and Body step through 1..14 and 1..12; Keep is the only way out.</summary>
-    private void Portrait(EclCharacter c)
+    internal void Portrait(EclCharacter c)
     {
         while (true)
         {

@@ -106,11 +106,19 @@ boar double free):** 0x250D5 takes the amount off the giver's 0x102 (0x24CA9) an
 recalculation and can be handed coins past its limit. The Client moves the amount from the giver's weight to the pick's. Two flags
 end the loop (0x23415–0x2346F): after a transfer (a refused one, and an amount of 0, count) the coin list comes again
 while the giver holds money; with none Trade ends; leaving the coin list after a transfer goes back to 0x2315D (the
-redraw and the pick, on the last pick). Leaving the first coin list before any transfer reads [bp−0x131] unwritten:
+redraw and the pick, on the last pick). [bp−0x131] is only written by a transfer (0 while money is left) and by a nil
+pick (1), so it keeps the transfer's 0 through later passes: leaving a coin list in a later pass with no transfer in it
+goes back to the redraw and the pick too (s64, run under emulation: `por_money_oracle.py`, MoneyTradeProgramTests; the
+Client ended Trade there before s64). Leaving the coin list before any transfer of this Trade reads it unwritten:
 DOSBox-X returns to View every time (3 of 3, overland and hall), and so does the Client. View then draws its page again
 (T is in the redraw set) on DS:5D92. **The amount (0x24F1D, P s42):** row 24 cleared, the question in the colour passed
 (10), then digits only: each digit is appended (6 characters at most) and the value is read; a value above the maximum
 replaces the text with the maximum at once; Backspace takes one off; Return gives the value (empty: 0), Escape 0.
+Run under emulation (s64, `por_money_oracle.py`, 500 key sequences, `MoneyInput`): a 7th character is dropped but the
+cursor still moves right; the line is drawn over the old one without blanking, and Backspace blanks the cell at the
+cursor, which stands one past the last character: so after a Backspace, or a clamp to a shorter maximum, the old last
+digits stay on the screen while the value is the shorter line's (an original display quirk, ported; question in
+s64-lane-Q.md).
 **The pick's keys:** the menu shares the cell DS:6B2B (the Items page's T leaves it on the 2nd word, so Exit is lit),
 but Return gives 13, which ends the loop with the pick whatever word is lit; E (or Exit) ends with nobody, Escape clears
 the pick and stays. **D** (s42, 3000 cycles, `save-overland` 26 at 8,19 N as slot J, Thrender's flail unreadied with R;
@@ -410,7 +418,10 @@ scroll (slot 12); a still-hidden scroll adds nothing. The page title is the char
 words (0x23973–0x239BF); with an action (Cast, Memorize, Scribe: 0x27018–0x27026) the prompt 0x27053.
 
 **Cast (0x17CD2)**: DS:6DB5 := nil; the check; then the memorised list (Cast) until nothing is chosen: the text box is
-cleared and the spell cast (0x27C38); an empty list → the no-spells message (0x17CBA). **The cast 0x27C38 outside a fight**:
+cleared and the spell cast (0x27C38); an empty list → the no-spells message (0x17CBA). Run under emulation (s64 lane U,
+`por_venuemenu_oracle.py` campCast, Client `VenueMenuProgramTests`): the check with argument 1, the page (kind 1) with its
+position word −1 on every call, the frame and box (START 0x3F10 / 0x4047) before each cast 0x27C38(spell, 0, 1), the
+message through START 0x16EC with row 10 and the pause, START 0x3379 at the end only after a list or a cast. **The cast 0x27C38 outside a fight**:
 table byte 7 = 0 → the spell name (row 19), the combat-only line 0x27BC6 (row 20), the question 0x27BE0 (Yes: the memorised spell
 is removed, START 0x202B). The question is the yes/no routine 03C5:0039 at 0x27CCA with colours 13, 15, 10 (the words
 white, the lit word and the hotkeys green, as the temple's pay question). **D** (s47, save A, camp, Rhiannon's Sleep):
@@ -462,8 +473,10 @@ pause is the game-speed delay with rows 18–22 cleared after it, never a key. *
 (`CampScreens.Say` → `PanelMessage`) had printed name and text together on row 17 and waited for a key; now 31 of 31
 frames equal with the help lines masked (6 of 57 before). The text types out (0x77F8) only while DS:4A00 is set, which in the camp
 means after the start-up or a fight with no PRINT or ENCMENU since (view3d.md "Typing state"); the Client's camp prints
-through `ClientPlayer.Text`, which follows it (s29). `[?]` The other messages of a camp cast (damage through 0x2B8B,
-healing, the spells' own) are still listed in our words.
+through `ClientPlayer.Text`, which follows it (s29). A camp cast's damage and effect texts go through 0x2B8B, whose
+out-of-fight branch is START 0x228C(creature, text cut to 40, colour 10, pause 1) and nothing else (s64, run under
+emulation: `MessageProgramTests`).
+`[?]` The other messages of a camp cast (healing, the spells' own) are still listed in our words.
 **D** (s29, save A in camp, Brother Sean's Bless at speed 4 with DS:4A00 set; rows 17–23 compared pixel for pixel
 with the Client, every distinct frame): the spell list page stays up and the text box's frame is drawn over it at row
 17 (the redraw of START 0x16EC's camp branch); the cast message shows the caster's name (cyan) and the casts word
@@ -519,8 +532,11 @@ ids 1, 2, 5, 8–14, 16, 17, 19–25, 28, 29, 32–34, 36–39, 41, 42, 45, 46, 
 effect byte (+10) is the id (the text 0x186F1 and the id when none); ids 4, 7, 27, 31, 35, 44, 50, 54, 55, 59, 61, 71, 72, 89
 by their own texts (0x186F9–0x187C6, in that order); every other effect is left out. The text 0x187D0 when none,
 a blank line after each member. The screen (P s34): the list opens with an empty entry (flag 0); each name is a label (flag 1),
-the effect rows and the none text are plain entries with no indent of their own, and the blank line after each member
-is a plain (pickable) entry. Every entry but the first is added by Display's nested helper **0x18668** (read whole s51; its
+the effect rows and the none text are plain entries, and the blank line after each member is a plain (pickable) entry.
+Run under emulation (s64, `por_campdisplay_oracle.py`, 300 parties, `CampDisplayProgramTests`): the head, the blank
+lines and every effect row are built from the one-space string CS:0EBE (an effect row is " " + its text, 0x18AE7), so
+the effects stand one column right of the names; the none text carries its own leading space. Every row and label flag
+matched the Client's list after that fix (DOS; the Client had no space before s64). Every entry but the first is added by Display's nested helper **0x18668** (read whole s51; its
 only callers are 0x1885D the name, 0x18B0C an effect row, 0x18B3D the none text, 0x18B54 the blank line): GetMem(0x2E),
 the node linked after the list's tail (Display's local at BP−0xC, which then points at it), next (+0x2A) nil, the
 first 40 bytes of the text moved to +0 (START 0xBAA5: the length byte and 39 characters; +0x28 is not written) and the

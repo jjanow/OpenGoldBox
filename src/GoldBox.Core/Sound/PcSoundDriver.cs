@@ -16,6 +16,21 @@ public enum PcSoundDevice
     Speaker = 1,
 }
 
+/// <summary>The configuration START 0x4354's sound line (0x4567–0x45B2, run under emulation s64: ConfigProgramTests).</summary>
+public static class PcSoundConfig
+{
+    /// <summary>
+    /// POOL.CFG's sound letter as START 0x4354 reads it into DS:5372: 'T' Tandy (0), 'P' the speaker (1), anything
+    /// else (lower case included) no sound (2, null here). The Client's <c>--sound</c> picks the same devices by name.
+    /// </summary>
+    public static PcSoundDevice? FromLetter(char letter) => letter switch
+    {
+        'T' => PcSoundDevice.Tandy,
+        'P' => PcSoundDevice.Speaker,
+        _ => null,
+    };
+}
+
 /// <summary>
 /// PoR's PC-speaker / Tandy sequencer (START.EXE segment 0x08AE in v1.3; docs/re/sound.md §2), our own
 /// implementation of what the v1.3 code does, over the driver's data from the player's program
@@ -196,7 +211,7 @@ public sealed class PcSoundDriver
         _ports.Out(0xC0, 0xFF);
     }
 
-    /// <summary>Silences both devices the way the timer uninstall does (CS:1391): speaker gate bits off, Tandy full
+    /// <summary>Silences both devices the way the timer uninstall does (CS:13B1): speaker gate bits off, Tandy full
     /// attenuation. The voices keep their state.</summary>
     public void Uninstall()
     {

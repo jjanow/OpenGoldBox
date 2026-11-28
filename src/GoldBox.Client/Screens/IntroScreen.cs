@@ -104,7 +104,7 @@ public sealed class IntroScreen : IScreen
     }
 
     /// <summary>Palette register 1 set to another colour: every pixel of index <paramref name="from"/> shows <paramref name="to"/>.</summary>
-    private static void Recolour(IndexedFrame f, byte from, byte to)
+    internal static void Recolour(IndexedFrame f, byte from, byte to)
     {
         for (int y = 0; y < f.Height; y++)
             for (int x = 0; x < f.Width; x++)

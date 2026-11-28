@@ -31,7 +31,7 @@ The talonius source reconstruction (prior-art.md §3d) was used as a map only; e
 | 0x01A5 | **Set auto-stop(n)**: unless off: n > 0 and auto-stop was 0 → uninstall the timer; n = 0 → install it (it stays resident); DS:5374 = n |
 | 0x01D7 | Driver data starts (below) |
 | 0x137C | Timer install: INT 8 vector to CS:13EA, PIT channel 0 divisor **5041** (0x13B1). The control byte written first (0xB6) selects channel 2; the divisor goes to port 40h, so channel 0 keeps the BIOS's lo/hi mode |
-| 0x1391 | Timer uninstall: old INT 8 back, channel 0 divisor 65535, port 61h bits 0–1 cleared, all four SN76489 attenuators to 15 |
+| 0x13B1 | Timer uninstall (START 0x9E91): old INT 8 back, channel 0 divisor 65535, port 61h bits 0–1 cleared, all four SN76489 attenuators to 15 |
 | 0x13EA | **Timer interrupt**: (an exit countdown, 0 in PoR); unless busy, tick the speaker voices then the Tandy voices; then the BIOS-chain count (CS:01D7, starts at 13): when it reaches 0 it is set to **13** and the BIOS handler runs (which sends its own EOI), else EOI |
 | 0x1477 | Speaker tick |
 | 0x14EC | Tandy tick |
@@ -40,6 +40,7 @@ The talonius source reconstruction (prior-art.md §3d) was used as a map only; e
 | 0x1742 / 0x17AE | Start a tune on the speaker / Tandy (argument: tune id) |
 | 0x181A | Output gate (byte CS:020D, 1 at start) |
 
+- **Run under emulation (s64)**: `por_sound_oracle.py --commands` runs the command, suspend, set auto-stop and the delay on a served DOS clock; `PcSoundPlayer` matches port write for port write (`SoundCommandProgramTests`). The sound time keeps only the low word of minutes × 6000, so a delay across minute 11, 22, 33, 44, 55 or an hour ends after one BIOS tick (not modelled). A suspend inside an auto-stop bracket leaves the timer chaining to itself (the program hangs; s64-lane-S.md).
 - **Tick rate**: 1,193,182 / 5041 = **236.69 Hz** (4.22 ms). 13 × 5041 = 65,533 ≈ 65,536, so chaining the BIOS
   every 13th tick keeps the DOS clock at its 18.2 Hz. The voices advance only inside this interrupt.
 - Start-up (OVR 0xEA29): auto-stop = 0, then **set auto-stop(100)**, so auto-stop is **on** by default; the
@@ -199,7 +200,7 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
     install (up to 55 ms, also the onset of every auto-stop sound, §2.4 above) is the BIOS clock's phase when the
     program installs the timer: not modelled `[?]` (it shifts a sound's start, never its length: the auto-stop wait
     counts the driver's own chained ticks).
-    The uninstall (CS:1391) mutes the ports and restores INT 8 but leaves the voice blocks: a tune started in an empty
+    The uninstall (CS:13B1) mutes the ports and restores INT 8 but leaves the voice blocks: a tune started in an empty
     bracket runs on in the **next** bracket (the damage line's name animation, START 0x2BB1) from its first tick until
     that bracket's cue (0x2C14; tune 2's row restarts all four voices: Tandy table B rows 1, 2, 7 and 10 all have
     four non-zero entries). DOSBox-X's first damage line after the self-aimed Fireball was 224 ms against 200 ms for the

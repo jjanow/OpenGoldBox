@@ -114,7 +114,8 @@ trigger 0 on the attacker with +0x0A temporarily the target. Yes when DS:681E = 
 
 **Target search** (0x15FDF, args range, relaxed, forceNew): the remembered +0x0A is cleared when forceNew, or when it
 is set and not (on the other side by 0x10E, in play, may target). Without one, up to two passes; the second (when
-not relaxed) sets arena byte +6 so lines ignore obstacles. Each pass lists the enemies in range and makes up to 20
+not forceNew: the routine tests the same parameter as the clearing, s64 run under emulation; it had read "not
+relaxed") sets arena byte +6 so lines ignore obstacles. Each pass lists the enemies in range and makes up to 20
 tries of **1d(count)**: a struck-out entry wastes the try; an entry is taken when (relaxed and arena +6) or it may be
 targeted, else it is struck out and the pass ends when none is left. Arena +6 = 0 at the end. With no effects every
 first try succeeds: one draw.

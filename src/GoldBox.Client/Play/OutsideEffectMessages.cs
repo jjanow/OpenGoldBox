@@ -75,7 +75,7 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
             // out-of-fight branch is START 0x16EC with the pause too (the text cut to 40 characters).
             // (Not while 0x2C540 shows its own text for the same event: Coughing is also the stinking cloud's added effect.)
             case var _ when fx?.EffectText is null && CombatText.HandlerMessage(e) is { } own: Message(c, t[own], true); return true;
-            case EffectEvent.ParalysisFailed: Message(c, t[CombatMsg.HandlerParalyzed], true); return true;
+            case EffectEvent.ParalysisFailed: Message(c, Cut40(t[CombatMsg.HandlerParalyzed]), true); return true;
             // Handler 30's START 0x1583 runs only in a fight (its effect comes from the stinking cloud) [?] outside one.
             case EffectEvent.PanelRedrawn: return true;
             case EffectEvent.Escapes: Message(c, t[CombatMsg.StatusEscapes], true); return true;
@@ -98,6 +98,9 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
     }
 
     /// <summary>START 0x16EC's out-of-fight branch (0x22F7–0x237D).</summary>
+    /// <summary>START 0x2B8B copies its text into a string[40] before it looks at the fight flag (0x2B9B; s64 under emulation).</summary>
+    private static string Cut40(string s) => s.Length > 40 ? s[..40] : s;
+
     public void Message(EclCharacter c, string text, bool pause)
     {
         int r = resting() ? TextWindow.Top + 1 : TextWindow.Top;

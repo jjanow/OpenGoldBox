@@ -70,7 +70,10 @@ All 8 × 8 tiles share one numbering (Put8x8Symbol). Number 0 is "nothing". The 
 - The bases are 1 + 45 for block 1, plus 70 per slot after that.
 - Blocks 201–203 exist only in 8X8D1.DAX, so they are always read from disk 1.
 - 8X8D blocks are ordinary DOS picture blocks of 8 × 8 items.
-- Wall pieces are drawn **masked**: colour 13 (light magenta) is see-through. The area map is drawn unmasked.
+- Wall pieces are drawn **masked**: colour 13 (light magenta) is see-through. The area map is drawn unmasked. Every
+  8X8D block is read with colour 13 as the see-through colour and a mask (0x32270 → START 0x4751, flag 1), and the
+  decode 0x48E5 stores those pixels as 0, so an unmasked piece draw (START 0x4F14, flag 0) shows them black (run
+  under emulation s64, `DrawProgramTests`); block 202, the area map's set, has no colour-13 pixel.
 
 ## Wall sets (LoadWallSet)
 
@@ -108,6 +111,15 @@ All 8 × 8 tiles share one numbering (Put8x8Symbol). Number 0 is "nothing". The 
   - The start-up (0xEA7B) loads block 202 into symbol block 4 and 203 into block 0, from disk 1 (DS:5376 is 1
     there; only 8X8D1 holds 201–203, so another disk would stop the game).
 - LOADPIECES with 255 empties a slot. `[?]` Whether the program clears the bytes is not read; we zero them.
+  (s64 lane Q, decompiler, not run: handler 0x19BA writes only the cache words below for a 255 and calls nothing
+  else, so the program keeps the slot's bytes and tiles; not changed, nothing draws an emptied slot.)
+- **The wall-set cache** (run under emulation s64, `por_wallcache_oracle.py`, 2000 random calls): per slot 1..3 a set
+  word DS:6AAE + 4·slot and a slot word DS:6AB0 + 4·slot, copied by the game save into $4AFA + k / $4AFD + k
+  (0x1FE70) and put back by the load (0x1FBEE, location type ≤ 1) before it reloads every slot whose set word is not
+  negative. 0x2F6FF sets both words of every slot its record fills to 0xFFFF, then the first slot to (the set, 10
+  stored as 0; the slot's number); a refused slot or a fatal load leaves them. LOADPIECES 255 sets both words of the
+  slot to 0xFFFF. The start-up leaves slot 1 = (0, 1), slots 2 and 3 = 0xFFFF. So after a two-block set the save
+  names no set for the second slot, and the load does not reload over it (`WallSetCache`).
 - Wall type t (1..15) is the 156 bytes at (t − 1) × 156 of the three slots.
 
 ## The 156-byte wall record

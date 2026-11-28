@@ -258,13 +258,14 @@ public class TradeTests
         rig.CoinAnswers.Enqueue((3, 50));                     // refused: BRAN's weight word went up (bug fixed, s42)
         rig.CoinAnswers.Enqueue(null);                        // Escape
         rig.Answers.Enqueue(0);                               // the pick again, on BRAN: Select
-        rig.CoinAnswers.Enqueue(null);                        // Escape at once: Trade ends [?]
+        rig.CoinAnswers.Enqueue(null);                        // Escape at once: the flag is still the transfer's (s64)
+        rig.Answers.Enqueue(1);                               // the pick a third time: Exit ends Trade
         CharacterView.Run(rig.T, Venue.Explore);
         Assert.Contains(("pause", (string?)new GameText()[Msg.Overloaded]), rig.Seen);
         Assert.Equal(250, a.Word(Money.Gold));
         Assert.Equal(50, b.Word(Money.Gold));
         Assert.Equal(1500, b.Word(Money.Weight));
-        Assert.Equal(2, rig.Redraws);
-        Assert.Equal([a, b, b], rig.Lit);                     // the second pick starts on BRAN (DS:471A)
+        Assert.Equal(3, rig.Redraws);
+        Assert.Equal([a, b, b, b], rig.Lit);                  // the later picks start on BRAN (DS:471A)
     }
 }

@@ -209,10 +209,81 @@ ORACLE_O = {0x143F3: 'ai', 0x148BE: 'ai', 0xAEAB: 'ai', 0x22AC4: 'ai', 0x22827: 
             # s52 lane F: por_list_oracle.py
             0x2D594: 'list', 0x2D3D2: 'list', 0x2D502: 'list',
             # s63: por_coinrow_oracle.py
-            0x2581C: 'coinrow'}
+            0x2581C: 'coinrow',
+            # s60 lane T, credited s64: por_listwin_oracle.py runs 0x2D669 whole (menu 0x2CC8C and entry 0x2C8CF
+            # trapped); ListWindowProgramTests compares the rows, highlights and blanks its helpers draw
+            0x2D669: 'listwin', 0x2D073: 'listwin', 0x2CFE0: 'listwin', 0x2D2D7: 'listwin', 0x2D1F2: 'listwin',
+            0x2D1A6: 'listwin', 0x2D238: 'listwin', 0x2C936: 'listwin',
+            # s64 lane S: por_picture_oracle.py (PictureLoadProgramTests: walls, tiles, fatal cases)
+            0x32270: 'picture', 0x2F6FF: 'picture',
+            # s64 lane X: por_explore_oracle.py (ExploreProgramTests), por_ecl_oracle.py (EclLoopProgramTests),
+            # por_arealoop_oracle.py (AreaLoopProgramTests), por_recovery_oracle.py (RecoveryProgramTests),
+            # por_monster_oracle.py (MonsterLoadProgramTests); traps in s64-lane-X.md
+            0x16D58: 'explore', 0x16E06: 'explore', 0x166CB: 'explore', 0x16EE3: 'explore',
+            0x3C73: 'ecl', 0x211D: 'ecl', 0x3EB7: 'ecl',
+            0x403E: 'arealoop', 0x3EFA: 'arealoop', 0x3B19: 'arealoop', 0x17054: 'arealoop', 0x17438: 'arealoop',
+            0x20D50: 'recovery', 0x1EEAA: 'monster', 0x1F248: 'monster', 0x2F9BE: 'monster',
+            # s64 lane T: por_intro_oracle.py (IntroProgramTests), por_message_oracle.py (MessageProgramTests; 0x2A332's
+            # fight branch run, its camp branch read)
+            0x6FB: 'intro', 0x2DA: 'intro', 0xD4: 'intro', 0x2A332: 'message',
+            # s64 lane P: por_partymenu_oracle.py (PartyMenuProgramTests), por_campmenu_oracle.py (CampMenuProgramTests,
+            # ViewMenuProgramTests); traps in s64-lane-P.md
+            0x19AE0: 'partymenu', 0x1F42C: 'partymenu', 0x1B8B6: 'partymenu', 0x1CD66: 'partymenu', 0x1C9EC: 'partymenu',
+            0x196A0: 'campmenu', 0x18C22: 'campmenu', 0x1948A: 'campmenu', 0x18FB1: 'campmenu', 0x192C8: 'campmenu',
+            0x19116: 'campmenu', 0x21AED: 'campmenu',
+            # s64 lane X (second pass): por_iconload_oracle.py (IconLoadProgramTests), por_overlandframe_oracle.py
+            # (OverlandFrameProgramTests), por_startup_oracle.py (StartupProgramTests)
+            0x31C34: 'iconload', 0x2E03F: 'overlandframe', 0xE600: 'startup',
+            # s64 lane V: por_draw_oracle.py, por_iconbuild_oracle.py (IconBuildProgramTests; 0x1E315 inside 0x1E468),
+            # por_viewpic_oracle.py, por_overland_draw_oracle.py, por_endgame_anim_oracle.py
+            0x3083F: 'draw', 0x1E468: 'iconbuild', 0x1E315: 'iconbuild', 0x1CF3D: 'iconbuild', 0x1CE5E: 'iconbuild',
+            0x2E0CE: 'viewpic', 0x2E7D6: 'viewpic', 0x2DE38: 'overland_draw', 0x206A3: 'endgame_anim',
+            # s64 lane P (second pass): por_save_oracle.py over por_dosfs.py (SaveProgramTests), por_endgame_oracle.py
+            0x1E684: 'save', 0x1EAD2: 'save', 0x1FD3E: 'save', 0x1F5E8: 'save', 0x1DFF6: 'save', 0x1E19E: 'save',
+            0x20941: 'endgame',
+            # s64 lane F: por_fight_oracle.py (FightProgramTests), por_spell_oracle.py turn cases (0xADC3),
+            # por_handler_oracle.py call cases (73 / 74), por_after_oracle.py (AfterCombatProgramTests),
+            # por_shop_oracle.py (ShopProgramTests); traps in s64-lane-F.md
+            0x9881: 'fight', 0x99FD: 'fight', 0xA087: 'fight', 0xA806: 'fight', 0xAA32: 'fight', 0x2BB39: 'fight',
+            0x27AA9: 'fight', 0xA64C: 'fight', 0xA8FD: 'fight', 0x9B21: 'fight', 0x9E6D: 'fight', 0xADC3: 'spell',
+            0x161CD: 'handler', 0x16281: 'handler',
+            0x6AA5: 'after', 0x5A47: 'after', 0x557E: 'after', 0x672A: 'after', 0x6866: 'after',
+            0x4636: 'shop', 0x7035: 'shop',
+            # s64 lane Q: por_money_oracle.py (MoneyProgramTests, MoneyTradeProgramTests), por_campdisplay_oracle.py
+            # (CampRestProgramTests, CampDisplayProgramTests; 0x18668 inside 0x187ED), por_wallcache_oracle.py
+            0x24F1D: 'money', 0x2568A: 'money', 0x234E1: 'money', 0x23190: 'money',
+            0x17FAB: 'campdisplay', 0x243BC: 'campdisplay', 0x187ED: 'campdisplay', 0x18668: 'campdisplay',
+            # s64 lane R: por_aiturn_oracle.py (AiTurnProgramTests; 0xB6FC / 0xB3B2 inside 0xABCF, 0xD8B2 / 0xD815
+            # inside 0xE402), por_summary_oracle.py (SummaryProgramTests), por_cointake_oracle.py (CoinTakeProgramTests)
+            0xBB81: 'aiturn', 0xBF8A: 'aiturn', 0xABCF: 'aiturn', 0xB6FC: 'aiturn', 0xB3B2: 'aiturn', 0xA1E6: 'aiturn',
+            0xA54C: 'aiturn', 0xE402: 'aiturn', 0xD8B2: 'aiturn', 0xD815: 'aiturn', 0x5E94: 'summary', 0x25974: 'cointake',
+            # s64 lane U: por_venuemenu_oracle.py (VenueMenuProgramTests; 0x4F4E inside the temple loop)
+            0x5280: 'venuemenu', 0x7212: 'venuemenu', 0x4F4E: 'venuemenu', 0x458A: 'venuemenu', 0x6D04: 'venuemenu',
+            0x17CD2: 'venuemenu'}
 ORACLE_S = {0x9E5C: 'sound', 0x9ECA: 'sound', 0xA222: 'sound', 0xA28E: 'sound', 0x2FD3: 'combat', 0x30FB: 'combat', 0x3AF7: 'level', 0x1758: 'trade',
             # s52 lane F: por_print_oracle.py, por_input_oracle.py
-            0x77F8: 'print', 0x7A73: 'input', 0x7BF6: 'input'}
+            0x77F8: 'print', 0x7A73: 'input', 0x7BF6: 'input',
+            # s58, credited s64: por_recolour_oracle.py runs START 0x464:0x1E5C; OverlandRecoveryTests compares the tiles
+            0x649C: 'recolour',
+            # s64 lane S: por_sound_oracle.py --commands (SoundCommandProgramTests: ports, ticks, gate, tune, timer)
+            0x8BBC: 'soundcmd', 0x8C5B: 'soundcmd', 0x8C85: 'soundcmd', 0x8AE0: 'soundcmd', 0x8B4C: 'soundcmd',
+            0x9E91: 'soundcmd', 0xA2FA: 'soundcmd',
+            # s64 lane T: por_textdraw_oracle.py (TextDrawProgramTests: EGA pixels, delays, clock, key poll),
+            # por_print_oracle.py (0x7737 / 0x77A4 inside 0x77F8, glyph cells compared), por_message_oracle.py
+            0x726F: 'textdraw', 0x76B6: 'textdraw', 0x767B: 'textdraw', 0x4047: 'textdraw', 0x7E63: 'textdraw',
+            0x3F10: 'textdraw', 0x41F8: 'textdraw', 0x7C85: 'textdraw', 0x7DF8: 'textdraw', 0x2233: 'textdraw',
+            0x7E4E: 'textdraw', 0x7CCF: 'textdraw', 0x8AB2: 'textdraw', 0x7737: 'print', 0x77A4: 'print',
+            0x2B8B: 'message',
+            # s64 lane X: por_main_oracle.py (MainProgramProgramTests: stage order), por_config_oracle.py
+            # (ConfigProgramTests: the sound letter; video E only, the installer byte unread by the engine)
+            0x0006: 'main', 0x4354: 'config',
+            # s64 lane F: Guard runs untrapped inside 0xBB0F (AiUnitProgramTests.Finish_matches_0xBB0F) and 0xA64C
+            0x3226: 'ai',
+            # s64 lane V: por_draw_oracle.py (DrawProgramTests: EGA pixels; 0x5AC4 runs inside 0x5C07)
+            0x6C72: 'draw', 0x53B1: 'draw', 0x5C07: 'draw', 0x5AC4: 'draw', 0x4F14: 'draw', 0x5F91: 'draw',
+            0x6192: 'draw', 0x704D: 'draw',
+            # s64 lane S: por_picture_oracle.py (PictureLoadProgramTests: header, planes and mask vs DaxPicture)
+            0x4751: 'picture', 0x48E5: 'picture', 0x4640: 'picture', 0x6ACE: 'picture'}
 disp = json.load(open(_WORK + 'disp.json'))
 for sid in range(1, 68):  # s52 lane C: every spell id 1..67 (por_spell_oracle.py)
     ORACLE_O[int(disp['spells'][str(sid)][2:], 16)] = 'spell'

@@ -164,6 +164,9 @@ public sealed class HallView
             return HallScreens.PasswordKey;
         if (input.NewInput is (InputDevice.Keyboard, { Length: 1 } key))
             return char.ToUpperInvariant(key[0]);
+        // Escape: the menu routine returns 0 (it clears DS:557D, HallScreens.Run)
+        if (input.Pressed(GameAction.Cancel))
+            return '\0';
         return null;
     }
 

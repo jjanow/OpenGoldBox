@@ -350,7 +350,9 @@ public sealed class MonsterAi : IFightController
     /// <summary>
     /// 0x15FDF (stub 0x68). The remembered target (+0x0A) stays when not <paramref name="forceNew"/> and it is on the
     /// other side, in play and may be chosen; else it is cleared. Without one, up to two passes (the second with
-    /// obstacles ignored when not <paramref name="relaxed"/>): the enemies within <paramref name="range"/>, then up
+    /// obstacles ignored, arena byte +6 = 1, when not <paramref name="forceNew"/>: the program tests its last
+    /// parameter, the one the clearing tests too; s64 lane R, run under emulation): the enemies within
+    /// <paramref name="range"/> (START 0x2FD3, whose lines read that byte), then up
     /// to 20 tries of 1d(count): an entry is taken when (relaxed and obstacles ignored) or it may be chosen; else it
     /// is struck out, and the pass ends when none is left.
     /// </summary>
@@ -364,8 +366,8 @@ public sealed class MonsterAi : IFightController
         while (!found && !lastPass)
         {
             lastPass = pass;
-            if (pass && !relaxed)
-                f.State.IgnoreObstacles = true;
+            if (pass && !forceNew)
+                SetIgnoreObstacles(f, true);
             int tries = 20;
             var list = EnemiesWithin(f, c, range);
             int count = list.Count;
@@ -389,8 +391,17 @@ public sealed class MonsterAi : IFightController
             }
             pass = true;
         }
-        f.State.IgnoreObstacles = false;
+        SetIgnoreObstacles(f, false);
         return found;
+    }
+
+    /// <summary>Arena (DS:6716) byte +6, which the line test reads (<see cref="CombatArena.LineMode"/>), and its copy
+    /// in <see cref="FightState.IgnoreObstacles"/>.</summary>
+    private static void SetIgnoreObstacles(Fight f, bool on)
+    {
+        f.State.IgnoreObstacles = on;
+        if (f.Map is CombatMap map)
+            map.Arena.LineMode = (byte)(on ? 1 : 0);
     }
 
     // ---- Move / attack 0xB6FC ---------------------------------------------------------------------------------

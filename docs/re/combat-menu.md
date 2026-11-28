@@ -220,9 +220,9 @@ message, nothing else). Else the attack-ally check (0x15193, below); when it all
 **sweep** (0x1367D) when it applies → done; otherwise note the attack direction (0x13FF1) and MakeAttack (0x1407F,
 no ammunition, `combat-format.md` "Attacks"), done = its result.
 
-**Attack-ally check** (0x15193): a defender on the other side (0x10E = the opposite of the attacker's, START 0x2F57)
-or a computer-controlled one (0x10F ≠ 0) is attacked without a question. A player-controlled ally brings a yes/no
-question; yes: DS:6DE2 = 1 (a byte nothing else reads), VM $6E33 = 1, every creature with status 0 and 0x84 > 0x7F
+**Attack-ally check** (0x15193): a defender on the other side (START 0x2F57 of the defender = the attacker's 0x10E) is
+attacked without a question, and so is anyone when the attacker is computer-controlled (the attacker's 0x10F ≠ 0; s64
+run under emulation, it had read the defender's). Otherwise a yes/no question; yes: DS:6DE2 = 1 (a byte nothing else reads), VM $6E33 = 1, every creature with status 0 and 0x84 > 0x7F
 (the NPCs) becomes hostile (0x10E = 1) and forgets its target (+0x0A), the teams are counted again (START 0x2F7B).
 
 ### Aim (0x15D53) — P, D partly

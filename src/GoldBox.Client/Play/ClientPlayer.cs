@@ -583,18 +583,8 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     public void Picture(ushort picture) { }
     public void LoadMap(int map) { }
     public void LoadOutdoorPicture() => Log.Add("LOADFILES outdoors (wilderness picture)");
-    /// <summary>The wall sets loaded into slots 1..3 (the program's cache the save copies into $4AFA–$4AFF); null = as the memory had them.</summary>
-    private readonly int?[] _wallSets = new int?[3];
-    private readonly bool[] _wallSetKnown = new bool[3];
-
-    public void LoadWallSet(int slot, int? set)
-    {
-        if (slot is >= 1 and <= 3)
-        {
-            _wallSets[slot - 1] = set;
-            _wallSetKnown[slot - 1] = true;
-        }
-    }
+    /// <summary>The wall sets: the program's cache the save copies is <see cref="GoldBox.Data.Por.PorViewArt.WallCache"/>.</summary>
+    public void LoadWallSet(int slot, int? set) { }
     public void Clock(ushort minutes) { }
     public void Call(ushort routine)
     {
@@ -1035,8 +1025,9 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
 
     public int ChooseParleyAttitude() => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes)); // GAME.OVR 0x32EE
 
-    /// <summary>LoadCombatIcon: the combat screen draws the monsters of icon slot <paramref name="slot"/> (record 0xBF) with this CPIC.</summary>
-    public void LoadCombatIcon(byte picture, int slot) => FightView.IconPictures[slot] = picture;
+    /// <summary>LoadCombatIcon: the combat screen draws the monsters of icon slot <paramref name="slot"/> (record 0xBF) with this CPIC
+    /// of the disk now in DS:5376 (0x31C34 reads CPIC&lt;disk&gt;): the picture in the low byte, the disk above it.</summary>
+    public void LoadCombatIcon(byte picture, int slot) => FightView.IconPictures[slot] = picture | (Game()?.Memory.Disk ?? 0) << 8;
 
     // ---- ICombatRunner ---------------------------------------------------------------------------------------------
     /// <summary>
@@ -1715,12 +1706,7 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             return "NO SAVE FOLDER.";
         var mem = memory();
         AmigaView.SaveNames(party.Members); // the Amiga's Save writes each member through hunk 16 +0x49C (+0x199E)
-        for (int k = 0; k < 3; k++)
-            if (_wallSetKnown[k])
-            {
-                mem.Write((ushort)(0x4AFA + k), (ushort)(_wallSets[k] is { } w ? w & 0xFFFF : 0xFFFF));
-                mem.Write((ushort)(0x4AFD + k), (ushort)(k + 1));
-            }
+        Game()!.Art.WallCache.WriteTo(mem); // the wall-set cache DS:6AAE + 4·slot into $4AFA–$4AFF (0x1FE70)
         mem.MenuAnimates = mem.Read(GoldBox.Core.Explore.AreaLoop.MenuAnimateCell) != 0; // the cells written (0x1FE70)
         try
         {

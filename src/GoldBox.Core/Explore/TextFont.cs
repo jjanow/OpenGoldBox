@@ -32,14 +32,16 @@ public sealed class TextFont
         c is >= (char)RawGlyphBase and <= (char)(RawGlyphBase + 0xFF) ? (byte)(c - RawGlyphBase) : null;
 
     /// <summary>Glyph index of a character, or −1 when the font has none.</summary>
+    /// <remarks>Every byte 0x00–0xFF maps as the glyph routine maps it: UpCase (a–z only), then mod 64 (s64, run under
+    /// emulation: TextDrawProgramTests); so '`' (0x60, which DOS name input takes) is glyph 0, '{' glyph 0x3B, control
+    /// bytes 1–31 the letter glyphs. Before s64 only 0x20–0x5F and a–z drew.</remarks>
     public int GlyphOf(char c)
     {
         if (c is >= 'a' and <= 'z')
             c = (char)(c - 32);
         int g = c switch
         {
-            >= (char)0x20 and <= (char)0x3F => c,
-            >= (char)0x40 and <= (char)0x5F => c - 0x40,
+            <= (char)0xFF => c & 63,
             >= (char)RawGlyphBase and <= (char)(RawGlyphBase + 0xFF) => c - RawGlyphBase,
             _ => -1,
         };

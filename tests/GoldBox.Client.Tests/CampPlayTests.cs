@@ -575,11 +575,11 @@ public class CampPlayTests
         Assert.Equal((byte)11, page.Spell.LabelColour);
         Assert.Equal(4, page.FirstRow);
         Assert.Equal(19, page.Paging!.Rows);
-        Assert.Equal("", page.Rows[0]);
+        Assert.Equal(" ", page.Rows[0]);                        // CS:0EBE, one space
         Assert.DoesNotContain(0, page.Labels);
         Assert.Contains(1, page.Labels);
         Assert.Equal(r.Game.Memory.Party!.Members[0].Name.ToUpperInvariant(), page.Rows[1]);
-        Assert.Equal("", page.Rows[^1]);
+        Assert.Equal(" ", page.Rows[^1]);
         Assert.Equal(["EXIT"], page.Actions);
         Key(r, Keys.Enter);                                    // any key that ends the list leaves
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // the Magic menu

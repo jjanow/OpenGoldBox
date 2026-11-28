@@ -284,7 +284,7 @@ P('| … W by execution | an oracle runs it (or runs its caller, for state routi
 P('| … W by citation | the C# names its entry and the spec reads it with no open `[?]` on those lines: read and ported per the comments, not verified branch by branch | %d |' % (tot['W'] - nwx))
 P('| **P** patched by symptom | partly built: the C# names only inside addresses, or the spec lines carry `[?]`, or the behaviour was built from emulator observations | %d |' % tot['P'])
 P('| **U** unchecked | no evidence that the engine matches it (not cited, or read in a spec but not ported) | %d |' % tot['U'])
-P('| N not ported by design | platform work the module format replaces: DAX reading (the importer), disk numbers, memory release, the code wheel | %d |' % tot['N'])
+P('| N not ported by design | platform work the module format replaces: DAX reading (the importer), disk numbers, memory release, BIOS video mode set / restore, the code wheel | %d |' % tot['N'])
 P('| L library | Turbo Pascal run-time library, overlay manager, Crt and DOS units (one line per segment below) | %d |' % tot['L'])
 P('')
 P('Total: %d routines (%d START, %d GAME.OVR). W + P + U = %d game routines.' % (

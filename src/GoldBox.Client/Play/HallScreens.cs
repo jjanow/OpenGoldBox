@@ -121,6 +121,9 @@ public static class HallScreens
         bool cheat = false;
         var hall = h.State;
         bool redraw = true; // [bp−0xF] (0x19AF0): the page is drawn before the next menu
+        // DS:557D: a save written since the last key other than E and S. The camp's leaving (0x3B4D) and start-up clear it,
+        // so it is 0 when the hall's PROGRAM 0 starts.
+        bool saved = false;
         while (true)
         {
             if (redraw)
@@ -148,6 +151,12 @@ public static class HallScreens
             }
             if (answer is not char key)
                 continue;
+            // 0x19CB3: any key but E and S clears DS:557D (Home / End branch off before), a hidden entry's too; the menu
+            // routine returns only the hotkeys of its line DS:05F0, so other letters never get here in the program
+            if (!PartyMenuFlow.MenuHotkeys.Contains(char.ToUpperInvariant(key)) && key is not (' ' or '\0'))
+                continue; // Escape (0) and space are returned too
+            if (char.ToUpperInvariant(key) is not ('E' or 'S'))
+                saved = false;
             if (char.ToUpperInvariant(key) == PasswordKey)
             {
                 if (Password(h.Trainer()))
@@ -170,13 +179,19 @@ public static class HallScreens
                         CharacterView.Run(camp.Trade, Venue.PartyMenu);
                     break;
                 case TrainingHall.Entry.Save:
-                    CampScreens.Save(camp);
+                    saved = CampScreens.Save(camp);
                     break;
                 case TrainingHall.Entry.Begin:
                     return;
                 case TrainingHall.Entry.Exit:
                     if (camp.Dialog.YesNo(AmigaView.HallQuit(AmigaView.Case(h.Text["Hall.QuitToDos"])), 14)) // 0x19DF7: 14 (Amiga hunk 10 +0xA38: 24); Workbench under Amiga (s48 fix)
+                    {
+                        // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless
+                        // one was since the last other key (DS:557D); then the quit 0899:0000.
+                        while (!saved && party.Members.Count > 0 && camp.Save is not null)
+                            saved = CampScreens.Save(camp);
                         camp.Quit?.Invoke();
+                    }
                     break;
                 default:
                     if (h.Hooks.For(entry) is { } run)

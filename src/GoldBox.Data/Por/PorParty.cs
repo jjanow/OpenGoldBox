@@ -14,7 +14,7 @@ public static class PorParty
     /// Refresh a legacy party when it enters play. Load joins each member into an empty roster, assigning icon
     /// slots in party order and running the level-stat routine (GAME.OVR 0x1F9C9 → 0x1F42C → 0x2AA87).
     /// </summary>
-    internal static void RefreshOnLoad(EclParty party, LevelStatsTables? tables)
+    public static void RefreshOnLoad(EclParty party, LevelStatsTables? tables)
     {
         for (int slot = 0; slot < party.Members.Count; slot++)
         {

@@ -17,7 +17,7 @@ public static class VenueScreens
 
     /// <summary>Answers past a shop or temple line: Take and Share, which the loop runs whatever the line shows.</summary>
     private const int VenueOffLine = 200;
-    private static readonly string[] VenueOffLineWords = ["TAKE", "SHARE"];
+    private static readonly string[] VenueOffLineWords = ["TAKE", "SHARE", "REDRAW"];
 
     /// <summary>
     /// The s53 rule (user; shop-format.md "Extended keys in the venue menus"): the shop (0x72F9–0x7426) and temple
@@ -32,9 +32,18 @@ public static class VenueScreens
         'G' => ChoiceRequest.PreviousMember,
         'O' => ChoiceRequest.NextMember,
         var k when letters.Contains(k) => Array.FindIndex(menu, w => w[0] == k) is var i and >= 0 ? i
-            : k == 'T' ? VenueOffLine : k == 'S' ? VenueOffLine + 1 : null,
+            : k == 'T' ? VenueOffLine : k == 'S' ? VenueOffLine + 1 : k == 'B' ? VenueOffLine + 2 : null,
         _ => null,
     };
+
+    /// <summary>Runs the test seam <see cref="TradeContext.SubRoutine"/> in place of a sub-routine when it is set.</summary>
+    private static bool Seam(TradeContext t, string word, int row = 0)
+    {
+        if (t.SubRoutine is not { } sub)
+            return false;
+        sub(word, row);
+        return true;
+    }
 
     private static string VenueWord(string[] menu, int i) =>
         i >= VenueOffLine ? VenueOffLineWords[i - VenueOffLine] : menu[Math.Clamp(i, 0, menu.Length - 1)];
@@ -61,11 +70,11 @@ public static class VenueScreens
                 continue;
             switch (VenueWord(menu, i))
             {
-                case "BUY": Buy(t); t.VenueRedrawn(); break; // 0x743C
-                case "VIEW": CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                case "TAKE": MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x743C
-                case "POOL": MoneyScreens.Pool(t); break;
-                case "SHARE": MoneyScreens.Share(t); break;
+                case "BUY": if (!Seam(t, "BUY")) Buy(t); t.VenueRedrawn(); break; // 0x743C
+                case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
+                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x743C
+                case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
+                case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
                 case "APPRAISE": Appraise(t); break;
                 default:
                     if (!MoneyScreens.StayForMoney(t, Msg.ShopMoneyLeft, Msg.ShopGoBack))
@@ -194,17 +203,20 @@ public static class VenueScreens
                 ? ["HEAL", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"]
                 : ["HEAL", "VIEW", "POOL", "APPRAISE", "EXIT"];
             int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: MemberLetters,
-                extendedKeys: VenueKeys(menu, "VTSAE"));
+                extendedKeys: VenueKeys(menu, "BVTSAE"));
             if (t.SelectMember(i))
                 continue;
             switch (VenueWord(menu, i))
             {
                 case "HEAL": HealList(t); t.VenueRedrawn(); break; // the heal list's end (0x51A0)
-                case "VIEW": CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                case "TAKE": MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x5479
-                case "POOL": MoneyScreens.Pool(t); break;
-                case "SHARE": MoneyScreens.Share(t); break;
+                case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
+                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x5479
+                case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
+                case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
                 case "APPRAISE": Appraise(t); break;
+                // F8 (scan 0x42, B): the temple shares the shop's B / T redraw test (0x5471), so the key draws the screen
+                // again and nothing else (s64 lane U, run under emulation; the s53 rule: no Client meaning).
+                case "REDRAW": t.VenueRedrawn(); break;
                 default:
                     // 0x53E8 passes the clear flag 1 with the question, wiping the priest's message as soon as it is
                     // typed: an original bug, fixed (user, s48): the question runs on after it, in the temple's colour 10.
@@ -225,7 +237,8 @@ public static class VenueScreens
     private static void Appraise(TradeContext t)
     {
         bool any = t.Current is { } c && (c.Word(Money.Gems) != 0 || c.Word(Money.Jewellery) != 0);
-        MoneyScreens.Appraise(t);
+        if (!Seam(t, "APPRAISE"))
+            MoneyScreens.Appraise(t);
         if (any)
             t.VenueRedrawn();
     }
@@ -284,7 +297,8 @@ public static class VenueScreens
             t.ShowPageUnder(page); // the list stays above the text box while the entry runs (rows unlit)
             try
             {
-                Heal(t, c, names, who, i);
+                if (!Seam(t, "CURE", i))
+                    Heal(t, c, names, who, i);
             }
             finally
             {
@@ -322,7 +336,7 @@ public static class VenueScreens
             },
         };
 
-    private static void Heal(TradeContext t, EclCharacter c, List<string> names, string who, int i)
+    internal static void Heal(TradeContext t, EclCharacter c, List<string> names, string who, int i)
     {
         var cure = (TempleRules.Cure)i;
         var d = t.Dialog;
@@ -431,10 +445,13 @@ public static class VenueScreens
         Msg result = outcome.HostileFound || duel
             ? duel ? (outcome.Won ? Msg.WonDuel : Msg.LostDuel) : Msg.PartyWon
             : outcome.PartyFled ? Msg.PartyFled : Msg.FoundTreasure;
+        // 0x5E94: after the fled and the lost-duel lines the program sets its share argument to 0 before the
+        // number is written (s64 lane R, run under emulation: Core's share was shown as it came).
+        int share = result is Msg.PartyFled or Msg.LostDuel ? 0 : outcome.ExperienceShare;
         t.ShowWindow(
         [
             new WindowLine(1, 3, t.Text[result]),
-            new WindowLine(1, 5, GameText.Cat(t.Text[duel ? Msg.DuelistReceives : Msg.EachReceives], outcome.ExperienceShare)),
+            new WindowLine(1, 5, GameText.Cat(t.Text[duel ? Msg.DuelistReceives : Msg.EachReceives], share)),
             new WindowLine(1, 7, t.Text[Msg.ExperiencePoints]),
         ]);
         d.MenuKey(t.Text[Msg.PressEnter], t.Text.Original(Msg.PressEnter));

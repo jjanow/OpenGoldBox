@@ -90,11 +90,19 @@ public sealed class PcSoundPlayer : ISoundPorts
     /// <summary>True while a sound is running or waiting to.</summary>
     public bool Busy => _chainsLeft > 0 || _ops.Count > 0 || _installed && _driver.Busy(Device);
 
-    void ISoundPorts.Out(int port, byte value)
+    /// <summary>Sees every port write the driver makes, the timer install / uninstall included (tests, logs).</summary>
+    public ISoundPorts? Tap { get; set; }
+
+    void ISoundPorts.Out(int port, byte value) => Out(port, value);
+
+    private void Out(int port, byte value)
     {
+        Tap?.Out(port, value);
         if (port == 0xC0)
             _tandy.Out(value);
-        else
+        else if (port == 0x43)
+            _speaker.Control(); // the install's control byte 0B6h selects channel 2 (its divisor goes to channel 0)
+        else if (port != 0x40) // channel 0 is the timer rate, not sound
             _speaker.Out(port, value);
     }
 
@@ -187,15 +195,45 @@ public sealed class PcSoundPlayer : ISoundPorts
         _driver.Program(PcSoundDevice.Speaker, 0);
     }
 
+    /// <summary>
+    /// Sound suspend (START CS:017B; the start-up START 0x45B2 and Ctrl-S turning sound back on): the timer is
+    /// installed, the speaker then the Tandy programmed with tune 0, and the timer uninstalled. The auto-stop state
+    /// is left as it is.
+    /// </summary>
+    public void Suspend()
+    {
+        Install();
+        _driver.Program(PcSoundDevice.Speaker, 0);
+        _driver.Program(PcSoundDevice.Tandy, 0);
+        Uninstall();
+    }
+
+    /// <summary>
+    /// The program's start-up: sound suspend (START 0x45B2), then auto-stop 0 and set auto-stop(100) (OVR 0xEA29),
+    /// which uninstalls the timer once more because auto-stop was 0. Auto-stop is on afterwards, as at construction.
+    /// </summary>
+    public void StartUp()
+    {
+        Suspend();
+        Uninstall();
+    }
+
+    /// <summary>Timer install (START CS:137C): INT 8 to the driver, control byte 0B6h, the divisor to port 40h.</summary>
     private void Install()
     {
         _installed = true;
-        _speaker.Control();
+        int d = _driver.Image.TimerDivisor;
+        Out(0x43, 0xB6);
+        Out(0x40, (byte)d);
+        Out(0x40, (byte)(d >> 8));
     }
 
+    /// <summary>Timer uninstall (START CS:13B1): INT 8 back, divisor 65535, then both devices silenced.</summary>
     private void Uninstall()
     {
         _installed = false;
+        Out(0x40, 0xFF);
+        Out(0x40, 0xFF);
         _driver.Uninstall();
     }
 

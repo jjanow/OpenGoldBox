@@ -500,3 +500,42 @@ for _k, _v in S60.items():
     if _o.get('status') == 'W' and _o.get('why') and _v.get('status') == 'W':
         _v = dict(_v, why=_v['why'] + '; before: ' + _o['why'])
     _o.update(_v)
+
+# s64 lanes (docs/re/s64-lane-*.md): roles found and statuses set by hand
+S64 = {
+    # lane S
+    'S:8bbc': dict(role='sound command (tune start / stop through the driver)'),
+    'S:8c5b': dict(role='sound suspend / resume (timer uninstall and reinstall)'),
+    'S:8c85': dict(role='sound auto-stop set'),
+    'S:8ae0': dict(role='sound time (BIOS minutes × 6000 + hundredths, low 16 bits)'),
+    'S:8b4c': dict(role='sound delay on the sound time'),
+    'S:9e91': dict(role='sound timer uninstall (CS:13B1)'),
+    'S:a2fa': dict(role='sound output gate'),
+    'S:6ace': dict(role='picture record allocation (record header)'),
+    'S:46bb': dict(role='picture decode helper, CGA mode only', why='s64 lane S: runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release])'),
+    'S:470f': dict(role='BIOS video mode set', status='N', why='s64 lane S: BIOS video mode set; no game state or pixels, MonoGame owns the display'),
+    'S:473f': dict(role='BIOS video mode restore (also on a fatal halt)', status='N', why='s64 lane S: BIOS video mode restore; no game state or pixels, MonoGame owns the display'),
+    'S:6bd5': dict(role='picture memory free', status='N', why='s64 lane S: memory release (run untrapped in por_picture_oracle.py, frees logged, nothing to port)'),
+}
+for _k, _v in S64.items():
+    OV.setdefault(_k, {}).update(_v)
+S64T = {
+    'S:36fe': dict(role='overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own)',
+                   why='s64 lane T: read whole; its only own output is DS:49F3 := 3, its callees are their own rows'),
+}
+for _k, _v in S64T.items():
+    OV.setdefault(_k, {}).update(_v)
+S64V = {
+    'S:6c72': dict(role='rectangle fill in a picture buffer'),
+    'S:5ac4': dict(role='mirror primitive of 0x5C07, EGA'),
+    'S:5b49': dict(role='mirror primitive of 0x5C07, CGA', why='s64 lane V: runs only in CGA mode; the engine draws EGA'),
+    'S:5bd6': dict(role='mirror primitive of 0x5C07, Tandy', why='s64 lane V: runs only in Tandy mode; the engine draws EGA'),
+}
+for _k, _v in S64V.items():
+    OV.setdefault(_k, {}).update(_v)
+S64F = {
+    'O:31a8e': dict(role='tile set loader (DAX read, copy into DS:5E52)', status='N',
+                    why='s64 lane F: DAX reading and a copy into DS:5E52; the importer and the module art replace it'),
+}
+for _k, _v in S64F.items():
+    OV.setdefault(_k, {}).update(_v)

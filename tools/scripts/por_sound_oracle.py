@@ -3,6 +3,7 @@
 docs/re/sound.md) under unicorn (por_emu.py) and records what it writes to the sound ports on every timer tick.
 
 Usage: python3 -I por_sound_oracle.py GAMEDIR OUT.json [TICKS] [--full]   (GAMEDIR: the PoR v1.3 files; unicorn 2.x)
+       python3 -I por_sound_oracle.py GAMEDIR OUT.json --commands [CASES]   (the game-side entries, below)
 
 For each device (speaker, tandy) and each tune id 0..20 the oracle runs the driver's own routines: the timer install
 (INT 21h 35h/25h served here), the device's tune programmer (far call, the tune id as argument), then the timer
@@ -13,6 +14,15 @@ SHA-1 of those ticks' lines joined by newlines (GoldBox.Core's SoundDriverProgra
 themselves with --full. The entry points are found by the same code signatures the importer uses
 (GoldBox.Data PorSoundDriver), not fixed offsets. Two more cases check the driver's state across tunes: a second tune
 started mid-way (the voices it has no stream for keep running) and output gating (command 0 / 1 path).
+
+--commands runs the game-side entries instead (sound.md section 2.1): the program's start-up (sound suspend CS:017B,
+then auto-stop 0 and set auto-stop(100) CS:01A5, as START 0x45B2 and OVR 0xEA29 do), then a scripted sequence of
+sound commands (CS:00DC, every command word), set auto-stop brackets, sound suspends and resident timer ticks, in
+each sound mode (DS:5372 0 Tandy, 1 speaker, 2 off). DOS Get Time (INT 21h 2Ch, read by the sound time CS:0000 inside
+the sound delay CS:006C) is served from the BIOS tick count, which the chained BIOS handler advances; before every
+read of a delay but its first, one timer interrupt runs, so the delay ends at the read after its second BIOS tick, as
+on the machine. Per operation the JSON holds the number and a hash of the port writes (install and uninstall
+included), the timer ticks run and the driver state (mode, saved mode, auto-stop, gate, tune, timer installed).
 
 The output holds the driver's port writes only (no tables); it goes in tests/fixtures-private all the same.
 """
@@ -27,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from por_emu import Emu, SENT_SEG, STACKSEG  # noqa: E402
 from unicorn import UC_HOOK_INSN  # noqa: E402
 from unicorn.x86_const import (UC_X86_INS_IN, UC_X86_INS_OUT, UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CS,  # noqa: E402
-                               UC_X86_REG_DX, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_IP, UC_X86_REG_SP,
+                               UC_X86_REG_CX, UC_X86_REG_DX, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_IP, UC_X86_REG_SP,
                                UC_X86_REG_SS)
 
 BLOCK = 25
@@ -146,6 +156,169 @@ def run(gamedir, ticks):
     return out
 
 
+class CommandOracle(SoundOracle):
+    """The game-side entries with a served DOS clock (see --commands above)."""
+    DELAY, COMMAND, SUSPEND, AUTOSTOP = 0x006C, 0x00DC, 0x017B, 0x01A5
+
+    def __init__(self, gamedir, base_ticks):
+        super().__init__(gamedir)
+        self.vec8 = (SENT_SEG, IRET_STUB)
+        self.bios = base_ticks
+        self.first = self.again = False
+        self.ticks = 0
+        self.all = []
+        self._trap(SENT_SEG * 16 + IRET_STUB, self._bios_tick)
+        self.trap_start(self.drv['seg'], self.DELAY, self._delay_entry)
+
+    def _bios_tick(self, _e):
+        self.bios += 1
+
+    def _delay_entry(self, _e):
+        self.first = True
+
+    def _out(self, uc, port, size, value, ud):
+        if port == 0x61:
+            self.p61 = value & 0xFF
+        if port != 0x20:
+            self.all.append('%02X:%02X' % (port, value & 0xFF))
+
+    def installed(self):
+        return self.vec8 == (self.drv['seg'], self.drv['isr'])
+
+    def dos_time(self):
+        # DOS: centiseconds from the BIOS tick count (DOSBox's formula, 1193182 / 65536 ticks a second)
+        t = 5 * self.bios
+        cs = ((t // 59659) << 16) + ((t % 59659) << 16) // 59659
+        s, c = divmod(cs, 100)
+        m, s = divmod(s, 60)
+        h, m = divmod(m, 60)
+        return h % 24, m, s, c
+
+    def _intr(self, uc, intno, ud):
+        if intno == 0x21:
+            ah = uc.reg_read(UC_X86_REG_AX) >> 8
+            if ah == 0x35:
+                uc.reg_write(UC_X86_REG_ES, self.vec8[0])
+                uc.reg_write(UC_X86_REG_BX, self.vec8[1])
+                return
+            if ah == 0x25:
+                self.vec8 = (uc.reg_read(UC_X86_REG_DS), uc.reg_read(UC_X86_REG_DX))
+                return
+            if ah == 0x2C:
+                if self.first or self.again:
+                    self.first = self.again = False
+                    h, m, s, c = self.dos_time()
+                    uc.reg_write(UC_X86_REG_CX, h << 8 | m)
+                    uc.reg_write(UC_X86_REG_DX, s << 8 | c)
+                    return
+                if not self.installed():
+                    raise RuntimeError('sound delay with no timer installed')
+                # a timer interrupt arrives before this read: run the handler, which returns to the INT 21h
+                ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP) - 6
+                self.wb(ss * 16 + sp, struct.pack('<HHH', uc.reg_read(UC_X86_REG_IP) - 2, uc.reg_read(UC_X86_REG_CS), 0x0202))
+                uc.reg_write(UC_X86_REG_SP, sp)
+                uc.reg_write(UC_X86_REG_CS, self.vec8[0])
+                uc.reg_write(UC_X86_REG_IP, self.vec8[1])
+                self.again = True
+                self.ticks += 1
+                return
+        Emu._intr(self, uc, intno, ud)
+
+    def resident_ticks(self, n):
+        uc = self.uc
+        for _ in range(n):
+            if not self.installed():
+                break
+            seg, off = self.vec8
+            uc.reg_write(UC_X86_REG_SS, STACKSEG)
+            sp = 0xFFF0 - 6
+            self.wb(STACKSEG * 16 + sp, struct.pack('<HHH', 0, SENT_SEG, 0x0202))
+            uc.reg_write(UC_X86_REG_SP, sp)
+            uc.reg_write(UC_X86_REG_CS, seg)
+            uc.reg_write(UC_X86_REG_IP, off)
+            uc.emu_start(seg * 16 + off, SENT_SEG * 16, count=2_000_000)
+            if uc.reg_read(UC_X86_REG_CS) != SENT_SEG or uc.reg_read(UC_X86_REG_IP) != 0:
+                raise RuntimeError('tick did not return')
+            self.ticks += 1
+
+    def state(self):
+        base = self.drv['seg'] * 16
+        return {'mode': self.dsb(0x5372), 'saved': self.dsb(0x5373), 'auto': self.dsw(0x5374),
+                'gate': self.rb(base + 0x20D)[0], 'tune': struct.unpack('<H', self.rb(base + 0x1FF, 2))[0],
+                'installed': int(self.installed())}
+
+    def op(self, op):
+        self.all = []
+        self.ticks = 0
+        b0 = self.bios
+        kind, arg = op
+        if kind == 'cmd':
+            self.far(self.COMMAND, [arg])
+        elif kind == 'auto':
+            self.far(self.AUTOSTOP, [arg])
+        elif kind == 'suspend':
+            self.far(self.SUSPEND)
+        elif kind == 'ticks':
+            self.resident_ticks(arg)
+        elif kind == 'startup':  # START 0x45B2 (suspend), then OVR 0xEA29 (auto-stop 0, set auto-stop(100))
+            self.far(self.SUSPEND)
+            self.set_dsw(0x5374, 0)
+            self.far(self.AUTOSTOP, [100])
+        else:
+            raise ValueError(kind)
+        r = {'op': kind, 'arg': arg, 'writes': len(self.all),
+             # the program's sound time keeps only the low word of minutes x 6000, so a delay across a minute where
+             # that wraps (11, 22, 33, 44, 55) or across an hour ends early (s64-lane-S.md)
+             'quirk': int(kind == 'cmd' and self.dsw(0x5374) != 0 and self.dsb(0x5372) != 2 and self.bios - b0 != 2),
+             'ports': hashlib.sha1(' '.join(self.all).encode()).hexdigest()[:16], 'ticks': self.ticks,
+             'chains': self.bios - b0}
+        r.update(self.state())
+        return r
+
+
+def command_cases(n, seed=6401):
+    import random
+    rnd = random.Random(seed)
+    cases = []
+    for k in range(n):
+        mode = k % 3 if k % 10 else 2 - (k // 10) % 2
+        ops = [('startup', 0)]
+        resident = False
+        for _ in range(rnd.randint(2, 9)):
+            r = rnd.random()
+            if r < 0.55:
+                c = rnd.choice([0, 1, 255] + list(range(2, 22)) * 3)
+                if mode == 0 and c == 19:
+                    c = 18  # Tandy tune 18 reads driver code the module does not hold (SoundDriverProgramTests)
+                ops.append(('cmd', c))
+            elif r < 0.75:
+                # never auto-stop 0 twice in a row: every caller brackets (a second install would chain to itself)
+                ops.append(('auto', rnd.choice([10, 10, 1, 100, 300]) if resident else 0))
+                resident = not resident
+            elif r < 0.85 and not resident:
+                # not inside a bracket: a suspend there installs over the driver's own vector, and the uninstall
+                # that closes the bracket leaves the timer chaining to itself (the program hangs; s64-lane-S.md)
+                ops.append(('suspend', 0))
+            else:
+                ops.append(('ticks', rnd.choice([1, 5, 13, 40, 120, 400])))
+            if resident and rnd.random() < 0.5:
+                ops.append(('ticks', rnd.choice([1, 7, 26, 90, 300])))
+        if resident:
+            ops.append(('ticks', rnd.choice([3, 60])))
+            ops.append(('auto', 10))
+        cases.append({'mode': mode, 'base': rnd.choice([0, 1, 7, 12, 1000, 12010, 40000, 65540, 1570000]), 'ops': ops})
+    return cases
+
+
+def run_commands(gamedir, n):
+    out = []
+    for c in command_cases(n):
+        o = CommandOracle(gamedir, c['base'])
+        o.set_dsb(0x5372, c['mode'])
+        out.append({'mode': c['mode'], 'base': c['base'], 'ops': [o.op(op) for op in c['ops']]})
+    return {'commands': out}
+
+
 def blocks(trace):
     return [hashlib.sha1('\n'.join(trace[i:i + BLOCK]).encode()).hexdigest()[:16] for i in range(0, len(trace), BLOCK)]
 
@@ -153,6 +326,15 @@ def blocks(trace):
 def main(argv):
     full = '--full' in argv
     argv = [a for a in argv if a != '--full']
+    if '--commands' in argv:
+        argv = [a for a in argv if a != '--commands']
+        res = run_commands(argv[1], int(argv[3]) if len(argv) > 3 else 300)
+        with open(argv[2], 'w') as f:
+            json.dump(res, f, indent=0, sort_keys=True)
+        ops = [o for c in res['commands'] for o in c['ops']]
+        print('cases', len(res['commands']), 'ops', len(ops), 'ticks', sum(o['ticks'] for o in ops),
+              'quirks', sum(o['quirk'] for o in ops))
+        return 0
     if len(argv) < 3:
         print(__doc__)
         return 2

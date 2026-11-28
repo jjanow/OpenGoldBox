@@ -43,6 +43,8 @@ public sealed class ExploreScreen : IScreen
     private PlayerRequest? _shown;
     private int _selected;
     private string _typed = "";
+    /// <summary>The money input 0x24F1D's line and screen cells (<see cref="TextRequest.Maximum"/> set), else null.</summary>
+    private GoldBox.Core.Game.MoneyInput? _money;
     private TimeSpan _delayEnd;
     private DelayRequest? _bottomLineDrawn;
     private readonly ListPage _list = new();
@@ -627,7 +629,12 @@ public sealed class ExploreScreen : IScreen
 
     private void Backspace()
     {
-        if (_typed.Length > 0)
+        if (_money is not null)
+        {
+            _money.Backspace();
+            _typed = _money.Typed;
+        }
+        else if (_typed.Length > 0)
             _typed = _typed[..^1];
     }
 
@@ -636,13 +643,9 @@ public sealed class ExploreScreen : IScreen
         if (t.Maximum is { } max)
         {
             // The money input 0x24F1D (Take's amount): digits only; a number above the maximum becomes it at once.
-            if (ch is < '0' or > '9')
-                return;
-            // A full line stays as it is (DOS: the string[6] keeps its 6 characters; only a leading zero gets there).
-            string next = _typed + ch;
-            if (next.Length > t.MaxLength)
-                return;
-            _typed = int.Parse(next, CultureInfo.InvariantCulture) > max ? max.ToString(CultureInfo.InvariantCulture) : next;
+            _money ??= new GoldBox.Core.Game.MoneyInput(max, t.MaxLength);
+            _money.Key(ch);
+            _typed = _money.Typed;
             return;
         }
         if (_typed.Length < t.MaxLength && t.Takes(ch))
@@ -842,6 +845,7 @@ public sealed class ExploreScreen : IScreen
         }
         _selected = 0;
         _typed = "";
+        _money = null;
         _hasClickAnswer = false;
         if (request is ChoiceRequest { Animates: true })
             _anim.MenuOpened(_clock.Elapsed);
@@ -1403,7 +1407,8 @@ public sealed class ExploreScreen : IScreen
             {
                 string question = Fit(AmigaView.Case(t.Prompt) + " ", 40);
                 Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
-                Chrome.Text(f, font, question.Length, MenuRow, Fit(_typed, 40 - question.Length), Chrome.White);
+                // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
+                Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
             }
             if (input.LastDevice != InputDevice.Keyboard)
                 DrawTextEntry(f, font, t);

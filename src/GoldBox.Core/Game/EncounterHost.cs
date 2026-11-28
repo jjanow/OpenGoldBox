@@ -313,7 +313,11 @@ public sealed class EncounterHost : IEclHost
     /// party whose morale (0x84 AND 0x7F) is 0 or above 102 becomes an NPC with 0x84 = $6DC6 + 0x80. [?] The rest
     /// (stat recalculation, facing, placement, the arena) belongs to the fight.
     /// </summary>
-    private void StartFight()
+    private void StartFight() => StartFight(Memory, State);
+
+    /// <summary><see cref="StartFight()"/> on a memory and an encounter state (s64: the fight start's test, which
+    /// runs 0xE402 under emulation).</summary>
+    internal static void StartFight(EclMemory Memory, EncounterState State)
     {
         Memory.Write(AttackedAllies, 0);
         if (Memory.Read(MoraleThreshold) > 100)

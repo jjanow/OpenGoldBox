@@ -35,6 +35,8 @@ public sealed class CombatScreen
     private int _selected;
     /// <summary>The digits typed into a number request (drop money's amount).</summary>
     private string _typed = "";
+    /// <summary>The money input 0x24F1D's line and screen cells (<see cref="TextRequest.Maximum"/> set), else null.</summary>
+    private GoldBox.Core.Game.MoneyInput? _money;
     /// <summary>A letters input (the Amiga View's Rename, <see cref="AmigaView"/>): keyboard, the pad's / mouse's grid.</summary>
     private CharGrid? _letters;
     private TimeSpan _delayEnd;
@@ -238,6 +240,7 @@ public sealed class CombatScreen
         // (0x2D6B9). FollowHighlight keeps it on the menu's entry while the menu is up.
         _selected = 0;
         _typed = "";
+        _money = null;
         _letters = request is TextRequest { Numeric: false } tr
             ? new CharGrid(CharGrid.Letters, LettersRow, tr.MaxLength) { KeepsCase = tr.KeepsCase, Takes = tr.Takes }
             : null;
@@ -694,6 +697,12 @@ public sealed class CombatScreen
         long max = t.Maximum ?? (long)Math.Pow(10, t.MaxLength) - 1;
         v = Math.Clamp(v + delta, 0, max);
         _typed = v.ToString(CultureInfo.InvariantCulture);
+        if (t.Maximum is { } most)
+        {
+            // the pad's steps (ours): the line drawn clean, and the keys go on from the stepped value
+            _money ??= new GoldBox.Core.Game.MoneyInput(most, t.MaxLength);
+            _money.Set(_typed);
+        }
     }
 
     /// <summary>
@@ -708,18 +717,28 @@ public sealed class CombatScreen
         {
             if (Digit(name, input.NewShiftHeld) is { } ch)
             {
-                // 0x24F1D: appended to the string[6] (a leading zero kept; a full line stays as it is), a value above
-                // the maximum replaced by it.
+                // 0x24F1D: appended to the string[6] (a leading zero kept; a 7th character dropped), a value above
+                // the maximum replaced by it (MoneyInput).
+                if (t.Maximum is { } most)
+                {
+                    _money ??= new GoldBox.Core.Game.MoneyInput(most, t.MaxLength);
+                    _money.Key(ch);
+                    _typed = _money.Typed;
+                    return false;
+                }
                 if (_typed.Length >= t.MaxLength)
                     return false;
                 _typed += ch;
-                if (t.Maximum is { } most && long.Parse(_typed, CultureInfo.InvariantCulture) > most)
-                    _typed = most.ToString(CultureInfo.InvariantCulture);
                 return false;
             }
             if (name == "Back")
             {
-                if (_typed.Length > 0)
+                if (_money is not null)
+                {
+                    _money.Backspace();
+                    _typed = _money.Typed;
+                }
+                else if (_typed.Length > 0)
                     _typed = _typed[..^1];
                 return false;
             }
@@ -816,7 +835,8 @@ public sealed class CombatScreen
                 // digits typed in white, no cursor.
                 string question = Fit(t.Prompt + " ", 40);
                 Text(f, 0, MenuRow, question, Chrome.Green);
-                Text(f, question.Length, MenuRow, Fit(_typed, 40 - question.Length), Chrome.White);
+                // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
+                Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
             }
                 if (input.LastDevice != InputDevice.Keyboard)
                 {
@@ -1034,7 +1054,7 @@ public sealed class CombatScreen
         if (c[CombatRules.Npc] < 0x80 || c[CombatRules.Npc] == EffectHandlers.AnimatedMember
             || _view.Fight is { } fight && fight.Record(c)[CombatRecord.NotParty] == 0)
             return _art.Party(c, attack);
-        return _view.IconPictures.TryGetValue(c[0xBF], out int pic) ? _art.Monster(pic, attack) ?? _art.Monster(pic, false) : null;
+        return _view.IconPictures.TryGetValue(c[0xBF], out int pic) ? _art.Monster(pic & 0xFF, attack, pic >> 8) ?? _art.Monster(pic & 0xFF, false, pic >> 8) : null;
     }
 
     /// <summary>The cursor box (DOSBox-X, measured): light grey, white top row and left 2 columns, black right 2 columns and bottom row.</summary>

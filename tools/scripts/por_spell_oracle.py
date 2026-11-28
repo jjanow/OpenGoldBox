@@ -33,7 +33,7 @@ OVR_TRAPS = {0x310D0: 8, 0x32123: 10, 0x2AA87: 4, 0x3154B: 4,
 # Map routines answered only in the cases without a combat map: square x / y, put on a square.
 MAP_TRAPS = {0x31321: (4, 0), 0x31349: (4, 0), 0x317E1: (10, 1)}
 BUILD_CELLS, REMOVE_EFFECT = 0x30ADA, 0x2AF10
-TURN_UNDEAD, MORALE_EFFECTS = 0x13965, 0x2BF2B
+TURN_UNDEAD, MORALE_EFFECTS, AI_TURN_UNDEAD = 0x13965, 0x2BF2B, 0xADC3
 GETMEM, FREEMEM, RACE_LIMIT = 0xB1BF, 0xB1D4, 0x3AF7
 
 
@@ -209,7 +209,10 @@ class Oracle:
             c = ptrs[case['current']]
             self.real_remove = True
             try:
-                e.call(TURN_UNDEAD, [c[0], c[1]])
+                if case.get('ai'):  # s64: the AI's turn-undead step 0xADC3 (its tests, then 0x13965)
+                    self.ai_result = e.call(AI_TURN_UNDEAD, [c[0], c[1]])[0] & 0xFF
+                else:
+                    e.call(TURN_UNDEAD, [c[0], c[1]])
             finally:
                 self.real_remove = False
         elif case['kind'] == 'spell':
@@ -254,6 +257,8 @@ class Oracle:
                 cb = struct.unpack('<HH', e.rb(self.lin(p) + 0x108, 4))
                 res['combat'].append(e.rb(cb[1] * 16 + cb[0], COMBAT).hex())
             res['ds6e31'] = e.dsb(0x6E31)
+            if case.get('ai'):
+                res['aiResult'] = self.ai_result
         if arena is not None and case['kind'] != 'turn':
             res['cells'] = e.rb(self.lin(arena) + 7, 1250).hex()
             res['aim'] = [e.dsb(0x6DB9), e.dsb(0x6DBA)]
@@ -569,6 +574,20 @@ def main(argv):
     o = Oracle(argv[1])
     rnd = random.Random(20261117)
     cases = make_cases(rnd)
+    # s64 lane F: the AI's step 0xADC3 on copies of the turn cases (tried already, cleric level 0 or negative mixed in),
+    # after the others so they stay as they were
+    r2 = random.Random(0xADC3)
+    for c in [c for c in cases if c['kind'] == 'turn']:
+        d = json.loads(json.dumps(c))
+        d['ai'] = 1
+        x = r2.random()
+        if x < 0.2:
+            d.setdefault('combatSet', []).append([0, 0x11, 1])
+        elif x < 0.35:
+            r = bytearray.fromhex(d['creatures'][0]['record'])
+            r[0x96] = r2.choice([0, 0x80, 0xFF])
+            d['creatures'][0]['record'] = r.hex()
+        cases.append(d)
     for c in cases:
         try:
             c['result'] = o.run(c)

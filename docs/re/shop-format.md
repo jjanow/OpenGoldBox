@@ -107,7 +107,9 @@ Order's Select not tried.
 **Extended keys in the venue menus** (read s52 lane A, decided s53, built s54). The shop (0x72F9–0x7426), temple
 (0x5327–0x5463), Take: (0x6315–0x6354) and Appraise (0x2663B's first menu) loops run the menu routine with the keypad
 flag and compare the byte it returns with their letters without testing the extended flag, so an extended key whose
-scan code equals a letter acts as it (a digit gives its cursor-pad code first): F8 (0x42) Buy; Shift-F3 (0x56) View;
+scan code equals a letter acts as it (a digit gives its cursor-pad code first): F8 (0x42) Buy
+(in the temple, which has no B entry, F8 still passes the loop's B / T redraw test after the dispatch, 0x5471: the screen
+is drawn again and nothing else; s64 lane U under emulation, the Client follows); Shift-F3 (0x56) View;
 Shift-F1 (0x54) Take and Del (0x53) Share in the shop and temple, run whatever the line shows (with an empty pool
 the coin take 0x25974 blanks its window (1, 1)–(38, 22), the list routine returns at once on the empty list
 (0x2D69C) and the loop ends, then the venue's redraw (read s54; the Client shows only the redraw, the same end
@@ -311,6 +313,13 @@ page, `SpellPageLayout.WholeTitle`, `ListRequest.ReturnRunsFirstAction`), `Choic
 cast's lose-it question 0x27CCA, read only; the Client does not ask 0x27D30's); pixel-equal to DOSBox-X on the first
 list, the price question, the list after it, Exit lit, the absent-condition message with its question, and the temple
 menu after Escape and after E (but the Client's help lines).
+**Run under emulation** (s64 lane U, `tools/scripts/por_venuemenu_oracle.py`, Client `VenueMenuProgramTests`): the temple
+and shop loops with their keys scripted (hotkeys and extended keys) and their sub-routines trapped, the heal list run
+inside the temple loop, give the same menu lines, sub-routines, current members, redraws, party lists, exit texts (and
+the second text's colour, 10 in the temple, 15 in the shop) and heal-list pages as `VenueScreens`; the heal list's
+position word reads 0 on every entry (the menu call's pushed 0, as above). The cure-anyway question 0x458A (the member
+text through START 0x16EC with row 0 and no pause, the question with 13 / 10 / 15, then the pay question only on Yes)
+and the stock page 0x6D04 (rows, value 0 made 1, title, prompt, word, window, position) match too.
 
 **The Amiga's heal list** (hunk 25 +0x408E, read s47, P + FS-UAE s47 on disk A's save A patched as a temple, speed 9).
 The same routine as DOS's, with C's choices: row 24 blanked (hunk 25 +0x197A with 0, 24, 39, 24), the window

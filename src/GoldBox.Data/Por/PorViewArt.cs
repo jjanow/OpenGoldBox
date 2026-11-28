@@ -34,6 +34,9 @@ public sealed class PorViewArt
     public PorViewTables Program { get; }
     public SymbolSet Symbols { get; }
     public WallBuffer Walls { get; } = new();
+
+    /// <summary>The program's wall-set cache DS:6AAE–6ABD the game save copies into $4AFA–$4AFF; as the start-up leaves it.</summary>
+    public WallSetCache WallCache { get; } = new();
     public TextFont Font { get; }
     public ViewLayout Layout => Program.Layout;
 
@@ -141,6 +144,7 @@ public sealed class PorViewArt
             Walls.Clear(slot);
             Symbols.SetBlock(slot, null);
             _blockSource[slot] = null;
+            WallCache.Emptied(slot);
             return;
         }
         if (_dir.ArtData($"WALLDEF{disk}", id) is not { } record)
@@ -153,6 +157,7 @@ public sealed class PorViewArt
             return;
         }
         int blocks = Walls.Load(slot, id, record, Symbols);
+        WallCache.Loaded(slot, id, blocks);
         for (int f = 1; f <= blocks; f++)
         {
             int tileId = blocks == 1 ? id : (id == 0 ? 10 : id) * 10 + f;

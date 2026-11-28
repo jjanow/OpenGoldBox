@@ -260,9 +260,14 @@ Enabled bytes (0x19B2D–0x19BA3), `PartyMenu.Enabled`:
 
 Home / End select the previous / next member (0x23819, shared with the camp: the head wraps to the last, the last to
 the head; read and run under emulation s49, `shop-format.md` "Party selection"). Any key but E and S
-clears DS:557D (saved since the last change). Exit asks yes/no (`PartyMsg.QuitToDos`); with a party it saves until a
-save succeeds (DS:557D), then quits (section 5a). The training hall (ECL PROGRAM 0) runs the same routine; there $6DA8 holds the
-hall's classes and Train is offered.
+clears DS:557D (saved since the last change). The menu routine 0x2CC8C returns only the hotkeys of the line it is
+given, and the loop passes the fixed line DS:05F0 (every entry's letter and J, whatever is shown), so a hidden
+entry's letter comes back too, as Escape (0) and space do: they run nothing but clear DS:557D; other letters are never returned (s64, run under
+emulation: `por_partymenu_oracle.py`, `PartyMenuProgramTests`). Exit asks yes/no (`PartyMsg.QuitToDos`); with a party
+it saves until a save succeeds (DS:557D), then quits (section 5a). The training hall (ECL PROGRAM 0) runs the same
+routine; there $6DA8 holds the hall's classes and Train is offered, and DS:557D is 0 on entry (the camp's leaving
+0x3B4D and start-up 0xEA1A clear it), so the hall's Exit also asks for a save until one is written (the Client's hall
+quit at once before s64).
 
 ## 3. Create (0x19EEB)
 
@@ -335,6 +340,9 @@ through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
 - **2 parts**: [bp-0x1a] := 2; an exit key → 1, else the key is the part ([bp-0x1b]: H or W) → 5.
 - **3 colours**: [bp-0x1a] := 3; the key picks the colour byte [bp-0x16]: B 0xC1, A 0xC2, L 0xC3, H or F 0xC4,
   S 0xC5, W 0xC6, any other 0xC1; an exit key → 1, else → 5.
+- **A zero nibble draws black** (s64, `IconBuildProgramTests`): the recolour (START 0x649C) changes only the pixels;
+  the see-through mask stays the merged one (0x1E315: head AND body), so a colour set to 0 makes opaque black pixels,
+  not see-through ones (`CombatPicture.Clear`).
 - **4 size**: the line is the other size's word (`PartyMsg.IconSmall` when 0xC0 = 2, else `IconLarge`, 0x1D2F5) before
   the DS line. L: 0xC0 := 2, S: 0xC0 := 1 (staying in 4); K keeps ([bp-6] := 0xC0), E / Escape puts [bp-6] back; both
   → 1.

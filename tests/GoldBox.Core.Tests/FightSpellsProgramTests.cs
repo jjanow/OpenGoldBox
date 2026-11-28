@@ -140,7 +140,15 @@ public class FightSpellsProgramTests
                 if (k.TryGetProperty("combatSet", out var sets))
                     foreach (var st in sets.EnumerateArray())
                         fight.Record(list[st[0].GetInt32()]).Bytes[st[1].GetInt32()] = (byte)st[2].GetInt32();
-                TurnUndead.Run(fight, current, program.TurnUndeadTable());
+                if (k.TryGetProperty("ai", out _))
+                {
+                    // s64: the AI's step 0xADC3 (tried, cleric level, an undead in reach, then 0x13965)
+                    bool r = new MonsterAi([], null, program.TurnUndeadTable()).TryTurnUndead(fight, current);
+                    if ((r ? 1 : 0) != k.GetProperty("result").GetProperty("aiResult").GetInt32())
+                        fails.Add($"{what}: 0xADC3 {r}");
+                }
+                else
+                    TurnUndead.Run(fight, current, program.TurnUndeadTable());
                 int ri = 0;
                 foreach (var cb in k.GetProperty("result").GetProperty("combat").EnumerateArray())
                 {

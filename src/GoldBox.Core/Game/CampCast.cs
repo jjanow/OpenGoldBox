@@ -139,7 +139,7 @@ public sealed class CampCast
     /// := 1; mode 1: so; mode 2: the member pick from DS:6DB5 (given up: the list and DS:6DB5 cleared, done := 0);
     /// mode 4: every creature of the list DS:5D96; other modes: done := 0.
     /// </summary>
-    private bool Pick(int spell, EclCharacter caster, Func<EclCharacter?, EclCharacter?>? pick)
+    internal bool Pick(int spell, EclCharacter caster, Func<EclCharacter?, EclCharacter?>? pick)
     {
         Remembered ??= caster;
         var t = Spells.Targets;

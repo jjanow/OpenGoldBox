@@ -123,6 +123,8 @@ class HandlerOracle(Oracle):
         o6826 = case.get('ds6826')
         e.set_dsptr(0x6826, ptrs[o6826] if o6826 is not None else (0, 0))
         e.set_dsptr(0x5D92, ptrs[case['current']])
+        if case['id'] in (73, 74):  # s64: MakeAttack reads the THAC0 cells $6E70 / $6E71 (DS:49D6 + 0x6E0): a zeroed zone
+            e.set_dsptr(0x49D6, e.alloc(0x800))
         e.set_randseed(case['seed'])
         c = ptrs[case['creature']]
         how = case['record']
@@ -397,14 +399,15 @@ def make_cases(rnd):
 # ---- 'call': one handler through 0x2AEEA with DS cells, combat records and creatures set per case ----
 
 # Handlers the 'call' cases drive (every id of the table but those run elsewhere: 40, 84, 88, 90 and 97 above,
-# 81-86 in por_spell_oracle.py, 73 and 74 in the unit at 0x127FB, and the empty ones). Each id gets CALL_N cases.
+# 81-86 in por_spell_oracle.py, the empty ones, and 73 / 74 with their own seed (s64), after the rest). Each id gets
+# CALL_N cases.
 CALL_IDS = [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 23, 25, 26, 28, 29, 30, 31, 32, 33, 34,
             35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 56, 57, 58, 59, 61, 62, 64, 65,
             66, 67, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 80, 87, 89, 91, 93, 94, 95, 96, 98, 99, 100, 101, 102,
             103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123,
             124, 125, 126, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139]
 CALL_N = 40
-MAP_IDS = {41, 75, 76, 77, 104, 120, 121}  # distance (START 0x30FB) or combat slots on a real map
+MAP_IDS = {41, 73, 74, 75, 76, 77, 104, 120, 121}  # distance (START 0x30FB) or combat slots on a real map
 ITEM_IDS = {128, 129, 130, 131, 132, 133, 134, 135, 136, 138, 139}
 WEAPON_IDS = {41, 94, 96, 104, 115, 116, 117, 119, 120, 122, 123}
 AURA_IDS = {21, 45, 46, 49}
@@ -520,13 +523,13 @@ def tune(hid, rnd, recs, effects, items, cur, names):
             effects[0].append(effect(0x1F))
 
 
-def call_cases(o, rnd):
+def call_cases(o, rnd, ids=CALL_IDS, per_id=CALL_N):
     names = o.names()
     kinds = weapon_types(o.base)
     weapons = sorted({t for v in kinds.values() for t in v} | {0x55, 0x56, 0x57, 0x58, 0x14})
     cases = []
-    for hid in CALL_IDS:
-        for _n in range(CALL_N):
+    for hid in ids:
+        for _n in range(per_id):
             ivt3 = None
             k = rnd.randint(2, 4)
             recs = [call_creature(rnd, names) for _ in range(k)]
@@ -545,7 +548,7 @@ def call_cases(o, rnd):
             param = rnd.choice([0, 1, 2, 3, 5, 0x0C, 0x10, 0x11, 0x15, 0x1F, 0x20, 0x21, 0x2F, 0x30, 0x40, 0x60, 0x65,
                                 0x66, 0x70, 0x7F, 0x80, 0xA0, 0xC0, 0xE5, 0xFF, rnd.randrange(256)])
             minutes = rnd.choice([0, 1, 5, 0x10, 0x31, 0x50, 0xCF, 0x3840, rnd.randrange(65536)])
-            if hid == 75:  # 76 stores the victim's combat slot (0x31399)
+            if hid in (74, 75):  # 76 / 77 store the victim's combat slot (0x31399)
                 param = rnd.randint(1, k)
             own = effect(hid, minutes, param, rnd.choice([0, 1, 1]))
             record = ['first', 0]
@@ -554,7 +557,7 @@ def call_cases(o, rnd):
                 effects[1].insert(rnd.randrange(len(effects[1]) + 1), own)
             elif hid not in ITEM_IDS:
                 effects[0].insert(rnd.randrange(len(effects[0]) + 1), own)
-                if hid != 75 and rnd.random() < 0.15:  # a second record of the same id (75: a slot number)
+                if hid not in (74, 75) and rnd.random() < 0.15:  # a second record of the same id (75: a slot number)
                     effects[0].append(effect(hid, rnd.randrange(100), rnd.randrange(256), rnd.randrange(2)))
             if hid in (12, 38, 131):  # more Strength records (0x0C / 0x26)
                 for _ in range(rnd.choice([0, 1, 2, 3])):
@@ -596,6 +599,8 @@ def call_cases(o, rnd):
                 others[0] = rnd.randrange(1, k)
             combat = [bytes(rnd.choice([0, 0, 1, 2, 0xFF, rnd.randrange(256)]) for _ in range(0x16)).hex()
                       for _ in range(k)]
+            if hid in (73, 74):  # the attack phase +4 indexes DS:6822 + phase (0x13EED): 1 or 2 in play
+                combat = [cb[:8] + '%02x' % rnd.choice([1, 2]) + cb[10:] for cb in combat]
             cells = {}
             for a in CELLS:
                 if a != 0x49F3:
@@ -611,6 +616,8 @@ def call_cases(o, rnd):
             cells['6815'] = rnd.randrange(10)
             if hid == 89 and rnd.random() < 0.5:
                 cells['6822'] = 0
+            if hid == 73 and rnd.random() < 0.7:  # s64: the rake needs two hits in phase 1 (DS:6823)
+                cells['6823'] = 2
             if hid in (34, 43) and rnd.random() < 0.6:
                 cells['681F'] = 0
             if hid == 28 and rnd.random() < 0.5:
@@ -626,7 +633,7 @@ def call_cases(o, rnd):
             if ivt3 is not None:
                 c['ivt3'] = ivt3
             if hid in MAP_IDS or rnd.random() < (0.6 if hid in REVIVE_IDS else 0.35):
-                if hid not in MAP_IDS or rnd.random() < 0.5:
+                if hid in (73, 74) or hid not in MAP_IDS or rnd.random() < 0.5:  # (73 / 74 run in fights only)
                     c['inFight'] = True  # DS:49F3 = 5
                 places, used = [], set()
                 while len(places) < k:
@@ -659,6 +666,9 @@ def main(argv):
             raise RuntimeError('%s %d: %s' % (c['kind'], c['id'], x)) from x
     o.call_setup()
     calls = call_cases(o, random.Random(20261125))
+    # s64 lane F: the rake 73 (0x161CD) and the hold 74 (0x16281), with their own seed after the others (so the
+    # earlier cases stay as they were); both on a map (DS:65B9 slots), MakeAttack 0x1407F run whole.
+    calls += call_cases(o, random.Random(0x161CD), ids=[73, 74], per_id=200)
     for c in calls:
         try:
             c['result'] = o.run(c)

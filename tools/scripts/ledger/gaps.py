@@ -1,10 +1,12 @@
 # ---- hand-ranked gap lists (exec'd at the end of render.py) ----
 GAP_PLAY = [
 ]
-# rows closed in s63 (W now): their notes, shown under "Closed in s63"; prune at the next session's rebuild
+# the W rows still by citation after s64 (each with the reason it is not run), shown under "Still by citation"
 GAP_DONE = [
-    ('O:2581c', 'done s63: read whole and run under emulation (`por_coinrow_oracle.py`, `CoinRowProgramTests`); the Client takes the kind back from the row (`CombatSheet.PickedCoin`)'),
-    ('O:32270', 'read whole s63 (view3d.md "The tile-block loader 0x32270"): slot guard 0–4, 8X8D<disk>, fatal when missing; `PorViewArt`'),
+    ('S:46bb', 'runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release])'),
+    ('S:5b49', 'runs only in CGA mode (0x5C07\'s CGA mirror); the engine draws EGA'),
+    ('S:5bd6', 'runs only in Tandy mode (0x5C07\'s Tandy mirror); the engine draws EGA'),
+    ('S:36fe', 'read whole s64 lane T: its own output is DS:49F3 := 3; the five drawing routines it calls are their own rows, run by execution'),
 ]
 GAP_PRES = [
 ]
@@ -33,10 +35,13 @@ for i, (k, note) in enumerate(GAP_PRES, 1):
 if not GAP_PRES:
     G[-2:] = ['None since s63: every presentation row is W or N.']
 G.append('')
-G.append('### Closed in s63')
+G.append('### Still by citation (s64)')
 G.append('')
-G.append('Rows that left the ranked lists this session (their status stays in the unit tables). Earlier lanes\' reads are '
-         'in `s52-lane-A.md` … `s52-lane-F.md`, `s60-lane-T.md`, `-V`, `-A`, `-C`, `-M` and under "Statuses set by hand".')
+G.append('s64 ran the W-by-citation rows under emulation in nine lanes: each has an oracle and a test that compares the '
+         'routine\'s own output (state, pixels, strings or port writes); per-oracle roots, traps and credit are in '
+         '`s64-lane-S.md`, `-T`, `-V`, `-X`, `-P`, `-F`, `-Q`, `-R`, `-U`. Earlier lanes\' reads are in `s52-lane-A.md` … '
+         '`s52-lane-F.md`, `s60-lane-T.md`, `-V`, `-A`, `-C`, `-M` and under "Statuses set by hand". These rows stay W by '
+         'citation:')
 G.append('')
 G.append('| Routine | Role | St | Note |')
 G.append('|---|---|---|---|')

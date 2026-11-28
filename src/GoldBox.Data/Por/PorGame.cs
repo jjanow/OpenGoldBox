@@ -259,6 +259,7 @@ public sealed class PorGame
             return;
         }
         Loop.LoadMap(Memory.Read(0x49C5));
+        Art.WallCache.Restore(Memory); // the cache DS:6AAE / 6AB0 + 4i := the saved cells, before the reloads
         for (int i = 1; i <= 3; i++)
         {
             short id = (short)Memory.Read((ushort)(0x4AF9 + i));

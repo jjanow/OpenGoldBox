@@ -99,7 +99,7 @@ public class HandlerCallProgramTests
             else
                 fx.CanRevive = _ => true; // the oracle answers 0x317E1 "free" without a map
             var fight = new Fight(memory, new EncounterState(), items, rng.Next, new EndActionsController(),
-                map is null ? new GridGeometry() : map, fx);
+                map is null ? new GridGeometry() : map, fx) { Recalculate = _ => { } }; // START 0x1758 is trapped (MakeAttack, s64)
             var spells = new FightSpells(table, fx, rng.Next);
             fight.Spells = spells;
             var current = list[k.GetProperty("current").GetInt32()];
@@ -183,8 +183,11 @@ public class HandlerCallProgramTests
             {
                 var rec = fight.Record(list[i]);
                 var want = Convert.FromHexString(cOut[i].GetString()!);
+                // s64: the rake / hold (73, 74) attack through MakeAttack; a defender it drops goes through 0x3154B, which
+                // the oracle traps (drawing), so the record's spell, movement and guard bytes it clears are not compared.
+                bool downed = id is 73 or 74 && list[i][FightRules.InPlay] == 0;
                 for (int b = 0; b < CombatRecord.Size; b++)
-                    if (b is < 0x0A or > 0x0D && rec[b] != want[b])
+                    if (b is < 0x0A or > 0x0D && !(downed && b is 0 or 6 or 7) && rec[b] != want[b])
                         fails.Add($"{what} creature {i} combat +{b:X2}: {rec[b]:X2} vs {want[b]:X2}");
                 if (Index(rec.Other) != oOut[i].GetInt32())
                     fails.Add($"{what} creature {i} combat +0A: creature {Index(rec.Other)} vs {oOut[i].GetInt32()}");

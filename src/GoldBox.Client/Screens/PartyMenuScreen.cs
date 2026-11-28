@@ -34,6 +34,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     private readonly ListPage _list = new() { Shared = flow.Highlight }; // the list routine's global top (MenuHighlight.ListTop)
     private int _selected, _word;
     private string _typed = "";
+    /// <summary>The money input 0x24F1D's line and screen cells (<see cref="TextRequest.Maximum"/> set), else null.</summary>
+    private GoldBox.Core.Game.MoneyInput? _money;
     private bool _switched;
     private object? _clickAnswer;
     private bool _hasClick;
@@ -156,6 +158,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         _selected = 0;
         _word = 0;
         _typed = "";
+        _money = null;
         _hasClick = false;
         if (r is PartyMenuRequest or PickRequest or SheetRequest or IconRequest or ModifyRequest or CharacterPageRequest)
         {
@@ -226,12 +229,20 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
                 if (input.Pressed(GameAction.Confirm)) return new Reply(_selected);
+                // Escape: the menu routine returns 0, which runs nothing but clears DS:557D (0x19CB3)
+                if (input.Pressed(GameAction.Cancel)) return new Reply(PartyMenuFlow.OtherKey);
                 // The hidden J (0x19E2C), from its binding (the pad's left stick) as from the J key.
                 if (input.Pressed(GameAction.HallJ)) return new Reply(PartyMenuFlow.PasswordAnswer);
                 if (Key(input, out var k))
+                {
                     for (int i = 0; i < n; i++)
                         if (char.ToUpperInvariant(m.Items[i].Name[0]) == k)
                             return new Reply(i);
+                    // a hidden entry's letter (a hotkey of DS:05F0) or space still clears DS:557D (0x19CB3); other keys:
+                    // nothing (the menu routine does not return them)
+                    if (PartyMenuFlow.MenuHotkeys.Contains(k) || k == ' ')
+                        return new Reply(PartyMenuFlow.OtherKey);
+                }
                 return null;
             }
             case DelayRequest { ReportInput: true }:
@@ -445,19 +456,24 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         if (t.Maximum is { } max)
         {
             // The money input 0x24F1D takes digits only; a number above the maximum becomes the maximum at once.
-            if (ch is < '0' or > '9')
-                return;
-            // A full line stays as it is (DOS: the string[6] keeps its 6 characters; only a leading zero gets there).
-            string next = _typed + ch;
-            if (next.Length > t.MaxLength)
-                return;
-            _typed = int.Parse(next, System.Globalization.CultureInfo.InvariantCulture) > max
-                ? max.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                : next;
+            _money ??= new GoldBox.Core.Game.MoneyInput(max, t.MaxLength);
+            _money.Key(ch);
+            _typed = _money.Typed;
             return;
         }
         if (_typed.Length < t.MaxLength && t.Takes(ch))
             _typed += ch;
+    }
+
+    private void Erase()
+    {
+        if (_money is not null)
+        {
+            _money.Backspace();
+            _typed = _money.Typed;
+        }
+        else if (_typed.Length > 0)
+            _typed = _typed[..^1];
     }
 
     private Reply? TypeOrPick(TextRequest t, ActionInput input)
@@ -472,8 +488,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 return new Reply(_typed); // creation's name (0x1B7BE → START 0x7A73): Escape ends the line as Return does
             if (name == "Back")
             {
-                if (_typed.Length > 0)
-                    _typed = _typed[..^1];
+                Erase();
                 return null;
             }
             if (CharGrid.KeyChar(name, input, t.KeepsCase) is { } ch)
@@ -491,16 +506,13 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         if (input.Pressed(GameAction.Cancel) && _typed.Length == 0 && t.Maximum is not null)
             return new Reply(""); // the money input: B with nothing typed is Escape (0)
         if (input.Pressed(GameAction.Cancel) && _typed.Length > 0)
-            _typed = _typed[..^1];
+            Erase();
         if (input.Pressed(GameAction.Confirm))
         {
             if (_selected < Letters.Length)
                 Type(t, Letters[_selected]);
             else if (_selected == Letters.Length)
-            {
-                if (_typed.Length > 0)
-                    _typed = _typed[..^1];
-            }
+                Erase();
             else
                 return new Reply(_typed);
         }
@@ -795,7 +807,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Chrome.Clear(f, 0, MenuRow, 40);
                 string question = Fit(AmigaView.Case(t.Prompt) + " ", 40);
                 Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
-                Chrome.Text(f, font, question.Length, MenuRow, Fit(_typed, 40 - question.Length), Chrome.White);
+                // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
+                Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
                 break;
             case TextRequest t:
                 DrawTextEntry(f, t, input);
@@ -990,35 +1003,44 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         // swaps the whole frame (CombatScreen.SwapGrey). The boxes below give the colours as seen, swapped back here.
         Chrome.Box(f, 0, 0, 39, 23);
         var old = new EclCharacter(ic.OldRecord);
-        // Each frame over a 24 × 24 box: the preview 0x1CE5E (read s60) blanks the band in colour 0 (START 0x6C72), then
-        // draws icon slot 25 (COMSPR block 25 and block 153, loaded at start-up 0xEB1D) at the two cells, colour 0
-        // see-through, then the icon's two poses (slot 12): ready on light grey with a white / black bevel, action on
-        // dark grey with a light grey / black bevel, one row on top and bottom, two columns on each side (DOSBox-X s60).
-        // The boxes as seen stand in when COMSPR lacks the blocks.
-        static byte Seen(byte c) => c switch { 0 => 8, 8 => 0, _ => c };
-        void Box(int x0, int y0, int block, byte fill, byte light)
-        {
-            if (art.Combat.Sprite(block) is { Width: 24, Height: 24 } frame)
-            {
-                CombatArt.Draw(f, frame, x0, y0, false, (0, 0, 320, 200));
-                return;
-            }
-            for (int y = 0; y < 24; y++)
-                for (int x = 0; x < 24; x++)
-                    f[x0 + x, y0 + y] = Seen(x < 2 || y < 1 ? light : x >= 22 || y >= 23 ? (byte)0 : fill);
-        }
         void Pair(EclCharacter c, int y, string label)
         {
             Chrome.Text(f, font, 8, y / 8 - 1, label, Chrome.White);
-            Box(32, y, 25, 7, 15);
-            Box(104, y, 25 + 128, 8, 7);
-            for (int k = 0; k < 2; k++)
-                if (art.Combat.Party(c, k == 1) is { } pic)
-                    CombatArt.Draw(f, pic, 32 + 72 * k, y, false, (0, 0, 320, 200));
+            DrawIconPair(f, art.Combat, c, y);
             Chrome.Text(f, font, 3, y / 8 + 3, AmigaView.Case(Fit(Texts("IconFrames") ?? "READY   ACTION", 30)), Chrome.White);
         }
         Pair(old, 56, AmigaView.Case((Texts("IconOld") ?? "OLD")));
         Pair(ic.Character, 104, AmigaView.Case((Texts("IconNew") ?? "NEW")));
+    }
+
+    /// <summary>
+    /// The icon editor's preview 0x1CE5E(column 1, row) (run under emulation s64, IconBuildProgramTests): START 0x6C72
+    /// blanks the 96 × 24 band at (32, y) in colour 0, then 0x31F68 draws icon slot 25 (COMSPR block 25 and block 153,
+    /// loaded at start-up 0xEB1D) at icon cells 1 and 4 (x 32 and 104), colour 0 see-through, then the icon's two poses
+    /// (slot 12, <see cref="CombatArt.Party"/>) over them, and START 0x6192 shows it. The boxes as seen (DOSBox-X s60:
+    /// ready on light grey with a white / black bevel, action on dark grey with a light grey / black bevel, one row on
+    /// top and bottom, two columns on each side) stand in when COMSPR lacks the blocks.
+    /// </summary>
+    internal static void DrawIconPair(IndexedFrame f, CombatArt combat, EclCharacter c, int y)
+    {
+        static byte Seen(byte v) => v switch { 0 => 8, 8 => 0, _ => v };
+        void Box(int x0, int y0, int block, byte fill, byte light)
+        {
+            if (combat.Sprite(block) is { Width: 24, Height: 24 } frame)
+            {
+                CombatArt.Draw(f, frame, x0, y0, false, (0, 0, 320, 200));
+                return;
+            }
+            for (int yy = 0; yy < 24; yy++)
+                for (int x = 0; x < 24; x++)
+                    f[x0 + x, y0 + yy] = Seen(x < 2 || yy < 1 ? light : x >= 22 || yy >= 23 ? (byte)0 : fill);
+        }
+        f.FillRect(32, y, 96, 24, 0);
+        Box(32, y, 25, 7, 15);
+        Box(104, y, 25 + 128, 8, 7);
+        for (int k = 0; k < 2; k++)
+            if (combat.Party(c, k == 1) is { } pic)
+                CombatArt.Draw(f, pic, 32 + 72 * k, y, false, (0, 0, 320, 200));
     }
 
     private string? Texts(string key) => Program?.Text("PartyMsg." + key);

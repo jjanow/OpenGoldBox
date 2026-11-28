@@ -327,7 +327,7 @@ public class SymbolAndWallTests
     }
 
     [Fact]
-    public void Masked_tiles_skip_colour_13()
+    public void Masked_tiles_skip_colour_13_and_unmasked_draw_it_black()
     {
         var f = new IndexedFrame(8, 8);
         f.Clear(4);
@@ -337,8 +337,11 @@ public class SymbolAndWallTests
         f.DrawTile(0, 0, tile, masked: true);
         Assert.Equal(2, f[0, 0]);
         Assert.Equal(4, f[1, 0]);
+        // Unmasked, the see-through pixels draw black: the program stores them as 0 when it reads an 8X8D block with
+        // its mask (START 0x4751 → 0x48E5; START 0x4F14 run under emulation, s64 DrawProgramTests).
         f.DrawTile(0, 0, tile, masked: false);
-        Assert.Equal(13, f[1, 0]);
+        Assert.Equal(0, f[1, 0]);
+        Assert.Equal(2, f[0, 0]);
     }
 
     [Fact]
@@ -362,7 +365,7 @@ public class SymbolAndWallTests
         Assert.Equal(26, font.GlyphOf('Z'));
         Assert.Equal(48, font.GlyphOf('0'));
         Assert.Equal(32, font.GlyphOf(' '));
-        Assert.Equal(-1, font.GlyphOf('~'));
+        Assert.Equal(62, font.GlyphOf('~'));   // every byte as the glyph routine 0x726F maps it: & 63 (s64 lane T)
     }
 
     /// <summary>

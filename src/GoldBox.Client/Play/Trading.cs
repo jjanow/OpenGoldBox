@@ -75,6 +75,13 @@ public sealed class TradeContext
     /// </summary>
     public Action VenueRedrawn { get; init; } = () => { };
 
+    /// <summary>
+    /// [Test seam] Replaces a sub-routine call of the shop and temple loops (Buy 0x7035, View 0x21AED, Take 0x25974,
+    /// Pool 0x25191, Share 0x252C3, Appraise 0x2663B) and of the heal list (its entries, with the row), as the oracle's
+    /// traps do: (word, row). What the loops do around the call still runs.
+    /// </summary>
+    internal Action<string, int>? SubRoutine { get; init; }
+
     /// <summary>The party list drawn with another lit member (null: none), as START's member pick draws it (00BA:2CA1).</summary>
     public Action<EclCharacter?> RosterDrawnLit { get; init; } = _ => { };
 

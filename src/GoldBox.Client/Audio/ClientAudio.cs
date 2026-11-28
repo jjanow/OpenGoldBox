@@ -244,7 +244,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
             if (_resident)
             {
                 if (Clock.Elapsed - _openedAt >= DrawnBracket)
-                    CloseBracket(); // the timer uninstall silences the tune (CS:1391)
+                    CloseBracket(); // the timer uninstall silences the tune (CS:13B1)
                 else
                     _closing = true;
             }
