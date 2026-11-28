@@ -146,7 +146,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x16EE3 | W | read whole s52 (Overland.Step) |
 | 0x17054 | W | read whole s52 (AreaLoop.Execute / MenuCommand) |
 | 0x17438 | W | read whole s52; Knock sets no face (Core sets both: original bug, fixed s53/s54), $6DC9 cleared only in modes 1-4 |
-| 0x17CD2 | W | read whole s52 (CampScreens.CastMenu); s66: the empty list's message over the stale page fixed, seen (s66-lane-A-screens.md) |
+| 0x17CD2 | W | read whole s52 (CampScreens.CastMenu); s66: the empty list's message over the stale page fixed, seen; s67: row 24 under it seen 0 px (s66-lane-A-screens.md) |
 | 0x17FAB | W | read whole s52 (CampRest.RestForPreparation) |
 | 0x18668 | W | read whole s51 / s52 |
 | 0x187ED | W | read whole s52 (CampSpells.Display); s66: ends with START 0x3379, fixed, seen (s66-lane-A-screens.md) |

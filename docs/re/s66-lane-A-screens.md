@@ -114,6 +114,11 @@ Save A (and a copy of it with Brother Sean's memorised spells set to five first-
 - To do: build, run the three tests above plus the full Client and Core suites (with `GOLDBOX_POR_DIR`); rerun on
   screen Sleep → Y, a last Bless (row 24 must stay the list's line), and Sleep → N then another member's cast (no
   stale question line). Check that the new camp test fails without `ShowPageUnder(stale)`.
+- **Seen s67** (built and tested in s66): DOSBox-X (EGA, 3000 cycles) against the Client on save A with Darkstar's
+  memorised spells set to Sleep and Brother Sean's to Bless (`fight_save.py --spells 5:21 --spells 4:1`). Darkstar's
+  Sleep → N, then Sean's last Bless: the list page, the question's line gone, the no-spells message over the stale
+  list with row 24 the list's line, 0 px. Darkstar's Sleep → Y: the message over the stale list with row 24 keeping
+  the question's line, 0 px; the Magic menu after it equal but the key hints (724 px, rows 12–13).
 - Tooling: the Roslyn compiler server (VBCSCompiler) started by a build under `flock` inherits the lock's descriptor
   and holds the shared build lock until it idles out (~10 min), stalling every lane; build with
   `-p:UseSharedCompilation=false` under the lock.
