@@ -8,7 +8,8 @@
 #   dosbox_xvfb.sh shot  :N OUT.png              screenshot of the DOSBox-X window
 #   dosbox_xvfb.sh stop  :N                      SIGKILL DOSBox-X and the Xvfb on :N (only that display)
 #
-# Env: OUT (default /tmp/goldbox-dosbox-N: conf, logs), CYCLES (default 3000), MACHINE (default svga_s3; e.g. ega,
+# Env: OUT (default /tmp/goldbox-dosbox-N: conf, logs), DEADLINE (seconds before DOSBox-X is SIGKILLed, default
+# 3600; it runs under nice 19 / ionice idle), CYCLES (default 3000), MACHINE (default svga_s3; e.g. ega,
 # vgaonly, cga, tandy), CONF_EXTRA (lines appended to the conf; sections allowed).
 #
 # Lessons carried over from OpenPhantasie (reverse-engineering/dos/working/xvfb, RE-REFERENCE.md):
@@ -96,7 +97,7 @@ mount c "$game"
 c:
 $run
 CONF
-    env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 PULSE_SINK=$sink setsid dosbox-x -conf "$out/dosbox.conf" > "$out/dosbox.log" 2>&1 &
+    env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 PULSE_SINK=$sink setsid timeout -s KILL "${DEADLINE:-3600}" nice -n 19 ionice -c 3 dosbox-x -conf "$out/dosbox.conf" > "$out/dosbox.log" 2>&1 &
     echo $! > "$out/dosbox.pid"
     w=$(window)
     echo "DOSBox-X window $w on $disp; conf $out/dosbox.conf"

@@ -49,6 +49,78 @@ public class OverlandRecoveryTests
         Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(10)));
     }
 
+    /// <summary>
+    /// 0x649C in every video mode (DS:4A1E forced to 0 CGA, 1 EGA, 2 Tandy): blocks allocated by the program's 0x6ACE
+    /// in that mode, random sizes, item counts and items (−1 too), bytes in the mode's layout, CGA maps, colour maps,
+    /// flags and seeds. The whole block after (every item, the header) and RandSeed must match.
+    /// </summary>
+    [OracleFact]
+    public void Recolour_matches_0x649C_in_every_video_mode()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
+        var fails = new List<string>();
+        var perMode = new int[3];
+        int negatives = 0;
+        foreach (var k in doc.RootElement.GetProperty("block_cases").EnumerateArray())
+        {
+            var mode = (DosVideoMode)k.GetProperty("mode").GetInt32();
+            perMode[(int)mode]++;
+            var block = Convert.FromHexString(k.GetProperty("before").GetString()!);
+            var from = Convert.FromHexString(k.GetProperty("from").GetString()!);
+            var to = Convert.FromHexString(k.GetProperty("to").GetString()!);
+            int item = k.GetProperty("item").GetInt32();
+            if (item < 0 && k.GetProperty("count").GetInt32() > 1)
+                negatives++;
+            var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
+            OverlandRecovery.Recolour(mode, block.AsSpan(0x17), k.GetProperty("rows").GetInt32(),
+                k.GetProperty("groups").GetInt32(), item, block.AsSpan(9, 8), from, to,
+                k.GetProperty("flag").GetInt32() != 0, rng.Next);
+            string id = $"{mode} case {perMode[(int)mode]} (item {item})";
+            if (Convert.ToHexString(block).ToLowerInvariant() != k.GetProperty("after").GetString())
+                fails.Add($"{id}: bytes differ");
+            if (rng.Seed != k.GetProperty("seed_after").GetUInt32())
+                fails.Add($"{id}: seed {rng.Seed:X8} != {k.GetProperty("seed_after").GetUInt32():X8}");
+        }
+        Assert.All(perMode, n => Assert.True(n > 0));
+        Assert.True(negatives > 0, "no item −1 case with more than one item");
+        Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(10)));
+    }
+
+    /// <summary>The EGA block form (plane bytes) and the engine's pixel form give the same pixels and draws.</summary>
+    [Fact]
+    public void Ega_block_form_equals_the_pixel_form()
+    {
+        var gen = new Random(71);
+        for (int n = 0; n < 20; n++)
+        {
+            var px = Enumerable.Range(0, TilePixels).Select(_ => (byte)(gen.Next(2) == 0 ? gen.Next(16) : 7)).ToArray();
+            var to = (byte[])Identity.Clone();
+            to[gen.Next(16)] = (byte)gen.Next(16);
+            to[7] = 2;
+            bool flag = n % 2 == 1;
+            var planes = new byte[TilePixels / 2];
+            for (int i = 0; i < px.Length; i++)
+                for (int k = 0; k < 4; k++)
+                    if ((px[i] & (1 << k)) != 0)
+                        planes[(i / 8) * 4 + k] |= (byte)(0x80 >> (i % 8));
+            var r1 = new TurboPascalRandom((uint)n * 7919);
+            var r2 = new TurboPascalRandom((uint)n * 7919);
+            OverlandRecovery.Recolour(px, Identity, to, flag, r1.Next);
+            OverlandRecovery.Recolour(DosVideoMode.Ega, planes, 24, 3, 0, default, Identity, to, flag, r2.Next);
+            for (int i = 0; i < px.Length; i++)
+            {
+                int c = 0;
+                for (int k = 0; k < 4; k++)
+                    if ((planes[(i / 8) * 4 + k] & (0x80 >> (i % 8))) != 0)
+                        c |= 1 << k;
+                Assert.Equal(px[i], c);
+            }
+            Assert.Equal(r1.Seed, r2.Seed);
+        }
+    }
+
+    private const int TilePixels = OverlandRecovery.TilePixels * OverlandRecovery.TilePixels;
+
     /// <summary>The colour maps' identity (0x649C's "from" in every caller).</summary>
     private static readonly byte[] Identity = [.. Enumerable.Range(0, 16).Select(i => (byte)i)];
 

@@ -546,7 +546,19 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   0x30A0F, which does not copy: the box leaves the buffer but stays on screen until the next copy, the next turn's
   0x319D2 or the end of round's 0x310D0(8, 0xFF, view centre) in 0xA087, which comes after the teammate-dying words
   (0xA806) and before the continue-battle question. DOSBox-X s69: Darkstar guarding last kept his box through that
-  line. Client: `CombatView.CursorDrawnOver`, `CombatChooser.RoundViewRedrawn` (Core `Fight.RoundViewRedrawn`). The turn (0x99FD) calls 0x319D2(creature, 2, 1) for **every** creature, the AI's
+  line. **Any copy** shows the marked rows, whichever cell it was made for (s71): ScrollView, a drawn pose (0x31232 with
+  flag 0 copies after the icon; MakeAttack's end 0x142C5–0x1430E erases and redraws the attacker so), the downed picture
+  (0x3154B copies before its pause, after 0x30C65 redrew the ground under the creature) and every frame of the hit and effect pictures (START 0x2B8B: the cell saved by START 0x257E,
+  the frame drawn, copied, Delay(70), the cell put back). **D** (s71, all equal): an AI magic-user guarding last kept
+  its box through the dying line (round 3 of the guard-last fight); Brother Sean, last of a round, lost his at his
+  cough's effect picture at the round's end, the cloud showing under him. 0x31232 with frame 0 redraws the ground (the
+  box goes) only when the icon changes side (old facing ÷ 4 ≠ new ÷ 4) or with frame 1 or the erase flag; a defender
+  that turns without changing side keeps a box on it (read s71, `[?]` not seen on screen). The other cell redraws
+  without a copy (0x30C65 at a step's first half, 0x14BCA in the several-target pick, 0x15D53's and 0x155F5's cursor
+  cells, 0xA1E6's facing step) are followed by a ScrollView or a pose with no wait between: machine time; Aim's Target
+  cell redraw (0x15F87) leaves the aim's box to the next copy. **D** (s71): a player's Aim → Target keeps the range
+  line on row 23 through the attack (MakeAttack does not write row 23). Client:
+  `CombatView.CursorDrawnOver`, `CombatView.Copied`, `CombatChooser.RoundViewRedrawn` (Core `Fight.RoundViewRedrawn`). The turn (0x99FD) calls 0x319D2(creature, 2, 1) for **every** creature, the AI's
   too. **D** (s19, save K all-Quick): the box under each AI creature at its turn start and under a casting MU, gone
   once it steps or attacks; none while the player moves.
 - **Menus**: the menu routine draws the prompt (colour 13) and the entries right after it with no space (Aim's prompt 0x15296 then

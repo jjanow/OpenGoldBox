@@ -39,6 +39,13 @@ public sealed class CombatPage
     /// <summary>The box (1, 21)–(38, 22) as a text window drew it (0x21DAA's scribe warning: the name in its colour,
     /// the warning printed after it), drawn as its runs; null when none.</summary>
     public TextWindow? Box { get; set; }
+
+    /// <summary>
+    /// Under the Amiga pages, the list window's cells as the list routine drew them (<see cref="TextWindow.ListRows"/>),
+    /// carried from the page before while the frame was not drawn again: its <see cref="TextWindow.FrameSpill"/> is the
+    /// rows' pass-2 pixels left on the frame column x 312 (FS-UAE s71). Null under DOS art.
+    /// </summary>
+    public TextWindow? ListCells { get; set; }
 }
 
 /// <summary>The Items page of 0x21F32 (a fight's Use and every View's Items: the party menu, hall, camp, shop, temple,
@@ -69,8 +76,11 @@ public static class ItemsPages
     /// others green. [?] The readied column's words are taken from the yes/no menu's; the "'S" comes from the name
     /// routine START 0x1816 (not read).
     /// </summary>
+    /// <param name="listCells">The list window of the Items page before (<see cref="CombatPage.ListCells"/>) when the
+    /// loop draws only the rows again: hunk 10 +0x5660 draws the frame on entry, after Trade and after a Use of a usable
+    /// item (and once after start-up, flag hunk 32 +0x14E3), else only the list routine's rows; null = the frame drawn.</param>
     public static CombatPage Build(CombatText text, EclCharacter c, IReadOnlyList<byte[]> items, Func<byte[], string> itemName,
-        int selected, bool grey)
+        int selected, bool grey, TextWindow? listCells = null)
     {
         // Under the Amiga pages the program's own case (AmigaView.Case: its font's lower case differs).
         string T(CombatMsg m) => AmigaView.On ? text.Raw(m) : text[m];
@@ -87,6 +97,17 @@ public static class ItemsPages
             LastRow = 22,
             Selected = Math.Clamp(selected, 0, Math.Max(0, rows.Count - 1)),
         };
+        if (AmigaView.On)
+        {
+            // The Amiga list routine's rows (hunk 13 +0x3006) in the window (1, 5)–(38, 22): a row reaching column 38
+            // (the ready column and a 32-character name) leaves its pass-2 pixels on the frame when blanked.
+            page.ListCells = listCells ?? new TextWindow(page.RowCol, page.FirstRow, TextWindow.Right, page.LastRow)
+            {
+                KeepsFrameSpill = true,
+            };
+            int top = Screens.PageChrome.PageTop(page);
+            page.ListCells.ListRows([.. rows.Skip(top).Select(r => (r, TextWindow.ScriptColour))]); // green, colour 10
+        }
         string name = AmigaView.Case(c.Name);
         page.Texts.Add((1, 1, name + AmigaView.Case("'s"), CombatSheet.NameColour(c)));
         page.Texts.Add((name.Length + 4, 1, T(CombatMsg.ItemsTitle).Trim(), 10));
@@ -241,9 +262,11 @@ public sealed partial class CombatChooser
             View.Mode = CombatMode.Watch;
             // 0x28EEC: the message comes before the map's redraw (0x28EFF), so the screen still shows the ground the
             // cloud covered while it types (DOSBox-X s69: Darkstar's cloud on Bakshi's square).
+            // A cell already held (the caster's older cloud, which the new effect record replaced: handler 40 changed
+            // its cells without a redraw) keeps what the screen shows (s71).
             if (spells.Effects.Clouds.LastOrDefault() is { } cloud)
-                View.HeldGround = Enumerable.Range(1, 4).Where(i => cloud.Used[i])
-                    .ToDictionary(i => cloud.Cell(i), i => cloud.Shown[i]);
+                foreach (int i in Enumerable.Range(1, 4).Where(i => cloud.Used[i]))
+                    (View.HeldGround ??= []).TryAdd(cloud.Cell(i), cloud.Shown[i]);
             PrintCreatureMessage(who, text, CombatView.MessageTop, false);
             View.HeldGround = null;
             View.Scroll(spells.Aim.X, spells.Aim.Y, 255);
@@ -403,20 +426,33 @@ public sealed partial class CombatChooser
 
     private string ItemsWord(ItemsEntry e) => ItemsPages.Word(Text, e);
 
+    /// <summary>The Items page shown last (its list cells are carried while it is still the page on screen).</summary>
+    private CombatPage? _itemsShown;
+
+    // The loop of hunk 10 +0x5660 draws only the rows again while the page stays up (Ready, Drop, Halve, Join); after
+    // Exit, the use of a usable item or anything that put another page up, the frame is drawn again.
     private CombatPage ItemsPage(EclCharacter c, IReadOnlyList<byte[]> items) =>
-        ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView);
+        ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView,
+            View.Page is { } shown && ReferenceEquals(shown, _itemsShown) ? shown.ListCells : null);
 
     public ItemChoice ChooseItem(EclCharacter c, IReadOnlyList<ItemsEntry> entries, IReadOnlyList<byte[]> items)
     {
-        var page = ItemsPage(c, items);
+        var page = _itemsShown = ItemsPage(c, items);
         View.Page = page;
         View.Mode = CombatMode.Page;
         int exit = entries.Count - 1;
         var a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit)) as ListAnswer;
         if (a is null || a.Action < 0 || a.Action >= entries.Count)
+        {
+            _itemsShown = null; // the next visit draws the frame again
             return new ItemChoice(ItemsEntry.Exit, null);
+        }
         _itemRow = a.Row;
         var item = a.Row >= 0 && a.Row < items.Count ? items[a.Row] : null;
+        // hunk 10 +0x5660 draws the frame again after Exit and after the Use of a readied usable item.
+        if (entries[a.Action] == ItemsEntry.Exit || entries[a.Action] == ItemsEntry.Use && item is not null
+            && item[CombatRules.ItemEquipped] != 0 && (View.Fight is not { } f || FightSpells.IsUsable(f.Items, item)))
+            _itemsShown = null;
         return new ItemChoice(entries[a.Action], item);
     }
 

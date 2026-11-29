@@ -329,6 +329,7 @@ else
             {
                 // Its Items page (0x21F32) and Drop's coin list (0x234E1), on the same overlay.
                 player.ItemsPage = (c, entries, row, name) => hf.ItemsPage(c, entries, row, name);
+                player.ItemsFrame = hf.ItemsFrameDrawn;
                 player.ItemsTalk = w => hf.TextOverPage = w;
                 player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
                 player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);

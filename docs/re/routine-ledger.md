@@ -68,7 +68,7 @@ s64 ran the W-by-citation rows under emulation in nine lanes: each has an oracle
 
 | Routine | Role | St | Note |
 |---|---|---|---|
-| START 0x46BB | picture decode helper, CGA mode only | W | runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release]) |
+| START 0x46BB | picture decode helper, CGA mode only | W | runs only in CGA mode; ported as OverlandRecovery.CgaValue and run inside 0x649C's CGA cases (s71 lane C); the engine draws EGA |
 | START 0x5B49 | mirror primitive of 0x5C07, CGA | W | runs only in CGA mode (0x5C07's CGA mirror); the engine draws EGA |
 | START 0x5BD6 | mirror primitive of 0x5C07, Tandy | W | runs only in Tandy mode (0x5C07's Tandy mirror); the engine draws EGA |
 | START 0x36FE | overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own) | W | read whole s64 lane T: its own output is DS:49F3 := 3; the five drawing routines it calls are their own rows, run by execution |
@@ -110,7 +110,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x8A40 | W | read whole s54: matches AmigaView.TildeCase for every v1.3 line (digits in its set, "~~" unused) |
 | 0x9807 | N | memory release (no port needed; FightPlacement.Start empties the list) |
 | 0x9881 | W | read whole s52 (s52-lane-D.md) |
-| 0x99FD | W | read whole s52; s60 lane C: the view and panel before trigger 0x0F ported; before: read whole s52 (s52-lane-D.md) |
+| 0x99FD | W | read whole s52; s60 lane C: the view and panel before trigger 0x0F ported; before: read whole s52 (s52-lane-D.md); s71: the turn end's buffer-only cell redraw seen in DOSBox-X (an AI creature guarding last keeps its box through the dying line; a later copy of any kind takes it) |
 | 0x9B21 | W | read whole s52 (s52-lane-D.md) |
 | 0x9E6D | W | read whole s52 (s52-lane-D.md) |
 | 0xA087 | W | read whole s52 (s52-lane-D.md); s70: the view redraw 0x310D0(8, 0xFF) after the dying words ported (Fight.RoundViewRedrawn) |
@@ -122,7 +122,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0xAA32 | W | read whole s52 (s52-lane-D.md) |
 | 0xABCF | W | read whole s52 (s52-lane-D.md) |
 | 0xADC3 | W | read whole s52 (s52-lane-D.md) |
-| 0xB3B2 | W | read whole s52, the flee result fixed (s52-lane-D.md) |
+| 0xB3B2 | W | read whole s52, the flee result fixed (s52-lane-D.md); s71: its class-5 test is the only class test on the AI cast path (0xB105 has none) |
 | 0xB6FC | W | read whole s52 (s52-lane-D.md) |
 | 0xBB81 | W | read whole s52 (s52-lane-D.md) |
 | 0xBF8A | W | read whole s52; s60 lane C: 0x2250A's "already using" shown, seen in DOSBox-X and the Client; before: read whole s52; the nil-pointer unready is skipped (original bug, fixed s53/s54) |
@@ -239,7 +239,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x2432 | W | read whole s52 (s52-lane-F.md) |
 | START 0x257E | W | read s60 lane T (frame builder, no delay of its own); before: read whole s52 (s52-lane-F.md) |
 | START 0x25C9 | W | read whole s52 (s52-lane-F.md) |
-| START 0x2B8B | W | read whole s60 lane T |
+| START 0x2B8B | W | read whole s60 lane T; s71: each picture frame is copied (START 0x6192), so the rows the turn's end marked show then (CombatView.Copied) |
 | START 0x2EEA | W | read whole s52 (s52-lane-F.md) |
 | START 0x3226 | W | read whole s52 (s52-lane-F.md) |
 | START 0x32CA | W | read whole s52 (s52-lane-F.md) |
@@ -253,7 +253,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x41F8 | W | read whole s52 (s52-lane-F.md) |
 | START 0x4354 | W | read whole s60 lane V (five POOL.CFG lines; the Client: EGA, --sound, full introduction) |
 | START 0x4640 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
-| START 0x46BB | W | s64 lane S: runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release]) |
+| START 0x46BB | W | s64 lane S: runs only in CGA mode; ported as OverlandRecovery.CgaValue and run inside 0x649C's CGA cases (s71 lane C); the engine draws EGA |
 | START 0x470F | N | s64 lane S: BIOS video mode set; no game state or pixels, MonoGame owns the display |
 | START 0x473F | N | s64 lane S: BIOS video mode restore; no game state or pixels, MonoGame owns the display |
 | START 0x4751 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
@@ -266,7 +266,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x5C07 | W | read whole s52 (s52-lane-F.md) |
 | START 0x5F91 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x6192 | W | read whole s52 (s52-lane-F.md) |
-| START 0x649C | W | EGA mode run s58 (por_recolour_oracle.py, OverlandRecovery.Recolour); CGA/Tandy modes not modelled |
+| START 0x649C | W | every video mode run: EGA s58, CGA / Tandy / EGA blocks s71 lane C (por_recolour_oracle.py "block_cases", DS:4A1E forced to 0 / 1 / 2, blocks from 0x6ACE; OverlandRecovery.Recolour(DosVideoMode, …); OverlandRecoveryTests) |
 | START 0x6ACE | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
 | START 0x6BD5 | N | s64 lane S: memory release (run untrapped in por_picture_oracle.py, frees logged, nothing to port) |
 | START 0x6C72 | W | read branch by branch s60 lane V; the visible effect matches the importer and renderer |
@@ -473,7 +473,7 @@ Library segments (status L, not listed one by one):
 | START 0x5C07 | [?] picture draw variant (with 0x5AC4 / 0x5B49 / 0x5BD6) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | CombatScreen.Mirrored |
 | START 0x5F91 | picture block draw at a screen cell | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | oracle, spec | — |
 | START 0x6192 | off-screen buffer to EGA memory | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | DrawIconPair, OverlandRecovery, EffectHandlers.PutOutOfPlay |
-| START 0x649C | picture block recolour (from/to maps, random dissolve) | W | play | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C#, spec | CombatArt.Party, OverlandRecovery, OverlandRecovery.Colours |
+| START 0x649C | picture block recolour (from/to maps, random dissolve; CGA, EGA and Tandy modes) | W | play | Su Pm Ex Ecl Enc Cb Cp Sh Sv End | oracle, C#, spec | CombatArt.Party, OverlandRecovery, OverlandRecovery.Colours |
 | START 0x6ACE | picture record allocation (record header) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | oracle, C#, spec | OverlandRecovery.Recolour |
 | START 0x6BD5 | picture memory free | N | pres | Su Pm Ex Ecl Enc Cb Cp Sh Sv End Kd | spec | — |
 | START 0x6C72 | rectangle fill in a picture buffer | W | pres | Pm Ex | oracle, C# | DrawIconPair |
@@ -1366,7 +1366,7 @@ Library segments (status L, not listed one by one):
 | 0x3081D | see `start-menu.md` Icon editor | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatPage.Grey, CombatScreen, DrawIcons |
 | 0x3083F | see `combat-format.md` The fight | W | pres | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatPage.Grey |
 | 0x30861 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C# (inside), spec | CombatArt |
-| 0x30A0F | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Scroll, CombatChooser.Downed, Fight.TurnEnded, CombatView.CursorDrawnOver |
+| 0x30A0F | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Scroll, CombatChooser.Downed, Fight.TurnEnded, CombatView.CursorDrawnOver, CombatView.GroundDrawnOver, CombatView.Copied |
 | 0x30ADA | see `combat-menu.md` Menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers.PutOutOfPlay, CombatMap, CombatMap.Rebuild |
 | 0x30BF8 | see `combat-menu.md` Aim | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightSpells.CureTarget, CombatMap.Contents, FightSpells.StinkingCloud |
 | 0x30C65 | see `spells-effects.md` Spells | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.StepDrawing, EffectHandlers.PutOutOfPlay, Fight.StepDrawing |
@@ -1374,7 +1374,7 @@ Library segments (status L, not listed one by one):
 | 0x30E54 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.DefenderTurned, CombatChooser.FacingDrawn, CombatChooser.AnyCellInView |
 | 0x30F0E | see `combat-menu.md` View scrolling | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Rebuild |
 | 0x310D0 | see `combat-menu.md` Menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Cursor, CombatView.Scroll, FightMenu.GodsIntervene |
-| 0x31232 | see `combat-format.md` Attacks | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec, `[?]`×1 | CombatView.Scroll, CombatChooser.Posed, CombatChooser.DefenderTurned |
+| 0x31232 | see `combat-format.md` Attacks | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec, `[?]`×1 | CombatView.Scroll, CombatChooser.Posed, CombatChooser.DefenderTurned, CombatChooser.FacingDrawn |
 | 0x31321 | see `combat-menu.md` Callers | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | EffectHandlers.PutBackOnSquare, CombatMap.Position, EffectHandlers.Fly |
 | 0x31349 | see `combat-menu.md` Callers | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | EffectHandlers.PutBackOnSquare, CombatMap.Position, EffectHandlers.Fly |
 | 0x31371 | see `spells-effects.md` Triggers | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | IFightTargetList, CombatMap.IconSize, AroundCreature |

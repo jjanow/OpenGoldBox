@@ -50,6 +50,9 @@ Options (after the slots; each names a slot written above and member N, 1-6, of 
                              e.g. --scroll F:5=15*. The slot's members get files of their own (CHRDAT<SLOT><n>.*,
                              copies of save A's; not for slot D, whose members are
                              its own) so save A is untouched; the record's name stays empty (composed)
+    --item SLOT:N=FIELDS     member N carries one more item, any record: FIELDS is TYPE,W2F,W30,W31,PLUS,WEIGHT,VALUE
+                             [,P0,P1,P2] (decimal; words 0x2F, 0x30, 0x31, identified, not readied), e.g. an item
+                             record read with gbitem.py; the same file handling as --scroll
     --name SLOT:N=NAME       member N's name (upper case, at most 15 letters), e.g. to match an Amiga party's name
 
 The texts written by I are this tool's own. Nothing from the game is stored in this file.
@@ -148,6 +151,26 @@ def scroll_record(spec, amiga=False):
     return bytes(r)
 
 
+def item_record(spec, amiga=False):
+    """Any item: TYPE,W2F,W30,W31,PLUS,WEIGHT,VALUE[,P0,P1,P2] as the 63-byte DOS record or the 65-byte Amiga one."""
+    v = [int(x) for x in spec.split(',')]
+    if len(v) not in (7, 10):
+        sys.exit('--item: TYPE,W2F,W30,W31,PLUS,WEIGHT,VALUE[,P0,P1,P2]')
+    props = bytes(v[7:10]) if len(v) == 10 else bytes(3)
+    r = bytearray(65 if amiga else 63)
+    r[0x2E] = v[0]
+    r[0x2F:0x33] = bytes(v[1:5])
+    if amiga:
+        struct.pack_into('>H', r, 0x38, v[5])
+        struct.pack_into('>H', r, 0x3C, v[6])
+        r[0x3E:0x41] = props
+    else:
+        struct.pack_into('<H', r, 0x37, v[5])
+        struct.pack_into('<H', r, 0x3A, v[6])
+        r[0x3C:0x3F] = props
+    return bytes(r)
+
+
 def own_members(game, slot):
     """Gives slot SLOT's save its own copies of save A's members (CHRDAT<SLOT><n>.*) and points its stems at them."""
     for i in range(1, 7):
@@ -165,15 +188,16 @@ def own_members(game, slot):
 
 
 def member_edits(game, edits):
-    """edits: [(option, slot, member, value)] for --scroll / --name."""
+    """edits: [(option, slot, member, value)] for --scroll / --item / --name."""
     for slot in sorted({e[1] for e in edits}):
         own_members(game, slot)
     for opt, slot, n, value in edits:
         sav = game / ('CHRDAT%s%d.SAV' % (slot, n))
         rec = bytearray(sav.read_bytes())
-        if opt == '--scroll':
+        if opt in ('--scroll', '--item'):
             itm = game / ('CHRDAT%s%d.ITM' % (slot, n))
-            itm.write_bytes((itm.read_bytes() if itm.exists() else b'') + scroll_record(value))
+            record = scroll_record(value) if opt == '--scroll' else item_record(value)
+            itm.write_bytes((itm.read_bytes() if itm.exists() else b'') + record)
             rec[0xC7] += 1  # item_count
         else:
             name = value.upper().encode()
@@ -189,7 +213,7 @@ def main(argv):
     a = list(argv[2:])
     while a:
         x = a.pop(0)
-        if x in ('--scroll', '--name') and a:
+        if x in ('--scroll', '--item', '--name') and a:
             slot, val = a.pop(0).split(':', 1)
             n, v = val.split('=', 1)
             if len(slot) != 1 or slot not in 'BCEFGHI' or not 1 <= int(n) <= 6:

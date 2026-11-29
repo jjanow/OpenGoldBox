@@ -161,7 +161,7 @@ public class MonsterAiTests
         var log = new List<string>();
         string F(EclCharacter c) => fight.Record(c)[CombatRecord.Facing].ToString();
         fight.AttackStarting = (x, y) => log.Add($"start a{F(a)} d{F(d)}");
-        fight.DefenderTurned = x => log.Add($"turn d{F(d)}");
+        fight.DefenderTurned = (x, _) => log.Add($"turn d{F(d)}");
         fight.AttackPanel = x => log.Add($"panel a{F(a)} other {(fight.Record(a).Other is null ? "none" : "set")}");
         fight.AttackPosed = x => log.Add($"pose a{F(a)}");
         fight.MakeAttack(a, d);

@@ -578,6 +578,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
                 : null,
             MessagesOnBottomLine = true,
             ItemsPage = (c, entries, row, name) => ItemsPage(c, entries, row, name),
+            ItemsFrameDrawn = ItemsFrameDrawn,
             Coins = Coins,
             Memory = memory,
             PickMenu = Resources?.TargetMenu,
@@ -602,6 +603,12 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     private string ItemName(byte[] item) =>
         AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5))).Trim());
 
+    /// <summary>The Items page's list cells while its frame is not drawn again (<see cref="CombatPage.ListCells"/>).</summary>
+    private TextWindow? _itemsCells;
+
+    /// <summary>The Items page's frame is drawn again before its next rows (<see cref="TradeContext.ItemsFrameDrawn"/>).</summary>
+    public void ItemsFrameDrawn() => _itemsCells = null;
+
     /// <summary>
     /// View's Items (0x21F32): its page (<see cref="ItemsPages"/>, black outside a fight) with the list routine 0x2D669,
     /// which puts the shared cell on the first entry on entry (0x2D6B9). The entry picked and the row it applies to.
@@ -609,7 +616,8 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     public ListAnswer ItemsPage(EclCharacter c, IReadOnlyList<ItemsEntry> entries, int row, Func<byte[], string>? itemName = null)
     {
         var text = CombatTexts;
-        var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false);
+        var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false, _itemsCells);
+        _itemsCells = page.ListCells;
         Highlight.ItemList();
         // 0x2D766 with the position word (0 on entry, 0x21F5F; then the row, kept through 0x21F32's loop): the list
         // routine's global top goes to the row at most, so after View's Items a Create shows its list labels.
@@ -636,8 +644,20 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     public TextWindow? TextOverPage { get; set; }
 
     /// <summary>While an item handler's text (Ready → 0x2AEEA → START 0x16EC) shows over the Items page: the text window
-    /// framed again and (1, 17)–(38, 22) its own, not only the box rows 21–22.</summary>
-    public bool TextOverPageFramed { get; set; }
+    /// framed again and (1, 17)–(38, 22) its own, not only the box rows 21–22. The Amiga's window routine (hunk 25
+    /// +0x19F4) draws the frame column of rows 16–23 again: the list's kept pixels there go.</summary>
+    public bool TextOverPageFramed
+    {
+        get => _textOverPageFramed;
+        set
+        {
+            _textOverPageFramed = value;
+            if (value)
+                _itemsCells?.DropFrameSpill(16, 23);
+        }
+    }
+
+    private bool _textOverPageFramed;
 
     /// <summary>Creation's developer lines drawn on row 24 so far in their block, in order, and the program's pen
     /// (<see cref="AmigaView.DeveloperBlocks"/>), during their pauses; null otherwise.</summary>

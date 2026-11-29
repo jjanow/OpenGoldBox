@@ -62,7 +62,7 @@ with its cursor box (0x319D2(creature, 2, 1)), stats are recalculated, its panel
 trigger 15; then if initiative is still > 0 the AI (0xABCF) acts when 0x10F ≠ 0, else the player's menu (0x9B21);
 last, for every creature that got past the first test, its cell is drawn again (0x9AD9–0x9AF1: 0x30A0F, into the view
 buffer only; the screen shows it at the next copy START 0x6192, which ends every 0x310D0: the next turn's view or the end
-of round's 0x310D0(8, 0xFF, view centre), so a cursor box stays on screen until then, s70). Core (s60) raises
+of round's 0x310D0(8, 0xFF, view centre), or any earlier copy such as an effect picture's frame, so a cursor box stays on screen until then, s70; seen s71, combat-menu.md "Cursor box"). Core (s60) raises
 `Fight.TurnStarted` after the recalculation and before trigger 15, `TurnEnded` whether or not the creature acted (it
 had raised both only when the initiative was still above 0 after the trigger). The stat recalculation is START 0x1758 (`character-format.md` "Stat recalculation";
 `StatRecalc`), called at 0x9A8A.

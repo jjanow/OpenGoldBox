@@ -114,8 +114,51 @@ public sealed class CombatView
     /// </summary>
     public (EclCharacter Creature, byte InPlay, byte Status, bool Helpless, int[] Clears)? ShownStatus { get; set; }
 
-    /// <summary>Arena cells the screen still shows as they were (the program has not redrawn them yet): square → terrain.</summary>
+    /// <summary>
+    /// Arena cells the screen still shows as they were (the program has not redrawn them yet): square → terrain. A cell
+    /// leaves the hold when the program draws its ground again: a rebuilt view (0x310D0 when the band test moves it, or
+    /// with band 0xFF) drops them all; ScrollView's cell redraw (0x30A0F at its square), a step's old cells (0x30C65),
+    /// a pose that redraws the ground (0x31232) and the downed picture (0x3154B) drop their own cells; the turn's end
+    /// (0x30A0F, view buffer only) drops its cell at the next copy (<see cref="GroundDrawnOver"/>). A turn start
+    /// inside the band redraws one cell only, so the rest of a held cloud stays (s71).
+    /// </summary>
     public Dictionary<(int X, int Y), byte>? HeldGround { get; set; }
+
+    /// <summary>Held cells the turn's end redrew into the view buffer only (0x30A0F): they leave the hold at the next
+    /// copy (START 0x6192 at the end of every ScrollView), as <see cref="CursorDrawnOver"/>.</summary>
+    public HashSet<(int X, int Y)> GroundDrawnOver { get; } = [];
+
+    /// <summary>
+    /// START 0x6192 copied the view buffer's changed rows to the screen: every row marked since the last copy goes,
+    /// so what the turn's end drew into the buffer only (<see cref="CursorDrawnOver"/>, <see cref="GroundDrawnOver"/>)
+    /// shows now, whichever cell this copy was for. Copies: every ScrollView (0x310D0), a drawn pose (0x31232), the
+    /// downed picture (0x3154B), each frame of the hit and effect pictures (START 0x2B8B). DOSBox-X s71: Brother Sean,
+    /// last of the round, kept his box until his cough's effect picture at the round's end.
+    /// </summary>
+    public void Copied()
+    {
+        if (CursorDrawnOver)
+        {
+            Cursor = null;
+            CursorDrawnOver = false;
+        }
+        if (GroundDrawnOver.Count > 0)
+        {
+            GroundRedrawn(GroundDrawnOver);
+            GroundDrawnOver.Clear();
+        }
+    }
+
+    /// <summary>The program drew the ground of these cells again: they leave <see cref="HeldGround"/>.</summary>
+    public void GroundRedrawn(IEnumerable<(int X, int Y)> cells)
+    {
+        if (HeldGround is not { } held)
+            return;
+        foreach (var c in cells)
+            held.Remove(c);
+        if (held.Count == 0)
+            HeldGround = null;
+    }
 
     /// <summary>While the status panel's weapon name types: the cells shown so far (null = all).</summary>
     public int? WeaponTyped { get; set; }
@@ -203,18 +246,15 @@ public sealed class CombatView
     public void Scroll(int x, int y, int delta, int dir = CombatTables.Center, int? cursorSize = null)
     {
         int tx = x + CombatTables.DirDx[dir], ty = y + CombatTables.DirDy[dir];
-        if (CursorDrawnOver)
-        {
-            // START 0x6192 at the routine's end copies every changed row, the drawn-over box's rows too
-            Cursor = null;
-            CursorDrawnOver = false;
-        }
+        Copied(); // START 0x6192 at the routine's end
         if (Rebuild(tx, ty, delta))
         {
             HeldGround = null; // the rebuilt view is drawn from the arena
             Cursor = null;
             Attacking.Clear();
         }
+        else
+            GroundRedrawn([(x, y)]); // 0x30A0F: the ground of the one cell (x, y) (0x30C65 with slot 0)
         if (Fight?.Map is CombatMap map && map.At(x, y) is { } occupant)
             Attacking.Remove(occupant);
         if (Cursor == (x, y))
@@ -239,6 +279,8 @@ public sealed class CombatView
         Current = Shown = null;
         Cursor = HitMarker = null;
         CursorDrawnOver = false;
+        HeldGround = null;
+        GroundDrawnOver.Clear();
         HitMarkerSize = 1;
         Flash = null;
         Flying = null;
@@ -295,6 +337,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             mc.GameSpeed = View.Speed;
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
+        fight.AimCellRedrawn = AimCellRedrawn;
         fight.RoundViewRedrawn = RoundViewRedrawn;
         fight.AttackStarting = AttackStarting;
         fight.AiAttackAimed = AiAttackAimed;
@@ -390,6 +433,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.TurnStarted = null;
         fight.TurnEnded = null;
         fight.RoundViewRedrawn = null;
+        fight.AimCellRedrawn = null;
         fight.AttackStarting = null;
         fight.AiAttackAimed = null;
         fight.AiMoveStarting = null;
@@ -554,6 +598,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Scroll(sq.X, sq.Y, 3);
         if (View.Cursor == sq)
             View.Cursor = null;
+        View.GroundRedrawn(Footprint(c)); // 0x31232 with frame 1: 0x30C65(slot)
+        View.Copied();
     }
 
     /// <summary>
@@ -565,7 +611,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     internal void TurnStarted(EclCharacter c)
     {
-        View.HeldGround = null; // the turn's start draws the view from the arena (0x99FD)
+        // The turn's start (0x319D2 → 0x310D0) rebuilds the view only when the band test moves it; otherwise it redraws
+        // the creature's cell alone, so held cells elsewhere stay (CombatView.Scroll; s71).
         Remember();
         View.Page = null;
         _announced = null; // a cast-now spell the list announced but never cast (no target) is forgotten
@@ -595,8 +642,37 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     internal void TurnEnded(EclCharacter c)
     {
+        if (Square(c) is not { } sq)
+            return;
+        if (View.Cursor == sq)
+            View.CursorDrawnOver = true;
+        if (View.HeldGround?.ContainsKey(sq) == true)
+            View.GroundDrawnOver.Add(sq);
+    }
+
+    /// <summary>
+    /// Aim's Target redraws the candidate's cell (0x30A0F at 0x15F87 in 0x15D53, then in 0x15B84 with step 0) into the view
+    /// buffer only, after the attack: the aim's box stays on screen until the next copy (<see cref="CombatView.Copied"/>).
+    /// </summary>
+    internal void AimCellRedrawn(EclCharacter c)
+    {
         if (Square(c) is { } sq && View.Cursor == sq)
             View.CursorDrawnOver = true;
+    }
+
+    /// <summary>The cells under a creature's icon on the map (0x30C65 with its slot: each of the icon's 4 parts).</summary>
+    private List<(int X, int Y)> Footprint(EclCharacter c) =>
+        View.Fight?.Map is CombatMap map && map.OnMap(c) ? FootprintAt(map.Position(c), map.IconSize(c)) : [];
+
+    private List<(int X, int Y)> FootprintAt((int X, int Y) at, int size)
+    {
+        var cells = new List<(int X, int Y)>();
+        if (View.Fight?.Map is not CombatMap map)
+            return cells;
+        for (int i = 0; i < 4; i++)
+            if (map.Tables.IconCell(size, i, out int dx, out int dy))
+                cells.Add((at.X + dx, at.Y + dy));
+        return cells;
     }
 
     /// <summary>
@@ -634,6 +710,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Scroll(old.X, old.Y, 2);
         if (View.Cursor == old)
             View.Cursor = null;
+        View.GroundRedrawn(Footprint(c)); // 0x30C65(slot): the old cells' ground
     }
 
     /// <summary>
@@ -710,14 +787,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>
     /// MakeAttack's entry (0x1407F). The facings are not changed yet. The view does not move here: only the AI's own
     /// attack step scrolled it before (<see cref="AiAttackAimed"/>); a move's free attack (0x130AD) comes with the view
-    /// where it was (DOSBox-X s69).
+    /// where it was (DOSBox-X s69). Row 23 is not written: Aim's range line stays through the attack (DOSBox-X s71:
+    /// Darkstar's dart from Aim → Target, "Range = 3" up through the hit and the downed words).
     /// </summary>
     internal void AttackStarting(EclCharacter attacker, EclCharacter defender)
     {
         Remember();
         View.Page = null;
         View.Mode = CombatMode.Watch;
-        View.StatusLine = null;
     }
 
     /// <summary>
@@ -734,12 +811,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// The defender turns to face the attacker (0x14085–0x140E1, read s39): when any of its cells is in view (0x30E54
     /// with 0), 0x31232 with frame 0 draws it, first scrolling the view to it (ScrollView(its square, 3)) when it is
     /// not wholly in view. DOSBox-X s39: Darkstar's darts at the wild boar half in view — the view moves onto the boar
-    /// before Darkstar's panel types, and comes back with Darkstar's pose.
+    /// before Darkstar's panel types, and comes back with Darkstar's pose. 0x31232 redraws the ground under the
+    /// frame-0 icon only when the icon's side changes (old facing ÷ 4 ≠ new ÷ 4, 0x31274–0x31285); otherwise it draws
+    /// the icon over what the view holds, so a box on the defender (the aim's) stays (read s71; `[?]` not seen in DOSBox-X).
     /// </summary>
-    private void DefenderTurned(EclCharacter defender)
+    private void DefenderTurned(EclCharacter defender, byte before)
     {
-        if (AnyCellInView(defender))
-            FacingDrawn(defender, 0);
+        if (!AnyCellInView(defender) || View.Fight is not { } f)
+            return;
+        bool sideChanged = (before >> 2) != (f.Record(defender)[CombatRecord.Facing] >> 2);
+        FacingDrawn(defender, 0, sideChanged);
     }
 
     /// <summary>MakeAttack's panel (START 0x1583 at 0x140FE): the attacker still in its old facing.</summary>
@@ -757,16 +838,26 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>
     /// 0x31232(creature, facing, frame): when the creature is not wholly in view (0x30E54 with 1), ScrollView(its
-    /// square, 3, none) first; then its cell is drawn with the frame (1 = the action pose).
+    /// square, 3, none) first; then, when the frame is not 0 or the icon's side changes (<paramref name="ground"/>),
+    /// the ground under its icon is drawn again (0x30C65(slot): a cursor box there goes, held cells there leave the
+    /// hold), and its icon is drawn with the frame (1 = the action pose) and copied to the screen (START 0x6192).
     /// </summary>
-    private void FacingDrawn(EclCharacter c, int frame)
+    private void FacingDrawn(EclCharacter c, int frame, bool ground = true)
     {
         if (Square(c) is not { } sq)
             return;
         if (!WhollyInView(c))
             View.Scroll(sq.X, sq.Y, 3);
+        if (!ground && frame == 0)
+        {
+            View.Attacking.Remove(c);
+            View.Copied(); // the icon drawn and copied (START 0x6192 at 0x31316)
+            return;
+        }
         if (View.Cursor == sq)
             View.Cursor = null;
+        View.GroundRedrawn(Footprint(c));
+        View.Copied();
         if (frame == 1)
             View.Attacking.Add(c);
         else
@@ -880,6 +971,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         sound?.BeginResident(); // 0x31554: set auto-stop(0)
         if (sq is { } s && !WhollyInView(c))
             View.Scroll(s.X, s.Y, 3);
+        // 0x315FB: 0x30C65(slot) draws the ground under the icon again before the picture, and START 0x6192 copies
+        // both before the pause: a box on those cells goes, held cells there leave the hold (s71).
+        var cells = sq is { } at ? FootprintAt(at, size) : [];
+        if (View.Cursor is { } cur && cells.Contains(cur))
+            View.Cursor = null;
+        View.GroundRedrawn(cells);
+        View.Copied();
         View.HitMarker = sq;
         View.HitMarkerSize = size;
         sound?.Cue(GoldBox.Core.Sound.SoundCue.Body); // 0x31744, the picture drawn (DOSBox-X s39: the tune starts with it)
@@ -910,6 +1008,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     {
         View.Attacking.Remove(attacker);
         View.HitMarker = null;
+        // 0x142C5–0x1430E: when any cell is in view, 0x31232 with the erase flag (the ground under the icon, no copy)
+        // then with frame 0 (the icon, copied) (s71).
+        if (AnyCellInView(attacker))
+        {
+            if (Square(attacker) is { } sq && View.Cursor == sq)
+                View.Cursor = null;
+            View.GroundRedrawn(Footprint(attacker));
+            View.Copied();
+        }
     }
 
     // ---- Non-weapon damage and effects (0x2C22E, 0x2C540) -------------------------------------------------------------
@@ -1218,6 +1325,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             {
                 if (sq is { } s)
                     View.Flash = (s.X, s.Y, j >= 2 ? sprite + 128 : sprite, j is 1 or 2);
+                View.Copied(); // START 0x2B8B: each frame is drawn into the view buffer and copied (START 0x6192)
                 Pause(HitFrameMs, animation: true);
             }
         View.Flash = null;

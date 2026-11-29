@@ -189,7 +189,8 @@ public sealed class TextWindow
     /// <see cref="DropFrameSpill"/> (<see cref="TradeContext.FrameTextBox"/>) and <see cref="Clear"/>. The Amiga's print
     /// counts a word's space, delimiter or NUL against the edge, so printed letters end on column 37 at most and only a
     /// fixed-cell string (<see cref="Put"/>, the end game's 38-character lines) or a word longer than the box reaches
-    /// column 38 (FS-UAE s70: a PRINTCLR after a 38-character text, 0 px).
+    /// column 38 (FS-UAE s70: a PRINTCLR after a 38-character text, 0 px). The list routine's rows do too
+    /// (<see cref="ListRows"/>, with <see cref="KeepsFrameSpill"/>; FS-UAE s71, the Items page).
     /// </summary>
     public IReadOnlyList<TextRun> FrameSpill => _frameSpill;
 
@@ -198,8 +199,34 @@ public sealed class TextWindow
     /// <summary>The script text box's area (the only one whose frame pixels the explore screen draws).</summary>
     private bool IsScriptBox => (_left, _top, _right, _bottom) == (Left, Top, Right, Bottom);
 
+    /// <summary>
+    /// Its Amiga blanks keep <see cref="FrameSpill"/> though it is not the script box: a list routine's window that ends
+    /// on column 38 (<see cref="ListRows"/>), whose frame column x 312 the page draws the kept pixels on.
+    /// </summary>
+    public bool KeepsFrameSpill { get; init; }
+
+    /// <summary>
+    /// The Amiga list routine's page of rows (hunk 13 +0x2B76 → +0x3006, read s71): the window's cells blanked through
+    /// the cell blank hunk 25 +0x197A (so the pass-2 pixels of rows that ended on column 38 stay on the frame:
+    /// <see cref="FrameSpill"/>, with <see cref="KeepsFrameSpill"/>), then each row from the window's top through the
+    /// string routine hunk 25 +0xC3C, cut at column 38 (its length is clamped to 0x27 − column), in its colour. The cells
+    /// record what was drawn; the page draws the rows itself.
+    /// </summary>
+    public void ListRows(IReadOnlyList<(string Text, byte Colour)> rows)
+    {
+        ClearRect(_left, _top, _right, _bottom);
+        int room = _right - _left + 1;
+        for (int i = 0; i < rows.Count && _top + i <= _bottom; i++)
+            if (rows[i].Text.Length > 0)
+                Put(_top + i, _left, rows[i].Text.Length > room ? rows[i].Text[..room] : rows[i].Text, rows[i].Colour);
+    }
+
     /// <summary>The frame right of the area is drawn again (the Amiga's window routine): the kept pixels go.</summary>
     public void DropFrameSpill() => _frameSpill.Clear();
+
+    /// <summary>The frame right of rows <paramref name="top"/>–<paramref name="bottom"/> only is drawn again (a window
+    /// of the window routine over part of the area): the kept pixels on those rows go.</summary>
+    public void DropFrameSpill(int top, int bottom) => _frameSpill.RemoveAll(r => r.Row >= top && r.Row <= bottom);
 
     private void KeepFrameSpill(int top, int bottom)
     {
@@ -332,7 +359,7 @@ public sealed class TextWindow
     public void ClearRect(int left, int top, int right, int bottom)
     {
         // The Amiga's blank stops at the area's last column: pass-2 pixels past it stay (FrameSpill).
-        if (AmigaView.On && IsScriptBox && right == _right && left <= _right)
+        if (AmigaView.On && (IsScriptBox || KeepsFrameSpill) && right == _right && left <= _right)
             KeepFrameSpill(top, bottom);
         CountClears(Math.Max(top, _top), Math.Min(bottom, _bottom));
         if (_outside.Count > 0)

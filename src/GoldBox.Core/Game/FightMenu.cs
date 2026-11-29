@@ -730,9 +730,11 @@ public sealed class FightMenu
                     {
                         result = cand; // 0x15438 with attack mode 0: result = the candidate and its square, done
                         square = Fight.Map is { } m && m.OnMap(cand) ? m.Position(cand) : null;
+                        Fight.AimCellRedrawn?.Invoke(cand);
                         return true;
                     }
                     done = TargetAttack(cand);
+                    Fight.AimCellRedrawn?.Invoke(cand);
                     if (done)
                         return true;
                     list = FightSearch.Nearby(Fight, c, AimSearchRange);

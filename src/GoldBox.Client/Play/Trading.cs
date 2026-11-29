@@ -188,6 +188,13 @@ public sealed class TradeContext
     public Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; init; }
 
     /// <summary>
+    /// The Items page's frame is drawn again before its next <see cref="ItemsPage"/> (hunk 10 +0x5660's redraw flag: on
+    /// entry, after Trade, after a Use of a usable item), so the Amiga list's kept frame pixels go
+    /// (<see cref="CombatPage.ListCells"/>). Other commands redraw only the rows.
+    /// </summary>
+    public Action ItemsFrameDrawn { get; init; } = () => { };
+
+    /// <summary>
     /// On while an Items command talks over <see cref="ItemsPage"/> (Sell 0x22D28, Id 0x22F8C and their check 0x21DAA:
     /// the text box (1, 21)–(38, 22) of <see cref="Dialog"/>'s window, the yes/no and row-24 messages over the page).
     /// </summary>

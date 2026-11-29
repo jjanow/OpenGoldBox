@@ -118,9 +118,18 @@ public sealed class Fight
     /// </summary>
     public Action<EclCharacter, EclCharacter>? AttackStarting { get; set; }
     /// <inheritdoc cref="AttackStarting"/>
-    public Action<EclCharacter>? DefenderTurned { get; set; }
+    /// <remarks>The second argument is the defender's facing before the turn: 0x31232 redraws the ground under a frame-0
+    /// icon only when the icon's side changes (old facing ÷ 4 ≠ new ÷ 4), s71.</remarks>
+    public Action<EclCharacter, byte>? DefenderTurned { get; set; }
     /// <inheritdoc cref="AttackStarting"/>
     public Action<EclCharacter>? AttackPanel { get; set; }
+
+    /// <summary>
+    /// Display hook (no game state): Aim's Target (0x30A0F at 0x15F87 in 0x15D53, again in 0x15B84 with step 0) has drawn the candidate's
+    /// cell again after the attack (or after taking it, attack mode 0) with 0x30A0F, into the view buffer only: a box
+    /// there stays on screen until the next copy (s71).
+    /// </summary>
+    public Action<EclCharacter>? AimCellRedrawn { get; set; }
     /// <inheritdoc cref="AttackStarting"/>
     public Action<EclCharacter>? AttackPosed { get; set; }
 
@@ -398,8 +407,9 @@ public sealed class Fight
         AttackStarting?.Invoke(attacker, defender);
         if (dRec[CombatRecord.FlankCount] < 3 && !fromBehind)
         {
+            byte before = dRec[CombatRecord.Facing];
             dRec[CombatRecord.Facing] = (byte)Geometry.DirectionToward(defender, attacker); // 0x14085–0x140E1
-            DefenderTurned?.Invoke(defender);
+            DefenderTurned?.Invoke(defender, before);
         }
         AttackPanel?.Invoke(attacker); // 0x140FE
         aRec[CombatRecord.Facing] = (byte)Geometry.DirectionToward(attacker, defender); // 0x14113 (0x31232)

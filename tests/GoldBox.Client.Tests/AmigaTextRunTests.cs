@@ -1,6 +1,9 @@
+using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
@@ -186,6 +189,139 @@ public class AmigaTextRunTests
                 panel.ClearRect(23, 1, 38, 21);
                 Assert.Empty(panel.FrameSpill);
             }
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>
+    /// s71 (FS-UAE: Sarwan's Items page with the 32-character sword under the ready column, the row above it dropped):
+    /// the list routine blanks its window through the cell blank (hunk 13 +0x3006 → hunk 25 +0x197A), so a row that
+    /// ended on column 38 keeps its pass-2 pixels at x 312 on the frame while the page loop draws only the rows again;
+    /// a page whose frame was drawn again (a new visit: no cells carried) has none. DOS keeps nothing.
+    /// </summary>
+    [Fact]
+    public void The_items_page_keeps_a_blanked_column_38_row_s_pass_2_pixels_on_the_frame_until_the_frame_is_drawn()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            var text = new CombatText();
+            var c = new EclCharacter { Name = "SARWAN" };
+            var sword = new byte[63];
+            var shield = new byte[63];
+            var items = new List<byte[]> { shield, sword };
+            string Name(byte[] i) => ReferenceEquals(i, sword) ? new string('C', 31) + "A" : "CC";   // 6 + 32 = column 38
+            foreach (bool amiga in new[] { true, false })
+            {
+                AmigaView.On = amiga;
+                var first = ItemsPages.Build(text, c, items, Name, 0, grey: false);
+                Assert.Equal(amiga, first.ListCells is not null);
+                if (!amiga)
+                    continue;
+                Assert.Empty(first.ListCells!.FrameSpill);                       // shown, not yet blanked
+                var dropped = ItemsPages.Build(text, c, [sword], Name, 0, grey: false, first.ListCells);
+                var kept = Assert.Single(dropped.ListCells!.FrameSpill);         // the old row 6 (5 + 1)
+                Assert.Equal((1, 6, 38), (kept.Column, kept.Row, kept.Column + kept.Text.Length - 1));
+                var again = ItemsPages.Build(text, c, [sword], Name, 0, grey: false, dropped.ListCells);
+                Assert.Equal(2, again.ListCells!.FrameSpill.Count);              // row 5 now too: both stay
+                Assert.Empty(ItemsPages.Build(text, c, [sword], Name, 0, grey: false).ListCells!.FrameSpill); // framed again
+                var partial = again.ListCells!;                                  // a handler's window (1, 17)-(38, 22)
+                partial.Put(18, 1, new string('C', 37) + "A", 10);
+                partial.ClearRect(1, 18, 38, 18);
+                Assert.Equal(3, partial.FrameSpill.Count);
+                partial.DropFrameSpill(16, 23);
+                Assert.Equal(2, partial.FrameSpill.Count);
+
+                // Drawn: the frame cell's x 312 gets the row's pass-2 pen where 'A' (right pixel on row 2) was.
+                var f = new IndexedFrame(320, 200);
+                var page = ItemsPages.Build(text, c, [], Name, 0, grey: false, first.ListCells);
+                PageChrome.DrawBody(f, Font(), page);
+                Assert.Equal(121, f[312, 6 * 8 + 2]);
+            }
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>
+    /// s71, the fight's Items page (<see cref="CombatChooser.ChooseItem"/>): the list cells are carried from one pass of
+    /// the loop to the next while the page stays up (a Drop), and not after Exit: a new visit draws the frame again.
+    /// </summary>
+    [Fact]
+    public void The_fights_items_page_carries_the_kept_frame_pixels_only_within_one_visit()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            object? answer = null;
+            var view = new CombatView();
+            var chooser = new CombatChooser(_ => answer, view) { Pauses = false };
+            var c = new EclCharacter { Name = "Sarwan" };
+            byte[] shield = new byte[0x3F], sword = new byte[0x3F];
+            sword[0x2E] = 1;
+            chooser.Resources = () => new ClientResources { ItemWord = w => w == 0 ? null : new string('C', 31) + "A" };
+            sword[0x31] = 1;   // one visible word: the 32-letter name, so the row ends on column 38
+            ItemsEntry[] entries = [ItemsEntry.Ready, ItemsEntry.Drop, ItemsEntry.Exit];
+            answer = new ListAnswer(1, 0);                        // Drop the shield above the sword
+            chooser.ChooseItem(c, entries, [shield, sword]);
+            Assert.Empty(view.Page!.ListCells!.FrameSpill);
+            answer = new ListAnswer(2, 0);                        // the loop's next pass: the sword moved up
+            chooser.ChooseItem(c, entries, [sword]);
+            Assert.Single(view.Page!.ListCells!.FrameSpill);      // its old row kept; then Exit
+            answer = new ListAnswer(1, 0);
+            chooser.ChooseItem(c, entries, [sword]);              // a new visit
+            Assert.Empty(view.Page!.ListCells!.FrameSpill);
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>
+    /// s71: a paged list (camp Display's window (1, 4)–(38, 22)) blanks its window on Next through the same cell blank,
+    /// so a row that ended on column 38 keeps its pass-2 pixels at x 312 on the next page; a new list call keeps nothing.
+    /// </summary>
+    [Fact]
+    public void A_paged_amiga_list_keeps_a_column_38_row_s_pass_2_pixels_on_the_frame_after_next()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            var rows = Enumerable.Range(0, 40).Select(i => i == 1 ? " " + new string('C', 36) + "A" : "C").ToList();
+            ListRequest Request(int top = 0) => new([], rows, ["EXIT"], 0, FirstRow: 4)
+            {
+                Top = top,
+                Selected = top + 3,
+                Paging = new ListPaging("NEXT", "PREV", 19, 0),
+                Spell = new SpellPageLayout("", 15, "T") { CentredTitle = true },
+            };
+            var r = Request();
+            var page = new ListPage();
+            var font = Font();
+            var f = new IndexedFrame(320, 200);
+            var input = new ActionInput(InputBindings.Defaults());
+            page.Draw(f, font, r, input);
+            int x312 = f[312, 5 * 8 + 2];                // the row's own pass 2 while shown (row 5)
+            Assert.Equal(121, x312);
+            input.Inject(GameAction.StepDownRight);        // Next
+            page.Update(r, input);
+            Assert.Equal(19, page.Top);
+            f.Clear(0);
+            page.Draw(f, font, r, input);
+            Assert.Equal(121, f[312, 5 * 8 + 2]);          // kept on the frame under the next page
+            f.Clear(0);
+            var fresh = Request(19);                      // a new call of the routine on the second page: nothing kept
+            page.Draw(f, font, fresh, new ActionInput(InputBindings.Defaults()));
+            Assert.Equal(19, page.Top);
+            Assert.NotEqual(121, f[312, 5 * 8 + 2]);
         }
         finally
         {

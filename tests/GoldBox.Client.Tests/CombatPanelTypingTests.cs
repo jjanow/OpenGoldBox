@@ -231,4 +231,81 @@ public class CombatPanelTypingTests
         Assert.Equal((12, 10), r.View.Cursor!.Value);
         Assert.False(r.View.CursorDrawnOver);
     }
+
+    [Fact]
+    public void A_held_cloud_stays_through_a_turn_start_inside_the_band()
+    {
+        // 0x310D0 rebuilds the view only when the band test moves it; otherwise its 0x30A0F redraws the one cell of the
+        // creature, so the rest of a cloud the caster's death left on screen (handler 40 changes the cells without a
+        // redraw) stays until the round's view redraw (s71).
+        var r = new Rig(typing: false);
+        var other = new EclCharacter { Name = "BAKSHI", [FightRules.InPlay] = 1 };
+        r.Map.SetSlotCreature(1, r.Me);
+        r.Map.SetSlotPosition(1, 10, 10);
+        r.Map.SetSlotSize(1, 1);
+        r.Map.SetSlotCreature(2, other);
+        r.Map.SetSlotPosition(2, 12, 10);
+        r.Map.SetSlotSize(2, 1);
+        r.Chooser.TurnStarted(r.Me); // the view moves onto (10, 10): rebuilt
+        r.View.HeldGround = new() { [(9, 9)] = 0x1E, [(10, 10)] = 0x1E, [(12, 10)] = 0x1E };
+        r.Chooser.TurnEnded(r.Me); // into the view buffer only: still on screen
+        Assert.True(r.View.HeldGround.ContainsKey((10, 10)));
+        r.Chooser.TurnStarted(other); // inside the band: the copy shows (10, 10), the cell (12, 10) is redrawn
+        Assert.NotNull(r.View.HeldGround);
+        Assert.Equal([(9, 9)], r.View.HeldGround!.Keys);
+        r.Chooser.RoundViewRedrawn(); // band 0xFF: rebuilt from the arena
+        Assert.Null(r.View.HeldGround);
+    }
+
+    [Fact]
+    public void The_defenders_turn_keeps_a_box_on_it_unless_its_icon_changes_side()
+    {
+        // 0x31232 with frame 0 redraws the ground under the icon only when old facing ÷ 4 ≠ new facing ÷ 4 (s71).
+        var r = new Rig(typing: false);
+        r.Map.SetSlotCreature(1, r.Me);
+        r.Map.SetSlotPosition(1, 10, 10);
+        r.Map.SetSlotSize(1, 1);
+        r.Chooser.Attach(r.Fight);
+        r.View.Scroll(10, 10, 3, cursorSize: 1); // the aim's box on the defender
+        r.Fight.Record(r.Me)[CombatRecord.Facing] = 2;
+        r.Fight.DefenderTurned!(r.Me, 1);
+        Assert.Equal((10, 10), r.View.Cursor!.Value);
+        r.Fight.DefenderTurned!(r.Me, 6);
+        Assert.Null(r.View.Cursor);
+    }
+
+    [Fact]
+    public void Any_copy_to_the_screen_shows_the_turns_end_redraw()
+    {
+        // START 0x6192 copies every row marked since the last copy: the hit or effect picture of another creature
+        // (START 0x2B8B) takes the drawn-over box with it (DOSBox-X s71: Brother Sean, last of the round, lost his box
+        // at his cough's effect picture, before the round's view redraw).
+        var r = new Rig(typing: false);
+        r.Map.SetSlotCreature(1, r.Me);
+        r.Map.SetSlotPosition(1, 10, 10);
+        r.Map.SetSlotSize(1, 1);
+        r.Chooser.TurnStarted(r.Me);
+        r.View.HeldGround = new() { [(10, 10)] = 0x1E };
+        r.Chooser.TurnEnded(r.Me);
+        Assert.NotNull(r.View.Cursor);
+        r.View.Copied();
+        Assert.Null(r.View.Cursor);
+        Assert.Null(r.View.HeldGround);
+    }
+
+    [Fact]
+    public void Aims_target_leaves_its_box_on_screen_until_the_next_copy()
+    {
+        // 0x15D53 redraws the candidate's cell with 0x30A0F after the attack, into the view buffer only (s71).
+        var r = new Rig(typing: false);
+        r.Map.SetSlotCreature(1, r.Me);
+        r.Map.SetSlotPosition(1, 10, 10);
+        r.Map.SetSlotSize(1, 1);
+        r.Chooser.Attach(r.Fight);
+        r.View.Scroll(10, 10, 3, cursorSize: 1);
+        r.Fight.AimCellRedrawn!(r.Me);
+        Assert.Equal((10, 10), r.View.Cursor!.Value);
+        r.View.Copied();
+        Assert.Null(r.View.Cursor);
+    }
 }

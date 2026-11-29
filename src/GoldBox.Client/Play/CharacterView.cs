@@ -288,6 +288,7 @@ public static class CharacterView
         Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer> itemsPage)
     {
         int row = 0;
+        t.ItemsFrameDrawn(); // hunk 10 +0x5660 enters with its redraw flag set
         while (t.Current is { } c && c.Items.Count > 0)
         {
             var entries = FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
@@ -338,6 +339,7 @@ public static class CharacterView
                     }
                     if (letGo)
                         TradeItem(t, c, item);
+                    t.ItemsFrameDrawn(); // hunk 10 +0x5660 sets its redraw flag after T whatever happened
                     break;
                 case ItemsEntry.Use when t.UseItem is { } use:
                     // 0x222F0 outside a fight: done is cleared after the use (0x22351), so the page stays.
@@ -350,6 +352,9 @@ public static class CharacterView
                     {
                         t.TalkOverItemsPage(false);
                     }
+                    // hunk 10 +0x5660: the frame again after the use of a readied usable item (not after the refusal)
+                    if (item[CombatRules.ItemEquipped] != 0 && (t.ItemTypes is not { } usable || FightSpells.IsUsable(usable, item)))
+                        t.ItemsFrameDrawn();
                     break;
                 case ItemsEntry.Ready when t.ItemTypes is { } types:
                     t.TalkOverItemsPage(true); // a handler's text (START 0x16EC) and the refusals talk over the page

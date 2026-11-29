@@ -3,7 +3,7 @@ GAP_PLAY = [
 ]
 # the W rows still by citation after s64 (each with the reason it is not run), shown under "Still by citation"
 GAP_DONE = [
-    ('S:46bb', 'runs only in CGA mode; the engine draws EGA (CGA / Tandy not modelled, PLAN [release])'),
+    ('S:46bb', 'runs only in CGA mode; ported as OverlandRecovery.CgaValue and run inside 0x649C\'s CGA cases (s71 lane C); the engine draws EGA'),
     ('S:5b49', 'runs only in CGA mode (0x5C07\'s CGA mirror); the engine draws EGA'),
     ('S:5bd6', 'runs only in Tandy mode (0x5C07\'s Tandy mirror); the engine draws EGA'),
     ('S:36fe', 'read whole s64 lane T: its own output is DS:49F3 := 3; the five drawing routines it calls are their own rows, run by execution'),

@@ -1397,6 +1397,7 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
+            ItemsFrameDrawn = () => ItemsFrame?.Invoke(),
             TalkOverItemsPage = on => ItemsTalk?.Invoke(on ? Text : null),
             FrameOverItemsPage = on => ItemsTalkFramed?.Invoke(on),
             Coins = Coins,
@@ -1423,6 +1424,9 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     /// <summary>View's Items page and Drop's coin list (0x21F32, 0x234E1; the party menu's, <see cref="PartyMenuFlow"/>),
     /// set with <see cref="ViewPage"/>.</summary>
     public Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; set; }
+
+    /// <summary><see cref="TradeContext.ItemsFrameDrawn"/> for <see cref="ItemsPage"/>, set with it.</summary>
+    public Action? ItemsFrame { get; set; }
     public Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?>? Coins { get; set; }
 
     /// <summary>The text window Sell / Id talk in over <see cref="ItemsPage"/> (null when they are done), set with it.</summary>

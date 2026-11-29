@@ -51,6 +51,10 @@ public static class PageChrome
                 Chrome.BraidCell(f, 39, r, true);
             }
         }
+        // Pass-2 pixels of list rows the Amiga list routine blanked, left on the frame column x 312 (TextWindow.ListRows).
+        if (p.ListCells is { } cells)
+            foreach (var run in cells.FrameSpill)
+                font.DrawPassTwoFrom(f, run.Column * 8, run.Row * 8, run.Text, run.Colour, (TextWindow.Right + 1) * 8);
         foreach (var (col, row, text, colour) in p.Texts)
             Chrome.Text(f, font, col, row, Fit(text, 39 - col), colour);
         int first = PageTop(p);

@@ -591,15 +591,37 @@ recoloured in the tile sheets themselves. Two callers:
 3. Both: the two lists recoloured again in the whole mode.
 4. Animated: the tiles at (23, 25), the screen copy, PauseOnly twice (START 0x709:0xDBE).
 
-The recolour START 0x464:0x1E5C (linear 0x649C; from, to, item, random flag, block): item ≥ 0 works on that one item
-(< 0: all of them); a copy of the item is made (0x6ACE, freed at 0x6BD5); for each colour c with from[c] ≠ to[c],
-every pixel whose colour **in the original** is from[c] becomes to[c] in the copy, which then replaces the item. The
-random mode depends on DS:4A1E: EGA (1) takes a mask Random(256) AND Random(256) per 8-pixel group (bit 7 the
-leftmost pixel, both draws always made); CGA (0) and Tandy (2) draw Random(4) per matching pixel and change it on 0
-(not modelled: the engine draws EGA). In EGA the animated run draws 9 × (11 × 2 + 18) × 24 × 3 × 2 = 51,840 times, so
-RandSeed moves on as in the program. Each frame changes about a quarter of the remaining pixels; the whole pass
-finishes them. `por_recolour_oracle.py` runs the routine under unicorn (40 random tiles, maps, flags and seeds); Core
-matches pixels and RandSeed (`OverlandRecoveryTests`).
+The recolour START 0x464:0x1E5C (linear 0x649C; from, to, item, random flag, block; read whole s71 lane C): a copy of
+one item is made (0x6ACE in the current mode, freed at 0x6BD5; the block's CGA map at +9 is copied too), for each
+colour c = 0–15 with from[c] ≠ to[c] (the EGA colours, in every mode) every pixel whose colour **in the original** is
+from[c] becomes to[c] in the copy, which then replaces the item. Item < 0 sets the item to 0 and the copy's count to
+the block's (+8, 0x64DC), but each colour pass and the copy-back reset the count to 1 (the item is 0 by then), so only
+item 0 changes; every caller passes an item ≥ 0. DS:70C7 (the item loop's byte) is left at the item. The item size
+(+0x11, 0x6ACE) is rows × groups × 2 bytes in CGA and × 4 in EGA and Tandy. The layout and the random mode depend on
+DS:4A1E:
+
+- **CGA (0, 0x65F8–0x6768):** 4 pixels a byte, 2 bits each (masks DS:25ED: C0 30 0C 03, the leftmost first). Colour
+  x's CGA value is nibble x of the +9 map (0x46BB: byte x >> 1, the high nibble for an even x); its bits at pixel k are
+  DS:25FA[v × 4 + k] = v << (6 − 2k). A pixel holding from[c]'s value takes to[c]'s; in the random mode only when
+  Random(4) = 0, drawn per matching pixel. Two colours with one CGA value match each other's pixels. `[?]` a map nibble
+  above 3 would read past the 16-byte table (none in v1.3's 600 picture blocks: 0–3); Core throws.
+- **EGA (1, 0x6772–0x690D):** 4 plane bytes per 8-pixel group (plane k = colour bit 1 << k, DS:25F6); the random mode
+  takes a mask Random(256) AND Random(256) per group (bit 7 the leftmost pixel, both draws always made), ANDed with
+  the pixels whose planes equal from[c]'s bits; the copy's plane bytes are ORed with the mask where to[c] has the bit,
+  else ANDed with its complement.
+- **Tandy (2, 0x6910–0x6A6E):** 2 pixels a byte, the high nibble the left one. High nibble: (byte & 0xF0) =
+  (byte)(from[c] << 4), in the random mode with Random(4) = 0, sets copy & 0x0F | (byte)(to[c] << 4); then the low
+  nibble with its own draw: (byte & 0x0F) = from[c] (the whole byte) sets copy & 0xF0 | to[c] (a plain OR, so a value
+  ≥ 16 reaches the high nibble).
+
+In EGA the animated run draws 9 × (11 × 2 + 18) × 24 × 3 × 2 = 51,840 times, so RandSeed moves on as in the program;
+in CGA and Tandy the count depends on the pixels (one draw per matching pixel). Each frame changes about a quarter of
+the remaining pixels; the whole pass finishes them. The engine draws EGA (`OverlandRecovery.Recolour` on pixel
+indices); `OverlandRecovery.Recolour(DosVideoMode, …)` is the routine in every mode on the program's block bytes.
+`por_recolour_oracle.py` runs the routine under unicorn: 40 random EGA tiles, maps, flags and seeds (s58), and 60
+blocks per mode with DS:4A1E forced to 0, 1 and 2 (s71: allocated by 0x6ACE in that mode, random sizes, counts and
+items including −1, CGA maps, from / to maps, flags, seeds); Core matches pixels, every byte of the block and RandSeed
+(`OverlandRecoveryTests`).
 
 The sheets are loaded once a session (the game init), BACPAC and the combat grounds write tiles 0–39 only, so the
 recolour stays for the session: a later Load of a save from before the recovery ($4AA2 = 0) still shows it.

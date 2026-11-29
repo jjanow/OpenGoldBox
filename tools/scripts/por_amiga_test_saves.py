@@ -27,6 +27,8 @@ Options (each applies to the save named by its letter):
                          Amiga record (docs/re/item-format.md "Amiga item record"); the member's .sav/.itm/.spc are
                          copied to save/CHRDAT<L><N>.* with the scroll appended and the item count (+0xC9) raised,
                          and save L's stem N points there, so save A is untouched
+    --item L:N=FIELDS    member N carries one more item, any record (por_test_saves.py's --item: TYPE,W2F,W30,W31,
+                         PLUS,WEIGHT,VALUE[,P0,P1,P2]), as the 65-byte Amiga record; files as --scroll
 
 No game data is stored in this file; the codes are por_test_saves.py's own test scripts.
 """
@@ -71,7 +73,7 @@ def xdf(adf, *args):
     subprocess.run([XDFTOOL, str(adf), *args], check=True, stdout=subprocess.DEVNULL)
 
 
-def member_scroll(adf, tmp, d, letter, n, spells):
+def member_scroll(adf, tmp, d, letter, n, spells, record=None):
     o = STEMS + 41 * (n - 1)
     stem = bytes(d[o:o + 41]).split(b'\0')[0].decode()
     new = 'CHRDAT%s%d' % (letter, n)
@@ -90,14 +92,14 @@ def member_scroll(adf, tmp, d, letter, n, spells):
             rec[0xC9] += 1  # item count
             f.write_bytes(rec)
         elif ext == 'itm':
-            f.write_bytes(f.read_bytes() + T.scroll_record(spells, amiga=True))
+            f.write_bytes(f.read_bytes() + (record or T.scroll_record(spells, amiga=True)))
         try:
             xdf(adf, 'delete', 'save/%s.%s' % (new, ext))
         except subprocess.CalledProcessError:
             pass
         xdf(adf, 'write', str(f), 'save/%s.%s' % (new, ext))
     d[o:o + 41] = new.encode() + bytes(41 - len(new))
-    print('save', letter, 'member', n, stem, '->', new, 'scroll', spells)
+    print('save', letter, 'member', n, stem, '->', new, 'item' if record else 'scroll', spells)
 
 
 def main(argv):
@@ -109,13 +111,13 @@ def main(argv):
     a = argv[2:]
     while a:
         x = a.pop(0)
-        if x in ('--cell', '--pos', '--loc', '--scroll'):
+        if x in ('--cell', '--pos', '--loc', '--scroll', '--item'):
             letter, val = a.pop(0).split(':', 1)
-            if x == '--scroll':
+            if x in ('--scroll', '--item'):
                 n, spells = val.split('=', 1)
                 if not 1 <= int(n) <= 6:
-                    sys.exit('--scroll L:N=SPELLS: member 1-6')
-                scrolls.append((letter, int(n), spells))
+                    sys.exit(x + ' L:N=...: member 1-6')
+                scrolls.append((letter, int(n), spells, T.item_record(spells, amiga=True) if x == '--item' else None))
             elif x == '--cell':
                 addr, v = val.split('=')
                 cells.append((letter, int(addr, 16), int(v)))
@@ -159,9 +161,9 @@ def main(argv):
                 d[POS:POS + 3] = bytes(pos[letter])
             if letter in loc:
                 d[LOC] = loc[letter]
-            for lt, n, spells in scrolls:
+            for lt, n, spells, record in scrolls:
                 if lt == letter:
-                    member_scroll(adf, tmp, d, letter, n, spells)
+                    member_scroll(adf, tmp, d, letter, n, spells, record)
             out = tmp / ('savgam%s.dat' % letter)
             out.write_bytes(d)
             try:

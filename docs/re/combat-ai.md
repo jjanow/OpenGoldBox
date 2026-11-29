@@ -190,7 +190,10 @@ aim then fails and the spell is lost (below).
 **Spell** (0xB105): the memorised spells (record 0x17–0x2B, non-zero, in order) when cast is allowed (+1). **1d7**
 always (n). With spells, NPC (0x84 > 0x7F) or quick magic on, and enemies left: passes 1..n with priority 7, 6, …,
 each of up to three tries of **1d(count)**, until one should be cast. Cast with 0x14C0F(spell, ai = 1). So Quick
-party members cast only with quick magic on.
+party members cast only with quick magic on. No class test (read s71): any creature with memorised spells and +1 set
+casts; the only class test on the way is the step's (0xB3B2: a magic-user that is not fleeing does not advance). **D**
+(s71): MON2 94 changed to class 2, movement 2 and Stinking Cloud alone walked one square a round and cast it from
+range 3 on its third turn; DOSBox-X and the Client equal frame for frame (s71-lane-D.md).
 
 **Turn undead** (0xADC3): +0x11 = 0, cleric level 0x96 > 0 (signed) and an undead target (0x13B4C) → 0x13965.
 

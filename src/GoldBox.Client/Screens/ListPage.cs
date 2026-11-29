@@ -63,6 +63,14 @@ public sealed class ListPage
 
     private ListRequest? _shown;
     private int _row, _top, _action;
+
+    /// <summary>
+    /// Under the Amiga pages, a paged list's window cells as the list routine drew them (hunk 13 +0x3006 through
+    /// <see cref="Play.TextWindow.ListRows"/>): its blanks on Next / Prev keep the pass-2 pixels of rows that ended on
+    /// column 38 on the frame column x 312 (camp Display's longest effect line; FS-UAE s71 saw the same on the Items
+    /// page). A new request is a new call of the routine after its caller drew the window: nothing kept. Null otherwise.
+    /// </summary>
+    private Play.TextWindow? _cells;
     private ListAnswer? _clicked;
 
     public int SelectedRow => _row;
@@ -152,6 +160,7 @@ public sealed class ListPage
     {
         (_row, _top) = ListWindowSteps.Page(_row, _top, r.Paging!.Rows, r.Rows.Count, down);
         Shared?.ListPaged(_top);
+        DrawCells(r);
         SkipWindowLabels(r, down);
         Remenu(r);
     }
@@ -179,9 +188,17 @@ public sealed class ListPage
             }
             _row = Math.Clamp(_row, 0, Math.Max(0, r.Rows.Count - 1));
             _action = Math.Max(0, r.SelectedAction);
+            _cells = r.Spell is { } layout && AmigaView.On && layout.RowColumn <= Play.TextWindow.Right
+                ? new Play.TextWindow(layout.RowColumn, r.FirstRow, Play.TextWindow.Right, r.FirstRow + r.Paging.Rows - 1)
+                {
+                    KeepsFrameSpill = true,
+                }
+                : null;
+            DrawCells(r);
             Remenu(r);
             return;
         }
+        _cells = null;
         // The item lists without paging (View's Items under a venue, the temple's heal list) still enter the
         // routine's global top at their position; their window is the Client's scrolling list.
         if (!r.SharedHighlight)
@@ -192,6 +209,15 @@ public sealed class ListPage
         _top = 0;
         Scroll(r);
         Remenu(r);
+    }
+
+    /// <summary>The list routine's page draw (hunk 13 +0x3006) into <see cref="_cells"/>: rows unlit, labels in theirs.</summary>
+    private void DrawCells(ListRequest r)
+    {
+        if (_cells is null || r.Spell is not { } s)
+            return;
+        _cells.ListRows([.. r.Rows.Skip(_top).Take(r.Paging!.Rows).Select((t, k) =>
+            (t, r.Labels.Contains(_top + k) ? s.LabelColour : Chrome.Green))]);
     }
 
     /// <summary>The highlighted action of the page on screen (the shared menu highlight, set by the screen).</summary>
@@ -501,6 +527,10 @@ public sealed class ListPage
             if (titleCol < 39)
                 Chrome.Text(f, font, titleCol, 1, Fit(s.Title, 39 - titleCol), Chrome.Green);
         }
+        // Pass-2 pixels of rows the Amiga's Next / Prev blanked, left on the frame column x 312 (_cells).
+        if (_cells is { } listCells)
+            foreach (var run in listCells.FrameSpill)
+                font.DrawPassTwoFrom(f, run.Column * 8, run.Row * 8, run.Text, run.Colour, (Play.TextWindow.Right + 1) * 8);
         if (s.Box is { } box)
         {
             Chrome.Box(f, 0, 16, 39, 23);
