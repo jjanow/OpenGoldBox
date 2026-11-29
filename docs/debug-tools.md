@@ -27,7 +27,7 @@ New actions in `GameAction`, bound by default. They are read only while DEBUG TO
 
 | Action | Keyboard | Pad | Mouse | Where |
 |---|---|---|---|---|
-| `DebugMonitor`: the ECL monitor | Ctrl+D | Guide | middle click | any screen |
+| `DebugMonitor`: the ECL monitor | Ctrl+D | Guide (or hold Back: the quick menu's DEBUG MONITOR) | middle click | any screen (the quick menu: the explore screen) |
 | `DebugEnemiesOneHp`: enemies to 1 HP | Ctrl+W | Y | the monitor's 1 HP | a fight |
 | `DebugTeleport` | T | Y | TELEPORT, then a square | the automap |
 | `DebugFacing`: the teleport's facing | F | right stick right | FACING | the automap |

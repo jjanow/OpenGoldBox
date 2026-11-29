@@ -18,6 +18,20 @@ public sealed partial class SettingToggle
             ["FILL FITS THE WINDOW, SMOOTH FILTERS;", "SCALE2X/3X: PIXEL-ART SCALER + FILTER"]);
 
     /// <summary>
+    /// QoL <see cref="ClientSettings.ShrinkToFit"/>: OFF (a panel with no room is left out) or ON (frame and panels
+    /// shrink together until all fit). Each change is saved and handed to <paramref name="apply"/> (the window's
+    /// <see cref="GoldBoxGame.ShrinkToFit"/>).
+    /// </summary>
+    public static SettingToggle ShrinkToFit(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
+        new("SHRINK TO FIT", ["OFF", "ON"], () => settings.ShrinkToFit ? 1 : 0, i =>
+        {
+            settings.ShrinkToFit = i != 0;
+            apply?.Invoke(settings.ShrinkToFit);
+            (saved ?? settings.Save)();
+        },
+            ["ON: FRAME AND SIDE PANELS SHRINK", "TOGETHER UNTIL EVERY PANEL FITS"]);
+
+    /// <summary>
     /// QoL <see cref="ClientSettings.ReadableFont"/>: ORIGINAL (off, the game's font) or READABLE. Each change is saved
     /// and handed to <paramref name="apply"/> (the fonts' <see cref="Core.Explore.TextFont.Readable"/>).
     /// </summary>

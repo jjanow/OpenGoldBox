@@ -15,7 +15,8 @@ namespace GoldBox.Client.Screens;
 /// ways), the start word (the word after START on the DOS command line, typed or picked on a <see cref="CharGrid"/>,
 /// when the screen is given a <see cref="WordSetting"/>), the sound, the OPTIONS row (the QoL options by group,
 /// <see cref="OptionsScreen"/>: GENERAL holds AFTER DEFEAT, ANIMATION and the other on/off settings), reset to
-/// defaults, back, quit. Fully usable with keyboard, mouse or pad alone.
+/// defaults, back, quit. Fully usable with keyboard, mouse or pad alone. The CONTROLS row's pad button is also the
+/// quick menu when held (<see cref="QuickMenuScreen"/>); its row says so while selected.
 /// </summary>
 public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? art = null, WordSetting? word = null,
     SoundSetting? sound = null) : IScreen
@@ -433,6 +434,10 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         Chrome.Text(f, font, 2, 22, Fit(help, 37), Chrome.Grey);
         if (_note.Length > 0)
             Chrome.Text(f, font, 2, 23, Fit(_note, 37), Chrome.Yellow);
+        // The pad's Controls button held is the quick menu (user s77 decision 4, QuickMenuScreen): said on its row.
+        else if (!_waiting && _selected < Rows.Length && Rows[_selected].Action == GameAction.Controls
+                 && PromptLabels.For(b, GameAction.Controls, InputDevice.Gamepad) is { Length: > 0 } pad)
+            Chrome.Text(f, font, 2, 23, Fit($"PAD: HOLD {pad} FOR THE QUICK MENU", 37), Chrome.Grey);
     }
 
     private static string Fit(string s, int n) => s.Length > n ? s[..n] : s;

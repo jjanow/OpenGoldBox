@@ -39,8 +39,9 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// Docked panels (phase 6 QoL: the party HUD, docs/info-panels.md; the automap, docs/automap.md "Docked panel"):
     /// each frame, the panels that give a picture (null: an option off) are drawn side by side to the right of the
     /// 320 × 200 frame, in list order, at the frame's scale and height, as many as the window has room for at the scale
-    /// the frame alone would get (<see cref="PanelLayout"/>; a panel never makes the game smaller). With none shown the
-    /// frame is laid out as without panels. Draw-only: clicks there reach no screen.
+    /// the frame alone would get (<see cref="PanelLayout"/>; a panel never makes the game smaller), unless
+    /// <see cref="ShrinkToFit"/> is on (<see cref="Layout"/>). With none shown the frame is laid out as without panels.
+    /// Draw-only: clicks there reach no screen.
     /// </summary>
     public List<Func<IndexedFrame?>> SidePanels { get; } = [];
 
@@ -71,6 +72,11 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// <summary>QoL option: how the frame is scaled to the window (<see cref="FrameScaling"/>); Original = as before.
     /// Changed at once from the OPTIONS page.</summary>
     public FrameScaling Scaling { get; set; }
+
+    /// <summary>QoL option SHRINK TO FIT (<see cref="Layout"/>, docs/info-panels.md "Placement"): frame and side panels
+    /// scale down together until every panel shown fits; off = a panel that does not fit is left out, as before.
+    /// Changed at once from the OPTIONS page.</summary>
+    public bool ShrinkToFit { get; set; }
 
     /// <summary>
     /// Checked each frame before the top screen's update (phase 6 debug tools): given the top screen and the input, true
@@ -184,11 +190,18 @@ public sealed class GoldBoxGame : Game, IScreenHost
     }
 
     /// <summary>Window pixel → frame pixel, or null outside the frame.</summary>
-    private Point? ToFrame(Point p)
+    private Point? ToFrame(Point p) => FramePoint((_dest.X, _dest.Y, _dest.Width, _dest.Height), p.X, p.Y) is { } f
+        ? new Point(f.X, f.Y) : null;
+
+    /// <summary>
+    /// Window pixel → frame pixel through the drawn frame rectangle <paramref name="dest"/> (whatever its scale), or null
+    /// outside it: the side panels' rectangles give null (they are draw-only).
+    /// </summary>
+    public static (int X, int Y)? FramePoint((int X, int Y, int W, int H) dest, int x, int y)
     {
-        if (_dest.Width == 0 || !_dest.Contains(p))
+        if (dest.W <= 0 || dest.H <= 0 || x < dest.X || y < dest.Y || x >= dest.X + dest.W || y >= dest.Y + dest.H)
             return null;
-        return new Point((p.X - _dest.X) * FrameWidth / _dest.Width, (p.Y - _dest.Y) * FrameHeight / _dest.Height);
+        return ((x - dest.X) * FrameWidth / dest.W, (y - dest.Y) * FrameHeight / dest.H);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -202,19 +215,14 @@ public sealed class GoldBoxGame : Game, IScreenHost
         var vp = GraphicsDevice.Viewport;
         int frameH = Stretch43 ? 240 : FrameHeight;
         var pictures = SidePanels.Select(p => p()).OfType<IndexedFrame>().ToList();
-        var (scale, shown) = PanelLayout(vp.Width, vp.Height, frameH, [.. pictures.Select(p => p.Width)]);
-        pictures = pictures.Take(shown).ToList();
-        // The frame in the room the shown panels leave (at the frame's whole scale, so Original keeps that scale):
-        // Original, whole multiples of 320 × 200 (320 × 240 under the 4:3 stretch, rows repeat unevenly as on a CRT);
-        // the other scalings fill that room with the aspect kept.
-        int panelsWidth = pictures.Sum(p => p.Width) * scale;
-        var (left, top, w, h) = FrameScalers.Place(Scaling, vp.Width - panelsWidth, vp.Height, FrameWidth, frameH);
+        var layout = Layout(Scaling, ShrinkToFit, vp.Width, vp.Height, frameH, [.. pictures.Select(p => (p.Width, p.Height))]);
+        pictures = pictures.Take(layout.Panels.Count).ToList();
+        var (left, top, w, h) = layout.Frame;
         _dest = new Rectangle(left, top, w, h);
 
         GraphicsDevice.Clear(Color.Black);
         _batch!.Begin(samplerState: FrameScalers.Filtered(Scaling) ? SamplerState.LinearClamp : SamplerState.PointClamp);
         _batch.Draw(_texture.Texture, _dest, Color.White);
-        int x = left + w;
         for (int i = 0; i < pictures.Count; i++)
         {
             var panel = pictures[i];
@@ -226,8 +234,8 @@ public sealed class GoldBoxGame : Game, IScreenHost
                 _panelTextures[i] = new FrameTexture(GraphicsDevice, panel.Width, panel.Height);
             }
             _panelTextures[i].Upload(panel, Palette);
-            _batch.Draw(_panelTextures[i].Texture, new Rectangle(x, _dest.Y, panel.Width * scale, panel.Height * h / FrameHeight), Color.White);
-            x += panel.Width * scale;
+            var (px, py, pw, ph) = layout.Panels[i];
+            _batch.Draw(_panelTextures[i].Texture, new Rectangle(px, py, pw, ph), Color.White);
         }
         _batch.End();
         base.Draw(gameTime);
@@ -251,6 +259,78 @@ public sealed class GoldBoxGame : Game, IScreenHost
             shown++;
         }
         return (scale, shown);
+    }
+
+    /// <summary>Where the frame and the side panels shown are drawn (window pixels), the panels in list order.</summary>
+    public sealed record ScreenLayout((int X, int Y, int W, int H) Frame, IReadOnlyList<(int X, int Y, int W, int H)> Panels);
+
+    /// <summary>
+    /// The frame's and the side panels' places in a <paramref name="viewportWidth"/> × <paramref name="viewportHeight"/>
+    /// window, for the panels that give a picture (<paramref name="panels"/>: their sizes in list order).
+    /// <para>
+    /// Off (<paramref name="shrink"/> false), as built in s76: the frame keeps the scale it would get alone
+    /// (<see cref="PanelLayout"/>), the panels that fit at that scale are taken in order, the frame is placed by
+    /// <paramref name="scaling"/> in the room they leave, and each panel is drawn at that whole scale across and at the
+    /// frame's drawn height (its rows × frame height ÷ 200), to the right of the frame, side by side.
+    /// </para>
+    /// <para>
+    /// SHRINK TO FIT (docs/info-panels.md "Placement"): when the off rule already shows every panel, the same layout.
+    /// Otherwise frame and panels are scaled down together as one picture (320 + the panels' widths) × frame height:
+    /// Original at the largest whole multiple s ≥ 1 that fits (sharp pixels, frame and panels at s; when even s = 1 does
+    /// not fit, the off rule), the other scalings at the largest fractional size that fits (aspect kept, each part's
+    /// width rounded down). The group is centred.
+    /// </para>
+    /// </summary>
+    public static ScreenLayout Layout(FrameScaling scaling, bool shrink, int viewportWidth, int viewportHeight, int frameHeight,
+        IReadOnlyList<(int W, int H)> panels)
+    {
+        int[] widths = [.. panels.Select(p => p.W)];
+        var (scale, shown) = PanelLayout(viewportWidth, viewportHeight, frameHeight, widths);
+        int across = FrameWidth + widths.Sum();
+        if (shrink && shown < panels.Count)
+        {
+            if (scaling == FrameScaling.Original)
+            {
+                int s = Math.Min(viewportWidth / across, viewportHeight / frameHeight);
+                if (s >= 1)
+                {
+                    int h = frameHeight * s;
+                    int x = (viewportWidth - across * s) / 2, y = (viewportHeight - h) / 2;
+                    return Row((x, y, FrameWidth * s, h), panels, p => p.W * s);
+                }
+            }
+            else
+            {
+                // The group's largest size with its aspect kept (as FrameScalers.Place does for the frame alone).
+                long gw, gh;
+                if ((long)viewportWidth * frameHeight <= (long)viewportHeight * across)
+                    (gw, gh) = (viewportWidth, (long)viewportWidth * frameHeight / across);
+                else
+                    (gw, gh) = ((long)viewportHeight * across / frameHeight, viewportHeight);
+                int h = (int)Math.Max(1, gh);
+                int fw = (int)Math.Max(1, FrameWidth * gw / across);
+                int total = fw + panels.Sum(p => (int)(p.W * gw / across));
+                int x = (viewportWidth - total) / 2, y = (viewportHeight - h) / 2;
+                return Row((x, y, fw, h), panels, p => (int)(p.W * gw / across));
+            }
+        }
+        int panelsWidth = widths.Take(shown).Sum() * scale;
+        var frame = FrameScalers.Place(scaling, viewportWidth - panelsWidth, viewportHeight, FrameWidth, frameHeight);
+        return Row(frame, panels.Take(shown).ToList(), p => p.W * scale);
+    }
+
+    /// <summary>The panels to the right of <paramref name="frame"/>, side by side, at the frame's drawn height.</summary>
+    private static ScreenLayout Row((int X, int Y, int W, int H) frame, IReadOnlyList<(int W, int H)> panels, Func<(int W, int H), int> width)
+    {
+        var rects = new List<(int X, int Y, int W, int H)>();
+        int x = frame.X + frame.W;
+        foreach (var p in panels)
+        {
+            int w = width(p);
+            rects.Add((x, frame.Y, w, p.H * frame.H / FrameHeight));
+            x += w;
+        }
+        return new ScreenLayout(frame, rects);
     }
 
     protected override void UnloadContent()

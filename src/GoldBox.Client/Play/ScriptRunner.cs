@@ -89,6 +89,13 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     public int Selected { get; init; }
 
     /// <summary>
+    /// A horizontal menu opens on <see cref="Selected"/> even when it is 0 (the shared highlight cell is set to it):
+    /// SotSB's Level menu stores its cell before the menu (tpov_00e1:1dc8, DS:8A61 = level + 1). False: 0 keeps the
+    /// cell (PoR's menu routine 0x2CC8C opens where the last menu left it).
+    /// </summary>
+    public bool SelectedAlways { get; init; }
+
+    /// <summary>
     /// A vertical list drawn as the program's VMENU draws it (GAME.OVR 0x1C4E → 0x8C5B → list routine 0x2D669): the
     /// prompt is already in the text window (<see cref="ClientPlayer.Text"/>), the items go at column 1 from this row
     /// to row 22, the highlighted one in colour 15, the others in 10, no cursor glyph; row 24 holds only the list's

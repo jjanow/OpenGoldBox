@@ -16,9 +16,38 @@ Addresses: "OVR 0x…" is a GAME.OVR file offset; `tpov_NNNN:xxxx` is the overla
 - **Saved with the game**: the globals area is the save's bytes 1–2048 (`survey-sotsb.md` 6), so the level is the
   save's word at byte 1001. The shipped save A holds 2. A Load restores it with the rest of the area.
 - **The menu** (`tpov_00e1:1db0`, OVR 0x1BE15): a horizontal menu of the five words (DS:0452), with the current
-  level preselected (DS:8A61 = level + 1). A pick stores 0–4 by the word's first letter; Exit (or any other key) keeps
-  the old level. The level is changed only here and by the two resets above (every store of +1000 in GAME.OVR and
-  START.EXE was searched: these three).
+  level preselected (DS:8A61 = level + 1). A pick stores 0–4 by the word's first letter; Escape (or any other answer)
+  keeps the old level. The level is changed only here and by the two resets above (every store of +1000 in GAME.OVR
+  and START.EXE was searched: these three).
+
+### The Alter entry and the Level menu on screen
+
+Read s78 from the two routines and the menu routine they call (`tpov_016b:03c9`, the bottom-line menu, row 24):
+
+- **Alter** (`tpov_00e1:2054`, its only caller the camp menu at `tpov_00e1:32ad`): the line at DS:0429 has six
+  words, Order, Drop, Speed, Icon, **Level**, Exit, so Level is the last word before Exit (SotSB has no Pics). The
+  prompt is an empty string (CS:2035): no "Alter:" before the words. Hotkey L (the answer 0x4C) calls the Level
+  routine. The loop saves the menu's lit-word cell (DS:8A61) after each answer and puts it back after the entry has
+  run, so Alter comes back with the word just used lit; it runs until Exit or Escape. An extended key goes to the
+  party selection (`tpov_0100:39ae`), as in PoR's Alter.
+- **Level** (`tpov_00e1:1db0`): sets the cell to level + 1, then the same menu routine with the five words, an empty
+  prompt (CS:1DAF), the same colours as Alter (words 10, the lit one and hotkeys 15, prompt colour 13 unused) and the
+  animate flag 1. There is **no Exit word**. Answers: N, S, V, A, C (a hotkey, or Enter on the lit word) store 0–4;
+  Escape answers 0 and Space answers 0x20, both store the old level again; Left / Right (and keypad 4 / 6) move the
+  lit word with wrap-around; any other extended key goes to the party selection and keeps the level. The word goes
+  back to globals +1000 as a word.
+- **After a change** nothing is drawn: no message, no sound; the next Alter menu is drawn with Level lit.
+
+**In PoR (the DIFFICULTY option, `../qol-plan.md` lane G).** PoR's Alter line has Pics as well, so with the
+option on the line is PoR's with Level put before Exit: seven words, 37 columns. PoR's "Alter:" prompt then no longer
+fits the 40-column row, so it is left out, which is SotSB's own layout (no prompt). Level opens SotSB's menu as
+above (the Client's menu: the first letter, Enter / pad A on the lit word, a click; Escape / pad B keep the level;
+Home / End and the other extended keys pick a member and keep the level, as SotSB's party selection there), then
+Alter again with Level lit. With the option at ORIGINAL there is no Level word and Alter is PoR's. A Load of a
+save with no level (no `difficulty` section, or a word the Client does not know) keeps the current setting (user,
+s77): PoR saves have no level at all, so this is the Client's rule, not SotSB's (SotSB's load always restores the
+word with the rest of the globals). Not settled `[?]`: SotSB's Space answer (leaves the menu keeping the level) has
+no own meaning in the Client (Space is not bound to the menu there).
 
 ## 2. What the program does with it: LOADMON scales monster HP
 

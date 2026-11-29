@@ -19,6 +19,14 @@ public sealed partial class ClientSettings
     }
 
     /// <summary>
+    /// QoL, off = false (as before: a side panel with no room beside the frame at the frame's own scale is left out):
+    /// SHRINK TO FIT, the frame and the side panels (party HUD, automap) scale down together until every panel switched on
+    /// fits the window (<see cref="GoldBoxGame.Layout"/>, docs/info-panels.md "Placement"). Changed on the OPTIONS page's
+    /// DISPLAY group.
+    /// </summary>
+    public bool ShrinkToFit { get; set; }
+
+    /// <summary>
     /// QoL, off = false (the game's own font): text drawn with the Client's readable 8×8 font
     /// (<see cref="Core.Explore.ReadableFont"/>) in the same cells, under both arts. Runes and other raw glyphs keep the
     /// game's. Changed on the OPTIONS page's DISPLAY group.

@@ -14,7 +14,23 @@ public sealed partial class SettingToggle
             ["CHEAT: THE AUTOMAP SHOWS THE WHOLE", "MAP, SEEN OR NOT"]),
         AutomapFlag("AUTOMAP PANEL", () => settings.AutomapPanel, v => settings.AutomapPanel = v, saved ?? settings.Save,
             ["A WIDE WINDOW SHOWS THE AUTOMAP", "BESIDE THE GAME SCREEN"]),
+        AutomapExportFolder(settings, saved),
     ];
+
+    /// <summary>
+    /// EXPORT FOLDER: where EXPORT PNG writes (<see cref="ClientSettings.AutomapExportFolder"/>), DEFAULT or the
+    /// path shortened to the row; Confirm opens the <see cref="Screens.FolderPickerScreen"/>, which saves the choice.
+    /// </summary>
+    public static SettingToggle AutomapExportFolder(ClientSettings settings, Action? saved = null) =>
+        new("EXPORT FOLDER",
+            w => settings.AutomapExportFolder is { Length: > 0 } f ? FolderBrowser.Shorten(f, w) : "DEFAULT",
+            (font, host) => new Screens.FolderPickerScreen(font, host, settings.AutomapExportFolder is { Length: > 0 } f
+                ? f : Play.AutomapSession.DefaultExportFolder, chosen =>
+            {
+                settings.AutomapExportFolder = chosen;
+                (saved ?? settings.Save)();
+            }),
+            ["WHERE EXPORT PNG WRITES THE MAPS;", "CONFIRM OPENS THE FOLDER PICKER"]);
 
     private static SettingToggle AutomapFlag(string label, Func<bool> get, Action<bool> set, Action saved, IReadOnlyList<string> help) =>
         new(label, ["OFF", "ON"], () => get() ? 1 : 0, i =>

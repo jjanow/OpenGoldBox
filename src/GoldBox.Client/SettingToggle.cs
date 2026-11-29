@@ -29,6 +29,27 @@ public sealed partial class SettingToggle
         Help = help ?? [];
     }
 
+    /// <summary>
+    /// A row that opens a screen instead of stepping a value (the automap's EXPORT FOLDER): <paramref name="shown"/>
+    /// gives the value for the cells left after the label, <paramref name="opens"/> makes the screen Confirm, Right
+    /// or a click open on the OPTIONS page.
+    /// </summary>
+    public SettingToggle(string label, Func<int, string> shown, Func<GoldBox.Core.Explore.TextFont, Screens.IScreenHost, Screens.IScreen> opens,
+        IReadOnlyList<string>? help = null)
+        : this(label, [""], () => 0, _ => { }, help)
+    {
+        _shown = shown;
+        Opens = opens;
+    }
+
+    private readonly Func<int, string>? _shown;
+
+    /// <summary>The cells a row may take on the OPTIONS page (columns 3–37).</summary>
+    public const int RowWidth = 35;
+
+    /// <summary>The screen this row opens, or null for a row with values.</summary>
+    public Func<GoldBox.Core.Explore.TextFont, Screens.IScreenHost, Screens.IScreen>? Opens { get; }
+
     public string Label { get; }
 
     /// <summary>The value's index (0 or 1 for an on/off setting).</summary>
@@ -41,7 +62,7 @@ public sealed partial class SettingToggle
     public IReadOnlyList<string> Help { get; }
 
     /// <summary>The row as the screen shows it, e.g. <c>AFTER DEFEAT: QUIT</c>.</summary>
-    public string Row => $"{Label}: {_words[Index]}";
+    public string Row => _shown is { } shown ? $"{Label}: {shown(Math.Max(4, RowWidth - Label.Length - 2))}" : $"{Label}: {_words[Index]}";
 
     /// <summary>The next value (the last wraps to the first); with two values, a flip.</summary>
     public void Flip() => Step(true);

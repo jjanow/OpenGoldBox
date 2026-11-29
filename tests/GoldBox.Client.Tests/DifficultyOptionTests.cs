@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using GoldBox.Client.Input;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
@@ -73,7 +74,7 @@ public class DifficultyOptionTests
     }
 
     [Fact]
-    public void The_level_travels_in_the_save_section_and_an_old_save_means_original()
+    public void The_level_travels_in_the_save_section_and_an_old_save_keeps_the_setting()
     {
         var s = new ClientSettings { DifficultyChoice = DifficultyLevel.Adept };
         int saves = 0;
@@ -92,11 +93,25 @@ public class DifficultyOptionTests
         Assert.Equal(DifficultyLevel.Adept, s.DifficultyChoice);
         Assert.Equal(1, saves);
 
-        // Off writes no section; a save without one (older, or converted from an original file) loads as off.
+        // Off writes no section; a save without one (older, or converted from an original file) keeps the setting.
         s.DifficultyChoice = null;
         Assert.Null(qol.Attach(empty).Qol);
         s.DifficultyChoice = DifficultyLevel.Champion;
         qol.Restore(empty);
+        Assert.Equal(DifficultyLevel.Champion, s.DifficultyChoice);
+        Assert.Equal(1, saves);
+        s.DifficultyChoice = null;
+        qol.Restore(empty);
+        Assert.Null(s.DifficultyChoice);
+
+        // An unknown word keeps it too; "original" sets the option off.
+        s.DifficultyChoice = DifficultyLevel.Squire;
+        s.ReadDifficulty(new JsonObject { ["level"] = "legend" }, () => saves++);
+        s.ReadDifficulty(new JsonObject { ["level"] = 3 }, () => saves++);
+        s.ReadDifficulty(new JsonObject(), () => saves++);
+        Assert.Equal(DifficultyLevel.Squire, s.DifficultyChoice);
+        Assert.Equal(1, saves);
+        s.ReadDifficulty(new JsonObject { ["level"] = "original" }, () => saves++);
         Assert.Null(s.DifficultyChoice);
         Assert.Equal(2, saves);
     }

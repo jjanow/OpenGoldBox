@@ -9,6 +9,8 @@ namespace GoldBox.Client.Screens;
 /// a row (group headings are skipped), Confirm or a click step to the next value, left / right step back and on; the
 /// selected row's help shows on rows 22–23. The mouse pages with the MORE line; Cancel, Controls or a right click go
 /// back. Each value change applies and is saved by the toggle itself. Off (the first value) is always the original.
+/// A row that opens a screen (<see cref="SettingToggle.Opens"/>, the automap's EXPORT FOLDER) opens it on Confirm,
+/// Right or a click; its value is read again when the screen closes.
 /// </summary>
 public sealed class OptionsScreen(TextFont font, IScreenHost host, IReadOnlyList<OptionGroup> groups) : IScreen
 {
@@ -95,7 +97,13 @@ public sealed class OptionsScreen(TextFont font, IScreenHost host, IReadOnlyList
             Move(false);
         if (input.Pressed(GameAction.MenuDown))
             Move(true);
-        if (Selected is { } t && (input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.MenuLeft)
+        if (Selected is { Opens: { } open } && (input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.MenuRight)))
+        {
+            _note = "";
+            host.Push(open(font, host));
+            return;
+        }
+        if (Selected is { Opens: null } t && (input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.MenuLeft)
                                   || input.Pressed(GameAction.MenuRight)))
         {
             t.Step(!input.Pressed(GameAction.MenuLeft));

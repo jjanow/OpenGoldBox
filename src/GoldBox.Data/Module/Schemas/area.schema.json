@@ -12,6 +12,15 @@
         "null"
       ]
     },
+    "mapNames": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "views": {
       "type": "array",
       "items": {
@@ -55,6 +64,12 @@
       "properties": {
         "column": {
           "type": "integer"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

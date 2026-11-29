@@ -162,7 +162,9 @@ else
         };
         JournalSetup(player, () => game, settings.Journal);
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
-        AmigaView.LearnMenuLines(player.Resources.MenuLines);
+        // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
+        // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
+        AmigaView.LearnMenuLines(player.Resources.MenuLines.Append(CampCare.LevelMenu).Append(CampCare.LevelWord));
         AmigaView.CallPens = content.AmigaCallPens() ?? new Dictionary<string, int>();
         AmigaView.Strings = content.AmigaStrings() ?? new Dictionary<string, string>();
         var endArt = clientArt;
@@ -187,7 +189,7 @@ else
         player.Saves = new SaveBook(settings, ClientSettings.SavesFolder)
         {
             OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder),
-            ModuleAreaName = content is GoldBox.Data.Module.Por.PorModule pm ? id => pm.AreaDocument(id)?.Name : null,
+            ModuleArea = content is GoldBox.Data.Module.Por.PorModule pm ? pm.AreaDocument : null,
         };
         player.Saves.Register(player.Qol);
         player.Autosaves = new Autosave(settings);
@@ -444,6 +446,7 @@ IReadOnlyList<OptionGroup> optionGroups =
     new OptionGroup("GENERAL", toggles),
     new OptionGroup("DISPLAY", [
         SettingToggle.Scaling(settings, v => { if (windowRef is not null) windowRef.Scaling = v; }),
+        SettingToggle.ShrinkToFit(settings, v => { if (windowRef is not null) windowRef.ShrinkToFit = v; }),
         SettingToggle.Font(settings, v => ReadableFontFor(menuContent?.Font, v))]),
     new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, v => { if (player is not null) player.Journal.Recording = v; })]),
     new OptionGroup("CAMP", [SettingToggle.Fix(settings), SettingToggle.SpellSets(settings), SettingToggle.RestRememorise(settings)]),
@@ -573,6 +576,9 @@ ExploreScreen ExploreFor(PorGame g, char letter, IScreenHost host) => new(g, pla
     Automap = () => settings.Automap && automap is not null ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => settings.Automap && automap is not null,
     Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
+    // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.
+    DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, g.Art.Font, host) : null,
+    DebugMonitorOn = () => debug.On,
     OptionGroups = optionGroups,
     Sound = soundSetting,
     PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack)) : null,
@@ -629,6 +635,7 @@ using var window = new GoldBoxGame(
     Problem = problem,
     Stretch43 = settings.Stretch43,
     Scaling = settings.ScalingChoice,
+    ShrinkToFit = settings.ShrinkToFit,
     Palette = palette,
     RoomForPanelsAtStart = settings.PartyHud,
 };

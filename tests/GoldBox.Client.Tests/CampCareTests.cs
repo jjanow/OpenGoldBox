@@ -169,4 +169,66 @@ public class CampCareTests
         FightSpells.RemoveSpell(sean, 3, keep: false);
         Assert.Equal(0, sean[CampSpells.Memorised]);
     }
+
+    private static CampCareOptions Levelled(DifficultyLevel? level, List<DifficultyLevel> set) =>
+        new() { Level = () => level, SetLevel = set.Add };
+
+    [Fact]
+    public void Difficulty_original_leaves_alter_as_por_has_it()
+    {
+        var set = new List<DifficultyLevel>();
+        var s = new Script(5); // Exit
+        var c = Camp(s, Levelled(null, set), Member("A"));
+        CampScreens.Alter(c);
+        var menu = Assert.IsType<ChoiceRequest>(Assert.Single(s.Asked));
+        Assert.Equal(["ORDER", "DROP", "SPEED", "ICON", "PICS", "EXIT"], menu.Items);
+        Assert.Equal("ALTER:", menu.MenuPrompt);
+        Assert.Equal("ODSIPE", menu.Hotkeys);
+        Assert.Equal(0, menu.Selected);
+        Assert.Empty(set);
+    }
+
+    [Fact]
+    public void Difficulty_on_adds_level_before_exit_and_its_menu_sets_the_level()
+    {
+        var set = new List<DifficultyLevel>();
+        // Level, then CHAMPION; Level again, then Cancel (the sub-menu's cancel answer); then Exit.
+        var s = new Script(5, 4, 5, 5, 6);
+        var c = Camp(s, Levelled(DifficultyLevel.Squire, set), Member("A"));
+        CampScreens.Alter(c);
+        Assert.Equal(5, s.Asked.Count);
+        var alter = Assert.IsType<ChoiceRequest>(s.Asked[0]);
+        Assert.Equal(["ORDER", "DROP", "SPEED", "ICON", "PICS", "LEVEL", "EXIT"], alter.Items);
+        Assert.Equal("ODSIPLE", alter.Hotkeys);
+        Assert.Null(alter.MenuPrompt); // 37 columns: no room for "Alter:" (SotSB's Alter has no prompt)
+        Assert.True(alter.PartySelect);
+        var level = Assert.IsType<ChoiceRequest>(s.Asked[1]);
+        Assert.Equal(["NOVICE", "SQUIRE", "VETERAN", "ADEPT", "CHAMPION"], level.Items);
+        Assert.Equal("NSVAC", level.Hotkeys);
+        Assert.Null(level.MenuPrompt);
+        Assert.Equal(1, level.Selected);        // the current level lit (SQUIRE)
+        Assert.True(level.SelectedAlways);
+        Assert.Equal(5, level.CancelIndex);     // Cancel answers past the words: the level is kept
+        Assert.True(level.PartySelect);         // Home / End: the party selection, the level kept
+        Assert.Equal(5, ((ChoiceRequest)s.Asked[2]).Selected); // back to Alter with LEVEL lit
+        Assert.Equal(5, ((ChoiceRequest)s.Asked[4]).Selected); // after a cancelled pick as well
+        Assert.Equal([DifficultyLevel.Champion], set); // the cancelled second pick changed nothing
+
+        // End in the level menu: the next member, the level kept, back to Alter.
+        var s2 = new Script(5, ChoiceRequest.NextMember, 6);
+        var c2 = Camp(s2, Levelled(DifficultyLevel.Squire, set), Member("A"), Member("B"));
+        CampScreens.Alter(c2);
+        Assert.Equal(1, c2.Party.CurrentIndex);
+        Assert.Single(set);
+    }
+
+    [Fact]
+    public void Alter_level_reads_the_difficulty_setting()
+    {
+        var settings = new ClientSettings { DifficultyChoice = DifficultyLevel.Adept };
+        var o = CampCare.Options(settings, new GoldBox.Data.Module.QolSaveSections());
+        Assert.Equal(DifficultyLevel.Adept, o.Level());
+        settings.DifficultyChoice = null;
+        Assert.Null(o.Level());
+    }
 }

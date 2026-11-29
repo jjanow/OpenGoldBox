@@ -177,7 +177,10 @@ public sealed class AutomapSession
     // ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>The export folder: the setting, else <c>automap/</c> in the saves folder.</summary>
-    public string ExportFolder => _settings.AutomapExportFolder is { Length: > 0 } f ? f : Path.Combine(ClientSettings.SavesFolder, "automap");
+    public string ExportFolder => _settings.AutomapExportFolder is { Length: > 0 } f ? f : DefaultExportFolder;
+
+    /// <summary>The default export folder: <c>automap/</c> in the saves folder (<see cref="ClientSettings.SavesFolder"/>).</summary>
+    public static string DefaultExportFolder => Path.Combine(ClientSettings.SavesFolder, "automap");
 
     /// <summary>
     /// The export's picture: the map (cells of 12 pixels, the party's arrow when it is the party's map, the overlay)

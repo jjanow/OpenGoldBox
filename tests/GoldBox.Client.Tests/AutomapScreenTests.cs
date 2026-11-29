@@ -50,12 +50,13 @@ public class AutomapScreenTests : IDisposable
     }
 
     [Fact]
-    public void The_options_group_has_four_rows_all_off_by_default()
+    public void The_options_group_has_four_rows_all_off_by_default_and_the_export_folder()
     {
         var settings = new ClientSettings();
         int saves = 0;
         var rows = SettingToggle.AutomapGroup(settings, () => saves++);
-        Assert.Equal(["AUTOMAP: OFF", "MAP EVERYWHERE: OFF", "REVEAL MAP: OFF", "AUTOMAP PANEL: OFF"], rows.Select(r => r.Row));
+        Assert.Equal(["AUTOMAP: OFF", "MAP EVERYWHERE: OFF", "REVEAL MAP: OFF", "AUTOMAP PANEL: OFF", "EXPORT FOLDER: DEFAULT"],
+            rows.Select(r => r.Row));
         rows[0].Flip();
         rows[2].Flip();
         Assert.True(settings.Automap && settings.AutomapReveal && !settings.AutomapEverywhere && !settings.AutomapPanel);

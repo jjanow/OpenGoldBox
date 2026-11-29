@@ -176,7 +176,35 @@ public sealed class ExploreScreen : IScreen
     /// <summary>QoL JOURNAL: the journal screen (null while the option is off), opened by <see cref="GameAction.Journal"/>
     /// on the command line and from the controls screen's JOURNAL row; null: no journal.</summary>
     public Func<IScreen?>? Journal { get; init; }
+    /// <summary>The ECL monitor for the quick menu (docs/debug-tools.md), built only when chosen (it takes the debug
+    /// session's notice); null: no entry.</summary>
+    public Func<IScreen?>? DebugMonitor { get; init; }
+    /// <summary>DEBUG TOOLS is on: the quick menu lists <see cref="DebugMonitor"/>.</summary>
+    public Func<bool>? DebugMonitorOn { get; init; }
     public Audio.SoundSetting? Sound { get; init; }
+
+    /// <summary>
+    /// The command line waits for a command: the automap's and the journal's keys act now (the same test for their keys
+    /// and the quick menu's entries). The fight, a request the logic waits on, or this screen left: not.
+    /// </summary>
+    private bool AtCommandPrompt => !_combat.Active && !_left && _runner.Pending is null;
+
+    /// <summary>
+    /// The quick menu's entries as this screen stands (user s77 decision 4, docs/qol-plan.md "Quick menu"): each opens
+    /// what its own key would open now, else is greyed out; the ECL monitor is listed only with DEBUG TOOLS on.
+    /// </summary>
+    public IReadOnlyList<QuickMenuEntry> QuickMenuEntries()
+    {
+        var list = new List<QuickMenuEntry>
+        {
+            new("PARTY PAGE", GameAction.PartyInfo, Info is { CanOpenParty: true } info ? info.PartyPage : null),
+            new("AUTOMAP", GameAction.Automap, AtCommandPrompt && AutomapOn?.Invoke() == true ? Automap : null),
+            new("JOURNAL", GameAction.Journal, AtCommandPrompt && Journal?.Invoke() is not null ? Journal : null),
+        };
+        if (DebugMonitor is not null && DebugMonitorOn?.Invoke() == true)
+            list.Add(new("DEBUG MONITOR", GameAction.DebugMonitor, DebugMonitor));
+        return list;
+    }
 
     /// <summary>This screen handed over to another game or the menu.</summary>
     private bool _left;
@@ -700,6 +728,12 @@ public sealed class ExploreScreen : IScreen
     public void Update(ActionInput input)
     {
         _keys = input;
+        // The pad's Controls button held: the quick menu, when something in it opens here (else the release stays a tap).
+        if (input.ControlsHeld && QuickMenuEntries() is var quick && QuickMenuScreen.Any(quick) && input.TakeControlsHold())
+        {
+            _host.Push(new QuickMenuScreen(_game.Art.Font, _host, quick));
+            return;
+        }
         if (input.Pressed(GameAction.Controls) && !(_runner.Pending is ChoiceRequest pc && ShiftedMenuKey(pc, input) is not null))
         {
             _host.Push(new ControlsScreen(_game.Art.Font, _host, _art, _player.ProgramWordSetting, Sound)
@@ -773,12 +807,12 @@ public sealed class ExploreScreen : IScreen
             return;
         }
 
-        if (input.Pressed(GameAction.Automap) && Automap?.Invoke() is { } automap)
+        if (input.Pressed(GameAction.Automap) && AtCommandPrompt && Automap?.Invoke() is { } automap)
         {
             _host.Push(automap); // QoL automap (lane B): off, the key does nothing, as the original's command line
             return;
         }
-        if (input.Pressed(GameAction.Journal) && Journal?.Invoke() is { } journal)
+        if (input.Pressed(GameAction.Journal) && AtCommandPrompt && Journal?.Invoke() is { } journal)
         {
             _host.Push(journal);
             return;
@@ -923,7 +957,7 @@ public sealed class ExploreScreen : IScreen
         switch (request)
         {
             case ChoiceRequest { Vertical: false } h:
-                if (h.Selected != 0)
+                if (h.Selected != 0 || h.SelectedAlways)
                     _highlight.Index = h.Selected;
                 _selected = _highlight.Start(h.Items.Count);
                 break;

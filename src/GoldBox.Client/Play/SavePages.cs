@@ -18,7 +18,7 @@ public static class SavePages
     private static List<ListLine> Header(string title) =>
     [
         new(title, 15, 1),
-        new($"   {"AREA",-SaveAreaNames.Width} GAME TIME", 11, 1),
+        new($"   {"AREA",-SaveBook.AreaWidth} GAME TIME", 11, 1),
     ];
 
     /// <summary>

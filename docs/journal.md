@@ -74,4 +74,5 @@ Controls or a right click go back.
 - Keyboard F2, pad right stick down (`GameAction.Journal`). The command line reads neither: F1 is Controls, the right
   stick's directions are the fight's diagonals, J is the hall's J. Rebindable on the controls screen.
 - Mouse: the controls screen's OPEN JOURNAL row.
+- Pad: also the JOURNAL entry of the quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where F2 would open it.
 - Only on the command line (3D view or overland) with no question pending, and only with the option on.

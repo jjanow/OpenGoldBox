@@ -36,10 +36,14 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
   BACKUPS on, `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
 - **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
   count; the program shows no date).
-- **Area names:** the module's area name when it has one (`areas/<script>.json` `name`, keyed by the save's $49F2).
-  The PoR importer writes none (the game files hold none), so for PoR the Client names the map in $49C5 from a
-  short table (`Play/SaveAreaNames.cs`, after geo-format.md "Maps and areas", Lee's chapter 6; not game text). On the
-  overland (location type 2–4; $49C5 is stale there) WEST / CENTRAL / EAST WILDERNESS. Unknown: `AREA n`.
+- **Area names:** from the module only (since s78): the area of the save's script ($49F2), `areas/<script>.json`
+  (`module-format.md` §6). On the overland (location type 2–4; $49C5 is stale there) its `overland.name`, else its
+  `mapNames` entry for the save's map ($49C5); then its `name`; else `AREA n` (n = $49F2; also for a module without
+  names, on the overland too). Upper case, cut to 19 characters. The PoR importer writes the names (our own short
+  ones, not game text: each map's after geo-format.md "Maps and areas", WEST / CENTRAL / EAST WILDERNESS for the
+  overland of 25–27), so a fresh import names every place as the Client's own table did before s78; one change:
+  script 19 (the silver dragon lair, no map of its own) is SILVER DRAGON LAIR, where the table named the stale map.
+  The names changed the module's content hash: a save made on an older import loads with the content mismatch note.
 
 ## Slots K–Z (MORE SLOTS)
 
@@ -114,7 +118,7 @@ What it writes, against a camp Save:
 
 `ClientSettings.Saves.cs`, `SettingToggle.Saves.cs`, `Play/SaveBook.cs` (files, list, backups, qol section),
 `Play/SavePages.cs` (pages), `Play/Autosave.cs`, `Play/ClientPlayer.Saves.cs` (save anywhere, snapshot),
-`Play/SaveAreaNames.cs`, `Play/SaveCommand.cs` (the SAVE word). Hook points: `ClientPlayer.SaveGame` /
+`Play/SaveCommand.cs` (the SAVE word); the area names: `SaveBook.AreaName`, written by the importer (`GoldBox.Data/Module/Por/PorAreaNames.cs`). Hook points: `ClientPlayer.SaveGame` /
 `SaveAtPartyMenu` (build letter, write through `SaveBook`), `ClientPlayer.Fight` (`FightStarting`),
 `CampScreens.Save`, `PartyMenuFlow.PickSlot` / `SaveMenu`, `ExploreScreen` (prompt hook, F5 / right stick up, the SAVE word, the controls screen's SAVE GAME row),
 `GameAction.SaveAnywhere`, `AreaLoop.PreviousScriptAtRead`, `Program.cs`. Tests: `SavesQolTests`.

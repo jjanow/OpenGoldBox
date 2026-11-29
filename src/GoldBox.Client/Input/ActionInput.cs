@@ -25,6 +25,7 @@ public sealed class ActionInput(InputBindings bindings)
     private KeyboardState _prevKeys;
     private GamePadState _prevPad;
     private MouseState _prevMouse;
+    private bool _mouseSeen; // a first frame's wheel value is no turn
     private readonly HashSet<GameAction> _pressed = [];
     private readonly Dictionary<GameAction, TimeSpan> _heldSince = [];
     private readonly Dictionary<GameAction, TimeSpan> _nextRepeat = [];
@@ -92,6 +93,12 @@ public sealed class ActionInput(InputBindings bindings)
     /// <summary>A middle click on the frame this frame (read only by the debug tools).</summary>
     public bool MiddleClicked { get; private set; }
 
+    /// <summary>
+    /// The mouse wheel's notches this frame while the pointer is on the frame: positive away from the player (up),
+    /// negative towards (down); 0 without a turn. Only lists that scroll read it (the folder picker).
+    /// </summary>
+    public int WheelSteps { get; private set; }
+
     /// <summary>This frame's clicks, in frame pixels.</summary>
     public IReadOnlyList<ScreenClick> Clicks => _clicks;
 
@@ -109,6 +116,22 @@ public sealed class ActionInput(InputBindings bindings)
     public bool NewShiftHeld => _newShiftHeld;
 
     public bool Pressed(GameAction a) => _pressed.Contains(a);
+
+    /// <summary>
+    /// The pad buttons of <see cref="GameAction.Controls"/> (Back by default) tell a tap from a hold (user s77 decision
+    /// 4, <see cref="TapHold"/>): nothing on the press; let go, <see cref="GameAction.Controls"/> is pressed (and the
+    /// button is <see cref="NewInput"/>) on that frame; held <see cref="TapHold.Delay"/>, <see cref="ControlsHeld"/>
+    /// until a screen takes it (<see cref="TakeControlsHold"/>: the explore screen's quick menu), and a hold no screen
+    /// takes is a tap when let go. The keyboard's F1 still acts on the press.
+    /// </summary>
+    private readonly TapHold _controlsPad = new();
+    private string? _controlsButton;
+
+    /// <summary>A pad button of <see cref="GameAction.Controls"/> has been held <see cref="TapHold.Delay"/> and no screen took it.</summary>
+    public bool ControlsHeld => _controlsPad.LongPress;
+
+    /// <summary>Takes the held Controls button (true once); its release then does nothing.</summary>
+    public bool TakeControlsHold() => _controlsPad.Take();
 
     /// <summary>The action's key or button is down this frame (pressed now or earlier and still held).</summary>
     public bool Held(GameAction a) => _heldSince.ContainsKey(a);
@@ -128,6 +151,7 @@ public sealed class ActionInput(InputBindings bindings)
         _clicks.Clear();
         _newInput = null;
         _injected = false;
+        WheelSteps = 0;
 
         foreach (var k in keys.GetPressedKeys())
             if (_prevKeys.IsKeyUp(k) && !IsModifier(k))
@@ -139,13 +163,25 @@ public sealed class ActionInput(InputBindings bindings)
             }
         _newShifted = _newInput is (InputDevice.Keyboard, _) && ShiftDown(keys) != keys.CapsLock;
         _newShiftHeld = _newInput is (InputDevice.Keyboard, _) && ShiftDown(keys);
+        var controlsButtons = Bindings.Buttons(GameAction.Controls);
+        string? controlsDown = null;
         if (pad.IsConnected)
             foreach (var b in AllButtons)
+            {
+                bool isControls = controlsButtons.Contains(b.ToString());
+                if (isControls && pad.IsButtonDown(b))
+                    controlsDown ??= b.ToString();
                 if (pad.IsButtonDown(b) && !_prevPad.IsButtonDown(b))
                 {
                     LastDevice = InputDevice.Gamepad;
-                    _newInput ??= (InputDevice.Gamepad, b.ToString());
+                    // A Controls button is new input only when let go as a tap (below).
+                    if (!isControls)
+                        _newInput ??= (InputDevice.Gamepad, b.ToString());
                 }
+            }
+        if (controlsDown is not null && !_controlsPad.Down)
+            _controlsButton = controlsDown;
+        bool controlsTap = _controlsPad.Update(controlsDown is not null, now);
 
         MousePosition = toFrame(mouse.Position);
         if (mouse.Position != _prevMouse.Position && MousePosition is not null)
@@ -157,13 +193,23 @@ public sealed class ActionInput(InputBindings bindings)
             if (mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released)
                 _clicks.Add(new ScreenClick(mp.X, mp.Y, true));
         }
+        // One notch is 120 (a smaller turn of a smooth wheel still counts as one step).
+        int wheel = mouse.ScrollWheelValue - _prevMouse.ScrollWheelValue;
+        if (wheel != 0 && MousePosition is not null && _mouseSeen)
+        {
+            WheelSteps = wheel / 120 is var n and not 0 ? n : Math.Sign(wheel);
+            LastDevice = InputDevice.Mouse;
+        }
+        _mouseSeen = true;
         // The middle button is no game gesture: only the debug tools read it (docs/debug-tools.md, the ECL monitor).
         MiddleClicked = MousePosition is not null && mouse.MiddleButton == ButtonState.Pressed
             && _prevMouse.MiddleButton == ButtonState.Released;
 
         foreach (var a in Enum.GetValues<GameAction>())
         {
-            bool down = IsDown(a, keys, pad), was = IsDown(a, _prevKeys, _prevPad);
+            // Controls' pad buttons go through the tap / hold rule (above), not the press edge.
+            bool padToo = a != GameAction.Controls;
+            bool down = IsDown(a, keys, pad, padToo), was = IsDown(a, _prevKeys, _prevPad, padToo);
             if (down && !was)
             {
                 _pressed.Add(a);
@@ -180,6 +226,12 @@ public sealed class ActionInput(InputBindings bindings)
                 _heldSince.Remove(a);
                 _nextRepeat.Remove(a);
             }
+        }
+        if (controlsTap)
+        {
+            _pressed.Add(GameAction.Controls);
+            if (_controlsButton is { } name)
+                _newInput ??= (InputDevice.Gamepad, name);
         }
 
         _prevKeys = keys;
@@ -221,12 +273,12 @@ public sealed class ActionInput(InputBindings bindings)
             && (CtrlDown(keys) == ctrl || k is Keys.LeftControl or Keys.RightControl);
     }
 
-    private bool IsDown(GameAction a, KeyboardState keys, GamePadState pad)
+    private bool IsDown(GameAction a, KeyboardState keys, GamePadState pad, bool padToo = true)
     {
         foreach (var name in KeysOf(a))
             if (KeyDown(keys, name))
                 return true;
-        if (pad.IsConnected)
+        if (padToo && pad.IsConnected)
             foreach (var name in Bindings.Buttons(a))
                 if (Enum.TryParse<Buttons>(name, out var b) && pad.IsButtonDown(b))
                     return true;
@@ -239,6 +291,7 @@ public sealed class ActionInput(InputBindings bindings)
         _pressed.Clear();
         _clicks.Clear();
         MiddleClicked = false;
+        WheelSteps = 0;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

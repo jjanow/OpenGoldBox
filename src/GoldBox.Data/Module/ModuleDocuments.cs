@@ -211,7 +211,10 @@ public sealed record ItemTypesDocument
 public sealed record AreaDocument
 {
     public int Id { get; init; }
+    /// <summary>The area's name (the save list's area column), or null.</summary>
     public string? Name { get; init; }
+    /// <summary>Names of maps the area shows under another name than <see cref="Name"/>, by map id, or null.</summary>
+    public Dictionary<int, string>? MapNames { get; init; }
     /// <summary>Views the area's script switches between: <c>3d</c>, <c>overland-tiles</c>, <c>overland-picture</c>; empty = none.</summary>
     public List<string> Views { get; init; } = [];
     public KeyRef? Script { get; init; }
@@ -232,6 +235,8 @@ public sealed record AreaOverland
 {
     /// <summary>The table column of the area's x = 0 (PoR: DS:3C76[view mode], 0 / 13 / 26 for scripts 25 / 26 / 27).</summary>
     public int Column { get; init; }
+    /// <summary>The name of the place while the area shows the overland (PoR: the wilderness of view mode 2–4), or null.</summary>
+    public string? Name { get; init; }
 }
 
 /// <summary>One frame of a picture (§10): the PNG holds its items stacked top to bottom.</summary>

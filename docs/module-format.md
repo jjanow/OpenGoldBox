@@ -245,7 +245,14 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   script with no view of its own (PoR 19, the silver dragon lair). A list, not one value (changed in s15): PoR's
   wilderness scripts 25–27 are both 3D lairs and the overland (`$49E6`), and 8 and 11 load map 0 (the draft listed
   them as map-less).
-- `name` is optional. Area names are not in the PoR files, so the importer writes none.
+- `name`, `mapNames` and `overland.name` are optional: what the save list calls the place (`saves-qol.md` "Area
+  names"; at most 19 characters there). `name` is the area's own name; `mapNames` (map id → name) names the maps it
+  shows under another name (PoR 24: 31 WEALTHY AREA, 14, 26); `overland.name` names the place while the area shows
+  the overland. The PoR files hold no area names, so since s78 (importer 0.7.45) the importer writes our own short
+  names (`PorAreaNames`, after `geo-format.md` "Maps and areas", Lee's chapter 6; not game text): each map by its GEO
+  block, an area by the map of the same id (8 and 11: map 0, NEW PHLAN; 19: SILVER DRAGON LAIR), `mapNames` for every
+  map in `maps` named otherwise, and WEST / CENTRAL / EAST WILDERNESS as `overland.name` of 25–27. The names are in
+  `areas/`, so they count in the content hash (§15).
 - `script` xor `events` (section 9). A FRUA area has `events` and exactly one map. `maps` lists the maps the script is
   known to load. It is for tools and checks only; the script decides at run time. The PoR importer takes the immediate
   map operands of LOADFILES on code reachable from the vectors that name a GEO block on the script's own disk. For a
@@ -670,7 +677,7 @@ module; `a.json` … `j.json` in the Client's save folder).
 
 | Original | Module |
 |---|---|
-| `ECL<d>.DAX` block n | `scripts/0/<n>.ecl` (+ `.json`: prefix 0x1388, disk d) and `areas/<n>.json` |
+| `ECL<d>.DAX` block n | `scripts/0/<n>.ecl` (+ `.json`: prefix 0x1388, disk d) and `areas/<n>.json` (with our own area names, §6) |
 | `GEO<d>.DAX` block n | `maps/0/<n>.json` (16 × 16, `wrap`, 9 layers, header word) |
 | `WALLDEF<d>.DAX` block n | `art/dos/walldef/<d>/<n>.json` (raw record) |
 | `8X8D<d>.DAX` block n | `art/dos/8x8d/<d>/<n>.png` + `.json` (block 201 of disk 1, the font: raw) |
@@ -679,7 +686,7 @@ module; `a.json` … `j.json` in the Client's save folder).
 | `ITEMS` | `records/itemTypes.json` |
 | every other DAX (`PIC`, `CPIC`, `HEAD`, `BODY`, `CHEAD`, `CBODY`, `SPRIT`, `COMSPR`, `DUNGCOM`, `WILDCOM`, `RANDCOM`, `BACPAC`, `SQRPACI`, `TITLE`, `ICON`, `FINAL5`) | `art/dos/<container>/<bank>/<id>.json` + `.png` |
 | Amiga `*.dax` (art files) | `art/amiga/<container>/0/<id>.json` + `.png`, palette from Amiga `program` (`--amiga`, §10) |
-| START.EXE / GAME.OVR tables | `rules/program.json`, the decoded `rules/*.json` (§12), `rules/overland.json` (+ `overland.column` in areas 25–27), `text/en.json` |
+| START.EXE / GAME.OVR tables | `rules/program.json`, the decoded `rules/*.json` (§12), `rules/overland.json` (+ `overland.column` and `overland.name` in areas 25–27), `text/en.json` |
 | `SAVGAM?.DAT` + `CHRDAT*` | `saves/<slot>.json` (engine saves, §15; the original files are not copied since 0.7.8) |
 
 `ITEM<d>` and `MON<d>ITM` both use block ids per disk. **They collide** (checked by the importer on v1.3, s15): 11 ids

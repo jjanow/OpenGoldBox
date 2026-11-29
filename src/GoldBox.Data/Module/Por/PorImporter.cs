@@ -48,7 +48,7 @@ public sealed class PorImportReport
 /// </summary>
 public static class PorImporter
 {
-    public const string ImporterName = "GoldBox.Importer 0.7.44"; // 0.7.44 (s69): the Amiga Items page box pen
+    public const string ImporterName = "GoldBox.Importer 0.7.45"; // 0.7.45 (s78): area names
 
     /// <summary>VM $6E12 (DS:5376): the disk LOADFILES reads GEO&lt;d&gt; from.</summary>
     private const ushort DiskCell = 0x6E12;
@@ -390,7 +390,7 @@ public static class PorImporter
         {
             views.Add("overland-tiles");
             if (program is { OverlandOffsets: { } at } && PorOverland.Column(program.Ds, at, id) is { } column)
-                overland = new AreaOverland { Column = column };
+                overland = new AreaOverland { Column = column, Name = PorAreaNames.Wilderness.GetValueOrDefault(id) };
         }
         var notes = new List<string>();
         if (unresolved.Count > 0)
@@ -399,9 +399,12 @@ public static class PorImporter
                       "): maps may miss what it loads [?]");
         else if (computed)
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
+        var name = PorAreaNames.Area(id, maps);
         return new AreaDocument
         {
             Id = id,
+            Name = name,
+            MapNames = PorAreaNames.MapsOf(name, maps),
             Views = views,
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,

@@ -11,6 +11,8 @@ screens only, every key and click as before.
 | COMBAT INFO | OFF / ON | OFF | `CombatInfo` |
 | PARTY HUD | OFF / ON | OFF | `PartyHud` |
 
+The DISPLAY group's SHRINK TO FIT (`ShrinkToFit`, "Placement" below) decides what happens when the panels don't fit.
+
 Code: `src/GoldBox.Client/ClientSettings.Info.cs`, `SettingToggle.Info.cs`, `Screens/CombatInfoScreen.cs`,
 `Screens/PartyHud.cs` (strip, page), `Screens/InfoPanels.cs` (the explore screen's hook),
 `Play/CreatureFacts.cs` (what is read, effect labels, next level). Tests: `tests/GoldBox.Client.Tests/InfoPanelsTests.cs`.
@@ -20,7 +22,7 @@ Code: `src/GoldBox.Client/ClientSettings.Info.cs`, `SettingToggle.Info.cs`, `Scr
 | Action | Keyboard | Pad | Mouse |
 |---|---|---|---|
 | `CombatInfo` (in a fight) | Tab | Y | left click on the status panel's name row (row 1, columns 23–38) |
-| `PartyInfo` (outside a fight) | Tab | Guide | right click on the party list (columns 17–39, rows 4–11) on the command line |
+| `PartyInfo` (outside a fight) | Tab | Guide (or hold Back: the quick menu's PARTY PAGE) | right click on the party list (columns 17–39, rows 4–11) on the command line |
 
 - Tab is no hotkey of any PoR menu; pad Y is the area map's button, which no fight screen reads; every other pad button
   is taken on the explore screen, so the party page takes Guide. A right click on the command line does nothing in the
@@ -97,11 +99,32 @@ limit is shown. The hall's own check (`TrainingHall.Check`) is not used: it caps
 **Placement.** The strip is the first of the window's side panels (`GoldBoxGame.SidePanels`, lane B's hook), the
 automap panel the second. Every panel that gives a picture is drawn to the right of the frame, side by side in that
 order, at the frame's scale and height (4:3 stretch too), as many as fit across the window at the scale the frame alone
-would get (`GoldBoxGame.PanelLayout`): a panel never makes the game smaller, and with both on in a window too narrow
+would get (`GoldBoxGame.PanelLayout`): with SHRINK TO FIT off (below) a panel never makes the game smaller, and with both on in a window too narrow
 for both only the strip shows. Frame and panels are centred together. With no room, or the option off, the frame is
 laid out as before. The Client opens its window wide enough for the panels shown at the start while PARTY HUD is on,
 and widens it when the option is switched on (`GoldBoxGame.MakeRoomForPanels`; only ever wider). Panels side by side
 rather than stacked: both are 200 rows tall at the frame's scale, so stacking would halve one of them.
+
+**SHRINK TO FIT** (OPTIONS page, DISPLAY group; setting `ShrinkToFit`, OFF / ON, default OFF; s77 decision 5; ours,
+no original has panels): with it off, the placement above, unchanged. With it on, when the rule above already shows
+every panel that is switched on, nothing changes either. Otherwise the frame and **all** those panels are scaled down
+together, as one picture 320 + the panels' widths across and the frame's height (200, or 240 under the 4:3 stretch)
+tall, centred in the window (`GoldBoxGame.Layout`):
+
+| SCALING | Shrunk to |
+|---|---|
+| ORIGINAL | the largest whole multiple s ≥ 1 at which the group fits; frame and panels at s, sharp pixels. When even s = 1 does not fit (a window under 448 / 520 / 648 pixels across, or under 200 / 240 rows), the off rule: panels that don't fit are left out (the frame never goes below one window pixel a frame pixel). |
+| FILL, SMOOTH | the largest size with the group's aspect kept (fractional); each part's width rounded down, so frame and panels share one scale (with FILL's sharp or SMOOTH's filtered sampling, panels too). |
+| SCALE2X, SCALE3X | as SMOOTH (the scaler works on the frame only; the panels are filtered as the frame is). |
+
+The 4:3 stretch works with each: the group is 240 rows tall and the panels' 200 rows are drawn at the frame's height,
+as with the option off. Examples: 1920 × 1080, ORIGINAL, PARTY HUD only: off the frame at scale 5 alone; on frame and
+strip at scale 4 (1792 × 800). Both panels: scale 2 (1296 × 400). 1280 × 720, both: scale 1. SMOOTH at 1920 × 1080,
+both: 1919 × 592. The window is still only widened by the start's rule (`MakeRoomForPanels`), whether the option is on
+or off. The panels stay draw-only; mouse clicks map through the frame's drawn rectangle at whatever size it has
+(`GoldBoxGame.FramePoint`), and a click on a panel reaches no screen. Tests: `tests/GoldBox.Client.Tests/ShrinkToFitTests.cs`
+(off equals the s76 arithmetic over a sweep of windows × panel sets × scalings × 4:3; on fits every panel, centred,
+never above the frame-alone size; clicks).
 
 **The page.** When the window has no room (a maximised 16:10 or 4:3 window), or to see more, `PartyInfo` opens the
 party as a page: per member the name and class levels, HP, AC, experience, the next-level line and the limit, then the
@@ -126,3 +149,10 @@ drained levels and the effects by name. Any of Cancel, Confirm, the info key, Co
   scale 3 in a 1910-wide window only the strip fits, so only it shows. Under Best art the strip and page look the same.
   The Guide button was not checked live (other lanes' virtual pads held the first pad slot); the unit test covers
   `ActionInput`'s mapping only, not whether SDL reports the virtual pad's mode button as Guide.
+- SHRINK TO FIT on Xvfb (s78, save A, PARTY HUD and AUTOMAP PANEL on, window sized to the screen with
+  `XVFB_SCREEN`): 1920 × 1080 ORIGINAL off: the frame alone at scale 5; switched on by a mouse click on the OPTIONS
+  page: frame, strip and automap at scale 2, centred, at once. 1280 × 720 ORIGINAL: off scale 3 alone, on scale 1 with
+  both. 1024 × 768 SMOOTH with the 4:3 stretch: off the frame fills the window, on 1023 × 379 with both. The row
+  switched by keyboard (Enter), the virtual pad (A, twice) and the mouse. Mouse in the shrunk frame: the OPTIONS rows
+  hover and click on the right row at the new size, a right click on the party list (ORIGINAL scale 2 and SMOOTH
+  fractional) opens the party page, a right click on the strip does nothing.

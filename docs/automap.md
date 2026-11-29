@@ -16,10 +16,11 @@ Nothing here changes play: the automap reads the game's state and writes only it
 | MAP EVERYWHERE | OFF / ON | OFF | Shows the automap also where the program refuses its Area map. |
 | REVEAL MAP | OFF / ON | OFF | Cheat: draws every square of the map, seen or not. Records nothing. |
 | AUTOMAP PANEL | OFF / ON | OFF | In a wide window, draws the automap beside the 320 × 200 frame. |
+| EXPORT FOLDER | DEFAULT / a path | DEFAULT | Where EXPORT PNG writes; Confirm opens the folder picker (see "Export"). |
 
 Settings in `client.json` (`ClientSettings.Automap.cs`): `Automap`, `AutomapEverywhere`, `AutomapReveal`,
 `AutomapPanel`, `AutomapOverlay` (`"notes"` or `"none"`; the screen changes it) and `AutomapExportFolder` (null = the
-default below; set by hand). Toggles in `SettingToggle.Automap.cs`.
+default below; set with the folder picker, or by hand). Toggles in `SettingToggle.Automap.cs`.
 
 ## Opening it
 
@@ -28,6 +29,7 @@ New action `GameAction.Automap`, read only on the command line (no request waiti
 - Keyboard: **M**. No command word starts with M, and M is not an extended key, so it is not passed to the member
   pick (the s50 rule). Rebindable on the controls screen (row AUTOMAP).
 - Pad: **L3** (left-stick click). It is also the hall's J and the fight's Alt-X; neither is read on the command line.
+  Also the AUTOMAP entry of the pad's quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where M would open it.
 - Mouse: a **right click** on the view or the text window (above the command line, left of the party list). Off,
   the right click does nothing there, as before.
 
@@ -133,7 +135,37 @@ small font. 320 pixels wide, taller when the notes need it.
 
 Where: `AutomapExportFolder` from `client.json` if set, else `automap/` in the saves folder
 (`$XDG_DATA_HOME/goldbox/por-saves/automap/`, default `~/.local/share/goldbox/por-saves/automap/`). File name
-`map-<id>-<yyyyMMdd-HHmmss>.png`. The screen shows the file name.
+`map-<id>-<yyyyMMdd-HHmmss>.png`. The screen shows the file name; a folder that cannot be written shows EXPORT
+FAILED (nothing else happens).
+
+### The folder picker
+
+The OPTIONS page's EXPORT FOLDER row (AUTOMAP group) shows DEFAULT or the folder, its end kept when the path is too
+long (`.../POR-SAVES/AUTOMAP`, cut at a folder separator). Confirm, Right or a click opens the picker
+(`FolderPickerScreen`, model `FolderBrowser`). It starts in the set folder, or the nearest folder above it that
+exists (the default folder is made only by the first export). Row 2 is the current folder, then a list:
+
+| Row | What it does |
+|---|---|
+| USE THIS FOLDER | saves the current folder as `AutomapExportFolder` and closes the picker; refused (a note) when the folder cannot be listed or a file cannot be made in it (a probe file opened delete-on-close) |
+| DEFAULT (SAVES FOLDER/AUTOMAP) | saves `null` (the default, which then follows the saves folder) and closes |
+| NEW FOLDER | makes `maps` (or `maps-2`, `-3`…) in the current folder and opens it |
+| .. (UP ONE FOLDER) | the parent folder (not shown at a root) |
+| NAME/ | a subfolder: opens it. Sorted by name, case ignored; names starting with `.` are left out |
+
+A folder that cannot be listed says CANNOT READ THIS FOLDER and shows only the first rows. Paths are shown in upper
+case (the game font has no lower case); characters the font has no glyph for show as `?`.
+
+| Action | Keyboard | Pad | Mouse |
+|---|---|---|---|
+| Choose a row | Up / Down | D-pad / left stick | point at it |
+| Do the row | Enter | A | click it |
+| Parent folder | Left | D-pad left | click `..` |
+| Open the chosen folder | Right | D-pad right | click it |
+| Page | Home / End, PgUp / PgDn | LB / RB (LT / RT) | wheel (3 rows a notch), click MORE |
+| Close unchanged | Esc, F1 | B, Back | right click |
+
+On Windows the picker stays on the drive it starts on (no drive list yet).
 
 ## Docked panel
 
@@ -145,7 +177,8 @@ overlay; no cursor. It is draw-only: clicks there reach no screen.
 
 `SidePanels` is a list: the party HUD (lane D, `docs/info-panels.md`) comes first, the automap second. The panels
 that return a picture are drawn side by side in that order, as many as fit at the frame's own scale
-(`GoldBoxGame.PanelLayout`); alone, the automap is drawn as before.
+(`GoldBoxGame.PanelLayout`); alone, the automap is drawn as before. With the DISPLAY option SHRINK TO FIT on, frame
+and panels shrink together instead until every panel fits (`docs/info-panels.md` "Placement").
 
 ## Save section
 

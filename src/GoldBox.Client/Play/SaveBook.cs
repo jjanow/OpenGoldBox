@@ -14,7 +14,7 @@ namespace GoldBox.Client.Play;
 public sealed record SaveEntry(char Slot, string Path, string Area, string Time, DateTime Written, string? Note = null, int Number = 0)
 {
     /// <summary>The list row: slot, area, game time (37 columns at most).</summary>
-    public string Row => $"{SaveBook.Label(Slot, Number),-2} {Area,-SaveAreaNames.Width} {Time}";
+    public string Row => $"{SaveBook.Label(Slot, Number),-2} {Area,-SaveBook.AreaWidth} {Time}";
 }
 
 /// <summary>
@@ -51,8 +51,25 @@ public sealed class SaveBook
     /// <summary>Slots A–J: the file the program's Load would read (the player's, then the module's shipped saves), or null.</summary>
     public Func<char, string?>? OriginalSlot { get; init; }
 
-    /// <summary>The module's own name of an area script (<c>areas/&lt;id&gt;.json</c> <c>name</c>), or null.</summary>
-    public Func<int, string?>? ModuleAreaName { get; init; }
+    /// <summary>The module's area document of a script (<c>areas/&lt;id&gt;.json</c>), or null: the names come from it.</summary>
+    public Func<int, AreaDocument?>? ModuleArea { get; init; }
+
+    /// <summary>The longest area name the list shows (the row's area column).</summary>
+    public const int AreaWidth = 19;
+
+    /// <summary>
+    /// The name of a save's place, from the module only (docs/saves-qol.md "Area names"): the area of the save's
+    /// script <paramref name="block"/> ($49F2) names it; on the overland (location type 2–4, the map cell is stale
+    /// there) its <c>overland.name</c>, else its <c>mapNames</c> entry for <paramref name="map"/> ($49C5); then its
+    /// <c>name</c>; else <c>AREA n</c>. Upper case, cut to <see cref="AreaWidth"/>.
+    /// </summary>
+    public static string AreaName(int locationType, int map, int block, Func<int, AreaDocument?>? area)
+    {
+        var a = area?.Invoke(block);
+        string? n = locationType is >= 2 and <= 4 ? a?.Overland?.Name : a?.MapNames?.GetValueOrDefault(map);
+        string name = (n is { Length: > 0 } ? n : a?.Name is { Length: > 0 } own ? own : $"AREA {block}").ToUpperInvariant();
+        return name.Length > AreaWidth ? name[..AreaWidth] : name;
+    }
 
     /// <summary>The save list page replaces the program's slot menus (<see cref="ClientSettings.SavePageOn"/>).</summary>
     public bool PageOn => _settings.SavePageOn;
@@ -199,7 +216,7 @@ public sealed class SaveBook
         {
             var sg = PorEngineSave.IsEngineSave(path) ? PorEngineSave.ToSaveGame(PorEngineSave.Read(path))
                 : new PorSaveGame(File.ReadAllBytes(path));
-            return new SaveEntry(slot, path, SaveAreaNames.Of(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleAreaName),
+            return new SaveEntry(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
                 Time(sg), written, note, number);
         }
         catch (Exception e) when (e is IOException or FormatException or JsonException or UnauthorizedAccessException

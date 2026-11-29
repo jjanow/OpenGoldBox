@@ -273,7 +273,7 @@ public static class CampScreens
 
     /// <summary>A bottom-line menu from a program line; the answer is the hotkey of the chosen item, '\0' on cancel.</summary>
     internal static char Menu(CampContext c, string line, string? prompt, bool partySelect = true,
-        int? up = null, int? down = null, Action? selectMember = null, IReadOnlyList<int>? columns = null)
+        int? up = null, int? down = null, Action? selectMember = null, IReadOnlyList<int>? columns = null, int selected = 0)
     {
         var (items, keys) = ParseMenu(line);
         while (true)
@@ -288,6 +288,7 @@ public static class CampScreens
                 DownAnswer = down,
                 Animates = true, // the camp unit's menus pass 1 (0x18C73, 0x194D0, 0x19750, …)
                 Columns = columns,
+                Selected = selected,
             }) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
@@ -1302,17 +1303,28 @@ public static class CampScreens
 
     // ---- Alter (0x1948A) -----------------------------------------------------------------------------------------
 
-    /// <summary>0x1948A: Order, Drop, Speed, Icon, Pics, Exit; Home / End pick a member.</summary>
+    /// <summary>
+    /// 0x1948A: Order, Drop, Speed, Icon, Pics, Exit; Home / End pick a member. While DIFFICULTY is not ORIGINAL the
+    /// line also has SotSB's Level before Exit (<see cref="CampCare.AlterLine"/>, <see cref="CampCare.Level"/>); after
+    /// it the menu comes back with Level lit, as SotSB's Alter loop (tpov_00e1:2054) restores its lit word.
+    /// </summary>
     public static void Alter(CampContext c)
     {
-        string line = c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit";
+        var (line, prompt, columns) = CampCare.AlterLine(c, c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit",
+            c.Text[Msg.AlterPrompt]);
+        int lit = 0;
         while (true)
         {
-            char k = Menu(c, line, c.Text[Msg.AlterPrompt]);
+            char k = Menu(c, line, prompt, columns: columns, selected: lit);
+            lit = 0;
             switch (k)
             {
                 case '<' or '>' or '=':
                     continue;
+                case 'L' when c.Care.Level() is not null:
+                    CampCare.Level(c);
+                    lit = ParseMenu(line).Hotkeys.IndexOf('L');
+                    break;
                 case 'O':
                     Order(c);
                     break;

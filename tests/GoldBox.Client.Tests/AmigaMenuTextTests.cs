@@ -103,6 +103,12 @@ public class AmigaMenuTextTests
             Assert.Equal(w, s!.ToUpperInvariant());
             Assert.NotEqual(w, s);
         }
+        // SotSB's Alter > Level words (DIFFICULTY on) in its own spelling, PoR's words untouched by them.
+        var withLevel = AmigaView.Spelling(ClientResources.Load(module).MenuLines.Append(CampCare.LevelMenu).Append(CampCare.LevelWord));
+        Assert.Equal("Level", withLevel["LEVEL"]);
+        Assert.Equal("Novice", withLevel["NOVICE"]);
+        Assert.Equal("Champion", withLevel["CHAMPION"]);
+        Assert.All(spelling, kv => Assert.Equal(kv.Value, withLevel[kv.Key]));
         // The Amiga's own strings and pens reached the module.
         Assert.Equal(11, module.AmigaStrings()!.Keys.Count(k => k.StartsWith(PorAmigaText.PartyMenuKey, StringComparison.Ordinal)));
         Assert.Equal(18, module.AmigaCallPens()![PorAmigaText.KeyPagePen]);

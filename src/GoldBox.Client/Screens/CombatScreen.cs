@@ -254,7 +254,7 @@ public sealed class CombatScreen
         switch (request)
         {
             case ChoiceRequest { Vertical: false } h:
-                if (h.Selected != 0)
+                if (h.Selected != 0 || h.SelectedAlways)
                     Highlight.Index = h.Selected;
                 _selected = Highlight.Start(h.Items.Count);
                 break;

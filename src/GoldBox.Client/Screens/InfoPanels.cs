@@ -89,12 +89,26 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
 
     private bool OpenParty()
     {
-        var members = PartyHud.PartySide(Party(), null);
-        if (members.Count == 0)
+        if (PartyPage() is not { } page)
             return false;
-        var page = new PartyHudScreen(font, host, members, resources);
-        Opened = page;
         host.Push(page);
         return true;
+    }
+
+    /// <summary>The party HUD page's key would open it now (<see cref="PartyPage"/>).</summary>
+    public bool CanOpenParty => !Fight.Active && partyHud() && PartyHud.PartySide(Party(), null).Count > 0;
+
+    /// <summary>
+    /// The party HUD page as its key would open it now (outside a fight, PARTY HUD on, someone in the party), not yet
+    /// pushed; null where the key does nothing. The quick menu's PARTY entry (<see cref="QuickMenuScreen"/>).
+    /// </summary>
+    public IScreen? PartyPage()
+    {
+        if (!CanOpenParty)
+            return null;
+        var members = PartyHud.PartySide(Party(), null);
+        var page = new PartyHudScreen(font, host, members, resources);
+        Opened = page;
+        return page;
     }
 }

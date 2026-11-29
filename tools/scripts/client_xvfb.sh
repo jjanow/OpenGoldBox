@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Drive the remaster Client on a virtual X screen (never the user's desktop).
 #
-#   client_xvfb.sh start  :N [game args…]     Xvfb :N (1920x1080) + metacity + the Client (via play.sh, or CLIENT_PROGRAM)
+#   client_xvfb.sh start  :N [game args…]     Xvfb :N (XVFB_SCREEN, default 1920x1080) + metacity + the Client (via play.sh, or CLIENT_PROGRAM)
 #   client_xvfb.sh key    :N KEY…             press each key: focus the window, keydown, hold, keyup
 #                                             (xdotool names: space Return Escape 1 a F5 Up …; "sleep:0.5" waits)
 #   client_xvfb.sh shot   :N OUT.png          screenshot of the game window
@@ -84,7 +84,7 @@ shoot() {  # window id, out file
 case $cmd in
   start)
     if [[ -z $(xvfb_pid) ]]; then
-      Xvfb "$disp" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
+      Xvfb "$disp" -screen 0 "${XVFB_SCREEN:-1920x1080}x24" -nolisten tcp >/dev/null 2>&1 &
       for _ in $(seq 1 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
     fi
     # Never fall back to the user's desktop: with no Xvfb, SDL would open the window on the Wayland session.

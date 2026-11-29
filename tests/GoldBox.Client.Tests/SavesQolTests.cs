@@ -26,9 +26,13 @@ public class SavesQolTests
         var bytes = new byte[PorSaveGame.Size];
         bytes[PorSaveGame.Off4900 + 2 * (0x49C9 - 0x4900)] = hour; // $49C9: the hour
         bytes[PorSaveGame.Off4900 + 2 * (0x49C5 - 0x4900)] = 20;   // $49C5: map 20
+        bytes[PorSaveGame.Off4900 + 2 * (0x49F2 - 0x4900)] = 20;   // $49F2: script 20
         bytes[PorSaveGame.OffLocationType] = 1;
         return PorEngineSave.FromOriginal(bytes, readFile: null, new SaveModuleRef { Id = "test" });
     }
+
+    /// <summary>A module's area 20 as the importer writes it (the save list's names come from the module only).</summary>
+    private static AreaDocument? Areas(int id) => id == 20 ? new AreaDocument { Id = 20, Name = "SLUMS" } : null;
 
     private static void InTemp(Action<string> test)
     {
@@ -93,7 +97,7 @@ public class SavesQolTests
         InTemp(folder =>
         {
             var settings = new ClientSettings { SaveBackups = true };
-            var book = new SaveBook(settings, folder);
+            var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('B', Blank(hour: 1));
             book.PendingNote = "BEFORE THE KEEP";
             book.Write('B', Blank(hour: 2));
@@ -145,7 +149,7 @@ public class SavesQolTests
         InTemp(folder =>
         {
             var settings = new ClientSettings { MoreSaveSlots = true, SaveBackups = true, Autosaves = 3 };
-            var book = new SaveBook(settings, folder);
+            var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('A', Blank(1));
             book.Write('A', Blank(2));
             book.Write('M', Blank(5));
@@ -185,7 +189,7 @@ public class SavesQolTests
         InTemp(folder =>
         {
             var settings = new ClientSettings { SaveBackups = true };
-            var book = new SaveBook(settings, folder);
+            var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('C', Blank(1));
             var asked = new List<PlayerRequest>();
             var answers = new Queue<object?>([new ListAnswer(0, 2), "  OLD ONE "]);
@@ -214,13 +218,67 @@ public class SavesQolTests
     }
 
     [Fact]
-    public void Area_names_come_from_the_module_then_the_map_then_the_wilderness()
+    public void Area_names_come_from_the_module_only()
     {
-        Assert.Equal("SLUMS", SaveAreaNames.Of(1, 20, 20));
-        Assert.Equal("WEALTHY AREA", SaveAreaNames.Of(1, 31, 24));
-        Assert.Equal("CENTRAL WILDERNESS", SaveAreaNames.Of(3, 20, 26));
-        Assert.Equal("MY TOWN", SaveAreaNames.Of(1, 20, 20, _ => "My town"));
-        Assert.Equal("AREA 99", SaveAreaNames.Of(1, 99, 99));
+        var areas = new Dictionary<int, AreaDocument>
+        {
+            [20] = new() { Id = 20, Name = "SLUMS" },
+            [24] = new() { Id = 24, Name = "TEMPLE OF BANE", MapNames = new() { [31] = "WEALTHY AREA" } },
+            [26] = new()
+            {
+                Id = 26, Name = "WILDERNESS LAIR",
+                Overland = new AreaOverland { Column = 13, Name = "CENTRAL WILDERNESS" },
+            },
+            [1] = new() { Id = 1, Name = "My own town with a long name" },
+        };
+        AreaDocument? Area(int id) => areas.GetValueOrDefault(id);
+        Assert.Equal("SLUMS", SaveBook.AreaName(1, 20, 20, Area));
+        Assert.Equal("TEMPLE OF BANE", SaveBook.AreaName(1, 24, 24, Area));
+        Assert.Equal("WEALTHY AREA", SaveBook.AreaName(1, 31, 24, Area));
+        Assert.Equal("WILDERNESS LAIR", SaveBook.AreaName(1, 26, 26, Area));      // the lair
+        Assert.Equal("CENTRAL WILDERNESS", SaveBook.AreaName(3, 26, 26, Area));   // the overland: $49C5 is stale
+        Assert.Equal("MY OWN TOWN WITH A ", SaveBook.AreaName(1, 1, 1, Area));     // upper case, cut to the column
+        Assert.Equal("AREA 99", SaveBook.AreaName(1, 99, 99, Area));
+        // a module without names (or no module): AREA n, on the overland too
+        Assert.Equal("AREA 20", SaveBook.AreaName(1, 20, 20, null));
+        Assert.Equal("AREA 26", SaveBook.AreaName(3, 26, 26, _ => new AreaDocument { Id = 26 }));
+    }
+
+    /// <summary>
+    /// A freshly imported module names every place as the Client's own table did before s78 (map name by $49C5; on the
+    /// overland, location types 2–4 of scripts 25–27, the wilderness by view mode). The table itself moved to the
+    /// importer unchanged (<see cref="PorAreaNames.Maps"/>), so the old rule is written out here against it.
+    /// </summary>
+    [Fact]
+    public void A_fresh_module_names_every_place_as_the_old_table_did()
+    {
+        if (Dir() is not { } dos)
+            return;
+        var module = PorModule.Open(PorModuleCache.Ensure(dos, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache")));
+        static string Old(int type, int map, int block) => type switch
+        {
+            2 => "WEST WILDERNESS",
+            3 => "CENTRAL WILDERNESS",
+            4 => "EAST WILDERNESS",
+            _ => PorAreaNames.Maps.TryGetValue(map, out var m) ? m : $"AREA {block}",
+        };
+        int checkedPlaces = 0;
+        foreach (var block in Enumerable.Range(0, 30))
+        {
+            if (module.AreaDocument(block) is not { } area)
+                continue;
+            foreach (var map in area.Maps)
+            {
+                Assert.Equal(Old(1, map, block), SaveBook.AreaName(1, map, block, module.AreaDocument));
+                checkedPlaces++;
+            }
+            if (PorOverland.ViewMode(block) is { } mode)
+            {
+                Assert.Equal(Old(mode, 0, block), SaveBook.AreaName(mode, 0, block, module.AreaDocument));
+                checkedPlaces++;
+            }
+        }
+        Assert.Equal(41, checkedPlaces);
     }
 
     // ---- in the game ------------------------------------------------------------------------------------------------

@@ -179,6 +179,90 @@ public class PorModuleTests(ITestOutputHelper output)
         Assert.All(Enumerable.Range(0, 30), id => Assert.Equal(dir.NoWrapOffMap(id), m.NoWrapOffMap(id)));
     }
 
+    /// <summary>The importer names the areas (docs/module-format.md §6): our own short names, not game text.</summary>
+    [PorFact]
+    public void Areas_carry_the_importers_names()
+    {
+        var m = PorModuleData.Open();
+        AreaDocument Area(int id) => m.AreaDocument(id)!;
+        Assert.Equal("SLUMS", Area(20).Name);
+        Assert.Null(Area(20).MapNames);
+        Assert.Equal("NEW PHLAN", Area(8).Name);                  // the council: map 0's name
+        Assert.Equal("SILVER DRAGON LAIR", Area(19).Name);        // no map at all
+        Assert.Equal("TEMPLE OF BANE", Area(24).Name);
+        Assert.Equal(new Dictionary<int, string> { [14] = "KOVEL MANSION", [26] = "WILDERNESS LAIR", [31] = "WEALTHY AREA" },
+            Area(24).MapNames);
+        Assert.Equal(new Dictionary<int, string> { [3] = "VALJEVO CASTLE" }, Area(7).MapNames);
+        Assert.Equal(new Dictionary<int, string> { [30] = "LIZARDMAN CATACOMB" }, Area(16).MapNames);
+        Assert.Equal(("WILDERNESS LAIR", "CENTRAL WILDERNESS"), (Area(26).Name, Area(26).Overland!.Name));
+        Assert.Equal(["WEST WILDERNESS", "CENTRAL WILDERNESS", "EAST WILDERNESS"],
+            new[] { 25, 26, 27 }.Select(id => Area(id).Overland!.Name));
+        // every script has a name, every name fits the save list's column (19)
+        foreach (var id in Enumerable.Range(0, 30).Where(i => i != 12))
+        {
+            var a = Area(id);
+            Assert.NotNull(a.Name);
+            Assert.All(new[] { a.Name! }.Concat(a.MapNames?.Values ?? Enumerable.Empty<string>()).Append(a.Overland?.Name ?? ""),
+                n => Assert.InRange(n.Length, 0, 19));
+        }
+    }
+
+    /// <summary>
+    /// A save made before the importer wrote the area names (the module's content hash then lacked them) loads on the
+    /// new module with the content mismatch note; the saved place is used.
+    /// </summary>
+    [PorFact]
+    public void A_save_from_before_the_area_names_loads_with_the_mismatch_note()
+    {
+        var m = PorModuleData.Open();
+        var now = ModuleContentHash.Of(m.Modules);
+        // The module as the importer wrote it before (areas without names): the same files, the names left out.
+        var old = Directory.CreateTempSubdirectory("goldbox-old-areas-");
+        try
+        {
+            foreach (var folder in ModuleContentHash.Folders)
+            {
+                var from = Path.Combine(PorModuleData.Dir, folder);
+                if (!Directory.Exists(from))
+                    continue;
+                foreach (var f in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+                {
+                    var to = Path.Combine(old.FullName, Path.GetRelativePath(PorModuleData.Dir, f));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    if (folder == "areas")
+                    {
+                        var a = ModuleJson.Read<AreaDocument>(f);
+                        ModuleJson.Write(to, a with
+                        {
+                            Name = null, MapNames = null, Overland = a.Overland is { } o ? o with { Name = null } : null,
+                        });
+                    }
+                    else
+                        File.Copy(f, to);
+                }
+            }
+            var before = ModuleContentHash.Of(old.FullName);
+            Assert.NotEqual(now, before);
+            var save = PorEngineSave.Read(Path.Combine(m.SaveFolder!, PorEngineSave.FileName('A')));
+            Assert.Equal(now, save.Module.ContentHash);
+            var older = save with { Module = save.Module with { ContentHash = before } };
+            int block = PorEngineSave.ToSaveGame(save).CurrentBlock;
+            NewGame(p => PorGame.FromSave(m, PorViewArt.Load(m), older, p, 99, started: g =>
+            {
+                Assert.Contains(g.Vm.Diagnostics, d => d.Contains("hash differs", StringComparison.Ordinal));
+                Assert.Equal(block, g.Vm.CurrentScript);
+                Assert.NotNull(g.Memory.Party);
+            }));
+            // the same save with the module's own hash: no note
+            NewGame(p => PorGame.FromSave(m, PorViewArt.Load(m), save, p, 99, started: g =>
+                Assert.DoesNotContain(g.Vm.Diagnostics, d => d.Contains("hash differs", StringComparison.Ordinal))));
+        }
+        finally
+        {
+            old.Delete(recursive: true);
+        }
+    }
+
     [PorFact]
     public void The_module_answers_null_where_the_program_would_not_find_the_block()
     {
