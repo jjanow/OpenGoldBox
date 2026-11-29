@@ -351,7 +351,7 @@ public static class CampCare
             {
                 if (have.Remove(s))
                     continue;
-                if (s is <= 0 or > SpellTable.Count || CampSpells.Known + s >= c.Record.Length || c[CampSpells.Known + s] == 0)
+                if (s is <= 0 or > SpellTable.Count || c.OffsetOf(CampSpells.Known) + s >= c.Record.Length || c[c.OffsetOf(CampSpells.Known) + s] == 0)
                     continue;
                 if (spells.MarkMemorise(c, s))
                     n++;

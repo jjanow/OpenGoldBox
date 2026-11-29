@@ -3,6 +3,7 @@ using GoldBox.Data.Dax;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Module.Por;
 
@@ -32,14 +33,19 @@ public sealed class RoundTripReport
 /// </summary>
 public static class PorRoundTrip
 {
-    public static RoundTripReport Check(PorGameDirectory game, PorModule module)
+    /// <summary>
+    /// Checks <paramref name="module"/> against <paramref name="game"/>'s files. A game whose importer does not carry
+    /// <c>ITEMS</c> and the shipped saves yet (Curse, s84: <see cref="Cotab.CotabImporter"/>) skips those two checks.
+    /// </summary>
+    public static RoundTripReport Check(DaxGameDirectory game, PorModule module)
     {
+        bool por = game.Game == GameProfiles.Por;
         var r = new RoundTripReport();
         var m = module.Modules.Main;
 
         void Each(string pattern, Action<int, DaxFile, DaxEntry, byte[]> check)
         {
-            for (int d = 1; d <= 8; d++)
+            for (int d = 1; d <= game.Game.Disks; d++)
                 if (game.Dax(string.Format(pattern, d)) is { } f)
                     foreach (var e in f.Entries)
                         check(d, f, e, f.Decode(e));
@@ -91,7 +97,7 @@ public static class PorRoundTrip
             var doc = Read<MonsterDocument>(ResourceKey.Monster(d, e.Id));
             Compare($"MON{d}CHA block {e.Id}", doc?.Raw, b, "MONCHA");
             if (doc is not null)
-                Fields($"MON{d}CHA block {e.Id}", PorRecordFields.Creature, doc.Fields, doc.Raw);
+                Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
             Compare($"MON{d}CHA block {e.Id} via PorModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
         Each("MON{0}ITM.DAX", (d, _, e, b) =>
@@ -118,7 +124,7 @@ public static class PorRoundTrip
             var list = module.TreasureList(d, e.Id);
             Compare($"ITEM{d} block {e.Id} via PorModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
         });
-        if (game.Find("ITEMS") is { } items)
+        if (por && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -195,7 +201,7 @@ public static class PorRoundTrip
             Compare("overland tiles", fromDoc?.Tiles, ds[at.Tiles..(at.Tiles + PorOverland.Width * PorOverland.Height)], "OVERLAND");
             Compare("overland special locations", fromDoc is null ? null : PorOverland.SiteBytes(fromDoc.Sites),
                 ds[at.Sites..(at.Sites + PorOverland.SiteCount * PorOverland.SiteSize)], "OVERLAND");
-            var mo = ((IPorContent)module).Overland();
+            var mo = ((IGameContent)module).Overland();
             Compare("overland tiles via PorModule", mo?.Tiles, go.Tiles, "OVERLAND (engine)");
             Compare("overland special locations via PorModule", mo is null ? null : PorOverland.SiteBytes(mo.Sites),
                 PorOverland.SiteBytes(go.Sites), "OVERLAND (engine)");
@@ -230,8 +236,8 @@ public static class PorRoundTrip
             foreach (var id in game.EclFiles().SelectMany(f => f.File.Entries.Select(e => (int)e.Id)).Distinct())
             {
                 r.Count("OVERLAND (areas)");
-                if (module.OverlandColumn(id) != ((IPorContent)game).OverlandColumn(id))
-                    r.Mismatches.Add($"area {id}: overland column {module.OverlandColumn(id)} in the module, {((IPorContent)game).OverlandColumn(id)} in the program");
+                if (module.OverlandColumn(id) != ((IGameContent)game).OverlandColumn(id))
+                    r.Mismatches.Add($"area {id}: overland column {module.OverlandColumn(id)} in the module, {((IGameContent)game).OverlandColumn(id)} in the program");
             }
         }
 
@@ -241,6 +247,8 @@ public static class PorRoundTrip
             .ToDictionary(f => Path.GetFileName(f).ToUpperInvariant(), f => f, StringComparer.Ordinal);
         foreach (var (file, path) in gameFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
+            if (!por)
+                break;
             if (!(file.StartsWith("SAVGAM", StringComparison.Ordinal) && file.EndsWith(".DAT", StringComparison.Ordinal)
                   && file.Length == "SAVGAMA.DAT".Length && file[6] is >= 'A' and <= 'J'))
                 continue;

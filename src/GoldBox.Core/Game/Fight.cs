@@ -433,7 +433,7 @@ public sealed class Fight
         // no flight, taken here. [?] An IRQ 3 driver's segment ending in 0x2F would give a flight (combat-menu.md).
         if (FightRules.Equipment(attacker, Items)[FightRules.SlotWeapon] is { Length: > 0x2E } weapon && weapon[0x2E] == 0x2F)
             MissileFlight(attacker, defender, weapon);
-        if (attacker[0x113] > 0 || attacker[0x114] > 0)
+        if (attacker[CreatureField.Attacks] > 0 || attacker[CreatureField.Attacks + 1] > 0)
         {
             var saved = State.Current;
             State.Current = attacker;

@@ -1,5 +1,6 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -55,7 +56,7 @@ public sealed class PorOverlandArt
     public static readonly int[] MarkerBlocks = [0, 128, 1, 129, 2, 130];
 
     /// <summary>The DOS art from the content (SQRPACI 1/2, BACPAC 1, ICON); parts that are missing stay empty.</summary>
-    public static PorOverlandArt Load(IPorContent content) =>
+    public static PorOverlandArt Load(IGameContent content) =>
         new(Sheets(Tiles(content.Picture("SQRPACI", 1)), Tiles(content.Picture("SQRPACI", 2))),
             Tiles(content.Picture("BACPAC", 1)), Markers(b => content.Picture("ICON", b)));
 

@@ -215,10 +215,30 @@ public sealed partial class EffectHandlers : IFightEffects
     public static readonly byte[] HealableStatus = [0, 1, 4, 5];
 
     /// <summary>Creature record offsets the handlers use (docs/re/character-format.md; names ours).</summary>
-    public const int Str = 0x10, Con = 0x14, Cha = 0x15, StrExc = 0x16, Race = 0x2E, Age = 0x30, HpMax = 0x32,
-        AttackLevel = 0x6B, Size = 0x6C, Saves = 0x6D, MoveBase = 0x72, UndeadLevel = 0x76, Npc = 0x84,
-        ClassLevels = 0x96, FighterLevel = 0x98, CreatureType = 0x9F, Alignment = 0xA0, HpRolled = 0xB1,
-        SaveBonus = 0x101, Status = 0x10C, InPlay = 0x10D, Hostile = 0x10E, Auto = 0x10F, Hp = 0x11B;
+    public static readonly CreatureRef Str = CreatureField.Abilities,
+        Con = CreatureField.Abilities + 4,
+        Cha = CreatureField.Abilities + 5,
+        StrExc = CreatureField.StrengthExceptional,
+        Race = CreatureField.Race,
+        Age = CreatureField.Age,
+        HpMax = CreatureField.HpMax,
+        AttackLevel = CreatureField.SweepLevel,
+        Size = CreatureField.Size,
+        Saves = CreatureField.Saves,
+        MoveBase = CreatureField.MovementBase,
+        UndeadLevel = CreatureField.UndeadTurnIndex,
+        Npc = CreatureField.Npc,
+        ClassLevels = CreatureField.Levels,
+        FighterLevel = CreatureField.Levels + 2,
+        CreatureType = CreatureField.CreatureType,
+        Alignment = CreatureField.Alignment,
+        HpRolled = CreatureField.HpRolled,
+        SaveBonus = CreatureField.SaveBonus,
+        Status = CreatureField.Status,
+        InPlay = CreatureField.InPlay,
+        Hostile = CreatureField.Hostile,
+        Auto = CreatureField.AutoCombat,
+        Hp = CreatureField.Hp;
 
     /// <summary>The NPC byte the charm and animate-dead handlers set (0xB3) and clear.</summary>
     public const byte AnimatedMember = 0xB3;
@@ -650,12 +670,12 @@ public sealed partial class EffectHandlers : IFightEffects
         }
         if (_baseline.TryGetValue(c, out var b))
         {
-            c[0x110] = b[0];
-            c[0x111] = b[1];
-            c[0x112] = b[2];
+            c[CreatureField.Thac0] = b[0];
+            c[CreatureField.Ac] = b[1];
+            c[CreatureField.AcRear] = b[2];
         }
         else
-            _baseline[c] = [c[0x110], c[0x111], c[0x112]];
+            _baseline[c] = [c[CreatureField.Thac0], c[CreatureField.Ac], c[CreatureField.AcRear]];
     }
 
     /// <summary>Forgets the stand-in baseline of a creature (after its equipment or level changed).</summary>

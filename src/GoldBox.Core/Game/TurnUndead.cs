@@ -43,7 +43,8 @@ public readonly record struct TurnUndeadResult(byte Count, byte Roll, bool Affec
 public static class TurnUndead
 {
     /// <summary>Creature bytes: turn-undead row 0x76 (signed, 0 = can't be turned), cleric level 0x96 (signed).</summary>
-    public const int Row = 0x76, ClericLevel = 0x96;
+    public static readonly CreatureRef Row = CreatureField.UndeadTurnIndex,
+        ClericLevel = CreatureField.Levels;
 
     /// <summary>Highest row + 1 the target search accepts (it starts with 13 and needs a lower row).</summary>
     public const int RowLimit = 13;

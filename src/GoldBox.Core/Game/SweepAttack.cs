@@ -10,7 +10,7 @@ namespace GoldBox.Core.Game;
 public static class SweepAttack
 {
     /// <summary>Record 0x73: hit dice (monsters) or highest level (characters); the sweep takes only 0.</summary>
-    public const int HitDice = CombatRules.LevelHighest;
+    public static readonly CreatureRef HitDice = CombatRules.LevelHighest;
 
     /// <summary>
     /// 0x1367D. Applies only when the attacker's phase-1 attacks left (0x113) are below its sweep budget (+5), the
@@ -23,7 +23,7 @@ public static class SweepAttack
         Action<FightNotice, EclCharacter?>? notice = null)
     {
         var aRec = fight.Record(attacker);
-        if (attacker[0x113] >= aRec[CombatRecord.SweepBudget])
+        if (attacker[CreatureField.Attacks] >= aRec[CombatRecord.SweepBudget])
             return false;
         if (defender[HitDice] != 0)
             return false;
@@ -32,7 +32,7 @@ public static class SweepAttack
         var list = FightSearch.EnemiesNear(fight, attacker, 1);
         int pos = list.FindIndex(x => ReferenceEquals(x, defender));
         int count = list.Count(x => x[HitDice] == 0);
-        if (count <= attacker[0x113])
+        if (count <= attacker[CreatureField.Attacks])
             return false;
         if (count > aRec[CombatRecord.SweepBudget])
             count = aRec[CombatRecord.SweepBudget];
@@ -51,7 +51,7 @@ public static class SweepAttack
                 break;
             if (e[HitDice] != 0)
                 continue;
-            attacker[0x113] = 1;
+            attacker[CreatureField.Attacks] = 1;
             fight.Attack(attacker, e);
             count--;
         }

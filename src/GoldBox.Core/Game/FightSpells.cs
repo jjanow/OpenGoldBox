@@ -67,7 +67,11 @@ public sealed partial class FightSpells : IFightSpells
 {
     /// <summary>Creature record offsets: memorised spells 0x17..0x2B (bit 7 = not yet memorised), cleric level 0x96,
     /// magic-user level 0x9B, hit-dice byte 0x73 (Sleep).</summary>
-    public const int Memorised = 0x17, MemorisedSlots = 21, ClericLevel = 0x96, MageLevel = 0x9B, HitDice = 0x73;
+    public static readonly CreatureRef Memorised = CreatureField.SpellsMemorised,
+        ClericLevel = CreatureField.Levels,
+        MageLevel = CreatureField.Levels + 5,
+        HitDice = CreatureField.LevelHighest;
+    public const int MemorisedSlots = 21;
 
     private readonly Func<ushort, ushort> _random;
     private Fight? _fight;

@@ -33,8 +33,14 @@ public static class TempleRules
     /// <see cref="CurePoison"/>); its test is effect 55 alone.</summary>
     public static readonly byte[] PoisonEffects = [55, 22, 15];
 
-    private const int Status = 0x10C, InPlay = 0x10D, Hp = 0x11B, MaxHp = 0x32, Con = 0x14, RolledHp = 0xB1,
-        Levels = 0x96, ClassByte = 0x2F;
+    private static readonly CreatureRef Status = CreatureField.Status,
+        InPlay = CreatureField.InPlay,
+        Hp = CreatureField.Hp,
+        MaxHp = CreatureField.HpMax,
+        Con = CreatureField.Abilities + 4,
+        RolledHp = CreatureField.HpRolled,
+        Levels = CreatureField.Levels,
+        ClassByte = CreatureField.Class;
 
     /// <summary>
     /// Whether the entry's condition holds (else the program asks "cure anyway"). Cures 2–4 have none (always

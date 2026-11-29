@@ -69,7 +69,7 @@ public static class CampParty
     }
 
     /// <summary>0x19116: an enabled character (record 0x10D ≠ 0) gets the farewell message, another the other one.</summary>
-    public static bool LeavesWillingly(EclCharacter c) => c[0x10D] != 0;
+    public static bool LeavesWillingly(EclCharacter c) => c[CreatureField.InPlay] != 0;
 }
 
 /// <summary>

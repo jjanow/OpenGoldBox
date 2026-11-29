@@ -1,6 +1,7 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -14,7 +15,7 @@ namespace GoldBox.Client.Play;
 public static class AmigaText
 {
     /// <summary>The face <see cref="TextFont.Face"/> takes under <paramref name="choice"/>, or null (the DOS font).</summary>
-    public static TextFont.TwoPassFace? Load(IPorContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
+    public static TextFont.TwoPassFace? Load(IGameContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
     {
         if (choice != PorArtChoice.Amiga
             || content?.AmigaTextPens() is not { Length: 16 } pens

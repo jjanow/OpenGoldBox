@@ -1,4 +1,5 @@
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -6,9 +7,9 @@ namespace GoldBox.Data.Por;
 /// Monster and treasure-list data for <see cref="EncounterHost"/>: <c>MON&lt;d&gt;CHA/ITM/SPC</c>
 /// (docs/re/character-format.md) and <c>ITEM&lt;d&gt;</c> (docs/re/item-format.md) from the content (the player's
 /// DAX files or an imported module); the random item array and ADDNPC's portrait tables from the program's tables
-/// (<see cref="IPorContent.Program"/>). The disk digit is the current disk (DS:5376), as in the program.
+/// (<see cref="IGameContent.Program"/>). The disk digit is the current disk (DS:5376), as in the program.
 /// </summary>
-public sealed class PorEncounterData(IPorContent content) : IEncounterData
+public sealed class PorEncounterData(IGameContent content) : IEncounterData
 {
 
     public MonsterData? Monster(int disk, int id) => content.Monster(disk, id);

@@ -1,6 +1,7 @@
 # Multi-game engine: how later games join the PoR engine
 
-Status: **design note** (s83, 2026-11-29). Nothing here is built yet. It fixes one plan for how Curse of the Azure Bonds,
+Status: **design note** (s83, 2026-11-29); build order steps 1–2 built in s84 (game profiles and detection,
+`IGameContent`, `CotabGameDirectory`, `goldbox-import cotab`) and step 3 (creature layouts) built in s84. It fixes one plan for how Curse of the Azure Bonds,
 and the games after it, get into an engine whose data and rule code were written for Pool of Radiance. That way each
 phase 5 lane follows the same plan instead of inventing its own seam. Inputs:
 - `docs/re/survey-cotab.md` §8 (what the PoR importer assumes that Curse breaks);
@@ -63,6 +64,20 @@ phase 5 lane follows the same plan instead of inventing its own seam. Inputs:
    through the `ecl-cotab-1.3` profile with disk cell $7F12, including the map-less scripts.
 3. Record layout tables (PoR first, so every PoR test proves the refactor changes nothing), then Curse's 422-byte
    layout for monsters and party.
+   **Built s84.** `GoldBox.Core.Ecl.CreatureLayout`: a `CreatureField` per meaning (character-format.md's names),
+   placed per game as offset, count and step (`CreatureLayout.Por`, 285 bytes; `CreatureLayout.Cotab`, 422 bytes;
+   none for SotSB's 439 yet). An `EclCharacter` takes the layout of its record size; `c[field]`, `c[field + i]`,
+   `Word`, `SetWord` and `DWord` go through it, and an index past the field's end or a field the game lacks throws.
+   Where the program's own arithmetic runs past a field (a spell id into the spell book, a class and level into the
+   slot bytes, the 0x17 + i spell search, the Restoration residue index), the code says so (`field.PastEnd`, or the
+   field's offset plus the index), so each game's record gets that game's overrun. PoR's single ability bytes are
+   Curse's **current** bytes; the permanent bytes are `AbilitiesPermanent`. Curse's three slot lists: `ClericSlots`,
+   `DruidSlots`, `MageSlots` (`CampSpells.SlotsFor` reads the magic-user list there, not at PoR's cleric + 3). Every
+   Core routine now reads the creature record through the layout, except the VM's character-view tables (already
+   profile-driven) and SotSB's ADDEP (no SotSB layout). Counts stay PoR's where a routine loops a fixed number (the
+   21 memorised slots, 7 coins): a Curse loop length is that routine's ledger question, not a layout one. The module's
+   Curse monster fields are `PorRecordFields.CotabCreature` (PoR's keys where the meaning is shared; every shipped
+   Curse record round-trips). Tests: `CreatureLayoutTests`.
 4. Curse module import (records, art, the shipped save) and the headless VM running Curse areas against DOSBox-X
    golden traces (trace hook as `por_dosbox_game.py`, private).
 5. The routine ledger worked through by area. The VM and explore come first, then combat, spells, camp, shops,

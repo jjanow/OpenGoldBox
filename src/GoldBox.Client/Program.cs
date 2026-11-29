@@ -16,6 +16,7 @@ using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 ClientOptions options;
 try
@@ -142,7 +143,7 @@ else
             }
         }
         var moduleDir = options.ModuleDirectory ?? ImportGame();
-        IPorContent content = PorModule.Open(moduleDir);
+        IGameContent content = PorModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
         var art = PorViewArt.Load(content);
         menuContent = art;

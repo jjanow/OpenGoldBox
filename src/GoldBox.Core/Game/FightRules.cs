@@ -72,12 +72,16 @@ public interface IFightGeometry
 /// </summary>
 public static class FightRules
 {
-    /// <summary>Creature record offsets the fight reads (docs/re/character-format.md).</summary>
-    public const int Dex = 0x13, HpMax = 0x32, SweepLevel = 0x6B, Size = 0x6C, ThiefLevel = 0x9C, BaseAttacksPrimary = 0xA1,
-        BaseAttacksSecondary = 0xA2, Status = 0x10C, InPlay = 0x10D, Hostile = 0x10E, Thac0 = 0x110, Ac = 0x111,
-        AcRear = 0x112, AttacksLeft = 0x112 /* + phase */, DamageDice = 0x114 /* + phase */,
-        DamageSides = 0x116 /* + phase */, DamageBonus = 0x118 /* + phase */, Hp = 0x11B, Movement = 0x11C,
-        NpcShare = 0x85;
+    /// <summary>Creature record fields the fight reads (docs/re/character-format.md; PoR offsets in the comments).
+    /// The per-phase fields are indexed by the attack phase 1..2 (<c>AttacksLeft + phase</c> = PoR 0x112 + phase).</summary>
+    public static readonly CreatureRef Dex = CreatureField.Abilities + 3, HpMax = CreatureField.HpMax, // 0x13, 0x32
+        SweepLevel = CreatureField.SweepLevel, Size = CreatureField.Size, ThiefLevel = CreatureField.Levels + 6, // 0x6B, 0x6C, 0x9C
+        BaseAttacksPrimary = CreatureField.BaseAttacks, BaseAttacksSecondary = CreatureField.BaseAttacks + 1, // 0xA1, 0xA2
+        Status = CreatureField.Status, InPlay = CreatureField.InPlay, Hostile = CreatureField.Hostile, // 0x10C–0x10E
+        Thac0 = CreatureField.Thac0, Ac = CreatureField.Ac, AcRear = CreatureField.AcRear, // 0x110–0x112
+        AttacksLeft = CreatureField.Attacks - 1, DamageDice = CreatureField.Dice - 1, // 0x112 / 0x114 + phase
+        DamageSides = CreatureField.Sides - 1, DamageBonus = CreatureField.DamageBonus - 1, // 0x116 / 0x118 + phase
+        Hp = CreatureField.Hp, Movement = CreatureField.Movement, NpcShare = CreatureField.TreasureShare; // 0x11B, 0x11C, 0x85
 
     /// <summary>VM cells: surprise mask ($6DCB: bit 0 party, bit 1 monsters), monster / party THAC0 modifiers
     /// ($6E70 / $6E71, low byte, signed), party movement modifier ($6E72).</summary>
@@ -213,8 +217,8 @@ public static class FightRules
     public static void RecalcAttacksLeft(EclCharacter c, CombatRecord rec, BaseItemTable items, FightState fight, IFightEffects effects)
     {
         bool ranged = false;
-        byte previous = c[0x113];
-        c[0x113] = c[BaseAttacksPrimary];
+        byte previous = c[CreatureField.Attacks];
+        c[CreatureField.Attacks] = c[BaseAttacksPrimary];
         byte[]? ammo = null;
         if (HasRangedWeapon(c, items) && FindRangedAmmo(c, items, out ammo))
         {
@@ -223,7 +227,7 @@ public static class FightRules
             fight.RateX2 = rate < 2 ? (byte)2 : rate;
         }
         else
-            fight.RateX2 = c[0x113];
+            fight.RateX2 = c[CreatureField.Attacks];
         fight.CalculatingMovement = false;
         effects.Trigger(TriggerRate, c, fight);
         byte attacks = AttacksFromRate(fight.RateX2, fight.RoundCounter);
@@ -235,7 +239,7 @@ public static class FightRules
         }
         bool made = rec[CombatRecord.MadeAttack] != 0;
         if (!made || attacks < previous || (attacks < previous * 2 && !ranged))
-            c[0x113] = attacks;
+            c[CreatureField.Attacks] = attacks;
     }
 
     /// <summary>
@@ -258,7 +262,7 @@ public static class FightRules
         fight.RateX2 = c[BaseAttacksSecondary];
         fight.CalculatingMovement = false;
         effects.Trigger(TriggerRate, c, fight);
-        c[0x114] = AttacksFromRate(fight.RateX2, fight.RoundCounter);
+        c[CreatureField.Attacks + 1] = AttacksFromRate(fight.RateX2, fight.RoundCounter);
         rec[CombatRecord.SweepBudget] = PartyTools.SweepBudget(c); // c[SweepLevel], or a converted paladin's level
         if (c[InPlay] != 0)
         {
@@ -550,8 +554,8 @@ public static class FightRules
             hits++;
             ShowAttack(att, def, 3, (byte)(def[Hp] + 5), 1, true, fight, effects);
             RemoveInvisibility(att, effects);
-            att[0x113] = 0;
-            att[0x114] = 0;
+            att[CreatureField.Attacks] = 0;
+            att[CreatureField.Attacks + 1] = 0;
             anyHit = true;
             done = true;
         }
@@ -560,9 +564,9 @@ public static class FightRules
             if (Equipment(att, items)[SlotWeapon] is { } w && (def[Size] > 0x80 || (def[Size] & 7) > 1))
             {
                 int t = w[0x2E];
-                att[0x115] = items[t, BaseItemTable.LargeDice];
-                att[0x117] = items[t, BaseItemTable.LargeSides];
-                att[0x119] = (byte)((sbyte)att[0x119] - (sbyte)items[t, BaseItemTable.SmallBonus] + (sbyte)items[t, BaseItemTable.LargeBonus]);
+                att[CreatureField.Dice] = items[t, BaseItemTable.LargeDice];
+                att[CreatureField.Sides] = items[t, BaseItemTable.LargeSides];
+                att[CreatureField.DamageBonus] = (byte)((sbyte)att[CreatureField.DamageBonus] - (sbyte)items[t, BaseItemTable.SmallBonus] + (sbyte)items[t, BaseItemTable.LargeBonus]);
             }
             effects.Trigger(TriggerDefenderAc, def, fight);
             bool behind = fromBehind;
@@ -607,7 +611,7 @@ public static class FightRules
                 fight.Sound.Cue(Sound.SoundCue.Miss); // 0x13F6F
                 ShowAttack(att, def, backstab ? 2 : behind ? 1 : 0, 0, 0, false, fight, effects);
             }
-            done = att[0x113] == 0 && att[0x114] == 0;
+            done = att[CreatureField.Attacks] == 0 && att[CreatureField.Attacks + 1] == 0;
             aRec[CombatRecord.SweepBudget] = 0;
         }
         if (done)

@@ -3,6 +3,8 @@ using GoldBox.Data.Por;
 
 const string usage = """
     usage: goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import cotab GAMEDIR OUTDIR [--no-verify]
+           goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J)
            goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save)
@@ -10,6 +12,9 @@ const string usage = """
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
              disks ('program' from disk A, the .dax files from disk B): their art is added as the Amiga overlay.
+      cotab  Curse of the Azure Bonds (DOS), first part: scripts, maps, areas, monsters, item / effect / treasure
+             lists and the DOS art (no item table, saves or program tables yet; the report's notes name them).
+             Each importer refuses another game's folder and names it.
     """;
 
 if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4)
@@ -60,6 +65,36 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
         return 1;
     }
 }
+if (args is ["detect", var detectDir])
+{
+    var d = GoldBox.Data.Games.GameDetector.Detect(detectDir);
+    Console.WriteLine(d.Reason);
+    return d.Game is null ? 1 : 0;
+}
+if (args.Length >= 3 && args[0] == "cotab")
+{
+    bool cotabVerify = true;
+    if (args.Length > 4 || (args.Length == 4 && args[3] != "--no-verify"))
+    {
+        Console.Error.WriteLine(usage);
+        return 2;
+    }
+    cotabVerify = args.Length == 3;
+    PorImportReport cotab;
+    try
+    {
+        cotab = GoldBox.Data.Module.Cotab.CotabImporter.Import(args[1], args[2]);
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
+    PrintReport(cotab, args[2]);
+    if (!cotabVerify)
+        return 0;
+    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.CotabGameDirectory(args[1]), PorModule.OpenContent(args[2])));
+}
 if (args is ["schemas", var schemaDir])
 {
     GoldBox.Data.Module.ModuleSchemas.WriteAll(schemaDir);
@@ -95,26 +130,7 @@ catch (Exception e) when (e is IOException or FormatException or UnauthorizedAcc
     return 1;
 }
 
-Console.WriteLine($"module written to {Path.GetFullPath(outDir)}");
-Console.WriteLine($"  scripts {report.Scripts}, areas {report.Areas}, maps {report.Maps}, monsters {report.Monsters}, " +
-                  $"item lists {report.ItemLists}, effect lists {report.EffectLists}, treasure lists {report.TreasureLists}, " +
-                  $"item types {report.ItemTypes}");
-Console.WriteLine($"  art: {report.Pictures} pictures, {report.ArtData} data blocks; program texts {report.Texts}; rules tables {report.RulesTables}; saves {report.Saves} files read, {report.EngineSaves} engine saves" +
-                  (report.Overland ? "; overland" : ""));
-if (report.Amiga is { } amiga)
-    Console.WriteLine($"  Amiga overlay: {amiga.Pictures} pictures{(amiga.Sound ? ", music and effects" : "")}{(amiga.RuneFont ? ", rune font" : "")}{(amiga.TextFont ? ", text font" : "")}{(amiga.Frame ? ", window frame" : "")}; placeholders left out: {string.Join(", ", amiga.Skipped)}" +
-                      (amiga.NotPictures.Count > 0 ? $"; not pictures: {string.Join(", ", amiga.NotPictures)}" : ""));
-Console.WriteLine($"  inputs: {report.Inputs.Count} files");
-if (report.ItemIdCollisions.Count > 0)
-{
-    int n = report.ItemIdCollisions.Values.Sum(l => l.Count);
-    Console.WriteLine($"  ITEM<d> and MON<d>ITM share {n} block ids ({report.CollisionsWithDifferentContent} with different bytes); " +
-                      "placed treasure is kind treasureList:");
-    foreach (var (disk, ids) in report.ItemIdCollisions)
-        Console.WriteLine($"    disk {disk}: {string.Join(", ", ids)}");
-}
-foreach (var note in report.Notes)
-    Console.WriteLine($"  note: {note}");
+PrintReport(report, outDir);
 
 if (!verify)
     return 0;
@@ -122,8 +138,37 @@ var module = PorModule.Open(outDir);
 var rt = PorRoundTrip.Check(new PorGameDirectory(gameDir), module);
 if (amigaDir is not null)
     rt.Add(PorAmigaArt.Check(amigaDir, module));
-Console.WriteLine($"round trip: {rt.Total} blocks compared ({string.Join(", ", rt.Checked.Select(kv => $"{kv.Key} {kv.Value}"))})");
-foreach (var m in rt.Mismatches)
-    Console.WriteLine($"  MISMATCH {m}");
-Console.WriteLine(rt.Mismatches.Count == 0 ? "round trip: all identical" : $"round trip: {rt.Mismatches.Count} mismatches");
-return rt.Mismatches.Count == 0 ? 0 : 1;
+return PrintRoundTrip(rt);
+
+static void PrintReport(PorImportReport report, string outDir)
+{
+    Console.WriteLine($"module written to {Path.GetFullPath(outDir)}");
+    Console.WriteLine($"  scripts {report.Scripts}, areas {report.Areas}, maps {report.Maps}, monsters {report.Monsters}, " +
+                      $"item lists {report.ItemLists}, effect lists {report.EffectLists}, treasure lists {report.TreasureLists}, " +
+                      $"item types {report.ItemTypes}");
+    Console.WriteLine($"  art: {report.Pictures} pictures, {report.ArtData} data blocks; program texts {report.Texts}; rules tables {report.RulesTables}; saves {report.Saves} files read, {report.EngineSaves} engine saves" +
+                      (report.Overland ? "; overland" : ""));
+    if (report.Amiga is { } amiga)
+        Console.WriteLine($"  Amiga overlay: {amiga.Pictures} pictures{(amiga.Sound ? ", music and effects" : "")}{(amiga.RuneFont ? ", rune font" : "")}{(amiga.TextFont ? ", text font" : "")}{(amiga.Frame ? ", window frame" : "")}; placeholders left out: {string.Join(", ", amiga.Skipped)}" +
+                          (amiga.NotPictures.Count > 0 ? $"; not pictures: {string.Join(", ", amiga.NotPictures)}" : ""));
+    Console.WriteLine($"  inputs: {report.Inputs.Count} files");
+    if (report.ItemIdCollisions.Count > 0)
+    {
+        int n = report.ItemIdCollisions.Values.Sum(l => l.Count);
+        Console.WriteLine($"  ITEM<d> and MON<d>ITM share {n} block ids ({report.CollisionsWithDifferentContent} with different bytes); " +
+                          "placed treasure is kind treasureList:");
+        foreach (var (disk, ids) in report.ItemIdCollisions)
+            Console.WriteLine($"    disk {disk}: {string.Join(", ", ids)}");
+    }
+    foreach (var note in report.Notes)
+        Console.WriteLine($"  note: {note}");
+}
+
+static int PrintRoundTrip(RoundTripReport rt)
+{
+    Console.WriteLine($"round trip: {rt.Total} blocks compared ({string.Join(", ", rt.Checked.Select(kv => $"{kv.Key} {kv.Value}"))})");
+    foreach (var m in rt.Mismatches)
+        Console.WriteLine($"  MISMATCH {m}");
+    Console.WriteLine(rt.Mismatches.Count == 0 ? "round trip: all identical" : $"round trip: {rt.Mismatches.Count} mismatches");
+    return rt.Mismatches.Count == 0 ? 0 : 1;
+}

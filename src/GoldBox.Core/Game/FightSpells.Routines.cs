@@ -622,14 +622,14 @@ public sealed partial class FightSpells
     /// nothing when no level is drained.</summary>
     public void RestoreLevel(EclCharacter t, int spell = 56)
     {
-        if (t[0x74] == 0)
+        if (t[CreatureField.DrainLevels] == 0)
             return;
-        byte g = (byte)(t[0x75] / t[0x74]);
+        byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
         t[EffectHandlers.HpMax] += g;
         t[FightRules.Hp] += g;
         t[EffectHandlers.HpRolled] += g;
-        t[0x75] -= g;
-        t[0x74]--;
+        t[CreatureField.DrainHp] -= g;
+        t[CreatureField.DrainLevels]--;
         int best = 0x0D, cls = -1, min = 0x989680;
         for (int k = 0; k < 8; k++)
         {
@@ -647,15 +647,12 @@ public sealed partial class FightSpells
         }
         // No class: the program's index is stack residue; DOSBox gave 8 on every sampled path (sampled, not proven
         // for every path; spells-effects.md "Restoration").
-        t[EffectHandlers.ClassLevels + (cls < 0 ? RestorationResidueIndex : cls)]++;
-        int xp = t[0xAC] | (t[0xAD] << 8) | (t[0xAE] << 16) | (t[0xAF] << 24);
+        // The residue index (8) is past the level bytes: the program's array write lands on the byte after them (PoR
+        // 0x9E, gender), so it is made by offset from the levels, not through the field.
+        t[t.OffsetOf(EffectHandlers.ClassLevels) + (cls < 0 ? RestorationResidueIndex : cls)]++;
+        int xp = (int)t.DWord(CreatureField.Experience); // 0xAC
         if (xp < min)
-        {
-            t[0xAC] = (byte)min;
-            t[0xAD] = (byte)(min >> 8);
-            t[0xAE] = (byte)(min >> 16);
-            t[0xAF] = (byte)(min >> 24);
-        }
+            t.SetDWord(CreatureField.Experience, (uint)min);
         if (Effects.LevelStats is { } ls)
             ls(t);
         else

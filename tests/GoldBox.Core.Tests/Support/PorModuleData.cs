@@ -2,6 +2,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Core.Tests.Support;
 
@@ -26,8 +27,8 @@ public static class PorModuleData
     }
 }
 
-/// <summary>An <see cref="IPorContent"/> that forwards to another and counts the calls (proves which source served a run).</summary>
-public sealed class CountingContent(IPorContent inner) : IPorContent
+/// <summary>An <see cref="IGameContent"/> that forwards to another and counts the calls (proves which source served a run).</summary>
+public sealed class CountingContent(IGameContent inner) : IGameContent
 {
     public Dictionary<string, int> Calls { get; } = [];
 

@@ -5,6 +5,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Core.Tests;
 
@@ -456,7 +457,7 @@ public class OverlandViewTests
     public void A_module_draws_the_same_view()
     {
         var game = Load(26, "10,20,N", "");
-        IPorContent module = PorModuleData.Open();
+        IGameContent module = PorModuleData.Open();
         var art = PorOverlandArt.Load(module);
         var frame = art.Render(game.Loop, module.Overland()!, module.OverlandColumn(26)!.Value);
         Assert.Equal("5e06d1726763c19f0485b0838325d1809860cc0eeaec6a76668934ddc570e985",

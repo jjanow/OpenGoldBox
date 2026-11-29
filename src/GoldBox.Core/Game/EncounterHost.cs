@@ -172,7 +172,7 @@ public sealed class EncounterHost : IEclHost
 
     private void Append(EclCharacter c)
     {
-        c[0xBF] = (byte)State.IconSlot;
+        c[CreatureField.IconOrder] = (byte)State.IconSlot;
         State.Monsters.Add(c);
         Memory.Party?.Members.Add(c); // the program appends to the party list itself (DS:5D96)
         State.MonsterCount++;
@@ -185,16 +185,16 @@ public sealed class EncounterHost : IEclHost
         if (data is null)
             Diagnostics.Add($"LOADMON: no monster {id} for disk {Memory.Disk} (the game quits to DOS)");
         var c = new EclCharacter(data?.Record);
-        byte race = c[0x2E];
+        byte race = c[CreatureField.Race];
         if (race is 1 or 3 or 5)
-            c[0xC0] = 1;
+            c[CreatureField.IconSize] = 1;
         else if (race is 2 or 4 or 6 or 7)
-            c[0xC0] = 2;
+            c[CreatureField.IconSize] = 2;
         for (int k = 1; k <= 3; k++)
-            c[0xC0 + k] = EncounterRules.IconColour(Random(6) + 1);
-        c[0xC4] = 0xC4;
+            c[CreatureField.IconColours + (k - 1)] = EncounterRules.IconColour(Random(6) + 1); // 0xC0 + k
+        c[CreatureField.IconColours + 3] = 0xC4;
         for (int k = 5; k <= 6; k++)
-            c[0xC0 + k] = EncounterRules.IconColour(Random(6) + 1);
+            c[CreatureField.IconColours + (k - 1)] = EncounterRules.IconColour(Random(6) + 1); // 0xC0 + k
         if (data is not null)
         {
             c.Effects.AddRange(data.Effects.Select(e => (byte[])e.Clone()));
@@ -500,7 +500,7 @@ public sealed class EncounterHost : IEclHost
             copy[CombatRules.AutoCombat] = 1;
             copy[CombatRules.Hostile] = 1;
             copy[CombatRules.Npc] = 0xB2;
-            copy[0xBF] = (byte)State.IconSlot;
+            copy[CreatureField.IconOrder] = (byte)State.IconSlot;
             party.Members.Add(copy);
         }
     }
@@ -633,15 +633,15 @@ public sealed class EncounterHost : IEclHost
     public EclCharacter? CreateNpc(ushort monster)
     {
         var c = LoadMonsterRecord((byte)monster);
-        c[0xAB] = (byte)Random(256);
+        c[CreatureField.RandomByte] = (byte)Random(256);
         var classes = new List<int>();
         for (int k = 0; k <= 6; k++)
-            if ((sbyte)c[0x96 + k] > 0)
+            if ((sbyte)c[CreatureField.Levels + k] > 0)
                 classes.Add(k);
         if (classes.Count == 0)
             classes.Add(2);
         int pick = classes[Dice(classes.Count) - 1];
-        int gender = (sbyte)c[0x9E];
+        int gender = (sbyte)c[CreatureField.Gender];
         int table = pick switch { 0 => 0x8D7, 5 => 0x8EB, 6 => 0x8F5, _ => 0x8E1 };
         int body = Dice(5);
         SetPortrait(c, 0xBC, table + 5 * gender + body);

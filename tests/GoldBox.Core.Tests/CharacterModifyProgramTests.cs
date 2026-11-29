@@ -67,7 +67,7 @@ public class CharacterModifyProgramTests
                 {
                     int at = s[0].GetInt32();
                     uint v = s[1].GetUInt32();
-                    if (at == CharacterModify.Experience)
+                    if (at == Por(CharacterModify.Experience))
                     {
                         c.SetWord(at, (ushort)v);
                         c.SetWord(at + 2, (ushort)(v >> 16));

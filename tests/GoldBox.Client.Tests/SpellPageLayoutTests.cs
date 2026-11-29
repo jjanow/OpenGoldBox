@@ -130,8 +130,8 @@ public class SpellPageLayoutTests
         // gives them (no padding), blank where the slot byte is 0.
         var who = new EclCharacter(new byte[EclCharacter.RecordSize]);
         who.Name = "RHIANNON";
-        who[CampSpells.SlotBase + 3 + 1] = 4; // magic-user level 1
-        who[CampSpells.SlotBase + 3 + 2] = 2;
+        who[CreatureField.MageSlots + 0] = 4; // magic-user level 1
+        who[CreatureField.MageSlots + 1] = 2;
         var box = SpellLists.SlotBox(who, new GameText(), (level, cls) => level == 1 ? 3 : 2);
         Assert.Equal((1, 18), (box[0].Column, box[0].Row));
         Assert.Equal((1, 19), (box[1].Column, box[1].Row));

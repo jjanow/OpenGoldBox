@@ -24,7 +24,7 @@ public class EncounterHostTests
         {
             var r = new byte[EclCharacter.RecordSize];
             r[0x2E] = 2; // race → tall icon
-            r[EncounterRules.MovementOffset] = (byte)(6 + id);
+            r[Por(EncounterRules.MovementOffset)] = (byte)(6 + id);
             return new MonsterData(r, [new byte[EclCharacter.ItemRecordSize]], [[0x27, 0, 0, 255, 0, 0, 0, 0, 0]]);
         }
         public IReadOnlyList<byte[]>? ItemList(int disk, int id) =>

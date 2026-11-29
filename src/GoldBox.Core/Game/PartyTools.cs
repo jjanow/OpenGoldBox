@@ -11,9 +11,16 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public static class PartyTools
 {
-    public const int Status = 0x10C, Race = 0x2E, ClassByte = 0x2F, Levels = 0x96, Hp = 0x11B, HpMax = 0x32,
-        DrainLevels = 0x74, Npc = 0x84, Auto = 0x10F, ItemHidden = 0x35, ItemCount = 0x39, ItemType = 0x2E,
-        ItemPlus = 0x32, ItemReadied = 0x34, Human = 7;
+    public static readonly CreatureRef Status = CreatureField.Status,
+        Race = CreatureField.Race,
+        ClassByte = CreatureField.Class,
+        Levels = CreatureField.Levels,
+        Hp = CreatureField.Hp,
+        HpMax = CreatureField.HpMax,
+        DrainLevels = CreatureField.DrainLevels,
+        Npc = CreatureField.Npc,
+        Auto = CreatureField.AutoCombat;
+    public const int ItemHidden = 0x35, ItemCount = 0x39, ItemType = 0x2E, ItemPlus = 0x32, ItemReadied = 0x34, Human = 7;
 
     /// <summary>The most items a PoR character carries (the Halve and take-item tests stop at 16, START 0x20A9).</summary>
     public const int MaxItems = 16;
@@ -150,14 +157,14 @@ public static class PartyTools
         if (c[Levels + from] != 1)
             return ConvertRefusal.NotLevelOne;
         for (int stat = 0; stat < 6; stat++)
-            if (c[0x10 + stat] < At(CreationTables.ClassMinimums + to * 6 + stat))
+            if (c[CreatureField.Abilities + stat] < At(CreationTables.ClassMinimums + to * 6 + stat))
                 return ConvertRefusal.Abilities;
         int n = At(CreationTables.AlignmentsByClass + 10 * to);
         if (n > 0)
         {
             bool found = false;
             for (int k = 1; k <= n && k < 10; k++)
-                found |= At(CreationTables.AlignmentsByClass + 10 * to + k) == c[0xA0];
+                found |= At(CreationTables.AlignmentsByClass + 10 * to + k) == c[CreatureField.Alignment];
             if (!found)
                 return ConvertRefusal.Alignment;
         }
@@ -188,11 +195,11 @@ public static class PartyTools
     /// </summary>
     public static byte SweepBudget(EclCharacter c)
     {
-        byte budget = c[0x6B];
+        byte budget = c[CreatureField.SweepLevel];
         if (!ConvertedSweeps())
             return budget;
         int cls = c[ClassByte];
-        if ((cls != 3 && cls != 4) || c[0x10E] != 0 || (sbyte)c[Levels + 2] > 0)
+        if ((cls != 3 && cls != 4) || c[CreatureField.Hostile] != 0 || (sbyte)c[Levels + 2] > 0)
             return budget;
         sbyte lvl = (sbyte)c[Levels + cls];
         return lvl > budget ? (byte)lvl : budget;

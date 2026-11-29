@@ -1,5 +1,6 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -14,7 +15,7 @@ public sealed class PorViewArt
     /// <summary>Blocks of 8X8D1.DAX that hold the font, the area-map tiles and the common tiles (only in 8X8D1).</summary>
     public const int FontBlock = 201, AreaMapBlock = 202, CommonBlock = 203;
 
-    private readonly IPorContent _dir;
+    private readonly IGameContent _dir;
     private readonly object _sync = new();
 
     /// <summary>The 8X8D blocks each symbol block holds (file, id), so a change of art can load them again.</summary>
@@ -43,7 +44,7 @@ public sealed class PorViewArt
     /// <summary>Requests the loader could not follow (see <see cref="LoadWallSet"/>).</summary>
     public List<string> Diagnostics { get; } = [];
 
-    private PorViewArt(IPorContent dir, PorViewTables program, SymbolSet symbols, TextFont font)
+    private PorViewArt(IGameContent dir, PorViewTables program, SymbolSet symbols, TextFont font)
     {
         _dir = dir;
         Program = program;
@@ -56,7 +57,7 @@ public sealed class PorViewArt
     /// into symbol block 4 and the common tiles (203) into block 0 through the tile-block loader 0x32270 (see
     /// <see cref="LoadWallSet"/>), from <c>8X8D&lt;DS:5376&gt;</c>, disk 1 at that point (only 8X8D1 holds 201–203).
     /// </summary>
-    public static PorViewArt Load(IPorContent dir)
+    public static PorViewArt Load(IGameContent dir)
     {
         var exe = (dir.Program() ?? throw new FileNotFoundException($"START.EXE not in {dir.Origin}")).View
             ?? throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)");
@@ -75,7 +76,7 @@ public sealed class PorViewArt
         return art;
     }
 
-    private static byte[] Tiles(IPorContent dir, string file, int id) =>
+    private static byte[] Tiles(IGameContent dir, string file, int id) =>
         (dir.Picture(file, id) is [var p] ? p : throw new FormatException($"{file}.DAX has no picture block {id} in {dir.Origin}")).AsTiles();
 
     /// <summary>
@@ -86,7 +87,7 @@ public sealed class PorViewArt
     /// (blank) tile in blocks 202 and 203 than DOS; only DOS's count is taken (the others match tile for tile).
     /// A variant tile set smaller than DOS's falls back to DOS.
     /// </summary>
-    public static byte[] Tiles(IPorContent dir, string file, int id, PorArtChoice choice, Func<byte[], int>? paletteBase)
+    public static byte[] Tiles(IGameContent dir, string file, int id, PorArtChoice choice, Func<byte[], int>? paletteBase)
     {
         var dos = Tiles(dir, file, id);
         if (choice == PorArtChoice.Dos || paletteBase is null

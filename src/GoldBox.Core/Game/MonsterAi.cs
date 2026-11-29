@@ -41,8 +41,17 @@ public sealed class MonsterAi : IFightController
     /// <summary>Record bytes: class (0x2F; 5 = magic-user), Int (0x11), cleric level (0x96), hands used (0x100),
     /// class mask (0xB0), alignment (0xA0, [?] name), natural dice / sides / bonus (0xA3, 0xA5, 0xA7), memorised
     /// spells (0x17–0x2B).</summary>
-    public const int Class = 0x2F, Int = 0x11, ClericLevel = 0x96, HandsUsed = 0x100, ClassMask = 0xB0, Alignment = 0xA0,
-        NaturalDice = 0xA3, NaturalSides = 0xA5, NaturalBonus = 0xA7, SpellsFirst = 0x17, SpellsCount = 21;
+    public static readonly CreatureRef Class = CreatureField.Class,
+        Int = CreatureField.Abilities + 1,
+        ClericLevel = CreatureField.Levels,
+        HandsUsed = CreatureField.HandsUsed,
+        ClassMask = CreatureField.ItemUsability,
+        Alignment = CreatureField.Alignment,
+        NaturalDice = CreatureField.BaseDice,
+        NaturalSides = CreatureField.BaseSides,
+        NaturalBonus = CreatureField.BaseBonus,
+        SpellsFirst = CreatureField.SpellsMemorised;
+    public const int SpellsCount = 21;
 
     private readonly IReadOnlyList<byte> _steps;
     private byte _lastDir, _blocked;
@@ -781,7 +790,7 @@ public sealed class MonsterAi : IFightController
             p = (byte)(p + (sbyte)item[CombatRules.ItemPlus] * 8);
         if ((sbyte)B(11) > 0)
             p = (byte)(p + (sbyte)B(11) * 2);
-        if (t == 0x55 && f.Record(c).Other is { } o && (sbyte)o[0x76] > 0)
+        if (t == 0x55 && f.Record(c).Other is { } o && (sbyte)o[CreatureField.UndeadTurnIndex] > 0)
             p = 8;
         if ((B(BaseItemTable.Flags) & 8) != 0)
             p = (byte)(p + (B(BaseItemTable.RateOfFire) - 1) * 2);

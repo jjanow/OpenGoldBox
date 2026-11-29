@@ -1,0 +1,381 @@
+namespace GoldBox.Core.Ecl;
+
+/// <summary>
+/// A field of the creature record (party member, NPC, monster) by meaning, not by offset (docs/multi-game.md "The
+/// plan" 3). Names follow docs/re/character-format.md. Where each game keeps the field is a <see cref="CreatureLayout"/>.
+/// <c>field + i</c> names element i of an array field (<see cref="CreatureRef"/>).
+/// </summary>
+public sealed class CreatureField
+{
+    private static readonly List<CreatureField> AllFields = [];
+
+    /// <summary>The field's name (character-format.md's JSON key).</summary>
+    public string Key { get; }
+    internal int Id { get; }
+
+    private CreatureField(string key)
+    {
+        Key = key;
+        Id = AllFields.Count;
+        AllFields.Add(this);
+    }
+
+    public static IReadOnlyList<CreatureField> All => AllFields;
+
+    public override string ToString() => Key;
+
+    public static CreatureRef operator +(CreatureField f, int index) => new(f, index);
+
+    public static CreatureRef operator -(CreatureField f, int index) => new(f, -index);
+
+    /// <summary>
+    /// This field addressed as the program's code does where its index is not bounded by the field (a spell id into the
+    /// spell book, a class-and-level into the slot bytes): the offset is first byte + index × step, which may land on
+    /// the fields after it (in each game's own record, as that game's code does). Still refused outside the record.
+    /// </summary>
+    public CreatureRef PastEnd => new(this, 0, true);
+
+    // ---- every game (character-format.md, PoR offsets in the comments) -----------------------------------------
+    public static readonly CreatureField Name = new("name");                       // 0x00, 16: Pascal string
+    /// <summary>The six abilities STR INT WIS DEX CON CHA (0x10; Curse: the current byte of each pair).</summary>
+    public static readonly CreatureField Abilities = new("abilities");
+    public static readonly CreatureField StrengthExceptional = new("abilities.str_exc"); // 0x16 (Curse: current)
+    /// <summary>Memorised spell slots, bit 7 = pending (0x17, 21 slots; Curse 84).</summary>
+    public static readonly CreatureField SpellsMemorised = new("spells.memorized");
+    public static readonly CreatureField SpellPrepHours = new("spells.camp_hours_code"); // 0x2C
+    public static readonly CreatureField Thac0Base = new("thac0_base");             // 0x2D, 60−x
+    public static readonly CreatureField Race = new("race");                       // 0x2E
+    public static readonly CreatureField Class = new("class");                     // 0x2F
+    public static readonly CreatureField Age = new("age");                         // 0x30, u16
+    public static readonly CreatureField HpMax = new("hp.max");                    // 0x32
+    /// <summary>The spell book, indexed by spell id: byte <c>SpellsKnown + id</c> (PoR 0x32 + id, ids 1..56; Curse 0x78 + id, 1..100). Index 0 is not a book byte.</summary>
+    public static readonly CreatureField SpellsKnown = new("spells.known");
+    public static readonly CreatureField SweepLevel = new("derived.sweep_level");  // 0x6B
+    public static readonly CreatureField Size = new("size");                       // 0x6C
+    public static readonly CreatureField Saves = new("saves");                     // 0x6D, 5
+    public static readonly CreatureField MovementBase = new("movement_base");      // 0x72
+    public static readonly CreatureField LevelHighest = new("level_highest");      // 0x73
+    public static readonly CreatureField DrainLevels = new("drain.levels");        // 0x74
+    public static readonly CreatureField DrainHp = new("drain.hp");                // 0x75
+    public static readonly CreatureField UndeadTurnIndex = new("monster.undead_turn_index"); // 0x76
+    public static readonly CreatureField ThiefSkills = new("thief_skills");        // 0x77, 8
+    public static readonly CreatureField EffectListPointer = new("effects_pointer"); // 0x7F, 4 (stale)
+    public static readonly CreatureField Unused83 = new("reserved.0x83");          // 0x83
+    public static readonly CreatureField Npc = new("npc");                         // 0x84
+    public static readonly CreatureField TreasureShare = new("npc.treasure_share"); // 0x85
+    public static readonly CreatureField Reserved86 = new("reserved");             // 0x86, 2
+    /// <summary>Seven u16 coin counts, as bytes (0x88, 14): copper, silver, electrum, gold, platinum, gems, jewellery.</summary>
+    public static readonly CreatureField Money = new("money");
+    /// <summary>s8 level per base class (0x96, 8): cleric, druid, fighter, paladin, ranger, magic-user, thief, monk.</summary>
+    public static readonly CreatureField Levels = new("levels");
+    public static readonly CreatureField Gender = new("gender");                   // 0x9E
+    public static readonly CreatureField CreatureType = new("monster.creature_type"); // 0x9F
+    public static readonly CreatureField Alignment = new("alignment");             // 0xA0
+    public static readonly CreatureField BaseAttacks = new("attacks.attacks_x2");  // 0xA1, 2
+    public static readonly CreatureField BaseDice = new("attacks.dice");           // 0xA3, 2
+    public static readonly CreatureField BaseSides = new("attacks.sides");         // 0xA5, 2
+    public static readonly CreatureField BaseBonus = new("attacks.bonus");         // 0xA7, 2
+    public static readonly CreatureField AcBase = new("ac_base");                  // 0xA9, 60−x
+    public static readonly CreatureField StrBonusAllowed = new("attacks.str_bonus_allowed"); // 0xAA
+    public static readonly CreatureField RandomByte = new("byte_0xAB");            // 0xAB
+    public static readonly CreatureField Experience = new("xp");                   // 0xAC, u32
+    public static readonly CreatureField ItemUsability = new("item_usability_mask"); // 0xB0
+    public static readonly CreatureField HpRolled = new("hp.rolled");              // 0xB1
+    /// <summary>Cleric spells per day by spell level (PoR 0xB2, levels 1..3; Curse 0x12D, 1..5).</summary>
+    public static readonly CreatureField ClericSlots = new("spells.slots.cleric");
+    /// <summary>Magic-user spells per day by spell level (PoR 0xB5, levels 1..3; Curse 0x137, 1..5).</summary>
+    public static readonly CreatureField MageSlots = new("spells.slots.magic_user");
+    public static readonly CreatureField XpBase = new("monster.xp_base");          // 0xB8, u16
+    public static readonly CreatureField XpPerRolledHp = new("monster.xp_per_rolled_hp"); // 0xBA
+    public static readonly CreatureField PortraitHead = new("portrait.head");      // 0xBB
+    public static readonly CreatureField PortraitBody = new("portrait.body");      // 0xBC
+    public static readonly CreatureField IconHead = new("icon.head");              // 0xBD
+    public static readonly CreatureField IconBody = new("icon.body");              // 0xBE
+    public static readonly CreatureField IconOrder = new("icon.order");            // 0xBF
+    public static readonly CreatureField IconSize = new("icon.size");              // 0xC0
+    public static readonly CreatureField IconColours = new("icon.colors");         // 0xC1, 6
+    public static readonly CreatureField ItemCount = new("item_count");            // 0xC7
+    public static readonly CreatureField ItemListPointer = new("items_pointer");   // 0xC8, 4 (stale)
+    public static readonly CreatureField ReadiedPointers = new("readied_pointers"); // 0xCC, 52 (stale)
+    public static readonly CreatureField HandsUsed = new("derived.hands_used");    // 0x100
+    public static readonly CreatureField SaveBonus = new("derived.save_bonus");    // 0x101
+    public static readonly CreatureField Encumbrance = new("derived.encumbrance"); // 0x102, u16
+    public static readonly CreatureField NextPointer = new("next_pointer");        // 0x104, 4 (stale)
+    public static readonly CreatureField CombatPointer = new("combat_pointer");    // 0x108, 4 (stale)
+    public static readonly CreatureField Status = new("combat.status");            // 0x10C
+    public static readonly CreatureField InPlay = new("combat.in_play");           // 0x10D
+    public static readonly CreatureField Hostile = new("combat.hostile");          // 0x10E
+    public static readonly CreatureField AutoCombat = new("combat.autocombat");    // 0x10F
+    public static readonly CreatureField Thac0 = new("derived.thac0");             // 0x110, 60−x
+    public static readonly CreatureField Ac = new("derived.ac");                   // 0x111, 60−x
+    public static readonly CreatureField AcRear = new("derived.ac_rear");          // 0x112, 60−x
+    public static readonly CreatureField Attacks = new("derived.attacks.attacks_x2"); // 0x113, 2
+    public static readonly CreatureField Dice = new("derived.attacks.dice");       // 0x115, 2
+    public static readonly CreatureField Sides = new("derived.attacks.sides");     // 0x117, 2
+    public static readonly CreatureField DamageBonus = new("derived.attacks.bonus"); // 0x119, 2
+    public static readonly CreatureField Hp = new("hp.current");                   // 0x11B
+    public static readonly CreatureField Movement = new("derived.movement");       // 0x11C
+
+    // ---- Curse only (cotab-character-format.md) ------------------------------------------------------------------
+    /// <summary>The permanent byte of each ability pair (Curse 0x10 + 2i); PoR keeps one byte per ability.</summary>
+    public static readonly CreatureField AbilitiesPermanent = new("abilities.base");
+    public static readonly CreatureField StrengthExceptionalPermanent = new("abilities.str_exc.base"); // Curse 0x1D
+    public static readonly CreatureField LevelAtChange = new("level_at_change");   // Curse 0xE6
+    public static readonly CreatureField LevelsOld = new("levels_old");            // Curse 0x111, 8
+    public static readonly CreatureField DruidSlots = new("spells.slots.druid");   // Curse 0x132, 5
+    public static readonly CreatureField CreatureTypeFlags = new("creature_type_flags"); // Curse 0x14B [?] bits
+    public static readonly CreatureField CureDiseaseUses = new("cure_disease_uses"); // Curse 0x191 [?]
+    public static readonly CreatureField ScriptFlags = new("script_flags");        // Curse 0x192, 3 [?]
+}
+
+/// <summary>Element <see cref="Index"/> of a creature field (0 for a scalar field). <c>CreatureField</c> converts to it.</summary>
+/// <param name="PastEnd">The index may run past the field's end (<see cref="CreatureField.PastEnd"/>): the program's own
+/// arithmetic from the field's first byte, as <c>0x32 + spell id</c> for any id, which reads the bytes after the field.</param>
+public readonly record struct CreatureRef(CreatureField Field, int Index, bool PastEnd = false)
+{
+    public static implicit operator CreatureRef(CreatureField f) => new(f, 0);
+
+    public static CreatureRef operator +(CreatureRef r, int i) => r with { Index = r.Index + i };
+
+    public static CreatureRef operator -(CreatureRef r, int i) => r with { Index = r.Index - i };
+
+    public override string ToString() => (Index == 0 ? Field.Key : $"{Field.Key}+{Index}") + (PastEnd ? " (past end)" : "");
+}
+
+/// <summary>A creature field's place in one game's record: first byte, element count and the step between elements (bytes).</summary>
+public readonly record struct CreatureSlot(int Offset, int Count, int Stride = 1)
+{
+    public int End => Offset + (Count - 1) * Stride + 1;
+}
+
+/// <summary>A creature field the game's record does not have, or an index past the field's end.</summary>
+public sealed class CreatureFieldException(string message) : InvalidOperationException(message);
+
+/// <summary>
+/// Where one game keeps each <see cref="CreatureField"/> (docs/multi-game.md "The plan" 3). Core reads and writes the
+/// creature record through it, so a routine whose program code only moved fields between PoR and Curse (the routine
+/// ledger's CHANGED-layout grade) is one port for both. A field the game lacks is absent (reading it throws
+/// <see cref="CreatureFieldException"/>); no offset is guessed.
+/// </summary>
+public sealed class CreatureLayout
+{
+    private readonly CreatureSlot?[] _slots;
+
+    public string Name { get; }
+    public int RecordSize { get; }
+
+    private CreatureLayout(string name, int recordSize, IReadOnlyDictionary<CreatureField, CreatureSlot> slots)
+    {
+        Name = name;
+        RecordSize = recordSize;
+        _slots = new CreatureSlot?[CreatureField.All.Count];
+        foreach (var (f, s) in slots)
+        {
+            if (s.Offset < 0 || s.End > recordSize)
+                throw new ArgumentException($"{name}: {f} at 0x{s.Offset:X} runs past the {recordSize}-byte record");
+            _slots[f.Id] = s;
+        }
+    }
+
+    /// <summary>The field's slot, or null when the game's record has no such field.</summary>
+    public CreatureSlot? Slot(CreatureField f) => _slots[f.Id];
+
+    public bool Has(CreatureField f) => _slots[f.Id] is not null;
+
+    /// <summary>The byte offset of <paramref name="r"/> in this game's record.</summary>
+    /// <exception cref="CreatureFieldException">The game has no such field, or the index is past its end.</exception>
+    public int Offset(CreatureRef r)
+    {
+        var s = _slots[r.Field.Id] ?? throw new CreatureFieldException($"the {Name} creature record has no field {r.Field}");
+        if (r.PastEnd)
+        {
+            int at = s.Offset + r.Index * s.Stride;
+            if ((uint)at >= (uint)RecordSize)
+                throw new CreatureFieldException($"{r} is outside the {RecordSize}-byte {Name} creature record");
+            return at;
+        }
+        if ((uint)r.Index >= (uint)s.Count)
+            throw new CreatureFieldException($"{r} is past the end of {r.Field} ({s.Count}) in the {Name} creature record");
+        return s.Offset + r.Index * s.Stride;
+    }
+
+    /// <summary>The element count of <paramref name="f"/> in this game (0 when absent).</summary>
+    public int Count(CreatureField f) => _slots[f.Id]?.Count ?? 0;
+
+    /// <summary>The layout of a record of <paramref name="recordSize"/> bytes, or null for a size no layout has (SotSB's 439 bytes: not read yet).</summary>
+    public static CreatureLayout? ForSize(int recordSize) => recordSize switch
+    {
+        0x11D => Por,
+        0x1A6 => Cotab,
+        _ => null,
+    };
+
+    private static CreatureSlot S(int offset, int count = 1, int stride = 1) => new(offset, count, stride);
+
+    /// <summary>Pool of Radiance v1.3, 285 bytes (docs/re/character-format.md).</summary>
+    public static CreatureLayout Por { get; } = new("PoR", 0x11D, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x00, 16),
+        [CreatureField.Abilities] = S(0x10, 6),
+        [CreatureField.StrengthExceptional] = S(0x16),
+        [CreatureField.SpellsMemorised] = S(0x17, 21),
+        [CreatureField.SpellPrepHours] = S(0x2C),
+        [CreatureField.Thac0Base] = S(0x2D),
+        [CreatureField.Race] = S(0x2E),
+        [CreatureField.Class] = S(0x2F),
+        [CreatureField.Age] = S(0x30, 2),
+        [CreatureField.HpMax] = S(0x32),
+        [CreatureField.SpellsKnown] = S(0x32, 57),
+        [CreatureField.SweepLevel] = S(0x6B),
+        [CreatureField.Size] = S(0x6C),
+        [CreatureField.Saves] = S(0x6D, 5),
+        [CreatureField.MovementBase] = S(0x72),
+        [CreatureField.LevelHighest] = S(0x73),
+        [CreatureField.DrainLevels] = S(0x74),
+        [CreatureField.DrainHp] = S(0x75),
+        [CreatureField.UndeadTurnIndex] = S(0x76),
+        [CreatureField.ThiefSkills] = S(0x77, 8),
+        [CreatureField.EffectListPointer] = S(0x7F, 4),
+        [CreatureField.Unused83] = S(0x83),
+        [CreatureField.Npc] = S(0x84),
+        [CreatureField.TreasureShare] = S(0x85),
+        [CreatureField.Reserved86] = S(0x86, 2),
+        [CreatureField.Money] = S(0x88, 14),
+        [CreatureField.Levels] = S(0x96, 8),
+        [CreatureField.Gender] = S(0x9E),
+        [CreatureField.CreatureType] = S(0x9F),
+        [CreatureField.Alignment] = S(0xA0),
+        [CreatureField.BaseAttacks] = S(0xA1, 2),
+        [CreatureField.BaseDice] = S(0xA3, 2),
+        [CreatureField.BaseSides] = S(0xA5, 2),
+        [CreatureField.BaseBonus] = S(0xA7, 2),
+        [CreatureField.AcBase] = S(0xA9),
+        [CreatureField.StrBonusAllowed] = S(0xAA),
+        [CreatureField.RandomByte] = S(0xAB),
+        [CreatureField.Experience] = S(0xAC, 4),
+        [CreatureField.ItemUsability] = S(0xB0),
+        [CreatureField.HpRolled] = S(0xB1),
+        [CreatureField.ClericSlots] = S(0xB2, 3),
+        [CreatureField.MageSlots] = S(0xB5, 3),
+        [CreatureField.XpBase] = S(0xB8, 2),
+        [CreatureField.XpPerRolledHp] = S(0xBA),
+        [CreatureField.PortraitHead] = S(0xBB),
+        [CreatureField.PortraitBody] = S(0xBC),
+        [CreatureField.IconHead] = S(0xBD),
+        [CreatureField.IconBody] = S(0xBE),
+        [CreatureField.IconOrder] = S(0xBF),
+        [CreatureField.IconSize] = S(0xC0),
+        [CreatureField.IconColours] = S(0xC1, 6),
+        [CreatureField.ItemCount] = S(0xC7),
+        [CreatureField.ItemListPointer] = S(0xC8, 4),
+        [CreatureField.ReadiedPointers] = S(0xCC, 52),
+        [CreatureField.HandsUsed] = S(0x100),
+        [CreatureField.SaveBonus] = S(0x101),
+        [CreatureField.Encumbrance] = S(0x102, 2),
+        [CreatureField.NextPointer] = S(0x104, 4),
+        [CreatureField.CombatPointer] = S(0x108, 4),
+        [CreatureField.Status] = S(0x10C),
+        [CreatureField.InPlay] = S(0x10D),
+        [CreatureField.Hostile] = S(0x10E),
+        [CreatureField.AutoCombat] = S(0x10F),
+        [CreatureField.Thac0] = S(0x110),
+        [CreatureField.Ac] = S(0x111),
+        [CreatureField.AcRear] = S(0x112),
+        [CreatureField.Attacks] = S(0x113, 2),
+        [CreatureField.Dice] = S(0x115, 2),
+        [CreatureField.Sides] = S(0x117, 2),
+        [CreatureField.DamageBonus] = S(0x119, 2),
+        [CreatureField.Hp] = S(0x11B),
+        [CreatureField.Movement] = S(0x11C),
+    });
+
+    /// <summary>
+    /// Curse of the Azure Bonds v1.3, 422 bytes (docs/re/cotab-character-format.md, pinned by the program's PoR import
+    /// copy, cotab-por-import.md). PoR's one byte per ability is the <b>current</b> byte of Curse's pair (the
+    /// recalculations read it); the permanent byte is <see cref="CreatureField.AbilitiesPermanent"/>. Which of the two a
+    /// PoR routine's <i>write</i> must go to in Curse is decided per routine by its ledger entry, not here.
+    /// </summary>
+    public static CreatureLayout Cotab { get; } = new("Curse", 0x1A6, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x000, 16),
+        [CreatureField.AbilitiesPermanent] = S(0x010, 6, 2),
+        [CreatureField.Abilities] = S(0x011, 6, 2),
+        [CreatureField.StrengthExceptional] = S(0x01C),
+        [CreatureField.StrengthExceptionalPermanent] = S(0x01D),
+        [CreatureField.SpellsMemorised] = S(0x01E, 84),
+        [CreatureField.SpellPrepHours] = S(0x072), // [?] talonius only; 0 in every shipped record
+        [CreatureField.Thac0Base] = S(0x073),
+        [CreatureField.Race] = S(0x074),
+        [CreatureField.Class] = S(0x075),
+        [CreatureField.Age] = S(0x076, 2),
+        [CreatureField.HpMax] = S(0x078),
+        [CreatureField.SpellsKnown] = S(0x078, 101),
+        [CreatureField.SweepLevel] = S(0x0DD),
+        [CreatureField.Size] = S(0x0DE),
+        [CreatureField.Saves] = S(0x0DF, 5),
+        [CreatureField.MovementBase] = S(0x0E4),
+        [CreatureField.LevelHighest] = S(0x0E5),
+        [CreatureField.LevelAtChange] = S(0x0E6),
+        [CreatureField.DrainLevels] = S(0x0E7),
+        [CreatureField.DrainHp] = S(0x0E8),
+        [CreatureField.UndeadTurnIndex] = S(0x0E9),
+        [CreatureField.ThiefSkills] = S(0x0EA, 8),
+        [CreatureField.EffectListPointer] = S(0x0F2, 4),
+        [CreatureField.Unused83] = S(0x0F6),
+        [CreatureField.Npc] = S(0x0F7),
+        [CreatureField.TreasureShare] = S(0x0F8),
+        [CreatureField.Reserved86] = S(0x0F9, 2),
+        [CreatureField.Money] = S(0x0FB, 14),
+        [CreatureField.Levels] = S(0x109, 8),
+        [CreatureField.LevelsOld] = S(0x111, 8),
+        [CreatureField.Gender] = S(0x119),
+        [CreatureField.CreatureType] = S(0x11A),
+        [CreatureField.Alignment] = S(0x11B),
+        [CreatureField.BaseAttacks] = S(0x11C, 2),
+        [CreatureField.BaseDice] = S(0x11E, 2),
+        [CreatureField.BaseSides] = S(0x120, 2),
+        [CreatureField.BaseBonus] = S(0x122, 2),
+        [CreatureField.AcBase] = S(0x124),
+        [CreatureField.StrBonusAllowed] = S(0x125),
+        [CreatureField.RandomByte] = S(0x126),
+        [CreatureField.Experience] = S(0x127, 4),
+        [CreatureField.ItemUsability] = S(0x12B),
+        [CreatureField.HpRolled] = S(0x12C),
+        [CreatureField.ClericSlots] = S(0x12D, 5),
+        [CreatureField.DruidSlots] = S(0x132, 5),
+        [CreatureField.MageSlots] = S(0x137, 5),
+        [CreatureField.XpBase] = S(0x13C, 2),
+        [CreatureField.XpPerRolledHp] = S(0x13E),
+        [CreatureField.PortraitHead] = S(0x13F),
+        [CreatureField.PortraitBody] = S(0x140),
+        [CreatureField.IconHead] = S(0x141),
+        [CreatureField.IconBody] = S(0x142),
+        [CreatureField.IconOrder] = S(0x143),
+        [CreatureField.IconSize] = S(0x144),
+        [CreatureField.IconColours] = S(0x145, 6),
+        [CreatureField.CreatureTypeFlags] = S(0x14B),
+        [CreatureField.ItemCount] = S(0x14C),
+        [CreatureField.ItemListPointer] = S(0x14D, 4),
+        [CreatureField.ReadiedPointers] = S(0x151, 52),
+        [CreatureField.HandsUsed] = S(0x185),
+        [CreatureField.SaveBonus] = S(0x186),
+        [CreatureField.Encumbrance] = S(0x187, 2),
+        [CreatureField.NextPointer] = S(0x189, 4),
+        [CreatureField.CombatPointer] = S(0x18D, 4),
+        [CreatureField.CureDiseaseUses] = S(0x191),
+        [CreatureField.ScriptFlags] = S(0x192, 3),
+        [CreatureField.Status] = S(0x195),
+        [CreatureField.InPlay] = S(0x196),
+        [CreatureField.Hostile] = S(0x197),
+        [CreatureField.AutoCombat] = S(0x198),
+        [CreatureField.Thac0] = S(0x199),
+        [CreatureField.Ac] = S(0x19A),
+        [CreatureField.AcRear] = S(0x19B),
+        [CreatureField.Attacks] = S(0x19C, 2),
+        [CreatureField.Dice] = S(0x19E, 2),
+        [CreatureField.Sides] = S(0x1A0, 2),
+        [CreatureField.DamageBonus] = S(0x1A2, 2),
+        [CreatureField.Hp] = S(0x1A4),
+        [CreatureField.Movement] = S(0x1A5),
+    });
+}

@@ -147,7 +147,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         int i = 1;
         while (true)
         {
-            if (m[0x17 + i] == (byte)spell)
+            if (m[CreatureField.SpellsMemorised.PastEnd + i] == (byte)spell) // 0x17 + i, on past the 21 slots
                 break;
             if (i > 0x51)
             {

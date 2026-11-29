@@ -303,7 +303,7 @@ the earlier programs were not read (whether their tables sit at the same places 
 What the PoR importer (`PorImporter.cs`, `PorGameDirectory.cs`, `PorGeo.cs`, `PorSaveGame.cs`, `PorProgramData.cs`
 and friends) assumes that Curse breaks, file by file:
 
-1. **Game detection.** `Import` requires `ECL1..8.DAX` and nothing else; a Curse folder passes as PoR. A Curse
+1. **Game detection.** (Settled s84: `GameDetector`; each importer refuses another game's folder.) `Import` required `ECL1..8.DAX` and nothing else; a Curse folder passed as PoR. A Curse
    importer must tell the games apart (e.g. `CURSE`-only files such as `SKY.DAX`/`TILES.DAX`, the 422-byte
    `MON<d>CHA` blocks, or the program).
 2. **Disk loops** run 1..8 (`EclFiles`, `DiskOf`, the MON/ITEM loops): harmless for 1..6. Script and map ids stay
@@ -341,7 +341,9 @@ and friends) assumes that Curse breaks, file by file:
 
 **Build order for a Curse importer:**
 1. Detection and the directory class (disks 1–6, the extra files), reusing `PorGameDirectory`'s DAX access.
+   **Done (s84):** `GameDetector`, `CotabGameDirectory` over `DaxGameDirectory`.
 2. Scripts, maps and areas (unchanged codecs; Curse VM profile name, disk cell $7F12, the map-less scripts).
+   **Done (s84):** `goldbox-import cotab` (`docs/module-format.md` §16.1); the records' lists and the DOS art too.
 3. Records: the 422-byte creature field set for monsters; items, effects, treasure and `ITEMS` with Curse's class
    bits. `gbchar_cotab.py check` is the oracle.
 4. Art: the same DOS codec over every DAX (file name + id keys), plus BIGPIC, SKY, TILES.

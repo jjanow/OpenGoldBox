@@ -21,7 +21,7 @@ public sealed partial class CampFix
     /// <summary>The effects they cure: blindness 0x21, Bestow Curse 0x24.</summary>
     public const byte Blind = 0x21, Cursed = 0x24;
 
-    private const int Wisdom = 0x12;
+    private static readonly CreatureRef Wisdom = CreatureField.Abilities + 2;
 
     /// <summary>The POOLS choice (set by the Client): <see cref="Run"/> runs <see cref="RunPools"/> instead of Curse's.</summary>
     public Func<bool> Pools { get; set; } = () => false;

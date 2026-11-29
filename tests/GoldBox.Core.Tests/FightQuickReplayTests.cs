@@ -213,7 +213,7 @@ public class FightQuickReplayTests(ITestOutputHelper output)
     }
 
     private static readonly (int Off, string Name)[] RecordFields =
-        [(FightRules.Hp, "hp"), (FightRules.Status, "status"), (FightRules.InPlay, "inplay"), (0x10F, "auto")];
+        [(Por(FightRules.Hp), "hp"), (Por(FightRules.Status), "status"), (Por(FightRules.InPlay), "inplay"), (0x10F, "auto")];
 
     /// <summary>The compared fields of the replay: RandSeed, round, current, squares, record bytes, combat records.</summary>
     private static Dictionary<string, string> Fields(Fight fight, uint seed)

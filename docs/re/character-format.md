@@ -120,6 +120,9 @@ Field names in this document and in the JSON are ours.
 
 Total 0x11D = 285 bytes. Every byte is covered above.
 
+The engine reads these fields by name through `CreatureLayout.Por` (`src/GoldBox.Core/Ecl/CreatureLayout.cs`, s84); the
+module's JSON keys are `PorRecordFields.Creature`. Curse's places for the same fields: `cotab-character-format.md`.
+
 ## Enumerations
 
 Codes as stored. Names are AD&D rules terms, not game text.

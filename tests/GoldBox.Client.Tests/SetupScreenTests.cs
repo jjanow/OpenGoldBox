@@ -83,6 +83,26 @@ public class SetupScreenTests : IDisposable
     }
 
     [Fact]
+    public void Another_gold_box_games_folder_is_named_not_used()
+    {
+        var curse = Path.Combine(_root, "curse");
+        Directory.CreateDirectory(curse);
+        File.WriteAllText(Path.Combine(curse, "START.EXE"), "... curse.cfg ...");
+        File.WriteAllText(Path.Combine(curse, "GAME.OVR"), "");
+        File.WriteAllText(Path.Combine(curse, "ECL1.DAX"), "");
+        var host = new Host();
+        string? used = null;
+        var setup = new SetupScreen(host, "x", _root, d => used = d);
+        var input = new ActionInput(InputBindings.Defaults());
+        Press(setup, input, GameAction.Confirm);
+        var picker = Assert.IsType<FolderPickerScreen>(Assert.Single(host.Pushed));
+        picker.Browser.Open(curse);
+        Press(picker, input, GameAction.Confirm);
+        Assert.Null(used);
+        Assert.Equal("THAT IS CURSE OF THE AZURE BONDS, NOT POOL OF RADIANCE", setup.Note);
+    }
+
+    [Fact]
     public void Cancel_and_quit_close_the_window()
     {
         var host = new Host();

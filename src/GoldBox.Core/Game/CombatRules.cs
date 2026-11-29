@@ -14,10 +14,13 @@ public enum CreatureStatus : byte
 /// </summary>
 public static class CombatRules
 {
-    /// <summary>Record offsets the combat code reads (docs/re/character-format.md).</summary>
-    public const int Str = 0x10, Int = 0x11, Wis = 0x12, Dex = 0x13, Class = 0x2F, LevelHighest = 0x73, Npc = 0x84,
-        Money = 0x88, Experience = 0xAC, HpRolled = 0xB1, XpBase = 0xB8, XpPerRolledHp = 0xBA, Status = 0x10C,
-        InPlay = 0x10D, Hostile = 0x10E, AutoCombat = 0x10F, HpCurrent = 0x11B;
+    /// <summary>Record fields the combat code reads (docs/re/character-format.md; PoR offsets in the comments).</summary>
+    public static readonly CreatureRef Str = CreatureField.Abilities + 0, Int = CreatureField.Abilities + 1, // 0x10, 0x11
+        Wis = CreatureField.Abilities + 2, Dex = CreatureField.Abilities + 3, Class = CreatureField.Class, // 0x12, 0x13, 0x2F
+        LevelHighest = CreatureField.LevelHighest, Npc = CreatureField.Npc, Money = CreatureField.Money, // 0x73, 0x84, 0x88
+        Experience = CreatureField.Experience, HpRolled = CreatureField.HpRolled, XpBase = CreatureField.XpBase, // 0xAC, 0xB1, 0xB8
+        XpPerRolledHp = CreatureField.XpPerRolledHp, Status = CreatureField.Status, InPlay = CreatureField.InPlay, // 0xBA, 0x10C, 0x10D
+        Hostile = CreatureField.Hostile, AutoCombat = CreatureField.AutoCombat, HpCurrent = CreatureField.Hp; // 0x10E, 0x10F, 0x11B
 
     /// <summary>Item record offsets (docs/re/item-format.md): plus, equipped, value.</summary>
     public const int ItemPlus = 0x32, ItemEquipped = 0x34, ItemValue = 0x3A;
@@ -82,7 +85,7 @@ public static class CombatRules
     /// </summary>
     public static int ExperienceFor(EclCharacter c, int share)
     {
-        bool Prime(int offset) => c[offset] > 15;
+        bool Prime(CreatureRef ability) => c[ability] > 15;
         return c[Class] switch
         {
             0 => Prime(Wis) ? share / 10 + share : share,

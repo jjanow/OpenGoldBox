@@ -256,7 +256,7 @@ public sealed partial class EffectHandlers
                     return;
                 var w = MissileOf(a119);
                 if (w is null || w[0x32] == 0)
-                    if ((sbyte)a119[0x2E] > 0 || (sbyte)a119[0x73] < 4)
+                    if ((sbyte)a119[CreatureField.Race] > 0 || (sbyte)a119[CreatureField.LevelHighest] < 4)
                         F.PendingDamage = 0;
                 return;
             }

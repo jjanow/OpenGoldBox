@@ -11,7 +11,8 @@ namespace GoldBox.Core.Game;
 public static class Money
 {
     /// <summary>Creature record offsets.</summary>
-    public const int Coins = 0x88, Gold = 0x8E, Platinum = 0x90, Gems = 0x92, Jewellery = 0x94, Weight = 0x102;
+    public static readonly CreatureRef Coins = CreatureField.Money, Gold = CreatureField.Money + 6, Platinum = CreatureField.Money + 8,
+        Gems = CreatureField.Money + 10, Jewellery = CreatureField.Money + 12, Weight = CreatureField.Encumbrance;
     /// <summary>Pool indexes (DS:67F4 + 4·k).</summary>
     public const int PoolGold = 3, PoolPlatinum = 4, PoolGems = 5, PoolJewellery = 6;
 

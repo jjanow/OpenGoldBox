@@ -198,7 +198,7 @@ public class TradeTests
         a.Items.Add(Item(1)); // 10 coins' weight, so Items is offered
         var rig = new Rig(Weapons(), a);
         rig.ViewAnswers.Enqueue((int)ViewEntry.Drop);
-        rig.CoinAnswers.Enqueue(((Money.Gold - Money.Coins) / 2, 40)); // 40 gold
+        rig.CoinAnswers.Enqueue(((Money.Gold.Index - Money.Coins.Index) / 2, 40)); // 40 gold
         rig.CoinAnswers.Enqueue(null);
         rig.ViewAnswers.Enqueue((int)ViewEntry.Items);
         CharacterView.Run(rig.T, Venue.Camp);

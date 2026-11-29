@@ -2,6 +2,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -29,7 +30,7 @@ public sealed class AmigaGadget
     public const int RowLine = 192;
 
     /// <summary>The gadget highlight under <paramref name="choice"/>, or null (Original DOS, Best, or a module without the data).</summary>
-    public static AmigaGadget? Load(IPorContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
+    public static AmigaGadget? Load(IGameContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
     {
         if (choice != PorArtChoice.Amiga || content?.AmigaRow24() is not { } row24
             || content.Art(PorAmigaText.Container, PorAmigaText.Id, choice) is not { Variant: PorAmigaArt.Variant } font

@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -32,7 +33,7 @@ public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRun
 public sealed class PorGame
 {
     /// <summary>Everything the game reads: the player's folder, or an imported module.</summary>
-    public IPorContent Content { get; }
+    public IGameContent Content { get; }
     public PorViewArt Art { get; }
     public EclVm Vm { get; }
     public EclMemory Memory => Vm.Memory;
@@ -56,7 +57,7 @@ public sealed class PorGame
     /// <summary>The run of the area entry (vector 4 after a load or an entry).</summary>
     public EclRunResult EntryRun { get; private set; } = new(EclStopReason.Exit, 0);
 
-    private PorGame(IPorContent content, PorViewArt art, PorPlayer player, uint seed)
+    private PorGame(IGameContent content, PorViewArt art, PorPlayer player, uint seed)
     {
         Content = content;
         Art = art;
@@ -115,7 +116,7 @@ public sealed class PorGame
     /// (the training hall, PROGRAM 0) that read it before this returns.</param>
     /// <param name="mapBuffer">The session's map buffer (the running game's map): what a Load that reads no map leaves in
     /// memory (<see cref="Loaded"/>); null at the start-up.</param>
-    public static PorGame FromSave(IPorContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
+    public static PorGame FromSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
         int markerCounter = 0, Action<PorGame>? started = null, AreaMap? mapBuffer = null)
     {
         var (doc, problem) = ReadSave(content, savePath);
@@ -130,7 +131,7 @@ public sealed class PorGame
     /// <paramref name="saveDir"/>, then in the content's save folder (a party that cannot be read is left out, with a
     /// diagnostic, as before).
     /// </summary>
-    public static PorGame FromSave(IPorContent content, PorViewArt art, byte[] save, string saveDir, PorPlayer player, uint seed,
+    public static PorGame FromSave(IGameContent content, PorViewArt art, byte[] save, string saveDir, PorPlayer player, uint seed,
         string? fileName = null, int markerCounter = 0, Action<PorGame>? started = null, AreaMap? mapBuffer = null)
     {
         var (doc, problem) = ConvertOriginal(content, save, saveDir, fileName);
@@ -141,13 +142,13 @@ public sealed class PorGame
     }
 
     /// <summary>A save file as an engine save: an engine save as it is, an original converted (<see cref="ConvertOriginal"/>).</summary>
-    private static (Module.EngineSaveDocument Doc, string? Problem) ReadSave(IPorContent content, string savePath) =>
+    private static (Module.EngineSaveDocument Doc, string? Problem) ReadSave(IGameContent content, string savePath) =>
         Module.Por.PorEngineSave.IsEngineSave(savePath)
             ? (Module.Por.PorEngineSave.Read(savePath), null)
             : ConvertOriginal(content, File.ReadAllBytes(savePath), Path.GetDirectoryName(Path.GetFullPath(savePath))!,
                 Path.GetFileName(savePath));
 
-    private static (Module.EngineSaveDocument Doc, string? Problem) ConvertOriginal(IPorContent content, byte[] save, string saveDir,
+    private static (Module.EngineSaveDocument Doc, string? Problem) ConvertOriginal(IGameContent content, byte[] save, string saveDir,
         string? fileName)
     {
         var module = Module.Por.PorEngineSave.Identity(content);
@@ -169,11 +170,11 @@ public sealed class PorGame
     /// </summary>
     /// <param name="markerCounter">DS:6DDC as the session left it (a load keeps it; 0 at the start-up).</param>
     /// <param name="started">Called with the loaded game before vector 4 runs (see the save-file overload).</param>
-    public static PorGame FromSave(IPorContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player, uint seed,
+    public static PorGame FromSave(IGameContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player, uint seed,
         int markerCounter = 0, Action<PorGame>? started = null)
         => StartLoaded(content, art, save, player, seed, markerCounter, started, originalFile: false);
 
-    private static PorGame StartLoaded(IPorContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player,
+    private static PorGame StartLoaded(IGameContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player,
         uint seed, int markerCounter, Action<PorGame>? started, bool originalFile, AreaMap? mapBuffer = null)
     {
         var g = Loaded(content, art, save, player, seed, originalFile, mapBuffer);
@@ -187,7 +188,7 @@ public sealed class PorGame
     public byte LoadedInterfaceState { get; private set; }
 
     /// <summary>
-    /// The party menu's Load (0x1F5E8) of a save: as <see cref="FromSave(IPorContent, PorViewArt, string, PorPlayer, uint)"/>,
+    /// The party menu's Load (0x1F5E8) of a save: as <see cref="FromSave(IGameContent, PorViewArt, string, PorPlayer, uint)"/>,
     /// except that the menu goes on to the game only when the interface state read back from the save is not 0
     /// (0x19D8A tests DS:49F3). A save written at the party menu or in the training hall (state 0) leaves the program in
     /// the party menu with the save's party and memory (DS:49F8 stays 0): nothing runs here, and the menu's Begin runs
@@ -195,7 +196,7 @@ public sealed class PorGame
     /// tells which.
     /// </summary>
     /// <param name="started">Called with the loaded game (<see cref="LoadedInterfaceState"/> set) before its entry runs.</param>
-    public static PorGame LoadAtPartyMenu(IPorContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
+    public static PorGame LoadAtPartyMenu(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
         int markerCounter = 0, Action<PorGame>? started = null, AreaMap? mapBuffer = null)
     {
         var (doc, problem) = ReadSave(content, savePath);
@@ -216,7 +217,7 @@ public sealed class PorGame
     /// (<paramref name="mapBuffer"/>), or before any map was read the buffer as the start-up left it
     /// (<see cref="AreaMap.Unread"/>). The redraw draws the 3D view from it whenever $49E6 != 0 (P + D s43).
     /// </summary>
-    private static PorGame Loaded(IPorContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player,
+    private static PorGame Loaded(IGameContent content, PorViewArt art, Module.EngineSaveDocument save, PorPlayer player,
         uint seed, bool originalFile = false, AreaMap? mapBuffer = null)
     {
         var notes = Module.Por.PorEngineSave.Check(save, content.VmProfile, Module.Por.PorEngineSave.Identity(content));
@@ -403,7 +404,7 @@ public sealed class PorGame
     /// does with the switch left pending (s68; it had been followed at once).
     /// </summary>
     /// <param name="started">Called with the game before the script init runs (as for a load's entry).</param>
-    public static PorGame Enter(IPorContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player, uint seed,
+    public static PorGame Enter(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player, uint seed,
         Action<PorGame>? started = null)
     {
         int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
@@ -432,7 +433,7 @@ public sealed class PorGame
     /// menu's joins left it: order, current member) and the party size $6E3E, at the new game's square. Nothing runs yet:
     /// <see cref="RunNewGameEntry"/> runs the script, so a front end can show the game before the entry's first text.
     /// </summary>
-    public static PorGame NewGame(IPorContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed)
+    public static PorGame NewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed)
     {
         var g = new PorGame(content, art, player, seed);
         player.Qol?.Reset(); // no save: the QoL sections start empty
@@ -447,7 +448,7 @@ public sealed class PorGame
     /// DS:49F6 = 1 at 0xE965 / 0xE96A: portraits and monster pictures on; the engine keeps them in VM $49FF, the value the
     /// save writes, 0x1FEDC).
     /// </summary>
-    private static void NewGameState(IPorContent content, EclMemory m, EclParty party)
+    private static void NewGameState(IGameContent content, EclMemory m, EclParty party)
     {
         m.Party = party;
         m.Write(EclPartyRules.PartySizeCell, (ushort)party.Members.Count);
@@ -466,7 +467,7 @@ public sealed class PorGame
     /// 15,1 facing west, an empty script area; the party's records as they are. Load from the party menu
     /// (<see cref="LoadAtPartyMenu"/>) takes it back into the menu.
     /// </summary>
-    public static Module.EngineSaveDocument UnstartedSave(IPorContent content, EclParty party, char letter)
+    public static Module.EngineSaveDocument UnstartedSave(IGameContent content, EclParty party, char letter)
     {
         var m = new EclMemory(profile: content.VmProfile);
         NewGameState(content, m, party);
@@ -486,7 +487,7 @@ public sealed class PorGame
         return MenuSave(Content, Memory, party, letter);
     }
 
-    private static Module.EngineSaveDocument MenuSave(IPorContent content, EclMemory m, EclParty party, char letter)
+    private static Module.EngineSaveDocument MenuSave(IGameContent content, EclMemory m, EclParty party, char letter)
     {
         var bytes = PorSaveGame.Build(m, party.Members.Count, letter, interfaceState: 0);
         return Module.Por.PorEngineSave.FromOriginal(bytes, party, Module.Por.PorEngineSave.Identity(content),
@@ -518,7 +519,7 @@ public sealed class PorGame
     /// A session on a VM state set by <paramref name="setState"/> (e.g. a DOSBox capture's dump) with
     /// <paramref name="map"/> in memory; no script runs. For replays and tests.
     /// </summary>
-    public static PorGame Restore(IPorContent content, PorViewArt art, PorPlayer player, uint seed, Action<EclVm> setState,
+    public static PorGame Restore(IGameContent content, PorViewArt art, PorPlayer player, uint seed, Action<EclVm> setState,
         AreaMap? map, EclParty? party = null)
     {
         var g = new PorGame(content, art, player, seed);

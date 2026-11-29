@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Data.Module.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -11,7 +12,7 @@ namespace GoldBox.Data.Por;
 public static class PorShippedSave
 {
     /// <summary>The save of slot <paramref name="slot"/> and its party, or null when the content has none.</summary>
-    public static (PorSaveGame Save, EclParty Party)? Open(IPorContent content, char slot)
+    public static (PorSaveGame Save, EclParty Party)? Open(IGameContent content, char slot)
     {
         if (content.SaveFolder is not { } folder || !Directory.Exists(folder))
             return null;

@@ -56,7 +56,7 @@ public class CastProgramTests
             int spell = c.GetProperty("spell").GetInt32();
             var p = new EclParty();
             var caster = new EclCharacter { Name = "A" };
-            Convert.FromHexString(c.GetProperty("memorised").GetString()!).CopyTo(caster.Record, FightSpells.Memorised);
+            Convert.FromHexString(c.GetProperty("memorised").GetString()!).CopyTo(caster.Record, Por(FightSpells.Memorised));
             p.Members.Add(caster);
             p.SetCurrent(caster);
             var cast = new CampCast(new FightSpells(Spells.Value, new EffectHandlers(_ => 0), _ => 0), p)
@@ -98,7 +98,7 @@ public class CastProgramTests
             string where = $"case {n}: spell {spell}";
             Assert.True(expected.SequenceEqual(log), where + ": " + string.Join(",", expected) + " vs " + string.Join(",", log));
             Assert.Equal(c.GetProperty("done").GetInt32() != 0, done);
-            Assert.Equal(c.GetProperty("after").GetString(), Convert.ToHexString(caster.Record, FightSpells.Memorised, 21).ToLowerInvariant());
+            Assert.Equal(c.GetProperty("after").GetString(), Convert.ToHexString(caster.Record, Por(FightSpells.Memorised), 21).ToLowerInvariant());
         }
         Assert.True(n > 100, $"{n} cases");
     }

@@ -3,6 +3,7 @@ using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Module.Por;
 
@@ -28,7 +29,7 @@ public static class PorEngineSave
     };
 
     /// <summary>The identity of the content a game runs on: a module's, or <c>por</c> with no hash for a game folder.</summary>
-    public static SaveModuleRef Identity(IPorContent content) =>
+    public static SaveModuleRef Identity(IGameContent content) =>
         content is PorModule m ? Identity(m.Modules) : new SaveModuleRef { Id = "por" };
 
     /// <summary>

@@ -3,6 +3,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -31,7 +32,7 @@ public sealed record CombatPicture(int Width, int Height, byte[] Pixels, bool[]?
 /// share the terrain table, so the Amiga set (8 tiles; its 2 and 3 are DOS's 3 and
 /// 2, its 6 and 7 never drawn) is used as it is, as the Amiga shows it. Party icons (<see cref="Party"/>) are built
 /// the Amiga way from the Amiga CHEAD/CBODY when the module has the program's colour pairs
-/// (<see cref="IPorContent.AmigaIconPairs"/>), each colour nibble moved to a pen (<see cref="PorAmigaArt.IconPen"/>);
+/// (<see cref="IGameContent.AmigaIconPairs"/>), each colour nibble moved to a pen (<see cref="PorAmigaArt.IconPen"/>);
 /// otherwise DOS.
 /// </para>
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class CombatArt
     /// [?] block 11 is that picture, which of 11 / 139 the program draws when is not read).</summary>
     public const int HitMarker = 11;
 
-    private readonly IPorContent? _dir;
+    private readonly IGameContent? _dir;
     private readonly Dictionary<int, CombatPicture?> _cpic = [];
     private readonly Dictionary<int, CombatPicture?> _head = [], _body = [], _sprites = [];
     private readonly Dictionary<int, (DaxPicture P, int Base)?> _amigaHead = [], _amigaBody = [];
@@ -60,7 +61,7 @@ public sealed class CombatArt
     /// <param name="dir">The content.</param>
     /// <param name="choice">The art setting (DOS by default).</param>
     /// <param name="paletteBase">Where a 16-colour palette starts in the screen palette (<see cref="ScreenPalette.Base"/>); without it every picture is DOS.</param>
-    public CombatArt(IPorContent dir, PorArtChoice choice = PorArtChoice.Dos, Func<byte[], int>? paletteBase = null)
+    public CombatArt(IGameContent dir, PorArtChoice choice = PorArtChoice.Dos, Func<byte[], int>? paletteBase = null)
     {
         _dir = dir;
         UseArt(choice, paletteBase);
@@ -104,7 +105,7 @@ public sealed class CombatArt
     /// A one-picture block (not an animation) in <paramref name="choice"/>'s art, with the screen-palette index its
     /// colour 0 lands on (0 for DOS art), or null.
     /// </summary>
-    private static (DaxPicture P, int Base)? Single(IPorContent? dir, string file, int id, PorArtChoice choice,
+    private static (DaxPicture P, int Base)? Single(IGameContent? dir, string file, int id, PorArtChoice choice,
         Func<byte[], int>? paletteBase)
     {
         if (dir is null)

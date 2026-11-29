@@ -1,6 +1,7 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -20,7 +21,7 @@ public sealed class RuneGlyphs
     /// The Amiga rune font under <paramref name="choice"/>, its pens moved into the screen palette's run for its
     /// colours (<paramref name="paletteBase"/>), or null (Original DOS, or no such asset).
     /// </summary>
-    public static RuneGlyphs? Load(IPorContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
+    public static RuneGlyphs? Load(IGameContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
     {
         if (choice == PorArtChoice.Dos
             || content?.Art(PorAmigaRunes.Container, PorAmigaRunes.Id, choice) is not

@@ -67,7 +67,12 @@ public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclChara
     public const byte InFight = 5, InShop = 1;
     /// <summary>Creature bytes: memorised spells 0x17 (21), money words 0x88 (7), NPC 0x84, item count 0xC7, weight
     /// 0x102.</summary>
-    public const int Spells = 0x17, SpellSlots = 21, Money = 0x88, CoinKinds = 7, Npc = 0x84, ItemCount = 0xC7, Weight = 0x102;
+    public static readonly CreatureRef Spells = CreatureField.SpellsMemorised,
+        Money = CreatureField.Money,
+        Npc = CreatureField.Npc,
+        ItemCount = CreatureField.ItemCount,
+        Weight = CreatureField.Encumbrance;
+    public const int SpellSlots = 21, CoinKinds = 7;
     /// <summary>VM $49E5 (word [DS:49D2]+0x1CA): no item use / no magic here.</summary>
     public const ushort NoMagicCell = 0x49E5;
 

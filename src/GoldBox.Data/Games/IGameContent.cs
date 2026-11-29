@@ -3,18 +3,25 @@ using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Por;
 
-namespace GoldBox.Data.Por;
+namespace GoldBox.Data.Games;
 
 /// <summary>
-/// Pool of Radiance's content as the engine and the Client read it: scripts, maps, monsters, placed treasure, the item
-/// types, the program's tables and texts, the art and the shipped saves. Two sources implement it: the player's DOS
-/// folder (<see cref="PorGameDirectory"/>, the DAX files and the program) and an imported module
-/// (<see cref="Module.Por.PorModule"/>), which needs no game folder. Lookups take the disk number (DS:5376, VM $6E12) as the program does;
-/// both sources answer null where the program's file for that disk has no such block.
+/// A Gold Box game's content as the engine and the Client read it (docs/multi-game.md "The plan" 2): scripts, maps,
+/// monsters, placed treasure, the item types, the program's tables and texts, the art and the shipped saves. Two kinds
+/// of source implement it: the player's DOS folder (<see cref="DaxGameDirectory"/>: <see cref="PorGameDirectory"/>,
+/// <see cref="CotabGameDirectory"/>; the DAX files and the program) and an imported module
+/// (<see cref="Module.Por.PorModule"/>), which needs no game folder. Lookups take the disk number (the profile's disk
+/// cell: PoR DS:5376, VM $6E12) as the program does; every source answers null where the program's file for that disk
+/// has no such block. Members named after PoR's data (<see cref="PorProgramData"/>, the Amiga overlay) answer null for a
+/// game whose program tables are not located yet.
 /// </summary>
-public interface IPorContent : IEclScriptSource, IAreaMapSource
+public interface IGameContent : IEclScriptSource, IAreaMapSource
 {
+    /// <summary>The game the content is (<see cref="GameProfiles"/>).</summary>
+    GameProfile Game => GameProfiles.Por;
+
     /// <summary>For messages: the folder or module the content comes from.</summary>
     string Origin { get; }
 

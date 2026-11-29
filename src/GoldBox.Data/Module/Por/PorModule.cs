@@ -2,6 +2,7 @@ using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Data.Module.Por;
@@ -30,7 +31,7 @@ public sealed class ModuleHasNoVmException(string moduleId)
 /// hand-made module) is found on any disk.
 /// </para>
 /// </summary>
-public sealed class PorModule : IPorContent
+public sealed class PorModule : IGameContent
 {
     public ModuleResolver Modules { get; }
 
@@ -46,19 +47,35 @@ public sealed class PorModule : IPorContent
     /// <summary>The profile the module's <c>vm</c> names (<see cref="ModuleResolver.Vm"/>: its own, else a dependency's).</summary>
     public EclProfile VmProfile { get; }
 
+    /// <summary>
+    /// The game the module plays by: its manifest's <c>game</c> (<see cref="GameProfiles.ById"/>; none = PoR, as every
+    /// module written before s84). An id the engine does not know reads as PoR's.
+    /// </summary>
+    public GameProfile Game { get; }
+
+    /// <param name="modules">The module and its dependencies.</param>
+    /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set is not PoR's is
+    /// refused. False opens any known profile's module as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
-    /// <exception cref="EclProfileNotRunnableException">The profile is not PoR's (SotSB runs in the headless VM only).</exception>
-    public PorModule(ModuleResolver modules)
+    /// <exception cref="EclProfileNotRunnableException">With <paramref name="playable"/>: the profile is not PoR's (Curse
+    /// and SotSB run in the headless VM only).</exception>
+    public PorModule(ModuleResolver modules, bool playable = true)
     {
         Modules = modules;
         VmProfile = EclProfiles.ForVm(modules.Vm) ?? throw new ModuleHasNoVmException(modules.Main.Manifest.Id);
-        if (VmProfile.Handlers != EclHandlerSet.Por13)
+        if (playable && VmProfile.Handlers != EclHandlerSet.Por13)
             throw new EclProfileNotRunnableException(VmProfile);
+        Game = GameProfiles.ById(modules.Main.Manifest.Game) ?? GameProfiles.Por;
     }
 
+    /// <summary>A module the game host plays (PoR's handler set; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static PorModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
         new(ModuleResolver.Open(moduleRoot, searchFolders));
+
+    /// <summary>Any known game's module as content (scripts, maps, records, art), whether or not the host can play it.</summary>
+    public static PorModule OpenContent(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
+        new(ModuleResolver.Open(moduleRoot, searchFolders), playable: false);
 
     /// <summary>
     /// The bank a lookup of <paramref name="kind"/> uses on disk <paramref name="disk"/>: the disk when the VM profile

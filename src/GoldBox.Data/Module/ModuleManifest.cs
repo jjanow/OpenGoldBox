@@ -77,6 +77,11 @@ public sealed record ModuleManifest
     public string? Version { get; init; }
     /// <summary><c>game</c>, <c>base</c>, <c>design</c> or <c>addon</c>.</summary>
     public string Kind { get; init; } = "game";
+    /// <summary>
+    /// The Gold Box game whose engine rules the module plays by (<see cref="Games.GameProfiles"/>: <c>por</c>,
+    /// <c>cotab</c>, …; s84). Absent in modules written before s84, which are PoR's.
+    /// </summary>
+    public string? Game { get; init; }
     public string? Rules { get; init; }
     public string? Vm { get; init; }
     /// <summary>[?] what the engine passes to the start-up script; not written by the PoR importer yet (§18).</summary>

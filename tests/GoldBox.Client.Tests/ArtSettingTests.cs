@@ -7,6 +7,7 @@ using GoldBox.Data.Dax;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 using Microsoft.Xna.Framework;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Tests;
 
@@ -20,7 +21,7 @@ public class ArtSettingTests
 
     private static readonly byte[] AmigaPalette = [.. Enumerable.Range(0, 48).Select(i => (byte)(i * 5))];
 
-    private sealed class FakeContent : IPorContent
+    private sealed class FakeContent : IGameContent
     {
         public readonly Dictionary<(string, int), IReadOnlyList<DaxPicture>> Dos = [];
         public readonly Dictionary<(string, int), IReadOnlyList<DaxPicture>> Amiga = [];

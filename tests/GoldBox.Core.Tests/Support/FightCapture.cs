@@ -293,10 +293,10 @@ public sealed class FightCapture
 
     private static void Creature(Dictionary<string, string> f, int i, byte[] rec, IEnumerable<byte[]> effects, byte[] comb)
     {
-        f[$"#{i} hp"] = rec[FightRules.Hp].ToString();
-        f[$"#{i} status"] = rec[FightRules.Status].ToString();
-        f[$"#{i} inplay"] = rec[FightRules.InPlay].ToString();
-        f[$"#{i} quick"] = rec[CombatRules.AutoCombat].ToString();
+        f[$"#{i} hp"] = rec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(FightRules.Hp)].ToString();
+        f[$"#{i} status"] = rec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(FightRules.Status)].ToString();
+        f[$"#{i} inplay"] = rec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(FightRules.InPlay)].ToString();
+        f[$"#{i} quick"] = rec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(CombatRules.AutoCombat)].ToString();
         f[$"#{i} spells"] = Convert.ToHexString(rec, 0x17, 21);
         f[$"#{i} effects"] = string.Join(" ", effects.Select(e => Convert.ToHexString(e, 0, 5)));
         for (int b = 0; b < comb.Length; b++)

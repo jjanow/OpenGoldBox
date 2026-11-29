@@ -1,6 +1,7 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -20,7 +21,7 @@ public sealed class AmigaFrame
     public byte Zero { get; }
 
     /// <summary>The frame under <paramref name="choice"/>, its pens moved into the screen palette's run, or null.</summary>
-    public static AmigaFrame? Load(IPorContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
+    public static AmigaFrame? Load(IGameContent? content, PorArtChoice choice, Func<byte[], int> paletteBase)
     {
         if (choice != PorArtChoice.Amiga || content is null)
             return null;

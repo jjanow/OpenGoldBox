@@ -4,6 +4,7 @@ using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -1799,7 +1800,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// (<paramref name="loaded"/>) the loaded game's memory is saved instead
     /// (<see cref="GoldBox.Data.Por.PorGame.SaveAtPartyMenu"/>). Returns null when written, else what went wrong.
     /// </summary>
-    public string? SaveAtPartyMenu(char letter, EclParty party, GoldBox.Data.Por.IPorContent content,
+    public string? SaveAtPartyMenu(char letter, EclParty party, GoldBox.Data.Games.IGameContent content,
         GoldBox.Data.Por.PorGame? loaded = null)
     {
         if (SaveFolder is null)

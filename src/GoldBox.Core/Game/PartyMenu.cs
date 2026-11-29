@@ -20,7 +20,10 @@ public static class PartyMenu
     /// <summary>VM cell of the training hall's class mask ($6DA8; the hall's script sets it): Train is offered when it is non-zero.</summary>
     public const ushort TrainMaskCell = 0x6DA8;
 
-    public const int Npc = 0x84, IconOrder = 0xBF, RandomByte = 0xAB, InPlay = 0x10D;
+    public static readonly CreatureRef Npc = CreatureField.Npc,
+        IconOrder = CreatureField.IconOrder,
+        RandomByte = CreatureField.RandomByte,
+        InPlay = CreatureField.InPlay;
 
     /// <summary>
     /// The entries shown, in order (0x19B2D–0x19BA3, drawn from row 12 at 0x19BB2). With a current character: Drop,

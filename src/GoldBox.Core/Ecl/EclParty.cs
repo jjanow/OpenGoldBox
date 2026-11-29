@@ -30,17 +30,36 @@ public sealed class EclCharacter
 
     /// <param name="record">Initial bytes (cut or zero-padded to <paramref name="recordSize"/>).</param>
     /// <param name="recordSize">The dialect's record size (<see cref="Profiles.EclProfile.RecordSize"/>).</param>
-    public EclCharacter(byte[]? record = null, int recordSize = RecordSize)
+    /// <param name="layout">Where the game keeps each field; by default the layout for <paramref name="recordSize"/>
+    /// (<see cref="CreatureLayout.ForSize"/>; none for SotSB's record, whose fields are then reached by offset only).</param>
+    public EclCharacter(byte[]? record = null, int recordSize = RecordSize, CreatureLayout? layout = null)
     {
         Record = new byte[recordSize];
         if (record is not null)
             record.AsSpan(0, Math.Min(record.Length, recordSize)).CopyTo(Record);
+        Layout = layout ?? CreatureLayout.ForSize(recordSize);
     }
 
+    /// <summary>The game's record layout (docs/multi-game.md "The plan" 3), or null for a record size no layout has.</summary>
+    public CreatureLayout? Layout { get; }
+
+    /// <summary>The byte offset of a field in this record's layout.</summary>
+    /// <exception cref="CreatureFieldException">No layout, or the layout has no such field.</exception>
+    public int OffsetOf(CreatureRef field) =>
+        (Layout ?? throw new CreatureFieldException($"no creature layout for a {Record.Length}-byte record ({field})")).Offset(field);
+
+    /// <summary>A record byte by offset: the VM's character view and redirection tables (profile-driven) and raw copies.</summary>
     public byte this[int offset]
     {
         get => Record[offset];
         set => Record[offset] = value;
+    }
+
+    /// <summary>A record byte by field (<see cref="CreatureField"/>, or <c>field + i</c> for element i).</summary>
+    public byte this[CreatureRef field]
+    {
+        get => Record[OffsetOf(field)];
+        set => Record[OffsetOf(field)] = value;
     }
 
     public ushort Word(int offset) => (ushort)(Record[offset] | (Record[offset + 1] << 8));
@@ -50,6 +69,18 @@ public sealed class EclCharacter
         Record[offset] = (byte)value;
         Record[offset + 1] = (byte)(value >> 8);
     }
+
+    /// <summary>The u16 starting at a field's element (two bytes in a row in every layout: words, coin counts).</summary>
+    public ushort Word(CreatureRef field) => Word(OffsetOf(field));
+
+    public void SetWord(CreatureRef field, ushort value) => SetWord(OffsetOf(field), value);
+
+    /// <summary>The u32 starting at a field (experience).</summary>
+    public uint DWord(CreatureRef field) =>
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(Record.AsSpan(OffsetOf(field), 4));
+
+    public void SetDWord(CreatureRef field, uint value) =>
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(Record.AsSpan(OffsetOf(field), 4), value);
 
     /// <summary>Name: Pascal string at offset 0 (length byte ≤ 15, then the characters, rest zero).</summary>
     public string Name

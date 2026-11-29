@@ -8,6 +8,7 @@ using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
 using GoldBox.Data.Module.Por;
 using Xunit.Abstractions;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Core.Tests;
 
@@ -60,15 +61,15 @@ public class PorModuleTests(ITestOutputHelper output)
         Assert.True(PorModuleData.Report.Overland);
         // Located through GAME.OVR's code at the v1.3 offsets (docs/re/geo-format.md "Wilderness (overland)").
         Assert.Equal(new PorOverlandOffsets(0x3648, 0x0C36, 0x3C76), dir.Program()!.OverlandOffsets);
-        var a = ((IPorContent)dir).Overland()!;
-        var b = ((IPorContent)m).Overland()!;
+        var a = ((IGameContent)dir).Overland()!;
+        var b = ((IGameContent)m).Overland()!;
         Assert.Equal((44, 36, 9), (b.Width, b.Height, b.Sites.Count));
         Assert.Equal(a.Tiles, b.Tiles);
         Assert.Equal(a.Sites, b.Sites);
         // Areas 25-27 sit at the columns the program's view modes 2-4 use; no other area has an overland.
         AreaDocument Area(int id) => ModuleJson.Read<AreaDocument>(m.Modules.Main.Find(ResourceKey.Area(id), ".json")!);
         Assert.Equal([0, 13, 26], new[] { 25, 26, 27 }.Select(id => Area(id).Overland!.Column));
-        Assert.All(Enumerable.Range(0, 33), id => Assert.Equal(((IPorContent)dir).OverlandColumn(id), m.OverlandColumn(id)));
+        Assert.All(Enumerable.Range(0, 33), id => Assert.Equal(((IGameContent)dir).OverlandColumn(id), m.OverlandColumn(id)));
         Assert.Null(m.OverlandColumn(24));
         // The engine draws and fights on the same squares from either source.
         var cells = new Dictionary<ushort, ushort> { [OverlandMap.Cell4AB3] = 0xFE };
@@ -321,7 +322,7 @@ public class PorModuleTests(ITestOutputHelper output)
     {
         var dir = PorData.OpenRelease();
         var module = PorModuleData.Open();
-        string Run(IPorContent? content)
+        string Run(IGameContent? content)
         {
             var (g, host, ui) = NewGame(p => PorGame.Enter(content ?? dir, PorViewArt.Load(content ?? dir), script, 8, 8, Facing.North, p, 1234));
             return Snapshot(g.Vm, g.Loop.Map, host.Calls.Concat(ui.Calls), g.EntryRun);
@@ -331,17 +332,17 @@ public class PorModuleTests(ITestOutputHelper output)
         var fromModule = Run(counting);
         Assert.Equal(fromDax, fromModule);
         // The module served the run (not the folder): the script, the fight kit's item types, the map if any.
-        Assert.True(counting[nameof(IPorContent.LoadBlock)] > 0);
-        Assert.True(counting[nameof(IPorContent.ItemTypes)] > 0);
+        Assert.True(counting[nameof(IGameContent.LoadBlock)] > 0);
+        Assert.True(counting[nameof(IGameContent.ItemTypes)] > 0);
         // A map in memory after the entry came from the module (5 and the wilderness load none at 8,8 from fresh memory).
-        Assert.Equal(!fromDax.Contains("\nmap  ", StringComparison.Ordinal), counting[nameof(IPorContent.LoadMap)] > 0);
+        Assert.Equal(!fromDax.Contains("\nmap  ", StringComparison.Ordinal), counting[nameof(IGameContent.LoadMap)] > 0);
         if (script != 19)
         {
             // PorArea (the view check path) also runs from the module.
             var a = PorArea.Enter(dir, PorViewArt.Load(dir), script, 8, 8, Facing.North);
             var areaCounting = new CountingContent(module);
             var b = PorArea.Enter(areaCounting, PorViewArt.Load(module), script, 8, 8, Facing.North);
-            Assert.True(areaCounting[nameof(IPorContent.LoadBlock)] > 0 && areaCounting[nameof(IPorContent.LoadMap)] > 0);
+            Assert.True(areaCounting[nameof(IGameContent.LoadBlock)] > 0 && areaCounting[nameof(IGameContent.LoadMap)] > 0);
             Assert.Equal((a.Map.Id, a.SkyIndex, a.SkyAltIndex, a.EntryRun), (b.Map.Id, b.SkyIndex, b.SkyAltIndex, b.EntryRun));
             Assert.Equal(a.Map.PlanesArray, b.Map.PlanesArray);
             Assert.Equal(a.EntryCalls, b.EntryCalls);
@@ -361,7 +362,7 @@ public class PorModuleTests(ITestOutputHelper output)
             AreaCommand.Forward, AreaCommand.TurnRight, AreaCommand.Forward, AreaCommand.Search, AreaCommand.Forward,
             AreaCommand.TurnAround, AreaCommand.Forward, AreaCommand.Forward, AreaCommand.Forward,
         ];
-        List<string> Run(IPorContent? content)
+        List<string> Run(IGameContent? content)
         {
             // The module run reads the save from the module's saves/ folder (its engine save, the only form the module
             // keeps): nothing from the game folder.
@@ -388,7 +389,7 @@ public class PorModuleTests(ITestOutputHelper output)
         var fromModule = Run(counting);
         output.WriteLine($"{save}: {fromDax.Count} states; module calls {string.Join(", ", counting.Calls.Select(kv => $"{kv.Key} {kv.Value}"))}");
         // The save holds the script bytes (no script load); the map is read again from the module.
-        Assert.True(counting[nameof(IPorContent.LoadMap)] > 0 && counting[nameof(IPorContent.ItemTypes)] > 0);
+        Assert.True(counting[nameof(IGameContent.LoadMap)] > 0 && counting[nameof(IGameContent.ItemTypes)] > 0);
         Assert.Equal(fromDax.Count, fromModule.Count);
         for (int i = 0; i < fromDax.Count; i++)
             Assert.Equal(fromDax[i], fromModule[i]);
@@ -466,19 +467,19 @@ public class PorModuleTests(ITestOutputHelper output)
         var bytes = File.ReadAllBytes(savePath);
         var name = new PorSaveGame(bytes).PartyFileStems[0] + ".SAV";
         var raw = File.ReadAllBytes(dir.Find(name)!);
-        raw[LevelStats.Levels] = 3;
-        raw[LevelStats.Levels + 2] = 7;
-        raw[LevelStats.Levels + 5] = 3;
-        raw[LevelStats.ThiefLevel] = 3;
-        raw[LevelStats.Wisdom] = 17;
-        raw[LevelStats.LevelHighest] = 0;
-        raw[LevelStats.Thac0Base] = 40;
-        raw[LevelStats.FighterAttacks] = 0;
-        raw.AsSpan(LevelStats.KnownBase + 1, 0x38).Clear();
-        raw.AsSpan(LevelStats.Saves, 5).Fill(40);
-        raw.AsSpan(LevelStats.ThiefSkills + 1, 8).Fill(255);
-        raw.AsSpan(LevelStats.SlotsBase + 1, 6).Fill(40);
-        raw[PartyMenu.IconOrder] = 7;
+        raw[Por(LevelStats.Levels)] = 3;
+        raw[Por(LevelStats.Levels + 2)] = 7;
+        raw[Por(LevelStats.Levels + 5)] = 3;
+        raw[Por(LevelStats.ThiefLevel)] = 3;
+        raw[Por(LevelStats.Wisdom)] = 17;
+        raw[Por(LevelStats.LevelHighest)] = 0;
+        raw[Por(LevelStats.Thac0Base)] = 40;
+        raw[Por(LevelStats.FighterAttacks)] = 0;
+        raw.AsSpan(Por(LevelStats.KnownBase + 1), 0x38).Clear();
+        raw.AsSpan(Por(LevelStats.Saves), 5).Fill(40);
+        raw.AsSpan(Por(LevelStats.ThiefSkills + 1), 8).Fill(255);
+        raw.AsSpan(Por(LevelStats.SlotsBase + 1), 6).Fill(40);
+        raw[Por(PartyMenu.IconOrder)] = 7;
         var expected = new EclCharacter(raw);
         LevelStats.Apply(expected, dir.Program()!.LevelTables()!);
         expected[PartyMenu.IconOrder] = 0;
@@ -555,8 +556,8 @@ public class PorModuleTests(ITestOutputHelper output)
         foreach (var s in PorGoldenCaptures.All)
             cmp.Compare(s);
         output.WriteLine(string.Join(", ", counting.Calls.Select(kv => $"{kv.Key} {kv.Value}")));
-        Assert.True(counting[nameof(IPorContent.LoadBlock)] > 0);
-        Assert.True(counting[nameof(IPorContent.LoadMap)] > 0);
-        Assert.True(counting[nameof(IPorContent.Monster)] > 0);
+        Assert.True(counting[nameof(IGameContent.LoadBlock)] > 0);
+        Assert.True(counting[nameof(IGameContent.LoadMap)] > 0);
+        Assert.True(counting[nameof(IGameContent.Monster)] > 0);
     }
 }

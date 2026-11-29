@@ -1,5 +1,6 @@
 using GoldBox.Core.Game;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -31,7 +32,7 @@ public sealed class ClientResources
     /// shop's, temple's and loot's lines, the explore commands, …): what <see cref="AmigaView.LearnMenuLines"/> learns
     /// the words' spelling from for the Amiga pages, which draw the bytes as they are. The Amiga's lines are the DOS
     /// lines byte for byte (s43, every one compared with the Amiga <c>program</c>); its own wordings come from
-    /// <see cref="IPorContent.AmigaStrings"/>.
+    /// <see cref="IGameContent.AmigaStrings"/>.
     /// </summary>
     public IReadOnlyList<string> MenuLines { get; init; } = [];
 
@@ -85,7 +86,7 @@ public sealed class ClientResources
         SpellNamesDs = 0x2912, LevelNamesDs = 0xA79,
         GenderDs = 0xFEC, RaceDs = 0xF03, AlignmentDs = 0xF53, ClassDs = 0xD38, StatusDs = 0x1047, SheetCoinDs = 0xFFA;
 
-    private static List<string> MenuLinesOf(PorProgramData? program, Func<int, string?> ds, IPorContent dir)
+    private static List<string> MenuLinesOf(PorProgramData? program, Func<int, string?> ds, IGameContent dir)
     {
         var lines = new List<string?> { ds(CampMenuDs), ds(MagicMenuDs), ds(AlterMenuDs), ds(OrderMenuDs), ds(OrderMenuDs + 41) };
         if (program?.View?.ExploreCommands is { } commands)
@@ -108,7 +109,7 @@ public sealed class ClientResources
     private const int PartyMenuDs = 0x619;
 
     /// <summary>Reads everything from the player's folder or a module (missing pieces stay at their fallbacks).</summary>
-    public static ClientResources Load(IPorContent dir)
+    public static ClientResources Load(IGameContent dir)
     {
         var program = dir.Program();
         var items = dir.ItemTypes();

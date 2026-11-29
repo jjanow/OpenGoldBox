@@ -61,9 +61,21 @@ public readonly record struct TrainingOffer(TrainingRefusal Refusal, byte Train)
 /// </summary>
 public static class TrainingHall
 {
-    public const int Status = 0x10C, Levels = 0x96, Race = 0x2E, Strength = 0x10, Con = 0x14, ClassByte = 0x2F,
-        Experience = 0xAC, DrainLevels = 0x74, DrainHp = 0x75, MaxHp = 0x32, Hp = 0x11B, RolledHp = 0xB1,
-        MageLevel = 0x9B, Known = 0x32, Slots = 0xB1;
+    public static readonly CreatureRef Status = CreatureField.Status,
+        Levels = CreatureField.Levels,
+        Race = CreatureField.Race,
+        Strength = CreatureField.Abilities,
+        Con = CreatureField.Abilities + 4,
+        ClassByte = CreatureField.Class,
+        Experience = CreatureField.Experience,
+        DrainLevels = CreatureField.DrainLevels,
+        DrainHp = CreatureField.DrainHp,
+        MaxHp = CreatureField.HpMax,
+        Hp = CreatureField.Hp,
+        RolledHp = CreatureField.HpRolled,
+        MageLevel = CreatureField.Levels + 5,
+        Known = CreatureField.SpellsKnown.PastEnd,
+        Slots = CreatureField.ClericSlots - 1;
 
     /// <summary>The price of a level (immediate in 0x1C375 and 0x1C83E), in gold.</summary>
     public const int Price = 1000;
@@ -291,8 +303,7 @@ public static class TrainingHall
         for (int s = 1; s <= 0x38; s++)
         {
             int e = t.SpellTable + 16 * s;
-            int at = Slots + 3 * (sbyte)t.At(e) + (sbyte)t.At(e + 1);
-            if (at >= 0 && at < c.Record.Length && c[at] > 0 && c[Known + s] == 0)
+            if (CampSpells.SlotsFor(c, (sbyte)t.At(e), (sbyte)t.At(e + 1)) > 0 && c[Known + s] == 0)
                 list.Add(s);
         }
         return list;
@@ -347,7 +358,8 @@ public static class TrainingHall
 
     private static int Coin(EclCharacter c, sbyte k)
     {
-        int at = Money.Coins + 2 * k;
+        // The coin words by the layout; a k past them reads on through the record as the program does.
+        int at = c.OffsetOf(Money.Coins) + 2 * k;
         if (at < 0 || at + 1 >= c.Record.Length)
             throw new InvalidOperationException($"training payment reads past the record (coin {k}) [?]");
         return at;

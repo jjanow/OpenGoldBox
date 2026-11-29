@@ -84,8 +84,8 @@ public sealed partial class EffectHandlers
                 }
                 return;
             case 17: // 0xF2A9 Shield: AC byte at least 0x39 (AC 3), save + 1, no damage from Magic Missile (spell 15)
-                if (c[0x111] < 0x39)
-                    c[0x111] = 0x39;
+                if (c[CreatureField.Ac] < 0x39)
+                    c[CreatureField.Ac] = 0x39;
                 Cells.SaveRoll++;
                 if (Cells.Spell == 0x0F)
                     F.PendingDamage = 0;
@@ -154,8 +154,8 @@ public sealed partial class EffectHandlers
                 rec[CombatRecord.ItemUseAllowed] = 0;
                 rec[CombatRecord.CastAllowed] = 0;
                 RecalculateStats(c);
-                c[0x112] = c[0x112] > 0x34 ? (byte)(c[0x112] - 2) : (byte)0x32;
-                c[0x111] = c[0x112];
+                c[CreatureField.AcRear] = c[CreatureField.AcRear] > 0x34 ? (byte)(c[CreatureField.AcRear] - 2) : (byte)0x32;
+                c[CreatureField.Ac] = c[CreatureField.AcRear];
                 if (ReferenceEquals(c, Current))
                     Emit(c, EffectEvent.PanelRedrawn); // 0xF749–0xF761: START 0x1583 for DS:5D92
                 return;
@@ -177,8 +177,8 @@ public sealed partial class EffectHandlers
                 return;
             case 33: // 0xF807 Blind: attack − 4, AC bytes 0x111 and 0x112 − 4, save − 4
                 F.AttackRoll -= 4;
-                c[0x111] = (byte)(c[0x111] - 4);
-                c[0x112] = (byte)(c[0x112] - 4);
+                c[CreatureField.Ac] = (byte)(c[CreatureField.Ac] - 4);
+                c[CreatureField.AcRear] = (byte)(c[CreatureField.AcRear] - 4);
                 Cells.SaveRoll = (byte)(Cells.SaveRoll - 4);
                 return;
             case 34: // 0xF82A disease: handlers 0x2B and 0x2C with the same arguments
@@ -399,7 +399,7 @@ public sealed partial class EffectHandlers
         var item = c.Items.FirstOrDefault(i => i[0x2E] == 0x14 && i[0x31] == 0xF3);
         if (removed && item is not null)
             c.Items.Remove(item);
-        if (!removed && item is null && c[0xC7] < 0x10)
+        if (!removed && item is null && c[CreatureField.ItemCount] < 0x10)
         {
             var it = new byte[EclCharacter.ItemRecordSize];
             it[0x2E] = 0x14;

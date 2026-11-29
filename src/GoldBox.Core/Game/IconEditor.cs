@@ -36,7 +36,10 @@ public sealed class IconEditor
         Step = 5,
     }
 
-    public const int Head = 0xBD, Weapon = 0xBE, Size = 0xC0, Colours = 0xC1;
+    public static readonly CreatureRef Head = CreatureField.IconHead,
+        Weapon = CreatureField.IconBody,
+        Size = CreatureField.IconSize,
+        Colours = CreatureField.IconColours;
     public const int HeadCount = 14, WeaponCount = 32;
 
     /// <summary>DS:07BF + 41·state: the menu lines (string[40] each).</summary>
@@ -178,7 +181,8 @@ public sealed class IconEditor
         {
             if (Part is not ('H' or 'W'))
                 return; // 0x1D5E1: no other part; the key does nothing
-            int at = Part == 'H' ? Head : Weapon, n = Part == 'H' ? HeadCount : WeaponCount;
+            var at = Part == 'H' ? Head : Weapon;
+            int n = Part == 'H' ? HeadCount : WeaponCount;
             switch (k)
             {
                 case 'P':
@@ -203,7 +207,7 @@ public sealed class IconEditor
         }
         if (Parent != Menu.Colours)
             return;
-        int b = Colours - 1 + ColourByte;
+        var b = Colours + (ColourByte - 1);
         int lo = _c[b] & 0x0F, hi = _c[b] >> 4;
         switch (k)
         {

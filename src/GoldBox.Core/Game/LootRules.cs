@@ -14,7 +14,8 @@ public static class LootRules
     /// <summary>The spell ids the loot menu's D casts: Detect Magic, cleric (5) and magic-user (11).</summary>
     public const int ClericDetect = 5, MageDetect = 11;
 
-    private const int Memorised = 0x17, Slots = 21;
+    private static readonly CreatureRef Memorised = CreatureField.SpellsMemorised;
+    private const int Slots = 21;
 
     /// <summary>
     /// 0x64A6–0x64FD: only when there are items, the memorised bytes 0x17 + k (k = 0..20) of the current character

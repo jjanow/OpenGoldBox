@@ -1,0 +1,122 @@
+using GoldBox.Core.Ecl.Profiles;
+
+namespace GoldBox.Data.Games;
+
+/// <summary>
+/// What differs between the Gold Box programs, per game (docs/multi-game.md "The plan" 1): the id a module's
+/// <c>game</c> names, how a DOS folder is recognised, the VM and rules profiles, the creature record and save sizes, the
+/// disks and the start-up rule. One instance per game in <see cref="GameProfiles"/>.
+/// </summary>
+public sealed record GameProfile
+{
+    /// <summary>The module's <c>game</c> and <c>source.game</c> (docs/module-format.md §4): <c>por</c>, <c>cotab</c>, …</summary>
+    public required string Id { get; init; }
+
+    public required string Title { get; init; }
+
+    /// <summary>The ECL VM profile the game's scripts run under (<see cref="EclProfiles"/>).</summary>
+    public required string Vm { get; init; }
+
+    /// <summary>The rules profile the module names (docs/module-format.md §5.2); null while none is defined.</summary>
+    public string? Rules { get; init; }
+
+    /// <summary>The highest disk digit of the game's files (<c>ECL1..n</c>, <c>GEO1..n</c>, …).</summary>
+    public required int Disks { get; init; }
+
+    /// <summary>
+    /// The configuration file the program names (START.EXE's text, e.g. <c>POOL.CFG</c>): the strongest detection
+    /// sign, since every release's start-up reads it.
+    /// </summary>
+    public required string ConfigFile { get; init; }
+
+    /// <summary>Files only this game's folder has (any one of them names the game; detection sign).</summary>
+    public required IReadOnlyList<string> MarkerFiles { get; init; }
+
+    /// <summary>The creature record (party member and monster) in bytes.</summary>
+    public required int RecordSize { get; init; }
+
+    /// <summary>The size of <c>SAVGAMx.DAT</c>.</summary>
+    public required int SaveSize { get; init; }
+
+    /// <summary>The script a new game starts with and its disk (null where the program's start-up picks it itself).</summary>
+    public (int Script, int Disk)? NewGameStart { get; init; }
+
+    /// <summary>START.EXE's SHA-256 per known release (recorded as the module's <c>source.release</c>; never a gate).</summary>
+    public IReadOnlyDictionary<string, string> KnownReleases { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>True when <c>goldbox-import</c> can turn a folder of this game into a module.</summary>
+    public required bool Importable { get; init; }
+
+    /// <summary>The VM profile itself.</summary>
+    public EclProfile VmProfile => EclProfiles.ForVm(Vm) ?? throw new InvalidOperationException($"no VM profile {Vm}");
+}
+
+/// <summary>The games the engine knows (docs/multi-game.md).</summary>
+public static class GameProfiles
+{
+    /// <summary>Pool of Radiance (DOS v1.3; docs/re/*).</summary>
+    public static GameProfile Por { get; } = new()
+    {
+        Id = "por",
+        Title = "Pool of Radiance",
+        Vm = EclProfiles.Por13.Name,
+        Rules = "por-1.3",
+        Disks = 8,
+        ConfigFile = "POOL.CFG",
+        // PoR-only art (docs/re/survey-cotab.md §8.11: Curse has none of them) and the configuration file.
+        MarkerFiles = ["ICON.DAX", "BACPAC.DAX", "SQRPACI.DAX", "FINAL5.DAX", "POOL.CFG"],
+        RecordSize = 0x11D,
+        SaveSize = 13137,
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["d825df2b174675c9088ba1489488bdeebe66ad2a22943f17d3a198e60b6a07bd"] = "1.3",
+        },
+        Importable = true,
+    };
+
+    /// <summary>Curse of the Azure Bonds (DOS v1.3; docs/re/survey-cotab.md, cotab-ecl.md).</summary>
+    public static GameProfile Cotab { get; } = new()
+    {
+        Id = "cotab",
+        Title = "Curse of the Azure Bonds",
+        Vm = EclProfiles.Cotab13Name,
+        Rules = null, // [?] no Curse rules profile yet (program tables not located: survey-cotab.md §8.10)
+        Disks = 6,
+        ConfigFile = "CURSE.CFG",
+        // TILES (the protection glyphs) is optional to the program, so the config file counts as well.
+        MarkerFiles = ["TILES.DAX", "CURSE.CFG"],
+        RecordSize = 0x1A6,
+        SaveSize = 13149,
+        NewGameStart = (1, 2), // area loop OVR 0x4061: $4BF2 = 0 → script 1 (disk 2); survey-cotab.md §1
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["42fcefd6785679568b00bc1fb5b1d81ac2773416be4a35e0363920ddf6b78acd"] = "1.3",
+        },
+        Importable = true,
+    };
+
+    /// <summary>Secret of the Silver Blades (DOS v1.3; docs/re/survey-sotsb.md): recognised, not importable yet.</summary>
+    public static GameProfile Sotsb { get; } = new()
+    {
+        Id = "sotsb",
+        Title = "Secret of the Silver Blades",
+        Vm = EclProfiles.Sotsb13.Name,
+        Rules = null,
+        Disks = 3,
+        ConfigFile = "BLADES.CFG",
+        MarkerFiles = ["SOUND.DAX", "BLADES.CFG"],
+        RecordSize = 0x1B7,
+        SaveSize = 0, // [?] not read
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["b6c08c3b0a6e0a6ebac76406f2d9abba7d7a3c8d62d4b0ac121778b9c9136036"] = "1.3",
+        },
+        Importable = false,
+    };
+
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb];
+
+    /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
+    public static GameProfile? ById(string? id) =>
+        id is null ? Por : All.FirstOrDefault(g => string.Equals(g.Id, id, StringComparison.Ordinal));
+}

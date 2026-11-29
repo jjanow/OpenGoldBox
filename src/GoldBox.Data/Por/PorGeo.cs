@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using GoldBox.Core.Explore;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -22,17 +23,17 @@ public static class PorGeo
     }
 
     /// <summary>Map <paramref name="id"/> from <c>GEO&lt;disk&gt;.DAX</c>.</summary>
-    public static AreaMap Load(PorGameDirectory dir, int disk, int id)
+    public static AreaMap Load(DaxGameDirectory dir, int disk, int id)
     {
         var dax = dir.Dax($"GEO{disk}.DAX") ?? throw new FileNotFoundException($"GEO{disk}.DAX not in {dir.Root}");
         var block = dax.Block(id) ?? throw new FormatException($"GEO{disk}.DAX has no block {id}");
         return Parse(block, id);
     }
 
-    /// <summary>The disk whose GEO file holds map <paramref name="id"/> (ids are unique over GEO1..8), or null.</summary>
-    public static int? DiskOf(PorGameDirectory dir, int id)
+    /// <summary>The disk whose GEO file holds map <paramref name="id"/> (ids are unique over the game's GEO files), or null.</summary>
+    public static int? DiskOf(DaxGameDirectory dir, int id)
     {
-        for (int d = 1; d <= 8; d++)
+        for (int d = 1; d <= dir.Game.Disks; d++)
             if (dir.Dax($"GEO{d}.DAX") is { } f && f.Contains(id))
                 return d;
         return null;

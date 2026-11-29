@@ -30,8 +30,12 @@ public static class TestImportCache
         WriteIndented = true,
     };
 
-    /// <summary>The module of <paramref name="gameDir"/> (with the Amiga overlay when given), imported once per build.</summary>
-    public static (string Dir, PorImportReport Report) Import(string name, string gameDir, string? amigaDir = null)
+    /// <summary>
+    /// The module of <paramref name="gameDir"/> (with the Amiga overlay when given), imported once per build, by PoR's
+    /// importer or by <paramref name="importer"/> (another game's: (game folder, new module folder) → report).
+    /// </summary>
+    public static (string Dir, PorImportReport Report) Import(string name, string gameDir, string? amigaDir = null,
+        Func<string, string, PorImportReport>? importer = null)
     {
         var dir = Path.Combine(Root, $"{name}-{PorModuleCache.Key(gameDir, amigaDir)}-{BuildKey}");
         var reportFile = dir + ".report.json";
@@ -45,7 +49,7 @@ public static class TestImportCache
 
         Directory.CreateDirectory(Root);
         var temp = Path.Combine(Root, $".import-{Guid.NewGuid():N}");
-        var report = PorImporter.Import(gameDir, temp, amigaDir);
+        var report = importer is null ? PorImporter.Import(gameDir, temp, amigaDir) : importer(gameDir, temp);
         try
         {
             Directory.Move(temp, dir);
@@ -106,7 +110,7 @@ public static class TestImportCache
     }
 
     private static readonly System.Text.RegularExpressions.Regex TestEntry = new(
-        @"^(\.import-|\.release-|test-|rules-|por-module-|por-module-again-|por-amiga-module-|por-release-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
+        @"^(\.import-|\.release-|test-|rules-|por-module-|por-module-again-|por-amiga-module-|por-release-|cotab-module-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
 
     private static bool IsTestEntry(string name) => TestEntry.IsMatch(name);
 

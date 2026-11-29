@@ -1,12 +1,19 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
-/// <summary>The player's Pool of Radiance (DOS) folder. File names are matched case-insensitively.</summary>
-public sealed class PorGameDirectory : IPorContent
+/// <summary>
+/// A Gold Box game's DOS folder: the DAX files, <c>ITEMS</c> and the shipped saves, read the same way for every game
+/// (docs/re/survey-cotab.md §1: the DAX container, GEO, the record lists and the item table are unchanged from PoR).
+/// File names are matched case-insensitively. Each game's class adds what its program holds (<see cref="PorGameDirectory"/>:
+/// the PoR program's tables and sound).
+/// </summary>
+public abstract class DaxGameDirectory : IGameContent
 {
     private readonly Dictionary<string, string> _files;
     private readonly Dictionary<int, DaxFile?> _ecl = [];
@@ -15,9 +22,15 @@ public sealed class PorGameDirectory : IPorContent
 
     public string Origin => Root;
 
-    public PorGameDirectory(string root)
+    /// <summary>The game the folder is read as (its disks, its VM profile).</summary>
+    public GameProfile Game { get; }
+
+    public virtual EclProfile VmProfile => Game.VmProfile;
+
+    protected DaxGameDirectory(string root, GameProfile game)
     {
         Root = root;
+        Game = game;
         _files = Directory.EnumerateFiles(root)
             .GroupBy(f => System.IO.Path.GetFileName(f).ToUpperInvariant())
             .ToDictionary(g => g.Key, g => g.First());
@@ -41,10 +54,10 @@ public sealed class PorGameDirectory : IPorContent
         return f;
     }
 
-    /// <summary>ECL1.DAX .. ECL8.DAX that exist, as (disk, file).</summary>
+    /// <summary>ECL1.DAX .. ECL&lt;disks&gt;.DAX that exist, as (disk, file).</summary>
     public IEnumerable<(int Disk, DaxFile File)> EclFiles()
     {
-        for (int d = 1; d <= 8; d++)
+        for (int d = 1; d <= Game.Disks; d++)
             if (Ecl(d) is { } f)
                 yield return (d, f);
     }
@@ -63,7 +76,7 @@ public sealed class PorGameDirectory : IPorContent
     /// <inheritdoc />
     public byte[]? LoadBlock(int disk, int script) => Ecl(disk)?.Block(script);
 
-    /// <summary>Disk whose ECL file holds <paramref name="script"/> (block ids are unique over the eight files).</summary>
+    /// <summary>Disk whose ECL file holds <paramref name="script"/> (block ids are unique over the disks' files).</summary>
     public int? DiskOf(int script) => EclFiles().Where(x => x.File.Contains(script)).Select(x => (int?)x.Disk).FirstOrDefault();
 
     public int? ScriptDisk(int script) => DiskOf(script);
@@ -103,10 +116,44 @@ public sealed class PorGameDirectory : IPorContent
     public BaseItemTable? ItemTypes() =>
         Find("ITEMS") is { } path && File.ReadAllBytes(path) is { Length: > 2 } bytes ? BaseItemTable.FromItemsFile(bytes) : null;
 
+    public IReadOnlyList<DaxPicture>? Picture(string file, int id)
+    {
+        if (Dax(file + ".DAX")?.Block(id) is not { } b)
+            return null;
+        try
+        {
+            return DaxPicture.DecodeFrames(b);
+        }
+        catch (DaxFormatException)
+        {
+            return null;
+        }
+    }
+
+    public byte[]? ArtData(string file, int id) => Dax(file + ".DAX")?.Block(id);
+
+    public string? SaveFolder => Root;
+
+    /// <summary>The program's tables and texts, or null where the game's are not located yet.</summary>
+    public abstract PorProgramData? Program();
+
+    /// <inheritdoc />
+    public abstract bool NoWrapOffMap(int script);
+}
+
+/// <summary>
+/// The player's Pool of Radiance (DOS) folder. It names <see cref="IGameContent"/> again so that its own
+/// <see cref="Sound"/> answers for the interface's default.
+/// </summary>
+public sealed class PorGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Por), IGameContent
+{
+    /// <summary>PoR v1.3 (<see cref="EclProfiles.Default"/>), whatever the profile's name.</summary>
+    public override EclProfile VmProfile => EclProfiles.Default;
+
     private PorProgramData? _program;
     private bool _programRead;
 
-    public PorProgramData? Program()
+    public override PorProgramData? Program()
     {
         if (!_programRead)
         {
@@ -129,24 +176,6 @@ public sealed class PorGameDirectory : IPorContent
         return _sound;
     }
 
-    public IReadOnlyList<DaxPicture>? Picture(string file, int id)
-    {
-        if (Dax(file + ".DAX")?.Block(id) is not { } b)
-            return null;
-        try
-        {
-            return DaxPicture.DecodeFrames(b);
-        }
-        catch (DaxFormatException)
-        {
-            return null;
-        }
-    }
-
-    public byte[]? ArtData(string file, int id) => Dax(file + ".DAX")?.Block(id);
-
-    public string? SaveFolder => Root;
-
     /// <summary>The program's rule (GAME.OVR 0x2EC5D).</summary>
-    public bool NoWrapOffMap(int script) => script is 0 or 10;
+    public override bool NoWrapOffMap(int script) => script is 0 or 10;
 }

@@ -10,7 +10,8 @@ public sealed partial class FightSpells
 {
     /// <summary>Creature bytes: maximum hit points 0x32, item readied 0x34, charges / power / kind 0x3C–0x3E,
     /// stack count 0x39 (item record).</summary>
-    public const int MaxHp = 0x32, ItemCharges = 0x3C, ItemPower = 0x3D, ItemKind = 0x3E, ItemCount = 0x39;
+    public static readonly CreatureRef MaxHp = CreatureField.HpMax;
+    public const int ItemCharges = 0x3C, ItemPower = 0x3D, ItemKind = 0x3E, ItemCount = 0x39;
 
     /// <summary>DS:6DB9 / DS:6DBA: the square the last aim chose (0x148BE starts it at the caster's square); the same
     /// cell the cast's facing (CastNow) reads.</summary>

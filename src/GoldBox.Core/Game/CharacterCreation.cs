@@ -34,13 +34,41 @@ public sealed class CreationTables
 /// </summary>
 public sealed class CharacterCreation
 {
-    public const int Name = 0x00, Abilities = 0x10, ExceptionalStrength = 0x16, Thac0Base = 0x2D, Race = 0x2E,
-        Class = 0x2F, Age = 0x30, HpMax = 0x32, KnownBase = 0x32, IconFootprint = 0x6C, MovementBase = 0x72,
-        LevelHighest = 0x73, Gold = 0x8E, Levels = 0x96, Gender = 0x9E, Alignment = 0xA0, PrimaryAttacks = 0xA1,
-        PrimaryDice = 0xA3, PrimarySides = 0xA5, AcBase = 0xA9, StrengthBonus = 0xAA, RandomByte = 0xAB,
-        Usable = 0xB0, HpRolled = 0xB1, ClericSlot1 = 0xB2, MageSlot1 = 0xB5, PortraitHead = 0xBB, PortraitBody = 0xBC,
-        IconHead = 0xBD, IconBody = 0xBE, IconSize = 0xC0, IconColours = 0xC1, Status = 0x10C, InPlay = 0x10D,
-        HpCurrent = 0x11B;
+    public static readonly CreatureRef Name = CreatureField.Name,
+        Abilities = CreatureField.Abilities,
+        ExceptionalStrength = CreatureField.StrengthExceptional,
+        Thac0Base = CreatureField.Thac0Base,
+        Race = CreatureField.Race,
+        Class = CreatureField.Class,
+        Age = CreatureField.Age,
+        HpMax = CreatureField.HpMax,
+        KnownBase = CreatureField.SpellsKnown.PastEnd,
+        IconFootprint = CreatureField.Size,
+        MovementBase = CreatureField.MovementBase,
+        LevelHighest = CreatureField.LevelHighest,
+        Gold = CreatureField.Money + 6,
+        Levels = CreatureField.Levels,
+        Gender = CreatureField.Gender,
+        Alignment = CreatureField.Alignment,
+        PrimaryAttacks = CreatureField.BaseAttacks,
+        PrimaryDice = CreatureField.BaseDice,
+        PrimarySides = CreatureField.BaseSides,
+        AcBase = CreatureField.AcBase,
+        StrengthBonus = CreatureField.StrBonusAllowed,
+        RandomByte = CreatureField.RandomByte,
+        Usable = CreatureField.ItemUsability,
+        HpRolled = CreatureField.HpRolled,
+        ClericSlot1 = CreatureField.ClericSlots,
+        MageSlot1 = CreatureField.MageSlots,
+        PortraitHead = CreatureField.PortraitHead,
+        PortraitBody = CreatureField.PortraitBody,
+        IconHead = CreatureField.IconHead,
+        IconBody = CreatureField.IconBody,
+        IconSize = CreatureField.IconSize,
+        IconColours = CreatureField.IconColours,
+        Status = CreatureField.Status,
+        InPlay = CreatureField.InPlay,
+        HpCurrent = CreatureField.Hp;
 
     /// <summary>Stat indices (record 0x10 + i), as the program orders them.</summary>
     public const int Str = 0, Int = 1, Wis = 2, Dex = 3, Con = 4, Cha = 5;
@@ -253,7 +281,7 @@ public sealed class CharacterCreation
         c[ExceptionalStrength] = 0;
         for (int i = 0; i <= 5; i++)
         {
-            int at = Abilities + i;
+            var at = Abilities + i;
             c[at] = 0;
             for (int j = 0; j < 6; j++)
             {
@@ -372,7 +400,7 @@ public sealed class CharacterCreation
         StatRecalc.Recalculate(c, items);
     }
 
-    private void Clamp(int at, byte min, byte max, byte classMin)
+    private void Clamp(CreatureRef at, byte min, byte max, byte classMin)
     {
         var c = Character;
         if (c[at] < min)

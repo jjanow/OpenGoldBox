@@ -36,8 +36,14 @@ public readonly record struct CampEffectLine(int Spell, byte EffectId, bool Funk
 /// </summary>
 public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 {
-    public const int Memorised = 0x17, Slots = 21, PrepHours = 0x2C, Known = 0x32, SlotBase = 0xB1,
-        Status = 0x10C, InPlay = 0x10D, ClericLevel = 0x96, Hidden = 0x35, ScrollBytes = 0x3C, ScrollWord = 0x30;
+    public static readonly CreatureRef Memorised = CreatureField.SpellsMemorised,
+        PrepHours = CreatureField.SpellPrepHours,
+        Known = CreatureField.SpellsKnown.PastEnd, // 0x32 + spell id, any id (as the program)
+        SlotBase = CreatureField.ClericSlots - 1,
+        Status = CreatureField.Status,
+        InPlay = CreatureField.InPlay,
+        ClericLevel = CreatureField.Levels;
+    public const int Slots = 21, Hidden = 0x35, ScrollBytes = 0x3C, ScrollWord = 0x30;
 
     /// <summary>VM cell the cast check reads (zone $4900 + 0x1CA bytes = $49E5): non-zero = no spells here.</summary>
     public const ushort AntiMagicCell = 0x49E5;
@@ -129,12 +135,20 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     // ---- Slots (0x17A8D) and memorising (0x1813B, 0x18055) --------------------------------------------------------
 
-    /// <summary>The slot byte for a class and level (0xB1 + 3·class + level; unchecked like the program, so a level
-    /// above 3 reads other record bytes).</summary>
+    /// <summary>The slot byte for a class and level (PoR 0xB1 + 3·class + level; unchecked like the program, so a
+    /// level above 3 reads other record bytes). Cleric (0) and magic-user (1) levels the layout has go through it (Curse
+    /// keeps the magic-user list at 0x137); any other pair reads on from the cleric list as PoR's arithmetic does.</summary>
     public static byte SlotsFor(EclCharacter c, int cls, int level)
     {
-        int off = SlotBase + 3 * cls + level;
-        return off is >= 0 and < EclCharacter.RecordSize ? c[off] : (byte)0;
+        if (c.Layout is { } l && level >= 1)
+        {
+            if (cls == 0 && level <= l.Count(CreatureField.ClericSlots))
+                return c[CreatureField.ClericSlots + (level - 1)];
+            if (cls == 1 && level <= l.Count(CreatureField.MageSlots))
+                return c[CreatureField.MageSlots + (level - 1)];
+        }
+        int off = c.OffsetOf(CreatureField.ClericSlots) - 1 + 3 * cls + level;
+        return off >= 0 && off < c.Record.Length ? c[off] : (byte)0;
     }
 
     /// <summary>
@@ -176,10 +190,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
         var t = Table[spell];
         if (SlotsLeft(c, t.Level, t.CastClass) == 0)
             return false;
-        int off = Memorised;
-        while (off < EclCharacter.RecordSize && c[off] != 0)
+        int off = c.OffsetOf(Memorised); // the walk runs on past the slots, by offset, as the program's
+        while (off < c.Record.Length && c[off] != 0)
             off++;
-        if (off >= EclCharacter.RecordSize)
+        if (off >= c.Record.Length)
             return false;
         c[off] = (byte)(spell + 0x80);
         Sort(c);

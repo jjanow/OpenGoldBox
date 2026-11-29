@@ -68,7 +68,7 @@ public static class EncounterRules
     public const byte EffectDoubleMove = 0x27, EffectHalveMove = 0x2A;
 
     /// <summary>Record byte of the current movement (character-format.md 0x11C).</summary>
-    public const int MovementOffset = 0x11C;
+    public static readonly CreatureRef MovementOffset = CreatureField.Movement;
 
     /// <summary>
     /// How many squares the monsters can be from the party, 0–2 (GAME.OVR 0x7955). Outdoors ($49E6 = 0) always 2.

@@ -90,6 +90,14 @@ public static class EclValueSets
         return found;
     }
 
+    /// <summary>
+    /// The immediate values SAVE writes to <paramref name="cell"/> anywhere in the reached code (e.g. Curse's view flag
+    /// $4BE6: 0 only in the overland scripts, docs/re/survey-cotab.md §1).
+    /// </summary>
+    public static IReadOnlySet<int> ImmediateWrites(EclAnalysis an, ushort cell) =>
+        an.Instructions.Values.Where(p => p.Op == EclOpcodes.Save && Dst(p) == cell && Immediate(p.Operands[0]) is not null)
+            .Select(p => Immediate(p.Operands[0])!.Value).ToHashSet();
+
     private static IReadOnlySet<int>? Before(Context ctx, int offset, ushort cell, int depth)
     {
         if (depth > 64 || cell is < FirstTemporary or > LastTemporary)

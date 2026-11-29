@@ -1,5 +1,6 @@
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -13,7 +14,7 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class ClientArt
 {
-    private readonly IPorContent? _content;
+    private readonly IGameContent? _content;
     private readonly PorViewArt? _view;
 
     public ScreenPalette Palette { get; }
@@ -40,7 +41,7 @@ public sealed class ClientArt
     {
     }
 
-    public ClientArt(IPorContent? content, PorViewArt? view, ScreenPalette palette, PorArtChoice choice)
+    public ClientArt(IGameContent? content, PorViewArt? view, ScreenPalette palette, PorArtChoice choice)
     {
         _content = content;
         _view = view;

@@ -19,7 +19,9 @@ public readonly record struct ReadyResult(ReadyRefusal Refusal, byte[]? InTheWay
 public static class ItemCommands
 {
     /// <summary>Creature bytes: hands in use 0x100 (START 0x1758), class mask 0xB0, computer-controlled 0x10F.</summary>
-    public const int HandsUsed = 0x100, ClassMask = 0xB0, AutoCombat = 0x10F;
+    public static readonly CreatureRef HandsUsed = CreatureField.HandsUsed,
+        ClassMask = CreatureField.ItemUsability,
+        AutoCombat = CreatureField.AutoCombat;
     /// <summary>Item bytes: readied 0x34, cursed 0x36, handler kind 0x3E (above 0x7F: 0x2AEEA runs on ready / unready).</summary>
     public const int Readied = 0x34, Cursed = 0x36, Kind = 0x3E;
 

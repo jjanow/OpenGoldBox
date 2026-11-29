@@ -41,9 +41,11 @@ public sealed class CharacterModify
     public const int HpField = 6, FieldCount = 7;
 
     /// <summary>Record bytes: experience (dword), NPC treasure share (Keep writes 1), fighter level.</summary>
-    public const int Experience = 0xAC, TreasureShare = 0x85, FighterLevel = 0x98;
+    public static readonly CreatureRef Experience = CreatureField.Experience,
+        TreasureShare = CreatureField.TreasureShare,
+        FighterLevel = CreatureField.Levels + 2;
 
-    private const int Abilities = CharacterCreation.Abilities, Exceptional = CharacterCreation.ExceptionalStrength,
+    private static readonly CreatureRef Abilities = CharacterCreation.Abilities, Exceptional = CharacterCreation.ExceptionalStrength,
         HpMax = CharacterCreation.HpMax, HpCurrent = CharacterCreation.HpCurrent, Levels = CharacterCreation.Levels;
 
     private readonly CreationTables _t;
@@ -150,7 +152,7 @@ public sealed class CharacterModify
             c[HpCurrent] = c[HpMax];
             return;
         }
-        int at = Abilities + Field;
+        var at = Abilities + Field;
         c[at]--;
         if (Field == 0 && c[Exceptional] > 0)
         {
@@ -182,7 +184,7 @@ public sealed class CharacterModify
             c[HpCurrent] = c[HpMax];
             return;
         }
-        int at = Abilities + Field;
+        var at = Abilities + Field;
         c[at]++;
         var (_, max) = Limits(Field);
         if (c[at] > max)

@@ -9,7 +9,8 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public static class Carrying
 {
-    private const int Str = 0x10, StrExceptional = 0x16;
+    private static readonly CreatureRef Str = CreatureField.Abilities,
+        StrExceptional = CreatureField.StrengthExceptional;
 
     /// <summary>
     /// The strength code (START 0x1D8A): Str 0..17 → Str; 18 → by exceptional strength 0 → 18, 1–50 → 19, 51–75 → 20,

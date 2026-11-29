@@ -101,6 +101,7 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
   "title": "Pool of Radiance",
   "version": "1.3.0",
   "kind": "game",
+  "game": "por",
   "rules": "por-1.3",
   "vm": "ecl-por-1.3",
   "start": { "area": 0, "map": 0, "x": 0, "y": 0, "facing": 0 },
@@ -117,6 +118,10 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
 
 - `kind`: `game` (imported original), `base` (shared library, e.g. `frua-base` built from the FRUA install), `design`
   (a FRUA or community adventure), `addon`.
+- `game` (s84, importer 0.7.46): the Gold Box game whose engine the module plays by (`por`, `cotab`; the engine's game
+  profiles, `GameProfiles`, docs/multi-game.md). A module without it (written before s84) is PoR's. The manifest is
+  outside the content hash (§15), so the field changed no save's hash. `source.release` is the release START.EXE's
+  hash names (`1.3`), absent for a release the engine does not know; it never refuses an import.
 - `rules` and `vm` name profiles that ship with the engine. `vm` is absent for event-only modules (FRUA designs).
   **No `vm` means no ECL VM** (settled s18). The VM a module runs under is the first `vm` in lookup order: the
   module's own, else its dependencies' (so an add-on with no `vm` runs under the game it extends). When no module in
@@ -195,7 +200,7 @@ The VM reads the layout, the regions, the opcode and IF-skip tables, the PROGRAM
 writes and clears, the character-view base) and the record size from the profile. The other fields name code: the
 handler set picks the branches in `EclVm` / `EclMemory` where a dialect's handler differs. The profile hangs off
 `EclMemory` (`new EclMemory(policy, profile)`; `EclVm.Profile` is the memory's). Both default to `ecl-por-1.3`, so
-callers that name none run PoR. `IPorContent.VmProfile` gives the content's profile: a DOS folder is `ecl-por-1.3`, and a
+callers that name none run PoR. `IGameContent.VmProfile` gives the content's profile: a DOS folder is `ecl-por-1.3`, and a
 module is its `vm` (section 4: its own or a dependency's; none fails with `ModuleHasNoVmException`). An unknown name
 fails when the module is opened (`UnknownEclProfileException`).
 
@@ -274,7 +279,7 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   IFs on the current map (3–6), so another map would read a stale value.
 - `noWrapOffMap`: PoR returns 0 off the map while scripts 0 or 10 run (`geo-format.md` "Edges"). Fields like this
   are per-area flags taken from program rules, written by the importer. The engine reads the flag from the area
-  (`IPorContent.NoWrapOffMap`, s16); the folder source answers with the program's rule (scripts 0 and 10).
+  (`IGameContent.NoWrapOffMap`, s16; `IPorContent` before s84); the folder source answers with the program's rule (scripts 0 and 10).
 - FRUA area header fields go in `areas/<id>.json` under `frua`: entry points, wall/backdrop/combat-art ids, 8 zones
   (backdrop, combat art, rest encounter, text), step events, summoned monster, undead modifier, camp and treasure
   pictures, area-view flag. The raw 290-byte header is kept beside them (`raw`, base64).
@@ -305,8 +310,8 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   code (`OverlandMap.DrawnTile`, traced from GAME.OVR 0x2DE39; the VM cells' meanings `[?]`, `geo-format.md`).
   **As built for PoR (s18):** the importer finds the tables through GAME.OVR's code (`PorOverland`: DS:3648, 44 × 36;
   DS:0C36, 9 × 6 bytes; the column table DS:3C76) and writes areas 25 / 26 / 27 with columns 0 / 13 / 26 (the
-  program's view modes 2–4). The engine reads the map through `IPorContent.Overland()` and the column through
-  `IPorContent.OverlandColumn(script)`; the combat arena's wilderness terrain comes from the overland's tiles, so an
+  program's view modes 2–4). The engine reads the map through `IGameContent.Overland()` and the column through
+  `IGameContent.OverlandColumn(script)`; the combat arena's wilderness terrain comes from the overland's tiles, so an
   edited overland changes both. The Client draws the overland view and travels on it (s19, `geo-format.md`
   "Overland view, move and entry"); the art is the module's `sqrpaci`, `bacpac` and `icon` (DOS or the Amiga overlay).
 
@@ -387,7 +392,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   the delay. `<id>.png` holds a frame's items stacked top to bottom (8-bit indexed, the 16 standard EGA colours as
   its palette); an animation has `<id>/<frame>.png`. A block that is not a picture keeps its bytes in `raw`
   (`WALLDEF<d>` wall-set records and the 8X8D1 font block 201). A block is written as a picture only when it encodes
-  back to the same bytes. Engine side: `IPorContent.Picture(file, id)` / `ArtData(file, id)`. Kind names
+  back to the same bytes. Engine side: `IGameContent.Picture(file, id)` / `ArtData(file, id)`. Kind names
   (`picture`, `sprite`, …) below are the long-term plan; the container names stand in for them in 0.x.
 - **Indexed PNG, never flattened to RGB.** The palette stays the palette, so colour cycling and palette swaps keep
   working. 16-colour EGA art is a 16-entry PNG. A 256-colour picture carries the colours it owns, and the JSON says
@@ -412,7 +417,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   HEAD is 56 px wide with no position (it belongs at x = 16 `[?]`), SPRIT frames are tighter, and PIC animations
   can have a different number of frames. Left out, so DOS draws them: the two placeholder blocks (SPRIT 1 and 9)
   and SPRIT 120, whose far frames are 8×1 stubs where DOS has art (one asset is drawn with one palette, so frames
-  are not mixed across variants). Scripts, maps, records and WALLDEF come from DOS only. Engine side: `IPorContent.Art(file, id, choice)`
+  are not mixed across variants). Scripts, maps, records and WALLDEF come from DOS only. Engine side: `IGameContent.Art(file, id, choice)`
   (`PorArtChoice` Dos / Best / Amiga) returns the frames and their palette, falling back to DOS. `Picture` and
   `ArtData` always return the DOS art, which the parity screens draw. The manifest lists `"variants": ["dos",
   "amiga"]` and sets Amiga as the default for every category (PLAN §4.3, decided s5).
@@ -424,7 +429,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   index 0 elsewhere) with the 16 colours its fade reads; the rows and places are read from the intro's code
   (`AmigaIntro.Panels`). The Client plays the Amiga intro from them (docs/re/start-menu.md §1a).
 - **Client (s18):** the art setting Original DOS / Best / Amiga (`--art dos|best|amiga`, settings key `"Art"`, the
-  controls screen's ART row; default Best) goes through `IPorContent.Art`. Each asset's palette gets its own run of 16
+  controls screen's ART row; default Best) goes through `IGameContent.Art`. Each asset's palette gets its own run of 16
   in a 256-entry screen palette (`ScreenPalette`; EGA stays 0–15), so DOS and Amiga art share a frame; the indices are
   moved into the run when the asset is loaded. Drawn through it: the 3D view's 8X8D tiles (Amiga 0 = DOS mask 13 on
   every tile; Amiga 202/203 have one blank tile more, DOS's count is used; s19: the backdrop then takes the Amiga
@@ -440,7 +445,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   being character c as the program's Text call draws it in a text cell, index 0 where no bit is set (not drawn: JAM1)
   and pen − 16 where one is; the PNG's palette is the interface colours 16–31 from `program`, no `paletteTable`.
   Without the folder the overlay has no rune font and the Client draws the DOS runes. Engine side:
-  `IPorContent.Art("PROTECT", 8, choice)`; Client `RuneGlyphs` under Best / Amiga.
+  `IGameContent.Art("PROTECT", 8, choice)`; Client `RuneGlyphs` under Best / Amiga.
 - **Text font (importer 0.7.24, s39):** with disk A's `fonts` folder the importer also reads `poolrad.font` (the font
   start-up sets on the window for all other text; name and height from `program`, `PorAmigaText`, after checking the
   code that draws with it) and writes `art/amiga/poolrad/0/8` (category `font`, source `poolrad.font` block 8): 256
@@ -450,7 +455,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   entry's bar pen and its two text pens; `row24`, importer 0.7.29: row 24's colours as register, 12-bit colour pairs;
   `source`). From importer 0.7.27 the Amiga combat art (CPIC, CHEAD, CBODY,
   COMSPR and the ground sets) carries palette table 0, the one the combat screen loads. Engine side:
-  `IPorContent.AmigaTextPens()`; Client `AmigaText` (`TextFont.Face`) under Amiga only (docs/re/por-art-formats.md §4
+  `IGameContent.AmigaTextPens()`; Client `AmigaText` (`TextFont.Face`) under Amiga only (docs/re/por-art-formats.md §4
   "Text font").
 - **Window frame (importer 0.7.26, s39):** `art/amiga/frame/0/1`–`/5` (category `frame`, source `program`, palette
   table 3): the top strip, bottom strip, left side, right side and corner the Amiga program's frame routine copies
@@ -459,13 +464,13 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 - **Party-icon colours (importer 0.7.5):** `art/amiga/icon-colours.json` (`AmigaIconColoursDocument`: `pairs`, the six
   index-pair bytes the Amiga program's party-icon recolouring reads, hunk 31 +0x210F, taken from the player's
   `program` after checking the three routines that read them; `source`). Written only when the pairs hold the pens of
-  the DOS colour pairs. Engine side: `IPorContent.AmigaIconPairs()`; the Client builds party icons the Amiga way under
+  the DOS colour pairs. Engine side: `IGameContent.AmigaIconPairs()`; the Client builds party icons the Amiga way under
   Best / Amiga (docs/re/por-art-formats.md §4 "Party icons").
 - **Land's-recovery tables (importer 0.7.42, s60):** `art/amiga/overland-recovery.json`
   (`AmigaOverlandRecoveryDocument`: `listA`, `listB` (tile numbers, bit 7 the high sheet), `map` (16 Amiga tile pens),
   `first`, `last`, `pan` ([x, y] per frame), `generatorHigh`, `generatorLow` (the recolour generator's nibble tables, 16
   each), `source`), read from the player's `program` after checking the routine hunk 13 +0x2872, its recolour hunk 27
-  +0x7160 and generator +0x72C8 (`PorAmigaOverlandRecovery`). Engine side: `IPorContent.AmigaOverlandRecovery()`; the
+  +0x7160 and generator +0x72C8 (`PorAmigaOverlandRecovery`). Engine side: `IGameContent.AmigaOverlandRecovery()`; the
   Client recolours Amiga tile sheets with it in step with the DOS pass (docs/re/geo-format.md "The land recovers").
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
@@ -482,7 +487,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   tables and the two voice-block arrays, the voice size, the tune count, the timer divisor and the BIOS-chain count,
   and `cueTable`: the data-segment offset (in `rules/program.json`) of the program's 16 cue words, which the engine
   reads from there (not copied). The engine (`GoldBox.Core.Sound`) runs the driver and synthesises the speaker or
-  the SN76489 from its port writes. Engine side: `IPorContent.Sound()`.
+  the SN76489 from its port writes. Engine side: `IGameContent.Sound()`.
 - **Variants** follow the art rule: `dos` is always there when the program had a driver; `amiga` is written by the
   Amiga overlay import (importer 0.7.9, s25): `audio/amiga/sound.json` (`AmigaSoundDocument`): `driver`
   (`amiga-por-1.0`, the players of docs/re/sound.md §5), `music` (base64: the music player's data hunk 28 whole,
@@ -490,7 +495,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `effects` (hunk 33 from `effectsOrigin` 0x574: the effect player's tables), `effectRelocs` (hunk 33 offsets of
   its sample pointers) and `effectSamples` (hunk 29), and `cues` (the 13 cue words at hunk 31 +0x18A8). Found
   through the players' code (`PorAmigaSound`: the relocated table operands must match). Engine side:
-  `IPorContent.AmigaSound()`; the engine runs the music and effect players through a shared `PaulaSynth`. The
+  `IGameContent.AmigaSound()`; the engine runs the music and effect players through a shared `PaulaSynth`. The
   Client plays Amiga music under Best / Amiga presentation or Amiga sound. Selecting Amiga sound enables the
   imported sampled effects. The other sound choices use the DOS effect driver.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
@@ -708,6 +713,22 @@ files and again through the engine's readers (2,489 comparisons). The module is 
 (`rules/overland.json`: tiles and special locations as bytes, through the engine, and the 29 areas' columns): 2,523;
 since s60 the land recovery's tables (seven byte tables and the squares, and through the engine): 2,532.
 With `--amiga` (Amiga v1.0, s17): 508 Amiga pictures over 16 files (every picture block except the three left out), each rebuilding to its decoded Amiga block (`PorAmigaArt.Check`); 5 MB more.
+
+### 16.1 Curse of the Azure Bonds (`goldbox-import cotab`, s84, first part)
+
+The same passes as PoR's (`DaxImport`: scripts, maps, monsters with their item and effect lists, placed treasure, the
+DOS art) over disks 1–6, under `vm: ecl-cotab-1.3`, `game: cotab`, no `rules` yet. Areas (`CotabImporter.Area`): the maps
+as PoR's with Curse's disk cell $7F12; `3d` when a map is loaded; `overland-picture` for the scripts that set the view flag
+$4BE6 to 0 and load the LOADFILES picture (80, 81, 82: BIGPIC 121, `re/survey-cotab.md` §1–2); no view for 18, 33, 35,
+48 (they keep the caller's map); `noWrapOffMap` false for every script `[?]` (the set is not read); no area names. Not
+imported yet, each named in the report's notes (the monsters carry the 422-byte creature fields, `PorRecordFields.CotabCreature`): `ITEMS` (Curse's class
+bits), the shipped save, the program's tables, texts and sound. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44
+item lists, 39 effect lists, 19 treasure lists, 600 art blocks (579 pictures, 21 raw); 1,627 comparisons, all identical.
+The game host refuses the module (`PorModule.Open`: the handler set is not PoR's); `PorModule.OpenContent` opens it as
+content for the headless VM and tools.
+
+Every importer refuses another game's folder and names it (`GameDetector`: the configuration file START.EXE names, and
+files only one game has; `goldbox-import detect DIR`).
 
 ## 17. Implementation order
 

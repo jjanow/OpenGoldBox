@@ -22,7 +22,7 @@ public static class GameClock
     public static readonly ushort[] Limits = [10, 10, 6, 24, 30, 12, 256];
 
     /// <summary>Record word the year carry increments for every member of the party list (character-format.md 0x30, age).</summary>
-    public const int AgeOffset = 0x30;
+    public static readonly CreatureRef AgeOffset = CreatureField.Age;
 
     /// <summary>
     /// 0x241A1: add <paramref name="count"/> (a byte) to cell <paramref name="unit"/> one at a time, carrying after each

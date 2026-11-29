@@ -3,6 +3,7 @@ using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Core.Tests;
 
@@ -124,7 +125,7 @@ public class EclProfileTests
     public void A_folder_is_por_and_a_module_takes_its_manifest_vm()
     {
         var tmp = new TempFolder();
-        Assert.Same(EclProfiles.Default, ((IPorContent)new PorGameDirectory(tmp.Path)).VmProfile);
+        Assert.Same(EclProfiles.Default, ((IGameContent)new PorGameDirectory(tmp.Path)).VmProfile);
 
         string Module(string folder, string? vm)
         {

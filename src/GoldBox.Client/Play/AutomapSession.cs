@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Qol;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -20,7 +21,7 @@ public sealed class AutomapSession
     private bool _restored;
     private int _restoredRevision;
     private readonly Dictionary<int, AreaMap?> _maps = [];
-    private IPorContent? _mapsOf;
+    private IGameContent? _mapsOf;
 
     private readonly Action _saved;
 

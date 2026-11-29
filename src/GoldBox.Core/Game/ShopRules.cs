@@ -11,7 +11,8 @@ namespace GoldBox.Core.Game;
 public static class ShopRules
 {
     /// <summary>Most items a character carries: the copy refuses a 17th (item count +0xC7 &gt; 15).</summary>
-    public const int ItemCount = 0xC7, MaxItems = 16;
+    public static readonly CreatureRef ItemCount = CreatureField.ItemCount;
+    public const int MaxItems = 16;
     /// <summary>Identify costs 200 gold (0x23025).</summary>
     public const ushort IdentifyPrice = 200;
 
@@ -202,7 +203,7 @@ public static class ShopRules
     public static ushort? Appraise(EclCharacter c, uint[] pool, bool jewellery, Func<int, int> random,
         Func<ushort, bool, bool> keep, int strengthAllowance)
     {
-        int at = jewellery ? Money.Jewellery : Money.Gems;
+        var at = jewellery ? Money.Jewellery : Money.Gems;
         if (c.Word(at) == 0)
             return null;
         c.SetWord(at, (ushort)(c.Word(at) - 1));
@@ -234,7 +235,7 @@ public static class ShopRules
     {
         foreach (var c in party)
         {
-            if (c[0x84] is not (0 or 0xB3))
+            if (c[CreatureField.Npc] is not (0 or 0xB3))
                 continue;
             for (int k = 0; k < 7; k++)
             {
@@ -260,7 +261,7 @@ public static class ShopRules
     /// </summary>
     public static bool Share(IReadOnlyList<EclCharacter> party, uint[] pool, Func<EclCharacter, int> strengthAllowance)
     {
-        int n = party.Count(c => c[0x84] is 0 or 0xB3);
+        int n = party.Count(c => c[CreatureField.Npc] is 0 or 0xB3);
         var per = new ushort[7];
         var rem = new ushort[7];
         for (int k = 0; k < 7; k++)
@@ -276,12 +277,12 @@ public static class ShopRules
         }
         foreach (var c in party)
         {
-            if (c[0x84] >= 0x80)
+            if (c[CreatureField.Npc] >= 0x80)
                 continue;
             int sa = strengthAllowance(c);
             for (int k = 6; k >= 0; k--)
             {
-                int at = Money.Coins + 2 * k;
+                var at = Money.Coins + 2 * k;
                 if (!Money.Overloaded(c, per[k], sa, out var room))
                 {
                     AddCoins(c, at, per[k]);
@@ -354,7 +355,7 @@ public static class ShopRules
         return true;
     }
 
-    private static void AddCoins(EclCharacter c, int at, ushort n)
+    private static void AddCoins(EclCharacter c, CreatureRef at, ushort n)
     {
         c.SetWord(at, unchecked((ushort)(c.Word(at) + n)));
         c.SetWord(Money.Weight, unchecked((ushort)(c.Word(Money.Weight) + n)));

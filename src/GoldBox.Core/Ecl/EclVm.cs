@@ -893,7 +893,7 @@ public sealed class EclVm
                 // P: a1 = 1 if a party member's class (record 0x2F) is ranger (4) or cleric/ranger (10), else 0; a2 = 0.
                 ushort ranger = 0;
                 if (PartyRulesFor("PSURPRISE"))
-                    ranger = (ushort)(Memory.Party!.Members.Any(m => m[0x2F] is 4 or 10) ? 1 : 0);
+                    ranger = (ushort)(Memory.Party!.Members.Any(m => m[CreatureField.Class] is 4 or 10) ? 1 : 0);
                 else
                     Diag("[?] PSURPRISE: no ranger assumed");
                 Memory.Write(DestWord(1), ranger);
@@ -1450,11 +1450,11 @@ public sealed class EclVm
             }
             else
             {
-                var used = party.Members.Select(m => (int)m[0xBF]).Where(x => x < 8).ToHashSet();
+                var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
                 byte slot = 0;
                 while (slot < 8 && used.Contains(slot))
                     slot++;
-                npc[0xBF] = slot;
+                npc[CreatureField.IconOrder] = slot;
                 party.Members.Add(npc);
                 party.CurrentIndex = party.Members.Count - 1;
                 Memory.Write(EclPartyRules.PartySizeCell, (ushort)(ReadMem(EclPartyRules.PartySizeCell) + 1));
@@ -1692,7 +1692,9 @@ public sealed class EclVm
         int total = 0;
         foreach (var m in party.Members)
         {
-            int s = m[0x11B] + 5 * Math.Max(m[0x111] - 60, 0) + 5 * Math.Max(m[0x110] - 39, 0) + 8 * m[0x9B] + 4 * m[0x96];
+            // PoR 0x11B HP, 0x111 AC, 0x110 THAC0, 0x9B magic-user level, 0x96 cleric level
+            int s = m[CreatureField.Hp] + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
+                    + 8 * m[CreatureField.Levels + 5] + 4 * m[CreatureField.Levels];
             total += s / 10;
         }
         return (ushort)(total & 0xFF);

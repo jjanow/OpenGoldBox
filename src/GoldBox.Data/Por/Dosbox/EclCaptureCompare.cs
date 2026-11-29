@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por.Dosbox;
 
@@ -140,10 +141,10 @@ public sealed class CaptureReport
 /// </summary>
 /// <param name="game">The game the captures replay on: the player's folder or an imported module (its program tables
 /// and shipped saves too).</param>
-public sealed class EclCaptureComparer(string fixturesDir, IPorContent game)
+public sealed class EclCaptureComparer(string fixturesDir, IGameContent game)
 {
     public string FixturesDir { get; } = fixturesDir;
-    public IPorContent Content { get; } = game;
+    public IGameContent Content { get; } = game;
 
     /// <summary>Upper bound on replays for one roll search.</summary>
     public int MaxAttempts { get; set; } = 20_000;

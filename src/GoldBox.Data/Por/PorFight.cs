@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -15,7 +16,7 @@ public static class PorFight
     /// GAME.OVR and <c>ITEMS</c>, or a module's <c>rules/program.json</c> and <c>records/itemTypes.json</c>); null when
     /// a table is not found.
     /// </summary>
-    public static FightKit? Kit(IPorContent content) =>
+    public static FightKit? Kit(IGameContent content) =>
         content.Program() is { } program && content.ItemTypes() is { } items ? program.FightKit(items) : null;
 
     /// <summary>The kit from the program and the base item table; null when a table is not found.</summary>

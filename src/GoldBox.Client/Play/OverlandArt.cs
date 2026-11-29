@@ -1,5 +1,6 @@
 using GoldBox.Data.Dax;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -18,9 +19,9 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class OverlandArt
 {
-    private readonly IPorContent? _content;
+    private readonly IGameContent? _content;
 
-    public OverlandArt(IPorContent? content)
+    public OverlandArt(IGameContent? content)
     {
         _content = content;
         Art = Empty;

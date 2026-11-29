@@ -35,7 +35,7 @@ public class IconEditorProgramTests
         {
             n++;
             var c = new EclCharacter();
-            Convert.FromHexString(k.GetProperty("icon").GetString()!).CopyTo(c.Record, IconEditor.Head);
+            Convert.FromHexString(k.GetProperty("icon").GetString()!).CopyTo(c.Record, Por(IconEditor.Head));
             var ed = new IconEditor(c);
             var answers = new Queue<char>(k.GetProperty("answers").GetString()!);
             foreach (char key in k.GetProperty("keys").GetString()!)
@@ -45,7 +45,7 @@ public class IconEditorProgramTests
                         break;
                     ed.Restart();
                 }
-            var got = Convert.ToHexString(c.Record, IconEditor.Head, 10).ToLowerInvariant();
+            var got = Convert.ToHexString(c.Record, Por(IconEditor.Head), 10).ToLowerInvariant();
             if (got != k.GetProperty("after").GetString())
                 fails.Add($"case {n}: {got} != {k.GetProperty("after").GetString()} (keys {k.GetProperty("keys").GetString()})");
         }

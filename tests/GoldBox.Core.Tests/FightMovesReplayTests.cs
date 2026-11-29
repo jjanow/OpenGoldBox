@@ -263,7 +263,7 @@ public class FightMovesReplayTests(ITestOutputHelper output)
     }
 
     private static readonly (int Off, string Name)[] RecordFields =
-        [(FightRules.Hp, "hp"), (FightRules.Status, "status"), (FightRules.InPlay, "inplay"), (0x10F, "auto")];
+        [(Por(FightRules.Hp), "hp"), (Por(FightRules.Status), "status"), (Por(FightRules.InPlay), "inplay"), (0x10F, "auto")];
 
     /// <summary>The compared fields: RandSeed, round, current, squares, record bytes, combat records, effects,
     /// memorised spells.</summary>
@@ -282,7 +282,7 @@ public class FightMovesReplayTests(ITestOutputHelper output)
             f[$"#{i} at"] = size > 0 ? $"{map.Position(c)} size {size}" : "off";
             foreach (var (off, name) in RecordFields)
                 f[$"#{i} {name}"] = c[off].ToString();
-            f[$"#{i} spells"] = Convert.ToHexString(c.Record.AsSpan(FightMenu.SpellsFirst, FightMenu.SpellsLast - FightMenu.SpellsFirst + 1));
+            f[$"#{i} spells"] = Convert.ToHexString(c.Record.AsSpan(Por(FightMenu.SpellsFirst), Por(FightMenu.SpellsLast) - Por(FightMenu.SpellsFirst) + 1));
             f[$"#{i} effects"] = string.Join(",", c.Effects.Select(e => Convert.ToHexString(e.AsSpan(0, 5))));
             var ours = fight.Record(c).Bytes;
             for (int b = 0; b < ours.Length; b++)
@@ -316,7 +316,7 @@ public class FightMovesReplayTests(ITestOutputHelper output)
             var rec = Hex(cc[i].GetProperty("record"));
             foreach (var (off, name) in RecordFields)
                 f[$"#{i} {name}"] = rec[off].ToString();
-            f[$"#{i} spells"] = Convert.ToHexString(rec.AsSpan(FightMenu.SpellsFirst, FightMenu.SpellsLast - FightMenu.SpellsFirst + 1));
+            f[$"#{i} spells"] = Convert.ToHexString(rec.AsSpan(Por(FightMenu.SpellsFirst), Por(FightMenu.SpellsLast) - Por(FightMenu.SpellsFirst) + 1));
             f[$"#{i} effects"] = string.Join(",", cc[i].GetProperty("effects").EnumerateArray()
                 .Select(e => Convert.ToHexString(Hex(e.GetProperty("record")).AsSpan(0, 5))));
             var comb = Hex(cc[i].GetProperty("combat"));

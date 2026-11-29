@@ -384,7 +384,7 @@ public sealed class AreaLoop
         EnterCommandRoutine();
         if (command == AreaCommand.View)
             Ui.View();
-        else if (Overland.Commands(Memory) || Memory.Party?.Current is not { } who || who[0x10C] == 0)
+        else if (Overland.Commands(Memory) || Memory.Party?.Current is not { } who || who[CreatureField.Status] == 0)
             Ui.Cast();
     }
 

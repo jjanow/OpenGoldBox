@@ -131,7 +131,9 @@ public sealed class FightMenu
     /// <summary>VM cells: no magic here ($49E5, word [DS:49D2]+0x1CA), the party attacked an ally ($6E33).</summary>
     public const ushort NoMagicCell = 0x49E5, AttackedAlliesCell = 0x6E33;
     /// <summary>Creature bytes: memorised spells 0x17–0x2B, item count 0xC7.</summary>
-    public const int SpellsFirst = 0x17, SpellsLast = 0x2B, ItemCount = 0xC7;
+    public static readonly CreatureRef SpellsFirst = CreatureField.SpellsMemorised,
+        SpellsLast = CreatureField.SpellsMemorised + 20,
+        ItemCount = CreatureField.ItemCount;
     /// <summary>Trigger classes of the target check 0x13880 (1 on the defender, 0 on the attacker).</summary>
     public const int TriggerTargetDefender = 1, TriggerTargetAttacker = 0;
     /// <summary>Aim's search range (0x15AFF) and the "from the weapon" range argument.</summary>
@@ -249,7 +251,7 @@ public sealed class FightMenu
         if (c[ItemCount] > 0)
             e.Add(FightCommand.Use);
         bool spells = false;
-        for (int i = SpellsFirst; i <= SpellsLast; i++)
+        for (var i = SpellsFirst; i.Index <= SpellsLast.Index; i += 1)
             if (c[i] > 0)
                 spells = true;
         if (spells && rec[CombatRecord.CastAllowed] != 0 && Fight.Memory.Read(NoMagicCell) == 0)

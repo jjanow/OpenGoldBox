@@ -94,8 +94,8 @@ public class MonsterAiCaptureTests
         Assert.Same(goblin, fight.Record(sean).Other);
         var gobRec = Hex(cap[8].GetProperty("record"));
         var gobCombat = Hex(cap[8].GetProperty("combat"));
-        Assert.Equal(gobRec[FightRules.Status], goblin[FightRules.Status]);
-        Assert.Equal(gobRec[FightRules.Hp], goblin[FightRules.Hp]);
+        Assert.Equal(gobRec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(FightRules.Status)], goblin[FightRules.Status]);
+        Assert.Equal(gobRec[GoldBox.Core.Ecl.CreatureLayout.Por.Offset(FightRules.Hp)], goblin[FightRules.Hp]);
         Assert.Equal(gobCombat[CombatRecord.Dying], fight.Record(goblin)[CombatRecord.Dying]);
         // The weapon pick left Sean's equipment as it was.
         var seanItems = cap[3].GetProperty("items").EnumerateArray().Select(i => Hex(i.GetProperty("record"))).ToList();

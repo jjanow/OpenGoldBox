@@ -6,6 +6,7 @@ using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Core.Tests;
 
@@ -88,7 +89,7 @@ public class FightStartCaptureTests
     /// per creature to r0_start's RandSeed. Returns the generator at r0_start's seed.
     /// </summary>
     private static (Fight Fight, CombatMap Map, EclMemory Memory, TurboPascalRandom Rng, List<JsonElement> Creatures)
-        StartMatches(IPorContent game, string capture, AreaMap map, (int X, int Y, int Facing, int Block) where)
+        StartMatches(IGameContent game, string capture, AreaMap map, (int X, int Y, int Facing, int Block) where)
     {
         var tables = PorCombatTables.Open(game)!;
         var pre = Load(capture, "pre_fight");

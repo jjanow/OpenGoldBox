@@ -40,20 +40,23 @@ public sealed record DoorMember(
     sbyte ThiefLevel,
     byte[] Memorised)
 {
-    public const int StrengthOffset = 0x10;
-    public const int StrengthExceptionalOffset = 0x16;
-    public const int SpellSlotsOffset = 0x17;
+    public static readonly CreatureRef StrengthOffset = CreatureField.Abilities;
+    public static readonly CreatureRef StrengthExceptionalOffset = CreatureField.StrengthExceptional;
+    public static readonly CreatureRef SpellSlotsOffset = CreatureField.SpellsMemorised;
     public const int SpellSlots = 21;
-    public const int OpenLocksOffset = 0x78;
-    public const int MagicUserLevelOffset = 0x9B;
-    public const int ThiefLevelOffset = 0x9C;
-    public const int StatusOffset = 0x10C;
+    public static readonly CreatureRef OpenLocksOffset = CreatureField.ThiefSkills + 1;
+    public static readonly CreatureRef MagicUserLevelOffset = CreatureField.Levels + 5;
+    public static readonly CreatureRef ThiefLevelOffset = CreatureField.Levels + 6;
+    public static readonly CreatureRef StatusOffset = CreatureField.Status;
 
-    /// <summary>Reads the fields from a 285-byte creature record.</summary>
-    public static DoorMember FromRecord(ReadOnlySpan<byte> r) => new(
-        r[StrengthOffset], r[StrengthExceptionalOffset], r[OpenLocksOffset], r[StatusOffset],
-        (sbyte)r[MagicUserLevelOffset], (sbyte)r[ThiefLevelOffset],
-        r.Slice(SpellSlotsOffset, SpellSlots).ToArray());
+    /// <summary>Reads the fields from a creature record, by the layout of its size (PoR's for any size no layout has).</summary>
+    public static DoorMember FromRecord(ReadOnlySpan<byte> r)
+    {
+        var l = CreatureLayout.ForSize(r.Length) ?? CreatureLayout.Por;
+        return new(r[l.Offset(StrengthOffset)], r[l.Offset(StrengthExceptionalOffset)], r[l.Offset(OpenLocksOffset)],
+            r[l.Offset(StatusOffset)], (sbyte)r[l.Offset(MagicUserLevelOffset)], (sbyte)r[l.Offset(ThiefLevelOffset)],
+            r.Slice(l.Offset(SpellSlotsOffset), SpellSlots).ToArray());
+    }
 
     public static DoorMember FromCharacter(EclCharacter c) => FromRecord(c.Record);
 

@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -84,11 +85,11 @@ public sealed class PorArea
     }
 
     /// <summary>Main menu → Load: the save's memory and script, then vector 4 (as <see cref="PorSaveGame.LoadGame"/>).</summary>
-    public static PorArea FromSave(IPorContent content, PorViewArt art, string savePath) =>
+    public static PorArea FromSave(IGameContent content, PorViewArt art, string savePath) =>
         FromSave(content, art, File.ReadAllBytes(savePath), Path.GetDirectoryName(Path.GetFullPath(savePath))!);
 
-    /// <summary>As <see cref="FromSave(IPorContent, PorViewArt, string)"/> from the save's bytes; the party files are looked up in <paramref name="saveDir"/>, then in the content's save folder.</summary>
-    public static PorArea FromSave(IPorContent content, PorViewArt art, byte[] save, string saveDir)
+    /// <summary>As <see cref="FromSave(IGameContent, PorViewArt, string)"/> from the save's bytes; the party files are looked up in <paramref name="saveDir"/>, then in the content's save folder.</summary>
+    public static PorArea FromSave(IGameContent content, PorViewArt art, byte[] save, string saveDir)
     {
         var sg = new PorSaveGame(save);
         var (vm, host, recorder) = NewVm(content, art, sg.Disk);
@@ -123,7 +124,7 @@ public sealed class PorArea
     /// Enters area script <paramref name="script"/> with fresh VM memory (no save) at the given square: script init,
     /// then vector 4.
     /// </summary>
-    public static PorArea Enter(IPorContent content, PorViewArt art, int script, int x, int y, int facing)
+    public static PorArea Enter(IGameContent content, PorViewArt art, int script, int x, int y, int facing)
     {
         int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
         var (vm, host, recorder) = NewVm(content, art, disk);
@@ -141,7 +142,7 @@ public sealed class PorArea
         public int? Map;
     }
 
-    private static (EclVm, ScriptedEclHost, Recorder) NewVm(IPorContent dir, PorViewArt art, int disk)
+    private static (EclVm, ScriptedEclHost, Recorder) NewVm(IGameContent dir, PorViewArt art, int disk)
     {
         var rec = new Recorder();
         var host = new ScriptedEclHost { StopWhenInputMissing = true };
@@ -154,7 +155,7 @@ public sealed class PorArea
         return (vm, host, rec);
     }
 
-    private static PorArea Finish(IPorContent content, int script, int disk, PartyPosition party,
+    private static PorArea Finish(IGameContent content, int script, int disk, PartyPosition party,
         EclVm vm, ScriptedEclHost host, Recorder rec, EclRunResult run)
     {
         bool guessed = rec.Map is null;

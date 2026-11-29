@@ -61,6 +61,10 @@ the recalculations, which run at every load.
 
 ## Layout (422 bytes)
 
+The engine reads these fields through `CreatureLayout.Cotab` (s84; PoR's field names, the single PoR ability byte being
+the **current** byte of each pair), and the module's JSON keys are `PorRecordFields.CotabCreature` (PoR's keys where
+the meaning is shared, `abilities.base.*` for the permanent bytes). Every shipped record round-trips through it.
+
 "Code" = a routine that reads or writes the field (all v1.3). "Conv" = written by the PoR conversion `tpov_00a1:14b3`
 from that PoR offset (`cotab-por-import.md`).
 

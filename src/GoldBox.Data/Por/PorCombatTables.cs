@@ -1,4 +1,5 @@
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
 
@@ -51,5 +52,5 @@ public static class PorCombatTables
             wildMap ?? Bytes(WildMap, WildRows * CombatTables.WildMapStride));
     }
 
-    public static CombatTables? Open(IPorContent game) => game.Program()?.CombatTables();
+    public static CombatTables? Open(IGameContent game) => game.Program()?.CombatTables();
 }

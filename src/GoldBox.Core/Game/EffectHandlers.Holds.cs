@@ -106,10 +106,10 @@ public sealed partial class EffectHandlers
                 if (F.HitsMade[1] != 2 || rec.Other is not { } o || o[InPlay] == 0)
                     return;
                 rec[CombatRecord.AttackPhase] = 2;
-                c[0x114] = 2;
-                c[0x116] = 2;
-                c[0x118] = 4;
-                c[0x113] = 0;
+                c[CreatureField.Attacks + 1] = 2;
+                c[CreatureField.Dice + 1] = 2;
+                c[CreatureField.Sides + 1] = 4;
+                c[CreatureField.Attacks] = 0;
                 Emit(c, EffectEvent.Rakes); // 0x16240: START 0x16EC(creature, CS:39C9, row 10, pause 1)
                 MakeAttack(c, o, false);
                 FightRules.EndActions(rec);
@@ -239,10 +239,10 @@ public sealed partial class EffectHandlers
             }
             return;
         }
-        c[0x113] = 1;
-        c[0x114] = 0;
-        c[0x115] = 3;
-        c[0x117] = 4;
+        c[CreatureField.Attacks] = 1;
+        c[CreatureField.Attacks + 1] = 0;
+        c[CreatureField.Dice] = 3;
+        c[CreatureField.Sides] = 4;
         MakeAttack(c, o, true);
         FightRules.EndActions(rec);
         if (o[InPlay] == 0)
@@ -304,7 +304,7 @@ public sealed partial class EffectHandlers
             if (p[InPlay] == 0 || p[Hostile] != other)
                 continue;
             bool saved = SavingThrow(p, 4, 0);
-            sbyte hd = (sbyte)p[0x73];
+            sbyte hd = (sbyte)p[CreatureField.LevelHighest];
             if (hd is >= 0 and <= 3)
                 AddEffectWithMessage(p, 0x34, 0, 0x0C, false, 1, saved, EffectEvent.EffectGained, EffectTexts.FearParalysis); // 0x10794
             else if (hd is 4 or 5)
@@ -513,7 +513,7 @@ public sealed partial class EffectHandlers
         {
             if (t[Status] == 8)
                 continue;
-            t[0x74]++;
+            t[CreatureField.DrainLevels]++;
             byte total = 0;
             for (int i = 0; i < 8; i++)
                 total += t[ClassLevels + i];
@@ -530,9 +530,9 @@ public sealed partial class EffectHandlers
                     t[HpRolled]--;
                 if (t[Hp] > 0)
                     t[Hp]--;
-                t[0x75]++;
+                t[CreatureField.DrainHp]++;
             }
-            if ((sbyte)t[0x73] < 2)
+            if ((sbyte)t[CreatureField.LevelHighest] < 2)
             {
                 InflictStatus(t, 8, EffectEvent.DeadForever); // 0x10F35, text CS:20FB
                 t[HpMax] = 0;
@@ -549,11 +549,8 @@ public sealed partial class EffectHandlers
                 CallLevelStats(t);
             }
             int top = TopClass(t, out int xp);
-            t[0x73] = t[ClassLevels + top];
-            t[0xAC] = (byte)xp;
-            t[0xAD] = (byte)(xp >> 8);
-            t[0xAE] = (byte)(xp >> 16);
-            t[0xAF] = (byte)(xp >> 24);
+            t[CreatureField.LevelHighest] = t[ClassLevels + top];
+            t.SetDWord(CreatureField.Experience, (uint)xp); // 0xAC
             RecalculateStats(t);
         }
     }

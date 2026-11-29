@@ -17,8 +17,8 @@ public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, 
     /// 0x3A, Cure Critical Wounds 0x47 (beyond PoR's spells, never memorised there).</summary>
     public const byte CureLight = 3, CureSerious = 0x3A, CureCritical = 0x47;
 
-    /// <summary>PoR's cleric slot bytes of spell levels 1 (Curse's 0x12D); levels 4 and 5 do not exist in PoR.</summary>
-    public const int ClericLevel1Slots = CampSpells.SlotBase + 1;
+    /// <summary>The cleric slot byte of spell level 1 (PoR 0xB2, Curse 0x12D); levels 4 and 5 exist in Curse's record only.</summary>
+    public static readonly CreatureRef ClericLevel1Slots = CreatureField.ClericSlots;
 
     public CampRest Rest { get; } = rest;
 
@@ -37,7 +37,10 @@ public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, 
     }
 
     /// <summary>The cleric slots of levels 1, 4 and 5 (Curse 0x12D, 0x130, 0x131); PoR has level 1 only.</summary>
-    public static (byte L1, byte L4, byte L5) CureSlots(EclCharacter c) => (c[ClericLevel1Slots], 0, 0);
+    public static (byte L1, byte L4, byte L5) CureSlots(EclCharacter c) =>
+        c.Layout?.Count(CreatureField.ClericSlots) >= 5
+            ? (c[ClericLevel1Slots], c[CreatureField.ClericSlots + 3], c[CreatureField.ClericSlots + 4]) // Curse 0x12D, 0x130, 0x131
+            : (c[ClericLevel1Slots], (byte)0, (byte)0);
 
     /// <summary>
     /// tpov_009d:2338: nothing when no HP are missing. Else the memorised cures are rolled (1f22), the rest time set

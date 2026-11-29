@@ -1,6 +1,7 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -46,12 +47,12 @@ public sealed class ViewPictures
     /// <summary>Where the Amiga HEAD goes in the window: column + 2 (hunk 19 +0x1158, read s41; outline matching gave 16 too).</summary>
     public const int AmigaHeadX = 16;
 
-    private readonly IPorContent? _content;
+    private readonly IGameContent? _content;
     private readonly Dictionary<(string, int, int, int), PorArtImage?> _cache = [];
     private PorArtChoice _choice;
     private Func<byte[], int>? _paletteBase;
 
-    public ViewPictures(IPorContent? content, PorArtChoice choice = PorArtChoice.Dos, Func<byte[], int>? paletteBase = null)
+    public ViewPictures(IGameContent? content, PorArtChoice choice = PorArtChoice.Dos, Func<byte[], int>? paletteBase = null)
     {
         _content = content;
         UseArt(choice, paletteBase);

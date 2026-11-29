@@ -68,7 +68,7 @@ public class DoorProgramTests
                 {
                     var a = DoorRules.Knock(party);
                     if (a.Opened)
-                        records[a.Member][DoorMember.SpellSlotsOffset + a.KnockSlot] = 0;
+                        records[a.Member][Por(DoorMember.SpellSlotsOffset) + a.KnockSlot] = 0;
                     got = a.Opened ? 1 : 0;
                     break;
                 }

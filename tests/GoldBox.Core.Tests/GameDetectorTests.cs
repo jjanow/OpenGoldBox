@@ -1,0 +1,77 @@
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module.Por;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>Game detection (docs/multi-game.md "Build order" 1): each folder named by its files, the importers refusing another game's.</summary>
+public sealed class GameDetectorTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "goldbox-tests", "detect-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
+    }
+
+    private string Folder(string name, params string[] files)
+    {
+        var d = Path.Combine(_root, name);
+        Directory.CreateDirectory(d);
+        foreach (var f in files)
+            File.WriteAllBytes(Path.Combine(d, f), f == "START.EXE" ? "x curse.cfg y"u8.ToArray() : [0]);
+        return d;
+    }
+
+    [Fact]
+    public void Synthetic_folders_are_named_by_their_files()
+    {
+        Assert.Null(GameDetector.Detect(Folder("none", "START.EXE.BAK")).Game);
+        Assert.Null(GameDetector.Detect(Folder("bare", "ECL1.DAX")).Game); // scripts, but no game's sign
+        Assert.Equal(GameProfiles.Por, GameDetector.Detect(Folder("por", "ECL1.DAX", "icon.dax")).Game);
+        Assert.Equal(GameProfiles.Cotab, GameDetector.Detect(Folder("cotab", "ECL1.DAX", "TILES.DAX")).Game);
+        Assert.Equal(GameProfiles.Cotab, GameDetector.Detect(Folder("cotabexe", "ECL1.DAX", "START.EXE")).Game);
+        Assert.Equal(GameProfiles.Sotsb, GameDetector.Detect(Folder("sotsb", "ECL1.DAX", "SOUND.DAX")).Game);
+        var mixed = GameDetector.Detect(Folder("mixed", "ECL1.DAX", "ICON.DAX", "TILES.DAX"));
+        Assert.Null(mixed.Game);
+        Assert.Contains("mixes", mixed.Reason);
+        Assert.Null(GameDetector.Detect(Path.Combine(_root, "missing")).Game);
+    }
+
+    [Fact]
+    public void A_module_without_game_is_pors()
+    {
+        Assert.Equal(GameProfiles.Por, GameProfiles.ById(null));
+        Assert.Equal(GameProfiles.Cotab, GameProfiles.ById("cotab"));
+        Assert.Null(GameProfiles.ById("frua"));
+    }
+
+    [PorFact]
+    public void The_por_folder_is_por_v13()
+    {
+        var d = GameDetector.Detect(PorData.Dir!);
+        Assert.Equal(GameProfiles.Por, d.Game);
+        Assert.Equal("1.3", d.Release);
+    }
+
+    [CotabFact]
+    public void The_curse_folder_is_curse_v13_and_por_import_refuses_it()
+    {
+        var d = GameDetector.Detect(CotabData.Dir!);
+        Assert.Equal(GameProfiles.Cotab, d.Game);
+        Assert.Equal("1.3", d.Release);
+        var e = Assert.Throws<WrongGameFolderException>(() => PorImporter.Import(CotabData.Dir!, Path.Combine(_root, "out")));
+        Assert.Contains("goldbox-import cotab", e.Message);
+        Assert.False(Directory.Exists(Path.Combine(_root, "out"))); // refused before anything is written
+    }
+
+    [SotsbFact]
+    public void The_silver_blades_folder_is_named_and_refused()
+    {
+        var d = GameDetector.Detect(SotsbData.Dir!);
+        Assert.Equal(GameProfiles.Sotsb, d.Game);
+        var e = Assert.Throws<WrongGameFolderException>(() => PorImporter.Import(SotsbData.Dir!, Path.Combine(_root, "out")));
+        Assert.Contains("not importable yet", e.Message);
+    }
+}

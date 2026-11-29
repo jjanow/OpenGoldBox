@@ -13,8 +13,16 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public static class StatRecalc
 {
-    public const int ItemCount = 0xC7, Hands = 0x100, SaveBonus = 0x101, Weight = 0x102, BaseThac0 = 0x2D, BaseAc = 0xA9,
-        BaseMove = 0x72, Race = 0x2E, StrBonusFlag = 0xAA, SweepBase = 0x98;
+    public static readonly CreatureRef ItemCount = CreatureField.ItemCount,
+        Hands = CreatureField.HandsUsed,
+        SaveBonus = CreatureField.SaveBonus,
+        Weight = CreatureField.Encumbrance,
+        BaseThac0 = CreatureField.Thac0Base,
+        BaseAc = CreatureField.AcBase,
+        BaseMove = CreatureField.MovementBase,
+        Race = CreatureField.Race,
+        StrBonusFlag = CreatureField.StrBonusAllowed,
+        SweepBase = CreatureField.Levels + 2;
 
     /// <summary>Item byte 0x2F (name word slot 1) of the bag that carries 5000 coins' weight for free when readied
     /// (START 0x18DA): word 0xBA "Holding", i.e. the Bag of Holding (random item array entry 137, type 70).</summary>
@@ -43,12 +51,13 @@ public static class StatRecalc
         c[ItemCount] = count;
         c[Hands] = hands;
         for (int k = 0; k < 7; k++)
-            weight = unchecked((ushort)(weight + c.Word(0x88 + 2 * k)));
+            weight = unchecked((ushort)(weight + c.Word(CreatureField.Money + 2 * k)));
         for (int p = 1; p <= 2; p++)
         {
-            c[0x114 + p] = c[0xA2 + p];
-            c[0x116 + p] = c[0xA4 + p];
-            c[0x118 + p] = c[0xA6 + p];
+            // PoR 0x114 + p ← 0xA2 + p, 0x116 + p ← 0xA4 + p, 0x118 + p ← 0xA6 + p: dice, sides, bonus of attack p
+            c[CreatureField.Dice + (p - 1)] = c[CreatureField.BaseDice + (p - 1)];
+            c[CreatureField.Sides + (p - 1)] = c[CreatureField.BaseSides + (p - 1)];
+            c[CreatureField.DamageBonus + (p - 1)] = c[CreatureField.BaseBonus + (p - 1)];
         }
         var ac = new sbyte[5]; // [0] Dex, [1] shield, [2] other items, [3] rings, [4] armour
         bool magicArmour = false;
@@ -60,7 +69,7 @@ public static class StatRecalc
         if (eq[FightRules.SlotWeapon] is null)
         {
             c[FightRules.Thac0] = (byte)(c[FightRules.Thac0] + StrHit(c));
-            c[0x119] = (byte)((sbyte)c[0x119] + StrDamage(c));
+            c[CreatureField.DamageBonus] = (byte)((sbyte)c[CreatureField.DamageBonus] + StrDamage(c));
         }
         else
             Weapon(c, eq, items);
@@ -101,23 +110,23 @@ public static class StatRecalc
         c[FightRules.Thac0] = c[BaseThac0];
         if ((flags & 2) != 0)
             c[FightRules.Thac0] = (byte)(c[FightRules.Thac0] + FightRules.DexAdjust(c[FightRules.Dex]));
-        c[0x119] = items[t, BaseItemTable.SmallBonus];
+        c[CreatureField.DamageBonus] = items[t, BaseItemTable.SmallBonus];
         if ((flags & 4) != 0)
         {
             c[FightRules.Thac0] = (byte)(c[FightRules.Thac0] + StrHit(c));
-            c[0x119] = (byte)((sbyte)c[0x119] + StrDamage(c));
+            c[CreatureField.DamageBonus] = (byte)((sbyte)c[CreatureField.DamageBonus] + StrDamage(c));
         }
         sbyte plus = (sbyte)w[CombatRules.ItemPlus];
         if (flags > 0x7F && eq[FightRules.SlotBolts] is { } bolts)
             plus = (sbyte)(plus + (sbyte)bolts[CombatRules.ItemPlus]);
         if ((flags & 1) != 0 && eq[FightRules.SlotArrows] is { } arrows)
             plus = (sbyte)(plus + (sbyte)arrows[CombatRules.ItemPlus]);
-        c[0x119] = (byte)((sbyte)c[0x119] + plus);
+        c[CreatureField.DamageBonus] = (byte)((sbyte)c[CreatureField.DamageBonus] + plus);
         if (c[Race] == 2 && (t is > 0x28 and < 0x2D || t == 0x25 || t == 0x24))
             plus++;
         c[FightRules.Thac0] = (byte)(c[FightRules.Thac0] + plus);
-        c[0x115] = items[t, 9];
-        c[0x117] = items[t, 10];
+        c[CreatureField.Dice] = items[t, 9];
+        c[CreatureField.Sides] = items[t, 10];
     }
 
     /// <summary>0x0D9B: body armour (base slot 2) sets the movement by its weight (≤ 150 → base 0x72, ≤ 399 → 9,

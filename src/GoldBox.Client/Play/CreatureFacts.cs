@@ -153,11 +153,14 @@ public static class EffectLabels
 /// </summary>
 public static class CreatureFacts
 {
-    public const int Hp = FightRules.Hp, HpMax = FightRules.HpMax, Status = FightRules.Status, InPlay = FightRules.InPlay,
-        Hostile = FightRules.Hostile, Thac0 = FightRules.Thac0, Ac = FightRules.Ac, AcRear = FightRules.AcRear,
-        Movement = FightRules.Movement, Abilities = 0x10, ExceptionalStrength = 0x16, Race = 0x2E, Class = 0x2F,
-        Saves = 0x6D, SaveBonus = 0x101, HitDice = 0x73, DrainLevels = 0x74, Npc = 0x84, Levels = 0x96, Xp = 0xAC,
-        AttacksBase = 0xA1, DamageDice = 0x115, DamageSides = 0x117, DamageBonus = 0x119;
+    public static readonly CreatureRef Hp = FightRules.Hp, HpMax = FightRules.HpMax, Status = FightRules.Status,
+        InPlay = FightRules.InPlay, Hostile = FightRules.Hostile, Thac0 = FightRules.Thac0, Ac = FightRules.Ac,
+        AcRear = FightRules.AcRear, Movement = FightRules.Movement, Abilities = CreatureField.Abilities,
+        ExceptionalStrength = CreatureField.StrengthExceptional, Race = CreatureField.Race, Class = CreatureField.Class,
+        Saves = CreatureField.Saves, SaveBonus = CreatureField.SaveBonus, HitDice = CreatureField.LevelHighest,
+        DrainLevels = CreatureField.DrainLevels, Npc = CreatureField.Npc, Levels = CreatureField.Levels,
+        Xp = CreatureField.Experience, AttacksBase = CreatureField.BaseAttacks, DamageDice = CreatureField.Dice,
+        DamageSides = CreatureField.Sides, DamageBonus = CreatureField.DamageBonus;
 
     /// <summary>Effect id of Hold Person and the paralysing attacks (handler 52; START 0x1713's helpless list).</summary>
     public const byte HeldEffect = 0x34;

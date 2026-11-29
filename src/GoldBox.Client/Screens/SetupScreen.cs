@@ -58,6 +58,12 @@ public sealed class SetupScreen(IScreenHost host, string problem, string start, 
             _note = "NO START.EXE AND GAME.OVR IN " + FolderBrowser.Shorten(dir, 14);
             return;
         }
+        // Another Gold Box game's folder (Curse, Silver Blades) has the same two files: name it instead of failing later.
+        if (GoldBox.Data.Games.GameDetector.Detect(dir).Game is { } other && other != GoldBox.Data.Games.GameProfiles.Por)
+        {
+            _note = "THAT IS " + other.Title.ToUpperInvariant() + ", NOT POOL OF RADIANCE";
+            return;
+        }
         _note = "";
         use(dir);
     }

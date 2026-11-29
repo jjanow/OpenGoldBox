@@ -50,7 +50,7 @@ public static class TradeRules
     {
         if (Money.Overloaded(pick, amount, pickStrengthAllowance, out _))
             return false;
-        int at = Money.Coins + 2 * kind;
+        var at = Money.Coins + 2 * kind;
         giver.SetWord(at, unchecked((ushort)(giver.Word(at) - amount)));
         pick.SetWord(at, unchecked((ushort)(pick.Word(at) + amount)));
         if (!ReferenceEquals(giver, pick))

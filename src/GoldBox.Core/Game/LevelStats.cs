@@ -36,9 +36,20 @@ public sealed class LevelStatsTables
 /// </summary>
 public static class LevelStats
 {
-    public const int Thac0Base = 0x2D, LevelHighest = 0x73, FighterAttacks = 0xA1, Levels = 0x96, Wisdom = 0x12,
-        Strength = 0x10, Dexterity = 0x13, Race = 0x2E, SlotsBase = 0xB1, MageSlotsBase = 0xB4, KnownBase = 0x32,
-        Saves = 0x6D, ThiefLevel = 0x9C, ThiefSkills = 0x76;
+    public static readonly CreatureRef Thac0Base = CreatureField.Thac0Base,
+        LevelHighest = CreatureField.LevelHighest,
+        FighterAttacks = CreatureField.BaseAttacks,
+        Levels = CreatureField.Levels,
+        Wisdom = CreatureField.Abilities + 2,
+        Strength = CreatureField.Abilities,
+        Dexterity = CreatureField.Abilities + 3,
+        Race = CreatureField.Race,
+        SlotsBase = CreatureField.ClericSlots - 1,
+        MageSlotsBase = CreatureField.MageSlots - 1,
+        KnownBase = CreatureField.SpellsKnown.PastEnd,
+        Saves = CreatureField.Saves,
+        ThiefLevel = CreatureField.Levels + 6,
+        ThiefSkills = CreatureField.ThiefSkills - 1;
 
     private static sbyte Level(EclCharacter c, int cls) => (sbyte)c[Levels + cls];
 
@@ -71,7 +82,7 @@ public static class LevelStats
                 for (int spell = 1; spell <= 0x38; spell++)
                 {
                     int e = t.SpellTable + 16 * spell;
-                    if (t.At(e) == 0 && c[SlotsBase + (sbyte)t.At(e + 1)] > 0)
+                    if (t.At(e) == 0 && CampSpells.SlotsFor(c, 0, (sbyte)t.At(e + 1)) > 0) // 0xB1 + level, unbounded
                         c[KnownBase + spell] = 1;
                 }
             }
