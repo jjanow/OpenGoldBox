@@ -24,10 +24,51 @@ public interface IRulesCheck
 /// class (DS:3FE7), ability ranges by race and gender (DS:3DA3) and class minimums (DS:3F81) as Create clamps them,
 /// exceptional strength only with Str 18 and a fighter level (Create 0x1AB7F), the levels experience reaches
 /// (DS:409B; −1 = not reached), the race level limits (<see cref="LevelStats.RaceLimitStops"/>), spell ids 1..56 and
-/// item types 0..127. Abilities a readied item or an effect changes are checked as stored `[?]`.
+/// item types 0..127. Abilities are checked as PoR's own values: the effects that change Strength (Enlarge 12, Strength
+/// and the gauntlets' 38) and Charisma (Friends 14) keep the value they replaced in their parameter, so the engine's
+/// handlers remove them (last first, as their removal runs) and what is left is checked; a stored value that differs
+/// is a warning. With the game's <c>ITEMS</c> table, the stat recalculation START 0x1758 (<see cref="StatRecalc"/>,
+/// which PoR runs before every View, fight turn and item change) is run on the record: derived bytes it would change
+/// are warnings.
 /// </summary>
-public sealed class PorRulesCheck(PorProgramData program) : IRulesCheck
+public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items = null) : IRulesCheck
 {
+    /// <summary>The effects whose record holds the ability value they replaced: Enlarge 12, Friends 14, Strength 38
+    /// (also the gauntlets', item kind 131). Their removal handlers put it back (0xF115, 0xF231).</summary>
+    public static readonly byte[] AbilityEffects = [12, 14, 38];
+
+    /// <summary>The character as PoR's engine holds it (record, items, effects).</summary>
+    private static EclCharacter Ecl(CharacterDocument c)
+    {
+        var n = new PorCharacterCodec().Encode(c);
+        var e = new EclCharacter(n.Record.ToArray());
+        e.Items.AddRange(n.Items.Select(i => i.ToArray()));
+        e.Effects.AddRange(n.Effects.Select(x => x.ToArray()));
+        return e;
+    }
+
+    /// <summary>The abilities left when every ability effect is removed by its own handler, last record first.</summary>
+    public static Abilities NaturalAbilities(CharacterDocument c)
+    {
+        if (!c.Effects.Any(e => AbilityEffects.Contains((byte)e.Id)) || c.Native?.Format != PorCharacterCodec.FormatId)
+            return c.Abilities;
+        var e = Ecl(c);
+        var handlers = new EffectHandlers(_ => 0);
+        for (int i = e.Effects.Count - 1; i >= 0; i--)
+            if (i < e.Effects.Count && AbilityEffects.Contains(e.Effects[i][0]))
+                handlers.RemoveEffect(e, e.Effects[i][0], e.Effects[i]);
+        return c.Abilities with
+        {
+            Str = e[EffectHandlers.Str], StrExc = e[EffectHandlers.StrExc], Cha = e[EffectHandlers.Cha],
+        };
+    }
+
+    private static readonly (string Name, int Offset, int Length)[] Derived =
+    [
+        ("sweep level", 0x6B, 1), ("item count", 0xC7, 1), ("hands", 0x100, 1), ("save bonus", 0x101, 1),
+        ("weight", 0x102, 2), ("THAC0", 0x110, 1), ("AC", 0x111, 2), ("attack dice", 0x115, 6), ("movement", 0x11C, 1),
+    ];
+
     public string Rules => "por";
 
     private readonly CreationTables _t = program.CreationTables()
@@ -79,7 +120,12 @@ public sealed class PorRulesCheck(PorProgramData program) : IRulesCheck
                 if (v < lo || v > hi)
                     Error($"abilities.{name}", $"{v} is outside {lo}..{hi}");
             }
-            var a = c.Abilities;
+            var a = NaturalAbilities(c);
+            if (a.Str != c.Abilities.Str || a.StrExc != c.Abilities.StrExc)
+                Warn("abilities.str", $"{c.Abilities.Str}/{c.Abilities.StrExc} comes from effects (Enlarge, Strength, gauntlets); "
+                    + $"PoR's own value, checked here, is {a.Str}/{a.StrExc}");
+            if (a.Cha != c.Abilities.Cha)
+                Warn("abilities.cha", $"{c.Abilities.Cha} comes from Friends; PoR's own value, checked here, is {a.Cha}");
             Range("str", a.Str, R(gender), R(2 + gender), 0);
             Range("int", a.Int, R(6), R(7), 1);
             Range("wis", a.Wis, R(8), R(9), 2);
@@ -133,6 +179,17 @@ public sealed class PorRulesCheck(PorProgramData program) : IRulesCheck
                 Error("effects", $"an effect of {e.Table}'s numbering");
         if (c.Edited)
             Warn("edited", "changed by the editor outside the rules");
+        if (items is not null && c.Native?.Format == PorCharacterCodec.FormatId
+            && c.Items.All(i => i.Table == PorCharacterCodec.TableId))
+        {
+            var e = Ecl(c);
+            var before = e.Record.ToArray();
+            StatRecalc.Recalculate(e, items);
+            var differ = Derived.Where(d => !before.AsSpan(d.Offset, d.Length).SequenceEqual(e.Record.AsSpan(d.Offset, d.Length)))
+                .Select(d => d.Name).ToList();
+            if (differ.Count > 0)
+                Warn("derived", $"{string.Join(", ", differ)} differ from PoR's stat recalculation (the game rebuilds them before it shows or uses them)");
+        }
         return issues;
     }
 
@@ -178,7 +235,11 @@ public sealed class PorRulesCheck(PorProgramData program) : IRulesCheck
 /// (DS:3F88) and class minimums (DS:4174), exceptional strength only with Str 18 and a fighter level, the levels the
 /// experience table reaches (DS:4293; −1 = not reached) and the demi-human level limits of the training routine. The
 /// training tests are equalities, so a character above its race limit (an import) is not stopped: a warning, not an
-/// error. Spell ids 1..100, item types 0..127. Thief skills are not checked (the program's own files carry its +7).
+/// error. Spell ids 1..100, item types 0..127. With the game's <c>ITEMS</c> file and a Curse record, the load
+/// recalculation (<see cref="CotabPorImport.RecalcLoad"/>, items included) is run: a readied item Curse would unready
+/// (its class mask misses the character's usability, not cursed) and derived bytes that differ from what the load
+/// rebuilds are warnings (the game rebuilds them anyway); a character as the program's load or the manager's fixed one
+/// leaves it passes. An exceptional percentage above the race's limit is a warning (Curse's own import keeps one).
 /// </summary>
 public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
 {
@@ -236,13 +297,15 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             Range("dex", a.Dex, R(10), R(11), 3);
             Range("con", a.Con, R(12), R(13), 4);
             Range("cha", a.Cha, R(14), R(15), 5);
-            // a fighter, paladin or ranger level: the shipped paladins carry 18/00 and 18/53; Curse's creation code
-            // for this not read `[?]`
+            // a fighter, paladin or ranger level (creation tpov_00a7:17cf rolls 1d100, capped at the race's limit,
+            // only for Str 18 with one of these; its ability screen tpov_00a7:2830 raises it under the same test)
             bool fighter = c.Classes.Any(x => x.Class is "fighter" or "paladin" or "ranger" && x.Level > 0);
             if (a.StrExc != 0 && (a.Str != 18 || !fighter))
                 Error("abilities.strExc", "exceptional strength needs Str 18 and a fighter level");
             else if (a.StrExc > R(4 + gender))
-                Error("abilities.strExc", $"{a.StrExc} is above the race's {R(4 + gender)}");
+                // Curse's own import copies a PoR percentage uncapped (its cap slipped, an original bug); the
+                // manager's transfer caps it and creation never rolls above it
+                Warn("abilities.strExc", $"{a.StrExc} is above the race's {R(4 + gender)}: Curse's creation caps it there (the manager's transfer does too)");
         }
         foreach (var cl in c.Classes)
         {
@@ -269,7 +332,47 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
                 Error("items", $"an item of {it.Table}'s table");
         if (c.Edited)
             Warn("edited", "changed by the editor outside the rules");
+        LoadRecalculation(c, Warn);
         return issues;
+    }
+
+    private static readonly (string Name, int Offset, int Length)[] Derived =
+    [
+        ("THAC0 base", 0x73, 1), ("sweep level", 0xDD, 1), ("saves", 0xDF, 5), ("usability", 0x12B, 1),
+        ("spell slots", 0x12D, 15), ("attacks", 0x11C, 1), ("item count", 0x14C, 1), ("hands", 0x185, 1),
+        ("save bonus", 0x186, 1), ("weight", 0x187, 2), ("THAC0", 0x199, 1), ("AC", 0x19A, 2),
+        ("attack dice", 0x19E, 6), ("movement", 0x1A5, 1),
+    ];
+
+    /// <summary>Curse's load recalculation on the character's own record (and items): what the game would change.</summary>
+    private void LoadRecalculation(CharacterDocument c, Action<string, string> warn)
+    {
+        if (c.Native is not { Format: CotabCharacterCodec.FormatId } || program.BaseItems is null)
+            return;
+        NativeCharacter n;
+        try
+        {
+            n = new CotabCharacterCodec().Encode(c);
+        }
+        catch (FormatException)
+        {
+            return;
+        }
+        // the program's own load, and the manager's with its original bugs fixed (docs/re/original-bugs.md): a
+        // character matching either is as one of them leaves it
+        var faithful = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Faithful);
+        var managed = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Fixed);
+        for (int i = 0; i < n.Items.Count; i++)
+            if (n.Items[i][0x34] != 0 && faithful.Items[i][0x34] == 0)
+                warn($"items.{i}", $"item type {n.Items[i][0x2E]} is readied but not usable by this character: Curse unreadies it on load");
+        bool Same(NativeCharacter x, int at, int len) => n.Record.AsSpan(at, len).SequenceEqual(x.Record.AsSpan(at, len));
+        var differ = Derived.Where(d => !Same(faithful, d.Offset, d.Length) && !Same(managed, d.Offset, d.Length))
+            .Select(d => d.Name).ToList();
+        var residue7 = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Fixed with { ThiefResidue = 7 });
+        if (!Same(faithful, 0xEA, 8) && !Same(managed, 0xEA, 8) && !Same(residue7, 0xEA, 8))
+            differ.Add("thief skills");
+        if (differ.Count > 0)
+            warn("derived", $"{string.Join(", ", differ)} differ from Curse's load recalculation (the game rebuilds them on load)");
     }
 
     /// <summary>The highest level the experience table gives the class (levels 2..12 with an entry ≥ 0), 1 when none.</summary>

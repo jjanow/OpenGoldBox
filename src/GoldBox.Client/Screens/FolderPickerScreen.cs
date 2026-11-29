@@ -13,8 +13,13 @@ namespace GoldBox.Client.Screens;
 /// USE THIS FOLDER hands the folder to <c>pick</c> (refused when the folder cannot be read or written), DEFAULT hands
 /// null (the saves folder's <c>automap/</c>, which then follows the saves folder); either closes the picker. NEW
 /// FOLDER makes <c>maps</c> (or <c>maps-2</c>…) and opens it. A folder that cannot be listed says so.
+/// <para>The character manager's export and import use it too: <paramref name="title"/>, the DEFAULT row's label
+/// (<paramref name="defaultLabel"/>, null: no such row), the new folder's name and whether USE THIS FOLDER needs a
+/// folder it can write to (an import only reads) are the caller's; the defaults are the automap's.</para>
 /// </summary>
-public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick) : IScreen
+public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick,
+    string title = "EXPORT FOLDER", string? defaultLabel = "DEFAULT (SAVES FOLDER/AUTOMAP)", string newFolderName = "maps",
+    bool writable = true) : IScreen
 {
     private const int PathRow = 2, StatusRow = 3, FirstRow = 4, PageRows = 16, MoreRow = FirstRow + PageRows,
         NoteRow = 21, HelpRow = 22, WheelRows = 3;
@@ -30,11 +35,21 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
     /// <summary>The model (for the tests).</summary>
     public FolderBrowser Browser => _browser;
 
+    /// <summary>The label of the selected row (tests).</summary>
+    internal string SelectedLabel
+    {
+        get
+        {
+            EnsureRows();
+            return Label(_rows[_selected]);
+        }
+    }
+
     private void Rebuild(string? select = null)
     {
         _rows =
         [
-            (Kind.Use, ""), (Kind.Default, ""), (Kind.New, ""),
+            (Kind.Use, ""), .. defaultLabel is null ? [] : new[] { (Kind.Default, "") }, (Kind.New, ""),
             .. _browser.Parent is null ? [] : new[] { (Kind.Up, "") },
             .. _browser.Folders.Select(n => (Kind.Folder, n)),
         ];
@@ -159,7 +174,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
             case Kind.Use:
                 if (_browser.Unreadable)
                     _note = "CANNOT READ THIS FOLDER";
-                else if (!_browser.Writable())
+                else if (writable && !_browser.Writable())
                     _note = "CANNOT WRITE TO THIS FOLDER";
                 else
                 {
@@ -172,7 +187,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
                 host.Pop();
                 break;
             case Kind.New:
-                if (_browser.MakeFolder() is { } made)
+                if (_browser.MakeFolder(newFolderName) is { } made)
                 {
                     _browser.Enter(made);
                     Rebuild();
@@ -190,10 +205,10 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
         }
     }
 
-    private static string Label((Kind Kind, string Name) row) => row.Kind switch
+    private string Label((Kind Kind, string Name) row) => row.Kind switch
     {
         Kind.Use => "USE THIS FOLDER",
-        Kind.Default => "DEFAULT (SAVES FOLDER/AUTOMAP)",
+        Kind.Default => defaultLabel ?? "",
         Kind.New => "NEW FOLDER",
         Kind.Up => ".. (UP ONE FOLDER)",
         _ => FolderBrowser.Shorten(row.Name, 34) + "/",
@@ -204,7 +219,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
         EnsureRows();
         f.Clear(0);
         Chrome.Box(f, 0, 0, 39, 24);
-        Chrome.Text(f, font, 2, 1, "EXPORT FOLDER", Chrome.White);
+        Chrome.Text(f, font, 2, 1, Fit(title, 36), Chrome.White);
         Chrome.Text(f, font, 2, PathRow, FolderBrowser.Shorten(_browser.Current, 37), Chrome.Cyan);
         if (_browser.Unreadable)
             Chrome.Text(f, font, 2, StatusRow, "CANNOT READ THIS FOLDER", Chrome.LightRed);

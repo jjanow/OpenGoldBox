@@ -45,24 +45,25 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// </summary>
     public List<Func<IndexedFrame?>> SidePanels { get; } = [];
 
-    /// <summary>Open the window wide enough for the side panels shown at the start (<see cref="MakeRoomForPanels"/>; the
-    /// party HUD's option).</summary>
-    public bool RoomForPanelsAtStart { get; init; }
-
     private readonly List<FrameTexture> _panelTextures = [];
 
+    /// <summary>Each side panel's picture width at the last draw (0: none), read by the next update (<see cref="PanelRoom"/>).</summary>
+    private int[] _panelWidths = [];
+    /// <summary>Which side panels had a picture when the window last looked (<see cref="PanelRoom.Widen"/>).</summary>
+    private bool[] _panelsShown = [];
+
     /// <summary>
-    /// Widens the window so every panel giving a picture now fits beside the frame at the start's scale (only ever
-    /// wider). The party HUD calls it at the start and when its option is switched on.
+    /// Makes room for side panels: when a panel that had nothing to show gets a picture (at the start, an option switched
+    /// on, the party HUD's first member, the automap after Begin), the window is widened so every panel giving a picture
+    /// fits beside the frame at the start's scale (only ever wider; <see cref="PanelRoom.Widen"/>). Nothing else widens
+    /// it, so a window the player made narrower stays so until a panel appears again.
     /// </summary>
-    public void MakeRoomForPanels()
+    private void MakeRoomForPanels()
     {
-        if (GraphicsDevice is null)
+        if (GraphicsDevice is null || _panelWidths.Length == 0)
             return;
-        int across = FrameWidth + SidePanels.Select(p => p()?.Width ?? 0).Sum();
         var vp = GraphicsDevice.Viewport;
-        int want = across * _scale;
-        if (across == FrameWidth || vp.Width >= want)
+        if (PanelRoom.Widen(ref _panelsShown, _panelWidths, FrameWidth, _scale, vp.Width) is not { } want)
             return;
         _graphics.PreferredBackBufferWidth = want;
         _graphics.PreferredBackBufferHeight = vp.Height;
@@ -116,8 +117,6 @@ public sealed class GoldBoxGame : Game, IScreenHost
         _texture = new FrameTexture(GraphicsDevice, FrameWidth, FrameHeight);
         if (_firstScreen(this) is { } s)
             _screens.Push(s);
-        if (RoomForPanelsAtStart)
-            MakeRoomForPanels();
 
         if (Problem is not null)
             Window.Title = "Gold Box: " + Problem;
@@ -149,8 +148,14 @@ public sealed class GoldBoxGame : Game, IScreenHost
 
     protected override void Update(GameTime gameTime)
     {
-        var pad = FirstConnectedPad(GamePad.MaximumGamePadCount, i => GamePad.GetState(i));
-        Input.Update(Keyboard.GetState(), pad, Mouse.GetState(), gameTime.TotalGameTime, ToFrame);
+        MakeRoomForPanels();
+        ReadPads();
+        var slot = PadSelection.Select(_pads, PadChoice);
+        var pad = slot is { } s ? _padStates[s] : _padStates.Length > 0 ? _padStates[0] : default;
+        Input.PadName = slot is { } cur && PadSelection.Numbered(_pads).FirstOrDefault(n => n.Pad.Slot == cur) is { Number: > 0 } n
+            ? PadSelection.Label(n.Number, n.Pad) : null;
+        ActivePad = slot;
+        Input.Update(Keyboard.GetState(), pad, slot, Mouse.GetState(), gameTime.TotalGameTime, ToFrame);
         if (_screens.Count == 0)
         {
             // Nothing to play: any Cancel or click closes the window.
@@ -177,9 +182,58 @@ public sealed class GoldBoxGame : Game, IScreenHost
         base.Update(gameTime);
     }
 
+    private PadInfo[] _pads = [];
+    private GamePadState[] _padStates = [];
+
     /// <summary>
-    /// The pad to read: the first connected one of the <paramref name="slots"/> slots (SDL hands a pad the first free
-    /// slot, so after a reconnect it may sit in slot 2 or later), or slot 0's state when none is connected.
+    /// The pad the player picked (the PAD option, <see cref="ClientSettings.Pad"/>), or null for AUTO (the first
+    /// connected, as before). Read every frame through <see cref="PadSelection.Select"/>.
+    /// </summary>
+    public PadChoice? PadChoice { get; set; }
+
+    /// <summary>This frame's pad slots (connected or not), for the PAD row's picker.</summary>
+    public IReadOnlyList<PadInfo> Pads => _pads;
+
+    /// <summary>This frame's state of a slot's pad (every pad, not only the one driving the game: the picker's
+    /// "press a button on the pad you want").</summary>
+    public GamePadState PadState(int slot) => slot >= 0 && slot < _padStates.Length ? _padStates[slot] : default;
+
+    /// <summary>The slot driving the game this frame, or null with no pad connected.</summary>
+    public int? ActivePad { get; private set; }
+
+    private void ReadPads()
+    {
+        int slots = GamePad.MaximumGamePadCount;
+        if (_pads.Length != slots)
+        {
+            _pads = new PadInfo[slots];
+            _padStates = new GamePadState[slots];
+        }
+        for (int i = 0; i < slots; i++)
+        {
+            var state = GamePad.GetState(i);
+            _padStates[i] = state;
+            if (!state.IsConnected)
+            {
+                if (_pads[i].Connected)
+                    Console.Error.WriteLine($"pad slot {i}: gone");
+                _pads[i] = new PadInfo(i, false, "", "");
+                continue;
+            }
+            // Asked only on a change: the name and identifier stay while the pad stays.
+            if (!_pads[i].Connected)
+            {
+                var caps = GamePad.GetCapabilities(i);
+                _pads[i] = new PadInfo(i, true, caps.DisplayName ?? "", caps.Identifier ?? "");
+                Console.Error.WriteLine($"pad slot {i}: {_pads[i].Name} ({_pads[i].Identifier})");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The PAD option's AUTO rule (<see cref="PadSelection.Select"/> with no choice): the first connected one of the
+    /// <paramref name="slots"/> slots (SDL hands a pad the first free slot, so after a reconnect it may sit in slot 2
+    /// or later), or slot 0's state when none is connected.
     /// </summary>
     public static GamePadState FirstConnectedPad(int slots, Func<int, GamePadState> state)
     {
@@ -214,7 +268,9 @@ public sealed class GoldBoxGame : Game, IScreenHost
 
         var vp = GraphicsDevice.Viewport;
         int frameH = Stretch43 ? 240 : FrameHeight;
-        var pictures = SidePanels.Select(p => p()).OfType<IndexedFrame>().ToList();
+        var all = SidePanels.Select(p => p()).ToList();
+        _panelWidths = [.. all.Select(p => p?.Width ?? 0)];
+        var pictures = all.OfType<IndexedFrame>().ToList();
         var layout = Layout(Scaling, ShrinkToFit, vp.Width, vp.Height, frameH, [.. pictures.Select(p => (p.Width, p.Height))]);
         pictures = pictures.Take(layout.Panels.Count).ToList();
         var (left, top, w, h) = layout.Frame;
@@ -339,5 +395,33 @@ public sealed class GoldBoxGame : Game, IScreenHost
         foreach (var t in _panelTextures)
             t.Dispose();
         _batch?.Dispose();
+    }
+}
+
+/// <summary>
+/// When the window makes room for side panels (<see cref="GoldBoxGame.SidePanels"/>, docs/info-panels.md "Placement"):
+/// only when a panel that had no picture gets one. Pure, for tests.
+/// </summary>
+public static class PanelRoom
+{
+    /// <summary>
+    /// <paramref name="widths"/>: each panel's picture width now (0: none); <paramref name="shown"/>: which had a picture
+    /// at the last call (updated to now). The window width to widen to (the frame and every panel with a picture, at
+    /// <paramref name="scale"/>) when some panel newly has a picture and the window is narrower than that; else null.
+    /// </summary>
+    public static int? Widen(ref bool[] shown, IReadOnlyList<int> widths, int frameWidth, int scale, int windowWidth)
+    {
+        bool appeared = false;
+        var now = new bool[widths.Count];
+        for (int i = 0; i < widths.Count; i++)
+        {
+            now[i] = widths[i] > 0;
+            appeared |= now[i] && !(i < shown.Length && shown[i]);
+        }
+        shown = now;
+        if (!appeared)
+            return null;
+        int want = (frameWidth + widths.Sum()) * scale;
+        return windowWidth < want ? want : null;
     }
 }

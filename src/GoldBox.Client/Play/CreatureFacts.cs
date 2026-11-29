@@ -10,9 +10,11 @@ public enum EffectKind { Neutral, Good, Bad }
 /// Names for effect ids on the information panels (docs/info-panels.md). <b>Ours, not the program's:</b> the program has
 /// no table of effect names (it prints a spell's message when an effect lands and nothing after). Each label says what
 /// the id's handler does, from the handler tables in docs/re/spells-effects.md ("Handlers 1–72", "Handlers 73–139");
-/// ids not listed show as <c>EFFECT nn</c>. [?] where the handler's meaning is not settled: 12 / 38 (one handler,
-/// Enlarge or Strength), 34 (handlers 43 + 44; whether it is a disease), 57 (Charisma loss, then status 8), 115 (which
-/// weapons: base byte 7). <see cref="IsResistance"/> marks the ids whose handler halves, cuts or
+/// ids not listed show as <c>EFFECT nn</c>. Settled s80 (info-panels.md): 12 is added only by Enlarge, 38 by Strength,
+/// spell 59 and the gauntlets (handler 131); 34 is what Cure Disease removes; 57 is mummy rot's second stage (handler
+/// 87); 115 halves slashing and piercing weapons (ITEMS byte 7 = 0 or 1), 94 bashing and piercing ones (byte 7 AND
+/// 0x81); 50 is mummy rot itself (it blocks the heal routine 0x2C647, renews itself every 10 days with 1 HP, Cure
+/// Disease removes it). <see cref="IsResistance"/> marks the ids whose handler halves, cuts or
 /// voids damage or keeps effects off (resistances and immunities, shown under their own heading).
 /// </summary>
 public static class EffectLabels
@@ -39,7 +41,7 @@ public static class EffectLabels
         [31] = ("HELPLESS", EffectKind.Bad, false),
         [32] = ("ANIMATED", EffectKind.Neutral, false),
         [33] = ("BLIND", EffectKind.Bad, false),
-        [34] = ("STR + HP LOSS", EffectKind.Bad, false),
+        [34] = ("DISEASED", EffectKind.Bad, false),
         [35] = ("SAVE, HIT +1", EffectKind.Good, false),
         [36] = ("BESTOWED CURSE", EffectKind.Bad, false),
         [37] = ("BLINKING", EffectKind.Good, false),
@@ -53,13 +55,13 @@ public static class EffectLabels
         [45] = ("PROT. EVIL", EffectKind.Good, false),
         [46] = ("PROT. GOOD", EffectKind.Good, false),
         [49] = ("PRAYER", EffectKind.Neutral, false),
-        [50] = ("HEALING", EffectKind.Good, false),
+        [50] = ("ROT, NO HEAL", EffectKind.Bad, false),
         [51] = ("SNAKE CHARMED", EffectKind.Bad, false),
         [52] = ("HELD", EffectKind.Bad, false),
         [53] = ("ASLEEP", EffectKind.Bad, false),
         [55] = ("POISONED", EffectKind.Bad, false),
         [56] = ("INVISIBLE", EffectKind.Good, false),
-        [57] = ("CHA LOSS", EffectKind.Bad, false),
+        [57] = ("ROT, CHA LOSS", EffectKind.Bad, false),
         [58] = ("CAN'T MOVE", EffectKind.Bad, false),
         [59] = ("REGENERATES", EffectKind.Good, false),
         [61] = ("FIRE GUARD", EffectKind.Good, true),
@@ -90,7 +92,7 @@ public static class EffectLabels
         [90] = ("POISON SV +CON", EffectKind.Good, true),
         [91] = ("NO SHOCK/M.M.", EffectKind.Good, true),
         [93] = ("FIRE HALVED", EffectKind.Good, true),
-        [94] = ("MISSILES 1/2", EffectKind.Good, true),
+        [94] = ("BLUNT/STAB 1/2", EffectKind.Good, true),
         [96] = ("NEEDS +WEAPON", EffectKind.Good, true),
         [97] = ("MAGIC SV +CON", EffectKind.Good, true),
         [98] = ("REGENERATES", EffectKind.Good, false),
@@ -107,7 +109,7 @@ public static class EffectLabels
         [112] = ("NO FIRE", EffectKind.Good, true),
         [113] = ("FIRE -1/DIE", EffectKind.Good, true),
         [114] = ("SHOCK HALVED", EffectKind.Good, true),
-        [115] = ("SOME WEAPS 1/2", EffectKind.Good, true),
+        [115] = ("CUT/PIERCE 1/2", EffectKind.Good, true),
         [116] = ("+WEAPONS 1/2", EffectKind.Good, true),
         [117] = ("HURT BY HOLY W", EffectKind.Bad, false),
         [118] = ("COLD HALVED", EffectKind.Good, true),

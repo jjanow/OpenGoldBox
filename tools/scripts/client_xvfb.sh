@@ -9,15 +9,19 @@
 #                                             COUNT screenshots INTERVAL_S apart (default 0.1): for animations
 #   client_xvfb.sh audio  :N OUT.wav SECONDS  record the Client's sound for SECONDS (runs in the background: start it,
 #                                             then press keys)
-#   client_xvfb.sh pad    :N CMD…             send each vpad.py command to this display's pad ("press A", "dpad down",
-#                                             "axis RY 30000"…; "sleep:0.5" waits); needs VPAD=1 at start
-#   client_xvfb.sh stop   :N                  stop the Client, its pad, metacity and Xvfb on :N (only that display)
+#   client_xvfb.sh pad    :N [--pad K] CMD…   send each vpad.py command to this display's pad K (default 1: "press A",
+#                                             "dpad down", "axis RY 30000"…; "sleep:0.5" waits); needs VPAD=K or more
+#   client_xvfb.sh unplug :N K                remove pad K (the Client sees it unplugged)
+#   client_xvfb.sh plug   :N K                start pad K while the Client runs (again after unplug: plugged back in)
+#   client_xvfb.sh stop   :N                  stop the Client, its pads, metacity and Xvfb on :N (only that display)
 #
-# Pads: the Client runs in a bwrap sandbox whose /dev/input holds only this display's own virtual pad (VPAD=1 at
-# start: the script starts tools/scripts/vpad.py on $CLIENT_HOME/vpad.fifo before the Client) or nothing at all
-# (no VPAD). Virtual pads are system-wide and the Client takes the first pad it sees, so without this a parallel
-# lane's pad drove other lanes' Clients (s76, s78). A pad started by hand with vpad.py is never seen by the Client:
-# use VPAD=1 and `pad`. Keyboard and mouse come through X and are not affected.
+# Pads: the Client runs in a bwrap sandbox whose /dev/input holds only this display's own virtual pads (VPAD=N at
+# start, N = 1, 2…: the script starts N tools/scripts/vpad.py, one at a time so they take slots 1..N in order, on
+# $CLIENT_HOME/vpad.fifo, vpad2.fifo… before the Client) or nothing at all (no VPAD). Virtual pads are system-wide and
+# the Client takes the first pad it sees, so without this a parallel lane's pad drove other lanes' Clients (s76,
+# s78). A pad started by hand with vpad.py is never seen by the Client: use VPAD and `pad`, or `plug`. Keyboard and
+# mouse come through X and are not affected. `plug` links the new pad's node into the running sandbox through a
+# hidden view of the host's /dev/input ($CLIENT_HOME/hostinput, which SDL never scans).
 #
 # Settings, saves and the module cache go to a throwaway XDG home (CLIENT_HOME, default /tmp/goldbox-client-N) so the real ones stay
 # untouched. Log: $CLIENT_HOME/client.log. CLIENT_PROGRAM runs another program instead of play.sh (e.g. a packaged
@@ -89,6 +93,43 @@ shoot() {  # window id, out file
   xwd -root -silent | ffmpeg -loglevel error -y -f xwd_pipe -i - -vf "crop=$w:$h:$x:$y" -frames:v 1 "$2"
 }
 
+# Pad K's files: pad 1 keeps vpad.fifo / vpad.pid / vpad.log, pad K > 1 has vpadK.fifo / vpadK.pid / vpadK.log.
+padf() { if [[ $1 == 1 ]]; then echo "$home/vpad.$2"; else echo "$home/vpad$1.$2"; fi; }
+pad_alive() { [[ -p $(padf "$1" fifo) && -f $(padf "$1" pid) ]] && kill -0 "$(cat "$(padf "$1" pid)")" 2>/dev/null; }
+
+start_pad() {  # pad K: start vpad.py on its fifo, wait for its device node, print the node
+  local k=$1 dev= fifo log
+  fifo=$(padf "$k" fifo); log=$(padf "$k" log)
+  pad_alive "$k" && { echo "pad $k already runs for $disp (stop or unplug it first)" >&2; exit 1; }
+  [[ -p $fifo ]] || mkfifo "$fifo"
+  setsid python3 -I "$repo/tools/scripts/vpad.py" "$fifo" > "$log" 2>&1 &
+  echo $! > "$(padf "$k" pid)"
+  for _ in $(seq 1 50); do
+    dev=$(awk '/^device /{print $2}' "$log" 2>/dev/null)
+    # udev sets the node's access list a moment after it appears
+    [[ -n $dev && -r $dev && -w $dev ]] && break; dev=; sleep 0.1
+  done
+  [[ -n $dev ]] || { echo "virtual pad $k did not come up (log $log)" >&2; exit 1; }
+  echo "$dev"
+}
+
+stop_pad() {  # pad K: quit its vpad.py, so the device goes away as an unplugged pad
+  local k=$1 p
+  [[ -f $(padf "$k" pid) ]] && p=$(cat "$(padf "$k" pid)") && kill -0 "$p" 2>/dev/null || return 0
+  timeout 2 sh -c 'echo quit > "$1"' _ "$(padf "$k" fifo)" || true
+  for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+  kill -9 "$p" 2>/dev/null || true
+}
+
+sandbox_pid() {  # the Client inside the sandbox (bwrap's outer process stays in the host's mount namespace)
+  local p
+  for p in $(client_pid); do
+    [[ $(readlink "/proc/$p/ns/mnt") != "$(readlink /proc/self/ns/mnt)" && -d /proc/$p/root$home/hostinput ]] &&
+      { echo "$p"; return; }
+  done
+  return 0
+}
+
 case $cmd in
   start)
     if [[ -z $(xvfb_pid) ]]; then
@@ -102,22 +143,17 @@ case $cmd in
     mkdir -p "$home"
     command -v bwrap >/dev/null || { echo "bwrap is missing: the Client would see every pad on the machine" >&2; exit 1; }
     sandbox=(bwrap --dev-bind / / --tmpfs /dev/input)
-    if [[ -n ${VPAD:-} ]]; then
-      [[ -f $home/vpad.pid ]] && kill -0 "$(cat "$home/vpad.pid")" 2>/dev/null &&
-        { echo "a pad already runs for $disp (stop first)" >&2; exit 1; }
-      [[ -p $home/vpad.fifo ]] || mkfifo "$home/vpad.fifo"
-      setsid python3 -I "$repo/tools/scripts/vpad.py" "$home/vpad.fifo" > "$home/vpad.log" 2>&1 &
-      echo $! > "$home/vpad.pid"
-      dev=
-      for _ in $(seq 1 50); do
-        dev=$(awk '/^device /{print $2}' "$home/vpad.log" 2>/dev/null)
-        # udev sets the node's access list a moment after it appears
-        [[ -n $dev && -r $dev && -w $dev ]] && break; dev=; sleep 0.1
-      done
-      [[ -n $dev ]] || { echo "the virtual pad did not come up (log $home/vpad.log)" >&2; exit 1; }
+    npads=0
+    if [[ -n ${VPAD:-} ]]; then npads=1; [[ $VPAD =~ ^[0-9]+$ ]] && npads=$VPAD; fi
+    for ((k = 1; k <= npads; k++)); do
+      dev=$(start_pad "$k")
       sandbox+=(--dev-bind "$dev" "$dev")
-      echo "pad $dev for $disp (send with: client_xvfb.sh pad $disp 'press A')"
-    fi
+      opt=; ((k > 1)) && opt=" --pad $k"
+      echo "pad $k $dev for $disp (send with: client_xvfb.sh pad $disp$opt 'press A')"
+    done
+    # A hidden view of the host's /dev/input for `plug` (a pad started after the Client): SDL scans /dev/input only,
+    # so nothing in it is seen until `plug` links that one pad's node into the sandbox's /dev/input.
+    ((npads > 0)) && sandbox+=(--dev-bind /dev/input "$home/hostinput")
     if command -v pactl >/dev/null && ! pactl list short sinks | awk '{print $2}' | grep -qx "$sink"; then
       pactl load-module module-null-sink sink_name="$sink" > "$home/sink.module"
     fi
@@ -161,17 +197,57 @@ PY
     for i in $(seq -w 1 "$count"); do shoot "$w" "$out/f$i.png"; sleep "$step"; done
     ;;
   pad)
-    [[ -p $home/vpad.fifo && -f $home/vpad.pid ]] && kill -0 "$(cat "$home/vpad.pid")" 2>/dev/null ||
-      { echo "no pad for $disp: start with VPAD=1" >&2; exit 1; }
+    k=1
+    if [[ ${1:-} == --pad ]]; then k=${2:?pad number}; shift 2; fi
+    pad_alive "$k" || { echo "no pad $k for $disp: start with VPAD=$k or more, or plug it" >&2; exit 1; }
+    fifo=$(padf "$k" fifo); log=$(padf "$k" log)
     for c in "$@"; do
       if [[ $c == sleep:* ]]; then sleep "${c#sleep:}"; continue; fi
-      [[ $c == quit ]] && { echo "use stop to remove the pad" >&2; exit 1; }
-      n=$(grep -c . "$home/vpad.log" || true)
-      echo "$c" > "$home/vpad.fifo"
+      [[ $c == quit ]] && { echo "use unplug or stop to remove a pad" >&2; exit 1; }
+      n=$(grep -c . "$log" || true)
+      echo "$c" > "$fifo"
       # vpad.py answers each command (ok/err) once it has been held and released: wait for that line
-      for _ in $(seq 1 100); do (( $(grep -c . "$home/vpad.log") > n )) && break; sleep 0.05; done
-      tail -1 "$home/vpad.log"
+      for _ in $(seq 1 100); do (( $(grep -c . "$log") > n )) && break; sleep 0.05; done
+      tail -1 "$log"
     done
+    ;;
+  unplug)
+    k=${1:?pad number}
+    pad_alive "$k" || { echo "no pad $k for $disp" >&2; exit 1; }
+    dev=$(awk '/^device /{print $2}' "$(padf "$k" log)")
+    stop_pad "$k"
+    # A plugged pad's link would show the next device that takes its number (any program's) to this Client: it is
+    # renamed out of the event* names (a rename, nothing deleted). A pad from the start is a bind of the old node,
+    # which goes dead (mode 000) and is never opened again.
+    cp=$(sandbox_pid)
+    in=/proc/$cp/root/dev/input/${dev##*/}
+    [[ -n $cp && -n $dev && -L $in ]] && mv -- "$in" "/proc/$cp/root/dev/input/unplugged-${dev##*/}-$(date +%s%N)"
+    echo "pad $k unplugged from $disp"
+    ;;
+  plug)
+    # A pad started while the Client runs (again after unplug, or a new one): its node is linked into the sandbox's
+    # /dev/input through the hidden host view, so only this Client sees it, as a pad plugged in.
+    k=${1:?pad number}
+    cp=$(sandbox_pid)
+    [[ -n $cp ]] || { echo "no Client started with VPAD on $disp: no pad can be plugged" >&2; exit 1; }
+    # SDL opens a pad when udev announces it, once: the link must be there before the node appears. The kernel hands
+    # out the lowest free number, so the link is made for that name first. When that name in the sandbox is an
+    # unplugged pad's dead bind (mode 000, never opened), a placeholder pad takes the number and the next is tried;
+    # the placeholders are stopped once the pad is in. A link the pad missed (another program took the number in
+    # the same instant) is renamed out of the event* names at once, as unplug does.
+    held=(); dev=
+    for _ in 1 2 3 4 5 6; do
+      n=0; while [[ -e /dev/input/event$n ]]; do n=$((n + 1)); done
+      in=/proc/$cp/root/dev/input/event$n
+      [[ -e $in || -L $in ]] || ln -s "$home/hostinput/event$n" "$in"
+      dev=$(start_pad "$k")
+      [[ $dev == /dev/input/event$n && -L $in ]] && break
+      [[ -L $in ]] && mv -- "$in" "/proc/$cp/root/dev/input/unplugged-event$n-$(date +%s%N)"
+      held+=("$(cat "$(padf "$k" pid)")"); echo none > "$(padf "$k" pid)"; dev=
+    done
+    for p in "${held[@]}"; do kill -9 "$p" 2>/dev/null || true; done
+    [[ -n $dev ]] || { echo "no free node name for pad $k" >&2; exit 1; }
+    echo "pad $k $dev plugged into $disp"
     ;;
   audio)
     out=${1:?out.wav}; secs=${2:?seconds}
@@ -179,11 +255,10 @@ PY
     ;;
   stop)
     for p in $(client_pid); do pkill -9 -P "$p" 2>/dev/null || true; kill -9 "$p" 2>/dev/null || true; done
-    if [[ -f $home/vpad.pid ]] && p=$(cat "$home/vpad.pid") && kill -0 "$p" 2>/dev/null; then
-      timeout 2 sh -c 'echo quit > "$1"' _ "$home/vpad.fifo" || true
-      for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
-      kill -9 "$p" 2>/dev/null || true
-    fi
+    for f in "$home"/vpad*.pid; do  # every pad of this display (vpad.pid, vpad2.pid…)
+      [[ -f $f ]] || continue
+      k=${f##*/vpad}; k=${k%.pid}; stop_pad "${k:-1}"
+    done
     for p in $(pgrep -x metacity -a | awk -v d="--display=$disp" '$0 ~ d { print $1 }'); do kill "$p"; done
     p=$(xvfb_pid)
     if [[ -n $p ]]; then  # wait until it is gone, so a following start never meets a dying server

@@ -401,6 +401,8 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             return;
         }
         Chrome.Text(f, font, 2, 1, "CONTROLS", Chrome.White);
+        // The pad driving the game (the OPTIONS page's PAD row picks it): the PAD column's buttons are that pad's.
+        Chrome.Text(f, font, 11, 1, Fit("PAD: " + (input.PadName ?? "NONE"), 27), Chrome.Grey);
         Chrome.Text(f, font, 2, 2, "ACTION", Chrome.Grey);
         Chrome.Text(f, font, 16, 2, "KEY", Chrome.Grey);
         Chrome.Text(f, font, 26, 2, "PAD", Chrome.Grey);

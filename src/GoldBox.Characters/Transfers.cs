@@ -14,7 +14,54 @@ public static class Transfers
 {
     /// <summary>The transfer sets built in, by target id.</summary>
     public static IReadOnlyDictionary<string, Func<TransferDocument>> BuiltIn { get; } =
-        new Dictionary<string, Func<TransferDocument>> { [CotabCharacterCodec.FormatId] = PorToCotab };
+        new Dictionary<string, Func<TransferDocument>>
+        {
+            [CotabCharacterCodec.FormatId] = PorToCotab,
+            [PorAmigaCharacterCodec.FormatId] = ToPorAmiga,
+            [PorCharacterCodec.FormatId] = ToPorDos,
+        };
+
+    /// <summary>Whether the built-in target takes a character of this native format (null: built here).</summary>
+    public static bool Takes(string target, string? from) =>
+        BuiltIn.TryGetValue(target, out var make) && target != from
+        && make().Accepts.Any(e => e.From == (from ?? "built") || e.From == "*");
+
+    /// <summary>
+    /// PoR DOS → PoR Amiga (no original program moves characters between the two): the same fields, moved to the
+    /// Amiga record's places (docs/re/save-format.md "Amiga character record"): the name as the Amiga's Save stores
+    /// it, the icon colours moved to the Amiga's pens (needs the player's Amiga program), stale pointers cleared.
+    /// </summary>
+    public static TransferDocument ToPorAmiga() => new()
+    {
+        Target = PorAmigaCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = PorCharacterCodec.FormatId, Source = "the DOS record's fields at the Amiga record's places",
+                Steps = [new() { Op = "encode", Codec = PorAmigaCharacterCodec.FormatId, Note = "same game, Amiga record" }],
+            },
+            new()
+            {
+                From = "built", Source = "PoR's template with Amiga Create's colours",
+                Steps = [new() { Op = "encode", Codec = PorAmigaCharacterCodec.FormatId, Note = "Amiga record" }],
+            },
+        ],
+    };
+
+    /// <summary>PoR Amiga → PoR DOS: the reverse move (the pens back to EGA colours, docs/re/save-format.md).</summary>
+    public static TransferDocument ToPorDos() => new()
+    {
+        Target = PorCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = PorAmigaCharacterCodec.FormatId, Source = "the Amiga record's fields at the DOS record's places",
+                Steps = [new() { Op = "encode", Codec = PorCharacterCodec.FormatId, Note = "same game, DOS record" }],
+            },
+        ],
+    };
 
     /// <summary>
     /// PoR → Curse (the original chain): Curse's own import, read from its program and matched in DOSBox-X

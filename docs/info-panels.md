@@ -76,9 +76,20 @@ labels (`EffectLabels`, at most 14 characters) say what each id's handler does, 
 helps its carrier; bad (red): harms it; neutral (grey): a monster's attack or aura (it acts on others), Animate Dead,
 Prayer (its sign depends on the side). Held = effect 0x34 (Hold Person's table entry and the paralysing attacks,
 handlers 67–69; checked against the player's spell table in the tests), asleep = 0x35 (Sleep), helpless = START
-0x1713's list (0x1F, 0x33, 0x34, 0x35). Id 125 is labelled `NO CHARM ETC.`: charm, sleep, paralysis and poison. `[?]`: 12 / 38 share one handler (Enlarge or Strength: both
-labelled by the id), 34 is handlers 43 + 44 (whether it is a disease is not settled), 57 (Charisma loss, then status 8:
-which effect gives it), 115 (which weapons, by the base table's byte 7).
+0x1713's list (0x1F, 0x33, 0x34, 0x35). Id 125 is labelled `NO CHARM ETC.`: charm, sleep, paralysis and poison. Settled from the program (s80): 12 / 38 share one handler (0xF115) but are added by different casts, so each is
+labelled by what adds it: 12 only by Enlarge (0x282BD), 38 by Strength (spell 35), spell 59 and the gauntlets (handler
+131): `ENLARGED`, `STRENGTH`. 34 (handlers 43 + 44: Strength and HP lost over time) is what Cure Disease takes away
+(spell 39, 0x292A2: 0x22 first): `DISEASED`. 57 is mummy rot's second stage: the rot touch (handler 87) adds rot 0x32
+and 0x39 together, and 57 takes 2 Charisma each time it runs until the last stage puts status 8 (gone); Cure Disease
+removes 0x32 then 0x39: `ROT, CHA LOSS`. 115 halves the damage of a weapon whose ITEMS byte 7 is 0 or 1, slashing or
+piercing (`item-format.md`; bashing is 128): `CUT/PIERCE 1/2`. GBC 2.65's own PoR effect list (`Effects.txt` in
+`gbc.zip`) names them the same way (enlarged, strengthened, diseased, half damage from piercing/slashing weapons; 57
+it leaves unnamed). A pass over the whole table against the handler tables (s80) changed two more: 50 is mummy rot
+itself (`ROT, NO HEAL`, bad; it was green `HEALING`): its handler 0xFF56 runs when the effect times out and, unless
+a cure holds the lock DS:681F, adds 0x32 again for 14400 minutes and heals 1 HP with bypass, while the heal routine
+0x2C647 refuses every other heal to a carrier of 0x32, and Cure Disease removes it; 94 (`BLUNT/STAB 1/2`, it was
+`MISSILES 1/2`) halves the damage of any weapon or missile whose ITEMS byte 7 AND 0x81 is set, bashing or piercing
+(GBC: "half damage from blunt/piercing weapons"). The others agree with their handlers.
 
 ## PARTY HUD
 
@@ -101,9 +112,21 @@ automap panel the second. Every panel that gives a picture is drawn to the right
 order, at the frame's scale and height (4:3 stretch too), as many as fit across the window at the scale the frame alone
 would get (`GoldBoxGame.PanelLayout`): with SHRINK TO FIT off (below) a panel never makes the game smaller, and with both on in a window too narrow
 for both only the strip shows. Frame and panels are centred together. With no room, or the option off, the frame is
-laid out as before. The Client opens its window wide enough for the panels shown at the start while PARTY HUD is on,
-and widens it when the option is switched on (`GoldBoxGame.MakeRoomForPanels`; only ever wider). Panels side by side
-rather than stacked: both are 200 rows tall at the frame's scale, so stacking would halve one of them.
+laid out as before. **Room for panels** (`GoldBoxGame.MakeRoomForPanels`, the decision in `PanelRoom.Widen`; s80
+decision): whenever a switched-on panel that had nothing to show gets a picture (at the start, PARTY HUD or
+AUTOMAP PANEL switched on, the strip's first member at the party menu, the automap panel after Begin or a Load, a
+panel coming back after the party menu), the window is widened so the frame and every panel with a picture fit at the
+start's scale; only ever wider, SHRINK TO FIT or not. Nothing else widens it, so a window the player made narrower
+stays so until a panel appears again. (Before s80 only the start and the PARTY HUD switch widened it, and only for the
+panels shown at that moment: a start at the party menu never widened it, and after Add and Begin the automap panel
+had no room.) Panels side
+by side rather than stacked: both are 200 rows tall at the frame's scale, so stacking would halve one of them.
+
+**At the party menu** (the start-up menu, and the one AFTER DEFEAT: PARTY MENU opens after a wipe) the strip shows
+that menu's party, and the automap panel nothing (s80 decision, ours): the game in memory there is none, or the
+destroyed one, whose dead party the strip showed before (seen on Xvfb). An empty menu party shows no strip; each Add
+or Create shows the member at once; Begin or a Load shows the game's party again (`PartyHud.PartyShown`, the menu's
+flow kept in `Program.cs` while that menu is in front). The training hall is the game's own party and map, as before.
 
 **SHRINK TO FIT** (OPTIONS page, DISPLAY group; setting `ShrinkToFit`, OFF / ON, default OFF; s77 decision 5; ours,
 no original has panels): with it off, the placement above, unchanged. With it on, when the rule above already shows
@@ -120,8 +143,7 @@ tall, centred in the window (`GoldBoxGame.Layout`):
 The 4:3 stretch works with each: the group is 240 rows tall and the panels' 200 rows are drawn at the frame's height,
 as with the option off. Examples: 1920 × 1080, ORIGINAL, PARTY HUD only: off the frame at scale 5 alone; on frame and
 strip at scale 4 (1792 × 800). Both panels: scale 2 (1296 × 400). 1280 × 720, both: scale 1. SMOOTH at 1920 × 1080,
-both: 1919 × 592. The window is still only widened by the start's rule (`MakeRoomForPanels`), whether the option is on
-or off. The panels stay draw-only; mouse clicks map through the frame's drawn rectangle at whatever size it has
+both: 1919 × 592. The window is widened by the rule above ("Room for panels"), whether the option is on or off. The panels stay draw-only; mouse clicks map through the frame's drawn rectangle at whatever size it has
 (`GoldBoxGame.FramePoint`), and a click on a panel reaches no screen. Tests: `tests/GoldBox.Client.Tests/ShrinkToFitTests.cs`
 (off equals the s76 arithmetic over a sweep of windows × panel sets × scalings × 4:3; on fits every panel, centred,
 never above the frame-alone size; clicks).
@@ -149,6 +171,21 @@ drained levels and the effects by name. Any of Cancel, Confirm, the info key, Co
   scale 3 in a 1910-wide window only the strip fits, so only it shows. Under Best art the strip and page look the same.
   The Guide button was not checked live (other lanes' virtual pads held the first pad slot); the unit test covers
   `ActionInput`'s mapping only, not whether SDL reports the virtual pad's mode button as Guide.
+- Party menu on Xvfb (s80, DOS art, scale 2): save B of `por_test_saves.py` (one step: DAMAGE kills everyone) with
+  AFTER DEFEAT: PARTY MENU: the strip lived through the DAMAGE lines (each name light red at 0 HP) and the wipe window,
+  then at the party menu showed the destroyed party (fixed, above); after the fix the menu has no strip and no automap
+  panel, the frame centred alone; Add (pad A) of a roster character put it on the strip. At the start-up menu with
+  PARTY HUD on (window 640 × 400): Add by mouse widened the window to 896 and showed the strip. With PARTY HUD off and
+  one member added: the OPTIONS page from F1 and a click on OPTIONS, the pad's D-pad to PARTY HUD, a mouse click
+  switched it on: the window widened to 896 with the strip at once; off by Enter and on by pad A in a wide window
+  removed and brought back the strip. In the training hall (save C) Remove took each member off the strip. From the
+  start-up menu (window 640): Load of J widened it to 1296 with J's party on the strip (the first member white) and
+  the automap panel back; Add then Begin kept the member on the strip, white, in the game.
+  Room for panels (s80, after the fix): start-up menu 640 wide; Add by pad: 896 (frame and strip); Begin by a mouse
+  click on BEGIN ADVENTURING: 1296 with the automap panel; the window then made 900 wide by hand stayed 900. Save A
+  with both panels off (640): AUTOMAP PANEL on by pad A: 1040 with the panel; PARTY HUD on by Enter: 1296 with both.
+  Test: `ShrinkToFitTests.The_window_makes_room_only_when_a_panel_gets_a_picture`.
+  Test: `InfoPanelsGameTests.At_the_party_menu_the_hud_shows_that_menus_party_not_the_destroyed_games`.
 - SHRINK TO FIT on Xvfb (s78, save A, PARTY HUD and AUTOMAP PANEL on, window sized to the screen with
   `XVFB_SCREEN`): 1920 × 1080 ORIGINAL off: the frame alone at scale 5; switched on by a mouse click on the OPTIONS
   page: frame, strip and automap at scale 2, centred, at once. 1280 × 720 ORIGINAL: off scale 3 alone, on scale 1 with

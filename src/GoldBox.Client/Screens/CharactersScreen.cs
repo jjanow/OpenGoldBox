@@ -10,7 +10,8 @@ namespace GoldBox.Client.Screens;
 /// The character manager (PLAN.md section 5; docs/character-format.md), a Client screen reached from the controls
 /// screen: the roster library's characters, taken in from the party menu's roster and the Client's saves, given back to
 /// the party menu's roster (its Add lists them), checked against the game's rules, moved by a transfer set with every
-/// change shown first, deleted and undone. Not a screen of the original program. Keyboard, mouse and pad each work it
+/// change shown first, written as a DOS game's own files and taken in from a DOS game's folder
+/// (CharactersScreen.Export.cs), deleted and undone. Not a screen of the original program. Keyboard, mouse and pad each work it
 /// alone: up/down (keys, d-pad, stick, hover) pick a row, Confirm / a click chooses, Cancel / a right click goes back,
 /// left/right page a long list.
 /// </summary>
@@ -67,6 +68,9 @@ public sealed partial class CharactersScreen : IScreen
     /// <summary>The label of the selected row (tests).</summary>
     public string SelectedLabel => Current.Rows[_selected].Label;
 
+    /// <summary>The title of the page shown (tests).</summary>
+    public string CurrentTitle => Current.Title;
+
     // ---------------------------------------------------------------------------------------------------------------
     // Pages
     // ---------------------------------------------------------------------------------------------------------------
@@ -81,6 +85,7 @@ public sealed partial class CharactersScreen : IScreen
         }
         rows.Add(("TAKE IN THE PARTY MENU ROSTER", ImportRoster));
         rows.Add(("TAKE IN THE CLIENT SAVES", ImportSaves));
+        rows.Add(("TAKE IN A GAME FOLDER", ImportGameFolder));
         if (_lastDeleted is { } del)
             rows.Add(("UNDO THE DELETE", () => Undo(del)));
         rows.Add(("BACK", Back));
@@ -111,8 +116,9 @@ public sealed partial class CharactersScreen : IScreen
             rows.Add(("ADD TO THE PARTY MENU ROSTER", () => ToRoster(c)));
         if (CheckFor(c) is not null)
             rows.Add(("CHECK THE RULES", () => Open(CheckPage(c))));
-        foreach (var target in Transfers.BuiltIn.Keys.Where(t => t != c.Native?.Format))
+        foreach (var target in Transfers.BuiltIn.Keys.Where(t => Transfers.Takes(t, c.Native?.Format)))
             rows.Add(($"TRANSFER TO {target.ToUpperInvariant()}", () => Open(TransferPage(c, target))));
+        rows.Add(("EXPORT TO GAME FILES", () => Open(ExportGames(c))));
         rows.Add(("HISTORY", () => Open(HistoryPage(c))));
         rows.Add(("EDIT", () => Open(EditPage(c))));
         if (_lib.Versions(c.Id).Count > 0)

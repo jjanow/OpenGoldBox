@@ -175,7 +175,9 @@ public sealed partial class CharactersScreen
 
     private string ItemLabel(CharacterItem it)
     {
-        string name = ItemName is { } f && it.Raw is { Length: PorCharacterCodec.ItemSize } raw ? f(raw).Trim() : $"TYPE {N(it.Type)}";
+        // an Amiga item (65 bytes) is named through its DOS view: same fields, same word ids
+        var raw = it.Raw is { Length: PorAmigaLayout.ItemSize } a ? PorAmigaLayout.ItemDosView(a) : it.Raw;
+        string name = ItemName is { } f && raw is { Length: PorCharacterCodec.ItemSize } ? f(raw).Trim() : $"TYPE {N(it.Type)}";
         return $"{(it.Readied ? "*" : " ")}{Fit(name.ToUpperInvariant(), 24),-24} {(it.Plus >= 0 ? "+" : "")}{N(it.Plus)}";
     }
 

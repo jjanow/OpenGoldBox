@@ -11,7 +11,7 @@ namespace GoldBox.Core.Game;
 /// status 0x10C [0x195], max HP 0x32 [0x78], HP 0x11B [0x1A4], memorised 0x17 × 21 [0x1E × 84], cleric level 1 slots
 /// 0xB2 [0x12D]; Curse's cleric level 4 and 5 slots [0x130, 0x131] have no PoR byte and count 0.
 /// </summary>
-public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, byte, bool> heal)
+public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, byte, bool> heal)
 {
     /// <summary>Curse's cure spell ids (its memorised bytes): Cure Light Wounds 3 (PoR's id too), Cure Serious Wounds
     /// 0x3A, Cure Critical Wounds 0x47 (beyond PoR's spells, never memorised there).</summary>
@@ -43,10 +43,13 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
     /// tpov_009d:2338: nothing when no HP are missing. Else the memorised cures are rolled (1f22), the rest time set
     /// (20ed, the old rest time kept), the quiet rest run; interrupted, it returns true at once (no healing, the rest
     /// time left as the loop left it). Else the slot cures are rolled (1fdd), the pool handed out (2280), and the rest
-    /// time put back. <paramref name="healed"/> runs after the healing (the program redraws the party list).
+    /// time put back. <paramref name="healed"/> runs after the healing (the program redraws the party list). With
+    /// <see cref="Pools"/> on, Pools of Darkness's FIX runs instead (<see cref="RunPools"/>).
     /// </summary>
     public bool Run(ICampRestUi ui, Action? healed = null)
     {
+        if (Pools())
+            return RunPools(ui, healed);
         if (Missing() == 0)
             return false;
         int pool = 0;

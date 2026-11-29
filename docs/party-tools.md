@@ -69,7 +69,17 @@ abilities must meet the class minimums Create clamps by (DS:3F81, class × 6 + a
 class's alignment list (DS:3FE7; an empty list is not checked). PoR's race tables offer none of these classes, so the race
 is not checked (as GBC). The level moves to the new slot, the class code is set, the level stats run. Items are not
 checked: a readied item the new class may not use stays readied. GBC also gives paladins and rangers temporary fighter
-levels in a fight so they sweep; that is not done `[?]` (PoR's sweep reads the fighter level 0x98).
+levels in a fight so they sweep (GBC 2.31: "fighter-levels during combat so that they get the sweep-ability. These
+levels are removed after combat"); see "Paladin and ranger sweeps" below.
+
+**Paladin and ranger sweeps (decision, ours, s80).** PoR's sweep budget (fight record +5) is record 0x6B, which the
+recalculation (START 0x1758) sets to the fighter level 0x98 (at least 1), so a converted paladin or ranger (fighter
+level 0) sweeps one creature at most. GBC writes fighter levels into the record for the fight; how many it writes was
+not read (its code is not traced, `re/gbc-features.md`). Ours: with CLASS CONVERSIONS on, a member whose class code
+0x2F is paladin (3) or ranger (4) and whose fighter level is 0 gets, at each round's start, a sweep budget of its
+paladin or ranger level, what a fighter of that level gets; the record itself is not changed, so nothing is left behind after the
+fight (experience, saves, THAC0 and a Save during the fight see the real levels). Off, or for any other member: PoR's
+budget. Code `PartyTools.SweepBudget`, called from `FightRules` where the budget is set.
 
 **Inventory copy.** GBC's Save Game Editor duplicates one character's inventory to another. Ours copies each item of
 the first member to the second, unreadied, until the second carries 16 items (the program's limit).
@@ -84,8 +94,11 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 | AUTO-AMMO | OFF (20 / 50 / 99) | Outside fights, each stack of arrows (type 0x49), bolts (0x1C) or darts (9) with a count of at least 1 is raised to the amount; never lowered. Only stacks with plus ≤ `AutoAmmoMaxPlus` (settings file, default 0). The weight word is rebuilt. |
 | QUICK OFF AFTER FIGHTS | OFF | When a fight ends, Quick (0x10F) is turned off for every member the program's own "party to manual" takes back (0x84 < 0x80, status not animated). |
 
-- Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC says
-  only "arrows/bolts/darts" and lets each game set the highest plus; its default plus is not known `[?]`.
+- Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
+  defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`, read s80): amount 50, highest plus per game 0 for PoR
+  and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
+  Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`). The later games' ammunition types and their plus
+  come with each game (phase 5).
 - Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
 
 ## 4. Item options (Items page)
@@ -106,7 +119,6 @@ keep their order. Off: the pack's own order.
 `qol.raceHack` (module-format.md §15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
 changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
 
-## 6. Open `[?]`
+## 6. Open points
 
-- GBC's default highest plus for auto-ammo, and the ammunition types of the later games.
-- GBC's temporary fighter levels for converted paladins and rangers in a fight.
+None for PoR. Phase 5: each later game's ammunition types and GBC's highest plus for it (§3).

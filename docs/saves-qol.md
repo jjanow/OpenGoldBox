@@ -45,6 +45,12 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
   script 19 (the silver dragon lair, no map of its own) is SILVER DRAGON LAIR, where the table named the stale map.
   The names changed the module's content hash: a save made on an older import loads with the content mismatch note.
 
+Seen in the Client on Xvfb (s80): the training hall's Load (save C of `por_test_saves.py`: one step, DAMAGE, PROGRAM
+0; the six members removed, so the hall offers Load) opens the Load page with the player's A and J (SLUMS, game time
+`0.00.00 10:50` / `10:56`) and the help in the device used last. Keyboard L then Esc goes back to the hall's menu;
+pad D-pad down and A loads J (the camp at 14,6 S, J's party on the screen and the party HUD); a mouse click on LOAD
+SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the first action, LOAD).
+
 ## Slots K–Z (MORE SLOTS)
 
 Engine saves only, in `more/k.json` … `more/z.json`. The program's save routine only takes A–J (its stems are

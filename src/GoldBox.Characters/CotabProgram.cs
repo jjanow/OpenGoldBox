@@ -15,8 +15,18 @@ public sealed class CotabProgram
 
     private readonly byte[] _ds;
 
-    public CotabProgram(byte[] startExe)
+    /// <summary>The base item table DS:5D10 (16 bytes per item type), or null when the game's <c>ITEMS</c> file was
+    /// not given. The start-up routine <c>tpov_0060:0054</c> fills it from <c>ITEMS</c>: Reset with record size 1,
+    /// Seek 2, BlockRead 0x810 bytes (the file's 2048 bytes after its 2-byte header).</summary>
+    public byte[]? BaseItems { get; }
+
+    public CotabProgram(byte[] startExe, byte[]? itemsFile = null)
     {
+        if (itemsFile is { Length: > 2 })
+        {
+            BaseItems = new byte[0x810];
+            itemsFile.AsSpan(2, Math.Min(0x810, itemsFile.Length - 2)).CopyTo(BaseItems);
+        }
         var (img, cs, ip) = PorProgram.LoadImage(startExe);
         int ds = PorProgram.FindDataSegment(img, cs, ip) ?? throw new FormatException("START.EXE: no data segment found");
         _ds = img[ds..];
@@ -28,7 +38,11 @@ public sealed class CotabProgram
 
     /// <summary>The program in the game folder <paramref name="dir"/> (START.EXE, any case).</summary>
     public static CotabProgram Open(string dir) =>
-        new(File.ReadAllBytes(PorCharacterFiles.Find(dir, "START.EXE") ?? throw new FileNotFoundException($"{dir}: no START.EXE")));
+        new(File.ReadAllBytes(PorCharacterFiles.Find(dir, "START.EXE") ?? throw new FileNotFoundException($"{dir}: no START.EXE")),
+            PorCharacterFiles.Find(dir, "ITEMS") is { } items ? File.ReadAllBytes(items) : null);
+
+    /// <summary>Base item table byte <paramref name="k"/> of item type <paramref name="type"/> (0 without the table).</summary>
+    public byte Item(int type, int k) => BaseItems is { } t ? t[(type & 0xFF) * 16 + k] : (byte)0;
 
     public byte At(int offset) => offset >= 0 && offset < _ds.Length ? _ds[offset] : (byte)0;
 

@@ -20,7 +20,8 @@ public sealed partial class ClientSettings
     /// <summary>CHEATS (GBC): keep stacks of arrows, bolts and darts at <see cref="AutoAmmoAmount"/>; 0 = off.</summary>
     public int AutoAmmoAmount { get; set; }
 
-    /// <summary>The highest plus auto-ammo tops up (GBC lets each game set it; ours 0: plain ammunition only) [?].</summary>
+    /// <summary>The highest plus auto-ammo tops up; 0 (plain ammunition only) is GBC's own default for PoR
+    /// (GBC 2.65 Data/Configuration.txt, docs/party-tools.md §3).</summary>
     public int AutoAmmoMaxPlus { get; set; }
 
     /// <summary>CHEATS (GBC): Quick off for the party after each fight.</summary>

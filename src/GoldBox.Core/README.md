@@ -146,7 +146,12 @@ skips the intro tests, one without `fonts` the rune and text font tests, each wi
 
 The Curse of the Azure Bonds character tests (`CotabCharacterTests`, `[CotabFact]`) need `GOLDBOX_COTAB_DIR`: a
 folder with your own CotAB v1.3 files (`START.EXE`, `ECL1.DAX`…; the WizardWorks image's `DISK1.ARJ` and `SAVE.ARJ`
-unpacked into it), and the private DOSBox-X fixtures `tests/fixtures-private/cotab` (private repo only).
+unpacked into it), and the private DOSBox-X fixtures `tests/fixtures-private/cotab` (private repo only). The Hillsfar
+import tests (`HillsfarImportTests`) use the same variable and `tests/fixtures-private/hillsfar`; one of them
+(`[HillsfarFact]`) also needs `GOLDBOX_HILLSFAR_DIR`: the `HILLSFAR` folder of Hillsfar v1.2 from the Forgotten Realms
+Archives CD, disc 1 (`reverse-engineering/dos/original-images/compilations/forgotten-realms-archives_1997_cd/`): unzip
+the redump zip into an empty scratch folder, turn the MODE1/2352 `.bin` into an ISO by keeping bytes 16..2063 of each
+2352-byte sector (a few lines of Python), then `7z x disc1.iso 'HILLSFAR/*'` (`MAIN.EXE`, the `.PRE` characters…).
 
 `tests/GoldBox.Client.Tests` reads the same variables. Build new rigs from `Support/TestRig.cs`: `TestRig.Player`
 makes a `ClientPlayer` with `TypesText` off, so a rig that steps through scripts gets PRINT's text at once instead of

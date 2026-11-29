@@ -160,7 +160,7 @@ Saving does the reverse: it writes the options and wall slots into the GBVM cell
 slot n = `CHRDATxn` for each member in party order, then each `CHRDATxn.SAV/.ITM/.SPC`. Old `.ITM`/`.SPC` files are
 deleted first, so an absent file really means "none".
 
-## Amiga `[?]`
+## Amiga
 
 The Amiga port uses the same file names with different sizes: `CHRDATAn.sav` 288, `.itm` 65 per item, `.spc` 10
 per effect, `savgamA.dat` 13,141 (wish docs, via `key-facts.txt`). The `.itm` record is decoded in item-format.md "Amiga item record" (s69: DOS's fields
@@ -173,8 +173,107 @@ own bytes; hunk 32 +0x176F), the location type at 12810 (hunk 32 +0xC1), the int
 party size at 12812, the stems 8 × 41 at 12813: 13,141. No disk byte (one disk). The ECL bytes are DOS's (block 26
 equal byte for byte). Disk A's save A is in block 0 ($49C5 = $49F2 = 0). The game lists only the letters in the
 10-byte file `save` next to the saves ("A" and nine spaces on disk A), so an added save needs its letter there.
-The character file `NAME.cha` (288 bytes) starts with the name (upper case, see por-art-formats.md "Case of the typed
-name"); the rest not decoded `[?]`.
+The roster file `NAME.cha` is the same 288-byte record as a save's `CHRDATxn.sav` (below).
+
+### Amiga character record (288 bytes; s80)
+
+The program keeps DOS's creature record (`character-format.md`) field for field in DOS's order, laid out by the 68000
+compiler: every word, long and pointer moves to an even offset (a pad byte before it) and words and longs are
+**big-endian**. Bytes stay where they are up to 0x7E; from the effect pointer on everything sits one byte later, from
+the money on two. The file is the record in memory, written and read whole.
+
+- **Load** (hunk 16 +0x7FE, from the save game's Load hunk 16 +0xFC2 and the party menu's Add): fread(record, 1,
+  0x120), then +0x106, +0xCA, +0x80, +0x10A := 0 (the stale pointers), then the `.itm` records (0x41 each, `next`
+  +0x2A cleared) and the `.spc` records (10 each, `next` +6 cleared) until the file's end.
+- **Save** (hunk 16 +0x49C, run by Create, by the party menu's Remove and for each member by Save): the name rewritten
+  first (por-art-formats.md "Case of the typed name": `" .*,?/:;|"` deleted, a–z upper-cased), fwrite(record, 1,
+  0x120) to `poolsave:<stem>.sav`, or for a roster save (empty stem) to `poolsave:<name>.cha` with the name added to
+  `charlist.txt` (hunk 16 +0x0 reads it with fscanf `%s`, +0x136 writes `%s\n` per name, a party member's name
+  marked `*` and not written); old `.itm`/`.spc` deleted, then every item (0x41) and effect (10) of the lists. No
+  empty item or effect file.
+- **Recalculation** (hunk 13 +0x4014, the copy of DOS START 0x19DC): clears and rebuilds the 13 readied pointers
+  +0xCE, the item count +0xC9, hands +0x102, encumbrance +0x104 (word), the save bonus +0x103, current damage
+  +0x117–0x11C from +0xA5–0xAA, current AC +0x113 from +0xAB, movement +0x11E from +0x72, THAC0 +0x112 from +0x2D,
+  sweep +0x6B from the fighter level +0x9A.
+- **Create** (hunk 10 +0xA6C): allocates and clears **0x11F** bytes, then colour bytes +0xC3–0xC8 := the icon pair
+  bytes (hunk 31 +0x210F, por-art-formats.md "Recolouring"), +0xAB := 50, +0x2D := 40, +0x10E := 0, +0x10F := 1,
+  +0xBD, +0xBE := 5, +0x6C := 1, +0xAD := random(256), +0x73 := 1, +0x11D := +0x32, +0xA3 := 2, +0xA5 := 1, +0xA7 :=
+  2, +0xAC := 1, +0x72 := 12, gold +0x90, the level slots +0x98–0x9F, gender +0xA0, alignment +0xA2, the usability
+  mask +0xB2, rolled HP +0xB3, spell slots +0xB4, the icon size +0xC2 by race. The treasure share +0x86 stays 0; the
+  party menu's Modify sets it to 1 at its end (hunk 10 +0x24CA; disk A's six members hold 1), the shares are read as
+  `+0x86 & 7` (hunk 19 +0xDDA).
+
+| Amiga | DOS | Size | Field (character-format.md) | Amiga evidence |
+|---|---|---|---|---|
+| 00 | 00 | 16 | name: a **C string** (NUL-ended, at most 15 bytes; DOS a Pascal string) | Save's strncpy(name, …, 40) (non-padding copy, hunk 27 +0x6F10); Create takes 14 letters, Rename 15 (por-art-formats.md). Bytes after the NUL are left-overs of a longer earlier name |
+| 10–2F | 10–2F | 32 | abilities, exceptional Str, memorised spells (21), camp code, THAC0 base, race, class | Create writes 0x10–0x16, 0x2D, 0x2E, 0x2F; View's Spells reads 0x17–0x2B; camp code +0x2C read for each member by the rest timer hunk 1 +0x33A8 |
+| 30 | 30 | 2 | age, **big-endian** word | Create (`move.w`), View (hunk 10 +0x48E0) |
+| 32–7E | 32–7E | 77 | max HP, spell book (0x33 + id), sweep, size, saves, movement, highest level, drain levels / HP, undead index, thief skills | Create; drain hunk 10 +0x2D44; undead hunk 4 +0x8D6, +0x3430; recalculation (+0x6B) |
+| 7F | — | 1 | pad | no instruction reads or writes it by field (below) |
+| 80 | 7F | 4 | effect list pointer (stale on disk) | Load clears it; Save follows it |
+| 84 | 83 | 1 | reserved (0 in every record) | never read or written by field (below) |
+| 85 | 84 | 1 | NPC flag / morale (bit 7) | Rename and Trade test `+0x85 < 0x80` (hunk 10 +0x52E8, +0x542C) |
+| 86 | 85 | 1 | treasure share (bits 0–2) | hunk 19 +0xDDA (`& 7`); Modify sets 1 (hunk 10 +0x24CA) |
+| 87–88 | 86–87 | 2 | reserved (0 everywhere): DOS's two bytes, carried byte for byte both ways (DOS 0x86 ↔ Amiga 0x87, 0x87 ↔ 0x88) | never read or written by field |
+| 89 | — | 1 | pad | never read or written by field |
+| 8A–97 | 88–95 | 14 | money: 7 big-endian words, copper … jewelry | recalculation adds `+0x8A + 2i`; Create's gold `move.w` +0x90; View's Drop |
+| 98–AD | 96–AB | 22 | level slots (8), gender, creature type, alignment, base attacks / dice / sides / bonus, AC base, Str-bonus flag, random byte | Create; +0xAD the roster's duplicate test (hunk 10 +0x3598 compares it, as DOS 0xAB) |
+| AE | AC | 4 | experience, big-endian long | hunk 7 +0x2296, hunk 10 +0x2FAE / +0x303A, hunk 19 +0x37C, hunk 22 +0x4A88 |
+| B2–B9 | B0–B7 | 8 | usability mask, rolled HP, spell slots (6) | Create; hunk 1 +0x1666 (`and.b $B2`) |
+| BA | B8 | 2 | monster XP, big-endian word | XP award hunk 4 +0xA2A (`move.w $BA`) |
+| BC–C2 | BA–C0 | 7 | XP per HP, portrait head / body, icon head / body, icon order, icon size | hunk 4 +0xA42; Create; the icon builder hunk 16 +0x2D0 (CHEAD $BF, CBODY $C0, por-art-formats.md) |
+| C3–C8 | C1–C6 | 6 | icon colours: **pens** of table 3 (DOS: EGA colours) | the recolouring hunk 16 +0x3B6 and the icon editor (por-art-formats.md) |
+| C9 | C7 | 1 | item count | recalculation counts the list |
+| CA | C8 | 4 | item list pointer | Load / Save |
+| CE–101 | CC–FF | 52 | 13 readied-item pointers | recalculation rebuilds them (not cleared by Load) |
+| 102–103 | 100–101 | 2 | hands, save bonus | recalculation |
+| 104 | 102 | 2 | encumbrance, big-endian word | recalculation |
+| 106 | 104 | 4 | next creature pointer | Load clears it |
+| 10A | 108 | 4 | combat record pointer | Load clears it |
+| 10E–11E | 10C–11C | 17 | status, in play, hostile, autocombat, current THAC0 / AC / rear AC, attacks, dice, sides, bonus, current HP, current movement | Create (+0x10E, +0x10F, +0x11D); recalculation |
+| 11F | — | 1 | **not part of the record**: Create (hunk 10 +0xA6C), the party menu's Add (hunk 10 +0x3476), the save game's Load (hunk 16 +0xFC2) and hunk 4 +0x1DE2 allocate 0x11F bytes, but Load reads and Save writes 0x120 (hunk 16 +0x7FE, +0x49C). No overrun: the allocation (below) gives a 0x120-byte block, so the 0x120th byte lies inside it, holding what that heap memory last held (nothing clears it). Disk A's GOLDLEAF has 0x40 there, the others 0 | never read or written by field |
+
+**The allocator** (s80, hunk 0): the program's own pool, not exec's directly. malloc (hunk 0 +0x241C) asks the pool
+(+0xBD4) for size + 4 bytes and keeps the size in the first long; the pool rounds every request up to a multiple of 4
+(at least 8), takes the first free block that fits (splitting it when 8 or more bytes are left) and, when none does,
+gets a new chunk from exec AllocMem (+0xB6C, `jsr -$C6(a6)`) and adds it to the free list (+0x22B4, which merges
+neighbours); free (+0xFC0) hands the block back one call later. 0x11F + 4 = 0x123 rounds to 0x124: 4 bytes of size,
+0x120 for the record. Blocks are not cleared (Create clears 0x11F itself), so a reused block carries old bytes.
+
+**Never read or written by field** (s80): a capstone sweep of every code hunk for `d(An)` and `d(An, Xn)` with the
+displacements 0x7F, 0x84, 0x87, 0x88, 0x89 and 0x11F finds only bytes of hunk 27 that are no analysed function (data
+between its routines); the indexed bases next to them (thief skills from 0x76, money from 0x8A, the spell book from
+0x32, colours from 0xC2) do not reach them. Whole-record copies (0x11F or 0x120 bytes: hunk 4 +0x4D2, +0x1DE2, hunk 16
++0x1FF8, the loaders) carry them, so they hold 0 or what the copied bytes held.
+
+**Differences by design** (the program's own): the name is a C string; Create stores a typed space as 0xFF (hunk 10
++0x2332; drawn blank) and the Save upper-cases it and deletes `" .*,?/:;|"` (a real space vanishes at a Save, 0xFF
+stays); 14 letters at Create, 15 at Rename; the icon colours are table-3 pens; words and longs big-endian; a fresh
+character's treasure share is 0. The item record (65 bytes) is in item-format.md "Amiga item record".
+
+**Amiga effect record (10 bytes)**: DOS's (item-format.md "Effect record") with a pad at +1: +0 id, +1 pad, +2
+minutes (big-endian word), +4 param, +5 remove flag, +6 next (stale on disk). The add (hunk 7 +0x47E8, the copy of DOS
+OVR 0x2BD3C) allocates 10 bytes without clearing them and writes +0, +2 (`move.w`), +4, +5 and +6; the remove (hunk 7
++0x3B30, DOS 0x2AF10) finds the id at +0, calls the handler when +5 is set and unlinks through +6; the clock (hunk 1
++0x29C6) counts +2 down (0 = permanent) and removes the record at its end. None of them touches +1, so it holds what
+the allocation held (10 + 4 bytes round to a 16-byte block, not cleared; 0 in every record seen); the loaders copy it
+whole. **Every reader** (s80): the list hangs off the creature's +0x80, which is read by Ghidra's functions hunk 1
++0x29C6 (clock: +2), +0x42C6 (+0), hunk 7 +0x3B30 (remove: +0, +5, +6), +0x47E8 (add), hunk 10 +0x5CE (free),
+hunk 13 +0x5598 (find by id: +0, +6; its callers test the result, pass it to remove, or count +2 down, hunk 7
++0x4E90), hunk 16 +0x49C / +0x7FE / +0xA90 / +0x1FF8 (save, load, the monster loaders: whole records), and by the
+code Ghidra left unanalysed, found by a capstone sweep for `$80(An)`: the Strength-effect walkers hunk 7 +0x568,
++0x303A, +0x4B26 and hunk 22 +0x4044 (+0, +4, +6; their helper +0x4A7A reads +4). The 115 effect handlers (table
+filled by hunk 7 +0x3282, called with creature, record, mode) were disassembled whole: through the record argument
+they read and write only +4 and +5 and never pass it on. So +1 is never read or written by field: a pad.
+
+**FS-UAE (s80; tests/fixtures-private/por/amiga-v1.0/characters, `PorAmigaCharacterTests`):** DOS save J's THRENDER
+GRONE and BAKSHI moved to Amiga records by `goldbox-chars` (fields at these places, pointers 0) and loaded as
+members of an Amiga save: the party list and View pages show every DOS value (abilities 18(90), money, levels, XP,
+AC, THAC0, damage, encumbrance, movement, readied weapon and armour, status, memorised spells, items); the Amiga's
+own Save of them wrote the same bytes but the pointers and the item name caches. The same character as a roster
+file (`THRENDER<FF>GRONE.cha`, a `charlist.txt` line) was listed by Add, added and removed again: the Remove's files
+equal ours but the pointers. A character made by Create (name typed `pip tok`) was saved as `PIP<FF>TOK.cha`, upper
+case, treasure share 0, Create's colours; its View page matches the decoded record.
 
 ## JSON (`gbchar.py savegame SAVGAMx.DAT --json`)
 

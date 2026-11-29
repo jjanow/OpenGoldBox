@@ -160,7 +160,7 @@ public class CharacterManagerTests
         n.Record[0] = 4;
         "ZORA"u8.ToArray().CopyTo(n.Record, 1);
         var src = Path.Combine(dir, "src");
-        PorCharacterFiles.Write(n, src, "CHRDATA1");
+        CharacterExport.Write(CharacterExport.PlanNative(n, PorCharacterCodec.FormatId, ExportKind.Save, src, "CHRDATA1"), false);
         var (code, text) = Cli("--library", lib, "import", Path.Combine(src, "CHRDATA1.SAV"));
         Assert.Equal(0, code);
         Assert.Contains("imported", text);
@@ -255,6 +255,62 @@ public class CharacterManagerTests
         Assert.Equal(8, PorRulesCheck.RaceLimit(1, 2, 17));
         Assert.Equal(7, PorRulesCheck.RaceLimit(1, 2, 16));
         Assert.Null(PorRulesCheck.RaceLimit(7, 2, 18));
+    }
+
+    /// <summary>
+    /// The PoR check reads abilities as PoR's own values: a shipped dwarf fighter (Str 17) under a Strength spell
+    /// (18/50, effect 38) and wearing gauntlets of ogre power (item kind 131: 18/00 through another effect 38), with
+    /// Friends (effect 14, Charisma + 3), all made by the engine's ports of the program's handlers. The stored 18/00 is
+    /// above a dwarf's 99, but removing the effects gives back 17 and the old Charisma: warnings, no errors. The
+    /// stats PoR's recalculation (START 0x1758) would change after the Strength change are a warning until it runs.
+    /// </summary>
+    [PorFact]
+    public void PorCheckReadsAbilitiesUnderEffectsAsPorsOwn()
+    {
+        var game = PorData.Open();
+        var types = game.ItemTypes()!;
+        var check = new PorRulesCheck(GoldBox.Data.Por.PorProgramData.Open(game)!, types);
+        var native = PorCharacterFiles.Read(Path.Combine(PorData.ReleaseDir, "CHRDATA1.SAV"));
+        var plain = Por.Decode(native);
+        Assert.Equal(17, plain.Abilities.Str);
+        Assert.DoesNotContain(check.Check(plain), i => i.Field is "derived" or "abilities.str" or "abilities.cha");
+
+        var c = new GoldBox.Core.Ecl.EclCharacter(native.Record.ToArray());
+        c.Items.AddRange(native.Items.Select(i => i.ToArray()));
+        c.Effects.AddRange(native.Effects.Select(e => e.ToArray()));
+        var fx = new GoldBox.Core.Game.EffectHandlers(_ => 0);
+        Assert.True(fx.RaiseStrength(c, 18, 50, out byte code));          // the Strength spell's path (0x2C046)
+        GoldBox.Core.Game.EffectHandlers.AddEffect(c, 38, 60, code, true);
+        var gauntlets = new byte[63];
+        gauntlets[0x2E] = 63;                                             // gauntlets: base slot 3
+        gauntlets[0x3E] = 131;
+        var r = GoldBox.Core.Game.ItemCommands.Ready(types, c, AddItem(c, gauntlets), 0,
+            (who, it, removed) => fx.CallHandler(it[0x3E], who, it, removed));
+        Assert.Equal(GoldBox.Core.Game.ReadyRefusal.None, r.Refusal);
+        Assert.Equal((18, 100), (c[0x10], c[0x16]));
+        byte cha = c[0x15];
+        GoldBox.Core.Game.EffectHandlers.AddEffect(c, 14, 60, cha, true);   // Friends keeps the old Charisma
+        c.Record[0x15] = (byte)(cha + 3);
+
+        var doc = Por.Decode(new NativeCharacter(c.Record, c.Items, c.Effects));
+        Assert.Equal(17, PorRulesCheck.NaturalAbilities(doc).Str);
+        Assert.Equal(0, PorRulesCheck.NaturalAbilities(doc).StrExc);
+        Assert.Equal(cha, PorRulesCheck.NaturalAbilities(doc).Cha);
+        var issues = check.Check(doc);
+        Assert.DoesNotContain(issues, i => i.Severity == "error");
+        Assert.Contains(issues, i => i.Field == "abilities.str" && i.Severity == "warning");
+        Assert.Contains(issues, i => i.Field == "abilities.cha" && i.Severity == "warning");
+        Assert.Contains(issues, i => i.Field == "derived");              // THAC0 and damage not yet rebuilt for 18/00
+        GoldBox.Core.Game.StatRecalc.Recalculate(c, types);
+        var rebuilt = check.Check(Por.Decode(new NativeCharacter(c.Record, c.Items, c.Effects)));
+        Assert.DoesNotContain(rebuilt, i => i.Field == "derived");
+    }
+
+    private static byte[] AddItem(GoldBox.Core.Ecl.EclCharacter c, byte[] item)
+    {
+        c.Items.Add(item);
+        c.Record[0xC7] = (byte)c.Items.Count;
+        return item;
     }
 
     private static string WriteTemp(CharacterDocument doc)

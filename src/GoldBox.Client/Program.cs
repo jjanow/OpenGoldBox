@@ -100,11 +100,15 @@ PartyMenuFlow? partyMenu = null;
 var sharedHighlight = new MenuHighlight();
 bool startAtMenu = options.Area is null && options.Save is null;
 PorViewArt? menuContent = null;
+byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
 GoldBox.Core.Game.BaseItemTable? menuItems = null;
 string? problem = null;
 Func<PartyMenuFlow>? makeFlow = null;
 PartyMenuFlow? hallFlow = null;
+// The start-up party menu's flow (or the one after a wipe) while that menu is in front; null in a game. The side panels
+// read it: the party HUD shows this menu's party, not the destroyed game's (docs/info-panels.md).
+PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
@@ -135,6 +139,7 @@ else
         Console.Error.WriteLine($"content: {content.Origin}");
         var art = PorViewArt.Load(content);
         menuContent = art;
+        amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
@@ -185,6 +190,8 @@ else
         }
         player.SaveFolder = ClientSettings.SavesFolder;
         player.CampCare = CampCare.Options(settings, player.Qol); // lane A: FIX, spell sets, rest re-memorising
+        // CLASS CONVERSIONS: a converted paladin or ranger sweeps as a fighter of its level (docs/party-tools.md).
+        GoldBox.Core.Game.PartyTools.ConvertedSweeps = () => settings.ToolClassConversion;
         // The SAVES options (docs/saves-qol.md; all off = the original's slots A–J and menus).
         player.Saves = new SaveBook(settings, ClientSettings.SavesFolder)
         {
@@ -450,7 +457,7 @@ IReadOnlyList<OptionGroup> optionGroups =
         SettingToggle.Font(settings, v => ReadableFontFor(menuContent?.Font, v))]),
     new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, v => { if (player is not null) player.Journal.Recording = v; })]),
     new OptionGroup("CAMP", [SettingToggle.Fix(settings), SettingToggle.SpellSets(settings), SettingToggle.RestRememorise(settings)]),
-    new OptionGroup("INFO", [SettingToggle.CombatInfo(settings), SettingToggle.PartyHud(settings, on => { if (on) windowRef?.MakeRoomForPanels(); })]),
+    new OptionGroup("INFO", [SettingToggle.CombatInfo(settings), SettingToggle.PartyHud(settings)]),
     new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings)),
     new OptionGroup("DIFFICULTY", [SettingToggle.Difficulty(settings)]),
     new OptionGroup("ITEMS", [SettingToggle.ItemDetails(settings), SettingToggle.SortItems(settings)]),
@@ -458,12 +465,14 @@ IReadOnlyList<OptionGroup> optionGroups =
         .. SettingToggle.PartyTools(settings)]),
     new OptionGroup("SAVES", SettingToggle.SaveOptions(settings)),
     new OptionGroup("DEBUG", SettingToggle.DebugGroup(settings, debug.Apply)),
+    new OptionGroup("CONTROLLER", [SettingToggle.Pad(settings, () => windowRef?.Pads ?? [], i => windowRef?.PadState(i) ?? default,
+        () => windowRef?.ActivePad, c => { if (windowRef is not null) windowRef.PadChoice = c; })]),
 ];
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
 var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
 var partyWatch = new PartyWatch();
 IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
-    new PartyMenuScreen(flow, runner, host, menuContent!.Font, player!.Resources, clientArt!, g => ExploreFor(g, 'A', host))
+    new PartyMenuScreen(menuFlow = flow, runner, host, menuContent!.Font, player!.Resources, clientArt!, g => ExploreFor(g, 'A', host))
     {
         Program = menuProgram,
         Items = menuItems,
@@ -473,12 +482,22 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         Characters = () => new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
             Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
         {
-            Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram() },
+            Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs },
             SpellName = player!.Resources.SpellName,
             ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord).Trim(),
             CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
+            GameFolders = GameFolders(),
         },
     };
+Dictionary<string, string> GameFolders()
+{
+    var d = new Dictionary<string, string>();
+    if (!string.IsNullOrWhiteSpace(gameDir))
+        d[GoldBox.Characters.PorCharacterCodec.FormatId] = gameDir;
+    if (options.CotabDirectory is { } cotab)
+        d[GoldBox.Characters.CotabCharacterCodec.FormatId] = cotab;
+    return d;
+}
 GoldBox.Characters.CotabProgram? CotabProgram()
 {
     try
@@ -554,7 +573,13 @@ MenuHighlight SharedHighlightFor(PorGame g, char letter)
         sharedHighlight.Index = ExploreScreen.LoadMenuIndex(g.Content.SaveFolder, char.ToUpperInvariant(letter));
     return sharedHighlight;
 }
-ExploreScreen ExploreFor(PorGame g, char letter, IScreenHost host) => new(g, player!, runner, host, letter, clientArt,
+// A game in front: the party menu's flow is no longer the side panels' party.
+ExploreScreen ExploreFor(PorGame g, char letter, IScreenHost host)
+{
+    menuFlow = null;
+    return NewExplore(g, letter, host);
+}
+ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, player!, runner, host, letter, clientArt,
     // One cell DS:6B2B for every menu, the camp's icon editor (a party-menu page) too (D s39: Alter's I lights Icon,
     // the 4th, and the editor's line opens on its 4th, Size). A --save start seeds it as the load menu would.
     SharedHighlightFor(g, letter))
@@ -637,17 +662,19 @@ using var window = new GoldBoxGame(
     Scaling = settings.ScalingChoice,
     ShrinkToFit = settings.ShrinkToFit,
     Palette = palette,
-    RoomForPanelsAtStart = settings.PartyHud,
+    PadChoice = settings.PadChoice,
 };
 window.Input.SkipPauses = settings.SkipPauses;
 ReadableFontFor(menuContent?.Font, settings.ReadableFont);
 windowRef = window;
 // The party HUD first (beside the frame), then the automap (docs/info-panels.md, docs/automap.md).
-var partyHud = new PartyHud(() => game?.Art.Font, () => settings.PartyHud,
-    () => PartyHud.PartySide(game?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
-    () => player?.FightView.Active == true ? player.FightView.Current : game?.Memory.Party?.Current);
+// At the party menu (start-up or after a wipe) the strip shows that menu's party and the automap panel nothing: the
+// game in memory there is a destroyed one, or none.
+var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font, () => settings.PartyHud,
+    () => PartyHud.PartyShown(menuFlow?.Party, game?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
+    () => menuFlow is not null ? null : player?.FightView.Active == true ? player.FightView.Current : game?.Memory.Party?.Current);
 window.SidePanels.Add(partyHud.Picture);
-window.SidePanels.Add(() => automap?.Panel(clientArt?.Overland));
+window.SidePanels.Add(() => menuFlow is not null ? null : automap?.Panel(clientArt?.Overland));
 window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font));
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;
 AmigaView.GridOffText = settings.AmigaGridOffText;

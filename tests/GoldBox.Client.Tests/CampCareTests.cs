@@ -66,6 +66,63 @@ public class CampCareTests
         new() { Fix = () => fix, SpellSets = () => sets, RestRememorise = () => rest };
 
     [Fact]
+    public void Pools_fix_on_the_party_of_the_dosbox_run()
+    {
+        // The PoR counterpart of the s80 DOSBox-X run of PoD's FIX (docs/re/cotab-fix.md "Checked in DOSBox-X"): one
+        // cleric with Wisdom 18 and 3 level 1 slots; two Wisdom-3 members who know the cures (capacity only); a fighter
+        // 29 HP down; one member blind, one cursed; the fighter is the current character.
+        static EclCharacter Caster(string name, byte wis, byte l1, byte l3)
+        {
+            var c = Member(name, 90, 90);
+            c[0x12] = wis;
+            c[CampFix.ClericLevel1Slots] = l1;
+            c[CampSpells.SlotBase + 3] = l3;
+            c[CampSpells.Known + CampFix.CureLight] = 1;
+            c[CampSpells.Known + CampFix.CureBlindness] = 1;
+            c[CampSpells.Known + CampFix.RemoveCurse] = 1;
+            return c;
+        }
+        var binky = Member("BINKY", 60, 89);
+        var clarissa = Member("CLARISSA", 120, 120);
+        clarissa.Effects.Add([CampFix.Blind, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        var paine = Member("PAINE", 96, 96);
+        paine.Effects.Add([CampFix.Cursed, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        var s = new Script(5, null, null, null, 6);
+        var c = Camp(s, On(fix: true), binky, Caster("GUY", 3, 2, 0), clarissa, Caster("DOMINIC", 18, 3, 0),
+            Caster("ABAGAIL", 3, 5, 4), paine);
+        c.Fix!.Pools = () => true;
+        Assert.False(VenueScreens.Camp(c, null));
+        // capacity 9 × (2 + 3 + 5) = 90 > 29 missing: 45 minutes ÷ (90 div 29 = 3) = 15; no second round needed.
+        Assert.Equal("00:15", GameClock.Format(c.Memory));
+        Assert.Equal(84, binky[EffectHandlers.Hp]);                   // 3 × 1d8 (8): PoD (capacity in the pool) filled him
+        Assert.False(clarissa.HasEffect(CampFix.Blind));               // PoD cured the current character instead
+        Assert.False(paine.HasEffect(CampFix.Cursed));                 // PoD's routine took 0x2B: the curse stayed
+        Assert.Equal(0, s.Left);
+    }
+
+    [Fact]
+    public void Camp_fix_row_steps_off_curse_pools()
+    {
+        var s = new ClientSettings();
+        int saves = 0;
+        var t = SettingToggle.Fix(s, () => saves++);
+        Assert.Equal("CAMP FIX: OFF", t.Row);
+        Assert.All(t.Help, h => Assert.True(h.Length <= 37, h));
+        t.Flip();
+        Assert.True(s.CampFix);
+        Assert.False(s.CampFixPools);
+        Assert.Equal("CAMP FIX: CURSE", t.Row);
+        t.Flip();
+        Assert.True(s.CampFix && s.CampFixPools);
+        Assert.Equal("CAMP FIX: POOLS", t.Row);
+        var o = CampCare.Options(s, new GoldBox.Data.Module.QolSaveSections());
+        Assert.True(o.Fix() && o.FixPools());
+        t.Flip();
+        Assert.False(s.CampFix || s.CampFixPools);
+        Assert.Equal(3, saves);
+    }
+
+    [Fact]
     public void Options_off_leave_the_camp_line_and_prompt_as_they_are()
     {
         var c = Camp(new Script(), new CampCareOptions(), Member("A"));
@@ -105,6 +162,30 @@ public class CampCareTests
         Assert.Equal(17, hurt[EffectHandlers.Hp]);                    // 2 slots × 1d8 (8) = 16
         Assert.Equal("04:30", GameClock.Format(c.Memory));           // 240 + 2 × 15 minutes
         Assert.Empty(s.Asked.OfType<DelayRequest>());
+        Assert.Equal(0, s.Left);
+    }
+
+    [Fact]
+    public void Pools_fix_from_the_camp_menu_heals_and_cures_the_blind()
+    {
+        var cleric = Member("CLERIC");
+        cleric[CampFix.ClericLevel1Slots] = 2;
+        cleric[CampSpells.SlotBase + 3] = 1;
+        cleric[0x12] = 12;
+        cleric[CampSpells.Known + CampFix.CureLight] = 1;
+        cleric[CampSpells.Known + CampFix.CureBlindness] = 1;
+        var blind = Member("BLIND");
+        blind.Effects.Add([CampFix.Blind, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        var hurt = Member("HURT", 1, 30);
+        var s = new Script(5, null, 6);                               // F, the cure message's pause, then EXIT
+        var c = Camp(s, On(fix: true), cleric, blind, hurt);
+        c.Fix!.Pools = () => true;
+        Assert.False(VenueScreens.Camp(c, null));
+        Assert.Equal(17, hurt[EffectHandlers.Hp]);                    // 2 × 1d8 (8): the capacity is not added (fixed)
+        Assert.False(blind.HasEffect(CampFix.Blind));
+        Assert.Equal("00:30", GameClock.Format(c.Memory));           // 2 × 15 minutes, no base hours
+        Assert.Null(c.Fix.Said);                                      // the message hook is taken off again
+        Assert.Single(s.Asked.OfType<DelayRequest>());                // "regains sight" (PoR's text) with its pause
         Assert.Equal(0, s.Left);
     }
 

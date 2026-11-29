@@ -177,6 +177,27 @@ public static class PartyTools
         LevelStats.Apply(c, t);
     }
 
+    /// <summary>The class conversions option (set by the Client): converted paladins and rangers sweep.</summary>
+    public static Func<bool> ConvertedSweeps { get; set; } = () => false;
+
+    /// <summary>
+    /// The sweep budget a creature's round starts with (GAME.OVR 0x127FB: record 0x6B). With <see cref="ConvertedSweeps"/>
+    /// on, a party-side creature (0x10E = 0) whose class code is paladin (3) or ranger (4), with fighter level 0 and a
+    /// level in that class, gets that level, as a fighter of that level has. Ours (docs/party-tools.md "Paladin and
+    /// ranger sweeps"): GBC gave such members fighter levels for the fight; the record is not changed here.
+    /// </summary>
+    public static byte SweepBudget(EclCharacter c)
+    {
+        byte budget = c[0x6B];
+        if (!ConvertedSweeps())
+            return budget;
+        int cls = c[ClassByte];
+        if ((cls != 3 && cls != 4) || c[0x10E] != 0 || (sbyte)c[Levels + 2] > 0)
+            return budget;
+        sbyte lvl = (sbyte)c[Levels + cls];
+        return lvl > budget ? (byte)lvl : budget;
+    }
+
     // ---- Inventory copy --------------------------------------------------------------------------------------------
 
     /// <summary>

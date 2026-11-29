@@ -481,6 +481,26 @@ public class InfoPanelsGameTests
     }
 
     [Fact]
+    public void At_the_party_menu_the_hud_shows_that_menus_party_not_the_destroyed_games()
+    {
+        if (Dir() is null)
+            return;
+        var r = Start(1, on: true);
+        var dead = r.Game.Memory.Party!; // the game in memory after a wipe
+        GoldBox.Core.Ecl.EclParty? menu = new(); // the party menu after the wipe: a fresh, empty party
+        var hud = new PartyHud(() => r.Game.Art.Font, () => r.Settings.PartyHud,
+            () => PartyHud.PartyShown(menu, dead, null), () => r.Resources);
+        Assert.False(hud.Shown);
+        Assert.Null(hud.Picture());
+        menu.Members.Add(dead.Members[0]); // Add (or Create) puts a member in the menu's party
+        Assert.True(hud.Shown);
+        Assert.Same(dead.Members[0], Assert.Single(PartyHud.PartyShown(menu, dead, null)));
+        menu = null; // a game begun or loaded: its party again
+        Assert.Equal(dead.Members.Count, PartyHud.PartyShown(menu, dead, null).Count);
+        r.Runner.Dispose();
+    }
+
+    [Fact]
     public void Hold_person_and_sleep_add_the_effects_the_marks_read()
     {
         if (Dir() is null)

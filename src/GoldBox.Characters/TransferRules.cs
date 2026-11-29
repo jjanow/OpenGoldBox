@@ -1,3 +1,4 @@
+using System.Globalization;
 using GoldBox.Data.Module;
 
 namespace GoldBox.Characters;
@@ -6,6 +7,18 @@ namespace GoldBox.Characters;
 public sealed record TransferContext
 {
     public CotabProgram? Cotab { get; init; }
+
+    /// <summary>The icon pair bytes of the player's PoR Amiga program (<see cref="PorAmigaCharacterFiles.IconPairs"/>):
+    /// what a move between the DOS and Amiga records needs for the icon colours.</summary>
+    public byte[]? AmigaIconPairs { get; init; }
+
+    /// <summary>The codec of a format, given what this context holds (the PoR codecs get the Amiga pair bytes).</summary>
+    public ICharacterCodec Codec(string format) => format switch
+    {
+        PorCharacterCodec.FormatId => new PorCharacterCodec(AmigaIconPairs),
+        PorAmigaCharacterCodec.FormatId => new PorAmigaCharacterCodec(AmigaIconPairs),
+        _ => CharacterFormats.Get(format),
+    };
 }
 
 /// <summary>The steps of a <see cref="TransferDocument"/> applied to a canonical character (docs/character-format.md
@@ -109,10 +122,13 @@ public static class TransferRules
             }
             case "encode":
             {
-                var codec = CharacterFormats.Get(step.Codec ?? throw new FormatException("encode needs codec"));
-                changes.Add($"record written as {codec.Format}{why}");
-                var back = codec.Decode(codec.Encode(c), c.Id);
-                return back with { History = c.History, Edited = c.Edited };
+                var codec = context.Codec(step.Codec ?? throw new FormatException("encode needs codec"));
+                var back = codec.Decode(codec.Encode(c), c.Id) with { History = c.History, Edited = c.Edited };
+                if (c.Native?.Format != codec.Format)
+                    changes.AddRange(Differences(c, back).Select(d => d + why));
+                else
+                    changes.Add($"record written as {codec.Format}{why}");
+                return back;
             }
             case "cotabPorImport":
             {
@@ -128,6 +144,8 @@ public static class TransferRules
                 });
                 var after = new CotabCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
                 changes.AddRange(Differences(c, after).Select(d => d + why));
+                if (after.Abilities.StrExc < c.Abilities.StrExc)
+                    changes.Add($"exceptional Str capped at Curse's {c.Race} limit {after.Abilities.StrExc}{why}");
                 return after;
             }
             default:
@@ -186,6 +204,10 @@ public static class TransferRules
         if (!a.ThiefSkills.SequenceEqual(b.ThiefSkills))
             d.Add($"thief skills {string.Join(" ", a.ThiefSkills)} → {string.Join(" ", b.ThiefSkills)}");
         Cmp("status", a.Status, b.Status);
+        var ac = a.Appearance?.IconColors ?? [];
+        var bc = b.Appearance?.IconColors ?? [];
+        if (!ac.SequenceEqual(bc))
+            d.Add($"icon colours {string.Join(" ", ac.Select(x => x.ToString("X2", CultureInfo.InvariantCulture)))} → {string.Join(" ", bc.Select(x => x.ToString("X2", CultureInfo.InvariantCulture)))}");
         if (a.Native?.Format != b.Native?.Format)
             d.Add($"record {a.Native?.Format ?? "none"} → {b.Native?.Format ?? "none"}");
         return d;

@@ -314,8 +314,9 @@ public static class CharacterEditor
             {
                 bool v = flag();
                 note(it.HiddenMask == 0 ? "yes" : "no", v ? "yes" : "no");
-                // identified clears the hide mask; "no" hides every name word (bits 0..2) as the generator does [?]
-                changed = it with { HiddenMask = v ? 0 : it.HiddenMask != 0 ? it.HiddenMask : 7 };
+                // identified clears the hide mask; "no" keeps the item's own mask, or gives the one the item
+                // generator gives its type (UnidentifiedMask)
+                changed = it with { HiddenMask = v ? 0 : it.HiddenMask != 0 ? it.HiddenMask : ItemIdentification.UnidentifiedMask(it.Type) };
                 break;
             }
             case "cursed":
@@ -345,4 +346,17 @@ public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, in
 {
     public static readonly EditLimits Por = new(1, 25, 40, 255, 65535, 65535, 7, PorCharacterCodec.SpellCount);
     public static readonly EditLimits Cotab = new(1, 25, 40, 255, 65535, 65535, 7, CotabCharacterCodec.SpellCount);
+}
+
+/// <summary>What "not identified" means for an item the editor marks so.</summary>
+public static class ItemIdentification
+{
+    /// <summary>
+    /// The hide mask PoR's per-type item generator (GAME.OVR 0x25C99; docs/re/item-format.md "Per-type generator") gives
+    /// a new item of <paramref name="type"/>: 6 (the words at 0x2F and 0x30 hidden, the type word at 0x31 shown), but 4
+    /// for the armours 50-58, whose plus word is at 0x2F (0x25DD3, 0x25E0A, 0x25E45). Curse's generator holds the same
+    /// code byte for byte (GAME.OVR 0x2CCF1, 0x2CDDA, 0x2CE11, 0x2CE4C). These are the generators' only stores of a
+    /// non-zero mask (by search of both programs); Identify and a read scroll clear it.
+    /// </summary>
+    public static int UnidentifiedMask(int type) => type is >= 50 and <= 58 ? 4 : 6;
 }

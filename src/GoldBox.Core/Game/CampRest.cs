@@ -159,7 +159,14 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// calls it: the rest time set by the caller, no rest-time menu, no key poll or stop question, the rest time not
     /// shown every 5th tick nor before the heal message (docs/re/cotab-fix.md). The ticks are the same.
     /// </summary>
-    public bool Run(ICampRestUi ui, bool quiet)
+    public bool Run(ICampRestUi ui, bool quiet) => Run(ui, quiet, prepare: true);
+
+    /// <summary>
+    /// The rest loop as <see cref="Run(ICampRestUi, bool)"/>; with <paramref name="prepare"/> false no pending spell is
+    /// finished (Pools of Darkness's FIX sets DS:AE64 around its rests, and the rest's memorise and scribe steps
+    /// tpov_00b2:07c4 / :08a2 then do nothing and return 0, so each timer is reloaded with 0; the hourly step runs).
+    /// </summary>
+    public bool Run(ICampRestUi ui, bool quiet, bool prepare)
     {
         for (int i = 0; i < Party.Count && i < State.PrepTimers.Length; i++)
             State.PrepTimers[i] = 0;
@@ -182,7 +189,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
             }
             CampTime.Advance(Memory, State, CampTime.Minutes, 5, removeEffect);
             HealTick(ui, quiet);
-            PrepTick(ui);
+            PrepTick(ui, prepare);
             PrepBaseTick(ref tick, ui);
             ushort safe = Memory.Read(SafeTicksCell);
             if (safe > 0)
@@ -228,7 +235,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// finished, scribing first (0x247B3), else memorising (0x246F1), and the timer is reloaded with 3 × the level of
     /// the next pending one (0 when none).
     /// </summary>
-    private void PrepTick(ICampRestUi ui)
+    private void PrepTick(ICampRestUi ui, bool prepare = true)
     {
         for (int i = 0; i < Party.Count && i < State.PrepTimers.Length; i++)
         {
@@ -237,9 +244,13 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
             if (State.PrepTimers[i] != 0 || c[CampSpells.PrepHours] != 0)
                 continue;
             bool done = false;
-            int lvl = Spells.FinishScribe(c, ref done, ui.Scribed);
-            if (lvl == 0)
-                lvl = Spells.FinishMemorise(c, ref done, ui.Memorised);
+            int lvl = 0;
+            if (prepare)
+            {
+                lvl = Spells.FinishScribe(c, ref done, ui.Scribed);
+                if (lvl == 0)
+                    lvl = Spells.FinishMemorise(c, ref done, ui.Memorised);
+            }
             State.PrepTimers[i] = (byte)(lvl * 3);
         }
     }

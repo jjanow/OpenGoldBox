@@ -38,7 +38,7 @@ Pre-release, under active development. No binaries yet; you build from source.
   spell sets, an automap with notes and PNG export, combat information and a party HUD, a save list with more slots,
   backups and autosave, save anywhere, the difficulty level of Secret of the Silver Blades, item details and sorting,
   display scaling (Scale2x/3x, smooth), a readable font, a journal of the entry numbers the game names, extra key
-  bindings, and the Gold Box Companion's party tools and debug tools. Specs: [docs/automap.md](docs/automap.md),
+  bindings, a choice of which gamepad drives the game when several are connected, and the Gold Box Companion's party tools and debug tools. Specs: [docs/automap.md](docs/automap.md),
   [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
   [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),
   [docs/debug-tools.md](docs/debug-tools.md).

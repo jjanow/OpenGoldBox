@@ -8,9 +8,10 @@ namespace GoldBox.Characters;
 /// (docs/re/character-format.md, item-format.md). Decode reads every field the canonical document has; Encode writes a
 /// field only where the document's value differs from what the bytes already say, so a round trip is byte-exact and
 /// stored bytes the document reads loosely (a known-spell byte of 2, the level slots of classes the class code does
-/// not name) stay as they were.
+/// not name) stay as they were. A <c>por-amiga</c> document (a transfer back from the Amiga game) starts from its record
+/// moved over (<see cref="PorAmigaLayout.ToDos"/>), which needs the Amiga program's icon pair bytes.
 /// </summary>
-public sealed class PorCharacterCodec : ICharacterCodec
+public sealed class PorCharacterCodec(byte[]? amigaIconPairs = null) : ICharacterCodec
 {
     public const int RecordSize = 0x11D, ItemSize = 63, EffectSize = 9, SpellCount = 56, MemorizedSlots = 21;
     public const string FormatId = "por-dos", TableId = "por";
@@ -115,7 +116,19 @@ public sealed class PorCharacterCodec : ICharacterCodec
 
     public NativeCharacter Encode(CharacterDocument c)
     {
-        var r = c.Native is { Format: FormatId, Record.Length: RecordSize } n ? [.. n.Record] : Template();
+        byte[] r;
+        if (c.Native is { Format: FormatId, Record.Length: RecordSize } n)
+            r = [.. n.Record];
+        else if (c.Native is { Format: PorAmigaCharacterCodec.FormatId, Record.Length: PorAmigaLayout.RecordSize } am)
+        {
+            var pairs = amigaIconPairs ?? throw new FormatException(
+                "an Amiga character for the DOS game needs the player's Pool of Radiance Amiga program (its icon colours): give its folder");
+            r = PorAmigaLayout.ToDos(am.Record, pairs);
+            if (c.Appearance is { IconColors.Count: 6 } amAp)
+                c = c with { Appearance = amAp with { IconColors = [.. PorAmigaLayout.DosColoursOf([.. amAp.IconColors.Select(x => (byte)x)], pairs).Select(x => (int)x)] } };
+        }
+        else
+            r = Template();
         var was = Decode(new NativeCharacter(r, [], []), c.Id);
         WriteName(r, c.Name);
         Put(r, 0x9E, Code(CharacterTerms.Genders, c.Gender, r[0x9E]));
@@ -202,12 +215,15 @@ public sealed class PorCharacterCodec : ICharacterCodec
     }
 
     /// <summary>The item over its raw bytes (a PoR record) or a blank one. The 41-byte name cache of a blank record
-    /// stays empty: the engine names items itself (ItemNames), the DOS game shows the cache `[?]`.</summary>
+    /// stays empty: the engine names items itself (ItemNames), and so does the DOS game, which rewrites the cache
+    /// whenever it shows the item (DOSBox-X s80, docs/character-format.md section 9).</summary>
     public static byte[] EncodeItem(CharacterItem item) => EncodeItem(item, TableId);
 
     public static byte[] EncodeItem(CharacterItem item, string table)
     {
-        var it = item.Raw is { Length: ItemSize } && item.Table == table ? [.. item.Raw] : new byte[ItemSize];
+        var it = item.Raw is { Length: ItemSize } && item.Table == table ? [.. item.Raw]
+            : item.Raw is { Length: PorAmigaLayout.ItemSize } && item.Table == table && table == TableId ? PorAmigaLayout.ItemToDos(item.Raw)
+            : new byte[ItemSize];
         var was = DecodeItem(it, table);
         Put(it, 0x2E, item.Type);
         for (int i = 0; i < 3 && i < item.NameWords.Count; i++)
@@ -240,7 +256,9 @@ public sealed class PorCharacterCodec : ICharacterCodec
 
     public static byte[] EncodeEffect(CharacterEffect effect, string table)
     {
-        var e = effect.Raw is { Length: EffectSize } && effect.Table == table ? [.. effect.Raw] : new byte[EffectSize];
+        var e = effect.Raw is { Length: EffectSize } && effect.Table == table ? [.. effect.Raw]
+            : effect.Raw is { Length: PorAmigaLayout.EffectSize } && effect.Table == table && table == TableId ? PorAmigaLayout.EffectToDos(effect.Raw)
+            : new byte[EffectSize];
         Put(e, 0, effect.Id);
         PutU16(e, 1, effect.Minutes);
         Put(e, 3, effect.Param);

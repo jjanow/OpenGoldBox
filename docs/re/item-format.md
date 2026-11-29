@@ -123,8 +123,8 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
   +0x6DE–0x748): every record of the +0xCA list is written with fwrite(record, 1, 0x41).
 - The character record's own pointers sit the same way: effect list +0x80 (DOS 0x7F), items +0xCA (DOS 0xC8), the
   next-creature and combat pointers +0x106 / +0x10A (DOS 0x104 / 0x108); name (C string), abilities, memorised
-  spells 0x17, class 0x2F and the spell book 0x33 sit as on DOS. The rest of the Amiga character record is not
-  decoded `[?]`.
+  spells 0x17, class 0x2F and the spell book 0x33 sit as on DOS. The whole Amiga character record: save-format.md
+  "Amiga character record" (s80).
 - Test saves: `por_amiga_test_saves.py --scroll` writes such a record (s69).
 - **Pads** (s70, read whole): no instruction of `program` reads or writes +0x37 or +0x3B by field (a capstone sweep of
   every code hunk for `$37(An)` / `$3B(An)`, word and long accesses over them, `lea` and indexed modes: only stack

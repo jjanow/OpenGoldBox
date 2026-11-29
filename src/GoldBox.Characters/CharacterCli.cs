@@ -17,18 +17,29 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
           show KEY [--json]                       one character (canonical JSON with --json)
           import FILE…                            characters from any file the manager reads: a character or party
                                                   file (.json), PoR CHRDATxn.SAV / NAME.CHA (+ .ITM/.SPC), SAVGAMx.DAT
-                                                  (its party), the Client's engine saves and party-menu roster files
+                                                  (its party), the same files of PoR Amiga (.sav/.cha/.itm/.spc,
+                                                  savgamX.dat), the Client's engine saves and party-menu roster files;
+                                                  a game's folder: its SAVGAM, CHRDAT, .CHA and .GUY files (Amiga .cha)
           export KEY OUTDIR [--format F] [--stem S] [--roster]
                                                   the game's own files: por-dos (default) S.SAV + .ITM/.SPC, or with
-                                                  --roster the party menu's NAME.CHA; cotab-dos S.SAV + .SWG/.FX, or
-                                                  NAME.GUY; S defaults to the DOS name. The character must be in that
+                                                  --roster the party menu's NAME.CHA (name added to CHARLIST.TXT);
+                                                  cotab-dos S.SAV + .SWG/.FX, or
+                                                  NAME.GUY; por-amiga S.sav + .itm/.spc, or NAME.cha (the name as the
+                                                  Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
                                                   format already (transfer it first)
           to-roster KEY [DIR]                     into the Client's PoR party-menu roster (default its folder)
           check KEY (--game DIR | --module DIR)   legal under its game's rules (PoR or Curse), read from that
                                                   game's program
           transfer KEY --to TARGET [--game DIR] [--apply]
                                                   the target's transfer rules (built in: cotab-dos, which needs the
-                                                  player's Curse folder; or a transfer.json): preview, or store
+                                                  player's Curse folder; por-amiga and por-dos, between PoR DOS and
+                                                  Amiga, which need the Amiga folder with its 'program'; or a
+                                                  transfer.json): preview, or store
+          hillsfar FILE.HIL --game DIR [--into KEY] [--apply]
+                                                  Curse's import of a Hillsfar character (DIR: the player's Curse
+                                                  folder): merged into the Curse or PoR character of the same name
+                                                  in the .HIL's folder (or into library character KEY) and trained,
+                                                  or a new one; preview, or store with --apply
           edit KEY FIELD=VALUE… [--apply]         the editor (any field the record holds, not bound by the rules;
                                                   the character is marked edited): str int wis dex con cha strExc
                                                   age xp hp hpMax hpRolled status level.CLASS money.KIND
@@ -74,6 +85,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 "to-roster" when a.Count is 2 or 3 => ToRoster(library, a[1], a.Count == 3 ? a[2] : CharacterPaths.PorPartyRoster),
                 "check" when a.Count == 4 => Check(library, a[1], a[2], a[3]),
                 "transfer" when a.Count >= 4 && a[2] == "--to" => Transfer(library, a[1], a[3], Opt(a, "--game"), a.Contains("--apply")),
+                "hillsfar" when a.Count >= 4 && Opt(a, "--game") is { } g => Hillsfar(library, a[1], g, Opt(a, "--into"), a.Contains("--apply")),
                 "edit" when a.Count >= 3 => Edit(library, a[1], [.. a.Skip(2).Where(x => x != "--apply")], a.Contains("--apply")),
                 "history" when a.Count == 2 => History(library, a[1]),
                 "delete" when a.Count == 2 => Delete(library, a[1]),
@@ -84,7 +96,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
             };
         }
         catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or ArgumentException
-                                      or System.Text.Json.JsonException)
+                                      or System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
         {
             error.WriteLine($"goldbox-chars: {e.Message}");
             return 1;
@@ -142,14 +154,14 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
     private int Import(CharacterLibrary lib, IEnumerable<string> files)
     {
         foreach (var f in files)
-            foreach (var c in CharacterImport.Read(f))
+            foreach (var (file, c) in Directory.Exists(f) ? CharacterImport.ReadGameFolder(f) : CharacterImport.Read(f).Select(c => (f, c)))
             {
                 if (lib.FindSame(c) is { } same)
                 {
                     output.WriteLine($"already in the library: {Summary(same)}");
                     continue;
                 }
-                output.WriteLine("imported " + Summary(lib.Put(c, "import", c.Native?.Format, Path.GetFileName(f))));
+                output.WriteLine("imported " + Summary(lib.Put(c, "import", c.Native?.Format, Path.GetFileName(file))));
             }
         return 0;
     }
@@ -159,19 +171,11 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         var c = One(lib, a[1]);
         string dir = a[2];
         string format = Opt(a, "--format") ?? c.Native?.Format ?? PorCharacterCodec.FormatId;
-        bool roster = a.Contains("--roster");
-        if (c.Native is { } n && n.Format != format)
-            throw new FormatException($"{c.Name} is a {n.Format} character: transfer it to {format} first");
-        var native = CharacterFormats.Get(format).Encode(c);
-        List<string> written;
-        if (format == CotabCharacterCodec.FormatId)
-            written = CotabCharacterFiles.Write(native, dir, Opt(a, "--stem") ?? CotabCharacterFiles.Stem(c.Name), roster ? "GUY" : "SAV");
-        else
-            written = PorCharacterFiles.Write(native, dir, Opt(a, "--stem") ?? PorRoster.DosStem(c.Name), roster ? "CHA" : "SAV");
-        lib.Put(c, "export", format, string.Join(" ", written));
+        var plan = CharacterExport.Plan(c, format, a.Contains("--roster") ? ExportKind.Roster : ExportKind.Save, dir, Opt(a, "--stem"));
+        var written = CharacterExport.Write(plan, overwrite: false, lib);
         output.WriteLine($"{string.Join(", ", written)} written to {Path.GetFullPath(dir)}");
-        if (roster && format == PorCharacterCodec.FormatId)
-            output.WriteLine($"add the line '{c.Name}' to CHARLIST.TXT there for the party menu's Add to list it");
+        if (plan.Kind.ListFile is { } list && written.Contains(list))
+            output.WriteLine($"'{c.Name}' added to {list} (the party menu's Add lists it)");
         return 0;
     }
 
@@ -202,7 +206,8 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 "--module" => PorModule.Open(dir).Program(),
                 _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
             };
-            check = new PorRulesCheck(program ?? throw new FormatException($"{dir}: no PoR program"));
+            var types = kind == "--game" ? new PorGameDirectory(dir).ItemTypes() : null;
+            check = new PorRulesCheck(program ?? throw new FormatException($"{dir}: no PoR program"), types);
         }
         var issues = check.Check(c);
         foreach (var i in issues)
@@ -218,6 +223,8 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         var context = new TransferContext
         {
             Cotab = game is not null && target == CotabCharacterCodec.FormatId ? CotabProgram.Open(game) : null,
+            AmigaIconPairs = game is not null && target is PorAmigaCharacterCodec.FormatId or PorCharacterCodec.FormatId
+                ? PorAmigaCharacterFiles.IconPairs(game) : null,
         };
         var result = Transfers.Apply(c, target, context);
         foreach (var ch in result.Changes)
@@ -229,6 +236,47 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         }
         lib.Put(result.Character, "transfer", target, $"{result.Changes.Count} changes");
         output.WriteLine($"{c.Name} transferred to {target}");
+        return 0;
+    }
+
+    private int Hillsfar(CharacterLibrary lib, string file, string game, string? into, bool apply)
+    {
+        var prog = CotabProgram.Open(game);
+        CharacterDocument? target = into is null ? null : One(lib, into);
+        CotabHillsfarImport.Result result;
+        if (target is null)
+            result = CotabHillsfarImport.FromFolder(file, prog);
+        else
+        {
+            var (cotab, por) = target.Native?.Format switch
+            {
+                CotabCharacterCodec.FormatId => (new CotabCharacterCodec().Encode(target), (NativeCharacter?)null),
+                PorCharacterCodec.FormatId => ((NativeCharacter?)null, new PorCharacterCodec().Encode(target)),
+                _ => throw new ArgumentException($"{target.Name}: a Hillsfar character merges into a Curse or PoR character only"),
+            };
+            result = CotabHillsfarImport.Import(File.ReadAllBytes(file), prog, cotab, por);
+        }
+        var after = new CotabCharacterCodec().Decode(result.Character, target?.Id);
+        if (target is not null)
+            after = after with { History = target.History, Edited = target.Edited };
+        output.WriteLine(result.Path switch
+        {
+            CotabHillsfarImport.ImportPath.Guy => $"merged into the Curse character {after.Name} and trained",
+            CotabHillsfarImport.ImportPath.Cha => $"merged into the Pool of Radiance character {after.Name} (converted) and trained",
+            _ => $"a new character {after.Name}, trained",
+        });
+        foreach (var n in result.Notes)
+            output.WriteLine(n);
+        if (target is not null)
+            foreach (var d in TransferRules.Differences(target, after))
+                output.WriteLine(d);
+        output.WriteLine(Summary(after));
+        if (!apply)
+        {
+            output.WriteLine("preview only (--apply stores it)");
+            return 0;
+        }
+        output.WriteLine("stored " + Summary(lib.Put(after, "import", CotabCharacterCodec.FormatId, "hillsfar " + Path.GetFileName(file))));
         return 0;
     }
 

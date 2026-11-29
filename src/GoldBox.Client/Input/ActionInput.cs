@@ -144,6 +144,34 @@ public sealed class ActionInput(InputBindings bindings)
         LastDevice = InputDevice.Mouse;
     }
 
+    /// <summary>
+    /// The pad being read (the PAD option, <see cref="PadSelection"/>): "2 XBOX 360 CONTROLLER", or null with none
+    /// connected. Shown on the controls screen; set by the game each frame.
+    /// </summary>
+    public string? PadName { get; set; }
+
+    private int? _padSlot;
+
+    /// <summary>
+    /// <see cref="Update(KeyboardState, GamePadState, MouseState, TimeSpan, Func{Point, Point?})"/> with the slot the
+    /// pad state comes from: when it is another slot than the last frame's (a pick on the PAD row, the chosen pad
+    /// unplugged or back), the new pad's buttons already down count as held, not pressed, so the switch gives no
+    /// press of its own (and a held Controls button starts no tap).
+    /// </summary>
+    public void Update(KeyboardState keys, GamePadState pad, int? padSlot, MouseState mouse, TimeSpan now, Func<Point, Point?> toFrame)
+    {
+        if (padSlot != _padSlot)
+        {
+            _prevPad = pad;
+            _padSlot = padSlot;
+            _padSwitched = true;
+        }
+        Update(keys, pad, mouse, now, toFrame);
+        _padSwitched = false;
+    }
+
+    private bool _padSwitched, _controlsIgnored;
+
     /// <param name="toFrame">Window pixel → frame pixel (null outside the frame).</param>
     public void Update(KeyboardState keys, GamePadState pad, MouseState mouse, TimeSpan now, Func<Point, Point?> toFrame)
     {
@@ -179,6 +207,13 @@ public sealed class ActionInput(InputBindings bindings)
                         _newInput ??= (InputDevice.Gamepad, b.ToString());
                 }
             }
+        // A Controls button already down on a pad switched to is ignored until let go.
+        if (_padSwitched && controlsDown is not null)
+            _controlsIgnored = true;
+        if (controlsDown is null)
+            _controlsIgnored = false;
+        else if (_controlsIgnored)
+            controlsDown = null;
         if (controlsDown is not null && !_controlsPad.Down)
             _controlsButton = controlsDown;
         bool controlsTap = _controlsPad.Update(controlsDown is not null, now);

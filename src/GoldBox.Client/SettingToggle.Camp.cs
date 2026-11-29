@@ -3,14 +3,16 @@ namespace GoldBox.Client;
 // Lane A of phase 6: the CAMP group of the OPTIONS page (docs/qol-plan.md "Lane A").
 public sealed partial class SettingToggle
 {
-    /// <summary>Option <see cref="ClientSettings.CampFix"/>: OFF (PoR's camp menu) or ON (Fix in the camp menu).</summary>
+    /// <summary>Option <see cref="ClientSettings.CampFix"/>: OFF (PoR's camp menu), CURSE (Curse's Fix in the camp menu)
+    /// or POOLS (Pools of Darkness's Fix, <see cref="ClientSettings.CampFixPools"/>).</summary>
     public static SettingToggle Fix(ClientSettings settings, Action? saved = null) =>
-        new("CAMP FIX", ["OFF", "ON"], () => settings.CampFix ? 1 : 0, i =>
+        new("CAMP FIX", ["OFF", "CURSE", "POOLS"], () => !settings.CampFix ? 0 : settings.CampFixPools ? 2 : 1, i =>
         {
             settings.CampFix = i != 0;
+            settings.CampFixPools = i == 2;
             (saved ?? settings.Save)();
         },
-            ["CURSE'S FIX: CLERICS' CURES HEAL THE", "PARTY OVER A REST (CAMP MENU F)"]);
+            ["CAMP F: CLERICS HEAL OVER A REST;", "POOLS ALSO CURES THE BLIND, CURSED"]);
 
     /// <summary>Option <see cref="ClientSettings.CampSpellSets"/>: OFF or ON (Sets in the camp menu: Store, Restore).</summary>
     public static SettingToggle SpellSets(ClientSettings settings, Action? saved = null) =>

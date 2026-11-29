@@ -259,7 +259,7 @@ public static class FightRules
         fight.CalculatingMovement = false;
         effects.Trigger(TriggerRate, c, fight);
         c[0x114] = AttacksFromRate(fight.RateX2, fight.RoundCounter);
-        rec[CombatRecord.SweepBudget] = c[SweepLevel];
+        rec[CombatRecord.SweepBudget] = PartyTools.SweepBudget(c); // c[SweepLevel], or a converted paladin's level
         if (c[InPlay] != 0)
         {
             int adj = DexAdjust(c[Dex]);

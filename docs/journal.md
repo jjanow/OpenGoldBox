@@ -22,7 +22,12 @@ reads every script text as it is printed (`ClientPlayer.Print` and `PrintReturn`
 - **Tavern tales:** `TAVERN TALE n`. Block 0 prints the words, then the tale's number from a variable.
 - **Proclamations:** `PROCLAMATION` or `PROCLAMATIONS` followed by Roman numerals, one or a list. Block 0 prints the
   word (0x138F) and then a numeral from a string variable with no space between them, so the detector allows none.
-- Matching ignores case (the Amiga texts may differ in case `[?]`, not checked).
+  Seen in DOSBox-X (s80): the program draws them joined (`PROCLAMATIONCI.` when the word starts the line); in the real
+  scene the word ends the line and the numeral wraps to the next one. The Client draws both cases pixel for pixel as
+  DOSBox-X (the text window) and records them (below, "Checked").
+- Matching ignores case. The Amiga's `ecl.dax` holds every one of these texts as the same packed bytes as v1.3 (63
+  texts, same block ids; s80), so whatever case its decoder gives, the same items are recorded. (Its decoder was not
+  read here; a script text printed in FS-UAE came out upper case, `por-art-formats.md`, the typed answer, s47.)
 
 Kinds and numbers seen in PoR v1.3 (`JournalTests.The_por_scripts_name_these_entries`, a walk of every block's PRINT
 texts in block order, following a GOSUB into a run of texts):
@@ -30,9 +35,15 @@ texts in block order, following a GOSUB into a run of texts):
 - Entries named in the texts themselves: 3, 7, 8, 10, 11, 14, 19, 21, 23, 25, 26, 27, 29, 30, 31, 33, 35, 37, 38, 40,
   41, 43, 46, 47, 48, 49, 50, 51, 53, 55, 56, 57.
 - Entries whose number a caller prints after block 13's shared text (a GOSUB to 0x1C14): 16, 20, 28, 42.
-- Proclamations in a text of their own: LIX, LXIV, LXXVIII, CIX. The others (block 0, 0x13C4 on) and the tavern tales
-  come from variables and are found only in play.
-- The printed journal's other entries are not named by any v1.3 text `[?]` (not checked against the printed journal).
+- Proclamations in a text of their own: LIX, LXIV, LXXVIII, CIX. The others come from a string variable block 0 sets
+  from its own literals (0x13C4 on, picked by the count $4AC1 that block 8 raises): CI, CXXVI and CX, CXXXIV, CLIV, CXIV,
+  CCIV, CXXIX, CCI (CXIV twice); and LIX. So they too are known from the files, but recorded only when printed.
+- Tavern tales: block 0 prints `TAVERN TALE ` and RANDOM 22 + 1, so tales 1–23.
+- The printed journal (the 1988 Adventurer's Journal, `docs/manuals/por/`) numbers its entries 1–58. 22 of them (1,
+  2, 4, 5, 6, 9, 12, 13, 15, 17, 18, 22, 24, 32, 34, 36, 39, 44, 45, 52, 54, 58) are named by no v1.3 text: no
+  literal, no caller of block 13's shared text, and no other text of the scripts ends in ENTRY with a number printed
+  after it (s80, every block's PRINT texts). **Decision (s80):** the journal lists only what the texts print, so those
+  entries are never recorded; nothing is added for them and no entry's text is supplied (numbers only, s75).
 
 Not covered: PoD and DQK's JOURNAL opcode 0x1F, which prints a numbered line of the program's own
 (survey-pod.md, survey-dqk.md). When those games are added, that opcode's handler records the entry directly.
@@ -76,3 +87,14 @@ Controls or a right click go back.
 - Mouse: the controls screen's OPEN JOURNAL row.
 - Pad: also the JOURNAL entry of the quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where F2 would open it.
 - Only on the command line (3D view or overland) with no question pending, and only with the option on.
+
+## Checked
+
+- Client on Xvfb (s80, DOS art): a live entry: `--area 2 --at 1,8,E` (block 2, event 23) and Look printed the area's
+  ENTRY 11 text; F2 showed `11`, area 2, 1,8 E, day 1 00:10. Closed by pad B, opened by the right stick down, closed
+  by a right click, opened by the controls screen's OPEN JOURNAL row (mouse).
+- Block 0's proclamation print sequence (its PRINTCLR, a SAVE of the numeral into the string variable, PRINT
+  `PROCLAMATION`, PRINT the variable, copied byte for byte from ECL3 block 0 into a test save's vector 0 in the manner
+  of `por_test_saves.py`), the same save in DOSBox-X (`START STING`, Load) and the Client: the text window equal pixel
+  for pixel, with the real line (the numeral `CXXVI AND CX.` wrapped to the next line) and with the word alone on its
+  line (`PROCLAMATIONCI.`). The Client's journal then held `PR CXXVI` and `PR CX`, or `PR CI`.

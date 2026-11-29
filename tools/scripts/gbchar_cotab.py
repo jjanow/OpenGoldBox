@@ -14,8 +14,16 @@ the rule tables the import's recalculation needs are read from the player's own 
     gbchar_cotab.py verify-load FIXDIR --cotab DIR           replay the Curse-mode load fixture
     gbchar_cotab.py convert-por PORCHAR OUTDIR --cotab DIR [--order N] [--fix-strength] [--thief-residue N]
                                                              the program's PoR import (LoadChar, Pool mode)
+    gbchar_cotab.py convert-hil FILE.HIL OUTDIR --cotab DIR [--order N] [--random-id N] [--fix-strength]
+                                [--thief-residue N] [--fixed]
+                                                             the program's Hillsfar import (LoadChar, mode 2):
+                                                             merged into the same-named .GUY / .CHA beside it, or new;
+                                                             --fixed: the three Hillsfar-path fixes only (the
+                                                             Strength slip and thief residue have their own options)
+    gbchar_cotab.py verify-hil FIXDIR --cotab DIR            replay the DOSBox-X Hillsfar fixture (run*/in, run*/out)
 
-Specs: docs/re/cotab-character-format.md (record, files, saves), docs/re/cotab-por-import.md (the import).
+Specs: docs/re/cotab-character-format.md (record, files, saves), docs/re/cotab-por-import.md (the import),
+docs/re/hillsfar-import.md (the Hillsfar import).
 """
 import json
 import os
@@ -57,6 +65,10 @@ POR_KEPT_EFFECTS = {18, 26, 47, 48, 97, 107, 124}
 SAVGAM_LAYOUT = [("disk", 1), ("gbvm_4B00", 2048), ("gbvm_7C00", 2048), ("gbvm_7A00", 1024), ("script_8000", 7680),
                  ("party_position", 5), ("prev_interface_state", 1), ("interface_state", 1), ("wall_sets", 12),
                  ("party_count", 1), ("party_files", 328)]
+
+
+def _s16(v):
+    return v - 0x10000 if v & 0x8000 else v
 
 
 def _s8(v):
@@ -302,6 +314,7 @@ class CotabProgram:
                     self.ds = struct.unpack_from("<H", img, k + 1)[0] * 16
         if self.ds is None:
             raise SystemExit("data segment not found in %s" % start)
+        self.gamedir = gamedir
         # sanity: the race ability-limit row of humans (race 7) holds Str 3..18 for both genders
         row = self.ds_bytes(0x3F88 + 7 * 16, 4)
         if list(row) != [3, 3, 18, 18]:
@@ -435,42 +448,172 @@ def carry_allowance(code):
     return 0
 
 
+def dex_missile(dex):
+    """tpov_00ed:11fd: Dex missile (to-hit) adjustment: 0-2 -4, 3-5 dex-6, 16-18 dex-15, 19-20 3, 21-23 4, 24-25 5."""
+    if dex < 3:
+        return -4
+    if dex <= 5:
+        return dex - 6
+    if 16 <= dex <= 18:
+        return dex - 15
+    if dex in (19, 20):
+        return 3
+    if 21 <= dex <= 23:
+        return 4
+    if dex in (24, 25):
+        return 5
+    return 0
+
+
 def earlier_class_active(r):
-    """tpov_00fe:13d1: a human's level in its first current class > level at change (0xE6). 0 for non-humans."""
+    """tpov_00fe:13d1: 1 when tpov_00fe:1362 (a human's first non-zero current level among slots 0-6, else slot 7's;
+    0 for non-humans) is above the level at change 0xE6 (signed bytes)."""
     if _s8(r[0x74]) != 7:
-        return 0
-    lvl = 0
-    for i in range(8):
-        if _s8(r[0x109 + i]) > 0:
-            lvl = _s8(r[0x109 + i])
-            break
+        lvl = 0
+    else:
+        k = 0
+        while k < 7 and r[0x109 + k] == 0:
+            k += 1
+        lvl = _s8(r[0x109 + k])
     return 1 if lvl > _s8(r[0xE6]) else 0
 
 
-def recalc_stats_no_items(r):
-    """tpov_00ed:0c20 with an empty item list (the import strips items)."""
+class BaseItems:
+    """The base item table DS:5D10 (16 bytes per type): the start-up routine tpov_0060:0054 reads it from the
+    game's `ITEMS` file (Reset with record size 1, Seek 2, BlockRead 0x810 bytes into DS:5D10)."""
+
+    def __init__(self, gamedir):
+        path = None
+        for n in os.listdir(gamedir):
+            if n.upper() == "ITEMS":
+                path = os.path.join(gamedir, n)
+        if not path:
+            raise SystemExit("ITEMS not found in %s" % gamedir)
+        self.table = bytearray(_read(path)[2:2 + 0x810].ljust(0x810, b"\0"))
+
+    def __call__(self, t, k):
+        return self.table[(t & 0xFF) * 16 + k]
+
+
+def _readied(items):
+    return [it for it in items if it[0x34]]
+
+
+def _special_found(items, want):
+    """The first readied item with special 0x3E > 0x80 (loop ends at the first match of any of `want`)."""
+    found = None
+    for it in items:
+        if it[0x3E] > 0x80 and it[0x34]:
+            v = it[0x3E] & 0x7F
+            if v in want:
+                found = v
+                break
+    return found
+
+
+def recalc_stats(r, items, base):
+    """tpov_00ed:0c20 (with 4cb5:0023 weapon, :021e armour movement, :02a6 AC, :03c4 encumbrance, :117b Dex AC,
+    tpov_00ed:11fd Dex missile, :1317 / :13ba Str to-hit / damage, :1440 allowance). `items`: the .SWG records in
+    list order (bytearrays). Returns the 13 equipment slots as item indices (the record keeps far pointers)."""
+    eq = [None] * 13
     for i in range(0x151, 0x185):
         r[i] = 0
     r[0x14C] = 0
     r[0x185] = 0
-    enc = 0
+    weight = 0
+    readied_w = 0        # DS:4CD0: only read by the bag code, which no branch reaches (its flag [bp-8] stays 0)
+    for n, it in enumerate(items):
+        r[0x14C] = (r[0x14C] + 1) & 0xFF
+        w = u16(it, 0x37)
+        if it[0x39]:
+            w = (it[0x39] * w) & 0xFFFF
+        weight = (weight + w) & 0xFFFF
+        if it[0x34]:
+            readied_w = (readied_w + w) & 0xFFFF
+            t = it[0x2E]
+            slot = base(t, 0)
+            if slot < 9:
+                eq[slot] = n
+            elif slot == 9:
+                if eq[9] is None:
+                    eq[9] = n
+                elif eq[10] is None:
+                    eq[10] = n
+            if t == 0x49:
+                eq[11] = n
+            if t == 0x1C:
+                eq[12] = n
+            r[0x185] = (r[0x185] + base(t, 1)) & 0xFF
     for k in range(7):
-        enc = (enc + u16(r, 0xFB + 2 * k)) & 0xFFFF
+        weight = (weight + u16(r, 0xFB + 2 * k)) & 0xFFFF
     for j in range(2):
         r[0x19E + j] = r[0x11E + j]
         r[0x1A0 + j] = r[0x120 + j]
         r[0x1A2 + j] = r[0x122 + j]
+    f = [0, 0, 0, 0, 0]      # Dex, shield, other items, ring, armour (signed bytes)
+    magic = False
     r[0x186] = 0
     r[0x19A] = r[0x124]
     r[0x1A5] = r[0xE4]
     r[0x199] = r[0x73]
-    acc0 = dex_ac(r[0x17])
+    f[0] = dex_ac(r[0x17])
     code = strength_code(r)
-    if r[0x125]:
-        r[0x199] = (r[0x199] + str_to_hit(code)) & 0xFF
-        r[0x1A2] = (r[0x1A2] + str_damage(code)) & 0xFF
-    # no weapon, no readied items: armour accumulators stay 0
-    excess = enc - carry_allowance(code)
+    hit = str_to_hit(code) if r[0x125] else 0
+    dmg = str_damage(code) if r[0x125] else 0
+    if eq[0] is None:
+        r[0x199] = (r[0x199] + hit) & 0xFF
+        r[0x1A2] = (r[0x1A2] + dmg) & 0xFF
+    else:
+        wpn = items[eq[0]]
+        t = wpn[0x2E]
+        flags = base(t, 14)
+        r[0x199] = r[0x73]
+        if flags & 2:
+            r[0x199] = (r[0x199] + dex_missile(r[0x17])) & 0xFF
+        r[0x1A2] = base(t, 11)
+        if flags & 4:
+            r[0x199] = (r[0x199] + hit) & 0xFF
+            r[0x1A2] = (r[0x1A2] + dmg) & 0xFF
+        plus = _s8(wpn[0x32])
+        if flags > 0x7F and eq[12] is not None:
+            plus = _s8((plus + _s8(items[eq[12]][0x32])) & 0xFF)
+        if flags & 1 and eq[11] is not None:
+            plus = _s8((plus + _s8(items[eq[11]][0x32])) & 0xFF)
+        r[0x1A2] = (r[0x1A2] + plus) & 0xFF
+        if _s8(r[0x74]) == 2 and (0x28 < t < 0x2D or t in (0x25, 0x24)):
+            plus = _s8((plus + 1) & 0xFF)
+        r[0x199] = (r[0x199] + plus) & 0xFF
+        r[0x19E] = base(t, 9)
+        r[0x1A0] = base(t, 10)
+    for it in _readied(items):
+        t = it[0x2E]
+        if base(t, 0) == 2:                                   # 4cb5:021e
+            w = u16(it, 0x37)
+            r[0x1A5] = r[0xE4] if w < 0x97 else 9 if w <= 399 else 6
+            if it[0x32] and r[0x1A5] < 10:
+                r[0x1A5] += 3
+        b = base(t, 6)                                        # 4cb5:02a6
+        if b > 0x7F:
+            b &= 0x7F
+            slot = base(t, 0)
+            plus = _s8(it[0x32])
+            if slot == 1:
+                f[1] = _s8((b + plus) & 0xFF)
+            elif b == 0:
+                if slot == 9:
+                    if f[3] < plus:
+                        f[3] = plus
+                else:
+                    f[2] = _s8((f[2] + plus) & 0xFF)
+                r[0x186] = (r[0x186] + it[0x33]) & 0xFF
+            elif f[4] < b + plus:
+                f[4] = _s8((b + plus) & 0xFF)
+                if plus > 0 and slot == 2:
+                    magic = True
+    if magic:
+        f[3] = 0
+    struct.pack_into("<H", r, 0x187, weight)
+    excess = _s16((weight - carry_allowance(code)) & 0xFFFF)  # 4cb5:03c4
     if excess < 0:
         excess = 0
     if excess <= 0x200:
@@ -483,20 +626,41 @@ def recalc_stats_no_items(r):
         cap = 3
     if cap < r[0x1A5]:
         r[0x1A5] = cap
-    struct.pack_into("<H", r, 0x187, enc)
-    acc4 = max(0, r[0x19A])
-    r[0x19A] = (acc0 + acc4) & 0xFF
-    r[0x19B] = (acc4 - 2) & 0xFF
+    if f[4] < r[0x19A]:
+        f[4] = _s8(r[0x19A])
+    r[0x19A] = sum(f) & 0xFF
+    r[0x19B] = (f[4] + f[2] + f[3] - 2) & 0xFF
     fighter = _s8(r[0x10B])
     old_fighter = _s8(r[0x113])
     if (fighter < 1 and (old_fighter < 1 or not earlier_class_active(r))) or _s8(r[0x74]) < 1:
         r[0xDD] = 1
     else:
         r[0xDD] = (fighter + old_fighter * earlier_class_active(r)) & 0xFF
+    return eq
 
 
-def recalc_class_stats(r, prog, thief_residue=7):
-    """tpov_00fe:03c6 (no items)."""
+def recalc_load(c, items, prog, base, residue=7, fix_bonus=False, stats_after_unready=False):
+    """LoadChar's two recalculations on record `c` and `items` (changed in place). Faithful by default; the manager's
+    fixes (docs/re/original-bugs.md): residue 0, fix_bonus (special 0xB's skill-2 bonus not kept for skills 3-8),
+    stats_after_unready (both routines again after an unready, so the result is stable across loads)."""
+    readied = [it[0x34] for it in items]
+    eq = recalc_stats(c, items, base)
+    recalc_class_stats(c, prog, residue, items, eq, base, fix_bonus)
+    if stats_after_unready and any(it[0x34] != w for it, w in zip(items, readied)):
+        eq = recalc_stats(c, items, base)
+        recalc_class_stats(c, prog, residue, items, eq, base, fix_bonus)
+
+
+def recalc_stats_no_items(r):
+    """tpov_00ed:0c20 with an empty item list (the import strips items)."""
+    recalc_stats(r, [], None)
+
+
+def recalc_class_stats(r, prog, thief_residue=7, items=(), eq=None, base=None, fix_bonus=False):
+    """tpov_00fe:03c6. `items`, `eq` (from recalc_stats) and `base` for a character with items: readied items
+    whose class mask (base byte 13) misses the usability 0x12B and that are not cursed are unreadied (0x34 := 0,
+    after the stats were counted), special 0x81 doubles the magic-user slots, specials 6 / 0xB / 2 change saves
+    and thief skills. `thief_residue`: the thief-skill routine's never-set bonus (see recalc_thief_skills)."""
     ds = prog
     r[0x73] = 0
     for i in range(8):
@@ -508,15 +672,20 @@ def recalc_class_stats(r, prog, thief_residue=7):
             r[0xE5] = lvl & 0xFF
         if (i == 2 and lvl > 6) or (i == 4 and lvl > 7) or (i == 3 and lvl > 6):
             r[0x11C] = 3
-    recalc_spell_slots(r, ds)
-    recalc_saves(r, ds)
+    recalc_spell_slots(r, ds, items)
+    recalc_saves(r, ds, items)
     if _s8(r[0x10F]) > 0:
-        recalc_thief_skills(r, ds, thief_residue)
+        recalc_thief_skills(r, ds, thief_residue, items, fix_bonus)
     r[0x12B] = 0
     for i in range(8):
         old = _s8(r[0x111 + i])
         if _s8(r[0x109 + i]) > 0 or (old > 0 and old < _s8(r[0xE5])):
             r[0x12B] = (r[0x12B] + ds.ds_byte(DS_CLASS_ITEM_MASK + i)) & 0xFF
+    for k in range(13):
+        if eq is not None and eq[k] is not None:
+            it = items[eq[k]]
+            if (base(it[0x2E], 13) & r[0x12B]) == 0 and it[0x36] == 0:
+                it[0x34] = 0
     if earlier_class_active(r):
         # a human whose current level exceeds 0xE6 (also every human with 0xE6 = 0, as in the shipped saves)
         for i in range(8):
@@ -529,7 +698,10 @@ def recalc_class_stats(r, prog, thief_residue=7):
         if _s8(r[0x113]) > 6 or _s8(r[0x115]) > 7 or _s8(r[0x114]) > 6:
             r[0x11C] = 3
         if _s8(r[0x117]) > 0:
-            raise NotImplementedError("second thief-skill pass of a dual-class thief (its residue) not modelled")
+            # the second pass of a former thief: the same routine again. Its stale bonus is the first pass's last
+            # value (13d1's frame between the calls writes only [bp-1]), or the save routine's 7 when the first
+            # pass did not run, so this pass gives the first pass's bytes again
+            recalc_thief_skills(r, ds, thief_residue, items, fix_bonus)
 
 
 def recalc_cleric_bonus(r, ds, rebuild):
@@ -550,7 +722,7 @@ def recalc_cleric_bonus(r, ds, rebuild):
             r[0x12C + k] += 1
 
 
-def recalc_spell_slots(r, ds):
+def recalc_spell_slots(r, ds, items=()):
     """tpov_00fe:000f."""
     for i in range(0x12D, 0x13C):
         r[i] = 0
@@ -590,11 +762,15 @@ def recalc_spell_slots(r, ds):
             for j in range(2, lvl + 1):
                 for k in range(1, 6):
                     r[0x136 + k] = (r[0x136 + k] + ds.ds_byte(DS_SLOT_GAIN + 5 * 99 + j * 5 + k)) & 0xFF
-    # readied items with special 0x81 double the magic-user slots: none after the import
+    for it in items:
+        if it[0x3E] == 0x81 and it[0x34]:     # each readied item with special exactly 0x81 doubles MU levels 1-3
+            for k in range(1, 4):
+                r[0x136 + k] = (r[0x136 + k] * 2) & 0xFF
 
 
-def recalc_saves(r, ds):
-    """tpov_00fe:07fb (no items)."""
+def recalc_saves(r, ds, items=()):
+    """tpov_00fe:07fb. A readied item with special 6 gives the dwarf/halfling Constitution bonus on save 0."""
+    con_item = _special_found(items, (6,)) is not None
     for i in range(5):
         r[0xDF + i] = 20
         for j in range(8):
@@ -609,7 +785,7 @@ def recalc_saves(r, ds):
             if t < r[0xDF + i]:
                 r[0xDF + i] = t
         con = r[0x19]
-        if i == 0 and _s8(r[0x74]) in (1, 5):
+        if i == 0 and (_s8(r[0x74]) in (1, 5) or con_item):
             add = 1 if 4 <= con <= 6 else 2 if 7 <= con <= 10 else 3 if 11 <= con <= 13 else \
                 4 if 14 <= con <= 17 else 5 if con == 18 else 0
             r[0xDF] = (r[0xDF] + add) & 0xFF
@@ -618,21 +794,45 @@ def recalc_saves(r, ds):
             r[0xDF] = (r[0xDF] + add) & 0xFF
 
 
-def recalc_thief_skills(r, ds, residue):
-    """tpov_00fe:0aea (no items). `residue`: the never-set bonus local [bp-2]; on the import path it holds the
-    saving-throw routine's last loop counter, 7 (DOSBox-X s74)."""
-    eff = _s8(r[0x10F]) + _s8(r[0x117]) * earlier_class_active(r)
+def recalc_thief_skills(r, ds, residue, items=(), fix_bonus=False):
+    """tpov_00fe:0aea. `residue`: the bonus local [bp-2], which only a readied special-0xB item sets; otherwise it
+    holds what the caller's frame left there: on the class recalculation the saving-throw routine's last loop
+    counter, 7 (DOSBox-X s74). The first readied item with special 0xB or 2 (the loop stops at it) decides:
+    0xB raises the level used for skill 1 to 5 and for skill 2 to 7 (bonus 0), or gives bonus 5 when the level is
+    already that high, and the bonus of skill 2 stays for skills 3-8; 2 raises a level below 4 to 4, or adds 10 to
+    every skill from level 4 up."""
+    sp = _special_found(items, (0xB, 2))
+    s0b, s02 = sp == 0xB, sp == 2
+    level = _s8((_s8(r[0x10F]) + _s8(r[0x117]) * earlier_class_active(r)) & 0xFF)
+    if level < 4 and s02:
+        level, s02 = 4, False
     race = _s8(r[0x74])
+    bonus = residue
     for i in range(1, 9):
-        base = ds.ds_byte(DS_THIEF_BASE + eff * 8 + i)
+        lv = level
+        if s0b and i == 1:
+            if level < 5:
+                lv, bonus = 5, 0
+            else:
+                bonus = 5
+        elif s0b and i == 2:
+            if level < 7:
+                lv, bonus = 7, 0
+            else:
+                bonus = 5
+        elif s0b and fix_bonus:
+            bonus = residue     # the manager's fix: skills 3-8 do not keep skill 2's bonus
+        base = ds.ds_byte(DS_THIEF_BASE + lv * 8 + i)
         radj = ds.ds_s8(DS_THIEF_RACE + race * 8 + i)
-        if radj < 0 and base < abs(radj) + residue:
+        if radj < 0 and base < abs(radj) + bonus:
             r[0xE9 + i] = 0
         else:
-            v = residue + base + radj
+            v = bonus + base + radj
             if i < 6:
                 v += ds.ds_s8(DS_THIEF_DEX + r[0x17] * 5 + i)
             r[0xE9 + i] = v & 0xFF
+        if s02:
+            r[0xE9 + i] = (r[0xE9 + i] + 10) & 0xFF
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -673,6 +873,10 @@ def convert_por_record(p, prog, fix_strength=False):
         c[0x10] = exc_max            # the program's slip: permanent Str := exceptional-Str limit (original bug);
                                      # the manager's fix skips this store, nothing else
     c[0x1D] = p[0x16]
+    if fix_strength and c[0x1C] > exc_max:
+        # the fix does what the slipped code was meant to (creation's cap, tpov_00a7:192a)
+        c[0x1C] = exc_max
+        c[0x1D] = exc_max
     c[0x73] = p[0x2D]
     c[0x75] = p[0x2F]
     c[0x76:0x78] = p[0x30:0x32]
@@ -734,9 +938,11 @@ def convert_por(porpath, prog, fix_strength=False, thief_residue=7, order=None):
     stem = clean_file_name(pascal(c[0:16], 15))
     listing = {n.upper(): os.path.join(d, n) for n in os.listdir(d)}
     effects = []
+    items = []
     if (stem + ".SWG") in listing:
-        notes.append("%s.SWG exists: the program would load it as items (item recalculation not modelled)" % stem)
-        raise NotImplementedError("items from a .SWG file are not modelled")
+        recs, _ = split_records(_read(listing[stem + ".SWG"]), ITEM_SIZE)
+        items = [bytearray(x) for x in recs]
+        notes.append("%s.SWG: %d items taken (CotAB's own item file of that name)" % (stem, len(items)))
     if (stem + ".FX") in listing:
         recs, _ = split_records(_read(listing[stem + ".FX"]), EFFECT_SIZE)
         effects += [bytearray(x) for x in recs]
@@ -749,11 +955,362 @@ def convert_por(porpath, prog, fix_strength=False, thief_residue=7, order=None):
         effects += kept
     for e in effects:
         e[5:9] = bytes(4)
-    recalc_stats_no_items(c)
-    recalc_class_stats(c, prog, thief_residue)
+    base = BaseItems(prog.gamedir) if items else None
+    eq = recalc_stats(c, items, base)
+    recalc_class_stats(c, prog, thief_residue, items, eq, base)
     if order is not None:
         c[0x143] = order
-    return c, effects, notes
+    return c, effects, notes, items
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The Hillsfar import (tpov_00a1:22a0 LoadChar in Hillsfar mode 2; merge tpov_00a1:1f35; silent training
+# tpov_00a7:4d07). Spec: docs/re/hillsfar-import.md.
+
+HIL_SIZE = 0xBC             # 188
+DS_CLASS_BIT = 0x3EAA       # class: training-hall bit
+DS_CON_HP_LEVELS = 0x3EBB   # class: Con HP bonus applies below this level
+DS_CON_HP = 0x4281          # con: HP bonus per level (signed)
+DS_XP = 0x4293              # class*99 + level*4: XP for that level (signed 32-bit; <= 0 = cannot reach)
+DS_ICON_COLORS = 0x3EC2     # 1..6: default icon colours
+DS_HIL_CLASS = 0x051A       # Hillsfar class nibble -> CotAB class
+DS_COIN_VALUE = 0x0CA4      # coin 0..4: value in coppers (32-bit); DS:0CB0 (gold's) is the divisor
+# Hillsfar's racial effects on the from-scratch path, by CotAB race (tpov_00a1:2a7b..): (icon size, effect ids)
+HIL_RACE_EFFECTS = {5: (1, [0x61]), 1: (1, [0x61, 0x1A, 0x2F]), 3: (1, [0x61, 0x12, 0x2F, 0x30]),
+                    2: (2, [0x6B]), 4: (2, [0x7C])}
+# Items made from Hillsfar charges on the .GUY path (tpov_00ed:327f arguments): record offset, then the bytes
+# 0x2E..0x31, 0x32, weight per charge, value per charge, 0x3D
+HIL_ITEMS = [(0x1D, (0x46, 0xA8, 0xA7, 0x57), 0, 0, 200, 0x1F),     # chime
+             (0x23, (0x4F, 0xCE, 0xA7, 0x45), 1, 1, 350, 0x41),     # wand (weight 1, not per charge)
+             (0x86, (0x45, 0xA8, 0xA7, 0x42), 0, 0, 200, 0x1F),     # ring
+             (0x87, (0x46, 0xB9, 0xA7, 0x40), 0, 10, 400, 0x3E)]    # potions (weight 10 per potion)
+
+
+def _s16(v):
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _s32(b, o):
+    return struct.unpack_from("<i", b, o)[0]
+
+
+def hil_name(h):
+    """The C string at 4 (tpov_00a1:001e), as the 15-character Pascal string the program compares."""
+    raw = bytes(h[4:20])
+    n = raw.index(0) if 0 in raw else 16
+    return raw[:min(n, 15)].decode("cp437")
+
+
+def con_hp_bonus(r, ds):
+    """tpov_00a7:45c1: the Con hit-point bonus per level over the classes still below their Con-bonus level."""
+    b = 0
+    for i in range(8):
+        lvl = _s8(r[0x109 + i])
+        if lvl > 0 and r[0x109 + i] < ds.ds_byte(DS_CON_HP_LEVELS + i):
+            b += ds.ds_s8(DS_CON_HP + r[0x19])
+            if _s8(r[0x75]) in (2, 3, 4):
+                con = r[0x19]
+                b += {17: 1, 18: 2, 19: 3, 20: 3, 21: 4, 22: 4, 23: 4, 24: 5, 25: 5}.get(con, 0)
+            if i == 4 and _s8(r[0x10D]) == 1:
+                b *= 2
+    return _s8(b & 0xFF)
+
+
+def coin_value(r, ds):
+    """tpov_00af:33ae: (coins 0..4 x their value + 100) / gold's value, signed 32-bit."""
+    t = 0
+    for i in range(5):
+        t += u16(r, 0xFB + 2 * i) * struct.unpack_from("<i", ds.image, ds.ds + DS_COIN_VALUE + 4 * i)[0]
+    t = (t + 100) & 0xFFFFFFFF
+    t = t - (1 << 32) if t & 0x80000000 else t
+    d = struct.unpack_from("<i", ds.image, ds.ds + DS_COIN_VALUE + 12)[0]
+    return int(t / d)
+
+
+def give_platinum(r, n):
+    """tpov_00ba:021c with its weight check tpov_00ba:006d: the coins that fit under carry allowance + 1500."""
+    cap = (carry_allowance(strength_code(r)) + 1500) & 0xFFFF
+    w = u16(r, 0x187)
+    if (w + n) & 0xFFFF > cap:
+        n = (cap - w) & 0xFFFF
+    struct.pack_into("<H", r, 0x103, (u16(r, 0x103) + n) & 0xFFFF)
+    struct.pack_into("<H", r, 0x187, (w + n) & 0xFFFF)
+
+
+def _demi_limit(r, i, lvl):
+    """tpov_00a7:4d07's demi-human level limits (equalities on the current level, current Str 0x11 / Int 0x13)."""
+    race, s, n = _s8(r[0x74]), r[0x11], r[0x13]
+    if race == 1:
+        return i == 2 and (lvl == 9 or (lvl == 8 and s == 17) or (lvl == 7 and s < 17))
+    if race == 2:
+        return (i == 2 and (lvl == 7 or (lvl == 6 and s == 17) or (lvl == 5 and s < 17))) or \
+               (i == 5 and (lvl == 11 or (lvl == 9 and n < 17) or (lvl == 10 and n == 17)))
+    if race == 3:
+        return i == 2 and (lvl == 6 or (lvl == 5 and s < 18))
+    if race == 4:
+        if i == 0:
+            return lvl == 5
+        return (i in (2, 4) and (lvl == 8 or (lvl == 7 and s == 17) or (lvl == 6 and s < 17))) or \
+               (i == 5 and (lvl == 8 or (lvl == 7 and n == 17) or (lvl == 6 and n < 17)))
+    if race == 5:
+        return i == 2 and (lvl == 6 or (lvl == 5 and s == 17) or (lvl == 4 and s < 17))
+    return False
+
+
+def train_silently(r, ds, thief_residue=7):
+    """tpov_00a7:4d07 with the silent flag (DS:4FE1 = 1) and the hall mask 0xFF, called until it sets the done flag:
+    every class whose next level's XP the character has goes up one level, then the class recalculation, until none
+    can. No cost, no XP change, no class or hall limit; demi-human limits apply. The HP rolls are not modelled (every
+    caller overwrites max, rolled and current HP afterwards)."""
+    if r[0x195] != 0:
+        raise ValueError("status %d: the program's training refuses a character that is not okay without setting its "
+                         "done flag, so Curse loops for ever (original bug); not imported" % r[0x195])
+    for _ in range(1000):
+        can = 0
+        for i in range(8):
+            lvl = _s8(r[0x109 + i])
+            if lvl <= 0 or _demi_limit(r, i, r[0x109 + i]):
+                continue
+            o = DS_XP + i * 99 + _s8((r[0x109 + i] + 1) & 0xFF) * 4
+            need = struct.unpack_from("<i", ds.image, ds.ds + (o & 0xFFFF))[0]
+            if need <= _s32(r, 0x127) and need > 0:
+                can = (can + ds.ds_byte(DS_CLASS_BIT + i)) & 0xFF
+        if can == 0:
+            return
+        r[0x12B] = 0
+        for i in range(8):
+            if _s8(r[0x109 + i]) > 0 and ds.ds_byte(DS_CLASS_BIT + i) & can:
+                r[0x109 + i] = (r[0x109 + i] + 1) & 0xFF
+                if r[0xE7]:
+                    r[0xE8] = (r[0xE8] - r[0xE8] // r[0xE7]) & 0xFF
+                    r[0xE7] -= 1
+        recalc_class_stats(r, ds, thief_residue)
+        mu = r[0x10E]
+        if mu == 2:
+            r[0x87] = 1
+        elif mu == 3:
+            r[0x9A] = 1
+            r[0x82] = 1
+        elif mu == 4:
+            r[0x97] = 1
+        elif mu == 5:
+            r[0xA7] = 1
+    raise RuntimeError("training did not end")
+
+
+def _set_class_flags(r, h):
+    r[0x109] = 1 if h[0xB7] else 0
+    r[0x10E] = 1 if h[0xB8] else 0
+    r[0x10B] = 1 if h[0xB9] else 0
+    r[0x10F] = 1 if h[0xBA] else 0
+    r[0xE5] = 1
+
+
+def _set_hp(r, h, ds):
+    r[0x78] = h[0x21]
+    r[0x12C] = (r[0x78] - con_hp_bonus(r, ds)) & 0xFF
+    r[0x1A4] = h[0x20]
+
+
+def merge_hil(r, h, ds, thief_residue=7):
+    """tpov_00a1:1f35: the Hillsfar record into an existing character (a CotAB .GUY or a converted PoR .CHA)."""
+    if r[0x10] < h[0x14]:
+        r[0x10] = r[0x11] = h[0x14]
+    if r[0x1C] < h[0x15]:
+        r[0x1C] = r[0x1D] = h[0x15]
+    for i in range(1, 6):
+        if r[0x10 + 2 * i] < h[0x15 + i]:
+            r[0x10 + 2 * i] = r[0x11 + 2 * i] = h[0x15 + i]
+    if _s32(r, 0x127) < _s32(h, 0x2E):
+        r[0x127:0x12B] = h[0x2E:0x32]
+    gold = _s32(h, 0x28)
+    if coin_value(r, ds) < gold:
+        for i in range(5):
+            c = u16(r, 0xFB + 2 * i)
+            struct.pack_into("<H", r, 0xFB + 2 * i, 0)
+            struct.pack_into("<H", r, 0x187, (u16(r, 0x187) - c) & 0xFFFF)
+        give_platinum(r, int(gold / 5) & 0xFFFF)
+    if u16(r, 0x76) < u16(h, 0x1E):
+        r[0x76:0x78] = h[0x1E:0x20]
+    _set_class_flags(r, h)
+    if h[0x26]:
+        r[0x192] = 1
+    train_silently(r, ds, thief_residue)
+    _set_hp(r, h, ds)
+
+
+def hil_items(h):
+    out = []
+    for off, words, b32, wt, val, b3d in HIL_ITEMS:
+        n = h[off]
+        if not n:
+            continue
+        it = bytearray(ITEM_SIZE)
+        it[0x2E:0x32] = bytes(words)
+        it[0x32] = b32
+        struct.pack_into("<H", it, 0x37, (wt * n if off == 0x87 else wt) & 0xFFFF)
+        struct.pack_into("<H", it, 0x3A, (val * n) & 0xFFFF)
+        it[0x3C] = n
+        it[0x3D] = b3d
+        out.append(it)
+    return out
+
+
+def hil_from_scratch(h, ds, thief_residue=7, random_id=0):
+    """LoadChar mode 2 with no same-named .GUY or .CHA (tpov_00a1:2a00..2c8c): a new level-1 character from the
+    Hillsfar record, trained silently, with 300 platinum."""
+    r = bytearray(CHAR_SIZE)
+    for k in range(1, 7):
+        v = ds.ds_byte(DS_ICON_COLORS + k)
+        r[0x144 + k] = (v + (v + 8) * 16) & 0xFF
+    r[0x124] = 0x32
+    r[0x73] = 0x28
+    r[0x195] = 0
+    r[0x196] = 1
+    r[0x13F] = 1
+    r[0x140] = 1
+    r[0xDE] = 1
+    r[0x126] = random_id & 0xFF
+    r[0x143] = 10
+    r[0x11C] = 2
+    r[0x11E] = 1
+    r[0x120] = 2
+    r[0x125] = 1
+    r[0xE4] = 0x0C
+    name = hil_name(h).encode("cp437")
+    r[0] = len(name)
+    r[1:1 + len(name)] = name
+    r[0x10] = r[0x11] = h[0x14]
+    r[0x1C] = r[0x1D] = h[0x15]
+    for i in range(1, 6):
+        r[0x10 + 2 * i] = r[0x11 + 2 * i] = h[0x15 + i]
+    r[0x74] = (h[0x2D] + 1) & 0xFF
+    if r[0x74] == 6:
+        r[0x74] = 7
+    size, ids = HIL_RACE_EFFECTS.get(r[0x74], (2, []))
+    r[0x144] = size
+    effects = [bytearray([e, 0, 0, 0xFF, 0, 0, 0, 0, 0]) for e in ids]
+    r[0x75] = ds.ds_byte(DS_HIL_CLASS + (h[0x35] & 0xF))
+    r[0x76:0x78] = h[0x1E:0x20]
+    _set_class_flags(r, h)
+    r[0x119] = h[0x2C]
+    r[0x11B] = h[0x1C]
+    r[0x127:0x12B] = h[0x2E:0x32]
+    if _s8(r[0x10E]) > 0:
+        for o in (0x83, 0x8A, 0x8B, 0x8D):
+            r[o] = 1
+    train_silently(r, ds, thief_residue)
+    give_platinum(r, 300)
+    _set_hp(r, h, ds)
+    return r, effects
+
+
+def _stored_name_match(folder, ext, name):
+    """tpov_00a1:13ae: a file *ext in the folder whose first 16 bytes, as a Pascal string, equal `name`."""
+    for n in sorted(os.listdir(folder)):
+        if n.upper().endswith(ext.upper()):
+            b = _read(os.path.join(folder, n))[:16]
+            if b and b[0] <= 15 and bytes(b[1:1 + b[0]]).decode("cp437") == name:
+                return n
+    return None
+
+
+def convert_hil(hilpath, prog, fix_strength=False, thief_residue=7, order=None, random_id=0, faithful=True):
+    """Returns (record, items, effects, path, notes): LoadChar in Hillsfar mode, its side files looked up as the
+    program does in the .HIL's folder. faithful=False applies the manager's fixes for the lost .SWG items, the
+    .CHA path's missing racial effects and the from-scratch path's .FX (docs/re/original-bugs.md)."""
+    h = _read(hilpath)
+    notes = []
+    if len(h) != HIL_SIZE:
+        notes.append("file is %d bytes; the Add list only shows files of exactly 188 bytes" % len(h))
+    h = bytearray(h[:HIL_SIZE].ljust(HIL_SIZE, b"\0"))
+    d = os.path.dirname(hilpath) or "."
+    listing = {n.upper(): os.path.join(d, n) for n in os.listdir(d)}
+    stem = os.path.splitext(os.path.basename(hilpath))[0].upper()
+    name = hil_name(h)
+    items, effects, made = [], [], []
+    if _stored_name_match(d, ".GUY", name):
+        path = "guy"
+        src = listing.get(stem + ".GUY")
+        if not src:
+            raise FileNotFoundError("a .GUY holds the name %r but %s.GUY does not exist: the program waits for a "
+                                    "disk" % (name, stem))
+        r = bytearray(_read(src)[:CHAR_SIZE])
+        for o in (0x14D, 0xF2, 0x18D, 0x189):
+            r[o:o + 4] = bytes(4)
+        merge_hil(r, h, prog, thief_residue)
+        made = hil_items(h)
+        items += made
+    elif _stored_name_match(d, ".CHA", name):
+        path = "cha"
+        src = listing.get(stem + ".CHA")
+        if not src:
+            raise FileNotFoundError("a .CHA holds the name %r but %s.CHA does not exist" % (name, stem))
+        r = convert_por_record(_read(src)[:POR_SIZE], prog, fix_strength)
+        merge_hil(r, h, prog, thief_residue)
+        if not faithful:
+            spc = listing.get(stem + ".SPC")
+            if spc:
+                recs, _ = split_records(_read(spc), EFFECT_SIZE)
+                effects += [bytearray(x[:5]) + bytes(4) for x in recs if x[0] in POR_KEPT_EFFECTS]
+                notes.append("fix: racial effects from %s.SPC kept" % stem)
+    else:
+        path = "scratch"
+        r, effects = hil_from_scratch(h, prog, thief_residue, random_id)
+    cname = clean_file_name(pascal(r[0:16], 15))
+    if (cname + ".SWG") in listing:
+        recs, _ = split_records(_read(listing[cname + ".SWG"]), ITEM_SIZE)
+        if made and faithful:
+            notes.append("%s.SWG: %d items lost (chained after the Hillsfar item template; original bug)"
+                         % (cname, len(recs)))
+        else:
+            items += [bytearray(x) for x in recs]
+    if (cname + ".FX") in listing:
+        recs, _ = split_records(_read(listing[cname + ".FX"]), EFFECT_SIZE)
+        if effects and path == "scratch" and faithful:
+            notes.append("%s.FX: %d effects lost (the program chains them to an unset pointer; original bug)"
+                         % (cname, len(recs)))
+        else:
+            effects += [bytearray(x) for x in recs]
+    for e in effects:
+        e[5:9] = bytes(4)
+    for it in items:
+        it[0x2A:0x2E] = bytes(4)
+    recalc_load(r, items, prog, BaseItems(prog.gamedir) if items else None, thief_residue,
+                not faithful, not faithful)
+    if order is not None:
+        r[0x143] = order
+    notes.append("path: " + path)
+    return r, items, effects, path, notes
+
+
+def verify_hil(fixdir, prog):
+    """Replay the Hillsfar fixture (tests/fixtures-private/hillsfar): each run's .HIL files in list order (file names
+    sorted), converted from run*/in and byte-compared with run*/out/CHRDATHn (stale pointers skipped; the
+    from-scratch random byte 0x126 skipped)."""
+    mask = stale_mask()
+    diffs, n = [], 0
+    for run in sorted(x for x in os.listdir(fixdir) if x.startswith("run")):
+        ind = os.path.join(fixdir, run, "in")
+        outd = os.path.join(fixdir, run, "out")
+        hils = [x for x in os.listdir(ind) if x.upper().endswith(".HIL")]
+        hils.sort(key=str.upper)     # the Add list's order: the folder's (DOSBox-X: file names sorted)
+        for k, f in enumerate(hils, 1):
+            r, items, effects, path, _ = convert_hil(os.path.join(ind, f), prog, order=k - 1)
+            want = _read(os.path.join(outd, "CHRDATH%d.SAV" % k))
+            n += 1
+            for i in range(CHAR_SIZE):
+                if not mask[i] and r[i] != want[i] and not (path == "scratch" and i == 0x126):
+                    diffs.append({"run": run, "hil": f, "offset": hex(i), "ours": r[i], "program": want[i]})
+            for ext, have, size, cmp in ((".SWG", items, ITEM_SIZE, 0x2A), (".FX", effects, EFFECT_SIZE, 5)):
+                p = os.path.join(outd, "CHRDATH%d%s" % (k, ext))
+                w, _ = split_records(_read(p), size) if os.path.exists(p) else ([], 0)
+                if len(w) != len(have):
+                    diffs.append({"run": run, "hil": f, ext: [len(have), len(w)]})
+                for a, b in zip(have, w):
+                    if bytes(a[:cmp]) + bytes(a[cmp + 4:]) != bytes(b[:cmp]) + bytes(b[cmp + 4:]):
+                        diffs.append({"run": run, "hil": f, ext: [bytes(a).hex(), bytes(b).hex()]})
+    return {"members": n, "differences": diffs}
 
 
 # Bytes a byte-compare with the program's own files must skip: far pointers written as they were in memory.
@@ -838,7 +1395,7 @@ def verify_import(fixdir, prog):
     mask = stale_mask()
     diffs = []
     for pair in man["pairs"]:
-        c, eff, _notes = convert_por(os.path.join(fixdir, "por", pair["por"]), prog, order=pair["order"])
+        c, eff, _notes, _items = convert_por(os.path.join(fixdir, "por", pair["por"]), prog, order=pair["order"])
         want = _read(os.path.join(fixdir, "cotab", pair["cotab"] + ".SAV"))
         for i in range(CHAR_SIZE):
             if not mask[i] and c[i] != want[i]:
@@ -854,23 +1411,37 @@ def verify_import(fixdir, prog):
 
 
 def verify_load(fixdir, prog):
-    """Replay a Curse-mode load: each `CHRDATAn.SAV.in` without items, recalculated as LoadChar does (order n-1),
-    against the program's `CHRDATDn.SAV` (pointer bytes skipped)."""
+    """Replay a Curse-mode load: each `CHRDATAn.SAV.in` (with its `CHRDATAn.SWG.in` items when present),
+    recalculated as LoadChar does (order n-1), against the program's `CHRDATDn.SAV` / `.SWG` (pointer bytes
+    skipped: record 0xF2.., item next pointer +0x2A..+0x2D)."""
     mask = stale_mask()
     diffs, n = [], 0
+    base = None
     for k in range(1, 9):
         src = os.path.join(fixdir, "CHRDATA%d.SAV.in" % k)
         want = os.path.join(fixdir, "CHRDATD%d.SAV" % k)
-        if not os.path.exists(src) or not os.path.exists(want) or os.path.exists(src[:-7] + ".SWG.in"):
+        if not os.path.exists(src) or not os.path.exists(want):
             continue
         c = bytearray(_read(src))
-        recalc_stats_no_items(c)
-        recalc_class_stats(c, prog)
+        swg = src[:-7] + ".SWG.in"
+        items = []
+        if os.path.exists(swg):
+            items = [bytearray(x) for x in split_records(_read(swg), ITEM_SIZE)[0]]
+            base = base or BaseItems(prog.gamedir)
+        eq = recalc_stats(c, items, base)
+        recalc_class_stats(c, prog, 7, items, eq, base)
         c[0x143] = k - 1
         w = _read(want)
         n += 1
         diffs += [{"member": k, "offset": hex(i), "ours": c[i], "program": w[i]}
                   for i in range(CHAR_SIZE) if not mask[i] and c[i] != w[i]]
+        wswg = want[:-4] + ".SWG"
+        wit = split_records(_read(wswg), ITEM_SIZE)[0] if os.path.exists(wswg) else []
+        if len(wit) != len(items):
+            diffs.append({"member": k, "items": [len(items), len(wit)]})
+        for j, (x, y) in enumerate(zip(items, wit)):
+            diffs += [{"member": k, "item": j, "offset": hex(i), "ours": x[i], "program": y[i]}
+                      for i in range(ITEM_SIZE) if not 0x2A <= i < 0x2E and x[i] != y[i]]
     return {"members": n, "differences": diffs}
 
 
@@ -922,6 +1493,41 @@ def main(argv):
         out = verify_import(args[0], prog)
         print(json.dumps(out, indent=1))
         return 1 if out["differences"] else 0
+    elif cmd == "verify-hil":
+        cot = _opt(args, "--cotab")
+        if not cot or len(args) != 1:
+            print("usage: verify-hil FIXDIR --cotab COTABDIR   (FIXDIR holds run*/in, run*/out)")
+            return 2
+        out = verify_hil(args[0], CotabProgram(cot))
+        print(json.dumps(out, indent=1))
+        return 1 if out["differences"] or not out["members"] else 0
+    elif cmd == "convert-hil":
+        cot = _opt(args, "--cotab")
+        order = _opt(args, "--order")
+        residue = int(_opt(args, "--thief-residue", "7"))
+        rid = int(_opt(args, "--random-id", "0"), 0)
+        fix = "--fix-strength" in args
+        fixed = "--fixed" in args
+        args = [a for a in args if a not in ("--fix-strength", "--fixed")]
+        if not cot or len(args) != 2:
+            print("usage: convert-hil FILE.HIL OUTDIR --cotab COTABDIR [--order N] [--random-id N] [--fix-strength] "
+                  "[--thief-residue N] [--fixed]")
+            return 2
+        prog = CotabProgram(cot)
+        c, items, effects, path, notes = convert_hil(args[0], prog, fix, residue,
+                                                     int(order) if order is not None else None, rid, not fixed)
+        os.makedirs(args[1], exist_ok=True)
+        stem = clean_file_name(pascal(c[0:16], 15))
+        with open(os.path.join(args[1], stem + ".GUY"), "wb") as f:
+            f.write(c)
+        if items:
+            with open(os.path.join(args[1], stem + ".SWG"), "wb") as f:
+                f.write(b"".join(bytes(i) for i in items))
+        if effects:
+            with open(os.path.join(args[1], stem + ".FX"), "wb") as f:
+                f.write(b"".join(bytes(e) for e in effects))
+        out = {"format": FORMAT_TAG, "kind": "convert-hil", "input": args[0], "output": stem + ".GUY", "path": path,
+               "items": len(items), "effects": len(effects), "notes": notes, "record": decode_creature(c, raw)}
     elif cmd == "convert-por":
         cot = _opt(args, "--cotab")
         order = _opt(args, "--order")
@@ -933,7 +1539,7 @@ def main(argv):
                   "[--thief-residue N]")
             return 2
         prog = CotabProgram(cot)
-        c, effects, notes = convert_por(args[0], prog, fix, residue, int(order) if order is not None else None)
+        c, effects, notes, items = convert_por(args[0], prog, fix, residue, int(order) if order is not None else None)
         os.makedirs(args[1], exist_ok=True)
         stem = clean_file_name(pascal(c[0:16], 15))
         with open(os.path.join(args[1], stem + ".GUY"), "wb") as f:
@@ -941,6 +1547,9 @@ def main(argv):
         if effects:
             with open(os.path.join(args[1], stem + ".FX"), "wb") as f:
                 f.write(b"".join(bytes(e) for e in effects))
+        if items:
+            with open(os.path.join(args[1], stem + ".SWG"), "wb") as f:
+                f.write(b"".join(bytes(x) for x in items))
         out = {"format": FORMAT_TAG, "kind": "convert-por", "input": args[0], "output": stem + ".GUY",
                "effects": len(effects), "notes": notes, "record": decode_creature(c, raw)}
     else:

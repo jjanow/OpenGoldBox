@@ -75,24 +75,44 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
 |---|---|---|---|
 | `por-dos` | Pool of Radiance DOS v1.1–1.3 | 285 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.ITM/.SPC`, party menu `NAME.CHA/.ITM/.SPC` + `CHARLIST.TXT` |
 | `cotab-dos` | Curse of the Azure Bonds DOS v1.3 | 422 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.SWG/.FX`, roster `NAME.GUY/.SWG/.FX` (no list file: Curse's Add scans its save folder); `docs/re/cotab-character-format.md` |
+| `por-amiga` | Pool of Radiance Amiga v1.0 | 288 bytes, items 65, effects 10 | save `CHRDATxn.sav/.itm/.spc` (+ `savgamX.dat`), roster `NAME.cha/.itm/.spc` + `charlist.txt` on the save disk; `docs/re/save-format.md` "Amiga character record" |
 
 Curse keeps two ability sets (permanent and current): the document's `abilities` are the current values (what the
 screens show), `abilities.original` the permanent ones. Its race, class, alignment, status codes and level slots are
 PoR's; spell ids 1..56 are PoR's spells (the name tables agree id for id), 57..100 Curse's own; effect ids are PoR's
 numbering. Item ids are not mapped between the games (Curse's import carries no items).
 
+PoR Amiga keeps DOS's fields (moved by alignment, big-endian words), so its document reads exactly as DOS's but for
+the name (stored upper case after a Save, a space as 0xFF, at most 15 letters) and the icon colours (the Amiga's
+pens of table 3, not EGA colours). Its codec reads and writes the canonical fields through the DOS view of the record,
+so a round trip is byte-exact.
+
 PoR's class code (record 0x2F) names the classes; the codec keeps the stored code when the document still names the
 same classes, else writes the code for the new list (refused when PoR has none). A character built here (no native
 record) starts from PoR's template: the icon colours, treasure share and in-play byte every shipped character has.
 
-**Import** reads: a character or party document; a PoR record file with its item and effect files; a whole original
-save game (`SAVGAMx.DAT`: its party, in order); the Client's engine saves (`a.json` …) and its party-menu roster files.
+**Import** reads: a character or party document; a PoR record file with its item and effect files (DOS or Amiga,
+told by the record's size); a whole original save game (`SAVGAMx.DAT`, Amiga `savgamX.dat`: its party, in order); the
+Client's engine saves (`a.json` …) and its party-menu roster files; a game's folder (its `SAVGAMx.DAT`,
+`CHRDATxn.SAV`, `.CHA` and `.GUY` files, any case, DOS or Amiga by size; a file of another size is passed over).
 Re-importing a character whose record, items and effects are already in the library is skipped.
 
-**Export** writes the files of the character's own game, never over an existing file: PoR `STEM.SAV` (save
-member) or with `--roster` `NAME.CHA` (party-menu roster; add the name to `CHARLIST.TXT`), with `.ITM` / `.SPC` when
-not empty; Curse `STEM.SAV` or `NAME.GUY` with `.SWG` / `.FX` (put a `.GUY` in Curse's save folder and its Add lists
-it). A character of another game is transferred first. `to-roster` puts a PoR character into the Client's party-menu
+**Export** writes the files of the character's own game: PoR `STEM.SAV` (save member) or with `--roster` `NAME.CHA`
+(party-menu roster), with `.ITM` / `.SPC` when not empty; Curse `STEM.SAV` or `NAME.GUY` with `.SWG` / `.FX` (put a
+`.GUY` in Curse's save folder and its Add lists it); PoR Amiga `STEM.sav` or with `--roster` `NAME.cha` with
+`.itm` / `.spc` (NAME as the Amiga's own Save names the file: the stored name, 0xFF for a space; the name is added to
+`charlist.txt` with an LF end, as hunk 16 +0x136 writes it; copy the files onto the save disk, `poolsave:`). A
+character of another game is transferred first. A save member
+is read by a save game only under a name it stores (`SAVGAMx.DAT`'s member stems, `CHRDATxn`): the tool's `--stem`
+names it, the Client lists them (§8). The PoR roster export also adds the character's name to `CHARLIST.TXT` (made
+when missing), as the party menu's SaveChar (0x1E684) appends it: one line, ended CR LF (the bytes PoR v1.3 itself
+wrote to the file on a Remove in DOSBox-X, s80), the other lines left as they are, no line when the name is already
+listed (a whole-line match, as LoadCharlist compares). One code path (`CharacterExport`: the targets, a plan of the files and what is already there, the
+write) serves the tool and the Client, so both write the same bytes. A file of one of those names already there (any
+case) stops the tool; the Client asks first and then writes over it (keeping its name's case, so no second copy), and
+removes an item or effect file of the same stem that the character no longer has (left there, the game would read it
+with the new record). Such a stale side file alone also stops the tool. Hillsfar comes in as an entry of
+`CharacterExport.Targets` once its codec exists. `to-roster` puts a PoR character into the Client's party-menu
 roster, from where the Client's Add takes it.
 
 ## 5. Rules check
@@ -102,12 +122,32 @@ roster, from where the Client's Add takes it.
 ranges by race and gender and the class minimums (as Create clamps them), exceptional strength only with Str 18 and a
 fighter level, the levels the experience table reaches, the race level limits (the training hall's rule), spell ids
 and item types in range. Findings are errors (the game could not have made this) or warnings (experience below the
-level, an edited character). Abilities that a readied item or effect changes are checked as stored `[?]`.
+level, an edited character). Abilities that an effect or a readied item changes are checked as PoR's own values
+(s80): Enlarge (12), Strength and the gauntlets of ogre power (38, item kind 131) and Friends (14) keep the value they
+replaced in their parameter, and the engine's ports of their handlers (0xF115, 0xF231) put it back when they are
+removed; the check removes them, last first, and checks what is left, with a warning naming the stored value. With
+the game's `ITEMS` file it also runs PoR's stat recalculation (START 0x1758, which the game runs before every View,
+fight turn and item change) on the record: derived bytes it would change (THAC0, AC, damage, movement, weight, …) are
+warnings.
 
 Curse (from the player's Curse `START.EXE`): classes by race, alignments by class, ability ranges and class
-minimums, exceptional strength, the levels its experience table reaches and the demi-human level limits of its
-training hall. The hall's limit tests are equalities, so a character above its limit (an import) is a warning, not an
-error. Thief skills are not checked (the program's own files carry its +7, see §7).
+minimums, exceptional strength (Str 18 with a fighter, paladin or ranger level, as creation rolls it), the levels its
+experience table reaches and the demi-human level limits of its training hall. The hall's limit tests are equalities,
+so a character above its limit (an import) is a warning, not an error. With the game's `ITEMS` file too, the check runs
+Curse's load recalculation (stats and class, items included, `cotab-por-import.md` "Recalculation with items") on the
+character's own record: a readied item the load would unready (its class cannot use it, not cursed) and derived bytes
+the load would rebuild differently (THAC0, AC, saves, spell slots, movement, weight, …) are warnings; thief skills
+pass with the program's +7 or without it (see §7). A character as the program's load or the manager's fixed load
+leaves it passes (`original-bugs.md`). An exceptional percentage above the race's limit is a warning: Curse's own
+import keeps one, the manager's transfer caps it.
+
+A PoR Amiga character is checked by the same rules: the Amiga `program`'s tables equal DOS's (s80, compared byte
+for byte): classes by race (hunk 31 +0x2230), alignments by class (+0x2400), race and gender ability ranges
+(+0x21BC) and class minimums (+0x239A), each referenced by Amiga Create (hunk 10 +0xF00 …), DOS's bytes exactly; the
+experience table (+0x24B4, big-endian dwords, read by the training hall hunk 10 +0x2D44 and hunk 7 +0x2050, hunk 22
++0x49E8) holds DOS's values in every entry the check reads (levels 2–9 of each class; the entries that differ, the
+cleric row's 0 and 11–13 and the magic-user row's 11–13, are never read by it); the race level limits are the same code (hunk 10 +0x2D44's tests equal
+`LevelStats.RaceLimitStops`), and the race menu offers the same six races.
 
 ## 6. Library
 
@@ -135,7 +175,7 @@ listed for the preview. Steps:
 | `setStatus` | `status` | |
 | `healFull` | | current HP := max |
 | `mapSpells` | `table`, `map` | spell ids renumbered; unmapped ones dropped |
-| `encode` | `codec` | the document written as that game's record and read back |
+| `encode` | `codec` | the document written as that game's record and read back (from another format: the fields that change listed) |
 
 | `cotabPorImport` | `fixes` | Curse's own import of a PoR character, ported whole (needs the player's Curse program) |
 
@@ -150,29 +190,92 @@ thief skill. Curse's import reads the racial effects from the PoR roster file na
 takes them from the character itself (the same records for a roster character; a save-game member's effects, which
 Curse never reads, are kept here too when racial).
 
+**Hillsfar → Curse** (s80, `docs/re/hillsfar-import.md`): Curse v1.3's own import of a Hillsfar `.HIL` (party menu,
+Add, Hillsfar), ported whole as `CotabHillsfarImport` and matched byte for byte against twelve characters Curse wrote
+in DOSBox-X. It is not a transfer step (it takes a `.HIL`, which is not a library character): `goldbox-chars hillsfar`
+runs it. The `.HIL` is merged into the Curse (`.GUY`) or PoR (`.CHA`, converted as above first) character of the same
+stored name in its folder, or with `--into KEY` into that library character: higher abilities, experience and age
+kept, money replaced by gold / 5 platinum when Hillsfar's gold is worth more, cleric / fighter / magic-user / thief
+levels reset to 1 by Hillsfar's class flags and then trained silently as far as the experience reaches (demi-human
+limits apply), Hillsfar's hit points; on a `.GUY` merge Hillsfar's chime, wand, ring and potions become items. With no
+such character a new one is made from the `.HIL` (300 platinum, racial effects). Fixed by default
+(`original-bugs.md`): the PoR conversion's two bugs, the character's own items lost when Hillsfar items are made, the
+racial effects a `.CHA` merge loses; a character that is not okay is refused (Curse hangs on it). The result is stored
+as a `cotab-dos` character. A `.GUY` with readied gear is recalculated as Curse's load does (§9, lane K's
+`RecalcLoad`). **Client:** TAKE IN A GAME FOLDER, after taking in the folder's PoR and Curse files, lists the
+folder's `.HIL` characters (HILLSFAR CHARACTERS); each is taken in AS CURSE DOES IT or INTO a library Curse or PoR
+character, with a preview (APPLY / CANCEL); a refusal (no Curse program given with `--cotab`, a character not okay,
+a damaged file) is a message page. Keyboard, mouse and pad (checked on Xvfb, s80).
+
+**PoR DOS ⇄ PoR Amiga is built in** (targets `por-amiga` and `por-dos`; no original program moves characters
+between the two): the record's fields go to the other record's places as they are (the stale pointers cleared, the
+Amiga's pads 0), items and effects likewise; the name as the Amiga's Save stores it (upper case, a space as 0xFF,
+`.*,?/:;|` dropped); the icon colours between EGA colours and pens by `PorAmigaArt.IconPen` (the pair bytes come from
+the player's Amiga `program`: `--game` with the Amiga folder, the Client's imported Amiga art). Back to DOS a pen with
+no EGA colour of its own takes the nearest by RGB, the user's s28 rule for EGA 5 and 13 applied the other way
+(decided, s80): pens 12 and 13 (greys 555, 777) → EGA 8. The move is lossy by design: EGA 5 and 13 (which go to pens
+6 and 7) come back as 4 and 12, and pens 12 and 13 come back from DOS as pen 4. FS-UAE (s80): DOS characters moved over load and show
+as on DOS, and the Amiga saves them back with the same bytes but its pointers.
+
 ## 8. Tool (`goldbox-chars`)
 
-`list`, `show KEY [--json]`, `import FILE…`, `export KEY OUTDIR [--format F] [--stem S] [--roster]`,
+`list`, `show KEY [--json]`, `import FILE|DIR…`, `export KEY OUTDIR [--format F] [--stem S] [--roster]`,
 `to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`,
-`edit KEY FIELD=VALUE… [--apply]` (§10)
-(`--game` = the Curse folder for `cotab-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
+`edit KEY FIELD=VALUE… [--apply]` (§10), `hillsfar FILE.HIL --game DIR [--into KEY] [--apply]` (below)
+(`--game` = the Curse folder for `cotab-dos`, the Amiga folder with its `program` for `por-amiga` / `por-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
 `party-import FILE`, `schemas DIR`; `--library DIR` picks the library. A KEY is an id, the start of one, or a name.
 
 **Client:** the controls screen opened from the party menu has a CHARACTER MANAGER row: the library's characters,
-TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES, and per character ADD TO THE PARTY MENU ROSTER, CHECK THE RULES,
-TRANSFER TO COTAB-DOS (preview, then APPLY), EDIT (§10), HISTORY, UNDO THE LAST CHANGE, DELETE (UNDO THE DELETE on
-the list).
+TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES / A GAME FOLDER, and per character ADD TO THE PARTY MENU ROSTER,
+CHECK THE RULES, TRANSFER TO each built-in target that takes the character (COTAB-DOS and POR-AMIGA for a DOS
+character, POR-DOS for an Amiga one; preview, then APPLY), EXPORT TO GAME FILES (the Amiga's files too), HISTORY, EDIT (§10), UNDO THE LAST
+CHANGE, DELETE (UNDO THE DELETE on the list).
 Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse program (transfer and Curse rules).
 
-## 9. Open `[?]`
+- **EXPORT TO GAME FILES** (`Screens/CharactersScreen.Export.cs`): the game (POOL OF RADIANCE (DOS), CURSE OF THE AZURE
+  BONDS (DOS)); a character of the other game gets the message and a TRANSFER TO row instead. Then the rules check of
+  that game, as `check` runs it (PoR from the module's program, Curse from `--cotab`; without it RULES NOT CHECKED),
+  its counts and messages (more than fit: ALL THE RULES MESSAGES lists them); errors do not stop the export (an edited
+  character may break the rules on purpose). Then the kind: PARTY MENU ROSTER (NAME.CHA) / ROSTER (NAME.GUY) or SAVE
+  GAME MEMBER (NAME.SAV). Then the folder picker (`automap.md` "The folder picker"; title EXPORT TO WHICH FOLDER?,
+  starting in the last folder used, else the game's folder, else the saves folder). For a save member, SAVE MEMBER
+  then lists the members of the folder's save games of that game (`CharacterExport.SaveMembers`), one row each:
+  the save's letter, the member's file stem the save stores and the name in that record (`A: CHRDATA3 RHIANNON`;
+  `(NO FILE)` when the record is missing), and NEW FILE (NAME.SAV); a member is written under its save's own stem.
+  Files already there: REPLACE THEM? lists each (REPLACED / REMOVED), YES, REPLACE THEM or NO. The last page lists the
+  files written (`CHARLIST.TXT` among them when the name was added) and what the game still needs (a Curse `.GUY`: its
+  save folder; a NEW FILE save member: the save reads it only under a member's name). The export is in the
+  character's history.
+- **TAKE IN A GAME FOLDER**: the folder picker (only reading needed), then every character of the folder, as
+  `import DIR` takes them; ones already in the library are counted, not added again. An Amiga folder (its
+  `savgamX.dat`, `CHRDATxn.sav`, `NAME.cha`) is read the same way, told from DOS's by the files' sizes.
+- **POOL OF RADIANCE (AMIGA)** among the export's games: PARTY MENU ROSTER (NAME.cha, the name as the Amiga stores
+  it, the line added to `charlist.txt` with an LF end) or SAVE GAME MEMBER (the members of the folder's `savgamX.dat`).
+  Checked on Xvfb (s80, lane M): keyboard (an Amiga folder taken in: 6 taken in, 6 already there), virtual pad (a
+  roster export: files and `charlist.txt` byte-equal to the `goldbox-chars` export that the Amiga game's Add read in
+  FS-UAE), mouse (a save member of an Amiga save replaced through the member list and the replace question: files
+  byte-equal to the tool's `--stem` export).
+- Checked on Xvfb (s80): keyboard (PoR roster export through the picker, folder import, a PoR save member replaced
+  from the member list), mouse (export with the replace question, folder import clicking `..`, a folder and USE THIS
+  FOLDER, a PoR save member picked by a click, a PoR roster export adding to `CHARLIST.TXT`) and virtual pad (Curse
+  roster export, folder import, a Curse save member replaced). The files (and `CHARLIST.TXT`) were byte-equal to
+  `goldbox-chars export` of the same characters (`--stem` for the members), and to the game files they came from.
+  In DOSBox-X: PoR v1.3's Add listed and added a character the Client exported, with no hand edit of `CHARLIST.TXT`;
+  save A, with its member CHRDATA3 replaced by the Client (an edited RHIANNON), loaded with her HP 12 as edited; an
+  edited PoR character was added and viewed (Int 18, HP 9); a PoR character transferred to Curse and exported as
+  `.GUY` was listed by Curse v1.3's Add (from Curse), added and viewed.
 
-- A PoR item built here (no raw record) has an empty 41-byte name cache; the engine names items itself, the DOS game
-  may show the cache.
-- The Amiga PoR character (288 bytes) is mostly undecoded (`save-format.md` "Amiga"); no `por-amiga` codec yet.
-- Curse: a dual-class thief's second thief-skill pass, the item recalculation with items, the Hillsfar import
-  (`cotab-por-import.md` "Not covered"); the exceptional-strength classes of Curse's creation (fighter, paladin,
-  ranger assumed from the shipped paladins).
-- A whole save game is not exported (characters only); the later games' codecs come with phase 5.
+## 9. Open
+
+Nothing open for phase 4. Moved to phase 5: a whole save game's export (characters only now) and the later games'
+codecs. Settled s80: the Amiga PoR codec (§3, `save-format.md` "Amiga character record"), Curse's Hillsfar import
+(`re/hillsfar-import.md`); a PoR item built here (no raw record) keeps an empty 41-byte name cache, which does not matter: DOS PoR
+names every item it shows itself (START 0x0FE2) and rewrites the cache as it goes (DOSBox-X: a cache set to "ZZZZ" and
+an empty one showed FLAIL and BANDED MAIL on View and Items, and the save wrote the composed names back;
+`tests/fixtures-private/por/dosbox-v1.3/item_name_cache`). Curse's recalculation with items, the earlier-class paths
+and the former thief's second skill pass are ported and matched in DOSBox-X (`cotab-por-import.md` "Recalculation
+with items"; `CotabPorImport.RecalcLoad`, used by the Curse rules check), and creation's exceptional strength is read:
+a fighter, paladin or ranger level with Str 18.
 
 ## 10. Editor (phase 6, lane H)
 
@@ -189,7 +292,9 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
 - **Edits.** `str int wis dex con cha strExc` (Curse: the permanent set follows the current one), `age xp hp hpMax
   hpRolled status`, `level.CLASS`, `money.KIND`, `spell+=ID` / `spell-=ID` (known), `spells=all|none`,
   `memorized=none`, `drain=none`, `item-=N` (1-based), `item.N.plus|saveBonus|count|value|weight|readied|identified|cursed`
-  (identified = hide mask 0; not identified = the item's own mask, or all three words hidden `[?]`), `effect-=N`,
+  (identified = hide mask 0; not identified = the item's own mask, or else the one PoR's item generator gives the
+  type, GAME.OVR 0x25C99: 6, the two words before the type word hidden, or 4 for the armours 50–58, only the plus word;
+  Curse's generator is the same code; `ItemIdentification`), `effect-=N`,
   `effect.N.minutes|param`, `effects=none`.
 - **Marked edited.** Any change sets `edited` and is stored as a new version (the old one goes to the backups, so UNDO
   THE LAST CHANGE takes it back) with a history entry `edit` whose note lists every change (`str: 16 -> 17; …`).

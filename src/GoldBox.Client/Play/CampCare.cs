@@ -13,6 +13,7 @@ namespace GoldBox.Client.Play;
 public sealed class CampCareOptions
 {
     public Func<bool> Fix { get; init; } = () => false;
+    public Func<bool> FixPools { get; init; } = () => false;
     public Func<bool> SpellSets { get; init; } = () => false;
     public Func<bool> RestRememorise { get; init; } = () => false;
 
@@ -89,6 +90,7 @@ public static class CampCare
         var o = new CampCareOptions
         {
             Fix = () => settings.CampFix,
+            FixPools = () => settings.CampFixPools,
             SpellSets = () => settings.CampSpellSets,
             RestRememorise = () => settings.CampRestRememorise,
             Level = () => settings.DifficultyChoice,
@@ -241,11 +243,22 @@ public static class CampCare
     public static bool Fix(CampContext c)
     {
         if (c.Fix!.Missing() == 0)
-            return false; // tpov_009d:2338: nothing at all, the text box untouched
+            return false; // tpov_009d:2338 / PoD tpov_006b:26f2: nothing at all, the text box untouched
+        if (c.Fix.Pools() && c.Memory.Read(CampSpells.AntiMagicCell) != 0)
+            return false; // PoD's gate (no magic here): nothing at all either
         var shown = c.OutsideMessages(resting: true);
         void OnEffect(EclCharacter t, EffectEvent e) => shown.Show(t, e, c.Effects);
         if (c.Effects is { } fx)
             fx.Event += OnEffect;
+        // PoD's FIX names each cured member with its text and a pause; ours shows PoR's spell text for the same cure.
+        c.Fix!.Said = (t, e) =>
+        {
+            if (CombatText.SpellMessage(e) is { } m)
+            {
+                string text = c.Resources.CombatTexts[m.Text];
+                shown.Message(t, text.Length > 40 ? text[..40] : text, true);
+            }
+        };
         c.Trade.HoldPositionLine(true);
         try
         {
@@ -255,6 +268,7 @@ public static class CampCare
         }
         finally
         {
+            c.Fix!.Said = null;
             c.Trade.HoldPositionLine(false);
             if (c.Effects is { } fx2)
                 fx2.Event -= OnEffect;

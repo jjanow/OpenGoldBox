@@ -27,25 +27,6 @@ public static class PorCharacterFiles
             Records(Find(dir, $"{stem}.{effectExt}"), PorCharacterCodec.EffectSize));
     }
 
-    /// <summary>Writes <c>STEM.&lt;ext&gt;</c> (SAV or CHA) and, when not empty, <c>STEM.ITM</c> / <c>STEM.SPC</c> into
-    /// <paramref name="dir"/>; refuses to overwrite. Returns the file names written.</summary>
-    public static List<string> Write(NativeCharacter c, string dir, string stem, string recordExtension = "SAV",
-        string itemExt = "ITM", string effectExt = "SPC")
-    {
-        var files = new List<(string Name, byte[] Bytes)> { ($"{stem}.{recordExtension}", c.Record) };
-        if (c.Items.Count > 0)
-            files.Add(($"{stem}.{itemExt}", [.. c.Items.SelectMany(x => x)]));
-        if (c.Effects.Count > 0)
-            files.Add(($"{stem}.{effectExt}", [.. c.Effects.SelectMany(x => x)]));
-        Directory.CreateDirectory(dir);
-        foreach (var (name, _) in files)
-            if (Find(dir, name) is { } existing)
-                throw new IOException($"{existing} exists");
-        foreach (var (name, bytes) in files)
-            File.WriteAllBytes(Path.Combine(dir, name), bytes);
-        return [.. files.Select(f => f.Name)];
-    }
-
     /// <summary>The party members of an original save game (<c>SAVGAMx.DAT</c>, with the CHRDAT files next to it), in
     /// party order.</summary>
     public static List<NativeCharacter> ReadSaveGameParty(string savgamPath)

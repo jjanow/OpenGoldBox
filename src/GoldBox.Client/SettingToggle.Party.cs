@@ -58,7 +58,7 @@ public sealed partial class SettingToggle
         OnOff("RACE HACK", () => s.ToolRaceHack, v => s.ToolRaceHack = v, s, saved,
             ["CHEAT (GBC): DEMI-HUMANS BECOME HUMAN", "(NO LIMIT); RESTORE RACES UNDOES IT"]),
         OnOff("CLASS CONVERSIONS", () => s.ToolClassConversion, v => s.ToolClassConversion = v, s, saved,
-            ["CHEAT (GBC): LEVEL 1 FIGHTER TO", "PALADIN/RANGER, LEVEL 1 THIEF TO MONK"]),
+            ["CHEAT (GBC): FIGHTER 1 TO PALADIN OR", "RANGER (SWEEPS), THIEF 1 TO MONK"]),
         OnOff("INVENTORY COPY", () => s.ToolInventoryCopy, v => s.ToolInventoryCopy = v, s, saved,
             ["CHEAT (GBC): COPY ONE MEMBER'S ITEMS", "TO ANOTHER, UNREADIED"]),
     ];

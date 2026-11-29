@@ -8,7 +8,7 @@ namespace GoldBox.Characters;
 /// <summary>The codecs the manager knows, by format id.</summary>
 public static class CharacterFormats
 {
-    public static IReadOnlyList<ICharacterCodec> All { get; } = [new PorCharacterCodec(), new CotabCharacterCodec()];
+    public static IReadOnlyList<ICharacterCodec> All { get; } = [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
         All.FirstOrDefault(c => c.Format == format) ?? throw new FormatException(
@@ -19,6 +19,7 @@ public static class CharacterFormats
     {
         PorCharacterCodec.RecordSize => Get(PorCharacterCodec.FormatId),
         CotabCharacterCodec.RecordSize => Get(CotabCharacterCodec.FormatId),
+        PorAmigaCharacterCodec.RecordSize => Get(PorAmigaCharacterCodec.FormatId),
         _ => null,
     };
 }
@@ -26,11 +27,45 @@ public static class CharacterFormats
 /// <summary>
 /// Reads characters from any file the manager accepts (docs/character-format.md "Import"): a canonical character or
 /// party file, a game's character record (PoR <c>.SAV</c> / <c>.CHA</c> with its <c>.ITM</c> / <c>.SPC</c>; Curse
-/// <c>.SAV</c> / <c>.GUY</c> with <c>.SWG</c> / <c>.FX</c>), a whole original save game of either (<c>SAVGAMx.DAT</c>:
+/// <c>.SAV</c> / <c>.GUY</c> with <c>.SWG</c> / <c>.FX</c>; PoR Amiga <c>.sav</c> / <c>.cha</c> with <c>.itm</c> /
+/// <c>.spc</c>), a whole original save game of any of them (<c>SAVGAMx.DAT</c>:
 /// its party), the Client's engine saves and party-menu roster files.
 /// </summary>
 public static class CharacterImport
 {
+    /// <summary>
+    /// The character files of a game's folder, in name order: the save games (<c>SAVGAMx.DAT</c>), their members
+    /// (<c>CHRDATxn.SAV</c>), PoR's roster files (<c>NAME.CHA</c>) and Curse's (<c>NAME.GUY</c>), any case; PoR Amiga's
+    /// (the same names in lower case) are told from DOS's by their size when read.
+    /// </summary>
+    public static List<string> GameFolderFiles(string dir) =>
+    [
+        .. Directory.EnumerateFiles(dir)
+            .Where(f => Path.GetFileName(f).ToUpperInvariant() is var n
+                        && (n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".DAT", StringComparison.Ordinal)
+                            || n.StartsWith("CHRDAT", StringComparison.Ordinal) && n.EndsWith(".SAV", StringComparison.Ordinal)
+                            || n.EndsWith(".CHA", StringComparison.Ordinal) || n.EndsWith(".GUY", StringComparison.Ordinal)))
+            .Order(StringComparer.OrdinalIgnoreCase),
+    ];
+
+    /// <summary>Every character <see cref="GameFolderFiles"/> holds, with the file it came from; a file the manager
+    /// cannot read (another game's, damaged) is left out.</summary>
+    public static List<(string File, CharacterDocument Character)> ReadGameFolder(string dir)
+    {
+        var list = new List<(string, CharacterDocument)>();
+        foreach (var f in GameFolderFiles(dir))
+        {
+            try
+            {
+                list.AddRange(Read(f).Select(c => (f, c)));
+            }
+            catch (Exception e) when (e is FormatException or IOException or ArgumentException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return list;
+    }
+
     public static List<CharacterDocument> Read(string path)
     {
         if (!File.Exists(path))
@@ -43,6 +78,10 @@ public static class CharacterImport
             return [.. PorCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorCharacterCodec.FormatId, n))];
         if (size == CotabCharacterFiles.SaveGameSize && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
             return [.. CotabCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(CotabCharacterCodec.FormatId, n))];
+        if (size == PorAmigaCharacterFiles.SaveGameSize && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
+            return [.. PorAmigaCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorAmigaCharacterCodec.FormatId, n))];
+        if (CharacterFormats.ByRecordSize((int)size) is { Format: PorAmigaCharacterCodec.FormatId })
+            return [Decode(PorAmigaCharacterCodec.FormatId, PorAmigaCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: PorCharacterCodec.FormatId })
             return [Decode(PorCharacterCodec.FormatId, PorCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: CotabCharacterCodec.FormatId })

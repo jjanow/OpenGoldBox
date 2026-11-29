@@ -25,6 +25,36 @@ public class PartyToolsTests
     }
 
     [Fact]
+    public void Converted_paladins_and_rangers_sweep_by_their_level_only_with_the_option()
+    {
+        var c = new EclCharacter();
+        c[0x2F] = 3;          // paladin
+        c[0x96 + 3] = 5;
+        c[0x6B] = 1;          // what the recalculation gives with fighter level 0
+        var old = PartyTools.ConvertedSweeps;
+        try
+        {
+            PartyTools.ConvertedSweeps = () => false;
+            Assert.Equal(1, PartyTools.SweepBudget(c));
+            PartyTools.ConvertedSweeps = () => true;
+            Assert.Equal(5, PartyTools.SweepBudget(c));
+            c[0x2F] = 4; c[0x96 + 4] = 6; c[0x96 + 3] = 0;   // ranger
+            Assert.Equal(6, PartyTools.SweepBudget(c));
+            c[0x10E] = 1;                                       // the other side: PoR's budget
+            Assert.Equal(1, PartyTools.SweepBudget(c));
+            c[0x10E] = 0; c[0x96 + 2] = 2;                      // has a fighter level: PoR's budget
+            Assert.Equal(1, PartyTools.SweepBudget(c));
+            c[0x96 + 2] = 0; c[0x2F] = 2;                       // a fighter: PoR's budget
+            Assert.Equal(1, PartyTools.SweepBudget(c));
+            Assert.Equal(1, c[0x6B]);                           // the record is never changed
+        }
+        finally
+        {
+            PartyTools.ConvertedSweeps = old;
+        }
+    }
+
+    [Fact]
     public void Identify_tops_up_ammunition_and_turns_quick_off()
     {
         var c = new EclCharacter();

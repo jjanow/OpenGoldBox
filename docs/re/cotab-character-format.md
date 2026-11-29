@@ -129,7 +129,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x189 | 4 | – | Far pointer: next creature | **stale** |
 | 0x18D | 4 | – | Far pointer: combat record | **stale** |
 | 0x191 | 1 | `cure_disease_uses` | Paladin's cure-disease uses left | talonius; 1 in both shipped paladins, 0 elsewhere `[?]` |
-| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | talonius (the Hillsfar import sets it) `[?]`; 0 everywhere |
+| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, DOSBox-X s80, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files |
 | 0x195 | 1 | `combat.status` | enum | Conv 0x10C |
 | 0x196 | 1 | `combat.in_play` | In play | Conv 0x10D |
 | 0x197 | 1 | `combat.hostile` | 0 party, 1 enemy (s8) | Conv 0x10E |
@@ -206,7 +206,8 @@ item recalculation reads type +0x2E, readied +0x34, weight +0x37, count +0x39, p
 4cb5:0023); the class recalculation reads cursed +0x36 and props +0x3E (`tpov_00fe`); a `.SWG` written back by the
 program equals the input except +0x2A..+0x2D (DOSBox-X fixture). All 253 `ITEMn.DAX` and 137 `MONnITM.DAX` records
 decode with no bytes left. CotAB's base item table (16 bytes per type) is at DS:5D10 (slot +0, hands +1, class mask
-+13, flags +14; same fields as PoR `ITEMS`) `[?]` whether loaded from the `ITEMS` file as in PoR. Item **ids** (type
++13, flags +14; same fields as PoR `ITEMS`), loaded from the game's `ITEMS` file at start-up as in PoR
+(`tpov_0060:0054`: Seek 2, BlockRead 0x810 bytes into DS:5D10; read s80). Item **ids** (type
 0..127) and name words are not mapped to PoR's here: the import never carries items.
 
 ## Effect record (9 bytes, `.FX`, `MONnSPC.DAX`)
@@ -256,5 +257,6 @@ interface bytes 0. Ten slots A..J; Load lists only letters whose `savgamX.dat` e
 ## Open `[?]`
 
 Meaning of 0x14B bits beyond talonius' bit 0; 0x191..0x194 (only talonius and the survey); the 84 memorised slots'
-layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`); whether the base
-item table comes from the `ITEMS` file.
+layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`). (Settled s80: the
+base item table DS:5D10 is the game's `ITEMS` file, read at start-up by `tpov_0060:0054`, `cotab-por-import.md`
+"Recalculation with items".)

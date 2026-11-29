@@ -1745,7 +1745,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
             Care = CampCare,
-            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)),
+            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false))
+            {
+                Pools = () => CampCare.FixPools(), // CAMP FIX = POOLS: Pools of Darkness's FIX
+                Effects = effects,
+            },
         };
     }
 

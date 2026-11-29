@@ -1,6 +1,7 @@
 # Pool of Radiance → Curse of the Azure Bonds: the program's import (DOS v1.3)
 
-Status: **read from the program and matched byte for byte in DOSBox-X** (s74, 2026-11-29). Six PoR characters
+Status: **read from the program and matched byte for byte in DOSBox-X** (s74, 2026-11-29; the recalculation with
+items, the earlier-class paths and the open points settled s80). Six PoR characters
 (roster `.CHA` files and save-game `CHRDATxn.SAV` members; single class, multiclass, 18/90 strength, a thief, effects
 kept and dropped) were imported by CotAB v1.3 and saved; `gbchar_cotab.py convert-por` reproduces every saved byte
 except the stale far pointers, and every effect record (`verify-import`, fixtures in
@@ -101,13 +102,62 @@ the derived bytes (with no items):
   save]; dwarf/halfling Con bonus on save 0, Con 19+ bonus); thief skills rebuilt for thieves (`:0aea`: DS:3EC0
   base[level·8 + skill] + race DS:3F20[race·8 + skill] + Dex DS:3F33[dex·5 + skill] for skills 1-5); usability mask
   := Σ DS:3EA2[class].
-- **Thief residue**: the thief-skill routine adds a local it never sets (talonius notes it); its stack slot is the
+- **Thief residue**: the thief-skill routine adds a local ([bp-2]) that only a special-0xB item sets (below) (talonius notes it); its stack slot is the
   saving-throw routine's loop counter, which `:03c6` calls just before, left at **7**. DOSBox-X: the imported halfling
   thief got 52 52 37 42 42 22 77 0 (PoR 45 45 30 35 35 15 70 0): +7 on every skill not floored to 0. The same holds
   on a Curse-mode **load** (DOSBox-X: the shipped dwarf fighter/thief 4/5 reloaded and saved, recomputed with 7:
   equal); level changes not read. So the thief skills in every program-written CotAB file carry +7. It is a stale
   value, so by the s65 rule it is **fixed (0) when CotAB's rules are built**; `convert-por` stays faithful (7) for byte
   comparison, and a "legal under CotAB" check must accept the +7 values real files carry.
+- **Earlier class active** (`tpov_00fe:13d1`, a dual-classed human): `:1362` gives a human's first non-zero current
+  level among slots 0-6 (else slot 7's; 0 for other races); the earlier class is active when that level is above the
+  level at change 0xE6 (signed bytes). Then old levels count: the sweep level adds the old fighter level, the cleric
+  bonus and thief skills use current + old level, spell slots use the old level of a class that has one, THAC0 and
+  attacks also look at the old levels, and a **former thief** (old thief level 0x117 > 0) gets a **second pass** of the
+  thief-skill routine after the usability mask. That pass computes the same thing again: its stale bonus is the first
+  pass's last value (`:13d1`, called at the same depth in between, writes only its [bp-1]) or, when the first pass did
+  not run (no current thief level), the save routine's 7, so the bytes are those of one pass (DOSBox-X s80, items2/
+  member 1: paladin 7, former thief 6: skills = the table at level 6 + 7).
+
+### Recalculation with items (every Curse load; s80)
+
+LoadChar runs the same two routines on every load, with the `.SWG` items (the import has none unless a CotAB
+`NAME.SWG` of the same name exists, which it then takes). Read whole in s80 and matched byte for byte in DOSBox-X:
+the shipped party with items, specials and class changes loaded and saved (`tests/fixtures-private/cotab/items2`, six
+members, 25 items; with `swg/`, 12 members and 29 items, 0 differences in records and items; `verify-load`,
+`CotabCharacterTests.LoadRecalculationMatchesTheProgram`). The base item table is DS:5D10 (16 bytes per type), which
+the start-up routine `tpov_0060:0054` reads from the game's **`ITEMS`** file (Reset with record size 1, Seek 2,
+BlockRead 0x810 bytes): PoR's base item table and layout.
+
+- **`tpov_00ed:0c20`** is PoR's START 0x1758 (`character-format.md` "Stat recalculation") on Curse's offsets: item
+  count 0x14C; weight 0x187 = Σ weight × count (count 0 = 1) + the 7 money words; for each readied item: hands 0x185
+  += base byte 1, the 13 equipment pointers (0x151: base slot 0-8 → that slot, later items win; slot 9 → ring 1, else
+  ring 2; type 0x49 → arrows, 0x1C → bolts); no weapon: THAC0 + Str to-hit, damage + Str damage; a weapon
+  (`4cb5:0023`): THAC0 := base, + Dex missile (`tpov_00ed:11fd`: Dex 0-2 −4, 3-5 Dex − 6, 16-18 Dex − 15, 19-20 3,
+  21-23 4, 24-25 5) for flags bit 1, damage := base byte 11, + Str for flags bit 2, the plus with the bolts' (flags
+  bit 7) and arrows' (bit 0) plus on damage and THAC0, +1 to-hit for an elf with types 0x24, 0x25, 0x29-0x2C, dice
+  and sides from base bytes 9 and 10; per readied item body-armour movement (`:021e`) and AC (`:02a6`: shield, ring
+  best plus, other items' plus and save bonus 0x186, the best armour code + plus, a winning magic body armour zeroes
+  the ring); the encumbrance cap (`:03c4`); AC = Dex + shield + items + ring + max(armour, AC base); rear AC = armour +
+  items + ring − 2; sweep level. **One difference from PoR**: the Bag of Holding's free 5000 coins are gone (the code
+  is there, but its flag [bp-8] is only ever set to 0).
+- **`tpov_00fe:03c6`** with items: after the usability mask 0x12B, each readied item **in an equipment slot** whose
+  class mask (base byte 13) has no bit of 0x12B and that is not cursed (0x36 = 0) is **unreadied** (0x34 := 0). Items
+  with no slot (wands, base slot ≥ 10 other than the rings) stay readied whoever holds them. This runs after
+  `tpov_00ed:0c20`, so the saved record still counts the item it unreadied (items2/ member 6: hands, THAC0 and
+  attack dice of the crossbow), and the next load changes them again.
+- **Item specials** (byte 0x3E above 0x80, readied; the loops stop at the first match): **0x81** exactly (`:000f`):
+  each such item doubles magic-user slots 1-3; **6** (`:07fb`): the dwarf/halfling Constitution bonus on save 0 for any
+  race; **0xB** (`:0aea`): the level used for skill 1 rises to 5 and for skill 2 to 7 with bonus 0, or the bonus is 5
+  when the level is that high already, and **skill 2's bonus stays in the routine's local for skills 3-8** (items2/
+  member 6, thief 8: +5 on every skill; member 3, thief 5: skill 1 +5, the others +0, so the residue 7 is gone too);
+  **2** (`:0aea`): a thief level below 4 counts as 4, else +10 on every skill. The same specials change the current
+  abilities in `tpov_00e3:18d9` (below), which the load does not call.
+- **Original bugs, fixed in the character manager** (s80, `original-bugs.md`; `CotabPorImport.LoadFixes.Fixed`, faithful
+  = `LoadFixes.Faithful`; `gbchar_cotab.py recalc_load(..., fix_bonus, stats_after_unready)`, faithful by default and
+  in `verify-load`): the bonus of special 0xB leaking to skills 3-8 (fixed: skills 3-8 get the plain bonus, 0 with
+  the residue fixed) and the stats counting an item the same pass unreadies (fixed: after an unready both routines
+  run again, so a second load changes nothing). The Curse rules check accepts a character as either load leaves it.
 
 ### Not changed by the import
 
@@ -119,11 +169,21 @@ character comes in dead), portrait and icon, the natural attacks, drained levels
 The comparison at `tpov_00a1:193D` (`mov al,[di+3F8C]`, then `cmp al,es:[di+10h]`, `jbe`) compares the permanent Strength with the
 race's exceptional-Strength **percentage** limit and stores the limit as the Strength. Effect: the permanent Str of
 every imported non-halfling character becomes 50..100; the screens show the current Str (unchanged), so it is latent
-until something copies the permanent score back to the current one `[?]` (which CotAB routines do: not read).
+until something copies the permanent score back to the current one: **`tpov_00e3:18d9`** (s80), the ability
+rebuild, sets the current ability from the permanent one plus the readied items' specials and the effects (for Str:
+0x11 := 0x10, 0x1C := 0x1D, then item specials 5 (Str by the item byte 0x3D: 18/00, 19..24), 8 (+1 below 18) and 0xD (Str 3), effects 0x26, 0x92, 0x0C). It runs for Str when an item
+with a Str special is readied or removed on the Items page (`tpov_00af:1b04`), when effects 0x0C, 0x26 or 0x92 end
+(`tpov_00e3:010a`) and from the spell routines in `tpov_00c2` (2005, 213a, 2c5b, 3605 for every ability, 3fb7). From
+then on the imported character shows Str 50..100.
 **Character manager: fixed** by skipping that store: the permanent Str stays at its race-clamped value and the
 exceptional percentage is copied as the program copies it (no new rule). Listed in `original-bugs.md`.
-`convert-por --fix-strength` applies the fix; without it the tool is faithful. (`[?]` the intent may have been to clamp
-the percentage to that limit; not followed, as it would be a rule the program never had.)
+`convert-por --fix-strength` applies the fix; without it the tool is faithful. **What it was meant to do** (s80): the
+same instructions appear in creation (`tpov_00a7:192a`: `mov al,[di+3F8C]`, `cmp al,es:[di+1Ch]`, `jae`, store to
+0x1C), where they cap the rolled exceptional percentage at the race's limit. The import's copy has the field (0x10,
+the permanent Str, instead of the percentage) and the branch (`jbe` instead of `jae`) wrong, so it was meant to cap the
+imported percentage at Curse's limit. **The fix (s80) does that**: it skips the slipped store and caps the percentage
+(0x1C and 0x1D) at DS:3F8C + race·16 + gender, as creation does; the transfer lists the cap. A Curse character with a
+percentage above its limit (as the program's own import leaves one) is a rules-check warning, not an error.
 
 ## CotAB legality (what the manager checks for "legal under CotAB")
 
@@ -132,6 +192,7 @@ All read from the player's program (DS = CotAB data segment); found by their cod
 | Rule | Where | Notes |
 |---|---|---|
 | Ability ranges by race (and Str by gender), exceptional Str limit | DS:3F88 + race·16 (races 1..7) | used by creation (`tpov_00a7:17cf`…), the import |
+| Exceptional Strength | Str 18 and a **fighter, paladin or ranger** level (0x10B, 0x10C, 0x10D): creation rolls 1d100, capped at DS:3F8C + race·16 + gender; the ability screen (`tpov_00a7:2830`) raises it under the same test | creation (read s80) |
 | Classes each race may take | DS:3FFA + race·14: count, 13 class values | creation `tpov_00a7:0c2b`; class change `tpov_00fe:0d72` |
 | Class ability minimums | DS:4174 + class·6 | creation |
 | Alignments by class | DS:41DA + class·10: count, 9 values | creation `tpov_00a7:10bf`; class change `tpov_00fe:0e49` |
@@ -139,7 +200,7 @@ All read from the player's program (DS = CotAB data segment); found by their cod
 | Demi-human level limits | code, training routine `tpov_00a7:4d07` (checks from 0x4DF9) | dwarf fighter 9 (8 with current Str 17, 7 below 17); elf fighter 7/6/5 (Str 18+/17/<17), elf magic-user 11/10/9 (Int 18+/17/<17); gnome fighter 6 (5 below Str 18); half-elf cleric 5, fighter and ranger 8/7/6, magic-user 8/7/6 (Int); halfling fighter 6/5/4. Tests are **equalities**: a character already above its limit (e.g. an import) is not stopped |
 | Class bits for training halls | DS:3EAA + class | training |
 | Constitution HP bonus | DS:4281 + Con (Con 3..25), levels it applies to DS:3EBB + class | training, creation |
-| Starting age, age categories | DS:4062 + … (rolls), DS:4124 + race·10 (thresholds) `[?]` exact index | creation |
+| Starting age, age categories | DS:404E + race·28 + class·4: word base, byte +2 dice count, byte +3 sides (human fighter 15 + 1d4, magic-user 24 + 2d4, dwarf cleric 250 + 2d20); races 1..7 (row 0 is not a race). Single classes roll base + dice; multiclasses get the maximum of one column (base + count × sides): C/F, C/F/MU, C/R, C/MU, C/T the cleric's, F/T the fighter's, F/MU, F/MU/T, MU/T the magic-user's. Thresholds DS:4124 + race·10: words +0, +2, +4, +6 (human 20, 40, 60, 90) move the rolled abilities by age (Str +1 / −1 / −2 / −1, Int, Wis, Dex, Con) | creation `tpov_00a7:17cf` (read s80) |
 | THAC0, saves, thief skills, spell table | DS:3E3A, DS:45BE, DS:3EC0/3F20/3F33, DS:37DC | recalculations above |
 | Party rules on Add | `tpov_00a7:3648` | 6 PCs / 8 creatures, ≤ 3 rangers, paladin vs evil both ways, duplicate name + random byte |
 | Training cost and status | `tpov_00a7:4d07` | 1000 gp in coin value, status okay |
@@ -184,12 +245,9 @@ the faithful result and apply the fix by default.
 
 ## Not covered
 
-The Hillsfar import (mode 2: merges a `.hil` file into a CotAB roster or PoR character of the same name and trains it,
-`tpov_00a1:1f35`), the dual-class (earlier class active) recalculation paths, and the item recalculation with items
-(not needed by the import, which carries none) are not modelled in the tool.
+The Hillsfar import (mode 2) is in `hillsfar-import.md` (s80). The ability rebuild `tpov_00e3:18d9` (items' and effects' changes to the current
+abilities) is play, not load: it is described above, not modelled.
 
 ## Open
 
-- `[?]` which CotAB routines copy permanent abilities back to current (when the Str quirk becomes visible in play).
-- `[?]` what the Str comparison was meant to do (the fix only skips the store).
-- `[?]` the exact index base of the starting-age table.
+None (s80: the permanent-to-current copy, the Str comparison's intent and the starting-age table settled above).

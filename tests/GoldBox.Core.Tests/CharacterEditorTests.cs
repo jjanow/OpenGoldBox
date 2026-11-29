@@ -111,4 +111,23 @@ public class CharacterEditorTests
         Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["spell+=101"]));
         Assert.Equal(100, CharacterEditor.LimitsOf(e).SpellCount);
     }
+
+    /// <summary>"Not identified" on an item with no mask of its own gives the mask PoR's item generator gives that
+    /// type: 6, or 4 for the armours 50-58 (item-format.md "Per-type generator"); an item's own mask is kept.</summary>
+    [Fact]
+    public void Not_identified_takes_the_generators_mask_for_the_type()
+    {
+        var c = Hero();   // two type-9 items with mask 4
+        var (e, _) = CharacterEditor.Apply(c, ["item.1.identified=yes"]);
+        Assert.Equal(0, e.Items[0].HiddenMask);
+        (e, _) = CharacterEditor.Apply(e, ["item.1.identified=no", "item.2.identified=no"]);
+        Assert.Equal(6, e.Items[0].HiddenMask);   // type 9: words 0x2F and 0x30 hidden
+        Assert.Equal(4, e.Items[1].HiddenMask);   // its own mask kept
+        var armour = c with { Items = [c.Items[0] with { Type = 58, HiddenMask = 0 }] };
+        (e, _) = CharacterEditor.Apply(armour, ["item.1.identified=no"]);
+        Assert.Equal(4, e.Items[0].HiddenMask);   // plate mail: only the plus word hidden
+        // the port of the generator (TreasureMaker, GAME.OVR 0x25C99) agrees for every type
+        for (int t = 0; t < 128; t++)
+            Assert.Equal(new GoldBox.Core.Game.TreasureMaker(null).Make((byte)t, _ => 0)[0x35], ItemIdentification.UnidentifiedMask(t));
+    }
 }

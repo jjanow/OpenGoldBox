@@ -78,7 +78,7 @@ public class CotabCharacterTests
         Assert.Equal(m.Items.SelectMany(x => x), back.Items.SelectMany(x => x));
         Assert.Equal(m.Effects.SelectMany(x => x), back.Effects.SelectMany(x => x));
         var outDir = Path.Combine(CharacterManagerTests.TempDir(), "out");
-        CotabCharacterFiles.Write(back, outDir, "CHRDATD1");
+        CharacterExport.Write(CharacterExport.PlanNative(back, CotabCharacterCodec.FormatId, ExportKind.Save, outDir, "CHRDATD1"), false);
         foreach (var ext in new[] { "SAV", "SWG", "FX" })
             Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "CHRDATD1." + ext)), File.ReadAllBytes(Path.Combine(outDir, "CHRDATD1." + ext)));
     }
@@ -173,5 +173,148 @@ public class CotabCharacterTests
             var back = Codec.Decode(Codec.Encode(c), c.Id);
             Assert.Equal(c.Native.Record, back.Native!.Record);
         }
+    }
+
+    /// <summary>Curse's load recalculation (tpov_00ed:0c20 and tpov_00fe:03c6, items included) on the members the
+    /// program loaded and saved in DOSBox-X: swg/ (s74: banded mail +1, long sword +1) and items2/ (s80: weapons with
+    /// arrows and bolts, shields, rings, magic armour, specials 0x81 / 6 / 0xB / 2, unusable and cursed readied items,
+    /// the former thief's second skill pass, old-class spell slots). Every record and item byte equal (pointers aside).</summary>
+    [CotabFact]
+    public void LoadRecalculationMatchesTheProgram()
+    {
+        var prog = CotabProgram.Open(CotabData.Dir!);
+        Assert.NotNull(prog.BaseItems);
+        int members = 0, items = 0;
+        foreach (var set in new[] { "swg", "items2" })
+        {
+            var dir = Path.Combine(CotabData.Fixtures!, set);
+            for (int k = 1; k <= 6; k++)
+            {
+                var record = File.ReadAllBytes(Path.Combine(dir, $"CHRDATA{k}.SAV.in"));
+                var swg = Path.Combine(dir, $"CHRDATA{k}.SWG.in");
+                var inItems = File.Exists(swg) ? PorCharacterFiles.Records(swg, 63) : [];
+                var got = CotabPorImport.RecalcLoad(new NativeCharacter(record, inItems, []), prog, 7);
+                got.Record[0x143] = (byte)(k - 1);
+                var want = CotabCharacterFiles.Read(Path.Combine(dir, $"CHRDATD{k}.SAV"));
+                for (int i = 0; i < CotabPorImport.Size; i++)
+                    if (!Stale(i))
+                        Assert.True(want.Record[i] == got.Record[i], $"{set} {k} byte 0x{i:X3}: program {want.Record[i]}, ours {got.Record[i]}");
+                Assert.Equal(want.Items.Count, got.Items.Count);
+                for (int j = 0; j < got.Items.Count; j++)
+                    for (int i = 0; i < 63; i++)
+                        if (i is < 0x2A or >= 0x2E)
+                            Assert.True(want.Items[j][i] == got.Items[j][i], $"{set} {k} item {j} byte 0x{i:X2}: program {want.Items[j][i]}, ours {got.Items[j][i]}");
+                members++;
+                items += got.Items.Count;
+            }
+        }
+        Assert.Equal(12, members);
+        Assert.Equal(29, items);
+    }
+
+    /// <summary>The rules check runs the load recalculation: a readied item the class cannot use is a warning (Curse
+    /// unreadies it), and so are derived bytes the load would change; the program's own saved file has neither.</summary>
+    [CotabFact]
+    public void RulesCheckWarnsWhatTheLoadWouldChange()
+    {
+        var prog = CotabProgram.Open(CotabData.Dir!);
+        var check = new CotabRulesCheck(prog);
+        var dir = Path.Combine(CotabData.Fixtures!, "items2");
+        // the thief's light crossbow and quarrels (fighter classes only); member 2's readied wand has no equipment
+        // slot, so the load leaves it readied and the check says nothing
+        var before = Codec.Decode(new NativeCharacter(File.ReadAllBytes(Path.Combine(dir, "CHRDATA6.SAV.in")),
+            PorCharacterFiles.Records(Path.Combine(dir, "CHRDATA6.SWG.in"), 63), []));
+        var issues = check.Check(before);
+        Assert.Equal(["items.1", "items.2"], issues.Where(i => i.Field.StartsWith("items.", StringComparison.Ordinal)).Select(i => i.Field));
+        Assert.Contains(issues, i => i.Field == "derived");
+        // what the program saved for member 6 still counts the crossbow it unreadied (the stats run before the
+        // unreadying), so the next load changes it again; member 3's saved file is what a load gives back
+        var after6 = check.Check(Codec.Decode(CotabCharacterFiles.Read(Path.Combine(dir, "CHRDATD6.SAV"))));
+        Assert.DoesNotContain(after6, i => i.Field.StartsWith("items.", StringComparison.Ordinal));
+        Assert.Contains(after6, i => i.Field == "derived" && i.Message.StartsWith("hands, THAC0, attack dice ", StringComparison.Ordinal));
+        var after3 = check.Check(Codec.Decode(CotabCharacterFiles.Read(Path.Combine(dir, "CHRDATD3.SAV"))));
+        Assert.DoesNotContain(after3, i => i.Field.StartsWith("items.", StringComparison.Ordinal) || i.Field == "derived");
+        // the manager's fixed load of member 6 passes too
+        var managed = CotabPorImport.RecalcLoad(CotabCharacterFiles.Read(Path.Combine(dir, "CHRDATD6.SAV")), prog,
+            CotabPorImport.LoadFixes.Fixed);
+        Assert.DoesNotContain(check.Check(Codec.Decode(managed)), i => i.Field == "derived");
+    }
+
+    private static NativeCharacter Items2Input(int k)
+    {
+        var dir = Path.Combine(CotabData.Fixtures!, "items2");
+        var swg = Path.Combine(dir, $"CHRDATA{k}.SWG.in");
+        return new NativeCharacter(File.ReadAllBytes(Path.Combine(dir, $"CHRDATA{k}.SAV.in")),
+            File.Exists(swg) ? PorCharacterFiles.Records(swg, 63) : [], []);
+    }
+
+    /// <summary>Original bug fixed (original-bugs.md): a special-0xB item's skill-2 bonus no longer leaks into thief
+    /// skills 3-8. items2/ member 6 (thief 8, the item): the program gives +5 on every skill; fixed, skills 1 and 2
+    /// keep their +5 and skills 3-8 get the plain sums (no +5, no +7).</summary>
+    [CotabFact]
+    public void FixedLoadKeepsTheSpecial0BBonusOnSkillsOneAndTwo()
+    {
+        var prog = CotabProgram.Open(CotabData.Dir!);
+        var m = Items2Input(6);
+        var faithful = CotabPorImport.RecalcLoad(m, prog, CotabPorImport.LoadFixes.Faithful);
+        var leakOnly = CotabPorImport.RecalcLoad(m, prog, CotabPorImport.LoadFixes.Faithful with { SkillBonus = true });
+        Assert.Equal(faithful.Record[0xEA..0xEC], leakOnly.Record[0xEA..0xEC]);
+        for (int i = 2; i < 8; i++)
+            if (faithful.Record[0xEA + i] != 0)
+                Assert.Equal(faithful.Record[0xEA + i] - 5 + 7, leakOnly.Record[0xEA + i]);   // residue 7 instead of 5
+        var fixedLoad = CotabPorImport.RecalcLoad(m, prog, CotabPorImport.LoadFixes.Fixed);
+        Assert.Equal(faithful.Record[0xEA..0xEC], fixedLoad.Record[0xEA..0xEC]);
+        for (int i = 2; i < 8; i++)
+            if (faithful.Record[0xEA + i] >= 5)
+                Assert.Equal(faithful.Record[0xEA + i] - 5, fixedLoad.Record[0xEA + i]);
+    }
+
+    /// <summary>Original bug fixed: the stats no longer count items the same load unreadies, so loading the result
+    /// again changes nothing. items2/ member 6 (light crossbow and quarrels unreadied): the program's file keeps the
+    /// crossbow's hands, THAC0 and dice; fixed, they are the no-weapon values and a second load is a fixed point.</summary>
+    [CotabFact]
+    public void FixedLoadIsStableAfterAnUnready()
+    {
+        var prog = CotabProgram.Open(CotabData.Dir!);
+        var m = Items2Input(6);
+        var faithful = CotabPorImport.RecalcLoad(m, prog, CotabPorImport.LoadFixes.Faithful);
+        var again = CotabPorImport.RecalcLoad(faithful, prog, CotabPorImport.LoadFixes.Faithful);
+        Assert.NotEqual(faithful.Record[0x185], again.Record[0x185]);          // the program's file is not stable
+        var once = CotabPorImport.RecalcLoad(m, prog, CotabPorImport.LoadFixes.Fixed);
+        var twice = CotabPorImport.RecalcLoad(once, prog, CotabPorImport.LoadFixes.Fixed);
+        Assert.Equal(once.Record, twice.Record);
+        Assert.Equal(once.Items.SelectMany(x => x), twice.Items.SelectMany(x => x));
+        Assert.Equal(again.Record[0x185], once.Record[0x185]);
+        Assert.Equal(again.Record[0x199], once.Record[0x199]);
+        Assert.Equal(0, once.Items[1][0x34]);
+        Assert.Equal(0, once.Items[2][0x34]);
+    }
+
+    /// <summary>Original bug fixed: the Strength fix also caps the exceptional percentage at Curse's race limit, as
+    /// creation does and as the slipped import code was meant to. A half-elf male (limit 90) with PoR's 18/99 comes in
+    /// as 18/90 (faithful: 18/99 and permanent Str 90); the transfer lists the cap; the rules check only warns on 99.</summary>
+    [CotabFact]
+    public void StrengthFixCapsTheExceptionalPercentage()
+    {
+        var prog = CotabProgram.Open(CotabData.Dir!);
+        var por = PorCharacterFiles.Read(Path.Combine(CotabData.Fixtures!, "por-import", "por", "BAKSHI.CHA"));
+        var rec = por.Record.ToArray();
+        Assert.Equal(18, rec[0x10]);
+        rec[0x16] = 99;
+        var native = new NativeCharacter(rec, [], []);
+        var faithful = CotabPorImport.Convert(native, prog, CotabPorImport.Options.Faithful);
+        Assert.Equal(99, faithful.Record[0x1C]);
+        Assert.Equal(99, faithful.Record[0x1D]);
+        var fixedImport = CotabPorImport.Convert(native, prog);
+        Assert.Equal(90, fixedImport.Record[0x1C]);
+        Assert.Equal(90, fixedImport.Record[0x1D]);
+        Assert.Equal(18, fixedImport.Record[0x10]);
+        var doc = new PorCharacterCodec().Decode(native);
+        var r = Transfers.Apply(doc, CotabCharacterCodec.FormatId, new TransferContext { Cotab = prog });
+        Assert.Equal(90, r.Character.Abilities.StrExc);
+        Assert.Contains(r.Changes, x => x.StartsWith("exceptional Str capped at Curse's half-elf limit 90", StringComparison.Ordinal));
+        var issues = new CotabRulesCheck(prog).Check(Codec.Decode(faithful));
+        Assert.Contains(issues, i => i.Field == "abilities.strExc" && i.Severity == "warning");
+        Assert.DoesNotContain(issues, i => i.Field == "abilities.strExc" && i.Severity == "error");
     }
 }

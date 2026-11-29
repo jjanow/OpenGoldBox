@@ -69,6 +69,12 @@ line). The automap follows it:
   with `$49FB` = 1 on block 26's overland was cleared by the entry), so the overland map is normally shown.
 - MAP EVERYWHERE lifts the limit.
 
+Seen in the Client on Xvfb (s80, `--area 13 --at 14,14,N`: the Kobold Caves, whose entry sets `$49FB`): the docked
+panel says NO MAP HERE from the first frame; the screen opened by M, pad L3 and a right click on the view shows the
+title AUTOMAP, NO MAP HERE on the left and on the notice line, NEXT / PREVIOUS MAP, EXPORT PNG and EDIT NOTE grey,
+the help in the device used last. Enter does nothing, V and End say MAPS ONLY; Esc, pad B and a click on BACK close
+it.
+
 ## The screen (`Screens/AutomapScreen.cs`)
 
 Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (MAP n or OVERLAND), the
@@ -167,13 +173,19 @@ case (the game font has no lower case); characters the font has no glyph for sho
 
 On Windows the picker stays on the drive it starts on (no drive list yet).
 
+The character manager's export and import use the same picker (`character-format.md` §8 "Client"), with their own
+title, no DEFAULT row and NEW FOLDER making `characters`; the import's USE THIS FOLDER needs only a folder it can read.
+
 ## Docked panel
 
 With AUTOMAP PANEL on, the automap is drawn in a 200 × 200 panel to the right of the frame
 (`GoldBoxGame.SidePanels`), at the frame's scale, when the window is wide enough to hold both at the scale the frame
-alone would get. So it never makes the game smaller. Example: at scale 2 the window needs 1040 × 400. Otherwise the
+alone would get. So it never makes the game smaller. When the panel gets something to show (switched on, the
+game begun or loaded), the window is widened to make room for it (`docs/info-panels.md` "Room for panels"). Example: at scale 2 the window needs 1040 × 400. Otherwise the
 frame is drawn alone, as before. The panel shows the party's current map (or the overland), the party's arrow and the
-overlay; no cursor. It is draw-only: clicks there reach no screen.
+overlay; no cursor. It is draw-only: clicks there reach no screen. At the party menu (the start-up menu and the one
+after a wipe) it draws nothing: the game in memory there is none or a destroyed one (s80, with the party HUD's
+change, `docs/info-panels.md` "At the party menu").
 
 `SidePanels` is a list: the party HUD (lane D, `docs/info-panels.md`) comes first, the automap second. The panels
 that return a picture are drawn side by side in that order, as many as fit at the frame's own scale

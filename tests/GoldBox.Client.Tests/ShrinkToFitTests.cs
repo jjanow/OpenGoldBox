@@ -181,4 +181,27 @@ public class ShrinkToFitTests
         Assert.Equal([true, false, true], applied);
         Assert.Equal((true, 3), (settings.ShrinkToFit, saves));
     }
+
+    [Fact]
+    public void The_window_makes_room_only_when_a_panel_gets_a_picture()
+    {
+        bool[] shown = [];
+        // The start-up party menu: no member, no game, nothing to show: no room made.
+        Assert.Null(PanelRoom.Widen(ref shown, [0, 0], 320, 2, 640));
+        // Add: the strip appears: room for the frame and the strip.
+        Assert.Equal((320 + 128) * 2, PanelRoom.Widen(ref shown, [128, 0], 320, 2, 640));
+        // The next frames: nothing new, nothing done (the player's own narrower window stays).
+        Assert.Null(PanelRoom.Widen(ref shown, [128, 0], 320, 2, 640));
+        // Begin: the automap panel appears beside the strip: room for both.
+        Assert.Equal((320 + 128 + 200) * 2, PanelRoom.Widen(ref shown, [128, 200], 320, 2, 896));
+        // A window already wide enough is left as it is; only ever wider.
+        shown = [];
+        Assert.Null(PanelRoom.Widen(ref shown, [128, 200], 320, 2, 1920));
+        // A panel that goes away (PARTY HUD off, the party menu after a wipe) and comes back makes room again.
+        Assert.Null(PanelRoom.Widen(ref shown, [0, 200], 320, 2, 800));
+        Assert.Equal((320 + 128 + 200) * 2, PanelRoom.Widen(ref shown, [128, 200], 320, 2, 800));
+        // The automap panel alone (PARTY HUD off) gets room too.
+        shown = [];
+        Assert.Equal((320 + 200) * 3, PanelRoom.Widen(ref shown, [0, 200], 320, 3, 960));
+    }
 }

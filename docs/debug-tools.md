@@ -167,5 +167,12 @@ the goblin fight).
 
 ## Open points
 
-- `[?]` Whether GBC's teleport also resets the door-menu flags or rereads the wall ahead is not known (GBC is closed
-  source; its readme says only that Ctrl + left click teleports). Ours does both, as the program's move does.
+- **Decision (ours, s80): the teleport lands the party as the program's own move does** (x, y, facing, the wall type
+  ahead and the event byte read again, the door-menu flags reset). GBC 2.65 (`gbc.zip`, fetched again s80, read only,
+  nothing run) is a closed-source Windows program that pokes the position into the game's memory through offsets kept
+  in its binary `Games/NN/Game.dat`; its readme says only "Control + left click you can teleport around the map. Note
+  that teleporting to a certain place may not run the event tied to the location and may cause problems." Its code was
+  not traced, so whether it touches anything but the position is not known. Reason for ours: in PoR (0x16E06) the
+  wall type ahead and the event byte are read only by the move, and the door-menu flags are reset only there; a
+  teleport that left them would offer the old square's door (or its wall) at the new one until the next step, a
+  state no original reaches. GBC's "may cause problems" is this kind of left-over state, which ours does not copy.

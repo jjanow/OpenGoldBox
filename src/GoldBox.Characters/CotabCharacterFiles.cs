@@ -13,10 +13,6 @@ public static class CotabCharacterFiles
 
     public static NativeCharacter Read(string recordPath) => PorCharacterFiles.Read(recordPath, "swg", "fx");
 
-    /// <summary>Writes STEM.SAV (or NAME.GUY) and the side files; refuses to overwrite.</summary>
-    public static List<string> Write(NativeCharacter c, string dir, string stem, string recordExtension = "SAV") =>
-        PorCharacterFiles.Write(c, dir, stem, recordExtension, "SWG", "FX");
-
     /// <summary>The party of an original Curse save game (<c>SAVGAMx.DAT</c>, the CHRDAT files beside it).</summary>
     public static List<NativeCharacter> ReadSaveGameParty(string savgamPath)
     {
@@ -25,15 +21,17 @@ public static class CotabCharacterFiles
             throw new FormatException($"{savgamPath}: a Curse save game is {SaveGameSize} bytes");
         var dir = Path.GetDirectoryName(Path.GetFullPath(savgamPath))!;
         var list = new List<NativeCharacter>();
-        for (int i = 0; i < Math.Min((int)b[OffPartySize], 8); i++)
-        {
-            int p = OffNames + 41 * i;
-            var stem = Encoding.ASCII.GetString(b, p + 1, Math.Min((int)b[p], 40));
+        foreach (var stem in PartyStems(b))
             if (PorCharacterFiles.Find(dir, stem + ".sav") is { } sav)
                 list.Add(Read(sav));
-        }
         return list;
     }
+
+    /// <summary>The members' file stems a Curse save game stores (<c>CHRDATxn</c>), in party order.</summary>
+    public static List<string> PartyStems(byte[] b) =>
+        [.. Enumerable.Range(0, Math.Min((int)b[OffPartySize], 8))
+            .Select(i => OffNames + 41 * i)
+            .Select(p => Encoding.ASCII.GetString(b, p + 1, Math.Min((int)b[p], 40)))];
 
     /// <summary>The roster file name of a character (root:61ea: space and <c>. * , ? / \ : ; |</c> removed, eight
     /// characters kept, upper case; as gbchar_cotab.py reads it).</summary>
