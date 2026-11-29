@@ -114,4 +114,26 @@ public class VenueListWindowTests
         Assert.Equal(scroll, VenueScreens.PriceRow(scroll, Item(300)));
         Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZABC0", VenueScreens.PriceRow("ABCDEFGHIJKLMNOPQRSTUVWXYZABC", Item(300)));
     }
+
+    /// <summary>
+    /// s72: the Amiga's Buy row (hunk 22 +0x531E) copies the name over the 30-cell template with no bound, so a name of
+    /// 31 characters or more runs on into the value's digits on the stack after the template: 31 shows the whole value
+    /// after the name, longer names show only its last digits (FS-UAE s72: the one-spell scroll with its value, the
+    /// 32-letter sword with the last two digits of 3500). Up to 30 the row is DOS's. The Client shows DOS's row under
+    /// every art (original-bugs.md).
+    /// </summary>
+    [Fact]
+    public void The_amiga_buy_row_runs_a_long_name_into_the_value_and_the_client_keeps_dos_s_row()
+    {
+        string Name(int n) => new string([.. Enumerable.Range(0, n - 1).Select(i => (char)('A' + i % 26))]) + " ";
+        foreach (var (n, v) in new[] { (6, 200), (28, 300), (29, 3500), (30, 300), (30, 7) })
+            Assert.Equal(VenueScreens.PriceRow(Name(n), Item((ushort)v)), VenueScreens.AmigaPriceRow(Name(n), (ushort)v));
+        Assert.Equal(Name(31) + "300", VenueScreens.AmigaPriceRow(Name(31), 300));    // the scroll: name and value
+        Assert.Equal(Name(33) + "00", VenueScreens.AmigaPriceRow(Name(33), 3500));    // the sword: the last two digits
+        Assert.Equal(Name(32) + "5535", VenueScreens.AmigaPriceRow(Name(32), 65535)); // the first digit covered
+        Assert.Equal(Name(33), VenueScreens.AmigaPriceRow(Name(33), 10));            // every digit covered, the NUL kept
+        Assert.Null(VenueScreens.AmigaPriceRow(Name(33), 7));                        // past the NUL: stack bytes [?]
+        foreach (var (n, v) in new[] { (31, 300), (33, 3500) })
+            Assert.Equal(Name(n)[..30], VenueScreens.PriceRow(Name(n), Item((ushort)v)));      // the Client: DOS's cut at 30
+    }
 }

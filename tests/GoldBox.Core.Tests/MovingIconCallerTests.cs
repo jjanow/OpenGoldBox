@@ -273,6 +273,20 @@ public class MovingIconCallerTests
         Assert.Equal(["fly 10,10>11,10"], r.Log.Events);
     }
 
+    [PorFact]
+    public void Aim_in_attack_mode_clears_row_23_at_its_end()
+    {
+        // 0x15D53 ends (0x15FC2–0x15FD4) with row 23 cleared when its attack-mode flag is set: the range line goes
+        // there, not at the next turn's start (DOSBox-X s72).
+        var r = Setup(new Script(), (10, 10), (11, 10));
+        var me = r.C[0];
+        var ended = new List<EclCharacter>();
+        r.Fight.AimEnded = ended.Add;
+        var keys = new Keys(AimKey.Next, AimKey.Exit);
+        new FightMenu(r.Fight, me, keys).Aim();
+        Assert.Equal([me], ended);
+    }
+
     // ---- A weapon of type 0x2F: the second missile flight (0x1417E) --------------------------------------------------
 
     private static (Rig R, byte[] Weapon) WeaponSetup()

@@ -682,6 +682,14 @@ public sealed class FightMenu
     /// </summary>
     private bool AimAt(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
+        bool done = AimLoop(range, attack, squareMode, out result, out square);
+        if (attack)
+            Fight.AimEnded?.Invoke(Creature); // 0x15D53's end (0x15FC2–0x15FD4): row 23 cleared in attack mode
+        return done;
+    }
+
+    private bool AimLoop(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
+    {
         var c = Creature;
         result = null;
         square = null;

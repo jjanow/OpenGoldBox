@@ -338,6 +338,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
         fight.AimCellRedrawn = AimCellRedrawn;
+        fight.AimEnded = AimEnded;
         fight.RoundViewRedrawn = RoundViewRedrawn;
         fight.AttackStarting = AttackStarting;
         fight.AiAttackAimed = AiAttackAimed;
@@ -434,6 +435,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.TurnEnded = null;
         fight.RoundViewRedrawn = null;
         fight.AimCellRedrawn = null;
+        fight.AimEnded = null;
         fight.AttackStarting = null;
         fight.AiAttackAimed = null;
         fight.AiMoveStarting = null;
@@ -660,6 +662,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.CursorDrawnOver = true;
     }
 
+    /// <summary>
+    /// The end of Aim in attack mode (0x15D53, 0x15FC2–0x15FD4): row 23 cleared, so the range line is gone before the
+    /// turn's end and anything the round's end shows (DOSBox-X s72: Darkstar's dart thrown last in the round, row 23
+    /// blank through the teammate-dying line; the Client had kept the range line there until the next turn).
+    /// </summary>
+    internal void AimEnded(EclCharacter c) => View.StatusLine = null;
+
     /// <summary>The cells under a creature's icon on the map (0x30C65 with its slot: each of the icon's 4 parts).</summary>
     private List<(int X, int Y)> Footprint(EclCharacter c) =>
         View.Fight?.Map is CombatMap map && map.OnMap(c) ? FootprintAt(map.Position(c), map.IconSize(c)) : [];
@@ -813,7 +822,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// not wholly in view. DOSBox-X s39: Darkstar's darts at the wild boar half in view — the view moves onto the boar
     /// before Darkstar's panel types, and comes back with Darkstar's pose. 0x31232 redraws the ground under the
     /// frame-0 icon only when the icon's side changes (old facing ÷ 4 ≠ new ÷ 4, 0x31274–0x31285); otherwise it draws
-    /// the icon over what the view holds, so a box on the defender (the aim's) stays (read s71; `[?]` not seen in DOSBox-X).
+    /// the icon over what the view holds, so a box on the defender (the aim's) stays (read s71; DOSBox-X s72: Thrender's
+    /// Aim → Target on an orc already facing east, the box kept through its turn and the hit).
     /// </summary>
     private void DefenderTurned(EclCharacter defender, byte before)
     {

@@ -133,7 +133,22 @@ item, any other key leaves. Price = the item's value word (0x3A). Before listing
 every stock item whose value is 0 (0x6D3C: nothing in a shop is free) and renames each item: 30 spaces, the value
 right-aligned in them, the name copied over from the first character, the length set to 30 (the list's text; s12,
 s46). A name of 30 characters or more hides the value: the naming routine's names end in a space, so the cleric
-scroll's 29 letters and that space cover it (DOSBox-X s46: the row shows the name alone). **The page** (P + D s46):
+scroll's 29 letters and that space cover it (DOSBox-X s46: the row shows the name alone). **Amiga** (hunk 22
++0x531E, read s72): the same row built on the stack with no bound and no length set: the template (strncpy of 30
+spaces and the NUL, 31 bytes, at A5 − 0x38), the value as decimal digits at A5 − 0x19 (cell 31 of the template, just
+past its NUL), copied right-aligned into cells 30 − L..29, then the cached name copied into cells 0..n − 1 byte by
+byte, and the row strncpy'd (40) to the node. A name of n ≤ 30 characters gives DOS's row; n = 31 covers only the
+template's NUL, so the row runs on into the whole value; n ≥ 32 covers the value's first n − 31 digits too and the row
+shows only the rest (a wrong price); a name of n ≥ 32 + L also covers the digits' NUL and would run into stack
+bytes (`[?]`, not modelled; the game's longest name gives n = 33, which needs a one-digit value, and that record's is
+3500). The writes stop below the loop's locals (A5 − 0x8), so nothing else breaks. **FS-UAE s72** (test saves
+`shop-42` / `shop-51`, `por_test_saves.py`): the one-spell magic-user scroll (30 letters and the space) shows the name
+and then its whole value (300) up to column 34, the lit bar over it; the 32-letter two-handed sword shows the name and
+then 00 of its 3500 (column 35); the cleric scrolls (30 with the space) and the shield as DOS. An original display bug
+(`original-bugs.md`): the Client shows DOS's row under every art (`VenueScreens.PriceRow`; the Amiga's kept as
+`VenueScreens.AmigaPriceRow`, test `VenueListWindowTests.The_amiga_buy_row_runs_…`); the Client's `--art amiga` page
+against FS-UAE: 0 px off but those four cells (and row 24's gadget). No shipped shop's fixed stock (ITEM blocks
+52–55) holds such a name; they are loot blocks (26, 42, 51). **The page** (P + D s46):
 the window (1, 1)–(38, 22) titled "Shop", the list routine 0x2D669 with the window (1, 4)–(38, 22), 19 rows paged by
 Next / Prev, the prompt "Items: ", the word "Buy", Exit; the position word starts at 1 (0x7050) and keeps the row
 the routine leaves, so the window opens at the second item after start-up (top 1) and with the second row lit after

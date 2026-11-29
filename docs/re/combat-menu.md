@@ -553,11 +553,11 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   its box through the dying line (round 3 of the guard-last fight); Brother Sean, last of a round, lost his at his
   cough's effect picture at the round's end, the cloud showing under him. 0x31232 with frame 0 redraws the ground (the
   box goes) only when the icon changes side (old facing ÷ 4 ≠ new ÷ 4) or with frame 1 or the erase flag; a defender
-  that turns without changing side keeps a box on it (read s71, `[?]` not seen on screen). The other cell redraws
+  that turns without changing side keeps a box on it (read s71; **D** s72, equal: Thrender's Aim → Target on an orc west of him that already faced east, the aim's box on the orc through its turn and the hit, until the next turn's copy). The other cell redraws
   without a copy (0x30C65 at a step's first half, 0x14BCA in the several-target pick, 0x15D53's and 0x155F5's cursor
   cells, 0xA1E6's facing step) are followed by a ScrollView or a pose with no wait between: machine time; Aim's Target
   cell redraw (0x15F87) leaves the aim's box to the next copy. **D** (s71): a player's Aim → Target keeps the range
-  line on row 23 through the attack (MakeAttack does not write row 23). Client:
+  line on row 23 through the attack (MakeAttack does not write row 23); Aim's own end clears row 23 in attack mode (0x15FC2–0x15FD4, START 0x4047(0, 23, 39, 23)), so the line is gone before the turn's end (**D** s72: blank after the attack's last redraw, before the next orc's turn; Core `Fight.AimEnded`). No routine clears row 23 at a turn start, MakeAttack or the AI's start (0xABCF clears row 24 and rows 10–21 only): what keeps it blank at an AI attack is that every writer clears it at its own end (the cast 0x27F44, Aim 0x15D53 in attack mode), so a spell or item label never reaches a later attack (s72 read). Client:
   `CombatView.CursorDrawnOver`, `CombatView.Copied`, `CombatChooser.RoundViewRedrawn` (Core `Fight.RoundViewRedrawn`). The turn (0x99FD) calls 0x319D2(creature, 2, 1) for **every** creature, the AI's
   too. **D** (s19, save K all-Quick): the box under each AI creature at its turn start and under a casting MU, gone
   once it steps or attacks; none while the player moves.

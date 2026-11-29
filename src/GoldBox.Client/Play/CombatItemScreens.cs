@@ -262,8 +262,10 @@ public sealed partial class CombatChooser
             View.Mode = CombatMode.Watch;
             // 0x28EEC: the message comes before the map's redraw (0x28EFF), so the screen still shows the ground the
             // cloud covered while it types (DOSBox-X s69: Darkstar's cloud on Bakshi's square).
-            // A cell already held (the caster's older cloud, which the new effect record replaced: handler 40 changed
-            // its cells without a redraw) keeps what the screen shows (s71).
+            // A cell already held keeps what the screen shows (s71). In PoR none is held here: handler 40 runs only at
+            // a cloud's time-out, whose round redraw follows, and 0x28B29 adds its record with the plain add 0x2BD3C, so
+            // a second cloud of the same caster leaves the first standing (s72, DOSBox-X: a cell of the older cloud
+            // under the new one shows the cloud through the message, as here).
             if (spells.Effects.Clouds.LastOrDefault() is { } cloud)
                 foreach (int i in Enumerable.Range(1, 4).Where(i => cloud.Used[i]))
                     (View.HeldGround ??= []).TryAdd(cloud.Cell(i), cloud.Shown[i]);

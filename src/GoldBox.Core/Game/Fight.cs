@@ -130,6 +130,13 @@ public sealed class Fight
     /// there stays on screen until the next copy (s71).
     /// </summary>
     public Action<EclCharacter>? AimCellRedrawn { get; set; }
+
+    /// <summary>
+    /// Display hook (no game state): the end of Aim (0x15D53) in attack mode, whatever way it ends (Target that ends the
+    /// turn, Exit, Manual's Target): row 23, the range line, is cleared (START 0x4047(0, 23, 39, 23) at 0x15FD4; s72).
+    /// A spell's aim (attack mode 0) leaves row 23 to the cast, whose end clears it.
+    /// </summary>
+    public Action<EclCharacter>? AimEnded { get; set; }
     /// <inheritdoc cref="AttackStarting"/>
     public Action<EclCharacter>? AttackPosed { get; set; }
 

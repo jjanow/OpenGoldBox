@@ -136,6 +136,8 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x11570 | W | C# cites the entry (EffectHandlers.MagicResistance) |
 | 0x11DF6 | W | read whole s52 lane B: the shared empty handler (5, 13, 19, 24, 27, 60, 63, 92, 127) |
 | 0x12504 | W | read whole s52 lane B: unit init, empty |
+| 0x1407F | W | s72: the defender's turn (0x31232 frame 0) with the icon keeping its side seen in DOSBox-X and the Client, the aim's box kept, equal (s72-lane-D.md) |
+| 0x15D53 | W | s72: read whole; its end clears row 23 in attack mode (0x15FC2–0x15FD4), ported (Fight.AimEnded), seen in DOSBox-X (s72-lane-D.md) |
 | 0x161CD | W | read whole s52 (handler 73 rake; nil target not tested by the program) |
 | 0x16281 | W | read whole s52 (handler 74 hold) |
 | 0x166CB | W | read whole s52 (DoorMap.Seal) |
@@ -190,6 +192,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x25974 | W | read whole s52: coin kinds above 0 as signed longints fixed in MoneyScreens.Take |
 | 0x25C07 | W | read whole s52; runs inside 0x62B6 under por_venue_oracle.py lootTake |
 | 0x27AA9 | W | read whole s52: member pick START 0x37E8 with DS:6DB5 (s51 decision) |
+| 0x28B29 | W | s72: read whole; the effect record goes in by the plain add 0x2BD3C (not 0x2C540: no replacement), a second cloud of the same caster seen beside the first in DOSBox-X and the Client, equal (s72-lane-D.md) |
 | 0x29558 | W | s60 lane C: read whole, messages compared under the venue oracle (cure 7) |
 | 0x2A332 | W | read whole s52: the cast message in and out of a fight |
 | 0x2BB39 | W | read whole s52 (EclPartyRules.Hits) |

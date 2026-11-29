@@ -174,6 +174,8 @@ public static class VenueScreens
     /// A stock row (0x6D04): 30 spaces, the value right-aligned in them, then the name copied over from the first
     /// character and the length set to 30, so a name of 30 characters or more hides the value (DOSBox-X s46: the
     /// cleric scroll's 29 letters and the naming routine's closing space cover it, the row shows the name alone).
+    /// Under every art: the Amiga's copy has no bound and runs a longer name on into the value's digits
+    /// (<see cref="AmigaPriceRow"/>), an original bug fixed (s72).
     /// </summary>
     public static string PriceRow(string name, byte[] item)
     {
@@ -182,6 +184,37 @@ public static class VenueScreens
         for (int i = 0; i < name.Length && i < PriceField; i++)
             row[i] = name[i];
         return new string(row);
+    }
+
+    /// <summary>
+    /// The Amiga's stock row as its program builds it (hunk 22 +0x531E, read s72), kept as the record of an original
+    /// bug: the Client shows <see cref="PriceRow"/> (DOS's row) under every art (docs/re/original-bugs.md). On the stack
+    /// the 30-space template (its NUL in cell 30) lies just below the value's digits (cell 31 on, then their NUL); the
+    /// digits are copied right-aligned into cells 30 − L..29 and the name then into cells 0..n − 1 with no bound, and the
+    /// row is the C string from cell 0. So a name of 30 characters or fewer gives DOS's row; a name of 31 (the naming
+    /// routine's closing space included) covers only the NUL and the row runs on into the whole value; a longer one
+    /// covers the value's first n − 31 digits as well and the row shows only the rest (FS-UAE s72). A name that also
+    /// covers the digits' NUL runs into stack bytes not modelled `[?]`: null.
+    /// </summary>
+    public static string? AmigaPriceRow(string name, ushort value)
+    {
+        string v = value.ToString(CultureInfo.InvariantCulture);
+        var cells = new char[PriceField + 1 + v.Length + 1];
+        for (int i = 0; i < PriceField; i++)
+            cells[i] = ' ';
+        cells[PriceField] = '\0';
+        for (int i = 0; i < v.Length; i++)
+        {
+            cells[PriceField + 1 + i] = v[i];
+            cells[PriceField - v.Length + i] = v[i];
+        }
+        cells[^1] = '\0';
+        if (name.Length >= cells.Length)
+            return null;
+        for (int i = 0; i < name.Length; i++)
+            cells[i] = name[i];
+        int end = Array.IndexOf(cells, '\0');
+        return new string(cells, 0, end);
     }
 
     private const int PriceField = 30;

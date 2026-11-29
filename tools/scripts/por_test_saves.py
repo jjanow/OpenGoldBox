@@ -26,6 +26,9 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
     loot-full    CLRMON, TREASURE 100 copper, 2 gems, 1 jewel and one random item, COMBAT (a loot with the Take: menu:
                  money and items), then TREASURE (no items), SAVE 1 -> $6E6C, COMBAT: a shop to Appraise the gems in
     shop-stock   CLRMON, TREASURE (three random items), SAVE 1 -> $6E6C, COMBAT: a shop with stock to Buy
+    shop-42, shop-51  the same with the stock of ITEM<disk>.DAX block 42 (disk 2, save A's: the one-spell scroll, a
+                 30-letter name) or 51 (disks 3 and 4 only, the Amiga's item.dax: the 32-letter sword): Buy rows of
+                 long names (s72)
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
     frame-spill  PRINTCLR of a 38-character text (its last glyph on column 38), a one-word HMENU, PRINTCLR of a short
                  text, the HMENU again: the Amiga box clear's pass-2 pixels on the frame (s70)
@@ -53,6 +56,9 @@ Options (after the slots; each names a slot written above and member N, 1-6, of 
     --item SLOT:N=FIELDS     member N carries one more item, any record: FIELDS is TYPE,W2F,W30,W31,PLUS,WEIGHT,VALUE
                              [,P0,P1,P2] (decimal; words 0x2F, 0x30, 0x31, identified, not readied), e.g. an item
                              record read with gbitem.py; the same file handling as --scroll
+    --effect SLOT:N=IDS      member N carries more effects: IDS is a comma-separated list of effect ids (IDxK: K of
+                             them), each a permanent 9-byte record (minutes 0, param 255) appended to its .SPC, e.g.
+                             --effect F:1=7,31x3 (camp Display's long list, s72); the same file handling as --scroll
     --name SLOT:N=NAME       member N's name (upper case, at most 15 letters), e.g. to match an Amiga party's name
 
 The texts written by I are this tool's own. Nothing from the game is stored in this file.
@@ -92,6 +98,10 @@ NAMED = {
     'loot-full': bytes([CLRMON, TREASURE]) + imm(100, 0, 0, 0, 0, 2, 1, 129) + bytes([COMBAT, TREASURE])
     + imm(0, 0, 0, 0, 0, 0, 0, 255) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e' + bytes([COMBAT]),
     'shop-stock': bytes([CLRMON, TREASURE]) + imm(0, 0, 0, 0, 0, 0, 0, 131) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e'
+    + bytes([COMBAT]),
+    'shop-42': bytes([CLRMON, TREASURE]) + imm(0, 0, 0, 0, 0, 0, 0, 42) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e'
+    + bytes([COMBAT]),
+    'shop-51': bytes([CLRMON, TREASURE]) + imm(0, 0, 0, 0, 0, 0, 0, 51) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e'
     + bytes([COMBAT]),
     'inputstr': bytes([PRINT]) + text('A QUESTION ABOVE THE TEXT INPUT.') + bytes([INPUTSTR]) + imm(40) + b'\x01\x00\x9f'
     + bytes([PRINT]) + text('DONE.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'),
@@ -171,6 +181,30 @@ def item_record(spec, amiga=False):
     return bytes(r)
 
 
+def effect_ids(spec):
+    """'7,31x3' -> [7, 31, 31, 31]."""
+    out = []
+    for x in spec.split(','):
+        i, _, k = x.partition('x')
+        if not 1 <= int(i) <= 127:
+            sys.exit('--effect: ids 1-127: ' + spec)
+        out += [int(i)] * int(k or 1)
+    return out
+
+
+def effect_records(spec, amiga=False):
+    """Permanent effects (docs/re/item-format.md "Effect record"): DOS 9 bytes (id, minutes word, param, remove,
+    next); the Amiga's 10 (hunk 16 +0x07FE reads 10-byte records, next at +6: id, a pad, the minutes word, param,
+    remove, next)."""
+    out = b''
+    for i in effect_ids(spec):
+        r = bytearray(10 if amiga else 9)
+        r[0] = i
+        r[4 if amiga else 3] = 255
+        out += bytes(r)
+    return out
+
+
 def own_members(game, slot):
     """Gives slot SLOT's save its own copies of save A's members (CHRDAT<SLOT><n>.*) and points its stems at them."""
     for i in range(1, 7):
@@ -194,7 +228,10 @@ def member_edits(game, edits):
     for opt, slot, n, value in edits:
         sav = game / ('CHRDAT%s%d.SAV' % (slot, n))
         rec = bytearray(sav.read_bytes())
-        if opt in ('--scroll', '--item'):
+        if opt == '--effect':
+            spc = game / ('CHRDAT%s%d.SPC' % (slot, n))
+            spc.write_bytes((spc.read_bytes() if spc.exists() else b'') + effect_records(value))
+        elif opt in ('--scroll', '--item'):
             itm = game / ('CHRDAT%s%d.ITM' % (slot, n))
             record = scroll_record(value) if opt == '--scroll' else item_record(value)
             itm.write_bytes((itm.read_bytes() if itm.exists() else b'') + record)
@@ -213,7 +250,7 @@ def main(argv):
     a = list(argv[2:])
     while a:
         x = a.pop(0)
-        if x in ('--scroll', '--item', '--name') and a:
+        if x in ('--scroll', '--item', '--name', '--effect') and a:
             slot, val = a.pop(0).split(':', 1)
             n, v = val.split('=', 1)
             if len(slot) != 1 or slot not in 'BCEFGHI' or not 1 <= int(n) <= 6:

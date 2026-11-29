@@ -29,6 +29,9 @@ Options (each applies to the save named by its letter):
                          and save L's stem N points there, so save A is untouched
     --item L:N=FIELDS    member N carries one more item, any record (por_test_saves.py's --item: TYPE,W2F,W30,W31,
                          PLUS,WEIGHT,VALUE[,P0,P1,P2]), as the 65-byte Amiga record; files as --scroll
+    --effect L:N=IDS     member N carries more effects (por_test_saves.py's --effect: ids, IDxK for K of them), as
+                         permanent 10-byte Amiga records appended to its .spc (made when it has none); files as
+                         --scroll, the item count unchanged
 
 No game data is stored in this file; the codes are por_test_saves.py's own test scripts.
 """
@@ -73,7 +76,7 @@ def xdf(adf, *args):
     subprocess.run([XDFTOOL, str(adf), *args], check=True, stdout=subprocess.DEVNULL)
 
 
-def member_scroll(adf, tmp, d, letter, n, spells, record=None):
+def member_scroll(adf, tmp, d, letter, n, spells, record=None, effects=None):
     o = STEMS + 41 * (n - 1)
     stem = bytes(d[o:o + 41]).split(b'\0')[0].decode()
     new = 'CHRDAT%s%d' % (letter, n)
@@ -84,10 +87,13 @@ def member_scroll(adf, tmp, d, letter, n, spells, record=None):
         except subprocess.CalledProcessError:
             if ext == 'sav':
                 raise
-            if ext == 'spc':
+            if ext == 'spc' and not effects:
                 continue
             f.write_bytes(b'')
-        if ext == 'sav':
+        if effects:
+            if ext == 'spc':
+                f.write_bytes(f.read_bytes() + effects)
+        elif ext == 'sav':
             rec = bytearray(f.read_bytes())
             rec[0xC9] += 1  # item count
             f.write_bytes(rec)
@@ -99,7 +105,7 @@ def member_scroll(adf, tmp, d, letter, n, spells, record=None):
             pass
         xdf(adf, 'write', str(f), 'save/%s.%s' % (new, ext))
     d[o:o + 41] = new.encode() + bytes(41 - len(new))
-    print('save', letter, 'member', n, stem, '->', new, 'item' if record else 'scroll', spells)
+    print('save', letter, 'member', n, stem, '->', new, 'effects' if effects else 'item' if record else 'scroll', spells)
 
 
 def main(argv):
@@ -111,13 +117,14 @@ def main(argv):
     a = argv[2:]
     while a:
         x = a.pop(0)
-        if x in ('--cell', '--pos', '--loc', '--scroll', '--item'):
+        if x in ('--cell', '--pos', '--loc', '--scroll', '--item', '--effect'):
             letter, val = a.pop(0).split(':', 1)
-            if x in ('--scroll', '--item'):
+            if x in ('--scroll', '--item', '--effect'):
                 n, spells = val.split('=', 1)
                 if not 1 <= int(n) <= 6:
                     sys.exit(x + ' L:N=...: member 1-6')
-                scrolls.append((letter, int(n), spells, T.item_record(spells, amiga=True) if x == '--item' else None))
+                scrolls.append((letter, int(n), spells, T.item_record(spells, amiga=True) if x == '--item' else None,
+                                T.effect_records(spells, amiga=True) if x == '--effect' else None))
             elif x == '--cell':
                 addr, v = val.split('=')
                 cells.append((letter, int(addr, 16), int(v)))
@@ -161,9 +168,9 @@ def main(argv):
                 d[POS:POS + 3] = bytes(pos[letter])
             if letter in loc:
                 d[LOC] = loc[letter]
-            for lt, n, spells, record in scrolls:
+            for lt, n, spells, record, effects in scrolls:
                 if lt == letter:
-                    member_scroll(adf, tmp, d, letter, n, spells, record)
+                    member_scroll(adf, tmp, d, letter, n, spells, record, effects)
             out = tmp / ('savgam%s.dat' % letter)
             out.write_bytes(d)
             try:

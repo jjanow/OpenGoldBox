@@ -308,4 +308,18 @@ public class CombatPanelTypingTests
         r.View.Copied();
         Assert.Null(r.View.Cursor);
     }
+
+    [Fact]
+    public void The_range_line_goes_at_the_end_of_aim()
+    {
+        // 0x15D53's end clears row 23 in attack mode (0x15FD4), before the turn's end and the round's end messages
+        // (DOSBox-X s72); MakeAttack itself does not write it (s71).
+        var r = new Rig(typing: false);
+        r.Chooser.Attach(r.Fight);
+        r.View.StatusLine = "RANGE = 1";
+        r.Chooser.AttackStarting(r.Me, r.Me);
+        Assert.Equal("RANGE = 1", r.View.StatusLine);
+        r.Fight.AimEnded!(r.Me);
+        Assert.Null(r.View.StatusLine);
+    }
 }
