@@ -48,6 +48,7 @@ public static class PromptLabels
         "RightTrigger" => "RT",
         "LeftStick" => "L3",
         "RightStick" => "R3",
+        "BigButton" => "GUIDE",
         _ => name.ToUpperInvariant(),
     };
 
@@ -71,6 +72,10 @@ public static class PromptLabels
         GameAction.PreviousMember or GameAction.NextMember => "CLICK A NAME",
         GameAction.StepUpLeft or GameAction.StepUpRight or GameAction.StepDownLeft or GameAction.StepDownRight => "CLICK A SQUARE",
         GameAction.HallJ => "CLICK THE PROMPT",
+        GameAction.CombatInfo => "CLICK THE PANEL NAME",
+        GameAction.PartyInfo => "RIGHT CLICK THE PARTY",
+        GameAction.Automap => "RIGHT CLICK VIEW",
+        GameAction.Journal => "CLICK CONTROLS",
         _ => "",
     };
 

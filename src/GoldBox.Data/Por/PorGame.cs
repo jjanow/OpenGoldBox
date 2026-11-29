@@ -17,8 +17,12 @@ namespace GoldBox.Data.Por;
 /// <param name="Camp">The session's program variables (<see cref="CampState"/>: the effect flags DS:471E the clock's
 /// effect timeout keeps, the rest time…), shared by exploration, fights and the camp; null = the game makes its own
 /// (<see cref="PorGame.Camp"/>).</param>
+/// <param name="Qol">The session's QoL save sections (<see cref="Module.QolSaveSections"/>): each Load hands them the
+/// save's sections; null = no QoL state.</param>
+/// <param name="Difficulty">Option DIFFICULTY, read at each LOADMON (<see cref="EncounterHost.Difficulty"/>); null = off.</param>
 public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRunner Combat, IAreaUi Area,
-    IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null);
+    IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null, Module.QolSaveSections? Qol = null,
+    Func<DifficultyLevel?>? Difficulty = null);
 
 /// <summary>
 /// A running PoR game in a 3D area: the VM with the encounter host and the explore loop (<see cref="AreaLoop"/>), the
@@ -36,6 +40,8 @@ public sealed class PorGame
     public EncounterHost Encounter { get; }
     public AreaHost AreaHost { get; }
     public TurboPascalRandom Rng { get; }
+    /// <summary>The session's QoL save sections (<see cref="PorPlayer.Qol"/>): a Save attaches them, a Load restores them.</summary>
+    public Module.QolSaveSections? Qol { get; }
     /// <summary>
     /// The session's program variables (<see cref="PorPlayer.Camp"/>): the effect flags DS:471E are shared by the clock
     /// of exploration (<see cref="AreaLoop.EffectTimeout"/>), the fights' end of round and the camp's rest.
@@ -56,6 +62,7 @@ public sealed class PorGame
         Art = art;
         Rng = new TurboPascalRandom(seed);
         Camp = player.Camp ?? new CampState();
+        Qol = player.Qol;
         var memory = new EclMemory(profile: content.VmProfile);
         var kit = Kit = PorFight.Kit(content);
         OutsideEffects = new EffectHandlers(Rng.Next, kit?.Names)
@@ -85,6 +92,7 @@ public sealed class PorGame
         Encounter = new EncounterHost(memory, AreaHost, player.Encounter, player.Combat, new PorEncounterData(content))
         {
             CurrentBlock = () => Vm.CurrentScript,
+            Difficulty = player.Difficulty,
         };
         // DS:49FF: the after-combat step sets it on the VM when the party is destroyed; the area loop clears it.
         Encounter.Vm = Vm;
@@ -215,6 +223,7 @@ public sealed class PorGame
         var sg = Module.Por.PorEngineSave.ToSaveGame(save);
         var g = new PorGame(content, art, player, seed);
         g.Vm.Diagnostics.AddRange(notes);
+        player.Qol?.Restore(save);
         if (g.ReadLoadedParty(save, originalFile) is { } party)
             g.Memory.Party = party;
         sg.ApplyTo(g.Memory);
@@ -314,6 +323,7 @@ public sealed class PorGame
         var notes = Module.Por.PorEngineSave.Check(doc, Content.VmProfile, Module.Por.PorEngineSave.Identity(Content));
         var sg = Module.Por.PorEngineSave.ToSaveGame(doc);
         Vm.Diagnostics.AddRange(notes);
+        Qol?.Restore(doc);
         if (problem is not null)
             Vm.Diagnostics.Add(problem);
         var members = ReadLoadedParty(doc)?.Members ?? [];
@@ -398,6 +408,7 @@ public sealed class PorGame
     {
         int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
         var g = new PorGame(content, art, player, seed);
+        player.Qol?.Reset(); // no save: the QoL sections start empty
         g.Memory.Disk = (byte)disk;
         g.Memory.Position.X = (byte)x;
         g.Memory.Position.Y = (byte)y;
@@ -424,6 +435,7 @@ public sealed class PorGame
     public static PorGame NewGame(IPorContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed)
     {
         var g = new PorGame(content, art, player, seed);
+        player.Qol?.Reset(); // no save: the QoL sections start empty
         NewGameState(content, g.Memory, party);
         return g;
     }

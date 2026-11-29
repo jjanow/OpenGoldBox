@@ -1,0 +1,114 @@
+using GoldBox.Characters;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>The character editor (<see cref="CharacterEditor"/>, <c>goldbox-chars edit</c>; docs/character-format.md §10).</summary>
+public class CharacterEditorTests
+{
+    private static readonly PorCharacterCodec Por = new();
+
+    private static CharacterDocument Hero()
+    {
+        var r = PorCharacterCodec.Template();
+        r[0] = 4;
+        "ALDO"u8.CopyTo(r.AsSpan(1));
+        r[0x2F] = 2;
+        r[0x98] = 3;
+        r[0x2E] = 7;
+        r[0x10] = 16;
+        r[0x32] = r[0x11B] = 20;
+        r[0xC7] = 2;
+        var item = new byte[63];
+        item[0x2E] = 9;
+        item[0x39] = 5;
+        item[0x35] = 4;
+        var effect = new byte[9];
+        effect[0] = 12;
+        return Por.Decode(new NativeCharacter(r, [item, (byte[])item.Clone()], [effect]));
+    }
+
+    [Fact]
+    public void Edits_change_only_their_fields_within_the_records_ranges_and_mark_the_character()
+    {
+        var c = Hero();
+        var (e, changes) = CharacterEditor.Apply(c, ["str=18", "strExc=100", "level.fighter=7", "hp=25", "hpMax=25", "xp=60000",
+            "spell+=3", "item.1.plus=2", "item.2.identified=yes", "item-=1", "effect.1.minutes=30", "money.gold=500"]);
+        Assert.True(e.Edited);
+        Assert.False(c.Edited);
+        Assert.Equal(18, e.Abilities.Str);
+        Assert.Equal(100, e.Abilities.StrExc);
+        Assert.Equal(7, e.Classes.Single(x => x.Class == "fighter").Level);
+        Assert.Contains(3, e.Spells!.Known);
+        Assert.Single(e.Items);
+        Assert.Equal(0, e.Items[0].HiddenMask);                     // the second item, now first, identified
+        Assert.Equal(0, e.Items[0].Plus);                           // item 1 (plus 2) was then removed
+        Assert.Equal(30, e.Effects[0].Minutes);
+        Assert.Equal(500, e.Money["gold"]);
+        Assert.Equal(12, changes.Count);
+
+        // The record written back: only the edited bytes change.
+        var before = Por.Encode(c);
+        var after = Por.Encode(e);
+        Assert.Equal(18, after.Record[0x10]);
+        Assert.Equal(7, after.Record[0x98]);
+        Assert.Equal(before.Record[0x11], after.Record[0x11]);
+        Assert.Single(after.Items);
+
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["str=26"]));
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["level.cleric=2"]));   // no such class
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["hp=256"]));
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["item-=3"]));
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["nonsense=1"]));
+        var (same, none) = CharacterEditor.Apply(c, ["str=16"]);
+        Assert.Empty(none);
+        Assert.False(same.Edited);
+
+        // The rules check warns about an edited character (RulesCheck "edited").
+        Assert.True(e.Edited);
+    }
+
+    [Fact]
+    public void The_tool_previews_then_stores_an_edit_with_its_history()
+    {
+        var dir = CharacterManagerTests.TempDir();
+        var lib = new CharacterLibrary(dir);
+        var c = lib.Put(Hero(), "import");
+        var o = new StringWriter();
+        Assert.Equal(0, new CharacterCli(o, o).Run(["--library", dir, "edit", "ALDO", "str=17", "spells=all"]));
+        Assert.Contains("preview only", o.ToString());
+        Assert.False(lib.Get(c.Id)!.Edited);
+        o = new StringWriter();
+        Assert.Equal(0, new CharacterCli(o, o).Run(["--library", dir, "edit", "ALDO", "str=17", "spells=all", "--apply"]));
+        var stored = lib.Get(c.Id)!;
+        Assert.True(stored.Edited);
+        Assert.Equal(17, stored.Abilities.Str);
+        Assert.Equal(PorCharacterCodec.SpellCount, stored.Spells!.Known.Count);
+        Assert.Equal("edit", stored.History[^1].Event);
+        Assert.Contains("str: 16 -> 17", stored.History[^1].Note);
+        o = new StringWriter();
+        Assert.Equal(1, new CharacterCli(o, o).Run(["--library", dir, "edit", "ALDO", "con=99", "--apply"]));
+        Assert.Contains("1..25", o.ToString());
+    }
+
+    [Fact]
+    public void A_curse_edit_sets_both_ability_sets_and_only_those_bytes()
+    {
+        var codec = new CotabCharacterCodec();
+        var r = CotabCharacterCodec.Template();
+        r[0] = 4;
+        "CARA"u8.CopyTo(r.AsSpan(1));
+        r[0x10] = r[0x11] = 14;
+        var c = codec.Decode(new NativeCharacter(r, [], []));
+        var (e, _) = CharacterEditor.Apply(c, ["str=17"]);
+        Assert.Equal(17, e.Abilities.Str);
+        Assert.Equal(17, e.Abilities.Original!.Str);
+        var before = codec.Encode(c).Record;
+        var after = codec.Encode(e).Record;
+        var changed = Enumerable.Range(0, before.Length).Where(i => before[i] != after[i]).ToList();
+        Assert.Equal([0x10, 0x11], changed);
+        Assert.Equal(17, after[0x10]);
+        Assert.Equal(17, after[0x11]);
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["spell+=101"]));
+        Assert.Equal(100, CharacterEditor.LimitsOf(e).SpellCount);
+    }
+}

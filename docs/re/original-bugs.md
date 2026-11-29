@@ -17,6 +17,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Long text hang | The text routine loops forever on a string of 255 or more characters. | The text is drawn. | START 0x77F8 (s48) | `ecl-format.md` |
 | Items page endless loop | With a stale item count (an empty list, a count above 0) the Items page loops forever. | The page is left. | 0x21FB1 (s51) | `camp.md` |
 | Sound suspend hang | Turning sound back on (Ctrl-S) while a sound is inside its auto-stop bracket leaves the timer interrupt chained to itself: the game freezes at the next tick. | No hang. | START 0x8C5B (s64, s65) | `s64-lane-S.md` 3.2 |
+| Curse FIX's divide error | (Curse, ported as the camp's FIX option.) The rest time is divided by the cure capacity over the missing HP taken as a byte; when that quotient is 256, 512… the byte is 0 and the program stops with a divide-by-zero error. | The rest time is left undivided. | tpov_009d:2242 (s75) | `cotab-fix.md` |
 | Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
 
 ## Numbers that wrap or go wrong
@@ -25,6 +26,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 |---|---|---|---|---|
 | Take's maximum | The most coins you can take is cut to the low 16 bits of the pool, and taking can wrap the coin and weight words past 65535. | The maximum is the smaller of the pool, the room left in the coin word and the room left in the weight word. | (s48, s50) | `shop-format.md` |
 | Money Trade's weight | Trading coins to another member adds the coins' weight back to the giver. | The giver's weight goes down. | 0x250D5 (s42) | `camp.md` |
+| Hall's empty Learn list | When a magic-user level rises in the training hall and no spell is left to learn, the hall sets the maximum hit points to 1 before adding the level's gain. | Nothing is written; the maximum keeps its value plus the gain. | GAME.OVR 0x1C823 onwards (phase 6) | `training.md` |
 | Raise dead's maximum HP | The Constitution adjustment uses the wrong division and a Constitution-14 slip, so the new maximum HP is off. | Maximum HP loses the hall's Constitution bonus for the old Constitution minus that for the new, per level. | 0x4A87 (s61) | `shop-format.md` |
 | Constitution bonus out of range | Effect handlers 90 / 97 with Constitution below 4 or above 20 add whatever is left on the stack. | Below 4 adds 0, above 20 adds +5. | (s50) | `spells-effects.md` |
 | The clock's minute slip | The time of day keeps only the low 16 bits of minutes × 6000, so the clock jumps back about 10 minutes at minutes 11, 22, 33, 44 and 55 of each hour. A wait across such a moment runs about 10 minutes longer unless a key ends it; the end game reads no key, so a few end games in a hundred freeze on one frame for about 11 minutes. Sounds across it stop a tick early. | Waits and sounds last their set time whatever the time of day. | START 0x7CCF, 0x8AE0 (s64, s65) | `s64-lane-T.md`, `s64-lane-S.md` 3.1 |
@@ -84,7 +86,20 @@ that game. Addresses are offsets in the CotAB DOS v1.3 program (GAME.OVR overlay
 |---|---|---|---|---|
 | Imported Strength | The import compares the permanent Strength with the race's limit on exceptional Strength (a percentage) and, when it is lower, stores that limit as the Strength: a male human's permanent Strength becomes 100, a male dwarf's 99, a female human's 50 (halflings, with no exceptional Strength, are spared). The screens show the unchanged current Strength, so it lies hidden. | The store is skipped: Strength stays as clamped to the race's limits, the exceptional percentage as in the PoR character. | tpov_00a1:193D (s74) | `cotab-por-import.md` |
 | Thief skills +7 | The thief-skill routine adds a local value it never sets. On the import and on every load that slot still holds the saving-throw routine's last loop counter, 7, so every thief skill not floored to 0 comes out 7 points high. | The value is 0: thief skills are the table sums (base, race, Dexterity). The DOS game adds the 7 again whenever it loads a character, so a character exported to the DOS game shows the higher numbers there. | tpov_00fe:0aea (s74) | `cotab-por-import.md` |
+| Curse FIX's capacity | (Curse, ported as the camp's FIX option.) The FIX rest time is shortened when the party misses less HP than its clerics could cure, but the cure capacity starts from a stack word the program never sets: in DOS it holds 14 (the count of the copy just before), so FIX rests shorter than meant (DOSBox-X: 10 HP missing, one cleric with 5 first-level slots: 1:20 instead of 2:40). | The capacity starts at 0. | tpov_009d:20ed (s75) | `cotab-fix.md` |
+| Curse FIX's stale slot times | A member who cannot cast (not okay) after a cleric re-uses that cleric's slot times, so the cleric's capacity is counted twice and the rest gets shorter. | A member who cannot cast counts nothing. | tpov_009d:20ed (s75) | `cotab-fix.md` |
 | Racial abilities of a saved-game member | The import looks for PoR's effect file under the character's name (`NAME.SPC`, the roster file's name). A member of a PoR saved game has its effects in `CHRDATxn.SPC`, which is never read, so it arrives without its racial abilities (dwarf and gnome attack and save bonuses, elf resistance…). | The racial effects are taken from the character itself, wherever it came from (the same records the roster file would give). | tpov_00a1:22a0 (s74) | `cotab-por-import.md` |
 
 Tests: `CotabCharacterTests.TransferFixesTheBugs` (the three fixes), `PorImportMatchesTheProgram` (all kept: the
 program's own bytes).
+
+## Secret of the Silver Blades (difficulty option)
+
+The DIFFICULTY option (`qol-plan.md` lane G) ports SotSB's level onto PoR's fights. Addresses are offsets in the
+SotSB DOS v1.3 program (GAME.OVR overlay units, `sotsb-difficulty.md`).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Scaled HP past 255 | LOADMON scales a hostile monster's maximum and current HP by (level + 2) / 4 and keeps only the low byte of the result. At ADEPT a monster of 205 HP or more, at CHAMPION one of 171 or more, comes out with far fewer HP (CHAMPION: 200 gives 44, 171 gives 0 and then 1). No shipped SotSB monster has more than 135 HP, no PoR monster more than 110, so it never shows in either game. | The result stops at 255. | tpov_0050:04b9, :04e1 (s75) | `sotsb-difficulty.md` |
+
+Test: `DifficultyTests.Scaling_matches_SotSB_LOADMON_with_the_wrap_fixed` (the program's own wrap checked, the port's cap).

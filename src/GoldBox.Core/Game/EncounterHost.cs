@@ -142,11 +142,20 @@ public sealed class EncounterHost : IEclHost
 
     public void ClearMonsters() => State.Clear();
 
+    /// <summary>
+    /// Option DIFFICULTY (docs/qol-plan.md lane G, from SotSB's Alter > Level): read at each LOADMON; null, or a null
+    /// result, = PoR's own fights (no level). A level scales a hostile monster's HP before its copies are made
+    /// (<see cref="DifficultyRules.ScaleMonster"/>).
+    /// </summary>
+    public Func<DifficultyLevel?>? Difficulty { get; set; }
+
     public void LoadMonster(ushort monster, ushort count, ushort picture)
     {
         if (State.MonsterCount >= EncounterState.MaxMonsters)
             return;
         var first = LoadMonsterRecord((byte)monster);
+        if (Difficulty?.Invoke() is { } level)
+            DifficultyRules.ScaleMonster(first, level, DifficultyRecord.Por);
         int n = (byte)count == 0 ? 1 : (byte)count;
         Ui.LoadCombatIcon((byte)picture, State.IconSlot);
         Append(first);

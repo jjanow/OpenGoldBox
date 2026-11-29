@@ -50,8 +50,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// </summary>
     public bool Overlay { get; init; }
 
-    /// <summary>The on/off settings the controls screen shows (<see cref="SettingToggle"/>).</summary>
-    public IReadOnlyList<SettingToggle>? Toggles { get; init; }
+    /// <summary>The phase 6 QoL options, by group (the controls screen's OPTIONS row); null or empty: no such row.</summary>
+    public IReadOnlyList<OptionGroup>? OptionGroups { get; init; }
     public Audio.SoundSetting? Sound { get; init; }
 
     /// <summary>The requests the overlay answers: the creation and roster pages, and the questions asked over them.</summary>
@@ -75,7 +75,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     {
         if (input.Pressed(GameAction.Controls))
         {
-            host.Push(new ControlsScreen(font, host, art, StartWord, Toggles, Sound) { Characters = Characters });
+            host.Push(new ControlsScreen(font, host, art, StartWord, Sound)
+            {
+                Characters = Characters,
+                Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(font, host, groups) : null,
+            });
             return;
         }
         if (HandOver())
@@ -358,6 +362,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     {
         int n = cp.Page.Rows.Count, w = cp.Entries.Count;
         bool keys = input.LastDevice == InputDevice.Keyboard;
+        // Ours (option ITEM DETAILS, docs/party-tools.md): L or the pad's X opens the selected item's details page.
+        if (cp.ItemsPage && PartyQol.ItemDetails && n > 0 && input.NewInput is (InputDevice.Keyboard, "L") or (InputDevice.Gamepad, "X"))
+            return new Reply(new ListAnswer(PartyQol.DetailsAction, _selected));
         byte? digit = ListWindowRoutine.DigitRowKey(input);   // the digits' row 7 / 1 as the keypad's (s60)
         if (n > 0 && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.PreviousMember) || (keys && input.Pressed(GameAction.StepUpLeft)) || digit == ListWindowRoutine.HomeCode))
             _selected = (_selected + n - 1) % n;
@@ -634,7 +641,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             {
                 if (click.Right)
                     return GameAction.Cancel;
-                if (row == MenuRow && WordAt(cp.Entries, col, WordsStart(cp.Prompt)) is { } pw)
+                if (cp.ItemsPage && PartyQol.ItemDetails && row == 3 && col >= PartyQol.DetailsColumn && cp.Page.Rows.Count > 0)
+                    Give(new ListAnswer(PartyQol.DetailsAction, _selected)); // ours: the DETAILS mark
+                else if (row == MenuRow && WordAt(cp.Entries, col, WordsStart(cp.Prompt)) is { } pw)
                 {
                     flow.Highlight.Chosen(pw);
                     Give(new ListAnswer(pw, _selected));

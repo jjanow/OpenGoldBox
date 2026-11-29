@@ -210,6 +210,7 @@ public static class CharacterView
         while (t.Current is { } c)
         {
             t.Recalculate(c); // START 0x1758 before each draw (the program: after each command, 0x224AF; DOSBox s11)
+            PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS
             // Use needs DS:49F3 at 2–4 (or a fight; 0x21F32): never at the party menu or in the training hall (0).
             var actions = new List<string> { "READY" };
             if (venue != Venue.PartyMenu)
@@ -291,8 +292,15 @@ public static class CharacterView
         t.ItemsFrameDrawn(); // hunk 10 +0x5660 enters with its redraw flag set
         while (t.Current is { } c && c.Items.Count > 0)
         {
+            PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS (off: the pack's own order)
             var entries = FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
             var a = itemsPage(c, entries, row, t.ItemName);
+            if (a.Action == PartyQol.DetailsAction && a.Row >= 0 && a.Row < c.Items.Count)
+            {
+                row = a.Row;
+                PartyQol.ShowDetails(t, c, c.Items[a.Row]); // ours, option ITEM DETAILS
+                continue;
+            }
             if (a.Action < 0 || a.Action >= entries.Count || entries[a.Action] == ItemsEntry.Exit)
                 return;
             row = a.Row;

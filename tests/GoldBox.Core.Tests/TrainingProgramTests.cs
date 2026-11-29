@@ -52,7 +52,9 @@ public class TrainingProgramTests
         int n = 0, trained = 0, halts = 0, empty = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
-            var c = new EclCharacter(Convert.FromHexString(k.GetProperty("before").GetString()!));
+            var before = Convert.FromHexString(k.GetProperty("before").GetString()!);
+            var c = new EclCharacter(before);
+            bool emptyList = false;
             ushort mask = (ushort)k.GetProperty("mask").GetInt32();
             bool cheat = k.GetProperty("cheat").GetInt32() != 0;
             var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
@@ -76,7 +78,10 @@ public class TrainingProgramTests
                     });
                     trained++;
                     if (lists.Count > 0 && lists[^1].Count == 0)
+                    {
                         empty++;
+                        emptyList = true;
+                    }
                 }
                 catch (ProgramHaltException)
                 {
@@ -89,6 +94,10 @@ public class TrainingProgramTests
             if (!halted && rng.Seed != k.GetProperty("seedAfter").GetUInt32())
                 fails.Add($"case {n}: RandSeed {rng.Seed:X8} vs {k.GetProperty("seedAfter").GetUInt32():X8}");
             var after = Convert.FromHexString(k.GetProperty("after").GetString()!);
+            // The program's empty-Learn-list write (max HP := 1 before the gain) is an original bug the engine fixes:
+            // the maximum keeps its old value plus the gain (current HP comes out the same either way).
+            if (emptyList)
+                after[0x32] = (byte)(before[0x32] + after[0x32] - 1);
             for (int i = 0; i < after.Length; i++)
                 if (c.Record[i] != after[i])
                     fails.Add($"case {n} +{i:X2}: {c.Record[i]:X2} vs {after[i]:X2}");

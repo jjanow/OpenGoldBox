@@ -7,7 +7,7 @@ namespace GoldBox.Client;
 /// each flips it); the change applies at once. <see cref="Help"/>, when given, is shown under the rows while the row
 /// is selected.
 /// </summary>
-public sealed class SettingToggle
+public sealed partial class SettingToggle
 {
     private readonly string[] _words;
     private readonly Func<int> _get;

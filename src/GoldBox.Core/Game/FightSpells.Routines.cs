@@ -590,7 +590,39 @@ public sealed partial class FightSpells
 
     private void Restoration(int spell)
     {
-        if (First is not { } t || t[0x74] == 0)
+        if (First is { } t)
+            RestoreLevel(t, spell);
+    }
+
+    /// <summary>
+    /// The class Restoration (0x29C5B) raises on <paramref name="t"/>: the lowest-threshold class with a level above 0,
+    /// not above 13, a next threshold above 0 and no race limit stopping it (null: none, the program's residue path).
+    /// </summary>
+    public int? RestorationClass(EclCharacter t)
+    {
+        int best = 0x0D, cls = -1, min = 0x989680;
+        for (int k = 0; k < 8; k++)
+        {
+            int lvl = (sbyte)t[EffectHandlers.ClassLevels + k];
+            if (lvl <= 0 || lvl > best)
+                continue;
+            int thr = Effects.Experience(k, lvl + 1);
+            if (thr <= 0 || thr >= min)
+                continue;
+            if (Effects.RaceLevelLimit is { } lim && lim(t, k))
+                continue;
+            best = lvl;
+            cls = k;
+            min = thr;
+        }
+        return cls < 0 ? null : cls;
+    }
+
+    /// <summary>Restoration (0x29C5B) on <paramref name="t"/> as the spell does it on its first target (see above);
+    /// nothing when no level is drained.</summary>
+    public void RestoreLevel(EclCharacter t, int spell = 56)
+    {
+        if (t[0x74] == 0)
             return;
         byte g = (byte)(t[0x75] / t[0x74]);
         t[EffectHandlers.HpMax] += g;

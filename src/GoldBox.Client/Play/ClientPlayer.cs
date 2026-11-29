@@ -14,7 +14,7 @@ namespace GoldBox.Client.Play;
 /// to the UI thread through <see cref="ScriptRunner.Ask"/>; text and pictures change state the UI draws while the
 /// logic is parked.
 /// </summary>
-public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : IEclHost, IEncounterUi, ICombatRunner, IAreaUi
+public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : IEclHost, IEncounterUi, ICombatRunner, IAreaUi
 {
     /// <summary>
     /// The program's text window (PRINT / PRINTCLR box, cursor, paging). It types its text while DS:4A00 is set
@@ -364,8 +364,16 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
         if (clearFirst)
             Text.Home();
         Text.Print(text, clearFirst);
+        Journal.Printed(text, clearFirst);
     }
-    public void PrintReturn() => Text.NewLine();
+    public void PrintReturn()
+    {
+        Text.NewLine();
+        Journal.NewLine();
+    }
+
+    /// <summary>QoL JOURNAL: the entries the script texts name (<see cref="JournalLog"/>; records only while the option is on).</summary>
+    public JournalLog Journal { get; } = new();
 
     /// <summary>
     /// CLEARBOX (0x385A): blanks the picture window, cells (1, 1)–(15, 15) (START 0x7E63, 0x386D), not the text box,
@@ -774,7 +782,7 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             Camp = new CampContext
             {
                 Trade = camp.Trade, State = camp.State, Spells = camp.Spells, Rest = camp.Rest, Memory = camp.Memory,
-                Cast = camp.Cast, Resources = camp.Resources, Save = l => SaveGame(l, 0), Quit = camp.Quit,
+                Cast = camp.Cast, Resources = camp.Resources, Save = l => SaveGame(l, 0), Saves = camp.Saves, Quit = camp.Quit,
                 EditIcon = camp.EditIcon,
             },
             State = hall,
@@ -1089,6 +1097,7 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     /// </summary>
     public void Fight(EncounterState state, GoldBox.Core.Game.Fight fight)
     {
+        FightStarting?.Invoke(); // QoL AUTOSAVE (off by default): the save taken at the last command prompt
         OtherLayout();
         PartyMenuUnder = false; // the combat screen replaces a party menu page
         _freedPicture = ViewPicture; // 0xE40D: the fight start frees the frame table
@@ -1501,6 +1510,15 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
     /// a set of the Client's own only while no game is built.
     /// </summary>
     public CampState CampState => Game()?.Camp ?? _noGameCamp;
+
+    /// <summary>
+    /// The session's QoL save sections (phase 6, <see cref="GoldBox.Data.Module.QolSaveSections"/>): each QoL feature
+    /// registers its section here; every game Save attaches them, every Load hands them back.
+    /// </summary>
+    public GoldBox.Data.Module.QolSaveSections Qol { get; } = new();
+
+    /// <summary>The camp-care options (phase 6 lane A, <see cref="CampCareOptions"/>); all off by default.</summary>
+    public CampCareOptions CampCare { get; set; } = new();
     private readonly CampState _noGameCamp = new();
 
     /// <summary>
@@ -1719,12 +1737,15 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             Cast = Resources.Spells is null ? null : new CampCast(new FightSpells(table, effects, random) { Globals = mem.SpellGlobals }, t.Party),
             Resources = Resources,
             Save = SaveGame,
+            Saves = Saves,
             Quit = Quit,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
             EditIcon = IconEditor is { } edit ? c => { edit(c); game?.Loop.IconEditorDone(); } : null,
             Effects = effects,
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
+            Care = CampCare,
+            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)),
         };
     }
 
@@ -1749,13 +1770,14 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
         mem.MenuAnimates = mem.Read(GoldBox.Core.Explore.AreaLoop.MenuAnimateCell) != 0; // the cells written (0x1FE70)
         try
         {
-            var bytes = GoldBox.Data.Por.PorSaveGame.Build(mem, party.Members.Count, letter, interfaceState);
+            var bytes = GoldBox.Data.Por.PorSaveGame.Build(mem, party.Members.Count, SaveBook.BuildLetter(letter), interfaceState);
             var content = Game()!.Content;
-            var save = GoldBox.Data.Module.Por.PorEngineSave.FromOriginal(bytes, party,
-                GoldBox.Data.Module.Por.PorEngineSave.Identity(content), content.LoadBlock, content.VmProfile);
-            Directory.CreateDirectory(SaveFolder);
-            var path = Path.Combine(SaveFolder, GoldBox.Data.Module.Por.PorEngineSave.FileName(letter));
-            GoldBox.Data.Module.Por.PorEngineSave.Write(path, save);
+            var save = SaveBook.Finish(GoldBox.Data.Module.Por.PorEngineSave.FromOriginal(bytes, party,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(content), content.LoadBlock, content.VmProfile), letter);
+            BeginSave(letter, interfaceState == 0 ? "hall" : "camp");
+            if (Game()!.Qol is { } qol)
+                save = qol.Attach(save);
+            var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} to {path}");
             GameSaved?.Invoke(party);
             return null;
@@ -1781,11 +1803,13 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
         AmigaView.SaveNames(party.Members); // as the camp's Save (hunk 16 +0x199E)
         try
         {
-            var save = loaded is not null ? loaded.SaveAtPartyMenu(party, letter)
-                : GoldBox.Data.Por.PorGame.UnstartedSave(content, party, letter);
-            Directory.CreateDirectory(SaveFolder);
-            var path = Path.Combine(SaveFolder, GoldBox.Data.Module.Por.PorEngineSave.FileName(letter));
-            GoldBox.Data.Module.Por.PorEngineSave.Write(path, save);
+            char build = SaveBook.BuildLetter(letter);
+            var save = SaveBook.Finish(loaded is not null ? loaded.SaveAtPartyMenu(party, build)
+                : GoldBox.Data.Por.PorGame.UnstartedSave(content, party, build), letter);
+            BeginSave(letter, "menu");
+            if (Qol is { } qol)
+                save = qol.Attach(save);
+            var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} (party menu) to {path}");
             GameSaved?.Invoke(party);
             return null;

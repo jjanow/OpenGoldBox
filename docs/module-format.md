@@ -632,6 +632,11 @@ module; `a.json` … `j.json` in the Client's save folder).
   game then runs without a party, as before.
 - `por`: the rest of `SAVGAMx.DAT`. The disk byte is kept apart from cell $6E12. The name slots are kept raw because
   they hold leftover memory after each stem and in the unused slots.
+- `qol` (phase 6): the QoL features' own state, one section per feature by name (`automap`, `spellSets`, `raceHack` (party-tools.md §5), …), each an
+  object the feature defines and documents in its own spec. The Client's `QolSaveSections` attaches every registered
+  section at a Save and hands each back at a Load (null when absent: older saves and converted originals). Sections no
+  feature of this build knows are kept. Exporting to the original files drops `qol`; nothing in it changes play with
+  the options off.
 - `clock` is a read-only view of $49C6–$49CC. The memory region is what a load uses (raw is authoritative, §11).
 - `module.contentHash` (`ModuleContentHash`): SHA-256 over `scripts/`, `maps/`, `areas/`, `events/`, `records/` and
   `rules/` of each module in the chain. Each file goes in as its lower-case relative path and its bytes, sorted. Art,

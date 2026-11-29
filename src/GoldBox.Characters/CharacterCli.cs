@@ -29,6 +29,13 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
           transfer KEY --to TARGET [--game DIR] [--apply]
                                                   the target's transfer rules (built in: cotab-dos, which needs the
                                                   player's Curse folder; or a transfer.json): preview, or store
+          edit KEY FIELD=VALUE… [--apply]         the editor (any field the record holds, not bound by the rules;
+                                                  the character is marked edited): str int wis dex con cha strExc
+                                                  age xp hp hpMax hpRolled status level.CLASS money.KIND
+                                                  spell+=ID spell-=ID spells=all|none memorized=none drain=none
+                                                  item-=N item.N.plus|saveBonus|count|value|weight|readied|
+                                                  identified|cursed effect-=N effect.N.minutes|param effects=none;
+                                                  preview, or store with --apply
           history KEY | delete KEY | undo KEY
           party-save NAME KEY…                    a shareable party file in the library's parties/
           party-import FILE
@@ -67,6 +74,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 "to-roster" when a.Count is 2 or 3 => ToRoster(library, a[1], a.Count == 3 ? a[2] : CharacterPaths.PorPartyRoster),
                 "check" when a.Count == 4 => Check(library, a[1], a[2], a[3]),
                 "transfer" when a.Count >= 4 && a[2] == "--to" => Transfer(library, a[1], a[3], Opt(a, "--game"), a.Contains("--apply")),
+                "edit" when a.Count >= 3 => Edit(library, a[1], [.. a.Skip(2).Where(x => x != "--apply")], a.Contains("--apply")),
                 "history" when a.Count == 2 => History(library, a[1]),
                 "delete" when a.Count == 2 => Delete(library, a[1]),
                 "undo" when a.Count == 2 => Undo(library, a[1]),
@@ -221,6 +229,27 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         }
         lib.Put(result.Character, "transfer", target, $"{result.Changes.Count} changes");
         output.WriteLine($"{c.Name} transferred to {target}");
+        return 0;
+    }
+
+    private int Edit(CharacterLibrary lib, string key, List<string> edits, bool apply)
+    {
+        var c = One(lib, key);
+        var (edited, changes) = CharacterEditor.Apply(c, edits);
+        foreach (var ch in changes)
+            output.WriteLine(ch);
+        if (!apply)
+        {
+            output.WriteLine($"preview only: {changes.Count} changes (--apply stores them)");
+            return 0;
+        }
+        if (changes.Count == 0)
+        {
+            output.WriteLine("nothing changes");
+            return 0;
+        }
+        lib.Put(edited, "edit", c.Native?.Format, string.Join("; ", changes));
+        output.WriteLine($"{c.Name} edited ({changes.Count} changes; marked edited)");
         return 0;
     }
 

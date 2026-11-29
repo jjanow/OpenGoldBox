@@ -7,8 +7,8 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The controls screen's on/off settings: AFTER DEFEAT (<see cref="ClientSettings.AfterDefeatMenu"/>, off = QUIT as the
-/// original) flips with keys, pad and mouse, is saved on each change, and leaves the rows under it reachable.
+/// The general on/off settings (the OPTIONS page's GENERAL group): AFTER DEFEAT (<see cref="ClientSettings.AfterDefeatMenu"/>,
+/// off = QUIT as the original) flips with keys, pad and mouse, is saved on each change, and leaves the rows under it reachable.
 /// </summary>
 public class SettingToggleTests
 {
@@ -51,48 +51,58 @@ public class SettingToggleTests
     }
 
     [Fact]
-    public void The_controls_screen_flips_after_defeat_with_keys_pad_and_mouse()
+    public void The_options_page_flips_after_defeat_with_keys_pad_and_mouse()
     {
         var settings = new ClientSettings();
         int saves = 0;
         var toggle = SettingToggle.AfterDefeat(settings, () => saves++);
-        var art = new ClientArt(null, null, new ScreenPalette(), PorArtChoice.Best);
         var host = new Host();
-        var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host, art, toggles: [toggle]);
+        var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), host,
+            [new OptionGroup("GENERAL", [toggle, SettingToggle.RosterDeletes(settings, () => { })])]);
         var input = new ActionInput(InputBindings.Defaults());
 
-        // Up from the first action wraps to QUIT, then BACK, RESET, AFTER DEFEAT.
-        for (int i = 0; i < 4; i++)
-            Press(screen, input, GameAction.MenuUp);
+        // The page opens on the group's first row, AFTER DEFEAT; up wraps to ROSTER ON SAVE and back.
+        Press(screen, input, GameAction.MenuUp);
+        Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.Confirm);                // keyboard Enter / pad A
         Assert.True(settings.AfterDefeatMenu);
         Press(screen, input, GameAction.MenuRight);              // arrow / d-pad
         Assert.False(settings.AfterDefeatMenu);
         Press(screen, input, GameAction.MenuLeft);
         Assert.True(settings.AfterDefeatMenu);
-        Assert.Equal(PorArtChoice.Best, art.Choice);             // the art row above is untouched
-        // The rows: ART 17, AFTER DEFEAT 18, RESET 19, BACK 20, QUIT 21. The mouse flips it back.
-        Click(screen, input, 18);
+        Assert.False(settings.RosterDeletes);                    // the row under it is untouched
+        // The rows: GENERAL 3, AFTER DEFEAT 4, ROSTER ON SAVE 5. The mouse flips it back.
+        Click(screen, input, 4);
         Assert.False(settings.AfterDefeatMenu);
         Assert.Equal(4, saves);
-        Click(screen, input, 17);
-        Assert.Equal(PorArtChoice.Amiga, art.Choice);
+        Click(screen, input, 5);
+        Assert.True(settings.RosterDeletes);
         Assert.False(settings.AfterDefeatMenu);
         Assert.Equal(0, host.Pops);
+        Press(screen, input, GameAction.Cancel);                 // back
+        Assert.Equal(1, host.Pops);
+    }
+
+    /// <summary>The controls screen has no toggle rows (they are on the OPTIONS page's GENERAL group): with the art
+    /// row, ART 18, RESET 19, BACK 20, QUIT 21.</summary>
+    [Fact]
+    public void The_controls_screen_keeps_its_rows_without_toggles()
+    {
+        var art = new ClientArt(null, null, new ScreenPalette(), PorArtChoice.Best);
+        var host = new Host();
+        var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host, art);
+        var input = new ActionInput(InputBindings.Defaults());
+        // Up from the first action wraps to QUIT, then BACK, RESET, ART.
+        for (int i = 0; i < 4; i++)
+            Press(screen, input, GameAction.MenuUp);
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(PorArtChoice.Amiga, art.Choice);
+        Click(screen, input, 18);
+        Assert.Equal(PorArtChoice.Dos, art.Choice);
         Click(screen, input, 20);                                // BACK
         Assert.Equal(1, host.Pops);
         Click(screen, input, 21);                                // QUIT
         Assert.Equal(1, host.Quits);
-    }
-
-    [Fact]
-    public void Without_toggles_the_rows_stay_where_they_were()
-    {
-        var host = new Host();
-        var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host);
-        var input = new ActionInput(InputBindings.Defaults());
-        Click(screen, input, 20);                                // BACK (rows 19–21 without art and toggles)
-        Assert.Equal(1, host.Pops);
     }
 
     /// <summary>The two Amiga QoL options of s48: off by default (the original), saved, and on the command line.</summary>

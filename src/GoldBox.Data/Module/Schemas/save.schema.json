@@ -257,6 +257,12 @@
       "required": [
         "container"
       ]
+    },
+    "qol": {
+      "type": [
+        "object",
+        "null"
+      ]
     }
   },
   "required": [

@@ -157,8 +157,25 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     public Func<IScreen?>? PartyMenu { get; init; }
 
-    /// <summary>The on/off settings the controls screen shows (<see cref="SettingToggle"/>).</summary>
-    public IReadOnlyList<SettingToggle>? Toggles { get; init; }
+    /// <summary>The phase 6 QoL options, by group (the controls screen's OPTIONS row); null or empty: no such row.</summary>
+    public IReadOnlyList<OptionGroup>? OptionGroups { get; init; }
+
+    /// <summary>The read-only info pages (QoL COMBAT INFO, PARTY HUD; docs/info-panels.md); null: none.</summary>
+    public InfoPanels? Info { get; init; }
+    /// <summary>QoL automap (lane B, docs/automap.md): its screen for the command line's <see cref="GameAction.Automap"/>
+    /// (or a right click on the view), null while the option is off; null itself: no automap.</summary>
+    public Func<IScreen?>? Automap { get; init; }
+
+    /// <summary>The automap option is on (a right click on the view opens it; off, the click does nothing, as before).</summary>
+    public Func<bool>? AutomapOn { get; init; }
+    /// <summary>The party tools screen (GBC cheats, docs/party-tools.md) for the controls screen, or null when no tool
+    /// is on.</summary>
+    public Func<IScreenHost, IScreen?>? PartyTools { get; init; }
+    /// <summary>Called on every update while the logic is parked (party, in a fight): the item cheats' watch.</summary>
+    public Action<GoldBox.Core.Ecl.EclParty?, bool>? PartyWatch { get; init; }
+    /// <summary>QoL JOURNAL: the journal screen (null while the option is off), opened by <see cref="GameAction.Journal"/>
+    /// on the command line and from the controls screen's JOURNAL row; null: no journal.</summary>
+    public Func<IScreen?>? Journal { get; init; }
     public Audio.SoundSetting? Sound { get; init; }
 
     /// <summary>This screen handed over to another game or the menu.</summary>
@@ -177,7 +194,7 @@ public sealed class ExploreScreen : IScreen
     public int PictureFrame => _anim.Frame;
 
     /// <summary>The command line now: the overland's (<see cref="OverlandUi.CommandLine"/>) while DS:49FA is 2–4.</summary>
-    private string[] Commands => OverlandUi.Commands(_game) ? OverlandUi.CommandLine(_commands) : _commands;
+    private string[] Commands => SaveCommand.Line(OverlandUi.Commands(_game) ? OverlandUi.CommandLine(_commands) : _commands, _player);
 
     public bool ShowingAreaMap => _game.Loop.ShowAreaMap;
 
@@ -189,6 +206,7 @@ public sealed class ExploreScreen : IScreen
     {
         if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
             return;
+        _promptSeen = false;
         _player.Notice = null;
         if (_player.ViewBlanked && !OverlandUi.Shown(_game))
             _player.ViewBoxBlank = true; // the command's redraw draws the view alone (ClientPlayer.ViewBoxBlank)
@@ -233,6 +251,7 @@ public sealed class ExploreScreen : IScreen
     {
         if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
             return;
+        _promptSeen = false;
         _player.Notice = null;
         Took(command == AreaCommand.View ? 'V' : 'C');
         _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
@@ -241,6 +260,21 @@ public sealed class ExploreScreen : IScreen
             Report(e);
         AfterCommand();
     }
+
+    /// <summary>QoL SAVE ANYWHERE (docs/saves-qol.md): the camp's Save from the command line; no vector runs, no time passes.</summary>
+    private void RunSaveAnywhere()
+    {
+        if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
+            return;
+        _player.Notice = null;
+        _runner.Start(_player.SaveAnywhere);
+        if (_runner.Fault is { } e)
+            Report(e);
+        AfterCommand();
+    }
+
+    /// <summary>A command prompt was seen since the last command (<see cref="ClientPlayer.CommandPrompt"/>).</summary>
+    private bool _promptSeen;
 
     /// <summary>The area loop ended (party destroyed, DS:49FF, after its screen and key): the program quits, or the
     /// party menu follows with the option on.</summary>
@@ -288,7 +322,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>A command-line word by its first letter (the original's hotkeys).</summary>
-    private GameAction? CommandAction(string word) => word[0] switch
+    private GameAction? CommandAction(string word) => word == SaveCommand.Word ? GameAction.SaveAnywhere : word[0] switch
     {
         'A' => GameAction.AreaMap,
         'E' => GameAction.Encamp,
@@ -344,13 +378,15 @@ public sealed class ExploreScreen : IScreen
 
     public GameAction? MapClick(ScreenClick click)
     {
+        if (Info?.Click(click, _runner.Pending) == true)
+            return null;
         if (_combat.Active)
             return _combat.MapClick(click);
         Sync();
         if (_runner.Pending is { } request)
             return RequestClick(request, click);
         if (click.Right)
-            return null;
+            return AutomapOn?.Invoke() == true && click.Y < MenuRow * 8 && click.X < 17 * 8 ? GameAction.Automap : null; // the automap (QoL)
         int col = click.X / 8, row = click.Y / 8;
         if (OverlandUi.Commands(_game))
         {
@@ -666,9 +702,19 @@ public sealed class ExploreScreen : IScreen
         _keys = input;
         if (input.Pressed(GameAction.Controls) && !(_runner.Pending is ChoiceRequest pc && ShiftedMenuKey(pc, input) is not null))
         {
-            _host.Push(new ControlsScreen(_game.Art.Font, _host, _art, _player.ProgramWordSetting, Toggles, Sound));
+            _host.Push(new ControlsScreen(_game.Art.Font, _host, _art, _player.ProgramWordSetting, Sound)
+            {
+                Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(_game.Art.Font, _host, groups) : null,
+                // phase 6 (docs/party-tools.md): the GBC party tools, out of fights, when one is on
+                PartyTools = !_combat.Active && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
+                SaveGame = !_combat.Active && _player.SaveAnywhereOn && !_runner.Busy ? RunSaveAnywhere : null,
+                Journal = Journal,
+            });
             return;
         }
+        PartyWatch?.Invoke(_game.Memory.Party, _combat.Active); // phase 6: the item cheats (all off: nothing)
+        if (Info?.Open(input) == true)
+            return;
         if (_combat.Active)
         {
             _combat.Update(input);
@@ -716,7 +762,27 @@ public sealed class ExploreScreen : IScreen
             }
             return;
         }
+        if (!_promptSeen && !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null)
+        {
+            _promptSeen = true; // QoL AUTOSAVE: once per command prompt (docs/saves-qol.md)
+            _player.CommandPrompt(_game);
+        }
+        if (input.Pressed(GameAction.SaveAnywhere) && _player.SaveAnywhereOn)
+        {
+            RunSaveAnywhere();
+            return;
+        }
 
+        if (input.Pressed(GameAction.Automap) && Automap?.Invoke() is { } automap)
+        {
+            _host.Push(automap); // QoL automap (lane B): off, the key does nothing, as the original's command line
+            return;
+        }
+        if (input.Pressed(GameAction.Journal) && Journal?.Invoke() is { } journal)
+        {
+            _host.Push(journal);
+            return;
+        }
         if (OverlandUi.Commands(_game))
         {
             // The overland's arrows set the direction and travel (0x17390); its line has no A.

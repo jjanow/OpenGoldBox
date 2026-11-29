@@ -82,6 +82,11 @@ public sealed class EclVm
     public ushort Pc { get; set; }
     /// <summary>The five entry vectors (DS:49E3..49EB), raw 16-bit fields.</summary>
     public ushort[] Vectors { get; }
+
+    /// <summary>The address of the instruction now executing (its opcode), or null between instructions: while a host
+    /// call waits for the player inside one, <see cref="Pc"/> may already be past its operands. Read-only, for the
+    /// debug monitor (docs/debug-tools.md).</summary>
+    public ushort? InstructionPc => _step?.Pc;
     /// <summary>Compare flags = ≠ &lt; &gt; ≤ ≥ (DS:6F78..6F7D).</summary>
     public bool[] Flags { get; } = new bool[6];
 

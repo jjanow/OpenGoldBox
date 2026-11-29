@@ -1,0 +1,390 @@
+using System.Globalization;
+using GoldBox.Client.Input;
+using GoldBox.Client.Play;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
+
+namespace GoldBox.Client.Screens;
+
+/// <summary>What the party tools work on: the running game's party and the program's tables (docs/party-tools.md).</summary>
+public sealed class PartyToolsContext
+{
+    public required Func<EclParty?> Party { get; init; }
+    public required ClientSettings Settings { get; init; }
+    /// <summary>The training hall's tables (experience, hall bits, hit dice, level stats); null = no level tools.</summary>
+    public TrainingTables? Training { get; init; }
+    /// <summary>The ITEMS table for the stat recalculation START 0x1758 after a change; null = weight and count only.</summary>
+    public BaseItemTable? ItemTypes { get; init; }
+    /// <summary>The game's generator (hit dice of a level up).</summary>
+    public Func<ushort, ushort> Random { get; init; } = _ => 0;
+    /// <summary>The effect engine out of combat (the rest's heal 0x2C647, Restoration's level seams) for a party.</summary>
+    public Func<EclParty, EffectHandlers>? Effects { get; init; }
+    /// <summary>The spell table (Restoration through <see cref="FightSpells"/>); null = no fix drain.</summary>
+    public SpellTable? Spells { get; init; }
+    public Func<int, string?> SpellName { get; init; } = _ => null;
+    public RaceHackStore Races { get; init; } = new();
+
+    /// <summary>The context of the running game of <paramref name="player"/> (its party, tables, generator, camp effects).</summary>
+    public static PartyToolsContext For(ClientPlayer player, ClientSettings settings, RaceHackStore races) => new()
+    {
+        Party = () => player.Game()?.Memory.Party,
+        Settings = settings,
+        Training = player.Resources.Training,
+        ItemTypes = player.Resources.ItemTypes,
+        Random = n => player.Game() is { } g ? g.Rng.Next(n) : (ushort)0,
+        Effects = player.CampEffects,
+        Spells = player.Resources.Spells,
+        SpellName = player.Resources.SpellName,
+        Races = races,
+    };
+}
+
+/// <summary>
+/// PARTY TOOLS (the Gold Box Companion's party care, GBC.txt section 2; docs/party-tools.md), opened from the
+/// controls screen while exploring when any tool is on in OPTIONS > CHEATS: level up without a hall, fix stats,
+/// encamp-fix (and fix drain), race hack / restore races, PoR class conversions, inventory copy. Not a screen of the
+/// original program. Keyboard, mouse and pad each work it: up / down (keys, d-pad, stick, hover) pick a row, Confirm or a
+/// click chooses, Cancel or a right click goes back.
+/// </summary>
+public sealed class PartyToolsScreen : IScreen
+{
+    private readonly TextFont _font;
+    private readonly IScreenHost _host;
+    private readonly PartyToolsContext _x;
+
+    private sealed record Page(string Title, IReadOnlyList<string> Lines, IReadOnlyList<(string Label, Action Run)> Rows);
+
+    private readonly Stack<Page> _pages = new();
+    private int _selected, _top;
+    private string _note = "";
+
+    /// <summary>Spells still to choose after a level up (member, the list, the spell the level-up wrote).</summary>
+    private readonly Queue<(EclCharacter Who, IReadOnlyList<int> List, int Written)> _learn = new();
+
+    private const int FirstRow = 3, LastRow = 20;
+
+    public PartyToolsScreen(TextFont font, IScreenHost host, PartyToolsContext context)
+    {
+        _font = font;
+        _host = host;
+        _x = context;
+        _pages.Push(Main());
+    }
+
+    private Page Current => _pages.Peek();
+
+    /// <summary>The selected row's label and the note (tests).</summary>
+    public string SelectedLabel => Current.Rows[_selected].Label;
+    public string Note => _note;
+    public IReadOnlyList<string> RowLabels => [.. Current.Rows.Select(r => r.Label)];
+
+    private IReadOnlyList<EclCharacter> Members => _x.Party()?.Members ?? [];
+
+    private static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
+
+    private Page Main()
+    {
+        var s = _x.Settings;
+        var rows = new List<(string, Action)>();
+        if (s.ToolLevelUp && _x.Training is not null)
+            rows.Add(("LEVEL UP", () => Open(PickMember("LEVEL UP WHOM?", LevelUp))));
+        if (s.ToolFixStats && _x.Training is not null)
+            rows.Add(("FIX STATS (THE PARTY)", FixStats));
+        if (s.ToolEncampFix && _x.Effects is not null)
+            rows.Add((s.ToolFixDrain ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
+        if (s.ToolRaceHack)
+        {
+            rows.Add(("RACE HACK (THE PARTY)", RaceHack));
+            if (_x.Races.Any)
+                rows.Add(("RESTORE RACES", RestoreRaces));
+        }
+        if (s.ToolClassConversion && _x.Training is not null)
+            rows.Add(("CLASS CONVERSION", () => Open(PickMember("CONVERT WHOM?", c => Open(ConvertPage(c))))));
+        if (s.ToolInventoryCopy)
+            rows.Add(("INVENTORY COPY", () => Open(PickMember("COPY WHOSE ITEMS?", from =>
+                Open(PickMember($"COPY {from.Name.ToUpperInvariant()}'S ITEMS TO?", to => Copy(from, to), except: from))))));
+        rows.Add(("BACK", Back));
+        return new Page("PARTY TOOLS (CHEATS)", rows.Count == 1 ? ["NO TOOL IS ON: OPTIONS > CHEATS."] : [], rows);
+    }
+
+    private Page PickMember(string title, Action<EclCharacter> then, EclCharacter? except = null)
+    {
+        var rows = new List<(string, Action)>();
+        foreach (var c in Members)
+            if (!ReferenceEquals(c, except))
+            {
+                var who = c;
+                rows.Add((MemberRow(c), () => then(who)));
+            }
+        rows.Add(("BACK", Back));
+        return new Page(title, [], rows);
+    }
+
+    private static string MemberRow(EclCharacter c)
+    {
+        var lv = new List<string>();
+        for (int k = 0; k < 8; k++)
+            if ((sbyte)c[PartyTools.Levels + k] > 0)
+                lv.Add(N((sbyte)c[PartyTools.Levels + k]));
+        return $"{Fit(c.Name.ToUpperInvariant(), 13),-14}{Fit("L" + string.Join("/", lv), 9),-10}HP {N(c[PartyTools.Hp])}/{N(c[PartyTools.HpMax])}";
+    }
+
+    private void Recalc(EclCharacter c)
+    {
+        if (_x.ItemTypes is { } items)
+            StatRecalc.Recalculate(c, items);
+        else
+        {
+            Carrying.RecalculateWeight(c);
+            c[StatRecalc.ItemCount] = (byte)Math.Min(c.Items.Count, 255);
+        }
+    }
+
+    // ---- Tools --------------------------------------------------------------------------------------------------------
+
+    private void LevelUp(EclCharacter c)
+    {
+        var t = _x.Training!;
+        int n = PartyTools.LevelUp(c, t, _x.Random, list =>
+        {
+            int first = list[0];
+            _learn.Enqueue((c, [.. list], first));
+            return first;
+        });
+        Recalc(c);
+        Back();
+        _note = n == 0
+            ? (c[PartyTools.Status] != 0 ? $"{c.Name.ToUpperInvariant()} IS NOT OKAY." : $"{c.Name.ToUpperInvariant()} CANNOT RISE YET.")
+            : $"{c.Name.ToUpperInvariant()} TRAINED {N(n)} TIME{(n == 1 ? "" : "S")}.";
+        NextLearn();
+    }
+
+    /// <summary>The level-up's spell choices, one page each (the hall's Learn list repeats until one is chosen).</summary>
+    private void NextLearn()
+    {
+        if (!_learn.TryPeek(out var l))
+            return;
+        var rows = new List<(string, Action)>();
+        foreach (int spell in l.List)
+        {
+            int s = spell;
+            rows.Add(($"{N(s),3} {(_x.SpellName(s) ?? "SPELL").Trim().ToUpperInvariant()}", () =>
+            {
+                _learn.Dequeue();
+                l.Who[0x32 + l.Written] = 0; // the level-up wrote its first choice; the player's goes in its place
+                l.Who[0x32 + s] = 1;
+                _pages.Pop();
+                _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED SPELL {N(s)}.";
+                NextLearn();
+            }));
+        }
+        Open(new Page($"{l.Who.Name.ToUpperInvariant()}: LEARN WHICH SPELL?", [], rows) { });
+    }
+
+    private void FixStats()
+    {
+        foreach (var c in Members)
+        {
+            PartyTools.FixStats(c, _x.Training!.Levels);
+            Recalc(c);
+        }
+        _note = "THAC0, SAVES AND SPELL SLOTS FIXED.";
+    }
+
+    private void EncampFix()
+    {
+        if (_x.Party() is not { } party || _x.Effects is not { } make)
+            return;
+        var effects = make(party);
+        FightSpells? spells = _x.Settings.ToolFixDrain && _x.Spells is { } table ? new FightSpells(table, effects, _x.Random) : null;
+        int healed = 0, restored = 0;
+        foreach (var c in party.Members)
+        {
+            if (spells is not null)
+                restored += PartyTools.FixDrain(c, spells);
+            healed += PartyTools.EncampFix(c, m => effects.RestoreHitPoints(m, 1, false));
+            Recalc(c);
+        }
+        _note = restored > 0 ? $"{N(healed)} HP HEALED, {N(restored)} LEVELS RESTORED." : $"{N(healed)} HP HEALED.";
+    }
+
+    private void RaceHack()
+    {
+        if (_x.Party() is not { } party)
+            return;
+        int n = _x.Races.Hack(party);
+        _pages.Pop();
+        _pages.Push(Main());
+        _note = n == 0 ? "NO DEMI-HUMAN TO CHANGE." : $"{N(n)} MEMBERS ARE HUMAN NOW.";
+    }
+
+    private void RestoreRaces()
+    {
+        if (_x.Party() is not { } party)
+            return;
+        int n = _x.Races.Restore(party);
+        _pages.Pop();
+        _pages.Push(Main());
+        _selected = 0;
+        _note = $"{N(n)} RACES RESTORED.";
+    }
+
+    private static readonly string[] ClassNames = ["CLERIC", "DRUID", "FIGHTER", "PALADIN", "RANGER", "MAGIC-USER", "THIEF", "MONK"];
+
+    private Page ConvertPage(EclCharacter c)
+    {
+        var rows = new List<(string, Action)>();
+        var lines = new List<string>();
+        foreach (var (from, to) in PartyTools.Conversions)
+        {
+            var why = PartyTools.CanConvert(c, from, to, _x.Training!.Data);
+            if (why == PartyTools.ConvertRefusal.None)
+                rows.Add(($"{ClassNames[from]} TO {ClassNames[to]}", () =>
+                {
+                    PartyTools.ConvertClass(c, from, to, _x.Training!.Levels);
+                    Recalc(c);
+                    _pages.Pop();
+                    _pages.Pop();
+                    _selected = 0;
+                    _note = $"{c.Name.ToUpperInvariant()} IS A {ClassNames[to]} NOW.";
+                }));
+            else if (c[PartyTools.ClassByte] == from)
+                lines.Add($"{ClassNames[to]}: " + why switch
+                {
+                    PartyTools.ConvertRefusal.NotLevelOne => "LEVEL 1 ONLY",
+                    PartyTools.ConvertRefusal.Abilities => "ABILITIES TOO LOW",
+                    PartyTools.ConvertRefusal.Alignment => "ALIGNMENT NOT ALLOWED",
+                    _ => "SINGLE CLASS ONLY",
+                });
+        }
+        if (rows.Count == 0 && lines.Count == 0)
+            lines.Add("ONLY A LEVEL 1 FIGHTER OR THIEF.");
+        lines.Add("ITEMS ARE NOT CHECKED (GBC: NONE).");
+        rows.Add(("BACK", Back));
+        return new Page("CONVERT " + c.Name.ToUpperInvariant(), lines, rows);
+    }
+
+    private void Copy(EclCharacter from, EclCharacter to)
+    {
+        int n = PartyTools.CopyInventory(from, to);
+        Recalc(to);
+        _pages.Pop();
+        _pages.Pop();
+        _selected = 0;
+        _note = $"{N(n)} ITEMS COPIED TO {to.Name.ToUpperInvariant()}.";
+    }
+
+    // ---- Paging and input (as the character manager) ------------------------------------------------------------------
+
+    private void Open(Page p)
+    {
+        _pages.Push(p);
+        _selected = 0;
+        _top = 0;
+    }
+
+    private void Back()
+    {
+        if (_learn.Count > 0 && _pages.Count > 1 && Current.Title.EndsWith("LEARN WHICH SPELL?", StringComparison.Ordinal))
+            return; // the hall's Learn list has no way out: a spell must be chosen
+        if (_pages.Count == 1)
+        {
+            _host.Pop();
+            return;
+        }
+        _pages.Pop();
+        _selected = 0;
+        _top = 0;
+    }
+
+    private int ListTop => FirstRow + (Current.Lines.Count == 0 ? 0 : Math.Min(Current.Lines.Count, 8) + 1);
+    private int Visible => Math.Max(1, LastRow - ListTop + 1 - (Scrolls ? 1 : 0));
+    private bool Scrolls => Current.Rows.Count > LastRow - ListTop + 1;
+    private int MoreRow => ListTop + Visible;
+
+    private int? RowOf(int i)
+    {
+        int l = i - _top;
+        return l >= 0 && l < Visible ? ListTop + l : null;
+    }
+
+    public GameAction? MapClick(ScreenClick click)
+    {
+        if (click.Right)
+            return GameAction.Cancel;
+        if (Scrolls && click.Y / 8 == MoreRow)
+        {
+            _top = _top + Visible >= Current.Rows.Count ? 0 : Math.Min(_top + Visible, Current.Rows.Count - Visible);
+            return null;
+        }
+        for (int i = 0; i < Current.Rows.Count; i++)
+            if (RowOf(i) is { } r && click.Y / 8 == r)
+            {
+                _selected = i;
+                return GameAction.Confirm;
+            }
+        return null;
+    }
+
+    public void Hover(int x, int y)
+    {
+        for (int i = 0; i < Current.Rows.Count; i++)
+            if (RowOf(i) is { } r && y / 8 == r)
+                _selected = i;
+    }
+
+    public void Update(ActionInput input)
+    {
+        int n = Current.Rows.Count;
+        if (input.Pressed(GameAction.MenuUp))
+            _selected = (_selected + n - 1) % n;
+        if (input.Pressed(GameAction.MenuDown))
+            _selected = (_selected + 1) % n;
+        if (_selected < _top)
+            _top = _selected;
+        else if (_selected >= _top + Visible)
+            _top = _selected - Visible + 1;
+        if (input.Pressed(GameAction.Cancel) || input.Pressed(GameAction.Controls))
+        {
+            Back();
+            return;
+        }
+        if (input.Pressed(GameAction.Confirm))
+        {
+            _note = "";
+            Current.Rows[_selected].Run();
+            input.Swallow();
+        }
+    }
+
+    public void Draw(IndexedFrame f, ActionInput input)
+    {
+        f.Clear(0);
+        Chrome.Box(f, 0, 0, 39, 24);
+        var p = Current;
+        Chrome.Text(f, _font, 2, 1, Fit(p.Title, 36), Chrome.White);
+        int row = FirstRow;
+        foreach (var line in p.Lines.Take(8))
+            Chrome.Text(f, _font, 2, row++, Fit(line, 36), Chrome.Green);
+        for (int i = 0; i < p.Rows.Count; i++)
+            if (RowOf(i) is { } r)
+                Chrome.Text(f, _font, 2, r, Fit(p.Rows[i].Label, 36), i == _selected ? Chrome.White : Chrome.Cyan);
+        if (RowOf(_selected) is { } sel)
+            Chrome.Text(f, _font, 1, sel, ">", Chrome.Yellow);
+        if (Scrolls)
+            Chrome.Text(f, _font, 2, MoreRow, $"MORE ({_top + 1}-{Math.Min(_top + Visible, p.Rows.Count)} OF {p.Rows.Count})", Chrome.Grey);
+        var b = input.Bindings;
+        string help = input.LastDevice switch
+        {
+            InputDevice.Gamepad => $"{PromptLabels.For(b, GameAction.Confirm, InputDevice.Gamepad)} CHOOSE  {PromptLabels.For(b, GameAction.Cancel, InputDevice.Gamepad)} BACK",
+            InputDevice.Mouse => "CLICK TO CHOOSE  RIGHT CLICK: BACK",
+            _ => $"{PromptLabels.For(b, GameAction.Confirm, InputDevice.Keyboard)} CHOOSE  {PromptLabels.For(b, GameAction.Cancel, InputDevice.Keyboard)} BACK",
+        };
+        Chrome.Text(f, _font, 2, 22, Fit(help, 37), Chrome.Grey);
+        if (_note.Length > 0)
+            Chrome.Text(f, _font, 2, 23, Fit(_note, 37), Chrome.Yellow);
+    }
+
+    private static string Fit(string s, int n) => s.Length > n ? s[..n] : s;
+}

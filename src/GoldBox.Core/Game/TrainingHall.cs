@@ -120,6 +120,35 @@ public static class TrainingHall
             return new(TrainingRefusal.NotConscious, 0);
         if (Money.CharacterGold(c) < Price && !cheat)
             return new(TrainingRefusal.NoMoney, 0);
+        var (all, ok, cap) = Scan(c, cheat, t);
+        if (cap > 0)
+        {
+            c[Experience] = (byte)cap;
+            c[Experience + 1] = (byte)(cap >> 8);
+            c[Experience + 2] = (byte)(cap >> 16);
+            c[Experience + 3] = (byte)(cap >> 24);
+        }
+        byte mask = (byte)hallMask;
+        if (!cheat)
+        {
+            if ((all & mask) == 0)
+                return new(TrainingRefusal.WrongClass, 0);
+            if ((ok & mask) == 0)
+                return new(TrainingRefusal.NotEnoughExperience, 0);
+            return new(TrainingRefusal.None, (byte)(ok & mask));
+        }
+        return new(TrainingRefusal.None, ok);
+    }
+
+    /// <summary>
+    /// The class loop of <see cref="Check"/> (0x1C32D): over the classes with a level L &gt; 0 (signed), "all" sums every
+    /// class's hall bits (byte sum); a class the race limit stops is skipped, so is one whose next threshold T(L+1) is
+    /// above the experience (unless <paramref name="cheat"/>) or not above 0; the others add their bits to "ok", and
+    /// the experience cap becomes T(L+2) − 1 when T(L+2) &gt; 0, the experience reaches it and it is above the cap so far.
+    /// Reads only; <see cref="Check"/> writes the cap.
+    /// </summary>
+    public static (byte All, byte Ok, int Cap) Scan(EclCharacter c, bool cheat, TrainingTables t)
+    {
         byte all = 0, ok = 0;
         int cap = 0, xp = Xp(c);
         for (int cls = 0; cls <= 7; cls++)
@@ -141,23 +170,7 @@ public static class TrainingHall
             if (t2 > 0 && xp >= t2 && t2 > cap)
                 cap = t2 - 1;
         }
-        if (cap > 0)
-        {
-            c[Experience] = (byte)cap;
-            c[Experience + 1] = (byte)(cap >> 8);
-            c[Experience + 2] = (byte)(cap >> 16);
-            c[Experience + 3] = (byte)(cap >> 24);
-        }
-        byte mask = (byte)hallMask;
-        if (!cheat)
-        {
-            if ((all & mask) == 0)
-                return new(TrainingRefusal.WrongClass, 0);
-            if ((ok & mask) == 0)
-                return new(TrainingRefusal.NotEnoughExperience, 0);
-            return new(TrainingRefusal.None, (byte)(ok & mask));
-        }
-        return new(TrainingRefusal.None, ok);
+        return (all, ok, cap);
     }
 
     /// <summary>
@@ -179,7 +192,7 @@ public static class TrainingHall
     /// class (<see cref="Raised"/>) + 1 and, with drained levels (0x74 &gt; 0), 0x75 − 0x75 div 0x74 and 0x74 − 1; the
     /// level stats (0x2AA87); a magic-user level that rose (0x9B, signed) learns one spell (<paramref name="learn"/>
     /// picks from <see cref="Learnable"/>; with an empty list the program writes byte 0x32 + 0, the maximum hit points,
-    /// := 1); then the hit points: rolls = <see cref="HitDice"/>; rolled HP 0xB1 + max(1, rolls div n); maximum HP 0x32 +
+    /// := 1, an original bug the engine leaves out); then the hit points: rolls = <see cref="HitDice"/>; rolled HP 0xB1 + max(1, rolls div n); maximum HP 0x32 +
     /// max(1, (rolls + <see cref="ConBonus"/>) div n), current HP keeping the same distance below it (bytes).
     /// <paramref name="learn"/> gets the non-empty list and returns a spell from it (the menu repeats until one is
     /// chosen). Throws <see cref="ProgramHaltException"/> where the payment divides by zero (see <see cref="Pay"/>).
@@ -209,8 +222,10 @@ public static class TrainingHall
         if ((sbyte)c[MageLevel] > mageBefore)
         {
             var list = Learnable(c, t.Levels);
-            int spell = list.Count == 0 ? 0 : learn(list);
-            c[Known + spell] = 1;
+            // Original bug, fixed (docs/re/original-bugs.md "Hall's empty Learn list"): with nothing to learn the program
+            // writes 1 at 0x32 + 0, the maximum hit points; here nothing is written then.
+            if (list.Count > 0)
+                c[Known + learn(list)] = 1;
         }
         byte rolls = HitDice(c, train, t, random);
         int per = rolls / n;

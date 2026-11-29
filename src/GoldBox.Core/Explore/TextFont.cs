@@ -6,7 +6,7 @@ namespace GoldBox.Core.Explore;
 /// 0x41..0x5F (code − 0x40); lower case is drawn as upper case. This is the glyph routine's rule (START.EXE 0x726F:
 /// glyph = UpCase(character) mod 64; docs/re/view3d.md "Font").
 /// </summary>
-public sealed class TextFont
+public sealed partial class TextFont
 {
     private readonly byte[] _glyphs;
 
@@ -166,7 +166,7 @@ public sealed class TextFont
                 continue;
             for (int r = 0; r < 8; r++)
             {
-                byte bits = face.Row(ch, r);
+                byte bits = FaceRow(face, ch, r);
                 for (int c = 0; c < 8; c++)
                     if ((bits & (0x80 >> c)) != 0 && x + 8 * i + c + 1 >= fromX)
                         Put(f, x + 8 * i + c + 1, y + r, pen);
@@ -210,7 +210,7 @@ public sealed class TextFont
         Draw(f, x, y, text, colour);
     }
 
-    private static void Pass(TwoPassFace face, IndexedFrame f, int x, int y, string text, byte pen)
+    private void Pass(TwoPassFace face, IndexedFrame f, int x, int y, string text, byte pen)
     {
         for (int i = 0; i < text.Length; i++)
         {
@@ -219,7 +219,7 @@ public sealed class TextFont
                 continue;
             for (int r = 0; r < 8; r++)
             {
-                byte bits = face.Row(ch, r);
+                byte bits = FaceRow(face, ch, r);
                 for (int c = 0; c < 8; c++)
                     if ((bits & (0x80 >> c)) != 0)
                         Put(f, x + 8 * i + c, y + r, pen);
@@ -253,7 +253,7 @@ public sealed class TextFont
             }
             for (int r = 0; r < 8; r++)
             {
-                byte bits = face.Row(ch, r);
+                byte bits = FaceRow(face, ch, r);
                 for (int c = 0; c < 8; c++)
                     if ((bits & (0x80 >> c)) != 0)
                         Put(f, x0 + c, y + r, face.Pens[colour]);
@@ -269,7 +269,7 @@ public sealed class TextFont
                 continue;
             for (int r = 0; r < 8; r++)
             {
-                byte bits = face.Row(ch, r);
+                byte bits = FaceRow(face, ch, r);
                 for (int c = 0; c < 8; c++)
                     if ((bits & (0x80 >> c)) != 0)
                         Put(f, x + 8 * i + c + 1, y + r, face.Shadows[colour]);
@@ -290,7 +290,7 @@ public sealed class TextFont
             int g = GlyphOf(ch);
             for (int r = 0; r < 8; r++)
             {
-                byte bits = g >= 0 ? _glyphs[g * 8 + r] : (byte)0;
+                byte bits = g >= 0 ? OwnRow(ch, g, r) : (byte)0;
                 for (int c = 0; c < 8; c++)
                 {
                     int xx = x + c, yy = y + r;

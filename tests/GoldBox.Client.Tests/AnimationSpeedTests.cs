@@ -193,7 +193,7 @@ public class AnimationSpeedTests
     }
 
     [Fact]
-    public void The_controls_screen_steps_the_animation_row_both_ways_and_applies_it()
+    public void The_options_page_steps_the_animation_row_both_ways_and_applies_it()
     {
         var settings = new ClientSettings();
         var applied = new List<AnimationSpeed>();
@@ -202,11 +202,11 @@ public class AnimationSpeedTests
         Assert.Equal("ANIMATION: ORIGINAL", toggle.Row);
         Assert.All(toggle.Help, h => Assert.True(h.Length <= 37, h));
         Assert.Contains(toggle.Help, h => h.Contains("INSTANT") && h.Contains("SPEED 0"));
-        var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), new Host(), toggles: [SettingToggle.AfterDefeat(settings, () => { }), toggle]);
+        var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(),
+            [new OptionGroup("GENERAL", [SettingToggle.AfterDefeat(settings, () => { }), toggle])]);
         var input = new ActionInput(InputBindings.Defaults());
-        // Up from the first action wraps to QUIT, then BACK, RESET, ANIMATION.
-        for (int i = 0; i < 4; i++)
-            Press(screen, input, GameAction.MenuUp);
+        // The page opens on AFTER DEFEAT; down to ANIMATION.
+        Press(screen, input, GameAction.MenuDown);
         Press(screen, input, GameAction.MenuRight);
         Press(screen, input, GameAction.Confirm);
         Assert.Equal(AnimationSpeed.Fastest, settings.AnimationSpeedChoice);

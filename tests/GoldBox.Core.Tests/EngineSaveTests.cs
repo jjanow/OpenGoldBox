@@ -190,4 +190,54 @@ public class EngineSaveTests
         Assert.Equal("C", doc.Por!.Slot);
         Assert.Equal(2, doc.Por.InterfaceState);
     }
+
+    /// <summary>
+    /// The QoL sections (phase 6): a Save attaches each registered feature's section, the JSON round trip keeps them,
+    /// a Load hands each back (null when absent), sections no feature knows are kept, and the original files ignore them.
+    /// </summary>
+    [Fact]
+    public void QolSectionsRoundTripAndStayOutOfTheOriginalFiles()
+    {
+        var files = OriginalFiles();
+        var plain = PorEngineSave.FromOriginal(files["SAVGAMB.DAT"], n => files.GetValueOrDefault(n), Module);
+        var other = plain with { Qol = new(StringComparer.Ordinal) { ["later"] = new System.Text.Json.Nodes.JsonObject { ["v"] = 1 } } };
+        var sections = new QolSaveSections();
+        int marks = 3;
+        System.Text.Json.Nodes.JsonNode? readBack = null, missing = new System.Text.Json.Nodes.JsonObject();
+        sections.Register("automap", () => new System.Text.Json.Nodes.JsonObject { ["marks"] = marks }, n => readBack = n);
+        sections.Register("empty", () => null, n => missing = n);
+        var saved = sections.Attach(other);
+        Assert.Equal(["automap", "later"], saved.Qol!.Keys);
+
+        var path = Path.Combine(Path.GetTempPath(), $"goldbox-qol-{Guid.NewGuid():N}.json");
+        try
+        {
+            PorEngineSave.Write(path, saved);
+            var loaded = PorEngineSave.Read(path);
+            sections.Restore(loaded);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+        Assert.Equal(3, readBack!["marks"]!.GetValue<int>());
+        Assert.Null(missing);
+        Assert.Equal(PorEngineSave.ToOriginalFiles(plain).Select(f => f.Bytes), PorEngineSave.ToOriginalFiles(saved).Select(f => f.Bytes));
+    }
+
+    /// <summary>A new game (no save) hands each section null, except one that registered its own reset (a setting the
+    /// player chose, such as the difficulty level, is kept).</summary>
+    [Fact]
+    public void QolResetGivesNullUnlessTheSectionKeepsItsState()
+    {
+        var sections = new QolSaveSections();
+        System.Text.Json.Nodes.JsonNode? automap = new System.Text.Json.Nodes.JsonObject();
+        bool kept = false, levelRead = false;
+        sections.Register("automap", () => null, n => automap = n);
+        sections.Register("difficulty", () => null, _ => levelRead = true, reset: () => kept = true);
+        sections.Reset();
+        Assert.Null(automap);
+        Assert.True(kept);
+        Assert.False(levelRead);
+    }
 }

@@ -1,0 +1,302 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>One save on the save list: its slot, file, area, game time and when the file was written.</summary>
+/// <param name="Slot">A–J (the original's), K–Z (<see cref="ClientSettings.MoreSaveSlots"/>), 1–9 (autosaves).</param>
+/// <param name="Note">A backup's note (<see cref="SaveBook.Backups"/>), else null.</param>
+/// <param name="Number">A backup's number, else 0.</param>
+public sealed record SaveEntry(char Slot, string Path, string Area, string Time, DateTime Written, string? Note = null, int Number = 0)
+{
+    /// <summary>The list row: slot, area, game time (37 columns at most).</summary>
+    public string Row => $"{SaveBook.Label(Slot, Number),-2} {Area,-SaveAreaNames.Width} {Time}";
+}
+
+/// <summary>
+/// The player's save files for the SAVES options (phase 6 lane F, docs/saves-qol.md): where each slot's engine save
+/// lives, the save list's rows, the numbered backups with their notes, the rotating autosaves, and the qol section
+/// <c>saves</c>. With every SAVES option off nothing here changes a file the original slots use: slots A–J are written
+/// where they always were (<c>x.json</c> in the save folder), and the extra slots, autosaves and backups live in
+/// subfolders the program's slot menus never look at.
+/// </summary>
+public sealed class SaveBook
+{
+    /// <summary>The AUTOSAVE row's values: off, or the number of rotating files.</summary>
+    public static readonly int[] AutosaveCounts = [0, 3, 5, 9];
+
+    /// <summary>Subfolders of the save folder: slots K–Z, the autosaves, the backups (with their notes file).</summary>
+    public const string MoreFolder = "more", AutoFolder = "auto", BackupFolder = "backups", NotesFile = "notes.json";
+
+    /// <summary>The qol section key (<see cref="QolSaveSections"/>).</summary>
+    public const string QolKey = "saves";
+
+    private readonly ClientSettings _settings;
+
+    public SaveBook(ClientSettings settings, string folder)
+    {
+        _settings = settings;
+        Folder = folder;
+    }
+
+    /// <summary>The player's save folder (<see cref="ClientSettings.SavesFolder"/>).</summary>
+    public string Folder { get; }
+
+    public ClientSettings Settings => _settings;
+
+    /// <summary>Slots A–J: the file the program's Load would read (the player's, then the module's shipped saves), or null.</summary>
+    public Func<char, string?>? OriginalSlot { get; init; }
+
+    /// <summary>The module's own name of an area script (<c>areas/&lt;id&gt;.json</c> <c>name</c>), or null.</summary>
+    public Func<int, string?>? ModuleAreaName { get; init; }
+
+    /// <summary>The save list page replaces the program's slot menus (<see cref="ClientSettings.SavePageOn"/>).</summary>
+    public bool PageOn => _settings.SavePageOn;
+
+    public static bool IsOriginalSlot(char c) => char.ToUpperInvariant(c) is >= 'A' and <= 'J';
+    public static bool IsMoreSlot(char c) => char.ToUpperInvariant(c) is >= 'K' and <= 'Z';
+    public static bool IsAutosave(char c) => c is >= '1' and <= '9';
+
+    /// <summary>A slot's label on the page: the letter, an autosave's digit (under its heading), a backup by its number.</summary>
+    public static string Label(char slot, int number = 0) =>
+        number > 0 ? $"{number}" : char.ToUpperInvariant(slot).ToString();
+
+    /// <summary>The slot letter <see cref="PorSaveGame.Build(GoldBox.Core.Ecl.EclMemory, int, char, byte)"/> takes: the
+    /// slot itself for A–J, else A (the stems of an extra slot's save are never used: see <see cref="Finish"/>).</summary>
+    public static char BuildLetter(char slot) => IsOriginalSlot(slot) ? slot : 'A';
+
+    /// <summary>
+    /// A save for an extra slot or an autosave has no slot letter (<see cref="PorSaveLayout.Slot"/> null): an export to
+    /// the DOS game's files must name one, A–J (<c>goldbox-import save-export SAVE.json OUTDIR SLOT</c>; the member
+    /// files are named after it). A–J saves are left as they are.
+    /// </summary>
+    public static EngineSaveDocument Finish(EngineSaveDocument save, char slot) =>
+        IsOriginalSlot(slot) || save.Por is null ? save : save with { Por = save.Por with { Slot = null } };
+
+    /// <summary>Where a Save into <paramref name="slot"/> writes.</summary>
+    public string WritePath(char slot) => slot switch
+    {
+        _ when IsAutosave(slot) => Path.Combine(Folder, AutoFolder, $"auto-{slot}.json"),
+        _ when IsMoreSlot(slot) => Path.Combine(Folder, MoreFolder, PorEngineSave.FileName(slot)),
+        _ => Path.Combine(Folder, PorEngineSave.FileName(slot)),
+    };
+
+    /// <summary>The file a Load of <paramref name="slot"/> reads, or null when there is none.</summary>
+    public string? PathOf(char slot)
+    {
+        if (IsOriginalSlot(slot))
+            return OriginalSlot?.Invoke(char.ToUpperInvariant(slot)) ?? (File.Exists(WritePath(slot)) ? WritePath(slot) : null);
+        if (IsMoreSlot(slot) || IsAutosave(slot))
+            return File.Exists(WritePath(slot)) ? WritePath(slot) : null;
+        return null;
+    }
+
+    // ---- writing ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The note for the backup the next <see cref="Write"/> makes (asked by the save page), or null.</summary>
+    public string? PendingNote { get; set; }
+
+    /// <summary>What the save being written is (<c>camp</c>, <c>hall</c>, <c>menu</c>, <c>anywhere</c>, <c>auto-area</c>,
+    /// <c>auto-fight</c>) and its slot: the qol section <c>saves</c> (<see cref="QolSection"/>) while it is set.</summary>
+    public (char Slot, string Kind)? Writing { get; set; }
+
+    /// <summary>Set by the Save anywhere command while its save is written (the kind <c>anywhere</c>).</summary>
+    public bool Anywhere { get; set; }
+
+    /// <summary>
+    /// Writes <paramref name="save"/> into <paramref name="slot"/>. With BACKUPS on, a file already there (not an
+    /// autosave) first moves to <c>backups/x.N.json</c> (N one more than the slot's highest) with <see cref="PendingNote"/>.
+    /// Returns the path written.
+    /// </summary>
+    public string Write(char slot, EngineSaveDocument save)
+    {
+        var path = WritePath(slot);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (_settings.SaveBackups && !IsAutosave(slot) && File.Exists(path))
+                Backup(slot, path, PendingNote);
+            PorEngineSave.Write(path, save);
+            return path;
+        }
+        finally
+        {
+            PendingNote = null;
+            Writing = null;
+        }
+    }
+
+    /// <summary>The qol section <c>saves</c> for the save being written, null while no SAVES option is on (the save is then
+    /// the original's, byte for byte): <c>{"kind": …, "slot": …}</c>, the slot only for K–Z and autosaves.</summary>
+    public JsonNode? QolSection()
+    {
+        if (!_settings.SavePageOn && !_settings.SaveAnywhere || Writing is not var (slot, kind))
+            return null;
+        var o = new JsonObject { ["kind"] = kind };
+        if (!IsOriginalSlot(slot))
+            o["slot"] = slot.ToString();
+        return o;
+    }
+
+    /// <summary>Registers <see cref="QolKey"/>: written by <see cref="QolSection"/>; a Load needs nothing back.</summary>
+    public void Register(QolSaveSections qol) => qol.Register(QolKey, QolSection, _ => { });
+
+    // ---- autosaves --------------------------------------------------------------------------------------------------
+
+    /// <summary>The autosave slot to write next: the first of 1..N with no file, else the oldest.</summary>
+    public char NextAutosave()
+    {
+        int n = Math.Clamp(_settings.Autosaves, 1, 9);
+        char oldest = '1';
+        var when = DateTime.MaxValue;
+        for (int i = 1; i <= n; i++)
+        {
+            char c = (char)('0' + i);
+            var p = WritePath(c);
+            if (!File.Exists(p))
+                return c;
+            var t = File.GetLastWriteTimeUtc(p);
+            if (t < when)
+            {
+                when = t;
+                oldest = c;
+            }
+        }
+        return oldest;
+    }
+
+    // ---- the list ---------------------------------------------------------------------------------------------------
+
+    /// <summary>The slots a Save may write: A–J, and K–Z with MORE SLOTS on.</summary>
+    public IEnumerable<char> SaveSlots() =>
+        Enumerable.Range('A', _settings.MoreSaveSlots ? 26 : 10).Select(i => (char)i);
+
+    /// <summary>A slot's row for the Save page: the save there, or null when the slot is empty.</summary>
+    public SaveEntry? Entry(char slot) => PathOf(slot) is { } p ? Describe(slot, p) : null;
+
+    /// <summary>The saves Load offers: every slot that holds one (A–Z), then the autosaves, newest first.</summary>
+    public IReadOnlyList<SaveEntry> LoadEntries()
+    {
+        var list = Enumerable.Range('A', 26).Select(i => (char)i).Select(Entry).OfType<SaveEntry>().ToList();
+        list.AddRange(Autosaves());
+        return list;
+    }
+
+    /// <summary>The autosave files present, newest first.</summary>
+    public IEnumerable<SaveEntry> Autosaves() =>
+        Enumerable.Range('1', 9).Select(i => (char)i).Select(c => PathOf(c) is { } p ? Describe(c, p) : null)
+            .OfType<SaveEntry>().OrderByDescending(e => e.Written);
+
+    /// <summary>A save file's row: its area and game time (from the save's cells), or UNREADABLE.</summary>
+    public SaveEntry Describe(char slot, string path, int number = 0, string? note = null)
+    {
+        var written = File.GetLastWriteTime(path);
+        try
+        {
+            var sg = PorEngineSave.IsEngineSave(path) ? PorEngineSave.ToSaveGame(PorEngineSave.Read(path))
+                : new PorSaveGame(File.ReadAllBytes(path));
+            return new SaveEntry(slot, path, SaveAreaNames.Of(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleAreaName),
+                Time(sg), written, note, number);
+        }
+        catch (Exception e) when (e is IOException or FormatException or JsonException or UnauthorizedAccessException
+                                       or NotSupportedException or ArgumentException)
+        {
+            return new SaveEntry(slot, path, "UNREADABLE", "", written, note, number);
+        }
+    }
+
+    /// <summary>
+    /// The game clock of a save ($49C6–$49CC) as <c>Y.MM.DD HH:MM</c>: years elapsed, month, day, hour and minutes as
+    /// the cells hold them (month and day count from 0, as the clock's carry does; the program shows no date).
+    /// </summary>
+    public static string Time(PorSaveGame sg)
+    {
+        int Cell(int i) => sg.Area4900[GoldBox.Core.Explore.GameClock.FirstCell - 0x4900 + i] & 0xFF;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{Cell(6)}.{Cell(5):00}.{Cell(4):00} {Cell(3):00}:{Cell(2)}{Cell(1)}");
+    }
+
+    // ---- backups ----------------------------------------------------------------------------------------------------
+
+    private string BackupDir => Path.Combine(Folder, BackupFolder);
+
+    private static string BackupName(char slot, int n) => $"{char.ToLowerInvariant(slot)}.{n}.json";
+
+    /// <summary>The numbers of a slot's backups, ascending.</summary>
+    private List<int> BackupNumbers(char slot)
+    {
+        if (!Directory.Exists(BackupDir))
+            return [];
+        string prefix = char.ToLowerInvariant(slot) + ".";
+        return [.. Directory.EnumerateFiles(BackupDir, prefix + "*.json")
+            .Select(Path.GetFileName)
+            .Select(n => n![prefix.Length..^5])
+            .Select(s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int k) ? k : 0)
+            .Where(k => k > 0)
+            .Order()];
+    }
+
+    /// <summary>The notes file (<c>backups/notes.json</c>): backup file name → note.</summary>
+    public SortedDictionary<string, string> Notes()
+    {
+        var path = Path.Combine(BackupDir, NotesFile);
+        try
+        {
+            if (File.Exists(path) && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) is { } d)
+                return new SortedDictionary<string, string>(d, StringComparer.Ordinal);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"save notes not read ({e.Message})");
+        }
+        return new SortedDictionary<string, string>(StringComparer.Ordinal);
+    }
+
+    private void WriteNotes(SortedDictionary<string, string> notes)
+    {
+        Directory.CreateDirectory(BackupDir);
+        File.WriteAllText(Path.Combine(BackupDir, NotesFile),
+            JsonSerializer.Serialize(notes, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>Moves <paramref name="path"/> (the slot's save) to the slot's next numbered backup, with its note.</summary>
+    private void Backup(char slot, string path, string? note)
+    {
+        Directory.CreateDirectory(BackupDir);
+        int n = (BackupNumbers(slot) is [.., var last] ? last : 0) + 1;
+        var name = BackupName(slot, n);
+        File.Move(path, Path.Combine(BackupDir, name)); // keeps the old save's write time: when it was made
+        if (note is { Length: > 0 })
+        {
+            var notes = Notes();
+            notes[name] = note;
+            WriteNotes(notes);
+        }
+    }
+
+    /// <summary>A slot's backups, newest first.</summary>
+    public IReadOnlyList<SaveEntry> Backups(char slot)
+    {
+        var notes = Notes();
+        return [.. BackupNumbers(slot).AsEnumerable().Reverse().Select(n =>
+            Describe(slot, Path.Combine(BackupDir, BackupName(slot, n)), n,
+                notes.TryGetValue(BackupName(slot, n), out var t) ? t : null))];
+    }
+
+    /// <summary>
+    /// Puts backup <paramref name="backup"/> back into its slot: the slot's save (if any) first becomes a backup itself
+    /// (nothing is lost), then the backup is copied in. The backup stays.
+    /// </summary>
+    public void Restore(SaveEntry backup)
+    {
+        var path = WritePath(backup.Slot);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (File.Exists(path))
+            Backup(backup.Slot, path, $"BEFORE RESTORE OF {backup.Number}");
+        File.Copy(backup.Path, path);
+    }
+}

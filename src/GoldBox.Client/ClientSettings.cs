@@ -7,7 +7,7 @@ namespace GoldBox.Client;
 /// The player's settings: where their Pool of Radiance folder is, and the input bindings. Stored as JSON in
 /// <c>$XDG_CONFIG_HOME/goldbox/</c> (default <c>~/.config/goldbox/</c>); nothing from the game is ever copied there.
 /// </summary>
-public sealed class ClientSettings
+public sealed partial class ClientSettings
 {
     public string? GameDirectory { get; set; }
 

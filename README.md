@@ -33,8 +33,20 @@ Pre-release, under active development. No binaries yet; you build from source.
   (`--art amiga` or `--art best`).
 - A handful of the original's bugs that crash or break the game (for example a double free when a revived wild boar
   expires, a text routine that hangs on long strings) are fixed; each is written up in the specs.
+- **Quality-of-life options**, each off by default (off plays as the original), on the controls screen's OPTIONS page:
+  camp FIX (ported from Curse of the Azure Bonds), REST that re-memorises cast spells (from Pools of Darkness), stored
+  spell sets, an automap with notes and PNG export, combat information and a party HUD, a save list with more slots,
+  backups and autosave, save anywhere, the difficulty level of Secret of the Silver Blades, item details and sorting,
+  display scaling (Scale2x/3x, smooth), a readable font, a journal of the entry numbers the game names, extra key
+  bindings, and the Gold Box Companion's party tools and debug tools. Specs: [docs/automap.md](docs/automap.md),
+  [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
+  [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),
+  [docs/debug-tools.md](docs/debug-tools.md).
+- **Character manager**: a canonical character file, Pool of Radiance and Curse of the Azure Bonds import/export, a
+  roster library with undo, Curse's own PoR transfer, an editor, the `goldbox-chars` tool and a Client screen
+  ([docs/character-format.md](docs/character-format.md)).
 - **Secret of the Silver Blades**: its scripts decode and run headless; not playable yet.
-- **Not started**: the other games, the character manager, the editor, community module import.
+- **Not started**: the other games, the module editor, community module import.
 
 Development has been on Linux. Other platforms that .NET 10 and MonoGame support should work but are untested.
 

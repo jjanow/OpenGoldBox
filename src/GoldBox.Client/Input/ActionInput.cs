@@ -89,6 +89,9 @@ public sealed class ActionInput(InputBindings bindings)
     /// <summary>Mouse position in frame pixels (null when outside the frame).</summary>
     public Point? MousePosition { get; private set; }
 
+    /// <summary>A middle click on the frame this frame (read only by the debug tools).</summary>
+    public bool MiddleClicked { get; private set; }
+
     /// <summary>This frame's clicks, in frame pixels.</summary>
     public IReadOnlyList<ScreenClick> Clicks => _clicks;
 
@@ -154,6 +157,9 @@ public sealed class ActionInput(InputBindings bindings)
             if (mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released)
                 _clicks.Add(new ScreenClick(mp.X, mp.Y, true));
         }
+        // The middle button is no game gesture: only the debug tools read it (docs/debug-tools.md, the ECL monitor).
+        MiddleClicked = MousePosition is not null && mouse.MiddleButton == ButtonState.Pressed
+            && _prevMouse.MiddleButton == ButtonState.Released;
 
         foreach (var a in Enum.GetValues<GameAction>())
         {
@@ -232,6 +238,7 @@ public sealed class ActionInput(InputBindings bindings)
     {
         _pressed.Clear();
         _clicks.Clear();
+        MiddleClicked = false;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

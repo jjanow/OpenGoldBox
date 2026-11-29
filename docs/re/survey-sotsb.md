@@ -379,6 +379,8 @@ PoR's $4900–$4AFF or $6B00–$6EFF).
 
 - Areas by role: globals $4B00 (DS:67C6), character view $7C00 (DS:67CA), $7A00 (DS:67CE), script $8000 (DS:67D2).
   The fetch is `buffer + A − 0x8000`.
+- **$4CF4** (globals word 500) is the difficulty level of camp Alter > Level (0–4, VETERAN = 2 for a new game):
+  LOADMON scales hostile monsters' HP by it and the scripts read it (`sotsb-difficulty.md`, s75).
 - Region 0: a read of **$4BEA** gives the facing byte DS:89D9 (OVR 0xA10C). A write of $4BFD / $4BFE sets the sky
   redraw flag DS:A4CE (OVR 0x9F61, PoR's DS:84E8). A write to **$4BE6** that changes it copies the game mode DS:67E7
   to DS:67E8 and sets DS:67E7 = 4 before the store (OVR 0x9F68); `EclMemory.GameMode` / `PreviousGameMode`.

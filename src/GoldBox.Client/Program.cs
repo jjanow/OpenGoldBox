@@ -32,8 +32,10 @@ catch (Exception e) when (e is ArgumentException or FormatException)
 var settings = ClientSettings.Load();
 if (options.GameDirectory is not null || options.Stretch43 is not null || options.AmigaDirectory is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
-    || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null)
+    || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null
+    || options.DebugTools is not null)
 {
+    settings.DebugTools = options.DebugTools ?? settings.DebugTools;
     settings.RosterDeletes = options.RosterDeletes ?? settings.RosterDeletes;
     settings.AmigaAltKeys = options.AmigaAltKeys ?? settings.AmigaAltKeys;
     settings.AmigaGridOffText = options.AmigaGridOffText ?? settings.AmigaGridOffText;
@@ -82,6 +84,10 @@ var runner = new ScriptRunner { AnimationSpeed = settings.AnimationSpeedChoice }
 PorGame? game = null;
 ClientPlayer? player = null;
 ClientAudio? audio = null;
+AutomapSession? automap = null; // QoL automap (lane B): its state in the engine save's qol section
+// The debug tools (lane J, docs/debug-tools.md): read only with DEBUG TOOLS on.
+var debug = new DebugSession(settings, runner, () => game, () => player?.FightView);
+debug.Apply(settings.DebugTools);
 var soundSetting = new SoundSetting(settings, device => audio?.SetDevice(device), hasAmiga: () => audio?.HasAmigaEffects == true);
 void PlayAmigaSong(int song)
 {
@@ -154,6 +160,7 @@ else
             Game = () => game,
             PlaySong = PlayAmigaSong,
         };
+        JournalSetup(player, () => game, settings.Journal);
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         AmigaView.LearnMenuLines(player.Resources.MenuLines);
         AmigaView.CallPens = content.AmigaCallPens() ?? new Dictionary<string, int>();
@@ -162,6 +169,7 @@ else
         player.EndArt = (disk, block) => endArt.Pictures.Find("FINAL", block, disk, anyDisk: true);
         player.RecoveryArt = clientArt.Overland;
         player.InstallPaging();
+        automap = new AutomapSession(settings, player.Qol);
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
@@ -174,6 +182,16 @@ else
             runner.ServiceWhileWaiting = audio.Update;
         }
         player.SaveFolder = ClientSettings.SavesFolder;
+        player.CampCare = CampCare.Options(settings, player.Qol); // lane A: FIX, spell sets, rest re-memorising
+        // The SAVES options (docs/saves-qol.md; all off = the original's slots A–J and menus).
+        player.Saves = new SaveBook(settings, ClientSettings.SavesFolder)
+        {
+            OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder),
+            ModuleAreaName = content is GoldBox.Data.Module.Por.PorModule pm ? id => pm.AreaDocument(id)?.Name : null,
+        };
+        player.Saves.Register(player.Qol);
+        player.Autosaves = new Autosave(settings);
+        player.FightStarting = player.Autosaves.FightStarting;
         player.ProgramWord = settings.ProgramWord;
         player.ProgramWordChanged = w =>
         {
@@ -188,7 +206,10 @@ else
             var spells = new SpellNames(names);
             player.Chooser.SpellName = id => spells[id];
         }
-        var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true);
+        player.Qol.Register(ClientSettings.DifficultySection, settings.WriteDifficulty, n => settings.ReadDifficulty(n),
+            reset: () => { }); // lane G; a new game keeps the level chosen (docs/qol-plan.md lane G)
+        var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
+            Difficulty: () => settings.DifficultyChoice);
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         string? savePath = null;
@@ -205,6 +226,7 @@ else
             player.ShowOutsideEffects(g);
             // The Amiga program's INPUTSTR and text COMPARE under the Amiga pages (read live: the art may change).
             g.Vm.AmigaTextRules = () => AmigaView.On;
+            automap?.Attach(g);
             return g;
         }
         var roster = new PorRoster(Path.Combine(ClientSettings.SavesFolder, "characters"));
@@ -221,7 +243,8 @@ else
                 roster.RemoveLoaded(party.Members);
         }
         IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder) is not null)];
-        string SlotPath(char slot) => ClientOptions.ResolveSave(slot.ToString(), ClientSettings.SavesFolder, content.SaveFolder)
+        string SlotPath(char slot) => player.Saves.PathOf(slot)
+            ?? ClientOptions.ResolveSave(slot.ToString(), ClientSettings.SavesFolder, content.SaveFolder)
             ?? throw new FileNotFoundException($"save {slot} not found");
         menuItems = items;
         if (tables is not null && items is not null)
@@ -231,6 +254,7 @@ else
             {
                 NewGame = (party, s) => game = WithSound(PorGame.NewGame(content, art, party, who, s)),
                 SaveSlots = Slots,
+                Saves = player.Saves,
                 // DS:6DDC (the overland marker's counter) is not saved: a load goes on from the session's. The player's
                 // hosts read `game`, so it is the loaded one before vector 4 runs (the entry may open the hall).
                 LoadGame = (slot, s, started) =>
@@ -398,7 +422,7 @@ if (problem is not null)
 
 // The screens a game hands over to: the explore screen (with the hall's creation pages, a hall Load and the party menu
 // after a destroyed party), and the party menu (a new menu on an empty party, as after the program's game loop ends).
-// The controls screen's on/off settings (QoL, off = original), saved on each change.
+// The general QoL settings (off = original), saved on each change: the OPTIONS page's GENERAL group.
 GoldBoxGame? windowRef = null; // the window, once made (the toggles apply to its input)
 IReadOnlyList<SettingToggle> toggles =
 [
@@ -413,18 +437,42 @@ IReadOnlyList<SettingToggle> toggles =
     SettingToggle.AmigaGridOffText(settings, v => AmigaView.GridOffText = v),
     SettingToggle.RosterDeletes(settings),
 ];
+// The phase 6 QoL options (docs/qol-plan.md), one group per lane, on the controls screen's OPTIONS page; each lane
+// adds its group here (its toggles in SettingToggle.<Lane>.cs, its settings in ClientSettings.<Lane>.cs).
+IReadOnlyList<OptionGroup> optionGroups =
+[
+    new OptionGroup("GENERAL", toggles),
+    new OptionGroup("DISPLAY", [
+        SettingToggle.Scaling(settings, v => { if (windowRef is not null) windowRef.Scaling = v; }),
+        SettingToggle.Font(settings, v => ReadableFontFor(menuContent?.Font, v))]),
+    new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, v => { if (player is not null) player.Journal.Recording = v; })]),
+    new OptionGroup("CAMP", [SettingToggle.Fix(settings), SettingToggle.SpellSets(settings), SettingToggle.RestRememorise(settings)]),
+    new OptionGroup("INFO", [SettingToggle.CombatInfo(settings), SettingToggle.PartyHud(settings, on => { if (on) windowRef?.MakeRoomForPanels(); })]),
+    new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings)),
+    new OptionGroup("DIFFICULTY", [SettingToggle.Difficulty(settings)]),
+    new OptionGroup("ITEMS", [SettingToggle.ItemDetails(settings), SettingToggle.SortItems(settings)]),
+    new OptionGroup("CHEATS", [SettingToggle.AutoIdentify(settings), SettingToggle.AutoAmmo(settings), SettingToggle.QuickOff(settings),
+        .. SettingToggle.PartyTools(settings)]),
+    new OptionGroup("SAVES", SettingToggle.SaveOptions(settings)),
+    new OptionGroup("DEBUG", SettingToggle.DebugGroup(settings, debug.Apply)),
+];
+PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
+var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
+var partyWatch = new PartyWatch();
 IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
     new PartyMenuScreen(flow, runner, host, menuContent!.Font, player!.Resources, clientArt!, g => ExploreFor(g, 'A', host))
     {
         Program = menuProgram,
         Items = menuItems,
-        Toggles = toggles,
+        OptionGroups = optionGroups,
         Sound = soundSetting,
         StartWord = player.ProgramWordSetting,
         Characters = () => new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
             Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
         {
             Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram() },
+            SpellName = player!.Resources.SpellName,
+            ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord).Trim(),
             CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         },
     };
@@ -480,6 +528,20 @@ IScreen? LoadInto(char slot, IScreenHost host)
     }
     return loaded is null ? null : ExploreFor(loaded, slot, host);
 }
+// QoL JOURNAL (docs/journal.md): the player's journal records while the option is on, with the game's place and time,
+// and is kept in the engine save's qol.journal section.
+static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
+{
+    p.Journal.Recording = on;
+    p.Journal.Where = () => game() is { } g ? JournalPlace.Of(g) : null;
+    p.Journal.Register(p.Qol);
+}
+// QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
+static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, bool on)
+{
+    if (font is not null)
+        font.Readable = on ? GoldBox.Core.Explore.ReadableFont.Instance : null;
+}
 // One highlight cell (DS:6B2B) for every screen, the party pages over the explore screen too (View's Exit leaves the
 // shop menu on that entry): with --save it starts at the slot's place among the saves present, as the explore
 // screen's own did.
@@ -500,7 +562,7 @@ ExploreScreen ExploreFor(PorGame g, char letter, IScreenHost host) => new(g, pla
             Program = menuProgram,
             Items = menuItems,
             Overlay = true,
-            Toggles = toggles,
+            OptionGroups = optionGroups,
             Sound = soundSetting,
             StartWord = player!.ProgramWordSetting,
         }
@@ -508,8 +570,18 @@ ExploreScreen ExploreFor(PorGame g, char letter, IScreenHost host) => new(g, pla
     LoadSave = slot => LoadInto(slot, host),
     // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
     PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
-    Toggles = toggles,
+    Automap = () => settings.Automap && automap is not null ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
+    AutomapOn = () => settings.Automap && automap is not null,
+    Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
+    OptionGroups = optionGroups,
     Sound = soundSetting,
+    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack)) : null,
+    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings),
+    Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.CombatInfo, () => settings.PartyHud)
+    {
+        Fight = player.FightView,
+        Party = () => g.Memory.Party,
+    },
 };
 
 using var window = new GoldBoxGame(
@@ -556,10 +628,20 @@ using var window = new GoldBoxGame(
 {
     Problem = problem,
     Stretch43 = settings.Stretch43,
+    Scaling = settings.ScalingChoice,
     Palette = palette,
+    RoomForPanelsAtStart = settings.PartyHud,
 };
 window.Input.SkipPauses = settings.SkipPauses;
+ReadableFontFor(menuContent?.Font, settings.ReadableFont);
 windowRef = window;
+// The party HUD first (beside the frame), then the automap (docs/info-panels.md, docs/automap.md).
+var partyHud = new PartyHud(() => game?.Art.Font, () => settings.PartyHud,
+    () => PartyHud.PartySide(game?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
+    () => player?.FightView.Active == true ? player.FightView.Current : game?.Memory.Party?.Current);
+window.SidePanels.Add(partyHud.Picture);
+window.SidePanels.Add(() => automap?.Panel(clientArt?.Overland));
+window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font));
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;
 AmigaView.GridOffText = settings.AmigaGridOffText;
 window.Input.ToggleSound = soundSetting.ToggleMute;

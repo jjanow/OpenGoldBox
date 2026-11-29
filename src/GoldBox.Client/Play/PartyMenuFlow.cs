@@ -81,6 +81,11 @@ public sealed record CharacterPageRequest(CombatPage Page, IReadOnlyList<string>
     public EclCharacter? Sheet { get; init; }
     /// <summary>The coin list: any key takes the row (0x234E1 takes it whatever the key), so Return picks it.</summary>
     public bool PickRows { get; init; }
+    /// <summary>The Items page (0x21F32): with ITEM DETAILS on, L / pad X / a click on DETAILS answer
+    /// <see cref="PartyQol.DetailsAction"/> (docs/party-tools.md).</summary>
+    public bool ItemsPage { get; init; }
+    /// <summary>The item details page (ours, docs/party-tools.md).</summary>
+    public bool Details { get; init; }
 }
 
 /// <summary>The icon editor's page (0x1D1AC): the old and the new combat icon, ready and action frames.</summary>
@@ -140,6 +145,10 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// argument is the load's <c>started</c> hook, to call with the game before its entry runs.</summary>
     public Func<IReadOnlyList<char>>? SaveSlots { get; init; }
     public Func<char, uint, Action<PorGame>, PorGame>? LoadGame { get; init; }
+
+    /// <summary>The SAVES options (docs/saves-qol.md): with its page on, Load and Save pick the slot there; null: the
+    /// program's menus.</summary>
+    public SaveBook? Saves { get; init; }
 
     /// <summary>Exit to DOS.</summary>
     public Action? Quit { get; init; }
@@ -618,12 +627,14 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
         var text = CombatTexts;
         var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false, _itemsCells);
         _itemsCells = page.ListCells;
+        if (PartyQol.ItemDetails) // ours (option ITEM DETAILS): the mark a click opens the details page with
+            page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
         Highlight.ItemList();
         // 0x2D766 with the position word (0 on entry, 0x21F5F; then the row, kept through 0x21F32's loop): the list
         // routine's global top goes to the row at most, so after View's Items a Create shows its list labels.
         Highlight.ListEntered(page.Selected, page.Rows.Count);
         int exit = entries.Count - 1;
-        return ask(new CharacterPageRequest(page, [.. entries.Select(e => ItemsPages.Word(text, e))], null, exit))
+        return ask(new CharacterPageRequest(page, [.. entries.Select(e => ItemsPages.Word(text, e))], null, exit) { ItemsPage = true })
             as ListAnswer ?? new ListAnswer(exit, row);
     }
 
@@ -835,6 +846,16 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// from the letters only; DOSBox-X s21); Escape gives up. The slot, or null (none, Escape).</summary>
     public char? PickSlot()
     {
+        if (Saves is { PageOn: true } book && LoadGame is not null)
+        {
+            // QoL save list page (docs/saves-qol.md), in place of the letter menu
+            if (book.LoadEntries().Count == 0)
+            {
+                _notice = texts.NoSaves;
+                return null;
+            }
+            return SavePages.PickLoad(book, ask);
+        }
         var slots = SaveSlots?.Invoke() ?? [];
         if (slots.Count == 0 || LoadGame is null)
         {
@@ -859,11 +880,23 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
             _notice = texts.NotBuilt(texts.MenuItem((int)PartyMenuItem.Save));
             return false;
         }
-        var (items, keys) = texts.SaveSlots;
-        if (ask(new ChoiceRequest(null, items, false, -1) { MenuPrompt = texts.SaveWhich, Hotkeys = keys }) is not int i
-            || i < 0 || i >= items.Count || keys[i] is < 'A' or > 'J')
-            return false;
-        if (SaveGame(keys[i], Party, _loaded) is { } problem)
+        char slot;
+        if (Saves is { PageOn: true } book)
+        {
+            // QoL save list page (docs/saves-qol.md), in place of the slot menu
+            if (SavePages.PickSave(book, ask) is not { } picked)
+                return false;
+            slot = picked;
+        }
+        else
+        {
+            var (items, keys) = texts.SaveSlots;
+            if (ask(new ChoiceRequest(null, items, false, -1) { MenuPrompt = texts.SaveWhich, Hotkeys = keys }) is not int i
+                || i < 0 || i >= items.Count || keys[i] is < 'A' or > 'J')
+                return false;
+            slot = keys[i];
+        }
+        if (SaveGame(slot, Party, _loaded) is { } problem)
         {
             _notice = problem;
             return false;

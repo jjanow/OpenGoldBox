@@ -157,13 +157,25 @@ public sealed partial class FightSpells : IFightSpells
         return ids;
     }
 
-    /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared.</summary>
-    public static void RemoveSpell(EclCharacter c, int spell)
+    /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared; with
+    /// the rest re-memorising option (<see cref="KeepCastSpells"/>) it is kept pending instead.</summary>
+    public static void RemoveSpell(EclCharacter c, int spell) => RemoveSpell(c, spell, KeepCastSpells());
+
+    /// <summary>
+    /// QoL option (phase 6 lane A, off = PoR): a cast spell's slot stays as a pending spell (bit 7), as Pools of Darkness
+    /// does (tpov_00ec:186d, docs/re/cotab-fix.md), so the next camp rest memorises it again. Set by the Client from its
+    /// settings; tests use the <see cref="RemoveSpell(EclCharacter, int, bool)"/> overload.
+    /// </summary>
+    public static Func<bool> KeepCastSpells { get; set; } = () => false;
+
+    /// <summary>START 0x202B (<paramref name="keep"/> false) or PoD's tpov_00ec:186d (true): the first memorised slot
+    /// holding <paramref name="spell"/> (exact byte, so a pending one never matches) is cleared, or gets bit 7.</summary>
+    public static void RemoveSpell(EclCharacter c, int spell, bool keep)
     {
         for (int i = 0; i < MemorisedSlots; i++)
             if (c[Memorised + i] == (byte)spell)
             {
-                c[Memorised + i] = 0;
+                c[Memorised + i] = keep ? (byte)(spell | 0x80) : (byte)0;
                 return;
             }
     }

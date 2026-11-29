@@ -14,7 +14,7 @@ namespace GoldBox.Client.Screens;
 /// alone: up/down (keys, d-pad, stick, hover) pick a row, Confirm / a click chooses, Cancel / a right click goes back,
 /// left/right page a long list.
 /// </summary>
-public sealed class CharactersScreen : IScreen
+public sealed partial class CharactersScreen : IScreen
 {
     private readonly TextFont _font;
     private readonly IScreenHost _host;
@@ -29,9 +29,18 @@ public sealed class CharactersScreen : IScreen
     /// <summary>The rules check of a Curse character (from the Curse program), or null.</summary>
     public IRulesCheck? CotabCheck { get; init; }
 
-    /// <summary>One page: a title, text lines, then the rows to choose from.</summary>
+    /// <summary>One page: a title, text lines, then the rows to choose from. <see cref="Steps"/>: rows whose value
+    /// left / right (or a click on the − / + marks) step back and on (the editor); <see cref="Rebuild"/> makes the page
+    /// again after a step, so its labels show the new values.</summary>
     private sealed record Page(string Title, IReadOnlyList<string> Lines, IReadOnlyList<(string Label, Action Run)> Rows,
-        IReadOnlyList<string>? Header = null);
+        IReadOnlyList<string>? Header = null)
+    {
+        public IReadOnlyDictionary<int, Action<bool>>? Steps { get; init; }
+        public Func<Page>? Rebuild { get; init; }
+    }
+
+    /// <summary>The columns of the editor's − and + marks on a step row.</summary>
+    private const int MinusCol = 33, PlusCol = 36;
 
     private readonly Stack<Page> _pages = new();
     private int _selected;
@@ -105,6 +114,7 @@ public sealed class CharactersScreen : IScreen
         foreach (var target in Transfers.BuiltIn.Keys.Where(t => t != c.Native?.Format))
             rows.Add(($"TRANSFER TO {target.ToUpperInvariant()}", () => Open(TransferPage(c, target))));
         rows.Add(("HISTORY", () => Open(HistoryPage(c))));
+        rows.Add(("EDIT", () => Open(EditPage(c))));
         if (_lib.Versions(c.Id).Count > 0)
             rows.Add(("UNDO THE LAST CHANGE", () => Undo(c.Id)));
         rows.Add(("DELETE", () => Open(new Page("DELETE " + c.Name.ToUpperInvariant() + "?",
@@ -196,6 +206,11 @@ public sealed class CharactersScreen : IScreen
         _pages.Pop();
         _selected = 0;
         _top = 0;
+        if (Current.Rebuild is { } make) // an editor page: its labels show the values changed below it
+        {
+            _pages.Pop();
+            _pages.Push(make());
+        }
     }
 
     /// <summary>Rebuilds the main list and, when open, the character's page (after a change).</summary>
@@ -314,6 +329,11 @@ public sealed class CharactersScreen : IScreen
             if (RowOf(i) is { } r && click.Y / 8 == r)
             {
                 _selected = i;
+                if (Current.Steps?.GetValueOrDefault(i) is { } step && click.X / 8 >= MinusCol - 1)
+                {
+                    Step(step, click.X / 8 >= PlusCol - 1);
+                    return null;
+                }
                 return GameAction.Confirm;
             }
         return null;
@@ -333,6 +353,12 @@ public sealed class CharactersScreen : IScreen
     public void Update(ActionInput input)
     {
         int n = Current.Rows.Count;
+        if (Current.Steps?.GetValueOrDefault(_selected) is { } step
+            && (input.Pressed(GameAction.MenuLeft) || input.Pressed(GameAction.MenuRight)))
+        {
+            Step(step, input.Pressed(GameAction.MenuRight));
+            return;
+        }
         if (input.Pressed(GameAction.MenuUp))
             _selected = (_selected + n - 1) % n;
         if (input.Pressed(GameAction.MenuDown))
@@ -386,6 +412,13 @@ public sealed class CharactersScreen : IScreen
                 Chrome.Text(f, _font, 2, r, Fit(p.Rows[i].Label, 36), i == _selected ? Chrome.White : Chrome.Cyan);
         if (RowOf(_selected) is { } sel)
             Chrome.Text(f, _font, 1, sel, ">", Chrome.Yellow);
+        if (p.Steps is { } steps)
+            foreach (var i in steps.Keys)
+                if (RowOf(i) is { } r)
+                {
+                    Chrome.Text(f, _font, MinusCol, r, "-", Chrome.Yellow);
+                    Chrome.Text(f, _font, PlusCol, r, "+", Chrome.Yellow);
+                }
         if (Scrolls)
             Chrome.Text(f, _font, 2, MoreRow, $"MORE ({_top + 1}-{Math.Min(_top + Visible, p.Rows.Count)} OF {p.Rows.Count})", Chrome.Grey);
         var b = input.Bindings;

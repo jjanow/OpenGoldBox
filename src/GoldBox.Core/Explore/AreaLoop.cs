@@ -575,6 +575,12 @@ public sealed class AreaLoop
     private bool _afterCampOrLook;
 
     /// <summary>
+    /// $49F2 as the next command read leaves it (0x40DB–0x40FA): the current block, or the cell as it is after a camp
+    /// or a Look. For a save made at the command line as a camp Save would make it (QoL SAVE ANYWHERE, AUTOSAVE).
+    /// </summary>
+    public ushort PreviousScriptAtRead => _afterCampOrLook ? Memory.Read(PreviousScript) : (ushort)Vm.CurrentScript;
+
+    /// <summary>
     /// The camp routine 0x3B19: vector 2, the camp menu (0x196A0), vector 3 if the rest was interrupted, redraw. Both
     /// vectors run through the run loop 0x3EB7 alone: a NEWECL there is not followed here (no 0x3EFA); the script-changed
     /// flag stays set and the next command's vector 0 (0x41A1) or a Look's vector 1 (0x4159) follows it (s52: Core had

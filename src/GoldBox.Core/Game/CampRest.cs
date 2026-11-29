@@ -20,6 +20,13 @@ public interface ICampRestUi
     /// <summary>Every 288 ticks (0x2463D): the heal message (always), then a key; <paramref name="anyone"/>: the party list is redrawn.</summary>
     void PartyHealed(bool anyone);
 
+    /// <summary>
+    /// The heal message with or without the rest time drawn first: Curse's rest loop (tpov_00b6:08a1) draws the rest
+    /// time only when it runs with its display flag, which its FIX (tpov_009d:2338) passes as 0
+    /// (<see cref="CampRest.Run(ICampRestUi, bool)"/> with quiet). The plain rest always draws it.
+    /// </summary>
+    void PartyHealed(bool anyone, bool showRestTime) => PartyHealed(anyone);
+
     /// <summary>A pending spell memorised (0x246F1: its message and the spell name, then a key).</summary>
     void Memorised(EclCharacter c, int spell);
 
@@ -145,28 +152,36 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// count (0x2463D); the preparation timers (0x248D6, 0x2497E); then, when $6DD2 &gt; 0, DS:49FB + 1 and at
     /// $6DD2 or more it restarts at 0 and 1d100 ≤ $6DD3 interrupts the rest. Returns whether it was interrupted.
     /// </summary>
-    public bool Run(ICampRestUi ui)
+    public bool Run(ICampRestUi ui) => Run(ui, quiet: false);
+
+    /// <summary>
+    /// The rest loop; <paramref name="quiet"/> is Curse's rest loop (tpov_00b6:0cef) with its display flag 0, as its FIX
+    /// calls it: the rest time set by the caller, no rest-time menu, no key poll or stop question, the rest time not
+    /// shown every 5th tick nor before the heal message (docs/re/cotab-fix.md). The ticks are the same.
+    /// </summary>
+    public bool Run(ICampRestUi ui, bool quiet)
     {
         for (int i = 0; i < Party.Count && i < State.PrepTimers.Length; i++)
             State.PrepTimers[i] = 0;
         Array.Fill(State.EffectFlags, (byte)1);
         byte tick = 0, shown = 0;
         bool interrupted = false;
-        bool stop = !ui.ChooseRestTime(new RestTimeMenu(State, Memory.Party));
+        bool stop = !quiet && !ui.ChooseRestTime(new RestTimeMenu(State, Memory.Party));
         while (!stop && State.RestTimeLeft)
         {
-            if (ui.StopAsked())
+            if (!quiet && ui.StopAsked())
                 stop = true;
             if (stop)
                 break;
             CampTime.Decrement(State, 5, CampTime.Minutes, Memory.Party);
             if (++shown >= 5)
             {
-                ui.ShowRestTime();
+                if (!quiet)
+                    ui.ShowRestTime();
                 shown = 0;
             }
             CampTime.Advance(Memory, State, CampTime.Minutes, 5, removeEffect);
-            HealTick(ui);
+            HealTick(ui, quiet);
             PrepTick(ui);
             PrepBaseTick(ref tick, ui);
             ushort safe = Memory.Read(SafeTicksCell);
@@ -192,7 +207,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// 0x2463D: DS:6DD8 + 1; at 288 each party member is healed 1 HP (0x2C647 without bypass), the message shows
     /// whoever was healed, and the count restarts.
     /// </summary>
-    private void HealTick(ICampRestUi ui)
+    private void HealTick(ICampRestUi ui, bool quiet)
     {
         State.HealTicks++;
         if (State.HealTicks < HealTicks)
@@ -201,7 +216,10 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
         foreach (var c in Party)
             if (heal(c))
                 anyone = true;
-        ui.PartyHealed(anyone);
+        if (quiet)
+            ui.PartyHealed(anyone, showRestTime: false);
+        else
+            ui.PartyHealed(anyone);
         State.HealTicks = 0;
     }
 

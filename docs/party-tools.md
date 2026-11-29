@@ -1,0 +1,112 @@
+# Party tools, item cheats and item options
+
+Status: **draft 1, built** (phase 6, lanes E and H). Code: `src/GoldBox.Core/Game/PartyTools.cs` (the tools on the
+records), `src/GoldBox.Client/Screens/PartyToolsScreen.cs` (the PARTY TOOLS page), `src/GoldBox.Client/Play/PartyQol.cs`
+(item details, sorting, the party watch), `src/GoldBox.Client/Play/RaceHackStore.cs`; settings in
+`ClientSettings.Party.cs`, rows in `SettingToggle.Party.cs`. The character editor of the character manager is in
+`character-format.md` §10.
+
+Every item here is an option, **off by default; off = the original game**. With all of them off nothing reads or writes
+the party. No Gold Box program has any of these: the tools and cheats come from the Gold Box Companion (GBC 2.65,
+`re/gbc-features.md` sections 2, 3, 6 and 9), which edits the running game's memory; item details and sorting are
+ours. Where a tool repeats a rule of the program, it runs the engine's port of that routine, not a formula of its own.
+
+## 1. Where they are
+
+- **OPTIONS page** (controls screen, F1 / pad Back, then OPTIONS): group **ITEMS** (ITEM DETAILS, SORT ITEMS) and group
+  **CHEATS** (AUTO-IDENTIFY, AUTO-AMMO, QUICK OFF AFTER FIGHTS, LEVEL UP ANYWHERE, FIX STATS, ENCAMP-FIX, FIX DRAIN,
+  RACE HACK, CLASS CONVERSIONS, INVENTORY COPY). Each row's help names what it does.
+- **PARTY TOOLS page**: the controls screen opened while exploring (not in a fight) has a PARTY TOOLS row when any of
+  the six tools is on. It lists the tools that are on. Up / down (keys, d-pad, stick, hover) pick a row, Confirm or a
+  click chooses, Cancel or a right click goes back. A tool for one member asks for the member first.
+- **Items page** (View > Items anywhere outside a fight): ITEM DETAILS and SORT ITEMS (below).
+
+## 2. Party tools (PARTY TOOLS page)
+
+| Tool | Option | What it does | Program routine used |
+|---|---|---|---|
+| Level up | LEVEL UP ANYWHERE | While the member is okay and a class can rise, the hall trains it, free | the hall's test and level-up (`TrainingHall.Scan`, `Train`; GAME.OVR 0x1C32D, 0x1C823) |
+| Fix stats | FIX STATS | THAC0, saves, spell slots, thief skills from the levels, for the whole party | the level stats 0x2AA87 (`LevelStats.Apply`) |
+| Encamp-fix | ENCAMP-FIX | Heals the whole party at once; no time passes | the rest's heal 0x2C647 (one point, no bypass), repeated |
+| Fix drain | FIX DRAIN (with ENCAMP-FIX) | Restores drained levels first | Restoration, spell 56 (0x29C5B), once per drained level |
+| Race hack / restore races | RACE HACK | Every demi-human becomes human; RESTORE RACES puts the races back | none (a record edit) |
+| Class conversion | CLASS CONVERSIONS | Level-1 fighter to paladin or ranger, level-1 thief to monk | the level stats 0x2AA87 after the change |
+| Inventory copy | INVENTORY COPY | Copies one member's items to another, unreadied | none (a record edit) |
+
+After each tool the member's stats are recalculated (START 0x1758, `StatRecalc`).
+
+**Level up.** GBC levels up with no hall, for free, several levels at once, with no experience lost. Ours: while the
+member's status is okay (the hall's first test) and the hall's class test (`TrainingHall.Scan`: the experience reaches
+the next level, the class's table goes on, the race limit START 0x3AF7 does not stop it) offers a class, the hall's
+level-up runs with the program's own cheat path (no 1000 gold). So levels, drained-level bookkeeping, level stats,
+hit dice (the game's generator) and the new magic-user spell are the hall's. Two differences, on purpose: the hall's
+experience cap (one level per visit, written before training) is not applied, so several levels come at once and no
+experience is lost; and each new magic-user spell is chosen afterwards on a LEARN WHICH SPELL? page (the hall's Learn
+list; it has no way out, as in the hall). Unlike GBC, the race level limits stay: the race hack lifts them. GBC's
+editable `Levels.txt` (levels up to 40, its own HP and THAC0 tables) is not used: PoR's own tables decide, so a class
+stops where PoR's experience table ends (fighter 8 …).
+- A magic-user level with no spell left to learn: the hall's original write of 1 into the maximum hit points is an
+  original bug, fixed in the hall itself (`re/original-bugs.md`), so the tool has it fixed too.
+
+**Fix stats.** GBC's option recomputes THAC0, saves and spells per day from the level (needed after its over-levelling).
+Ours runs the program's level-stats routine on each member, as after any level change.
+
+**Encamp-fix and fix drain.** GBC's encamp-fix heals every character at once ("PoR FIX for every game"). Ours repeats the
+rest's daily heal (0x2C647, one point, no bypass) until the member is full or the heal refuses: a status the program does
+not heal (dead, petrified, gone…) or the rot effect 0x32. Memorising, effect timers and the clock are left alone: no time
+passes. With FIX DRAIN, each drained level (record 0x74) is first given back by the program's Restoration, as the spell
+does it (HP share back, the lowest class raised, experience up to that level, level stats). When no class qualifies
+(the program's residue path, which raises the byte after the levels), the tool stops instead.
+
+**Race hack.** Race byte 0x2E: dwarf, elf, gnome, half-elf, halfling, half-orc (1–6) become human (7), so START 0x3AF7
+no longer stops training. Racial effects already on the record (infravision …) stay. The races taken are kept in the
+engine save's QoL section `raceHack` (§5), so RESTORE RACES works after a Save and Load. Restore only changes back a
+member that is still human.
+
+**Class conversion.** GBC 2.31's PoR class hack ("experimental, no items"). The member must be single-classed in the
+source class (class code 0x2F = the slot, no other level) at level 1. The program's own tables then decide: the
+abilities must meet the class minimums Create clamps by (DS:3F81, class × 6 + ability) and the alignment must be in the
+class's alignment list (DS:3FE7; an empty list is not checked). PoR's race tables offer none of these classes, so the race
+is not checked (as GBC). The level moves to the new slot, the class code is set, the level stats run. Items are not
+checked: a readied item the new class may not use stays readied. GBC also gives paladins and rangers temporary fighter
+levels in a fight so they sweep; that is not done `[?]` (PoR's sweep reads the fighter level 0x98).
+
+**Inventory copy.** GBC's Save Game Editor duplicates one character's inventory to another. Ours copies each item of
+the first member to the second, unreadied, until the second carries 16 items (the program's limit).
+
+## 3. Item cheats (the party watch)
+
+The Client checks the party on every update while the game logic waits (`PartyWatch`), so the change shows at once.
+
+| Option | Default | What it does |
+|---|---|---|
+| AUTO-IDENTIFY | OFF | When a member's item count changes, every item in that member's pack is identified (hide mask 0x35 := 0, as the shop's Id). Loot in the pool still needs Detect Magic (GBC). |
+| AUTO-AMMO | OFF (20 / 50 / 99) | Outside fights, each stack of arrows (type 0x49), bolts (0x1C) or darts (9) with a count of at least 1 is raised to the amount; never lowered. Only stacks with plus ≤ `AutoAmmoMaxPlus` (settings file, default 0). The weight word is rebuilt. |
+| QUICK OFF AFTER FIGHTS | OFF | When a fight ends, Quick (0x10F) is turned off for every member the program's own "party to manual" takes back (0x84 < 0x80, status not animated). |
+
+- Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC says
+  only "arrows/bolts/darts" and lets each game set the highest plus; its default plus is not known `[?]`.
+- Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
+
+## 4. Item options (Items page)
+
+**ITEM DETAILS** (ours). On the Items page a DETAILS mark shows at the right of the heading row. L, the pad's X, or a
+click on the mark opens the details of the selected item: every field of its 63-byte record (type, name words, plus, save
+bonus, readied, cursed, hide mask, weight, count, value, props and what they mean) and its type's ITEMS entry (slot,
+hands, AC code, damage, rate, range, class mask, flags). Read-only. The numbers are the record's, so an unidentified
+item's plus shows too (the page says the item is not identified). Exit, Escape, a right click or the pad's B go back to
+the Items page. The program's menu row is not changed (a shop's row is already 40 columns).
+
+**SORT ITEMS** (ours; no Gold Box game nor GBC sorts). Each time the Items page is drawn the member's items are sorted:
+readied first, then by the base slot (ITEMS byte 0: weapons, armour … scrolls), by type, higher plus first; equal items
+keep their order. Off: the pack's own order.
+
+## 5. Engine save section `raceHack`
+
+`qol.raceHack` (module-format.md §15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
+changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
+
+## 6. Open `[?]`
+
+- GBC's default highest plus for auto-ammo, and the ammunition types of the later games.
+- GBC's temporary fighter levels for converted paladins and rangers in a fight.

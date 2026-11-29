@@ -127,4 +127,9 @@ public sealed record EngineSaveDocument
     public PorSaveLayout? Por { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
+    /// <summary>
+    /// The QoL features' own state (phase 6: automap, stored spells, save notes…), one section per feature by name
+    /// (<see cref="QolSaveSections"/>); null = none. Never written to the original game's files.
+    /// </summary>
+    public SortedDictionary<string, JsonNode?>? Qol { get; init; }
 }

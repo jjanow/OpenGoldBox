@@ -17,6 +17,8 @@ public sealed class CampContext
     public ClientResources Resources { get; init; } = new();
     /// <summary>Writes save slot A..J; returns null when written, else what went wrong.</summary>
     public Func<char, string?>? Save { get; init; }
+    /// <summary>The SAVES options (docs/saves-qol.md): with its page on, Save picks the slot there; null: the program's menu.</summary>
+    public SaveBook? Saves { get; init; }
     /// <summary>Quit to DOS (closes the Client).</summary>
     public Action? Quit { get; init; }
     /// <summary>The icon editor 0x1D1AC on a character (Alter Icon), or null when the Client has none.</summary>
@@ -34,6 +36,12 @@ public sealed class CampContext
     /// <summary>Called with the entry Magic (0x18C22) is about to run ("cast", "memorize", "scribe", "display", "rest"),
     /// for the dispatch check against the program (CampMenuProgramTests); null in play.</summary>
     public Action<string>? MagicEntry { get; set; }
+
+    /// <summary>The camp-care options (FIX, spell sets, rest re-memorising; docs/qol-plan.md lane A); all off = PoR.</summary>
+    public CampCareOptions Care { get; init; } = new();
+
+    /// <summary>The camp's FIX (Curse, <see cref="GoldBox.Core.Game.CampFix"/>) on this game; null without one.</summary>
+    public GoldBox.Core.Game.CampFix? Fix { get; init; }
 
     /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.</summary>
     public OutsideEffectMessages OutsideMessages(bool resting) =>
@@ -264,8 +272,8 @@ public static class CampScreens
     }
 
     /// <summary>A bottom-line menu from a program line; the answer is the hotkey of the chosen item, '\0' on cancel.</summary>
-    private static char Menu(CampContext c, string line, string? prompt, bool partySelect = true,
-        int? up = null, int? down = null, Action? selectMember = null)
+    internal static char Menu(CampContext c, string line, string? prompt, bool partySelect = true,
+        int? up = null, int? down = null, Action? selectMember = null, IReadOnlyList<int>? columns = null)
     {
         var (items, keys) = ParseMenu(line);
         while (true)
@@ -279,6 +287,7 @@ public static class CampScreens
                 UpAnswer = up,
                 DownAnswer = down,
                 Animates = true, // the camp unit's menus pass 1 (0x18C73, 0x194D0, 0x19750, …)
+                Columns = columns,
             }) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
@@ -322,14 +331,15 @@ public static class CampScreens
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
         c.Trade.RosterDrawn(); // its case 2 draws the party list (00BA:286A; D s39: a held name shows cyan again)
         c.Dialog.Text.Put(18, 1, c.Text[Msg.MakesCamp], 10);   // column 1, row 18 (0x196A0)
-        c.Spells.ResetParty(c.Party.Members);
+        CampCare.ResetParty(c); // 0x17A45 (with rest re-memorising, PoD's: scrolls only)
         bool interrupted = false;
         try
         {
             string line = menuLine ?? "Save View Magic Rest Alter Exit";
+            var (careLine, carePrompt, careColumns) = CampCare.MenuLine(c, line, c.Text[Msg.CampPrompt]);
             while (!interrupted)
             {
-                char k = Menu(c, line, c.Text[Msg.CampPrompt]);
+                char k = Menu(c, careLine, carePrompt, columns: careColumns);
                 if (k is '<' or '>' or '=')
                     continue;
                 switch (k)
@@ -353,6 +363,9 @@ public static class CampScreens
                         break;
                     case 'E' or '\0':
                         return false;
+                    default:
+                        interrupted = CampCare.Command(c, k); // FIX, spell sets (options; unknown keys do nothing)
+                        break;
                 }
             }
             return interrupted;
@@ -363,7 +376,7 @@ public static class CampScreens
             // the party list with it; a plain Exit redraws only the view (0x3B48), so a held name stays (D s39).
             if (interrupted)
                 c.Trade.RosterDrawn();
-            c.Spells.ResetParty(c.Party.Members);
+            CampCare.ResetParty(c);
             if (c.Cast is { } cast)
                 cast.Remembered = null;
             c.State.Camping = false;
@@ -378,15 +391,27 @@ public static class CampScreens
     /// (DS:557D := 1 at 0x2028F).</summary>
     public static bool Save(CampContext c)
     {
-        var (items, keys) = ParseMenu(c.Text.Original(Msg.SaveSlots));
-        int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, -1)
+        char slot;
+        if (c.Saves is { PageOn: true } book)
         {
-            MenuPrompt = c.Text[Msg.SaveWhich].TrimEnd(),
-            Hotkeys = keys,
-            Animates = c.State.Camping, // 0x1FD7B: DS:49F3 = 2
-        }) is int a ? a : -1;
-        if (i < 0 || i >= items.Count || keys[i] is < 'A' or > 'J')
-            return false;
+            // QoL save list page (docs/saves-qol.md), in place of the program's slot menu
+            if (SavePages.PickSave(book, c.Dialog.Ask) is not { } picked)
+                return false;
+            slot = picked;
+        }
+        else
+        {
+            var (items, keys) = ParseMenu(c.Text.Original(Msg.SaveSlots));
+            int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, -1)
+            {
+                MenuPrompt = c.Text[Msg.SaveWhich].TrimEnd(),
+                Hotkeys = keys,
+                Animates = c.State.Camping, // 0x1FD7B: DS:49F3 = 2
+            }) is int a ? a : -1;
+            if (i < 0 || i >= items.Count || keys[i] is < 'A' or > 'J')
+                return false;
+            slot = keys[i];
+        }
         // The Amiga's game save (hunk 16 +0x155A) leaves the text window alone: its saving line and the
         // character files' disk-access line go to row 24 through the string routine for the disk's time
         // (hunk 16 +0x1780, +0x564…; machine time, not shown, as the script load's row-24 line), and row 24 is blanked
@@ -395,7 +420,7 @@ public static class CampScreens
         if (!amiga)
             c.Dialog.Show(c.Text[Msg.Saving]);
         bool written = true;
-        if (c.Save?.Invoke(keys[i]) is { } problem)
+        if (c.Save?.Invoke(slot) is { } problem)
         {
             c.Dialog.Say(AmigaView.Case(problem), colour: 14);
             written = false;
@@ -540,9 +565,13 @@ public static class CampScreens
 
         public void ShowRestTime() => Draw(0);
 
-        public void PartyHealed(bool anyone)
+        public void PartyHealed(bool anyone) => PartyHealed(anyone, true);
+
+        /// <summary>The heal message; Curse's FIX rest (display flag 0, tpov_00b6:08a1) does not draw the rest time first.</summary>
+        public void PartyHealed(bool anyone, bool showRestTime)
         {
-            Draw(0);
+            if (showRestTime)
+                Draw(0);
             if (anyone)
                 c.Trade.RosterDrawn(); // 0x2463D redraws the party list when anyone healed
             if (AmigaView.On)

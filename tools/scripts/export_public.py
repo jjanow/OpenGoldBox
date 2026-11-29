@@ -7,7 +7,9 @@ TARGET must not exist or must be an empty folder. The tree is built from an **al
 
 - our code: `src/**`, `tests/**` (minus any `private/` or `fixtures-private/` folder), `tools/scripts/**`
   (the reference extraction tools), `play.sh` (the Client launcher), `*.sln` / `*.slnx` / `Directory.Build.*` at the root;
-- our docs: `docs/module-format.md`, `docs/character-format.md`, `docs/schemas/**`, `docs/re/**/*.md` (format specs written by us);
+- our docs: `docs/module-format.md`, `docs/character-format.md`, the phase 6 specs (`docs/automap.md`, `docs/info-panels.md`, `docs/party-tools.md`, `docs/debug-tools.md`,
+  `docs/saves-qol.md`, `docs/journal.md`),
+  `docs/schemas/**`, `docs/re/**/*.md` (format specs written by us);
 - the public `README.md`, `LICENSE` and `.gitignore` from `tools/public/` (copied to the tree root).
 
 Never exported: `reverse-engineering/**` (disk images, extracted files, picture dumps), `docs/manuals/**`, PLAN.md,
@@ -51,6 +53,12 @@ ALLOW = [
     "play.sh",
     "docs/module-format.md",
     "docs/character-format.md",
+    "docs/info-panels.md",
+    "docs/automap.md",
+    "docs/party-tools.md",
+    "docs/debug-tools.md",
+    "docs/saves-qol.md",
+    "docs/journal.md",
     "docs/schemas/**",
     "docs/re/**.md",
 ]

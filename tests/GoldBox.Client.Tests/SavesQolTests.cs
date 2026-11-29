@@ -1,0 +1,456 @@
+using GoldBox.Client.Input;
+using GoldBox.Client.Play;
+using GoldBox.Client.Screens;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
+using Microsoft.Xna.Framework.Input;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// The SAVES options (docs/saves-qol.md): slot files, the qol section, backups with notes, autosave rotation and
+/// triggers, the save page, Save anywhere. The game tests skip without GOLDBOX_POR_DIR.
+/// </summary>
+[Collection(AmigaViewStatic.Name)]
+public class SavesQolTests
+{
+    private static string? Dir()
+    {
+        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
+        return string.IsNullOrWhiteSpace(d) || !Directory.Exists(d) ? null : d;
+    }
+
+    private static EngineSaveDocument Blank(byte hour = 0)
+    {
+        var bytes = new byte[PorSaveGame.Size];
+        bytes[PorSaveGame.Off4900 + 2 * (0x49C9 - 0x4900)] = hour; // $49C9: the hour
+        bytes[PorSaveGame.Off4900 + 2 * (0x49C5 - 0x4900)] = 20;   // $49C5: map 20
+        bytes[PorSaveGame.OffLocationType] = 1;
+        return PorEngineSave.FromOriginal(bytes, readFile: null, new SaveModuleRef { Id = "test" });
+    }
+
+    private static void InTemp(Action<string> test)
+    {
+        var tmp = Directory.CreateTempSubdirectory("goldbox-saves-");
+        try
+        {
+            test(tmp.FullName);
+        }
+        finally
+        {
+            tmp.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Slots_keep_the_originals_files_and_put_the_others_in_subfolders()
+    {
+        var book = new SaveBook(new ClientSettings(), "/s");
+        Assert.Equal(Path.Combine("/s", "a.json"), book.WritePath('A'));
+        Assert.Equal(Path.Combine("/s", "j.json"), book.WritePath('j'));
+        Assert.Equal(Path.Combine("/s", "more", "k.json"), book.WritePath('K'));
+        Assert.Equal(Path.Combine("/s", "auto", "auto-3.json"), book.WritePath('3'));
+        Assert.Equal('C', SaveBook.BuildLetter('C'));
+        Assert.Equal('A', SaveBook.BuildLetter('K'));
+        Assert.Equal('A', SaveBook.BuildLetter('1'));
+        Assert.Equal(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], book.SaveSlots());
+        Assert.False(book.PageOn);
+    }
+
+    [Fact]
+    public void An_extra_slots_save_has_no_slot_letter_so_an_export_must_name_one()
+    {
+        var save = SaveBook.Finish(Blank(), 'K');
+        Assert.Null(save.Por!.Slot);
+        Assert.Throws<FormatException>(() => PorEngineSave.ToOriginalFiles(save));
+        var files = PorEngineSave.ToOriginalFiles(save, 'C');
+        Assert.Equal("SAVGAMC.DAT", files[0].Name);
+        Assert.Equal("A", SaveBook.Finish(Blank(), 'A').Por!.Slot ?? "A");
+    }
+
+    [Fact]
+    public void The_qol_section_is_left_out_with_every_option_off()
+    {
+        var settings = new ClientSettings();
+        var book = new SaveBook(settings, "/s");
+        var qol = new QolSaveSections();
+        book.Register(qol);
+        book.Writing = ('A', "camp");
+        Assert.Null(qol.Attach(Blank()).Qol); // the engine save as before the options
+        settings.SaveList = true;
+        book.Writing = ('K', "camp");
+        var section = qol.Attach(Blank()).Qol![SaveBook.QolKey]!;
+        Assert.Equal("camp", (string?)section["kind"]);
+        Assert.Equal("K", (string?)section["slot"]);
+        book.Writing = ('B', "anywhere");
+        Assert.Null(qol.Attach(Blank()).Qol![SaveBook.QolKey]!["slot"]);
+    }
+
+    [Fact]
+    public void An_overwrite_keeps_numbered_backups_with_notes_and_restores_one()
+    {
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { SaveBackups = true };
+            var book = new SaveBook(settings, folder);
+            book.Write('B', Blank(hour: 1));
+            book.PendingNote = "BEFORE THE KEEP";
+            book.Write('B', Blank(hour: 2));
+            book.Write('B', Blank(hour: 3)); // no note
+            var backups = book.Backups('B');
+            Assert.Equal([2, 1], backups.Select(b => b.Number));
+            Assert.Null(backups[0].Note);
+            Assert.Equal("BEFORE THE KEEP", backups[1].Note);
+            Assert.Equal("0.00.00 01:00", backups[1].Time);
+            Assert.Equal("SLUMS", backups[1].Area);
+            Assert.Equal("0.00.00 03:00", book.Entry('B')!.Time);
+
+            book.Restore(backups[1]);
+            Assert.Equal("0.00.00 01:00", book.Entry('B')!.Time);
+            var after = book.Backups('B');
+            Assert.Equal([3, 2, 1], after.Select(b => b.Number)); // the replaced save became backup 3
+            Assert.Equal("0.00.00 03:00", after[0].Time);
+            Assert.StartsWith("BEFORE RESTORE", after[0].Note);
+
+            settings.SaveBackups = false;
+            book.Write('B', Blank(hour: 4));
+            Assert.Equal(3, book.Backups('B').Count); // off: overwritten as the original does
+        });
+    }
+
+    [Fact]
+    public void Autosaves_rotate_over_the_oldest_file()
+    {
+        InTemp(folder =>
+        {
+            var book = new SaveBook(new ClientSettings { Autosaves = 3 }, folder);
+            var seen = new List<char>();
+            for (int i = 0; i < 5; i++)
+            {
+                char slot = book.NextAutosave();
+                seen.Add(slot);
+                book.Write(slot, Blank((byte)i));
+                File.SetLastWriteTimeUtc(book.WritePath(slot), new DateTime(2026, 1, 1, 0, i, 0, DateTimeKind.Utc));
+            }
+            Assert.Equal(['1', '2', '3', '1', '2'], seen);
+            Assert.Equal(['2', '1', '3'], book.Autosaves().Select(e => e.Slot));
+            Assert.Empty(Directory.EnumerateFiles(folder)); // nothing beside the original slots' files
+        });
+    }
+
+    [Fact]
+    public void The_load_page_lists_every_save_and_its_backups_page_restores()
+    {
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { MoreSaveSlots = true, SaveBackups = true, Autosaves = 3 };
+            var book = new SaveBook(settings, folder);
+            book.Write('A', Blank(1));
+            book.Write('A', Blank(2));
+            book.Write('M', Blank(5));
+            book.Write('1', Blank(7));
+            var asked = new List<PlayerRequest>();
+            var answers = new Queue<object?>();
+            object? Ask(PlayerRequest r)
+            {
+                asked.Add(r);
+                return answers.Dequeue();
+            }
+
+            answers.Enqueue(new ListAnswer(0, 3)); // LOAD on the autosave (row 3: A, M, heading, @1)
+            Assert.Equal('1', SavePages.PickLoad(book, Ask));
+            var page = Assert.IsType<ListRequest>(asked[0]);
+            Assert.Equal(["LOAD", "BACKUPS", "EXIT"], page.Actions);
+            Assert.Equal(4, page.Rows.Count);
+            Assert.StartsWith("A  SLUMS", page.Rows[0]);
+            Assert.StartsWith("M  SLUMS", page.Rows[1]);
+            Assert.Equal("AUTOSAVES", page.Rows[2]);
+            Assert.Contains(2, page.Labels);
+            Assert.StartsWith("1  SLUMS", page.Rows[3]);
+
+            asked.Clear();
+            answers.Enqueue(new ListAnswer(1, 0)); // BACKUPS of A
+            answers.Enqueue(new ListAnswer(0, 0)); // RESTORE backup 1
+            answers.Enqueue(new ListAnswer(2, 0)); // EXIT
+            Assert.Null(SavePages.PickLoad(book, Ask));
+            Assert.Equal("BACKUPS OF A", Assert.IsType<ListRequest>(asked[1]).Lines[0].Text);
+            Assert.Equal("0.00.00 01:00", book.Entry('A')!.Time);
+        });
+    }
+
+    [Fact]
+    public void The_save_page_shows_every_slot_and_asks_a_note_over_a_save()
+    {
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { SaveBackups = true };
+            var book = new SaveBook(settings, folder);
+            book.Write('C', Blank(1));
+            var asked = new List<PlayerRequest>();
+            var answers = new Queue<object?>([new ListAnswer(0, 2), "  OLD ONE "]);
+            Assert.Equal('C', SavePages.PickSave(book, r =>
+            {
+                asked.Add(r);
+                return answers.Dequeue();
+            }));
+            var page = Assert.IsType<ListRequest>(asked[0]);
+            Assert.Equal(10, page.Rows.Count); // A–J (MORE SLOTS off)
+            Assert.Equal("A  EMPTY", page.Rows[0]);
+            Assert.StartsWith("C  SLUMS", page.Rows[2]);
+            Assert.Equal(SavePages.NotePrompt, Assert.IsType<TextRequest>(asked[1]).Prompt);
+            Assert.Equal("OLD ONE", book.PendingNote);
+
+            // an empty slot: no note asked
+            answers = new Queue<object?>([new ListAnswer(0, 0)]);
+            asked.Clear();
+            Assert.Equal('A', SavePages.PickSave(book, r =>
+            {
+                asked.Add(r);
+                return answers.Dequeue();
+            }));
+            Assert.Single(asked);
+        });
+    }
+
+    [Fact]
+    public void Area_names_come_from_the_module_then_the_map_then_the_wilderness()
+    {
+        Assert.Equal("SLUMS", SaveAreaNames.Of(1, 20, 20));
+        Assert.Equal("WEALTHY AREA", SaveAreaNames.Of(1, 31, 24));
+        Assert.Equal("CENTRAL WILDERNESS", SaveAreaNames.Of(3, 20, 26));
+        Assert.Equal("MY TOWN", SaveAreaNames.Of(1, 20, 20, _ => "My town"));
+        Assert.Equal("AREA 99", SaveAreaNames.Of(1, 99, 99));
+    }
+
+    // ---- in the game ------------------------------------------------------------------------------------------------
+
+    private sealed class NoHost : IScreenHost
+    {
+        public void Push(IScreen screen) { }
+        public void Pop() { }
+        public void Quit() { }
+        public void SaveBindings() { }
+    }
+
+    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
+
+    private static Rig Start(ClientSettings settings, string saveDir, string? save = null)
+    {
+        var dir = new PorGameDirectory(Dir()!);
+        var art = PorViewArt.Load(dir);
+        var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(dir), Game = () => game, TypesText = false };
+        player.Saves = new SaveBook(settings, saveDir)
+        {
+            OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), saveDir, null),
+        };
+        player.Saves.Register(player.Qol);
+        player.Autosaves = new Autosave(settings);
+        player.FightStarting = player.Autosaves.FightStarting;
+        game = PorGame.FromSave(dir, art, save ?? dir.Find("SAVGAMA.DAT")!, new PorPlayer(player, player, player, player, Qol: player.Qol), 7);
+        player.SaveFolder = saveDir;
+        var input = new ActionInput(InputBindings.Defaults());
+        return new Rig(new ExploreScreen(game, player, runner, new NoHost()), game, runner, input, player);
+    }
+
+    private static void Press(Rig r, GameAction a)
+    {
+        r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        r.Input.Inject(a);
+        r.Screen.Update(r.Input);
+    }
+
+    private static void Key(Rig r, Keys k)
+    {
+        r.Input.Update(new KeyboardState(k), default, default, TimeSpan.Zero, _ => null);
+        r.Screen.Update(r.Input);
+        r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+    }
+
+    private static EngineSaveDocument Read(string path) =>
+        System.Text.Json.JsonSerializer.Deserialize<EngineSaveDocument>(File.ReadAllText(path), ModuleSchemas.Strict)!;
+
+    [Fact]
+    public void With_every_option_off_a_camp_save_is_the_originals()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var r = Start(new ClientSettings(), folder);
+            Press(r, GameAction.Encamp);
+            Key(r, Keys.S);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the program's slot menu
+            Key(r, Keys.C);
+            Key(r, Keys.N);
+            Press(r, GameAction.Cancel);
+            r.Runner.Dispose();
+            var doc = Read(Path.Combine(folder, "c.json"));
+            Assert.Null(doc.Qol);
+            Assert.Equal("C", doc.Por!.Slot);
+            Assert.Equal(["c.json"], Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName));
+        });
+    }
+
+    [Fact]
+    public void A_camp_save_into_slot_K_on_the_save_page_loads_back()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { MoreSaveSlots = true };
+            var r = Start(settings, folder);
+            Press(r, GameAction.Encamp);
+            Key(r, Keys.S);
+            var page = Assert.IsType<ListRequest>(r.Runner.Pending);
+            Assert.Equal(26, page.Rows.Count);
+            for (int i = 0; i < 10; i++)
+                Press(r, GameAction.MenuDown);              // to K
+            Press(r, GameAction.Confirm);                   // SAVE
+            Key(r, Keys.N);                                 // quit? no
+            Press(r, GameAction.Cancel);
+            var names = r.Game.Memory.Party!.Members.Select(m => m.Name).ToList();
+            r.Runner.Dispose();
+            var file = Path.Combine(folder, "more", "k.json");
+            var doc = Read(file);
+            Assert.Null(doc.Por!.Slot);
+            Assert.Equal(2, doc.Por.InterfaceState);
+            Assert.Equal("camp", (string?)doc.Qol![SaveBook.QolKey]!["kind"]);
+            Assert.Equal("K", (string?)doc.Qol[SaveBook.QolKey]!["slot"]);
+            var back = Start(settings, folder, file);
+            Assert.Equal(names, back.Game.Memory.Party!.Members.Select(m => m.Name));
+            back.Runner.Dispose();
+        });
+    }
+
+    [Fact]
+    public void An_autosave_snapshot_is_the_camp_saves_bytes_and_leaves_memory_alone()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var r = Start(new ClientSettings(), folder);
+            var m = r.Game.Memory;
+            m.GameSpeed = 6; // the save copies DS:49E2 into $49FC
+            var before = (m.Cells4900.ToArray(), m.Cells6B00.ToArray(), m.Disk, m.PreviousDisk, m.MenuAnimates);
+            var snap = r.Player.SaveSnapshot('1')!.Value;
+            Assert.Equal(before.Item1, m.Cells4900.ToArray());
+            Assert.Equal(before.Item2, m.Cells6B00.ToArray());
+            Assert.Equal((before.Disk, before.PreviousDisk, before.MenuAnimates), (m.Disk, m.PreviousDisk, m.MenuAnimates));
+            Assert.Null(r.Player.SaveGame('A'));
+            var camp = PorEngineSave.ToOriginalFiles(Read(Path.Combine(folder, "a.json")))[0].Bytes;
+            Assert.Equal(camp, snap.Bytes);
+            Assert.Equal(r.Game.Memory.Party!.Members.Select(c => c.Record), snap.Party.Members.Select(c => c.Record));
+            r.Runner.Dispose();
+        });
+    }
+
+    [Fact]
+    public void Autosave_writes_on_an_area_change_and_before_a_fight()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { Autosaves = 3 };
+            var r = Start(settings, folder);
+            var auto = r.Player.Autosaves!;
+            auto.Prompt(r.Player, r.Game);                 // the first prompt of a loaded game: nothing written
+            Assert.False(Directory.Exists(Path.Combine(folder, "auto")));
+            auto.FightStarting();                          // a fight: the prompt's snapshot
+            auto.FightStarting();                          // once per command
+            var fight = Read(Path.Combine(folder, "auto", "auto-1.json"));
+            Assert.Equal("auto-fight", (string?)fight.Qol![SaveBook.QolKey]!["kind"]);
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(folder, "auto")));
+            int script = r.Game.Vm.CurrentScript;
+            r.Game.Vm.SetCurrentScript(script + 1, r.Game.Memory.Disk); // another area at the next prompt
+            auto.Prompt(r.Player, r.Game);
+            var area = Read(Path.Combine(folder, "auto", "auto-2.json"));
+            Assert.Equal("auto-area", (string?)area.Qol![SaveBook.QolKey]!["kind"]);
+            Assert.Null(area.Por!.Slot);
+            // $49F2 as the command read leaves it (the new block), so its Load takes the new area as current (0x4070)
+            Assert.Equal(script + 1, PorEngineSave.ToSaveGame(area).CurrentBlock);
+            Assert.Equal(script, r.Game.Memory.Read(0x49F2)); // the game's own cell untouched
+            settings.Autosaves = 0;
+            r.Game.Vm.SetCurrentScript(script, r.Game.Memory.Disk);
+            auto.Prompt(r.Player, r.Game);
+            auto.FightStarting();
+            Assert.Equal(2, Directory.EnumerateFiles(Path.Combine(folder, "auto")).Count()); // off: nothing more
+            r.Runner.Dispose();
+        });
+    }
+
+    [Fact]
+    public void Save_anywhere_saves_from_the_command_line_as_the_camp_does()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings();
+            var r = Start(settings, folder);
+            Key(r, Keys.F5);
+            Assert.Null(r.Runner.Pending);                 // off: F5 does nothing
+            settings.SaveAnywhere = true;
+            Key(r, Keys.F5);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the program's slot menu (no page option on)
+            Key(r, Keys.D);
+            Assert.Null(r.Runner.Pending);                 // back at the command line, no quit question
+            r.Runner.Dispose();
+            var doc = Read(Path.Combine(folder, "d.json"));
+            Assert.Equal(2, doc.Por!.InterfaceState);
+            Assert.Equal("anywhere", (string?)doc.Qol![SaveBook.QolKey]!["kind"]);
+            var back = Start(settings, folder, Path.Combine(folder, "d.json"));
+            Assert.Equal(r.Game.Memory.Position.X, back.Game.Memory.Position.X);
+            Assert.Equal(r.Game.Memory.Position.Y, back.Game.Memory.Position.Y);
+            back.Runner.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// Save anywhere and the area-change autosave at the first prompt of a new area (save A: the slums' east gate, a
+    /// step east into New Phlan, block 0): the saves hold $49F2 = 0 as a camp Save there would (its E is a command
+    /// read), so they load into block 0, not the slums (seen in the Client before the fix: the Load took block 20).
+    /// </summary>
+    [Fact]
+    public void A_save_at_the_first_prompt_of_a_new_area_loads_into_that_area()
+    {
+        if (Dir() is null)
+            return;
+        InTemp(folder =>
+        {
+            var settings = new ClientSettings { SaveAnywhere = true, Autosaves = 3 };
+            var r = Start(settings, folder);
+            Assert.Equal(20, r.Game.Vm.CurrentScript);
+            Key(r, Keys.Down);                              // face east
+            Key(r, Keys.Up);                                // off the slums into block 0
+            for (int guard = 0; r.Runner.Pending is not null && guard < 2000; guard++)
+            {
+                if (r.Runner.Pending is not DelayRequest)
+                    Key(r, Keys.Space);
+                Thread.Sleep(2);
+                Key(r, Keys.None);
+            }
+            Assert.Equal(0, r.Game.Vm.CurrentScript);
+            Assert.Equal(20, r.Game.Memory.Read(0x49F2)); // the command read that follows writes it
+            Key(r, Keys.F5);
+            Assert.IsType<ListRequest>(r.Runner.Pending); // the save page (AUTOSAVE on)
+            for (int i = 0; i < 3; i++)
+                Press(r, GameAction.MenuDown);
+            Press(r, GameAction.Confirm);                   // SAVE into D
+            Assert.Null(r.Runner.Pending);
+            var auto =Read(Path.Combine(folder, "auto", "auto-1.json"));
+            Assert.Equal(0, PorEngineSave.ToSaveGame(auto).CurrentBlock);
+            r.Runner.Dispose();
+            var file = Path.Combine(folder, "d.json");
+            Assert.Equal(0, PorEngineSave.ToSaveGame(Read(file)).CurrentBlock);
+            var back = Start(settings, folder, file);
+            Assert.Equal(0, back.Game.Vm.CurrentScript);
+            back.Runner.Dispose();
+        });
+    }
+}

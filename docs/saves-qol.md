@@ -1,0 +1,120 @@
+# Saves: QoL options (phase 6 lane F)
+
+The Client's save options. With every one off, Save and Load are the original's: slots A–J, the program's slot menus
+(camp, training hall, party menu), engine saves `x.json` in the save folder (docs/re/save-format.md,
+docs/module-format.md §15). Nothing here changes an original file format.
+
+**Source.** No Gold Box game has any of these. The save list and backups with a note come from the Gold Box
+Companion (GBC 8, docs/re/gbc-features.md: "save list in chronological order with the map name", "backup save with
+a description"); the extra slots, autosave and save anywhere are the Client's own (PLAN §6). So nothing is ported
+from a program; what the options write is the program's own save, made at a point the program could make it.
+
+## Options (OPTIONS page, group SAVES; all off by default)
+
+| Row | Values | Setting (`ClientSettings.Saves.cs`) |
+|---|---|---|
+| SAVE LIST | OFF / ON | `SaveList` |
+| MORE SLOTS | OFF / ON | `MoreSaveSlots` |
+| BACKUPS | OFF / ON | `SaveBackups` |
+| AUTOSAVE | OFF / 3 / 5 / 9 FILES | `Autosaves` |
+| SAVE ANYWHERE | OFF / ON | `SaveAnywhere` |
+
+MORE SLOTS, BACKUPS and AUTOSAVE need the save list page (26 slots do not fit the program's one-line menu, the
+backups and autosaves are reached from it), so the page is used when any of the first four is on
+(`ClientSettings.SavePageOn`).
+
+## The save list page
+
+Where the program asks for a slot letter: the party menu's and the training hall's Load (`PartyMenuFlow.PickSlot`),
+the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A full-screen list page
+(`ListRequest`; keyboard arrows / Enter / Esc, mouse, pad D-pad / A / B), `Play/SavePages.cs`:
+
+- **Load:** one row per save present, A–Z, then the autosaves under an AUTOSAVES heading, newest first. Row: slot,
+  area, game time. Actions LOAD, BACKUPS (with BACKUPS on), EXIT. A–J are found as the program's Load finds them
+  (the player's folder, then the module's shipped saves; engine save before an original `SAVGAMx.DAT`).
+- **Save:** every slot A–J (A–Z with MORE SLOTS), the save there or EMPTY. Actions SAVE, EXIT. Over a save with
+  BACKUPS on, `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
+- **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
+  count; the program shows no date).
+- **Area names:** the module's area name when it has one (`areas/<script>.json` `name`, keyed by the save's $49F2).
+  The PoR importer writes none (the game files hold none), so for PoR the Client names the map in $49C5 from a
+  short table (`Play/SaveAreaNames.cs`, after geo-format.md "Maps and areas", Lee's chapter 6; not game text). On the
+  overland (location type 2–4; $49C5 is stale there) WEST / CENTRAL / EAST WILDERNESS. Unknown: `AREA n`.
+
+## Slots K–Z (MORE SLOTS)
+
+Engine saves only, in `more/k.json` … `more/z.json`. The program's save routine only takes A–J (its stems are
+`CHRDATxn`), so such a save is built with the letter A and stored with **no slot letter** (`por.slot` null). The
+stems inside are never used (a Load reads the party from the save itself). **Export:** `goldbox-import save-export
+SAVE.json OUTDIR SLOT` must name a slot A–J for it (without one: "engine save has no slot letter: give one"); the
+member files are then named after that slot. A–J saves export as before.
+
+## Backups (BACKUPS)
+
+A Save over a slot that holds a save (any of A–Z; not an autosave) first moves the old file to
+`backups/<slot>.<N>.json`, N one more than that slot's highest. The file is moved as it is (byte for byte, its write
+time kept: when that save was made). The note goes in **`backups/notes.json`** (file name → note) beside the
+backups, not into the save: the backup stays an exact copy, and the note is only known when it is overwritten.
+Nothing is ever deleted automatically.
+
+Load's BACKUPS lists the highlighted slot's backups, newest first (area, game time; under each the file's date and
+the note). RESTORE copies the picked one back into its slot; the slot's save at that moment becomes a backup first
+(note `BEFORE RESTORE OF n`), so nothing is lost.
+
+## Autosave (AUTOSAVE)
+
+Rotating files `auto/auto-1.json` … `auto-N.json` (N = 3, 5 or 9): the first missing, else the oldest. Written only
+from the command line's state, the one point where a save is what a camp Save would write (the scripts between
+commands). At each command prompt the explore screen calls `ClientPlayer.CommandPrompt`, and `Play/Autosave.cs`
+keeps a snapshot (`ClientPlayer.SaveSnapshot`):
+
+- **Area change:** the first prompt in another area script than the last prompt's writes that prompt's snapshot (the
+  party in the new area before its first command).
+- **Before a fight:** when a fight starts (`ClientPlayer.Fight`, hook `FightStarting`), the snapshot of the prompt
+  before the command that led to it, once per command. Loading it puts the party back before that command (the
+  encounter may come again or not, as the scripts and the generator decide).
+
+A save from inside a running script is never written: its Load would run the area's entry, not go on in the script.
+A loaded or new game starts afresh (no area-change save at its first prompt). The snapshot is built by the camp
+Save's own code (wall sets into $4AFA–$4AFF, speed into $49FC, disk into $6E12, $49F2 below), then every cell, the
+disk bytes and the menu flag it touched are put back, so play goes on exactly as without it. The party records are
+copied (the Amiga's saved names on the copies only). No roster deletes (the player saved nothing).
+
+## Save anywhere (SAVE ANYWHERE)
+
+PoR saves only in camp and in the training hall. With the option on, the command line (3D and overland, outside a
+fight, nothing pending) takes **F5**, the pad's **right stick up** (the fight's up-right diagonal, not read on the command line), a **SAVE**
+word added after the program's words (mouse), and a **SAVE GAME** row on the controls screen. It runs the camp's
+Save (`CampScreens.Save`: the program's slot menu, or the save page) without the camp, then the command line's
+redraw, as after View. No time passes, no vector runs.
+
+What it writes, against a camp Save:
+- **Interface state 2**, the camp's (every Load only tests it against 0), and the location type from DS:49FA, as
+  the camp's Save does. The DOS game's own saves are always 2 or 0.
+- **$49F2 as the camp's E leaves it.** The camp is entered by a command read, which writes $49F2 := the current block
+  (0x40DB–0x40FA; not after a camp or a Look, `AreaLoop.PreviousScriptAtRead`). At the first prompt of a new area the
+  cell still holds the old block, and Load makes $49F2 the current block (0x4070): a save made there without the write
+  loaded into the new area's map with the old block as current (seen in the Client, fixed). Save anywhere writes the
+  cell as that read would, in memory (the next command read writes the same value); the autosave writes it in the
+  snapshot only.
+- **Vector 2 (pre-camp) does not run**, so a square where the area refuses or interrupts the camp can be saved.
+- The wall sets, the speed and the disk go into memory as at a camp Save (the program's Save writes them).
+
+## Files and state
+
+| Where | What | Why |
+|---|---|---|
+| `x.json` (A–J) | as the original's slots | unchanged |
+| `more/x.json` (K–Z) | engine saves, no slot letter | the program's slot menus and `--save` never see them |
+| `auto/auto-n.json` | autosaves | same |
+| `backups/x.n.json`, `backups/notes.json` | moved saves, their notes | the backup stays an exact copy |
+| engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written only while a SAVES option is on, so with all off the save is byte for byte the original's |
+
+## Code
+
+`ClientSettings.Saves.cs`, `SettingToggle.Saves.cs`, `Play/SaveBook.cs` (files, list, backups, qol section),
+`Play/SavePages.cs` (pages), `Play/Autosave.cs`, `Play/ClientPlayer.Saves.cs` (save anywhere, snapshot),
+`Play/SaveAreaNames.cs`, `Play/SaveCommand.cs` (the SAVE word). Hook points: `ClientPlayer.SaveGame` /
+`SaveAtPartyMenu` (build letter, write through `SaveBook`), `ClientPlayer.Fight` (`FightStarting`),
+`CampScreens.Save`, `PartyMenuFlow.PickSlot` / `SaveMenu`, `ExploreScreen` (prompt hook, F5 / right stick up, the SAVE word, the controls screen's SAVE GAME row),
+`GameAction.SaveAnywhere`, `AreaLoop.PreviousScriptAtRead`, `Program.cs`. Tests: `SavesQolTests`.

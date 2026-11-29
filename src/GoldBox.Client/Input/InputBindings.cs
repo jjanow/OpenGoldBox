@@ -67,6 +67,27 @@ public enum GameAction
     View,
     /// <summary>The command line's Cast (C, 0x17CD2): the current member's memorised spells.</summary>
     Cast,
+    /// <summary>QoL (COMBAT INFO on, docs/info-panels.md): in a fight, the combat information page. No original key.</summary>
+    CombatInfo,
+    /// <summary>QoL (PARTY HUD on, docs/info-panels.md): outside a fight, the party strip as a page. No original key.</summary>
+    PartyInfo,
+    /// <summary>QoL (lane B, docs/automap.md): the automap screen from the command line; nothing while the option is off.</summary>
+    Automap,
+    /// <summary>QoL SAVE ANYWHERE (off by default, docs/saves-qol.md): Save from the command line.</summary>
+    SaveAnywhere,
+    /// <summary>QoL JOURNAL (ours, off = original): on the command line, the list of the journal entries the party was
+    /// sent to (<see cref="Screens.JournalScreen"/>). Does nothing with the option off.</summary>
+    Journal,
+    /// <summary>Debug (lane J, docs/debug-tools.md; read only with DEBUG TOOLS on): the live ECL monitor, from any screen.</summary>
+    DebugMonitor,
+    /// <summary>Debug: every enemy in the fight to 1 HP (GBC's Ctrl+W), read only during a fight.</summary>
+    DebugEnemiesOneHp,
+    /// <summary>Debug, on the automap: the party to the cursor square.</summary>
+    DebugTeleport,
+    /// <summary>Debug, on the automap: set the cursor square's event byte.</summary>
+    DebugSetEvent,
+    /// <summary>Debug, on the automap: the teleport's facing to the next one (N, E, S, W).</summary>
+    DebugFacing,
 }
 
 /// <summary>The input device a binding or an input event belongs to.</summary>
@@ -136,6 +157,27 @@ public sealed class InputBindings
         // fight's space, which the fight reads only during the AI's turns).
         b.Set(GameAction.View, ["V"], ["Start"]);
         b.Set(GameAction.Cast, ["C"], ["RightStick"]);
+        // The info pages (QoL, read only while their option is on): Tab, which no menu of the program takes as a hotkey;
+        // in a fight the pad's Y (the area map's button, not read there), outside it Guide (every other button is taken).
+        b.Set(GameAction.CombatInfo, ["Tab"], ["Y"]);
+        b.Set(GameAction.PartyInfo, ["Tab"], ["BigButton"]);
+        // The automap (QoL): M is no command word and no extended key (so not the s50 member pick); the left stick's
+        // click is the hall's J and the fight's Alt-X, neither read on the command line.
+        b.Set(GameAction.Automap, ["M"], ["LeftStick"]);
+        // QoL SAVE ANYWHERE: F5 and the right stick up (the fight's up-right diagonal, not read on the command line);
+        // also the controls screen's SAVE GAME row and, for the mouse, the SAVE word.
+        b.Set(GameAction.SaveAnywhere, ["F5"], ["RightThumbstickUp"]);
+        // QoL JOURNAL: F2 and the right stick down, which the command line does not read (F1 is Controls; the right
+        // stick's directions are the fight's diagonals; J is the hall's).
+        b.Set(GameAction.Journal, ["F2"], ["RightThumbstickDown"]);
+        // The debug keys (docs/debug-tools.md), read only with DEBUG TOOLS on: GBC's Ctrl+D (debug) and Ctrl+W (enemies to
+        // 1 HP); the pad's Guide button is read nowhere else, and Y is the Area command, which no fight screen reads. On
+        // the automap T / Y, E / R3 and F / the right stick, none of which that screen reads otherwise.
+        b.Set(GameAction.DebugMonitor, ["Ctrl+D"], ["BigButton"]);
+        b.Set(GameAction.DebugEnemiesOneHp, ["Ctrl+W"], ["Y"]);
+        b.Set(GameAction.DebugTeleport, ["T"], ["Y"]);
+        b.Set(GameAction.DebugSetEvent, ["E"], ["RightStick"]);
+        b.Set(GameAction.DebugFacing, ["F"], ["RightThumbstickRight"]);
         return b;
     }
 
@@ -163,6 +205,35 @@ public sealed class InputBindings
             list.Add(name);
         else
             list[0] = name;
+    }
+
+    /// <summary>
+    /// Adds <paramref name="name"/> to the action's keys (keyboard) or buttons (pad) after the ones it has (the first,
+    /// which the prompts show, stays first). A name it already has stays where it is.
+    /// </summary>
+    public void Add(GameAction a, InputDevice device, string name)
+    {
+        if (!Actions.TryGetValue(a, out var b))
+            Actions[a] = b = new Binding();
+        var list = device switch
+        {
+            InputDevice.Keyboard => b.Keys,
+            InputDevice.Gamepad => b.Buttons,
+            _ => throw new ArgumentException("the mouse has no rebindable bindings", nameof(device)),
+        };
+        if (!list.Contains(name))
+            list.Add(name);
+    }
+
+    /// <summary>Drops every key and button of the action but its first key and first button.</summary>
+    public void DropExtras(GameAction a)
+    {
+        if (!Actions.TryGetValue(a, out var b))
+            return;
+        if (b.Keys.Count > 1)
+            b.Keys.RemoveRange(1, b.Keys.Count - 1);
+        if (b.Buttons.Count > 1)
+            b.Buttons.RemoveRange(1, b.Buttons.Count - 1);
     }
 
     /// <summary>The actions whose bindings for <paramref name="device"/> include <paramref name="name"/>.</summary>

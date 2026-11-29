@@ -54,7 +54,7 @@ One JSON file, camelCase, `null` members left out. Main members:
 | `appearance` | portrait head/body, combat icon head/body/size/colours |
 | `krynn` | order, deity, robe codes |
 | `buckRogers` | career, skills |
-| `edited` | set when the editor changed the character outside the rules |
+| `edited` | true once the editor (§10) changed the character; the rules check then warns. Never cleared by a later edit; an undo brings back the earlier version with its own flag |
 | `history` | `[{at, event, target, note}]`: import, export, transfer, edit, finished |
 | `native` | `{format, record}`: the last game record (base64) |
 
@@ -153,13 +153,15 @@ Curse never reads, are kept here too when racial).
 ## 8. Tool (`goldbox-chars`)
 
 `list`, `show KEY [--json]`, `import FILE…`, `export KEY OUTDIR [--format F] [--stem S] [--roster]`,
-`to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`
+`to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`,
+`edit KEY FIELD=VALUE… [--apply]` (§10)
 (`--game` = the Curse folder for `cotab-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
 `party-import FILE`, `schemas DIR`; `--library DIR` picks the library. A KEY is an id, the start of one, or a name.
 
 **Client:** the controls screen opened from the party menu has a CHARACTER MANAGER row: the library's characters,
 TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES, and per character ADD TO THE PARTY MENU ROSTER, CHECK THE RULES,
-TRANSFER TO COTAB-DOS (preview, then APPLY), HISTORY, UNDO THE LAST CHANGE, DELETE (UNDO THE DELETE on the list).
+TRANSFER TO COTAB-DOS (preview, then APPLY), EDIT (§10), HISTORY, UNDO THE LAST CHANGE, DELETE (UNDO THE DELETE on
+the list).
 Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse program (transfer and Curse rules).
 
 ## 9. Open `[?]`
@@ -171,3 +173,34 @@ Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse pro
   (`cotab-por-import.md` "Not covered"); the exceptional-strength classes of Curse's creation (fighter, paladin,
   ranger assumed from the shipped paladins).
 - A whole save game is not exported (characters only); the later games' codecs come with phase 5.
+
+## 10. Editor (phase 6, lane H)
+
+The character editor changes a library character's fields directly, as the Gold Box Companion's editor and Save Game
+Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. Code: `CharacterEditor` (library),
+`goldbox-chars edit`, the Client's EDIT page (`Screens/CharactersScreen.Editor.cs`).
+
+- **Bounds are the record's, not the rules'.** A value must fit what the character's record holds: abilities 1..25 (the
+  program's ability tables end at 25), exceptional strength 0..100, a class level 0..40 (GBC's top; the record holds a
+  signed byte), hit points 0..255, experience 0..2,147,483,647, age and money 0..65,535, item plus and save bonus
+  −128..127, count 0..255, value and weight 0..65,535, effect minutes 0..65,535 and parameter 0..255, spell ids 1..56
+  (PoR) or 1..100 (Curse). Levels are edited for the classes the character has; a class change is the class
+  conversion's (`party-tools.md`) or a transfer's. The rules check (§5) reports what breaks the game's rules.
+- **Edits.** `str int wis dex con cha strExc` (Curse: the permanent set follows the current one), `age xp hp hpMax
+  hpRolled status`, `level.CLASS`, `money.KIND`, `spell+=ID` / `spell-=ID` (known), `spells=all|none`,
+  `memorized=none`, `drain=none`, `item-=N` (1-based), `item.N.plus|saveBonus|count|value|weight|readied|identified|cursed`
+  (identified = hide mask 0; not identified = the item's own mask, or all three words hidden `[?]`), `effect-=N`,
+  `effect.N.minutes|param`, `effects=none`.
+- **Marked edited.** Any change sets `edited` and is stored as a new version (the old one goes to the backups, so UNDO
+  THE LAST CHANGE takes it back) with a history entry `edit` whose note lists every change (`str: 16 -> 17; …`).
+  A value set to what it already was is no change.
+- **Written back losslessly.** The game record is written as for any other change (§1): only the edited fields'
+  bytes differ.
+- **Tool.** `goldbox-chars edit KEY FIELD=VALUE…` previews the changes; with `--apply` it stores them. A value out of
+  range or an unknown field stops the whole edit (exit code 1).
+- **Client.** The character's page has EDIT: a page of rows STR … CHA, LEVEL per class, HP, MAX HP, XP (steps of
+  1000), AGE, STATUS; SPELLS (learn or forget each, all, clear memorised), ITEMS (per item: plus, save bonus, count,
+  value, readied, identified, cursed, remove), EFFECTS (minutes, parameter, remove, remove all), CLEAR THE DRAIN, SAVE
+  (n CHANGES), CANCEL. Left / right (keys, d-pad, stick) or a click on a row's − / + marks step a value; Confirm or a
+  click toggles or opens; Cancel or a right click goes back. Nothing is stored before SAVE; leaving the page drops the
+  draft.

@@ -7,18 +7,19 @@ namespace GoldBox.Client.Screens;
 
 /// <summary>
 /// Shows every action with its key and pad button and lets the player rebind them: choose a row, then press the new
-/// key or pad button (a click or Escape/Start leaves it as it was). Also: the art setting (ART: ORIGINAL DOS / BEST /
+/// key or pad button (a click or Escape/Start leaves it as it was). Right on an action row (or a click on its key or
+/// pad column) adds another key or button instead, shown as "+1" after the first; left drops the extras (one key, one
+/// button). A key or button that another action on the same screen already has is taken, with a note naming that
+/// action (<see cref="BindingConflicts"/>). Also: the art setting (ART: ORIGINAL DOS / BEST /
 /// AMIGA, when the screen is given a <see cref="ClientArt"/>; Confirm or a click steps to the next, left/right step both
 /// ways), the start word (the word after START on the DOS command line, typed or picked on a <see cref="CharGrid"/>,
-/// when the screen is given a <see cref="WordSetting"/>), the on/off settings it is given (<see cref="SettingToggle"/>,
-/// e.g. AFTER DEFEAT: QUIT / PARTY MENU, ANIMATION: SLOWEST … INSTANT; Confirm or a click step to the next value,
-/// left/right step back and on; a toggle's help shows on rows 22–23 while it is selected), reset to defaults, back, quit. Fully
-/// usable with keyboard, mouse or pad alone.
+/// when the screen is given a <see cref="WordSetting"/>), the sound, the OPTIONS row (the QoL options by group,
+/// <see cref="OptionsScreen"/>: GENERAL holds AFTER DEFEAT, ANIMATION and the other on/off settings), reset to
+/// defaults, back, quit. Fully usable with keyboard, mouse or pad alone.
 /// </summary>
 public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? art = null, WordSetting? word = null,
-    IReadOnlyList<SettingToggle>? toggles = null, SoundSetting? sound = null) : IScreen
+    SoundSetting? sound = null) : IScreen
 {
-    private readonly IReadOnlyList<SettingToggle> _toggles = toggles ?? [];
 
     private const int FirstRow = 3;
 
@@ -34,6 +35,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         (GameAction.Encamp, "ENCAMP"),
         (GameAction.View, "VIEW"),
         (GameAction.Cast, "CAST"),
+        (GameAction.Automap, "AUTOMAP"),
         (GameAction.Controls, "CONTROLS"),
         (GameAction.MenuUp, "MENU UP"),
         (GameAction.MenuDown, "MENU DOWN"),
@@ -52,25 +54,58 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         (GameAction.FightAllQuick, "FIGHT: ALL QUICK"),
         (GameAction.FightAltX, "FIGHT: ALT-X"),
         (GameAction.HallJ, "HALL: J"),
+        (GameAction.CombatInfo, "FIGHT: INFO"),
+        (GameAction.PartyInfo, "PARTY HUD PAGE"),
+        (GameAction.SaveAnywhere, "SAVE ANYWHERE"),
+        (GameAction.Journal, "JOURNAL"),
     ];
 
-    /// <summary>The rows under the actions: the art setting and the start word (when the screen has them), the toggles,
-    /// reset, back, quit.</summary>
+    /// <summary>The rows under the actions: the art setting, the start word and the sound (when the screen has them),
+    /// the options and character manager rows, reset, back, quit.</summary>
     private string[] Extra =>
     [
         .. art is null ? Array.Empty<string>() : ["ART: " + ClientArt.Label(art.Choice)],
         .. word is null ? Array.Empty<string>() : [WordLabel],
         .. sound is null ? Array.Empty<string>() : [sound.Row],
-        .. _toggles.Select(t => t.Row),
+        .. Options is null ? Array.Empty<string>() : ["OPTIONS"],
+        .. Journal is null ? Array.Empty<string>() : ["OPEN JOURNAL"],
         .. Characters is null ? Array.Empty<string>() : ["CHARACTER MANAGER"],
+        .. PartyTools is null ? Array.Empty<string>() : ["PARTY TOOLS"],
+        .. SaveGame is null ? Array.Empty<string>() : ["SAVE GAME"],
         "RESET TO DEFAULTS", "BACK TO THE GAME", "QUIT",
     ];
 
     /// <summary>Opens the character manager (<see cref="CharactersScreen"/>); null: no such row.</summary>
     public Func<IScreen>? Characters { get; init; }
 
+    /// <summary>Opens the QoL options (<see cref="OptionsScreen"/>, phase 6); null: no such row.</summary>
+    public Func<IScreen>? Options { get; init; }
+
+    /// <summary>QoL JOURNAL: opens the journal (<see cref="JournalScreen"/>; null from the function while the option is
+    /// off); null: no such row.</summary>
+    public Func<IScreen?>? Journal { get; init; }
+
+    /// <summary>Opens the party tools (<see cref="PartyToolsScreen"/>, the GBC cheats, when any is on); null: no such row.</summary>
+    public Func<IScreen>? PartyTools { get; init; }
+
+    /// <summary>QoL SAVE ANYWHERE (docs/saves-qol.md): the SAVE GAME row closes this screen and saves; null: no such row.</summary>
+    public Action? SaveGame { get; init; }
+
+    /// <summary>Index in <see cref="Extra"/> of the PARTY TOOLS row, or -1.</summary>
+    private int PartyToolsExtra => PartyTools is null ? -1 : FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1)
+        + (Characters is null ? 0 : 1);
+
+    /// <summary>Index in <see cref="Extra"/> of the SAVE GAME row (just above RESET), or -1.</summary>
+    private int SaveGameExtra => SaveGame is null ? -1 : FirstFixedExtra - 1;
+
+    /// <summary>Index in <see cref="Extra"/> of the JOURNAL row, or -1.</summary>
+    private int JournalExtra => Journal is null ? -1 : FirstToggle + (Options is null ? 0 : 1);
+
+    /// <summary>Index in <see cref="Extra"/> of the OPTIONS row, or -1.</summary>
+    private int OptionsExtra => Options is null ? -1 : FirstToggle;
+
     /// <summary>Index in <see cref="Extra"/> of the CHARACTER MANAGER row, or -1.</summary>
-    private int CharactersExtra => Characters is null ? -1 : FirstToggle + _toggles.Count;
+    private int CharactersExtra => Characters is null ? -1 : FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1);
 
     private string WordLabel => "START WORD: " + (word?.Value is { Length: > 0 } w ? w : "NONE");
 
@@ -79,16 +114,13 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
 
     private int SoundExtra => (art is null ? 0 : 1) + (word is null ? 0 : 1);
 
-    /// <summary>Index in <see cref="Extra"/> of the first toggle (after the optional art, word and sound rows).</summary>
+    /// <summary>Index in <see cref="Extra"/> of the row after the optional art, word and sound rows.</summary>
     private int FirstToggle => SoundExtra + (sound is null ? 0 : 1);
 
-    /// <summary>Index in <see cref="Extra"/> of RESET TO DEFAULTS (after the art row, the word row, the toggles and the
-    /// character manager row).</summary>
-    private int FirstFixedExtra => FirstToggle + _toggles.Count + (Characters is null ? 0 : 1);
-
-    /// <summary>The toggle on the selected row, or null.</summary>
-    private SettingToggle? SelectedToggle =>
-        _selected - Rows.Length - FirstToggle is var k && k >= 0 && k < _toggles.Count ? _toggles[k] : null;
+    /// <summary>Index in <see cref="Extra"/> of RESET TO DEFAULTS (after the art, word, sound, options and character
+    /// manager rows).</summary>
+    private int FirstFixedExtra => FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1) + (Characters is null ? 0 : 1)
+        + (PartyTools is null ? 0 : 1) + (SaveGame is null ? 0 : 1);
 
     /// <summary>The start word being typed (null: not editing).</summary>
     private CharGrid? _grid;
@@ -97,12 +129,15 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
 
     private int _selected;
     private bool _waiting;
+
+    /// <summary>The key or button being waited for is added to the action's (right, or a click on its columns), not put first.</summary>
+    private bool _adding;
     private string _note = "";
 
     private int Count => Rows.Length + Extra.Length;
 
     /// <summary>
-    /// The actions scroll in rows 3–17 (one row fewer for the art row and for each toggle; keyboard and pad move the
+    /// The actions scroll in rows 3–17 (one row fewer for each setting row above RESET; keyboard and pad move the
     /// window with the selection; the mouse clicks the MORE line below them to page). The extras stay on the rows down to
     /// 21 (19–21 without art and toggles), so every device reaches them.
     /// </summary>
@@ -169,7 +204,8 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         if (ItemAt(click.Y) is { } i)
         {
             _selected = i;
-            return GameAction.Confirm;
+            // An action's key or pad column: add a key or button; its label: set the first.
+            return i < Rows.Length && click.X >= 16 * 8 ? GameAction.MenuRight : GameAction.Confirm;
         }
         return null;
     }
@@ -204,9 +240,15 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
                 return;
             }
             var action = Rows[_selected].Action;
-            input.Bindings.Rebind(action, n.Device, n.Name);
+            if (_adding)
+                input.Bindings.Add(action, n.Device, n.Name);
+            else
+                input.Bindings.Rebind(action, n.Device, n.Name);
             host.SaveBindings();
-            _note = $"{Rows[_selected].Label} NOW {(n.Device == InputDevice.Keyboard ? PromptLabels.Key(n.Name) : PromptLabels.Button(n.Name))}.";
+            string label = n.Device == InputDevice.Keyboard ? PromptLabels.Key(n.Name) : PromptLabels.Button(n.Name);
+            _note = BindingConflicts.With(input.Bindings, action, n.Device, n.Name) is [var other, ..]
+                ? $"{label} IS ALSO {RowLabel(other)}."
+                : $"{Rows[_selected].Label} {(_adding ? "ALSO" : "NOW")} {label}.";
             input.Swallow();
             return;
         }
@@ -233,6 +275,19 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             _note = sound.Row + ".";
             return;
         }
+        if (_selected < Rows.Length && input.Pressed(GameAction.MenuRight))
+        {
+            _waiting = _adding = true;
+            _note = "";
+            return;
+        }
+        if (_selected < Rows.Length && input.Pressed(GameAction.MenuLeft))
+        {
+            input.Bindings.DropExtras(Rows[_selected].Action);
+            host.SaveBindings();
+            _note = $"{Rows[_selected].Label}: ONE KEY, ONE BUTTON.";
+            return;
+        }
         bool onArt = art is not null && _selected == Rows.Length;
         if (onArt && (input.Pressed(GameAction.MenuLeft) || input.Pressed(GameAction.MenuRight)))
         {
@@ -240,18 +295,12 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             SetArt(input.Pressed(GameAction.MenuLeft) ? ClientArt.Previous(art!.Choice) : ClientArt.Next(art!.Choice));
             return;
         }
-        if (SelectedToggle is { } toggle && (input.Pressed(GameAction.MenuLeft) || input.Pressed(GameAction.MenuRight)
-                                              || input.Pressed(GameAction.Confirm)))
-        {
-            toggle.Step(!input.Pressed(GameAction.MenuLeft));
-            _note = toggle.Row + ".";
-            return;
-        }
         if (!input.Pressed(GameAction.Confirm))
             return;
         if (_selected < Rows.Length)
         {
             _waiting = true;
+            _adding = false;
             _note = "";
             return;
         }
@@ -268,10 +317,38 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             input.Swallow();
             return;
         }
+        if (Options is { } options && _selected - Rows.Length == OptionsExtra)
+        {
+            host.Push(options());
+            input.Swallow();
+            return;
+        }
+        if (Journal is { } journal && _selected - Rows.Length == JournalExtra)
+        {
+            if (journal() is { } screen)
+                host.Push(screen);
+            else
+                _note = "JOURNAL IS OFF (OPTIONS, JOURNAL).";
+            input.Swallow();
+            return;
+        }
         if (Characters is { } open && _selected - Rows.Length == CharactersExtra)
         {
             host.Push(open());
             input.Swallow();
+            return;
+        }
+        if (PartyTools is { } tools && _selected - Rows.Length == PartyToolsExtra)
+        {
+            host.Push(tools());
+            input.Swallow();
+            return;
+        }
+        if (SaveGame is { } save && _selected - Rows.Length == SaveGameExtra)
+        {
+            host.Pop();
+            input.Swallow();
+            save();
             return;
         }
         switch (_selected - Rows.Length - FirstFixedExtra)
@@ -333,8 +410,8 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             if (RowOf(i) is not { } row)
                 continue;
             Chrome.Text(f, font, 2, row, Rows[i].Label, c);
-            Chrome.Text(f, font, 16, row, Fit(PromptLabels.For(b, Rows[i].Action, InputDevice.Keyboard), 9), Chrome.Green);
-            Chrome.Text(f, font, 26, row, Fit(PromptLabels.For(b, Rows[i].Action, InputDevice.Gamepad), 12), Chrome.Green);
+            Chrome.Text(f, font, 16, row, Column(b.Keys(Rows[i].Action).Count, PromptLabels.For(b, Rows[i].Action, InputDevice.Keyboard), 9), Chrome.Green);
+            Chrome.Text(f, font, 26, row, Column(b.Buttons(Rows[i].Action).Count, PromptLabels.For(b, Rows[i].Action, InputDevice.Gamepad), 13), Chrome.Green);
         }
         for (int i = 0; i < Extra.Length; i++)
             if (RowOf(Rows.Length + i) is { } row)
@@ -345,26 +422,42 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             Chrome.Text(f, font, 2, MoreRow, $"MORE ({_top + 1}-{Math.Min(_top + VisibleRows, Rows.Length)} OF {Rows.Length})", Chrome.Grey);
 
         string help = _waiting
-            ? $"PRESS A KEY OR PAD BUTTON FOR {Rows[_selected].Label}"
+            ? $"PRESS {(_adding ? "ANOTHER" : "A")} KEY OR BUTTON: {Rows[_selected].Label}"
+            : _selected < Rows.Length ? ActionHelp(input)
             : input.LastDevice switch
             {
                 InputDevice.Gamepad => $"{PromptLabels.For(b, GameAction.Confirm, InputDevice.Gamepad)} CHOOSE  {PromptLabels.For(b, GameAction.Cancel, InputDevice.Gamepad)} BACK",
                 InputDevice.Mouse => "CLICK TO CHOOSE  RIGHT CLICK: BACK",
                 _ => $"{PromptLabels.For(b, GameAction.Confirm, InputDevice.Keyboard)} CHOOSE  {PromptLabels.For(b, GameAction.Cancel, InputDevice.Keyboard)} BACK",
             };
-        if (!_waiting && SelectedToggle is { Help.Count: > 0 } explained)
-        {
-            // The row's own help (e.g. ANIMATION: the fastest play) in place of the key help and the note.
-            for (int i = 0; i < Math.Min(2, explained.Help.Count); i++)
-                Chrome.Text(f, font, 2, 22 + i, Fit(explained.Help[i], 37), Chrome.Grey);
-            return;
-        }
         Chrome.Text(f, font, 2, 22, Fit(help, 37), Chrome.Grey);
         if (_note.Length > 0)
             Chrome.Text(f, font, 2, 23, Fit(_note, 37), Chrome.Yellow);
     }
 
     private static string Fit(string s, int n) => s.Length > n ? s[..n] : s;
+
+    /// <summary>A key or pad column: the first binding, and "+n" for the n more (cut to fit, the count kept).</summary>
+    private static string Column(int count, string first, int width)
+    {
+        if (count <= 1)
+            return Fit(first, width);
+        string more = $" +{count - 1}";
+        return Fit(first, width - more.Length) + more;
+    }
+
+    private static string RowLabel(GameAction a) => Rows.FirstOrDefault(r => r.Action == a).Label ?? a.ToString().ToUpperInvariant();
+
+    /// <summary>The help for an action row: set, add, drop the extras (DROP), in the device used last.</summary>
+    private static string ActionHelp(ActionInput input)
+    {
+        var b = input.Bindings;
+        return input.LastDevice switch
+        {
+            InputDevice.Mouse => "CLICK: SET  CLICK KEY OR PAD: ADD",
+            var d => $"{PromptLabels.For(b, GameAction.Confirm, d)} SET  {PromptLabels.For(b, GameAction.MenuRight, d)} ADD  {PromptLabels.For(b, GameAction.MenuLeft, d)} DROP",
+        };
+    }
 }
 
 /// <summary>A remembered text setting the controls screen edits (the start word, <see cref="ClientSettings.ProgramWord"/>).</summary>
