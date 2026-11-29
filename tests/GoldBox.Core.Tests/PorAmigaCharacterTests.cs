@@ -270,6 +270,15 @@ public class PorAmigaCharacterTests
         var doc = Amiga.Decode(PorAmigaCharacterFiles.Read(Path.Combine(src, "THRENDER-export.cha")));
         var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"amiga-export-{Guid.NewGuid()}");
         Directory.CreateDirectory(dir);
+        try { ExportIntoAndCheck(doc, src, dir); }
+        finally { Directory.Delete(dir, recursive: true); }
+        var members = CharacterExport.SaveMembers(PorAmigaCharacterCodec.FormatId, Path.Combine(Fixtures!, "disk-a"));
+        Assert.Equal(["CHRDATA1", "CHRDATA2", "CHRDATA3", "CHRDATA4", "CHRDATA5", "CHRDATA6"], members.Select(m => m.Stem));
+        Assert.All(members, m => Assert.NotNull(m.Name));
+    }
+
+    private static void ExportIntoAndCheck(CharacterDocument doc, string src, string dir)
+    {
         var plan = CharacterExport.Plan(doc, PorAmigaCharacterCodec.FormatId, ExportKind.Roster, dir);
         var written = CharacterExport.Write(plan, overwrite: false);
         Assert.Equal(["THRENDER\xFFGRONE.cha", "THRENDER\xFFGRONE.itm", "THRENDER\xFFGRONE.spc", "charlist.txt"], written);
@@ -279,9 +288,6 @@ public class PorAmigaCharacterTests
         Assert.Equal([.. "THRENDER"u8, 0xFF, .. "GRONE\n"u8], File.ReadAllBytes(Path.Combine(dir, "charlist.txt")));
         // listed already: a second export adds no line
         Assert.Null(CharacterExport.Plan(doc, PorAmigaCharacterCodec.FormatId, ExportKind.Roster, dir).ListName);
-        var members = CharacterExport.SaveMembers(PorAmigaCharacterCodec.FormatId, Path.Combine(Fixtures!, "disk-a"));
-        Assert.Equal(["CHRDATA1", "CHRDATA2", "CHRDATA3", "CHRDATA4", "CHRDATA5", "CHRDATA6"], members.Select(m => m.Stem));
-        Assert.All(members, m => Assert.NotNull(m.Name));
     }
 
     [BothFact]
