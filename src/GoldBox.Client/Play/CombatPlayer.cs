@@ -50,6 +50,13 @@ public sealed class CombatView
     public (int X, int Y)? Cursor { get; set; }
     /// <summary>The cursor's footprint (arena +5: the creature's icon size for 0x319D2, 1 for the aim cursor).</summary>
     public int CursorSize { get; set; } = 1;
+    /// <summary>
+    /// The turn's end has drawn over <see cref="Cursor"/>'s cell in the view buffer only (0x30A0F draws into DS:4A20
+    /// and marks the rows changed, no copy to the screen): the box stays on screen until the next copy, START 0x6192,
+    /// which every ScrollView 0x310D0 ends with (<see cref="Scroll"/>). DOSBox-X s69: the box under the last creature
+    /// of a round stays through the round's teammate-dying line (s70).
+    /// </summary>
+    public bool CursorDrawnOver { get; set; }
     /// <summary>The square of the downed picture (COMSPR 11, CreatureDowned 0x3154B), shown during its pause.</summary>
     public (int X, int Y)? HitMarker { get; set; }
     /// <summary>
@@ -79,11 +86,21 @@ public sealed class CombatView
     /// </summary>
     public (EclCharacter Creature, byte NameColour, int Hp)? ShownLines { get; set; }
 
+    /// <summary>
+    /// The panel's AC and readied weapon (a copy of its record, the count included) as START 0x1583 last drew them for
+    /// <see cref="Shown"/>: drawn once, like the name and HP (DOSBox-X s70: Darkstar's panel kept "5" darts through his
+    /// three throws and the round's teammate-dying line; the Client had composed the line live, "2"). Null, or another
+    /// creature, = drawn live.
+    /// </summary>
+    public (EclCharacter Creature, byte Ac, byte[]? Weapon)? ShownGear { get; set; }
+
     /// <summary>The panel shows <paramref name="c"/> (START 0x1583): its lines as they are now.</summary>
     public void ShowLines(EclCharacter c)
     {
         Shown = c;
         ShownLines = (c, CombatChooser.NameColour(c), c[FightRules.Hp]);
+        ShownGear = (c, c[FightRules.Ac], Fight is { } fight && FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon] is { } w
+            ? (byte[])w.Clone() : null);
         ShownStatus = (c, c[FightRules.InPlay], c[FightRules.Status], FightRules.IsHelpless(c),
             [.. Enumerable.Range(0, PanelBottom + 1).Select(Panel.RowClears)]);
     }
@@ -186,6 +203,12 @@ public sealed class CombatView
     public void Scroll(int x, int y, int delta, int dir = CombatTables.Center, int? cursorSize = null)
     {
         int tx = x + CombatTables.DirDx[dir], ty = y + CombatTables.DirDy[dir];
+        if (CursorDrawnOver)
+        {
+            // START 0x6192 at the routine's end copies every changed row, the drawn-over box's rows too
+            Cursor = null;
+            CursorDrawnOver = false;
+        }
         if (Rebuild(tx, ty, delta))
         {
             HeldGround = null; // the rebuilt view is drawn from the arena
@@ -215,6 +238,7 @@ public sealed class CombatView
         Fight = null;
         Current = Shown = null;
         Cursor = HitMarker = null;
+        CursorDrawnOver = false;
         HitMarkerSize = 1;
         Flash = null;
         Flying = null;
@@ -271,6 +295,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             mc.GameSpeed = View.Speed;
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
+        fight.RoundViewRedrawn = RoundViewRedrawn;
         fight.AttackStarting = AttackStarting;
         fight.AiAttackAimed = AiAttackAimed;
         fight.AiMoveStarting = Stepping;
@@ -364,6 +389,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Speed = mc.GameSpeed;
         fight.TurnStarted = null;
         fight.TurnEnded = null;
+        fight.RoundViewRedrawn = null;
         fight.AttackStarting = null;
         fight.AiAttackAimed = null;
         fight.AiMoveStarting = null;
@@ -562,14 +588,23 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>
-    /// The turn's end (0x99FD, 0x9AD9–0x9AF1): the cell at the creature's square is drawn again, so its cursor box goes
-    /// (DOSBox-X s30: no box under the last member when the continue-battle question comes).
+    /// The turn's end (0x99FD, 0x9AD9–0x9AF1): the cell at the creature's square is drawn again (0x30A0F), into the view
+    /// buffer only, so its cursor box stays on screen until the next copy (<see cref="CombatView.CursorDrawnOver"/>):
+    /// the next turn's start or the round's view redraw (<see cref="RoundViewRedrawn"/>). DOSBox-X s69: Darkstar guarding
+    /// last kept his box through the round's teammate-dying line (s70).
     /// </summary>
     internal void TurnEnded(EclCharacter c)
     {
         if (Square(c) is { } sq && View.Cursor == sq)
-            View.Cursor = null;
+            View.CursorDrawnOver = true;
     }
+
+    /// <summary>
+    /// The end of round's view redraw (0xA087: 0x310D0(8, 0xFF, view x + 3, view y + 3), the arena's cursor flag clear):
+    /// the view rebuilt where it is and copied to the screen, after the teammate-dying words and before the
+    /// continue-battle question (DOSBox-X s30: no box under the last member while that question is up).
+    /// </summary>
+    internal void RoundViewRedrawn() => View.Scroll(View.ViewX + 3, View.ViewY + 3, 255);
 
     /// <summary>
     /// An AI creature's move prompt: 0xB3B2 prints 0xB396 and its movement left ÷ 2 on row 24 as it begins, step or

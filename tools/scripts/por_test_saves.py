@@ -27,6 +27,8 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  money and items), then TREASURE (no items), SAVE 1 -> $6E6C, COMBAT: a shop to Appraise the gems in
     shop-stock   CLRMON, TREASURE (three random items), SAVE 1 -> $6E6C, COMBAT: a shop with stock to Buy
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
+    frame-spill  PRINTCLR of a 38-character text (its last glyph on column 38), a one-word HMENU, PRINTCLR of a short
+                 text, the HMENU again: the Amiga box clear's pass-2 pixels on the frame (s70)
     money-temple CLRMON, TREASURE 20 copper, silver, electrum and gold and 250 platinum, COMBAT (a loot to Take every
                  coin kind from), then SAVE 1 -> $6DE2, COMBAT: a temple (250 platinum pay a 1000-gold cure; s68)
     money-fight  money-temple's loot, then CLRMON, LOADMON 2 x8, COMBAT: save D's goblin guards with every coin kind
@@ -93,6 +95,9 @@ NAMED = {
     'long-text': bytes([PRINTCLR]) + text(('LONG TEST TEXT FOR THE PRINT ' * 9)[:255]) + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT'),
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
+    'frame-spill': bytes([PRINTCLR]) + text('THE FIRST TEXT LINE ENDS ON COLUMN 38M') + bytes([HMENU]) + b'\x01\x82\x6e'
+    + imm(1) + text('WAIT') + bytes([PRINTCLR]) + text('SECOND TEXT.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1)
+    + text('WAIT'),
     'money-temple': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, SAVE]) + imm(1)
     + b'\x01\xe2\x6d' + bytes([COMBAT]),
     'money-fight': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, CLRMON, LOADMON])

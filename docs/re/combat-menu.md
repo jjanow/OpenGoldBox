@@ -539,8 +539,14 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   ScrollView 0x310D0 while the arena's cursor flag (+4) is set, on every cell of the footprint in +5 (0x319D2 sets
   the creature's icon size; the aim cursor size 1); fill colour 7, top row and left two columns white, right two
   columns and bottom row black (colour 8 before the swap). It is never erased on its own: it goes when its cell is
-  redrawn (the creature steps or is drawn in its attack pose, 0x310D0 redraws the cell it scrolls to, the turn's end
-  0x30A0F) or the view is rebuilt. The turn (0x99FD) calls 0x319D2(creature, 2, 1) for **every** creature, the AI's
+  redrawn (the creature steps or is drawn in its attack pose, 0x310D0 redraws the cell it scrolls to) or the view is
+  rebuilt. **Buffer and screen** (read s70): the view's cells and icons are drawn into a buffer (DS:4A20; START 0x4F14
+  ground, 0x53B1 icons) that only marks the changed rows (DS:4A28); START 0x6192 copies those rows to the screen, and
+  every ScrollView 0x310D0 ends with it. The turn's end (0x99FD 0x9AD9–0x9AF1) redraws the creature's cell with
+  0x30A0F, which does not copy: the box leaves the buffer but stays on screen until the next copy, the next turn's
+  0x319D2 or the end of round's 0x310D0(8, 0xFF, view centre) in 0xA087, which comes after the teammate-dying words
+  (0xA806) and before the continue-battle question. DOSBox-X s69: Darkstar guarding last kept his box through that
+  line. Client: `CombatView.CursorDrawnOver`, `CombatChooser.RoundViewRedrawn` (Core `Fight.RoundViewRedrawn`). The turn (0x99FD) calls 0x319D2(creature, 2, 1) for **every** creature, the AI's
   too. **D** (s19, save K all-Quick): the box under each AI creature at its turn start and under a casting MU, gone
   once it steps or attacks; none while the player moves.
 - **Menus**: the menu routine draws the prompt (colour 13) and the entries right after it with no space (Aim's prompt 0x15296 then
@@ -749,8 +755,8 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     panic message and fled in the Client, fought on in DOSBox-X (Core `FightState.Morale` is now the one cell).
     Fixed: the **flight's end** (moving icon, below). Left: the help lines and the spell list.
   - **AI surrender and flee** (combat-ai.md "The messages on screen"): surrender 99 of 100 (the help lines; a cursor box
-    fixed: the turn's end redraws the creature's cell, 0x99FD 0x9AD9–0x9AF1, so no box under the last member
-    while the **continue-battle yes/no** is up; it opens on No and No ended the fight in both); flee 129 of 130 (the help lines) after
+    fixed: no box under the last member while the **continue-battle yes/no** is up (s70: the end of round's
+    0x310D0 in 0xA087 copies the view after the turn's end had redrawn the cell into the buffer, 0x99FD 0x9AD9–0x9AF1); it opens on No and No ended the fight in both); flee 129 of 130 (the help lines) after
     three fixes: the **guard message** (START 0x3226: its word at START CS:0x321D through the nested START 0x2233, read
     s30: row 24 cleared, the word at column 0 in colour 10, PauseOnly, row 24 cleared; called from the Done menu at
     GAME.OVR 0xA787 and the AI's finish at 0xBB5D; DOSBox-X: on row 24 for 0.906 s at speed 3, the PauseOnly's 675 ms

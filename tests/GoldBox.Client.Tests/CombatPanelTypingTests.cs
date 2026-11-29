@@ -176,9 +176,31 @@ public class CombatPanelTypingTests
     }
 
     [Fact]
-    public void The_turns_end_takes_the_cursor_box_off_the_creatures_square()
+    public void The_panel_keeps_the_weapon_count_and_ac_it_was_drawn_with()
     {
-        // 0x99FD redraws the cell at the creature's square after its turn (0x9AD9–0x9AF1): DOSBox-X s30, no box under
+        // DOSBox-X s70: Darkstar's panel kept "5 DARTS" through his three throws and the round's teammate-dying line;
+        // START 0x1583 composes the weapon line once (START 0x1675), as it draws the name colour and HP.
+        var r = new Rig(typing: false);
+        r.Me[CombatRules.AutoCombat] = 1;
+        r.Me.Items[0][0x39] = 5;      // the item record's count byte (ItemNames)
+        r.Me[FightRules.Ac] = 53;
+        r.Chooser.TurnStarted(r.Me);
+        r.Me.Items[0][0x39] = 2;
+        r.Me[FightRules.Ac] = 55;
+        var gear = r.View.ShownGear!.Value;
+        Assert.Same(r.Me, gear.Creature);
+        Assert.Equal(53, gear.Ac);
+        Assert.Equal(5, gear.Weapon![0x39]);
+        r.Chooser.TurnStarted(r.Me);
+        Assert.Equal(2, r.View.ShownGear!.Value.Weapon![0x39]);
+    }
+
+    [Fact]
+    public void The_turns_end_leaves_the_box_on_screen_until_the_rounds_view_redraw()
+    {
+        // 0x99FD redraws the cell at the creature's square after its turn (0x9AD9–0x9AF1, 0x30A0F) into the view buffer
+        // only; the screen keeps the box until the next copy (START 0x6192), here the end of round's 0x310D0 after the
+        // teammate-dying words. DOSBox-X s69: Darkstar guarding last kept his box through that line; s30: no box under
         // the last member while the continue-battle question is up.
         var r = new Rig(typing: false);
         r.Map.SetSlotCreature(1, r.Me);
@@ -186,8 +208,27 @@ public class CombatPanelTypingTests
         r.Map.SetSlotSize(1, 1);
         Assert.True(r.Map.OnMap(r.Me));
         r.Chooser.TurnStarted(r.Me);
-        Assert.Equal(r.Map.Position(r.Me), r.View.Cursor!.Value);
+        var sq = r.Map.Position(r.Me);
+        Assert.Equal(sq, r.View.Cursor!.Value);
         r.Chooser.TurnEnded(r.Me);
+        Assert.Equal(sq, r.View.Cursor!.Value);
+        r.Chooser.RoundViewRedrawn();
         Assert.Null(r.View.Cursor);
+    }
+
+    [Fact]
+    public void A_drawn_over_box_goes_at_the_next_turns_view_draw()
+    {
+        var r = new Rig(typing: false);
+        r.Map.SetSlotCreature(1, r.Me);
+        r.Map.SetSlotPosition(1, 10, 10);
+        r.Map.SetSlotSize(1, 1);
+        r.Chooser.TurnStarted(r.Me);
+        r.Chooser.TurnEnded(r.Me);
+        Assert.True(r.View.CursorDrawnOver);
+        // any ScrollView copies the changed rows; with a cursor size the new box is drawn after the copy
+        r.View.Scroll(12, 10, 2, cursorSize: 1);
+        Assert.Equal((12, 10), r.View.Cursor!.Value);
+        Assert.False(r.View.CursorDrawnOver);
     }
 }

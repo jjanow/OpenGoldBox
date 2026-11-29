@@ -386,6 +386,13 @@ through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
   E / Escape) reaches the end test (0x1CBE2) with it unset, so the menu leaves or stays by stack residue (the residue
   is not traced). An original bug, **fixed, not an option** (user, s53): Core recounts the party's player characters
   there (`PartyMenu.CountPlayerCharacters`), so Add stays open unless 6 are present.
+  **An empty roster** (s70 D, read whole and seen in DOSBox-X): Add clears the inside (START 0x4047(0x16, 0x26, 1, 1))
+  before LoadCharlist; LoadCharlist (0x1DFF6) gives an empty list both when `CHARLIST.TXT` is missing (its exists test
+  START 0x830B) and when it holds no names, and Add then returns with no list, prompt or message. The party menu's loop
+  redraws its page after every command (0x19AE0's redraw flag), so the screen ends as it was. DOSBox-X at 3000
+  cycles: row 24 blank, the inside cleared for ~73 ms, the entries and the prompt redrawn, 0.13 s in all; the Client
+  leaves the page as it is. No program wait lies between the clear and the redraw (the failed file test and the
+  drawing only): machine time under the s40 rule, not copied.
 - **Remove**: SaveChar (0x1E684) of the current character, then 0x1CC10: out of the list; the next member becomes
   current when it was the first, else the one before it.
 - **Drop (0x1B8B6)**: yes/no `PartyMsg.Drop` + name + `PartyMsg.Forever`, then `PartyMsg.AreYouSure`; on two yeses the

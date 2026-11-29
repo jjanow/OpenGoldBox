@@ -106,14 +106,14 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
 
 | DOS | Amiga | Size | Field | Evidence |
 |---|---|---|---|---|
-| 00 | 00 | 41 | `name`: the composed name's cache as a **C string** (NUL-ended, the bytes after the NUL are left-overs of longer names) | save files; never read back for logic `[?]` (the Amiga naming routine not read) |
+| 00 | 00 | 41 | `name`: the composed name's cache as a **C string** (NUL-ended, the bytes after the NUL are left-overs of longer names; a 41-character name puts its NUL in +0x29) | the naming routine hunk 13 +0x3812 clears +0 and rebuilds it at every call (below); read only to show it (s70) |
 | 29 | 29 | 1 | `byte29` | 0 in every record |
 | 2A | 2A | 4 | `next` (pointer; stale on disk) | loader hunk 16 +0x93C / +0x974 clears it, writer +0x740 follows it |
 | 2E–36 | 2E–36 | 9 | `type`, `word3`, `word2`, `word1`, `plus`, `save_bonus`, `equipped`, `hidden`, `cursed` | save files (types and word ids equal DOS's for the same items); Sell's readied test `tst.b $34` (hunk 10 +0x558A); hidden written 4 / 6, cursed cleared by the generator |
-| — | 37 | 1 | pad | 0 in every record `[?]` |
+| — | 37 | 1 | pad | never read or written by field (s70): 0 from the generator's and Appraise's clears, carried by whole-record copies and the files |
 | 37 | 38 | 2 | `weight`, big-endian | generator `move.w #imm, $38` (hunk 19 +0x4176 …); save files (equal DOS's weights) |
 | 39 | 3A | 1 | `count` | `subq.b #1, $3A` / `cmpi.b #2, $3A`; a 60-dart stack holds 60 |
-| — | 3B | 1 | pad | 0 in every record `[?]` |
+| — | 3B | 1 | pad | as +0x37 (s70) |
 | 3A | 3C | 2 | `value`, big-endian | `clr.w $3C` / `move.w $3C`; save files (equal DOS's values) |
 | 3C–3E | 3E–40 | 3 | `props` (scroll spells, bit 7 = flagged for scribing; charges / power / handler) | Sell's scribe test `cmpi.b #$7F` on +0x3E, +0x3F, +0x40 (hunk 10 +0x55B2, DOS START 0x23B6); the spell code writes +0x3F := 23, +0x40 := 137 (hunk 7 +0x0942, DOS OVR 0xF515); charges `subq.b #1, $3E` (hunk 10 +0x613C) |
 
@@ -126,6 +126,29 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
   spells 0x17, class 0x2F and the spell book 0x33 sit as on DOS. The rest of the Amiga character record is not
   decoded `[?]`.
 - Test saves: `por_amiga_test_saves.py --scroll` writes such a record (s69).
+- **Pads** (s70, read whole): no instruction of `program` reads or writes +0x37 or +0x3B by field (a capstone sweep of
+  every code hunk for `$37(An)` / `$3B(An)`, word and long accesses over them, `lea` and indexed modes: only stack
+  locals, the scroll props' `$3D(An, Dn)` with Dn 1–3 and the spell book's `$32(An, Dn)` on the character). Every new
+  record is either cleared whole (the generator hunk 19 +0x3D0C, 0x41 bytes; Appraise's Keep hunk 19 +0x46A4, 0x41 for a
+  gem and 0x42 for a jewel, a harmless slip) or copied whole from another record or a file buffer (hunk 0 +0xABC, 0x41
+  bytes: Take, Trade, Halve, the shop's stock, the pool, monster items, the loader), so the pads are 0 or whatever the
+  copied bytes held; the save writes them out (fwrite of the whole record).
+- **Name cache** (s70, hunk 13 +0x3812, run under unicorn: `por_amiga_itemname_oracle.py`, 3000 records,
+  `AmigaItemNameProgramTests`): arguments (creature, item, column, row, show ready, print; the creature is not used).
+  The routine is DOS's 0x0FE2 step for step: +0 := empty; the ready column (two 6-character texts, as DOS's); the
+  detect marker (any party member with effect 5, walked from hunk 32 +0xAEE by +0x106); the count and a space; the
+  visible words 0x31, 0x30, 0x2F (word table hunk 31 +0x383 + 21 w, C strings, DOS's words byte for byte), each with
+  its plural letter or a space; with print set it draws +0 at (column, row) in pen 28. The appends go through the
+  length-limited join hunk 27 +0x6F4E (limit 40). Every list and print of an item composes the name first (the Items
+  page per row, the pool and Take lists, the shop's stock when it is loaded); the shop's Buy rows (hunk 22 +0x531E)
+  build each row from the stock's cached name and compose it again after the list, as DOS's do (`Trading.StoredItemName`).
+  Two differences from DOS, **original bugs, fixed** (`original-bugs.md`; the Client composes as DOS under every art):
+  (1) the plural test: the visible-word mask is built with `1 << k` (bits 1–3) where DOS has `1 << (k − 1)`, with DOS's
+  constants kept (`vis > 4`), and the second word's test compiles as `(vis == 0) % 2` (hunk 13 +0x39F2–0x3A06, never true),
+  so with a count of 2 or more, not ammunition, not type 0x56, the words 0x31 + 0x30 shown give no plural (DOS: on
+  0x30) and the words 0x30 + 0x2F give one on 0x2F (DOS: none); 125 of the 3000 oracle records; (2) the cut: a word is
+  cut at 40 characters, the single space after it is still appended (41, the NUL on +0x29), and a later word then cuts
+  the name back to 39 (8 records). All other 2867 records are equal to `ItemNames.Compose` (with the ready column).
 
 ## Name composition (verified)
 

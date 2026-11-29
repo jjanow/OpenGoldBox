@@ -488,6 +488,36 @@ public class FightRulesTests
         Assert.Equal(0, time.EffectFlags[1]);
     }
 
+    private sealed class LoggingContinue(List<string> log) : IFightController
+    {
+        public void Act(Fight fight, EclCharacter creature, bool auto) => fight.EndActions(creature);
+        public bool ContinueBattle()
+        {
+            log.Add("continue");
+            return false;
+        }
+    }
+
+    [Fact]
+    public void The_end_of_round_redraws_the_view_after_the_dying_words_and_before_the_question()
+    {
+        // 0xA087 (read s70): the creatures' end-of-round parts, 0xA806(0) and its teammate-dying words, the team count,
+        // then 0x310D0(8, 0xFF, view centre) copies the redrawn view to the screen, then the continue-battle question.
+        var hero = Creature("H");
+        var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
+        memory.Party.Members.Add(hero);
+        var log = new List<string>();
+        var fight = new Fight(memory, new EncounterState(), NoItems, new Rng().Next, new LoggingContinue(log),
+            new GridGeometry())
+        {
+            MinutePassed = () => log.Add("clock"),
+            RoundViewRedrawn = () => log.Add("view"),
+        };
+        fight.EndOfRound(out bool done);
+        Assert.True(done);
+        Assert.Equal(["clock", "view", "continue"], log);
+    }
+
     [Fact]
     public void A_fight_with_an_empty_side_ends_at_once()
     {

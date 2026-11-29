@@ -597,7 +597,8 @@ between them waits only with a message or picture of its own. The Client does bo
 at once, as the program does on a fast machine; not changed.
 The panel's creature lines (s37): START 0x1583 draws the name colour and HP once; damage and leaving play do not redraw
 them (the vampire above kept its yellow name and HP 1 through the damage and death texts). Client
-`CombatView.ShownLines`, taken at each 0x1583 (`ShowPanel`, Manual's panel, the attack-ally question).
+`CombatView.ShownLines`, taken at each 0x1583 (`ShowPanel`, Manual's panel, the attack-ally question). The AC and the weapon line (START 0x1675, the count
+included) are drawn once too (s70, DOSBox-X: Darkstar's dart count kept through his throws): `CombatView.ShownGear`.
 
 Where to see each (for the DOSBox-X check; monsters from the MON*SPC sets, s27's way of loading another disk's
 monsters: dosbox-trace-method.md "Monsters of another disk"):

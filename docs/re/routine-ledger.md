@@ -113,7 +113,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x99FD | W | read whole s52; s60 lane C: the view and panel before trigger 0x0F ported; before: read whole s52 (s52-lane-D.md) |
 | 0x9B21 | W | read whole s52 (s52-lane-D.md) |
 | 0x9E6D | W | read whole s52 (s52-lane-D.md) |
-| 0xA087 | W | read whole s52 (s52-lane-D.md) |
+| 0xA087 | W | read whole s52 (s52-lane-D.md); s70: the view redraw 0x310D0(8, 0xFF) after the dying words ported (Fight.RoundViewRedrawn) |
 | 0xA1E6 | W | read whole s52, helpless test after the step fixed (s52-lane-D.md) |
 | 0xA54C | W | read whole s52 (s52-lane-D.md) |
 | 0xA64C | W | read whole s52 (s52-lane-D.md) |
@@ -1366,7 +1366,7 @@ Library segments (status L, not listed one by one):
 | 0x3081D | see `start-menu.md` Icon editor | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatPage.Grey, CombatScreen, DrawIcons |
 | 0x3083F | see `combat-format.md` The fight | W | pres | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatPage.Grey |
 | 0x30861 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C# (inside), spec | CombatArt |
-| 0x30A0F | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Scroll, CombatChooser.Downed, Fight.TurnEnded |
+| 0x30A0F | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Scroll, CombatChooser.Downed, Fight.TurnEnded, CombatView.CursorDrawnOver |
 | 0x30ADA | see `combat-menu.md` Menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | EffectHandlers.PutOutOfPlay, CombatMap, CombatMap.Rebuild |
 | 0x30BF8 | see `combat-menu.md` Aim | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FightSpells.CureTarget, CombatMap.Contents, FightSpells.StinkingCloud |
 | 0x30C65 | see `spells-effects.md` Spells | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.StepDrawing, EffectHandlers.PutOutOfPlay, Fight.StepDrawing |

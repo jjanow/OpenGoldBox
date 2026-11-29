@@ -1117,6 +1117,9 @@ public sealed class CombatScreen
         if (PanelCreature() is { } c)
         {
             var lines = _view.ShownLines is { } sl && ReferenceEquals(sl.Creature, c) ? sl : (c, CombatChooser.NameColour(c), (int)c[FightRules.Hp]);
+            // AC and the weapon line as START 0x1583 drew them (CombatView.ShownGear), else live.
+            var gear = _view.ShownGear is { } sg && ReferenceEquals(sg.Creature, c) ? sg
+                : (c, c[FightRules.Ac], _view.Fight is { } lf ? FightRules.Equipment(c, lf.Items)[FightRules.SlotWeapon] : null);
             // The Amiga's panel (hunk 13 +0x3E4A, s46): (23, 1)–(38, 21) blanked, the name through the creature message
             // routine (+0x4970 → the name routine +0x4AD4: the string routine, pens 28 / 24 / 18 for DOS 11 / 12 / 14),
             // "Hitpoints" and "AC" at (23, 3) / (23, 5) and the AC number at column 26 (+0x3D38) through the string routine
@@ -1139,13 +1142,13 @@ public sealed class CombatScreen
             Whole(f, PanelCol, 5, Fit(acLabel, 16), Chrome.Green);
             if (acLabel.Length + 1 < 16)
                 Whole(f, PanelCol + acLabel.Length + 1, 5,
-                    Fit((60 - c[FightRules.Ac]).ToString(CultureInfo.InvariantCulture), 15 - acLabel.Length), Chrome.Green);
+                    Fit((60 - gear.Item2).ToString(CultureInfo.InvariantCulture), 15 - acLabel.Length), Chrome.Green);
             // START 0x1675: the weapon's name (ending in a space, as composed) word-wrapped into (23, 7)–(38, 9) through
             // 0x77F8 (DOSBox-X s19: "TWO-HANDED SWORD " takes two rows).
             // The cursor row the status line follows (DS:5E25; Amiga hunk 32 +0x2D0): the AC line's 5, or where the
             // weapon's print left it.
             int cursorRow = 5;
-            if (_view.Fight is { } fight && FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon] is { } w)
+            if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
                 box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord), true, Chrome.Green);

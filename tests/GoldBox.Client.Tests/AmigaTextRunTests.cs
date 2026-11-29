@@ -12,6 +12,7 @@ namespace GoldBox.Client.Tests;
 /// both passes of one character before the next). <see cref="TextWindow"/> keeps which draw made each cell, and
 /// <see cref="Chrome.TextRuns"/> repeats them in order.
 /// </summary>
+[Collection(AmigaViewStatic.Name)]
 public class AmigaTextRunTests
 {
     [Fact]
@@ -122,8 +123,9 @@ public class AmigaTextRunTests
     /// <summary>
     /// FS-UAE s69, the Amiga end game: blanking the box's cells (hunk 25 +0x197A over (1, 17)–(38, 22)) leaves a whole
     /// string's pass-2 pixels right of column 38 on the frame. <see cref="TextWindow.ClearKeepingFrameSpill"/> keeps the
-    /// strings that end on the last column (not shorter ones, not printed glyphs) until <see cref="TextWindow.Clear"/>;
-    /// <see cref="TextFont.DrawPassTwoFrom"/> draws only those pixels.
+    /// runs that end on the last column (not shorter ones; a printed glyph there too, s70: the glyph routine draws pass 2
+    /// one pixel right as well) until <see cref="TextWindow.Clear"/>; <see cref="TextFont.DrawPassTwoFrom"/> draws only
+    /// those pixels.
     /// </summary>
     [Fact]
     public void A_blanked_whole_string_on_the_last_column_keeps_its_pass_2_pixels_on_the_frame()
@@ -136,11 +138,10 @@ public class AmigaTextRunTests
         w.Print(full, colour: 10);                    // printed glyph by glyph: not a whole string
         w.ClearKeepingFrameSpill();
         Assert.True(w.IsEmpty);
-        var spill = Assert.Single(w.FrameSpill);
-        Assert.Equal(new TextRun(1, 19, full, 10, true), spill);
+        Assert.Equal(new[] { new TextRun(1, 19, full, 10, true), new TextRun(38, 20, "A", 10, false) }, w.FrameSpill);
         w.Put(18, 1, full, 10);
-        w.ClearKeepingFrameSpill();                   // a second blank keeps both
-        Assert.Equal(2, w.FrameSpill.Count);
+        w.ClearKeepingFrameSpill();                   // a second blank keeps them all
+        Assert.Equal(3, w.FrameSpill.Count);
 
         var f = new IndexedFrame(320, 200);
         var font = Font();
@@ -150,6 +151,46 @@ public class AmigaTextRunTests
                 Assert.Equal(x == 312 && y == 19 * 8 + 2 ? (byte)121 : (byte)0, f[x, y]);   // pen 120's pass-2 pen
         w.Clear();
         Assert.Empty(w.FrameSpill);
+    }
+
+    /// <summary>
+    /// s70: every Amiga blank of the script box (hunk 25 +0x197A, a RectFill that stops at x 311: PRINTCLR's clear, the
+    /// page clear, the camp's and pages' blanks) keeps the frame pixels of a run on column 38, not only the end game's;
+    /// the window routine's frame (<see cref="TextWindow.DropFrameSpill"/>) or a full clear takes them away. DOS keeps
+    /// nothing (the Client's DOS box blank keeps no pixels outside the cells).
+    /// </summary>
+    [Fact]
+    public void Every_Amiga_blank_of_the_box_keeps_the_frame_pixels_until_the_frame_is_drawn_again()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            string full = new string('C', 37) + "A";
+            foreach (bool amiga in new[] { true, false })
+            {
+                AmigaView.On = amiga;
+                var w = new TextWindow();
+                w.Put(19, 1, full, 10);
+                w.Print("NEXT", clear: true);                          // PRINTCLR: the box blanked first
+                Assert.Equal(amiga ? 1 : 0, w.FrameSpill.Count);
+                w.Put(21, 1, full, 10);
+                w.ClearRect(TextWindow.Left, 21, TextWindow.Right, 21); // a row blank
+                Assert.Equal(amiga ? 2 : 0, w.FrameSpill.Count);
+                w.Put(22, 1, full, 10);
+                w.ClearRect(TextWindow.Left, 22, TextWindow.Right - 1, 22); // stops before column 38: nothing kept
+                Assert.Equal(amiga ? 2 : 0, w.FrameSpill.Count);
+                w.DropFrameSpill();
+                Assert.Empty(w.FrameSpill);
+                var panel = new TextWindow(23, 1, 38, 21);             // other areas keep nothing
+                panel.Put(5, 23, new string('C', 15) + "A", 10);
+                panel.ClearRect(23, 1, 38, 21);
+                Assert.Empty(panel.FrameSpill);
+            }
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
     }
 
     /// <summary>Face glyphs: 'A' a right pixel on row 2, 'B' a left pixel on row 2, 'C' nothing; DOS colour c is pen

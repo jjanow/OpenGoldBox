@@ -1364,6 +1364,7 @@ public sealed class ClientPlayer(ScriptRunner runner, Func<EclMemory> memory) : 
             FrameTextBox = on =>
             {
                 TextBoxFramed = on;
+                Text.DropFrameSpill(); // the Amiga's window routine draws the frame again (TextWindow.FrameSpill)
                 if (on)
                     PageUnderBare = false; // START 0x16EC's frame (and blanked box) over the page
                 else

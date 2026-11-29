@@ -60,7 +60,9 @@ length and the number of turns; a fight replay must follow this order.
 (0x2B1E4); if initiative > 0: initiative 20 becomes 19, the creature becomes current (DS:5D92), the view goes to it
 with its cursor box (0x319D2(creature, 2, 1)), stats are recalculated, its panel is drawn (START 0x1583), effects with
 trigger 15; then if initiative is still > 0 the AI (0xABCF) acts when 0x10F ≠ 0, else the player's menu (0x9B21);
-last, for every creature that got past the first test, its cell is drawn again (0x9AD9–0x9AF1). Core (s60) raises
+last, for every creature that got past the first test, its cell is drawn again (0x9AD9–0x9AF1: 0x30A0F, into the view
+buffer only; the screen shows it at the next copy START 0x6192, which ends every 0x310D0: the next turn's view or the end
+of round's 0x310D0(8, 0xFF, view centre), so a cursor box stays on screen until then, s70). Core (s60) raises
 `Fight.TurnStarted` after the recalculation and before trigger 15, `TurnEnded` whether or not the creature acted (it
 had raised both only when the initiative was still above 0 after the trigger). The stat recalculation is START 0x1758 (`character-format.md` "Stat recalculation";
 `StatRecalc`), called at 0x9A8A.
@@ -204,7 +206,9 @@ timeout 0x23DCC over the whole list: camp.md "Effect timeout"; D: `fight_casts`)
 points, below); for every
 creature effects with trigger 0x13 (0x2B1E4) and the terrain effects 0x2B9D1 (`spells-effects.md` "Terrain"); a creature with status 5 (dying) adds 1 to combat
 record +0x0E and becomes dead (6) when that exceeds 9; a message when a party member is dying (0xA806); team counts
-again; the fight is done when either count is 0. When the party side is left and the enemy side is empty and DS:49F4
+again (START 0x2F7B); the view redrawn and copied to the screen (0x310D0(8, 0xFF, view x + 3, view y + 3) with the
+arena's cursor flag clear, read s70: a cursor box left on screen by the last turn's end goes here; Core
+`Fight.RoundViewRedrawn`); the fight is done when either count is 0. When the party side is left and the enemy side is empty and DS:49F4
 = 0, a yes/no question offers to go on fighting (yes = not done). DS:49F4 is cleared at start-up (0xE99E) and never
 set (no other instruction names it; VM $49F4 is a different cell), so every won fight asks (s45, D: also with the
 whole party on Quick; training.md "The picture under $4AFF on other pages").

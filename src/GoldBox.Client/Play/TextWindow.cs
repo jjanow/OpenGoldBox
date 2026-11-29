@@ -167,25 +167,46 @@ public sealed class TextWindow
 
     /// <summary>
     /// The Amiga end game's blanking of the box (hunk 13 +0x26E0 / +0x274A / +0x27F2: hunk 25 +0x197A over cells (1, 17)–
-    /// (38, 22), a RectFill of x 8–311 in pen 0): the cells go as with <see cref="Clear"/>, but a whole string that ended
-    /// on the box's last column keeps its pass-2 pixels one pixel right of it, on the frame at x 312 (the string routine
-    /// hunk 25 +0xC3C draws pass 2 one pixel right; nothing redraws the frame until the sequence's closing redraw hunk 13
-    /// +0x5B16). FS-UAE s69: the 38-character line of the second block left its two pixels on the frame through the
-    /// third block. <see cref="FrameSpill"/> holds those strings until the next <see cref="Clear"/>.
+    /// (38, 22)): the cells go as with <see cref="Clear"/>, keeping the frame pixels as every Amiga blank of the box does
+    /// (<see cref="ClearRect"/>, <see cref="FrameSpill"/>; FS-UAE s69: the 38-character line of the second block left its
+    /// two pixels on the frame through the third block, until the sequence's closing redraw hunk 13 +0x5B16).
     /// </summary>
     public void ClearKeepingFrameSpill()
     {
-        var spill = Runs(_top, _bottom).Where(r => r.Whole && r.Column + r.Text.Length - 1 == _right).ToList();
+        KeepFrameSpill(_top, _bottom);
         var kept = _frameSpill.ToList();
         Clear();
         _frameSpill.AddRange(kept);
-        _frameSpill.AddRange(spill);
     }
 
-    /// <summary>Whole strings blanked by <see cref="ClearKeepingFrameSpill"/> whose pass-2 pixels right of the box stay.</summary>
+    /// <summary>
+    /// Runs blanked by an Amiga clear of the area's cells whose pass-2 pixels stay on the frame right of it. The Amiga's
+    /// blank of cells (l, t)–(r, b) (hunk 25 +0x197A, the one routine behind PRINTCLR's clear, the print's page clear and
+    /// every box / page blank: about 50 callers, s70) is a RectFill of x 8·l to 8·(r + 1) − 1 only, while the glyph
+    /// and string routines (hunk 25 +0xA4E, +0xC3C) draw pass 2 one pixel right: a glyph with its last column set in
+    /// the area's last cell (column 38) leaves a pixel at x 312, on the frame. Only the window routine (hunk 25 +0x19F4:
+    /// blank one cell wider and the frame; START 0x16EC's frame, the full redraw hunk 13 +0x5B16) takes it away:
+    /// <see cref="DropFrameSpill"/> (<see cref="TradeContext.FrameTextBox"/>) and <see cref="Clear"/>. The Amiga's print
+    /// counts a word's space, delimiter or NUL against the edge, so printed letters end on column 37 at most and only a
+    /// fixed-cell string (<see cref="Put"/>, the end game's 38-character lines) or a word longer than the box reaches
+    /// column 38 (FS-UAE s70: a PRINTCLR after a 38-character text, 0 px).
+    /// </summary>
     public IReadOnlyList<TextRun> FrameSpill => _frameSpill;
 
     private readonly List<TextRun> _frameSpill = [];
+
+    /// <summary>The script text box's area (the only one whose frame pixels the explore screen draws).</summary>
+    private bool IsScriptBox => (_left, _top, _right, _bottom) == (Left, Top, Right, Bottom);
+
+    /// <summary>The frame right of the area is drawn again (the Amiga's window routine): the kept pixels go.</summary>
+    public void DropFrameSpill() => _frameSpill.Clear();
+
+    private void KeepFrameSpill(int top, int bottom)
+    {
+        foreach (var r in Runs(Math.Max(top, _top), Math.Min(bottom, _bottom)))
+            if (r.Column + r.Text.Length - 1 == _right && !_frameSpill.Contains(r))
+                _frameSpill.Add(r);
+    }
 
     /// <summary>The cursor to the box's top-left corner without blanking (EXIT: column 1, row 17).</summary>
     public void Home()
@@ -310,6 +331,9 @@ public sealed class TextWindow
     /// does not move.</summary>
     public void ClearRect(int left, int top, int right, int bottom)
     {
+        // The Amiga's blank stops at the area's last column: pass-2 pixels past it stay (FrameSpill).
+        if (AmigaView.On && IsScriptBox && right == _right && left <= _right)
+            KeepFrameSpill(top, bottom);
         CountClears(Math.Max(top, _top), Math.Min(bottom, _bottom));
         if (_outside.Count > 0)
             foreach (var k in _outside.Keys.Where(k => k.Row >= top && k.Row <= bottom && k.Col >= left && k.Col <= right).ToList())

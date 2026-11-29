@@ -91,8 +91,10 @@ public sealed class Fight
 
     /// <summary>
     /// Display hook (no game state): after the turn of a creature that got past the first initiative test (whether
-    /// trigger 0x0F left it an action or not), 0x99FD redraws the cell at its square (0x9AD9–0x9AF1: 0x3E0:0x34 with its
-    /// x and y), so a cursor box there goes.
+    /// trigger 0x0F left it an action or not), 0x99FD redraws the cell at its square (0x9AD9–0x9AF1: 0x30A0F with its
+    /// x and y). That routine draws into the view buffer (DS:4A20, START 0x4F14 / 0x53B1) and only marks the rows
+    /// changed; it does not copy them to the screen (START 0x6192), so a cursor box there stays on screen until the next
+    /// copy: the next ScrollView 0x310D0 (the next turn's start, or <see cref="RoundViewRedrawn"/>) (s70).
     /// </summary>
     public Action<EclCharacter>? TurnEnded { get; set; }
 
@@ -143,6 +145,14 @@ public sealed class Fight
     /// words (GAME.OVR 0xA05F; row 24, the pause, row 24 cleared) at 0xA11A–0xA134.
     /// </summary>
     public Action? PartyMemberDying { get; set; }
+
+    /// <summary>
+    /// Display hook (no game state): the end of round's view redraw, after the teammate-dying words and the team count
+    /// and before the continue-battle question (0xA087: 0x310D0(8, 0xFF, view x + 3, view y + 3) with the arena's
+    /// cursor flag clear): the whole view is drawn again from the arena and copied to the screen (START 0x6192), so a
+    /// cursor box the last turn's end drew over in the view buffer only (0x30A0F, <see cref="TurnEnded"/>) goes here.
+    /// </summary>
+    public Action? RoundViewRedrawn { get; set; }
 
     public List<EclCharacter> List => Memory.Party?.Members ?? [];
     public CombatRecord Record(EclCharacter c) => State.Record(c);
@@ -254,6 +264,7 @@ public sealed class Fight
         if (PartyMemberDying is { } dying && FightMenu.Bandage(this, false) is not null)
             dying();
         FightRules.CountTeams(List, State);
+        RoundViewRedrawn?.Invoke();
         done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
         if (State.TeamCount[0] > 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
             done = false;
