@@ -10,14 +10,18 @@ TARGET must not exist or must be an empty folder. The tree is built from an **al
 - our docs: `docs/module-format.md`, `docs/character-format.md`, the phase 6 specs (`docs/automap.md`, `docs/info-panels.md`, `docs/party-tools.md`, `docs/debug-tools.md`,
   `docs/saves-qol.md`, `docs/journal.md`),
   `docs/schemas/**`, `docs/re/**/*.md` (format specs written by us);
-- the public `README.md`, `LICENSE` and `.gitignore` from `tools/public/` (copied to the tree root).
+- the release set-up: `.github/workflows/*.yml`, `docs/release-notes/*.md` (hand-written notes per release);
+- the README's screenshots, `docs/images/*.png` (user, s81: the only images allowed; PNG only, no subfolders);
+- the public `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and `.gitignore` from `tools/public/` (copied to the
+  tree root).
 
 Never exported: `reverse-engineering/**` (disk images, extracted files, picture dumps), `docs/manuals/**`, PLAN.md,
 AGENTS.md, and anything not on the allow-list.
 
 After writing, the tree is checked; any failure prints the file and line and exits with status 1:
 - no file over the size limit (default 512 KB);
-- no image / audio / disk-image / archive / game-data file (by extension and by magic bytes);
+- no image / audio / disk-image / archive / game-data file (by extension and by magic bytes), except the PNG
+  screenshots directly in `docs/images/`;
 - no file whose sha256 matches a file under `reverse-engineering/` (masters, extracted files, dumps);
 - no hex-dump lines (offset + 8 or more hex bytes) and no disassembly listing lines (seg:off + bytes + mnemonic);
 - no private marker, i.e. the word private in square brackets (put it on a doc line that must stay in this repo).
@@ -61,6 +65,9 @@ ALLOW = [
     "docs/journal.md",
     "docs/schemas/**",
     "docs/re/**.md",
+    "docs/release-notes/**.md",
+    "docs/images/**.png",
+    ".github/workflows/**.yml",
 ]
 DENY = [
     # Both depths: "tests/**/x/**" needs a folder between tests/ and x/, so tests/x/ is listed on its own.
@@ -83,7 +90,10 @@ DENY = [
     "tools/scripts/cotab_dosbox_game.py",
 ]
 # tools/public/<name> -> <name in the public tree>
-PUBLIC_FILES = {"README.md": "README.md", "LICENSE": "LICENSE", "gitignore": ".gitignore"}
+PUBLIC_FILES = {"README.md": "README.md", "LICENSE": "LICENSE", "gitignore": ".gitignore",
+                "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"}
+# The README's screenshots (user, s81): PNG files are allowed here and nowhere else; every other check still applies.
+SCREENSHOTS = "docs/images/"
 
 BAD_EXT = {
     # images / audio / video
@@ -164,14 +174,18 @@ def check(target: Path, max_kb: int) -> list[str]:
         if size > max_kb * 1024:
             problems.append(f"{rel}: {size} bytes, over the {max_kb} KB limit")
         ext = p.suffix.lower()
-        if ext in BAD_EXT and ext not in BAD_EXT_ALLOWED:
-            problems.append(f"{rel}: blocked file type {ext}")
         head = p.read_bytes()[:8]
+        screenshot = rel.startswith(SCREENSHOTS) and "/" not in rel[len(SCREENSHOTS):] and ext == ".png" \
+            and head.startswith(b"\x89PNG")
+        if ext in BAD_EXT and ext not in BAD_EXT_ALLOWED and not screenshot:
+            problems.append(f"{rel}: blocked file type {ext}")
         for magic, what in MAGIC:
-            if what and head.startswith(magic):
+            if what and head.startswith(magic) and not screenshot:
                 problems.append(f"{rel}: looks like a {what}")
         if size and sha256(p) in bad_hashes:
             problems.append(f"{rel}: identical to a file under reverse-engineering/")
+        if screenshot:
+            continue
         try:
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:

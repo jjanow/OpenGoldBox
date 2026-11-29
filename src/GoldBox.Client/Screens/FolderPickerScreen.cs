@@ -15,11 +15,12 @@ namespace GoldBox.Client.Screens;
 /// FOLDER makes <c>maps</c> (or <c>maps-2</c>…) and opens it. A folder that cannot be listed says so.
 /// <para>The character manager's export and import use it too: <paramref name="title"/>, the DEFAULT row's label
 /// (<paramref name="defaultLabel"/>, null: no such row), the new folder's name and whether USE THIS FOLDER needs a
-/// folder it can write to (an import only reads) are the caller's; the defaults are the automap's.</para>
+/// folder it can write to (an import only reads) and whether NEW FOLDER is offered (<paramref name="newFolder"/>; the
+/// first start's game folder: no) are the caller's; the defaults are the automap's.</para>
 /// </summary>
 public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick,
     string title = "EXPORT FOLDER", string? defaultLabel = "DEFAULT (SAVES FOLDER/AUTOMAP)", string newFolderName = "maps",
-    bool writable = true) : IScreen
+    bool writable = true, bool newFolder = true) : IScreen
 {
     private const int PathRow = 2, StatusRow = 3, FirstRow = 4, PageRows = 16, MoreRow = FirstRow + PageRows,
         NoteRow = 21, HelpRow = 22, WheelRows = 3;
@@ -49,7 +50,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
     {
         _rows =
         [
-            (Kind.Use, ""), .. defaultLabel is null ? [] : new[] { (Kind.Default, "") }, (Kind.New, ""),
+            (Kind.Use, ""), .. defaultLabel is null ? [] : new[] { (Kind.Default, "") }, .. newFolder ? new[] { (Kind.New, "") } : [],
             .. _browser.Parent is null ? [] : new[] { (Kind.Up, "") },
             .. _browser.Folders.Select(n => (Kind.Folder, n)),
         ];

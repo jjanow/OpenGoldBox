@@ -112,7 +112,7 @@ PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
-    problem = "Pool of Radiance folder not set: start with --game DIR or --module DIR";
+    problem = string.IsNullOrWhiteSpace(gameDir) ? "Pool of Radiance folder not set" : $"Pool of Radiance folder {gameDir} not found";
 else
 {
     try
@@ -615,9 +615,52 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     },
 };
 
+// The first start (no game folder, or one that cannot be played): the setup screen picks the folder, saves it and
+// starts the Client again, which imports it (a fresh process rather than a second window in this one).
+string? setupProblem = problem is not null && options.ModuleDirectory is null ? problem : null;
+string SetupStart() =>
+    settings.GameDirectory is { } g && Directory.GetParent(g)?.FullName is { } parent && Directory.Exists(parent)
+        ? parent : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+void Restart()
+{
+    var again = new List<string>();
+    for (int i = 0; i < args.Length; i++)
+    {
+        if (args[i] is "--game" or "--module")
+            i++;
+        else
+            again.Add(args[i]);
+    }
+    var self = Environment.ProcessPath;
+    if (self is null)
+        return;
+    var start = new System.Diagnostics.ProcessStartInfo(self) { UseShellExecute = false };
+    // Under `dotnet GoldBox.Client.dll` (play.sh) the process is dotnet: start the same assembly again.
+    if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+        start.ArgumentList.Add(typeof(GoldBoxGame).Assembly.Location);
+    foreach (var a in again)
+        start.ArgumentList.Add(a);
+    try
+    {
+        System.Diagnostics.Process.Start(start);
+    }
+    catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+    {
+        Console.Error.WriteLine($"could not start again ({e.Message}): start the Client by hand");
+    }
+}
+
 using var window = new GoldBoxGame(
     host =>
     {
+        if (setupProblem is not null)
+            return new SetupScreen(host, setupProblem, SetupStart(), dir =>
+            {
+                settings.GameDirectory = Path.GetFullPath(dir);
+                settings.Save();
+                Restart();
+                host.Quit();
+            });
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
