@@ -194,7 +194,9 @@ public static class VenueScreens
     /// row is the C string from cell 0. So a name of 30 characters or fewer gives DOS's row; a name of 31 (the naming
     /// routine's closing space included) covers only the NUL and the row runs on into the whole value; a longer one
     /// covers the value's first n − 31 digits as well and the row shows only the rest (FS-UAE s72). A name that also
-    /// covers the digits' NUL runs into stack bytes not modelled `[?]`: null.
+    /// covers the digits' NUL runs on into the digit area's later bytes up to cell 38 (the copy to the node stops at 40
+    /// bytes with a NUL; read s73): an earlier, longer value's digits of the same list, else stale stack bytes from
+    /// earlier calls. Not modelled (no PoR item reaches it; the Client shows DOS's row): null.
     /// </summary>
     public static string? AmigaPriceRow(string name, ushort value)
     {

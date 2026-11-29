@@ -139,9 +139,12 @@ spaces and the NUL, 31 bytes, at A5 − 0x38), the value as decimal digits at A5
 past its NUL), copied right-aligned into cells 30 − L..29, then the cached name copied into cells 0..n − 1 byte by
 byte, and the row strncpy'd (40) to the node. A name of n ≤ 30 characters gives DOS's row; n = 31 covers only the
 template's NUL, so the row runs on into the whole value; n ≥ 32 covers the value's first n − 31 digits too and the row
-shows only the rest (a wrong price); a name of n ≥ 32 + L also covers the digits' NUL and would run into stack
-bytes (`[?]`, not modelled; the game's longest name gives n = 33, which needs a one-digit value, and that record's is
-3500). The writes stop below the loop's locals (A5 − 0x8), so nothing else breaks. **FS-UAE s72** (test saves
+shows only the rest (a wrong price); a name of n ≥ 32 + L also covers the digits' NUL and runs on into the bytes after it (read
+s73: the copy to the node, hunk 27 +0x6F10, stops at 40 bytes and makes the 40th a NUL, so the row ends by cell 38;
+cells 31 + L + 1..38 of the digit area hold the digits of an earlier, longer value of the same list where one was
+drawn, else whatever earlier calls left on the stack: stale bytes, not modelled; the game's longest name gives n = 33,
+which needs a one-digit value, and that record's is 3500, so no PoR item reaches it, and the Client builds DOS's row
+under every art anyway). The writes stop below the loop's locals (A5 − 0x8), so nothing else breaks. **FS-UAE s72** (test saves
 `shop-42` / `shop-51`, `por_test_saves.py`): the one-spell magic-user scroll (30 letters and the space) shows the name
 and then its whole value (300) up to column 34, the lit bar over it; the 32-letter two-handed sword shows the name and
 then 00 of its 3500 (column 35); the cleric scrolls (30 with the space) and the shield as DOS. An original display bug

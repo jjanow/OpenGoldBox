@@ -137,7 +137,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x11DF6 | W | read whole s52 lane B: the shared empty handler (5, 13, 19, 24, 27, 60, 63, 92, 127) |
 | 0x12504 | W | read whole s52 lane B: unit init, empty |
 | 0x1407F | W | s72: the defender's turn (0x31232 frame 0) with the icon keeping its side seen in DOSBox-X and the Client, the aim's box kept, equal (s72-lane-D.md) |
-| 0x15D53 | W | s72: read whole; its end clears row 23 in attack mode (0x15FC2–0x15FD4), ported (Fight.AimEnded), seen in DOSBox-X (s72-lane-D.md) |
+| 0x15D53 | W | s72: read whole; its end clears row 23 in attack mode (0x15FC2–0x15FD4), ported (Fight.AimEnded), seen in DOSBox-X (s72-lane-D.md); the Amiga's (hunk 4 +0x5110) read whole s73, the same clear (s73-lane-M.md) |
 | 0x161CD | W | read whole s52 (handler 73 rake; nil target not tested by the program) |
 | 0x16281 | W | read whole s52 (handler 74 hold) |
 | 0x166CB | W | read whole s52 (DoorMap.Seal) |
@@ -205,7 +205,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x2D1F2 | W | s60: run inside 0x2D669 under the list oracle |
 | 0x2D238 | W | s60: run inside 0x2D669, draw log compared |
 | 0x2D2D7 | W | s60: run inside 0x2D669, draw log compared |
-| 0x2D669 | W | s60: run whole under emulation with the menu routine (por_listwin_oracle.py, ListWindowProgramTests, 1468 cases) and seen in DOSBox-X (s60-lane-T.md) |
+| 0x2D669 | W | s60: run whole under emulation with the menu routine (por_listwin_oracle.py, ListWindowProgramTests, 1468 cases) and seen in DOSBox-X (s60-lane-T.md); s73: Up / Down fall through to a redraw (no move) at 0.4 s and 1.5 s gaps, Home twice 0.4 s apart moves twice, seen in DOSBox-X against the Client, every Client frame equal (s73-lane-D.md) |
 | 0x2D9A0 | W | read whole s52 (s52-lane-F.md) |
 | 0x2DCF4 | W | read whole s52 (s52-lane-F.md) |
 | 0x2E03F | W | read whole s52 (s52-lane-F.md) |

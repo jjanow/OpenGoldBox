@@ -665,7 +665,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>
     /// The end of Aim in attack mode (0x15D53, 0x15FC2–0x15FD4): row 23 cleared, so the range line is gone before the
     /// turn's end and anything the round's end shows (DOSBox-X s72: Darkstar's dart thrown last in the round, row 23
-    /// blank through the teammate-dying line; the Client had kept the range line there until the next turn).
+    /// blank through the teammate-dying line; the Client had kept the range line there until the next turn). The Amiga's
+    /// Aim (hunk 4 +0x5110, its end +0x53D0–0x53E4) clears the same row in attack mode (read s73): every art.
     /// </summary>
     internal void AimEnded(EclCharacter c) => View.StatusLine = null;
 

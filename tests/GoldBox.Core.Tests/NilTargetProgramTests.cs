@@ -25,6 +25,8 @@ public class NilTargetProgramTests
         {
             if (File_ is null || !File.Exists(File_))
                 Skip = "needs the private fixture program-v1.3/nil_target.json";
+            else if (!PorData.Present)
+                Skip = PorData.SkipReason;
         }
     }
 
