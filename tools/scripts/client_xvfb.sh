@@ -9,7 +9,15 @@
 #                                             COUNT screenshots INTERVAL_S apart (default 0.1): for animations
 #   client_xvfb.sh audio  :N OUT.wav SECONDS  record the Client's sound for SECONDS (runs in the background: start it,
 #                                             then press keys)
-#   client_xvfb.sh stop   :N                  stop the Client, metacity and Xvfb on :N (only that display)
+#   client_xvfb.sh pad    :N CMD…             send each vpad.py command to this display's pad ("press A", "dpad down",
+#                                             "axis RY 30000"…; "sleep:0.5" waits); needs VPAD=1 at start
+#   client_xvfb.sh stop   :N                  stop the Client, its pad, metacity and Xvfb on :N (only that display)
+#
+# Pads: the Client runs in a bwrap sandbox whose /dev/input holds only this display's own virtual pad (VPAD=1 at
+# start: the script starts tools/scripts/vpad.py on $CLIENT_HOME/vpad.fifo before the Client) or nothing at all
+# (no VPAD). Virtual pads are system-wide and the Client takes the first pad it sees, so without this a parallel
+# lane's pad drove other lanes' Clients (s76, s78). A pad started by hand with vpad.py is never seen by the Client:
+# use VPAD=1 and `pad`. Keyboard and mouse come through X and are not affected.
 #
 # Settings, saves and the module cache go to a throwaway XDG home (CLIENT_HOME, default /tmp/goldbox-client-N) so the real ones stay
 # untouched. Log: $CLIENT_HOME/client.log. CLIENT_PROGRAM runs another program instead of play.sh (e.g. a packaged
@@ -92,11 +100,29 @@ case $cmd in
     pgrep -x metacity -a | grep -q -- "--display=$disp" ||
       { CANBERRA_DRIVER=null PULSE_SINK=$sink metacity --replace --display="$disp" >/dev/null 2>&1 & sleep 1; }
     mkdir -p "$home"
+    command -v bwrap >/dev/null || { echo "bwrap is missing: the Client would see every pad on the machine" >&2; exit 1; }
+    sandbox=(bwrap --dev-bind / / --tmpfs /dev/input)
+    if [[ -n ${VPAD:-} ]]; then
+      [[ -f $home/vpad.pid ]] && kill -0 "$(cat "$home/vpad.pid")" 2>/dev/null &&
+        { echo "a pad already runs for $disp (stop first)" >&2; exit 1; }
+      [[ -p $home/vpad.fifo ]] || mkfifo "$home/vpad.fifo"
+      setsid python3 -I "$repo/tools/scripts/vpad.py" "$home/vpad.fifo" > "$home/vpad.log" 2>&1 &
+      echo $! > "$home/vpad.pid"
+      dev=
+      for _ in $(seq 1 50); do
+        dev=$(awk '/^device /{print $2}' "$home/vpad.log" 2>/dev/null)
+        # udev sets the node's access list a moment after it appears
+        [[ -n $dev && -r $dev && -w $dev ]] && break; dev=; sleep 0.1
+      done
+      [[ -n $dev ]] || { echo "the virtual pad did not come up (log $home/vpad.log)" >&2; exit 1; }
+      sandbox+=(--dev-bind "$dev" "$dev")
+      echo "pad $dev for $disp (send with: client_xvfb.sh pad $disp 'press A')"
+    fi
     if command -v pactl >/dev/null && ! pactl list short sinks | awk '{print $2}' | grep -qx "$sink"; then
       pactl load-module module-null-sink sink_name="$sink" > "$home/sink.module"
     fi
     # OpenAL Soft would pick PipeWire directly and ignore PULSE_SINK: force its pulse backend.
-    env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 ALSOFT_DRIVERS=pulse PULSE_SINK=$sink XDG_DATA_HOME=$home XDG_CONFIG_HOME=$home XDG_CACHE_HOME=$home setsid "${CLIENT_PROGRAM:-$repo/play.sh}" "$@" > "$home/client.log" 2>&1 &
+    env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 ALSOFT_DRIVERS=pulse PULSE_SINK=$sink XDG_DATA_HOME=$home XDG_CONFIG_HOME=$home XDG_CACHE_HOME=$home setsid "${sandbox[@]}" "${CLIENT_PROGRAM:-$repo/play.sh}" "$@" > "$home/client.log" 2>&1 &
     echo $! > "$home/client.pid"
     w=$(WAIT_TICKS=900 window) # up to 3 minutes: play.sh may build first
     sleep 1
@@ -134,12 +160,30 @@ PY
     mkdir -p "$out"; w=$(window)
     for i in $(seq -w 1 "$count"); do shoot "$w" "$out/f$i.png"; sleep "$step"; done
     ;;
+  pad)
+    [[ -p $home/vpad.fifo && -f $home/vpad.pid ]] && kill -0 "$(cat "$home/vpad.pid")" 2>/dev/null ||
+      { echo "no pad for $disp: start with VPAD=1" >&2; exit 1; }
+    for c in "$@"; do
+      if [[ $c == sleep:* ]]; then sleep "${c#sleep:}"; continue; fi
+      [[ $c == quit ]] && { echo "use stop to remove the pad" >&2; exit 1; }
+      n=$(grep -c . "$home/vpad.log" || true)
+      echo "$c" > "$home/vpad.fifo"
+      # vpad.py answers each command (ok/err) once it has been held and released: wait for that line
+      for _ in $(seq 1 100); do (( $(grep -c . "$home/vpad.log") > n )) && break; sleep 0.05; done
+      tail -1 "$home/vpad.log"
+    done
+    ;;
   audio)
     out=${1:?out.wav}; secs=${2:?seconds}
     timeout "$secs" parec -d "$sink.monitor" --file-format=wav "$out" || true
     ;;
   stop)
     for p in $(client_pid); do pkill -9 -P "$p" 2>/dev/null || true; kill -9 "$p" 2>/dev/null || true; done
+    if [[ -f $home/vpad.pid ]] && p=$(cat "$home/vpad.pid") && kill -0 "$p" 2>/dev/null; then
+      timeout 2 sh -c 'echo quit > "$1"' _ "$home/vpad.fifo" || true
+      for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+      kill -9 "$p" 2>/dev/null || true
+    fi
     for p in $(pgrep -x metacity -a | awk -v d="--display=$disp" '$0 ~ d { print $1 }'); do kill "$p"; done
     p=$(xvfb_pid)
     if [[ -n $p ]]; then  # wait until it is gone, so a following start never meets a dying server
