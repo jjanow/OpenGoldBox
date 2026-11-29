@@ -11,6 +11,7 @@ Publishes the Client self-contained (no .NET install needed) for the runtime id 
 - macOS:   `OpenGoldBox-<version>-osx-<arch>.tar.gz`, an `OpenGoldBox.app` bundle (program in `Contents/MacOS/`),
            signed ad hoc with `codesign` when run on a Mac (Apple silicon refuses unsigned programs).
 
+The archive names are the ones the self-updater looks for (`Updates/UpdateService.IsAssetFor`, `AppVersion.PlatformId`).
 No game data is in the build: the Client imports the player's own copy on first start. Prints the archive's path.
 The unpacked build stays in `<out>/work-<rid>/` (the script deletes nothing; `--out` must not hold a `work-<rid>`
 folder yet). Adapted from OpenPhantasie's script of the same name.
@@ -58,7 +59,10 @@ def run(cmd: list[str]) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rid", required=True, choices=sorted(RIDS))
-    ap.add_argument("--version", required=True, help="1.2.3 for a release, 0.0.0-ci.N for a test build")
+    ap.add_argument("--version", required=True,
+                    help="1.2.3 for a release; anything with a '-' (0.0.0-ci.N) never updates itself")
+    ap.add_argument("--repository", default="jjanow/OpenGoldBox",
+                    help="the GitHub repository the self-updater asks for releases (owner/name)")
     ap.add_argument("--out", default="dist")
     args = ap.parse_args()
 
@@ -72,7 +76,7 @@ def main() -> int:
     publish = work / root_name / "Contents" / "MacOS" if mac else work / root_name
 
     run(["dotnet", "publish", str(CLIENT), "-c", "Release", "-r", args.rid, "--self-contained", "true",
-         f"-p:Version={args.version}", "-p:DebugType=none", "-o", str(publish)])
+         f"-p:Version={args.version}", f"-p:UpdateRepository={args.repository}", "-p:DebugType=none", "-o", str(publish)])
 
     docs_root = publish if not mac else work / root_name / "Contents" / "Resources"
     docs_root.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,60 @@
+namespace GoldBox.Client;
+
+/// <summary>The GENERAL rows that are not game options: the self-updater (docs/updates.md) and the Amiga folder.</summary>
+public sealed partial class SettingToggle
+{
+    /// <summary>CHECK UPDATES AT START: ON (default) or OFF (<see cref="ClientSettings.CheckUpdatesAtStart"/>).</summary>
+    public static SettingToggle CheckUpdates(ClientSettings settings, Action? saved = null) =>
+        new("CHECK UPDATES AT START", ["ON", "OFF"], () => settings.CheckUpdatesAtStart ? 0 : 1, i =>
+        {
+            settings.CheckUpdatesAtStart = i == 0;
+            (saved ?? settings.Save)();
+        }, ["ASK GITHUB FOR A NEW RELEASE AT EACH", "START (RELEASE BUILDS ONLY)"]);
+
+    /// <summary>UPDATE NOW: shows the running version; Confirm opens the update screen, which checks at once.</summary>
+    public static SettingToggle UpdateNow(Func<Core.Explore.TextFont, Screens.IScreenHost, Screens.IScreen> open) =>
+        new("UPDATE NOW", _ => "V" + Updates.AppVersion.Text.ToUpperInvariant(), open,
+            ["CHECK FOR A NEW RELEASE NOW; NOTHING", "CHANGES UNLESS YOU PICK UPDATE NOW"]);
+
+    /// <summary>
+    /// AMIGA FOLDER: the unpacked Amiga Pool of Radiance disks (<see cref="ClientSettings.AmigaDirectory"/>, as
+    /// <c>--amiga DIR</c>), NONE for DOS art only. Confirm opens the folder picker, which refuses a folder without the
+    /// Amiga <c>program</c> and <c>pic.dax</c>. The art is imported on the next start; until then the row says so.
+    /// </summary>
+    public static SettingToggle AmigaFolder(ClientSettings settings, string? running, Action? saved = null) =>
+        new("AMIGA FOLDER",
+            w =>
+            {
+                var shown = settings.AmigaDirectory is { Length: > 0 } d ? d : null;
+                bool changed = !string.Equals(shown, running, StringComparison.Ordinal);
+                var tail = changed ? " (NEXT START)" : "";
+                int room = Math.Max(4, w - tail.Length);
+                return (shown is null ? "NONE" : FolderBrowser.Shorten(shown, room)) + tail;
+            },
+            (font, host) => new Screens.FolderPickerScreen(font, host,
+                settings.AmigaDirectory is { Length: > 0 } f && Directory.Exists(f) ? f
+                    : settings.GameDirectory is { Length: > 0 } g && Directory.GetParent(g) is { } p ? p.FullName
+                    : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                chosen =>
+                {
+                    settings.AmigaDirectory = chosen is null ? null : Path.GetFullPath(chosen);
+                    (saved ?? settings.Save)();
+                },
+                title: "AMIGA POOL OF RADIANCE FOLDER", defaultLabel: "NONE (DOS ART ONLY)", writable: false, newFolder: false,
+                refuse: LooksLikeAmiga),
+            ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"]);
+
+    /// <summary>Null when <paramref name="dir"/> holds the unpacked Amiga disks; else the picker's note.</summary>
+    public static string? LooksLikeAmiga(string dir)
+    {
+        try
+        {
+            Data.Module.Por.PorAmigaArt.Locate(dir);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "NO AMIGA PROGRAM AND PIC.DAX HERE";
+        }
+    }
+}

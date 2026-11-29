@@ -73,7 +73,7 @@ public class EngineSaveTests
         Assert.Equal(20, back.Script.Key.Id);
         Assert.Equal(3, back.Script.Disk);
         Assert.Null(back.Script.MatchesModule);
-        Assert.Equal(new SaveClock { Minute = 47, Hour = 9 }, back.Clock with { Year = 0, Month = 0, Day = 0 });
+        Assert.Equal(new SaveClock { Minute = 47, Hour = 9 }, back.Clock! with { Year = 0, Month = 0, Day = 0 });
         Assert.Equal(["4900", "6B00", "9700", "script"], back.Memory.Select(r => r.Name));
         Assert.Null(back.Party![0].Effects);                    // no .SPC file
         Assert.Null(back.Party[1].Items);                       // no .ITM file

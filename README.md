@@ -84,9 +84,19 @@ versions are refused with a message). On the first start the Client asks for its
 holding `START.EXE` and `GAME.OVR`), with keyboard, mouse or pad, imports it once into its cache and opens the
 game. Nothing in your game folder is changed.
 
-For the Amiga art and sound, start the Client once from a terminal with `--amiga DIR --art best`, where DIR holds the
-unpacked Amiga v1.0 disks (`program`, `intro` and `fonts` from disk A, the `.dax` files from disk B). The choice is
-remembered. `--help` lists the other options (`--save`, `--scale`, `--sound`, `--seed`, …).
+For the Amiga art and sound, pick the folder holding the unpacked Amiga v1.0 disks (`program`, `intro` and `fonts`
+from disk A, the `.dax` files from disk B) under F1 → OPTIONS → GENERAL → AMIGA FOLDER; it is imported on the next
+start. The ART row of the controls screen then picks Best (Amiga art, DOS filling the gaps), Amiga or Original DOS.
+From a terminal, `--amiga DIR --art best` does the same. `--help` lists the other options (`--save`, `--scale`,
+`--sound`, `--seed`, …).
+
+### Updates
+
+A downloaded build updates itself: at each start it asks GitHub for a newer release and, if there is one, shows its
+notes with UPDATE NOW and LATER. Nothing changes unless you pick UPDATE NOW, which downloads the new version, puts
+it in place and restarts the game (save first if you are playing). F1 → OPTIONS → GENERAL → CHECK UPDATES AT START
+turns the check off; UPDATE NOW on the same page checks at any time and shows the version you have. Builds you make
+yourself report version `0.0.0-dev` and never update. Details: [docs/updates.md](docs/updates.md).
 
 The Client keeps its settings in `~/.config/goldbox/`, saves and the character roster in `~/.local/share/goldbox/`
 and imported games in `~/.cache/goldbox/` (`XDG_*` variables move them; on Windows `~` is your user folder).

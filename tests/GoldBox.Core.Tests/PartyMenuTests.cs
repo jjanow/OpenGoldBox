@@ -176,7 +176,7 @@ public class PartyMenuTests
             File.WriteAllBytes(Path.Combine(dir.FullName, "BO.ITM"), new byte[63]);
             Assert.Equal(2, roster.RemoveLoaded([Pc("BO")]));
             Assert.Null(roster.Load("BO"));
-            Assert.Empty(dir.GetFiles().Where(f => f.Name != PorRoster.ListFile));
+            Assert.DoesNotContain(dir.GetFiles(), f => f.Name != PorRoster.ListFile);
         }
         finally
         {

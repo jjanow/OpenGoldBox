@@ -55,6 +55,7 @@ if (options.GameDirectory is not null || options.Stretch43 is not null || option
     settings.Save();
 }
 var gameDir = settings.GameDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
+var startAmigaSetting = settings.AmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = settings.AmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
 {
@@ -76,6 +77,12 @@ else
     }
 }
 var palette = new ScreenPalette();
+var updates = GoldBox.Client.Updates.UpdateService.ForThisBuild();
+// An update left the old files as *.update-old (a running program's files can be renamed, not deleted): remove them.
+if (GoldBox.Client.Updates.AppVersion.IsRelease)
+    GoldBox.Client.Updates.UpdateInstaller.CleanUp(GoldBox.Client.Updates.UpdateInstaller.InstallRoot(AppContext.BaseDirectory));
+var launchCheck = settings.CheckUpdatesAtStart && GoldBox.Client.Updates.AppVersion.IsRelease
+    ? Task.Run(() => updates.CheckAsync()) : null;
 ClientArt? clientArt = null;
 
 // Load the player's files before the window opens; any problem is shown in the window title and on stderr.
@@ -445,7 +452,26 @@ IReadOnlyList<SettingToggle> toggles =
     SettingToggle.AmigaAltKeys(settings, v => { if (windowRef is not null) windowRef.Input.AmigaAltKeys = v; }),
     SettingToggle.AmigaGridOffText(settings, v => AmigaView.GridOffText = v),
     SettingToggle.RosterDeletes(settings),
+    SettingToggle.AmigaFolder(settings, startAmigaSetting),
+    SettingToggle.CheckUpdates(settings),
+    SettingToggle.UpdateNow((font, host) => UpdateScreenFor(font, host)),
 ];
+// The self-updater (docs/updates.md): UPDATE NOW on the OPTIONS page, and the check at start (release builds only, CHECK
+// UPDATES AT START on), whose newer release opens the update screen over whatever is in front. A failed check says nothing.
+GoldBox.Client.Screens.UpdateScreen UpdateScreenFor(GoldBox.Core.Explore.TextFont font, IScreenHost host,
+    GoldBox.Client.Updates.UpdateCheckResult? found = null) =>
+    new(font, host, c => updates.CheckAsync(c), InstallUpdate, GoldBox.Client.Updates.AppVersion.IsRelease, Restart, found);
+async Task InstallUpdate(GoldBox.Client.Updates.UpdateRelease release, IProgress<double> progress)
+{
+    var root = GoldBox.Client.Updates.UpdateInstaller.InstallRoot(AppContext.BaseDirectory);
+    if (!GoldBox.Client.Updates.UpdateInstaller.CanWrite(root))
+        throw new UnauthorizedAccessException($"cannot write to {root}");
+    var program = Environment.ProcessPath ?? throw new InvalidOperationException("no program path");
+    var archive = Path.Combine(root, GoldBox.Client.Updates.UpdateInstaller.WorkFolder, release.AssetName);
+    await updates.DownloadAsync(release, archive, progress).ConfigureAwait(false);
+    progress.Report(1.0);
+    GoldBox.Client.Updates.UpdateInstaller.Install(archive, root, Path.GetRelativePath(root, program));
+}
 // The phase 6 QoL options (docs/qol-plan.md), one group per lane, on the controls screen's OPTIONS page; each lane
 // adds its group here (its toggles in SettingToggle.<Lane>.cs, its settings in ClientSettings.<Lane>.cs).
 IReadOnlyList<OptionGroup> optionGroups =
@@ -719,6 +745,16 @@ var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font, () => set
 window.SidePanels.Add(partyHud.Picture);
 window.SidePanels.Add(() => menuFlow is not null ? null : automap?.Panel(clientArt?.Overland));
 window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font));
+window.Hotkeys.Add((top, input) =>
+{
+    if (launchCheck is not { IsCompleted: true } done)
+        return false;
+    launchCheck = null;
+    if (!done.IsCompletedSuccessfully || done.Result.Outcome != GoldBox.Client.Updates.UpdateCheckOutcome.Available)
+        return false;
+    window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? SetupScreen.Font, window, done.Result));
+    return true;
+});
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;
 AmigaView.GridOffText = settings.AmigaGridOffText;
 window.Input.ToggleSound = soundSetting.ToggleMute;

@@ -16,11 +16,12 @@ namespace GoldBox.Client.Screens;
 /// <para>The character manager's export and import use it too: <paramref name="title"/>, the DEFAULT row's label
 /// (<paramref name="defaultLabel"/>, null: no such row), the new folder's name and whether USE THIS FOLDER needs a
 /// folder it can write to (an import only reads) and whether NEW FOLDER is offered (<paramref name="newFolder"/>; the
-/// first start's game folder: no) are the caller's; the defaults are the automap's.</para>
+/// first start's game folder: no) are the caller's; the defaults are the automap's. <paramref name="refuse"/> may turn
+/// a folder down with the note it shows (the Amiga folder: not the unpacked disks); null takes it.</para>
 /// </summary>
 public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick,
     string title = "EXPORT FOLDER", string? defaultLabel = "DEFAULT (SAVES FOLDER/AUTOMAP)", string newFolderName = "maps",
-    bool writable = true, bool newFolder = true) : IScreen
+    bool writable = true, bool newFolder = true, Func<string, string?>? refuse = null) : IScreen
 {
     private const int PathRow = 2, StatusRow = 3, FirstRow = 4, PageRows = 16, MoreRow = FirstRow + PageRows,
         NoteRow = 21, HelpRow = 22, WheelRows = 3;
@@ -177,6 +178,8 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
                     _note = "CANNOT READ THIS FOLDER";
                 else if (writable && !_browser.Writable())
                     _note = "CANNOT WRITE TO THIS FOLDER";
+                else if (refuse?.Invoke(_browser.Current) is { } why)
+                    _note = why;
                 else
                 {
                     pick(_browser.Current);

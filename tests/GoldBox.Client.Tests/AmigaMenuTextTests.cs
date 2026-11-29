@@ -167,7 +167,7 @@ public class AmigaMenuTextTests
         Assert.Equal("ABE", dKeys);
         Assert.Equal([0, 8, 17], dColumns);
         Assert.Equal('A', AmigaView.ParseLine("aAa").Hotkeys[0]);
-        Assert.Equal(1, AmigaView.ParseLine("Aaa" + PorAmigaText.JoinedSpace + "on").Items.Count);
+        Assert.Single(AmigaView.ParseLine("Aaa" + PorAmigaText.JoinedSpace + "on").Items);
     }
 
     [Fact]

@@ -199,6 +199,7 @@ public class SpellPageLayoutTests
         Assert.Null(Key(Microsoft.Xna.Framework.Input.Keys.Right));    // Exit lit
         Assert.Equal(1, page.SelectedAction);
         var answer = Key(Microsoft.Xna.Framework.Input.Keys.Enter);
+        Assert.NotNull(answer);
         Assert.Equal(new ListAnswer(0, 2), answer with { Top = 0 });    // Heal on the lit row, not Exit
     }
 }

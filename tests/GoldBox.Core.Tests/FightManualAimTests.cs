@@ -1,7 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
-using Xunit.Abstractions;
 
 namespace GoldBox.Core.Tests;
 
@@ -11,7 +10,7 @@ namespace GoldBox.Core.Tests;
 /// captures of Manual and of an item use are in <see cref="FightManualUseCaptureTests"/>. Also the item use through
 /// the menu's aim and the revival square test (0x317E1) on the same state.
 /// </summary>
-public class FightManualAimTests(ITestOutputHelper output)
+public class FightManualAimTests
 {
     private static readonly string? Dir = FightCapture.Folder("fight_casts");
 

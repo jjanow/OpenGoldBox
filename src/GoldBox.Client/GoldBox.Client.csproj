@@ -14,10 +14,15 @@
     <!-- tools/scripts/client_xvfb.sh finds the running Client by this file name. -->
     <AssemblyName>GoldBox.Client</AssemblyName>
     <TieredCompilation>false</TieredCompilation>
+    <!-- A local build is 0.0.0-dev and never updates itself; the release workflow sets the tag's version (-p:Version=1.2.3). -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="GoldBox.Client.Tests" />
+    <!-- The self-updater's release source (Updates/AppVersion.cs); package_release.py passes -p:UpdateRepository. -->
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" Condition="'$(UpdateRepository)' != ''" />
+    <AssemblyMetadata Include="UpdateRepository" Value="jjanow/OpenGoldBox" Condition="'$(UpdateRepository)' == ''" />
   </ItemGroup>
 
   <ItemGroup>
