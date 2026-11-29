@@ -47,6 +47,10 @@ public sealed class EclMemory
     /// <summary>The areas by role (PoR / SotSB): globals $4900 / $4B00, character view $6B00 / $7C00, $9700 / $7A00, script.</summary>
     private readonly EclMemoryRegion _globals, _view, _third, _scriptRegion;
     private readonly bool _sotsb;
+    /// <summary>Curse's handler set (docs/re/cotab-ecl.md): its own $7C00 view, PoR's special cells.</summary>
+    private readonly bool _cotab;
+    /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text.</summary>
+    private bool LateText => _sotsb || _cotab;
 
     public EclVmPolicy Policy { get; }
     public EclPartyPosition Position { get; } = new();
@@ -248,6 +252,7 @@ public sealed class EclMemory
         Policy = policy ?? EclVmPolicy.Default;
         Profile = profile ?? EclProfiles.Default;
         _sotsb = Profile.Handlers == EclHandlerSet.Sotsb;
+        _cotab = Profile.Handlers == EclHandlerSet.Cotab;
         var words = Profile.Regions.Where(r => r.CellBits == 16).ToList();
         static bool In(EclMemoryRegion r, ushort a) => a >= r.Start && a <= r.End;
         _view = words.Single(r => In(r, Profile.Cells.CharacterView));
@@ -271,7 +276,8 @@ public sealed class EclMemory
     /// <summary>
     /// SotSB DS:67E7, the game mode, and DS:67E8, the mode before it: a write to $4BE6 that changes its value sets the
     /// mode to 4 and keeps the old one (writer OVR 0x9F68). [?] The other writers and the start value were not read
-    /// (survey-sotsb.md §2). PoR has no such write case.
+    /// (survey-sotsb.md §2). PoR has no such write case. Curse DS:4FD3 / DS:4FD4 (writer GAME.OVR 0x8E2A): the mode
+    /// becomes 3 for a value of 0, else 4; the area loop sets 4 and then 3 while $4BE6 = 0 (OVR 0x4061).
     /// </summary>
     public byte GameMode { get; set; }
     /// <summary>SotSB DS:67E8: see <see cref="GameMode"/>.</summary>
@@ -279,7 +285,8 @@ public sealed class EclMemory
 
     /// <summary>
     /// SotSB DS:A4D1: set by LOADCHAR when the list has no member v, cleared when it has (also cleared at OVR 0x3E01,
-    /// in ADDNPC). While set, a read of $7D00 gives 0 (OVR 0x9B40).
+    /// in ADDNPC). While set, a read of $7D00 gives 0 (OVR 0x9B40). Curse DS:8B87: the same, and a read of $7D00 clears it
+    /// (GAME.OVR 0x8AC1).
     /// </summary>
     public bool MemberMissing { get; set; }
 
@@ -331,7 +338,9 @@ public sealed class EclMemory
     /// <summary>VM read (PoR GAME.OVR 0x82DF; SotSB OVR 0xA0F1).</summary>
     public ushort Read(ushort a)
     {
-        if (InView(a) && (_sotsb ? TryRedirectReadSotsb(a, out var r) : TryRedirectRead(a, out r)))
+        if (InView(a) && (_sotsb ? TryRedirectReadSotsb(a, out var r)
+                : _cotab ? TryRedirectReadCotab(a, out r)
+                : TryRedirectRead(a, out r)))
             return r;
         // SotSB OVR 0xA10C: a read of $4BEA gives the facing byte DS:89D9 instead of the cell.
         if (_sotsb && a == 0x4BEA)
@@ -376,11 +385,12 @@ public sealed class EclMemory
     /// </summary>
     public void Write(ushort a, ushort value)
     {
-        if (_sotsb && a == Profile.Cells.ViewFlag && _cells4900[a - _globals.Start] != value)
+        if ((_sotsb || _cotab) && a == Profile.Cells.ViewFlag && _cells4900[a - _globals.Start] != value)
         {
             // OVR 0x9F68: a changed $4BE6 keeps the game mode in DS:67E8 and sets DS:67E7 = 4 (before the store).
+            // Curse (writer OVR 0x8E2A): DS:4FD3 → DS:4FD4, then DS:4FD3 = 3 for a value of 0, else 4.
             PreviousGameMode = GameMode;
-            GameMode = 4;
+            GameMode = (byte)(_cotab && value == 0 ? 3 : 4);
         }
         if (StoreCell(a, value))
         {
@@ -394,6 +404,8 @@ public sealed class EclMemory
             {
                 if (_sotsb)
                     WriteSideEffectsSotsb(a, value);
+                else if (_cotab)
+                    WriteSideEffectsCotab(a, value);
                 else
                     WriteSideEffects(a, value);
             }
@@ -437,6 +449,12 @@ public sealed class EclMemory
         }
         Diag($"write ${a:X4} = {value} to an unlisted special address ignored");
     }
+
+    /// <summary>
+    /// Stores a cell without the writer's cases (the program writing the area array directly, as Curse's script init
+    /// does). False for special addresses.
+    /// </summary>
+    public bool StoreRaw(ushort a, ushort value) => StoreCell(a, value);
 
     /// <summary>Stores a cell (word areas: 16 bits; script area: low byte). False for special addresses.</summary>
     private bool StoreCell(ushort a, ushort value)
@@ -823,6 +841,186 @@ public sealed class EclMemory
     }
 
     // -----------------------------------------------------------------------------------------------------------------
+    // Curse $7C00-area redirection (cotab-ecl.md §4: reader GAME.OVR 0x88BC, writer OVR 0x8C27)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Curse reader cases (OVR 0x88BC), by offset k from $7C00: PoR's offsets (and a few more) into the current
+    /// character's 422-byte record (the pointer DS:6520). A case that sets no value reads stack residue; an offset with
+    /// no case reads the cell (OVR 0x8C17 clears the "handled" byte, and the reader OVR 0x8FEE then reads the cell).
+    /// </summary>
+    private bool TryRedirectReadCotab(ushort a, out ushort v)
+    {
+        v = 0;
+        int k = a - _view.Start;
+        switch (k)
+        {
+            case 0x312: // OVR 0x8BF5: the disk byte DS:5C08
+                v = Disk;
+                return true;
+            case 0x33E: // OVR 0x8C04: the cell $7F3E itself, read through the area pointer
+                return false;
+            case 0x2B1 or 0x2B4:
+            {
+                // OVR 0x8B26 → 0x8856: list members passed before the current record (the list length when it is not
+                // listed or nil), as a byte.
+                var p = Party;
+                if (p is null)
+                {
+                    CurrentCharacter(a);
+                    return false;
+                }
+                v = (byte)(p.Current is not null ? p.CurrentIndex : p.Members.Count);
+                return true;
+            }
+            case 0x10D: // OVR 0x8B08: the case is there, but no value is set
+                v = UndefinedRead($"read of ${a:X4}: the reader has a case for it but sets no value (stack residue)");
+                return true;
+        }
+        bool record = k is 0x15 or 0x18 or 0x72 or 0x73 or 0x9B or 0xA0 or (>= 0xA5 and <= 0xAC) or 0xB8 or 0xBB or 0xBD
+            or 0xBF or 0xC1 or 0xC3 or 0xC9 or 0xD6 or 0xD8 or 0xE4 or 0xF7 or 0xF9 or 0x100 or 0x10C or 0x11B or 0x2CF;
+        if (!record)
+            return false;
+        var c = CurrentCharacter(a);
+        if (c is null)
+            return false;
+        switch (k)
+        {
+            case 0x100:
+                // OVR 0x8A98: 1 when record 0x196 ≠ 0, else 0x80; 0 while DS:8B87 (LOADCHAR found no member v) is 1;
+                // the read then clears DS:8B87.
+                v = (ushort)(c[0x196] != 0 ? 1 : 0x80);
+                if (MemberMissing)
+                    v = 0;
+                MemberMissing = false;
+                return true;
+            case 0x2CF:
+                v = CotabAgeTable(a, c);
+                return true;
+        }
+        v = k switch
+        {
+            0x15 => c[0x13],
+            0x18 => c[0x19],
+            0x72 => (ushort)(sbyte)c[0x74],
+            0x73 => (ushort)(sbyte)c[0x75],
+            0x9B => c[0xE0],
+            0xA0 => (ushort)(sbyte)c[0xE5],
+            >= 0xA5 and <= 0xAC => c[0xEA + (k - 0xA5)], // OVR 0x895C: record 0xE9 + (k − 0xA4)
+            0xB8 => c[0xF7],
+            0xBB or 0xBD or 0xBF or 0xC1 or 0xC3 => c.Word(0xFB + (k - 0xBB)),
+            // OVR 0x89F7: f × record 0x116 + record 0x10E (signed bytes, 16-bit result).
+            0xC9 => (ushort)(CotabSecondClassActive(c) * (sbyte)c[0x116] + (sbyte)c[0x10E]),
+            0xD6 => (ushort)(sbyte)c[0x119],
+            0xD8 => (ushort)(sbyte)c[0x11B],
+            0xE4 => (ushort)(c[0x192] & 1),
+            0xF7 => c.Word(0x13C),
+            0xF9 => c[0x13E],
+            // OVR 0x8AC9: as PoR's $6C0C, from record 0x197 / 0x198.
+            0x10C => (ushort)(c[0x197] == 0 && c[0x198] != 0 ? 0x80 : c[0x197] == 1 ? 0x81 : 0),
+            _ => c[0x1A5], // 0x11B
+        };
+        return true;
+    }
+
+    /// <summary>OVR 0x8B58: PoR's $6DCF table, keyed by record 0x1B; a value outside 3–25 sets nothing (residue).</summary>
+    private ushort CotabAgeTable(ushort a, EclCharacter c)
+    {
+        int? t = c[0x1B] switch
+        {
+            3 => 0, 4 => 5, 5 => 10, 6 => 15, 7 => 20, >= 8 and <= 12 => 25, 13 => 30, 14 => 35, 15 => 40,
+            16 => 50, 17 => 55, >= 18 and <= 25 => 60, _ => null,
+        };
+        return t is { } x
+            ? (ushort)x
+            : UndefinedRead($"read of ${a:X4} for record 0x1B = {c[0x1B]}: the table sets no value (stack residue)");
+    }
+
+    /// <summary>
+    /// Curse tpov_00fe:13d1 (the view's f): 1 when tpov_00fe:1362's level is greater than record 0xE6 (signed bytes),
+    /// else 0. 1362: when record 0x74 (race) is 7, the first non-zero of record 0x109–0x10F (record 0x110 when all
+    /// seven are 0), else 0. Record 0xE6 is the highest level when a human changed class (cotab-character-format.md):
+    /// presumably "the new class has passed the old one" `[?]`.
+    /// </summary>
+    public static int CotabSecondClassActive(EclCharacter c)
+    {
+        int level = 0;
+        if (c[0x74] == 7)
+        {
+            int i = 0;
+            while (i < 7 && c[0x109 + i] == 0)
+                i++;
+            level = (sbyte)c[0x109 + i];
+        }
+        return level > (sbyte)c[0xE6] ? 1 : 0;
+    }
+
+    /// <summary>Curse writer cases (OVR 0x8C27), after the cell is stored. Record cases write the current character.</summary>
+    private void WriteSideEffectsCotab(ushort a, ushort value)
+    {
+        int k = a - _view.Start;
+        switch (k)
+        {
+            case 0:
+                if (value == 0)
+                    Ds84D3 = true; // OVR 0x8C44: DS:8B6D := 1 (arms LOADCHAR's removal with DS:8B6C)
+                return;
+            case 0x312:
+                // OVR 0x8DB2 → START 05BD:0B0C (root:66dc): the old disk to DS:5C09, DS:5C08 = the low byte.
+                PreviousDisk = Disk;
+                Disk = (byte)value;
+                return;
+            case 0x322 or 0x324 or 0x326:
+                if (value > 0x80) // OVR 0x8DC2: wall set (v AND 0x7F) into slot 1/2/3 (stub 0116:003e)
+                    WallSetRequested?.Invoke(1 + (k - 0x322) / 2, value & 0x7F);
+                return;
+        }
+        bool hasEffect = k is (>= 0x20 and <= 0x70) or 0xB8 or 0xBB or 0xBD or 0xBF or 0xC1 or 0xC3 or 0xF7 or 0xF9
+            or 0x100 or 0x10C;
+        if (!hasEffect)
+            return;
+        if (k == 0x100 && value == 0)
+            Ds84D2 = true; // OVR 0x8D4C: DS:8B6C := 1 (arms LOADCHAR's removal with DS:8B6D)
+        var c = CurrentCharacter(a);
+        if (c is null)
+            return;
+        switch (k)
+        {
+            case >= 0x20 and <= 0x70:
+                SetRecordByte(c, a, 0x1E + (k - 0x1F), (byte)value); // OVR 0x8C56: record k − 1
+                return;
+            case 0xB8:
+                SetRecordByte(c, a, 0xF7, (byte)(value > 0xB2 ? value - 0x32 : value)); // OVR 0x8C79
+                return;
+            case 0xBB or 0xBD or 0xBF or 0xC1 or 0xC3:
+                SetRecordWord(c, a, 0xFB + (k - 0xBB), value);
+                return;
+            case 0xF7:
+                SetRecordWord(c, a, 0x13C, value);
+                return;
+            case 0xF9:
+                SetRecordByte(c, a, 0x13E, (byte)value);
+                return;
+            case 0x100:
+                if (value >= 0x80) // OVR 0x8D24, PoR's $6C00 rule on record 0x196 / 0x195
+                {
+                    SetRecordByte(c, a, 0x196, 0);
+                    if (value == 0x87)
+                        SetRecordByte(c, a, 0x195, 7);
+                }
+                return;
+            case 0x10C:
+                switch (value) // OVR 0x8D59, as PoR's $6C0C
+                {
+                    case 0: SetRecordByte(c, a, 0x197, 0); SetRecordByte(c, a, 0x198, 0); break;
+                    case 0x80: SetRecordByte(c, a, 0x197, 0); SetRecordByte(c, a, 0x198, 1); break;
+                    case 0x81: SetRecordByte(c, a, 0x197, 1); SetRecordByte(c, a, 0x198, 1); break;
+                }
+                return;
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
     // Text
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -846,7 +1044,7 @@ public sealed class EclMemory
             if (Cell(at) is { } cell)
             {
                 c = cell & 0xFF;
-                if (_sotsb && cell != 0 && c == 0)
+                if (LateText && cell != 0 && c == 0)
                 {
                     // SotSB stops only on a 0 word; the 0 low byte is appended as a character.
                     sb.Append('\0');
@@ -888,7 +1086,8 @@ public sealed class EclMemory
             Diag($"text store to special address ${a:X4}: nothing written");
             return;
         }
-        if (text.Length == 0 && !_sotsb) // SotSB (OVR 0xA29A) skips the copy loop for a length of 0: only the 0 is stored
+        // SotSB (OVR 0xA29A) and Curse (tpov_004c:105d) skip the copy loop for a length of 0: only the 0 is stored.
+        if (text.Length == 0 && !LateText)
         {
             // [?] The program fills a+1..a+255 with leftover stack bytes (byte counter underflow) and puts the 0 at
             // a. The leftover bytes are undefined, so only the 0 is stored. Never done in v1.3.

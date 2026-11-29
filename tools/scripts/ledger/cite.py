@@ -106,6 +106,8 @@ for f, kind in files:
     rel = os.path.relpath(f, ROOT)
     if '/survey-' in rel or rel.endswith('prior-art.md') or rel.endswith('routine-ledger.md'):
         continue
+    if '/cotab-' in rel:
+        continue  # Curse specs (s74 on): their GAME.OVR offsets are Curse's, not PoR's
     if re.search(r'/s\d+-lane-[A-Z]\.md$', rel):
         continue  # session lane notes (s52 on): a record of the reads, not a spec; their rows reach the ledger through overrides.py
     last_start = -99

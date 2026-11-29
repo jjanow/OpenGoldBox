@@ -9,6 +9,8 @@ Usage (run with ``python3 -I``; inputs are untrusted data):
     --vm sotsb (any command): Secret of the Silver Blades v1.00-v1.30 instead
     (script base $8000, its opcode and IF-skip tables; docs/re/survey-sotsb.md
     section 3, the same tables as the C# profile ecl-sotsb-1.3).
+    --vm cotab: Curse of the Azure Bonds v1.2-v1.3 (base $8000, its opcode and
+    IF-skip tables; docs/re/cotab-ecl.md, the C# profile ecl-cotab-1.3).
 
 GAMEDIR holds ECL1.DAX .. ECL8.DAX (any case).  ECLn may be given as "ECL3",
 "ECL3.DAX" or "3".  BLOCK is the DAX block id (= map/script id).
@@ -155,14 +157,25 @@ for _n, _ops in ((1, (0x01, 0x02, 0x0A, 0x0E, 0x11, 0x12, 0x1D, 0x20, 0x2D, 0x32
     for _o in _ops:
         SOTSB_SKIP[_o] = _n
 
+# Curse of the Azure Bonds v1.2-v1.3 (docs/re/cotab-ecl.md; GAME.OVR v1.3 offsets): PoR's rows, CLOCK with 2
+# operands, PROTECT keeps 1 operand (the copy-protection check), 3E-40 added; no 0x41.  IF-skip: the chain at
+# OVR 0xA0AA, SotSB's without 0x41.
+COTAB_OPS = dict(SOTSB_OPS)
+del COTAB_OPS[0x41]
+COTAB_OPS[0x3C] = ("PROTECT", ("unused",), None)
+COTAB_UNHANDLED_NAME = {0x1F: "UNDEF1F", 0x41: "OP_41"}
+COTAB_SKIP = {k: v for k, v in SOTSB_SKIP.items() if k != 0x41}
+
 
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por" or "sotsb")."""
+    """Switch the module's tables to another dialect ("por", "sotsb" or "cotab")."""
     global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME
     if name == "sotsb":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
+    elif name == "cotab":
+        BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, COTAB_OPS, COTAB_SKIP, COTAB_UNHANDLED_NAME
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -793,7 +806,7 @@ def main(argv):
     if "--vm" in argv:
         i = argv.index("--vm")
         if i + 1 >= len(argv):
-            raise SystemExit("--vm needs a name (por, sotsb)")
+            raise SystemExit("--vm needs a name (por, sotsb, cotab)")
         use_vm(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) < 3:

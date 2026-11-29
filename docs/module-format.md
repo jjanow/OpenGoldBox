@@ -211,6 +211,14 @@ program's chain (mis-skips 15, 25, 26, 2B, 34, 36). `EclDecoder` and `EclAnalysi
 new-game start (script 3 or 17) stays in `survey-sotsb.md`. Banked kinds: `wallset`, `tile`, `treasureList`; monsters
 are always bank 1 (`MON1`) and the item and effect lists presumably too `[?]`, so they are not in the set.
 
+Done (s83): `ecl-cotab-1.3` (`EclProfiles.Cotab13`, `docs/re/cotab-ecl.md`), Curse of the Azure Bonds v1.2–v1.3. It
+adds `EclCharacterView.Cotab7C00Redirection` and `EclHandlerSet.Cotab`: SotSB's memory map, PoR's special cells and
+view case offsets into the 422-byte record, the $4BE6 mode switch, RETURN-exits, Curse's CALL ids and PROGRAM ids
+0, 3, 8, 9 (3 and 9 exit, no guard), PROTECT as the copy-protection check (`IEclHost.CopyProtection`), 3E–40, the
+script saved with the game, and PoR's banked kinds (`MON1`–`MON6`). Its table is `EclOpcodes.Cotab` (64 opcodes,
+SotSB's IF-skip chain without 0x41). `ecl-check --vm ecl-cotab-1.3` and `ecl.py … --vm cotab` read a Curse folder;
+the headless VM runs it; `PorModule` refuses it as it does SotSB's.
+
 `EclVmPolicy` stays separate. It holds the `[?]` switches, which a test or a DOSBox check may change for one VM.
 A profile is shared and fixed.
 
@@ -739,6 +747,7 @@ With `--amiga` (Amiga v1.0, s17): 508 Amiga pictures over 16 files (every pictur
    SotSB surveyed (s18, `docs/re/survey-sotsb.md`). **Decode profile done (s24):** `ecl-sotsb-1.3`
    (`EclProfiles.Sotsb13`) decodes every SotSB block (`ecl-check --vm ecl-sotsb-1.3`). **Runs headless (s28):** its
    handlers, character view and moved cells (`survey-sotsb.md` §10); the game host around the VM is still PoR's (§5.1).
+   Curse: `ecl-cotab-1.3` (s83, `docs/re/cotab-ecl.md`) decodes every Curse block and runs headless.
 7. Engine saves (§15). **Done (s18)** for PoR: `EngineSaveDocument` + `PorEngineSave`. The importer converts the
    shipped saves (`saves/a.json`, `saves/j.json`), and they write the 36 original files back byte for
    byte. `PorGame.FromSave` loads either form through one path. The Client's camp Save writes engine saves, and

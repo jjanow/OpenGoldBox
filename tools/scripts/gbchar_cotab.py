@@ -38,6 +38,7 @@ FORMAT_TAG = "gbchar-cotab/1"
 CHAR_SIZE = 0x1A6           # 422
 POR_SIZE = 0x11D            # 285
 ITEM_SIZE = 63
+BASE_ITEM_SIZE = 16         # one entry of the base item table ITEMS
 EFFECT_SIZE = 9
 SAVGAM_SIZE = 13149
 
@@ -1330,6 +1331,7 @@ def stale_mask():
 def run_check(gamedir):
     problems = []
     counts = {}
+    item_types = []
     files = {n.upper(): os.path.join(gamedir, n) for n in os.listdir(gamedir)}
     save_dirs = [gamedir] + [os.path.join(gamedir, n) for n in os.listdir(gamedir)
                              if os.path.isdir(os.path.join(gamedir, n)) and n.upper() == "SAVE"]
@@ -1385,6 +1387,21 @@ def run_check(gamedir):
                 counts["treasure_items"] = counts.get("treasure_items", 0) + len(b) // ITEM_SIZE
                 if len(b) % ITEM_SIZE:
                     problems.append("%s block %d: %d bytes, not a multiple of 63" % (n, i, len(b)))
+                item_types += [("%s block %d" % (n, i), b[k * ITEM_SIZE + 0x2E]) for k in range(len(b) // ITEM_SIZE)]
+        if n.startswith("MON") and n.endswith("ITM.DAX"):
+            for i, b in dax.DaxFile(files[n]).blocks():
+                item_types += [("%s block %d" % (n, i), b[k * ITEM_SIZE + 0x2E]) for k in range(len(b) // ITEM_SIZE)]
+    # The base item table ITEMS: u16 header + 128 types x 16 bytes, read at start-up from offset 2 into DS:5D10
+    # (0x810 bytes, tpov_0060:0054). An item record's type byte +0x2E indexes it (docs/re/survey-cotab.md section 5).
+    if "ITEMS" in files:
+        size = os.path.getsize(files["ITEMS"])
+        counts["item_types"] = (size - 2) // BASE_ITEM_SIZE
+        if size != 2 + 128 * BASE_ITEM_SIZE:
+            problems.append("ITEMS: %d bytes, expected %d" % (size, 2 + 128 * BASE_ITEM_SIZE))
+    for where, t in item_types:
+        if t >= 128:
+            problems.append("%s: item type %d outside the 128-entry base table" % (where, t))
+    counts["item_records_type_checked"] = len(item_types)
     return {"counts": counts, "problems": problems}
 
 

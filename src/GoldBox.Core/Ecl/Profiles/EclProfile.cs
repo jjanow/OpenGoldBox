@@ -53,6 +53,11 @@ public enum EclCharacterView
     /// docs/re/survey-sotsb.md §3.3). The case list is code in <see cref="EclMemory"/>.
     /// </summary>
     Sotsb7C00Redirection,
+    /// <summary>
+    /// Curse: PoR's case offsets at $7C00 into the 422-byte record (reader GAME.OVR 0x88BC, writer OVR 0x8C27;
+    /// docs/re/cotab-ecl.md §4). The case list is code in <see cref="EclMemory"/>.
+    /// </summary>
+    Cotab7C00Redirection,
 }
 
 /// <summary>The opcode handlers (code). A profile names its set; the VM runs only the sets it has.</summary>
@@ -68,6 +73,14 @@ public enum EclHandlerSet
     /// DAMAGE, SPELL, ADDNPC) go to the host `[?]`.
     /// </summary>
     Sotsb,
+    /// <summary>
+    /// Curse of the Azure Bonds v1.2–v1.3 (docs/re/cotab-ecl.md): PoR's handlers with RETURN-exits, two-operand CLOCK,
+    /// PROTECT as the copy-protection check (host), opcodes 3E–40, Curse's NEWECL, LOADFILES (an extra outdoor call)
+    /// and LOADPIECES (PoR's), the $4BE6 mode switch, the cells of <see cref="EclProfile.Cells"/> and the $7C00 view.
+    /// The opcodes that work on PoR record offsets and were not re-read for the 422-byte record (PARTYSTR, PSURPRISE,
+    /// CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) go to the host `[?]`.
+    /// </summary>
+    Cotab,
 }
 
 /// <summary>

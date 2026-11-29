@@ -8,7 +8,7 @@ TARGET must not exist or must be an empty folder. The tree is built from an **al
 - our code: `src/**`, `tests/**` (minus any `private/` or `fixtures-private/` folder), `tools/scripts/**`
   (the reference extraction tools), `play.sh` (the Client launcher), `*.sln` / `*.slnx` / `Directory.Build.*` at the root;
 - our docs: `docs/module-format.md`, `docs/character-format.md`, the phase 6 specs (`docs/automap.md`, `docs/info-panels.md`, `docs/party-tools.md`, `docs/debug-tools.md`,
-  `docs/saves-qol.md`, `docs/journal.md`), the self-updater's `docs/updates.md`,
+  `docs/saves-qol.md`, `docs/journal.md`), the self-updater's `docs/updates.md`, the multi-game plan `docs/multi-game.md`,
   `docs/schemas/**`, `docs/re/**/*.md` (format specs written by us);
 - the release set-up: `.github/workflows/*.yml`, `docs/release-notes/*.md` (hand-written notes per release);
 - the README's screenshots, `docs/images/*.png` (user, s81: the only images allowed; PNG only, no subfolders);
@@ -64,6 +64,7 @@ ALLOW = [
     "docs/saves-qol.md",
     "docs/journal.md",
     "docs/updates.md",
+    "docs/multi-game.md",
     "docs/schemas/**",
     "docs/re/**.md",
     "docs/release-notes/**.md",

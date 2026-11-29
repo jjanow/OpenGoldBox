@@ -167,10 +167,88 @@ public static class EclProfiles
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
     };
 
+    public const string Cotab13Name = "ecl-cotab-1.3";
+
+    /// <summary>
+    /// Curse of the Azure Bonds DOS v1.3 (docs/re/cotab-ecl.md; v1.2 has the same VM). SotSB's memory map, PoR's
+    /// special cells and most of PoR's handlers, its own opcode and IF-skip tables (3E–40, two-operand CLOCK,
+    /// PROTECT as the copy-protection check), RETURN-exits, Curse's CALL / PROGRAM ids, the $7C00 view into the
+    /// 422-byte record, and the script saved with the game. Offsets are Curse v1.3 GAME.OVR file offsets.
+    /// </summary>
+    public static EclProfile Cotab13 { get; } = new()
+    {
+        Name = Cotab13Name,
+        // Loader tpov_004c:036c (OVR 0x8444): clears 0x1E00 bytes, copies the block from offset 2; classifier
+        // tpov_004c:0723 (OVR 0x87FB): script $8000–$9DFF; init tpov_004c:01e8 (OVR 0x82C0) reads five vectors.
+        ScriptBase = 0x8000,
+        ScriptPrefix = 2,
+        ScriptAreaSize = 0x1E00,
+        VectorCount = 5,
+        InitVector = 4,
+        // Classifier OVR 0x87FB, reader OVR 0x8FEE, writer OVR 0x8E2A. The save (writer tpov_00a1:3f5e, OVR 0x1F68F)
+        // holds all four, script bytes included (13,149 bytes).
+        Regions =
+        [
+            new("4B00", 0x4B00, 0x4EFF, 16, Saved: true),
+            new("7A00", 0x7A00, 0x7BFF, 16, Saved: true),
+            new("7C00", 0x7C00, 0x7FFF, 16, Saved: true),
+            new("script", 0x8000, 0x9DFF, 8, Saved: true),
+        ],
+        OperandWidth = EclOperandWidthRule.FromAddressRegion,  // value fetch tpov_004c:0168 (OVR 0x8240), as PoR
+        UnmappedRead = EclUnmappedRead.StackResidue,           // reader OVR 0x8FEE: the result local is not set
+        Opcodes = EclOpcodes.Cotab,
+        ReturnOnEmptyStack = EclReturnOnEmptyStack.Exits,      // RETURN OVR 0x13C1 → EXIT OVR 0x959
+        // CALL OVR 0x382C compares field − 0x7FFF; the raw field values are listed.
+        CallIds = new Dictionary<ushort, string>
+        {
+            [0x2E10] = "view refresh (event byte read again; redraw and wall ahead read again when DS:47FB and a redraw flag are set)",
+            [0x6803] = "next frame of the picture animation table DS:7244 / 7246 / 7247 [?]",
+            [0x8000] = "tpov_004c:1b9a(1) (PoR's $8000 mirror duel shape [?])",
+            [0x8001] = "tpov_004c:1b9a(0) (PoR's $8001 solo fight shape [?])",
+            [0xB200] = "sound picked by $03DE (10: DS:25C4, else DS:25C2)",
+            [0xC018] = "wall ahead read again, only while $4BE6 = 0",
+            [0xC01E] = "one square forward (tpov_004c:1b01)",
+        }.ToFrozenDictionary(),
+        // PROGRAM OVR 0x3A07 compares the operand's low byte.
+        ProgramIds = new Dictionary<ushort, string>
+        {
+            [0] = "tpov_00a7:0000 and :01cc (training hall as in PoR [?]), then a redraw while $4BE6 = 0",
+            [3] = "DS:4FE0 = 1 (the area loop OVR 0x4061 ends), then EXIT",
+            [8] = "end game: party fields reset, then a question and the save (tpov_00a1:3f5e) [?]",
+            [9] = "camp (tpov_009d:0000 with the PC saved), then EXIT",
+        }.ToFrozenDictionary(),
+        ProgramIdsThatExit = new HashSet<ushort> { 3, 9 }.ToFrozenSet(),
+        ProgramExitGuardCell = null, // 9 always exits (no guard as SotSB's $4C38)
+        CharacterView = EclCharacterView.Cotab7C00Redirection,
+        Handlers = EclHandlerSet.Cotab,
+        Cells = new EclCells
+        {
+            OldScriptId = 0x4BF2,      // NEWECL OVR 0x14F0 (globals offset 0x1E4)
+            ViewFlag = 0x4BE6,         // LOADFILES OVR 0x154A (offset 0x1CC)
+            MapId = 0x4BC5,            // offset 0x18A
+            MapLoadedClear = 0x7EC9,   // character-view offset 0x592
+            WallFlags = [0x4BE7, 0x4BE8], // LOADPIECES offsets 0x1CE, 0x1D0 (PoR's two flags)
+            PartySize = 0x7F3E,        // view case 0x33E (OVR 0x8C04)
+            SurpriseResult = 0x02CB,   // SURPRISE OVR 0x2027 writes the constant $02CB: no cell, no write case (lost)
+            InitWrites = [(0x7EE1, 255), (0x7ED2, 0), (0x7ED3, 0), (0x4BE5, 0)], // script init OVR 0x82C0
+            InitSetsViewFlag = true,   // $4BE6 = 1 after the vectors, as PoR
+            InitClears = [(0x4C00, 0x4C1F), (0x7F79, 0x7F82)], // unless DS:4FDB (a save is being loaded)
+            CharacterView = 0x7C00,
+        },
+        RecordSize = 0x1A6,
+        ScriptBytesSaved = true,  // 0x1E00-byte block write in tpov_00a1:3f5e; the area loop does not reload it
+        DiskCell = 0x7F12,        // view case 0x312: the disk byte DS:5C08
+        // The disk digit DS:5C08 names ECL, GEO, WALLDEF (tpov_0116:1025), ITEM (TREASURE OVR 0x24A6), MON<d>CHA /
+        // ITM / SPC (tpov_00a1:329c) and the pictures (tpov_0110). [?] 8X8D's name builder was not read.
+        BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
+        DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
+    };
+
     private static readonly Dictionary<string, EclProfile> All = new(StringComparer.Ordinal)
     {
         [Por13.Name] = Por13,
         [Sotsb13.Name] = Sotsb13,
+        [Cotab13.Name] = Cotab13,
     };
 
     /// <summary>

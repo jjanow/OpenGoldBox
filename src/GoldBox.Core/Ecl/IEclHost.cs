@@ -200,9 +200,18 @@ public interface IEclHost
     // ---- SotSB (docs/re/survey-sotsb.md §10; default implementations keep PoR hosts working) --------------------
     /// <summary>
     /// SotSB CLOCK (0x34, OVR 0x3D37): the low bytes of both operands go to the clock routine OVR 0x2BA0D as
-    /// (amount, unit). [?] The routine and the unit codes were not read.
+    /// (amount, unit). [?] The routine and the unit codes were not read. Curse (OVR 0x35E3 → tpov_00b6:03fa): the
+    /// clock cell $4BC6 + unit is counted up <paramref name="amount"/> times, each step normalised by tpov_00b6:0317
+    /// over the seven cells $4BC6–$4BCC `[?]` (not read), then tpov_00b6:001e(unit, amount) `[?]`.
     /// </summary>
     void AdvanceClock(byte amount, byte unit) { }
+
+    /// <summary>
+    /// Curse PROTECT (0x3C, GAME.OVR 0x3B48): the copy-protection check tpov_003f:0118 (the translation-wheel
+    /// question; its operand is loaded but never read), then a redraw (tpov_00ed:2a29). [?] What a wrong answer does
+    /// was not read. Default: passed.
+    /// </summary>
+    void CopyProtection() { }
 
     /// <summary>
     /// SotSB ADD EP (0x41, OVR 0x43FF): the message the program shows before it adds the experience, at column 1,

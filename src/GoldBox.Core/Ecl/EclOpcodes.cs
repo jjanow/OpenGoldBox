@@ -86,6 +86,14 @@ public static class EclOpcodes
     /// </summary>
     public static EclOpcodeTable Sotsb { get; } = BuildSotsbTable();
 
+    /// <summary>
+    /// The Curse of the Azure Bonds v1.3 table (docs/re/cotab-ecl.md; <see cref="EclProfiles.Cotab13"/>): PoR's rows with
+    /// SETUPMON's IF-skip fixed, CLOCK taking a second operand, PROTECT the copy-protection check, and 3E–40 added;
+    /// dispatcher GAME.OVR 0x3CAB covers 0x00–0x40 except 0x1F. The IF-skip counts are the chain at OVR 0xA0AA.
+    /// v1.2 (dispatcher OVR 0x3BEF, IF-skip OVR 0xA1C2) has the same table.
+    /// </summary>
+    public static EclOpcodeTable Cotab { get; } = BuildCotabTable();
+
     /// <summary>Handler info, or null for an opcode with no handler (0x1F, ≥ 0x3E).</summary>
     public static EclOpcodeInfo? Get(byte op) => Por13.Get(op);
 
@@ -143,6 +151,38 @@ public static class EclOpcodes
         Skip(8, 0x27);
         Skip(14, 0x29);
         return new EclOpcodeTable(t, skip, new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F", [Protect] = "PROTECT" });
+    }
+
+    private static EclOpcodeTable BuildCotabTable()
+    {
+        const EclEffectSource P = EclEffectSource.Program;
+        var t = Build();
+        // SETUPMON (OVR 0xCD2): 3 operands, and the IF-skip takes all 3 (PoR's mis-skip fixed).
+        t[SetupMon] = t[SetupMon]! with { SkipCount = 3 };
+        // CLOCK (OVR 0x35E3) loads 2 operands and passes both low bytes to tpov_00b6:03fa; the IF-skip takes 1.
+        t[Clock] = new EclOpcodeInfo(Clock, "CLOCK", ["amount", "unit"], EclVariadic.None, 1, P);
+        // PROTECT (OVR 0x3B48): the operand is loaded but never fetched; the handler runs the copy-protection check
+        // (tpov_003f:0118), not PoR's glyph drawing.
+        t[Protect] = new EclOpcodeInfo(Protect, "PROTECT", ["unused"], EclVariadic.None, 1, P);
+        // DUMP (OVR 0x3B7A): PC + 1, the current character leaves the party (tpov_00a7:3a25 with (1, 0)).
+        t[Dump] = new EclOpcodeInfo(Dump, "DUMP", [], EclVariadic.None, 0, P);
+        // FIND SPECIAL (OVR 0x3BAE): "=" if the current character has effect v (tpov_00ed:2345), else "≠".
+        t[FindSpecial] = new EclOpcodeInfo(FindSpecial, "FINDSPECIAL", ["effect"], EclVariadic.None, 1, P);
+        // DESTROY ITEMS (OVR 0x3C02): every member's items whose byte +0x2E equals the operand go (tpov_00ed:159c).
+        t[DestroyItems] = new EclOpcodeInfo(DestroyItems, "DESTROYITEMS", ["item_type"], EclVariadic.None, 1, P);
+
+        // IF-skip, OVR 0xA0AA (compare chain, the loader tpov_004c:0032 with the count; anything else: PC + 1).
+        var skip = new int[256];
+        void Skip(int n, params byte[] ops) { foreach (var op in ops) skip[op] = n; }
+        Skip(1, 0x01, 0x02, 0x0A, 0x0E, 0x11, 0x12, 0x1D, 0x20, 0x2D, 0x32, 0x34, 0x36, 0x38, 0x39, 0x3C, 0x3F, 0x40);
+        Skip(2, 0x03, 0x08, 0x09, 0x0F, 0x10, 0x1F, 0x22);
+        Skip(3, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x21, 0x28, 0x2A, 0x2F, 0x30, 0x35, 0x37, 0x3B);
+        Skip(4, 0x14, 0x23);
+        Skip(5, 0x2E);
+        Skip(6, 0x1E, 0x2C);
+        Skip(8, 0x27);
+        Skip(14, 0x29);
+        return new EclOpcodeTable(t, skip, new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F" });
     }
 
     private static EclOpcodeInfo?[] Build()

@@ -143,6 +143,19 @@ public sealed class EclVm
     public bool LoadingSave { get; set; }
 
     /// <summary>
+    /// Curse DS:4FE0, set by PROGRAM 3 (OVR 0x3A07): the run loop (tpov_003c:3607, OVR 0x3F10) dispatches only while
+    /// it is 0, so every later run executes nothing, and the area loop (OVR 0x4061) ends and clears it. The host clears
+    /// it when it leaves the area loop. `[?]` What the caller does next was not read.
+    /// </summary>
+    public bool LeaveArea { get; set; }
+
+    /// <summary>
+    /// Curse PROGRAM 8 (OVR 0x3A07) ends in START 0x6700, which restores the program's interrupt vectors and halts
+    /// (START 0x9059): the game is over and nothing else runs.
+    /// </summary>
+    public bool GameEnded { get; set; }
+
+    /// <summary>
     /// DS:4432: the area loop's first pass (0x403E) arms it (0x4058) and clears DS:4433 / DS:4434; LOADFILES sets 4434
     /// (0x19F8), LOADPIECES 4433 (0x1A66). Once all three are set the handler's end draws the interface (START 0x3379
     /// and the party list, 0x1B05–0x1B2C: <see cref="EntryInterfaceDue"/>) and clears 4432, so the first pass's own
@@ -275,14 +288,23 @@ public sealed class EclVm
             Memory.Write(cell, value);
         ReadVectors();
         if (cells.InitSetsViewFlag)
-            Memory.Write(cells.ViewFlag, 1);
+        {
+            // Curse's init (OVR 0x82C0) stores $4BE6 = 1 straight into the area: the writer's mode switch does not run.
+            if (CotabHandlers)
+                Memory.StoreRaw(cells.ViewFlag, 1);
+            else
+                Memory.Write(cells.ViewFlag, 1);
+        }
         if (!LoadingSave)
         {
             foreach (var (first, last) in cells.InitClears)
                 for (int a = first; a <= last; a++)
                     Memory.Write((ushort)a, 0);
         }
-        LoadingSave = false;
+        // Curse's init (OVR 0x82C0) leaves DS:4FDB set: the area loop clears it after vector 4 and the switch chain
+        // (OVR 0x4061), so a script switch right after a load keeps the cells too (RunLoadedGame).
+        if (!CotabHandlers)
+            LoadingSave = false;
     }
 
     /// <summary>
@@ -333,6 +355,18 @@ public sealed class EclVm
             ["vectors"] = string.Join(",", Vectors.Select(JsonlTraceWriter.Hex)),
         });
         var r = RunVector(Profile.InitVector, maxSteps);
+        if (CotabHandlers)
+        {
+            // Curse's area loop (OVR 0x4061): without a NEWECL $4BF2 = the running id; with one, the script switch
+            // (tpov_003c:3677) at once, its inits still under DS:4FDB; then DS:4FDB = 0.
+            if (!ScriptChanged)
+                Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
+            else if (r.Reason is EclStopReason.NewScript)
+                r = FollowScriptChanges(maxSteps);
+            LoadingSave = false;
+            CommandRead();
+            return r;
+        }
         // 0x40CD-0x40D6: after vector 4 the area loop writes $49F2 = the block now current (DS:84DC), so a NEWECL in
         // this vector 4 leaves the new block there, not the old one NEWECL wrote (s64 lane X, area-loop oracle).
         if (PorHandlers)
@@ -379,6 +413,16 @@ public sealed class EclVm
         EclRunResult result;
         while (true)
         {
+            if (GameEnded)
+            {
+                result = new EclRunResult(EclStopReason.Exit, steps, "the program ended (PROGRAM 8, START 0x6700)");
+                break;
+            }
+            if (LeaveArea && CotabHandlers)
+            {
+                result = new EclRunResult(EclStopReason.Exit, steps, "DS:4FE0 set (PROGRAM 3): the run loop dispatches nothing");
+                break;
+            }
             if (StopFlag)
             {
                 result = new EclRunResult(_newEclThisRun ? EclStopReason.NewScript : EclStopReason.Exit, steps);
@@ -445,6 +489,13 @@ public sealed class EclVm
         for (int i = 0; i < maxSwitches && ScriptChanged; i++)
         {
             LoadPending();
+            if (CotabHandlers)
+            {
+                last = FollowScriptChangeCotab(maxStepsPerRun, out bool ok);
+                if (!ok)
+                    return last;
+                continue;
+            }
             if (!PorHandlers)
             {
                 // [?] SotSB's area loop (OVR 0x4A50 …) was not read: vectors 4, 0 and 1 run as in PoR, without PoR's
@@ -609,6 +660,8 @@ public sealed class EclVm
 
     /// <summary>True for PoR's handler set; false for SotSB, whose differing handlers branch on it.</summary>
     private bool PorHandlers => Profile.Handlers == EclHandlerSet.Por13;
+    /// <summary>True for Curse's handler set (docs/re/cotab-ecl.md), which branches off PoR's and SotSB's where it differs.</summary>
+    private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
 
     /// <summary>
     /// The party opcodes that work on PoR record offsets run on the attached party only for PoR; otherwise (no party,
@@ -763,6 +816,9 @@ public sealed class EclVm
                     // handler then does is not traced; the VM stops the run as a fault.
                     throw new EclVmFault("DIV by zero: CPU divide fault (run-time error 200) [?] handler not traced");
                 }
+                // Curse (OVR 0xAA3): the remainder goes straight into $7F3F (area offset 0x67E) before the quotient.
+                if (CotabHandlers)
+                    Memory.StoreRaw((ushort)(Profile.Cells.CharacterView + 0x33F), (ushort)(v1 % v2));
                 Memory.Write(dst, (ushort)(v1 / v2)); // unsigned quotient
                 return null;
             }
@@ -1129,6 +1185,8 @@ public sealed class EclVm
                     DoLoadFiles();
                     EntryPairStep(files: true);
                 }
+                else if (CotabHandlers)
+                    DoLoadFilesCotab();
                 else
                     DoLoadFilesSotsb();
                 return null;
@@ -1139,6 +1197,8 @@ public sealed class EclVm
                     DoLoadPieces();
                     EntryPairStep(files: false);
                 }
+                else if (CotabHandlers)
+                    DoLoadPiecesCotab();
                 else
                     DoLoadPiecesSotsb();
                 return null;
@@ -1174,14 +1234,30 @@ public sealed class EclVm
                 RestoreSelected(); // 0x3B5C (SotSB OVR 0x41B2), before the operand is loaded
                 // ids P; effects [?]. SotSB (OVR 0x41DB) compares the low byte.
                 var v = PorHandlers ? Value16(1) : (ushort)(Value(1) & 0xFF);
-                if (PorHandlers && v == 9)
+                // Curse's 9 (OVR 0x3A07 -> tpov_003c:3094) is PoR's camp routine: vector 2, camp menu, vector 3 when a
+                // rest was interrupted. Curse's 3 sets DS:4FE0, which ends the area loop (OVR 0x4061), then EXIT.
+                if ((PorHandlers || CotabHandlers) && v == 9)
                     HostCall("Program", [Num(v)], null, ProgramCamp);
                 else
                     HostCall("Program", [Num(v)], null, () => Host.Program(v));
+                if (CotabHandlers && v == 3)
+                    LeaveArea = true; // DS:4FE0 := 1
+                if (CotabHandlers && v == 8)
+                {
+                    GameEnded = true; // START 0x6700: the program halts
+                    return null;
+                }
                 if (Profile.ProgramIdsThatExit.Contains(v) && (Profile.ProgramExitGuardCell is not { } guard || Memory.Read(guard) == 0))
                     DoExit(); // P: camp (0x3B56), then EXIT (0x3BBC): the run ends (SotSB: only while the guard cell is 0)
                 return null;
             }
+            case EclOpcodes.Protect when CotabHandlers:
+                // Curse (OVR 0x3B48): DS:8B62-8B63 (the encounter draw) and DS:8B7C (picture shown) cleared, then the
+                // operand loaded (never read), the copy-protection check (tpov_003f:0118) and a redraw.
+                Memory.ClearEncounterDraw();
+                Memory.PictureShown = false;
+                HostCall("CopyProtection", [], null, Host.CopyProtection);
+                return null;
             case EclOpcodes.Protect:
             {
                 // P (0x3BC3): glyph g = (VM read at a + i) + 1 as a byte, drawn while g > 1. DS:84E0 cleared (0x3BDA).
@@ -1268,12 +1344,25 @@ public sealed class EclVm
             {
                 if (item.Length <= 0x2E || item[0x2E] != type)
                     continue;
+                if (CotabHandlers)
+                {
+                    // Curse (OVR 0x3C02): tpov_00ed:159c unlinks and frees the item; the current character stays.
+                    m.Items.Remove(item);
+                    _step?.HostCalls.Add(new EclTraceHostCall("ItemDestroyed", [m.Name, Num(type)], null));
+                    continue;
+                }
                 party.SetCurrent(m);
                 if (item.Length > 0x34 && item[0x34] != 0)
                     Diag("[?] DESTROYITEMS: a readied item is unreadied by OVR 0x28D70 first (not read; record left as it is)");
                 m.Items.Remove(item);
                 _step?.HostCalls.Add(new EclTraceHostCall("ItemDestroyed", [m.Name, Num(type)], null));
             }
+        }
+        if (CotabHandlers)
+        {
+            // Curse: tpov_00ed:0c20 (the item and stat recalculation) runs on every member; not run here.
+            Diag("[?] DESTROYITEMS: tpov_00ed:0c20 recalculates every member (not modelled)");
+            return;
         }
         Diag("[?] DESTROYITEMS: OVR 0x3A292 runs on every member (not read)");
         party.SetCurrent(saved);
@@ -1503,6 +1592,91 @@ public sealed class EclVm
         }
         for (int k = 1; k <= 3; k++)
             WallSet(k, Set(o[k - 1]) ? o[k - 1] : null);
+    }
+
+    /// <summary>
+    /// Curse LOADFILES (OVR 0x154A, shared with LOADPIECES): all three values fetched (low bytes); DS:47FD set. If o1 is
+    /// not 255 or 127 and $4BE6 ≠ 0: $4BC5 = o1, GEO block o1 is loaded (tpov_0116:130d) and $7EC9 = 0. If o3 ≠ 255,
+    /// $4BE6 = 0 and DS:72A4 ≠ 0x50: tpov_0110:080c(0x79), the outdoor picture as PoR's `[?]` (DS:72A4 not read).
+    /// [?] The redraw after both LOADFILES and LOADPIECES ran (DS:47FC, 47FD) with DS:4FD4 = 3 is display only.
+    /// </summary>
+    private void DoLoadFilesCotab()
+    {
+        var o = Values(1, 3);
+        int o1 = o[0] & 0xFF, o3 = o[2] & 0xFF;
+        if (o1 is not (255 or 127) && ReadMem(Profile.Cells.ViewFlag) != 0)
+        {
+            Memory.Write(Profile.Cells.MapId, (ushort)o1);
+            HostCall("LoadMap", [Num(o1)], null, () => Host.LoadMap(o1));
+            Memory.Write(Profile.Cells.MapLoadedClear, 0);
+        }
+        if (o3 != 255 && ReadMem(Profile.Cells.ViewFlag) == 0)
+        {
+            Diag("[?] LOADFILES: the outdoor picture call (tpov_0110:080c) also needs DS:72A4 ≠ 0x50 (not modelled)");
+            HostCall("LoadOutdoorPicture", [], null, Host.LoadOutdoorPicture);
+        }
+    }
+
+    /// <summary>
+    /// Curse LOADPIECES (OVR 0x154A): o1 = 127 loads set 0 into slot 1 only (tpov_0116:1025(1, 0)). Else with $4BE7 or
+    /// $4BE8 = 0, each slot k gets o_k, and 255 empties it (its cache words := 0xFFFF). With both ≠ 0, slot 1 gets o1
+    /// and slot 3 o3, each only when not 255 (a 255 leaves the slot as it is): PoR's rule without its load of block 255.
+    /// </summary>
+    private void DoLoadPiecesCotab()
+    {
+        int[] o = [.. Values(1, 3).Select(x => x & 0xFF)];
+        if (o[0] == 127)
+        {
+            WallSet(1, 0);
+            return;
+        }
+        var f = Profile.Cells.WallFlags;
+        if (ReadMem(f[0]) != 0 && ReadMem(f[1]) != 0)
+        {
+            if (o[0] != 255)
+                WallSet(1, o[0]);
+            if (o[2] != 255)
+                WallSet(3, o[2]);
+            return;
+        }
+        for (int k = 1; k <= 3; k++)
+            WallSet(k, o[k - 1] == 255 ? null : o[k - 1]);
+    }
+
+    /// <summary>
+    /// One pass of Curse's script switch (tpov_003c:3677, OVR 0x3F80), with the new script loaded: DS:47F9 cleared, the
+    /// event byte read again, $7ED5 = 0, the current character saved, vector 4; without a NEWECL there (DS:47F9), $4BF2
+    /// = the running id, a redraw (display), vector 0, then vector 1 and the saved character restored, each only while
+    /// no NEWECL ran. A NEWECL ends the pass and the next one starts with the newest script's vector 4 (the caller
+    /// loops while one ran). <paramref name="ok"/> is false when a run ended abnormally. [?] The redraw rule (DS:4FD3 /
+    /// 4FD4 / 47FB) is display only and not modelled.
+    /// </summary>
+    private EclRunResult FollowScriptChangeCotab(int maxSteps, out bool ok)
+    {
+        static bool Ok(EclRunResult r) => r.Reason is EclStopReason.Exit or EclStopReason.NewScript or EclStopReason.ExternalStop;
+        ScriptChanged = false;
+        if (ScriptSwitchEventByte?.Invoke(false) is { } ev)
+            Memory.Position.EventByte = ev;
+        Memory.Write((ushort)(Profile.Cells.CharacterView + 0x2D5), 0); // $7ED5 (area offset 0x5AA)
+        var saved = Memory.Party?.Current;
+        var last = RunVector(Profile.InitVector, maxSteps);
+        ok = Ok(last);
+        LoadPending();
+        if (!ok || ScriptChanged)
+            return last;
+        Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
+        ScriptSwitchRedrawn?.Invoke();
+        last = RunVector(0, maxSteps);
+        ok = Ok(last);
+        LoadPending();
+        if (!ok || ScriptChanged)
+            return last;
+        last = RunVector(1, maxSteps);
+        ok = Ok(last);
+        LoadPending();
+        if (ok && !ScriptChanged && Memory.Party is { } party)
+            party.SetCurrent(saved);
+        return last;
     }
 
     private void WallSet(int slot, int? set) =>

@@ -1,0 +1,428 @@
+# Curse of the Azure Bonds (DOS v1.3): the ECL VM
+
+Status: **read from the program** (s83, 2026-11-29). This is the spec behind the VM profile `ecl-cotab-1.3`
+(`EclProfiles.Cotab13`, `EclOpcodes.Cotab`, `EclHandlerSet.Cotab`). It places Curse between Pool of Radiance (PoR,
+`ecl-format.md`) and Secret of the Silver Blades (SotSB, `survey-sotsb.md` §§3, 8–10). Every fact names its
+offset. Anything not read is marked `[?]`.
+
+Program: Curse v1.3 (WizardWorks AD&D Collectors Edition vol. 1, 1992). The `cotab13` Ghidra project is described in
+its README. "OVR 0xNNNN" is a file offset in v1.3 `GAME.OVR`. `tpov_NNNN:off` is the overlay unit and its offset as
+the project names it; `bin/cotabaddr` converts between the two. "DS:NNNN" is the data segment (DGROUP paragraph
+0x0ABE). VM addresses are written `$NNNN`.
+
+Two warnings about the tools:
+- The decompiler resolves near calls inside unit `tpov_004c` (`push cs; call rel`) to wrong far targets. The reader,
+  writer and loader below were read from the disassembly (objdump on `GAME.OVR`).
+- Ghidra cannot decompile the character-view reader (its compare chain). It was read from the disassembly as well.
+
+**v1.2.** The ECL files of v1.2 (1989-07, 5.25" 360K, `SOURCES.txt`) are byte-identical to v1.3's (ECL1–ECL6.DAX
+compared). Its `GAME.OVR` is 406 bytes shorter and its code sits at other offsets. These parts were compared by a
+scratch script over objdump listings of both files, and they match:
+- The dispatcher (v1.2 OVR 0x3BEF) dispatches the same 64 opcodes.
+- For every opcode, the handler's first call and its operand count are the same.
+- The IF-skip chain (v1.2 OVR 0xA1C2) has the same groups and counts.
+- The CALL compares and the PROGRAM ids are the same.
+- The classifier, the memory writer and reader, and the view reader and writer (v1.2 OVR 0x8924, 0x8F53, 0x9117,
+  0x89F5, 0x8D59) have the same compare immediates, record offsets and stored constants. v1.2 halves $C04D with a
+  `div` where v1.3 uses a shift, with the same result.
+- The script init (v1.2 OVR 0x83E9) differs only in its data addresses: v1.2's data sits 10 bytes lower.
+
+The handler bodies beyond their first call were not compared `[?]`. The survey's v1.2 cells hold for v1.3.
+
+## 1. Script layout
+
+- **Blocks:** 25 blocks in `ECL1–ECL6.DAX`: ids 80–82 / 1–4 / 16, 17, 18, 21 / 32–35, 37 / 48–51, 53 / 64, 66, 67,
+  69. Each has the u16 prefix 0x1388 and then the script. There are five vectors `01 01 lo hi`, and the init vector
+  (vector 4) is $8014 in all 25.
+- **Loader** `tpov_004c:036c` (OVR 0x8444):
+  - It clears the 0x1E00-byte script buffer (DS:4FBE) and builds `ECL<d>.DAX` from the disk byte DS:5C08.
+  - It reads block v, retrying while the block is shorter than 2 bytes, then copies it from offset 2.
+  - The script is **loaded at $8000**, and the area is **$8000–$9DFF** (7,680 bytes).
+  - Every script fetch is `buffer + PC − 0x8000` (the operand loader OVR 0x810A, the IF-skip OVR 0xA0AA, the run
+    loop OVR 0x3F10).
+- **Script init** `tpov_004c:01e8` (OVR 0x82C0), in program order:
+  - It clears DS:8B7C, 8B7E, and DS:8B6C / 8B6D (LOADCHAR's removal arms).
+  - It sets the $C059 / $C05F colours DS:7602 = 0x41 and DS:7603 = 9, and sets DS:8B81 = 1 (backdrop redraw).
+  - It clears DS:8B62–8B63 (the encounter draw) and sets DS:761D = 8.
+  - It sets PC = $8000, clears the GOSUB list (DS:760A) and clears the six flags (DS:7612).
+  - It sets **$7EE1 = 255, $7ED2 = $7ED3 = 0 and $4BE5 = 0**.
+  - It reads the five vectors (DS:4FC3–4FCB).
+  - It sets **$4BE6 = 1**, as PoR does (SotSB does not).
+  - Unless DS:4FDB is set (a save is being loaded), it clears **$4C00–$4C1F and $7F79–$7F82**.
+  - These writes go straight into the area arrays, so no writer case runs. The $4BE6 store does not switch the game
+    mode (§4).
+- **Run loop** `tpov_003c:3607` (OVR 0x3F10): PC = vector. It dispatches while the stop flag DS:47F8 is 0 **and
+  DS:4FE0 is 0** (PROGRAM 3, §5).
+
+## 2. Operands
+
+- The operand loader `tpov_004c:0032` (OVR 0x810A) is PoR's:
+  - Types 1, 2, 3 and 0x81 take 2 bytes.
+  - Type 0x80 takes a length byte plus packed text (into string slot k, DS:7662 + 256·k).
+  - Any other type takes 1 byte.
+  - The arrays are: type DS:769F + k, low byte DS:771F + k, high byte DS:76DF + k.
+- **Value fetch** `tpov_004c:0168` (OVR 0x8240):
+  - Type 0 gives the low byte.
+  - Types 1, 3 and 0x80 go through the reader (OVR 0x8FEE) with the address.
+  - Types 2 and 0x81 give the raw word (`tpov_004c:06d7`).
+- So **the width comes from the address region**, as in PoR and SotSB.
+
+## 3. Memory map
+
+| Range | Cell | Base pointer | Classifier | PoR | SotSB |
+|---|---|---|---|---|---|
+| $4B00–$4EFF | word (1,024) | DS:4FB2 | region 0 | $4900–$4CFF | same |
+| $7C00–$7FFF | word (1,024), character view | DS:4FB6 | region 1 | $6B00–$6EFF | same |
+| $7A00–$7BFF | word (512) | DS:4FBA | region 2 | $9700–$98FF | same |
+| $8000–$9DFF | byte, the script | DS:4FBE | region 3 | $9900–$B6FF | same |
+| anything else | special cells, else residue | none | region 4 | same | same |
+
+- **Classifier** `tpov_004c:0723` (OVR 0x87FB): the bounds above.
+- **Reader** `tpov_004c:0f16` (OVR 0x8FEE):
+  - Regions 0 and 2 read the cell.
+  - Region 1 calls the character view (OVR 0x88BC, §4) and reads the cell when the view has no case.
+  - Region 3 reads the byte.
+  - Special reads are:
+    - $00B1 / $00FB / $00FC give the DS words 7608 / 7604 / 7606. `[?]` Their writers were not searched, so the VM
+      reads 0, as for PoR.
+    - $033D gives the facing DS:722B.
+    - $C04B / $C04C give x / y, sign-extended (DS:7229 / 722A).
+    - **$C04D gives facing >> 1 always**, PoR's rule; SotSB gives the raw facing while $4BE6 = 0.
+    - $C04E / $C04F give the wall ahead / event byte (DS:722C / 722D).
+  - **Unmapped read: stack residue.** The result local is not set for any other address. $035F and $C059 have a case
+    that sets no value (residue), as in PoR.
+  - **No $4BEA facing case** (SotSB's).
+- **Writer** `tpov_004c:0d52` (OVR 0x8E2A):
+  - Region 0:
+    - $4BFD / $4BFE set the sky redraw flag DS:8B84.
+    - A write to **$4BE6** that changes its value copies the mode DS:4FD3 to DS:4FD4 and then sets **DS:4FD3 = 3 for
+      a value of 0, else 4**; SotSB always sets 4. Then the cell is stored.
+  - Region 1 stores the cell, then runs the view's write cases (OVR 0x8C27, §4).
+  - Regions 2 and 3 store the cell (region 3 stores the low byte).
+  - Special writes are:
+    - $03DE → DS:8B66 (CALL $B200's sound).
+    - $00B8 → DS:8B68, $00B9 → DS:8B6A.
+    - $00FB, $00FC and $00B1 do nothing.
+    - $C04B / $C04C → x / y, plus DS:8B82.
+    - $C04D → facing (v mod 4) × 2, plus DS:8B82.
+    - $C059 / $C05F → low byte to DS:7602 / 7603, plus DS:8B81.
+    - $D022 has a case that does nothing (compare 0xBF68 + 0x10BA), as in PoR.
+- **Texts** (type 0x81 read `tpov_004c:1421`, OVR 0x94F9; SAVE's store `tpov_004c:105d`, OVR 0x9135): SotSB's
+  rules.
+  - $7C00 is the current character's name (at most 15 characters).
+  - A word-area text ends at a **0 word**.
+  - An empty text stores only the terminator.
+
+## 4. The $7C00 character view (422-byte record)
+
+The reader is OVR 0x88BC; k = address − $7C00. The record is the current character's, at pointer DS:6520. Field names
+are from `cotab-character-format.md`. A case that sets no value reads residue. An offset with no case clears the
+"handled" byte (OVR 0x8C17), and the reader then reads the cell. **The case offsets are PoR's** (PoR $6B00 + k), with
+a few added. SotSB has its own set.
+
+| k | Value (record offset) | k | Value |
+|---|---|---|---|
+| 0x15 | 0x13 (INT current) | 0xD6 | 0x119 gender (signed) |
+| 0x18 | 0x19 (CON current) | 0xD8 | 0x11B alignment (signed) |
+| 0x72, 0x73 | 0x74 race, 0x75 class (signed) | 0xE4 | 0x192 AND 1 (script flag) |
+| 0x9B | 0xE0 (a saving-throw byte) | 0xF7 | word 0x13C (monster XP) |
+| 0xA0 | 0xE5 highest level (signed) | 0xF9 | 0x13E |
+| 0xA5–0xAC | 0xEA–0xF1 thief skills (code: 0xE9 + k − 0xA4) | 0x100 | 1 if 0x196 ≠ 0, else 0x80; **0 while DS:8B87 = 1, and the read clears DS:8B87** |
+| 0xB8 | 0xF7 npc byte | 0x10C | 0x80 if 0x197 = 0 and 0x198 ≠ 0; 0x81 if 0x197 = 1; else 0 |
+| 0xBB–0xC3 (odd) | words 0xFB–0x103 (copper … platinum) | 0x10D | residue (a case with no value) |
+| 0xC9 | f × 0x116 + 0x10E (signed bytes) | 0x11B | 0x1A5 current movement |
+| 0x2B1, 0x2B4 | the members before the current record (OVR 0x8856; the list length if it is not listed) | 0x2CF | PoR's $6DCF table keyed by 0x1B (CHA current): 3→0, 4→5 … 17→55, 18–25→60, else residue |
+| 0x312 | the disk byte DS:5C08 | 0x33E | the cell $7F3E (party size) |
+
+- **f** is `tpov_00fe:13d1`, called through stub 00FE:0052.
+  - It is 1 when L > record 0xE6 (signed bytes), else 0.
+  - L is `tpov_00fe:1362`: when record 0x74 (race) is 7, the first non-zero of record 0x109–0x10F (record 0x110
+    when all seven are 0); otherwise 0.
+  - Record 0xE6 is the highest level at a human's class change. `[?]` Presumably f means "the new class has passed
+    the old one", as SotSB's twin does. SotSB has six such pairs; Curse has only 0xC9.
+- **No case** for 0x19, 0x76, 0xC5, 0xCA–0xD0 or 0x119 (SotSB's), nor for 0x20 (a PoR write case).
+
+The writer is OVR 0x8C27. Each case runs after the cell is stored:
+
+| k | Write |
+|---|---|
+| 0 | with value 0: DS:8B6D = 1 (arms LOADCHAR's removal) |
+| 0x20–0x70 | record byte k − 1 (memorised spells; OVR 0x8C56 computes 0x1E + k − 0x1F) |
+| 0xB8 | record 0xF7, v − 0x32 when v > 0xB2 |
+| 0xBB–0xC3 (odd) | record words 0xFB–0x103 |
+| 0xF7 / 0xF9 | record word 0x13C / byte 0x13E |
+| 0x100 | v ≥ 0x80: record 0x196 = 0 and, for v = 0x87, record 0x195 = 7; v = 0: DS:8B6C = 1 (the other arm) |
+| 0x10C | 0 / 0x80 / 0x81 → (record 0x197, 0x198) = (0, 0) / (0, 1) / (1, 1) |
+| 0x312 | START 05BD:0B0C (root:66dc): DS:5C09 = DS:5C08, DS:5C08 = low byte (**PoR's direct store**; SotSB stores (v + 1) div 2) |
+| 0x322 / 0x324 / 0x326 | v > 0x80: wall set v AND 0x7F into slot 1 / 2 / 3 (stub 0116:003E) |
+
+So Curse's view is **PoR's table moved to $7C00 and re-pointed into the 422-byte record**. It uses PoR's two removal
+arms (k 0 and 0x100) and PoR's disk store. SotSB keeps the scheme but changes the case set.
+
+## 5. Opcodes
+
+The dispatcher is `tpov_003c:33a2` (OVR 0x3CAB), a compare chain on DS:7619. It covers **0x00–0x40 except 0x1F:
+64 opcodes**. 0x1F and ≥ 0x41 fall out of the chain without moving the PC (PoR's hang). "Ops" is the count the
+handler loads (`tpov_004c:0032(n)` as its first call). "Skip" is the IF-skip count. "Uses" is decoded instructions over
+the 25 blocks.
+
+| Op | Name | Ops | Skip | Handler (OVR) | Curse behaviour, where it differs from PoR | Uses |
+|---|---|---|---|---|---|---|
+| 00 | EXIT | 0 | 0 | 0x959 | PoR's (selected restored when DS:47FA, DS:8B62–8B63 and 8B7C cleared, GOSUB list freed, text cursor 1/17) | |
+| 01, 02 | GOTO, GOSUB | 1 | 1 | 0x9F4, 0xA11 | raw field | |
+| 03 | COMPARE | 2 | 2 | 0xA26 | | |
+| 04–07 | ADD, SUB, DIV, MUL | 3 | 3 | 0xAA3 | SUB = v2 − v1; DIV also stores the remainder v1 mod v2 straight into **$7F3F** (area offset 0x67E) before the quotient | |
+| 08, 09 | RANDOM, SAVE | 2 | 2 | 0xB46, 0xBA4 | SAVE: text store §3 | |
+| 0A | LOADCHAR | 1 | 1 | 0xBF2 | member (v AND 0x7F) current when listed; DS:8B87 = 1 when not. Bit 0x80 with DS:8B6C and 8B6D: removal `tpov_00a7:3a25(1, 0)` (below) | |
+| 0B | LOADMON | 3 | 3 | 0xD6E | list cap **63** (DS:47FE < 0x3F); 422-byte records (GetMem 0x1A6) from `MON<d>CHA` | |
+| 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed | |
+| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | | |
+| 0F, 10 | INPUTNUM, INPUTSTR | 2 | 2 | 0x1267, 0x12AD | | |
+| 11, 12 | PRINT, PRINTCLR | 1 | 1 | 0x1325 | | |
+| 13 | RETURN | 0 | 0 | 0x13C1 | **empty stack: EXIT** (calls 0x959) | 268 |
+| 14 | CMPAND | 4 | 4 | 0x1415 | | |
+| 15 | VMENU | 3+n | 0 | 0x17F2 | count = operand 3 | |
+| 16–1B | IF | 0 | 0 | 0x147A | false → IF-skip | |
+| 1C | CLRMON | 0 | 0 | 0x1B49 | | |
+| 1D | PARTYSTR | 1 | 1 | 0x1BB2 | `[?]` not re-read for the 422-byte record (host) | 2 |
+| 1E | CHKPARTY | 6 | 6 | 0x1D5D | `[?]` as 1D | 1 |
+| 1F | none | none | 2 | none | no handler | 0 |
+| 20 | NEWECL | 1 | 1 | 0x14F0 | **$4BF2 = the running id byte DS:8B78, before the fetch**; new id = the value's low byte (DS:8B78); load and init, DS:47F8 / 47F9 set | 62 |
+| 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
+| 22 | PSURPRISE | 2 | 2 | 0x1F87 | `[?]` as 1D | 0 |
+| 23 | SURPRISE | 4 | 4 | 0x2027 | PoR's rule (two 1d6: `tpov_00e3:1381(sides 6, count 1)` sums Random(sides) + 1); the result is written through the writer to **$02CB**, which is no cell and no write case, so it is **lost** (as in SotSB) | 0 |
+| 24 | COMBAT | 0 | 0 | 0x20ED | | |
+| 25, 26 | ONGOTO, ONGOSUB | 2+n | 0 | 0x23EE | count = operand 2 | |
+| 27 | TREASURE | 8 | 8 | 0x24A6 | `ITEM<d>.DAX` | |
+| 28 | ROB | 3 | 3 | 0x287F | `[?]` as 1D | 10 |
+| 29 | ENCMENU | 14 | 14 | 0x29C6 | | |
+| 2A | GETTABLE | 3 | 3 | 0x1748 | | |
+| 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2 | |
+| 2C | PARLEY | 6 | 6 | 0x30C0 | | |
+| 2D | CALL | 1 | 1 | 0x382C | raw ids (§6) | 167 |
+| 2E | DAMAGE | 5 | 5 | 0x3261 | `[?]` as 1D | 24 |
+| 2F, 30 | AND, OR | 3 | 3 | 0x16D9 | | |
+| 31 | SPRITEOFF | 0 | 0 | 0x35BF | | |
+| 32 | FINDITEM | 1 | 1 | 0x315F | | |
+| 33 | PRINTRET | 0 | 0 | 0x3618 | | |
+| 34 | CLOCK | **2** | **1** | 0x35E3 | two plain fetches (low bytes) to `tpov_00b6:03fa(unit = o2, count = o1)`; see below | 2 |
+| 35 | SAVETABLE | 3 | 3 | 0x17A6 | | |
+| 36 | ADDNPC | 2 | 1 | 0x36D3 | `[?]` as 1D | 9 |
+| 38 | PROGRAM | 1 | 1 | 0x3A07 | low byte; ids 0, 3, 8 and 9 (§6) | 13 |
+| 39 | WHO | 1 | 1 | 0x3688 | | |
+| 3A | DELAY | 0 | 0 | 0x3214 | | |
+| 3B | SPELL | 3 | 3 | 0x373C | `[?]` as 1D | 2 |
+| 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
+| 3D | CLEARBOX | 0 | 0 | 0x3641 | | |
+| 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
+| 3F | FIND SPECIAL | 1 | 1 | 0x3BAE | flags cleared; "=" when `tpov_00ed:2345` finds effect v on the current character (the list at record 0xF2, next +5, byte 0 the id), else "≠" | 2 |
+| 40 | DESTROY ITEMS | 1 | 1 | 0x3C02 | each member in list order (next +0x189); each item (list +0x14D, next +0x2A) whose byte +0x2E is v goes to `tpov_00ed:159c` (unlinked, freed); then `tpov_00ed:0c20` on the member (item / stat recalculation, `[?]` not modelled). The current character is not changed | 13 |
+
+**Removal** `tpov_00a7:3a25(a, b)` (LOADCHAR and DUMP pass (1, 0)): the current record is unlinked (next pointer
++0x189) and freed. When it was the head, the new head becomes current; otherwise its predecessor does. When it was
+not listed, nothing happens. With a ≠ 0, `tpov_012a:0156(record 0x143)` runs first `[?]` (presumably it frees the icon
+slot). With b = 0, $7F3E − 1. This is PoR's rule (`EclPartyRules.RemoveCurrent`); SotSB's twin takes its two flags the
+other way round.
+
+The opcodes `[?]`-marked "as 1D" work on PoR record offsets in our code and were not re-read for the 422-byte record,
+so the VM gives them to the host (`[?]` diagnostic), as for SotSB.
+
+**IF-skip** `tpov_004c:1fd2` (OVR 0xA0AA): a compare chain; each group calls the operand loader with its count.
+Anything else moves the PC one byte.
+- Skip 1: 01, 02, 0A, 0E, 11, 12, 1D, 20, 2D, 32, 34, 36, 38, 39, 3C, 3F, 40
+- Skip 2: 03, 08, 09, 0F, 10, 1F, 22
+- Skip 3: 04–07, 0B, 0C, 21, 28, 2A, 2F, 30, 35, 37, 3B
+- Skip 4: 14, 23 · skip 5: 2E · skip 6: 1E, 2C · skip 8: 27 · skip 14: 29
+
+This is SotSB's chain without 0x41. **Mis-skips: 15, 25, 26, 2B (variadic, skip 0), 34 (1 of 2) and 36 (1 of 2).**
+No IF in the scripts is followed by one (decoder check, §8).
+
+**LOADFILES** (OVR 0x154A, shared with LOADPIECES):
+- All three values are fetched (low bytes), and DS:47FB is set.
+- If o1 ≠ 255 / 127 and $4BE6 ≠ 0: $4BC5 = o1, the map is loaded (`tpov_0116:130d`, `GEO<d>`) and $7EC9 = 0.
+- **If o3 ≠ 255, $4BE6 = 0 and DS:72A4 ≠ 0x50: `tpov_0110:080c(0x79)`**, PoR's outdoor picture branch. `[?]` DS:72A4
+  was not read; the VM calls the host's outdoor picture and logs the condition.
+- DS:47FD is set.
+
+**LOADPIECES** (same handler):
+- DS:47FC is set.
+- o1 = 127: set 0 into slot 1 (`tpov_0116:1025(1, 0)`).
+- Else, with **$4BE7 or $4BE8 = 0**: each slot k gets o_k, and **255** empties it (cache words DS:722E + 4k =
+  0xFFFF), so 127 is loaded as a set.
+- With both flags ≠ 0: slot 1 gets o1 and slot 3 gets o3, each only when not 255 (a 255 leaves the slot as it is).
+  PoR loads block 255 there and fails (original bug, `original-bugs.md`). Curse does not.
+- After both ran with DS:4FD4 = 3, a redraw follows (display). PoR's two flags: SotSB's third flag $4BE9 does not
+  exist here.
+
+**CLOCK** (OVR 0x35E3):
+- `tpov_00b6:03fa` copies the clock cells **$4BC6–$4BCC** (seven words).
+- It adds 1 to cell unit, count times, normalising with `tpov_00b6:0317` after each step `[?]` (not read).
+- It stores the cells back and calls `tpov_00b6:001e(unit, count)` `[?]`.
+- The VM passes (amount, unit) to the host, as for SotSB.
+
+## 6. CALL and PROGRAM ids
+
+**CALL** (OVR 0x382C) compares the raw field − 0x7FFF. The raw values are:
+
+| Raw id | Effect |
+|---|---|
+| $2E10 | event byte read again (DS:722D, `tpov_0116:07a5`); when DS:47FB and a redraw flag (DS:8B7C, 8B7F, 8B81, 8B82, 8B84) are set: view redraw, flags cleared, wall ahead read again (`tpov_0116:06a2`). PoR's $2C90 in shape |
+| $8000 / $8001 | `tpov_004c:1b9a(1)` / `(0)`: PoR's $8000 / $8001 shape (PoR `tpov_002b:1a6f(1/0)`, mirror duel / solo fight) `[?]` (body not compared) |
+| $B200 | sound by $03DE: 10 → DS:25C4, anything else (8 included) → DS:25C2 (PoR's $BA03 plays nothing for other values) |
+| $C01E | one square forward (`tpov_004c:1b01`), as PoR |
+| $C018 | wall ahead read again, **only while $4BE6 = 0** (PoR: while the view mode is 1), as SotSB |
+| $6803 | next frame of the picture animation table DS:7244 / 7246 / 7247, then START 0x57F9 `[?]` |
+
+The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
+
+**PROGRAM** (OVR 0x3A07) first restores the selected character (DS:47FA, as PoR), then compares the operand's
+**low byte**:
+
+| Id | Effect |
+|---|---|
+| 0 | `tpov_00a7:0000` and `:01cc` (the training hall, as PoR's 0 `[?]`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
+| 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it. `[?]` What the caller does next was not read. VM: `EclVm.LeaveArea` |
+| 8 | end game: $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; a question and, on yes, the save (`tpov_00a1:3f5e`) `[?]` (the sequence is the host's); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
+| 9 | camp: PC saved, `tpov_003c:3094` (vector 2, the camp menu `tpov_009d:242b`, vector 3 when a rest was interrupted, redraw), PC restored, **then EXIT, always** (no guard cell like SotSB's $4C38) |
+
+Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
+
+## 7. Save, start and the area loop
+
+- **Save writer** `tpov_00a1:3f5e` (OVR 0x1F68F). Before the write, $4BFC = DS:4FC2, $4BFF = DS:4FD7 × 2 + DS:4FD8,
+  and $7F12 = the disk byte. The file then holds, in order:
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | 1 | disk byte DS:5C08 |
+| 1 | 2048 | $4B00–$4EFF |
+| 2049 | 2048 | $7C00–$7FFF |
+| 4097 | 1024 | $7A00–$7BFF |
+| 5121 | 7680 | **the script area** |
+| 12801 | 5 | position DS:7229 (x, y, facing, wall ahead, event byte) |
+| 12806 | 1 + 1 | mode bytes DS:4FD4, DS:4FD3 |
+| 12808 | 12 | wall-set slots 1–3, two words each |
+| 12820 | 1 | party count |
+| 12821 | 8 × 41 | member file names |
+
+  The total is **13,149 bytes**, the size of the shipped `SAVGAMA.DAT` (party count 6 at 12820). This is SotSB's
+  layout with the script inserted after the word areas.
+- **Loading a save**: DS:4FDB (set by Load) keeps the init from clearing $4C00–$4C1F and $7F79–$7F82. The init does
+  not clear it (PoR's does): the area loop clears it after the first vector 4 and the script switch that may follow.
+  So a NEWECL in the loaded game's vector 4, and every init in that switch, keep the cells (`EclVm.RunLoadedGame`).
+- **Area loop** `tpov_003c:3758` (OVR 0x4061):
+  - The script id is $4BF2. If it is 0 (a new game), the loop starts **script 1**, or **script 82** when DS:4FD5 is
+    set. `[?]` DS:4FD5's meaning; in that case only vector 4 runs and the whole party is removed (`3a25(1, 1)`
+    until the list is empty).
+  - It **reloads the script by id unless a save is being loaded** (DS:4FDB ≠ 0 with $4BF2 ≠ 0). A loaded game uses
+    the saved script bytes.
+  - It runs the init and vector 4. Without a NEWECL, it sets $4BF2 = the running id; with one, it runs the script
+    switch.
+  - The command loop (`tpov_0099:08df`) runs vector 1 and then vector 0 around the commands, while DS:4FE0 = 0.
+    `[?]` Its details (the key test, $7ECA, the position check after vector 0) were not followed.
+- **Script switch** `tpov_003c:3677` (OVR 0x3F80). Each pass:
+  1. The animation is reset and DS:47F9 is cleared.
+  2. The event byte is read again and $7ED5 = 0.
+  3. The current character is saved and vector 4 runs.
+  4. Without a NEWECL: $4BF2 = the running id, a redraw (by the modes DS:4FD3 / 4FD4 and DS:47FB), vector 0, then
+     vector 1 and the saved character restored, each only while no NEWECL ran.
+
+  The pass repeats while a NEWECL ran (the newest script's vector 4 comes first). At the end, DS:4FD4 = DS:4FD3.
+  The VM follows this; the redraw rule is display only `[?]`.
+- **No-wrap scripts**: the map accessors `tpov_0116:0573`, `:06a2` and `:07a5` return 0 off the map only while the
+  running script (DS:8B78) is **0 or 10**: PoR's ids, kept. No Curse block has either id, so **every Curse map
+  wraps**. `[?]` The step and "left the map" logic was not read.
+- **Disk files**: the digit DS:5C08 names `ECL`, `GEO`, `WALLDEF` (`tpov_0116:1025`), `ITEM` (TREASURE),
+  `MON<d>CHA` / `ITM` / `SPC` (all three in `tpov_00a1:329c`) and the pictures (`tpov_0110`).
+  - So monsters, their items and their effects are banked by disk, as in PoR. SotSB fixes `MON1`.
+  - A missing monster block shows an error and ends the program (`tpov_00a1:329c`, START 0x6700).
+  - `[?]` The `8X8D` name builder was not read.
+- **GEO**: all 16 maps (`GEO2–GEO6.DAX`) have PoR's 0x0400 header (`geo.py list`).
+
+## 8. Decoder check
+
+`goldbox-tools ecl-check GAMEDIR --vm ecl-cotab-1.3` and `ecl.py check GAMEDIR --vm cotab` over v1.3 (and the
+identical v1.2 files) give the same result:
+- 25 blocks and **14,183 instructions**.
+- 138,330 script bytes: 134,126 on hard paths (97.0 %), 76 only on speculative paths, 4,128 not reached (3,607 in 17
+  data runs, 516 dead code).
+- 0 hard and 0 speculative errors, 0 overlaps, 0 unhandled opcodes, 0 IF-skip hazards.
+- 2,902 inline texts, all within $20–$5F.
+
+The survey's v1.2 swap reported 96.9 % on hard paths.
+`CotabProfileTests` checks all of this, with `GOLDBOX_COTAB_DIR` set.
+
+The headless VM runs Curse's scripts (`CotabVmTests`, with `GOLDBOX_COTAB_DIR`):
+- Every vector of the 25 blocks, from the shipped `SAVGAMA.DAT` and its six 422-byte `CHRDATA` members: 125 runs, no
+  fault, no unhandled opcode, and no access to PoR's $4900–$4AFF or $6B00–$6EFF.
+- 11 of those runs reach the 5,000-step budget, in blocks 80, 81 (vectors 1, 4), 16 (3), 35 (0, 4), 64 and 66 (1, 3).
+  Blocks 16, 35 and 66 loop on the scripted host's fixed random 0: block 16 at $84E5, for example, draws RANDOM
+  again while a flag stays 255. Blocks 64, 80 and 81 were not traced in detail `[?]`.
+- A seeded exploration (16 seeds per vector, the script switch followed): 2,000 runs with the same checks, and every
+  executed instruction one the decoder found.
+
+## 9. Differences from PoR and SotSB
+
+| Feature | PoR v1.3 | Curse v1.3 | SotSB v1.30 |
+|---|---|---|---|
+| Script base, area | $9900, 7,680 | $8000, 7,680 | $8000, 7,680 |
+| Regions | $4900 / $6B00 / $9700 | $4B00 / $7C00 / $7A00 | as Curse |
+| Script init | $49E6 = 1 | $4BE6 = 1 (no mode switch) | no $4BE6 write |
+| $4BE6 write | no case | mode 3 (v = 0) or 4 | mode 4 |
+| $C04D read | facing / 2 | facing / 2 | raw while $4BE6 = 0 |
+| $4BEA read | cell | cell | facing |
+| Character view | 285-byte record | PoR's offsets, 422-byte record, + 0x15, 0x72, 0x73, 0xC9, 0xD6, 0xE4, 0x2B1 | own set, 439-byte record |
+| Disk cell write | direct | direct | (v + 1) div 2 |
+| Opcodes | 61 (00–3D w/o 1F) | 64 (+3E, 3F, 40) | 65 (+41; 3C stubbed) |
+| PROTECT 3C | glyph drawing | copy-protection check (1 operand, unread) | stub |
+| CLOCK 34 | 1 operand (residue index) | 2 operands | 2 operands |
+| IF-skip mis-skips | 0C, 15, 25, 26, 2B, 36 | 15, 25, 26, 2B, 34, 36 | as Curse |
+| RETURN, empty stack | falls through | EXIT | EXIT |
+| CALL ids | $2C90, $8000, $8001, $BA03, $C018, $C01E | $2E10, $8000, $8001, $B200, $C018, $C01E, $6803 | $2DCB, $B203, $C018, $C01E, $6803 |
+| PROGRAM ids | 0, 8, 9 (9 exits) | 0, 3, 8, 9 (3 and 9 exit) | 0, 9 (9 exits while $4C38 = 0) |
+| SURPRISE result | $6DCB | $02CB (lost) | $02CB (lost) |
+| LOADFILES outdoor branch | yes | yes (+ DS:72A4 ≠ 0x50) | no |
+| LOADPIECES flags | $49E7, $49E8 | $4BE7, $4BE8 | + $4BE9 |
+| LOADMON cap | 63 | 63 | 63 |
+| Script saved | yes (13,137) | yes (13,149) | no (5,469) |
+| No-wrap scripts | 0, 10 | 0, 10 (none exist) | 0, 80 |
+| Monster files | banked | banked (`MON1–6`) | `MON1` only |
+
+## 10. What the multi-game engine needs from this profile
+
+These are the points where the PoR host (`PorModule`, `EncounterHost`, the Client) assumes PoR and Curse differs:
+- **Record layout.** Every host routine that reads PoR's 285-byte record breaks on Curse's 422-byte one: the
+  encounter, combat, shop, camp and the party opcodes the VM hands to the host. Curse's offsets are in
+  `cotab-character-format.md`.
+- **Opcode set.** PROTECT is a copy-protection call, not a glyph draw. DUMP, FIND SPECIAL and DESTROY ITEMS exist
+  (the VM runs them). CLOCK has two operands and drives the clock cells $4BC6–$4BCC, not the PoR clock.
+- **Area loop.** It has PROGRAM 3's DS:4FE0 exit, a new game starting at script 1 (or 82), Curse's script switch
+  (vector 4 every pass, $4BF2 after vector 4), and the mode bytes DS:4FD3 / 4FD4 set by $4BE6 writes. PoR's view
+  modes 2–4 for blocks 25–27 do not exist.
+- **Saves.** The layout is 13,149 bytes (§7). The script bytes are restored as in PoR; the cells sit at the moved
+  addresses.
+- **Banks.** There are six disks; monsters and their items and effects are banked.
+- **Special cells.** They are PoR's, at the same addresses; only $4BE6's mode switch is new.
+- **Fixed cells not yet in `EclCells`.** The VM writes the edge cell $7ED5 (PoR's `EclVm.EdgeStepCell` $6DD5 is a
+  constant) and DIV's remainder $7F3F as view base + 0x2D5 and + 0x33F. There is no profile field yet for the
+  new-game start script (1, or 82 with DS:4FD5), the leave-area flag DS:4FE0, the mode bytes DS:4FD3 / 4FD4 that
+  $4BE6 writes drive, or the shape of Curse's script switch (vector 4 on every pass, $4BF2 written after vector 4
+  only). These are `EclHandlerSet.Cotab` branches in `EclVm` for now.
+
+## Open `[?]`
+
+- PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL and ADDNPC on the 422-byte record (not re-read; the VM hands
+  them to the host).
+- PROTECT's failure path (`tpov_003f:0118`).
+- The removal's `tpov_012a:0156(record 0x143)` call.
+- CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
+- PROGRAM 0's details, PROGRAM 8's end-game sequence, and what follows DS:4FE0 in the caller.
+- DS:4FD5 (the script-82 start that empties the party).
+- The clock normaliser `tpov_00b6:0317` and `:001e`.
+- DESTROY ITEMS' recalculation `tpov_00ed:0c20` (not modelled).
+- LOADFILES' DS:72A4.
+- Whether PoR's DIV also stores a remainder (PoR's VM does not; not checked in the PoR program).
+- The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
+- f's meaning.
+- The `8X8D` name builder.
+- The step and "left the map" logic.

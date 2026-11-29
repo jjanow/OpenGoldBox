@@ -304,7 +304,7 @@ changes are content only `[?]` (blocks 48 and 82 not compared in detail).
 
 ## 8. Dating the ECL changes: PoR → Curse → SotSB → PoD → DQK
 
-Curse cells are from the quick Curse v1.2 check (dispatcher Curse OVR 0x3BEF, handler counts, IF-skip Curse OVR
+Since s83 the Curse column is read from v1.3 (`cotab-ecl.md`, which also checks v1.2 against it: the same VM, identical ECL files); before that it came from the quick Curse v1.2 check (dispatcher Curse OVR 0x3BEF, handler counts, IF-skip Curse OVR
 0xA1C2, classifier Curse OVR 0x8929, RETURN Curse OVR 0x133A, save size and writer). Anything else about Curse is
 from the coab notes in `survey-pod.md` or `[?]`.
 
@@ -313,19 +313,19 @@ from the coab notes in `survey-pod.md` or `[?]`.
 | Script base, prefix, area | $9900, 0x1388, 7,680 | **$8000**, 0x1388, 7,680 | same as Curse | same | $8000, none, 12,003 |
 | Memory map | 4 word/byte areas $4900/$6B00/$9700/$9900 | **same areas moved**: $4B00, $7C00, $7A00, $8000 | same as Curse | **byte globals $0001–$0400 + character window $0401–$0800** | as PoD (translated character view) |
 | Operand width | from the region | from the region | from the region | **from the operand type** | from the type |
-| Unmapped read | stack residue | stack residue (reader Curse OVR 0x9117 sets nothing for unknown cases) | stack residue | **0** | 0 |
-| Special cells | $C04B… | `[?]` | PoR's set; $C04D raw outdoors (new), $4BEA facing, $4BE6 mode switch | moved into the globals; same ideas | as PoD |
-| Character view | $6B00 redirections, 285-byte record | `[?]` | $7C00 redirections, 439-byte record | raw 510-byte window, write whitelist | 58 translated fields |
+| Unmapped read | stack residue | stack residue (reader OVR 0x8FEE; v1.2 0x9117) | stack residue | **0** | 0 |
+| Special cells | $C04B… | PoR's set; $4BE6 mode switch (3 or 4) (`cotab-ecl.md` §3) | PoR's set; $C04D raw outdoors (new), $4BEA facing, $4BE6 mode switch | moved into the globals; same ideas | as PoD |
+| Character view | $6B00 redirections, 285-byte record | $7C00, PoR's case offsets into the 422-byte record (§4 there) | $7C00 redirections, 439-byte record | raw 510-byte window, write whitelist | 58 translated fields |
 | Disk files | 8 disks | 6 disks, ids in groups of 16 | 3 disks, groups of 16 | **one file per kind** | HLIB, no disks |
 | Opcodes | 0x00–0x3D w/o 1F (61) | **+3E, 3F, 40**; CLOCK 2 ops | **+41** (ADD EP); **3C stubbed** (65 dispatched) | +1F (journal); 0C, 1D, 21, 22, 23, 27, 29, 2C, 31, 37, 3C changed (66) | as PoD (66) |
 | IF-skip mis-skips | 0C, 15, 25, 26, 2B, 36 | 15, 25, 26, 2B, **34**, 36 (0C fixed) | as Curse | 15, 25, 26, **27**, 2B, **31**, 34, 36 | **none** |
 | RETURN on empty stack | falls through | **EXIT** | EXIT | EXIT | EXIT |
-| CALL ids | raw: $2C90, $8000, $8001, $BA03, $C018, $C01E | `[?]` | raw: $2DCB, $B203, $C018, $C01E, $6803 | **small ids 1, 2, 3** | 1, 2, 3 |
-| PROGRAM ids | 0, 8, 9 (9 exits) | `[?]` | 0, 9 (9 exits only if $4C38 = 0) | 0, 1, 2, 9 | 0–3, 9 (9 exits on a flag) |
-| LOADMON list cap | 63 | `[?]` | 63 | 48 | `[?]` |
+| CALL ids | raw: $2C90, $8000, $8001, $BA03, $C018, $C01E | raw: $2E10, $8000, $8001, $B200, $C018, $C01E, $6803 | raw: $2DCB, $B203, $C018, $C01E, $6803 | **small ids 1, 2, 3** | 1, 2, 3 |
+| PROGRAM ids | 0, 8, 9 (9 exits) | 0, 3, 8, 9 (3 and 9 exit) | 0, 9 (9 exits only if $4C38 = 0) | 0, 1, 2, 9 | 0–3, 9 (9 exits on a flag) |
+| LOADMON list cap | 63 | 63 | 63 | 48 | `[?]` |
 | Script saved with the game | yes (13,137) | yes (13,149) | **no: reload by id ($4BF2)** (5,469) | no (1,364) | no |
-| GEO prefix | 0x0400 | `[?]` | 0x0400 | 0xDDCC etc. (ignored) | 6-byte header |
-| No-wrap scripts | 0, 10 | `[?]` | 0, 80 | `[?]` | `[?]` |
+| GEO prefix | 0x0400 | 0x0400 | 0x0400 | 0xDDCC etc. (ignored) | 6-byte header |
+| No-wrap scripts | 0, 10 | 0, 10 (no such block) | 0, 80 | `[?]` | `[?]` |
 | Art | EGA | EGA | EGA | **VGA 256** | VGA |
 
 So the late-engine VM (PoD/DQK) is reached in three steps: **Curse** moved the regions and added the Curse opcodes
@@ -496,6 +496,6 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 - CALL $C018 and $6803; DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
   the record handlers of 10.4's last item; the clock routine OVR 0x2BA0D; the SotSB area loop; DS:67E9 (new-game start
   choice); $4BFC/$4BFF in the save; which accessor is wall and which event; the step / "left the map" logic.
-- Curse: special cells, CALL/PROGRAM ids, LOADMON cap, no-wrap scripts, GEO prefix (not read).
+- Curse: read in s83 (`cotab-ecl.md`, with its own open list).
 - The SotSB record layout and the Curse → SotSB character import; the item file extension; `SOUND.DAX`; the
   `MON1ITM`/`MON1SPC` name builders.

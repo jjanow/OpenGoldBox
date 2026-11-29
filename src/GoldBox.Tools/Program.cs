@@ -19,7 +19,7 @@ namespace GoldBox.Tools;
 /// ecl-run loads script SCRIPT (a block id of ECL1..8.DAX; its disk is found by id), optionally on top of a save
 /// game's VM state, runs the vector(s) headless with the scripted host and writes the JSONL trace (stdout by default).
 /// ecl-check decodes every ECL block of GAMEDIR with the VM profile PROFILE (default ecl-por-1.3; ecl-sotsb-1.3 reads a
-/// Secret of the Silver Blades folder).
+/// Secret of the Silver Blades folder, ecl-cotab-1.3 a Curse of the Azure Bonds one).
 /// </summary>
 public static class Program
 {
@@ -53,7 +53,7 @@ public static class Program
             usage:
               goldbox-tools ecl-run   GAMEDIR SCRIPT [--vector N|all] [--save SAVGAMx.DAT] [--steps N] [--follow]
                                       [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out FILE.jsonl]
-              goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3)
+              goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3, ecl-cotab-1.3)
               goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]
               goldbox-tools view-compare GAMEDIR SAVGAMx.DAT REF.bin [--map] [--dump] [--keys ULRDSK]
               goldbox-tools save-area    GAMEDIR SAVGAMx.DAT OUT.DAT SCRIPT X,Y,F [--flag0 N] [--walls A,B,C]
