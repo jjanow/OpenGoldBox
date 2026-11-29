@@ -123,6 +123,21 @@ public sealed class Fight
     public Action<EclCharacter>? AttackPosed { get; set; }
 
     /// <summary>
+    /// Display hook (no game state): the AI's attack step (0xBA22) with the attacker and its target, before the sweep
+    /// test and MakeAttack: ScrollView(its square, 2, toward the target). Only the AI's own attack scrolls so; the free
+    /// attacks of a move (0x130AD) and the handlers' extra attacks call MakeAttack without it (DOSBox-X s69: a Quick
+    /// member's free attack on a thri-kreen stepping away, the view left where it was).
+    /// </summary>
+    public Action<EclCharacter, EclCharacter>? AiAttackAimed { get; set; }
+
+    /// <summary>
+    /// Display hook (no game state): the AI's step routine 0xB3B2 has begun: it writes the move prompt (0xB396) and the
+    /// movement left ÷ 2 on row 24 first, before its key check and whether or not a step follows (DOSBox-X s69: a
+    /// panicked thri-kreen that took no step showed the prompt through its attack).
+    /// </summary>
+    public Action<EclCharacter>? AiMoveStarting { get; set; }
+
+    /// <summary>
     /// Display hook (no game state): the end of round, after each creature's end-of-round part, when 0xA806(0) finds a
     /// party member dying (<see cref="FightMenu.Bandage"/> without bandaging): START 0x1693 with the teammate-dying
     /// words (GAME.OVR 0xA05F; row 24, the pause, row 24 cleared) at 0xA11A–0xA134.

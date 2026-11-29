@@ -22,6 +22,9 @@ public sealed class StinkingCloud
     public byte[] Under { get; } = new byte[5];
     /// <summary>+0x0B + i: the cell was on the arena and passable (cost below 0xFF), so it was clouded.</summary>
     public bool[] Used { get; } = new bool[5];
+    /// <summary>Display only (no program cell): the arena byte each clouded cell had before the cloud, which the screen
+    /// shows until 0x28EFF's redraw after the cloud's message.</summary>
+    public byte[] Shown { get; } = new byte[5];
 
     /// <summary>DS:290D + i (i = 1..4): the directions of the four cells from the aimed square (centre, east,
     /// south-east, south: a 2 × 2 block).</summary>

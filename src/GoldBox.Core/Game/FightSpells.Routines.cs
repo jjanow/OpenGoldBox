@@ -176,7 +176,10 @@ public sealed partial class FightSpells
             }
             cloud.Under[i] = (byte)terrain;
             if (cloud.Used[i])
+            {
+                cloud.Shown[i] = map.Arena[x, y];
                 map.Arena[x, y] = 0x1E;
+            }
         }
         Event?.Invoke(cur, spell, EffectEvent.SpellCloudFormed);
         for (int i = 1; i <= 4; i++)

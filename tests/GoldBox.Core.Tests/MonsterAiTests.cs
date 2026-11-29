@@ -496,6 +496,24 @@ public class MonsterAiTests
         Assert.Equal(0, fight.Record(gob).InitiativeValue);
     }
 
+    /// <summary>s69: 0xB3B2 writes its move prompt first, before the key check and the movement test, so a creature with
+    /// no movement left (no step) still shows it (DOSBox-X: a panicked thri-kreen's attack under the prompt).</summary>
+    [Fact]
+    public void The_step_routine_announces_itself_before_any_step()
+    {
+        var rng = new Script(0);
+        var gob = Creature(1);
+        var a = Creature(0);
+        var (fight, map) = Setup(rng, a, gob);
+        map.Place(gob, 5, 5);
+        map.Place(a, 0, 0);
+        fight.Record(gob)[CombatRecord.Movement] = 0;
+        var seen = new List<EclCharacter>();
+        fight.AiMoveStarting = seen.Add;
+        new MonsterAi(Steps).MoveStep(fight, gob);
+        Assert.Equal([gob], seen);
+    }
+
     [Fact]
     public void Target_search_strikes_out_refused_targets()
     {

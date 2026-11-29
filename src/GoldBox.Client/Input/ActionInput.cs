@@ -72,7 +72,8 @@ public sealed class ActionInput(InputBindings bindings)
     /// left Shift (raw 0x60) gives '7' and left Alt (0x64) '1', which the menu routine returns with the digit flag
     /// (hunk 19 +0x57D0), so on every menu with a party selection they are Home / End, the previous / next member
     /// (FS-UAE s60, the 3D command line: left Shift lit the member above, from the first the last). Added to the
-    /// bindings' keys under the Amiga art. [?] Left Alt is read, not seen (FS-UAE keeps it).
+    /// bindings' keys under the Amiga art. Left Alt (FS-UAE keeps the host's, so its host Insert is mapped to it) seen
+    /// on the overland's command line (s68) and the 3D command line (s69): the next member, from the first twice.
     /// </summary>
     public static readonly IReadOnlyDictionary<GameAction, string[]> AmigaMemberKeys = new Dictionary<GameAction, string[]>
     {

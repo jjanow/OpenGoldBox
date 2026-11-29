@@ -1210,9 +1210,11 @@ public static class CampScreens
     {
         // The empty entries and every effect row start with the one-space string CS:0EBE (" " + the text, 0x18AE7–0x18B0C;
         // run under emulation s64: por_campdisplay_oracle.py, CampDisplayProgramTests), so the effects stand one column
-        // right of the names; the none text carries its own leading space. DOS only: the Amiga's Display is its own
-        // code, not run here, so it keeps the rows as they were.
-        string sp = AmigaView.On ? "" : " ";
+        // right of the names; the none text carries its own leading space. The Amiga's own Display (hunk 1 +0x42C6, its
+        // append +0x426A; run under emulation s69: por_amiga_campdisplay_oracle.py, AmigaCampDisplayProgramTests) does
+        // the same: the head and the blank entries are the character ' ', an effect row ' ' joined to its text, the none
+        // text its own string with a leading space; its spell table, names and fixed texts are DOS's bytes.
+        const string sp = " ";
         var rows = new List<string> { sp };
         var labels = new HashSet<int>();
         foreach (var m in c.Party.Members)
@@ -1237,7 +1239,10 @@ public static class CampScreens
             Spell = new SpellPageLayout("", 15, AmigaView.Case(c.Text[Msg.DisplayTitle]))
             {
                 CentredTitle = true,
-                LabelColour = 11,
+                // DOS: the list routine's label colour 11 from Display's call. The Amiga's list routine draws every label
+                // in its own pen 26 (hunk 13 +0x309C; plain rows 28, +0x30C0) whatever the caller passes (Display's 28 /
+                // 28 / 16 are the menu's pens): DOS colour 13's pen (FS-UAE s69: the names in the peach pen).
+                LabelColour = AmigaView.On ? (byte)13 : (byte)11,
                 AmigaTitlePen = AmigaView.On ? VenueScreens.WindowTitlePen : null,
             },
         });

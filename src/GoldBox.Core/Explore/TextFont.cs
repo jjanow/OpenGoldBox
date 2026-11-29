@@ -144,6 +144,38 @@ public sealed class TextFont
     }
 
     /// <summary>
+    /// Only the pass-2 pixels of <see cref="DrawString"/> (the next pen, one pixel right, set bits) at x ≥
+    /// <paramref name="fromX"/>: what a whole string leaves right of a blanked box. False without a face that knows the
+    /// colour (nothing drawn).
+    /// </summary>
+    public bool DrawPassTwoFrom(IndexedFrame f, int x, int y, string text, int colour, int fromX)
+    {
+        if (Face is not { } face)
+            return false;
+        byte pen;
+        if (colour < 16 && colour < face.Shadows.Length)
+            pen = face.Shadows[colour];
+        else if (colour is >= 16 and <= 30 && face.InterfaceBase >= 0)
+            pen = (byte)(face.InterfaceBase + colour - 15);
+        else
+            return false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (RawGlyphNumber(ch) is not null)
+                continue;
+            for (int r = 0; r < 8; r++)
+            {
+                byte bits = face.Row(ch, r);
+                for (int c = 0; c < 8; c++)
+                    if ((bits & (0x80 >> c)) != 0 && x + 8 * i + c + 1 >= fromX)
+                        Put(f, x + 8 * i + c + 1, y + r, pen);
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Draws <paramref name="text"/> once in the palette index <paramref name="pen"/>, set bits only, with the face's
     /// glyphs (an Intuition text drawn in one pass, e.g. a string gadget's); false without a face.
     /// </summary>

@@ -420,7 +420,12 @@ public static class HallScreens
                 switch (step)
                 {
                     case EndGameClearText:
-                        text.Clear();
+                        // The Amiga blanks the box's cells only (hunk 25 +0x197A): a 38-character line's pass-2 pixels
+                        // stay on the frame until the closing redraw (FS-UAE s69); DOS clears the box.
+                        if (amiga)
+                            text.ClearKeepingFrameSpill();
+                        else
+                            text.Clear();
                         break;
                     case EndGameLine l:
                         // Under the Amiga pages the program's own strings (no quotation marks; FS-UAE s68).

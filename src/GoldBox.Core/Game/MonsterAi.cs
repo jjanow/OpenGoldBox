@@ -495,6 +495,7 @@ public sealed class MonsterAi : IFightController
                 continue;
             // 0xBA22: ScrollView(its square, 2, toward the target) only (drawing; +9 is not set here: MakeAttack's 0x31232
             // at 0x14113 faces it, after the panel, read s39).
+            f.AiAttackAimed?.Invoke(c, target);
             if (SweepAttack.Try(f, c, target)) // 0xBA3C
             {
                 f.EndActions(c);
@@ -529,6 +530,7 @@ public sealed class MonsterAi : IFightController
     public void MoveStep(Fight f, EclCharacter c)
     {
         var rec = f.Record(c);
+        f.AiMoveStarting?.Invoke(c);   // 0xB3B2's first call: the prompt on row 24 (START 0x76B6, colour 10)
         if (CheckKeystroke(f, c))
             return;
         if ((rec[CombatRecord.Movement] >> 1) <= 0 || rec.InitiativeValue <= 0)

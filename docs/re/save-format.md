@@ -163,7 +163,8 @@ deleted first, so an absent file really means "none".
 ## Amiga `[?]`
 
 The Amiga port uses the same file names with different sizes: `CHRDATAn.sav` 288, `.itm` 65 per item, `.spc` 10
-per effect, `savgamA.dat` 13,141 (wish docs, via `key-facts.txt`).
+per effect, `savgamA.dat` 13,141 (wish docs, via `key-facts.txt`). The `.itm` record is decoded in item-format.md "Amiga item record" (s69: DOS's fields
+with word alignment, big-endian words).
 
 **`savgamX.dat`** (P s46, the Load hunk 16 +0xFC2–0x1286 reads it with fread in this order; FS-UAE s46 loaded
 edited copies): $4900 area 2048 bytes at 0, $6B00 area 2048 at 2048, $9700 area 1024 at 4096 (one **big-endian**

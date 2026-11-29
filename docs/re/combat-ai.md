@@ -136,7 +136,9 @@ DS:443C = 8, 443D = 0, 443E = 0; trigger 0x0E; initiative 0 → nothing. Loop wh
    enemy adjacent (enemies within 1) → ready the best weapon (0xBF8A) and the loop ends. Else in reach when the
    distance (START 0x30FB) is 1 or it may be targeted.
 6. In reach: ScrollView(its square, 2, toward the target) (0xBA22, drawing only: +9 is set later by MakeAttack's
-   0x31232 at 0x14113, after the panel; combat-menu.md "MakeAttack's drawing order"), sweep (0x1367D; made → actions end, done), else note the attack (0x13FF1)
+   0x31232 at 0x14113, after the panel; combat-menu.md "MakeAttack's drawing order"; this scroll is the AI step's own:
+   MakeAttack has none, so a move's free attack 0x130AD leaves the view where it is, DOSBox-X s69; Client
+   `Fight.AiAttackAimed`), sweep (0x1367D; made → actions end, done), else note the attack (0x13FF1)
    and MakeAttack (0x1407F) with the ammunition (START 0x3A2B; none for a throwable weapon at distance 1). Actions
    done → the loop ends; a target out of play → this pass is done (the outer loop searches again).
 
@@ -145,7 +147,8 @@ creature still able to act (the caller searches a new target).
 
 ## One step (0xB3B2) — P
 
-Status line "move left" = +6 shr 1. Key check. +6 shr 1 ≤ 0 or initiative ≤ 0 → finish. Not fleeing and class
+Status line "move left" = +6 shr 1, written first (START 0x76B6, row 24, colour 10), so it shows whether or not a step
+follows (DOSBox-X s69: a panicked thri-kreen that took no step attacked under it; Client `Fight.AiMoveStarting`). Key check. +6 shr 1 ≤ 0 or initiative ≤ 0 → finish. Not fleeing and class
 (0x2F) 5 (magic-user) → finish: magic-users never close in.
 
 Base direction: towards the target (0x14E38 on +0x0A; the far pointer is passed by value and only compared in the
@@ -241,7 +244,10 @@ Used by the AI (0xAFA4) and the Items screen's Use (`combat-menu.md` "View / Use
    0x2A2A2 get the plain spell number.
    Else an item with power 0x3D > 0 and kind 0x3E < 0x80: DS:6DBF = 1, spell = 0x3D. No spell → done = 0, return.
 2. A player in a fight (0x10F = 0): START 0x3728 (screen). Non-scrolls: spell above 0x38 → − 0x17 (item powers
-   57–67). A message naming the user and the item (drawing).
+   57–67). A message naming the user and the item (drawing; read whole s69, 0x22B58–0x22BF2): in a fight START 0x16EC
+   (user, the uses-an-item words, row 10, pause flag 0), then row 23 the item label (0x76B6) and the item's name at
+   column 5 (0x0FE2), then PauseOnly and START 0x2383; the label stays through the cast until its end clears row 23
+   (DOSBox-X s69, an AI wand). Outside a fight the name goes to (1, 22).
 3. **DS:6DBF = 1** (scrolls too: casting level 6, range per level × 6 + fixed, no memorised copy removed), then the
    cast 0x27C38(spell, ai = the current creature's 0x10F, 0, var done) at once, whatever the casting time; done =
    picked. DS:6DBF = 0.

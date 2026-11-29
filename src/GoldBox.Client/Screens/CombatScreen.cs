@@ -473,6 +473,8 @@ public sealed class CombatScreen
                 // until something else writes row 24 (DOSBox-X s29: Aim's A, then Next's N, lit during the typing).
                 if (_staleMenu is var (sm, _, seq) && ReferenceEquals(sm, h))
                     _staleMenu = (sm, Highlight.Index, seq);
+                if (ReferenceEquals(_pageLast, h))
+                    _pageChoiceEntry = Highlight.Index;
                 break;
             case PageRequest pr:
                 Highlight.Index = chosen && answer is ListAnswer { Action: var a } && a >= 0 && a < pr.Entries.Count ? a : _selected;
@@ -781,6 +783,11 @@ public sealed class CombatScreen
     private PageRequest? _pageMenu;
     private int _pageEntry;
 
+    /// <summary>The last row-24 menu drawn over a page (its own menu or a yes/no on it) and, for a yes/no, its lit
+    /// entry: the row the menu routine left, kept while a box text types after the answer (DOSBox-X s69).</summary>
+    private PlayerRequest? _pageLast;
+    private int _pageChoiceEntry;
+
     private void DrawPage(IndexedFrame f, CombatPage p, ActionInput input)
     {
         // the list routine draws its rows again without the highlight when it returns (D s33: every row green under
@@ -794,12 +801,21 @@ public sealed class CombatScreen
                 if (pr.Prompt is { Length: > 0 } prompt)
                     Chrome.MenuPrompt(f, _font, 0, MenuRow, prompt, PromptColour);
                 DrawEntries(f, pr.Entries, pr.Prompt?.Length ?? 0, _selected);
-                (_pageMenu, _pageEntry) = (pr, _selected);
+                (_pageMenu, _pageEntry, _pageLast) = (pr, _selected, pr);
                 if (input.LastDevice != InputDevice.Keyboard)
                     Text(f, 1, HintRow, Fit(PageHint(input, p.Rows.Count > 0), 38), Chrome.Grey);
                 break;
-            case DelayRequest when _view.ItemEffectText is not null && _pageMenu is { } kept && !AmigaView.On:
-                // Handler 131's text over the Items page (D s33): the menu row stays as the pick left it. The Amiga's
+            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageLast is ChoiceRequest kc
+                && !AmigaView.On:
+                // A yes/no answered on the page, then a box text typing (the scroll's lose-it Yes, then Drop's warning:
+                // DOSBox-X s69): the question stays with the answer lit.
+                if (kc.MenuPrompt is { Length: > 0 } kmp)
+                    Chrome.MenuPrompt(f, _font, 0, MenuRow, kmp, kc.MenuPromptColour ?? PromptColour);
+                DrawEntries(f, kc.Items, MenuStart(kc), _pageChoiceEntry);
+                break;
+            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageMenu is { } kept && !AmigaView.On:
+                // Handler 131's text over the Items page (D s33), or the box text a command types (Drop's warning, the
+                // scroll's: DOSBox-X s69): the menu row stays as the pick left it, the chosen entry lit. The Amiga's
                 // menu routine blanks row 24 on every way out (hunk 19 +0x5372 … +0x5702; FS-UAE s47: row 24 blank under
                 // "is stronger").
                 if (kept.Prompt is { Length: > 0 } keptPrompt)
@@ -810,6 +826,7 @@ public sealed class CombatScreen
                 if (c.MenuPrompt is { Length: > 0 } mp)
                     Chrome.MenuPrompt(f, _font, 0, MenuRow, mp, c.MenuPromptColour ?? PromptColour);
                 DrawEntries(f, c.Items, MenuStart(c), _selected);
+                (_pageLast, _pageChoiceEntry) = (c, _selected);
                 break;
             case DelayRequest when _view.PageMessage is { } msg:
                 Text(f, 0, MenuRow, Fit(msg, 40), Chrome.Green);
@@ -830,14 +847,23 @@ public sealed class CombatScreen
                 }
                 break;
             case TextRequest t:
-            {
-                // Drop's amount (input 0x24F1D; DOSBox-X s39, the camp's View): the question in green, a space, the
-                // digits typed in white, no cursor.
-                string question = Fit(t.Prompt + " ", 40);
-                Text(f, 0, MenuRow, question, Chrome.Green);
-                // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
-                Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
-            }
+                if (AmigaView.On && Chrome.AmigaGadget is { } amountGadget)
+                {
+                    // Under the Amiga every amount is the input requester (hunk 25 +0xEC6 through +0x1092; FS-UAE s69:
+                    // the fight's View → Drop asks for the electrum in it, as the camp's does), row 24 blank around it.
+                    Chrome.Clear(f, 0, MenuRow, 40);
+                    amountGadget.Requester(f, _font, AmigaView.Case(t.Prompt), _money?.Shown ?? _typed, t.MaxLength + 1);
+                }
+                else
+                {
+                    // Drop's amount (input 0x24F1D; DOSBox-X s39, the camp's View): the question in green, a space, the
+                    // digits typed in white, no cursor.
+                    string question = Fit(t.Prompt + " ", 40);
+                    Text(f, 0, MenuRow, question, Chrome.Green);
+                    // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
+                    Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
+                }
+                // The pad / mouse number buttons (the Client's) under every art.
                 if (input.LastDevice != InputDevice.Keyboard)
                 {
                     int col = 1;
@@ -992,7 +1018,8 @@ public sealed class CombatScreen
                 int x = _view.ViewX + c, y = _view.ViewY + r;
                 if (!CombatArena.InArena(x, y))
                     continue; // [?] what the program draws off the arena is not seen
-                if (_art.Ground(map.Tables.Tile(arena[x, y]), _view.Dungeon) is { } tile)
+                byte cell = _view.HeldGround is { } held && held.TryGetValue((x, y), out var h) ? h : arena[x, y];
+                if (_art.Ground(map.Tables.Tile(cell), _view.Dungeon) is { } tile)
                     CombatArt.Draw(f, tile, MapX + c * Square, MapY + r * Square, false, clip, opaque: true);
             }
         // The box stays painted until its cell or the view is redrawn (CombatView.Cursor follows the program's redraws).
@@ -1133,11 +1160,19 @@ public sealed class CombatScreen
             // colour 15 (Amiga pen 16, the string routine): out of play (0x10D = 0; Amiga 0x10F) the status word of
             // 0x10C (Amiga 0x10E, its table hunk 31 +0x323), else when helpless (START 0x1713) "(HELPLESS)". FS-UAE s46:
             // "(Helpless)" on row 9 under a one-row weapon for a sleeping cleric, grey.
-            string? status = c[FightRules.InPlay] == 0
-                ? StatusName(c[FightRules.Status]) is { } st ? AmigaView.Case(st) : null
-                : FightRules.IsHelpless(c) ? _text[CombatMsg.PanelHelpless] : null;
-            if (status is not null && cursorRow + 2 <= CombatView.PanelBottom)
-                Text(f, PanelCol, cursorRow + 2, Fit(status, 16), Chrome.White);
+            // As START 0x1583 drew it for the creature the fight shows (CombatView.ShownStatus: not redrawn when the
+            // creature changes, gone once a message blanks its row); live under the manual cursor (redrawn per square).
+            int statusRow = cursorRow + 2;
+            var snap = _runner.Pending is not CombatCursorRequest && _view.ShownStatus is { } ss && ReferenceEquals(ss.Creature, c) ? ss : default;
+            bool wiped = snap.Creature is not null && statusRow < snap.Clears.Length && _view.Panel.RowClears(statusRow) != snap.Clears[statusRow];
+            var (inPlay, statusByte, helpless) = snap.Creature is not null
+                ? (snap.InPlay, snap.Status, snap.Helpless)
+                : (c[FightRules.InPlay], c[FightRules.Status], FightRules.IsHelpless(c));
+            string? status = wiped ? null : inPlay == 0
+                ? StatusName(statusByte) is { } st ? AmigaView.Case(st) : null
+                : helpless ? _text[CombatMsg.PanelHelpless] : null;
+            if (status is not null && statusRow <= CombatView.PanelBottom)
+                Text(f, PanelCol, statusRow, Fit(status, 16), Chrome.White);
         }
         // The message area: the panel's draws as START 0x16EC / 0x77F8 made them, in their order (the names and fixed
         // lines whole, the printed text glyph by glyph: Chrome.TextRuns).

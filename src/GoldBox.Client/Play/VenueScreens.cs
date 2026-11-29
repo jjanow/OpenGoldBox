@@ -390,7 +390,7 @@ public static class VenueScreens
         w.PrintIn(TextWindow.Left, TextWindow.Top + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
         if (!pause)
             return;
-        int speed = t.Memory?.GameSpeed ?? 0;
+        int speed = t.Memory?.GameSpeed ?? 0; // a venue always has a game (ClientPlayer sets Memory)
         if (speed is > 0 and <= 9)
             t.Dialog.Ask(new DelayRequest(AmigaView.On ? AmigaView.TimedPause(speed) : TimeSpan.FromMilliseconds(225 * speed)));
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);

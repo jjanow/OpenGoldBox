@@ -326,6 +326,7 @@ public class CampScreenTests
             Treasure = [],
             Random = n => 0,
             ItemTypes = new BaseItemTable(types),
+            Memory = new EclMemory { GameSpeed = 0 }, // a camp has a game; speed 0: the messages' pauses wait nothing
         };
         var camp = Camp(t);
         CampScreens.UseItem(camp, a, wand);

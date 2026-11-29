@@ -1509,6 +1509,9 @@ public sealed class ExploreScreen : IScreen
                 Chrome.Clear(f, c, r, 1); // a glyph cell is drawn whole: over the frame its background is black
         Chrome.TextRuns(f, font, t.Runs(TextWindow.Top, TextWindow.Bottom + 1),
             (c, r, ch) => _art.Runes?.Draw(f, c, r, ch) == true); // PROTECT's glyphs in the Amiga rune font
+        // Pass-2 pixels a blanked whole string left on the frame right of the box (the Amiga end game, FS-UAE s69).
+        foreach (var run in t.FrameSpill)
+            font.DrawPassTwoFrom(f, run.Column * 8, run.Row * 8, run.Text, run.Colour, (TextWindow.Right + 1) * 8);
     }
 
     /// <summary>A key wait's line: the program's prompt for the keyboard, the button or click for pad and mouse.</summary>

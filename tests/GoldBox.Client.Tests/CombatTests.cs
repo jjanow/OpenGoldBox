@@ -202,7 +202,7 @@ public class CombatScreenUnitTests
         var q = Assert.IsType<ChoiceRequest>(asked[^1]);
         Assert.Equal(1, q.Selected);
         Assert.Equal(chooser.Text[CombatMsg.DropIt], q.MenuPrompt);
-        Assert.Empty(view.Page!.Warning);
+        Assert.Null(view.Page!.Box);
 
         // View: the program's prompt, then Items from it is black.
         answer = new ListAnswer(0, 0);
@@ -214,12 +214,45 @@ public class CombatScreenUnitTests
     }
 
     [Fact]
-    public void The_drop_warning_wraps_into_the_two_row_window()
+    public void The_fights_scroll_warning_is_the_name_then_the_warning_from_name_length_plus_two()
     {
-        var two = CombatChooser.WrapWarning("YOUR 2 POTIONS OF EXTRA HEALING WILL BE GONE FOREVER");
-        Assert.Equal(["YOUR 2 POTIONS OF EXTRA HEALING WILL", "BE GONE FOREVER"], two);
-        Assert.All(two, l => Assert.True(l.Length <= 38));
-        Assert.Equal(["YOUR 5 DARTS WILL BE GONE FOREVER"], CombatChooser.WrapWarning("YOUR 5 DARTS WILL BE GONE FOREVER"));
+        // 0x21DAA as on the camp's page (FS-UAE s69, the fight's Drop of a scroll flagged for scribing; DOSBox-X s42 from
+        // Sell): the name in its colour at (1, 21), the warning printed from column name length + 2 in colour 14.
+        object? answer = 1;
+        var view = new CombatView();
+        var chooser = new CombatChooser(_ => answer, view) { Pauses = false };
+        var c = new EclCharacter { Name = "Melcar" };
+        byte[] scroll = new byte[0x3F];
+        chooser.ChooseItem(c, [ItemsEntry.Drop, ItemsEntry.Exit], [scroll]);
+        var page = view.Page!;
+        TextWindow? shown = null;
+        answer = 1;
+        var asking = new CombatChooser(_ => { shown = page.Box; return 1; }, view) { Pauses = false };
+        Assert.False(asking.ConfirmLoseScroll(c, scroll));
+        Assert.NotNull(shown);
+        Assert.Equal(('M', CombatChooser.NameColour(c)), shown!.Cell(21, 1));
+        Assert.Equal('\0', shown.Cell(21, 7).Char);                    // the cell after the name stays blank
+        string warning = chooser.Text[CombatMsg.ScribeWarning];
+        Assert.Equal((warning[0], (byte)14), shown.Cell(21, 8));        // the warning printed from column 6 + 2
+        Assert.Equal((warning[1], (byte)14), shown.Cell(21, 9));
+        Assert.Null(page.Box);                                          // gone after the answer
+    }
+
+    [Fact]
+    public void The_drop_warning_is_printed_in_the_two_row_box()
+    {
+        // 0x223A9 prints it through START 0x77F8 in (1, 21)–(38, 22) (the camp's page does the same): the print's wrap.
+        var view = new CombatView();
+        var chooser = new CombatChooser(_ => 1, view) { Pauses = false };
+        var c = new EclCharacter { Name = "Darkstar" };
+        byte[] ring = new byte[0x3F];
+        chooser.ChooseItem(c, [ItemsEntry.Drop, ItemsEntry.Exit], [ring]);
+        TextWindow? shown = null;
+        var asking = new CombatChooser(_ => { shown = view.Page!.Box; return 1; }, view) { Pauses = false };
+        Assert.False(asking.ConfirmDrop(c, ring));
+        Assert.NotNull(shown);
+        Assert.Equal((asking.Text[CombatMsg.Your][0], (byte)14), shown!.Cell(21, 1));
+        Assert.Null(view.Page!.Box);
     }
 
     [Fact]
@@ -239,7 +272,7 @@ public class CombatScreenGameTests
 {
     private static string? Dir() => TestRig.PorDir();
 
-    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player,
+    internal sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player,
         MenuHighlight Highlight);
 
     private static Rig Start(uint seed)
@@ -259,14 +292,14 @@ public class CombatScreenGameTests
             player, highlight);
     }
 
-    private static void Press(Rig r, GameAction a)
+    internal static void Press(Rig r, GameAction a)
     {
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
         r.Input.Inject(a);
         r.Screen.Update(r.Input);
     }
 
-    private static void Key(Rig r, Keys k)
+    internal static void Key(Rig r, Keys k)
     {
         r.Input.Update(new KeyboardState(k), default, default, TimeSpan.Zero, _ => null);
         r.Screen.Update(r.Input);
@@ -281,14 +314,14 @@ public class CombatScreenGameTests
         r.Screen.Update(r.Input);
     }
 
-    private static bool AtMainMenu(Rig r) =>
+    internal static bool AtMainMenu(Rig r) =>
         r.Player.FightView.Active && r.Runner.Pending is ChoiceRequest && r.Player.FightView.Mode == CombatMode.Menu;
 
     /// <summary>
     /// Save A to the Slums door at 10,2 N, bashed until it opens (the goblin fight), through the text to the first
     /// combat menu. Random encounters on the way are fought on Quick.
     /// </summary>
-    private static Rig ToFight()
+    internal static Rig ToFight()
     {
         for (uint seed = 1; seed < 40; seed++)
         {

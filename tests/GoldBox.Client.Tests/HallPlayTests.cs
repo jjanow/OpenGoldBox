@@ -10,8 +10,10 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>
 /// The training hall (PROGRAM 0) and the end game (PROGRAM 8) through the explore screen and the action layer, on save
-/// A (skipped without GOLDBOX_POR_DIR): keyboard, mouse and pad.
+/// A (skipped without GOLDBOX_POR_DIR): keyboard, mouse and pad. In the <see cref="AmigaViewStatic"/> collection: one
+/// test sets <see cref="AmigaView.On"/>.
 /// </summary>
+[Collection(AmigaViewStatic.Name)]
 public class HallPlayTests
 {
     private static string? Dir()
@@ -208,6 +210,51 @@ public class HallPlayTests
         Assert.True(HallScreens.AmigaEndGame(r.Player, 5));
         counts.Remove(8);
         Assert.False(HallScreens.AmigaEndGame(r.Player, 5));
+    }
+
+    /// <summary>
+    /// FS-UAE s69: the Amiga end game blanks the box's cells between its blocks (hunk 25 +0x197A), so the second block's
+    /// 38-character line keeps its pass-2 pixels on the frame at x 312 through the third block, until the closing redraw.
+    /// </summary>
+    [Fact]
+    public void Amiga_end_game_keeps_a_38_character_lines_frame_pixels_until_its_end()
+    {
+        if (Dir() is null)
+            return;
+        var r = Start();
+        r.Input.SkipPauses = true;
+        var counts = new Dictionary<int, int> { [2] = 1, [7] = 1, [8] = 1 };
+        var pic = Data.Dax.DaxPicture.Create(88, 88, 0, 0, [new byte[88 * 88]]);
+        r.Player.EndArt = (_, block) => counts.TryGetValue(block, out int n)
+            ? new PorArtImage("amiga", [.. Enumerable.Repeat(pic, n)], new byte[48]) : null;
+        bool was = AmigaView.On;
+        var strings = AmigaView.Strings;
+        try
+        {
+            AmigaView.On = true;
+            string full = new('x', 38);
+            AmigaView.Strings = Enumerable.Range(0, 13).ToDictionary(
+                i => GoldBox.Data.Module.Por.PorAmigaText.EndLineKey + i, i => i is 5 or 10 ? full : "line " + i);
+            r.Runner.Start(() => r.Player.EndGameSequence());
+            var spills = new List<(int Block, int Count, int Row)>();
+            for (int guard = 0; r.Runner.Busy && guard < 20000; guard++)
+            {
+                Thread.Sleep(1);
+                if (r.Runner.Pending is DelayRequest && r.Player.Scene is { } s)
+                {
+                    var sp = r.Player.Text.FrameSpill;
+                    spills.Add((s.Layers[0].Block, sp.Count, sp.Count > 0 ? sp[0].Row : 0));
+                    Press(r, GameAction.Confirm);
+                }
+            }
+            Assert.Equal([(2, 0, 0), (7, 0, 0), (8, 1, 19)], spills);
+            Assert.Empty(r.Player.Text.FrameSpill);   // the closing redraw
+        }
+        finally
+        {
+            AmigaView.On = was;
+            AmigaView.Strings = strings;
+        }
     }
 
     /// <summary>The program's word for the hall's J, read from the player's files (never written in the tests).</summary>

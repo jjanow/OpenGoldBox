@@ -142,15 +142,50 @@ public sealed class TextWindow
     }
 
     /// <summary>Blank the box (0x7E63) and put the cursor at its top-left corner.</summary>
+    /// <summary>How many times row <paramref name="row"/> was blanked (<see cref="Clear"/>, <see cref="ClearRect"/>): a
+    /// drawing kept from before a blank can tell it was wiped.</summary>
+    public int RowClears(int row) => row >= 0 && row < _rowClears.Length ? _rowClears[row] : 0;
+    private readonly int[] _rowClears = new int[32];
+
+    private void CountClears(int top, int bottom)
+    {
+        for (int r = Math.Max(0, top); r <= Math.Min(bottom, _rowClears.Length - 1); r++)
+            _rowClears[r]++;
+    }
+
     public void Clear()
     {
+        CountClears(_top, _bottom);
         Array.Clear(_chars);
         Array.Clear(_colours);
         Array.Clear(_draws);
         Array.Clear(_whole);
         _outside.Clear();
+        _frameSpill.Clear();
         Home();
     }
+
+    /// <summary>
+    /// The Amiga end game's blanking of the box (hunk 13 +0x26E0 / +0x274A / +0x27F2: hunk 25 +0x197A over cells (1, 17)–
+    /// (38, 22), a RectFill of x 8–311 in pen 0): the cells go as with <see cref="Clear"/>, but a whole string that ended
+    /// on the box's last column keeps its pass-2 pixels one pixel right of it, on the frame at x 312 (the string routine
+    /// hunk 25 +0xC3C draws pass 2 one pixel right; nothing redraws the frame until the sequence's closing redraw hunk 13
+    /// +0x5B16). FS-UAE s69: the 38-character line of the second block left its two pixels on the frame through the
+    /// third block. <see cref="FrameSpill"/> holds those strings until the next <see cref="Clear"/>.
+    /// </summary>
+    public void ClearKeepingFrameSpill()
+    {
+        var spill = Runs(_top, _bottom).Where(r => r.Whole && r.Column + r.Text.Length - 1 == _right).ToList();
+        var kept = _frameSpill.ToList();
+        Clear();
+        _frameSpill.AddRange(kept);
+        _frameSpill.AddRange(spill);
+    }
+
+    /// <summary>Whole strings blanked by <see cref="ClearKeepingFrameSpill"/> whose pass-2 pixels right of the box stay.</summary>
+    public IReadOnlyList<TextRun> FrameSpill => _frameSpill;
+
+    private readonly List<TextRun> _frameSpill = [];
 
     /// <summary>The cursor to the box's top-left corner without blanking (EXIT: column 1, row 17).</summary>
     public void Home()
@@ -275,6 +310,7 @@ public sealed class TextWindow
     /// does not move.</summary>
     public void ClearRect(int left, int top, int right, int bottom)
     {
+        CountClears(Math.Max(top, _top), Math.Min(bottom, _bottom));
         if (_outside.Count > 0)
             foreach (var k in _outside.Keys.Where(k => k.Row >= top && k.Row <= bottom && k.Col >= left && k.Col <= right).ToList())
                 _outside.Remove(k);

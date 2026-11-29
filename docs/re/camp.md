@@ -524,7 +524,11 @@ ignored, empties first). When the book was shown, the pending list and the quest
 0x179CD, Yes ends). Then the scroll spells (type 3, Scribe) until nothing is chosen (an empty list → the message 0x18300): a
 spell already known → 0x18318; a readable item with that spell pending → 0x18334; no slot byte for its class and
 level (unchecked index) → 0x18357; else the first byte equal to the spell on **any** item (readable or not) gets bit 7. These three messages
-are on the bottom line. When shown, the pending list and the question again (0x18376).
+are on the bottom line. When shown, the pending list and the question again (0x18376). **Amiga** (hunk 1 +0x4004,
+read s69; FS-UAE s69): the same steps (lists 6 and 3 through hunk 22 +0x21F8, bytes +0x3E–0x40 of the 65-byte
+record); the camp's entry clears the flags first (0x17A45), so a flagged scroll from a save shows in the plain list;
+the scroll list, the marked spell, the pending page and the question are 0 px against the Client but row 24's pressed
+gadget (decided s39).
 
 **Preparation time 0x17831**: base hours 0; 4 when any memorised slot or readable scroll byte is pending; 6 when a
 pending spell's level is above 2; record 0x2C := base; minutes = base × 60 + 15 × (sum of pending memorised levels) +
@@ -539,7 +543,21 @@ the effect rows and the none text are plain entries, and the blank line after ea
 Run under emulation (s64, `por_campdisplay_oracle.py`, 300 parties, `CampDisplayProgramTests`): the head, the blank
 lines and every effect row are built from the one-space string CS:0EBE (an effect row is " " + its text, 0x18AE7), so
 the effects stand one column right of the names; the none text carries its own leading space. Every row and label flag
-matched the Client's list after that fix (DOS; the Client had no space before s64). Every entry but the first is added by Display's nested helper **0x18668** (read whole s51; its
+matched the Client's list after that fix (DOS; the Client had no space before s64). **Amiga** (hunk 1 +0x42C6, its
+nested append +0x426A; run under emulation s69, `por_amiga_campdisplay_oracle.py`, 300 parties,
+`AmigaCampDisplayProgramTests`): the same list. The head is GetMem(0x41), the entries GetMem(0x2E) (text copied by the
+C string copy hunk 27 +0x6F10, at most 39 characters, a value below 0x100 stored as that one character; flag +0x29,
+next +0x2A); the head and the blank entries are the character ' ', an effect row ' ' joined to its text (hunk 27
++0x6F96), the none text its own string with a leading space, the Funky text joined to the id's digits; the same ids,
+spell search 1..56 (table hunk 31 +0x30DC + 16 s, byte +10; names +0x27CB + 41 s) and the same 14 fixed texts, all
+DOS's bytes. Window (1, 1, 38, 22, 0, 15) with the title, the list routine hunk 13 +0x2B76 with pens 28 / 28 / 16 (DOS
+11 / 10 / 15 under the text pens), the window (1, 4)–(38, 22), position 0; then the free and the camp redraw (hunk 13
++0x5B16). The pens 28 / 28 / 16 are the menu's (prompt, words, capitals: the list routine passes them to the menu
+routine hunk 19 +0x4DD6); the list routine draws every label in its own pen 26 (hunk 13 +0x309C) and the other rows in
+28 (+0x30C0), so the names stand in the peach pen where DOS draws them in colour 11. FS-UAE s69 (disk A's party at camp,
+no effects): the window, title, empty and none rows 0 px against the Client after the fixes; the names in pen 26. The
+Client under the Amiga pages had dropped the spaces (no space anywhere before s69) and drawn the names in 11's pen 28;
+both fixed. Every entry but the first is added by Display's nested helper **0x18668** (read whole s51; its
 only callers are 0x1885D the name, 0x18B0C an effect row, 0x18B3D the none text, 0x18B54 the blank line): GetMem(0x2E),
 the node linked after the list's tail (Display's local at BP−0xC, which then points at it), next (+0x2A) nil, the
 first 40 bytes of the text moved to +0 (START 0xBAA5: the length byte and 39 characters; +0x28 is not written) and the

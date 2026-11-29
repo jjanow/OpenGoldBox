@@ -191,6 +191,13 @@ public static class AmigaView
     public static int? TimedPen(byte dosColour) =>
         dosColour == 14 && CallPen(GoldBox.Data.Module.Por.PorAmigaText.TimedWarnPen) is int pen ? pen : null;
 
+    /// <summary>
+    /// The Items page's box texts (DOS colour 14: Sell's scribe warning and offer, Id's texts, Drop's gone-forever
+    /// text) under the Amiga pages: the page's own pen 24 (red; <see cref="GoldBox.Data.Module.Por.PorAmigaText.ItemBoxPen"/>,
+    /// read s69, FS-UAE s69), not the yellow 18 the text pens give colour 14; else null.
+    /// </summary>
+    public static int? ItemBoxPen => CallPen(GoldBox.Data.Module.Por.PorAmigaText.ItemBoxPen) is int pen and >= 16 and <= 31 ? pen : null;
+
     /// <summary>The loot's item take prompt under the Amiga pages ("Items:", no space; read from the program at import:
     /// <see cref="GoldBox.Data.Module.Por.PorAmigaText.LootItemsPromptKey"/>), or null (DOS's "Items: ").</summary>
     public static string? LootItemsPrompt =>

@@ -401,8 +401,10 @@ public static class CharacterView
     private const int BoxLeft = 1, BoxTop = 21, BoxRight = 38, BoxBottom = 22;
     private const byte BoxColour = 14;
 
+    /// <summary>START 0x77F8 in the box in colour 14; under the Amiga pages the page's pen 24 (hunk 10, s69).</summary>
     private static void BoxText(TradeContext t, string text, bool clear = true) =>
-        t.Dialog.Text.PrintIn(BoxLeft, BoxTop, BoxRight, BoxBottom, text, clear, BoxColour);
+        t.Dialog.Text.PrintIn(BoxLeft, BoxTop, BoxRight, BoxBottom, text, clear,
+            AmigaView.ItemBoxPen is int pen ? (byte)pen : BoxColour);
 
     private static void BoxBlank(TradeContext t) => t.Dialog.Text.ClearRect(BoxLeft, BoxTop, BoxRight, BoxBottom);
 
@@ -411,7 +413,7 @@ public static class CharacterView
     /// (<see cref="AmigaView.MessagePause"/>).</summary>
     internal static void RowMessage(TradeContext t, string text)
     {
-        if (AmigaView.MessagePause(t.Memory?.GameSpeed ?? 0) is { Ticks: > 0 } pause)
+        if (AmigaView.MessagePause(t.GameSpeed) is { Ticks: > 0 } pause)
             t.Dialog.Ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 
@@ -419,7 +421,7 @@ public static class CharacterView
     /// speed · 100 ms).</summary>
     private static void PauseOnly(TradeContext t)
     {
-        if (AmigaView.MessagePause(t.Memory?.GameSpeed ?? 0) is { Ticks: > 0 } pause)
+        if (AmigaView.MessagePause(t.GameSpeed) is { Ticks: > 0 } pause)
             t.Dialog.Ask(new DelayRequest(pause));
     }
 

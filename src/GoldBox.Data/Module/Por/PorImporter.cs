@@ -48,7 +48,7 @@ public sealed class PorImportReport
 /// </summary>
 public static class PorImporter
 {
-    public const string ImporterName = "GoldBox.Importer 0.7.43"; // 0.7.43 (s68): the Amiga end-game lines
+    public const string ImporterName = "GoldBox.Importer 0.7.44"; // 0.7.44 (s69): the Amiga Items page box pen
 
     /// <summary>VM $6E12 (DS:5376): the disk LOADFILES reads GEO&lt;d&gt; from.</summary>
     private const ushort DiskCell = 0x6E12;

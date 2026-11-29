@@ -119,6 +119,39 @@ public class AmigaTextRunTests
         Assert.NotEqual(line.ToUpperInvariant(), line);
     }
 
+    /// <summary>
+    /// FS-UAE s69, the Amiga end game: blanking the box's cells (hunk 25 +0x197A over (1, 17)–(38, 22)) leaves a whole
+    /// string's pass-2 pixels right of column 38 on the frame. <see cref="TextWindow.ClearKeepingFrameSpill"/> keeps the
+    /// strings that end on the last column (not shorter ones, not printed glyphs) until <see cref="TextWindow.Clear"/>;
+    /// <see cref="TextFont.DrawPassTwoFrom"/> draws only those pixels.
+    /// </summary>
+    [Fact]
+    public void A_blanked_whole_string_on_the_last_column_keeps_its_pass_2_pixels_on_the_frame()
+    {
+        var w = new TextWindow();
+        string full = new string('C', 37) + "A";      // 38 characters: 'A' has a right pixel on row 2
+        w.Put(19, 1, full, 10);
+        w.Put(18, 1, "A", 10);                        // ends inside the box
+        w.MoveTo(1, 20);
+        w.Print(full, colour: 10);                    // printed glyph by glyph: not a whole string
+        w.ClearKeepingFrameSpill();
+        Assert.True(w.IsEmpty);
+        var spill = Assert.Single(w.FrameSpill);
+        Assert.Equal(new TextRun(1, 19, full, 10, true), spill);
+        w.Put(18, 1, full, 10);
+        w.ClearKeepingFrameSpill();                   // a second blank keeps both
+        Assert.Equal(2, w.FrameSpill.Count);
+
+        var f = new IndexedFrame(320, 200);
+        var font = Font();
+        Assert.True(font.DrawPassTwoFrom(f, 8, 19 * 8, full, 10, 312));
+        for (int x = 0; x < 320; x++)
+            for (int y = 0; y < 200; y++)
+                Assert.Equal(x == 312 && y == 19 * 8 + 2 ? (byte)121 : (byte)0, f[x, y]);   // pen 120's pass-2 pen
+        w.Clear();
+        Assert.Empty(w.FrameSpill);
+    }
+
     /// <summary>Face glyphs: 'A' a right pixel on row 2, 'B' a left pixel on row 2, 'C' nothing; DOS colour c is pen
     /// 100 + 2c (10 → 120), interface pen p is 50 + p − 16.</summary>
     private static TextFont Font()

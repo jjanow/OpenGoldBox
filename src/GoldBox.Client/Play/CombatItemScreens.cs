@@ -31,13 +31,14 @@ public sealed class CombatPage
     public bool ShowSelection { get; set; } = true;
     /// <summary>The row for the Client's pad / mouse hint and number buttons (not the program's): a row the page leaves empty.</summary>
     public int HintRow { get; init; } = 22;
-    /// <summary>Lines drawn in yellow from row 21 (the drop warning, 0x22401).</summary>
-    public List<string> Warning { get; } = [];
     /// <summary>Texts in an Amiga colour (<see cref="GoldBox.Core.Explore.TextFont.DrawAmiga"/>; the Amiga View page's
     /// hit points, <see cref="AmigaView"/>); empty otherwise.</summary>
     public List<(int Col, int Row, string Text, int AmigaColour)> AmigaTexts { get; } = [];
     /// <summary>The portrait window's head and body pictures (the Amiga View page, <see cref="AmigaView"/>), or null.</summary>
     public (int Head, int Body)? Portrait { get; init; }
+    /// <summary>The box (1, 21)–(38, 22) as a text window drew it (0x21DAA's scribe warning: the name in its colour,
+    /// the warning printed after it), drawn as its runs; null when none.</summary>
+    public TextWindow? Box { get; set; }
 }
 
 /// <summary>The Items page of 0x21F32 (a fight's Use and every View's Items: the party menu, hall, camp, shop, temple,
@@ -200,14 +201,20 @@ public sealed partial class CombatChooser
 
     /// <summary>
     /// <see cref="FightSpells.ItemUsed"/> (0x22B58–0x22BF2 in a fight): the panel message (START 0x16EC from row 10:
-    /// the user and the uses-an-item words), row 23 "Item:" in green with the item's name at column 5, then the pause.
+    /// the user and the uses-an-item words, pause flag 0), then row 23 "Item:" in green with the item's name at column 5
+    /// (0x76B6, 0x0FE2), then the pause (0x7E4E) and the message rows cleared (START 0x2383). The label stays on row 23
+    /// through the cast that follows, until the cast's end clears the row (as the spell label; DOSBox-X s69: the AI's
+    /// wand, the label drawn after the words and kept through the damage and image messages).
     /// [?] How START 0x16EC breaks the line is not read: name, then the words.
     /// </summary>
     private void ItemUsed(EclCharacter user, byte[] item)
     {
+        View.Page = null;
+        View.Mode = CombatMode.Watch;
+        PrintCreatureMessage(user, Text[CombatMsg.UsesAnItem], CombatView.MessageTop, false);
         View.StatusLine = Text[CombatMsg.ItemLabel] + ItemName(item);
-        Say(user, Text[CombatMsg.UsesAnItem]);
-        View.StatusLine = null;
+        Pause(MessageMs);
+        ClearMessageWindow();
     }
 
     /// <summary>The AI's cast begins, or a spell routine shows a direct or animated creature message.</summary>
@@ -232,7 +239,13 @@ public sealed partial class CombatChooser
         {
             View.Page = null;
             View.Mode = CombatMode.Watch;
+            // 0x28EEC: the message comes before the map's redraw (0x28EFF), so the screen still shows the ground the
+            // cloud covered while it types (DOSBox-X s69: Darkstar's cloud on Bakshi's square).
+            if (spells.Effects.Clouds.LastOrDefault() is { } cloud)
+                View.HeldGround = Enumerable.Range(1, 4).Where(i => cloud.Used[i])
+                    .ToDictionary(i => cloud.Cell(i), i => cloud.Shown[i]);
             PrintCreatureMessage(who, text, CombatView.MessageTop, false);
+            View.HeldGround = null;
             View.Scroll(spells.Aim.X, spells.Aim.Y, 255);
             Pause(MessageMs);
             ClearMessageWindow();
@@ -408,72 +421,61 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>
-    /// "Drop it?" (0x223C6–0x22419): the warning naming the item (lost for good) in yellow on row 21, the question on
-    /// row 24 (DOSBox-X: No highlighted, every list row green while it is up).
+    /// "Drop it?" (0x223C6–0x22419): the warning naming the item (lost for good) printed in the box from row 21 in colour
+    /// 14 (the Amiga page's pen 24: FS-UAE s69), the question on row 24 (DOSBox-X: No highlighted, every list row green
+    /// while it is up).
     /// </summary>
     public bool ConfirmDrop(EclCharacter c, byte[] item)
     {
         var page = View.Page;
         if (page is not null)
         {
-            page.Warning.Clear();
-            page.Warning.AddRange(WrapWarning(Text[CombatMsg.Your] + ItemName(item) + " " + Text[CombatMsg.GoneForever].Trim()));
+            // START 0x77F8 in the box (1, 21)–(38, 22), as the camp's page (CharacterView): printed, its word wrap, typed
+            // per character while DS:4A00 is set (DOSBox-X s69: the fight's Drop types it as the panel's texts do).
+            var box = new TextWindow { Typed = TypeDelay, WordTyped = WordDelay };
+            page.Box = box;
             page.ShowSelection = false;
+            box.PrintIn(1, 21, 38, 22, Text[CombatMsg.Your] + ItemName(item) + " " + Text[CombatMsg.GoneForever].Trim(), true,
+                AmigaView.ItemBoxPen is int pen ? (byte)pen : (byte)14);
         }
         bool yes = AskYesNo(Text[CombatMsg.DropIt], 1);
         if (page is not null)
         {
-            page.Warning.Clear();
+            page.Box = null;
             page.ShowSelection = true;
         }
         return yes;
     }
 
     /// <summary>
-    /// 0x21E70: the scroll was to be scribed from. [?] Where the two lines go on the fight's Items page is not seen:
-    /// as the drop warning (yellow from row 21), the question on row 24.
+    /// 0x21E70 (in 0x21DAA, the routine the camp's Items page runs too: <see cref="CharacterView"/>): the scroll was to be
+    /// scribed from: the name in its colour at (1, 21) (START 0x23B6), the warning printed in the box (1, 21)–(38, 22)
+    /// from column name length + 2 in colour 14 (the Amiga page's pen 24), the question on row 24. FS-UAE s69: the
+    /// fight's Drop of such a scroll shows it so on the Amiga (name green, the warning red after two blanks); s42 saw the
+    /// same in DOSBox-X from the shop's Sell.
     /// </summary>
     public bool ConfirmLoseScroll(EclCharacter c, byte[] scroll)
     {
         var page = View.Page;
         if (page is not null)
         {
-            page.Warning.Clear();
-            page.Warning.AddRange(WrapWarning(Name(c) + Text[CombatMsg.ScribeWarning].TrimEnd()));
+            // The name at once (START 0x23B6), the warning through START 0x77F8: typed per character while DS:4A00 is set
+            // (DOSBox-X s69, Darkstar's flagged scroll in save D's goblin fight).
+            var box = new TextWindow { Typed = TypeDelay, WordTyped = WordDelay };
+            page.Box = box;
             page.ShowSelection = false;
+            string name = Name(c);
+            box.Put(21, 1, name, NameColour(c));
+            box.MoveTo(1 + name.Length + 1, 21);
+            box.PrintIn(1, 21, 38, 22, Text[CombatMsg.ScribeWarning], false, AmigaView.ItemBoxPen is int pen ? (byte)pen : (byte)14);
         }
         bool yes = AskYesNo(Text[CombatMsg.OkayToLose], 1);
         if (page is not null)
         {
-            page.Warning.Clear();
+            page.Box = null;
             page.ShowSelection = true;
         }
         return yes;
-    }
-
-    /// <summary>
-    /// The warning window (1,21)–(38,22) of 0x709:0x768: the text in up to two lines of 38 columns. [?] The routine's
-    /// break rule is not read: at the last space that fits.
-    /// </summary>
-    public static List<string> WrapWarning(string text)
-    {
-        const int width = 38;
-        var lines = new List<string>();
-        string rest = text.Trim();
-        while (rest.Length > 0 && lines.Count < 2)
-        {
-            if (rest.Length <= width || lines.Count == 1)
-            {
-                lines.Add(rest.Length <= width ? rest : rest[..width]);
-                break;
-            }
-            int cut = rest.LastIndexOf(' ', width);
-            if (cut <= 0)
-                cut = width;
-            lines.Add(rest[..cut].TrimEnd());
-            rest = rest[cut..].TrimStart();
-        }
-        return lines;
     }
 
     /// <summary>The yes/no menu (0x2D979 words) on row 24 with <paramref name="prompt"/>, the screen staying as it is.</summary>
@@ -531,14 +533,16 @@ public sealed partial class CombatChooser
     public (int Kind, ushort Amount)? ChooseCoins(EclCharacter c, IReadOnlyList<int> kinds)
     {
         var r = Resources();
-        var page = ViewPage(c);
+        // The coin pick draws only its list over the page on screen: the View page as View last drew it (its other
+        // texts keep their values; DOSBox-X s69: the encumbrance stays as it was after a drop, back on the coin list).
+        var page = _lastView is { } lv && ReferenceEquals(lv.C, c) ? lv.Page : ViewPage(c);
         var order = CombatSheet.MoneyKinds(c).Where(kinds.Contains).ToList();
         int width = order.Count == 0 ? 0 : order.Max(k => CombatSheet.CoinName(r, k).Length);
-        var moneyRows = CombatSheet.MoneyKinds(c).Count;
         var coinPage = new CombatPage
         {
             FrameRows = [0, 23],
             HintRow = 19,
+            Portrait = page.Portrait,
             // Each row: the name right-aligned to end at column 19, a space, the amount from column 21.
             Rows = [.. order.Select(k => CombatSheet.CoinName(r, k).PadLeft(width) + " " +
                                          FightItemScreens.Coins(c, k).ToString(CultureInfo.InvariantCulture))],
@@ -546,9 +550,12 @@ public sealed partial class CombatChooser
             FirstRow = CombatSheet.MoneyFirstRow,
             LastRow = Math.Max(CombatSheet.MoneyFirstRow, CombatSheet.MoneyFirstRow + order.Count - 1),
         };
-        // The sheet without its money lines (the list draws them).
-        coinPage.Texts.AddRange(page.Texts.Where(t => !(t.Row >= CombatSheet.MoneyFirstRow &&
-                                                        t.Row < CombatSheet.MoneyFirstRow + moneyRows && t.Col >= 12)));
+        // The sheet without its money lines (the list draws them). Under the Amiga pages the page's own additions stay
+        // (FS-UAE s69: the portrait window and the hit points' pen under the coin pick and the amount requester).
+        // (The kept page may show a coin kind the drop just emptied: the whole money box 0x21547 clears goes.)
+        bool MoneyLine(int col, int row) => InMoneyBox(col, row);
+        coinPage.Texts.AddRange(page.Texts.Where(t => !MoneyLine(t.Col, t.Row)));
+        coinPage.AmigaTexts.AddRange(page.AmigaTexts.Where(t => !MoneyLine(t.Col, t.Row)));
         View.Page = coinPage;
         View.Mode = CombatMode.Page;
         var a = Ask(new PageRequest([Text[CombatMsg.ViewExit].Trim()], Text[CombatMsg.SelectCoin].Trim() + " ", 0) { PickRows = true }) as ListAnswer;

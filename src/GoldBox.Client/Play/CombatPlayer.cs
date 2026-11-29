@@ -84,7 +84,21 @@ public sealed class CombatView
     {
         Shown = c;
         ShownLines = (c, CombatChooser.NameColour(c), c[FightRules.Hp]);
+        ShownStatus = (c, c[FightRules.InPlay], c[FightRules.Status], FightRules.IsHelpless(c),
+            [.. Enumerable.Range(0, PanelBottom + 1).Select(Panel.RowClears)]);
     }
+
+    /// <summary>
+    /// The panel's status line (START 0x16A0–0x170D: the out-of-play word or the helpless word, two rows under the
+    /// weapon) as START 0x1583 drew it for <see cref="Shown"/>, with the panel rows' blank counts then: the program draws
+    /// it once, so it neither appears when the creature turns helpless later nor survives a message's blank of its row
+    /// (DOSBox-X s69: Bakshi under Darkstar's cloud, shown by the aim; the Client drew the helpless word live, under
+    /// the nausea message's name).
+    /// </summary>
+    public (EclCharacter Creature, byte InPlay, byte Status, bool Helpless, int[] Clears)? ShownStatus { get; set; }
+
+    /// <summary>Arena cells the screen still shows as they were (the program has not redrawn them yet): square → terrain.</summary>
+    public Dictionary<(int X, int Y), byte>? HeldGround { get; set; }
 
     /// <summary>While the status panel's weapon name types: the cells shown so far (null = all).</summary>
     public int? WeaponTyped { get; set; }
@@ -174,6 +188,7 @@ public sealed class CombatView
         int tx = x + CombatTables.DirDx[dir], ty = y + CombatTables.DirDy[dir];
         if (Rebuild(tx, ty, delta))
         {
+            HeldGround = null; // the rebuilt view is drawn from the arena
             Cursor = null;
             Attacking.Clear();
         }
@@ -257,6 +272,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
         fight.AttackStarting = AttackStarting;
+        fight.AiAttackAimed = AiAttackAimed;
+        fight.AiMoveStarting = Stepping;
         fight.DefenderTurned = DefenderTurned;
         fight.AttackPanel = AttackPanel;
         fight.AttackPosed = AttackPosed;
@@ -348,6 +365,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.TurnStarted = null;
         fight.TurnEnded = null;
         fight.AttackStarting = null;
+        fight.AiAttackAimed = null;
+        fight.AiMoveStarting = null;
         fight.DefenderTurned = null;
         fight.AttackPanel = null;
         fight.AttackPosed = null;
@@ -425,8 +444,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     private void ShowPanel(EclCharacter c, bool type = true)
     {
-        View.ShowLines(c);
         View.Panel.Clear();
+        View.ShowLines(c);
         View.WeaponTyped = null;
         // The weapon's name goes through 0x77F8, so it types while DS:4A00 is set (Delay(DS:49E2 × 10) after each
         // character, spaces too); the name, HP and AC lines are fixed-cell strings and show at once. DOSBox-X s29: the
@@ -520,6 +539,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     internal void TurnStarted(EclCharacter c)
     {
+        View.HeldGround = null; // the turn's start draws the view from the arena (0x99FD)
         Remember();
         View.Page = null;
         _announced = null; // a cast-now spell the list announced but never cast (no target) is forgotten
@@ -552,8 +572,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>
-    /// Before a step: an AI creature's move prompt (AiMoveStep prints 0xB396 and its movement left ÷ 2 on row 24 before
-    /// it steps; the line stays until the screen's row 24 is written again).
+    /// An AI creature's move prompt: 0xB3B2 prints 0xB396 and its movement left ÷ 2 on row 24 as it begins, step or
+    /// not (<see cref="Fight.AiMoveStarting"/>), and again before each step taken; the line stays until the screen's row
+    /// 24 is written again.
     /// </summary>
     private void Stepping(EclCharacter c)
     {
@@ -652,8 +673,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     // ---- Attacks (0x1407F, 0x12AF4) -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// MakeAttack's entry (0x1407F). An AI creature's attack has just scrolled toward the target (0xBA22: ScrollView(its
-    /// square, 2, direction to the target); a cell redraw there, the cursor box goes). The facings are not changed yet.
+    /// MakeAttack's entry (0x1407F). The facings are not changed yet. The view does not move here: only the AI's own
+    /// attack step scrolled it before (<see cref="AiAttackAimed"/>); a move's free attack (0x130AD) comes with the view
+    /// where it was (DOSBox-X s69).
     /// </summary>
     internal void AttackStarting(EclCharacter attacker, EclCharacter defender)
     {
@@ -661,7 +683,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Page = null;
         View.Mode = CombatMode.Watch;
         View.StatusLine = null;
-        if (attacker[CombatRules.AutoCombat] != 0 && Square(attacker) is { } a && View.Fight?.Map is CombatMap map)
+    }
+
+    /// <summary>
+    /// The AI's attack step (0xBA22): ScrollView(its square, 2, direction to the target); a cell redraw there, the cursor
+    /// box goes. Before the sweep test and MakeAttack.
+    /// </summary>
+    internal void AiAttackAimed(EclCharacter attacker, EclCharacter defender)
+    {
+        if (Square(attacker) is { } a && View.Fight?.Map is CombatMap map)
             View.Scroll(a.X, a.Y, 2, map.DirectionToward(attacker, defender));
     }
 
@@ -1032,6 +1062,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 ShowPanel(c); // handler 30, 0xF761: START 0x1583 for the current creature
                 break;
             case EffectEvent.AirClears:
+                // 0xF9A4's message comes before the cells change, and nothing redraws the map until the next turn's
+                // start draws the view (DOSBox-X s69: the cloud stayed on screen through this message and the round's
+                // teammate-dying line, then the next turn showed the cells cleared, a body on one).
+                // (The event does not say which of the caster's clouds goes: all their cells are held; the others stay
+                // clouded anyway.)
+                if (View.Fight?.Map is CombatMap cmap && View.Fight.Spells is FightSpells cloudSpells)
+                    foreach (var gone in cloudSpells.Effects.Clouds.Where(k => ReferenceEquals(k.Caster, c)))
+                        for (int i = 1; i <= 4; i++)
+                            if (gone.Used[i] && CombatArena.InArena(gone.Cell(i).X, gone.Cell(i).Y))
+                                (View.HeldGround ??= []).TryAdd(gone.Cell(i), cmap.Arena[gone.Cell(i).X, gone.Cell(i).Y]);
                 PageSay(t[CombatMsg.HandlerAirClears]);
                 break;
             case EffectEvent.NeedsGiantStrength:
@@ -1415,11 +1455,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Mode = CombatMode.Manual;
         View.Page = null;
         View.Current = menu.Creature;
+        View.Panel.Clear();
         if (view.Creature is { } shown)
             View.ShowLines(shown);
         else
             View.Shown = null;
-        View.Panel.Clear();
         // 0x1566C: ScrollView(cursor square, 3, its direction) with the cursor flag on and size 1; Core has already
         // moved the square, so the band test runs on it.
         View.Scroll(view.X, view.Y, 3, CombatTables.Center, 1);

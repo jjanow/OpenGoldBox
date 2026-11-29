@@ -261,6 +261,14 @@ public static class PorAmigaText
     public const string TimedWarnPen = "timedWarn";
 
     /// <summary>
+    /// The Items page's box texts at (1, 21)–(38, 22) (read s69): DOS draws them in colour 14 (yellow, START 0x77F8),
+    /// the Amiga's page (hunk 10) passes its box print (hunk 25 +0x10EC) pen <b>24</b> (red) at every site: Sell's
+    /// scribe warning (+0x5602, FS-UAE s69), Drop's gone-forever text (+0x5A6C), Sell's offer (+0x620C) and Id's three
+    /// texts (+0x638E, +0x6436, +0x647E). Read at the scribe warning; the six sites must agree.
+    /// </summary>
+    public const string ItemBoxPen = "itemBox";
+
+    /// <summary>
     /// The loot's item take prompt (hunk 19 +0x862: the list routine, hunk 13 +0x2B76, with the prompt hunk 20 +0xE6 and
     /// the word "Take"): "Items:" with no space, where Buy (hunk 22 +0x5454, hunk 23 +0x576) and DOS (0x6085 for both)
     /// pass "Items: ". The menu routine starts the words at the prompt's length (hunk 19 +0x4EC8, +0x4F78), so the
@@ -669,6 +677,11 @@ public static class PorAmigaText
             // Both DAMAGE key waits pass the same pen; every pen is a register (the prompt's may be one of the low 16).
             if (Word(4, 0x236C) != pens[KeyDamagePen] || pens.Values.Any(p => p is < 0 or > 30))
                 return null;
+            // The Items page's six box texts (s69): each a `pea.l #pen.w` (0x4878) with one pen; left out otherwise.
+            int[] itemBox = [0x5602, 0x5A6C, 0x620C, 0x638E, 0x6436, 0x647E];
+            if (itemBox.All(at => In(10, at, 4) && Word(10, at) == 0x4878 && Word(10, at + 2) == Word(10, 0x5604))
+                && Word(10, 0x5604) is >= 16 and <= 30)
+                pens[ItemBoxPen] = Word(10, 0x5604);
             var strings = new Dictionary<string, string>();
             if (CString(Pointer(25, 0x1202), 80) is not { Length: > 0 } page)
                 return null;

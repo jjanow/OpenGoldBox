@@ -152,7 +152,7 @@ public sealed class TradeContext
     public Action<EclCharacter, byte[], bool>? ItemHandler => ItemEffects is { } make ? (c, item, removed) =>
     {
         var fx = make();
-        var shown = new OutsideEffectMessages(Dialog.Text, Dialog.Ask, () => Memory?.GameSpeed ?? 0, CombatTexts, () => false,
+        var shown = new OutsideEffectMessages(Dialog.Text, Dialog.Ask, () => GameSpeed, CombatTexts, () => false,
             null, () => FrameOverItemsPage(true), HoldRosterName, RosterDrawn);
         fx.Event += (who, e) => shown.Show(who, e, fx);
         try
@@ -229,6 +229,13 @@ public sealed class TradeContext
 
     /// <summary>The game's memory (VM $49E5 for the Items menu's Use), when there is a game.</summary>
     public EclMemory? Memory { get; init; }
+
+    /// <summary>
+    /// The game speed DS:49E2 for the pauses: the game's, or with no game yet (the pre-game party menu) the start-up's 1
+    /// (0xE600 sets it, start-menu.md). DOSBox-X s69: Halve's refusal on the pre-game party menu's Items page stays
+    /// up 0.22 s; the Client had taken the missing game as speed 0 and shown nothing.
+    /// </summary>
+    public byte GameSpeed => Memory?.GameSpeed ?? 1;
 
     public EclCharacter? Current => Party.Current;
 

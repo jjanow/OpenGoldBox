@@ -151,7 +151,9 @@ or **0x3B, 0xAE and 0xE6 whatever the menu**; anything else is ignored. So:
   check), the Amiga's ';' / F8 and F6 still working; Alt-X stays off (`ActionInput.AmigaAltKeys`).
 - Left Shift alone gives '7' and left Alt '1' (keypad digits, which the menu routine returns with the digit flag):
   on the 3D command line left Shift lit the previous member, wrapping from the first to the last (FS-UAE s60), as
-  Home; left Alt is End, read (FS-UAE keeps left Alt, not seen `[?]`). The Client adds both to Previous / Next member
+  Home; left Alt is End: seen with the host's Insert mapped to the Amiga's left Alt (`keyboard_key_insert =
+  action_key_alt_left`), the next member on the overland's command line (s68) and on the 3D command line (s69, disk A's
+  save A: Sarwan, Stonebeard, Goldleaf, then left Shift back to Stonebeard; the Client the same). The Client adds both to Previous / Next member
   under the Amiga art (`ActionInput.AmigaMemberKeys`). The cursor keys give the keypad's digits.
 
 FS-UAE (s47, disk A's party in a fight from a test save: vector 0 = CLRMON, LOADMON 2, 8, 2, COMBAT on block 26's
@@ -1037,6 +1039,14 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
 
 ### View / Use screens in a fight (Client, s15) — D measured, P partly
 
+s69 (DOSBox-X, lane M's `money-fight` save): the Items page's box texts (0x21DAA's scribe warning, 0x223A9's
+gone-forever text) go through START 0x77F8 and so **type** while DS:4A00 is set, as the panel's texts; meanwhile row 24
+keeps the menu routine's last row with the chosen word lit (the Items menu's Drop, then the yes/no with Yes lit).
+The coin pick after a Drop draws only its list over the screen: the View page's other texts keep the values they had
+(the encumbrance from before the drop). The panel's status line (START 0x16A0–0x170D, the out-of-play or helpless
+word two rows under the weapon) is drawn once with the panel (START 0x1583): it does not appear when the creature turns
+helpless later, and a message's blank of its row removes it (DOSBox-X s69, Bakshi in a stinking cloud).
+
 DOSBox-X, save K (Darkstar, Thrender), `Play/CombatItemScreens.cs` (`CombatChooser` as `IItemScreenChooser`):
 
 - **Items** (0x21F32): braid on rows 0, 2 and 23 and columns 0 and 39 (yellow corners); row 1 the name + "'S" in the
@@ -1045,8 +1055,11 @@ DOSBox-X, save K (Darkstar, Thrender), `Play/CombatItemScreens.cs` (`CombatChoos
   others green; menu row 24 with no prompt: Ready, Use (when allowed), Drop, Halve, Join, Exit, first entry
   highlighted each time, the row kept. Opened by the menu's Use it stays on the combat palette (grey); opened from
   View it is black. The keypad's Home / End move the list (the arrow keys do not).
-- **Drop**: a warning naming the item (it will be lost for good) in yellow on row 21 (0x22401, window rows 21–22), every row green,
-  then a drop question with Yes / No and No highlighted. Must be readied etc.: the message routine 0x1693 (row 24).
+- **Drop**: a warning naming the item (it will be lost for good) printed through START 0x77F8 in the box (1, 21)–(38, 22)
+  in colour 14 (0x22401; the Amiga page's pen 24, s69), every row green, then a drop question with Yes / No and No
+  highlighted. Must be readied etc.: the message routine 0x1693 (row 24). A scroll with a spell flagged for scribing
+  first gets 0x21DAA's warning: the name in its colour at (1, 21), the warning printed from column name length + 2
+  (FS-UAE s69 in a fight; camp.md "Sell and Id over the Items page" for DOS).
 - **View page** (0x21084, read s18; **D** pixel for pixel on all six members of save K, rows 1–22): braid rows 0 and
   23; row 1 the name (START 0x1816: in play 0 light red, hostile yellow, else cyan; an NPC (0x84 > 0x7F) gets the NPC
   tag in green at column name length + 3); row 3 gender (DS:0FEC + 7·0x9E), race (DS:0F03 + 10·0x2E) and the age word

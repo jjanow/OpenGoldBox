@@ -29,6 +29,10 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
     money-temple CLRMON, TREASURE 20 copper, silver, electrum and gold and 250 platinum, COMBAT (a loot to Take every
                  coin kind from), then SAVE 1 -> $6DE2, COMBAT: a temple (250 platinum pay a 1000-gold cure; s68)
+    money-fight  money-temple's loot, then CLRMON, LOADMON 2 x8, COMBAT: save D's goblin guards with every coin kind
+                 in hand (the fight's View -> Drop amount question; s69)
+    money-shop-fight  the same loot, then a shop (slot F's), then $6E6C := 0 and money-fight's fight: one load for
+                 the shop's Sell and the fight's Drop (s69)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
@@ -36,6 +40,15 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  disk 6, 27 on disk 8), a one-word HMENU, APPROACH, HMENU, APPROACH, HMENU: SPRIT<D> block S at
                  distance 2, 1, then the close-up. S is 10, 67, 74 or 119 on disk 6, 113 or 116 on disk 8;
                  sprite-6-4 is a three-frame control (its far frame at distance 2)
+
+Options (after the slots; each names a slot written above and member N, 1-6, of save A's party):
+
+    --scroll SLOT:N=SPELLS   member N carries one more item: a magic-user scroll (type 61, identified) with the spell
+                             ids SPELLS (1-3, comma-separated; a trailing * flags that spell for scribing, bit 7),
+                             e.g. --scroll F:5=15*. The slot's members get files of their own (CHRDAT<SLOT><n>.*,
+                             copies of save A's; not for slot D, whose members are
+                             its own) so save A is untouched; the record's name stays empty (composed)
+    --name SLOT:N=NAME       member N's name (upper case, at most 15 letters), e.g. to match an Amiga party's name
 
 The texts written by I are this tool's own. Nothing from the game is stored in this file.
 The folder can stay GOLDBOX_POR_DIR afterwards: the tests that count the release's files read a copy without these.
@@ -82,6 +95,11 @@ NAMED = {
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
     'money-temple': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, SAVE]) + imm(1)
     + b'\x01\xe2\x6d' + bytes([COMBAT]),
+    'money-fight': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, CLRMON, LOADMON])
+    + imm(2, 8, 2) + bytes([COMBAT]),
+    'money-shop-fight': bytes([CLRMON, TREASURE]) + imm(20, 20, 20, 20, 250, 0, 0, 255) + bytes([COMBAT, TREASURE])
+    + imm(0, 0, 0, 0, 0, 0, 0, 255) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e' + bytes([COMBAT, SAVE]) + imm(0)
+    + b'\x01\x6c\x6e' + bytes([CLRMON, LOADMON]) + imm(2, 8, 2) + bytes([COMBAT]),
 }
 VECTOR = {'camp-wipe': 2}  # the vector that runs the test code (0 unless named here)
 SETUPMON, APPROACH = 0x0C, 0x0D
@@ -95,7 +113,86 @@ for _d, _blocks in ((6, (4, 10, 67, 74, 119)), (8, (113, 116))):
                                            + WAIT + bytes([APPROACH]) + WAIT)
 
 
+def scroll_spells(spec):
+    """'15*,9' -> [0x8F, 9, 0]: spell ids, * = flagged for scribing (bit 7)."""
+    ids = [int(x.rstrip('*')) | (0x80 if x.endswith('*') else 0) for x in spec.split(',')]
+    if not 1 <= len(ids) <= 3 or any(not 1 <= (i & 0x7F) <= 56 for i in ids):
+        sys.exit('SPELLS: one to three spell ids 1-56: ' + spec)
+    return ids + [0] * (3 - len(ids))
+
+
+SCROLL = dict(type=61, weight=10, value=300)  # words 209 (the scroll) and 209 + n (its n spells), as ITEM2.DAX's
+
+
+def scroll_record(spec, amiga=False):
+    """A magic-user scroll: the 63-byte DOS record (docs/re/item-format.md), or the 65-byte Amiga one (big-endian
+    words at 0x38 / 0x3C, props at 0x3E)."""
+    props = scroll_spells(spec)
+    n = sum(1 for p in props if p)
+    r = bytearray(65 if amiga else 63)
+    r[0x2E] = SCROLL['type']
+    r[0x2F:0x32] = bytes([0, 209 + n, 209])
+    if amiga:
+        struct.pack_into('>H', r, 0x38, SCROLL['weight'])
+        struct.pack_into('>H', r, 0x3C, SCROLL['value'])
+        r[0x3E:0x41] = bytes(props)
+    else:
+        struct.pack_into('<H', r, 0x37, SCROLL['weight'])
+        struct.pack_into('<H', r, 0x3A, SCROLL['value'])
+        r[0x3C:0x3F] = bytes(props)
+    return bytes(r)
+
+
+def own_members(game, slot):
+    """Gives slot SLOT's save its own copies of save A's members (CHRDAT<SLOT><n>.*) and points its stems at them."""
+    for i in range(1, 7):
+        for ext in ('SAV', 'ITM', 'SPC'):
+            src = game / ('CHRDATA%d.%s' % (i, ext))
+            if src.exists():
+                shutil.copyfile(src, game / ('CHRDAT%s%d.%s' % (slot, i, ext)))
+    f = game / ('SAVGAM%s.DAT' % slot)
+    d = bytearray(f.read_bytes())
+    for i in range(6):
+        stem = ('CHRDAT%s%d' % (slot, i + 1)).encode()
+        o = STEMS + 41 * i
+        d[o:o + 41] = bytes([len(stem)]) + stem + bytes(40 - len(stem))
+    f.write_bytes(d)
+
+
+def member_edits(game, edits):
+    """edits: [(option, slot, member, value)] for --scroll / --name."""
+    for slot in sorted({e[1] for e in edits}):
+        own_members(game, slot)
+    for opt, slot, n, value in edits:
+        sav = game / ('CHRDAT%s%d.SAV' % (slot, n))
+        rec = bytearray(sav.read_bytes())
+        if opt == '--scroll':
+            itm = game / ('CHRDAT%s%d.ITM' % (slot, n))
+            itm.write_bytes((itm.read_bytes() if itm.exists() else b'') + scroll_record(value))
+            rec[0xC7] += 1  # item_count
+        else:
+            name = value.upper().encode()
+            if not 1 <= len(name) <= 15:
+                sys.exit('NAME: 1-15 letters')
+            rec[0:16] = bytes([len(name)]) + name + bytes(15 - len(name))
+        sav.write_bytes(rec)
+        print(opt, 'slot', slot, 'member', n, value)
+
+
 def main(argv):
+    edits, rest = [], []
+    a = list(argv[2:])
+    while a:
+        x = a.pop(0)
+        if x in ('--scroll', '--name') and a:
+            slot, val = a.pop(0).split(':', 1)
+            n, v = val.split('=', 1)
+            if len(slot) != 1 or slot not in 'BCEFGHI' or not 1 <= int(n) <= 6:
+                sys.exit(x + ' SLOT:N=...: slot B, C, E-I, member 1-6')
+            edits.append((x, slot, int(n), v))
+        else:
+            rest.append(x)
+    argv = argv[:2] + rest
     named = [a.split('=', 1) for a in argv[2:]]
     if len(argv) < 2 or any(len(n) != 2 or len(n[0]) != 1 or n[0] not in 'BCDEFGHI' or n[1] not in NAMED
                             for n in named):
@@ -153,6 +250,7 @@ def main(argv):
         place = int(name.split('-')[1]) if name.startswith('sprite-') else None
         save(slot, NAMED[name], vector=VECTOR.get(name, 0), place=place)
         print(name, 'in slot', slot)
+    member_edits(game, edits)
     print('saves B-I written to', game)
     return 0
 

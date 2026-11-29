@@ -184,6 +184,8 @@ No original bug was found; `original-bugs.md` unchanged.
    texts. Keep DOS's bytes in their stored case (as now), or draw them in the case style of the Amiga's other fight
    texts?
 
+Both settled by the user in s69: (1) kept lined up with the game screen; (2) DOS's stored case kept (as now).
+
 ## What remains
 
 - The scribe warning under the Amiga pages: needs a scroll whose spell is flagged for scribing in an Amiga character's

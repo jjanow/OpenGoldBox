@@ -98,6 +98,35 @@ record breaks Lee's grouping: the long sword with props (0, 22, 0) (Lee's Flame 
 `3D` > 0, so by the code it is a usable item that casts spell 22 with no charge cost, and never confers an
 effect. Whether the Use menu (OVR 0x2D669) offers it is not read `[?]`.
 
+## Amiga item record (65 bytes; Amiga v1.0, s69)
+
+The Amiga `program` keeps DOS's fields in DOS's order, with the compiler's alignment: the two words move to even
+offsets (a pad byte before each) and are **big-endian**, so everything from the weight on sits one or two bytes later.
+Same layout in the `.itm` file and in memory (the list hangs off the character record +0xCA).
+
+| DOS | Amiga | Size | Field | Evidence |
+|---|---|---|---|---|
+| 00 | 00 | 41 | `name`: the composed name's cache as a **C string** (NUL-ended, the bytes after the NUL are left-overs of longer names) | save files; never read back for logic `[?]` (the Amiga naming routine not read) |
+| 29 | 29 | 1 | `byte29` | 0 in every record |
+| 2A | 2A | 4 | `next` (pointer; stale on disk) | loader hunk 16 +0x93C / +0x974 clears it, writer +0x740 follows it |
+| 2E–36 | 2E–36 | 9 | `type`, `word3`, `word2`, `word1`, `plus`, `save_bonus`, `equipped`, `hidden`, `cursed` | save files (types and word ids equal DOS's for the same items); Sell's readied test `tst.b $34` (hunk 10 +0x558A); hidden written 4 / 6, cursed cleared by the generator |
+| — | 37 | 1 | pad | 0 in every record `[?]` |
+| 37 | 38 | 2 | `weight`, big-endian | generator `move.w #imm, $38` (hunk 19 +0x4176 …); save files (equal DOS's weights) |
+| 39 | 3A | 1 | `count` | `subq.b #1, $3A` / `cmpi.b #2, $3A`; a 60-dart stack holds 60 |
+| — | 3B | 1 | pad | 0 in every record `[?]` |
+| 3A | 3C | 2 | `value`, big-endian | `clr.w $3C` / `move.w $3C`; save files (equal DOS's values) |
+| 3C–3E | 3E–40 | 3 | `props` (scroll spells, bit 7 = flagged for scribing; charges / power / handler) | Sell's scribe test `cmpi.b #$7F` on +0x3E, +0x3F, +0x40 (hunk 10 +0x55B2, DOS START 0x23B6); the spell code writes +0x3F := 23, +0x40 := 137 (hunk 7 +0x0942, DOS OVR 0xF515); charges `subq.b #1, $3E` (hunk 10 +0x613C) |
+
+- **Load** (hunk 16 +0x8DC–0x9A0): when `<stem>.itm` opens, records of 0x41 bytes are allocated and read until the
+  end of the file (the FILE's EOF bit), each `next` cleared: the record count in the character (+0xC9 on the Amiga,
+  DOS 0xC7; equal to the file's record count in disk A's six characters) does not limit the read. **Save** (hunk 16
+  +0x6DE–0x748): every record of the +0xCA list is written with fwrite(record, 1, 0x41).
+- The character record's own pointers sit the same way: effect list +0x80 (DOS 0x7F), items +0xCA (DOS 0xC8), the
+  next-creature and combat pointers +0x106 / +0x10A (DOS 0x104 / 0x108); name (C string), abilities, memorised
+  spells 0x17, class 0x2F and the spell book 0x33 sit as on DOS. The rest of the Amiga character record is not
+  decoded `[?]`.
+- Test saves: `por_amiga_test_saves.py --scroll` writes such a record (s69).
+
 ## Name composition (verified)
 
 The naming routine is at image 0x0FE2 (segment 0x00BA offset 0x0442 in v1.3; 16 call sites in GAME.OVR:
