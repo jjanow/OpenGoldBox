@@ -58,6 +58,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     public static bool IsPage(PlayerRequest? r) =>
         r is PickRequest or SheetRequest or IconRequest or ModifyRequest or CharacterPageRequest;
 
+    /// <summary>Opens the character manager from the controls screen (<see cref="CharactersScreen"/>), or null.</summary>
+    public Func<IScreen>? Characters { get; init; }
+
     /// <summary>The start word the controls screen edits (the hall's J, <see cref="ClientSettings.ProgramWord"/>), or null.</summary>
     public WordSetting? StartWord { get; init; }
 
@@ -72,7 +75,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     {
         if (input.Pressed(GameAction.Controls))
         {
-            host.Push(new ControlsScreen(font, host, art, StartWord, Toggles, Sound));
+            host.Push(new ControlsScreen(font, host, art, StartWord, Toggles, Sound) { Characters = Characters });
             return;
         }
         if (HandOver())

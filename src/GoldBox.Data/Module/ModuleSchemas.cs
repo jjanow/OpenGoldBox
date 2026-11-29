@@ -41,6 +41,7 @@ public static class ModuleSchemas
         ("amiga-icon-colours.schema.json", typeof(AmigaIconColoursDocument)),
         ("amiga-text-pens.schema.json", typeof(AmigaTextPensDocument)),
         ("amiga-overland-recovery.schema.json", typeof(AmigaOverlandRecoveryDocument)),
+        ("transfer.schema.json", typeof(TransferDocument)),
     ];
 
     /// <summary>The options of <see cref="ModuleJson"/> that reject members the types do not have.</summary>

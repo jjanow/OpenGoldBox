@@ -421,7 +421,36 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         Toggles = toggles,
         Sound = soundSetting,
         StartWord = player.ProgramWordSetting,
+        Characters = () => new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
+            Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
+        {
+            Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram() },
+            CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
+        },
     };
+GoldBox.Characters.CotabProgram? CotabProgram()
+{
+    try
+    {
+        return options.CotabDirectory is { } d ? GoldBox.Characters.CotabProgram.Open(d) : null;
+    }
+    catch (Exception e) when (e is IOException or FormatException)
+    {
+        Console.Error.WriteLine("--cotab: " + e.Message);
+        return null;
+    }
+}
+GoldBox.Characters.IRulesCheck? RulesCheck()
+{
+    try
+    {
+        return menuProgram is { } p ? new GoldBox.Characters.PorRulesCheck(p) : null;
+    }
+    catch (FormatException)
+    {
+        return null;
+    }
+}
 IScreen? NewMenu(IScreenHost host)
 {
     if (makeFlow is null || menuContent is null || player is null)

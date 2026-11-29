@@ -6,7 +6,7 @@ namespace GoldBox.Client;
 /// <summary>
 /// Command line of the Client:
 /// <code>
-///   GoldBox.Client [--game DIR] [--amiga DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--seed N]
+///   GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--seed N]
 /// </code>
 /// <c>--game</c> is the player's Pool of Radiance (DOS) folder; it is remembered in the settings, so it is needed once
 /// (the environment variable <c>GOLDBOX_POR_DIR</c> also works). The folder is imported into a module in the cache
@@ -45,6 +45,9 @@ public sealed record ClientOptions
     public bool? Stretch43 { get; init; }
     /// <summary>--amiga DIR: the unpacked Amiga disks for the overlay (remembered).</summary>
     public string? AmigaDirectory { get; init; }
+    /// <summary>--cotab DIR: the player's Curse of the Azure Bonds folder, for the character manager's PoR → Curse
+    /// transfer and Curse rules check (its program's tables).</summary>
+    public string? CotabDirectory { get; init; }
     /// <summary>--art dos|best|amiga (remembered).</summary>
     public Data.Por.PorArtChoice? Art { get; init; }
     /// <summary>--sound speaker|tandy|tandy-early|amiga|off (remembered).</summary>
@@ -60,7 +63,7 @@ public sealed record ClientOptions
     /// <summary>--roster-deletes / --no-roster-deletes: the program's roster deletes on Save and Load (remembered; off by default).</summary>
     public bool? RosterDeletes { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -80,6 +83,7 @@ public sealed record ClientOptions
                 "--stretch" => o with { Stretch43 = true },
                 "--no-stretch" => o with { Stretch43 = false },
                 "--amiga" => o with { AmigaDirectory = Next() },
+                "--cotab" => o with { CotabDirectory = Next() },
                 "--param" => o with { ProgramWord = Next() },
                 "--no-param" => o with { ProgramWord = "" },
                 "--amiga-alt-keys" => o with { AmigaAltKeys = true },

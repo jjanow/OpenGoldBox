@@ -1,0 +1,193 @@
+using GoldBox.Data.Module;
+
+namespace GoldBox.Characters;
+
+/// <summary>What a transfer may need besides the character: the target game's program (its rules tables).</summary>
+public sealed record TransferContext
+{
+    public CotabProgram? Cotab { get; init; }
+}
+
+/// <summary>The steps of a <see cref="TransferDocument"/> applied to a canonical character (docs/character-format.md
+/// "Transfer").</summary>
+public static class TransferRules
+{
+    public static TransferResult Apply(this TransferDocument doc, CharacterDocument c, TransferContext? context = null)
+    {
+        var from = c.Native?.Format ?? "built";
+        var entry = doc.Accepts.FirstOrDefault(e => e.From == from || e.From == "*")
+            ?? throw new ArgumentException($"{doc.Target} takes no characters from {from} (it takes {string.Join(", ", doc.Accepts.Select(e => e.From))})");
+        var changes = new List<string>();
+        foreach (var step in entry.Steps)
+            c = step.Apply(c, changes, context ?? new TransferContext());
+        return new TransferResult(c, changes);
+    }
+
+    public static CharacterDocument Apply(this TransferStep step, CharacterDocument c, List<string> changes,
+        TransferContext context)
+    {
+        string why = step.Note is null ? "" : $" ({step.Note})";
+        switch (step.Op)
+        {
+            case "capLevel":
+            {
+                int max = step.Max ?? throw new FormatException("capLevel needs max");
+                var classes = c.Classes.Select(cl =>
+                {
+                    if ((step.Class is null || step.Class == cl.Class) && cl.Level > max)
+                    {
+                        changes.Add($"{cl.Class} level {cl.Level} → {max}{why}");
+                        return cl with { Level = max };
+                    }
+                    return cl;
+                }).ToList();
+                return c with { Classes = classes };
+            }
+            case "setMoney":
+            case "capMoney":
+            {
+                var money = new SortedDictionary<string, int>(c.Money);
+                foreach (var (k, v) in c.Money)
+                {
+                    if (step.Kinds.Count > 0 && !step.Kinds.Contains(k))
+                        continue;
+                    int nv = step.Op == "setMoney" ? step.Value ?? 0 : Math.Min(v, step.Max ?? int.MaxValue);
+                    if (nv != v)
+                    {
+                        changes.Add($"{k} {v} → {nv}{why}");
+                        money[k] = nv;
+                    }
+                }
+                return c with { Money = money };
+            }
+            case "dropItems":
+            {
+                var keep = c.Items.Where(i => step.Types.Count > 0 && !step.Types.Contains(i.Type)).ToList();
+                if (keep.Count != c.Items.Count)
+                    changes.Add($"{c.Items.Count - keep.Count} items dropped{why}");
+                return c with { Items = keep };
+            }
+            case "clearEffects":
+                if (c.Effects.Count > 0)
+                    changes.Add($"{c.Effects.Count} effects cleared{why}");
+                return c with { Effects = [] };
+            case "setStatus":
+            {
+                var s = step.Status ?? throw new FormatException("setStatus needs status");
+                if (s != c.Status)
+                    changes.Add($"status {c.Status} → {s}{why}");
+                return c with { Status = s };
+            }
+            case "healFull":
+                if (c.HitPoints.Current != c.HitPoints.Max)
+                    changes.Add($"HP {c.HitPoints.Current} → {c.HitPoints.Max}{why}");
+                return c with { HitPoints = c.HitPoints with { Current = c.HitPoints.Max } };
+            case "mapSpells":
+            {
+                if (c.Spells is not { } sp)
+                    return c;
+                var map = step.Map ?? throw new FormatException("mapSpells needs map");
+                var table = step.Table ?? throw new FormatException("mapSpells needs table");
+                List<int> Through(List<int> ids, string what)
+                {
+                    var o = new List<int>();
+                    foreach (var id in ids)
+                        if (map.TryGetValue(id.ToString(System.Globalization.CultureInfo.InvariantCulture), out int to))
+                            o.Add(to);
+                        else
+                            changes.Add($"{what} spell {id} dropped (no {table} spell){why}");
+                    return o;
+                }
+                return c with
+                {
+                    Spells = sp with
+                    {
+                        Table = table, Known = Through(sp.Known, "known"), Memorized = Through(sp.Memorized, "memorised"),
+                        Pending = Through(sp.Pending, "pending"),
+                    },
+                };
+            }
+            case "encode":
+            {
+                var codec = CharacterFormats.Get(step.Codec ?? throw new FormatException("encode needs codec"));
+                changes.Add($"record written as {codec.Format}{why}");
+                var back = codec.Decode(codec.Encode(c), c.Id);
+                return back with { History = c.History, Edited = c.Edited };
+            }
+            case "cotabPorImport":
+            {
+                if (c.Native?.Format != PorCharacterCodec.FormatId)
+                    throw new ArgumentException($"{c.Name}: Curse imports PoR characters only");
+                var prog = context.Cotab ?? throw new ArgumentException(
+                    "the PoR → Curse transfer needs the player's Curse of the Azure Bonds program (START.EXE): give its folder");
+                var por = new PorCharacterCodec().Encode(c);
+                var native = CotabPorImport.Convert(por, prog, new CotabPorImport.Options
+                {
+                    FixStrength = step.Fixes.Contains(CotabPorImport.StrengthFix),
+                    ThiefResidue = step.Fixes.Contains(CotabPorImport.ThiefResidueFix) ? 0 : 7,
+                });
+                var after = new CotabCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
+                changes.AddRange(Differences(c, after).Select(d => d + why));
+                return after;
+            }
+            default:
+                throw new FormatException($"unknown transfer step '{step.Op}'");
+        }
+    }
+
+    /// <summary>The changes between two versions of a character, in words (the transfer preview).</summary>
+    public static List<string> Differences(CharacterDocument a, CharacterDocument b)
+    {
+        var d = new List<string>();
+        void Cmp<T>(string what, T x, T y)
+        {
+            if (!EqualityComparer<T>.Default.Equals(x, y))
+                d.Add($"{what} {x} → {y}");
+        }
+        Cmp("name", a.Name, b.Name);
+        Cmp("race", a.Race, b.Race);
+        Cmp("alignment", a.Alignment, b.Alignment);
+        Cmp("age", a.Age, b.Age);
+        string[] ab = ["Str", "Int", "Wis", "Dex", "Con", "Cha"];
+        int[] Ab(Abilities x) => [x.Str, x.Int, x.Wis, x.Dex, x.Con, x.Cha];
+        for (int i = 0; i < 6; i++)
+            Cmp(ab[i], Ab(a.Abilities)[i], Ab(b.Abilities)[i]);
+        Cmp("exceptional Str", a.Abilities.StrExc, b.Abilities.StrExc);
+        if (b.Abilities.Original is { } o && !Ab(o).SequenceEqual(Ab(b.Abilities)))
+            d.Add($"permanent abilities {string.Join(" ", Ab(o))} (current {string.Join(" ", Ab(b.Abilities))})");
+        foreach (var cl in a.Classes)
+            if (b.Classes.FirstOrDefault(x => x.Class == cl.Class) is not { } nb)
+                d.Add($"class {cl.Class} dropped");
+            else
+                Cmp($"{cl.Class} level", cl.Level, nb.Level);
+        Cmp("experience", a.Experience, b.Experience);
+        Cmp("max HP", a.HitPoints.Max, b.HitPoints.Max);
+        Cmp("HP", a.HitPoints.Current, b.HitPoints.Current);
+        foreach (var k in a.Money.Keys.Union(b.Money.Keys).Order())
+            Cmp(k, a.Money.GetValueOrDefault(k), b.Money.GetValueOrDefault(k));
+        if (a.Items.Count != b.Items.Count)
+            d.Add($"items {a.Items.Count} → {b.Items.Count}");
+        var ae = a.Effects.Select(e => e.Id).ToList();
+        var be = b.Effects.Select(e => e.Id).ToList();
+        if (!ae.SequenceEqual(be))
+            d.Add($"effects [{string.Join(" ", ae)}] → [{string.Join(" ", be)}]");
+        var ak = a.Spells?.Known ?? [];
+        var bk = b.Spells?.Known ?? [];
+        if (ak.Except(bk).Any())
+            d.Add($"spells forgotten: {string.Join(" ", ak.Except(bk))}");
+        if (bk.Except(ak).Any())
+            d.Add($"spells learned: {string.Join(" ", bk.Except(ak))}");
+        int am = (a.Spells?.Memorized.Count ?? 0) + (a.Spells?.Pending.Count ?? 0);
+        int bm = (b.Spells?.Memorized.Count ?? 0) + (b.Spells?.Pending.Count ?? 0);
+        Cmp("memorised spells", am, bm);
+        Cmp("THAC0", a.Thac0Base, b.Thac0Base);
+        if (!a.Saves.SequenceEqual(b.Saves))
+            d.Add($"saves {string.Join(" ", a.Saves)} → {string.Join(" ", b.Saves)}");
+        if (!a.ThiefSkills.SequenceEqual(b.ThiefSkills))
+            d.Add($"thief skills {string.Join(" ", a.ThiefSkills)} → {string.Join(" ", b.ThiefSkills)}");
+        Cmp("status", a.Status, b.Status);
+        if (a.Native?.Format != b.Native?.Format)
+            d.Add($"record {a.Native?.Format ?? "none"} → {b.Native?.Format ?? "none"}");
+        return d;
+    }
+}

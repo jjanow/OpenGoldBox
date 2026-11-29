@@ -194,6 +194,12 @@ v1.1 and v1.2, 1245/1245 of v1.3, 824/824 of CotAB decode exactly.
   questions instead of re-disassembling (it can stand in for much of the planned Ghidra work), but treat it like
   disassembly: private reference only, never copied or paraphrased line by line into code, never in OpenGoldBox.
   Rules/formats we take from it are written up in `docs/re/` as facts and tested against DOSBox.
+- **CotAB repo (checked s74):** `talonius/curse-of-the-azure-bonds`, same terms (no license, AI tools used), Turbo
+  Pascal 6 units in `src/`; `build.sh` pins START.EXE `42fcefd6…` and GAME.OVR `656eae90…`, which **match our v1.3
+  WizardWorks CotAB image** (the retail files, copy protection included). Its `saveload.pas` (`LoadChar`,
+  `ConvertPoolRecord`), `classcal.pas` and `chargen.pas` agreed with the program on every point checked for
+  `cotab-por-import.md`; two of its own notes (the thief-skill local never set, the saves' stale loop index) are
+  real. Same use as the PoR repo: reading aid, facts checked in the program, nothing copied.
 
 ## 4. Unlimited Adventures (FRUA) and Dungeon Craft
 

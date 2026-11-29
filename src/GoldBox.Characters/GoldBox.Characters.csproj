@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The character manager (PLAN.md section 5): canonical character documents, per-game codecs, the roster library,
+       transfer rules and validation. Used by the Client and the goldbox-chars tool. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GoldBox.Characters</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GoldBox.Core\GoldBox.Core.csproj" />
+    <ProjectReference Include="..\GoldBox.Data\GoldBox.Data.csproj" />
+  </ItemGroup>
+
+</Project>

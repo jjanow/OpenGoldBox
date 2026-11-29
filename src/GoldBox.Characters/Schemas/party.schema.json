@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyDocument",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "race": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "alignment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age": {
+            "type": "integer"
+          },
+          "abilities": {
+            "type": "object",
+            "properties": {
+              "str": {
+                "type": "integer"
+              },
+              "strExc": {
+                "type": "integer"
+              },
+              "int": {
+                "type": "integer"
+              },
+              "wis": {
+                "type": "integer"
+              },
+              "dex": {
+                "type": "integer"
+              },
+              "con": {
+                "type": "integer"
+              },
+              "cha": {
+                "type": "integer"
+              },
+              "tch": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "original": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "str": {
+                    "type": "integer"
+                  },
+                  "strExc": {
+                    "type": "integer"
+                  },
+                  "int": {
+                    "type": "integer"
+                  },
+                  "wis": {
+                    "type": "integer"
+                  },
+                  "dex": {
+                    "type": "integer"
+                  },
+                  "con": {
+                    "type": "integer"
+                  },
+                  "cha": {
+                    "type": "integer"
+                  },
+                  "tch": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "original": {
+                    "$ref": "#/properties/members/items/properties/abilities/properties/original"
+                  }
+                }
+              }
+            }
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "integer"
+                },
+                "formerLevel": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "highestLevel": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "class"
+              ]
+            }
+          },
+          "experience": {
+            "type": "integer"
+          },
+          "hitPoints": {
+            "type": "object",
+            "properties": {
+              "max": {
+                "type": "integer"
+              },
+              "current": {
+                "type": "integer"
+              },
+              "rolled": {
+                "type": "integer"
+              }
+            }
+          },
+          "drain": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "levels": {
+                "type": "integer"
+              },
+              "hitPoints": {
+                "type": "integer"
+              }
+            }
+          },
+          "money": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "spells": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "table": {
+                "type": "string"
+              },
+              "known": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "memorized": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "pending": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "table"
+            ]
+          },
+          "saves": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "thiefSkills": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "thac0Base": {
+            "type": "integer"
+          },
+          "armorClassBase": {
+            "type": "integer"
+          },
+          "movementBase": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "npc": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "morale": {
+                "type": "integer"
+              },
+              "treasureShare": {
+                "type": "integer"
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "integer"
+                },
+                "nameWords": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "plus": {
+                  "type": "integer"
+                },
+                "saveBonus": {
+                  "type": "integer"
+                },
+                "readied": {
+                  "type": "boolean"
+                },
+                "hiddenMask": {
+                  "type": "integer"
+                },
+                "cursed": {
+                  "type": "boolean"
+                },
+                "weight": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "value": {
+                  "type": "integer"
+                },
+                "props": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "raw": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "table"
+              ]
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "minutes": {
+                  "type": "integer"
+                },
+                "param": {
+                  "type": "integer"
+                },
+                "removeCallsHandler": {
+                  "type": "boolean"
+                },
+                "raw": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "table"
+              ]
+            }
+          },
+          "appearance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "portraitHead": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "portraitBody": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "iconHead": {
+                "type": "integer"
+              },
+              "iconBody": {
+                "type": "integer"
+              },
+              "iconSize": {
+                "type": "integer"
+              },
+              "iconColors": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "krynn": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "order": {
+                "type": "integer"
+              },
+              "deity": {
+                "type": "integer"
+              },
+              "robe": {
+                "type": "integer"
+              }
+            }
+          },
+          "buckRogers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "career": {
+                "type": "integer"
+              },
+              "skills": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "highestExperience": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "magicResistance": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "event"
+              ]
+            }
+          },
+          "native": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "format": {
+                "type": "string"
+              },
+              "record": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "format",
+              "record"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "abilities",
+          "hitPoints"
+        ]
+      }
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

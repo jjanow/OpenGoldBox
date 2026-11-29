@@ -582,10 +582,12 @@ where it is not. The rules profile checks that every table it needs is there whe
 
 ## 14. Transfer (`transfer.json`)
 
-What a character may bring in and take out: level caps, item stripping, gold reset, and the source games or modules
-accepted (`from: ["por", "frua:*"]`). The original chains are built in (PLAN §5). The character manager chains
-conversions (PoR → Curse → Silver Blades → PoD), so `transfer.json` names only its own direct sources. Format details
-belong to phase 4 `[?]`.
+What a character may bring in: `goldbox-transfer/1`, `{format, target, accepts: [{from, source, steps}]}`
+(schema `transfer.schema.json`). Each entry names a source format (`por-dos`, or `*`) and the steps that turn such a
+character into one this module plays (level caps, money reset, item stripping, spell renumbering, the target's record);
+a character from a source no entry names is refused. The original chains' sets are built into the character manager,
+read from each sequel's own import routine, so a module names only its own direct sources. The steps and their
+arguments: docs/character-format.md §7.
 
 ## 15. Saves (engine side; recorded here because the module fixes them)
 

@@ -62,8 +62,15 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         .. word is null ? Array.Empty<string>() : [WordLabel],
         .. sound is null ? Array.Empty<string>() : [sound.Row],
         .. _toggles.Select(t => t.Row),
+        .. Characters is null ? Array.Empty<string>() : ["CHARACTER MANAGER"],
         "RESET TO DEFAULTS", "BACK TO THE GAME", "QUIT",
     ];
+
+    /// <summary>Opens the character manager (<see cref="CharactersScreen"/>); null: no such row.</summary>
+    public Func<IScreen>? Characters { get; init; }
+
+    /// <summary>Index in <see cref="Extra"/> of the CHARACTER MANAGER row, or -1.</summary>
+    private int CharactersExtra => Characters is null ? -1 : FirstToggle + _toggles.Count;
 
     private string WordLabel => "START WORD: " + (word?.Value is { Length: > 0 } w ? w : "NONE");
 
@@ -75,8 +82,9 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     /// <summary>Index in <see cref="Extra"/> of the first toggle (after the optional art, word and sound rows).</summary>
     private int FirstToggle => SoundExtra + (sound is null ? 0 : 1);
 
-    /// <summary>Index in <see cref="Extra"/> of RESET TO DEFAULTS (after the art row, the word row and the toggles).</summary>
-    private int FirstFixedExtra => FirstToggle + _toggles.Count;
+    /// <summary>Index in <see cref="Extra"/> of RESET TO DEFAULTS (after the art row, the word row, the toggles and the
+    /// character manager row).</summary>
+    private int FirstFixedExtra => FirstToggle + _toggles.Count + (Characters is null ? 0 : 1);
 
     /// <summary>The toggle on the selected row, or null.</summary>
     private SettingToggle? SelectedToggle =>
@@ -257,6 +265,12 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             // Letters and digits: the word is compared exactly (docs/re/training.md, the hall's J).
             _grid = new CharGrid("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", GridRow, 20) { Typed = word!.Value ?? "" };
             _note = "";
+            input.Swallow();
+            return;
+        }
+        if (Characters is { } open && _selected - Rows.Length == CharactersExtra)
+        {
+            host.Push(open());
             input.Swallow();
             return;
         }

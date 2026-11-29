@@ -1,0 +1,282 @@
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Characters;
+
+/// <summary>
+/// <c>goldbox-chars</c>: the character manager on the command line (docs/character-format.md "Tool"). The library
+/// folder is <c>--library DIR</c> or <see cref="CharacterPaths.Library"/>. A KEY is a character's id (or the start of
+/// it) or its name.
+/// </summary>
+public sealed class CharacterCli(TextWriter output, TextWriter error)
+{
+    public const string Usage = """
+        usage: goldbox-chars [--library DIR] COMMAND …
+          list                                    the library's characters
+          show KEY [--json]                       one character (canonical JSON with --json)
+          import FILE…                            characters from any file the manager reads: a character or party
+                                                  file (.json), PoR CHRDATxn.SAV / NAME.CHA (+ .ITM/.SPC), SAVGAMx.DAT
+                                                  (its party), the Client's engine saves and party-menu roster files
+          export KEY OUTDIR [--format F] [--stem S] [--roster]
+                                                  the game's own files: por-dos (default) S.SAV + .ITM/.SPC, or with
+                                                  --roster the party menu's NAME.CHA; cotab-dos S.SAV + .SWG/.FX, or
+                                                  NAME.GUY; S defaults to the DOS name. The character must be in that
+                                                  format already (transfer it first)
+          to-roster KEY [DIR]                     into the Client's PoR party-menu roster (default its folder)
+          check KEY (--game DIR | --module DIR)   legal under its game's rules (PoR or Curse), read from that
+                                                  game's program
+          transfer KEY --to TARGET [--game DIR] [--apply]
+                                                  the target's transfer rules (built in: cotab-dos, which needs the
+                                                  player's Curse folder; or a transfer.json): preview, or store
+          history KEY | delete KEY | undo KEY
+          party-save NAME KEY…                    a shareable party file in the library's parties/
+          party-import FILE
+          schemas DIR                             the JSON schemas of the character and party files
+        """;
+
+    public int Run(string[] args)
+    {
+        var a = args.ToList();
+        string lib = CharacterPaths.Library;
+        int li = a.IndexOf("--library");
+        if (li >= 0)
+        {
+            if (li + 1 >= a.Count)
+                return Bad();
+            lib = a[li + 1];
+            a.RemoveRange(li, 2);
+        }
+        if (a.Count == 0)
+            return Bad();
+        if (a is ["schemas", var schemaDir])
+        {
+            CharacterSchemas.WriteAll(schemaDir);
+            output.WriteLine($"schemas written to {Path.GetFullPath(schemaDir)}");
+            return 0;
+        }
+        var library = new CharacterLibrary(lib);
+        try
+        {
+            return a[0] switch
+            {
+                "list" when a.Count == 1 => List(library),
+                "show" when a.Count is 2 or 3 => Show(library, a[1], a.Contains("--json")),
+                "import" when a.Count >= 2 => Import(library, a.Skip(1)),
+                "export" when a.Count >= 3 => Export(library, a),
+                "to-roster" when a.Count is 2 or 3 => ToRoster(library, a[1], a.Count == 3 ? a[2] : CharacterPaths.PorPartyRoster),
+                "check" when a.Count == 4 => Check(library, a[1], a[2], a[3]),
+                "transfer" when a.Count >= 4 && a[2] == "--to" => Transfer(library, a[1], a[3], Opt(a, "--game"), a.Contains("--apply")),
+                "history" when a.Count == 2 => History(library, a[1]),
+                "delete" when a.Count == 2 => Delete(library, a[1]),
+                "undo" when a.Count == 2 => Undo(library, a[1]),
+                "party-save" when a.Count >= 3 => PartySave(library, a[1], a.Skip(2)),
+                "party-import" when a.Count == 2 => PartyImport(library, a[1]),
+                _ => Bad(),
+            };
+        }
+        catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or ArgumentException
+                                      or System.Text.Json.JsonException)
+        {
+            error.WriteLine($"goldbox-chars: {e.Message}");
+            return 1;
+        }
+    }
+
+    private int Bad()
+    {
+        error.WriteLine(Usage);
+        return 2;
+    }
+
+    private CharacterDocument One(CharacterLibrary lib, string key)
+    {
+        var found = lib.Find(key);
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new ArgumentException($"no character '{key}' in {lib.Folder}"),
+            _ => throw new ArgumentException($"'{key}' names {found.Count} characters: {string.Join(", ", found.Select(c => c.Id[..8]))}"),
+        };
+    }
+
+    public static string Summary(CharacterDocument c) =>
+        $"{c.Id[..8]}  {c.Name,-15}  {c.Race,-9} {string.Join("/", c.Classes.Select(x => $"{x.Class} {x.Level}")),-28} " +
+        $"HP {c.HitPoints.Current}/{c.HitPoints.Max}  {c.Status}  ({c.Native?.Format ?? "built"})";
+
+    private int List(CharacterLibrary lib)
+    {
+        foreach (var c in lib.List())
+            output.WriteLine(Summary(c));
+        return 0;
+    }
+
+    private int Show(CharacterLibrary lib, string key, bool json)
+    {
+        var c = One(lib, key);
+        if (json)
+        {
+            output.WriteLine(CharacterLibrary.ToJson(c));
+            return 0;
+        }
+        var ab = c.Abilities;
+        output.WriteLine(Summary(c));
+        output.WriteLine($"  {c.Gender}, {c.Alignment}, age {c.Age}, XP {c.Experience}");
+        output.WriteLine($"  Str {ab.Str}{(ab.StrExc > 0 ? $"/{(ab.StrExc == 100 ? "00" : ab.StrExc.ToString("D2"))}" : "")} " +
+                         $"Int {ab.Int} Wis {ab.Wis} Dex {ab.Dex} Con {ab.Con} Cha {ab.Cha}");
+        output.WriteLine($"  money: {string.Join(", ", c.Money.Where(m => m.Value != 0).Select(m => $"{m.Key} {m.Value}"))}");
+        output.WriteLine($"  {c.Items.Count} items, {c.Effects.Count} effects, {c.Spells?.Known.Count ?? 0} spells known");
+        foreach (var h in c.History)
+            output.WriteLine($"  {h.At} {h.Event} {h.Target} {h.Note}");
+        return 0;
+    }
+
+    private int Import(CharacterLibrary lib, IEnumerable<string> files)
+    {
+        foreach (var f in files)
+            foreach (var c in CharacterImport.Read(f))
+            {
+                if (lib.FindSame(c) is { } same)
+                {
+                    output.WriteLine($"already in the library: {Summary(same)}");
+                    continue;
+                }
+                output.WriteLine("imported " + Summary(lib.Put(c, "import", c.Native?.Format, Path.GetFileName(f))));
+            }
+        return 0;
+    }
+
+    private int Export(CharacterLibrary lib, List<string> a)
+    {
+        var c = One(lib, a[1]);
+        string dir = a[2];
+        string format = Opt(a, "--format") ?? c.Native?.Format ?? PorCharacterCodec.FormatId;
+        bool roster = a.Contains("--roster");
+        if (c.Native is { } n && n.Format != format)
+            throw new FormatException($"{c.Name} is a {n.Format} character: transfer it to {format} first");
+        var native = CharacterFormats.Get(format).Encode(c);
+        List<string> written;
+        if (format == CotabCharacterCodec.FormatId)
+            written = CotabCharacterFiles.Write(native, dir, Opt(a, "--stem") ?? CotabCharacterFiles.Stem(c.Name), roster ? "GUY" : "SAV");
+        else
+            written = PorCharacterFiles.Write(native, dir, Opt(a, "--stem") ?? PorRoster.DosStem(c.Name), roster ? "CHA" : "SAV");
+        lib.Put(c, "export", format, string.Join(" ", written));
+        output.WriteLine($"{string.Join(", ", written)} written to {Path.GetFullPath(dir)}");
+        if (roster && format == PorCharacterCodec.FormatId)
+            output.WriteLine($"add the line '{c.Name}' to CHARLIST.TXT there for the party menu's Add to list it");
+        return 0;
+    }
+
+    private int ToRoster(CharacterLibrary lib, string key, string dir)
+    {
+        var c = One(lib, key);
+        PorCharacterFiles.WriteEngineRoster(dir, new PorCharacterCodec().Encode(c));
+        lib.Put(c, "export", "por-party-roster", dir);
+        output.WriteLine($"{c.Name} added to the party-menu roster in {Path.GetFullPath(dir)}");
+        return 0;
+    }
+
+    private int Check(CharacterLibrary lib, string key, string kind, string dir)
+    {
+        var c = One(lib, key);
+        IRulesCheck check;
+        if (c.Native?.Format == CotabCharacterCodec.FormatId)
+        {
+            if (kind != "--game")
+                throw new ArgumentException("a Curse character is checked against the Curse game folder: --game DIR");
+            check = new CotabRulesCheck(CotabProgram.Open(dir));
+        }
+        else
+        {
+            PorProgramData? program = kind switch
+            {
+                "--game" => PorProgramData.Open(new PorGameDirectory(dir)),
+                "--module" => PorModule.Open(dir).Program(),
+                _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
+            };
+            check = new PorRulesCheck(program ?? throw new FormatException($"{dir}: no PoR program"));
+        }
+        var issues = check.Check(c);
+        foreach (var i in issues)
+            output.WriteLine(i);
+        int errors = issues.Count(i => i.Severity == "error");
+        output.WriteLine(errors == 0 ? $"{c.Name}: legal under {check.Rules} rules" : $"{c.Name}: {errors} rule errors");
+        return errors == 0 ? 0 : 3;
+    }
+
+    private int Transfer(CharacterLibrary lib, string key, string target, string? game, bool apply)
+    {
+        var c = One(lib, key);
+        var context = new TransferContext
+        {
+            Cotab = game is not null && target == CotabCharacterCodec.FormatId ? CotabProgram.Open(game) : null,
+        };
+        var result = Transfers.Apply(c, target, context);
+        foreach (var ch in result.Changes)
+            output.WriteLine(ch);
+        if (!apply)
+        {
+            output.WriteLine($"preview only: {result.Changes.Count} changes (--apply stores them)");
+            return 0;
+        }
+        lib.Put(result.Character, "transfer", target, $"{result.Changes.Count} changes");
+        output.WriteLine($"{c.Name} transferred to {target}");
+        return 0;
+    }
+
+    private int History(CharacterLibrary lib, string key)
+    {
+        var c = One(lib, key);
+        foreach (var h in c.History)
+            output.WriteLine($"{h.At} {h.Event} {h.Target} {h.Note}");
+        output.WriteLine($"{lib.Versions(c.Id).Count} earlier versions kept");
+        return 0;
+    }
+
+    private int Delete(CharacterLibrary lib, string key)
+    {
+        var c = One(lib, key);
+        lib.Delete(c.Id);
+        output.WriteLine($"{c.Name} moved to the backups (undo {c.Id[..8]} brings it back)");
+        return 0;
+    }
+
+    private int Undo(CharacterLibrary lib, string key)
+    {
+        // a deleted character is not listed: the key must then be its id (start)
+        var found = lib.Find(key);
+        string id = found.Count == 1 ? found[0].Id : FindBackupId(lib, key);
+        var back = lib.Undo(id) ?? throw new ArgumentException($"nothing to undo for {key}");
+        output.WriteLine("restored " + Summary(back));
+        return 0;
+    }
+
+    private static string FindBackupId(CharacterLibrary lib, string key)
+    {
+        var dir = Path.Combine(lib.Folder, "backups");
+        var ids = Directory.Exists(dir)
+            ? Directory.EnumerateDirectories(dir).Select(Path.GetFileName).Where(n => n!.StartsWith(key, StringComparison.OrdinalIgnoreCase)).ToList()
+            : [];
+        return ids.Count == 1 ? ids[0]! : throw new ArgumentException($"'{key}' matches {ids.Count} backed-up characters");
+    }
+
+    private int PartySave(CharacterLibrary lib, string name, IEnumerable<string> keys)
+    {
+        var path = lib.SaveParty(name, keys.Select(k => One(lib, k)));
+        output.WriteLine($"party written to {path}");
+        return 0;
+    }
+
+    private int PartyImport(CharacterLibrary lib, string file)
+    {
+        foreach (var c in lib.ImportParty(CharacterLibrary.ReadParty(file), Path.GetFileName(file)))
+            output.WriteLine("imported " + Summary(c));
+        return 0;
+    }
+
+    private static string? Opt(List<string> a, string name)
+    {
+        int i = a.IndexOf(name);
+        return i >= 0 && i + 1 < a.Count ? a[i + 1] : null;
+    }
+}

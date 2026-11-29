@@ -144,6 +144,10 @@ case, up to three folders deep). A folder without `program` or `pic.dax` skips t
 skips the intro tests, one without `fonts` the rune and text font tests, each with a reason naming the missing file
 (`PorAmigaData`, `[PorAmigaIntroFact]`, `[PorAmigaRuneFontFact]`, `[PorAmigaTextFontFact]`; the Client's `AmigaRuneTests` return without it).
 
+The Curse of the Azure Bonds character tests (`CotabCharacterTests`, `[CotabFact]`) need `GOLDBOX_COTAB_DIR`: a
+folder with your own CotAB v1.3 files (`START.EXE`, `ECL1.DAX`…; the WizardWorks image's `DISK1.ARJ` and `SAVE.ARJ`
+unpacked into it), and the private DOSBox-X fixtures `tests/fixtures-private/cotab` (private repo only).
+
 `tests/GoldBox.Client.Tests` reads the same variables. Build new rigs from `Support/TestRig.cs`: `TestRig.Player`
 makes a `ClientPlayer` with `TypesText` off, so a rig that steps through scripts gets PRINT's text at once instead of
 one typing delay per character (the Client itself keeps typing on, as the program does).
