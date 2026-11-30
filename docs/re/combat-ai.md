@@ -82,7 +82,12 @@ name, the panel lines with row 24 being cleared, then the panel cleared and draw
 redraw); the Client draws the end state of each step, not the 20–40 ms transients. A Client frame with the cursor box
 on the next creature and the previous one's panel and move line still up is the program's state between 0x319D2 and
 START 0x1583's clear (which DOSBox-X's grab rarely catches), not a stale box; likewise the panel drawn with the last
-member's Done menu still on row 24 is the state between START 0x1583 and 0xABCF's row-24 clear.
+member's Done menu still on row 24 is the state between START 0x1583 and 0xABCF's row-24 clear. Runs (`fight_save.py
+BASE OUT 1C0B0004000400042400 --hp 200`, the Randomize patch and `--seed 0`): every member Guard on its Done menu
+(Quit where Guard is not offered), 60 keys, the same 60 key states on both sides in the same order: 608 of 609 Client
+frames equal, the miss (332 px, panel rows 3–5) the Done-menu state above; All-Quick 503 of 504 (the same miss); with
+Darkstar holding two Stinking Clouds and Alt-M at the first menu, All-Quick, 967 of 969 (one of the misses the cursor-box
+state above; neither side's quick Darkstar cast, so handler 40's body branch was not reached).
 - Forced flee (0xBCF0, text 0xBC7A) and panic (0xACC1, text 0xABC0, after the morale call and only when +0x14 ≠ 0
   and +0x10 = 0): START 0x16EC(creature, text, row 10, pause 1). The name on row 10 (START 0x23B6, not typed), the
   text word-wrapped into (23, 11)–(38, 21) in colour 10 and typed (START 0x77F8 while DS:4A00 = 1, combat-menu.md
@@ -164,7 +169,9 @@ magic-user's Guarding is drawing time (machine time); the Client shows the guard
 
 Base direction: towards the target (0x14E38 on +0x0A; the far pointer is passed by value and only compared in the
 slot search 0x31399, so with no target, 0000:0000, nothing is read through it: the direction is toward the first slot
-1..DS:5F2A holding nil, else slot 0's entry DS:5F27 / 5F28; run under emulation, `por_niltarget_oracle.py`. Not
+1..DS:5F2A holding nil, else slot 0's entry DS:5F27 / 5F28; run under emulation, `por_niltarget_oracle.py`, 300 cases,
+the interrupt table filled with 0x00 and then 0xA5 under a read hook on 0000–03FF: no read below 0400h, the same
+direction both times; `NilTargetProgramTests`. Not
 reached in play: 0xB6FC calls 0xB3B2 only in its flee loop or after a target search 0x15FDF that found one, which
 sets +0x0A; the key check 0xBB81 does not touch it; a target cell off the arena would never end the direction loop,
 since the cone test 0x300CD refuses every direction there, but such a cell does not occur `[?]`); when fleeing
@@ -210,11 +217,22 @@ each of up to three tries of **1d(count)**, until one should be cast. Cast with 
 party members cast only with quick magic on. No class test: any creature with memorised spells and +1 set casts; the
 only class test on the way is the step's (0xB3B2: a magic-user that is not fleeing does not advance). **D**: MON2 94
 changed to class 2, movement 2 and Stinking Cloud alone walked one square a round and cast it from
-range 3 on its third turn; DOSBox-X and the Client equal frame for frame. **D**: the unpatched MON2 94 (class 5, never
+range 3 on its third turn; DOSBox-X and the Client equal frame for frame (`--monpatch 94:0x2F=2,0x72=2,0x18=0,0x19=0`,
+0x1A left at 34, 40 HP, its levels unchanged, the party at 200 HP moved to (8, 4) facing west, Done → Quit, 41 keys:
+320 of 324 Client frames up to the round's end, the cast's every frame among them; the misses frame 0's help lines and
+three AI turn-start intermediates, 356 px). **D**: the unpatched MON2 94 (class 5, never
 stepping) with Sleep alone, from an open placement, cast it on its first turn (0x148BE mode 9 → 0x14611; the members
-falling asleep in the same order, equal).
+falling asleep in the same order, equal: 305 of 310 Client frames, the misses frame 0's help lines, 1513 px, and four
+AI turn-start intermediates, 356 px in panel rows 3–5). Recipe: vector 0 = CLRMON; SETUPMON 4, 2, 4; LOADMON 94, 1,
+94; COMBAT, `--monpatch 94:0x18=0,0x1A=0` (Sleep only) and 40 HP, its wand unreadied (MON2ITM block 94 byte 0x34 = 0),
+the party at 200 HP moved to (8, 4) facing west (save bytes 12801–12803), every member Done → Quit (`fight_frames.py
+grab --rule 'QUICK DONE=d' --rule 'QUIT=q'`), 40 keys; the Randomize patch and `--seed 0`, 3000 cycles. Trials in the
+Client with the cloud (four placements, movement 2, 4, 12) put the monster next to the party (refused) or out of
+sight (no target: it guards each turn).
 
 **Turn undead** (0xADC3): +0x11 = 0, cleric level 0x96 > 0 (signed) and an undead target (0x13B4C) → 0x13965.
+(Run under emulation: `por_spell_oracle.py` turn cases with `ai`, 90 cases, 33 turned, copies of the turn cases with
+the tried flag or a cleric level ≤ 0 mixed in; `FightSpellsProgramTests`.)
 
 ## Casts by the AI (0x14C0F / 0x27C38 with ai = 1, aim 0x14611, pick 0x148BE, cure 0x143F3) — P, emulated
 
@@ -273,7 +291,9 @@ Used by the AI (0xAFA4) and the Items screen's Use (`combat-menu.md` "View / Use
    57–67). A message naming the user and the item (drawing; read whole, 0x22B58–0x22BF2): in a fight START 0x16EC
    (user, the uses-an-item words, row 10, pause flag 0), then row 23 the item label (0x76B6) and the item's name at
    column 5 (0x0FE2), then PauseOnly and START 0x2383; the label stays through the cast until its end clears row 23
-   (checked in DOSBox-X, an AI wand). Outside a fight the name goes to (1, 22).
+   (checked in DOSBox-X, an AI wand, the MU fight of spells-effects.md "Handler messages": with the label set before the
+   words and cleared after the pause the Client had 1705 of 2441 frames equal, after `CombatChooser.ItemUsed` 2007 of
+   2099, the 88 left the after-fight screens DOSBox-X's grab did not reach; `ItemUseLabelTests`). Outside a fight the name goes to (1, 22).
 3. **DS:6DBF = 1** (scrolls too: casting level 6, range per level × 6 + fixed, no memorised copy removed), then the
    cast 0x27C38(spell, ai = the current creature's 0x10F, 0, var done) at once, whatever the casting time; done =
    picked. DS:6DBF = 0.
@@ -315,8 +335,8 @@ an AI turn).
 "It's Cursed" cannot come (a cursed item's worth is 0, which never beats a start worth, so the choice is never cursed,
 and the other calls skip cursed items), nor "Wrong Class" (the pick takes only items whose class mask fits, the same
 test as 0x2250A's). Core test `MonsterAiTests.Readying_says_already_using_when_a_cursed_weapon_keeps_the_slot`.
-Checked in DOSBox-X against the Client (save A + 4 orcs, Bakshi's two-handed sword made cursed, a cursed shield
-readied and a dagger in his pack, 0x100 = 3, All-Quick): the already-using line on row 24 in green on every AI turn
+Checked in DOSBox-X against the Client (save A + 4 orcs, `fight_save.py … 1C0B0004000400042400 --hp 200`, Bakshi's
+two-handed sword made cursed, a cursed shield readied and a dagger in his pack, 0x100 = 3, All-Quick by Alt+Q): the already-using line on row 24 in green on every AI turn
 of his, the same text in the same place.
 
 ## Random draws, in order
@@ -353,7 +373,22 @@ do nothing) and writes `tests/fixtures-private/por/program-v1.3/ai_cast.json`; `
 cure-target cases with bodies (0x143F3); 240 AI picks, four per spell castable in a fight, with remembered targets,
 helpless creatures and DS:6DBF set or not: picked flag, target list, DS:6820, DS:6DB9/6DBA, +0x0A and RandSeed after
 (0x148BE → 0x14611 → 0x15FDF); 0xAEAB on the same fights; 120 item uses with the cast trapped (spell, AI flag, DS:6DBF,
-done, combat record, item list after); 160 Halve / Join cases. All match.
+done, combat record, item list after); 160 Halve / Join cases; 300 weapon-worth cases (0xBE4D); 400 can-step cases
+(0xB235, with 0x313F3 and START 0x2199 run); 300 morale cases (0xBC97: triggers 0x11, 0x2BF2B / 0x2AF10, 0x15103,
+0x1291E run, the surrender's 0x2BDF0 trapped and logged); 150 finish cases (0xBB0F: START 0x1713 / 0x39A3 / 0x31D7 /
+0x3226 run, the guard message trapped); 400 "choose" cases (item use 0xAFA4 with 0x22AC4 trapped and logged, spell
+0xB105 with 0x14C0F trapped and scripted; 0xAEAB run; the pending ids +0x80 left out, as Core leaves them out). All
+match.
+
+`tools/scripts/por_aiturn_oracle.py` (`AiTurnProgramTests`): 300 key checks 0xBB81 (no key, a key, 0 + an extended key:
+Alt-M 0x32, space, Alt-X 0x2D, '-', others; result, every record's 0x10F, combat +3, DS:6E30, the message and Alt-X
+calls); 500 weapon cases 0xBF8A (269 with a change; START 0x1758, 0x2250A, 0x1351E and START 0x2FD3 run; 0x2250A on a
+nil item logged and returned, 9 cases, Core skips it; item bytes 0–0x29, the name the refusal builds, not compared in
+cases with that text); 600 whole AI turns 0xABCF on maps with obstacles (everything below it run, the item use and
+the casts trapped and logged; records, effects, combat records, +0x0A, map slots, teams, RandSeed, the attack / cast /
+use order; every instruction of 0xABCF and 0xBB81, all but 17 of 0xB6FC (the 20-loop limit, two rare branches), all but
+16 of 0xB3B2 (a third block, the class-5 refusal with fleeing)). The target search's forceNew rule (above) showed in 5
+of the 600 turns (the program found a target through obstacles, Core none).
 
 ## Open `[?]`
 

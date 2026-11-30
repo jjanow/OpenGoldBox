@@ -397,7 +397,7 @@ Library segments (status L, not listed one by one):
 | START 0x1513 | party list: HP number colour | W | pres | Pm Ex Ecl Enc Cb Cp Sh End Kd | oracle (caller), C#, spec | CombatScreen.DrawPanel, FramePiece.PartyList |
 | START 0x1583 | creature icon and status panel redraw | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorTextCatalog.Image, CombatView.ShownLines, CombatView.ShownGear |
 | START 0x1713 | creature is helpless (status / effects) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec, `[?]`×1 | CreatureFacts.HeldEffect, CombatScreen.DrawPanel, FightRules.HelplessEffects |
-| START 0x1758 | stat recalculation | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec, `[?]`×2 | ClientResources.ItemTypes, CharacterView.Run |
+| START 0x1758 | stat recalculation | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec, `[?]`×2 | CharacterView, Trading |
 | START 0x1BD7 | Str of a byte | W | play | Pm Ex Ecl Enc Cb Cp Sh Tl Lv End Kd | oracle (caller), C#, spec | CampTime.TwoDigits |
 | START 0x1C13 | number to text (Str of an unsigned word) | W | pres | Pm Ex Ecl Cb Cp Sh End | oracle (caller), C#, spec | EclVm |
 | START 0x1C4D | Str of a long integer (no drawing) | W | pres | Pm Ex Cb Cp Sh | oracle (caller), spec | — |
@@ -963,7 +963,7 @@ Library segments (status L, not listed one by one):
 | 0x14E38 | see `combat-format.md` Attacks | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | NoFightEffects.IFightGeometry, IFightGeometry, FightRules.IsBackstab |
 | 0x14EAB | see `combat-menu.md` A missile | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FlightAnimation.Missile, Fight.MissileFlight, Fight.MakeAttack |
 | 0x15074 | see `combat-format.md` Enemy hit points | W | play | Cb | oracle, C#, spec | UpdateHostileHpPercent, Fight.EndOfRound, FightState.HostileHpPercent |
-| 0x15103 | see `combat-map.md` Moves (stub | W | play | Cb | oracle, C#, spec | MonsterAi.HighestEnemyMovement, FightMoves.Flee, FightMoves.HighestEnemyMovement |
+| 0x15103 | see `combat-format.md` Attacks | W | play | Cb | oracle, C#, spec | MonsterAi.HighestEnemyMovement, FightMoves.Flee, FightMoves.HighestEnemyMovement |
 | 0x15193 | see `combat-menu.md` Move | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatMsg, IFightMenuChooser, FightMenu.CanAttack |
 | 0x1529B | see `combat-menu.md` Aim | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | CombatMsg, SpeedCommand.AimKey, AimView |
 | 0x15438 | see `combat-menu.md` Target | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightMenu.AimAt, FightMenu.AimLoop, FightMenu.Manual |
@@ -1015,8 +1015,8 @@ Library segments (status L, not listed one by one):
 | 0x18668 | Display list (0x187ED): append an entry (the text's first 40 bytes, flag +0x29) at the tail | W | play | Cp | oracle, C#, spec | RestUi.Display, CampSpells |
 | 0x187ED | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | SpellPageLayout.CentredTitle, GameText._effectLabels, SpellLists.CampScreens |
 | 0x18C22 | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | CampContext.MagicEntry, SpellLists.CampScreens, RestUi.ClearMessages |
-| 0x18CDA | see `camp.md` Alter | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveUp |
-| 0x18E32 | see `camp.md` Alter | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveDown |
+| 0x18CDA | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveUp |
+| 0x18E32 | see `camp.md` Magic menu | W | play | Cp | oracle, C#, spec | RestUi.Order, CampParty, CampParty.MoveDown |
 | 0x18FB1 | see `camp.md` Order | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Order |
 | 0x19116 | see `camp.md` Drop | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Drop, CampParty |
 | 0x192C8 | see `camp.md` Speed | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Speed, CampParty |
@@ -1031,13 +1031,13 @@ Library segments (status L, not listed one by one):
 | 0x1997F | free a creature record | N | play | Pm Ecl Cb Cp Kd | C#, spec | PorTextCatalog |
 | 0x19AE0 | party menu / hall menu | W | play | Pm | oracle, C#, spec | PorTextCatalog, PorGame.LoadInMenu, PorGame.LoadInHall |
 | 0x19EEB | Create: character creation | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, ModifyRequest.PartyMenuFlow, PartyMenuFlow.Create |
-| 0x1B8B6 | see `start-menu.md` Drop | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Drop, PartyMenuItem.PartyMenu |
+| 0x1B8B6 | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Drop, PartyMenuItem.PartyMenu |
 | 0x1B9B2 | see `start-menu.md` Modify | W | play | Pm | oracle (caller), spec | — |
 | 0x1BA1E | Modify | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, IconRequest.ModifyRequest, ModifyRequest.PartyMenuFlow |
 | 0x1C32D | Train Character (level up) | W | play | Lv | oracle, C#, spec | PorTextCatalog, HallText.HallScreens, HallScreens.Train |
-| 0x1C9EC | see `start-menu.md` Add | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu |
+| 0x1C9EC | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu |
 | 0x1CC10 | see `start-menu.md` Remove | W | play | Pm Ecl Cb Cp Kd | oracle (caller), C#, spec | HallScreens.Run, HallTrainer.HallHooks, PartyMenuFlow.Remove |
-| 0x1CD66 | see `start-menu.md` 3. Create | W | play | Pm | oracle, C#, spec | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait, Draw |
+| 0x1CD66 | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait, Draw |
 | 0x1CE5E | icon editor: preview draw (recoloured icon) | W | pres | Pm | oracle, C#, spec | DrawIconPair |
 | 0x1CF3D | icon recolour into slot 12 from the record | W | pres | Pm | oracle, C# (inside), spec | CombatArt |
 | 0x1D1AC | icon editor | W | pres | Pm | oracle, C#, spec | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon |
@@ -1060,8 +1060,8 @@ Library segments (status L, not listed one by one):
 | 0x1E684 | character save (roster file) | W | play | Pm | oracle, C#, spec | PorRoster, PorRoster.Save, HallTrainer.HallHooks |
 | 0x1EAD2 | character load (roster file) | W | play | Pm | oracle, C#, spec | PorRoster, PorRoster.Load |
 | 0x1EEAA | monster loader (MON<d>CHA / ITM / SPC) | W | play | Enc | oracle, C#, spec | EncounterHost.LoadMonsterRecord |
-| 0x1F248 | see `ecl-format.md` ADDNPC v1, v2 | W | play | Ecl | oracle, C#, spec | PorProgram.NpcPortraitBases, EncounterHost.CreateNpc, IEncounterData |
-| 0x1F42C | see `start-menu.md` 4. Add, Remove, Drop, View | W | play | Pm Ecl Sv | oracle, C#, spec | PorParty.RefreshOnLoad, HallScreens.Run, CombatScreen.Icon |
+| 0x1F248 | see `ecl-format.md` Encounters (program read 2026-11-17) | W | play | Ecl | oracle, C#, spec | PorProgram.NpcPortraitBases, EncounterHost.CreateNpc, IEncounterData |
+| 0x1F42C | see `start-menu.md` 2. The party menu | W | play | Pm Ecl Sv | oracle, C#, spec | PorParty.RefreshOnLoad, HallScreens.Run, CombatScreen.Icon |
 | 0x1F5E8 | game load (from the party menu) | W | play | Sv | oracle, C#, spec | PorTextCatalog, PorGame.LoadAtPartyMenu, PorGame.Loaded, PorGame.ReloadSavedMap (s48: a hall Load reloads the marker slots) |
 | 0x1FD3E | game save | W | play | Sv | oracle, C#, spec | PorSaveGame.Build, PorParty.Save, PorGame.UnstartedSave |
 | 0x202BB | NEWECL helper: when ECL<disk>.dax is missing, the save-and-exit / insert-disk menu; S steps the party back one square, saves and quits | N | play | Ecl | spec | — |
@@ -1107,18 +1107,18 @@ Library segments (status L, not listed one by one):
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x23DCC | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Ex Ecl Cb Cp | oracle, C#, spec | PorGame, GameClock.Advance, AreaLoop.EffectTimeout |
-| 0x240BE | see `camp.md` Rest-time arithmetic | W | play | Ex Ecl Cb Cp | oracle, C#, spec | GameClock.Advance, GameClock.Normalise, CampState.CampTime |
-| 0x2416F | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | CampTime, CampState.CampTime, CampTime.Validate |
-| 0x241A1 | see `camp.md` Rest → | W | play | Ex Ecl Cb Cp | oracle, C#, spec | PorGame, GameClock, GameClock.Advance |
-| 0x24246 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | CampTime, CampState.CampTime, CampTime.Decrement |
+| 0x240BE | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Ex Ecl Cb Cp | oracle, C#, spec | GameClock.Advance, GameClock.Normalise, CampState.CampTime |
+| 0x2416F | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | CampTime, CampState.CampTime, CampTime.Validate |
+| 0x241A1 | see `camp.md` Under emulation | W | play | Ex Ecl Cb Cp | oracle, C#, spec | PorGame, GameClock, GameClock.Advance |
+| 0x24246 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | CampTime, CampState.CampTime, CampTime.Decrement |
 | 0x24331 | rest-time two-digit number text | W | pres | Cp | oracle, C#, spec | CampTime.TwoDigits, CampScreens.RestUi.Two |
 | 0x243BC | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | RestUi.Draw, CampTime.TwoDigits, ICampRestUi |
-| 0x244ED | see `camp.md` Rest-time menu | W | play | Cp | oracle, C#, spec | ChoiceRequest.LeftAnswer, RestUi.ChooseRestTime, ICampRestUi |
-| 0x2463D | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | RestUi.PartyHealed, CampState.HealTicks, PartyTools.EncampFix |
-| 0x246F1 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | ICampRestUi, CampRest.PrepTick, CampSpells |
-| 0x247B3 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | ICampRestUi, CampRest.PrepTick, CampSpells |
-| 0x248D6 | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | CampState.PrepTimers, CampRest.Run, CampRest.PrepTick |
-| 0x2497E | see `camp.md` Rest → | W | play | Cp | oracle, C#, spec | CampRest.Run, CampRest.PrepBaseTick, CampSpells |
+| 0x244ED | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | ChoiceRequest.LeftAnswer, RestUi.ChooseRestTime, ICampRestUi |
+| 0x2463D | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | RestUi.PartyHealed, CampState.HealTicks, PartyTools.EncampFix |
+| 0x246F1 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | ICampRestUi, CampRest.PrepTick, CampSpells |
+| 0x247B3 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | ICampRestUi, CampRest.PrepTick, CampSpells |
+| 0x248D6 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | CampState.PrepTimers, CampRest.Run, CampRest.PrepTick |
+| 0x2497E | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Cp | oracle, C#, spec | CampRest.Run, CampRest.PrepBaseTick, CampSpells |
 | 0x24A66 | rest loop | W | play | Cp | oracle, C#, spec | TradeContext.HoldPositionLine, SpellLists.CampScreens, CampScreens.Save |
 | 0x24C2C | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
@@ -1139,7 +1139,7 @@ Library segments (status L, not listed one by one):
 | 0x25191 | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Pool |
 | 0x25269 | see `shop-format.md` Shop menu | W | play | Cb Sh | oracle, C#, spec | IdentifyResult.Share |
 | 0x252C3 | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Share |
-| 0x2568A | see `combat-menu.md` View / Use | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CharacterView.DropMoney, FightItemScreens.DropMoney, FightItemScreens.DropCoins |
+| 0x2568A | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | CharacterView.DropMoney, FightItemScreens.DropMoney, FightItemScreens.DropCoins |
 | 0x25711 | see `shop-format.md` Take | W | play | Cb Sh | oracle, C#, spec | MoneyScreens.Take, IdentifyResult.TakeMaximum, IdentifyResult.Take |
 | 0x2581C | coin row parser: the picked row's coin kind and its amount-question label | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | PartyMenuFlow.Coins, MoneyScreens.Take, CombatChooser.ChooseCoins |
 | 0x25974 | see `combat-format.md` After combat | W | play | Cb Sh | oracle, C#, spec | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Take, MoneyScreens.TakeMaximum (s48: the maximum is the pool up to 65535) |
@@ -1223,7 +1223,7 @@ Library segments (status L, not listed one by one):
 | 0x2A0BA | spell routine for spell 67 | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | EffectTexts.BySpell, FightSpells.MoreRoutine |
 | 0x2A0F1 | effect handler 88 | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorTextCatalog, CombatMsg, EffectHandlers.CallHoldHandlers |
 | 0x2A255 | see `combat-menu.md` View / Use | W | play | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | TradeContext.IsScroll, FightSpells.IsScroll, FightSpells.UseItemNow |
-| 0x2A2A2 | see `camp.md` Rest → | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells.UseItemNow, FightSpells.SpendItem, FightSpells.RemoveScrollSpell |
+| 0x2A2A2 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Cb Cp Sh | oracle (caller), C#, spec | FightSpells.UseItemNow, FightSpells.SpendItem, FightSpells.RemoveScrollSpell |
 | 0x2A332 | see `combat-menu.md` before | W | pres | Pm Ex Cb Cp Sh | oracle, C#, spec | CombatMsg, CombatChooser.SayCast, RestUi.CastOne |
 | 0x2A42B | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Su | oracle, C#, spec | RestUi.UseItem, FightSpells, SpellGlobals.Ds6DB5 |
 | 0x2A7C8 | empty routine (unit init or empty handler) | W | play | Su | spec | — |
@@ -1243,7 +1243,7 @@ Library segments (status L, not listed one by one):
 | Address | Role | St | Kind | Paths | Evidence | Port (C#) |
 |---|---|---|---|---|---|---|
 | 0x2AEEA | see `camp.md` View from the camp, shop, temple and loot menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorTextCatalog, PartyMenuFlow.View, PartyMenuFlow |
-| 0x2AF10 | see `camp.md` Rest → | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorGame.OutsideEffects, CampScreens.Rest, IFightEffects |
+| 0x2AF10 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle, C#, spec | PorGame.OutsideEffects, CampScreens.Rest, IFightEffects |
 | 0x2B04A | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | InAuraRange, EffectHandlers.CharmGazeRangeResidue, EffectHandlers |
 | 0x2B1E4 | see `combat-format.md` A creature's turn | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | BaseItemTable.IFightEffects, IFightEffects, FightRules.TriggerDamageAttacker |
 | 0x2B9D1 | terrain effects (stinking cloud) after a step and at the end of round | W | play | Pm Ex Cb Cp Sh | oracle, C#, spec | IFightEffects, EndOfRoundCreature, FightMenu.Move |
@@ -1263,7 +1263,7 @@ Library segments (status L, not listed one by one):
 | 0x2C046 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec, `[?]`×1 | FightSpells.Enlarge, EffectHandlers.RaiseStrength, EffectHandlers.Gauntlets |
 | 0x2C22E | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.AttackMade, CombatChooser.EffectMessage, CombatMsg |
 | 0x2C540 | see `camp.md` Magic menu | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorTextCatalog, CombatChooser.AttackMade, CombatChooser.EffectMessage |
-| 0x2C647 | see `camp.md` Heal | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | EffectKind.EffectLabels, CampScreens.Rest, PartyToolsContext.Effects |
+| 0x2C647 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | EffectKind.EffectLabels, CampScreens.Rest, PartyToolsContext.Effects |
 | 0x2C753 | see `combat-format.md` The fight | W | play | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | PorTextCatalog, OutsideEffectMessages.Show, CombatMsg |
 | 0x2C81C | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 
@@ -1275,7 +1275,7 @@ Library segments (status L, not listed one by one):
 | 0x2C936 | list window: the list's length | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | ListWindowRoutine |
 | 0x2C99A | menu routine: parse the menu words (digits and capitals start words) | W | play | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | KeyRequest.MenuEntries, Draw.WordCount, DrawLine |
 | 0x2CAA9 | menu routine: draw the menu line | W | play | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | DrawLine |
-| 0x2CC8C | menu routine (horizontal words) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | PorAmigaText, Setup.PenSites, DosKeys.KeypadMenuScan |
+| 0x2CC8C | menu routine (horizontal words) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv Sv | oracle (caller), C#, spec | ClientPlayer, CombatScreen |
 | 0x2CFCA | see `start-menu.md` 1a. The introduction | W | play | Su Pm Ecl Cb Cp Sv | oracle (caller), C#, spec | CombatView.Row24Writes, CombatChooser.Attach, CombatChooser.BattleBegins |
 | 0x2CFE0 | list window: last label at or above k (result unused by 0x2D073) | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | ListWindowRoutine |
 | 0x2D073 | list window: the rows from the top | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | ListWindowRoutine, Draw.DrawRows |

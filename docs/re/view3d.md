@@ -100,7 +100,10 @@ All 8 × 8 tiles share one numbering (Put8x8Symbol). Number 0 is "nothing". The 
     block 25: `PorViewArt` then leaves the slot as it is and logs a diagnostic (the game would stop there).
   - `PorAreaEntryTests` enters every script 0..32 this way. Script 19 (the overland) loads no map and is refused.
 - **The tile-block loader 0x32270** (read whole; arguments block, symbol block; callers the start-up 0xE600 and
-  the wall-set loader 0x2F6FF):
+  the wall-set loader 0x2F6FF; run under emulation, `por_picture_oracle.py` "tiles", 76 loads: every picture block of
+  8X8D1..8 into symbol blocks 0..4, missing blocks and blocks 5 / 7 / 255 refused, tiles equal `PorViewArt.Tiles`; the
+  wall-set loader "walls", 146 calls on one machine per disk, every WALLDEF record into slots 1..3, slots 0 / 4 and a
+  missing record, equal `PorViewArt.LoadWallSet`; `PictureLoadProgramTests`):
   - a symbol block outside 0–4 (the set constant at the unit's CS:0000, bits 0–4) returns at once. The WALLDEF size
     check keeps every wall set inside slots 1–3, so neither caller is refused;
   - the file name is `8x8d` + the disk byte DS:5376 (Str, width 1); the block is read (START 0464:0111, picture
@@ -114,7 +117,8 @@ All 8 × 8 tiles share one numbering (Put8x8Symbol). Number 0 is "nothing". The 
 - LOADPIECES with 255 empties a slot: handler 0x19BA (read with the decompiler, not run) writes only the cache words
   below and calls nothing else, so the program keeps the slot's bytes and tiles. The engine zeroes them
   (`WallBuffer.Clear`); nothing draws an emptied slot, so nothing shows it.
-- **The wall-set cache** (run under emulation, `por_wallcache_oracle.py`, 2000 random calls): per slot 1..3 a set
+- **The wall-set cache** (run under emulation, `por_wallcache_oracle.py`, 2000 random calls, `PictureLoadProgramTests`;
+  under the Client's old rule, (set, k + 1) for every loaded slot, 389 of them left different cells): per slot 1..3 a set
   word DS:6AAE + 4·slot and a slot word DS:6AB0 + 4·slot, copied by the game save into $4AFA + k / $4AFD + k
   (0x1FE70) and put back by the load (0x1FBEE, location type ≤ 1) before it reloads every slot whose set word is not
   negative. 0x2F6FF sets both words of every slot its record fills to 0xFFFF, then the first slot to (the set, 10
@@ -293,11 +297,13 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   (GAME.OVR 0xE667–0xE673, far pointer DS:6A5C) and never cleared; only the GEO loader (0x2FA66–0x2FAC8) and the
   door edits (0x166E3–0x168F0) write it, the accessors (0x2ECCA–0x2EED1) read it. Load reads map $49C5 only for
   location type < 2 (0x1FBB3), so a save of location type 2–4 leaves the buffer as it was, and with $49E6 ≠ 0 the
-  redraw draws the 3D view from it. DOSBox-X: a save of location type 2 with $49E6 = 1 (every vector EXIT) loaded
+  redraw draws the 3D view from it. DOSBox-X: a save of location type 2 with $49E6 = 1 (every vector EXIT; scratch save H, made from save A) loaded
   at the start-up: the buffer (state dump) all zeros, the 3D view of an empty map (sky and ground only); the slums
-  loaded, their hall, Remove × 6, then a Load of that save: the buffer equal to GEO2 block 20 byte for byte and the
+  (scratch save G) loaded, their hall, Remove × 6, then a Load of that save: the buffer equal to GEO2 block 20 byte for byte and the
   view the slums' corridor at 15,4 W. That screen is the overland interface's (START 0x36FE, DS:49FA 2):
-  its layout 0x2E03F draws the windows (1, 1)–(15, 15), (17, 1)–(38, 15) and (1, 17)–(38, 22) in that order, so no
+  its layout 0x2E03F (run under emulation on the EGA model, `por_overlandframe_oracle.py`, `OverlandFrameProgramTests`,
+  16 patterned screens against `Chrome.Clear` + `Chrome.Box`) draws the windows (1, 1)–(15, 15), (17, 1)–(38, 15) and
+  (1, 17)–(38, 22) in that order, so no
   inner box and no joint at (16, 16) (the text box's top edge runs through it; also on the real overland, save
   `save-overland 26 10,20,N`; after View's exit START 0x3379 draws the 3D layout and the joint is back); the redraw
   0x370B draws the 3D view (its 3D branch draws no marker), then 0x3710 the marker alone (0x2DB87, frame DS:6DDC,
@@ -328,14 +334,15 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   interface (START 0x36FE, no joint) is drawn only at a command routine entry with DS:49F9 < 2 (0x17285), and DS:49F9
   is written only by the command routine's end (0x173E7, := DS:49FA), the area loop's restart (0x3F28, := the old
   DS:49FA) and the start-up (0xE9BE, := 1); on the overland it is 2–4 after the first command, so only a load or an
-  entry from a 3D area brings the joint-less layout back. DOSBox-X, on block 26's overland at 10,20 N with a run-once
-  test vector 0: one monster 1 fought (Alt-Q) then its loot, a COMBAT with only TREASURE 100 copper (the loot),
+  entry from a 3D area brings the joint-less layout back. DOSBox-X, save A put on block 26's overland at 10,20 N with a run-once
+  test vector 0 (vector 0 pointed at test code past the script's end, $B300, run once by a flag at $B6F0): one monster 1 fought (Alt-Q) then its loot, a COMBAT with only TREASURE 100 copper (the loot),
   CLRMON + $6E6C = 1 + COMBAT (the shop), $6DE2 = 1 (the temple): the joint on each screen, after Exit and after the
   next step; the window blank with the box. The Client equals each screen pixel for pixel but the help lines (and the
   chest's twinkle frame on the loot screen). `ExploreScreen.OverlandBoxed` (the camp,
   `Venue.Shop`, `Venue.Loot`). Tests `EntryScreenTests.A_shop_or_temple_on_the_overland_brings_the_joint_back_for_good`,
   `The_loot_menu_on_the_overland_shows_the_chest_in_the_box_and_the_joint_stays`.
-- **The same on the Amiga** (P + FS-UAE: `program` read; FS-UAE on the same overland set-up, the Client
+- **The same on the Amiga** (P + FS-UAE: `program` read; FS-UAE on the same overland set-up (disk A's save A put on
+  block 26's overland at 10,20 N as `save-overland` does, vector 0 the same run-once test code), the Client
   `--art amiga` on the DOS test saves). The
   Amiga frames the screen as whole windows (por-art-formats.md §4 "Window frame"), so the "joint" is which window is
   drawn last over a shared cell. The overland interface (hunk 13 +0x5E80, the copy of START 0x36FE: $ba := 3, then
@@ -370,8 +377,8 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   list, por-art-formats.md "Creation's list labels"); a real machine whatever was there: an uninitialised read, so
   the first shop or temple of a session could show any head and body (or none). Fixed as an original bug
   (`original-bugs.md`): the engine starts at 0, 0, as DOSBox-X and the Amiga. HEAD3 and HEAD4 have a block 0, HEAD2
-  (the slums, whose shop was checked in DOSBox-X) has none. **After a portrait** (DOSBox-X, vector 0 =
-  `SAVE 5 → $6DE1`, `PICTURE 2`, then the temple or the shop): the temple and the shop show head 5 + body 2 in the
+  (the slums, whose shop was checked in DOSBox-X) has none. **After a portrait** (DOSBox-X, scratch saves: save A with vector 0 =
+  `SAVE 5 → $6DE1`, `PICTURE 2`, then the temple or the shop as test saves G / F): the temple and the shop show head 5 + body 2 in the
   box, the temple again after the heal list (the probe logged 05 02); the Client pixel-equal but its help lines
   (rows 12–13). **The Amiga after a portrait** (P + FS-UAE): hunk 4 +0x5DC has two callers, PICTURE with
   $6DE1 ≠ 255 (hunk 16 +0x238E) and the close-up (hunk 4 +0x7C8), as DOS. FS-UAE (the overland set-up, vector 0 =
@@ -402,7 +409,13 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   entry only, so a count running past column 39 writes into the next pixel row (no v1.3 caller does; the same for
   the cell blank 0x767B). The cell is opaque, on both pages. In CGA mode (DS:4A1E = 0) the colour goes through a
   16-entry table at DS:25D5; in EGA it is used as is.
-- **The text primitives** (run under emulation on an EGA model, every pixel compared, `TextDrawProgramTests`): the
+- **The text primitives** (run under emulation on an EGA model, every pixel compared, `TextDrawProgramTests`;
+  `por_textdraw_oracle.py`, fixture `text_draw.json.gz`: the model has the sequencer map mask, the graphics
+  controller's set/reset, rotate, mode and bit mask, write modes 0 and 2, both pages A000 / A200; the screen is filled
+  with a pattern first so a transparent draw would show; a made-up 256-glyph font, glyph 32 blank; every 8 × 8 cell
+  written logged; the test draws the same case with the Client's `TextFont.Draw`, `Chrome.Clear` / `Box` / `FrameCell`
+  on the same pattern; cases: glyph 700, string 300, cell blank 150, window 200, the delay over 0–255, GetTime 1840
+  readings, the key poll 200): the
   string draw 0x76B6 maps every byte as 0x726F with its flag (UpCase mod 64: '`' (0x60), '{' … '~', control bytes
   and 0x80–0xFF included); the cell blank 0x767B; the window-inside blank 0x4047 and the box blank 0x7E63 (the same
   in EGA, each through 0x7147 per page); the frame 0x3F10 (every one of its 38 call sites passes style 0; style 3
@@ -449,7 +462,7 @@ EXIT: (1, 17), no clear). Every counter of the routine is a **byte**: the positi
    comes back to column 0), with the typing wait, for ever. Every string of 255 characters ends in such a word, so
    **a text of 255 characters or more hangs the program** after its last word; the row it was on then shows, from
    one lap on, the same 40 cells for ever (columns 0 and 39 over the frame), and no key does anything. **D**
-   (DOSBox-X, vector 0 = PRINTCLR of a 255-character text, then HMENU "WAIT"): the first page, the
+   (DOSBox-X, scratch save A, vector 0 = PRINTCLR of a 255-character text, then HMENU "WAIT"): the first page, the
    prompt, then "TEXT FOR THE ?LONG TEST TEXT FOR THE PR" on row 18 from column 0 to 39, unchanged 25 s later and
    after Return; the WAIT menu never came. The same text cut to 254 characters printed and reached the menu. The ECL
    texts of v1.3 are at most 205 characters (ECL6 block 19 $9B70, all blocks scanned) and memory texts stop at 255
@@ -516,7 +529,7 @@ camp's entry and an interrupted rest (0x196C7, 0x3B3B) and its Cast, Memorize, S
 Trade (0x22781, 0x231A4) and Cast's target pick (0x27AFA). Besides: EXIT after a PROTECT into the window (0xD75 /
 0xDA7), the script switch from the overland into a 3D area (0x3FCD: DS:49F9 > 1 and DS:49FA = 1) and PICTURE only
 with $49E6 = 0 (0x15C7–0x15E8: so not in the 3D view; on the overland a PICTURE draws the box and CLEARBOX alone does
-not, D). **D** (vector 0 = CLEARBOX, Up: the ring blank): C on a fighter (the no-spells
+not, D). **D** (a scratch save with vector 0 = CLEARBOX, Up: the ring blank): C on a fighter (the no-spells
 message, no list) leaves it blank; V and Escape, and C on Brother Sean with the list and Escape, bring it back.
 Client: `ClientPlayer.InterfaceDrawn` (START 0x3379 by `AreaLoop.DrawInterface`: the hall's end, a load's
 entry, View's exit, Cast) ends it, as do the venues, the fight and EXIT; the CLEARBOX run's screens equal
@@ -588,7 +601,7 @@ PauseOnly and DELAY (Delay START 0xA69C: a busy loop on the BIOS tick byte) read
 meanwhile waits; the **next key read takes the last of them** (a waiting key answers the page prompt at once, then the
 next GetKey takes the rest).
 
-**D** (DOSBox-X, `START STING` at the start-up party menu; keys typed during the hall word's message,
+**D** (DOSBox-X, 3000 cycles, `START STING` at the start-up party menu; keys typed during the hall word's message,
 J's pause of 225 ms): X then C opened Create (the last key); X then Right opened **Modify** (Right's scan code 0x4D
 read as 'M'); Right then C did nothing and C was used up (an extended 0x63, which the menu ignores); 14 X then C opened
 Create; 15 X then C (16 waiting) and 16 X then C did not: the BIOS buffer holds **15 keys and a key pressed when it is
@@ -752,8 +765,9 @@ points above. Client: `ClientPlayer.ReleaseRosterNames` copies the members' reco
 `Chrome.PartyList` draws the copies (`RosterAsDrawn`); a member that joined since is drawn from memory. START's member
 pick draws the list with its pick lit and DS:5D92 unchanged (00BA:2CA1), which stays until the next drawing
 (`ReleaseRosterNamesLit`). DOSBox-X runs: rest with revive, handler 62 and 15 136 of 136; camp Cure Light Wounds 43 of
-43; revive / step / turn / re-encamp / icon editor 85 of 86 (one row-24 transition frame). **D** (the camp: Alter,
-Drop, No): DOSBox-X types Drop's message from its first character, ~42 ms apart at speed 4 as the Client (the typing
+43; revive / step / turn / re-encamp / icon editor 85 of 86 (one row-24 transition frame); Drop's yes/no 35 of 42 at first, where the first 4–5 characters
+of a typed message seemed to come at once: the capture's old blocking key grab lost ~0.27 s after each key, not the
+program. **D** (save A's camp: Alter, Drop, No; with a grab that keeps grabbing while a key is held): DOSBox-X types Drop's message from its first character, ~42 ms apart at speed 4 as the Client (the typing
 0x7737 draws each glyph straight into both video pages, then Delay(DS:49E2 × 10)); 31 of 38 Client frames equal, the
 misses the help lines and the run's first frame.
 Not drawn: a step (0x16D58, the move 0x17438), a turn (0x2ED72 + 0x2EEF4), the area map toggle (0x2EEF4), Search and
@@ -779,7 +793,7 @@ vector 4, as `PorGame` does (0x1FBEE).
 
 **Valjevo Castle.** Save A placed with `save-area` (`--walls 24,-1,1 --cell 49E7=1 --cell 49E8=1`, the state
 block 6's entry leaves; `--cell 49C5=M` for the hedge-maze script 5, which loads no map in its vector 4 so the Load
-re-reads map $49C5), loaded from the main menu in DOSBox-X. Block 3's vector 4 takes map 3 or 5 from
+re-reads map $49C5), loaded from the main menu in DOSBox-X (`MACHINE=ega`). Block 3's vector 4 takes map 3 or 5 from
 the facing (table $9C24: N, W → 3; E, S → 5); blocks 4, 5 and 7 load no wall set, so the saved 24/–/1 show (the castle
 wall types 11, 14, 15 come from set 1 in slot 3; types 1–10, the walls 3, the hedges 7–9 and the tower's 2–4, 6 and
 10, from set 24's two blocks in slots 1–2).

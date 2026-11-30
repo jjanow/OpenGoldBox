@@ -85,6 +85,14 @@ start on the 0x05 and 0x86 squares at least. Then:
 
 ## Fight start (0xE402) — P; D for the goblin fight
 
+Run under emulation: `por_aiturn_oracle.py` "start", 300 starts (3D and wilderness; 0xCE75 run only to choose
+wilderness squares, the codes no arm names avoided), `AiTurnProgramTests.The_fight_start_matches_0xE402_with_0xD815_and_0xD8B2`
+against `EncounterHost.StartFight` + `FightPlacement.Start`: the whole arena block (header and cells), slots, slot
+creatures, the list after placement, bodies, records (NPC morale), combat records, teams, DS:6E2F / 6E30 / 6DE3 / 6822 /
+6715, VM $6E33 / $6DC6, RandSeed; the tile set loader 0x31A8E trapped and logged. (On codes no arm names, seen four
+times in 300 on the central map, 0x86 and 0xFD, Core's arena and draw count differed from the first cells on, 16–176
+draws apart.)
+
 Beyond the VM bookkeeping already in `EncounterHost` ($6E33, $6DC6, DS:5D9A): DS:6E30 (quick magic) = 0, DS:6DE3 (round
 counter) = 0 (settles `FightState.RoundCounter`'s `[?]`), DS:6822 = 0, DS:6715 (bodies) = 0, DS:6DBB = nil, the 8 body
 entries DS:66DD cleared; 0xD815 (arena); 0xD8B2 (records: also facing = DS:02F2[party facing ÷ 2], + 4 mod 8 for hostile
@@ -101,8 +109,8 @@ pause comes first and the line stays up only for the time of those loads and bui
 code timing: the static call trees from the line to the combat screen, 0xD815, 0xD8B2, 0xDFC6, START 0x464:0x248E and
 START 0x3728, hold no Delay, PauseOnly, key wait or BIOS-tick read; a user decision if the line should stay longer).
 **Every fight** shows it: 0x9881 is the only caller of 0xE402 (stub 0x3B:0x25, call at 0x9899), and the text comes
-before 0x9881's "done at once" test (duels and fights with an empty side included). **D**: the line appears whole in
-one frame (not typed) on the area screen's blank row 24 after the speed-4 pause (~0.9 s after the step); it stayed
+before 0x9881's "done at once" test (duels and fights with an empty side included). **D** (3000 cycles, ~70 grabs a
+second): the line appears whole in one frame (not typed) on the area screen's blank row 24 after the speed-4 pause (~0.9 s after the step); it stayed
 0.73 s, then the screen was cleared to the combat grey over 0.3 s with the line still up, then the combat map: about
 1 s of load and draw time on that machine.
 
@@ -130,7 +138,8 @@ for byte; placement reproduces every slot of DS:5F2B/65BD; the facings are 7 (pa
 loader and the first round, and placement draws none.
 
 **DOSBox, facing W** (`fight_west`: test save D of `por_test_saves.py`, 15,4 W, 6 party + 8 goblin guards): the same
-holds (arena, all 14 slots, facings 6 and 2, 28 draws to the first menu). The Client draws its seed from the clock as
+holds (arena, all 14 slots, facings 6 and 2, 28 draws to the first menu). A placement difference once seen in this
+fight was the **seed**, not placement. The Client draws its seed from the clock as
 the game does, and placement gives the same slots for every seed tried. The round start's 1d6 per creature, though,
 picks who acts first, and the view is centred on that creature (Client seed 1: Darkstar's menu, view moved; that
 boot: Phineas's). To compare a fight screen with DOSBox-X, take a state before the
@@ -155,7 +164,8 @@ after it).
   (pointer, x, y, terrain under it), the cell becomes 0x1F unless it is 0x1E; the icon leaves the map (size 0); combat
   record initiative, movement, spell, guard = 0. `[?]` Its first test reads body entry DS:70C7 (a drawing index), not
   each entry. Only 8 entries are cleared at the start; a 9th would overwrite DS:6715 and the arena pointer `[?]`.
-- **0x317E1** (put a creature at x, y; used by the move menu's undo): size = 0x6C AND 0x7F, probe in place; another
+- **0x317E1** (put a creature at x, y; used by the move menu's undo; run under emulation, `por_handler_oracle.py`
+  "place", 80 cases: in a fight or not, bodies, moving, not-party, every instruction): size = 0x6C AND 0x7F, probe in place; another
   creature, terrain 0 or cost 255 → size 0, false; else true, and when moving a party member its bodies are cleared and
   the cell gets back the terrain under the last one (unless that was 0x1F) when no other body lies there.
 
@@ -233,15 +243,17 @@ mover out of play or helpless): slots, the cell grid, records, +6, +7, +0x0F, +0
 equal `FightMoves.MoveOne`; no draws. 80 terrain checks 0x2B9D1 (see `spells-effects.md` "Terrain"). The callers'
 hand-off (menu 0xA48F–0xA512, AI 0xB678–0xB6E2) read whole: both as `FightMoves.MoveAfterChecks`.
 
-**D** (guards after a step; save A with 4 orcs of MON2, every party member on Guard, the same keys on both sides,
-`fight_frames.py`): an orc stepping next to Bakshi on guard: the step is drawn, then Bakshi's guard attack (0x12E22)
+**D** (guards after a step): `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200` (save A, 4 orcs of MON2),
+RandSeed 12345 written into a state, every party member Guard on its Done menu (Quit when Guard is not offered), 60
+keys, the same keys on both sides (`fight_frames.py`). An orc stepping next to Bakshi on guard: the step is drawn, then Bakshi's guard attack (0x12E22)
 and its messages. With `Fight.StepDrawing` / `StepDrawn` / `GuardAttacking` 738 of 743 Client frames are found among
-DOSBox-X's (the guard sequence all found). The compare looks each Client frame up among DOSBox-X's; it does not check
-their order. Showing the first half as a frame of its own gives a frame DOSBox-X never shows. Misses: the first frame,
+DOSBox-X's (the guard sequence all found); without the three step states 737 of 742. The compare looks each Client frame up among DOSBox-X's; it does not check
+their order. Showing the first half as a frame of its own gives a frame DOSBox-X never shows. Misses, the same with and without the step states: the first frame,
 the panel's name box three times, and one frame with the cursor box on an orc after a step where DOSBox-X's same scene
 has none `[?]` (not traced).
 
-**Free attacks 0x130AD** (before a move; run under emulation, `por_round_oracle.py` "free"; the facing cone's
+**Free attacks 0x130AD** (before a move; run under emulation, `por_round_oracle.py` "free", 200 cases, MakeAttack
+trapped and logged with phase and attacks, test `Free_attacks_match_0x130AD`; the facing cone's
 start > end wrap at 0x132E4 not reached by those cases): the adjacent enemies now, minus those still adjacent from the
 cell one step on
 (the slot is moved for that count and back). Each remaining one, while the mover is in play: not helpless, may attack
@@ -256,7 +268,8 @@ attacker its turn.
 the attacker's trigger-0 effects (with +0x0A = target for the call); true when DS:681E stayed 0
 (`FightState.TargetRefused`).
 
-**Flee 0x13465** (the menu's yes at the edge; the AI's own choice when +0x14 is set and the probe shows the edge):
+**Flee 0x13465** (the menu's yes at the edge; the AI's own choice when +0x14 is set and the probe shows the edge; run
+whole under emulation with 0x2BDF0, `por_round_oracle.py` "flee", 200 cases, every instruction):
 away when no enemy is in sight (count targets, range 255); else when the fastest enemy in play (0x15103: movement
 0x1291E shr 1, list order) is slower than the creature's movement shr 1, or as fast and **1d2 = 1** (the only draw).
 Away: 0x2BDF0 with status 3: in play 0, status 3, HP kept (other statuses get HP 0), icon off the map, actions end, the

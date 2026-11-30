@@ -412,7 +412,9 @@ START 0x2B8B is START 0x16EC with the pause and no picture (P; layout in camp.md
 the map brought to the creature when not wholly in view (0x310D0(8, 3, x, y)), cue DS:261C / 261A, 0x228C(…, pause 0),
 then DS:49E2 + 1 rounds (effect) or one round (damage) of the four frames at its cell, 70 ms each with the background
 put back after each, cue 10, and for damage the game-speed pause. `CombatPlayer.ShowHit` / `CampScreens.EffectMessage`
-match.
+match (run under emulation: `por_message_oracle.py`, `MessageProgramTests`: 180 fight cases against `ShowHit`, 60
+outside against `CampScreens.EffectMessage`; the cast message 0x2A332, 120 cases, its fight branch against `SayCast`,
+its camp branch's log checked cell by cell against `CampScreens.CastOne` by reading).
 
 **Spell routine messages** (DOS v1.3 program read). Direct messages use START 0x16EC with row 10 and the
 game-speed pause. Animated messages use START 0x2B8B (far entry 00BA:1FEB) with effect frames. They use the same
@@ -466,11 +468,27 @@ from the player's GAME.OVR, `PorTextCatalog`). Handler 30's panel redraw is the 
 `dosbox-trace-method.md` "The same dice without states"): 21 and 30 in a fight (row 10, the same frames on both sides;
 Silence is an aura: id 0x15 is in the set 0x2B04A tests with START 0xBD40, CS:0140 of unit 0x2AEEA, with 0x2D, 0x2E
 and 0x31), and 4, 7 and 43 outside (a camp Rest: name on row 19, text on row 20, in that order) equal in DOSBox-X and
-the Client; so are 23 (a Spiritual Hammer's gains-an-item text at the caster's next turn: panel row 10, typed, the
+the Client (set-ups: the fight is save A + 4 orcs, `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200`, with
+Silence 0x15 on the first member, coughing 0x1E on the second and Haste with param 0, 0x27, on the third as `.SPC`
+records appended, All-Quick: 865 of 868 Client frames equal, the misses 19–20 px glyphs while typing; outside, the
+same save with effects 4, 7 and 0x2B of one minute on three members and a camp Rest of 25 minutes, every Client frame
+equal but the key hints); so are 23 (save A + 4 orcs, Brother Sean with two Spiritual Hammers memorised, `fight_save.py …
+--spells 4:28,28`: a Spiritual Hammer's gains-an-item text at the caster's next turn: panel row 10, typed, the
 pause, the rows cleared, as the Client's `HandlerMessage` path places it), 28 (six lost images, magic-users' wand and
 Magic Missile at a party under Mirror Image, effect 0x1C param 4), 39 (Haste ageing at the fight's first round start),
 the missile dodge (a dart at a thri-kreen, effect 0x68) and the paralysing hit (the thri-kreens' 0x43), each typed in
-the same frames and order on both sides.
+the same frames and order on both sides. Set-ups (`fight_save.py` saves, effects as 9-byte records appended to the
+members' `.SPC`, the Randomize patch and `--seed 0`, DOSBox-X at 3000 cycles for the first fight and 10000 for the
+longer ones, All-Quick with `fight_frames.py grab --rule QUICK=q` unless said): **MU** (28), three magic-users (MON2 id
+94, HP 40 patched), the party at 200 HP with Mirror Image (0x1C, param 4) on every member: 2008 of 2011 Client frames
+equal; **TK** (39, the dodge, the paralysing hit, five times), two thri-kreens (MON6 id 118, effects 0x68 and 0x43),
+the party at 200 HP, Haste (0x27, param 0) on Thrender Grone: 2939 of 2966 (the misses half-drawn moving icons and
+glyphs of 7–46 px, the turn-start intermediate, cursor boxes on AI turn starts); **Cloud** (40's body branch), the TK
+fight with Darkstar holding two Stinking Clouds at magic-user level 9 (`--char 5:0x9B=9`), his first turn C, C,
+Manual, Left, Left, Target (the cloud on Bakshi's square): 2615 of 2640; **Hammer** (23), save A + four orcs, Brother
+Sean with two Spiritual Hammers, his first turn C, C: 540 of 548 to the continue question. Before the cloud fixes the
+Client drew the cloud at once (1406 px for 20 frames) and cleared it at once at its end (573 px); before the free-attack
+fix it scrolled the view to a Quick member's free attack (4060 px).
 | 40 cloud ends | 0xF9A4 | — | 0xF903 (CS:0CA8) | START 0x1693: row 24, green | yes |
 | 135 too weak | 0x11DCA | — | 0x11D76 (CS:311B) | START 0x1693: row 24, green | yes |
 
@@ -620,7 +638,10 @@ The panel's creature lines:
 START 0x1583 draws the name colour and HP once; damage and leaving play do not redraw them (the vampire above kept
 its yellow name and HP 1 through the damage and death texts). Client `CombatView.ShownLines`, taken at each 0x1583
 (`ShowPanel`, Manual's panel, the attack-ally question). The AC and the weapon line (START 0x1675, the count
-included) are drawn once too (DOSBox-X: Darkstar's dart count kept through his throws): `CombatView.ShownGear`.
+included) are drawn once too (DOSBox-X: Darkstar's dart count kept through his throws): `CombatView.ShownGear`
+(checked on the TK fight of "Handler messages" again, All-Quick, DOSBox-X at 10000 cycles, compared up to DOSBox-X's
+last grabbed frame, Phineas's turn at 222 s: 2552 of 2568 Client frames equal after the fix, 2549 of 2566 before; the
+misses the help lines, half-drawn moving icons of 14–46 px and AI turn-start intermediates of 341–377 px).
 
 Where to see each (for the DOSBox-X check; monsters from the MON*SPC sets, loaded as another disk's
 monsters: dosbox-trace-method.md "Monsters of another disk"):
@@ -688,7 +709,7 @@ monsters: dosbox-trace-method.md "Monsters of another disk"):
 | 28 Spiritual Hammer | 0x289DB | resolution with removal on; handler 0x17 on the first target |
 | 32 Mirror Image | 0x28AA2 | strength 1d4 |
 | 5, 6, 7, 8, 11, 16–19, 22, 24, 25, 29–31, 33, 50, 52–54 | 0x28101 (5, 11, 18, 22, 29), 0x2813B (6, 7, 16, 17, 52–54), 0x2817A (8), 0x284B1 (19), 0x28801 (24), 0x2883A (25), 0x28A2E (30, 50), 0x28A67 (31), 0x28AE4 (33) | plain resolution (the table's effect) |
-| 34 Stinking Cloud | 0x28B29 | DS:6820 = 1; a node at the end of DS:6DBB numbered by the current character's nodes **except the list's last** (the walk stops on it: a quirk, so numbers repeat); effect 0x28 on the current character for (level) minutes, param = number × 16 + level, removal on, added by the plain add 0x2BD3C (not 0x2C540: an older 0x28 record of the same caster stays; **D**: a level-3 magic-user's second cloud a round after its first, both numbered 0, the first's cells kept beside the new ones and each cloud gone at its own time-out, DOSBox-X and the Client equal). Cells i = 1..4 at aim + direction DS:290D[i] (8, 2, 3, 4: a 2 × 2 block): slot kept; terrain > 0 with cost < 0xFF → clouded. Kept terrain: its own; under 0x1E the last earlier node's kept terrain ≠ 0x1E for that cell; under 0x1F the last body entry's on it. Clouded cells = 0x1E; message, redraw; terrain check 0x2B9D1 on each creature found |
+| 34 Stinking Cloud | 0x28B29 | DS:6820 = 1; a node at the end of DS:6DBB numbered by the current character's nodes **except the list's last** (the walk stops on it: a quirk, so numbers repeat); effect 0x28 on the current character for (level) minutes, param = number × 16 + level, removal on, added by the plain add 0x2BD3C (not 0x2C540: an older 0x28 record of the same caster stays; **D**: a level-3 magic-user's second cloud a round after its first, both numbered 0, the first's cells kept beside the new ones and each cloud gone at its own time-out, DOSBox-X and the Client equal: 885 of 893 Client frames; the caster of combat-ai.md "Items, spells, turning" with two clouds memorised, `--monpatch 94:0x2F=2,0x72=2,0x18=0,0x19=34`, every member Done → Quit, 75 keys). Cells i = 1..4 at aim + direction DS:290D[i] (8, 2, 3, 4: a 2 × 2 block): slot kept; terrain > 0 with cost < 0xFF → clouded. Kept terrain: its own; under 0x1E the last earlier node's kept terrain ≠ 0x1E for that cell; under 0x1F the last body entry's on it. Clouded cells = 0x1E; message, redraw; terrain check 0x2B9D1 on each creature found |
 | 35 Strength | 0x28F59 | gain: MU level 0x9B > 0 → 1d4; cleric 0x96 or thief 0x9C > 0 → 1d6; fighter 0x98 > 0 → 1d8 (each rolled, the last kept; none → uninitialised `[?]`, 0 here); Str + gain > 18: fighter → 18 / min(100, excess × 10 + 0x16), others 18 / 0; raise 0x2C046 (message); effect 0x26 for the duration with the code, removal on |
 | 36 Animate Dead | 0x29087 | DS:6820 = 1, list emptied, budget = level; whole creature list while budget: status 6, type 0, 0x317E1 on its square → param = level + old hostile × 16; hostile = current's, 0x10F = 1, 0x76 = 2, 0x6B = 0, 0x72 = 6, memorised cleared, 0x84 → 0xB2 (> 0x7F) or 0xB3, type 4, in a fight +0x0A cleared; budget − 1; 0x2C753 with max HP → effect 0x20 (permanent, param, removal on) and status 1 |
 | 37 Cure Blindness | 0x2922F | first target loses 0x21 (0x2BF6B, message) → message |
@@ -877,7 +898,11 @@ compare DS:4844 / 4845 and DS:6819, 681C, 6820. Every instruction of 0x27F67–0
 skip (0x286CD), which no caller reaches. Snake Charm's budget lives in DS:4844, as in the program. Outside a fight
 (DS:49F3 = 0); text and drawing trapped; 0x2AA87 and START 0x1758 skipped, START 0x3AF7 answers "no limit" (the
 seams do the same). Restoration with the real limit and level stats: `por_restore_oracle.py` ("Restoration at the race
-limit"). Handlers 73–77, 121 need the fight's slots and attack: hand tests (`EffectHandlersHoldsTests`); 40 with
+limit"). Handlers 73–77, 121 need the fight's slots and attack: hand tests (`EffectHandlersHoldsTests`); 73 and 74
+also run in `por_handler_oracle.py`'s call cases (their own seed after the others, 200 cases each, MakeAttack run whole
+on both sides; the cases give them a zeroed VM zone, an attack phase of 1 or 2 and DS:49F3 = 5; a defender they drop
+goes through the trapped 0x3154B, so its spell, movement and guard bytes are not compared; the test sets
+`Fight.Recalculate` to nothing, as START 0x1758 is trapped); 40 with
 bodies, 84, 88, 90 and 97: `por_handler_oracle.py` ("Handlers 40, 84, 88, 90, 97 under emulation"). Magic Missile:
 levels 0–12 and the item path.
 
@@ -929,7 +954,10 @@ skipped and the last lookup is 0x47's, which finds nothing: 0x0000, limit 1 half
 (`por_aiturn_oracle.py`'s turn set-up, the gazer with 0x54 and 0x7E, 70 % of the others with one class-1 effect, the
 stack filled with 0xEE, the cell read at the handler's entry, every write to it hooked): Invisibility and Blink on the
 others: 0x3E58 in 64 gazes (40 charmed), 0x0000 in 47 (none charmed); 0x3F or 0x47 on them, or none: 0x3E58 every
-time; the gazer with 0x54 alone (no 0x7E): 0x0000 in 102 of 103 gazes, none charmed. The probed writes come from
+time; the gazer with 0x54 alone (no 0x7E): 0x0000 in 102 of 103 gazes, none charmed. (150 turns per row; 111 gazes
+with Invisibility and with Blink each; 0x54 + 0x7E with no others: 0x3E58 in 102 of 103 gazes, 59 charmed, the other
+a pushed CS, not charmed; with 0x3F / 0x47 on the others 69 / 40 charmed. The unicorn stack sits 0xC130 above
+DOSBox-X's: its 0xFF88 is DOSBox-X's 0x3E58.) The probed writes come from
 START 0x2D3F / 0x2D9C (the lookup's flags) and the dispatch's `push bp`; the unicorn stack sits 0xC130 above
 DOSBox-X's (its 0xFF88 is DOSBox-X's 0x3E58). Decision (user, s68): the engine keeps no range limit every turn, the
 uninitialised word logged as an original bug (`original-bugs.md`). C#: `EffectHandlers.CharmGazeRangeResidue`. Handler
@@ -944,7 +972,7 @@ s50):** the engine adds 0 below Constitution 4 and 5 above 20 (the table extende
 
 ## Every handler under emulation — E (s52)
 
-`por_handler_oracle.py`'s **call** cases (fixture `program-v1.3/handler_calls.json.gz`, 4600 cases, about 40 per id;
+`por_handler_oracle.py`'s **call** cases (fixture `program-v1.3/handler_calls.json.gz`, gzip, about 2 MB; 4600 cases, about 40 per id;
 `HandlerCallProgramTests`) run every handler of the unit at 0xEC5B that the cases above and `por_spell_oracle.py`
 (81–86) do not, through 0x2AEEA with the record, the creature and the removal flag: ids 1–4, 6–12, 14, 15, 17, 18,
 20–23, 25, 26, 28–39, 41–53, 56–59, 61, 62, 64–72, 75–80, 87, 89, 91, 93–96, 98–126 and the item codes 128–139 (the
@@ -956,10 +984,12 @@ handlers 16 (0xF2A2, push bp / pop bp / retf 0xA), 54 (0xFFB0), 55 (0xFFB7), the
 24, 27, 60, 63, 92, 127) and the empty unit init 0x12504. Each case: 2–4 generated creatures (effect lists drawn from
 the ids the handlers look for, items, weapons for the current character, names from the handlers' name lists), combat
 records with their +0x0A target, DS:6826, the cells 6816–682A, the round counter, the team counts and DS:6DBF; a third
-of the cases on a combat map in a fight (DS:49F3 = 5; holds, dodges, acid breath and revives always on a map).
+of the cases on a combat map in a fight (DS:49F3 = 5; holds, dodges, acid breath and revives always on a map, the revives
+with a creature on the reviver's square half the time).
 Compared: records (equipment slot pointers aside), effect lists, items, combat records and their target, the cells,
 DS:6826, RandSeed. Equal in all 4600. A code hook on the unit (`HANDLER_COVERAGE`) shows both sides of every
-conditional jump taken in every routine the cases run, except handler 40's cloud-list walk (other casters' clouds, a
+conditional jump taken in every routine the cases run (`HANDLER_COVERAGE=FILE` writes every executed address of the
+unit; a small report script over the capstone listing checks the jump sides), except handler 40's cloud-list walk (other casters' clouds, a
 missing cloud, an unlink past the list head), which only the cloud cases above reach.
 
 The program's Random (START 0xC140) steps the seed even for a range of 0, which handler 28 reaches

@@ -102,7 +102,9 @@ effect. Whether the Use menu (OVR 0x2D669) offers it is not read `[?]`.
 
 The Amiga `program` keeps DOS's fields in DOS's order, with the compiler's alignment: the two words move to even
 offsets (a pad byte before each) and are **big-endian**, so everything from the weight on sits one or two bytes later.
-Same layout in the `.itm` file and in memory (the list hangs off the character record +0xCA).
+Same layout in the `.itm` file and in memory (the list hangs off the character record +0xCA). Disk A's 17 records
+agree: types and word ids equal DOS's for the same items, weights and values equal DOS's (big-endian), the pad bytes
++0x37 and +0x3B are 0, and the 60-dart stack holds 60 at +0x3A.
 
 | DOS | Amiga | Size | Field | Evidence |
 |---|---|---|---|---|
@@ -134,8 +136,11 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
   bytes: Take, Trade, Halve, the shop's stock, the pool, monster items, the loader; GetMem, Lattice's free-list malloc,
   does not clear), so the pads are 0 or whatever the
   copied bytes held; the save writes them out (fwrite of the whole record).
-- **Name cache** (hunk 13 +0x3812, run under unicorn: `por_amiga_itemname_oracle.py`, 3000 records,
-  `AmigaItemNameProgramTests`): arguments (creature, item, column, row, show ready, print; the creature is not used).
+- **Name cache** (hunk 13 +0x3812, run under unicorn: `por_amiga_itemname_oracle.py`, 3000 random records, types
+  including 0x56, 0x49, 0x1C, words 0–255 and 0xB1, hidden bits, plus, save bonus, cursed, counts 0–255, ready and
+  detect on and off; 0xEE in the name bytes, 0xCC in +0x29 and 0xDD guards after the record; the joins, number text,
+  multiply and divide run inside, the effect test hunk 13 +0x5598 and the print +0x636A trapped;
+  `AmigaItemNameProgramTests`; a Python model with the Amiga's join and plural test matches all 3000): arguments (creature, item, column, row, show ready, print; the creature is not used).
   The routine is DOS's 0x0FE2 step for step: +0 := empty; the ready column (two 6-character texts, as DOS's); the detect
   marker (any party member with effect 5, walked from hunk 32 +0xAEE by +0x106); the count and a space; the visible
   words 0x31, 0x30, 0x2F (word table hunk 31 +0x383 + 21 w, C strings, DOS's words byte for byte), each with its plural
@@ -318,7 +323,9 @@ the run-loop watch, every change of it between instructions:
   item (type 0, `hidden` 6). A non-zero residue t gives a type-t item made by the generator (12 → a plussed weapon).
   `[?]` only for modules (a TREASURE after other opcodes than the v1.3 sites run).
 
-**Per-type generator** (OVR 0x25C99, arguments: base type, item pointer). Order of work and of the dice:
+**Per-type generator** (OVR 0x25C99, arguments: base type, item pointer; run under emulation, `por_trade_oracle.py`
+"treasure": RandSeed set, every type 0..255 and 1744 random ones; `TreasureMaker` matches). Order of work and of the
+dice:
 
 1. Zero the 63 bytes (and again `props`, `next`, the three word slots), `equipped` 0, `hidden` := 6 (words 2 and
    3 hidden), `cursed` 0, `type` := argument, magic number n := 0.

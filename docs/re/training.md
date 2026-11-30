@@ -67,7 +67,7 @@ on screen in the original; the Client binds it as the action `HallJ` (key J, the
 the controls screen) and a click on the hall's prompt (bottom line) is J for the mouse. Alt-X in a fight reads the word
 too (combat-menu.md).
 
-**Start-up party menu (the same routine), D** (`START STING`): J showed the message on the
+**Start-up party menu (the same routine), D** (DOSBox-X, `START STING`, 3000 cycles): J showed the message on the
 bottom line for 0.23–0.26 s (game speed 1 at start-up × 225 ms) over the menu, with or without a party; once a
 character was current Train was offered (the flag set with no party counts later), and it stayed after Remove and Add
 (the flag lives until the menu routine is entered again). Train on a new level-1 dwarf fighter (0 experience, 120 gold):
@@ -140,7 +140,7 @@ with "CAMPING". The picture shows in the run above only because the script's HME
 animates when its flag is set **or VM $4AFF is not 0** (0x2CD5D–0x2CD6D, frames in the table) and clears $4AFF at its
 end (0x2CFAD; no other writer in START.EXE or GAME.OVR). $4AFF is the save's third wall-set slot cell ($4AFC + 3, 3 in
 save A), so the first menu after any Load animates; after a start-up Load the command line is that menu, which is why
-PICTURE 2 + HMENU in the first step stays on its first frame there (checked in DOSBox-X),
+PICTURE 2 + HMENU in the first step stays on its first frame there (checked in DOSBox-X, also with a scratch save H),
 while here no menu runs between the Load and the HMENU (DS:84E1 is 0 after the start-up Load, so it is not the arm).
 DS:49F3 stays 2 until one of its writers runs (EclMemory.InterfaceState): COMBAT's end, a script switch, a load's
 first pass, the overland interface START 0x3701, the hall; not a step, a turn, the camp (it sets 2 and puts the old
@@ -234,7 +234,7 @@ the $4AFF rule predicts; the picture is drawn over the party menu's screen there
   command line 0x17118 / 0x17330, camp 0x197B3, hall 0x19D23) all run under a menu of their own that has already cleared
   the cell. PROGRAM's cases (0x3B56) are the hall, the end game and the camp (whose menus are covered above). So in v1.3
   the full-page menus with $4AFF set are VMENU's list, the shop's and temple's menus and the summary's and NPC share
-  window's press-enter menu (0x6071, 0x6A40). **D** (scratch saves from save A with vectors
+  window's press-enter menu (0x6071, 0x6A40). **D** (DOSBox-X v1.3, 3000 cycles; scratch saves from save A with vectors
   0–3 = EXIT and vector 4 = PICTURE 2 and then: CLRMON, TREASURE (none), $6E6C := 1, COMBAT (shop); CLRMON, $6DE2 := 1,
   COMBAT (temple); CLRMON, TREASURE 100 copper, COMBAT (no monsters); CLRMON, LOADMON 2, 8, 2, COMBAT (a fight); a
   two-line VMENU; each loaded from the start-up menu):
@@ -256,7 +256,9 @@ the $4AFF rule predicts; the picture is drawn over the party menu's screen there
     nothing (seen). That question is a menu and clears $4AFF, so the summary's press-enter menu after a won fight
     never has it set. Only a fight that ends with no party member left standing and at least one fled (DS:443B; e.g.
     the forced flee +0x10, combat-ai.md "Morale") skips the question and reaches the summary with $4AFF set, and the
-    table is empty there (freed at 0xE40D): nothing drawn. **D** (save A with vector 4 = PICTURE 2, SAVE 1 → $49F4,
+    table is empty there (freed at 0xE40D): nothing drawn. **D** (DOSBox-X v1.3, 3000 cycles; save A from `fight_save.py BASE OUT
+    0E000209000101F4491C0B00780001007824 --mon 6 --monpatch 120:0x32=1,0x11B=1 --char N:0x10F=1` for all six, its
+    code moved to vector 4 = PICTURE 2, SAVE 1 → $49F4,
     CLRMON, LOADMON 120, 1, 120, COMBAT, monster 120 at 1 HP (0x32 = 0x11B = 1), all six on Quick (0x10F = 1); loaded
     from the start-up menu): no player menu ran; the question came with no picture, No, the summary window with no
     picture (still). With the question patched out (0xA18B `jne` → `jmp` on a scratch GAME.OVR) the same fight went
@@ -346,8 +348,9 @@ there).
 **E**: 900 generated characters (`program-v1.3/training.json`): record bytes, refusal, RandSeed, Learn list, halts.
 **D** (`dosbox-v1.3/training_hall`): thieves' hall (mask 116) refusing the dwarf fighter with the cap; the halfling
 thief to level 2 (coins 500/300/20/900/20 → 0/0/1/2/5, 1d6); magic-users' hall (113): a magic-user to level 2 learning
-spell 20. **D** (save A with vector 0 = PROGRAM 0, $6DA8 = 113, Darkstar at XP 2600 (record 0xAC, 0xAD, 0xAE, 0xAF = 0x28,
-0x0A, 0, 0) and 1000 platinum (0x90, 0x91 = 0xE8, 3)):
+spell 20. **D** (`fight_frames.py`, 3000 cycles, seed 12345; save A with vector 0 = PROGRAM 0, $6DA8 = 113, Darkstar at XP 2600 (record 0xAC, 0xAD, 0xAE, 0xAF = 0x28,
+0x0A, 0, 0) and 1000 platinum (0x90, 0x91 = 0xE8, 3); `fight_save.py … 380000 --vm 6DA8=113 --char
+5:0xAC=0x28,0xAD=0x0A,0xAE=0,0xAF=0,0x90=0xE8,0x91=3`):
 the step, Home × 2, Train, Yes, the Learn list (Home, Escape, keypad End, Home, L), the menu back with the new hit
 points: every Client frame equal to a DOSBox-X frame but the first (the Client's help lines), 10 of 11. The list is
 the spell list's own screen (combat-menu.md "The screen": title strip "NAME'S SPELLS TO CHOOSE FROM", the window
@@ -367,7 +370,10 @@ once; three Delays (speed × 225 ms); DS:49F3 restored, the screen redrawn. Anim
 and moves to the next once the DOS clock (START 0x7CCF, hundredths) has moved **more than** (speed + 3) × its delay
 since the last change (0x2076E: jg / ja; the change time is the reading that saw it); the loop ends showing the last
 frame. No key is waited for anywhere. The script then
-prints its epilogue and NEWECLs to civilised Phlan: **no return to the menu**, the game goes on.
+prints its epilogue and NEWECLs to civilised Phlan: **no return to the menu**, the game goes on. Run under emulation:
+`por_endgame_oracle.py`, `EndGameProgramTests`, 90 cases (party sizes 0..8 × speeds 0..9; 0x206A3 trapped): every
+clear, line (row, colour, column), picture (block, place), animation (block, place, loops) and pause in order, as
+`EndGame.Steps`.
 
 **D**: DOSBox-X with a scratch copy whose PROGRAM 0 call was redirected to 0x20941 (and FINAL5 copied to FINAL3):
 texts, pictures, positions (changed-pixel boxes of the animations) and order as above; durations consistent with
@@ -376,7 +382,7 @@ FINAL2, 3000 cycles): every distinct DOSBox-X frame of the dragon, the spirit an
 equal to it pixel for pixel (later frames of a FINAL block are XOR deltas against the first, as PIC's; the command line
 stays on row 24 during the sequence). A text line of 39 characters (the last group's second line) draws its last
 character on column 39, over the frame, on a black cell (the glyph routine draws up to column 39); the Client keeps such
-an overhang cell (`TextWindow`). **D** (save H, speed 4, 3000 cycles): the DOS clock moves once a BIOS tick (5.49
+an overhang cell (`TextWindow`). **D** (save H, speed 4, 3000 cycles, window grabs about 70 a second): the DOS clock moves once a BIOS tick (5.49
 hundredths), so frames hold whole ticks: the dragon's delays 2, 1, 2, 1 (limits 14, 7) held 3, 2, 3, 2 ticks, one loop
 0.550 s; the spirit's 4, 2, 2, 3, 2, 2 held 6, 3, 3, 4, 3, 3 ticks, 1.199 s; 15 loops each (speed 4); block 8's first
 frame showed only 0.06 s because loading it took longer than its 105 hundredths (the clock starts before the load); its
@@ -385,7 +391,9 @@ is past the limit, each frame timed from the end of the one before (`DelayReques
 program's (on Xvfb: 0.550 s and 1.209 s). Not modelled: load time (the Client loads at once, so a first frame shows its
 whole time) and a clock reading one hundredth off with the tick's phase (a limit within a hundredth of a tick multiple
 can hold one tick more: 21 hundredths is 3.82 ticks, and 4 ticks read 21 or 22). Run under emulation
-(`por_endgame_anim_oracle.py`, 27 cases, GetTime answered from a BIOS tick clock, `EndGameAnimationProgramTests`): the
+(`por_endgame_anim_oracle.py`, 27 cases: FINAL5 blocks 2 / 7 / 8, speeds 0 / 1 / 4 / 9, loops 1 / 2 and the end
+game's own calls; GetTime answered from a BIOS tick clock started at tick 20000, minute 18, so no case crosses a
+minute slip; `EndGameAnimationProgramTests`): the
 frame order and the tick of every change follow the rule above exactly, so a hold depends on the clock's phase (the time
 of day) by up to one tick; `EndGame.FrameTime` is within one tick of every program hold (off by one on a minority of
 frames), and the last frame left matches `HallView.DrawScene`. The loop reads no key, so GetTime's step back
@@ -412,15 +420,17 @@ cell right and down: screen pixel (24, 24), where PIC close-ups go, hunk 19 +0x5
 the chosen art gives the Amiga version of blocks 2, 7 and 8 (`HallScreens.AmigaEndGame`, never a DOS/Amiga mix;
 `ClientPlayer.AmigaEndGame` switches it off for the DOS sequence), drawn in the blocks' own palette run
 (`HallView.DrawScene`). Under Original DOS the DOS sequence and art. **Checked in FS-UAE (disk A with PROGRAM 8 in the
-script area):** every picture frame caught (dragon, spirit, the pool drying up) 0 pixels off against the Client `--art
+script area: `por_amiga_test_saves.py COPY B=code:H`, against the Client on DOS save H):** every picture frame caught (dragon, spirit, the pool drying up) 0 pixels off against the Client `--art
 amiga`; the text box differed only in the Amiga's own strings, which the Client draws under the Amiga pages (importer
 0.7.43: `PorAmigaText.EndLineKey`, read from the 13 `pea`s at hunk 13 +0x26E4–+0x283E). **The frame spill** (read hunk
 13 +0x26AE–+0x2870): each line is drawn by the string routine hunk 25 +0xC3C (pass 2 one pixel right, so a 38-character
 line from column 1 ending in a glyph with its last column set puts pixels at x 312, on the frame), and the box is
 blanked between blocks by hunk 25 +0x197A over cells (1, 17)–(38, 22) (a RectFill of x 8–311 only); the frame is drawn
 again only by the closing redraw hunk 13 +0x5B16. So the second block's row-19 line keeps its two pixels on the frame
-through the third block, beside the third block's own row-18 pair (checked in FS-UAE: four pixels at x 312 during the
-third block, two during the second, none after the end). `TextWindow.ClearKeepingFrameSpill` (the Amiga sequence's
+through the third block, beside the third block's own row-18 pair (checked in FS-UAE, 30 exact shots: four pixels at x 312 during the
+third block, Client y 144 and 150 of row 18 and still 153 and 157 of row 19, two during the second, y 153 and 157, none
+after the end; before the fix the Client drew the second block's pair only while its line stood and only row 18's pair in the third
+block). `TextWindow.ClearKeepingFrameSpill` (the Amiga sequence's
 blanking; the same path as every Amiga box blank, por-art-formats.md "Text routines") keeps them until the closing
 clear: the box region (rows 16–23, full width) 0 px against FS-UAE in both blocks
 (`HallPlayTests.Amiga_end_game_keeps_…`, `AmigaTextRunTests.A_blanked_whole_string_…`). Under Best the Amiga pictures

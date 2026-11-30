@@ -40,7 +40,8 @@ ready-made level-1 party of six, so a new player can start without creating char
   the program nor the engine writes an empty file (SaveChar 0x1E684 writes `.ITM` / `.SPC` only when there are items /
   effects). The character and game save and load (0x1E684, 0x1EAD2, 0x1FD3E,
   0x1F5E8, with the roster list 0x1DFF6 / 0x1E19E) were run under emulation over an in-memory DOS file store
-  (`por_save_oracle.py`, `SaveProgramTests`): the files written and the state loaded match `PorRoster`, `PorParty`
+  (`por_save_oracle.py`, `SaveProgramTests`: saveChar 200 cases, loadChar 200, gameSave 100, gameLoad 100; the yes/no
+  answered Y, the area reload 0x20D50 trapped and logged): the files written and the state loaded match `PorRoster`, `PorParty`
   and `PorSaveGame` byte for byte (the stems' leftover tails aside).
 - **Derived bytes on Load (P + D):** Load (0x1F5E8, with LoadChar 0x1EAD2 and the join 0x1F42C) and Save
   (0x1FD3E) do not run the stat recalculation START 0x1758 (a static call search finds none within 10 levels; its 22

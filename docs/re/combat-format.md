@@ -29,6 +29,15 @@ temples are behind `IFightController`, `IFightGeometry` and `ICombatRunner`.
 
 ## The fight (0x9881) — P, top level only
 
+Run under emulation: `por_fight_oracle.py` "fight", `FightProgramTests.The_fight_matches_0x9881_with_its_turns_and_round_ends`:
+300 fights, 539 rounds, 2648 turns (0x99FD) and the round ends (0xA087, the continue question asked 65 times, 11
+answered Y); compared: the call log in order (round-start triggers, turns, views, recalculations, controllers, clock,
+dying message, continue question), records, combat records, DS:6DE3, teams, DS:6E2F, RandSeed. The fight start 0xE402,
+0x9807, the clock 0x241A1 (logged), the yes/no 0x2D9A0 (scripted), 0x30A0F and the two controllers (AI 0xABCF, menu
+0x9B21: scripted) are trapped. The view 0x319D2 comes before START 0x1758 in the program and after it in Core
+(`Fight.Turn`); the view only draws and the recalculation draws nothing, so the test swaps that pair; every other step
+is in the program's order.
+
 1. DS:49F3 = 5 (combat screen); the spell-target handler DS:6B84 points at the combat version; fight start
    (0xE402, below).
 2. Done at once if DS:6814 = 0 or DS:6815 = 0. Else, per round until done:
@@ -197,7 +206,8 @@ experience; the monsters' items (added at the head after the fight) still do.
 
 **Enemy hit points** (0x15074, end of round): over hostile creatures (0x10E = 1), cur = Σ HP of those in play, max =
 Σ 0x32 of all; when max > 0, DS:6E2F = low byte of ((20 × cur, 16 bits) div max) × 5. Read by the AI's morale test
-(0xBC97, `combat-ai.md` "Morale").
+(0xBC97, `combat-ai.md` "Morale"). Run under emulation in `por_round_oracle.py` after the picks (DS:6E2F preset to
+0xEE, so a max of 0 shows it kept); 0x15103 (fastest enemy) the same, against both Core ports.
 
 **Menu** (0x9B21, P structure): a spell begun earlier (+0 > 0) is cast now (0x27C38) and the actions end; else a
 loop over the menu (0x9E6D): M move (0xA1E6), V view (0x21AED, then 0x1351E), A aim (0x15D53), U use (0x21F32,
@@ -224,7 +234,12 @@ one minute per round gives.
 
 ## After combat (0x6AA5) — P; D where marked
 
-Called after every fight and alone when COMBAT has no monsters, shop or temple.
+Called after every fight and alone when COMBAT has no monsters, shop or temple. Run under emulation:
+`por_after_oracle.py`, `AfterCombatProgramTests.After_combat_matches_0x6AA5`, 500 cases as
+`EncounterHost.AfterCombatStep` (0x5A47, 0x557E with the mirror duel's 100 × level, coins into the pool, the item
+copies, the division; 0x58D3, 0x672A, 0x6866 run, its key wait 0x2CC8C trapped and logged; the summary 0x5E94 and the
+loot menu 0x644B trapped and logged): the steps, the list left, records, current member, pool, the treasure list the
+loot sees, DS:49FF / 84DA / 84D6, the VM cells cleared, RandSeed.
 
 1. VM $6DC7 (combat result) = 0, DS:443A = 0, DS:49F3 = 6.
 2. **Results** (0x5A47), below.
@@ -324,20 +339,29 @@ from its help lines (`VenueScreens.Loot`).
 **Row 24 under the window** (P + D): 0x6866 → 0x695E calls only the window 03F1:02E8 (0x697F, rows 0–23),
 the lines 0709:0768 (0x69F0) and then the menu routine 03C5:002A (0x6A40); before it the after-combat step's 0x5A47
 and 0x672A call no screen unit (0709, 03F1, 0464). So row 24 keeps what the fight left there while the lines type,
-and the press-enter menu is drawn over it word by word (not cleared first). **D** (ADDNPC 94, the level 3
-magic-user with share 7, then one goblin guard with 1 HP (monster patch 0x32 = 1, 0x11B = 1) whose coins make the
-pool; every member Quick, the continue-battle question answered No): the continue-battle question (No lit) stayed on
+and the press-enter menu is drawn over it word by word (not cleared first). **D** (`fight_save.py BASE OUT
+1C36005E00640B00020001000224 --monpatch 2:0x32=1,0x11B=1`: ADDNPC 94, the level 3 magic-user with share 7, then one
+goblin guard with 1 HP (monster patch 0x32 = 1, 0x11B = 1) whose coins make the pool; seed 12345, every member Quick, the continue-battle question answered No): the continue-battle question (No lit) stayed on
 row 24 under the NPC's share line as it typed (~1.3 s) until the menu line. Client: `ClientPlayer.KeepsCombatRow24`
 as for the party-destroyed window. From the continue-battle answer to the window the program calls no Delay, pause
 or key wait (P + D: 0x6AA5 → 0x5A47, 0x672A with 0x1CC10 and the frees, 0x6866's division; then 0x695E's window
-03F1:02E8 and the lines). DOSBox-X: the window's first frame 0.07 s after N, its frame drawn over another 0.07 s,
-then "L", "LE", "LEV", "LEVE"… one by one ~43 ms apart; the ~0.14 s DOSBox-X spends ending the fight and drawing the
+03F1:02E8 and the lines). DOSBox-X (same save and seed, all Quick, No; the grab that keeps grabbing while a key is
+held, dosbox-trace-method.md `fight_frames.py grab`): the window's first frame 0.07 s after N, its frame drawn over another 0.07 s,
+then "L", "LE", "LEV", "LEVE"… one by one ~43 ms apart (an older grab that blocked during a key press missed the
+first three states and showed the first window frame 0.68 s after the last fight frame, against the Client's 0.43 s:
+those were the blocking grab, not the game); the ~0.14 s DOSBox-X spends ending the fight and drawing the
 frame at 3000 cycles is machine time (not copied, decisions s39 / s40). The Client: 146 of 148 frames equal (every
 share-window frame; the misses the run's first frame and the summary after DOSBox-X's capture ended).
 A TREASURE whose eighth operand's type byte is 0xFF (an undefined type, `ecl.py`) misreads the code after it; a v8
-then below 128 loads `ITEM<d>.DAX` block v8, whose absence quits to DOS (ecl-format.md TREASURE). After a COMBAT with
+then below 128 loads `ITEM<d>.DAX` block v8, whose absence quits to DOS (ecl-format.md TREASURE). Pitfall for test saves: a hand-written TREASURE with
+seven 2-byte operands and a bare `FF` gives exactly this (the eighth operand's type byte 0xFF, then LOADMON's opcode
+byte); `por_test_saves.py` save E has well-formed operands, and the capture above used no TREASURE (the goblin's coins
+fill the pool). After a COMBAT with
 no monsters nothing writes row 24 before the key line, so it keeps the area command line as the last area screen drew
-it while the share lines type (checked in DOSBox-X, save E: 789 pixels on the row in every typing frame). Client:
+it while the share lines type (checked in DOSBox-X, save E: 789 pixels on the row in every typing frame; ADDNPC,
+TREASURE, COMBAT with no monsters, then Return, the summary, Return, the loot menu; after the fix all 29 Client frames
+of the share window equal DOSBox-X frames, the summary 0 px, the loot menu 0 px outside the Client's member hint, rows
+12–13; E's third Return on the loot menu opens View in the Client only, the Client's Return answering the lit word). Client:
 `ExploreScreen.Draw` keeps row 24 as the last area screen drew it, a fight's copy taking its place after a fight (test
 `PartyDestroyedRowTests.With_no_fight_before_it_the_npc_share_window_keeps_the_area_command_line`). Under Amiga art
 the row stays blank (the Amiga menu routine blanks row 24 on its way out; checked in FS-UAE, por-art-formats.md).
@@ -348,7 +372,7 @@ then sets DS:49F3 to 4 / 3 and calls START 0x3379 (0x2635), whose 00BA:272A draw
 which blanks each inside (03F1:0137): the text box is empty, the 3D view (0x2DCF4), the party list. The next COMBAT's
 shop or temple entry (0x721E / 0x528B: DS:49F3 = 1, START 0x3379 case 1) blanks it again and draws the venue box.
 DOSBox-X (test save `loot-shop` of `por_test_saves.py`: TREASURE 100 copper, COMBAT, TREASURE, SAVE 1 → $6E6C,
-COMBAT): after N at the loot's question the screen became the explore layout (frames, then the
+COMBAT; 175 grabs a second): after N at the loot's question the screen became the explore layout (frames, then the
 3D view and the party list, ~0.3 s), then the shop's frames, the empty box and the menu; row 24 kept "YES NO" until
 the shop's menu. The Client equal on the shop's first frame and the explore screen after it (but the help lines). It
 draws the in-between explore layout too (the redraw runs) but the shop's screen follows at once: the ~0.3 s DOSBox-X
@@ -407,7 +431,7 @@ Detect lit, then the box blanked and the line without Detect; Take → Items: "*
 on the same save: the same steps and screens (the text box and row 24 under the message pixel-equal; its random items
 differ: the treasure draw is not this check), with the loot line kept on row 24 under the cast's pause
 (`ExploreScreen`: a pause in the loot keeps the last menu line, as in the camp).
-**Take** (0x62B6, **W**: read whole and run under emulation, `por_venue_oracle.py` "lootTake", test
+**Take** (0x62B6, **W**: read whole and run under emulation, `por_venue_oracle.py` "lootTake", 400 cases, 80+ of them with an empty list, test
 `VenueProgramTests.Loot_take_matches_0x62B6_and_0x6184_under_emulation`; Core `LootRules.Take` / `TakeItems`, Client
 `VenueScreens.LootTake` / `TakeItems`). Its two var flags are the loot loop's money / items flags. No money (0x62C3):
 the item take 0x6184, whatever the items flag. Money, no items (0x62CF): the coin take 0x25974, then START 0x3379. Both:
@@ -427,15 +451,17 @@ freed (FreeMem 0x3F), and the take ends when DS:6810 is then nil; any other key 
 redraws the loot screen (text window empty). **On the empty list** (Shift-F1 with nothing left, the rule decided s51)
 0x2D669 returns at its nil-head exit (0x2D69C: position 0, no item, key 0, no menu drawn, no key waited for, the
 shared cell DS:6B2B untouched), so the take ends at once: no hang, no state change. **D** (`por_test_saves.py` save E,
-the 51 copper left after the gnoll's share all taken, "View Pool Exit"; Shift-F1 and, as the control, Shift-F3, which
-opened View): the screen blanks and the loot screen is drawn again over about 20 frames (frames, chest, party list;
+the 51 copper left after the gnoll's share all taken, "View Pool Exit"; Shift-F1 sent as Shift_L + F1 by
+keycode and, as the control, Shift-F3 the same way, which opened View; 60 fps capture): the screen blanks and the loot screen is drawn again over about 20 frames (frames, chest, party list;
 the "Loot" title never showed), row 24 kept "View Pool Exit" throughout, the lit word unchanged (Pool when Pool was
-lit before). The Client: no page, `VenueRedrawn` (text window emptied), the lit word kept.
+lit before). The Client: no page, `VenueRedrawn` (text window emptied), the lit word kept. The oracle's empty cases log
+exactly the window, the empty page and the redraw, DS:6B2B unchanged.
 **Summary** (0x5E94): the text box is cleared, then one result line: with DS:443A (a hostile that did not flee) or a
 duel (DS:84D4): in a duel the duel-lost text when DS:84DA = 0, else the duel-won text; outside a duel the party-won
 text. Otherwise the party-fled text when DS:443B is set, else the treasure-found text (a COMBAT with no monsters). Then
 the experience line (the duelist's or each character's share, DS:84D6; after the party-fled and the duel-lost texts the
-share shown is 0, whatever was passed: run under emulation, `por_summary_oracle.py` / `SummaryProgramTests`; otherwise
+share shown is 0, whatever was passed: run under emulation, `por_summary_oracle.py` / `SummaryProgramTests`, 192 cases,
+16 flag combinations × shares, the window, every fixed-cell line and the menu text; otherwise
 DS:84D6 as left, which is stale only when no one won, no one fled and $6DE6 = 1, not reached in a normal fight; Core's
 share is 0 whenever no one won) and a key prompt through the menu routine. **Rows (read, checked in DOSBox-X):** the
 screen is a full-screen window (START 03F1:02E8 with 1, 1, 38, 22, no title); colour 10 at column 1: the result on row

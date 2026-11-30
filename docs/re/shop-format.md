@@ -128,7 +128,8 @@ way). Temple: keypad 1, Shift-F3, P + Del, Shift-F1 the same. Take: (money and i
 off and on, open the item take. Appraise (gems taken from the loot first): Home acts as Gems (the gem's value
 line, then the Sell / Keep menu).
 
-**Buy** (0x7035, P; run under emulation with the page scripted and the copy step 0x6F0D run, `ShopProgramTests`). An
+**Buy** (0x7035, P; run under emulation with the page scripted and the copy step 0x6F0D run, `por_shop_oracle.py`
+"buy", 400 cases, `ShopProgramTests.Buy_matches_0x7035`: record, items, pool, stock, messages). An
 item picker over the treasure list (0x6D04(var position, var list, var item, var key), the key pushed first) returns a
 key; B or Enter buys the highlighted item, any other key leaves. Price = the item's value word (0x3A). Before listing,
 the picker writes value 1 into every stock item whose value is 0 (0x6D3C: nothing in a shop is free) and renames each
@@ -147,7 +148,9 @@ cells 31 + L + 1..38 of the digit area hold the digits of an earlier, longer val
 else whatever earlier calls left on the stack: stale bytes, not modelled; the game's longest name gives n = 33, which
 needs a one-digit value, and that record's is 3500, so no PoR item reaches it, and the Client builds DOS's row under
 every art anyway). The writes stop below the loop's locals (A5 − 0x8), so nothing else breaks. **Checked in FS-UAE**
-(test saves `shop-42` / `shop-51`, `por_test_saves.py`): the one-spell magic-user scroll (30 letters and the space)
+(test saves `shop-42` / `shop-51`, `por_test_saves.py` and `por_amiga_test_saves.py`: CLRMON, TREASURE with the
+stock of ITEM block 42 or 51, SAVE 1 → $6E6C, COMBAT; block 42 is on DOS disk 2 where save A stands and in the Amiga
+`item.dax`, block 51 only on DOS disks 3 and 4, so `shop-51` was seen on the Amiga only): the one-spell magic-user scroll (30 letters and the space)
 shows the name and then its whole value (300) up to column 34, the lit bar over it; the 32-letter two-handed sword shows
 the name and then 00 of its 3500 (column 35); the cleric scrolls (30 with the space) and the shield as DOS. An original
 display bug (`original-bugs.md`): the Client shows DOS's row under every art (`VenueScreens.PriceRow`; the Amiga's kept
@@ -175,7 +178,7 @@ pixel for pixel, during and after the pause).
 pass of its menu. Checked under emulation: `por_trade_oracle.py` runs 0x6F0D on 300 made-up characters, every
 other one with stale derived bytes and item count (`TradeProgramTests`); the `treasure_shop` capture's record after
 Buy (s4buy: weight 1449 = the items and the coins *before* the payment, 0xC7 = 3) equals `ShopRules.Buy` with
-`StatRecalc` byte for byte. **D** (save A's Thrender with 0x102 edited to 7 and dice to 3d7+9,
+`StatRecalc` byte for byte. **D** (3000 cycles, save A's Thrender with 0x102 edited to 7 and dice to 3d7+9,
 test saves of `por_test_saves.py` style; each result read from a camp Save right after, since Load, Save, the camp
 and leaving the loot or shop do not recalculate): a loot of one random item (TREASURE 129, COMBAT with no monsters)
 left untaken kept 7 and 3d7+9; Take of the long sword gave 598 (= 150 + 350 + 60 + 38 coins), 1d6+2, 0xC7 = 3; a
@@ -205,7 +208,11 @@ and freed. Repeats until another key or an empty list (W, run under emulation; o
 at once: `combat-format.md` "Take"). Its page (0x6092, P + D) is Buy's with the title "Loot", the word "Take" and the
 plain names, position word 0 (0x619F) then kept.
 
-**Take** (0x25974 → 0x25711, P + D): the window (1, 1)–(38, 22) with no title, then until the pool is empty or
+**Take** (0x25974 → 0x25711, P + D; run under emulation, `por_cointake_oracle.py`,
+`CoinTakeProgramTests.The_coin_take_matches_0x25974`: 400 cases, 1218 list pages and 820 amounts scripted, the rows,
+position word and prompt of every page, the amount prompts, the row-24 messages, the record and pool after; a case
+whose scripted amount is above the Client's maximum (its decided caps) stops being compared there, at least 300
+compared whole): the window (1, 1)–(38, 22) with no title, then until the pool is empty or
 the player leaves the list: the kinds held in the pool as a list (built 6 down to 0, each put in front, so copper
 first: "Copper 100"), the list routine with the window (2, 2)–(15, 8), the prompt "Select type of coin", Exit; any
 key but Escape / E / 0 takes the row (Return too); position word 0 once (0x259A4), then kept. Then the amount
@@ -262,7 +269,7 @@ message). Menu Gems / Jewelry / Exit, repeated until Exit or nothing is left.
   (only when offered) adds an identified item (type 70, word 0x65 gem / 0xD6 jewel, value, weight 1, `hidden` 0)
   at the end of the inventory. **Original bug:** with no items (+0xC8 nil) the new record is put in a
   local (0x26AFB gem, 0x26E4E jewel) and never into +0xC8, so the kept gem or jewel is lost: the count is down, no
-  item, no platinum (emulation: every such Keep). **Fixed, not an option** (user, s53): Core adds it as the first
+  item, no platinum (emulation: every such Keep, 42 of the oracle's 500 runs). **Fixed, not an option** (user, s53): Core adds it as the first
   item (`ShopRules.Appraise`). The
   first menu runs with the keypad flag 1, so Home (scan 0x47 = G) appraises a gem too ("Extended keys in
   the venue menus"). Any other key sells: value div 5 platinum through "add platinum" (so a jewel loses
@@ -325,10 +332,11 @@ stack word is the 0 argument (0x5314) of the temple menu's call of the menu rout
 pushed as AX whose AH is 0 from `mov ax, 0x28` (0x52D6 / 0x52EB) through the two string calls (System 0x0B25 and
 0x0B0B keep AH); 0x5332 is the routine's only caller, right after that menu. So the word is **0 on every entry**: the
 list starts lit on its first row and takes the list routine's global top (DS:6B29) to 0. Later passes keep the row
-the list returned. Checked in DOSBox-X (`por_dosbox_game.py --residue`, test save G): 0 on the first
+the list returned. Checked in DOSBox-X (residue probe site 5, `por_dosbox_game.py --residue`, test save G): 0 on the first
 call after a fresh start (top 1 before), again after leaving the list lit on row 3 and after View; the first list lit on
 Cure Blindness; after Cure Light Wounds and a No to its price, the list lit on Cure Light Wounds again.
-The pay question (0x4636(text, price); run under emulation, `ShopProgramTests`; 03C5:0039 at 0x46CE) passes the colours
+The pay question (0x4636(text, price); run under emulation, `por_shop_oracle.py` "pay", 500 cases,
+`ShopProgramTests.The_temple_pay_question_matches_0x4636`: answer, record, pool, the not-enough message; 03C5:0039 at 0x46CE) passes the colours
 13, 15, 10: the words white, the lit word and the hotkey letters green ("Y" green, "ES" white, "NO" green with No lit),
 as only the camp cast's two questions (0x27CCA / 0x27D30) also do; the other 23 yes/no calls pass 13 or 14, 10, 15.
 Client: `VenueScreens.HealList` (a list routine page, `SpellPageLayout.WholeTitle`,
@@ -336,13 +344,18 @@ Client: `VenueScreens.HealList` (a list routine page, `SpellPageLayout.WholeTitl
 only, and an item's use-it question 0x27D30 over the Items page); pixel-equal to DOSBox-X on the first list, the price
 question, the list after it, Exit lit, the absent-condition message with its question, and the temple menu after Escape
 and after E (but the Client's help lines).
-**Run under emulation** (`tools/scripts/por_venuemenu_oracle.py`, Client `VenueMenuProgramTests`): the temple
-and shop loops with their keys scripted (hotkeys and extended keys) and their sub-routines trapped, the heal list run
+**Run under emulation** (`tools/scripts/por_venuemenu_oracle.py`, Client `VenueMenuProgramTests`, each section on a
+fresh program copy): the temple and shop loops, 400 cases each on parties of 1–6, with their keys scripted (every
+hotkey of the line; extended F8, Shift-F3, Shift-F1, Del, F7, Home, End, Up, Down; E at the end; 39 F8 keys in the
+temple) and their sub-routines trapped (Core's seam `TradeContext.SubRoutine`; Pool puts made-up money in DS:67F4,
+Share empties it, the menu 0x8B57 scripted 0 / 1; the shop's naming pass START 0x0FE2 counted, not compared), the heal list run
 inside the temple loop, give the same menu lines, sub-routines, current members, redraws, party lists, exit texts (and
-the second text's colour, 10 in the temple, 15 in the shop) and heal-list pages as `VenueScreens`; the heal list's
-position word reads 0 on every entry (the menu call's pushed 0, as above). The cure-anyway question 0x458A (the member
+the second text's colour, 10 in the temple, 15 in the shop) and heal-list pages as `VenueScreens` (210 heal-list entries, 514 pages); the heal list's
+position word reads 0 on every entry (the menu call's pushed 0, as above). The cure-anyway question 0x458A (300 cases through the six entries that test a condition, 0x47C0, 0x4864,
+0x4CC8, 0x4A87, 0x4DB1, 0x4E9F, run for real with the pay question answering No; 296 asked; the member
 text through START 0x16EC with row 0 and no pause, the question with 13 / 10 / 15, then the pay question only on Yes)
-and the stock page 0x6D04 (rows, value 0 made 1, title, prompt, word, window, position) match too. Not compared
+and the stock page 0x6D04 (300 direct calls on stocks of 1–24 items, cached names of 0–40 characters, values incl. 0:
+rows, value 0 made 1 on 582 items, title, prompt, word, window, position) match too. Not compared
 (invisible): the heal list's end draws the party list (START 0x1307) and the loop draws it again, the Client once;
 0x458A blanks rows 18–22 (START 0x2383) after its question, the Client leaves the text until the price text or the
 heal list's next page replaces it. Escape and Return in these menus make a pass that runs nothing in the program; the
@@ -456,8 +469,13 @@ runs — even for Raise Dead / Stone to Flesh on a target that does not qualify,
   CS:251E through START 0x2B8B(member, text, 1); else the first cursed item's byte 0x36 := 0 and CS:252B through START
   0x2B8B; nothing cursed, nothing said. Outside a fight both end in START 0x16EC's camp branch (name row 18, text row 19,
   PauseOnly, rows 18–22 blanked), after the "is cured." message. Core raises them in order (`TempleRules.RemoveCurse`'s
-  callback; the venue oracle's START 0x16EC and 0x2B8B counts compared for cure 7 too), the Client shows them in the
-  text box under the heal list (`VenueScreens.Heal`).
+  callback; the venue oracle's START 0x16EC and 0x2B8B counts compared for cure 7 too: 100 cure-7 cases, 58 silent, 35
+  item, 7 effect 36; `ShopRulesTests.Remove_curse_clears_effect_36_or_the_first_cursed_item` the order), the Client shows
+  them in the text box under the heal list (`VenueScreens.Heal`). **D** (DOSBox-X and the Client `--art dos` on Xvfb,
+  `por_test_saves.py` save G with Thrender's `.SPC` + effect 36 and 20000 gold): after paying, "is cured." typed (name
+  row 18 cyan, text row 19 green, the pay line kept on row 24), the pause, the rows blanked, then 0x2BF6B's text, the
+  pause, then 0x29558's, then the heal list again; the Client the same three texts in the same places and order
+  (DOSBox-X's typing and pauses at 3000 cycles are longer: machine time).
   **Handler 22's own lock (original bug, fixed: user decision s51, not an option):** handler 22 (0xF3D0) on removal
   sets DS:681F := 1 (0xF40B), removes 15 and writes DS:681F := 0 (0xF424), inside the cure's own lock. So with two
   records of 15 (and 22 with byte 4 set) the cure's removal of the second 15 runs unlocked: handler 15 re-adds itself
@@ -532,8 +550,10 @@ lists, `PickRequest`, also take Home / End and keypad 7 / 1); the party menu 0x1
 START 0x37E8 (Trade, camp Cast, WHO; 0x38C9 / 0x38F7 take only End / Home): 7 / 1 the member (`MemberPick`
 `ExtendedKeys`); Speed 0x193BD (0x50 / 0x48) and the rest time 0x24535 (Up / Down / Left / Right): 8 / 2 / 4 / 6 as
 the arrows. The Client gives these keys no meaning of its own there, so they act as the program's. Checked in
-DOSBox-X against the Client (0 pixels off): creation's race list with the digits' 1, 1 and 7, 7, 7 (wrapping to the
-last row), the command line's 1, 1, 7 and the hall's party menu after 1 then 7, 7. The party menu passes word colours
+DOSBox-X (3000 cycles) against the Client `--art dos` (0 pixels off at 320 × 200): `START STING`, Create: the race list
+with the digits' 1, 1 (two rows down) and 7, 7, 7 (wrapping to the last row); test save C (`por_test_saves.py`): the
+command line's 1, 1, 7 (equal but the Client's help lines) and, in the hall after the DAMAGE pages, the party menu after
+1 then 7, 7. The party menu passes word colours
 0, 0, so the program's Return there gives nothing; the Client's keyboard Return runs its own lit entry (its highlight
 for keyboard and pad play).
 

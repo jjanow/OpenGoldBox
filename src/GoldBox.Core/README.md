@@ -154,6 +154,10 @@ Archives CD, disc 1 (`reverse-engineering/dos/original-images/compilations/forgo
 the redump zip into an empty scratch folder, turn the MODE1/2352 `.bin` into an ISO by keeping bytes 16..2063 of each
 2352-byte sector (a few lines of Python), then `7z x disc1.iso 'HILLSFAR/*'` (`MAIN.EXE`, the `.PRE` characters…).
 
+Builds shared between parallel worktrees under one `flock` build lock: pass `-p:UseSharedCompilation=false`. The Roslyn
+compiler server (VBCSCompiler) that a build starts inherits the lock's descriptor and holds the lock until it idles out
+(about 10 minutes), stalling every other build waiting on it.
+
 `tests/GoldBox.Client.Tests` reads the same variables. Build new rigs from `Support/TestRig.cs`: `TestRig.Player`
 makes a `ClientPlayer` with `TypesText` off, so a rig that steps through scripts gets PRINT's text at once instead of
 one typing delay per character (the Client itself keeps typing on, as the program does).

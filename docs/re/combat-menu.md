@@ -36,6 +36,15 @@ in the private fixtures; `fight_ranged` as scratch states). Checked facts are ma
 
 ## Menu (0x9B21) — P
 
+Run under emulation (`por_fight_oracle.py`, `FightProgramTests`): "menu", 400 cases of 0x9B21 with 0x9E6D
+(`The_player_menu_matches_0x9B21_and_0x9E6D`: the key dispatch M V A U C T Q D, Alt-M as '2' and as the extended 0x32,
+space, Alt-Q, filtered arrows / letters on no entry; which sub-routine runs, its done, the AI after Quick, records,
+combat records, DS:6E30; 902 entry lines compared with `FightMenu.Entries`; the sub-routines trapped, Core's seam
+`FightMenu.SubRoutine`; Alt-X is `por_altx_oracle.py`, a begun spell the cast oracles); "done", 400 cases of the Done
+and Speed menus 0xA64C / 0xA8FD (`The_Done_and_Speed_menus_match_0xA64C_and_0xA8FD`, Guard START 0x3226 run); "quick",
+200 cases of 0xAA32 (a remembered target of either side or none); "bandage", 300 cases of 0xA806 with flag 0 and 1
+(`The_dying_check_matches_0xA806`).
+
 Argument: the creature (also the current creature DS:5D92, set by the turn).
 
 1. Out of play (0x10D = 0): actions end (START 0x31D7) and the menu returns.
@@ -156,13 +165,15 @@ or **0x3B, 0xAE and 0xE6 whatever the menu**; anything else is ignored. So:
   (`ActionInput.AmigaAltKeys`).
 - Left Shift alone gives '7' and left Alt '1' (keypad digits, which the menu routine returns with the digit flag):
   on the 3D command line left Shift lit the previous member, wrapping from the first to the last (checked in FS-UAE),
-  as Home; left Alt is End (checked in FS-UAE with the host's Insert mapped to the Amiga's left Alt: the next member
-  on the overland's and the 3D command line; the Client the same). The Client adds both to Previous / Next member
+  as Home; left Alt is End (checked in FS-UAE with the host's Insert mapped to the Amiga's left Alt,
+  `keyboard_key_insert = action_key_alt_left`: the next member on the overland's and the 3D command line, disk A's
+  save A: Sarwan, Stonebeard, Goldleaf, then left Shift back to Stonebeard; the Client the same). The Client adds both to Previous / Next member
   under the Amiga art (`ActionInput.AmigaMemberKeys`, test
   `KeyBufferTests.Amiga_left_shift_and_left_alt_pick_the_previous_and_next_member`). In a fight '7' / '1' are digits,
   which the fight menu drops. The cursor keys give the keypad's digits.
 
-FS-UAE (disk A's party in a fight from a test save): at the menu F8 printed "Magic On" on row 24 and ';' "Magic Off"
+FS-UAE (disk A's party in a fight from a test save: vector 0 = CLRMON, LOADMON 2, 8, 2, COMBAT on block 26's
+overland; keys sent by bare keycode through XTEST, as xdotool adds Alt_L to function keys on Xvfb): at the menu F8 printed "Magic On" on row 24 and ';' "Magic Off"
 (then the menu typed again); right Alt + M gave Move ("MOVE/ATTACK, MOVE LEFT = 12"), as did Ctrl + M; F6 made the
 current member computer-controlled (it moved and guarded by itself); during the AI's turns ';' printed "Magic Off" and
 space brought the menu back. (Left Alt + M is FS-UAE's own mute key, so it never reaches the Amiga there.) Client: under
@@ -212,7 +223,7 @@ the movement left (+6 shr 1):
     effects (0x2B9D1), and a helpless creature (START 0x1713) ends its actions, whether or not 0x12F0D moved it (only
     the cost refusal above shows a message). The AI's move (0xB29A–0xB6E2) makes
     the same calls.
-- **Screen** (**D**, Phineas walking east): only row 24's prompt changes between keys; no panel redraw
+- **Screen** (**D**, seeded, Phineas walking east): only row 24's prompt changes between keys; no panel redraw
   or typing and no cursor box at the new square. The menu's box stays under the creature until the first step redraws
   that cell. When the move ends, the menu loop's panel types under the last prompt (row 24 not cleared) and the
   menu is then written over it. Client `CombatChooser.ChooseMove`.
@@ -229,7 +240,10 @@ no ammunition, `combat-format.md` "Attacks"), done = its result.
 
 **Attack-ally check** (0x15193): a defender on the other side (START 0x2F57 of the defender = the attacker's 0x10E) is
 attacked without a question, and so is anyone when the attacker is computer-controlled (the attacker's 0x10F ≠ 0; run
-under emulation, `AiTurnProgramTests`). Otherwise a yes/no question; yes: DS:6DE2 = 1 (a byte nothing else reads), VM
+under emulation, `AiTurnProgramTests`: `por_aiturn_oracle.py` "move", 500 cases of Move 0xA1E6 with the attack by
+moving 0xA54C, keys H I M Q P O K G, Return, Escape and others through 0x2CC8C, the flee and ally questions through
+0x2D9A0, all scripted; done, records, combat records, slots, teams, VM $6E33, RandSeed, the key / question / attack /
+row-24 message order; all but 6 instructions of 0xA1E6, every one of 0xA54C). Otherwise a yes/no question; yes: DS:6DE2 = 1 (a byte nothing else reads), VM
 $6E33 = 1, every creature with status 0 and 0x84 > 0x7F (the NPCs) becomes hostile (0x10E = 1) and forgets its target
 (+0x0A), the teams are counted again (START 0x2F7B).
 
@@ -275,7 +289,7 @@ Arguments: creature, range (0xFF = from the weapon), attack mode (1 from the men
   `_staleCursor`). **Return** (P + D): the call passes colours 10 / 15, so
   0x2CC8C returns 13 (0x2CE7D–0x2CE90) without writing the cell or redrawing the line; 0x15979 takes 13 as T. So Return
   targets with the lit entry left as it was (T, a hotkey, moves the cell to Target, 0x2CF48); ',' / '.' light another
-  entry inside the routine. **D** (Thrender moved next to an orc: A (Manual lit), M
+  entry inside the routine. **D** (`fight_save.py` goblin fight, Thrender moved next to an orc: A (Manual lit), M
   (Center lit, cell 3 past 2 entries), Home onto the orc (Target lit), '.', Return): the attack ran with the line
   showing Center lit through the attack text. Client: Return, the pad's A and a click on the cursor's square leave the
   cell (`CombatScreen._cursorReturn`), ',' / '.' move it; test
@@ -301,7 +315,7 @@ that the spell is for camping only, nothing else). Casting time = byte 6 div 3:
 - Else: done, a message that casting has started, +0 = the spell, initiative − casting time when the initiative is
   larger, else 1. The creature is picked again later in the round and step 2 of the menu casts the spell (0x27C38 again,
   aimed then, not when it was begun). 0x27C38's cast message comes before its pick here too: **D** (Brother Sean's Cure
-  Light Wounds in the share-window test fight): the begins-casting words typed with their pause, his turn again at once,
+  Light Wounds in the share-window test fight, seed 12345): the begins-casting words typed with their pause, his turn again at once,
   the casts-a-spell words typed with their pause, then the aim menu, T on himself, the healed message. Client:
   `CombatChooser.ChooseAim` announces a begun spell (combat record +0) at its first aim and the later Announce is
   skipped, as the list does for a spell cast now.
@@ -364,6 +378,9 @@ Called by the menu's Turn and by the AI (0xAE01).
      map 0x3154B, status 8, in play 0). `left` − 1 when > 0; `count` − 1; when `count` reaches 0 while `left` > 0
      and v < 0, `count` = 1 again.
 5. Nothing affected: a message that it had no effect. Teams counted (START 0x2F7B); actions end (DS:6E31 = 1).
+
+Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
+every instruction of 0x13965 and the target search 0x13B4C.
 
 The status 8 of a destroyed undead is not one of the dying / dead values the damage code uses (6 dead); the
 after-combat step treats it as "not okay" `[?]` (not checked in a capture).
@@ -494,7 +511,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   (`CombatScreen.SwapGrey`; DOS art only, Amiga indices ≥ 16 untouched).
 - **Ground**: the terrain table's tile byte (DS:2744 + 4t + 3) indexes DUNGCOM block 1 (25 tiles of 24 × 24) in a 3D
   area; tile 22 is all colour 0. The rare terrains 0x1A–0x1F draw RANDCOM block 1 tiles 0–5 (tile bytes 0x22–0x27,
-  `CombatArt.RareFirstTile`); DOSBox-X (save K's Slums fight, cells scrolled into view with Manual aim): terrain 26
+  `CombatArt.RareFirstTile`); DOSBox-X (save K's Slums fight, several boots, cells scrolled into view with Manual aim): terrain 26
   (tile 0), 27 (tile 1) and two bodies 31 (tile 5) pixel-exact with the 0/8 swap
   (`CombatScreenGameTests.Rare_terrain_in_a_dungeon_fight_matches_dosbox`).
 - **Ground, program read (P).** The fight start 0xD815 picks the set by DS:49FA alone: 1 (a 3D area) → DUNGCOM
@@ -513,7 +530,8 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   no dungeon terrain reaches them. Client: `ClientPlayer.Fight` sets `CombatView.Dungeon` from DS:49FA
   (`EclMemory.ViewMode`), `CombatArt.Ground` indexes the set by the tile byte below 0x22 and RANDCOM from 0x22
   (`CombatScreenGameTests.Every_rare_terrain_draws_a_randcom_tile`, `Every_wilderness_terrain_draws_a_wildcom_tile`).
-  **D** (EGA; save A put on script 26's overland, an outdoor fight, DS:49FA = 3): on its first screen every
+  **D** (`MACHINE=ega`; save A put on script 26's overland at 12,13 N (`goldbox-tools save-overland`) with
+  vector 0 = CLRMON, LOADMON 1 ×2, COMBAT, one step north: an outdoor fight, DS:49FA = 3): on its first screen every
   cell with no creature, against the arena from the state, matched the Client's WILDCOM tile pixel for pixel with the
   0/8 swap: terrains 23, 33, 37, 42, 44, 46, 48, 57 (tiles 22, 1, 5, 10, 12, 14, 16, 25;
   `CombatScreenGameTests.Wilderness_ground_in_an_outdoor_fight_matches_dosbox`).
@@ -539,9 +557,13 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   see-through. **Facing 4–7 mirrors the icon** (read: the icon drawer GAME.OVR 0x31F68, far 03E9:0039, copies the slot's
   picture mirrored through START 464:15C7 (START 0x5C07, with the EGA primitive 0x5AC4) when the direction is above 3;
   every caller passes the combat record's +9; party at 7 mirrored, orcs at 3 not, both pixel-exact; **D**: a vampire
-  attacking the member straight below it, facing 4, mirrored). **D** (EGA, four goblin guards): a member stepping west
+  attacking the member straight below it, facing 4, mirrored). **D** (EGA, four goblin guards, seed 1234): a member stepping west
   turns to facing 6 (+6 moves left, 0x18 → 0x16 → 0x14) and back east to 2; his 24 × 24 cell at facing 6 equals the
-  facing-2 cell flipped left to right, and the Client matches both, 0 px over the whole screen. The six party icons all
+  facing-2 cell flipped left to right, and the Client matches both, 0 px over the whole screen (recipe: `fight_save.py
+  BASE OUT 1c0b00020004000224`, vector 0 = CLRMON, LOADMON 2, 4, 2, COMBAT; DOSBox-X with `MACHINE=ega`: load A,
+  F12+S, `fight_frames.py seed STATE 1234`, F12+L, Up; the Client `--save A --seed 1234`, Up; shots at Phineas's first
+  menu, after M, M, Left, and in a second run after M, Left, Right; facings read from `dosbox_state.py fight` states;
+  the goblins off the screen). The six party icons all
   start at facing 6, yet one faces left and five right: their stored pictures face opposite ways. The drawer takes the
   picture by the creature's icon slot (+0xBF, table DS:5E5A, two pictures a slot), so a **charmed member** (NPC byte
   0xB3) keeps the party icon (**D**; the Client draws it so). The party's attack pose (+ 128) is from the art only
@@ -569,10 +591,24 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   and every frame of the hit and effect pictures (START 0x2B8B: the cell saved by START 0x257E, the frame drawn, copied,
   Delay(70), the cell put back). **D** (all equal): an AI magic-user guarding last kept its box through the dying line
   (round 3 of the guard-last fight); Brother Sean, last of a round, lost his at his cough's effect picture at the
-  round's end, the cloud showing under him. 0x31232 with frame 0 redraws the ground (the box goes) only when the icon
+  round's end, the cloud showing under him (the Client had kept the box under the sparkles, 49 px for 20 frames; after
+  the fix that fight 489 of 493 Client frames equal, 436 before). Set-ups (dosbox-trace-method.md "An AI caster on
+  demand", the Randomize patch and `--seed 0`, 3000 cycles, every member Done → Quit by `--rule 'QUICK DONE=d' --rule
+  'QUIT=q'` unless said): guard-last, MON2 94 unpatched (class 5) with no spells (0x18–0x1A = 0), no wand, 40 HP, Phineas
+  dying at the start (`--char 6:0x10C=5,0x11B=0`) so every round ends with the teammate-dying line: 214 of 219 equal (the
+  box through the dying line at frame 396 of DOSBox-X's grab); kill, the cloud caster of combat-ai.md "Items, spells,
+  turning" at 1 HP, Rhiannon on Quick after the cast (steps: Sean's first menu without Cast, then Rhiannon → Q), the Quit
+  rule `^(?!.*\[QUIT\]).*QUIT SPEED=q`; aimed dart, the kill fight's save with Darkstar (coughing, no Cast) in round 4:
+  A, Next until the magic-user shows Target, T, then Next through the party: 558 of 562 equal (before the row-23 fix the
+  Client cleared Aim's range line at MakeAttack's entry, 56 frames × 183 px). The misses in each are the help lines and
+  AI turn-start intermediates. 0x31232 with frame 0 redraws the ground (the box goes) only when the icon
   changes side (old facing ÷ 4 ≠ new ÷ 4) or with frame 1 or the erase flag; a defender that turns without changing side
   keeps a box on it (read; **D**, equal: Thrender's Aim → Target on an orc west of him that already faced east, the
-  aim's box on the orc through its turn and the hit, until the next turn's copy). The other cell redraws without a copy
+  aim's box on the orc through its turn and the hit, until the next turn's copy; recipe: `fight_save.py BASE OUT
+  1C0B0004000400042400 --hp 200 --monpatch 4:0x32=40,0xB1=40,0x11B=40`, the Randomize patch and `--seed 0`, Thrender in
+  round 1 Aim, Next (the orc, Target offered), Target, everyone else Done → Quit, 32 keys: 422 of 429 Client frames
+  equal; again with Phineas dying (`--char 6:0x10C=5,0x11B=0`) and Thrender Done → Delay, then Aim, Next, Target at
+  his delayed turn, 30 keys: 361 of 369; the misses the help lines and AI turn-start intermediates, 356 px). The other cell redraws without a copy
   (0x30C65 at a step's first half, 0x14BCA in the several-target pick, 0x15D53's and 0x155F5's cursor cells, 0xA1E6's
   facing step) are followed by a ScrollView or a pose with no wait between: machine time (the placement test 0x317E1
   after 0xA1E6's 0x30C65 draws and waits nothing; 0x31232's erase flag copies nothing, but both its callers, 0x1407F and
@@ -581,7 +617,13 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   box still up); Aim's Target cell redraw (0x15F87, and 0x15B84's step 0) leaves the aim's box to the next copy. **D**:
   a player's Aim → Target keeps the range line on row 23 through the attack (MakeAttack does not write row 23); Aim's
   own end clears row 23 in attack mode (0x15FC2–0x15FD4, START 0x4047(0, 23, 39, 23)), so the line is gone before the
-  turn's end (**D**: blank after the attack's last redraw, before the next orc's turn; Core `Fight.AimEnded`). The
+  turn's end (**D**: blank after the attack's last redraw, before the next orc's turn; Core `Fight.AimEnded`; seen
+  apart from the turn start with one orc of MON2 at 40 HP, `1C0B0004000100042400`, Phineas dying, Darkstar Done → Delay
+  in round 1 and at his delayed turn, the round's last, Aim, Next to the orc, Target, a dart, 26 keys: DOSBox-X blank
+  before the teammate-dying line, the Client before the fix keeping the range line through it, 183 px for the whole
+  pause, 229 of 232 equal; after it 230 of 232). No label reaches an AI attack either (**D**: Brother Sean's Cure Light
+  Wounds in round 1, Cast, Cast on the list's lit entry, Target on himself, then the orcs' attacks with row 23 blank,
+  24 keys: 330 of 337 equal). The
   Amiga's Aim (hunk 4 +0x5110, read whole) ends the same way: after its key loop, whatever ended it, the attack-mode
   flag set clears (0, 23)–(39, 23) (+0x53D0–0x53E4 → hunk 25 +0x197A, pen 0); its range line (hunk 4 +0x48C6, the only
   reader of the string at hunk 5 +0x23C) is written only in attack mode, as DOS, so `AimEnded` holds under every art. No
@@ -597,7 +639,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   Center, Exit, and the panel shows the creature under the cursor (blank on an empty square). The speed menu's prompt is
   0xA8D6 + the speed + ") : ". The highlighted entry when a menu opens: the menu routine keeps one cell for every menu
   it draws, DS:6B2B (1-based): a menu opens on that entry, or on its first when the cell is past its last entry
-  (0x2CCDE); a hotkey moves the cell to its entry (0x2CF48), ',' / '.' move it, Escape leaves it. **D** (save K): the
+  (0x2CCDE); a hotkey moves the cell to its entry (0x2CF48), ',' / '.' move it, Escape leaves it. **D** (save K loaded as B from "A B J"): the
   area line on Cast, Darkstar's first menu on View, its View menu on Spells; Exit (4th) → the main menu's Done (7th) →
   the Done menu (Delay Quit Speed Exit) on Delay; Quit (2nd) → Thrender's menu on View, his View menu (Items Drop Exit)
   on Drop. The item list routine 0x2D669 (Items screen, the coin list, VMENU) stores 1 in the cell once on entry
@@ -649,8 +691,8 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   (only while the word is shown) move the window by R (0x2D502: top + R, at most N − R; top − R, at least 0) with the
   highlight at the same place in it, then past headings in that direction, and the rows drawn from the new top by
   0x2D073; a page down with fewer entries than rows asks the entry routine 0x2C8CF for one past the list, which then
-  reads the label flag at 0000:0029 (the three moves run under emulation, `por_list_oracle.py`, `ListStepProgramTests`,
-  those cases left out); Home / End (keypad 7 / 1) move the highlight up / down inside the window, wrapping there (down:
+  reads the label flag at 0000:0029 (the three moves run under emulation as nested procedures on a built parent frame, `por_list_oracle.py`,
+  `ListStepProgramTests`, 3000 cases, the 15 such cases left out); Home / End (keypad 7 / 1) move the highlight up / down inside the window, wrapping there (down:
   past the window's last row or the list's → the top); Escape, E, 0 → nothing; any other key (Enter, the action's
   letter) → the entry at the position, and the key. The window never scrolls with the highlight. All its text is
   fixed-cell (START 0x76B6, the menu routine): nothing types. Client: `ListRequest.Paging` / `ListPaging`, `ListPage`
@@ -674,13 +716,13 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   menu). The keep questions (0x3C5:0x39 with prompt colour 14, as every camp-unit yes/no) come over the pending list.
   When 0x2D669 returns it draws its rows again unlit. Cast, Memorize and Scribe end with START 0x27D9 when a list was
   drawn (0x17D96, 0x182E1): the text window comes back empty. The fight's Cast list keeps the combat palette (0 and 8
-  swapped: dark grey); View's Spells is black. **D** (DOSBox-X against the Client, every distinct frame): Memorize
+  swapped: dark grey); View's Spells is black. **D** (DOSBox-X 3000 cycles against the Client, every distinct frame): Memorize
   (Rhiannon, a 34-row book in 11 rows, paging both ways, two picks, the keep question, then Bakshi's cleric and
   magic-user slot lines) 39 of 89 equal; the misses are the Client's help lines (42: the camp menus, the fire animating
   under them) and the camp picture's animation phase while the slot message types (8). Combat Cast and View's Spells
-  (Darkstar, 21 spells, 2 pages each) 38 of 39 (the help lines before the step). Camp Cast and Display: the Cast list
+  (Darkstar, 21 spells, 2 pages each; seed 12345) 38 of 39 (the help lines before the step). Camp Cast and Display: the Cast list
   frames equal; the rest are the help lines and Display's window (0x187ED: centred white title on row 1, the list from
-  row 5, " Exit" at column 1; the Client draws it from the program, camp.md "Display": every Client frame equal but the
+  row 5, " Exit" at column 1; the Client draws it from the program, camp.md "Display" (save A, Encamp, Magic, Display): every Client frame equal but the
   help lines, the page itself pixel-equal, a member without effects gets one line, indented one column). Scribe (a
   scroll of 3 spells, two picks, the question) every frame equal but the help lines. Client: `SpellPageLayout`
   (`ListPage`), `SpellLists.Layout` / `SlotBox`, tests `SpellPageLayoutTests`,
@@ -691,16 +733,17 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   (0x2398B, kind 3's "on Scrolls" is 0x23995). The screen is the fight Cast's: title strip, the window from row 3, the
   highlight from the entry rule (the last row), row 24 the prompt, Cast and Exit, the combat palette (grey). Client:
   `CampSpells.ScrollList`, `CombatItemScreens.ChooseScrollSpell` (`SpellLists.Layout` with `Msg.OnScroll`), tests
-  `ScrollSpellListTests`. **D** (save A, one orc, Darkstar given a readied scroll of Charm Person, Protection from Evil,
-  Strength): Use, the scroll, Home × 2, End, Home, Enter, the aim: 47 of 48 Client frames equal (the help-line frame
+  `ScrollSpellListTests`. **D** (3000 cycles, seed 12345; save A, one orc, every member 200 HP, Darkstar given ITEM8 block 43 record 1
+  readied, a scroll of Charm Person, Protection from Evil, Strength): Use, the scroll, Home × 2, End, Home, Enter, the aim: 47 of 48 Client frames equal (the help-line frame
   before the step). The 69 DOSBox-X frames with no Client match are the program's machine-time redraws (each under 0.1
   s: the map and panel drawn piece by piece, the list drawn unlit for 17 ms with row 24 still the Items menu). **The
   hall's Learn** (D, training.md) uses the same screen: every Client frame equal but the help-line frame.
 - **s33 DOSBox-X checks** (`fight_frames.py`, with `sleep:S` entries in key lists and `--ignore` boxes for the camp
   fire; `fight_save.py --item`): the spell screens above; handler 131 (spells-effects.md); the wild boar's revive
-  (all-Quick party, MON6 block 120 with 1 HP): every revive frame equal (the monster-side revive text typed from row 10,
+  (all-Quick party, MON6 block 120 with 1 HP, seed 12345): every revive frame equal (the monster-side revive text typed from row 10,
   the pause, the clear). The AI's start 0xABCF clears row 24 after the menu's Quick too. After Quick the flight's view
-  rebuild draws a dart thrower standing ("Attack pose" below). `fight_frames.py grab` keeps grabbing while a key is
+  rebuild draws a dart thrower standing ("Attack pose" below). **The boar fight** (the same fight again: `fight_save.py
+  BASE OUT 1C0B00780001007824 --mon 6 --monpatch 120:0x32=1,0x11B=1`, seed 12345, all Quick). `fight_frames.py grab` keeps grabbing while a key is
   held (a blocking press loses the Client's frames of the first 0.27 s after each key, as the Client reacts at key
   down; DOSBox-X's reaction comes later). On that fight:
   - **The weapon line after Quick** (P): the AI's best weapon routine 0xBF8A ends with START 0x1583 (0xC4CB–0xC4D7)
@@ -743,14 +786,17 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     places with the hooks `AttackStarting`, `DefenderTurned`, `AttackPanel`, `AttackPosed`; `MonsterAi` does not set +9
     at 0xBA22; the Client draws 0x31232 with its scroll (`CombatChooser.FacingDrawn`). Test
     `MonsterAiTests.Make_attacks_display_hooks_come_in_the_programs_order_…`. The cast's facing (0x27E00, 0x31232
-    with frame 1) scrolls the same way: **D** (Thrender Quick, Darkstar's Sleep aimed by hand seven squares right, T):
+    with frame 1) scrolls the same way: **D** (`fight_save.py BASE OUT 1C36005E00640B00020001000224 --monpatch
+    2:0x32=1,0x11B=1`, seed 12345; Up, Thrender Quick, Darkstar Cast Sleep, Manual, seven Rights, T):
     the view came
     back onto Darkstar in the action pose 0.27 s after T, stayed 0.2 s (then 21 ms standing) before the flight: machine
     time, no wait in the program between 0x27E00 and the flight's first delay, so the Client goes on to the flight at
     once (frame 1 not shown). Client `CombatChooser.Posed` scrolls as `FacingDrawn` does; the flight's frames equal
     DOSBox-X's from its first (the flight's view depends on the caster being in view, START 0x2692).
-  - **D** (the boar fight, all Quick): **583 of 584** Client frames equal; the one left is the continue-battle
-    question, which DOSBox-X never reaches (its runtime error; the Client goes on, decided).
+  - **D** (the boar fight, all Quick; the same DOSBox-X capture, the Client grabbed with the non-blocking grab): **583 of
+    584** Client frames equal; the one left is the continue-battle question, which DOSBox-X never reaches (its runtime
+    error; the Client goes on, decided). Earlier Client builds on the same set-up: 513 of 518, 538 of 550,
+    570 of 581.
   Keypad 7 / 1 move list highlights (they come as the step bindings' NumPad7 / NumPad1).
 - **View scrolling** (read, 0x30F0E / 0x310D0): ScrollView(x, y, delta, dir) aims at (x, y) + one step in dir;
   the view's centre is (view x + 3, view y + 3); a point within delta of it on both axes leaves the view (delta 255:
@@ -788,7 +834,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     the attacker stands on the view's centre ("Attack pose" below); the 3 pixels of the downed picture (COMSPR 11, the
     skull's mouth) are drawn grey ("Poisoned hit" below).
 - **s30 DOSBox-X checks** (`tools/scripts/fight_frames.py`, dosbox-trace-method.md "The frame tool"; save A on disk 2,
-  the same seed on both sides; counts are Client frames equal to a DOSBox-X frame; the misses listed):
+  the same seed (12345) on both sides; counts are Client frames equal to a DOSBox-X frame; the misses listed):
   - **Darkstar's Sleep** (4 orcs, Next to Brother Sean, Target): 288 of 293 (98.3 %). The cast message, label, flight,
     the sleep messages and the slept members equal. A **spell's aim keeps the spell label on row 23** — 0x1529B draws
     "Range = n" only in attack mode (0x152CD), Manual writes row 23 only in attack mode (0x15722 / 0x15768); the Client
@@ -818,7 +864,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     menu row). Machine time (P: from the AI start 0xABCF to 0xC4D7 the only waits are those of a message shown (0xBB81,
     0xBC97, 0xBF8A's PauseOnly) and START 0x1583's own typing; START 0x1583 clears rows 1–21 at 0x1595 and draws its
     lines right after, with no wait).
-  - **Poisoned hit** (four huge scorpions MON4 39, handler 64): 234 of 235 (the help lines). A
+  - **Poisoned hit** (four huge scorpions MON4 39, handler 64; seed 4242, chosen on the Client side): 234 of 235 (the help lines). A
     scorpion's hit on Rhiannon, then the poisoned words and the killed words (handler 64's texts, typed from row 10
     with their pauses), the downed picture and the pause: equal frame by frame. The **3 skull pixels**: COMSPR 11 is
     drawn whole, its three colour-0 pixels included (grey under the combat palette), as the Client does (real-data
@@ -915,11 +961,13 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     the pose until the attack's end 0x142C5. The hit picture START 0x2B8B uses the same test (START 0x2BD7).
   - Client: `CombatView.Scroll` drops the pose on a rebuild and for the creature on the redrawn cell; `Downed` and
     `ShowHit` scroll when the creature is not wholly in view, and `Downed` ends with `Scroll(view centre, 3)`
-    (`CombatPoseTests`). **D** (a vampire fight, every party turn Done / Quit; squares from a state: view corner
+    (`CombatPoseTests`). **D** (a vampire fight: `fight_save.py BASE OUT 1C0B00170001001724 --mon 4 --hp 200`, seed 12345, every
+    party turn Done / Quit; squares from a state: view corner
     (25, 10), centre (28, 13)): the vampire drained four members dead. At (26, 12) over Bakshi (27, 12), at (28, 12)
     over Thrender (28, 13, the centre square itself) and over Darkstar (29, 12) it kept the pose through the downed
     picture and both pauses, standing at the attack's end; at (28, 13), the centre, over Rhiannon (29, 14) it stood in
-    the frame where the downed picture went. Every fight frame of the Client equal but the help lines. Under the defeat
+    the frame where the downed picture went. Every fight frame of the Client equal but the help lines (613 of 659 frames; the other 45 misses the end screen
+    below, since matched). Under the defeat
     end screen (the end text, the monsters-rejoice text) DOSBox-X keeps the vampire's last move line on row 24 until the
     key line replaces it. Read (P): from 0x6AA5 the results 0x5A47 (its callees 0x557E, 0x58D3: runtime arithmetic,
     START 00B0:0048, 00BA:0442) and 0x672A (0x78:0x2A, 0x0AF8:0x0254) call none of the screen units (0709, 03F1, 0464);
@@ -931,7 +979,10 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     "NPC treasure share"). When the fight ends right after a message's pause on row 24 (START 0x1693: the line, the
     pause, the row cleared; e.g. the round's teammate-dying line) no combat frame is drawn after the clear, and the
     window types over a **blank** row 24 (**D**, save D with the goblin guards patched so the outcome cannot differ,
-    equal dice: all 46 Client frames of the window equal). Client: `CombatView.Row24Clears`; a clear after the kept
+    equal dice: all 46 Client frames of the window equal, from the first typed letter to the key line; set-up: MON2CHA
+    block 2 in both copies with THAC0 −20 at 0x2D and 0x110 and 200 HP at 0x32 / 0xB1 / 0x11B, Quick at every member's
+    menu, DOSBox-X at 20000 cycles with the Randomize call patched out and the Client at `--seed 0`; before the fix the
+    Client typed the window over the dying line, 540 px on row 24 in every typing frame). Client: `CombatView.Row24Clears`; a clear after the kept
     frame (and no new row-24 write) keeps a blank row
     (`PartyDestroyedRowTests.A_message_cleared_after_the_last_drawn_fight_frame_leaves_row_24_blank`). DOSBox-X also
     shows the combat screen with row 24 cleared for about 60 ms before the window (machine time).
@@ -1013,11 +1064,11 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
       - The game itself: no INT 21h AX=250Bh / 350Bh and no direct word write to 0000:002C / 002E in START.EXE or
         GAME.OVR (a byte-pattern search, not a proof that nothing else sets the vector).
       So on a stock machine (no IRQ 3 driver) the original shows no flight; with an IRQ 3 driver it depends on where
-      the driver landed. **D** (DOSBox-X with a serial mouse on COM2 and FreeDOS CuteMouse 2.1b4 `CTMOUSE /S2`
-      loaded before START, installed at COM2 / IRQ 3; vector read from a state at the area menu):
+      the driver landed. **D** (DOSBox-X, `[serial] serial2=serialmouse`, `[dos] int33=false`, FreeDOS CuteMouse 2.1b4
+      `CTMOUSE /S2` loaded before START, installed at COM2 (02F8h / IRQ 3); vector read from a state at the area menu):
       INT 0Bh = **CC01:019A** with DOSBox-X's UMBs (the driver moves itself up; byte 0x01) and **0812:019A** with
       `umb=false` (byte 0x12): no flight in either (stock DOSBox-X: F000:CE60, byte 0x00). With the byte written to
-      0x2F in that state (the vampire fight above), the vampire's weaponless attack on Bakshi showed a
+      0x2F in that state (seed 12345, the vampire fight above), the vampire's weaponless attack on Bakshi showed a
       stone flight (COMSPR 8, five frames, ~0.1 s) from its square to Bakshi's before the attack message, and since the
       flight's ScrollView(…, 255) rebuilds the view the vampire stood under Bakshi's downed picture. So the flight
       needs a driver whose segment's low byte is 0x2F (a matter of load order and memory layout, 1 in 256), not seen
@@ -1053,8 +1104,9 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     (`CombatScreen.DrawMap`).
   - Client: `CombatChooser.Flight`, `CombatView.Flying`. Core: `FightState.Flight` (`FlightAnimation.Gaze`,
     `AcidBreath`, `AimCursor`, `Bolt`, `Missile`, `Spell`).
-  - **D** (DOSBox-X against the Client with the same seed; Tyranithraxus (MON5 66) and a medusa (MON5 49) loaded on
-    disk 2; the changed-pixel boxes per frame compared): the breath 88 (breather → aim, then the
+  - **D** (DOSBox-X 3000 cycles against the Client with `--seed` = DS:4428 from the same scratch saves;
+    Tyranithraxus (MON5 66) and a medusa (MON5 49) loaded on disk 2 with MON5's CHA/ITM/SPC and CPIC5; windows
+    sampled at ~500 grabs/s, the changed-pixel boxes per frame compared): the breath 88 (breather → aim, then the
     bolt's three flights), the gaze 83 (gazer → target; a diagonal one across the view), the reflected gaze
     (target → gazer) and the sling flight all give the same positions in the same order in both; the views scroll
     alike. A drawn position takes ~57 ms in DOSBox-X at 3000 cycles against the 50 ms Delay
@@ -1090,14 +1142,18 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
 
 ### View / Use screens in a fight (Client) — D measured, P partly
 
-Checked in DOSBox-X (save `money-fight`): the Items page's box texts (0x21DAA's scribe warning, 0x223A9's
+Checked in DOSBox-X (`por_test_saves.py` `money-fight` save): the Items page's box texts (0x21DAA's scribe warning, 0x223A9's
 gone-forever text) go through START 0x77F8 and so **type** while DS:4A00 is set, as the panel's texts;
 meanwhile row 24 keeps the menu routine's last row with the chosen word lit (the Items menu's Drop, then the yes/no with
 Yes lit). The coin pick after a Drop draws only its list over the screen: the View page's other texts keep the values
 they had (the encumbrance from before the drop). The panel's status line (START 0x16A0–0x170D, the out-of-play or
 helpless word two rows under the weapon) is drawn once with the panel (START 0x1583): it does not appear when the
 creature turns helpless later, and a message's blank of its row removes it (checked in DOSBox-X, Bakshi in a stinking
-cloud).
+cloud). Set-up: `por_test_saves.py GAMEDIR C=money-fight --scroll C:5=15,9*` (the loot left, save D's goblin fight),
+Darkstar's View → Items (the flagged scroll: Drop, the scribe warning, the lose-it question, Yes, the gone-forever
+text, Drop it? No; then the darts' unreadied Drop) and View → Drop (platinum, 2: the encumbrance stays 103 where the
+Client had rebuilt 101); after the fixes the scroll passage 82 of 82 Client frames equal, the darts' Drop 31 of 31, the
+coin Drop 6 of 6; the typing about 42 ms a character.
 
 DOSBox-X, save K (Darkstar, Thrender), `Play/CombatItemScreens.cs` (`CombatChooser` as `IItemScreenChooser`):
 
@@ -1162,7 +1218,8 @@ called once in `ScriptRunner.Ask` for every `DelayRequest` tagged `Animation`).
 - Not scaled: every game-speed pause and the typing, the fixed message pauses (encounter line 900 ms, party killed 3 s),
   the DOS end game's frames ((speed + 3) × delay, already game speed); the picture window's looping animations are
   scaled too (INSTANT = FASTEST there: a loop has no last frame). The intro and title are not scaled (a key ends them).
-  Fastest play: game speed 0 plus INSTANT. **Played** (Client, `--anim-speed instant`, `por_test_saves.py` slot D: the
+  Fastest play: game speed 0 plus INSTANT. **Played** (Client on Xvfb, `--anim-speed instant --sound speaker` into a null sink,
+  `por_test_saves.py` slot D: the
   1-HP party against eight goblin guards, every member on Quick): the whole fight ran to the party-destroyed window and
   its key in about 2.5 minutes, no error in the log, no gap between screen changes above 0.97 s (the game-speed pauses
   at speed 4, which ANIMATION does not touch). ORIGINAL stays the program's timing: `AnimationTiming.Apply` returns the

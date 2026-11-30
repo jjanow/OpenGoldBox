@@ -45,7 +45,12 @@ loop's first instruction to hook, and patch test code into a save's script area.
 - **Booting to a slot.** Return on the logo stays in the key buffer, so the title, credits and code wheel go past
   (start-menu.md §1a); then L, the slot letter, and Up (one step: vector 0 runs the test code). The slower path is
   three Returns for the intro and the code wheel, L, the letter (about 15 s at 3000 cycles). The Client gets
-  `--game GAMEDIR --save X` on the same folder (its module is imported from it) and the same Up.
+  `--game GAMEDIR --save X` on the same folder (its module is imported from it) and the same Up. To start on the
+  party menu instead, give both the debug word: DOSBox-X `START STING`, the Client `--param STING` (the introduction
+  and the code wheel are skipped); for party-menu and creation checks use one game copy per side, so their roster
+  files stay apart.
+- **Deadline.** `dosbox_xvfb.sh` runs DOSBox-X under `timeout -s KILL $DEADLINE` (seconds, default 3600) with nice 19
+  and ionice idle: set `DEADLINE` to the run's length.
 - **Timing.** Use the script's default 3000 cycles for anything timed: Turbo Pascal's Delay is calibrated by a loop
   at start-up, and at `cycles=max` Delay(3000) took about 0.3 s; at 3000 cycles it measured 3.0 s. The intro's
   lightning rate also scales with the cycles (start-menu.md §1a).
@@ -303,6 +308,13 @@ both sides show the saved ones (the Client re-reads them, Load 0x1FBEE).
 - **Single shots.** Reduce the DOSBox-X shot (640×400 under the menu bar) and the Client's (3 × 320×200) to 320×200
   EGA colour indices and count differing pixels per text row; the Client's help lines differ and, with these saves,
   nothing else.
+- **Still frames.** `fight_frames.py`'s `Window.grab`, waiting for two equal grabs 0.3 s apart, then the per-row
+  count. Known Client-only pixels, never counted: the grey key hints (camp screen rows 12–13, 724 px; explore rows
+  20–22, 1513 px in the 3D view, 1430 px on the overland; rows 96–102, 200 px, while an HMENU waits) and the "_" after
+  a typed line (28 px on row 24). The camp picture animates while a camp menu waits (about 0.21 s a frame on both
+  sides), so a still grab can catch either frame: judge picture rows on frame sequences, never on one grab.
+- **Keys on DOS screens.** DOS lists move on Home / End (and PgUp / PgDn), not on the arrows; the yes / no and
+  portrait menus take letters (Return does nothing there; the Client's Confirm on the lit word is its own).
 - **Page and palette changes.** A window grab through python-xlib (`get_image` on the DOSBox-X window, about 175 a
   second) with a colour histogram per grab gives page and palette changes with their times; `xwd` + ffmpeg manages
   about 6 a second.
@@ -313,9 +325,11 @@ both sides show the saved ones (the Client re-reads them, Load 0x1FBEE).
 - **Both directions.** Grab every distinct frame on both sides (`fight_frames.py grab`, below), look every Client
   frame up among DOSBox-X's (`compare`), and also every DOSBox-X frame held 0.2 s or more among the Client's: that
   catches a screen the Client never shows (load-time holds, a missing message). For frame order, collapse repeats in
-  the sequence of DOSBox-X frames that also occur in the Client and compare it with the Client's.
-- **Last full pass** (DOSBox-X against `--art dos`): B (the wipe window), C (the training hall), I (PRINT, PROGRAM 0,
-  PRINT, HMENU) 0 px on every Client frame; E's share window and summary 0 px, its loot menu, F's shop and G's temple
+  the sequence of DOSBox-X frames that also occur in the Client and compare it with the Client's. Grab rates seen:
+  about 800 a second on DOSBox-X, 330–380 on the Client.
+- **Last full pass** (DOSBox-X against `--art dos`; DOSBox-X grabbed 45 s from the boot, the Client 20 s from its
+  start, E with three Returns 62 s / 30 s): B (the wipe window, 78 Client frames), C (the training hall, 104), I
+  (PRINT, PROGRAM 0, PRINT, HMENU; 24) 0 px on every Client frame; E's share window and summary 0 px, its loot menu, F's shop and G's temple
   0 px outside the Client's member hint (rows 12–13); H in training.md "End game"; D's party-destroyed window after a
   real fight (equal dice, "The same dice without states") in combat-menu.md's party-destroyed row 24.
 
@@ -366,7 +380,11 @@ checks").
 - Rule pitfalls: a rule's key is pressed again when a message leaves an answered menu on row 24 and the screen is
   still for 0.4 s (guard a Quit rule with a lookahead such as `^(?!.*\[QUIT\]).*QUIT SPEED=q`); step patterns must
   allow for the lit word's brackets (`[DELAY] QUIT` against `GUARD DELAY QUIT`) and for the Bandage entry when a member
-  is dying.
+  is dying. In key lists use Home / End on the spell lists, never Up / Down: the program ignores the arrows there and the
+  Client moves the row with them (a Client addition), so the sides cast different spells; keys 0.4 s apart are all
+  taken on both sides (camp.md "Down on a spell list"). A Quit rule also fires again when a
+  message leaves an answered Done menu on row 24 (a general guard, no key while the panel's name changed but row 24
+  did not, would make long runs safer; not built).
 
 ## Running a routine under unicorn (`tools/scripts/por_*_oracle.py`)
 
@@ -395,7 +413,14 @@ per oracle is in `tools/scripts/ledger/cite.py`.
 - **Fights.** The map removal 0x3154B must run for real in AI and move comparisons (trapped, it leaves combat +0 /
   +3 / +6 / +7 and the body list as they were); trap only its drawing (S:53B1, S:6192, S:8BBC, S:8C85, O:30C65,
   O:310D0). Core tests must set `CombatMap.State` (as `FightPlacement` does) so a removal goes through `Downed`. The
-  fight start needs DS:6E2F as input (0x15074 leaves it when no hostile creature has max HP). Handlers 73 / 74 call
+  fight start needs DS:6E2F as input (0x15074 leaves it when no hostile creature has max HP). VM $6E33 is word
+  [DS:49D6] + 0x666. Handlers 73 / 74 call
   MakeAttack: give them a zeroed VM zone, an attack phase of 1 or 2 and DS:49F3 = 5 (they run in fights only).
+- **Coverage.** A unicorn code hook over a routine's range records every executed address (e.g. `HANDLER_COVERAGE=FILE`
+  in `por_handler_oracle.py`); a small report over the capstone listing then shows which instructions and which sides of
+  each conditional jump the cases never reached.
+- **Traps.** A second trap on one address replaces the first (`por_emu.py`), so an oracle that adds traps (sounds) does
+  not run a callee twice. After a trap change regenerate every fixture and check that only the extended ones differ;
+  on a merge conflict in a fixture, regenerate it from the merged scripts rather than merging the JSON.
 - **Not evidence.** A read through a nil far pointer (0000:0000) returns the emulator's zeros; such a case is not
   generated (0xB3B2 with no remembered target, combat-ai.md).

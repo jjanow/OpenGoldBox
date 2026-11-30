@@ -56,7 +56,10 @@ Each plane is row-major: byte `y*16 + x` belongs to square (x, y), 0 ≤ x, y �
   differ, e.g. a wall with barrier 0 on one face and no wall on the other.
   - Movement reads only the face of the square the party stands on. The forward-step check (0x17469) and the
     edge test before it (0x16D58) call the barrier accessor (0x2EC47) with the party's own x, y and facing. The
-    step itself (0x16E06) checks nothing more.
+    step itself (0x16E06) checks nothing more. (Run under emulation: `por_explore_oracle.py`, `ExploreProgramTests`: the
+    forward key 0x16D58 500 cases, blocks 0 / 10 bounded; the move 0x16E06 500, position wrap, wall / event bytes, door
+    flags, the clock 0x241A1 run, the step cue; the seal 0x166CB 300, odd facings change nothing; the overland step
+    0x16EE3 600 on the program's DS:3648, river message and flag, clamps, 12 hours.)
   - Inside the accessor, a face whose wall type is 0 (0x2ED72) leaves the result at 1 (passable), whatever plane 3
     stores. The face on the other side of the edge is never read.
   - So the walled side blocks (barrier 0: the step is refused) or opens the door menu (2, 3), and the other side
@@ -185,7 +188,9 @@ Two bits per face, read only when that face's wall type is non-zero:
 menu is built from three DS flags, DS:6DDE (Bash), DS:6DDF (Pick), DS:6DE0 (Knock), plus Exit, which is always there.
 All three are set to 1 after every completed step (FillChar at 0x16E74 in the step routine 0x16E06) and at start-up
 (0xE915). So they last while the party stays at the door (turning does not reset them), and a step through an
-opened door resets them. Nothing sets DS:6DE0 to 0. Model: `GoldBox.Core.Doors` (`DoorRules`, `DoorMap`).
+opened door resets them. Nothing sets DS:6DE0 to 0. Model: `GoldBox.Core.Doors` (`DoorRules`, `DoorMap`). Run under
+emulation: `por_door_oracle.py` (900 cases: "bash", "pick", "knock", "class" 0x16901, "spell" 0x16CB9; the face set
+0x167D4 and the dice run as they are, the barrier accessor 0x2EC47 trapped to answer the case's barrier 2 or 3).
 
 - **Shown:**
   - Bash if DS:6DDE.
@@ -401,7 +406,9 @@ GAME.OVR (traced; v1.3 offsets):
 
 Checked against DOSBox-X (PoR v1.3, EGA, save A put on the overland with `goldbox-tools save-overland`): 17 views of
 120 × 120 pixels match with 0 differing pixels, marker included (`OverlandViewTests`); the position lines matched too.
-Whole screens against the Client (`--art dos`, block 26 at 10,20 N): the first screen, nine steps (N N E E S W W W N),
+Whole screens against the Client (`--art dos`, block 26 at 10,20 N, the save made by `goldbox-tools save-overland
+… 26 10,20,N` and loaded as slot E; still frames as dosbox-trace-method.md "Still frames", the key hints 1430 px on the
+overland): the first screen, nine steps (N N E E S W W W N),
 Look, Encamp and back with Escape, every screen 0 px outside the Client's key hints.
 
 - **Tiles.** Two sheets of 128 tiles of 24 × 24: the game init loads `SQRPACI.DAX` block 1 (DS:5E52, tiles 0–127) and
@@ -504,7 +511,7 @@ Look, Encamp and back with Escape, every screen 0 px outside the Client's key hi
     location type > 1, as `IconEditorDone`), run on the same steps on DOS save A placed alike (`save-overland`, vector 0
     patched the same way, `--art amiga`): all five markers equal to FS-UAE's (0 of 57–64 light pixels differ at the
     `ashot` offset (+2, −1)). DOS in DOSBox-X (the same steps: save A on block 26's overland at 10,20 N with vector 0 =
-    PROGRAM 0 then EXIT, Remove × 6, Load of a copy whose vector 0 is an EXIT, four steps north): ICON blocks 0, 128, 0,
+    PROGRAM 0 then EXIT (vector 0 moved to $B600), Load of it at the start-up, one step north (the party menu opens), Remove × 6, Load of a copy whose vector 0 is an EXIT, four steps north): ICON blocks 0, 128, 0,
     128, 1 for counters 4, 5, 0, 1, 2, every marker pixel equal to the block. Slot 11 is also the head's scratch slot in
     the icon build 0x1E468, which frees it at the end; on the overland (DS:49FA > 1) the editor's end and Load reload
     ICON 0 there, Add (party menu) is reached only through PROGRAM 0, and neither PROGRAM nor ADDNPC (0x1F248) occurs in
@@ -573,11 +580,16 @@ Look, Encamp and back with Escape, every screen 0 px outside the Client's key hi
 
 ### The land recovers (GAME.OVR 0x20D50, read and run; Core `OverlandRecovery`, its tables in the module)
 
+The routine's call sequence, still and animated (recolours by sheet, flag, tile and map; views; redraws; pauses), runs
+under emulation against `OverlandRecovery.Run` on the importer's tables (`por_recovery_oracle.py`,
+`RecoveryProgramTests`; the recolour 0x649C, 0x2DE38, START 0x6192 and 0x7E4E trapped).
 The lists, maps and squares below are the module's (`rules/overland.json` "recovery", `module-format.md` §6): the
 importer finds them through 0x20D50's code (`PorOverlandRecovery`: the lists' sheet tests `80 BD imm 7F` with the two
 maps pushed after them, the loop ends `cmp [bp-1], 0Ah / 11h` for the counts, the pan's `push word [di+imm]` pair and
-the frame loop's `cmp [bp-2], 8`, the squares before and after the frames as `mov ax, imm` pairs) and reads the
-player's data segment; Core holds only the callers' cells and block. A module without them skips the recovery with a
+the frame loop's `cmp [bp-2], 8`, the squares before and after the frames as `mov ax, imm` pairs; as bytes: the four
+list tests `80 BD imm 7F / 76 2C / BF from / 1E 57 / BF to / 1E 57`, whose random and whole passes must agree, the loop
+ends `80 7E FF n 75` (counts n + 1), the pan pair `8B F8 D1 E7 FF B5 imm`, the frame loop `80 7E FE n 74`, and the
+`B8 x 00 50 B8 y 00 50 9A` squares before the first list test and after the last) and reads the player's data segment; Core holds only the callers' cells and block. A module without them skips the recovery with a
 diagnostic (no recolour, no draws).
 
 After Yarash's pyramid ($4AB3 = 254, ECL7 block 23 $AC53) the overland's river and polluted-ground tiles are
@@ -626,12 +638,22 @@ In EGA the animated run draws 9 × (11 × 2 + 18) × 24 × 3 × 2 = 51,840 times
 in CGA and Tandy the count depends on the pixels (one draw per matching pixel). Each frame changes about a quarter of
 the remaining pixels; the whole pass finishes them. The engine draws EGA (`OverlandRecovery.Recolour` on pixel
 indices); `OverlandRecovery.Recolour(DosVideoMode, …)` is the routine in every mode on the program's block bytes.
+Run under emulation (`por_recolour_oracle.py GAMEDIR OUT.json [CASES] [BLOCK_CASES]`, `OverlandRecoveryTests`): besides
+the 40 EGA tile cases, 60 block cases per mode with DS:4A1E forced to 0, 1 and 2, the block made by the program's 0x6ACE
+in that mode (its +0x11 checked against rows × groups × 2 / 4), a third 24 × 3 and the rest 1–30 rows × 1–5 groups,
+1–4 items (item −1 in 36 cases), the bytes random in the mode's layout and clustered on a few colours, a random CGA map
+(nibbles 0–3), identity or random "from" with 1–5 changes in "to", Tandy maps with a value ≥ 16 in 9 cases; the whole
+block and RandSeed compared. Of the 180 block cases 156 change bytes and 114 move RandSeed; masking the Tandy low
+nibble's `to` to 4 bits fails 6 Tandy cases, so the fixture pins the plain OR. The nibble check: all 600 picture blocks
+of the 43 picture DAX files (header size 17 + count × rows × groups × 4).
 The picture loader's CGA / Tandy decode (0x48E5) and the other drawing routines' CGA / Tandy branches (START 0x5B49,
 the CGA mirror word; START 0x5BD6, the Tandy nibble swap) are not modelled.
 `por_recolour_oracle.py` runs the routine under unicorn: 40 random EGA tiles, maps, flags and seeds, and 60
 blocks per mode with DS:4A1E forced to 0, 1 and 2 (allocated by 0x6ACE in that mode, random sizes, counts and
 items including −1, CGA maps, from / to maps, flags, seeds); Core matches pixels, every byte of the block and RandSeed
-(`OverlandRecoveryTests`).
+(`OverlandRecoveryTests`; these use tables of their own, two short lists and three frames with the draws counted from
+the formula, plus a real-data test that the program's tables are found: 11, 18, 9 frames, first / last = the pan's
+ends, 51,840 draws; the switch test without tables draws 0).
 
 The sheets are loaded once a session (the game init), BACPAC and the combat grounds write tiles 0–39 only, so the
 recolour stays for the session: a later Load of a save from before the recovery ($4AA2 = 0) still shows it.
@@ -680,9 +702,13 @@ art setting) and, in step, the Amiga pass on the sheets that come from the Amiga
 takes them); the pan holds as decided (user, s59), the two pauses at the Amiga's 100 ms a step under the Amiga pages.
 Client on Xvfb (`--art amiga`, the save above): the pyramid's grey ground goes green in about four views, the
 river square and the lake, then the block-26 text. **FS-UAE:** an Amiga save on 27's overland (built as in
-`tests/fixtures-private/por/amiga-v1.0/README.md` "FS-UAE checks") gave the same views in the same order, about 6 s
+`tests/fixtures-private/por/amiga-v1.0/README.md` "FS-UAE checks": disk A's save A with the DOS save's script area,
+$49C5 = 27, $49C3 / $49C4 = 3 / 20, $4AB3 = 254, $4AA2 = 0, location type 4; Load put the party at 29,20 W as in the
+Client; keypad 4 twice, a 5-frame-a-second recording) gave the same views in the same order, about 6 s
 from the first to the last (about 0.9 s a random pass, the last view held about 2.4 s: A500 machine time; the Client
-keeps the decided hold).
+keeps the decided hold). After the text `[?]`: after Return (and an E, which did nothing visible) the Amiga stood at
+20,17 W with the text still shown, the Client went on to 19,16 W and the pyramid's encounter; the runs were not like for
+like (the key after Return, the party) and the DOS side was not checked.
 
 ## Version differences
 

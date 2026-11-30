@@ -20,6 +20,14 @@ drop, speed, pictures), `CampCast.cs` (casting outside a fight); `src/GoldBox.Da
 `CampRestCaptureTests` replays the rest through `CampRest` on the game's generator and then vector 3: RandSeed and the
 $4900 and $6B00 areas match. **D** for the rest loop's tick, the interval counter, the roll and the clock.
 
+**Under emulation** (`por_clock_oracle.py`, `ClockProgramTests`): 400 clock advances 0x241A1 (in camp with its flags
+and $6E3E, and outside; the effect timeout 0x23DCC and the carry pass 0x240BE run, 0x2AF10 trapped and logged), 400
+rest-time carry / borrow cases (0x2416F, 0x24246 direct, the clear-all branch included), 200 rest-time menu cases
+(0x244ED, 0x2CC8C scripted: letters, Enter, extended Up / Down / Left / Right and others) and 150 rest loops 0x24A66
+whole (stop question, interruption roll, RandSeed; the heal count 0x2463D with 0x2C647 trapped to a +1 HP rule and
+logged, memorise 0x246F1, scribe 0x247B3 with 0x2A2A2 run and START 0x1509 trapped, the preparation timers 0x248D6
+(DS:6DD0) and hours 0x2497E (record 0x2C) compared).
+
 ## Data-segment variables (not VM cells)
 
 The camp keeps its state in the program's data segment. Several addresses overlap VM cells of the same number that
@@ -51,7 +59,10 @@ Alter: 0x1948A. On the way out: 0x17A45 again, DS:6DB5 := nil, DS:49F3 restored,
 redrawn. The routine returns the interrupted flag to 0x3B19. Return gives 13 in the camp, Magic and Alter menus, which
 those loops ignore (the Client's Return picks the lit word, a Client key). The camp menu and its Magic, Alter, Order,
 Speed and Drop menus and View were run under emulation (`por_campmenu_oracle.py`, `CampMenuProgramTests`,
-`ViewMenuProgramTests`).
+`ViewMenuProgramTests`: camp 500 cases, Magic 300, Alter 300, Order 200, Speed 200, Drop 200, View 400; the Client's
+`CampScreens` driven by a fake `ask`; the tests skip Return in the camp, Magic and Alter menus). Limits: in Magic,
+Cast / Memorize / Scribe open a spell list or a refusal by character, so which of the three ran is not told apart
+(only that each raised a request); Alter's Drop is told only as "a question"; the other entries by their first request.
 
 Menu lines (the menu routine, START): every capital letter or digit starts an item and is its hotkey, so a word with
 its capital in the middle has that letter as hotkey and a lower-case word joins the item before it; Escape answers 0.
@@ -71,7 +82,8 @@ menu), so View opens on that word (Trade, or Spells for a caster, in the shop; I
 (4th) leaves the venue menu on its 4th entry (Appraise, Share, Rest), Escape on the word last lit. On exit (0x21D4F)
 the text box frame is redrawn (START 0x27D9) and the venue menu comes back; the camp's and the loot menu's show one
 transient frame of the menu written over View's line.
-**D** (the same keys on both sides, View's words, Return, Home, End, Exit and Escape): shop (slot F) 6 of 6 View
+**D** (3000 cycles; the same keys on both sides: V, '.', Return, Home, End, '.', E, V, ',', Escape, End, V,
+Escape): shop (slot F) 6 of 6 View
 frames equal, temple (G) 6 of 6, loot (E) 6 of 6, camp (save A, Encamp) 6 of 6;
 every other Client frame is the venue's screen differing only by the Client's help lines (and the camp fire's and the
 loot picture's phase). Client: `TradeContext.ViewPage` (`ClientPlayer.ViewPage` → `PartyMenuFlow.ViewPage`, the game's
@@ -84,13 +96,18 @@ in the camp; View's exit and Cast's redraws (0x17D96, the target pick's 0x27AFA)
 exploring screen, not the camp's). Client: `ClientPlayer.View` / `Cast`, `Venue.Explore`, `CampContext.InterfaceRedraw`.
 **Down on a spell list** (P + D): 0x2D669 acts on the extended keys G / O (Home / End, 0x2D8C6 / 0x2D8D4) and I /
 Q (PgUp / PgDn) only; the arrows (0x48 / 0x50, also the keypad's 8 / 2 through DS:288C, the entries for the digits of
-the key-indexed table DS:285B) fall through and redraw. Checked in DOSBox-X (3D map and overland, Cast's list): Down,
+the key-indexed table DS:285B) fall through and redraw. Checked in DOSBox-X (save A on the 3D map and a `save-overland` save at 26 8,19 N; End × 3, C on Brother Sean): Down,
 Up, KP_Down and, with NumLock, keypad 2 left the lit row; End wrapped it to the first spell. The Client moves the row on
 Up / Down (`ListPage`, as Home / End), the program does not: a Client addition like the View / Items arrows (user s40).
 No key is lost on the list: the menu routine 0x2CC8C polls KeyPressed and reads with ReadKey (a 0 byte: the second byte,
 extended flag), nothing flushes the BIOS buffer between passes and the redraw at the top of each pass reads no keys, so
 a key pressed during it waits for the next poll (checked in DOSBox-X: Home twice 0.4 s apart moves twice; Up twice, 0.4
-s or 1.5 s apart, redraws the lit row and moves nothing).
+s or 1.5 s apart, redraws the lit row and moves nothing: the row unlit about 17 ms, then lit again). Recipe: the cure
+fight of combat-menu.md (`fight_save.py BASE OUT 1C0B0004000400042400 --hp 200 --monpatch 4:0x32=40,0xB1=40,0x11B=40`,
+the Randomize patch and `--seed 0`, every member Done → Quit until Brother Sean, then Cast; his list the level heading,
+Bless and Cure Light Wounds twice, the last row lit on both sides); the key list Home, 0.4 s, Home, 1 s, Up, 0.4 s, Up,
+1 s, Down, 1 s, End grabbed on both sides: DOSBox-X 13 frames, the Client 7, every Client frame equal to a DOSBox-X
+frame (DOSBox-X's extra frames the arrows' one-pass redraws).
 **Trade (P, D).** View starts by setting DS:471A := DS:5D92 (0x21B0B): the member Trade's pick
 starts on. *Item* (the Items page's T, 0x22368): 0x21DAA first (readied: the unready message on row 24; a scroll to
 scribe from: its question; else nothing), then 0x2276E: START 0x3379 redraws the screen for DS:49F3; START's member pick
@@ -115,8 +132,9 @@ Two flags end the loop (0x23415–0x2346F): after a transfer (a refused one, and
 comes again while the giver holds money; with none Trade ends; leaving the coin list after a transfer goes back to
 0x2315D (the redraw and the pick, on the last pick). [bp−0x131] is only written by a transfer (0 while money is left)
 and by a nil pick (1), so it keeps the transfer's 0 through later passes: leaving a coin list in a later pass with no
-transfer in it goes back to the redraw and the pick too (run under emulation: `por_money_oracle.py`,
-MoneyTradeProgramTests). Leaving the coin list before any transfer of this Trade reads it unwritten: DOSBox-X returns to
+transfer in it goes back to the redraw and the pick too (run under emulation: `por_money_oracle.py` "trade", 300
+cases, 200 compared, `MoneyTradeProgramTests`; the 100 "flag0" cases, [bp−0x131] = 0 before the first list, go back to
+the pick in 92; with the oracle's 0xEE fill the program ends Trade, as the Client does). Leaving the coin list before any transfer of this Trade reads it unwritten: DOSBox-X returns to
 View every time (3 of 3, overland and hall), and so does the Client. View then draws its page again (T is in the redraw
 set) on DS:5D92. **The amount (0x24F1D, P):** row 24 cleared, the question in the colour passed (10), then digits only:
 each digit is appended (6 characters at most) and the value is read; a value above the maximum replaces the text with
@@ -129,7 +147,7 @@ An original bug the engine fixes: `MoneyInput` draws the line clean, the program
 test (`original-bugs.md` "The money amount's stale digits").
 **The pick's keys:** the menu shares the cell DS:6B2B (the Items page's T leaves it on the 2nd word, so Exit is lit),
 but Return gives 13, which ends the loop with the pick whatever word is lit; E (or Exit) ends with nobody, Escape clears
-the pick and stays. **D** (overland, Thrender's flail unreadied; the hall of `por_test_saves.py` slot C): T redraws the
+the pick and stays. **D** (3000 cycles, `save-overland` 26 at 8,19 N as slot J, Thrender's flail unreadied with R; the hall of `por_test_saves.py` slot C): T redraws the
 whole exploring layout (overland view, party list, empty text box) under the pick, the viewer lit first; End, Return:
 the giver's Items page back without the item, which is last in the receiver's list; each START 0x3379 (T, money T, the
 pick again after a transfer) steps the overland marker once; the money pick starts on the last target; the coin page is
@@ -138,7 +156,10 @@ Exit lights DS:5D92 in the party list. In the hall (DS:49F3 = 0, case 0) the pic
 frame (no inner windows, no menu) and draws the party list in the party menu's own layout with the pick lit (the item
 Trade's pick: 0x2276E's START 0x3379 with DS:49F3 = 0 blanks the inside of the frame and the pick draws the party list
 alone, no hall menu under it; checked in DOSBox-X from the hall's View → Items, with Ready, Halve's refusal, Drop's
-warning, Join and Exit; tests `HallPlayTests.Hall_view_items_trade_pick_stays_on_the_overlay_with_no_menu_under_it`,
+warning, Join and Exit; set-up: the training hall of `por_test_saves.py` slot C, View, Items, then Trade; before the fix
+the Client drew the hall's menu entries under the list, 4038 px in rows 12–20; after it the pick, Escape (nobody lit),
+End (still nobody), Select (back to View), a second Trade to Bakshi with End and Return, and the page after it 0 px;
+tests `HallPlayTests.Hall_view_items_trade_pick_stays_on_the_overlay_with_no_menu_under_it`,
 `PartyMenuScreenTests.The_items_trade_pick_on_the_party_menu_blanks_the_menu`); the coin page has its portrait there.
 Escape at the amount gives 0: nothing moves, the coin list comes again, and leaving it then goes to the pick. Checked
 under emulation: `tools/scripts/por_trade_oracle.py` (0x250D5 and 0x2276E, 300 cases each; `TradeProgramTests`). Client:
@@ -153,7 +174,7 @@ by View's page on every full draw (0x21642: entry and after I, S, T; not after D
 `StatRecalc` (`TradeContext.Recalculate`, the ITEMS table from `ClientResources.ItemTypes`; weight and item count only
 without it). Under emulation: `por_trade_oracle.py` also runs START 0x1758 on the giver after 0x2276E, every other giver
 starting with stale attack and movement bytes (`TradeProgramTests`, 300 cases): the giver's recalculation is settled
-there, not on screen (View's redraw after I recalculates as well). **D** (save A with Thrender's
+there, not on screen (View's redraw after I recalculates as well). **D** (3000 cycles, save A with Thrender's
 0x102 edited to 7 and his dice to 3d7+9; camp, V, I, R on the flail, T, End, Return, E): View showed 538 and 1D6+2
 (the page's own recalculation); R's 0x224AF already made the dice 1D2+1, the Trade took the encumbrance to 388, and
 View came back with 388, 1D2+1 and no weapon line. The Client (`--save` of that save with the flail unreadied in the
@@ -168,7 +189,7 @@ not after D (+0x54F6: the money lines +0x4DB6 only) or R. The Client's shared lo
 again (S is in the redraw set) with the shared highlight on the first word (the list routine stored 1). Client:
 `TradeContext.ShowMemorised` → `SpellLists.ShowMemorised` (one page builder, `SpellLists.Page`, for every caller: the
 camp's, shop's, temple's, loot menu's, command line's and the party menu's View, 0x19D23).
-**D** (save A, camp, Brother Sean's View, Spells, Exit): the list (title, level heading, three rows with the last
+**D** (save A, camp, Brother Sean: End ×3, E, V, S, E): the list (title, level heading, three rows with the last
 lit, Exit) and the View page after it equal to DOSBox-X by eye.
 **The party menu's caller (W).** 0x19D23 calls 0x21AED with DS:49F3 = 0 and nothing else set: its S is the same
 0x21D05 call. The list's screen replaces the page (no text window on the party menu; the list draws its own window and
@@ -178,8 +199,8 @@ position 0, so it takes the list routine's global top to 0 (`MenuHighlight.ListE
 Create then shows its list labels (por-art-formats.md "Creation's list labels") (not seen for this caller). Client:
 `PartyMenuFlow.View` hands `SpellLists.ShowMemorised` to the trade context; `PartyMenuScreen` draws the list's screen as
 the hall's Learn list (test `PartyMenuScreenTests.View_spells_shows_the_memorised_list_on_the_party_menu`).
-**D** (the `unstarted` slot C fixture with Brother Sean's record and items from save A as its member, at the start-up
-menu; V, S, Escape): the View page, the list ("BROTHER SEAN'S SPELLS IN MEMORY", 1st level, Bless and two Cure Light
+**D** (20000 cycles: DOSBox-X loads the `unstarted` slot C fixture with Brother Sean's record and items from save A as
+its member (CHRDATA4 → CHRDATC1) at the start-up menu; the Client adds the same record from its roster; V, S, Escape): the View page, the list ("BROTHER SEAN'S SPELLS IN MEMORY", 1st level, Bless and two Cure Light
 Wounds with the last row lit, Exit) and the page again with Items lit are pixel-equal in both (640 × 400 compared).
 **Which View commands run where.** View's own entries (Items, Spells, Trade, Drop money) run for every caller
 outside a fight; our notice remains only when a host gives no program page or coin list (scripted tests). The Items
@@ -187,8 +208,9 @@ page 0x21F32 runs every command for every caller outside a fight (camp, shop, te
 menu, hall): Ready, Use (DS:49F3 2–4), the item's Trade, Drop, Halve, Join, Sell and Id (below); the fight runs
 them through Core `FightItemScreens.Use`. Checked in DOSBox-X against the Client: the loot menu's View → Items
 (DS:49F3 = 6: Ready, Trade, Drop, Halve, Join, Exit, no Use; Ready toggling, Halve's refusal on row 24, Drop's yellow
-warning on row 21 and its yes/no) and the 3D command line's View → Items (Ready of a type-66 item with kind 0x87:
-handler 135's strength refusal on row 24 in green, every row unlit, the item left unreadied).
+warning on row 21 and its yes/no; `por_test_saves.py` B=loot-full, the summary, V, I) and the 3D command line's View →
+Items (save A, Darkstar given an unreadied item of type 66 with kind 0x87; View → Items, End, R: handler 135's
+strength refusal on row 24 in green, every row unlit, the item left unreadied, then the page's menu again).
 **The Items page's Ready, Drop, Halve and Join (W).** 0x21F32 read whole (unit 0x2103A; the loop, its entries,
 its dispatch 0x222DC–0x224A6) with its four own commands. Every caller runs the same code; DS:49F3 only gates the
 entries (`FightItemScreens.ItemsEntries`) and Ready's hands-full message. The loop: until the key is 0 or E (set
@@ -224,7 +246,7 @@ Checked under emulation: `tools/scripts/por_items_oracle.py` runs 0x21F32 whole 
 0–6, VM $49E5 0 / 1, a combat record in a fight), the list and yes/no scripted, START 0x1693 and 0x2AEEA recorded:
 the entries each pass, every message text, question, handler call (kind, item, removed), the records and lists after
 equal Core's (`ItemsPageProgramTests`). Client: `CharacterView.ProgramItems` (and our list page), `ItemCommands`.
-**D** (save A with a long sword, a cursed necklace (readied, 0x36 = 1), the gauntlets of ogre power
+**D** (20000 cycles, save A with a long sword, a cursed necklace (readied, 0x36 = 1), the gauntlets of ogre power
 and 10 arrows added to Thrender by `fight_save.py --item`; camp E, V, I): End, End, R ("ALREADY USING FLAIL"), Home,
 Home, R (flail unreadied), End, End, R (long sword readied), End, R ("IT'S CURSED"), End, R (the gauntlets: the framed
 "THRENDER GRONE / IS STRONGER", then the page with YES), End, H (two rows of 5 arrows, the first lit), J (10 arrows
@@ -256,7 +278,7 @@ replaces the party (`SpellGlobals.PartyReplaced` in `PorGame`'s hall load); a Lo
 game memory, nil already. The next pick then starts as with no target: on the caster (0x27AA9's default). No path in
 PoR drops a dead member from the party list. Tests `CampCastTests.A_member_leaving_the_party_clears_the_remembered_target`,
 `PartyMenuScreenTests.Remove_clears_the_remembered_target`, `SaveWriteTests` (the hall Load).
-**D** (save A with a readied Potion of Extra Healing (ITEM2.DAX block 5 record 0: power 3, Cure
+**D** (20000 cycles, save A with a readied Potion of Extra Healing (ITEM2.DAX block 5 record 0: power 3, Cure
 Light Wounds, 3 charges) added to Thrender by `fight_save.py --item`): command line V, I, End, End, U: the pick's
 screen is the 3D view and the party list (0x27AFA, START 0x3379 for state 4), not the Items page, with Thrender lit;
 End, End, S on Rhiannon; back on the Items page; Escape, Escape to the command line; V, I, End, End, U again: the pick
@@ -276,13 +298,18 @@ DS:49F3 (`FightItemScreens.ItemsEntries`): the camp (2) has Use, the shop and te
 hall (0) and loot (6) neither. Keys: Home / End and the keypad's 7 / 1 move the row; Down (scan code 0x50 = 'P') and
 Return (13) match no entry (R U T D H J S I, 0x222DF–0x22496), so the loop only redraws the page; ',' / '.' move the
 lit word; Escape leaves with the cell where it was (DOSBox-X: '.' to Use, Escape → View on its 2nd word, Trade).
-Drop (D) is 0x234E1: the coin list over the page (the money lines are its rows, "Select type of coin" in colour 13,
+Drop (D) is 0x234E1 (run under emulation: `por_money_oracle.py` "drop", 300 cases, Core
+`MoneyProgramTests.View_s_Drop_0x234E1_matches_DropMoney` for the fight's copy and Client `MoneyTradeProgramTests` for
+the hall / camp / shop / loot / command-line copy; the drop step 0x2568A "dropCoins", 300 cases over DS:49F3 0..6):
+the coin list over the page (the money lines are its rows, "Select type of coin" in colour 13,
 Exit lit; 0x2D669 stores 1 again), any key but Escape / E takes the row, then the amount (input 0x24F1D) on row 24:
 the question green, a space, the digits white, no cursor, the coin rows all green; then the coin list again until
 Escape. View then comes back on Items (the cell is 1) and only the money lines are redrawn (0x21547): the page keeps
-its old encumbrance. **D** (the keys above, then Drop with an amount): camp (save A) every page frame equal, 14 of 27
+its old encumbrance. **D** (3000 cycles): camp (save A, Encamp; V, I, Return, End, Home, keypad End, '.',
+Escape, D, Escape, D, Return, 1, Return, Escape, E) every page frame equal, 14 of 27
 Client frames in all (the misses are the camp screen's help lines and fire phase and one Client frame between the camp
-menu and the page); party menu (`unstarted` slot C) 13 of 13; shop (slot F; Ready Trade Drop Halve Join Sell Id Exit) 7
+menu and the page); party menu (`unstarted` slot C, the same keys bar the camp's) 13 of 13; shop (slot F: V, I, '.', End, Escape, D,
+Escape, E; Ready Trade Drop Halve Join Sell Id Exit) 7
 of 10 (help lines twice, the same transient). Client: `TradeContext.ItemsPage` / `Coins` (`PartyMenuFlow.ItemsPage` /
 `Coins`, `CharacterPageRequest`, drawn by `PartyMenuScreen` with `PageChrome`, the fight's page code; `ItemsPages`
 builds the Items page for both); keyboard Up / Down move the row (the Client's, as Left / Right move the word; the
@@ -322,7 +349,10 @@ tests `ItemsPageTalkTests`, `PartyMenuScreenTests.Sell_and_ids_yes_no_line_stays
 **0x17FAB** (the camp's Rest and the Magic menu's Rest): for every party member the preparation time (0x17831, below;
 it also stores each member's base hours in record 0x2C); the longest m goes into the rest time: hours = m div 60, ten
 minutes = (m − 60·hours) div 10, minutes = m mod 10 (days stay 0). Then the rest (0x24A66), then the rest time is
-cleared and the position line redrawn.
+cleared and the position line redrawn. (Run under emulation: `por_campdisplay_oracle.py` "prep", 300 cases,
+`CampRestProgramTests`, the rest loop trapped with its rest time logged; the rest-time line 0x243BC "draw", 300 cases,
+`CampDisplayProgramTests`, every string's cells and colours on row 17, compared ignoring case as the Client
+upper-cases the program's mixed-case texts.)
 
 **The rest loop 0x24A66**: each party position's timer DS:6DD0 := 0; all 72 flags DS:471E := 1; tick := 0; the text
 box cleared; the rest time shown; DS:6DDA := 1; the rest-time menu. Unless it was left, while any of days, hours, ten
@@ -358,7 +388,7 @@ days (DS:6DCA), hours (DS:6DC8), and 10 × DS:6DC6 + DS:6DC4 for minutes. Core `
 (0x244A5): Rest, Days (hotkey Y), Hours, Mins, Inc, Dec, Exit. Extended keys: Up = Inc, Down = Dec, Left = the next word
 up (past days back to minutes), Right = the next word down (past minutes to days); other extended keys do nothing (a
 no-op 'X'). The loop ends on a key of the set at CS:0x701 (0x244CD): 0, E, R (run under emulation,
-`por_clock_oracle.py`, `ClockProgramTests`). Enter = Rest. **D**: Left / Right move the field on row 17 (minutes → days
+`por_clock_oracle.py`, `ClockProgramTests`). Enter = Rest. **D** (3000 cycles): Left / Right move the field on row 17 (minutes → days
 → hours → minutes for Right) and leave row 24's lit word as it is; a hotkey lights its word. The menu routine (0x2CC8C)
 lights an entry from its capital to two cells before the next capital, so "daYs" lit shows YS white (D, A green) and
 Rest lit shows REST and the D of DAYS white (the A stays green); while the rest runs row 24 keeps Rest lit. The span is
@@ -436,10 +466,22 @@ cleared and the spell cast (0x27C38); an empty list → the no-spells message (0
 with row 24 as the cast left it, and only then START 0x3379 (checked in DOSBox-X: Darkstar's Sleep lost, Brother Sean's
 last Bless; `CampScreens.CastMenu` keeps that page under the message). After a combat-only question answered Y (the
 spell lost) row 24 keeps the question's line, the lit word as the menu routine left it, in the camp and from the command
-line's Cast (DS:49F3 = 4) alike (checked in DOSBox-X; `ExploreScreen.DrawOverPage`, tests
+line's Cast (DS:49F3 = 4) alike (checked in DOSBox-X; `ExploreScreen.DrawOverPage`; recipe: save A with Darkstar's
+memorised spells set to Sleep and Brother Sean's to Bless, `fight_save.py BASE OUT 00 --spells 5:21 --spells 4:1`. In
+the camp: Darkstar's Sleep → N, then Sean's last Bless: the no-spells message over the stale list with row 24 the
+list's line, 0 px; Darkstar's Sleep → Y: row 24 keeps the question's line, 0 px, the Magic menu after it equal but the
+key hints. From the command line: Darkstar picked with End, C, C on Sleep, Y: before the fix the Client drew the list's
+menu line there, 519 px on row 24 in every message frame; after it 21 of 22 Client frames equal, the last the 3D screen
+with the key hints. Earlier camp casts seen as frame sequences, every Client frame equal to a DOSBox-X frame but the
+key hints: Bless on the party, Resist Cold on Sean with the target menu, Protection from Evil on a member;
+Protection from Good on Thrender and Detect Magic in their end state, 0 px; the cast list of Sean and Darkstar 0 px;
+these camp casts need no seed or save state, as Bless, Protection, Resist Cold and Detect Magic draw no dice;
+tests
 `CampPlayTests.The_no_spells_message_after_the_last_cast_stands_over_the_stale_list` and
 `CampPlayTests.The_command_lines_cast_keeps_the_lose_it_line_under_the_no_spells_message`). Run under emulation
-(`por_venuemenu_oracle.py` campCast, Client `VenueMenuProgramTests`): the check with argument 1, the page (kind 1) with
+(`por_venuemenu_oracle.py` campCast, 300 cases: the check refused or allowed, pages with a spell, none or an empty
+list, up to 4 casts; Client `VenueMenuProgramTests` with the seams `CampContext.CastCheck` / `CastPage` / `CastSpell`):
+the check with argument 1, the page (kind 1) with
 its position word −1 on every call, the frame and box (START 0x3F10 / 0x4047) before each cast 0x27C38(spell, 0, 1), the
 message through START 0x16EC with row 10 and the pause, START 0x3379 at the end only after a list or a cast. **The cast
 0x27C38 outside a fight**: table byte 7 = 0 → the spell name (row 19), the combat-only line 0x27BC6 (row 20), the
@@ -474,7 +516,9 @@ yes/no line takes the caller's word colours (`ChoiceRequest.MenuColours`, 0x27D3
 NO green). Over a scroll's list the box's texts go straight over the list, no frame and nothing blanked, until START
 0x16EC frames it (`TradeContext.ShowPageBare`; `FrameTextBox(true)` ends the bare mode). Both screens equal to
 DOSBox-X (save A with the wand and a 3-spell clerical scroll on Thrender, camp View → Items, U). Else the cast message
-(0x27C16) and the spell name (a key), then the non-combat target handler **0x27AA9**: DS:6DB5 defaults to the caster;
+(0x27C16) and the spell name (a key), then the non-combat target handler **0x27AA9** (run under emulation,
+`por_fight_oracle.py` "campPick", 400 cases, `The_camp_target_pick_matches_0x27AA9`: DS:6DB5, the pick's starting
+member, DS:6C94 / 6C95, done): DS:6DB5 defaults to the caster;
 the target list is the caster; mode 1: done; mode 2: the member pick (prompt 0x27A96, starting at DS:6DB5; giving up
 clears the targets and DS:6DB5 and nothing is cast); mode 4: every creature of the list; other modes: nothing. On a
 pick: invisibility leaves the caster (0x2BEBC), the memorised spell is used up (START 0x202B), DS:681B := spell, the
@@ -513,7 +557,7 @@ the set 00BA:2C1F (0x0D, 0x1B, 'E', 'S'), which the menu's Escape (0) is not: **
 comes again** with nobody lit (Select then ends with no target, Cast does nothing). With no pick, Home walks from the
 first member to the one whose next pointer is nil (the last); End reads the next pointer of a nil record, 0000:0104 (the
 INT 41h vector): no member, nobody lit, and a Select would cast on that address `[?]` (not tried; the Client keeps no
-pick there). DS:5D92 does not change. **D** (Brother Sean's Cure Light Wounds on Phineas): as read.
+pick there). DS:5D92 does not change. **D** (Brother Sean's Cure Light Wounds, End, End, S on Phineas): as read.
 **D** (the same spell from save A's camp): Escape left the menu up with Brother Sean no longer lit; End then lit
 nobody; Escape, Home lit Phineas. Client: `CampScreens.PickTarget` (Escape: `CampScreens.Escaped`, the pick cleared
 and the menu again; test `CampEffectMessageTests.The_target_picks_escape_clears_the_pick_and_the_menu_goes_on`).
@@ -528,6 +572,12 @@ unless a key prompt or menu takes it), then the list comes back afresh (tests `C
 spells in one character: the title is on row 1, the first level heading on row 5, and the choose-spell prompt
 precedes the menu on row 24. PgDn exposes the last four spells and keeps the selection on row 22. PgUp restores
 the first page and its selection. The Client places the choose-spell prompt with the title.
+
+**Under emulation** (`por_camp_oracle.py`, `CampProgramTests`, 600 cases on the game's CHRDATA records with made-up
+slots, book, pending bytes and scroll items): the preparation time 0x17831, the resets 0x1798A / 0x179CD / 0x17A45,
+the slots left 0x17A8D, the check 0x17B9D, the sort 0x18055, Order's moves 0x18CDA / 0x18E32, and Memorize and Scribe
+whole with the spell list and the questions scripted (Core's marks and resets replayed in the program's order; a
+deliberate change to `PrepMinutes` or `MarkScribe` fails it).
 
 **Memorize (0x1813B)**: the check; the pending list (type 5) first: when not empty, the keep question 0x180F0 — No
 clears the pending slots (0x1798A), Yes ends here. Then until done: no slot byte at all (0x17DD5: cleric or
@@ -563,7 +613,9 @@ lines and every effect row are built from the one-space string CS:0EBE (an effec
 the effects stand one column right of the names; the none text carries its own leading space. Every row and label flag
 matches the Client's list (DOS). **Amiga** (hunk 1 +0x42C6, its
 nested append +0x426A; run under emulation, `por_amiga_campdisplay_oracle.py`, 300 parties,
-`AmigaCampDisplayProgramTests`; found by its strings, hunk 2 +0x548–+0x64C, referenced only from hunk 1): the same
+`AmigaCampDisplayProgramTests`: 300 random parties, mixed-case names, 0–5 effects of ids 0–99, the routine run whole
+with the append, string copies, number text and multiply inside, GetMem, the window, the list routine, the free and the
+redraw trapped; 2641 rows differed before the Client kept the leading space under the Amiga pages, 0 after; found by its strings, hunk 2 +0x548–+0x64C, referenced only from hunk 1): the same
 list. The party from hunk 32 +0xAEE (next member +0x106), each member's effect list at record +0x80 (node id +0, next
 +6); the Funky text is joined to the id's digits by hunk 13 +0x4322. The head is GetMem(0x41), the entries GetMem(0x2E)
 (text copied by the C string copy hunk 27 +0x6F10, at most 39 characters, a value below 0x100 stored as that one
@@ -576,7 +628,8 @@ pens), the window (1, 4)–(38, 22), position 0; then the free and the camp redr
 routine hunk 19 +0x4DD6); the list routine draws every label in its own pen 26 (hunk 13 +0x309C) and the other rows in
 28 (+0x30C0), so the names stand in the peach pen where DOS draws them in colour 11. Checked in FS-UAE (disk A's party
 at camp, no effects): the window, title, empty and none rows 0 px against the Client; the names in pen 26; a camp-cast
-Protection from Evil then showed one column right of the name, as the oracle. Escape on the Amiga list did not leave it
+Protection from Evil (Laurann) then showed one column right of the name, as the oracle (first set pixel x 19 against
+the name's x 10: column 2); the parties differ, so the names were compared by pen only. Escape on the Amiga list did not leave it
 (Return did): the uninitialised-byte quirk not followed (user s61, Escape always leaves). The Client's Amiga pages keep
 the spaces and draw the names in pen 26. Every entry but the first is added by Display's nested helper **0x18668** (read
 whole; its only callers are 0x1885D the name, 0x18B0C an effect row, 0x18B3D the none text, 0x18B54 the blank line):
@@ -592,7 +645,11 @@ would keep its length byte and show what follows) never matters; out of memory g
 rows: the empty entry on row 4, the first name on row 5) and the Exit flag; START 03C5:0043 frees the list and START
 0x3379 redraws the camp screen (not START 0x27D9): the text box emptied, the party list and the picture drawn again
 (checked in DOSBox-X: the camp's opening message gone after Exit; `CampScreens.Display` ends with the camp redraw as
-Cast does). Client: `CampScreens.Display` (`SpellPageLayout.CentredTitle`), test
+Cast does; after it the exit's 25 Client frames all equal DOSBox-X's but the key hints). **D** (save A, and a copy with
+Brother Sean's memorised spells set to five first-level spells by `fight_save.py --spells`, cast so the members carry
+Bless, Protection from Evil / Good, Resist Cold and Detect Magic; Encamp, Magic, Display): the list with no effects and
+with them 0 px; with the effects it runs to two pages, and Next, End through the rows, Prev and Home gave every page
+0 px; the member's View from the camp (page, Items, its exit) 0 px. Client: `CampScreens.Display` (`SpellPageLayout.CentredTitle`), test
 `CampPlayTests.Display_is_the_programs_list_…`.
 **The camp picture after a redraw:** START 0x3379 case 2 only loads the camp picture (the loader 0x2E170 on PIC 29 into
 DS:6ABE) and draws nothing there; the loader skips a picture already loaded, which keeps its current frame DS:6ABF; the
@@ -611,7 +668,8 @@ Menu DS:055A (Order, Drop, Speed, Icon, Pics, Exit), prompt 0x19441; extended ke
   the first member) and the list is drawn (0x1902B). Place mode: Home moves the current character up (0x18CDA: it swaps
   with the one before; the head goes to the end of the list), End down (0x18E32: swaps with the one after; the last goes
   to the head); the current character stays the same record; any other extended key only draws the party list again
-  (0x19032–0x1904F; checked in DOSBox-X: F5 in Place mode moves nothing). Enter, P and S (the key set at CS:174E,
+  (0x19032–0x1904F; checked in DOSBox-X and the Client, save A, E, A, O: End End lights the third member, F5 the first;
+  End, Enter (Place, the second member's selected message), F5 moves nothing, End swaps the second below the third). Enter, P and S (the key set at CS:174E,
   0x1905A) switch the mode (into Place: the message 0x18F9F; back: the message box cleared). The Client adds the mouse:
   in Place mode a click on a name above the current member moves it up one place, below it down one (our addition; the
   program has no mouse).
@@ -637,7 +695,7 @@ Menu DS:055A (Order, Drop, Speed, Icon, Pics, Exit), prompt 0x19441; extended ke
   the camp's editor, matched to DOSBox-X.
 - **Pics**: monsters on/off, portraits on/off, Exit (0x19449–0x19485); M and P toggle the two flags (saved as $49FF bit
   1 and bit 0). The words carry two spaces after them, drawn as they are by the menu routine (the Client keeps them).
-  **D** (save A, Encamp, Alter, Pics, then M): row 24 "MONSTERS ON  PORTRAITS ON  EXIT" and after M "MONSTERS OFF
+  **D** (DOSBox-X v1.3, save A, Encamp, Alter, Pics, then M): row 24 "MONSTERS ON  PORTRAITS ON  EXIT" and after M "MONSTERS OFF
   PORTRAITS ON  EXIT" equal the Client's (Xvfb, DOS art) pixel for pixel (0 differing, colours 0, 10, 15). The Amiga's
   own line, rest-time menu and rest messages: por-art-formats.md "Camp rest and Pics".
 

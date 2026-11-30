@@ -32,7 +32,7 @@ The talonius source reconstruction (prior-art.md §3d) was used as a map only; e
 | 0x01A5 | **Set auto-stop(n)** (START 0x8C85): unless off: n > 0 and auto-stop was 0 → uninstall the timer; n = 0 → install it (it stays resident); DS:5374 = n |
 | 0x01D7 | Driver data starts (below) |
 | 0x137C | Timer install (START 0x9E5C): INT 8 vector to CS:13EA, PIT channel 0 divisor **5041** (0x13B1). The control byte written first (0xB6) selects channel 2; the divisor goes to port 40h, so channel 0 keeps the BIOS's lo/hi mode |
-| 0x13B1 | Timer uninstall (START 0x9E91): old INT 8 back, channel 0 divisor 65535, port 61h bits 0–1 cleared, all four SN76489 attenuators to 15 |
+| 0x13B1 | Timer uninstall (START 0x9E91): old INT 8 back, channel 0 divisor 65535, port 61h bits 0–1 cleared, all four SN76489 attenuators to 15 (port writes 40:FF, 40:FF, 61 & FC, C0 9F / BF / DF / FF; the install's are 43:B6, 40: divisor low / high; both compared by `SoundCommandProgramTests`) |
 | 0x13EA | **Timer interrupt**: (an exit countdown, 0 in PoR); unless busy, tick the speaker voices then the Tandy voices; then the BIOS-chain count (CS:01D7, starts at 13): when it reaches 0 it is set to **13** and the BIOS handler runs (which sends its own EOI), else EOI |
 | 0x1477 | Speaker tick |
 | 0x14EC | Tandy tick |
@@ -49,7 +49,10 @@ sound delay(10) whatever the auto-stop value. The auto-stop callers, each bracke
 Suspend is called by Ctrl-S (0x89E9) and the start-up.
 
 - **Run under emulation**: `por_sound_oracle.py --commands` runs the command, suspend, set auto-stop and the delay
-  on a served DOS clock; `PcSoundPlayer` matches port write for port write (`SoundCommandProgramTests`). The sound
+  on a served DOS clock; `PcSoundPlayer` matches port write for port write (`SoundCommandProgramTests`; fixture
+  `sound_commands.json`, 400 cases, 3385 operations, 51845 ticks: every command word 0, 1, 255, 2..21 in modes 0 / 1 / 2,
+  auto-stop on and inside brackets 0 … 1 / 10 / 100 / 300, the start-up's 0 → 100; nothing stubbed, the delay's entry
+  S:8B4C hooked to mark its first clock read; the 3 cases the minute slip below hits are flagged and checked short). The sound
   time keeps only the low word of minutes × 6000, so a delay across minute 11, 22, 33, 44, 55 or an hour ends after
   one BIOS tick, about 55 ms short (not followed: the engine always waits two; `original-bugs.md` "The clock's minute
   slip"). A suspend inside an auto-stop bracket installs the timer over the bracket's install, so the saved INT 8
@@ -334,7 +337,7 @@ supported, not a QoL change.
   DOSBox-X (3000 cycles, PC speaker on, SDL's dummy audio driver, so nothing reaches any sink; the mixer's own WAV
   capture, F12+W): the step tune 9 as one 27.46 ms pulse, then tune 10 (0x3ADE) 109.85 ms after the first rise
   (the step's auto-stop: 26 ticks, the count at 13): a 27.46 ms pulse, then 10.7 / 12.2 / 10.6 ms pulses with 11.9 /
-  12.3 / 11.1 ms gaps, 96.3 ms first rise to last fall. The Client gives the same pulses to 0.05 ms. Its timing:
+  12.3 / 11.1 ms gaps, 96.3 ms first rise to last fall. The Client (`client_xvfb.sh audio` on its null sink, PC speaker) gives the same pulses to 0.05 ms. Its timing:
   while the logic thread waits on an auto-stop cue, `ClientAudio` renders only up to the sample where it ends
   (`PcSoundPlayer.Render(buffer, untilIdle)`) and holds the output there for up to one buffer (16 ms; the 60 Hz
   buffer is 735 samples) for the next sound call, which so starts on that sample, as the program's busy-wait in the

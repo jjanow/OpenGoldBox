@@ -58,8 +58,9 @@ old spells again) is modelled only as dice and game time:
 
 The dice routine `tpov_00e3_1381(sides, count)` sums count × (Random(sides) + 1), as PoR's 0x2BCCD.
 
-**DOSBox-X (the shipped save A, MATHEW's HP edited in `CHRDATA1.SAV`; Encamp at 7,13 at 00:00; SHARA the only
-cleric, 5 level 1 slots, no level 4 or 5 slots, nothing memorised).** The camp line: the prompt, then the first item at
+**DOSBox-X (a `cotab_dosbox_game.py` copy, EGA, 10000 cycles; the shipped save A, MATHEW's HP edited in
+`CHRDATA1.SAV`; Begin, the opening texts, Encamp at 7,13 at 00:00; SHARA the only cleric, 5 level 1 slots, no level 4
+or 5 slots, nothing memorised).** The camp line: the prompt, then the first item at
 column 5 and the last ending at column 39.
 - MATHEW at 1 of 49 (missing 48, above any capacity): F, and after a moment the clock reads 05:15 (240 + 5 × 15) and
   MATHEW 20 (5d8 = 19); the text box blank, no message, the menu with Fix lit.
@@ -203,7 +204,8 @@ records through the Client's camp menu), the option row `CampCareTests.Camp_fix_
 
 ### Checked in DOSBox-X — D
 
-PoD v1.10 (the WizardWorks floppies; the shipped party of `PODSAVE.EXE`, save slot A). Three patches on the scratch
+PoD v1.10 (the WizardWorks floppies, unpacked into a scratch folder; the shipped party of `PODSAVE.EXE`, save slot A),
+VGA, 3000 cycles, sound off, on Xvfb. Three patches on the scratch
 `GAME.OVR` only, none in FIX: the journal word check accepts any word (tpov_0049:02e7 `je`→`jmp`, :0300 `jne`→`nop
 nop`); the camp menu keeps Rest and Fix where the zone's rest encounter is certain (tpov_006b:28f1 `jb`→`jmp`; New
 Phlan's quay, where the party loads, has zone bytes +0x2A = 1, +0x2B = 100 and the menu drops both); the rest loop never
