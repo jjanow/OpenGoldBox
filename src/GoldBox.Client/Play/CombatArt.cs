@@ -170,7 +170,7 @@ public sealed class CombatArt
     /// grey, black on the combat palette); the DOS art only ([?] what the Amiga art needs is not checked).
     /// </summary>
     /// <param name="disk">The disk byte DS:5376 when the picture was loaded (LOADMON): 0x31C34 reads CPIC&lt;disk&gt;, and
-    /// the files are not all alike (CPIC3 and CPIC4 block 24 differ; s64 lane X, icon-loader oracle). That disk's file
+    /// the files are not all alike (CPIC3 and CPIC4 block 24 differ; ecl-format.md "LOADMON", IconLoadProgramTests). That disk's file
     /// is tried first, then the others (0: the first file that has the block).</param>
     public CombatPicture? Monster(int picture, bool attack, int disk = 0)
     {

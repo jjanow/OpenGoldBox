@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The wilderness terrain class 0xCE75 run by the program itself (v1.3, por_emu.py / unicorn) for every code, for
-GoldBox.Core's TerrainClassProgramTests (s68 lane R; docs/re/combat-map.md "Wilderness builder").
+GoldBox.Core's TerrainClassProgramTests (docs/re/combat-map.md "Wilderness builder").
 
 Usage: python3 -I por_terrainclass_oracle.py GAMEDIR OUT.json    (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

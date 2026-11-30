@@ -63,8 +63,8 @@ public interface IAreaUi
     void Message(AreaMessage message);
 
     /// <summary>
-    /// [?] The camp menu (0x196A0: rest, memorise, …), not built: returns the "rest interrupted" flag the program's
-    /// rest loop returns (true = vector 3 runs).
+    /// The camp menu (0x196A0: rest, memorise, …; camp.md, the Client's CampScreens): returns the "rest interrupted"
+    /// flag the program's rest loop returns (true = vector 3 runs).
     /// </summary>
     bool Camp();
 
@@ -503,7 +503,7 @@ public sealed class AreaLoop
         {
             // 0x4118 / 0x4192 / 0x41AF: with DS:49FF already set when the command routine returns (a vector 4 at the
             // entry destroyed the party) the loop runs no camp, Look, vector or step: only a pending script switch
-            // (0x41A1 → 0x3EFA, whose vectors then run nothing), and it ends (0x423B). s64 lane X, area-loop oracle.
+            // (0x41A1 → 0x3EFA, whose vectors then run nothing), and it ends (0x423B). ecl-format.md "DS:49FF in a switch", AreaLoopProgramTests.
             if (Vm.ExternalStop)
             {
                 if (Vm.ScriptChanged)
@@ -518,7 +518,7 @@ public sealed class AreaLoop
                 Encamp();
                 _afterCampOrLook = true;
                 // 0x4172 → 0x40FF: a camp vector that destroyed the party goes back with the same key, so 0x4192 /
-                // 0x41A1 follow a NEWECL left by vector 2 or 3 (0x3EFA) before the loop ends (s64 lane X).
+                // 0x41A1 follow a NEWECL left by vector 2 or 3 (0x3EFA) before the loop ends (ecl-format.md "DS:49FF in a switch").
                 if (Vm.ExternalStop && Vm.ScriptChanged)
                 {
                     Runs.Add(Vm.FollowScriptChanges());

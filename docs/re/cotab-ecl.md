@@ -1,6 +1,6 @@
 # Curse of the Azure Bonds (DOS v1.3): the ECL VM
 
-Status: **read from the program** (s83, 2026-11-29). This is the spec behind the VM profile `ecl-cotab-1.3`
+Status: **read from the program**. This is the spec behind the VM profile `ecl-cotab-1.3`
 (`EclProfiles.Cotab13`, `EclOpcodes.Cotab`, `EclHandlerSet.Cotab`). It places Curse between Pool of Radiance (PoR,
 `ecl-format.md`) and Secret of the Silver Blades (SotSB, `survey-sotsb.md` §§3, 8–10). Every fact names its
 offset. Anything not read is marked `[?]`.

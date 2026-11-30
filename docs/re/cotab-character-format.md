@@ -1,6 +1,6 @@
 # Creature record, items, effects and saves (Curse of the Azure Bonds, DOS v1.3)
 
-Status: **layout verified** (s74, 2026-11-29) on every creature record shipped with CotAB DOS v1.3 (81 monster records
+Status: **layout verified** on every creature record shipped with CotAB DOS v1.3 (81 monster records
 in `MON1CHA.DAX`..`MON6CHA.DAX`, the 6 characters of the shipped save `SAVE\CHRDATA1-6.SAV`), on files the program
 wrote in DOSBox-X (six PoR imports, a save with items), and by reading the program's own copy routines (the PoR
 import copies the 285-byte PoR record into this one field by field, so most offsets below are pinned by code, see
@@ -61,7 +61,7 @@ the recalculations, which run at every load.
 
 ## Layout (422 bytes)
 
-The engine reads these fields through `CreatureLayout.Cotab` (s84; PoR's field names, the single PoR ability byte being
+The engine reads these fields through `CreatureLayout.Cotab` (PoR's field names, the single PoR ability byte being
 the **current** byte of each pair), and the module's JSON keys are `PorRecordFields.CotabCreature` (PoR's keys where
 the meaning is shared, `abilities.base.*` for the permanent bytes). Every shipped record round-trips through it.
 
@@ -133,7 +133,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x189 | 4 | – | Far pointer: next creature | **stale** |
 | 0x18D | 4 | – | Far pointer: combat record | **stale** |
 | 0x191 | 1 | `cure_disease_uses` | Paladin's cure-disease uses left | talonius; 1 in both shipped paladins, 0 elsewhere `[?]` |
-| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, DOSBox-X s80, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files |
+| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, checked in DOSBox-X, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files |
 | 0x195 | 1 | `combat.status` | enum | Conv 0x10C |
 | 0x196 | 1 | `combat.in_play` | In play | Conv 0x10D |
 | 0x197 | 1 | `combat.hostile` | 0 party, 1 enemy (s8) | Conv 0x10E |
@@ -194,7 +194,7 @@ split, the old-class levels 0x111, 0x14B, 0x191..0x194, 0x198.
 - status (0x195): 0 okay, 1 animated, 3 fled, 4 unconscious, 5 dying, 6 dead, 7 petrified, 8 gone (talonius
   `C_Status`; 2 has no name there `[?]`).
 - **Spell ids**: 1..100. Ids 1..56 are PoR's spells in PoR's order: the 56 name strings of both programs are equal id
-  for id (PoR DS:2912, CotAB DS:27E8, 41 bytes each; compared s74). The table at DS:37DC (16 bytes per id: +0 caster
+  for id (PoR DS:2912, CotAB DS:27E8, 41 bytes each; compared). The table at DS:37DC (16 bytes per id: +0 caster
   list 0 cleric / 1 druid / 2 magic-user / 3 special, +1 spell level) gives: 1-8 cleric 1, 9-21 magic-user 1, 22-28
   cleric 2, 29-35 magic-user 2, **36 special (list 3) level 7**, 37-44 cleric 3, 45-55 magic-user 3, 56 cleric 7,
   57-100 the CotAB additions (cleric 4-5, druid 1, magic-user 4-5, specials).
@@ -204,15 +204,15 @@ split, the old-class levels 0x111, 0x14B, 0x191..0x194, 0x198.
 ## Item record (63 bytes, `.SWG`, `MONnITM.DAX`, `ITEMn.DAX`)
 
 **Same layout as PoR** (`item-format.md`): name cache 0x00 (string[40]), 0x29, next pointer 0x2A (stale), type 0x2E,
-name words 0x2F..0x31, plus 0x32, save bonus 0x33, readied 0x34, hidden mask 0x35, cursed 0x36, weight 0x37, count
-0x39, value 0x3A, props 0x3C..0x3E. Evidence: LoadChar reads 63-byte records and clears +0x2A (`tpov_00a1:22a0`); the
-item recalculation reads type +0x2E, readied +0x34, weight +0x37, count +0x39, plus +0x32 (`tpov_00ed:0c20`,
-4cb5:0023); the class recalculation reads cursed +0x36 and props +0x3E (`tpov_00fe`); a `.SWG` written back by the
-program equals the input except +0x2A..+0x2D (DOSBox-X fixture). All 253 `ITEMn.DAX` and 137 `MONnITM.DAX` records
-decode with no bytes left. CotAB's base item table (16 bytes per type) is at DS:5D10 (slot +0, hands +1, class mask
-+13, flags +14; same fields as PoR `ITEMS`), loaded from the game's `ITEMS` file at start-up as in PoR
-(`tpov_0060:0054`: Seek 2, BlockRead 0x810 bytes into DS:5D10; read s80). Item **ids** (type
-0..127) and name words are not mapped to PoR's here: the import never carries items.
+name words 0x2F..0x31, plus 0x32, save bonus 0x33, readied 0x34, hidden mask 0x35, cursed 0x36, weight 0x37, count 0x39,
+value 0x3A, props 0x3C..0x3E. Evidence: LoadChar reads 63-byte records and clears +0x2A (`tpov_00a1:22a0`); the item
+recalculation reads type +0x2E, readied +0x34, weight +0x37, count +0x39, plus +0x32 (`tpov_00ed:0c20`, 4cb5:0023); the
+class recalculation reads cursed +0x36 and props +0x3E (`tpov_00fe`); a `.SWG` written back by the program equals the
+input except +0x2A..+0x2D (DOSBox-X fixture). All 253 `ITEMn.DAX` and 137 `MONnITM.DAX` records decode with no bytes
+left. CotAB's base item table (16 bytes per type) is at DS:5D10 (slot +0, hands +1, class mask +13, flags +14; same
+fields as PoR `ITEMS`), loaded from the game's `ITEMS` file at start-up as in PoR (`tpov_0060:0054`: Seek 2, BlockRead
+0x810 bytes into DS:5D10). Item **ids** (type 0..127) and name words are not mapped to PoR's here: the import never
+carries items.
 
 ## Effect record (9 bytes, `.FX`, `MONnSPC.DAX`)
 
@@ -242,7 +242,7 @@ Cells the tool reads (talonius names, offsets as PoR's + $200 / + $1100): $4BC5 
 speed, $4BFF picture flags, $7F12 data disk, $7F3E party size. Shipped save A: disk 2, party 6, at 7,13 facing N, both
 interface bytes 0. Ten slots A..J; Load lists only letters whose `savgamX.dat` exists.
 
-## Verification (s74)
+## Verification
 
 1. `gbchar_cotab.py check GAMEDIR` on the v1.3 files (shipped save in `SAVE\` or beside the game): 1 save, 6
    characters, 6 effect records, 81 monster records (every `MONnCHA` block is exactly 422 bytes), 137 monster items,
@@ -261,6 +261,4 @@ interface bytes 0. Ten slots A..J; Load lists only letters whose `savgamX.dat` e
 ## Open `[?]`
 
 Meaning of 0x14B bits beyond talonius' bit 0; 0x191..0x194 (only talonius and the survey); the 84 memorised slots'
-layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`). (Settled s80: the
-base item table DS:5D10 is the game's `ITEMS` file, read at start-up by `tpov_0060:0054`, `cotab-por-import.md`
-"Recalculation with items".)
+layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).

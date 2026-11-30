@@ -148,9 +148,9 @@ v1.1 and v1.2, 1245/1245 of v1.3, 824/824 of CotAB decode exactly.
 ### 3b. GBC `formats.zip`
 - https://gbc.zorbus.net/formats.zip (also `Resources/` in gbc.zip). Joonas Hirvonen with FRUA forum
   contributors. No license stated.
-- Character record layouts for all 12 games (PoR: 255-line table; name is a Pascal string, length byte + 15
-  chars — our sample `CHRDATA1.SAV` starts with length byte 0x0E followed by 14 characters), `Offsets compared.txt` (same field across
-  games, e.g. race PoR 0x2E), "still unknown offsets" per game, item DAX record + ITEMS property table with PoR
+- Character record layouts for all 12 games (PoR: 255-line table; name is a Pascal string, length byte + 15 chars — our
+  sample `CHRDATA1.SAV` starts with length byte 0x0E followed by 14 characters), `Offsets compared.txt` (same field
+  across games, e.g. race PoR 0x2E), "still unknown offsets" per game, item DAX record + ITEMS property table with PoR
   examples, effects by id/game/monster.
 - GBC also ships per-game ECL annotation files (`Games/01. Pool of Radiance/ECL-Tool/ECL - Addresses.txt`,
   `Flags.txt`, `Comments.txt`, `Descriptions.txt`, forced data offsets), ~9k lines over all games; PoR/CotAB parts
@@ -194,7 +194,7 @@ v1.1 and v1.2, 1245/1245 of v1.3, 824/824 of CotAB decode exactly.
   questions instead of re-disassembling (it can stand in for much of the planned Ghidra work), but treat it like
   disassembly: private reference only, never copied or paraphrased line by line into code, never in OpenGoldBox.
   Rules/formats we take from it are written up in `docs/re/` as facts and tested against DOSBox.
-- **CotAB repo (checked s74):** `talonius/curse-of-the-azure-bonds`, same terms (no license, AI tools used), Turbo
+- **CotAB repo (checked):** `talonius/curse-of-the-azure-bonds`, same terms (no license, AI tools used), Turbo
   Pascal 6 units in `src/`; `build.sh` pins START.EXE `42fcefd6…` and GAME.OVR `656eae90…`, which **match our v1.3
   WizardWorks CotAB image** (the retail files, copy protection included). Its `saveload.pas` (`LoadChar`,
   `ConvertPoolRecord`), `classcal.pas` and `chargen.pas` agreed with the program on every point checked for
@@ -251,7 +251,7 @@ license). None is a usable FRUA importer for us.
 - **Games:** all 12 (PoR 1.3 … Matrix Cubed 1.0, FRUA 1.2).
 - **How it works:** scans DOSBox memory for per-game byte patterns (binary `Games/NN/Game.dat`), reads/writes
   character records, map, effects, combat lists live.
-- **Full feature list:** `docs/re/gbc-features.md` (grouped, with what PLAN 7 still lacks).
+- **Full feature list:** `docs/re/gbc-features.md` (grouped, with where each feature is specified).
 - **Layouts:** save/record layouts published (3b). Memory layouts unpublished; reconstructed by
   https://github.com/gschmidl/goldbox-staging (MIT, Gunther Schmidl, v0.10 2026-11-02) in `notes/gbc.md`:
   Game.dat structure, PoR live layout (285-byte records, 9-byte effect nodes with far "next" pointer, 1 KB map in
@@ -309,8 +309,8 @@ it looks: check against the PoR files, talonius source or DOSBox.
 
 ### 6.4 Amiga
 - Amiga DAX differs from DOS (big-endian, 10-byte entries, ByteKiller compression); sources: wish
-  `goldbox/amiga_dax.py`, por-go `dax/amiga.go`. Both are reference-only licences; the Amiga art path (PLAN 4.2)
-  needs our own spec + verification against `reverse-engineering/amiga/original-images/por/` `[?]`.
+  `goldbox/amiga_dax.py`, por-go `dax/amiga.go`. Both are reference-only licences; our own spec, checked against
+  `reverse-engineering/amiga/original-images/por/`, is `por-art-formats.md`.
 
 ### 6.5 Licensing and leak notes
 - Repos that contain original game bytes or disassembly: coab (CotAB DAX, IDA db/listing), DoktorCranium/coab,

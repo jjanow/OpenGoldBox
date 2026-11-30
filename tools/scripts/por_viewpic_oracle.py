@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The encounter picture window run by the program itself (unicorn, EGA model: por_draw_emu.py), for GoldBox.Client's
-ViewPictureProgramTests (s64 lane V).
+ViewPictureProgramTests (por-art-formats.md §3).
 
 Usage: python3 -I por_viewpic_oracle.py GAMEDIR OUT.json.gz        (needs unicorn 2.x)
 

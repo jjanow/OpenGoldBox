@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The effect message START 0x2B8B and the cast message GAME.OVR 0x2A332 from the program itself, under unicorn
-(por_emu.py), for GoldBox.Client's MessageProgramTests (s64 lane T).
+(por_emu.py), for GoldBox.Client's MessageProgramTests (view3d.md "Font").
 
 Usage: python3 -I por_message_oracle.py GAMEDIR OUT.json
 

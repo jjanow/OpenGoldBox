@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The after-combat summary 0x5E94 run by the program itself (v1.3, por_emu.py / unicorn), for GoldBox.Client's
-SummaryProgramTests (docs/re/combat-format.md "After combat"; s64 lane R).
+SummaryProgramTests (docs/re/combat-format.md "After combat").
 
 Usage: python3 -I por_summary_oracle.py GAMEDIR OUT.json        (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

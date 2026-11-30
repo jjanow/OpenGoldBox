@@ -42,7 +42,7 @@ the Azure Bonds*; they are given in the table for cross-reference.
   `WALLDEF<d>.DAX` (wall-set loader 0x2F6FF) from the disk number byte at DS:5376. **VM $6E12 is that byte:** the
   read redirection (0x7C8F, case 0x312) returns DS:5376, and a write to $6E12 stores the cell and then calls
   START.EXE 0x896A, which copies DS:5376 to DS:5377 (previous disk) and sets DS:5376 to the low byte written
-  (writer side effects 0x7F47, case 0x312). Program read 2026-11-17.
+  (writer side effects 0x7F47, case 0x312; program read).
 
 ## Block layout
 
@@ -71,17 +71,17 @@ block offset  VM address     content
     mode word) is > 1, any other key runs vector 1 alone with $6DCA = 1 for the run (0x4151). Otherwise it runs
     vector 0 (0x4199), then (unless the script changed or the party is defeated) stores x, y in $49F0/$49F1, takes
     the step (0x17438) and runs vector 1 on the new square (0x4228). Confirmed by the DOSBox-X per-opcode trace
-    (2026-11-17, one step west from save A): vector 0 ran to its EXIT, then vector 1 from its start. A turn key
-    (Left/Right) ran no script at all (RAM snapshot: PC unchanged, only the facing changed). A step into an
-    impassable face still runs vector 0, the $49F0/$49F1 write and vector 1, on the same square (DOSBox-X, s10:
-    test vectors that count their runs, captures `oneway_blocked`, `oneway_barrier_blocked`);
+    (one step west): vector 0 ran to its EXIT, then vector 1 from its start. A turn key (Left/Right) ran no script
+    at all (RAM snapshot: PC unchanged, only the facing changed). A step into an impassable face still runs vector 0,
+    the $49F0/$49F1 write and vector 1, on the same square (DOSBox-X captures `oneway_blocked`,
+    `oneway_barrier_blocked`, with test vectors that count their runs);
   - after any run that switched scripts (NEWECL), routine 0x3EFA runs the new script's vector 4, then vector 0 and,
     unless the script changed again, vector 1, and repeats while scripts keep changing. Each pass first re-reads the
     event byte DS:6AB1 ($C04F) from the map in memory and sets **$6DD5 = 0** (0x3F00–0x3F16), and after vector 4 the
-    view redraw (0x3FF5 → 0x2DCF4) re-reads it again, now from the map vector 4 loaded. DOSBox: `edge_exit_east`
-    (s10). The script-changed flag is not tested after vector 4 (it is cleared at 0x3FFA before vector 0), so a
-    NEWECL inside a vector 4 is followed by the new script's vectors 0 and 1, not its vector 4; the VM does the same
-    since s11. One v1.3 vector 4 can do it (ECL5 block 7; "Steps, doors and script switches");
+    view redraw (0x3FF5 → 0x2DCF4) re-reads it again, now from the map vector 4 loaded. DOSBox: `edge_exit_east`.
+    The script-changed flag is not tested after vector 4 (it is cleared at 0x3FFA before vector 0), so a NEWECL
+    inside a vector 4 is followed by the new script's vectors 0 and 1, not its vector 4; the VM does the same. One
+    v1.3 vector 4 can do it (ECL5 block 7; "Steps, doors and script switches");
   - routine 0x3B19 (camp) runs vector 2, then the camp menu (0x196A0), which clears a "rest interrupted" flag and
     passes it to Rest (0x17FAB) and Memorise (0x18C22). Rest runs the rest loop 0x24A66, which returns the flag:
     each rest tick it increments a counter (DS:49FB, not a VM cell); when VM $6DD2 is non-zero and the counter reaches
@@ -90,15 +90,24 @@ block offset  VM address     content
     reset only when it reaches $6DD2 and at start-up (0xE980), not when a rest starts, so it carries over between
     rests. After the menu is left, 0x3B19 runs vector 3 only if the flag is set, then redraws (0x2DCF4). So vector
     2 = "camp entered", vector 3 = "rest interrupted by an encounter"; scripts set $6DD2/$6DD3 (interval, percent)
-    in vector 2. The main loop calls 0x3B19 on key "E" (0x412C); PROGRAM 9 also calls it (0x3B56, saving and
-    restoring the PC, and then executes EXIT, 0x3BBC: the script run ends). Confirmed by a DOSBox-X RAM
-    snapshot (2026-11-17): encamp ran vector 2 only; vector 3 ran when an 8-hour rest was interrupted.
+    in vector 2. Vectors 2 and 3 run through the run loop 0x3EB7 alone: a NEWECL in them is not followed there (no
+    0x3EFA); the script-changed flag stays set for the next command's vector 0 or a Look. The main loop calls 0x3B19
+    on key "E" (0x412C); PROGRAM 9 also calls it (0x3B56, saving and restoring the PC, and then executes EXIT, 0x3BBC:
+    the script run ends), so there vector 2 runs nested inside the running script, then the camp, then vector 3 when
+    the rest was interrupted (ECL3 block 0 $A1AD, ECL7 block 17 $A5EF use it; `IEclHost.ProgramCamp`). The redraw and
+    DS:557D = 0 after the camp are drawing, not modelled. Confirmed by a DOSBox-X RAM snapshot: encamp ran vector 2
+    only; vector 3 ran when an 8-hour rest was interrupted.
   - Neither 0x3B19 nor 0x196A0 tests DS:49FF: a vector 2 whose DAMAGE kills the whole party shows the lines, the
-    party-killed window, then **the camp menu over the dead party** (every Save / View / Magic / Rest / Alter works);
-    on its Exit vector 3 runs nothing (0x3EB7 tests DS:49FF first), 0x4172 skips the command read and the area loop
-    ends (back to DOS). DOSBox-X s60 (`por_test_saves.py` camp-wipe) and the Client (`AreaLoop.Encamp`) alike; before
-    s60 Core skipped the menu. **No shipped script reaches it** (s66, every block's vector-2 flow followed through
-    GOTO / GOSUB / ON / IF edges with `ecl.py`'s walker): the 29 vector-2 paths hold only COMPARE / IF / SAVE / AND /
+    party-killed window, then **the camp menu over the dead party** (every Save / View / Magic / Rest / Alter works;
+    a Save writes the dead party, and its Load starts with every member dead); on its Exit vector 3 runs nothing
+    (0x3EB7 tests DS:49FF and the stop flag DS:442E before the first opcode), 0x4172 skips the command read and the
+    area loop ends (back to DOS). The area loop reaches 0x3B19 only with DS:49FF = 0 at the command (0x4118). After
+    the menu, with the interrupted flag set, 0x3B19 draws START 0x3379 (0x3B3B) before vector 3; then the view redraw
+    0x2DCF4 and DS:557D := 0. Checked in DOSBox-X (`por_test_saves.py` camp-wipe) and the Client: `AreaLoop.Encamp`
+    opens the camp after Exit, NewScript and ExternalStop (DS:49FF) runs; only the engine's own stops (fault, step
+    budget, missing input answer) skip it. PROGRAM 9's nested camp (`EclVm.ProgramCamp`) has no gate either. **No
+    shipped script reaches it** (every block's vector-2 flow followed through GOTO / GOSUB / ON / IF edges with
+    `ecl.py`'s walker): the 29 vector-2 paths hold only COMPARE / IF / SAVE / AND /
     SUB / MUL / GETTABLE / CMPAND, SPRITEOFF, CALL $2C90 (view redraw) or $C018 (wall re-read), EXIT / RETURN, and one
     NEWECL 0 (block 8, which 0x3B19 does not follow). No DAMAGE, COMBAT, SPELL, ROB, ADDNPC or PROGRAM, so a dead
     party at the camp (and its Save) needs a community module; the engine keeps the program's behaviour there.
@@ -109,7 +118,7 @@ block offset  VM address     content
   $4A00–$4A1F (32 cells) and $6E79–$6E82 (10 cells) are zeroed. DS:49F8 is set only by the "Load game" command of
   the main menu (0x19D91, after a successful load); the area loop 0x403E then also skips reading the script file
   (the script comes from the save), and 0x7689 clears DS:49F8 again (0x77EC). Also cleared at start-up (0xE979).
-  DOSBox-X check (2026-11-17): a save whose stored script had vector 0 changed was loaded, and DS:49E3 held the
+  DOSBox-X check: a save whose stored script had vector 0 changed was loaded, and DS:49E3 held the
   changed vector, so the script really comes from the save. After a load the trace shows vector 4 running (PC
   $9A5E to its EXIT in ECL2 block 20) and $4A00 (255 in the save) kept.
 - **No end marker.** Code and data tables are interleaved; the block simply ends. Tables are found by the script
@@ -145,27 +154,28 @@ DS:70C8 + 256·k string slots; index from 1), and leaves the program counter on 
   Unpacker GAME.OVR 0x8626, character map 0x7BA6. So scripts only carry upper case, digits and punctuation.
   The decoded text goes to a 255-byte string slot: each character is appended with Turbo Pascal's Concat and the
   result stored with at most 255 characters (0x873D–0x8757), so a text of more than 255 characters (the operand's 255
-  bytes hold up to 340 codes) keeps its first 255 (P s47, under emulation: 256, 300 and 340 codes gave length 255; Core
-  `EclText.Slot`). The longest v1.3 text has 205 characters. The Amiga (read s47, hunk 4 +0x13E8–0x1506) joins the
+  bytes hold up to 340 codes) keeps its first 255 (P, run under emulation: 256, 300 and 340 codes gave length 255;
+  Core `EclText.Slot`). The longest v1.3 text has 205 characters. The Amiga (read, hunk 4 +0x13E8–0x1506) joins the
   slot (255 bytes each from hunk 32 +0x1A75) and each character in a scratch buffer (hunk 27 +0x6F96: at most 255
   bytes of the slot, one back, the character, a NUL) and copies it back with strncpy(256): past 254 characters each
   new one replaces the 255th, so a long text keeps its first 254 and its **last** character, and its NUL lands on the
   next slot's first byte (`EclText.SlotAmiga` under `AmigaTextRules`). So a direct read of that slot (PRINT, SAVE)
   after a later text operand of the same instruction filled the next slot would run on into it (an original bug,
-  latent: no v1.3 text reaches 255 characters; COMPARE's 256-byte copies cut it back; not modelled). Its print (hunk 25 +0x10EC) walks the C string
-  to its NUL with no byte counter: a 255-character text types out and the script goes on (DOS's run-on is DOS's own, an original bug fixed in the
-  Client, s48: `view3d.md` "Text window" step 4). Lee 12.3.2 describes the same scheme.
-- **String slots count text operands only** (loader 0x74D3): the k-th operand of type 0x80 or 0x81 *in one
-  loader call* (for a fixed-count opcode: in the instruction) goes to slot k (DS:6FC8 + 256·k), whatever its
-  operand position. A variadic tail is a second call and starts again at slot 1. A type-0x80 text of length 0 gives an
-  empty slot. Type 0x81 reads the text from VM memory (0x87CE): one character per cell (low byte of each word cell, or each
+  latent: no v1.3 text reaches 255 characters; COMPARE's 256-byte copies cut it back; not modelled). Its print
+  (hunk 25 +0x10EC) walks the C string to its NUL with no byte counter: a 255-character text types out and the
+  script goes on (DOS's run-on is DOS's own, an original bug fixed in the Client: `view3d.md` "Text window" step 4).
+  Lee 12.3.2 describes the same scheme.
+- **String slots count text operands only** (loader 0x74D3): the k-th operand of type 0x80 or 0x81 *in one loader
+  call* (for a fixed-count opcode: in the instruction) goes to slot k (DS:6FC8 + 256·k), whatever its operand
+  position. A variadic tail is a second call and starts again at slot 1. A type-0x80 text of length 0 gives an empty
+  slot. Type 0x81 reads the text from VM memory (0x87CE): one character per cell (low byte of each word cell, or each
   byte in the script area) until a cell that is 0; the address $6B00 instead gives the current character's name.
 
 ## Instructions and control flow
 
 An instruction is one opcode byte plus its operands. The run loop (GAME.OVR 0x3EB7) sets the program counter (PC,
 DS:49ED) to a vector, then repeatedly stores the opcode at PC (DS:6F7F; previous opcode DS:6F7E) and calls the
-dispatcher (GAME.OVR 0x3C71, a compare chain over 0x00–0x3D), until a stop flag (DS:442E) is set or DS:49FF is
+dispatcher (GAME.OVR 0x3C73, a compare chain over 0x00–0x3D), until a stop flag (DS:442E) is set or DS:49FF is
 non-zero. DS:49FF (a DS byte, not VM $49FF) means "party defeated": it is set to 1 and cleared again if any party
 member is still in play, by DAMAGE (0x3728–0x3740) and by the after-combat check 0x5A47 (cleared at 0x5AAC/0x5B2D
 when a player character on the party side is still able to act, or when DS:84D4 is set). When set, it also ends the
@@ -193,7 +203,7 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   followed by one of them** (`ecl.py check`), so the behaviour never fires in the shipped game, but a VM must
   reproduce it to run modified scripts the same way.
 - IF followed by IF is legal and common: skipping an IF skips exactly its opcode byte.
-- **The skipped opcode becomes the "previous opcode"** (DOSBox, 2026-11-17): after a save load, vector 4 of ECL2
+- **The skipped opcode becomes the "previous opcode"** (DOSBox): after a save load, vector 4 of ECL2
   block 20 ends `IFNE` (false), `GOTO` (skipped), `EXIT`; the state captured after it holds previous opcode
   DS:6F7E = 01 (the skipped GOTO), not 17 (the IF). So the IF-skip leaves the skipped instruction's opcode in
   DS:6F7F, and the run loop copies it to DS:6F7E at the next instruction. Seen in both save-load captures; no
@@ -206,14 +216,15 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   and one number operand, slot 2 holds whatever the last text instruction left there (never done in v1.3: every
   text COMPARE has two text operands). INPUTSTR upper-cases what the player types, so compares against script text
   work. The Amiga keeps the typed case and upper-cases both texts in COMPARE instead, with a "≥" set whatever the
-  order (read s47, `por-art-formats.md` "Case of the typed name"; `EclVm.AmigaTextRules`).
+  order (read, `por-art-formats.md` "Case of the typed name"; `EclVm.AmigaTextRules`).
 - **CMPAND** (0x1833) clears all six flags, then sets "=" if v1 = v2 **and** v3 = v4 (16-bit), else sets "≠". The
   other four flags stay 0.
 - **AND / OR** (0x1B35): result = low byte of (v1 AND/OR v2); flags are set by the flag setter from (0, result), so
   "=" means result = 0, "≠" result ≠ 0, "<" result ≠ 0, ">" never, "≤" always, "≥" result = 0. The byte result is
   then written to a.
 - **FINDITEM** (0x33B0) clears all flags and sets "≠"; if any item of any party member has item-record byte 0x2E (in
-  memory; presumably the item type `[?]`) equal to the low byte of v, it sets "=" and clears "≠". The other four flags stay 0.
+  memory; presumably the item type `[?]`) equal to the low byte of v, it sets "=" and clears "≠". The other four flags
+  stay 0.
 - **GOSUB / RETURN.** GOSUB pushes the PC (already on the next instruction) onto a linked-list stack (DS:6F70; no
   depth limit) and jumps. RETURN steps the PC past its opcode, then, if the stack is non-empty, pops the PC. **RETURN
   with an empty stack falls through** to the next instruction.
@@ -227,8 +238,8 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
 - **Opcode 0x1F and ≥ 0x3E hang the game.** The dispatcher has no case for them and returns without advancing the PC.
   The run loop 0x3EB7 then executes the same byte again, and it only leaves when the stop flag DS:442E or DS:49FF
   is set, which only the EXIT and NEWECL handlers (0xDE1, 0x19A0) and DAMAGE / the combat check do. Nothing polls
-  the keyboard in between, so the game freezes. DOSBox-X trace (2026-11-17, patched save D, vector 0 pointed at a 0x1F
-  byte): after one step key the trace repeated `A200 1F` without end (over a million lines), and later keys had no
+  the keyboard in between, so the game freezes. DOSBox-X trace (patched save D, vector 0 pointed at a 0x1F byte):
+  after one step key the trace repeated `A200 1F` without end (over a million lines), and later keys had no
   effect. None is reachable in v1.3.
 
 ### Arithmetic, RANDOM and tables (program read 2026-11-17)
@@ -242,7 +253,7 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   START.EXE 0xC140), i.e. **0..v inclusive for v < 255, 0..254 for v = 255**; stored as a byte value. Random(n) =
   (high word of the new seed) mod n, seed = seed · 0x08088405 + 1 (32-bit), RandSeed at DS:4428 (low) / DS:442A
   (high) (START.EXE 0xC18F). Randomize (seed from the DOS time, CX:DX of INT 21h/2Ch) is called once, at GAME.OVR
-  0xEBD5. Dice: routine 0x2BCCD rolls count × (Random(sides) + 1). **DOSBox check** (2026-11-17, `ecl-compare`):
+  0xEBD5. Dice: routine 0x2BCCD rolls count × (Random(sides) + 1). **DOSBox check** (`ecl-compare`):
   starting from the RandSeed in a capture, this generator reproduces the RANDOM results and the RandSeed after the
   run in every state capture with rolls (step, edge wrap, door pick, door bash, interrupted rest).
 - **GETTABLE** (0x1BA4): value = VM read at (a1 + low byte of v2) (16-bit add), written to a3. The read width is
@@ -268,11 +279,11 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
     wall bytes and tiles stay as they were (no shipped map draws a wall type of a slot its area empties: ECL7 22 / 23
     and ECL8 13 empty slot 3, and their maps use wall types up to 10 only). In the two-flag branch the program passes a
     255 straight to 0x2F6FF, which reads no WALLDEF block 255 and stops with its load error; the engine treats it as the
-    other branch's 255 (original bug, fixed s68, `original-bugs.md`). No shipped script has a 255 there.
+    other branch's 255 (original bug, fixed: `original-bugs.md`). No shipped script has a 255 there.
   - The view is redrawn once a LOADFILES and a LOADPIECES have both run since the area was entered (DS:4433/4434).
 - **NEWECL** (0x1917): $49F2 = current script id, then loads `ECL<d>.DAX` block v (0x7814; retries until the block
   reads) and runs the script init 0x7689 at once.
-  Before the load (0x198D) the file name `ECL<DS:5376>.dax` goes to **0x202BB** (read s49): when the file opens
+  Before the load (0x198D) the file name `ECL<DS:5376>.dax` goes to **0x202BB** (P): when the file opens
   (START 0x830B: Reset, IOResult 0 and a non-empty name) nothing more. Otherwise the menu routine with an empty prompt,
   keypad flag 0 and the line of the save-and-exit word and the insert-disk word with the disk number DS:5376; a
   non-extended S moves the party one square back (DS:6AAD −= DS:2736[facing], DS:6AAE −= DS:273F[facing], the forward
@@ -280,7 +291,7 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   answer returns and the load goes on. Not ported by design: a module holds every script, so the file is never missing.
 - **PARTYSTR** (0x200C): sum over party members of (HP + 5·max(AC byte − 60, 0) + 5·max(THAC0 byte − 39, 0)
   + 8·magic-user level + 4·cleric level) / 10 (integer, per member), using record bytes 0x11B, 0x111, 0x110, 0x9B,
-  0x96 (`character-format.md`); the byte total is written to a.
+  0x96 (`character-format.md`); the byte total is written to a. Checked by the DOSBox comparison ("Verification" 9).
 - **SURPRISE** (0x240F), values b1..b4 (low bytes): X = b4 + 2 − b1, Y = b2 + 2 − b3 (signed bytes); r1, r2 = 1d6
   each. Result = 2 if r2 ≤ Y; else 1 if r1 ≤ X; else 0. Written to $6DCB. (The code stores 3 when both hold but
   overwrites it with 2, so 3 never occurs.) Which side each value describes is Lee's reading `[?]`. Roll order
@@ -296,50 +307,50 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
     type DS:7005, which nothing writes (0), and low byte DS:7085, which is the high byte of operand slot 64. That
     slot is written only by an instruction that loads 64 operands (none in v1.3), so the amount is 0.
   - The one v1.3 use (ECL7 block 17 $9D37, the Nomad Camp) is reached only by GOSUB: **it adds 0 minutes**.
-  - DOSBox-X check (2026-11-17, patched save D): CLOCK right after GOSUB added 0 minutes; after an ON GOTO with 64
+  - DOSBox-X check (patched save D): CLOCK right after GOSUB added 0 minutes; after an ON GOTO with 64
     targets whose last one had high byte 5, the same CLOCK added 5 (10:50 → 10:55); DS:7005 = 0, DS:7085 = 5.
 - **PRINT / PRINTCLR of a number** (handler 0x174F): when the operand type is below 0x80, the value is fetched and
   converted with Turbo Pascal's `Str` (START.EXE 0x1C13: the 16-bit value as an unsigned number, decimal, no
   padding) **into string slot 1**, which is then printed as a text would be. So `PRINTCLR [$6E79]` (ECL1 block 18
   $A0AB) prints the cell's value as digits, and slot 1 keeps the digits afterwards. DOSBox-X check (patched save D):
   PRINTCLR 12345 then PRINT [x] with x = 5 showed `123455`, and slot 1 still held the digits' tail afterwards.
-  How the text box shows a text: `view3d.md` "Text window" (program read s12: START 0x77F8).
-- **Page prompt under typed text** (P s45, D s46). A text longer than the box's six rows stops at the text routine's
-  page prompt (START 0x7A12 → the key wait 0x7C85: row 24 blanked, the prompt in colour 13, one key); the wait does
-  not blank the row afterwards, so the prompt stays on row 24 while the next page is typed (the row keeps the command
-  line while the first page types) until a menu, a message or another key line draws there. DOSBox-X s46 (scratch
-  copy, save A with vector 0 = `PRINT` of a 249-character text, then `HMENU "WAIT"`): the first page, the prompt, a
-  key, "LONG TEST TEXT FOR …" typed from row 17 with the prompt still on row 24, then "WAIT" over it. A decoded text
-  past 255 characters ran on with stray characters and the script never reached the menu: settled s47 (P + D), the
-  slot keeps 255 characters and the text routine's byte counter never ends a word that reaches character 255, an
-  original bug (`view3d.md` "Text window", step 4). Client (`ClientPlayer.PagePromptStands`, s45): the first page with its prompt pixel-equal, the prompt
-  standing on row 24 while the next page types (as in DOSBox-X), and "WAIT" over it equal but the help line; the
-  typing pace was not compared (the two captures were not timed against each other).
+  How the text box shows a text: `view3d.md` "Text window" (program read: START 0x77F8).
+- **Page prompt under typed text** (P + D). A text longer than the box's six rows stops at the text routine's page
+  prompt (START 0x7A12 → the key wait 0x7C85: row 24 blanked, the prompt in colour 13, one key); the wait does not
+  blank the row afterwards, so the prompt stays on row 24 while the next page is typed (the row keeps the command
+  line while the first page types) until a menu, a message or another key line draws there. DOSBox-X (a step's
+  `PRINT` of a 249-character text, then `HMENU "WAIT"`): the first page, the prompt, a key, the rest typed from
+  row 17 with the prompt still on row 24, then "WAIT" over it. A decoded text past 255 characters runs on with stray
+  characters and the script never reaches the menu (P + D): the slot keeps 255 characters and the text routine's
+  byte counter never ends a word that reaches character 255, an original bug (`view3d.md` "Text window", step 4).
+  Client (`ClientPlayer.PagePromptStands`): the first page with its prompt pixel-equal, the prompt standing on row
+  24 while the next page types (as in DOSBox-X), and "WAIT" over it equal but the help line; the typing pace was not
+  compared (the two captures were not timed against each other).
 - **INPUTNUM / INPUTSTR** (0x1697 / 0x16DA): the length operand is loaded but never fetched.
-- **The ECL line inputs** (P + D s43). INPUTSTR calls START 0x7A73 (0709:09E3) with an empty prompt (the local string
+- **The ECL line inputs** (P + D). INPUTSTR calls START 0x7A73 (0709:09E3) with an empty prompt (the local string
   at 0x16E9), colour 10 and 40 characters; INPUTNUM calls START 0x7BF6 (0709:0B66) with an empty prompt and colour 10,
   which runs the same 0x7A73 with 6 characters (0x7C1F) and converts the line with Val into a longint, asking again
   while Val rejects it or the value is below 0 or above 65536 (an empty line is asked again too; `$` hex, a sign and
-  leading blanks are Val's), the answer its low word (65536 gives 0; s52, run under emulation:
-  `por_input_oracle.py`, `LineInputProgramTests`, Core `DosLineInput`). 0x7A73 blanks row 24 (0x767B),
-  draws the prompt at (0, 24) in the colour, then for each key 0x20–0x7A while below the limit draws it in colour 15
-  at the next column, the first at the prompt's length + 1 (0x7B0E); Backspace blanks the last; Return or Escape end
-  it (Escape keeps the text typed) and blank row 24; the line is upper-cased (a–z) and cut to 40. No cursor glyph. So both ECL inputs type from column 1 (DOSBox-X: scratch saves, "ABC" and
-  "12" from column 1, the text box left as it was). Client: `ClientPlayer.InputNumber` / `InputString` (empty
-  prompts), `ExploreScreen.DrawTypedLine` (the typed text at the prompt's length + 1; the "_" after it and the
-  character grid in the box are the Client's).
-- **VMENU's screen** (P + D s43; handler 0x1C4E). The cursor to (1, 17) (0x1CCE), the prompt through START 0x77F8 in
+  leading blanks are Val's), the answer its low word (65536 gives 0; run under emulation: `por_input_oracle.py`,
+  `LineInputProgramTests`, Core `DosLineInput`). 0x7A73 blanks row 24 (0x767B), draws the prompt at (0, 24) in the
+  colour, then for each key 0x20–0x7A while below the limit draws it in colour 15 at the next column, the first at the
+  prompt's length + 1 (0x7B0E); Backspace blanks the last; Return or Escape end it (Escape keeps the text typed) and
+  blank row 24; the line is upper-cased (a–z) and cut to 40. No cursor glyph. So both ECL inputs type from column 1
+  (DOSBox-X: "ABC" and "12" from column 1, the text box left as it was). Client: `ClientPlayer.InputNumber` /
+  `InputString` (empty prompts), `ExploreScreen.DrawTypedLine` (the typed text at the prompt's length + 1; the "_"
+  after it and the character grid in the box are the Client's).
+- **VMENU's screen** (P + D; handler 0x1C4E). The cursor to (1, 17) (0x1CCE), the prompt through START 0x77F8 in
   (1, 17)–(38, 22) with clear, colour 10 (0x1CD8–0x1CF0: wrapped as every text there, typed only while DS:4A00
   stands), the choices copied into a list, then 0x8C5B (002B:0066) → the list routine 0x2D669 with the window from row
   DS:5E25 + 1 to row 22, columns 1–38, colours 13 / 10 / 15, keypad flag 1, empty prompt and word, no Exit, position 0
   (0x1D51); after the pick the box is blanked (0709:0DD3 = START 0x7E63, 0x1DC2) and the cursor stays after the
-  prompt. DOSBox-X (scratch saves D and F): the prompt in green at (1, 17), the rows from (1, 18), the first white and
+  prompt. DOSBox-X: the prompt in green at (1, 17), the rows from (1, 18), the first white and
   the others green, nothing on row 24; a PRINT after the menu went on at column 12 of row 17, after an 11-character
   prompt. The longest v1.3 VMENU needs 5 rows with its prompt, so no v1.3 script pages it, but the routine does
-  (**P + D s44**): 0x8C5B calls 0x2D669 once (no loop of its own) and VMENU stores the **position** it leaves through
+  (**P + D**): 0x8C5B calls 0x2D669 once (no loop of its own) and VMENU stores the **position** it leaves through
   002B:0052 (0x1DA6), whatever the key. 0x2D669 (combat-menu.md "Spell lists' Next / Prev") with R = 22 − DS:5E25 rows
   and no headings: the top 0 on entry (position 0; the word is the list routine's global DS:6B29, so a VMENU leaves
-  it 0, or where its Next / Prev left it, for the next list: DOSBox-X s45, por-art-formats.md "Creation's list
+  it 0, or where its Next / Prev left it, for the next list: DOSBox-X, por-art-formats.md "Creation's list
   labels"), the cell DS:6B2B := 1; row 24 is the menu line, empty word +
   " Next" while N − R > top + " Prev" while top > 0 (no Exit), so the words from column 1, the lit one white, the
   other's capital white and the rest green; nothing when the list fits. Inside the routine's own loop: Home / End (keypad
@@ -347,29 +358,29 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   while the word shows) move the window by R, at most to N − R (the last window is full and overlaps), at least 0, the
   highlight keeping its row in the window; ',' / '.' move the lit word; other letters (E too: no Exit) do nothing.
   Return, space and **Escape** end it: Escape makes 0x2D669 return no entry (0x2D937) but leaves the position, so
-  VMENU stores the highlighted entry as for Return. DOSBox-X (scratch saves, nine entries under a one-row prompt: rows
-  18–22, "NEXT" at (1, 24); End × 5 back on the first; End, N → ECHO–INDIA with FOXTROT lit, "PREV"; A and E nothing;
-  PgUp → ALPHA–ECHO, BRAVO lit; Escape → PRINT showed 1. Seven entries under a two-row prompt: rows 19–22; End, PgDn
-  → DELTA–GOLF, ECHO lit; Return → 4). Client: `ClientPlayer.VerticalMenu` (`ChoiceRequest.ListRow`, `Paging` with
+  VMENU stores the highlighted entry as for Return. Checked in DOSBox-X with nine entries under a one-row prompt
+  (rows 18–22, "NEXT" at (1, 24)) and seven under a two-row prompt (rows 19–22): End wrapping in the window, N / P
+  and PgDn / PgUp paging with the highlight keeping its row, A and E doing nothing, Escape and Return storing the lit
+  entry. Client: `ClientPlayer.VerticalMenu` (`ChoiceRequest.ListRow`, `Paging` with
   the routine's words as the spell lists'), `ExploreScreen.ListAnswer` / `DrawVertical` (the window math shared with
   the list pages, `ListWindowSteps`; Up / Down as Home / End and the pad's shoulders paging, as the spell lists, user
-  s30; a click on a row picks it, on Next / Prev pages, a right click is Escape: ours). The Client's first-letter
-  hotkeys on the rows are gone (the routine has none). Tests `VmenuPagingWhoTests`. **Amiga** (P + FS-UAE s45):
+  s30; a click on a row picks it, on Next / Prev pages, a right click is Escape: ours). The rows have no
+  first-letter hotkeys (the routine has none). Tests `VmenuPagingWhoTests`. **Amiga** (P + FS-UAE):
   VMENU's handler hunk 16 +0x2AE2 prints the prompt in (1, 17)–(38, 22) in pen 28 (hunk 16 +0x2B84–0x2B9E), copies
   the choices and calls hunk 4 +0x1A4C (the copy of 0x8C5B) → the list routine hunk 13 +0x2B76 with pens 26 / 28 / 16,
   the window from the cursor row + 1 (hunk 32 +0x2D0) to row 22, columns 1–38, no Exit; then it stores the position
   (hunk 16 +0x2C3E) whatever the key, as DOS. The list routine's keys (hunk 13 +0x2E88–0x2F44): keypad 8 / 2 move the
   highlight (wrapping in the window; DOS keypad 7 / 1), keypad 9 / 3 page while Prev / Next show (DOS PgUp / PgDn),
   N / P page, Escape (and E only as an Exit word's hotkey) returns no entry, a click on a row lights it and a second
-  click picks it. FS-UAE (disk A's save A, a step's VMENU as the DOS tests): nine entries under "PICK ONE:", rows
-  18–22, "NEXT" from column 1 (N in pen 16, the rest 28), the lit row the list routine's bar; keypad 2 × 4 → ECHO,
-  once more back on ALPHA, keypad 8 → ECHO; keypad 3 → ECHO–INDIA with INDIA lit, "PREV"; keypad 9 back; A and E
-  nothing; P → ALPHA–ECHO with BRAVO lit; Escape → the PRINT showed 1. Seven entries under the two-row prompt: rows
-  19–22; keypad 2, keypad 3 → DELTA–GOLF, ECHO lit. WHO: the box blanked, row 24 "WHO GOES:" and Select, the member
+  click picks it. FS-UAE (the DOS tests' menus): nine entries under a one-row prompt, rows 18–22, "NEXT" from
+  column 1 (N in pen 16, the rest 28), the lit row the list routine's bar; keypad 2 / 8 wrap in the window; keypad
+  3 → ECHO–INDIA with INDIA lit, "PREV"; keypad 9 back; A and E nothing; P → ALPHA–ECHO with BRAVO lit; Escape
+  stores the lit entry. Seven entries under a two-row prompt: rows 19–22; keypad 2, keypad 3 → DELTA–GOLF, ECHO
+  lit. WHO: the box blanked, row 24 "WHO GOES:" and Select, the member
   pick with keypad 1 (next member; the first two presses → the third member lit, as DOS's End), keypad 2 and E
-  nothing, Return ends it with that member kept lit. Client `--art amiga` (DOS test saves alike): rows 16–23 equal
-  pixel for pixel in every state compared once the lit row is drawn as the bar (`Chrome.Lit`, s45; it was white text),
-  row 24 equal but the Client's pressed gadget on the current word.
+  nothing, Return ends it with that member kept lit. Client `--art amiga`: rows 16–23 equal pixel for pixel in
+  every state compared (the lit row drawn as the bar, `Chrome.Lit`), row 24 equal but the Client's pressed gadget on
+  the current word.
 
 ### Encounters (program read 2026-11-17)
 
@@ -392,10 +403,14 @@ the same start) holds $6DC0 = 2, $6DC1 = 1 with a wall one square ahead.
 
 The sprite renderer takes a one-based frame slot. The 3D call at 0x7AA8 passes distance + 1. Other view modes
 pass slot 2 at 0x7AB7. The renderer at 0x2E7D6 looks up that slot in the loaded frame table; a slot past the
-block's frames is nil and nothing is drawn (read s60, seen s66: the six DOS two-frame blocks show no sprite at
-distance 2, `s66-lane-V-sprites.md`). Under Amiga art the Client uses the last available frame (s31).
+block's frames is nil and nothing is drawn (read; checked in DOSBox-X: the six DOS two-frame blocks, SPRIT6 10,
+67, 74, 119 and SPRIT8 113, 116, show no sprite at distance 2, 0 px against the view before the step and against the
+Client; frame 1 at distance 1 and the close-up at 0 equal too; control SPRIT6 4, a three-frame block, draws its far
+frame. No shipped encounter uses these blocks: `por_test_saves.py GAMEDIR SLOT=sprite-D-S` moves save A to disk D's
+3D map and runs SETUPMON S, 2, P then HMENU / APPROACH twice). Frame 0 of these blocks is an 88 × 88 picture of colour
+0 only, so it would show nothing under the mask either. Under Amiga art the Client uses the last available frame.
 
-**The encounter draw 0x7A21** (P s39; args: a far pointer to DS:84C8, distance, close-up, sprite; callers SETUPMON
+**The encounter draw 0x7A21** (P; args: a far pointer to DS:84C8, distance, close-up, sprite; callers SETUPMON
 0x1188, APPROACH 0x158C, ENCMENU 0x2D88 and its approaches 0x3033 / 0x30A7 / 0x31B4 / 0x323B / 0x32A8, all with
 that pointer). DS:84C8 = the sprite is loaded and up, DS:84C9 = a close-up is up:
 1. 84C9 = 0 and 84C8 set: the view is redrawn under the old sprite (0x7A3A → 0x2DCF4; on the overland the marker
@@ -411,21 +426,20 @@ that pointer). DS:84C8 = the sprite is loaded and up, DS:84C9 = a close-up is up
 So with 84C9 set nothing is drawn but a close-up with another head. PICTURE v ≠ 255 sets 84C9 (0x15F3) but not 84EA,
 which only 0x7B06 writes (never cleared; 0 from the start-up's memory). 84C8 / 84C9 are cleared together (a two-byte
 fill, START 0AF8:16A8) by EXIT (0xDC6), the script init (0x76B2), PROTECT (0x3BC9), COMBAT (0x261F) and PICTURE 255
-(0x1689–0x168E, with or without its redraw), so they last one ECL run at most. **D** (s39, save A with vector 0 =
-the code, step Up): SETUPMON 1, 0, 2; SETUPMON 1, 0, 25 left PIC 2 up (the sprite at slot 1, then PIC 2, then nothing);
+(0x1689–0x168E, with or without its redraw), so they last one ECL run at most. **D** (a step's vector 0 running
+the code): SETUPMON 1, 0, 2; SETUPMON 1, 0, 25 left PIC 2 up (the sprite at slot 1, then PIC 2, then nothing);
 PICTURE 2; SETUPMON 1, 2, 25 left PIC 2 up with no sprite; on the overland (`save-overland` 26 at 10,20 N, vector 0 =
 SETUPMON 0, 2, 0; APPROACH) the sprite went up over the tiles, the view was redrawn with the next marker frame, and
 the sprite drawn again at slot 2. Engine: `EncounterHost` draw with `EclMemory.EncounterSpriteUp` / `CloseUpUp` /
 `CloseUpHead` / `EncounterSprite` / `AreaMapShown`; the Client's `ShowEncounterSprite` draws a sprite at distance 0
-(slot 1 in 3D, slot 2 on the overland) where no close-up follows (before s39 the Client showed the close-up on the
-overland at distance 0), and an overland sprite goes over the tiles without the box (it was boxed whenever the
-stand-in text was kept). Frames: on the overland all 12 Client frames equal but for the window frame's cell (16, 16)
-(the overland interface's layout has no joint there, the Client then drew one: fixed in s43, view3d.md) and the help lines; 9 of 11 and 14 of 16 in 3D (the
-rest the Client's help lines).
+(slot 1 in 3D, slot 2 on the overland) where no close-up follows, and an overland sprite goes over the tiles without
+the box. Frames: on the overland all 12 Client frames equal but for the help lines (the overland interface's layout
+has no window-frame joint at cell (16, 16), view3d.md); 9 of 11 and 14 of 16 in 3D (the rest the Client's help
+lines).
 
 The DOS sprite loader (0x2E170) builds the mask from source index 0 at 0x2E4CE, then remaps EGA index 13 to
 opaque black through DS:0C6C/0C7C at 0x2E508. The remap leaves the mask intact. The Client applies both when
-drawing DOS encounter sprites (s32).
+drawing DOS encounter sprites.
 
 **APPROACH** (0x155D): if $6DC1 > 0, $6DC1 − 1 and redraw. At 0 nothing.
 
@@ -433,17 +447,18 @@ drawing DOS encounter sprites (s32).
 1. Load monster v1 (low byte) with the monster loader 0x1EEAA: `MON<d>CHA.DAX` block v1 (285 bytes), then icon size
    0xC0 by race byte 0x2E (1, 3, 5 → 1; 2, 4, 6, 7 → 2), then **five 1d6 rolls** (dice 0x2BCCD): bytes 0xC1, 0xC2,
    0xC3, 0xC5, 0xC6 = (r + 8) · 16 + r, and 0xC4 = 0xC4; then effects (`MON<d>SPC`) and items (`MON<d>ITM`).
-2. Load combat icon v3 (`CPIC`) into icon slot DS:6F83.
+2. Load combat icon v3 (`CPIC<d>`, d the disk byte DS:5376 at the LOADMON: the files differ, CPIC3 and CPIC4 block 24
+   are different pictures) into icon slot DS:6F83 (the icon loader 0x31C34).
 3. Append the record to the **party list** (DS:5D96; same list as the party), icon slot in byte 0xBF, DS:4435 + 1.
    Then copies (not reloads, so no more rolls) for k = 2 .. max(low byte of v2, 1) while DS:4435 < 63.
 4. DS:6F83 + 1, DS:84E7 = 1 ("monsters loaded").
 
 So PARTYSTR, FINDITEM, PSURPRISE and ENCMENU's speed rule see the loaded monsters until the after-combat step removes
 them (GAME.OVR 0x672A, called from 0x6AA5: every creature past the party size $6E3E at the fight start, and every
-hostile one; `combat-format.md`). CLRMON does not. DOSBox (`loadmon_combat`, state taken on the fight screen, combat list read from the
-heap): CLRMON + LOADMON 2, 6, 2 gave six identical records after the six party members, byte 0xBF = 8, DS:4435 = 6,
-DS:6F83 = 9, DS:84E7 = 1, and colour bytes that are exactly the first five 1d6 rolls from the RandSeed at the menu,
-in the order 0xC1, 0xC2, 0xC3, 0xC5, 0xC6 (race 0 keeps 0xC0 = 0).
+hostile one; `combat-format.md`). CLRMON does not. DOSBox (`loadmon_combat`, state taken on the fight screen, combat
+list read from the heap): CLRMON + LOADMON 2, 6, 2 gave six identical records after the six party members, byte 0xBF =
+8, DS:4435 = 6, DS:6F83 = 9, DS:84E7 = 1, and colour bytes that are exactly the first five 1d6 rolls from the RandSeed
+at the menu, in the order 0xC1, 0xC2, 0xC3, 0xC5, 0xC6 (race 0 keeps 0xC0 = 0).
 
 **CLRMON** (0x1FA3): DS:4435 = 0, DS:84E7 = 0, DS:6F83 = 8 (first monster icon slot), the 28 bytes of money at
 DS:67F4 zeroed, the treasure item list DS:6810 freed. The monster records stay in the list (Lee says the same).
@@ -454,9 +469,9 @@ advance, parley), three texts (distance 0, 1, 2), move1, move2.
    effect 0x27, else halved when it has 0x2A. Quirk: both start from the first entry's byte before its effects.
 2. Start as SETUPMON ($6DC0, $6DC1, draw).
 3. Loop: text for $6DC1 = d is the first non-empty of slots d+1, d+2, … wrapping to slot 1 (so a missing text falls
-   back to the next *farther* one; Lee says the nearer one). Menu items: combat, wait, flee, advance when d > 0 indoors, else
-   combat, wait, flee, parley; the 4th item of the second menu is choice 4. Reaction r = low byte of the operand for the
-   choice:
+   back to the next *farther* one; Lee says the nearer one). Menu items: combat, wait, flee, advance when d > 0
+   indoors, else combat, wait, flee, parley; the 4th item of the second menu is choice 4. Reaction r = low byte of the
+   operand for the choice:
 
 | r | Combat | Wait | Flee | Advance | Parley |
 |---|---|---|---|---|---|
@@ -481,18 +496,18 @@ advance, parley), three texts (distance 0, 1, 2), move1, move2.
 - Else: $6DC1 = min($6DC1, view distance) (outdoors this leaves 2), fight, after-combat step, outdoors the outdoor
   picture and three icons are reloaded, DS:84D4 = 0.
 - Always: DS:49F3 = 4 (3D) or 3, $6DCA = $6DCA AND 1, DS:84C8/84C9 and DS:84E0 cleared, then START 0x3379 (0x2635;
-  read whole s47): every window drawn again blanked inside, the text box too, the view (0x2DCF4) and the party list,
+  read whole): every window drawn again blanked inside, the text box too, the view (0x2DCF4) and the party list,
   after a fight, a loot, a shop and a temple alike (`combat-format.md` "Between a loot and the next venue"). Engine:
   `EncounterHost.InterfaceRedraw` → `AreaLoop.DrawInterface`.
 
 **TREASURE v1..v8** (0x26F6): v1..v7 are stored (zero-extended) as the seven dwords at DS:67F4, replacing the old
-values (Lee: added). v8 (low byte) < 128: the records of `ITEM<d>.DAX` block v8 are put in front of the treasure
-list one by one (so they end up in reverse order; a missing file quits to DOS). 128–254: v8 − 128 random items; each
-type is rolled with 1d100 (≤ 60: a second 1d100 gives the type directly for 1–47 and 50–59, 45 becomes 59, 60–90
-a 1d10 picks 34–38, 91–94 → 73, 95–97 → 93, 98–100 → 77; 48 and 49 leave the variable unset (stack residue: 0 on the sampled v1.3 paths, `item-format.md`); 61–85 → 61;
-86–92 → 62; 93–98 a 1d16 picks 67/70/71/78/79/84/92; 99–100 → 69), the item itself is made by 0x25C99 (not read,
-`[?]` its draws), and afterwards START 00BA:0442 runs on every treasure item: that is the item naming routine
-(`item-format.md`, image 0x0FE2), which writes the cached name. 255: no items.
+values (Lee: added). v8 (low byte) < 128: the records of `ITEM<d>.DAX` block v8 are put in front of the treasure list
+one by one (so they end up in reverse order; a missing file quits to DOS). 128–254: v8 − 128 random items; each type
+is rolled with 1d100 (≤ 60: a second 1d100 gives the type directly for 1–47 and 50–59, 45 becomes 59, 60–90 a 1d10
+picks 34–38, 91–94 → 73, 95–97 → 93, 98–100 → 77; 48 and 49 leave the variable unset (stack residue: 0 on the sampled
+v1.3 paths, `item-format.md`); 61–85 → 61; 86–92 → 62; 93–98 a 1d16 picks 67/70/71/78/79/84/92; 99–100 → 69), the item
+itself is made by 0x25C99 (not read, `[?]` its draws), and afterwards START 00BA:0442 runs on every treasure item:
+that is the item naming routine (`item-format.md`, image 0x0FE2), which writes the cached name. 255: no items.
 
 **PARLEY v1..v5 a** (0x3311): five-item menu (haughty, sly, nice, meek, abusive), low byte of the chosen value
 written to a.
@@ -502,10 +517,10 @@ window is cleared first; DS:84E0 := 1 (0x15F8), and a head + body clears DS:84E1
 if a picture or the sprite is shown (DS:84E0 / 84E3), in the 3D view or with DS:49F9 > 1 (0x1659–0x1675), and then
 clears both and sets DS:84E1 (0x1684, the picture animation's arm, por-art-formats.md §3). Display only; no VM cell. The
 block is read from `PIC<disk>` (0x3D0:2A into DS:6ABE, drawn at cell (3, 3) by 0x3D0:25) of the current disk only:
-a block that file lacks draws nothing and the window keeps what it showed (DOSBox-X s22; Client `ViewPictures.Find`
-since s23, also for HEAD/BODY/SPRIT). DOSBox-X s24 (save A, disk 2): PICTURE 3 (only in PIC4) over the 3D view leaves
-the view; PICTURE 2 then PICTURE 3 leaves picture 2 up until the step redraws the view. The Client keeps the last
-picture drawn until the next view redraw (`ExploreScreen`; before s24 it showed the view there).
+a block that file lacks draws nothing and the window keeps what it showed (DOSBox-X; Client `ViewPictures.Find`,
+also for HEAD/BODY/SPRIT). DOSBox-X (disk 2): PICTURE 3 (only in PIC4) over the 3D view leaves the view; PICTURE 2
+then PICTURE 3 leaves picture 2 up until the step redraws the view. The Client keeps the last picture drawn until
+the next view redraw (`ExploreScreen`).
 
 **SPRITEOFF** (0x37E8): if the sprite is shown (DS:84E3), redraw the view and clear DS:84E3 and DS:84E0.
 
@@ -522,28 +537,29 @@ character unchanged). If bit 0x80 of v is set **and** DS:84D2 and DS:84D3 are bo
 one to $6B00 since the script init, which clears both at 0x7699): if the current character is the one the player
 had selected (DS:4436) DS:4430 is cleared; the current character is **removed from the party list** (0x1CC10 with
 (0, 1)): unlinked, its combat icon slot freed (0x31BBA with record 0xBF), the record freed, the predecessor (or the
-new head when it was first) becomes current, and $6E3E (party size) − 1; then START.EXE 0x1307 (`[?]` not read, presumably a display refresh) and DS:84D2 / DS:84D3 are cleared. So bit 0x80 is "dismiss this NPC" (the v1.3 scripts write
+new head when it was first) becomes current, and $6E3E (party size) − 1; then START.EXE 0x1307 (the party list
+draw, = 00BA:0767; see WHO) and DS:84D2 / DS:84D3 are cleared. So bit 0x80 is "dismiss this NPC" (the v1.3 scripts write
 `SAVE #0 [$6B00]`, `SAVE #0 [$6C00]`, then `LOADCHAR n+128`); Lee's "add monster v−128 as an ally" is wrong.
 Without both flags bit 0x80 only selects (e.g. ECL1 block 18 $AD24, after editing a loaded monster).
 - DS:4436 is set to the current character each time the area loop reads a command (0x40EA, 0x4188). **EXIT
   (0xDAC) and PROGRAM (0x3B5C) restore** the current character from DS:4436 when DS:4430 is set, and clear it;
   NEWECL does not. The area entry 0x403E clears DS:4430. **After a Load, DS:4436 is stale** until the command read
-  that follows vector 4: DOSBox (`party_opcodes`, s11) loaded a save whose vector 4 ran LOADCHAR and EXIT, and
+  that follows vector 4: DOSBox (`party_opcodes`) loaded a save whose vector 4 ran LOADCHAR and EXIT, and
   DS:5D92 then held 4000:05AF (the value DS:4436 had at the main menu), which is no party record. The VM gives no
   current character there (`EclParty.Selected` = null until `EclVm.CommandRead`). DOSBox also showed LOADCHAR #1,
-  `SAVE #0` to $6B00 and $6C00, LOADCHAR #129 removing the second member ($6E3E 6 → 5). After a script switch, 0x3EFA restores the character that
-  was current at the start of the pass, after vector 1 (0x4016).
+  `SAVE #0` to $6B00 and $6C00, LOADCHAR #129 removing the second member ($6E3E 6 → 5). After a script switch,
+  0x3EFA restores the character that was current at the start of the pass, after vector 1 (0x4016).
 
 **WHO s** (0x3879): clears the text area (1,17)–(38,22), then the character pick menu (START.EXE 0x37E8, prompt
 = string slot 1, no Exit item) writes the chosen record straight into DS:5D92. DS:4430 is not set, so the choice
 outlives EXIT. The picker loops until the key is Return, Escape, E or S (set at START 0x37BF). Each pass draws the
 party (0x1307) and runs the menu 0x2CC8C (`shop-format.md` "The menu routine"; keypad flag 1, so 7 / 1 act as
 Home / End): extended Home → the member before the current one (the head wraps to the last), End → the next (the
-last wraps to the head); a non-extended key 0 or E writes **nil**. Escape makes the menu return 0 (s15), so Escape
+last wraps to the head); a non-extended key 0 or E writes **nil**. Escape makes the menu return 0, so Escape
 writes nil and the loop goes on (0 is not an exit key); Select or Enter then leaves WHO with **no current
 character**; Home would pick the last member, End would read the interrupt table through the nil pointer. E never
 comes back from this menu ("Select" is its only item). The VM takes a pick of −1 (`IEclHost.NoCharacter`) as that
-nil (s15). **Screen (P + D s44):** after the operands, 0x3879 blanks (1, 17)–(38, 22) (0709:0DD3 = START 0x7E63; the
+nil. **Screen (P + D):** after the operands, 0x3879 blanks (1, 17)–(38, 22) (0709:0DD3 = START 0x7E63; the
 text cursor is left where it was) and calls 00BA:2C48 = START 0x37E8 with the Exit flag 0 (`push 0`): the same member
 pick as Trade and camp Cast, its item line "Select" alone (00BA:2C41). Row 24: the prompt in colour 13, then SELECT; the
 party list with the pick lit (the current member first); nothing in the text box. The menu's keypad flag is 1 (its
@@ -556,23 +572,28 @@ Rhiannon still lit after EXIT. Client: `ClientPlayer.PickCharacter` → `MemberP
 field), else its value; e = low byte of v.
 - s = 0: "does anyone have effect e": walk the party list until a member has an effect with id e (effect list at
   record +0x7F, id byte 0, next at +5; START.EXE 0x2D39). a1 = a2 = a3 = 0, a4 = 1 or 0.
-- s = $6BA7 (record byte 0x79, find/remove traps) or $6C1B (record 0x11C, movement): over the whole party list, a1 = minimum (start
-  255), a2 = maximum (start 0), a3 = sum div count (byte), a4 = 0.
-- Any other s: nothing is written. Writes go through the VM writer in the order a1, a2, a3, a4 (a later one wins
-  when the addresses repeat). v1.3 uses exactly these three selectors (4 uses).
+- s = $6BA7 (record byte 0x79, find/remove traps) or $6C1B (record 0x11C, movement): over the whole party list, a1 =
+  minimum (start 255), a2 = maximum (start 0), a3 = sum div count (byte), a4 = 0.
+- Any other s: nothing is written. Writes go through the VM writer (0x211D: 0x814A on the four destinations, the
+  fourth sign-extended) in the order a1, a2, a3, a4 (a later one wins
+  when the addresses repeat; run under emulation, `EclLoopProgramTests`; DOSBox `party_opcodes`). v1.3 uses exactly
+  these three selectors (4 uses).
 
 **ADDNPC v1, v2** (0x38C4). Monster m = low byte of v1. If $6E3E ≤ 7 (0x1F248): a new record is loaded as LOADMON
 does (0x1EEAA: `MON<d>CHA/ITM/SPC` block m, icon size, **five 1d6** icon colours), then record 0xAB = Random(256)
 (START.EXE 0xC140), and the portrait: the classes with a level byte 0x96 + k > 0 (k = 0..6, signed) are listed
-(none: class 2), **1d(count)** picks one; record 0xBC = DS table (0x8D7 for class 0, 0x8EB for 5, 0x8F5 for 6,
-0x8E1 otherwise) [5·g + **1d5**] (portrait body), g = record 0x9E (gender, signed); record 0xBB (portrait head) = DS:0x8C7 [8·g + **1d8**] (DS tables in START.EXE's data segment, indexed 1-based: heads DS:08C8–08D7, bodies base + 1 … base + 10; read
-from the player's program by `PorProgram.NpcPortraitBases` through the code that indexes them, s15). The record is
-appended at the end of the party list and **becomes current** (0x1F42C: icon slot 0xBF = lowest of 0..7 not used by
-a list member, $6E3E + 1, then the level stats 0x2AA87, spells-effects.md "Level stats", called at 0x1F55A; Core: `EclVm` through `Effects.LevelStats`, checked on every v1.3 ADDNPC record against the routine under emulation, `LevelStatsProgramTests`), then 0x1E468 (read whole s60: the
-combat icon build, CHEAD and CBODY into the record's slot 0xBF through the scratch slot 11, with 1: recoloured;
-no random draws in it; combat-menu.md "Icons"). Then, whether or not a record was added: current record 0x84
-(morale) = (low byte of v2 / 2) OR 0x80, record 0x10E (hostile) = 1 if m = 24 else 0, and START.EXE 0x1758 and 0x1307
-(`[?]` not read; 0x1307 is called after most changes to a character, presumably a display refresh). With a full party the morale lands on whoever is current.
+(none: class 2), **1d(count)** picks one; record 0xBC = DS table (0x8D7 for class 0, 0x8EB for 5, 0x8F5 for 6, 0x8E1
+otherwise) [5·g + **1d5**] (portrait body), g = record 0x9E (gender, signed); record 0xBB (portrait head) = DS:0x8C7
+[8·g + **1d8**] (DS tables in START.EXE's data segment, indexed 1-based: heads DS:08C8–08D7, bodies base + 1 … base +
+10; read from the player's program by `PorProgram.NpcPortraitBases` through the code that indexes them). The record is
+appended at the end of the party list and **becomes current** (0x1F42C: icon slot 0xBF = lowest of 0..7 not used by a
+list member, $6E3E + 1, then the level stats 0x2AA87, spells-effects.md "Level stats", called at 0x1F55A; Core:
+`EclVm` through `Effects.LevelStats`, checked on every v1.3 ADDNPC record against the routine under emulation,
+`LevelStatsProgramTests`), then 0x1E468 (read whole: the combat icon build, CHEAD and CBODY into the record's slot
+0xBF through the scratch slot 11, with 1: recoloured; no random draws in it; combat-menu.md "Icons"). Then, whether or
+not a record was added: current record 0x84 (morale) = (low byte of v2 / 2) OR 0x80, record 0x10E (hostile) = 1 if m =
+24 else 0, and START.EXE 0x1758 (`[?]` not read) and START.EXE 0x1307 (the party list draw, called after most
+changes to a character; see WHO). With a full party the morale lands on whoever is current.
 
 **SPELL v, a1, a2** (0x3949). Lee: "no-op in practice"; the program shows why. Both destinations are taken as the
 **low byte only** of their raw fields (`mov [bp−9], al`), so the writes go to $00xx, which is outside every VM
@@ -585,10 +606,10 @@ the member loop. Then VM write ($00 | low(a1)) = i, VM write ($00 | low(a2)) = m
 door) writes to $007D / $007E, so $6E7D keeps its value (0 from the script init unless set) and the script's
 "no one has knock" test (`COMPARE [$6E7D], #255`) never fires: the door then opens through `LOADCHAR [$6E7E]` and
 `SAVETABLE #0, [$6B20], [$6E7D]`.
-- DOSBox (`party_opcodes`, s11): `SPELL #40, [$6EB8], [$6EB9]` after a SAVE wrote 1 to $00B8 and 0 to $00B9 (DS:84CE /
+- DOSBox (`party_opcodes`): `SPELL #40, [$6EB8], [$6EB9]` after a SAVE wrote 1 to $00B8 and 0 to $00B9 (DS:84CE /
   84D0) and left $6EB8/$6EB9 alone: the residue was non-zero there and the search did not run. The VM's policy
   default follows that (`EclVmPolicy.SpellFoundResidue`).
-- Settled (s18): the byte is the absolute stack cell SS:3EDA (handler BP 3EE2 − 8, the same for every handler),
+- The byte is the absolute stack cell SS:3EDA (handler BP 3EE2 − 8, the same for every handler),
   which the previous instructions' handlers, their callees and any interrupt taken at the run loop's depth may
   write. The residue probe (`dosbox-trace-method.md`) read it in ECL3 block 14's own code ($9E6E–$9ED2: SAVE,
   PRINTCLR, the four-choice lock HMENU, ONGOTO, SPELL, copied into a Slums test save) as **0xCA** on two boots,
@@ -618,21 +639,23 @@ door) writes to $007D / $007E, so $6E7D keeps its value (0 from the script init 
   HP 11 → 10) with exactly two draws (1d1, then the target 1d6 that the current-character form ignores).
 - Afterwards DS:49FF = 1 unless some list member has in play ≠ 0 (that ends the run and the area loop): then the
   party-killed end screen and a 3-second pause. The current character is restored.
-- **The lines and the end, P + D (s22).** The line routine 0x959F (unit 0x74D3) builds two spaces, the name and the
+- **The lines and the end, P + D.** The line routine 0x959F (unit 0x74D3) builds two spaces, the name and the
   death text, or the hit text, the damage and the points text. Before printing: when the cursor row is above 22 it
   goes to row 17, the box is cleared by the print and a white press-enter line (row 24, colour 15) waits first; then
   the column is set to 38, so each line starts on a new row (the wrap skips the two spaces: the name at column 1),
-  and the line goes through the text routine in the script box (1, 17)–(38, 22) in **colour 15** (white). So the
-  first line of a step lands on row 18, and a sixth line needs a new page: the text routine's own page prompt
-  (colour 13) waits, then the box is blanked and the line printed on row 17. After the line the damage is applied,
-  cells (17, 1)–(38, 15) are blanked (0709:0DD3) and the party list drawn again (00BA:0767): the HP and name colours
-  change line by line, and the **position line on row 15 is gone** until the next redraw point (the step after the
-  vector, a command). **Every DAMAGE** then ends (0x37C0) with DS:5D92 restored and the white press-enter line (colour
-  15, row 24) and a key, wipe or not; with the party killed the window, the message and the 3-second pause come first
-  (start-menu.md §8). DOSBox-X: test saves whose step runs `DAMAGE 0xE0, 1, 1, 0, 0` (1 point to all six: lines of
-  two, one and two rows fill rows 18–22, the page prompt, the other three from row 17, the white line) and `DAMAGE 0xE0, 1, 1, 200, 0` (six death lines, the
-  wipe). Client: `ClientPlayer.DamageReport` / `DamageEnd` (host call `DamageEnd` after the opcode), pixel-equal on
-  every screen of both runs.
+  and the line goes through the text routine in the script box (1, 17)–(38, 22) in **colour 15** (white). So the first
+  line of a step lands on row 18, and a sixth line needs a new page: the text routine's own page prompt (colour 13)
+  waits, then the box is blanked and the line printed on row 17. After the line (0x96B0) the damage is applied
+  (START 0x2DC8, 0x96BF), cells (17, 1)–(38, 15) are blanked (0709:0DD3, 0x96D0) and the party list drawn again
+  (00BA:0767, 0x96DD), so the list shows each hit as soon as its line is printed (`ClientPlayer.DamageApplied`, test
+  `DamageScreenTests.The_party_list_is_drawn_after_the_hit_not_before`): the HP and name colours change line by line,
+  and the **position line on row 15 is gone** until the next redraw point (the step after the vector, a command).
+  **Every DAMAGE** then ends (0x37C0) with DS:5D92 restored and the white press-enter line (colour 15, row 24) and a
+  key, wipe or not; with the party killed the window, the message and the 3-second pause come first (start-menu.md
+  §8). DOSBox-X: test saves whose step runs `DAMAGE 0xE0, 1, 1, 0, 0` (1 point to all six: lines of two, one and two
+  rows fill rows 18–22, the page prompt, the other three from row 17, the white line) and `DAMAGE 0xE0, 1, 1, 200, 0`
+  (six death lines, the wipe). Client: `ClientPlayer.DamageReport` / `DamageEnd` (host call `DamageEnd` after the
+  opcode), pixel-equal on every screen of both runs.
 - `[?]` The effect handlers of the two trigger classes (not read; they live with the combat code).
 
 **ROB v1, v2, v3** (0x2AF7). v1 = 0: the current character; else every list member. Money: each of the seven
@@ -660,9 +683,9 @@ roll per item (RandSeed).
   PRINTRET clears it (0x3848), but both PRINTRET branches do the same (column 1, line + 1), so it changes nothing.
   DS:84E2: cleared by EXIT (0xDDC) and the script init (0x7696). **EXIT with DS:84E2 set** (0xD4D–0xDA7, display
   only): START 0x41F8 (a window: the inside blanked, 0x4047, and a frame, 0x3F10, no title) for (1, 1)–(15, 15), and
-  when $49E6 ≠ 0 (DS:49D2 + 0x1CC; the 3D view) again for (3, 3)–(13, 13); no key wait (s29; earlier notes said a
-  prompt). So the runes are gone when the run ends.
-  **Uses in v1.3** (12, `ecl.py dis`; P, s29): every one sits between LOADFILES #255,#16,#255 and #255,#2,#255, which
+  when $49E6 ≠ 0 (DS:49D2 + 0x1CC; the 3D view) again for (3, 3)–(13, 13); no key wait. So the runes are gone
+  when the run ends.
+  **Uses in v1.3** (12, `ecl.py dis`; P): every one sits between LOADFILES #255,#16,#255 and #255,#2,#255, which
   load nothing (o1 = 255; o2 unused; o3 = 255). ECL4 block 21 $9BD7: CLEARBOX, then three lines (glyph data $AF1E,
   $AF25, $AF34) with PRINTRET between, after a PRINTCLR text: the cursor is below 13, so the lines go to (2, 5), then
   (1, 7) and (1, 9) in the cleared picture window. ECL5 blocks 3 and 4, ECL7 block 23 (no CLEARBOX): a PRINTCLR of
@@ -672,7 +695,7 @@ roll per item (RandSeed).
   `ClientPlayer.Text`, which a later clear removes; picture-window rows into `ViewGlyphs`, drawn over CLEARBOX's blank
   of cells (1, 1)–(15, 15)); test `RuneTextTests` runs both uses from the game's scripts and checks the pixels against
   8X8D1 block 201.
-  **Outside the box and the window (P, s30; no v1.3 use, the 12 lines all land in rows 17–22 or cells 1–15 of the
+  **Outside the box and the window (P; no v1.3 use, the 12 lines all land in rows 17–22 or cells 1–15 of the
   window):** the glyph routine draws any cell up to column 39 and row 24, so a line can run over the frame. Reachable:
   rows 23 and 24 (a PROTECT at row 22 moves the cursor to 23, the next to 24, the one after to 25, not drawn) and, in
   the cleared window, a line longer than 14 glyphs from (2, 5) runs over the frame column 16 into the party list's side
@@ -686,7 +709,7 @@ roll per item (RandSeed).
   command line comes (`BottomRowDrawn`), the window's frame cells by EXIT (`TextHome`); tests in `RuneTextTests`.
   `[?]` When the program draws the other frame cells and the party list again (a full redraw, START 0x3379, or the
   party list 00BA:0767) is not followed: the Client keeps those glyphs until the next area command.
-  **Amiga v1.0** (P, s38; Amiga `program`, hunks numbered from 0 in file order; no emulator run): the runes come from
+  **Amiga v1.0** (P; Amiga `program`, hunks numbered from 0 in file order; no emulator run): the runes come from
   a disk font of their own, `protect.font` (disk A, `fonts/protect.font` and `fonts/protect/8`), not from the text
   font (`poolrad.font`, used for everything else). Start-up opens both with OpenDiskFont (hunk 1 +0x1C4 / +0x1D4 from
   the TextAttrs at hunk 2 +0x4E and +0x64, kept at hunk 32 +0x20 and +0x6A). The ECL dispatch (hunk 16 +0x4D12, opcode
@@ -711,27 +734,27 @@ roll per item (RandSeed).
   still ends on 0 or 255 (DOS is the rules reference); the text around it is the Amiga text font under Amiga only
   (docs/re/por-art-formats.md §4 "Text font"). Tests: `PorAmigaArtTests` (the reading, the font against DOS block 201),
   `AmigaRuneTests`. `[?]` Not seen in an Amiga emulator.
-  **Amiga CLEARBOX and EXIT's redraw** (P, s39): CLEARBOX (0x3D: hunk 16 +0x4FC4 → +0x47AE) adds 1 to hunk 32 +0xB4 (the PC step `[?]`), blanks
-  (1, 1)–(15, 15) through the box blank (hunk 25 +0x197A, the copy of START 0x4047: SetAPen(0), SetDrMd(JAM1),
-  RectFill of pixels (8, 8)–(127, 127)) and sets 84DE, as on DOS. EXIT (hunk 16 +0x1AD8) with 84E2 (hunk 32 +0x2F79)
-  set draws the window (1, 1)–(15, 15), and with the 3D view's flag (hunk 32 +0x98 → +0x1CC) (3, 3)–(13, 13), through
-  the window routine (hunk 25 +0x19F4: colour 15, style 0, an empty title), which blanks (x0, y0)–(x1 + 1, y1 + 1) the
-  same way and then blits its frame over the blank's extra row and column (por-art-formats.md §4 "Window frame").
-  Pen 0 is black in start-up's colours and in palette tables 2–4, which the explore screen sets (table 0, whose entry
-  0 is not black, is the combat screen's, hunk 13 +0x5F0E, and the character screens'; the 3D view's redraw loads
-  table 3 again, hunk 7 +0x3890): the fill is the Client's colour 0 under every setting, no change. The frame is the
-  Amiga's own art, drawn under Amiga (por-art-formats.md §4 "Window frame").
-  **D** (s30, DOSBox-X frame by frame, save A on disk 2 with this tool's own script: PRINTCLR, CLEARBOX,
-  the three glyph lines of ECL4 block 21 copied into the script area with PRINTRET between, PRINTCLR, a one-word
-  HMENU): CLEARBOX blanks cells (1, 1)–(15, 15) (the view's box too), the runes land at (2, 5), (1, 7), (1, 9), the
-  text box below unchanged: the Client's frame at the menu equal but for its own help hint; after the answer EXIT
-  draws the blank window with its frame and the (3, 3)–(13, 13) box, then the 3D view, then the command line (~0.2 s of
-  drawing, no Delay; the Client goes to the last frame, equal). **Other rows** (s30): row 16 is out of reach (with
-  DS:84DE set a line above 13 is sent to (2, 5); without it the cursor starts at 17). PRINTCLR, six PRINTRETs and
-  PROTECT put a line on **row 23**, over the text box's bottom frame (glyph cells drawn whole), and it **stays after
-  EXIT** (DOSBox-X); the next PROTECT went to row 24 from the column the first ended on and was gone under the
-  HMENU before any frame showed it. Both agree with the program reading above: the Client keeps row 23 in `ClientPlayer.ScreenGlyphs` past EXIT
-  and removes a row-24 line with the next menu.
+  **Amiga CLEARBOX and EXIT's redraw** (P): CLEARBOX (0x3D: hunk 16 +0x4FC4 → +0x47AE) adds 1 to the VM's PC (hunk
+  32 +0xB4, the opcode's step, as DELAY in the opcode table), blanks (1, 1)–(15, 15) through the box blank (hunk
+  25 +0x197A, the copy of START 0x4047: SetAPen(0), SetDrMd(JAM1), RectFill of pixels (8, 8)–(127, 127)) and sets
+  84DE, as on DOS. EXIT (hunk 16 +0x1AD8) with 84E2 (hunk 32 +0x2F79) set draws the window (1, 1)–(15, 15), and with
+  the 3D view's flag (hunk 32 +0x98 → +0x1CC) (3, 3)–(13, 13), through the window routine (hunk 25 +0x19F4: colour
+  15, style 0, an empty title), which blanks (x0, y0)–(x1 + 1, y1 + 1) the same way and then blits its frame over the
+  blank's extra row and column (por-art-formats.md §4 "Window frame"). Pen 0 is black in start-up's colours and in
+  palette tables 2–4, which the explore screen sets (table 0, whose entry 0 is not black, is the combat screen's, hunk
+  13 +0x5F0E, and the character screens'; the 3D view's redraw loads table 3 again, hunk 7 +0x3890): the fill is the
+  Client's colour 0 under every setting, no change. The frame is the Amiga's own art, drawn under Amiga
+  (por-art-formats.md §4 "Window frame").
+  **D** (DOSBox-X frame by frame, a test script: PRINTCLR, CLEARBOX, the three glyph lines of ECL4 block 21 with
+  PRINTRET between, PRINTCLR, a one-word HMENU): CLEARBOX blanks cells (1, 1)–(15, 15) (the view's box too), the runes
+  land at (2, 5), (1, 7), (1, 9), the text box below unchanged: the Client's frame at the menu equal but for its own
+  help hint; after the answer EXIT draws the blank window with its frame and the (3, 3)–(13, 13) box, then the 3D
+  view, then the command line (~0.2 s of drawing, no Delay; the Client goes to the last frame, equal). **Other rows**:
+  row 16 is out of reach (with DS:84DE set a line above 13 is sent to (2, 5); without it the cursor starts at 17).
+  PRINTCLR, six PRINTRETs and PROTECT put a line on **row 23**, over the text box's bottom frame (glyph cells drawn
+  whole), and it **stays after EXIT** (DOSBox-X); the next PROTECT went to row 24 from the column the first ended on
+  and was gone under the HMENU before any frame showed it. Both agree with the program reading above: the Client keeps
+  row 23 in `ClientPlayer.ScreenGlyphs` past EXIT and removes a row-24 line with the next menu.
 
 **CALL $C018** (0x3AFA): only when DS:49FA = 1, the wall type ahead DS:6AB0 ($C04E) is read again (0x2ED72 at
 x, y, facing). DS:49FA (view mode = the save's location type) is 1 at a new game (0xE9C3) and is set by 0x3EFA
@@ -746,8 +769,9 @@ value from before the switch (0x3F28).
   clamped, i.e. unchanged). So an **impassable face on the map edge leaves $6DD5 = 0**: the scripts' edge exits do
   not fire, and the step is refused as any impassable step.
 - **Step** (0x17438, called between vector 0 / the $49F0 write and vector 1): only when DS:49FA = 1 and $6DC9 < 255
-  (else $6DC9 = 0, no step). Barrier 1: move (0x16E06). 2 / 3: the door menu runs **inside the step**; on success
-  the party moves through in the same step, on failure or Exit it stays. Then the area loop runs **vector 1**
+  (2–4 take the overland step; with DS:49FA 1–4 a $6DC9 ≥ 255 is set back to 0 and nothing moves, other modes leave
+  it: `geo-format.md` "Step routine"). Barrier 1: move (0x16E06). 2 / 3: the door menu runs **inside the step**; on
+  success the party moves through in the same step, on failure or Exit it stays. Then the area loop runs **vector 1**
   either way. So a step into a door face runs vector 0, the door menu, and vector 1 (on the new square after an
   opening, else on the same square). DOSBox: `door_bash` (vector 0, bash, step, vector 1, RandSeed exact) and
   `door_pick_fail` (failed pick, then vector 1 on the same square) replay this order.
@@ -760,18 +784,24 @@ value from before the switch (0x3F28).
     by NEWECL (0x19AA) and the area entry (0x4053). So leaving the wilderness redraws only when vector 4 loaded files,
     and entering it (1 → 2..4) never does. 0x2DCF4 itself re-reads the event byte only when DS:49FA = 1 or $49E6 ≠ 0.
     Before vector 4, when DS:49F9 > 1 and DS:49FA = 1, a message is printed (0x3F9E–0x3FCD). Modelled in
-    `EclVm.FollowScriptChanges` (s15).
+    `EclVm.FollowScriptChanges`.
   - **DS:49FF in a switch** (party destroyed): 0x3EFA never tests it, so a vector 4 that destroyed the party is
     followed by the view mode, the redraw and vectors 0 and 1 (which run nothing: 0x3EB7 tests DS:49FF first) and the
     current member restored. With DS:49FF already set when the command routine returns (a loaded game's vector 4
     destroyed the party), 0x403E runs no camp, Look, vector or step, only a pending switch (0x41A1), then ends; after a
     camp whose vector 2 or 3 destroyed the party it goes back to 0x40FF with the same key and follows a switch those
     vectors left the same way. After the entry's vector 4, 0x40CD writes $49F2 = DS:84DC (a NEWECL there leaves the
-    new block, not the old one NEWECL wrote). Run under emulation s64 (`por_arealoop_oracle.py`, `AreaLoopProgramTests`).
+    new block, not the old one NEWECL wrote). Run under emulation (`por_arealoop_oracle.py`, `AreaLoopProgramTests`).
+    The command routine's Look writes DS:49ED := $49E5 before returning (0x17168); nothing reads it before the loop's
+    own run of vector 1, so Core has no counterpart.
   - **NEWECL in a vector 4** after a switch: the newest script's vectors 0 and 1 run, not its vector 4.
   - **NEWECL in a vector 4 on area entry / Load** (0x403E): nothing runs at once (0x40A8 runs vector 4 and goes on
     to the command loop). DS:442F stays set, so after the next key's vector 0 (or vector 1 in search mode) 0x3EFA
-    runs the newest script's vectors 4, 0, 1.
+    runs the newest script's vectors 4, 0, 1. The NEWECL flag is tested only after a command's vector (the 'E' loop
+    at 0x40FF, or the switch at the loop's end 0x41A1 → 0x3EFA). Engine: `PorGame.Enter` (the `--area` jump, which
+    sets DS:49F3 as 0x405D does: 3 for an overland script 25–27, which the overland command routine START 0x3701 also
+    sets on its first pass) and `PorGame.RunNewGameEntry` (0x403E with DS:49F8 = 0) leave the switch pending;
+    `AreaLoop.Execute` follows it after the first command's vector 0, as on a Load (`EntrySwitchTests`).
   - v1.3 has one such vector 4: ECL5 block 7 (Valjevo inner tower) $9A3E → $A82D, `NEWECL #0` to civilised Phlan,
     taken only when $4AE0 = 1. $4AE0 = 1 is set at $A824 right before PROGRAM 8 (end game) after Tyranthraxus, and
     cleared at $A8FD before that NEWECL; so it fires only for a save made in between (the end game's own flow
@@ -781,8 +811,8 @@ value from before the switch (0x3F28).
 
 "Ops" = operands the handler loads (program); "Skip" = operands the IF-skip consumes (program); a `+n` means the
 variadic tail. Operand names: `v` value (any type, dereferenced), `a` address (raw field), `s` text, `t` jump target.
-"Uses" = decoded instructions in the 29 v1.3 blocks (hard and speculative paths). "Effect from": **P** = checked in the program, **L** = Lee 12.3.3
-only. `[?]` = unknown or unconfirmed.
+"Uses" = decoded instructions in the 29 v1.3 blocks (hard and speculative paths). "Effect from": **P** = checked in
+the program, **L** = Lee 12.3.3 only. `[?]` = unknown or unconfirmed.
 
 | Op | Ours | Lee | Ops | Skip | Operands | Effect (short) | From | Uses |
 |---|---|---|---|---|---|---|---|---|
@@ -844,13 +874,15 @@ only. `[?]` = unknown or unconfirmed.
 | 37 | LOADPIECES | LOAD PIECES | 3 | 3 | v v v | Load wall sets for slots 1–3 (same handler as 21; see below) | P | 35 |
 | 38 | PROGRAM | PROGRAM | 1 | 1 | v | 0 training hall (0x19AE0), 8 end game (0x20941), 9 camp (then EXIT: the run ends, 0x3BBC); else nothing (training.md) | P | 4 |
 | 39 | WHO | WHO | 1 | 1 | s | Prompt, player picks a character (becomes current; survives EXIT) | P | 11 |
-| 3A | DELAY | DELAY | 0 | 0 | – | Pause for game speed (DS:49E2, 0–9) × 225 ms (Crt-style Delay, START.EXE 0x7E4E/0xA69C); speed 0 = none. Amiga (hunk 16 +0x43DA, read s47 / s60): the VM's PC (hunk 32 +0xB4, the opcode's step, as every no-operand handler) + 1, then hunk 25 +0xD7A, Delay(speed · 5 ticks), 100 ms per step; built s60 under the Amiga pages (`ClientPlayer.Delay`) | P | 188 |
+| 3A | DELAY | DELAY | 0 | 0 | – | Pause for game speed (DS:49E2, 0–9) × 225 ms (Crt-style Delay, START.EXE 0x7E4E/0xA69C); speed 0 = none. Amiga (hunk 16 +0x43DA, read): the VM's PC (hunk 32 +0xB4, the opcode's step, as every no-operand handler) + 1, then hunk 25 +0xD7A, Delay(speed · 5 ticks), 100 ms per step (Client `ClientPlayer.Delay` under the Amiga pages) | P | 188 |
 | 3B | SPELL | SPELL | 3 | 3 | v a a | Search the first member's spell bytes for v (skipped when the residue byte is non-zero, as in DOSBox: 0xCA at the v1.3 site); results written to $00xx (low address bytes only): no effect in v1.3 | P, D | 1 |
 | 3C | PROTECT | PROTECTION | 1 | 1 | a | Draw the glyph line at a (bytes + 1 until 0/255), used for rune texts | P | 12 |
 | 3D | CLEARBOX | CLEAR BOX | 0 | 0 | – | Clear the picture window (1,1)–(15,15); the next PROTECT starts inside it | P | 27 |
 
-Handlers shared in the dispatcher: 04–07, 11/12, 16–1B, 21/37, 25/26, 2F/30. The dispatcher at GAME.OVR 0x3C71
-leads to every handler.
+Handlers shared in the dispatcher: 04–07, 11/12, 16–1B, 21/37, 25/26, 2F/30. The dispatcher at GAME.OVR 0x3C73
+leads to every handler: 61 opcodes handled by 49 handlers, shared handlers sharing the operand shape, and no opcode
+leaving the PC unchanged (the compare chain on DS:6F7F, run under emulation for every opcode 0..255,
+`EclLoopProgramTests`, as `EclOpcodes.Por13`).
 
 ## VM memory map
 
@@ -865,11 +897,12 @@ The VM address space is 16-bit. The region classifier (GAME.OVR 0x7BCE), reader 
 | anything else | – | special | Listed below ("Special addresses"); other reads return stack residue, other writes are ignored |
 
 - Writes to $49FD/$49FE (sky/ceiling colour) store the cell and set the redraw flag DS:84E8 (writer 0x8182).
-- $6BF2 (written by ECL2 block 15 vector 4) is a plain cell: neither the read list nor the write side effects
-  below have a case for it, and no code in GAME.OVR or START.EXE reads that cell directly. The write has no effect beyond the cell.
+- $6BF2 (written by ECL2 block 15 vector 4) is a plain cell: neither the read list nor the write side effects below
+  have a case for it, and no code in GAME.OVR or START.EXE reads that cell directly. The write has no effect beyond
+  the cell.
 
-**Special addresses** (outside the four areas; reader 0x82DF from 0x837A, writer 0x814A from 0x81E7; program read
-2026-11-17). Several are written by the scripts but ignored by the DOS program.
+**Special addresses** (outside the four areas; reader 0x82DF from 0x837A, writer 0x814A from 0x81E7; program
+read). Several are written by the scripts but ignored by the DOS program.
 
 | Address | Read | Write |
 |---|---|---|
@@ -906,14 +939,14 @@ The VM address space is 16-bit. The region classifier (GAME.OVR 0x7BCE), reader 
   to $C059 right before NEWECL, whose script init resets DS:6F68. So the residue only ends up in $4A16 (saved with
   the game); it has no visible effect. That SAVE's residue comes from LOADFILES/LOADPIECES' deeper calls `[?]`.
 
-**$6B00-area redirection** (program read 2026-11-17). "Record" = the current character's record (far pointer
+**$6B00-area redirection** (program read). "Record" = the current character's record (far pointer
 DS:5D92; offsets as in `character-format.md`). A **read** tries the list in routine 0x7C8F first and falls back to the
 cell. A **write** always stores the 16-bit cell, then applies the side effects in routine 0x7F47. So an address with
 a read case returns the record value, not what was written, unless it also has a write case.
 
 | Address | Read (0x7C8F) | Write side effect (0x7F47) |
 |---|---|---|
-| $6B00 | cell | value 0 sets DS:84D3 `[?]` |
+| $6B00 | cell | value 0 sets DS:84D3 (LOADCHAR's dismiss gate; other readers `[?]`) |
 | $6B18 | record 0x14, byte | – |
 | $6B20–$6B70 | cell | low byte to record 0x18 + (A − $6B20) (0x18..0x68) |
 | $6B9B | record 0x6E, byte | – |
@@ -924,7 +957,7 @@ a read case returns the record value, not what was written, unless it also has a
 | $6BD8 | record 0xA0, signed byte | – |
 | $6BF7 | record 0xB8, word | word to record 0xB8 |
 | $6BF9 | record 0xBA, byte | low byte to record 0xBA |
-| $6C00 | 1 if record 0x10D ≠ 0, else 0x80 | value ≥ 0x80: record 0x10D = 0, and 0x87 also sets record 0x10C = 7; value 0 sets DS:84D2 `[?]` |
+| $6C00 | 1 if record 0x10D ≠ 0, else 0x80 | value ≥ 0x80: record 0x10D = 0, and 0x87 also sets record 0x10C = 7; value 0 sets DS:84D2 (LOADCHAR's dismiss gate; other readers `[?]`) |
 | $6C0C | 0x80 if record 0x10E = 0 and 0x10F ≠ 0; 0x81 if 0x10E = 1; else 0 | 0: 0x10E = 0x10F = 0; 0x80: 0x10E = 0, 0x10F = 1; 0x81: both 1 |
 | $6C0D | undefined (case present, value never set) | – |
 | $6C1B | record 0x11C, byte | – |
@@ -975,12 +1008,12 @@ Area names as in `geo-format.md` (Lee's chapter 6).
 - Map ids 255 and 127, and the small ids 4/5/6 loaded by the three wilderness scripts, are not GEO blocks of those
   disks. LOADFILES loads a GEO block only while $49E6 ≠ 0; outdoors ($49E6 = 0) it loads a fixed `BACPAC.DAX`
   picture instead (see "Other handlers").
-- Maps 24 and 31 (settled 2026-11-17, script read of ECL1 block 24 plus the program): **24 = Temple of Bane,
+- Maps 24 and 31 (script read of ECL1 block 24 plus the program): **24 = Temple of Bane,
   31 = Wealthy Area**, as `geo-format.md` has it; Lee's script list labels map 31 "Temple of Bane", which is the
   slip. Evidence: (1) the program writes $49C5 directly only in LOADFILES (GAME.OVR 0x1A1E) and the GEO loader
-  (0x2FAF2), not in NEWECL (search for direct stores; the only script writes, in blocks 14 and 24, save and restore
-  it around a call), so on entry from block 26 or 14 the init vector ($B6A3) sees $49C5 ≠ 24 and loads map 31; it loads 24
-  only when the save was made in map 24. (2) The edge table at $99A8/$99B0 (indexed by facing, +4 in map 31): map
+  (0x2FAF2), not in NEWECL (search for direct stores; the only script writes, in blocks 14 and 24, save and restore it
+  around a call), so on entry from block 26 or 14 the init vector ($B6A3) sees $49C5 ≠ 24 and loads map 31; it loads
+  24 only when the save was made in map 24. (2) The edge table at $99A8/$99B0 (indexed by facing, +4 in map 31): map
   24 leads only east, to map 31; map 31 leads north to Kovel Mansion (block 14), east to the central wilderness
   (block 26) and west to map 24. So 31 is the outer district and 24 the inner one. (3) In the search vector, map 31
   events are handled before $A3D4 and map 24 events from $A3D4 on; the temple / altar texts are almost all in the
@@ -992,7 +1025,7 @@ Area names as in `geo-format.md` (Lee's chapter 6).
 
 | Offset | What |
 |---|---|
-| 0x3C71 | Opcode dispatcher (compare chain on DS:6F7F) |
+| 0x3C73 | Opcode dispatcher (compare chain on DS:6F7F): an opcode with no case returns and the run loop executes the byte again |
 | 0x3EB7 | Run loop: PC = argument, execute until stop flag |
 | 0x403E | On load: runs vector 4 |
 | 0x3EFA | After a script switch: vector 4, then 0 and 1 |
@@ -1026,14 +1059,24 @@ Far calls `9a off seg` go through overlay stub segments in START.EXE (paragraph 
 stub header holds the unit's GAME.OVR file offset (dword at +4) and entry `off` holds the routine offset at
 `off + 2`; e.g. VM-helper stub 0x2B has file offset 0x74D3, so `2B:25` → 0x7609 and `2B:57` → 0x82DF.
 
+**Overlay units** (stub segment: GAME.OVR first–last byte; the fight's units 0x35, 0x38, 0x68 and 0xB0 are in
+`combat-format.md` "Program units of the fight", end exclusive): 0x1F opcode handlers, run loop, script switch, area
+loop 0x0D46–0x4252; 0x22 temple 0x4577–0x54AD; 0x25 after combat 0x557E–0x6BF3; 0x28 shop 0x6CD4–0x7470; 0x3E game
+start-up 0xE5D3–0xEBEC; 0x41 effect handlers 0xEC5B–0x12508; 0x72 explore (doors, steps, commands) 0x166CB–0x17776;
+0x75 camp 0x17831–0x1980E; 0x78 party menu 0x1997F–0x1DDD7; 0x7C roster, save files, monster loader 0x1DFE6–0x203CA;
+0x82 end game 0x2069D–0x20F97; 0x85 items 0x2103A–0x23B4B; 0x8C clock, rest 0x23DCC–0x24C30; 0x8F money, treasure,
+loot 0x24C89–0x26EE3; 0x96 spells 0x27018–0x2A7CC. Empty routines: 0x424E, 0xAA81, 0xC4E2, 0xE55E, 0xEBE8, 0x12504,
+0x16468, 0x24C2C, 0x2A7C8, 0x2AEE5, 0x2C81C, 0x3072B, 0x31A35; handlers 16 (0xF2A2), 54 (0xFFB0), 55 (0xFFB7) and the
+shared one 0x11DF6 (`spells-effects.md` "Every handler under emulation").
+
 Data segment variables (DS = START.EXE load segment + 0xC7C): PC 49ED, vectors 49E3–49EB, script pointer 49DE,
 opcode 6F7F / previous 6F7E, compare flags 6F78–6F7D, GOSUB stack head 6F70, operand arrays (operand k from 1:
 type 7005+k, high byte 7045+k, low byte 7085+k; so "operand 0" reads 7005, 7045 = type of operand 64, 7085 = high
 byte of operand 64), string slots 6FC8 + 256·k, special-address bytes ($C059 6F68, $C05F 6F69, $00FB 6F6A, $00FC
 6F6C, $00B1 6F6E, $03DE 84CC, $00B8 84CE, $00B9 84D0), redraw flags 84E0/84E3/84E5/84E6/84E8, stop flag 442E,
 script-changed flag 442F, party-defeated flag 49FF, loading-a-save flag 49F8, disk number 5376
-(previous 5377), game speed 49E2, RandSeed 4428/442A, current character pointer 5D92, party list head 5D96. The installed DOSBox-X has no debugger; `tools/scripts/dosbox_state.py` reads these from save
-states.
+(previous 5377), game speed 49E2, RandSeed 4428/442A, current character pointer 5D92, party list head 5D96. The
+installed DOSBox-X has no debugger; `tools/scripts/dosbox_state.py` reads these from save states.
 
 ## Verification (2026-11-17)
 
@@ -1045,9 +1088,8 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
    (blocks minus prefix): 164,522 (93.4 %) on hard paths (including the 20-byte vector tables), 8,311 (4.7 %) only on
    speculative paths (fall-through after ON GOTO, IF-skip past a mis-skipped instruction), 3,374 (1.9 %) not reached.
    The instruction after a GOSUB or ON GOSUB is a hard edge: the game resumes there when the routine returns, and
-   ON GOSUB also falls through when the selector is out of range (s10; before, ON GOSUB's next instruction was
-   counted as speculative: 158,974 hard, 13,859 speculative, same 16,015 instructions). `EclAnalysis.ByteCoverage`
-   gives the same three numbers (`PorScriptTests`).
+   ON GOSUB also falls through when the selector is out of range. `EclAnalysis.ByteCoverage` gives the same three
+   numbers (`PorScriptTests`).
    - **0 decode errors on hard paths, 0 on speculative paths, 0 overlapping instructions** (no jump or call target
      lands inside another instruction), 0 unknown opcodes reached, 0 type-0 jump targets.
    - The unreached bytes: 56 runs / 3,162 bytes are tables addressed by script operands; 61 runs / 202 bytes decode
@@ -1071,7 +1113,7 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
 8. **Program:** the operand count of every handler in the dispatch chain equals the table above (Ops); the IF-skip
    table equals the Ops column except for the six opcodes marked bold. Both counted directly from GAME.OVR.
 
-9. **DOSBox comparison** (2026-11-17, `goldbox-tools ecl-compare GAMEDIR`; method in
+9. **DOSBox comparison** (`goldbox-tools ecl-compare GAMEDIR`; method in
    `docs/re/dosbox-trace-method.md`): the C# VM replays every golden capture and reproduces it. The cells the VM
    does not own are listed per capture (clock, wall-set slot $4AFF). Since the encounter host (`EncounterHost`) the
    distance $6DC0/$6DC1 is compared too.
@@ -1080,9 +1122,12 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
      The encounter trace (load, camp, interrupted rest, ENCMENU, Advance, Flee) follows 95/95.
    - The state captures match cell for cell in the four VM areas, plus PC, opcode, previous opcode, flags, GOSUB
      stack (empty or not), disk, position and RandSeed: load A, step, encamp, interrupted rest, door pick, door
-     bash, load B, edge wrap, the three encounter-menu states (`encmenu_clamp`, `encmenu_advance`, and since s10 `encmenu_flee`, whose party move is script code: $C04B–$C04D from the flee path at $B225), the edge exit `edge_exit_east` (s10: CALL $C01E, NEWECL to ECL3 block 0 and its vectors), the open-items save D (CLOCK, special reads, COMPARE residue; s9), and the four one-way wall steps (patched saves E and F,
-     two walked through, two refused; s10).
-   - The open-items trace (s9) is followed 34/34 up to the first instruction of the 0x1F hang, where the VM stops
+     bash, load B, edge wrap, the three encounter-menu states (`encmenu_clamp`, `encmenu_advance` and
+     `encmenu_flee`, whose party move is script code: $C04B–$C04D from the flee path at $B225), the edge exit
+     `edge_exit_east` (CALL $C01E, NEWECL to ECL3 block 0 and its vectors), the open-items save D (CLOCK, special
+     reads, COMPARE residue), and the four one-way wall steps (patched saves E and F, two walked through, two
+     refused).
+   - The open-items trace is followed 34/34 up to the first instruction of the 0x1F hang, where the VM stops
      with `UnhandledOpcode`.
    - No script runs for the turn. The fight is captured inside COMBAT in both states, so all its changes are
      host-side.
@@ -1090,53 +1135,29 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
      - 2 before vector 3 in the rest. That fits the rest loop as read, one 1d100 per 24-tick interval against
        $6DD3 = 24: from the captured seed the two rolls are 93 (no encounter at 12:50) and 12 (interrupted at
        14:50). This also checks the generator and the dice rule on rolls made by the program, not the VM.
-     - 6 for the failed pick and 3 for the bash: read from the door routines since (one 1d100 per member for
+     - 6 for the failed pick and 3 for the bash, as the door routines read (one 1d100 per member for
        Pick, one 1d6 per member with Strength in the table for Bash, until a success; `geo-format.md` "Door menu").
 
 ## Open `[?]` (DOSBox trace items marked T)
 
-- Settled by program read 2026-11-17 (were T items): vector 2/3 roles, DS:49FF, DS:49F8, text COMPARE, CMPAND /
-  AND / OR / FINDITEM flags, LOADFILES/LOADPIECES cases, DS:5376 = $6E12, $6B00-area redirection.
-- Settled in session 9 (program read plus the open-items capture, patched save D): opcodes 0x1F / ≥ 0x3E hang;
-  the CLOCK amount (0 in v1.3); PRINT of a number; the special addresses ($00B1/$00FB/$00FC, $033D, $035F, $C059,
-  $C05F, $03DE, $00B8/$00B9, $D022, $C04B sign) and what $035F / $C059 give the v1.3 scripts; $6BF2 is a plain
-  cell; the variadic tail reloads operand and string slots from 1; menu counts take the low byte; SAVE copies text
-  for any type ≥ 0x80. Checked by the
-  DOSBox comparison ("Verification" 9): RANDOM and the RandSeed formula, SURPRISE's formula and roll order,
-  PARTYSTR, the script init on a save load.
-- Settled 2026-11-17 (program read + `encmenu_*` captures): the encounter distance, SETUPMON, APPROACH, LOADMON,
-  CLRMON, ENCMENU, COMBAT's entry, PARLEY, PICTURE, SPRITEOFF ("Encounters"). Settled in session 10
-  (`combat-format.md`): the monsters LOADMON appended are removed by the after-combat step (0x672A); the top level of
-  the fight (0x9881), the after-combat step (0x6AA5, with the class split of the experience checked against the
-  `combat_win` save), the structure of the shop (0x7212) and temple (0x5280); CALL $C01E (0x8EAE, step forward; the
-  encounter flee in ECL2 block 20 is script code, and `encmenu_flee` now replays); TREASURE's per-item call 00BA:0442
-  is the naming routine. Still open: the fight's actions and the loot/shop/temple details (`combat-format.md` "Open");
-  TREASURE's item maker 0x25C99; the item type for a second roll of 48/49 (sampled s18 and s24: 0 at all seven v1.3
-  sites, `item-format.md`); the icon slot DS:6F83 before the first
-  CLRMON; COMBAT's $6DC1 limit is not discriminated by a capture (the distance was already within the view).
+- The fight's actions and the loot / shop / temple details (`combat-format.md` "Open").
+- TREASURE's item maker 0x25C99; the item type for a second roll of 48/49 (0 at all seven v1.3 sites sampled,
+  `item-format.md`).
+- The icon slot DS:6F83 before the first CLRMON.
+- COMBAT's $6DC1 limit is not discriminated by a capture (the distance was already within the view).
+- DAMAGE's effect handlers (trigger classes 12 and 16).
 - Program-side random draws: the rest loop and the door menu follow their read rules (door model
   `GoldBox.Core.Doors`, `geo-format.md`); the comparison harness still searches the door draw counts.
-- LOADPIECES with $49E7 and $49E8 both non-zero: whether an operand of 255 empties slot 1 or 3 there (the VM applies
-  the same 255 rule) `[?]`.
 - PARTYSTR reads the level bytes as signed in the record; whether the routine treats −1 as −1 is not read (the VM
   reads them unsigned; party members never hold −1).
 - Which character is current right after a save is loaded (DS:5D92) `[?]`; the VM uses the first member.
 - The forward-step key sets $6DD5 only when the face ahead is not impassable (0x16D58, "Steps, doors and script
-  switches", `DoorMap.LeavesMap`); the comparison harness applies it from the map planes since s11. Not checked in
+  switches", `DoorMap.LeavesMap`); the comparison harness applies it from the map planes. Not checked in
   DOSBox (no capture steps into an edge wall); program read only.
-- Valjevo hedge maze (ECL5 block 5): the edge table's in-place reload (map 6's south gate) and the event-7
-  disorientation were run in DOSBox-X from patched saves (s18, `hedge_gate`, `hedge_disorient`) and replay in the
-  VM (`geo-format.md` "Mid-visit reloads"). Settled.
 - T: Which value $49E6 has at each wilderness LOADFILES 4/5/6/127/255 (scripts write it; not followed per path).
-- Meanings of DS:84D2 / DS:84D3 (set by writes of 0 to $6C00 / $6B00) and of the record bytes in the redirection
-  table that `character-format.md` names differently from Lee.
+- Readers of DS:84D2 / DS:84D3 (set by writes of 0 to $6C00 / $6B00) other than LOADCHAR's dismiss gate, and the
+  meanings of the record bytes in the redirection table that `character-format.md` names differently from Lee.
 - CLOCK when the previous handler is not GOSUB: the operand index is other stack residue `[?]` (never in v1.3).
-- Settled in session 11 (program read): LOADCHAR, CHKPARTY, DAMAGE, ADDNPC, WHO, SPELL, PROTECT, PRINTRET,
-  CLEARBOX, ROB's item rule, CALL $C018, the impassable edge face ($6DD5), the step into a door face, NEWECL in a
-  vector 4 ("Party, damage and text-box opcodes", "Steps, doors and script switches"). DOSBox capture
-  `party_opcodes` (s11) checks LOADCHAR, ROB (money rounding included), SPELL, CHKPARTY and DAMAGE. Still open:
-  DAMAGE's effect handlers (trigger classes 12 and 16), PROTECT's glyph drawing (display, not captured).
-- The text box layout of PRINT/PRINTCLR: program read in s12 (`view3d.md` "Text window").
 - Stack residue outside COMPARE: what an undefined read returns in other handlers (e.g. block 10's `SAVE [$C059]`,
   after LOADFILES/LOADPIECES) and what an unknown operand type's value fetch returns. The VM uses
   `EclVmPolicy.UndefinedValue` and logs it; no v1.3 outcome depends on it.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Handler 84's range word under emulation (s68; docs/re/s68-lane-D.md section 1, spells-effects.md "Handlers 40, 84,
+"""Handler 84's range word under emulation (s68; docs/re/spells-effects.md "Handlers 40, 84,
 88, 90, 97 under emulation").
 
 Usage: python3 -I por_gaze_residue_probe.py GAMEDIR        (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)

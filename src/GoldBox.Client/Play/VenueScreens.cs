@@ -250,7 +250,7 @@ public static class VenueScreens
                 case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
                 case "APPRAISE": Appraise(t); break;
                 // F8 (scan 0x42, B): the temple shares the shop's B / T redraw test (0x5471), so the key draws the screen
-                // again and nothing else (s64 lane U, run under emulation; the s53 rule: no Client meaning).
+                // again and nothing else (run under emulation, VenueMenuProgramTests; shop-format.md "Extended keys in the venue menus").
                 case "REDRAW": t.VenueRedrawn(); break;
                 default:
                     // 0x53E8 passes the clear flag 1 with the question, wiping the priest's message as soon as it is
@@ -481,7 +481,7 @@ public static class VenueScreens
             ? duel ? (outcome.Won ? Msg.WonDuel : Msg.LostDuel) : Msg.PartyWon
             : outcome.PartyFled ? Msg.PartyFled : Msg.FoundTreasure;
         // 0x5E94: after the fled and the lost-duel lines the program sets its share argument to 0 before the
-        // number is written (s64 lane R, run under emulation: Core's share was shown as it came).
+        // number is written (run under emulation, SummaryProgramTests; combat-format.md "After combat").
         int share = result is Msg.PartyFled or Msg.LostDuel ? 0 : outcome.ExperienceShare;
         t.ShowWindow(
         [

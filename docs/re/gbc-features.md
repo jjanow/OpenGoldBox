@@ -135,15 +135,11 @@ inventory duplication is disabled, for DQK and FRUA.
 
 ## Mapping to PLAN section 7
 
-| PLAN 7 bullet | GBC features above |
-|---|---|
-| Automap with notes, reveal, overview | 4 (plus world map) |
-| Character/party editor | 6, 9, PoR class hacks in 2 |
-| Combat information | 5 |
-| Item details, identification, sorting | 3 (no sorting in GBC; sorting is ours) |
-| Speed controls, skip animations | not in GBC (only quickfight auto-off); ours |
-| Bug fixes as options | 2 (level-up fixes), 3 (quickfight) |
-| Not yet in PLAN 7 | encamp-fix/fix drain, spell store/restore, race hack, level up anywhere, fix stats, auto-ammo, journal/passwords/PDFs, save list + backup, inventory copy, teleport, custom icons, music by situation, ECL monitor/debug |
+PLAN section 7 takes every feature above into the engine. Not in GBC, ours: inventory sorting (GBC identifies but does
+not sort), speed controls and skipped animations (GBC only turns quickfight off after a fight). Specs of what is
+built: `docs/automap.md` (4), `docs/info-panels.md` (1, 5), `docs/party-tools.md` (2, 3, 6, 9),
+`docs/character-format.md` editor (6, 9), `docs/saves-qol.md` (8), `docs/debug-tools.md` (4, 5, 10). GBC's level-up
+bug fixes (2) come with their games.
 
 ## Published layouts
 

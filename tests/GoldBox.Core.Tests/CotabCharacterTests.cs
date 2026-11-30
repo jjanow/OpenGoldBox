@@ -6,7 +6,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// Curse of the Azure Bonds characters: the 422-byte codec, the program's PoR import (matched against what CotAB v1.3
-/// wrote in DOSBox-X, tests/fixtures-private/cotab, s74 lane C) and the rules check.
+/// wrote in DOSBox-X, tests/fixtures-private/cotab) and the rules check.
 /// </summary>
 public class CotabCharacterTests
 {

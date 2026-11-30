@@ -1,4 +1,4 @@
-# Module format (draft 0, s15)
+# Module format
 
 The contract between the importer, the engine and (later) the editor. A **module** is everything the engine needs to
 play one game or one community adventure: maps, scripts, art, records, text and the rule tables. The engine never reads
@@ -10,15 +10,16 @@ Inputs:
   - `docs/re/survey-dqk.md` §9 (Dark Queen of Krynn);
   - `docs/re/survey-pod.md` §8 (Pools of Darkness);
   - `docs/re/survey-frua.md` §9 (Unlimited Adventures).
-- `docs/re/survey-sotsb.md` (Silver Blades, s18): dates each ECL change between PoR and PoD (its §8).
+- `docs/re/survey-sotsb.md` (Silver Blades): dates each ECL change between PoR and PoD (its §8).
 
 The format must hold all four without loss. "Without loss" means the importer can write the original bytes of every
 raw resource back out, so they can be compared against the source and against saves.
 
-Status: draft, implemented for PoR DOS (s15–s16): `src/GoldBox.Data/Module/` reads modules, `goldbox-import por`
-writes everything the engine and the Client read (scripts, areas, maps, records, item types, the program's tables and
-texts, the DOS art, the shipped saves as engine saves (§15, s18); with `--amiga`, the Amiga art overlay, s17; the overland, s18), and the Client plays PoR from a module with no game folder (`--module DIR`;
-`--game DIR` imports into a cache first). `[?]` marks choices still open. See "Implementation order" for what is done.
+Status: format 0.x, implemented for PoR: `src/GoldBox.Data/Module/` reads modules, `goldbox-import por` writes
+everything the engine and the Client read (scripts, areas, maps, records, item types, the program's tables and texts,
+the DOS art, the overland, the shipped saves as engine saves (§15); with `--amiga`, the Amiga art overlay), and the
+Client plays PoR from a module with no game folder (`--module DIR`; `--game DIR` imports into a cache first). Curse's
+import has its first part (§16.1). `[?]` marks choices still open. Section 17 lists what is built.
 
 ## 1. Principles
 
@@ -63,8 +64,7 @@ The PoR script's disk is still needed: $6E12 is VM state that scripts read and w
 script's and each map's disk as `meta.disk` in its JSON. The key stays bank 0, but the `ecl-por-1.3` profile checks
 `meta.disk` against the current disk: the program opens `ECL<d>`/`GEO<d>` of the current disk and fails when the block
 is not there, and the module must fail the same way (a lookup that ignored the disk would succeed where the original
-stops). A resource without `meta.disk` (a hand-made module) is found on any disk. (Changed in s15: the draft said the
-engine does not use the disk to find a script.)
+stops). A resource without `meta.disk` (a hand-made module) is found on any disk.
 
 ## 3. Layout
 
@@ -118,22 +118,21 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
 
 - `kind`: `game` (imported original), `base` (shared library, e.g. `frua-base` built from the FRUA install), `design`
   (a FRUA or community adventure), `addon`.
-- `game` (s84, importer 0.7.46): the Gold Box game whose engine the module plays by (`por`, `cotab`; the engine's game
-  profiles, `GameProfiles`, docs/multi-game.md). A module without it (written before s84) is PoR's. The manifest is
+- `game` (importer 0.7.46): the Gold Box game whose engine the module plays by (`por`, `cotab`; the engine's game
+  profiles, `GameProfiles`, docs/multi-game.md). A module without it (an older import) is PoR's. The manifest is
   outside the content hash (§15), so the field changed no save's hash. `source.release` is the release START.EXE's
   hash names (`1.3`), absent for a release the engine does not know; it never refuses an import.
 - `rules` and `vm` name profiles that ship with the engine. `vm` is absent for event-only modules (FRUA designs).
-  **No `vm` means no ECL VM** (settled s18). The VM a module runs under is the first `vm` in lookup order: the
+  **No `vm` means no ECL VM**. The VM a module runs under is the first `vm` in lookup order: the
   module's own, else its dependencies' (so an add-on with no `vm` runs under the game it extends). When no module in
   the chain names one, the module has no VM: it may hold events, art and records, but no scripts are run. Opening such
   a module as PoR content (`PorModule`) fails with `ModuleHasNoVmException`, since PoR's areas are ECL scripts. An
-  unknown name fails too (`UnknownEclProfileException`). There is no silent default: before s18 a missing `vm` ran
-  `ecl-por-1.3`.
+  unknown name fails too (`UnknownEclProfileException`). There is no silent default.
 - `dependsOn`: `[{ "id": "frua-base", "version": ">=1.2" }]`. Resolution order is the list order, after the module
   itself.
 - `source` records the files the import read, by hash. This is enough to say "re-import needed" when the importer
   changes, and it ties bug reports to a release.
-- `start`: for imported games, the new-game position. **PoR (s19, `docs/re/start-menu.md` §1):** the program's
+- `start`: for imported games, the new-game position. **PoR (`docs/re/start-menu.md` §1):** the program's
   start-up and party menu fix it (ECL3 block 0 at 15,1 facing west, VM zeroed, then that script's init and entry), so
   the engine's PoR start (`PorGame.NewGame`) does not read `start`; the importer's value stays informational. Other
   games' start-up sequences are not read yet `[?]`.
@@ -172,9 +171,9 @@ redirection list as data or a second view kind) and its own `EclHandlerSet` (sur
 The profile is C# (handlers) plus data in `src/GoldBox.Core/Ecl/Profiles/`. It is ours, written from the specs, and it
 holds no game data. The module format only names the profile.
 
-Done (s17): `EclProfile` holds the table's rows as fields, and `EclProfiles` resolves the manifest's `vm` to one.
-`ecl-por-1.3` (`EclProfiles.Por13`) was the only profile (SotSB: below). Its values are the constants the VM was written with, and a
-test checks that they match. The PoD and DQK columns above stay documentation until those VMs are built. Row by row:
+Built: `EclProfile` holds the table's rows as fields, and `EclProfiles` resolves the manifest's `vm` to one.
+`ecl-por-1.3` (`EclProfiles.Por13`): its values are the constants the VM was written with, and a test checks that they
+match. The PoD and DQK columns above stay documentation until those VMs are built. Row by row:
 
 - Load address, prefix, size cap: `ScriptBase`, `ScriptPrefix`, `ScriptAreaSize` (plus `VectorCount`, `InitVector`).
 - Memory map: `Regions` (start, end, cell width, saved). The reader and writer that use them are code in `EclMemory`.
@@ -189,7 +188,7 @@ test checks that they match. The PoD and DQK columns above stay documentation un
   code in the hosts (`EncounterHost`, the Client's player).
 - Character view: `CharacterView` (`Por6B00Redirection`). The redirection list is code in `EclMemory`.
 - Script bytes saved: `ScriptBytesSaved`.
-- Banked kinds: `BankedKinds` and `DiskCheckedKinds` (kind names from section 2). `PorModule` reads both (s18): a
+- Banked kinds: `BankedKinds` and `DiskCheckedKinds` (kind names from section 2). `PorModule` reads both: a
   monster or treasure-list lookup uses the disk as its bank only when the profile banks the kind, and a script or map
   is checked against `meta.disk` only when the profile checks the kind. A monster's item and effect lists are found
   through the keys in its document, which carry their bank. `wallset` is banked by the container's disk digit in the
@@ -204,9 +203,9 @@ callers that name none run PoR. `IGameContent.VmProfile` gives the content's pro
 module is its `vm` (section 4: its own or a dependency's; none fails with `ModuleHasNoVmException`). An unknown name
 fails when the module is opened (`UnknownEclProfileException`).
 
-Done (s24): `ecl-sotsb-1.3` (`EclProfiles.Sotsb13`), the SotSB column as data. It adds
+Built: `ecl-sotsb-1.3` (`EclProfiles.Sotsb13`), the SotSB column as data. It adds
 `EclReturnOnEmptyStack.Exits`, `EclCharacterView.Sotsb7C00Redirection` and `EclHandlerSet.Sotsb` and
-`ProgramExitGuardCell` (SotSB's PROGRAM 9 exits only while $4C38 = 0; null for PoR; `EclVm` reads it). Since s28 the
+`ProgramExitGuardCell` (SotSB's PROGRAM 9 exits only while $4C38 = 0; null for PoR; `EclVm` reads it). The
 headless VM runs it (`survey-sotsb.md` §10: the handlers, the $7C00 view, the special-cell changes); `PorModule` still
 refuses it with `EclProfileNotRunnableException` (the Client reports it like an unknown profile), as the game host
 around the VM (encounters, combat, rules) is PoR's. Its opcode table is `EclOpcodes.Sotsb`: PoR's rows with CLOCK's second
@@ -216,7 +215,7 @@ program's chain (mis-skips 15, 25, 26, 2B, 34, 36). `EclDecoder` and `EclAnalysi
 new-game start (script 3 or 17) stays in `survey-sotsb.md`. Banked kinds: `wallset`, `tile`, `treasureList`; monsters
 are always bank 1 (`MON1`) and the item and effect lists presumably too `[?]`, so they are not in the set.
 
-Done (s83): `ecl-cotab-1.3` (`EclProfiles.Cotab13`, `docs/re/cotab-ecl.md`), Curse of the Azure Bonds v1.2–v1.3. It
+Built: `ecl-cotab-1.3` (`EclProfiles.Cotab13`, `docs/re/cotab-ecl.md`), Curse of the Azure Bonds v1.2–v1.3. It
 adds `EclCharacterView.Cotab7C00Redirection` and `EclHandlerSet.Cotab`: SotSB's memory map, PoR's special cells and
 view case offsets into the 422-byte record, the $4BE6 mode switch, RETURN-exits, Curse's CALL ids and PROGRAM ids
 0, 3, 8, 9 (3 and 9 exit, no guard), PROTECT as the copy-protection check (`IEclHost.CopyProtection`), 3E–40, the
@@ -233,7 +232,7 @@ Names the rule code (combat, spells, levels, treasure, shop, temple, camp) and t
 `rules/`. Profiles: `por-1.3` first, then one per game. `frua` covers FRUA designs. A community `goldbox-modern`
 could reuse a profile's code with edited tables.
 
-Done (s18) for PoR: `PorRulesProfiles` (`src/GoldBox.Data/Module/Por/PorRulesTables.cs`) resolves the manifest's
+Built for PoR: `PorRulesProfiles` (`src/GoldBox.Data/Module/Por/PorRulesTables.cs`) resolves the manifest's
 `rules` (unknown name: `UnknownRulesProfileException`, checked when the program tables are first read; no `rules`
 means `por-1.3` `[?]`, as for `vm`). `por-1.3` lists the decoded tables it needs (§12). The rule code stays Core's.
 
@@ -255,13 +254,12 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
 
 - `views`: the views the area's script switches between: `3d` (grid maps), `overland-tiles` (PoR's wilderness: a tile
   table plus special locations), `overland-picture` (DQK: a big picture plus script logic, no grid); empty for a
-  script with no view of its own (PoR 19, the silver dragon lair). A list, not one value (changed in s15): PoR's
-  wilderness scripts 25–27 are both 3D lairs and the overland (`$49E6`), and 8 and 11 load map 0 (the draft listed
-  them as map-less).
+  script with no view of its own (PoR 19, the silver dragon lair). A list, not one value: PoR's wilderness scripts
+  25–27 are both 3D lairs and the overland (`$49E6`), and 8 and 11 load map 0.
 - `name`, `mapNames` and `overland.name` are optional: what the save list calls the place (`saves-qol.md` "Area
   names"; at most 19 characters there). `name` is the area's own name; `mapNames` (map id → name) names the maps it
   shows under another name (PoR 24: 31 WEALTHY AREA, 14, 26); `overland.name` names the place while the area shows
-  the overland. The PoR files hold no area names, so since s78 (importer 0.7.45) the importer writes our own short
+  the overland. The PoR files hold no area names, so the importer (from importer 0.7.45) writes our own short
   names (`PorAreaNames`, after `geo-format.md` "Maps and areas", Lee's chapter 6; not game text): each map by its GEO
   block, an area by the map of the same id (8 and 11: map 0, NEW PHLAN; 19: SILVER DRAGON LAIR), `mapNames` for every
   map in `maps` named otherwise, and WEST / CENTRAL / EAST WILDERNESS as `overland.name` of 25–27. The names are in
@@ -270,7 +268,7 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   known to load. It is for tools and checks only; the script decides at run time. The PoR importer takes the immediate
   map operands of LOADFILES on code reachable from the vectors that name a GEO block on the script's own disk. For a
   computed operand (a cell; blocks 3, 5, 24) it adds the values the cell can hold there when the code just before the
-  LOADFILES fixes them (s18, `EclValueSets`: walking back over straight-line code with no entry point, jump target or
+  LOADFILES fixes them (`EclValueSets`: walking back over straight-line code with no entry point, jump target or
   GOSUB in between, through SAVE, ADD, SUB, AND, RANDOM and GETTABLE from a script table indexed by the facing), and
   accepts a GEO block on the script's disk or on a disk an immediate SAVE to $6E12 sets on the way (block 24 leaves
   for areas 14 and 26 that way). Result for v1.3: block 3 loads 3 and 5 (a facing table), block 5 loads 3–6
@@ -279,13 +277,12 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   IFs on the current map (3–6), so another map would read a stale value.
 - `noWrapOffMap`: PoR returns 0 off the map while scripts 0 or 10 run (`geo-format.md` "Edges"). Fields like this
   are per-area flags taken from program rules, written by the importer. The engine reads the flag from the area
-  (`IGameContent.NoWrapOffMap`, s16; `IPorContent` before s84); the folder source answers with the program's rule (scripts 0 and 10).
+  (`IGameContent.NoWrapOffMap`); the folder source answers with the program's rule (scripts 0 and 10).
 - FRUA area header fields go in `areas/<id>.json` under `frua`: entry points, wall/backdrop/combat-art ids, 8 zones
   (backdrop, combat art, rest encounter, text), step events, summoned monster, undead modifier, camp and treasure
   pictures, area-view flag. The raw 290-byte header is kept beside them (`raw`, base64).
-- Overland (`overland-tiles`): the module's one overland table is `rules/overland.json` (changed in s18: the draft
-  put `tiles` and `specialLocations` in each area, but PoR's three wilderness scripts share one table, so it is
-  written once). An area that shows it says where its x = 0 sits: `"overland": { "column": 13 }`.
+- Overland (`overland-tiles`): the module's one overland table is `rules/overland.json` (not per area: PoR's three
+  wilderness scripts share one table, so it is written once). An area that shows it says where its x = 0 sits: `"overland": { "column": 13 }`.
 
   ```json
   { "width": 44, "height": 36, "tiles": [ … width × height, row-major … ],
@@ -297,7 +294,7 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
     "source": { "container": "START.EXE", "tiles": 13896, "specialLocations": 3126 } }
   ```
 
-  `recovery` (optional, s60, importer 0.7.40): PoR's land recovery after Yarash (GAME.OVR 0x20D50, `geo-format.md` "The
+  `recovery` (optional, importer 0.7.40): PoR's land recovery after Yarash (GAME.OVR 0x20D50, `geo-format.md` "The
   land recovers"): the tile lists A and B (sheet item numbers, bit 7 the high sheet), the colour maps `from` → `toA` /
   `toB` (16 EGA colours each), the view's top-left overland square before the frames (`first`) and after them (`last`),
   and one square per animated frame (`pan`; its length is the frame count). The engine runs the routine
@@ -308,11 +305,11 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
   special locations are in stored order (x and y over the whole table), and the rules key them by 1-based index.
   `source` gives the data-segment offsets read. The rule saying when each special location shows is rules-profile
   code (`OverlandMap.DrawnTile`, traced from GAME.OVR 0x2DE39; the VM cells' meanings `[?]`, `geo-format.md`).
-  **As built for PoR (s18):** the importer finds the tables through GAME.OVR's code (`PorOverland`: DS:3648, 44 × 36;
+  **As built for PoR:** the importer finds the tables through GAME.OVR's code (`PorOverland`: DS:3648, 44 × 36;
   DS:0C36, 9 × 6 bytes; the column table DS:3C76) and writes areas 25 / 26 / 27 with columns 0 / 13 / 26 (the
   program's view modes 2–4). The engine reads the map through `IGameContent.Overland()` and the column through
   `IGameContent.OverlandColumn(script)`; the combat arena's wilderness terrain comes from the overland's tiles, so an
-  edited overland changes both. The Client draws the overland view and travels on it (s19, `geo-format.md`
+  edited overland changes both. The Client draws the overland view and travels on it (`geo-format.md`
   "Overland view, move and entry"); the art is the module's `sqrpaci`, `bacpac` and `icon` (DOS or the Amiga overlay).
 
 ## 7. Maps (`maps/<bank>/<id>.json`)
@@ -386,7 +383,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 
 ## 10. Art (`art/<variant>/<kind>/<bank>/<id>.png` + `.json`)
 
-- **As built for PoR DOS (s16):** the folder is the DAX container's name without its disk digit, lower case, and the
+- **As built for PoR DOS:** the folder is the DAX container's name without its disk digit, lower case, and the
   bank is the digit (`CPIC3.DAX` block 12 → `art/dos/cpic/3/12`; `DUNGCOM.DAX` → `art/dos/dungcom/0/…`). The
   `.json` sidecar (`ArtDocument`) holds per frame width, height, item count, x, y, the CGA map and, in an animation,
   the delay. `<id>.png` holds a frame's items stacked top to bottom (8-bit indexed, the 16 standard EGA colours as
@@ -408,7 +405,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 - **Variants**: `dos` is always complete. `amiga` holds only the assets the Amiga version has (section 4.3 of the
   PLAN). The engine looks in the variant the player chose, then in `dos`. `module.json` `art.defaults` gives the
   "Best" mix per category. A wrong or missing Amiga asset therefore never breaks a module.
-- **As built for the PoR Amiga overlay (s17):** `goldbox-import por GAMEDIR OUTDIR --amiga AMIGADIR` reads the
+- **As built for the PoR Amiga overlay:** `goldbox-import por GAMEDIR OUTDIR --amiga AMIGADIR` reads the
   unpacked Amiga v1.0 disks (`program`, the `.dax` files of disk B) and writes `art/amiga/<container>/0/<id>`. The
   Amiga files have no disk digit, so bank 0 serves every DOS bank of that container. Each PNG's palette is the
   16-colour table the program sets for that file, read from the player's `program` (hunk #23); the sidecar's
@@ -420,25 +417,25 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   are not mixed across variants). Scripts, maps, records and WALLDEF come from DOS only. Engine side: `IGameContent.Art(file, id, choice)`
   (`PorArtChoice` Dos / Best / Amiga) returns the frames and their palette, falling back to DOS. `Picture` and
   `ArtData` always return the DOS art, which the parity screens draw. The manifest lists `"variants": ["dos",
-  "amiga"]` and sets Amiga as the default for every category (PLAN §4.3, decided s5).
-- **Title painting (s18):** when the Amiga folder also holds disk A's `intro`, the importer decrunches it and writes
+  "amiga"]` and sets Amiga as the default for every category (PLAN §4.3, decided).
+- **Title painting:** when the Amiga folder also holds disk A's `intro`, the importer decrunches it and writes
   the title painting as `art/amiga/intro/0/1` (320×200, the 16 colours the intro fades in, category `title`, sidecar
   without `paletteTable`; docs/re/por-art-formats.md §5). Without `intro` the overlay simply has no title.
-  Importer 0.7.8 (s24) adds the intro's eight credits panels as `art/amiga/intro/0/2`–`/9`, in the order the intro
+  Importer 0.7.8 adds the intro's eight credits panels as `art/amiga/intro/0/2`–`/9`, in the order the intro
   shows them, each a whole 320×200 screen as it stands once faded in (the panel's sheet rows at their screen row,
   index 0 elsewhere) with the 16 colours its fade reads; the rows and places are read from the intro's code
   (`AmigaIntro.Panels`). The Client plays the Amiga intro from them (docs/re/start-menu.md §1a).
-- **Client (s18):** the art setting Original DOS / Best / Amiga (`--art dos|best|amiga`, settings key `"Art"`, the
+- **Client:** the art setting Original DOS / Best / Amiga (`--art dos|best|amiga`, settings key `"Art"`, the
   controls screen's ART row; default Best) goes through `IGameContent.Art`. Each asset's palette gets its own run of 16
   in a 256-entry screen palette (`ScreenPalette`; EGA stays 0–15), so DOS and Amiga art share a frame; the indices are
   moved into the run when the asset is loaded. Drawn through it: the 3D view's 8X8D tiles (Amiga 0 = DOS mask 13 on
-  every tile; Amiga 202/203 have one blank tile more, DOS's count is used; s19: the backdrop then takes the Amiga
-  program's pens of that palette), the combat grounds DUNGCOM/WILDCOM (cut to DOS's count) and RANDCOM (s19, from
+  every tile; Amiga 202/203 have one blank tile more, DOS's count is used; the backdrop then takes the Amiga
+  program's pens of that palette), the combat grounds DUNGCOM/WILDCOM (cut to DOS's count) and RANDCOM (from
   tile 0x22), the CPIC monster icons and COMSPR, the encounter pictures (PIC, HEAD + BODY with the Amiga head at
-  x = 16 `[?]`, SPRIT over the view; s19: PIC animations and the camp's PIC 29) and the title painting at start-up
-  (Best/Amiga only; s22: as the introduction's title page in place of DOS TITLE block 2). Original DOS draws what it drew
-  before, pixel for pixel; the encounter pictures are new on every setting (before, a text stand-in).
-- **Rune font (importer 0.7.22, s38):** when the Amiga folder also holds disk A's `fonts` folder, the importer reads
+  x = 16 `[?]`, SPRIT over the view; PIC animations and the camp's PIC 29) and the title painting at start-up
+  (Best/Amiga only: as the introduction's title page in place of DOS TITLE block 2). Original DOS draws pixel for pixel
+  what the DOS program draws.
+- **Rune font (importer 0.7.22):** when the Amiga folder also holds disk A's `fonts` folder, the importer reads
   `protect.font` (the font the program opens for PROTECT's glyphs; name, height, pen and colours read from `program`
   after checking the code that uses them, `PorAmigaRunes`; docs/re/ecl-format.md "PROTECT") and writes
   `art/amiga/protect/0/8` (category `font`, source `protect.font` block 8): one frame of 256 items of 8 × 8, item c
@@ -446,7 +443,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   and pen − 16 where one is; the PNG's palette is the interface colours 16–31 from `program`, no `paletteTable`.
   Without the folder the overlay has no rune font and the Client draws the DOS runes. Engine side:
   `IGameContent.Art("PROTECT", 8, choice)`; Client `RuneGlyphs` under Best / Amiga.
-- **Text font (importer 0.7.24, s39):** with disk A's `fonts` folder the importer also reads `poolrad.font` (the font
+- **Text font (importer 0.7.24):** with disk A's `fonts` folder the importer also reads `poolrad.font` (the font
   start-up sets on the window for all other text; name and height from `program`, `PorAmigaText`, after checking the
   code that draws with it) and writes `art/amiga/poolrad/0/8` (category `font`, source `poolrad.font` block 8): 256
   items of 8 × 8 as for the rune font, 1 where a bit is set; the PNG's palette is the interface colours 16–31. With it
@@ -457,7 +454,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   COMSPR and the ground sets) carries palette table 0, the one the combat screen loads. Engine side:
   `IGameContent.AmigaTextPens()`; Client `AmigaText` (`TextFont.Face`) under Amiga only (docs/re/por-art-formats.md §4
   "Text font").
-- **Window frame (importer 0.7.26, s39):** `art/amiga/frame/0/1`–`/5` (category `frame`, source `program`, palette
+- **Window frame (importer 0.7.26):** `art/amiga/frame/0/1`–`/5` (category `frame`, source `program`, palette
   table 3): the top strip, bottom strip, left side, right side and corner the Amiga program's frame routine copies
   around a window, read from the player's `program` after checking that routine (`PorAmigaFrame`). Not in the Best
   mix. Client: `AmigaFrame` through `Chrome.Box` under Amiga only.
@@ -466,7 +463,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `program` after checking the three routines that read them; `source`). Written only when the pairs hold the pens of
   the DOS colour pairs. Engine side: `IGameContent.AmigaIconPairs()`; the Client builds party icons the Amiga way under
   Best / Amiga (docs/re/por-art-formats.md §4 "Party icons").
-- **Land's-recovery tables (importer 0.7.42, s60):** `art/amiga/overland-recovery.json`
+- **Land's-recovery tables (importer 0.7.42):** `art/amiga/overland-recovery.json`
   (`AmigaOverlandRecoveryDocument`: `listA`, `listB` (tile numbers, bit 7 the high sheet), `map` (16 Amiga tile pens),
   `first`, `last`, `pan` ([x, y] per frame), `generatorHigh`, `generatorLow` (the recolour generator's nibble tables, 16
   each), `source`), read from the player's `program` after checking the routine hunk 13 +0x2872, its recolour hunk 27
@@ -479,7 +476,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 
 ## 10a. Sound (`audio/`)
 
-- **As built for PoR DOS (s19):** PoR DOS has no sound files: its effects are tunes of a timer-driven PC-speaker /
+- **As built for PoR DOS:** PoR DOS has no sound files: its effects are tunes of a timer-driven PC-speaker /
   Tandy sequencer inside START.EXE (docs/re/sound.md). The importer finds the driver by its code
   (`PorSoundDriver`) and writes `audio/dos/pcsound.json` (`PcSoundDocument`): `driver` (the dialect the engine runs,
   `por-1.3`), `origin` and `data` (base64: the driver's data bytes as they sit in its code segment from `origin`, so
@@ -489,7 +486,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   reads from there (not copied). The engine (`GoldBox.Core.Sound`) runs the driver and synthesises the speaker or
   the SN76489 from its port writes. Engine side: `IGameContent.Sound()`.
 - **Variants** follow the art rule: `dos` is always there when the program had a driver; `amiga` is written by the
-  Amiga overlay import (importer 0.7.9, s25): `audio/amiga/sound.json` (`AmigaSoundDocument`): `driver`
+  Amiga overlay import (importer 0.7.9): `audio/amiga/sound.json` (`AmigaSoundDocument`): `driver`
   (`amiga-por-1.0`, the players of docs/re/sound.md §5), `music` (base64: the music player's data hunk 28 whole,
   unrelocated: tables, songs, patterns, samples) and `musicRelocs` (offsets of the longs in it that point into it),
   `effects` (hunk 33 from `effectsOrigin` 0x574: the effect player's tables), `effectRelocs` (hunk 33 offsets of
@@ -508,8 +505,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   JSON). The engine builds its records from `raw`: Core works on the PoR byte layouts (the VM reads character bytes
   through the $6B00 window). `fields` is a read-only view for tools and people; writing a record's fields back over
   its raw bytes gives the raw bytes (tested). When an editor needs to change records, fields will win over raw where
-  both exist `[?]`. (Changed in s15: principle 2 says the engine uses the decoded fields; for PoR records it does not
-  yet.)
+  both exist `[?]`. (So for PoR records principle 2's "the engine uses the decoded fields" does not hold yet.)
 - **Monsters** (`records/monsters/<bank>/<id>.json`): `fields` (decoded, named as in `character-format.md`), `raw`
   (the record bytes), `items` (an `itemList` key), `effects` (an `effectList` key). The record shape is per rules
   profile: PoR 285 bytes, PoD 510, DQK a character record plus a variable tail, FRUA 450. The profile's codec names
@@ -527,7 +523,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 
 Tables the rules profile needs, read by the importer from the player's program.
 
-**As built for PoR (s16):** `rules/program.json` (`ProgramRulesDocument`) holds the program's **data segment raw**
+**As built for PoR:** `rules/program.json` (`ProgramRulesDocument`) holds the program's **data segment raw**
 (DS:0000 to the end of START.EXE's load image) and the DS offsets of the tables, located through the code at import
 (`PorProgram` / `PorSpellData`): spells, experience, the three effect name lists, AI steps, random items, turn undead,
 item words, temple names, the camp line, the level-stats tables and the ADDNPC portrait tables; plus handler 48's two
@@ -537,7 +533,7 @@ engine reads the tables through `PorProgramData`, built either from the program 
 same reader (`PorDsTables`), so the two give identical tables (round trip `PROGRAM`). The combat map's tables are at
 fixed v1.3 DS offsets, checked. Code segments are not copied.
 
-**Decoded tables (s18).** Next to `program.json` the importer writes one named-field file per table group
+**Decoded tables.** Next to `program.json` the importer writes one named-field file per table group
 (`src/GoldBox.Data/Module/RulesDocuments.cs`, codec `PorRulesTables`). Each names its `profile` and, per table, the
 `dsOffset` the program indexes from (cells at that base plus the program's own index arithmetic). Numbers are plain
 ints (unsigned or signed bytes as the program reads them, words, signed dwords); a value out of range is refused.
@@ -577,7 +573,7 @@ The long-term list:
 
 - combat tables (THAC0, saves, to-hit, damage), level and XP tables, the spell table, race and class limits;
 - the random-treasure tables, shop and temple price tables;
-- the overland tile table and special locations: **done (s18)**, `rules/overland.json` (section 6), referenced from
+- the overland tile table and special locations: **built**, `rules/overland.json` (section 6), referenced from
   `areas/`. Its bytes stay inside `rules/program.json`'s data segment too; the engine reads the overland document.
 
 Each file names the profile and the program offset it came from. A file is decoded where the spec is settled and raw
@@ -589,9 +585,14 @@ where it is not. The rules profile checks that every table it needs is there whe
 { "program.menu.camp": "CAMP", "program.0x1A2B": "…", "frua.label.1.42": "…" }
 ```
 
-- **As built for PoR (s16):** `strings` keyed by the Client's message names (`Msg.*`, `CombatMsg.*`,
+- **As built for PoR:** `strings` keyed by the Client's message names (`Msg.*`, `CombatMsg.*`,
   `EffectLabel.n`): the offsets are in `PorTextCatalog` (GAME.OVR code-segment strings and three START.EXE image
-  strings, v1.3 only), plus `spellNames` and `pagePrompt`. Strings in the data segment (menus, item words, temple
+  strings, v1.3 only), plus `spellNames` and `pagePrompt`. Key families beyond those: `PartyMsg.*` (the icon editor's
+  size and hair / face words `PartyMsg.Icon*` among them), `Hall`, `End`, the river texts, `EffectMsg.*`,
+  `Intro.0`–`Intro.28` (the introduction's credits), `Msg.HmenuButton` / `Msg.HmenuEnter`, `Msg.Encounter*`,
+  `Msg.BothSidesWait`, `Msg.MonstersFlee`, `Msg.ParleyAttitudes`, `Msg.NoAreaMapHere`, `Msg.OnScroll`,
+  `CombatMsg.Handler*`, `CombatMsg.Status*` (`StatusRevived*`, `StatusEscapes`), `CombatMsg.Poisoned`, `Rots`,
+  `Drained*`, `CombatMsg.BattleBegins`, `CombatMsg.Guarding`. Strings in the data segment (menus, item words, temple
   names, spell and level names) are read from `rules/program.json` and not repeated here.
 - Program strings, read from the EXE by offset per release (the offsets differ between v1.0 and v1.1 in DQK), keyed
   by a stable name where the engine uses them and by offset otherwise.
@@ -619,7 +620,7 @@ arguments: docs/character-format.md §7.
   the game.
 - Shipped saves (PoR's ready-made party in slot A/J, FRUA premade `.CCH`, DQK's quick-start party) go to `saves/`.
 
-**As built for PoR (s18):** one JSON file per saved game, `EngineSaveDocument` (`src/GoldBox.Data/Module/SaveDocuments.cs`,
+**As built for PoR:** one JSON file per saved game, `EngineSaveDocument` (`src/GoldBox.Data/Module/SaveDocuments.cs`,
 schema `save.schema.json`); the converter is `PorEngineSave`. Slot X is `x.json` (`saves/a.json`, `saves/j.json` in the
 module; `a.json` … `j.json` in the Client's save folder).
 
@@ -648,8 +649,7 @@ module; `a.json` … `j.json` in the Client's save folder).
   named, kept so a renamed set round-trips; `por.slot` is the `SAVGAMx.DAT` letter, or the first stem's when the file
   name is not known. `itemsTrailing` / `effectsTrailing` keep bytes after the last whole record of a file. There are
   none in the shipped saves, and the load ignores them as the program does (it reads whole records until the end). A
-  null `party` means the original's party files could not be read; the
-  game then runs without a party, as before.
+  null `party` means the original's party files could not be read; the game then runs without a party.
 - `por`: the rest of `SAVGAMx.DAT`. The disk byte is kept apart from cell $6E12. The name slots are kept raw because
   they hold leftover memory after each stem and in the unused slots.
 - `qol` (phase 6): the QoL features' own state, one section per feature by name (`automap`, `spellSets`, `raceHack` (party-tools.md §5), …), each an
@@ -663,7 +663,7 @@ module; `a.json` … `j.json` in the Client's save folder).
   text, saves and the manifest are left out, so the Amiga overlay or a re-import with the same game data keeps the hash (a second import of v1.3 gives the same hash and the same engine saves, tested).
 - **Load checks** (`PorEngineSave.Check`): the format's major version, the VM profile (must be the content's), the
   saved regions, the module id (must be the content's) and the module version (must be the content's when both name one;
-  decided s21). The load refuses a mismatch; the party menu shows "SAVE X COULD NOT BE LOADED." (Client only). A
+  a decision). The load refuses a mismatch; the party menu shows "SAVE X COULD NOT BE LOADED." (Client only). A
   different content hash with the same version (a re-import by a newer importer) is loaded with a `[?]` note in the VM
   diagnostics, since the save carries its own script and maps and records come from the module.
 - **Round trip**: `PorEngineSave.ToOriginalFiles` writes `SAVGAMx.DAT` and the `CHRDATxn.SAV/.ITM/.SPC` files back.
@@ -682,8 +682,8 @@ module; `a.json` … `j.json` in the Client's save folder).
   first). `--save FILE` takes either form. The Load menu's highlight counts both forms as slots.
 - **Tools**: `goldbox-import save-export SAVE.json OUTDIR [SLOT]` writes the original files for the DOS game.
   `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module.
-- The importer writes `saves/a.json` and `saves/j.json` after the manifest. Since importer 0.7.8 it no longer
-  copies the original files into `saves/`: they are manifest inputs only, and the engine saves rebuild them exactly
+- The importer writes `saves/a.json` and `saves/j.json` after the manifest. It does not copy the original files into
+  `saves/` (from importer 0.7.8): they are manifest inputs only, and the engine saves rebuild them exactly
   (`PorRoundTrip` kind `ENGINE SAVE`). DOSBox-X checks and `gbchar.py` take the originals from the game folder.
 
 ## 16. What the PoR importer writes (mapping)
@@ -700,21 +700,21 @@ module; `a.json` … `j.json` in the Client's save folder).
 | every other DAX (`PIC`, `CPIC`, `HEAD`, `BODY`, `CHEAD`, `CBODY`, `SPRIT`, `COMSPR`, `DUNGCOM`, `WILDCOM`, `RANDCOM`, `BACPAC`, `SQRPACI`, `TITLE`, `ICON`, `FINAL5`) | `art/dos/<container>/<bank>/<id>.json` + `.png` |
 | Amiga `*.dax` (art files) | `art/amiga/<container>/0/<id>.json` + `.png`, palette from Amiga `program` (`--amiga`, §10) |
 | START.EXE / GAME.OVR tables | `rules/program.json`, the decoded `rules/*.json` (§12), `rules/overland.json` (+ `overland.column` and `overland.name` in areas 25–27), `text/en.json` |
-| `SAVGAM?.DAT` + `CHRDAT*` | `saves/<slot>.json` (engine saves, §15; the original files are not copied since 0.7.8) |
+| `SAVGAM?.DAT` + `CHRDAT*` | `saves/<slot>.json` (engine saves, §15; the original files are not copied) |
 
-`ITEM<d>` and `MON<d>ITM` both use block ids per disk. **They collide** (checked by the importer on v1.3, s15): 11 ids
+`ITEM<d>` and `MON<d>ITM` both use block ids per disk. **They collide** (checked by the importer on v1.3): 11 ids
 on 5 disks are both, with different bytes every time: disk 1: 6, 9, 22; disk 2: 1, 2, 3, 5; disk 3: 51, 53; disk 4:
 29; disk 8: 32. So placed treasure has its own kind, `treasureList`.
 
-PoR v1.3 import (s16): 29 scripts and areas, 29 maps, 172 monsters, 105 monster item lists, 42 effect lists, 46
+PoR v1.3 import: 29 scripts and areas, 29 maps, 172 monsters, 105 monster item lists, 42 effect lists, 46
 treasure lists, 128 item types, 822 art blocks (783 pictures, 39 raw: the WALLDEF records and the font), 266 program
 texts, 36 save files; every block (and the `ITEMS` file, the program data, the saves) rebuilds byte for byte, from the
-files and again through the engine's readers (2,489 comparisons). The module is about 12 MB. Since s18 the overland too
+files and again through the engine's readers (2,489 comparisons). The module is about 12 MB. With the overland
 (`rules/overland.json`: tiles and special locations as bytes, through the engine, and the 29 areas' columns): 2,523;
-since s60 the land recovery's tables (seven byte tables and the squares, and through the engine): 2,532.
-With `--amiga` (Amiga v1.0, s17): 508 Amiga pictures over 16 files (every picture block except the three left out), each rebuilding to its decoded Amiga block (`PorAmigaArt.Check`); 5 MB more.
+with the land recovery's tables (seven byte tables and the squares, and through the engine): 2,532.
+With `--amiga` (Amiga v1.0): 508 Amiga pictures over 16 files (every picture block except the three left out), each rebuilding to its decoded Amiga block (`PorAmigaArt.Check`); 5 MB more.
 
-### 16.1 Curse of the Azure Bonds (`goldbox-import cotab`, s84, first part)
+### 16.1 Curse of the Azure Bonds (`goldbox-import cotab`, first part)
 
 The same passes as PoR's (`DaxImport`: scripts, maps, monsters with their item and effect lists, placed treasure, the
 DOS art) over disks 1–6, under `vm: ecl-cotab-1.3`, `game: cotab`, no `rules` yet. Areas (`CotabImporter.Area`): the maps
@@ -730,92 +730,80 @@ content for the headless VM and tools.
 Every importer refuses another game's folder and names it (`GameDetector`: the configuration file START.EXE names, and
 files only one game has; `goldbox-import detect DIR`).
 
-## 17. Implementation order
+## 17. Implementation order (built for PoR unless named)
 
 1. `GoldBox.Data/Module`: the manifest, resource keys, a resolver over the module plus its dependencies, readers for
-   maps, scripts and records. Interfaces replace `PorGameDirectory` where Core reaches data.
-   **Done (s15–s16):** `IPorContent` (Data; implemented by `PorGameDirectory` and `Module.Por.PorModule`) serves
-   scripts, maps, monsters, item/effect/treasure lists, item types, the program's tables and texts
-   (`PorProgramData`), art (`Picture`, `ArtData`: wall sets, symbols, font, combat art), saves and the no-wrap rule.
-   `PorGame`, `PorArea`, `PorViewArt`, `PorFight`, `PorEncounterData`, the capture replays and the Client's screens
-   take only an `IPorContent`.
-2. `GoldBox.Importer` (CLI `goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR]`): scripts, maps, records, item
-   types first. Then art (DOS, then Amiga), rules tables, text, saves. **Done (s16; the Amiga overlay s17; the
-   overland `rules/overland.json` s18, importer 0.6 after the s18 merges; `audio/dos/pcsound.json` and new `PartyMsg`, `CombatMsg`, `Hall`, `End`, river texts s19, importer 0.7; the icon editor's size and hair / face words `PartyMsg.Icon*` s20, importer 0.7.1; HMENU's one-word swap `Msg.HmenuButton` / `Msg.HmenuEnter` s21, importer 0.7.2; the encounter menus, messages and parley attitudes `Msg.Encounter*`, `Msg.BothSidesWait`, `Msg.MonstersFlee`, `Msg.ParleyAttitudes` s21, importer 0.7.3; the introduction's credits `Intro.0`–`Intro.28` s22, importer 0.7.4; the Amiga party-icon colour pairs `art/amiga/icon-colours.json` s22, importer 0.7.5; the Amiga intro's credits panels `art/amiga/intro/0/2`–`/9` s24, importer 0.7.8; the Amiga players' data `audio/amiga/sound.json` s25, importer 0.7.9; the spell effect messages `EffectMsg.*` s25, importer 0.7.12; the area map refusal `Msg.NoAreaMapHere` s25, importer 0.7.13; the monster specials' messages `CombatMsg.Handler*` s27, importer 0.7.14; the status-change messages `CombatMsg.Status*`, `CombatMsg.Poisoned`, `Rots`, `Drained*` and the fight-start line `CombatMsg.BattleBegins` s29, importer 0.7.18; revive, escape and seven handler texts `CombatMsg.StatusRevived*`, `StatusEscapes`, `Handler*` s30, importer 0.7.19; the guard word `CombatMsg.Guarding` s30, importer 0.7.20; the Amiga rune font `art/amiga/protect/0/8` s38, importer 0.7.22; the scroll list title `Msg.OnScroll` s38, importer 0.7.23; the Amiga text font `art/amiga/poolrad/0/8` and `art/amiga/text-pens.json` s39, importer 0.7.24; the menu and key-prompt pens and the Amiga window frame `art/amiga/frame/0/1`–`/5` s39, importer 0.7.26).** The importer and the round
-   trip live in `GoldBox.Data/Module/Por/` (the Client imports with them); the CLI stays in `GoldBox.Importer`.
-3. **Round-trip test:** for every raw resource, module → original block must be byte-identical to the DAX block. All
-   existing real-data tests also pass with the Client and Core reading the module instead of the game folder.
-   **Done (s15–s16)** for every imported kind (`PorRoundTrip`, also run by the CLI); the same scripts, saves and golden
-   DOSBox captures run identically from the module alone (`PorModuleTests`: art, program and saves from the module
-   too), and the Client's texts, tables and combat art match (`ModuleResourcesTests`).
-4. Client `--module DIR` next to `--game DIR`. `--game` imports to a cache folder first, then loads the module.
-   **Done (s16):** `--module DIR` needs no game folder. `--game DIR` imports into
-   `$XDG_CACHE_HOME/goldbox/modules/por-<key>` (`PorModuleCache`; the key hashes the importer version and the
-   folder's files) and plays from there, so the Client always runs from a module. Old cache folders are not removed.
-   **s18:** `--amiga DIR` (remembered; or `GOLDBOX_POR_AMIGA_DIR`) imports the Amiga overlay with the folder; the cache
-   key then also hashes the Amiga files the overlay reads (`PorAmigaArt.InputFiles`: `program`, the overlay `.dax`
-   files, `intro` when present), so a cache without the overlay is not reused.
-   s18: `text/en.json` gains the View page's labels (`Msg.NpcTag`, `WeaponLabel`, `ArmorLabel`, `AcLabel`,
-   `HpLabel`, `Thac0Label`, `DamageLabel`) and the fight's cast message words (`CombatMsg.CastsASpell`, `SpellLabel`); importer 0.6 (s18 merges), so caches made before are rebuilt. The page's DS name
-   tables (gender, race, alignment, class, status, coins) are read from `rules/program.json`'s data segment.
-5. JSON schemas under `src/GoldBox.Data/Module/Schemas/`, tested against the importer's output. **Done (s16):**
-   generated from the document types (`ModuleSchemas`, `goldbox-import schemas DIR`); a test checks the files match
-   the types and that every imported JSON file reads strictly (no unknown members) into its type. [?] Instances are
-   not validated against the schema files themselves (no validator in the BCL).
-6. The VM profile (§5.1). **Done (s17)** for PoR: `EclProfile` / `EclProfiles` in `src/GoldBox.Core/Ecl/Profiles/`,
-   resolved from the manifest's `vm`. The VM takes its layout, opcode and IF-skip tables from it. A pure refactor:
-   every test and every `ecl-compare` capture gives the same result as before.
-   SotSB surveyed (s18, `docs/re/survey-sotsb.md`). **Decode profile done (s24):** `ecl-sotsb-1.3`
-   (`EclProfiles.Sotsb13`) decodes every SotSB block (`ecl-check --vm ecl-sotsb-1.3`). **Runs headless (s28):** its
-   handlers, character view and moved cells (`survey-sotsb.md` §10); the game host around the VM is still PoR's (§5.1).
-   Curse: `ecl-cotab-1.3` (s83, `docs/re/cotab-ecl.md`) decodes every Curse block and runs headless.
-7. Engine saves (§15). **Done (s18)** for PoR: `EngineSaveDocument` + `PorEngineSave`. The importer converts the
-   shipped saves (`saves/a.json`, `saves/j.json`), and they write the 36 original files back byte for
-   byte. `PorGame.FromSave` loads either form through one path. The Client's camp Save writes engine saves, and
-   `--save` prefers them. Schema `save.schema.json`; the importer's and the Client's saves read strictly.
-8. Decoded rules tables (§12) and the rules profile (§5.2). **Done (s18)** for PoR: eight `rules/*.json` files with
-   named fields, laid over `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round
-   trip, 8 files), the module's tables equal the program's, a changed field changes the table, and the schemas and
-   strict reads cover them.
+   maps, scripts and records. `IGameContent` (Data; implemented by `PorGameDirectory`, `Module.Por.PorModule` and the
+   Curse classes) serves scripts, maps, monsters, item/effect/treasure lists, item types, the program's tables and
+   texts (`PorProgramData`), art (`Picture`, `ArtData`: wall sets, symbols, font, combat art), saves and the no-wrap
+   rule. `PorGame`, `PorArea`, `PorViewArt`, `PorFight`, `PorEncounterData`, the capture replays and the Client's
+   screens take only the content interface.
+2. `GoldBox.Importer` (CLI `goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR]`): everything in section 16, DOS and
+   the Amiga overlay. The importer and the round trip live in `GoldBox.Data/Module/Por/` (the Client imports with
+   them); the CLI stays in `GoldBox.Importer`. The Client's module cache key hashes the importer version (item 4), so
+   a new importer version rebuilds the cache.
+3. **Round-trip test:** for every raw resource, module → original block must be byte-identical to the DAX block
+   (`PorRoundTrip`, also run by the CLI, every imported kind). The same scripts, saves and golden DOSBox captures run
+   identically from the module alone (`PorModuleTests`: art, program and saves from the module too), and the Client's
+   texts, tables and combat art match (`ModuleResourcesTests`).
+4. Client `--module DIR` needs no game folder. `--game DIR` imports into `$XDG_CACHE_HOME/goldbox/modules/por-<key>`
+   (`PorModuleCache`; the key hashes the importer version and the folder's files) and plays from there, so the Client
+   always runs from a module. Old cache folders are not removed. `--amiga DIR` (remembered; or
+   `GOLDBOX_POR_AMIGA_DIR`) imports the Amiga overlay with the folder; the cache key then also hashes the Amiga files
+   the overlay reads (`PorAmigaArt.InputFiles`: `program`, the overlay `.dax` files, `intro` when present), so a cache
+   without the overlay is not reused. `text/en.json` holds the View page's labels (`Msg.NpcTag`, `WeaponLabel`,
+   `ArmorLabel`, `AcLabel`, `HpLabel`, `Thac0Label`, `DamageLabel`) and the fight's cast message words
+   (`CombatMsg.CastsASpell`, `SpellLabel`); the page's DS name tables (gender, race, alignment, class, status, coins)
+   are read from `rules/program.json`'s data segment.
+5. JSON schemas under `src/GoldBox.Data/Module/Schemas/`, generated from the document types (`ModuleSchemas`,
+   `goldbox-import schemas DIR`); a test checks the files match the types and that every imported JSON file reads
+   strictly (no unknown members) into its type. [?] Instances are not validated against the schema files themselves
+   (no validator in the BCL).
+6. The VM profile (§5.1): `EclProfile` / `EclProfiles` in `src/GoldBox.Core/Ecl/Profiles/`, resolved from the
+   manifest's `vm`. The VM takes its layout, opcode and IF-skip tables from it (a pure refactor: every test and every
+   `ecl-compare` capture gave the same result as before). `ecl-sotsb-1.3` decodes every SotSB block
+   (`ecl-check --vm ecl-sotsb-1.3`) and runs headless (its handlers, character view and moved cells,
+   `survey-sotsb.md` §10); the game host around the VM is still PoR's (§5.1). `ecl-cotab-1.3` (`docs/re/cotab-ecl.md`)
+   decodes every Curse block and runs headless.
+7. Engine saves (§15): `EngineSaveDocument` + `PorEngineSave`. The importer converts the shipped saves
+   (`saves/a.json`, `saves/j.json`), and they write the 36 original files back byte for byte. `PorGame.FromSave` loads
+   either form through one path. The Client's camp Save writes engine saves, and `--save` prefers them. Schema
+   `save.schema.json`; the importer's and the Client's saves read strictly.
+8. Decoded rules tables (§12) and the rules profile (§5.2): eight `rules/*.json` files with named fields, laid over
+   `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round trip, 8 files), the
+   module's tables equal the program's, a changed field changes the table, and the schemas and strict reads cover them.
 
 ## 18. Open `[?]`
 
 - JSON arrays vs a binary sidecar for large layers and raw blobs. JSON is used until size or load time says otherwise.
-- Settled for PoR (s19): the start-up sequence (party menu, new game vs load; `docs/re/start-menu.md`). Characters made
-  at the party menu are roster files (the original's `charlist.txt` plus one save party entry per character), not
-  module data. Open: whether `start` should name the PoR new-game script and square (it is informational now), and
-  the other games' start-up.
+- Start-up: PoR's is settled (party menu, new game vs load; `docs/re/start-menu.md`). Characters made at the party
+  menu are roster files (the original's `charlist.txt` plus one save party entry per character), not module data.
+  Open: whether `start` should name the PoR new-game script and square (it is informational now), and the other
+  games' start-up.
 - DQK's 6 map-header bytes and edge rule. Settled: PoD drops the same 2-byte prefix as PoR (`survey-pod.md` §3.1)
   and exits on RETURN with an empty stack (`survey-pod.md` §3.4; Curse and SotSB already do, `survey-sotsb.md`).
 - VM profiles beyond PoR: a SotSB profile needs the region bases and the character redirection list as profile data
   (§5.1); the no-wrap script set is per game (PoR {0, 10}, SotSB {0, 80}; `noWrapOffMap` in `areas/` carries it).
 - SotSB's new-game start: script 3 (disk 1) or 17 (disk 2), chosen by a program flag `[?]`; a load restarts the
   script whose id is in VM $4BF2. Same open question as PoR's start-up sequence.
-- Settled (s15): PoR's `ITEM<d>` and `MON<d>ITM` ids collide (section 16); `treasureList` added.
 - The zip form of a module (section 3): only folders are read so far.
 - The importer does not detect the PoR release; it writes `por-1.3` / `ecl-por-1.3` (the engine supports v1.3 only).
-- Settled (s18): no `vm` means no ECL VM (section 4); the first `vm` in the dependency chain applies; PoR content
-  without one is refused.
-- `source.inputs` hashes the files read (START.EXE and GAME.OVR included since s16); a test copy with a patched
+- `source.inputs` hashes the files read (START.EXE and GAME.OVR included); a test copy with a patched
   `GAME.OVR` hashes differently from a clean install.
-- Rules tables (s18): `program.json` is still needed (reads past table ends; strings, portraits and view tables not
+- Rules tables: `program.json` is still needed (reads past table ends; strings, portraits and view tables not
   decoded). The decoded row ranges (levels, races, Dexterity) are the ones PoR's classes reach, inferred from where the
   next table starts and the AD&D tables, not from a code bound `[?]`; −1 in the experience table and the cells of
   experience levels 0 and 1 `[?]`. When an editor changes a decoded table, other games' profiles need their own files.
-- The Amiga overlay (s17; drawn by the Client s18): HEAD's x offset (16), and the palettes of HEAD/BODY/ICON
+- The Amiga overlay: HEAD's x offset (16), and the palettes of HEAD/BODY/ICON
   (table 2) and the combat icons and grounds (table 3) are inferred, not traced (docs/re/por-art-formats.md §4).
-  Client side (s19, docs/re/por-art-formats.md §4 "Amiga program reads"): under Amiga walls the backdrop takes the
+  Client side (docs/re/por-art-formats.md §4 "Amiga program reads"): under Amiga walls the backdrop takes the
   Amiga program's pens; RANDCOM is the Amiga set as the Amiga draws it; the party icons are built the Amiga way
   (`art/amiga/icon-colours.json`). `[?]`: the EGA → pen move of the icon colours is from the art (EGA 5 and 13, absent from the
-  art, take the nearest table-3 pen by RGB, 6 and 7: user decision s28); the sprite frame per
+  art, take the nearest table-3 pen by RGB, 6 and 7: a user decision); the sprite frame per
   distance and the use of the block x, y are from the art; the Amiga PIC animations are composed as the Amiga program
   composes them (XOR with the first frame) but timed with the DOS rule (the Amiga times them by poll passes). The title painting is optional (disk A's `intro`).
-- Settled (s18): the PoR overland tile table and special locations are in `rules/overland.json`, placed by areas
-  25–27 (section 6). Open: what the special-location VM cells mean, and the tile file the view draws from.
-- Saves (section 15): a save from another module version is refused (s21), other content with the same version loads
-  with a note. The shipped original save files are no longer copied into `saves/` (importer 0.7.8): the engine saves
-  replace them.
-- Areas: computed LOADFILES operands are listed when the code before them fixes them (s18; PoR 3, 5, 24); block 5's
+- Overland (section 6): what the special-location VM cells mean, and the tile file the view draws from.
+- Areas: computed LOADFILES operands are listed when the code before them fixes them (PoR 3, 5, 24); block 5's
   $9AD8 is the one left `[?]` (section 6).
 - Fields over raw: when an editor changes records, which wins (section 11).
 - Script text translation keys (section 8).

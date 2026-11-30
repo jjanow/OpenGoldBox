@@ -8,7 +8,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The fight's top level and its small units against the program itself (s64 lane F): fixtures made by running the v1.3
+/// The fight's top level and its small units against the program itself (combat-menu.md): fixtures made by running the v1.3
 /// routines under emulation (<c>tools/scripts/por_fight_oracle.py</c>, private fixture <c>program-v1.3/fight.json</c>).
 /// The fight 0x9881 with the turn 0x99FD and the end of round 0xA087 (the controllers 0xABCF / 0x9B21 scripted), Quick
 /// 0xAA32, the dying check 0xA806, the to-hit 0x2BB39 and the camp's target pick 0x27AA9.

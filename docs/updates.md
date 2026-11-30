@@ -45,7 +45,7 @@ it, and it never touches game files, saves or settings. Ported from OpenPhantasi
 `UpdateTests` covers the version parsing, the release check, the download, the installer (zip with a top folder,
 `.tar.gz` app bundle, a failure halfway, the clean-up), the screen and the OPTIONS rows.
 
-End to end (s82): `GOLDBOX_UPDATE_API=http://127.0.0.1:PORT` points the check at a local stand-in for the GitHub API
+End to end: `GOLDBOX_UPDATE_API=http://127.0.0.1:PORT` points the check at a local stand-in for the GitHub API
 that serves a release JSON and its archive. A 1.0.0 build was packaged, started on Xvfb, offered 1.0.1, downloaded and
 installed it, and restarted into 1.0.1, which cleaned up the old files and found itself up to date. Done for the
-Linux build natively and the Windows build under Wine 10. Not yet tried on macOS.
+Linux build natively and the Windows build under Wine 10.

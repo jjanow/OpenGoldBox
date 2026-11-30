@@ -8,7 +8,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// 0x14E38 with a nil target (0xB3B2 for a creature neither fleeing nor targeting; s68 lane R) against the program:
+/// 0x14E38 with a nil target (0xB3B2 for a creature neither fleeing nor targeting; combat-ai.md "One step") against the program:
 /// the private fixture <c>program-v1.3/nil_target.json</c> (<c>tools/scripts/por_niltarget_oracle.py</c>). The nil
 /// pointer is only compared in the slot search, never read through: the direction is the same with two interrupt
 /// table patterns and nothing below 0400h is read. Core's <see cref="CombatMap.DirectionToward(EclCharacter, EclCharacter?)"/>

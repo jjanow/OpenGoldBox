@@ -9,7 +9,7 @@ public enum UnhandledOpcodeMode
     /// </summary>
     StopWithDiagnostic,
     /// <summary>
-    /// What the program does (GAME.OVR 0x3C71 has no case, the run loop 0x3EB7 re-executes the byte; DOSBox trace
+    /// What the program does (GAME.OVR 0x3C73 has no case, the run loop 0x3EB7 re-executes the byte; DOSBox trace
     /// 2026-11-17): leave the PC on the byte and loop until the step budget runs out.
     /// </summary>
     Hang,

@@ -1,6 +1,6 @@
 # Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3)
 
-Read from the program in session 12 (2026-11-17). Addresses are GAME.OVR file offsets unless marked START (offsets in
+Read from the program. Addresses are GAME.OVR file offsets unless marked START (offsets in
 the unpacked `START.EXE` image); far calls resolve through the overlay stubs (`ecl-format.md` "Program references").
 Code: `src/GoldBox.Core/Game/` — `CombatTables`, `CombatArena` (+ `ArenaBuilder`), `CombatMap` (implements
 `IFightMap`), `FightPlacement`, `FightMoves` (implements `IFightMoves`); tables loaded by
@@ -64,10 +64,15 @@ DS:49FA = 3, + 26 when 4; y from $49C4) gives a class (0xCE75, a bit mask by cod
 VM $4AB3 = 255 a class with bit 7 loses it and gains bit 0). A code no arm names (0x00, 0x05, 0x86, 0xBB, 0xF7–0xF9,
 0xFB, 0xFD–0xFF; on the map 0x05 ×5, 0x86 ×6, 0xBB, 0xF9, 0xFB, 0xFD, 0xFE, 0xFF once each, none impassable, all in a
 script's window) never writes the class local [bp−2], so 0xCE75 returns the stack's leftover. Under emulation of the
-fight start (s68): the river's two calls read what was there before the fight start, the trees' calls a byte the river
-pushed (it follows the dice), the features' calls a byte the dice routine pushed (it moves with the stack address).
-Not a rule of the game: an original stale value, fixed as class 0 (`original-bugs.md`; `por_terrainclass_oracle.py`
-for all 256 codes). Then:
+fight start (a stack write hook, three poison bytes, start SPs 0xFFF0, 0xE000, 0xD3A2, two seeds): the river's two
+calls read what was there before the fight start, the trees' calls a byte the river pushed (AX's high byte, 0x13 or
+0xA1 with the dice), the features' first calls a byte the dice routine pushed (0xAA, 0xBA or 0x5C with the stack
+address; its calls inside the loop a byte of its own argument set-up). Not a rule of the game: an original stale
+value, fixed as class 0, what an initialised local gives (`original-bugs.md`; `por_terrainclass_oracle.py` for all
+256 codes with $4AB3 = 0 and 255, `TerrainClassProgramTests`). The alternative put to the user (decided s68): each
+code the class of the range around it (0x86 sits between 0x7E–0x85, forest with a river chance, and 0x87–0x89,
+forest); class 0 stands. The single-code squares may be sites (0xF9 is on special location 3; not checked one by one); a fight can
+start on the 0x05 and 0x86 squares at least. Then:
 - river 0xD1AF: 1d100 against 35 (class bit 0x20) or 75 (bit 0x10), else 0; start column 34 − 5d4, moved left until
   (column + 2) mod 7 = 0; each row while the column ≤ 49: terrain 50/51, a ford (52/53) on 1d20 = 1 or while the ford
   count is odd, column + 1; no ford at all: one at row 16 − 1d9 and the next row, one column further.
@@ -86,33 +91,31 @@ entries DS:66DD cleared; 0xD815 (arena); 0xD8B2 (records: also facing = DS:02F2[
 1); 0xDFC6 (placement); the moving-icon picture; view upper-left = first creature's cell − 3; the combat screen; for
 every creature the trigger-8 effects; enemy HP % (0x15074); DS:49F3 = 5.
 
-**Start messages** (s27, P + D; s29, P): before any of this, 0xE430 calls 0x3C5:0x2F (= 0x2CFCA: START 0x767B clears
-row 24, columns 0–39), PauseOnly (0x709:0xDBE, DS:49E2 × 225 ms; speed 0 waits nothing), then writes the unit's
-string CS:0x1E1E (the battle-start text, GAME.OVR 0xE3EF, one fixed string) through 0x709:0x626 (START 0x76B6) at
-column 0, row 24, colour 10. 0x76B6 draws each glyph through 0x726F itself, never through the typing path
-(0x7737 / 0x777B), so the line is **not typed** whatever DS:4A00 holds. **No pause follows**: the fight start goes on
-(arena, records, placement, the moving-icon picture, COMSPR loads 0xEADC) and the combat screen replaces the area
-screen. So the blank pause comes first and the line stays up only for the time of those loads and builds `[?]`
-(machine and disk time; no code timing). DOSBox-X showed the line on the area screen's bottom row ~0.9 s after the
-step (the speed-4 pause), then the combat screen. **Every fight** shows it: 0x9881 is the only caller of 0xE402
-(stub 0x3B:0x25, call at 0x9899), and the text comes before 0x9881's "done at once" test (duels and fights with an
-empty side included). No draws come between the line and the arena build, so the Client, which builds the fight
-first (`FightKit.Create`), shows it afterwards with the same result: `CombatChooser.BattleBegins` (from
-`ClientPlayer.Fight`, before the combat screen attaches): the blank row-24 pause, then the line (imported as
-`CombatMsg.BattleBegins`, importer 0.7.18) for one Client update. **D** (s29, 3000 cycles, ~70 grabs a second): the
-line appears whole in one grab (not typed) on the blank row 24 after the speed-4 pause (the Client's blank pause
-measured 0.92 s); it stayed 0.73 s on the area screen, then the screen was cleared to the combat grey over 0.3 s with
-the line still up, then the combat map: about 1 s of load and draw time on that machine, against one update in the
-Client (machine and disk time: P, s38, the static call trees from the line to the combat screen, 0xD815, 0xD8B2,
-0xDFC6, START 0x464:0x248E and START 0x3728, hold no Delay, PauseOnly, key wait or BIOS-tick read; a user decision
-if the line should stay longer). The Amiga plays song 2 with this line (sound.md
-§5.3; not in the Client). The trigger-8 effects run
-after the combat screen is drawn: DOSBox-X showed Tyranithraxus's fear aura as one message per party member
-(paralysis / unaffected texts, with the effect frames) on the combat screen before the first turn. The
-Client built the fight (and ran those triggers) before its screen attached, so they showed nothing: the build now
-leaves them to the run when a display is attached (`FightKit.Create(deferStartEffects)`, `Fight.PendingStart`,
-`PorGame` with a fight menu), and the five messages came at the same squares and spacing as in DOSBox-X (~2.55 s
-each at speed 4).
+**Start messages** (P + D): before any of this, 0xE430 calls 0x3C5:0x2F (= 0x2CFCA: START 0x767B clears row 24,
+columns 0–39), PauseOnly (0x709:0xDBE, DS:49E2 × 225 ms; speed 0 waits nothing), then writes the unit's string
+CS:0x1E1E (the battle-start text, GAME.OVR 0xE3EF, one fixed string) through 0x709:0x626 (START 0x76B6) at column 0,
+row 24, colour 10. 0x76B6 draws each glyph through 0x726F itself, never through the typing path (0x7737 / 0x777B), so
+the line is **not typed** whatever DS:4A00 holds. **No pause follows**: the fight start goes on (arena, records,
+placement, the moving-icon picture, COMSPR loads 0xEADC) and the combat screen replaces the area screen. So the blank
+pause comes first and the line stays up only for the time of those loads and builds `[?]` (machine and disk time; no
+code timing: the static call trees from the line to the combat screen, 0xD815, 0xD8B2, 0xDFC6, START 0x464:0x248E and
+START 0x3728, hold no Delay, PauseOnly, key wait or BIOS-tick read; a user decision if the line should stay longer).
+**Every fight** shows it: 0x9881 is the only caller of 0xE402 (stub 0x3B:0x25, call at 0x9899), and the text comes
+before 0x9881's "done at once" test (duels and fights with an empty side included). **D**: the line appears whole in
+one frame (not typed) on the area screen's blank row 24 after the speed-4 pause (~0.9 s after the step); it stayed
+0.73 s, then the screen was cleared to the combat grey over 0.3 s with the line still up, then the combat map: about
+1 s of load and draw time on that machine.
+
+No draws come between the line and the arena build, so the Client, which builds the fight first (`FightKit.Create`),
+shows it afterwards with the same result: `CombatChooser.BattleBegins` (from `ClientPlayer.Fight`, before the combat
+screen attaches): the blank row-24 pause (measured 0.92 s), then the line (imported as `CombatMsg.BattleBegins`) for
+one Client update. The Amiga plays song 2 with this line (sound.md §5.3; not in the Client).
+
+The trigger-8 effects run after the combat screen is drawn: DOSBox-X showed Tyranithraxus's fear aura as one message
+per party member (paralysis / unaffected texts, with the effect frames) on the combat screen before the first turn.
+The Client's build leaves them to the run once a display is attached (`FightKit.Create(deferStartEffects)`,
+`Fight.PendingStart`, `PorGame` with a fight menu); the five messages come at the same squares and spacing as in
+DOSBox-X (~2.55 s each at speed 4).
 
 **DS:6DBB** is not part of the start: a list of 19-byte records made by an area spell (0x28B29: +0 caster, +4 next,
 +0x0B.. one flag per cell covered, +0x10/+0x11 the centre cell, +0x12 a count; the cells hold terrain 0x1E). The fight
@@ -126,12 +129,11 @@ for byte; placement reproduces every slot of DS:5F2B/65BD; the facings are 7 (pa
 1d6 and one 1d100 per creature later the seed is `r0_start`'s. So the arena's draws are the only ones between the
 loader and the first round, and placement draws none.
 
-**DOSBox, facing W** (s26, `fight_west`: test save D of `por_test_saves.py`, the fight of s24's Alt-X check, 15,4 W,
-6 party + 8 goblin guards): the same holds (arena, all 14 slots, facings 6 and 2, 28 draws to the first menu).
-s24 had noted that the Client placed this fight's combatants differently; that was the **seed**, not placement. The
-Client draws its seed from the clock as the game does, and placement gave the same slots for every seed tried. The
-round start's 1d6 per creature, though, picks who acts first, and the view is centred on that creature (Client seed 1:
-Darkstar's menu, view moved; that boot: Phineas's). To compare a fight screen with DOSBox-X, take a state before the
+**DOSBox, facing W** (`fight_west`: test save D of `por_test_saves.py`, 15,4 W, 6 party + 8 goblin guards): the same
+holds (arena, all 14 slots, facings 6 and 2, 28 draws to the first menu). The Client draws its seed from the clock as
+the game does, and placement gives the same slots for every seed tried. The round start's 1d6 per creature, though,
+picks who acts first, and the view is centred on that creature (Client seed 1: Darkstar's menu, view moved; that
+boot: Phineas's). To compare a fight screen with DOSBox-X, take a state before the
 step that starts it and start the Client with `--seed` = that state's RandSeed DS:4428 in decimal (here 576852995):
 the Client then showed DOSBox-X's first screen.
 
@@ -196,14 +198,14 @@ count). When b is not listed the search stops at the last entry and uses its dis
 
 Both the player's move menu (0xA3CF–0xA512) and the AI (0xB663–0xB6E2) do: face the direction (0x31232, combat record
 +9 = d), then — the menu after probing: a creature there → melee attack (0xA54C); terrain 0 (edge) → the flee question
-→ 0x13465 on yes; terrain cost above movement +6 → the step is refused with a message — free attacks (0x130AD), actions end if the mover is out of
-play, the move (0x12F0D), actions end if out of play, the terrain effects (0x2B9D1, run after a step refused for want
-of movement too, not after free attacks that dropped the mover; `spells-effects.md` "Terrain"); the menu also ends the actions
-of a helpless mover. The AI's own test (0xB235) differs: it steps only when the terrain cost is strictly below +6, and
-it flees (0x13465) on its own choice (combat record +0x14 set and the edge ahead). `FightMoves.Step` is the menu's
+→ 0x13465 on yes; terrain cost above movement +6 → the step is refused with a message — free attacks (0x130AD),
+actions end if the mover is out of play, the move (0x12F0D), actions end if out of play, the terrain effects (0x2B9D1,
+run after a step refused for want of movement too, not after free attacks that dropped the mover; `spells-effects.md`
+"Terrain"); the menu also ends the actions of a helpless mover. The AI's own test (0xB235) differs: it steps only
+when the terrain cost is strictly below +6, and it flees (0x13465) on its own choice (combat record +0x14 set and the edge ahead). `FightMoves.Step` is the menu's
 sequence (a step off the edge is the flee, `StepResult.Fled` when away); `FightMoves.MoveAfterChecks` is the part both
-share (free attacks, move, terrain effects). The menu loops while +6 > 1 and sets +6 = 0 below 2 at the end; Escape restores the start cell
-(0x317E1), +6 and facing (`fight_moves` m05: the whole move is undone).
+share (free attacks, move, terrain effects). The menu loops while +6 > 1 and sets +6 = 0 below 2 at the end; Escape
+restores the start cell (0x317E1), +6 and facing (`fight_moves` m05: the whole move is undone).
 
 **One square 0x12F0D**: cost 3 for an odd (diagonal) direction, else 2; cost above +6 → +6 = 0 and no move (the free
 attacks were already taken); else +6 − cost, the slot moves (x, y + the signed direction tables DS:2736 / DS:273F, as
@@ -224,24 +226,24 @@ not helpless (START 0x1713) gets ScrollView(mover's square, 2) (display, `Fight.
 attack (0x13FF1(guard, mover): the mover's +0x0F / +0x12) and attacks (MakeAttack 0x1407F(guard, mover, not from behind,
 no ammunition)) — i.e. `Fight.Attack`.
 
-**Checked under emulation** (s49, `tools/scripts/por_round_oracle.py`, `RoundProgramTests`): 200 one-square moves on
+**Checked under emulation** (`tools/scripts/por_round_oracle.py`, `RoundProgramTests`): 200 one-square moves on
 random arenas (movement left 0–5, 12, 0x18, 255 around the costs, all 8 directions, player and computer movers, up to 9
 neighbours with guards set, helpless or out of play, MakeAttack trapped and logged; a scripted guard attack putting the
 mover out of play or helpless): slots, the cell grid, records, +6, +7, +0x0F, +0x12 and the guard attacks in order
 equal `FightMoves.MoveOne`; no draws. 80 terrain checks 0x2B9D1 (see `spells-effects.md` "Terrain"). The callers'
 hand-off (menu 0xA48F–0xA512, AI 0xB678–0xB6E2) read whole: both as `FightMoves.MoveAfterChecks`.
 
-**D** (s49, guards after a step): `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200` (save A, 4 orcs of MON2),
-RandSeed 12345 written into a state, every party member Guard on its Done menu (Quit when Guard is not offered), 60
-keys, the same keys on both sides (`fight_frames.py`). An orc stepping next to Bakshi on guard: the step is drawn, then
-Bakshi's guard attack (0x12E22) and its messages. With `Fight.StepDrawing` / `StepDrawn` / `GuardAttacking` 738 of 743
-Client frames are found among DOSBox-X's (the guard sequence all found); the Client before the change 737 of 742. The
-compare looks each Client frame up among DOSBox-X's; it does not check their order, so this does not by itself show the
-order change. A first try that showed the first half as a frame of its own gave a frame DOSBox-X never shows (dropped).
-Misses, the same in every build: the first frame, the panel's name box three times, and one frame with the cursor box
-on an orc after a step where DOSBox-X's same scene has none `[?]` (not traced).
+**D** (guards after a step; save A with 4 orcs of MON2, every party member on Guard, the same keys on both sides,
+`fight_frames.py`): an orc stepping next to Bakshi on guard: the step is drawn, then Bakshi's guard attack (0x12E22)
+and its messages. With `Fight.StepDrawing` / `StepDrawn` / `GuardAttacking` 738 of 743 Client frames are found among
+DOSBox-X's (the guard sequence all found). The compare looks each Client frame up among DOSBox-X's; it does not check
+their order. Showing the first half as a frame of its own gives a frame DOSBox-X never shows. Misses: the first frame,
+the panel's name box three times, and one frame with the cursor box on an orc after a step where DOSBox-X's same scene
+has none `[?]` (not traced).
 
-**Free attacks 0x130AD** (before a move): the adjacent enemies now, minus those still adjacent from the cell one step on
+**Free attacks 0x130AD** (before a move; run under emulation, `por_round_oracle.py` "free"; the facing cone's
+start > end wrap at 0x132E4 not reached by those cases): the adjacent enemies now, minus those still adjacent from the
+cell one step on
 (the slot is moved for that count and back). Each remaining one, while the mover is in play: not helpless, may attack
 it (0x13880), carries neither effect 0x4B nor 0x4A (START 0x2D39), and initiative > 0 **or** +0x0F = 0 **or** the mover in
 the cone of one of its facing − 2 … + 2 (tried in that order): phase = 2 when record 0xA1 = 0 else 1, then the last
@@ -259,7 +261,7 @@ away when no enemy is in sight (count targets, range 255); else when the fastest
 0x1291E shr 1, list order) is slower than the creature's movement shr 1, or as fast and **1d2 = 1** (the only draw).
 Away: 0x2BDF0 with status 3: in play 0, status 3, HP kept (other statuses get HP 0), icon off the map, actions end, the
 dropped-on-down effects go (0x2BEF4); a message otherwise. Actions end either way. Team counts are not lowered here.
-Messages (read s30, P): away, 0x2BDF0's own (0x319D2(creature, 3, 0), START 0x16EC from row 10 with the pause, CS:0C4F
+Messages (P): away, 0x2BDF0's own (0x319D2(creature, 3, 0), START 0x16EC from row 10 with the pause, CS:0C4F
 of unit 0x127FB) before the status change and the map removal; not away, START 0x1693 (row 24) with CS:0C58
 (spells-effects.md "Revive and put out of play"). Core `FightState.FleeMessage`, Client `CombatChooser.FleeMessage`.
 
@@ -293,4 +295,5 @@ No random draws.
 - Direction to or from a cell off the arena (endless loop); distance to a creature not on the map; the class of an
   unlisted wilderness code (residue).
 - The menu's undo (0x317E1) and the AI's own step choice are left to their callers (`CombatMap.TryPlace`).
-- The drawing: view scrolling 0x310D0 is read (combat-menu.md "View scrolling", Client `CombatView.Scroll`); icons 0x31232 are not modelled in Core.
+- The drawing: view scrolling 0x310D0 is read (combat-menu.md "View scrolling", Client `CombatView.Scroll`); icons
+  0x31232 are not modelled in Core.

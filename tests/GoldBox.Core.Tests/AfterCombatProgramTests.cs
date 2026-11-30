@@ -7,7 +7,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The after-combat step 0x6AA5 against the program itself (s64 lane F): the results 0x5A47 with the share 0x557E and
+/// The after-combat step 0x6AA5 against the program itself (combat-format.md): the results 0x5A47 with the share 0x557E and
 /// the award 0x58D3, the removal 0x672A, the NPC share 0x6866 and the cells the step clears, as
 /// <c>EncounterHost.AfterCombatStep</c> runs them (<see cref="AfterCombat"/>, <see cref="FightRules.NpcTreasureShare"/>).
 /// Fixture: <c>tools/scripts/por_after_oracle.py</c>, private <c>program-v1.3/after_combat.json</c>.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The party icon build and the icon editor's preview run by the program itself (unicorn, EGA model: por_draw_emu.py),
-for GoldBox.Client's IconBuildProgramTests (s64 lane V).
+for GoldBox.Client's IconBuildProgramTests (start-menu.md "Icon editor").
 
 Usage: python3 -I por_iconbuild_oracle.py GAMEDIR OUT.json.gz        (needs unicorn 2.x)
 

@@ -585,7 +585,7 @@ public sealed class FightMenu
     /// 0x15193: a defender whose enemy side (START 0x2F57) is the attacker's hostile byte is attacked without a
     /// question, and so is anyone when the attacker is computer-controlled (its 0x10F ≠ 0); else the question first;
     /// yes: VM $6E33 = 1 (DS:6DE2 = 1 too, a byte nothing reads), every okay NPC (status 0, 0x84 &gt; 0x7F) becomes
-    /// hostile and forgets its target, the teams are counted again. s64 lane R (run under emulation): the program
+    /// hostile and forgets its target, the teams are counted again. Run under emulation (AiTurnProgramTests; combat-menu.md "Attack-ally check"): the program
     /// tests the attacker's 0x10F, not the defender's (Core had attacked a Quick ally without the question).
     /// </summary>
     public bool CanAttack(EclCharacter defender)

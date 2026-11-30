@@ -842,7 +842,7 @@ public static class CampScreens
         // (1, 19), the word at column length + 2, the spell name at (1, 20) in colour 10, PauseOnly, START 0x2383.
         var name = AmigaView.Case(who.Name);
         var w = c.Dialog.Text;
-        // (1, 18)–(38, 22): row 17 is not blanked (START 0x4047 at 0x2A3C7; s64 lane T, the Client cleared from row 17).
+        // (1, 18)–(38, 22): row 17 is not blanked (START 0x4047 at 0x2A3C7; the cast message 0x2A332's camp branch, read; its fight branch run in MessageProgramTests).
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         w.Put(TextWindow.Top + 2, TextWindow.Left, name, 11);
         w.Put(TextWindow.Top + 2, TextWindow.Left + name.Length + 1, c.Text[Msg.Casts].Trim(), 10);

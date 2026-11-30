@@ -9,7 +9,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The introduction against the program itself (s64 lane T): the fixture <c>program-v1.3/intro.json.gz</c> (private, from
+/// The introduction against the program itself (start-menu.md §1a): the fixture <c>program-v1.3/intro.json.gz</c> (private, from
 /// <c>tools/scripts/por_intro_oracle.py</c>) holds GAME.OVR 0x6FB run whole under emulation (its waits 0xD4 and the
 /// credits page 0x2DA inside it) on a simulated clock of 40 loop passes per millisecond, with scripted Random draws and
 /// key times: the pictures loaded and shown, every palette write and Delay, the end time and the credits page's pixels.

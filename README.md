@@ -66,8 +66,8 @@ Bonds next).
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.
-- **Not yet**: the other games (Secret of the Silver Blades' scripts already decode and run headless), the module
-  editor and community module import.
+- **Not yet**: the other games (the scripts of Curse of the Azure Bonds and Secret of the Silver Blades already
+  decode and run headless), the module editor and community module import.
 
 ## Download and play
 
@@ -138,7 +138,7 @@ Release downloads are built by `.github/workflows/build.yml` when a `v*` tag is 
 | `src/GoldBox.Characters`, `src/GoldBox.CharacterTool` | The character manager and its command line (`goldbox-chars`). |
 | `src/GoldBox.Client` | The MonoGame front end. |
 | `src/GoldBox.Tools` | Developer tools: run and compare scripts, views and the overland map. |
-| `docs/module-format.md` | The module format spec (draft). |
+| `docs/module-format.md` | The module format spec (format 0.x). |
 | `docs/release-notes/` | The notes of each release. |
 | `docs/re/` | Our own specs of the original formats and program behaviour, with what is still unconfirmed. |
 | `tools/scripts/` | Python tools for the original formats and for testing against emulators. |

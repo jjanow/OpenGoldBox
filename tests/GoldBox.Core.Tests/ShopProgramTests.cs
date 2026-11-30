@@ -7,7 +7,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The temple's pay question 0x4636 and the shop's Buy 0x7035 against the program itself (s64 lane F): private fixture
+/// The temple's pay question 0x4636 and the shop's Buy 0x7035 against the program itself (shop-format.md): private fixture
 /// <c>program-v1.3/shop.json</c> made by <c>tools/scripts/por_shop_oracle.py</c>. The answer, the record, its items,
 /// the pool and the row-24 messages must equal the program's (<see cref="Money.Pay"/>, <see cref="ShopRules.Buy"/>).
 /// </summary>

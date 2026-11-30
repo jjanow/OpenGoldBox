@@ -1,7 +1,7 @@
 # Survey: Unlimited Adventures (FRUA) v1.2, DOS — formats and scripting
 
-Status: **survey** (2026-11-17). Purpose: learn what the last Gold Box engine needs before we write
-`docs/module-format.md` (PLAN section 2) and the FRUA importer (phase 7). Formats and the event model only; no
+Status: **survey**. Purpose: what the last Gold Box engine needs from `docs/module-format.md` (PLAN section 2) and
+the FRUA importer (phase 7). Formats and the event model only; no
 rules work. **Data layouts** (sizes, chunks, headers, records, id tables, the dispatch table, routine entry points
 and strings) are checked against the v1.2 files and `CKIT.EXE`. **Engine behaviour** (condition meanings, run loop,
 triggers, packing methods, text folding) is read from the talonius reconstruction at the cited EXE offsets and was
@@ -14,7 +14,8 @@ Offsets inside data files are **0-based** (the UA Shell HackDocs number bytes fr
   hold PKZIP self-extractors (`FRUADST1..3.EXE`, opened with 7z); together they unpack to the install tree below.
   v1.0 (`v1.0_1993_3.5in-720K+1.44M/`) was unpacked too for a diff.
 - **Program:** `CKIT.EXE` v1.2, 587,843 bytes, sha256
-  `eb64aa5e44b6afffcc634a3f39dea639386412e6bb50c1b1ddf06a1583237550` (the same hash as the talonius target). Offsets below are file offsets in this EXE.
+  `eb64aa5e44b6afffcc634a3f39dea639386412e6bb50c1b1ddf06a1583237550` (the same hash as the talonius target). Offsets below are file
+  offsets in this EXE.
 - **Designs checked:** the shipped `HEIRS.DSN` (26 areas) and `TUTORIAL.DSN`; two community designs from the UA
   file archive: `3fightsandabeer.zip` and `abyss.zip`
   (http://frua.rosedragon.org/pc/modules/0-9/3fightsandabeer.zip, http://frua.rosedragon.org/pc/modules/a/abyss.zip).
@@ -27,8 +28,7 @@ Offsets inside data files are **0-based** (the UA Shell HackDocs number bytes fr
   Used to find routines; every routine cited below was located in the shipped EXE by offset.
 - `UAHELP.TXT` (the shipped designer help) for editor limits.
 
-Throwaway readers (IFF chunks, HLIB libraries, event tallies, 6-bit text) lived in the session scratch folder;
-nothing went into `tools/`.
+The readers used here (IFF chunks, HLIB libraries, event tallies, 6-bit text) were throwaway scripts, not in `tools/`.
 
 ## Summary
 

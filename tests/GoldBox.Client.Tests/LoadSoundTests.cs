@@ -6,7 +6,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// ECL sound in a loaded game's vector 4 (sound.md "D (s39): ECL sound in a load's vector 4"): the party menu's Load and
+/// ECL sound in a loaded game's vector 4 (sound.md "ECL sound in a load's vector 4"): the party menu's Load and
 /// a load at the start (<c>--save</c>) both run vector 4 with the Client's sound attached, so both cue the step tune and
 /// tune 10 (DOSBox-X s39 at the party menu; the Client's null sink s42: tune 9, then tune 10 110 ms later, on a party
 /// menu Load). Skipped without GOLDBOX_POR_DIR.

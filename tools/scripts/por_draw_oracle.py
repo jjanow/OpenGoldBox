@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """START's picture primitives (segment 0464) run by the program itself under unicorn with an EGA card model
-(por_draw_emu.py), for GoldBox.Client's DrawProgramTests (s64 lane V).
+(por_draw_emu.py), for GoldBox.Client's DrawProgramTests (por-art-formats.md "DOS drawing primitives").
 
 Usage: python3 -I por_draw_oracle.py GAMEDIR OUT.json[.gz]       (needs unicorn 2.x)
 
@@ -251,7 +251,7 @@ class Oracle:
                     items = rnd_items(rng, w8, h, 1)
                     rec, _ = e.load_block(encode_block(w8, h, 0, 0, items), colour=0, mask=1)
                     # a picture wholly outside the buffer (above it, or x = 21) leaves span entries that make the
-                    # next flush copy wrong ranges (s64-lane-V.md); only pictures that reach into the buffer here
+                    # next flush copy wrong ranges (por-art-formats.md "DOS drawing primitives"); only pictures that reach into the buffer here
                     y = rng.randrange(-2, 21)
                     while y * 8 + h <= 0:
                         y = rng.randrange(-2, 21)

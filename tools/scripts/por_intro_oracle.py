@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The introduction GAME.OVR 0x6FB (logo, title with the lightning, credits page 0x2DA, the waits 0xD4) from the
-program itself, under unicorn (por_emu.py), for GoldBox.Client's IntroProgramTests (s64 lane T).
+program itself, under unicorn (por_emu.py), for GoldBox.Client's IntroProgramTests (start-menu.md §1a).
 
 Usage: python3 -I por_intro_oracle.py GAMEDIR OUT.json.gz
 

@@ -8,7 +8,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The after-combat summary (GAME.OVR 0x5E94) against the program itself (s64 lane R): the private fixture
+/// The after-combat summary (GAME.OVR 0x5E94) against the program itself (combat-format.md): the private fixture
 /// <c>program-v1.3/summary.json</c> (<c>tools/scripts/por_summary_oracle.py</c>) holds, for every combination of the
 /// four flags and many shares, the window, the fixed-cell lines (column, row, colour, text) and the menu text the
 /// program draws; <see cref="VenueScreens.Summary"/> must show the same, with the program's texts.

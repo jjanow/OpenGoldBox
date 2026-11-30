@@ -87,7 +87,7 @@ Notes from the check:
 | File family | Block size(s) | Note |
 |---|---|---|
 | `GEO?.DAX` | 1026 | u16 0x0400 + 4 × 256-byte planes (16×16 map) |
-| `ECL?.DAX` | 2171–7679 | 2-byte prefix `[?]`, then script loaded at VM address $9900 |
+| `ECL?.DAX` | 2171–7679 | 2-byte prefix (u16 0x1388, dropped by the loader: `ecl-format.md` "Block layout"), then script loaded at VM address $9900 |
 | `WALLDEF?.DAX` | 780 / 1560 / 2340 | multiples of 780 = 5 walls × 156 bytes |
 | `MON?CHA.DAX` | 285 | same 285-byte record as `CHRDATA*.SAV` |
 | `MON?ITM.DAX`, `ITEM?.DAX` | n × 63 | 63-byte item records |
@@ -97,5 +97,9 @@ Notes from the check:
 
 ## Amiga
 
-The Amiga ports use a different DAX container (and keep all ECL scripts in one `ecl.dax` on disk 2) per the
-wish-goldbox docs (GPL-3.0 code; reference only). Not verified by us `[?]`.
+The Amiga ports use a different DAX container and keep all ECL scripts in one `ecl.dax` on disk 2 (also described
+by the wish-goldbox docs, GPL-3.0 code, reference only). Verified by us on Amiga PoR v1.0: big-endian, `u16
+index_bytes`, then 10-byte entries `u16 id, u32 offset, u16 comp_size, u16 raw_size` (note the size order), then the
+data; each block is a ByteKiller stream decoded from its end, with a checksum (the XOR of all longs read). All 843
+blocks in the 25 DAX files of the data disk decode and consume their stream exactly. The engine reader is
+`AmigaDaxFile` (`src/GoldBox.Data/Dax/`).

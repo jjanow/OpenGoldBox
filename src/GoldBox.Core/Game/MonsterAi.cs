@@ -360,7 +360,7 @@ public sealed class MonsterAi : IFightController
     /// 0x15FDF (stub 0x68). The remembered target (+0x0A) stays when not <paramref name="forceNew"/> and it is on the
     /// other side, in play and may be chosen; else it is cleared. Without one, up to two passes (the second with
     /// obstacles ignored, arena byte +6 = 1, when not <paramref name="forceNew"/>: the program tests its last
-    /// parameter, the one the clearing tests too; s64 lane R, run under emulation): the enemies within
+    /// parameter, the one the clearing tests too; run under emulation, combat-ai.md "Target search"): the enemies within
     /// <paramref name="range"/> (START 0x2FD3, whose lines read that byte), then up
     /// to 20 tries of 1d(count): an entry is taken when (relaxed and obstacles ignored) or it may be chosen; else it
     /// is struck out, and the pass ends when none is left.

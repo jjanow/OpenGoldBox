@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DOS text-cell drawing, row-24 messages and the timing helpers from the program itself: START routines run under
-unicorn (por_emu.py) with a small EGA model, for GoldBox.Client's TextDrawProgramTests (s64 lane T).
+unicorn (por_emu.py) with a small EGA model, for GoldBox.Client's TextDrawProgramTests (view3d.md "Font").
 
 Usage: python3 -I por_textdraw_oracle.py GAMEDIR OUT.json[.gz]   (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

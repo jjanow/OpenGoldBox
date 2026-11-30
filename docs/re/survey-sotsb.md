@@ -1,10 +1,10 @@
 # Survey: Secret of the Silver Blades (DOS, 1990): formats and ECL
 
-Status: **survey** (2026-11-18). Formats and the ECL VM only, no rules work. Its job is to place Silver Blades (SotSB)
+Status: **survey**. Formats and the ECL VM only, no rules work. Its job is to place Silver Blades (SotSB)
 between Pool of Radiance (PoR, `ecl-format.md`) and Pools of Darkness (PoD, `survey-pod.md`), so that each ECL change
 in the module format's VM profiles (`docs/module-format.md` §5.1) can be dated. Facts are read from the files and the
-program; each one names its offset or tool. Anything not checked is marked `[?]`. A quick check of Curse of the Azure
-Bonds (Curse, 1989) was added where it dates a change (section 8).
+program; each one names its offset or tool. Anything not checked is marked `[?]`. Curse of the Azure Bonds (Curse, 1989)
+appears where it dates a change (section 8; its own spec is `cotab-ecl.md`).
 
 Main target: **v1.30** (1990-10, two 360K disks). The WizardWorks AD&D Collectors Edition vol. 1 disk (1992, "v1.3")
 holds byte-identical `SECRET1.EXE`/`SECRET2.EXE` archives, so it is the same release. v1.00, v1.10 and v1.20 were
@@ -123,10 +123,11 @@ Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A (the same structure 
 - New in region 0: a read of **$4BEA** returns the facing byte DS:89D9 (OVR 0xA10C).
 - **Character view**: PoR's redirection scheme, same case offsets relative to the area base. Reads (OVR 0x9830) take
   `addr − $7C00` and map it into the **439-byte** record (e.g. case 0x18 → record 0x19, 0xA0 → 0xEE, 0xBB–0xC3 → words
-  0x103–0x10B, 0xF7 → 0x14E, 0x11B → 0x1B6); the offsets inside the record are SotSB's. New cases over PoR: 0x15,
-  0x19, 0x72, 0x73, 0x76, 0xC5, 0xC9–0xD0 (each a pair of record bytes chosen by a flag), 0xD6, 0x119. Writes (OVR
-  0x9D20) keep PoR's cases, with the byte range at 0x1B–0x65 (PoR 0x20–0x70), and add 0xC5 and 0x119. The disk cell is **$7F12** (case 0x312, PoR $6E12); writing $7F22/$7F24/$7F26
-  with a large value loads a wall set into slot 1/2/3, as PoR's $6E22–$6E26 (comparison against 0x80, OVR 0x9ED2).
+  0x103–0x10B, 0xF7 → 0x14E, 0x11B → 0x1B6); the offsets inside the record are SotSB's. New cases over PoR: 0x15, 0x19,
+  0x72, 0x73, 0x76, 0xC5, 0xC9–0xD0 (each a pair of record bytes chosen by a flag), 0xD6, 0x119. Writes (OVR 0x9D20)
+  keep PoR's cases, with the byte range at 0x1B–0x65 (PoR 0x20–0x70), and add 0xC5 and 0x119. The disk cell is **$7F12**
+  (case 0x312, PoR $6E12); writing $7F22/$7F24/$7F26 with a large value loads a wall set into slot 1/2/3, as PoR's
+  $6E22–$6E26 (comparison against 0x80, OVR 0x9ED2).
 - So a SotSB VM is PoR's VM with the region bases moved and a different record behind the redirection table. Script
   addresses differ by the shifts above; the addresses inside special handlers ($C04x, $03DE …) do not.
 
@@ -241,7 +242,7 @@ importer's art path should take SotSB as it is. Per-asset palette work starts wi
 | Record | PoR | Curse | SotSB | PoD | Where checked |
 |---|---|---|---|---|---|
 | Character / monster | 285 | 422 | **439** (0x1B7) | 510 | `CHRDATA1–6.SAV` and all 70 `MON1CHA` blocks = 439; Curse `SAVE\CHRDATA*.SAV` = 422 |
-| Item, in DAX and in memory | 63 | `[?]` | **63** | 17 in DAX, 63 in memory | `MON1ITM` and `ITEM1–3` block sizes are all multiples of 63 |
+| Item, in DAX and in memory | 63 | 63 (`cotab-character-format.md`) | **63** | 17 in DAX, 63 in memory | `MON1ITM` and `ITEM1–3` block sizes are all multiples of 63 |
 | Effect | 9 | 9 (`.FX`) | 9 (`.SFX`) | 9 (`.EFX`) | file sizes 9 and 27 |
 
 - ADD EP (0x41) and the character view (3.3) touch record 0x111–0x117 (class levels), 0x12C (experience, dword),
@@ -304,9 +305,10 @@ changes are content only `[?]` (blocks 48 and 82 not compared in detail).
 
 ## 8. Dating the ECL changes: PoR → Curse → SotSB → PoD → DQK
 
-Since s83 the Curse column is read from v1.3 (`cotab-ecl.md`, which also checks v1.2 against it: the same VM, identical ECL files); before that it came from the quick Curse v1.2 check (dispatcher Curse OVR 0x3BEF, handler counts, IF-skip Curse OVR
-0xA1C2, classifier Curse OVR 0x8929, RETURN Curse OVR 0x133A, save size and writer). Anything else about Curse is
-from the coab notes in `survey-pod.md` or `[?]`.
+The Curse column is read from v1.3 (`cotab-ecl.md`, which also checks v1.2 against it: the same VM, identical ECL
+files; the file side is `survey-cotab.md`). This survey's own Curse v1.2 check agrees (dispatcher Curse OVR 0x3BEF,
+handler counts, IF-skip Curse OVR 0xA1C2, classifier Curse OVR 0x8929, RETURN Curse OVR 0x133A, save size and
+writer).
 
 | Feature | PoR (1988) | Curse (1989) | SotSB (1990) | PoD (1991) | DQK (1992) |
 |---|---|---|---|---|---|
@@ -335,25 +337,23 @@ single files. DQK then fixed the IF-skip.
 
 ## 9. Module-format and VM implications
 
-**Built (s24): the profile `ecl-sotsb-1.3`** (`EclProfiles.Sotsb13`, `EclOpcodes.Sotsb`). It holds
+**Built: the profile `ecl-sotsb-1.3`** (`EclProfiles.Sotsb13`, `EclOpcodes.Sotsb`). It holds
 the layout, the four regions (script region not saved), the opcode rows of 3.5 and the IF-skip chain of 3.4 as data,
 `ReturnOnEmptyStack = Exits`, the CALL ids, PROGRAM ids 0 and 9 with the exit guard $4C38
 (`ProgramExitGuardCell`), the disk cell $7F12 and the banked kinds. 0x3C has no row (its handler neither loads an
-operand nor moves the PC); it keeps the name PROTECT and IF-skip 1. Since s28 the headless VM runs the profile
+operand nor moves the PC); it keeps the name PROTECT and IF-skip 1. The headless VM runs the profile
 (section 10). `EclDecoder` / `EclAnalysis` take a profile, `goldbox-tools ecl-check GAMEDIR --vm ecl-sotsb-1.3`
 and `ecl.py … --vm sotsb` decode the 22 v1.30 blocks with 0 errors, 0 overlaps, 0 unhandled opcodes and 0 IF-skip
 hazards (137,918 bytes, 15,322 instructions, 132,135 bytes on hard paths). `SotsbProfileTests` checks this on the
 player's files (`GOLDBOX_SOTSB_DIR`, skipped without). The scripts use CALL $2DCB, $B203 and $C01E only, and
 PROGRAM 0 and 3. The IF-skip chain, the CALL compares and the PROGRAM cases were re-read in v1.30 for this.
 
-
 1. **`ecl-por-1.3` is the template for a SotSB profile, not the PoD one.** A SotSB VM is PoR's code with: script base
    $8000, the three word areas moved (table 3.3), the IF-skip table of 3.4, RETURN-exits, CLOCK with 2 operands, the
    0x3C stub, 3E–41 handlers, SotSB's CALL and PROGRAM ids, and a redirection table into the 439-byte record. The
-   regions, special cells, residue and width rule stay PoR's. In `EclProfile` (s17) the layout, regions, disk cell,
-   opcode and IF-skip tables, width rule (`FromAddressRegion`) and unmapped read (`StackResidue`) are already data
-   that fits SotSB. The enum members it needed exist since s24 (above); the redirection list, the special-cell
-   changes and the handlers followed in s28 (section 10).
+   regions, special cells, residue and width rule stay PoR's. In `EclProfile` the layout, regions, disk cell, opcode
+   and IF-skip tables, width rule (`FromAddressRegion`) and unmapped read (`StackResidue`) are data that fits SotSB;
+   the redirection list, the special-cell changes and the handlers are built (section 10).
 2. **Region base offsets are a profile field, not a constant.** The same special-cell addresses ($C04B…) sit next to
    moved areas, so "move every address" does not work; the profile must give each region's base.
 3. **Banks stay.** SotSB keeps disk digits for ECL, GEO, WALLDEF, 8X8D and ITEM (3 disks), and a fixed `MON1`. Its
@@ -367,7 +367,7 @@ PROGRAM 0 and 3. The IF-skip chain, the CALL compares and the PROGRAM cases were
 6. **Character transfer:** Curse 422 → SotSB 439 → PoD 510. SotSB's import of Curse characters and the field mapping
    were not read `[?]`.
 
-## 10. Handlers in the headless VM (s28)
+## 10. Handlers in the headless VM
 
 `EclHandlerSet.Sotsb` runs in `EclVm` / `EclMemory`: PoR's handlers, with SotSB's branching off where the program
 differs. Everything below was read from v1.30 `GAME.OVR` for this; the VM code cites the same offsets. Tests:
@@ -380,7 +380,7 @@ PoR's $4900–$4AFF or $6B00–$6EFF).
 - Areas by role: globals $4B00 (DS:67C6), character view $7C00 (DS:67CA), $7A00 (DS:67CE), script $8000 (DS:67D2).
   The fetch is `buffer + A − 0x8000`.
 - **$4CF4** (globals word 500) is the difficulty level of camp Alter > Level (0–4, VETERAN = 2 for a new game):
-  LOADMON scales hostile monsters' HP by it and the scripts read it (`sotsb-difficulty.md`, s75).
+  LOADMON scales hostile monsters' HP by it and the scripts read it (`sotsb-difficulty.md`).
 - Region 0: a read of **$4BEA** gives the facing byte DS:89D9 (OVR 0xA10C). A write of $4BFD / $4BFE sets the sky
   redraw flag DS:A4CE (OVR 0x9F61, PoR's DS:84E8). A write to **$4BE6** that changes it copies the game mode DS:67E7
   to DS:67E8 and sets DS:67E7 = 4 before the store (OVR 0x9F68); `EclMemory.GameMode` / `PreviousGameMode`.
@@ -419,7 +419,7 @@ f (OVR 0x3CBB6): 1 when L > rec 0xEF (signed), else 0; L (OVR 0x3CB44) is 0 unle
 non-zero of rec 0x111–0x116 (rec 0x117 when all six are 0). `[?]` meaning: presumably a dual-class human whose new
 class has passed the old one. 0xCD and 0xCE have no case.
 
-Checked against the program (s28): `tools/scripts/sotsb_view_oracle.py` runs OVR 0x9830 and 0x9D20 under unicorn on
+Checked against the program: `tools/scripts/sotsb_view_oracle.py` runs OVR 0x9830 and 0x9D20 under unicorn on
 random party records; `SotsbViewProgramTests` compares every handled read (516, all but the two residue cases) and
 18,480 writes (record bytes, disk bytes, DS:A4B7, wall-set loads) with `EclMemory`: all equal.
 
@@ -496,6 +496,6 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 - CALL $C018 and $6803; DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
   the record handlers of 10.4's last item; the clock routine OVR 0x2BA0D; the SotSB area loop; DS:67E9 (new-game start
   choice); $4BFC/$4BFF in the save; which accessor is wall and which event; the step / "left the map" logic.
-- Curse: read in s83 (`cotab-ecl.md`, with its own open list).
+- Curse: `cotab-ecl.md` has its own open list.
 - The SotSB record layout and the Curse → SotSB character import; the item file extension; `SOUND.DAX`; the
   `MON1ITM`/`MON1SPC` name builders.

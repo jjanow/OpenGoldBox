@@ -1,4 +1,4 @@
-# Debug tools (phase 6, lane J)
+# Debug tools
 
 Tools for testing and for players who want them: teleport and set an event on the automap, the automap's events
 overlay, every enemy to 1 HP in a fight, and a live ECL monitor. Modelled on the Gold Box Companion (GBC,
@@ -83,7 +83,7 @@ is typed in hex, 00–FF, on a grid that keyboard, pad and mouse can all use. It
 
 ## Events overlay (automap)
 
-With DEBUG TOOLS on, the automap's overlay cycle (S, X, the OVERLAY row) gains a third step, EVENTS, through lane B's
+With DEBUG TOOLS on, the automap's overlay cycle (S, X, the OVERLAY row) gains a third step, EVENTS, through the automap's
 hook `AutomapRender.EventOverlay`. Each square shows its event byte in hex, in light cyan. Squares whose byte is 0, or
 only the sky bit (0x80, which 2,216 of PoR's squares hold), show nothing. The overlay shows every square of the map,
 seen or not (debug view). The hook is process-wide, so only `Program.cs` sets it: at the start and when the switch
@@ -165,10 +165,10 @@ formatting, listing, watched reads), `tests/GoldBox.Client.Tests/DebugToolsScree
 off = nothing, the automap's tools by keys and mouse, the monitor by key and middle click with WATCH and SET, Ctrl+W in
 the goblin fight).
 
-## Open points
+## Decisions
 
-- **Decision (ours, s80): the teleport lands the party as the program's own move does** (x, y, facing, the wall type
-  ahead and the event byte read again, the door-menu flags reset). GBC 2.65 (`gbc.zip`, fetched again s80, read only,
+- **Decision (ours): the teleport lands the party as the program's own move does** (x, y, facing, the wall type
+  ahead and the event byte read again, the door-menu flags reset). GBC 2.65 (`gbc.zip`, read only,
   nothing run) is a closed-source Windows program that pokes the position into the game's memory through offsets kept
   in its binary `Games/NN/Game.dat`; its readme says only "Control + left click you can teleport around the map. Note
   that teleporting to a certain place may not run the event tied to the location and may cause problems." Its code was

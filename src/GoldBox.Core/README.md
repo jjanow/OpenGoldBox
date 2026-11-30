@@ -1,7 +1,7 @@
 # GoldBox.Core: ECL virtual machine
 
-A headless VM for the event scripts (ECL) of Pool of Radiance, DOS v1.3. Built from our own spec,
-`docs/re/ecl-format.md`, only. Code lives in `Ecl/`.
+A headless VM for the event scripts (ECL) of Pool of Radiance, DOS v1.3, described below. Built from our own spec,
+`docs/re/ecl-format.md`, only. The SotSB and Curse dialects run through VM profiles (`docs/module-format.md` §5.1). Code lives in `Ecl/`.
 
 ## What it covers
 
@@ -34,7 +34,8 @@ A headless VM for the event scripts (ECL) of Pool of Radiance, DOS v1.3. Built f
     writes, the $C059/$C05F view colour bytes, the other listed writes);
   - undefined reads ($035F, $C059, unlisted addresses) return the stack residue the VM models (inside COMPARE: the
     previous COMPARE operand read) or else a policy value, and are logged.
-- **Party** (`EclParty`, `EclCharacter`): the 285-byte records and their item records. Used by the redirection
+- **Party** (`EclParty`, `EclCharacter`): the creature records (PoR 285 bytes; each game's fields through
+  `CreatureLayout`, `docs/multi-game.md` step 3) and their item records. Used by the redirection
   table, PARTYSTR, PSURPRISE and FINDITEM. `GoldBox.Data.Por.PorParty` loads it from the files a save names.
 - **Random numbers** (`TurboPascalRandom`): the game's generator. Seed it from a capture to reproduce its rolls.
 - **Save loader** (`GoldBox.Data.Por.PorSaveGame`): fills the memory and the position from `SAVGAMx.DAT`;
@@ -160,7 +161,7 @@ one typing delay per character (the Client itself keeps typing on, as the progra
 Temp folders: the tests write under `<temp>/goldbox-tests/` (on this machine a tmpfs with 1M inodes). Imports go
 through `Support/TestImportCache.cs`: one folder per importer build (a hash of `GoldBox.Data`) and game files, reused
 and touched by later runs. When the Core test assembly loads, it removes its own entries there (and in the Client tests'
-`client-module-cache` / `client-amiga-cache`) that no run has used for three hours (a day before s42). New tests that need a large folder should
+`client-module-cache` / `client-amiga-cache`) that no run has used for three hours. New tests that need a large folder should
 use `TestImportCache`, not a new GUID folder per run.
 
 ## Doors (`Doors/`)

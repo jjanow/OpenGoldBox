@@ -1,10 +1,10 @@
 # Item records, base item table and effect records (DOS Pool of Radiance)
 
 Status: checked on PoR DOS v1.3 (START.EXE sha1 `0640ba4f…`, GAME.OVR sha1 `31c12ed0…`, ITEMS sha1
-`fc6edcdd…`, 2026-11-17). Every field carries one of three labels:
-**verified** = we saw it in the v1.3 code or it holds for every data record; **Lee** / **DrEvil** = taken from
-that source, consistent with the data, not re-checked in code; **`[?]`** = unknown. The table locators and the random-item array were also
-checked on v1.1 and v1.2 programs (ITEMS is byte-identical in v1.1, v1.2 and v1.3).
+`fc6edcdd…`). Every field carries one of three labels: **verified** = we saw it in the v1.3 code or it holds for
+every data record; **Lee** / **DrEvil** = taken from that source, consistent with the data, not re-checked in code;
+**`[?]`** = unknown. The table locators and the random-item array were also checked on v1.1 and v1.2 programs (ITEMS
+is byte-identical in v1.1, v1.2 and v1.3).
 Tool: `tools/scripts/gbitem.py` (reads everything from the player's own files; nothing from the game is embedded).
 
 ## Sources
@@ -98,7 +98,7 @@ record breaks Lee's grouping: the long sword with props (0, 22, 0) (Lee's Flame 
 `3D` > 0, so by the code it is a usable item that casts spell 22 with no charge cost, and never confers an
 effect. Whether the Use menu (OVR 0x2D669) offers it is not read `[?]`.
 
-## Amiga item record (65 bytes; Amiga v1.0, s69)
+## Amiga item record (65 bytes; Amiga v1.0)
 
 The Amiga `program` keeps DOS's fields in DOS's order, with the compiler's alignment: the two words move to even
 offsets (a pad byte before each) and are **big-endian**, so everything from the weight on sits one or two bytes later.
@@ -106,14 +106,14 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
 
 | DOS | Amiga | Size | Field | Evidence |
 |---|---|---|---|---|
-| 00 | 00 | 41 | `name`: the composed name's cache as a **C string** (NUL-ended, the bytes after the NUL are left-overs of longer names; a 41-character name puts its NUL in +0x29) | the naming routine hunk 13 +0x3812 clears +0 and rebuilds it at every call (below); read only to show it (s70) |
+| 00 | 00 | 41 | `name`: the composed name's cache as a **C string** (NUL-ended, the bytes after the NUL are left-overs of longer names; a 41-character name puts its NUL in +0x29) | the naming routine hunk 13 +0x3812 clears +0 and rebuilds it at every call (below); read only to show it |
 | 29 | 29 | 1 | `byte29` | 0 in every record |
 | 2A | 2A | 4 | `next` (pointer; stale on disk) | loader hunk 16 +0x93C / +0x974 clears it, writer +0x740 follows it |
 | 2E–36 | 2E–36 | 9 | `type`, `word3`, `word2`, `word1`, `plus`, `save_bonus`, `equipped`, `hidden`, `cursed` | save files (types and word ids equal DOS's for the same items); Sell's readied test `tst.b $34` (hunk 10 +0x558A); hidden written 4 / 6, cursed cleared by the generator |
-| — | 37 | 1 | pad | never read or written by field (s70): 0 from the generator's and Appraise's clears, carried by whole-record copies and the files |
+| — | 37 | 1 | pad | never read or written by field: 0 from the generator's and Appraise's clears, carried by whole-record copies and the files |
 | 37 | 38 | 2 | `weight`, big-endian | generator `move.w #imm, $38` (hunk 19 +0x4176 …); save files (equal DOS's weights) |
 | 39 | 3A | 1 | `count` | `subq.b #1, $3A` / `cmpi.b #2, $3A`; a 60-dart stack holds 60 |
-| — | 3B | 1 | pad | as +0x37 (s70) |
+| — | 3B | 1 | pad | as +0x37 |
 | 3A | 3C | 2 | `value`, big-endian | `clr.w $3C` / `move.w $3C`; save files (equal DOS's values) |
 | 3C–3E | 3E–40 | 3 | `props` (scroll spells, bit 7 = flagged for scribing; charges / power / handler) | Sell's scribe test `cmpi.b #$7F` on +0x3E, +0x3F, +0x40 (hunk 10 +0x55B2, DOS START 0x23B6); the spell code writes +0x3F := 23, +0x40 := 137 (hunk 7 +0x0942, DOS OVR 0xF515); charges `subq.b #1, $3E` (hunk 10 +0x613C) |
 
@@ -124,31 +124,36 @@ Same layout in the `.itm` file and in memory (the list hangs off the character r
 - The character record's own pointers sit the same way: effect list +0x80 (DOS 0x7F), items +0xCA (DOS 0xC8), the
   next-creature and combat pointers +0x106 / +0x10A (DOS 0x104 / 0x108); name (C string), abilities, memorised
   spells 0x17, class 0x2F and the spell book 0x33 sit as on DOS. The whole Amiga character record: save-format.md
-  "Amiga character record" (s80).
-- Test saves: `por_amiga_test_saves.py --scroll` writes such a record (s69).
-- **Pads** (s70, read whole): no instruction of `program` reads or writes +0x37 or +0x3B by field (a capstone sweep of
+  "Amiga character record".
+- Test saves: `por_amiga_test_saves.py --scroll` writes such a record.
+- **Pads** (read whole): no instruction of `program` reads or writes +0x37 or +0x3B by field (a capstone sweep of
   every code hunk for `$37(An)` / `$3B(An)`, word and long accesses over them, `lea` and indexed modes: only stack
   locals, the scroll props' `$3D(An, Dn)` with Dn 1–3 and the spell book's `$32(An, Dn)` on the character). Every new
   record is either cleared whole (the generator hunk 19 +0x3D0C, 0x41 bytes; Appraise's Keep hunk 19 +0x46A4, 0x41 for a
   gem and 0x42 for a jewel, a harmless slip) or copied whole from another record or a file buffer (hunk 0 +0xABC, 0x41
-  bytes: Take, Trade, Halve, the shop's stock, the pool, monster items, the loader), so the pads are 0 or whatever the
+  bytes: Take, Trade, Halve, the shop's stock, the pool, monster items, the loader; GetMem, Lattice's free-list malloc,
+  does not clear), so the pads are 0 or whatever the
   copied bytes held; the save writes them out (fwrite of the whole record).
-- **Name cache** (s70, hunk 13 +0x3812, run under unicorn: `por_amiga_itemname_oracle.py`, 3000 records,
+- **Name cache** (hunk 13 +0x3812, run under unicorn: `por_amiga_itemname_oracle.py`, 3000 records,
   `AmigaItemNameProgramTests`): arguments (creature, item, column, row, show ready, print; the creature is not used).
-  The routine is DOS's 0x0FE2 step for step: +0 := empty; the ready column (two 6-character texts, as DOS's); the
-  detect marker (any party member with effect 5, walked from hunk 32 +0xAEE by +0x106); the count and a space; the
-  visible words 0x31, 0x30, 0x2F (word table hunk 31 +0x383 + 21 w, C strings, DOS's words byte for byte), each with
-  its plural letter or a space; with print set it draws +0 at (column, row) in pen 28. The appends go through the
-  length-limited join hunk 27 +0x6F4E (limit 40). Every list and print of an item composes the name first (the Items
-  page per row, the pool and Take lists, the shop's stock when it is loaded); the shop's Buy rows (hunk 22 +0x531E)
-  build each row from the stock's cached name and compose it again after the list, as DOS's do (`Trading.StoredItemName`).
-  Two differences from DOS, **original bugs, fixed** (`original-bugs.md`; the Client composes as DOS under every art):
-  (1) the plural test: the visible-word mask is built with `1 << k` (bits 1–3) where DOS has `1 << (k − 1)`, with DOS's
-  constants kept (`vis > 4`), and the second word's test compiles as `(vis == 0) % 2` (hunk 13 +0x39F2–0x3A06, never true),
-  so with a count of 2 or more, not ammunition, not type 0x56, the words 0x31 + 0x30 shown give no plural (DOS: on
-  0x30) and the words 0x30 + 0x2F give one on 0x2F (DOS: none); 125 of the 3000 oracle records; (2) the cut: a word is
-  cut at 40 characters, the single space after it is still appended (41, the NUL on +0x29), and a later word then cuts
-  the name back to 39 (8 records). All other 2867 records are equal to `ItemNames.Compose` (with the ready column).
+  The routine is DOS's 0x0FE2 step for step: +0 := empty; the ready column (two 6-character texts, as DOS's); the detect
+  marker (any party member with effect 5, walked from hunk 32 +0xAEE by +0x106); the count and a space; the visible
+  words 0x31, 0x30, 0x2F (word table hunk 31 +0x383 + 21 w, C strings, DOS's words byte for byte), each with its plural
+  letter or a space; with print set it draws +0 at (column, row) in pen 28 (hunk 13 +0x636A; the effect test is
+  hunk 13 +0x5598). The appends go through the length-limited join hunk 27 +0x6F4E (limit 40; with the copy +0x6F10 and the
+  joining copy +0x6F96), the count through the number text hunk 13 +0x4322. The cache is read only to show it (the list
+  routine hunk 13 +0x2B76 shows +0 of each node), and every list and print of an item composes the name first (the Items
+  page per row, hunk 10 +0x5660; the pool and Take lists, hunk 19 +0x07B6, +0x0000 and hunk 22 +0x5662; the shop's stock
+  when it is loaded, hunk 16 +0x3552); the shop's Buy rows (hunk 22 +0x531E) build each row from the stock's cached name
+  and compose it again after the list, as DOS's do (`Trading.StoredItemName`). Two differences from DOS, **original
+  bugs, fixed** (`original-bugs.md`; the Client composes as DOS under every art): (1) the plural test: the visible-word
+  mask is built with `1 << k` (bits 1–3) where DOS has `1 << (k − 1)`, with DOS's constants kept (`vis > 4`), and the
+  second word's test compiles as `(vis == 0) % 2` (hunk 13 +0x39F2–0x3A06: `tst.b; seq; neg`, then the signed divide
+  hunk 0 +0x1574 by 2, the remainder in d1; never true), so with a count of 2 or more, not ammunition, not type 0x56,
+  the words 0x31 + 0x30 shown give no plural (DOS: on 0x30) and the words 0x30 + 0x2F give one on 0x2F (DOS: none); 125
+  of the 3000 oracle records; (2) the cut: a word is cut at 40 characters, the single space after it is still appended
+  (41, the NUL on +0x29), and a later word then cuts the name back to 39 (8 records). All other 2867 records are equal
+  to `ItemNames.Compose` (with the ready column).
 
 ## Name composition (verified)
 
@@ -183,37 +188,37 @@ item.name := s (max 40)
 - The plural rule only appends a letter; irregular plurals are not handled (that is the original behaviour).
 - The result always ends in a space; `gbitem.py` reports `name_raw` (exact) and `name` (right-trimmed).
 - The word array has 255 entries; v1.3 has 4 empty ones. Word id 0 means "no word".
-- Check (2026-11-17): `.ITM` stored names are produced by this routine with `show_ready` = 1 or 0:
+- Check: `.ITM` stored names are produced by this routine with `show_ready` = 1 or 0:
   27/28 records match exactly (with the matching readied/not-readied prefix); the one mismatch carries a count of 11 in the
   name and 8 in `count` (stale cache after use). `MON?ITM` records have empty names (the game composes them).
   `ITEM?.DAX` names were typed by the authoring tool: 318/352 equal the composed name after trimming, the other
   34 use different spellings (bracketed plurals, other capitalisation). The treasure loader does not rename them;
   the display paths do. An engine must always compose names and never trust the stored string.
 
-**Identify** (verified unless marked). Shop identify (OVR 0x22F8C–0x23131; money rules `shop-format.md`), in this order: confirm prompt;
-if the selected character has ≥ 200 gp, deduct 200 from them, else if the pool DS:67F4 has
-≥ 200, deduct it there (money rules: `shop-format.md`), else show a "not enough money" message and stop. Only after paying: if `hidden` = 0,
-show an "already identified" message (the 200 gp are not refunded in this routine; the Items page offers Id on
-every item, identified or not, so the case is reached: s49); else `hidden` := 0 and re-run the naming routine. Reading a scroll (OVR 0x27466(arg), read whole s49, W by execution: `por_spellcast_oracle.py`;
-reader = current character DS:5D92, scroll = DS:6B80) clears `hidden` if `HasEffect(reader, 0x10)` (any scroll;
-Lee: 0x10 = Read Magic) **or** (`reader+96h` > 0 signed **and** base slot = 12). Creature +96h is the cleric
-level (s8, −1/0 = none; creature spec). In plain terms: a scroll identifies itself when read by someone under
-Read Magic, and a cleric scroll also when read by anyone with a cleric level (druid, paladin and ranger levels do
-not count). Detect Magic (effect 5) only adds the `*` marker; it never clears `hidden`.
-The rest of 0x27466: a scroll still hidden adds nothing; else its bytes 0x3C, 0x3D, 0x3E in order, with arg = 0 every
-byte above 0 (a lone 0x80 lists as spell 0), with arg ≠ 0 only bytes above 0x80, each through the row routine 0x272A5
-(which stores the byte AND 0x7F in DS:476A[n], the n-th spell row, and adds a level heading when the level changes),
-then DS:477F[DS:4843] := the scroll and DS:4843 += 1. **0x27534(arg)** (modes 3 and 6 of the list 0x275B4; mode 2 calls
+**Identify** (verified unless marked). Shop identify (OVR 0x22F8C–0x23131; money rules `shop-format.md`), in this order:
+confirm prompt; if the selected character has ≥ 200 gp, deduct 200 from them, else if the pool DS:67F4 has ≥ 200, deduct
+it there, else show a "not enough money" message and stop. Only after paying: if `hidden` = 0, show an "already
+identified" message (the 200 gp are not refunded in this routine; the Items page offers Id on every item, identified or
+not, so the case is reached); else `hidden` := 0 and re-run the naming routine. Reading a scroll (OVR 0x27466(arg), read
+whole, W by execution: `por_spellcast_oracle.py`; reader = current character DS:5D92, scroll = DS:6B80) clears `hidden`
+if `HasEffect(reader, 0x10)` (any scroll; Lee: 0x10 = Read Magic) **or** (`reader+96h` > 0 signed **and** base slot =
+12). Creature +96h is the cleric level (s8, −1/0 = none; creature spec). In plain terms: a scroll identifies itself when
+read by someone under Read Magic, and a cleric scroll also when read by anyone with a cleric level (druid, paladin and
+ranger levels do not count). Detect Magic (effect 5) only adds the `*` marker; it never clears `hidden`. The rest of
+0x27466: a scroll still hidden adds nothing; else its bytes 0x3C, 0x3D, 0x3E in order, with arg = 0 every byte above 0
+(a lone 0x80 lists as spell 0), with arg ≠ 0 only bytes above 0x80, each through the row routine 0x272A5 (which stores
+the byte AND 0x7F in DS:476A[n], the n-th spell row, and adds a level heading when the level changes), then
+DS:477F[DS:4843] := the scroll and DS:4843 += 1. **0x27534(arg)** (modes 3 and 6 of the list 0x275B4; mode 2 calls
 0x27466(0) on DS:6B80 alone): clears DS:477F[0..48] (49 far pointers) and DS:4843, then walks the reader's items (0xC8,
 next at +0x2A) and calls 0x27466(arg) for each readable one (0x2A255); DS:6B80 is left nil. A pick in mode 3 sets
-DS:6B80 from DS:477F[row] (0x2727D). Two unbounded writes (original bugs, fixed s50): DS:4843 is reset only by
-0x27534, so every mode-2 read (a scroll used through Use) adds its rows to it; after 49 rows since the last scroll
-list of modes 3 / 6 the pointer for row 49 lands on DS:4843–4846 (the count itself and the spell globals DS:4844 /
-DS:4845) and later ones on the globals after them. DS:476A holds 21 spell bytes: a list with more spell rows writes
-the extra bytes over the start of DS:477F (harmless outside mode 3; in mode 3 row 0's scroll pointer gets a spell
-byte from the 22nd row on). **Both original bugs, fixed (user, s50; not options):** Core keeps rows and scrolls as
-lists (`FightSpells` scroll lists), so neither overflow happens: every row keeps its own scroll, and the spell globals
-DS:4844 / DS:4845 are never overwritten (test `ScrollSpellListTests.Lists_past_21_spells_keep_every_row_and_scroll`).
+DS:6B80 from DS:477F[row] (0x2727D). Two unbounded writes (original bugs, fixed): DS:4843 is reset only by 0x27534, so
+every mode-2 read (a scroll used through Use) adds its rows to it; after 49 rows since the last scroll list of modes 3 /
+6 the pointer for row 49 lands on DS:4843–4846 (the count itself and the spell globals DS:4844 / DS:4845) and later ones
+on the globals after them. DS:476A holds 21 spell bytes: a list with more spell rows writes the extra bytes over the
+start of DS:477F (harmless outside mode 3; in mode 3 row 0's scroll pointer gets a spell byte from the 22nd row on).
+**Both original bugs, fixed (user decision s50; not options):** Core keeps rows and scrolls as lists (`FightSpells`
+scroll lists), so neither overflow happens: every row keeps its own scroll, and the spell globals DS:4844 / DS:4845 are
+never overwritten (test `ScrollSpellListTests.Lists_past_21_spells_keep_every_row_and_scroll`).
 
 ## Base item table (`ITEMS`, 16 bytes per type)
 
@@ -230,7 +235,7 @@ are never used. Lookups are `DS:5582 + 16·type + j`.
 | 5 | `rof_x2` | missile rate of fire in half-attacks per round | verified vs Lee 9.2 |
 | 6 | `ac_code` | ≥ 178: body armour/bracers, AC = 10 − (code − 178); 128..177: other AC bonus = code − 128; < 128: none | verified vs Lee 9.2.2 |
 | 7 | `weapon_kind` | 0 slashing, 1 piercing, 128 bashing (Lee notes several types look swapped) | Lee |
-| 8 | `byte8` | 0x80 on most weapons, else 0. **No reader in the program** (v1.3, settled 2026-11-17 by an exhaustive search). Every access to the table uses a displacement 0x5582–0x5591; a byte search of START.EXE (unpacked) and GAME.OVR for all of them finds no 0x558A. The 0x5582 sites are the loader (OVR 0xEBA0), ten reads of byte 0 with index `type shl 4` and nothing added (OVR 0xB05B, 0xC09E, 0xC157, 0x225C4, 0x274A1, 0x2A272, 0x2A288; START 0xDAD, 0xE5E, 0x1822), and two copies of a whole entry to the stack (OVR 0xBE62 AI weapon scoring, 0x13D33 damage vs large) whose copy of byte 8 is never read | unused by v1.3 |
+| 8 | `byte8` | 0x80 on most weapons, else 0. **No reader in the program** (v1.3, settled by an exhaustive search). Every access to the table uses a displacement 0x5582–0x5591; a byte search of START.EXE (unpacked) and GAME.OVR for all of them finds no 0x558A. The 0x5582 sites are the loader (OVR 0xEBA0), ten reads of byte 0 with index `type shl 4` and nothing added (OVR 0xB05B, 0xC09E, 0xC157, 0x225C4, 0x274A1, 0x2A272, 0x2A288; START 0xDAD, 0xE5E, 0x1822), and two copies of a whole entry to the stack (OVR 0xBE62 AI weapon scoring, 0x13D33 damage vs large) whose copy of byte 8 is never read | unused by v1.3 |
 | 9–11 | `dmg_small_medium` | dice count, sides, signed bonus vs. small/medium | verified vs Lee 9.2 |
 | 12 | `range` | missile/throw range, exclusive (Lee's long range + 1) | verified vs Lee 9.2 |
 | 13 | `usable` | class bit mask: 1 magic-user, 2 cleric, 4 thief, 8 fighter, 16 druid, 32 monk, 64 paladin, 128 ranger | bit↔class verified: per-class bit array DS:05D6 (8 bytes) read against the class name array DS:0D38 + 27·k; the test `mask and bit ≠ 0` is DrEvil |
@@ -282,7 +287,7 @@ the **first** item of a TREASURE the byte is never initialised: it holds whateve
 stack slot (the handler's 0x174-byte frame is not cleared; the dispatcher calls every opcode handler at the same
 depth). Chance per item: 0.6 × 0.02 = 1.2 %.
 
-**Sampled in DOSBox-X (s18, residue probe, `dosbox-trace-method.md` "Stack residue probe")**: the handler's BP is
+**Sampled in DOSBox-X (residue probe, `dosbox-trace-method.md` "Stack residue probe")**: the handler's BP is
 always SS:3EE2, so the type byte is the absolute cell SS:3E7D. The probe logged it at the handler's entry and, with
 the run-loop watch, every change of it between instructions:
 - **Writers seen**: LOADPIECES (leaves 1), LOADMON (0), SETUPMON (0x68), COMBAT with its loot screen (0x0F), leaving
@@ -298,7 +303,7 @@ the run-loop watch, every change of it between instructions:
   path from the load and after earlier loot screens (5 samples, 2 boots), $B0FB's path (SETUPMON, PRINTCLR, the
   "press Return" HMENU, CLRMON, LOADMON × 2) once; there the LOADMON writes 0, and ECL6 block 25 has a LOADMON in the
   same place.
-- **The wilderness sites (s24)**, run from their real script code with the probe and the watch (save A placed in each
+- **The wilderness sites**, run from their real script code with the probe and the watch (save A placed in each
   map with `save-area`, the site's flags set, loaded, then stepped in; 14 runs reached TREASURE): ECL6 block 25
   $AAA4 reads **0** (the LOADMON at $AA9D writes 0 right before, as at $B0FB). The other four have no LOADMON:
   ECL7 block 23 $A3CF (the three storerooms, entered from 7,0 E, 4,9 S and 13,13 S, search on from the save or
@@ -380,7 +385,7 @@ the run-loop watch, every change of it between instructions:
    weight = word n+3; `count` := 0; value = word n+4; `props` 3C–3E = low bytes of words n+5..n+7. This overwrites
    what step 2 set for a javelin.
 
-**DOSBox (s11, `treasure_shop` captures)**: two seeded runs of `TREASURE …, 0x88` (8 random items each, from a
+**DOSBox-X (`treasure_shop` captures)**: two seeded runs of `TREASURE …, 0x88` (8 random items each, from a
 patched save) match `TreasureMaker` byte for byte from 0x2E to 0x3E, item for item, and the RandSeed after the
 eight items equals the program's (`TreasureShopCaptureTests`): **D** for the class roll, the generator and the draw
 order (weapons, a ring, both scroll kinds, a type-93 item; neither run hit a second roll of 48/49).
@@ -405,7 +410,7 @@ is one Random call on the shared generator (RandSeed).
 | 4 | `value` (3A–3B) |
 | 5–7 | `props` 3C, 3D, 3E (low bytes) |
 
-The copy also sets `plus` := 1 and `save_bonus` := 1 (both := 2 for n = 97) and `count` := 0.
+The copy's other writes (`plus`, `save_bonus`, `count`): step 5 above.
 
 ## Effect record (9 bytes)
 
@@ -452,7 +457,7 @@ All found by code patterns, not fixed addresses (works on v1.1, v1.2 and v1.3):
 - `random`: `{program, entries:[{magic, ds_offset, word_2f, word_30, word_31, weight, value, props[3], name}]}`.
 - `words`: the word and spell arrays as read from the player's program (local use only; not for publishing).
 
-## Verification (2026-11-17)
+## Verification
 
 - Decoded every item record in every v1.3 file (12 `.ITM`, 8 `MON?ITM.DAX`, 8 `ITEM?.DAX`: 681 records):
   all types < 128, every non-zero word id resolves, no empty names, no trailing bytes.
@@ -475,9 +480,9 @@ All found by code patterns, not fixed addresses (works on v1.1, v1.2 and v1.3):
 - `byte29`; `weapon_kind` oddities.
 - Effect id 0 record in `MON4SPC.DAX` block 105.
 - The type of a random TREASURE's first item when its second roll is 48/49 in a module whose TREASURE follows other
-  opcodes than the v1.3 sites (stack residue, path-dependent; 0 at all seven v1.3 sites in DOSBox-X, s18 and s24; see
+  opcodes than the v1.3 sites (stack residue, path-dependent; 0 at all seven v1.3 sites in DOSBox-X; see
   "Random treasure").
 
-Settled 2026-11-17 by code read: base `byte8` is never read; consumable vs worn (`3E`) and the handler codes; `save_bonus`; scroll
-self-identification (+96h = cleric level); holy water 1d6 + 1 against effect-117 creatures; the random item maker 0x25C99 in full (weights, value
-multipliers, draw order, naming pass).
+Settled by code read: base `byte8` is never read; consumable vs worn (`3E`) and the handler codes; `save_bonus`; scroll
+self-identification (+96h = cleric level); holy water 1d6 + 1 against effect-117 creatures; the random item maker
+0x25C99 in full (weights, value multipliers, draw order, naming pass).

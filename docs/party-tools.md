@@ -1,6 +1,6 @@
 # Party tools, item cheats and item options
 
-Status: **draft 1, built** (phase 6, lanes E and H). Code: `src/GoldBox.Core/Game/PartyTools.cs` (the tools on the
+Status: **built** (phase 6). Code: `src/GoldBox.Core/Game/PartyTools.cs` (the tools on the
 records), `src/GoldBox.Client/Screens/PartyToolsScreen.cs` (the PARTY TOOLS page), `src/GoldBox.Client/Play/PartyQol.cs`
 (item details, sorting, the party watch), `src/GoldBox.Client/Play/RaceHackStore.cs`; settings in
 `ClientSettings.Party.cs`, rows in `SettingToggle.Party.cs`. The character editor of the character manager is in
@@ -72,7 +72,7 @@ checked: a readied item the new class may not use stays readied. GBC also gives 
 levels in a fight so they sweep (GBC 2.31: "fighter-levels during combat so that they get the sweep-ability. These
 levels are removed after combat"); see "Paladin and ranger sweeps" below.
 
-**Paladin and ranger sweeps (decision, ours, s80).** PoR's sweep budget (fight record +5) is record 0x6B, which the
+**Paladin and ranger sweeps (decision, ours).** PoR's sweep budget (fight record +5) is record 0x6B, which the
 recalculation (START 0x1758) sets to the fighter level 0x98 (at least 1), so a converted paladin or ranger (fighter
 level 0) sweeps one creature at most. GBC writes fighter levels into the record for the fight; how many it writes was
 not read (its code is not traced, `re/gbc-features.md`). Ours: with CLASS CONVERSIONS on, a member whose class code
@@ -95,7 +95,7 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 | QUICK OFF AFTER FIGHTS | OFF | When a fight ends, Quick (0x10F) is turned off for every member the program's own "party to manual" takes back (0x84 < 0x80, status not animated). |
 
 - Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
-  defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`, read s80): amount 50, highest plus per game 0 for PoR
+  defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
   Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`). The later games' ammunition types and their plus
   come with each game (phase 5).
@@ -119,6 +119,6 @@ keep their order. Off: the pack's own order.
 `qol.raceHack` (module-format.md §15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
 changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
 
-## 6. Open points
+## 6. Later games
 
-None for PoR. Phase 5: each later game's ammunition types and GBC's highest plus for it (§3).
+None open for PoR. Phase 5: each later game's ammunition types and GBC's highest plus for it (§3).

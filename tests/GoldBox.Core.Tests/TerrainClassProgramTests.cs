@@ -9,7 +9,7 @@ namespace GoldBox.Core.Tests;
 /// <c>program-v1.3/terrain_class.json</c> (<c>tools/scripts/por_terrainclass_oracle.py</c>, the routine's local poisoned
 /// three ways). A code an arm names gives the same class whatever the stack held, and
 /// <see cref="ArenaBuilder.TerrainClass"/> gives it too. A code no arm names returns the stack's leftover byte (in the
-/// real fight start a pushed byte of an earlier call, which moves with the DOS stack address and the dice: s68 lane R):
+/// real fight start a pushed byte of an earlier call, which moves with the DOS stack address and the dice: combat-map.md "Wilderness builder"):
 /// an original stale value, fixed as class 0 (docs/re/original-bugs.md).
 /// </summary>
 public class TerrainClassProgramTests

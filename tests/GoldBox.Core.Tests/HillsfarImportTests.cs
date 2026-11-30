@@ -5,7 +5,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// Curse's Hillsfar import (docs/re/hillsfar-import.md), matched against what Curse v1.3 wrote in DOSBox-X
-/// (tests/fixtures-private/hillsfar, s80 lane H): twenty-five characters over the three paths (merged into a Curse .GUY,
+/// (tests/fixtures-private/hillsfar): twenty-five characters over the three paths (merged into a Curse .GUY,
 /// into a PoR .CHA, new).
 /// </summary>
 public class HillsfarImportTests

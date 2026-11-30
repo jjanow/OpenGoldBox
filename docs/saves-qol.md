@@ -1,4 +1,4 @@
-# Saves: QoL options (phase 6 lane F)
+# Saves: QoL options
 
 The Client's save options. With every one off, Save and Load are the original's: slots A–J, the program's slot menus
 (camp, training hall, party menu), engine saves `x.json` in the save folder (docs/re/save-format.md,
@@ -36,16 +36,15 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
   BACKUPS on, `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
 - **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
   count; the program shows no date).
-- **Area names:** from the module only (since s78): the area of the save's script ($49F2), `areas/<script>.json`
+- **Area names:** from the module only: the area of the save's script ($49F2), `areas/<script>.json`
   (`module-format.md` §6). On the overland (location type 2–4; $49C5 is stale there) its `overland.name`, else its
   `mapNames` entry for the save's map ($49C5); then its `name`; else `AREA n` (n = $49F2; also for a module without
   names, on the overland too). Upper case, cut to 19 characters. The PoR importer writes the names (our own short
   ones, not game text: each map's after geo-format.md "Maps and areas", WEST / CENTRAL / EAST WILDERNESS for the
-  overland of 25–27), so a fresh import names every place as the Client's own table did before s78; one change:
-  script 19 (the silver dragon lair, no map of its own) is SILVER DRAGON LAIR, where the table named the stale map.
-  The names changed the module's content hash: a save made on an older import loads with the content mismatch note.
+  overland of 25–27); script 19 (the silver dragon lair, no map of its own) is SILVER DRAGON LAIR. The names count in the module's
+  content hash: a save made on an import from before importer 0.7.45 loads with the content mismatch note.
 
-Seen in the Client on Xvfb (s80): the training hall's Load (save C of `por_test_saves.py`: one step, DAMAGE, PROGRAM
+Seen in the Client on Xvfb: the training hall's Load (save C of `por_test_saves.py`: one step, DAMAGE, PROGRAM
 0; the six members removed, so the hall offers Load) opens the Load page with the player's A and J (SLUMS, game time
 `0.00.00 10:50` / `10:56`) and the help in the device used last. Keyboard L then Esc goes back to the hall's menu;
 pad D-pad down and A loads J (the camp at 14,6 S, J's party on the screen and the party HUD); a mouse click on LOAD

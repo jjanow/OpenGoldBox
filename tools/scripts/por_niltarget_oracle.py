@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """0x14E38 (the direction toward a creature, as 0xB3B2 calls it) with a nil target, run by the program itself (v1.3,
-por_emu.py / unicorn), for GoldBox.Core's NilTargetProgramTests (s68 lane R).
+por_emu.py / unicorn), for GoldBox.Core's NilTargetProgramTests (docs/re/combat-ai.md "One step").
 
 Usage: python3 -I por_niltarget_oracle.py GAMEDIR OUT.json      (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

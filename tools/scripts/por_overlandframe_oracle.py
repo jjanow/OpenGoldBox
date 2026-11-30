@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The overland interface's window layout (GAME.OVR 0x2E03F) run by the program itself on lane T's EGA model
+"""The overland interface's window layout (GAME.OVR 0x2E03F) run by the program itself on por_textdraw_oracle.py's EGA model
 (por_textdraw_oracle.py), for GoldBox.Client's OverlandFrameProgramTests (geo-format.md "Overland view, move and entry").
 
 Usage: python3 -I por_overlandframe_oracle.py GAMEDIR OUT.json   (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)

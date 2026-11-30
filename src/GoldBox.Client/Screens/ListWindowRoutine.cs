@@ -4,7 +4,7 @@ namespace GoldBox.Client.Screens;
 
 /// <summary>
 /// The list routine GAME.OVR 0x2D669 whole, with its helpers and the key layer of the menu routine 0x2CC8C under it (read
-/// whole s60, run under emulation by <c>tools/scripts/por_listwin_oracle.py</c>; s60-lane-T.md "The list window"). The
+/// whole s60, run under emulation by <c>tools/scripts/por_listwin_oracle.py</c>; shop-format.md "The list window"). The
 /// pages draw and step through <see cref="ListWindowSteps"/>; this class is the routine as one loop, the reference the
 /// pages' keys and words are checked against (<c>ListWindowProgramTests</c>).
 /// <list type="bullet">

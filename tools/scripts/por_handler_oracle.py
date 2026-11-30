@@ -666,7 +666,7 @@ def main(argv):
             raise RuntimeError('%s %d: %s' % (c['kind'], c['id'], x)) from x
     o.call_setup()
     calls = call_cases(o, random.Random(20261125))
-    # s64 lane F: the rake 73 (0x161CD) and the hold 74 (0x16281), with their own seed after the others (so the
+    # the rake 73 (0x161CD) and the hold 74 (0x16281), with their own seed after the others (so the
     # earlier cases stay as they were); both on a map (DS:65B9 slots), MakeAttack 0x1407F run whole.
     calls += call_cases(o, random.Random(0x161CD), ids=[73, 74], per_id=200)
     for c in calls:

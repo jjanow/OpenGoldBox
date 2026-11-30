@@ -368,7 +368,7 @@ public sealed class EclVm
             return r;
         }
         // 0x40CD-0x40D6: after vector 4 the area loop writes $49F2 = the block now current (DS:84DC), so a NEWECL in
-        // this vector 4 leaves the new block there, not the old one NEWECL wrote (s64 lane X, area-loop oracle).
+        // this vector 4 leaves the new block there, not the old one NEWECL wrote (ecl-format.md "DS:49FF in a switch", AreaLoopProgramTests).
         if (PorHandlers)
             Memory.Write(0x49F2, (ushort)CurrentScript);
         CommandRead();
@@ -523,7 +523,7 @@ public sealed class EclVm
             Memory.ViewMode = 1;
             last = RunVector(Profile.InitVector, maxStepsPerRun);
             // 0x3EFA never tests DS:49FF: after a vector that destroyed the party the pass goes on (view mode, redraw,
-            // vectors 0 and 1, which then run nothing, and the current member restored; s64 lane X, area-loop oracle).
+            // vectors 0 and 1, which then run nothing, and the current member restored; ecl-format.md "DS:49FF in a switch", AreaLoopProgramTests).
             if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript or EclStopReason.ExternalStop))
                 return last;
             LoadPending();

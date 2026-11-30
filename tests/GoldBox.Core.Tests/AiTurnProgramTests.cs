@@ -9,7 +9,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The AI's turn and its units against the program itself (s64 lane R): fixtures made by running the v1.3 routines
+/// The AI's turn and its units against the program itself (combat-ai.md): fixtures made by running the v1.3 routines
 /// under emulation (<c>tools/scripts/por_aiturn_oracle.py</c>, private fixture <c>program-v1.3/aiturn.json</c>): the
 /// key check 0xBB81 and ready the best weapon 0xBF8A (with START 0x1758, 0x2250A and 0x1351E run).
 /// </summary>

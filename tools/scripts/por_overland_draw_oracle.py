@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The overland view draw GAME.OVR 0x2DE38 run by the program itself (unicorn: por_draw_emu.py), for GoldBox.Client's
-OverlandDrawProgramTests (s64 lane V).
+OverlandDrawProgramTests (geo-format.md, 0x2DE38).
 
 Usage: python3 -I por_overland_draw_oracle.py GAMEDIR OUT.json.gz        (needs unicorn 2.x)
 

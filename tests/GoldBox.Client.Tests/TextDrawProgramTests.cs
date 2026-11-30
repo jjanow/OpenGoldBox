@@ -9,7 +9,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// DOS's text-cell drawing against the program itself (s64 lane T): the fixture <c>program-v1.3/text_draw.json.gz</c>
+/// DOS's text-cell drawing against the program itself (view3d.md "Font"): the fixture <c>program-v1.3/text_draw.json.gz</c>
 /// (private, from <c>tools/scripts/por_textdraw_oracle.py</c>) holds START routines run under emulation with an EGA plane
 /// model over a patterned screen and a made-up 256-glyph font: the glyph routine 0x726F, the string draw 0x76B6, the cell
 /// blank 0x767B, the box blanks 0x4047 / 0x7E63, the frame 0x3F10 (its symbols logged), the window 0x41F8, the row-24
@@ -324,7 +324,7 @@ public class TextDrawProgramTests
     /// <summary>
     /// START 0x7CCF GetTime: h · 360000 + (m · 6000 mod 65536) + s · 100 + hundredths. The minutes' product keeps only
     /// its low word (0x7D02–0x7D0C: <c>mul</c>, then <c>xor dx, dx</c>), so from minute 11 the value is off and it drops
-    /// back about 595 s at minutes 11, 22, 33, 44 and 55 (an original slip; docs/re/s64-lane-T.md question 1).
+    /// back about 655 s at minutes 11, 22, 33, 44 and 55 (an original slip; docs/re/start-menu.md "The waits").
     /// <see cref="DosClock.GetTime"/> is the routine.
     /// </summary>
     [OracleFact]
@@ -345,7 +345,7 @@ public class TextDrawProgramTests
     /// <summary>
     /// START 0x8AB2: KeyPressed, then one GetKey (0x89E9), which reads a key and, when it is not 0, reads on while
     /// KeyPressed: every waiting key is taken (the Client's <see cref="Input.ActionInput.Discard"/>). An extended key
-    /// (0 first) is taken as its 0 alone: its scan code and the keys after it stay (docs/re/s64-lane-T.md question 2).
+    /// (0 first) is taken as its 0 alone: its scan code and the keys after it stay (docs/re/view3d.md, 0x8AB2).
     /// Ctrl-S (0x13) read here toggles the sound state DS:5372 as anywhere GetKey reads it.
     /// </summary>
     [OracleFact]

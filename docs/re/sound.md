@@ -1,6 +1,7 @@
 # Sound and music (Pool of Radiance)
 
-Status: DOS v1.3 read in the program (s19) and checked under emulation; Amiga v1.0 music and effect players decoded (s25). Marks:
+Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
+decoded, checked under emulation and in FS-UAE. Marks:
 **P** read in the program, **E** checked by running the program's own routines under emulation
 (`tools/scripts/por_sound_oracle.py`, unicorn), **D** checked against DOSBox-X, `[?]` not settled. Addresses:
 START = offset in the EXEPACK-expanded `START.EXE` load image (segment 0 = offset 0); `CS:xxxx` = offset in the
@@ -24,23 +25,37 @@ The talonius source reconstruction (prior-art.md §3d) was used as a map only; e
 
 | CS | What |
 |---|---|
-| 0x0000 | Sound time: DOS Get Time (INT 21h 2Ch) as centiseconds since midnight |
-| 0x006C | Sound delay(cs): busy-waits until the sound time reaches start + cs (a clock that goes back ends it) |
-| 0x00DC | **Sound command(cmd)**: nothing when the mode is 2. With auto-stop on (DS:5374 ≠ 0) it installs the timer first. cmd 0: silence both devices and close the output gate; 1: open the gate; 255: silence both devices; else tune **cmd − 1** on the configured device (mode 1 → speaker programmer, mode 0 → Tandy programmer). With auto-stop on it then waits **sound delay(10)**, silences both devices and uninstalls the timer |
-| 0x017B | Sound suspend: keep the mode in DS:5373; unless off, install, silence, uninstall |
-| 0x01A5 | **Set auto-stop(n)**: unless off: n > 0 and auto-stop was 0 → uninstall the timer; n = 0 → install it (it stays resident); DS:5374 = n |
+| 0x0000 | Sound time (START 0x8AE0): DOS Get Time (INT 21h 2Ch) as centiseconds since midnight |
+| 0x006C | Sound delay(cs) (START 0x8B4C): busy-waits until the sound time reaches start + cs (a clock that goes back ends it) |
+| 0x00DC | **Sound command(cmd)** (START 0x8BBC): nothing when the mode is 2. With auto-stop on (DS:5374 ≠ 0) it installs the timer first. cmd 0: silence both devices and close the output gate; 1: open the gate; 255: silence both devices; else tune **cmd − 1** on the configured device (mode 1 → speaker programmer, mode 0 → Tandy programmer). With auto-stop on it then waits **sound delay(10)**, silences both devices and uninstalls the timer |
+| 0x017B | Sound suspend (START 0x8C5B): keep the mode in DS:5373; unless off, install, silence, uninstall |
+| 0x01A5 | **Set auto-stop(n)** (START 0x8C85): unless off: n > 0 and auto-stop was 0 → uninstall the timer; n = 0 → install it (it stays resident); DS:5374 = n |
 | 0x01D7 | Driver data starts (below) |
-| 0x137C | Timer install: INT 8 vector to CS:13EA, PIT channel 0 divisor **5041** (0x13B1). The control byte written first (0xB6) selects channel 2; the divisor goes to port 40h, so channel 0 keeps the BIOS's lo/hi mode |
+| 0x137C | Timer install (START 0x9E5C): INT 8 vector to CS:13EA, PIT channel 0 divisor **5041** (0x13B1). The control byte written first (0xB6) selects channel 2; the divisor goes to port 40h, so channel 0 keeps the BIOS's lo/hi mode |
 | 0x13B1 | Timer uninstall (START 0x9E91): old INT 8 back, channel 0 divisor 65535, port 61h bits 0–1 cleared, all four SN76489 attenuators to 15 |
 | 0x13EA | **Timer interrupt**: (an exit countdown, 0 in PoR); unless busy, tick the speaker voices then the Tandy voices; then the BIOS-chain count (CS:01D7, starts at 13): when it reaches 0 it is set to **13** and the BIOS handler runs (which sends its own EOI), else EOI |
 | 0x1477 | Speaker tick |
 | 0x14EC | Tandy tick |
 | 0x157A | Voice step |
 | 0x160B | Stream interpreter |
-| 0x1742 / 0x17AE | Start a tune on the speaker / Tandy (argument: tune id) |
-| 0x181A | Output gate (byte CS:020D, 1 at start) |
+| 0x1742 / 0x17AE | Start a tune on the speaker / Tandy (START 0xA222 / 0xA28E) (argument: tune id) |
+| 0x181A | Output gate (START 0xA2FA; byte CS:020D, 1 at start) |
 
-- **Run under emulation (s64)**: `por_sound_oracle.py --commands` runs the command, suspend, set auto-stop and the delay on a served DOS clock; `PcSoundPlayer` matches port write for port write (`SoundCommandProgramTests`). The sound time keeps only the low word of minutes × 6000, so a delay across minute 11, 22, 33, 44, 55 or an hour ends after one BIOS tick (not modelled). A suspend inside an auto-stop bracket leaves the timer chaining to itself (the program hangs; s64-lane-S.md).
+Linear START addresses are CS + 0x8AE0: CS:0000 = START 0x8AE0, 006C = 0x8B4C, 00DC = 0x8BBC, 017B =
+0x8C5B, 01A5 = 0x8C85, 13B1 = 0x9E91, 181A = 0xA2FA (commands 0 / 1 set the gate). The command 0x8BBC waits a fixed
+sound delay(10) whatever the auto-stop value. The auto-stop callers, each bracketed in Core: the cast flight 0x27E08 /
+0x27E56 and Hold Person 0x286F5 / 0x2874E (`FightSpells`), START 0x2BB1 / 0x2D07 (`CombatPlayer`), the bodies 0x31554
+/ 0x317D6 (`CombatMap`), the missile 0x15011 / 0x15069 (`Fight.MissileFlight`); the start-up 0xEA37 sets 100 (on).
+Suspend is called by Ctrl-S (0x89E9) and the start-up.
+
+- **Run under emulation**: `por_sound_oracle.py --commands` runs the command, suspend, set auto-stop and the delay
+  on a served DOS clock; `PcSoundPlayer` matches port write for port write (`SoundCommandProgramTests`). The sound
+  time keeps only the low word of minutes × 6000, so a delay across minute 11, 22, 33, 44, 55 or an hour ends after
+  one BIOS tick, about 55 ms short (not followed: the engine always waits two; `original-bugs.md` "The clock's minute
+  slip"). A suspend inside an auto-stop bracket installs the timer over the bracket's install, so the saved INT 8
+  vector becomes the driver's own and the uninstalls leave the timer chaining to itself: the program hangs at the
+  next tick. Only Ctrl-S turning sound on (0x89E9) calls the suspend in play (not followed: `original-bugs.md` "Sound
+  suspend hang").
 - **Tick rate**: 1,193,182 / 5041 = **236.69 Hz** (4.22 ms). 13 × 5041 = 65,533 ≈ 65,536, so chaining the BIOS
   every 13th tick keeps the DOS clock at its 18.2 Hz. The voices advance only inside this interrupt.
 - Start-up (OVR 0xEA29): auto-stop = 0, then **set auto-stop(100)**, so auto-stop is **on** by default; the
@@ -136,113 +151,110 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
   start + 13) driver ticks, 14–26 ticks = 59–110 ms. The count is not reset by install or uninstall: after an
   auto-stop sound it is 13 (so the next one gets 26 ticks), after a resident bracket it can be anything. The program
   also stops while it waits (the busy-wait), so every step, hit or miss takes that long.
-- **D (s19, DOSBox-X, PC speaker on, captured from its own null sink; save A in the Slums):** the intro and title
-  are silent. A turn left or right: one 27.4 ms pulse (the step tune's first tick writes divisor 0, i.e. half a
+- **D, exploring (DOSBox-X, PC speaker on, captured from its own null sink; save A in the Slums):** the intro and
+  title are silent. A turn left or right: one 27.4 ms pulse (the step tune's first tick writes divisor 0, i.e. half a
   period of 18.2 Hz; the PIT takes the next divisors only at that half period's end, by when the tune is nearly
   over). A step forward: two such pulses, 275 ms apart (the move's cue, the redraw, the area loop's cue). Turning
   around: nothing. A bump: **106 ms** from the first rise to the final drop = 25 tick intervals, i.e. the 26 ticks
   of the model with the count at 13. `[?]` Not measured: the onset delay after the key (the PIT applies the new
-  channel-0 divisor when the running BIOS period ends, up to 55 ms).
-- **D (s39, DOSBox-X fights, PC speaker and Tandy, each recorded from DOSBox-X's own null sink with `parec`, the
+  channel-0 divisor when the running BIOS period ends, up to 55 ms; "Cast tunes in flight" below).
+- **D, fights (DOSBox-X, PC speaker and Tandy, each recorded from DOSBox-X's own null sink with `parec`, the
   Client's from its own sink with `client_xvfb.sh audio`, same save and seed 12345; `fight_save.py` saves: a vampire
-  MON4 23 with every member on Quick, and ADDNPC 94 + one goblin guard; combat-format.md / combat-menu.md s39):**
+  MON4 23 with every member on Quick, and ADDNPC 94 + one goblin guard; the same runs as in combat-format.md /
+  combat-menu.md):**
   - Heard: steps (a creature's step on the map), impact (hits), miss, the missile's tunes (darts), the body
-    (CreatureDowned). Not heard: a spell's cast tune (no member cast under Quick) `[?]`.
+    (CreatureDowned). Not heard: a spell's cast tune (no member cast under Quick; the cast runs below).
   - **Pitch and shape equal** on both devices: speaker step = one 27 ms pulse; miss ~1.19 kHz (half period 18–19
     samples at 44.1 kHz on both sides); impact ~80 ms rising 275 → 595 Hz; body 500 ms at 100–200 Hz plus its tail
     (~0.73 s in all, ending by itself inside the 0.9 s pause at speed 4); missile ~230 Hz (speaker) / ~3 kHz (Tandy).
     Tandy: step ~59 ms 150 → 230 Hz; miss ~105 ms noise; impact ~84 ms; body cut at the pause end (0.90–0.92 s).
-  - **Fixed**: the body tune started after the downed picture's pause (Core cued it at the map removal, after the
-    display), 0.9 s late; it now starts with the picture (0.17 s after it in DOSBox-X: the picture's drawing time),
-    §3 "Hooks". Tandy noise: the Client restarted the noise register on every write of the noise control, which the
-    driver makes every tick, so the misses were a 237 Hz buzz (FFT peak 475 Hz) where DOSBox-X plays noise; §3. Tandy
-    body: the Client let the tune run 1.37 s past the bracket's end; the bracket now closes at once (§3 "Client").
+  - The body tune starts with the downed picture (0.17 s after it in DOSBox-X: the picture's drawing time; §3
+    "Hooks"); the Tandy noise register restarts as the NCR 8496 does (§3; a restart on every noise-control write,
+    which the driver makes every tick, turns the misses into a 237 Hz buzz, FFT peak 475 Hz, where DOSBox-X plays
+    noise); the Tandy body's bracket closes at once (§3 "Client").
   - **Machine time, not changed**: DOSBox-X at 3000 cycles spends drawing time the Client does not: a creature's steps
     on the combat map come every ~220 ms (Client ~117 ms: the auto-stop wait alone), a dart's flight and so its tune
     last 0.36–0.50 s (Client 0.18–0.34 s; the moving icon's positions are drawn ~15–30 ms apart plus a ~0.15 s end),
     and a step → impact gap was ~0.05–0.1 s longer. Auto-stop lengths vary by a few ticks with the BIOS-chain count,
     which follows the real time spent in the brackets.
-- **D (s41, DOSBox-X spell casts, PC speaker and Tandy, each from DOSBox-X's own null sink with `parec`; the Client's
+- **D, spell casts (DOSBox-X, PC speaker and Tandy, each from DOSBox-X's own null sink with `parec`; the Client's
   from its sink, same save and seed 12345):** save `fight_save.py BASE OUT 1C0B00040004000224 --hp 200 --char
   5:0x9B=12,0x73=12 --spells 5:15,51,47 --monpatch 4:0x32=250,0xB1=250,0x11B=250` (CLRMON; LOADMON 4, 4, icon 2: four
   orcs with 250 HP; Darkstar a level-12 magic-user with Magic Missile, Lightning Bolt and Fireball; the list's last
   entry is lit, so C, C, T casts Fireball in round 1, Lightning Bolt in round 2, Magic Missile in round 3); every
   other member Done / Quit (`fight_frames.py grab` rules `DARKSTAR\|.*CAST.*DONE=c`, `CHOOSE SPELL=c`, `AIM:=t`,
-  `DELAY.*QUIT=q`, `QUICK.*DONE=d`). DOSBox-X dies when a state is loaded into a boot that went on playing: each run
-  boots, loads A, saves a state, seeds it and loads it at once (dosbox-trace-method.md s29).
-  - **The cast tunes were not heard** on either device for any of the three casts: tune 1 (Magic Missile, cue 2618),
-    7 (Lightning Bolt, 2624) and 10 (Fireball, 262A) gave no sample above the noise floor between the target pick and
-    the first damage line, in DOSBox-X as in the Client. **Settled s43**: every one of these casts was aimed at
-    Darkstar's own square (the aim cursor starts on the caster and the driver's `AIM:=t` took it at once: the damage
-    lines name Darkstar, and the s43 rerun's frames show the cursor box on him), so the flight did nothing (below).
-  - **Cast tunes in flight (s43, P, D).** The bracket (OVR 0x27E05 set auto-stop(0), the cue at 0x27E14 / 0x27E23 /
+  `DELAY.*QUIT=q`, `QUICK.*DONE=d`); seeded as in dosbox-trace-method.md "Controlling the dice".
+  - **With `AIM:=t` the cast tunes are not heard** on either device for any of the three casts: tune 1 (Magic
+    Missile, cue 2618), 7 (Lightning Bolt, 2624) and 10 (Fireball, 262A) gave no sample above the noise floor between
+    the target pick and the first damage line, in DOSBox-X as in the Client. Every one of these casts was aimed at
+    Darkstar's own square (the aim cursor starts on the caster and `AIM:=t` took it at once: the damage lines name
+    Darkstar, and a rerun's frames show the cursor box on him), so the flight did nothing (below).
+  - **Cast tunes in flight (P, D).** The bracket (OVR 0x27E05 set auto-stop(0), the cue at 0x27E14 / 0x27E23 /
     0x27E2E, the moving icon 0x27E4D, 0x27E56 set auto-stop(10)) holds the moving icon START 0x25C9 with arguments
-    (caster x, y, aim x, y, **4 frames, 30 ms**): the 4 is the sprite's frame count, not a step count (s41 had it as
-    "a 4-step flight"); the flight draws every third of a square on the path, so it lasts with the distance
-    (combat-menu.md "Moving icon"). With the aim on the caster's own square the path has one entry and the icon
-    returns at once (START 0x2688: under 2 entries → 0x2B85, nothing drawn, no Delay), so set auto-stop(10) follows
-    set auto-stop(0) within a few hundred instructions. The timer install (CS:137C) writes the control byte 0B6h, which
-    selects **channel 2**, then the divisor to port 40h: channel 0 gets the new count without a new mode. An 8254 in
-    the BIOS's mode 3 loads such a count at the end of the running half period (Intel's data sheet; not measured
-    here); DOSBox-X (`src/hardware/timer.cpp`: `write_latch` sets `update_count` for counter 0 in mode 2 or 3 without
-    a new control word, and `track_time` latches it at a half-period end in mode 3; how its IRQ 0 events then move was
-    not read). Either way the driver's first tick comes at most one BIOS period (55 ms) after the install; an
-    empty bracket is uninstalled long before it and the cue sounds nothing there.
-    **D (s43, DOSBox-X 3000 cycles, Tandy, recorded from its own null sink with `parec`; the s41 save and driver
+    (caster x, y, aim x, y, **4 frames, 30 ms**): the 4 is the sprite's frame count, not a step count; the flight
+    draws every third of a square on the path, so it lasts with the distance (combat-menu.md "Moving icon"). With the
+    aim on the caster's own square the path has one entry and the icon returns at once (START 0x2688: under 2 entries
+    → 0x2B85, nothing drawn, no Delay), so set auto-stop(10) follows set auto-stop(0) within a few hundred
+    instructions. The timer install (CS:137C) writes the control byte 0B6h, which selects **channel 2**, then the
+    divisor to port 40h: channel 0 gets the new count without a new mode. An 8254 in the BIOS's mode 3 loads such a
+    count at the end of the running half period (Intel's data sheet; not measured here); DOSBox-X
+    (`src/hardware/timer.cpp`: `write_latch` sets `update_count` for counter 0 in mode 2 or 3 without a new control
+    word, and `track_time` latches it at a half-period end in mode 3; how its IRQ 0 events then move was not read).
+    Either way the driver's first tick comes at most one BIOS period (55 ms) after the install; an empty bracket is
+    uninstalled long before it and the cue sounds nothing there.
+    **D (DOSBox-X 3000 cycles, Tandy, recorded from its own null sink with `parec`; the cast save and driver above
     with `AIM:=n,sleep:0.6,t` so Next picks an orc first):** the cast tunes sound through the flight: Fireball
     388 ms, Lightning Bolt 378 ms, Magic Missile 394 ms, each running into the cast's first damage line; with the
     flight's Delay patched to 200 ms on a scratch copy (OVR 0x27E4B 1Eh → C8h; positions then 214 ms apart) Fireball
     1258 ms and Lightning Bolt 1274 ms, cut at the flight's end, and Magic Missile 812 ms, its own length (Tandy tune 1
-    is silent after 192 ticks = 811 ms, oracle). The s43 rerun with `AIM:=t` repeated s41: three self-aimed casts, no
-    cast tune, only the damage lines (below). In these runs the flight's positions came 43 ms apart (30 ms Delay + drawing)
-    after a ~200 ms view rebuild (ScrollView(…, 255), drawing time at 3000 cycles), so the Client's tune (162 ms for
-    the same Fireball) is shorter by the machine's drawing time (machine time, s40). The first tick's delay after the
-    install (up to 55 ms, also the onset of every auto-stop sound, §2.4 above) is the BIOS clock's phase when the
-    program installs the timer: not modelled `[?]` (it shifts a sound's start, never its length: the auto-stop wait
-    counts the driver's own chained ticks).
-    The uninstall (CS:13B1) mutes the ports and restores INT 8 but leaves the voice blocks: a tune started in an empty
-    bracket runs on in the **next** bracket (the damage line's name animation, START 0x2BB1) from its first tick until
-    that bracket's cue (0x2C14; tune 2's row restarts all four voices: Tandy table B rows 1, 2, 7 and 10 all have
-    four non-zero entries). DOSBox-X's first damage line after the self-aimed Fireball was 224 ms against 200 ms for the
-    others (one capture); after the self-aimed Lightning Bolt and Magic Missile it was 202 / 200 ms. **Settled s44
-    (machine time, no change):** between the install (START 0x2BB1 → 0x8C85) and the cue (0x2C14) the program runs
-    only 0x257E (the sprite's four frame copies, 0x2432) and, for a target off the map window, the combat map's check
-    and scroll (GAME.OVR 0x30E54 / 0x310D0 / 0x31321 / 0x31349); their static call trees hold no Delay (START 0xA69C),
-    PauseOnly, BIOS-tick read or interrupt call (the same scan finds the moving icon's two Delays at 0x2884 / 0x2B4A).
-    So the program spends no time there of its own: the leftover tune sounds only when the driver's first tick (at
-    most one BIOS period after the install) comes before the cue, which depends on the machine's drawing speed and the
-    clock's phase. **D (s44, DOSBox-X 3000 cycles, Tandy (NCR) through `[speaker] tandy=on`, `POOL.CFG` line 2 T,
-    recorded with `parec` from its own null sink; the s41 save with four Fireballs, `--spells 5:47,47,47,47`, driver
-    `AIM:=t`):** four self-aimed Fireballs, 40 damage lines: 39 of 200 ± 1 ms, the first line of the fourth cast 224
-    ms: 16 ms of the Fireball tune at full level (4 ms ticks, spectral centroid ~2.6 kHz against the damage noise's
-    ~4.4–5 kHz), a short gap, then the damage noise's usual ramp from 24 ms on. The other three first lines were 200
-    ms; with the same save, driver and machine a wait of the program's would lengthen every first line, not one in
-    four (the call-tree scan follows direct calls only). The Client's cue follows the install at once (no machine time), so its lines are the 200 ms ones (user s40:
-    machine time is not copied); the BIOS phase is not modelled.
-    **Client (s43)**: `ISoundSink.EmptyResident(cue)`: a cast aimed at its own square (`FlightAnimation.DrawsNothing`)
+    is silent after 192 ticks = 811 ms, oracle). A rerun with `AIM:=t` again gave three self-aimed casts, no cast
+    tune, only the damage lines (below). In these runs the flight's positions came 43 ms apart (30 ms Delay +
+    drawing) after a ~200 ms view rebuild (ScrollView(…, 255), drawing time at 3000 cycles), so the Client's tune
+    (162 ms for the same Fireball) is shorter by the machine's drawing time (machine time, user decision s40). The
+    first tick's delay after the install (up to 55 ms, also the onset of every auto-stop sound, above) is the BIOS
+    clock's phase when the program installs the timer: not modelled `[?]` (it shifts a sound's start, never its
+    length: the auto-stop wait counts the driver's own chained ticks).
+  - **The leftover tune.** The uninstall (CS:13B1) mutes the ports and restores INT 8 but leaves the voice blocks: a
+    tune started in an empty bracket runs on in the **next** bracket (the damage line's name animation, START 0x2BB1)
+    from its first tick until that bracket's cue (0x2C14; tune 2's row restarts all four voices: Tandy table B rows
+    1, 2, 7 and 10 all have four non-zero entries). DOSBox-X's first damage line after the self-aimed Fireball was
+    224 ms against 200 ms for the others (one capture); after the self-aimed Lightning Bolt and Magic Missile it was
+    202 / 200 ms. **Machine time, no change:** between the install (START 0x2BB1 → 0x8C85) and the cue (0x2C14) the
+    program runs only 0x257E (the sprite's four frame copies, 0x2432) and, for a target off the map window, the
+    combat map's check and scroll (GAME.OVR 0x30E54 / 0x310D0 / 0x31321 / 0x31349); their static call trees hold no
+    Delay (START 0xA69C), PauseOnly, BIOS-tick read or interrupt call (the same scan finds the moving icon's two
+    Delays at 0x2884 / 0x2B4A). So the program spends no time there of its own: the leftover tune sounds only when
+    the driver's first tick (at most one BIOS period after the install) comes before the cue, which depends on the
+    machine's drawing speed and the clock's phase. **D (DOSBox-X 3000 cycles, Tandy (NCR) through `[speaker]
+    tandy=on`, `POOL.CFG` line 2 T, recorded with `parec` from its own null sink; the cast save with four Fireballs,
+    `--spells 5:47,47,47,47`, driver `AIM:=t`):** four self-aimed Fireballs, 40 damage lines: 39 of 200 ± 1 ms, the
+    first line of the fourth cast 224 ms: 16 ms of the Fireball tune at full level (4 ms ticks, spectral centroid
+    ~2.6 kHz against the damage noise's ~4.4–5 kHz), a short gap, then the damage noise's usual ramp from 24 ms on.
+    The other three first lines were 200 ms; with the same save, driver and machine a wait of the program's would
+    lengthen every first line, not one in four (the call-tree scan follows direct calls only). The Client's cue
+    follows the install at once (no machine time), so its lines are the 200 ms ones (user s40: machine time is not
+    copied); the BIOS phase is not modelled.
+    **Client**: `ISoundSink.EmptyResident(cue)`: a cast aimed at its own square (`FlightAnimation.DrawsNothing`)
     makes no flight call and an empty bracket: the Client installs, starts the tune and uninstalls under one lock (no
     buffer rendered between), so nothing sounds there and the driver keeps the tune for the next bracket, as the
-    program does; a bracket still deferred is cut, as the uninstall does. Before, the deferred-close rule (§3) kept the
-    bracket open into the damage line's, so the Fireball tune sounded for the ~10 ms before the damage cue plus a
-    buffer (that line came out ~34 ms longer than the other damage lines in the Client's capture). After the change
-    (Client on Xvfb, Tandy, same driver) every damage line of the self-aimed Fireball is 200–202 ms, as DOSBox-X's
-    200 ms ones (the leftover tune gets no time: the Client's cue follows its install at once). Under Amiga sound
-    the effect plays as any cue does (unchanged). Tests `MovingIconCallerTests.A_cast_aimed_*`,
-    `SoundTests.An_empty_bracket_leaves_its_tune_for_the_next_bracket`.
+    program does; a bracket still deferred is cut, as the uninstall does. Measured (Client on Xvfb, Tandy, same
+    driver): every damage line of the self-aimed Fireball is 200–202 ms, as DOSBox-X's 200 ms ones (the leftover tune
+    gets no time: the Client's cue follows its install at once). Under Amiga sound the effect plays as any cue does.
+    Tests `MovingIconCallerTests.A_cast_aimed_*`, `SoundTests.An_empty_bracket_leaves_its_tune_for_the_next_bracket`.
   - **Every damage line in the fight sounds tune 2** (START 0x2B8B, cue 261A): speaker: a 27.5 ms pulse (divisor 0),
     then half periods of 1.5–2.3 ms (≈ 220–330 Hz) and a closing run of 0.4–0.5 ms halves (≈ 1.1 kHz), 147.9 ms
     from the first edge to the last, equal edge for edge (to 0.1 ms) in DOSBox-X and in the Client; Tandy: white
     noise (E4) 199.5–201.5 ms in DOSBox-X, 199.5–213.5 ms in the Client (the bracket closes after the text and the
     frames: drawing time). Fireball: 9 damage lines (four orcs and the party members in the radius, Darkstar
-    included) = 9 tune-2 sounds on both sides, 2.6–2.8 s apart; Lightning Bolt and Magic Missile one each. Before s41
-    the Client played none of them (the name animation was not hooked, §3).
-  - Not seen: tune 3 (an effect line, cue 261C) in these casts; the FS-UAE Sleep cast (§5) shows its Amiga
+    included) = 9 tune-2 sounds on both sides, 2.6–2.8 s apart; Lightning Bolt and Magic Missile one each.
+  - Not seen: tune 3 (an effect line, cue 261C) in these casts; the FS-UAE Sleep cast (§5.6) shows its Amiga
     counterpart. The speaker impacts that follow (orc hits, tune 6 with auto-stop) were 59 ms in the Client against
-    64 ms in DOSBox-X and 84 / 93 ms (machine time, s40: not modelled).
-  - Seen in the same capture, not sound: after Darkstar's own Fireball damage the Client typed the caster's lost-spell
-    line, which DOSBox-X did not show; settled s42: the menu's 0x9B21 clears +0 before casting a begun spell
-    (spells-effects.md "Non-weapon damage"); and the Client's audio once repeated ~25 ms of a tune (two Fireball damage sounds 162/176 ms with a
-    repeated tail) `[?]` (a buffer submitted twice or a capture artefact; not seen elsewhere).
+    64 ms in DOSBox-X and 84 / 93 ms (machine time, user decision s40: not modelled).
+  - Seen in the same capture, not sound: after Darkstar's own Fireball damage the Client typed the caster's
+    lost-spell line, which DOSBox-X did not show: the menu's 0x9B21 clears +0 before casting a begun spell
+    (spells-effects.md "Non-weapon damage"); and the Client's audio once repeated ~25 ms of a tune (two Fireball
+    damage sounds 162/176 ms with a repeated tail) `[?]` (a buffer submitted twice or a capture artefact; not seen
+    elsewhere).
 - Tune lengths (speaker / Tandy, driver ticks until silent, from the emulated driver): step 9: 8 / 16; impact 6:
   65 / 20; miss 8: 9 / 60; bump = impact. With auto-stop the impact and miss sounds are cut to 14–26 ticks.
 
@@ -251,18 +263,19 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
 - `PcSoundDriver` is our implementation of §2.2–2.3 on a 64 KB copy of the driver segment holding the imported data;
   it writes the same bytes to the same ports as v1.3 on every tick for tunes 0–20 on both devices (E,
   `SoundDriverProgramTests`: 600 ticks each, hashed per 25 ticks against the oracle; also a tune started over a
-  running one). Tandy tune 18 is not checked: its stream makes the driver read its own code bytes, which the module
-  does not hold; PoR never plays it.
+  running one; the timer interrupt's tick helpers START 0x9F57, 0x9FCC, 0xA05A and 0xA0EB run inside those ticks and
+  their port writes are what the test compares). Tandy tune 18 is not checked: its stream makes the driver read its
+  own code bytes, which the module does not hold; PoR never plays it.
 - Output: PC speaker = PIT channel 2 in mode 3 (square wave at 1,193,182 / divisor Hz; divisor 0 = 65,536) gated by
   port 61h: bits 0 and 1 set = the wave, bit 1 alone = speaker held high, else low; a DC-blocking filter follows
-  `[?]` (the speaker's analogue response is not modelled). Tandy = SN76489 at 3,579,545 Hz (tone = clock / 32 / period),
-  2 dB per attenuation step. Noise (s39): the Tandy 1000's NCR 8496 as DOSBox-X has it (MAME's NCR8496 model, which
-  DOSBox-X uses on every machine but the PCjr): a 16-bit register (feedback into bit 15, start 0x8000), white noise
-  from bits 1 and 5 with the second inverted, output bit 0; a write of the noise control restarts it only when the
-  white/periodic bit changes (the TI part restarts on every write, which with the driver's write every tick would
+  `[?]` (the speaker's analogue response is not modelled). Tandy = SN76489 at 3,579,545 Hz (tone = clock / 32 /
+  period), 2 dB per attenuation step. Noise: the Tandy 1000's NCR 8496 as DOSBox-X has it (MAME's NCR8496 model,
+  which DOSBox-X uses on every machine but the PCjr): a 16-bit register (feedback into bit 15, start 0x8000), white
+  noise from bits 1 and 5 with the second inverted, output bit 0; a write of the noise control restarts it only when
+  the white/periodic bit changes (the TI part restarts on every write, which with the driver's write every tick would
   repeat the noise each 4.22 ms); data bytes for the noise register are ignored (`TandyNoiseTests`).
 
-**SN76496** (s41): MAME's sn76496.cpp (the code DOSBox-X uses; `tandy_sound.cpp` picks its `sn76496_device` for
+**SN76496**: MAME's sn76496.cpp (the code DOSBox-X uses; `tandy_sound.cpp` picks its `sn76496_device` for
 machine=pcjr and its `ncr8496_device` for every other machine) models three variants that matter here:
 
 | | NCR 8496 (Tandy 1000 EX / HX / TX) | SN76496 (first Tandy 1000 models, PCjr) | PSSJ-3 (Tandy 1000 SL / TL / RL) |
@@ -279,16 +292,16 @@ oracle: 2 damage E4, 4 body E7, 6 impact E7, 8 miss E4, 9 step E6, 10 Fireball E
 writes restarts the register at 0x10000, whose 1 needs 16 shifts to reach the output: at N/512 (E4, 6,991 shifts/s,
 29.5 per 4.22 ms tick) each tick plays ~16 shifts of 0 and then the same ~13 pseudo-random bits, i.e. a buzz with
 the tick's 236.7 Hz period; at N/2048 (E6, 7.4 shifts per tick) the output never leaves 0: the step is silent but
-for the clicks of the attenuator. **D (s41, DOSBox-X machine=pcjr, `POOL.CFG` lines 1 and 2 = T; PoR runs, the
-picture is garbled by the PCjr's video but the sound is PoR's Tandy mode):** turns and steps gave 2–4 ms clicks
-only; misses 104–106 ms with an FFT peak at 473 Hz (the buzz's second harmonic; the NCR machine plays white noise
-there, 105.8 ms); the missile tunes (tone channels) as on the NCR. This is the "237 Hz buzz" the s39 Client made
-by resetting the register on every write: what an early Tandy 1000 or a PCjr plays. Core: `Sn76489Synth(rate,
-TandyChip.Sn76496)` / `PcSoundPlayer(…, chip)` / `PorSound.Player(device, rate, chip)` (`TandyNoiseTests`: the
-SN76496 repeats every tick, correlation > 0.8; at E6 its output is constant). The default stays the NCR 8496 (what
-DOSBox-X's Tandy machine plays). **Offered (user, s42):** the Client's sound choice "TANDY (EARLY)" (`--sound
-tandy-early`, also `pcjr`; settings word `tandy-early`), between TANDY and AMIGA on the controls screen's SOUND row: a
-choice of machine the game supported, not a QoL change.
+for the clicks of the attenuator. **D (DOSBox-X machine=pcjr, `POOL.CFG` lines 1 and 2 = T; PoR runs, the picture
+is garbled by the PCjr's video but the sound is PoR's Tandy mode):** turns and steps gave 2–4 ms clicks only; misses
+104–106 ms with an FFT peak at 473 Hz (the buzz's second harmonic; the NCR machine plays white noise there,
+105.8 ms); the missile tunes (tone channels) as on the NCR. This is the "237 Hz buzz" of a register reset on every
+write (§2.4 "D, fights"): what an early Tandy 1000 or a PCjr plays. Core: `Sn76489Synth(rate, TandyChip.Sn76496)` /
+`PcSoundPlayer(…, chip)` / `PorSound.Player(device, rate, chip)` (`TandyNoiseTests`: the SN76496 repeats every tick,
+correlation > 0.8; at E6 its output is constant). The default stays the NCR 8496 (what DOSBox-X's Tandy machine
+plays). **Offered (user, s42):** the Client's sound choice "TANDY (EARLY)" (`--sound tandy-early`, also `pcjr`;
+settings word `tandy-early`), between TANDY and AMIGA on the controls screen's SOUND row: a choice of machine the game
+supported, not a QoL change.
 
 - The auto-stop model: cue → start the tune, run (BIOS-chain count + 13) ticks, silence; in a resident bracket the
   tune runs until the bracket closes (`PcSoundPlayer`). Rendered, a step is one 27.4 ms pulse and a bump 104–108 ms,
@@ -297,43 +310,40 @@ choice of machine the game supported, not a QoL change.
   the move, turns left/right, the area loop's check after the redraw), the bump (`IAreaUi.Bump`), ECL CALL $BA03 (the
   Client's host), the fight (`FightState.Sound`: impact per hit and on a helpless defender, miss, a creature's step,
   the body routine, a missile's flight, a spell's flight with its own cue for spells 47 and 51, Hold Person's further
-  targets, the second missile flight 0x1417E of a weapon of type 0x2F with its own bracket and cues, s26).
+  targets, the second missile flight 0x1417E of a weapon of type 0x2F with its own bracket and cues).
   The name animation (START 0x2B8B, 10 callers in GAME.OVR: damage and effect messages) is hooked in the Client's
-  fight display (s41, `CombatChooser.ShowHit`): in a fight it opens the resident bracket (0x2BB1), scrolls, cues 261A
+  fight display (`CombatChooser.ShowHit`): in a fight it opens the resident bracket (0x2BB1), scrolls, cues 261A
   (damage, tune 2) or 261C (effect, tune 3) just before the text (0x2C09 / 0x2C14), and closes the bracket after the
   picture's frames (0x2D07), before the damage line's pause (`SoundSettingTests`). Out of a fight 0x2B8B plays nothing.
   Still not hooked `[?]`: sounds outside a fight in the body routine.
 - **Client**: `--sound speaker|tandy|amiga|off` (settings `Sound`, default speaker), also selectable on the SOUND
   row in Controls. Ctrl-S mutes or restores the configured device for the session. With Amiga selected, the
   Client uses the module's sampled effects if available and falls back to the PC speaker otherwise. Output is
-  44.1 kHz stereo (s41: the DOS devices on both sides, the Amiga's channels as on the machine, §5.6). The logic
-  thread waits out a DOS auto-stop sound while the UI thread services the stream.
-  Under Xvfb/PulseAudio (s32), a step called both cues 114 ms apart and the dedicated null-sink recording
-  contained both pulses. `[?]` A resident
-  bracket's length is the program's animation. The missile, spell and Hold Person flights are drawn inside it (s25,
-  `FightState.Flight`, combat-menu.md "Moving icon"), so their tune sounds for the flight; (s39) the downed picture too: the Client's CreatureDowned display opens the
-  bracket, cues the body once the picture is drawn, waits the pause and closes it (OVR 0x31554 / 0x31744 / 0x317D6;
-  `FightState.FrontEndPlaysDowned`, the map removal then cues nothing; a drop the Client does not draw, e.g. turn
-  undead's destroyed, still cues at the removal). A bracket that stayed open while the Client drew (15 ms or more)
-  closes at once, which silences the tune as the timer uninstall does (DOSBox-X s39, Tandy body: cut at 0.9 s); one
-  opened and closed with nothing drawn between stays open until its tune ends by itself or the next sound call.
-- **D (s39): ECL sound in a load's vector 4.** A scratch save (save A with vector 4 = SAVE 8 → $03DE, CALL $BA03,
+  44.1 kHz stereo (the DOS devices on both sides, the Amiga's channels as on the machine, §5.6). The logic
+  thread waits out a DOS auto-stop sound while the UI thread services the stream (timing: "ECL sound in a load's
+  vector 4" below). A resident bracket's length is the program's animation. The missile, spell and Hold Person
+  flights are drawn inside it (`FightState.Flight`, combat-menu.md "Moving icon"), so their tune sounds for the
+  flight; the downed picture too: the Client's CreatureDowned display opens the bracket, cues the body once the
+  picture is drawn, waits the pause and closes it (OVR 0x31554 / 0x31744 / 0x317D6; `FightState.FrontEndPlaysDowned`,
+  the map removal then cues nothing; a drop the Client does not draw, e.g. turn undead's destroyed, still cues at the
+  removal). A bracket that stayed open while the Client drew (15 ms or more) closes at once, which silences the tune
+  as the timer uninstall does (DOSBox-X, Tandy body: cut at 0.9 s); one opened and closed with nothing drawn between
+  stays open until its tune ends by itself or the next sound call.
+- **ECL sound in a load's vector 4 (D).** A scratch save (save A with vector 4 = SAVE 8 → $03DE, CALL $BA03,
   SAVE 10 → $03DE, CALL $BA03, EXIT; the other vectors EXIT) loaded at the party menu (L, B) on both sides.
   DOSBox-X (3000 cycles, PC speaker on, SDL's dummy audio driver, so nothing reaches any sink; the mixer's own WAV
   capture, F12+W): the step tune 9 as one 27.46 ms pulse, then tune 10 (0x3ADE) 109.85 ms after the first rise
   (the step's auto-stop: 26 ticks, the count at 13): a 27.46 ms pulse, then 10.7 / 12.2 / 10.6 ms pulses with 11.9 /
-  12.3 / 11.1 ms gaps, 96.3 ms first rise to last fall. The Client (`client_xvfb.sh audio` on its null sink, PC
-  speaker): the same pulses to 0.05 ms, the second tune 116.67 ms after the first rise, 6.8 ms later than DOSBox-X:
-  the logic thread saw the first cue end only when the 60 Hz buffer (735 samples) holding its stop was rendered, and
-  the second cue then started at the next buffer. **Fixed s41**: while the logic thread waits on an auto-stop cue,
-  `ClientAudio` renders only up to the sample where it ends (`PcSoundPlayer.Render(buffer, untilIdle)`) and holds the
-  output there for up to one buffer (16 ms) for the next sound call, which so starts on that sample, as the
-  program's busy-wait in the sound command does. Measured (the same two cues from a step's vector 0, `fight_save.py
+  12.3 / 11.1 ms gaps, 96.3 ms first rise to last fall. The Client gives the same pulses to 0.05 ms. Its timing:
+  while the logic thread waits on an auto-stop cue, `ClientAudio` renders only up to the sample where it ends
+  (`PcSoundPlayer.Render(buffer, untilIdle)`) and holds the output there for up to one buffer (16 ms; the 60 Hz
+  buffer is 735 samples) for the next sound call, which so starts on that sample, as the program's busy-wait in the
+  sound command does. A call later than the hold starts at the next buffer (without the hold the second tune came
+  116.67 ms after the first rise, 6.8 ms late). Measured (the same two cues from a step's vector 0, `fight_save.py
   … 09000801DE032D0203BA09000A01DE032D0203BA`, the Client on its null sink): step → tune 10 109.86 ms rise to rise, and
-  the step and area-check cues after it 109.84 ms apart (were 114 ms in s32). The very first pair after start-up came
-  128.5 ms apart (the logic thread late, start-up JIT): a call later than the hold starts at the next buffer as before.
-  Test `SoundTests.Rendering_until_idle_stops_where_the_auto_stop_ends_and_the_next_cue_starts_there`.
-  (s42) A party menu Load plays the vector-4 cues as a `--save` start does: scratch save B (the same vector 4, then
+  the step and area-check cues after it 109.84 ms apart. The very first pair after start-up came 128.5 ms apart (the
+  logic thread late, start-up JIT). Test `SoundTests.Rendering_until_idle_stops_where_the_auto_stop_ends_and_the_next_cue_starts_there`.
+  A party menu Load plays the vector-4 cues as a `--save` start does: scratch save B (the same vector 4, then
   PICTURE 2 and an HMENU), L, B in the Client on its null sink: tune 9, then tune 10 110 ms later. Test
   `LoadSoundTests.A_loaded_games_vector_4_sound_plays_on_both_loads` (both paths).
 
@@ -344,7 +354,7 @@ the BIOS-chain count in the interrupt, the two tick routines, the two tune progr
 `audio/dos/pcsound.json`: the data bytes CS:01D7 up to the timer install (base64), their origin and the table offsets.
 The cue table stays in `rules/program.json`'s data segment (DS:2612; found by its shape). See module-format.md §10a.
 
-## 5. Amiga v1.0 (decoded s25; P, E)
+## 5. Amiga v1.0 (P, E)
 
 Read from disk A's `program` (41 hunks) with every hunk loaded at its own base and its RELOC32 entries applied;
 addresses are hunk + offset. **E** here = the program's own player routines run under unicorn (m68k, 68040 model)
@@ -359,7 +369,7 @@ hunk 29. Neither is ever run together with the other (below).
   channels (+0x546: their four volume bytes and AUD0–3VOL = 0), then +0x0: AllocMem an Interrupt node, copy the
   75-byte handler +0x82 into memory and **AddIntServer(INTB_VERTB = 5)**: a vertical-blank server, so both players
   tick at the display rate: on a PAL A500 a non-interlaced frame is 313 lines of 227 colour clocks, so
-  3,546,895 / 71,051 = **49.92 Hz** (D s41: FS-UAE's pitch-to-tempo ratio is this one, §5.6); NTSC would be 60 Hz
+  3,546,895 / 71,051 = **49.92 Hz** (D: FS-UAE's pitch-to-tempo ratio is this one, §5.6); NTSC would be 60 Hz
   `[?]` (which machine the program expects is not stated; a Ubi Soft port, the Client uses PAL).
 - **Handler** (+0x82): when the long "music on" at +0xCC is non-zero it calls the music tick (hunk 27 +0x78B2); else,
   when INTREQR AND INTENAR has the vertical-blank bit, the effect tick (+0x172).
@@ -369,11 +379,11 @@ hunk 29. Neither is ever run together with the other (below).
   +0x78A0. **PlayEffect(n)** (hunk 33 +0x14E, n on the stack): "music on" := 0 and request byte 0 (+0x176) := n.
   So **an effect ends the music**: the music tick no longer runs (its channels are taken over, the voices still
   playing a looped instrument are switched off by the effect's DMA write) and nothing resumes it but the next
-  PlaySong. The music never runs while an effect is wanted. **E (s43)**: the oracle's case "2-e4-2" (song 2 for 100
+  PlaySong. The music never runs while an effect is wanted. **E**: the oracle's case "2-e4-2" (song 2 for 100
   ticks, PlayEffect(4), 100 effect ticks, song 2 again): the first effect tick writes channel 0's sample, length and
   period, then DMACON off for **all four** channels and the volumes 3Ch, 0, 0, 0; from the next tick channel 0 is on
   and channels 1–3 off with volume 0 on every tick; nothing of the song is written again until the next PlaySong.
-  **D (s43, FS-UAE)**: §5.6 "An effect over a song".
+  **D (FS-UAE)**: §5.6 "An effect over a song".
 
 ### 5.2 Music player (hunk 27 +0x78A0 … +0x831E; data hunk 28 +0x16C8 … +0x2C60, samples to the end)
 
@@ -446,26 +456,28 @@ as notes past the 46-entry table `[?]` (none in the data). In the data only spee
   each channel the **repeat part**: AUDxLEN := repeat length / 2, AUDxLC := sample + repeat offset for a looping
   instrument; for a one-shot one the program means the silence pointer (+0x18B8) but indexes it by voice × 4, so only
   voice 0 gets it: voices 1, 2 and 3 repeat from **chip addresses 0, 0 and 2** (the next longs, +0x18BC … +0x18C4),
-  a 2-byte loop of whatever low memory holds (zeros in FS-UAE: silence once the one-shot part has played, D s41).
-- **Paula** (hardware, not program; D s41 against FS-UAE, §5.6): a channel switched off and on within one tick
-  restarts from AUDxLC/LEN (the off comes 280–690 instructions before the on for a new note, far more than a sample
-  word; FS-UAE's state machine then idles the channel, the AUDx request bits being set); the LC/LEN written just after
-  the DMA write (38–104 instructions after it, in the order channel 3, 2, 1, 0) are latched for the next pass, so a
-  sample plays once from its start and then loops its repeat part: the notes of song 2 and of the icon's song 3,
-  checked one by one, start at their sample's start in FS-UAE (none took the repeat pointer, which a write before
-  the channel's first DMA fetch would give; songs 3 at the name and 5 only in band levels, §5.6). A channel switched off **holds its last sample** at its volume (a DC level until the next note; a
-  voice stopped by its duration with the volume still up leaves one). PAL clock 3,546,895 Hz.
+  a 2-byte loop of whatever low memory holds (zeros in FS-UAE: silence once the one-shot part has played, D).
+- **Paula** (hardware, not program; D against FS-UAE, §5.6): a channel switched off and on within one tick restarts from
+  AUDxLC/LEN (the off comes 280–690 instructions before the on for a new note, far more than a sample word; FS-UAE's
+  state machine then idles the channel, the AUDx request bits being set); the LC/LEN written just after the DMA write
+  (38–104 instructions after it, in the order channel 3, 2, 1, 0) are latched for the next pass, so a sample plays once
+  from its start and then loops its repeat part: the notes of song 2 and of the icon's song 3, checked one by one, start
+  at their sample's start in FS-UAE (none took the repeat pointer, which a write before the channel's first DMA fetch
+  would give; songs 3 at the name and 5 only in band levels, §5.6). A channel switched off **holds its last sample** at
+  its volume (a DC level until the next note; a voice stopped by its duration with the volume still up leaves one). PAL
+  clock 3,546,895 Hz.
 - Under emulation (E) the songs use only speed, instruments, envelopes (attack, sustain, release), vibrato and its
   delay; no arpeggio, portamento or slide is ever reached, so those paths (and two cross-voice slips in them: the
-  envelope's flag bit 3 writes the portamento target of voice v + 3, and a byte read at +0x4E belongs to another voice) are transliterated but unchecked by data.
+  envelope's flag bit 3 writes the portamento target of voice v + 3, and a byte read at +0x4E belongs to another voice)
+  are transliterated but unchecked by data.
 
 ### 5.3 Which song plays where (P)
 
 | Song | Played by | Length |
 |---|---|---|
 | 1 | start-up (hunk 10 +0x580) while disk A's `intro` runs, stopped after it (+0x59A); the **camp** menu (hunk 1 +0x4FBC, stopped on leaving, +0x513C) | loops |
-| 2 | **the battle-start line** (hunk 13 +0x24E2): the song number is the word at hunk 31 +0x18C0 (2), skipped when the byte at hunk 32 +0x2D1 is non-zero (P s41: nothing writes it: the battle check is its only relocated reference, no word or long write covers it, and no address taken below it reaches it (the nearest, +0x17E and +0x226, are 168-byte arrays cleared by size); it stays 0. D s41: the song plays at a fight's start in FS-UAE) | stops |
-| 3 | a new character's name accepted (hunk 10 +0x235C, after the name checks) and an icon accepted (the icon-ok question answered Y, +0x433E); both D s41 | stops |
+| 2 | **the battle-start line** (hunk 13 +0x24E2): the song number is the word at hunk 31 +0x18C0 (2), skipped when the byte at hunk 32 +0x2D1 is non-zero (P: nothing writes it: the battle check is its only relocated reference, no word or long write covers it, and no address taken below it reaches it (the nearest, +0x17E and +0x226, are 168-byte arrays cleared by size); it stays 0. D: the song plays at a fight's start in FS-UAE) | stops |
+| 3 | a new character's name accepted (hunk 10 +0x235C, after the name checks) and an icon accepted (the icon-ok question answered Y, +0x433E); both D | stops |
 | 5 | the party is killed (hunk 16 +0x46C2; in a fight, hunk 19 +0x102E) | stops |
 | 4, 6 | no caller (4 stops, 6 loops) | |
 
@@ -509,31 +521,30 @@ is cut by the fight's first sound.
   with the same values in the same order as the program (`AmigaSoundProgramTests`). Songs 2, 3 and 5 last 385 ticks
   (7.71 s at 49.92 Hz), song 4 769; songs 1 and 6 loop after 12,288 and 7,680 ticks.
 - `PaulaSynth` turns the writes into sound (the hardware model above): channels 0 and 3 left, 1 and 2 right, then
-  the A500's output stage on each side (§5.6); `AmigaMusic` ticks the player at 49.92 Hz (s41; 50 Hz before). Client: with the module's Amiga data and sound not off, the Amiga intro (Best / Amiga) starts song 1 and
-  stops it when it ends (`ClientAudio.PlaySong`), after the intro's closing 3 s (`intro` hunk 1 Delays 150 ticks
-  before returning; the program reaches PlaySong(0) at hunk 10 +0x59A after Execute returns, s27). Departure: on the
-  Amiga the song also plays through hunk 25 +0x12A8 (called between Execute and +0x59A; read s28: the Amiga's copy of
-  DOS's start-up 0xE600, allocations, start values and the start-up loads with the loading message on row 24,
-  start-menu.md §1a "After the intro"; no sound call but the out-of-memory quit, hunk 1 +0x6E), so it stops after the disk time `[?]`; the Client, whose
-  loads take no time, stops it at the end of the 3 s. The camp (1), battle (2), name and icon acceptance (3), and
-  party defeat (5) use these same hooks under Best / Amiga presentation or when the selected sound device is
-  Amiga. Amiga effects interrupt a song until another song starts. Output in stereo with the A500's output stage
-  (s41, §5.6). The camp exit stops the camp song.
+  the A500's output stage on each side (§5.6); `AmigaMusic` ticks the player at 49.92 Hz (the PAL frame, §5.1).
+- Client: with the module's Amiga data and sound not off, the Amiga intro (Best / Amiga) starts song 1 and stops it
+  when it ends (`ClientAudio.PlaySong`), after the intro's closing 3 s (`intro` hunk 1 Delays 150 ticks before
+  returning; the program reaches PlaySong(0) at hunk 10 +0x59A after Execute returns). Departure: on the Amiga the
+  song also plays through hunk 25 +0x12A8 (called between Execute and +0x59A: the Amiga's copy of DOS's start-up
+  0xE600, allocations, start values and the start-up loads with the loading message on row 24, start-menu.md §1a
+  "After the intro"; no sound call but the out-of-memory quit, hunk 1 +0x6E), so it stops after the disk time `[?]`;
+  the Client, whose loads take no time, stops it at the end of the 3 s. The camp (1), battle (2), name and icon
+  acceptance (3), and party defeat (5) use these same hooks under Best / Amiga presentation or when the selected
+  sound device is Amiga. Amiga effects interrupt a song until another song starts. Output in stereo with the A500's
+  output stage (§5.6). The camp exit stops the camp song.
 
-### 5.6 FS-UAE checks (s39, s41)
+### 5.6 FS-UAE checks
 
-**s39**: the camp song (1) recorded from FS-UAE (A500, PAL, Kickstart 1.3; por-art-formats.md §4 "Amiga in FS-UAE")
-through its own null sink with `parec`, against the Client's camp under `--art amiga --sound amiga`: tempo ratio 1.00
-on a semitone-band spectrogram; FS-UAE stereo, above 3 kHz 10 dB lower, above 6 kHz 25–40 dB lower, +17 dB at 20–60
-Hz. Settled in s41 (below).
-
-**s41**: FS-UAE 3.2.35 as in s39 with `floppy_drive_volume = 0` (the emulated drive noise was in the s39 capture, a
-wideband rumble while disks load), `uae_sound_stereo_separation = 10` (full; at FS-UAE's default the two sides were
-correlated 0.44, against 0.00 at full) and default filter settings, captured 48 kHz stereo from an own null sink.
-Songs brought in by patching the camp's PlaySong(1) (hunk 1 +0x4FB8, `pea 1.w`) to 2 or 5 on a disk copy (with the
-code-wheel patch), and by the game's own calls: the intro (1), the battle (2, kobolds in the slums), a new
-character's name and its icon (3). The Client's side rendered by `goldbox-tools amiga-sound PROGRAM OUT.wav --song N`
-(the same `AmigaMusic` the Client plays), aligned by envelope cross-correlation:
+FS-UAE 3.2.35 (A500, PAL, Kickstart 1.3; por-art-formats.md §4 "Amiga in FS-UAE"), recorded through its own null sink
+with `parec`, against the Client under `--art amiga --sound amiga`. A first capture of the camp song (1) gave a tempo
+ratio of 1.00 on a semitone-band spectrogram and FS-UAE stereo, above 3 kHz 10 dB lower than the Client, above 6 kHz
+25–40 dB lower, +17 dB at 20–60 Hz: all settled below. Settings: `floppy_drive_volume = 0` (the emulated drive noise, a
+wideband rumble while disks load, was in that first capture), `uae_sound_stereo_separation = 10` (full; at FS-UAE's
+default the two sides were correlated 0.44, against 0.00 at full) and default filter settings, captured 48 kHz stereo
+from an own null sink. Songs brought in by patching the camp's PlaySong(1) (hunk 1 +0x4FB8, `pea 1.w`) to 2 or 5 on a
+disk copy (with the code-wheel patch), and by the game's own calls: the intro (1), the battle (2, kobolds in the slums),
+a new character's name and its icon (3). The Client's side rendered by `goldbox-tools amiga-sound PROGRAM OUT.wav --song
+N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlation:
 - **Stereo**: channels 0 and 3 left, 1 and 2 right, no crosstalk (L/R correlation 0.00 in FS-UAE and the Client);
   effects play on the left only (channel 0: the right side is exactly 0 in FS-UAE during a cast or a step).
 - **Tick rate**: a waveform cross-correlation holds sub-millisecond alignment over 6 s (song 2) and 40 s (song 1)
@@ -549,26 +560,27 @@ character's name and its icon (3). The Client's side rendered by `goldbox-tools 
   at 3–6 kHz, 22 dB at 6–12 kHz, 39 dB at 12–20 kHz.
 - **The 20–60 Hz content**: the held level of a stopped channel (§5.2 "Paula"): with it, 20–60 Hz is within 1 dB of
   FS-UAE; the DC means agree too with the output stage off (left −25 / −25, right −492 / −551 in 16-bit units over
-  song 1: FS-UAE has no output high-pass, the A500 does). The rest of s39's excess was the drive noise.
-- **Note starts**: every note of song 2 and of the icon's song 3 matches the Client's waveform (local correlation
-  ≥ 0.9 in 82 % / 88 % of 40 ms windows; the rest are note edges) once each note is shifted by up to ±1 ms: FS-UAE
-  starts a tick's notes when the 68000 reaches the output (+0x82BE), 350–890 instructions after the tick's start
-  depending on its work (the tick's notes all at once, so a voice's phase against a held note on the same side
-  differs), and the DMA fetch adds up to a scan line. **Settled s43 (machine time, not modelled)**: the delay is the
-  68000's run time through the tick before the output's channel-on DMACON write. The program's own instruction count
-  to that write (`por_amiga_sound_oracle.py --timing PROGRAM 2`, unicorn, song 2's 385 ticks) is 163–287 on ticks with
-  no new note, 301–387 with one and 674–775 with four (the song's first tick), plus Exec's interrupt dispatch and the
-  servers before it; at 7.09 MHz and roughly 8–12 cycles an instruction that is about 0.3–1.3 ms, the spread FS-UAE
-  shows. It comes from the CPU's speed (another Amiga, or an accelerated one, gives other delays), as DOSBox-X's
-  drawing time does on the DOS side (s40 rule), so the Client starts a tick's notes at the tick (deterministic on a
-  stock A500: it could be modelled from the instruction counts if wanted). The DOS driver has no such spread: its
-  port writes start each timer interrupt and DOSBox-X's edges match the Client's to 0.1 ms (s41). Song 5 (camp, after the camp's disk load) slips by whole ticks against the
-  Client (missed vertical blanks while the disk loads, machine time) and matches in band levels only.
+  song 1: FS-UAE has no output high-pass, the A500 does). The rest of the first capture's excess was the drive noise.
+- **Note starts**: every note of song 2 and of the icon's song 3 matches the Client's waveform (local correlation ≥ 0.9
+  in 82 % / 88 % of 40 ms windows; the rest are note edges) once each note is shifted by up to ±1 ms: FS-UAE starts a
+  tick's notes when the 68000 reaches the output (+0x82BE), 350–890 instructions after the tick's start depending on its
+  work (the tick's notes all at once, so a voice's phase against a held note on the same side differs), and the DMA
+  fetch adds up to a scan line. **Machine time, not modelled**: the delay is the 68000's run time through the tick
+  before the output's channel-on DMACON write. The program's own instruction count to that write
+  (`por_amiga_sound_oracle.py --timing PROGRAM 2`, unicorn, song 2's 385 ticks) is 163–287 on ticks with no new note,
+  301–387 with one and 674–775 with four (the song's first tick), plus Exec's interrupt dispatch and the servers before
+  it; at 7.09 MHz and roughly 8–12 cycles an instruction that is about 0.3–1.3 ms, the spread FS-UAE shows. It comes
+  from the CPU's speed (another Amiga, or an accelerated one, gives other delays), as DOSBox-X's drawing time does on
+  the DOS side (user decision s40), so the Client starts a tick's notes at the tick (deterministic on a stock A500: it
+  could be modelled from the instruction counts if wanted). The DOS driver has no such spread: its port writes start
+  each timer interrupt and DOSBox-X's edges match the Client's to 0.1 ms (§2.4). Song 5 (camp, after the camp's disk
+  load) slips by whole ticks against the Client (missed vertical blanks while the disk loads, machine time) and matches
+  in band levels only.
 - **Effects**: the Sleep cast in a fight plays effect 5 (cue +0x18A8), then 1.23 s later the name-with-effect cue
   (+0x18AC, effect 8) for each sleeping target, each start replacing the running effect: the channel is off for one
   tick (19–20 ms, holding its last sample at the new volume) and the new effect plays from its start; its decay in
-  0.2 s steps equals the Client's. The Client plays the name cues since s41 (§3 "Hooks"); before, only the cast.
-- **An effect over a song (s43)**: the battle song 2 (7.7 s) has always ended in FS-UAE before the fight's first
+  0.2 s steps equals the Client's. The Client plays the name cues as well as the cast (§3 "Hooks").
+- **An effect over a song**: the battle song 2 (7.7 s) has always ended in FS-UAE before the fight's first
   sound (the combat set-up loads from disk for longer), so a disk-A copy had the battle-song word (hunk 31 +0x18C0,
   file offset 0x6D500 of `program`) set to 1, the looping intro/camp song; a rest in the slums brought goblins, the
   fight started song 1 and Goldleaf's Quick turn made a creature step (effect 4, cue +0x18B8). Captured from FS-UAE's
@@ -582,19 +594,19 @@ character's name and its icon (3). The Client's side rendered by `goldbox-tools 
   `An_effect_ends_the_running_song_for_good`. Not modelled, by design: under Best / Amiga art with a DOS sound device
   the Client plays the Amiga songs and the DOS effects, so an effect does not cut a song there (no original has that
   pairing).
-- **The Client itself** (s41, `client_xvfb.sh` on Xvfb, its null sink recorded in stereo): `--art amiga --sound
+- **The Client itself** (`client_xvfb.sh` on Xvfb, its null sink recorded in stereo): `--art amiga --sound
   amiga`, the camp's song 1: left and right uncorrelated (0.00–0.09), band levels against FS-UAE's song 1 within
   1.5 dB to 6 kHz; `--sound speaker`: both sides equal sample for sample, a turn one 27.5 ms pulse, a bump 105.6 ms
-  (as s19/s39).
-- Tools (s41): `goldbox-tools amiga-sound` (`--song`, `--effect CUE@SECONDS`, `--no-filter`, `--mute MASK`,
-  `--rate`). Captures and scripts: the session scratch (not kept).
+  (as DOSBox-X, §2.4).
+- Tools: `goldbox-tools amiga-sound` (`--song`, `--effect CUE@SECONDS`, `--no-filter`, `--mute MASK`,
+  `--rate`). The captures and capture scripts were not kept.
 
 ## 6. Open `[?]`
 
 - Auto-stop onset: the driver's first tick comes when the running BIOS period ends (up to 55 ms after the install,
-  §2.4 s43), the BIOS clock's phase: not modelled; the speaker's analogue filter; the Client's "lost a
-  spell" after the caster's own Fireball and one repeated audio chunk (§2.4 s41); machine-time lengths (§2.4 s39)
-  are not modelled (user, s40).
+  §2.4 "Cast tunes in flight"), the BIOS clock's phase: not modelled; the speaker's analogue filter; one repeated
+  audio chunk in the Client (§2.4 "D, spell casts"); machine-time lengths (§2.4 "D, fights") are not modelled (user,
+  s40).
 - Amiga (§5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
-  tick is the 68000's run time (§5.6 s43, machine time, not modelled); the screens of hunks 4, 16 and 19.
+  tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
 - Which other SSI games share this driver and its tunes 12–20.

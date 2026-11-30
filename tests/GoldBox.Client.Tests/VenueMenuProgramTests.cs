@@ -10,7 +10,7 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>
 /// The temple and shop menu loops (GAME.OVR 0x5280, 0x7212), the heal list (0x4F4E), the cure-anyway question (0x458A),
-/// the shop's stock page (0x6D04) and the camp's Cast menu (0x17CD2) against the program itself (s64 lane U): the
+/// the shop's stock page (0x6D04) and the camp's Cast menu (0x17CD2) against the program itself (shop-format.md, camp.md): the
 /// private fixture <c>program-v1.3/venue_menus.json</c> (<c>tools/scripts/por_venuemenu_oracle.py</c>). The loops get
 /// the program's keys through the Client's own menu requests (hotkeys, member letters, the extended-key map), their
 /// sub-routines replaced as the oracle traps them (<see cref="TradeContext.SubRoutine"/>), and the order of what each

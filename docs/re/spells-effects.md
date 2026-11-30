@@ -1,7 +1,7 @@
 # Effects and spells (Pool of Radiance, DOS v1.3)
 
 The effect engine (triggers, handlers, saves, non-weapon damage, healing, terrain) and casting in a fight. Read
-from the program in session 12 (2026-11-17); addresses are GAME.OVR file offsets unless marked START (offsets in
+from the program; addresses are GAME.OVR file offsets unless marked START (offsets in
 the unpacked `START.EXE` image). Far calls resolve through the overlay stubs (`ecl-format.md` "Program
 references"). Status marks: **P** read in the program, **D** checked against DOSBox-X, `[?]` not settled. The
 reconstruction (talonius) was used only to find routines; every rule below is from the disassembly. Game messages
@@ -23,7 +23,7 @@ Code: `src/GoldBox.Core/Game/EffectHandlers*.cs` (`IFightEffects`, the DAMAGE ho
 | 681B | spell being cast (0 none) |
 | 681C | dice count of the last damage roll (0x2BD18) |
 | 681E | "may not be targeted" (invisible, blinking) |
-| 681F | effect lock (handlers do not re-add effects; set by the temple's cures 1, 5, 6 and four other writers; readers 0xEC7A, 0xF784, 0xFFFA only: `shop-format.md` "Temple", s49) |
+| 681F | effect lock (handlers do not re-add effects; set by the temple's cures 1, 5, 6 and four other writers; readers 0xEC7A, 0xF784, 0xFFFA only: `shop-format.md` "Temple") |
 | 6820 | the spell has several targets |
 | 6822 | attack roll (signed byte; natural 20 = 100) |
 | 6823 | hits made in phase 1 |
@@ -32,7 +32,7 @@ Code: `src/GoldBox.Core/Game/EffectHandlers*.cs` (`IFightEffects`, the DAMAGE ho
 | 682A | save type being rolled |
 | 6C94 / 6C95 + 4·(i−1) | spell target list: count / far pointers (nil = dropped) |
 | 6DBF | an item is being used |
-| 6828 + 4·id | effect handler table (ids 1..127 effects, 128..139 item codes; built at 0x11DFD, except id 88 = DS:6988, written by the spell table builder at 0x2A7B9; the Amiga's, hunk 32 +0x14EA + 4·id built at hunk 7 +0x328C, has the same ids in the same slots, s46) |
+| 6828 + 4·id | effect handler table (ids 1..127 effects, 128..139 item codes; built at 0x11DFD, except id 88 = DS:6988, written by the spell table builder at 0x2A7B9; the Amiga's, hunk 32 +0x14EA + 4·id built at hunk 7 +0x328C, has the same ids in the same slots) |
 | 6B84 + 4·id | spell routine table (id 0 = target pick: 0x27AA9 outside a fight, 0x148BE in one; built at 0x2A42B) |
 | 6DB9 / 6DBA | the aimed square (the caster's at the pick start, then the last aim; Lightning Bolt's rebound moves it) |
 | 6DBB | stinking-cloud list (19-byte GetMem nodes, see spell 34 / handler 40) |
@@ -97,24 +97,26 @@ permanent (0); otherwise both stay. Then the record is added and the message sho
 type ≤ DS:6816 (unsigned). One draw.
 
 **Non-weapon damage** (0x2C22E, creature, damage, reduction, saved): DS:6818 = damage, class 6 runs; when saved,
-reduction 1 cancels and 2 halves (shift); nothing at 0. Else (message) START 0x2DC8 applies it (`FightRules.InflictDamage`;
-in a fight the side's team count drops). In a fight the target's cast allowed (+1) = 0, and a spell it was
-casting (+0 > 0) is lost: message, START 0x202B removes **the current character's** first memorised copy of that id
-(DS:5D92, not the target's — the attacker or caster, a quirk), +0 = 0. A begun spell cast on the creature's next
-pick (P s42): the menu's 0x9B21 takes the spell and clears +0 first (0x9B4B–0x9B59), so a player's caster caught in its
-own Fireball loses nothing more (the s41 capture: no lost-spell line for Darkstar); the AI's 0xACEE passes +0 and leaves
-it set until the actions end (START 0x31D7), so an AI caster in its own area spell gets the message and loses another
-memorised copy. Core: `FightMenu.Run` (`BegunSpell` keeps the spell for the Client's cast message before the aim), `IFightSpells.ContinueCasting(…, spell, …)`, tests `FightMenuTests.A_spell_with_a_casting_time_waits_for_the_next_pick_and_is_cast_then`,
-`FightSpellsTests.A_begun_fireball_costs_its_caster_a_second_copy_only_on_the_ais_turn`. A target now out of play in a fight: the
-dropped-creature removal, class 0x0D, and still out of play it leaves the map (0x3154B). A target still in play
-(0x2C44D) jumps to the end 0x2C527: START 0x17E3 clears the message area (read s29; **D**: a lightning bolt's damage
+reduction 1 cancels and 2 halves (shift); nothing at 0. Else (message) START 0x2DC8 applies it
+(`FightRules.InflictDamage`; in a fight the side's team count drops). In a fight the target's cast allowed (+1) = 0,
+and a spell it was casting (+0 > 0) is lost: message, START 0x202B removes **the current character's** first
+memorised copy of that id (DS:5D92, not the target's — the attacker or caster, a quirk), +0 = 0. A begun spell cast on
+the creature's next pick (P): the menu's 0x9B21 takes the spell and clears +0 first (0x9B4B–0x9B59), so a player's
+caster caught in its own Fireball loses nothing more (checked in DOSBox-X: no lost-spell line for Darkstar); the AI's
+0xACEE passes +0 and leaves it set until the actions end (START 0x31D7), so an AI caster in its own area spell gets
+the message and loses another memorised copy. Core: `FightMenu.Run` (`BegunSpell` keeps the spell for the Client's
+cast message before the aim), `IFightSpells.ContinueCasting(…, spell, …)`, tests
+`FightMenuTests.A_spell_with_a_casting_time_waits_for_the_next_pick_and_is_cast_then`,
+`FightSpellsTests.A_begun_fireball_costs_its_caster_a_second_copy_only_on_the_ais_turn`. A target now out of play in a
+fight: the dropped-creature removal, class 0x0D, and still out of play it leaves the map (0x3154B). A target still in
+play (0x2C44D) jumps to the end 0x2C527: START 0x17E3 clears the message area (P; **D**: a lightning bolt's damage
 message gone before the bolt's next flight). The message itself goes through START 0x2B8B, which copies its text into
-a string[40] first (0x2B9B): a longer line is cut at 40 characters (**D** s29: a lightning damage line with the
-damage type's word, shown to its 40th character). Client: `EffectEvent.DamageDone`, the cut in `CombatChooser.EffectMessage`.
+a string[40] first (0x2B9B): a longer line is cut at 40 characters (**D**: a lightning damage line with the damage
+type's word, shown to its 40th character). Client: `EffectEvent.DamageDone`, the cut in `CombatChooser.EffectMessage`.
 
 **Status** (0xECB3, creature, status, message): message; a creature already dead, stone or gone (6, 7, 8) is left;
 else status, out of play, HP 0, the dropped-creature removal, class 0x0D, and still out of play it leaves the map
-(0x3154B, called in and out of a fight); then PauseOnly, START 0x17E3 and, outside a fight, START 0x0767 (s29).
+(0x3154B, called in and out of a fight); then PauseOnly, START 0x17E3 and, outside a fight, START 0x0767.
 Team counts are not touched (the next count does it). Callers, texts and display: "Status changes" below.
 
 **Healing** (0x2C647, creature, amount, bypass): only for status 0, 1, 4, 5 (set at CS:0x173D). Below full HP with
@@ -123,7 +125,7 @@ out-of-play creature that is dying becomes unconscious, and an unconscious one o
 (removed, no record). START 0x2EEA (00BA:234A, after the heals of handlers 50 and 62 and Cure Light Wounds 0x28083):
 the fully-healed words when HP 0x11B equals the maximum 0x32 (00BA:2353), else the partially-healed words (START
 strings 00BA:2326 / 00BA:2336), through START 0x16EC with the pause flag, then outside a fight (DS:49F3 ≠ 5) the
-party list (00BA:23AE). **D** (s39, a test save: Rhiannon at 2 of 7 HP carrying 0x3E for 6 minutes with the removal
+party list (00BA:23AE). **D** (a test save: Rhiannon at 2 of 7 HP carrying 0x3E for 6 minutes with the removal
 call, Thrender carrying 0x0F for 11 minutes, Darkstar revived by 0x4E; camp Rest 15 minutes): the revive, then
 Rhiannon's name and "partially healed" typed, the pause, the list drawn again (Rhiannon 3 HP, Darkstar back to cyan),
 then Thrender's 1 point of damage from magic and the list again (10 HP); then Brother Sean's Cure Light Wounds on
@@ -133,10 +135,10 @@ has 136 of 136 frames equal (help lines and camp picture masked) since the party
 drawing (view3d.md "Where the party list is drawn"), and the Cure Light Wounds run (Magic, Cast, the spell, START's
 member pick End, End, S) 43 of 43 with the program's pick (camp.md "Cast's target"). In a fight START 0x2EEA prints
 through START 0x16EC from row 10 with the pause and draws no list (DS:49F3 = 5): Client `CombatChooser.HealedWords`
-for handlers 50 / 62 and Cure Light Wounds. **D** (s41, Brother Sean's Cure Light Wounds on himself at full HP in a
+for handlers 50 / 62 and Cure Light Wounds. **D** (Brother Sean's Cure Light Wounds on himself at full HP in a
 test fight, combat-menu.md "Cast"): his name at (23, 10), the fully-healed words typed from row 11, the game-speed
 pause, the rows cleared, the aim menu (Target lit) still on row 24; the Client's frames of the cast and the message
-all equal DOSBox-X's (with the begun spell's message moved before the aim, s41).
+all equal DOSBox-X's (with the begun spell's message moved before the aim).
 
 **Terrain** (0x2B9D1, end of round after class 0x13, per creature in play): the terrain of its own square (0x313F3,
 direction 8) = 0x1E (stinking cloud) and none of 0x1E, 0x1F, 0x20, 0x6F, 0x7D: save vs. type 0 (no modifier); saved
@@ -144,8 +146,8 @@ direction 8) = 0x1E (stinking cloud) and none of 0x1E, 0x1F, 0x20, 0x6F, 0x7D: s
 0x2C540 (param 255, no removal call, save does not negate), then their handler runs (0x2AEEA, whatever the add did)
 with a **nil record**: the program passes the out pointer of its last effect search (0x7D, not found), not the record
 just added; handlers 30 (0xF6C0) and 31 (0xFF9A) read only the creature. Also run after every step (menu 0xA4ED, AI
-0xB6E2). `FightRules.EndOfRoundCreature` calls it through `IFightEffects.Terrain` (added, default empty). **E** (s49,
-`por_round_oracle.py`, `RoundProgramTests`): 80 cases of 1–6 creatures on cloud and other cells, the five blocking
+0xB6E2). `FightRules.EndOfRoundCreature` calls it through `IFightEffects.Terrain` (added, default empty). **E**
+(`por_round_oracle.py`, `RoundProgramTests`): 80 cases of 1–6 creatures on cloud and other cells, the five blocking
 effects, saves passed and failed: records, effect lists, combat records and RandSeed equal `TerrainCheck`; every handler
 call got nil.
 
@@ -176,7 +178,7 @@ the creature's combat record +0x0A. Ids 5, 13, 19, 24, 27, 60, 63, 92, 127 share
 | 23 Spiritual Hammer | 0xF43B | find the hammer item (type 0x14, word 0x31 = 0xF3). Removed: it goes. Else without it and < 16 items: a new one (plus 1, props 23 / 137); stats recalculated |
 | 25 Invisible | 0xF573 | no target unless the current character sees invisible (0x18); attack − 4 |
 | 26 | 0xF5A2 | as 18 with an 8-slot list (DS:0372 + 16·i; the program reads 8 slots of a shorter list) |
-| 28 Mirror Image | 0xF61B | **1d(param + 1)** always; > 1 with a spell being cast and one target → damage and effect nullified, an image lost (param − 1; at 0 the effect goes). DS:681B is written only by the cast (0x27EC7 / 0x27ED9) and handler 84 (0x10BCB), so as read a weapon hit is never absorbed (DOSBox `fight_mirror`, s13: 1d5 rolled, images stay at 4) |
+| 28 Mirror Image | 0xF61B | **1d(param + 1)** always; > 1 with a spell being cast and one target → damage and effect nullified, an image lost (param − 1; at 0 the effect goes). DS:681B is written only by the cast (0x27EC7 / 0x27ED9) and handler 84 (0x10BCB), so as read a weapon hit is never absorbed (DOSBox `fight_mirror`: 1d5 rolled, images stay at 4) |
 | 29 | 0xF698 | damage − damage ÷ 4 |
 | 30 coughing | 0xF6C0 | item use and casting not allowed; stats recalculated; rear AC byte − 2 (at most down to 0x32), AC = rear AC |
 | 31, 51–53 | 0xFF9A | helpless, snake charm, paralysis, sleep: actions end (START 0x31D7) |
@@ -205,7 +207,7 @@ the creature's combat record +0x0A. Ids 5, 13, 19, 24, 27, 60, 63, 92, 127 share
 | 67, 68, 69 | 0x10246 | paralysis: the target saves vs. type 0 (**modifier 0**: the −2 handler 69 passes is not used); failing: 0x34 for 2d8 / 63 / 1d9 + 10 minutes, param 12. 68 skips a target with race byte 2. The minutes are rolled **before** the save |
 | 71 | 0x1037A | no target, attack − 4 |
 | 72 | 0x1038B | 1d100 ≤ 95 → invisibility 0x19 for 1 minute |
-| 40 | 0xF91E | stinking cloud cells of the arena (the line under "Handlers 73–139"; E s49) |
+| 40 | 0xF91E | stinking cloud cells of the arena (the line under "Handlers 73–139"; E) |
 
 **Missile dodge** (0xFC07, chance): the current character has a weapon and stands more than 1 square away (START
 0x30FB): 1d100 ≤ chance → (message) damage 0, attack roll −1, DS:6823 − 1. The missile (0xFC78): the ammunition
@@ -224,20 +226,20 @@ the program's data; `PorSpellData.Names` reads them from the player's program.
 | 78 | 0x10634 | revive with current HP (0x2C753, its message: "Revive" below); failing, re-add 0x4E for 1 minute (lock) |
 | 79 | 0x10674 | element 9; target takes 2d10 non-weapon damage (count to 681C) |
 | 80 | 0x106A7 | element 0x10; target takes 1d4 |
-| 87 | 0x11047 | target without rot gets 0x32 (14400 min) and 0x39 (43200 min, param 1d6 × 16 + 15), removal on (1d6); then its text on the target (s30, "Handler messages") |
+| 87 | 0x11047 | target without rot gets 0x32 (14400 min) and 0x39 (43200 min, param 1d6 × 16 + 15), removal on (1d6); then its text on the target ("Handler messages") |
 | 89 | 0x110EB | round 0 and attack roll 0 → param AND 0x0F; else first attack (bit 4 clear) → attack roll − 1, bit 4 set |
-| 90 / 97 | 0x11134 / 0x112E5 | save type 0 resp. 4 or 2 → save + Constitution bonus (4–6: 1, 7–10: 2, 11–13: 3, 14–17: 4, 18–20: 5; else the program adds the handler's uninitialised [bp−1], see "Handlers 40, 84, 88, 90, 97 under emulation"; fixed s50: below 4 → 0, above 20 → 5). E s49 |
+| 90 / 97 | 0x11134 / 0x112E5 | save type 0 resp. 4 or 2 → save + Constitution bonus (4–6: 1, 7–10: 2, 11–13: 3, 14–17: 4, 18–20: 5; else the program adds the handler's uninitialised [bp−1], see "Handlers 40, 84, 88, 90, 97 under emulation", an original bug fixed there). E |
 | 91 | 0x111B1 | spell 15 → nullified (message); else element bit 2 → nullified |
 | 93, 114, 118 | 0x111FD, 0x116C8, 0x117BE | element bit 0 / 2 / 1 → damage ÷ 2 |
 | 94, 115 | 0x11217, 0x116E2 | attacker's missile with base byte 7 AND 0x81 (resp. byte 7 = 0 or bit 0) → damage ÷ 2 |
 | 95 | 0x1126B | byte 4 cleared; in play → dies |
 | 96, 119, 123 | 0x112A6, 0x117D8, 0x119E3 | need magic / silver weapons: damage 0 (or ÷ 2 for silver in 123) by the missile's plus and word 0x31 |
 | 98 | 0x1135B | HP + 3, at most max |
-| 99 | 0x1138B | dying with +0x0E < 6 → n = 6 − it; unconscious → 6; revive with n HP → 0x5F for 1d4 + 1 min, then this record removed (1d4 after the revive). Carried only by the wild boar (MON6SPC / MON8SPC block 120, permanent, s30) |
+| 99 | 0x1138B | dying with +0x0E < 6 → n = 6 − it; unconscious → 6; revive with n HP → 0x5F for 1d4 + 1 min, then this record removed (1d4 after the revive). Carried only by the wild boar (MON6SPC / MON8SPC block 120, permanent) |
 | 100 | 0x11434 | element bits 0 and 4 clear → 0x66 for 3d6 minutes (removal on) |
 | 101 | 0x1146F | no 0x62 and no 0x3B → 0x3B for 3 minutes (removal on) |
 | 102 | 0x114C1 | revive with max HP; failing, re-add 0x66 for 1 minute (lock) |
-| 103 | 0x1151A | byte 4 cleared; 0x319D2(creature, 3, 0); out of play, status 3, with its own text (0x2BDF0, s30: "Revive and put out of play") |
+| 103 | 0x1151A | byte 4 cleared; 0x319D2(creature, 3, 0); out of play, status 3, with its own text (0x2BDF0: "Revive and put out of play") |
 | 104 | 0x1155C | missile dodge 60 % |
 | 105/106 | 0x115D1 / 0x115DF | magic resistance: chance = p − 5 × (11 − casting level of DS:681B), byte (p = 50 / 15); with DS:6817 ≠ 0 or element bit 3, 1d100 ≤ chance → nullified |
 | 107 | 0x115ED | 1d100 ≤ 90 → sleep and charm nullified |
@@ -251,28 +253,28 @@ the program's data; `PorSpellData.Names` reads them from the player's program.
 | 128–130, 133, 134, 136, 138, 139 | 0x11B35 | item ready → effect 0x3D of the item (permanent, param 12) and its handler; unready → that effect removed |
 | 131 | 0x11BB2 | gauntlets: raise to 18/00 (0x2C046), DS:6821 = 1, effect 0x26 with the returned code |
 | 132 | 0x11D00 | wrong alignment → unreadied, element 8, non-weapon damage 0x3D ÷ 16 |
-| 135 | 0x11D8F | Str < 19 → unreadied, its text through START 0x1693 (row 24; s30) |
+| 135 | 0x11D8F | Str < 19 → unreadied, its text through START 0x1693 (row 24) |
 | 137 | 0x11DD5 | removed → effect 0x17 removed |
-| 40 | 0xF91E | (only as a removal call; the "removed" argument is not read; on screen, s69: the text comes before the cells change and nothing redraws the map then, so the cloud stays visible through it and the round's end line; s71: the cells come back where the program draws their ground again, a rebuilt view or a redraw of that one cell (a turn start inside the band redraws only the creature's cell); in PoR the removal runs at the effect's end in the round's minute (0xA087), whose view redraw 0x310D0(8, 0xFF) follows before any turn, so no held cell reaches a turn start; a second cloud of the same caster does not end the first (s72: 0x28B29 adds its effect record with the plain add 0x2BD3C, not 0x2C540, so both records and both clouds stand, each ending at its own time-out; seen in DOSBox-X and the Client, a level-3 magic-user's second cloud beside its first, equal) (s69's removal at Darkstar's fall most likely fell on the time-out; s71's kill fight: a fallen caster's cloud stays); DOSBox-X saw the body branch: a body back on its cell) the caster's cloud numbered param ÷ 16 (first match in DS:6DBB: caster pointer and byte +0x12); none → nothing. (Message, START 0x1693 with CS:0CA8) each clouded cell (+0x0B + i set; cell = the aim +0x10 / +0x11 plus direction DS:290D[i], byte sums) gets 0x1F when a body entry (DS:66D6 + 7k, k = 1..DS:6715, far pointer not nil, x +4 / y +5 compared signed) lies on it, else the terrain it covered (+7 + i); the node is unlinked (head, or the walk to its predecessor) and freed (FreeMem 0x13); every remaining cloud's used cells are set to 0x1E again. **E** s49 (bodies, emptied entries, overlapping clouds) |
-| 73 | 0x161CD | (Amiga: the empty handler, hunk 7 +0x3270, s46; por-art-formats.md "Fight texts"; not followed, DOS rules under every art, user s48) rake: DS:6823 = 2 hits in phase 1 and the last target in play → combat +4 = 2, 0x114 = 2, 0x116 = 2, 0x118 = 4, 0x113 = 0 (two 2d4 attacks in phase 2), message, MakeAttack (0x1407F, defender turns), actions end |
-| 74 | 0x16281 | (Amiga: the empty handler, as 73; not followed, user s48) hold (from 77), victim = DS:65B9[param]: removed or either out of play → victim's 0x3A goes, and unless removed this record goes (byte 4 cleared first). Else one 3d4 attack (0x113 = 1, 0x114 = 0, 0x115 = 3, 0x117 = 4), MakeAttack with the defender not turning, actions end; victim out of play → the record goes |
+| 40 | 0xF91E | (only as a removal call; the "removed" argument is not read; on screen (DOSBox-X): the text comes before the cells change and nothing redraws the map then, so the cloud stays visible through it and the round's end line: the cells come back where the program draws their ground again, a rebuilt view or a redraw of that one cell (a turn start inside the band redraws only the creature's cell); in PoR the removal runs at the effect's end in the round's minute (0xA087), whose view redraw 0x310D0(8, 0xFF) follows before any turn, so no held cell reaches a turn start; a second cloud of the same caster does not end the first (both stand, each ending at its own time-out: spell 34 under "Routines"); a fallen caster's cloud stays (a removal once seen at the caster's fall most likely fell on the time-out); DOSBox-X saw the body branch: a body back on its cell) the caster's cloud numbered param ÷ 16 (first match in DS:6DBB: caster pointer and byte +0x12); none → nothing. (Message, START 0x1693 with CS:0CA8) each clouded cell (+0x0B + i set; cell = the aim +0x10 / +0x11 plus direction DS:290D[i], byte sums) gets 0x1F when a body entry (DS:66D6 + 7k, k = 1..DS:6715, far pointer not nil, x +4 / y +5 compared signed) lies on it, else the terrain it covered (+7 + i); the node is unlinked (head, or the walk to its predecessor) and freed (FreeMem 0x13); every remaining cloud's used cells are set to 0x1E again. **E** (bodies, emptied entries, overlapping clouds) |
+| 73 | 0x161CD | (Amiga: the empty handler, hunk 7 +0x3270; por-art-formats.md "Fight texts"; not followed, DOS rules under every art, user s48) rake: DS:6823 = 2 hits in phase 1 and the last target in play → combat +4 = 2, 0x114 = 2, 0x116 = 2, 0x118 = 4, 0x113 = 0 (two 2d4 attacks in phase 2), message, MakeAttack (0x1407F, defender turns), actions end. The program reads the target through +0x0A with no nil test; Core returns on nil |
+| 74 | 0x16281 | (Amiga: the empty handler, as 73; not followed, user s48) hold (from 77), victim = DS:65B9[param]: removed or either out of play → victim's 0x3A goes, and unless removed this record goes (byte 4 cleared first). Else one 3d4 attack (0x113 = 1, 0x114 = 0, 0x115 = 3, 0x117 = 4), MakeAttack with the defender not turning, actions end; victim out of play → the record goes. A nil held-slot creature is read as a record by the program; Core takes it as out of play |
 | 75 | 0x103CA | blood drain (from 76), victim = DS:65B9[param]: removed or either out of play → victim's 0x3A goes, unless removed the record goes (byte 4 cleared), and with both in play combat +0x10 = 1. Else (message) 1d4 (count to 681C), element 0, non-weapon damage, actions end; victim in play and minutes ÷ 16 > damage → minutes − 16 × damage, else the record goes |
 | 76 | 0x10510 | attach: 0x4B on the creature (207 minutes, param = target's slot 0x31399, removal on); 0x3A on the target (permanent, param 255) and handler 58 on it |
 | 77 | 0x10590 | target Str < 19: 0x4A on the creature (permanent, slot, removal on), 0x3A on the target, handler 58, message |
 | 81 | 0x10705 | fight start: every creature in play on the other side (START 0x2F57) saves vs. 4 (one draw each); hit dice 0x73 0..3 → paralysis 0x34, 4–5 → Curse 2; permanent, param 12, save negates |
 | 82 | 0x10803 | fight start: each creature's first 0x52 goes (the carrier's too); in play on the other side: save vs. 0 with +1 when DS:6814 + its side ≥ 6 and +2 for race 7, then 0x34 for 1d4 min (after the save), param 12, save negates |
-| 83 | 0x10908 | gaze at the last target (message: gazer, row 10, no pause); gazer with 0x7F and a target's readied item with name word 0x76 (bytes 0x2F–0x31) → reflected (message: target, row 12, no pause), the gazer is the victim; victim fails a save vs. 1 → stone (0xECB3, status 7, its message: victim, row 10, no pause). **D** (s27, a medusa, MON5 49): the gaze message, the flight and the stone message on a member with no mirror; on Rhiannon with word 0x76 only on her armour and shield (not on the sword, her first readied item) the reflect message and the flight back, so any readied item counts (Core walks them all); the medusa then resisted |
-| 84 | 0x10AD2 | charm gaze: DS:6826 = the last target; target check 0x13880 (gazer, target) and sight 0x2FF74 from the gazer's square, whose range is the handler's uninitialised word [bp−2]: **0x3E58** in DOSBox-X (s49), limit 2 × 0x3E58 + 1 half squares, so no range in practice; **0x0000** (limit 1, the gaze never lands) when the turn's last may-target test ended on a class-1 veto (s68; "Handlers 40, 84, 88, 90, 97 under emulation"); the engine uses no range limit every turn, an original bug (s68, `original-bugs.md`); message; DS:681B = 10 and **left so** (a later weapon hit on a Mirror Image creature then counts as a spell, see 28); save vs. 4 with −2; charm 0x0B (permanent, param = hostile × 128 + 12, removal on, save negates); charm handler on it. Its own message (gazer, row 10, no pause) comes after the sight check and before the flight |
+| 83 | 0x10908 | gaze at the last target (message: gazer, row 10, no pause); gazer with 0x7F and a target's readied item with name word 0x76 (bytes 0x2F–0x31) → reflected (message: target, row 12, no pause), the gazer is the victim; victim fails a save vs. 1 → stone (0xECB3, status 7, its message: victim, row 10, no pause). **D** (a medusa, MON5 49): the gaze message, the flight and the stone message on a member with no mirror; on Rhiannon with word 0x76 only on her armour and shield (not on the sword, her first readied item) the reflect message and the flight back, so any readied item counts (Core walks them all); the medusa then resisted |
+| 84 | 0x10AD2 | charm gaze: DS:6826 = the last target; target check 0x13880 (gazer, target) and sight 0x2FF74 from the gazer's square, whose range is the handler's uninitialised word [bp−2]: **0x3E58** in DOSBox-X, limit 2 × 0x3E58 + 1 half squares, so no range in practice; **0x0000** (limit 1, the gaze never lands) when the turn's last may-target test ended on a class-1 veto ("Handlers 40, 84, 88, 90, 97 under emulation"); the engine uses no range limit every turn, an original bug (`original-bugs.md`); message; DS:681B = 10 and **left so** (a later weapon hit on a Mirror Image creature then counts as a spell, see 28); save vs. 4 with −2; charm 0x0B (permanent, param = hostile × 128 + 12, removal on, save negates); charm handler on it. Its own message (gazer, row 10, no pause) comes after the sight check and before the flight |
 | 85, 86 | 0x10FFF, 0x1101D | level drain (0x10D7D) of 1 / 2 on the last target: animated → gone (status 8), max HP 0. Else per level unless gone: 0x74 + 1; n = max HP ÷ Σ class levels (0 → divide error `[?]`); n × (max HP, 0xB1, HP − 1 floor 0; 0x75 + 1); 0x73 < 2 → gone, max HP 0, and draining 2 zeroes the top class's level; else the top class (0x10C5D: highest level, threshold ≥, last wins) − 1, HP 0 → dead, level stats 0x2AA87. Then 0x73 = top class level, XP 0xAC = its threshold (DS:409B, 0 for level ≤ 1), recalculation START 0x1758 |
-| 88 | 0x2A0F1 | lightning breath (read s26; the entry DS:6988 is written at 0x2A7B9 by the spell table builder 0x2A42B, not by 0x11DFD; MON5 id 66 carries it with byte 3 = 0xFF): round counter DS:6DE3 ≠ 0 and 1d100 ≤ 50 → nothing. Else message (CS:0x30CF, START 0x16EC from row 10 with the pause), the target pick DS:6B84 (0x148BE) for spell 0x33 with ai = 1 (its picked flag DS:70C6 not read); the aim DS:6DB9/6DBA := the breather's square + sign(aim − square) (0x2FB52) per axis, then + 1 more on an axis where it is square + 1 (so two squares toward +x / +y, one toward −x / −y, as read); invisibility off (0x2BEBC); the moving icon 0x257E(cell 0x13), breather → aim, 4 frames, 50 ms (0x2A1E4); bolt hit 0x298D4 on the aim and the bolt 0x29973 (length 10, no rebound bonus), damage = the breather's byte 0x32, save type 3; byte 3 > 0xFD → byte 3 − 1, else the record goes (so 0xFF breathes three times); actions end (START 0x2637). When the pick aims nowhere the aim stays on the breather's square: the flight draws nothing, 0x298D4 hits the breather's own slot (by execution, s49: the record and cells as the program leave them). 0x298D4's rebound flag (the handler's [bp−1]) is written 0 first, so no residue there. **E** s49 (whole routine, the pick scripted). **D** (s27, DOSBox-X): Tyranithraxus breathed on his first turn of round 0 (message, the pause, the flight to the nudged aim, the bolt's flights, 80 damage to the first member hit), the Client matched it to the next menu with the same seed. Its fear aura 81 ran at the fight start before it: the paralysis / unaffected messages on the combat screen, one per party member with the effect frames. Core: `EffectHandlers.LightningBreath`, `FightSpells.LightningBreath` |
+| 88 | 0x2A0F1 | lightning breath (P; the entry DS:6988 is written at 0x2A7B9 by the spell table builder 0x2A42B, not by 0x11DFD; MON5 id 66 carries it with byte 3 = 0xFF): round counter DS:6DE3 ≠ 0 and 1d100 ≤ 50 → nothing. Else message (CS:0x30CF, START 0x16EC from row 10 with the pause), the target pick DS:6B84 (0x148BE) for spell 0x33 with ai = 1 (its picked flag DS:70C6 not read); the aim DS:6DB9/6DBA := the breather's square + sign(aim − square) (0x2FB52) per axis, then + 1 more on an axis where it is square + 1 (so two squares toward +x / +y, one toward −x / −y, as read); invisibility off (0x2BEBC); the moving icon 0x257E(cell 0x13), breather → aim, 4 frames, 50 ms (0x2A1E4); bolt hit 0x298D4 on the aim and the bolt 0x29973 (length 10, no rebound bonus), damage = the breather's byte 0x32, save type 3; byte 3 > 0xFD → byte 3 − 1, else the record goes (so 0xFF breathes three times); actions end (START 0x2637). When the pick aims nowhere the aim stays on the breather's square: the flight draws nothing, 0x298D4 hits the breather's own slot (by execution: the record and cells as the program leave them). 0x298D4's rebound flag (the handler's [bp−1]) is written 0 first, so no residue there. **E** (whole routine, the pick scripted). **D** (DOSBox-X): Tyranithraxus breathed on his first turn of round 0 (message, the pause, the flight to the nudged aim, the bolt's flights, 80 damage to the first member hit), the Client matched it to the next menu with the same seed. Its fear aura 81 ran at the fight start before it: the paralysis / unaffected messages on the combat screen, one per party member with the effect frames. Core: `EffectHandlers.LightningBreath`, `FightSpells.LightningBreath` |
 | 121 | 0x11877 | acid breath: 1d100 ≤ 25 and the target nearer than 4 (START 0x30FB): actions end, message (breather, row 10, with the pause), 8d4 (count to 681C), save vs. 3 (after the dice), non-weapon damage halved when saved (element left as it was); this record and the first 0x50 go |
 
 ## The stat recalculation — `[?]`
 
 The program recalculates a creature's derived bytes (START 0x1758) right before class 0x0B (the attack routine and
 the spell resolution) and inside handlers 23 and 30; handlers 30 and 33 then lower the AC bytes. The recalculation is
-modelled (`StatRecalc`, set by `FightKit`); without it `EffectHandlers.Recalculate` restores the THAC0 / AC bytes (0x110–0x112) the creature had
-when the handlers first saw it (for tests with hand-made records).
+modelled (`StatRecalc`, set by `FightKit`); without it `EffectHandlers.Recalculate` restores the THAC0 / AC bytes
+(0x110–0x112) the creature had when the handlers first saw it (for tests with hand-made records).
 
 ## DAMAGE (ECL 0x2E)
 
@@ -290,56 +292,57 @@ save type, effect id, when (0 not in a fight), casting time, AI priority, offens
 **Casting level** (START 0x3262): class 0 → current character's cleric level 0x96, 1 → magic-user level 0x9B, 2 →
 12; while an item is used (DS:6DBF) any class but 2 → 6. `[?]` another class leaves it unset.
 
-**Spell globals DS:4844 / DS:4845** (s49): written by Enlarge (DS:4844 := 18, DS:4845 := the exceptional part by
+**Spell globals DS:4844 / DS:4845**: written by Enlarge (DS:4844 := 18, DS:4845 := the exceptional part by
 level), Sleep (DS:4844 = the 4d4 budget, DS:4845 = each target's cost, the last one staying) and Dispel Magic
 (DS:4845 = an effect's level, DS:4844 = the chance) and by nothing else; never reset, so a value lasts from fight to
 camp to fight for the whole run (`EclMemory.SpellGlobals`, not saved). They lie past the end of START.EXE's expanded
 image (DS:4844 is linear 0x11004 from the load segment; the image ends at 0x10BF0), in memory that neither the EXEPACK
-unpacker nor the Turbo Pascal start-up (0AF8:0000, no fill) clears. **Start values 100 / 11** (s60): the v1.3 unpacker
+unpacker nor the Turbo Pascal start-up (0AF8:0000, no fill) clears. **Start values 100 / 11**: the v1.3 unpacker
 run under unicorn on zeroed and on 0xFF-filled memory leaves 100 / 11 there both times (its own leftovers), and a
 DOSBox-X state at the party menu after a plain start holds 100 / 11. Core starts with them (`SpellGlobals.StartDs4844`).
 **Range** (0x27741): fixed + per level × level (byte), with an item per level × 6 + fixed; 0 with an area → 1; 255 → 1.
 **Duration** (0x277EE): spell 40 → 1d6 × 10; 57, 61 → 5d4; 59 → 1d4 × 10 + 40; 63 → in a fight 2d10 × 10, else
 (1d10 + 10) × 10; 67 → 1440; else fixed + per level × level.
 
-**Combat cast** (0x14C0F(spell, ai, var done), read whole s49 — W, E): done := 0. Spell 0 → the spell list
-0x239D6(kind 0, action 1, position −1, flag 1), which returns the picked row's id from DS:476A (0x270A2), 0 on Exit or
-an empty list. The list (0x275B4 kind 0, appended by 0x272A5) is every memorised slot 0x17..0x2B whose byte is
-1..0x7F, in slot order, duplicates kept, a level heading before each change of level; no "when" filter and no +1
-test (the menu offers Cast only with +1 set). A spell with "when" (DS:3205 + 16·spell) = 0 → the camp-only message
-(START 0x2233, for ai = 1 too, though the AI never picks one: their AI priority is 0) and spell := 0. With ai = 0 the
-program then redraws whatever came of the list: START 0x3728, the map 0x319D2(caster, 3, 1), START 0x1583(caster).
-Spell 0 → return (done 0). Delay = byte DS:3206 + 16·spell div 3. Delay 0: cast now, 0x27C38(spell, ai, 1, var done),
-then done := START 0x31D7 (the actions end: +3, +0, +7, +6 := 0; always 1, so done is 1 even when the pick failed).
-Else done := 1, the begins-casting message (START 0x228C, colour 10, with its pause), combat record +0 = spell,
-+3 (signed) − delay when above the delay, else 1; the turn ends with the actions
-not over, so the creature is picked again in the same round (D: `fight_casts` q29 → q30, the charmed Sean's AI Bless).
-Ids above 67 index past the table. The menu's list never holds one (bytes ≥ 0x80 are left out, and Memorize writes
-only table ids), but the AI's list 0xB105 takes every memorised byte > 0 (unsigned compare), so a spell waiting to be
-memorised (0x80 + id) can be drawn. 0xAEAB then reads its AI priority past the table, DS:31FA + 16·id + 13: in the
-loaded image 60 of the ids 0x81–0xC3 have a non-zero byte there (DS:3A0A–3E39; whether the program writes that area
-at run time was not checked), so such an id could pass a priority pass and reach 0x14C0F and 0x27C38 (whose routine
-table it would index past too). **An original bug, fixed (user, s50):** the engine's AI list holds bytes 1..0x7F only,
-as the menu's, so a pending spell is neither drawn nor counted in the 1d(count) draw (`MonsterAi.CastSpell`, test
-`MonsterAiTests.Ai_list_skips_spells_still_to_be_memorised`); not an option. Checked under unicorn for ids
-0..67, ai 0 and 1, initiatives around the delay, and the list on random slots (`tools/scripts/por_cast_oracle.py`,
-`CombatCastProgramTests`). **D** (s49, `fight_save.py BASE OUT 1C0B00040001000224 --hp 200` with every member's
-memorised slots set to a camp-only cleric spell then Bless, `--spells I:22,1`): Rhiannon's Cast shows both (the camp-only one
+**Combat cast** (0x14C0F(spell, ai, var done), read whole — W, E): done := 0. Spell 0 → the spell list 0x239D6(kind 0,
+action 1, position −1, flag 1), which returns the picked row's id from DS:476A (0x270A2), 0 on Exit or an empty list.
+The list (0x275B4 kind 0, appended by 0x272A5) is every memorised slot 0x17..0x2B whose byte is 1..0x7F, in slot
+order, duplicates kept, a level heading before each change of level; no "when" filter and no +1 test (the menu offers
+Cast only with +1 set). A spell with "when" (DS:3205 + 16·spell) = 0 → the camp-only message (START 0x2233, for ai =
+1 too, though the AI never picks one: their AI priority is 0) and spell := 0. With ai = 0 the program then redraws
+whatever came of the list: START 0x3728, the map 0x319D2(caster, 3, 1), START 0x1583(caster). Spell 0 → return (done
+0). Delay = byte DS:3206 + 16·spell div 3. Delay 0: cast now, 0x27C38(spell, ai, 1, var done), then done :=
+START 0x31D7 (the actions end: +3, +0, +7, +6 := 0; always 1, so done is 1 even when the pick failed). Else done :=
+1, the begins-casting message (START 0x228C, colour 10, with its pause), combat record +0 = spell, +3 (signed) −
+delay when above the delay, else 1; the turn ends with the actions not over, so the creature is picked again in the
+same round (D: `fight_casts` q29 → q30, the charmed Sean's AI Bless).
+Ids above 67 index past the table. The menu's
+list never holds one (bytes ≥ 0x80 are left out, and Memorize writes only table ids), but the AI's list 0xB105 takes
+every memorised byte > 0 (unsigned compare), so a spell waiting to be memorised (0x80 + id) can be drawn. 0xAEAB then
+reads its AI priority past the table, DS:31FA + 16·id + 13: in the loaded image 60 of the ids 0x81–0xC3 have a
+non-zero byte there (DS:3A0A–3E39; whether the program writes that area at run time was not checked), so such an id
+could pass a priority pass and reach 0x14C0F and 0x27C38 (whose routine table it would index past too). **An original
+bug, fixed (user, s50):** the engine's AI list holds bytes 1..0x7F only, as the menu's, so a pending spell is neither
+drawn nor counted in the 1d(count) draw (`MonsterAi.CastSpell`, test
+`MonsterAiTests.Ai_list_skips_spells_still_to_be_memorised`); not an option. Checked under unicorn for ids 0..67, ai 0
+and 1, initiatives around the delay, and the list on random slots (`tools/scripts/por_cast_oracle.py`,
+`CombatCastProgramTests`). **D** (`fight_save.py BASE OUT 1C0B00040001000224 --hp 200` with every member's memorised
+slots set to a camp-only cleric spell then Bless, `--spells I:22,1`): Rhiannon's Cast shows both (the camp-only one
 first, under its level heading); picking it writes the camp-only message on row 24 in green over the list (every row
 green), then after the pause the map and her menu come back (not done); Exit gives the map and menu at once; Bless
 redraws the map, types the begins-casting words in the panel, the next creature acts, and on her later turn in the
 round the aim menu comes with the spell's name on row 23. Client: the camp-only message is drawn over the kept list
 (`CombatView.KeptList`), as DOSBox-X. The AI's branches (ai = 1: no redraw; cast now; begun and picked again in the
-round) rest on the s13 captures `fight_casts` (monsters' Magic Missile, the charmed Sean's Bless, q29 → q30); an s49
-try with Darkstar's 0x84 = 0x80 and Quick gave a morale flight instead of a cast. Core: `FightSpells.CombatCastStep` (both callers), `FightMenu.Cast`, `FightSpells.CastAuto`,
-`FightSpells.Castable` / `MemorisedList`.
-On its later turn the menu (0x9B21) and the AI cast +0 (0x27C38) and the actions end. Damage before that clears +0 (0x12AF4 / 0x2C22E).
+round) rest on the captures `fight_casts` (monsters' Magic Missile, the charmed Sean's Bless, q29 → q30); a try with
+Darkstar's 0x84 = 0x80 and Quick gave a morale flight instead of a cast. Core: `FightSpells.CombatCastStep` (both
+callers), `FightMenu.Cast`, `FightSpells.CastAuto`, `FightSpells.Castable` / `MemorisedList`. On its later turn the
+menu (0x9B21) and the AI cast +0 (0x27C38) and the actions end. Damage before that clears +0 (0x12AF4 / 0x2C22E).
 
-**Cast** (0x27C38(spell, ai, announce, var done), W, read whole s49; oracle `por_spellcast_oracle.py` → `CastProgramTests`):
+**Cast** (0x27C38(spell, ai, announce, var done), W, read whole; oracle `por_spellcast_oracle.py` → `CastProgramTests`):
 the caster is the current character DS:5D92; DS:6DBF says whether an item casts (set by the item use 0x22AC4, scrolls
 included). Callers: the menu's spell begun earlier 0x9B6C (ai 0, announce 1), the AI's 0xAD13 (1, 1), the combat cast
 0x14CE6 (the AI flag, 1), the camp's Cast 0x17D4D (0, 1), the item use 0x22C17 (the user's 0x10F, 0) and the loot
-menu's D 0x6605 (0, 0; s51: `LootRules.Detect`, `combat-format.md` "Loot menu").
+menu's D 0x6605 (0, 0: `LootRules.Detect`, `combat-format.md` "Loot menu").
 1. **Outside a fight only** (DS:49F3 ≠ 5) and target mode (table byte 7) 0, combat only: with DS:6DBF = 0 the spell's
    name at (1, 19) and the combat-only line at (1, 20) (START 0x76B6, colour 10) and the lose-it question (0x2D9A0 with
    colours 13, 15, 10 in push order); Y removes the memorised copy (START 0x202B). With DS:6DBF ≠ 0 the item's two
@@ -352,13 +355,13 @@ menu's D 0x6605 (0, 0; s51: `LootRules.Detect`, `combat-format.md` "Loot menu").
 3. The loop: the target pick DS:6B84 entry 0 (0x148BE in a fight, 0x27AA9 outside) with (spell, ai, var done).
    **Picked**: in a fight the caster faces the aimed square (0x27D9C–0x27E00: the first direction whose cone 0x300CD
    holds it, 0x31232; its own square gives 0), the icon cell 0x12 (START 0x257E), the cast tune (spell 47 DS:262A, 51
-   DS:2624, else DS:2618), the flight to the aim (START 0x25C9, 4 frames, 30), START 0x8C85(10), and when the caster is
-   visible (0x30E54) its pose drawn back (0x31232 twice). Then in and out of a fight: the caster's invisibility goes
-   (0x2BEBC), the first memorised copy is removed unless DS:6DBF ≠ 0 (START 0x202B; slots 0x17..0x2B, exact byte), DS:681B
-   = spell, the routine runs (DS:6B84 + 4·spell), DS:681B = DS:6820 = 0. **Not picked**: outside a fight the loop just
-   ends (nothing lost, no message). In a fight with ai = 0 the abort question 0x27C04 (0x2D9A0 with 14, 10, 15); N →
-   the pick again (no new cast message); Y, or ai ≠ 0 at once: the aborted message on row 24 (START 0x2233) and the
-   memorised copy removed unless DS:6DBF ≠ 0.
+   DS:2624, else DS:2618), the flight to the aim (START 0x25C9, 4 frames, 30), START 0x8C85(10), and when the caster
+   is visible (0x30E54) its pose drawn back (0x31232 twice). Then in and out of a fight: the caster's invisibility
+   goes (0x2BEBC), the first memorised copy is removed unless DS:6DBF ≠ 0 (START 0x202B; slots 0x17..0x2B, exact
+   byte), DS:681B = spell, the routine runs (DS:6B84 + 4·spell), DS:681B = DS:6820 = 0. **Not picked**: outside a
+   fight the loop just ends (nothing lost, no message). In a fight with ai = 0 the abort question 0x27C04 (0x2D9A0
+   with 14, 10, 15); N → the pick again (no new cast message); Y, or ai ≠ 0 at once: the aborted message on row 24
+   (START 0x2233) and the memorised copy removed unless DS:6DBF ≠ 0.
 4. Every way out (0x27F44): START 0x2383 (outside a fight it clears (1, 18)–(38, 22)), and in a fight row 23 cleared
    (START 0x4047 with 0, 23, 39, 23).
 Core: `CampCast.Run` (outside a fight, whole), `FightSpells.CastNow` with the menu's loop `FightMenu.CastNow` (in a
@@ -384,28 +387,34 @@ every later target** and counts as saved; damage > 0 → non-weapon damage with 
 id → 0x2C540 for the duration (dice rolled per target for the dice-duration spells). Element mask 0 at the end.
 Draw order per target: save 1d20, attack 1d20, duration dice; and inside: handler draws (mirror image).
 
-**Effect messages** (read s25, P): the resolution's last argument is a text (far pointer, copied to a 40-byte local at
-0x278E1) that it passes on to 0x2C540 for each target. 0x2C540 (stub 0xB0:0x84) adds the effect and then, only when
-the text is not empty (0x2C603), shows START 0x2B8B(creature, 1 = effect frames, text) and START 0x2383 (rows 10–21
-cleared); the unaffected path shows its own string (0x2C532) instead. Every spell routine passes a Pascal string that
-sits just before its own code (`mov di, off; push cs; push di` + the string copy 0xAF8:0x0B0B before `call 0x8C3`);
-Bless/Curse (0x27F67) and Haste/Slow (0x2977C) take it from their wrappers. Spell → string (GAME.OVR offset; call
-site): 1 0x2801C, 2 0x2804E (via 0x28013); 5, 11, 18, 22, 29 0x280F5 (0x28127); 6, 7, 16, 17, 52–54 0x2812E
-(0x28161); 8 0x28168 (0x281A0); 10 0x281EA (0x2827A); 14 0x283E4 (0x28449); 19 0x284A5 (0x284D7); 21 0x28526
-(0x28661); 24 0x287EF (0x28827); 25 0x2882E (0x28860); 26 0x28867 (0x288E6); 27 0x2891C (0x289D3); 30, 50 0x28A21
-(0x28A54); 31 0x28A5B (0x28A8D); 32 0x28A94 (0x28AD1); 33 0x28AD8 (0x28B0A); 38 0x2926C (0x2929B); 40 0x29358
-(0x2938A); 42 0x294E3 (0x2952F); 44 0x2960B (0x29642); 45 0x29649 (0x2967B); 48 0x298A0, 55 0x29C17 (via 0x2984A);
-57 0x29E10 (0x29E54); 61 0x29FA4 (0x29FD7); 63 0x2A035 (0x2A068); 67 0x2A0AF (0x2A0E0). An **empty** string (no
-message): 4 (0x280EE), 9 (0x281D5), 15 (0x2849E), 20 (0x2851F), 28 (0x28A01), 47/64 (0x29775), 65 (0x2A0A3). That is
-the 33 call sites of 0x278DB. The other callers of 0x2C540 pass their own: Hold Person 23/49 0x28668 (0x287DD),
-Animate Dead 0x2907B (0x291FF), the fear aura 0x106DA (paralysis 0x34, 0x10794) / 0x106F1 (Curse 2, 0x107CB), the
-paralysing aura 0x107EC (0x108C7), the charm gaze 0x10AC7 (0x10C20), the stinking-cloud terrain check 0x2B9A5 (0x1E
-on a save, 0x2BACB) / 0x2B9B5 (0x1F, 0x2BB1A). Spells 12, 13, 35, 59 and the cures use the messages below.
-Code: Core `EffectTexts` (keys), `PorTextCatalog` `EffectMsg.*`
-(offsets), the Client's `CombatChooser.EffectTextMessage`. Outside a fight START 0x2B8B is START 0x16EC with the pause and no picture (read s27; layout in camp.md "Cast",
-Client `CampScreens.EffectMessage`).
+**Effect messages** (P): the resolution's last argument is a text (far pointer, copied to a 40-byte local at 0x278E1)
+that it passes on to 0x2C540 for each target. 0x2C540 (stub 0xB0:0x84) adds the effect and then, only when the text is
+not empty (0x2C603), shows START 0x2B8B(creature, 1 = effect frames, text) and START 0x2383 (rows 10–21 cleared);
+the unaffected path shows its own string (0x2C532) instead. Every spell routine passes a Pascal string that sits just
+before its own code (`mov di, off; push cs; push di` + the string copy 0xAF8:0x0B0B before `call 0x8C3`); Bless/Curse
+(0x27F67) and Haste/Slow (0x2977C) take it from their wrappers. Spell → string (GAME.OVR offset; call site): 1
+0x2801C, 2 0x2804E (via 0x28013); 5, 11, 18, 22, 29 0x280F5 (0x28127); 6, 7, 16, 17, 52–54 0x2812E (0x28161); 8
+0x28168 (0x281A0); 10 0x281EA (0x2827A); 14 0x283E4 (0x28449); 19 0x284A5 (0x284D7); 21 0x28526 (0x28661); 24 0x287EF
+(0x28827); 25 0x2882E (0x28860); 26 0x28867 (0x288E6); 27 0x2891C (0x289D3); 30, 50 0x28A21 (0x28A54); 31 0x28A5B
+(0x28A8D); 32 0x28A94 (0x28AD1); 33 0x28AD8 (0x28B0A); 38 0x2926C (0x2929B); 40 0x29358 (0x2938A); 42 0x294E3
+(0x2952F); 44 0x2960B (0x29642); 45 0x29649 (0x2967B); 48 0x298A0, 55 0x29C17 (via 0x2984A); 57 0x29E10 (0x29E54); 61
+0x29FA4 (0x29FD7); 63 0x2A035 (0x2A068); 67 0x2A0AF (0x2A0E0). An **empty** string (no message): 4 (0x280EE), 9
+(0x281D5), 15 (0x2849E), 20 (0x2851F), 28 (0x28A01), 47/64 (0x29775), 65 (0x2A0A3). That is the 33 call sites of
+0x278DB. The other callers of 0x2C540 pass their own: Hold Person 23/49 0x28668 (0x287DD), Animate Dead 0x2907B
+(0x291FF), the fear aura 0x106DA (paralysis 0x34, 0x10794) / 0x106F1 (Curse 2, 0x107CB), the paralysing aura 0x107EC
+(0x108C7), the charm gaze 0x10AC7 (0x10C20), the stinking-cloud terrain check 0x2B9A5 (0x1E on a save, 0x2BACB) /
+0x2B9B5 (0x1F, 0x2BB1A). Spells 12, 13, 35, 59 and the cures use the messages below.
+Code: Core `EffectTexts` (keys),
+`PorTextCatalog` `EffectMsg.*` (offsets), the Client's `CombatChooser.EffectTextMessage`. Outside a fight
+START 0x2B8B is START 0x16EC with the pause and no picture (P; layout in camp.md "Cast", Client
+`CampScreens.EffectMessage`). **START 0x2B8B read whole:** its text cut to 40 characters; outside a fight (DS:49F3 ≠
+5) START 0x228C(creature, text, 10, pause 1); in a fight: sound cue 0 (resident), 0x257E(0x16 effect / 0x17 damage),
+the map brought to the creature when not wholly in view (0x310D0(8, 3, x, y)), cue DS:261C / 261A, 0x228C(…, pause 0),
+then DS:49E2 + 1 rounds (effect) or one round (damage) of the four frames at its cell, 70 ms each with the background
+put back after each, cue 10, and for damage the game-speed pause. `CombatPlayer.ShowHit` / `CampScreens.EffectMessage`
+match.
 
-**Spell routine messages** (s32, DOS v1.3 program read). Direct messages use START 0x16EC with row 10 and the
+**Spell routine messages** (DOS v1.3 program read). Direct messages use START 0x16EC with row 10 and the
 game-speed pause. Animated messages use START 0x2B8B (far entry 00BA:1FEB) with effect frames. They use the same
 paused text window in camp. The importer reads the strings from the player's program.
 
@@ -414,13 +423,13 @@ paused text window in camp. The importer reads the strings from the player's pro
 | Enlarge, Strength, Giant Strength | 0x2834C, 0x29054, 0x29F3C | 0x282B1, 0x28F4D, 0x29EF1 (same as handler 131) | Direct after a successful raise |
 | Effect removal (including Cure Disease and Heal) | 0x2BFA8 | 0x2BF62 | Direct before the effect leaves. Cure Disease has only these messages |
 | Reduce | 0x283DB | 0x28375 | Direct after removing Enlarge |
-| Stinking Cloud | 0x28EEC | 0x28B11 | Direct without the pause flag, redraw centred on the aimed cell (0x28EFF, delta 255), pause and clear, then terrain checks; the message types over the old ground, the cloud shows at the redraw (DOSBox-X s69) |
+| Stinking Cloud | 0x28EEC | 0x28B11 | Direct without the pause flag, redraw centred on the aimed cell (0x28EFF, delta 255), pause and clear, then terrain checks; the message types over the old ground, the cloud shows at the redraw (DOSBox-X) |
 | Cure Blindness | 0x29263 | 0x29227 | Animated after the removal message |
 | Dispel Magic | 0x294CF | 0x29391 | Animated after a pass that removed an effect |
 | Remove Curse (43) | 0x2958C, 0x29602 | 0x29536, 0x29543 | Animated after removing Bestow Curse or uncursing the first cursed item |
 | Restoration | 0x29E07 | 0x29C4F | Direct after level stats |
 
-**Handler messages** (read s27, P): the monster specials print through START 0x16EC(creature, text, row, pause
+**Handler messages** (P): the monster specials print through START 0x16EC(creature, text, row, pause
 flag) directly, not through 0x2B8B (no view scroll, no effect frames). Each text is a Pascal string in the handler's
 own code segment, copied to a local first (0xAF8:0x0B0B). Without the pause flag the text stays in the panel through
 the moving icon that follows until the next 0x16EC call clears its rows; with it, PauseOnly then START 0x2383.
@@ -433,59 +442,68 @@ the moving icon that follows until the next 0x16EC call clears its rows; with it
 | 84 charm gaze | 0x10B7F | gazer | 0x10ABE (CS:1E63) | 10 | no |
 | 88 lightning breath | 0x2A147 | breather | 0x2A0E7 (CS:30CF of the spell unit) | 10 | yes |
 | 121 acid breath | 0x118E9 | breather | 0x1186C (CS:2C11) | 10 | yes |
-| 87 rot touch (s30) | 0x110E0 | target (DS:6826) | 0x1103B (CS:23E0) | 10 | yes |
-| 77 hold (s30) | 0x10629 | target (DS:6826) | 0x10583 (CS:1928) | 10 | yes |
-| 75 blood drain (s30) | 0x10485 | drinker | 0x103B9 (CS:175E) | 10 | yes |
-| 73 rake (s30) | 0x16240 | raker | 0x161C4 (CS:39C9 of unit 0x127FB) | 10 | yes |
-| 131 gauntlets (s30) | 0x11CB1 / 0x11CD8 | wearer | 0x11BA6 (CS:2F4B) | 10 | yes; only when 0x2C046 raised the Strength; in a fight the handler sets DS:49F3 = 2 around the call (0x11C91 / 0x11CB6), so the text-window layout is drawn over the Items page |
-| 4 training (s60) | 0xEDFB | creature | 0xEDCA (CS:016F) | 10 | yes |
-| 7 hardier (s60) | 0xEEAF | creature | 0xEE83 (CS:0228) | 10 | yes |
-| 21 silence (s60) | 0xF39A | creature, when item use (record +2) was allowed | 0xF35E (CS:0703) | 10 | yes |
-| 23 hammer (s60) | 0xF55D | creature | 0xF42D (CS:07D2) | 10 | yes |
-| 28 mirror image (s60) | 0xF668 | creature | 0xF60D (CS:09B2) | 10 | yes |
-| 30 coughing (s60) | 0xF6F0 | creature, when item use was allowed; then START 0x1583 (its panel) at 0xF761 when it is DS:5D92 | 0xF6B4 (CS:0A59) | 10 | yes |
-| 39 ageing (s60) | 0xF8E7 | creature | 0xF8A1 (CS:0C46) | 10 | yes |
-| missile dodge (s60) | 0xFC5F | creature | 0xFBFD (CS:0FA2) | 10 | yes |
-| 43 weakness (s60) | 0xFD81 | creature, Str > 3 | 0xFD2D (CS:10D2) | 10 | yes |
-| paralysing hit 0x10246 (s60) | 0x10294 | the last target, through START 0x2B8B with the effect frames (no START 0x2383 after) | 0x10239 (CS:15DE) | 10 | no |
+| 87 rot touch | 0x110E0 | target (DS:6826) | 0x1103B (CS:23E0) | 10 | yes |
+| 77 hold | 0x10629 | target (DS:6826) | 0x10583 (CS:1928) | 10 | yes |
+| 75 blood drain | 0x10485 | drinker | 0x103B9 (CS:175E) | 10 | yes |
+| 73 rake | 0x16240 | raker | 0x161C4 (CS:39C9 of unit 0x127FB) | 10 | yes |
+| 131 gauntlets | 0x11CB1 / 0x11CD8 | wearer | 0x11BA6 (CS:2F4B) | 10 | yes; only when 0x2C046 raised the Strength; in a fight the handler sets DS:49F3 = 2 around the call (0x11C91 / 0x11CB6), so the text-window layout is drawn over the Items page |
+| 4 training | 0xEDFB | creature | 0xEDCA (CS:016F) | 10 | yes |
+| 7 hardier | 0xEEAF | creature | 0xEE83 (CS:0228) | 10 | yes |
+| 21 silence | 0xF39A | creature, when item use (record +2) was allowed | 0xF35E (CS:0703) | 10 | yes |
+| 23 hammer | 0xF55D | creature | 0xF42D (CS:07D2) | 10 | yes |
+| 28 mirror image | 0xF668 | creature | 0xF60D (CS:09B2) | 10 | yes |
+| 30 coughing | 0xF6F0 | creature, when item use was allowed; then START 0x1583 (its panel) at 0xF761 when it is DS:5D92 | 0xF6B4 (CS:0A59) | 10 | yes |
+| 39 ageing | 0xF8E7 | creature | 0xF8A1 (CS:0C46) | 10 | yes |
+| missile dodge | 0xFC5F | creature | 0xFBFD (CS:0FA2) | 10 | yes |
+| 43 weakness | 0xFD81 | creature, Str > 3 | 0xFD2D (CS:10D2) | 10 | yes |
+| paralysing hit 0x10246 | 0x10294 | the last target, through START 0x2B8B with the effect frames (no START 0x2383 after) | 0x10239 (CS:15DE) | 10 | no |
 
-The s60 rows: Core raised these events since s30–s52 (`StartsTraining`, `Hardier`, `Silenced`, `GainsItem`,
-`LostImage`, `Coughing`, `Ages`, `MissileDodged`, `Weakens`, `ParalysisFailed`), but the Client showed none of them,
-in a fight or outside (`CombatChooser.EffectMessage`, `OutsideEffectMessages`); now each is shown as the program's
-call (texts from the player's GAME.OVR, `PorTextCatalog`). Handler 30's panel redraw is the event `PanelRedrawn`
-(Core test `HandlerMessageTests.Coughing_redraws_the_panel_only_for_the_current_creature`). Not seen in DOSBox-X.
-| 40 cloud ends (s30) | 0xF9A4 | — | 0xF903 (CS:0CA8) | START 0x1693: row 24, green | yes |
-| 135 too weak (s30) | 0x11DCA | — | 0x11D76 (CS:311B) | START 0x1693: row 24, green | yes |
+The rows from handler 4 to the paralysing hit: Core raises these events (`StartsTraining`, `Hardier`, `Silenced`,
+`GainsItem`, `LostImage`, `Coughing`, `Ages`, `MissileDodged`, `Weakens`, `ParalysisFailed`), and the Client shows
+each, in a fight or outside (`CombatChooser.EffectMessage`, `OutsideEffectMessages`), as the program's call (texts
+from the player's GAME.OVR, `PorTextCatalog`). Handler 30's panel redraw is the event `PanelRedrawn` (Core test
+`HandlerMessageTests.Coughing_redraws_the_panel_only_for_the_current_creature`). **D** (equal dice, see
+`dosbox-trace-method.md` "The same dice without states"): 21 and 30 in a fight (row 10, the same frames on both sides;
+Silence is an aura: id 0x15 is in the set 0x2B04A tests with START 0xBD40, CS:0140 of unit 0x2AEEA, with 0x2D, 0x2E
+and 0x31), and 4, 7 and 43 outside (a camp Rest: name on row 19, text on row 20, in that order) equal in DOSBox-X and
+the Client; so are 23 (a Spiritual Hammer's gains-an-item text at the caster's next turn: panel row 10, typed, the
+pause, the rows cleared, as the Client's `HandlerMessage` path places it), 28 (six lost images, magic-users' wand and
+Magic Missile at a party under Mirror Image, effect 0x1C param 4), 39 (Haste ageing at the fight's first round start),
+the missile dodge (a dart at a thri-kreen, effect 0x68) and the paralysing hit (the thri-kreens' 0x43), each typed in
+the same frames and order on both sides.
+| 40 cloud ends | 0xF9A4 | — | 0xF903 (CS:0CA8) | START 0x1693: row 24, green | yes |
+| 135 too weak | 0x11DCA | — | 0x11D76 (CS:311B) | START 0x1693: row 24, green | yes |
 
-s30 (P): those seven were raised as `EffectEvent.Other` and not shown; now `Diseased`, `HeldFast`, `SucksBlood`,
-`Rakes`, `Stronger`, `AirClears`, `NeedsGiantStrength` with the texts `CombatMsg.Handler*` (catalog entries added; the
-importer copies texts, so they reach a module only after an importer bump). Client: the panel from row 10 with the pause
-(`CombatChooser.HandlerMessage`), row 24 for 40 and 135 (`PageSay`); 131 in a fight puts the name on row 18 and the text
-on row 19 during the pause, on a framed text window over the Items page that clears rows 17–22 (`ItemEffectTextWindow`,
-s32). Item handlers in a fight: Ready / unready (0x2250A, the menu's Items page and the AI's) now runs
-the item's handler 0x3E through 0x2AEEA (`FightKit` wires `FightItemScreens` and `MonsterAi.ItemHandler`, s30; before,
-nothing ran). Outside a fight (s51) the Items page's Ready runs them on an effect engine of its own
-(`TradeContext.ItemHandler`); 131's text over the camp's Items page matched DOSBox-X pixel for pixel (camp.md "The
-Items page's Ready, Drop, Halve and Join"); 135 outside a fight not seen.
-**D** (s33, Darkstar Str 12 readying the gauntlets of ogre power from View's Items, seed 12345): the frame is drawn
-again around rows 17–22 over the Items page, the name on row 18 and the text typed on row 19, the pause (~0.95 s),
-then the page again with the item readied; while the text shows the page's rows are unlit and row 24 keeps the Items
-menu with Ready lit. Fixed both (`CombatScreen`); 28 of 29 frames equal (the help lines before the step).
+The rows for handlers 87, 77, 75, 73, 131, 40 and 135 (P): Core raises `Diseased`, `HeldFast`, `SucksBlood`, `Rakes`,
+`Stronger`, `AirClears`, `NeedsGiantStrength` with the texts `CombatMsg.Handler*` (catalog entries added; the importer
+copies texts, so they reach a module only after an importer bump). Client: the panel from row 10 with the pause
+(`CombatChooser.HandlerMessage`), row 24 for 40 and 135 (`PageSay`); 131 in a fight puts the name on row 18 and the
+text on row 19 during the pause, on a framed text window over the Items page that clears rows 17–22
+(`ItemEffectTextWindow`). Item handlers in a fight: Ready / unready (0x2250A, the menu's Items page and the AI's) runs
+the item's handler 0x3E through 0x2AEEA (`FightKit` wires `FightItemScreens` and `MonsterAi.ItemHandler`). Outside a
+fight the Items page's Ready runs them on an effect engine of its own (`TradeContext.ItemHandler`); 131's text over
+the camp's Items page matched DOSBox-X pixel for pixel (camp.md "The Items page's Ready, Drop, Halve and Join"); 135
+outside a fight not seen.
+**D** (Darkstar Str 12 readying the gauntlets of ogre power from View's Items, seed 12345):
+the frame is drawn again around rows 17–22 over the Items page, the name on row 18 and the text typed on row 19, the
+pause (~0.95 s), then the page again with the item readied; while the text shows the page's rows are unlit and row 24
+keeps the Items menu with Ready lit; the Client does both (`CombatScreen`); 28 of 29 frames equal (the help lines
+before the step).
 
 0xECB3 shows its text for every caller (row 10, no pause flag), before its dead / stone / gone test; every caller's
-text is mapped (s29, "Status changes"). Code: Core `EffectEvent.Gazes`, `GazeReflected`, `Stoned`,
-`CharmGazes`, `Breathes`, `SpitsAcid`; `PorTextCatalog` `CombatMsg.Handler*`; the Client's
-`CombatChooser.HandlerMessage`. **D** (s29, DOSBox-X 3000 cycles against the Client with the same seed and scratch
-saves, every distinct window frame of both compared as pixels; set-up in `dosbox-trace-method.md` "s29"): the charm
-gaze 84 (a vampire, MON4 23: name and text typed from row 10, no pause, the flight gazer → target, then the target's
-charmed message 0x10C20 with the COMSPR 9 frames), the acid breath 121 (an ankheg, MON6 65: text from row 10, the
-pause, rows cleared, the one-frame flight, then the damage message), the gaze 83 and its stone message (a basilisk,
-MON2 26) and the lightning breath 88 (Tyranithraxus: text, pause, flight, the bolt's flights and damage messages):
-every message frame equal pixel for pixel, with the typing, rows and pauses as in the table (the few frames that
-still differ are flight ends, an AI panel redraw and a skull's 3 pixels: combat-menu.md "s29 DOSBox-X checks", `[?]`). The 84 gaze came from the
-vampire four squares from its target (the range: "Handlers 40, 84, 88, 90, 97 under emulation", s49).
+text is mapped ("Status changes"). Code: Core `EffectEvent.Gazes`, `GazeReflected`, `Stoned`, `CharmGazes`,
+`Breathes`, `SpitsAcid`; `PorTextCatalog` `CombatMsg.Handler*`; the Client's `CombatChooser.HandlerMessage`. **D**
+(DOSBox-X 3000 cycles against the Client with the same seed and scratch saves, every distinct window frame of both
+compared as pixels; set-up in `dosbox-trace-method.md` "Frame-by-frame screen comparison"): the charm gaze 84 (a vampire, MON4 23: name and text
+typed from row 10, no pause, the flight gazer → target, then the target's charmed message 0x10C20 with the COMSPR 9
+frames), the acid breath 121 (an ankheg, MON6 65: text from row 10, the pause, rows cleared, the one-frame flight,
+then the damage message), the gaze 83 and its stone message (a basilisk, MON2 26) and the lightning breath 88
+(Tyranithraxus: text, pause, flight, the bolt's flights and damage messages): every message frame equal pixel for
+pixel, with the typing, rows and pauses as in the table (the few frames that still differ are flight ends, an AI panel
+redraw and a skull's 3 pixels: combat-menu.md "s29 DOSBox-X checks", `[?]`). The 84 gaze came from the vampire four
+squares from its target (the range: "Handlers 40, 84, 88, 90, 97 under emulation").
 
-**Status changes** (read s29, P): 0xECB3 (unit 0xEC5B, near calls only; no far caller in GAME.OVR or START.EXE)
+**Status changes** (P): 0xECB3 (unit 0xEC5B, near calls only; no far caller in GAME.OVR or START.EXE)
 copies its text argument to a local (0xAF8:0x0B25, 40 characters) and calls START 0x16EC(creature, text, 10, 0)
 **before** the status test. A creature already dead, stone or gone (6, 7, 8): return, the text stays in the panel
 until the next text. Else (0xECF8–0xED5D): status, in play 0, HP 0, 0x2BEF4, class 0x0D; still out of play →
@@ -507,105 +525,109 @@ sites, their texts (Pascal strings, CS of unit 0xEC5B; GAME.OVR offset = 0xEC5B 
 | level drain, HP 0 and status ≠ 6 | 0x10FAB | 6 | CS:2118 (0x10D73) | (same) |
 | 95 (in play) | 0x1129D | 6 | CS:2605 (0x11260) | — |
 
-Order around a drop: in 0x12AF4 (attacks) and 0x2C44A (non-weapon damage) the down / dying / killed words come
-first, then 0x2BEF4 and class 0x0D (whose handlers may print: handler 32's text replaces the panel from row 10), then
+Order around a drop: in 0x12AF4 (attacks) and 0x2C44A (non-weapon damage) the down / dying / killed words come first,
+then 0x2BEF4 and class 0x0D (whose handlers may print: handler 32's text replaces the panel from row 10), then
 CreatureDowned (still out of play) or PauseOnly, then START 0x17E3 (0x12DE1–0x12E17; 0x2C4F3–0x2C527; outside a fight
-0x2C44A only pauses, 0x2C4EC). An animated creature (status 1) is always dead (6) when its HP runs out (START 0x2DC8),
-so on these paths handler 32's 0xECB3 stops after its text, which then shows through CreatureDowned's pause instead
-of the killed words. 0x3154B's fourth caller 0x13ACE is turn undead's destroyed branch (its own text; combat-menu.md "Turn undead").
-Code (s29): Core `EffectHandlers.InflictStatus` raises the caller's event (`PoisonDeath`, `Collapses`, `RotsAway`,
-`PoisonKilled`, `Stoned`, `DeadForever`, `DrainKilled`, `FallsDead`) and, when the status is set, `StatusDone` after
-the map removal; `Poisoned`, `Rots`, `Drained` (count `EffectHandlers.DrainCount`) before; 0x2C44A ends with
-`GoesDownDone`; the attack routine calls `FightState.AttackMessage` after the damage and `FightState.AttackEnd` after
-`FightRules.DropDefender`. Texts `PorTextCatalog` `CombatMsg.Status*`, `Poisoned`, `Rots`, `Drained*` (importer
-0.7.18); Client `CombatChooser.EffectMessage` / `StatusMessage` / `AttackEnd`. `[?]` Not compared with DOSBox-X.
-**Outside a fight** (read s30, P): handlers 22, 32 and 57 run from the clock's effect timeout 0x23DCC (a step, Look,
-CLOCK while exploring; the camp's rest), and 95 cannot (above). START 0x16EC's out-of-fight branch (0x22F7) ignores the
-row: with DS:6DDA = 1 (set by the rest loop 0x24A66 at 0x24AE2, cleared at 0x24C20 and at the start-up 0xE9E3; no other
-writer) r = 18, else r = 17 and the text box frame is drawn again (03F1:0000); (1, r)–(38, 22) cleared, the name on row
-r + 1, the text word-wrapped from row r + 2 in green; with the pause flag PauseOnly and START 0x2383 = (1, 18)–(38, 22)
-cleared. 0xECB3's text has no pause flag, so it stays; its end outside a fight: CreatureDowned's out-of-fight branch
-(0x31554 set auto-stop 0, 0x31560 the body cue DS:261E, 0x31569 PauseOnly, then 0x317D2) when still out of play,
-PauseOnly (0xED44), START 0x17E3 (rows 18–22) and START 0x0767 (DS:5D92: the party list). Handler 57's rot words and the
-drain words pass the pause flag. Client (s30): `OutsideEffectMessages` on the camp's text window during the rest (DS:6DDA
-= 1: rows 18–22, the rest-time line on row 17 kept) and Cast, and on the area's text window for the exploring clock
-(`ClientPlayer.ShowOutsideEffects`, hooked on `PorGame.OutsideEffects`); the party list is drawn from memory every frame,
-so it shows the new status before 0x0767 would. **D** (s33, camp Rest of 15 minutes with an unconscious Darkstar,
-3 HP, carrying 0x4E for 1 minute with the removal call): on the first tick the revive text (handler 78 → 0x2C753)
-the party-side revive text: the name on row 19, the text typed from row 20, the pause, rows 18–22 cleared; the rest-time line kept
-as drawn (15 minutes, the minutes still lit) and the position line at the old time until the rest ends; the
-rest-time menu row stays through the message. Fixed: the rest-time menu keeps the program's spacing ("Rest   daYs
-Hours Mins   Inc Dec   Exit"), its field stays lit, the position line holds through the rest, the menu row stays
-under the pause. **D** (s38, the same set-up from a test save: Darkstar status 4, 0x10D = 0, 3 HP, `CHRDATA5.SPC` =
-one record 0x4E, 1 minute, param 255, removal call 1; Encamp, Rest, Inc × 3, Rest): the party list keeps Darkstar's
-light red name through the rest, the camp menu and the area after leaving the camp (nothing calls 0x0767); the camp's
-View redraws the screen and the name comes back cyan. Client: the revive outside a fight holds the name
-(`TradeContext.HoldRosterName`, `ClientPlayer.RosterNameHeld`) until a full-screen page, a fight, StatusDone's 0x0767
-the rest's heal message with anyone healed (0x2463D) or another current member (Home / End at the camp menu, D s38)
-draws the list again; with the help lines and the camp picture masked,
-the revive then View run 20 of 21 Client frames equal (the miss: the Client's own View page) and the revive then Home /
-End run 42 of 42. **D** (s39): steps, turns and the area map keep the light red name; Encamp's entry draws it cyan;
-every point that draws the list while exploring is in view3d.md "Where the party list is drawn" (the Client releases
-the name there: revive, Exit, Left, Up, Right, Up, A, A, Encamp, Alter, Icon run 75 of 79 Client frames equal with
-the help lines and the camp picture masked, 60 of 77 before; the misses are the icon editor's ground). While Rest is lit row 24 also lights the
-D of daYs: camp.md "Rest-time menu".
-`[?]` A creature dropped twice in one call chain (0xECB3's end inside 0x2BEF4 of an attack): 0x3154B's early exit
-(0x31571–0x315A3 compares the body entry DS:70C7 × 7 + DS:66D6 eight times) not settled; the Client shows the downed
-picture again.
+0x2C44A only pauses, 0x2C4EC). An animated creature (status 1) is always dead (6) when its HP runs out
+(START 0x2DC8), so on these paths handler 32's 0xECB3 stops after its text, which then shows through CreatureDowned's
+pause instead of the killed words. 0x3154B's fourth caller 0x13ACE is turn undead's destroyed branch (its own text;
+combat-menu.md "Turn undead").
+Code: Core `EffectHandlers.InflictStatus` raises the caller's event (`PoisonDeath`,
+`Collapses`, `RotsAway`, `PoisonKilled`, `Stoned`, `DeadForever`, `DrainKilled`, `FallsDead`) and, when the status is
+set, `StatusDone` after the map removal; `Poisoned`, `Rots`, `Drained` (count `EffectHandlers.DrainCount`) before;
+0x2C44A ends with `GoesDownDone`; the attack routine calls `FightState.AttackMessage` after the damage and
+`FightState.AttackEnd` after `FightRules.DropDefender`. Texts `PorTextCatalog` `CombatMsg.Status*`, `Poisoned`,
+`Rots`, `Drained*` (importer 0.7.18); Client `CombatChooser.EffectMessage` / `StatusMessage` / `AttackEnd`. `[?]` Not
+compared with DOSBox-X.
+**Outside a fight** (P): handlers 22, 32 and 57 run from the clock's effect timeout 0x23DCC (a
+step, Look, CLOCK while exploring; the camp's rest), and 95 cannot (above). START 0x16EC's out-of-fight branch
+(0x22F7) ignores the row: with DS:6DDA = 1 (set by the rest loop 0x24A66 at 0x24AE2, cleared at 0x24C20 and at the
+start-up 0xE9E3; no other writer) r = 18, else r = 17 and the text box frame is drawn again (03F1:0000); (1, r)–(38,
+22) cleared, the name on row r + 1, the text word-wrapped from row r + 2 in green; with the pause flag PauseOnly and
+START 0x2383 = (1, 18)–(38, 22) cleared. 0xECB3's text has no pause flag, so it stays; its end outside a fight:
+CreatureDowned's out-of-fight branch (0x31554 set auto-stop 0, 0x31560 the body cue DS:261E, 0x31569 PauseOnly, then
+0x317D2) when still out of play, PauseOnly (0xED44), START 0x17E3 (rows 18–22) and START 0x0767 (DS:5D92: the party
+list). Handler 57's rot words and the drain words pass the pause flag. Client: `OutsideEffectMessages` on the camp's
+text window during the rest (DS:6DDA = 1: rows 18–22, the rest-time line on row 17 kept) and Cast, and on the area's
+text window for the exploring clock (`ClientPlayer.ShowOutsideEffects`, hooked on `PorGame.OutsideEffects`); the party
+list is drawn from memory every frame, so it shows the new status before 0x0767 would. **D** (camp Rest of 15 minutes
+with an unconscious Darkstar, 3 HP, carrying 0x4E for 1 minute with the removal call): on the first tick the revive
+text (handler 78 → 0x2C753) the party-side revive text: the name on row 19, the text typed from row 20, the pause,
+rows 18–22 cleared; the rest-time line kept as drawn (15 minutes, the minutes still lit) and the position line at the
+old time until the rest ends; the rest-time menu row stays through the message. The Client's rest-time menu keeps the
+program's spacing ("Rest   daYs Hours Mins   Inc Dec   Exit"), its field stays lit, the position line holds through
+the rest, the menu row stays under the pause. **D** (the same set-up from a test save: Darkstar status 4, 0x10D = 0, 3
+HP, `CHRDATA5.SPC` = one record 0x4E, 1 minute, param 255, removal call 1; Encamp, Rest, Inc × 3, Rest): the party
+list keeps Darkstar's light red name through the rest, the camp menu and the area after leaving the camp (nothing
+calls 0x0767); the camp's View redraws the screen and the name comes back cyan. Client: the revive outside a fight
+holds the name (`TradeContext.HoldRosterName`, `ClientPlayer.RosterNameHeld`) until a full-screen page, a fight,
+StatusDone's 0x0767 the rest's heal message with anyone healed (0x2463D) or another current member (Home / End at the
+camp menu, D) draws the list again; with the help lines and the camp picture masked, the revive then View run 20 of 21
+Client frames equal (the miss: the Client's own View page) and the revive then Home / End run 42 of 42. **D**: steps,
+turns and the area map keep the light red name; Encamp's entry draws it cyan; every point that draws the list while
+exploring is in view3d.md "Where the party list is drawn" (the Client releases the name there: revive, Exit, Left, Up,
+Right, Up, A, A, Encamp, Alter, Icon run 75 of 79 Client frames equal with the help lines and the camp picture masked,
+60 of 77 before; the misses are the icon editor's ground). While Rest is lit row 24 also lights the D of daYs: camp.md
+"Rest-time menu". `[?]` A creature dropped twice in one call chain (0xECB3's end inside 0x2BEF4 of an attack):
+0x3154B's early exit (0x31571–0x315A3 compares the body entry DS:70C7 × 7 + DS:66D6 eight times) not settled; the
+Client shows the downed picture again.
 
-**Revive and put out of play** (read s30, P). **0x2C753** (creature, HP): 0x317E1 on its square (no → returns 0);
-status 0, in play 1, HP; in a fight 0x319D2(creature, 3, 0) (the view, no cursor box); the text by the hostile byte
-0x10E (1: CS:1848 = GAME.OVR 0x2C732, else CS:185C = 0x2C746, both in unit 0x2AEEA) through START 0x16EC(creature,
-text, row 10, pause 1): the pause and the clear; then the team count START 0x2F7B (00BA:23DB); returns 1. Callers:
-handler 78 (0x10649), 99 (0x113E6), 102 (0x114D5), Animate Dead (0x291CE; the hostile byte is the caster's by then, so
-a party caster's zombie gets the party-side text). Outside a fight the same text in the text-window layout: a rest's
-healing reaches it through handler 0x4E (78) for an unconscious member. Core: `EffectEvent.Revived`; Client: the view,
-then `Say` (row 10, pause); `OutsideEffectMessages` outside. **0x2BDF0** (creature, status, text): nothing at all when
-out of play (0x2BE0C); slot 0x31399; 0x319D2(creature, 3, 0); START 0x16EC(creature, text, 10, 1); in play 0, status,
-HP 0 unless status 3; 0x30C65(slot, 0, 0), START 0x464:0x1B52, DS:5F2A + 4 × slot = 0, 0x30ADA (the icon off the map,
-the map redrawn); START 0x31D7 (actions end) → 0x2BEF4. Three callers: the AI's surrender 0xBE31 (status 4; s29,
+**Revive and put out of play** (P). **0x2C753** (creature, HP): 0x317E1 on its square (no → returns 0); status 0, in
+play 1, HP; in a fight 0x319D2(creature, 3, 0) (the view, no cursor box); the text by the hostile byte 0x10E (1:
+CS:1848 = GAME.OVR 0x2C732, else CS:185C = 0x2C746, both in unit 0x2AEEA) through START 0x16EC(creature, text, row
+10, pause 1): the pause and the clear; then the team count START 0x2F7B (00BA:23DB); returns 1. Callers: handler 78
+(0x10649), 99 (0x113E6), 102 (0x114D5), Animate Dead (0x291CE; the hostile byte is the caster's by then, so a party
+caster's zombie gets the party-side text). Outside a fight the same text in the text-window layout: a rest's healing
+reaches it through handler 0x4E (78) for an unconscious member. Core: `EffectEvent.Revived`; Client: the view, then
+`Say` (row 10, pause); `OutsideEffectMessages` outside. **0x2BDF0** (creature, status, text): nothing at all when out
+of play (0x2BE0C); slot 0x31399; 0x319D2(creature, 3, 0); START 0x16EC(creature, text, 10, 1); in play 0, status, HP
+0 unless status 3; 0x30C65(slot, 0, 0), START 0x464:0x1B52, DS:5F2A + 4 × slot = 0, 0x30ADA (the icon off the map,
+the map redrawn); START 0x31D7 (actions end) → 0x2BEF4. Three callers: the AI's surrender 0xBE31 (status 4;
 `AiMessage.Surrenders`), handler 103 0x11551 (status 3, CS:28A5 = 0x11500; it clears its byte 4 and calls 0x319D2
-itself first, 0x11534, whatever follows; Core `EffectEvent.EscapeView` then `Escapes`, the map removal now in
+itself first, 0x11534, whatever follows; Core `EffectEvent.EscapeView` then `Escapes`, the map removal in
 `EffectHandlers.PutOutOfPlay`). 103 is carried only by the vampire (MON4SPC block 23, permanent, removal off) and runs
 only from trigger 0x0D, which every drop path (0xECB3, 0x2C44A, the attack's drop) calls after in play is 0: so
 0x2BDF0 returns at 0x2BE0C, the vampire stays down (dead or dying) and only the view moves; the escape text can show
 only for a creature still in play (none on the program's paths, as read) — `HandlerMessageTests.A_vampire_downed_…`;
-**D** (s37: the vampire at HP 1 killed by a level-12 Darkstar's Magic Missile, seed 12345): the death text, the downed
+**D** (the vampire at HP 1 killed by a level-12 Darkstar's Magic Missile, seed 12345): the death text, the downed
 picture, then the next member's turn; no escape text, no view change seen; the Client equal frame for frame (121 of
-122, the other its help lines) once the panel keeps the lines START 0x1583 drew (below); the flee 0x134EC (status 3, CS:0C4F
-= 0x1344A, "away"); the flee's other branch (0x134F3) shows CS:0C58 = 0x13453 through START 0x1693 (row 24), then both
-end the actions (0x1350D). Core `FightState.FleeMessage` (raised before the status change), Client
-`CombatChooser.FleeMessage`. The revive's fight text **D** (s33, the wild boar): equal frame for frame
-(combat-menu.md "s33"). **D** (s36, s37, the not-away branch): Phineas walking east to the combat map's edge (seed 12345,
-`fight_save.py BASE OUT 1C0B00040001000224 --hp 200 --monpatch 4:0x72=30`, the orc fast and in sight); Yes at the flee
-question: row 24 shows CS:0C58 in green at column 0 0.27 s after the key, for 0.68 s (the game-speed pause), row 24
-cleared, the panel kept, then the next member's turn (no creature-side text, no status change). **D** (s36, s37, away;
-the orc's movement base 0x72 = 4, or no enemy in sight): 0.28 s after Yes the panel below the weapon line is cleared and
-the name (cyan) goes on row 10, the CS:0C4F words (green) typed on row 11 over ~0.09 s; held ~0.93 s; the text cleared,
-then the icon leaves the map, the map redrawn and the next member's panel. Row 24 keeps the flee question with **YES
-lit** (Y, E, S colour 15; N 15, O 10) until the next menu; s36's "neither lit" was the frame tool's reading. **P + emulation (s37):** the question is 0x2D9A0 (GAME.OVR 0xA431, Y → 0x13465 at 0xA440); its hotkey path 0x2CF48 → 0x2CAA9 redraws the row with YES lit, and nothing after it (0x13465, 0x2BDF0 with every draw trapped under unicorn) writes row 24; text goes to both EGA pages directly (0709:01DF), so no page copy brings back an older row. Client
-(s37, seeded, same keys): every frame equal to one of DOSBox-X's but the help lines (away 138 of 139, not away 227 of
-228). The two gaps DOSBox-X showed (~0.21 s between the text's clear and the icon leaving the map, away; ~0.23 s
-between row 24's clear and the next panel, not away) are **machine time** (P, s38): no Delay, PauseOnly, key wait or
-BIOS-tick read lies on either path (static call trees; the program's only wait is CRT Delay 0xA40:0x29C, and nothing
-reads INT 1Ah or 0040:006C). Away: START 0x16EC returns right after its clear (START 0x2383 at 0x237A), then 0x2BDF0
-runs 0x30C65 (the ground over the footprint, 0x31B5D → START 0x464:0x8D4), START 0x464:0x1B52 (the changed view rows
-copied to the screen: here the icon goes), 0x30ADA (the cell grid), START 0x31D7 and 0x2BEF4. Not away: after START
-0x1693's clear, START 0x31D7, the menu loop's exit (0x9DC5 → 0x9DFA), the turn's end (0x31321, 0x31349, 0x30A0F),
-the next pick 0x9938 and the next turn's start (0x2B1E4, 0x319D2, START 0x1758, START 0x1583); a round end 0xA087
-between them waits only with a message or picture of its own. The Client does both
-at once, as the program does on a fast machine; not changed.
-The panel's creature lines (s37): START 0x1583 draws the name colour and HP once; damage and leaving play do not redraw
-them (the vampire above kept its yellow name and HP 1 through the damage and death texts). Client
-`CombatView.ShownLines`, taken at each 0x1583 (`ShowPanel`, Manual's panel, the attack-ally question). The AC and the weapon line (START 0x1675, the count
-included) are drawn once too (s70, DOSBox-X: Darkstar's dart count kept through his throws): `CombatView.ShownGear`.
+122, the other its help lines) once the panel keeps the lines START 0x1583 drew (below); the flee 0x134EC (status 3,
+CS:0C4F = 0x1344A, "away"); the flee's other branch (0x134F3) shows CS:0C58 = 0x13453 through START 0x1693 (row 24),
+then both end the actions (0x1350D). Core `FightState.FleeMessage` (raised before the status change), Client
+`CombatChooser.FleeMessage`. The revive's fight text **D** (the wild boar): equal frame for frame (combat-menu.md
+"s33"). **D** (the not-away branch): Phineas walking east to the combat map's edge (seed 12345, `fight_save.py BASE
+OUT 1C0B00040001000224 --hp 200 --monpatch 4:0x72=30`, the orc fast and in sight); Yes at the flee question: row 24
+shows CS:0C58 in green at column 0 0.27 s after the key, for 0.68 s (the game-speed pause), row 24 cleared, the panel
+kept, then the next member's turn (no creature-side text, no status change). **D** (away; the orc's movement base 0x72
+= 4, or no enemy in sight): 0.28 s after Yes the panel below the weapon line is cleared and the name (cyan) goes on
+row 10, the CS:0C4F words (green) typed on row 11 over ~0.09 s; held ~0.93 s; the text cleared, then the icon leaves
+the map, the map redrawn and the next member's panel. Row 24 keeps the flee question with **YES lit** (Y, E, S colour
+15; N 15, O 10) until the next menu. **P + emulation:** the question is 0x2D9A0 (GAME.OVR 0xA431, Y → 0x13465 at
+0xA440); its hotkey path 0x2CF48 → 0x2CAA9 redraws the row with YES lit, and nothing after it (0x13465, 0x2BDF0 with
+every draw trapped under unicorn) writes row 24; text goes to both EGA pages directly (0709:01DF), so no page copy
+brings back an older row. Client (seeded, same keys): every frame equal to one of DOSBox-X's but the help lines (away
+138 of 139, not away 227 of 228). The two gaps DOSBox-X showed (~0.21 s between the text's clear and the icon leaving
+the map, away; ~0.23 s between row 24's clear and the next panel, not away) are **machine time** (P): no Delay,
+PauseOnly, key wait or BIOS-tick read lies on either path (static call trees; the program's only wait is CRT Delay
+0xA40:0x29C, and nothing reads INT 1Ah or 0040:006C). Away: START 0x16EC returns right after its clear (START 0x2383
+at 0x237A), then 0x2BDF0 runs 0x30C65 (the ground over the footprint, 0x31B5D → START 0x464:0x8D4),
+START 0x464:0x1B52 (the changed view rows copied to the screen: here the icon goes), 0x30ADA (the cell grid),
+START 0x31D7 and 0x2BEF4. Not away: after START 0x1693's clear, START 0x31D7, the menu loop's exit (0x9DC5 →
+0x9DFA), the turn's end (0x31321, 0x31349, 0x30A0F), the next pick 0x9938 and the next turn's start (0x2B1E4, 0x319D2,
+START 0x1758, START 0x1583); a round end 0xA087 between them waits only with a message or picture of its own. The
+Client does both at once, as the program does on a fast machine; not changed.
+The panel's creature lines:
+START 0x1583 draws the name colour and HP once; damage and leaving play do not redraw them (the vampire above kept
+its yellow name and HP 1 through the damage and death texts). Client `CombatView.ShownLines`, taken at each 0x1583
+(`ShowPanel`, Manual's panel, the attack-ally question). The AC and the weapon line (START 0x1675, the count
+included) are drawn once too (DOSBox-X: Darkstar's dart count kept through his throws): `CombatView.ShownGear`.
 
-Where to see each (for the DOSBox-X check; monsters from the MON*SPC sets, s27's way of loading another disk's
+Where to see each (for the DOSBox-X check; monsters from the MON*SPC sets, loaded as another disk's
 monsters: dosbox-trace-method.md "Monsters of another disk"):
-- 83 stone and the poisoned hit 64: the s27 medusa (MON5 49: 0x53 gaze and 0x40 poison); basilisk MON2 / MON5 26
+- 83 stone and the poisoned hit 64: the medusa (MON5 49: 0x53 gaze and 0x40 poison); basilisk MON2 / MON5 26
   for the gaze alone. A party member's failed save shows the gaze, the stone text and two pauses.
 - 64 / 65 / 66 / 70 poisoned hit: giant snake MON5 / MON6 60 and wyvern MON8 121 (64), poisonous frog MON4 38 (65),
-  large scorpion MON4 18 (66), huge scorpion MON4 39 (64), phase spider MON8 116 (70). **D** (s30): four huge
+  large scorpion MON4 18 (66), huge scorpion MON4 39 (64), phase spider MON8 116 (70). **D**: four huge
   scorpions on save A, seed 4242: Rhiannon's failed save, the poisoned and killed texts, the downed picture, equal
   frame by frame (combat-menu.md "s30 DOSBox-X checks").
 - 85 / 86 level drain: wight MON4 20, wraith MON4 21 (85); spectre MON2 / MON4 17, vampire MON4 23 / 105, Ferran
@@ -617,33 +639,33 @@ monsters: dosbox-trace-method.md "Monsters of another disk"):
   long enough for a minute to pass.
 - 22: Slow Poison (26) on a member killed by a poisoned hit (0x37; the routine sets HP 0 → 1 and runs handler 0x4E):
   when its effect 0x16 ends with the poison still on, the member dies again with this text.
-- 95: carried after handler 99's revive (0x5F for 1d4 + 1 minutes). **Effect 0x63's source (read s30, P)**: the wild
-  boar, MON6SPC.DAX and MON8SPC.DAX block 120, carries 0x63 permanently (param 255, removal off); no other MON*SPC
-  record, no CHRDAT*.SPC, no item (all 681 records: worn-item codes give only 3, 61, 82/240, 89, 38) and no code: every
-  writer of the effect list was checked (45 far calls to 0x2BD3C / 0x2C540, their 3 near calls inside unit 0x2AEEA, the
-  8 callers of 0xEC7A, the spell resolution's id column DS:3204 + 16 × spell, the item handler's byte 0x3D). So the
+- 95: carried after handler 99's revive (0x5F for 1d4 + 1 minutes). **Effect 0x63's source (P)**: the wild boar,
+  MON6SPC.DAX and MON8SPC.DAX block 120, carries 0x63 permanently (param 255, removal off); no other MON*SPC record,
+  no CHRDAT*.SPC, no item (all 681 records: worn-item codes give only 3, 61, 82/240, 89, 38) and no code: every writer
+  of the effect list was checked (45 far calls to 0x2BD3C / 0x2C540, their 3 near calls inside unit 0x2AEEA, the 8
+  callers of 0xEC7A, the spell resolution's id column DS:3204 + 16 × spell, the item handler's byte 0x3D). So the
   chain is the boar's: downed (trigger 0x0D) → 99 puts it back with 6 HP and its revive message, adds 0x5F and drops
-  0x63; when 0x5F ends (a minute passing at the end of a round) 95 kills it (0xECB3, its text). Outside a fight 95 cannot
-  run (monsters leave with the fight). Core test: `HandlerMessageTests.A_wild_boar_gets_back_up_once_…`.
-  **The original crashes there** (read and seen s39, P + D): the clock's effect walk 0x23DCC removes the expired 0x5F
-  record through 0x2AF10 **with its record pointer** (call at 0x23FCA). Its byte 4 is set (99 added it with removal
-  on), so 0x2AF10 runs handler 95 **before** unlinking (0x2AF8B). 95 clears byte 4 and kills the boar: 0xECB3 (status
-  6) → the dropped-creature removal 0x2BEF4, whose list DS:0C14 holds 95 (seen in a state's DS), so 0x2AF10(nil, 95)
-  finds the same record (byte 4 now 0: no handler), unlinks it and frees it. Back in the outer 0x2AF10 the list head
-  is now nil, the predecessor walk (0x2AFBD–0x2AFFD) stops at once and 0x2AFFF–0x2B011 writes the record's next pointer
-  through nil + 5 (0000:0005, in the interrupt table), then FreeMem(record, 9) (lcall 0AF8:0254, START's System unit;
-  carry → AX 0xCC) frees it a second time: **Turbo Pascal runtime error 204 (invalid pointer operation) at 00B0:013A**,
-  the return address after that call (stub 0xB0 = GAME.OVR unit 0x2AEEA, offset 0x13A = 0x2B024), and the game exits
-  to DOS. Reach: any wild boar revived by 99 that is still in play at the end of the round in which its 0x5F
-  (1d4 + 1 minutes, one minute per round) runs out; a boar killed again before that loses 0x5F through 0x2BEF4's
-  nil path and the fight ends normally. **D** (s39, seed 12345, all Quick): MON6 120 patched to 1 HP (s38's set-up)
-  revived and was killed by its 0x5F → the error over the map; the stock boar (18 HP, `fight_save.py … --mon 6` with no
-  patch) was knocked out, revived with 6 HP and killed by Thrender's next blow → the continue-battle question as
-  usual; from a state taken just after that revive with every member's 0x10F cleared (the player taking the party
-  off Quick; it does not touch the effect list) and every member on Done / Quit, the boar's 0x5F ran out two rounds
-  later → the same runtime error. Core unlinks first and then calls the handler (`FightRules.RemoveFirstEffect`, above),
-  so the Client kills the boar and goes on to the continue-battle question. **Decided (user, s39): fixed, not an
-  option** — an original bug; the Client goes on (PLAN.md decisions).
+  0x63; when 0x5F ends (a minute passing at the end of a round) 95 kills it (0xECB3, its text). Outside a fight 95
+  cannot run (monsters leave with the fight). Core test: `HandlerMessageTests.A_wild_boar_gets_back_up_once_…`. **The
+  original crashes there** (P + D): the clock's effect walk 0x23DCC removes the expired 0x5F record through 0x2AF10
+  **with its record pointer** (call at 0x23FCA). Its byte 4 is set (99 added it with removal on), so 0x2AF10 runs
+  handler 95 **before** unlinking (0x2AF8B). 95 clears byte 4 and kills the boar: 0xECB3 (status 6) → the
+  dropped-creature removal 0x2BEF4, whose list DS:0C14 holds 95 (seen in a state's DS), so 0x2AF10(nil, 95) finds the
+  same record (byte 4 now 0: no handler), unlinks it and frees it. Back in the outer 0x2AF10 the list head is now nil,
+  the predecessor walk (0x2AFBD–0x2AFFD) stops at once and 0x2AFFF–0x2B011 writes the record's next pointer through
+  nil + 5 (0000:0005, in the interrupt table), then FreeMem(record, 9) (lcall 0AF8:0254, START's System unit; carry →
+  AX 0xCC) frees it a second time: **Turbo Pascal runtime error 204 (invalid pointer operation) at 00B0:013A**, the
+  return address after that call (stub 0xB0 = GAME.OVR unit 0x2AEEA, offset 0x13A = 0x2B024), and the game exits to
+  DOS. Reach: any wild boar revived by 99 that is still in play at the end of the round in which its 0x5F (1d4 + 1
+  minutes, one minute per round) runs out; a boar killed again before that loses 0x5F through 0x2BEF4's nil path and
+  the fight ends normally. **D** (seed 12345, all Quick): MON6 120 patched to 1 HP revived and was killed by its 0x5F
+  → the error over the map; the stock boar (18 HP, `fight_save.py … --mon 6` with no patch) was knocked out, revived
+  with 6 HP and killed by Thrender's next blow → the continue-battle question as usual; from a state taken just after
+  that revive with every member's 0x10F cleared (the player taking the party off Quick; it does not touch the effect
+  list) and every member on Done / Quit, the boar's 0x5F ran out two rounds later → the same runtime error. Core
+  unlinks first and then calls the handler (`FightRules.RemoveFirstEffect`, above), so the Client kills the boar and
+  goes on to the continue-battle question. **Decided (user, s39): fixed, not an option** — an original bug; the Client
+  goes on (PLAN.md decisions).
 
 **Routines**:
 
@@ -657,16 +679,16 @@ monsters: dosbox-trace-method.md "Monsters of another disk"):
 | 12 Enlarge | 0x282BD | DS:4844 := 18; exceptional part DS:4845 by casting level (1: 0, 2: 1, 3: 51, 4: 76, 5: 91, 6: 100; other levels keep DS:4845 as the last Enlarge, Sleep or Dispel Magic left it, "Spell globals" above: only a class-2 caster (level 12) or an unknown class byte gets there, items cast at 6); raise (0x2C046); effect 0x0C, removal on, with the returned code |
 | 13 Reduce | 0x28386 | first target fails a save vs. 4 and loses an Enlarge → message |
 | 14 Friends | 0x283F0 | first target's Charisma + 2d4, at most 25; strength = the old Charisma, removal on |
-| 15 Magic Missile | 0x28451 | damage (level ÷ 2)d4 + level ÷ 2 (count to 681C), element 8 — **0 at levels 0–1, no draw** (checked under emulation for levels 0–12, and with an item level 6 = 3d4 + 3; the resolution then sees damage 0, so element 0 and no 0x2C22E: nothing happens. DOSBox `fight_casts` b02 → b04, s13: no damage, no draw) |
+| 15 Magic Missile | 0x28451 | damage (level ÷ 2)d4 + level ÷ 2 (count to 681C), element 8 — **0 at levels 0–1, no draw** (checked under emulation for levels 0–12, and with an item level 6 = 3d4 + 3; the resolution then sees damage 0, so element 0 and no 0x2C22E: nothing happens. DOSBox `fight_casts` b02 → b04: no damage, no draw) |
 | 20 Shocking Grasp | 0x284DF | damage level + 1d8, element 0x0C; range 255 → attack roll |
 | 21 Sleep | 0x28533 | DS:6820 = 1; budget 4d4; cost by hit-dice byte 0x73: ≤ 1 → 1, 2 → 2, 3 → 4, 4 → 6, 5 → 10 (race byte 0) or 20, else 20; animated, already asleep or unaffordable targets leave |
-| 23, 49 Hold Person | 0x2866F | modifier by target count (1 → −2 for 23 / −3 for 49, 2 → −1, 3–4 → 0); from the last target: save; type > 1 or size > 1 counts as saved; effect for the duration, strength = level, no removal call |
+| 23, 49 Hold Person | 0x28670 | modifier by target count (1 → −2 for 23 / −3 for 49, 2 → −1, 3–4 → 0); from the last target: save; type > 1 or size > 1 counts as saved; effect for the duration, strength = level, no removal call |
 | 26 Slow Poison | 0x28873 | animated target dropped; poisoned target: HP 0 → 1, resolution (strength 255, removal on), handler 0x4E (removed), effect 0x0F 10 minutes |
-| 27 Snake Charm | 0x28927 | budget DS:4844 = the current character's (DS:5D92) HP; every snake (type 0x0E) in the creature list whose HP fit is taken and paid from DS:4844 (the global keeps what is left, s52) |
+| 27 Snake Charm | 0x28927 | budget DS:4844 = the current character's (DS:5D92) HP; every snake (type 0x0E) in the creature list whose HP fit is taken and paid from DS:4844 (the global keeps what is left) |
 | 28 Spiritual Hammer | 0x289DB | resolution with removal on; handler 0x17 on the first target |
 | 32 Mirror Image | 0x28AA2 | strength 1d4 |
-| 5, 6, 7, 8, 11, 16–19, 22, 24, 25, 29–31, 33, 50, 52–54 | shared | plain resolution (the table's effect) |
-| 34 Stinking Cloud | 0x28B29 | DS:6820 = 1; a node at the end of DS:6DBB numbered by the current character's nodes **except the list's last** (the walk stops on it: a quirk, so numbers repeat); effect 0x28 on the current character for (level) minutes, param = number × 16 + level, removal on, added by the plain add 0x2BD3C (not 0x2C540: an older 0x28 record of the same caster stays; **D** s72: a level-3 magic-user's second cloud a round after its first, both numbered 0, the first's cells kept beside the new ones and each cloud gone at its own time-out, DOSBox-X and the Client equal). Cells i = 1..4 at aim + direction DS:290D[i] (8, 2, 3, 4: a 2 × 2 block): slot kept; terrain > 0 with cost < 0xFF → clouded. Kept terrain: its own; under 0x1E the last earlier node's kept terrain ≠ 0x1E for that cell; under 0x1F the last body entry's on it. Clouded cells = 0x1E; message, redraw; terrain check 0x2B9D1 on each creature found |
+| 5, 6, 7, 8, 11, 16–19, 22, 24, 25, 29–31, 33, 50, 52–54 | 0x28101 (5, 11, 18, 22, 29), 0x2813B (6, 7, 16, 17, 52–54), 0x2817A (8), 0x284B1 (19), 0x28801 (24), 0x2883A (25), 0x28A2E (30, 50), 0x28A67 (31), 0x28AE4 (33) | plain resolution (the table's effect) |
+| 34 Stinking Cloud | 0x28B29 | DS:6820 = 1; a node at the end of DS:6DBB numbered by the current character's nodes **except the list's last** (the walk stops on it: a quirk, so numbers repeat); effect 0x28 on the current character for (level) minutes, param = number × 16 + level, removal on, added by the plain add 0x2BD3C (not 0x2C540: an older 0x28 record of the same caster stays; **D**: a level-3 magic-user's second cloud a round after its first, both numbered 0, the first's cells kept beside the new ones and each cloud gone at its own time-out, DOSBox-X and the Client equal). Cells i = 1..4 at aim + direction DS:290D[i] (8, 2, 3, 4: a 2 × 2 block): slot kept; terrain > 0 with cost < 0xFF → clouded. Kept terrain: its own; under 0x1E the last earlier node's kept terrain ≠ 0x1E for that cell; under 0x1F the last body entry's on it. Clouded cells = 0x1E; message, redraw; terrain check 0x2B9D1 on each creature found |
 | 35 Strength | 0x28F59 | gain: MU level 0x9B > 0 → 1d4; cleric 0x96 or thief 0x9C > 0 → 1d6; fighter 0x98 > 0 → 1d8 (each rolled, the last kept; none → uninitialised `[?]`, 0 here); Str + gain > 18: fighter → 18 / min(100, excess × 10 + 0x16), others 18 / 0; raise 0x2C046 (message); effect 0x26 for the duration with the code, removal on |
 | 36 Animate Dead | 0x29087 | DS:6820 = 1, list emptied, budget = level; whole creature list while budget: status 6, type 0, 0x317E1 on its square → param = level + old hostile × 16; hostile = current's, 0x10F = 1, 0x76 = 2, 0x6B = 0, 0x72 = 6, memorised cleared, 0x84 → 0xB2 (> 0x7F) or 0xB3, type 4, in a fight +0x0A cleared; budget − 1; 0x2C753 with max HP → effect 0x20 (permanent, param, removal on) and status 1 |
 | 37 Cure Blindness | 0x2922F | first target loses 0x21 (0x2BF6B, message) → message |
@@ -689,7 +711,7 @@ monsters: dosbox-trace-method.md "Monsters of another disk"):
 | 66 | 0x2A0AA | nothing |
 | 67 | 0x2A0BA | strength 255, removal on (effect 4 for 1440) |
 
-**No target (s52 read, s53 decided, s54 built).** The single-target routines 10, 12, 14, 26, 28, 37, 43, 56–59 and 62
+**No target (P; decided s53).** The single-target routines 10, 12, 14, 26, 28, 37, 43, 56–59 and 62
 read DS:6C95 without testing the count DS:6C94, so with an empty list they act on the stale pointer (the previous
 cast's first target). No path to an empty list in play is known. An original bug, **fixed, not an option** (user,
 s53): Core draws the program's dice (RandSeed in step) and affects nobody. Under emulation with DS:6C95 left on a
@@ -703,14 +725,14 @@ creature there: DS:6819 = 0x0C, save (type, 0), 0x2C22E halved when saved, DS:68
 **Bolt** (0x29973, length, damage, save type, bonus): nothing when the caster (0x31321 / 0x31349) stands on the aim.
 DS:6820 = 1, left = 2 × length, last slot = the aim's, direction 1. While left: line (0x2FCF2) from the aim to aim +
 (aim − caster) × direction × left; step (0x2FE1E) until the end, a slot ≠ last, terrain 0, cost > 1, or the line's
-distance ≥ left; last slot = that cell's; terrain 0 → left 0; (draw: the moving icon from the cell the walk went on from, set at
-0x29A68 on entry and after each hit, to this cell; **D** s27); bolt hit there. Rebound: the aim moves there, a
-line is walked back to the caster, and when the bonus is still on and that is ≤ 8 half squares the line's distance
-+ 8; direction reversed, bonus off, last slot 0. Left − the line's **total** distance (not the part since the last
-hit), at least 0; without a rebound the same line goes on, else a new line. DS:6820 = 0.
+distance ≥ left; last slot = that cell's; terrain 0 → left 0; (draw: the moving icon from the cell the walk went on
+from, set at 0x29A68 on entry and after each hit, to this cell; **D**); bolt hit there. Rebound: the aim moves there,
+a line is walked back to the caster, and when the bonus is still on and that is ≤ 8 half squares the line's distance +
+8; direction reversed, bonus off, last slot 0. Left − the line's **total** distance (not the part since the last hit),
+at least 0; without a rebound the same line goes on, else a new line. DS:6820 = 0.
 
 **Castable** (`FightSpells.Castable`): the combat Cast's list, 0x275B4 kind 0 (see "Combat cast"): every memorised byte
-1..0x7F in slot order, duplicates kept; a camp-only pick is refused afterwards (s49; before, Core filtered it here).
+1..0x7F in slot order, duplicates kept; a camp-only pick is refused afterwards.
 
 ## Where the data is (`PorSpellData`)
 
@@ -722,14 +744,14 @@ hit), at least 0; without a rebound the same line goes on, else a new line. DS:6
 
 ## Open `[?]`
 
-- The stat recalculation (above); START 0x2197 (where a created item goes, 0xC7); the spell menu's screen (0x239D6; its
-  pick is settled under "Combat cast"; the camp's out-of-combat cast and 0x27AA9 are in camp.md); the map target list 0x3045B (implemented by
-  the map code through `IFightTargetList` / `IFightAuraRange`; without it auras in a fight are not found and area
-  spells fall back to the map distance with a diagnostic).
-- Handler 84's range word: its writers are settled (s68, run under emulation, see "Handlers 40, 84, 88, 90, 97 under
-  emulation"); whether the engine follows its 0x0000 case is an open question (`s68-lane-D.md`); handlers 90 / 97's
-  residue byte varies (only reached with Constitution outside 4..20).
-- Everything else here is **P**; the Sleep cast and Restoration's no-class index below are **D**; the routines under "Checked under emulation" are **E**.
+- The stat recalculation (above); START 0x2197 (where a created item goes, 0xC7); the spell menu's screen (0x239D6;
+  its pick is settled under "Combat cast"; the camp's out-of-combat cast and 0x27AA9 are in camp.md); the map target
+  list 0x3045B (implemented by the map code through `IFightTargetList` / `IFightAuraRange`; without it auras in a
+  fight are not found and area spells fall back to the map distance with a diagnostic).
+- Handlers 90 / 97's residue byte varies (only reached with Constitution outside 4..20; handler 84's range word:
+  "Handlers 40, 84, 88, 90, 97 under emulation").
+- Everything else here is **P**; the Sleep cast and Restoration's no-class index below are **D**; the routines under
+  "Checked under emulation" are **E**.
 
 ## Restoration with no class to raise — D (s18)
 
@@ -737,20 +759,20 @@ The class index of 0x29C5B ([bp−0xC], signed) is written only when a class qua
 (0x74 > 0) and no qualifying class takes the residue. That is the case for every monster: no class levels and drain
 bytes 255/255 (so g = 1, 0x74 and 0x75 become 254). In v1.3 the spell comes only from the clerical scrolls in
 `ITEM2`–`ITEM4` (no monster memorises it; random scrolls never hold spell 56). A drained party member normally
-has a class to raise; one at its race limit or its class's top level has none and takes the residue too (E, s22;
-D, s24, below).
+has a class to raise; one at its race limit or its class's top level has none and takes the residue too (E;
+D, below).
 
-DOSBox-X, residue probe (`dosbox-trace-method.md`), fixture `fight_restoration`: a scroll used by a level-1 cleric
-in a fight on a drained party member (a class was found), then on a goblin guard, and outside a fight on another
-member: the index read **8** all three times (routine BP 3CEE in the fight, 3BD0 outside). On the goblin the record
-changed exactly as the routine reads with index 8: 0x74/0x75 255 → 254, max HP 0x32, HP and rolled HP 0xB1 + 1,
-**gender 0x9E 0 → 1**, experience 0xAC → 10,000,000, then the level stats (base THAC0 0x2D 41 → 40, saves 0x6D–0x71
-→ 20). Core uses index 8 (`FightSpells.RestorationResidueIndex`; `RestorationCaptureTests` replays the goblin record
-byte for byte after a stat recalculation: THAC0 0x110 had been recomputed by the time of `after`, consistent with
-the turn-start recalculation 0x9A8A, but its trigger was not pinned; the routine itself does not recalculate). What writes the 8 was not traced; a cast from a memorised Restoration (impossible in v1.3) might
-see another value.
+DOSBox-X, residue probe (`dosbox-trace-method.md`), fixture `fight_restoration`: a scroll used by a level-1 cleric in
+a fight on a drained party member (a class was found), then on a goblin guard, and outside a fight on another member:
+the index read **8** all three times (routine BP 3CEE in the fight, 3BD0 outside). On the goblin the record changed
+exactly as the routine reads with index 8: 0x74/0x75 255 → 254, max HP 0x32, HP and rolled HP 0xB1 + 1, **gender 0x9E
+0 → 1**, experience 0xAC → 10,000,000, then the level stats (base THAC0 0x2D 41 → 40, saves 0x6D–0x71 → 20). Core uses
+index 8 (`FightSpells.RestorationResidueIndex`; `RestorationCaptureTests` replays the goblin record byte for byte
+after a stat recalculation: THAC0 0x110 had been recomputed by the time of `after`, consistent with the turn-start
+recalculation 0x9A8A, but its trigger was not pinned; the routine itself does not recalculate). What writes the 8 was
+not traced; a cast from a memorised Restoration (impossible in v1.3) might see another value.
 
-At the limit, DOSBox-X (s24, fixture `restoration_limit`, residue probe): the same scroll read outside a fight on a
+At the limit, DOSBox-X (fixture `restoration_limit`, residue probe): the same scroll read outside a fight on a
 drained human fighter 8 (top level, male) and a drained elf fighter 7 with Strength 18 (the elf's limit row, female).
 The probe read **8** both times (BP 3BD0), neither gained a level, and the camp save after it holds exactly the
 records the routine gives with index 8 followed by the stat recalculation (`RestorationProgramTests`): HP + g, XP
@@ -772,18 +794,21 @@ reads 0 past its row; classes 1, 3, 4 and 7 hold −1 from level 2 up). For a dr
   and magic-user slots and newly known cleric spells, the fighter's 0xA1, thief skills).
 - **At the limit** (single class, or every class stopped or at its top): no class qualifies. The hit points still come
   back (0x32, 0x11B, 0xB1 + g; 0x75 − g; 0x74 − 1), the level does not, the uninitialised index takes the + 1
-  (DOSBox-X: 8 → gender 0x9E + 1, so a male becomes female and a female shows "COPPER"; seen on two party members, s24), and experience below 10,000,000 becomes 10,000,000.
-  0x2AA87 still runs (nothing changes for the unchanged levels unless those bytes were stale). The same happens at a
-  class's top level for any race (a human cleric 6, fighter 8, magic-user 6, thief 9).
+  (DOSBox-X: 8 → gender 0x9E + 1, so a male becomes female and a female shows "COPPER"; seen on two party members),
+  and experience below 10,000,000 becomes 10,000,000. 0x2AA87 still runs (nothing changes for the unchanged levels
+  unless those bytes were stale). The same happens at a class's top level for any race (a human cleric 6, fighter 8,
+  magic-user 6, thief 9).
 - **Multi-class with one class at its limit**: that class is skipped and another gains the level (the scan in class
-  order takes a class whose level is not above the pick's and whose next threshold is strictly lower), e.g. a half-elf cleric 5 / fighter 6 with Strength 17 or 18 → fighter 7 (with
-  Strength 16 the fighter's 6 is a limit row too and the residue path runs).
+  order takes a class whose level is not above the pick's and whose next threshold is strictly lower), e.g. a half-elf
+  cleric 5 / fighter 6 with Strength 17 or 18 → fighter 7 (with Strength 16 the fighter's 6 is a limit row too and the
+  residue path runs).
 - **Past the limit** (L above the row, e.g. a gnome or halfling fighter 7 with any Strength, an elf fighter 6 with
-  Strength 16): not stopped; the level rises like any other, up to the class's top level. The limit also moves with Strength: a
-  Strength 18 dwarf fighter is never stopped by the race.
-- **Levels 9..13 past the decoded rows**: XP[L + 1] reads the neighbouring tables (the cleric's and magic-user's
-  slot rows); for a cleric or magic-user of level 12 that is a positive value below 10,000,000 (131,843 and
-  131,588), so those rise to 13; the other levels and classes read 0, −1 or 10,000,000 and more. L ≥ 14 or negative (255): no class.
+  Strength 16): not stopped; the level rises like any other, up to the class's top level. The limit also moves with
+  Strength: a Strength 18 dwarf fighter is never stopped by the race.
+- **Levels 9..13 past the decoded rows**: XP[L + 1] reads the neighbouring tables (the cleric's and magic-user's slot
+  rows); for a cleric or magic-user of level 12 that is a positive value below 10,000,000 (131,843 and 131,588), so
+  those rise to 13; the other levels and classes read 0, −1 or 10,000,000 and more. L ≥ 14 or negative (255): no
+  class.
 - No maximum-HP roll, Constitution bonus or stat recalculation (0x110 THAC0, AC) in the routine.
 
 `[?]` Whether a drained character at its limit is reachable in normal play. Level drain (− 1 level, 0x74 + 1),
@@ -814,7 +839,7 @@ and for i < 6 + DS:3D4E[Dexterity × 5 + i] (signed), all byte sums. The tables 
 (Pascal arrays with bases, so rows overlap). Core: `LevelStats.Apply` (tables `PorSpellData.LevelTables`), wired by
 `FightKit.WireLevels` into the fight's and `PorGame`'s effect engines and the VM's (`EclVm.Effects`, for ADDNPC).
 
-**Layout in v1.3's data segment** (s18, read from the bytes; decoded in a module's `rules/levelStats.json` and
+**Layout in v1.3's data segment** (read from the bytes; decoded in a module's `rules/levelStats.json` and
 `rules/experience.json`, module-format.md §12): the experience table DS:409B is 0x38 bytes per class, of which levels
 2..9 hold experience (−1 past the class's top level in PoR); the cleric slot rows (levels 2..6) are class 0's cells for
 levels 10..13 and the magic-user's (levels 2..6) class 5's. THAC0 rows hold levels 0..10, saves rows levels 1..9 (a
@@ -824,36 +849,37 @@ class's level 9 + 1 is the next class's level 0). The thief level rows run 1..9;
 
 **START 0x3AF7** (00BA:2F57; creature, class) → stopped: level L ≤ 0 → no. Dwarf (race 1), fighter: L = 8 with
 Strength (0x10) 17, or L = 7 with Strength below 17. Elf (2), fighter: L = 7; 6 with 17; 5 below 17. Gnome (3),
-fighter: L = 6; 5 below 18. Half-elf (4): cleric L = 5; fighter L = 8; 7 with 17; 6 below 17. Halfling (5), fighter:
-L = 6; 5 with 17; 4 below 17. Anything else: no. Core: `LevelStats.RaceLimitStops`. Every test is an equality on the level (and Strength), so a
-level above the row, or a Strength the row does not name (18 for a dwarf), is not stopped (s22, Restoration above).
+fighter: L = 6; 5 below 18. Half-elf (4): cleric L = 5; fighter L = 8; 7 with 17; 6 below 17. Halfling (5), fighter: L
+= 6; 5 with 17; 4 below 17. Anything else: no. Core: `LevelStats.RaceLimitStops`. Every test is an equality on the
+level (and Strength), so a level above the row, or a Strength the row does not name (18 for a dwarf), is not stopped
+(Restoration above).
 
 **E**: `tools/scripts/por_level_oracle.py` runs both routines on 400 made-up creatures (fixture
-`program-v1.3/level_stats.json`); `LevelStatsProgramTests` matches every byte and every answer. Since s18 the fixture
+`program-v1.3/level_stats.json`); `LevelStatsProgramTests` matches every byte and every answer. The fixture
 also holds the 17 monster records v1.3's ADDNPC can load (ids 24, 25, 27, 36, 88, 103, 104, 107–112, 122 in every set
 that has them) after 0x2AA87; the VM's ADDNPC gives the same bytes.
 
-**0x317E1 in 0x2C753 and Animate Dead** (s15): (creature, its square 0x31321 / 0x31349, 1): outside a fight (DS:49F3
+**0x317E1 in 0x2C753 and Animate Dead**: (creature, its square 0x31321 / 0x31349, 1): outside a fight (DS:49F3
 ≠ 5) yes; in a fight the creature is put on its square (`CombatMap.TryPlace`, moving) and the answer is whether the
 square takes it. Core: `EffectHandlers.PutBackOnSquare` (`CanRevive` only overrides it in tests).
 
 ## Checked under emulation — E
 
 `tools/scripts/por_spell_oracle.py` runs the v1.3 routines under unicorn on generated creatures (fixture
-`tests/fixtures-private/por/program-v1.3/spells.json`, 487 cases until s52; `FightSpellsProgramTests`): record bytes, effect
-lists, items, RandSeed (so the draws), and on a combat map the arena cells and the aim. Covered: spells 34 (twice,
-then handler 40 through the removal of 0x28), 35, 36, 37, 39, 41, 42, 43, 44, 46, 47, 48, 51, 55, 56, 57, 58, 59, 60,
-62, 64, 65, 67; handlers 81, 82, 83, 85, 86. s52 (1136 cases): every other routine, spells 1–33, 38, 40, 45, 49, 50,
-52–54, 61, 63, 66 (12+ cases each; Enlarge at casting levels 1–7 and 9, Sleep's costs and budget, Hold Person with one
-to four targets, Slow Poison, Snake Charm over the whole list, Friends at the Charisma cap, no-target casts of 3, 13,
-21, 23, 26, 49), Bless in a fight (DS:49F3 = 5 on a combat map: the enemy-beside test START 0x2FD3); these cases also
-set and compare DS:4844 / 4845 and DS:6819, 681C, 6820. Every instruction of 0x27F67–0x28B28 ran except Hold Person's
-nil-slot skip (0x286CD), which no caller reaches. Only Snake Charm differed (its budget lives in DS:4844, now as the
-program). Outside a fight (DS:49F3 = 0); text and drawing trapped; 0x2AA87 and
-START 0x1758 skipped, START 0x3AF7 answers "no limit" (the seams do the same). Restoration with the real limit and level stats:
-`por_restore_oracle.py` ("Restoration at the race limit"). Handlers 73–77, 121 need the
-fight's slots and attack: hand tests (`EffectHandlersHoldsTests`); 40 with bodies, 84, 88, 90 and 97:
-`por_handler_oracle.py` ("Handlers 40, 84, 88, 90, 97 under emulation"). Magic Missile: levels 0–12 and the item path.
+`tests/fixtures-private/por/program-v1.3/spells.json`, `FightSpellsProgramTests`): record bytes, effect lists, items,
+RandSeed (so the draws), and on a combat map the arena cells and the aim. Covered: spells 34 (twice, then handler 40
+through the removal of 0x28), 35, 36, 37, 39, 41, 42, 43, 44, 46, 47, 48, 51, 55, 56, 57, 58, 59, 60, 62, 64, 65, 67;
+handlers 81, 82, 83, 85, 86. Then (1136 cases): every other routine, spells 1–33, 38, 40, 45, 49, 50, 52–54, 61, 63,
+66 (12+ cases each; Enlarge at casting levels 1–7 and 9, Sleep's costs and budget, Hold Person with one to four
+targets, Slow Poison, Snake Charm over the whole list, Friends at the Charisma cap, no-target casts of 3, 13, 21, 23,
+26, 49), Bless in a fight (DS:49F3 = 5 on a combat map: the enemy-beside test START 0x2FD3); these cases also set and
+compare DS:4844 / 4845 and DS:6819, 681C, 6820. Every instruction of 0x27F67–0x28B28 ran except Hold Person's nil-slot
+skip (0x286CD), which no caller reaches. Snake Charm's budget lives in DS:4844, as in the program. Outside a fight
+(DS:49F3 = 0); text and drawing trapped; 0x2AA87 and START 0x1758 skipped, START 0x3AF7 answers "no limit" (the
+seams do the same). Restoration with the real limit and level stats: `por_restore_oracle.py` ("Restoration at the race
+limit"). Handlers 73–77, 121 need the fight's slots and attack: hand tests (`EffectHandlersHoldsTests`); 40 with
+bodies, 84, 88, 90 and 97: `por_handler_oracle.py` ("Handlers 40, 84, 88, 90, 97 under emulation"). Magic Missile:
+levels 0–12 and the item path.
 
 ## Handlers 40, 84, 88, 90, 97 under emulation — E, D (s49)
 
@@ -876,19 +902,20 @@ as `por_spell_oracle.py` (outside a fight), compares record bytes, effects, Rand
   aura search for ids 45, 46, 49 (before 90 / 97 in class 0x0C) builds the target list 0x3045B, whose frame covers the
   cell, so it can be overwritten there first.
 
-**DOSBox-X** (s49, residue probe `tools/dosbox/handlerprobe.s`, `dosbox-trace-method.md` "Handler residue probe"; the
-s39 vampire fight `fight_save.py BASE OUT 1C0B00170001001724 --mon 4 --hp 200`, then with two large scorpions added,
-party on Quick): handler 84 ran 18 times, every time with BP 0x3D64 and [bp−2] = **0x3E58** (it looks like a saved
-frame pointer; the AI turn 0xABCF → 0xB6FC → class 0x0E is the handler's only path, at a fixed depth). **Writer (s60,
-read by frame arithmetic, not run):** the path's frames are 0xABCF BP 0x3EB6, 0xB6FC 0x3E9A, 0x2B1E4 0x3E7A, 0x2B04A
-0x3E6A, the dispatch 0x2AEEA 0x3D74 and the handler 0x3D64 (DOSBox-X's BP, so the arithmetic holds); its [bp−2] is
-SS:0x3D62. Earlier in the same AI turn the target search 0x15FDF (BP 0x3E94, from 0xABCF at 0xAD87) calls the
-may-target test 0x13880 (BP 0x3E7A), whose triggers 0x2B1E4 (class 1 on the target at 0x138B9, class 0 on the
-attacker at 0x138FA) run at BP 0x3E68, so 0x2B04A at **BP 0x3E58**; when that creature carries an effect of the class,
-0x2B04A calls the dispatch 0x2AEEA, whose `push bp` lands at **SS:0x3D62** with the value 0x3E58. Nothing deeper in
-0xB6FC's own path writes that cell before the handler (0x2B04A's callees there sit at BP 0x3D76 and above, the TP set
-test START 0xBD40 keeps no frame). So the word is 0x2AEEA's saved BP from the may-target test.
-**Settled (s68, run under unicorn, `tools/scripts/por_gaze_residue_probe.py`):** 0x2B1E4 calls 0x2B04A for every id of the class (class 1: 0x3F, 0x25,
+**DOSBox-X** (residue probe `tools/dosbox/handlerprobe.s`, `dosbox-trace-method.md` "Handler residue probe"; the
+vampire fight `fight_save.py BASE OUT 1C0B00170001001724 --mon 4 --hp 200`, then with two large scorpions added, party
+on Quick): handler 84 ran 18 times, every time with BP 0x3D64 and [bp−2] = **0x3E58** (it looks like a saved frame
+pointer; the AI turn 0xABCF → 0xB6FC → class 0x0E is the handler's only path, at a fixed depth). **Writer (read by
+frame arithmetic, not run):** the path's frames are 0xABCF BP 0x3EB6, 0xB6FC 0x3E9A, 0x2B1E4 0x3E7A, 0x2B04A 0x3E6A,
+the dispatch 0x2AEEA 0x3D74 and the handler 0x3D64 (DOSBox-X's BP, so the arithmetic holds); its [bp−2] is SS:0x3D62.
+Earlier in the same AI turn the target search 0x15FDF (BP 0x3E94, from 0xABCF at 0xAD87) calls the may-target test
+0x13880 (BP 0x3E7A), whose triggers 0x2B1E4 (class 1 on the target at 0x138B9, class 0 on the attacker at 0x138FA) run
+at BP 0x3E68, so 0x2B04A at **BP 0x3E58**; when that creature carries an effect of the class, 0x2B04A calls the
+dispatch 0x2AEEA, whose `push bp` lands at **SS:0x3D62** with the value 0x3E58. Nothing deeper in 0xB6FC's own path
+writes that cell before the handler (0x2B04A's callees there sit at BP 0x3D76 and above, the TP set test START 0xBD40
+keeps no frame). So the word is 0x2AEEA's saved BP from the may-target test.
+**Settled (run under unicorn,
+`tools/scripts/por_gaze_residue_probe.py`):** 0x2B1E4 calls 0x2B04A for every id of the class (class 1: 0x3F, 0x25,
 0x19, 0x47 in that order, on the target; then class 0: 0x7E on the attacker, only while DS:681E is still 0), found or
 not. Each 0x2B04A at BP 0x3E58 first calls the effect lookup START 0x2D39, whose two flag bytes [bp−2] / [bp−1]
 (found, its copy) lie exactly on SS:0x3D62. So the cell holds what the **last** 0x2B04A call of the turn's last
@@ -900,18 +927,20 @@ above 0x8031, so again no range. Both PoR carriers of handler 84 (MON4CHA ids 23
 target search tests is vetoed by a class-1 effect (Invisibility 25 or Blink 37 set DS:681E), the class-0 call is
 skipped and the last lookup is 0x47's, which finds nothing: 0x0000, limit 1 half square, and the gaze fails. Probe
 (`por_aiturn_oracle.py`'s turn set-up, the gazer with 0x54 and 0x7E, 70 % of the others with one class-1 effect, the
-stack filled with 0xEE, the cell read at the handler's entry, every write to it hooked): Invisibility and Blink on
-the others: 0x3E58 in 64 gazes (40 charmed), 0x0000 in 47 (none charmed); 0x3F or 0x47 on them, or none: 0x3E58
-every time. The engine uses 0x3E58 always; whether to follow the 0x0000 case is asked (`s68-lane-D.md`).
-C#: `EffectHandlers.CharmGazeRangeResidue`. Handler 97 ran twice on Thrender (dwarf, Con 16) for the charm gaze's save:
-[bp−1] = 0x1F once and 0x00 once (BP 0x3C10 both times), so the byte depends on what ran before; with Constitution in
-4..20 it is overwritten. Carriers are created dwarves, gnomes and halflings (race limits 12–19, 8–18, 10–19 at
-creation and in Modify, DS:3DA3). Writers of record +0x14 found by a byte scan of both files: handler 7 (0xEEB7, + 1,
-so 21 from 20) and the temple's raise (0x4B85: Constitution − 1 per raise, not below 0). So a carrier raised often
-enough reaches 3 and below (and handler 7 can make 21), and the residue then decides its saves vs. poison (90) or
-spells and wands (97). **An original bug, fixed (user, s50):** the engine adds 0 below Constitution 4 and 5 above 20
-(the table extended at both ends; not an option). Core `EffectHandlers.ConSaveBonus`, test
-`EffectHandlersMoreTests.Constitution_save_bonus_outside_4_to_20_is_the_s50_rule`.
+stack filled with 0xEE, the cell read at the handler's entry, every write to it hooked): Invisibility and Blink on the
+others: 0x3E58 in 64 gazes (40 charmed), 0x0000 in 47 (none charmed); 0x3F or 0x47 on them, or none: 0x3E58 every
+time; the gazer with 0x54 alone (no 0x7E): 0x0000 in 102 of 103 gazes, none charmed. The probed writes come from
+START 0x2D3F / 0x2D9C (the lookup's flags) and the dispatch's `push bp`; the unicorn stack sits 0xC130 above
+DOSBox-X's (its 0xFF88 is DOSBox-X's 0x3E58). Decision (user, s68): the engine keeps no range limit every turn, the
+uninitialised word logged as an original bug (`original-bugs.md`). C#: `EffectHandlers.CharmGazeRangeResidue`. Handler
+97 ran twice on Thrender (dwarf, Con 16) for the charm gaze's save: [bp−1] = 0x1F once and 0x00 once (BP 0x3C10 both
+times), so the byte depends on what ran before; with Constitution in 4..20 it is overwritten. Carriers are created
+dwarves, gnomes and halflings (race limits 12–19, 8–18, 10–19 at creation and in Modify, DS:3DA3). Writers of record
++0x14 found by a byte scan of both files: handler 7 (0xEEB7, + 1, so 21 from 20) and the temple's raise (0x4B85:
+Constitution − 1 per raise, not below 0). So a carrier raised often enough reaches 3 and below (and handler 7 can make
+21), and the residue then decides its saves vs. poison (90) or spells and wands (97). **An original bug, fixed (user,
+s50):** the engine adds 0 below Constitution 4 and 5 above 20 (the table extended at both ends; not an option). Core
+`EffectHandlers.ConSaveBonus`, test `EffectHandlersMoreTests.Constitution_save_bonus_outside_4_to_20_is_the_s50_rule`.
 
 ## Every handler under emulation — E (s52)
 
@@ -920,26 +949,37 @@ spells and wands (97). **An original bug, fixed (user, s50):** the engine adds 0
 (81–86) do not, through 0x2AEEA with the record, the creature and the removal flag: ids 1–4, 6–12, 14, 15, 17, 18,
 20–23, 25, 26, 28–39, 41–53, 56–59, 61, 62, 64–72, 75–80, 87, 89, 91, 93–96, 98–126 and the item codes 128–139 (the
 handler's item as the record), so also the unit's helpers 0xEC5B (nullify), 0xEC7A (add unless locked), 0xECB3
-(status), 0xFC07 / 0xFC78 (missile dodge, the missile) and 0x11570 (magic resistance). Each case: 2–4 generated
-creatures (effect lists drawn from the ids the handlers look for, items, weapons for the current character, names
-from the handlers' name lists), combat records with their +0x0A target, DS:6826, the cells 6816–682A, the round
-counter, the team counts and DS:6DBF; a third of the cases on a combat map in a fight (DS:49F3 = 5; holds, dodges,
-acid breath and revives always on a map). Compared: records (equipment slot pointers aside), effect lists, items,
-combat records and their target, the cells, DS:6826, RandSeed. Equal in all 4600. A code hook on the unit
-(`HANDLER_COVERAGE`) shows both sides of every conditional jump taken in every routine the cases run, except handler
-40's cloud-list walk (other casters' clouds, a missing cloud, an unlink past the list head), which only the cloud cases
-above reach.
+(status), 0xFC07 / 0xFC78 (missile dodge, the missile) and 0x11570 (magic resistance). The unit is stub 0x41
+(0xEC5B–0x12508); entries not named in the tables above: 64 0x102B8, 65 0x102CC, 66 0x102E0, 67 0x102F4, 68 0x10316,
+69 0x10341, 70 0x10366, 109 0x11626, 110 0x11634, 111 0x1164B, 112 0x1166C, 124 0x11A3F, 125 0x11A63; the empty
+handlers 16 (0xF2A2, push bp / pop bp / retf 0xA), 54 (0xFFB0), 55 (0xFFB7), the shared empty one 0x11DF6 (5, 13, 19,
+24, 27, 60, 63, 92, 127) and the empty unit init 0x12504. Each case: 2–4 generated creatures (effect lists drawn from
+the ids the handlers look for, items, weapons for the current character, names from the handlers' name lists), combat
+records with their +0x0A target, DS:6826, the cells 6816–682A, the round counter, the team counts and DS:6DBF; a third
+of the cases on a combat map in a fight (DS:49F3 = 5; holds, dodges, acid breath and revives always on a map).
+Compared: records (equipment slot pointers aside), effect lists, items, combat records and their target, the cells,
+DS:6826, RandSeed. Equal in all 4600. A code hook on the unit (`HANDLER_COVERAGE`) shows both sides of every
+conditional jump taken in every routine the cases run, except handler 40's cloud-list walk (other casters' clouds, a
+missing cloud, an unlink past the list head), which only the cloud cases above reach.
 
-Found on the way: the program's Random (START 0xC140) steps the seed even for a range of 0, which handler 28 reaches
-(1d(param + 1) with param 255); `TurboPascalRandom.Next(0)` now draws. START 0x2197 (handler 23's new hammer) appends a
+The program's Random (START 0xC140) steps the seed even for a range of 0, which handler 28 reaches
+(1d(param + 1) with param 255); `TurboPascalRandom.Next(0)` draws too. START 0x2197 (handler 23's new hammer) appends a
 copy at the list end and leaves the count 0xC7. Display-only callees trapped: 0x319D2, 0x30C65, START 0x1583 (the
 status panel: handler 30 redraws it when the coughing creature is the current one, 0xF749; it also writes the readied
 items' names into their records, a display cache), START 0x6192 (screen copy after 0x2BDF0) and the sound call.
+Every display call site of the unit has its `EffectEvent` at the same point (the message table above, and: 0xECB3's
+message, pause, clear and outside a fight the party list → the caller's status event and `StatusDone`; 15 0xF299 and
+44 0xFE19, outside a fight the party list after the 1-point damage → `HandlerDamageListed`; 50 0xFF91 and 62
+0x10181, START 0x2EEA after the heal → `Healed`; 91 0x111E0, spell 15 → `Unaffected`; 0x101F2 / 0x101F7 →
+`Poisoned`).
 
 Inputs kept to what play produces: hostile bytes 0 / 1 (START 0x2F7B counts `DS:6814 + hostile`, sign-extended, so
 another value would step DS:6813 / DS:6816…; `FightRules.CountTeams` ignores it), spell ids 0–67 in DS:681B (START
 0x3262 leaves the level unset for a class byte other than 0–2: rows past the table), combat slots that exist in the
-0x4A / 0x4B params (DS:65B9 + 4·param is read unchecked), and item codes 128–139 granting only effects whose handler
+0x4A / 0x4B params (DS:65B9 + 4·param is read unchecked; the param is the slot 0x31399 gave when the hold
+started), combat records with their +0x0A target set (handlers 3, 6, 18, 26, 47, 64–70, 76, 77, 79, 80, 85–87 and
+126 read it with no nil test; their classes run after MakeAttack 0x14118 has written it, so it is set in play; Core
+tests for null), and item codes 128–139 granting only effects whose handler
 does not read its record: 0x11B35 runs the granted effect's handler with a **nil** record, so a granted 11, 12, 15,
 28, 38, 39, 57, … would read the interrupt table at 0000:0000. In the data the codes grant 61, 89 and 3
 (`item-format.md`), and **89 reads it**: readying a cloak (code 133) runs handler 89 on byte 3 of 0000:0000 (the high
@@ -951,11 +991,12 @@ unchanged; everything else as the program.
 
 ## DOSBox — D
 
-`fight_moves` s02 → s04 (the goblin fight of save A): the elf magic-user of level 1 (list index 2) casts Sleep at the goblin on
-26,12. The captured positions put 9 creatures in the 3 × 3 squares around it (the fighter at list index 0, the caster
-herself, six guards, the leader). Replayed from s02's RandSeed (`FightSpellsTests.Sleep_cast_matches_DOSBox`, the map's target list given
-as those 9): exactly 5 draws to the end of the cast (s03's RandSeed) — 4d4 = 11, then the caster's elf resistance
-(handler 107, 1d100 = 17 ≤ 90: unaffected); the other 8 asleep with records 0x35 / 5 minutes / param 1 / no removal
-call; the caster's memorised Sleep (slot 0x2B) cleared; the caster's initiative 0. That also confirms the cast-time-0 path, the target
-pick of mode 9 (radius 1), the class-9 immunity in 0x2C540, the duration (per level 5 × level 1) and that Sleep has
-no saving throw. The 30 draws to s04 are the two picks (15 creatures each) of the next turns.
+`fight_moves` s02 → s04 (the goblin fight of save A): the elf magic-user of level 1 (list index 2) casts Sleep at the
+goblin on 26,12. The captured positions put 9 creatures in the 3 × 3 squares around it (the fighter at list index 0,
+the caster herself, six guards, the leader). Replayed from s02's RandSeed
+(`FightSpellsTests.Sleep_cast_matches_DOSBox`, the map's target list given as those 9): exactly 5 draws to the end of
+the cast (s03's RandSeed) — 4d4 = 11, then the caster's elf resistance (handler 107, 1d100 = 17 ≤ 90: unaffected); the
+other 8 asleep with records 0x35 / 5 minutes / param 1 / no removal call; the caster's memorised Sleep (slot 0x2B)
+cleared; the caster's initiative 0. That also confirms the cast-time-0 path, the target pick of mode 9 (radius 1), the
+class-9 immunity in 0x2C540, the duration (per level 5 × level 1) and that Sleep has no saving throw. The 30 draws to
+s04 are the two picks (15 creatures each) of the next turns.

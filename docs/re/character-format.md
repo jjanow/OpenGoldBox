@@ -1,6 +1,6 @@
 # Creature record and monster files (Pool of Radiance, DOS)
 
-Status: **layout verified** (2026-11-17) on every creature record shipped with PoR DOS v1.3: 172 monster
+Status: **layout verified** on every creature record shipped with PoR DOS v1.3: 172 monster
 records in `MON1CHA.DAX`..`MON8CHA.DAX` and the 12 pregenerated characters `CHRDATA1-6.SAV` / `CHRDATJ1-6.SAV`.
 Field meanings come from three independent readings of the original code (below) and were checked against the data
 where the data can show them. Anything that only one source claims, or that sources disagree on, is `[?]`.
@@ -8,7 +8,7 @@ where the data can show them. Anything that only one source claims, or that sour
 One 285-byte (0x11D) record describes every creature: player characters, NPCs who join the party, and monsters. The
 same bytes are used on disk and in memory, so the file also holds runtime fields (pointers, combat state). The
 63-byte item record and the 9-byte effect record that hang off a creature are specified in
-`docs/re/item-format.md` (other lane); here they are only counted.
+`docs/re/item-format.md`; here they are only counted.
 
 Tool: `tools/scripts/gbchar.py` (`char`, `monsters`, `check`). Save-game files: `docs/re/save-format.md`.
 
@@ -120,7 +120,7 @@ Field names in this document and in the JSON are ours.
 
 Total 0x11D = 285 bytes. Every byte is covered above.
 
-The engine reads these fields by name through `CreatureLayout.Por` (`src/GoldBox.Core/Ecl/CreatureLayout.cs`, s84); the
+The engine reads these fields by name through `CreatureLayout.Por` (`src/GoldBox.Core/Ecl/CreatureLayout.cs`); the
 module's JSON keys are `PorRecordFields.Creature`. Curse's places for the same fields: `cotab-character-format.md`.
 
 ## Enumerations
@@ -144,10 +144,10 @@ NPCs with real races, classes and levels.
 ### Spell ids
 
 Spell ids 1..56 index the spell table. The tool reports each id with its caster class and spell level, using the id
-ranges from Lee 12.2.2.1: 1-8 cleric 1, 9-21 magic-user 1, 22-28 cleric 2, 29-35 magic-user 2, 36-44 cleric 3,
-45-55 magic-user 3, 56 cleric 7 (in v1.3 only from scrolls: cleric slots stop at spell level 3 and the temple has no Restoration entry,
-`shop-format.md` "Temple"; `spells-effects.md` "Restoration at the race limit"). Spell names and rules belong in a future
-spell spec, not here.
+ranges from Lee 12.2.2.1: 1-8 cleric 1, 9-21 magic-user 1, 22-28 cleric 2, 29-35 magic-user 2, 36-44 cleric 3, 45-55
+magic-user 3, 56 cleric 7 (in v1.3 only from scrolls: cleric slots stop at spell level 3 and the temple has no
+Restoration entry, `shop-format.md` "Temple"; `spells-effects.md` "Restoration at the race limit"). Spell names and
+rules belong in a future spell spec, not here.
 
 ## Saving-throw order
 
@@ -161,7 +161,7 @@ Lee's bestiary (10.2) prints the second byte on the "Rod, Staff, or Wand" row an
 "Petrification or Polymorph" row. The values match our bytes one for one, so this is a labelling slip in the
 bestiary listing, not a different layout. We follow the offset table and the code.
 
-## XP award (verified: code read + one DOSBox fight)
+## XP award (verified: code read + one DOSBox-X fight)
 
 Post-combat routine at OVR 0x557E (v1.3), static read:
 
@@ -173,28 +173,31 @@ Post-combat routine at OVR 0x557E (v1.3), static read:
    the treasure list (always if the item value > 0, else on 1d10 ≤ 3 while fewer than 8 were taken).
 2. Add the treasure pool (OVR 0x57B1–0x5845): copper / 200 + silver / 20 + electrum / 2 + gold + platinum × 5 +
    gems × 250 + jewelry × 2200 (integer divisions on the pool totals).
-3. Add 400 × `plus` for every item in the treasure list with `plus` > 0 (OVR 0x5848–0x589E). The walk **stops**
-   at the item DS:5D9A points to (s10 correction: not "skips"); the fight start sets DS:5D9A = nil (0xE475), so
-   without a pointer set during the fight every item counts. During a fight it is set to the copy of a spent thrown weapon dropped into the list (OVR 0x14279; `combat-format.md` "Thrown weapons").
+3. Add 400 × `plus` for every item in the treasure list with `plus` > 0 (OVR 0x5848–0x589E). The walk **stops** at the
+   item DS:5D9A points to; the fight start sets DS:5D9A = nil (0xE475), so without a pointer set during the fight every
+   item counts. During a fight it is set to the copy of a spent thrown weapon dropped into the list (OVR 0x14279;
+   `combat-format.md` "Thrown weapons").
 4. Divide by ($6E3E − byte DS:84D5) (OVR 0x58A0–0x58BE; $6E3E = party size, word [DS:49D6]+67Ch), unsigned 16-bit
-   divisor: the per-character share. DS:84D5 is counted by the result check 0x5A47 (s10): party members with in
+   divisor: the per-character share. DS:84D5 is counted by the result check 0x5A47: party members with in
    play (+10Dh) = 0 or status 1 (animated). So the divisor is the party members still in play and not animated.
 
 Before step 1 a separate branch (OVR 0x5584) returns `level_highest` (0x73) × 100 of the current character
 (DS:5D92) as the share, with no loot and no division, when the byte DS:84D4 and VM $6DE6 (word [DS:49D6]+5CCh) are
-both non-zero. What sets them (program read 2026-11-17, not tried in DOSBox-X):
+both non-zero. What sets them (read in the program, not tried in DOSBox-X):
 
-- ECL **CALL $8000** and **CALL $8001** (handler 0x3A15: $8000 → routine 0x8F42 with 1, $8001 → with 0). 0x8F42
-  sets DS:84D4 = 1 and $6DE6 = its argument, and takes out of the fight (+10Dh = 0) every party member whose name
-  differs from the current character's (string compare at 0x8F86; a member with the same name stays in). With 1 it also appends a copy of the current character to the party list as the enemy
-  (hostile, +84h = 0xB2, items copied, effects cleared). So $8000 is a one-on-one duel against the character's own
-  copy (Lee: "mirror duel"), and $8001 is the current character fighting the loaded monsters alone.
+- ECL **CALL $8000** and **CALL $8001** (handler 0x3A15: $8000 → routine 0x8F42 with 1, $8001 → with 0). 0x8F42 sets
+  DS:84D4 = 1 and $6DE6 = its argument, and takes out of the fight (+10Dh = 0) every party member whose name differs
+  from the current character's (string compare at 0x8F86; a member with the same name stays in). With 1 it also appends
+  a copy of the current character to the party list as the enemy (hostile, +84h = 0xB2, items copied, effects cleared).
+  So $8000 is a one-on-one duel against the character's own copy (Lee: "mirror duel"), and $8001 is the current
+  character fighting the loaded monsters alone.
 - DS:84D4 is cleared by COMBAT after the fight (0x25F2) and at start-up (0xE9E0). $6DE6 is cleared at 0x6BE6
   (Lee: combat results).
-- So the branch fires only after CALL $8000, and only the dueller gets XP (the award loop 0x58D3 skips members
-  with +10Dh = 0). v1.3 calls $8000 once (ECL3 block 11, $9CA6, then COMBAT) and $8001 twice (ECL1 block 18,
-  ECL8 block 16); each is followed by LOADMON and COMBAT, so DS:84D4 never outlives the fight. One script writes $6DE6 directly (ECL3 block 0, `SAVE #1, [$6DE6]` at $A76D, with $6DE3 = 1
-  before a COMBAT). DS:84D4 is 0 there, so the branch does not fire and the XP is normal.
+- So the branch fires only after CALL $8000, and only the dueller gets XP (the award loop 0x58D3 skips members with
+  +10Dh = 0). v1.3 calls $8000 once (ECL3 block 11, $9CA6, then COMBAT) and $8001 twice (ECL1 block 18, ECL8 block 16);
+  each is followed by LOADMON and COMBAT, so DS:84D4 never outlives the fight. One script writes $6DE6 directly (ECL3
+  block 0, `SAVE #1, [$6DE6]` at $A76D, with $6DE3 = 1 before a COMBAT). DS:84D4 is 0 there, so the branch does not fire
+  and the XP is normal.
 - After the fight (0x5AA5–0x5B2D), DS:84D4 set skips the "party defeated" loop and clears DS:49FF. Otherwise a
   non-hostile player character (+84h < 0x80) with status 0, 1 or 3 clears DS:49FF; with $6DE6 = 1 any status
   does. So the ECL3 block 0 fight never counts as a party wipe. (These loops stop at the first creature whose combat
@@ -203,13 +206,13 @@ both non-zero. What sets them (program read 2026-11-17, not tried in DOSBox-X):
 
 So the multiplier is the disk byte 0xB1, not 0x32 (talonius `postcbt.pas` and DrEvil agree; Lee's bestiary totals
 use 0x32 and are off wherever the two differ: 14 monster records, e.g. goblin guards 5 vs 4, set 3 id 109 23 vs 35,
-set 7 id 68 0 vs 30). No code writes 0xB1 for monsters (see the table row). DOSBox check (2026-11-17, shipped
+set 7 id 68 0 vs 30). No code writes 0xB1 for monsters (see the table row). DOSBox-X check (shipped
 save A, ECL2 block 20 fight: 8 × set 2 id 2 and 1 × set 2 id 12, party of 6): monsters 8 × (10 + 1 × 5) +
 (10 + 1 × 7) = 137, silver 8 × 18 + 24 = 168 → 8, the leader's armour with plus 1 → 400; 545 / 6 = 90, the
 share shown on screen. With 0x32 the result would be 537 / 6 = 89. The split over classes is the award loop
 0x58D3 (`combat-format.md` "After combat"; checked against save B: +99/+30/+45/+99/+99/+99 for a share of 90).
 
-## Stat recalculation (START 0x1758, program read s12; checked under emulation)
+## Stat recalculation (START 0x1758, program read; checked under emulation)
 
 `StatRecalc.Recalculate`; `StatRecalcProgramTests` compares it with the program run under emulation on 720
 creatures of the `fight_quick` RAM (with random readied flags, pluses, Str/Dex, money, byte 0xAA). In order:
@@ -246,24 +249,23 @@ movement as follows:
 2. For every readied item whose base slot is 2 (body armour) (START 0xD9B, called per readied item at 0x1AA9):
    item weight ≤ 150 → base movement; 151–399 → 9; ≥ 400 → 6. Then, if the item's `plus` is non-zero (any sign)
    and movement ≤ 9, add 3. The value is set, not capped: a base-6 creature in 200-coin armour gets 9.
-3. Encumbrance cap (START 0xF40): excess = encumbrance (0x102) − strength allowance (START 0x1F4B, indexed by a
-   strength code from START 0x1D8A; −350 … 15,000 coins), floored at 0. Excess ≤ 512 → no cap; 513–768 → 9;
-   769–1024 → 6; more → 3. Movement := min(movement, cap).
-   Encumbrance (START 0x17B4–0x1948) = Σ item weight × max(count, 1) + the 7 money words; a
-   **readied** item whose byte 0x2F (name word slot 1) is 0xBA marks the bag (START 0x18DA): word 0xBA is "Holding",
-   which the random item array gives only to the Bag of Holding (entry 137, type 70; Lee's item 137). Then encumbrance := max(0, encumbrance − 5000), but not below the readied items' weight (DS:4846)
-   (START 0x1AE3–0x1B24; settled s15).
+3. Encumbrance cap (START 0xF40): excess = encumbrance (0x102) − strength allowance (START 0x1F4B, indexed by a strength
+   code from START 0x1D8A; −350 … 15,000 coins), floored at 0. Excess ≤ 512 → no cap; 513–768 → 9; 769–1024 → 6;
+   more → 3. Movement := min(movement, cap). Encumbrance (START 0x17B4–0x1948) = Σ item weight × max(count, 1) +
+   the 7 money words; a **readied** item whose byte 0x2F (name word slot 1) is 0xBA marks the bag (START 0x18DA): word 0xBA is
+   "Holding", which the random item array gives only to the Bag of Holding (entry 137, type 70; Lee's item 137). Then
+   encumbrance := max(0, encumbrance − 5000), but not below the readied items' weight (DS:4846) (START 0x1AE3–0x1B24).
 
 The ECL ADD NPC command (OVR 0x38C4) loads the monster record, sets 0x84 and 0x10E, then runs the recalculation
-(OVR 0x3933). **Combat monsters are recalculated too** (DOSBox-X, 2026-11-17, RAM read at the start of the Slums
+(OVR 0x3933). **Combat monsters are recalculated too** (DOSBox-X, RAM read at the start of the Slums
 goblin fight from save A): the 8 goblin guards (set 2 id 2, readied 200-coin armour) and the goblin leader (id 12,
 150-coin armour with plus 1) hold 0x72 = 6 and 0x11C = 6 on disk but 0x11C = 9 in memory, which is exactly the rule
 above (200 → 9; 150 → 6, plus → +3 = 9). The monster loader (OVR 0x1EEAA, called from 0x7917) does not call it.
-It happens at the fight start: OVR 0xD8B2, called from the fight-start routine 0xE402 (program read 2026-11-17, s10;
+It happens at the fight start: OVR 0xD8B2, called from the fight-start routine 0xE402 (program read;
 `combat-format.md`), walks the whole combat list (DS:5D96) and recalculates every entry before it gives each one a
 combat record. The other call sites are listed under "Stat recalculation" above.
 
-## Strength code and carrying allowance (program read s12)
+## Strength code and carrying allowance (program read)
 
 **Strength code** (START 0x1D8A, one far pointer argument): Str (0x10) 0..17 → the same number; Str 18 → by
 exceptional strength (0x16): 0 → 18, 1–50 → 19, 51–75 → 20, 76–90 → 21, 91–99 → 22, 100 → 23; Str 19..25 → Str + 5
@@ -353,7 +355,7 @@ strings, in file order, for the item decoder. `--raw` adds `record.raw` (the 285
 Stability rules: keys are only added, never renamed, within `gbchar/1`; enums always come as `{"id", "name"}` with
 `name: null` for codes we do not know; values are raw numbers (AC/THAC0 already converted from 60−x).
 
-## Verification (2026-11-17)
+## Verification
 
 Inputs: PoR DOS v1.3 files (WizardWorks image `por/v1.3_1992_wizardworks-ce-vol1_3.5in-1.44M`, see
 `reverse-engineering/dos/original-images/SOURCES.txt`). The v1.1 360K set has byte-identical `CHRDATA1-6.*` (checked
@@ -369,7 +371,7 @@ v1.1 too.
    all five saving throws (in record order, see above), alignment, Large/not Large, class levels, XP base and XP per
    HP agree (Lee's entry for an id is compared with every set's copy), except:
    - movement: Lee lists 9 (one record: 6) where the record holds 12 in both 0x72 and 0x11C, for 7 NPC records
-     (set 1 id 107; set 3 ids 36, 103, 107, 108, 109, 112). **Explained** (code + data, 2026-11-17): these are
+     (set 1 id 107; set 3 ids 36, 103, 107, 108, 109, 112). **Explained** (code + data): these are
      NPCs that join the party through ADD NPC (ECL3 block 0 `ADDNPC #107`; ECL3 block 11 picks from the table at
      $A170 = ids 108, 103, 122, 36, 111, 112, 109, 110), and ADD NPC runs the movement recalculation (above).
      With their readied armour from `MON3ITM`/`MON1ITM` the rule gives exactly Lee's values: 300-coin armour → 9
@@ -377,7 +379,7 @@ v1.1 too.
      (id 112); the encumbrance cap does not lower any of them further. The other ADD NPC ids (24, 25, 27, 88,
      104, 110, 111, 122) come out unchanged, as Lee lists. The same rule would change 18 other monster ids
      (32 set copies; e.g. goblin guards 6 → 9, set 6 id 100 12 → 6, hill giants 12 → 3 through the encumbrance
-     cap) where Lee lists the base value; combat monsters do get the recalculation (DOSBox check under
+     cap) where Lee lists the base value; combat monsters do get the recalculation (DOSBox-X check under
      "Movement recalculation"), so in play they move as the rule says and Lee's figures are the base values.
    - one record (set 8 id 95) only because the check script read Lee's "18(00)" as 0; the record holds 100. Not a
      data difference.
@@ -392,7 +394,7 @@ v1.1 too.
    on 179 of 184; all monster equipment pointers zero.
 
 Not verified (`[?]`): how the morale bits of 0x84 are read; meaning of 0xAB; icon body range at 0xBE; item
-usability bits 4-7; creature-type codes beyond the ones
-the spells test. Settled 2026-11-17 by code read: XP multiplier (0xB1), 0x101 (saving-throw bonus), the 7
-movement differences (ADD NPC recalculation); by DOSBox: combat monsters get the movement recalculation.
+usability bits 4-7; creature-type codes beyond the ones the spells test. Settled by code read: XP multiplier
+(0xB1), 0x101 (saving-throw bonus), the 7 movement differences (ADD NPC recalculation); by DOSBox-X: combat monsters
+get the movement recalculation.
 None of these needs an emulator to stay parity-safe as long as the importer copies the byte.

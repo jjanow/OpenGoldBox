@@ -7,7 +7,7 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>
 /// The overland interface's window layout 0x2E03F against the program itself: the private fixture
-/// <c>program-v1.3/overland_frame.json</c> (<c>tools/scripts/por_overlandframe_oracle.py</c>, lane T's EGA model) holds
+/// <c>program-v1.3/overland_frame.json</c> (<c>tools/scripts/por_overlandframe_oracle.py</c>, por_textdraw_oracle.py's EGA model) holds
 /// the screen after its three windows. The Client must draw the same: the windows (1, 1)–(15, 15), (17, 1)–(38, 15) and
 /// (1, 17)–(38, 22) in that order, each blanked and framed (<see cref="Chrome.Clear"/>, <see cref="Chrome.Box"/>; the
 /// Amiga branch of ExploreScreen draws them so), and the DOS branch's frame cells (the outer box, the two dividers and

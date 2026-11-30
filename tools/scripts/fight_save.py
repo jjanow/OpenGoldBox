@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a fight test copy of a scratch game folder (Pool of Radiance DOS v1.3; dosbox-trace-method.md "s30").
+"""Make a fight test copy of a scratch game folder (Pool of Radiance DOS v1.3; dosbox-trace-method.md "Test saves").
 
     python3 -I fight_save.py BASE OUT CODEHEX [options]
 

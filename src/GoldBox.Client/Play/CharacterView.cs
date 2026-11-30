@@ -581,7 +581,7 @@ public static class CharacterView
         var texts = new CoinTexts(t.Text[Msg.TradeSelectCoin], t.Text[Msg.TradeHowMuch], t.Text[Msg.WillYouTrade]);
         // The flag [bp−0x131] is the routine's own local: a transfer that leaves money clears it, and it keeps that value
         // through later redraws and picks, so leaving a coin list after any transfer of this Trade goes back to the pick
-        // (s64 lane Q, run under emulation: por_money_oracle.py, MoneyTradeProgramTests).
+        // (run under emulation: por_money_oracle.py, MoneyTradeProgramTests; camp.md "Trade").
         bool traded = false;
         while (true)
         {

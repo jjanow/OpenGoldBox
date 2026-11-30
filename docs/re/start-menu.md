@@ -1,9 +1,9 @@
 # Start of the game: party menu, character creation, new game (Pool of Radiance DOS v1.3)
 
-Status: **program read (s19, s20)**, the creation routine **checked under emulation** on 798 cases (every race,
-gender, class and alignment pick, re-rolls), Modify on 1043 cases and the icon editor on 600 cases (s20); the menu
-flow and the new game's start **checked in DOSBox-X** (screens), and Save before Begin, Load of that save and Exit with
-a party (s20, the save byte for byte). Code: Core `CharacterCreation`, `CharacterModify`, `PartyMenu`, `IconEditor`;
+Status: **program read**, the creation routine **checked under emulation** on 798 cases (every race, gender, class
+and alignment pick, re-rolls), Modify on 1043 cases and the icon editor on 600 cases; the menu flow and the new game's
+start **checked in DOSBox-X** (screens), and Save before Begin, Load of that save and Exit with a party (the save byte
+for byte). Code: Core `CharacterCreation`, `CharacterModify`, `PartyMenu`, `IconEditor`;
 Data `PorRoster`, `PorGame.NewGame`, `UnstartedSave`, `LoadAtPartyMenu`; Client `PartyMenuFlow`, `PartyMenuScreen`.
 Oracles: `tools/scripts/por_chargen_oracle.py` → `tests/fixtures-private/por/program-v1.3/chargen.json`
 (`CharacterCreationProgramTests`), `por_modify_oracle.py` → `modify.json` (`CharacterModifyProgramTests`),
@@ -13,7 +13,7 @@ No game text is quoted here: strings are named by their catalogue keys (`PartyMs
 
 ## 1. Start-up sequence
 
-START's main program (entry START 0x0006, read whole s51): the unit inits (START 0x0006–0x00F1, one far call per unit,
+START's main program (entry START 0x0006, read whole): the unit inits (START 0x0006–0x00F1, one far call per unit,
 among them the configuration START 0x4354 at START 0x2E and the HeapError set-up 0x00B4 at START 0xF1, below), then
 its body (image 0x00F6): start-up 0xE600; unless the first argument is the debug word, the introduction
 (0x06FB, §1a) and the code wheel (0x0AA9); then the party menu 0x19AE0; the view colours (0x2EA4C); the game loop 0x403E.
@@ -26,18 +26,34 @@ Its only branch is START 0x116: ParamStr(1) (START 0xC63C) compared with the Pas
 values are never drawn (view3d.md "Horizon"). Then START 0x142 (0899:0000, the quit below) and Halt(0) (START 0x14C).
 Client (`Program.cs`): the same order with the code wheel left out (copy protection, not ported); the debug word as
 the start word (`--param`, the controls screen's START WORD) skips the introduction; Exit and the end of the game loop
-close the window (or the party menu with AFTER DEFEAT on, an option, off = the original).
+close the window (or the party menu with AFTER DEFEAT on, an option, off = the original). The word compare is
+case-sensitive and the command tail's spaces and tabs delimit the word (run under emulation over 15 command tails,
+`MainProgramProgramTests`, against `HallScreens.IsProgramWord`).
+
+- **Configuration START 0x4354** (read whole; the POOL.CFG letters run under emulation over 144 line sets,
+  `ConfigProgramTests`): the disk check (START 0x8232, N); the overlay init on GAME.OVR;
+  `pool.cfg` opened untyped until IOResult is 0, otherwise an insert-disk line and a key (N); POOL.CFG opened as text
+  (failure: an error line and Halt). Line 1, video: `E` → DS:4A1E := 1, BIOS mode 0x0D, 0x7101(0), 0x7130(0); `T` →
+  DS:4A1E := 2, mode 9, the heap end lowered 0x400 paragraphs; anything else → DS:4A1E := 0, mode 4 (CGA); the mode
+  on entry is kept in DS:4A1C / 4A1D (INT 10h AH 0Fh). The overlay buffer is set to 0x18800 bytes when MaxAvail covers
+  0x18800 − the current buffer, else an out-of-memory line and Halt (a non-zero OvrResult too). Line 2, sound: `T` →
+  DS:5372 := 0, `P` → 1, else 2, case-sensitive (`PcSoundConfig.FromLetter`; sound.md §1). The heap end is lowered 0x400
+  paragraphs (again for Tandy); sound suspend (0x8C5B) silences both devices once. Line 3 → DS:547C (data path), line 4
+  → DS:537A (save path). Line 5: `F` → DS:49D1 := 1 (the full introduction, §1a), else 0. The Client: EGA always, the
+  sound device from its settings (`--sound`), the introduction as with `F`; the paths, memory and disk checks are N
+  (module format, .NET); CGA and Tandy video are not modelled.
 
 - **Start-up 0xE600** allocates and zeroes the VM zones, sets the party square DS:6AAD/6AAE/6AAF := 15, 1, 6 (west),
   the disk byte DS:5376 := 1, the game speed DS:49E2 := 1, the location type DS:49F9/49FA := 1, the party lists
   DS:5D92/5D96 := nil, $6E3E := 0, DS:6B1C := 0xFF and others (0xE965–0xEA30), then loads the start-up art and
   ITEMS with the loading message (GAME.OVR 0xE5D4) on row 24 (the Amiga does this after its intro: §1a, "After the
-  intro"; the Client draws the message on neither).
+  intro"; the Client draws the message on neither). The load order is 8X8D twice, SQRPACI twice, 13 icons, ITEMS;
+  the start-up state and that order match the engine's new game (run under emulation, `StartupProgramTests`).
 - **The party menu 0x19AE0** sets DS:5376 := 3 (the character disk) and DS:49F3 := 0, then loops (section 2). Begin
   sets DS:49F3 := 4 and returns; Load returns when a game was loaded (DS:49F8 := 1).
 - **The game loop 0x403E** takes the script id from VM $49F2 (the zone the start-up zeroed: 0 on a new game). With
   DS:49F8 = 0 it loads `ECL<DS:5376>` block id (0x7814), so a new game runs **ECL3 block 0**, then the script init
-  0x7689 and the entry vector. DOSBox-X (s19): after Create, Add, Begin the screen shows "15,1 W 00:00" and the
+  0x7689 and the entry vector. Checked in DOSBox-X: after Create, Add, Begin the screen shows "15,1 W 00:00" and the
   area's first text and close-up portrait. `PorGame.NewGame` + `RunNewGameEntry` do this: fresh VM memory, the party
   and $6E3E, the square, disk 3, script 0 (init, then vector 4). This settles module-format §18's start-up `[?]` for
   PoR: the manifest's `start` is not used by the PoR VM profile.
@@ -47,7 +63,7 @@ close the window (or the party menu with AFTER DEFEAT on, an option, off = the o
   (0x1FB99), DS:49F8 still 0: Begin then runs `ECL<disk>` block $49F2 from the loaded memory as on a new game (section
   5a). Engine: `PorGame.LoadAtPartyMenu` (`LoadedInterfaceState`); Begin → `RunNewGameEntry(party)`.
 - **After the game loop** the main program quits to DOS (START 0x142 → 0899:0000): section 8 (the party destroyed).
-- **Out of memory (unit 0x16, read s49).** Among the unit inits (START 0xD8–0xF1) START 0xF1 calls 0x00B4, which
+- **Out of memory (unit 0x16).** Among the unit inits (START 0xD8–0xF1) START 0xF1 calls 0x00B4, which
   stores 0016:0025 (the stub entry of **0x004A**) in DS:4414 / 4416: Turbo Pascal's `HeapError` variable (the System
   default 0x00A9 is set at START 0xAFB7; GetMem calls it at START 0xB337 with size 0 after a heap grow, result ignored,
   and at START 0xB343 when a block does not fit: 0 → run-time error, 1 → nil, else retry, START 0xB347). 0x004A(size):
@@ -58,26 +74,28 @@ close the window (or the party menu with AFTER DEFEAT on, an option, off = the o
 
 ## 1a. The introduction (0x06FB)
 
-**P** (s22, read with capstone from the unpacked START image and GAME.OVR); the flash burst **E** (unicorn,
-`por_emu.py`: the loop run with the palette and delay routines trapped, 12 generator seeds, bursts of Random(3) + 2
-flashes as read). **D** (s22, DOSBox-X `svga_s3`, window grabs about 175 a second): the three pages, the flash colours
-and order, the key and the lightning's rate; the Client's logo, title and credits pages equal DOSBox-X's pixel for
-pixel. s19's sound capture already found the intro and title silent (sound.md §2.4), and the routine calls no sound
-routine.
+**P** (read from the unpacked START image and GAME.OVR); the flash burst **E** (unicorn, `por_emu.py`: the loop run
+with the palette and delay routines trapped, 12 generator seeds, bursts of Random(3) + 2 flashes as read). **D**
+(DOSBox-X `svga_s3`): the three pages, the flash colours and order, the key and the lightning's rate; the Client's
+logo, title and credits pages equal DOSBox-X's pixel for pixel. A sound capture found the intro and title silent
+(sound.md §2.4), and the routine calls no sound routine.
 
 - **Where:** the main program calls 0019:0025 (START 0x11D) and 001C:0025 (0x122) unless ParamStr(1) is the debug word
   (START 0x116). Those are overlay stubs: unit GAME.OVR 0xD4 (size 0x80E, stub segment 0x19) entry 0x627 = **0x6FB**
   (the introduction) and unit 0x9AC entry 0xFD = 0xAA9 (the code wheel). Code-segment offsets below are the unit's,
-  so CS:n is GAME.OVR 0xD4 + n. **D** (s24): `START STING` (the debug word) boots straight to the party menu; the
+  so CS:n is GAME.OVR 0xD4 + n. **D**: `START STING` (the debug word) boots straight to the party menu; the
   Client does the same when its start word is the program's.
 - **The waits** use GetTime (START 0x7CCF: h·360000 + m·6000 + s·100 + hundredths, from INT 21h 2Ch; the m·6000
-  product keeps only its low word, so the clock steps back where it passes a multiple of 65536, at minutes 11, 22, 33,
-  44, 55: a wait that spans one runs until a key `[?]` not modelled). Near routine **0xD4**(n): end := GetTime +
-  100·n, loop until GetTime ≥ end or KeyPressed (START 0xA6FD), then the "flush" START 0x8A94, which **does
-  nothing**: its first instruction jumps to its own end (0x8A9A → 0x8AAE), past the ReadKey loop at 0x8A9C. So the
-  key stays in the buffer, every later wait (the title's loop, the credits' 0xD4(10)) ends at once and the code wheel's
-  input reads the key. **D:** one key (space or Return) on the logo: the title and the credits page show only while
-  they load and draw (about 0.4 s and 0.35 s at 3000 cycles), then the code wheel with the key typed in.
+  product keeps only its low word while the hour term is a full long, so the reading steps **back** by 65536
+  hundredths at minutes 11, 22, 33, 44 and 55 of every hour and **forward** by 5 · 65536 at the hour (0x7D02–0x7D0C; run
+  under emulation over two hours of BIOS ticks): a wait that spans a step back lasts up to 655 s (65536 hundredths)
+  longer unless a key ends it, one that spans the hour ends at once. An original bug the engine does not follow: its
+  waits count elapsed time (`original-bugs.md` "The clock's minute slip")). Near routine **0xD4**(n): end := GetTime +
+  100·n, loop until GetTime ≥ end or KeyPressed (START 0xA6FD), then the "flush" START 0x8A94, which **does nothing**:
+  its first instruction jumps to its own end (0x8A9A → 0x8AAE), past the ReadKey loop at 0x8A9C. So the key stays in the
+  buffer, every later wait (the title's loop, the credits' 0xD4(10)) ends at once and the code wheel's input reads the
+  key. **D:** one key (space or Return) on the logo: the title and the credits page show only while they load and draw
+  (about 0.4 s and 0.35 s at 3000 cycles), then the code wheel with the key typed in.
 - **Sequence (0x6FB):**
   1. The data path DS:547C (POOL.CFG's third line) is saved and emptied, the file name CS:0x621 (0x6F5: TITLE)
      loaded, and TITLE block 1 read (START 0x4751) and drawn at screen (0, 0) (START 0x5F91; the block's own x / y are
@@ -112,17 +130,20 @@ routine.
 - **Engine:** Core `Intro` (pages, waits, a key ends the whole intro, the counter and burst). The loop runs at
   `PassesPerMillisecond` = **40**, DOSBox-X's rate at 20000 cycles (first burst 0.83 s into the title), so the
   lightning shows: one or two bursts per title (user decision s23: at 3000 cycles, 6 passes/ms, it never showed, which
-  counts as a bug; `PassesPerMillisecondAt3000Cycles` keeps the measured rate for tests). Client
-  `IntroScreen`, shown at start-up over the party menu (not with `--save` / `--area`, which stand for the debug start
-  that skips the intro and the code wheel). Pictures DOS TITLE 1 and 2 from the module (`art/dos/title`); register 1
-  is drawn by recolouring index 1. Under Best / Amiga with the Amiga intro's pages in the module (importer 0.7.8) the
-  **Amiga intro** plays instead (below). With an older module that has only the painting (`art/amiga/intro/0/1`,
-  s18) the title page shows it, without the lightning (an EGA register trick; index 1 is another colour there), and
-  the logo and credits stay DOS. Departures: the intro draws from a generator of its own (so `--seed` stays repeatable); every page
-  is shown (as with POOL.CFG's `F`); the GetTime step-back is not copied; the DOS clock's 55 ms steps are not
-  modelled. A page whose picture or texts are missing is left out. The code wheel is still skipped.
+  counts as a bug; `PassesPerMillisecondAt3000Cycles` keeps the measured rate for tests). **D** (20000 cycles, against
+  the Client `--art dos`): logo, title, every title flash (register 1 as 9, 11, 15), credits page and the party menu
+  after it: every Client frame equals a DOSBox-X frame, 0 px; credits held 10.00 s in the Client, 10.03 s in DOSBox-X.
+  DOSBox-X alone shows the start-up loading message on row 24, the pages part drawn, and the code wheel (not ported).
+  Client `IntroScreen`, shown at start-up over the party menu (not with `--save` / `--area`, which stand for the debug
+  start that skips the intro and the code wheel). Pictures DOS TITLE 1 and 2 from the module (`art/dos/title`); register
+  1 is drawn by recolouring index 1. Under Best / Amiga with the Amiga intro's pages in the module (importer 0.7.8) the
+  **Amiga intro** plays instead (below). With an older module that has only the painting (`art/amiga/intro/0/1`) the
+  title page shows it, without the lightning (an EGA register trick; index 1 is another colour there), and the logo and
+  credits stay DOS. Departures: the intro draws from a generator of its own (so `--seed` stays repeatable); every page
+  is shown (as with POOL.CFG's `F`); the GetTime step-back is not copied; the DOS clock's 55 ms steps are not modelled.
+  A page whose picture or texts are missing is left out. The code wheel is still skipped.
 
-**Amiga v1.0 intro (read s24 from disk A's `intro`, decrunched; hunk 4; P, no emulator run).** The program
+**Amiga v1.0 intro (read from disk A's `intro`, decrunched; hunk 4; P).** The program
 (`program`, hunk 10 +0x556) first runs the code wheel (hunk 25 +0x4576), starts song 1 (hunk 27 +0x6E54;
 played by the Client under Best / Amiga, sound.md §5; stopped after `intro` returns, hunk 10 +0x59A), then Executes
 disk A's `intro`. The intro (hunk 1) finds the program's screen (by its title; it stores the screen's plane pointers,
@@ -132,20 +153,20 @@ still playing and nothing read. What shows is the program's screen as the code w
 answer the wheel (hunk 25 +0x47B0) does SetAPen(0) and RectFill(0, 0, 320, 204), so the screen is all pen 0, and
 pen 0 is black (the screen's start-up colours, hunk 2 +0, copied by hunk 1 +0x200; no palette setter runs on the
 way: the only one hunk 25 reaches is table 3's, from the 3D view module, and table 0, the one whose colour 0 is not
-black, is set only at hunk 10 +0x5566 and hunk 13 +0x5F0E, later menus). The Intuition pointer over it is not read `[?]`. Hunk 4 +0: a 320×200 4-plane screen with its own copper list (one palette, all
-black at first), then nine pages, each: a black wait (+0xB14), the screen cleared (+0x7EE), the page blitted, a fade
-in, a hold (+0xAE4), a fade out (+0x8EC). Pages: eight credits panels from the 320×600 sheet (sheet row, screen row,
-rows): SSI logo (93, 30, 48), a joining word (455, 60, 16), Ubi Soft (398, 30, 56), the presenting word (474, 60, 19), the AD&D logo
-and copyright (141, 20, 146), the game's logo (0, 20, 92; the only page with the second colour table), the SSI
-credits box (288, 20, 110), the Amiga version's credits (499, 20, 100); last the title painting (whole screen), faded
-in and held, then +0x26C ends at once (no fade out). Fades: 16 steps, each colour component (4 bits) divided by
-16, 15 … 1 in and 1 … 16 out (`divu`, integer), 9 beam passes per step. Waits and holds count passes of a loop that
-returns while the beam is on line 128 (gap 81, hold 1001) and test the left mouse button (CIA-A bit 6) each pass: a
-press ends the pages (+0xB02 → +0x26C, then the return address is replaced by +0x260, so hunk 1's Delay still
-follows). Keys are not read. Each page blit (+0x512, the title +0x680) first waits for the beam on line 240
-(`VHPOSR & $FF00 = $F000`).
+black, is set only at hunk 10 +0x5566 and hunk 13 +0x5F0E, later menus). The Intuition pointer over it is not read
+`[?]`. Hunk 4 +0: a 320×200 4-plane screen with its own copper list (one palette, all black at first), then nine pages,
+each: a black wait (+0xB14), the screen cleared (+0x7EE), the page blitted, a fade in, a hold (+0xAE4), a fade out
+(+0x8EC). Pages: eight credits panels from the 320×600 sheet (sheet row, screen row, rows): SSI logo (93, 30, 48), a
+joining word (455, 60, 16), Ubi Soft (398, 30, 56), the presenting word (474, 60, 19), the AD&D logo and copyright (141,
+20, 146), the game's logo (0, 20, 92; the only page with the second colour table), the SSI credits box (288, 20, 110),
+the Amiga version's credits (499, 20, 100); last the title painting (whole screen), faded in and held, then +0x26C ends
+at once (no fade out). Fades: 16 steps, each colour component (4 bits) divided by 16, 15 … 1 in and 1 … 16 out (`divu`,
+integer), 9 beam passes per step. Waits and holds count passes of a loop that returns while the beam is on line 128 (gap
+81, hold 1001) and test the left mouse button (CIA-A bit 6) each pass: a press ends the pages (+0xB02 → +0x26C, then the
+return address is replaced by +0x260, so hunk 1's Delay still follows). Keys are not read. Each page blit (+0x512, the
+title +0x680) first waits for the beam on line 240 (`VHPOSR & $FF00 = $F000`).
 
-**Timing (s27, from 68000 cycle counts; no emulator run).** The wait (+0x830) polls `VHPOSR & $FF00 = $8000`: it
+**Timing (from 68000 cycle counts; then measured, below).** The wait (+0x830) polls `VHPOSR & $FF00 = $8000`: it
 returns while the beam is on line 128 (only line 128: PAL has 313 lines, NTSC 263), so a count of passes is a count
 of returns during that one line each frame. The poll loop is 42 cycles (`move.w abs.l` 16, `andi` 8, `cmpi` 8,
 `bne.w` taken 10), so the first return comes within 42 cycles of the line's start.
@@ -158,7 +179,7 @@ of returns during that one line each frame. The poll loop is 42 cycles (`move.w 
 - Fade pass: `jsr` 20, the poll 60 with `rts`, `dbra` 10 = 90 cycles, no CIA: five or six on the line, so a step's 9
   passes span **two frames** whatever the phase; the colour arithmetic of a step (16 colours, three `divu`) takes
   some 25 lines, after line 128, so the next step's passes start on the next frame's line 128. A fade = 32 frames.
-- **Set-up between the gap and the fade (s28, P from the code and the HRM's DMA rules; no emulator run).** What shows:
+- **Set-up between the gap and the fade (P from the code and the HRM's DMA rules; then measured).** What shows:
   black. The clear and the blit write the planes while the copper colours are still the last fade-out's (all
   components divided by 16) or, before the first page, the copper list's black table; nothing reads input. The
   Client draws the page with the black palette, which looks the same. Duration: the clear (+0x7EE: BLTCON0 $0100,
@@ -167,34 +188,32 @@ of returns during that one line each frame. The poll loop is 42 cycles (`move.w 
   waiting for BBUSY after each. At the HRM's two blitter cycles a word a clear needs 32,000 colour clocks (> 141
   lines), so begun on line 128 it ends past line 240 of that frame and well before line 240 of the next: the blit
   starts on line 240 one frame after the gap's last pass. The fade then computes its first step's colours (some 25
-  lines, s27) before its first pass, so the blit must end by about line 103 for that pass to come on the next line
+  lines, above) before its first pass, so the blit must end by about line 103 for that pass to come on the next line
   128, **two frames** after the gap's last. From line 240 to line 103 (176 lines, 39,952 colour clocks) refresh (4 a
   line), audio (4 a line, song 1 playing) and the 4-plane fetches on lines 240–243 and 44–102 (80 a line) leave
   33,504 slots, 30,688 if sprite DMA runs (16 a line). The CPU polls BBUSY from chip memory (hunk 4 is MEMF_CHIP in
   the hunk header) and BLTPRI is the system default, off (nothing found setting it: the only DMACON writes are hunk 4
   +0x280, $8380, and the program's audio ones), so it takes one slot after every three blitter cycles (A → D has no
   idle cycle): the blitter gets 25,128, or 23,016 with sprites. Panels: the 16- to 110-row ones (≤ 17,600 cycles)
-  take two frames; the 146-row AD&D logo page (page 5, 23,360 cycles) takes two without sprite DMA and three with it
-  `[?]` (derivation). The **title** (200 rows, 16,000 words, 32,000 cycles) misses either way, and would fit only
-  with BLTPRI on and no sprite DMA: its fade starts **three frames** after its gap (Core
+  take two frames; the 146-row AD&D logo page (page 5, 23,360 cycles) takes two without sprite DMA and, by this
+  count, three with it (measured: two, below). The **title** (200 rows, 16,000 words, 32,000 cycles) misses either way,
+  and would fit only with BLTPRI on and no sprite DMA: its fade starts **three frames** after its gap (Core
   `AmigaIntroSequence.TitleSetupTime`). Page 1 has two clears (hunk 4 +0xE, +0x14, 64,000 cycles from line 128).
-  **Measured s41** (FS-UAE 3.2.35, A500, Kickstart 1.3, cycle-exact with sound emulated to a null sink; console
-  debugger breakpoints on intro hunk 4 +0xB14 (wait), +0xB30 (its end), +0x8D6 (the fade's first pass), +0xAE4 /
-  +0xB00 (hold), each stop reading CIA-A's TOD, the vertical-blank count): **PAL: two frames on every panel, pages 1
-  and 5 included; the title three.** Sprite DMA is on throughout (DMACON 0x3FD / 0x3FF / 0x3F7, SPREN set), so the
-  slot count above was too pessimistic for the 146-row page. Per page (TOD): wait 21 (81 passes), set-up 2 (title 3),
-  fade first pass to the hold's entry 31, hold 251 (1001 passes), fade out to the next wait 32. The Client's
-  `SetupTime` (2) and `TitleSetupTime` (3) are exact. **NTSC** (`ntsc_mode = 1`, same disks): set-up **3** frames on
-  pages 1, 5, 6, 7 and 8 (48 rows + two clears, 146, 92, 110, 100 rows), 2 on pages 2–4 (16, 56, 19 rows), 3 on the
-  title; wait 21 and fade 31 as PAL, hold **253**. Page 6 (the game's logo) fades with its own routine (+0x994, no breakpoint
-  there), so its set-up is read from the wait's end to the hold's entry: 33 TOD (PAL) and 34 (NTSC) against 33 on the
-  other panels, i.e. 2 and 3 frames. The Client stays PAL (as its Amiga music), so NTSC is
+  **Measured** (FS-UAE, A500, Kickstart 1.3, cycle-exact; breakpoints on intro hunk 4 +0xB14 (wait), +0xB30 (its end),
+  +0x8D6 (the fade's first pass), +0xAE4 / +0xB00 (hold), timed by CIA-A's TOD, the vertical-blank count): **PAL: two
+  frames on every panel, pages 1 and 5 included; the title three.** Sprite DMA is on throughout (DMACON 0x3FD / 0x3FF /
+  0x3F7, SPREN set), so the slot count above was too pessimistic for the 146-row page. Per page (TOD): wait 21 (81
+  passes), set-up 2 (title 3), fade first pass to the hold's entry 31, hold 251 (1001 passes), fade out to the next
+  wait 32. The Client's `SetupTime` (2) and `TitleSetupTime` (3) are exact. **NTSC** (`ntsc_mode = 1`, same disks): set-up
+  **3** frames on pages 1, 5, 6, 7 and 8 (48 rows + two clears, 146, 92, 110, 100 rows), 2 on pages 2–4 (16, 56, 19
+  rows), 3 on the title; wait 21 and fade 31 as PAL, hold **253**. Page 6 (the game's logo) fades with its own routine
+  (+0x994, no breakpoint there), so its set-up is read from the wait's end to the hold's entry: 33 TOD (PAL) and 34
+  (NTSC) against 33 on the other panels, i.e. 2 and 3 frames. The Client stays PAL (as its Amiga music), so NTSC is
   documentation only. Hunk 4 sat at 0x40E58 (PAL) / 0x3EB58 (NTSC) in chip memory on these boots.
 - PAL: frame 313 × 227 colour clocks at 3,546,895 Hz = 20.03 ms; a panel page ≈ 20.25 + 2 + 32 + 250.25 + 32
-  frames (the title 20.25 + 3 + 32 + 250.25) ≈ 6.7 s, all nine ≈ 60 s plus the 3 s close. NTSC (7.16 MHz, 455-cycle lines, 16.72 ms
-  frames), measured s41 (above): set-ups of 3 frames on pages 1 and 5–9, 2 on pages 2–4 (a 263-line frame leaves 151
-  lines from line 240 to the next line 128), a hold of 253 frames (≈ 4.2 s); the Client uses PAL, as its Amiga music
-  does. The 3 s close is real time on both.
+  frames (the title 20.25 + 3 + 32 + 250.25) ≈ 6.7 s, all nine ≈ 60 s plus the 3 s close. NTSC (7.16 MHz,
+  455-cycle lines, 16.72 ms frames): the measured set-ups and hold above (a 263-line frame leaves 151 lines from line
+  240 to the next line 128; the hold of 253 frames ≈ 4.2 s). The 3 s close is real time on both.
 - `[?]` A faster CPU (68020+, accelerator) gives more passes a frame and so shorter gaps and holds (a fade step stays
   two frames only while 5–8 passes fit a line); an interrupt landing on line 128 (keyboard, CIA timers; the music is
   a vertical-blank server, at the frame's top) would remove passes. The intro's own copper list only sets pointers
@@ -207,9 +226,13 @@ start-up under Best / Amiga when the module has all nine pages; after the title'
 black (the reserved run made black) with song 1 still playing, then stops the song and hands over. Departures: a key,
 pad button or click also counts (full controller support), and one that comes during a fade or set-up ends the
 pages at the next wait or hold (the Amiga reads the button's level only then); nothing skips the closing 3 s (the
-Amiga reads nothing then). **Seen s68 (FS-UAE, PAL, against the Client `--art amiga` and `--art best`):** all nine pages and the black between them equal pixel for pixel once the intro's screen is moved **2 pixels left and 1 down**: the intro's own screen (its copper list, hunk 4) shows 2 pixels right of and 1 above the program's screen, whose main menu after the intro is 0 pixels off at the Client's origin. The Client draws the intro at the game screen's origin (question for the user, s68-lane-M.md). Best plays the same pages (0 pixels off against Amiga).
+Amiga reads nothing then). **Checked in FS-UAE (PAL, against the Client `--art amiga` and `--art best`):** all nine
+pages and the black between them equal pixel for pixel once the intro's screen is moved **2 pixels left and 1 down**:
+the intro's own screen (its copper list, hunk 4) shows 2 pixels right of and 1 above the program's screen, whose main
+menu after the intro is 0 pixels off at the Client's origin. The Client draws the intro at the game screen's origin
+(decided by the user, s69: kept lined up with the game screen). Best plays the same pages (0 pixels off against Amiga).
 
-**After the intro: hunk 25 +0x12A8 (read s28, P; no emulator run).** The program calls it right after `intro`
+**After the intro: hunk 25 +0x12A8 (P, read, not run).** The program calls it right after `intro`
 returns (hunk 10 +0x594) and before PlaySong(0) (+0x59A), so song 1 plays on through it. It is the Amiga's copy of
 DOS's start-up 0xE600 (§1), moved after the intro: the same seven allocations (0x800, 0x800, 0x400, 0x1E00, 0x588,
 0x924, 0x400), the same zeroed zones and start values (0x9900 at hunk 32 +0xB4 = DS:49ED, 0xE8 / 0xDB = DS:6F69 /
@@ -231,10 +254,10 @@ prefix `poolgame:` (hunk 31 +0x18EA) is saved, emptied for the loads and put bac
   "Start messages") at start-up, before the intro, and calls 0x3C5:0x2F again after its loads (0xEBD0).
 - **Input:** the loaders flush the window's IDCMP queue (hunk 25 +0xA08: GetMsg/ReplyMsg until empty; called by
   hunk 25 +0, hunk 22 +0x1616 and +0x193A), so keys typed during the intro and its closing 3 s are thrown away during the
-  loads (the last flush is in the COMSPR loads; the ITEMS read comes after it). `pooldata:ITEMS` is opened by hunk 10 +0, which on failure asks for the data disk (hunk 26 +0x1CA;
-  hunk 25 +0xE78 clears row 24, writes a line at column 1, row 24 and waits for input through +0xA38; hunk 25 +0xEC6
-  goes through Intuition): not reached with both disks in.
-- **Client:** no change. Its loads take no time, so neither platform's loading message is drawn (a departure: the
+  loads (the last flush is in the COMSPR loads; the ITEMS read comes after it). `pooldata:ITEMS` is opened by hunk 10
+  +0, which on failure asks for the data disk (hunk 26 +0x1CA; hunk 25 +0xE78 clears row 24, writes a line at column 1,
+  row 24 and waits for input through +0xA38; hunk 25 +0xEC6 goes through Intuition): not reached with both disks in.
+- **Client:** its loads take no time, so neither platform's loading message is drawn (a departure: the
   originals show it for the disk time); `AmigaIntroScreen` swallows every input until it hands over, as the flush
   does, and stops song 1 at the end of the closing 3 s, which is where the Amiga stops it with no load time.
 
@@ -245,7 +268,7 @@ members from row 4, the current one white, the others cyan), then the entries fr
 column 2, the rest green from column 3. The entries are DS:0619 + 42·i (a 40-byte name, then the enabled byte at
 +41); their hotkeys are the DS:05F0 string, entry i at character 2·i (twelve: the last is a debug key). The menu is the
 horizontal menu routine 0x2CC8C with the prompt key `PartyMsg.ChooseFunction` and the hotkeys drawn black (not seen).
-Nothing on the party menu types (P, s30): no routine under it (Create, Modify, Drop, Add, Save, Exit, View's page,
+Nothing on the party menu types (P): no routine under it (Create, Modify, Drop, Add, Save, Exit, View's page,
 Spells, Trade, money Drop) reaches the text routine 0x77F8; its texts are fixed-cell (START 0x76B6, the menu routine,
 row-24 messages START 0x2233). Only View → Items types its Drop question and refusal (view3d.md "Typing state").
 
@@ -259,15 +282,15 @@ Enabled bytes (0x19B2D–0x19BA3), `PartyMenu.Enabled`:
 | 7 Load | off | on |
 
 Home / End select the previous / next member (0x23819, shared with the camp: the head wraps to the last, the last to
-the head; read and run under emulation s49, `shop-format.md` "Party selection"). Any key but E and S
+the head; read and run under emulation, `shop-format.md` "Party selection"). Any key but E and S
 clears DS:557D (saved since the last change). The menu routine 0x2CC8C returns only the hotkeys of the line it is
 given, and the loop passes the fixed line DS:05F0 (every entry's letter and J, whatever is shown), so a hidden
-entry's letter comes back too, as Escape (0) and space do: they run nothing but clear DS:557D; other letters are never returned (s64, run under
-emulation: `por_partymenu_oracle.py`, `PartyMenuProgramTests`). Exit asks yes/no (`PartyMsg.QuitToDos`); with a party
-it saves until a save succeeds (DS:557D), then quits (section 5a). The training hall (ECL PROGRAM 0) runs the same
-routine; there $6DA8 holds the hall's classes and Train is offered, and DS:557D is 0 on entry (the camp's leaving
-0x3B4D and start-up 0xEA1A clear it), so the hall's Exit also asks for a save until one is written (the Client's hall
-quit at once before s64).
+entry's letter comes back too, as Escape (0) and space do: they run nothing but clear DS:557D; other letters are never
+returned (run under emulation: `por_partymenu_oracle.py`, `PartyMenuProgramTests`). Exit asks yes/no
+(`PartyMsg.QuitToDos`); with a party it saves until a save succeeds (DS:557D), then quits (section 5a). The training
+hall (ECL PROGRAM 0) runs the same routine; there $6DA8 holds the hall's classes and Train is offered, and DS:557D is 0
+on entry (the camp's leaving 0x3B4D and start-up 0xEA1A clear it), so the hall's Exit also asks for a save until one is
+written.
 
 ## 3. Create (0x19EEB)
 
@@ -278,11 +301,12 @@ quit at once before s64).
    Random(256), the first draw.
 2. **Race** list (vertical menu 0x2D669, exit word only; each creation list's entry 0 is its label, "Pick Race" …,
    shown only when the list routine's top DS:6B29 is 0: not after start-up (1), but after a list at position 0 such
-   as camp Display, DOSBox-X s44, or any other list that leaves the top at 0: View's Items or coin list, VMENU
-   without paging, DOSBox-X s45; a Next left before keeps it hidden; por-art-formats.md "Creation's list labels"): race names DS:0F03 + 10·code for codes 1..5 and 7 (half-orc,
-   6, is skipped; the sixth line is human). Race byte 0x2E; icon size 0xC0 := 1 for dwarf, gnome, halfling, else 2;
-   permanent effects added (0x2BD3C, time 0, value 0xFF): halfling 0x5A 0x61; dwarf 0x5A 0x61 0x1A 0x2F; gnome 0x61 0x12
-   0x2F 0x30; elf 0x6B; half-elf 0x7C; human none. The effects go to the character's `.spc` file.
+   as camp Display, or any other list that leaves the top at 0: View's Items or coin list, VMENU without paging
+   (checked in DOSBox-X); a Next left before keeps it hidden; por-art-formats.md "Creation's list labels"): race names
+   DS:0F03 + 10·code for codes 1..5 and 7 (half-orc, 6, is skipped; the sixth line is human). Race byte 0x2E; icon size
+   0xC0 := 1 for dwarf, gnome, halfling, else 2; permanent effects added (0x2BD3C, time 0, value 0xFF): halfling 0x5A
+   0x61; dwarf 0x5A 0x61 0x1A 0x2F; gnome 0x61 0x12 0x2F 0x30; elf 0x6B; half-elf 0x7C; human none. The effects go to
+   the character's `.spc` file.
 3. **Gender** list (DS:0FEC + 7·g): 0x9E := g.
 4. **Class** list: DS:3E17 + 12·race holds the count then the class codes. 0x2F := code, 0x73 := 1, level 1 in each
    base class of the code (8 C/F, 9 C/F/MU, 10 C/R, 11 C/MU, 12 C/T, 13 F/MU, 14 F/T, 15 F/MU/T, 16 MU/T); with a
@@ -310,36 +334,34 @@ quit at once before s64).
      max; 0xB1 := 0xB1 / classes. Con bonus: DS:408E[Con] per base class, +1 above 16 and +1 above 17 for class code 2;
    - the page (View 0x21084) runs the stat recalculation START 0x1758 (derived fields in the record).
 7. **Name** (`PartyMsg.CharacterName`, 15 characters, stored upper case; asked again while empty; START 0x7A73, so the
-   typed text from the prompt's length + 1, column 17, no cursor glyph: DOSBox-X s66, the Client typed from column 16, fixed;
-   its "_" after the text is its own; the Amiga: 14, as
-   typed, por-art-formats.md "Creation's name"), **portrait** (0x1CD66: words key
-   `PartyMsg.PortraitMenu`, head 1..14 and body 1..12 step and wrap, the third word keeps (s66: the menu routine runs with the keypad flag 0,
-   so an extended key never comes back and the loop's test on 'K' with extended = 0 is the only way out; s52's note that the extended
-   Left arrow (scan 0x4B) leaves was wrong: DOSBox-X s66, Left and keypad 4 do nothing). The menu's colours are 0 / 15 / 10
-   (0x1CDAF–0x1CDBD: the words white, their capitals and the lit word green), and each pass redraws only the portrait
-   (0x21084's picture part, GAME.OVR 03D0:04F9) over the page the keep question left, drawn before the name was typed: no
-   name on row 1 (DOSBox-X s66; the Client drew the whole page with the name and the menu in the usual colours, fixed
-   `PartyMenuScreen`); pictures HEAD3/BODY3 blocks
-   DS:286F[head] / DS:287D[body]), **icon** (0x1D1AC, below), then SaveChar (section 5). The record is freed: the
-   character is in the roster, not the party.
+   typed text from the prompt's length + 1, column 17, no cursor glyph (checked in DOSBox-X); the
+   Client's "_" after the text is its own; the Amiga: 14, as typed, por-art-formats.md "Creation's name"), **portrait** (0x1CD66: words key
+   `PartyMsg.PortraitMenu`, head 1..14 and body 1..12 step and wrap (into record bytes 0xBB / 0xBC), the third word
+   keeps (the menu routine runs with the keypad flag 0, so an extended key never comes back and the loop's test on 'K'
+   with extended = 0 is the only way out: the extended Left arrow (scan 0x4B) and keypad 4 do nothing, checked in
+   DOSBox-X). The menu's colours are 0 / 15 / 10 (0x1CDAF–0x1CDBD: the words white, their capitals and the lit word
+   green), and each pass redraws only the portrait (0x21084's picture part, GAME.OVR 03D0:04F9) over the page the keep
+   question left, drawn before the name was typed: no name on row 1 (checked in DOSBox-X; `PartyMenuScreen`); pictures
+   HEAD3/BODY3 blocks DS:286F[head] / DS:287D[body]), **icon** (0x1D1AC, below), then SaveChar (section 5). The record
+   is freed: the character is in the roster, not the party.
 
 Cancelling any list leaves Create at once (0x1B84D), without a character.
 
-**Icon editor 0x1D1AC** (combat palette 0x3081D, grey ground): OLD at row 6 and NEW at row 12 (column 8), the ready and action
-frames at x 32 and 104 over bevelled boxes (icon slot 25: COMSPR blocks 25 and 153, loaded at start-up 0xEB1D, drawn
-by the preview 0x1CE5E over a colour-0 band; read and seen s60), labels at rows 10 and 16 (`PartyMsg.IconOld`,
-`IconNew`, `IconFrames`). Read s20, Core `IconEditor`, matched on 600 emulated cases (`por_icon_oracle.py`: random walks
-through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
+**Icon editor 0x1D1AC** (combat palette 0x3081D, grey ground): OLD at row 6 and NEW at row 12 (column 8), the ready and
+action frames at x 32 and 104 over bevelled boxes (icon slot 25: COMSPR blocks 25 and 153, loaded at start-up 0xEB1D,
+drawn by the preview 0x1CE5E over a colour-0 band; read and checked in DOSBox-X), labels at rows 10 and 16
+(`PartyMsg.IconOld`, `IconNew`, `IconFrames`). Core `IconEditor`, matched on 600 emulated cases (`por_icon_oracle.py`:
+random walks through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
 
 - **State byte [bp-8]**; each state's menu is the line DS:07BF + 41·state (string[40]) given to the menu routine
   0x2CC8C (no prompt, colours 13/10/15), which answers a word's hotkey (its first capital letter or digit, so the two
   colour words answer 1 and 2) or 0 for Escape. The exit test is the set {0, E} at CS:37F6 (0x1D7C7). The main line's
   lit spans follow the routine's rule (shop-format.md "The menu routine": Parts lit also lights the COLOR of color-1).
-  **D** (s39, camp Alter → I → '.' × 3): the line opens on the shared highlight (Alter's I left it on the 4th, so Size
-  is lit; the Client now shares the one cell with a `--save` start too), and every lit cell matches the rule. The
+  **D** (camp Alter → Icon, '.' × 3): the line opens on the shared highlight (Alter's I left it on the 4th, so Size
+  is lit; the Client shares the one cell with a `--save` start too), and every lit cell matches the rule. The
   grey ground is the combat palette: 0x1D1D9 calls GAME.OVR 0x3081D (EGA registers 0 and 8 swapped, combat-menu.md
   "Palette"), restored at 0x1D8A7 after the IconOk question, so row 24, the frame's gaps and the ground are colour 0
-  shown dark grey and the icons' colour 8 shows black. Client (s39): the page is drawn in the program's colours and the
+  shown dark grey and the icons' colour 8 shows black. Client: the page is drawn in the program's colours and the
   whole frame swapped (`CombatScreen.SwapGrey`); the revive / Alter / Icon run then has 79 of 79 frames equal.
 - **1 main**: P → 2; 1 → 3 on the low nibbles ([bp-0x17] := 0), 2 → 3 on the high nibbles ([bp-0x17] := 1); S → 4.
   With 1 or 2 the colour line's characters 13..16 (Pascal Delete / Insert, 0x1D3BD–0x1D3D4) are replaced by
@@ -347,9 +369,9 @@ through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
 - **2 parts**: [bp-0x1a] := 2; an exit key → 1, else the key is the part ([bp-0x1b]: H or W) → 5.
 - **3 colours**: [bp-0x1a] := 3; the key picks the colour byte [bp-0x16]: B 0xC1, A 0xC2, L 0xC3, H or F 0xC4,
   S 0xC5, W 0xC6, any other 0xC1; an exit key → 1, else → 5.
-- **A zero nibble draws black** (s64, `IconBuildProgramTests`): the recolour (START 0x649C) changes only the pixels;
-  the see-through mask stays the merged one (0x1E315: head AND body), so a colour set to 0 makes opaque black pixels,
-  not see-through ones (`CombatPicture.Clear`).
+- **A zero nibble draws black** (run under emulation, `IconBuildProgramTests`): the recolour (START 0x649C) changes only
+  the pixels; the see-through mask stays the merged one (0x1E315: head AND body), so a colour set to 0 makes opaque
+  black pixels, not see-through ones (`CombatPicture.Clear`).
 - **4 size**: the line is the other size's word (`PartyMsg.IconSmall` when 0xC0 = 2, else `IconLarge`, 0x1D2F5) before
   the DS line. L: 0xC0 := 2, S: 0xC0 := 1 (staying in 4); K keeps ([bp-6] := 0xC0), E / Escape puts [bp-6] back; both
   → 1.
@@ -361,38 +383,54 @@ through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
   [bp-0x15] go back into the record (0x1D7D6), then yes/no `PartyMsg.IconOk`; No starts again at 0x1D1DE: the kept
   values and both pictures are taken from the record as it is (the old icon becomes the current one), state 1.
 - **Pictures**: 0x1E468(0) builds the record's icon (CHEAD/CBODY) into its slot 0xBF without colours, and once into
-  slot 12; each loop 0x1CF3D copies slot 0xBF to slot 12 and recolours slot 12 from the record's colour bytes; the new
-  icon (row 12) is drawn from slot 12 every loop, the old one (row 6) only at the start. Recolouring (0x1D08E, the
-  same as the icon builder's 0x1E585): identity, then for k = 1..6 colour DS:3CF5[k] (1, 2, 3, 4, 6, 7) := the low
-  nibble of byte 0xC0 + k and DS:3CF5[k] + 8 := its high nibble, a zero byte included (`CombatArt.ColourMap`).
+  slot 12 (0x1D20B, with +0xBF = 12). 0x1E468 (read whole; callers: the icon editor (0) × 7, Load 0x1FB7F (1), Add × 2
+  (1), ADDNPC 0x1F403 (1)) sets disk 3, takes the record at DS:5D92, loads CHEAD + the size letter (DS:08C6 + size: S /
+  T) block 0xBD into the **scratch slot 11** and CBODY block 0xBE into slot 0xBF (0x31C34: T adds 0x40; both poses,
+  block and block + 0x80, CHEAD too, unlike the Amiga), merges head pose k into body pose k (0x1E315), with an argument
+  ≠ 0 recolours both pictures (START 0x649C), frees slot 11 (0x31BBA) and flushes keys. **The head is ORed into the
+  body:** 0x1E315 in EGA (DS:4A1E 1) ORs the packed pixel bytes (+0x17) over +0x11 bytes and ANDs the see-through masks
+  (+0x13) over slot 11's size / 4 (the 1-bit mask); in CGA / Tandy (0 / 2) it ORs and ANDs over the head's whole +0x11
+  bytes. The masks are 1 where a pixel is colour 0 (0x31C34 loads with see-through colour 0), so where both draw the
+  pixel is head | body: 32 of the CHEAD × CBODY pairs (both sizes, both poses) differ by one or two pixels from a head
+  drawn over the body (among them head 11 with body 4, head 3 with body 1, head 7 with body 16). `CombatArt.Party`, test
+  `CombatTests.Party_icon_heads_are_ored_into_the_body_as_the_builder`; checked in DOSBox-X: Thrender (head 11) with
+  body 4 in the icon editor, pixel (46, 113) = 6 (4 | 2), the whole editor screen 0 pixels off. 0x1CF3D(source slot,
+  destination slot, flag) copies both poses' pixel bytes and masks (size / 4 in EGA) and with the flag recolours the
+  destination from the current record. The preview 0x1CE5E: in CGA (mode 0) it fills colour 3 and draws no frames;
+  otherwise it fills colour 0 over 96 × 24 at cell (1, row) (START 0x6C72), draws slot 25's poses 0 / 1 at cells (1,
+  row) and (4, row) (0x31F68, facing 0) and slot 12's the same, then START 0x6192 (`PartyMenuScreen.DrawIcons`). Each
+  loop 0x1CF3D copies slot 0xBF to slot 12 and recolours slot 12 from the record's colour bytes; the new icon (row 12)
+  is drawn from slot 12 every loop, the old one (row 6) only at the start. Recolouring (0x1D08E, the same as the icon
+  builder's 0x1E585): identity, then for k = 1..6 colour DS:3CF5[k] (1, 2, 3, 4, 6, 7) := the low nibble of byte 0xC0 +
+  k and DS:3CF5[k] + 8 := its high nibble, a zero byte included (`CombatArt.ColourMap`).
 - With DS:49FA > 1 (camp on the overland) the editor's end loads ICON block 0 into icon slot 11 and block 1 into slot
   12 (0x1D843–0x1D879, far 03E9:0034(name, block, slot)); not at creation. Slot 11 is the overland marker's third
-  animation slot (geo-format.md "Marker"), so the marker shows the wrong frames afterwards (D, s25; camp.md "Alter").
+  animation slot (geo-format.md "Marker"), so the marker shows the wrong frames afterwards (D; camp.md "Alter").
 
 ## 4. Add, Remove, Drop, View
 
 - **Add (0x1C9EC)**: the roster list (LoadCharlist 0x1DFF6, party members' names marked with the mark string), words
-  key `PartyMsg.AddExit`, prompt `PartyMsg.AddPrompt`. The page (P + D s46): the inside of the frame cleared, the list
+  key `PartyMsg.AddExit`, prompt `PartyMsg.AddPrompt`. The page (P + D): the inside of the frame cleared, the list
   routine's window (1, 2)–(38, 22) (21 rows, paged by Next / Prev after the words "Add Exit", no Exit flag; the Amiga
   "Add" with the flag: "Add Next Exit"), position word 0 once (0x1CA19) and then kept; DOSBox-X with 30 names: ROSTER01–21,
-  N → ROSTER10–30 (`por-art-formats.md` "Creation's list labels"). A picked unmarked name is loaded (0x1EAD2) and marked **before**
-  the join test, so a refused character also drops off the list when the menu writes it back. Join test
-  (`PartyMenu.TryAdd`): an empty party takes it; else the party is walked counting player characters (0x84 < 0x80)
-  until a member with the same name and byte 0xAB; when none, a player character joins while fewer than 6 were
-  counted, an NPC while the party has fewer than 8. The join 0x1F42C: last in the list, current, icon slot 0xBF :=
-  the first free of 0..7, $6E3E + 1, level stats 0x2AA87. The menu ends on exit or when more than 5 player characters
-  were counted or more than 7 members; then SaveCharlist (0x1E19E) writes the unmarked names. The count byte
-  [bp−0x16] is set only on the load path (0x1CAEB); a first pick of a marked name (or a key other than Return / A /
-  E / Escape) reaches the end test (0x1CBE2) with it unset, so the menu leaves or stays by stack residue (the residue
-  is not traced). An original bug, **fixed, not an option** (user, s53): Core recounts the party's player characters
-  there (`PartyMenu.CountPlayerCharacters`), so Add stays open unless 6 are present.
-  **An empty roster** (s70 D, read whole and seen in DOSBox-X): Add clears the inside (START 0x4047(0x16, 0x26, 1, 1))
-  before LoadCharlist; LoadCharlist (0x1DFF6) gives an empty list both when `CHARLIST.TXT` is missing (its exists test
+  N → ROSTER10–30 (`por-art-formats.md` "Creation's list labels"). A picked unmarked name is loaded (0x1EAD2) and marked
+  **before** the join test, so a refused character also drops off the list when the menu writes it back. Join test
+  (`PartyMenu.TryAdd`): an empty party takes it; else the party is walked counting player characters (0x84 < 0x80) until
+  a member with the same name and byte 0xAB; when none, a player character joins while fewer than 6 were counted, an NPC
+  while the party has fewer than 8 (the program counts $6E3E there, Core the list: equal in play). The join 0x1F42C:
+  last in the list, current, icon slot 0xBF := the first free of 0..7, $6E3E + 1, level stats 0x2AA87. The menu ends on
+  exit or when more than 5 player characters were counted or more than 7 members; then SaveCharlist (0x1E19E) writes the
+  unmarked names. The count byte [bp−0x16] is set only on the load path (0x1CAEB); a first pick of a marked name (or a
+  key other than Return / A / E / Escape) reaches the end test (0x1CBE2) with it unset, so the menu leaves or stays by
+  stack residue (the residue is not traced). An original bug, **fixed, not an option** (user, s53): Core recounts the
+  party's player characters there (`PartyMenu.CountPlayerCharacters`), so Add stays open unless 6 are present. **An
+  empty roster** (read whole; checked in DOSBox-X): Add clears the inside (START 0x4047(0x16, 0x26, 1, 1)) before
+  LoadCharlist; LoadCharlist (0x1DFF6) gives an empty list both when `CHARLIST.TXT` is missing (its exists test
   START 0x830B) and when it holds no names, and Add then returns with no list, prompt or message. The party menu's loop
-  redraws its page after every command (0x19AE0's redraw flag), so the screen ends as it was. DOSBox-X at 3000
-  cycles: row 24 blank, the inside cleared for ~73 ms, the entries and the prompt redrawn, 0.13 s in all; the Client
-  leaves the page as it is. No program wait lies between the clear and the redraw (the failed file test and the
-  drawing only): machine time under the s40 rule, not copied.
+  redraws its page after every command (0x19AE0's redraw flag), so the screen ends as it was. DOSBox-X at 3000 cycles:
+  row 24 blank, the inside cleared for ~73 ms, the entries and the prompt redrawn, 0.13 s in all; the Client leaves the
+  page as it is. No program wait lies between the clear and the redraw (the failed file test and the drawing only):
+  machine time under the s40 rule, not copied.
 - **Remove**: SaveChar (0x1E684) of the current character, then 0x1CC10: out of the list; the next member becomes
   current when it was the first, else the one before it.
 - **Drop (0x1B8B6)**: yes/no `PartyMsg.Drop` + name + `PartyMsg.Forever`, then `PartyMsg.AreYouSure`; on two yeses the
@@ -407,37 +445,38 @@ through the menus with Keep, Exit, Escape and No; `IconEditorProgramTests`).
   S (0x239D6), T (0x23190) and D (0x234E1, then the money lines 0x21547) only, and redraws the page after keys of the
   set at 0x21ACD (0x21D35); it calls no member selection (0x23819), so Home / End do nothing inside View: the member
   is picked on the party menu. It ends on Exit or Escape (key 0) and the party menu is drawn again (0x19D28 →
-  0x19E65). DOSBox-X s25: Items, Trade, Drop, Exit under the page. Client: `PartyMenuFlow.View` runs the camp's
+  0x19E65). Checked in DOSBox-X: Items, Trade, Drop, Exit under the page. Client: `PartyMenuFlow.View` runs the camp's
   `CharacterView.Run` with the program's page (`SheetRequest`, the portrait as Modify's), prompt and words, no member
   switch, venue `Venue.PartyMenu` (no Use); the training hall's View goes through the same (`HallHooks.View`). The
-  entries' screens are the camp's as built (Spells and the item commands other than Trade, Sell and Id are not built
-  yet: our notice on the bottom line). Trade's pick here is START 0x3379 case 0: the frame and the party list in this
-  menu's layout only (D s42, camp.md "Trade").
-  **Keys** (P + D, s39): View calls the menu routine at 0x21CD1 with colours 13 / 10 / 15 and keypad flag 0, so
-  Return returns 13 and space ' ' (0x2CE81, 0x2CEFB), which the loop ignores (exit set CS:0A4C = {0, E}, redraw set
-  CS:0A93 = {I, S, T}; D redraws only the money lines, 0x21547); extended keys are swallowed (0x2CE4F without the
-  keypad flag: no Home / End, no arrows); ',' / '.' move the highlight and the shared cell DS:6B2B, wrapping. The
-  party menu's own menu call (0x19C77, item line DS:05F0 empty, keypad flag 1) leaves the cell past its last entry,
-  so 0x2CCE7 puts it back to 1: View from the party menu always opens on its first word. **D** (s39, the `unstarted`
-  slot C fixture, a dwarf fighter: Items Trade Drop Exit): View opens with Items lit; '.' '.' ',' → Trade, Drop,
-  Trade; Return, Right, Left, Home, End, space changed nothing; '.' → Drop; Escape; V again → Items lit; the lit word
-  white from its first to its last letter, the others green with a white hotkey, the words right after "View:"
-  (column 5). Exit leaves one transient frame (~9 ms) where the party menu's prompt is written over View's line
-  before the menu is redrawn (not reproduced). Client: every one of its 11 frames equal to a DOSBox-X frame (the
-  page, each highlight, the menu after Escape and after E); `PartyMenuScreen` takes ',' / '.' (the cell follows,
-  so Escape keeps the move) and resets the cell when the party menu comes up; a keyboard Return does nothing in
-  View (`SheetRequest.IsView`), the pad's A and a click take the highlighted word, and Left / Right move it like
-  ',' / '.' (the Client's, as on every menu line; the program ignores the arrows here). Tests
-  `PartyMenuScreenTests.View_keys_are_the_programs`. **D** (s39, the training hall, slot C of `por_test_saves.py`,
-  save A's party): V, '.', '.', Escape, V → Items lit again (the hall runs the same 0x19AE0); I, Escape → View back on
-  Items (0x2D669 stored 1); Client 8 of 9 frames equal (the miss: our Items page then; since s39 the program's,
-  camp.md "Items and Drop from View", party menu 13 of 13). View's Drop goes through the coin list, so View comes back
-  on Items (s39).
+  entries' screens are the camp's (camp.md "Which View commands run where"). Trade's pick here is START 0x3379 case 0:
+  the frame and the party list in this menu's layout only (D, camp.md "Trade"). **D** (the pre-game party menu, a roster
+  character added): View, Items, Ready, Trade (the unready warning, the pick, Escape, Select), Drop (No, Yes), Join,
+  Exit: every still screen 0 px. The pages take their pauses from the game speed; before a game is loaded it is the
+  start-up's DS:49E2 = 1 (§1), so Halve's refusal stands on row 24 for about 0.22 s at 3000 cycles. Client:
+  `TradeContext.GameSpeed` is the game's or 1 (`PreGameSpeedTests`). **Keys** (P + D): View calls the menu routine at
+  0x21CD1 with colours 13 / 10 / 15 and keypad flag 0, so Return returns 13 and space ' ' (0x2CE81, 0x2CEFB), which the
+  loop ignores (exit set CS:0A4C = {0, E}, redraw set CS:0A93 = {I, S, T}; D redraws only the money lines, 0x21547);
+  extended keys are swallowed (0x2CE4F without the keypad flag: no Home / End, no arrows); ',' / '.' move the highlight
+  and the shared cell DS:6B2B, wrapping. The party menu's own menu call (0x19C77, item line DS:05F0 empty, keypad flag
+  1) leaves the cell past its last entry, so 0x2CCE7 puts it back to 1: View from the party menu always opens on its
+  first word. **D** (the `unstarted` slot C fixture, a dwarf fighter: Items Trade Drop Exit): View opens with Items lit;
+  '.' '.' ',' → Trade, Drop, Trade; Return, Right, Left, Home, End, space changed nothing; '.' → Drop; Escape; V again →
+  Items lit; the lit word white from its first to its last letter, the others green with a white hotkey, the words right
+  after "View:" (column 5). Exit leaves one transient frame (~9 ms) where the party menu's prompt is written over View's
+  line before the menu is redrawn (not reproduced). Client: every one of its 11 frames equal to a DOSBox-X frame (the
+  page, each highlight, the menu after Escape and after E); `PartyMenuScreen` takes ',' / '.' (the cell follows, so
+  Escape keeps the move) and resets the cell when the party menu comes up; a keyboard Return does nothing in View
+  (`SheetRequest.IsView`), the pad's A and a click take the highlighted word, and Left / Right move it like ',' / '.'
+  (the Client's, as on every menu line; the program ignores the arrows here). Tests
+  `PartyMenuScreenTests.View_keys_are_the_programs`. **D** (the training hall, slot C of `por_test_saves.py`, save A's
+  party): V, '.', '.', Escape, V → Items lit again (the hall runs the same 0x19AE0); I, Escape → View back on Items
+  (0x2D669 stored 1); Client 8 of 9 frames equal, the miss its Items page, which is the program's now (camp.md "Items
+  and Drop from View": party menu 13 of 13). View's Drop goes through the coin list, so View comes back on Items.
 - **Train**: the training hall's (training.md). Save: section 5a.
 
 ### Modify (0x1BA1E)
 
-Read s20; `CharacterModify` matches the routine under emulation on 1043 cases (`por_modify_oracle.py`: 343 characters
+`CharacterModify` matches the routine under emulation on 1043 cases (`por_modify_oracle.py`: 343 characters
 made by Create with some bytes overwritten, 700 made-up records, key walks that run fields past their limits, each
 ended by K, E or Escape; plus the HP limits 0x1D932 / 0x1DA0B called directly on the made-up records). The party menu
 and the training hall (M, training.md) call the same routine on the current character (DS:5D92).
@@ -488,13 +527,13 @@ ignored), except Home / End, which move the word highlight as LB / RB do (the pr
 for fields and values, B Exit, LB / RB move the word highlight (the program's ',' / '.'), A takes the highlighted word
 (the program ignores Return; a controller-support departure). The mouse: a click on a field's row moves the cursor
 there, on the cursor's field left click raises and right click lowers, a word click chooses it, a right click off the
-fields is Exit. Seen on Xvfb (s20): the page with Wisdom and then HP in colour 13, the party list's HP after Keep.
+fields is Exit. Seen on Xvfb: the page with Wisdom and then HP in colour 13, the party list's HP after Keep.
 
-**D** (s25, DOSBox-X, `START STING`, scratch saves: save A's party with experience 0 and interface state 0, loaded at
-the menu, then M): the page, Right twice on Strength (17 → 18 → 18(01), damage +2 → +4), Down × 6 to the hit points,
-Left (11 → 10), Up, K, and the menu after Keep, and Escape (all values and the hit points back) equal the Client's pixel
-for pixel (EGA indices, 0 differing pixels each), the field in colour 13 and the words KEEP (highlighted) / EXIT as
-drawn. Two rules came out of it:
+**D** (`START STING`, save A's party with experience 0 and interface state 0, loaded at the menu, then M): the page,
+Right twice on Strength (17 → 18 → 18(01), damage +2 → +4), Down × 6 to the hit points, Left (11 → 10), Up, K, and the
+menu after Keep, and Escape (all values and the hit points back) equal the Client's pixel for pixel (EGA indices, 0
+differing pixels each), the field in colour 13 and the words KEEP (highlighted) / EXIT as drawn. Two rules came out of
+it:
 
 - **The portrait window** (columns 27–39, rows 0–12, the box and the head and body) is drawn only when the portraits
   flag DS:49F5 is set and the disk byte DS:5376 is 3 (View 0x21084's end, 0x21530–0x2153E, far 03D0:0034). At start-up
@@ -504,35 +543,42 @@ drawn. Two rules came out of it:
   and View's page (same routine). Client: `PartyMenuFlow.PortraitShown`.
 - **The refusal** is the message routine's (bottom line, column 0, yellow), shown for game speed × 225 ms; the menu's
   prompt then comes back without a key (seen with a loaded save of speed 4). Client: the party menu shows it through
-  `HallScreens.Message` (the hall already did); pixel-equal to DOSBox-X during and after the pause.
+  `HallScreens.Message`, as the hall; pixel-equal to DOSBox-X during and after the pause.
 
 ## 5. Roster files (SaveLoad unit 0x1DFE6)
 
 The save disk holds `charlist.txt` (one name per line) and per character `NAME.cha` (the record), `NAME.itm` and
 `NAME.spc` when it has items / effects. SaveChar with no file name (Create, Remove) re-reads the list with the party's
 names marked, appends the name, writes the unmarked lines (so party members drop off the list) and writes the files.
-DOSBox-X (s19): after Create the list holds the name and `NAME.CHA` / `NAME.SPC` exist; after Add the list is empty.
+Checked in DOSBox-X: after Create the list holds the name and `NAME.CHA` / `NAME.SPC` exist; after Add the list is empty.
 
 Engine (`PorRoster`, the Client's `por-saves/characters/`): the same list file; each character one JSON file in a
 save's party-entry shape (`SavedCharacter`, module-format §15). A DOS `NAME.CHA` (+ `.ITM`, `.SPC`) is read when no
-JSON file has the name. `[?]` The program's file name is the name through its 8.3 clean-up; ours keeps letters, digits,
-'-' and '_'.
+JSON file has the name. The program's file name (START 0x8445 / 0x8376): the ten characters of DS:0D1A
+(`" .*,?/\:;|"`) removed one by one (a match right after a removed one is kept), 8 characters kept, a..z upper case;
+`PorRoster.DosStem` finds DOS files by it. The JSON file names keep letters, digits, '-' and '_'.
 
-**Roster deletes (0x1FD3E, 0x1F5E8; read s60, `s60-lane-A.md` §2).** The game Save, for each party member after its
-save files, erases its `.cha`, `.itm` and `.spc` from the roster, each when it exists; the game Load, once every member
-is loaded and joined, erases the three only when the member's `.cha` exists (none of them otherwise). `charlist.txt` is
-not touched by either. So in the original a character in a saved game is off the roster until Remove writes it back
-(no copies). **Engine (user s61): an option, off by default.** Off: nothing is deleted, a saved member can be Added
-again (a copy). On (`ClientSettings.RosterDeletes`, `--roster-deletes` / `--no-roster-deletes`, the controls
-screen's ROSTER ON SAVE: KEEP / DELETE): the same rules on the engine's roster folder only, never the game folder:
-after every game Save (camp, hall, party menu, Exit) `PorRoster.RemoveSaved` erases each member's JSON and DOS-named
-files, each when present; on every Load (party menu, hall, a hall Load of another area) `PorRoster.RemoveLoaded`
-erases them only when the member's character file (JSON or `.cha`) exists, before the loaded game's entry runs. A
-`--save` start is not the program's Load and deletes nothing. Seen in the Client on Xvfb (s63): DELETE, a hall Save
-erased the saved member's file and a party-menu Load erased one written again by Remove (`charlist.txt` kept, the
-member listed with the party mark); KEEP, the file stayed.
+**Roster deletes (0x1FD3E, 0x1F5E8).** The game Save, for each party member in list order (DS:5D96, next at +0x104),
+after its `CHRDAT<l><n>` files are written (0x1E684, 0x20124): the path DS:537A + the name through START 0x8376 /
+0x8445 (`PorRoster.DosStem`: '.' and the other DS:0D1A characters removed, 8 characters, upper case) + `.cha`; if the
+file exists (START 0x830B) it is assigned and erased (START 0xC362, 0xC59F); then the same for `.itm` and `.spc`, each
+tested on its own (0x20192, 0x201E7, 0x2023C); then DS:557D := 1. The game Load, after every stem's `.sav` is loaded
+(0x1EAD2), joined (0x1F42C) and the save directory checked (0x1E294), walks the party list again (0x1F9DD): `.cha`
+exists → erase it, then `.itm` and `.spc` each if it exists; no `.cha` → none of the three is touched (0x1FA6B jumps
+past them). `charlist.txt` is not touched by either. So in the original a character in a saved game is off the roster
+until Remove (0x1E684 with the name) writes it back (no copies); the party menu's Save and Exit (Exit saves until
+DS:557D) are this same game Save, so they erase the files again. Two names with the same DosStem share one file, so a
+Save erases the other character's roster file too. **Engine (user s61): an option, off by default.** Off: nothing is
+deleted, a saved member can be Added again (a copy). On (`ClientSettings.RosterDeletes`, `--roster-deletes` /
+`--no-roster-deletes`, the controls screen's ROSTER ON SAVE: KEEP / DELETE): the same rules on the engine's roster
+folder only, never the game folder: after every game Save (camp, hall, party menu, Exit) `PorRoster.RemoveSaved` erases
+each member's JSON and DOS-named files, each when present; on every Load (party menu, hall, a hall Load of another area)
+`PorRoster.RemoveLoaded` erases them only when the member's character file (JSON or `.cha`) exists, before the loaded
+game's entry runs. A `--save` start is not the program's Load and deletes nothing. Seen in the Client on Xvfb: DELETE, a
+hall Save erased the saved member's file and a party-menu Load erased one written again by Remove (`charlist.txt` kept,
+the member listed with the party mark); KEEP, the file stayed.
 
-**Save directory check (0x1E294, read s49).** The roster and save routines (0x1E00A, 0x1E1A6, 0x1E7D3, 0x1F5F0,
+**Save directory check (0x1E294).** The roster and save routines (0x1E00A, 0x1E1A6, 0x1E7D3, 0x1F5F0,
 0x1F9CD, 0x1FDA7) call it before their files: MkDir (START 0xC756, INT 21h AH = 39h) on the save path DS:537A minus
 its last character (the trailing backslash), then IOResult. 0 (made) or 5 (access denied: it exists) → done; any other
 → the save-disk text with the drive letter (DS:537B, the path's first character) and a colon, colour 14 on row 24 with
@@ -548,24 +594,24 @@ a key wait (START 0x7C85), and again. Not ported by design (disks and paths): th
   0x19AE7); $49FC = 1 (DS:49E2); $49FF = 3 (DS:49F5 + 2·DS:49F6, both 1 from 0xE965 / 0xE96A, read at 0x1FEDC); the
   wall-set cells from DS:6AB2–6ABC (0xE926–0xE963 → the loop 0x1FE70: $4AFA = 0, $4AFD = 1, the other four 0xFFFF);
   $6E3E = the party size (the joins'); an empty script area; then the members' files (the roster files of the members
-  are deleted, camp.md). **D** (s20, fixture `saves/unstarted/`): one roster character added, S, C gave exactly these
+  are deleted, camp.md). **D** (fixture `saves/unstarted/`): one roster character added, S, C gave exactly these
   bytes; the engine's `PorGame.UnstartedSave` gives the same file but for the leftover memory after the stem
   (`SaveWriteTests.Party_menu_save_before_begin_matches_the_program`). The engine's new game also starts with
-  $49FF = 3 now (it was 0: pictures shown as off in the camp's Pics menu).
+  $49FF = 3.
 - **Load of such a save** (section 1): the menu stays up with its party, and Save writes the loaded memory (with the
   menu's party), not a new game: engine `PorGame.SaveAtPartyMenu` on the loaded game (a training-hall save, also
   state 0, keeps its flags, clock and script; `SaveWriteTests`). (**D**: a save made there equals it but for the
   stem; Begin starts the new game, 15,1 W 00:00 and the area's first text). The program's Load also re-reads map
   $49C5 = 0 (location type 1) and wall set 0 into slot 1 (0x1FBB3, 0x1FBEE) `[?]`; the engine notes a missing map 0
   as a diagnostic, and the block's init loads its own.
-  **D** (s25): the re-read uses the save's disk byte: a scratch save with disk 3 and map 20 (no GEO3 block 20) stops the
+  **D**: the re-read uses the save's disk byte: a scratch save with disk 3 and map 20 (no GEO3 block 20) stops the
   program at the Load with a DOS-screen "unable to load geo" message; disk 3 with map 0 (the training hall's own,
   ECL3 block 11) loads. A hall save (state 0, disk 3, $6DA8 = 0xFF) loaded at the start-up menu kept the menu up with
   Train offered (the flags 0x19B2D read $6DA8 from the loaded memory; nothing at the menu or in Load clears it; Client
   `PartyMenuFlow.HallMask` from the loaded game, screen equal pixel for pixel).
 - **Exit with a party** (0x19E0E): after Yes, while DS:557D = 0 and the party list is not empty, the save 0x1FD3E
   (Escape at the slot menu just asks again: a slot must be written), then the quit 0899:0000. DS:557D is cleared by
-  any non-extended menu key but E and S (the set at CS:0116, 0x19CB3), so S then E quits at once. **D** (s20): after
+  any non-extended menu key but E and S (the set at CS:0116, 0x19CB3), so S then E quits at once. **D**: after
   S, C: E, Y quit at once; after Load: E, Y gave the slot menu, Escape gave it again, D saved and quit.
 - Engine: `PartyMenuFlow` Save / Exit (`SaveGame` hook → `ClientPlayer.SaveAtPartyMenu`, an engine save `x.json`),
   Load → `PorGame.LoadAtPartyMenu`.
@@ -595,16 +641,12 @@ before it uses them (`PorProgramData.CreationTables`). `[?]` Not decoded into a 
 
 ## 7. Open `[?]`
 
-- Home / End wrapping on the party menu; the drop message's line and how long it stays.
-- The save's (and Load's) deletion of the members' roster files is not done (camp.md); the file-name rule is read
-  (s52: START 0x8445 removes the ten characters of DS:0D1A one by one, keeps 8, upper case; `PorRoster.DosStem`).
+- The drop message's line and how long it stays.
 - Load at the party menu of a state-0 save: what the program's re-read of map $49C5 = 0 and wall set 0 gives.
-- View's Items commands other than Trade, Sell and Id (Ready, Use, Drop, Halve, Join) and View's Spells outside a
-  fight are still our notice (the pages are the program's since s39, camp.md "View").
 
 ## 8. After the game loop: the party destroyed (0x403E, START 0x013D) — P, D
 
-v1.3 does **not** go back to the party menu: the program ends (D, s22: both paths end at the DOS prompt).
+v1.3 does **not** go back to the party menu: the program ends (D: both paths end at the DOS prompt).
 
 - The main program (START image 0x00F6) calls the party menu 0x19AE0 once (START 0x127), the view colours 0x2EA4C and
   the game loop 0x403E (START 0x13D); when the loop returns, START 0x142 calls 0899:0000, the same quit as the menu's
@@ -621,29 +663,29 @@ v1.3 does **not** go back to the party menu: the program ends (D, s22: both path
     $6DC7 := 0x80, a window (03F1:02E8 with 1, 1, 38, 22), a title line (unit 0x557E CS 0x14CE), a message (CS 0x14D7,
     0709:0768), a press-a-key line and wait (CS 0x150D, 0709:0BF5); then DS:4A00 := 1 and $6E70–$6E72, $6DE3, $6DE6
     := 0 as after every fight. The treasure list DS:6810 is not freed.
-    **D** (s22, a 1-HP party against eight goblin guards, all Quick): the window's title centred on row 1 in white
+    **D** (a 1-HP party against eight goblin guards, all Quick): the window's title centred on row 1 in white
     (column (1 + 38 − length) div 2 = 15), the message through the text routine in the box (2, 5)–(37, 22), colour
     10, cleared first, so it starts at column 2, row 5 and wraps at column 37 (two rows); the key line on row 24 in
     colour 13 (0709:0BF5 = START 0x7C85: row 24 cleared, the text at column 0, then a key). The Client's screen
     equals it pixel for pixel (`ClientPlayer.PartyDestroyed`). Row 24 is not written before the key line: it keeps
-    what the fight left there (**D** s39, a vampire's move line under the typed text; combat-menu.md "Attack pose").
+    what the fight left there (**D**, a vampire's move line under the typed text; combat-menu.md "Attack pose").
   - **ECL DAMAGE** (0x3728–0x3740: set to 1, cleared when any member has in play 0x10D ≠ 0): 0x375A–0x37BB the same
     kind of window and two lines (unit 0xD46 CS 0x272D, 0x2736), a Delay(3000) (0A40:029C), then the handler's usual
     end from 0x37C0 (DS:5D92 restored, a press-a-key line CS 0x2752 and wait).
-    **D** (s22, a test save whose step runs DAMAGE 0xE0, 1, 1, 200 on the whole party): the message call blanks the
+    **D** (a test save whose step runs DAMAGE 0xE0, 1, 1, 200 on the whole party): the message call blanks the
     whole window (its box is (1, 1)–(38, 22) with clear = 1), so the title is drawn and erased at once: only the
     message shows, at column 1, row 1, colour 10. Row 24 keeps what was there (here the text routine's page prompt,
     colour 13, from the sixth "dies" line) for the pause, measured 3.0 s at 3000 cycles (Turbo Pascal's Delay is
     calibrated by a loop: at `cycles=max` it took about 0.3 s); then the white line (colour 15) and a key. The line
-    messages before it and the closing key line of every DAMAGE: ecl-format.md "DAMAGE". With a single line (five members already
-    dead: they get no line) there is no page prompt and row 24 keeps the command line through the pause. Client:
-    `DamageEnd`, equal pixel for pixel in both cases. The page prompt's key wait (START 0x7A12 → 0x7C85: the row
+    messages before it and the closing key line of every DAMAGE: ecl-format.md "DAMAGE". With a single line (five
+    members already dead: they get no line) there is no page prompt and row 24 keeps the command line through the pause.
+    Client: `DamageEnd`, equal pixel for pixel in both cases. The page prompt's key wait (START 0x7A12 → 0x7C85: the row
     blanked, the line, a key) leaves its line on row 24, so it stands under the sixth line and the window's message
-    while they are typed, as through the pause; the Client drew the command line or nothing there until s45
-    (`ClientPlayer.PagePromptStands`; seen on the Amiga, whose copy hunk 25 +0xE78 is the same, FS-UAE s45,
-    por-art-formats.md "Party-killed window"). DOSBox-X s46 (a script PRINT that pages, then HMENU; ecl-format.md
-    "Page prompt under typed text"): the prompt stays on row 24 while the next page is typed, until the menu draws
-    there; the Client the same (the first page and its prompt pixel-equal; the typing pace not compared).
+    while they are typed, as through the pause; so does the Client's (`ClientPlayer.PagePromptStands`; the Amiga's copy
+    hunk 25 +0xE78 is the same, checked in FS-UAE, por-art-formats.md "Party-killed window"). Checked in DOSBox-X (a
+    script PRINT that pages, then HMENU; ecl-format.md "Page prompt under typed text"): the prompt stays on row 24 while
+    the next page is typed, until the menu draws there; the Client the same (the first page and its prompt pixel-equal;
+    the typing pace not compared).
 - So after either screen and its key the ECL run stops, 0x403E returns and the program exits to DOS (D). Starting again
   means running the program again; the party is gone with the program's memory, the roster and save files on disk are
   as they were. A return to the party menu is an engine option (off = quit, as the original): Client

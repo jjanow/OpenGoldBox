@@ -1,19 +1,19 @@
 # Multi-game engine: how later games join the PoR engine
 
-Status: **design note** (s83, 2026-11-29); build order steps 1–2 built in s84 (game profiles and detection,
-`IGameContent`, `CotabGameDirectory`, `goldbox-import cotab`) and step 3 (creature layouts) built in s84. It fixes one plan for how Curse of the Azure Bonds,
-and the games after it, get into an engine whose data and rule code were written for Pool of Radiance. That way each
-phase 5 lane follows the same plan instead of inventing its own seam. Inputs:
+Status: **design note**. Curse build order steps 1–3 are built. It fixes one plan for how Curse of the Azure Bonds,
+and every game after it, gets into an engine whose data and rule code were written for Pool of Radiance, so each game
+follows the same seam instead of inventing its own. Inputs:
 - `docs/re/survey-cotab.md` §8 (what the PoR importer assumes that Curse breaks);
 - `docs/re/cotab-routine-ledger.md` (each Curse routine against PoR's);
 - `docs/re/cotab-ecl.md` (Curse's VM profile);
 - the late-engine surveys `docs/re/survey-{sotsb,pod,dqk,frua}.md`.
 
-## Where the engine is PoR-shaped today
+## Where the engine started PoR-shaped
 
 - **Data:** `GoldBox.Data/Por/*` and `Module/Por/*` (about 9,000 lines) read PoR's DOS folder and its module. The rest
-  of the engine reaches them through `IPorContent` (26 files) and `PorProgramData` (22 files). The importer accepts any
-  folder with `ECL1..8.DAX`, so it would take a Curse folder for PoR.
+  of the engine reached them through `IPorContent` (26 files; now `IGameContent`, step 2) and `PorProgramData`
+  (22 files). The importer accepted any folder with `ECL1..8.DAX`, so it would have taken a Curse folder for PoR
+  (fixed by step 1's detection).
 - **Core:** rule code reads and writes the creature record as raw bytes at PoR's offsets (`EclParty`: PoR 285 bytes,
   SotSB 439 by `EclProfile.RecordSize`, Curse 422). The VM is already profile-driven (`ecl-por-1.3`, `ecl-sotsb-1.3`,
   `ecl-cotab-1.3`). The rules profile (`por-1.3`) only names tables.
@@ -64,7 +64,7 @@ phase 5 lane follows the same plan instead of inventing its own seam. Inputs:
    through the `ecl-cotab-1.3` profile with disk cell $7F12, including the map-less scripts.
 3. Record layout tables (PoR first, so every PoR test proves the refactor changes nothing), then Curse's 422-byte
    layout for monsters and party.
-   **Built s84.** `GoldBox.Core.Ecl.CreatureLayout`: a `CreatureField` per meaning (character-format.md's names),
+   As built: `GoldBox.Core.Ecl.CreatureLayout`: a `CreatureField` per meaning (character-format.md's names),
    placed per game as offset, count and step (`CreatureLayout.Por`, 285 bytes; `CreatureLayout.Cotab`, 422 bytes;
    none for SotSB's 439 yet). An `EclCharacter` takes the layout of its record size; `c[field]`, `c[field + i]`,
    `Word`, `SetWord` and `DWord` go through it, and an index past the field's end or a field the game lacks throws.

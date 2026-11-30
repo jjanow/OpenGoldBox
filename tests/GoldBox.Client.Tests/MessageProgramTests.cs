@@ -9,7 +9,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The fight's effect message START 0x2B8B and the cast message GAME.OVR 0x2A332 against the program itself (s64 lane T):
+/// The fight's effect message START 0x2B8B and the cast message GAME.OVR 0x2A332 against the program itself (view3d.md "Font"):
 /// the fixture <c>program-v1.3/messages.json</c> (private, from <c>tools/scripts/por_message_oracle.py</c>) holds both run
 /// whole under emulation with their callees trapped and logged in order. The Client's routines (CombatChooser's
 /// ShowHit and SayCast, called directly) must make the same message, the same frames with the same delays, the same

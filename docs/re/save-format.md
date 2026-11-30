@@ -1,9 +1,9 @@
 # Save games (Pool of Radiance, DOS)
 
-Status: **layout verified** (2026-11-17) on the two save games shipped with PoR DOS v1.3 (`SAVGAMA.DAT` +
-`CHRDATA1-6.*`, `SAVGAMJ.DAT` + `CHRDATJ1-6.*`) and the v1.1 set (`SAVE\SAVGAMA.DAT` + `SAVE\CHRDATA1-6.*` from `SAVE.ARC`
-of the v1.1 360K disks, byte-identical to v1.3's A set). The meaning of individual game-state variables is only partly known; unknowns are
-`[?]`.
+Status: **layout verified** on the two save games shipped with PoR DOS v1.3 (`SAVGAMA.DAT` + `CHRDATA1-6.*`,
+`SAVGAMJ.DAT` + `CHRDATJ1-6.*`) and the v1.1 set (`SAVE\SAVGAMA.DAT` + `SAVE\CHRDATA1-6.*` from `SAVE.ARC` of the v1.1
+360K disks, byte-identical to v1.3's A set). The meaning of individual game-state variables is only partly known;
+unknowns are `[?]`.
 
 Tool: `tools/scripts/gbchar.py savegame SAVGAMx.DAT [--json] [--raw]`, `gbchar.py char CHRDATxn.SAV`.
 Character record: `docs/re/character-format.md`. Item and effect records: `docs/re/item-format.md`.
@@ -35,8 +35,14 @@ ready-made level-1 party of six, so a new player can start without creating char
   each record. Pointers inside the records (character 0x7F, 0xC8, 0xCC..0xFF, 0x104, 0x108; the link fields inside
   item and effect records) are stale on disk. On load the game reads the record, clears those pointers, reads
   `.ITM`/`.SPC` records until end of file and relinks them (GAME.OVR 0x1EAD2; talonius `LoadChar`,
-  DrEvil `ReadCharacter`). The join then refreshes level stats as described below.
-- **Derived bytes on Load (P + D s43):** Load (0x1F5E8, with LoadChar 0x1EAD2 and the join 0x1F42C) and Save
+  DrEvil `ReadCharacter`). The join then refreshes level stats as described below. An empty `.ITM` or `.SPC` file
+  makes LoadChar keep one stale record (it allocates before its end-of-file test); the engine reads none, and neither
+  the program nor the engine writes an empty file (SaveChar 0x1E684 writes `.ITM` / `.SPC` only when there are items /
+  effects). The character and game save and load (0x1E684, 0x1EAD2, 0x1FD3E,
+  0x1F5E8, with the roster list 0x1DFF6 / 0x1E19E) were run under emulation over an in-memory DOS file store
+  (`por_save_oracle.py`, `SaveProgramTests`): the files written and the state loaded match `PorRoster`, `PorParty`
+  and `PorSaveGame` byte for byte (the stems' leftover tails aside).
+- **Derived bytes on Load (P + D):** Load (0x1F5E8, with LoadChar 0x1EAD2 and the join 0x1F42C) and Save
   (0x1FD3E) do not run the stat recalculation START 0x1758 (a static call search finds none within 10 levels; its 22
   call sites in GAME.OVR are the fight, ADD NPC, Modify, the spells, View's page 0x21642, the Items loop 0x224AF and
   the item Trade):
@@ -97,7 +103,7 @@ Lee lists these five bytes as GBVM $C04B..$C04F.
 
 | Field | Codes |
 |---|---|
-| location type (12806) | DS:49FA, the view mode (program read s15: Save 0x1FF9D writes it, Load 0x1F862 reads it back, and reloads the 3D map $49C5 when it is < 2, 0x1FBB3). 1 3D map (towns, dungeons, wilderness lairs), 2 / 3 / 4 the western / central / eastern wilderness overland (set by 0x3EFA in blocks 25 / 26 / 27 with $49E6 = 0) |
+| location type (12806) | DS:49FA, the view mode (read in the program: Save 0x1FF9D writes it, Load 0x1F862 reads it back, and reloads the 3D map $49C5 when it is < 2, 0x1FBB3). 1 3D map (towns, dungeons, wilderness lairs), 2 / 3 / 4 the western / central / eastern wilderness overland (set by 0x3EFA in blocks 25 / 26 / 27 with $49E6 = 0) |
 | interface state (12807) | 0 main menu / training hall, 1 shop or temple, 2 camp, 3 moving outdoors, 4 moving indoors, 5 combat, 6 looting, 7 game won (talonius `C_Ifc`, `ending.pas`). Both shipped saves: 2 (saved from camp) |
 
 ### Known GBVM cells
@@ -109,7 +115,7 @@ Cells read by the tool. All in the $4900 or $6B00 areas; addresses from Lee 12.4
 | $49C3, $49C4 | `location.outdoor_x/y` | X, Y coordinate (Lee: outdoors) `[?]`: 0 in both shipped saves although the party is in a 3D map |
 | $49C5 | `location.map_id` | Current map / ECL script id (the block id in `GEOn.DAX` and `ECLn.DAX`) |
 | $49C6..$49CC | `time.*` | Clock: minute segment (unused), minutes ones digit, minutes tens digit, hour, day, month, years elapsed |
-| $49E6 | `location.view_3d` | Non-zero = a 3D map is up (towns, dungeons, wilderness lairs); 0 on the wilderness overland. The script init sets 1; the wilderness scripts write 0 / 1. Read by LOADFILES (map vs BACPAC picture), the redraw 0x2DCF4, the switch 0x3EFA (view modes 2–4), the encounter distance and Fireball (0 → the smaller outdoor area, `spells-effects.md`). 1 in both shipped saves (s15) |
+| $49E6 | `location.view_3d` | Non-zero = a 3D map is up (towns, dungeons, wilderness lairs); 0 on the wilderness overland. The script init sets 1; the wilderness scripts write 0 / 1. Read by LOADFILES (map vs BACPAC picture), the redraw 0x2DCF4, the switch 0x3EFA (view modes 2–4), the encounter distance and Fireball (0 → the smaller outdoor area, `spells-effects.md`). 1 in both shipped saves |
 | $49F0, $49F1, $49F2 | `location.previous.*` | Previous X, Y and previous ECL script id |
 | $49FC | `settings.game_speed` | Game speed: Save copies DS:49E2 here (0x1FECE), Load takes the low byte back (0x1F8F1); in between it is stale |
 | $49FD, $49FE | – | Sky and ceiling colour codes |
@@ -151,7 +157,7 @@ Loading `SAVGAMx.DAT` (talonius `LoadGame`, DrEvil `ov17_1602`):
    their source bytes for export and native engine saves retain the stored party state.
 3. Load the combat icons of each member; reload the current 3D map (`GEOn` block `map_id`) when the location type
    is < 2, and the three wall sets from $4AFA..$4AFF; outdoors, load the wilderness icons instead. Program read
-   (s23, GAME.OVR 0x1FBEE–0x1FC86, location type ≤ 1): for i = 1..3 the cache DS:6AAE+4i := $4AF9+i (id) and
+   (GAME.OVR 0x1FBEE–0x1FC86, location type ≤ 1): for i = 1..3 the cache DS:6AAE+4i := $4AF9+i (id) and
    DS:6AB0+4i := $4AFC+i (slot), then LoadWallSet(id, slot) only where the id is not negative (a slot with a negative
    id keeps what it held). This runs before vector 4, so an area whose vector 4 loads nothing shows the saved walls
    (engine: `PorGame` load).
@@ -163,19 +169,25 @@ deleted first, so an absent file really means "none".
 ## Amiga
 
 The Amiga port uses the same file names with different sizes: `CHRDATAn.sav` 288, `.itm` 65 per item, `.spc` 10
-per effect, `savgamA.dat` 13,141 (wish docs, via `key-facts.txt`). The `.itm` record is decoded in item-format.md "Amiga item record" (s69: DOS's fields
-with word alignment, big-endian words).
+per effect, `savgamA.dat` 13,141 (wish docs, via `key-facts.txt`). The `.itm` record is decoded in item-format.md
+"Amiga item record" (DOS's fields with word alignment, big-endian words).
 
-**`savgamX.dat`** (P s46, the Load hunk 16 +0xFC2–0x1286 reads it with fread in this order; FS-UAE s46 loaded
-edited copies): $4900 area 2048 bytes at 0, $6B00 area 2048 at 2048, $9700 area 1024 at 4096 (one **big-endian**
+**`savgamX.dat`** (P, the Load hunk 16 +0xFC2–0x1286 reads it with fread in this order; checked in FS-UAE by
+loading edited copies): $4900 area 2048 bytes at 0, $6B00 area 2048 at 2048, $9700 area 1024 at 4096 (one **big-endian**
 word per address), the ECL area 7680 at **5120**, the position 10 bytes at 12800 (x, y, facing, then the program's
 own bytes; hunk 32 +0x176F), the location type at 12810 (hunk 32 +0xC1), the interface state at 12811 (+0xBA), the
 party size at 12812, the stems 8 × 41 at 12813: 13,141. No disk byte (one disk). The ECL bytes are DOS's (block 26
 equal byte for byte). Disk A's save A is in block 0 ($49C5 = $49F2 = 0). The game lists only the letters in the
 10-byte file `save` next to the saves ("A" and nine spaces on disk A), so an added save needs its letter there.
 The roster file `NAME.cha` is the same 288-byte record as a save's `CHRDATxn.sav` (below).
+The game save (hunk 16 +0x155A) leaves the text window alone: its saving line (+0x1780) and the character files'
+disk-access line (the character save hunk 16 +0x49C, at +0x564 and after) go to row 24 through the string routine
+(hunk 25 +0xC3C), where DOS prints its saving line in the text window and clears it. Under the Amiga art the Client's
+camp Save keeps the text window (`CampScreens.Save`); the row-24 disk lines are disk time and not shown, as with the
+script load's line. Checked in FS-UAE: the camp's Save letter question, then the quit question with Yes No, row 24
+and the text window 0 pixels off against the Client.
 
-### Amiga character record (288 bytes; s80)
+### Amiga character record (288 bytes)
 
 The program keeps DOS's creature record (`character-format.md`) field for field in DOS's order, laid out by the 68000
 compiler: every word, long and pointer moves to an even offset (a pad byte before it) and words and longs are
@@ -184,7 +196,8 @@ the money on two. The file is the record in memory, written and read whole.
 
 - **Load** (hunk 16 +0x7FE, from the save game's Load hunk 16 +0xFC2 and the party menu's Add): fread(record, 1,
   0x120), then +0x106, +0xCA, +0x80, +0x10A := 0 (the stale pointers), then the `.itm` records (0x41 each, `next`
-  +0x2A cleared) and the `.spc` records (10 each, `next` +6 cleared) until the file's end.
+  +0x2A cleared) and the `.spc` records (10 each: id +0, a pad, the minutes word +2, the param +4 (255 in disk A's own files),
+  `next` +6 cleared) until the file's end.
 - **Save** (hunk 16 +0x49C, run by Create, by the party menu's Remove and for each member by Save): the name rewritten
   first (por-art-formats.md "Case of the typed name": `" .*,?/:;|"` deleted, a–z upper-cased), fwrite(record, 1,
   0x120) to `poolsave:<stem>.sav`, or for a roster save (empty stem) to `poolsave:<name>.cha` with the name added to
@@ -233,14 +246,14 @@ the money on two. The file is the record in memory, written and read whole.
 | 10E–11E | 10C–11C | 17 | status, in play, hostile, autocombat, current THAC0 / AC / rear AC, attacks, dice, sides, bonus, current HP, current movement | Create (+0x10E, +0x10F, +0x11D); recalculation |
 | 11F | — | 1 | **not part of the record**: Create (hunk 10 +0xA6C), the party menu's Add (hunk 10 +0x3476), the save game's Load (hunk 16 +0xFC2) and hunk 4 +0x1DE2 allocate 0x11F bytes, but Load reads and Save writes 0x120 (hunk 16 +0x7FE, +0x49C). No overrun: the allocation (below) gives a 0x120-byte block, so the 0x120th byte lies inside it, holding what that heap memory last held (nothing clears it). Disk A's GOLDLEAF has 0x40 there, the others 0 | never read or written by field |
 
-**The allocator** (s80, hunk 0): the program's own pool, not exec's directly. malloc (hunk 0 +0x241C) asks the pool
+**The allocator** (hunk 0): the program's own pool, not exec's directly. malloc (hunk 0 +0x241C) asks the pool
 (+0xBD4) for size + 4 bytes and keeps the size in the first long; the pool rounds every request up to a multiple of 4
 (at least 8), takes the first free block that fits (splitting it when 8 or more bytes are left) and, when none does,
 gets a new chunk from exec AllocMem (+0xB6C, `jsr -$C6(a6)`) and adds it to the free list (+0x22B4, which merges
 neighbours); free (+0xFC0) hands the block back one call later. 0x11F + 4 = 0x123 rounds to 0x124: 4 bytes of size,
 0x120 for the record. Blocks are not cleared (Create clears 0x11F itself), so a reused block carries old bytes.
 
-**Never read or written by field** (s80): a capstone sweep of every code hunk for `d(An)` and `d(An, Xn)` with the
+**Never read or written by field**: a capstone sweep of every code hunk for `d(An)` and `d(An, Xn)` with the
 displacements 0x7F, 0x84, 0x87, 0x88, 0x89 and 0x11F finds only bytes of hunk 27 that are no analysed function (data
 between its routines); the indexed bases next to them (thief skills from 0x76, money from 0x8A, the spell book from
 0x32, colours from 0xC2) do not reach them. Whole-record copies (0x11F or 0x120 bytes: hunk 4 +0x4D2, +0x1DE2, hunk 16
@@ -257,7 +270,7 @@ OVR 0x2BD3C) allocates 10 bytes without clearing them and writes +0, +2 (`move.w
 +0x3B30, DOS 0x2AF10) finds the id at +0, calls the handler when +5 is set and unlinks through +6; the clock (hunk 1
 +0x29C6) counts +2 down (0 = permanent) and removes the record at its end. None of them touches +1, so it holds what
 the allocation held (10 + 4 bytes round to a 16-byte block, not cleared; 0 in every record seen); the loaders copy it
-whole. **Every reader** (s80): the list hangs off the creature's +0x80, which is read by Ghidra's functions hunk 1
+whole. **Every reader**: the list hangs off the creature's +0x80, which is read by Ghidra's functions hunk 1
 +0x29C6 (clock: +2), +0x42C6 (+0), hunk 7 +0x3B30 (remove: +0, +5, +6), +0x47E8 (add), hunk 10 +0x5CE (free),
 hunk 13 +0x5598 (find by id: +0, +6; its callers test the result, pass it to remove, or count +2 down, hunk 7
 +0x4E90), hunk 16 +0x49C / +0x7FE / +0xA90 / +0x1FF8 (save, load, the monster loaders: whole records), and by the
@@ -266,7 +279,7 @@ code Ghidra left unanalysed, found by a capstone sweep for `$80(An)`: the Streng
 filled by hunk 7 +0x3282, called with creature, record, mode) were disassembled whole: through the record argument
 they read and write only +4 and +5 and never pass it on. So +1 is never read or written by field: a pad.
 
-**FS-UAE (s80; tests/fixtures-private/por/amiga-v1.0/characters, `PorAmigaCharacterTests`):** DOS save J's THRENDER
+**FS-UAE (tests/fixtures-private/por/amiga-v1.0/characters, `PorAmigaCharacterTests`):** DOS save J's THRENDER
 GRONE and BAKSHI moved to Amiga records by `goldbox-chars` (fields at these places, pointers 0) and loaded as
 members of an Amiga save: the party list and View pages show every DOS value (abilities 18(90), money, levels, XP,
 AC, THAC0, damage, encumbrance, movement, readied weapon and armour, status, memorised spells, items); the Amiga's
@@ -303,7 +316,7 @@ case, treasure share 0, Create's colours; its View page matches the decoded reco
 - `--raw` adds `raw_areas` with the four GBVM areas as hex (`area_4900`, `area_6B00`, `area_9700`, `ecl_9900`).
 - Same stability rules as `docs/re/character-format.md`.
 
-## Verification (2026-11-17)
+## Verification
 
 1. Both shipped `SAVGAM*.DAT` are exactly 13,137 bytes and parse with the layout above, leaving no bytes over.
 2. Byte 0 (2) = GBVM $6E12 (2), and party size byte (6) = GBVM $6E3E (6) in both saves.
@@ -320,7 +333,7 @@ case, treasure share 0, Create's colours; its View page matches the decoded reco
 7. v1.1 `SAVE\SAVGAMA.DAT` and `SAVE\CHRDATA*.*` (unpacked from `SAVE.ARC`, v1.1 360K set in
    `reverse-engineering/dos/original-images/por/`) are byte-identical to v1.3's.
 
-8. DOSBox-X (2026-11-17, RAM read from emulator save states with `tools/scripts/dosbox_state.py`; method
+8. DOSBox-X (RAM read from emulator save states with `tools/scripts/dosbox_state.py`; method
    `docs/re/dosbox-trace-method.md`): right after loading save A from the main menu, the four VM areas in memory
    equal the file's areas cell for cell, except $6DD2/$6DD3 (24 in the file, 0 in memory: the script init clears
    them, `ecl-format.md`). A save made in the game (slot B, after a fight) and loaded again matched with no

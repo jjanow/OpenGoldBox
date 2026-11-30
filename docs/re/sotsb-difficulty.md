@@ -22,7 +22,7 @@ Addresses: "OVR 0x…" is a GAME.OVR file offset; `tpov_NNNN:xxxx` is the overla
 
 ### The Alter entry and the Level menu on screen
 
-Read s78 from the two routines and the menu routine they call (`tpov_016b:03c9`, the bottom-line menu, row 24):
+Read from the two routines and the menu routine they call (`tpov_016b:03c9`, the bottom-line menu, row 24):
 
 - **Alter** (`tpov_00e1:2054`, its only caller the camp menu at `tpov_00e1:32ad`): the line at DS:0429 has six
   words, Order, Drop, Speed, Icon, **Level**, Exit, so Level is the last word before Exit (SotSB has no Pics). The
@@ -44,7 +44,7 @@ fits the 40-column row, so it is left out, which is SotSB's own layout (no promp
 above (the Client's menu: the first letter, Enter / pad A on the lit word, a click; Escape / pad B keep the level;
 Home / End and the other extended keys pick a member and keep the level, as SotSB's party selection there), then
 Alter again with Level lit. With the option at ORIGINAL there is no Level word and Alter is PoR's. A Load of a
-save with no level (no `difficulty` section, or a word the Client does not know) keeps the current setting (user,
+save with no level (no `difficulty` section, or a word the Client does not know) keeps the current setting (decided
 s77): PoR saves have no level at all, so this is the Client's rule, not SotSB's (SotSB's load always restores the
 word with the rest of the globals). Not settled `[?]`: SotSB's Space answer (leaves the menu keeping the level) has
 no own meaning in the Client (Space is not bound to the menu there).
@@ -76,9 +76,10 @@ always false: the word is compared unsigned.)
   never shows in SotSB.
 - **Not scaled**: ADDNPC's record (the same monster loader, no level code), anything a script does to HP later,
   the party.
-- **Experience is not changed.** The after-combat award (`tpov_0072:0000`, OVR 0x6A78, called from `tpov_0072:0518`) adds, per
-  hostile creature, word rec 0x14E + rec 0x150 × rec **0x131** (PoR's 0xB8 + 0xBA × 0xB1, `character-format.md`
-  "XP award"). Byte 0x131 comes from the monster file and is never written in GAME.OVR, so the level leaves it alone.
+- **Experience is not changed.** The after-combat award (`tpov_0072:0000`, OVR 0x6A78, called from `tpov_0072:0518`)
+  adds, per hostile creature, word rec 0x14E + rec 0x150 × rec **0x131** (PoR's 0xB8 + 0xBA × 0xB1,
+  `character-format.md` "XP award"). Byte 0x131 comes from the monster file and is never written in GAME.OVR, so the
+  level leaves it alone.
 - Saving throws, THAC0, damage, AC, monster counts and treasure are not touched by the level (no other read).
 
 Confirmed under emulation: `tools/scripts/sotsb_difficulty_oracle.py` runs LOADMON itself (por_emu, unicorn) with the
@@ -93,8 +94,8 @@ own code for it.
 
 SotSB's ECL scripts read $4CF4 too. These are SotSB content, not the program:
 
-- **Rest interruption.** The third entry vector of those area scripts (the one the camp runs on entry) sets PoR's rest pair in
-  SotSB's place ($7ED2 / $7ED3 = PoR's $6DD2 / $6DD3, `camp.md`): ticks between rolls = **120 − 12 × level**
+- **Rest interruption.** The third entry vector of those area scripts (the one the camp runs on entry) sets PoR's rest
+  pair in SotSB's place ($7ED2 / $7ED3 = PoR's $6DD2 / $6DD3, `camp.md`): ticks between rolls = **120 − 12 × level**
   (120, 108, 96, 84, 72) and percent per roll = **20 + 5 × level** (20 … 40). 20 blocks: ECL1 32–34, ECL2 49–51 and
   64–66, ECL3 80–82 and 96–99. (SUB a, b, d stores b − a; `EclVm`.)
 - **Fleeing a wandering monster group** (ECL2 49–51): fleeing fails when Random(100) is

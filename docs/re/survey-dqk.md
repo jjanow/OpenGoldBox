@@ -1,6 +1,6 @@
 # Survey: The Dark Queen of Krynn (DOS, 1992)
 
-Status: **survey** (2026-11-17). This is a formats and ECL survey for the module format and the per-game VM tables.
+Status: **survey**. This is a formats and ECL survey for the module format and the per-game VM tables.
 It covers no rules (combat, spells, THAC0). Facts marked **P** were read in the program or checked against the files
 by us. **C** marks facts taken from prior art without our own check. `[?]` means unverified.
 

@@ -172,7 +172,7 @@ public class EntryScreenTests
     public void The_amount_input_keeps_six_characters()
     {
         // 0x24F1D: digits appended to a string[6]; only a leading zero gets past five below 65536, and a seventh digit
-        // leaves the line as it is (s52 lane A; the Client took 5 before s55).
+        // leaves the line as it is (camp.md "The amount (0x24F1D)"; the Client took 5 before s55).
         if (Dir() is not { } dir)
             return;
         var r = Start(dir);

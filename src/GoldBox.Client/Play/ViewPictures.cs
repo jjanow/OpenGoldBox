@@ -10,7 +10,9 @@ public enum ViewPictureKind
 {
     /// <summary>A <c>PIC&lt;disk&gt;</c> block (the close-up), drawn over the whole window.</summary>
     Picture,
-    /// <summary>A <c>HEAD&lt;disk&gt;</c> block over rows 0–39 and a <c>BODY&lt;disk&gt;</c> block over rows 40–87.</summary>
+    /// <summary>A <c>HEAD&lt;disk&gt;</c> block over rows 0–39 and a <c>BODY&lt;disk&gt;</c> block over rows 40–87: the
+    /// program's head + body draw 0x2E765 (head 0x2E11E, body 0x2E13E at y + 5 rows; por-art-formats.md "The program's
+    /// picture routines").</summary>
     Portrait,
     /// <summary>A <c>SPRIT&lt;disk&gt;</c> frame over the 3D view (the monster at distance 1–2).</summary>
     Sprite,

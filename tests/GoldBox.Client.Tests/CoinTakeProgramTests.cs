@@ -9,7 +9,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The coin take (GAME.OVR 0x25974) against the program itself (s64 lane R): the private fixture
+/// The coin take (GAME.OVR 0x25974) against the program itself (shop-format.md): the private fixture
 /// <c>program-v1.3/coin_take.json</c> (<c>tools/scripts/por_cointake_oracle.py</c>) holds the list pages (rows, position
 /// word, prompt), the amount questions (prompt, maximum), the row-24 messages and the record and pool after, for the
 /// player's choices the oracle scripted; <see cref="MoneyScreens.Take"/> gets the same answers.

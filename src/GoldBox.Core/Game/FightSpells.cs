@@ -647,7 +647,7 @@ public sealed partial class FightSpells : IFightSpells
             case 21: // 0x28533 Sleep
                 Sleep(spell, caster);
                 return;
-            case 23 or 49: // 0x2866F Hold Person
+            case 23 or 49: // 0x28670 Hold Person
                 HoldPerson(spell);
                 return;
             case 26: // 0x28873 Slow Poison
@@ -755,7 +755,7 @@ public sealed partial class FightSpells : IFightSpells
     }
 
     /// <summary>
-    /// 0x2866F (spells 23 and 49): save modifier by the number of targets: 1 → −2 for spell 23, else −3; 2 → −1; 3 or 4
+    /// 0x28670 (spells 23 and 49): save modifier by the number of targets: 1 → −2 for spell 23, else −3; 2 → −1; 3 or 4
     /// → 0 ([?] other counts leave it unset). From the last target to the first: a save (type +9); a target of type
     /// above 1 or size above 1 counts as saved; the table effect is added (0x2C540) for the duration with the casting
     /// level, no removal call, the save byte deciding. Draws per target: the save.

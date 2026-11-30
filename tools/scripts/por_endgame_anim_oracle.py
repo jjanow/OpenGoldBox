@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The end-game animation GAME.OVR 0x206A3 run by the program itself (unicorn, EGA model: por_draw_emu.py), for
-GoldBox.Client's EndGameAnimationProgramTests (s64 lane V).
+GoldBox.Client's EndGameAnimationProgramTests (training.md "End game").
 
 Usage: python3 -I por_endgame_anim_oracle.py GAMEDIR OUT.json.gz        (needs unicorn 2.x)
 

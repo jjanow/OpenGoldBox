@@ -31,7 +31,7 @@ public sealed class EclTraceStep
     public bool? IfTaken { get; set; }
     /// <summary>
     /// Flags before the step, in the order = ≠ &lt; &gt; ≤ ≥: what a DOSBox breakpoint on the dispatcher (GAME.OVR
-    /// 0x3C71) sees at DS:6F78..6F7D for this step.
+    /// 0x3C73) sees at DS:6F78..6F7D for this step.
     /// </summary>
     public bool[] FlagsIn { get; set; } = new bool[6];
     /// <summary>Flags after the step, same order (= the next step's <see cref="FlagsIn"/>).</summary>

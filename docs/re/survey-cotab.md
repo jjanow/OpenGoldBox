@@ -1,8 +1,8 @@
 # Survey: Curse of the Azure Bonds (DOS v1.3): file formats for an importer
 
-Status: **survey** (s83, 2026-11-29). File side only: what a Curse importer must read, placed against Pool of Radiance
-(PoR). The ECL VM is not covered here (memory map, opcodes, handlers: a separate survey); section 3 gives only the
-script blocks per file. Facts are read from the files and the program; each one names its offset or tool. Anything not
+Status: **survey**. File side only: what a Curse importer must read, placed against Pool of Radiance (PoR). The ECL
+VM is not covered here (memory map, opcodes, handlers: `cotab-ecl.md`); section 3 gives only the script blocks per
+file. Facts are read from the files and the program; each one names its offset or tool. Anything not
 checked is marked `[?]`.
 
 Main target: **v1.3** (WizardWorks AD&D Collectors Edition vol. 1, 1992, one 720K disk). It is the build of
@@ -29,7 +29,7 @@ bytes); "DS:NNNN" is the data segment (paragraph 0x0ABE of that image).
 
 The 720K disk holds `INSTALL.EXE` and two ARJ archives: `DISK1.ARJ` (90 files) and `SAVE.ARJ` (11 files: the shipped
 save in slot A). 7-Zip lists and extracts both; the recipe's folder is byte-identical to a fresh extraction (101
-files, compared s83). The four-disk releases ship the same data files loose (A: program, B: disks 1–2, C: disks
+files compared). The four-disk releases ship the same data files loose (A: program, B: disks 1–2, C: disks
 3–4 plus `SAVE\`, D: disks 5–6) and four batch files for the hard-disk copy; v1.3 drops the batch files, nothing else.
 
 | File(s) | Holds | PoR | Container |
@@ -67,8 +67,8 @@ TITLE 4, SKY 3, TILES 2, DUNGCOM / WILDCOM / RANDCOM 1 each.
 - **Disk 1 has no 3D map by design.** Its scripts are 80 and 81 (the overland; they `NEWECL` to every region's
   entry script and back) and 82 (the unattended start, 1.1). All three run `LOADFILES 127, 127, 127` (no map; the
   overland branch of LOADFILES then loads BIGPIC 121, section 2) and no `LOADPIECES`. No script on any disk names a
-  map or wall set on disk 1, and `8X8D1` holds no WALLDEF tile blocks (only 201–203, section 2). v1.0–v1.2 have no `GEO1`/`WALLDEF1`
-  either.
+  map or wall set on disk 1, and `8X8D1` holds no WALLDEF tile blocks (only 201–203, section 2).
+  v1.0–v1.2 have no `GEO1`/`WALLDEF1` either.
 - **LoadGame never asks for a map on disk 1.** It sets the disk from the saved $7F12, then: when $4BE6 = 0 (not 3D) it
   loads only BIGPIC 121; when 3D (and the interface byte DS:4FD3 ≠ 0) it reloads the map $4BC5 only when slot 1's
   saved WALLDEF id (DS:722E) is above 0, and each slot's wall set only when that slot's id is above 0
@@ -170,7 +170,8 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
 - **Overland.** Curse has no PoR-style overland tile map in the files: the overland is scripts 80/81 with
   $4BE6 = 0 and the BIGPIC 121 picture (a region map drawn as one 304×120 picture). Where the travel positions and
   terrain live (script tables or program) is `[?]` (VM side).
-- **No-wrap edge rule** (PoR: scripts 0 and 10; SotSB: 0 and 80): Curse's set not read `[?]` (VM side).
+- **No-wrap edge rule** (PoR: scripts 0 and 10; SotSB: 0 and 80): Curse keeps PoR's 0 and 10, which no Curse block
+  uses, so every Curse map wraps (`cotab-ecl.md` §7, which keeps the step logic open).
 
 ## 3. ECL, file side
 
@@ -187,8 +188,9 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
   in all 25; the rest of the block is loaded at **$8000** (the loader clears 0x1E00 bytes, then copies from block
   offset 2: `tpov_004c:036c`). The largest block (7,665 bytes) fits the 7,680-byte area.
 - `ecl.py check --vm sotsb` decodes all 25 with 0 errors, 0 overlaps, 0 IF-skip hazards; 96.9 % on hard paths. Its one
-  complaint is PROTECT (0x3C) at $9B6F in block 80, which the SotSB table stubs; Curse's PROTECT takes 1 operand
-  (survey-sotsb §3.4). Opcode 0x41 is never used.
+  complaint is PROTECT (0x3C) at $9B6F in block 80, which the SotSB table stubs; Curse's PROTECT takes 1 operand.
+  Opcode 0x41 is never used. Curse's own profile `ecl-cotab-1.3` decodes the same blocks with no complaint (97.0 %;
+  `cotab-ecl.md` §8).
 
 ## 4. Art
 
@@ -238,7 +240,7 @@ of each kind rendered to PNG and looked at):
 | Effect (DAX, `.FX`) | 9 | **9**, same layout | 119 `MON<d>SPC` + 6 `.FX` records |
 | Base item table `ITEMS` | 2,050 = u16 + 128 × 16 | **same size and layout**; read at start-up from offset 2, 0x810 bytes to DS:5D10 (`tpov_0060:0054`) | header word 0x7600 in both |
 
-- **The 422-byte record and its PoR field map: `cotab-character-format.md`** (layout verified s74, import and load
+- **The 422-byte record and its PoR field map: `cotab-character-format.md`** (layout verified, import and load
   replayed against DOSBox-X). Monsters use the same record: `tpov_00a1:329c` reads 0x1A6 bytes and clears the
   pointers at 0xF2, 0x14D, 0x189, 0x18D, then reads `MON<d>SPC` (9-byte records) and `MON<d>ITM` (63-byte records) of
   the same id. A monster's item and effect block always has a CHA block of the same id (check: no orphans).
@@ -258,7 +260,7 @@ of each kind rendered to PNG and looked at):
   32, 89; SPC 53, 60, 67 (scratch comparison). PoR has one such id (41).
 - `ITEM<d>` and `MON<d>ITM` share ids on some disks (as PoR, `module-format.md` §16: separate kinds).
 
-**Tool change (s83):** `gbchar_cotab.py check` now also checks the `ITEMS` size (2 + 128 × 16) and that every item
+**Tool:** `gbchar_cotab.py check` also checks the `ITEMS` size (2 + 128 × 16) and that every item
 record in `ITEM<d>` and `MON<d>ITM` has a type below 128. On v1.3: 6 characters, 6 effects, 1 save, 253 treasure
 items, 81 monsters, 137 monster items, 119 monster effects, 128 item types, 390 type bytes checked, **0 problems**.
 
@@ -295,29 +297,32 @@ the v1.1 `alt-*` copies.
 | `GEO4.DAX` | map 32 differs | map 32 differs | = v1.3 | |
 
 Every other data file (93 of them, art, monsters, items, saves) is byte-identical in all four. So the data an importer
-reads differs only in five script blocks and one map; the program changed in every release. **v1.3 is the target**;
-the earlier programs were not read (whether their tables sit at the same places is `[?]`).
+reads differs only in five script blocks and one map; the program changed in every release. **v1.3 is the target**.
+v1.2's VM parts were compared and match, with the code at other offsets and the script init's data 10 bytes lower
+(`cotab-ecl.md` "v1.2"); whether v1.2's other tables, and those of v1.0 and v1.1, sit at v1.3's places is `[?]`.
 
 ## 8. Importer implications
 
 What the PoR importer (`PorImporter.cs`, `PorGameDirectory.cs`, `PorGeo.cs`, `PorSaveGame.cs`, `PorProgramData.cs`
 and friends) assumes that Curse breaks, file by file:
 
-1. **Game detection.** (Settled s84: `GameDetector`; each importer refuses another game's folder.) `Import` required `ECL1..8.DAX` and nothing else; a Curse folder passed as PoR. A Curse
-   importer must tell the games apart (e.g. `CURSE`-only files such as `SKY.DAX`/`TILES.DAX`, the 422-byte
-   `MON<d>CHA` blocks, or the program).
+1. **Game detection.** The PoR import required `ECL1..8.DAX` and nothing else, so a Curse folder passed as PoR.
+   Settled: `GameDetector` names the game by the configuration file START.EXE names (`CURSE.CFG`) and files only one
+   game has (`docs/module-format.md`); each importer refuses another game's folder.
 2. **Disk loops** run 1..8 (`EclFiles`, `DiskOf`, the MON/ITEM loops): harmless for 1..6. Script and map ids stay
    unique over the disks, so `scriptDisk` / `mapDisk` (bank 0) work unchanged.
 3. **Scripts.** `SplitScript` drops the same 2-byte prefix (0x1388): unchanged. The VM profile must be Curse's
    (base $8000, regions moved; not `ecl-por-1.3`), and the area builder's **disk cell** is **$7F12** (PoR $6E12),
-   written as the plain disk number (not SotSB's (v + 1) div 2). `NoWrapScripts {0, 10}` is PoR's; Curse's set is `[?]`.
+   written as the plain disk number (not SotSB's (v + 1) div 2). Built: `ecl-cotab-1.3` (`cotab-ecl.md`).
+   `NoWrapScripts {0, 10}` is PoR's and Curse's (no Curse block has either id, section 2).
 4. **Areas.** PoR's `Area` finds maps through LOADFILES on the script's disk; Curse adds scripts with no map (18, 33,
    35, 48: they keep the caller's map) and the three disk-1 overland scripts (no map; BIGPIC 121 as the backdrop).
 5. **Maps.** `PorGeo` (1,026 bytes, 0x0400) reads all 16 unchanged. `MapLayers` and `MapFromGeo` unchanged.
 6. **Wall sets / 8X8D.** Unchanged (multi-set blocks exist in PoR too); banked by disk.
 7. **Monsters.** `PorRecordFields.Creature` is 285 bytes, so every Curse monster would be imported **raw only** (the
    importer notes it). A Curse record field set (422 bytes, from `cotab-character-format.md` / `gbchar_cotab.py`) is
-   needed. Banking by disk is already right and matters more than in PoR (eight colliding ids).
+   needed; built as `CreatureLayout.Cotab` / `PorRecordFields.CotabCreature` (`cotab-character-format.md`). Banking
+   by disk is already right and matters more than in PoR (eight colliding ids).
 8. **Items, effects, treasure.** Record sizes and layouts unchanged (`PorRecordFields.Item` / `Effect` fit). Item
    names come from the program; spell ids in item props go up to 100.
 9. **ITEMS.** Same codec, but the **class-mask labels** (byte 13) must be Curse's: bit 0x40 = paladin and ranger,
@@ -341,9 +346,9 @@ and friends) assumes that Curse breaks, file by file:
 
 **Build order for a Curse importer:**
 1. Detection and the directory class (disks 1–6, the extra files), reusing `PorGameDirectory`'s DAX access.
-   **Done (s84):** `GameDetector`, `CotabGameDirectory` over `DaxGameDirectory`.
+   **Done:** `GameDetector`, `CotabGameDirectory` over `DaxGameDirectory`.
 2. Scripts, maps and areas (unchanged codecs; Curse VM profile name, disk cell $7F12, the map-less scripts).
-   **Done (s84):** `goldbox-import cotab` (`docs/module-format.md` §16.1); the records' lists and the DOS art too.
+   **Done:** `goldbox-import cotab` (`docs/module-format.md` §16.1); the records' lists and the DOS art too.
 3. Records: the 422-byte creature field set for monsters; items, effects, treasure and `ITEMS` with Curse's class
    bits. `gbchar_cotab.py check` is the oracle.
 4. Art: the same DOS codec over every DAX (file name + id keys), plus BIGPIC, SKY, TILES.
@@ -361,11 +366,11 @@ and friends) assumes that Curse breaks, file by file:
 - The FINAL and ICON name constants (any caller?); TITLE 3/4 placement; the non-CGA sky draw; the CHEAD/CBODY
   size-letter rule against PoR's.
 - Combat ground tiles 0x19–0x21 in a dungeon fight (no SQRPACI/BACPAC).
-- Where the overland travel data lives; Curse's no-wrap script set (VM side).
+- Where the overland travel data lives (VM side).
 - `ITEMS`: meaning of the non-mask differences from PoR's table.
 - **Ranger usability bit**: DS:3EA2 gives the ranger 0x40, the paladin's bit, while PoR's ranger bit 0x80 was added
   to 79 Curse item types and matches no class. As read, a Curse ranger passes the test exactly where a paladin
-  does (mask bit 0x40), never through bit 0x80. Intended or an original bug is not settled (no shipped character is a ranger, so
-  `verify-load` never covered it); for the rules work.
+  does (mask bit 0x40), never through bit 0x80. Intended or an original bug is not settled (no shipped character is a
+  ranger, so `verify-load` never covered it); for the rules work.
 - Combat ground: WILDCOM's 34th item never copied (count 0x21); what tile 0x21 shows outdoors.
-- Whether the v1.0–v1.2 programs keep v1.3's table and routine offsets.
+- Whether the v1.0–v1.2 programs keep v1.3's table offsets outside the VM (v1.2's VM code sits elsewhere, section 7).

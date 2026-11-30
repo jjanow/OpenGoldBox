@@ -2,9 +2,9 @@
 
 The AI that acts for every creature with record 0x10F ≠ 0 in a fight: the monsters, and party members put on Quick
 (menu Q 0xAA32, Alt-Q). GAME.OVR overlay unit 0x38 (file 0xABC0–0xC4E7), entry 0xABCF, called from the turn routine
-0x99FD (`combat-format.md` "A creature's turn"). Read from the disassembly in session 12 (2026-11-17); addresses are
-GAME.OVR file offsets unless marked START (unpacked `START.EXE` image). Far calls resolve through the overlay stubs
-(`ecl-format.md` "Program references"). talonius' source was used only to find routine boundaries.
+0x99FD (`combat-format.md` "A creature's turn"). Read from the disassembly; addresses are GAME.OVR file offsets unless
+marked START (unpacked `START.EXE` image). Far calls resolve through the overlay stubs (`ecl-format.md` "Program
+references"). talonius' source was used only to find routine boundaries.
 
 Status marks: **P** read in the program, **D** checked against DOSBox-X, `[?]` not settled.
 
@@ -55,8 +55,8 @@ guard (START 0x3226: actions end, +7 = 1, message). Returns true.
 
 **Key check** (0xBB81), only with a key waiting: M (scan 0x32) toggles quick magic DS:6E30 (message); space (0x20)
 sets 0x10F = 0 on every creature with 0x84 < 0x80 and status ≠ 1 (the party back to manual) and, when this creature
-is among them, initiative 20 and the turn ends; X (0x2D) calls 0x1638E (the fight's Alt-X, its result unused: combat-menu.md
-"Entries", read whole s51). Headless: no key.
+is among them, initiative 20 and the turn ends; X (0x2D) calls 0x1638E (the fight's Alt-X, its result unused:
+combat-menu.md "Entries", read whole). Headless: no key.
 
 ## Morale (0xBC97) — P
 
@@ -75,8 +75,14 @@ is among them, initiative 20 and the turn ends; X (0x2D) calls 0x1638E (the figh
 So monsters with 0x84 = 0xFF (the goblins) get m = 0 and are steady while their side's HP stays ≥ 100 − $6DC6 %.
 No draws.
 
-**The messages on screen** (s29, P). The turn starts by clearing row 24 (0x3C5:0x2F = 0x2CFCA) and rows 10–21
+**The messages on screen** (P). The turn starts by clearing row 24 (0x3C5:0x2F = 0x2CFCA) and rows 10–21
 (START 0x2383), after the turn's 0x319D2(creature, 2, 1) has put the view and the cursor box on the creature.
+**D** (equal dice, save A + 4 orcs, 0x99FD's turn start frame by frame): view and cursor box with the panel cleared, the
+name, the panel lines with row 24 being cleared, then the panel cleared and drawn once more (START 0x2383 and the
+redraw); the Client draws the end state of each step, not the 20–40 ms transients. A Client frame with the cursor box
+on the next creature and the previous one's panel and move line still up is the program's state between 0x319D2 and
+START 0x1583's clear (which DOSBox-X's grab rarely catches), not a stale box; likewise the panel drawn with the last
+member's Done menu still on row 24 is the state between START 0x1583 and 0xABCF's row-24 clear.
 - Forced flee (0xBCF0, text 0xBC7A) and panic (0xACC1, text 0xABC0, after the morale call and only when +0x14 ≠ 0
   and +0x10 = 0): START 0x16EC(creature, text, row 10, pause 1). The name on row 10 (START 0x23B6, not typed), the
   text word-wrapped into (23, 11)–(38, 21) in colour 10 and typed (START 0x77F8 while DS:4A00 = 1, combat-menu.md
@@ -90,15 +96,15 @@ No draws.
   (always 1) ends the turn. 0x2BDF0 is the shared status-change routine (also behind other status texts, PLAN (1)).
 - Client: `CombatChooser.AiSays` → `Say` (START 0x16EC with the pause) for all three, the surrender first scrolls
   (`StatusChangeScroll`). Core `MonsterAi.Surrender` checks in play before raising the message.
-- **D** (s30, DOSBox-X frame by frame, combat-menu.md "s30 DOSBox-X checks"): save A with $6DC6 = 0 (limit 100) and
+- **D** (DOSBox-X frame by frame, combat-menu.md "s30 DOSBox-X checks"): save A with $6DC6 = 0 (limit 100) and
   monster records at half HP in the copied `MON2CHA.DAX` (side HP % 50 from the placement): goblin guards (Int 10,
-  movement 6) and aides (Int 14, movement 12; they surrendered, so their movement after the fight start's recalculation was below
-  the party's fastest `[?]` not read from a state) surrendered
-  at their first turn, each with the message typed from row 10 and the pause, then the continue-battle question
-  (opens on No; No ends the fight); two spectres (movement 30) showed the panic message, stepped away (Bakshi's attack
-  of opportunity on the way) and ended with the guard message (0xBB0F → START 0x3226). Client frames equal: 99 of 100
-  and 129 of 130 after the fixes there (the misses: the Client's help lines). A charmed monster is steady: the charm handler's 100 in DS:6825 is what the
-  check reads (Core had kept a second cell; fixed s30).
+  movement 6) and aides (Int 14, movement 12; they surrendered, so their movement after the fight start's
+  recalculation was below the party's fastest `[?]` not read from a state) surrendered at their first turn, each with
+  the message typed from row 10 and the pause, then the continue-battle question (opens on No; No ends the fight); two
+  spectres (movement 30) showed the panic message, stepped away (Bakshi's attack of opportunity on the way) and ended
+  with the guard message (0xBB0F → START 0x3226). Client frames equal: 99 of 100 and 129 of 130 (the misses: the
+  Client's help lines). A charmed monster is steady: the charm handler's 100 in DS:6825 is what the check reads (Core
+  reads the same cell).
 - Not checked: the forced-flee message (turn undead's +0x10).
 
 ## Targets — P
@@ -114,15 +120,16 @@ trigger 0 on the attacker with +0x0A temporarily the target. Yes when DS:681E = 
 
 **Target search** (0x15FDF, args range, relaxed, forceNew): the remembered +0x0A is cleared when forceNew, or when it
 is set and not (on the other side by 0x10E, in play, may target). Without one, up to two passes; the second (when
-not forceNew: the routine tests the same parameter as the clearing, s64 run under emulation; it had read "not
-relaxed") sets arena byte +6 so lines ignore obstacles. Each pass lists the enemies in range and makes up to 20
-tries of **1d(count)**: a struck-out entry wastes the try; an entry is taken when (relaxed and arena +6) or it may be
+not forceNew: the routine tests the same parameter as the clearing; run under emulation, `AiTurnProgramTests`) sets
+arena byte +6 so lines ignore obstacles. Each pass lists the enemies in range and makes up to 20 tries of
+**1d(count)**: a struck-out entry wastes the try; an entry is taken when (relaxed and arena +6) or it may be
 targeted, else it is struck out and the pass ends when none is left. Arena +6 = 0 at the end. With no effects every
 first try succeeds: one draw.
 
 ## Move and attack (0xB6FC) — P
 
-DS:443C = 8, 443D = 0, 443E = 0; trigger 0x0E; initiative 0 → nothing. Loop while not done:
+DS:443C = 8, 443D = 0, 443E = 0 (443E is read nowhere in START or GAME.OVR); trigger 0x0E; initiative 0 → nothing.
+Loop while not done:
 
 1. A fleeing creature steps (0xB3B2) while +6 > 0 and 0 < initiative < 20. Initiative 0 or 20 ends the loop.
 2. After 20 passes: done, and finish (the rest of the pass still runs).
@@ -137,9 +144,9 @@ DS:443C = 8, 443D = 0, 443E = 0; trigger 0x0E; initiative 0 → nothing. Loop wh
    distance (START 0x30FB) is 1 or it may be targeted.
 6. In reach: ScrollView(its square, 2, toward the target) (0xBA22, drawing only: +9 is set later by MakeAttack's
    0x31232 at 0x14113, after the panel; combat-menu.md "MakeAttack's drawing order"; this scroll is the AI step's own:
-   MakeAttack has none, so a move's free attack 0x130AD leaves the view where it is, DOSBox-X s69; Client
-   `Fight.AiAttackAimed`), sweep (0x1367D; made → actions end, done), else note the attack (0x13FF1)
-   and MakeAttack (0x1407F) with the ammunition (START 0x3A2B; none for a throwable weapon at distance 1). Actions
+   MakeAttack has none, so a move's free attack 0x130AD leaves the view where it is, checked in DOSBox-X; Client
+   `Fight.AiAttackAimed`), sweep (0x1367D; made → actions end, done), else note the attack (0x13FF1) and MakeAttack
+   (0x1407F) with the ammunition (START 0x3A2B; none for a throwable weapon at distance 1). Actions
    done → the loop ends; a target out of play → this pass is done (the outer loop searches again).
 
 Returns true when the loop ended through initiative/actions (the turn is over), false when it stopped with the
@@ -148,14 +155,20 @@ creature still able to act (the caller searches a new target).
 ## One step (0xB3B2) — P
 
 Status line "move left" = +6 shr 1, written first (START 0x76B6, row 24, colour 10), so it shows whether or not a step
-follows (DOSBox-X s69: a panicked thri-kreen that took no step attacked under it; Client `Fight.AiMoveStarting`). Key check. +6 shr 1 ≤ 0 or initiative ≤ 0 → finish. Not fleeing and class
-(0x2F) 5 (magic-user) → finish: magic-users never close in.
+follows (checked in DOSBox-X: a panicked thri-kreen that took no step attacked under it; Client
+`Fight.AiMoveStarting`). Key check. +6 shr 1 ≤ 0 or initiative ≤ 0 → finish. Not fleeing and class (0x2F) 5
+(magic-user) → finish: magic-users never close in. Nothing waits between the status line and a finish's guard word
+(the key check 0xBB81 polls without waiting; 0xBB0F → START 0x3226 → START 0x31D7, combat-record bytes only,
+→ START 0x2233: row 24 cleared, the word, PauseOnly), so the one frame DOSBox-X shows the move line before a Quick
+magic-user's Guarding is drawing time (machine time); the Client shows the guard word at once.
 
 Base direction: towards the target (0x14E38 on +0x0A; the far pointer is passed by value and only compared in the
 slot search 0x31399, so with no target, 0000:0000, nothing is read through it: the direction is toward the first slot
-1..DS:5F2A holding nil, else slot 0's entry DS:5F27 / 5F28; s68 under emulation, `por_niltarget_oracle.py`. Not
-reached in play: 0xB6FC calls 0xB3B2 only in its flee loop or after a target search 0x15FDF that found one); when
-fleeing **+0x15 = 1d2** and d = f − ((f + 2) mod 4) shr 1 from the area facing f = DS:6AAF (0, 2, 4, 6), byte; on
+1..DS:5F2A holding nil, else slot 0's entry DS:5F27 / 5F28; run under emulation, `por_niltarget_oracle.py`. Not
+reached in play: 0xB6FC calls 0xB3B2 only in its flee loop or after a target search 0x15FDF that found one, which
+sets +0x0A; the key check 0xBB81 does not touch it; a target cell off the arena would never end the direction loop,
+since the cone test 0x300CD refuses every direction there, but such a cell does not occur `[?]`); when fleeing
+**+0x15 = 1d2** and d = f − ((f + 2) mod 4) shr 1 from the area facing f = DS:6AAF (0, 2, 4, 6), byte; on
 the party side + 4; mod 8. (Facing 0 → 7, 2 → 2, 4 → 3, 6 → 6 for monsters.)
 
 Attempts 1–5 (**can step**, 0xB235): direction = (base + table[5 × row + attempt]) mod 8; the square ahead 0x313F3
@@ -163,8 +176,8 @@ Attempts 1–5 (**can step**, 0xB235): direction = (base + table[5 × row + atte
 no (edge noted); a creature → no; cost (DS:2744 + 4 × ground, byte 0) ≥ +6 → no; need = cost × 2, × 3 for odd
 (diagonal) directions; ground 0x1E without effect 0x20, 0x1E, 0x6F or 0x7D needs +6 + 1. Yes when +6 ≥ need. A
 fleeing creature that meets the edge tries to flee (0x13465) at the same attempt; the step loop then stops whether it
-got away or not (0x13465 returns START 0x31D7's result, always 1, not its "away" flag; s52): +6 = 0, +0x14 = 0,
-actions end.
+got away or not (0x13465 returns START 0x31D7's result, always 1, not its "away" flag, and the AI loop 0xB4EB ends on
+it): +6 = 0, +0x14 = 0, actions end.
 
 Then new direction = (base + table[5 × row + attempt]) mod 8. When all five failed or the new direction is the
 reverse of the last step (DS:443C): DS:443D + 1, +0x15 = row mod 6 + 1; from the second time the target is cleared
@@ -178,8 +191,12 @@ out of play → actions end; else the move (0x12F0D), out of play → actions en
 **Should cast** (0xAEAB, spell, minimum priority): priority (spell byte 13) below the minimum → no. Spell ≠ 3 with
 byte 14 = 0 → yes. Spell 3 with a cure target (0x143F3) → yes. Else the enemies within the spell's range (0x27741,
 computed with DS:6DBF = 0, so an item's range here is the creature's own; START 0x2FD3): none → no; area (byte 15) 0 →
-yes; else for each of them (DS:6DE4) 0xAE15: the target list 0x3045B around its slot square with radius byte 15 and
-size 1; a creature in it whose 0x10E is not the side the current creature fights (START 0x2F57) → no. Otherwise yes.
+yes; else for each of them (DS:6DE4) 0xAE15: the target list 0x3045B (START 0x03DB:0x0909) around its slot square
+with radius byte 15 and size 1; a creature in it whose 0x10E is not the side the current creature fights
+(START 0x2F57) → no. Otherwise yes. So an area spell is chosen only when every enemy in range stands where its radius
+holds no creature of the caster's own side, the caster included. MON2 94 (the level-3 magic-user) memorises Magic Missile (15: priority 6, radius 0),
+Sleep (21) and Stinking Cloud (34: both priority 7, radius 1, area mode 9; Sleep's range 3 + 4 per level, the
+cloud's 3): with the casters standing beside the party both area spells are refused at 7 and Magic Missile wins at 6.
 No draws. Spell 3 with no cure target goes on to the enemy test, so a cleric next to an enemy may still choose it; the
 aim then fails and the spell is lost (below).
 
@@ -190,10 +207,12 @@ aim then fails and the spell is lost (below).
 **Spell** (0xB105): the memorised spells (record 0x17–0x2B, non-zero, in order) when cast is allowed (+1). **1d7**
 always (n). With spells, NPC (0x84 > 0x7F) or quick magic on, and enemies left: passes 1..n with priority 7, 6, …,
 each of up to three tries of **1d(count)**, until one should be cast. Cast with 0x14C0F(spell, ai = 1). So Quick
-party members cast only with quick magic on. No class test (read s71): any creature with memorised spells and +1 set
-casts; the only class test on the way is the step's (0xB3B2: a magic-user that is not fleeing does not advance). **D**
-(s71): MON2 94 changed to class 2, movement 2 and Stinking Cloud alone walked one square a round and cast it from
-range 3 on its third turn; DOSBox-X and the Client equal frame for frame (s71-lane-D.md).
+party members cast only with quick magic on. No class test: any creature with memorised spells and +1 set casts; the
+only class test on the way is the step's (0xB3B2: a magic-user that is not fleeing does not advance). **D**: MON2 94
+changed to class 2, movement 2 and Stinking Cloud alone walked one square a round and cast it from
+range 3 on its third turn; DOSBox-X and the Client equal frame for frame. **D**: the unpatched MON2 94 (class 5, never
+stepping) with Sleep alone, from an open placement, cast it on its first turn (0x148BE mode 9 → 0x14611; the members
+falling asleep in the same order, equal).
 
 **Turn undead** (0xADC3): +0x11 = 0, cleric level 0x96 > 0 (signed) and an undead target (0x13B4C) → 0x13965.
 
@@ -203,6 +222,10 @@ The AI's cast is 0x14C0F(spell, ai = 1): a casting time ≠ 0 only begins the ca
 casts it with 0x27C38(spell, ai = 1, 1) and ends the actions. 0x27C38 hands the AI flag to the target pick 0x148BE
 (DS:6B84), which calls the aim 0x14611 with it. Code: `FightSpells.Ai.cs` (`PickAuto`, `AimAuto`, `CureTarget`,
 `CastAuto`, `ContinueCastingAuto`); the aimed square is the same DS:6DB9/6DBA cell the cast's facing reads.
+**D** (equal dice, three magic-users of MON2 id 94): their wand first (the item path 0xAFA4 → 0x22AC4), then Magic
+Missile from memory (0xB105 → 0x14C0F: the casts-a-spell message, the spell label on row 23), each image a missile
+takes off a Mirror Image (handler 28) typed alike: 2008 of 2011 Client frames equal DOSBox-X's (the misses the
+turn-start intermediate, "The messages on screen").
 
 **Target pick** (0x148BE, spell, ai, var picked), the AI side: picked = 1, list DS:6C94 = 0, DS:6820 = 0, DS:6DB9/6DBA =
 the caster's square. Mode = area byte 6 AND 0x0F:
@@ -243,14 +266,14 @@ Used by the AI (0xAFA4) and the Items screen's Use (`combat-menu.md` "View / Use
 
 1. DS:6DBF = 0. A scroll (0x2A255): DS:6B80 = the item, the spell is chosen from it (spell list 0x239D6, mode 2).
    The list returns DS:476A[row], which the row routine 0x272A5 stores as the byte AND 0x7F (0x2744F; 0x270A2 reads
-   it at 0x27265): **bit 7 of a scroll pick is not kept** (settled s49, oracle `por_spellcast_oracle.py`), so 0x27C38 and
-   0x2A2A2 get the plain spell number.
+   it at 0x27265): **bit 7 of a scroll pick is not kept** (run under emulation, `por_spellcast_oracle.py`), so 0x27C38
+   and 0x2A2A2 get the plain spell number.
    Else an item with power 0x3D > 0 and kind 0x3E < 0x80: DS:6DBF = 1, spell = 0x3D. No spell → done = 0, return.
 2. A player in a fight (0x10F = 0): START 0x3728 (screen). Non-scrolls: spell above 0x38 → − 0x17 (item powers
-   57–67). A message naming the user and the item (drawing; read whole s69, 0x22B58–0x22BF2): in a fight START 0x16EC
+   57–67). A message naming the user and the item (drawing; read whole, 0x22B58–0x22BF2): in a fight START 0x16EC
    (user, the uses-an-item words, row 10, pause flag 0), then row 23 the item label (0x76B6) and the item's name at
    column 5 (0x0FE2), then PauseOnly and START 0x2383; the label stays through the cast until its end clears row 23
-   (DOSBox-X s69, an AI wand). Outside a fight the name goes to (1, 22).
+   (checked in DOSBox-X, an AI wand). Outside a fight the name goes to (1, 22).
 3. **DS:6DBF = 1** (scrolls too: casting level 6, range per level × 6 + fixed, no memorised copy removed), then the
    cast 0x27C38(spell, ai = the current creature's 0x10F, 0, var done) at once, whatever the casting time; done =
    picked. DS:6DBF = 0.
@@ -274,16 +297,16 @@ without bit 3 as melee (start worth = natural dice 0xA3 × sides 0xA5, + 2 × bo
 ammunition (as START 0x3A2B) and it is throwable or no enemy is adjacent; else the melee one (possibly none). A
 weapon that is neither the choice nor cursed is unreadied, 0x100 rebuilt (START 0x1758), a non-cursed off-hand
 item's hands taken off again, and the choice readied. Rebuild, attacks left (0x1351E). Then 0x100 > 2: unready the
-off-hand item, or the chosen weapon when that item is cursed or missing (with no weapon chosen, e.g. a cursed
-two-hander and a cursed shield, the program calls 0x2250A with a nil pointer and reads 0000:0000: an original bug,
-**fixed, not an option** (user, s53), the call is skipped); 0x100 < 2 and the off-hand item is not the
-best shield and not cursed: it is unreadied and the best shield readied. Rebuild; redraw when anything changed.
+off-hand item, or the chosen weapon when that item is cursed or missing (0xC41A–0xC452; with no weapon chosen, e.g. a
+cursed two-hander and a cursed shield, the program calls 0x2250A with a nil pointer and reads 0000:0000: an original
+bug, **fixed, not an option** (user, s53), the call is skipped); 0x100 < 2 and the off-hand item is not the best
+shield and not cursed: it is unreadied and the best shield readied. Rebuild; redraw when anything changed.
 
-**Ready / unready** (0x2250A, for DS:5D92; read whole s51, `ItemCommands.Ready`): readied and cursed → message only;
-readied → unreadied (items with 0x3E > 0x7F run their handler, 0x2AEEA, "removed"). Unreadied → readied only when 0x100
-+ hands ≤ 2, its slot (0–8; a ring → the second ring slot; arrows 0x49 / bolts 0x1C → slots 11/12) is free and the
-class mask fits; otherwise a message (camp.md "The Items page's Ready, Drop, Halve and Join"), the hands-full one not
-for a creature with 0x10F ≠ 0 in a fight. **The AI's own calls** (0xBF8A, read s60) show the refusals as the Items
+**Ready / unready** (0x2250A, for DS:5D92; read whole, `ItemCommands.Ready`): readied and cursed → message only;
+readied → unreadied (items with 0x3E > 0x7F run their handler, 0x2AEEA, "removed"). Unreadied → readied only when
+0x100 + hands ≤ 2, its slot (0–8; a ring → the second ring slot; arrows 0x49 / bolts 0x1C → slots 11/12) is free and
+the class mask fits; otherwise a message (camp.md "The Items page's Ready, Drop, Halve and Join"), the hands-full one not
+for a creature with 0x10F ≠ 0 in a fight. **The AI's own calls** (0xBF8A) show the refusals as the Items
 page does (START 0x1693, row 24, the pause): Core's `MonsterAi.Toggle` raises `ReadyNotice`, the Client shows it as
 the item screens' notice. Which can come: "already using" + the weapon in slot 0 when a cursed weapon that is not the
 choice keeps the slot (the readying branch is skipped), 0x100 > 2 and the off-hand item is cursed or missing (0xC449
@@ -291,8 +314,10 @@ readies the choice: hands and slot fail, the slot test is the later one); never 
 an AI turn).
 "It's Cursed" cannot come (a cursed item's worth is 0, which never beats a start worth, so the choice is never cursed,
 and the other calls skip cursed items), nor "Wrong Class" (the pick takes only items whose class mask fits, the same
-test as 0x2250A's). Core test `MonsterAiTests.Readying_says_already_using_when_a_cursed_weapon_keeps_the_slot`. Not
-set up in DOSBox-X (a Quick party member with a cursed two-hander, a cursed shield and a better weapon in the pack).
+test as 0x2250A's). Core test `MonsterAiTests.Readying_says_already_using_when_a_cursed_weapon_keeps_the_slot`.
+Checked in DOSBox-X against the Client (save A + 4 orcs, Bakshi's two-handed sword made cursed, a cursed shield
+readied and a dagger in his pack, 0x100 = 3, All-Quick): the already-using line on row 24 in green on every AI turn
+of his, the same text in the same place.
 
 ## Random draws, in order
 
@@ -303,7 +328,7 @@ undead and casts add their own.
 
 ## DOSBox — D
 
-`fight_quick` (all-Quick goblin fight, s12): from `r0_menu6` (Brother Sean's menu; Q) to `auto_01`, 8 draws, taken
+`fight_quick` (all-Quick goblin fight): from `r0_menu6` (Brother Sean's menu; Q) to `auto_01`, 8 draws, taken
 inside his attack. `MonsterAiCaptureTests` replays the turn from the captured records, items and squares with the
 program's step table: 1d8 = 3, 1d4 = 4 → row 4 (captured +0x15 = 4); 1d7, 1d7; the target search among the 7
 goblins on the map (the real target list 0x3045B: line distance, then direction) takes goblin guard 7 at 26,12; no
@@ -333,6 +358,6 @@ done, combat record, item list after); 160 Halve / Join cases. All match.
 ## Open `[?]`
 
 - Other writers of combat record +0x10 (effects?); the meaning of $49E5.
-- 0x14E38 with a nil target.
-- No DOSBox capture of an AI cast or item use yet (no casts in `fight_quick`: no NPCs, quick magic off); the rules
-  below "Casts by the AI" and "Item use" are checked under emulation only.
+- No DOSBox state capture of an AI item use: its rules ("Item use") are run under emulation, and its screens were
+  checked in DOSBox-X frame by frame (a wand, "Casts by the AI"). AI casts were checked in DOSBox-X: Sleep and Stinking
+  Cloud ("Spell" above).

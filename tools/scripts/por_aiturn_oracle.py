@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The AI's turn and its units run by the program itself (v1.3, por_emu.py / unicorn), for GoldBox.Core's
-AiTurnProgramTests (docs/re/combat-ai.md; s64 lane R).
+AiTurnProgramTests (docs/re/combat-ai.md).
 
 Usage: python3 -I por_aiturn_oracle.py GAMEDIR OUT.json        (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

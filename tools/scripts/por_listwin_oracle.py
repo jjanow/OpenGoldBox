@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The list routine GAME.OVR 0x2D669 run whole (with the menu routine 0x2CC8C under it) from the program itself: generated
 lists and key scripts, for GoldBox.Client's ListWindowProgramTests (combat-menu.md "Spell lists' Next / Prev",
-s60-lane-T.md).
+shop-format.md "The list window").
 
 Usage: python3 -I por_listwin_oracle.py GAMEDIR OUT.json      (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

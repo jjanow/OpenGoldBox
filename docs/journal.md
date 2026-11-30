@@ -3,7 +3,7 @@
 The Gold Box games send the player to a printed Adventurer's Journal: a text says to read an entry, and the entry's
 text is on paper. The game files hold no journal text, only the numbers the area texts print. The option JOURNAL
 keeps a list of those numbers, with where and when the party saw them, so the player can look them up in their own
-printed journal (decided s75: numbers only, no page table).
+printed journal (user decision: numbers only, no page table).
 
 No original game keeps such a list; it is ours. Gold Box Companion shows journal entries over the game window (by
 number, from the manual PDFs), which is a different thing. Option off (the default) = the original: nothing is
@@ -22,12 +22,12 @@ reads every script text as it is printed (`ClientPlayer.Print` and `PrintReturn`
 - **Tavern tales:** `TAVERN TALE n`. Block 0 prints the words, then the tale's number from a variable.
 - **Proclamations:** `PROCLAMATION` or `PROCLAMATIONS` followed by Roman numerals, one or a list. Block 0 prints the
   word (0x138F) and then a numeral from a string variable with no space between them, so the detector allows none.
-  Seen in DOSBox-X (s80): the program draws them joined (`PROCLAMATIONCI.` when the word starts the line); in the real
+  Seen in DOSBox-X: the program draws them joined (`PROCLAMATIONCI.` when the word starts the line); in the real
   scene the word ends the line and the numeral wraps to the next one. The Client draws both cases pixel for pixel as
   DOSBox-X (the text window) and records them (below, "Checked").
 - Matching ignores case. The Amiga's `ecl.dax` holds every one of these texts as the same packed bytes as v1.3 (63
-  texts, same block ids; s80), so whatever case its decoder gives, the same items are recorded. (Its decoder was not
-  read here; a script text printed in FS-UAE came out upper case, `por-art-formats.md`, the typed answer, s47.)
+  texts, same block ids), so whatever case its decoder gives, the same items are recorded. (Its decoder was not
+  read; a script text printed in FS-UAE came out upper case, `por-art-formats.md`, the typed answer.)
 
 Kinds and numbers seen in PoR v1.3 (`JournalTests.The_por_scripts_name_these_entries`, a walk of every block's PRINT
 texts in block order, following a GOSUB into a run of texts):
@@ -42,8 +42,8 @@ texts in block order, following a GOSUB into a run of texts):
 - The printed journal (the 1988 Adventurer's Journal, `docs/manuals/por/`) numbers its entries 1–58. 22 of them (1,
   2, 4, 5, 6, 9, 12, 13, 15, 17, 18, 22, 24, 32, 34, 36, 39, 44, 45, 52, 54, 58) are named by no v1.3 text: no
   literal, no caller of block 13's shared text, and no other text of the scripts ends in ENTRY with a number printed
-  after it (s80, every block's PRINT texts). **Decision (s80):** the journal lists only what the texts print, so those
-  entries are never recorded; nothing is added for them and no entry's text is supplied (numbers only, s75).
+  after it (every block's PRINT texts). **Decision:** the journal lists only what the texts print, so those
+  entries are never recorded; nothing is added for them and no entry's text is supplied (numbers only).
 
 Not covered: PoD and DQK's JOURNAL opcode 0x1F, which prints a numbered line of the program's own
 (survey-pod.md, survey-dqk.md). When those games are added, that opcode's handler records the entry directly.
@@ -72,7 +72,7 @@ The engine save's `qol.journal` section (docs/module-format.md §15, `QolSaveSec
 
 `kind` is `entry`, `tale` or `proclamation` (missing reads as `entry`); `n` is the number (a proclamation's value,
 shown in Roman numerals); `map` is null where the area has none. The section is written only when the list is not
-empty, so a game with the option never on saves exactly as before. Turning the option off keeps the list (it is still
+empty, so a game with the option never on saves exactly as without it. Turning the option off keeps the list (it is still
 saved). A Load takes the save's list (empty for a save without the section); a new game and an area jump start empty
 (`QolSaveSections.Reset`, added for this: every section gets null). Exporting to the DOS game's own files drops it.
 
@@ -90,7 +90,7 @@ Controls or a right click go back.
 
 ## Checked
 
-- Client on Xvfb (s80, DOS art): a live entry: `--area 2 --at 1,8,E` (block 2, event 23) and Look printed the area's
+- Client on Xvfb (DOS art): a live entry: `--area 2 --at 1,8,E` (block 2, event 23) and Look printed the area's
   ENTRY 11 text; F2 showed `11`, area 2, 1,8 E, day 1 00:10. Closed by pad B, opened by the right stick down, closed
   by a right click, opened by the controls screen's OPEN JOURNAL row (mouse).
 - Block 0's proclamation print sequence (its PRINTCLR, a SAVE of the numeral into the string variable, PRINT

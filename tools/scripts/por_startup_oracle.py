@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The game start-up (GAME.OVR 0xE600) run by the program itself (por_emu.py, unicorn), for GoldBox.Core's
-StartupProgramTests (docs/re/start-menu.md, s52-lane-D.md 0xE600).
+StartupProgramTests (docs/re/start-menu.md §1, start-up 0xE600).
 
 Usage: python3 -I por_startup_oracle.py GAMEDIR OUT.json        (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

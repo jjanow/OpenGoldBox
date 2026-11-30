@@ -1,22 +1,23 @@
 # Hillsfar → Curse of the Azure Bonds: the program's import (DOS v1.3)
 
-Status: **read from the program and matched byte for byte in DOSBox-X** (s80, 2026-11-29). Twenty-five characters over the
-three paths (six DOSBox-X runs) (merged into a Curse `.GUY`, merged into a PoR `.CHA`, new) were added to a party by CotAB v1.3 and saved;
-`gbchar_cotab.py verify-hil` and `CotabHillsfarImport` reproduce every saved byte except the stale far pointers and,
-for a new character, its random byte; items and effects equal record for record (fixtures and the runs:
-`tests/fixtures-private/hillsfar/README.md`). The `.HIL` files came from Hillsfar v1.2 itself (Forgotten Realms
-Archives CD). Addresses as in `cotab-por-import.md` (`tpov_NNNN:off` GAME.OVR units of the `cotab13` project, `DS:off`
-CotAB's data segment). Prior art read only: talonius `curse-of-the-azure-bonds` `saveload.pas` (`MergeHillsfarRecord`,
-LoadChar mode 2); every rule below was checked in the program.
+Status: **read from the program and matched byte for byte in DOSBox-X**. Twenty-five characters over the three paths
+(six DOSBox-X runs) (merged into a Curse `.GUY`, merged into a PoR `.CHA`, new) were added to a party by CotAB v1.3 and
+saved; `gbchar_cotab.py verify-hil` and `CotabHillsfarImport` reproduce every saved byte except the stale far pointers
+and, for a new character, its random byte; items and effects equal record for record (fixtures and the runs:
+`tests/fixtures-private/hillsfar/README.md`). The `.HIL` files came from Hillsfar v1.2 itself (Forgotten Realms Archives
+CD). Addresses as in `cotab-por-import.md` (`tpov_NNNN:off` GAME.OVR units of the `cotab13` project, `DS:off` CotAB's
+data segment). Prior art read only: talonius `curse-of-the-azure-bonds` `saveload.pas` (`MergeHillsfarRecord`, LoadChar
+mode 2); every rule below was checked in the program.
 
 ## The `.HIL` file (Hillsfar's character, 188 bytes)
 
-Hillsfar writes its character as `NAME.HIL` in its own folder (its camp menu's save entry); NAME is the name with
-spaces dropped, its first 8 characters, upper case (seen: THRENDER GRONE → `THRENDER`, BROTHER SEAN → `BROTHERS`;
-other punctuation not tried), which is Curse's own cleaned name (`root:61ea`) for those names. Its four pre-rolled characters ship as `CLERIC.PRE`, `FIGHTER.PRE`, `MAGICUSE.PRE`, `THIEF.PRE`
-in the same format (a pre-rolled thief saved unchanged equals `THIEF.PRE`). Hillsfar also writes one through its camp
-menu's transfer entry from a PoR `.CHA` or a Curse `.GUY` in its folder (both seen in DOSBox-X: the Curse character's **permanent**
-Strength was taken, i.e. the PoR import's Strength slip travels on). Fields Curse reads (names ours):
+Hillsfar writes its character as `NAME.HIL` in its own folder (its camp menu's save entry); NAME is the name with spaces
+dropped, its first 8 characters, upper case (seen: THRENDER GRONE → `THRENDER`, BROTHER SEAN → `BROTHERS`; other
+punctuation not tried), which is Curse's own cleaned name (`root:61ea`) for those names. Its four pre-rolled characters
+ship as `CLERIC.PRE`, `FIGHTER.PRE`, `MAGICUSE.PRE`, `THIEF.PRE` in the same format (a pre-rolled thief saved unchanged
+equals `THIEF.PRE`). Hillsfar also writes one through its camp menu's transfer entry from a PoR `.CHA` or a Curse `.GUY`
+in its folder (both seen in DOSBox-X: the Curse character's **permanent** Strength was taken, i.e. the PoR import's
+Strength slip travels on). Fields Curse reads (names ours):
 
 | Offset | Size | Field | Notes |
 |---|---|---|---|
@@ -55,13 +56,13 @@ modes. Picking an entry runs LoadChar (`tpov_00a1:22a0`) and the join checks of 
 ## LoadChar in mode 2
 
 The 422-byte record is zero-filled and the `.HIL` read. The program then looks for a character of the same name
-(`tpov_00a1:13ae`): every `*.guy` in the save folder, then every `*.cha`, has its first 16 bytes read as a Pascal
-string and compared with the Hillsfar name (exact, case-sensitive, 15 characters). On a match it opens **the file named
-like the `.HIL`** with that extension (the `.HIL`'s name with `.guy` or `.cha` for `.hil`), not the file that matched:
-if that file is missing, the open-with-retry routine `root:5eb7` keeps asking for the save disk (read from code, not run). Hillsfar's
-file name and Curse's and PoR's roster names are all cut from the character's name the same way (spaces out, 8
-characters), so they normally agree. The manager's folder import stops with a message in that case (the file named like
-the `.HIL` does not exist).
+(`tpov_00a1:13ae`): every `*.guy` in the save folder, then every `*.cha`, has its first 16 bytes read as a Pascal string
+and compared with the Hillsfar name (exact, case-sensitive, 15 characters). On a match it opens **the file named like
+the `.HIL`** with that extension (the `.HIL`'s name with `.guy` or `.cha` for `.hil`), not the file that matched: if
+that file is missing, the open-with-retry routine `root:5eb7` keeps asking for the save disk (read from code, not run).
+Hillsfar's file name and Curse's and PoR's roster names are all cut from the character's name the same way (spaces out,
+8 characters), so they normally agree. The manager's folder import stops with a message in that case (the file named
+like the `.HIL` does not exist).
 
 ### Path 1: merged into a Curse `.GUY`
 
@@ -145,7 +146,7 @@ As in every mode: items from `NAME.swg` and effects from `NAME.fx` named after t
 appended; then `tpov_00ed:0c20` and `tpov_00fe:03c6`. The item recalculation with the Hillsfar items (none readied):
 item count 0x14C, and the weight word 0x187 = Σ item weight (× count when the count byte is set) + the seven money
 words; the rest as with no items. A `.GUY`'s own `.SWG` may hold readied items: the recalculation is then the load
-recalculation with items (`cotab-por-import.md` "Recalculation with items", `CotabPorImport.RecalcLoad`, s80 lane K),
+recalculation with items (`cotab-por-import.md` "Recalculation with items", `CotabPorImport.RecalcLoad`),
 which the import calls as LoadChar does. DOSBox-X run5: MATHEW (2 readied of 4), SHARA (4 of 9), TRAVIS (3 of 3)
 merged and matched byte for byte. The silent training runs before the items are read, so it sees none.
 

@@ -77,7 +77,8 @@ VGA mode, and the importer needs only the VGA set.
     combat bodies 96-143, combat sprites 64-95, backgrounds 144-175 and the title the full 0-255. Colours 0-15 are
     the EGA set.
   - The wall (`8X8D`) blocks use this container, but our throwaway reader did not get their layout right `[?]`.
-    No colour counts are given here for walls.
+    No colour counts are given here for walls. For Pools of Darkness, `survey-pod.md` §4 has the `8X8D1` wall
+    tiles as 256 tiles of 8×8 in colours 32–143, each block 28 bytes longer than the header predicts `[?]`.
 - **TLB libraries** (Dark Queen, Unlimited Adventures; MicroMagic engine): a library header with 4-char tag, size,
   entry count, a has-ID-table flag and a content type, then sub-libraries. Each sub-library has its own 8-byte colour
   table header (cycling, first colour, count, cycle ranges) with **8-bit** RGB values, usually colours 32-255.
@@ -175,7 +176,7 @@ Dark Queen and Unlimited Adventures executables and installers (CGA, Hercules, P
 belong to the graphics library, and those modes are not offered. MCGA appears only on data cards. It presumably runs
 the VGA path, since the 320×200×256 mode is shared `[?]`.
 
-## Mac Dark Queen of Krynn (the open PLAN 4.3 check)
+## Mac Dark Queen of Krynn
 
 Checked against the installed Mac v1.0 folder (`reverse-engineering/mac/original-images/dqok/v1.0-preinstalled-PLAYED`;
 its art files are factory data). The retail disks hold the same art.

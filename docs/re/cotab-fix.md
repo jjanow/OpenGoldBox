@@ -1,9 +1,9 @@
 # The camp's FIX in Curse of the Azure Bonds (DOS v1.3), and rest re-memorising in the later programs
 
-Read from the program in s75 (2026-11-29, phase 6 lane A) with the Ghidra / retrore project `~/snap/ghidra/common/cotab13`
-(addresses `tpov_NNNN:off` are overlay units of GAME.OVR, `bin/cotabaddr` turns them into file offsets). Status marks:
-**P** read in the program, **D** checked in DOSBox-X, `[?]` not settled. Record offsets are Curse's (the 422-byte
-record, `cotab-character-format.md`), with PoR's in the port (`src/GoldBox.Core/Game/CampFix.cs`).
+Read from the program with the Ghidra / retrore project `~/snap/ghidra/common/cotab13` (addresses `tpov_NNNN:off` are
+overlay units of GAME.OVR, `bin/cotabaddr` turns them into file offsets). Status marks: **P** read in the program, **D**
+checked in DOSBox-X, `[?]` not settled. Record offsets are Curse's (the 422-byte record, `cotab-character-format.md`),
+with PoR's in the port (`src/GoldBox.Core/Game/CampFix.cs`).
 
 ## Where it is (P)
 
@@ -11,7 +11,7 @@ The camp unit is `tpov_009d`. Its camp menu `tpov_009d:242b` (PoR's 0x196A0) sho
 PoR line with Fix before Exit) after a prompt with no trailing space, so the items start at column 5 and the line is
 exactly 40 columns. The key F calls `tpov_009d:2338` with the camp's interrupted flag; an interrupted FIX ends the camp
 as an interrupted Rest does (the area then runs its vector 3). View, Magic, Rest and Alter set DS:72AE := 1 first; Save
-and F do not. DS:72AE (read s80) is Curse's **shared menu highlight**, PoR's DS:6B2B (`MenuHighlight`): the menu
+and F do not. DS:72AE is Curse's **shared menu highlight**, PoR's DS:6B2B (`MenuHighlight`): the menu
 routine `tpov_0104:03d8` opens on the entry it names (back to 1 past the last entry) and moves it with ',' / '.' and
 hotkeys; the item list routine `tpov_0104:0e9f` stores 1 and the yes/no routine `tpov_0104:11e4` stores 2, as PoR's
 0x2D669 / 0x2D9A0; start-up `tpov_0060:0054` sets 1. So in Curse the camp's View, Magic, Rest and Alter open their
@@ -58,9 +58,9 @@ old spells again) is modelled only as dice and game time:
 
 The dice routine `tpov_00e3_1381(sides, count)` sums count × (Random(sides) + 1), as PoR's 0x2BCCD.
 
-**DOSBox-X (s75, `cotab_dosbox_game.py` copy, EGA, 10000 cycles; the shipped save A, MATHEW's HP edited in
-`CHRDATA1.SAV`; Begin, the opening texts, Encamp at 7,13 at 00:00; SHARA the only cleric, 5 level 1 slots, no level
-4 or 5 slots, nothing memorised).** The camp line: the prompt, then the first item at column 5 and the last ending at column 39.
+**DOSBox-X (the shipped save A, MATHEW's HP edited in `CHRDATA1.SAV`; Encamp at 7,13 at 00:00; SHARA the only
+cleric, 5 level 1 slots, no level 4 or 5 slots, nothing memorised).** The camp line: the prompt, then the first item at
+column 5 and the last ending at column 39.
 - MATHEW at 1 of 49 (missing 48, above any capacity): F, and after a moment the clock reads 05:15 (240 + 5 × 15) and
   MATHEW 20 (5d8 = 19); the text box blank, no message, the menu with Fix lit.
 - MATHEW at 39 of 49 (missing 10): the clock reads 01:20 and MATHEW 49. 315 div 4 = 78 minutes, rested in 5-minute
@@ -99,26 +99,26 @@ and TotSF say a rest memorises again the spells cast. The programs:
   a cast spell: Curse does not re-memorise.
 - **SotSB v1.3** (project `~/snap/ghidra/common/sotsb13`): the same routine at `tpov_0151:149f` (75 bytes from 0x1E,
   the found byte := 0), called three times from the cast `tpov_0113:1403` as in Curse. SotSB does not either.
-- **Pools of Darkness v1.10** (new project `~/snap/ghidra/common/pod110`, README there): **it does.** Its copy of
-  the routine, `tpov_00ec:186d(spell, caster)`, walks the 141 memorised bytes 0x1E..0xAA and gives the first byte
-  equal to the spell bit 7 (pending) instead of 0. Its callers are the cast `tpov_00bb:121c` (three calls, as Curse's
-  `12e1`) and the fight's lost spell `tpov_007c:0542`. The camp keeps those pending bytes: the camp menu
-  `tpov_006b:2829` runs `tpov_006b:0221` on entry and exit, which clears only the scroll flags of the party
-  (`:01a9`; PoR's 0x17A45 clears the pending memorised bytes as well). The preparation time `tpov_006b:0000` is PoR's
-  0x17831 (4 or 6 base hours, 15 minutes a level) and counts a pending byte only when record byte 0x1EE is non-zero.
-  **0x1EE is PoD's "in play" byte, PoR's 0x10D** (s80): GBC's PoD record list names it "enabled"; PoD's FIX sets it to 1
-  together with status 0x1ED := 0 and HP 0x1FC := 1 whenever it brings a member back (Stone to Flesh, Neutralize
-  Poison on a poison death, Raise Dead), as PoR's temple Stone to Flesh sets status 0, in play 1, HP 1; the rest's
-  memorise step `tpov_00b2:07c4` also skips a member with 0x1EE = 0, and `tpov_006b:03be` refuses a current character
-  with 0x1EE = 0 (its not-able message). PoR's 0x17831 and 0x246F1 have no in-play test. Memorize's keep question, answered No, still drops
-  every pending byte (`:0165`, called at `:0ab0`). So a cast spell comes back by the next rest that is long enough,
-  with the usual preparation time and memorise messages: no separate step.
-- The PoD camp menu (`tpov_006b:2829`, DS:32A5) has the same Fix entry as Curse; its routine is `tpov_006b:26f2`,
-  read s80 (next section).
+- **Pools of Darkness v1.10** (new project `~/snap/ghidra/common/pod110`, README there): **it does.** Its copy of the
+  routine, `tpov_00ec:186d(spell, caster)`, walks the 141 memorised bytes 0x1E..0xAA and gives the first byte equal to
+  the spell bit 7 (pending) instead of 0. Its callers are the cast `tpov_00bb:121c` (three calls, as Curse's `12e1`) and
+  the fight's lost spell `tpov_007c:0542`. The camp keeps those pending bytes: the camp menu `tpov_006b:2829` runs
+  `tpov_006b:0221` on entry and exit, which clears only the scroll flags of the party (`:01a9`; PoR's 0x17A45 clears the
+  pending memorised bytes as well). The preparation time `tpov_006b:0000` is PoR's 0x17831 (4 or 6 base hours, 15
+  minutes a level) and counts a pending byte only when record byte 0x1EE is non-zero. **0x1EE is PoD's "in play" byte,
+  PoR's 0x10D**: GBC's PoD record list names it "enabled"; PoD's FIX sets it to 1 together with status 0x1ED := 0 and HP
+  0x1FC := 1 whenever it brings a member back (Stone to Flesh, Neutralize Poison on a poison death, Raise Dead), as
+  PoR's temple Stone to Flesh sets status 0, in play 1, HP 1; the rest's memorise step `tpov_00b2:07c4` also skips a
+  member with 0x1EE = 0, and `tpov_006b:03be` refuses a current character with 0x1EE = 0 (its not-able message). PoR's
+  0x17831 and 0x246F1 have no in-play test. Memorize's keep question, answered No, still drops every pending byte
+  (`:0165`, called at `:0ab0`). So a cast spell comes back by the next rest that is long enough, with the usual
+  preparation time and memorise messages: no separate step.
+- The PoD camp menu (`tpov_006b:2829`, DS:32A5) has the same Fix entry as Curse; its routine is `tpov_006b:26f2`
+  (next section).
 
 ## PoD's FIX (`tpov_006b:26f2`) — P
 
-Read whole from the disassembly in s80 (Ghidra's decompile of `:20c8` stops each branch at its first string copy,
+Read whole from the disassembly (Ghidra's decompile of `:20c8` stops each branch at its first string copy,
 which it takes for a routine that never returns, so the cure step was read instruction by instruction). Nested
 procedures share 26f2's frame; words below are [bp−n] of 26f2. Record offsets PoD's (GBC's PoD record list, matched
 by every use here): Wisdom 0x15, Constitution 0x19, race 0xAD, max HP 0xB2, known spells 0xB2 + spell id (1 = known),
@@ -142,31 +142,32 @@ mentally enfeebled.
 4. **Rest time** (`:1b93`), per okay member with Wisdom above 3: dice counts [bp−4] += level 1 + druid level 2 slots,
    [bp−6] += level 4, [bp−8] += level 5, [bp−0xA] += level 6; minutes 15 per level 1 slot, 30 per druid level 2, 60 per
    level 4, 75 per level 5, 90 per level 6, no base hours. The longest member's minutes are the time (the per-level
-   minutes stay from the member before when one does not qualify; with the maximum that changes nothing). When the
-   party misses fewer HP than the capacity, the time is divided by (capacity div missing), 16-bit (never 0 there).
-   Hours, ten minutes and minutes into DS:AE6B / AE69 / AE67.
+   minutes stay from the member before when one does not qualify; with the maximum that changes nothing). When the party
+   misses fewer HP than the capacity, the time is divided by (capacity div missing), 16-bit (never 0 there). Hours, ten
+   minutes and minutes into DS:AE6B / AE69 / AE67.
 5. **The rest** `tpov_00b2:0b81(0)` with DS:AE64 = 1: the camp's rest loop with its display flag 0, as Curse's FIX
    (no rest-time menu, no stop question, the rest time not shown), and with AE64 set the memorise and scribe steps
    (`:07c4`, `:08a2`, the only readers of AE64) do nothing and return 0: **no pending spell is finished during a FIX**
    (Curse's FIX finished them). Interrupted: FIX ends at once (the caller's flag set), the rest time not put back.
 6. **Dice** (`:1a4e`), added to the same word [bp−2]: 1d8 per [bp−4], 2d8+1 per [bp−6], 3d8+3 per [bp−8], 4d8+3 per
    [bp−0xA]. Nothing clears [bp−2] after step 2, so the pool is the capacity **plus** the dice.
-7. **Cures** (`:20c8`), per member in party order: (a) while the member is drained (`:1807`: Σ highest − current level
-   > 0) and Restorations [bp−0x27] remain, spell 0x66 is cast on it through the spell dispatcher, one fewer (only the
-   second round has any); (b) Heals left and the member enfeebled (0x44): 0x44 removed, blindness 0x21 removed if
-   there, its healed message, one fewer, then `4d1e:186e(1)` and `(2)` on it; (c) Stone to Flesh left and status 7: status 0,
-   in play 1, HP 1, its flesh message, one fewer; (d) Neutralize Poison left and poisoned (0x37): HP 0 → 1,
-   0x37, 0x16, 0x0F removed (DS:A7DB = 1 meanwhile), in play 1, status 0, its poison-cured message, one fewer; (e) Resurrection
-   or Raise Dead left, status 6 (dead) and race byte ≠ 0: 0x37 removed, HP 1, status 0, in play 1; with a
-   Resurrection left: Raise Dead's count := 0, its resurrected message, one Resurrection fewer; else Constitution
-   − 1 (if above 0), then from Constitution 14 on: d = max HP − rolled HP 0x17C (0 if not above), divided by a level
-   sum when that is not 0 (fighter, paladin and ranger levels × (Con − 14), the other classes' levels × 1 below Con 16
-   and × 2 from 16), and max HP − d when Con is below 17 or a fighter, paladin or ranger level is set; "has been raised
-   from the dead", one fewer; (f) Remove Curse left and the member accursed (0x24): the remove-curse routine `tpov_00bb:3336`
-   with the member (it removes effect **0x2B** with its uncursed message, else uncurses the first cursed item, unreadying
-   it, with its item-uncursed message: never 0x24), its curse-lifted message, one fewer; (g) unless (b) ran, Cure Blindness left and the member blind: 0x21
-   removed from **the current character DS:9CEE**, the sight-restored message with **its** name, and **the count is not
-   lowered**. Each message: the name and text through `0825:0a6f`, then `4f78:1b08(1, 10)`.
+7. **Cures** (`:20c8`), per member in party order: (a) while the member is drained (`:1807`: Σ highest − current level >
+   0) and Restorations [bp−0x27] remain, spell 0x66 is cast on it through the spell dispatcher, one fewer (only the
+   second round has any); (b) Heals left and the member enfeebled (0x44): 0x44 removed, blindness 0x21 removed if there,
+   its healed message, one fewer, then `4d1e:186e(1)` and `(2)` on it; (c) Stone to Flesh left and status 7: status 0,
+   in play 1, HP 1, its flesh message, one fewer; (d) Neutralize Poison left and poisoned (0x37): HP 0 → 1, 0x37, 0x16,
+   0x0F removed (DS:A7DB = 1 meanwhile), in play 1, status 0, its poison-cured message, one fewer; (e) Resurrection or
+   Raise Dead left, status 6 (dead) and race byte ≠ 0: 0x37 removed, HP 1, status 0, in play 1; with a Resurrection
+   left: Raise Dead's count := 0, its resurrected message, one Resurrection fewer; else Constitution − 1 (if above 0),
+   then from Constitution 14 on: d = max HP − rolled HP 0x17C (0 if not above), divided by a level sum when that is not
+   0 (fighter, paladin and ranger levels × (Con − 14), the other classes' levels × 1 below Con 16 and × 2 from 16), and
+   max HP − d when Con is below 17 or a fighter, paladin or ranger level is set; "has been raised from the dead", one
+   fewer; (f) Remove Curse left and the member accursed (0x24): the remove-curse routine `tpov_00bb:3336` with the
+   member (it removes effect **0x2B** with its uncursed message, else uncurses the first cursed item, unreadying it,
+   with its item-uncursed message: never 0x24), its curse-lifted message, one fewer; (g) unless (b) ran, Cure Blindness
+   left and the member blind: 0x21 removed from **the current character DS:9CEE**, the sight-restored message with
+   **its** name, and **the count is not lowered**. Each message: the name and text through `0825:0a6f`, then
+   `4f78:1b08(1, 10)`.
 8. **HP** (`:1f85`), per member in party order: below its maximum, n = min(missing, pool); n > 0 and the heal
    `tpov_00e2:212c(0, n)` takes and n ≤ pool → pool − n (Curse's `:2280`).
 9. The party list (`4f78:07c0`, `:301c`), the rest time put back from step 3 (and copied again).
@@ -185,14 +186,14 @@ of step 7. Messages are PoD's own texts at `tpov_006b:203f`–`:20ba`.
 
 ### The port onto PoR (CAMP FIX = POOLS; `CampFix.RunPools`, `CampFix.Pools.cs`)
 
-PoR's party has cleric slots of levels 1–3 only (0xB2–0xB4) and magic-user slots of levels 1–3, no druid: every
-branch but Cure Light Wounds (level 1), Remove Curse and Cure Blindness (level 3) counts 0 and never runs, so it is not
-ported (a PoR spell of those ids does not exist for the party). The spell ids 3, 37, 43 and the effects 0x21, 0x24 are
-PoR's too; known spells 0x32 + id, Wisdom 0x12, status 0x10C. The gate is PoR's no-magic cell $49E5. The rest is
+PoR's party has cleric slots of levels 1–3 only (0xB2–0xB4) and magic-user slots of levels 1–3, no druid: every branch
+but Cure Light Wounds (level 1), Remove Curse and Cure Blindness (level 3) counts 0 and never runs, so it is not ported
+(a PoR spell of those ids does not exist for the party). The spell ids 3, 37, 43 and the effects 0x21, 0x24 are PoR's
+too; known spells 0x32 + id, Wisdom 0x12, status 0x10C. The gate is PoR's no-magic cell $49E5. The rest is
 `CampRest.Run(ui, quiet: true, prepare: false)` (PoR's loop, nothing finished). Remove Curse runs PoR's remove-curse
 routine 0x29558 (`TempleRules.RemoveCurse`: the curse effect goes, its own messages); Cure Blindness removes 0x21 from
-the member through the effect engine. The messages are PoR's spell texts for the same cures (the sight-restored message, the
-curse lifted), shown as PoR's member messages with the pause; PoD's own texts are not in PoR's files. Kept as the
+the member through the effect engine. The messages are PoR's spell texts for the same cures (the sight-restored message,
+the curse lifted), shown as PoR's member messages with the pause; PoD's own texts are not in PoR's files. Kept as the
 program has it: the low-Wisdom member's capacity counted, the second round's slots counted again with no known-spell
 test. **Fixed** (`original-bugs.md`): the pool starts at 0 before the dice (the program kept the capacity in it, step
 6), so a slot heals 1d8 as in Curse; Cure Blindness cures and names the member, not the current character, and counts
@@ -200,24 +201,25 @@ one spell per cure; Remove Curse removes the curse 0x24 it looked for (PoD's rou
 `CampFixTests.Pools_*`, `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run` (the run's party, below, on PoR's
 records through the Client's camp menu), the option row `CampCareTests.Camp_fix_row_steps_off_curse_pools`.
 
-### Checked in DOSBox-X (s80) — D
+### Checked in DOSBox-X — D
 
-PoD v1.10 (the WizardWorks floppies, unpacked into a scratch folder; the shipped party of `PODSAVE.EXE`, save slot A),
-VGA, 3000 cycles, sound off, on Xvfb. Three patches on the scratch `GAME.OVR` only, none in FIX: the journal word
-check accepts any word (tpov_0049:02e7 `je`→`jmp`, :0300 `jne`→`nop nop`); the camp menu keeps Rest and Fix where
-the zone's rest encounter is certain (tpov_006b:28f1 `jb`→`jmp`; New Phlan's quay, where the party loads, has zone
-bytes +0x2A = 1, +0x2B = 100 and the menu drops both); the rest loop never rolls an encounter (tpov_00b2:0cde
-`jbe`→`jmp`), so no FIX is interrupted. Records edited in `CHRDATA*.SAV` / `.EFX`; PoD recomputes slots and known
-spells from the levels on load, so the casters were set by level and Wisdom: DOMINIC cleric level 1 (Wisdom 18: 3
-level 1 slots), every other member Wisdom 3 (no dice, no time; GUY's 2 and ABAGAIL's 5 / 3 / 2 level 1 / 4 / 5 cleric
-slots still give capacity 195 through the known cures), BINKY 60 of 89 (29 missing), CLARISSA blind (0x21), PAINE
-cursed (0x24), BINKY current. Encamp at 11,2 at 00:04, F:
-- the sight-restored message naming BINKY, then the curse-lifted message naming PAINE (name in its colour, the text below, each with
-  the pause), then BINKY 89 of 89 (+29 from 3 dice of at most 8: the capacity was in the pool), the clock 00:14 (7
-  minutes = 45 ÷ (195 div 29), rested in 5-minute ticks), then the same two messages again and the clock 01:44 (the
-  second round: 45 × blind 1 + 45 × cursed 1). Saved afterwards: CLARISSA still carries 0x21, PAINE 0x24.
-- A first run with the party as shipped (two high-level clerics): BINKY 1 → 89, 00:04 → 04:04 = 150 (147 = 885 ÷
-  (608 div 88), in ticks) + 90, as the model above gives; no message seen at 10000 cycles.
+PoD v1.10 (the WizardWorks floppies; the shipped party of `PODSAVE.EXE`, save slot A). Three patches on the scratch
+`GAME.OVR` only, none in FIX: the journal word check accepts any word (tpov_0049:02e7 `je`→`jmp`, :0300 `jne`→`nop
+nop`); the camp menu keeps Rest and Fix where the zone's rest encounter is certain (tpov_006b:28f1 `jb`→`jmp`; New
+Phlan's quay, where the party loads, has zone bytes +0x2A = 1, +0x2B = 100 and the menu drops both); the rest loop never
+rolls an encounter (tpov_00b2:0cde `jbe`→`jmp`), so no FIX is interrupted. Records edited in `CHRDATA*.SAV` / `.EFX`;
+PoD recomputes slots and known spells from the levels on load, so the casters were set by level and Wisdom: DOMINIC
+cleric level 1 (Wisdom 18: 3 level 1 slots), every other member Wisdom 3 (no dice, no time; GUY's 2 and ABAGAIL's 5 / 3
+/ 2 level 1 / 4 / 5 cleric slots still give capacity 195 through the known cures), BINKY 60 of 89 (29 missing), CLARISSA
+blind (0x21), PAINE cursed (0x24), BINKY current. Encamp at 11,2 at 00:04, F:
+- the sight-restored message naming BINKY, then the curse-lifted message naming PAINE (name in its colour, the text
+  below, each with the pause), then BINKY 89 of 89 (+29 from 3 dice of at most 8: the capacity was in the pool), the
+  clock 00:14 (7 minutes = 45 ÷ (195 div 29), rested in 5-minute ticks), then the same two messages again and the clock
+  01:44 (the second round: 45 × blind 1 + 45 × cursed 1). Saved afterwards: CLARISSA still carries 0x21, PAINE 0x24.
+- A first run with the party as shipped (two high-level clerics): BINKY 1 → 89, 00:04 → 04:04 = 150 (147 = 885 ÷ (608
+  div 88), in ticks) + 90, as the model above gives; no message seen (a fast run at 10000 cycles: a message may have
+  passed unseen).
+
 So the rest time, the two rounds, the pool and the faults are as read. The engine's POOLS differs only where it fixes
 them: on the same party (PoR records) BINKY gets 3 × 1d8, CLARISSA and PAINE are cured in the first round, and the
 second round has nothing to do (clock 00:15: 45 ÷ (90 div 29) with PoR's capacity of the three casters' level 1 slots;
@@ -227,8 +229,8 @@ PoD's extra 105 came from ABAGAIL's level 4 and 5 slots, which PoR has none of).
 
 From PoD: `FightSpells.RemoveSpell` (PoR's START 0x202B, used by the camp's Cast, a fight's cast and a lost spell)
 gives the slot bit 7 instead of 0, and the camp's entry and exit reset (`CampCare.ResetParty`) keeps pending memorised
-spells, dropping only the scroll flags. PoR's own preparation time and rest then memorise them. **Decision (ours,
-s80):** PoD's in-play test (0x1EE) in its preparation time and its rest's memorise step is not ported: the option
+spells, dropping only the scroll flags. PoR's own preparation time and rest then memorise them. **Decision (ours):**
+PoD's in-play test (0x1EE) in its preparation time and its rest's memorise step is not ported: the option
 takes PoD's keep-pending rule only, the rest stays PoR's whole, where a member out of play has its pending spells
 counted and memorised as with any pending Memorize in PoR. A pending spell is not castable (lists take bytes 1..0x7F
 only), as in PoR.

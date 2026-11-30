@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The coin take 0x25974 run by the program itself (v1.3, por_emu.py / unicorn), for GoldBox.Client's
-CoinTakeProgramTests (shop-format.md "Take"; s64 lane R).
+CoinTakeProgramTests (shop-format.md "Take").
 
 Usage: python3 -I por_cointake_oracle.py GAMEDIR OUT.json        (GAMEDIR: the PoR v1.3 files; needs unicorn 2.x)
 

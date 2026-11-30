@@ -441,7 +441,7 @@ public class VenueTests
         Assert.True(temple.ExtendedKeys(0x54) >= 200);                 // Shift-F1: Take, off the line
         Assert.Equal(1, temple.ExtendedKeys(0x56));                    // Shift-F3: View
         Assert.Equal(3, temple.ExtendedKeys(0x41));                    // F7: Appraise
-        Assert.True(temple.ExtendedKeys(0x42) >= 200);                 // F8: no Buy, but the shop's B / T redraw test (0x5471, s64 lane U)
+        Assert.True(temple.ExtendedKeys(0x42) >= 200);                 // F8: no Buy, but the shop's B / T redraw test (0x5471, shop-format.md)
 
         // Shift-F1 at the shop with an empty pool runs the coin take (nothing to take) and the redraw, then the menu.
         int redraws = 0;

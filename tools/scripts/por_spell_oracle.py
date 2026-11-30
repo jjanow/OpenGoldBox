@@ -574,7 +574,7 @@ def main(argv):
     o = Oracle(argv[1])
     rnd = random.Random(20261117)
     cases = make_cases(rnd)
-    # s64 lane F: the AI's step 0xADC3 on copies of the turn cases (tried already, cleric level 0 or negative mixed in),
+    # the AI's step 0xADC3 on copies of the turn cases (tried already, cleric level 0 or negative mixed in),
     # after the others so they stay as they were
     r2 = random.Random(0xADC3)
     for c in [c for c in cases if c['kind'] == 'turn']:

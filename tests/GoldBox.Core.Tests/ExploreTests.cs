@@ -365,7 +365,7 @@ public class SymbolAndWallTests
         Assert.Equal(26, font.GlyphOf('Z'));
         Assert.Equal(48, font.GlyphOf('0'));
         Assert.Equal(32, font.GlyphOf(' '));
-        Assert.Equal(62, font.GlyphOf('~'));   // every byte as the glyph routine 0x726F maps it: & 63 (s64 lane T)
+        Assert.Equal(62, font.GlyphOf('~'));   // every byte as the glyph routine 0x726F maps it: & 63 (view3d.md "Font")
     }
 
     /// <summary>

@@ -268,7 +268,7 @@ class CommandOracle(SoundOracle):
             raise ValueError(kind)
         r = {'op': kind, 'arg': arg, 'writes': len(self.all),
              # the program's sound time keeps only the low word of minutes x 6000, so a delay across a minute where
-             # that wraps (11, 22, 33, 44, 55) or across an hour ends early (s64-lane-S.md)
+             # that wraps (11, 22, 33, 44, 55) or across an hour ends early (sound.md §2.1)
              'quirk': int(kind == 'cmd' and self.dsw(0x5374) != 0 and self.dsb(0x5372) != 2 and self.bios - b0 != 2),
              'ports': hashlib.sha1(' '.join(self.all).encode()).hexdigest()[:16], 'ticks': self.ticks,
              'chains': self.bios - b0}
@@ -297,7 +297,7 @@ def command_cases(n, seed=6401):
                 resident = not resident
             elif r < 0.85 and not resident:
                 # not inside a bracket: a suspend there installs over the driver's own vector, and the uninstall
-                # that closes the bracket leaves the timer chaining to itself (the program hangs; s64-lane-S.md)
+                # that closes the bracket leaves the timer chaining to itself (the program hangs; sound.md §2.1)
                 ops.append(('suspend', 0))
             else:
                 ops.append(('ticks', rnd.choice([1, 5, 13, 40, 120, 400])))

@@ -1,4 +1,4 @@
-# Automap (phase 6, lane B)
+# Automap
 
 An automap in the Client: the squares the party has seen in each 3D area, the walls and doors on them, the party's
 place and facing, the player's notes, and the party's place on the overland. Modelled on the Gold Box Companion's
@@ -27,7 +27,7 @@ default below; set with the folder picker, or by hand). Toggles in `SettingToggl
 New action `GameAction.Automap`, read only on the command line (no request waiting, no fight, no menu):
 
 - Keyboard: **M**. No command word starts with M, and M is not an extended key, so it is not passed to the member
-  pick (the s50 rule). Rebindable on the controls screen (row AUTOMAP).
+  pick. Rebindable on the controls screen (row AUTOMAP).
 - Pad: **L3** (left-stick click). It is also the hall's J and the fight's Alt-X; neither is read on the command line.
   Also the AUTOMAP entry of the pad's quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where M would open it.
 - Mouse: a **right click** on the view or the text window (above the command line, left of the party list). Off,
@@ -69,7 +69,7 @@ line). The automap follows it:
   with `$49FB` = 1 on block 26's overland was cleared by the entry), so the overland map is normally shown.
 - MAP EVERYWHERE lifts the limit.
 
-Seen in the Client on Xvfb (s80, `--area 13 --at 14,14,N`: the Kobold Caves, whose entry sets `$49FB`): the docked
+Seen in the Client on Xvfb (`--area 13 --at 14,14,N`: the Kobold Caves, whose entry sets `$49FB`): the docked
 panel says NO MAP HERE from the first frame; the screen opened by M, pad L3 and a right click on the view shows the
 title AUTOMAP, NO MAP HERE on the left and on the notice line, NEXT / PREVIOUS MAP, EXPORT PNG and EDIT NOTE grey,
 the help in the device used last. Enter does nothing, V and End say MAPS ONLY; Esc, pad B and a click on BACK close
@@ -123,8 +123,9 @@ same. An empty ID and text removes the note.
 NOTES (default) writes each note's ID over its square (a `*` for a note with no ID) in a 3 × 5 pixel font of our own
 (`TinyFont`). NONE writes nothing. The choice is remembered (`AutomapOverlay`).
 
-Hook for lane J (debug tools): `AutomapRender.EventOverlay`, a function (map, x, y) → up to 3 characters. While it is
-set, the overlay cycle gains a third step, EVENTS, which draws its text (e.g. the event byte) in light cyan. Null here.
+Hook for the debug tools (`debug-tools.md`): `AutomapRender.EventOverlay`, a function (map, x, y) → up to 3 characters. While it is
+set, the overlay cycle gains a third step, EVENTS, which draws its text (e.g. the event byte) in light cyan. Null
+with DEBUG TOOLS off.
 
 ### Overland
 
@@ -182,14 +183,14 @@ With AUTOMAP PANEL on, the automap is drawn in a 200 × 200 panel to the right o
 (`GoldBoxGame.SidePanels`), at the frame's scale, when the window is wide enough to hold both at the scale the frame
 alone would get. So it never makes the game smaller. When the panel gets something to show (switched on, the
 game begun or loaded), the window is widened to make room for it (`docs/info-panels.md` "Room for panels"). Example: at scale 2 the window needs 1040 × 400. Otherwise the
-frame is drawn alone, as before. The panel shows the party's current map (or the overland), the party's arrow and the
+frame is drawn alone. The panel shows the party's current map (or the overland), the party's arrow and the
 overlay; no cursor. It is draw-only: clicks there reach no screen. At the party menu (the start-up menu and the one
-after a wipe) it draws nothing: the game in memory there is none or a destroyed one (s80, with the party HUD's
-change, `docs/info-panels.md` "At the party menu").
+after a wipe) it draws nothing: the game in memory there is none or a destroyed one (as the party HUD,
+`docs/info-panels.md` "At the party menu").
 
-`SidePanels` is a list: the party HUD (lane D, `docs/info-panels.md`) comes first, the automap second. The panels
+`SidePanels` is a list: the party HUD (`docs/info-panels.md`) comes first, the automap second. The panels
 that return a picture are drawn side by side in that order, as many as fit at the frame's own scale
-(`GoldBoxGame.PanelLayout`); alone, the automap is drawn as before. With the DISPLAY option SHRINK TO FIT on, frame
+(`GoldBoxGame.PanelLayout`); alone, the automap is drawn as above. With the DISPLAY option SHRINK TO FIT on, frame
 and panels shrink together instead until every panel fits (`docs/info-panels.md` "Placement").
 
 ## Save section
