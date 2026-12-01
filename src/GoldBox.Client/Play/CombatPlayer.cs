@@ -1451,17 +1451,17 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     public const string FireWord = "FIRE";
 
     /// <summary>
-    /// The menu's entries in the order shown: the Core's, except that FIRE (option WEAPON SETS, right after AIM) goes
-    /// to the end when the line would pass row 24's 40 columns (a cleric / fighter with spells, Turn and a bow: MOVE
-    /// VIEW AIM FIRE USE CAST TURN QUICK DONE is 43). The line is drawn up to column 40, so then FIRE alone is not
-    /// drawn; F and the pad's X still take it (DONE and the rest stay where the program has them).
+    /// The menu's words as shown on row 24: the program's words, except that when the line would pass the row's 40
+    /// columns (only with option WEAPON SETS's FIRE: a fighter / cleric with spells, Turn and a bow gives MOVE VIEW AIM
+    /// FIRE USE CAST TURN QUICK DONE, 43) every word is cut to its first three letters (MOV VIE AIM FIR USE CAS TUR QUI
+    /// DON, 35), so every entry stays drawn (user, s86). The hotkeys are the first letters, so they are unchanged.
     /// </summary>
-    public IReadOnlyList<FightCommand> ShownOrder(IReadOnlyList<FightCommand> entries)
+    public List<string> ShownWords(IReadOnlyList<FightCommand> entries)
     {
-        int width = entries.Sum(e => Word(e).Length + 1) - 1;
-        if (width <= 40 || !entries.Contains(FightCommand.Fire))
-            return entries;
-        return [.. entries.Where(e => e != FightCommand.Fire), FightCommand.Fire];
+        var words = entries.Select(Word).ToList();
+        if (words.Sum(w => w.Length + 1) - 1 <= 40)
+            return words;
+        return [.. words.Select(w => w.Length > 3 ? w[..3] : w)];
     }
 
     public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries)
@@ -1469,8 +1469,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Page = null;
         ShowCurrent(menu);
         _goal = null;
-        entries = ShownOrder(entries);
-        var words = entries.Select(Word).ToList();
+        var words = ShownWords(entries);
         int i = Choose(CombatMode.Menu, null, words);
         switch (i)
         {
