@@ -110,11 +110,14 @@ rows); `CotabCharacterTests.TransferFixesTheBugs` (the three fixes), `StrengthFi
 `LoadRecalculationMatchesTheProgram` (all kept: the
 program's own bytes).
 
-**Noted, not fixed (Curse ECL).** CHKPARTY (`tpov_003c:1454`, OVR 0x1D5D) takes its selector minus 0x7FFF, so the
-view cells of the thief skills ($7CA5–$7CAC) never match and the one shipped use, the pick-pocket check of ECL4
-block 32 (`CHKPARTY [$7CA5]`, then `COMPARE [$7F79], #0`), writes nothing: the event then reads whatever $7F79
-held. The likely intent (selector − $7C00) fits the thief skills but not the movement case (0x9F, where the view
-has movement at 0x11B), so the engine keeps the program's rule until the intent is decided (`cotab-ecl.md` §5a).
+**Curse ECL.**
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| CHKPARTY's selector | CHKPARTY takes its selector minus 0x7FFF, so the view cells of the thief skills ($7CA5–$7CAC) and of the current movement ($7D1B) never match, and the one shipped use, the pick-pocket check of ECL4 block 32 (`CHKPARTY [$7CA5]`, then `COMPARE [$7F79], #0`), writes nothing: the event then reads whatever $7F79 held. Only $80A4–$80AB and $809E, which no script names, select the fields. | The view cells also select their fields (as PoR's $6BA7 / $6C1B do): $7CA5 + i the thief skill i (record 0xEA + i), $7D1B the current movement (0x1A5). The program's own selectors still work; anything else still writes nothing. | tpov_003c:1454, OVR 0x1D5D (s88; fixed on the user's decision) | `cotab-ecl.md` §5a |
+
+Tests: `CotabPartyOpcodeTests.ChkParty_view_cell_selectors_read_their_fields`; `CotabPartyProgramTests` keeps the
+program's result for every other selector.
 
 ## Pools of Darkness (camp FIX, POOLS choice)
 

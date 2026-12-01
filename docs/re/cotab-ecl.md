@@ -189,7 +189,7 @@ the 25 blocks.
 | 16–1B | IF | 0 | 0 | 0x147A | false → IF-skip | |
 | 1C | CLRMON | 0 | 0 | 0x1B49 | | |
 | 1D | PARTYSTR | 1 | 1 | 0x1BB2 | PoR's sum plus the dual-class levels (§5a) | 2 |
-| 1E | CHKPARTY | 6 | 6 | 0x1D5D | selectors s − 0x7FFF = 0x9F / 0xA5–0xAC (§5a); the shipped $7CA5 matches none | 1 |
+| 1E | CHKPARTY | 6 | 6 | 0x1D5D | selectors s − 0x7FFF = 0x9F / 0xA5–0xAC (§5a); the shipped $7CA5 matches none (engine: view cells fixed) | 1 |
 | 1F | none | none | 2 | none | no handler | 0 |
 | 20 | NEWECL | 1 | 1 | 0x14F0 | **$4BF2 = the running id byte DS:8B78, before the fetch**; new id = the value's low byte (DS:8B78); load and init, DS:47F8 / 47F9 set | 62 |
 | 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
@@ -278,7 +278,8 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
   − 0x7FFF, compared signed: 0 → (0, 0, 0, anyone has effect v2, `tpov_00ed:2345`); 0xA5–0xAC → min, max, sum div
   count of thief skill k − 0xA5 (record 0xEA–0xF1); 0x9F → the same of record 0x1A5 (movement); anything else writes
   nothing. The view cells of those fields ($7CA5–$7CAC, $7D1B) never match, so the one shipped use (ECL4 block 32,
-  `CHKPARTY [$7CA5]`, the pick-pocket check) writes nothing (`original-bugs.md`).
+  `CHKPARTY [$7CA5]`, the pick-pocket check) writes nothing. Fixed in the engine (`original-bugs.md`): the view cells
+  also select their fields ($7CA5 + i thief skill i, $7D1B movement), as PoR's $6BA7 / $6C1B do.
 - **PSURPRISE** (`:167e`): PoR's at class byte 0x75.
 - **ROB** (`:1f76`): v1, v2, v3 fetched in order. r = (100 − v2) / 100.0 as a Real; v1 = 0 the current record, else
   every member: `tpov_004c:1def` sets each money word 0xFB–0x107 to Trunc(w × r) (`EclPartyRules.RobMoney`, the RTL's

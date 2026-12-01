@@ -139,8 +139,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
 
     /// <summary>
     /// Curse CHKPARTY (tpov_003c:1454, OVR 0x1D5D): the selector minus 0x7FFF (16 bits, signed compares) is 0xA5..0xAC →
-    /// thief skill k − 0xA5 (record 0xEA..0xF1), 0x9F → current movement (record 0x1A5). The view cells $7CA5..$7CAC and
-    /// $7D1B never match (original bug, docs/re/original-bugs.md): only $80A4..$80AB and $809E do.
+    /// thief skill k − 0xA5 (record 0xEA..0xF1), 0x9F → current movement (record 0x1A5). In the program the view cells
+    /// $7CA5..$7CAC and $7D1B, the only selectors a script can name for these fields (and ECL4 block 32's pick-pocket
+    /// check does), never match: only $80A4..$80AB and $809E do. Original bug fixed (user, s88; docs/re/original-bugs.md):
+    /// the view cells also select their fields (<see cref="CotabViewSelectorFixed"/>), as PoR's $6BA7 / $6C1B do.
     /// </summary>
     private static int CotabCheckOffset(EclCharacter? any, ushort selector)
     {
@@ -150,8 +152,19 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             return layout.Offset(CreatureField.ThiefSkills + (k - 0xA5));
         if (k == 0x9F)
             return layout.Offset(CreatureField.Movement);
+        int view = selector - 0x7C00; // the fix: the $7C00 view cell of the field (cotab-ecl.md §4)
+        if (view is >= 0xA5 and <= 0xAC)
+            return layout.Offset(CreatureField.ThiefSkills + (view - 0xA5));
+        if (view == 0x11B)
+            return layout.Offset(CreatureField.Movement);
         return -1;
     }
+
+    /// <summary>
+    /// Whether a Curse CHKPARTY selector is one the program ignores but the engine reads (the original bug fixed): the
+    /// view cells $7CA5..$7CAC (thief skills) and $7D1B (current movement).
+    /// </summary>
+    public static bool CotabViewSelectorFixed(ushort selector) => selector is >= 0x7CA5 and <= 0x7CAC or 0x7D1B;
 
     // ---- SPELL -------------------------------------------------------------------------------------------------
 

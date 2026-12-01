@@ -62,6 +62,8 @@ public class CotabPartyProgramTests
         }
         party.CurrentIndex = c.GetProperty("current").GetInt32();
         var values = c.GetProperty("values").EnumerateArray().Select(v => v.GetInt32()).ToArray();
+        if (op == "CHKPARTY" && EclPartyRules.CotabViewSelectorFixed((ushort)values[0]))
+            return; // the program writes nothing for a view-cell selector; the engine's fix is CotabPartyOpcodeTests'
         var operands = c.GetProperty("operands").EnumerateArray()
             .Select((o, i) => o[0].GetInt32() == 1 ? Mem(o[1].GetInt32()) : Imm8(values[i])).ToArray();
         var rig = VmRig.Of(new EclAsm().Op(opcode, operands), null, mem => mem.Party = party, EclProfiles.Cotab13);

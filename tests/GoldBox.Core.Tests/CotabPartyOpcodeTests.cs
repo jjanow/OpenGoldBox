@@ -100,12 +100,32 @@ public class CotabPartyOpcodeTests
     }
 
     [Fact]
-    public void ChkParty_view_cell_selector_as_shipped_writes_nothing()
+    public void ChkParty_view_cell_selectors_read_their_fields()
     {
-        // ECL4 block 32: CHKPARTY [$7CA5] … (the pick-pocket check): $7CA5 − $7FFF matches no case (original bug).
+        // ECL4 block 32: CHKPARTY [$7CA5] … (the pick-pocket check). The program matches no case ($7CA5 − $7FFF); the
+        // engine reads the view cell's field (original bug fixed, user s88): $7CA5 thief skill 0, $7D1B movement.
+        var a = Member("A");
+        var b = Member("B");
+        a[CreatureField.ThiefSkills] = 40;
+        b[CreatureField.ThiefSkills] = 25;
+        a[CreatureField.Movement] = 12;
+        b[CreatureField.Movement] = 6;
+        var rig = Rig(new EclAsm()
+            .Op(EclOpcodes.ChkParty, Mem(0x7CA5), Imm8(0), Mem(D), Mem(D + 1), Mem(D + 2), Mem(D + 3))
+            .Op(EclOpcodes.ChkParty, Mem(0x7D1B), Imm8(0), Mem(D + 4), Mem(D + 5), Mem(D + 6), Mem(D + 7)), Party(a, b));
+        rig.Vm.Step();
+        Assert.Equal([25, 40, 32, 0], new[] { rig[D], rig[D + 1], rig[D + 2], rig[D + 3] }.Select(x => (int)x));
+        rig.Vm.Step();
+        Assert.Equal([6, 12, 9, 0], new[] { rig[D + 4], rig[D + 5], rig[D + 6], rig[D + 7] }.Select(x => (int)x));
+        NoHostHandOff(rig);
+    }
+
+    [Fact]
+    public void ChkParty_other_selectors_still_write_nothing()
+    {
         var a = Member("A");
         a[CreatureField.ThiefSkills] = 40;
-        var rig = Rig(new EclAsm().Op(EclOpcodes.ChkParty, Mem(0x7CA5), Imm8(0), Mem(D), Mem(D + 1), Mem(D + 2), Mem(D + 3)), Party(a));
+        var rig = Rig(new EclAsm().Op(EclOpcodes.ChkParty, Mem(0x7CA4), Imm8(0), Mem(D), Mem(D + 1), Mem(D + 2), Mem(D + 3)), Party(a));
         rig.Memory.Write(D + 1, 0x1234);
         rig.Vm.Step();
         Assert.Equal(0x1234, rig[D + 1]);
