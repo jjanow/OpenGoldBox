@@ -221,26 +221,56 @@ carries items.
 
 ## Save game `SAVGAMx.DAT` (13,149 bytes)
 
-Same scheme as PoR (`save-format.md`), with the GBVM areas moved and the wall-set slots added (LoadGame
-`tpov_00a1:37b5`, SaveGame `:3f5e`; talonius `LoadGame`/`SaveGame`; sizes add up to the shipped file):
+Same scheme as PoR (`save-format.md`), with the GBVM areas moved and the wall-set slots added. SaveGame
+`tpov_00a1:3f5e` (OVR 0x1F68F), LoadGame `tpov_00a1:37b5` (OVR 0x1EEE6); talonius `LoadGame`/`SaveGame`. The sizes
+add up to the shipped file. Every field is written by one block write of the writer, in this order:
 
-| File offset | Size | Content |
-|---|---|---|
-| 0 | 1 | Data set ("disk") number |
-| 1 | 2048 | GBVM $4B00..$4EFF, one u16 per address (PoR: $4900) |
-| 2049 | 2048 | GBVM $7C00..$7FFF, one u16 per address (PoR: $6B00) |
-| 4097 | 1024 | GBVM $7A00..$7BFF, one u16 per address (PoR: $9700) |
-| 5121 | 7680 | GBVM $8000..$9DFF, one byte per address: the loaded ECL script (PoR: $9900) |
-| 12801 | 5 | Party position: x, y, facing, wall, event |
-| 12806 | 1 | Previous interface state |
-| 12807 | 1 | Interface state |
-| 12808 | 12 | Three wall-set slots: s16 WALLDEF id, s16 symbol slot (new in CotAB) |
-| 12820 | 1 | Party size k |
-| 12821 | 328 | 8 × string[40]: file stem `CHRDATxn` of member n |
+| File offset | Size | Content | Source (writer) |
+|---|---|---|---|
+| 0 | 1 | Data set ("disk") digit | DS:5C08 |
+| 1 | 2048 | GBVM $4B00..$4EFF, one u16 per address (PoR: $4900) | far ptr DS:4FB2 |
+| 2049 | 2048 | GBVM $7C00..$7FFF, one u16 per address (PoR: $6B00) | far ptr DS:4FB6 |
+| 4097 | 1024 | GBVM $7A00..$7BFF, one u16 per address (PoR: $9700) | far ptr DS:4FBA |
+| 5121 | 7680 | GBVM $8000..$9DFF, one byte per address: the loaded ECL script (PoR: $9900) | far ptr DS:4FBE |
+| 12801 | 5 | Party position: x, y, facing, wall, event | DS:7229..722D |
+| 12806 | 1 | Previous game mode | DS:4FD4 |
+| 12807 | 1 | Game mode | DS:4FD3 |
+| 12808 | 12 | Three wall-set slots k = 1..3: s16 WALLDEF id, s16 symbol slot (−1 = empty; new in CotAB) | DS:722A + 4k, DS:722C + 4k |
+| 12820 | 1 | Party size k (the writer counts the members along the party list DS:6524) | local |
+| 12821 | 328 | 8 × string[40]: file stem `CHRDAT` + slot letter + member number | local, not cleared |
 
-Cells the tool reads (talonius names, offsets as PoR's + $200 / + $1100): $4BC5 map id, $4BE6 3D view, $4BFC game
-speed, $4BFF picture flags, $7F12 data disk, $7F3E party size. Shipped save A: disk 2, party 6, at 7,13 facing N, both
-interface bytes 0. Ten slots A..J; Load lists only letters whose `savgamX.dat` exists.
+The file's area order ($4B00, $7C00, $7A00) is not the VM profile's (`ecl-cotab-1.3` lists $4B00, $7A00, $7C00).
+The name buffer is a stack local the writer never clears: the bytes after each stem and the unused slots are
+leftovers, so an exact copy keeps them raw. Each member is then written by `tpov_00a1:0dfc` (the 0x1A6-byte record
+in one block write; its item and effect files as section "Files"; the DOSBox-X saves hold `.SAV`, `.SWG`, `.FX`).
+
+**Before writing**, the writer copies three program variables into cells: $4BFC := DS:4FC2 (game speed),
+$4BFF := DS:4FD7 × 2 + DS:4FD8 (picture flags), $7F12 := DS:5C08 (disk). So byte 0 and $7F12 are equal in every
+file the program writes.
+
+**After reading**, the loader:
+1. sets DS:4FDB = 1 (the script init then keeps $4C00–$4C1F and $7F79–$7F82; cotab-ecl.md "Loading a save");
+2. reads back DS:4FD7 = $4BFF >> 1, DS:4FD8 = $4BFF & 1, DS:4FC2 = $4BFC, and sets $7F3E = 0;
+3. loads each member whose `.SAV` exists (`tpov_00a1:22a0`, then `:360a` adds it); a missing file is skipped;
+4. sets DS:5C08 = $7F12 (the disk it continues on comes from the cell, not byte 0);
+5. when $4BE6 = 0, loads BIGPIC 121 only; else, when DS:4FD3 ≠ 0, reloads map $4BC5 if slot 1's id > 0, and each
+   wall-set slot whose id > 0 (`tpov_0116:1025`);
+6. sets DS:4FD4 = DS:4FD3, DS:4FD3 = 0.
+
+The script runs from $4BF2 (the area loop, cotab-ecl.md "Loading a save"): 0 = a new game (script 1 is loaded by
+id); otherwise the saved script bytes are used as they are. $4BC5 is the map id, not the script.
+
+Cells the tool reads (talonius names, offsets as PoR's + $200 / + $1100): $4BC5 map id, $4BE6 3D view, $4BF2 script,
+$4BFC game speed, $4BFF picture flags, $7F12 data disk, $7F3E party size. Shipped save A: disk 2, party 6, at 7,13
+facing N, both mode bytes 0, $4BF2 = 0 and an empty script area (a fresh start), slot 1 = (0, 1), slots 2–3 empty.
+Ten slots A..J; Load lists only letters whose `savgamX.dat` exists.
+
+**Engine save** (`docs/module-format.md` §15): `CotabEngineSave` (`src/GoldBox.Data/Module/Cotab/`) converts the file
+and its members (`.SAV` 422 bytes with the Curse field set, `.SWG` 63-byte items, `.FX` 9-byte effects) and writes them
+back byte for byte. Checked: shipped save A (through the module, `PorRoundTrip` kind `ENGINE SAVE`) and four
+DOSBox-X saves in `tests/fixtures-private/cotab/` (`CotabSaveTests`). Three are fresh-start saves; `running/` was
+saved in camp after script 1 had started: $4BF2 = 1, the script area equals ECL block 1 without its prefix (rest
+zero), mode byte 12807 = 2 (camp), previous mode 0, the three wall-set slots (1, 1), (2, 2), (3, 3).
 
 ## Verification
 
@@ -260,5 +290,6 @@ interface bytes 0. Ten slots A..J; Load lists only letters whose `savgamX.dat` e
 
 ## Open `[?]`
 
-Meaning of 0x14B bits beyond talonius' bit 0; 0x191..0x194 (only talonius and the survey); the 84 memorised slots'
+The clock cells $4BC6–$4BCC: CLOCK copies the seven words, the order of the fields in them is not read (the engine
+save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). Meaning of 0x14B bits beyond talonius' bit 0; 0x191..0x194 (only talonius and the survey); the 84 memorised slots'
 layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).

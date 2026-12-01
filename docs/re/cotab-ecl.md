@@ -22,10 +22,14 @@ scratch script over objdump listings of both files, and they match:
 - For every opcode, the handler's first call and its operand count are the same.
 - The IF-skip chain (v1.2 OVR 0xA1C2) has the same groups and counts.
 - The CALL compares and the PROGRAM ids are the same.
-- The classifier, the memory writer and reader, and the view reader and writer (v1.2 OVR 0x8924, 0x8F53, 0x9117,
-  0x89F5, 0x8D59) have the same compare immediates, record offsets and stored constants. v1.2 halves $C04D with a
-  `div` where v1.3 uses a shift, with the same result.
-- The script init (v1.2 OVR 0x83E9) differs only in its data addresses: v1.2's data sits 10 bytes lower.
+- The classifier, the memory writer and reader, and the view reader and writer (v1.2 OVR 0x8929, 0x8F53, 0x9117,
+  0x89E5, 0x8D50; v1.3 0x87FB, 0x8E2A, 0x8FEE, 0x88BC, 0x8C27) have the same compare immediates, record offsets and
+  stored constants. v1.2 halves $C04D with a `div` where v1.3 uses a shift, with the same result.
+  - The classifier's first 48 bytes match v1.3's at v1.2 0x8929 alone; v1.2's writer and reader call 0x8929
+    (`push cs; call`). 0x8924 is the end of the routine before it (`mov sp, bp; pop bp; retf 2`).
+  - v1.2 0x89F5 and 0x8D59 are each view routine's `sub ax, 0x7C00`, not its start.
+- The script init (v1.2 OVR 0x83F0, v1.3 0x82C0) differs only in its data addresses: v1.2's data sits 10 bytes lower.
+  (0x83E9 is inside the routine before it.)
 
 The handler bodies beyond their first call were not compared `[?]`. The survey's v1.2 cells hold for v1.3.
 
@@ -318,8 +322,24 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     the saved script bytes.
   - It runs the init and vector 4. Without a NEWECL, it sets $4BF2 = the running id; with one, it runs the script
     switch.
-  - The command loop (`tpov_0099:08df`) runs vector 1 and then vector 0 around the commands, while DS:4FE0 = 0.
-    `[?]` Its details (the key test, $7ECA, the position check after vector 0) were not followed.
+  - **New game** (OVR 0x40A2–0x4109): with $4BF2 = 0 the loop calls `00ED:002A` on the current character `[?]` and
+    loads script 1 (82 with DS:4FD5) by id, so the saved script bytes are not used (the shipped save A starts
+    script 1 from disk 2). With $4BF2 ≠ 0 and a save being loaded it sets DS:47FB = 1 and keeps the saved bytes.
+    VM: `EclVm.RunLoadedGame`.
+  - **Command loop** (OVR 0x4184–0x4302), while DS:4FE0 = 0:
+    1. `0099:002A` reads a command (key); without a NEWECL, $4BF2 = the running id.
+    2. With $7ECA ≤ 1 and a key other than E: vector 0 (DS:4FC3); after a NEWECL the script switch and nothing
+       more. Else **$4BF0 / $4BF1 = x, y** (sign-extended), `0099:0025` (the step `[?]` not read), `010D:0025` `[?]`,
+       a sound (DS:25C2) when the position changed, DS:8B7C = 0, DS:8B7D = 1, vector 1 (DS:4FC5), and the switch
+       after a NEWECL.
+    3. Key E: the camp (`009D:002F`, vector 2 inside) and OVR 0x399D. $7ECA > 1 with another key: DS:8B79 = $7ECA AND
+       1, $7ECA = 1, `010D:0025`, vector 1, the switch after a NEWECL, $7ECA restored `[?]` (what $7ECA means).
+    A refused step runs vectors 0 and 1 like any other (traces `start_walk`, `refused_edge`). Turns run no vector.
+    **Not modelled in `EclVm` or an engine area loop yet** (§10): the $4BF0 / $4BF1 write, no step after a NEWECL
+    in vector 0, and the Load map rule below live only in the trace replay (`CotabTraceReplay`).
+- **Load** (save reader, OVR 0x1F438–0x1F468): DS:5C08 = $7F12; the map $4BC5 is read (`0116:0043`) only when
+  $4BE6 ≠ 0, the mode DS:4FD3 ≠ 0 and the wall-cache word DS:722E > 0. Otherwise the map in memory stays as it was.
+  `[?]` DS:722E's restore from the save's wall-set words (offset 12808) was not read.
 - **Script switch** `tpov_003c:3677` (OVR 0x3F80). Each pass:
   1. The animation is reset and DS:47F9 is cleared.
   2. The event byte is read again and $7ED5 = 0.
@@ -329,8 +349,9 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
 
   The pass repeats while a NEWECL ran (the newest script's vector 4 comes first). At the end, DS:4FD4 = DS:4FD3.
   The VM follows this; the redraw rule is display only `[?]`.
-- **No-wrap scripts**: the map accessors `tpov_0116:0573`, `:06a2` and `:07a5` return 0 off the map only while the
-  running script (DS:8B78) is **0 or 10**: PoR's ids, kept. No Curse block has either id, so **every Curse map
+- **No-wrap scripts**: the map accessors `tpov_0116:0573`, `:06a2` and `:07a5` (OVR 0x3E535, 0x3E664, 0x3E767) return
+  0 off the map only while the running script (DS:8B78) is **0 or 10**: PoR's ids, kept. The importer writes
+  `noWrapOffMap` from this set (`CotabImporter.NoWrapScripts`). No Curse block has either id, so **every Curse map
   wraps**. `[?]` The step and "left the map" logic was not read.
 - **Disk files**: the digit DS:5C08 names `ECL`, `GEO`, `WALLDEF` (`tpov_0116:1025`), `ITEM` (TREASURE),
   `MON<d>CHA` / `ITM` / `SPC` (all three in `tpov_00a1:329c`) and the pictures (`tpov_0110`).
@@ -360,6 +381,24 @@ The headless VM runs Curse's scripts (`CotabVmTests`, with `GOLDBOX_COTAB_DIR`):
   again while a flag stays 255. Blocks 64, 80 and 81 were not traced in detail `[?]`.
 - A seeded exploration (16 seeds per vector, the script switch followed): 2,000 runs with the same checks, and every
   executed instruction one the decoder found.
+
+**Golden traces** (DOSBox-X, `dosbox-trace-method.md` "Curse of the Azure Bonds"; fixtures
+`tests/fixtures-private/cotab/dosbox-v1.3`, `CotabTraceCompareTests`, `goldbox-tools ecl-compare GAMEDIR --vm
+ecl-cotab-1.3`): 11 scenarios, 710 traced instructions, every one matched by the VM in PC, opcode, the six flags, the
+running script id and the disk byte. They cover the new-game start (script 1), steps (refused and taken), the camp,
+the general store (TREASURE + COMBAT), a disk change to the overland script 80, a dungeon (16), the map-less scripts
+18, 33, 35 and 48 entered by their real NEWECL (LOADCHAR, FINDITEM, DESTROY ITEMS, a NEWECL back), and a COMBAT start
+with the step after the fight. The trace checks the instruction stream only, not cell values.
+- Found by the traces and fixed: a new-game Load starts script 1 from the disk. The VM faulted fetching at $0000
+  (the save's empty script area) where DOSBox ran LOADFILES at $8014 of script 1 (`start_load`).
+- Found and modelled in the replay only: the AND at $8252 of block 32 reads $C04F after the switch back from 35;
+  the VM gave 0x80 (map 32's event at 0,0), DOSBox an event byte with bit 7 clear, because the Load of that test save
+  read no map (`mapless_35`; Load rule above). Also the $4BF0 / $4BF1 write at the step (no trace reads them after
+  a taken step; 35 restores the position from them after a NEWECL step, which writes none).
+- Host opcodes in the traces (G6): TREASURE, COMBAT, LOADCHAR, FINDITEM, DESTROY ITEMS, CLRMON, LOADMON and PICTURE
+  ran with the scripted host; the path after each matched. FINDITEM got the scripted host's default answer and the
+  shipped party carries no items, so its item search is not checked. None of the opcodes the VM hands to the host as "as 1D"
+  (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) occurred, so they stay unverified `[?]`.
 
 ## 9. Differences from PoR and SotSB
 
@@ -403,6 +442,9 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
   addresses.
 - **Banks.** There are six disks; monsters and their items and effects are banked.
 - **Special cells.** They are PoR's, at the same addresses; only $4BE6's mode switch is new.
+- **Command loop and Load** (§7, read for the traces): $4BF0 / $4BF1 = the position before each step, no step
+  after a NEWECL in vector 0, the $7ECA path, and the Load's map read only with $4BE6, DS:4FD3 and DS:722E set. Only
+  the trace replay does these now.
 - **Fixed cells not yet in `EclCells`.** The VM writes the edge cell $7ED5 (PoR's `EclVm.EdgeStepCell` $6DD5 is a
   constant) and DIV's remainder $7F3F as view base + 0x2D5 and + 0x33F. There is no profile field yet for the
   new-game start script (1, or 82 with DS:4FD5), the leave-area flag DS:4FE0, the mode bytes DS:4FD3 / 4FD4 that
@@ -425,4 +467,7 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
 - f's meaning.
 - The `8X8D` name builder.
-- The step and "left the map" logic.
+- The step and "left the map" logic (`0099:0025`, the edge cell $7ED5), `010D:0025` and $7ECA's meaning in the
+  command loop.
+- The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
+  with bit 7 clear there; the replay uses 0), and DS:722E's restore from a save.

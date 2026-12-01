@@ -5,11 +5,26 @@ namespace GoldBox.Data.Games;
 /// <summary>
 /// The player's Curse of the Azure Bonds (DOS) folder (docs/re/survey-cotab.md): disks 1–6 through the shared DAX
 /// access, scripts under <c>ecl-cotab-1.3</c> (docs/re/cotab-ecl.md). The program's tables, texts and sound are not
-/// located yet (survey §8.10 `[?]`), so <see cref="Program"/> answers null, and with it the overland and the sound.
+/// located yet (survey §8.10 `[?]`), so <see cref="Program"/> answers null, and with it the overland. The sound is
+/// read from START.EXE (<see cref="Module.Cotab.CotabSound"/>, docs/re/sound.md §6).
 /// </summary>
-public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Cotab)
+public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Cotab), IGameContent
 {
     public override PorProgramData? Program() => null;
+
+    private PorSound? _sound;
+    private bool _soundRead;
+
+    /// <summary>The program's sound driver with Curse's cue words and sound unit, or null.</summary>
+    public PorSound? Sound()
+    {
+        if (!_soundRead)
+        {
+            _soundRead = true;
+            _sound = Find("START.EXE") is { } exe ? Module.Cotab.CotabSound.FromProgram(File.ReadAllBytes(exe))?.Sound : null;
+        }
+        return _sound;
+    }
 
     /// <summary>[?] Curse's no-wrap script set is not read (survey-cotab.md §2; PoR's is 0 and 10, SotSB's 0 and 80): every script wraps.</summary>
     public override bool NoWrapOffMap(int script) => false;

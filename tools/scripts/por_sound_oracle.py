@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Sound-driver fixtures from the program itself: runs Pool of Radiance v1.3's PC-speaker / Tandy driver (START.EXE,
-docs/re/sound.md) under unicorn (por_emu.py) and records what it writes to the sound ports on every timer tick.
+docs/re/sound.md) under unicorn (por_emu.py) and records what it writes to the sound ports on every timer tick. The
+same driver sits in Curse of the Azure Bonds v1.3's START.EXE (sound.md section 6); the game is told apart by the
+driver's layout (GAMES below) and the same runs work on its files.
 
-Usage: python3 -I por_sound_oracle.py GAMEDIR OUT.json [TICKS] [--full]   (GAMEDIR: the PoR v1.3 files; unicorn 2.x)
+Usage: python3 -I por_sound_oracle.py GAMEDIR OUT.json [TICKS] [--full]   (GAMEDIR: PoR or Curse v1.3; unicorn 2.x)
        python3 -I por_sound_oracle.py GAMEDIR OUT.json --commands [CASES]   (the game-side entries, below)
 
 For each device (speaker, tandy) and each tune id 0..20 the oracle runs the driver's own routines: the timer install
@@ -24,6 +26,13 @@ read of a delay but its first, one timer interrupt runs, so the delay ends at th
 on the machine. Per operation the JSON holds the number and a hash of the port writes (install and uninstall
 included), the timer ticks run and the driver state (mode, saved mode, auto-stop, gate, tune, timer installed).
 
+For Curse, --commands runs Curse's own sound unit instead (sound.md section 6.2: no sound delay, no auto-stop, the
+timer resident from the start-up): the start-up (the unit init CS:00FF, then the install CS:00D4 as START 0x126 does),
+sound commands (CS:0020, every word 0..21, 255 and a few outside the accepted set), the overlay-load bracket the
+program puts around loading overlay units (command 255, then CS:00D4 when the flag DS:5C06 is clear), CS:00D4 when the
+timer is not installed, and timer ticks, in each sound mode (DS:5C04: 0 speaker, 1 Tandy, 2 off). Curse's sound unit
+never reads the time: an INT 21h 2Ch fails the run.
+
 The output holds the driver's port writes only (no tables); it goes in tests/fixtures-private all the same.
 """
 import hashlib
@@ -42,6 +51,17 @@ from unicorn.x86_const import (UC_X86_INS_IN, UC_X86_INS_OUT, UC_X86_REG_AX, UC_
 
 BLOCK = 25
 IRET_STUB = 0x10  # SENT_SEG:0010 holds an IRET: the chained BIOS handler
+
+
+# The sound unit's game-side entries and state per game, keyed by the timer install's offset in the driver segment
+# (found by its code below). PoR's are in CommandOracle; Curse's (sound.md section 6.2): unit init (clears the exit
+# countdown CS:011E), sound command, install ("suspend"), the mode / saved mode / timer-wanted flag in the data
+# segment, the output gate byte (CS:175D writes it) and the current tune word (the tune programmers write it).
+GAMES = {
+    0x137C: {'game': 'por'},
+    0x12BF: {'game': 'cotab', 'init': 0x00FF, 'command': 0x0020, 'suspend': 0x00D4, 'mode': 0x5C04, 'saved': 0x5C05,
+             'flag': 0x5C06, 'gate': 0x0150, 'tune': 0x0142},
+}
 
 
 def find_driver(img):
@@ -78,6 +98,9 @@ def find_driver(img):
         d['speaker' if b == spk_blocks else 'tandy'] = o
     if 'speaker' not in d or 'tandy' not in d:
         raise ValueError('speaker/tandy programmers not told apart')
+    if d['install'] not in GAMES:
+        raise ValueError('unknown sound unit layout (install at CS:%04X)' % d['install'])
+    d['game'] = GAMES[d['install']]['game']
     return d
 
 
@@ -92,6 +115,9 @@ class SoundOracle(Emu):
         self.wb(SENT_SEG * 16 + IRET_STUB, b'\xcf')
         self.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         self.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
+        self.game = GAMES[self.drv['install']]
+        if 'init' in self.game:  # Curse: the unit init (START 0x3E) clears the exit countdown the ISR reads
+            self.far(self.game['init'])
 
     def _out(self, uc, port, size, value, _ud):
         if port == 0x61:
@@ -276,6 +302,132 @@ class CommandOracle(SoundOracle):
         return r
 
 
+class CotabCommandOracle(SoundOracle):
+    """Curse's sound unit (see --commands above): no DOS clock, the timer stays installed between commands."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        self.vec8 = (SENT_SEG, IRET_STUB)
+        self.bios = 0
+        self.ticks = 0
+        self.all = []
+        self._trap(SENT_SEG * 16 + IRET_STUB, self._bios_tick)
+
+    def _bios_tick(self, _e):
+        self.bios += 1
+
+    def _out(self, uc, port, size, value, ud):
+        if port == 0x61:
+            self.p61 = value & 0xFF
+        if port != 0x20:
+            self.all.append('%02X:%02X' % (port, value & 0xFF))
+
+    def installed(self):
+        return self.vec8 == (self.drv['seg'], self.drv['isr'])
+
+    def _intr(self, uc, intno, ud):
+        if intno == 0x21:
+            ah = uc.reg_read(UC_X86_REG_AX) >> 8
+            if ah == 0x35:
+                uc.reg_write(UC_X86_REG_ES, self.vec8[0])
+                uc.reg_write(UC_X86_REG_BX, self.vec8[1])
+                return
+            if ah == 0x25:
+                self.vec8 = (uc.reg_read(UC_X86_REG_DS), uc.reg_read(UC_X86_REG_DX))
+                return
+        Emu._intr(self, uc, intno, ud)
+
+    def resident_ticks(self, n):
+        uc = self.uc
+        for _ in range(n):
+            if not self.installed():
+                break
+            seg, off = self.vec8
+            uc.reg_write(UC_X86_REG_SS, STACKSEG)
+            sp = 0xFFF0 - 6
+            self.wb(STACKSEG * 16 + sp, struct.pack('<HHH', 0, SENT_SEG, 0x0202))
+            uc.reg_write(UC_X86_REG_SP, sp)
+            uc.reg_write(UC_X86_REG_CS, seg)
+            uc.reg_write(UC_X86_REG_IP, off)
+            uc.emu_start(seg * 16 + off, SENT_SEG * 16, count=2_000_000)
+            if uc.reg_read(UC_X86_REG_CS) != SENT_SEG or uc.reg_read(UC_X86_REG_IP) != 0:
+                raise RuntimeError('tick did not return')
+            self.ticks += 1
+
+    def state(self):
+        g, base = self.game, self.drv['seg'] * 16
+        return {'mode': self.dsb(g['mode']), 'saved': self.dsb(g['saved']), 'flag': self.dsb(g['flag']),
+                'gate': self.rb(base + g['gate'])[0], 'tune': struct.unpack('<H', self.rb(base + g['tune'], 2))[0],
+                'installed': int(self.installed())}
+
+    def op(self, op):
+        self.all = []
+        self.ticks = 0
+        kind, arg = op
+        g = self.game
+        if kind == 'cmd':
+            self.far(g['command'], [arg])
+        elif kind == 'suspend':
+            if self.installed():
+                raise ValueError('install over the driver\'s own vector (the program never does)')
+            self.far(g['suspend'])
+        elif kind == 'reload':  # the bracket around an overlay load (e.g. OVR 0x2125..0x2146)
+            if self.dsb(g['flag']):
+                self.far(g['command'], [255])
+            if not self.dsb(g['flag']):
+                self.far(g['suspend'])
+        elif kind == 'ticks':
+            self.resident_ticks(arg)
+        elif kind == 'startup':  # START 0x3E (unit init), START 0x126 (install)
+            self.far(g['init'])
+            self.far(g['suspend'])
+        else:
+            raise ValueError(kind)
+        r = {'op': kind, 'arg': arg, 'writes': len(self.all),
+             'ports': hashlib.sha1(' '.join(self.all).encode()).hexdigest()[:16], 'ticks': self.ticks}
+        r.update(self.state())
+        return r
+
+
+def cotab_command_cases(n, seed=6402):
+    import random
+    rnd = random.Random(seed)
+    cases = []
+    for k in range(n):
+        mode = k % 3 if k % 10 else 2 - (k // 10) % 2
+        ops = [('startup', 0)]
+        installed = mode != 2
+        for _ in range(rnd.randint(2, 9)):
+            r = rnd.random()
+            if r < 0.55:
+                c = rnd.choice([0, 1, 255, 15, 16, 22, 300] + list(range(2, 15)) * 3 + list(range(15, 22)))
+                if mode == 1 and c == 19:
+                    c = 18  # Tandy tune 18 reads driver code the module does not hold (SoundDriverProgramTests)
+                ops.append(('cmd', c))
+                if c == 255 and mode != 2:
+                    installed = False
+            elif r < 0.65:
+                ops.append(('reload', 0))
+                installed = installed or mode != 2
+            elif r < 0.72 and not installed:
+                ops.append(('suspend', 0))
+                installed = mode != 2
+            else:
+                ops.append(('ticks', rnd.choice([1, 5, 13, 40, 120, 400, 1500])))
+        ops.append(('ticks', rnd.choice([3, 60, 600])))
+        cases.append({'mode': mode, 'ops': ops})
+    return cases
+
+
+def run_cotab_commands(gamedir, n):
+    out = []
+    for c in cotab_command_cases(n):
+        o = CotabCommandOracle(gamedir)
+        o.set_dsb(o.game['mode'], c['mode'])
+        out.append({'mode': c['mode'], 'ops': [o.op(op) for op in c['ops']]})
+    return {'game': 'cotab', 'commands': out}
+
+
 def command_cases(n, seed=6401):
     import random
     rnd = random.Random(seed)
@@ -328,12 +480,14 @@ def main(argv):
     argv = [a for a in argv if a != '--full']
     if '--commands' in argv:
         argv = [a for a in argv if a != '--commands']
-        res = run_commands(argv[1], int(argv[3]) if len(argv) > 3 else 300)
+        n = int(argv[3]) if len(argv) > 3 else 300
+        cotab = SoundOracle(argv[1]).drv['game'] == 'cotab'
+        res = run_cotab_commands(argv[1], n) if cotab else run_commands(argv[1], n)
         with open(argv[2], 'w') as f:
             json.dump(res, f, indent=0, sort_keys=True)
         ops = [o for c in res['commands'] for o in c['ops']]
         print('cases', len(res['commands']), 'ops', len(ops), 'ticks', sum(o['ticks'] for o in ops),
-              'quirks', sum(o['quirk'] for o in ops))
+              'quirks', sum(o.get('quirk', 0) for o in ops))
         return 0
     if len(argv) < 3:
         print(__doc__)
@@ -346,7 +500,7 @@ def main(argv):
             res[group] = {k: blocks(v) for k, v in res[group].items()}
     with open(argv[2], 'w') as f:
         json.dump(res, f, indent=0, sort_keys=True)
-    print('driver', {k: hex(v) for k, v in res['driver'].items()})
+    print('driver', {k: hex(v) if isinstance(v, int) else v for k, v in res['driver'].items()})
     return 0
 
 

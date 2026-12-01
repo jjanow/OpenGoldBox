@@ -146,7 +146,7 @@ public static class PorEngineSave
     /// A file of fixed-size records (null when absent) and the bytes after the last whole record (null when none). The
     /// game's load ignores such a tail (it reads whole records until the end); it is kept for the round trip.
     /// </summary>
-    private static (List<byte[]>? Records, byte[]? Trailing) Split(byte[]? file, int size)
+    internal static (List<byte[]>? Records, byte[]? Trailing) Split(byte[]? file, int size)
     {
         if (file is null)
             return (null, null);

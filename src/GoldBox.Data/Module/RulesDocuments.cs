@@ -93,15 +93,18 @@ public sealed record LevelStatsDocument : IRulesDocument
 {
     public const string RelativePath = "rules/levelStats.json";
     public required string Profile { get; init; }
-    /// <summary>Base THAC0 (DS:3C7C, class × 11 + level): classes 0..7, levels 0..10.</summary>
+    /// <summary>Base THAC0 (DS:3C7C, class × 11 + level): classes 0..7, levels 0..10 (the rules profile's count:
+    /// Curse DS:3E3A, class × 13, levels 0..12).</summary>
     public required Thac0Table Thac0 { get; init; }
-    /// <summary>Cleric spell slots (DS:40BC, level × 3 + spell level 1..3): levels 2..6.</summary>
-    public required SpellSlotTable ClericSlots { get; init; }
-    /// <summary>Magic-user spell slots (DS:41D4, as the cleric's): levels 2..6.</summary>
-    public required SpellSlotTable MageSlots { get; init; }
-    /// <summary>Saving throws (DS:426E, class × 0x2D + level × 5 + save): classes 0..7, levels 1..9.</summary>
+    /// <summary>Cleric spell slots (DS:40BC, level × 3 + spell level 1..3): levels 2..6. Null for a game whose slot
+    /// tables are not PoR's (Curse: four tables of increments, docs/re/cotab-program-tables.md `[?]`).</summary>
+    public SpellSlotTable? ClericSlots { get; init; }
+    /// <summary>Magic-user spell slots (DS:41D4, as the cleric's): levels 2..6; null as <see cref="ClericSlots"/>.</summary>
+    public SpellSlotTable? MageSlots { get; init; }
+    /// <summary>Saving throws (DS:426E, class × 0x2D + level × 5 + save): classes 0..7, levels 1..9 (Curse DS:45BE,
+    /// class × 0x3C, levels 1..12).</summary>
     public required SaveTable Saves { get; init; }
-    /// <summary>Thief skills by thief level (DS:3CF3, level × 8 + skill 1..8): levels 1..9.</summary>
+    /// <summary>Thief skills by thief level (DS:3CF3, level × 8 + skill 1..8): levels 1..9 (Curse DS:3EC0, 1..12).</summary>
     public required ThiefLevelTable ThiefBase { get; init; }
     /// <summary>Thief skill adjustment by race (DS:3D3B, race × 8 + skill, signed): races 1..7 (race 0's cells are thief
     /// level 9).</summary>

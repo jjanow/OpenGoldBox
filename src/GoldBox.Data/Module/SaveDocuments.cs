@@ -105,9 +105,38 @@ public sealed record PorSaveLayout
     public byte[]? NameSlots { get; init; }
 }
 
+/// <summary>One of Curse's three wall-set slots (DS:722E + 4(k−1)): the WALLDEF id (−1 = empty) and the symbol slot.</summary>
+public sealed record CotabWallSetSlot
+{
+    public int Id { get; init; }
+    public int Slot { get; init; }
+}
+
+/// <summary>
+/// What Curse's <c>SAVGAMx.DAT</c> holds besides the VM regions and the position (docs/re/cotab-character-format.md
+/// "Save game"): the bytes an engine save keeps so the original file can be written again byte for byte.
+/// </summary>
+public sealed record CotabSaveLayout
+{
+    /// <summary>The save slot letter A..J the files were (or would be) named after.</summary>
+    public string? Slot { get; init; }
+    /// <summary>Byte 0: DS:5C08, the disk digit, kept apart from cell $7F12 (the disk the loader makes current).</summary>
+    public int Disk { get; init; }
+    /// <summary>Byte 12806: DS:4FD4, the previous game mode.</summary>
+    public int PreviousMode { get; init; }
+    /// <summary>Byte 12807: DS:4FD3, the game mode when saved.</summary>
+    public int Mode { get; init; }
+    /// <summary>Bytes 12808–12819: the three wall-set slots in order.</summary>
+    public required List<CotabWallSetSlot> WallSets { get; init; }
+    /// <summary>Byte 12820: the party size as written.</summary>
+    public int PartySize { get; init; }
+    /// <summary>Bytes 12821–13148: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
+    public byte[]? NameSlots { get; init; }
+}
+
 /// <summary>
 /// An engine save (docs/module-format.md §15): the module it belongs to, the VM profile, the saved VM regions, the
-/// position, the current script and the party. <see cref="Por"/> holds the rest of PoR's original layout.
+/// position, the current script and the party. <see cref="Por"/> holds the rest of PoR's original layout, <see cref="Cotab"/> Curse's.
 /// </summary>
 public sealed record EngineSaveDocument
 {
@@ -125,6 +154,8 @@ public sealed record EngineSaveDocument
     public List<SavedCharacter>? Party { get; init; }
     public SaveClock? Clock { get; init; }
     public PorSaveLayout? Por { get; init; }
+    /// <summary>The rest of Curse's original layout (VM profile <c>ecl-cotab-1.3</c>); null for other games.</summary>
+    public CotabSaveLayout? Cotab { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

@@ -10,8 +10,10 @@ namespace GoldBox.Data.Module.Cotab;
 /// docs/re/survey-cotab.md §8): scripts, maps and areas under <c>ecl-cotab-1.3</c>, the monsters with their item and
 /// effect lists, the placed treasure and the DOS art, through the passes PoR's importer uses (<see cref="DaxImport"/>).
 /// The monsters carry the 422-byte creature fields (<see cref="PorRecordFields.CotabCreature"/>). Not yet (build
-/// order 4 and later, each named in the report's notes): <c>ITEMS</c>
-/// (Curse's class bits), the shipped save, and the program's tables, texts and sound.
+/// order 4 and later, each named in the report's notes): the program tables not located yet. <c>ITEMS</c> goes to
+/// <c>records/itemTypes.json</c> with Curse's usability-bit labels read from START.EXE; the shipped save goes to
+/// <c>saves/a.json</c> (<see cref="CotabEngineSave"/>); the program's sound driver is written as PoR's is
+/// (<see cref="CotabSound"/>); the program's texts and the tables located so far: <see cref="CotabProgramImport"/>.
 /// </summary>
 public static class CotabImporter
 {
@@ -38,10 +40,19 @@ public static class CotabImporter
         im.Records(PorRecordFields.CotabCreature);
         im.Art();
 
-        report.Notes.Add("ITEMS not imported yet (Curse's class bits: survey-cotab.md §8.9): records/itemTypes.json not written");
-        report.Notes.Add("the program's tables, texts and sound are not located yet (survey-cotab.md §8.10): no rules/, text/ or audio/");
-        if (game.Find("SAVGAMA.DAT") is not null)
-            report.Notes.Add("the shipped save (13,149-byte SAVGAMA.DAT) is not imported yet: no saves/");
+        ItemTypes(im, game);
+        CotabProgramImport.Run(game, im);
+        Sound(game, im, report);
+        // The shipped save's files are inputs only, as PoR's: the engine save written after the manifest rebuilds them.
+        foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
+        {
+            var file = Path.GetFileName(path).ToUpperInvariant();
+            if (!(file.StartsWith("SAVGAM", StringComparison.Ordinal) && file.EndsWith(".DAT", StringComparison.Ordinal))
+                && !file.StartsWith("CHRDAT", StringComparison.Ordinal))
+                continue;
+            im.Read.Add(file);
+            report.Saves++;
+        }
         im.Inputs();
         new ModuleManifest
         {
@@ -62,7 +73,63 @@ public static class CotabImporter
                 Inputs = report.Inputs,
             },
         }.Save(outDir);
+
+        // Engine saves (docs/module-format.md §15): one per SAVGAMx.DAT in the folder, after the manifest (the identity reads it).
+        var identity = PorEngineSave.Identity(ModuleResolver.Open(outDir));
+        foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
+        {
+            var file = Path.GetFileName(path).ToUpperInvariant();
+            if (!(file.StartsWith("SAVGAM", StringComparison.Ordinal) && file.EndsWith(".DAT", StringComparison.Ordinal)
+                  && file.Length == "SAVGAMA.DAT".Length && file[6] is >= 'A' and <= 'J'))
+                continue;
+            var save = CotabEngineSave.FromFolders(File.ReadAllBytes(path), file, identity,
+                (disk, id) => im.ScriptDisk.GetValueOrDefault(id) == disk ? im.ScriptBlocks.GetValueOrDefault(id) : null, gameDir);
+            ModuleJson.Write(im.Out("saves/" + PorEngineSave.FileName(file[6])), save);
+            report.EngineSaves++;
+            if (save.Script.MatchesModule == false)
+                report.Notes.Add($"{file}: its script {save.Script.Key.Id} differs from scripts/0/{save.Script.Key.Id}.ecl (the saved copy wins on load)");
+        }
         return report;
+    }
+
+    /// <summary>The program's sound driver and cue words (docs/re/sound.md §6): <c>audio/dos/pcsound.json</c>.</summary>
+    private static void Sound(CotabGameDirectory game, DaxImport im, PorImportReport report)
+    {
+        if (game.Find("START.EXE") is { } exe && CotabSound.FromProgram(File.ReadAllBytes(exe)) is var (sound, cueTable))
+        {
+            ModuleJson.Write(im.Out(PcSoundDocument.RelativePath), CotabSound.Document(sound, cueTable));
+            report.Sound = true;
+        }
+        else
+            report.Notes.Add("the sound driver or its cue table was not found in START.EXE: audio/dos/pcsound.json not written");
+    }
+
+    /// <summary>
+    /// Program rule (<c>tpov_0116:0573</c>, <c>:06a2</c>, <c>:07a5</c>; OVR 0x3E535, 0x3E664, 0x3E767): off-map squares read
+    /// 0 instead of wrapping only while the running script (DS:8B78) is 0 or 10, PoR's ids. No Curse block has either.
+    /// </summary>
+    private static readonly int[] NoWrapScripts = [0, 10];
+
+    /// <summary>
+    /// <c>ITEMS</c> → <c>records/itemTypes.json</c> with PoR's codec (same size and layout), plus the usability mask's
+    /// labels from START.EXE (<see cref="CotabItemClassBits"/>: Curse's bits, not PoR's).
+    /// </summary>
+    private static void ItemTypes(DaxImport im, CotabGameDirectory game)
+    {
+        if (game.Find("ITEMS") is not { } itemsPath)
+        {
+            im.Report.Notes.Add("no ITEMS file: records/itemTypes.json not written");
+            return;
+        }
+        var bits = game.Find("START.EXE") is { } exe ? CotabItemClassBits.Read(File.ReadAllBytes(exe)) : null;
+        if (bits is null)
+            im.Report.Notes.Add("START.EXE not read as Curse v1.3's: records/itemTypes.json has no classBits");
+        else
+            im.Read.Add(Path.GetFileName(game.Find("START.EXE")!).ToUpperInvariant());
+        var doc = PorModuleCodec.ItemTypes(File.ReadAllBytes(itemsPath)) with { ClassBits = bits };
+        ModuleJson.Write(im.Out(ItemTypesDocument.RelativePath), doc);
+        im.Report.ItemTypes = doc.Types.Count;
+        im.Read.Add(Path.GetFileName(itemsPath).ToUpperInvariant());
     }
 
     /// <summary>
@@ -70,7 +137,8 @@ public static class CotabImporter
     /// (<see cref="PorImporter.LoadedMaps"/>) with Curse's disk cell $7F12 written as the plain disk number. Views: <c>3d</c>
     /// when the script loads a map; <c>overland-picture</c> for the scripts that switch the view off ($4BE6 = 0) and
     /// load the LOADFILES picture (BIGPIC 121; survey-cotab.md §1–2: 80, 81, 82); none for a script that keeps its
-    /// caller's map (18, 33, 35, 48). No PoR rules (no-wrap set, wilderness view modes, our area names) are carried over.
+    /// caller's map (18, 33, 35, 48). <c>noWrapOffMap</c> from the program's set (<see cref="NoWrapScripts"/>, PoR's, so
+    /// false for every Curse block). Names: <see cref="CotabAreaNames"/>. No PoR wilderness view modes are carried over.
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
     {
@@ -92,15 +160,15 @@ public static class CotabImporter
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
         if (views.Count == 0)
             notes.Add("loads no map: keeps the map of the script that started it");
-        notes.Add("noWrapOffMap [?]: Curse's no-wrap script set is not read");
         return new AreaDocument
         {
             Id = id,
             Views = views,
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,
-            NoWrapOffMap = false,
-            Notes = string.Join("; ", notes),
+            NoWrapOffMap = NoWrapScripts.Contains(id),
+            Name = CotabAreaNames.Area(id),
+            Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
         };
     }
 }

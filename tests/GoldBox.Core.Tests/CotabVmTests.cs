@@ -366,6 +366,7 @@ public class CotabVmTests(ITestOutputHelper output)
         var rig = Rig(Asm().Vector(4, "v4").Label("v4").Op(EclOpcodes.NewEcl, Imm8(17)));
         rig.Vm.Scripts = new OneScript(17, target);
         rig.Vm.SetCurrentScript(3, 1);
+        rig.Memory.StoreRaw(0x4BF2, 3); // a saved game in block 3 (with $4BF2 = 0 the area loop starts script 1)
         rig.Memory.Write(0x4C00, 5);
         rig.Vm.RunLoadedGame();
         Assert.Equal(17, rig.Vm.CurrentScript);

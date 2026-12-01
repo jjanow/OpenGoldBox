@@ -37,6 +37,23 @@ public enum SoundCue
 }
 
 /// <summary>
+/// Which game's sound unit (the game-side entries around the shared driver) a <see cref="PcSoundPlayer"/> follows
+/// (docs/re/sound.md §2.1 for PoR, §6.2 for Curse).
+/// </summary>
+public enum PcSoundCommandUnit
+{
+    /// <summary>PoR v1.3: auto-stop sounds (install, tune, sound delay(10), uninstall) and resident brackets.</summary>
+    Por13,
+
+    /// <summary>
+    /// Curse v1.3: the timer is installed at the start-up and stays; a command only programs the driver (no delay, no
+    /// auto-stop), so a tune runs to its end or until the next command. 0 silences without closing the gate, 255
+    /// silences and uninstalls; 15 (arm the exit countdown) and words outside 0..15 / 255 do nothing here.
+    /// </summary>
+    Cotab13,
+}
+
+/// <summary>
 /// Plays the program's sound commands the way PoR's sound unit does (docs/re/sound.md §2.1, §2.4) and renders them:
 /// the driver (<see cref="PcSoundDriver"/>) ticks at its timer rate while its timer is installed, and the speaker
 /// (<see cref="PcSpeakerSynth"/>) or Tandy (<see cref="Sn76489Synth"/>) turns the port writes into samples.
@@ -59,12 +76,14 @@ public sealed class PcSoundPlayer : ISoundPorts
     private double _sampleDebt;
     private bool _installed, _resident;
     private int _chainsLeft; // auto-stop: BIOS clock ticks until the stop; 0 = none running
+    private readonly PcSoundCommandUnit _unit;
 
     /// <param name="cueWords">The cue table's command words (DS:2612, 16 words in v1.3).</param>
     /// <param name="chip">The Tandy chip model (Tandy device only; default the NCR 8496 DOSBox-X plays).</param>
     public PcSoundPlayer(PcSoundDriverImage image, IReadOnlyList<int> cueWords, PcSoundDevice device, int sampleRate = 44100,
-        TandyChip chip = TandyChip.Ncr8496)
+        TandyChip chip = TandyChip.Ncr8496, PcSoundCommandUnit unit = PcSoundCommandUnit.Por13)
     {
+        _unit = unit;
         _driver = new PcSoundDriver(image, this);
         _cueWords = cueWords;
         Device = device;
@@ -77,6 +96,9 @@ public sealed class PcSoundPlayer : ISoundPorts
     public int SampleRate { get; }
     public PcSoundDevice Device { get; }
     public PcSoundDriver Driver => _driver;
+
+    /// <summary>The game's sound unit this player follows.</summary>
+    public PcSoundCommandUnit Unit => _unit;
 
     /// <summary>The commands run so far, in order (for tests and logs).</summary>
     public List<int> Commands { get; } = [];
@@ -127,6 +149,8 @@ public sealed class PcSoundPlayer : ISoundPorts
     /// <summary>Set auto-stop(0): the timer is installed and stays (a fight animation starts).</summary>
     public void BeginResident()
     {
+        if (_unit != PcSoundCommandUnit.Por13)
+            return; // Curse has no auto-stop: the timer is always resident
         _ops.Enqueue(BeginOp);
         Pump();
     }
@@ -134,6 +158,8 @@ public sealed class PcSoundPlayer : ISoundPorts
     /// <summary>Set auto-stop(10): the timer is uninstalled, which silences whatever still sounds.</summary>
     public void EndResident()
     {
+        if (_unit != PcSoundCommandUnit.Por13)
+            return;
         _ops.Enqueue(EndOp);
         Pump();
     }
@@ -166,6 +192,11 @@ public sealed class PcSoundPlayer : ISoundPorts
 
     private void Run(int command)
     {
+        if (_unit == PcSoundCommandUnit.Cotab13)
+        {
+            RunCotab(command);
+            return;
+        }
         Commands.Add(command);
         if (!_resident)
             Install();
@@ -189,6 +220,35 @@ public sealed class PcSoundPlayer : ISoundPorts
             _chainsLeft = 2; // sound delay(10): the DOS clock moves 5 or 6 cs per BIOS tick, so two ticks
     }
 
+    /// <summary>
+    /// Curse's sound command (START 0x69B0 = CS:0020): words outside 0..15 / 255 are refused by a set test; 0 programs
+    /// tune 0 on the Tandy then the speaker (the gate stays as it is), 1 opens the gate, 255 silences and uninstalls the
+    /// timer, 2..14 program tune command − 1 on the configured device, 15 arms the timer interrupt's exit countdown
+    /// (the copy protection's delayed quit, sound.md §6.2; no caller in v1.3, not followed). No install, no delay.
+    /// </summary>
+    private void RunCotab(int command)
+    {
+        if (command is > 15 and not 255)
+            return;
+        Commands.Add(command);
+        switch (command)
+        {
+            case 0:
+                Silence();
+                break;
+            case 1:
+                _driver.OutputOn = true;
+                break;
+            case 255:
+                Silence();
+                Uninstall();
+                break;
+            case >= 2 and <= 14:
+                _driver.Program(Device, command - 1);
+                break;
+        }
+    }
+
     private void Silence()
     {
         _driver.Program(PcSoundDevice.Tandy, 0);
@@ -198,24 +258,27 @@ public sealed class PcSoundPlayer : ISoundPorts
     /// <summary>
     /// Sound suspend (START CS:017B; the start-up START 0x45B2 and Ctrl-S turning sound back on): the timer is
     /// installed, the speaker then the Tandy programmed with tune 0, and the timer uninstalled. The auto-stop state
-    /// is left as it is.
+    /// is left as it is. Curse (CS:00D4: START 0x126 and after each overlay load) leaves the timer installed.
     /// </summary>
     public void Suspend()
     {
         Install();
         _driver.Program(PcSoundDevice.Speaker, 0);
         _driver.Program(PcSoundDevice.Tandy, 0);
-        Uninstall();
+        if (_unit == PcSoundCommandUnit.Por13)
+            Uninstall(); // Curse's CS:00D4 leaves the timer installed (sound.md §6.2)
     }
 
     /// <summary>
     /// The program's start-up: sound suspend (START 0x45B2), then auto-stop 0 and set auto-stop(100) (OVR 0xEA29),
     /// which uninstalls the timer once more because auto-stop was 0. Auto-stop is on afterwards, as at construction.
+    /// Curse: the install CS:00D4 (START 0x126), after which the timer stays.
     /// </summary>
     public void StartUp()
     {
         Suspend();
-        Uninstall();
+        if (_unit == PcSoundCommandUnit.Por13)
+            Uninstall();
     }
 
     /// <summary>Timer install (START CS:137C): INT 8 to the driver, control byte 0B6h, the divisor to port 40h.</summary>

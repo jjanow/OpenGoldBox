@@ -205,6 +205,41 @@ public sealed record ItemTypesDocument
     /// <summary>Bytes after the last whole entry.</summary>
     public byte[]? Trailing { get; init; }
     public SourceRef? Source { get; init; }
+    /// <summary>
+    /// The labels of byte 13 (the usability mask), read from the program: which class owns which bit, or null when not
+    /// read (PoR's import does not write it yet).
+    /// </summary>
+    public ItemClassBitsDocument? ClassBits { get; init; }
+}
+
+/// <summary>
+/// Labels for the item types' usability mask (byte 13, §11): a class may use a type when the mask ANDed with the sum of
+/// its classes' bits is not 0.
+/// </summary>
+public sealed record ItemClassBitsDocument
+{
+    /// <summary>Per class index (0..7, as stored in the character record), its bit and the program's class name.</summary>
+    public List<ItemClassBitDocument> Classes { get; init; } = [];
+    /// <summary>Mask bits (1, 2, … 128) that no class owns: a type's mask bit there matches no character.</summary>
+    public List<int> Unowned { get; init; } = [];
+    /// <summary>Where the bits and names were read (program file and data-segment offsets).</summary>
+    public ItemClassBitsSource? Source { get; init; }
+}
+
+public sealed record ItemClassBitDocument
+{
+    public int Class { get; init; }
+    public int Bit { get; init; }
+    public string? Name { get; init; }
+}
+
+public sealed record ItemClassBitsSource
+{
+    public required string Container { get; init; }
+    /// <summary>DS offset of the 8-byte bit table (one byte per class).</summary>
+    public int Bits { get; init; }
+    /// <summary>DS offset of the class names (string[26] per class, 27 bytes each).</summary>
+    public int Names { get; init; }
 }
 
 /// <summary><c>areas/&lt;id&gt;.json</c> (§6).</summary>

@@ -70,7 +70,33 @@ public sealed class CotabImportTests
         foreach (var id in new[] { 80, 81, 82 })
             Assert.Equal(["overland-picture"], A(id).Views);
         Assert.Equal(["3d"], A(1).Views);
-        Assert.False(A(1).NoWrapOffMap); // [?] Curse's set is not read
+        // §2: the no-wrap set is PoR's {0, 10} (tpov_0116:0573); no Curse block has either id, so every map wraps.
+        foreach (var id in new[] { 1, 2, 34, 49, 80 })
+        {
+            Assert.False(A(id).NoWrapOffMap);
+            Assert.DoesNotContain("noWrapOffMap", A(id).Notes ?? "");
+        }
+    }
+
+    [CotabFact]
+    public void Items_carry_curses_class_bits()
+    {
+        var (dir, report) = Module.Value;
+        Assert.Equal(128, report.ItemTypes);
+        Assert.DoesNotContain(report.Notes, n => n.Contains("ITEMS"));
+        var doc = ModuleJson.Read<ItemTypesDocument>(Path.Combine(dir, ItemTypesDocument.RelativePath));
+        var items = File.ReadAllBytes(new CotabGameDirectory(CotabData.Dir!).Find("ITEMS")!);
+        Assert.Equal(items, PorModuleCodec.ItemsFile(doc));
+        // survey-cotab.md §5: DS:3EA2 for cleric, druid, fighter, paladin, ranger, magic-user, thief, monk.
+        var bits = doc.ClassBits!;
+        Assert.Equal([0x02, 0x10, 0x08, 0x40, 0x40, 0x01, 0x04, 0x20], bits.Classes.Select(c => c.Bit));
+        Assert.Equal(Enumerable.Range(0, 8), bits.Classes.Select(c => c.Class));
+        Assert.All(bits.Classes, c => Assert.False(string.IsNullOrEmpty(c.Name)));
+        Assert.Equal([0x80], bits.Unowned);
+        Assert.Equal((0x3EA2, 0x0CB8), (bits.Source!.Bits, bits.Source.Names));
+        Assert.Contains(ModuleManifest.Load(dir).Source!.Inputs, i => i.File == "ITEMS");
+        var rt = PorRoundTrip.Check(new CotabGameDirectory(CotabData.Dir!), PorModule.OpenContent(dir));
+        Assert.Equal(1, rt.Checked["ITEMS"]);
     }
 
     [CotabFact]

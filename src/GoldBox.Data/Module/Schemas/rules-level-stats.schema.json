@@ -40,7 +40,10 @@
       ]
     },
     "clericSlots": {
-      "type": "object",
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
         "dsOffset": {
           "type": "integer"
@@ -73,7 +76,10 @@
       ]
     },
     "mageSlots": {
-      "type": "object",
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
         "dsOffset": {
           "type": "integer"
@@ -320,8 +326,6 @@
   "required": [
     "profile",
     "thac0",
-    "clericSlots",
-    "mageSlots",
     "saves",
     "thiefBase",
     "thiefRace",

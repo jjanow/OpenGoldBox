@@ -126,10 +126,15 @@ public sealed class DosboxVmState
     }
 }
 
-/// <summary>One line of the port-E9 trace: <c>E pppp oo ff</c> (PC, opcode, flags before the instruction, bit k = DS:6F78+k).</summary>
-public readonly record struct E9TraceLine(ushort Pc, byte Op, byte Flags)
+/// <summary>
+/// One line of the port-E9 trace: <c>E pppp oo ff</c> (PC, opcode, flags before the instruction, bit k = the k-th
+/// flag cell: PoR DS:6F78+k), and in Curse's trace (<c>ecltrace_cotab.s</c>) also <c>ss dd</c>: the running script id
+/// and the disk byte (-1 when the line has no such field).
+/// </summary>
+public readonly record struct E9TraceLine(ushort Pc, byte Op, byte Flags, short Script = -1, short Disk = -1)
 {
-    public override string ToString() => $"E {Pc:X4} {Op:X2} {Flags:X2}";
+    public override string ToString() =>
+        Script < 0 ? $"E {Pc:X4} {Op:X2} {Flags:X2}" : $"E {Pc:X4} {Op:X2} {Flags:X2} {Script:X2} {Disk:X2}";
 
     /// <summary>The flags as the VM trace writes them: six 0/1 digits in = ≠ &lt; &gt; ≤ ≥ order.</summary>
     public string FlagString
@@ -157,19 +162,25 @@ public readonly record struct E9TraceLine(ushort Pc, byte Op, byte Flags)
     {
         var list = new List<E9TraceLine>();
         foreach (var raw in File.ReadLines(path))
-        {
-            var line = raw.Trim();
-            int at = line.IndexOf("E ", StringComparison.Ordinal);
-            if (at < 0)
-                continue;
-            var f = line[(at + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (f.Length < 3)
-                continue;
-            list.Add(new E9TraceLine(
-                ushort.Parse(f[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture),
-                byte.Parse(f[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture),
-                byte.Parse(f[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
-        }
+            if (Parse(raw) is { } t)
+                list.Add(t);
         return list;
+    }
+
+    /// <summary>One line: <c>E pppp oo ff</c>, optionally followed by <c>ss dd</c>; null for any other line.</summary>
+    public static E9TraceLine? Parse(string raw)
+    {
+        var line = raw.Trim();
+        int at = line.IndexOf("E ", StringComparison.Ordinal);
+        if (at < 0)
+            return null;
+        var f = line[(at + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (f.Length < 3)
+            return null;
+        static byte B(string x) => byte.Parse(x, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return new E9TraceLine(
+            ushort.Parse(f[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture), B(f[1]), B(f[2]),
+            f.Length >= 5 ? B(f[3]) : (short)-1,
+            f.Length >= 5 ? B(f[4]) : (short)-1);
     }
 }

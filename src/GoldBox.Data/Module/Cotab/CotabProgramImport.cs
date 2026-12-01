@@ -1,0 +1,79 @@
+using GoldBox.Data.Cotab;
+using GoldBox.Data.Games;
+using GoldBox.Data.Por;
+using GoldBox.Data.Module.Por;
+
+namespace GoldBox.Data.Module.Cotab;
+
+/// <summary>
+/// The program part of Curse's import (docs/module-format.md §16.1; docs/re/cotab-program-tables.md): <c>text/en.json</c>
+/// (the catalogue's strings, spell names 1–100, the page prompt) and the decoded rules files Curse's program was
+/// located for, under the <c>cotab-1.3</c> rules profile. No <c>rules/program.json</c>: the engine's raw-DS readers
+/// use PoR's fixed offsets, so Curse's data segment is not handed to them.
+/// </summary>
+public static class CotabProgramImport
+{
+    /// <summary>Imports the program in <paramref name="game"/>; notes what is missing in the report.</summary>
+    internal static void Run(CotabGameDirectory game, DaxImport im)
+    {
+        var report = im.Report;
+        if (CotabProgram.Open(game) is not { } program)
+        {
+            report.Notes.Add("no START.EXE: text/en.json and rules/ not written");
+            return;
+        }
+        im.Read.Add("START.EXE");
+        if (program.Program.Overlay is not null)
+            im.Read.Add("GAME.OVR");
+
+        var texts = program.Texts();
+        ModuleJson.Write(im.Out(TextDocument.RelativePath), new TextDocument
+        {
+            Strings = new Dictionary<string, string>(texts.OrderBy(kv => kv.Key, StringComparer.Ordinal)),
+            SpellNames = program.SpellNames(),
+            PagePrompt = program.PagePrompt(),
+        });
+        report.Texts = texts.Count;
+        if (texts.Count == 0)
+            report.Notes.Add("GAME.OVR is not the v1.3 overlay: no program texts");
+        else
+            report.Notes.Add($"text/en.json: {CotabTextCatalog.Overlay.Count} of PoR's {PorTextCatalog.Overlay.Count + PorTextCatalog.Image.Count} " +
+                             "text keys (PoR-only, other wording or not found: re/cotab-program-tables.md §1)");
+
+        var set = Decode(program);
+        var ds = program.Program.Ds.ToArray();
+        foreach (var (path, doc) in set.Present())
+        {
+            ModuleJson.Write(im.Out(path), (object)doc);
+            // Each file's fields must give the program's bytes back (as PoR's RULES round trip).
+            if (PorRulesTables.Encode(doc).Any(kv => kv.Key >= ds.Length || ds[kv.Key] != kv.Value))
+                report.Notes.Add($"{path}: does not rebuild the program's bytes");
+        }
+        report.RulesTables = set.Present().Count();
+        var missing = PorRulesProfiles.Cotab13.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
+        if (missing.Count > 0)
+            report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
+        report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §4): the spell-slot tables (levelStats.json has " +
+                         "none), temple, effect name lists, NPC portraits, combat map; no rules/program.json");
+    }
+
+    /// <summary>The decoded rules files of the tables found (each null when its table was not found).</summary>
+    public static PorRulesSet Decode(CotabProgram program)
+    {
+        const string profile = "cotab-1.3";
+        var ds = program.Program.Ds.ToArray();
+        var o = program.Offsets;
+        return new PorRulesSet
+        {
+            Spells = o.Spells is { } sp ? PorRulesTables.DecodeSpells(ds, sp, profile) : null,
+            Experience = o.Experience is { } xp && o.ExperienceStride == PorRulesProfiles.Cotab13.ExperienceStride
+                ? PorRulesTables.DecodeExperience(ds, xp, profile) : null,
+            LevelStats = o.LevelTables is { } l
+                ? PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex, profile)
+                : null,
+            TurnUndead = o.TurnUndead is { } tu ? PorRulesTables.DecodeTurnUndead(ds, tu, profile) : null,
+            AiSteps = o.AiSteps is { } ai ? PorRulesTables.DecodeAiSteps(ds, ai, profile) : null,
+            RandomItems = o.RandomItems is { } ri ? PorRulesTables.DecodeRandomItems(ds, ri, profile) : null,
+        };
+    }
+}

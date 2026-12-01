@@ -222,7 +222,8 @@ public sealed class PorModule : IGameContent
     private PorSound? _sound;
     private bool _soundRead;
 
-    /// <summary><c>audio/dos/pcsound.json</c> with the cue words from the program's data segment, or null.</summary>
+    /// <summary><c>audio/dos/pcsound.json</c> with its own cue words (Curse) or those in the program's data segment, or
+    /// null.</summary>
     public PorSound? Sound()
     {
         if (!_soundRead)
@@ -231,8 +232,10 @@ public sealed class PorModule : IGameContent
             if (Modules.File(PcSoundDocument.RelativePath) is { } sp)
             {
                 var doc = ModuleJson.Read<PcSoundDocument>(sp);
-                if (doc.CueTable is { } at && Program() is { } prog && PorSound.CueWordsAt(prog.Ds, at) is { } words)
-                    _sound = new PorSound(doc.ToImage(), words);
+                if (doc.CueWords is { Length: PorSound.CueCount } own)
+                    _sound = new PorSound(doc.ToImage(), own, doc.CommandUnit());
+                else if (doc.CueTable is { } at && Program() is { } prog && PorSound.CueWordsAt(prog.Ds, at) is { } words)
+                    _sound = new PorSound(doc.ToImage(), words, doc.CommandUnit());
             }
         }
         return _sound;

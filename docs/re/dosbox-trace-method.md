@@ -182,6 +182,32 @@ the current opcode into the previous-opcode cell. The trace hook replaces those 
 - The flags printed are the state *before* the instruction. To also see operand values, take save states around
   the instruction of interest, or extend the handler (e.g. dump DS:7086/7046 operand bytes after the loader).
 
+## Curse of the Azure Bonds (v1.3)
+
+The same per-opcode trace for Curse (`cotab-ecl.md`):
+
+- **Hook.** The run loop `tpov_003c:3607` (GAME.OVR 0x3F10) starts its body at **0x3F30** with the 6-byte copy of the
+  opcode DS:7619 into the previous-opcode cell DS:7618 (`A0 19 76 A2 18 76`). `python3 -I
+  tools/scripts/cotab_dosbox_game.py IMAGE OUTDIR --trace` replaces it with `INT 66h` + 4 NOPs (checks the bytes
+  first).
+- **Handler.** `tools/dosbox/ecltrace_cotab.s` (ECLTRACE.COM, built like PoR's) redoes the copy and writes `E pppp oo
+  ff ss dd`: PC (DS:4FCD), the opcode at buffer DS:4FBE + PC − 0x8000, the six flags DS:7612–7617 as bits 0–5, the
+  running script id DS:8B78 and the disk byte DS:5C08. The flag order is PoR's (= ≠ < > ≤ ≥): every COMPARE and
+  CMPAND in the traces agrees with the VM.
+- **Run.** Start with the two-line command `ECLTRACE` / `START`, `bochs debug port e9 = true` and a `[log] logfile`.
+  Keys from the title: Return × 3, P, a letter and Return at the translation wheel, L, the slot, B. Send the keys
+  after P one call at a time with pauses (sent in one burst, the wheel took only the first letter).
+- **Test saves.** `tools/scripts/cotab_test_save.py` writes a slot that starts in any script: the script bytes of
+  block N, $4BF2 = N, the disk byte and $7F12, a position, cells, script bytes and vectors. A vector pointed at a
+  script's own NEWECL (or at `SAVE → $7F12; NEWECL`) enters map-less scripts and changes disks by the real code.
+  These saves carry save A's wall-set words, so the Load reads no map: walls and events read 0 until a LOADFILES.
+- **Compare.** `goldbox-tools ecl-compare GAMEDIR [FIXTURES] --vm ecl-cotab-1.3 [--capture NAME] [--trace-out DIR]`
+  (`src/GoldBox.Data/Cotab/Dosbox/`; scenarios in `CotabGoldenTraces.cs`) replays each trace from its save: Load
+  (`RunLoadedGame`), the menu answers, steps (vector 0, $4BF0 / $4BF1, the square seen on screen, vector 1; no step
+  after a NEWECL in vector 0), the camp's vector 2. Rolls are searched as for PoR. The disk byte is compared before
+  each instruction. Fixtures and keys: `tests/fixtures-private/cotab/dosbox-v1.3/README.md`; results in
+  `cotab-ecl.md` §8.
+
 ## Stack residue probe
 
 Three routines read a local byte before writing it: TREASURE's item type ([bp−0x65], a second roll of 48/49),

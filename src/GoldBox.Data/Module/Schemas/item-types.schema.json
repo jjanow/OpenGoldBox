@@ -60,6 +60,60 @@
       "required": [
         "container"
       ]
+    },
+    "classBits": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "class": {
+                "type": "integer"
+              },
+              "bit": {
+                "type": "integer"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "unowned": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "source": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "container": {
+              "type": "string"
+            },
+            "bits": {
+              "type": "integer"
+            },
+            "names": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "container"
+          ]
+        }
+      }
     }
   }
 }

@@ -79,16 +79,8 @@ public sealed class PorProgramData
     public static PorProgramData FromProgram(PorProgram p, PorViewTables? view)
     {
         var npc = p.NpcPortraitBases();
-        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (p.Overlay is { Length: PorTextCatalog.V13OverlaySize })
-        {
-            foreach (var (key, off) in PorTextCatalog.Overlay)
-                if (p.OverlayString(off) is { } s)
-                    texts[key] = s;
-            foreach (var (key, off) in PorTextCatalog.Image)
-                if (PorTextCatalog.ImageString(p.Image, off) is { } s)
-                    texts[key] = s;
-        }
+        var texts = p.Overlay is { Length: PorTextCatalog.V13OverlaySize }
+            ? PorTextCatalog.Por13.Read(p) : new Dictionary<string, string>(StringComparer.Ordinal);
         var overland = PorOverland.Locate(p.Overlay);
         var recovery = PorOverlandRecovery.Locate(p.Overlay);
         return new PorProgramData

@@ -35,7 +35,8 @@ public static class PorRoundTrip
 {
     /// <summary>
     /// Checks <paramref name="module"/> against <paramref name="game"/>'s files. A game whose importer does not carry
-    /// <c>ITEMS</c> and the shipped saves yet (Curse, s84: <see cref="Cotab.CotabImporter"/>) skips those two checks.
+    /// <c>ITEMS</c> yet (Curse: <see cref="Cotab.CotabImporter"/>) skips that check; Curse's shipped saves are checked
+    /// through <see cref="Cotab.CotabEngineSave"/>.
     /// </summary>
     public static RoundTripReport Check(DaxGameDirectory game, PorModule module)
     {
@@ -124,7 +125,7 @@ public static class PorRoundTrip
             var list = module.TreasureList(d, e.Id);
             Compare($"ITEM{d} block {e.Id} via PorModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
         });
-        if (por && game.Find("ITEMS") is { } items)
+        if ((por || game.Game == GameProfiles.Cotab) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -247,8 +248,6 @@ public static class PorRoundTrip
             .ToDictionary(f => Path.GetFileName(f).ToUpperInvariant(), f => f, StringComparer.Ordinal);
         foreach (var (file, path) in gameFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            if (!por)
-                break;
             if (!(file.StartsWith("SAVGAM", StringComparison.Ordinal) && file.EndsWith(".DAT", StringComparison.Ordinal)
                   && file.Length == "SAVGAMA.DAT".Length && file[6] is >= 'A' and <= 'J'))
                 continue;
@@ -260,14 +259,17 @@ public static class PorRoundTrip
                 continue;
             }
             var save = PorEngineSave.Read(json);
-            var rebuilt = PorEngineSave.ToOriginalFiles(save);
+            bool cotab = Cotab.CotabEngineSave.IsCotab(save);
+            var rebuilt = cotab ? Cotab.CotabEngineSave.ToOriginalFiles(save) : PorEngineSave.ToOriginalFiles(save);
             foreach (var (name, bytes) in rebuilt)
                 Compare($"engine save {Path.GetFileName(json)} → {name}", bytes,
                     gameFiles.TryGetValue(name, out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
             // The party files the original names (stems of its name slots) that the engine save did not write back.
-            var stems = new PorSaveGame(File.ReadAllBytes(path)).PartyFileStems;
+            var stems = cotab ? new Cotab.CotabSaveGame(File.ReadAllBytes(path)).PartyFileStems
+                              : new PorSaveGame(File.ReadAllBytes(path)).PartyFileStems;
+            string[] exts = cotab ? [".SAV", Cotab.CotabEngineSave.ItemExtension, Cotab.CotabEngineSave.EffectExtension] : [".SAV", ".ITM", ".SPC"];
             foreach (var stem in stems)
-                foreach (var ext in new[] { ".SAV", ".ITM", ".SPC" })
+                foreach (var ext in exts)
                     if (gameFiles.ContainsKey(stem + ext) && !rebuilt.Any(f => f.Name == stem + ext))
                         r.Mismatches.Add($"engine save {Path.GetFileName(json)}: {stem + ext} not written back");
         }

@@ -3,6 +3,7 @@ using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
+using GoldBox.Data.Cotab.Dosbox;
 
 namespace GoldBox.Tools;
 
@@ -12,7 +13,7 @@ namespace GoldBox.Tools;
 ///   ecl-run   GAMEDIR SCRIPT [--vector N|all] [--save SAVGAMx.DAT] [--steps N] [--follow]
 ///             [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out FILE.jsonl]
 ///   ecl-check GAMEDIR [--vm PROFILE]
-///   ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]
+///   ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR] [--vm ecl-cotab-1.3]
 ///   view-compare GAMEDIR SAVGAMx.DAT REF.bin [--map] [--dump] [--keys ULRDSK]
 ///   save-area    GAMEDIR SAVGAMx.DAT OUT.DAT SCRIPT X,Y,F [--flag0 N] [--walls A,B,C]
 /// </code>
@@ -54,7 +55,7 @@ public static class Program
               goldbox-tools ecl-run   GAMEDIR SCRIPT [--vector N|all] [--save SAVGAMx.DAT] [--steps N] [--follow]
                                       [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out FILE.jsonl]
               goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3, ecl-cotab-1.3)
-              goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]
+              goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR] [--vm ecl-cotab-1.3]
               goldbox-tools view-compare GAMEDIR SAVGAMx.DAT REF.bin [--map] [--dump] [--keys ULRDSK]
               goldbox-tools save-area    GAMEDIR SAVGAMx.DAT OUT.DAT SCRIPT X,Y,F [--flag0 N] [--walls A,B,C]
               goldbox-tools save-overland GAMEDIR SAVGAMx.DAT OUT.DAT SCRIPT X,Y,F [CELL=VALUE …]
@@ -197,12 +198,13 @@ public static class Program
         if (a.Length < 1)
             return Usage();
         var dir = new PorGameDirectory(a[0]);
-        string? fixtures = null, only = null, traceOut = null;
+        string? fixtures = null, only = null, traceOut = null, vmName = null;
         for (int i = 1; i < a.Length; i++)
         {
             switch (a[i])
             {
                 case "--capture": only = a[++i]; break;
+                case "--vm": vmName = a[++i]; break;
                 case "--trace-out": traceOut = a[++i]; break;
                 default:
                     if (a[i].StartsWith("--", StringComparison.Ordinal))
@@ -210,6 +212,12 @@ public static class Program
                     fixtures = a[i];
                     break;
             }
+        }
+        if (vmName is not null && vmName != "ecl-por-1.3")
+        {
+            if (vmName != "ecl-cotab-1.3")
+                throw new ArgumentException($"no golden captures for {vmName} (ecl-por-1.3, ecl-cotab-1.3)");
+            return CotabCompare(dir, fixtures, only, traceOut);
         }
         fixtures ??= PorGoldenCaptures.FindFixtures(Directory.GetCurrentDirectory())
             ?? throw new ArgumentException("fixtures folder not found; pass it after GAMEDIR");
@@ -228,6 +236,35 @@ public static class Program
             tw?.Dispose();
             Console.Write(r.ToString());
             if (r.Outcome == CaptureOutcome.Diverged)
+                diverged++;
+        }
+        Console.WriteLine($"diverged: {diverged}");
+        return diverged == 0 ? 0 : 1;
+    }
+
+    /// <summary>Curse v1.3 traces (tests/fixtures-private/cotab/dosbox-v1.3, docs/re/dosbox-trace-method.md).</summary>
+    private static int CotabCompare(PorGameDirectory dir, string? fixtures, string? only, string? traceOut)
+    {
+        fixtures ??= CotabGoldenTraces.FindFixtures(Directory.GetCurrentDirectory())
+            ?? throw new ArgumentException("fixtures folder not found; pass it after GAMEDIR");
+        int diverged = 0;
+        foreach (var s in CotabGoldenTraces.All.Where(s => only is null || s.Name == only))
+        {
+            var cmp = new CotabTraceReplay(fixtures, dir);
+            StreamWriter? tw = null;
+            if (traceOut is not null)
+            {
+                Directory.CreateDirectory(traceOut);
+                tw = new StreamWriter(Path.Combine(traceOut, s.Name + ".jsonl"));
+                cmp.TraceOut = tw;
+            }
+            var r = cmp.Compare(s);
+            tw?.Dispose();
+            Console.Write(r.ToString());
+            bool expected = r.Outcome == CaptureOutcome.Diverged && s.ExpectedMatch == r.TraceMatched;
+            if (expected)
+                Console.WriteLine($"  expected divergence (G6): {s.Why}");
+            else if (r.Outcome == CaptureOutcome.Diverged)
                 diverged++;
         }
         Console.WriteLine($"diverged: {diverged}");

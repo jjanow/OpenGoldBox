@@ -48,6 +48,21 @@
         "null"
       ]
     },
+    "cueWords": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "commands": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "source": {
       "type": [
         "object",

@@ -28,12 +28,36 @@ public sealed record PcSoundDocument
     public int TimerDivisor { get; init; }
     public int BiosChainTicks { get; init; }
     public int? CueTable { get; init; }
+
+    /// <summary>
+    /// The cue table's 16 command words themselves, when the module has no <c>rules/program.json</c> to read them from
+    /// (Curse, docs/re/sound.md §6). Preferred over <see cref="CueTable"/> when present.
+    /// </summary>
+    public int[]? CueWords { get; init; }
+
+    /// <summary>
+    /// The game's sound unit around the driver (<see cref="PcSoundCommandUnit"/>): <c>por-1.3</c> (default when
+    /// absent) or <c>cotab-1.3</c> (Curse: timer resident, no auto-stop; docs/re/sound.md §6.2).
+    /// </summary>
+    public string? Commands { get; init; }
     public SourceRef? Source { get; init; }
 
     public const string DriverPor13 = "por-1.3";
+    public const string CommandsCotab13 = "cotab-1.3";
 
-    public static PcSoundDocument From(PcSoundDriverImage d, int? cueTable) => new()
+    /// <summary>The sound unit named by <see cref="Commands"/>; an unknown name fails.</summary>
+    public PcSoundCommandUnit CommandUnit() => Commands switch
     {
+        null or DriverPor13 => PcSoundCommandUnit.Por13,
+        CommandsCotab13 => PcSoundCommandUnit.Cotab13,
+        _ => throw new FormatException($"{RelativePath}: unknown sound command unit '{Commands}'"),
+    };
+
+    public static PcSoundDocument From(PcSoundDriverImage d, int? cueTable, IReadOnlyList<int>? cueWords = null,
+        PcSoundCommandUnit unit = PcSoundCommandUnit.Por13) => new()
+    {
+        CueWords = cueWords?.ToArray(),
+        Commands = unit == PcSoundCommandUnit.Cotab13 ? CommandsCotab13 : null,
         Driver = DriverPor13,
         Origin = d.Origin, Data = d.Bytes,
         SpeakerSongs = d.SpeakerSongs, TandySongs = d.TandySongs,

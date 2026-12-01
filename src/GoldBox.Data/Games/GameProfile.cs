@@ -80,7 +80,7 @@ public static class GameProfiles
         Id = "cotab",
         Title = "Curse of the Azure Bonds",
         Vm = EclProfiles.Cotab13Name,
-        Rules = null, // [?] no Curse rules profile yet (program tables not located: survey-cotab.md §8.10)
+        Rules = "cotab-1.3", // the tables located so far (PorRulesProfiles.Cotab13; re/cotab-program-tables.md)
         Disks = 6,
         ConfigFile = "CURSE.CFG",
         // TILES (the protection glyphs) is optional to the program, so the config file counts as well.

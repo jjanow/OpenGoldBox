@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -146,7 +146,7 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
   name animation (START 0x2BB1 / 0x2D07, only in a fight), a missile's flight (OVR 0x15011 / 0x15069: cue 2620, the
   flight, cue 262C), a spell's flight (0x27E08 / 0x27E56), Hold Person's further targets (0x286F5 / 0x2874E) and the
   body routine (0x31554 / 0x317D6). Inside, a tune runs to its end or until set auto-stop(10)
-  uninstalls the timer, which silences it. Some tunes never end by themselves (speaker tune 7 loops), so the
+  uninstalls the timer, which silences it. Some tunes outlast the animation (speaker tune 7 sounds 600 ticks, 2.5 s), so the
   animation's length is the sound's length.
 - **Auto-stop on** (everything else, e.g. step, impact, miss, bump): install, start the tune, wait sound delay(10),
   silence, uninstall. The DOS clock moves only when the BIOS handler runs (every 13th driver tick), in steps of 5 or
@@ -604,7 +604,115 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
 - Tools: `goldbox-tools amiga-sound` (`--song`, `--effect CUE@SECONDS`, `--no-filter`, `--mute MASK`,
   `--rate`). The captures and capture scripts were not kept.
 
-## 6. Open `[?]`
+## 6. Curse of the Azure Bonds DOS v1.3 (P, E)
+
+Addresses: `root:xxxx` = offset in Curse's EXEPACK-expanded `START.EXE` (cotab13 Ghidra project); the sound unit is
+segment **0x0699** (image 0x6990), so CS:xxxx = root:(0x6990 + xxxx); DS = DGROUP 0x0ABE; OVR = Curse's `GAME.OVR`
+file offset. Routine pairs: cotab-routine-ledger.md, "START segment 0699".
+
+### 6.1 The driver and its data: PoR's, moved (P, E)
+
+- Same driver code as PoR's (ledger: the tick, voice step, stream, note, port and programmer routines SAME or
+  CHANGED-layout/constants only). Timer install CS:12BF (root:7C4F), uninstall CS:12F4 (root:7C84), interrupt
+  **CS:132D** (root:7CBD), speaker programmer CS:1685 (root:8015), Tandy programmer CS:16F1 (root:8081), gate
+  CS:175D (root:80ED, byte CS:0150). Divisor 5041, BIOS chain every 13 ticks: same rates as PoR.
+- Data: **CS:011A – CS:12BE** (0x11A5 bytes, as long as PoR's CS:01D7 – CS:137B). Byte for byte PoR's data moved
+  down 0xBD: the 356 differing bytes are 217 words (stream, envelope, LFO and table pointers) that are PoR's − 0xBD;
+  nothing else differs. Song table A CS:04A2, B CS:054A (21 tunes each), speaker voices CS:0170, current tune
+  CS:0142, chain count CS:011A, busy flag CS:011B.
+- So **Curse's tunes are PoR's tunes**. E: `por_sound_oracle.py` on Curse's files (fixture
+  `cotab/program-v1.3/sound_driver.json`): every tune on both devices, 600 ticks, and the three tune-over-tune cases
+  write exactly PoR's ports on every tick; only Tandy tune 18 differs (its stream reads driver code, as in PoR; no
+  caller in either game). `CotabSoundTests` runs the importer's data through `PcSoundDriver` against it.
+- Audible lengths (oracle, 3000 ticks; the last tick that turns the speaker on (61h bits 0–1 = 3) / writes a Tandy
+  attenuation below 15; speaker / Tandy): 1 240 / 192, 2 35 / 49, 3 210 / 240, 4 176 / 376, 5 150 / 240, 6 65 / 20,
+  7 600 / 564, 8 9 / 60, 9 8 / 16, 10 340 / 428, 11 30 / 30, 12 107 / 118, 13 33 / 25 (PoR's are the same). Every
+  tune falls silent by itself, no voice drones on; the longest, tune 7, after 2.5 s.
+- Exit countdown: the interrupt's first step (CS:1338) decrements the word CS:011E when non-zero; at 0 it resets the
+  video mode, writes the 0x21 bytes at CS:0120 (stored with bit 7 set, masked with 7Fh) through INT 10h 13h and
+  quits with INT 21h 4Ch, code 255. PoR has the same step with the word always 0. The unit init CS:00FF (root:6A8F,
+  run at START 0x3E) points DS:4FAC/4FAE at CS:011E and clears it.
+
+### 6.2 The sound unit: no auto-stop, timer resident (P, E)
+
+| Entry | What |
+|---|---|
+| CS:0000 | a 32-byte set constant: bits 0–15 and 255 (no sound time, no delay: both GONE, ledger) |
+| CS:0020 (root:69B0) | **Sound command(cmd)**: a set test (System 0x08F7:0D77) refuses cmd outside 0..15 / 255. 0: tune 0 on the Tandy then the speaker (the gate is not closed); 1: open the gate; 255: tune 0 on both, timer uninstall, DS:5C06 = 0; 2..14: tune **cmd − 1** on the device of the mode; 15: DS:4FAC's word (CS:011E) = 5000, the exit countdown (5000 ticks = 21.1 s). 0, 1, 255 and 2..14 do nothing in mode 2 |
+| CS:00D4 (root:6A64) | **Install** (PoR's suspend): DS:5C05 = mode, DS:5C06 = 1; unless mode 2: timer install, tune 0 on the speaker then the Tandy. The timer **stays installed** |
+| CS:00FF (root:6A8F) | unit init (exit countdown pointer, above) |
+
+- **Mode** DS:5C04 from `CURSE.CFG`'s sound letter (START 0x21F7): `T` → 1 (Tandy), `P` → 0 (speaker), else 2
+  (off). The numbers are PoR's swapped (PoR: 0 Tandy, 1 speaker); the letters pick the same devices. DS:5C05 saved
+  mode, DS:5C06 the timer-wanted flag.
+- **No auto-stop.** The start-up installs the timer once (START 0x126, CS:00D4) and it ticks from then on. A
+  command only programs the driver: no install, no sound delay, no uninstall, so the program does not wait in it
+  (PoR stalls 59–110 ms on every auto-stop sound, §2.4) and every tune plays to its end (§6.1 lengths) or until the
+  next command restarts the voices. There are no resident brackets (no set auto-stop routine).
+- **Ctrl-S** (root:6812, key 13h): sound on → DS:5C05 = mode, command 0, mode = 2; sound off → if DS:5C05 is in the
+  set at 0x083F:00E2 `[?]` (not read; 0 or 1 expected), mode = DS:5C05 and command 1. The timer keeps running.
+  The stop command root:6700 (PoR START 0x8990; called from root:6812 and the DAX loader's error path) sets mode =
+  DS:5C05 and sends command 255 (uninstall) before the program ends.
+- **Disk loads.** The DAX block loader root:64A8 (PoR START 0x8736) sends command 0 before it reads and command 1
+  after: a DAX load cuts the running tune. Ten places load overlay units by calling a unit head (the unit's
+  routine 0, which far-calls other unit heads: tpov_0060, 00A7, 0116, 003C, 0048, 0109, 0042, 0045, 0057, 011C)
+  inside a bracket "if DS:5C06: command 255; call; if not DS:5C06: CS:00D4" (START 0x12D–0x2B3 in the main
+  program, OVR 0x2125–0x2391 in tpov_003C:17E4): the timer is off while GAME.OVR is read, the tune is cut, and the
+  install puts tune 0 on both devices. Why the unit heads are called there (preloading) is `[?]`.
+- E: `por_sound_oracle.py --commands` on Curse's files (fixture `cotab/program-v1.3/sound_commands.json`: 300 cases,
+  2174 operations, 137,606 ticks; modes 0 / 1 / 2, every word 0..22, 255, 300, the bracket, installs, long ticks;
+  INT 21h 2Ch is not served, and no run asked for it). `PcSoundPlayer` with `PcSoundCommandUnit.Cotab13` matches
+  port write for port write, ticks, gate, tune, timer and the DS:5C06 flag (`CotabSoundTests`).
+- Command 15 has **no caller** in v1.3 (every far call to CS:0020 pushes a cue word, and the cue table ends at 14).
+  The code-wheel check tpov_003F:0118 (NEW, three tries) plays command 1 then **cue 25B8 (tune 4)** at OVR 0x4AD5
+  when the tries run out. The engine does not follow the countdown (copy protection).
+
+### 6.3 Cues and callers (P)
+
+Cue table **DS:25AC**, the same 16 words as PoR's (255, 0, 1, 2 … 14), found by the same shape. All far calls to
+CS:0020 in START and GAME.OVR (every one pushes a cue word):
+
+| Cue (DS) | Word | Tune | Curse callers (routine; PoR pair) | Against PoR |
+|---|---|---|---|---|
+| 25AC | 255 | stop | main program START 0x136–0x2A2 and tpov_003C:17E4 (overlay-load brackets, §6.2); stop command root:6700 | new: the brackets |
+| 25AE | 0 | silence | START 0x155 / 0x34D (main program), DAX loader 0x64DA, Ctrl-S off 0x6858 | PoR: no caller |
+| 25B0 | 1 | gate on | DAX loader 0x651C / 0x6637 / 0x66D1, Ctrl-S on 0x687E, code wheel OVR 0x4AD9 | PoR: no caller |
+| 25B2 | 2 | 1 | cast OVR 0x2F4EF (tpov_00C2:12E1, spell not 47 / 51); 0x2FB42 (tpov_00C2:1B24, paired with PoR 0x28799, which is not PoR's Hold Person bracket; role `[?]`) | `[?]` |
+| 25B4 | 3 | 2 | effect message OVR 0x398B9 (tpov_00ED:218A; PoR START 0x2B8B) | same |
+| 25B6 | 4 | 3 | effect message OVR 0x398AE | same |
+| 25B8 | 5 | 4 | body routine OVR 0x40EBC / 0x40F5B (tpov_0121:0E6F; PoR 0x3154B); code wheel failed OVR 0x4AE2 | new: code wheel |
+| 25BA | 6 | 5 | missile routine OVR 0x1608A / 0x160DB (tpov_008D:2BF1; PoR 0x14EAB) | moved (below) |
+| 25BC | 7 | 6 | attacks OVR 0x148AA / 0x14B4D (tpov_008D:14EB; PoR 0x13C01) | **no bump**: the refused step / failed door (PoR 0x176FE; Curse tpov_0099:0B80) calls the move routine (step tune) but plays no impact |
+| 25BE | 8 | 7 | Lightning Bolt (spell 51) cast OVR 0x2F4E4 | same |
+| 25C0 | 9 | 8 | attack with no hit OVR 0x14C25; missile routine OVR 0x16060 / 0x1611C | new: missile |
+| 25C2 | 10 | 9 | step: move OVR 0x18846 (tpov_0099:0813; PoR 0x16E06), turns OVR 0x18AC6 / 0x18B0B (tpov_0099:08DF), area loop OVR 0x42D9, a creature's step OVR 0x13C80 (tpov_008D:0748), ECL CALL $B200 (compared as 0x3201) with $03DE (DS:8B66) = 8 (OVR 0x3905) **or any value but 10** (0x3920) | ECL: PoR's CALL $BA03 (OVR 0x3AC6, DS:84CC) plays the step for 8, Fireball for 10 and nothing else; Curse the step for any value but 10 |
+| 25C4 | 11 | 10 | Fireball (47) cast OVR 0x2F4D5; ECL CALL $B200 with $03DE = 10 (OVR 0x3915) | same |
+| 25C6 | 12 | 11 | missile routine OVR 0x15F63 (its entry) and 0x16032 | moved (below) |
+| 25C8 | 13 | **12** | the introduction OVR 0x809 (tpov_0039:0632; PoR 0x6FB), after the `title` picture is drawn | **new**: PoR never plays tune 12 |
+| 25CA | 14 | 13 | nothing | as PoR |
+
+- **Missile routine** (tpov_008D:2BF1, OVR 0x15F59): tune 11 plays at its entry (PoR: tune 5 when the missile
+  leaves, tune 11 when it arrives). After the flight a switch on the byte [bp−3] (from the near call OVR 0x15D24)
+  picks the second cue: 2 / 7 / 14h → cue 25C0 (tune 8), 55h / 56h → 25BA (tune 5), 65h / 2Fh / 62h → 25BA, the
+  last case 25C0; one path plays 25C6 again (0x16032). What the byte is (a missile kind or icon) `[?]`.
+- **Curse adds** tune 12 (the title) and plays tunes 0 / 1 commands (silence, gate on) and the stop around loads.
+  **Curse drops** the bump's impact and every auto-stop cut. Tunes 13–20 are still never played; the cue table
+  still ends at tune 13.
+- Not checked in DOSBox-X yet `[?]`: the title's tune, a full-length tune in exploring (step: 9 / 17 ticks), the
+  Ctrl-S path.
+
+### 6.4 Module and engine
+
+- The Curse importer writes `audio/dos/pcsound.json` with PoR's reader (`PorSoundDriver`, by code; `CotabSound`):
+  `driver` `por-1.3` (the same sequencer), `commands` **`cotab-1.3`**, `cueTable` 0x25AC and the 16 `cueWords`
+  themselves (Curse's module has no `rules/program.json` to read them from).
+- Engine: `PcSoundPlayer(…, unit: PcSoundCommandUnit.Cotab13)` (`PorSound.Unit`, `PorModule.Sound()`,
+  `CotabGameDirectory.Sound()`): `StartUp()` installs and leaves the timer, `Cue`/`Command` program at once,
+  `BeginResident`/`EndResident` do nothing, 255 uninstalls, 15 and refused words are ignored. Not wired yet: Curse's
+  callers (cue points, the DAX and overlay-load cuts, Ctrl-S's command 0 / 1) belong to the Curse engine port.
+- Amiga Curse's sound is a later item (G8), not read.
+
+## 7. Open `[?]`
 
 - Auto-stop onset: the driver's first tick comes when the running BIOS period ends (up to 55 ms after the install,
   §2.4 "Cast tunes in flight"), the BIOS clock's phase: not modelled; the speaker's analogue filter; one repeated
@@ -612,4 +720,6 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
   s40).
 - Amiga (§5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
   tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
-- Which other SSI games share this driver and its tunes 12–20.
+- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6).
+- Curse (§6): what selects the missile routine's second cue; why the overlay-load brackets call the unit heads; the
+  Ctrl-S set at 0x083F:00E2; no DOSBox-X check yet.

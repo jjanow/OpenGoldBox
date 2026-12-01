@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Build Curse's text catalogue (CotabTextCatalog.cs) from PoR's (PorTextCatalog.cs).
+
+For every PoR key, the PoR routine that prints the string is found (a `mov di,imm / push cs / push di` string
+reference in its overlay unit), its Curse partner is taken from docs/re/cotab-routine-ledger.md, and the key gets the
+Curse string that partner references when its bytes equal PoR's. Two fall-backs: a string with PoR's bytes found once
+in Curse's GAME.OVR, and the hand-checked keys in ACCEPTED (same job, other wording: the aligned string reference of
+the paired routine, read in both programs). PoR's START.EXE keys moved into Curse's overlay (unit tpov_00ed), so
+Curse's catalogue holds only GAME.OVR offsets. Prints the C# entries (offsets only, no text) and a summary of the keys
+left out on stderr.
+
+usage: cotab_text_catalog.py --por-export DIR --cotab-export DIR --por-ovr GAME.OVR --cotab-ovr GAME.OVR [--repo DIR]
+"""
+import argparse, bisect, json, os, re, sys
+
+# Keys whose Curse string has other wording for the same job (read in both routines, s87): key -> how it was checked.
+ACCEPTED = {
+    'Msg.HmenuButton': 'HMENU button line, same routine (tpov_0039 HMENU), words reordered',
+    'Msg.Interrupted': 'rest interrupted line, same routine, other sentence',
+    'PartyMsg.ModifyPrompt': 'party menu Modify prompt, shorter',
+    'CombatMsg.SelectCoin': 'coin type prompt, one trailing space more',
+}
+# PoR's own end sequence, intro credits, passwords and file name: Curse has none of them.
+POR_ONLY = re.compile(r'^(End\.|Intro\.|Hall\.(Password|Understood)$|Fight\.Password$)')
+
+
+def pstr(b, o):
+    return bytes(b[o:o + 1 + b[o]])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--por-export', required=True)
+    ap.add_argument('--cotab-export', required=True)
+    ap.add_argument('--por-ovr', required=True)
+    ap.add_argument('--cotab-ovr', required=True)
+    ap.add_argument('--repo', default=os.path.join(os.path.dirname(__file__), '..', '..'))
+    a = ap.parse_args()
+
+    def load(export, ovr):
+        m = json.load(open(os.path.join(export, 'map.json')))
+        img = open(os.path.join(export, 'image.bin'), 'rb').read()
+        root = [u for u in m['units'] if u['name'] == 'root'][0]
+        return dict(start=img[:root['size']], ovr=open(ovr, 'rb').read(),
+                    units=[u for u in m['units'] if u.get('source') == 'GAME.OVR'])
+
+    por, cot = load(a.por_export, a.por_ovr), load(a.cotab_export, a.cotab_ovr)
+    pl = open(os.path.join(a.repo, 'docs/re/routine-ledger.md')).read()
+    cl = open(os.path.join(a.repo, 'docs/re/cotab-routine-ledger.md')).read()
+    pstarts = sorted(int(x, 16) for x in re.findall(r'^\| (0x[0-9A-F]+) \|', pl, re.M))
+    psstarts = sorted(int(x, 16) for x in re.findall(r'^\| START (0x[0-9A-F]+) \|', pl, re.M))
+    rows = re.findall(r'^\| (?:tpov_[0-9a-f]+:[0-9a-f]+|root:[0-9a-f]+) \| (0x[0-9A-F]+|—) \| \d+ \| (START 0x[0-9A-F]+|0x[0-9A-F]+|—)',
+                      cl, re.M)
+    cstarts = sorted(int(c, 16) for c, _ in rows if c.startswith('0x'))
+    p2c = {int(p, 16): int(c, 16) for c, p in rows if c.startswith('0x') and p.startswith('0x')}
+    ps2c = {int(p.split()[1], 16): int(c, 16) for c, p in rows if c.startswith('0x') and p.startswith('START')}
+
+    def unit(g, off):
+        return next(u for u in g['units'] if u['file_offset'] <= off < u['file_offset'] + u['size'])
+
+    def extent(starts, off):
+        k = bisect.bisect_right(starts, off) - 1
+        return starts[k], (starts[k + 1] if k + 1 < len(starts) else off + 0x400)
+
+    def refs(g, lo, hi):
+        u, b, out = unit(g, lo), g['ovr'], []
+        for i in range(lo, hi - 4):
+            if b[i] == 0xBF and b[i + 3] == 0x0E and b[i + 4] == 0x57:
+                so = u['file_offset'] + (b[i + 1] | b[i + 2] << 8)
+                if so < u['file_offset'] + u['size']:
+                    out.append((i, so))
+        return out
+
+    def curse_refs(cs):
+        return refs(cot, cs, extent(cstarts, cs)[1])
+
+    src = open(os.path.join(a.repo, 'src/GoldBox.Data/Por/PorTextCatalog.cs')).read()
+    ov_part, img_part = src.split('IReadOnlyDictionary<string, int> Image')
+    entry = r'\["([^"]+)"\] = (0x[0-9A-Fa-f]+)'
+    ovk = [(k, int(o, 16)) for k, o in re.findall(entry, ov_part.split('Overlay = new')[1])]
+    imk = [(k, int(o, 16)) for k, o in re.findall(entry, img_part)]
+
+    found, left = {}, {}
+    for k, o in ovk:
+        if POR_ONLY.match(k) or k == 'End.File':
+            left[k] = 'PoR only'
+            continue
+        s, u = pstr(por['ovr'], o), unit(por, o)
+        sites = [i for i, so in refs(por, u['file_offset'], u['file_offset'] + u['size']) if so == o]
+        pick, aligned = None, None
+        for site in sites:
+            rs, re_ = extent(pstarts, site)
+            if rs not in p2c:
+                continue
+            cr, pr = curse_refs(p2c[rs]), refs(por, rs, re_)
+            same = [so for _, so in cr if pstr(cot['ovr'], so) == s]
+            if same:
+                pick = (same[0], 'routine')
+                break
+            if len(pr) == len(cr):
+                aligned = cr[[j for j, (ii, _) in enumerate(pr) if ii == site][0]][1]
+        if not pick:
+            hits = [m.start() for m in re.finditer(re.escape(s), cot['ovr'])]
+            if len(hits) == 1:
+                pick = (hits[0], 'content')
+            elif k in ACCEPTED and aligned:
+                pick = (aligned, 'accepted')
+            elif len(hits) > 1:
+                left[k] = f'{len(hits)} copies, reader not paired'
+            else:
+                left[k] = 'other wording [?]' if aligned else 'not found [?]'
+        if pick:
+            found[k] = pick
+    for k, o in imk:
+        s, pick = pstr(por['start'], o), None
+        for rs in psstarts:
+            _, re_ = extent(psstarts, rs)
+            b = por['start']
+            reads = any(b[i] == 0xBF and b[i + 3] == 0x0E and b[i + 4] == 0x57
+                        and 0 <= o - (b[i + 1] | b[i + 2] << 8) <= rs and (o - (b[i + 1] | b[i + 2] << 8)) % 16 == 0
+                        for i in range(rs, re_ - 4))
+            if reads and rs in ps2c:
+                same = [so for _, so in curse_refs(ps2c[rs]) if pstr(cot['ovr'], so) == s]
+                if same:
+                    pick = (same[0], 'routine (START → overlay)')
+                    break
+        if pick:
+            found[k] = pick
+        else:
+            left[k] = 'not found [?]'
+    for k, (off, how) in found.items():
+        print(f'        ["{k}"] = 0x{off:X},' + (f' // {how}' if how != 'routine' else ''))
+    kinds = {}
+    for k, why in left.items():
+        kinds.setdefault(why, []).append(k)
+    print(f'found {len(found)}, left out {len(left)}', file=sys.stderr)
+    for why, ks in kinds.items():
+        print(f'  {why}: {len(ks)}: {" ".join(ks)}', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

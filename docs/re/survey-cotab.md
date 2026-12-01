@@ -168,8 +168,8 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
   34 items). Curse has no `SQRPACI`/`BACPAC`, so in a dungeon fight tiles 0x19–0x21 hold whatever an earlier load left
   there `[?]` (not run). DUNGCOM has 25 items, RANDCOM 6, all 24×24, as PoR's (content differs).
 - **Overland.** Curse has no PoR-style overland tile map in the files: the overland is scripts 80/81 with
-  $4BE6 = 0 and the BIGPIC 121 picture (a region map drawn as one 304×120 picture). Where the travel positions and
-  terrain live (script tables or program) is `[?]` (VM side).
+  $4BE6 = 0 and the BIGPIC 121 picture (a region map drawn as one 304×120 picture). Travel is by menus between
+  named locations in those scripts, with no positions or terrain (`cotab-program-tables.md` §6).
 - **No-wrap edge rule** (PoR: scripts 0 and 10; SotSB: 0 and 80): Curse keeps PoR's 0 and 10, which no Curse block
   uses, so every Curse map wraps (`cotab-ecl.md` §7, which keeps the step logic open).
 
@@ -249,9 +249,30 @@ of each kind rendered to PNG and looked at):
   over the classes held. Curse's DS:3EA2 for cleric, druid, fighter, paladin, ranger, magic-user, thief, monk is 02,
   10, 08, 40, **40**, 01, 04, 20: the ranger shares the paladin's bit and **no class has 0x80** (PoR: ranger = 0x80,
   `item-format.md`). 96 of the 128 types differ from PoR's `ITEMS`; byte 13 differs in 95 of them, by
-  bit 0x80 alone in 79, and for 76 types that bit is the whole difference. The bit is never matched in Curse. The
-  other 20 types also differ in other bits of byte 13 or in bytes 0–12 and 14: per-type rule changes `[?]` (not
-  mapped).
+  bit 0x80 alone in 79, and for 76 types that bit is the whole difference. The bit is never matched in Curse.
+  - **Who writes and reads it.** DS:3EA2 is read at two places only, both summing it into 0x12B (a sum, not an OR):
+    `tpov_00fe:03c6` (OVR 0x3B16A: classes with a level, or an old level below the current top level) and
+    `tpov_00a7:1089` (OVR 0x21070: classes with a level). Byte 13 (DS:5D1D) has exactly five readers, all `and` with 0x12B: OVR 0xD1D9, 0xD28F
+    (`tpov_005a:1673`, the weapon auto-ready), 0x29079 (`tpov_00af:1ed6`), 0x3B1BC (`tpov_00fe:03c6`, unready what
+    the classes cannot use) and 0x3BED1 (`tpov_00fe:0eed`). A byte search finds no other DS:3EA2 or DS:5D1D access.
+  - So a ranger passes the test wherever a paladin does and through no other bit. Whether that sharing is meant is
+    the open question below; the import labels what the program does.
+  - The class names sit at DS:0CB8 (string[26], 27 bytes per class; PoR's DS:0D38). The importer writes the bits
+    with these names as `classBits` in `records/itemTypes.json` (`CotabItemClassBits`, `module-format.md` §11).
+  - `gbitem.py basetable` labels `usable_by` with PoR's bits (ranger = 0x80), so its `usable_by` is wrong for Curse;
+    its other fields hold.
+- **The other differences are entry values, not a new layout.** The 20 types that differ in more than bit 0x80:
+  - Masks only: 44, 66, 73, 83, 84, 87, 89 (other bits of byte 13 too).
+  - 8 (Dagger): range 1 → 0. 9 (Darts): flags 0x10 → 0x1A (adds AI ranged 0x08 and dex bonus 0x02).
+  - 60–62 (scrolls): hands 2 → 0.
+  - 94–96 hold other items (PoR: missile weapons, range 16–22; Curse: Drow Mace, Elfin Chain Mail and Drow Chain
+    Mail by the shipped records' names), and 97–101, all 0 in PoR, are new types (Drow Long Sword, Spines, Ring,
+    Dart, Staff Sling).
+  - The program reads the entries the PoR way: the auto-ready routine `tpov_005a:1673` reads byte 0 as the slot
+    (0 weapon, 1 shield), byte 1 as hands, byte 12 as range, byte 13 as the mask and byte 14's bits 0x01 arrows,
+    0x08 AI ranged, 0x10 thrown, 0x80 bolts, as `item-format.md`. The other bytes' readers in Curse were not each
+    re-read; a displacement search (DS:5D10 + k) finds hits for every byte but 4 and 8 (PoR reads 4 through
+    whole-entry copies). Byte 15 is 0 in both tables; its few hits (mostly START) were not confirmed as reads `[?]`.
 - **Item names** come from the program as in PoR: `gbitem.py items`, `words`, `random` and `basetable` work on the
   Curse files with `--exe` on the Curse folder unchanged (its byte patterns find Curse's tables); all 12 `ITEM<d>` /
   `MON<d>ITM` files list with no error. Item types 0–127 index `ITEMS`; every one of the 390 shipped item records has
@@ -267,7 +288,7 @@ items, 81 monsters, 137 monster items, 119 monster effects, 128 item types, 390 
 ## 6. Saves
 
 - **`SAVGAMx.DAT`, 13,149 bytes** (x = A..J): PoR's scheme with the four VM areas moved ($4B00, $7C00, $7A00, and the
-  **7,680-byte script area $8000 saved**), position at 12,801, the two interface bytes, then **12 new bytes of
+  **7,680-byte script area $8000 saved**), position at 12,801, the two game-mode bytes (DS:4FD4, DS:4FD3), then **12 new bytes of
   wall-set slots** (three × WALLDEF id word, slot word; −1 = empty) at 12,808, the party count at 12,820 and eight
   41-byte member stems at 12,821. Full table: `cotab-character-format.md` "Save game"; writer/reader
   `tpov_00a1:3f5e` / `:37b5` (OVR 0x1F68F / 0x1EEE6). PoR is 13,137 (the 12 slot bytes are the whole difference).
@@ -314,7 +335,8 @@ and friends) assumes that Curse breaks, file by file:
 3. **Scripts.** `SplitScript` drops the same 2-byte prefix (0x1388): unchanged. The VM profile must be Curse's
    (base $8000, regions moved; not `ecl-por-1.3`), and the area builder's **disk cell** is **$7F12** (PoR $6E12),
    written as the plain disk number (not SotSB's (v + 1) div 2). Built: `ecl-cotab-1.3` (`cotab-ecl.md`).
-   `NoWrapScripts {0, 10}` is PoR's and Curse's (no Curse block has either id, section 2).
+   `NoWrapScripts {0, 10}` is PoR's and Curse's (no Curse block has either id, section 2). **Built**:
+   `CotabImporter.NoWrapScripts`, read in the map accessors `tpov_0116:0573/06a2/07a5` (`cotab-ecl.md` §7).
 4. **Areas.** PoR's `Area` finds maps through LOADFILES on the script's disk; Curse adds scripts with no map (18, 33,
    35, 48: they keep the caller's map) and the three disk-1 overland scripts (no map; BIGPIC 121 as the backdrop).
 5. **Maps.** `PorGeo` (1,026 bytes, 0x0400) reads all 16 unchanged. `MapLayers` and `MapFromGeo` unchanged.
@@ -326,11 +348,16 @@ and friends) assumes that Curse breaks, file by file:
 8. **Items, effects, treasure.** Record sizes and layouts unchanged (`PorRecordFields.Item` / `Effect` fit). Item
    names come from the program; spell ids in item props go up to 100.
 9. **ITEMS.** Same codec, but the **class-mask labels** (byte 13) must be Curse's: bit 0x40 = paladin and ranger,
-   bit 0x80 unused.
+   bit 0x80 unused. **Built**: `records/itemTypes.json` with `classBits` read from DS:3EA2 and DS:0CB8 (section 5).
 10. **Program data (`PorProgramData`, `PorTextCatalog`, `PorRulesTables`, `PorOverland`, `PorSoundDriver`).** These
-    locate tables by code patterns or by PoR v1.3 offsets. EXEPACK and the `FBOV` overlay are handled, but every
-    table location, the text catalogue (fixed PoR `GAME.OVR` offsets), the overland map (PoR's tile map does not
-    exist in Curse) and the sound driver must be found again in Curse's program `[?]`.
+    locate tables by code patterns or by PoR v1.3 offsets. **Built (part):** `cotab-program-tables.md`: the text
+    catalogue (405 keys), spell names and table (100 ids), experience, THAC0, saves, thief tables, turn undead, AI
+    steps, random items, item words and the camp menu line, found through their readers (`CotabProgram`), written as
+    `text/en.json` and six `rules/*.json` under `cotab-1.3`. Still `[?]`: the spell-slot tables (located, not
+    decoded), temple list, effect name lists, NPC portraits, combat map tables. The overland has no tile map (menu
+    travel in scripts 80/81, `cotab-program-tables.md` §6).
+    **Sound done:** `PorSoundDriver` finds Curse's driver unchanged (PoR's data moved down 0xBD, every tune the
+    same); Curse's sound unit differs (timer resident, no auto-stop): `sound.md` §6, `audio/dos/pcsound.json`.
 11. **Art.** `PorArtCodec` decodes every Curse picture; keying by file name + id is required (ids repeat with
     different art across disks). New files to carry: `BIGPIC*` (backdrops), `SKY` (bitmap sky, EGA/Tandy),
     `TILES` (protection glyphs; optional). Absent PoR files the code expects: `BACPAC`, `SQRPACI`, `ICON`, `FINAL5`
@@ -340,7 +367,8 @@ and friends) assumes that Curse breaks, file by file:
     areas, the 12 wall-set bytes and the party block at 12,820 is needed; members are 422-byte `.SAV` + `.SWG` +
     `.FX`. The character side already exists (`GoldBox.Characters/CotabCharacterFiles.cs`, `CotabCharacterCodec.cs`).
     An engine save keeps the script bytes (as PoR). The shipped save has an empty script area and $4BF2 = 0
-    (fresh start), which the save import must accept.
+    (fresh start), which the save import must accept. **Built:** `CotabSaveGame` / `CotabEngineSave`, the shipped
+    save as `saves/a.json` (`module-format.md` §15 "Curse", `cotab-character-format.md` "Save game").
 13. **Start-up.** A new game starts script 1 on disk 2 (PoR: its own start); the unattended run (script 82, disk 1) can
     be ignored.
 
@@ -350,11 +378,14 @@ and friends) assumes that Curse breaks, file by file:
 2. Scripts, maps and areas (unchanged codecs; Curse VM profile name, disk cell $7F12, the map-less scripts).
    **Done:** `goldbox-import cotab` (`docs/module-format.md` §16.1); the records' lists and the DOS art too.
 3. Records: the 422-byte creature field set for monsters; items, effects, treasure and `ITEMS` with Curse's class
-   bits. `gbchar_cotab.py check` is the oracle.
+   bits. `gbchar_cotab.py check` is the oracle. **Done** (`ITEMS` with `classBits`).
 4. Art: the same DOS codec over every DAX (file name + id keys), plus BIGPIC, SKY, TILES.
 5. Saves: the 13,149-byte `SAVGAMx.DAT` into an engine save, with the existing Curse character codec for the members.
-6. Program data last: the rule, text, spell (ids 1–100), overland and sound tables from Curse's `START.EXE`/`GAME.OVR`
-   (needs the VM and rules surveys first).
+   **Done:** `CotabEngineSave` (byte-exact round trip of the shipped save and three DOSBox-X saves); loading one into a
+   game waits for a Curse game host.
+6. Program data last: the rule, text, spell (ids 1–100), overland and sound tables from Curse's `START.EXE`/`GAME.OVR`.
+   **Part built:** texts, spells, experience, level stats, turn undead, AI steps, random items
+   (`cotab-program-tables.md`); sound done (`sound.md` §6).
 
 ## Open `[?]`
 
@@ -366,8 +397,8 @@ and friends) assumes that Curse breaks, file by file:
 - The FINAL and ICON name constants (any caller?); TITLE 3/4 placement; the non-CGA sky draw; the CHEAD/CBODY
   size-letter rule against PoR's.
 - Combat ground tiles 0x19–0x21 in a dungeon fight (no SQRPACI/BACPAC).
-- Where the overland travel data lives (VM side).
-- `ITEMS`: meaning of the non-mask differences from PoR's table.
+- Overland travel: menu travel in scripts 80/81 (`cotab-program-tables.md` §6); the pairing of its location tables is
+  not confirmed by a run.
 - **Ranger usability bit**: DS:3EA2 gives the ranger 0x40, the paladin's bit, while PoR's ranger bit 0x80 was added
   to 79 Curse item types and matches no class. As read, a Curse ranger passes the test exactly where a paladin
   does (mask bit 0x40), never through bit 0x80. Intended or an original bug is not settled (no shipped character is a

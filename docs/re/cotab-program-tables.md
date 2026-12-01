@@ -1,0 +1,146 @@
+# Curse of the Azure Bonds (DOS v1.3): program tables and texts
+
+Status: **partly built**. Where Curse's program (START.EXE, GAME.OVR) keeps the tables and texts PoR's importer reads
+(`survey-cotab.md` §8.10), how each was found, and what the importer writes from it. Addresses as in `survey-cotab.md`:
+DS:NNNN = Curse's data segment (paragraph 0x0ABE of the EXEPACK-expanded START.EXE), "OVR 0xNNNN" = a v1.3 GAME.OVR
+file offset (`tpov_NNNN:off` in the `cotab13` project), `root:NNNN` = expanded START.EXE. PoR addresses are PoR v1.3's.
+
+Method: each table is found through the code that reads it. The PoR reader comes from `PorProgram` / `PorSpellData`
+(or the PoR spec), its Curse partner from `cotab-routine-ledger.md`, and the table's bytes are compared with PoR's.
+Code: `GoldBox.Data.Cotab.CotabProgram` (the locator, over the shared `PorProgram` reader),
+`CotabTextCatalog`, `Module.Cotab.CotabProgramImport` (the module files).
+
+## 1. Text catalogue
+
+PoR's catalogue (`PorTextCatalog`, 499 GAME.OVR keys and 8 START.EXE keys) mapped onto Curse's GAME.OVR by
+`tools/scripts/cotab_text_catalog.py` (reads the two Ghidra exports, both GAME.OVR files and the two ledgers; prints
+offsets only):
+
+1. For each PoR key, the PoR routine that references the string (`mov di,imm / push cs / push di`) is found, and its
+   Curse partner from the ledger. The key takes the string that partner references **with PoR's bytes**.
+2. Else a string with PoR's bytes found once in Curse's GAME.OVR (the reader was not paired).
+3. Else a hand-checked key: the partner's string at the same reference index, with other wording for the same job (4
+   keys: `Msg.HmenuButton`, `Msg.Interrupted`, `PartyMsg.ModifyPrompt`, `CombatMsg.SelectCoin`).
+
+**PoR's START.EXE strings moved into the overlay:** the status panel's three words, Guard's message, the two heal
+messages and the member pick's two words sit in unit `tpov_00ed` (OVR 0x380BA–0x3A4C1), beside the partners of PoR START
+0x1583, 0x3226, 0x2EEA and 0x37E8. So Curse's catalogue holds only GAME.OVR offsets (`ProgramTextCatalog` picks the
+catalogue by GAME.OVR's size: PoR 206,105, Curse 272,137).
+
+Result: **405 keys** in `text/en.json`: 385 by the paired routine, 8 of them the START.EXE strings below, 8 by content, 4 hand-checked. Left out (102):
+
+| Why | Keys |
+|---|---|
+| PoR only (46) | `End.*` and `End.File` (PoR's end sequence), `Intro.*` (PoR's credits), `Hall.Password`, `Hall.Understood`, `Fight.Password` |
+| Other wording, not checked `[?]` (11) | `Msg.MonstersOn/Off`, `Msg.PortraitsOn/Off` (Curse's Display options at those places are other switches: Curse has 26 string references there against PoR's 22), `Msg.RestMenu` (other hotkeys), `CombatMsg.Blocked`, `CombatMsg.HandlerCharmGazes`, `CombatMsg.HandlerHeldFast`, `CombatMsg.HandlerStartsTraining`, `CombatMsg.SpellItemUncursed`, `EffectMsg.Reading` |
+| Several copies, reader not paired `[?]` (4) | `Msg.IsItADeal`, `CombatMsg.HandlerStronger`, `CombatMsg.StatusDrainKilled`, `EffectMsg.CharmGaze` |
+| Not found `[?]` (41) | the Display list's title and labels (`Msg.DisplayTitle`, `EffectLabel.0/1/2/4/6/7`), the spell book words (`Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed`, `CombatOnly`, `Hall.ToChooseFrom`), both `ViewPrompt`s, the coin prompts (`Msg.TradeSelectCoin`, `Msg.SelectCoin`), duel / loot / shop / end titles (`Msg.LostDuel`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`), `Msg.CampPrompt`, `Msg.RiverBlocks`, the party menu's `KeepCharacter`, `AddExit`, `PortraitMenu`, and 15 effect handler messages (`CombatMsg.Rots`, `StatusRotsAway`, `Drained*`, `StatusDeadForever`, `StatusEscapes`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`, `EffectMsg.FearParalysis`, `FearWeakened`, `AuraParalysis`) |
+
+Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
+Curse screens that print them.
+
+## 2. Spell names and the spell table
+
+- **Spell table DS:37DC**: entry id at DS:37DC + 16·id, ids 1–100, 16 bytes in PoR's field order. Reader: the casting
+  class test `mov cl,4 / shl di,cl / mov al,[di+37DC] / cmp al,0 / jne` at OVR 0x39F5E in `tpov_00ed:286f` (the
+  partner of PoR START 0x3262, which reads DS:31FA) and at OVR 0x2DFF2; 66 `mov cl,4 / shl di,cl` reads in GAME.OVR
+  index fields 0–15 the same way. Entries 101 on are other data.
+- Against PoR's ids 1–56: field 0 (casting class) is 0, 1 (ids 77–80), 2 (PoR's 1) or 3 (ids 36, 57, 59–65, 90,
+  95–99), so Curse numbers the casting classes anew `[?]` (which value is which class is not read); field 13 (AI priority) differs in 17 spells; the other
+  fields differ in 8 cells. Ids 57–100 are Curse's new spells and item powers.
+- **Spell names DS:27BF**: string[40], id × 41, ids 1–100; readers `mov dx,41 / mul dx / mov di,ax / add di,27BF` at OVR
+  0x1A0D8, 0x2E524, 0x2E7D3, 0x2F2E4 (PoR: DS:28E9 at four places). The array ends where spell 1's entry starts
+  (DS:37EC), as PoR's ends at its table (one entry earlier there). Ids 57, 59–65, 95–99 are empty (item powers);
+  1–56 are PoR's names.
+- Written: `text/en.json` `spellNames` (100 entries, the empty ones as ""), `rules/spells.json` (profile `cotab-1.3`,
+  100 entries).
+
+## 3. Other tables found
+
+| Table | Curse | PoR | Reader (Curse; PoR partner) | Check |
+|---|---|---|---|---|
+| Turn undead | DS:0369 | DS:0447 | OVR 0x14678 in `tpov_008d:1228` (0x13965): row × 10 + column, the row from a DS table (`mov al,[di+00E9]`), not the record | rows 1–10 equal PoR's |
+| AI step pattern | DS:02B8 | DS:02AE | OVR 0xC196 in `tpov_005a:073b` (0xB235), 0xC62D in `:09d1` (0xB3B2); PoR's pattern unchanged | rows 1–6 equal PoR's |
+| Random item array | DS:082E | DS:0970 | OVR 0x2D450, 0x2D4CD in `tpov_00ba:1007` (0x25C99); PoR's pattern | same shape; some words differ (Curse's own items) |
+| Item name words | DS:1042 | DS:10A7 | string[20] array, PoR's locator (stride 21, 250+ readable words) | `gbitem.py` already reads it. **Not in the module** `[?]`: PoR's engine reads the words from `rules/program.json`'s data segment, which Curse does not get, so a Curse module names no item yet |
+| Camp menu line | DS:042A | DS:0508 | OVR 0x1B417 in `tpov_009d:242b` (0x196A0); found by the camp loop's opening, not PoR's DS:49F3 anchor | the line differs (Curse's own commands) |
+| Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text |
+| View tables, sky colours, explore line | (as PoR's locator finds them) | START | `PorStartExe` reads them from Curse's START.EXE `[?]` (not compared) | |
+
+Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.json` (PoR's shapes, profile
+`cotab-1.3`); each rebuilds its bytes (`CotabProgramTests`, and the importer notes a file that does not).
+
+## 4. Experience and level stats
+
+**Experience DS:4293**: readers `mov dx,63h / mul dx / mov di,ax / add di,cx / cmp word [di+4295h],0` at OVR 0x24FB2
+(`tpov_00a7`) and 0x31DD9 (`tpov_00c2`); PoR's are the same code with 0x38 (GAME.OVR 0x1C55C, 0x29D12). So a class row
+is **99 bytes**: longints for levels 0–12 (levels 0, 1 are other data, as PoR's), then 47 bytes of 0/1 flags `[?]`
+(non-zero only for cleric, paladin, ranger, magic-user; not read). The reader takes level + 1, so at level 12 it reads
+the first flag bytes as a longint `[?]` (as PoR's reads past its rows). Druid and monk rows are −1 throughout; −1
+marks a level the class does not reach. Where PoR's class reaches a level, Curse's value is PoR's. Written:
+`rules/experience.json`, levels 2–12.
+
+**Level stats.** PoR's routine 0x2AA87 is Curse's `tpov_00fe:000f` (OVR 0x3AC6F), CHANGED-logic, with helpers
+`:07fb` and `:0aea`. The locator finds it by its opening (once in GAME.OVR) and reads each table's immediate at its
+place, checking the opcode (PoR's method):
+
+| Table | Curse | Index | PoR | Check |
+|---|---|---|---|---|
+| THAC0 | DS:3E3A (routine +0x3F2) | class × 13 + level, levels 0–12 | DS:3C7C, × 11 | ends at DS:3EA2, the class-bit table; cleric 0–10 equal PoR's. Fighter level 0 is 39 (PoR 40), fighter, paladin and ranger level 2 is 40 (PoR 41), magic-user levels 0–5 are 39 (PoR 40): differences, not errors |
+| Saving throws | DS:45BE (+0x8B9) | class × 0x3C + level × 5 + save, levels 1–12 | DS:426E, × 0x2D, 1–9 | cleric 1–9 equal PoR's; a class's level 0 cells are the class before's level 12 |
+| Thief by level | DS:3EC0 (+0xC47) | level × 8 + skill, levels 1–12 | DS:3CF3, 1–9 | 1–9 equal PoR's |
+| Thief by race | DS:3F20 (+0xC26) | race × 8 + skill, races 1–7 | DS:3D3B | follows level 11 (PoR: level 8); races 2–7 equal |
+| Thief by Dexterity | DS:3F33 (+0xCD9) | Dexterity × 5 + skill | DS:3D4E | Dexterity 9–18 equal |
+| Spell slots | DS:42BC, 43E5, 4448, 44AB (+0xBF, +0x18A, +0x245, +0x31B) | level × 5 + spell level 1–5 | DS:40BC, 41D4 (× 3) | **not decoded** `[?]`: the routine adds a table's row to the record's slot counts for every level up to the class level (increments, PoR's rows are totals); which class owns which table is not read |
+| Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race `[?]` (not decoded) |
+
+Written: `rules/levelStats.json` with THAC0, saves and the three thief tables and **no** `clericSlots` / `mageSlots`
+(optional fields; PoR's file always has them). The `cotab-1.3` rules profile carries the dimensions (experience
+stride 0x63 and levels 2–12, THAC0 13 levels, saves stride 0x3C and levels 1–12, thief levels 1–12); `por-1.3`
+keeps PoR's.
+
+## 5. Not located yet `[?]`
+
+- **Temple heal list**: PoR's locator (a stride-41 array of exactly ten names) finds none; Curse's temple
+  (`tpov_0042:0b11`, partner of 0x4F4E) is CHANGED-logic.
+- **Effect handler name lists** (PoR handlers 18, 26, 47, 48): PoR's pattern finds none.
+- **NPC portrait tables** (ADDNPC): PoR's pattern finds none.
+- **Combat map tables**: PoR reads them at fixed DS offsets (`PorCombatTables`); Curse's places are not read.
+- **Overland**: section 6.
+
+No `rules/program.json` is written: the engine's raw data-segment readers use PoR's fixed offsets.
+
+## 6. Area names and the overland
+
+**Area names.** Neither the program nor the scripts hold a name per area, as in PoR. The importer writes our own short
+names (`CotabAreaNames`, at most 19 characters), after the area list of GameBanshee's Curse walkthrough (PoR's come
+from Lee's FAQ), and only where the script's own text names or plainly shows the place: 1 and 2 Tilverton (2 loads
+map 1), 3 Tilverton Sewers, 4 Fire Knives Hideout, 16 Yulash, 17 Pit of Moander, 32 Zhentil Keep, 34 Beholder Cave,
+49 Hap, 51 Wizard's Tower (Dracandros), 64 Myth Drannor (script 80's init sets location 13 when coming from 64,
+and name entries 13 and 14 are both Myth Drannor), 67 Grand Ruined Temple, 80 and 81 Wilderness. No name `[?]`:
+18 and 21 (Moander's cult, 18 keeps its caller's map), 33 and 35 (Bane's temple in Zhentil Keep?), 37 (a manor that
+points to Oxam's tower), 48, 50 (caves between Hap and the tower), 53 (drow caverns), 66 (approach to the ruined
+temple), 69 (ruins: Hillsfar, Phlan or Teshwave ruins), 82 (the unattended run). The walkthrough's Burial Glen,
+Oxam's Tower and the three optional ruins are not yet matched to scripts.
+
+**Overland: no tile map.** Curse's overland is menu travel run by scripts 80 and 81 (disk 1) over BIGPIC 121; nothing
+in the program holds positions or terrain, so no `rules/overland.json` is written. As read from the listings
+(`ecl.py --vm cotab dis`):
+
+- The location is the cell **$4C9C** (copied to $4C9B on entry, script 80 $8098). Script 80's init sets it from the
+  script the party came from (`$4BF2` = 48 → 9, 64 → 13, 4 → 0). ONGOTO counts from 0 (`ecl-format.md`, opcode 25).
+- **Names**: a 14-way `ONGOTO [$4C9C]` at script 80 $9012 stores the location's name in the string cell $7B01 (14
+  entries, 11 places: 7–8, 11–12 and 13–14 share one); the arrival line prints it.
+- **Routes**: `ONGOTO [$4C9B]` at 80 $8CBA picks a `VMENU` of the places reachable from each location (one to four);
+  script 81 holds the northern locations' menus (Teshwave, Yulash, Zhentil Keep, Hillsfar, Phlan) at 81 $8A43–$8B15 and
+  returns to 80 with `NEWECL #80`.
+- **Entering**: `ONGOTO [$4C9B]` at 80 $853C (14 entries) leads to a town menu (inn, store, bar; hall and temple in
+  some), a refusal, or a region: each region branch sets $4BE6 = 1 and the disk in $7F12, then `NEWECL` (80: 3, 37,
+  49, 53, 64; 81: 16, 17, 21, 32, 69).
+- **Encounters on the road**: `GETTABLE` over script tables at $9D4B / $9D52 (monster and count by a d6 roll), and
+  $9C02, $9CE2, $9D02 for other per-location data `[?]` (not decoded).
+
+With index 0 first, names and entries agree where they can be checked: 0 Tilverton (entry: refused), 9 Hap (entry:
+script 49, and coming back from 48 sets 9), 13 Myth Drannor (entry: script 64, and coming back from 64 sets 13). `[?]`
+Index 4 (the Standing Stones' name) takes the sewers branch (script 3), as do 10 and 12; not confirmed by a run. A
+DOSBox-X trace should confirm the tables before the remaster draws travel from them.

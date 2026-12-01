@@ -12,6 +12,11 @@ public static class PorTextCatalog
     /// <summary>Size of the v1.3 GAME.OVR the offsets belong to; another overlay gives no texts.</summary>
     public const int V13OverlaySize = 206105;
 
+    private static ProgramTextCatalog? _por13;
+
+    /// <summary>This catalogue as a <see cref="ProgramTextCatalog"/> (PoR DOS v1.3).</summary>
+    public static ProgramTextCatalog Por13 => _por13 ??= new ProgramTextCatalog("por-1.3", V13OverlaySize, Overlay, Image);
+
     public static readonly IReadOnlyDictionary<string, int> Overlay = new Dictionary<string, int>
     {
         ["Msg.CureAnyway"] = 0x4577,
@@ -565,5 +570,36 @@ public static class PorTextCatalog
             return null;
         var b = image.AsSpan(offset + 1, n);
         return b.IndexOfAnyExceptInRange((byte)0x20, (byte)0x7E) >= 0 ? null : System.Text.Encoding.Latin1.GetString(b);
+    }
+}
+
+/// <summary>
+/// One program's text catalogue: the key → offset lists of the strings in GAME.OVR's code segments and in START.EXE's
+/// unpacked image, for the one overlay size they belong to (<see cref="PorTextCatalog.Por13"/>,
+/// <see cref="Cotab.CotabTextCatalog.Cotab13"/>). The keys are the Client's; a game lacks the keys its program has no
+/// string for. Only offsets, no text.
+/// </summary>
+public sealed record ProgramTextCatalog(
+    string Program, int OverlaySize, IReadOnlyDictionary<string, int> Overlay, IReadOnlyDictionary<string, int> Image)
+{
+    /// <summary>Every known catalogue.</summary>
+    public static IReadOnlyList<ProgramTextCatalog> All => [PorTextCatalog.Por13, Cotab.CotabTextCatalog.Cotab13];
+
+    /// <summary>The catalogue of the GAME.OVR with <paramref name="overlaySize"/> bytes, or null.</summary>
+    public static ProgramTextCatalog? ForOverlay(int overlaySize) => All.FirstOrDefault(c => c.OverlaySize == overlaySize);
+
+    /// <summary>The strings of <paramref name="p"/> by key (none unless its GAME.OVR is this catalogue's).</summary>
+    public Dictionary<string, string> Read(PorProgram p)
+    {
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (p.Overlay?.Length != OverlaySize)
+            return texts;
+        foreach (var (key, off) in Overlay)
+            if (p.OverlayString(off) is { } s)
+                texts[key] = s;
+        foreach (var (key, off) in Image)
+            if (PorTextCatalog.ImageString(p.Image, off) is { } s)
+                texts[key] = s;
+        return texts;
     }
 }

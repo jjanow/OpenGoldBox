@@ -6,14 +6,14 @@ const string usage = """
            goldbox-import cotab GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR or Curse)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR or Curse, by size)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
              disks ('program' from disk A, the .dax files from disk B): their art is added as the Amiga overlay.
       cotab  Curse of the Azure Bonds (DOS), first part: scripts, maps, areas, monsters, item / effect / treasure
-             lists and the DOS art (no item table, saves or program tables yet; the report's notes name them).
+             lists, the DOS art and the shipped save (no item table or program tables yet; the report's notes name them).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -28,7 +28,10 @@ if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4
     }
     try
     {
-        var files = PorEngineSave.ToOriginalFiles(PorEngineSave.Read(saveJson), letter);
+        var engineSave = PorEngineSave.Read(saveJson);
+        var files = GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(engineSave)
+            ? GoldBox.Data.Module.Cotab.CotabEngineSave.ToOriginalFiles(engineSave, letter)
+            : PorEngineSave.ToOriginalFiles(engineSave, letter);
         Directory.CreateDirectory(exportDir);
         foreach (var (name, _) in files)
             if (File.Exists(Path.Combine(exportDir, name)))
@@ -49,14 +52,21 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
     // Original SAVGAMx.DAT (+ the CHRDAT files next to it) → engine save for a module.
     try
     {
-        var target = PorModule.Open(moduleDir);
-        var save = PorEngineSave.FromFolders(File.ReadAllBytes(savgam), savgam, PorEngineSave.Identity(target.Modules),
-            target.LoadBlock, Path.GetDirectoryName(Path.GetFullPath(savgam))!);
+        var bytes = File.ReadAllBytes(savgam);
+        bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
+        // Curse's module is content only (no game host yet), so it opens without the playable check.
+        var target = cotabSave ? PorModule.OpenContent(moduleDir) : PorModule.Open(moduleDir);
+        if (cotabSave && target.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13)
+            throw new FormatException($"{savgam} is a Curse save; the module runs {target.VmProfile.Name}");
+        var folder = Path.GetDirectoryName(Path.GetFullPath(savgam))!;
+        var save = cotabSave
+            ? GoldBox.Data.Module.Cotab.CotabEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(target.Modules), target.LoadBlock, folder)
+            : PorEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(target.Modules), target.LoadBlock, folder);
         if (File.Exists(outJson))
             throw new IOException($"{outJson} exists");
         PorEngineSave.Write(outJson, save);
         Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({save.Party?.Count ?? 0} members; " +
-                          $"script {save.Script.Key.Id} {(save.Script.MatchesModule == false ? "differs from" : "matches")} the module's)");
+                          $"script {save.Script.Key.Id} {save.Script.MatchesModule switch { false => "differs from the module's", true => "matches the module's", null => "not compared" }})");
         return 0;
     }
     catch (Exception e) when (e is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)

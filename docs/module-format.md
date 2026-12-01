@@ -495,6 +495,10 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `IGameContent.AmigaSound()`; the engine runs the music and effect players through a shared `PaulaSynth`. The
   Client plays Amiga music under Best / Amiga presentation or Amiga sound. Selecting Amiga sound enables the
   imported sampled effects. The other sound choices use the DOS effect driver.
+- **Curse DOS** (`re/sound.md` §6): the same driver and data as PoR (moved; every tune writes PoR's
+  ports), so `driver` stays `por-1.3`. Two optional members: `commands` (`cotab-1.3`: Curse's sound unit, timer
+  resident, no auto-stop; absent = `por-1.3`) and `cueWords` (the 16 cue words, for a module with no
+  `rules/program.json`; preferred over `cueTable`). Engine side: `PcSoundCommandUnit`, `PorSound.Unit`.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
   (PCM WAV for sampled sound is the plan `[?]`).
 
@@ -517,6 +521,11 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 - **Item templates and types**: PoR's `ITEMS` (128 × 16) goes to `itemTypes.json`: `{ "entrySize": 16, "header":
   "…" (the 2 bytes the program skips), "types": [ { "type": 0, "fields": {…}, "raw": "…" } ] }`. FRUA's `ITEM.DAT`/`ITEMS.DAT`
   go to `itemTemplates.json` and `itemTypes.json`. PoD's 17-byte templates go to `itemTemplates.json`.
+  `classBits` (optional) labels byte 13, the usability mask, from the program: `{ "classes": [ { "class": 0, "bit": 2,
+  "name": "…" }, … ], "unowned": [128], "source": { "container": "START.EXE", "bits": …, "names": … } }`. A class may
+  use a type when the mask ANDed with the sum of its classes' bits is not 0. Curse writes it (DS:3EA2 and the class
+  names DS:0CB8; paladin and ranger share 0x40, no class owns 0x80: `re/survey-cotab.md` §5). PoR's import does not
+  write it yet (its bits: DS:05D6, `re/item-format.md`).
 - **Characters** are not module data. Premade parties are save data (section 15).
 
 ## 12. Rules data (`rules/*.json`)
@@ -682,6 +691,15 @@ module; `a.json` … `j.json` in the Client's save folder).
   first). `--save FILE` takes either form. The Load menu's highlight counts both forms as slots.
 - **Tools**: `goldbox-import save-export SAVE.json OUTDIR [SLOT]` writes the original files for the DOS game.
   `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module.
+- **Curse** (`vm: ecl-cotab-1.3`, `CotabEngineSave`): the same document with the regions 4B00, 7A00, 7C00 and script
+  (the file holds them in the order 4B00, 7C00, 7A00), `script.key` = $4BF2 (0 = a new game: the area loop starts
+  script 1; `matchesModule` null then), no `clock` (the cell order of $4BC6–$4BCC is not read `[?]`), members from
+  `.SAV` (422 bytes, Curse field set), `.SWG` (items) and `.FX` (effects), and the rest of the file in `cotab`
+  instead of `por`: `slot`, `disk` (byte 0, DS:5C08), `previousMode` / `mode` (bytes 12806 / 12807, DS:4FD4 / 4FD3),
+  `wallSets` (three `{id, slot}`, bytes 12808–12819), `partySize`, `nameSlots` (328 raw bytes). Layout:
+  `re/cotab-character-format.md` "Save game". `save-import` takes a Curse file by its size (13,149 bytes) and opens
+  the module as content; `save-export` picks the layout by `vm`. `PorEngineSave.Check` and the game host are PoR's
+  only: a Curse engine save is not loaded by any game yet.
 - The importer writes `saves/a.json` and `saves/j.json` after the manifest. It does not copy the original files into
   `saves/` (from importer 0.7.8): they are manifest inputs only, and the engine saves rebuild them exactly
   (`PorRoundTrip` kind `ENGINE SAVE`). DOSBox-X checks and `gbchar.py` take the originals from the game folder.
@@ -717,13 +735,23 @@ With `--amiga` (Amiga v1.0): 508 Amiga pictures over 16 files (every picture blo
 ### 16.1 Curse of the Azure Bonds (`goldbox-import cotab`, first part)
 
 The same passes as PoR's (`DaxImport`: scripts, maps, monsters with their item and effect lists, placed treasure, the
-DOS art) over disks 1–6, under `vm: ecl-cotab-1.3`, `game: cotab`, no `rules` yet. Areas (`CotabImporter.Area`): the maps
+DOS art) over disks 1–6, under `vm: ecl-cotab-1.3`, `game: cotab`, `rules: cotab-1.3`. Areas (`CotabImporter.Area`): the maps
 as PoR's with Curse's disk cell $7F12; `3d` when a map is loaded; `overland-picture` for the scripts that set the view flag
 $4BE6 to 0 and load the LOADFILES picture (80, 81, 82: BIGPIC 121, `re/survey-cotab.md` §1–2); no view for 18, 33, 35,
-48 (they keep the caller's map); `noWrapOffMap` false for every script `[?]` (the set is not read); no area names. Not
-imported yet, each named in the report's notes (the monsters carry the 422-byte creature fields, `PorRecordFields.CotabCreature`): `ITEMS` (Curse's class
-bits), the shipped save, the program's tables, texts and sound. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44
-item lists, 39 effect lists, 19 treasure lists, 600 art blocks (579 pictures, 21 raw); 1,627 comparisons, all identical.
+48 (they keep the caller's map); `noWrapOffMap` from the program's set {0, 10} (`tpov_0116:0573`, PoR's ids), so
+false for every Curse script; area names from `CotabAreaNames` for 14 scripts (`re/cotab-program-tables.md` §6). The
+monsters carry the 422-byte creature fields (`PorRecordFields.CotabCreature`). `ITEMS` goes to `records/itemTypes.json`
+with PoR's codec and Curse's `classBits` (§11), read from START.EXE. The shipped save goes to `saves/a.json`
+(`CotabEngineSave`, §15 "Curse"). The program (`CotabProgramImport`, `re/cotab-program-tables.md`): `text/en.json`
+(405 catalogue keys, 100 spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (no slot tables),
+`turnUndead`, `aiSteps`, `randomItems` under the `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
+experience stride 0x63 and levels 2–12, THAC0 13 levels, saves and thief levels 1–12); each rebuilds the program's
+bytes. No `rules/program.json` and no `rules/overland.json` (no tile map). Sound: `audio/dos/pcsound.json` from
+Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data moved (origin 0x11A), `commands`
+`cotab-1.3`, the cue words in the file. Not imported yet, each named in the report's notes: the program tables not
+located yet. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,
+128 item types, 600 art blocks (579 pictures, 21 raw), 1 engine save; 1,639 comparisons (the `ITEMS` file and its
+types' fields, and 11 for the save files), all identical.
 The game host refuses the module (`PorModule.Open`: the handler set is not PoR's); `PorModule.OpenContent` opens it as
 content for the headless VM and tools.
 
@@ -768,10 +796,14 @@ files only one game has; `goldbox-import detect DIR`).
 7. Engine saves (§15): `EngineSaveDocument` + `PorEngineSave`. The importer converts the shipped saves
    (`saves/a.json`, `saves/j.json`), and they write the 36 original files back byte for byte. `PorGame.FromSave` loads
    either form through one path. The Client's camp Save writes engine saves, and `--save` prefers them. Schema
-   `save.schema.json`; the importer's and the Client's saves read strictly.
+   `save.schema.json`; the importer's and the Client's saves read strictly. **Curse**: `CotabEngineSave` converts the
+   13,149-byte file (§15 "Curse"); the importer writes `saves/a.json`, which rebuilds the shipped save's 11 files byte
+   for byte; no game loads a Curse save yet.
 8. Decoded rules tables (§12) and the rules profile (§5.2): eight `rules/*.json` files with named fields, laid over
    `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round trip, 8 files), the
    module's tables equal the program's, a changed field changes the table, and the schemas and strict reads cover them.
+   The rules profile also carries each table's dimensions; `cotab-1.3` (Curse) has six of the eight files, with Curse's
+   dimensions and `levelStats.json` without spell-slot tables (`re/cotab-program-tables.md`).
 
 ## 18. Open `[?]`
 

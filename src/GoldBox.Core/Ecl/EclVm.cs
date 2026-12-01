@@ -347,6 +347,17 @@ public sealed class EclVm
         ScriptChanged = false;
         Memory.FilesLoadedSinceSwitch = false; // DS:4431 := 0 (0x4053)
         LoadingSave = true;
+        if (CotabHandlers && Memory.Read(Profile.Cells.OldScriptId) == 0)
+        {
+            // Curse's area loop (OVR 0x40A2–0x4109): a save with $4BF2 = 0 (a new game, the shipped save A) starts
+            // script 1, loaded from the disk; the saved script bytes are not used. [?] Script 82 when DS:4FD5 is set,
+            // and the call 00ED:002A on the current character before the load, are not modelled.
+            const int start = 1;
+            var block = Scripts?.LoadBlock(Memory.Disk, start)
+                ?? throw new EclVmFault($"no script {start} on disk {Memory.Disk} for a new game");
+            Memory.LoadScriptBlock(block);
+            SetCurrentScript(start, Memory.Disk);
+        }
         InitScript();
         Trace?.Event("restore", new Dictionary<string, string>
         {

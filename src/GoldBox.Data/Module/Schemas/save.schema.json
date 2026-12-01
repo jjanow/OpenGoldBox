@@ -238,6 +238,55 @@
         }
       }
     },
+    "cotab": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "slot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "disk": {
+          "type": "integer"
+        },
+        "previousMode": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "wallSets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "slot": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "partySize": {
+          "type": "integer"
+        },
+        "nameSlots": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "wallSets"
+      ]
+    },
     "source": {
       "type": [
         "object",

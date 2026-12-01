@@ -48,7 +48,7 @@ public class SoundDriverProgramTests
         return PorSoundDriver.Read(img) ?? throw new InvalidOperationException("driver not found");
     });
 
-    private sealed class Recorder : ISoundPorts
+    internal sealed class Recorder : ISoundPorts
     {
         public readonly StringBuilder Line = new();
         public void Out(int port, byte value)
@@ -59,7 +59,7 @@ public class SoundDriverProgramTests
         }
     }
 
-    private static List<string> Blocks(List<string> ticks, int block)
+    internal static List<string> Blocks(List<string> ticks, int block)
     {
         var r = new List<string>();
         for (int i = 0; i < ticks.Count; i += block)
@@ -70,10 +70,15 @@ public class SoundDriverProgramTests
         return r;
     }
 
-    private static List<string> Run(PcSoundDevice dev, int tune, int ticks, (int At, int Tune)? second = null)
+    private static List<string> Run(PcSoundDevice dev, int tune, int ticks, (int At, int Tune)? second = null) =>
+        Run(Image.Value, dev, tune, ticks, second);
+
+    /// <summary>Port writes per tick of <paramref name="tune"/> (and a second tune started before tick At).</summary>
+    internal static List<string> Run(PcSoundDriverImage image, PcSoundDevice dev, int tune, int ticks,
+        (int At, int Tune)? second = null)
     {
         var rec = new Recorder();
-        var drv = new PcSoundDriver(Image.Value, rec);
+        var drv = new PcSoundDriver(image, rec);
         drv.Program(dev, tune);
         var lines = new List<string>();
         for (int t = 0; t < ticks; t++)
@@ -87,7 +92,7 @@ public class SoundDriverProgramTests
         return lines;
     }
 
-    private static void Check(string name, List<string> got, JsonElement want, int block)
+    internal static void Check(string name, List<string> got, JsonElement want, int block)
     {
         var mine = Blocks(got, block);
         var theirs = want.EnumerateArray().Select(e => e.GetString()).ToList();
