@@ -627,6 +627,7 @@ public sealed class PorGame
         public void DamageApplied(EclCharacter target) => Target.DamageApplied(target);
         public void DamageEnd(bool partyKilled) => Target.DamageEnd(partyKilled);
         public void TextHome() => Target.TextHome();
+        public void ShowPartyList(EclCharacter? current) => Target.ShowPartyList(current);
     }
 }
 

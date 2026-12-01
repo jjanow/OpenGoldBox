@@ -13,8 +13,12 @@ public sealed record EclCommandResult(EclRunResult Last, bool Stepped, bool Posi
 public sealed partial class EclVm
 {
     /// <summary>
-    /// Curse DS:4FD5 `[?]` (meaning not read): when set, a new game starts
-    /// <see cref="EclAreaLoopRules.NewGameAlternateScript"/> (82), runs only its vector 4 and empties the party.
+    /// Curse DS:4FD5, the demo flag (START, `root:0130`–`0340`): set when the title menu ("Play / Demo",
+    /// <c>tpov_0104:03d8</c> with the time-out key D: DS:72B0 = 3000, DS:72B4 = 'D') answers D. The demo skips the
+    /// code-wheel check <c>tpov_003f:0118</c> and the start menu <c>tpov_00a7:01cc</c>, uses disk 1 and DS:4FC2 = 9; the area
+    /// loop then starts <see cref="EclAreaLoopRules.NewGameAlternateScript"/> (82) on a new game, runs only its vector 4
+    /// and empties the party. After the loop the menu comes back (time-out 1000, D again); another key clears the flag
+    /// and starts the real game after the code-wheel check. <c>tpov_0060:0054</c> (the new-game init) clears it.
     /// </summary>
     public bool NewGameAlternate { get; set; }
 
@@ -25,11 +29,12 @@ public sealed partial class EclVm
     /// <list type="number">
     /// <item>The game mode is stored straight: DS:4FD3 = 4, then 3 while $4BE6 = 0 (<see cref="EclAreaLoopRules.EntryGameModes"/>).</item>
     /// <item>The script is $4BF2; 0 is a new game: script 1, or 82 with <see cref="NewGameAlternate"/>. `[?]` With 1
-    /// the program first calls <c>tpov_00ed_0798</c> on the current character (not modelled).</item>
+    /// the program first calls <c>tpov_00ed_0798</c> on the current character (the party list redrawn, display only:
+    /// <see cref="IEclHost.ShowPartyList"/>).</item>
     /// <item>The script is loaded by id from the current disk unless a save is being loaded and $4BF2 ≠ 0 (then the saved
     /// bytes are kept; DS:47FB = 1, display only).</item>
     /// <item>The script init and vector 4. With DS:4FD5 set nothing else runs and the party is removed
-    /// (<c>tpov_00a7_3a25(1, 1)</c> until the list is empty; `[?]` not modelled here).</item>
+    /// (<c>tpov_00a7_3a25(1, 1)</c> until the list is empty, the party size left as it is).</item>
     /// <item>Without a NEWECL $4BF2 = the running id; with one, the script switch at once (its inits still under DS:4FDB).
     /// Then DS:4FDB = 0 and the first command read (<see cref="EclVm.CommandRead()"/>).</item>
     /// </list>
@@ -47,7 +52,7 @@ public sealed partial class EclVm
         {
             script = NewGameAlternate && rules.NewGameAlternateScript is { } alt ? alt : newGame;
             if (!NewGameAlternate)
-                Diag("[?] new game: tpov_00ed_0798 on the current character before the load (not modelled)");
+                Host.ShowPartyList(Memory.Party?.Current); // tpov_00ed:0798, display only
         }
         if (!LoadingSave || saved == 0)
         {
@@ -64,10 +69,23 @@ public sealed partial class EclVm
             ["vectors"] = string.Join(",", Vectors.Select(JsonlTraceWriter.Hex)),
         });
         var r = RunVector(Profile.InitVector, maxSteps);
-        if (saved == 0 && NewGameAlternate)
+        if (NewGameAlternate)
         {
-            // OVR: the DS:4FD5 branch: no $4BF2 write, no switch, DS:4FDB left as it is.
-            Diag("[?] DS:4FD5 start: tpov_00a7_3a25(1, 1) removes every member (not modelled)");
+            // The demo branch (DS:4FD5, OVR 0x4120): no $4BF2 write, no switch, DS:4FDB left as it is, no command loop;
+            // tpov_00a7_3a25(1, 1) until the list DS:6524 is empty: the current member is unlinked and freed, the
+            // party size $7F3E is not counted down (p2 = 1); p1 = 1 first frees its icon slot (tpov_012a:0156 on
+            // record 0x143, display).
+            if (Memory.Party is { } party)
+            {
+                while (party.Members.Count > 0)
+                {
+                    if (party.Current is null)
+                        party.CurrentIndex = 0; // tpov_00a7:3a25: a null current becomes the head
+                    var removed = PartyRules.RemoveCurrent(countDown: false);
+                    if (removed is not null)
+                        _step?.HostCalls.Add(new EclTraceHostCall("RemoveFromParty", [removed.Name], null));
+                }
+            }
             return r;
         }
         if (!ScriptChanged)
@@ -84,12 +102,15 @@ public sealed partial class EclVm
     /// (<see cref="EclVm.CommandRead(bool)"/>; <paramref name="topOfLoopRead"/> false for a key read after a camp or a
     /// <see cref="RunLookCommand"/>):
     /// <list type="number">
-    /// <item><paramref name="leavesMap"/>, when given, is stored into the edge cell ($7ED5) first. `[?]` Curse's
-    /// forward-key edge rule was not read; the host decides it (PoR's rule: <c>AreaLoop.ForwardKey</c>).</item>
+    /// <item><paramref name="leavesMap"/>, when given, is stored into the edge cell ($7ED5) first (Curse's rule:
+    /// <see cref="ForwardKey"/>, PoR's <c>AreaLoop.ForwardKey</c>).</item>
     /// <item>Vector 0 (skipped while the leave-area flag DS:4FE0 is set). After a NEWECL the script switch runs and the
     /// program does **not** step.</item>
     /// <item>While DS:4FE0 is clear: $4BF0 / $4BF1 = x, y (sign-extended, OVR 0x4279–0x428E), the program's step
-    /// (<paramref name="step"/>: <c>tpov_0099_0b80</c> and <c>tpov_010d_00ba</c>, host code `[?]`), the step sound when x
+    /// (<c>tpov_0099_0b80</c>: with <see cref="EclAreaLoopRules.StepGameMode"/> the VM runs <paramref name="step"/> only
+    /// in that mode and while the cancel cell $7EC9 is below 255, else clears the cell; <paramref name="step"/> is the
+    /// host's part: the face <c>tpov_0116:0573</c> 1 moves (<c>tpov_0099:0813</c>), 2 / 3 the door menu, 0 nothing;
+    /// then <c>tpov_010d_00ba</c>, the view redraw), the step sound when x
     /// or y changed or is negative, DS:8B7C = 0 and DS:8B7D = 1 (<see cref="EclMemory.PictureShown"/> /
     /// <see cref="EclMemory.PictureArmed"/>), vector 1, and the switch after a NEWECL.</item>
     /// <item>When DS:4FE0 is set at the end, the area loop ends and clears it.</item>
@@ -121,7 +142,17 @@ public sealed partial class EclVm
             Memory.Write(from.Y, rules.StepFromSignExtended ? (ushort)(sbyte)p.Y : p.Y);
         }
         sbyte x0 = (sbyte)p.X, y0 = (sbyte)p.Y;
-        step(Memory);
+        if (rules.StepGameMode is not { } stepMode)
+            step(Memory);
+        else if (Memory.GameMode == stepMode && rules.StepCancelCell is { } cancel)
+        {
+            // tpov_0099:0b80: with DS:4FD3 = 4, $7EC9 < 255 steps (the host: the face, the door menu, the move),
+            // else $7EC9 = 0 and no step. In any other mode no step (the drawing calls after it are the host's).
+            if (Memory.Cells6B00[cancel - Profile.Cells.CharacterView] < 0xFF)
+                step(Memory);
+            else
+                Memory.StoreRaw(cancel, 0);
+        }
         bool moved = (sbyte)p.X < 0 || (sbyte)p.X != x0 || (sbyte)p.Y < 0 || (sbyte)p.Y != y0;
         Memory.PictureShown = false; // DS:8B7C = 0
         Memory.PictureArmed = true;  // DS:8B7D = 1
@@ -132,23 +163,69 @@ public sealed partial class EclVm
     }
 
     /// <summary>
-    /// A key while Curse's $7ECA is above 1 (OVR 0x4184–0x4302; the same code shape and +0x1100 shift as PoR's Look path
-    /// 0x4132 on $6DCA, `[?]` $7ECA's meaning): DS:8B79 = $7ECA AND 1, $7ECA = 1, <c>tpov_010d_00ba</c> (host `[?]`),
+    /// A key while Curse's Search / Look cell $7ECA (<see cref="EclAreaLoopRules.SearchModeCell"/>; the command read's L
+    /// ORs in 2) is above 1 (OVR 0x4184–0x4302; the same code shape and +0x1100 shift as PoR's Look path 0x4132 on
+    /// $6DCA): DS:8B79 = $7ECA AND 1, $7ECA = 1, <c>tpov_010d_00ba</c> (host `[?]`),
     /// vector 1, the switch after a NEWECL, then $7ECA = DS:8B79. The command read before it is the caller's; the next
     /// read is not a top-of-loop read (pass <c>topOfLoopRead: false</c> to <see cref="RunStepCommand"/>).
     /// </summary>
-    public EclCommandResult RunLookCommand(ushort lookCell, int maxSteps = 100_000)
+    public EclCommandResult RunLookCommand(ushort? lookCell = null, int maxSteps = 100_000)
     {
+        ushort cell = lookCell ?? Profile.AreaLoop.SearchModeCell
+            ?? throw new InvalidOperationException("The profile has no Search / Look cell");
         if (LeaveArea)
             return End(new EclRunResult(EclStopReason.Exit, 0), false, false);
         // Straight into the area (*(DS:4FB6 + 0x594)), not through the writer.
-        ushort keep = (ushort)(Memory.Cells6B00[lookCell - Profile.Cells.CharacterView] & 1);
-        Memory.StoreRaw(lookCell, 1);
+        ushort keep = (ushort)(Memory.Cells6B00[cell - Profile.Cells.CharacterView] & 1);
+        Memory.StoreRaw(cell, 1);
         var last = RunVector(1, maxSteps);
         if (ScriptChanged)
             last = FollowScriptChanges(maxSteps);
-        Memory.StoreRaw(lookCell, keep);
+        Memory.StoreRaw(cell, keep);
         return End(last, false, false);
+    }
+
+    /// <summary>
+    /// Curse's forward key (<c>tpov_0099:0765</c>, from the command read on the up key; PoR's 0x16D58 rule): the edge
+    /// cell $7ED5 = 0; when the party's face <paramref name="face"/> (<c>tpov_0116:0573</c>, 0 = impassable) is not 0
+    /// and the square ahead (deltas DS:2696 / DS:269F, PoR's) is off the 16×16 grid, the coordinate is clamped to 0 or
+    /// 15 and $7ED5 = 1. The position does not move here (the step does). Returns whether $7ED5 was set; pass it as
+    /// <c>leavesMap</c> to <see cref="RunStepCommand"/>, or let this write stand and pass null.
+    /// </summary>
+    public bool ForwardKey(byte face)
+    {
+        var rules = Profile.AreaLoop;
+        if (rules.EdgeStepCell is { } edgeCell)
+            Memory.Write(edgeCell, 0);
+        if (face == 0)
+            return false;
+        var p = Memory.Position;
+        int nx = (sbyte)p.X + Explore.Facing.DeltaX(p.Facing), ny = (sbyte)p.Y + Explore.Facing.DeltaY(p.Facing);
+        bool edge = false;
+        if (nx > 15) { p.X = 15; edge = true; }
+        if (nx < 0) { p.X = 0; edge = true; }
+        if (ny > 15) { p.Y = 15; edge = true; }
+        if (ny < 0) { p.Y = 0; edge = true; }
+        if (edge && rules.EdgeStepCell is { } cell)
+            Memory.Write(cell, 1);
+        return edge;
+    }
+
+    /// <summary>
+    /// The camp key E in Curse's command loop (OVR 0x399D, tpov_003c:38df: <c>tpov_009d_0000</c>, the overlay units'
+    /// initialisers, then the camp routine <c>tpov_003c:3094</c>, the same one PROGRAM 9 runs): vector 2 (DS:4FC7)
+    /// through <c>tpov_003c:3607</c>, the camp menu (<see cref="IEclHost.ProgramCamp"/>; <c>tpov_009d:242b</c>), and when
+    /// a rest was interrupted the redraw <c>tpov_00ed:2a29</c> and vector 3 (DS:4FC9); then DS:759A = 1, the view redraw
+    /// <c>tpov_010d:00ba</c>, DS:5D0B = 0 (drawing). A NEWECL in either vector is not followed here (no
+    /// <c>tpov_003c:3677</c>; its flag stays set). Skipped while DS:4FE0 is set. The next key read is not a top-of-loop
+    /// read (pass <c>topOfLoopRead: false</c> to <see cref="RunStepCommand"/>).
+    /// </summary>
+    public EclCommandResult RunCampCommand()
+    {
+        if (LeaveArea)
+            return End(new EclRunResult(EclStopReason.Exit, 0), false, false);
+        HostCall("Camp", [], null, ProgramCamp);
+        return End(new EclRunResult(EclStopReason.Exit, 0), false, false);
     }
 
     private EclCommandResult End(EclRunResult last, bool stepped, bool moved)

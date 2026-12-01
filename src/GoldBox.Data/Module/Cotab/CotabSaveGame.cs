@@ -131,8 +131,8 @@ public sealed class CotabSaveGame
     /// Fills the VM memory as the loader <c>tpov_00a1:37b5</c> leaves it: the three word areas and the script area as
     /// saved, the position DS:7229–722D, DS:4FD4 = the saved DS:4FD3 and DS:4FD3 = 0 (the last two stores), and the
     /// disk DS:5C08 = $7F12's low byte (view case 0x312; the writer copied the disk byte there, so it equals
-    /// <see cref="Disk"/> in every save the program writes). `[?]` Not modelled: DS:4FD7 / 4FD8 = $4BFF shr 1 / and 1,
-    /// DS:4FC2 = $4BFC (their meaning was not read), and $7F3E = 0 before the members are added.
+    /// <see cref="Disk"/> in every save the program writes). DS:4FD7 / 4FD8 / 4FC2 are in
+    /// <see cref="CotabLoadResult"/>; $7F3E (the member count) is set by <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/>.
     /// </summary>
     public void ApplyTo(EclMemory memory)
     {
@@ -158,9 +158,11 @@ public sealed class CotabSaveGame
     /// The loader into the VM: memory as <see cref="ApplyTo(EclMemory)"/>, the party, the current script = $4BF2 on
     /// the disk. The party comes from the member files the save names: <paramref name="readFile"/> (file name → bytes,
     /// null when absent) gives <c>&lt;stem&gt;.SAV</c> (422 bytes), <c>.SWG</c> (items) and <c>.FX</c> (effects); a
-    /// member whose <c>.SAV</c> is missing is skipped, as the loader does (it tests the file first). `[?]` The loader's
-    /// per-member calls <c>tpov_00a1_0c90</c>, <c>_0a90(1)</c> and <c>tpov_012a_01d0</c> (record byte 0xF7 ≥ 0x80) were
-    /// not read. Run <see cref="EclVm.RunLoadedGame"/> next (DS:4FDB = 1).
+    /// member whose <c>.SAV</c> is missing is skipped, as the loader does (it tests the file first). Each member then
+    /// goes through <c>tpov_00a1:360a</c> (icon slot 0x143, $7F3E + 1); `[?]` its LoadChar (<c>tpov_00a1:22a0</c>, with
+    /// the recalculations) and an NPC's <c>tpov_00fe:03c6</c> there are not run. After all members: the roster files
+    /// <c>tpov_00a1:0c90</c> erases (<see cref="CotabLoadResult.ErasedFiles"/>, a host file operation) and the combat
+    /// icons (<c>_0a90(1)</c> for 0xF7 &lt; 0x80, else <c>tpov_012a_01d0</c>: display). Run <see cref="EclVm.RunLoadedGame"/> next (DS:4FDB = 1).
     /// </summary>
     public CotabLoadResult ApplyTo(EclVm vm, Func<string, byte[]?> readFile)
     {
@@ -176,12 +178,36 @@ public sealed class CotabSaveGame
                 c.Items.AddRange(items.Chunk(EclCharacter.ItemRecordSize).Where(r => r.Length == EclCharacter.ItemRecordSize));
             if (readFile(stem + ".FX") is { } fx)
                 c.Effects.AddRange(fx.Chunk(EclCharacter.EffectRecordSize).Where(r => r.Length == EclCharacter.EffectRecordSize));
+            // tpov_00a1:360a: appended, current, icon slot 0x143 = lowest of 0..7 unused (the members before it hold
+            // 0..n-1), $7F3E + 1 (cleared to 0 before the members)
+            if (party.Members.Count < 8)
+                c[CreatureField.IconOrder] = (byte)party.Members.Count;
             party.Members.Add(c);
+            if (c[CreatureField.Npc] > 0x7F)
+                vm.Diagnostics.Add("[?] load: LoadChar (tpov_00a1:22a0) and the NPC's tpov_00fe:03c6 (tpov_00a1:360a) are not run; the record keeps its file bytes");
         }
+        vm.Memory.Write(vm.Profile.Cells.PartySize, (ushort)party.Members.Count);
         party.CurrentIndex = 0;
         m.Party = party;
         vm.SetCurrentScript(ScriptId, m.Disk);
-        return Load(Cell(0x4BE6));
+        // tpov_00a1:0c90 per member: <DS:5C0A><roster stem>.GUY / .SWG / .FX erased when present (a file operation of the
+        // host); then per member tpov_00a1:0a90(1) (0xF7 < 0x80) or tpov_012a:01d0(0x143, 0x126, "CPIC"): combat icons, display
+        var erased = party.Members.SelectMany(c => (string[])[".GUY", ".SWG", ".FX"], (c, ext) => RosterStem(c.Name) + ext).ToList();
+        return Load(Cell(0x4BE6)) with
+        {
+            ErasedFiles = erased,
+            Ds4FD7 = (byte)(Cell(0x4BFF) >> 1),
+            Ds4FD8 = (byte)(Cell(0x4BFF) & 1),
+            Ds4FC2 = (byte)Cell(0x4BFC),
+        };
+    }
+
+    /// <summary>The roster file stem of a name (root:61ea: space and <c>. * , ? / \ : ; |</c> removed, eight characters
+    /// kept, upper case; GoldBox.Characters <c>CotabCharacterFiles.Stem</c>).</summary>
+    private static string RosterStem(string name)
+    {
+        var t = new string([.. name.Where(ch => !" .*,?/\\:;|".Contains(ch))]);
+        return (t.Length > 8 ? t[..8] : t).ToUpperInvariant();
     }
 
     /// <summary>
@@ -221,4 +247,15 @@ public sealed class CotabSaveGame
 /// <param name="ReadsMap">The map $4BC5 is read (<c>tpov_0116_130d</c>).</param>
 /// <param name="WallSetLoads">The wall-set slots loaded (<c>tpov_0116_1025(slot, id)</c>), in slot order.</param>
 /// <param name="BigPicture121">$4BE6 = 0: BIGPIC 121 is loaded instead (<c>tpov_0110_080c(0x79)</c>).</param>
-public sealed record CotabLoadResult(bool ReadsMap, IReadOnlyList<(short Id, short Slot)> WallSetLoads, bool BigPicture121);
+public sealed record CotabLoadResult(bool ReadsMap, IReadOnlyList<(short Id, short Slot)> WallSetLoads, bool BigPicture121)
+{
+    /// <summary>The members' roster files the loader erases from the save folder DS:5C0A when present
+    /// (<c>tpov_00a1:0c90</c>: stem + <c>.GUY</c>, <c>.SWG</c>, <c>.FX</c>, in party order); the host deletes them.</summary>
+    public IReadOnlyList<string> ErasedFiles { get; init; } = [];
+
+    /// <summary>DS:4FD7 = $4BFF shr 1, DS:4FD8 = $4BFF and 1, DS:4FC2 = $4BFC's low byte, as the loader restores them
+    /// (the picture flags the writer packs into $4BFF; `[?]` their readers were not traced, the VM has no cells for them).</summary>
+    public byte Ds4FD7 { get; init; }
+    public byte Ds4FD8 { get; init; }
+    public byte Ds4FC2 { get; init; }
+}

@@ -512,6 +512,7 @@ public class CotabVmTests(ITestOutputHelper output)
             .Op(EclOpcodes.Damage, Imm8(1), Imm8(1), Imm8(6), Imm8(0), Imm8(0))
             .Op(EclOpcodes.Exit);
         var rig = Rig(asm, m => m.Party = Party(Member("A")));
+        rig.Host.NpcFactory = _ => new EclCharacter(null, RecordSize) { Name = "N" }; // a missing record halts (tpov_00a1:329c)
         rig.Run();
         Assert.Equal(["CreateNpc 3", "DamageEnd killed"],
             rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));

@@ -197,6 +197,12 @@ public interface IEclHost
     /// </summary>
     void TextHome() { }
 
+    /// <summary>
+    /// Curse <c>tpov_00ed:0798</c>: the party list (names, AC and HP colours) redrawn with <paramref name="current"/>
+    /// highlighted; nothing when DS:4FD3 = 3. Display only (not traced).
+    /// </summary>
+    void ShowPartyList(EclCharacter? current) { }
+
     // ---- SotSB (docs/re/survey-sotsb.md §10; default implementations keep PoR hosts working) --------------------
     /// <summary>
     /// SotSB CLOCK (0x34, OVR 0x3D37): the low bytes of both operands go to the clock routine OVR 0x2BA0D as

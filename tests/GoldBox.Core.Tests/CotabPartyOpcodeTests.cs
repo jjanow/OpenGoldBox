@@ -227,6 +227,25 @@ public class CotabPartyOpcodeTests
     }
 
     [Fact]
+    public void Damage_trigger_uses_the_Curse_class_lists_and_the_Curse_hook()
+    {
+        var a = Member("A");
+        var rules = new EclPartyRules(new EclMemory(profile: C) { Party = Party(a) }, _ => 9); // 1d20 = 10
+        var diags = new List<string>();
+        rules.Diagnostic += diags.Add;
+        rules.EffectTrigger = (_, _, _) => throw new InvalidOperationException("PoR's handlers"); // never for Curse
+        a.Effects.Add([0x5A, 0, 0, 0, 0, 0, 0, 0, 0]); // PoR class 12, not Curse's
+        Assert.True(rules.SavingThrow(a, 0, 0));
+        Assert.Empty(diags);
+        a.Effects.Add([0x36, 0, 0, 0, 0, 0, 0, 0, 0]); // Curse class 12 only
+        rules.SavingThrow(a, 0, 0);
+        Assert.Single(diags);
+        rules.CotabEffectTrigger = (_, cls, roll) => cls == 16 ? -1 : roll;
+        Assert.False(rules.Hits(a, 100)); // the hook's −1 misses
+        Assert.Contains((byte)4, EclPartyRules.CotabHitTriggerEffects);
+    }
+
+    [Fact]
     public void Damage_attack_form_uses_the_Curse_party_size_and_AC()
     {
         var a = Member("A", 20);
@@ -270,6 +289,63 @@ public class CotabPartyOpcodeTests
         Assert.Equal(["NPC B2"], statRecalc);
         Assert.DoesNotContain(rig.Host.Calls, c => c.StartsWith("Random", StringComparison.Ordinal));
         NoHostHandOff(rig);
+    }
+
+    private static byte[]? ReadCotab(string name) =>
+        File.Exists(Path.Combine(CotabData.Dir!, name)) ? File.ReadAllBytes(Path.Combine(CotabData.Dir!, name)) : null;
+
+    /// <summary>
+    /// ADDNPC on a real monster through the VM with the loader (tpov_00a1:329c) and the recalculations wired: the
+    /// record equals the loader's, then 0x126 / 0x143, tpov_00fe:03c6 (no equipment), 0xF7 and tpov_00ed:0c20.
+    /// </summary>
+    [CotabFact]
+    public void AddNpc_on_a_real_monster_loads_and_recalculates_its_record()
+    {
+        var ds = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
+        var cha = GoldBox.Data.Dax.DaxFile.Open(Path.Combine(CotabData.Dir!, "MON1CHA.DAX"));
+        bool anyDerived = false;
+        foreach (var e in cha.Entries)
+        {
+            var party = Party(Member("A"));
+            party.Members[0][CreatureField.IconOrder] = 0;
+            var rig = Rig(new EclAsm().Op(EclOpcodes.AddNpc, Imm8(e.Id), Imm8(100)), party);
+            rig.Memory.Disk = 1;
+            rig.Host.NpcFactory = id => GoldBox.Data.Module.Cotab.CotabNpcLoader.Load(ReadCotab, rig.Memory.Disk, (byte)id);
+            GoldBox.Characters.CotabVmHooks.Attach(rig.Vm, ds, faithful: true);
+            rig.Vm.Step();
+            Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("not wired", StringComparison.Ordinal));
+            Assert.Equal(2, party.Members.Count);
+            var npc = party.Current!;
+
+            var loaded = GoldBox.Data.Module.Cotab.CotabNpcLoader.Load(ReadCotab, 1, e.Id)!;
+            var r = loaded.Record.ToArray();
+            var items = loaded.Items.Select(i => i.ToArray()).ToList();
+            r[0x126] = e.Id;
+            r[0x143] = 1;
+            if (r[0xF7] > 0x7F)
+                GoldBox.Characters.CotabPorImport.RecalcClassStats(r, ds, 7, items, new int?[13]);
+            r[0xF7] = (100 >> 1) | 0x80;
+            GoldBox.Characters.CotabPorImport.RecalcStats(r, items, ds);
+            Assert.Equal(r, npc.Record);
+            Assert.Equal(items, npc.Items);
+            anyDerived |= Enumerable.Range(0, r.Length).Any(k => k is not (0x126 or 0x143 or 0xF7) && r[k] != loaded.Record[k]);
+        }
+        Assert.True(anyDerived, "the recalculations changed no byte of any monster");
+    }
+
+    [CotabFact]
+    public void AddNpc_of_a_missing_monster_halts_the_program()
+    {
+        var cha = GoldBox.Data.Dax.DaxFile.Open(Path.Combine(CotabData.Dir!, "MON1CHA.DAX"));
+        byte missing = Enumerable.Range(0, 256).Select(i => (byte)i).First(i => !cha.Contains(i));
+        var party = Party(Member("A"));
+        var rig = Rig(new EclAsm().Op(EclOpcodes.AddNpc, Imm8(missing), Imm8(100)), party);
+        rig.Memory.Disk = 1;
+        rig.Host.NpcFactory = id => GoldBox.Data.Module.Cotab.CotabNpcLoader.Load(ReadCotab, rig.Memory.Disk, (byte)id);
+        rig.Vm.Step();
+        Assert.True(rig.Vm.GameEnded);
+        Assert.Single(party.Members);
+        Assert.Equal(0, party.Members[0][CreatureField.Npc]); // the morale byte is not reached
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public sealed class EclAreaLoopRules
     public int? NewGameScript { get; init; }
 
     /// <summary>
-    /// The new-game script when the flag <see cref="EclVm.NewGameAlternate"/> (Curse DS:4FD5, meaning `[?]`) is set:
+    /// The new-game script when the flag <see cref="EclVm.NewGameAlternate"/> (Curse DS:4FD5, the demo flag) is set:
     /// Curse 82. Then only vector 4 runs and the party is removed (<c>tpov_00a7:3a25(1, 1)</c> until the list is empty).
     /// </summary>
     public int? NewGameAlternateScript { get; init; }
@@ -71,6 +71,28 @@ public sealed class EclAreaLoopRules
     /// Curse $7ED5 (view offset 0x2D5, area offset 0x5AA). Null: not read (SotSB).
     /// </summary>
     public ushort? EdgeStepCell { get; init; }
+
+    /// <summary>
+    /// The Search / Look mode cell (area offset 0x594 in Curse): the command read's S key toggles bit 0 (PoR: Search, a step
+    /// costs 10 minutes), L ORs in 2 (Look; the clock call tpov_00b6:03fa(2, 1), PoR's 10-minute advance); above 1 the command loop runs the Look
+    /// path (vector 1 alone with the cell = 1, then bit 0 back). PoR $6DCA (<c>AreaLoop.SearchMode</c>, Look path
+    /// 0x4132), Curse $7ECA (<c>tpov_0099:08df</c>; loop OVR 0x4184). Null: not read (SotSB).
+    /// </summary>
+    public ushort? SearchModeCell { get; init; }
+
+    /// <summary>
+    /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's
+    /// <c>AreaLoop.Step</c>), Curse $7EC9 (area offset 0x592). Null: not read (SotSB).
+    /// </summary>
+    public ushort? StepCancelCell { get; init; }
+
+    /// <summary>
+    /// Curse: the VM applies the step rules of <c>tpov_0099:0b80</c> itself (<see cref="EclVm.RunStepCommand"/>): the
+    /// step runs only with this game mode (DS:4FD3 = 4, the 3D view); there <see cref="StepCancelCell"/> ≥ 255 cancels it
+    /// and clears the cell. Every command read (<c>tpov_0099:08df</c>) clears the cancel cell first. Null: the host's
+    /// step applies them (PoR <c>AreaLoop.Step</c>).
+    /// </summary>
+    public byte? StepGameMode { get; init; }
 
     /// <summary>
     /// Where DIV stores its remainder before the quotient, straight into the area: Curse $7F3F (OVR 0xAA3, area offset

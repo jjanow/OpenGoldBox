@@ -248,9 +248,13 @@ public static class Program
         fixtures ??= CotabGoldenTraces.FindFixtures(Directory.GetCurrentDirectory())
             ?? throw new ArgumentException("fixtures folder not found; pass it after GAMEDIR");
         int diverged = 0;
+        var program = GoldBox.Characters.CotabProgram.Open(dir.Root);
         foreach (var s in CotabGoldenTraces.All.Where(s => only is null || s.Name == only))
         {
-            var cmp = new CotabTraceReplay(fixtures, dir);
+            var cmp = new CotabTraceReplay(fixtures, dir)
+            {
+                ConfigureVm = vm => GoldBox.Characters.CotabVmHooks.Attach(vm, program, faithful: true),
+            };
             StreamWriter? tw = null;
             if (traceOut is not null)
             {

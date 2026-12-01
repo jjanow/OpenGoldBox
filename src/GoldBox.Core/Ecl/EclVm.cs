@@ -217,8 +217,12 @@ public sealed partial class EclVm
             return r;
         });
         PartyRules.Diagnostic += Diag;
-        // DAMAGE's saving throw (class 12) and to-hit (class 16) effects: the program's handlers (0x2B1E4).
-        Effects = new Game.EffectHandlers(n => (ushort)PartyRules.Random(n));
+        // DAMAGE's saving throw (class 12) and to-hit (class 16) effects: the program's handlers (0x2B1E4; Curse's
+        // lists and handlers through tpov_00e3:0414).
+        Effects = new Game.EffectHandlers(n => (ushort)PartyRules.Random(n))
+        {
+            Cotab = Profile.Handlers == Profiles.EclHandlerSet.Cotab,
+        };
         Effects.AttachTo(PartyRules);
         PartyRules.Damaged += d => HostCall("DamageReport", [d.Target.Name, Num(d.Damage), d.Dies ? "dies" : "hit"], null,
             () => Host.DamageReport(d));
@@ -381,6 +385,9 @@ public sealed partial class EclVm
         if (topOfLoop && Profile.AreaLoop.CommandReadWritesScriptId && !ScriptChanged)
             Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
         _afterLoadBeforeCommand = false;
+        // Curse tpov_0099:08df: the read first clears the step-cancel cell $7EC9, straight into the area.
+        if (Profile.AreaLoop is { StepGameMode: not null, StepCancelCell: { } cancel })
+            Memory.StoreRaw(cancel, 0);
         if (Memory.Party is { } party)
             party.Selected = party.Current;
     }
@@ -1509,7 +1516,8 @@ public sealed partial class EclVm
     /// items and SPC effects; no random draws, no portrait rolls), record 0x126 = v1, then tpov_00a1:360a: appended to
     /// the list and current, icon slot 0x143 = lowest of 0..7 unused, $7F3E + 1, and tpov_00fe:03c6 when its 0xF7 is
     /// ≥ 0x80; then its combat icon is loaded (tpov_012a:01d0, display). Then, added or not, the current record gets
-    /// 0xF7 = (low byte of v2 / 2) OR 0x80, tpov_00ed:0c20 runs on it and the party list is redrawn. No 0x10E write
+    /// 0xF7 = (low byte of v2 / 2) OR 0x80, tpov_00ed:0c20 runs on it and the party list is redrawn (tpov_00ed:0798,
+    /// <see cref="IEclHost.ShowPartyList"/>). A missing record halts the program (<see cref="GameEnded"/>). No 0x10E write
     /// and no level stats (PoR's).
     /// </summary>
     private void DoAddNpcCotab(EclParty party, int monster)
@@ -1520,7 +1528,13 @@ public sealed partial class EclVm
             EclCharacter? npc = null;
             HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
             if (npc is null)
-                Diag("[?] ADDNPC: the host loaded no record (the program shows an error and halts, START 0x6700)");
+            {
+                // tpov_00a1:329c: no MON<disk>CHA block: a message (0000:561a) and the program halts (0000:6700)
+                Diag($"ADDNPC: no record for monster {monster} on disk {Memory.Disk}; the program halts");
+                GameEnded = true;
+                StopFlag = true;
+                return;
+            }
             else
             {
                 npc[CreatureField.RandomByte] = (byte)monster;
@@ -1549,6 +1563,7 @@ public sealed partial class EclVm
                 statRecalc(cur);
             else
                 Diag("[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
+            Host.ShowPartyList(cur); // tpov_00ed:0798, display only
         }
         else
             Diag("ADDNPC: no current character for the morale byte");

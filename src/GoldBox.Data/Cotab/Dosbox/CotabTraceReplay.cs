@@ -56,6 +56,12 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
     /// <summary>When set, the chosen replay writes its JSONL trace here.</summary>
     public TextWriter? TraceOut { get; set; }
 
+    /// <summary>
+    /// Wires the VM before each run (e.g. GoldBox.Characters <c>CotabVmHooks.Attach</c> for ADDNPC's recalculations,
+    /// which this project cannot reference). Null: the recalculations are skipped with a diagnostic.
+    /// </summary>
+    public Action<EclVm>? ConfigureVm { get; set; }
+
     private sealed class RollNeeded(ushort range) : Exception
     {
         public ushort Range { get; } = range;
@@ -125,6 +131,9 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
         var disks = new DiskSink(memory);
         IEclTraceSink all = new Tee(sink, disks);
         var vm = new EclVm(memory, host) { Scripts = new AnyDisk(Game), Trace = extraSink is null ? all : new Tee(all, extraSink) };
+        host.NpcFactory = id => Module.Cotab.CotabNpcLoader.Load(
+            name => Game.Find(name) is { } f ? File.ReadAllBytes(f) : null, memory.Disk, (byte)id);
+        ConfigureVm?.Invoke(vm);
         var at = new Attempt { Sink = sink, Disks = disks };
         Core.Explore.AreaMap? map = null;
         host.MapLoaded = _ => map = Map(memory) ?? map;
@@ -189,7 +198,7 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
                             // The map in memory (none after a Load that skipped it: walls and events read 0 [?]).
                             mem.Position.WallAhead = (byte)(map?.Wall(st.X, st.Y, st.Facing) ?? 0);
                             mem.Position.EventByte = (byte)(map?.Event(st.X, st.Y) ?? 0);
-                        }, st.LeavesMap); // $7ED5 [?] the edge rule
+                        }, st.LeavesMap); // $7ED5 from the trace (the rule: EclVm.ForwardKey)
                         at.Stop = res.Last.Reason;
                         break;
                     }

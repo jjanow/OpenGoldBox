@@ -77,4 +77,5 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
     public void DamageApplied(EclCharacter target) => Inner.DamageApplied(target);
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
+    public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 }

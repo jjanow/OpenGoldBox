@@ -46,7 +46,11 @@ public class CotabTraceCompareTests(ITestOutputHelper output)
     public void Trace_matches(string name, int rolls)
     {
         var s = CotabGoldenTraces.Find(name)!;
-        var r = new CotabTraceReplay(CotabTraces.Fixtures!, new PorGameDirectory(CotabData.Dir!)).Compare(s);
+        var program = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
+        var r = new CotabTraceReplay(CotabTraces.Fixtures!, new PorGameDirectory(CotabData.Dir!))
+        {
+            ConfigureVm = vm => GoldBox.Characters.CotabVmHooks.Attach(vm, program, faithful: true),
+        }.Compare(s);
         output.WriteLine(r.ToString());
         Assert.True(r.Outcome == CaptureOutcome.Match, r.ToString());
         Assert.Equal(r.TraceTotal, r.TraceMatched);

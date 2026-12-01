@@ -22,6 +22,13 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     public static readonly byte[] SaveTriggerEffects = [8, 9, 10, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x3D, 0x6F, 0x7D, 0x5A, 0x61];
     public static readonly byte[] HitTriggerEffects = [0x19, 0x47, 0x25, 0x2F, 0x30, 0x59];
 
+    /// <summary>
+    /// Curse's class 12 and 16 lists (dispatcher tpov_00e3:0414, the compare chain on the class byte; each id runs
+    /// through tpov_4a5b:027a in this order). Class 12 drops PoR's 0x5A and adds 0x32, 0x36; class 16 adds 4.
+    /// </summary>
+    public static readonly byte[] CotabSaveTriggerEffects = [8, 9, 10, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x3D, 0x6F, 0x7D, 0x61, 0x32, 0x36];
+    public static readonly byte[] CotabHitTriggerEffects = [0x19, 0x47, 0x25, 0x2F, 0x30, 0x59, 4];
+
     public EclMemory Memory { get; } = memory;
 
     /// <summary>Curse's handlers (docs/re/cotab-ecl.md §5), which branch off PoR's where they differ.</summary>
@@ -36,6 +43,9 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// is left as it is, and a creature carrying one of the listed effects is reported through <see cref="Diagnostic"/>.
     /// </summary>
     public Func<EclCharacter, int, int, int>? EffectTrigger { get; set; }
+
+    /// <summary>Curse's class 12 / 16 hook (tpov_00e3:0414 with Curse's handlers); unset = the roll unchanged.</summary>
+    public Func<EclCharacter, int, int, int>? CotabEffectTrigger { get; set; }
 
     /// <summary>DS:682A: the save type of the saving throw being rolled (read by class-12 handlers).</summary>
     public int LastSaveType { get; private set; }
@@ -92,7 +102,9 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// ($6E3E / $7F3E) − 1. A current record that is not listed stays. Returns the removed record, if any. [?] SotSB
     /// also passes record 0x155 to OVR 0x42CC0 first (not read; presumably frees the combat icon).
     /// </summary>
-    public EclCharacter? RemoveCurrent()
+    /// <param name="countDown">False for Curse's <c>tpov_00a7:3a25</c> with p2 = 1 (the demo's removal): the party size
+    /// cell is left as it is.</param>
+    public EclCharacter? RemoveCurrent(bool countDown = true)
     {
         var party = Party;
         var cur = party.Current;
@@ -102,6 +114,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         party.Members.RemoveAt(i);
         Memory.SpellGlobals.MemberLeft(cur); // the remembered cast target DS:6DB5 (original bug fixed s51)
         party.CurrentIndex = i > 0 ? i - 1 : party.Members.Count > 0 ? 0 : -1;
+        if (!countDown)
+            return cur;
         ushort size = Memory.Profile.Cells.PartySize;
         Memory.Write(size, (ushort)(Memory.Read(size) - 1));
         return cur;
@@ -430,9 +444,13 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     {
         if (Cotab)
         {
-            // Curse's trigger dispatcher tpov_00e3:0414 differs from PoR's 0x2B1E4 (ledger: CHANGED-logic) and was not read.
-            if (m.Effects.Count > 0)
-                Diagnostic?.Invoke($"[?] Curse effect handlers of trigger class {cls} (tpov_00e3:0414) not read ({m.Name})");
+            // Curse's dispatcher tpov_00e3:0414 runs its own lists and Curse's handler table (the VM wires
+            // EffectHandlers with Cotab set); without a hook the roll is unchanged.
+            if (CotabEffectTrigger is { } cotabHook)
+                return cotabHook(m, cls, roll);
+            byte[] cotabIds = cls == 12 ? CotabSaveTriggerEffects : CotabHitTriggerEffects;
+            if (m.Effects.Any(e => e.Length > 0 && cotabIds.Contains(e[0])))
+                Diagnostic?.Invoke($"Curse effect handlers of trigger class {cls} not wired ({m.Name})");
             return roll;
         }
         if (EffectTrigger is { } hook)

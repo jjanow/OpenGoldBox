@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GoldBox.Core\GoldBox.Core.csproj" />
     <ProjectReference Include="..\GoldBox.Data\GoldBox.Data.csproj" />
+    <ProjectReference Include="..\GoldBox.Characters\GoldBox.Characters.csproj" />
   </ItemGroup>
 
 </Project>

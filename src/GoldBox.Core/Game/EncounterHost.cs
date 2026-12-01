@@ -622,6 +622,7 @@ public sealed class EncounterHost : IEclHost
     public void DamageApplied(EclCharacter target) => Inner.DamageApplied(target);
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
+    public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 
     /// <summary>
     /// ADDNPC's record (GAME.OVR 0x1F248, docs/re/ecl-format.md "Party, damage and text-box opcodes"): the monster

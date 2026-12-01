@@ -288,14 +288,41 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
 - **DAMAGE** (`:2958`): PoR's rule (dice `tpov_00e3:1381`, save `:12f1` at 0x186 / 0xDF + type, to-hit `:11dd` at
   0x19A, hit `tpov_004c:2200` → `tpov_00ed:23d5`), with two differences. In the three save forms, f bit 0x10 means a
   creature that saves is hit as well (the save is still rolled). At the end DS:4FE0 = 1 when no list member has 0x196
-  set, else 0 (PoR sets DS:49FF); when set, the text cursor goes to (2, 2) (DS:65BA / 65BB), a message is shown and
-  the program waits 3,000 ms (`root:868c`). The effect trigger `tpov_00e3:0414` is not PoR's and was not read `[?]`.
+  set, else 0 (PoR sets DS:49FF); when set, the window clears (`root:1330`), the text cursor goes to (2, 2) (DS:65BA / 65BB),
+  `root:5178` prints the unit's constant at OVR 0x3222 (`Msg.PartyKilled`) in window (1, 1)–(0x26, 0x16) colour 10, and
+  the program waits 3,000 ms (`root:868c`); every DAMAGE then ends with the press-enter line (`root:561a`). The host
+  sees this as `IEclHost.DamageEnd(partyKilled)`. The effect trigger `tpov_00e3:0414` is PoR's compare chain with Curse's
+  lists, each id run through `tpov_4a5b:027a`: class 12 = 8, 9, 0x0A, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x3D,
+  0x6F, 0x7D, 0x61, 0x32, 0x36 (PoR's 0x5A dropped); class 16 = 0x19, 0x47, 0x25, 0x2F, 0x30, 0x59, 4. Curse's handler
+  table is built by `tpov_0064:2ad8` at DS:6FC4 (far pointers through the unit stubs, 4 bytes per id from id 1; 139
+  of ids 1–147 set, 90 = 0x5A not): each id has the routine paired with PoR's handler of the same number
+  (`cotab-routine-ledger.md`). Of the 23 ids above, 15 are PoR's code on Curse's record offsets; the rest
+  (`EffectHandlers.Cotab`, set by the VM for `ecl-cotab-1.3`; `EffectHandlers.Cotab.cs`):
+  - 4 (`tpov_0064:015f`, new): the current character's 0x14B bit 0 → attack roll − 7.
+  - 20 Resist Fire (`:0480`) and 25 Invisibility (`:06c6`): only when not run for a removal (first argument 0); 25
+    takes the 4 off only when the current character lacks 0x18 (PoR: always).
+  - 37 Blink (`:0b80`): combat record (+0x18D) byte 3 **equal to 0** (PoR: above 0) → no target, attack roll 0xFF.
+    `[?]` whether byte 3 is still the initiative in Curse's combat record.
+  - 47 (`:1153`): other creature from combat record +0x0A; the current character of type 2 or 10 and size (AND 0x7F)
+    2 → − 4 (PoR: type 1 and the giant names). 48 (`:11a2`): type 1 and size 2 → − 4 (PoR: two names).
+  - 50 (`:1212`, new): element bit 1 → save + 2; else bit 0 and DS:6FC2 = 0 → damage × 2. 54 (`:1243`, new; PoR's
+    54 is empty): bit 0 → save + 2; else bit 1 and DS:5D0B = 0 → damage × 2 (fixed to DS:6FC2: `original-bugs.md`).
+  - DS:6FC2 is the last saving throw's result (`tpov_00e3:12f1`: 1 at its start and while it runs the class-12
+    trigger, 0 on a natural 1, 1 on a 20, else roll ≥ the save byte); `EffectCells.SaveSucceeded`.
+  The other trigger classes' Curse lists were not read `[?]`: they run nothing for Curse, with a diagnostic.
 - **ADDNPC** (`:2dca`): `tpov_00a1:357d(v1)`: with $7F3E (word) < 8, a 0x1A6-byte record is loaded by `tpov_00a1:329c`
-  (the monster loader: `MON<disk>CHA`, its `SPC` effects of 9 bytes and `ITM` items of 0x3F bytes; a missing entry
-  shows an error and halts), record 0x126 = v1, and `tpov_00a1:360a` appends it, makes it current, sets icon slot 0x143
+  (the monster loader, `CotabNpcLoader`: block v1 of `MON<DS:5C08>CHA.DAX`, 0x1A6 bytes copied, the far pointers
+  0xF2, 0xF4, 0x14D, 0x14F, 0x189–0x190 zeroed; then with DS:5D0A = 1 the same block of `SPC` as a chain of 9-byte
+  effects and of `ITM` as a chain of 0x3F-byte items, each link zeroed, a missing file or block giving none; DS:5D0A =
+  0 and the keyboard buffer drained (`0000:6952`). A missing `CHA` block shows a message (`0000:561a`) and halts
+  (`0000:6700`). All 81 shipped records are 422 bytes; a shorter block or a partial last chain record would read heap
+  bytes `[?]`, zeros in the port), record 0x126 = v1, and `tpov_00a1:360a` appends it, makes it current, sets icon slot 0x143
   to the lowest of 0–7 no member uses (a member's slot counts when it is in the set at `tpov_00a1:35ea`, {0..7}), adds 1 to $7F3E and runs `tpov_00fe:03c6` when its 0xF7 ≥ 0x80; then its combat
   icon is loaded (`tpov_012a:01d0`). Then, added or not, the current record gets 0xF7 = (v2 div 2) OR 0x80,
-  `tpov_00ed:0c20` runs on it and the party list is redrawn (`tpov_00ed:0798`). No random draws, no portrait rolls, no
+  `tpov_00ed:0c20` runs on it and the party list is redrawn (`tpov_00ed:0798`: names, AC and HP colours through
+  `:0933`, `:09ba`, `:18a2`; nothing when DS:4FD3 = 3; display only, `IEclHost.ShowPartyList`). `:03c6` runs before
+  any `:0c20`, so it sees the loaded record's readied-item pointers 0x151–0x184: 0 in every shipped `MON` record (no
+  equipment). The wiring is `CotabVmHooks.Attach` (GoldBox.Characters). No random draws, no portrait rolls, no
   0x10E write and no level stats (all PoR's).
 - **SPELL** (`:2e33`): "found" starts false (PoR leaves it to stack residue). Members in order until a match:
   i = 1..101 compares record 0x1E + i with v1 (slot 0 never; past the 84 slots up to 0x83). d1 = i, or 255 when
@@ -356,35 +383,75 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   `RunLoadedGame`), driven by the profile's `EclAreaLoopRules` (`EclProfile.AreaLoop`):
   - **Entry**: DS:4FD3 = 4, then 3 when $4BE6 = 0 (straight stores, DS:4FD4 untouched; `EntryGameModes`).
   - The script id is $4BF2 (its low byte goes to DS:8B78). If the word is 0 (a new game), the loop starts **script
-    1** after calling `tpov_00ed:0798` on the current character `[?]`, or **script 82** when DS:4FD5 is set (no such
-    call; `NewGameScript`, `NewGameAlternateScript`, `EclVm.NewGameAlternate`). `[?]` DS:4FD5's meaning.
+    1** after calling `tpov_00ed:0798` on the current character (the party list redrawn, display only), or **script 82** when DS:4FD5 is set (no such
+    call; `NewGameScript`, `NewGameAlternateScript`, `EclVm.NewGameAlternate`). DS:4FD5 is the **demo** flag: START
+    (`root:0130`–`0340`) sets it when the title menu (Play / Demo, `tpov_0104:03d8` with the time-out key D,
+    DS:72B0 = 3000, DS:72B4 = 'D') answers D; the demo skips the code-wheel check `tpov_003f:0118` and the start menu
+    `tpov_00a7:01cc`, uses disk 1 (DS:5C08) and DS:4FC2 = 9. After the area loop the menu comes back (time-out 1000):
+    D runs the demo again, another key clears the flag and starts the real game after the code-wheel check. The
+    new-game init `tpov_0060:0054` clears it.
   - It **reloads the script by id unless a save is being loaded** (DS:4FDB = 0 or $4BF2 = 0). With DS:4FDB ≠ 0 and
     $4BF2 ≠ 0 it sets DS:47FB = 1 (display) and keeps the saved bytes. The shipped save A starts script 1 from disk 2.
   - It runs the init and vector 4 (DS:4FCB). With DS:4FD5 set nothing more runs: no $4BF2 write, no switch, DS:4FDB
-    left set, then `tpov_00a7:3a25(1, 1)` until the party list DS:6524 is empty (not modelled). Otherwise: without a
+    left set, then `tpov_00a7:3a25(1, 1)` until the party list DS:6524 is empty. `tpov_00a7:3a25(p1, p2)` removes the
+    current member DS:6520: p1 ≠ 0 frees its icon slot first (`tpov_012a:0156`, record 0x143); the head goes with the
+    next member current, another member with its predecessor current (a current not in the list: nothing); the
+    record is freed; p2 = 0 counts $7F3E down (DUMP passes (1, 0)); a null current becomes the head. Modelled
+    (`EclVm.RunAreaEntry`, `EclPartyRules.RemoveCurrent(countDown: false)`). Otherwise: without a
     NEWECL $4BF2 = DS:8B78; with one, the script switch. Then a redraw when DS:4FD3 ≠ 3 and DS:4FDB ≠ 0 (display),
     and DS:4FDB = 0.
   - **Command loop** (OVR 0x4184–0x4302), while DS:4FE0 = 0 (`EclVm.RunStepCommand`, `RunLookCommand`):
     1. The top-of-loop command read (`tpov_0099:08df`; `0099:002A`) sets the selected character and, while no
        switch is pending (DS:47F9 = 0), $4BF2 = DS:8B78 (`CommandReadWritesScriptId`, `EclVm.CommandRead(true)`).
-    2. While $7ECA > 1 or the key is E (and DS:4FE0 = 0): key E runs the camp (`tpov_009d:0000`, vector 2 inside)
-       and OVR 0x399D; another key: DS:8B79 = $7ECA AND 1, $7ECA = 1, `tpov_010d:00ba`, vector 1, the switch after
-       a NEWECL, $7ECA = DS:8B79. Then the next key is read; these reads do **not** write $4BF2. `[?]` $7ECA's
-       meaning (the same code and the same +0x1100 shift as PoR's Look path 0x4132 on $6DCA).
+       The read itself (`tpov_0099:08df`, read whole): $7EC9 (area 0x592) = 0; with DS:4FD3 = 4 it loops on the
+       Area / Cast / View / Encamp / Search / Look menu until a key ends it. A (area view, only when globals 0x1F6
+       allows it, else a message) toggles DS:7228 and redraws; C casts (`tpov_009d:04d5`) when the current record's
+       0x195 is 0; V views (`tpov_00af:0b70`); E ends the read (camp, above); S: $7ECA xor 1; L: $7ECA or 2,
+       `tpov_00b6:03fa(2, 1)`, DS:4FCD = DS:4FC5, ends the read. Extended keys: up (0x48) runs `tpov_0099:0765` and
+       ends the read (the forward step); down / left / right turn the facing DS:722B by 4 / 6 / 2 (mod 8), recompute
+       DS:722C (`tpov_0116:06a2`) and redraw (left and right with the step sound DS:25C2). Any other key goes to
+       `tpov_00af:32cf` (selection) and `tpov_00ed:0798` on the current character. Each pass ends with
+       `tpov_00ed:2b66`. The key returned is the last one read.
+    2. While $7ECA > 1 or the key is E (and DS:4FE0 = 0): key E (OVR 0x399D) runs `tpov_009d:0000` (the
+       overlay units' initialisers) and the camp routine `tpov_003c:3094` that PROGRAM 9 runs: vector 2 (DS:4FC7),
+       the camp menu `tpov_009d:242b`, and after an interrupted rest the redraw `tpov_00ed:2a29` and vector 3
+       (DS:4FC9); DS:759A = 1, `tpov_010d:00ba`, DS:5D0B = 0. No switch follows a NEWECL there (`EclVm.RunCampCommand`); another key: DS:8B79 = $7ECA AND 1, $7ECA = 1, `tpov_010d:00ba`, vector 1, the switch after
+       a NEWECL, $7ECA = DS:8B79. Then the next key is read; these reads do **not** write $4BF2. $7ECA (area
+       offset 0x594) is the Search / Look cell, PoR's $6DCA with the +0x1100 shift (Look path 0x4132):
+       `EclAreaLoopRules.SearchModeCell`. Its writer is the command read (below).
     3. Vector 0 (DS:4FC3) while DS:4FE0 = 0. After a NEWECL the script switch and **no step**. Else, while DS:4FE0 =
        0: **$4BF0 / $4BF1 = x, y** sign-extended (OVR 0x4279–0x428E; `StepFromCells`, `StepFromSignExtended`), the
-       step `tpov_0099:0b80` (`0099:0025`, host code `[?]` not read), `tpov_010d:00ba` (`010D:0025`) `[?]`, the step
+       step `tpov_0099:0b80` (`0099:0025`, below), `tpov_010d:00ba` (`010D:0025`, the view redraw), the step
        sound DS:25C2 when x or y is negative or differs from $4BF0 / $4BF1, DS:8B7C = 0, DS:8B7D = 1, vector 1
        (DS:4FC5) and the switch after a NEWECL.
     4. When the loop ends it clears DS:4FE0.
     A refused step runs vectors 0 and 1 like any other (traces `start_walk`, `refused_edge`). Turns run no vector.
-    The trace replay (`CotabTraceReplay`) drives each step through `RunStepCommand`. `[?]` The edge cell $7ED5 before
-    vector 0: the forward key's rule was not read; the caller passes it (the replay: the scenario's `LeavesMap`).
+    The trace replay (`CotabTraceReplay`) drives each step through `RunStepCommand` (the edge cell from the scenario's
+    `LeavesMap`).
+  - **Forward key** `tpov_0099:0765` (up key in the command read; PoR's 0x16D58 rule, `EclVm.ForwardKey`): $7ED5
+    (area 0x5AA) = 0; when the party's face (`tpov_0116:0573`, 0 = impassable) is not 0 and x / y plus the facing's
+    delta (DS:2696 / DS:269F, PoR's tables) leaves 0–15, that coordinate is clamped to 0 or 15 and $7ED5 = 1. The
+    position does not move here.
+  - **Step** `tpov_0099:0b80`: only with DS:4FD3 = 4 (`EclAreaLoopRules.StepGameMode`; PoR also steps on the
+    overland). There, $7EC9 (area 0x592, `StepCancelCell`; every command read clears it first) ≥ 255 means no step and
+    $7EC9 = 0; else DS:759A = 1 and the face `tpov_0116:0573` decides: 1 moves (`tpov_0099:0813`); 2 and 3 build a
+    door line (by DS:75A2, DS:75A3 with `tpov_0099:0275(6)`, DS:75A4 with `tpov_0099:06c6(0x1F)`) and, with no
+    option, `tpov_0099:003c`; else the Bash / Pick / Knock menu (`tpov_0099:02f3`, `:05b6`, `:0720`, each giving
+    "moves"; on face 3 Pick only clears DS:75A3); 0 does nothing. A move runs `tpov_0099:0813`; then
+    `tpov_00ed:2b66`. Last, always: `tpov_0110:0556` and the DS:7289 / 728E resets (drawing). The VM applies the
+    mode and cancel rules (`RunStepCommand`); the face, door menu and move are the host's `step`. `[?]` The bodies of
+    `tpov_0116:0573`, `tpov_0099:0813` and the door routines (not read).
 - **Load** (save reader `tpov_00a1:37b5`, OVR 0x1F438–0x1F468; `CotabSaveGame.ApplyTo(EclVm, …)` and
   `CotabSaveGame.Load`): the wall-set words go straight into DS:722E–7239, so DS:722E is slot 1's WALLDEF id (offset
   12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is
   read (`tpov_0116:130d`) when DS:722E > 0, and each slot with an id > 0 (`tpov_0116:1025`). Otherwise the map in
   memory stays as it was. Last, DS:4FD4 = DS:4FD3 and DS:4FD3 = 0 (cotab-character-format.md "Save game").
+  Before the members: DS:4FD7 = $4BFF shr 1, DS:4FD8 = $4BFF and 1, DS:4FC2 = $4BFC, $7F3E = 0. Each member file is
+  read by LoadChar (`tpov_00a1:22a0`) and appended by `:360a` (icon slot 0x143 = lowest unused of 0–7, so 0..n−1;
+  $7F3E + 1; `tpov_00fe:03c6` when 0xF7 ≥ 0x80). Then `:0c90` per member erases `<DS:5C0A><roster stem>` `.GUY`,
+  `.SWG` and `.FX` when present (Assign, Close, Erase through `0000:5d64`; the stem as `root:61ea`), and per member
+  the combat icon is built: `:0a90(1)` when 0xF7 < 0x80 (CPIC body/head icons by 0x141 / 0x142 into slot 0x143,
+  colours from 0x144–0x14A), else `tpov_012a:01d0(0x143, 0x126, "CPIC")`; display only.
 - **Script switch** `tpov_003c:3677` (OVR 0x3F80). Each pass:
   1. The animation is reset and DS:47F9 is cleared.
   2. The event byte is read again and $7ED5 = 0.
@@ -494,7 +561,7 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - **Special cells.** They are PoR's, at the same addresses; only $4BE6's mode switch is new.
 - **Command loop and Load** (§7): in the VM (`EclVm.RunAreaEntry`, `RunStepCommand`, `RunLookCommand`) and the
   loader (`CotabSaveGame.ApplyTo(EclVm, …)`); the trace replay uses them. A Curse game host still has to supply the
-  step itself, the forward key's edge rule, the camp, and the map and wall-set loads `CotabSaveGame.Load` names.
+  face test, move and door menu of the step, the camp menu, and the map and wall-set loads `CotabSaveGame.Load` names.
 - **Profile fields** (`EclProfile.AreaLoop`, `EclAreaLoopRules`): the new-game start script (1, 82 with DS:4FD5),
   the leave-area PROGRAM id (3, DS:4FE0), the mode bytes DS:4FD3 / 4FD4 a $4BE6 write drives and the entry modes,
   the switch shape (vector 4 every pass, $4BF2 after vector 4 only), the edge cell $7ED5, DIV's remainder $7F3F, the
@@ -503,12 +570,11 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 
 ## Open `[?]`
 
-- DAMAGE's effect trigger `tpov_00e3:0414` (classes 12 and 16) for Curse, and the text of its wipe message.
+- Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).
 - The removal's `tpov_012a:0156(record 0x143)` call.
 - CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
 - PROGRAM 0's details, PROGRAM 8's end-game sequence, and what follows DS:4FE0 in the caller.
-- DS:4FD5's meaning (the script-82 start that empties the party; `tpov_00a7:3a25(1, 1)` not modelled).
 - The clock normaliser `tpov_00b6:0317` and `:001e`.
 - DESTROY ITEMS' recalculation `tpov_00ed:0c20` (not modelled).
 - LOADFILES' DS:72A4.
@@ -516,11 +582,11 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
 - f's meaning.
 - The `8X8D` name builder.
-- The step and "left the map" logic (`0099:0025`, the edge cell $7ED5), `010D:0025` and $7ECA's meaning in the
-  command loop.
+- The step's face test `tpov_0116:0573`, the move `tpov_0099:0813` and the door routines (`:02f3`, `:05b6`, `:0720`,
+  `:003c`).
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
   with bit 7 clear there; the replay uses 0).
-- The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends), and
-  no VM entry point for the camp key E (`tpov_003c:3094`, OVR 0x399D, as PROGRAM 9).
-- `tpov_00ed:0798` on the current character at a new game; the loader's per-member calls
-  `tpov_00a1:0c90`, `:0a90(1)` and `tpov_012a:01d0`; DS:4FC2 / 4FD7 / 4FD8 (restored by the loader, not modelled).
+- The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends).
+- The save loader's per-member LoadChar (`tpov_00a1:22a0`, with its recalculations) and an NPC's `tpov_00fe:03c6`
+  in `:360a` (not run by `CotabSaveGame.ApplyTo`: the records keep their file bytes); the readers of DS:4FC2 / 4FD7 /
+  4FD8 (restored by the loader from $4BFC / $4BFF, given in `CotabLoadResult`, no VM cells).

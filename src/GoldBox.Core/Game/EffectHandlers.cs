@@ -161,6 +161,8 @@ public sealed class EffectCells
     public byte SaveType { get; set; }
     /// <summary>DS:6826: the creature a handler looks at (usually the one in combat record +0x0A).</summary>
     public EclCharacter? Other { get; set; }
+    /// <summary>Curse DS:6FC2: the last saving throw's result (1 saved), set by tpov_00e3:12f1 (1 while it runs).</summary>
+    public byte SaveSucceeded { get; set; }
 }
 
 /// <summary>Monster names some handlers compare against (data of the player's program; <c>PorEffectTables</c>).</summary>
@@ -315,8 +317,12 @@ public sealed partial class EffectHandlers : IFightEffects
         _fight = fight;
         if (trigger == FightRules.TriggerDefenderAc)
             RecalculateStats(c);
-        if (!Classes.TryGetValue(trigger, out var ids))
+        if (!(Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
+        {
+            if (Cotab)
+                Diag($"[?] Curse trigger class {trigger}: its effect list (tpov_00e3:0414) was not read");
             return;
+        }
         foreach (var id in ids)
             TriggerEffect(c, id);
     }
@@ -499,15 +505,23 @@ public sealed partial class EffectHandlers : IFightEffects
     /// </summary>
     public bool SavingThrow(EclCharacter c, int type, int modifier)
     {
-        Cells.SaveRoll = Dice(1, 20);
-        if (Cells.SaveRoll == 1)
-            return false;
-        if (Cells.SaveRoll == 20)
-            return true;
-        Cells.SaveRoll = (byte)(Cells.SaveRoll + (sbyte)c[SaveBonus] + (sbyte)(byte)modifier);
-        Cells.SaveType = (byte)type;
-        Trigger(12, c, F);
-        return c[Saves + (sbyte)(byte)type] <= Cells.SaveRoll;
+        bool saved = Throw();
+        Cells.SaveSucceeded = (byte)(saved ? 1 : 0); // Curse DS:6FC2 (tpov_00e3:12f1)
+        return saved;
+
+        bool Throw()
+        {
+            Cells.SaveSucceeded = 1;
+            Cells.SaveRoll = Dice(1, 20);
+            if (Cells.SaveRoll == 1)
+                return false;
+            if (Cells.SaveRoll == 20)
+                return true;
+            Cells.SaveRoll = (byte)(Cells.SaveRoll + (sbyte)c[SaveBonus] + (sbyte)(byte)modifier);
+            Cells.SaveType = (byte)type;
+            Trigger(12, c, F);
+            return c[Saves + (sbyte)(byte)type] <= Cells.SaveRoll;
+        }
     }
 
     // ---- Damage, status, healing ------------------------------------------------------------------------------------
@@ -699,6 +713,7 @@ public sealed partial class EffectHandlers : IFightEffects
             {
                 Cells.SaveRoll = (byte)roll;
                 Cells.SaveType = (byte)saveType;
+                Cells.SaveSucceeded = 1; // Curse: DS:6FC2 is 1 while tpov_00e3:12f1 runs the trigger
                 Trigger(12, m, _fight);
                 return Cells.SaveRoll;
             }
@@ -717,6 +732,9 @@ public sealed partial class EffectHandlers : IFightEffects
     {
         List = () => rules.Memory.Party?.Members ?? [];
         CurrentCharacter = () => rules.Memory.Party?.Current;
-        rules.EffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
+        if (Cotab)
+            rules.CotabEffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
+        else
+            rules.EffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
     }
 }

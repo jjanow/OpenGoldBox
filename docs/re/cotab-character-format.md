@@ -123,10 +123,10 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x143 | 1 | `icon.order` | Icon-animation slot, given at the party join (first free 0..7) | not written by Conv (PoR 0xBF skipped); DOSBox-X: 0..5 in party order after Add |
 | 0x144 | 1 | `icon.size` | 1 small, 2 large | Conv 0xC0 |
 | 0x145 | 6 | `icon.colors` | Six colour pairs | Conv 0xC1 |
-| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | talonius `[?]`; not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters |
+| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | talonius `[?]`; not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters. Bit 0 also gives an attacker − 7 to hit a carrier of effect 4 (`tpov_0064:015f`, `cotab-ecl.md` §5a) |
 | 0x14C | 1 | `item_count` | Items in the list | Conv 0xC7; derived (`tpov_00ed:0c20` counts) |
 | 0x14D | 4 | – | Far pointer to the item list | **stale** |
-| 0x151 | 52 | – | 13 far pointers to readied items (weapon … bolts, PoR order) | **stale/derived** (`tpov_00ed:0c20` rebuilds from the readied flag) |
+| 0x151 | 52 | – | 13 far pointers to readied items (weapon … bolts, PoR order) | **stale/derived** (`tpov_00ed:0c20` rebuilds from the readied flag; the monster loader `tpov_00a1:329c` zeroes 0xF2, 0x14D and 0x189–0x190 but keeps these, 0 in all 81 shipped MON records) |
 | 0x185 | 1 | `derived.hands_used` | Hands in use | derived |
 | 0x186 | 1 | `derived.save_bonus` | Saving-throw bonus from items (s8) | derived |
 | 0x187 | 2 | `derived.encumbrance` | Weight carried (coins) | derived (items + the 7 money words) |

@@ -95,6 +95,8 @@ public static class EclProfiles
         {
             ScriptSwitch = EclScriptSwitchShape.Por13,   // 0x3EFA
             EdgeStepCell = EclVm.EdgeStepCell,          // $6DD5 (0x16D58)
+            SearchModeCell = 0x6DCA,                    // S / L (AreaLoop.SearchMode, Look path 0x4132)
+            StepCancelCell = 0x6DC9,                    // AreaLoop.CancelStep (the host's step 0x17438)
             StepFromCells = (0x49F0, 0x49F1),           // AreaLoop, before the step 0x17438
         },
     };
@@ -259,13 +261,16 @@ public static class EclProfiles
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
             NewGameScript = 1,
-            NewGameAlternateScript = 82,         // when DS:4FD5 is set [?] meaning
+            NewGameAlternateScript = 82,         // the demo (DS:4FD5)
             LeaveAreaProgramId = 3,              // DS:4FE0
             ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
             EntryGameModes = (4, 3),             // DS:4FD3 := 4, then 3 while $4BE6 = 0
             InitStoresViewFlagRaw = true,        // OVR 0x82C0
             InitKeepsLoadingFlag = true,         // DS:4FDB
             EdgeStepCell = 0x7ED5,               // view offset 0x2D5
+            SearchModeCell = 0x7ECA,             // S xor 1, L or 2 (tpov_0099:08df), area offset 0x594
+            StepCancelCell = 0x7EC9,             // area offset 0x592: cleared by each command read, >= 255 cancels
+            StepGameMode = 4,                    // tpov_0099:0b80 steps only with DS:4FD3 = 4
             DivRemainderCell = 0x7F3F,           // OVR 0xAA3, view offset 0x33F
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2 (OVR 0x4279–0x428E)
             StepFromSignExtended = true,

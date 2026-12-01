@@ -74,6 +74,7 @@ public class CotabAreaLoopTests
     {
         var rig = VmRig.Of(Block(), profile: C);
         rig.Vm.SetCurrentScript(5, 1);
+        rig.Memory.GameMode = 4; // the 3D view: tpov_0099:0b80 steps
         rig.Memory.Position.X = 0xFF; // -1: off the map's west edge
         rig.Memory.Position.Y = 3;
         rig.Memory.PictureShown = true;
@@ -170,10 +171,72 @@ public class CotabAreaLoopTests
     {
         var rig = VmRig.Of(Asm().Vector(1, "v1").Label("v1").Op(EclOpcodes.Save, Mem(0x7ECA), Mem(G)).Op(EclOpcodes.Exit), profile: C);
         rig.Memory.StoreRaw(0x7ECA, 3);
-        var res = rig.Vm.RunLookCommand(0x7ECA);
+        var res = rig.Vm.RunLookCommand(); // the profile's Search / Look cell $7ECA
         Assert.False(res.Stepped);
         Assert.Equal(1, rig[G]);
         Assert.Equal(1, rig.Memory.Cells6B00[0x2CA]); // 3 AND 1
+    }
+
+    [Fact]
+    public void The_camp_key_runs_vector_2_the_menu_and_vector_3_when_a_rest_was_interrupted()
+    {
+        var asm = Asm().Vector(2, "v2").Vector(3, "v3")
+            .Label("v2").Op(EclOpcodes.Save, Imm8(1), Mem(G)).Op(EclOpcodes.Exit)
+            .Label("v3").Op(EclOpcodes.Save, Imm8(2), Mem(G + 2)).Op(EclOpcodes.Exit);
+        var rig = VmRig.Of(asm, profile: C);
+        rig.Host.CampInterrupted.Enqueue(true);
+        var res = rig.Vm.RunCampCommand();
+        Assert.False(res.Stepped);
+        Assert.False(res.AreaLoopEnded);
+        Assert.Equal(1, rig[G]);
+        Assert.Equal(2, rig[G + 2]);
+        Assert.Contains("Program 9", rig.Host.Calls);
+        rig.Vm.LeaveArea = true; // DS:4FE0 set: the key loop is not entered
+        rig.Memory.Write(G, 0);
+        Assert.True(rig.Vm.RunCampCommand().AreaLoopEnded);
+        Assert.Equal(0, rig[G]);
+    }
+
+    [Fact]
+    public void The_forward_key_sets_7ED5_only_off_the_grid_through_a_passable_face()
+    {
+        var rig = VmRig.Of(Block(), profile: C);
+        var p = rig.Memory.Position;
+        p.X = 15; p.Y = 3; p.Facing = 2; // east, on the east edge
+        rig.Memory.Write(0x7ED5, 1);
+        Assert.False(rig.Vm.ForwardKey(0)); // impassable face: $7ED5 = 0
+        Assert.Equal(0, rig[0x7ED5]);
+        Assert.True(rig.Vm.ForwardKey(1));
+        Assert.Equal(1, rig[0x7ED5]);
+        Assert.Equal(15, p.X);
+        p.X = 7;
+        Assert.False(rig.Vm.ForwardKey(1)); // inside the grid
+        Assert.Equal(0, rig[0x7ED5]);
+        p.X = 0; p.Y = 0; p.Facing = 7; // north-west from the corner
+        Assert.True(rig.Vm.ForwardKey(2));
+    }
+
+    [Fact]
+    public void The_step_runs_only_in_mode_4_and_7EC9_255_cancels_it()
+    {
+        var rig = VmRig.Of(Block(), profile: C);
+        int steps = 0;
+        rig.Memory.GameMode = 4;
+        rig.Vm.RunStepCommand(_ => steps++);
+        Assert.Equal(1, steps);
+        // vector 0 sets $7EC9 = 255: no step, the cell back to 0
+        var cancel = VmRig.Of(Block(a => a.Op(EclOpcodes.Save, Imm16(255), Mem(0x7EC9))), profile: C);
+        cancel.Memory.GameMode = 4;
+        cancel.Vm.RunStepCommand(_ => steps++);
+        Assert.Equal(1, steps);
+        Assert.Equal(0, cancel[0x7EC9]);
+        // the command read clears it; mode 3 does not step
+        var c2 = VmRig.Of(Block(), profile: C);
+        c2.Memory.StoreRaw(0x7EC9, 300);
+        c2.Memory.GameMode = 3;
+        c2.Vm.RunStepCommand(_ => steps++);
+        Assert.Equal(1, steps);
+        Assert.Equal(0, c2[0x7EC9]);
     }
 
     [Fact]
@@ -197,10 +260,17 @@ public class CotabAreaLoopTests
         alt.Vm.Scripts = src2;
         alt.Vm.NewGameAlternate = true;
         alt.Memory.StoreRaw(0x4BE6, 1);
+        var party = new EclParty();
+        party.Members.AddRange([CotabPartyOpcodeTests.Member("A"), CotabPartyOpcodeTests.Member("B"), CotabPartyOpcodeTests.Member("C")]);
+        party.CurrentIndex = 1;
+        alt.Memory.Party = party;
+        alt.Memory.Write(0x7F3E, 3);
         alt.Vm.RunLoadedGame();
         Assert.Equal([82], src2.Loaded);
         Assert.Equal(0, alt[0x4BF2]);        // vector 4 only: no $4BF2 write
         Assert.Equal(4, alt.Memory.GameMode);
+        Assert.Empty(party.Members);         // the demo's tpov_00a7:3a25(1, 1) until the list is empty
+        Assert.Equal(3, alt[0x7F3E]);        // p2 = 1: the party size is not counted down
     }
 
     [Fact]
@@ -273,7 +343,15 @@ public class CotabAreaLoopTests
         Assert.Equal((sg.Mode, (byte)0), (memory.PreviousGameMode, memory.GameMode));
         Assert.Equal(sg.PartySize, memory.Party!.Members.Count);
         Assert.Equal(0, sg.ScriptId);                 // a new game
-        Assert.Equal(load, sg.Load(sg.Cell(0x4BE6)));
+        var plain = sg.Load(sg.Cell(0x4BE6));
+        Assert.Equal((plain.ReadsMap, plain.BigPicture121), (load.ReadsMap, load.BigPicture121));
+        Assert.Equal(plain.WallSetLoads, load.WallSetLoads);
+        // tpov_00a1:360a per member: slots 0..n-1 and $7F3E = n; tpov_00a1:0c90: three roster files per member
+        Assert.Equal(Enumerable.Range(0, sg.PartySize).Select(i => (byte)i), memory.Party.Members.Select(c => c[CreatureField.IconOrder]));
+        Assert.Equal(sg.PartySize, memory.Read(0x7F3E));
+        Assert.Equal(3 * sg.PartySize, load.ErasedFiles.Count);
+        Assert.DoesNotContain(load.ErasedFiles, f => f.StartsWith('.'));
+        Assert.Equal(((byte)(sg.Cell(0x4BFF) >> 1), (byte)(sg.Cell(0x4BFF) & 1), (byte)sg.Cell(0x4BFC)), (load.Ds4FD7, load.Ds4FD8, load.Ds4FC2));
     }
 
     [CotabFact]
