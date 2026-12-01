@@ -501,20 +501,22 @@ public class CotabVmTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Record_opcodes_that_were_not_read_go_to_the_host()
+    public void Record_opcodes_run_headless_on_the_422_byte_record()
     {
+        // Read for Curse (CotabPartyOpcodeTests): none goes to the host any more; DAMAGE's wipe sets DS:4FE0.
         var asm = Asm()
             .Op(EclOpcodes.PartyStr, Mem(F))
             .Op(EclOpcodes.ChkParty, Imm8(0), Imm8(1), Mem(F), Mem(F + 1), Mem(F + 2), Mem(F + 3))
             .Op(EclOpcodes.Rob, Imm8(1), Imm8(50), Imm8(0))
-            .Op(EclOpcodes.Damage, Imm8(1), Imm8(1), Imm8(6), Imm8(0), Imm8(0))
             .Op(EclOpcodes.AddNpc, Imm8(3), Imm8(80))
+            .Op(EclOpcodes.Damage, Imm8(1), Imm8(1), Imm8(6), Imm8(0), Imm8(0))
             .Op(EclOpcodes.Exit);
         var rig = Rig(asm, m => m.Party = Party(Member("A")));
         rig.Run();
-        Assert.Equal(["PartyStrength", "CheckParty 0 1", "Rob 1 50 50", "Damage 1 1 6 0 0", "AddNpc 3 80"],
+        Assert.Equal(["CreateNpc 3", "DamageEnd killed"],
             rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));
-        Assert.Equal(5, rig.AllDiagnostics.Count(d => d.Contains("was not read for its 422-byte record")));
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("was not read for its 422-byte record"));
+        Assert.True(rig.Vm.LeaveArea);
     }
 
     // ---- Every block, every vector, headless -------------------------------------------------------------------------

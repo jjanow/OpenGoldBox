@@ -44,7 +44,7 @@ public sealed class EclVmFault(string message) : Exception(message);
 /// tables, PROGRAM ids that end the run, the fixed cells) comes from the <see cref="Profile"/>; the handlers here are
 /// the <see cref="EclHandlerSet.Por13"/> code with the SotSB handlers branching off where the program differs.
 /// </summary>
-public sealed class EclVm
+public sealed partial class EclVm
 {
     /// <summary>Flag indices, in DS:6F78..6F7D order.</summary>
     public const int FlagEq = 0, FlagNe = 1, FlagLt = 2, FlagGt = 3, FlagLe = 4, FlagGe = 5;
@@ -290,7 +290,7 @@ public sealed class EclVm
         if (cells.InitSetsViewFlag)
         {
             // Curse's init (OVR 0x82C0) stores $4BE6 = 1 straight into the area: the writer's mode switch does not run.
-            if (CotabHandlers)
+            if (Profile.AreaLoop.InitStoresViewFlagRaw)
                 Memory.StoreRaw(cells.ViewFlag, 1);
             else
                 Memory.Write(cells.ViewFlag, 1);
@@ -303,7 +303,7 @@ public sealed class EclVm
         }
         // Curse's init (OVR 0x82C0) leaves DS:4FDB set: the area loop clears it after vector 4 and the switch chain
         // (OVR 0x4061), so a script switch right after a load keeps the cells too (RunLoadedGame).
-        if (!CotabHandlers)
+        if (!Profile.AreaLoop.InitKeepsLoadingFlag)
             LoadingSave = false;
     }
 
@@ -347,17 +347,8 @@ public sealed class EclVm
         ScriptChanged = false;
         Memory.FilesLoadedSinceSwitch = false; // DS:4431 := 0 (0x4053)
         LoadingSave = true;
-        if (CotabHandlers && Memory.Read(Profile.Cells.OldScriptId) == 0)
-        {
-            // Curse's area loop (OVR 0x40A2–0x4109): a save with $4BF2 = 0 (a new game, the shipped save A) starts
-            // script 1, loaded from the disk; the saved script bytes are not used. [?] Script 82 when DS:4FD5 is set,
-            // and the call 00ED:002A on the current character before the load, are not modelled.
-            const int start = 1;
-            var block = Scripts?.LoadBlock(Memory.Disk, start)
-                ?? throw new EclVmFault($"no script {start} on disk {Memory.Disk} for a new game");
-            Memory.LoadScriptBlock(block);
-            SetCurrentScript(start, Memory.Disk);
-        }
+        if (Profile.AreaLoop.NewGameScript is not null)
+            return RunAreaEntry(maxSteps); // Curse: the area loop tpov_003c:3758 (EclVm.AreaLoop.cs)
         InitScript();
         Trace?.Event("restore", new Dictionary<string, string>
         {
@@ -366,18 +357,6 @@ public sealed class EclVm
             ["vectors"] = string.Join(",", Vectors.Select(JsonlTraceWriter.Hex)),
         });
         var r = RunVector(Profile.InitVector, maxSteps);
-        if (CotabHandlers)
-        {
-            // Curse's area loop (OVR 0x4061): without a NEWECL $4BF2 = the running id; with one, the script switch
-            // (tpov_003c:3677) at once, its inits still under DS:4FDB; then DS:4FDB = 0.
-            if (!ScriptChanged)
-                Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
-            else if (r.Reason is EclStopReason.NewScript)
-                r = FollowScriptChanges(maxSteps);
-            LoadingSave = false;
-            CommandRead();
-            return r;
-        }
         // 0x40CD-0x40D6: after vector 4 the area loop writes $49F2 = the block now current (DS:84DC), so a NEWECL in
         // this vector 4 leaves the new block there, not the old one NEWECL wrote (ecl-format.md "DS:49FF in a switch", AreaLoopProgramTests).
         if (PorHandlers)
@@ -390,8 +369,17 @@ public sealed class EclVm
     /// The area loop reads a command (0x40DB / 0x4179): the current character is remembered as the selected one
     /// (DS:4436), which EXIT and PROGRAM restore after a LOADCHAR. Call before running vector 0 or 1 for a key.
     /// </summary>
-    public void CommandRead()
+    public void CommandRead() => CommandRead(true);
+
+    /// <summary>
+    /// <see cref="CommandRead()"/>; <paramref name="topOfLoop"/>: the read at the top of the command loop, after which
+    /// Curse stores the running id into $4BF2 while no switch is pending (<see cref="EclAreaLoopRules.CommandReadWritesScriptId"/>);
+    /// the reads after a camp or a $7ECA run do not.
+    /// </summary>
+    public void CommandRead(bool topOfLoop)
     {
+        if (topOfLoop && Profile.AreaLoop.CommandReadWritesScriptId && !ScriptChanged)
+            Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
         _afterLoadBeforeCommand = false;
         if (Memory.Party is { } party)
             party.Selected = party.Current;
@@ -429,9 +417,9 @@ public sealed class EclVm
                 result = new EclRunResult(EclStopReason.Exit, steps, "the program ended (PROGRAM 8, START 0x6700)");
                 break;
             }
-            if (LeaveArea && CotabHandlers)
+            if (LeaveArea && Profile.AreaLoop.LeaveAreaProgramId is not null)
             {
-                result = new EclRunResult(EclStopReason.Exit, steps, "DS:4FE0 set (PROGRAM 3): the run loop dispatches nothing");
+                result = new EclRunResult(EclStopReason.Exit, steps, "DS:4FE0 set (PROGRAM 3, or DAMAGE left no member in play): the run loop dispatches nothing");
                 break;
             }
             if (StopFlag)
@@ -500,14 +488,14 @@ public sealed class EclVm
         for (int i = 0; i < maxSwitches && ScriptChanged; i++)
         {
             LoadPending();
-            if (CotabHandlers)
+            if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Cotab)
             {
                 last = FollowScriptChangeCotab(maxStepsPerRun, out bool ok);
                 if (!ok)
                     return last;
                 continue;
             }
-            if (!PorHandlers)
+            if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Unread)
             {
                 // [?] SotSB's area loop (OVR 0x4A50 …) was not read: vectors 4, 0 and 1 run as in PoR, without PoR's
                 // event re-reads, edge cell and view-mode rules.
@@ -675,8 +663,9 @@ public sealed class EclVm
     private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
 
     /// <summary>
-    /// The party opcodes that work on PoR record offsets run on the attached party only for PoR; otherwise (no party,
-    /// or SotSB, whose handlers were not re-read for the 439-byte record) they go to the host, with a diagnostic.
+    /// The party opcodes run on the attached party for PoR and Curse (whose handlers were read for the 422-byte record,
+    /// docs/re/cotab-ecl.md §5); otherwise (no party, or SotSB, whose handlers were not re-read for the 439-byte record)
+    /// they go to the host, with a diagnostic.
     /// </summary>
     private bool PartyRulesFor(string opcode)
     {
@@ -685,7 +674,7 @@ public sealed class EclVm
             Diag($"{opcode} with no party attached: host call");
             return false;
         }
-        if (!PorHandlers)
+        if (!PorHandlers && !CotabHandlers)
         {
             Diag($"[?] {opcode}: the {Profile.Name} handler was not read for its {Profile.RecordSize}-byte record; host call");
             return false;
@@ -828,8 +817,8 @@ public sealed class EclVm
                     throw new EclVmFault("DIV by zero: CPU divide fault (run-time error 200) [?] handler not traced");
                 }
                 // Curse (OVR 0xAA3): the remainder goes straight into $7F3F (area offset 0x67E) before the quotient.
-                if (CotabHandlers)
-                    Memory.StoreRaw((ushort)(Profile.Cells.CharacterView + 0x33F), (ushort)(v1 % v2));
+                if (Profile.AreaLoop.DivRemainderCell is { } remainder)
+                    Memory.StoreRaw(remainder, (ushort)(v1 % v2));
                 Memory.Write(dst, (ushort)(v1 / v2)); // unsigned quotient
                 return null;
             }
@@ -893,7 +882,7 @@ public sealed class EclVm
                 var dst = DestWord(1);
                 ushort r = 0;
                 if (PartyRulesFor("PARTYSTR"))
-                    r = PartyStrength(Memory.Party!);
+                    r = CotabHandlers ? CotabPartyStrength(Memory.Party!) : PartyStrength(Memory.Party!);
                 else
                     HostCall("PartyStrength", [], () => Num(r), () => r = Host.PartyStrength());
                 Memory.Write(dst, r);
@@ -902,6 +891,7 @@ public sealed class EclVm
             case EclOpcodes.PSurprise:
             {
                 // P: a1 = 1 if a party member's class (record 0x2F) is ranger (4) or cleric/ranger (10), else 0; a2 = 0.
+                // Curse (tpov_003c:167e, OVR 0x1F87): the same at its class byte 0x75.
                 ushort ranger = 0;
                 if (PartyRulesFor("PSURPRISE"))
                     ranger = (ushort)(Memory.Party!.Members.Any(m => m[CreatureField.Class] is 4 or 10) ? 1 : 0);
@@ -1101,6 +1091,7 @@ public sealed class EclVm
             case EclOpcodes.ChkParty:
             {
                 // P (0x217B): the selector is the raw field for a type-1 operand, else its value; e = low byte of v2.
+                // Curse (OVR 0x1D5D): the same operands; its selectors in EclPartyRules.CheckParty.
                 ushort field = _slotType[1] == 1 ? RawWord(1) : Value16(1);
                 ushort effect = (ushort)(Value(2) & 0xFF);
                 var dsts = new[] { DestWord(3), DestWord(4), DestWord(5), DestWord(6) };
@@ -1134,11 +1125,13 @@ public sealed class EclVm
             case EclOpcodes.Rob:
             {
                 // P (0x2AF7): v1 who, v2 the money percentage and the item chance (operand 2 fetched twice); v3 unused.
-                var v = Values(1, 2);
+                // Curse (OVR 0x287F): v3 is the item chance (fetched after v2).
+                var v = CotabHandlers ? Values(1, 3) : Values(1, 2);
+                ushort chance = CotabHandlers ? v[2] : v[1];
                 if (PartyRulesFor("ROB"))
-                    PartyRules.Rob(v[0] & 0xFF, v[1] & 0xFF);
+                    PartyRules.Rob(v[0] & 0xFF, v[1] & 0xFF, chance & 0xFF);
                 else
-                    HostCall("Rob", [Num(v[0]), Num(v[1]), Num(v[1])], null, () => Host.Rob(v[0], v[1], v[1]));
+                    HostCall("Rob", [Num(v[0]), Num(v[1]), Num(chance)], null, () => Host.Rob(v[0], v[1], chance));
                 return null;
             }
             case EclOpcodes.Damage:
@@ -1148,7 +1141,9 @@ public sealed class EclVm
                 if (PartyRulesFor("DAMAGE"))
                 {
                     bool killed = PartyRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF);
-                    if (killed)
+                    if (CotabHandlers)
+                        LeaveArea = killed; // Curse OVR 0x3505: DS:4FE0 = 1 when no list member is in play (0x196), else 0
+                    else if (killed)
                         ExternalStop = true; // DS:49FF: no list member left in play
                     HostCall("DamageEnd", [killed ? "killed" : "alive"], null, () => Host.DamageEnd(killed));
                 }
@@ -1169,9 +1164,15 @@ public sealed class EclVm
                 int spell = Value(1) & 0xFF;
                 ushort d1 = (ushort)(RawWord(2) & 0xFF), d2 = (ushort)(RawWord(3) & 0xFF);
                 (ushort, ushort)? r = null;
+                if (CotabHandlers)
+                {
+                    // Curse (tpov_003c:2e33, OVR 0x373C): real destinations (tpov_004c:06d7), the whole list searched.
+                    d1 = DestWord(2);
+                    d2 = DestWord(3);
+                }
                 if (PartyRulesFor("SPELL"))
                 {
-                    var (index, count) = PartyRules.Spell(spell, Policy.SpellFoundResidue);
+                    var (index, count) = CotabHandlers ? PartyRules.CotabSpell(spell) : PartyRules.Spell(spell, Policy.SpellFoundResidue);
                     r = (index, count);
                 }
                 else
@@ -1251,7 +1252,7 @@ public sealed class EclVm
                     HostCall("Program", [Num(v)], null, ProgramCamp);
                 else
                     HostCall("Program", [Num(v)], null, () => Host.Program(v));
-                if (CotabHandlers && v == 3)
+                if (Profile.AreaLoop.LeaveAreaProgramId == v)
                     LeaveArea = true; // DS:4FE0 := 1
                 if (CotabHandlers && v == 8)
                 {
@@ -1449,6 +1450,11 @@ public sealed class EclVm
             HostCall("AddNpc", v.Select(Num).ToArray(), null, () => Host.AddNpc(v[0], v[1]));
             return;
         }
+        if (CotabHandlers)
+        {
+            DoAddNpcCotab(party, monster);
+            return;
+        }
         if (ReadMem(EclPartyRules.PartySizeCell) <= 7)
         {
             EclCharacter? npc = null;
@@ -1480,6 +1486,69 @@ public sealed class EclVm
         {
             cur[EclPartyRules.Morale] = (byte)((morale >> 1) | 0x80);
             cur[EclPartyRules.Hostile] = (byte)(monster == 24 ? 1 : 0);
+        }
+        else
+            Diag("ADDNPC: no current character for the morale byte");
+    }
+
+    /// <summary>
+    /// Curse: <c>tpov_00fe:03c6</c>, the class-derived recalculation (GoldBox.Characters <c>CotabPorImport.RecalcClassStats</c>),
+    /// run by ADDNPC on a loaded record whose 0xF7 is ≥ 0x80. Null: skipped with a diagnostic.
+    /// </summary>
+    public Action<EclCharacter>? CotabClassRecalc { get; set; }
+
+    /// <summary>
+    /// Curse: <c>tpov_00ed:0c20</c>, the item and stat recalculation (GoldBox.Characters <c>CotabPorImport.RecalcStats</c>),
+    /// run by ADDNPC on the current record. Null: skipped with a diagnostic.
+    /// </summary>
+    public Action<EclCharacter>? CotabStatRecalc { get; set; }
+
+    /// <summary>
+    /// Curse ADDNPC (tpov_003c:2dca, OVR 0x36D3). tpov_00a1:357d(v1): with the party size cell $7F3E (a word) &lt; 8 the
+    /// host loads monster v1's record (<see cref="IEclHost.CreateNpc"/>: tpov_00a1:329c, MON&lt;disk&gt;CHA with its ITM
+    /// items and SPC effects; no random draws, no portrait rolls), record 0x126 = v1, then tpov_00a1:360a: appended to
+    /// the list and current, icon slot 0x143 = lowest of 0..7 unused, $7F3E + 1, and tpov_00fe:03c6 when its 0xF7 is
+    /// ≥ 0x80; then its combat icon is loaded (tpov_012a:01d0, display). Then, added or not, the current record gets
+    /// 0xF7 = (low byte of v2 / 2) OR 0x80, tpov_00ed:0c20 runs on it and the party list is redrawn. No 0x10E write
+    /// and no level stats (PoR's).
+    /// </summary>
+    private void DoAddNpcCotab(EclParty party, int monster)
+    {
+        ushort size = Profile.Cells.PartySize;
+        if (ReadMem(size) < 8)
+        {
+            EclCharacter? npc = null;
+            HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
+            if (npc is null)
+                Diag("[?] ADDNPC: the host loaded no record (the program shows an error and halts, START 0x6700)");
+            else
+            {
+                npc[CreatureField.RandomByte] = (byte)monster;
+                var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
+                byte slot = 0;
+                while (slot < 8 && used.Contains(slot))
+                    slot++;
+                npc[CreatureField.IconOrder] = slot;
+                party.Members.Add(npc);
+                party.CurrentIndex = party.Members.Count - 1;
+                Memory.Write(size, (ushort)(ReadMem(size) + 1));
+                if (npc[CreatureField.Npc] > 0x7F)
+                {
+                    if (CotabClassRecalc is { } classRecalc)
+                        classRecalc(npc);
+                    else
+                        Diag("[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
+                }
+            }
+        }
+        int morale = Value(2) & 0xFF;
+        if (party.Current is { } cur)
+        {
+            cur[CreatureField.Npc] = (byte)((morale >> 1) | 0x80);
+            if (CotabStatRecalc is { } statRecalc)
+                statRecalc(cur);
+            else
+                Diag("[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
         }
         else
             Diag("ADDNPC: no current character for the morale byte");
@@ -1668,7 +1737,8 @@ public sealed class EclVm
         ScriptChanged = false;
         if (ScriptSwitchEventByte?.Invoke(false) is { } ev)
             Memory.Position.EventByte = ev;
-        Memory.Write((ushort)(Profile.Cells.CharacterView + 0x2D5), 0); // $7ED5 (area offset 0x5AA)
+        if (Profile.AreaLoop.EdgeStepCell is { } edge)
+            Memory.Write(edge, 0); // $7ED5 (area offset 0x5AA)
         var saved = Memory.Party?.Current;
         var last = RunVector(Profile.InitVector, maxSteps);
         ok = Ok(last);
@@ -1709,6 +1779,27 @@ public sealed class EclVm
             total += s / 10;
         }
         return (ushort)(total & 0xFF);
+    }
+
+    /// <summary>
+    /// Curse PARTYSTR (tpov_003c:12a9, OVR 0x1BB2): PoR's sum, with the dual-class level terms: f = tpov_00fe:13d1
+    /// (<see cref="EclMemory.CotabSecondClassActive"/>), magic-user level byte (record 0x10E + 0x116 × f) × 8 and cleric
+    /// level byte (0x109 + 0x111 × f) × 4 (signed bytes summed, kept as a byte); HP 0x1A4, AC 0x19A, THAC0 0x199. Each
+    /// member's sum div 10 is added to a byte.
+    /// </summary>
+    private static ushort CotabPartyStrength(EclParty party)
+    {
+        int total = 0;
+        foreach (var m in party.Members)
+        {
+            int f = EclMemory.CotabSecondClassActive(m);
+            int mage = (byte)((sbyte)m[CreatureField.Levels + 5] + (sbyte)m[CreatureField.LevelsOld + 5] * f);
+            int cleric = (byte)((sbyte)m[CreatureField.Levels] + (sbyte)m[CreatureField.LevelsOld] * f);
+            int s = m[CreatureField.Hp] + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
+                    + 8 * mage + 4 * cleric;
+            total = (total + s / 10) & 0xFF;
+        }
+        return (ushort)total;
     }
 
     /// <summary>One die: Random(sides) + 1 (dice routine 0x2BCCD with count 1).</summary>

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
 
 namespace GoldBox.Data.Module.Cotab;
 
@@ -7,7 +9,8 @@ namespace GoldBox.Data.Module.Cotab;
 /// <c>SAVGAMx.DAT</c> of Curse of the Azure Bonds DOS v1.3 (docs/re/cotab-character-format.md "Save game", 13,149
 /// bytes; writer <c>tpov_00a1:3f5e</c>, loader <c>tpov_00a1:37b5</c>): the disk byte, the three 16-bit VM areas in
 /// the file's order ($4B00, $7C00, $7A00), the 7,680-byte script area, the party position, the two mode bytes, the three
-/// wall-set slots, the party size and the eight member stems. Read only: the engine has no Curse game host yet.
+/// wall-set slots, the party size and the eight member stems. <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/> puts it
+/// into the VM as the loader does.
 /// </summary>
 public sealed class CotabSaveGame
 {
@@ -83,7 +86,8 @@ public sealed class CotabSaveGame
     /// <summary>The five position bytes DS:7229..722D: x, y, facing, wall ahead, event byte.</summary>
     public ReadOnlySpan<byte> Position => _data.AsSpan(OffPosition, 5);
 
-    /// <summary>Byte 12806: DS:4FD4, the previous game mode (the loader then sets DS:4FD4 := the saved DS:4FD3).</summary>
+    /// <summary>Byte 12806: DS:4FD4, the previous game mode (the loader then sets DS:4FD4 := the saved DS:4FD3, so this
+    /// byte is read but has no effect).</summary>
     public byte PreviousMode => _data[OffPreviousMode];
 
     /// <summary>Byte 12807: DS:4FD3, the game mode when saved (the loader clears it after the reloads).</summary>
@@ -123,9 +127,98 @@ public sealed class CotabSaveGame
         return bad;
     }
 
+    /// <summary>
+    /// Fills the VM memory as the loader <c>tpov_00a1:37b5</c> leaves it: the three word areas and the script area as
+    /// saved, the position DS:7229–722D, DS:4FD4 = the saved DS:4FD3 and DS:4FD3 = 0 (the last two stores), and the
+    /// disk DS:5C08 = $7F12's low byte (view case 0x312; the writer copied the disk byte there, so it equals
+    /// <see cref="Disk"/> in every save the program writes). `[?]` Not modelled: DS:4FD7 / 4FD8 = $4BFF shr 1 / and 1,
+    /// DS:4FC2 = $4BFC (their meaning was not read), and $7F3E = 0 before the members are added.
+    /// </summary>
+    public void ApplyTo(EclMemory memory)
+    {
+        for (int i = 0; i < 1024; i++)
+            memory.Cells4900[i] = BinaryPrimitives.ReadUInt16LittleEndian(_data.AsSpan(Off4B00 + 2 * i));
+        for (int i = 0; i < 1024; i++)
+            memory.Cells6B00[i] = BinaryPrimitives.ReadUInt16LittleEndian(_data.AsSpan(Off7C00 + 2 * i));
+        for (int i = 0; i < 512; i++)
+            memory.Cells9700[i] = BinaryPrimitives.ReadUInt16LittleEndian(_data.AsSpan(Off7A00 + 2 * i));
+        ScriptArea.CopyTo(memory.ScriptArea);
+        var p = Position;
+        memory.Position.X = p[0];
+        memory.Position.Y = p[1];
+        memory.Position.Facing = p[2];
+        memory.Position.WallAhead = p[3];
+        memory.Position.EventByte = p[4];
+        memory.Disk = (byte)DiskCell;
+        memory.PreviousGameMode = Mode;
+        memory.GameMode = 0;
+    }
+
+    /// <summary>
+    /// The loader into the VM: memory as <see cref="ApplyTo(EclMemory)"/>, the party, the current script = $4BF2 on
+    /// the disk. The party comes from the member files the save names: <paramref name="readFile"/> (file name → bytes,
+    /// null when absent) gives <c>&lt;stem&gt;.SAV</c> (422 bytes), <c>.SWG</c> (items) and <c>.FX</c> (effects); a
+    /// member whose <c>.SAV</c> is missing is skipped, as the loader does (it tests the file first). `[?]` The loader's
+    /// per-member calls <c>tpov_00a1_0c90</c>, <c>_0a90(1)</c> and <c>tpov_012a_01d0</c> (record byte 0xF7 ≥ 0x80) were
+    /// not read. Run <see cref="EclVm.RunLoadedGame"/> next (DS:4FDB = 1).
+    /// </summary>
+    public CotabLoadResult ApplyTo(EclVm vm, Func<string, byte[]?> readFile)
+    {
+        var m = vm.Memory;
+        ApplyTo(m);
+        var party = new EclParty();
+        foreach (var stem in PartyFileStems)
+        {
+            if (readFile(stem + ".SAV") is not { } sav)
+                continue;
+            var c = new EclCharacter(sav, EclProfiles.Cotab13.RecordSize);
+            if (readFile(stem + ".SWG") is { } items)
+                c.Items.AddRange(items.Chunk(EclCharacter.ItemRecordSize).Where(r => r.Length == EclCharacter.ItemRecordSize));
+            if (readFile(stem + ".FX") is { } fx)
+                c.Effects.AddRange(fx.Chunk(EclCharacter.EffectRecordSize).Where(r => r.Length == EclCharacter.EffectRecordSize));
+            party.Members.Add(c);
+        }
+        party.CurrentIndex = 0;
+        m.Party = party;
+        vm.SetCurrentScript(ScriptId, m.Disk);
+        return Load(Cell(0x4BE6));
+    }
+
+    /// <summary>
+    /// The main menu's Load as the program does it: <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/>, then
+    /// <see cref="EclVm.RunLoadedGame"/> (DS:4FDB = 1, the area loop's entry, vector 4). The caller loads the map and
+    /// wall sets <see cref="CotabLoadResult"/> names before the vectors need them.
+    /// </summary>
+    public (CotabLoadResult Load, EclRunResult Run) LoadGame(EclVm vm, Func<string, byte[]?> readFile, int maxSteps = 100_000)
+    {
+        var load = ApplyTo(vm, readFile);
+        return (load, vm.RunLoadedGame(maxSteps));
+    }
+
+    /// <summary>
+    /// What the loader reads after the memory (OVR 0x1F438–0x1F468), from the saved view flag $4BE6: with $4BE6 = 0,
+    /// BIGPIC 121 only (<c>tpov_0110_080c(0x79)</c>); else, when the saved DS:4FD3 ≠ 0, the map $4BC5 (<c>tpov_0116_130d</c>) when
+    /// DS:722E (the first wall-set slot's id, restored from offset 12808) is above 0, and each wall-set slot whose id is
+    /// above 0 (<c>tpov_0116_1025(slot, id)</c>). Otherwise the map and the wall sets in memory stay as they were.
+    /// </summary>
+    public CotabLoadResult Load(int viewFlag)
+    {
+        bool sets = viewFlag != 0 && Mode != 0;
+        return new CotabLoadResult(
+            ReadsMap: sets && WallSets[0].Id > 0,
+            WallSetLoads: sets ? [.. WallSets.Where(w => w.Id > 0)] : [],
+            BigPicture121: viewFlag == 0);
+    }
+
     /// <summary>The save file name of a slot (<c>SAVGAM&lt;letter&gt;.DAT</c>).</summary>
     public static string FileName(char letter) => $"SAVGAM{char.ToUpperInvariant(letter)}.DAT";
 
     /// <summary>The file stem of member <paramref name="n"/> (1-based) of slot <paramref name="letter"/>: "CHRDAT" + letter + Str(n).</summary>
     public static string Stem(char letter, int n) => $"CHRDAT{char.ToUpperInvariant(letter)}{n}";
 }
+
+/// <summary>What Curse's loader reads from the game files after the memory (<see cref="CotabSaveGame.Load"/>).</summary>
+/// <param name="ReadsMap">The map $4BC5 is read (<c>tpov_0116_130d</c>).</param>
+/// <param name="WallSetLoads">The wall-set slots loaded (<c>tpov_0116_1025(slot, id)</c>), in slot order.</param>
+/// <param name="BigPicture121">$4BE6 = 0: BIGPIC 121 is loaded instead (<c>tpov_0110_080c(0x79)</c>).</param>
+public sealed record CotabLoadResult(bool ReadsMap, IReadOnlyList<(short Id, short Slot)> WallSetLoads, bool BigPicture121);

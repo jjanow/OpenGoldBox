@@ -110,6 +110,12 @@ rows); `CotabCharacterTests.TransferFixesTheBugs` (the three fixes), `StrengthFi
 `LoadRecalculationMatchesTheProgram` (all kept: the
 program's own bytes).
 
+**Noted, not fixed (Curse ECL).** CHKPARTY (`tpov_003c:1454`, OVR 0x1D5D) takes its selector minus 0x7FFF, so the
+view cells of the thief skills ($7CA5–$7CAC) never match and the one shipped use, the pick-pocket check of ECL4
+block 32 (`CHKPARTY [$7CA5]`, then `COMPARE [$7F79], #0`), writes nothing: the event then reads whatever $7F79
+held. The likely intent (selector − $7C00) fits the thief skills but not the movement case (0x9F, where the view
+has movement at 0x11B), so the engine keeps the program's rule until the intent is decided (`cotab-ecl.md` §5a).
+
 ## Pools of Darkness (camp FIX, POOLS choice)
 
 The CAMP FIX option's POOLS choice ports PoD's FIX onto PoR's camp (`cotab-fix.md` "PoD's FIX"). Addresses are

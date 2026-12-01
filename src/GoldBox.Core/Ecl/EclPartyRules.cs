@@ -23,6 +23,12 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     public static readonly byte[] HitTriggerEffects = [0x19, 0x47, 0x25, 0x2F, 0x30, 0x59];
 
     public EclMemory Memory { get; } = memory;
+
+    /// <summary>Curse's handlers (docs/re/cotab-ecl.md §5), which branch off PoR's where they differ.</summary>
+    private bool Cotab => Memory.Profile.Handlers == Profiles.EclHandlerSet.Cotab;
+
+    /// <summary>The party size cell of the profile (PoR $6E3E, Curse $7F3E).</summary>
+    private int PartySize => Memory.Read(Memory.Profile.Cells.PartySize) & 0xFF;
     public Func<int, int> Random { get; } = random;
 
     /// <summary>
@@ -115,7 +121,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             bool any = members.Any(m => m.HasEffect((byte)effect));
             return new EclPartyCheck(0, 0, 0, (ushort)(any ? 1 : 0));
         }
-        int offset = selector switch { 0x6BA7 => 0x79, 0x6C1B => 0x11C, _ => -1 };
+        int offset = Cotab ? CotabCheckOffset(members.Count > 0 ? members[0] : null, selector)
+            : selector switch { 0x6BA7 => 0x79, 0x6C1B => 0x11C, _ => -1 };
         if (offset < 0)
             return null;
         int min = 255, max = 0, sum = 0;
@@ -128,6 +135,22 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         if (members.Count == 0)
             throw new EclVmFault("CHKPARTY over an empty party list: division by zero in the program");
         return new EclPartyCheck((ushort)min, (ushort)max, (ushort)((sum / members.Count) & 0xFF), 0);
+    }
+
+    /// <summary>
+    /// Curse CHKPARTY (tpov_003c:1454, OVR 0x1D5D): the selector minus 0x7FFF (16 bits, signed compares) is 0xA5..0xAC →
+    /// thief skill k − 0xA5 (record 0xEA..0xF1), 0x9F → current movement (record 0x1A5). The view cells $7CA5..$7CAC and
+    /// $7D1B never match (original bug, docs/re/original-bugs.md): only $80A4..$80AB and $809E do.
+    /// </summary>
+    private static int CotabCheckOffset(EclCharacter? any, ushort selector)
+    {
+        int k = (short)(ushort)(selector - 0x7FFF);
+        var layout = any?.Layout ?? CreatureLayout.Cotab;
+        if (k is >= 0xA5 and <= 0xAC)
+            return layout.Offset(CreatureField.ThiefSkills + (k - 0xA5));
+        if (k == 0x9F)
+            return layout.Offset(CreatureField.Movement);
+        return -1;
     }
 
     // ---- SPELL -------------------------------------------------------------------------------------------------
@@ -159,15 +182,57 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         return ((byte)i, 1);
     }
 
+    /// <summary>
+    /// Curse SPELL (tpov_003c:2e33, OVR 0x373C): (slot index, member index). "found" starts false. Each member in list
+    /// order, until a match: i = 1..101 compares record 0x1E + i (the memorised slots from the second, then on past the
+    /// 84 slots to 0x83); the member index counts the members passed without a match (the last member's index when none
+    /// matched; 0 for an empty list). The index is 255 when i &gt; 100 (no match, or a match at i = 101); 1 for an
+    /// empty list.
+    /// </summary>
+    public (byte Index, byte Member) CotabSpell(int spell)
+    {
+        var members = Party.Members;
+        int i = 1, member = 0;
+        bool found = false;
+        for (int k = 0; k < members.Count && !found; k++)
+        {
+            var m = members[k];
+            i = 1;
+            while (true)
+            {
+                if (m[CreatureField.SpellsMemorised.PastEnd + i] == (byte)spell)
+                {
+                    found = true;
+                    break;
+                }
+                if (i < 0x65)
+                    i++;
+                else
+                    break;
+            }
+            if (k + 1 < members.Count && !found)
+                member++;
+        }
+        if (i > 100)
+            i = 0xFF;
+        return ((byte)i, (byte)member);
+    }
+
     // ---- ROB ---------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// ROB (0x2AF7): v1 = 0 the current character, else every list member. Money words 0x88..0x94 × (100 − p) / 100,
-    /// truncated ([?] six-byte Real rounding; exact rational here). Items (0x92C3): per item the chance is reduced
+    /// ROB (0x2AF7): v1 = 0 the current character, else every list member. Money words 0x88..0x94 × (100 − p) / 100 in
+    /// Turbo Pascal's Real, truncated (<see cref="RobMoney"/>). Items (0x92C3): per item the chance is reduced
     /// first (by 90 for weight &gt; 255, by 50 for weight &gt; 24, floor 0; the reduction carries over to the next
     /// items), then 1d100 ≤ chance loses it.
     /// </summary>
-    public void Rob(int who, int percent)
+    public void Rob(int who, int percent) => Rob(who, percent, percent);
+
+    /// <summary>
+    /// ROB with its item chance: PoR passes operand 2 twice; Curse (tpov_003c:1f76, OVR 0x287F) takes operand 3, with the
+    /// same money (tpov_004c:1def) and item (tpov_004c:1f1c) routines at its offsets.
+    /// </summary>
+    public void Rob(int who, int percent, int itemChance)
     {
         var party = Party;
         int p = (byte)percent;
@@ -178,10 +243,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         {
             for (int k = 0; k < MoneyWords; k++)
             {
-                int w = m.Word(Money + 2 * k);
-                m.SetWord(Money + 2 * k, (ushort)(w * (100 - p) / 100));
+                int w = m.Word(CreatureField.Money + 2 * k);
+                m.SetWord(CreatureField.Money + 2 * k, RobMoney(w, p));
             }
-            int chance = p;
+            int chance = (byte)itemChance;
             foreach (var item in m.Items.ToList())
             {
                 int weight = item.Length > ItemWeight + 1 ? item[ItemWeight] | (item[ItemWeight + 1] << 8) : 0;
@@ -193,6 +258,70 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
                     m.Items.Remove(item);
             }
         }
+    }
+
+    /// <summary>
+    /// One money word after ROB (PoR 0x9196, Curse tpov_004c:1def): Trunc(w × r) in Turbo Pascal's six-byte Real, with
+    /// r = (100 − p) / 100 (LongInt, CWD) divided by 100.0 (root:a0b3), the 40-bit mantissa rounded to nearest (checked
+    /// for all 256 p under emulation), and the product by the RTL multiply's short path (root:9e91, a 16-bit mantissa
+    /// times a 40-bit one): the low byte of w's mantissa times r's low byte is dropped, the 48-bit sum is normalised and
+    /// rounded at bit 7 (root:9f39). Trunc (root:a03f) cuts toward zero; the low 16 bits are stored.
+    /// </summary>
+    public static ushort RobMoney(int w, int p)
+    {
+        int n = 100 - (byte)p;
+        w &= 0xFFFF;
+        if (w == 0 || n == 0)
+            return 0;
+        // r: |n| / 100 = rm · 2^rk, rm a 40-bit mantissa with its top bit set, rounded to nearest (ties to even)
+        int rk = 0;
+        UInt128 num = (UInt128)(ulong)Math.Abs(n);
+        UInt128 den = 100;
+        while (num < den << 39)
+        {
+            num <<= 1;
+            rk--;
+        }
+        while (num >= den << 40)
+        {
+            den <<= 1;
+            rk++;
+        }
+        ulong rm = (ulong)(num / den);
+        UInt128 rem = num % den;
+        if (rem * 2 > den || (rem * 2 == den && (rm & 1) != 0))
+            rm++;
+        if (rm == 1UL << 40)
+        {
+            rm >>= 1;
+            rk++;
+        }
+        // w normalised to a 16-bit mantissa
+        ulong ma = (ulong)w;
+        int k = rk;
+        while (ma < 0x8000)
+        {
+            ma <<= 1;
+            k--;
+        }
+        ulong di = rm >> 24, si = (rm >> 8) & 0xFFFF, ch = rm & 0xFF;
+        ulong r = ma * di * 0x10000 + ma * si + (ma >> 8) * ch; // 48 bits, units 2^(k + 8)
+        k += 8;
+        if (r < 1UL << 47)
+        {
+            r <<= 1;
+            k--;
+        }
+        r += 0x80;
+        if (r >= 1UL << 48)
+        {
+            r >>= 1;
+            k++;
+        }
+        ulong m = r >> 8;
+        k += 8;
+        long t = k >= 0 ? (long)(m << k) : (long)(m >> -k);
+        return (ushort)(n < 0 ? -t : t);
     }
 
     // ---- DAMAGE ------------------------------------------------------------------------------------------------
@@ -209,36 +338,38 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         bool wholeParty = (f & 0x40) != 0;
         int r = 0;
         if (!wholeParty)
-            r = Dice(1, Memory.Read(PartySizeCell) & 0xFF);
+            r = Dice(1, PartySize);
         if ((f & 0x80) != 0)
         {
             int bonus = f & 0x1F, type = t & 7;
+            // Curse (tpov_003c:2958): with f bit 0x10 a saved creature is hit as well (the save is still rolled).
+            bool hitOnSave = Cotab && (f & 0x10) != 0;
             if (wholeParty)
             {
                 foreach (var m in members.ToList())
-                    if ((f & 0x20) != 0 || !SavingThrow(m, type, bonus))
+                    if ((f & 0x20) != 0 || !SavingThrow(m, type, bonus) || hitOnSave)
                         Apply(m, d);
             }
             else if ((t & 0x80) != 0)
             {
-                if (party.Current is { } cur && (type == 0 || !SavingThrow(cur, type - 1, bonus)))
+                if (party.Current is { } cur && (type == 0 || !SavingThrow(cur, type - 1, bonus) || hitOnSave))
                     Apply(cur, d);
             }
-            else if (Member(r) is { } m && !SavingThrow(m, type, bonus))
+            else if (Member(r) is { } m && (!SavingThrow(m, type, bonus) || hitOnSave))
                 Apply(m, d);
         }
         else
         {
             for (int k = 1; k <= f; k++)
             {
-                r = Dice(1, Memory.Read(PartySizeCell) & 0xFF);
+                r = Dice(1, PartySize);
                 if (MemberFromHead(r) is { } m && Hits(m, t))
                     Apply(m, d);
                 d = Dice(n, s) + b;
             }
         }
         party.CurrentIndex = saved < members.Count ? saved : -1;
-        return !members.Any(m => m[InPlay] != 0);
+        return !members.Any(m => m[CreatureField.InPlay] != 0);
     }
 
     /// <summary>The r-th list member for the save form: walk from the head, r ≤ 1 = the head (0x3624 loop from 2).</summary>
@@ -262,10 +393,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             return false;
         if (roll == 20)
             return true;
-        int total = (byte)(roll + (sbyte)m[SaveBonus] + (sbyte)(byte)bonus);
+        int total = (byte)(roll + (sbyte)m[CreatureField.SaveBonus] + (sbyte)(byte)bonus);
         LastSaveType = type;
         total = Trigger(m, 12, total, SaveTriggerEffects);
-        return m[Saves + type] <= (byte)total;
+        return m[CreatureField.Saves.PastEnd + (sbyte)(byte)type] <= (byte)total; // Curse: type up to 7 reads past the 5 saves
     }
 
     /// <summary>To-hit 0x2BB39: 1d20 (≤ 1 misses, 20 counts as 100), then hits when roll + t &gt; AC byte 0x111.</summary>
@@ -279,11 +410,18 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         roll = (sbyte)(byte)Trigger(m, 16, roll, HitTriggerEffects);
         if (roll < 0)
             return false;
-        return roll + (byte)t > m[Ac];
+        return roll + (byte)t > m[CreatureField.Ac];
     }
 
     private int Trigger(EclCharacter m, int cls, int roll, byte[] ids)
     {
+        if (Cotab)
+        {
+            // Curse's trigger dispatcher tpov_00e3:0414 differs from PoR's 0x2B1E4 (ledger: CHANGED-logic) and was not read.
+            if (m.Effects.Count > 0)
+                Diagnostic?.Invoke($"[?] Curse effect handlers of trigger class {cls} (tpov_00e3:0414) not read ({m.Name})");
+            return roll;
+        }
         if (EffectTrigger is { } hook)
             return hook(m, cls, roll);
         if (m.Effects.Any(e => e.Length > 0 && ids.Contains(e[0])))
@@ -298,26 +436,26 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// </summary>
     public void Apply(EclCharacter m, int damage)
     {
-        if (m[Status] == 6)
+        if (m[CreatureField.Status] == 6)
             return;
-        Damaged?.Invoke(new EclDamageReport(m, damage, m[Hp] + 10 < damage));
-        int d = damage & 0xFF, hp = m[Hp], over = 0, left = 0;
+        Damaged?.Invoke(new EclDamageReport(m, damage, m[CreatureField.Hp] + 10 < damage));
+        int d = damage & 0xFF, hp = m[CreatureField.Hp], over = 0, left = 0;
         if (hp >= d)
             left = hp - d;
         else
             over = (d - hp) & 0xFF;
-        if (over > 9 || (left == 0 && m[Status] == 1))
-            m[Status] = 6;
+        if (over > 9 || (left == 0 && m[CreatureField.Status] == 1))
+            m[CreatureField.Status] = 6;
         else if (over > 0)
-            m[Status] = 5;
+            m[CreatureField.Status] = 5;
         else if (left == 0)
-            m[Status] = 4;
-        if (m[Status] is 0 or 1)
-            m[Hp] = (byte)left;
+            m[CreatureField.Status] = 4;
+        if (m[CreatureField.Status] is 0 or 1)
+            m[CreatureField.Hp] = (byte)left;
         else
         {
-            m[InPlay] = 0;
-            m[Hp] = 0;
+            m[CreatureField.InPlay] = 0;
+            m[CreatureField.Hp] = 0;
         }
         DamageApplied?.Invoke(m);
     }

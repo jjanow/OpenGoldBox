@@ -685,9 +685,12 @@ words 0x88, 0x8A, …, 0x94 = Trunc(word × r), r = Real(100 − low(v2)) / 100.
 v3 is never read): for each item of the character in list order, **c is first reduced** (and the reduced value is
 kept for the following items): by 90 (floor 0) when item weight (+0x37) > 255, else by 50 (floor 0) when > 24;
 then 1d100 ≤ c loses the item (START.EXE 0x20A9: unlinked and freed, no stat recalculation). One 1d100 per item,
-also when c = 0. The Real arithmetic gives floor(word · (100 − v2) / 100): DOSBox (`party_opcodes`) ROB #0, #10 took
-10 copper to 9 (r = 0.9 is inexact; a chopped product would give 8), 5 silver to 4 and 2 platinum to 1, with one
-roll per item (RandSeed).
+also when c = 0. The Real arithmetic is not always floor(word · (100 − v2) / 100): r is (100 − v2) / 100 rounded
+to a 40-bit mantissa, and the RTL multiply's short path (a 16-bit mantissa times r) drops the low byte of the word's
+mantissa times r's low byte before rounding at bit 7, so 47,520 × 0.9 gives 42,767 (`EclPartyRules.RobMoney`).
+Checked under emulation against this program's own routines (0xC11A, 0xC10C, 0xC106, 0xC11E) and Curse's on 5,049
+(word, v2) pairs, every v2 included (`cotab-ecl.md` §5a). DOSBox (`party_opcodes`) ROB #0, #10 took 10 copper to 9, 5 silver to 4 and 2 platinum to 1,
+with one roll per item (RandSeed).
 
 **PRINTRET** (0x3831) and **CLEARBOX** (0x385A) load no operands (they step the PC themselves).
 - The text cursor is DS:5E24 (column) / DS:5E25 (line); EXIT puts it at column 1, line 17 and clears DS:84DE; it

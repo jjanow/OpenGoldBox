@@ -188,34 +188,34 @@ the 25 blocks.
 | 15 | VMENU | 3+n | 0 | 0x17F2 | count = operand 3 | |
 | 16–1B | IF | 0 | 0 | 0x147A | false → IF-skip | |
 | 1C | CLRMON | 0 | 0 | 0x1B49 | | |
-| 1D | PARTYSTR | 1 | 1 | 0x1BB2 | `[?]` not re-read for the 422-byte record (host) | 2 |
-| 1E | CHKPARTY | 6 | 6 | 0x1D5D | `[?]` as 1D | 1 |
+| 1D | PARTYSTR | 1 | 1 | 0x1BB2 | PoR's sum plus the dual-class levels (§5a) | 2 |
+| 1E | CHKPARTY | 6 | 6 | 0x1D5D | selectors s − 0x7FFF = 0x9F / 0xA5–0xAC (§5a); the shipped $7CA5 matches none | 1 |
 | 1F | none | none | 2 | none | no handler | 0 |
 | 20 | NEWECL | 1 | 1 | 0x14F0 | **$4BF2 = the running id byte DS:8B78, before the fetch**; new id = the value's low byte (DS:8B78); load and init, DS:47F8 / 47F9 set | 62 |
 | 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
-| 22 | PSURPRISE | 2 | 2 | 0x1F87 | `[?]` as 1D | 0 |
+| 22 | PSURPRISE | 2 | 2 | 0x1F87 | PoR's, class byte 0x75 | 0 |
 | 23 | SURPRISE | 4 | 4 | 0x2027 | PoR's rule (two 1d6: `tpov_00e3:1381(sides 6, count 1)` sums Random(sides) + 1); the result is written through the writer to **$02CB**, which is no cell and no write case, so it is **lost** (as in SotSB) | 0 |
 | 24 | COMBAT | 0 | 0 | 0x20ED | | |
 | 25, 26 | ONGOTO, ONGOSUB | 2+n | 0 | 0x23EE | count = operand 2 | |
 | 27 | TREASURE | 8 | 8 | 0x24A6 | `ITEM<d>.DAX` | |
-| 28 | ROB | 3 | 3 | 0x287F | `[?]` as 1D | 10 |
+| 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
 | 29 | ENCMENU | 14 | 14 | 0x29C6 | | |
 | 2A | GETTABLE | 3 | 3 | 0x1748 | | |
 | 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2 | |
 | 2C | PARLEY | 6 | 6 | 0x30C0 | | |
 | 2D | CALL | 1 | 1 | 0x382C | raw ids (§6) | 167 |
-| 2E | DAMAGE | 5 | 5 | 0x3261 | `[?]` as 1D | 24 |
+| 2E | DAMAGE | 5 | 5 | 0x3261 | f bit 0x10 hits a saved creature too; the wipe flag is DS:4FE0 (§5a) | 24 |
 | 2F, 30 | AND, OR | 3 | 3 | 0x16D9 | | |
 | 31 | SPRITEOFF | 0 | 0 | 0x35BF | | |
 | 32 | FINDITEM | 1 | 1 | 0x315F | | |
 | 33 | PRINTRET | 0 | 0 | 0x3618 | | |
 | 34 | CLOCK | **2** | **1** | 0x35E3 | two plain fetches (low bytes) to `tpov_00b6:03fa(unit = o2, count = o1)`; see below | 2 |
 | 35 | SAVETABLE | 3 | 3 | 0x17A6 | | |
-| 36 | ADDNPC | 2 | 1 | 0x36D3 | `[?]` as 1D | 9 |
+| 36 | ADDNPC | 2 | 1 | 0x36D3 | loader only, record 0x126 = id, morale to 0xF7, recalculations; no 0x10E (§5a) | 9 |
 | 38 | PROGRAM | 1 | 1 | 0x3A07 | low byte; ids 0, 3, 8 and 9 (§6) | 13 |
 | 39 | WHO | 1 | 1 | 0x3688 | | |
 | 3A | DELAY | 0 | 0 | 0x3214 | | |
-| 3B | SPELL | 3 | 3 | 0x373C | `[?]` as 1D | 2 |
+| 3B | SPELL | 3 | 3 | 0x373C | no residue; every member searched; real destinations (§5a) | 2 |
 | 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
 | 3D | CLEARBOX | 0 | 0 | 0x3641 | | |
 | 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
@@ -228,8 +228,7 @@ not listed, nothing happens. With a ≠ 0, `tpov_012a:0156(record 0x143)` runs f
 slot). With b = 0, $7F3E − 1. This is PoR's rule (`EclPartyRules.RemoveCurrent`); SotSB's twin takes its two flags the
 other way round.
 
-The opcodes `[?]`-marked "as 1D" work on PoR record offsets in our code and were not re-read for the 422-byte record,
-so the VM gives them to the host (`[?]` diagnostic), as for SotSB.
+The party opcodes run on the attached party in the VM (`EclPartyRules`); §5a lists where Curse differs from PoR.
 
 **IF-skip** `tpov_004c:1fd2` (OVR 0xA0AA): a compare chain; each group calls the operand loader with its count.
 Anything else moves the PC one byte.
@@ -263,6 +262,44 @@ No IF in the scripts is followed by one (decoder check, §8).
 - It adds 1 to cell unit, count times, normalising with `tpov_00b6:0317` after each step `[?]` (not read).
 - It stores the cells back and calls `tpov_00b6:001e(unit, count)` `[?]`.
 - The VM passes (amount, unit) to the host, as for SotSB.
+
+
+### 5a. Party opcodes on the 422-byte record
+
+The handlers are in `tpov_003c` (OVR = unit offset + 0x909). The list head is DS:6524, the current record DS:6520,
+the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C). Confirmed by
+`tools/scripts/cotab_party_oracle.py`, which runs these handlers (all but ADDNPC) under unicorn
+(`CotabPartyProgramTests`).
+
+- **PARTYSTR** (`:12a9`): per member, HP 0x1A4 + 5 × max(AC 0x19A − 60, 0) + 5 × max(THAC0 0x199 − 39, 0) + 8 × M +
+  4 × C, div 10, summed into a byte. M = record 0x10E + 0x116 × f and C = 0x109 + 0x111 × f (signed bytes, kept as
+  a byte); f is `tpov_00fe:13d1` (§4). PoR has no f terms.
+- **CHKPARTY** (`:1454`): the selector is the raw field for a type-1 operand, else its value (as PoR). k = selector
+  − 0x7FFF, compared signed: 0 → (0, 0, 0, anyone has effect v2, `tpov_00ed:2345`); 0xA5–0xAC → min, max, sum div
+  count of thief skill k − 0xA5 (record 0xEA–0xF1); 0x9F → the same of record 0x1A5 (movement); anything else writes
+  nothing. The view cells of those fields ($7CA5–$7CAC, $7D1B) never match, so the one shipped use (ECL4 block 32,
+  `CHKPARTY [$7CA5]`, the pick-pocket check) writes nothing (`original-bugs.md`).
+- **PSURPRISE** (`:167e`): PoR's at class byte 0x75.
+- **ROB** (`:1f76`): v1, v2, v3 fetched in order. r = (100 − v2) / 100.0 as a Real; v1 = 0 the current record, else
+  every member: `tpov_004c:1def` sets each money word 0xFB–0x107 to Trunc(w × r) (`EclPartyRules.RobMoney`, the RTL's
+  Real multiply, PoR's 0x9196 too), then `tpov_004c:1f1c` drops items with chance v3 (PoR's rule at 0x14D / item
+  +0x37).
+- **DAMAGE** (`:2958`): PoR's rule (dice `tpov_00e3:1381`, save `:12f1` at 0x186 / 0xDF + type, to-hit `:11dd` at
+  0x19A, hit `tpov_004c:2200` → `tpov_00ed:23d5`), with two differences. In the three save forms, f bit 0x10 means a
+  creature that saves is hit as well (the save is still rolled). At the end DS:4FE0 = 1 when no list member has 0x196
+  set, else 0 (PoR sets DS:49FF); when set, the text cursor goes to (2, 2) (DS:65BA / 65BB), a message is shown and
+  the program waits 3,000 ms (`root:868c`). The effect trigger `tpov_00e3:0414` is not PoR's and was not read `[?]`.
+- **ADDNPC** (`:2dca`): `tpov_00a1:357d(v1)`: with $7F3E (word) < 8, a 0x1A6-byte record is loaded by `tpov_00a1:329c`
+  (the monster loader: `MON<disk>CHA`, its `SPC` effects of 9 bytes and `ITM` items of 0x3F bytes; a missing entry
+  shows an error and halts), record 0x126 = v1, and `tpov_00a1:360a` appends it, makes it current, sets icon slot 0x143
+  to the lowest of 0–7 no member uses (a member's slot counts when it is in the set at `tpov_00a1:35ea`, {0..7}), adds 1 to $7F3E and runs `tpov_00fe:03c6` when its 0xF7 ≥ 0x80; then its combat
+  icon is loaded (`tpov_012a:01d0`). Then, added or not, the current record gets 0xF7 = (v2 div 2) OR 0x80,
+  `tpov_00ed:0c20` runs on it and the party list is redrawn (`tpov_00ed:0798`). No random draws, no portrait rolls, no
+  0x10E write and no level stats (all PoR's).
+- **SPELL** (`:2e33`): "found" starts false (PoR leaves it to stack residue). Members in order until a match:
+  i = 1..101 compares record 0x1E + i with v1 (slot 0 never; past the 84 slots up to 0x83). d1 = i, or 255 when
+  i > 100; d2 = the members passed without a match (the last member's index when none matched). Both destinations
+  are the raw fields (`tpov_004c:06d7`), not PoR's low bytes.
 
 ## 6. CALL and PROGRAM ids
 
@@ -314,32 +351,39 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
 - **Loading a save**: DS:4FDB (set by Load) keeps the init from clearing $4C00–$4C1F and $7F79–$7F82. The init does
   not clear it (PoR's does): the area loop clears it after the first vector 4 and the script switch that may follow.
   So a NEWECL in the loaded game's vector 4, and every init in that switch, keep the cells (`EclVm.RunLoadedGame`).
-- **Area loop** `tpov_003c:3758` (OVR 0x4061):
-  - The script id is $4BF2. If it is 0 (a new game), the loop starts **script 1**, or **script 82** when DS:4FD5 is
-    set. `[?]` DS:4FD5's meaning; in that case only vector 4 runs and the whole party is removed (`3a25(1, 1)`
-    until the list is empty).
-  - It **reloads the script by id unless a save is being loaded** (DS:4FDB ≠ 0 with $4BF2 ≠ 0). A loaded game uses
-    the saved script bytes.
-  - It runs the init and vector 4. Without a NEWECL, it sets $4BF2 = the running id; with one, it runs the script
-    switch.
-  - **New game** (OVR 0x40A2–0x4109): with $4BF2 = 0 the loop calls `00ED:002A` on the current character `[?]` and
-    loads script 1 (82 with DS:4FD5) by id, so the saved script bytes are not used (the shipped save A starts
-    script 1 from disk 2). With $4BF2 ≠ 0 and a save being loaded it sets DS:47FB = 1 and keeps the saved bytes.
-    VM: `EclVm.RunLoadedGame`.
-  - **Command loop** (OVR 0x4184–0x4302), while DS:4FE0 = 0:
-    1. `0099:002A` reads a command (key); without a NEWECL, $4BF2 = the running id.
-    2. With $7ECA ≤ 1 and a key other than E: vector 0 (DS:4FC3); after a NEWECL the script switch and nothing
-       more. Else **$4BF0 / $4BF1 = x, y** (sign-extended), `0099:0025` (the step `[?]` not read), `010D:0025` `[?]`,
-       a sound (DS:25C2) when the position changed, DS:8B7C = 0, DS:8B7D = 1, vector 1 (DS:4FC5), and the switch
-       after a NEWECL.
-    3. Key E: the camp (`009D:002F`, vector 2 inside) and OVR 0x399D. $7ECA > 1 with another key: DS:8B79 = $7ECA AND
-       1, $7ECA = 1, `010D:0025`, vector 1, the switch after a NEWECL, $7ECA restored `[?]` (what $7ECA means).
+- **Area loop** `tpov_003c:3758` (OVR 0x4061), read whole. The VM's entry is `EclVm.RunAreaEntry` (called by
+  `RunLoadedGame`), driven by the profile's `EclAreaLoopRules` (`EclProfile.AreaLoop`):
+  - **Entry**: DS:4FD3 = 4, then 3 when $4BE6 = 0 (straight stores, DS:4FD4 untouched; `EntryGameModes`).
+  - The script id is $4BF2 (its low byte goes to DS:8B78). If the word is 0 (a new game), the loop starts **script
+    1** after calling `tpov_00ed:0798` on the current character `[?]`, or **script 82** when DS:4FD5 is set (no such
+    call; `NewGameScript`, `NewGameAlternateScript`, `EclVm.NewGameAlternate`). `[?]` DS:4FD5's meaning.
+  - It **reloads the script by id unless a save is being loaded** (DS:4FDB = 0 or $4BF2 = 0). With DS:4FDB ≠ 0 and
+    $4BF2 ≠ 0 it sets DS:47FB = 1 (display) and keeps the saved bytes. The shipped save A starts script 1 from disk 2.
+  - It runs the init and vector 4 (DS:4FCB). With DS:4FD5 set nothing more runs: no $4BF2 write, no switch, DS:4FDB
+    left set, then `tpov_00a7:3a25(1, 1)` until the party list DS:6524 is empty (not modelled). Otherwise: without a
+    NEWECL $4BF2 = DS:8B78; with one, the script switch. Then a redraw when DS:4FD3 ≠ 3 and DS:4FDB ≠ 0 (display),
+    and DS:4FDB = 0.
+  - **Command loop** (OVR 0x4184–0x4302), while DS:4FE0 = 0 (`EclVm.RunStepCommand`, `RunLookCommand`):
+    1. The top-of-loop command read (`tpov_0099:08df`; `0099:002A`) sets the selected character and, while no
+       switch is pending (DS:47F9 = 0), $4BF2 = DS:8B78 (`CommandReadWritesScriptId`, `EclVm.CommandRead(true)`).
+    2. While $7ECA > 1 or the key is E (and DS:4FE0 = 0): key E runs the camp (`tpov_009d:0000`, vector 2 inside)
+       and OVR 0x399D; another key: DS:8B79 = $7ECA AND 1, $7ECA = 1, `tpov_010d:00ba`, vector 1, the switch after
+       a NEWECL, $7ECA = DS:8B79. Then the next key is read; these reads do **not** write $4BF2. `[?]` $7ECA's
+       meaning (the same code and the same +0x1100 shift as PoR's Look path 0x4132 on $6DCA).
+    3. Vector 0 (DS:4FC3) while DS:4FE0 = 0. After a NEWECL the script switch and **no step**. Else, while DS:4FE0 =
+       0: **$4BF0 / $4BF1 = x, y** sign-extended (OVR 0x4279–0x428E; `StepFromCells`, `StepFromSignExtended`), the
+       step `tpov_0099:0b80` (`0099:0025`, host code `[?]` not read), `tpov_010d:00ba` (`010D:0025`) `[?]`, the step
+       sound DS:25C2 when x or y is negative or differs from $4BF0 / $4BF1, DS:8B7C = 0, DS:8B7D = 1, vector 1
+       (DS:4FC5) and the switch after a NEWECL.
+    4. When the loop ends it clears DS:4FE0.
     A refused step runs vectors 0 and 1 like any other (traces `start_walk`, `refused_edge`). Turns run no vector.
-    **Not modelled in `EclVm` or an engine area loop yet** (§10): the $4BF0 / $4BF1 write, no step after a NEWECL
-    in vector 0, and the Load map rule below live only in the trace replay (`CotabTraceReplay`).
-- **Load** (save reader, OVR 0x1F438–0x1F468): DS:5C08 = $7F12; the map $4BC5 is read (`0116:0043`) only when
-  $4BE6 ≠ 0, the mode DS:4FD3 ≠ 0 and the wall-cache word DS:722E > 0. Otherwise the map in memory stays as it was.
-  `[?]` DS:722E's restore from the save's wall-set words (offset 12808) was not read.
+    The trace replay (`CotabTraceReplay`) drives each step through `RunStepCommand`. `[?]` The edge cell $7ED5 before
+    vector 0: the forward key's rule was not read; the caller passes it (the replay: the scenario's `LeavesMap`).
+- **Load** (save reader `tpov_00a1:37b5`, OVR 0x1F438–0x1F468; `CotabSaveGame.ApplyTo(EclVm, …)` and
+  `CotabSaveGame.Load`): the wall-set words go straight into DS:722E–7239, so DS:722E is slot 1's WALLDEF id (offset
+  12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is
+  read (`tpov_0116:130d`) when DS:722E > 0, and each slot with an id > 0 (`tpov_0116:1025`). Otherwise the map in
+  memory stays as it was. Last, DS:4FD4 = DS:4FD3 and DS:4FD3 = 0 (cotab-character-format.md "Save game").
 - **Script switch** `tpov_003c:3677` (OVR 0x3F80). Each pass:
   1. The animation is reset and DS:47F9 is cleared.
   2. The event byte is read again and $7ED5 = 0.
@@ -397,8 +441,8 @@ with the step after the fight. The trace checks the instruction stream only, not
   a taken step; 35 restores the position from them after a NEWECL step, which writes none).
 - Host opcodes in the traces (G6): TREASURE, COMBAT, LOADCHAR, FINDITEM, DESTROY ITEMS, CLRMON, LOADMON and PICTURE
   ran with the scripted host; the path after each matched. FINDITEM got the scripted host's default answer and the
-  shipped party carries no items, so its item search is not checked. None of the opcodes the VM hands to the host as "as 1D"
-  (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) occurred, so they stay unverified `[?]`.
+  shipped party carries no items, so its item search is not checked. None of the party opcodes
+  (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) occurred; they are confirmed by the unicorn oracle (§5a).
 
 ## 9. Differences from PoR and SotSB
 
@@ -423,6 +467,7 @@ with the step after the fight. The trace checks the instruction stream only, not
 | LOADFILES outdoor branch | yes | yes (+ DS:72A4 ≠ 0x50) | no |
 | LOADPIECES flags | $49E7, $49E8 | $4BE7, $4BE8 | + $4BE9 |
 | LOADMON cap | 63 | 63 | 63 |
+| Party wipe flag (DAMAGE) | DS:49FF | DS:4FE0 (set and cleared) | `[?]` |
 | Script saved | yes (13,137) | yes (13,149) | no (5,469) |
 | No-wrap scripts | 0, 10 | 0, 10 (none exist) | 0, 80 |
 | Monster files | banked | banked (`MON1–6`) | `MON1` only |
@@ -431,8 +476,12 @@ with the step after the fight. The trace checks the instruction stream only, not
 
 These are the points where the PoR host (`PorModule`, `EncounterHost`, the Client) assumes PoR and Curse differs:
 - **Record layout.** Every host routine that reads PoR's 285-byte record breaks on Curse's 422-byte one: the
-  encounter, combat, shop, camp and the party opcodes the VM hands to the host. Curse's offsets are in
+  encounter, combat, shop and camp. The party opcodes run in the VM (§5a). Curse's offsets are in
   `cotab-character-format.md`.
+- **Party opcode hooks.** ADDNPC needs `IEclHost.CreateNpc` to load monster v1 as `tpov_00a1:329c` does (record,
+  items, effects; no random draws) and the VM hooks `EclVm.CotabClassRecalc` (`tpov_00fe:03c6`) and
+  `CotabStatRecalc` (`tpov_00ed:0c20`) wired to `CotabPorImport`; unwired, they are skipped with a diagnostic. After
+  DAMAGE sets DS:4FE0 (`EclVm.LeaveArea`) the host shows the wipe message at (2, 2) and waits 3 s.
 - **Opcode set.** PROTECT is a copy-protection call, not a glyph draw. DUMP, FIND SPECIAL and DESTROY ITEMS exist
   (the VM runs them). CLOCK has two operands and drives the clock cells $4BC6–$4BCC, not the PoR clock.
 - **Area loop.** It has PROGRAM 3's DS:4FE0 exit, a new game starting at script 1 (or 82), Curse's script switch
@@ -442,24 +491,23 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
   addresses.
 - **Banks.** There are six disks; monsters and their items and effects are banked.
 - **Special cells.** They are PoR's, at the same addresses; only $4BE6's mode switch is new.
-- **Command loop and Load** (§7, read for the traces): $4BF0 / $4BF1 = the position before each step, no step
-  after a NEWECL in vector 0, the $7ECA path, and the Load's map read only with $4BE6, DS:4FD3 and DS:722E set. Only
-  the trace replay does these now.
-- **Fixed cells not yet in `EclCells`.** The VM writes the edge cell $7ED5 (PoR's `EclVm.EdgeStepCell` $6DD5 is a
-  constant) and DIV's remainder $7F3F as view base + 0x2D5 and + 0x33F. There is no profile field yet for the
-  new-game start script (1, or 82 with DS:4FD5), the leave-area flag DS:4FE0, the mode bytes DS:4FD3 / 4FD4 that
-  $4BE6 writes drive, or the shape of Curse's script switch (vector 4 on every pass, $4BF2 written after vector 4
-  only). These are `EclHandlerSet.Cotab` branches in `EclVm` for now.
+- **Command loop and Load** (§7): in the VM (`EclVm.RunAreaEntry`, `RunStepCommand`, `RunLookCommand`) and the
+  loader (`CotabSaveGame.ApplyTo(EclVm, …)`); the trace replay uses them. A Curse game host still has to supply the
+  step itself, the forward key's edge rule, the camp, and the map and wall-set loads `CotabSaveGame.Load` names.
+- **Profile fields** (`EclProfile.AreaLoop`, `EclAreaLoopRules`): the new-game start script (1, 82 with DS:4FD5),
+  the leave-area PROGRAM id (3, DS:4FE0), the mode bytes DS:4FD3 / 4FD4 a $4BE6 write drives and the entry modes,
+  the switch shape (vector 4 every pass, $4BF2 after vector 4 only), the edge cell $7ED5, DIV's remainder $7F3F, the
+  step-from cells $4BF0 / $4BF1 (sign-extended), the $4BF2 write at each command read, and the init's raw $4BE6 store
+  and kept DS:4FDB. PoR's and SotSB's profiles carry their own values (SotSB: only the mode switch; the rest `[?]`).
 
 ## Open `[?]`
 
-- PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL and ADDNPC on the 422-byte record (not re-read; the VM hands
-  them to the host).
+- DAMAGE's effect trigger `tpov_00e3:0414` (classes 12 and 16) for Curse, and the text of its wipe message.
 - PROTECT's failure path (`tpov_003f:0118`).
 - The removal's `tpov_012a:0156(record 0x143)` call.
 - CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
 - PROGRAM 0's details, PROGRAM 8's end-game sequence, and what follows DS:4FE0 in the caller.
-- DS:4FD5 (the script-82 start that empties the party).
+- DS:4FD5's meaning (the script-82 start that empties the party; `tpov_00a7:3a25(1, 1)` not modelled).
 - The clock normaliser `tpov_00b6:0317` and `:001e`.
 - DESTROY ITEMS' recalculation `tpov_00ed:0c20` (not modelled).
 - LOADFILES' DS:72A4.
@@ -470,4 +518,8 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The step and "left the map" logic (`0099:0025`, the edge cell $7ED5), `010D:0025` and $7ECA's meaning in the
   command loop.
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
-  with bit 7 clear there; the replay uses 0), and DS:722E's restore from a save.
+  with bit 7 clear there; the replay uses 0).
+- The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends), and
+  no VM entry point for the camp key E (`tpov_003c:3094`, OVR 0x399D, as PROGRAM 9).
+- `tpov_00ed:0798` on the current character at a new game; the loader's per-member calls
+  `tpov_00a1:0c90`, `:0a90(1)` and `tpov_012a:01d0`; DS:4FC2 / 4FD7 / 4FD8 (restored by the loader, not modelled).

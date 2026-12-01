@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Data.Module.Cotab;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
 
@@ -12,8 +13,8 @@ namespace GoldBox.Data.Cotab.Dosbox;
 /// (<see cref="X"/>, <see cref="Y"/>, <see cref="Facing"/>) (the square seen on screen after the key; the step itself
 /// is program code), then vector 1. A refused step gives the square the party stood on. The wall ahead and the event
 /// byte come from the current map (<c>GEO&lt;disk&gt;</c> block $4BC5). <see cref="LeavesMap"/> sets the edge cell
-/// $7ED5 before vector 0. `[?]` Curse's step code was not read: the edge rule and any cells it writes between the
-/// vectors (PoR's $49F0 / $49F1) are not modelled.
+/// $7ED5 before vector 0. The command loop is the engine's (<see cref="EclVm.RunStepCommand"/>). `[?]` Curse's step
+/// code (<c>tpov_0099:0b80</c>) and its edge rule were not read: the scenario gives the square and the edge.
 /// </summary>
 public sealed record CotabStepAction(byte X, byte Y, byte Facing, bool LeavesMap = false) : CaptureAction;
 
@@ -47,7 +48,6 @@ public sealed record CotabTraceScenario(
 /// </summary>
 public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
 {
-    private const int RecordSize = 0x1A6;
     private const int MaxAttempts = 20_000;
     public string FixturesDir { get; } = fixturesDir;
     public PorGameDirectory Game { get; } = game;
@@ -101,53 +101,18 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
     }
 
     /// <summary>
-    /// Loads a 13,149-byte save (cotab-ecl.md §7) into the VM memory: disk byte, the three word areas, the script
-    /// area, the position, the mode bytes; the party from the member files the save names (beside the save, else the
-    /// game folder), 422-byte records with their <c>.FX</c> effects. The current script is $4BF2.
-    /// Returns whether the program's Load reads the map $4BC5 (OVR 0x1F444–0x1F468): only when $4BE6 ≠ 0, the mode
-    /// DS:4FD3 (save offset 12807) ≠ 0 and the wall-cache word DS:722E is above 0. `[?]` DS:722E is taken as the
-    /// first word of the saved wall-set slots (offset 12808); the restore of those words was not read.
+    /// Loads a 13,149-byte save into the VM with <see cref="CotabSaveGame.ApplyTo(EclVm, Func{string, byte[]?})"/>,
+    /// the member files taken from beside the save, else the game folder, else its <c>SAVE</c> folder. Returns whether
+    /// the program's Load reads the map $4BC5 (<see cref="CotabSaveGame.Load"/>).
     /// </summary>
     public static bool ApplySave(EclVm vm, string path, string gameRoot)
     {
-        var m = vm.Memory;
-        var d = File.ReadAllBytes(path);
-        if (d.Length != 13149)
-            throw new InvalidDataException($"{path}: {d.Length} bytes, a Curse v1.3 save has 13,149");
-        m.Disk = d[0];
-        for (int i = 0; i < 1024; i++)
-            m.Cells4900[i] = BitConverter.ToUInt16(d, 1 + 2 * i);
-        for (int i = 0; i < 1024; i++)
-            m.Cells6B00[i] = BitConverter.ToUInt16(d, 2049 + 2 * i);
-        for (int i = 0; i < 512; i++)
-            m.Cells9700[i] = BitConverter.ToUInt16(d, 4097 + 2 * i);
-        d.AsSpan(5121, EclLayout.AreaSize).CopyTo(m.ScriptArea);
-        m.Position.X = d[12801];
-        m.Position.Y = d[12802];
-        m.Position.Facing = d[12803];
-        m.Position.WallAhead = d[12804];
-        m.Position.EventByte = d[12805];
-        m.PreviousGameMode = d[12806];
-        m.GameMode = d[12807];
-        var party = new EclParty();
+        var save = CotabSaveGame.Open(path);
         string saveDir = Path.GetDirectoryName(path)!;
-        for (int k = 0; k < d[12820]; k++)
-        {
-            int o = 12821 + 41 * k;
-            string name = Encoding.ASCII.GetString(d, o + 1, d[o]);
-            string file = new[] { saveDir, gameRoot, Path.Combine(gameRoot, "SAVE") }
-                .Select(x => Path.Combine(x, name + ".SAV")).FirstOrDefault(File.Exists)
-                ?? throw new FileNotFoundException($"member file {name}.SAV not found");
-            var c = new EclCharacter(File.ReadAllBytes(file), RecordSize);
-            var fx = Path.ChangeExtension(file, ".FX");
-            if (File.Exists(fx))
-                c.Effects.AddRange(File.ReadAllBytes(fx).Chunk(EclCharacter.EffectRecordSize));
-            party.Members.Add(c);
-        }
-        party.CurrentIndex = 0;
-        m.Party = party;
-        vm.SetCurrentScript(m.Read(P.Cells.OldScriptId) & 0xFF, d[0]);
-        return m.Read(P.Cells.ViewFlag) != 0 && d[12807] != 0 && BitConverter.ToInt16(d, 12808) > 0;
+        byte[]? Read(string name) =>
+            new[] { saveDir, gameRoot, Path.Combine(gameRoot, "SAVE") }.Select(d => Path.Combine(d, name))
+                .FirstOrDefault(File.Exists) is { } f ? File.ReadAllBytes(f) : null;
+        return save.ApplyTo(vm, Read).ReadsMap;
     }
 
     private Core.Explore.AreaMap? Map(EclMemory m) => Game.LoadMap(m.Disk, m.Read(0x4BC5));
@@ -214,26 +179,18 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
                         break;
                     case CotabStepAction st:
                     {
-                        vm.CommandRead();
-                        memory.Write((ushort)(P.Cells.CharacterView + 0x2D5), (ushort)(st.LeavesMap ? 1 : 0)); // $7ED5 [?]
-                        var r0 = vm.RunVector(0);
-                        bool switched = vm.ScriptChanged;
-                        at.Stop = Follow(r0);
-                        // A NEWECL in vector 0: the switch runs the new script's vectors and the program does not step
-                        // (as PoR's edge exit, dosbox-trace-method.md "Comparing").
-                        if (switched || at.Stop is not (EclStopReason.Exit or EclStopReason.NewScript))
-                            break;
-                        // Area loop OVR 0x4279–0x428E: $4BF0 / $4BF1 = the position before the program's step.
-                        memory.Write(0x4BF0, (ushort)(sbyte)memory.Position.X);
-                        memory.Write(0x4BF1, (ushort)(sbyte)memory.Position.Y);
-                        memory.Position.X = st.X;
-                        memory.Position.Y = st.Y;
-                        memory.Position.Facing = st.Facing;
-                        // The map in memory (none after a Load that skipped it: walls and events read 0 [?]).
-                        memory.Position.WallAhead = (byte)(map?.Wall(st.X, st.Y, st.Facing) ?? 0);
-                        memory.Position.EventByte = (byte)(map?.Event(st.X, st.Y) ?? 0);
-                        vm.CommandRead();
-                        at.Stop = Follow(vm.RunVector(1));
+                        // The engine's command-loop step (EclVm.RunStepCommand): edge cell, vector 0, no step after a
+                        // NEWECL, $4BF0 / $4BF1, the step to the square seen after the key, vector 1.
+                        var res = vm.RunStepCommand(mem =>
+                        {
+                            mem.Position.X = st.X;
+                            mem.Position.Y = st.Y;
+                            mem.Position.Facing = st.Facing;
+                            // The map in memory (none after a Load that skipped it: walls and events read 0 [?]).
+                            mem.Position.WallAhead = (byte)(map?.Wall(st.X, st.Y, st.Facing) ?? 0);
+                            mem.Position.EventByte = (byte)(map?.Event(st.X, st.Y) ?? 0);
+                        }, st.LeavesMap); // $7ED5 [?] the edge rule
+                        at.Stop = res.Last.Reason;
                         break;
                     }
                     default:

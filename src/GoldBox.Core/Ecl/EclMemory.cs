@@ -385,12 +385,12 @@ public sealed class EclMemory
     /// </summary>
     public void Write(ushort a, ushort value)
     {
-        if ((_sotsb || _cotab) && a == Profile.Cells.ViewFlag && _cells4900[a - _globals.Start] != value)
+        if (Profile.AreaLoop.ViewFlagGameModes is { } modes && a == Profile.Cells.ViewFlag && _cells4900[a - _globals.Start] != value)
         {
             // OVR 0x9F68: a changed $4BE6 keeps the game mode in DS:67E8 and sets DS:67E7 = 4 (before the store).
             // Curse (writer OVR 0x8E2A): DS:4FD3 → DS:4FD4, then DS:4FD3 = 3 for a value of 0, else 4.
             PreviousGameMode = GameMode;
-            GameMode = (byte)(_cotab && value == 0 ? 3 : 4);
+            GameMode = value == 0 ? modes.Cleared : modes.Set;
         }
         if (StoreCell(a, value))
         {

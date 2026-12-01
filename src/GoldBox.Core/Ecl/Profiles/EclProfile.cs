@@ -196,4 +196,9 @@ public sealed class EclProfile
     public int FirstCodeOffset => ScriptPrefix + 4 * VectorCount;
 
     public override string ToString() => Name;
+
+    // Area loop (cotab-ecl.md §7, §10). Kept together at the end of the class.
+
+    /// <summary>The area loop's facts: start script, leave-area flag, mode bytes, switch shape, step cells.</summary>
+    public required EclAreaLoopRules AreaLoop { get; init; }
 }

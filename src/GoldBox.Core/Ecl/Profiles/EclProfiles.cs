@@ -91,6 +91,12 @@ public static class EclProfiles
         DiskCell = 0x6E12, // DS:5376
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
+        AreaLoop = new EclAreaLoopRules
+        {
+            ScriptSwitch = EclScriptSwitchShape.Por13,   // 0x3EFA
+            EdgeStepCell = EclVm.EdgeStepCell,          // $6DD5 (0x16D58)
+            StepFromCells = (0x49F0, 0x49F1),           // AreaLoop, before the step 0x17438
+        },
     };
 
     public const string Sotsb13Name = "ecl-sotsb-1.3";
@@ -165,6 +171,12 @@ public static class EclProfiles
         // [?] MON1ITM / MON1SPC: their name builders were not read (presumably fixed like MON1CHA).
         BankedKinds = new HashSet<string> { "wallset", "tile", "treasureList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
+        // [?] SotSB's area loop was not read: only the $4BE6 writer's mode switch (OVR 0x9F68) is known.
+        AreaLoop = new EclAreaLoopRules
+        {
+            ScriptSwitch = EclScriptSwitchShape.Unread,
+            ViewFlagGameModes = (4, 4),
+        },
     };
 
     public const string Cotab13Name = "ecl-cotab-1.3";
@@ -242,6 +254,23 @@ public static class EclProfiles
         // ITM / SPC (tpov_00a1:329c) and the pictures (tpov_0110). [?] 8X8D's name builder was not read.
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
+        // cotab-ecl.md §7: the area loop tpov_003c:3758 (OVR 0x4061) and the switch tpov_003c:3677 (OVR 0x3F80).
+        AreaLoop = new EclAreaLoopRules
+        {
+            ScriptSwitch = EclScriptSwitchShape.Cotab,
+            NewGameScript = 1,
+            NewGameAlternateScript = 82,         // when DS:4FD5 is set [?] meaning
+            LeaveAreaProgramId = 3,              // DS:4FE0
+            ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
+            EntryGameModes = (4, 3),             // DS:4FD3 := 4, then 3 while $4BE6 = 0
+            InitStoresViewFlagRaw = true,        // OVR 0x82C0
+            InitKeepsLoadingFlag = true,         // DS:4FDB
+            EdgeStepCell = 0x7ED5,               // view offset 0x2D5
+            DivRemainderCell = 0x7F3F,           // OVR 0xAA3, view offset 0x33F
+            StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2 (OVR 0x4279–0x428E)
+            StepFromSignExtended = true,
+            CommandReadWritesScriptId = true,    // $4BF2 := DS:8B78 at each top-of-loop read while DS:47F9 = 0
+        },
     };
 
     private static readonly Dictionary<string, EclProfile> All = new(StringComparer.Ordinal)
