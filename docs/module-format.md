@@ -652,7 +652,7 @@ module; `a.json` … `j.json` in the Client's save folder).
   null `party` means the original's party files could not be read; the game then runs without a party.
 - `por`: the rest of `SAVGAMx.DAT`. The disk byte is kept apart from cell $6E12. The name slots are kept raw because
   they hold leftover memory after each stem and in the unused slots.
-- `qol` (phase 6): the QoL features' own state, one section per feature by name (`automap`, `spellSets`, `raceHack` (party-tools.md §5), …), each an
+- `qol` (phase 6): the QoL features' own state, one section per feature by name (`automap`, `spellSets`, `raceHack` (party-tools.md §5), `weaponSets` (qol-plan.md "Melee and missile weapons"), …), each an
   object the feature defines and documents in its own spec. The Client's `QolSaveSections` attaches every registered
   section at a Save and hands each back at a Load (null when absent: older saves and converted originals). Sections no
   feature of this build knows are kept. Exporting to the original files drops `qol`; nothing in it changes play with

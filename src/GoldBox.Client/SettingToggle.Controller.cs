@@ -23,7 +23,13 @@ public sealed partial class SettingToggle
                 apply?.Invoke(chosen);
                 (saved ?? settings.Save)();
             }),
-            ["WHICH PAD DRIVES THE GAME; AUTO: THE", "FIRST CONNECTED; CONFIRM OPENS A LIST"]);
+            ["WHICH PAD DRIVES THE GAME; AUTO: THE", "FIRST CONNECTED; CONFIRM OPENS A LIST"])
+        {
+            Explanation = "WHICH CONTROLLER DRIVES THE GAME. AUTO: THE FIRST ONE CONNECTED. CONFIRM OPENS A LIST OF " +
+                "THE CONNECTED PADS; A OR START ON ANOTHER PAD PICKS THAT PAD AT ONCE. A CHOSEN PAD THAT IS " +
+                "UNPLUGGED GIVES WAY TO AUTO'S PICK UNTIL IT IS BACK. AUTO IS THE DEFAULT. OURS: NO GOLD BOX GAME " +
+                "READS A PAD.",
+        };
 
     private static string Fit(string s, int n) => s.Length > n ? s[..n] : s;
 }

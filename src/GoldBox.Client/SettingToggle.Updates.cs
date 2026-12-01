@@ -9,12 +9,23 @@ public sealed partial class SettingToggle
         {
             settings.CheckUpdatesAtStart = i == 0;
             (saved ?? settings.Save)();
-        }, ["ASK GITHUB FOR A NEW RELEASE AT EACH", "START (RELEASE BUILDS ONLY)"]);
+        }, ["ASK GITHUB FOR A NEW RELEASE AT EACH", "START (RELEASE BUILDS ONLY)"])
+        {
+            Explanation = "ON: AT EACH START THE GAME ASKS GITHUB FOR THE LATEST RELEASE. IF A NEWER ONE HAS A " +
+                "DOWNLOAD FOR THIS SYSTEM, THE UPDATE SCREEN SHOWS ITS NOTES WITH UPDATE NOW AND LATER; NOTHING " +
+                "CHANGES UNLESS YOU PICK UPDATE NOW. OFF: NO CHECK. RELEASE BUILDS ONLY. OURS: NO GOLD BOX GAME HAS " +
+                "IT.",
+        };
 
     /// <summary>UPDATE NOW: shows the running version; Confirm opens the update screen, which checks at once.</summary>
     public static SettingToggle UpdateNow(Func<Core.Explore.TextFont, Screens.IScreenHost, Screens.IScreen> open) =>
         new("UPDATE NOW", _ => "V" + Updates.AppVersion.Text.ToUpperInvariant(), open,
-            ["CHECK FOR A NEW RELEASE NOW; NOTHING", "CHANGES UNLESS YOU PICK UPDATE NOW"]);
+            ["CHECK FOR A NEW RELEASE NOW; NOTHING", "CHANGES UNLESS YOU PICK UPDATE NOW"])
+        {
+            Explanation = "SHOWS THE RUNNING VERSION. CONFIRM CHECKS FOR A NEW RELEASE AT ONCE AND OPENS THE UPDATE " +
+                "SCREEN, OR SAYS THE GAME IS UP TO DATE. UPDATE NOW THERE DOWNLOADS AND INSTALLS IT, THEN RESTARTS " +
+                "THE GAME: SAVE FIRST. IF ANYTHING FAILS, EVERY FILE IS PUT BACK. OURS: NO GOLD BOX GAME HAS IT.",
+        };
 
     /// <summary>
     /// AMIGA FOLDER: the unpacked Amiga Pool of Radiance disks (<see cref="ClientSettings.AmigaDirectory"/>, as
@@ -42,7 +53,12 @@ public sealed partial class SettingToggle
                 },
                 title: "AMIGA POOL OF RADIANCE FOLDER", defaultLabel: "NONE (DOS ART ONLY)", writable: false, newFolder: false,
                 refuse: LooksLikeAmiga),
-            ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"]);
+            ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
+        {
+            Explanation = "THE FOLDER WITH THE UNPACKED AMIGA POOL OF RADIANCE DISKS, FOR THE AMIGA ART. CONFIRM " +
+                "OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND PIC.DAX. NONE: DOS ART " +
+                "ONLY. THE ART IS IMPORTED ON THE NEXT START. THE SAME AS THE --AMIGA COMMAND-LINE OPTION.",
+        };
 
     /// <summary>Null when <paramref name="dir"/> holds the unpacked Amiga disks; else the picker's note.</summary>
     public static string? LooksLikeAmiga(string dir)

@@ -58,8 +58,28 @@ public sealed partial class SettingToggle
     /// <summary>On (an on/off setting: the second word).</summary>
     public bool Value => Index != 0;
 
-    /// <summary>Lines (up to two, 37 characters) explaining the row, shown while it is selected.</summary>
+    /// <summary>Lines (up to two, 37 characters) explaining the row in short; the OPTIONS page shows
+    /// <see cref="Explanation"/> instead when the row has one.</summary>
     public IReadOnlyList<string> Help { get; }
+
+    /// <summary>
+    /// The full explanation the OPTIONS page shows for the highlighted row (user, s86, as OpenPhantasie's descriptions):
+    /// what the option does, each value, which value is the original's behaviour, which game or the Gold Box Companion
+    /// it comes from, and the keys / buttons it uses. Upper case (the game font draws lower case as capitals), word
+    /// wrapped by the page; a newline starts a new line.
+    /// </summary>
+    public string Explanation { get; init; } = "";
+
+    /// <summary>The wording of <see cref="Explanation"/> while the pad is the input (it names the pad's buttons), or
+    /// empty for the same text.</summary>
+    public string PadExplanation { get; init; } = "";
+
+    /// <summary>The explanation for the input in use: <see cref="PadExplanation"/> for the pad when given, else
+    /// <see cref="Explanation"/>, else the short <see cref="Help"/> lines joined.</summary>
+    public string ExplanationFor(Input.InputDevice device) =>
+        device == Input.InputDevice.Gamepad && PadExplanation.Length > 0 ? PadExplanation
+        : Explanation.Length > 0 ? Explanation
+        : string.Join(" ", Help);
 
     /// <summary>The row as the screen shows it, e.g. <c>AFTER DEFEAT: QUIT</c>.</summary>
     public string Row => _shown is { } shown ? $"{Label}: {shown(Math.Max(4, RowWidth - Label.Length - 2))}" : $"{Label}: {_words[Index]}";
@@ -79,7 +99,12 @@ public sealed partial class SettingToggle
         {
             settings.AfterDefeatMenu = v;
             (saved ?? settings.Save)();
-        });
+        })
+        {
+            Explanation = "WHAT HAPPENS WHEN THE WHOLE PARTY IS DESTROYED. QUIT: THE GAME ENDS, AS THE ORIGINAL GAME " +
+                "QUITS TO DOS. PARTY MENU: THE PARTY MENU OPENS AGAIN WITH AN EMPTY PARTY, AS AT START-UP, TO LOAD A " +
+                "SAVE OR GATHER A NEW PARTY. QUIT IS THE ORIGINAL GAME.",
+        };
 
     /// <summary>
     /// QoL <see cref="ClientSettings.AnimationSpeed"/>: SLOWEST, SLOWER, ORIGINAL (off, the program's timings), FASTER,
@@ -94,7 +119,13 @@ public sealed partial class SettingToggle
                 apply?.Invoke(settings.AnimationSpeedChoice);
                 (saved ?? settings.Save)();
             },
-            ["FASTEST: INSTANT PLUS GAME SPEED 0", "(CAMP ALTER>SPEED, FIGHT DONE>SPEED)"]);
+            ["FASTEST: INSTANT PLUS GAME SPEED 0", "(CAMP ALTER>SPEED, FIGHT DONE>SPEED)"])
+        {
+            Explanation = "SPEED OF THE FIXED ANIMATIONS THE GAME SPEED DOES NOT COVER: MISSILE AND SPELL FLIGHTS, " +
+                "HIT PICTURES, ATTACK POSES, COMPUTER-RUN STEPS, PICTURE LOOPS. SLOWEST X3, SLOWER X2, FASTER 1/2, " +
+                "FASTEST 1/4, INSTANT SKIPS THEM (LOOPS AS FASTEST). ORIGINAL IS THE ORIGINAL GAME. GAME SPEED: " +
+                "CAMP ALTER > SPEED.",
+        };
 
     /// <summary>
     /// QoL <see cref="ClientSettings.AmigaAltKeys"/>: OFF (the Amiga program's ';' / F8 and F6 only) or ON (DOS's
@@ -107,7 +138,15 @@ public sealed partial class SettingToggle
             apply?.Invoke(settings.AmigaAltKeys);
             (saved ?? settings.Save)();
         },
-            ["AMIGA ART: FIGHTS TAKE ALT-M / ALT-Q", "TOO (OFF: ; F8 AND F6 ONLY)"]);
+            ["AMIGA ART: FIGHTS TAKE ALT-M / ALT-Q", "TOO (OFF: ; F8 AND F6 ONLY)"])
+        {
+            Explanation = "AMIGA ART ONLY. IN A FIGHT THE AMIGA GAME TAKES ; OR F8 FOR ALT-M (QUICK FIGHTERS USE " +
+                "MAGIC) AND F6 FOR ALT-Q (ALL QUICK). OFF: ONLY THOSE KEYS, AS THE AMIGA GAME. ON: THE DOS KEYS " +
+                "ALT-M AND ALT-Q WORK TOO. ALT-X STAYS DOS ONLY.",
+            PadExplanation = "AMIGA ART ONLY. ON ADDS THE DOS KEYS ALT-M (QUICK FIGHTERS USE MAGIC) AND ALT-Q (ALL " +
+                "QUICK) TO THE AMIGA GAME'S ; F8 AND F6 IN A FIGHT. OFF IS THE AMIGA GAME. IT CHANGES ONLY THE " +
+                "KEYBOARD: THE PAD'S LT AND RT DO NOT DEPEND ON IT.",
+        };
 
     /// <summary>
     /// QoL <see cref="ClientSettings.AmigaGridOffText"/>: OVER TEXT (off: the letter grid of a script's text input
@@ -120,7 +159,12 @@ public sealed partial class SettingToggle
             apply?.Invoke(settings.AmigaGridOffText);
             (saved ?? settings.Save)();
         },
-            ["AMIGA ART: THE LETTER GRID OF A TEXT", "INPUT LEAVES THE SCRIPT'S TEXT SHOWN"]);
+            ["AMIGA ART: THE LETTER GRID OF A TEXT", "INPUT LEAVES THE SCRIPT'S TEXT SHOWN"])
+        {
+            Explanation = "AMIGA ART ONLY. WHEN THE GAME ASKS YOU TO TYPE A WORD OR NUMBER, THE PAD AND MOUSE GET A " +
+                "LETTER GRID. OVER TEXT: THE GRID COVERS THE TEXT WINDOW, AS UNDER DOS. OFF TEXT: IT IS DRAWN OVER " +
+                "THE VIEW AND PARTY LIST, SO THE QUESTION STAYS READABLE. OVER TEXT IS THE DEFAULT.",
+        };
 
     /// <summary>
     /// Option <see cref="ClientSettings.RosterDeletes"/> (off by default, user s61): KEEP (the roster keeps every
@@ -132,5 +176,10 @@ public sealed partial class SettingToggle
             settings.RosterDeletes = i != 0;
             (saved ?? settings.Save)();
         },
-            ["DELETE: SAVE/LOAD TAKES THE PARTY OFF", "THE ROSTER, AS THE ORIGINAL (NO COPY)"]);
+            ["DELETE: SAVE/LOAD TAKES THE PARTY OFF", "THE ROSTER, AS THE ORIGINAL (NO COPY)"])
+        {
+            Explanation = "WHAT A GAME SAVE OR LOAD DOES TO THE ROSTER OF STORED CHARACTERS. KEEP: EVERY CHARACTER " +
+                "STAYS, SO A MEMBER OF A SAVED GAME CAN BE ADDED AGAIN (A COPY). DELETE: SAVE AND LOAD ERASE THE " +
+                "MEMBERS' ROSTER FILES, AS THE ORIGINAL GAME DOES. KEEP IS THE DEFAULT.",
+        };
 }

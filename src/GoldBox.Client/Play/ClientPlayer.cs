@@ -1075,6 +1075,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void Fight(EncounterState state) =>
         Acknowledge($"A FIGHT WITH {state.Monsters.Count} CREATURES. THE FIGHT IS NOT IN THIS BUILD YET: IT COUNTS AS WON.");
 
+    /// <summary>The members of the party now (the weapon sets' save section reads them at a Save).</summary>
+    public IEnumerable<EclCharacter> PartyMembers => memory().Party?.Members ?? [];
+
     /// <summary>What the combat screen shows (<see cref="Screens.CombatScreen"/>); active while a fight runs.</summary>
     public CombatView FightView { get; } = new();
 

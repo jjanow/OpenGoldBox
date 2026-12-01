@@ -94,7 +94,7 @@ public static class CombatSheet
     /// START 0x442 does.
     /// </summary>
     public static List<(int Col, int Row, string Text, byte Colour)> Build(ClientResources r, EclCharacter c,
-        byte[]? weapon, byte[]? armour, Func<byte[], string> itemName)
+        byte[]? weapon, byte[]? armour, Func<byte[], string> itemName, (string Label, byte[] Item)? spare = null)
     {
         var texts = r.Texts;
         string T(Msg m) => AmigaView.On ? texts.Raw(m) : texts[m];
@@ -182,6 +182,14 @@ public static class CombatSheet
             move = (byte)(move >> 1);
         Put(25, 18, T(Msg.Movement), White);
         Put(34, 18, N(move), Green);
+
+        // Ours, option WEAPON SETS: the other set's weapon on the blank row 19 (grey), so both show; row 20 is the one in
+        // hand, as the program draws it.
+        if (spare is { } other)
+        {
+            Put(1, 19, other.Label, 7);
+            Put(8, 19, itemName(other.Item), 7);
+        }
 
         // Weapon, armour, status.
         row = 20;

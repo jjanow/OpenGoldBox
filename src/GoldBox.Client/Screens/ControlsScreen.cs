@@ -54,6 +54,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         (GameAction.FightQuickMagic, "FIGHT: MAGIC ON/OFF"),
         (GameAction.FightAllQuick, "FIGHT: ALL QUICK"),
         (GameAction.FightAltX, "FIGHT: ALT-X"),
+        (GameAction.FightFire, "FIGHT: FIRE"),
         (GameAction.HallJ, "HALL: J"),
         (GameAction.CombatInfo, "FIGHT: INFO"),
         (GameAction.PartyInfo, "PARTY HUD PAGE"),

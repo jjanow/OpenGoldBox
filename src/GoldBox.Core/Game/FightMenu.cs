@@ -7,6 +7,9 @@ public enum FightCommand
 {
     // Entries (shown by 0x9E6D when their condition holds; a hidden entry can't be chosen).
     Move, View, Aim, Use, Cast, Turn, Quick, Done,
+    /// <summary>QoL WEAPON SETS (ours, off = original; user s86): ready the missile set, then Aim. Shown right after Aim
+    /// only with the option on and <see cref="WeaponSets.FireOffered"/>.</summary>
+    Fire,
     // Keys accepted whether or not anything is shown: Alt-M, space, Alt-Q, Alt-R, Alt-X.
     ToggleQuickMagic, PartyToManual, AllQuick, AltR, GodsIntervene,
 }
@@ -161,6 +164,10 @@ public sealed class FightMenu
     public IFightItemScreens Screens { get; }
     public TurnUndeadTable? TurnTable { get; }
     public CombatRecord Record => Fight.Record(Creature);
+    /// <summary>QoL WEAPON SETS (user s86; docs/qol-plan.md "Melee and missile weapons"): null = off, the original menu.
+    /// On: FIRE after Aim; Aim and a move into an enemy with a missile weapon in hand next to an enemy ready the melee
+    /// set first.</summary>
+    public WeaponSets? WeaponSets { get; init; }
     /// <summary>Alt-X works (the program's debugging switch, set from its command line). Off = the original's normal play.</summary>
     public bool CheatEnabled { get; init; }
     /// <summary>DS:49E2: game speed (0 fastest … 9), changed by the Done menu's Speed.</summary>
@@ -248,6 +255,8 @@ public sealed class FightMenu
             e.Add(FightCommand.Move);
         e.Add(FightCommand.View);
         e.Add(FightCommand.Aim);
+        if (WeaponSets is { } sets && sets.FireOffered(Fight, c))
+            e.Add(FightCommand.Fire); // ours, option WEAPON SETS
         if (c[ItemCount] > 0)
             e.Add(FightCommand.Use);
         bool spells = false;
@@ -311,7 +320,16 @@ public sealed class FightMenu
                 return done;
             }
             case FightCommand.Aim:
+                if (sub is null)
+                    MeleeSetIfCornered();
                 return sub?.Invoke(cmd) ?? Aim();
+            case FightCommand.Fire:
+                // Ours (option WEAPON SETS): the missile set readied through Ready 0x2250A (free, as the original's
+                // in-fight Ready), attacks left 0x1351E, then the menu's Aim. A refusal ("It's Cursed", "Wrong Class")
+                // leaves everything as it was and the menu comes back.
+                if (WeaponSets is not { } ws || !ws.ReadyMissile(Fight, c))
+                    return false;
+                return Aim();
             case FightCommand.Use:
             {
                 bool done = sub?.Invoke(cmd) ?? Screens.Use(Fight, c, this);
@@ -565,6 +583,8 @@ public sealed class FightMenu
     public void AttackByMove(EclCharacter defender, ref bool done)
     {
         var c = Creature;
+        if (WeaponSets is { } ws && WeaponSets.MissileInHand(Fight.Items, c))
+            ws.ReadyMelee(Fight, c); // ours, option WEAPON SETS: the melee set for a move into an enemy
         if (FightRules.HasRangedWeapon(c, Fight.Items) && !FightRules.HasThrowableWeapon(c, Fight.Items))
         {
             Notice(FightNotice.NotWithThatWeapon);
@@ -671,6 +691,16 @@ public sealed class FightMenu
     /// over squares (square mode 0 here, 0x9BEE: only a creature's square can be taken).
     /// </summary>
     public bool Aim() => AimAt(RangeFromWeapon, true, false, out _, out _);
+
+    /// <summary>Ours (option WEAPON SETS): before the menu's Aim, a missile weapon that cannot strike next to an enemy
+    /// (ranged, not throwable) while an enemy is adjacent gives way to the melee set (without the option Aim offers
+    /// no target at all there, 0x1529B).</summary>
+    private void MeleeSetIfCornered()
+    {
+        var c = Creature;
+        if (WeaponSets is { } ws && WeaponSets.MissileInHand(Fight.Items, c) && FightSearch.EnemiesNear(Fight, c, 1).Count > 0)
+            ws.ReadyMelee(Fight, c);
+    }
 
     /// <summary>
     /// 0x15D53 (creature, range, attack mode, square mode, done, result) on the candidate list. <paramref name="range"/>
@@ -1063,6 +1093,9 @@ public sealed class MenuController(IFightMenuChooser chooser, IFightController? 
     public bool CheatEnabled { get; init; }
     /// <summary>DS:49E2, the game speed the Done menu's Speed changes.</summary>
     public byte GameSpeed { get; set; }
+    /// <summary>QoL WEAPON SETS for each menu (read at each turn, so the option applies at once); null or a null
+    /// answer = off, the original menu.</summary>
+    public Func<WeaponSets?>? WeaponSets { get; set; }
 
     public void Act(Fight fight, EclCharacter creature, bool auto)
     {
@@ -1075,6 +1108,7 @@ public sealed class MenuController(IFightMenuChooser chooser, IFightController? 
         {
             CheatEnabled = CheatEnabled,
             GameSpeed = GameSpeed,
+            WeaponSets = WeaponSets?.Invoke(),
         };
         menu.Run();
         GameSpeed = menu.GameSpeed;

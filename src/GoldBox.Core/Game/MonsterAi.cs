@@ -781,22 +781,28 @@ public sealed class MonsterAi : IFightController
     /// one-handed (byte 1 ≤ 1) + 3. Zero when hands used (0x100) + its hands &gt; 3, when 0x3E = 0x84 and 0x3D AND 15 ≠
     /// the creature's 0xA0, when 0x3D = 0x53, or when cursed (0x36).
     /// </summary>
-    public static byte WeaponPriority(Fight f, EclCharacter c, byte[] item)
+    public static byte WeaponPriority(Fight f, EclCharacter c, byte[] item) =>
+        WeaponPriority(f.Items, c, item, f.Record(c).Other, c[HandsUsed]);
+
+    /// <summary>0xBE4D over the base item table: <paramref name="target"/> is the combat record's +0x0A (null outside a
+    /// fight), <paramref name="handsUsed"/> the 0x100 the test reads (0xBF8A has taken the weapon's and off-hand's hands
+    /// off it). The weapon sets option (<see cref="WeaponSets"/>) uses it for its default sets.</summary>
+    public static byte WeaponPriority(BaseItemTable items, EclCharacter c, byte[] item, EclCharacter? target, byte handsUsed)
     {
         int t = item[0x2E];
-        byte B(int k) => f.Items[t, k];
+        byte B(int k) => items[t, k];
         byte p = (byte)(B(9) * B(10));
         if ((sbyte)item[CombatRules.ItemPlus] > 0)
             p = (byte)(p + (sbyte)item[CombatRules.ItemPlus] * 8);
         if ((sbyte)B(11) > 0)
             p = (byte)(p + (sbyte)B(11) * 2);
-        if (t == 0x55 && f.Record(c).Other is { } o && (sbyte)o[CreatureField.UndeadTurnIndex] > 0)
+        if (t == 0x55 && target is { } o && (sbyte)o[CreatureField.UndeadTurnIndex] > 0)
             p = 8;
         if ((B(BaseItemTable.Flags) & 8) != 0)
             p = (byte)(p + (B(BaseItemTable.RateOfFire) - 1) * 2);
         if (B(1) <= 1)
             p = (byte)(p + 3);
-        if (c[HandsUsed] + B(1) > 3)
+        if (handsUsed + B(1) > 3)
             p = 0;
         if (item[0x3E] == 0x84 && (item[0x3D] & 0xF) != c[Alignment])
             p = 0;

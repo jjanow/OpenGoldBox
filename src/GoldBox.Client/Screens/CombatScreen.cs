@@ -209,6 +209,14 @@ public sealed class CombatScreen
         _hasClickAnswer = true;
     }
 
+    private static int? IndexOfWord(IReadOnlyList<string> words, string word)
+    {
+        for (int i = 0; i < words.Count; i++)
+            if (words[i] == word)
+                return i;
+        return null;
+    }
+
     private static int? WordAt(IReadOnlyList<string> words, int col)
     {
         int c = 0;
@@ -429,6 +437,12 @@ public sealed class CombatScreen
                 answer = a;
                 return true;
             }
+            // Ours, option WEAPON SETS: the FIRE action (pad X) takes the FIRE entry when it is offered.
+            if (input.Pressed(GameAction.FightFire) && IndexOfWord(c.Items, CombatChooser.FireWord) is int fire)
+            {
+                answer = fire;
+                return true;
+            }
         }
         // Aim: the pad's shoulders (keyboard Home / End) are Prev / Next, the first two entries after the prompt.
         if (_view.Mode == CombatMode.Aim && n >= 2)
@@ -615,6 +629,12 @@ public sealed class CombatScreen
             Answer(new ListAnswer(e, page.Selected));
             return null;
         }
+        if (pr.WeaponMarks && row == 3 && col >= WeaponSetQol.SetsColumn && col < WeaponSetQol.SetsColumn + WeaponSetQol.SetsWord.Length
+            && page.Rows.Count > 0)
+        {
+            Answer(new ListAnswer(WeaponSetQol.MarkCycleAction, page.Selected)); // ours, option WEAPON SETS
+            return null;
+        }
         if (PageRowAt(page, row) is { } i)
         {
             // A click on the selected row: the coin list takes it; other pages run the highlighted entry on it.
@@ -666,6 +686,11 @@ public sealed class CombatScreen
         if (input.Pressed(GameAction.Cancel))
         {
             answer = new ListAnswer(pr.CancelEntry, page.Selected);
+            return true;
+        }
+        if (pr.WeaponMarks && n > 0 && WeaponSetQol.MarkAction(input) is int mark)
+        {
+            answer = new ListAnswer(mark, page.Selected); // ours, option WEAPON SETS
             return true;
         }
         if (input.NewInput is (InputDevice.Keyboard, { Length: 1 } key))

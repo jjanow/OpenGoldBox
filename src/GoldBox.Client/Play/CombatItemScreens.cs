@@ -80,13 +80,15 @@ public static class ItemsPages
     /// loop draws only the rows again: hunk 10 +0x5660 draws the frame on entry, after Trade and after a Use of a usable
     /// item (and once after start-up, flag hunk 32 +0x14E3), else only the list routine's rows; null = the frame drawn.</param>
     public static CombatPage Build(CombatText text, EclCharacter c, IReadOnlyList<byte[]> items, Func<byte[], string> itemName,
-        int selected, bool grey, TextWindow? listCells = null)
+        int selected, bool grey, TextWindow? listCells = null, Func<byte[], char>? mark = null)
     {
         // Under the Amiga pages the program's own case (AmigaView.Case: its font's lower case differs).
         string T(CombatMsg m) => AmigaView.On ? text.Raw(m) : text[m];
         var yn = T(CombatMsg.YesNo).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string yes = yn.ElementAtOrDefault(0) ?? "YES", no = yn.ElementAtOrDefault(1) ?? "NO";
-        var rows = items.Select(i => " " + (i[CombatRules.ItemEquipped] != 0 ? yes : no).PadRight(5) + itemName(i)).ToList();
+        // Ours, option WEAPON SETS: the set letter (M, S, F, B) in brackets after the name.
+        string Mark(byte[] i) => mark?.Invoke(i) is char m && m != ' ' ? " (" + m + ")" : "";
+        var rows = items.Select(i => " " + (i[CombatRules.ItemEquipped] != 0 ? yes : no).PadRight(5) + itemName(i) + Mark(i)).ToList();
         var page = new CombatPage
         {
             FrameRows = [0, 2, 23],
@@ -112,6 +114,8 @@ public static class ItemsPages
         page.Texts.Add((1, 1, name + AmigaView.Case("'s"), CombatSheet.NameColour(c)));
         page.Texts.Add((name.Length + 4, 1, T(CombatMsg.ItemsTitle).Trim(), 10));
         page.Texts.Add((1, 3, T(CombatMsg.ItemsHeading).Trim(), 15));
+        if (mark is not null) // ours, option WEAPON SETS: the word a click steps the selected item's mark with
+            page.Texts.Add((WeaponSetQol.SetsColumn, 3, WeaponSetQol.SetsWord, 11));
         return page;
     }
 }
@@ -128,6 +132,9 @@ public sealed record PageRequest(IReadOnlyList<string> Entries, string? Prompt, 
 
     /// <summary>Return / A / a click on the selected row picks the row (the coin list), not the highlighted entry.</summary>
     public bool PickRows { get; init; }
+
+    /// <summary>Ours, option WEAPON SETS: the Items page takes the mark keys (M, F, the pad's L3, a click on SETS).</summary>
+    public bool WeaponMarks { get; init; }
 
     /// <summary>
     /// The menu is the program's menu routine 0x2CC8C called directly (View's): it opens on the shared cell
@@ -338,7 +345,8 @@ public sealed partial class CombatChooser
             armour = eq[FightRules.SlotBodyArmour];
         }
         page.Texts.AddRange(AmigaView.Sheet(CombatSheet.Build(Resources(), c, weapon, armour,
-            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect).Trim())), c, page.AmigaTexts));
+            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect).Trim()),
+            WeaponSetQol.Spare(c, weapon, View.Fight?.Items)), c, page.AmigaTexts));
         return page;
     }
 
@@ -435,15 +443,26 @@ public sealed partial class CombatChooser
     // Exit, the use of a usable item or anything that put another page up, the frame is drawn again.
     private CombatPage ItemsPage(EclCharacter c, IReadOnlyList<byte[]> items) =>
         ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView,
-            View.Page is { } shown && ReferenceEquals(shown, _itemsShown) ? shown.ListCells : null);
+            View.Page is { } shown && ReferenceEquals(shown, _itemsShown) ? shown.ListCells : null,
+            WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, View.Fight?.Items) : null);
 
     public ItemChoice ChooseItem(EclCharacter c, IReadOnlyList<ItemsEntry> entries, IReadOnlyList<byte[]> items)
     {
-        var page = _itemsShown = ItemsPage(c, items);
-        View.Page = page;
-        View.Mode = CombatMode.Page;
         int exit = entries.Count - 1;
-        var a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit)) as ListAnswer;
+        ListAnswer? a;
+        while (true)
+        {
+            var page = _itemsShown = ItemsPage(c, items);
+            View.Page = page;
+            View.Mode = CombatMode.Page;
+            a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit) { WeaponMarks = WeaponSetQol.On }) as ListAnswer;
+            // Ours, option WEAPON SETS: a mark (M, F, L3, a click on SETS) changes no rule byte; the page again.
+            if (a is null || !WeaponSetQol.IsMarkAction(a.Action))
+                break;
+            _itemRow = a.Row;
+            if (a.Row >= 0 && a.Row < items.Count && View.Fight is { } wf)
+                WeaponSetQol.Apply(c, items[a.Row], a.Action, wf.Items);
+        }
         if (a is null || a.Action < 0 || a.Action >= entries.Count)
         {
             _itemsShown = null; // the next visit draws the frame again

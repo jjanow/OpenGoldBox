@@ -301,6 +301,14 @@ public static class CharacterView
                 PartyQol.ShowDetails(t, c, c.Items[a.Row]); // ours, option ITEM DETAILS
                 continue;
             }
+            if (WeaponSetQol.IsMarkAction(a.Action))
+            {
+                // Ours, option WEAPON SETS: a mark readies nothing and changes no record byte.
+                row = a.Row;
+                if (a.Row >= 0 && a.Row < c.Items.Count && t.ItemTypes is { } markTypes)
+                    WeaponSetQol.Apply(c, c.Items[a.Row], a.Action, markTypes);
+                continue;
+            }
             if (a.Action < 0 || a.Action >= entries.Count || entries[a.Action] == ItemsEntry.Exit)
                 return;
             row = a.Row;

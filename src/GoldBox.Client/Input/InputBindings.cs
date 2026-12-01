@@ -88,6 +88,9 @@ public enum GameAction
     DebugSetEvent,
     /// <summary>Debug, on the automap: the teleport's facing to the next one (N, E, S, W).</summary>
     DebugFacing,
+    /// <summary>QoL WEAPON SETS (ours, off = original; user s86): the fight menu's FIRE (its hotkey F works anyway, as
+    /// every menu letter); read only on the main fight menu while FIRE is shown.</summary>
+    FightFire,
 }
 
 /// <summary>The input device a binding or an input event belongs to.</summary>
@@ -178,6 +181,9 @@ public sealed class InputBindings
         b.Set(GameAction.DebugTeleport, ["T"], ["Y"]);
         b.Set(GameAction.DebugSetEvent, ["E"], ["RightStick"]);
         b.Set(GameAction.DebugFacing, ["F"], ["RightThumbstickRight"]);
+        // QoL WEAPON SETS: FIRE on the fight menu. F is its menu letter (free in the program's menu); the pad's X is read
+        // by no fight screen (the party Items page's X, ITEM DETAILS, is outside the fight menu).
+        b.Set(GameAction.FightFire, ["F"], ["X"]);
         return b;
     }
 

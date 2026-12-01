@@ -13,7 +13,15 @@ public sealed partial class SettingToggle
             settings.CombatInfo = i != 0;
             (saved ?? settings.Save)();
         },
-            ["FIGHT: TAB / PAD Y OR A CLICK ON THE", "PANEL'S NAME SHOWS ANY CREATURE"]);
+            ["FIGHT: TAB / PAD Y OR A CLICK ON THE", "PANEL'S NAME SHOWS ANY CREATURE"])
+        {
+            Explanation = "IN A FIGHT, TAB OR A CLICK ON THE STATUS PANEL'S NAME OPENS A PAGE ON ANY CREATURE: HP, " +
+                "AC, THAC0, DAMAGE, ABILITIES, SAVES, EFFECTS, AND A MAP OF THE WHOLE ARENA. READ ONLY; THE FIGHT " +
+                "WAITS. OFF IS THE ORIGINAL GAME. FROM THE GOLD BOX COMPANION (GBC).",
+            PadExplanation = "IN A FIGHT, Y OR A CLICK ON THE STATUS PANEL'S NAME OPENS A PAGE ON ANY CREATURE: HP, " +
+                "AC, THAC0, DAMAGE, ABILITIES, SAVES, EFFECTS, AND A MAP OF THE WHOLE ARENA. READ ONLY; THE FIGHT " +
+                "WAITS. OFF IS THE ORIGINAL GAME. FROM THE GOLD BOX COMPANION (GBC).",
+        };
 
     /// <summary>
     /// QoL <see cref="ClientSettings.PartyHud"/>: OFF or ON (the party strip beside the frame, or as a page). Each change
@@ -26,5 +34,13 @@ public sealed partial class SettingToggle
             apply?.Invoke(settings.PartyHud);
             (saved ?? settings.Save)();
         },
-            ["SIDE STRIP: HP, XP, EFFECTS, DRAIN", "(NO ROOM: TAB / PAD GUIDE SHOWS IT)"]);
+            ["SIDE STRIP: HP, XP, EFFECTS, DRAIN", "(NO ROOM: TAB / PAD GUIDE SHOWS IT)"])
+        {
+            Explanation = "A STRIP BESIDE THE GAME WHEN THE WINDOW HAS ROOM: EACH MEMBER'S HP, DRAINED LEVELS, " +
+                "EFFECTS, XP TO THE NEXT LEVEL AND RACE LIMIT. OUTSIDE A FIGHT, TAB OR A RIGHT CLICK ON THE PARTY " +
+                "LIST SHOWS IT AS A PAGE. OFF IS THE ORIGINAL GAME. FROM THE GOLD BOX COMPANION (GBC).",
+            PadExplanation = "A STRIP BESIDE THE GAME WHEN THE WINDOW HAS ROOM: EACH MEMBER'S HP, DRAINED LEVELS, " +
+                "EFFECTS, XP TO THE NEXT LEVEL AND RACE LIMIT. OUTSIDE A FIGHT, GUIDE (OR HOLD BACK: QUICK MENU) " +
+                "SHOWS IT AS A PAGE. OFF IS THE ORIGINAL GAME. FROM THE GOLD BOX COMPANION (GBC).",
+        };
 }

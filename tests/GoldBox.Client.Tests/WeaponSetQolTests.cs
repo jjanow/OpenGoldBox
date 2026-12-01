@@ -1,0 +1,190 @@
+using GoldBox.Client.Input;
+using GoldBox.Client.Play;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using Microsoft.Xna.Framework.Input;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// The WEAPON SETS option in the Client (user s86; docs/qol-plan.md "Melee and missile weapons"): the engine save's
+/// <c>weaponSets</c> section, the Items page's mark keys, the set letters, the sheet's second weapon line and FIRE's
+/// place on the fight menu. Off: none of it shows. In the non-parallel collection: the option is static.
+/// </summary>
+[Collection(AmigaViewStatic.Name)]
+public class WeaponSetQolTests
+{
+    private const byte Sword = 5, Shield = 12, LongBow = 43, Arrows = 0x49;
+
+    private static BaseItemTable Items()
+    {
+        var t = new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]);
+        t.Set(Sword, 1, 1); t.Set(Sword, 9, 1); t.Set(Sword, 10, 8); t.Set(Sword, 13, 0xFF);
+        t.Set(Shield, BaseItemTable.Slot, 1); t.Set(Shield, 1, 1); t.Set(Shield, 13, 0xFF);
+        t.Set(LongBow, 1, 2); t.Set(LongBow, 9, 1); t.Set(LongBow, 10, 6); t.Set(LongBow, 13, 0xFF);
+        t.Set(LongBow, BaseItemTable.Range, 22); t.Set(LongBow, BaseItemTable.Flags, 0x0B); t.Set(LongBow, BaseItemTable.RateOfFire, 4);
+        t.Set(Arrows, BaseItemTable.Slot, 10); t.Set(Arrows, 13, 0xFF);
+        return t;
+    }
+
+    private static byte[] Item(byte type, bool readied)
+    {
+        var it = new byte[EclCharacter.ItemRecordSize];
+        it[0x2E] = type;
+        it[0x34] = (byte)(readied ? 1 : 0);
+        it[0x39] = 1;
+        return it;
+    }
+
+    private static EclCharacter Fighter(string name = "BRIN")
+    {
+        var c = new EclCharacter { Name = name };
+        c[CreatureField.ItemUsability] = 0xFF;
+        c[CreatureField.BaseDice] = 1;
+        c[CreatureField.BaseSides] = 2;
+        c.Items.Add(Item(Sword, true));
+        c.Items.Add(Item(Shield, true));
+        c.Items.Add(Item(LongBow, false));
+        c.Items.Add(Item(Arrows, true));
+        c[CreatureField.HandsUsed] = 2;
+        return c;
+    }
+
+    private static void With(bool on, Action body)
+    {
+        var old = WeaponSetQol.Settings;
+        WeaponSetQol.Settings = new ClientSettings { WeaponSets = on };
+        WeaponSetQol.Marks.Load([]);
+        try
+        {
+            body();
+        }
+        finally
+        {
+            WeaponSetQol.Settings = old;
+            WeaponSetQol.Marks.Load([]);
+        }
+    }
+
+    private static ActionInput Key(Keys k)
+    {
+        var input = new ActionInput(InputBindings.Defaults());
+        input.Update(new KeyboardState(k), default, default, TimeSpan.Zero, _ => null);
+        return input;
+    }
+
+    [Fact]
+    public void The_save_section_round_trips_by_name_and_index_and_is_absent_with_no_marks()
+    {
+        With(true, () =>
+        {
+            var c = Fighter();
+            Assert.Null(WeaponSetQol.Write([c]));
+            WeaponSetQol.Marks.Mark(c, c.Items[2], WeaponRole.Missile);
+            WeaponSetQol.Marks.Mark(c, c.Items[1], WeaponRole.Shield);
+            var node = WeaponSetQol.Write([c]);
+            Assert.Equal("""{"members":[{"name":"BRIN","shield":{"index":1,"item":"0C00000000"},"missile":{"index":2,"item":"2B00000000"}}]}""",
+                node!.ToJsonString());
+            var loaded = Fighter();
+            WeaponSetQol.Read(node);
+            Assert.Same(loaded.Items[2], WeaponSetQol.Marks.Marked(loaded, WeaponRole.Missile));
+            Assert.Same(loaded.Items[1], WeaponSetQol.Marks.Marked(loaded, WeaponRole.Shield));
+            WeaponSetQol.Read(null); // a save without the section (older, converted from the DOS files): no marks
+            Assert.Null(WeaponSetQol.Marks.Marked(Fighter(), WeaponRole.Missile));
+        });
+    }
+
+    [Fact]
+    public void The_mark_keys_work_only_with_the_option_on()
+    {
+        With(false, () => Assert.Null(WeaponSetQol.MarkAction(Key(Keys.M))));
+        With(true, () =>
+        {
+            Assert.Equal(WeaponSetQol.MarkMeleeAction, WeaponSetQol.MarkAction(Key(Keys.M)));
+            Assert.Equal(WeaponSetQol.MarkMissileAction, WeaponSetQol.MarkAction(Key(Keys.F)));
+            var pad = new ActionInput(InputBindings.Defaults());
+            pad.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.LeftStick), default), default,
+                TimeSpan.Zero, _ => null);
+            Assert.Equal(WeaponSetQol.MarkCycleAction, WeaponSetQol.MarkAction(pad));
+        });
+    }
+
+    [Fact]
+    public void Marks_follow_the_item_kind_and_toggle_off()
+    {
+        With(true, () =>
+        {
+            var c = Fighter();
+            var t = Items();
+            WeaponSetQol.Apply(c, c.Items[0], WeaponSetQol.MarkMissileAction, t); // a sword is no missile weapon
+            Assert.Equal(WeaponRole.None, WeaponSetQol.Marks.Role(c.Items[0]));
+            WeaponSetQol.Apply(c, c.Items[1], WeaponSetQol.MarkMeleeAction, t);   // M on a shield: the melee set's shield
+            Assert.Equal(WeaponRole.Shield, WeaponSetQol.Marks.Role(c.Items[1]));
+            WeaponSetQol.Apply(c, c.Items[1], WeaponSetQol.MarkMeleeAction, t);   // again: cleared
+            Assert.Equal(WeaponRole.None, WeaponSetQol.Marks.Role(c.Items[1]));
+            // A bow is no melee weapon: M leaves it alone, the step goes missile, none.
+            WeaponSetQol.Apply(c, c.Items[2], WeaponSetQol.MarkMeleeAction, t);
+            Assert.Equal(WeaponRole.None, WeaponSetQol.Marks.Role(c.Items[2]));
+            WeaponSetQol.Apply(c, c.Items[2], WeaponSetQol.MarkCycleAction, t);
+            Assert.Equal(WeaponRole.Missile, WeaponSetQol.Marks.Role(c.Items[2]));
+            WeaponSetQol.Apply(c, c.Items[2], WeaponSetQol.MarkCycleAction, t);
+            Assert.Equal(WeaponRole.None, WeaponSetQol.Marks.Role(c.Items[2]));
+            // The sword steps melee, none.
+            WeaponSetQol.Apply(c, c.Items[0], WeaponSetQol.MarkCycleAction, t);
+            Assert.Equal(WeaponRole.Melee, WeaponSetQol.Marks.Role(c.Items[0]));
+            WeaponSetQol.Apply(c, c.Items[0], WeaponSetQol.MarkCycleAction, t);
+            Assert.Equal(WeaponRole.None, WeaponSetQol.Marks.Role(c.Items[0]));
+            Assert.Equal(new byte[] { Sword, Shield, LongBow, Arrows }, c.Items.Select(i => i[0x2E]));
+        });
+    }
+
+    [Fact]
+    public void The_items_page_shows_the_set_letters_and_the_sets_word_only_with_the_option()
+    {
+        var c = Fighter();
+        var t = Items();
+        With(true, () =>
+        {
+            var page = ItemsPages.Build(new CombatText(), c, c.Items, _ => "X", 0, false, null,
+                it => WeaponSetQol.MarkLetter(c, it, t));
+            Assert.Equal([" YES  X (M)", " YES  X (S)", " NO   X (F)", " YES  X"], page.Rows);
+            Assert.Contains(page.Texts, x => x.Text == WeaponSetQol.SetsWord && x.Col == WeaponSetQol.SetsColumn && x.Row == 3);
+        });
+        var off = ItemsPages.Build(new CombatText(), c, c.Items, _ => "X", 0, false);
+        Assert.Equal([" YES  X", " YES  X", " NO   X", " YES  X"], off.Rows);
+        Assert.DoesNotContain(off.Texts, x => x.Text == WeaponSetQol.SetsWord);
+    }
+
+    [Fact]
+    public void The_sheet_shows_the_other_sets_weapon_on_row_19()
+    {
+        var c = Fighter();
+        var t = Items();
+        With(true, () =>
+        {
+            var spare = WeaponSetQol.Spare(c, c.Items[0], t);
+            Assert.Equal(("FIRE", c.Items[2]), spare);
+            var l = CombatSheet.Build(new ClientResources(), c, c.Items[0], null, i => i[0x2E] == LongBow ? "LONG BOW" : "SWORD", spare);
+            Assert.Contains(l, x => x is { Row: 19, Col: 1, Text: "FIRE" });
+            Assert.Contains(l, x => x is { Row: 19, Col: 8, Text: "LONG BOW" });
+            Assert.Equal(("MELEE", c.Items[0]), WeaponSetQol.Spare(c, c.Items[2], t));
+        });
+        With(false, () => Assert.Null(WeaponSetQol.Spare(c, c.Items[0], t)));
+    }
+
+    [Fact]
+    public void Fire_goes_after_aim_unless_the_line_would_pass_40_columns()
+    {
+        var chooser = new CombatChooser(_ => null, new CombatView()) { Text = new CombatText() };
+        FightCommand[] fits = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Fire, FightCommand.Use,
+            FightCommand.Turn, FightCommand.Quick, FightCommand.Done];
+        Assert.Equal(fits, chooser.ShownOrder(fits));
+        FightCommand[] full = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Fire, FightCommand.Use,
+            FightCommand.Cast, FightCommand.Turn, FightCommand.Quick, FightCommand.Done];
+        var shown = chooser.ShownOrder(full);
+        Assert.Equal(FightCommand.Fire, shown[^1]);
+        Assert.Equal(FightCommand.Done, shown[^2]);
+        Assert.True(string.Join(' ', shown.Take(shown.Count - 1).Select(chooser.Word)).Length <= 40);
+        Assert.Equal("FIRE", chooser.Word(FightCommand.Fire));
+    }
+}

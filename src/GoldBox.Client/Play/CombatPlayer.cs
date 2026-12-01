@@ -334,7 +334,18 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.ViewY = map.Arena.ViewY;
         }
         if (fight.Controller is MenuController mc)
+        {
             mc.GameSpeed = View.Speed;
+            // Ours, option WEAPON SETS (off = original): FIRE and the melee swap; a swap's refusal is Ready's own
+            // message (START 0x1693) and the panel is drawn again as after the AI's readying.
+            var handler = (mc.Ai as MonsterAi)?.ItemHandler;
+            mc.WeaponSets = () => WeaponSetQol.Current(ws =>
+            {
+                ws.ItemHandler = handler;
+                ws.Notice = (c, n, item) => Notice(n, c, item);
+                ws.PanelRedrawn = c => ShowPanel(c);
+            });
+        }
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
         fight.AimCellRedrawn = AimCellRedrawn;
@@ -430,7 +441,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     public void Detach(Fight fight)
     {
         if (fight.Controller is MenuController mc)
+        {
             View.Speed = mc.GameSpeed;
+            mc.WeaponSets = null;
+        }
         fight.TurnStarted = null;
         fight.TurnEnded = null;
         fight.RoundViewRedrawn = null;
@@ -1422,6 +1436,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             FightCommand.Turn => Pick(CombatMsg.MenuTurn, 0, "TURN"),
             FightCommand.Quick => Pick(CombatMsg.MenuQuickDone, 0, "QUICK"),
             FightCommand.Done => Pick(CombatMsg.MenuQuickDone, 1, "DONE"),
+            FightCommand.Fire => FireWord, // ours, option WEAPON SETS (no program string)
             _ => c.ToString().ToUpperInvariant(),
         };
     }
@@ -1432,11 +1447,29 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     public const int AnswerQuickMagic = -10, AnswerAllQuick = -11, AnswerAltX = -12;
 
+    /// <summary>The fight menu's word for the WEAPON SETS option's FIRE (ours; hotkey F, pad X).</summary>
+    public const string FireWord = "FIRE";
+
+    /// <summary>
+    /// The menu's entries in the order shown: the Core's, except that FIRE (option WEAPON SETS, right after AIM) goes
+    /// to the end when the line would pass row 24's 40 columns (a cleric / fighter with spells, Turn and a bow: MOVE
+    /// VIEW AIM FIRE USE CAST TURN QUICK DONE is 43). The line is drawn up to column 40, so then FIRE alone is not
+    /// drawn; F and the pad's X still take it (DONE and the rest stay where the program has them).
+    /// </summary>
+    public IReadOnlyList<FightCommand> ShownOrder(IReadOnlyList<FightCommand> entries)
+    {
+        int width = entries.Sum(e => Word(e).Length + 1) - 1;
+        if (width <= 40 || !entries.Contains(FightCommand.Fire))
+            return entries;
+        return [.. entries.Where(e => e != FightCommand.Fire), FightCommand.Fire];
+    }
+
     public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries)
     {
         View.Page = null;
         ShowCurrent(menu);
         _goal = null;
+        entries = ShownOrder(entries);
         var words = entries.Select(Word).ToList();
         int i = Choose(CombatMode.Menu, null, words);
         switch (i)

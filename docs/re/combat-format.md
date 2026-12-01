@@ -127,7 +127,13 @@ read: nothing in it is left out.
 (START 0x39A3: weapon slot set and its base range, byte 12, > 1) that has ammunition (START 0x3A2B, below) the rate is
 the weapon's rate of fire (base byte 5, at least 2), else 0x113; DS:681D = 0, trigger 0x12; attacks = whole attacks
 of DS:681A; ranged with ammunition: at most max(1, ammunition count 0x39). 0x113 = attacks when +8 = 0, or attacks <
-`previous`, or (attacks < 2 × `previous` and not ranged); otherwise 0x113 keeps the base rate written at the start.
+`previous`, or (attacks < 2 × `previous` and not ranged); otherwise 0x113 keeps the base rate written at the start. **Original bug, fixed (user, s86):** with +8 ≠ 0 (the creature has attacked this round) the program's result can
+be the raw base rate 0xA1 (halves read as whole attacks), more than the attacks left: a 3/2 fighter on an odd round
+who kills with the first swing (1 left) gets 3 after V → Exit, and 3 after readying a bow (and with a low 0xA1 under
+a high rate of fire the raw byte takes attacks away: a rate of 12 halves, e.g. darts (table rate 6) doubled by a trigger-0x12 effect, 0xA1 = 2, 5 left → 2). The engine sets 0x113 =
+min(attacks, `previous`) when +8 ≠ 0 (attacks after the ammunition limit), so a View / Items visit or a swap keeps or
+lowers the count and never takes the raw 0xA1; +8 = 0 is the program's (the new weapon's full count). Callers: the menu's V / U (0x9B21), the AI's weapon pick 0xBF8A, the start
+of round (always +8 = 0). Tests `AttacksLeftFixTests`; `original-bugs.md`.
 
 **Equipment** (START 0x1758–0x18D7): the 13 pointers at 0xCC are cleared and rebuilt from the readied items (0x34 ≠
 0) in list order: base slot 0–8 → that slot (a later item wins); 9 → ring 1 if empty, else ring 2 if empty; and,

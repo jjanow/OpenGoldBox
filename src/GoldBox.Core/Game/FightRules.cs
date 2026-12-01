@@ -212,7 +212,8 @@ public static class FightRules
     /// the trigger-0x12 effects; whole attacks for the round (<see cref="AttacksFromRate"/>), at most the ammunition's
     /// count (byte 0x39, at least 1). 0x113 takes that value when the creature has not attacked this round, or it is
     /// below the value 0x113 had on entry, or (attacked, not ranged and below twice that value); otherwise 0x113 keeps
-    /// the base rate written first.
+    /// the base rate written first. Fixed (user, s86): once the creature has attacked this round (combat record +8 ≠ 0)
+    /// 0x113 = min(attacks, the value it had on entry), so the call never adds attacks (and never takes the raw 0xA1).
     /// </summary>
     public static void RecalcAttacksLeft(EclCharacter c, CombatRecord rec, BaseItemTable items, FightState fight, IFightEffects effects)
     {
@@ -238,8 +239,13 @@ public static class FightRules
                 attacks = limit;
         }
         bool made = rec[CombatRecord.MadeAttack] != 0;
-        if (!made || attacks < previous || (attacks < previous * 2 && !ranged))
-            c[CreatureField.Attacks] = attacks;
+        // Original bug, fixed for everyone (user, s86; docs/re/original-bugs.md "Attacks gained by a View / Items
+        // visit"). The program: 0x113 = attacks when !made, or attacks < previous, or (attacks < 2 × previous and not
+        // ranged); otherwise 0x113 keeps the raw base rate 0xA1 written above (halves read as whole attacks), so a View
+        // / Items visit or a swap after an attack could give more attacks than were left (or, with 0xA1 below them,
+        // fewer). Here, once the creature has attacked, 0x113 = min(attacks, previous): the visit keeps or lowers the
+        // count by the weapon now in hand, never raises it. Before the first attack the program's rule is unchanged.
+        c[CreatureField.Attacks] = made ? Math.Min(attacks, previous) : attacks;
     }
 
     /// <summary>

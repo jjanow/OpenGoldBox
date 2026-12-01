@@ -21,7 +21,7 @@ public static class BindingConflicts
         [GameAction.MenuUp, GameAction.MenuDown, GameAction.MenuLeft, GameAction.MenuRight, GameAction.Confirm,
          GameAction.Cancel, GameAction.Controls, GameAction.StepUpLeft, GameAction.StepUpRight, GameAction.StepDownLeft,
          GameAction.StepDownRight, GameAction.FightManual, GameAction.FightQuickMagic, GameAction.FightAllQuick,
-         GameAction.FightAltX],
+         GameAction.FightAltX, GameAction.FightFire],
         // The training hall's menu.
         [GameAction.MenuUp, GameAction.MenuDown, GameAction.MenuLeft, GameAction.MenuRight, GameAction.Confirm,
          GameAction.Cancel, GameAction.Controls, GameAction.HallJ],

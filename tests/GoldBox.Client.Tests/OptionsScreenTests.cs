@@ -74,17 +74,46 @@ public class OptionsScreenTests
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(),
             [new OptionGroup("MANY", [.. Enumerable.Range(0, 30).Select(i => Flag($"F{i}", v, i))])]);
         var input = new ActionInput(InputBindings.Defaults());
+        const int first = OptionsScreen.FirstRow, more = OptionsScreen.MoreRow, page = OptionsScreen.PageRows;
         for (int i = 0; i < 20; i++)
             Press(screen, input, GameAction.MenuDown);
         Press(screen, input, GameAction.Confirm);
         Assert.True(v[20]);
-        // 31 lines (a heading, 30 toggles); the selection moved the page to line 5. MORE: the last page (lines 14–30).
-        Click(screen, input, 20);
-        Click(screen, input, 4);                               // line 15: F14
-        Assert.True(v[14]);
-        Click(screen, input, 20);                              // MORE after the last page: the first
-        Click(screen, input, 4);                               // line 1: F0
+        // 31 lines (a heading, 30 toggles); line 21 (F20) is the page's last: the page starts at line 21 − page + 1.
+        int top = 21 - page + 1;
+        Click(screen, input, first + 1);                       // the page's second line
+        Assert.True(v[top]);
+        // MORE to the last page (lines 31 − page … 30), then once more back to the first.
+        Click(screen, input, more);
+        Click(screen, input, first);
+        Assert.True(v[31 - page - 1]);
+        Click(screen, input, more);
+        Click(screen, input, first + 1);                       // line 1: F0
         Assert.True(v[0]);
+    }
+
+    [Fact]
+    public void The_highlighted_rows_explanation_is_wrapped_into_the_description_box()
+    {
+        var v = new bool[2];
+        var a = new SettingToggle("ALPHA", "OFF", "ON", () => v[0], x => v[0] = x)
+        {
+            Explanation = "ALPHA DOES A THING. " + string.Join(' ', Enumerable.Repeat("WORDS", 20)),
+            PadExplanation = "PRESS A TO CHANGE ALPHA.",
+        };
+        var b = new SettingToggle("BETA", "OFF", "ON", () => v[1], x => v[1] = x);
+        var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(), [new OptionGroup("G", [a, b])]);
+        var input = new ActionInput(InputBindings.Defaults());
+        Press(screen, input, GameAction.MenuUp); // selects the first row, then wraps to BETA
+        Press(screen, input, GameAction.MenuDown); // ALPHA
+        var desc = screen.Description(InputDevice.Keyboard);
+        Assert.True(desc.Count > 1);
+        Assert.All(desc, l => Assert.True(l.Length <= OptionsScreen.DescWidth, l));
+        Assert.StartsWith("ALPHA DOES A THING.", desc[0]);
+        Assert.Equal(["PRESS A TO CHANGE ALPHA."], screen.Description(InputDevice.Gamepad));
+        // Hovering highlights a row and shows its text (BETA has none: the box is empty, the prompts stay).
+        screen.Hover(40, (OptionsScreen.FirstRow + 2) * 8 + 4);
+        Assert.Empty(screen.Description(InputDevice.Keyboard));
     }
 
     [Fact]

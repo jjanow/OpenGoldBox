@@ -38,6 +38,12 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Temple poison cure | The cure's handler clears the effect lock partway, so a second poison record survives and can kill the character during the paid cure. | Every poison record is removed with the lock held. | 0x4CC8 (s51) | `shop-format.md` |
 | Neutralize poison (spell 58) | The same lock fault: a second poison record kills the target. | Every poison record is removed under the lock. | 0x29E65 (s51) | `spells-effects.md` |
 
+## Fight rules
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Attacks gained by a View / Items visit | After the character has attacked this round (combat record +8 = 1), the attacks-left routine run after every View or Items visit in a fight sets attacks left to the raw base-rate byte 0xA1 (counted in half attacks, read as whole attacks) whenever the new count is not below the attacks left, or with a ranged weapon, or for melee at twice the attacks left or more. So killing with the first swing and opening and closing View, or readying a bow, gives more attacks than were left: a 3/2 fighter on an odd round with 1 left gets 3. | Once the character has attacked, a View / Items visit or a weapon swap keeps or lowers the attacks left, never raises them: the smaller of the count the routine computes for the weapon now in hand (after the ammunition limit) and the attacks left before the visit; the raw 0xA1 is never taken (with a high rate of fire and a low 0xA1 it also took attacks away: a weapon whose rate of fire is 12 halves, say darts at the PoR table's 6 doubled by an effect of trigger 0x12, with 5 left, became 2). Before the first attack the new weapon still gets its full count; the ammunition limit still applies. Attacks per round come only from the character (0xA1) and the weapon's own rate. | 0x1351E (user, s86) | `combat-format.md` "Attacks left" |
+
 ## Stale pointers and values
 
 | Bug | Original behaviour | Engine | Where | Spec |

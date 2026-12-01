@@ -441,22 +441,6 @@ if (problem is not null)
 // after a destroyed party), and the party menu (a new menu on an empty party, as after the program's game loop ends).
 // The general QoL settings (off = original), saved on each change: the OPTIONS page's GENERAL group.
 GoldBoxGame? windowRef = null; // the window, once made (the toggles apply to its input)
-IReadOnlyList<SettingToggle> toggles =
-[
-    SettingToggle.AfterDefeat(settings),
-    SettingToggle.Animation(settings, s =>
-    {
-        runner.AnimationSpeed = s;
-        if (audio is not null)
-            audio.Instant = s == AnimationSpeed.Instant;
-    }),
-    SettingToggle.AmigaAltKeys(settings, v => { if (windowRef is not null) windowRef.Input.AmigaAltKeys = v; }),
-    SettingToggle.AmigaGridOffText(settings, v => AmigaView.GridOffText = v),
-    SettingToggle.RosterDeletes(settings),
-    SettingToggle.AmigaFolder(settings, startAmigaSetting),
-    SettingToggle.CheckUpdates(settings),
-    SettingToggle.UpdateNow((font, host) => UpdateScreenFor(font, host)),
-];
 // The self-updater (docs/updates.md): UPDATE NOW on the OPTIONS page, and the check at start (release builds only, CHECK
 // UPDATES AT START on), whose newer release opens the update screen over whatever is in front. A failed check says nothing.
 GoldBox.Client.Screens.UpdateScreen UpdateScreenFor(GoldBox.Core.Explore.TextFont font, IScreenHost host,
@@ -473,29 +457,34 @@ async Task InstallUpdate(GoldBox.Client.Updates.UpdateRelease release, IProgress
     progress.Report(1.0);
     GoldBox.Client.Updates.UpdateInstaller.Install(archive, root, Path.GetRelativePath(root, program));
 }
-// The phase 6 QoL options (docs/qol-plan.md), one group per lane, on the controls screen's OPTIONS page; each lane
-// adds its group here (its toggles in SettingToggle.<Lane>.cs, its settings in ClientSettings.<Lane>.cs).
-IReadOnlyList<OptionGroup> optionGroups =
-[
-    new OptionGroup("GENERAL", toggles),
-    new OptionGroup("DISPLAY", [
-        SettingToggle.Scaling(settings, v => { if (windowRef is not null) windowRef.Scaling = v; }),
-        SettingToggle.ShrinkToFit(settings, v => { if (windowRef is not null) windowRef.ShrinkToFit = v; }),
-        SettingToggle.Font(settings, v => ReadableFontFor(menuContent?.Font, v))]),
-    new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, v => { if (player is not null) player.Journal.Recording = v; })]),
-    new OptionGroup("CAMP", [SettingToggle.Fix(settings), SettingToggle.SpellSets(settings), SettingToggle.RestRememorise(settings)]),
-    new OptionGroup("INFO", [SettingToggle.CombatInfo(settings), SettingToggle.PartyHud(settings)]),
-    new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings)),
-    new OptionGroup("DIFFICULTY", [SettingToggle.Difficulty(settings)]),
-    new OptionGroup("ITEMS", [SettingToggle.ItemDetails(settings), SettingToggle.SortItems(settings)]),
-    new OptionGroup("CHEATS", [SettingToggle.AutoIdentify(settings), SettingToggle.AutoAmmo(settings), SettingToggle.QuickOff(settings),
-        .. SettingToggle.PartyTools(settings)]),
-    new OptionGroup("SAVES", SettingToggle.SaveOptions(settings)),
-    new OptionGroup("DEBUG", SettingToggle.DebugGroup(settings, debug.Apply)),
-    new OptionGroup("CONTROLLER", [SettingToggle.Pad(settings, () => windowRef?.Pads ?? [], i => windowRef?.PadState(i) ?? default,
-        () => windowRef?.ActivePad, c => { if (windowRef is not null) windowRef.PadChoice = c; })]),
-];
+// The phase 6 QoL options (docs/qol-plan.md), one group per lane, on the controls screen's OPTIONS page
+// (OptionGroups.Build; each lane adds its group there).
+IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new OptionHooks
+{
+    Animation = s =>
+    {
+        runner.AnimationSpeed = s;
+        if (audio is not null)
+            audio.Instant = s == AnimationSpeed.Instant;
+    },
+    AmigaAltKeys = v => { if (windowRef is not null) windowRef.Input.AmigaAltKeys = v; },
+    AmigaGridOffText = v => AmigaView.GridOffText = v,
+    RunningAmigaFolder = startAmigaSetting,
+    UpdateScreen = (font, host) => UpdateScreenFor(font, host),
+    Scaling = v => { if (windowRef is not null) windowRef.Scaling = v; },
+    ShrinkToFit = v => { if (windowRef is not null) windowRef.ShrinkToFit = v; },
+    Font = v => ReadableFontFor(menuContent?.Font, v),
+    Journal = v => { if (player is not null) player.Journal.Recording = v; },
+    Debug = debug.Apply,
+    Pads = () => windowRef?.Pads ?? [],
+    PadState = i => windowRef?.PadState(i) ?? default,
+    ActivePad = () => windowRef?.ActivePad,
+    PadChoice = c => { if (windowRef is not null) windowRef.PadChoice = c; },
+});
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
+WeaponSetQol.Settings = settings; // option WEAPON SETS (docs/qol-plan.md "Melee and missile weapons")
+if (player is not null)
+    WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
 var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
 var partyWatch = new PartyWatch();
 IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>

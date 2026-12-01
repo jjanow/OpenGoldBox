@@ -365,6 +365,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         // Ours (option ITEM DETAILS, docs/party-tools.md): L or the pad's X opens the selected item's details page.
         if (cp.ItemsPage && PartyQol.ItemDetails && n > 0 && input.NewInput is (InputDevice.Keyboard, "L") or (InputDevice.Gamepad, "X"))
             return new Reply(new ListAnswer(PartyQol.DetailsAction, _selected));
+        // Ours (option WEAPON SETS, docs/qol-plan.md): M, F or the pad's L3 mark the selected item's set.
+        if (cp.ItemsPage && n > 0 && WeaponSetQol.MarkAction(input) is int mark)
+            return new Reply(new ListAnswer(mark, _selected));
         byte? digit = ListWindowRoutine.DigitRowKey(input);   // the digits' row 7 / 1 as the keypad's (s60)
         if (n > 0 && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.PreviousMember) || (keys && input.Pressed(GameAction.StepUpLeft)) || digit == ListWindowRoutine.HomeCode))
             _selected = (_selected + n - 1) % n;
@@ -643,6 +646,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     return GameAction.Cancel;
                 if (cp.ItemsPage && PartyQol.ItemDetails && row == 3 && col >= PartyQol.DetailsColumn && cp.Page.Rows.Count > 0)
                     Give(new ListAnswer(PartyQol.DetailsAction, _selected)); // ours: the DETAILS mark
+                else if (cp.ItemsPage && WeaponSetQol.On && row == 3 && col >= WeaponSetQol.SetsColumn
+                         && col < WeaponSetQol.SetsColumn + WeaponSetQol.SetsWord.Length && cp.Page.Rows.Count > 0)
+                    Give(new ListAnswer(WeaponSetQol.MarkCycleAction, _selected)); // ours: the SETS word
                 else if (row == MenuRow && WordAt(cp.Entries, col, WordsStart(cp.Prompt)) is { } pw)
                 {
                     flow.Highlight.Chosen(pw);
@@ -962,7 +968,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         var amiga = new List<(int Col, int Row, string Text, int AmigaColour)>();
         int nameRow = AmigaView.On ? AmigaView.NameRow : 1;
         foreach (var (col, row, text, colour) in AmigaView.Sheet(CombatSheet.Build(resources, c, weapon, armour,
-                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord).Trim())), c, amiga))
+                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord).Trim()),
+                     WeaponSetQol.Spare(c, weapon, Items)), c, amiga))
             if ((c.Name.Length > 0 && !hideName) || row != nameRow)
                 Chrome.Text(f, font, col, row, Fit(text, 40 - col),
                     field is { } h && (h < 6 ? row == 7 + h && col is >= 5 and <= 7 : row == 18 && col == 4)

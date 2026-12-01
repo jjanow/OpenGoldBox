@@ -52,11 +52,12 @@ Bonds next).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
   listed in [docs/re/original-bugs.md](docs/re/original-bugs.md).
-- **Quality-of-life options**, each off by default (off plays as the original), on the controls screen's OPTIONS page:
+- **Quality-of-life options**, each off by default (off plays as the original), on the controls screen's OPTIONS page,
+  where the highlighted option's full explanation shows under the list:
   camp FIX (ported from Curse of the Azure Bonds, or Pools of Darkness's version), REST that re-memorises cast spells
   (from Pools of Darkness), stored spell sets, an automap with notes and PNG export, combat information and a party
   HUD, a save list with more slots, backups and autosave, save anywhere, the difficulty levels of Secret of the
-  Silver Blades, item details and sorting, display scaling (Scale2x/3x, smooth, shrink to fit), a readable font, a
+  Silver Blades, item details and sorting, melee and missile weapons both ready (FIRE in the fight menu), display scaling (Scale2x/3x, smooth, shrink to fit), a readable font, a
   journal of the entry numbers the game names, extra key bindings, a pad selector, and the Gold Box Companion's party
   tools and debug tools. Specs: [docs/automap.md](docs/automap.md), [docs/saves-qol.md](docs/saves-qol.md),
   [docs/info-panels.md](docs/info-panels.md), [docs/party-tools.md](docs/party-tools.md),

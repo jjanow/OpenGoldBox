@@ -72,14 +72,19 @@ keypad filter CS:0x626 and the exit set CS:0x646 of the unit at 0x9807; run unde
 `FightProgramTests`).
 **D**: `fight_moves` shows Move View Aim Use Cast Quick Done for a magic-user and no Turn after a cleric's turn.
 
+QoL (ours, option WEAPON SETS, off = this table): **Fire** after Aim (hotkey F, no program entry has it), shown when
+the character's missile set can shoot; it readies that set through 0x2250A and runs Aim. Aim and a move into an enemy
+ready the melee set when a non-throwable missile weapon is in hand next to an enemy (`docs/qol-plan.md` "Melee and
+missile weapons").
+
 **Entries:**
 
 | Key | Routine | Effect |
 |---|---|---|
 | M | 0xA1E6 | Move (below) |
-| V | 0x21AED, then 0x1351E | the character view screen ("View / Use" below); then attacks left are recomputed (`combat-format.md` "Attacks left"); "done" is what the screen reports |
+| V | 0x21AED, then 0x1351E | the character view screen ("View / Use" below); then attacks left are recomputed (`combat-format.md` "Attacks left"; after an attack this round the visit can no longer add attacks: original bug fixed, user s86); "done" is what the screen reports |
 | A | 0x15D53 | Aim (below) with range 0xFF ("from the weapon"), attack mode |
-| U | 0x21F32, then 0x1351E | the Items screen ("View / Use" below), then attacks left recomputed |
+| U | 0x21F32, then 0x1351E | the Items screen ("View / Use" below), then attacks left recomputed (never raised after an attack this round: s86 fix) |
 | C | 0x14C0F | Cast (below) |
 | T | 0x13965, then START 0x31D7 | turn undead (below); actions end |
 | Q | 0xAA32, then the AI 0xABCF | the creature becomes computer-controlled (0x10F = 1; a remembered target +0x0A on its own side is forgotten), short pause, done, and the AI acts for it at once |
@@ -448,7 +453,9 @@ entries, then the item list (0x2D669: an entry key and the item under the cursor
 | Id | in a shop | 0x22F8C (`shop-format.md` "Id"; run under emulation, `por_venue_oracle.py`) |
 
 After every choice START 0x1758 recalculates the creature. So in a fight the Items screen offers Ready, Use (when
-allowed), Drop, Halve, Join; only Use can end the turn.
+allowed), Drop, Halve, Join; only Use can end the turn. Ready / unready costs nothing (no combat-record write, no attack, no move): a swap mid-turn is free, and after
+it 0x1351E gives the new weapon its full count before the first attack, at most the attacks left after it (the s86
+fix, `combat-format.md` "Attacks left").
 
 - **Let go** (0x21DAA): a readied item → "must be unreadied", no. A scroll with a spell byte 0x3C–0x3E above 0x7F
   (flagged for scribing) → a yes/no question. Else yes.

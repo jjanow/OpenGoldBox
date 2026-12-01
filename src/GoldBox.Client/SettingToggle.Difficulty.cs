@@ -18,5 +18,11 @@ public sealed partial class SettingToggle
             settings.DifficultyChoice = i == 0 ? null : (DifficultyLevel)(i - 1);
             (saved ?? settings.Save)();
         },
-            ["SILVER BLADES' LEVELS: ENEMY HP X1/2,", "X3/4, X1, X5/4 OR X3/2 AS THEY LOAD"]);
+            ["SILVER BLADES' LEVELS: ENEMY HP X1/2,", "X3/4, X1, X5/4 OR X3/2 AS THEY LOAD"])
+        {
+            Explanation = "SECRET OF THE SILVER BLADES' LEVELS: EACH HOSTILE MONSTER'S HP IS SCALED AS IT LOADS. " +
+                "NOVICE X1/2, SQUIRE X3/4, VETERAN X1, ADEPT X5/4, CHAMPION X3/2. XP, DAMAGE AND TREASURE STAY. THE " +
+                "LEVEL GOES WITH THE SAVE; CAMP ALTER GETS LEVEL TO CHANGE IT. ORIGINAL IS THE ORIGINAL GAME (NO " +
+                "LEVEL).",
+        };
 }
