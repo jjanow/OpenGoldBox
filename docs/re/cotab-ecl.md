@@ -443,6 +443,8 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     A refused step runs vectors 0 and 1 like any other (traces `start_walk`, `refused_edge`). Turns run no vector.
     The trace replay (`CotabTraceReplay`) drives each step through `RunStepCommand` (the edge cell from the scenario's
     `LeavesMap`).
+    In the Client (s97, Xvfb, shipped save A): from 7,13 the step west through the door reaches 6,13 (clock 00:01, the
+    innkeeper's encounter), then 5,13 (00:02); steps into walls are refused with nothing moved.
   - **Forward key** `tpov_0099:0765` (up key in the command read; PoR's 0x16D58 rule, `EclVm.ForwardKey`): $7ED5
     (area 0x5AA) = 0; when the party's face (`tpov_0116:0573`, 0 = impassable) is not 0 and x / y plus the facing's
     delta (DS:2696 / DS:269F, PoR's tables) leaves 0–15, that coordinate is clamped to 0 or 15 and $7ED5 = 1. The
