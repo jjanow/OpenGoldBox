@@ -1488,6 +1488,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The bump of a refused step or failed door (OVR 0x176FE): cue DS:2622.</summary>
     public void Bump() => Sound.Cue(GoldBox.Core.Sound.SoundCue.Impact);
 
+    /// <summary>A CRT Delay of the program's own in the area loop (Curse's move, Delay(50) after the step sound).</summary>
+    public void Hold(TimeSpan time)
+    {
+        if (time > TimeSpan.Zero)
+            runner.Ask(new DelayRequest(time));
+    }
+
     /// <summary>
     /// The command routine's two messages (0x170F1: A where $49FB ≠ 0, 3D view only; 0x16FEE: the overland step onto a
     /// river while $4AA2 = 0) go through START 0x7DF8 with colour 14 (<see cref="Flash"/>).

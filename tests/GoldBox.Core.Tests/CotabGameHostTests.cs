@@ -24,18 +24,25 @@ public sealed class CotabGameHostTests
 
     private sealed class Ui : IAreaUi
     {
-        public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices) => null;
-        public void Bump() { }
+        public int Bumps, DoorMenus;
+        public List<TimeSpan> Holds { get; } = [];
+        public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices)
+        {
+            DoorMenus++;
+            return null;
+        }
+        public void Bump() => Bumps++;
+        public void Hold(TimeSpan time) => Holds.Add(time);
         public void Message(AreaMessage message) { }
         public bool Camp() => false;
     }
 
-    private static (PorGame Game, ListTraceSink Trace) Host(IGameContent content, string save, bool hooks = true)
+    private static (PorGame Game, ListTraceSink Trace) Host(IGameContent content, string save, bool hooks = true, Ui? ui = null)
     {
         var program = hooks ? GoldBox.Characters.CotabProgram.Open(CotabData.Dir!) : null;
         var trace = new ListTraceSink();
         var player = new PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
-            new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new Ui(),
+            new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), ui ?? new Ui(),
             ConfigureVm: vm =>
             {
                 vm.Trace = trace;
@@ -103,6 +110,78 @@ public sealed class CotabGameHostTests
         Assert.Equal(bare.Steps.Select(s => (s.Pc, s.Op, s.Script)), trace.Steps.Select(s => (s.Pc, s.Op, s.Script)));
         var p = g.Memory.Position;
         Assert.Equal((byte)g.Loop.Map.Wall(p.X, p.Y, p.Facing), p.WallAhead);
+    }
+
+    // One face of the party's square: the wall nibble (N / E in plane 0, S / W in plane 1) and the barrier bits.
+    private static void SetFace(Span<byte> planes, int x, int y, int facing, int wall, int barrier)
+    {
+        ref byte w = ref planes[(facing is 0 or 2 ? 0 : DoorMap.PlaneSize) + y * 16 + x];
+        w = facing is 0 or 4 ? (byte)((w & 0x0F) | wall << 4) : (byte)((w & 0xF0) | wall);
+        int shift = facing;
+        ref byte b = ref planes[DoorMap.BarrierPlane + y * 16 + x];
+        b = (byte)((b & ~(3 << shift)) | barrier << shift);
+    }
+
+    private static PorGame RunningSave(Ui ui)
+    {
+        var (g, _) = Host(new CotabGameDirectory(CotabData.Dir!), Path.Combine(CotabData.Fixtures!, "running", "SAVGAME.DAT"),
+            ui: ui);
+        Assert.True(g.Loop.VmSteps);
+        Assert.Equal(4, g.Memory.GameMode); // the 3D view: tpov_0099:0b80 steps
+        return g;
+    }
+
+    [CotabFact]
+    public void A_forward_step_moves_through_the_vm_with_the_move_delay()
+    {
+        // tpov_0099:0765 / 0b80 / 0813 (cotab-ecl.md §7 "Doors"): a passable face moves one square, with the step
+        // sound's Delay(50); the cancel cell $7EC9 stays 0 and the door flags are reset.
+        var ui = new Ui();
+        var g = RunningSave(ui);
+        var p = g.Memory.Position;
+        var (x, y, f) = (p.X, p.Y, p.Facing);
+        SetFace(g.Loop.Map!.Planes, x, y, f, 0, 0);
+        g.Loop.DoorFlags.Bash = false;
+        g.Loop.Execute(AreaCommand.Forward);
+        int nx = ((sbyte)x + Facing.DeltaX(f) + 16) % 16, ny = ((sbyte)y + Facing.DeltaY(f) + 16) % 16;
+        Assert.Equal((nx, ny), (g.Memory.Position.X, g.Memory.Position.Y));
+        Assert.Equal([TimeSpan.FromMilliseconds(50)], ui.Holds);
+        Assert.True(g.Loop.DoorFlags.Bash);
+        Assert.True(g.Loop.LastStepCommand!.Stepped);
+        Assert.Equal(0, ui.Bumps);
+    }
+
+    [CotabFact]
+    public void A_door_with_only_exit_left_stays_a_door_and_makes_no_bump()
+    {
+        // Curse's tpov_0099:003c is empty (PoR 0x166CB seals the face) and its step has no bump call.
+        var ui = new Ui();
+        var g = RunningSave(ui);
+        var p = g.Memory.Position;
+        var (x, y, f) = (p.X, p.Y, p.Facing);
+        var planes = g.Loop.Map!.Planes;
+        SetFace(planes, x, y, f, 1, (int)DoorBarrier.Locked);
+        g.Loop.DoorFlags.Bash = g.Loop.DoorFlags.Pick = g.Loop.DoorFlags.Knock = false;
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.Equal((x, y), (g.Memory.Position.X, g.Memory.Position.Y));
+        Assert.Equal(DoorBarrier.Locked, g.Loop.Map.Passage(x, y, f));
+        Assert.Equal(0, ui.DoorMenus);
+        Assert.Equal(0, ui.Bumps);
+        Assert.Empty(ui.Holds);
+    }
+
+    [CotabFact]
+    public void The_door_menu_opens_on_a_locked_face_and_exit_leaves_it_shut()
+    {
+        var ui = new Ui();
+        var g = RunningSave(ui);
+        var p = g.Memory.Position;
+        var (x, y, f) = (p.X, p.Y, p.Facing);
+        SetFace(g.Loop.Map!.Planes, x, y, f, 1, (int)DoorBarrier.Locked);
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.Equal(1, ui.DoorMenus); // Bash is listed (DS:75A2 = 1 after the load)
+        Assert.Equal((x, y), (g.Memory.Position.X, g.Memory.Position.Y));
+        Assert.Equal(0, ui.Bumps);
     }
 
     [CotabFact]

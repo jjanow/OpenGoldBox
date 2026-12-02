@@ -170,7 +170,8 @@ use `TestImportCache`, not a new GUID folder per run.
 
 ## Doors (`Doors/`)
 
-`DoorRules` and `DoorMap` model the door menu of the 3D view (`docs/re/geo-format.md` "Door menu"): which choices
+`DoorRules` and `DoorMap` model the door menu of the 3D view (`docs/re/geo-format.md` "Door menu"; Curse's
+differences in `DoorRuleSet.Cotab`, carried by the profile's `EclAreaLoopRules.Doors`, `docs/re/cotab-ecl.md` §7 "Doors"): which choices
 it offers, the Bash / Pick / Knock rolls (same generator and draw order as the program, so a capture's RandSeed
 reproduces them), the menu flags, and the plane-3 edits (open both faces, seal one face). `DoorMap` also holds the
 step test that reads only the party's own face (one-way walls). `DoorRulesTests` replays the `door_pick_fail` and

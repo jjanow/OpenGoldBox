@@ -30,7 +30,10 @@ public enum DoorAction
 /// <param name="Status">0x10C; Pick needs 0 (okay). Bash does not read it.</param>
 /// <param name="MagicUserLevel">0x9B, signed.</param>
 /// <param name="ThiefLevel">0x9C, signed.</param>
-/// <param name="Memorised">The 21 spell slots at 0x17 (0 = empty, bit 7 = not yet memorised).</param>
+/// <param name="Memorised">The spell slots (PoR 21 at 0x17, Curse 84 at 0x1E; 0 = empty, bit 7 = not yet memorised).</param>
+/// <param name="OldThiefActive">Curse only (<c>tpov_0099:0275</c>): an old thief level (0x111 + 6) above 0 while the new
+/// class has passed the old one (<c>tpov_00fe:13d1</c>, <see cref="EclMemory.CotabSecondClassActive"/>). Always false
+/// for PoR's layout.</param>
 public sealed record DoorMember(
     byte Strength,
     byte StrengthExceptional,
@@ -38,11 +41,13 @@ public sealed record DoorMember(
     byte Status,
     sbyte MagicUserLevel,
     sbyte ThiefLevel,
-    byte[] Memorised)
+    byte[] Memorised,
+    bool OldThiefActive = false)
 {
     public static readonly CreatureRef StrengthOffset = CreatureField.Abilities;
     public static readonly CreatureRef StrengthExceptionalOffset = CreatureField.StrengthExceptional;
     public static readonly CreatureRef SpellSlotsOffset = CreatureField.SpellsMemorised;
+    /// <summary>PoR's slot count (the layout's <see cref="CreatureField.SpellsMemorised"/> count is used).</summary>
     public const int SpellSlots = 21;
     public static readonly CreatureRef OpenLocksOffset = CreatureField.ThiefSkills + 1;
     public static readonly CreatureRef MagicUserLevelOffset = CreatureField.Levels + 5;
@@ -53,10 +58,31 @@ public sealed record DoorMember(
     public static DoorMember FromRecord(ReadOnlySpan<byte> r)
     {
         var l = CreatureLayout.ForSize(r.Length) ?? CreatureLayout.Por;
+        int slots = l.Slot(CreatureField.SpellsMemorised)?.Count ?? SpellSlots;
+        bool oldThief = false;
+        if (l.Has(CreatureField.LevelsOld) && l.Has(CreatureField.LevelAtChange))
+        {
+            // tpov_0099:0275(6): the current level < 1, the old level > 0 and tpov_00fe:13d1 (the first non-zero current
+            // level of a human, race 7, above record 0xE6; slot 7 when the first seven are 0).
+            int lv = l.Offset(CreatureField.Levels);
+            int level = 0;
+            if (r[l.Offset(CreatureField.Race)] == 7)
+            {
+                int i = 0;
+                while (i < 7 && r[lv + i] == 0)
+                    i++;
+                level = (sbyte)r[lv + i];
+            }
+            oldThief = (sbyte)r[l.Offset(CreatureField.LevelsOld + 6)] > 0
+                       && level > (sbyte)r[l.Offset(CreatureField.LevelAtChange)];
+        }
         return new(r[l.Offset(StrengthOffset)], r[l.Offset(StrengthExceptionalOffset)], r[l.Offset(OpenLocksOffset)],
             r[l.Offset(StatusOffset)], (sbyte)r[l.Offset(MagicUserLevelOffset)], (sbyte)r[l.Offset(ThiefLevelOffset)],
-            r.Slice(l.Offset(SpellSlotsOffset), SpellSlots).ToArray());
+            r.Slice(l.Offset(SpellSlotsOffset), slots).ToArray(), oldThief);
     }
+
+    /// <summary>The menu's thief test (PoR 0x16901(6); Curse <c>tpov_0099:0275(6)</c> also counts an active old class).</summary>
+    public bool HasThief => ThiefLevel > 0 || OldThiefActive;
 
     public static DoorMember FromCharacter(EclCharacter c) => FromRecord(c.Record);
 
@@ -76,6 +102,25 @@ public sealed class DoorMenuFlags
 
     /// <summary>All three set to 1: after every completed step (0x16E74) and at start-up (0xE915).</summary>
     public void Reset() => Bash = Pick = Knock = true;
+}
+
+/// <summary>
+/// The rules that differ between the games' door menus and steps (PoR GAME.OVR 0x17438 and its routines; Curse
+/// <c>tpov_0099:0b80</c> and its routines, docs/re/cotab-ecl.md §7 "Doors").
+/// </summary>
+/// <param name="BashLockedAbove18">Barrier 2: Strength 19–25 rolls (Curse <c>:02f3</c>: 19–20 1d8 &lt; 8, 21 1d10 &lt; 10,
+/// 22–23 1d12 &lt; 12, 24 1d20 &lt; 20, 25 always). PoR: no roll above 18.</param>
+/// <param name="KnockBarredBySpell">Barrier 3 lists Knock when a member has spell 31 memorised (Curse); PoR: a
+/// magic-user level.</param>
+/// <param name="SealWhenOnlyExit">With only Exit left the party's face becomes barrier 0 (PoR 0x166CB); Curse's
+/// <c>:003c</c> is empty.</param>
+/// <param name="BumpOnRefusal">A refused step or failed try plays the bump (PoR DS:2622); Curse plays none.</param>
+/// <param name="MoveDelayMs">The move's CRT Delay after the step sound (Curse <c>:0813</c> Delay(50); PoR none).</param>
+public sealed record DoorRuleSet(bool BashLockedAbove18, bool KnockBarredBySpell, bool SealWhenOnlyExit,
+    bool BumpOnRefusal, int MoveDelayMs)
+{
+    public static readonly DoorRuleSet Por = new(false, false, true, true, 0);
+    public static readonly DoorRuleSet Cotab = new(true, true, false, false, 50);
 }
 
 /// <summary>Result of one Bash / Pick / Knock choice.</summary>
@@ -99,14 +144,16 @@ public static class DoorRules
     private static int Roll(TurboPascalRandom rng, ushort sides) => rng.Next(sides) + 1;
 
     /// <summary>Which choices the menu offers (Exit is always there).</summary>
-    public static IReadOnlyList<DoorAction> MenuChoices(DoorBarrier barrier, IReadOnlyList<DoorMember> party, DoorMenuFlags flags)
+    public static IReadOnlyList<DoorAction> MenuChoices(DoorBarrier barrier, IReadOnlyList<DoorMember> party,
+        DoorMenuFlags flags, DoorRuleSet? rules = null)
     {
+        rules ??= DoorRuleSet.Por;
         var list = new List<DoorAction>(3);
         if (flags.Bash)
             list.Add(DoorAction.Bash);
-        if (flags.Pick && party.Any(m => m.ThiefLevel > 0))
+        if (flags.Pick && party.Any(m => m.HasThief))
             list.Add(DoorAction.Pick);
-        if (flags.Knock && (barrier == DoorBarrier.Barred
+        if (flags.Knock && (barrier == DoorBarrier.Barred && !rules.KnockBarredBySpell
                 ? party.Any(m => m.MagicUserLevel > 0)
                 : party.Any(m => m.SlotOf(KnockSpell) >= 0)))
             list.Add(DoorAction.Knock);
@@ -118,14 +165,16 @@ public static class DoorRules
     /// status is not checked. Barrier 3: a member below 18/91 clears <see cref="DoorMenuFlags.Bash"/>, and the loop
     /// still goes on to the next member. Any barrier other than 3 uses the barrier-2 table.
     /// </summary>
-    public static DoorAttempt Bash(DoorBarrier barrier, IReadOnlyList<DoorMember> party, TurboPascalRandom rng, DoorMenuFlags flags)
+    public static DoorAttempt Bash(DoorBarrier barrier, IReadOnlyList<DoorMember> party, TurboPascalRandom rng,
+        DoorMenuFlags flags, DoorRuleSet? rules = null)
     {
+        bool above18 = (rules ?? DoorRuleSet.Por).BashLockedAbove18;
         long start = rng.Draws;
         for (int i = 0; i < party.Count; i++)
         {
             bool ok = barrier == DoorBarrier.Barred
                 ? BashBarred(party[i], rng, flags)
-                : BashLocked(party[i], rng);
+                : BashLocked(party[i], rng, above18);
             if (ok)
                 return new DoorAttempt(true, i, (int)(rng.Draws - start));
         }
@@ -133,9 +182,21 @@ public static class DoorRules
     }
 
     // Barrier 2 (0x16A78–0x16B2F). Strength outside 3..18 (and 18 with exceptional > 100): no roll, no success.
-    private static bool BashLocked(DoorMember m, TurboPascalRandom rng)
+    private static bool BashLocked(DoorMember m, TurboPascalRandom rng, bool above18)
     {
         int s = m.Strength;
+        if (above18)
+        {
+            // Curse tpov_0099:02f3 (barrier 2, after PoR's 3..18 table)
+            switch (s)
+            {
+                case 19 or 20: return Roll(rng, 8) < 8;
+                case 21: return Roll(rng, 10) < 10;
+                case 22 or 23: return Roll(rng, 12) < 12;
+                case 24: return Roll(rng, 20) < 20;
+                case 25: return true;
+            }
+        }
         if (s is >= 3 and <= 7)
             return Roll(rng, 6) == 1;
         if (s is >= 8 and <= 15)

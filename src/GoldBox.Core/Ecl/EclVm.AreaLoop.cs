@@ -120,8 +120,17 @@ public sealed partial class EclVm
     public EclCommandResult RunStepCommand(Action<EclMemory> step, bool? leavesMap = null, bool topOfLoopRead = true,
         int maxSteps = 100_000)
     {
-        var rules = Profile.AreaLoop;
         CommandRead(topOfLoopRead);
+        return RunStepAfterRead(step, leavesMap, maxSteps);
+    }
+
+    /// <summary>
+    /// <see cref="RunStepCommand"/> after its command read: for a host that runs the read itself (the game host's
+    /// <c>AreaLoop.Execute</c>, whose command routine handles the turns, Search and Look in between).
+    /// </summary>
+    public EclCommandResult RunStepAfterRead(Action<EclMemory> step, bool? leavesMap = null, int maxSteps = 100_000)
+    {
+        var rules = Profile.AreaLoop;
         if (leavesMap is { } edge && rules.EdgeStepCell is { } cell)
             Memory.Write(cell, (ushort)(edge ? 1 : 0));
         var none = new EclRunResult(EclStopReason.Exit, 0);

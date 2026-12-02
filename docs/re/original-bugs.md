@@ -115,10 +115,11 @@ program's own bytes).
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
 | CHKPARTY's selector | CHKPARTY takes its selector minus 0x7FFF, so the view cells of the thief skills ($7CA5–$7CAC) and of the current movement ($7D1B) never match, and the one shipped use, the pick-pocket check of ECL4 block 32 (`CHKPARTY [$7CA5]`, then `COMPARE [$7F79], #0`), writes nothing: the event then reads whatever $7F79 held. Only $80A4–$80AB and $809E, which no script names, select the fields. | The view cells also select their fields (as PoR's $6BA7 / $6C1B do): $7CA5 + i the thief skill i (record 0xEA + i), $7D1B the current movement (0x1A5). The program's own selectors still work; anything else still writes nothing. | tpov_003c:1454, OVR 0x1D5D (s88; fixed on the user's decision) | `cotab-ecl.md` §5a |
+| Curse Knock | As in Pool of Radiance, Knock clears the spell slot but sets no face, so the door stays locked in the map behind the party. | Both faces are passable, as Bash and Pick do (the Pool of Radiance fix applied to Curse). | tpov_0099:0720, tpov_0099:0b80 (s92) | `cotab-ecl.md` §7 |
 | Curse effect 54 | Effect 54's handler (fire: save + 2; cold: damage doubled when the save failed) tests the wrong cell for the failed save: DS:5D0B, a flag only the save-game, camp and new-game code write, where its twin effect 50 tests the saving throw's result DS:6FC2. So cold damage on a carrier of effect 54 doubles or not by whether the game was saved, not by the save. | Cold damage doubles when the save failed, as effect 50 does for fire. | tpov_0064:1243 (s89) | `cotab-ecl.md` §5a |
 
 Tests: `CotabPartyOpcodeTests.ChkParty_view_cell_selectors_read_their_fields`; `CotabPartyProgramTests` keeps the
-program's result for every other selector. `CotabEffectHandlerTests.Save_class_elements` (effect 54).
+program's result for every other selector. `CotabEffectHandlerTests.Save_class_elements` (effect 54). `CotabDoorProgramTests` keeps the program's Knock (slot cleared, no face); the faces are set by `AreaLoop`.
 
 ## Pools of Darkness (camp FIX, POOLS choice)
 

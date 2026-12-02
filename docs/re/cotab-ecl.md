@@ -446,8 +446,32 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     option, `tpov_0099:003c`; else the Bash / Pick / Knock menu (`tpov_0099:02f3`, `:05b6`, `:0720`, each giving
     "moves"; on face 3 Pick only clears DS:75A3); 0 does nothing. A move runs `tpov_0099:0813`; then
     `tpov_00ed:2b66`. Last, always: `tpov_0110:0556` and the DS:7289 / 728E resets (drawing). The VM applies the
-    mode and cancel rules (`RunStepCommand`); the face, door menu and move are the host's `step`. `[?]` The bodies of
-    `tpov_0116:0573`, `tpov_0099:0813` and the door routines (not read).
+    mode and cancel rules (`RunStepCommand`); the face, door menu and move are the host's `step`. Unlike PoR's step
+    0x17438, a refused step or failed try plays **no bump** (no DS:2622 call), and with only Exit left the menu calls
+    `tpov_0099:003c`, an **empty** routine: the face is **not sealed** (PoR 0x166CB makes it barrier 0).
+  - **Doors** (read s92; unicorn check `tools/scripts/cotab_door_oracle.py`, 1,200 cases in
+    `tests/fixtures-private/cotab/door-oracle.json`, all matched by `CotabDoorProgramTests`; engine `DoorRuleSet.Cotab`
+    in the profile's `EclAreaLoopRules.Doors`, the host step `AreaLoop.VmStep`):
+    - Face test `tpov_0116:0573(facing, y, x)` = PoR's 0x2EC47: off-map with script DS:8B78 0 or 10 → 0, else the
+      coordinates wrap; wall 0 (`:06a2`) → 1, else barrier plane (map DS:7220 + 0x300) bits 0–1 N, 2–3 E, 4–5 S, 6–7 W.
+    - Move `tpov_0099:0813` = PoR's 0x16E06 plus **Delay(50)** (CRT Delay, root:868c) after the step sound DS:25C2;
+      deltas DS:2696 / DS:269F, wrap 0 ↔ 15, wall ahead DS:722C, flags DS:75A2–A4 := 1, event byte DS:722D, clock
+      `tpov_00b6:03fa(2, 1)` with $7ECA bit 0 (Search) else `(1, 1)`. `[?]` The engine's move and Look still advance
+      PoR's clock cells ($49C6…, `GameClock`) on Curse memory: Curse's clock words and `tpov_00b6:03fa` are not ported.
+    - Menu: Pick shown when DS:75A3 and `:0275(6)`: a member with level 0x109+6 > 0, **or** old level 0x111+6 > 0 and
+      `tpov_00fe:13d1` (`EclMemory.CotabSecondClassActive`); PoR reads the current level only. Knock shown when DS:75A4
+      and some member has spell 31 in its **84** slots (0x1E, `:06c6` / `:0683`) **for both barriers** (PoR: a
+      magic-user level for barrier 3).
+    - Bash `:02f3`: PoR's 0x1695F on Curse's fields (Strength 0x11, exceptional 0x1C, list DS:6524, link 0x189), and on
+      barrier 2 Strength **19–20 ≤ 7 on 1d8, 21 ≤ 9 on 1d10, 22–23 ≤ 11 on 1d12, 24 ≤ 19 on 1d20, 25 always** (PoR: no
+      roll above 18). Faces set by `:0148` (= PoR 0x167D4, on-map only). Pick `:05b6` = PoR's (open locks 0xEB, status
+      0x195); on barrier 3 the menu only clears DS:75A3. Knock `:0720` = PoR's (clears the slot, sets no face: the s53
+      fix applies, `original-bugs.md`).
+    - The game host's command loop (`AreaLoop.Execute` with `VmSteps`): the profile's cells, stored raw; the command
+      read `EclVm.CommandRead(top)`; the forward key `EclVm.ForwardKey` on the face test; Look through
+      `EclVm.RunLookCommand`; a step through `EclVm.RunStepAfterRead` with `AreaLoop.VmStep` as the host's part; the
+      step sound when the position changed. The camp is still PoR's `Encamp` (vector 2, the menu, vector 3), not
+      `EclVm.RunCampCommand`. `[?]` What follows the area loop's end by DS:4FE0 (PROGRAM 3) in the caller.
 - **Load** (save reader `tpov_00a1:37b5`, OVR 0x1F438–0x1F468; `CotabSaveGame.ApplyTo(EclVm, …)` and
   `CotabSaveGame.Load`): the wall-set words go straight into DS:722E–7239, so DS:722E is slot 1's WALLDEF id (offset
   12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is
@@ -591,8 +615,6 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
 - f's meaning.
 - The `8X8D` name builder.
-- The step's face test `tpov_0116:0573`, the move `tpov_0099:0813` and the door routines (`:02f3`, `:05b6`, `:0720`,
-  `:003c`).
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
   with bit 7 clear there; the replay uses 0).
 - The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends).

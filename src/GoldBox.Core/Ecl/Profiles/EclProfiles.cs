@@ -270,6 +270,7 @@ public static class EclProfiles
             EdgeStepCell = 0x7ED5,               // view offset 0x2D5
             SearchModeCell = 0x7ECA,             // S xor 1, L or 2 (tpov_0099:08df), area offset 0x594
             StepCancelCell = 0x7EC9,             // area offset 0x592: cleared by each command read, >= 255 cancels
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_0099:0b80 and its door routines (cotab-ecl.md §7 "Doors")
             StepGameMode = 4,                    // tpov_0099:0b80 steps only with DS:4FD3 = 4
             DivRemainderCell = 0x7F3F,           // OVR 0xAA3, view offset 0x33F
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2 (OVR 0x4279–0x428E)

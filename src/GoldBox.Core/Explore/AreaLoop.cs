@@ -60,6 +60,9 @@ public interface IAreaUi
     /// <summary>The step was refused or a door try failed (the program plays its bump sound, DS:2622).</summary>
     void Bump();
 
+    /// <summary>A wait of the program's own (CRT Delay), e.g. Curse's move Delay(50) (<c>tpov_0099:0813</c>).</summary>
+    void Hold(TimeSpan time) { }
+
     void Message(AreaMessage message);
 
     /// <summary>
@@ -185,7 +188,35 @@ public sealed class AreaLoop
     /// </summary>
     public bool InView3D => Map is not null && Draws3D(Memory);
 
-    public bool SearchOn => (Memory.Read(SearchMode) & 1) != 0;
+    public bool SearchOn => (ReadCell(SearchCell) & 1) != 0;
+
+    /// <summary>
+    /// True when the VM applies the step's mode and cancel rules (Curse, <see cref="EclAreaLoopRules.StepGameMode"/>):
+    /// the command loop goes through <see cref="EclVm.ForwardKey"/> and <see cref="EclVm.RunStepAfterRead"/> with
+    /// <see cref="VmStep"/> as the host's part, on the profile's cells (Curse $7EC9 / $7ECA / $7ED5, stored raw).
+    /// </summary>
+    public bool VmSteps => Vm.Profile.AreaLoop.StepGameMode is not null;
+
+    /// <summary>The door and step rules of the running game (<see cref="EclAreaLoopRules.Doors"/>).</summary>
+    public DoorRuleSet Doors => Vm.Profile.AreaLoop.Doors;
+
+    private ushort SearchCell => VmSteps ? Vm.Profile.AreaLoop.SearchModeCell ?? SearchMode : SearchMode;
+
+    private ushort ReadCell(ushort cell) =>
+        VmSteps ? Memory.Cells6B00[cell - Vm.Profile.Cells.CharacterView] : Memory.Read(cell);
+
+    // Curse's command read and Look store the area cells straight (tpov_0099:08df, OVR 0x4184); PoR through the writer.
+    private void WriteCell(ushort cell, ushort value)
+    {
+        if (VmSteps)
+            Memory.StoreRaw(cell, value);
+        else
+            Memory.Write(cell, value);
+    }
+
+    /// <summary>The last Curse step command's result (<see cref="VmSteps"/>); its <c>AreaLoopEnded</c> is DS:4FE0's end
+    /// of the area loop (PROGRAM 3; `[?]` what the Client does then is not built).</summary>
+    public EclCommandResult? LastStepCommand { get; private set; }
 
     /// <summary>LOADFILES of map <paramref name="id"/> (the GEO loader 0x2F9BE always re-reads the block, undoing door edits).</summary>
     public void LoadMap(int id)
@@ -443,8 +474,13 @@ public sealed class AreaLoop
         if (Ended)
             return;
         Memory.MenuAnimates = false; // the command line's menu 0x2CC8C ended (0x2CFAD: $4AFF := 0)
-        Vm.CommandRead();
-        Memory.Write(CancelStep, 0); // 0x17060: every command read starts with $6DC9 = 0
+        if (VmSteps)
+            Vm.CommandRead(!_afterCampOrLook); // Curse tpov_0099:08df: clears $7EC9; a top-of-loop read writes $4BF2
+        else
+        {
+            Vm.CommandRead();
+            Memory.Write(CancelStep, 0); // 0x17060: every command read starts with $6DC9 = 0
+        }
         bool overland = Overland.Commands(Memory);
         if (overland ? command is AreaCommand.Forward or AreaCommand.TurnLeft or AreaCommand.TurnRight
                 or AreaCommand.TurnAround or AreaCommand.AreaMap
@@ -482,21 +518,28 @@ public sealed class AreaLoop
                     Ui.Message(AreaMessage.NoAreaMapHere);
                 return;
             case AreaCommand.Search:
-                Memory.Write(SearchMode, (ushort)(Memory.Read(SearchMode) ^ 1));
+                WriteCell(SearchCell, (ushort)(ReadCell(SearchCell) ^ 1));
                 return;
             case AreaCommand.Look:
-                Memory.Write(SearchMode, (ushort)(Memory.Read(SearchMode) | 2));
+                WriteCell(SearchCell, (ushort)(ReadCell(SearchCell) | 2));
                 AdvanceClock(GameClock.TenMinutes, 1);
                 break;
             case AreaCommand.Forward:
-                ForwardKey();
+                if (VmSteps)
+                {
+                    // Curse tpov_0099:0765: the face test, then the edge cell $7ED5
+                    var q = Memory.Position;
+                    Vm.ForwardKey((byte)(Map?.Passage(q.X, q.Y, q.Facing) ?? DoorBarrier.Impassable));
+                }
+                else
+                    ForwardKey();
                 break;
         }
 
         LeaveCommandRoutine(); // 0x173E7: the command routine ends with DS:49F9 := DS:49FA
         // The area loop (0x40DB–0x40FA): $49F2 = the current block after the command read, except for the read that
         // follows a camp or a Look (0x4172–0x418F reads the next command and goes straight back to 0x40FF; s52).
-        if (!_afterCampOrLook)
+        if (!_afterCampOrLook && !VmSteps) // Curse's command read wrote $4BF2 itself
             Memory.Write(PreviousScript, (ushort)Vm.CurrentScript);
         _afterCampOrLook = false;
         try
@@ -526,10 +569,31 @@ public sealed class AreaLoop
                 }
                 return;
             }
-            if (Memory.Read(SearchMode) > 1)
+            if (ReadCell(SearchCell) > 1)
             {
-                LookRun();
+                if (VmSteps)
+                {
+                    // OVR 0x4184: $7ECA = 1, the view redraw, vector 1, the switch after a NEWECL, then bit 0 back
+                    Redraw();
+                    var look = Vm.RunLookCommand();
+                    Runs.Add(look.Last);
+                    UpdateBounded();
+                }
+                else
+                    LookRun();
                 _afterCampOrLook = true;
+                return;
+            }
+
+            if (VmSteps)
+            {
+                // Curse OVR 0x41AF–0x4302: vector 0, the step tpov_0099:0b80 (the VM's mode and cancel rules, then the
+                // host's face, door menu and move), the step sound, vector 1 and the switches (EclVm.RunStepAfterRead).
+                var cmd = LastStepCommand = Vm.RunStepAfterRead(_ => VmStep());
+                Runs.Add(cmd.Last);
+                UpdateBounded();
+                if (cmd.PositionChanged)
+                    Sound.Cue(GoldBox.Core.Sound.SoundCue.Step); // DS:25C2 when x or y changed or is negative
                 return;
             }
 
@@ -670,8 +734,32 @@ public sealed class AreaLoop
         };
         if (moved)
             Move();
-        else
+        else if (Doors.BumpOnRefusal)
             Ui.Bump();
+    }
+
+    /// <summary>
+    /// The host's part of Curse's step <c>tpov_0099:0b80</c> (the VM has checked the game mode and $7EC9): DS:759A = 1
+    /// (drawing), the face test <c>tpov_0116:0573</c>: 1 moves, 2 / 3 the door menu, 0 nothing; a move runs
+    /// <see cref="Move"/>; then the view redraw. No bump sound in Curse (<see cref="DoorRuleSet.BumpOnRefusal"/>).
+    /// </summary>
+    public void VmStep()
+    {
+        if (Map is null)
+            return;
+        var p = Memory.Position;
+        var barrier = Map.Passage(p.X, p.Y, p.Facing);
+        bool moved = barrier switch
+        {
+            DoorBarrier.Passable => true,
+            DoorBarrier.Locked or DoorBarrier.Barred => DoorMenu(barrier),
+            _ => false,
+        };
+        if (moved)
+            Move();
+        else if (Doors.BumpOnRefusal)
+            Ui.Bump();
+        Redraw();
     }
 
     private bool DoorMenu(DoorBarrier barrier)
@@ -679,10 +767,12 @@ public sealed class AreaLoop
         var p = Memory.Position;
         var members = Memory.Party?.Members ?? [];
         var party = members.Select(DoorMember.FromCharacter).ToList();
-        var choices = DoorRules.MenuChoices(barrier, party, DoorFlags);
+        var choices = DoorRules.MenuChoices(barrier, party, DoorFlags, Doors);
         if (choices.Count == 0)
         {
-            DoorMap.Seal(Map!.Planes, p.X, p.Y, p.Facing); // 0x166CB: only Exit left: the face becomes a wall
+            // PoR 0x166CB: only Exit left: the face becomes a wall. Curse's tpov_0099:003c is empty.
+            if (Doors.SealWhenOnlyExit)
+                DoorMap.Seal(Map!.Planes, p.X, p.Y, p.Facing);
             return false;
         }
         var choice = Ui.ChooseDoorAction(barrier, choices);
@@ -692,7 +782,7 @@ public sealed class AreaLoop
         switch (c)
         {
             case DoorAction.Bash:
-                a = DoorRules.Bash(barrier, party, Rng, DoorFlags);
+                a = DoorRules.Bash(barrier, party, Rng, DoorFlags, Doors);
                 break;
             case DoorAction.Pick:
                 a = DoorRules.Pick(barrier, party, Rng, DoorFlags);
@@ -717,6 +807,8 @@ public sealed class AreaLoop
     public void Move()
     {
         Sound.Cue(GoldBox.Core.Sound.SoundCue.Step); // 0x16E09
+        if (Doors.MoveDelayMs > 0)
+            Ui.Hold(TimeSpan.FromMilliseconds(Doors.MoveDelayMs)); // Curse tpov_0099:0813: Delay(50) after the sound
         var p = Memory.Position;
         int x = (sbyte)p.X + Facing.DeltaX(p.Facing), y = (sbyte)p.Y + Facing.DeltaY(p.Facing);
         x = x < 0 ? 15 : x > 15 ? 0 : x;

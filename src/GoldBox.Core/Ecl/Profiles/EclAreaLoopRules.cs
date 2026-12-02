@@ -94,6 +94,9 @@ public sealed class EclAreaLoopRules
     /// </summary>
     public byte? StepGameMode { get; init; }
 
+    /// <summary>The door menu's and step's game rules (docs/re/cotab-ecl.md §7 "Doors"): PoR's unless set.</summary>
+    public Doors.DoorRuleSet Doors { get; init; } = GoldBox.Core.Doors.DoorRuleSet.Por;
+
     /// <summary>
     /// Where DIV stores its remainder before the quotient, straight into the area: Curse $7F3F (OVR 0xAA3, area offset
     /// 0x67E). Null: no remainder store (PoR's VM; `[?]` not checked in the PoR program; SotSB not read).
