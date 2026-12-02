@@ -351,7 +351,7 @@ public static class HallScreens
     /// Learn and the list comes back until a spell is chosen (Escape does not leave). The first highlighted row
     /// is the list routine's entry rule (row 0 a heading → the window's last row; DOSBox-X showed the last one).
     /// </summary>
-    private static int Learn(HallTrainer h, EclCharacter who, IReadOnlyList<int> spells)
+    internal static int Learn(HallTrainer h, EclCharacter who, IReadOnlyList<int> spells, Func<int, int>? levelOf = null)
     {
         var rows = new List<string>();
         var ids = new List<int>();
@@ -359,7 +359,7 @@ public static class HallScreens
         int last = 0;
         foreach (int s in spells)
         {
-            int level = h.Resources.Spells?[s].Level ?? 0;
+            int level = levelOf?.Invoke(s) ?? h.Resources.Spells?[s].Level ?? 0;
             if (level != last)
             {
                 labels.Add(rows.Count);

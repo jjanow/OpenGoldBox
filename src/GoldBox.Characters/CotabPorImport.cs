@@ -499,7 +499,7 @@ public static class CotabPorImport
     }
 
     /// <summary>tpov_00fe:0686: the Wisdom bonus slots (rebuild: the cleric progression first).</summary>
-    private static void RecalcClericBonus(byte[] r, CotabProgram ds, bool rebuild)
+    internal static void RecalcClericBonus(byte[] r, CotabProgram ds, bool rebuild)
     {
         int eff = S8(r[0x109]) + S8(r[0x111]) * EarlierClassActive(r);
         if (eff <= 0)
@@ -571,7 +571,7 @@ public static class CotabPorImport
     }
 
     /// <summary>tpov_00fe:07fb. A readied item with special 6 gives the dwarf/halfling Constitution bonus on save 0.</summary>
-    private static void RecalcSaves(byte[] r, CotabProgram ds, IReadOnlyList<byte[]> items)
+    internal static void RecalcSaves(byte[] r, CotabProgram ds, IReadOnlyList<byte[]> items)
     {
         bool conItem = Special(items, 6) is not null;
         for (int i = 0; i < 5; i++)
@@ -609,7 +609,7 @@ public static class CotabPorImport
     /// for skill 1 to 5 and for skill 2 to 7 (bonus 0), or gives bonus 5 when the level is that high already, and
     /// skill 2's bonus stays for skills 3–8; 2 raises a level below 4 to 4, or else adds 10 to every skill.
     /// </summary>
-    private static void RecalcThiefSkills(byte[] r, CotabProgram ds, int residue, IReadOnlyList<byte[]> items,
+    internal static void RecalcThiefSkills(byte[] r, CotabProgram ds, int residue, IReadOnlyList<byte[]> items,
         bool fixSkillBonus = false)
     {
         var sp = Special(items, 0xB, 2);

@@ -1,8 +1,9 @@
 # Curse of the Azure Bonds: start menu, new game and save writer (DOS v1.3)
 
-Status: **program read** (s94, `cotab13`). The menu routine was **checked under emulation**: 600 cases, every menu
-state, entry routine call and ending matched (`tools/scripts/cotab_startmenu_oracle.py` →
-`tests/fixtures-private/cotab/startmenu-oracle.json`, `CotabStartMenuProgramTests`). The save writer was **matched with
+Status: **program read** (s94, `cotab13`; Create, Train and Modify s95, §4a, each checked under emulation). The menu
+routine was **checked under emulation**: 600 cases, every menu state, entry routine call and ending matched
+(`tools/scripts/cotab_startmenu_oracle.py` → `tests/fixtures-private/cotab/startmenu-oracle.json`,
+`CotabStartMenuProgramTests`). The save writer was **matched with
 DOS Curse's own saves**: `swg/`, `items2/` (Load A, Save D at the start menu) and `running/` (camp Save E),
 `CotabSaveWriterTests`. The Client was **tried on Xvfb** (s94):
 - the start menu with the program's words;
@@ -222,6 +223,202 @@ Hillsfar show "not in this build": their conversions exist in the character mana
 (`tpov_00fe:0eed`) are not ported yet: the Client answers "not in this build". View uses PoR's character pages on the
 Curse record (the G8 raw-offset items: AC and HP read PoR's fields).
 
+## 4a. Create, Train and Modify (s95)
+
+All three were **checked under emulation** with `tools/scripts/cotab_chargen_oracle.py` (unicorn venv; GAMEDIR =
+the `GOLDBOX_COTAB_DIR` recipe). Its three modes write private fixtures, and each is matched byte for byte, RandSeed
+included, by `CotabCharacterCreationProgramTests`:
+- Create: `cotab/chargen-oracle.json`, 818 cases, seed 1301. Every race × gender × class × alignment, then 300 random
+  ones, with 0..5 rolls again; one in eight answers No to the save question.
+- Train: `cotab/train-oracle.json` (`… train`), 900 cases. Records Create made, then changed: XP × 0.5..40, coins,
+  drain, status, hall byte 113 / 114 / 116 / 120 / 0xFF or random, the free flag, the answer, spell choices with
+  Escape.
+- Modify: `cotab/modify-oracle.json` (`… modify`), 700 key sequences on Create's records, some refused.
+
+A changed rule makes the tests fail: the fixed thief value in Create gives 2,608 differences, the hall's per-class
+level 829, a Con adjustment off by one 70.
+
+Code: `GoldBox.Characters` `CotabCharacterCreation`, `CotabTraining`, `CotabModify` (beside the class routines of
+`CotabPorImport`); Client `PartyMenuFlow.Cotab` (`CotabCreate`, `CotabTrain`, `CotabModifyEntry`; needs `--cotab DIR`).
+
+### Create `tpov_00a7:0752` (OVR 0x20739)
+
+The record is GetMem'd (0x1A6 bytes) and zeroed. Then:
+- Icon colours 0x145..0x14A from DS:3EC2[1..6] (c + (c + 8)·16).
+- 0x124 := 50, THAC0 0x73 := 40, status 0, in play 0x196 := 1, 0xDE := 1.
+- 0x126 := Random(256), the first draw.
+- Icon order 0x143 := 10.
+- No portrait bytes: Curse has no portraits.
+
+**The lists** go through the list menu `tpov_0104:0e9f`. Each has a label (`PartyMsg.PickRace` …) and Exit; Exit on any
+list frees the record and leaves.
+- **Race.** Six entries, as PoR: codes 1..5 and 7, with half-orc left out (position 6 → 7). Names DS:0E9E +
+  10·code. Byte 0x74; icon size 0x144 := 1 for halfling, dwarf and gnome, else 2. The race effects (`tpov_00e3:13f0`:
+  id, minutes 0, value 0xFF, on-remove 0, appended to the list at 0xF2):
+  - halfling 0x61;
+  - dwarf 0x61, 0x1A, 0x2F;
+  - gnome 0x61, 0x12, 0x2F, 0x30;
+  - elf 0x6B;
+  - half-elf 0x7C.
+
+  Halfling and dwarf lack PoR's 0x5A.
+- **Gender.** Names DS:0F87 + 7·g; byte 0x119.
+- **Class.** DS:3FFA + 14·race (count, codes); names DS:0CB8 + 27·code. Byte 0x75, highest level 0xE5 := 1, XP 0x127:
+  25000, or 12500 for two classes, 8333 for three. Level 1 in each base class:
+  - the paladin also 0x191 := 1 and effect 8;
+  - the ranger, and the cleric/ranger (10), effect 0x86.
+
+  With a thief level, the thief skills `tpov_00fe:0aea`, with Dexterity still 0. Then 0x12B / 0x73 from DS:3EA2 /
+  DS:3E3A, and the saves `tpov_00fe:07fb`.
+- **Alignment.** DS:41DA + 10·class; names DS:0EEE + 17·a; byte 0x11B. Then the age word 0x76 from DS:404E + 0x1C·race
+  + 4·class (word base, dice count, sides): a single class rolls the dice. A multi-class takes base + count × sides of
+  its cleric (8–12, the cleric/ranger included, which PoR left at 0), magic-user (13, 15, 16) or fighter (14) entry.
+
+**The roll** (label 0x15A0, again after each Y to `PartyMsg.Reroll`):
+- Each class level back to 1; exceptional Strength 0x1C := 0.
+- **Each current ability 0x11 + 2i is the best of six (3d6 + 1).** As in PoR, the race adjustments test the race list's
+  loop counter, which the list leaves at 7, so none applies (kept, as PoR's).
+- Age steps DS:4124 + 10·race (four words; "older" = step < age):
+  - Str: +1, −1, −2, −1, each only while Str ≠ 0;
+  - Int: +1 at steps 2 and 4;
+  - Wis: −1 unless older than step 1, then +1 at steps 2, 3 and 4;
+  - Dex: −2 and −1 at steps 3 and 4;
+  - Con: −1 at steps 2, 3 and 4.
+- Limits: race DS:3F88 + 16·race (Str min / max / exceptional max by gender, then the pairs), then class minimums
+  DS:4174 + 6·class.
+- Wisdom 13 for 8..12 (the set at CS:0707 of `tpov_00a7`). Exceptional Strength Random(100) + 1 for 18 with a fighter,
+  paladin or ranger level, capped by the race.
+- Current HP := max (the previous roll's). Natural attacks 0x11C := 2, 0x11E := 1, 0x120 := 2; 0x125 := 1; movement
+  0xE4 := 12. The spell slots 0x12D..0x13B cleared.
+- Per class held:
+  - the cleric: slot 0x12D := 1, then the Wisdom bonus `tpov_00fe:0686(0)` and every level-1 cleric spell of DS:37DC
+    known;
+  - the magic-user: slot 0x137 := 1 and spells 11, 18, 12, 21 known;
+  - every class: the gold dice DS:45B3 + 2·class are rolled, but **the sum is never stored** (no starting gold).
+- Platinum 0x103 := 300.
+- **HP**:
+  - 0x12C := `:49e0(0xFF)`: per class the better of two rolls of DS:081A dice of DS:0822 sides (one die above level 1);
+    at or above the name level DS:3EBB a fixed total *replaces* the sum.
+  - Max HP := (that + `:45c1`) div classes, or 1. `:45c1` is the Constitution bonus: DS:4281[Con] per class below its
+    name level. A fighter, paladin or ranger (class byte 2–4) adds 1 for Con 17, 2 for 18, 3 for 19–20, 4 for 21–23,
+    5 for 24–25. A first-level ranger doubles the total.
+  - Current HP := max; 0x12C div classes.
+- **The training**: DS:4FE1 := 1, the hall word [DS:4FB6]+0x550 := 0xFF, then Train `:4d07` until DS:75A0 ≠ 0 (below).
+  The character starts at the level its XP buys: a human cleric is level 5.
+- The page (`tpov_00af:0697`, whose stat recalculation `tpov_00ed:0c20` writes the record), then the question.
+
+**Keep.**
+1. The name: `PartyMsg.CharacterName`, root:53f6, 15 characters, asked again while empty.
+2. The icon editor `tpov_00a7:3ec6`.
+3. Each permanent ability 0x10 + 2i := the current one, 0x1D := 0x1C.
+4. The question `PartyMsg.SaveCharacter` + name + `PartyMsg.SaveCharacterEnd`. Y runs the roster writer
+   `tpov_00a1:0dfc` with no stem; N frees the record.
+
+The character never joins the party.
+
+### Train `tpov_00a7:4d07` (OVR 0x24CEE)
+
+**From Create** (DS:4FE1 = 1, mask 0xFF):
+- the trainable classes: held, not at the race limit, XP ≥ the next level's (DS:4293 + 99·class + 4·level, a long) > 0;
+- none → DS:75A0 := 1;
+- else the level-up: each trainable class + 1 (a drained character gets drain back: 0xE8 − 0xE8 div 0xE7, 0xE7 − 1),
+  then `tpov_00fe:03c6`;
+- the magic-user's fixed spells by its new level: 2 → 15; 3 → 34, 10; 4 → 31; 5 → 47;
+- while 0xE6 < 0xE5, the HP:
+  - `:49e0(mask)` div the classes held (at least 1) onto 0x12C;
+  - with `:45c1`, div the classes held (at least 1), onto max HP;
+  - current HP keeps its distance below the maximum.
+
+The race limits are by race, class and level with current Str 0x11 / Int 0x13:
+- dwarf fighter 9, 8 with Str 17, 7 below;
+- elf fighter 7 / 6 / 5, magic-user 11 / 10 with Int 17 / 9 below;
+- gnome fighter 6, 5 below Str 18;
+- half-elf cleric 5, fighter and ranger 8 / 7 / 6, magic-user 8 / 7 / 6;
+- halfling fighter 6 / 5 / 4.
+
+**In the hall** (DS:4FE1 = 0):
+1. Status 0x195 ≠ 0 → `Hall.NotConscious`.
+2. Gold (`tpov_00af:33ae`, (Σ coins × DS:0CA4 values + 100) div DS:0CB0) < 1000 and not DS:8B89 → `Hall.Costs`.
+3. The first loop sums the held classes' bits DS:3EAA (byte) and the trainable ones. It caps the XP one below any
+   class's two-levels-up value.
+4. **A second loop keeps one class.** Among the trainable ones it takes the class whose XP for "level + 1" is highest,
+   where the level is the **last held class's**, a value left from the first loop. It then applies that class's own
+   cap. A multi-class character trains one class per visit. The test made with each class's own level gives 829
+   differences.
+5. A cap above 0 is written into the XP now, before the hall tests.
+6. Then:
+   - no held class in the hall byte (low byte of $7EA8) → `Hall.WrongClass`;
+   - none trainable in it → `Hall.NotEnoughXp`, DS:75A0 := 1.
+7. The page: name + `Hall.WillBecome`, the lines `Hall.ALevel` / `Hall.AndALevel` + level + class name. Then
+   `Hall.WishToTrain` (colour 13).
+8. On Y:
+   - `Hall.Congratulations`;
+   - the fee `:4ae0(1000)` (PoR's 0x1DC6C on coins 0xFB.., values DS:0CA4), not with DS:8B89 or debug;
+   - the level-up as above;
+   - when the magic-user level rose or the ranger is above 8, the learn list `tpov_00af:347c` mode 4
+     (`tpov_00c2:0a74`): spells 1..100 with a slot at record 0x12C + 5·class + level, castable by `tpov_00c2:001e`, not
+     known. It is asked again until a spell is picked. An empty list learns nothing (PoR's max-HP write is gone).
+
+`tpov_00c2:001e` outside combat:
+- cleric spells need Wis 9 and a cleric level (or an active earlier one), or paladin 9;
+- druid spells need Wis 9 and ranger 7;
+- magic-user spells need Int 9. The armoured human's test applies only with DS:4FD3 = 5.
+
+The Client's hall byte is $7EA8's low byte; DS:8B89 is `[?]` (the Client passes 0).
+
+### Modify `tpov_00a7:2830` (OVR 0x22817)
+
+**When.** Only while the XP is still Create's (0, 8333, 12500, 25000) and 0xE6 = 0. Otherwise name +
+`PartyMsg.CantModify`.
+
+**Fields.** Eight, cursor on Strength: the six current abilities, max HP 0x78, the name. The menu `tpov_0104:03d8`
+(`PartyMsg.ModifyPrompt`, `PartyMsg.KeepExit`). On the name field the keys are read raw (KeyPressed / ReadKey; Escape
+→ 0).
+
+**Keys.**
+- Enter / End: the next field. Home: the previous one.
+- Left / Right step an ability:
+  - down: the race minimum, then the class minimum. Strength with exceptional > 0 lowers the exceptional instead;
+  - up: the race maximum. Strength above it with a fighter, paladin or ranger raises the exceptional to its maximum.
+- Wisdom sets slot 0x12D to 1 when it is set.
+- Constitution:
+  - down caps max HP at `:4793`;
+  - up floors it at `:46ba`;
+  - current := max.
+- HP:
+  - up caps at `:4793`: per class below its name level (sides + `:24ee`) × level (cleric, druid, ranger 8; fighter,
+    paladin 10; magic-user, monk 4; thief 6; ranger and monk level + 1) as a byte; at or above it a fixed value
+    replaces the total; div the classes;
+  - down floors at `:46ba`: levels summed (ranger and monk + 1) with `:45c1` div the classes, or 1.
+- `:24ee` Con adjustment: 3 → −2; 4–6 → −1; 7–14 → 0; 15 → 1; 16 → 2; 17–19 → Con − 14 for classes 2–4, else 2. Other
+  Con values leave it unset `[?]`; the limits keep Con at 3..19.
+- The name field:
+  - Left / Right move the cursor (wrapping);
+  - Backspace / Delete remove a character;
+  - a key 0x20..0x7A types over the cursor, and typing past the end adds a space.
+- E (not on the name) or Escape: the old abilities, exceptional, max HP and name back; current HP := max.
+
+The stats are recalculated (`tpov_00ed:0c20`) after every key.
+
+**Keep.** The routine ends on a K that is not extended. Typed on the name field, the K is typed first. Then:
+- the Wisdom slots rebuilt (`0686(1)`);
+- 0xF8 := 1 `[?]` (its meaning);
+- 0x12C := max HP − (Σ `:24ee` × level, the ranger + 1, at or above the name level name level − 1, a byte) div
+  classes;
+- the permanent abilities := current, 0x1D := 0x1C.
+
+### In the Client
+
+- **Fix set.** Create and Train run with the fix set the loader uses (`CotabTraining.Fixes.Fixed`: thief skills
+  without the stale 7, `original-bugs.md` "Thief skills +7"); the byte checks use `Faithful`.
+- **Modify.** The Client asks the whole name with its text prompt (`CotabModify.SetName`); the program edits it key by
+  key at row 1 (a Client difference).
+- **Not built.** The icon editor `:3ec6` (Curse's own part list, not PoR's). H. J's debug flag, which
+  offers Train everywhere.
+- **Tried on Xvfb** (s95, `--module` of a fresh import, `--cotab`): Create through the four lists, roll again, the name,
+  Save, then Add listing the new roster file. **The roll page shows wrong values** (AC 60, HP 0, Str 0): the character
+  page still reads PoR's record offsets (PLAN step 1, G8).
+
 ## 5. The save writer `tpov_00a1:3f5e` (OVR 0x1F68F)
 
 1. **Slot.** The slot menu: `tpov_0104:03d8` with the slot letters; with DS:4FD3 = 2 (camp) one byte argument is 1
@@ -270,14 +467,15 @@ Checked (`CotabSaveWriterTests`):
 - **`--area N --at X,Y,F`.** `PorGame.EnterCotab`: the new game's state with no party, the square, $4BF2 = N on its
   disk, then the area loop's entry.
 - **Roster.** Curse characters live in `saves/cotab/characters/` as the program's own `NAME.GUY` / `.SWG` / `.FX`.
-  Remove writes there, Add lists there, and ROSTER DELETES erases there. This is a default chosen in s94, open for the
-  user (PLAN §11).
+  Remove and Create write there, Add lists there, and ROSTER DELETES erases there (decided s95, `decisions.md`).
 
 ## 7. Open `[?]`
 
 - The title menu (Play / Demo, the demo's script 82 loop) and the introduction: not built.
 - J and the debug flag DS:75A1.
-- Create, Modify, Train, H: Curse's own routines, not ported.
+- H (`tpov_00fe:0eed`) and the icon editor `tpov_00a7:3ec6`: not ported. Create's, Train's and Modify's pages draw
+  through PoR's character page (G8).
+- DS:8B89 (no gold check, no fee in Train) and 0xF8 (Modify's Keep sets it): meaning `[?]`.
 - Add's Pool and Hillsfar sources: the character manager's conversions, not wired.
 - Begin's redraw choices: display only.
 - The writer's disk-space check: not modelled.

@@ -36,6 +36,12 @@ public sealed class CotabMenuHooks
 
     /// <summary>The running game when the menu is the training hall (PROGRAM 0); null at the start menu.</summary>
     public PorGame? Hall { get; set; }
+
+    /// <summary>Curse's program (<c>--cotab DIR</c>): Create and Train read their tables from it; null: not offered.</summary>
+    public GoldBox.Characters.CotabProgram? Program { get; init; }
+
+    /// <summary>The original bugs Create and Train fix in play (docs/re/original-bugs.md "Thief skills +7").</summary>
+    public GoldBox.Characters.CotabTraining.Fixes Fixes { get; init; } = GoldBox.Characters.CotabTraining.Fixes.Fixed;
 }
 
 public sealed partial class PartyMenuFlow
@@ -122,6 +128,15 @@ public sealed partial class PartyMenuFlow
             Highlight.Chosen(pick);
             switch (entry)
             {
+                case CotabMenuEntry.Create:
+                    CotabCreate();
+                    break;
+                case CotabMenuEntry.Train:
+                    CotabTrain();
+                    break;
+                case CotabMenuEntry.Modify:
+                    CotabModifyEntry();
+                    break;
                 case CotabMenuEntry.Drop:
                     CotabDrop();
                     break;
@@ -180,7 +195,7 @@ public sealed partial class PartyMenuFlow
                     break;
                 }
                 default:
-                    // Create, Modify, Train and H: Curse's routines are not ported yet (PLAN step 1, G6)
+                    // H: Curse's class change tpov_00fe:0eed is not ported yet (PLAN step 1, G6)
                     _notice = texts.NotBuilt(shown[pick].Item1);
                     break;
             }
@@ -217,6 +232,13 @@ public sealed partial class PartyMenuFlow
     {
         if (Party.Current is not { } c)
             return;
+        if (CotabWriteRoster(c))
+            CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
+    }
+
+    /// <summary>The roster writer <c>tpov_00a1:0dfc</c> with no stem (Remove, Create's save): false on a disk error.</summary>
+    private bool CotabWriteRoster(EclCharacter c)
+    {
         var hooks = Cotab!;
         string stem = GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(c.Name);
         while (stem.Length > 0 && CotabRosterFiles.Exists(hooks.RosterFolder, stem))
@@ -235,9 +257,196 @@ public sealed partial class PartyMenuFlow
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _notice = "ROSTER: " + e.Message; // the program loops on its own disk errors
+            return false;
+        }
+        return true;
+    }
+
+    private const string NeedsProgram = "NEEDS CURSE'S PROGRAM: START WITH --cotab DIR";
+
+    /// <summary>
+    /// Create (<c>tpov_00a7:0752</c>, <see cref="GoldBox.Characters.CotabCharacterCreation"/>): race, gender, class,
+    /// alignment (Exit on a list leaves without a character); the roll with the training to the XP's level, the page
+    /// and "roll again?" until No; the name (asked again while empty); then the save question with the name: Yes writes
+    /// the character to the roster (<c>tpov_00a1:0dfc</c>), No drops it. The character never joins the party.
+    /// The icon editor between the name and the question (<c>tpov_00a7:3ec6</c>: Curse's own parts) is not ported
+    /// `[?]`: the icon stays the record's defaults.
+    /// </summary>
+    private void CotabCreate()
+    {
+        var hooks = Cotab!;
+        if (hooks.Program is not { } ds)
+        {
+            _notice = CotabEntry(CotabMenuEntry.Create).Split(' ')[0] + " " + NeedsProgram;
             return;
         }
-        CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, Random.Next, hooks.Fixes);
+        string Name(string key, string fallback) => CT(key) ?? fallback;
+        if (Pick([.. GoldBox.Characters.CotabCharacterCreation.RaceCodes.Select(r => Name($"Race{r}", $"RACE {r}"))], "PickRace",
+                CT("PickRace")) is not { } race)
+            return;
+        cc.PickRace(GoldBox.Characters.CotabCharacterCreation.RaceCodes[race]);
+        if (Pick([Name("Gender0", "MALE"), Name("Gender1", "FEMALE")], "PickGender", CT("PickGender")) is not { } gender)
+            return;
+        cc.PickGender(gender);
+        var classes = cc.ClassChoices();
+        if (Pick([.. classes.Select(k => Name($"Class{k}", $"CLASS {k}"))], "PickClass", CT("PickClass")) is not { } cls)
+            return;
+        cc.PickClass(classes[cls]);
+        var aligns = cc.AlignmentChoices();
+        if (Pick([.. aligns.Select(a => Name($"Alignment{a}", $"ALIGNMENT {a}"))], "PickAlignment", CT("PickAlignment")) is not { } al)
+            return;
+        cc.PickAlignment(aligns[al]);
+        EclCharacter Shown()
+        {
+            var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+            c.Effects.AddRange(cc.Effects.Select(e => (byte[])[.. e, 0, 0, 0, 0]));
+            return c;
+        }
+        while (true)
+        {
+            cc.Roll();
+            Highlight.Index = 1;
+            if (ask(new SheetRequest(Shown(), texts.YesNo) { Prompt = CT("Reroll") ?? "ROLL AGAIN? " }) is not 0)
+                break;
+        }
+        string name = "";
+        while (name.Length == 0)
+            name = AmigaView.CreationName(ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false,
+                EclCharacter.MaxNameLength)) as string ?? "", false);
+        cc.Keep(name);
+        if (!YesNo((CT("SaveCharacter") ?? "SAVE ") + name + (CT("SaveCharacterEnd") ?? "? ")))
+            return;
+        CotabWriteRoster(Shown());
+    }
+
+    /// <summary>
+    /// Modify (<c>tpov_00a7:2830</c>, <see cref="GoldBox.Characters.CotabModify"/>) on the current character: refused
+    /// with the name and <c>PartyMsg.CantModify</c> unless its XP is still Create's; else the Modify page for the six
+    /// abilities and the hit points (Up / Down: Home / End, the previous / next field; Left / Right step the value; Keep
+    /// = K, Exit = E). On the name field the Client asks the whole name with its text prompt (the program edits it
+    /// key by key at row 1: a Client difference); Escape there puts the old values back. Nothing is written to the
+    /// roster: the party's record changes.
+    /// </summary>
+    private void CotabModifyEntry()
+    {
+        if (Party.Current is not { } c)
+            return;
+        if (Cotab!.Program is not { } ds)
+        {
+            _notice = CotabEntry(CotabMenuEntry.Modify).Split(' ')[0] + " " + NeedsProgram;
+            return;
+        }
+        if (!GoldBox.Characters.CotabModify.Allowed(c.Record))
+        {
+            _notice = c.Name + (CT("CantModify") ?? texts.CantModify(""));
+            return;
+        }
+        var m = new GoldBox.Characters.CotabModify(c.Record, ds);
+        while (!m.Done)
+        {
+            if (m.Field == GoldBox.Characters.CotabModify.NameField)
+            {
+                if (ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)) is not string typed)
+                {
+                    m.Key(0, false); // Escape
+                    break;
+                }
+                if (typed.Length > 0)
+                    m.SetName(AmigaView.CreationName(typed, false));
+                m.Key(GoldBox.Characters.CotabModify.KeyEnter, false);
+                continue;
+            }
+            var a = ask(new ModifyRequest(c, m.Field, texts.KeepExit) { Prompt = CT("ModifyPrompt") ?? texts.ModifyPrompt });
+            if (a is int target and >= 0 and <= GoldBox.Characters.CotabModify.HpField)
+            {
+                // A click on another field: the cursor steps down to it, as End would.
+                while (m.Field != target)
+                    m.Key(GoldBox.Characters.CotabModify.KeyEnd, true);
+                continue;
+            }
+            switch (a)
+            {
+                case ModifyKey.Up:
+                    m.Key(GoldBox.Characters.CotabModify.KeyHome, true);
+                    break;
+                case ModifyKey.Down:
+                    m.Key(GoldBox.Characters.CotabModify.KeyEnd, true);
+                    break;
+                case ModifyKey.Left:
+                    m.Key(GoldBox.Characters.CotabModify.KeyLeft, true);
+                    break;
+                case ModifyKey.Right:
+                    m.Key(GoldBox.Characters.CotabModify.KeyRight, true);
+                    break;
+                case ModifyKey.Keep:
+                    m.Key('K', false);
+                    break;
+                case ModifyKey.Exit:
+                    m.Key('E', false);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Train (<c>tpov_00a7:4d07</c> in the hall, <see cref="GoldBox.Characters.CotabTraining"/>): the checks (a refusal
+    /// is a bottom-line message); the page "NAME will become:" with the class the hall raises; the question; on Yes the
+    /// message, the fee, the level and, for a magic-user level, the learn list (asked until a spell is picked). The hall's
+    /// byte is the low byte of $7EA8.
+    /// </summary>
+    private void CotabTrain()
+    {
+        var hooks = Cotab!;
+        if (Party.Current is not { } c)
+            return;
+        if (hooks.Program is not { } ds || Trainer() is not { } h)
+        {
+            _notice = CotabEntry(CotabMenuEntry.Train).Split(' ')[0] + " " + NeedsProgram;
+            return;
+        }
+        string HT(string key) => hooks.Texts.TryGetValue(key, out var s) ? s : h.Text[key];
+        int hallByte = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) & 0xFF;
+        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte);
+        if (refusal != GoldBox.Characters.CotabTraining.Refusal.None)
+        {
+            string key = refusal switch
+            {
+                GoldBox.Characters.CotabTraining.Refusal.Status => "Hall.NotConscious",
+                GoldBox.Characters.CotabTraining.Refusal.Money => "Hall.Costs",
+                GoldBox.Characters.CotabTraining.Refusal.WrongHall => "Hall.WrongClass",
+                _ => "Hall.NotEnoughXp",
+            };
+            HallScreens.Message(h, HT(key), 14);
+            return;
+        }
+        string name = AmigaView.Case(c.Name);
+        var page = new List<(int, int, string, byte)>
+        {
+            (4, 4, name, 11),
+            (name.Length + 4, 4, AmigaView.Case(HT("Hall.WillBecome")), 10),
+        };
+        int row = 4;
+        foreach (var (cls, level) in GoldBox.Characters.CotabTraining.Lines(c.Record, ds, mask))
+        {
+            row++;
+            string words = AmigaView.Case(row == 5 ? HT("Hall.ALevel") : HT("Hall.AndALevel"));
+            page.Add((6, row, words + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + " "
+                + AmigaView.Case(CT($"Class{cls}") ?? $"CLASS {cls}"), 10));
+        }
+        h.State.Page = page;
+        try
+        {
+            if (!h.YesNo(AmigaView.Case(HT("Hall.WishToTrain"))))
+                return;
+            HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+        }
+        finally
+        {
+            h.State.Page = null;
+        }
+        GoldBox.Characters.CotabTraining.Train(c.Record, ds, Random.Next, mask, hooks.Fixes,
+            list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1)));
     }
 
     /// <summary>

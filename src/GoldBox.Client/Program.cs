@@ -312,6 +312,7 @@ else
                 Texts = moduleTexts,
                 RosterDeletes = () => settings.RosterDeletes,
                 Start = start,
+                Program = cotabProgram,
             };
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
             {

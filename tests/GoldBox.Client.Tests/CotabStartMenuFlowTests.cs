@@ -34,6 +34,7 @@ public class CotabStartMenuFlowTests
         public required PartyMenuFlow Flow { get; init; }
         public required DirectoryInfo Temp { get; init; }
         public required ScriptRunner Runner { get; init; }
+        public required Func<EclParty, PorGame> MakeGame { get; init; }
         public Queue<object?> Answers { get; } = new();
         public List<PlayerRequest> Asked { get; } = [];
         public bool Quit { get; set; }
@@ -78,12 +79,14 @@ public class CotabStartMenuFlowTests
                 Save = (l, g) => player.SaveCotab(l, g, "menu"),
                 RosterFolder = Path.Combine(temp.FullName, "characters"),
                 Texts = new Dictionary<string, string>(),
+                Program = GoldBox.Characters.CotabProgram.Open(Dir()!),
             },
             SaveSlots = () => [.. "ABCDEFGHIJ".Where(l => File.Exists(SavePath(l)))],
             SaveGame = (l, party, g) => player.SaveCotab(l, g!, "menu"),
             Quit = () => rig!.Quit = true,
+            Resources = player.Resources,
         };
-        rig = new Rig { Flow = flow, Temp = temp, Runner = runner };
+        rig = new Rig { Flow = flow, Temp = temp, Runner = runner, MakeGame = party => game = PorGame.CotabNewGame(content, art, party, who, 1, CotabStartState.StartUp) };
         return rig;
     }
 
@@ -182,5 +185,113 @@ public class CotabStartMenuFlowTests
         Assert.True(r.Quit);
         Assert.Equal(2, r.Flow.Party.Members.Count);
         Assert.Equal(2, CotabRosterFiles.List(r.Roster).Count);
+    }
+
+    [CotabDataFact]
+    public void Create_writes_the_rolled_character_to_the_roster_as_the_core_makes_it()
+    {
+        using var r = Start();
+        r.Answers.Enqueue(0); // Create
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // human
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1)); // female
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the human's first class
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the first alignment
+        r.Answers.Enqueue(0); // roll again: yes
+        r.Answers.Enqueue(1); // roll again: no
+        r.Answers.Enqueue("tester");
+        r.Answers.Enqueue(0); // save TESTER: yes
+        r.Answers.Enqueue(3); // Exit
+        r.Answers.Enqueue(0); // yes
+        r.Flow.Run();
+        Assert.True(r.Quit);
+        Assert.Equal(2, r.Asked.OfType<SheetRequest>().Count());
+        var files = CotabRosterFiles.Read(r.Roster, "TESTER");
+        Assert.NotNull(files);
+        var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+        var rng = new TurboPascalRandom(1);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, rng.Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+        cc.PickRace(7);
+        cc.PickGender(1);
+        cc.PickClass(cc.ClassChoices()[0]);
+        cc.PickAlignment(cc.AlignmentChoices()[0]);
+        cc.Roll();
+        cc.Roll();
+        cc.Keep("TESTER");
+        Assert.Equal(cc.Record, files.Value.Record);
+        Assert.True(cc.Record[0x109] > 1, "the training raised the level from the XP");
+    }
+
+    [CotabDataFact]
+    public void Train_in_the_hall_raises_the_class_and_pays_the_fee()
+    {
+        using var r = Start();
+        var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+        var rng = new TurboPascalRandom(7);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, rng.Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+        cc.PickRace(7);
+        cc.PickGender(0);
+        cc.PickClass(2); // fighter
+        cc.PickAlignment(cc.AlignmentChoices()[0]);
+        cc.Roll();
+        cc.Keep("TRAINEE");
+        var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+        int level = c.Record[0x10B];
+        long next = GoldBox.Characters.CotabTraining.XpFor(ds, 2, level + 1);
+        BitConverter.GetBytes((int)next).CopyTo(c.Record, 0x127);
+        BitConverter.GetBytes((ushort)300).CopyTo(c.Record, 0x103); // 300 platinum = 1500 gold
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var g = r.MakeGame(party);
+        g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        r.Flow.Cotab!.Hall = g;
+        r.Answers.Enqueue(3); // Train (Create, Drop, Modify, Train, …)
+        r.Answers.Enqueue(0); // train: yes
+        r.Answers.Enqueue(null); // the message's pause
+        // the answers run out at the menu after Train
+        Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
+        Assert.Contains("Train", Shown(r)[3], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(level + 1, c.Record[0x10B]);
+        Assert.Equal(1500 - GoldBox.Characters.CotabTraining.Fee, GoldBox.Characters.CotabTraining.Gold(c.Record, ds));
+        Assert.Equal(2, r.Asked.OfType<PartyMenuRequest>().Count());
+    }
+
+    [CotabDataFact]
+    public void Modify_steps_a_value_renames_and_keeps_as_the_core_does()
+    {
+        using var r = Start();
+        var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, new TurboPascalRandom(11).Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+        cc.PickRace(7);
+        cc.PickGender(0);
+        cc.PickClass(5); // magic-user
+        cc.PickAlignment(cc.AlignmentChoices()[0]);
+        cc.Roll();
+        cc.Keep("MAGE");
+        var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+        var want = (byte[])cc.Record.Clone();
+        var m = new GoldBox.Characters.CotabModify(want, ds);
+        m.Key(GoldBox.Characters.CotabModify.KeyEnd, true); // Int
+        m.Key(GoldBox.Characters.CotabModify.KeyRight, true);
+        m.Key(GoldBox.Characters.CotabModify.KeyHome, true); // Str
+        m.Key(GoldBox.Characters.CotabModify.KeyHome, true); // the name
+        m.SetName("WIZARD");
+        m.Key(GoldBox.Characters.CotabModify.KeyEnter, false);
+        m.Key('K', false);
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var g = r.MakeGame(party);
+        r.Flow.Cotab!.Hall = g;
+        r.Answers.Enqueue(2); // Modify
+        r.Answers.Enqueue(ModifyKey.Down);
+        r.Answers.Enqueue(ModifyKey.Right);
+        r.Answers.Enqueue(ModifyKey.Up);
+        r.Answers.Enqueue(ModifyKey.Up);
+        r.Answers.Enqueue("wizard");
+        r.Answers.Enqueue(ModifyKey.Keep);
+        Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
+        Assert.Equal(want, c.Record);
+        Assert.Equal("WIZARD", c.Name);
     }
 }

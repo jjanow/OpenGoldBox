@@ -397,6 +397,9 @@ public static class CotabTextCatalog
         ["PartyMsg.Overwrite"] = 0x1C506, // the roster writer tpov_00a1:0dfc: overwrite question, new name
         ["PartyMsg.OverwriteEnd"] = 0x1C511,
         ["PartyMsg.NewFileName"] = 0x1C514,
+        ["PartyMsg.Reroll"] = 0x20710, // Create tpov_00a7:0752: the roll's question and the save question around the name
+        ["PartyMsg.SaveCharacter"] = 0x20730,
+        ["PartyMsg.SaveCharacterEnd"] = 0x20736,
         ["EffectLabel.3"] = 0x19EA9,
         ["EffectLabel.5"] = 0x19EBB,
         ["EffectLabel.8"] = 0x19EEA,
@@ -446,7 +449,7 @@ public static class CotabTextCatalog
     /// <summary>Curse's own keys (its start menu and the routines under it: no PoR string to pair them with).</summary>
     public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
-            or "PartyMsg.NewFileName" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
+            or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;
@@ -455,8 +458,14 @@ public static class CotabTextCatalog
     public const int DataSegmentImage = 0xABE0;
 
     /// <summary>START.EXE data-segment strings (image offsets): the start menu's twelve entries (string[40]s at DS:0553 +
-    /// 42·i, the enabled byte after each) and its hotkey line DS:052A.</summary>
+    /// 42·i, the enabled byte after each) and its hotkey line DS:052A; Create's lists: the race names DS:0E9E + 10·code
+    /// (codes 1..7), the class names DS:0CB8 + 27·code (0..16), the genders DS:0F87 + 7·g, the alignments DS:0EEE +
+    /// 17·a (0..8).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
         Enumerable.Range(0, 12).Select(i => KeyValuePair.Create($"PartyMsg.MenuEntry{i}", DataSegmentImage + 0x553 + 42 * i))
-            .Append(KeyValuePair.Create("PartyMsg.MenuHotkeys", DataSegmentImage + 0x52A)));
+            .Append(KeyValuePair.Create("PartyMsg.MenuHotkeys", DataSegmentImage + 0x52A))
+            .Concat(Enumerable.Range(1, 7).Select(c => KeyValuePair.Create($"PartyMsg.Race{c}", DataSegmentImage + 0xE9E + 10 * c)))
+            .Concat(Enumerable.Range(0, 17).Select(c => KeyValuePair.Create($"PartyMsg.Class{c}", DataSegmentImage + 0xCB8 + 27 * c)))
+            .Concat(Enumerable.Range(0, 2).Select(g => KeyValuePair.Create($"PartyMsg.Gender{g}", DataSegmentImage + 0xF87 + 7 * g)))
+            .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a))));
 }

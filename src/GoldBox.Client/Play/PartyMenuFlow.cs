@@ -379,12 +379,12 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     // ---- Create ---------------------------------------------------------------------------------------------------
 
     /// <summary>A vertical pick (0x2D669 with Exit): the list position, or null on Exit.</summary>
-    private int? Pick(IReadOnlyList<string> rows, string titleKey)
+    private int? Pick(IReadOnlyList<string> rows, string titleKey, string? title = null)
     {
         // The list's entry 0 is the label, the rows 1..n, the position 1 (0x1A09B): the label shows when the list
         // routine's global top is 0 (MenuHighlight.ListTop), on DOS and the Amiga alike.
         int top = Highlight.ListEntered(1, rows.Count + 1);
-        var a = ask(new PickRequest(rows, [texts.Exit], 0) { Column = 3, Title = top == 0 ? texts.Text(titleKey) : null }) as ListAnswer;
+        var a = ask(new PickRequest(rows, [texts.Exit], 0) { Column = 3, Title = top == 0 ? title ?? texts.Text(titleKey) : null }) as ListAnswer;
         return a is { Action: PickRequest.RowChosen } ? a.Row : null;
     }
 
