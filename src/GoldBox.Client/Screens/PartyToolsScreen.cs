@@ -172,8 +172,8 @@ public sealed class PartyToolsScreen : IScreen
             rows.Add(($"{N(s),3} {(_x.SpellName(s) ?? "SPELL").Trim().ToUpperInvariant()}", () =>
             {
                 _learn.Dequeue();
-                l.Who[0x32 + l.Written] = 0; // the level-up wrote its first choice; the player's goes in its place
-                l.Who[0x32 + s] = 1;
+                l.Who[CreatureField.SpellsKnown + l.Written] = 0; // the level-up wrote its first choice; the player's goes in its place
+                l.Who[CreatureField.SpellsKnown + s] = 1;
                 _pages.Pop();
                 _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED SPELL {N(s)}.";
                 NextLearn();

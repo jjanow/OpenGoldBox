@@ -213,7 +213,7 @@ public sealed partial class PartyMenuFlow
             return;
         if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
         {
-            _notice = c.Record[0x196] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
+            _notice = c[CreatureField.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
             if (Cotab!.RosterDeletes())
                 CotabRosterFiles.Erase(Cotab.RosterFolder,
                     ((string[])[".GUY", ".SWG", ".FX"]).Select(e => GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(c.Name) + e));

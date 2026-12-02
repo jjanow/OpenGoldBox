@@ -37,7 +37,7 @@ public static class CombatSheet
 
     /// <summary>The name colour of START 0x1816: out of play light red, hostile yellow, else cyan.</summary>
     public static byte NameColour(EclCharacter c) =>
-        c[0x10D] == 0 ? (byte)12 : c[0x10E] == 1 ? (byte)14 : (byte)11;
+        c[CreatureField.InPlay] == 0 ? (byte)12 : c[CreatureField.Hostile] == 1 ? (byte)14 : (byte)11;
 
     private static string N(long v) => v.ToString(CultureInfo.InvariantCulture);
 
@@ -54,7 +54,7 @@ public static class CombatSheet
     {
         var l = new List<int>();
         for (int k = 6; k >= 0; k--)
-            if (c.Word(0x88 + 2 * k) > 0)
+            if (c.Word(CreatureField.Money + 2 * k) > 0)
                 l.Add(k);
         return l;
     }
@@ -85,7 +85,7 @@ public static class CombatSheet
     public static ((int Col, string Text) Name, (int Col, string Text) Amount) MoneyLine(ClientResources r, EclCharacter c, int kind)
     {
         string name = CoinName(r, kind);
-        return ((MoneyNameEnd + 1 - name.Length, name), (MoneyValueCol, N(c.Word(0x88 + 2 * kind))));
+        return ((MoneyNameEnd + 1 - name.Length, name), (MoneyValueCol, N(c.Word(CreatureField.Money + 2 * kind))));
     }
 
     /// <summary>
@@ -104,34 +104,34 @@ public static class CombatSheet
         // Name and NPC tag.
         string name = AmigaView.Case(c.Name);
         Put(1, 1, name, NameColour(c));
-        if (c[0x84] > 0x7F)
+        if (c[CreatureField.Npc] > 0x7F)
             Put(name.Length + 3, 1, T(Msg.NpcTag), Green);
 
         // Row 3: gender, race, age; rows 4, 5: alignment, class.
         int col = 1;
         foreach (var s in new[]
                  {
-                     Or(r.Gender(c[0x9E]), c[0x9E] < 2 ? Genders[c[0x9E]] : "?"),
-                     Or(r.Race(c[0x2E]), "RACE " + N(c[0x2E])),
+                     Or(r.Gender(c[CreatureField.Gender]), c[CreatureField.Gender] < 2 ? Genders[c[CreatureField.Gender]] : "?"),
+                     Or(r.Race(c[CreatureField.Race]), "RACE " + N(c[CreatureField.Race])),
                  })
         {
             Put(col, 3, s, White);
             col += s.Length + 1;
         }
-        Put(col, 3, GameText.Cat(T(Msg.Age), N(c.Word(0x30))), White);
-        Put(1, 4, Or(r.Alignment(c[0xA0]), "ALIGNMENT " + N(c[0xA0])), White);
-        Put(1, 5, Or(r.ClassName(c[0x2F]), "CLASS " + N(c[0x2F])), White);
+        Put(col, 3, GameText.Cat(T(Msg.Age), N(c.Word(CreatureField.Age))), White);
+        Put(1, 4, Or(r.Alignment(c[CreatureField.Alignment]), "ALIGNMENT " + N(c[CreatureField.Alignment])), White);
+        Put(1, 5, Or(r.ClassName(c[CreatureField.Class]), "CLASS " + N(c[CreatureField.Class])), White);
 
         // Abilities (labels at column 1, values by 0x2193B).
         Msg[] labels = [Msg.Str, Msg.Int, Msg.Wis, Msg.Dex, Msg.Con, Msg.Cha];
         for (int i = 0; i < 6; i++)
         {
             Put(1, 7 + i, T(labels[i]), Green);
-            byte v = c[0x10 + i];
+            byte v = c[CreatureField.Abilities + i];
             Put(v < 10 ? 6 : 5, 7 + i, N(v), Green);
-            if (i == 0 && v == 18 && c[0x16] > 0)
+            if (i == 0 && v == 18 && c[CreatureField.StrengthExceptional] > 0)
             {
-                byte pct = c[0x16];
+                byte pct = c[CreatureField.StrengthExceptional];
                 string p = pct == 100 ? "00" : pct < 10 ? "0" + N(pct) : N(pct);
                 Put(7, 7, "(" + p + ")", Green);
             }
@@ -151,22 +151,22 @@ public static class CombatSheet
         Put(1, 15, T(Msg.Level), White);
         var levels = new List<string>();
         for (int k = 0; k < 8; k++)
-            if ((sbyte)c[0x96 + k] > 0)
-                levels.Add(N(c[0x96 + k]));
+            if ((sbyte)c[CreatureField.Levels + k] > 0)
+                levels.Add(N(c[CreatureField.Levels + k]));
         Put(7, 15, string.Join("/", levels), White);
-        uint xp = (uint)(c[0xAC] | c[0xAD] << 8 | c[0xAE] << 16 | c[0xAF] << 24);
+        uint xp = c.DWord(CreatureField.Experience);
         Put(17, 15, GameText.Cat(T(Msg.Exp), N(xp)), White);
 
         // The fighting block (0x21642).
         Put(1, 17, T(Msg.AcLabel), White);
-        byte ac = c[0x111];
+        byte ac = c[CreatureField.Ac];
         Put(4, 17, (ac > 60 ? "-" : "") + N(Math.Abs(ac - 60)), Green);
         Put(1, 18, T(Msg.HpLabel), White);
-        Put(4, 18, N(c[0x11B]), c[0x11B] < c[0x32] ? Yellow : Green);
+        Put(4, 18, N(c[CreatureField.Hp]), c[CreatureField.Hp] < c[CreatureField.HpMax] ? Yellow : Green);
         Put(9, 17, T(Msg.Thac0Label), White);
-        Put(15, 17, N((byte)(60 - c[0x110])), Green);
-        string dmg = N(c[0x115]) + "d" + N(c[0x117]);
-        sbyte bonus = (sbyte)c[0x119];
+        Put(15, 17, N((byte)(60 - c[CreatureField.Thac0])), Green);
+        string dmg = N(c[CreatureField.Dice]) + "d" + N(c[CreatureField.Sides]);
+        sbyte bonus = (sbyte)c[CreatureField.DamageBonus];
         if (bonus > 0)
             dmg += "+" + N(bonus);
         else if (bonus < 0)
@@ -174,8 +174,8 @@ public static class CombatSheet
         Put(8, 18, T(Msg.DamageLabel), White);
         Put(15, 18, dmg, Green);
         Put(22, 17, T(Msg.Encumbrance), White);
-        Put(34, 17, N(c.Word(0x102)), Green);
-        byte move = c[0x11C];
+        Put(34, 17, N(c.Word(CreatureField.Encumbrance)), Green);
+        byte move = c[CreatureField.Movement];
         if (c.HasEffect(0x2A))
             move = (byte)(move << 1);
         if (c.HasEffect(0x27))
@@ -206,7 +206,7 @@ public static class CombatSheet
         }
         row++;
         Put(1, row, T(Msg.Status), White);
-        byte st = c[0x10C];
+        byte st = c[CreatureField.Status];
         Put(8, row, Or(r.StatusName(st), st < Statuses.Length ? Statuses[st] : N(st)), Green);
         return l;
     }

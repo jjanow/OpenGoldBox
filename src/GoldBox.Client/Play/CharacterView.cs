@@ -168,28 +168,28 @@ public static class CharacterView
         string I(int v) => v.ToString(CultureInfo.InvariantCulture);
         string L(Msg m) => x[m].Trim(); // the program pads its labels for its own layout
         var lines = new List<ListLine> { new(AmigaView.Case(c.Name), 15, 1) };
-        string str = c[0x10] == 18 && c[0x16] > 0 ? $"18/{(c[0x16] == 100 ? "00" : I(c[0x16]).PadLeft(2, '0'))}" : I(c[0x10]);
-        lines.Add(new($"{L(Msg.Age)} {I(c.Word(0x30))}", 10, 1));
+        string str = c[CreatureField.Abilities] == 18 && c[CreatureField.StrengthExceptional] > 0 ? $"18/{(c[CreatureField.StrengthExceptional] == 100 ? "00" : I(c[CreatureField.StrengthExceptional]).PadLeft(2, '0'))}" : I(c[CreatureField.Abilities]);
+        lines.Add(new($"{L(Msg.Age)} {I(c.Word(CreatureField.Age))}", 10, 1));
         (Msg, string)[] abilities =
         [
-            (Msg.Str, str), (Msg.Int, I(c[0x11])), (Msg.Wis, I(c[0x12])), (Msg.Dex, I(c[0x13])), (Msg.Con, I(c[0x14])),
-            (Msg.Cha, I(c[0x15])),
+            (Msg.Str, str), (Msg.Int, I(c[CreatureField.Abilities + 1])), (Msg.Wis, I(c[CreatureField.Abilities + 2])), (Msg.Dex, I(c[CreatureField.Abilities + 3])), (Msg.Con, I(c[CreatureField.Abilities + 4])),
+            (Msg.Cha, I(c[CreatureField.Abilities + 5])),
         ];
         foreach (var (m, v) in abilities)
             lines.Add(new($"{L(m)} {v}", 10, 1));
         var levels = new List<string>();
         for (int k = 0; k < 8; k++)
-            if ((sbyte)c[0x96 + k] > 0)
-                levels.Add($"{Classes[k]} {I((sbyte)c[0x96 + k])}");
+            if ((sbyte)c[CreatureField.Levels + k] > 0)
+                levels.Add($"{Classes[k]} {I((sbyte)c[CreatureField.Levels + k])}");
         lines.Add(new($"{L(Msg.Level)} {string.Join("/", levels)}", 10, 1));
-        uint xp = (uint)(c[0xAC] | c[0xAD] << 8 | c[0xAE] << 16 | c[0xAF] << 24);
+        uint xp = c.DWord(CreatureField.Experience);
         lines.Add(new($"{L(Msg.Exp)} {xp.ToString(CultureInfo.InvariantCulture)}", 10, 1));
         // [?] AC as 60 − 0x111 and HP as 0x11B / 0x32, as the explore screen's party list.
-        lines.Add(new($"HP {I(c[0x11B])}/{I(c[0x32])}  AC {I(60 - c[0x111])}", 10, 1));
-        byte st = c[0x10C];
+        lines.Add(new($"HP {I(c[CreatureField.Hp])}/{I(c[CreatureField.HpMax])}  AC {I(60 - c[CreatureField.Ac])}", 10, 1));
+        byte st = c[CreatureField.Status];
         lines.Add(new($"{L(Msg.Status)} {(st < Statuses.Length ? Statuses[st] : I(st))}", 10, 1));
         lines.Add(new(MoneyScreens.MoneyLine(x, c), 14, 1));
-        lines.Add(new($"{L(Msg.Encumbrance)} {I(c.Word(Money.Weight))}  {L(Msg.Movement)} {I(c[0x11C])}", 10, 1));
+        lines.Add(new($"{L(Msg.Encumbrance)} {I(c.Word(Money.Weight))}  {L(Msg.Movement)} {I(c[CreatureField.Movement])}", 10, 1));
         // One row each (the screen places the lines top down from row 1).
         return lines;
     }
@@ -219,7 +219,7 @@ public static class CharacterView
             int sell = -1, id = -1;
             if (venue == Venue.Shop)
             {
-                if (c[0x84] < 0x80 || c[0x10D] == 0 || c[0x10C] == 1)
+                if (c[CreatureField.Npc] < 0x80 || c[CreatureField.InPlay] == 0 || c[CreatureField.Status] == 1)
                 {
                     sell = actions.Count;
                     actions.Add("SELL");

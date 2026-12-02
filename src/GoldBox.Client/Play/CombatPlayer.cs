@@ -797,7 +797,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>A creature and a text in the panel from row 10 with the pause (START 0x16EC with pause on).</summary>
     /// <summary>START 0x2EEA's words: fully healed when HP 0x11B equals the maximum 0x32 (00BA:2353), else partially.</summary>
-    private string HealedWords(EclCharacter c) => Text[c[0x11B] == c[0x32] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
+    private string HealedWords(EclCharacter c) => Text[c[CreatureField.Hp] == c[CreatureField.HpMax] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
 
     private void Say(EclCharacter? who, string text)
     {

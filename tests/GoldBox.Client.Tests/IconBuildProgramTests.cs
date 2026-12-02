@@ -41,9 +41,9 @@ public class IconBuildProgramTests
     private static EclCharacter Record(byte[] icon, bool identity)
     {
         var c = new EclCharacter();
-        icon.CopyTo(c.Record, CombatArt.IconHead);
+        icon.CopyTo(c.Record, c.OffsetOf(CombatArt.IconHead));
         if (identity)   // colour bytes that map every pair to itself: the picture before the recolour
-            new byte[] { 0x91, 0xA2, 0xB3, 0xC4, 0xE6, 0xF7 }.CopyTo(c.Record, CombatArt.IconColours);
+            new byte[] { 0x91, 0xA2, 0xB3, 0xC4, 0xE6, 0xF7 }.CopyTo(c.Record, c.OffsetOf(CombatArt.IconColours));
         return c;
     }
 

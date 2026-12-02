@@ -203,19 +203,19 @@ public static class Chrome
             var m = asDrawn?.Invoke(live) ?? live; // the values the list last drew
             var name = m.Name.Length > 15 ? m.Name[..15] : m.Name;
             bool lit = i == (highlighted ?? party.CurrentIndex);
-            byte nameColour = lit ? White : m[0x10D] == 0 || heldOutOfPlay?.Invoke(live) == true ? LightRed : m[0x10E] == 1 ? Yellow : Cyan;
+            byte nameColour = lit ? White : m[CreatureField.InPlay] == 0 || heldOutOfPlay?.Invoke(live) == true ? LightRed : m[CreatureField.Hostile] == 1 ? Yellow : Cyan;
             if (font.Face?.Lit is not null)
                 Clear(f, col, row, 39 - col);   // the Amiga blanks each member's row first (hunk 13 +0x3B18)
             if (lit)
                 Lit(f, font, col, row, name.ToUpperInvariant(), nameColour, listRow: false);
             else
                 Text(f, font, col, row, name.ToUpperInvariant(), nameColour);
-            TextRight(f, font, 34, row, (60 - m[0x111]).ToString(CultureInfo.InvariantCulture), Green);
-            var hp = m[0x11B].ToString(CultureInfo.InvariantCulture);
+            TextRight(f, font, 34, row, (60 - m[CreatureField.Ac]).ToString(CultureInfo.InvariantCulture), Green);
+            var hp = m[CreatureField.Hp].ToString(CultureInfo.InvariantCulture);
             // Amiga (hunk 13 +0x3DF6–0x3E0A): hit points below the maximum in colour 8, else 10 (pens 24 / 26), not
             // the DOS colours' usual pens.
-            if (!font.DrawAmiga(f, (38 - hp.Length + 1) * 8, row * 8, hp, m[0x11B] < m[0x32] ? 8 : 10))
-                TextRight(f, font, 38, row, hp, m[0x11B] < m[0x32] ? Yellow : Green);
+            if (!font.DrawAmiga(f, (38 - hp.Length + 1) * 8, row * 8, hp, m[CreatureField.Hp] < m[CreatureField.HpMax] ? 8 : 10))
+                TextRight(f, font, 38, row, hp, m[CreatureField.Hp] < m[CreatureField.HpMax] ? Yellow : Green);
             row++;
         }
     }

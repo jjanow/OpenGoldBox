@@ -541,14 +541,14 @@ public static class AmigaView
         if (!On)
             return texts;
         string name = Case(c.Name);
-        string hp = c[0x11B].ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string hp = c[CreatureField.Hp].ToString(System.Globalization.CultureInfo.InvariantCulture);
         var l = new List<(int, int, string, byte)>();
         foreach (var t in texts)
         {
             if (t.Col == 1 && t.Row == 1 && t.Text == name)
                 l.Add((t.Col, NameRow, t.Text, t.Colour));
             else if (t.Col == 4 && t.Row == 18 && t.Text == hp)
-                amiga.Add((t.Col, t.Row, t.Text, c[0x11B] < c[0x32] ? 8 : 10));
+                amiga.Add((t.Col, t.Row, t.Text, c[CreatureField.Hp] < c[CreatureField.HpMax] ? 8 : 10));
             else
                 l.Add(t);
         }

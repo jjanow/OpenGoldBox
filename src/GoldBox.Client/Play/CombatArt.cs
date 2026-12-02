@@ -204,8 +204,9 @@ public sealed class CombatArt
         return p;
     }
 
-    /// <summary>Record bytes of the party icon (character-format.md): head 0xBD, body 0xBE, size 0xC0, colours 0xC1–0xC6.</summary>
-    public const int IconHead = 0xBD, IconBody = 0xBE, IconSize = 0xC0, IconColours = 0xC1;
+    /// <summary>Record fields of the party icon (character-format.md; PoR head 0xBD, body 0xBE, size 0xC0, colours 0xC1–0xC6).</summary>
+    public static readonly CreatureRef IconHead = CreatureField.IconHead, IconBody = CreatureField.IconBody,
+        IconSize = CreatureField.IconSize, IconColours = CreatureField.IconColours;
 
     /// <summary>
     /// A party member's icon: the body (CBODY) with the head (CHEAD, 24 wide, 10 rows tall or 8 short) ORed into its
@@ -258,7 +259,7 @@ public sealed class CombatArt
     private CombatPicture? AmigaParty(EclCharacter c, bool attack)
     {
         if (_choice == PorArtChoice.Dos || _paletteBase is null || _dir?.AmigaIconPairs() is not { } pairs
-            || PorAmigaArt.AmigaIconColours(c.Record.AsSpan(IconColours, 6), pairs) is not { } colours)
+            || PorAmigaArt.AmigaIconColours(c.Record.AsSpan(c.OffsetOf(IconColours), 6), pairs) is not { } colours)
             return null;
         int size = c[IconSize] == 2 ? 0x40 : 0;
         var body = Amiga(_amigaBody, "CBODY", (c[IconBody] & 0x3F) + size + (attack ? 0x80 : 0));

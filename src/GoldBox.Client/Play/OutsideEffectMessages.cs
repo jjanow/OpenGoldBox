@@ -93,7 +93,7 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
     /// <summary>START 0x2EEA outside a fight: "fully" when HP 0x11B equals the maximum 0x32 (00BA:2353), else "partially".</summary>
     public void Healed(EclCharacter c)
     {
-        Message(c, texts[c[0x11B] == c[0x32] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed], true);
+        Message(c, texts[c[CreatureField.Hp] == c[CreatureField.HpMax] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed], true);
         listDrawn?.Invoke();
     }
 

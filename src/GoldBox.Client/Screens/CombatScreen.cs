@@ -1106,7 +1106,7 @@ public sealed class CombatScreen
         if (c[CombatRules.Npc] < 0x80 || c[CombatRules.Npc] == EffectHandlers.AnimatedMember
             || _view.Fight is { } fight && fight.Record(c)[CombatRecord.NotParty] == 0)
             return _art.Party(c, attack);
-        return _view.IconPictures.TryGetValue(c[0xBF], out int pic) ? _art.Monster(pic & 0xFF, attack, pic >> 8) ?? _art.Monster(pic & 0xFF, false, pic >> 8) : null;
+        return _view.IconPictures.TryGetValue(c[CreatureField.IconOrder], out int pic) ? _art.Monster(pic & 0xFF, attack, pic >> 8) ?? _art.Monster(pic & 0xFF, false, pic >> 8) : null;
     }
 
     /// <summary>The cursor box (DOSBox-X, measured): light grey, white top row and left 2 columns, black right 2 columns and bottom row.</summary>
@@ -1157,9 +1157,9 @@ public sealed class CombatScreen
             // Amiga: the party list's hit-point routine (hunk 13 +0x3EB8 → +0x3DD4): colour 8 below the maximum, else 10.
             if (hpLabel.Length < 16
                 && !_font.DrawAmiga(f, (PanelCol + hpLabel.Length) * 8, 3 * 8,
-                    Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length), lines.Item3 < c[0x32] ? 8 : 10))
+                    Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length), lines.Item3 < c[CreatureField.HpMax] ? 8 : 10))
                 Text(f, PanelCol + hpLabel.Length, 3, Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length),
-                    lines.Item3 < c[0x32] ? Chrome.Yellow : Chrome.Green);
+                    lines.Item3 < c[CreatureField.HpMax] ? Chrome.Yellow : Chrome.Green);
             // AC as START 0x148F draws it (read s60): |0x111 − 60| with '-' first when 0x111 > 60, at column 26 (the
             // party list's routine, in the panel without its column shift); DOSBox-X: Darkstar 7, Thrender 1.
             // The label and the number are two strings (Amiga +0x3EC8 / +0x3D38), one cell apart.

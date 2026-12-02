@@ -80,6 +80,48 @@ public class CombatSheetTests
         Assert.Equal(15, At(l, 2, 21).Colour);                       // the armour label at column 2
     }
 
+    /// <summary>The same fighter written by field into a record of <paramref name="layout"/>.</summary>
+    private static EclCharacter FighterIn(CreatureLayout layout)
+    {
+        var c = new EclCharacter(null, layout.RecordSize, layout) { Name = "Tester" };
+        c[CreatureField.InPlay] = 1;
+        c[CreatureField.Abilities] = 18;
+        c[CreatureField.StrengthExceptional] = 5;
+        c[CreatureField.Abilities + 1] = 9;
+        c[CreatureField.Gender] = 1;
+        c.SetWord(CreatureField.Age, 23);
+        c.SetWord(CreatureField.Money, 7);
+        c.SetWord(CreatureField.Money + 8, 300);
+        c[CreatureField.Levels + 2] = 3;
+        c[CreatureField.Levels + 5] = 2;
+        c.SetDWord(CreatureField.Experience, 70000);
+        c[CreatureField.Ac] = 62;
+        c[CreatureField.Thac0] = 41;
+        c[CreatureField.Hp] = 4;
+        c[CreatureField.HpMax] = 9;
+        c[CreatureField.Dice] = 2;
+        c[CreatureField.Sides] = 4;
+        c[CreatureField.DamageBonus] = 0xFF;
+        c.SetWord(CreatureField.Encumbrance, 512);
+        c[CreatureField.Movement] = 12;
+        c[CreatureField.Status] = 2;
+        return c;
+    }
+
+    [Fact]
+    public void A_curse_record_shows_the_same_page_as_the_same_member_in_pool()
+    {
+        // G8: the page reads every field through the record layout (Curse's 422-byte record had shown AC 60 / HP 0).
+        var por = CombatSheet.Build(new ClientResources(), FighterIn(CreatureLayout.Por), null, null, _ => "");
+        var curse = CombatSheet.Build(new ClientResources(), FighterIn(CreatureLayout.Cotab), null, null, _ => "");
+        Assert.Equal(por, curse);
+        Assert.Equal("-2", At(curse, 4, 17).Text);
+        Assert.Equal(("4", (byte)14), (At(curse, 4, 18).Text, At(curse, 4, 18).Colour));
+        Assert.Equal("3/2", At(curse, 7, 15).Text);
+        Assert.Equal(CharacterView.Sheet(new GameText(), FighterIn(CreatureLayout.Por)).Select(x => x.Text),
+            CharacterView.Sheet(new GameText(), FighterIn(CreatureLayout.Cotab)).Select(x => x.Text));
+    }
+
     [Fact]
     public void Movement_doubles_and_halves_with_effects_0x2A_and_0x27()
     {
