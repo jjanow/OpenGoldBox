@@ -453,8 +453,10 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is
   read (`tpov_0116:130d`) when DS:722E > 0, and each slot with an id > 0 (`tpov_0116:1025`). Otherwise the map in
   memory stays as it was. Last, DS:4FD4 = DS:4FD3 and DS:4FD3 = 0 (cotab-character-format.md "Save game").
-  Before the members: DS:4FD7 = $4BFF shr 1, DS:4FD8 = $4BFF and 1, DS:4FC2 = $4BFC, $7F3E = 0. Each member file is
-  read by LoadChar (`tpov_00a1:22a0`) and appended by `:360a` (icon slot 0x143 = lowest unused of 0–7, so 0..n−1;
+  Before the members: DS:4FD7 = $4BFF shr 1 (pictures on), DS:4FD8 = $4BFF and 1 (animation on), DS:4FC2 = $4BFC
+  (game speed: `EclMemory.GameSpeed`), $7F3E = 0. Each member file is
+  read by LoadChar (`tpov_00a1:22a0`: pointers zeroed, `.SWG` / `.FX`, then `tpov_00ed:0c20` and `tpov_00fe:03c6`;
+  cotab-character-format.md "Save game"; engine `EclVm.CotabLoadRecalc`) and appended by `:360a` (icon slot 0x143 = lowest unused of 0–7, so 0..n−1;
   $7F3E + 1; `tpov_00fe:03c6` when 0xF7 ≥ 0x80). Then `:0c90` per member erases `<DS:5C0A><roster stem>` `.GUY`,
   `.SWG` and `.FX` when present (Assign, Close, Erase through `0000:5d64`; the stem as `root:61ea`), and per member
   the combat icon is built: `:0a90(1)` when 0xF7 < 0x80 (CPIC body/head icons by 0x141 / 0x142 into slot 0x143,
@@ -594,6 +596,3 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
   with bit 7 clear there; the replay uses 0).
 - The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends).
-- The save loader's per-member LoadChar (`tpov_00a1:22a0`, with its recalculations) and an NPC's `tpov_00fe:03c6`
-  in `:360a` (not run by `CotabSaveGame.ApplyTo`: the records keep their file bytes); the readers of DS:4FC2 / 4FD7 /
-  4FD8 (restored by the loader from $4BFC / $4BFF, given in `CotabLoadResult`, no VM cells).

@@ -51,3 +51,13 @@ public sealed class CotabFactAttribute : FactAttribute
             Skip = CotabData.SkipReason;
     }
 }
+
+/// <summary>A theory that needs the Curse files and fixtures (<see cref="CotabData"/>); skipped without them.</summary>
+public sealed class CotabTheoryAttribute : TheoryAttribute
+{
+    public CotabTheoryAttribute()
+    {
+        if (!CotabData.Present)
+            Skip = CotabData.SkipReason;
+    }
+}

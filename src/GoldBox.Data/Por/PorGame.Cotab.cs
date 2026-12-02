@@ -44,7 +44,8 @@ public sealed partial class PorGame
     /// <see cref="CotabEngineSave.ToOriginalFiles"/>).
     /// <list type="number">
     /// <item>The memory, the party and the script (<see cref="CotabSaveGame.ApplyTo(EclVm, Func{string, byte[]?})"/>;
-    /// `[?]` each member's LoadChar <c>tpov_00a1:22a0</c> is not run: the records keep their file bytes).</item>
+    /// each member through LoadChar <c>tpov_00a1:22a0</c>, whose recalculations need Curse's program:
+    /// <see cref="EclVm.CotabLoadRecalc"/>, attached with the other hooks through <see cref="PorPlayer.ConfigureVm"/>).</item>
     /// <item>What the loader reads after it (<see cref="CotabSaveGame.Load"/>): the map $4BC5 from the current disk, then
     /// each wall-set slot, or BIGPIC 121 (`[?]` not drawn: the Client's screens are PoR's until G8).</item>
     /// <item><paramref name="started"/>, then the area loop's entry (<see cref="EclVm.RunLoadedGame"/>: DS:4FDB = 1,

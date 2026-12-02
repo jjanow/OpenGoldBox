@@ -354,6 +354,52 @@ public class CotabAreaLoopTests
         Assert.Equal(((byte)(sg.Cell(0x4BFF) >> 1), (byte)(sg.Cell(0x4BFF) & 1), (byte)sg.Cell(0x4BFC)), (load.Ds4FD7, load.Ds4FD8, load.Ds4FC2));
     }
 
+    /// <summary>
+    /// LoadChar on the VM's loader (<c>tpov_00a1:22a0</c> per member, <see cref="EclVm.CotabLoadRecalc"/>): the shipped
+    /// save A with the members of a private fixture (items, specials, class changes) loads to the records and items
+    /// the program wrote after the same Load in DOSBox-X (Save Current Game D), stale far pointers aside; the game
+    /// speed $4BFC goes to DS:4FC2.
+    /// </summary>
+    [CotabTheory]
+    [InlineData("items2")]
+    [InlineData("swg")]
+    public void A_load_recalculates_each_member_as_the_program(string fixture)
+    {
+        string dir = Path.Combine(CotabData.Fixtures!, fixture);
+        string save = ShippedSave();
+        var sg = new CotabSaveGame(File.ReadAllBytes(save));
+        var memory = new EclMemory(profile: C);
+        var vm = new EclVm(memory, new ScriptedEclHost());
+        GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(CotabData.Dir!), faithful: true);
+        sg.ApplyTo(vm, name =>
+            File.Exists(Path.Combine(dir, name + ".in")) ? File.ReadAllBytes(Path.Combine(dir, name + ".in"))
+            : name.EndsWith(".SWG", StringComparison.OrdinalIgnoreCase) ? null : ReadBeside(save, name));
+        Assert.DoesNotContain(vm.Diagnostics, d => d.Contains("LoadChar", StringComparison.Ordinal));
+        Assert.Equal((byte)sg.Cell(0x4BFC), memory.GameSpeed);
+
+        // stale far pointers: effects 0xF2, items 0x14D, readied 0x151-0x184, next 0x189, combat 0x18D
+        static bool Stale(int o) => o is >= 0xF2 and < 0xF6 || o is >= 0x14D and < 0x185 || o is >= 0x189 and < 0x191;
+        var members = memory.Party!.Members;
+        Assert.Equal(6, members.Count);
+        for (int k = 0; k < members.Count; k++)
+        {
+            var want = File.ReadAllBytes(Path.Combine(dir, $"CHRDATD{k + 1}.SAV"));
+            var got = members[k].Record;
+            Assert.Equal(want.Length, got.Length);
+            var diff = Enumerable.Range(0, want.Length).Where(o => !Stale(o) && want[o] != got[o]).Select(o => $"0x{o:X3}").ToList();
+            Assert.True(diff.Count == 0, $"member {k + 1}: {string.Join(' ', diff)}");
+            string swg = Path.Combine(dir, $"CHRDATD{k + 1}.SWG");
+            var items = File.Exists(swg) ? File.ReadAllBytes(swg).Chunk(63).ToList() : [];
+            Assert.Equal(items.Count, members[k].Items.Count);
+            for (int n = 0; n < items.Count; n++)
+            {
+                var (a, b) = (items[n].ToArray(), members[k].Items[n].ToArray());
+                a.AsSpan(0x2A, 4).Clear();
+                Assert.Equal(a, b);
+            }
+        }
+    }
+
     [CotabFact]
     public void The_engine_save_route_loads_the_same_vm_state()
     {

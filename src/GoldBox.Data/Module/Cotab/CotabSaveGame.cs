@@ -131,8 +131,8 @@ public sealed class CotabSaveGame
     /// Fills the VM memory as the loader <c>tpov_00a1:37b5</c> leaves it: the three word areas and the script area as
     /// saved, the position DS:7229–722D, DS:4FD4 = the saved DS:4FD3 and DS:4FD3 = 0 (the last two stores), and the
     /// disk DS:5C08 = $7F12's low byte (view case 0x312; the writer copied the disk byte there, so it equals
-    /// <see cref="Disk"/> in every save the program writes). DS:4FD7 / 4FD8 / 4FC2 are in
-    /// <see cref="CotabLoadResult"/>; $7F3E (the member count) is set by <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/>.
+    /// <see cref="Disk"/> in every save the program writes), and the game speed DS:4FC2 = $4BFC's low byte
+    /// (<see cref="EclMemory.GameSpeed"/>, PoR's DS:49E2). DS:4FD7 / 4FD8 are in <see cref="CotabLoadResult"/>; $7F3E (the member count) is set by <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/>.
     /// </summary>
     public void ApplyTo(EclMemory memory)
     {
@@ -150,6 +150,7 @@ public sealed class CotabSaveGame
         memory.Position.WallAhead = p[3];
         memory.Position.EventByte = p[4];
         memory.Disk = (byte)DiskCell;
+        memory.GameSpeed = (byte)Cell(0x4BFC); // DS:4FC2, the game speed (Alter > Speed; the delays' factor)
         memory.PreviousGameMode = Mode;
         memory.GameMode = 0;
     }
@@ -159,8 +160,9 @@ public sealed class CotabSaveGame
     /// the disk. The party comes from the member files the save names: <paramref name="readFile"/> (file name → bytes,
     /// null when absent) gives <c>&lt;stem&gt;.SAV</c> (422 bytes), <c>.SWG</c> (items) and <c>.FX</c> (effects); a
     /// member whose <c>.SAV</c> is missing is skipped, as the loader does (it tests the file first). Each member then
-    /// goes through <c>tpov_00a1:360a</c> (icon slot 0x143, $7F3E + 1); `[?]` its LoadChar (<c>tpov_00a1:22a0</c>, with
-    /// the recalculations) and an NPC's <c>tpov_00fe:03c6</c> there are not run. After all members: the roster files
+    /// goes through LoadChar (<c>tpov_00a1:22a0</c>: the list pointers zeroed, then the recalculations
+    /// <see cref="EclVm.CotabLoadRecalc"/>, which also runs an NPC's second <c>tpov_00fe:03c6</c>) and
+    /// <c>tpov_00a1:360a</c> (icon slot 0x143, $7F3E + 1). After all members: the roster files
     /// <c>tpov_00a1:0c90</c> erases (<see cref="CotabLoadResult.ErasedFiles"/>, a host file operation) and the combat
     /// icons (<c>_0a90(1)</c> for 0xF7 &lt; 0x80, else <c>tpov_012a_01d0</c>: display). Run <see cref="EclVm.RunLoadedGame"/> next (DS:4FDB = 1).
     /// </summary>
@@ -169,6 +171,7 @@ public sealed class CotabSaveGame
         var m = vm.Memory;
         ApplyTo(m);
         var party = new EclParty();
+        bool missingRecalc = false;
         foreach (var stem in PartyFileStems)
         {
             if (readFile(stem + ".SAV") is not { } sav)
@@ -178,14 +181,28 @@ public sealed class CotabSaveGame
                 c.Items.AddRange(items.Chunk(EclCharacter.ItemRecordSize).Where(r => r.Length == EclCharacter.ItemRecordSize));
             if (readFile(stem + ".FX") is { } fx)
                 c.Effects.AddRange(fx.Chunk(EclCharacter.EffectRecordSize).Where(r => r.Length == EclCharacter.EffectRecordSize));
+            // LoadChar (tpov_00a1:22a0, Curse mode DS:759E = 0): the record's list pointers zeroed (0x14D items, 0xF2
+            // effects, 0x18D combat record, 0x189 next), each item's next pointer +0x2A and each effect's +5 zeroed as
+            // they are chained; then tpov_00ed:0c20 and tpov_00fe:03c6 (with tpov_00a1:360a's second 03c6 for an NPC,
+            // all in CotabLoadRecalc)
+            foreach (int o in (int[])[0x14D, 0x14F, 0xF2, 0xF4, 0x18D, 0x18F, 0x189, 0x18B])
+                c.Record.AsSpan(o, 2).Clear();
+            foreach (var it in c.Items)
+                it.AsSpan(0x2A, 4).Clear();
+            foreach (var e in c.Effects)
+                e.AsSpan(5, 4).Clear();
             // tpov_00a1:360a: appended, current, icon slot 0x143 = lowest of 0..7 unused (the members before it hold
             // 0..n-1), $7F3E + 1 (cleared to 0 before the members)
             if (party.Members.Count < 8)
                 c[CreatureField.IconOrder] = (byte)party.Members.Count;
             party.Members.Add(c);
-            if (c[CreatureField.Npc] > 0x7F)
-                vm.Diagnostics.Add("[?] load: LoadChar (tpov_00a1:22a0) and the NPC's tpov_00fe:03c6 (tpov_00a1:360a) are not run; the record keeps its file bytes");
+            if (vm.CotabLoadRecalc is { } recalc)
+                recalc(c);
+            else
+                missingRecalc = true;
         }
+        if (missingRecalc)
+            vm.Diagnostics.Add("load: LoadChar's recalculations (tpov_00ed:0c20, tpov_00fe:03c6) not wired (Curse's program needed); the records keep their file bytes");
         vm.Memory.Write(vm.Profile.Cells.PartySize, (ushort)party.Members.Count);
         party.CurrentIndex = 0;
         m.Party = party;
@@ -253,8 +270,13 @@ public sealed record CotabLoadResult(bool ReadsMap, IReadOnlyList<(short Id, sho
     /// (<c>tpov_00a1:0c90</c>: stem + <c>.GUY</c>, <c>.SWG</c>, <c>.FX</c>, in party order); the host deletes them.</summary>
     public IReadOnlyList<string> ErasedFiles { get; init; } = [];
 
-    /// <summary>DS:4FD7 = $4BFF shr 1, DS:4FD8 = $4BFF and 1, DS:4FC2 = $4BFC's low byte, as the loader restores them
-    /// (the picture flags the writer packs into $4BFF; `[?]` their readers were not traced, the VM has no cells for them).</summary>
+    /// <summary>DS:4FD7 = $4BFF shr 1, DS:4FD8 = $4BFF and 1, DS:4FC2 = $4BFC's low byte, as the loader restores them.
+    /// DS:4FD7 = pictures on (camp Alter's pictures entry, key P, tpov_009d:1d38), DS:4FD8 = animation on
+    /// (its animation entry, key A, offered only with pictures on): with 0 the picture loader <c>tpov_0110:0103</c> keeps
+    /// only a picture's first frame. No other reader. DS:4FC2 is the game speed, also put in
+    /// <see cref="EclMemory.GameSpeed"/> (its readers: the delay root:57f9 = speed × 100 ms, the text drawing root:50ae
+    /// speed × 3 ms a character while DS:4FE2 is set, the hit flash tpov_00ed:218a, the Speed menus tpov_009d:1b7b and
+    /// tpov_0057:11fa).</summary>
     public byte Ds4FD7 { get; init; }
     public byte Ds4FD8 { get; init; }
     public byte Ds4FC2 { get; init; }

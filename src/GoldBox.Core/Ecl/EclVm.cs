@@ -1511,6 +1511,15 @@ public sealed partial class EclVm
     public Action<EclCharacter>? CotabStatRecalc { get; set; }
 
     /// <summary>
+    /// Curse: what a game load runs on each member after reading its files (the save loader <c>tpov_00a1:37b5</c>):
+    /// LoadChar's <c>tpov_00ed:0c20</c> then <c>tpov_00fe:03c6</c> (<c>tpov_00a1:22a0</c>, docs/re/cotab-por-import.md
+    /// "Recalculation with items"), then, for a record whose 0xF7 is ≥ 0x80, the second <c>tpov_00fe:03c6</c> of
+    /// <c>tpov_00a1:360a</c> (GoldBox.Characters <c>CotabPorImport.RecalcLoad</c>). Null: the record keeps its file bytes,
+    /// with a diagnostic.
+    /// </summary>
+    public Action<EclCharacter>? CotabLoadRecalc { get; set; }
+
+    /// <summary>
     /// Curse ADDNPC (tpov_003c:2dca, OVR 0x36D3). tpov_00a1:357d(v1): with the party size cell $7F3E (a word) &lt; 8 the
     /// host loads monster v1's record (<see cref="IEclHost.CreateNpc"/>: tpov_00a1:329c, MON&lt;disk&gt;CHA with its ITM
     /// items and SPC effects; no random draws, no portrait rolls), record 0x126 = v1, then tpov_00a1:360a: appended to

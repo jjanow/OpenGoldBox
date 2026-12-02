@@ -466,6 +466,18 @@ public static class CotabPorImport
     {
         var r = c.Record.ToArray();
         var items = c.Items.Select(i => i.ToArray()).ToList();
+        RecalcLoad(r, items, ds, fixes);
+        return new NativeCharacter(r, items, c.Effects);
+    }
+
+    /// <summary>
+    /// <see cref="RecalcLoad(NativeCharacter, CotabProgram, LoadFixes)"/> in place on a record and its items (the
+    /// game host's save loader). <paramref name="npcPass"/>: also the second <c>tpov_00fe:03c6</c> that
+    /// <c>tpov_00a1:360a</c> runs on a joining record whose 0xF7 is ≥ 0x80, with the equipment the last
+    /// <c>tpov_00ed:0c20</c> built (the pointers 0x151–0x184 it set).
+    /// </summary>
+    public static void RecalcLoad(byte[] r, IReadOnlyList<byte[]> items, CotabProgram ds, LoadFixes fixes, bool npcPass = false)
+    {
         var readied = items.Select(i => i[0x34]).ToArray();
         var eq = RecalcStats(r, items, ds);
         RecalcClassStats(r, ds, fixes.ThiefResidue, items, eq, fixes.SkillBonus);
@@ -475,7 +487,8 @@ public static class CotabPorImport
             eq = RecalcStats(r, items, ds);
             RecalcClassStats(r, ds, fixes.ThiefResidue, items, eq, fixes.SkillBonus);
         }
-        return new NativeCharacter(r, items, c.Effects);
+        if (npcPass && r[0xF7] > 0x7F)
+            RecalcClassStats(r, ds, fixes.ThiefResidue, items, eq, fixes.SkillBonus);
     }
 
     private static void AddGains(byte[] r, CotabProgram ds, int dst, int cls, int from, int to, int k0, int k1)

@@ -245,13 +245,25 @@ leftovers, so an exact copy keeps them raw. Each member is then written by `tpov
 in one block write; its item and effect files as section "Files"; the DOSBox-X saves hold `.SAV`, `.SWG`, `.FX`).
 
 **Before writing**, the writer copies three program variables into cells: $4BFC := DS:4FC2 (game speed),
-$4BFF := DS:4FD7 × 2 + DS:4FD8 (picture flags), $7F12 := DS:5C08 (disk). So byte 0 and $7F12 are equal in every
+$4BFF := DS:4FD7 × 2 + DS:4FD8 (picture flags), $7F12 := DS:5C08 (disk). DS:4FD7 is **pictures on** and DS:4FD8
+**animation on**: camp Alter's P / A entries (`tpov_009d:1d38`: the pictures entry, then the animation entry only with
+pictures on, each naming its current state; each key flips its byte). With DS:4FD8 = 0 the picture loader `tpov_0110:0103` keeps only
+a picture's first frame; nothing else reads either byte. DS:4FC2 is PoR's game speed (DS:49E2): the Speed menus
+(`tpov_009d:1b7b`, combat `tpov_0057:11fa`, 0–9), the delay `root:57f9` (speed × 100 ms), the text drawing `root:50ae`
+(speed × 3 ms a character while DS:4FE2 is set) and the hit flash `tpov_00ed:218a` read it. So byte 0 and $7F12 are equal in every
 file the program writes.
 
 **After reading**, the loader:
 1. sets DS:4FDB = 1 (the script init then keeps $4C00–$4C1F and $7F79–$7F82; cotab-ecl.md "Loading a save");
 2. reads back DS:4FD7 = $4BFF >> 1, DS:4FD8 = $4BFF & 1, DS:4FC2 = $4BFC, and sets $7F3E = 0;
-3. loads each member whose `.SAV` exists (`tpov_00a1:22a0`, then `:360a` adds it); a missing file is skipped;
+3. loads each member whose `.SAV` exists (`tpov_00a1:22a0`, then `:360a` adds it); a missing file is skipped.
+   LoadChar in Curse mode (DS:759E = 0): the 0x1A6-byte record; the pointer words 0x14D/0x14F, 0xF2/0xF4, 0x18D/0x18F,
+   0x189/0x18B zeroed; `stem.SWG` items (63 bytes each, next pointer +0x2A zeroed) and `stem.FX` effects (9 bytes,
+   +5 zeroed), all records; then `tpov_00ed:0c20` and `tpov_00fe:03c6` (`cotab-por-import.md` "Recalculation with
+   items"). `:360a` runs `03c6` once more when 0xF7 ≥ 0x80 (an NPC). Engine: `CotabSaveGame.ApplyTo` with
+   `EclVm.CotabLoadRecalc` (`CotabVmHooks`); the private fixtures `items2/` and `swg/` loaded this way give the records
+   and items the program saved after the same Load (`CotabAreaLoopTests`), stale pointers aside. The NPC pass is read,
+   not matched (no fixture has an NPC member);
 4. sets DS:5C08 = $7F12 (the disk it continues on comes from the cell, not byte 0);
 5. when $4BE6 = 0, loads BIGPIC 121 only; else, when DS:4FD3 ≠ 0, reloads map $4BC5 if slot 1's id > 0, and each
    wall-set slot whose id > 0 (`tpov_0116:1025`);
