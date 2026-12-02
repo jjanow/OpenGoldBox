@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module.Cotab;
 
@@ -59,6 +60,20 @@ public sealed partial class PorGame
     public static PorGame FromCotabSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
         Action<PorGame>? started = null)
     {
+        var g = LoadCotabSave(content, art, savePath, player, seed);
+        started?.Invoke(g);
+        g.RunCotabBegin();
+        return g;
+    }
+
+    /// <summary>
+    /// The start menu's Load (<c>tpov_00a1:37b5</c> from <c>tpov_00a7:01cc</c>): <see cref="FromCotabSave"/> up to the
+    /// area loop: the memory, the party (LoadChar per member), the map and wall sets the loader reads. Nothing runs: the
+    /// menu stays up with the loaded party and its Begin (<see cref="RunCotabBegin"/>) enters the area loop with DS:4FDB
+    /// set. The roster files the loader erases are in <see cref="CotabLoad"/> (the caller's, under ROSTER DELETES).
+    /// </summary>
+    public static PorGame LoadCotabSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed)
+    {
         var (savgam, read, problem) = ReadCotabSave(content, savePath);
         var sg = new CotabSaveGame(savgam);
         var g = new PorGame(content, art, player, seed);
@@ -66,24 +81,133 @@ public sealed partial class PorGame
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.CotabLoad = sg.ApplyTo(g.Vm, read);
+        g.CotabPictures = load.Ds4FD7;
+        g.CotabAnimation = load.Ds4FD8;
+        g.CotabLoaded = true;
         if (g.Memory.Party?.Members.Count is var n && n < sg.PartyFileStems.Count)
             g.Vm.Diagnostics.Add($"load: {sg.PartyFileStems.Count - n} of the save's {sg.PartyFileStems.Count} members not found " +
                                  "(their .SAV files are not beside the save or in the content's save folder)");
+        // DS:722E + 4(k-1) from the file (offset 12808), then the reloads (tpov_0116_1025 rewrites the slots it fills)
+        art.WallCache.StoresTenAsZero = false;
+        art.WallCache.Restore([.. sg.WallSets]);
         if (load.ReadsMap)
             g.Loop.LoadMap(sg.MapId); // tpov_0116_130d: GEO<disk> block $4BC5
         foreach (var (id, slot) in load.WallSetLoads)
             g.AreaHost.LoadWallSet(slot, id); // tpov_0116_1025(slot, id), slot order
         if (load.BigPicture121)
             g.Vm.Diagnostics.Add("[?] load: BIGPIC 121 ($4BE6 = 0) is not drawn (Curse's screens: G8)");
+        return g;
+    }
+
+    /// <summary>DS:4FD7 (pictures on) and DS:4FD8 (animation on): the start-up sets both to 1 (<c>tpov_0060:0054</c>),
+    /// a Load takes them from $4BFF, camp Alter changes them, the save writes them into $4BFF; the new-game reset
+    /// <c>tpov_0060:06e5</c> keeps them.</summary>
+    public byte CotabPictures { get; set; } = 1;
+    public byte CotabAnimation { get; set; } = 1;
+
+    /// <summary>A Curse game loaded by <see cref="LoadCotabSave"/> (the loader's DS:4FDB = 1): Begin enters the area loop
+    /// as a load (<see cref="EclVm.RunLoadedGame"/>), not as a new game.</summary>
+    public bool CotabLoaded { get; private set; }
+
+    /// <summary>
+    /// The new game's start state on Curse (<c>tpov_0060:0054</c> at start-up, <c>tpov_0060:06e5</c> after each area
+    /// loop; then START's main loop sets the disk DS:5C08 = 2, or 1 and the game speed 9 for the demo): fresh VM memory
+    /// with $4BE6 = 1 (and $4BF2 = 0, so the area loop starts script 1), the party square DS:7229 = 7, 13 facing
+    /// <paramref name="start"/>'s (0 at start-up, 2 east after a reset: the two routines differ there), the game speed
+    /// DS:4FC2 = 4, DS:4FD3 = 4, DS:4FD4 = 0, the wall-set slots (0, 1), (−1, −1), (−1, −1), and the menu's party with
+    /// $7F3E. Nothing runs: <see cref="RunCotabBegin"/>.
+    /// </summary>
+    public static PorGame CotabNewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed,
+        CotabStartState start)
+    {
+        var g = new PorGame(content, art, player, seed);
+        player.Qol?.Reset(); // no save: the QoL sections start empty
+        var m = g.Memory;
+        m.Write(0x4BE6, 1); // DGROUP_4fb2 + 0x1cc
+        m.Write(CotabStartMenu.ScriptCell, 0); // + 0x1e4
+        m.Position.X = 7;
+        m.Position.Y = 13;
+        m.Position.Facing = start.Facing;
+        m.GameSpeed = start.Demo ? (byte)9 : (byte)4;
+        m.Disk = start.Demo ? (byte)1 : (byte)2;
+        m.GameMode = 4;
+        m.PreviousGameMode = 0;
+        art.WallCache.StoresTenAsZero = false;
+        art.WallCache.Reset();
+        g.CotabPictures = start.Pictures;
+        g.CotabAnimation = start.Animation;
+        g.Vm.NewGameAlternate = start.Demo;
+        g.SetCotabParty(party);
+        return g;
+    }
+
+    /// <summary>
+    /// <c>--area</c> on Curse (a test start, as PoR's <see cref="Enter"/>): the new game's state
+    /// (<see cref="CotabNewGame"/>, no party), the square, $4BF2 = <paramref name="script"/> and its disk, then the area
+    /// loop's entry as for a script switch (the block loaded by id, its init and vector 4).
+    /// </summary>
+    public static PorGame EnterCotab(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player,
+        uint seed, Action<PorGame>? started = null)
+    {
+        int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
+        var g = CotabNewGame(content, art, new EclParty(), player, seed, CotabStartState.StartUp);
+        g.Memory.Disk = (byte)disk;
+        g.Memory.Position.X = (byte)x;
+        g.Memory.Position.Y = (byte)y;
+        g.Memory.Position.Facing = (byte)facing;
+        g.Memory.Write(CotabStartMenu.ScriptCell, (ushort)script);
         started?.Invoke(g);
-        g.EntryRun = g.Vm.RunLoadedGame();
-        if (g.Loop.Map is { } m)
+        g.RunCotabBegin();
+        return g;
+    }
+
+    /// <summary>The menu's party into the game: the list, the first member current, $7F3E = the count.</summary>
+    public void SetCotabParty(EclParty party)
+    {
+        Memory.Party = party;
+        Memory.Write(Vm.Profile.Cells.PartySize, (ushort)party.Members.Count);
+    }
+
+    /// <summary>
+    /// Begin (OVR 0x2056A): DS:4FD3 back to its value at the menu's entry (<paramref name="modeAtEntry"/>, the menu sets
+    /// it to 0 while it runs), $7EA8 = 0; then START's main loop runs the area loop <c>tpov_003c:3758</c>: after a Load
+    /// as a load (DS:4FDB = 1, <see cref="EclVm.RunLoadedGame"/>), else as a new game (<see cref="EclVm.RunAreaEntry"/>:
+    /// $4BF2 = 0 starts script 1).
+    /// </summary>
+    public void RunCotabBegin(byte? modeAtEntry = null)
+    {
+        if (modeAtEntry is { } mode)
+            Memory.GameMode = mode;
+        Memory.Write(CotabStartMenu.HallCell, 0);
+        EntryRun = CotabLoaded ? Vm.RunLoadedGame() : Vm.RunAreaEntry();
+        if (Loop.Map is { } m)
         {
-            m.Bounded = content.NoWrapOffMap(g.Vm.CurrentScript);
-            var p = g.Memory.Position;
+            m.Bounded = Content.NoWrapOffMap(Vm.CurrentScript);
+            var p = Memory.Position;
             p.WallAhead = (byte)m.Wall(p.X, p.Y, p.Facing);
         }
-        return g;
+    }
+
+    /// <summary>
+    /// Curse's save writer (<c>tpov_00a1:3f5e</c>, <see cref="CotabSaveGame.Build"/>) on this game: slot
+    /// <paramref name="letter"/>, the pictures / animation flags and the wall-set slots as they are. The cells it stores
+    /// ($4BFC, $4BFF, $7F12) stay written, as in the program.
+    /// </summary>
+    /// <param name="gameMode">DS:4FD3 while the caller's screen is up, when the engine does not keep it in
+    /// <see cref="EclMemory.GameMode"/>: the camp menu <c>tpov_009d:242b</c> sets 2 and restores it when it leaves.</param>
+    public CotabSaveFiles SaveCotab(char letter, byte? gameMode = null)
+    {
+        byte mode = Memory.GameMode;
+        if (gameMode is { } g)
+            Memory.GameMode = g;
+        try
+        {
+            return CotabSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, CotabPictures, CotabAnimation, Art.WallCache.Slots);
+        }
+        finally
+        {
+            Memory.GameMode = mode;
+        }
     }
 
     /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>
@@ -117,6 +241,16 @@ public sealed partial class PorGame
     }
 }
 
+/// <summary>How a Curse new game starts (<see cref="PorGame.CotabNewGame"/>).</summary>
+/// <param name="Facing">DS:722B: 0 at start-up (<c>tpov_0060:0054</c>), 2 after the reset <c>tpov_0060:06e5</c>.</param>
+/// <param name="Pictures">DS:4FD7 (1 at start-up; kept by the reset).</param>
+/// <param name="Animation">DS:4FD8 (1 at start-up; kept by the reset).</param>
+/// <param name="Demo">DS:4FD5: the demo (disk 1, speed 9, script 82).</param>
+public sealed record CotabStartState(byte Facing = 0, byte Pictures = 1, byte Animation = 1, bool Demo = false)
+{
+    public static CotabStartState StartUp { get; } = new();
+}
+
 /// <summary>
 /// The roster erase of Curse's Load (<c>tpov_00a1:0c90</c>, <see cref="CotabLoadResult.ErasedFiles"/>): an option, off
 /// by default (decided s61, ROSTER DELETES), and then only in the engine's roster folder, never the game's or a
@@ -124,6 +258,52 @@ public sealed partial class PorGame
 /// </summary>
 public static class CotabRosterFiles
 {
+    /// <summary>
+    /// Add's list for the source Curse (<c>tpov_00a1:0465</c> with DS:759E = 0: the save folder's <c>*.guy</c> through
+    /// <c>tpov_00a1:008b</c>): each roster file's stem and the character's name, by file name.
+    /// </summary>
+    public static List<(string Stem, string Name)> List(string rosterFolder)
+    {
+        if (!Directory.Exists(rosterFolder))
+            return [];
+        return [.. Directory.EnumerateFiles(rosterFolder)
+            .Where(f => Path.GetExtension(f).Equals(".GUY", StringComparison.OrdinalIgnoreCase))
+            .Select(f => (Path.GetFileNameWithoutExtension(f).ToUpperInvariant(), File.ReadAllBytes(f)))
+            .Where(x => x.Item2.Length == CotabSaveGame.RecordFileSize)
+            .Select(x => (x.Item1, new EclCharacter(x.Item2, CotabSaveGame.RecordFileSize).Name))
+            .OrderBy(x => x.Item1, StringComparer.Ordinal)];
+    }
+
+    /// <summary>A roster character's files (<c>STEM.GUY</c>, <c>.SWG</c>, <c>.FX</c>; any case), or null without the record.</summary>
+    public static (byte[] Record, byte[]? Items, byte[]? Effects)? Read(string rosterFolder, string stem)
+    {
+        byte[]? F(string ext) => Directory.Exists(rosterFolder)
+            ? Directory.EnumerateFiles(rosterFolder).FirstOrDefault(f => Path.GetFileName(f).Equals(stem + ext, StringComparison.OrdinalIgnoreCase))
+                is { } p ? File.ReadAllBytes(p) : null
+            : null;
+        return F(".GUY") is { } r ? (r, F(".SWG"), F(".FX")) : null;
+    }
+
+    /// <summary>True when the roster holds <paramref name="stem"/><c>.GUY</c> (the writer's overwrite question).</summary>
+    public static bool Exists(string rosterFolder, string stem) => Read(rosterFolder, stem) is not null;
+
+    /// <summary>
+    /// The roster writer <c>tpov_00a1:0dfc</c> without a stem: <c>STEM.GUY</c> written, then <c>.SWG</c> and <c>.FX</c>
+    /// erased and written again when the lists are not empty (<see cref="CotabSaveGame.RosterFiles"/>, renamed to
+    /// <paramref name="stem"/> when the player gave a new file name).
+    /// </summary>
+    public static void Write(string rosterFolder, EclCharacter c, string? stem = null)
+    {
+        Directory.CreateDirectory(rosterFolder);
+        string s = stem ?? CotabSaveGame.RosterStem(c.Name);
+        var present = Directory.EnumerateFiles(rosterFolder).ToList();
+        foreach (var ext in (string[])[".GUY", ".SWG", ".FX"])
+            foreach (var f in present.Where(f => Path.GetFileName(f).Equals(s + ext, StringComparison.OrdinalIgnoreCase)))
+                File.Delete(f);
+        foreach (var (name, bytes) in CotabSaveGame.RosterFiles(c))
+            File.WriteAllBytes(Path.Combine(rosterFolder, s + Path.GetExtension(name)), bytes);
+    }
+
     /// <summary>Erases each named file (<c>stem.GUY / .SWG / .FX</c>) found directly in <paramref name="rosterFolder"/>
     /// (any case), each only when present, as the program does. Returns the files removed.</summary>
     public static int Erase(string rosterFolder, IEnumerable<string> names)

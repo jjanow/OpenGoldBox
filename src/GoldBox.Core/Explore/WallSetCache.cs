@@ -38,14 +38,44 @@ public sealed class WallSetCache
     /// <summary>The slot word of slot 1..3 (DS:6AB0 + 4·slot).</summary>
     public ushort Slot(int slot) => _slot[slot - 1];
 
-    /// <summary>0x2F6FF after a record of <paramref name="blocks"/> blocks of set <paramref name="set"/> went into <paramref name="slot"/>.</summary>
+    /// <summary>
+    /// PoR's loader stores set 10 as 0 in the set word (0x2F6FF). Curse's <c>tpov_0116:1025(slot, id)</c> stores the id
+    /// byte as it is (DS:722E + 4(slot − 1)): false for Curse.
+    /// </summary>
+    public bool StoresTenAsZero { get; set; } = true;
+
+    /// <summary>0x2F6FF after a record of <paramref name="blocks"/> blocks of set <paramref name="set"/> went into
+    /// <paramref name="slot"/> (Curse's <c>tpov_0116:1025</c> alike: the record's slots 0xFFFF, then the first
+    /// (set, slot)).</summary>
     public void Loaded(int slot, int set, int blocks)
     {
         for (int f = 0; f < blocks; f++)
             _set[slot - 1 + f] = _slot[slot - 1 + f] = 0xFFFF;
-        _set[slot - 1] = (ushort)(set == 10 ? 0 : set & 0xFF);
+        _set[slot - 1] = (ushort)(StoresTenAsZero && set == 10 ? 0 : set & 0xFF);
         _slot[slot - 1] = (ushort)slot;
     }
+
+    /// <summary>The start-up's words again (slot 1 = (0, 1), slots 2 and 3 = 0xFFFF; Curse's <c>tpov_0060:06e5</c> too).</summary>
+    public void Reset()
+    {
+        _set[0] = 0;
+        _slot[0] = 1;
+        _set[1] = _set[2] = _slot[1] = _slot[2] = 0xFFFF;
+    }
+
+    /// <summary>Curse's loader: the three slots' words from the save (offset 12808), before the reloads.</summary>
+    public void Restore(IReadOnlyList<(short Id, short Slot)> slots)
+    {
+        for (int i = 0; i < WallBuffer.Slots && i < slots.Count; i++)
+        {
+            _set[i] = (ushort)slots[i].Id;
+            _slot[i] = (ushort)slots[i].Slot;
+        }
+    }
+
+    /// <summary>The three slots' words as Curse's save writes them (signed).</summary>
+    public IReadOnlyList<(short Id, short Slot)> Slots =>
+        [.. Enumerable.Range(0, WallBuffer.Slots).Select(i => ((short)_set[i], (short)_slot[i]))];
 
     /// <summary>LOADPIECES with 255 for <paramref name="slot"/> (handler 0x19BA): both words 0xFFFF, the loader not called.</summary>
     public void Emptied(int slot) => _set[slot - 1] = _slot[slot - 1] = 0xFFFF;

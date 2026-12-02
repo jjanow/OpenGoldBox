@@ -382,6 +382,8 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
 
   The total is **13,149 bytes**, the size of the shipped `SAVGAMA.DAT` (party count 6 at 12820). This is SotSB's
   layout with the script inserted after the word areas.
+  The writer's steps (slot, disk space, the member files `tpov_00a1:0dfc`, the roster erase `tpov_00a1:0c90`,
+  DS:5D0B = 1) and its engine port `CotabSaveGame.Build`, matched with DOS Curse's saves: `cotab-start-menu.md` §5.
 - **Loading a save**: DS:4FDB (set by Load) keeps the init from clearing $4C00–$4C1F and $7F79–$7F82. The init does
   not clear it (PoR's does): the area loop clears it after the first vector 4 and the script switch that may follow.
   So a NEWECL in the loaded game's vector 4, and every init in that switch, keep the cells (`EclVm.RunLoadedGame`).
@@ -484,8 +486,7 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     position 7, 13, facing 2, the party list DS:6524 and the current record emptied, $7F3E = 0, DS:4FE0 = 0,
     DS:4FD3 = 4, DS:4FC2 = 4, …), then back round the main loop: `tpov_00a7:0000` and the start menu
     `tpov_00a7:01cc` (skipped in the demo), the map and view init, and the area loop again. With the demo flag the
-    title menu comes back first. The Client has no Curse start menu yet: it quits there (PoR's party menu is not
-    offered).
+    title menu comes back first. The Client goes to a new start menu with the reset's state (`cotab-start-menu.md`).
 - **Load** (save reader `tpov_00a1:37b5`, OVR 0x1F438–0x1F468; `CotabSaveGame.ApplyTo(EclVm, …)` and
   `CotabSaveGame.Load`): the wall-set words go straight into DS:722E–7239, so DS:722E is slot 1's WALLDEF id (offset
   12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is

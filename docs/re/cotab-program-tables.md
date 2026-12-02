@@ -27,7 +27,7 @@ messages and the member pick's two words sit in unit `tpov_00ed` (OVR 0x380BA–
 0x1583, 0x3226, 0x2EEA and 0x37E8. So Curse's catalogue holds only GAME.OVR offsets (`ProgramTextCatalog` picks the
 catalogue by GAME.OVR's size: PoR 206,105, Curse 272,137).
 
-Result: **405 keys** in `text/en.json`: 385 by the paired routine, 8 of them the START.EXE strings below, 8 by content, 4 hand-checked. Left out (102):
+Result: **405 keys** paired with PoR's in `text/en.json` (plus 24 of Curse's own since s94, `CotabTextCatalog.OwnKeys`: the start menu's twelve entries and hotkey line from DS:0553 / DS:052A and eleven GAME.OVR strings of its entries, `cotab-start-menu.md`): 385 by the paired routine, 8 of them the START.EXE strings below, 8 by content, 4 hand-checked. Left out (102):
 
 | Why | Keys |
 |---|---|

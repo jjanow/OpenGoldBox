@@ -19,7 +19,8 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class Autosave(ClientSettings settings)
 {
-    private (byte[] Bytes, EclParty Party)? _snapshot;
+    /// <summary>The last prompt's snapshot as a writer (slot, kind): PoR's bytes and party, or Curse's engine save.</summary>
+    private Action<char, string>? _snapshot;
     private object? _game;
     private int _script = -1;
     private bool _fightWritten;
@@ -38,7 +39,11 @@ public sealed class Autosave(ClientSettings settings)
             return;
         }
         int script = game.Vm.CurrentScript;
-        var snap = player.SaveSnapshot('1'); // the stems' letter is never used (SaveBook.Finish)
+        Action<char, string>? snap = null;
+        if (player.SaveSnapshot('1') is { } por) // the stems' letter is never used (SaveBook.Finish)
+            snap = (slot, kind) => player.WriteAutosave(por, slot, kind);
+        else if (player.CotabSnapshot('1') is { } cotab)
+            snap = (slot, kind) => player.WriteAutosave(cotab, slot, kind);
         if (snap is null)
             return;
         bool changed = ReferenceEquals(game, _game) && script != _script;        _player = player;
@@ -47,7 +52,7 @@ public sealed class Autosave(ClientSettings settings)
         _snapshot = snap;
         _fightWritten = false;
         if (changed)
-            player.WriteAutosave(snap.Value, book.NextAutosave(), AreaKind);
+            snap(book.NextAutosave(), AreaKind);
     }
 
     /// <summary>A fight starts (on the logic thread): the last prompt's snapshot is written, once per command.</summary>
@@ -56,6 +61,6 @@ public sealed class Autosave(ClientSettings settings)
         if (settings.Autosaves <= 0 || _fightWritten || _snapshot is not { } snap || _player?.Saves is not { } book)
             return;
         _fightWritten = true;
-        _player.WriteAutosave(snap, book.NextAutosave(), FightKind);
+        snap(book.NextAutosave(), FightKind);
     }
 }

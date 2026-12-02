@@ -121,8 +121,8 @@ public sealed record ModifyRequest(EclCharacter Character, int Field, IReadOnlyL
 /// (the debug flag DS:470C) or when a loaded save's $6DA8 is set (DOSBox-X s24, <c>START STING</c>: J, then Train with
 /// no gold or experience checks, the page, the question, "Congratulations" and the hit points raised).
 /// </summary>
-public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTexts texts, CreationTables tables,
-    BaseItemTable items, PorRoster roster, uint seed)
+public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTexts texts, CreationTables? tables,
+    BaseItemTable? items, PorRoster roster, uint seed)
 {
     /// <summary>The party the entries work on: the menu's own before a game, the game's in the training hall.</summary>
     public EclParty Party { get; set; } = new();
@@ -156,8 +156,11 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// <summary>The game Begin or Load started, set before its entry runs (the screen hands over to it).</summary>
     public PorGame? Started { get; private set; }
 
+    /// <summary>The hotkeys of the menu routine's line: PoR's DS:05F0, or Curse's DS:052A (with H).</summary>
+    public string Hotkeys => Cotab is null ? MenuHotkeys : CotabStartMenu.Hotkeys;
+
     /// <summary>The level stats 0x2AA87 the join runs.</summary>
-    private void LevelStatsOf(EclCharacter c) => LevelStats.Apply(c, tables.Levels);
+    private void LevelStatsOf(EclCharacter c) => LevelStats.Apply(c, tables!.Levels);
 
     /// <summary>
     /// The party menu's Save (0x19D9C → 0x1FD3E) before Begin: writes the game with the menu's party to slot A..J,
@@ -236,6 +239,11 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// <summary>Runs the menu until a game starts (Begin, Load) or Exit is confirmed.</summary>
     public void Run()
     {
+        if (Cotab is not null)
+        {
+            RunCotab();
+            return;
+        }
         DebugFlag = false;
         while (Started is null)
         {
@@ -386,7 +394,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// </summary>
     public void Create()
     {
-        var cc = new CharacterCreation(tables, Random.Next);
+        var cc = new CharacterCreation(tables!, Random.Next);
         if (Pick([.. CharacterCreation.RaceCodes.Select(texts.Race)], "PickRace") is not { } race)
             return;
         cc.PickRace(CharacterCreation.RaceCodes[race]);
@@ -404,7 +412,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
         var c = cc.Character;
         do
         {
-            cc.Roll(items);
+            cc.Roll(items!);
             Highlight.Index = 1;
         }
         while (ask(new SheetRequest(c, texts.YesNo) { Prompt = texts.KeepCharacter }) is not 0);
@@ -510,7 +518,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
             _notice = texts.CantModify(c.Name);
             return;
         }
-        var m = new CharacterModify(tables, items, c);
+        var m = new CharacterModify(tables!, items!, c);
         while (true)
         {
             var a = ask(new ModifyRequest(c, m.Field, texts.KeepExit) { Prompt = texts.ModifyPrompt });
@@ -578,7 +586,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
             IsScroll = Resources?.IsScroll ?? (_ => false),
-            ItemTypes = items,
+            ItemTypes = items ?? Resources?.ItemTypes,
             Halt = Halt,
             // S (0x21D05: 0x239D6 kind 0, action 0), the call every caller of 0x21AED makes: the memorised list on the
             // list's own screen with Exit; S is in the redraw set, so the page comes back after it.
@@ -847,7 +855,8 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
     /// from the letters only; DOSBox-X s21); Escape gives up. The slot, or null (none, Escape).</summary>
     public char? PickSlot()
     {
-        if (Saves is { PageOn: true } book && LoadGame is not null)
+        bool loads = LoadGame is not null || Cotab is not null;
+        if (Saves is { PageOn: true } book && loads)
         {
             // QoL save list page (docs/saves-qol.md), in place of the letter menu
             if (book.LoadEntries().Count == 0)
@@ -858,7 +867,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
             return SavePages.PickLoad(book, ask);
         }
         var slots = SaveSlots?.Invoke() ?? [];
-        if (slots.Count == 0 || LoadGame is null)
+        if (slots.Count == 0 || !loads)
         {
             _notice = texts.NoSaves;
             return null;
@@ -897,7 +906,7 @@ public sealed class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTex
                 return false;
             slot = keys[i];
         }
-        if (SaveGame(slot, Party, _loaded) is { } problem)
+        if (SaveGame(slot, Party, SaveTarget) is { } problem)
         {
             _notice = problem;
             return false;

@@ -43,6 +43,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <summary>The program's tables and texts (START.EXE / GAME.OVR, or the module's rules and text), or null.</summary>
     PorProgramData? Program();
 
+    /// <summary>The program's texts by catalogue key (a module's <c>text/en.json</c>), also when the module has no
+    /// <c>rules/program.json</c> (Curse); null when there are none.</summary>
+    IReadOnlyDictionary<string, string>? ModuleTexts() => Program()?.Texts;
+
     /// <summary>
     /// The 3D view's program tables (the wall-piece layout DS:0C8C, the sky colour list, the command line): the
     /// program's (<see cref="Program"/>), or a game's own where its other tables are not located yet (Curse: START.EXE

@@ -351,7 +351,7 @@ and friends) assumes that Curse breaks, file by file:
    bit 0x80 unused. **Built**: `records/itemTypes.json` with `classBits` read from DS:3EA2 and DS:0CB8 (section 5).
 10. **Program data (`PorProgramData`, `PorTextCatalog`, `PorRulesTables`, `PorOverland`, `PorSoundDriver`).** These
     locate tables by code patterns or by PoR v1.3 offsets. **Built (part):** `cotab-program-tables.md`: the text
-    catalogue (405 keys), spell names and table (100 ids), experience, THAC0, saves, thief tables, turn undead, AI
+    catalogue (405 keys paired with PoR's, 429 with the start menu's own), spell names and table (100 ids), experience, THAC0, saves, thief tables, turn undead, AI
     steps, random items, item words and the camp menu line, found through their readers (`CotabProgram`), written as
     `text/en.json` and six `rules/*.json` under `cotab-1.3`. Still `[?]`: the spell-slot tables (located, not
     decoded), temple list, effect name lists, NPC portraits, combat map tables. The overland has no tile map (menu

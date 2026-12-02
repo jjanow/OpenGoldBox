@@ -1,0 +1,344 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>
+/// What Curse's start menu needs from the Client (<see cref="PartyMenuFlow.Cotab"/>): its game, saves, roster folder and
+/// texts. docs/re/cotab-start-menu.md.
+/// </summary>
+public sealed class CotabMenuHooks
+{
+    /// <summary>A new game for the menu's party (<see cref="PorGame.CotabNewGame"/>), not run.</summary>
+    public required Func<EclParty, CotabStartState, PorGame> NewGame { get; init; }
+
+    /// <summary>The menu's Load of a slot (<see cref="PorGame.LoadCotabSave"/>, nothing run; the ROSTER DELETES erase is
+    /// the hook's). Throws <see cref="FormatException"/> / <see cref="IOException"/> for a save it cannot read.</summary>
+    public required Func<char, PorGame> Load { get; init; }
+
+    /// <summary>The save writer on a game (<see cref="PorGame.SaveCotab"/>, written as an engine save); null when written,
+    /// else what went wrong.</summary>
+    public required Func<char, PorGame, string?> Save { get; init; }
+
+    /// <summary>The Curse roster folder: the program's own <c>NAME.GUY</c> / <c>.SWG</c> / <c>.FX</c> files.</summary>
+    public required string RosterFolder { get; init; }
+
+    /// <summary>The program's texts by catalogue key (the module's <c>text/en.json</c>).</summary>
+    public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>ROSTER DELETES (decided s61, off by default): the program's roster erases <c>tpov_00a1:0c90</c> (Drop,
+    /// Save, Load) on the roster folder only.</summary>
+    public Func<bool> RosterDeletes { get; init; } = () => false;
+
+    /// <summary>The next new game's start (<see cref="CotabStartState"/>): facing 0 at start-up, 2 after a reset.</summary>
+    public CotabStartState Start { get; set; } = CotabStartState.StartUp;
+
+    /// <summary>The running game when the menu is the training hall (PROGRAM 0); null at the start menu.</summary>
+    public PorGame? Hall { get; set; }
+}
+
+public sealed partial class PartyMenuFlow
+{
+    /// <summary>Curse's start menu (<c>tpov_00a7:01cc</c>) in place of PoR's party menu; null: PoR's.</summary>
+    public CotabMenuHooks? Cotab { get; init; }
+
+    /// <summary>The Curse game the menu works on: the hall's, a Load's, or the new game made for Begin / Save / Add.</summary>
+    private PorGame? _cotabGame;
+
+    private string? CT(string key) => Cotab?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
+
+    private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
+
+    /// <summary>The game the menu's entries work on, made when first needed (<see cref="CotabMenuHooks.NewGame"/>): its VM
+    /// runs LoadChar's recalculations for Add, its memory is what Save writes before Begin.</summary>
+    private PorGame CotabGame()
+    {
+        if (_cotabGame is null)
+        {
+            _cotabGame = Cotab!.NewGame(Party, Cotab.Start);
+            _cotabGame.Memory.GameMode = 0; // the menu's DS:4FD3 = 0 while it runs
+        }
+        _cotabGame.Memory.Party = Party;
+        GameMemory = _cotabGame.Memory;
+        return _cotabGame;
+    }
+
+    /// <summary>
+    /// <c>tpov_00a7:01cc</c>: DS:4FD3 kept and set to 0, DS:75A1 = 0; then the loop: the party list and the enabled
+    /// entries redrawn (<see cref="CotabStartMenu.Enabled"/>), the menu on the hotkey line DS:052A. Extended keys: Home /
+    /// End select (the set CS:013D); others do nothing. Any other key clears DS:5D0B unless it is E or S, then runs its
+    /// entry when enabled. Begin returns (the area loop follows); Exit quits.
+    /// </summary>
+    private void RunCotab()
+    {
+        var hooks = Cotab!;
+        if (hooks.Hall is { } hall)
+        {
+            _cotabGame = hall;
+            Party = hall.Memory.Party ??= new EclParty();
+            GameMemory = hall.Memory;
+        }
+        byte modeAtEntry = _cotabGame?.Memory.GameMode ?? 4; // the start-up's DS:4FD3 = 4
+        if (_cotabGame is not null)
+            _cotabGame.Memory.GameMode = 0;
+        bool saved = false; // DS:5D0B
+        bool debug = false; // DS:75A1
+        bool[]? enabled = null;
+        while (true)
+        {
+            bool hallOrDebug = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) != 0 || debug;
+            enabled = CotabStartMenu.Enabled(Party.Current, hallOrDebug, enabled);
+            var shown = new List<(string, PartyMenuItem)>();
+            var entries = new List<CotabMenuEntry>();
+            for (int i = 0; i < CotabStartMenu.Count; i++)
+                if (enabled[i])
+                {
+                    // The request's PoR item is not read in this mode: the Curse entry is entries[k].
+                    shown.Add((CotabEntry((CotabMenuEntry)i), PartyMenuItem.Create));
+                    entries.Add((CotabMenuEntry)i);
+                }
+            var answer = ask(new PartyMenuRequest(shown) { Prompt = CT("ChooseFunction") ?? texts.ChooseFunction, Notice = _notice });
+            _notice = null;
+            if (answer is PasswordAnswer || ReferenceEquals(answer, OtherKey))
+            {
+                // J (OVR 0x2066B) compares ParamStr(2) with DS:8C94 and toggles DS:75A1 with a message: `[?]` not ported
+                // (Train and H, which it offers, are not built yet). Like a hidden letter, it clears DS:5D0B.
+                saved = false;
+                continue;
+            }
+            if (answer is not int pick)
+                continue;
+            if (pick == ChoiceRequest.PreviousMember || pick == ChoiceRequest.NextMember)
+            {
+                PartyMenu.Select(Party, pick == ChoiceRequest.NextMember ? 1 : -1); // tpov_00af:32cf, then the list
+                continue;
+            }
+            if (pick < 0 || pick >= entries.Count)
+                continue;
+            var entry = entries[pick];
+            if (CotabStartMenu.ClearsSaved(char.ToUpperInvariant(shown[pick].Item1.FirstOrDefault())))
+                saved = false;
+            Highlight.Chosen(pick);
+            switch (entry)
+            {
+                case CotabMenuEntry.Drop:
+                    CotabDrop();
+                    break;
+                case CotabMenuEntry.View:
+                    CotabGame();
+                    View();
+                    break;
+                case CotabMenuEntry.Add:
+                    CotabAdd();
+                    break;
+                case CotabMenuEntry.Remove:
+                    if (Party.Current is { } cur && CotabStartMenu.RemoveDrops(cur))
+                        CotabDrop();
+                    else
+                        CotabRemove();
+                    break;
+                case CotabMenuEntry.Load:
+                    CotabLoad();
+                    break;
+                case CotabMenuEntry.Save:
+                    if (Party.Members.Count > 0)
+                        saved = SaveMenu() || saved;
+                    break;
+                case CotabMenuEntry.Begin:
+                {
+                    var g = _cotabGame;
+                    ushort endGame = g?.Memory.Read(CotabStartMenu.EndGameCell) ?? 0;
+                    if (!CotabStartMenu.BeginAllowed(Party.Members.Count, endGame, demo: false))
+                        break;
+                    if (hooks.Hall is not null)
+                    {
+                        // PROGRAM 0's menu: back to the running script (DS:4FD3 restored, $7EA8 = 0)
+                        g!.Memory.GameMode = modeAtEntry;
+                        g.Memory.Write(CotabStartMenu.HallCell, 0);
+                        return;
+                    }
+                    g = CotabGame();
+                    Started = g;
+                    g.RunCotabBegin(modeAtEntry);
+                    return;
+                }
+                case CotabMenuEntry.Exit:
+                {
+                    bool quit = YesNo(CT("QuitToDos") ?? texts.QuitToDos);
+                    bool? unsaved = quit && CotabStartMenu.AsksQuitUnsaved(Party.Members.Count, saved)
+                        ? YesNo(CT("QuitUnsaved") ?? "QUIT UNSAVED? ") : null;
+                    switch (CotabStartMenu.Exit(quit, Party.Members.Count, saved, unsaved))
+                    {
+                        case CotabExit.Quit:
+                            Quit?.Invoke();
+                            return;
+                        case CotabExit.SaveAndStay:
+                            saved = SaveMenu() || saved;
+                            break;
+                    }
+                    break;
+                }
+                default:
+                    // Create, Modify, Train and H: Curse's routines are not ported yet (PLAN step 1, G6)
+                    _notice = texts.NotBuilt(shown[pick].Item1);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Drop (<c>tpov_00a7:25da</c>): asked twice (the program's yes/no keys), then the message (record 0x196 = 0: the
+    /// dump wording, else the farewell), the roster erase <c>tpov_00a1:0c90</c> (ROSTER DELETES) and the removal
+    /// <c>tpov_00a7:3a25(1, 0)</c>; else the relief message. The party list is redrawn after either.
+    /// </summary>
+    private void CotabDrop()
+    {
+        if (Party.Current is not { } c)
+            return;
+        if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
+        {
+            _notice = c.Record[0x196] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
+            if (Cotab!.RosterDeletes())
+                CotabRosterFiles.Erase(Cotab.RosterFolder,
+                    ((string[])[".GUY", ".SWG", ".FX"]).Select(e => GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(c.Name) + e));
+            CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
+        }
+        else
+            _notice = texts.SighOfRelief(c.Name);
+    }
+
+    /// <summary>
+    /// Remove for a player character: the roster writer <c>tpov_00a1:0dfc</c> with no stem (the cleaned name; when that
+    /// file exists, "overwrite?" and on No a new file name until one is free or accepted), then
+    /// <c>tpov_00a7:3a25(1, 0)</c>.
+    /// </summary>
+    private void CotabRemove()
+    {
+        if (Party.Current is not { } c)
+            return;
+        var hooks = Cotab!;
+        string stem = GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(c.Name);
+        while (stem.Length > 0 && CotabRosterFiles.Exists(hooks.RosterFolder, stem))
+        {
+            if (YesNo((CT("Overwrite") ?? "OVERWRITE ") + stem + (CT("OverwriteEnd") ?? "? ")))
+                break;
+            stem = "";
+            while (stem.Length == 0)
+                stem = GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(
+                    ask(new TextRequest(CT("NewFileName") ?? "NEW FILE NAME: ", false, 8)) as string ?? "");
+        }
+        try
+        {
+            CotabRosterFiles.Write(hooks.RosterFolder, c, stem);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _notice = "ROSTER: " + e.Message; // the program loops on its own disk errors
+            return;
+        }
+        CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
+    }
+
+    /// <summary>
+    /// Add (<c>tpov_00a7:3648</c>): the source menu (Curse, Pool, Hillsfar, Exit; DS:759E = 0, 1, 2), then the list of
+    /// that source until Exit, six player characters or eight members. Each pick not marked: LoadChar
+    /// (<see cref="GoldBox.Data.Module.Cotab.CotabSaveGame.LoadChar"/>), the mark, the join test
+    /// (<see cref="CotabStartMenu.AddTest"/>): the join <c>tpov_00a1:360a</c> ($7F3E + 1), or the mark taken off and the
+    /// refusal. Only the Curse source is built: Pool and Hillsfar convert through the character manager's imports, not
+    /// wired here yet.
+    /// </summary>
+    private void CotabAdd()
+    {
+        var hooks = Cotab!;
+        var sources = (CT("AddSources") ?? "CURSE POR HILLSFAR EXIT").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        Highlight.Index = 0;
+        if (ask(new ChoiceRequest(null, [.. sources.Select(AmigaView.Case)], false, sources.Count - 1)
+                { MenuPrompt = CT("AddFrom") ?? "ADD FROM: " }) is not int src || src < 0 || src >= sources.Count - 1)
+            return;
+        if (src != 0)
+        {
+            _notice = texts.NotBuilt(sources[src]);
+            return;
+        }
+        var list = CotabRosterFiles.List(hooks.RosterFolder);
+        if (list.Count == 0)
+            return;
+        var rows = list.Select(x => x.Name).ToList();
+        var mark = CT("AddMark") ?? "* ";
+        var words = new List<string> { (CT("AddWord") ?? "Add ").Trim(), AmigaView.Case(CotabEntry(CotabMenuEntry.Exit).Split(' ')[0]) };
+        var g = CotabGame();
+        int row = 0;
+        while (Party.Members.Count < 8)
+        {
+            var listRequest = new ListRequest([], [.. rows.Select(AmigaView.Case)], words, words.Count - 1, FirstRow: AddFirstRow)
+            {
+                Selected = row,
+                RowActions = new HashSet<int> { 0 },
+                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = AmigaView.Case(CT("AddPrompt") ?? texts.AddPrompt) },
+            };
+            Highlight.ListEntered(row, rows.Count);
+            var a = ask(new PickRequest(rows, words, 1) { Prompt = CT("AddPrompt") ?? texts.AddPrompt, List = listRequest }) as ListAnswer;
+            if (a is null || a.Action is not (PickRequest.RowChosen or 0))
+                break;
+            row = a.Row;
+            if (row < 0 || row >= rows.Count || rows[row].StartsWith('*') || CotabRosterFiles.Read(hooks.RosterFolder, list[row].Stem) is not { } files)
+                continue;
+            bool missing = false;
+            var c = GoldBox.Data.Module.Cotab.CotabSaveGame.LoadChar(g.Vm, files.Record, files.Items, files.Effects, ref missing);
+            if (missing)
+                g.Vm.Diagnostics.Add("add: LoadChar's recalculations not wired (Curse's program needed: --cotab DIR)");
+            rows[row] = mark + rows[row];
+            var (joins, why, name, pcs) = CotabStartMenu.AddTest(Party, c, g.Memory.Read(g.Vm.Profile.Cells.PartySize));
+            if (joins)
+            {
+                GoldBox.Data.Module.Cotab.CotabSaveGame.Join(Party, c);
+                g.Memory.Write(g.Vm.Profile.Cells.PartySize, (ushort)(g.Memory.Read(g.Vm.Profile.Cells.PartySize) + 1));
+            }
+            else
+            {
+                rows[row] = rows[row][mark.Length..];
+                if (why is { } w)
+                    _notice = w switch
+                    {
+                        AddRefusal.SecondOfKind => CT("AddPaladinEvil"),
+                        AddRefusal.TooMany => CT("AddRangers"),
+                        _ => name + CT("AddNoEvil"),
+                    };
+            }
+            if (pcs >= 6 || g.Memory.Read(g.Vm.Profile.Cells.PartySize) >= 8)
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Load (enabled only with no current member): the slot, then the loader (<see cref="CotabMenuHooks.Load"/>); the menu
+    /// stays up with the loaded party (the first member current) and Begin enters the loaded game.
+    /// </summary>
+    private void CotabLoad()
+    {
+        if (PickSlot() is not { } slot)
+            return;
+        PorGame g;
+        try
+        {
+            g = Cotab!.Load(slot);
+        }
+        catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"load {slot}: {e.Message}");
+            _notice = texts.CouldNotLoad(slot);
+            return;
+        }
+        _cotabGame = g;
+        Party.Members.Clear();
+        if (g.Memory.Party is { } p)
+            Party.Members.AddRange(p.Members);
+        Party.CurrentIndex = Party.Members.Count > 0 ? 0 : -1;
+        g.Memory.Party = Party;
+        GameMemory = g.Memory;
+    }
+
+    /// <summary>The game the menu's Save writes (<see cref="SaveMenu"/>): Curse's, made when needed.</summary>
+    private PorGame? SaveTarget => Cotab is null ? _loaded : CotabGame();
+}

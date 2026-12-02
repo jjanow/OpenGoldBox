@@ -730,11 +730,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         switch (program)
         {
+            case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8: EndGameSequence(); break;
             case 9: Camp(); break;
         }
     }
+
+    /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
+    public Action? CotabHall { get; set; }
 
     /// <summary>The training hall's screen while it is open (<see cref="HallScreens"/>), else null.</summary>
     public HallState? Hall { get; private set; }
@@ -1777,9 +1781,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The save with the interface state DS:49F3 the program writes (2 camp, 0 the training hall).</summary>
     public string? SaveGame(char letter, byte interfaceState)
     {
-        // No Curse save writer yet (PLAN step 1, G6): a PoR-shaped save of Curse memory would not load again.
-        if (Game()?.Content.Game == GoldBox.Data.Games.GameProfiles.Cotab)
-            return "SAVING IS NOT BUILT FOR THIS GAME YET.";
+        // Curse: its own writer (tpov_00a1:3f5e); the camp (and SAVE ANYWHERE) with DS:4FD3 = 2 as tpov_009d:242b sets it.
+        if (Game() is { Content.Game: var gp } cg && gp == GoldBox.Data.Games.GameProfiles.Cotab)
+            return SaveCotab(letter, cg, interfaceState == 0 ? "hall" : "camp", interfaceState == 0 ? null : (byte)2);
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();
@@ -1805,6 +1809,41 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "SAVE FAILED: " + e.Message;
         }
     }
+
+    /// <summary>
+    /// Curse's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveCotab"/>, <c>tpov_00a1:3f5e</c>) on
+    /// <paramref name="g"/>: the original files built as the program writes them, kept as an engine save <c>x.json</c> in
+    /// <see cref="SaveFolder"/> (<see cref="GoldBox.Data.Module.Cotab.CotabEngineSave"/>; <c>goldbox-import
+    /// save-export</c> writes the original files from it), then the writer's roster erase (<see cref="CotabSaved"/>,
+    /// under ROSTER DELETES). <paramref name="gameMode"/>: DS:4FD3 of the screen it is written from (the camp's 2).
+    /// </summary>
+    public string? SaveCotab(char letter, GoldBox.Data.Por.PorGame g, string kind, byte? gameMode = null)
+    {
+        if (SaveFolder is null)
+            return "NO SAVE FOLDER.";
+        try
+        {
+            var files = g.SaveCotab(SaveBook.BuildLetter(letter), gameMode);
+            var save = SaveBook.Finish(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), letter);
+            BeginSave(letter, kind);
+            if (Qol is { } qol)
+                save = qol.Attach(save);
+            var path = WriteSave(letter, save);
+            Log.Add($"saved slot {letter} ({kind}) to {path}");
+            CotabSaved?.Invoke(files);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "SAVE FAILED: " + e.Message;
+        }
+    }
+
+    /// <summary>Called after every Curse save with the files written: the writer's roster erase <c>tpov_00a1:0c90</c>
+    /// per member (<see cref="GoldBox.Data.Module.Cotab.CotabSaveFiles.ErasedFiles"/>), under ROSTER DELETES.</summary>
+    public Action<GoldBox.Data.Module.Cotab.CotabSaveFiles>? CotabSaved { get; set; }
 
     /// <summary>
     /// The party menu's Save before Begin (0x19D9C → 0x1FD3E): the unstarted game as the program saves it

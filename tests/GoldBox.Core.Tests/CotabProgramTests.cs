@@ -21,7 +21,12 @@ public sealed class CotabProgramTests
     public void Every_catalogue_key_reads_a_printable_string()
     {
         var texts = Curse.Value.Texts();
-        Assert.Equal(CotabTextCatalog.Overlay.Count, texts.Count);
+        Assert.Equal(CotabTextCatalog.Overlay.Count + CotabTextCatalog.Image.Count, texts.Count);
+        // The start menu's twelve entries (DS:0553 + 42·i): each begins with its hotkey on the line DS:052A.
+        var hot = texts["PartyMsg.MenuHotkeys"].Replace(" ", "", StringComparison.Ordinal);
+        Assert.Equal(GoldBox.Core.Game.CotabStartMenu.Hotkeys, hot);
+        for (int i = 0; i < 12; i++)
+            Assert.Equal(hot[i], texts["PartyMsg.MenuEntry" + i][0]);
         Assert.All(texts.Values, s => Assert.False(string.IsNullOrEmpty(s)));
         // No PoR-only key (end sequence, intro credits, passwords) is in Curse's catalogue.
         Assert.DoesNotContain(CotabTextCatalog.Overlay.Keys, k => k.StartsWith("End.", StringComparison.Ordinal)
@@ -38,7 +43,9 @@ public sealed class CotabProgramTests
         Assert.Same(PorTextCatalog.Por13, ProgramTextCatalog.ForOverlay(PorTextCatalog.V13OverlaySize));
         Assert.Same(CotabTextCatalog.Cotab13, ProgramTextCatalog.ForOverlay(CotabTextCatalog.V13OverlaySize));
         Assert.Null(ProgramTextCatalog.ForOverlay(1234));
-        Assert.True(CotabTextCatalog.Overlay.Keys.All(k => PorTextCatalog.Overlay.ContainsKey(k) || PorTextCatalog.Image.ContainsKey(k)));
+        Assert.True(CotabTextCatalog.Overlay.Keys.Where(k => !CotabTextCatalog.OwnKeys.Contains(k))
+            .All(k => PorTextCatalog.Overlay.ContainsKey(k) || PorTextCatalog.Image.ContainsKey(k)));
+        Assert.DoesNotContain(CotabTextCatalog.OwnKeys, k => PorTextCatalog.Overlay.ContainsKey(k) || PorTextCatalog.Image.ContainsKey(k));
     }
 
     [CotabFact]
@@ -51,7 +58,7 @@ public sealed class CotabProgramTests
         // Every key but the four hand-checked ones with other wording (cotab_text_catalog.py ACCEPTED) holds PoR's text.
         string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin"];
         foreach (var (k, s) in curse)
-            if (!other.Contains(k))
+            if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k))
                 Assert.Equal(por[k], s);
         Assert.All(other, k => Assert.NotEqual(por[k], curse[k]));
     }
@@ -152,7 +159,7 @@ public sealed class CotabProgramTests
     {
         var (dir, report) = TestImportCache.Import("cotab-module", CotabData.Dir!, importer: (g, o) => CotabImporter.Import(g, o));
         var text = ModuleJson.Read<TextDocument>(Path.Combine(dir, TextDocument.RelativePath));
-        Assert.Equal(CotabTextCatalog.Overlay.Count, text.Strings.Count);
+        Assert.Equal(CotabTextCatalog.Overlay.Count + CotabTextCatalog.Image.Count, text.Strings.Count);
         Assert.Equal(100, text.SpellNames!.Count);
         Assert.Equal(6, report.RulesTables);
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild"));

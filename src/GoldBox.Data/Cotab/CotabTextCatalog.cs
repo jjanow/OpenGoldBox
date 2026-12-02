@@ -385,6 +385,18 @@ public static class CotabTextCatalog
         ["PartyMsg.IconFace"] = 0x23E76,
         ["PartyMsg.IconOk"] = 0x23E9B,
         ["PartyMsg.LoadWhich"] = 0x1EE80,
+        // The start menu tpov_00a7:01cc and its entries (docs/re/cotab-start-menu.md), Curse's own (no PoR pair)
+        ["PartyMsg.QuitUnsaved"] = 0x20171, // Exit's second question
+        ["PartyMsg.AddFrom"] = 0x23595, // Add's source menu: its prompt and its words (tpov_00a7:3648)
+        ["PartyMsg.AddSources"] = 0x235A6,
+        ["PartyMsg.AddWord"] = 0x235D1,
+        ["PartyMsg.AddMark"] = 0x235D6,
+        ["PartyMsg.AddPaladinEvil"] = 0x235D9, // Add's three refusals
+        ["PartyMsg.AddRangers"] = 0x235FD,
+        ["PartyMsg.AddNoEvil"] = 0x23617,
+        ["PartyMsg.Overwrite"] = 0x1C506, // the roster writer tpov_00a1:0dfc: overwrite question, new name
+        ["PartyMsg.OverwriteEnd"] = 0x1C511,
+        ["PartyMsg.NewFileName"] = 0x1C514,
         ["EffectLabel.3"] = 0x19EA9,
         ["EffectLabel.5"] = 0x19EBB,
         ["EffectLabel.8"] = 0x19EEA,
@@ -429,5 +441,22 @@ public static class CotabTextCatalog
 
     /// <summary>This catalogue as a <see cref="ProgramTextCatalog"/> (Curse DOS v1.3).</summary>
     public static ProgramTextCatalog Cotab13 =>
-        _cotab13 ??= new ProgramTextCatalog("cotab-1.3", V13OverlaySize, Overlay, new Dictionary<string, int>());
+        _cotab13 ??= new ProgramTextCatalog("cotab-1.3", V13OverlaySize, Overlay, Image);
+
+    /// <summary>Curse's own keys (its start menu and the routines under it: no PoR string to pair them with).</summary>
+    public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
+        Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
+            or "PartyMsg.NewFileName" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
+            .Concat(Image.Keys), StringComparer.Ordinal);
+
+    private static HashSet<string>? _own;
+
+    /// <summary>The data segment's paragraph in the unpacked START.EXE image (DS:xxxx = image 0xABE0 + xxxx).</summary>
+    public const int DataSegmentImage = 0xABE0;
+
+    /// <summary>START.EXE data-segment strings (image offsets): the start menu's twelve entries (string[40]s at DS:0553 +
+    /// 42·i, the enabled byte after each) and its hotkey line DS:052A.</summary>
+    public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
+        Enumerable.Range(0, 12).Select(i => KeyValuePair.Create($"PartyMsg.MenuEntry{i}", DataSegmentImage + 0x553 + 42 * i))
+            .Append(KeyValuePair.Create("PartyMsg.MenuHotkeys", DataSegmentImage + 0x52A)));
 }

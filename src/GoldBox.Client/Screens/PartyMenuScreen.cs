@@ -250,7 +250,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                             return new Reply(i);
                     // a hidden entry's letter (a hotkey of DS:05F0) or space still clears DS:557D (0x19CB3); other keys:
                     // nothing (the menu routine does not return them)
-                    if (PartyMenuFlow.MenuHotkeys.Contains(k) || k == ' ')
+                    if (flow.Hotkeys.Contains(k) || k == ' ')
                         return new Reply(PartyMenuFlow.OtherKey);
                 }
                 return null;

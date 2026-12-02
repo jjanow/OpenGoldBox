@@ -51,7 +51,8 @@ public sealed partial class ClientPlayer
         var camp = CampContextFor(t, DrawInterface);
         // The camp's E is a command read, which writes $49F2 = the current block (0x40DB): without it a save at the
         // first prompt of a new area would hold the old block, and its Load would take that as the current one (0x4070).
-        if (Game() is { } g)
+        // (Curse's command read writes $4BF2 itself: no PoR cell is written on its memory.)
+        if (Game() is { } g && g.Content.Game != GoldBox.Data.Games.GameProfiles.Cotab)
             g.Memory.Write(GoldBox.Core.Explore.AreaLoop.PreviousScript, g.Loop.PreviousScriptAtRead);
         Saves!.Anywhere = true;
         try
@@ -76,7 +77,7 @@ public sealed partial class ClientPlayer
         if (Game() is not { } g || g.Memory is not { Party: { } party } mem)
             return null;
         if (g.Content.Game == GoldBox.Data.Games.GameProfiles.Cotab)
-            return null; // no Curse save writer yet (SaveGame)
+            return null; // Curse: CotabSnapshot
         var c4900 = mem.Cells4900.ToArray();
         var c6b00 = mem.Cells6B00.ToArray();
         byte disk = mem.Disk, previous = mem.PreviousDisk;
@@ -110,6 +111,54 @@ public sealed partial class ClientPlayer
         }
         copy.CurrentIndex = party.CurrentIndex;
         return (bytes, copy);
+    }
+
+    /// <summary>
+    /// The engine save a camp Save would write now on Curse (<see cref="SaveCotab"/>'s build, DS:4FD3 = 2), for an
+    /// autosave: the cells the writer stores ($4BFC, $4BFF, $7F12) put back afterwards, so play goes on as if nothing
+    /// was saved. Null with no Curse game or party.
+    /// </summary>
+    public GoldBox.Data.Module.EngineSaveDocument? CotabSnapshot(char slot)
+    {
+        if (Game() is not { } g || g.Content.Game != GoldBox.Data.Games.GameProfiles.Cotab || g.Memory.Party is null)
+            return null;
+        var mem = g.Memory;
+        ushort speed = mem.Read(0x4BFC), flags = mem.Read(0x4BFF), disk = mem.Read(0x7F12);
+        try
+        {
+            var files = g.SaveCotab(SaveBook.BuildLetter(slot), 2);
+            return GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName });
+        }
+        finally
+        {
+            mem.Write(0x4BFC, speed);
+            mem.Write(0x4BFF, flags);
+            mem.Write(0x7F12, disk);
+        }
+    }
+
+    /// <summary>Writes a Curse snapshot (<see cref="CotabSnapshot"/>) into autosave slot <paramref name="slot"/>.</summary>
+    public string? WriteAutosave(GoldBox.Data.Module.EngineSaveDocument snapshot, char slot, string kind)
+    {
+        if (Saves is not { } book || Game() is not { } g)
+            return null;
+        try
+        {
+            var save = SaveBook.Finish(snapshot, slot);
+            book.Writing = (slot, kind);
+            if (g.Qol is { } qol)
+                save = qol.Attach(save);
+            var path = book.Write(slot, save);
+            Log.Add($"autosave {slot} ({kind}) to {path}");
+            return path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("autosave: " + e.Message);
+            return null;
+        }
     }
 
     /// <summary>Writes a snapshot (<see cref="SaveSnapshot"/>) into autosave slot <paramref name="slot"/> (1–9) with the

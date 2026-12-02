@@ -14,7 +14,7 @@ namespace GoldBox.Data.Module.Cotab;
 /// </summary>
 public sealed class CotabSaveGame
 {
-    public const int Size = 13149;
+    public const int Size = 13149, RecordFileSize = 0x1A6;
     public const int OffDisk = 0, Off4B00 = 1, Off7C00 = 2049, Off7A00 = 4097, OffScript = 5121, ScriptSize = 0x1E00,
         OffPosition = 12801, OffPreviousMode = 12806, OffMode = 12807, OffWallSets = 12808, WallSetsSize = 12,
         OffPartySize = 12820, OffNames = 12821;
@@ -176,35 +176,13 @@ public sealed class CotabSaveGame
         {
             if (readFile(stem + ".SAV") is not { } sav)
                 continue;
-            var c = new EclCharacter(sav, EclProfiles.Cotab13.RecordSize);
-            if (readFile(stem + ".SWG") is { } items)
-                c.Items.AddRange(items.Chunk(EclCharacter.ItemRecordSize).Where(r => r.Length == EclCharacter.ItemRecordSize));
-            if (readFile(stem + ".FX") is { } fx)
-                c.Effects.AddRange(fx.Chunk(EclCharacter.EffectRecordSize).Where(r => r.Length == EclCharacter.EffectRecordSize));
-            // LoadChar (tpov_00a1:22a0, Curse mode DS:759E = 0): the record's list pointers zeroed (0x14D items, 0xF2
-            // effects, 0x18D combat record, 0x189 next), each item's next pointer +0x2A and each effect's +5 zeroed as
-            // they are chained; then tpov_00ed:0c20 and tpov_00fe:03c6 (with tpov_00a1:360a's second 03c6 for an NPC,
-            // all in CotabLoadRecalc)
-            foreach (int o in (int[])[0x14D, 0x14F, 0xF2, 0xF4, 0x18D, 0x18F, 0x189, 0x18B])
-                c.Record.AsSpan(o, 2).Clear();
-            foreach (var it in c.Items)
-                it.AsSpan(0x2A, 4).Clear();
-            foreach (var e in c.Effects)
-                e.AsSpan(5, 4).Clear();
-            // tpov_00a1:360a: appended, current, icon slot 0x143 = lowest of 0..7 unused (the members before it hold
-            // 0..n-1), $7F3E + 1 (cleared to 0 before the members)
-            if (party.Members.Count < 8)
-                c[CreatureField.IconOrder] = (byte)party.Members.Count;
-            party.Members.Add(c);
-            if (vm.CotabLoadRecalc is { } recalc)
-                recalc(c);
-            else
-                missingRecalc = true;
+            var c = LoadChar(vm, sav, readFile(stem + ".SWG"), readFile(stem + ".FX"), ref missingRecalc);
+            Join(party, c);
         }
         if (missingRecalc)
             vm.Diagnostics.Add("load: LoadChar's recalculations (tpov_00ed:0c20, tpov_00fe:03c6) not wired (Curse's program needed); the records keep their file bytes");
         vm.Memory.Write(vm.Profile.Cells.PartySize, (ushort)party.Members.Count);
-        party.CurrentIndex = 0;
+        party.CurrentIndex = party.Members.Count > 0 ? 0 : -1;
         m.Party = party;
         vm.SetCurrentScript(ScriptId, m.Disk);
         // tpov_00a1:0c90 per member: <DS:5C0A><roster stem>.GUY / .SWG / .FX erased when present (a file operation of the
@@ -219,9 +197,54 @@ public sealed class CotabSaveGame
         };
     }
 
+    /// <summary>
+    /// LoadChar <c>tpov_00a1:22a0</c> in Curse mode (DS:759E = 0; the loader's and Add's): the record from its file, the
+    /// items (<c>.SWG</c>, 63-byte records) and effects (<c>.FX</c>, 9-byte records); the record's list pointers zeroed
+    /// (0x14D items, 0xF2 effects, 0x18D combat record, 0x189 next), each item's next pointer +0x2A and each effect's +5
+    /// zeroed as they are chained; then <c>tpov_00ed:0c20</c> and <c>tpov_00fe:03c6</c> (with <c>tpov_00a1:360a</c>'s
+    /// second <c>03c6</c> for an NPC), all in <see cref="EclVm.CotabLoadRecalc"/>. Without that hook the record keeps
+    /// its file bytes and <paramref name="recalcMissing"/> is set.
+    /// </summary>
+    public static EclCharacter LoadChar(EclVm vm, byte[] record, byte[]? items, byte[]? effects, ref bool recalcMissing)
+    {
+        var c = new EclCharacter([.. record], EclProfiles.Cotab13.RecordSize);
+        if (items is not null)
+            c.Items.AddRange(items.Chunk(EclCharacter.ItemRecordSize).Where(r => r.Length == EclCharacter.ItemRecordSize));
+        if (effects is not null)
+            c.Effects.AddRange(effects.Chunk(EclCharacter.EffectRecordSize).Where(r => r.Length == EclCharacter.EffectRecordSize));
+        foreach (int o in (int[])[0x14D, 0x14F, 0xF2, 0xF4, 0x18D, 0x18F, 0x189, 0x18B])
+            c.Record.AsSpan(o, 2).Clear();
+        foreach (var it in c.Items)
+            it.AsSpan(0x2A, 4).Clear();
+        foreach (var e in c.Effects)
+            e.AsSpan(5, 4).Clear();
+        if (vm.CotabLoadRecalc is { } recalc)
+            recalc(c);
+        else
+            recalcMissing = true;
+        return c;
+    }
+
+    /// <summary>
+    /// <c>tpov_00a1:360a</c> (the loader's and Add's join): the icon slot 0x143 = the lowest of 0..7 no member holds,
+    /// appended to the list, made current. $7F3E + 1 is the caller's (the loader counts from 0 and writes it after the
+    /// members).
+    /// </summary>
+    public static void Join(EclParty party, EclCharacter c)
+    {
+        var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
+        byte slot = 0;
+        while (slot < 8 && used.Contains(slot))
+            slot++;
+        if (slot < 8)
+            c[CreatureField.IconOrder] = slot;
+        party.Members.Add(c);
+        party.CurrentIndex = party.Members.Count - 1;
+    }
+
     /// <summary>The roster file stem of a name (root:61ea: space and <c>. * , ? / \ : ; |</c> removed, eight characters
     /// kept, upper case; GoldBox.Characters <c>CotabCharacterFiles.Stem</c>).</summary>
-    private static string RosterStem(string name)
+    public static string RosterStem(string name)
     {
         var t = new string([.. name.Where(ch => !" .*,?/\\:;|".Contains(ch))]);
         return (t.Length > 8 ? t[..8] : t).ToUpperInvariant();
@@ -253,11 +276,114 @@ public sealed class CotabSaveGame
             BigPicture121: viewFlag == 0);
     }
 
+    /// <summary>
+    /// The save writer <c>tpov_00a1:3f5e</c> (OVR 0x1F68F; cotab-ecl.md §7 "Save writer") after its slot menu and disk
+    /// check: first $4BFC = DS:4FC2 (<see cref="EclMemory.GameSpeed"/>), $4BFF = DS:4FD7 × 2 + DS:4FD8
+    /// (<paramref name="pictures"/>, <paramref name="animation"/>) and $7F12 = the disk byte DS:5C08, written into
+    /// <paramref name="m"/> as the program writes them; then the file: the disk byte, $4B00, $7C00, $7A00, the script
+    /// area, the position DS:7229, DS:4FD4 (<see cref="EclMemory.PreviousGameMode"/>), DS:4FD3
+    /// (<see cref="EclMemory.GameMode"/>), the three wall-set slots DS:722E + 4(k−1) (<paramref name="wallSets"/>), the
+    /// member count and one string[40] per member, "CHRDAT" + letter + Str(n) (the eight 41-byte slots are a stack
+    /// buffer the program never clears: the bytes after each stem and the unused slots hold what was on the stack,
+    /// which no reader uses; written here as 0). Then per member <c>tpov_00a1:0dfc(stem, record)</c>
+    /// (<see cref="MemberFiles"/>) and <c>tpov_00a1:0c90</c>, the roster erase (<see cref="CotabSaveFiles.ErasedFiles"/>:
+    /// the host's, under the ROSTER DELETES option), then DS:5D0B = 1 (saved; the caller's).
+    /// </summary>
+    public static CotabSaveFiles Build(EclMemory m, EclParty party, char letter, byte pictures, byte animation,
+        IReadOnlyList<(short Id, short Slot)> wallSets)
+    {
+        if (wallSets.Count != 3)
+            throw new ArgumentException("three wall-set slots", nameof(wallSets));
+        letter = char.ToUpperInvariant(letter);
+        m.Write(0x4BFC, m.GameSpeed);
+        m.Write(0x4BFF, (ushort)(pictures * 2 + animation));
+        m.Write(0x7F12, m.Disk);
+        var d = new byte[Size];
+        d[OffDisk] = m.Disk;
+        for (int i = 0; i < 1024; i++)
+            BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(Off4B00 + 2 * i), m.Cells4900[i]);
+        for (int i = 0; i < 1024; i++)
+            BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(Off7C00 + 2 * i), m.Cells6B00[i]);
+        for (int i = 0; i < 512; i++)
+            BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(Off7A00 + 2 * i), m.Cells9700[i]);
+        m.ScriptArea[..ScriptSize].CopyTo(d.AsSpan(OffScript));
+        var p = m.Position;
+        d[OffPosition] = p.X;
+        d[OffPosition + 1] = p.Y;
+        d[OffPosition + 2] = p.Facing;
+        d[OffPosition + 3] = p.WallAhead;
+        d[OffPosition + 4] = p.EventByte;
+        d[OffPreviousMode] = m.PreviousGameMode;
+        d[OffMode] = m.GameMode;
+        for (int k = 0; k < 3; k++)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(OffWallSets + 4 * k), wallSets[k].Id);
+            BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(OffWallSets + 4 * k + 2), wallSets[k].Slot);
+        }
+        // The count byte goes up per member while the list is walked (the list is never above 8 members).
+        int n = Math.Min(party.Members.Count, 8);
+        d[OffPartySize] = (byte)n;
+        var files = new List<(string Name, byte[] Bytes)>();
+        var erased = new List<string>();
+        for (int k = 0; k < n; k++)
+        {
+            string stem = Stem(letter, k + 1);
+            int at = OffNames + 41 * k;
+            d[at] = (byte)stem.Length;
+            Encoding.ASCII.GetBytes(stem).CopyTo(d, at + 1);
+            var c = party.Members[k];
+            files.AddRange(MemberFiles(stem, c));
+            erased.AddRange(((string[])[".GUY", ".SWG", ".FX"]).Select(ext => RosterStem(c.Name) + ext));
+        }
+        return new CotabSaveFiles(FileName(letter), d, files, erased);
+    }
+
+    /// <summary>
+    /// <c>tpov_00a1:0dfc(stem, record)</c> with a stem (a save's member): <c>stem.SAV</c> = the 422-byte record as it is
+    /// in memory, <c>stem.SWG</c> = the item records (63 bytes each, in list order) and <c>stem.FX</c> = the effect
+    /// records (9 bytes each); the side file of an empty list is erased and not written again (absent = none). The
+    /// program writes the records' live list pointers (record 0x14D, 0xF2, 0x189, 0x18D; each item's +0x2A, each
+    /// effect's +5); the engine has none, so those bytes are what the record holds (the loader zeroes them).
+    /// Without a stem the same routine writes the roster file <c>NAME.GUY</c> (<see cref="RosterFiles"/>).
+    /// </summary>
+    public static IReadOnlyList<(string Name, byte[] Bytes)> MemberFiles(string stem, EclCharacter c) =>
+        Files(stem + ".SAV", stem, c);
+
+    /// <summary>The roster's character files (<c>tpov_00a1:0dfc</c> with an empty stem: the name cleaned by root:61ea,
+    /// <c>.GUY</c>, then <c>.SWG</c> / <c>.FX</c> as for a member).</summary>
+    public static IReadOnlyList<(string Name, byte[] Bytes)> RosterFiles(EclCharacter c) =>
+        Files(RosterStem(c.Name) + ".GUY", RosterStem(c.Name), c);
+
+    private static List<(string Name, byte[] Bytes)> Files(string record, string stem, EclCharacter c)
+    {
+        var list = new List<(string, byte[])> { (record, [.. c.Record]) };
+        if (c.Items.Count > 0)
+            list.Add((stem + ".SWG", [.. c.Items.SelectMany(r => r)]));
+        if (c.Effects.Count > 0)
+            list.Add((stem + ".FX", [.. c.Effects.SelectMany(r => r)]));
+        return list;
+    }
+
     /// <summary>The save file name of a slot (<c>SAVGAM&lt;letter&gt;.DAT</c>).</summary>
     public static string FileName(char letter) => $"SAVGAM{char.ToUpperInvariant(letter)}.DAT";
 
     /// <summary>The file stem of member <paramref name="n"/> (1-based) of slot <paramref name="letter"/>: "CHRDAT" + letter + Str(n).</summary>
     public static string Stem(char letter, int n) => $"CHRDAT{char.ToUpperInvariant(letter)}{n}";
+}
+
+/// <summary>What Curse's save writer wrote (<see cref="CotabSaveGame.Build"/>).</summary>
+/// <param name="SaveName">The game file, <c>SAVGAMx.DAT</c>.</param>
+/// <param name="Savgam">Its 13,149 bytes.</param>
+/// <param name="Files">The members' files (<c>CHRDATxn.SAV</c>, with <c>.SWG</c> / <c>.FX</c> when the lists are not empty).</param>
+/// <param name="ErasedFiles">The roster files <c>tpov_00a1:0c90</c> erases after each member (<c>NAME.GUY / .SWG /
+/// .FX</c>); the host's, only with ROSTER DELETES on (decided s61).</param>
+public sealed record CotabSaveFiles(string SaveName, byte[] Savgam, IReadOnlyList<(string Name, byte[] Bytes)> Files,
+    IReadOnlyList<string> ErasedFiles)
+{
+    /// <summary>A reader of the written files by name (any case), for <see cref="CotabEngineSave.FromOriginal"/>.</summary>
+    public byte[]? Read(string name) =>
+        string.Equals(name, SaveName, StringComparison.OrdinalIgnoreCase) ? Savgam
+        : Files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Bytes;
 }
 
 /// <summary>What Curse's loader reads from the game files after the memory (<see cref="CotabSaveGame.Load"/>).</summary>

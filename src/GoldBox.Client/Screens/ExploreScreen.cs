@@ -144,6 +144,10 @@ public sealed class ExploreScreen : IScreen
     /// overlay), or null.</summary>
     public Func<IScreen>? PartyPages { get; init; }
 
+    /// <summary>Curse: the start menu after its area loop ended (DS:4FE0; START's main loop runs the new-game reset
+    /// <c>tpov_0060:06e5</c>, then <c>tpov_00a7:01cc</c> again), or null.</summary>
+    public Func<IScreen?>? CotabMenu { get; init; }
+
     /// <summary>The party menu's page (rows 0–23) the Load came from, drawn under a Load's vector 4 while
     /// <see cref="ClientPlayer.PartyMenuUnder"/>.</summary>
     public byte[]? PartyMenuPage { get; set; }
@@ -306,14 +310,15 @@ public sealed class ExploreScreen : IScreen
 
     /// <summary>The area loop ended (party destroyed, DS:49FF, after its screen and key): the program quits, or the
     /// party menu follows with the option on. Curse (DS:4FE0: PROGRAM 3 or a wipe): the program goes back to its start
-    /// menu <c>tpov_00a7:01cc</c> with a new game; that menu is not built for Curse yet, so the Client quits (PoR's party
-    /// menu is not offered: it is PoR's).</summary>
+    /// menu <c>tpov_00a7:01cc</c> with a new game (<see cref="CotabMenu"/>).</summary>
     private void AfterCommand()
     {
         if (_left)
             return;
         if (_game.Loop.Ended && !_game.Loop.VmSteps && PartyMenu is not null && PartyMenu() is { } menu)
             Leave(menu);
+        else if (_game.Loop.Ended && _game.Loop.VmSteps && CotabMenu?.Invoke() is { } start)
+            Leave(start);
         else if (_game.Loop.Ended)
         {
             _left = true;

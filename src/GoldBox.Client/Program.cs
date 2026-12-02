@@ -107,6 +107,9 @@ PartyMenuFlow? partyMenu = null;
 // The program's one menu highlight cell DS:6B2B, shared by the party menu, the hall and the game's menus.
 var sharedHighlight = new MenuHighlight();
 bool startAtMenu = options.Area is null && options.Save is null;
+bool isCotab = false;
+// The next Curse new game's start (tpov_0060:0054 at start-up; tpov_0060:06e5 after an area loop).
+var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
 PorViewArt? menuContent = null;
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
@@ -145,16 +148,11 @@ else
         var moduleDir = options.ModuleDirectory ?? ImportGame();
         IGameContent content = PorModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
-        // Curse of the Azure Bonds (PLAN step 1, G6): a save goes into play on the game host (PorGame.FromCotabSave);
-        // its party menu, --area jumps and screens are PoR's until G8, so a start without --save loads save A.
+        // Curse of the Azure Bonds (PLAN step 1, G6): its start menu tpov_00a7:01cc (PartyMenuFlow.Cotab), a save into
+        // play on the game host (PorGame.FromCotabSave), an --area jump (PorGame.EnterCotab); its screens are PoR's
+        // until G8.
         bool cotab = content.Game == GoldBox.Data.Games.GameProfiles.Cotab;
-        if (cotab && options.Area is not null)
-            throw new ArgumentException("--area is not built for Curse of the Azure Bonds yet: start from a save (--save)");
-        if (cotab && startAtMenu)
-        {
-            startAtMenu = false;
-            Console.Error.WriteLine("Curse of the Azure Bonds: no party menu yet; loading save A");
-        }
+        isCotab = cotab;
         // The player's own saves: Curse's in a folder of their own, so a PoR save never loads into Curse.
         string ownSaves = cotab ? Path.Combine(ClientSettings.SavesFolder, "cotab") : ClientSettings.SavesFolder;
         var art = PorViewArt.Load(content);
@@ -254,9 +252,9 @@ else
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
         var tables = program?.CreationTables();
         var items = PorFight.Kit(content)?.Items;
-        if (startAtMenu && tables is null)
+        if (startAtMenu && tables is null && !cotab)
             throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");
-        if (startAtMenu && items is null)
+        if (startAtMenu && items is null && !cotab)
             throw new InvalidOperationException("no item types");
         PorGame WithSound(PorGame g)
         {
@@ -275,19 +273,88 @@ else
             if (settings.RosterDeletes)
                 roster.RemoveSaved(party.Members);
         };
+        // Curse's roster: the program's own NAME.GUY / .SWG / .FX files in a folder of their own (beside Curse's saves).
+        string cotabRoster = Path.Combine(ownSaves, "characters");
+        player.CotabSaved = files =>
+        {
+            if (settings.RosterDeletes)
+                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles); // the writer's tpov_00a1:0c90
+        };
         void RosterLoaded(PorGame g)
         {
             if (settings.RosterDeletes && g.CotabLoad is { } cl)
-                GoldBox.Data.Por.CotabRosterFiles.Erase(roster.Folder, cl.ErasedFiles); // Curse's tpov_00a1:0c90
+                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, cl.ErasedFiles); // Curse's tpov_00a1:0c90
             else if (settings.RosterDeletes && g.Memory.Party is { } party)
                 roster.RemoveLoaded(party.Members);
         }
-        IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder) is not null)];
+        IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder) is not null)];
         string SlotPath(char slot) => player.Saves.PathOf(slot)
-            ?? ClientOptions.ResolveSave(slot.ToString(), ClientSettings.SavesFolder, content.SaveFolder)
+            ?? ClientOptions.ResolveSave(slot.ToString(), ownSaves, content.SaveFolder)
             ?? throw new FileNotFoundException($"save {slot} not found");
         menuItems = items;
-        if (tables is not null && items is not null)
+        if (cotab)
+        {
+            // Curse's start menu (tpov_00a7:01cc) on the same screen as PoR's party menu, and its hall (PROGRAM 0).
+            var texts = new PartyMenuTexts(program, player.Resources);
+            var moduleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();
+            CotabMenuHooks Hooks(GoldBox.Data.Por.CotabStartState start) => new()
+            {
+                NewGame = (party, st) => game = WithSound(PorGame.CotabNewGame(content, art, party, who, seed, st)),
+                Load = slot =>
+                {
+                    var g = PorGame.LoadCotabSave(content, art, SlotPath(slot), who, seed);
+                    game = WithSound(g);
+                    RosterLoaded(g);
+                    return g;
+                },
+                Save = (slot, g) => player.SaveCotab(slot, g, "menu"),
+                RosterFolder = cotabRoster,
+                Texts = moduleTexts,
+                RosterDeletes = () => settings.RosterDeletes,
+                Start = start,
+            };
+            makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
+            {
+                Cotab = Hooks(cotabNext),
+                SaveSlots = Slots,
+                Saves = player.Saves,
+                SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCotab(slot, g, "menu"),
+                Highlight = sharedHighlight,
+                Resources = player.Resources,
+            };
+            hallFlow = makeFlow();
+            var hf = hallFlow;
+            // PROGRAM 0: the same menu routine on the running game (Train and H offered while $7EA8 is set).
+            player.CotabHall = () =>
+            {
+                if (game is null)
+                    return;
+                hf.Cotab!.Hall = game;
+                hf.Run();
+            };
+            if (menuContent is not null)
+                player.ViewPage = (c, entries) =>
+                {
+                    if (game is { } g)
+                        hf.GameMemory = g.Memory;
+                    return hf.ViewPage(c, entries);
+                };
+            if (menuContent is not null)
+            {
+                player.ItemsPage = (c, entries, row, name) => hf.ItemsPage(c, entries, row, name);
+                player.ItemsFrame = hf.ItemsFrameDrawn;
+                player.ItemsTalk = w => hf.TextOverPage = w;
+                player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
+                player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
+            }
+            loadSlot = (slot, started) => game = WithSound(PorGame.FromCotabSave(content, art, SlotPath(slot), who, seed, g =>
+            {
+                game = WithSound(g);
+                RosterLoaded(g);
+                started(g);
+            }));
+        }
+        else if (tables is not null && items is not null)
         {
             var texts = new PartyMenuTexts(program, player.Resources);
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, tables, items, roster, seed)
@@ -437,7 +504,9 @@ else
         runner.Start(() =>
         {
             game = options.Area is { } script && options.At is var (x, y, f)
-                ? PorGame.Enter(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
+                ? cotab
+                    ? PorGame.EnterCotab(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
+                    : PorGame.Enter(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
                 : cotab
                     ? PorGame.FromCotabSave(content, art, savePath!, who, seed, g =>
                     {
@@ -566,6 +635,13 @@ GoldBox.Characters.IRulesCheck? RulesCheck()
         return null;
     }
 }
+// Curse after its area loop (DS:4FE0): the new-game reset tpov_0060:06e5 (party emptied, facing east, DS:4FD7 / 4FD8
+// kept), then START's main loop shows the start menu again.
+IScreen? CotabMenuAfter(PorGame ended, IScreenHost host)
+{
+    cotabNext = new GoldBox.Data.Por.CotabStartState(Facing: 2, Pictures: ended.CotabPictures, Animation: ended.CotabAnimation);
+    return NewMenu(host);
+}
 IScreen? NewMenu(IScreenHost host)
 {
     if (makeFlow is null || menuContent is null || player is null)
@@ -643,6 +719,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     LoadSave = slot => LoadInto(slot, host),
     // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
     PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
+    CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : null,
     Automap = () => settings.Automap && automap is not null ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => settings.Automap && automap is not null,
     Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
@@ -709,6 +786,9 @@ using var window = new GoldBoxGame(
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
+            // Curse: its title (Play / Demo) and introduction are not built; the start menu comes first.
+            if (isCotab)
+                return menu;
             // The introduction first (GAME.OVR 0x6FB: logo, title, credits), as the program runs it before the code
             // wheel and the party menu. A start from a save or an area skips it, as the program's debug start does, and
             // so does the start word when it is the program's debugging word (START 0x116: ParamStr(1) equal skips the

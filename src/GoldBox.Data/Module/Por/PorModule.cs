@@ -222,6 +222,12 @@ public sealed class PorModule : IGameContent
         return _program;
     }
 
+    private IReadOnlyDictionary<string, string>? _texts;
+
+    /// <summary><c>text/en.json</c>'s strings (with or without <c>rules/program.json</c>), or null without the file.</summary>
+    public IReadOnlyDictionary<string, string>? ModuleTexts() =>
+        _texts ??= Modules.File(TextDocument.RelativePath) is { } tp ? ModuleJson.Read<TextDocument>(tp).Strings : null;
+
     /// <summary>
     /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
     /// tables are not located: Curse), else null.
