@@ -54,22 +54,29 @@ public sealed class PorModule : IGameContent
     public GameProfile Game { get; }
 
     /// <param name="modules">The module and its dependencies.</param>
-    /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set is not PoR's is
-    /// refused. False opens any known profile's module as content only (the headless VM, the importer's check).</param>
+    /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set the host does not
+    /// play (<see cref="Playable"/>: PoR's and Curse's; SotSB's not) is refused. False opens any known profile's module
+    /// as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
-    /// <exception cref="EclProfileNotRunnableException">With <paramref name="playable"/>: the profile is not PoR's (Curse
-    /// and SotSB run in the headless VM only).</exception>
+    /// <exception cref="EclProfileNotRunnableException">With <paramref name="playable"/>: the host does not play the
+    /// profile (SotSB runs in the headless VM only).</exception>
     public PorModule(ModuleResolver modules, bool playable = true)
     {
         Modules = modules;
         VmProfile = EclProfiles.ForVm(modules.Vm) ?? throw new ModuleHasNoVmException(modules.Main.Manifest.Id);
-        if (playable && VmProfile.Handlers != EclHandlerSet.Por13)
+        if (playable && !Playable(VmProfile))
             throw new EclProfileNotRunnableException(VmProfile);
         Game = GameProfiles.ById(modules.Main.Manifest.Game) ?? GameProfiles.Por;
     }
 
-    /// <summary>A module the game host plays (PoR's handler set; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
+    /// <summary>
+    /// The handler sets the game host plays: PoR's, and Curse's since its host loads a save into play
+    /// (<c>PorGame.FromCotabSave</c>; G6, the rest of its screens still PoR's). SotSB's runs in the headless VM only.
+    /// </summary>
+    public static bool Playable(EclProfile profile) => profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab;
+
+    /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static PorModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
         new(ModuleResolver.Open(moduleRoot, searchFolders));
 
@@ -203,9 +210,7 @@ public sealed class PorModule : IGameContent
                     Ds = ds,
                     Offsets = offsets,
                     GnomeDefenseNames = r.GnomeDefenseNames,
-                    View = r.View is { } v
-                        ? new PorViewTables(new ViewLayout(v.Start, v.Width, v.Height, v.Column, v.Row), v.SkyColours, v.ExploreCommands)
-                        : null,
+                    View = r.View?.ToTables(),
                     Texts = t.Strings,
                     SpellNames = t.SpellNames,
                     PagePrompt = t.PagePrompt,
@@ -216,6 +221,13 @@ public sealed class PorModule : IGameContent
         }
         return _program;
     }
+
+    /// <summary>
+    /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
+    /// tables are not located: Curse), else null.
+    /// </summary>
+    public PorViewTables? ViewTables() =>
+        Program()?.View ?? (Modules.File(ViewTablesDocument.RelativePath) is { } p ? ModuleJson.Read<ViewTablesDocument>(p).ToTables() : null);
 
     // ---- sound -----------------------------------------------------------------------------------------------------
 

@@ -59,13 +59,18 @@ public sealed class PorViewArt
     /// </summary>
     public static PorViewArt Load(IGameContent dir)
     {
-        var exe = (dir.Program() ?? throw new FileNotFoundException($"START.EXE not in {dir.Origin}")).View
-            ?? throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)");
+        var exe = dir.ViewTables()
+            ?? (dir.Game != Games.GameProfiles.Por
+                ? throw new FileNotFoundException($"no 3D view tables in {dir.Origin} (a module imported before rules/view.json: import the game again)")
+                : dir.Program() is null ? throw new FileNotFoundException($"START.EXE not in {dir.Origin}")
+                : throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)"));
         var common = Tiles(dir, "8X8D1", CommonBlock);
         var map = Tiles(dir, "8X8D1", AreaMapBlock);
-        // A wall set's tile count fixes the size of each wall slot's symbol block (70 in PoR); 8X8D1 block 1 is the
-        // first one-block wall set, present on every disk.
-        var firstWall = Tiles(dir, "8X8D1", 1);
+        // A wall set's tile count fixes the size of each wall slot's symbol block (70 in PoR and Curse); 8X8D block 1 is
+        // the first one-block wall set: on disk 1 in PoR, on disk 2 in Curse (its 8X8D1 holds only 201–203; every Curse
+        // wall block is 70 tiles too, survey-cotab.md §2).
+        var firstWall = Enumerable.Range(1, 8).Select(d => dir.Picture($"8X8D{d}", 1)).FirstOrDefault(p => p is [_]) is [var w]
+            ? w.AsTiles() : Tiles(dir, "8X8D1", 1);
         var symbols = SymbolSet.FromCounts(common.Length / SymbolSet.TilePixels, firstWall.Length / SymbolSet.TilePixels);
         symbols.SetBlock(0, common);
         symbols.SetBlock(4, map);

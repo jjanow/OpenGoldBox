@@ -105,14 +105,13 @@ public class CotabProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void A_module_naming_it_is_refused_when_opened()
+    public void A_module_naming_it_opens_for_the_game_host()
     {
         var tmp = new TempFolder();
         var root = Path.Combine(tmp.Path, "cotab");
         Directory.CreateDirectory(root);
         new ModuleManifest { FormatVersion = "0.1", Id = "cotab", Vm = "ecl-cotab-1.3" }.Save(root);
-        var e = Assert.Throws<EclProfileNotRunnableException>(() => GoldBox.Data.Module.Por.PorModule.Open(root));
-        Assert.Same(C, e.Profile);
+        Assert.Same(C, GoldBox.Data.Module.Por.PorModule.Open(root).VmProfile); // PorModule.Playable: PoR's and Curse's sets
     }
 
     [Fact]

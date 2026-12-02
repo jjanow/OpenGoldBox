@@ -83,7 +83,13 @@ follows the same seam instead of inventing its own. Inputs:
 5. The routine ledger worked through by area. The VM and explore come first, then combat, spells, camp, shops,
    menus, files and the end game. Each area's routines are ported whole and confirmed under emulation or in DOSBox-X,
    as PoR's were (method s47).
-6. The Client on Curse, then the Amiga comparison and overlay, then the Curse release.
+   The game host: `PorGame` with a `PorGame.Cotab.cs` partial (`FromCotabSave`; ADDNPC through
+   `EncounterHost.NpcLoader`; hooks from projects Data cannot reference through `PorPlayer.ConfigureVm`), so the
+   Client keeps its one game type. `PorModule.Playable` lets Curse's handler set into the host. The 3D view's tables
+   come from `IGameContent.ViewTables()` (Curse: START.EXE by structure, `rules/view.json` in the module).
+6. The Client on Curse, then the Amiga comparison and overlay, then the Curse release. Started: `--module <Curse
+   module> [--save X] [--cotab DIR]` loads a save into play (no party menu or `--area` yet: save A without `--save`);
+   own saves in `saves/cotab/`.
 
 Each step keeps every PoR test green, with `GOLDBOX_POR_DIR` and `GOLDBOX_POR_AMIGA_DIR` set. A PoR difference that a
 refactor brings in is a regression, never a Curse cost.

@@ -118,12 +118,7 @@ public static class PorImporter
                 DataSegment = program.Ds,
                 Offsets = program.Offsets,
                 GnomeDefenseNames = program.GnomeDefenseNames?.ToList(),
-                View = program.View is { } v ? new ViewTablesDocument
-                {
-                    Start = [.. v.Layout.Start], Width = [.. v.Layout.Width], Height = [.. v.Layout.Height],
-                    Column = [.. v.Layout.Column], Row = [.. v.Layout.Row], SkyColours = [.. v.SkyColours],
-                    ExploreCommands = v.ExploreCommands?.ToList(),
-                } : null,
+                View = program.View is { } v ? ViewTablesDocument.From(v) : null,
                 Source = new SourceRef { Container = "START.EXE" },
             });
             if (PorRulesTables.Write(outDir, program))

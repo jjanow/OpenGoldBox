@@ -21,16 +21,19 @@ namespace GoldBox.Data.Por;
 /// <param name="Qol">The session's QoL save sections (<see cref="Module.QolSaveSections"/>): each Load hands them the
 /// save's sections; null = no QoL state.</param>
 /// <param name="Difficulty">Option DIFFICULTY, read at each LOADMON (<see cref="EncounterHost.Difficulty"/>); null = off.</param>
+/// <param name="ConfigureVm">Wires the VM once it is built, before anything runs: a later game's hooks that live in a
+/// project this one cannot reference (Curse: GoldBox.Characters <c>CotabVmHooks.Attach</c>, ADDNPC's recalculations).
+/// Null: nothing.</param>
 public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRunner Combat, IAreaUi Area,
     IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null, Module.QolSaveSections? Qol = null,
-    Func<DifficultyLevel?>? Difficulty = null);
+    Func<DifficultyLevel?>? Difficulty = null, Action<EclVm>? ConfigureVm = null);
 
 /// <summary>
 /// A running PoR game in a 3D area: the VM with the encounter host and the explore loop (<see cref="AreaLoop"/>), the
 /// map in memory read from <c>GEO&lt;disk&gt;.DAX</c>, the wall sets in <see cref="PorViewArt"/>, one generator for
 /// every roll. Host chain: VM → <see cref="EncounterHost"/> → <see cref="AreaHost"/> → the player's host.
 /// </summary>
-public sealed class PorGame
+public sealed partial class PorGame
 {
     /// <summary>Everything the game reads: the player's folder, or an imported module.</summary>
     public IGameContent Content { get; }
@@ -104,6 +107,9 @@ public sealed class PorGame
                 time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
         Loop.MapLoaded += m => Encounter.Map = new MapPlanes(m.PlanesArray);
         front.Target = Encounter;
+        if (content.Game == GameProfiles.Cotab)
+            WireCotab();
+        player.ConfigureVm?.Invoke(Vm);
     }
 
     /// <summary>

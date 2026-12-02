@@ -1770,6 +1770,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The save with the interface state DS:49F3 the program writes (2 camp, 0 the training hall).</summary>
     public string? SaveGame(char letter, byte interfaceState)
     {
+        // No Curse save writer yet (PLAN step 1, G6): a PoR-shaped save of Curse memory would not load again.
+        if (Game()?.Content.Game == GoldBox.Data.Games.GameProfiles.Cotab)
+            return "SAVING IS NOT BUILT FOR THIS GAME YET.";
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();

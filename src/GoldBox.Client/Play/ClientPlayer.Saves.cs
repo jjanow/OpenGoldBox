@@ -75,6 +75,8 @@ public sealed partial class ClientPlayer
     {
         if (Game() is not { } g || g.Memory is not { Party: { } party } mem)
             return null;
+        if (g.Content.Game == GoldBox.Data.Games.GameProfiles.Cotab)
+            return null; // no Curse save writer yet (SaveGame)
         var c4900 = mem.Cells4900.ToArray();
         var c6b00 = mem.Cells6B00.ToArray();
         byte disk = mem.Disk, previous = mem.PreviousDisk;

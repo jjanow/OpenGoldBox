@@ -330,8 +330,24 @@ public sealed record ProgramRulesDocument
     public SourceRef? Source { get; init; }
 }
 
+/// <summary>
+/// The 3D view's program tables: inside <c>rules/program.json</c> (PoR), or alone as <c>rules/view.json</c> for a game
+/// whose other program tables are not located (Curse, §16.1).
+/// </summary>
 public sealed record ViewTablesDocument
 {
+    public const string RelativePath = "rules/view.json";
+
+    public static ViewTablesDocument From(GoldBox.Data.Por.PorViewTables v) => new()
+    {
+        Start = [.. v.Layout.Start], Width = [.. v.Layout.Width], Height = [.. v.Layout.Height],
+        Column = [.. v.Layout.Column], Row = [.. v.Layout.Row], SkyColours = [.. v.SkyColours],
+        ExploreCommands = v.ExploreCommands?.ToList(),
+    };
+
+    public GoldBox.Data.Por.PorViewTables ToTables() =>
+        new(new GoldBox.Core.Explore.ViewLayout(Start, Width, Height, Column, Row), SkyColours, ExploreCommands);
+
     public required int[] Start { get; init; }
     public required int[] Width { get; init; }
     public required int[] Height { get; init; }

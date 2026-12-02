@@ -24,10 +24,20 @@ public static class CotabNpcLoader
     /// <c>MON&lt;disk&gt;CHA.DAX</c> block is missing (the program shows an error and halts). <paramref name="readFile"/>
     /// gives a game file's bytes by name (null when absent).
     /// </summary>
-    public static EclCharacter? Load(Func<string, byte[]?> readFile, int disk, byte id)
+    public static EclCharacter? Load(Func<string, byte[]?> readFile, int disk, byte id) =>
+        FromBlocks(Block(readFile, $"MON{disk}CHA.DAX", id), Block(readFile, $"MON{disk}SPC.DAX", id),
+            Block(readFile, $"MON{disk}ITM.DAX", id));
+
+    /// <summary>
+    /// The same from the content's monster (<see cref="Games.IGameContent.Monster"/>: a module's record and its item and
+    /// effect lists, the blocks' bytes in order), or null when the content has none (the program halts).
+    /// </summary>
+    public static EclCharacter? Load(GoldBox.Core.Game.MonsterData? monster) =>
+        monster is null ? null : FromBlocks(monster.Record, [.. monster.Effects.SelectMany(e => e)], [.. monster.Items.SelectMany(i => i)]);
+
+    private static EclCharacter? FromBlocks(byte[]? cha, byte[]? spc, byte[]? itm)
     {
-        var cha = Block(readFile, $"MON{disk}CHA.DAX", id);
-        if (cha is null)
+        if (cha is not { Length: > 0 })
             return null;
         // [?] A block shorter than 0x1A6 bytes: the program copies past its end (heap bytes); zero here.
         var record = new byte[RecordSize];
@@ -35,8 +45,8 @@ public static class CotabNpcLoader
         foreach (int o in (int[])[0x14D, 0x14F, 0xF2, 0xF4, 0x189, 0x18B, 0x18D, 0x18F])
             record[o] = record[o + 1] = 0;
         var c = new EclCharacter(record, EclProfiles.Cotab13.RecordSize);
-        c.Effects.AddRange(Chain(Block(readFile, $"MON{disk}SPC.DAX", id), EclCharacter.EffectRecordSize, 5));
-        c.Items.AddRange(Chain(Block(readFile, $"MON{disk}ITM.DAX", id), EclCharacter.ItemRecordSize, 0x2A));
+        c.Effects.AddRange(Chain(spc is { Length: > 0 } ? spc : null, EclCharacter.EffectRecordSize, 5));
+        c.Items.AddRange(Chain(itm is { Length: > 0 } ? itm : null, EclCharacter.ItemRecordSize, 0x2A));
         return c;
     }
 

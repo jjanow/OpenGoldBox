@@ -746,14 +746,18 @@ with PoR's codec and Curse's `classBits` (§11), read from START.EXE. The shippe
 (405 catalogue keys, 100 spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (no slot tables),
 `turnUndead`, `aiSteps`, `randomItems` under the `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
 experience stride 0x63 and levels 2–12, THAC0 13 levels, saves and thief levels 1–12); each rebuilds the program's
-bytes. No `rules/program.json` and no `rules/overland.json` (no tile map). Sound: `audio/dos/pcsound.json` from
+bytes. The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
+`view`): the wall-piece layout found by structure in Curse's START.EXE (`PorStartExe`; PoR's values exactly), the sky
+list at PoR's position before it `[?]` (Curse's backdrop not read), the command line. No `rules/program.json` and no
+`rules/overland.json` (no tile map). Sound: `audio/dos/pcsound.json` from
 Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data moved (origin 0x11A), `commands`
 `cotab-1.3`, the cue words in the file. Not imported yet, each named in the report's notes: the program tables not
 located yet. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,
 128 item types, 600 art blocks (579 pictures, 21 raw), 1 engine save; 1,639 comparisons (the `ITEMS` file and its
 types' fields, and 11 for the save files), all identical.
-The game host refuses the module (`PorModule.Open`: the handler set is not PoR's); `PorModule.OpenContent` opens it as
-content for the headless VM and tools.
+The game host opens the module (`PorModule.Playable`: PoR's and Curse's handler sets; SotSB's is refused) and loads a
+Curse save into play (`PorGame.FromCotabSave`, `docs/re/cotab-ecl.md` "Loading a save"); `PorModule.OpenContent`
+opens any known profile's module as content for the headless VM and tools.
 
 Every importer refuses another game's folder and names it (`GameDetector`: the configuration file START.EXE names, and
 files only one game has; `goldbox-import detect DIR`).

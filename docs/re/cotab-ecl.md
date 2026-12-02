@@ -379,6 +379,13 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
 - **Loading a save**: DS:4FDB (set by Load) keeps the init from clearing $4C00–$4C1F and $7F79–$7F82. The init does
   not clear it (PoR's does): the area loop clears it after the first vector 4 and the script switch that may follow.
   So a NEWECL in the loaded game's vector 4, and every init in that switch, keep the cells (`EclVm.RunLoadedGame`).
+  On the game host (`PorGame.FromCotabSave`): `CotabSaveGame.ApplyTo` (the memory, the members, the script), the map
+  and wall sets `CotabSaveGame.Load` names, then `RunLoadedGame`; ADDNPC goes to `CotabNpcLoader` (no rolls), the
+  recalculations to `CotabVmHooks` (needs Curse's program, the Client's `--cotab DIR`), the roster erase to
+  `CotabRosterFiles.Erase` only with ROSTER DELETES on (decided s61), in the engine's roster folder. Checked: for save A
+  and the nine fixture saves B–J the host runs the same instructions as the bare VM the golden traces confirm
+  (`CotabGameHostTests`). PoR's load routines that read PoR cells (`ReloadSavedMap`, `LoadRecovery`, `RunLoadedEntry`'s
+  interface draws) are not run on Curse memory.
 - **Area loop** `tpov_003c:3758` (OVR 0x4061), read whole. The VM's entry is `EclVm.RunAreaEntry` (called by
   `RunLoadedGame`), driven by the profile's `EclAreaLoopRules` (`EclProfile.AreaLoop`):
   - **Entry**: DS:4FD3 = 4, then 3 when $4BE6 = 0 (straight stores, DS:4FD4 untouched; `EntryGameModes`).

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ViewTablesDocument",
+  "type": "object",
+  "properties": {
+    "start": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "width": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "height": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "column": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "row": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "skyColours": {
+      "type": "string"
+    },
+    "exploreCommands": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "start",
+    "width",
+    "height",
+    "column",
+    "row",
+    "skyColours"
+  ]
+}

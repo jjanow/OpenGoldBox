@@ -100,11 +100,10 @@ public sealed class CotabImportTests
     }
 
     [CotabFact]
-    public void The_module_opens_as_content_but_the_game_host_refuses_it()
+    public void The_module_opens_as_content_and_for_the_game_host()
     {
         var (dir, _) = Module.Value;
-        var e = Assert.Throws<EclProfileNotRunnableException>(() => PorModule.Open(dir));
-        Assert.Same(EclProfiles.Cotab13, e.Profile);
+        Assert.Same(EclProfiles.Cotab13, PorModule.Open(dir).VmProfile); // the host plays Curse's handler set (G6)
         var m = PorModule.OpenContent(dir);
         Assert.Same(GameProfiles.Cotab, m.Game);
         Assert.Same(EclProfiles.Cotab13, m.VmProfile);

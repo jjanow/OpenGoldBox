@@ -65,7 +65,7 @@ Curse screens that print them.
 | Item name words | DS:1042 | DS:10A7 | string[20] array, PoR's locator (stride 21, 250+ readable words) | `gbitem.py` already reads it. **Not in the module** `[?]`: PoR's engine reads the words from `rules/program.json`'s data segment, which Curse does not get, so a Curse module names no item yet |
 | Camp menu line | DS:042A | DS:0508 | OVR 0x1B417 in `tpov_009d:242b` (0x196A0); found by the camp loop's opening, not PoR's DS:49F3 anchor | the line differs (Curse's own commands) |
 | Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text |
-| View tables, sky colours, explore line | (as PoR's locator finds them) | START | `PorStartExe` reads them from Curse's START.EXE `[?]` (not compared) | |
+| View tables, sky colours, explore line | START file 45114 (by structure) | START file 52826 | `PorStartExe` (PoR's locator, found once); written as `rules/view.json` | wall-piece layout equal to PoR's value for value; the command line found (six words, Curse's own); the sky list (PoR's position, 102 bytes before) `[?]`: Curse's backdrop `tpov_0116:0184` not read |
 
 Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.json` (PoR's shapes, profile
 `cotab-1.3`); each rebuilds its bytes (`CotabProgramTests`, and the importer notes a file that does not).

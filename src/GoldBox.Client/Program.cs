@@ -145,6 +145,18 @@ else
         var moduleDir = options.ModuleDirectory ?? ImportGame();
         IGameContent content = PorModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
+        // Curse of the Azure Bonds (PLAN step 1, G6): a save goes into play on the game host (PorGame.FromCotabSave);
+        // its party menu, --area jumps and screens are PoR's until G8, so a start without --save loads save A.
+        bool cotab = content.Game == GoldBox.Data.Games.GameProfiles.Cotab;
+        if (cotab && options.Area is not null)
+            throw new ArgumentException("--area is not built for Curse of the Azure Bonds yet: start from a save (--save)");
+        if (cotab && startAtMenu)
+        {
+            startAtMenu = false;
+            Console.Error.WriteLine("Curse of the Azure Bonds: no party menu yet; loading save A");
+        }
+        // The player's own saves: Curse's in a folder of their own, so a PoR save never loads into Curse.
+        string ownSaves = cotab ? Path.Combine(ClientSettings.SavesFolder, "cotab") : ClientSettings.SavesFolder;
         var art = PorViewArt.Load(content);
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
@@ -196,14 +208,14 @@ else
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }
-        player.SaveFolder = ClientSettings.SavesFolder;
+        player.SaveFolder = ownSaves;
         player.CampCare = CampCare.Options(settings, player.Qol); // lane A: FIX, spell sets, rest re-memorising
         // CLASS CONVERSIONS: a converted paladin or ranger sweeps as a fighter of its level (docs/party-tools.md).
         GoldBox.Core.Game.PartyTools.ConvertedSweeps = () => settings.ToolClassConversion;
         // The SAVES options (docs/saves-qol.md; all off = the original's slots A–J and menus).
-        player.Saves = new SaveBook(settings, ClientSettings.SavesFolder)
+        player.Saves = new SaveBook(settings, ownSaves)
         {
-            OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder),
+            OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder),
             ModuleArea = content is GoldBox.Data.Module.Por.PorModule pm ? pm.AreaDocument : null,
         };
         player.Saves.Register(player.Qol);
@@ -225,8 +237,17 @@ else
         }
         player.Qol.Register(ClientSettings.DifficultySection, settings.WriteDifficulty, n => settings.ReadDifficulty(n),
             reset: () => { }); // lane G; a new game keeps the level chosen (docs/qol-plan.md lane G)
+        // Curse's recalculations behind ADDNPC and the loader (CotabVmHooks) read Curse's program: --cotab DIR.
+        var cotabProgram = cotab ? CotabProgram() : null;
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
-            Difficulty: () => settings.DifficultyChoice);
+            Difficulty: () => settings.DifficultyChoice,
+            ConfigureVm: !cotab ? null : vm =>
+            {
+                if (cotabProgram is not null)
+                    GoldBox.Characters.CotabVmHooks.Attach(vm, cotabProgram);
+                else
+                    vm.Diagnostics.Add("Curse's record recalculations (ADDNPC, the loader) need its program: start with --cotab DIR");
+            });
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         string? savePath = null;
@@ -256,7 +277,9 @@ else
         };
         void RosterLoaded(PorGame g)
         {
-            if (settings.RosterDeletes && g.Memory.Party is { } party)
+            if (settings.RosterDeletes && g.CotabLoad is { } cl)
+                GoldBox.Data.Por.CotabRosterFiles.Erase(roster.Folder, cl.ErasedFiles); // Curse's tpov_00a1:0c90
+            else if (settings.RosterDeletes && g.Memory.Party is { } party)
                 roster.RemoveLoaded(party.Members);
         }
         IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ClientSettings.SavesFolder, content.SaveFolder) is not null)];
@@ -404,8 +427,8 @@ else
         {
             // The player's own saves (written by the camp) come first, then the module's shipped saves; engine saves
             // before original files, which are converted on load.
-            savePath = ClientOptions.ResolveSave(options.Save ?? "A", ClientSettings.SavesFolder, content.SaveFolder)
-                ?? throw new FileNotFoundException($"save {options.Save ?? "A"} not found in {ClientSettings.SavesFolder} or {content.Origin}");
+            savePath = ClientOptions.ResolveSave(options.Save ?? "A", ownSaves, content.SaveFolder)
+                ?? throw new FileNotFoundException($"save {options.Save ?? "A"} not found in {ownSaves} or {content.Origin}");
             Console.Error.WriteLine($"save: {savePath}");
         }
         // The entry runs on the logic thread, so its menus or text (if any) wait for the window; the game is handed over
@@ -415,7 +438,13 @@ else
         {
             game = options.Area is { } script && options.At is var (x, y, f)
                 ? PorGame.Enter(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
-                : PorGame.FromSave(content, art, savePath!, who, seed, started: g => game = WithSound(g));
+                : cotab
+                    ? PorGame.FromCotabSave(content, art, savePath!, who, seed, g =>
+                    {
+                        game = WithSound(g);
+                        RosterLoaded(g); // the loader's roster erase, before the entry (ROSTER DELETES, decided s61)
+                    })
+                    : PorGame.FromSave(content, art, savePath!, who, seed, started: g => game = WithSound(g));
         });
         if (runner.Fault is { } fault)
             throw fault;

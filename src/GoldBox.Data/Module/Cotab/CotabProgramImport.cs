@@ -40,6 +40,11 @@ public static class CotabProgramImport
             report.Notes.Add($"text/en.json: {CotabTextCatalog.Overlay.Count} of PoR's {PorTextCatalog.Overlay.Count + PorTextCatalog.Image.Count} " +
                              "text keys (PoR-only, other wording or not found: re/cotab-program-tables.md §1)");
 
+        if (ViewTables(game) is { } view)
+            ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
+        else
+            report.Notes.Add("START.EXE: wall-piece table not found: no rules/view.json");
+
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
         foreach (var (path, doc) in set.Present())
@@ -55,6 +60,25 @@ public static class CotabProgramImport
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
         report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §4): the spell-slot tables (levelStats.json has " +
                          "none), temple, effect name lists, NPC portraits, combat map; no rules/program.json");
+    }
+
+    /// <summary>
+    /// The 3D view's tables in the folder's START.EXE (<see cref="PorStartExe"/>, found by structure), or null when the
+    /// file or the table is missing.
+    /// </summary>
+    public static PorViewTables? ViewTables(CotabGameDirectory game)
+    {
+        if (game.Find("START.EXE") is not { } exe)
+            return null;
+        try
+        {
+            var s = PorStartExe.Open(exe);
+            return new PorViewTables(s.Layout, s.SkyColours, s.ExploreCommands);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The decoded rules files of the tables found (each null when its table was not found).</summary>

@@ -54,7 +54,7 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
     {
         var bytes = File.ReadAllBytes(savgam);
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
-        // Curse's module is content only (no game host yet), so it opens without the playable check.
+        // Opened as content: a Curse save goes into whichever module the caller names, checked by profile below.
         var target = cotabSave ? PorModule.OpenContent(moduleDir) : PorModule.Open(moduleDir);
         if (cotabSave && target.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13)
             throw new FormatException($"{savgam} is a Curse save; the module runs {target.VmProfile.Name}");

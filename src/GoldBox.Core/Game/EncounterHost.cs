@@ -625,6 +625,13 @@ public sealed class EncounterHost : IEclHost
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 
     /// <summary>
+    /// Another game's ADDNPC loader in place of PoR's (<see cref="CreateNpc"/>): the record as that program's loader
+    /// leaves it, or null when it has none. Curse: <c>tpov_00a1:329c</c> (GoldBox.Data <c>CotabNpcLoader</c>), which
+    /// draws no rolls, so PoR's random byte and portrait dice must not run there. Null: PoR's loader.
+    /// </summary>
+    public Func<ushort, EclCharacter?>? NpcLoader { get; set; }
+
+    /// <summary>
     /// ADDNPC's record (GAME.OVR 0x1F248, docs/re/ecl-format.md "Party, damage and text-box opcodes"): the monster
     /// loader (five 1d6), record 0xAB = Random(256), then the portrait: one of the classes with a level above 0
     /// (bytes 0x96..0x9C, signed; none: class 2) picked by 1d(count); body 0xBC from the DS table for that class
@@ -633,6 +640,8 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public EclCharacter? CreateNpc(ushort monster)
     {
+        if (NpcLoader is { } load)
+            return load(monster);
         var c = LoadMonsterRecord((byte)monster);
         c[CreatureField.RandomByte] = (byte)Random(256);
         var classes = new List<int>();

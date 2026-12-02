@@ -44,6 +44,13 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     PorProgramData? Program();
 
     /// <summary>
+    /// The 3D view's program tables (the wall-piece layout DS:0C8C, the sky colour list, the command line): the
+    /// program's (<see cref="Program"/>), or a game's own where its other tables are not located yet (Curse: START.EXE
+    /// read by structure, <see cref="PorStartExe"/>; a module's <c>rules/view.json</c>). Null when absent.
+    /// </summary>
+    PorViewTables? ViewTables() => Program()?.View;
+
+    /// <summary>
     /// Art block <paramref name="id"/> of DAX file <paramref name="file"/> (name without <c>.DAX</c>, e.g. <c>CPIC3</c>,
     /// <c>8X8D1</c>, <c>DUNGCOM</c>) as a picture's frames (one frame unless the block is an animation), or null when
     /// absent or not a picture.

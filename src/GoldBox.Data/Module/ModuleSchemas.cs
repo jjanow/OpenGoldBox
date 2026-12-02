@@ -35,6 +35,7 @@ public static class ModuleSchemas
         ("rules-random-items.schema.json", typeof(RandomItemsDocument)),
         ("rules-temple.schema.json", typeof(TempleDocument)),
         ("rules-combat-map.schema.json", typeof(CombatMapDocument)),
+        ("rules-view.schema.json", typeof(ViewTablesDocument)),
         ("overland.schema.json", typeof(OverlandDocument)),
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),
