@@ -16,32 +16,41 @@ public readonly record struct SpellInfo(byte CastClass, byte Level, byte RangeFi
         b[10], b[11], b[12], b[13], b[14], b[15]);
 }
 
-/// <summary>The spell table, 67 entries (1..56 spells, 57..67 item powers), read from the player's program.</summary>
+/// <summary>
+/// The spell table read from the player's program: PoR 67 entries (1..56 spells, 57..67 item powers), Curse 100
+/// (<see cref="Size"/>; docs/re/cotab-program-tables.md §2).
+/// </summary>
 public sealed class SpellTable
 {
+    /// <summary>PoR's entry count; a table of another size says so in <see cref="Size"/>.</summary>
     public const int Count = 67, EntrySize = 16;
     /// <summary>DS offset of entry 0 (entry id at DS:31FA + 16·id).</summary>
     public const int DsOffset = 0x31FA;
 
-    private readonly SpellInfo[] _e = new SpellInfo[Count + 1];
+    private readonly SpellInfo[] _e;
 
-    public SpellTable(IReadOnlyDictionary<int, SpellInfo> entries)
+    /// <summary>The entries 1..<see cref="Size"/> (ids 1..<paramref name="size"/>, PoR's 67 by default).</summary>
+    public int Size { get; }
+
+    public SpellTable(IReadOnlyDictionary<int, SpellInfo> entries, int size = Count)
     {
+        Size = size;
+        _e = new SpellInfo[size + 1];
         foreach (var (k, v) in entries)
-            if (k is >= 1 and <= Count)
+            if (k >= 1 && k <= size)
                 _e[k] = v;
     }
 
-    /// <summary>From the data segment bytes (DS:31FA + 16 onwards: 67 × 16).</summary>
-    public static SpellTable FromBytes(ReadOnlySpan<byte> entries1To67)
+    /// <summary>From the data segment bytes (entry 1 onwards: <paramref name="size"/> × 16; PoR DS:31FA + 16).</summary>
+    public static SpellTable FromBytes(ReadOnlySpan<byte> entries, int size = Count)
     {
         var d = new Dictionary<int, SpellInfo>();
-        for (int i = 1; i <= Count && i * EntrySize <= entries1To67.Length; i++)
-            d[i] = SpellInfo.From(entries1To67.Slice((i - 1) * EntrySize, EntrySize));
-        return new SpellTable(d);
+        for (int i = 1; i <= size && i * EntrySize <= entries.Length; i++)
+            d[i] = SpellInfo.From(entries.Slice((i - 1) * EntrySize, EntrySize));
+        return new SpellTable(d, size);
     }
 
-    public SpellInfo this[int id] => id is >= 0 and <= Count ? _e[id] : default;
+    public SpellInfo this[int id] => id >= 0 && id <= Size ? _e[id] : default;
 }
 
 /// <summary>What 0x14C0F does with a known spell (<see cref="FightSpells.CombatCastStep"/>).</summary>

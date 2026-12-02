@@ -58,8 +58,8 @@ public static class CotabProgramImport
         var missing = PorRulesProfiles.Cotab13.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
         if (missing.Count > 0)
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
-        report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §4): the spell-slot tables (levelStats.json has " +
-                         "none), temple, effect name lists, NPC portraits, combat map; no rules/program.json");
+        report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §5): the spell-slot tables (levelStats.json has " +
+                         "none), temple, effect name lists, NPC portraits; no rules/program.json");
     }
 
     /// <summary>
@@ -98,6 +98,26 @@ public static class CotabProgramImport
             TurnUndead = o.TurnUndead is { } tu ? PorRulesTables.DecodeTurnUndead(ds, tu, profile) : null,
             AiSteps = o.AiSteps is { } ai ? PorRulesTables.DecodeAiSteps(ds, ai, profile) : null,
             RandomItems = o.RandomItems is { } ri ? PorRulesTables.DecodeRandomItems(ds, ri, profile) : null,
+            CombatMap = CombatMapAt(ds, o.CombatMap) ? PorRulesTables.DecodeCombatMap(ds, profile) : null,
         };
+    }
+
+    /// <summary>
+    /// The located combat map offsets are the ones the <c>cotab-1.3</c> profile names (the module's file is checked
+    /// against them) and hold the tables (the direction table checks).
+    /// </summary>
+    private static bool CombatMapAt(byte[] ds, CombatMapOffsets? at)
+    {
+        if (at != PorRulesProfiles.Cotab13.CombatMap)
+            return false;
+        try
+        {
+            PorCombatTables.Load(ds, null, at);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

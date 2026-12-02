@@ -16,8 +16,15 @@ public static class PorFight
     /// GAME.OVR and <c>ITEMS</c>, or a module's <c>rules/program.json</c> and <c>records/itemTypes.json</c>); null when
     /// a table is not found.
     /// </summary>
-    public static FightKit? Kit(IGameContent content) =>
-        content.Program() is { } program && content.ItemTypes() is { } items ? program.FightKit(items) : null;
+    /// <remarks>Curse: <see cref="Cotab.CotabFight.Kit"/> from <see cref="IGameContent.RulesTables"/>.</remarks>
+    public static FightKit? Kit(IGameContent content)
+    {
+        if (content.ItemTypes() is not { } items)
+            return null;
+        if (content.Game == GameProfiles.Cotab)
+            return content.RulesTables() is { } rules ? Cotab.CotabFight.Kit(rules, items) : null;
+        return content.Program()?.FightKit(items);
+    }
 
     /// <summary>The kit from the program and the base item table; null when a table is not found.</summary>
     public static FightKit? Kit(PorProgram program, BaseItemTable items) =>

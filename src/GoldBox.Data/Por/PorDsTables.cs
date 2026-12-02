@@ -29,13 +29,14 @@ public static class PorDsTables
         return System.Text.Encoding.Latin1.GetString(b);
     }
 
-    /// <summary>The spell table at its DS base (entry 0 is skipped, as the program indexes from 1), or null when cut off.</summary>
-    public static SpellTable? Spells(ReadOnlySpan<byte> ds, int @base)
+    /// <summary>The spell table at its DS base (entry 0 is skipped, as the program indexes from 1), ids
+    /// 1..<paramref name="count"/> (PoR 67, Curse 100), or null when cut off.</summary>
+    public static SpellTable? Spells(ReadOnlySpan<byte> ds, int @base, int count = SpellTable.Count)
     {
         int start = @base + SpellTable.EntrySize;
-        if (start + SpellTable.Count * SpellTable.EntrySize > ds.Length)
+        if (start + count * SpellTable.EntrySize > ds.Length)
             return null;
-        return SpellTable.FromBytes(ds.Slice(start, SpellTable.Count * SpellTable.EntrySize));
+        return SpellTable.FromBytes(ds.Slice(start, count * SpellTable.EntrySize), count);
     }
 
     /// <summary>Experience table entries (8 classes × 14 levels + 1, signed dwords), or null when cut off.</summary>

@@ -193,6 +193,15 @@ public sealed class PorModule : IGameContent
     private PorProgramData? _program;
     private bool _programRead;
 
+    private PorRulesSet? _rules;
+
+    /// <summary>
+    /// The decoded rules files (<c>rules/*.json</c>) of a game read without <c>rules/program.json</c> (Curse), or null
+    /// for the others (theirs are laid over the program's data segment in <see cref="Program"/>).
+    /// </summary>
+    public PorRulesSet? RulesTables() =>
+        Game == GameProfiles.Cotab ? _rules ??= PorRulesTables.Read(Modules) : null;
+
     /// <summary><c>rules/program.json</c> with <c>text/en.json</c>, or null when the module has no program rules.</summary>
     public PorProgramData? Program()
     {

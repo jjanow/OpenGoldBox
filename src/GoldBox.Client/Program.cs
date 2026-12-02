@@ -251,7 +251,8 @@ else
         string? savePath = null;
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
         var tables = program?.CreationTables();
-        var items = PorFight.Kit(content)?.Items;
+        // Curse: the menu pages keep no item table yet (its kit's ITEMS is not checked on those pages, PLAN G8).
+        var items = cotab ? null : PorFight.Kit(content)?.Items;
         if (startAtMenu && tables is null && !cotab)
             throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");
         if (startAtMenu && items is null && !cotab)

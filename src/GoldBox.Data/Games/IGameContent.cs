@@ -43,6 +43,13 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <summary>The program's tables and texts (START.EXE / GAME.OVR, or the module's rules and text), or null.</summary>
     PorProgramData? Program();
 
+    /// <summary>
+    /// The decoded rules tables of a game read without <see cref="Program"/> (Curse: a module's <c>rules/*.json</c>, or
+    /// the same tables decoded from the folder's program), or null; <see cref="PorFight.Kit(IGameContent)"/> builds
+    /// Curse's fight kit from them.
+    /// </summary>
+    Module.Por.PorRulesSet? RulesTables() => null;
+
     /// <summary>The program's texts by catalogue key (a module's <c>text/en.json</c>), also when the module has no
     /// <c>rules/program.json</c> (Curse); null when there are none.</summary>
     IReadOnlyDictionary<string, string>? ModuleTexts() => Program()?.Texts;

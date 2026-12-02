@@ -31,6 +31,8 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     public int SaveLastLevel { get; init; } = SaveTable.LastLevel;
     /// <summary>The last thief level decoded (PoR 9, Curse 12); the race table follows the level table.</summary>
     public int ThiefLastLevel { get; init; } = ThiefLevelTable.LastLevel;
+    /// <summary>Where the program reads the combat map's tables (<c>rules/combatMap.json</c> must name these offsets).</summary>
+    public CombatMapOffsets CombatMap { get; init; } = CombatMapOffsets.Por13;
 }
 
 public static class PorRulesProfiles
@@ -51,10 +53,11 @@ public static class PorRulesProfiles
     [
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
         TurnUndeadDocument.RelativePath, AiStepsDocument.RelativePath, RandomItemsDocument.RelativePath,
+        CombatMapDocument.RelativePath,
     ], SpellCount: 100)
     {
         ExperienceStride = 0x63, ExperienceLastLevel = 12, Thac0Levels = 13, SaveStride = 0x3C, SaveLastLevel = 12,
-        ThiefLastLevel = 12,
+        ThiefLastLevel = 12, CombatMap = CombatMapOffsets.Cotab13,
     };
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13];
@@ -330,42 +333,47 @@ public static class PorRulesTables
         Rows = [.. Enumerable.Range(0, rows).Select(r => signed ? S8s(ds, off + cols * r, cols) : U8s(ds, off + cols * r, cols))],
     };
 
-    public static CombatMapDocument DecodeCombatMap(byte[] ds, string profile) => new()
+    /// <summary>The combat map's tables at the offsets of <paramref name="profile"/> (<see cref="PorRulesProfile.CombatMap"/>).</summary>
+    public static CombatMapDocument DecodeCombatMap(byte[] ds, string profile)
     {
-        Profile = profile,
-        Terrain = new TerrainTable
+        var at = PorRulesProfiles.ForRules(profile).CombatMap;
+        return new()
         {
-            DsOffset = PorCombatTables.Terrain,
-            Entries = [.. Enumerable.Range(0, TerrainTable.Count).Select(t =>
+            Profile = profile,
+            Terrain = new TerrainTable
             {
-                var e = U8s(ds, PorCombatTables.Terrain + 4 * t, 4);
-                return new TerrainEntry { Terrain = t, MoveCost = e[0], SightHeight = e[1], BlockingHeight = e[2], Tile = e[3] };
-            })],
-        },
-        IconCells = new IconCellTable
-        {
-            DsOffset = PorCombatTables.IconDelta,
-            Sizes = [.. Span(IconCellTable.FirstSize, IconCellTable.LastSize).Select(s => new IconSize
-            {
-                Size = s,
-                Cells = [.. Enumerable.Range(0, IconCellTable.Cells).Select(c => new CellDelta
+                DsOffset = at.Terrain,
+                Entries = [.. Enumerable.Range(0, TerrainTable.Count).Select(t =>
                 {
-                    Dx = S8(ds, PorCombatTables.IconDelta + 8 * s + 2 * c),
-                    Dy = S8(ds, PorCombatTables.IconDelta + 8 * s + 2 * c + 1),
+                    var e = U8s(ds, at.Terrain + 4 * t, 4);
+                    return new TerrainEntry { Terrain = t, MoveCost = e[0], SightHeight = e[1], BlockingHeight = e[2], Tile = e[3] };
                 })],
-            })],
-        },
-        Placement = new PlacementTables
-        {
-            RingDirection = Grid(ds, PorCombatTables.RingDir, 4, 4, false),
-            RingStart = Grid(ds, PorCombatTables.RingStart, 4, 4, false),
-            QuadDirection = Grid(ds, PorCombatTables.QuadDir, 1, 4, false),
-            StartQuadX = Grid(ds, PorCombatTables.StartQuadX, 2, 4, true),
-            StartQuadY = Grid(ds, PorCombatTables.StartQuadY, 2, 4, true),
-            RowBand = Grid(ds, PorCombatTables.RowBand, 5, 12, true),
-        },
-        Source = StartExe,
-    };
+            },
+            IconCells = new IconCellTable
+            {
+                DsOffset = at.IconDelta,
+                Sizes = [.. Span(IconCellTable.FirstSize, IconCellTable.LastSize).Select(s => new IconSize
+                {
+                    Size = s,
+                    Cells = [.. Enumerable.Range(0, IconCellTable.Cells).Select(c => new CellDelta
+                    {
+                        Dx = S8(ds, at.IconDelta + 8 * s + 2 * c),
+                        Dy = S8(ds, at.IconDelta + 8 * s + 2 * c + 1),
+                    })],
+                })],
+            },
+            Placement = new PlacementTables
+            {
+                RingDirection = Grid(ds, at.RingDir, 4, 4, false),
+                RingStart = Grid(ds, at.RingStart, 4, 4, false),
+                QuadDirection = Grid(ds, at.QuadDir, 1, 4, false),
+                StartQuadX = Grid(ds, at.StartQuadX, 2, 4, true),
+                StartQuadY = Grid(ds, at.StartQuadY, 2, 4, true),
+                RowBand = Grid(ds, at.RowBand, 5, 12, true),
+            },
+            Source = StartExe,
+        };
+    }
 
     // ---- encode ------------------------------------------------------------------------------------------------------
 
@@ -528,17 +536,18 @@ public static class PorRulesTables
         void Fixed(string name, int have, int want)
         {
             if (have != want)
-                throw w.Error($"{name} at DS:{have:X4}: the engine reads it at DS:{want:X4} (v1.3)");
+                throw w.Error($"{name} at DS:{have:X4}: the engine reads it at DS:{want:X4} ({m.Profile})");
         }
-        Fixed("terrain", m.Terrain.DsOffset, PorCombatTables.Terrain);
-        Fixed("iconCells", m.IconCells.DsOffset, PorCombatTables.IconDelta);
+        var at = PorRulesProfiles.ForRules(m.Profile).CombatMap;
+        Fixed("terrain", m.Terrain.DsOffset, at.Terrain);
+        Fixed("iconCells", m.IconCells.DsOffset, at.IconDelta);
         var p = m.Placement;
-        Fixed("ringDirection", p.RingDirection.DsOffset, PorCombatTables.RingDir);
-        Fixed("ringStart", p.RingStart.DsOffset, PorCombatTables.RingStart);
-        Fixed("quadDirection", p.QuadDirection.DsOffset, PorCombatTables.QuadDir);
-        Fixed("startQuadX", p.StartQuadX.DsOffset, PorCombatTables.StartQuadX);
-        Fixed("startQuadY", p.StartQuadY.DsOffset, PorCombatTables.StartQuadY);
-        Fixed("rowBand", p.RowBand.DsOffset, PorCombatTables.RowBand);
+        Fixed("ringDirection", p.RingDirection.DsOffset, at.RingDir);
+        Fixed("ringStart", p.RingStart.DsOffset, at.RingStart);
+        Fixed("quadDirection", p.QuadDirection.DsOffset, at.QuadDir);
+        Fixed("startQuadX", p.StartQuadX.DsOffset, at.StartQuadX);
+        Fixed("startQuadY", p.StartQuadY.DsOffset, at.StartQuadY);
+        Fixed("rowBand", p.RowBand.DsOffset, at.RowBand);
 
         w.Count("terrain entries", m.Terrain.Entries.Count, TerrainTable.Count);
         foreach (var t in m.Terrain.Entries)

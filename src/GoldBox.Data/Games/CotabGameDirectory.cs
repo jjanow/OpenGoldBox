@@ -12,6 +12,21 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
 {
     public override PorProgramData? Program() => null;
 
+    private Module.Por.PorRulesSet? _rules;
+    private bool _rulesRead;
+
+    /// <summary>The rules tables decoded from START.EXE / GAME.OVR as the importer writes them
+    /// (<see cref="Module.Cotab.CotabProgramImport.Decode"/>), or null without START.EXE.</summary>
+    public Module.Por.PorRulesSet? RulesTables()
+    {
+        if (!_rulesRead)
+        {
+            _rulesRead = true;
+            _rules = Cotab.CotabProgram.Open(this) is { } p ? Module.Cotab.CotabProgramImport.Decode(p) : null;
+        }
+        return _rules;
+    }
+
     private PorViewTables? _view;
     private bool _viewRead;
 

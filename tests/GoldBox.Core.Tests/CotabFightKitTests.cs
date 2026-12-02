@@ -1,0 +1,83 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Cotab;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Cotab;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// Curse's fight kit (PLAN step 1 G6; docs/re/cotab-program-tables.md §3 and §7): the combat map's tables located
+/// through their readers, carried by the module as <c>rules/combatMap.json</c>, and the kit built from the rules files
+/// of the folder and of the module alike.
+/// </summary>
+public sealed class CotabFightKitTests
+{
+    private static readonly Lazy<CotabProgram> Curse = new(() => CotabProgram.Open(new CotabGameDirectory(CotabData.Dir!))!);
+
+    private static (string Dir, PorImportReport Report) Module() =>
+        TestImportCache.Import("cotab-module", CotabData.Dir!, importer: (g, o) => CotabImporter.Import(g, o));
+
+    [CotabFact]
+    public void The_combat_map_tables_sit_where_their_readers_say()
+    {
+        Assert.Equal(CombatMapOffsets.Cotab13, Curse.Value.Offsets.CombatMap);
+        var c = Curse.Value.Program.Ds;
+        var t = PorCombatTables.Load(c, null, CombatMapOffsets.Cotab13); // the direction table checks
+        Assert.Null(t.WildMap); // the arena builder tpov_005d:0fc8 reads no wilderness map
+        // Terrain 64 and 65 read the icon table's first bytes, as PoR's.
+        Assert.Equal(CombatMapOffsets.Cotab13.IconDelta, CombatMapOffsets.Cotab13.Terrain + 64 * CombatTables.TerrainEntrySize);
+        if (!PorData.Present)
+            return;
+        var p = PorProgram.Open(PorData.Open())!.Ds;
+        var po = CombatMapOffsets.Por13;
+        var co = CombatMapOffsets.Cotab13;
+        // The placement tables and the icon footprints of sizes 1–4 are PoR's; the terrain table is Curse's own.
+        Assert.Equal(p.Slice(po.RingDir, 0x34 + 60).ToArray(), c.Slice(co.RingDir, 0x34 + 60).ToArray());
+        Assert.Equal(p.Slice(po.IconDelta + 8, 32).ToArray(), c.Slice(co.IconDelta + 8, 32).ToArray());
+        Assert.NotEqual(p.Slice(po.Terrain, 256).ToArray(), c.Slice(co.Terrain, 256).ToArray());
+    }
+
+    [CotabFact]
+    public void The_module_and_the_folder_give_the_same_kit()
+    {
+        var (dir, report) = Module();
+        Assert.True(File.Exists(Path.Combine(dir, CombatMapDocument.RelativePath)));
+        Assert.DoesNotContain(report.Notes, n => n.Contains("not found in the program"));
+        var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!));
+        var module = PorFight.Kit(PorModule.Open(dir));
+        Assert.NotNull(folder);
+        Assert.NotNull(module);
+        foreach (var k in new[] { folder, module })
+        {
+            Assert.Equal(100, k.Spells.Size);
+            // Left out until Curse's routines are ported: PoR's shapes would misread Curse's tables.
+            Assert.Null(k.Experience);
+            Assert.Null(k.LevelTables);
+            Assert.Null(k.Names);
+            Assert.Null(k.Tables.WildMap);
+        }
+        Assert.Equal(folder.AiSteps, module.AiSteps);
+        Assert.Equal(folder.Tables.Terrain, module.Tables.Terrain);
+        Assert.Equal(folder.Tables.RowBand, module.Tables.RowBand);
+        Assert.Equal(folder.Tables.IconDeltaBytes, module.Tables.IconDeltaBytes);
+        for (int id = 1; id <= 100; id++)
+            Assert.Equal(folder.Spells[id], module.Spells[id]);
+        // The kit reads the program's bytes: spell 9's casting class (Curse 2), turn undead row 1.
+        var ds = Curse.Value.Program.Ds;
+        Assert.Equal(ds[0x37DC + 16 * 9], module.Spells[9].CastClass);
+        Assert.Equal(ds.Slice(0x2B8 + 6, 30).ToArray(), module.AiSteps.Skip(6).Take(30).ToArray());
+    }
+
+    [CotabFact]
+    public void A_combat_map_file_at_other_offsets_is_refused()
+    {
+        var set = CotabProgramImport.Decode(Curse.Value);
+        var moved = set.CombatMap! with { Terrain = set.CombatMap.Terrain with { DsOffset = PorCombatTables.Terrain } };
+        Assert.Throws<RulesTablesException>(() => PorRulesTables.Encode(moved));
+    }
+}

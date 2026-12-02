@@ -540,7 +540,7 @@ names (from GAME.OVR's code), and the 3D view's tables (piece layout, sky colour
 kept whole because the program reads some tables past their ends (level stats, portrait bytes for any gender). The
 engine reads the tables through `PorProgramData`, built either from the program files or from this file, with the
 same reader (`PorDsTables`), so the two give identical tables (round trip `PROGRAM`). The combat map's tables are at
-fixed v1.3 DS offsets, checked. Code segments are not copied.
+fixed v1.3 DS offsets, checked (the rules profile names them: `CombatMapOffsets`; Curse's below). Code segments are not copied.
 
 **Decoded tables.** Next to `program.json` the importer writes one named-field file per table group
 (`src/GoldBox.Data/Module/RulesDocuments.cs`, codec `PorRulesTables`). Each names its `profile` and, per table, the
@@ -556,7 +556,7 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | `rules/aiSteps.json` | 02AE (5 × row + attempt) | rows 1..6 × attempts 1..5 |
 | `rules/randomItems.json` | 0970 (2 × (n + field)) | the 19 entries n = 1 + 8k, eight words each (item-format.md) |
 | `rules/temple.json` | 00F1 (41 × k) | the ten heal names, string[40] (non-zero slack kept as `padding`) |
-| `rules/combatMap.json` | 2744, 2844, 02D2–0341 | terrain 0..63; icon cells sizes 1..7; ring direction / start, quad direction, start quads, row bands (the wilderness map at 3648 is in `rules/overland.json`) |
+| `rules/combatMap.json` | 2744, 2844, 02D2–0341 (Curse: 26A4, 27A4, 02DC–034B) | terrain 0..63; icon cells sizes 1..7; ring direction / start, quad direction, start quads, row bands (the wilderness map at 3648 is in `rules/overland.json`; Curse has none). The offsets must be the profile's |
 
 A file owns only the cells it names. The tables interleave in the data segment: a class's experience cells for levels
 10..13 are the cleric (class 0) and magic-user (class 5) spell slots; the cells of levels 0 and 1 are other data `[?]`;
@@ -745,9 +745,10 @@ with PoR's codec and Curse's `classBits` (§11), read from START.EXE. The shippe
 (`CotabEngineSave`, §15 "Curse"). The program (`CotabProgramImport`, `re/cotab-program-tables.md`): `text/en.json`
 (429 catalogue keys: 405 paired with PoR's, 24 of Curse's own for the start menu (`re/cotab-start-menu.md`); 100
 spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (no slot tables),
-`turnUndead`, `aiSteps`, `randomItems` under the `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
+`turnUndead`, `aiSteps`, `randomItems`, `combatMap` under the `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
 experience stride 0x63 and levels 2–12, THAC0 13 levels, saves and thief levels 1–12); each rebuilds the program's
-bytes. The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
+bytes. With no `rules/program.json`, the engine builds Curse's fight kit from these files (`CotabFight`: encoded into
+an empty data segment and read at Curse's offsets; `re/cotab-program-tables.md` §7). The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
 `view`): the wall-piece layout found by structure in Curse's START.EXE (`PorStartExe`; PoR's values exactly), the sky
 list at PoR's position before it `[?]` (Curse's backdrop not read), the command line. No `rules/program.json` and no
 `rules/overland.json` (no tile map). Sound: `audio/dos/pcsound.json` from
@@ -807,8 +808,9 @@ files only one game has; `goldbox-import detect DIR`).
 8. Decoded rules tables (§12) and the rules profile (§5.2): eight `rules/*.json` files with named fields, laid over
    `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round trip, 8 files), the
    module's tables equal the program's, a changed field changes the table, and the schemas and strict reads cover them.
-   The rules profile also carries each table's dimensions; `cotab-1.3` (Curse) has six of the eight files, with Curse's
-   dimensions and `levelStats.json` without spell-slot tables (`re/cotab-program-tables.md`).
+   The rules profile also carries each table's dimensions and the combat map's offsets; `cotab-1.3` (Curse) has seven
+   of the eight files (no temple), with Curse's dimensions and `levelStats.json` without spell-slot tables
+   (`re/cotab-program-tables.md`).
 
 ## 18. Open `[?]`
 

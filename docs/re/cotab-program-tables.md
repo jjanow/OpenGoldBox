@@ -67,8 +67,24 @@ Curse screens that print them.
 | Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text |
 | View tables, sky colours, explore line | START file 45114 (by structure) | START file 52826 | `PorStartExe` (PoR's locator, found once); written as `rules/view.json` | wall-piece layout equal to PoR's value for value; the command line found (six words, Curse's own); the sky list (PoR's position, 102 bytes before) `[?]`: Curse's backdrop `tpov_0116:0184` not read |
 
-Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.json` (PoR's shapes, profile
-`cotab-1.3`); each rebuilds its bytes (`CotabProgramTests`, and the importer notes a file that does not).
+**Combat map** (s100). PoR reads its tables at fixed DS offsets (`PorCombatTables`, `combat-map.md` "Tables"); each
+Curse offset is the immediate of a `mov al,[di+imm]` (8A 85) reader at its place in v1.3's GAME.OVR, and the readers
+of a table's other bytes agree (`CotabProgram.CombatMap`, which reads only the 272,137-byte overlay):
+
+| Table | Curse | PoR | Readers (Curse) | Check |
+|---|---|---|---|---|
+| Directions x / y | DS:2696 / 269F | DS:2736 / 273F | `tpov_005d:03bb` / `:03d0` and ten more pairs | the 18 bytes are Core's `CombatTables.DirDx` / `DirDy` |
+| Terrain (4 bytes each) | DS:26A4 | DS:2744 | byte 0 `tpov_0057:0dbf`, byte 1 `tpov_011c:0455`, byte 2 `:04d2`, byte 3 `tpov_0121:0245`; `mov bp,26A4` at five places as PoR's `mov bp,2744` | Curse's own values: sight height 1 where PoR has 0, other costs and tiles; entries 64 and 65 are the icon table's first bytes, as PoR's |
+| Icon cells | DS:27A4 | DS:2844 | `tpov_0121:0037` (dx) / `:0057` (dy) | sizes 1–4 equal PoR's |
+| Ring direction, ring start, arena direction, start x, start y, row bands | DS:02DC, 02EC, 02FC, 0300, 0308, 0310 | DS:02D2 … 0306 (+ 0x0A) | the fight start's unit `tpov_005d`: `:1682`, `:13ce`, `:1162`, `:1449`, `:147b`, `:1941` | the 0x70 bytes equal PoR's |
+| Wilderness map | none | DS:3648 | — | Curse's wilderness arena builder `tpov_005d:0fc8` (PoR 0xD785, CHANGED-logic) fills the arena with 23 and takes the centre's terrain from a byte at +0x342 of the record DS:4FB2 points to `[?]` (which record is not read); no tile map |
+
+`tpov_005d:1449`'s DS:0300 also has writers (`mov [di+0300],bl` at OVR 0x180AB …, another unit) `[?]`: another array
+whose index reaches the same base, not read.
+
+Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.json`, `rules/combatMap.json` (PoR's
+shapes, profile `cotab-1.3`, which names the combat map's offsets: `CombatMapOffsets.Cotab13`); each rebuilds its bytes
+(`CotabProgramTests`, `CotabFightKitTests`, and the importer notes a file that does not).
 
 ## 4. Experience and level stats
 
@@ -105,7 +121,6 @@ keeps PoR's.
   (`tpov_0042:0b11`, partner of 0x4F4E) is CHANGED-logic.
 - **Effect handler name lists** (PoR handlers 18, 26, 47, 48): PoR's pattern finds none.
 - **NPC portrait tables** (ADDNPC): PoR's pattern finds none.
-- **Combat map tables**: PoR reads them at fixed DS offsets (`PorCombatTables`); Curse's places are not read.
 - **Overland**: section 6.
 
 No `rules/program.json` is written: the engine's raw data-segment readers use PoR's fixed offsets.
@@ -144,3 +159,23 @@ With index 0 first, names and entries agree where they can be checked: 0 Tilvert
 script 49, and coming back from 48 sets 9), 13 Myth Drannor (entry: script 64, and coming back from 64 sets 13). `[?]`
 Index 4 (the Standing Stones' name) takes the sewers branch (script 3), as do 10 and 12; not confirmed by a run. A
 DOSBox-X trace should confirm the tables before the remaster draws travel from them.
+
+## 7. The fight kit
+
+`CotabFight.Kit` builds Core's `FightKit` from the decoded files (spells, AI steps, turn undead, combat map), as a
+module carries them or as the importer decodes them from the folder's program (`PorFight.Kit` takes this path for a
+Curse game, through `IGameContent.RulesTables`). A Curse module has no `rules/program.json`, so the files are encoded
+into an empty data segment and read at their own offsets; cells no file owns read 0 (row 0 of the AI step pattern and
+of the turn-undead table, which the readers do not index `[?]`). The spell table holds Curse's 100 ids
+(`SpellTable.Size`). Left out, each `[?]`, because Core's readers have PoR's shapes and Curse's routines differ:
+
+- the experience table (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4);
+- the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
+- the effect handlers' name lists (not located, §5);
+- the wilderness map (Curse has none; its arena builder is not ported).
+
+**Tried headless (s100):** PoR's fight on the Tavern brawl (save A, LOADMON 4 × 10, picture 4), built from this kit
+through `FightKit.Create` with every creature on Quick, placed 16 creatures and ran 10 rounds without an exception.
+That is PoR's code reading the 422-byte record at PoR's offsets in places, so it proves the kit, not the fight: the
+game host builds no fight for Curse (`PorGame`: no `FightBuilder`), and COMBAT keeps the stand-in until Curse's fight
+(`tpov_0057:0100`, start `tpov_005d:1c3b`) is ported.

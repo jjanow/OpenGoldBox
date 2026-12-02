@@ -21,6 +21,8 @@ public sealed record CotabProgramOffsets
     public int ExperienceStride { get; init; }
     /// <summary>The level-stats routine's tables (<see cref="CotabProgram.LevelTables"/>), or null.</summary>
     public CotabLevelTables? LevelTables { get; init; }
+    /// <summary>The combat map's tables (<see cref="CotabProgram.CombatMap"/>), or null.</summary>
+    public CombatMapOffsets? CombatMap { get; init; }
 }
 
 /// <summary>
@@ -59,6 +61,7 @@ public sealed class CotabProgram
             Experience = exp?.Base,
             ExperienceStride = exp?.Stride ?? 0,
             LevelTables = LevelTables(program),
+            CombatMap = CombatMap(program),
         };
     }
 
@@ -222,5 +225,29 @@ public sealed class CotabProgram
             || Imm(0x245, 0x8A, 0x95) is not { } s3 || Imm(0x31B, 0x8A, 0x95) is not { } s4)
             return null;
         return new CotabLevelTables(thac0, saves, thief, race, dex, [s1, s2, s3, s4]);
+    }
+
+    /// <summary>
+    /// The combat map's tables (cotab-program-tables.md §3): each DS offset is the immediate of a <c>mov al,[di+imm]</c>
+    /// that reads the table, at its place in v1.3's GAME.OVR (only that overlay, by its size), opcode checked, and the
+    /// readers of a table's other bytes must agree. Directions: <c>tpov_005d:03bb</c> (x) and <c>:03d0</c> (y = x + 9);
+    /// terrain: <c>tpov_0057:0dbf</c> (byte 0), <c>tpov_011c:0455</c> / <c>:04d2</c> (bytes 1, 2),
+    /// <c>tpov_0121:0245</c> (byte 3); icon cells: <c>tpov_0121:0037</c> / <c>:0057</c> (dx, dy); placement in the fight
+    /// start's unit <c>tpov_005d</c>: ring direction <c>:1682</c>, ring start <c>:13ce</c>, arena direction
+    /// <c>:1162</c>, start x / y <c>:1449</c> / <c>:147b</c>, row bands <c>:1941</c>. No wilderness map (the arena builder
+    /// <c>:0fc8</c> reads none). Null when an opcode or an agreement fails.
+    /// </summary>
+    public static CombatMapOffsets? CombatMap(PorProgram p)
+    {
+        if (p.Overlay is not { Length: CotabTextCatalog.V13OverlaySize } o)
+            return null;
+        int? Imm(int at) => o[at] == 0x8A && o[at + 1] == 0x85 ? BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(at + 2)) : null;
+        if (Imm(0xDADC) is not { } dir || Imm(0xDAF1) != dir + 9
+            || Imm(0xB317) is not { } terrain || Imm(0x3F8DA) != terrain + 1 || Imm(0x3F957) != terrain + 2 || Imm(0x40281) != terrain + 3
+            || Imm(0x40073) is not { } icon || Imm(0x40093) != icon + 1
+            || Imm(0xEDA3) is not { } ringDir || Imm(0xEAEF) is not { } ringStart || Imm(0xE883) is not { } quad
+            || Imm(0xEB6A) is not { } sx || Imm(0xEB9C) is not { } sy || Imm(0xF062) is not { } band)
+            return null;
+        return new CombatMapOffsets(dir, terrain, icon, ringDir, ringStart, quad, sx, sy, band, null);
     }
 }

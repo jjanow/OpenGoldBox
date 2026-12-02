@@ -1,0 +1,65 @@
+using GoldBox.Core.Game;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Data.Cotab;
+
+/// <summary>
+/// Curse of the Azure Bonds' <see cref="FightKit"/> (docs/re/cotab-program-tables.md §7): the fight's tables from the
+/// decoded rules files (a module's <c>rules/*.json</c> under <c>cotab-1.3</c>, or the same files decoded from the
+/// folder's program by <see cref="Module.Cotab.CotabProgramImport.Decode"/>). A Curse module carries no
+/// <c>rules/program.json</c>, so the files are encoded back into an empty data segment
+/// (<see cref="PorRulesTables.Encode"/>) and read there at Curse's offsets; bytes no file owns read 0 (the program's
+/// readers never index them: the AI step pattern's row 0 and the turn-undead table's row 0 `[?]`).
+/// </summary>
+/// <remarks>
+/// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table
+/// (Core reads PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4), the level-stats tables (PoR's
+/// 0x2AA87 indexes THAC0 × 11 and saves × 0x2D; Curse's <c>tpov_00fe:000f</c> is CHANGED-logic, × 13 and × 0x3C, its
+/// slot tables not decoded) and the effect handlers' name lists (not located, §5). The spell table keeps all 100 ids;
+/// its casting-class byte is numbered anew in Curse (§2) `[?]`.
+/// </remarks>
+public static class CotabFight
+{
+    /// <summary>The data segment the files are encoded into (Curse's is under 0x4800 bytes).</summary>
+    private const int DsSize = 0x10000;
+
+    /// <summary>
+    /// The kit from <paramref name="rules"/> (spells, AI steps, turn undead, combat map, all under <c>cotab-1.3</c>)
+    /// and the item types, or null when one of those files is missing or names another profile.
+    /// </summary>
+    /// <exception cref="RulesTablesException">Two files own the same byte, or a file does not encode.</exception>
+    public static FightKit? Kit(PorRulesSet rules, BaseItemTable items)
+    {
+        var profile = PorRulesProfiles.Cotab13;
+        if (rules.Spells is not { } spells || rules.AiSteps is not { } ai || rules.TurnUndead is not { } turn
+            || rules.CombatMap is not { } map)
+            return null;
+        IRulesDocument[] docs = [spells, ai, turn, map];
+        if (docs.Any(d => d.Profile != profile.Name))
+            return null;
+        var ds = new byte[DsSize];
+        var owner = new Dictionary<int, IRulesDocument>();
+        foreach (var doc in docs)
+            foreach (var (off, b) in PorRulesTables.Encode(doc))
+            {
+                if (off >= ds.Length)
+                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is past the data segment");
+                if (!owner.TryAdd(off, doc))
+                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is also owned by {owner[off].GetType().Name}");
+                ds[off] = b;
+            }
+        if (PorDsTables.Spells(ds, spells.DsOffset, profile.SpellCount) is not { } table
+            || PorDsTables.TurnUndead(ds, turn.DsOffset) is not { } turnUndead)
+            return null;
+        return new FightKit
+        {
+            Tables = PorCombatTables.Load(ds, null, profile.CombatMap, checkDirections: false),
+            Spells = table,
+            Items = items,
+            AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
+            TurnUndead = turnUndead,
+        };
+    }
+}

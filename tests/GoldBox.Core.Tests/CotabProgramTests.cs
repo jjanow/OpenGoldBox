@@ -161,7 +161,7 @@ public sealed class CotabProgramTests
         var text = ModuleJson.Read<TextDocument>(Path.Combine(dir, TextDocument.RelativePath));
         Assert.Equal(CotabTextCatalog.Overlay.Count + CotabTextCatalog.Image.Count, text.Strings.Count);
         Assert.Equal(100, text.SpellNames!.Count);
-        Assert.Equal(6, report.RulesTables);
+        Assert.Equal(7, report.RulesTables);
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild"));
         Assert.Equal("cotab-1.3", ModuleManifest.Load(dir).Rules);
         Assert.False(File.Exists(Path.Combine(dir, ProgramRulesDocument.RelativePath)));
