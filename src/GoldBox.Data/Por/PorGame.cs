@@ -68,7 +68,10 @@ public sealed partial class PorGame
         Camp = player.Camp ?? new CampState();
         Qol = player.Qol;
         var memory = new EclMemory(profile: content.VmProfile);
-        var kit = Kit = PorFight.Kit(content);
+        // Curse: its kit is built (PorFight.Kit → CotabFight) but the fight and the effect engine around it are PoR's
+        // routines, not Curse's tpov_0057:0100 / tpov_005d:1c3b (CHANGED-logic), so the game takes none yet: COMBAT gets
+        // the stand-in (PLAN step 1 G6).
+        var kit = Kit = content.Game == GameProfiles.Cotab ? null : PorFight.Kit(content);
         OutsideEffects = new EffectHandlers(Rng.Next, kit?.Names)
         {
             List = () => memory.Party?.Members ?? [],
@@ -101,9 +104,7 @@ public sealed partial class PorGame
         // DS:49FF: the after-combat step sets it on the VM when the party is destroyed; the area loop clears it.
         Encounter.Vm = Vm;
         Encounter.InterfaceRedraw = Loop.DrawInterface; // COMBAT's last call, START 0x3379 (GAME.OVR 0x2635)
-        // Curse: the kit is built (CotabFight) but the fight is PoR's routines, not Curse's tpov_0057:0100 / tpov_005d:1c3b
-        // (CHANGED-logic), so no fight is built yet: COMBAT gets the stand-in (PLAN step 1 G6).
-        if ((player.FightMenu is not null || player.QuickFight) && kit is not null && content.Game != GameProfiles.Cotab)
+        if ((player.FightMenu is not null || player.QuickFight) && kit is not null)
             Encounter.FightBuilder = state => kit.Create(memory, state, Rng.Next,
                 PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
                 time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
