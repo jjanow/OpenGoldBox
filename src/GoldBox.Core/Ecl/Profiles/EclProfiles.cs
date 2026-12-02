@@ -266,6 +266,7 @@ public static class EclProfiles
             LeaveAreaProgramId = 3,              // DS:4FE0
             ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
             EntryGameModes = (4, 3),             // DS:4FD3 := 4, then 3 while $4BE6 = 0
+            CombatEndGameModes = (3, 4),         // COMBAT tpov_003c:17e4: DS:4FD3 := 3 while $4BE6 = 0, else 4
             InitStoresViewFlagRaw = true,        // OVR 0x82C0
             InitKeepsLoadingFlag = true,         // DS:4FDB
             EdgeStepCell = 0x7ED5,               // view offset 0x2D5

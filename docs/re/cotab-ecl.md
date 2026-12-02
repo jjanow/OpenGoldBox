@@ -178,9 +178,9 @@ the 25 blocks.
 | 04–07 | ADD, SUB, DIV, MUL | 3 | 3 | 0xAA3 | SUB = v2 − v1; DIV also stores the remainder v1 mod v2 straight into **$7F3F** (area offset 0x67E) before the quotient | |
 | 08, 09 | RANDOM, SAVE | 2 | 2 | 0xB46, 0xBA4 | SAVE: text store §3 | |
 | 0A | LOADCHAR | 1 | 1 | 0xBF2 | member (v AND 0x7F) current when listed; DS:8B87 = 1 when not. Bit 0x80 with DS:8B6C and 8B6D: removal `tpov_00a7:3a25(1, 0)` (below) | |
-| 0B | LOADMON | 3 | 3 | 0xD6E | list cap **63** (DS:47FE < 0x3F); 422-byte records (GetMem 0x1A6) from `MON<d>CHA` | |
-| 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed | |
-| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture routine `tpov_0110:080c` / `:087a` `[?]` (not checked against the engine, which passes the number on as for PoR) | |
+| 0B | LOADMON | 3 | 3 | 0xD6E | `tpov_003c:0465`, PoR's steps: list cap **63** (DS:47FE < 0x3F); the record from Curse's monster loader `tpov_004c:0442` → `tpov_00a1:329c` (422 bytes, no icon size or colour dice: ADDNPC's loader, `CotabNpcLoader`); count 0 → 1; icon `tpov_012a:01d0(DS:761D, v3)`; icon slot DS:761D into record 0x143; copies push each item / effect node onto their own head, so a copy's lists are the first's reversed (PoR's loop does the same); DS:761D + 1, DS:8B83 = 1 | |
+| 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed; `tpov_003c:03c9`: sprite DS:761B, $7EC0 (area 0x580) = v2, picture DS:761C, $7EC1 (0x582) = min(v2, view `tpov_004c:04b4`: 2 while $4BE6 = 0, else squares to a wall, at most 2), draw `tpov_004c:0580` | |
+| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | APPROACH (`tpov_003c:0835`): $7EC1 > 0 → − 1 and the draw; then DS:4FCD + 1 `[?]` (a counter every handler bumps). PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture routine `tpov_0110:080c` / `:087a` `[?]` (not checked against the engine, which passes the number on as for PoR) | |
 | 0F, 10 | INPUTNUM, INPUTSTR | 2 | 2 | 0x1267, 0x12AD | | |
 | 11, 12 | PRINT, PRINTCLR | 1 | 1 | 0x1325 | | |
 | 13 | RETURN | 0 | 0 | 0x13C1 | **empty stack: EXIT** (calls 0x959) | 268 |
@@ -195,7 +195,7 @@ the 25 blocks.
 | 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
 | 22 | PSURPRISE | 2 | 2 | 0x1F87 | PoR's, class byte 0x75 | 0 |
 | 23 | SURPRISE | 4 | 4 | 0x2027 | PoR's rule (two 1d6: `tpov_00e3:1381(sides 6, count 1)` sums Random(sides) + 1); the result is written through the writer to **$02CB**, which is no cell and no write case, so it is **lost** (as in SotSB) | 0 |
-| 24 | COMBAT | 0 | 0 | 0x20ED | | |
+| 24 | COMBAT | 0 | 0 | 0x20ED | `tpov_003c:17e4`, PoR's branches on Curse's cells: no LOADMON (DS:8B83) and no duel (DS:8B70): $7F6C (area 0x6D8) = 1 → 0 and the shop, else $7EE2 (0x5C4) = 1 → 0 and the temple, else the after-combat step; otherwise the view caps $7EC1, the fight `tpov_0057:0100` and the after-combat step, and outdoors the big picture `tpov_0110:080c(0x79)` `[?]` (PoR reloads BACPAC / ICON there; not ported). Last: DS:4FD3 := 3 while $4BE6 = 0, else 4 (straight), $7ECA AND 1, DS:8B62–8B63 and DS:8B7C cleared, redraw `tpov_00ed:2a29` | |
 | 25, 26 | ONGOTO, ONGOSUB | 2+n | 0 | 0x23EE | count = operand 2 | |
 | 27 | TREASURE | 8 | 8 | 0x24A6 | `ITEM<d>.DAX` | |
 | 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
@@ -596,8 +596,9 @@ with the step after the fight. The trace checks the instruction stream only, not
 
 These are the points where the PoR host (`PorModule`, `EncounterHost`, the Client) assumes PoR and Curse differs:
 - **Record layout.** Every host routine that reads PoR's 285-byte record breaks on Curse's 422-byte one: the
-  encounter, combat, shop and camp. The party opcodes run in the VM (§5a). Curse's offsets are in
-  `cotab-character-format.md`.
+  combat, shop and camp. The party opcodes run in the VM (§5a); LOADMON, SETUPMON, APPROACH and COMBAT's entry run on
+  the host with Curse's loader and cells (`EncounterHost.MonsterLoader`, `ReadCell`: PoR's $6Dxx / $6Exx + 0x1100).
+  Curse's offsets are in `cotab-character-format.md`.
 - **Party opcode hooks.** ADDNPC needs `IEclHost.CreateNpc` to load monster v1 as `tpov_00a1:329c` does (record,
   items, effects; no random draws) and the VM hooks `EclVm.CotabClassRecalc` (`tpov_00fe:03c6`) and
   `CotabStatRecalc` (`tpov_00ed:0c20`) wired to `CotabPorImport`; unwired, they are skipped with a diagnostic. After
@@ -621,6 +622,12 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
   and kept DS:4FDB. PoR's and SotSB's profiles carry their own values (SotSB: only the mode switch; the rest `[?]`).
 
 ## Open `[?]`
+
+- Still at PoR's cells on Curse memory (fight and after-combat code, not yet ported): `AfterCombat` $6DC7 / $6DC8 /
+  $6DE3 / $6E3E, the duel's $6DE6 (CALL $8000 / $8001, dropped: outside Curse's regions), `MonsterAi` $6DC6,
+  `FightMenu` $6E33 / $49E5. The fight start `tpov_005d:1c3b` clears $7F33 (area 0x666) but has no $7EC6 ≤ 100 clamp
+  where PoR's has it (kept from PoR until the fight is ported); its DS:4FD3 = 5.
+- COMBAT's outdoor big picture `tpov_0110:080c(0x79)` after a fight; DS:4FCD, which every encounter handler bumps.
 
 - Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).

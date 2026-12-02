@@ -19,14 +19,15 @@ public sealed partial class PorGame
     public CotabLoadResult? CotabLoad { get; private set; }
 
     /// <summary>
-    /// Curse's parts of the chain: ADDNPC's record comes from Curse's monster loader <c>tpov_00a1:329c</c>
-    /// (<see cref="CotabNpcLoader"/>, the current disk's MON block; no rolls, no portrait), not PoR's 0x1F248. A missing
+    /// Curse's parts of the chain: LOADMON's and ADDNPC's records come from Curse's monster loader <c>tpov_00a1:329c</c>
+    /// (<see cref="CotabNpcLoader"/>, the current disk's MON block, 422 bytes; no rolls, no icon colours, no portrait),
+    /// not PoR's 0x1EEAA / 0x1F248. A missing
     /// block gives no record: the program shows its message and halts, the VM notes it. The recalculations ADDNPC and
     /// the loader call (GoldBox.Characters <c>CotabVmHooks.Attach</c>) come through <see cref="PorPlayer.ConfigureVm"/>.
     /// </summary>
     private void WireCotab()
     {
-        Encounter.NpcLoader = id => CotabNpcLoader.Load(Content.Monster(Memory.Disk, (byte)id));
+        Encounter.MonsterLoader = id => CotabNpcLoader.Load(Content.Monster(Memory.Disk, (byte)id));
     }
 
     /// <summary>True when <paramref name="savePath"/> is a Curse save: a 13,149-byte <c>SAVGAMx.DAT</c>, or an engine

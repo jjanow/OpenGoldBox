@@ -57,6 +57,13 @@ public sealed class EclAreaLoopRules
     /// </summary>
     public (byte Entry, byte ViewFlagClear)? EntryGameModes { get; init; }
 
+    /// <summary>
+    /// The game mode COMBAT's handler stores last, straight into the byte (no writer, the kept mode untouched): Curse
+    /// DS:4FD3 := 3 while $4BE6 = 0, else 4 (<c>tpov_003c:17e4</c>). PoR: none (its handler sets DS:49F3 by the view
+    /// mode instead). SotSB `[?]` (not read).
+    /// </summary>
+    public (byte ViewFlagClear, byte ViewFlagSet)? CombatEndGameModes { get; init; }
+
     /// <summary>The script init stores the view flag = 1 straight into the area (Curse OVR 0x82C0: no mode switch).</summary>
     public bool InitStoresViewFlagRaw { get; init; }
 

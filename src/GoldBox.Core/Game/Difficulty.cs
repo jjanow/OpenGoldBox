@@ -26,6 +26,13 @@ public readonly record struct DifficultyRecord(int Hostile, int HpMax, int HpCur
 
     /// <summary>SotSB's 439-byte record: 0x1A8, 0x70, 0x1B5 (the program's own offsets).</summary>
     public static DifficultyRecord Sotsb { get; } = new(0x1A8, 0x70, 0x1B5);
+
+    /// <summary>
+    /// The fields of <paramref name="c"/>'s own layout (<see cref="CreatureLayout"/>: PoR 0x10E / 0x32 / 0x11B, Curse
+    /// 0x197 / 0x78 / 0x1A4). Curse has no difficulty level of its own: the option applies SotSB's rule there too.
+    /// </summary>
+    public static DifficultyRecord For(EclCharacter c) =>
+        c.Layout is { } l ? new(l.Offset(CreatureField.Hostile), l.Offset(CreatureField.HpMax), l.Offset(CreatureField.Hp)) : Por;
 }
 
 public static class DifficultyRules

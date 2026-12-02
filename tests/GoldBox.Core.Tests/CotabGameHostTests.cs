@@ -356,6 +356,85 @@ public sealed class CotabGameHostTests
         Assert.Null(g.Encounter.CreateNpc(250)); // no such block: the program halts
     }
 
+    [CotabFact]
+    public void Loadmon_takes_curses_loader_and_record_size()
+    {
+        var content = new CotabGameDirectory(CotabData.Dir!);
+        var (g, _) = Host(content, SavePath("A"));
+        byte[]? Read(string n) => File.Exists(Path.Combine(CotabData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(CotabData.Dir!, n)) : null;
+        // A monster with at least two items and two effects, so the copies' reversed lists show.
+        var (disk, id, expected) = Enumerable.Range(1, 6)
+            .Where(d => Read($"MON{d}CHA.DAX") is not null)
+            .SelectMany(d => new GoldBox.Data.Dax.DaxFile(Read($"MON{d}CHA.DAX")!, "CHA").Entries
+                .Select(e => (Disk: d, Id: (byte)e.Id, Rec: CotabNpcLoader.Load(Read, d, (byte)e.Id)!)))
+            .First(x => x.Rec.Items.Count >= 2 && x.Rec.Effects.Count >= 2);
+        g.Memory.Disk = (byte)disk;
+        var party = g.Memory.Party!;
+        int members = party.Members.Count;
+        var before = g.Rng.Seed;
+        g.Encounter.ClearMonsters();
+        g.Encounter.LoadMonster(id, 3, 17);
+        Assert.Equal(before, g.Rng.Seed); // tpov_00a1:329c draws no icon size or colour dice
+        Assert.Equal(members + 3, party.Members.Count);
+        Assert.Equal(3, g.Encounter.State.Monsters.Count);
+        int slot = g.Encounter.State.Monsters[0][0x143];
+        for (int k = 0; k < 3; k++)
+        {
+            var m = g.Encounter.State.Monsters[k];
+            Assert.Equal(CotabNpcLoader.RecordSize, m.Record.Length);
+            var want = (byte[])expected.Record.Clone();
+            want[0x143] = (byte)slot; // the icon slot DS:761D, the only byte LOADMON sets
+            Assert.Equal(want, m.Record);
+            // tpov_003c:0465: the first keeps the loader's lists; each copy pushes the nodes onto its head (reversed).
+            Assert.Equal(k == 0 ? expected.Items : Enumerable.Reverse(expected.Items), m.Items);
+            Assert.Equal(k == 0 ? expected.Effects : Enumerable.Reverse(expected.Effects), m.Effects);
+        }
+        Assert.Equal(slot + 1, g.Encounter.State.IconSlot);
+        Assert.True(g.Encounter.State.MonstersLoaded);
+        // The DIFFICULTY option scales Curse's own fields (hostile 0x197, HP max 0x78, HP 0x1A4).
+        Assert.Equal(new DifficultyRecord(0x197, 0x78, 0x1A4), DifficultyRecord.For(g.Encounter.State.Monsters[0]));
+        // A missing block: the program halts; nothing is appended.
+        g.Encounter.LoadMonster(250, 1, 17);
+        Assert.Equal(3, g.Encounter.State.Monsters.Count);
+    }
+
+    [CotabFact]
+    public void The_encounter_cells_are_curses()
+    {
+        var content = new CotabGameDirectory(CotabData.Dir!);
+        var (g, _) = Host(content, SavePath("A"));
+        var area = g.Memory.Cells6B00; // $7C00 on Curse
+        g.Encounter.SetupMonster(5, 3, 7); // tpov_003c:03c9: area 0x580 = $7EC0, 0x582 = $7EC1
+        int view = g.Encounter.ViewDistance();
+        Assert.Equal(3, area[0x2C0]);
+        Assert.Equal(Math.Min(3, view), area[0x2C1]);
+        area[0x2C1] = 2;
+        g.Encounter.Approach(); // tpov_003c:0835
+        Assert.Equal(1, area[0x2C1]);
+
+        var runner = (RecordingCombatRunner)g.Encounter.CombatRunner;
+        g.Encounter.ClearMonsters();
+        area[0x36C] = 1; // $7F6C, COMBAT tpov_003c:17e4 area 0x6D8
+        area[0x2CA] = 3; // $7ECA (0x594): Search kept, Look cleared
+        g.Encounter.Combat();
+        Assert.Equal("Shop", runner.Calls[^1]);
+        Assert.Equal(0, area[0x36C]);
+        Assert.Equal(1, area[0x2CA]);
+        area[0x2E2] = 1; // $7EE2 (0x5C4)
+        g.Encounter.Combat();
+        Assert.Equal("Temple", runner.Calls[^1]);
+        Assert.Equal(0, area[0x2E2]);
+        // The handler ends with DS:4FD3 := 3 outdoors ($4BE6 = 0), else 4, straight (DS:4FD4 kept).
+        g.Memory.PreviousGameMode = 9;
+        g.Memory.Cells4900[0xE6] = 0;
+        g.Encounter.Combat();
+        Assert.Equal(3, g.Memory.GameMode);
+        g.Memory.Cells4900[0xE6] = 1;
+        g.Encounter.Combat();
+        Assert.Equal(4, g.Memory.GameMode);
+        Assert.Equal(9, g.Memory.PreviousGameMode);
+    }
+
     [Fact]
     public void The_roster_erase_touches_only_the_named_files_in_the_folder()
     {

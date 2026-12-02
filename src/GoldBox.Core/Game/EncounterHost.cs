@@ -11,20 +11,43 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public sealed class EncounterHost : IEclHost
 {
-    /// <summary>VM cells the encounter opcodes use (Lee 12.4.2 names; uses P).</summary>
+    /// <summary>
+    /// VM cells the encounter opcodes use (Lee 12.4.2 names; uses P), at PoR's addresses. Another dialect has them at
+    /// the same place in its character-view area (<see cref="ReadCell"/>): Curse +0x1100 ($7EC0, $7EC1, $7ECA, $7EE1,
+    /// $7EE2, $7F6C; SETUPMON <c>tpov_003c:03c9</c>, APPROACH <c>:0835</c>, COMBAT <c>:17e4</c> read area offsets
+    /// 0x580, 0x582, 0x594, 0x5C2, 0x5C4, 0x6D8), and the outdoors flag is the profile's view flag ($4BE6).
+    /// </summary>
     public const ushort RequestedDistance = 0x6DC0, Distance = 0x6DC1, SearchMode = 0x6DCA, HeadPicture = 0x6DE1,
         TempleFlag = 0x6DE2, ShopFlag = 0x6E6C, OutdoorsFlag = 0x49E6;
 
     /// <summary>
     /// The close-up's head picture cell (255: a whole picture, else the head over BODY) of <paramref name="m"/>'s
     /// dialect: PoR $6DE1; Curse $7EE1, read straight from the area (PICTURE <c>tpov_003c:0873</c> reads area offset
-    /// 0x5C2; the script init stores 255 there, OVR 0x82C0). `[?]` The other 6Dxx cells here are PoR's only.
+    /// 0x5C2; the script init stores 255 there, OVR 0x82C0).
     /// </summary>
-    public static ushort ReadHeadPicture(EclMemory m)
+    public static ushort ReadHeadPicture(EclMemory m) => ReadCell(m, HeadPicture);
+
+    /// <summary>
+    /// The encounter cell <paramref name="porCell"/> (a PoR $6Bxx–$6Exx address) of <paramref name="m"/>'s dialect. PoR:
+    /// the VM reader, as before. Curse: the same offset in its character-view area ($7C00 + the PoR offset), read
+    /// straight from the area as the program's handlers do (no reader cases).
+    /// </summary>
+    public static ushort ReadCell(EclMemory m, ushort porCell) =>
+        ViewShift(m) == 0 ? m.Read(porCell) : m.Cells6B00[porCell - 0x6B00];
+
+    /// <summary>The store of <see cref="ReadCell"/>: PoR through the VM writer; Curse straight into the area.</summary>
+    public static void WriteCell(EclMemory m, ushort porCell, ushort value)
     {
-        int shift = m.Profile.Cells.CharacterView - 0x6B00;
-        return shift == 0 ? m.Read(HeadPicture) : m.Cells6B00[HeadPicture - 0x6B00];
+        if (ViewShift(m) == 0)
+            m.Write(porCell, value);
+        else
+            m.Cells6B00[porCell - 0x6B00] = value;
     }
+
+    private static int ViewShift(EclMemory m) => m.Profile.Cells.CharacterView - 0x6B00;
+
+    private ushort Get(ushort porCell) => ReadCell(Memory, porCell);
+    private void Set(ushort porCell, ushort value) => WriteCell(Memory, porCell, value);
 
     public EncounterHost(EclMemory memory, IEclHost inner, IEncounterUi ui, ICombatRunner combat, IEncounterData? data = null)
     {
@@ -50,7 +73,7 @@ public sealed class EncounterHost : IEclHost
     /// <summary>Problems met (missing data files, …), for tools and tests.</summary>
     public List<string> Diagnostics { get; } = [];
 
-    private bool Outdoors => Memory.Read(OutdoorsFlag) == 0;
+    private bool Outdoors => Memory.Read(Memory.Profile.Cells.ViewFlag) == 0; // PoR $49E6, Curse $4BE6
 
     /// <summary>
     /// The view routine 0x7955 for the party's square and facing. Outdoors it also stores $6DC1 = 2 itself, as the
@@ -61,7 +84,7 @@ public sealed class EncounterHost : IEclHost
         var p = Memory.Position;
         if (Outdoors)
         {
-            Memory.Write(Distance, 2);
+            Set(Distance, 2);
             return 2;
         }
         return EncounterRules.ViewDistance(Map, false, p.X, p.Y, p.Facing, CurrentBlock());
@@ -74,10 +97,10 @@ public sealed class EncounterHost : IEclHost
     private void StartEncounter(ushort sprite, ushort distance, ushort picture)
     {
         State.Sprite = (byte)sprite;
-        Memory.Write(RequestedDistance, distance);
+        Set(RequestedDistance, distance);
         State.Picture = (byte)picture;
         int view = ViewDistance();
-        Memory.Write(Distance, (ushort)Math.Min(distance, view));
+        Set(Distance, (ushort)Math.Min(distance, view));
         Draw();
     }
 
@@ -100,7 +123,7 @@ public sealed class EncounterHost : IEclHost
     private void Draw()
     {
         var m = Memory;
-        ushort distance = m.Read(Distance);
+        ushort distance = ReadCell(m, Distance);
         bool closeUpWasUp = m.CloseUpUp;
         if (!closeUpWasUp)
         {
@@ -137,7 +160,7 @@ public sealed class EncounterHost : IEclHost
 
     private void CloseIn()
     {
-        Memory.Write(Distance, (ushort)(Memory.Read(Distance) - 1));
+        Set(Distance, (ushort)(Get(Distance) - 1));
         Draw();
     }
 
@@ -147,7 +170,7 @@ public sealed class EncounterHost : IEclHost
 
     public void Approach()
     {
-        if (Memory.Read(Distance) > 0)
+        if (Get(Distance) > 0)
             CloseIn();
     }
 
@@ -160,21 +183,43 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public Func<DifficultyLevel?>? Difficulty { get; set; }
 
+    /// <summary>
+    /// LOADMON (PoR GAME.OVR 0x1196, <c>tpov_001f:0450</c>; Curse <c>tpov_003c:0465</c>, the same steps): below the cap of 63 the monster
+    /// loader's record (PoR 0x1EEAA; Curse <see cref="MonsterLoader"/>, <c>tpov_004c:0442</c> → <c>tpov_00a1:329c</c>),
+    /// count 0 read as 1, the combat icon <c>CPIC</c> picture into the next icon slot (Curse <c>tpov_012a:01d0</c>), then
+    /// the record and count − 1 copies of it (items and effects copied, in reverse order) appended while the list stays below 63, each
+    /// with the icon slot (PoR 0xBF, Curse 0x143); the slot advances once, DS:84E7 (Curse DS:8B83) = 1.
+    /// </summary>
     public void LoadMonster(ushort monster, ushort count, ushort picture)
     {
         if (State.MonsterCount >= EncounterState.MaxMonsters)
             return;
-        var first = LoadMonsterRecord((byte)monster);
+        EclCharacter first;
+        if (MonsterLoader is { } load)
+        {
+            if (load(monster) is not { } loaded)
+            {
+                // The loader shows its message and halts the program (0000:561a, 0000:6700); nothing is appended here.
+                Diagnostics.Add($"LOADMON: no monster {(byte)monster} for disk {Memory.Disk} (the game halts)");
+                return;
+            }
+            first = loaded;
+        }
+        else
+            first = LoadMonsterRecord((byte)monster);
         if (Difficulty?.Invoke() is { } level)
-            DifficultyRules.ScaleMonster(first, level, DifficultyRecord.Por);
+            DifficultyRules.ScaleMonster(first, level, DifficultyRecord.For(first));
         int n = (byte)count == 0 ? 1 : (byte)count;
         Ui.LoadCombatIcon((byte)picture, State.IconSlot);
         Append(first);
         for (int k = 2; k <= n && State.MonsterCount < EncounterState.MaxMonsters; k++)
         {
-            var copy = new EclCharacter(first.Record);
-            copy.Items.AddRange(first.Items.Select(i => (byte[])i.Clone()));
-            copy.Effects.AddRange(first.Effects.Select(e => (byte[])e.Clone()));
+            // Each copy's lists are rebuilt by walking the first record's chains and pushing every node onto the copy's
+            // head (PoR tpov_001f:0450, Curse tpov_003c:0465: the new node's next pointer = the old head), so a copy
+            // holds its items and effects in reverse order; the first record keeps the loader's.
+            var copy = new EclCharacter(first.Record, first.Record.Length, first.Layout);
+            copy.Items.AddRange(Enumerable.Reverse(first.Items).Select(i => (byte[])i.Clone()));
+            copy.Effects.AddRange(Enumerable.Reverse(first.Effects).Select(e => (byte[])e.Clone()));
             Append(copy);
         }
         State.IconSlot++;
@@ -226,7 +271,7 @@ public sealed class EncounterHost : IEclHost
             byte move1 = (byte)menu.Move1, move2 = (byte)menu.Move2;
             while (true)
             {
-                int d = Memory.Read(Distance);
+                int d = Get(Distance);
                 var kind = EncounterRules.MenuKind(d, Outdoors);
                 int index = Ui.ChooseEncounterAction(kind, EncounterRules.PickText(menu.DistanceTexts, d), d);
                 var choice = EncounterRules.Choice(index, kind);
@@ -268,14 +313,14 @@ public sealed class EncounterHost : IEclHost
     {
         if (!State.MonstersLoaded && !State.Duel)
         {
-            if (Memory.Read(ShopFlag) == 1)
+            if (Get(ShopFlag) == 1)
             {
-                Memory.Write(ShopFlag, 0);
+                Set(ShopFlag, 0);
                 CombatRunner.Shop(State);
             }
-            else if (Memory.Read(TempleFlag) == 1)
+            else if (Get(TempleFlag) == 1)
             {
-                Memory.Write(TempleFlag, 0);
+                Set(TempleFlag, 0);
                 CombatRunner.Temple(State);
             }
             else
@@ -286,8 +331,8 @@ public sealed class EncounterHost : IEclHost
         else
         {
             int view = ViewDistance();
-            if (view < Memory.Read(Distance))
-                Memory.Write(Distance, (ushort)view);
+            if (view < Get(Distance))
+                Set(Distance, (ushort)view);
             StartFight();
             if (FightBuilder?.Invoke(State) is { } fight)
                 CombatRunner.Fight(State, fight);
@@ -296,11 +341,13 @@ public sealed class EncounterHost : IEclHost
             AfterCombatStep();
             State.Duel = false;
         }
-        Memory.Write(SearchMode, (ushort)(Memory.Read(SearchMode) & 1));
+        Set(SearchMode, (ushort)(Get(SearchMode) & 1));
         State.SpriteShown = false;
         Memory.ClearEncounterDraw(); // 0x261F: DS:84C8–84C9
         Memory.PictureShown = false; // 0x2630
         Memory.InterfaceState = (byte)(Memory.ViewMode == 1 ? 4 : 3); // 0x25F7–0x2605
+        if (Memory.Profile.AreaLoop.CombatEndGameModes is { } modes) // Curse tpov_003c:17e4: DS:4FD3 straight
+            Memory.GameMode = Outdoors ? modes.ViewFlagClear : modes.ViewFlagSet;
         // 0x2635: START 0x3379 with DS:49F3 = 4 (3D) or 3 (0x25F7–0x2605), whatever ran (fight, loot, shop, temple):
         // every window drawn again blanked inside (0x32CA: the text box too, so a loot's exit question is gone before
         // the next screen), the view redrawn (0x2DCF4; on the overland the marker too) and the party list.
@@ -339,13 +386,14 @@ public sealed class EncounterHost : IEclHost
     /// runs 0xE402 under emulation).</summary>
     internal static void StartFight(EclMemory Memory, EncounterState State)
     {
-        Memory.Write(AttackedAllies, 0);
-        if (Memory.Read(MoraleThreshold) > 100)
-            Memory.Write(MoraleThreshold, 100);
+        WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
+        // [?] Curse: not in its fight start tpov_005d:1c3b; PoR's clamp kept on $7EC6 until Curse's fight is ported.
+        if (ReadCell(Memory, MoraleThreshold) > 100)
+            WriteCell(Memory, MoraleThreshold, 100);
         State.LastThrownItem = null; // DS:5D9A = nil (0xE476)
         State.NotParty.Clear();
         var list = Memory.Party?.Members ?? [];
-        int partySize = Memory.Read(AfterCombat.PartySize);
+        int partySize = ReadCell(Memory, AfterCombat.PartySize); // Curse $7F3E
         for (int i = 0; i < list.Count; i++)
         {
             var c = list[i];
@@ -353,7 +401,7 @@ public sealed class EncounterHost : IEclHost
                 State.NotParty.Add(c);
             int morale = c[CombatRules.Npc] & 0x7F;
             if (c[CombatRules.Hostile] == 0 && State.NotParty.Contains(c) && (morale == 0 || morale > 102))
-                c[CombatRules.Npc] = (byte)(Memory.Read(MoraleThreshold) + 0x80);
+                c[CombatRules.Npc] = (byte)(ReadCell(Memory, MoraleThreshold) + 0x80);
         }
     }
 
@@ -505,7 +553,7 @@ public sealed class EncounterHost : IEclHost
         if (mirror)
         {
             Ui.LoadCombatIcon(MirrorIcon, State.IconSlot);
-            var copy = new EclCharacter(cur.Record);
+            var copy = new EclCharacter(cur.Record, cur.Record.Length, cur.Layout);
             copy.Items.AddRange(cur.Items.Select(i => (byte[])i.Clone()));
             copy[CombatRules.InPlay] = 1;
             copy[CombatRules.AutoCombat] = 1;
@@ -637,11 +685,12 @@ public sealed class EncounterHost : IEclHost
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 
     /// <summary>
-    /// Another game's ADDNPC loader in place of PoR's (<see cref="CreateNpc"/>): the record as that program's loader
-    /// leaves it, or null when it has none. Curse: <c>tpov_00a1:329c</c> (GoldBox.Data <c>CotabNpcLoader</c>), which
-    /// draws no rolls, so PoR's random byte and portrait dice must not run there. Null: PoR's loader.
+    /// Another game's monster loader in place of PoR's (0x1EEAA), for LOADMON (<see cref="LoadMonster"/>) and ADDNPC
+    /// (<see cref="CreateNpc"/>): the record as that program's loader leaves it, or null when it has none (the program
+    /// halts). Curse: <c>tpov_00a1:329c</c> (GoldBox.Data <c>CotabNpcLoader</c>), which draws no rolls, so PoR's icon
+    /// size and colour dice, random byte and portrait dice must not run there. Null: PoR's loader.
     /// </summary>
-    public Func<ushort, EclCharacter?>? NpcLoader { get; set; }
+    public Func<ushort, EclCharacter?>? MonsterLoader { get; set; }
 
     /// <summary>
     /// ADDNPC's record (GAME.OVR 0x1F248, docs/re/ecl-format.md "Party, damage and text-box opcodes"): the monster
@@ -652,7 +701,7 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public EclCharacter? CreateNpc(ushort monster)
     {
-        if (NpcLoader is { } load)
+        if (MonsterLoader is { } load)
             return load(monster);
         var c = LoadMonsterRecord((byte)monster);
         c[CreatureField.RandomByte] = (byte)Random(256);

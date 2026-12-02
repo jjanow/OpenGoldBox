@@ -469,6 +469,8 @@ drawing DOS encounter sprites.
    are different pictures) into icon slot DS:6F83 (the icon loader 0x31C34).
 3. Append the record to the **party list** (DS:5D96; same list as the party), icon slot in byte 0xBF, DS:4435 + 1.
    Then copies (not reloads, so no more rolls) for k = 2 .. max(low byte of v2, 1) while DS:4435 < 63.
+   Each copy's item and effect lists are rebuilt by pushing the first record's nodes, in chain order, onto the copy's
+   head (`tpov_001f:0450`), so a copy holds them in reverse order (s98; the port copied them in order before).
 4. DS:6F83 + 1, DS:84E7 = 1 ("monsters loaded").
 
 So PARTYSTR, FINDITEM, PSURPRISE and ENCMENU's speed rule see the loaded monsters until the after-combat step removes
