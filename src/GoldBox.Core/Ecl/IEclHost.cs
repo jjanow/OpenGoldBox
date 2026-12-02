@@ -206,9 +206,10 @@ public interface IEclHost
     // ---- SotSB (docs/re/survey-sotsb.md §10; default implementations keep PoR hosts working) --------------------
     /// <summary>
     /// SotSB CLOCK (0x34, OVR 0x3D37): the low bytes of both operands go to the clock routine OVR 0x2BA0D as
-    /// (amount, unit). [?] The routine and the unit codes were not read. Curse (OVR 0x35E3 → tpov_00b6:03fa): the
-    /// clock cell $4BC6 + unit is counted up <paramref name="amount"/> times, each step normalised by tpov_00b6:0317
-    /// over the seven cells $4BC6–$4BCC `[?]` (not read), then tpov_00b6:001e(unit, amount) `[?]`.
+    /// (amount, unit). [?] SotSB's routine and unit codes were not read. Curse (OVR 0x35E3 → tpov_00b6:03fa, read s93):
+    /// the clock word $4BC6 + unit is counted up <paramref name="amount"/> times, each step carried by tpov_00b6:0317
+    /// over the seven words $4BC6–$4BCC (PoR's order and limits), then the effect timeout tpov_00b6:001e(unit, amount)
+    /// (the game host: <c>AreaHost.AdvanceClock</c>).
     /// </summary>
     void AdvanceClock(byte amount, byte unit) { }
 

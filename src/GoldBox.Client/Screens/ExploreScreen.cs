@@ -305,12 +305,14 @@ public sealed class ExploreScreen : IScreen
     private bool _promptSeen;
 
     /// <summary>The area loop ended (party destroyed, DS:49FF, after its screen and key): the program quits, or the
-    /// party menu follows with the option on.</summary>
+    /// party menu follows with the option on. Curse (DS:4FE0: PROGRAM 3 or a wipe): the program goes back to its start
+    /// menu <c>tpov_00a7:01cc</c> with a new game; that menu is not built for Curse yet, so the Client quits (PoR's party
+    /// menu is not offered: it is PoR's).</summary>
     private void AfterCommand()
     {
         if (_left)
             return;
-        if (_game.Loop.Ended && PartyMenu is not null && PartyMenu() is { } menu)
+        if (_game.Loop.Ended && !_game.Loop.VmSteps && PartyMenu is not null && PartyMenu() is { } menu)
             Leave(menu);
         else if (_game.Loop.Ended)
         {
@@ -794,6 +796,11 @@ public sealed class ExploreScreen : IScreen
                 if (!_runner.Busy)
                     AfterCommand();
             }
+            return;
+        }
+        if (!_runner.Busy && _game.Loop.Ended && _game.Loop.VmSteps && !_left)
+        {
+            AfterCommand(); // Curse: DS:4FE0 already set by the entry (no command ran to see it)
             return;
         }
         if (!_promptSeen && !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null)

@@ -116,6 +116,14 @@ public sealed class EclAreaLoopRules
     public bool StepFromSignExtended { get; init; }
 
     /// <summary>
+    /// The first of the seven game-clock words (minute segment, minutes, ten minutes, hour, day, month, years elapsed)
+    /// the clock routine counts up: PoR $49C6 (0x241A1, <c>GameClock</c>), Curse $4BC6–$4BCC (<c>tpov_00b6:03fa</c>, read
+    /// s93: the same routine and order, the carry <c>tpov_00b6:0317</c> with the same limits at DS:3E2C, the year carry
+    /// ageing record word 0x76 over the list DS:6524). Null: not read (SotSB); the clock then does not move.
+    /// </summary>
+    public ushort? ClockFirstCell { get; init; } = 0x49C6;
+
+    /// <summary>
     /// Each top-of-loop command read stores the running script id into the old-script cell while no switch is pending
     /// (Curse: $4BF2 := DS:8B78 when DS:47F9 = 0). PoR's <c>AreaLoop</c> does its own write ($49F2, 0x40DB–0x40FA), so
     /// its profile leaves this false.

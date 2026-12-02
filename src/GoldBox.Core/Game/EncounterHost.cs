@@ -15,6 +15,17 @@ public sealed class EncounterHost : IEclHost
     public const ushort RequestedDistance = 0x6DC0, Distance = 0x6DC1, SearchMode = 0x6DCA, HeadPicture = 0x6DE1,
         TempleFlag = 0x6DE2, ShopFlag = 0x6E6C, OutdoorsFlag = 0x49E6;
 
+    /// <summary>
+    /// The close-up's head picture cell (255: a whole picture, else the head over BODY) of <paramref name="m"/>'s
+    /// dialect: PoR $6DE1; Curse $7EE1, read straight from the area (PICTURE <c>tpov_003c:0873</c> reads area offset
+    /// 0x5C2; the script init stores 255 there, OVR 0x82C0). `[?]` The other 6Dxx cells here are PoR's only.
+    /// </summary>
+    public static ushort ReadHeadPicture(EclMemory m)
+    {
+        int shift = m.Profile.Cells.CharacterView - 0x6B00;
+        return shift == 0 ? m.Read(HeadPicture) : m.Cells6B00[HeadPicture - 0x6B00];
+    }
+
     public EncounterHost(EclMemory memory, IEclHost inner, IEncounterUi ui, ICombatRunner combat, IEncounterData? data = null)
     {
         Memory = memory;
@@ -107,7 +118,7 @@ public sealed class EncounterHost : IEclHost
                 State.SpriteShown = true; // DS:84E3 (0x7A93)
             }
         }
-        ushort head = m.Read(HeadPicture);
+        ushort head = ReadHeadPicture(m);
         bool sameCloseUp = closeUpWasUp && head == m.CloseUpHead;
         bool closeUp = !sameCloseUp && distance == 0 && m.ViewMode == 1
                        && !(State.InEncounterMenu && !CampSettings.MonsterPictures(m));
@@ -558,7 +569,7 @@ public sealed class EncounterHost : IEclHost
         {
             Memory.CloseUpUp = true; // 0x15F3 (DS:84EA is not written)
             Memory.PictureShown = true; // 0x15F8
-            ushort head = Memory.Read(HeadPicture);
+            ushort head = ReadHeadPicture(Memory);
             if (head != 255)
                 Memory.PictureArmed = false; // the head + body loader 0x79E4 (0x79E7)
             Ui.ShowPicture(v, head == 255 ? null : (byte)head);
@@ -612,6 +623,7 @@ public sealed class EncounterHost : IEclHost
     public void LoadOutdoorPicture() => Inner.LoadOutdoorPicture();
     public void LoadWallSet(int slot, int? set) => Inner.LoadWallSet(slot, set);
     public void Clock(ushort minutes) => Inner.Clock(minutes);
+    public void AdvanceClock(byte amount, byte unit) => Inner.AdvanceClock(amount, unit);
     public void Program(ushort program) => Inner.Program(program);
     public bool ProgramCamp() => Inner.ProgramCamp();
     public void OverlandRecovery(Explore.OverlandRecoveryTables tables, bool animated, Func<ushort, ushort> random) => Inner.OverlandRecovery(tables, animated, random);

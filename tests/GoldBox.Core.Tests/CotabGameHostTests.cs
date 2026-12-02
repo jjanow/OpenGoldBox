@@ -32,7 +32,12 @@ public sealed class CotabGameHostTests
             return null;
         }
         public void Bump() => Bumps++;
-        public void Hold(TimeSpan time) => Holds.Add(time);
+        public Action? OnHold { get; init; }
+        public void Hold(TimeSpan time)
+        {
+            Holds.Add(time);
+            OnHold?.Invoke();
+        }
         public void Message(AreaMessage message) { }
         public bool Camp() => false;
     }
@@ -147,7 +152,7 @@ public sealed class CotabGameHostTests
         Assert.Equal((nx, ny), (g.Memory.Position.X, g.Memory.Position.Y));
         Assert.Equal([TimeSpan.FromMilliseconds(50)], ui.Holds);
         Assert.True(g.Loop.DoorFlags.Bash);
-        Assert.True(g.Loop.LastStepCommand!.Stepped);
+        Assert.True(g.Loop.LastVmCommand!.Stepped);
         Assert.Equal(0, ui.Bumps);
     }
 
@@ -182,6 +187,108 @@ public sealed class CotabGameHostTests
         Assert.Equal(1, ui.DoorMenus); // Bash is listed (DS:75A2 = 1 after the load)
         Assert.Equal((x, y), (g.Memory.Position.X, g.Memory.Position.Y));
         Assert.Equal(0, ui.Bumps);
+    }
+
+    // Curse's clock words $4BC6–$4BCC (tpov_00b6:03fa), read straight from the area.
+    private static ushort[] ClockWords(PorGame g) =>
+        [.. Enumerable.Range(0, GameClock.Cells).Select(i => g.Memory.Read((ushort)(0x4BC6 + i)))];
+
+    [CotabFact]
+    public void A_move_counts_curses_clock_words_a_minute_or_ten_with_search()
+    {
+        // tpov_0099:0813: tpov_00b6:03fa(1, 1), or (2, 1) with $7ECA bit 0 (Search); the clock words are $4BC6–$4BCC.
+        var g = RunningSave(new Ui());
+        var p = g.Memory.Position;
+        SetFace(g.Loop.Map!.Planes, p.X, p.Y, p.Facing, 0, 0);
+        long t0 = GameClock.TotalMinutes(g.Memory);
+        var before = ClockWords(g);
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.Equal(t0 + 1, GameClock.TotalMinutes(g.Memory));
+        Assert.NotEqual(before, ClockWords(g));
+        g.Loop.Execute(AreaCommand.Search);
+        p = g.Memory.Position;
+        SetFace(g.Loop.Map.Planes, p.X, p.Y, p.Facing, 0, 0);
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.Equal(t0 + 11, GameClock.TotalMinutes(g.Memory));
+    }
+
+    [CotabFact]
+    public void Look_costs_ten_minutes_on_curses_clock()
+    {
+        // The command read's L (tpov_0099:08df): $7ECA |= 2, tpov_00b6:03fa(2, 1); then the Look path.
+        var g = RunningSave(new Ui());
+        long t0 = GameClock.TotalMinutes(g.Memory);
+        g.Loop.Execute(AreaCommand.Look);
+        Assert.Equal(t0 + 10, GameClock.TotalMinutes(g.Memory));
+    }
+
+    [CotabFact]
+    public void Clock_counts_the_unit_cell_through_the_host_chain()
+    {
+        // CLOCK (OVR 0x35E3) → tpov_00b6:03fa(unit = o2, count = o1): 3 hours on the clock words.
+        var g = RunningSave(new Ui());
+        long t0 = GameClock.TotalMinutes(g.Memory);
+        ((IEclHost)g.Encounter).AdvanceClock(3, GameClock.Hours);
+        Assert.Equal(t0 + 180, GameClock.TotalMinutes(g.Memory));
+        Assert.Contains("AdvanceClock 3 3", ((ScriptedEclHost)g.AreaHost.Inner).Calls);
+    }
+
+    [CotabFact]
+    public void Encamp_runs_curses_camp_routine_through_the_vm()
+    {
+        // OVR 0x399D: tpov_003c:3094 (vector 2, the camp menu, vector 3 after an interrupted rest), then the view
+        // redraw; the camp menu is the host's PROGRAM 9 camp (the Client's camp screens), not PoR's Encamp.
+        var ui = new Ui();
+        var g = RunningSave(ui);
+        var host = (ScriptedEclHost)g.AreaHost.Inner;
+        host.CampInterrupted.Enqueue(true);
+        long t0 = GameClock.TotalMinutes(g.Memory);
+        g.Loop.Execute(AreaCommand.Encamp);
+        Assert.Contains("Program 9", host.Calls);
+        Assert.NotNull(g.Loop.LastVmCommand);
+        Assert.False(g.Loop.LastVmCommand!.Stepped);
+        Assert.False(g.Loop.Ended);
+        Assert.Equal(t0, GameClock.TotalMinutes(g.Memory)); // no time passes outside the camp's own rest
+        // The next key is no top-of-loop read: a step after it still runs vectors 0 and 1.
+        var p = g.Memory.Position;
+        SetFace(g.Loop.Map!.Planes, p.X, p.Y, p.Facing, 0, 0);
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.True(g.Loop.LastVmCommand!.Stepped);
+    }
+
+    [CotabFact]
+    public void The_leave_area_flag_ends_the_area_loop()
+    {
+        // DS:4FE0 (PROGRAM 3, or DAMAGE's wipe): no step, the loop ends and the flag is cleared; no command runs after.
+        var g = RunningSave(new Ui());
+        var p = g.Memory.Position;
+        var (x, y) = (p.X, p.Y);
+        SetFace(g.Loop.Map!.Planes, x, y, p.Facing, 0, 0);
+        g.Vm.LeaveArea = true;
+        Assert.True(g.Loop.Ended); // already set at the prompt: the program reads no command
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.True(g.Loop.Ended);
+        Assert.True(g.Loop.Defeated);
+        Assert.Equal((x, y), (g.Memory.Position.X, g.Memory.Position.Y));
+    }
+
+    [CotabFact]
+    public void A_step_that_sets_the_leave_area_flag_ends_the_loop()
+    {
+        // The flag set inside the step (here at the move's delay, as DAMAGE's wipe or PROGRAM 3 would): vector 1 runs
+        // nothing, the command ends the loop and EclVm clears the flag (the loop's end, DS:4FE0 := 0).
+        PorGame? game = null;
+        var ui = new Ui { OnHold = () => game!.Vm.LeaveArea = true };
+        var g = game = RunningSave(ui);
+        var p = g.Memory.Position;
+        SetFace(g.Loop.Map!.Planes, p.X, p.Y, p.Facing, 0, 0);
+        g.Loop.Execute(AreaCommand.Forward);
+        Assert.True(g.Loop.LastVmCommand!.AreaLoopEnded);
+        Assert.False(g.Vm.LeaveArea);
+        Assert.True(g.Loop.Ended);
+        var q = (g.Memory.Position.X, g.Memory.Position.Y);
+        g.Loop.Execute(AreaCommand.Forward); // nothing runs any more
+        Assert.Equal(q, (g.Memory.Position.X, g.Memory.Position.Y));
     }
 
     [CotabFact]

@@ -34,6 +34,20 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
         Inner.Clock(minutes);
     }
 
+    /// <summary>
+    /// Curse CLOCK (OVR 0x35E3 → <c>tpov_00b6:03fa(unit, count)</c>): cell unit of the clock counted up
+    /// <paramref name="amount"/> times with the carry, then the effect timeout (<see cref="AreaLoop.AdvanceClock"/>
+    /// on the profile's clock words). SotSB's routine is not read (its profile has no clock cells: nothing moves).
+    /// </summary>
+    public void AdvanceClock(byte amount, byte unit)
+    {
+        if (unit < GameClock.Cells)
+            Loop.AdvanceClock(unit, amount);
+        else
+            Loop.Vm.Diagnostics.Add($"[?] CLOCK unit {unit}: the routine indexes past the seven clock words (not modelled)");
+        Inner.AdvanceClock(amount, unit);
+    }
+
     public ushort Random(ushort range) => Loop.Rng.Next(range);
     public void OverlandRecovery(OverlandRecoveryTables tables, bool animated, Func<ushort, ushort> random) => Inner.OverlandRecovery(tables, animated, random);
 

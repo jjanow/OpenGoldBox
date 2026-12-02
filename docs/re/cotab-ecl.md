@@ -180,7 +180,7 @@ the 25 blocks.
 | 0A | LOADCHAR | 1 | 1 | 0xBF2 | member (v AND 0x7F) current when listed; DS:8B87 = 1 when not. Bit 0x80 with DS:8B6C and 8B6D: removal `tpov_00a7:3a25(1, 0)` (below) | |
 | 0B | LOADMON | 3 | 3 | 0xD6E | list cap **63** (DS:47FE < 0x3F); 422-byte records (GetMem 0x1A6) from `MON<d>CHA` | |
 | 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed | |
-| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | | |
+| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture routine `tpov_0110:080c` / `:087a` `[?]` (not checked against the engine, which passes the number on as for PoR) | |
 | 0F, 10 | INPUTNUM, INPUTSTR | 2 | 2 | 0x1267, 0x12AD | | |
 | 11, 12 | PRINT, PRINTCLR | 1 | 1 | 0x1325 | | |
 | 13 | RETURN | 0 | 0 | 0x13C1 | **empty stack: EXIT** (calls 0x959) | 268 |
@@ -257,11 +257,17 @@ No IF in the scripts is followed by one (decoder check, §8).
 - After both ran with DS:4FD4 = 3, a redraw follows (display). PoR's two flags: SotSB's third flag $4BE9 does not
   exist here.
 
-**CLOCK** (OVR 0x35E3):
-- `tpov_00b6:03fa` copies the clock cells **$4BC6–$4BCC** (seven words).
-- It adds 1 to cell unit, count times, normalising with `tpov_00b6:0317` after each step `[?]` (not read).
-- It stores the cells back and calls `tpov_00b6:001e(unit, count)` `[?]`.
-- The VM passes (amount, unit) to the host, as for SotSB.
+**CLOCK** (OVR 0x35E3) and the clock routine `tpov_00b6:03fa(unit, count)` (Ghidra's order: param_1 = unit, the
+last pushed; read s93):
+- It copies the clock words **$4BC6–$4BCC** (seven words, straight from the area: DS:4FB2 + cell × 2 + 0x6A00), PoR's
+  order: minute segment, minutes, ten minutes, hour, day, month, years elapsed.
+- It adds 1 to word unit, count times, each time running the carry `tpov_00b6:0317` (= PoR's 0x240BE): limits at
+  DS:3E2C = 10, 10, 6, 24, 30, 12, 256 (PoR's); a year overflow ages every member of the list DS:6524 (record word
+  0x76, link 0x189) instead of wrapping.
+- It stores the words back and calls the effect timeout `tpov_00b6:001e(unit, count)` (PoR's 0x23DCC on Curse's
+  record layout; ledger W).
+- The VM passes (amount, unit) to the host (`IEclHost.AdvanceClock`); the game host's `AreaHost` counts the profile's
+  clock words (`EclAreaLoopRules.ClockFirstCell`, `GameClock.Advance`) and runs the timeout.
 
 
 ### 5a. Party opcodes on the 422-byte record
@@ -350,7 +356,7 @@ The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 | Id | Effect |
 |---|---|
 | 0 | `tpov_00a7:0000` and `:01cc` (the training hall, as PoR's 0 `[?]`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
-| 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it. `[?]` What the caller does next was not read. VM: `EclVm.LeaveArea` |
+| 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it; the main program then starts a new game at its start menu (§7 "After the area loop"). VM: `EclVm.LeaveArea` |
 | 8 | end game: $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; a question and, on yes, the save (`tpov_00a1:3f5e`) `[?]` (the sequence is the host's); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
 | 9 | camp: PC saved, `tpov_003c:3094` (vector 2, the camp menu `tpov_009d:242b`, vector 3 when a rest was interrupted, redraw), PC restored, **then EXIT, always** (no guard cell like SotSB's $4C38) |
 
@@ -456,8 +462,8 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
       coordinates wrap; wall 0 (`:06a2`) → 1, else barrier plane (map DS:7220 + 0x300) bits 0–1 N, 2–3 E, 4–5 S, 6–7 W.
     - Move `tpov_0099:0813` = PoR's 0x16E06 plus **Delay(50)** (CRT Delay, root:868c) after the step sound DS:25C2;
       deltas DS:2696 / DS:269F, wrap 0 ↔ 15, wall ahead DS:722C, flags DS:75A2–A4 := 1, event byte DS:722D, clock
-      `tpov_00b6:03fa(2, 1)` with $7ECA bit 0 (Search) else `(1, 1)`. `[?]` The engine's move and Look still advance
-      PoR's clock cells ($49C6…, `GameClock`) on Curse memory: Curse's clock words and `tpov_00b6:03fa` are not ported.
+      `tpov_00b6:03fa(2, 1)` with $7ECA bit 0 (Search) else `(1, 1)` (the engine's `AreaLoop.AdvanceClock` on Curse's
+      clock words $4BC6–$4BCC, s93).
     - Menu: Pick shown when DS:75A3 and `:0275(6)`: a member with level 0x109+6 > 0, **or** old level 0x111+6 > 0 and
       `tpov_00fe:13d1` (`EclMemory.CotabSecondClassActive`); PoR reads the current level only. Knock shown when DS:75A4
       and some member has spell 31 in its **84** slots (0x1E, `:06c6` / `:0683`) **for both barriers** (PoR: a
@@ -470,8 +476,16 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     - The game host's command loop (`AreaLoop.Execute` with `VmSteps`): the profile's cells, stored raw; the command
       read `EclVm.CommandRead(top)`; the forward key `EclVm.ForwardKey` on the face test; Look through
       `EclVm.RunLookCommand`; a step through `EclVm.RunStepAfterRead` with `AreaLoop.VmStep` as the host's part; the
-      step sound when the position changed. The camp is still PoR's `Encamp` (vector 2, the menu, vector 3), not
-      `EclVm.RunCampCommand`. `[?]` What follows the area loop's end by DS:4FE0 (PROGRAM 3) in the caller.
+      step sound when the position changed; the camp key E through `EclVm.RunCampCommand` (the host's PROGRAM 9 camp
+      menu between vectors 2 and 3), then the view redraw (s93). A command whose result has `AreaLoopEnded`, or
+      DS:4FE0 still set from the entry, ends the loop (`AreaLoop.Ended`).
+  - **After the area loop** (the main program, root:0292 onwards, read s93): `tpov_0060:06e5`, the new-game init
+    (the VM areas DS:4FB2 / 4FB6 / 4FBA / 4FBE cleared, $4BE6-area word 0x1CC = 1, the old-script word 0x1E4 = 0, the
+    position 7, 13, facing 2, the party list DS:6524 and the current record emptied, $7F3E = 0, DS:4FE0 = 0,
+    DS:4FD3 = 4, DS:4FC2 = 4, …), then back round the main loop: `tpov_00a7:0000` and the start menu
+    `tpov_00a7:01cc` (skipped in the demo), the map and view init, and the area loop again. With the demo flag the
+    title menu comes back first. The Client has no Curse start menu yet: it quits there (PoR's party menu is not
+    offered).
 - **Load** (save reader `tpov_00a1:37b5`, OVR 0x1F438–0x1F468; `CotabSaveGame.ApplyTo(EclVm, …)` and
   `CotabSaveGame.Load`): the wall-set words go straight into DS:722E–7239, so DS:722E is slot 1's WALLDEF id (offset
   12808). DS:5C08 = $7F12. With $4BE6 = 0 BIGPIC 121 is loaded; else, with the mode DS:4FD3 ≠ 0, the map $4BC5 is
@@ -569,6 +583,8 @@ with the step after the fight. The trace checks the instruction stream only, not
 | LOADPIECES flags | $49E7, $49E8 | $4BE7, $4BE8 | + $4BE9 |
 | LOADMON cap | 63 | 63 | 63 |
 | Party wipe flag (DAMAGE) | DS:49FF | DS:4FE0 (set and cleared) | `[?]` |
+| Game clock words | $49C6–$49CC | $4BC6–$4BCC (same order and limits) | `[?]` |
+| Close-up head cell (PICTURE) | $6DE1 | $7EE1 (area offset 0x5C2) | `[?]` |
 | Script saved | yes (13,137) | yes (13,149) | no (5,469) |
 | No-wrap scripts | 0, 10 | 0, 10 (none exist) | 0, 80 |
 | Monster files | banked | banked (`MON1–6`) | `MON1` only |
@@ -607,8 +623,7 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - PROTECT's failure path (`tpov_003f:0118`).
 - The removal's `tpov_012a:0156(record 0x143)` call.
 - CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
-- PROGRAM 0's details, PROGRAM 8's end-game sequence, and what follows DS:4FE0 in the caller.
-- The clock normaliser `tpov_00b6:0317` and `:001e`.
+- PROGRAM 0's details and PROGRAM 8's end-game sequence.
 - DESTROY ITEMS' recalculation `tpov_00ed:0c20` (not modelled).
 - LOADFILES' DS:72A4.
 - Whether PoR's DIV also stores a remainder (PoR's VM does not; not checked in the PoR program).

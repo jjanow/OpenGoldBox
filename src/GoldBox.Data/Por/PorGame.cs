@@ -619,6 +619,7 @@ public sealed partial class PorGame
         public void LoadOutdoorPicture() => Target.LoadOutdoorPicture();
         public void LoadWallSet(int slot, int? set) => Target.LoadWallSet(slot, set);
         public void Clock(ushort minutes) => Target.Clock(minutes);
+        public void AdvanceClock(byte amount, byte unit) => Target.AdvanceClock(amount, unit);
         public void Call(ushort routine) => Target.Call(routine);
         public void Program(ushort program) => Target.Program(program);
         public bool ProgramCamp() => Target.ProgramCamp();

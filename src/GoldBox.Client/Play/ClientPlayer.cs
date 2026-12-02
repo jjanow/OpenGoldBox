@@ -959,7 +959,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             : ["MONSTER", $"SPRITE {sprite}", $"DISTANCE {distance}", "", "(ART NOT", "FOUND)"];
         // At distance 0 the close-up: PIC when $6DE1 = 255, else head $6DE1 + body (ecl-format.md "SETUPMON"; DOSBox-X
         // s19: the new game's guide is a portrait).
-        ushort head = memory().Read(GoldBox.Core.Game.EncounterHost.HeadPicture);
+        ushort head = GoldBox.Core.Game.EncounterHost.ReadHeadPicture(memory());
         if (distance == 0 && head != 255)
             VenuePortrait = ((byte)head, picture); // the close-up's head + body through 0x79E4 (0x7B77)
         ViewPicture = distance == 0

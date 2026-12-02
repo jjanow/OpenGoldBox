@@ -178,6 +178,7 @@ public static class EclProfiles
         {
             ScriptSwitch = EclScriptSwitchShape.Unread,
             ViewFlagGameModes = (4, 4),
+            ClockFirstCell = null, // [?] SotSB's clock routine OVR 0x2BA0D not read
         },
     };
 
@@ -276,6 +277,7 @@ public static class EclProfiles
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2 (OVR 0x4279–0x428E)
             StepFromSignExtended = true,
             CommandReadWritesScriptId = true,    // $4BF2 := DS:8B78 at each top-of-loop read while DS:47F9 = 0
+            ClockFirstCell = 0x4BC6,             // tpov_00b6:03fa: $4BC6–$4BCC, PoR's order and limits (DS:3E2C)
         },
     };
 

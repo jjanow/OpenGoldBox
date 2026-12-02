@@ -9,10 +9,16 @@ namespace GoldBox.Core.Explore;
 /// Callers (program read, s11): a step costs 1 minute (unit 1), or 10 minutes (unit 2) with Search on ($6DCA bit 0,
 /// step routine 0x16E06); Look costs 10 minutes (0x1715D); a combat round 1 minute (0xA087); a rest tick 5 minutes
 /// (0x24B80); CLOCK adds n minutes (0x3828).
+/// Curse keeps the same seven words at $4BC6–$4BCC (<c>tpov_00b6:03fa</c>, the carry <c>:0317</c> with the same limits at
+/// DS:3E2C; read s93): the profile's <see cref="GoldBox.Core.Ecl.Profiles.EclAreaLoopRules.ClockFirstCell"/>
+/// (<see cref="First"/>) picks the cells.
 /// </summary>
 public static class GameClock
 {
     public const ushort FirstCell = 0x49C6;
+
+    /// <summary>The first clock word of <paramref name="memory"/>'s dialect (PoR $49C6, Curse $4BC6); null: not read.</summary>
+    public static ushort? First(EclMemory memory) => memory.Profile.AreaLoop.ClockFirstCell;
     public const int Cells = 7;
 
     /// <summary>Units (cell index): 1 = minutes, 2 = ten minutes, 3 = hours, 4 = days, 5 = months, 6 = years.</summary>
@@ -33,9 +39,11 @@ public static class GameClock
     /// </summary>
     public static void Advance(EclMemory memory, int unit, int count)
     {
+        if (First(memory) is not { } first)
+            return; // [?] the dialect's clock was not read (SotSB)
         var t = new ushort[Cells];
         for (int i = 0; i < Cells; i++)
-            t[i] = memory.Read((ushort)(FirstCell + i));
+            t[i] = memory.Read((ushort)(first + i));
         count &= 0xFF;
         for (int k = 1; k <= count; k++)
         {
@@ -43,7 +51,7 @@ public static class GameClock
             Normalise(t, memory.Party);
         }
         for (int i = 0; i < Cells; i++)
-            memory.Write((ushort)(FirstCell + i), t[i]);
+            memory.Write((ushort)(first + i), t[i]);
     }
 
     /// <summary>
@@ -73,18 +81,21 @@ public static class GameClock
     /// <summary>Hours and minutes as the position line shows them (START.EXE 0x34AB): "HH:MM", both padded to two digits.</summary>
     public static string Format(EclMemory memory)
     {
-        int h = memory.Read(FirstCell + Hours), tens = memory.Read(FirstCell + TenMinutes), ones = memory.Read(FirstCell + Minutes);
+        int f = First(memory) ?? FirstCell;
+        int h = memory.Read((ushort)(f + Hours)), tens = memory.Read((ushort)(f + TenMinutes)), ones = memory.Read((ushort)(f + Minutes));
         return $"{h:00}:{tens * 10 + ones:00}";
     }
 
     /// <summary>Total minutes since day 0 of year 0 (for tests and displays; 30-day months, 12-month years).</summary>
     public static long TotalMinutes(EclMemory memory)
     {
-        long m = memory.Read(FirstCell + Minutes) + 10L * memory.Read(FirstCell + TenMinutes);
-        m += 60L * memory.Read(FirstCell + Hours);
-        m += 60L * 24 * memory.Read(FirstCell + Days);
-        m += 60L * 24 * 30 * memory.Read(FirstCell + Months);
-        m += 60L * 24 * 30 * 12 * memory.Read(FirstCell + Years);
+        int f = First(memory) ?? FirstCell;
+        int Cell(int i) => memory.Read((ushort)(f + i));
+        long m = Cell(Minutes) + 10L * Cell(TenMinutes);
+        m += 60L * Cell(Hours);
+        m += 60L * 24 * Cell(Days);
+        m += 60L * 24 * 30 * Cell(Months);
+        m += 60L * 24 * 30 * 12 * Cell(Years);
         return m;
     }
 }

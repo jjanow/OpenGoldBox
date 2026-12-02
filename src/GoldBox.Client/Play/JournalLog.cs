@@ -18,7 +18,7 @@ public sealed record JournalPlace(int Script, int? Map, int X, int Y, int Facing
     {
         var m = game.Memory;
         var (x, y) = Core.Explore.Overland.StatusPosition(m);
-        int Cell(int i) => m.Read((ushort)(Core.Explore.GameClock.FirstCell + i));
+        int Cell(int i) => m.Read((ushort)((Core.Explore.GameClock.First(m) ?? Core.Explore.GameClock.FirstCell) + i));
         return new JournalPlace(game.Vm.CurrentScript, game.Loop.Map?.Id, x, y, m.Position.Facing,
             Cell(Core.Explore.GameClock.Years), Cell(Core.Explore.GameClock.Months), Cell(Core.Explore.GameClock.Days),
             Cell(Core.Explore.GameClock.Hours), 10 * Cell(Core.Explore.GameClock.TenMinutes) + Cell(Core.Explore.GameClock.Minutes));

@@ -214,9 +214,13 @@ public sealed class AreaLoop
             Memory.Write(cell, value);
     }
 
-    /// <summary>The last Curse step command's result (<see cref="VmSteps"/>); its <c>AreaLoopEnded</c> is DS:4FE0's end
-    /// of the area loop (PROGRAM 3; `[?]` what the Client does then is not built).</summary>
-    public EclCommandResult? LastStepCommand { get; private set; }
+    /// <summary>
+    /// The last Curse command the VM ran (<see cref="VmSteps"/>: the step, the Look path or the camp). When its
+    /// <c>AreaLoopEnded</c> is set (DS:4FE0: PROGRAM 3, or DAMAGE killing the whole party) the area loop has ended
+    /// (<see cref="Ended"/>): the program's main loop then runs the new-game init <c>tpov_0060:06e5</c> (the VM memory
+    /// and the party list cleared) and goes back to the start menu <c>tpov_00a7:01cc</c> (root:0292 onwards).
+    /// </summary>
+    public EclCommandResult? LastVmCommand { get; private set; }
 
     /// <summary>LOADFILES of map <paramref name="id"/> (the GEO loader 0x2F9BE always re-reads the block, undoing door edits).</summary>
     public void LoadMap(int id)
@@ -471,6 +475,7 @@ public sealed class AreaLoop
             return;
         }
         Runs.Clear();
+        LastVmCommand = null;
         if (Ended)
             return;
         Memory.MenuAnimates = false; // the command line's menu 0x2CC8C ended (0x2CFAD: $4AFF := 0)
@@ -556,6 +561,16 @@ public sealed class AreaLoop
                 }
                 return;
             }
+            if (command == AreaCommand.Encamp && VmSteps)
+            {
+                // Curse OVR 0x399D: the camp routine tpov_003c:3094 (vector 2, the camp menu, vector 3 after an
+                // interrupted rest; no switch after a NEWECL), then the view redraw tpov_010d:00ba.
+                var camp = LastVmCommand = Vm.RunCampCommand();
+                Runs.Add(camp.Last);
+                Redraw();
+                _afterCampOrLook = true;
+                return;
+            }
             if (command == AreaCommand.Encamp)
             {
                 Encamp();
@@ -575,7 +590,7 @@ public sealed class AreaLoop
                 {
                     // OVR 0x4184: $7ECA = 1, the view redraw, vector 1, the switch after a NEWECL, then bit 0 back
                     Redraw();
-                    var look = Vm.RunLookCommand();
+                    var look = LastVmCommand = Vm.RunLookCommand();
                     Runs.Add(look.Last);
                     UpdateBounded();
                 }
@@ -589,7 +604,7 @@ public sealed class AreaLoop
             {
                 // Curse OVR 0x41AF–0x4302: vector 0, the step tpov_0099:0b80 (the VM's mode and cancel rules, then the
                 // host's face, door menu and move), the step sound, vector 1 and the switches (EclVm.RunStepAfterRead).
-                var cmd = LastStepCommand = Vm.RunStepAfterRead(_ => VmStep());
+                var cmd = LastVmCommand = Vm.RunStepAfterRead(_ => VmStep());
                 Runs.Add(cmd.Last);
                 UpdateBounded();
                 if (cmd.PositionChanged)
@@ -627,13 +642,21 @@ public sealed class AreaLoop
             if (Vm.ExternalStop)
             {
                 Vm.ExternalStop = false;
-                Ended = true;
+                _ended = true;
             }
+            // Curse: the command ended the area loop by DS:4FE0 (EclVm cleared the flag, as the loop's end does).
+            if (VmSteps && LastVmCommand?.AreaLoopEnded == true)
+                _ended = true;
         }
     }
 
-    /// <summary>The area loop has ended (the party was destroyed, DS:49FF); no more commands run.</summary>
-    public bool Ended { get; private set; }
+    /// <summary>
+    /// The area loop has ended (PoR: the party was destroyed, DS:49FF); no more commands run. Curse: a command ended it by
+    /// DS:4FE0 (<see cref="LastVmCommand"/>), or the flag is still set from the entry (vector 4 or its switch ran
+    /// PROGRAM 3 or a wipe: the program's loop <c>tpov_003c:3758</c> then reads no command at all).
+    /// </summary>
+    public bool Ended => _ended || (VmSteps && Vm.LeaveArea);
+    private bool _ended;
 
     /// <summary>0x4172: the camp or Look path ended; the next command read does not write $49F2.</summary>
     private bool _afterCampOrLook;
