@@ -56,7 +56,7 @@ public class CreatureLayoutTests
         Assert.Equal(0x11D, CreatureLayout.Por.RecordSize);
         Assert.Same(CreatureLayout.Por, new EclCharacter().Layout);
         Assert.Same(CreatureLayout.Cotab, new EclCharacter(null, 0x1A6).Layout);
-        Assert.Null(new EclCharacter(null, EclCharacter.SotsbRecordSize).Layout);
+        Assert.Same(CreatureLayout.Sotsb, new EclCharacter(null, EclCharacter.SotsbRecordSize).Layout);
     }
 
     [Fact]
@@ -82,7 +82,8 @@ public class CreatureLayoutTests
         Assert.Throws<CreatureFieldException>(() => CreatureLayout.Por.Offset(F.LevelsOld));
         Assert.Throws<CreatureFieldException>(() => CreatureLayout.Por.Offset(F.SpellsMemorised + 21));
         Assert.Equal(0x1E + 83, CreatureLayout.Cotab.Offset(F.SpellsMemorised + 83));
-        Assert.Throws<CreatureFieldException>(() => new EclCharacter(null, EclCharacter.SotsbRecordSize)[F.Hp]);
+        Assert.Throws<CreatureFieldException>(() => new EclCharacter(null, EclCharacter.SotsbRecordSize)[F.AbilitiesPermanent]);
+        Assert.Equal(0x1B5, CreatureLayout.Sotsb.Offset(F.Hp));
     }
 
     /// <summary>Every field written through the Curse layout reads back through the Characters project's Curse codec.</summary>

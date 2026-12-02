@@ -10,10 +10,10 @@ namespace GoldBox.Data.Cotab;
 /// decoded rules files (a module's <c>rules/*.json</c> under <c>cotab-1.3</c>, or the same files decoded from the
 /// folder's program by <see cref="Module.Cotab.CotabProgramImport.Decode"/>). A Curse module carries no
 /// <c>rules/program.json</c>, so the files are encoded back into an empty data segment
-/// (<see cref="PorRulesTables.Encode"/>) and read there at Curse's offsets; bytes no file owns read 0. `[?]` Two of them
-/// the program does read (module-format.md §12): terrain 64 and 65 (the icon table's size-0 cells, DS:27A4–27AB) and
-/// the AI step pattern's last attempt of row 6 (base + 36); the program reads its own bytes there. Rows 0 of the step
-/// pattern and of the turn-undead table are not indexed.
+/// (<see cref="PorRulesTables.Encode"/>) and read there at Curse's offsets; bytes no file owns read 0. The two the
+/// program reads beyond the tables are owned (docs/re/cotab-fight.md "The arena"): terrain 64 and 65 (the fords) are
+/// in <c>combatMap.json</c>'s terrain, and the AI step pattern's row 6 attempt 6 (base + 36) is its ring-direction
+/// table's first byte. Rows 0 of the step pattern and of the turn-undead table are not indexed.
 /// </summary>
 /// <remarks>
 /// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table
@@ -62,6 +62,7 @@ public static class CotabFight
             Items = items,
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             TurnUndead = turnUndead,
+            Program = FightProgram.Cotab,
         };
     }
 }

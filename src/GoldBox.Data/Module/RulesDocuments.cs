@@ -322,9 +322,11 @@ public sealed record TempleEntry
 
 /// <summary>
 /// <c>rules/combatMap.json</c>: the combat map's tables (docs/re/combat-map.md "Tables"; Core <c>CombatTables</c>), at
-/// the v1.3 DS offsets the code uses. Terrain entries 64 and 65 (read by the program) are icon size 0's cells, which no
-/// caller reads; both stay in <c>program.json</c>. The wilderness terrain (DS:3648) is the overland tile table, owned by
-/// <c>rules/overland.json</c> (<see cref="OverlandDocument"/>), so it is not repeated here.
+/// the v1.3 DS offsets the code uses. PoR: terrain entries 64 and 65 (read by the program) are icon size 0's cells, which
+/// no caller reads; both stay in <c>program.json</c>. Curse (<c>cotab-1.3</c>): terrain 0..65, since its wilderness
+/// arena plots the fords 64 and 65 (docs/re/cotab-program-tables.md §3), and the two tables only Curse's arena builders
+/// read, <see cref="FeatureSteps"/> and <see cref="WildernessClasses"/>. The wilderness terrain (DS:3648) is the overland
+/// tile table, owned by <c>rules/overland.json</c> (<see cref="OverlandDocument"/>), so it is not repeated here.
 /// </summary>
 public sealed record CombatMapDocument : IRulesDocument
 {
@@ -333,11 +335,18 @@ public sealed record CombatMapDocument : IRulesDocument
     public required TerrainTable Terrain { get; init; }
     public required IconCellTable IconCells { get; init; }
     public required PlacementTables Placement { get; init; }
+    /// <summary>Curse DS:034C: the dungeon arena's feature steps, rows dx and dy × 4 steps (N, E, S, W), signed
+    /// (<c>tpov_005d:00d3</c> reads base 034B / 034F with index 1..4). Null for PoR (no such table).</summary>
+    public ByteGrid? FeatureSteps { get; init; }
+    /// <summary>Curse DS:0354: the wilderness arena's feature class of each area kind (VM $4CA1, kinds 0..31), one row
+    /// (<c>tpov_005d:0991</c>). Null for PoR (its classes come from the wilderness map).</summary>
+    public ByteGrid? WildernessClasses { get; init; }
     public SourceRef? Source { get; init; }
 }
 
 public sealed record TerrainTable
 {
+    /// <summary>PoR's count; a profile may read more (<c>CombatMapOffsets.TerrainCount</c>: Curse 66).</summary>
     public const int Count = 64;
     public required int DsOffset { get; init; }
     public required List<TerrainEntry> Entries { get; init; }

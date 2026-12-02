@@ -38,6 +38,34 @@ public class CombatScreenUnitTests
         Assert.Null(DirectionFor(new KeyboardState(Keys.Enter)));
     }
 
+    private static int? CotabStepFor(KeyboardState k, GamePadState pad = default)
+    {
+        var i = Input();
+        i.Update(k, pad, default, TimeSpan.Zero, _ => null);
+        return CombatScreen.CotabStep(i);
+    }
+
+    [Fact]
+    public void Curses_menu_steps_on_the_cursor_keys_and_the_digits()
+    {
+        // tpov_0104:03d8 reads the digits as cursor keys (DS:279F): the top row's 2 is a step south, not Alt-M.
+        Assert.Equal(4, CotabStepFor(new KeyboardState(Keys.D2)));
+        Assert.Equal(0, CotabStepFor(new KeyboardState(Keys.D8)));
+        Assert.Equal(7, CotabStepFor(new KeyboardState(Keys.NumPad7)));
+        Assert.Equal(2, CotabStepFor(new KeyboardState(Keys.Right)));
+        Assert.Equal(6, CotabStepFor(new KeyboardState(Keys.Left)));
+        Assert.Equal(1, CotabStepFor(new KeyboardState(Keys.PageUp)));
+        Assert.Null(CotabStepFor(new KeyboardState(Keys.D5))); // read again
+        Assert.Null(CotabStepFor(new KeyboardState(Keys.M)));
+        Assert.Null(CotabStepFor(new KeyboardState(Keys.LeftAlt, Keys.M))); // Alt-M stays the magic toggle
+        // The pad: the D-pad keeps the lit entry; the right stick's diagonals step.
+        var dpad = new GamePadState(default, default, default, new GamePadDPad(ButtonState.Released, ButtonState.Released, ButtonState.Pressed, ButtonState.Released));
+        Assert.Null(CotabStepFor(default, dpad));
+        var rs = new GamePadState(new GamePadThumbSticks(Vector2.Zero, new Vector2(0, 1)), default, default, default);
+        Assert.Equal(1, CotabStepFor(default, rs));
+        Assert.Equal(FightCommand.StepSouth, FightMenu.Step(CombatChooser.AnswerStepNorth - (CombatChooser.AnswerStepNorth - 4)));
+    }
+
     [Fact]
     public void Two_held_directions_make_a_diagonal_on_the_pad()
     {

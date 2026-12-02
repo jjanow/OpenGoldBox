@@ -78,6 +78,9 @@ public sealed class FightState
     /// <summary>DS:6DE3: rounds ended in this fight (END of round 0xA087 adds 1). Odd rounds round half attacks up
     /// (<see cref="FightRules.AttacksFromRate"/>). [?] Its value at the fight start is not read; taken as 0.</summary>
     public byte RoundCounter { get; set; }
+    /// <summary>Curse DS:75A8: the round at which a fight with no attack since ends (<see cref="Fight.CotabIdleRounds"/>).
+    /// Not used by PoR's fight.</summary>
+    public byte RoundLimit { get; set; }
 
     /// <summary>DS:6814 / DS:6815: creatures in play on the party side (hostile 0) and the enemy side (hostile 1)
     /// (START 0x2F7B); the damage routine lowers them when a creature drops.</summary>

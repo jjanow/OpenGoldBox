@@ -50,6 +50,16 @@ public sealed class Fight
     public IFightController Controller { get; }
     public IFightGeometry Geometry { get; }
     public IFightEffects Effects { get; }
+    /// <summary>Whose fight routines this follows where the programs differ (PoR by default).</summary>
+    public FightProgram Program { get; init; } = FightProgram.Por;
+    private bool Cotab => Program == FightProgram.Cotab;
+
+    /// <summary>Curse: rounds a fight may go on with no attack made (DS:75A8 = round + 15 at the start, <c>tpov_005d:1c3b</c>,
+    /// and at every attack, <c>tpov_008d:19db</c>).</summary>
+    public const int CotabIdleRounds = 15;
+    /// <summary>Curse's effect triggers: 0x15 at a turn whose combat record byte 0 is 0 (<c>tpov_0057:0281</c>), 0x16 at
+    /// the fight start after trigger 8 (<c>tpov_005d:1c3b</c>).</summary>
+    public const int CotabTriggerNoSpellYet = 0x15, CotabTriggerFightStart = 0x16;
     /// <summary>Moves on the combat map (<see cref="IFightMoves"/>); none by default.</summary>
     public IFightMoves Moves { get; set; } = NoFightMoves.Instance;
     /// <summary>Spells in the fight (<see cref="IFightSpells"/>); none by default.</summary>
@@ -250,6 +260,8 @@ public sealed class Fight
         // only when the initiative was still above 0).
         TurnStarted?.Invoke(c);
         Effects.Trigger(FightRules.TriggerActionStart, c, State);
+        if (Cotab && rec[CombatRecord.SpellCast] == 0)
+            Effects.Trigger(CotabTriggerNoSpellYet, c, State); // tpov_0057:0281
         if (rec.InitiativeValue > 0)
         {
             _delayed = false;
@@ -282,6 +294,9 @@ public sealed class Fight
         FightRules.CountTeams(List, State);
         RoundViewRedrawn?.Invoke();
         done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
+        // Curse tpov_0057:09b3: the fight also ends once 15 rounds went by with no attack (DS:75A8 <= DS:75A7, bytes).
+        if (Cotab && State.RoundLimit <= State.RoundCounter)
+            done = true;
         if (State.TeamCount[0] > 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
             done = false;
     }
@@ -411,6 +426,8 @@ public sealed class Fight
     {
         var dRec = Record(defender);
         var aRec = Record(attacker);
+        if (Cotab)
+            State.RoundLimit = (byte)(State.RoundCounter + CotabIdleRounds); // tpov_008d:19db, its first store
         AttackStarting?.Invoke(attacker, defender);
         if (dRec[CombatRecord.FlankCount] < 3 && !fromBehind)
         {

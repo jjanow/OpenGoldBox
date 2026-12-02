@@ -133,6 +133,49 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         return (crIdx, terr);
     }
 
+    /// <summary>What Curse's probe <see cref="ProbeCotab"/> found one step away.</summary>
+    /// <param name="Slot">Another creature's slot there (the last one found), else 0.</param>
+    /// <param name="Terrain">0 when a cell is off the arena (and stays 0); else the terrain of highest move cost so
+    /// far among the cells that are neither 0x1E nor 0x1C (ties: the later cell), starting from 23 with cost 1.</param>
+    /// <param name="Has1E">A cell (met while the terrain was not yet 0) of terrain 0x1E.</param>
+    /// <param name="Has1C">A cell (met while the terrain was not yet 0) of terrain 0x1C.</param>
+    public readonly record struct CotabProbe(int Slot, int Terrain, bool Has1E, bool Has1C);
+
+    /// <summary>
+    /// Curse's <c>tpov_0121:0d04</c> (PoR 0x313F3, <see cref="Probe"/>): the same walk over the footprint cells, but
+    /// terrain 0x1E and 0x1C set a flag each (its two extra out-arguments) instead of entering the terrain test; PoR's
+    /// 0x1E overrides the result instead. Confirmed under emulation (<c>cotab_ai_oracle.py</c>, "probe").
+    /// </summary>
+    public CotabProbe ProbeCotab(EclCharacter c, int dir)
+    {
+        int crIdx = 0, terr = 23, best = 1;
+        bool has1E = false, has1C = false;
+        int slot = Slot(c);
+        int x = (sbyte)_x[slot], y = (sbyte)_y[slot];
+        for (int i = 0; i <= 3; i++)
+        {
+            if (!Tables.IconCell(_size[slot], i, out int dx, out int dy))
+                continue;
+            var (s, t) = Contents(x + dx + CombatTables.DirDx[dir], y + dy + CombatTables.DirDy[dir]);
+            if (s == slot)
+                s = 0;
+            if (s > 0)
+                crIdx = s;
+            if (t == 0 || terr == 0)
+                terr = 0;
+            else if (t == 0x1E)
+                has1E = true;
+            else if (t == 0x1C)
+                has1C = true;
+            else if (Tables.Cost(t) >= best)
+            {
+                best = Tables.Cost(t);
+                terr = t;
+            }
+        }
+        return new CotabProbe(crIdx, terr, has1E, has1C);
+    }
+
     // ---- Bodies (DS:66D6, count DS:6715) --------------------------------------------------------------------------
 
     /// <summary>A party member's body on the map: the creature, its cell and the terrain the body covers.</summary>
@@ -515,6 +558,46 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         var (x1, y1) = Position(from);
         var (x2, y2) = Position(to);
         return DirectionToward(x1, y1, x2, y2);
+    }
+
+    /// <summary>
+    /// Curse's <c>tpov_008d:29bc</c> (new in Curse; the AI's step aims with it, <c>tpov_005a:09d1</c>): the direction from
+    /// one creature's cell to another's by slope, from the slot cells (signed bytes; a nil target is looked up as any
+    /// other pointer). With dx = |tx − x|, dy = |ty − y|, a = dx × 0x26A div 256 and b = dx × 0x6A div 256 (about tan
+    /// 67.5° and tan 22.5°), the first d = 0..7 that holds: 0 ty ≤ y and dy ≥ a; 1 ty ≤ y, tx ≥ x, b ≤ dy ≤ a; 2 tx ≥ x
+    /// and dy ≤ b; 3 ty ≥ y, tx ≥ x, b ≤ dy ≤ a; 4 ty ≥ y and dy ≥ a; 5 ty ≥ y, tx ≤ x, b ≤ dy ≤ a; 6 tx ≤ x and dy ≤
+    /// b; 7 ty ≤ y, tx ≤ x, b ≤ dy ≤ a. One always holds (the same cell gives 0). PoR's 0x14E38 tests cones instead.
+    /// </summary>
+    public int DirectionTowardCotab(EclCharacter from, EclCharacter? to)
+    {
+        var (x1, y1) = Position(from);
+        var (x2, y2) = Position(to);
+        return DirectionTowardCotab(x1, y1, x2, y2);
+    }
+
+    public static int DirectionTowardCotab(int x, int y, int tx, int ty)
+    {
+        x = (sbyte)(byte)x; y = (sbyte)(byte)y; tx = (sbyte)(byte)tx; ty = (sbyte)(byte)ty;
+        int dx = Math.Abs(tx - x), dy = Math.Abs(ty - y);
+        int a = (short)(dx * 0x26A) / 0x100, b = (short)(dx * 0x6A) / 0x100;
+        bool diag = b <= dy && dy <= a;
+        for (int d = 0; d < 8; d++)
+        {
+            bool ok = d switch
+            {
+                0 => ty <= y && dy >= a,
+                1 => ty <= y && tx >= x && diag,
+                2 => tx >= x && dy <= b,
+                3 => ty >= y && tx >= x && diag,
+                4 => ty >= y && dy >= a,
+                5 => ty >= y && tx <= x && diag,
+                6 => tx <= x && dy <= b,
+                _ => ty <= y && tx <= x && diag,
+            };
+            if (ok)
+                return d;
+        }
+        return 0; // not reached: the eight tests cover every pair of cells
     }
 
     public int DirectionToward(int fromX, int fromY, int toX, int toY)

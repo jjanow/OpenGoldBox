@@ -40,15 +40,16 @@ public static class GameClock
     public static void Advance(EclMemory memory, int unit, int count)
     {
         if (First(memory) is not { } first)
-            return; // [?] the dialect's clock was not read (SotSB)
+            return; // [?] the dialect's clock was not read
         var t = new ushort[Cells];
         for (int i = 0; i < Cells; i++)
             t[i] = memory.Read((ushort)(first + i));
         count &= 0xFF;
+        var rules = memory.Profile.AreaLoop;
         for (int k = 1; k <= count; k++)
         {
             t[unit & 0xFF]++;
-            Normalise(t, memory.Party);
+            Normalise(t, memory.Party, rules.ClockYearLimit, rules.ClockYearWraps);
         }
         for (int i = 0; i < Cells; i++)
             memory.Write((ushort)(first + i), t[i]);
@@ -59,21 +60,31 @@ public static class GameClock
     /// DS:6DC2): a cell at or over its limit loses the limit and the next cell gains 1; the year cell does not wrap, it
     /// ages every member of <paramref name="party"/> by one (record word 0x30).
     /// </summary>
-    public static void Normalise(ushort[] t, EclParty? party)
+    public static void Normalise(ushort[] t, EclParty? party) => Normalise(t, party, Limits[Cells - 1], false);
+
+    /// <summary>
+    /// <see cref="Normalise(ushort[], EclParty?)"/> with the dialect's year limit; <paramref name="yearWraps"/>: the year
+    /// overflow also subtracts the limit (SotSB <c>tpov_010c:0240</c>: limit 100 at DS:4C0A, the members aged, word 0x6E).
+    /// </summary>
+    public static void Normalise(ushort[] t, EclParty? party, ushort yearLimit, bool yearWraps)
     {
         for (int i = 0; i < Cells; i++)
         {
-            if (t[i] < Limits[i])
+            ushort limit = i == Cells - 1 ? yearLimit : Limits[i];
+            if (t[i] < limit)
                 continue;
             if (i != Cells - 1)
             {
                 t[i + 1]++;
-                t[i] -= Limits[i];
+                t[i] -= limit;
             }
-            else if (party is not null)
+            else
             {
-                foreach (var c in party.Members)
-                    c.SetWord(AgeOffset, (ushort)(c.Word(AgeOffset) + 1));
+                if (party is not null)
+                    foreach (var c in party.Members)
+                        c.SetWord(AgeOffset, (ushort)(c.Word(AgeOffset) + 1));
+                if (yearWraps)
+                    t[i] -= limit;
             }
         }
     }

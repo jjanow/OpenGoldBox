@@ -3,6 +3,13 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
+/// Whose fight routines a <see cref="Fight"/> follows where the programs differ (docs/re/cotab-fight.md): Pool of
+/// Radiance v1.3, or Curse of the Azure Bonds v1.3 (its fight loop <c>tpov_0057</c> and start <c>tpov_005d</c>). Parts
+/// not yet ported from Curse's program stay PoR's `[?]`.
+/// </summary>
+public enum FightProgram { Por, Cotab }
+
+/// <summary>
 /// The program's tables a fight needs, and the builder that puts the parts of the fight together: the combat map
 /// (<see cref="CombatMap"/>, geometry and map), the moves (<see cref="FightMoves"/>), the effect engine
 /// (<see cref="EffectHandlers"/>), the spells (<see cref="FightSpells"/>), the monster AI (<see cref="MonsterAi"/>) and
@@ -27,6 +34,15 @@ public sealed class FightKit
     public TurnUndeadTable? TurnUndead { get; init; }
     /// <summary>The level-stats routine's tables (0x2AA87, <see cref="LevelStats"/>); null = not loaded.</summary>
     public LevelStatsTables? LevelTables { get; init; }
+    /// <summary>Whose fight routines the fights follow (<see cref="Fight.Program"/>).</summary>
+    public FightProgram Program { get; init; } = FightProgram.Por;
+
+    /// <summary>
+    /// The stat recalculation of the fights this kit builds (<see cref="Fight.Recalculate"/>); null = PoR's START 0x1758
+    /// (<see cref="StatRecalc.Recalculate"/>). Curse's is <c>tpov_00ed:0c20</c>, which Core does not hold (GoldBox.Characters'
+    /// <c>CotabVmHooks</c> sets <c>EclVm.CotabStatRecalc</c>; the host passes that here).
+    /// </summary>
+    public Action<EclCharacter>? Recalculate { get; set; }
 
     /// <summary>
     /// The AI's key check (0xBB81, <see cref="MonsterAi.ReadKey"/>) in the fights this kit builds: a waiting key (the
@@ -85,9 +101,10 @@ public sealed class FightKit
         var fight = new Fight(memory, encounter, Items, random, controller, map, effects)
         {
             Moves = new FightMoves(map),
+            Program = Program,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
-        fight.Recalculate = c => StatRecalc.Recalculate(c, Items);
+        fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
         fight.Spells = new FightSpells(Spells, effects, random) { Globals = memory.SpellGlobals };
         effects.Attach(fight);

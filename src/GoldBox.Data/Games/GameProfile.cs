@@ -106,7 +106,8 @@ public static class GameProfiles
         ConfigFile = "BLADES.CFG",
         MarkerFiles = ["SOUND.DAX", "BLADES.CFG"],
         RecordSize = 0x1B7,
-        SaveSize = 0, // [?] not read
+        SaveSize = 5469, // survey-sotsb.md §6 (no script bytes)
+        NewGameStart = (17, 2), // area loop tpov_0050:3db9: $4BF2 = 0 → script 17 on disk 2 (sotsb-party.md §4)
         KnownReleases = new Dictionary<string, string>
         {
             ["b6c08c3b0a6e0a6ebac76406f2d9abba7d7a3c8d62d4b0ac121778b9c9136036"] = "1.3",

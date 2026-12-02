@@ -11,6 +11,9 @@ namespace GoldBox.Data.Por;
 /// </summary>
 public static class PorFight
 {
+    /// <summary>Curse: VM $4CA1 (area offset 0x342), the area kind its wilderness arena reads (set by scripts 80 / 81).</summary>
+    public const ushort CotabWildKindCell = 0x4CA1;
+
     /// <summary>
     /// The kit from the program's tables and the item types of <paramref name="content"/> (the folder's START.EXE,
     /// GAME.OVR and <c>ITEMS</c>, or a module's <c>rules/program.json</c> and <c>records/itemTypes.json</c>); null when
@@ -35,12 +38,17 @@ public static class PorFight
     /// block, and for a 3D area the map (a copy of <paramref name="planes"/>, with doors as they are now); in the
     /// wilderness the party's square on the wilderness map ($49C3 / $49C4) and $4AB3.
     /// </summary>
+    /// <remarks>Curse (<c>tpov_005d:1030</c>): the 3D arena (view mode 1) while the view flag $4BE6 is set, else its
+    /// wilderness (0), with the area kind $4CA1 (<see cref="FightStartArea.WildKind"/>); the map is passed outdoors too
+    /// (Curse's placement reads its walls).</remarks>
     public static FightStartArea Area(EclMemory memory, byte[]? planes, int eclBlock, bool duel = false, Func<int, bool>? noWrapOffMap = null)
     {
         var p = memory.Position;
+        bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
         return new FightStartArea
         {
-            ViewMode = memory.ViewMode,
+            ViewMode = cotab ? (memory.Read(memory.Profile.Cells.ViewFlag) != 0 ? 1 : 0) : memory.ViewMode,
+            WildKind = cotab ? memory.Read(CotabWildKindCell) & 0xFF : 0,
             PartyX = p.X,
             PartyY = p.Y,
             PartyFacing = p.Facing,

@@ -10,6 +10,14 @@ namespace GoldBox.Data.Por;
 public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int RingDir, int RingStart, int QuadDir,
     int StartQuadX, int StartQuadY, int RowBand, int? Wild)
 {
+    /// <summary>Terrain entries a rules file carries (PoR 64; Curse 66: its wilderness plots terrain 64 and 65).</summary>
+    public int TerrainCount { get; init; } = 64;
+    /// <summary>Curse DS:034C: the dungeon arena's feature steps (dx × 4, then dy × 4); null for PoR.</summary>
+    public int? FeatureSteps { get; init; }
+    /// <summary>Curse DS:0354: the wilderness feature class per area kind (<see cref="CombatTables.WildClassCount"/>
+    /// bytes); null for PoR.</summary>
+    public int? WildClass { get; init; }
+
     /// <summary>Pool of Radiance DOS v1.3 (fixed: the code reads these offsets).</summary>
     public static CombatMapOffsets Por13 { get; } = new(PorCombatTables.DirDx, PorCombatTables.Terrain,
         PorCombatTables.IconDelta, PorCombatTables.RingDir, PorCombatTables.RingStart, PorCombatTables.QuadDir,
@@ -21,7 +29,10 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
     /// arena builder <c>tpov_005d:0fc8</c> reads none.
     /// </summary>
     public static CombatMapOffsets Cotab13 { get; } = new(0x2696, 0x26A4, 0x27A4, 0x02DC, 0x02EC, 0x02FC, 0x0300, 0x0308,
-        0x0310, null);
+        0x0310, null)
+    {
+        TerrainCount = 66, FeatureSteps = 0x034C, WildClass = 0x0354,
+    };
 }
 
 /// <summary>
@@ -76,7 +87,9 @@ public static class PorCombatTables
             Bytes(at.StartQuadX, 8),
             Bytes(at.StartQuadY, 8),
             Bytes(at.RowBand, 60),
-            wildMap ?? (at.Wild is { } w ? Bytes(w, WildRows * CombatTables.WildMapStride) : null));
+            wildMap ?? (at.Wild is { } w ? Bytes(w, WildRows * CombatTables.WildMapStride) : null),
+            at.FeatureSteps is { } fs ? Bytes(fs, 8) : null,
+            at.WildClass is { } wc ? Bytes(wc, CombatTables.WildClassCount) : null);
     }
 
     public static CombatTables? Open(IGameContent game) => game.Program()?.CombatTables();

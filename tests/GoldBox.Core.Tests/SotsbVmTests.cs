@@ -513,27 +513,78 @@ public class SotsbVmTests(ITestOutputHelper output)
         Assert.Contains("divide by zero", r.Message);
     }
 
+    /// <summary>
+    /// The record opcodes run on the 439-byte party (docs/re/sotsb-party.md; the handlers are matched with the
+    /// program in <see cref="SotsbPartyProgramTests"/>): no host call for PARTYSTR, CHKPARTY, ROB or DAMAGE.
+    /// </summary>
     [Fact]
-    public void Record_opcodes_that_were_not_read_go_to_the_host()
+    public void Record_opcodes_run_on_the_party()
     {
         var asm = Asm()
             .Op(EclOpcodes.PartyStr, Mem(F))
-            .Op(EclOpcodes.ChkParty, Imm8(0), Imm8(1), Mem(F), Mem(F + 1), Mem(F + 2), Mem(F + 3))
+            .Op(EclOpcodes.ChkParty, Mem(0x7C19), Imm8(0), Mem(F + 1), Mem(F + 2), Mem(F + 3), Mem(F + 4))
             .Op(EclOpcodes.Rob, Imm8(1), Imm8(50), Imm8(0))
             .Op(EclOpcodes.Damage, Imm8(1), Imm8(1), Imm8(6), Imm8(0), Imm8(0))
-            .Op(EclOpcodes.AddNpc, Imm8(3), Imm8(80))
             .Op(EclOpcodes.Exit);
-        var rig = Rig(asm, m => m.Party = Party(Member("A")));
+        var a = Member("A", r => { r[0x1B] = 12; r[0x1B5] = 40; r[0x1A7] = 1; r.SetWord(0x103, 100); });
+        var b = Member("B", r => { r[0x1B] = 16; r[0x1B5] = 20; r[0x1A7] = 1; });
+        var rig = Rig(asm, m => m.Party = Party(a, b));
+        rig.Memory.Write(0x7F3E, 2);
         rig.Run();
-        Assert.Equal(["PartyStrength", "CheckParty 0 1", "Rob 1 50 50", "Damage 1 1 6 0 0", "AddNpc 3 80"],
-            rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));
-        Assert.Equal(5, rig.AllDiagnostics.Count(d => d.Contains("was not read for its 439-byte record")));
+        Assert.Equal(["DamageEnd"], rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));
+        Assert.Equal(40 / 10 + 20 / 10, rig[F]); // HP only: AC, THAC0 and levels 0
+        Assert.Equal([12, 16, 14, 0], new[] { rig[F + 1], rig[F + 2], rig[F + 3], rig[F + 4] }.Select(x => (int)x));
+        Assert.Equal(50, a.Word(0x103)); // ROB 50 %
+    }
+
+    [Fact]
+    public void Chkparty_race_test_leaves_the_residue_average_alone()
+    {
+        var asm = Asm().Op(EclOpcodes.ChkParty, Mem(0x7C72), Imm8(3), Mem(F), Mem(F + 1), Mem(F + 2), Mem(F + 3)).Op(EclOpcodes.Exit);
+        var rig = Rig(asm, m => m.Party = Party(Member("A", r => r[0x6B] = 1), Member("B", r => r[0x6B] = 3)));
+        rig.Memory.Write(F + 2, 0x1234);
+        rig.Run();
+        Assert.Equal([0xFF, 0, 0x1234, 1], new[] { rig[F], rig[F + 1], rig[F + 2], rig[F + 3] }.Select(x => (int)x));
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("stack residue"));
+    }
+
+    [Fact]
+    public void Spell_searches_75_slots_from_slot_0_and_gives_255_for_no_match()
+    {
+        var asm = Asm().Op(EclOpcodes.Spell, Imm8(9), Mem(F), Mem(F + 1)).Op(EclOpcodes.Exit);
+        var rig = Rig(asm, m => m.Party = Party(Member("A"), Member("B", r => r[0x1E] = 9)));
+        rig.Run();
+        Assert.Equal([0, 1], new[] { rig[F], rig[F + 1] }.Select(x => (int)x));
+        var rig2 = Rig(asm, m => m.Party = Party(Member("A", r => r[0x1E + 75] = 9)));
+        rig2.Run();
+        Assert.Equal([0xFF, 0], new[] { rig2[F], rig2[F + 1] }.Select(x => (int)x)); // 0x69 is past the 75 slots
+    }
+
+    [Fact]
+    public void Addnpc_appends_the_loaded_record_with_its_id_slot_and_morale()
+    {
+        var asm = Asm().Op(EclOpcodes.AddNpc, Imm8(77), Imm8(100)).Op(EclOpcodes.Exit);
+        var a = Member("A", r => r[0x155] = 0);
+        var b = Member("B", r => r[0x155] = 2);
+        var rig = Rig(asm, m => m.Party = Party(a, b));
+        rig.Memory.Write(0x7F3E, 2);
+        rig.Host.NpcFactory = id => Member("NPC", r => r[0x155] = 0x33);
+        rig.Run();
+        var party = rig.Memory.Party!;
+        Assert.Equal(3, party.Members.Count);
+        var npc = party.Current!;
+        Assert.Equal("NPC", npc.Name);
+        Assert.Equal(77, npc[0x12B]);
+        Assert.Equal(1, npc[0x155]);          // lowest slot 0..7 no other member uses
+        Assert.Equal(100 / 2 | 0x80, npc[0xFF]);
+        Assert.Equal(3, rig[0x7F3E]);
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("tpov_0151:2141"));
     }
 
     // ---- Every block, every vector, headless -------------------------------------------------------------------------
 
     /// <summary>Finds a block on any disk (the program's loader retries until the disk with the block is in).</summary>
-    private sealed class AnyDisk(GoldBox.Data.Por.PorGameDirectory dir) : IEclScriptSource
+    internal sealed class AnyDisk(GoldBox.Data.Por.PorGameDirectory dir) : IEclScriptSource
     {
         public byte[]? LoadBlock(int disk, int script) =>
             dir.LoadBlock(disk, script) ?? Enumerable.Range(1, 3).Select(d => dir.LoadBlock(d, script)).FirstOrDefault(b => b is not null);
@@ -543,7 +594,7 @@ public class SotsbVmTests(ITestOutputHelper output)
     /// The shipped SAVGAMA.DAT (survey-sotsb.md §6): disk byte, the three word areas ($4B00, $7C00, $7A00), the
     /// position, the mode bytes; the party from CHRDATA1–6.SAV / .SFX.
     /// </summary>
-    private static void ApplyShippedSave(EclMemory m, string dir)
+    internal static void ApplyShippedSave(EclMemory m, string dir)
     {
         var d = File.ReadAllBytes(Path.Combine(dir, "SAVGAMA.DAT"));
         Assert.Equal(5469, d.Length);

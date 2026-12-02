@@ -57,7 +57,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | The first venue portrait | The shop and temple box draws the head and body last shown in a close-up (DS:49FD / 49FE). Before the first close-up of a session these bytes were never set: they hold whatever memory held when the game loaded, so the box could show a random head and body, or nothing. | They start at 0, 0, as in DOSBox-X and on the Amiga (head 0 alone where the disk has it). | START 0x3379, 0x79E4 (s60, s66) | `view3d.md` |
 | Wilderness arena on an unlisted terrain | A wilderness fight on a square whose terrain code the arena's class switch does not list (a few overland squares) builds its river, trees and features from a stale stack byte, which changes with memory layout and earlier dice. | Those squares count as class 0 (open land with no features of their own). | 0xCE75 (s68) | `combat-map.md` |
 | The vampire's charm gaze range | The charm gaze sights its target with a range word it never sets. It normally holds a leftover that puts no limit on the range, but when the last character the vampire's target search tested is invisible or blinking the leftover is 0 and the gaze cannot land that turn. | No range limit, every turn. | 0x10AD2, handler 84 (s68) | `spells-effects.md` |
-| The AI's spell list | The monster AI can pick a spell that is still pending. | Pending spells are skipped. | (s50) | `spells-effects.md` |
+| The AI's spell list | The monster AI can pick a spell that is still pending. Curse's AI has the same fault. | Pending spells are skipped. | (s50); Curse tpov_005a:060b | `spells-effects.md`, `cotab-fight.md` |
 
 ## Screens and input
 

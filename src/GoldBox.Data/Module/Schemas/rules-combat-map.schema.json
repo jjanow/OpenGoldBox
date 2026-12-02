@@ -212,6 +212,48 @@
         "rowBand"
       ]
     },
+    "featureSteps": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "signed": {
+          "type": "boolean"
+        },
+        "rows": {
+          "$ref": "#/properties/placement/properties/ringDirection/properties/rows"
+        }
+      },
+      "required": [
+        "dsOffset",
+        "rows"
+      ]
+    },
+    "wildernessClasses": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "signed": {
+          "type": "boolean"
+        },
+        "rows": {
+          "$ref": "#/properties/placement/properties/ringDirection/properties/rows"
+        }
+      },
+      "required": [
+        "dsOffset",
+        "rows"
+      ]
+    },
     "source": {
       "type": [
         "object",

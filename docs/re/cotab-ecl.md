@@ -624,9 +624,9 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 ## Open `[?]`
 
 - Still at PoR's cells on Curse memory (fight and after-combat code, not yet ported): `AfterCombat` $6DC7 / $6DC8 /
-  $6DE3 / $6E3E, the duel's $6DE6 (CALL $8000 / $8001, dropped: outside Curse's regions), `MonsterAi` $6DC6,
-  `FightMenu` $6E33 / $49E5. The fight start `tpov_005d:1c3b` clears $7F33 (area 0x666) but has no $7EC6 ≤ 100 clamp
-  where PoR's has it (kept from PoR until the fight is ported); its DS:4FD3 = 5.
+  $6DE3 / $6E3E, the duel's $6DE6 (CALL $8000 / $8001, dropped: outside Curse's regions), `MonsterAi` $6DC6
+  (`FightMenu` takes Curse's $7F33 / $4BE5 since the turn menu's port, `cotab-fight.md`). (The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host
+  follows it since s101, `cotab-fight.md`.)
 - COMBAT's outdoor big picture `tpov_0110:080c(0x79)` after a fight; DS:4FCD, which every encounter handler bumps.
 
 - Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.

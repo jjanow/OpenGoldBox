@@ -1,0 +1,177 @@
+# Secret of the Silver Blades (DOS v1.30): the 439-byte record, the party opcodes and the area loop
+
+Status: **read and ported** (step 2 of the roadmap, recipe G6 for SotSB). Read with retrore on the `sotsb13` project
+(`~/snap/ghidra/common/sotsb13/`); the party handlers are confirmed under unicorn. Offsets: "OVR 0xNNNN" is a SotSB
+v1.30 `GAME.OVR` file offset, `tpov_NNNN:oooo` the project's unit address (`bin/sotsbaddr` converts), "DS:NNNN" the
+data segment (paragraph 0x0DE2). Ghidra lists a routine's parameters in the reverse of Turbo Pascal's push order;
+the calls below give them in Ghidra's order. Anything undecoded is `[?]`. The survey is `survey-sotsb.md`; Curse's
+twins are in `cotab-ecl.md` §5a and §7.
+
+## 1. The record layout (partial)
+
+`CreatureLayout.Sotsb` places only fields a read routine pins; every other field is absent and throws in the
+engine (no offset guessed). The pattern is Curse's (`cotab-character-format.md`) moved down and up in places.
+
+| Field | Offset | Pinned by |
+|---|---|---|
+| name | 0x00, 16 | the $7C00 text read (OVR 0xA628) |
+| abilities (current byte of each pair) | 0x11 + 2i | view 0x15 → 0x13 (INT), 0x18 → 0x19 (CON); CHA 0x1B (view 0x2CF, CHKPARTY 0x19) |
+| memorised spells | 0x1E, 75 | the view writer (k 0x1B–0x65 → 0x1E–0x68); SPELL's search (i = 0..0x4A) |
+| race / class | 0x6B / 0x6C | view 0x72 / 0x73; CHKPARTY 0x72; PSURPRISE; `tpov_0164:0cf9` (6 = human) |
+| age (word) | 0x6E | the clock's year carry `tpov_010c:0240` |
+| saves | 0xE8, 5 | the saving throw `tpov_0145:1137` (0xE8 + type); view 0x9B → 0xE9 |
+| highest level / level at the class change | 0xEE / 0xEF | view 0xA0; `tpov_0164:0d6b` |
+| thief skills | 0xF3, 8 | view 0xA5–0xAC; CHKPARTY |
+| effect list pointer | 0xFB, 4 | `tpov_0151:28c8`; zeroed by the loader |
+| NPC / morale byte | 0xFF | ADDNPC; view 0xB8 |
+| money (7 words) | 0x103, 14 | view 0xBB–0xC5; ROB `tpov_007d:1d49` |
+| levels / old levels | 0x111, 7 / 0x118, 7 | ADD EP; the level pairs (view 0xC9–0xD0); PARTYSTR. Seven classes: no monk |
+| gender / alignment | 0x11F / 0x120 | view 0xD6 / 0xD8 (Curse's cases) |
+| monster id | 0x12B | ADDNPC (`tpov_00f8:25c3`; Curse 0x126) |
+| experience (dword) | 0x12C | ADD EP |
+| monster XP / XP per HP | 0x14E (word) / 0x150 | view 0xF7 / 0xF9 |
+| icon slot | 0x155 | `tpov_00f8:2676`; the removal `tpov_00ef:38a4` |
+| item list pointer | 0x161, 4 | ROB `tpov_007d:1e78`; FINDITEM |
+| save bonus | 0x19A | `tpov_0145:1137` |
+| next pointer / combat record pointer | 0x19D / 0x1A1 | every list walk / `tpov_0151:2953` |
+| status, in play, hostile, autocombat | 0x1A6–0x1A9 | `tpov_0151:2953`; view 0x100, 0x10C; LOADMON's difficulty test |
+| THAC0 / AC | 0x1AA / 0x1AB | PARTYSTR; to-hit `tpov_0145:0fcd` |
+| HP / movement | 0x1B5 / 0x1B6 | PARTYSTR, the hit; view 0x119 / 0x11B; CHKPARTY 0x9F |
+
+So 0x1A7 (ADD EP's test in the survey, `[?]` there) is the **in-play** byte.
+
+## 2. Party opcodes (tpov_0050)
+
+The list head is DS:7D3C, the current record DS:7D38, the next pointer +0x19D; the party size is the view cell
+$7F3E (DS:67CA + 0x67C). The dice are `tpov_0145:11c6(sides, count)` = PoR's (count × (Random(sides) + 1), a
+byte). Confirmed by `tools/scripts/sotsb_party_oracle.py`, which runs PARTYSTR, CHKPARTY, PSURPRISE, ROB, DAMAGE
+and SPELL under unicorn on random parties, and DAMAGE's hit routine on its own (280 cases, 40 per mode; private
+fixture `tests/fixtures-private/sotsb/program-v1.30/party.json`; `SotsbPartyProgramTests`: all equal). Engine:
+`EclPartyRules.Sotsb*`, the `SotsbHandlers` branches of `EclVm`.
+
+- **PARTYSTR** (`:137c`, OVR 0x1F87): Curse's sum on SotSB's fields: per member HP 0x1B5 + 5 × max(AC 0x1AB − 60, 0)
+  + 5 × max(THAC0 0x1AA − 39, 0) + 8 × M + 4 × C, div 10, summed into a byte; M = byte(0x116 + 0x11D × f), C =
+  byte(0x111 + 0x118 × f), f = `tpov_0164:0d6b` (`EclMemory.SotsbSecondClassActive`).
+- **CHKPARTY** (`:1521`, OVR 0x212C): the selector is the raw field for a type-1 operand, else its value; **k =
+  selector − 0x7C00**, so the $7C00 view cells select (Curse subtracts 0x7FFF and its view cells never match). The
+  four results are written in order as bytes (min, max, average, found sign-extended); a selector with no case
+  writes nothing.
+  - 0 (the selector 0): FillChar of min / max / average with 0; found = some member has effect v2 (list 0xFB, next
+    +5, byte 0 the id).
+  - 0x19 (CHA 0x1B), 0x9F (movement 0x1B6), 0xA5–0xAC (thief skill 0xF3 + k − 0xA5): min (from 0xFF), max (from 0),
+    sum div count (16-bit), found 0.
+  - 0x72: found = some member's race 0x6B is v2; min 0xFF, max 0, **the average is never set: stack residue** `[?]`
+    (the engine leaves that destination as it is, with a diagnostic). The scripts use `CHKPARTY [$7C72], 3` (race 3 in
+    the party) 6 times. In five the residue lands in a cell that min and max also get (so the engine leaves max, 0,
+    there), in one ($7F7C, ECL2 block 64) in a cell of its own. Each use is followed by a COMPARE of the found cell
+    only; no later read of the residue cell was checked `[?]`.
+  - 0xC9–0xD0, the level pairs (class index 5, 0, 6, 2, ·, ·, 3, 4: the same pairs as the view): per member the
+    level 0x111 + i, or the old level 0x118 + i when it is higher and f holds (signed). Only levels ≥ v2 (signed) count
+    for min and max; the sum takes every member. **min starts at 0xFF, read as −1 by the signed compare, so it never
+    moves for a level ≥ 0** (confirmed under emulation). The scripts read only max (`CHKPARTY [$7CD0], 0`, the ranger
+    level, blocks 80 and 82). 0xCD / 0xCE index the record with an unset local `[?]`: the engine writes nothing.
+  - Empty list: the average divides by zero (a fault in the engine).
+- **PSURPRISE** (`:18fc`, OVR 0x2507): 1 when a member's class 0x6C is 4 or 10, then 0 into the second destination.
+- **ROB** (`:23d1`, OVR 0x2FDC): v1, v2, v3 in order (Curse's operands). r = (100 − v2) / 100 as a Real; v1 = 0 the
+  current record, else every member: `tpov_007d:1d49` sets each money word to Trunc(w × r) (`EclPartyRules.RobMoney`,
+  matched), then `tpov_007d:1e78` drops items (list 0x161, next +0x2A) with PoR's weight rule and chance v3. **A
+  readied item (+0x34 ≠ 0) goes through the unready routine `tpov_0100:1c0f` before `tpov_0151:151b` removes it**
+  `[?]` (not ported: the engine removes it and logs a diagnostic; the oracle traps both).
+- **DAMAGE** (`:2d82`, OVR 0x398D): f, n, s, b, t (low bytes).
+  - Without f bit 0x40 the member die r = 1d($7F3E low byte) is rolled **first**.
+  - Attack form (f bit 0x80 clear): f times, the damage b + n d s, then a new r, the r-th member from the head, the
+    to-hit `tpov_0145:0fcd` (1d20; ≤ 1 misses, 20 counts as 100; hits when roll + t > AC 0x1AB), and the hit.
+  - Save form: bonus f AND 0x1F, type t AND 7. One member (r-th, or with t bit 0x80 the current one, type 0 = no save,
+    else type − 1): the damage, the save `tpov_0145:1137` (1d20: 1 fails, 20 saves, else roll + save bonus 0x19A +
+    bonus as a byte ≥ save 0xE8 + type), a failed save hits. With f bit 0x40 every member in list order, **each with
+    its own damage roll** (PoR rolls once), f bit 0x20 skipping the save. With f bit 0x10 a made save hits as well
+    (as Curse).
+  - Effects: the class-12 trigger list is SotSB's (8, 9, 0x0A, 0x0D, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x32,
+    0x36, 0x3D, 0x4E, 0x5E, through `tpov_0145:0287`); **class 16 has no case**, so the to-hit runs no effect. SotSB's
+    effect handlers are not ported `[?]` (the roll is left as it is, with a diagnostic).
+  - The hit `tpov_007d:210d`: nothing for status 6 **or 7**; the text ("dies" when HP + 10 < the damage, a word);
+    `tpov_0151:2953`: PoR's status rule (over ≥ 10, or HP left 0 with status 1 → 6; over > 0 → 5; HP left 0 → 4;
+    a status outside {0, 1} (the set at `tpov_0151:2933`) takes the creature out of play with HP 0), plus in combat
+    (DS:67E7 = 5) the combat record's bytes `[?]` (not modelled: the VM runs outside combat).
+  - End: DS:67F5 = 1 when no member has 0x1A7 set, else 0. When set, the window clears, the party's death
+    text (2, 2) and a 3,000 ms wait; always the press-enter line; the current character restored. DS:67F5 is SotSB's
+    **leave-area flag** (§4): the engine sets `EclVm.LeaveArea`.
+- **SPELL** (`:32ba`, OVR 0x3EC5): members in order until a match: i = **0**..0x4A compares 0x1E + i (the 75 slots);
+  the member index counts the members passed without a match; no match (an empty list too) gives 0xFF. Both
+  destinations are real (`tpov_007d:06b4`, the raw fields). Then a debug line `tpov_019a:0939`, shown only while
+  DS:67EF is set.
+
+## 3. ADDNPC (`:3247`, OVR 0x3E52)
+
+v1 → `tpov_00f8:25c3`: with the word $7F3E < 8, a 0x1B7-byte record from the loader `tpov_00f8:22e6` (block v1 of
+`MON1CHA`, the pointers 0x161, 0xFB, 0x19D, 0x1A1 zeroed; then `MON1SPC` as a chain of 9-byte effects and `MON1ITM` of
+0x3F-byte items, each link zeroed; a missing `CHA` block shows a message and halts), 0x12B = v1; with the demo flag
+DS:67E9 the ids 0x32 / 0x33 / 0x34 load the combat icons of 0x4D / 0x4C / 0x42 (display only); `tpov_00f8:2676`:
+0x155 = 0xFF, appended at the tail, current, the lowest slot 0..7 no listed member uses, $7F3E + 1, and
+`tpov_0164:0366` when 0xFF ≥ 0x80 `[?]` (not read). Then v2: the current record's 0xFF = (v2 div 2) OR 0x80,
+`tpov_0151:2141` `[?]` (not read) and the party list redraw `tpov_0151:07c4`. No hostile byte write. The engine runs
+Curse's ADDNPC code (`DoAddNpcCotab`) for both: the same steps; the two recalculations are `EclVm.SotsbClassRecalc` /
+`SotsbStatRecalc` hooks, unset (diagnostics). No SotSB NPC loader exists yet on the host side.
+
+## 4. The area loop (`tpov_0050:3db9`, OVR 0x49C4) and the script switch (`:3c5c`, OVR 0x4867)
+
+Read whole: **Curse's area loop** (`cotab-ecl.md` §7) with SotSB's cells and three changes.
+
+- Entry: **DS:67F5 = `tpov_0050:3d56`**: 1 when the demo flag DS:67E9 is clear and no member has 0x1A7 set (an empty
+  list too), else 0. DS:67E7 (game mode) = 4, then 3 when $4BE6 = 0.
+- $4BF2 = 0 (a new game): with DS:67E9 clear **script 17 on disk 2** (DS:7420 = 2; the party list redrawn), with it set
+  **script 3 on disk 1** (the window cleared). DS:67E9 is the **demo** flag: START sets it when the title menu answers
+  D (root:025f, :0415; game speed DS:67D6 = 9), as Curse's DS:4FD5.
+- The script is **always** reloaded (`tpov_007d:032c`; SotSB saves no script bytes), then its init and vector 4.
+- Demo: then every member is removed with `tpov_00ef:38a4(1, 1)` (Ghidra's order: the icon slot freed, $7F3E not
+  counted down), nothing else.
+- Otherwise: $4BF2 = the running id, or the switch after a NEWECL; a redraw when DS:67E7 ≠ 3 and the loading flag
+  DS:67F0 is set; DS:67F0 = 0; DS:A4D4 = 0. The command loop is Curse's: the top-of-loop read `tpov_00d6:08c3` (it
+  clears $7EC9 first; S xors $7ECA with 1, L ors in 2 and runs the clock (10 minutes); M, A, C, V, E as Curse's)
+  stores the running id in $4BF2 while no switch is pending; while $7ECA > 1 or the key is E (and DS:67F5 = 0): E
+  runs the camp `tpov_0050:352b` (vector 2, the camp menu, vector 3 after an interrupted rest), another key the Look
+  pass (DS:A4C3 = $7ECA AND 1, $7ECA = 1, vector 1, the switch, $7ECA back); then vector 0; without a NEWECL and with
+  DS:67F5 clear: $4BF0 / $4BF1 = x, y sign-extended, the step `tpov_00d6:0c3b` (only with DS:67E7 = 4; $7EC9 ≥ 255
+  cancels it and clears the cell; the face decides: 1 moves, 2 / 3 the Bash / Pick / Knock menu), the step sound
+  DS:19DA when x or y is negative or changed, DS:A4C6 = 0, DS:A4C7 = 1, vector 1, the switch. Until DS:67F5 is set.
+- **The run loop `tpov_0050:3bf2` dispatches nothing while DS:67F5 is set** (it tests the flag before each opcode): a
+  DAMAGE that leaves no member in play ends its vector there, and with the flag set at entry not even vector 4 runs
+  ($4BF2 is still written: that store is outside the run loop). `EclAreaLoopRules.RunLoopStopsOnLeaveArea`, as Curse's
+  DS:4FE0.
+- **At the end every member is removed** with `tpov_00ef:38a4(1, 0)` (the icon slot freed, $7F3E counted down) and
+  DS:67F5 cleared. Curse leaves that to the main program's reset.
+- The switch `:3c5c` is Curse's (`EclScriptSwitchShape.Cotab`): the animation reset, the event byte and the wall
+  ahead read again, $7ED5 = 0, the current character saved, vector 4; without a NEWECL $4BF2 = the running id, a
+  redraw by the modes, vector 0, then vector 1 and the character restored while no NEWECL ran; repeated while one ran;
+  DS:67E8 = DS:67E7 at the end.
+- The clock `tpov_010c:033b(unit, count)`: the words **$4BC6–$4BCC**, Curse's order, the carry `:0240` with the limits
+  at DS:4BFE: 10, 10, 6, 24, 30, **100** (Curse 256); **a year overflow ages every member (word 0x6E) and subtracts
+  the limit** (Curse keeps counting), and sets DS:7D44 = 1 `[?]`. Then `tpov_010c:0000(unit, count)`, the effect
+  timeout `[?]` (not read).
+- The removal `tpov_00ef:38a4(p1, p2)` (Ghidra's order): p1 ≠ 0 frees the icon slot first (`tpov_0195:014e` on 0x155);
+  the head goes with the next member current, another member with its predecessor current; p2 = 0 counts $7F3E down;
+  a null current becomes the head. LOADCHAR and DUMP pass (p1 = 1, p2 = 0) in this order.
+
+Engine: `EclProfiles.Sotsb13.AreaLoop` (the rules above), `EclVm.RunAreaEntry`, the command loop of `EclVm.AreaLoop.cs`
+and `GameClock` with the profile's year limit and wrap.
+
+Not read `[?]`: the step's door routines (`tpov_00d6:02b7` Bash, `:0576` Pick, `:06d6` Knock, `:0000` the no-option
+case) and the face test `tpov_017e:0568`, so the profile keeps PoR's door rules (and `DoorRules` now reads a SotSB
+record through the partial layout, so a field it lacks throws rather than reading PoR's offset); the camp menu `tpov_00e1:30df`; the
+effect timeout.
+
+## 5. Opcodes 0x1F and 0x3C at run time
+
+The run loop `tpov_0050:3bf2` (OVR 0x47FD) fetches the opcode byte and calls the dispatcher `tpov_0050:3980` (OVR 0x458B) while
+the stop flag DS:59B4 and DS:67F5 are clear. The dispatcher has no case for 0x1F or anything above 0x41, and 0x3C's
+handler `tpov_0050:363d` is an empty frame (push bp / mov bp, sp / pop bp / retf). Neither moves the PC or sets a flag,
+so **the run loop fetches the same byte forever: the program hangs**. The engine's policy `UnhandledOpcode = Hang`
+reproduces it (0x3C has no row in the profile); no SotSB script uses either.
+
+## Open `[?]`
+
+- CHKPARTY's residue average (0x72) and 0xCD / 0xCE; the unready in ROB; SotSB's effect handlers (class 12); the
+  combat-mode branch of the hit; ADDNPC's two recalculations and a host-side SotSB NPC loader.
+- The layout's other fields (portraits, icons, slots, spell book, item usability, base attacks, …): read with the
+  routines that use them.
+- The door routines, the camp menu, the effect timeout, DS:7D44.

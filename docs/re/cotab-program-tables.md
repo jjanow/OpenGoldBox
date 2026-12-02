@@ -77,7 +77,9 @@ of a table's other bytes agree (`CotabProgram.CombatMap`, which reads only the 2
 | Terrain (4 bytes each) | DS:26A4 | DS:2744 | byte 0 `tpov_0057:0dbf`, byte 1 `tpov_011c:0455`, byte 2 `:04d2`, byte 3 `tpov_0121:0245`; `mov bp,26A4` at six places or more as PoR's `mov bp,2744` | Curse's own values: sight height 1 where PoR has 0, other costs and tiles; entries 64 and 65 are the icon table's first bytes, as PoR's |
 | Icon cells | DS:27A4 | DS:2844 | `tpov_0121:0037` (dx) / `:0057` (dy) | sizes 1–4 equal PoR's |
 | Ring direction, ring start, arena direction, start x, start y, row bands | DS:02DC, 02EC, 02FC, 0300, 0308, 0310 | DS:02D2 … 0306 (+ 0x0A) | the fight start's unit `tpov_005d`: `:1682`, `:13ce`, `:1162`, `:1449`, `:147b`, `:1941` | the 0x70 bytes equal PoR's |
-| Wilderness map | none | DS:3648 | — | Curse's wilderness arena builder `tpov_005d:0fc8` (PoR 0xD785, CHANGED-logic) fills the arena with 23 and takes the centre's terrain from a byte at +0x342 of the record DS:4FB2 points to `[?]` (which record is not read); no tile map |
+| Wilderness map | none | DS:3648 | — | Curse's wilderness arena builder `tpov_005d:0fc8` (PoR 0xD785, CHANGED-logic) fills the arena with 23 and takes the class from DS:0354[area kind], the kind being the byte at +0x342 of region 0 (DS:4FB2: VM $4CA1); no tile map (`cotab-fight.md`) |
+| Wilderness classes | DS:0354 | — | `tpov_005d:099e` (`:0991`), area kinds 0..31 | Curse's own; `combatMap.json` `wildernessClasses` |
+| Arena feature steps | DS:034C | — | `tpov_005d:0259` / `:0270` (bases 034B / 034F, index 1..4: N, E, S, W) | Curse's own; `combatMap.json` `featureSteps` |
 
 `tpov_005d:1449`'s DS:0300 also has writers (`mov [di+0300],bl` at OVR 0x180AB …, another unit) `[?]`: another array
 whose index reaches the same base, not read.
@@ -165,19 +167,17 @@ DOSBox-X trace should confirm the tables before the remaster draws travel from t
 `CotabFight.Kit` builds Core's `FightKit` from the decoded files (spells, AI steps, turn undead, combat map), as a
 module carries them or as the importer decodes them from the folder's program (`PorFight.Kit` takes this path for a
 Curse game, through `IGameContent.RulesTables`). A Curse module has no `rules/program.json`, so the files are encoded
-into an empty data segment and read at their own offsets; cells no file owns read 0. `[?]` The program reads two of
-them (as PoR's, `module-format.md` §12): terrain 64 and 65, which are the icon table's size-0 cells (DS:27A4–27AB), and
-attempt 6 of the AI step pattern's row 6 (base + 36); the kit reads 0 there, the program its own bytes. To settle
-before the host takes the kit. Row 0 of the step pattern and of the turn-undead table are not indexed. The spell table holds Curse's 100 ids
+into an empty data segment and read at their own offsets; cells no file owns read 0. The two cells the program reads
+past its tables are owned (s101, `cotab-fight.md` "The arena"): terrain 64 and 65 are Curse's fords (DS:27A4–27AB, real
+entries), carried in `combatMap.json`'s terrain (0..65 under `cotab-1.3`), and attempt 6 of the AI step pattern's row
+6 (DS:02B8 + 36 = DS:02DC) is the ring-direction table's first byte, which `combatMap.json` owns. Row 0 of the step pattern and of the turn-undead table are not indexed. The spell table holds Curse's 100 ids
 (`SpellTable.Size`). Left out, each `[?]`, because Core's readers have PoR's shapes and Curse's routines differ:
 
 - the experience table (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4);
 - the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
 - the effect handlers' name lists (not located, §5);
-- the wilderness map (Curse has none; its arena builder is not ported).
+- the wilderness map (Curse has none: its arena builder reads a class per area kind, DS:0354, carried as
+  `combatMap.json`'s `wildernessClasses`, with the dungeon arena's `featureSteps` DS:034C; `cotab-fight.md`).
 
-**Tried headless (s100):** PoR's fight on the Tavern brawl (save A, LOADMON 4 × 10, picture 4), built from this kit
-through `FightKit.Create` with every creature on Quick, placed 16 creatures and ran 10 rounds without an exception.
-That is PoR's code reading the 422-byte record at PoR's offsets in places, so it proves the kit, not the fight: the
-game host takes no kit for Curse (`PorGame.Kit` null, so no `FightBuilder`), and COMBAT keeps the stand-in until Curse's fight
-(`tpov_0057:0100`, start `tpov_005d:1c3b`) is ported.
+**In the host (s101):** the kit builds Curse's fight (`FightProgram.Cotab`: start, arena, loop, menu, AI;
+`cotab-fight.md`), and the game host takes it (`PorGame.Kit`), so COMBAT fights; the brawl was fought in the Client.

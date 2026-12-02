@@ -1447,6 +1447,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     public const int AnswerQuickMagic = -10, AnswerAllQuick = -11, AnswerAltX = -12;
 
+    /// <summary>Curse's menu only (<c>tpov_0057:03ec</c>): a cursor key steps in direction d (0 N, clockwise), answered as
+    /// <c>AnswerStepNorth − d</c> (<see cref="FightMenu.Step"/>).</summary>
+    public const int AnswerStepNorth = -20;
+
     /// <summary>The fight menu's word for the WEAPON SETS option's FIRE (ours; hotkey F, pad X).</summary>
     public const string FireWord = "FIRE";
 
@@ -1476,6 +1480,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             case AnswerQuickMagic: return FightCommand.ToggleQuickMagic;
             case AnswerAllQuick: return FightCommand.AllQuick;
             case AnswerAltX: return FightCommand.GodsIntervene;
+            case <= AnswerStepNorth and > AnswerStepNorth - 8: return FightMenu.Step(AnswerStepNorth - i);
         }
         var cmd = entries[Math.Clamp(i, 0, entries.Count - 1)];
         // View (0x21AED) and Use (0x21F32) run as FightItemScreens, asking this chooser (CombatItemScreens.cs).

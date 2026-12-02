@@ -556,12 +556,12 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | `rules/aiSteps.json` | 02AE (5 × row + attempt) | rows 1..6 × attempts 1..5 |
 | `rules/randomItems.json` | 0970 (2 × (n + field)) | the 19 entries n = 1 + 8k, eight words each (item-format.md) |
 | `rules/temple.json` | 00F1 (41 × k) | the ten heal names, string[40] (non-zero slack kept as `padding`) |
-| `rules/combatMap.json` | 2744, 2844, 02D2–0341 (Curse: 26A4, 27A4, 02DC–034B) | terrain 0..63; icon cells sizes 1..7; ring direction / start, quad direction, start quads, row bands (the wilderness map at 3648 is in `rules/overland.json`; Curse has none). The offsets must be the profile's |
+| `rules/combatMap.json` | 2744, 2844, 02D2–0341 (Curse: 26A4, 27A4, 02DC–034B, and 034C, 0354) | terrain 0..63 (Curse 0..65: its fords); icon cells sizes 1..7; ring direction / start, quad direction, start quads, row bands; Curse only: `featureSteps` (034C, dx and dy × 4) and `wildernessClasses` (0354, area kinds 0..31) (the wilderness map at 3648 is in `rules/overland.json`; Curse has none). The offsets must be the profile's |
 
 A file owns only the cells it names. The tables interleave in the data segment: a class's experience cells for levels
 10..13 are the cleric (class 0) and magic-user (class 5) spell slots; the cells of levels 0 and 1 are other data `[?]`;
-saves and THAC0 rows past a class's last level are the next class's; thief race 0's row is thief level 9; terrain 64
-and 65 are icon size 0's cells; random-item word 0 and AI attempt 6 of row 6 are other data. Those cells stay only in
+saves and THAC0 rows past a class's last level are the next class's; thief race 0's row is thief level 9; PoR's terrain
+64 and 65 are icon size 0's cells (Curse's are its fords, in `combatMap.json`); random-item word 0 and AI attempt 6 of row 6 are other data. Those cells stay only in
 `program.json`, and a program read that lands on them reads what the program reads. No two files own the same byte.
 
 The engine reads `program.json` first, then writes every decoded file's cells over its data segment and takes the

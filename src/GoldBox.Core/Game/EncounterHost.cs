@@ -387,8 +387,8 @@ public sealed class EncounterHost : IEclHost
     internal static void StartFight(EclMemory Memory, EncounterState State)
     {
         WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
-        // [?] Curse: not in its fight start tpov_005d:1c3b; PoR's clamp kept on $7EC6 until Curse's fight is ported.
-        if (ReadCell(Memory, MoraleThreshold) > 100)
+        // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0).
+        if (Memory.Profile.Name != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && ReadCell(Memory, MoraleThreshold) > 100)
             WriteCell(Memory, MoraleThreshold, 100);
         State.LastThrownItem = null; // DS:5D9A = nil (0xE476)
         State.NotParty.Clear();

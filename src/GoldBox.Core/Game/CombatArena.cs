@@ -51,7 +51,7 @@ public sealed class CombatArena
 /// area around the party (0xCDE1) or from the wilderness map (0xD785), then the rare features (0xC5D1).
 /// Dice are <c>count × (random(sides) + 1)</c> (0x2BCCD), drawn in the order written here.
 /// </summary>
-public static class ArenaBuilder
+public static partial class ArenaBuilder
 {
     /// <summary>Terrain the dungeon builder plots: open floor (tile 22 + 1).</summary>
     public const byte Floor = 23;
@@ -191,8 +191,11 @@ public static class ArenaBuilder
         plot(2, 1, bottomRight);
     }
 
-    /// <summary>0xCBE6. kN = the east wall of the square to the north, kE = the north wall of the square to the east.</summary>
-    private static void CornerNorthEast(AreaMap map, int partyY, int cx, int cy, int wallN, int wallE, Action<int, int, int> plot)
+    /// <summary>0xCBE6. kN = the east wall of the square to the north, kE = the north wall of the square to the east.
+    /// <paramref name="cotab"/>: Curse's <c>tpov_005d:06f6</c>, which differs in one case: no north wall, kN solid, no
+    /// east wall and kE open gives 7 (PoR: 3).</summary>
+    private static void CornerNorthEast(AreaMap map, int partyY, int cx, int cy, int wallN, int wallE, Action<int, int, int> plot,
+        bool cotab = false)
     {
         int kN = WallBetween(map, partyY, cx, cy - 1, Facing.East);
         int kE = WallBetween(map, partyY, cx + 1, cy, Facing.North);
@@ -204,7 +207,7 @@ public static class ArenaBuilder
             {
                 0 => 22,
                 3 => wallE == 0 && kE != 0 ? 24 : 1,
-                1 => wallE == 0 && kE != 0 ? 11 : 3,
+                1 => wallE == 0 && kE != 0 ? 11 : cotab && wallE == 0 ? 7 : 3,
                 _ => topRight,
             };
         else

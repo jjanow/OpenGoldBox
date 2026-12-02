@@ -274,8 +274,8 @@ loader seeks to in a SotSB save (`survey-pod.md` §5), which confirms the layout
   game that reloads the script by id**.
 - **The script id is kept in VM word $4BF2.** NEWECL stores the old id there (OVR 0x184E) and the area loop stores the
   running id after each run (OVR 0x48D3, 0x4AEE). On entry the area loop loads script $4BF2 (OVR 0x4A50). If $4BF2 = 0
-  (a new game), it starts **script 3 on disk 1 or script 17 on disk 2**, chosen by DS:67E9 (OVR 0x4A1C) `[?]` what
-  sets it (presumably the new-party versus imported-party start).
+  (a new game), it starts **script 3 on disk 1 or script 17 on disk 2**, chosen by DS:67E9 (OVR 0x4A1C): the
+  demo flag, set by the title menu's D (`sotsb-party.md` §4); script 17 is the real game's start.
 - Before writing, the program also copies DS:67D6 to $4BFC and a view value to $4BFF (OVR 0x26AE0); the loader
   reverses it (OVR 0x2647D) `[?]` meanings.
 
@@ -442,12 +442,13 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
   cursor to column 1 row 17). DS:59B6 / DS:59BB are PoR's DS:4430 / DS:4436.
 - **NEWECL** OVR 0x1837: $4BF2 = the running id (byte DS:A4C2) before the operand's value is fetched; the new id is
   the value's low byte; load, script init, stop flag DS:59B4 and changed flag DS:59B5 set.
-- **0x3C** has no row (empty frame at OVR 0x4248): an unhandled opcode in the VM. Its run-time behaviour stays `[?]`.
+- **0x3C** has no row (empty frame at OVR 0x4248): an unhandled opcode in the VM. At run time it and 0x1F hang the
+  program: the run loop `tpov_0050:3bf2` fetches the same byte forever (`sotsb-party.md` §5).
 - **PROGRAM** OVR 0x41A1: compares the operand's **low byte**; 9 runs camp with the PC saved around it, then EXIT only
   while $4C38 = 0 (OVR 0x422E). Camp (OVR 0x4136) runs script vectors 2 (DS:67DB) and 3 (DS:67DD) through OVR 0x47FD
   `[?]` (host side, not modelled). DS:A4D4 is saved and restored around the handler `[?]`.
-- The area loop / script switch (`FollowScriptChanges`) is PoR's (vectors 4, 0, 1) without PoR's event re-reads,
-  edge cell and view-mode rules for SotSB: OVR 0x4A50 … was not read `[?]`.
+- The area loop `tpov_0050:3db9` (OVR 0x49C4) and the script switch `tpov_0050:3c5c`: Curse's, read whole
+  (`sotsb-party.md` §4). DS:67E9 is the demo flag (new game: script 17 on disk 2, the demo script 3 on disk 1).
 
 ### 10.4 Opcodes
 
@@ -486,16 +487,15 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 - **CALL** OVR 0x3FD1: ids as the profile lists ($2DCB view refresh, $B203 sound by $03DE 8 / 10, $C01E one square
   forward via OVR 0xAD2B, $C018 re-reads the wall ahead only while $4BE6 = 0, $6803 cycles an animation table
   DS:89F2 / 89F4 / 89F5 `[?]`); effects are the host's.
-- **Not re-read for the 439-byte record**: PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL and ADDNPC run PoR
-  record offsets in our code, so under SotSB they go to the host with a `[?]` diagnostic. The scripts use CHKPARTY
-  13×, ROB 7×, DAMAGE 41×, SPELL 4×, ADDNPC 5×.
+- **The record opcodes** PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL and ADDNPC: read for the 439-byte record
+  and run on the party (`sotsb-party.md` §2–3; matched under unicorn). The scripts use CHKPARTY 13×, ROB 7×, DAMAGE
+  41×, SPELL 4×, ADDNPC 5×.
 
 ## Open `[?]`
 
-- 0x3C and 0x1F behaviour at run time (hang assumed from the handler shape; not run in DOSBox).
 - CALL $C018 and $6803; DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
-  the record handlers of 10.4's last item; the clock routine OVR 0x2BA0D; the SotSB area loop; DS:67E9 (new-game start
-  choice); $4BFC/$4BFF in the save; which accessor is wall and which event; the step / "left the map" logic.
+  $4BFC/$4BFF in the save; which accessor is wall and which event; the step / "left the map" logic. The record
+  handlers, the area loop, the clock, DS:67E9 and 0x3C / 0x1F at run time: `sotsb-party.md` (its own open list).
 - Curse: `cotab-ecl.md` has its own open list.
-- The SotSB record layout and the Curse → SotSB character import; the item file extension; `SOUND.DAX`; the
-  `MON1ITM`/`MON1SPC` name builders.
+- The rest of the SotSB record layout (`sotsb-party.md` §1 has the fields read so far) and the Curse → SotSB
+  character import; the item file extension; `SOUND.DAX`.

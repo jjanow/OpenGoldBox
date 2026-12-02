@@ -71,6 +71,14 @@ public sealed class CotabFightKitTests
         var ds = Curse.Value.Program.Ds;
         Assert.Equal(ds[0x37DC + 16 * 9], module.Spells[9].CastClass);
         Assert.Equal(ds.Slice(0x2B8 + 6, 30).ToArray(), module.AiSteps.Skip(6).Take(30).ToArray());
+        // Row 6's attempt 6 (base + 36) is the ring-direction table's first byte, which rules/combatMap.json owns, so
+        // the kit reads the program's byte there.
+        Assert.Equal(ds[0x2B8 + 36], module.AiSteps[36]);
+        // Terrain 64 and 65 (the wilderness fords) and the arena's own tables (DS:034C steps, DS:0354 classes).
+        Assert.Equal(ds.Slice(0x26A4, 66 * 4).ToArray(), module.Tables.Terrain.Take(66 * 4).ToArray());
+        Assert.Equal(ds.Slice(0x034C, 8).ToArray(), module.Tables.FeatureSteps);
+        Assert.Equal(ds.Slice(0x0354, CombatTables.WildClassCount).ToArray(), module.Tables.WildClass);
+        Assert.Equal(FightProgram.Cotab, module.Program);
     }
 
     [CotabFact]

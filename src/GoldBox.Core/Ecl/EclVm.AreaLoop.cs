@@ -44,6 +44,11 @@ public sealed partial class EclVm
         var rules = Profile.AreaLoop;
         if (rules.NewGameScript is not { } newGame)
             throw new InvalidOperationException($"{Profile.Name} has no area-loop entry rule (NewGameScript)");
+        if (rules.EntryLeavesWhenPartyOut)
+        {
+            // SotSB tpov_0050:3d56: DS:67F5 = 1 when the demo flag DS:67E9 is clear and no list member has 0x1A7 set.
+            LeaveArea = !NewGameAlternate && !(Memory.Party?.Members.Any(m => m[CreatureField.InPlay] != 0) ?? false);
+        }
         if (rules.EntryGameModes is { } modes)
             Memory.GameMode = Memory.Read(Profile.Cells.ViewFlag) == 0 ? modes.ViewFlagClear : modes.Entry;
         int saved = Memory.Read(Profile.Cells.OldScriptId);
@@ -51,10 +56,13 @@ public sealed partial class EclVm
         if (saved == 0)
         {
             script = NewGameAlternate && rules.NewGameAlternateScript is { } alt ? alt : newGame;
+            if (rules.NewGameDisks is { } disks)
+                Memory.Disk = NewGameAlternate ? disks.Alternate : disks.Script; // SotSB DS:7420 = 1 / 2
             if (!NewGameAlternate)
-                Host.ShowPartyList(Memory.Party?.Current); // tpov_00ed:0798, display only
+                Host.ShowPartyList(Memory.Party?.Current); // tpov_00ed:0798 (SotSB tpov_0151:07c4), display only
         }
-        if (!LoadingSave || saved == 0)
+        // Curse keeps the saved bytes of a loaded game; SotSB saves none and always reloads (tpov_007d:032c).
+        if (!LoadingSave || saved == 0 || !Profile.ScriptBytesSaved)
         {
             var block = Scripts?.LoadBlock(Memory.Disk, script)
                 ?? throw new EclVmFault($"no script {script} on disk {Memory.Disk} for the area loop");
@@ -241,7 +249,20 @@ public sealed partial class EclVm
     {
         bool ended = LeaveArea;
         if (ended)
-            LeaveArea = false; // the area loop ends: DS:4FE0 := 0
+        {
+            LeaveArea = false; // the area loop ends: DS:4FE0 (SotSB DS:67F5) := 0
+            if (Profile.AreaLoop.PartyRemovedAtEnd && Memory.Party is { } party)
+            {
+                // SotSB tpov_0050:3db9: tpov_00ef:38a4 (icon slot freed, $7F3E − 1) on each member from the head.
+                while (party.Members.Count > 0)
+                {
+                    party.CurrentIndex = 0;
+                    var removed = PartyRules.RemoveCurrent();
+                    if (removed is not null)
+                        _step?.HostCalls.Add(new EclTraceHostCall("RemoveFromParty", [removed.Name], null));
+                }
+            }
+        }
         return new EclCommandResult(last, stepped, moved, ended);
     }
 }

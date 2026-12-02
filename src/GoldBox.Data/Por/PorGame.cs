@@ -68,10 +68,9 @@ public sealed partial class PorGame
         Camp = player.Camp ?? new CampState();
         Qol = player.Qol;
         var memory = new EclMemory(profile: content.VmProfile);
-        // Curse: its kit is built (PorFight.Kit → CotabFight) but the fight and the effect engine around it are PoR's
-        // routines, not Curse's tpov_0057:0100 / tpov_005d:1c3b (CHANGED-logic), so the game takes none yet: COMBAT gets
-        // the stand-in (PLAN step 1 G6).
-        var kit = Kit = content.Game == GameProfiles.Cotab ? null : PorFight.Kit(content);
+        // Curse: CotabFight's kit runs the fight as Curse's (FightProgram.Cotab: its start, arena, loop, menu and AI,
+        // docs/re/cotab-fight.md); the routines those call outside their units are still PoR's ports [?].
+        var kit = Kit = PorFight.Kit(content);
         OutsideEffects = new EffectHandlers(Rng.Next, kit?.Names)
         {
             List = () => memory.Party?.Members ?? [],
@@ -84,6 +83,16 @@ public sealed partial class PorGame
         Vm = new EclVm(memory, front) { Scripts = content };
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
         FightKit.WireLevels(Vm.Effects, kit?.LevelTables);
+        // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
+        // Curse's program PoR's START 0x1758 stands in [?].
+        if (kit is { Program: FightProgram.Cotab })
+            kit.Recalculate = c =>
+            {
+                if (Vm.CotabStatRecalc is { } r)
+                    r(c);
+                else
+                    StatRecalc.Recalculate(c, kit.Items);
+            };
         Loop = new AreaLoop(Vm, Rng, player.Area) { MapSource = content.LoadMap, NoWrapOffMap = content.NoWrapOffMap };
         // The overland step (view modes 2–4 → wilderness scripts 25–27): the content's map and columns.
         Loop.OverlandMap = content.Overland();
@@ -105,9 +114,16 @@ public sealed partial class PorGame
         Encounter.Vm = Vm;
         Encounter.InterfaceRedraw = Loop.DrawInterface; // COMBAT's last call, START 0x3379 (GAME.OVR 0x2635)
         if ((player.FightMenu is not null || player.QuickFight) && kit is not null)
-            Encounter.FightBuilder = state => kit.Create(memory, state, Rng.Next,
-                PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
-                time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
+            Encounter.FightBuilder = state =>
+            {
+                var fight = kit.Create(memory, state, Rng.Next,
+                    PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
+                    time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
+                // Curse tpov_0057:09b3: no continue question while the demo runs (DS:4FD5).
+                if (kit.Program == FightProgram.Cotab)
+                    fight.NoContinueQuestion = Vm.NewGameAlternate;
+                return fight;
+            };
         Loop.MapLoaded += m => Encounter.Map = new MapPlanes(m.PlanesArray);
         front.Target = Encounter;
         if (content.Game == GameProfiles.Cotab)

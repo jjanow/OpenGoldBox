@@ -173,12 +173,31 @@ public static class EclProfiles
         // [?] MON1ITM / MON1SPC: their name builders were not read (presumably fixed like MON1CHA).
         BankedKinds = new HashSet<string> { "wallset", "tile", "treasureList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
-        // [?] SotSB's area loop was not read: only the $4BE6 writer's mode switch (OVR 0x9F68) is known.
+        // sotsb-party.md §4: the area loop tpov_0050:3db9 (OVR 0x49C4), Curse's with SotSB's cells, and the switch
+        // tpov_0050:3c5c (OVR 0x4867), Curse's shape.
         AreaLoop = new EclAreaLoopRules
         {
-            ScriptSwitch = EclScriptSwitchShape.Unread,
-            ViewFlagGameModes = (4, 4),
-            ClockFirstCell = null, // [?] SotSB's clock routine OVR 0x2BA0D not read
+            ScriptSwitch = EclScriptSwitchShape.Cotab,
+            NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
+            NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
+            NewGameDisks = (2, 1),
+            EntryLeavesWhenPartyOut = true,      // DS:67F5 = tpov_0050:3d56
+            PartyRemovedAtEnd = true,            // tpov_00ef:38a4 per member when the loop ends
+            RunLoopStopsOnLeaveArea = true,      // tpov_0050:3bf2 runs while DS:59B4 = 0 and DS:67F5 = 0
+            ViewFlagGameModes = (4, 4),          // writer OVR 0x9F68
+            EntryGameModes = (4, 3),             // DS:67E7 := 4, then 3 while $4BE6 = 0
+            InitKeepsLoadingFlag = true,         // DS:67F0: the area loop clears it after vector 4 and the switch
+            EdgeStepCell = 0x7ED5,               // view offset 0x5AA, cleared by the switch
+            SearchModeCell = 0x7ECA,             // view offset 0x594: S xor 1, L or 2 (tpov_00d6:08c3)
+            StepCancelCell = 0x7EC9,             // view offset 0x592: cleared by each command read, >= 255 cancels
+            StepGameMode = 4,                    // tpov_00d6:0c3b steps only with DS:67E7 = 4
+            // [?] Doors: the step's Bash / Pick / Knock routines (tpov_00d6:02b7, :0576, :06d6) were not read: PoR's rules.
+            StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2, (int)(char) of the position bytes
+            StepFromSignExtended = true,
+            CommandReadWritesScriptId = true,    // $4BF2 := DS:A4C2 at each top-of-loop read while DS:59B5 = 0
+            ClockFirstCell = 0x4BC6,             // tpov_010c:033b: $4BC6–$4BCC, Curse's order
+            ClockYearLimit = 100,                // DS:4C0A (limits DS:4BFE: 10, 10, 6, 24, 30, 12, 100)
+            ClockYearWraps = true,               // tpov_010c:0240 subtracts the limit after ageing the members
         },
     };
 
@@ -264,6 +283,7 @@ public static class EclProfiles
             NewGameScript = 1,
             NewGameAlternateScript = 82,         // the demo (DS:4FD5)
             LeaveAreaProgramId = 3,              // DS:4FE0
+            RunLoopStopsOnLeaveArea = true,      // the run loop tests DS:4FE0 before each opcode
             ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
             EntryGameModes = (4, 3),             // DS:4FD3 := 4, then 3 while $4BE6 = 0
             CombatEndGameModes = (3, 4),         // COMBAT tpov_003c:17e4: DS:4FD3 := 3 while $4BE6 = 0, else 4

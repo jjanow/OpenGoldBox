@@ -29,10 +29,19 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     public static readonly byte[] CotabSaveTriggerEffects = [8, 9, 10, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x3D, 0x6F, 0x7D, 0x61, 0x32, 0x36];
     public static readonly byte[] CotabHitTriggerEffects = [0x19, 0x47, 0x25, 0x2F, 0x30, 0x59, 4];
 
+    /// <summary>
+    /// SotSB's class 12 list (<c>tpov_0145:0466</c>, the compare chain on the class byte; each id through
+    /// <c>tpov_0145:0287</c> in this order). SotSB's chain has no case for class 16 (0x10): its to-hit runs no effect.
+    /// </summary>
+    public static readonly byte[] SotsbSaveTriggerEffects = [8, 9, 10, 0x0D, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x32, 0x36, 0x3D, 0x4E, 0x5E];
+
     public EclMemory Memory { get; } = memory;
 
     /// <summary>Curse's handlers (docs/re/cotab-ecl.md §5), which branch off PoR's where they differ.</summary>
     private bool Cotab => Memory.Profile.Handlers == Profiles.EclHandlerSet.Cotab;
+
+    /// <summary>SotSB's handlers (docs/re/sotsb-party.md), which branch off PoR's and Curse's where they differ.</summary>
+    private bool Sotsb => Memory.Profile.Handlers == Profiles.EclHandlerSet.Sotsb;
 
     /// <summary>The party size cell of the profile (PoR $6E3E, Curse $7F3E).</summary>
     private int PartySize => Memory.Read(Memory.Profile.Cells.PartySize) & 0xFF;
@@ -282,7 +291,14 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
                 else if (weight > 0x18)
                     chance = chance > 50 ? chance - 50 : 0;
                 if (Dice(1, 100) <= chance)
+                {
+                    // SotSB (tpov_007d:1e78): a readied item (+0x34 ≠ 0) goes through the unready routine
+                    // tpov_0100:1c0f before tpov_0151:151b removes it. [?] The unready (the record's readied
+                    // pointers and stats) is not ported: the item is removed with a diagnostic.
+                    if (Sotsb && item.Length > 0x34 && item[0x34] != 0)
+                        Diagnostic?.Invoke($"[?] ROB: {m.Name}'s readied item removed without SotSB's unready tpov_0100:1c0f");
                     m.Items.Remove(item);
+                }
             }
         }
     }
@@ -351,6 +367,129 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         return (ushort)(n < 0 ? -t : t);
     }
 
+    // ---- SotSB CHKPARTY / SPELL ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// SotSB CHKPARTY (<c>tpov_0050:1521</c>, OVR 0x212C): k = selector − 0x7C00, so the $7C00 view cells select the
+    /// fields (selector 0 is the effect search). Returns the four bytes written in order (min, max, average, found), or
+    /// null when nothing is written. <paramref name="averageResidue"/>: the race test (0x72) never sets the average
+    /// local, so the program writes stack residue there `[?]`; the engine then leaves that destination untouched.
+    /// <list type="bullet">
+    /// <item>selector 0: (0, 0, 0, any member has effect v2) (FillChar of the three bytes; the effect list at 0xFB).</item>
+    /// <item>0x19: min, max, sum div count of record 0x1B (CHA, current byte).</item>
+    /// <item>0x72: found = some member's race 0x6B is v2; min 0xFF, max 0, average residue.</item>
+    /// <item>0x9F: min, max, sum div count of record 0x1B6 (current movement).</item>
+    /// <item>0xA5–0xAC: the same of thief skill k − 0xA5 (record 0xF3–0xFA).</item>
+    /// <item>0xC9–0xD0 (level pairs, class index 5, 0, 6, 2, ·, ·, 3, 4): per member the level 0x111 + i, or the old
+    /// level 0x118 + i when it is higher and <c>tpov_0164:0d6b</c> (<see cref="EclMemory.SotsbSecondClassActive"/>) holds
+    /// (signed bytes); only levels ≥ v2 (signed) count for min and max, all for the sum. min starts at 0xFF, which the
+    /// signed compare reads as −1, so it moves only for a negative level. 0xCD and 0xCE index with an unset local `[?]`:
+    /// null (nothing written), with a diagnostic.</item>
+    /// <item>anything else: null.</item>
+    /// </list>
+    /// An empty list divides by zero in the program (a fault here) on the paths with an average.
+    /// </summary>
+    public EclPartyCheck? SotsbCheckParty(ushort selector, int v2, out bool averageResidue)
+    {
+        averageResidue = false;
+        var members = Party.Members;
+        byte value = (byte)v2;
+        if (selector == 0)
+            return new EclPartyCheck(0, 0, 0, (ushort)(members.Any(m => m.HasEffect(value)) ? 1 : 0));
+        int k = (ushort)(selector - 0x7C00);
+        if (k == 0x72)
+        {
+            averageResidue = true;
+            bool found = members.Any(m => m[CreatureField.Race] == value);
+            return new EclPartyCheck(0xFF, 0, 0, (ushort)(found ? 1 : 0));
+        }
+        CreatureRef? field = k switch
+        {
+            0x19 => (CreatureRef?)(CreatureField.Abilities + 5),
+            0x9F => CreatureField.Movement,
+            >= 0xA5 and <= 0xAC => CreatureField.ThiefSkills + (k - 0xA5),
+            _ => (CreatureRef?)null,
+        };
+        if (field is { } f)
+        {
+            if (members.Count == 0)
+                throw new EclVmFault("CHKPARTY over an empty party list: division by zero in the program");
+            int min = 0xFF, max = 0, sum = 0;
+            foreach (var m in members)
+            {
+                int b = m[f];
+                max = Math.Max(max, b);
+                min = Math.Min(min, b);
+                sum += b;
+            }
+            return new EclPartyCheck((ushort)min, (ushort)max, (ushort)((short)sum / members.Count & 0xFF), 0);
+        }
+        if (k is > 200 and < 0xD1)
+        {
+            int? index = k switch { 0xC9 => 5, 0xCA => 0, 0xCB => 6, 0xCC => 2, 0xCF => 3, 0xD0 => 4, _ => null };
+            if (index is not { } i)
+            {
+                Diagnostic?.Invoke($"[?] CHKPARTY ${selector:X4}: the class index is an unset local in the program; nothing written");
+                return null;
+            }
+            if (members.Count == 0)
+                throw new EclVmFault("CHKPARTY over an empty party list: division by zero in the program");
+            sbyte min = -1, max = 0;
+            short sum = 0;
+            foreach (var m in members)
+            {
+                sbyte lv = (sbyte)m[CreatureField.Levels + i];
+                sbyte old = (sbyte)m[CreatureField.LevelsOld + i];
+                if (lv < old && EclMemory.SotsbSecondClassActive(m) != 0)
+                    lv = old;
+                if ((sbyte)value <= lv)
+                {
+                    if (lv < min)
+                        min = lv;
+                    if (max < lv)
+                        max = lv;
+                }
+                sum += lv;
+            }
+            return new EclPartyCheck((byte)min, (byte)max, (ushort)(byte)(sum / members.Count), 0);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// SotSB SPELL (<c>tpov_0050:32ba</c>, OVR 0x3EC5): (slot index, member index). Members in list order until a match:
+    /// i = 0..0x4A compares record 0x1E + i (the 75 memorised slots); the member index counts the members passed
+    /// without a match. No match (an empty list too): index 0xFF. Both destinations are real (the raw fields).
+    /// </summary>
+    public (byte Index, byte Member) SotsbSpell(int spell)
+    {
+        var members = Party.Members;
+        int i = 1, member = 0;
+        bool found = false;
+        for (int k = 0; k < members.Count && !found; k++)
+        {
+            var m = members[k];
+            i = 0;
+            while (true)
+            {
+                if (m[CreatureField.SpellsMemorised + i] == (byte)spell)
+                {
+                    found = true;
+                    break;
+                }
+                if (i < 0x4A)
+                    i++;
+                else
+                    break;
+            }
+            if (k + 1 < members.Count && !found)
+                member++;
+        }
+        if (!found)
+            i = 0xFF;
+        return ((byte)i, (byte)member);
+    }
+
     // ---- DAMAGE ------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -399,6 +538,77 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         return !members.Any(m => m[CreatureField.InPlay] != 0);
     }
 
+    /// <summary>
+    /// SotSB DAMAGE f, n, s, b, t (<c>tpov_0050:2d82</c>, OVR 0x398D, all low bytes). The draws differ from PoR's:
+    /// <list type="number">
+    /// <item>Without f bit 0x40 the member die 1d(party size $7F3E) is rolled first.</item>
+    /// <item>Attack form (f bit 0x80 clear), f times: the damage b + n d s, a new member die r, the r-th member from the
+    /// head (<c>tpov_0145:0fcd</c> to-hit with t; no class-16 effects), hit → <see cref="Apply"/>.</item>
+    /// <item>Save form (bonus f AND 0x1F, type t AND 7): one member: the damage, then the save (<c>tpov_0145:1137</c>);
+    /// with t bit 0x80 the current character (type 0: no save, else type − 1); with f bit 0x40 every member in list
+    /// order, each with its own damage roll, f bit 0x20 skipping the save. A failed save hits; with f bit 0x10 a made
+    /// save hits as well (the save is still rolled).</item>
+    /// </list>
+    /// Returns DS:67F5: 1 when no list member has 0x1A7 (in play) set. The current character is restored.
+    /// </summary>
+    public bool SotsbDamage(int f, int n, int s, int b, int t)
+    {
+        var party = Party;
+        var members = party.Members;
+        int saved = party.CurrentIndex;
+        bool hitOnSave = (f & 0x10) != 0, wholeParty = (f & 0x40) != 0;
+        int r = 0;
+        if (!wholeParty)
+            r = Dice(1, PartySize);
+        int Roll() => (byte)b + Dice(n, s);
+        if ((f & 0x80) == 0)
+        {
+            for (int k = 1; k <= (byte)f; k++)
+            {
+                int d = Roll();
+                r = Dice(1, PartySize);
+                if (MemberAt(r) is { } m && Hits(m, t))
+                    Apply(m, d);
+            }
+        }
+        else
+        {
+            int bonus = f & 0x1F, type = t & 7;
+            if (wholeParty)
+            {
+                foreach (var m in members.ToList())
+                {
+                    int d = Roll();
+                    if ((f & 0x20) != 0 || !SavingThrow(m, type, bonus) || hitOnSave)
+                        Apply(m, d);
+                }
+            }
+            else if ((t & 0x80) == 0)
+            {
+                int d = Roll();
+                if (MemberAt(r) is { } m && (!SavingThrow(m, type, bonus) || hitOnSave))
+                    Apply(m, d);
+            }
+            else
+            {
+                int d = Roll();
+                if (party.Current is { } cur && (type == 0 || !SavingThrow(cur, type - 1, bonus) || hitOnSave))
+                    Apply(cur, d);
+            }
+        }
+        party.CurrentIndex = saved < members.Count ? saved : -1;
+        return !members.Any(m => m[CreatureField.InPlay] != 0);
+    }
+
+    /// <summary>The r-th member walking from the head (r ≤ 1 = the head); past the list: null (the program reads
+    /// through a nil pointer there `[?]`).</summary>
+    private EclCharacter? MemberAt(int r)
+    {
+        var members = Party.Members;
+        int i = Math.Max(r, 1) - 1;
+        return i < members.Count ? members[i] : null;
+    }
+
     /// <summary>The r-th list member for the save form: walk from the head, r ≤ 1 = the head (0x3624 loop from 2).</summary>
     private EclCharacter? Member(int r)
     {
@@ -442,6 +652,14 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
 
     private int Trigger(EclCharacter m, int cls, int roll, byte[] ids)
     {
+        if (Sotsb)
+        {
+            // tpov_0145:0466: class 12 runs SotSB's list through tpov_0145:0287; class 16 has no case (nothing runs).
+            // [?] SotSB's effect handlers are not ported: the roll is left as it is, with a diagnostic.
+            if (cls == 12 && m.Effects.Any(e => e.Length > 0 && SotsbSaveTriggerEffects.Contains(e[0])))
+                Diagnostic?.Invoke($"[?] SotSB effect handlers of trigger class 12 not ported ({m.Name})");
+            return roll;
+        }
         if (Cotab)
         {
             // Curse's dispatcher tpov_00e3:0414 runs its own lists and Curse's handler table (the VM wires
@@ -469,6 +687,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     {
         if (m[CreatureField.Status] == 6)
             return;
+        if (Sotsb && m[CreatureField.Status] == 7)
+            return; // SotSB tpov_007d:210d also skips status 7
         Damaged?.Invoke(new EclDamageReport(m, damage, m[CreatureField.Hp] + 10 < damage));
         int d = damage & 0xFF, hp = m[CreatureField.Hp], over = 0, left = 0;
         if (hp >= d)

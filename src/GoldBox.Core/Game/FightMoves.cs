@@ -75,6 +75,28 @@ public sealed class FightMoves(CombatMap map) : IFightMoves
     }
 
     /// <summary>
+    /// Curse's AI step tail (<see cref="IFightMoves.StepAiCotab"/>, <c>tpov_005a:09d1</c>): the free attacks; out of
+    /// play → actions end and nothing more; else the move only while +6 ≠ 0; out of play → actions end; then the
+    /// terrain effects. [?] The last call is Curse's <c>tpov_00e3:0e47(1, c)</c> (not ported; PoR's 0x2B9D1 stands in,
+    /// as at Curse's end of round), and the free attacks and the move are PoR's ports on the Curse record.
+    /// </summary>
+    public void StepAiCotab(Fight fight, EclCharacter c, int direction)
+    {
+        var rec = fight.Record(c);
+        AttacksOfOpportunity(fight, c, direction);
+        if (c[FightRules.InPlay] == 0)
+        {
+            FightRules.EndActions(rec);
+            return;
+        }
+        if (rec[CombatRecord.Movement] != 0)
+            MoveOne(fight, c, direction);
+        if (c[FightRules.InPlay] == 0)
+            FightRules.EndActions(rec);
+        fight.Effects.Terrain(c, fight.State);
+    }
+
+    /// <summary>
     /// 0x12F0D: cost 3 for a diagonal (odd direction), else 2. Cost above the movement left (+6): +6 = 0 and no move
     /// (false). Else +6 − cost, the slot moves one cell, the grid is rebuilt, the flank counters +0x0F and +0x12 = 0,
     /// the guards attack (<see cref="GuardsAttack"/>), and a creature then out of play or helpless has movement 0. The

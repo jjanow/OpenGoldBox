@@ -234,8 +234,10 @@ public sealed class CotabProgram
     /// terrain: <c>tpov_0057:0dbf</c> (byte 0), <c>tpov_011c:0455</c> / <c>:04d2</c> (bytes 1, 2),
     /// <c>tpov_0121:0245</c> (byte 3); icon cells: <c>tpov_0121:0037</c> / <c>:0057</c> (dx, dy); placement in the fight
     /// start's unit <c>tpov_005d</c>: ring direction <c>:1682</c>, ring start <c>:13ce</c>, arena direction
-    /// <c>:1162</c>, start x / y <c>:1449</c> / <c>:147b</c>, row bands <c>:1941</c>. No wilderness map (the arena builder
-    /// <c>:0fc8</c> reads none). Null when an opcode or an agreement fails.
+    /// <c>:1162</c>, start x / y <c>:1449</c> / <c>:147b</c>, row bands <c>:1941</c>; the arena's feature steps
+    /// <c>:0259</c> / <c>:0270</c> (x base 034B, y base 034F = x + 4, both read with index 1..4) and the wilderness classes
+    /// <c>:099e</c>. No wilderness map (the arena builder <c>:0fc8</c> reads none). Null when an opcode or an agreement
+    /// fails.
     /// </summary>
     public static CombatMapOffsets? CombatMap(PorProgram p)
     {
@@ -246,8 +248,12 @@ public sealed class CotabProgram
             || Imm(0xB317) is not { } terrain || Imm(0x3F8DA) != terrain + 1 || Imm(0x3F957) != terrain + 2 || Imm(0x40281) != terrain + 3
             || Imm(0x40073) is not { } icon || Imm(0x40093) != icon + 1
             || Imm(0xEDA3) is not { } ringDir || Imm(0xEAEF) is not { } ringStart || Imm(0xE883) is not { } quad
-            || Imm(0xEB6A) is not { } sx || Imm(0xEB9C) is not { } sy || Imm(0xF062) is not { } band)
+            || Imm(0xEB6A) is not { } sx || Imm(0xEB9C) is not { } sy || Imm(0xF062) is not { } band
+            || Imm(0xD97A) is not { } steps || Imm(0xD991) != steps + 4 || Imm(0xE0BF) is not { } wildClass)
             return null;
-        return new CombatMapOffsets(dir, terrain, icon, ringDir, ringStart, quad, sx, sy, band, null);
+        return new CombatMapOffsets(dir, terrain, icon, ringDir, ringStart, quad, sx, sy, band, null)
+        {
+            TerrainCount = CombatMapOffsets.Cotab13.TerrainCount, FeatureSteps = steps + 1, WildClass = wildClass,
+        };
     }
 }

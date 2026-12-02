@@ -24,6 +24,8 @@ public sealed class FightStartArea
     public int WildY { get; init; }
     /// <summary>Wilderness only: VM $4AB3 = 255 (the class of swamp terrain changes).</summary>
     public bool YarashDone { get; init; }
+    /// <summary>Curse only: the area kind (low byte of VM $4CA1, area offset 0x342) its wilderness arena reads.</summary>
+    public int WildKind { get; init; }
 }
 
 /// <summary>
@@ -63,7 +65,18 @@ public static class FightPlacement
         if (fight.Effects is EffectHandlers eh)
             eh.Clouds.Clear();
         map.Arena.ResetHeader();
-        if (area.ViewMode == 1)
+        if (fight.Program == FightProgram.Cotab)
+        {
+            // tpov_005d:1030: the 3D arena while the area word 0x1CC ($4BE6, the view flag) is not 0, else the wilderness.
+            // DS:75A7 (round) = 0 and DS:75A8 = 15 (tpov_005d:1c3b).
+            fight.State.RoundLimit = Fight.CotabIdleRounds;
+            if (area.ViewMode == 1)
+                ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? throw new ArgumentException("a 3D fight needs the map", nameof(area)),
+                    area.PartyX, area.PartyY, fight.Random);
+            else
+                ArenaBuilder.BuildWildernessCotab(map.Arena, map.Tables, area.WildKind, fight.Random);
+        }
+        else if (area.ViewMode == 1)
             ArenaBuilder.BuildDungeon(map.Arena, map.Tables, area.Map ?? throw new ArgumentException("a 3D fight needs the map", nameof(area)),
                 area.PartyX, area.PartyY, area.EclBlock, fight.Random);
         else
@@ -80,7 +93,11 @@ public static class FightPlacement
         void StartEffects()
         {
             foreach (var c in fight.List.ToList())
+            {
                 fight.Effects.Trigger(TriggerFightStart, c, fight.State);
+                if (fight.Program == FightProgram.Cotab)
+                    fight.Effects.Trigger(Fight.CotabTriggerFightStart, c, fight.State); // tpov_005d:1c3b
+            }
             FightRules.UpdateHostileHpPercent(fight.List, fight.State);
         }
         if (deferStartEffects)
@@ -168,7 +185,7 @@ public static class FightPlacement
             int team = c[FightRules.Hostile];
             map.SetSlotSize(slot, c[FightRules.Size] & 7);
             var rec = fight.Record(c);
-            if (FindPlacement(map, slot, team, teams, area))
+            if (FindPlacement(map, slot, team, teams, area, fight.Program))
             {
                 if (c[FightRules.InPlay] == 0)
                 {
@@ -214,7 +231,11 @@ public static class FightPlacement
     /// moves to the next ring whose 3D direction (DS:02D2) is not walled off (any ring outdoors), whose grid origin
     /// is one 3D square that way; none left → not placed.
     /// </summary>
-    private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area)
+    /// <summary>The map Curse's placement reads when the fight has none (outdoors with no map loaded): the unread
+    /// buffer, all zeros [?] (the program reads whatever map buffer it holds).</summary>
+    private static readonly AreaMap NoMap = AreaMap.Unread();
+
+    private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area, FightProgram program)
     {
         var t = map.Tables;
         var tg = teams[team & 1];
@@ -225,7 +246,12 @@ public static class FightPlacement
         bool Walled(int dir)
         {
             int wx = (sbyte)(byte)(tg.PlaceX + area.PartyX), wy = (sbyte)(byte)(tg.PlaceY + area.PartyY);
-            return area.ViewMode <= 1 && ArenaBuilder.WallBetween(area.Map!, area.PartyY, wx, wy, dir) == 1;
+            // PoR skips the walls while DS:49FA > 1 (the wilderness). Curse (tpov_005d:1380) skips them while the game mode
+            // DS:4FD3 is 3, but its fight sets 5 before the start (tpov_0057:0100), so it always reads the 3D map's
+            // walls, outdoors the map last loaded.
+            if (program == FightProgram.Por && area.ViewMode > 1)
+                return false;
+            return ArenaBuilder.WallBetween(area.Map ?? NoMap, area.PartyY, wx, wy, dir) == 1;
         }
         int guard = 0;
         do

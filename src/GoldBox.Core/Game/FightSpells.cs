@@ -255,6 +255,9 @@ public sealed partial class FightSpells : IFightSpells
     public (byte Priority, byte Targeted, byte Area) AiInfo(int spell) =>
         (Table[spell].AiPriority, Table[spell].Offensive, Table[spell].AiRadius);
 
+    /// <summary>Table bytes 8 and 9 (save, save type) for Curse's AI area test (<c>tpov_005a:02af</c>).</summary>
+    public (byte Save, byte SaveType) AiSaveInfo(int spell) => (Table[spell].Save, Table[spell].SaveType);
+
     /// <summary>0x27741 with <paramref name="caster"/> as the current character (casting level START 0x3262).</summary>
     public int Range(Fight fight, EclCharacter caster, int spell)
     {

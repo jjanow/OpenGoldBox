@@ -424,9 +424,9 @@ public sealed partial class EclVm
                 result = new EclRunResult(EclStopReason.Exit, steps, "the program ended (PROGRAM 8, START 0x6700)");
                 break;
             }
-            if (LeaveArea && Profile.AreaLoop.LeaveAreaProgramId is not null)
+            if (LeaveArea && Profile.AreaLoop.RunLoopStopsOnLeaveArea)
             {
-                result = new EclRunResult(EclStopReason.Exit, steps, "DS:4FE0 set (PROGRAM 3, or DAMAGE left no member in play): the run loop dispatches nothing");
+                result = new EclRunResult(EclStopReason.Exit, steps, "the leave-area flag set (Curse DS:4FE0, SotSB DS:67F5): the run loop dispatches nothing");
                 break;
             }
             if (StopFlag)
@@ -668,11 +668,13 @@ public sealed partial class EclVm
     private bool PorHandlers => Profile.Handlers == EclHandlerSet.Por13;
     /// <summary>True for Curse's handler set (docs/re/cotab-ecl.md), which branches off PoR's and SotSB's where it differs.</summary>
     private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
+    /// <summary>True for SotSB's handler set (docs/re/survey-sotsb.md §10, docs/re/sotsb-party.md).</summary>
+    private bool SotsbHandlers => Profile.Handlers == EclHandlerSet.Sotsb;
 
     /// <summary>
-    /// The party opcodes run on the attached party for PoR and Curse (whose handlers were read for the 422-byte record,
-    /// docs/re/cotab-ecl.md §5); otherwise (no party, or SotSB, whose handlers were not re-read for the 439-byte record)
-    /// they go to the host, with a diagnostic.
+    /// The party opcodes run on the attached party for PoR, Curse (read for the 422-byte record, docs/re/cotab-ecl.md
+    /// §5) and SotSB (read for the 439-byte record, docs/re/sotsb-party.md; each opcode has its SotSB branch); without
+    /// a party they go to the host, with a diagnostic.
     /// </summary>
     private bool PartyRulesFor(string opcode)
     {
@@ -681,7 +683,7 @@ public sealed partial class EclVm
             Diag($"{opcode} with no party attached: host call");
             return false;
         }
-        if (!PorHandlers && !CotabHandlers)
+        if (!PorHandlers && !CotabHandlers && !SotsbHandlers)
         {
             Diag($"[?] {opcode}: the {Profile.Name} handler was not read for its {Profile.RecordSize}-byte record; host call");
             return false;
@@ -889,7 +891,9 @@ public sealed partial class EclVm
                 var dst = DestWord(1);
                 ushort r = 0;
                 if (PartyRulesFor("PARTYSTR"))
-                    r = CotabHandlers ? CotabPartyStrength(Memory.Party!) : PartyStrength(Memory.Party!);
+                    r = CotabHandlers ? CotabPartyStrength(Memory.Party!, EclMemory.CotabSecondClassActive)
+                        : SotsbHandlers ? CotabPartyStrength(Memory.Party!, EclMemory.SotsbSecondClassActive)
+                        : PartyStrength(Memory.Party!);
                 else
                     HostCall("PartyStrength", [], () => Num(r), () => r = Host.PartyStrength());
                 Memory.Write(dst, r);
@@ -898,7 +902,8 @@ public sealed partial class EclVm
             case EclOpcodes.PSurprise:
             {
                 // P: a1 = 1 if a party member's class (record 0x2F) is ranger (4) or cleric/ranger (10), else 0; a2 = 0.
-                // Curse (tpov_003c:167e, OVR 0x1F87): the same at its class byte 0x75.
+                // Curse (tpov_003c:167e, OVR 0x1F87): the same at its class byte 0x75; SotSB (tpov_0050:18fc, OVR
+                // 0x2507) at 0x6C.
                 ushort ranger = 0;
                 if (PartyRulesFor("PSURPRISE"))
                     ranger = (ushort)(Memory.Party!.Members.Any(m => m[CreatureField.Class] is 4 or 10) ? 1 : 0);
@@ -1103,6 +1108,20 @@ public sealed partial class EclVm
                 ushort effect = (ushort)(Value(2) & 0xFF);
                 var dsts = new[] { DestWord(3), DestWord(4), DestWord(5), DestWord(6) };
                 EclPartyCheck r = default;
+                if (SotsbHandlers && PartyRulesFor("CHKPARTY"))
+                {
+                    // SotSB (tpov_0050:1521, OVR 0x212C): selector − 0x7C00; EclPartyRules.SotsbCheckParty.
+                    if (PartyRules.SotsbCheckParty(field, effect, out bool averageResidue) is not { } c)
+                        return null;
+                    Memory.Write(dsts[0], c.Min);
+                    Memory.Write(dsts[1], c.Max);
+                    if (averageResidue)
+                        Diag($"[?] CHKPARTY ${field:X4}: the program writes stack residue to ${dsts[2]:X4}; left as it is");
+                    else
+                        Memory.Write(dsts[2], c.Average);
+                    Memory.Write(dsts[3], c.Any);
+                    return null;
+                }
                 if (PartyRulesFor("CHKPARTY"))
                 {
                     if (PartyRules.CheckParty(field, effect) is not { } c)
@@ -1132,9 +1151,10 @@ public sealed partial class EclVm
             case EclOpcodes.Rob:
             {
                 // P (0x2AF7): v1 who, v2 the money percentage and the item chance (operand 2 fetched twice); v3 unused.
-                // Curse (OVR 0x287F): v3 is the item chance (fetched after v2).
-                var v = CotabHandlers ? Values(1, 3) : Values(1, 2);
-                ushort chance = CotabHandlers ? v[2] : v[1];
+                // Curse (OVR 0x287F) and SotSB (tpov_0050:23d1, OVR 0x2FDC): v3 is the item chance (fetched after v2).
+                bool three = CotabHandlers || SotsbHandlers;
+                var v = three ? Values(1, 3) : Values(1, 2);
+                ushort chance = three ? v[2] : v[1];
                 if (PartyRulesFor("ROB"))
                     PartyRules.Rob(v[0] & 0xFF, v[1] & 0xFF, chance & 0xFF);
                 else
@@ -1147,8 +1167,12 @@ public sealed partial class EclVm
                 var v = Values(1, 5);
                 if (PartyRulesFor("DAMAGE"))
                 {
-                    bool killed = PartyRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF);
-                    if (CotabHandlers)
+                    bool killed = SotsbHandlers
+                        ? PartyRules.SotsbDamage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF)
+                        : PartyRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF);
+                    if (SotsbHandlers)
+                        LeaveArea = killed; // SotSB tpov_0050:2d82: DS:67F5 = 1 when no list member has 0x1A7 set, else 0
+                    else if (CotabHandlers)
                         LeaveArea = killed; // Curse OVR 0x3505: DS:4FE0 = 1 when no list member is in play (0x196), else 0
                     else if (killed)
                         ExternalStop = true; // DS:49FF: no list member left in play
@@ -1171,15 +1195,18 @@ public sealed partial class EclVm
                 int spell = Value(1) & 0xFF;
                 ushort d1 = (ushort)(RawWord(2) & 0xFF), d2 = (ushort)(RawWord(3) & 0xFF);
                 (ushort, ushort)? r = null;
-                if (CotabHandlers)
+                if (CotabHandlers || SotsbHandlers)
                 {
-                    // Curse (tpov_003c:2e33, OVR 0x373C): real destinations (tpov_004c:06d7), the whole list searched.
+                    // Curse (tpov_003c:2e33, OVR 0x373C) and SotSB (tpov_0050:32ba, OVR 0x3EC5): real destinations
+                    // (tpov_004c:06d7 / tpov_007d:06b4), the whole list searched.
                     d1 = DestWord(2);
                     d2 = DestWord(3);
                 }
                 if (PartyRulesFor("SPELL"))
                 {
-                    var (index, count) = CotabHandlers ? PartyRules.CotabSpell(spell) : PartyRules.Spell(spell, Policy.SpellFoundResidue);
+                    var (index, count) = CotabHandlers ? PartyRules.CotabSpell(spell)
+                        : SotsbHandlers ? PartyRules.SotsbSpell(spell)
+                        : PartyRules.Spell(spell, Policy.SpellFoundResidue);
                     r = (index, count);
                 }
                 else
@@ -1392,7 +1419,7 @@ public sealed partial class EclVm
     /// text cursor goes to column 1, row 17 and the message is shown (<see cref="IEclHost.ExperienceMessage"/>). who ≠
     /// 0: every party member, else the current character. For each, the share is amount div (number of record bytes
     /// 0x111–0x117 that are &gt; 0 as signed bytes), unsigned; a member with none is a divide fault (8086 div by zero).
-    /// When record byte 0x1A7 ≠ 0 the share is added to the dword at record 0x12C. [?] 0x1A7's meaning.
+    /// When record byte 0x1A7 (in play, docs/re/sotsb-party.md §1) ≠ 0 the share is added to the dword at record 0x12C.
     /// </summary>
     private void DoAddEp()
     {
@@ -1457,9 +1484,9 @@ public sealed partial class EclVm
             HostCall("AddNpc", v.Select(Num).ToArray(), null, () => Host.AddNpc(v[0], v[1]));
             return;
         }
-        if (CotabHandlers)
+        if (CotabHandlers || SotsbHandlers)
         {
-            DoAddNpcCotab(party, monster);
+            DoAddNpcCotab(party, monster); // SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md §3)
             return;
         }
         if (ReadMem(EclPartyRules.PartySizeCell) <= 7)
@@ -1504,6 +1531,14 @@ public sealed partial class EclVm
     /// </summary>
     public Action<EclCharacter>? CotabClassRecalc { get; set; }
 
+    /// <summary>SotSB: <c>tpov_0164:0366</c>, run by ADDNPC on a loaded record whose 0xFF is ≥ 0x80 `[?]` (not read). Null:
+    /// skipped with a diagnostic.</summary>
+    public Action<EclCharacter>? SotsbClassRecalc { get; set; }
+
+    /// <summary>SotSB: <c>tpov_0151:2141</c>, run by ADDNPC on the current record `[?]` (not read). Null: skipped with a
+    /// diagnostic.</summary>
+    public Action<EclCharacter>? SotsbStatRecalc { get; set; }
+
     /// <summary>
     /// Curse: <c>tpov_00ed:0c20</c>, the item and stat recalculation (GoldBox.Characters <c>CotabPorImport.RecalcStats</c>),
     /// run by ADDNPC on the current record. Null: skipped with a diagnostic.
@@ -1528,6 +1563,12 @@ public sealed partial class EclVm
     /// 0xF7 = (low byte of v2 / 2) OR 0x80, tpov_00ed:0c20 runs on it and the party list is redrawn (tpov_00ed:0798,
     /// <see cref="IEclHost.ShowPartyList"/>). A missing record halts the program (<see cref="GameEnded"/>). No 0x10E write
     /// and no level stats (PoR's).
+    /// <para>SotSB (<c>tpov_0050:3247</c>, OVR 0x3E52 → <c>tpov_00f8:25c3</c>) takes the same steps on its record: the
+    /// loader <c>tpov_00f8:22e6</c> (always <c>MON1CHA</c> / <c>SPC</c> / <c>ITM</c>; a missing block halts), the id into 0x12B,
+    /// <c>tpov_00f8:2676</c> (0x155 = 0xFF, appended, current, the lowest free slot 0..7, $7F3E + 1, <c>tpov_0164:0366</c>
+    /// when 0xFF ≥ 0x80: <see cref="SotsbClassRecalc"/>), the icon (with the demo flag DS:67E9 ids 0x32 / 0x33 / 0x34 load
+    /// the icons of 0x4D / 0x4C / 0x42: display only); then morale into 0xFF, <c>tpov_0151:2141</c>
+    /// (<see cref="SotsbStatRecalc"/>) and the party list redraw <c>tpov_0151:07c4</c>.</para>
     /// </summary>
     private void DoAddNpcCotab(EclParty party, int monster)
     {
@@ -1557,10 +1598,12 @@ public sealed partial class EclVm
                 Memory.Write(size, (ushort)(ReadMem(size) + 1));
                 if (npc[CreatureField.Npc] > 0x7F)
                 {
-                    if (CotabClassRecalc is { } classRecalc)
+                    if ((SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
                         classRecalc(npc);
                     else
-                        Diag("[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
+                        Diag(SotsbHandlers
+                            ? "[?] ADDNPC: tpov_0164:0366 (class recalculation) not ported; the record keeps its loaded bytes"
+                            : "[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
                 }
             }
         }
@@ -1568,10 +1611,12 @@ public sealed partial class EclVm
         if (party.Current is { } cur)
         {
             cur[CreatureField.Npc] = (byte)((morale >> 1) | 0x80);
-            if (CotabStatRecalc is { } statRecalc)
+            if ((SotsbHandlers ? SotsbStatRecalc : CotabStatRecalc) is { } statRecalc)
                 statRecalc(cur);
             else
-                Diag("[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
+                Diag(SotsbHandlers
+                    ? "[?] ADDNPC: tpov_0151:2141 (stat recalculation) not ported; the record keeps its bytes"
+                    : "[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
             Host.ShowPartyList(cur); // tpov_00ed:0798, display only
         }
         else
@@ -1811,12 +1856,15 @@ public sealed partial class EclVm
     /// level byte (0x109 + 0x111 × f) × 4 (signed bytes summed, kept as a byte); HP 0x1A4, AC 0x19A, THAC0 0x199. Each
     /// member's sum div 10 is added to a byte.
     /// </summary>
-    private static ushort CotabPartyStrength(EclParty party)
+    /// <remarks>SotSB (<c>tpov_0050:137c</c>, OVR 0x1F87): the same sum on its fields (HP 0x1B5, AC 0x1AB, THAC0
+    /// 0x1AA, levels 0x111 / 0x116 and old levels 0x118 / 0x11D) with f = <c>tpov_0164:0d6b</c>
+    /// (<see cref="EclMemory.SotsbSecondClassActive"/>).</remarks>
+    private static ushort CotabPartyStrength(EclParty party, Func<EclCharacter, int> secondClassActive)
     {
         int total = 0;
         foreach (var m in party.Members)
         {
-            int f = EclMemory.CotabSecondClassActive(m);
+            int f = secondClassActive(m);
             int mage = (byte)((sbyte)m[CreatureField.Levels + 5] + (sbyte)m[CreatureField.LevelsOld + 5] * f);
             int cleric = (byte)((sbyte)m[CreatureField.Levels] + (sbyte)m[CreatureField.LevelsOld] * f);
             int s = m[CreatureField.Hp] + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)

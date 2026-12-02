@@ -16,6 +16,9 @@ public enum AiMessage
     /// <summary>0xBBC8 / 0xBBDE: quick magic switched on / off.</summary>
     QuickMagicOn,
     QuickMagicOff,
+    /// <summary>Curse only: a dying party member bandaged by an AI-run party member (<c>tpov_00ed:335f(1)</c> from
+    /// <c>tpov_005a:0db1</c>; the creature passed is the one bandaged).</summary>
+    Bandaged,
 }
 
 /// <summary>
@@ -25,7 +28,7 @@ public enum AiMessage
 /// <see cref="IFightMap"/>, <see cref="IFightMoves"/>, <see cref="IFightSpells"/>. Random draws follow the program's
 /// order (dice routine 0x2BCCD; <see cref="FightRules.Dice"/>).
 /// </summary>
-public sealed class MonsterAi : IFightController
+public sealed partial class MonsterAi : IFightController
 {
     /// <summary>Combat record bytes the AI reads: turned / forced to flee (+0x10, <see cref="CombatRecord.Turned"/>),
     /// tried turning (+0x11, <see cref="CombatRecord.TriedTurning"/>), fleeing (+0x14), step pattern row 1–6 (+0x15).</summary>
@@ -38,6 +41,8 @@ public sealed class MonsterAi : IFightController
     public const int TriggerTargetDefender = 1, TriggerTargetAttacker = 0, TriggerMoveAttack = 0x0E, TriggerMorale = 0x11;
     /// <summary>VM cells: $49E5 (word [DS:49D2]+0x1CA; ≠ 0 = no item use, [?] meaning), the morale threshold $6DC6.</summary>
     public const ushort NoItemUseCell = 0x49E5, MoraleThresholdCell = 0x6DC6;
+    /// <summary>Curse's no-item-use cell: $4BE5, the word at 0x1CA of the area DS:4FB2 points to (<c>tpov_005a:04aa</c>).</summary>
+    public const ushort NoItemUseCellCotab = 0x4BE5;
     /// <summary>Record bytes: class (0x2F; 5 = magic-user), Int (0x11), cleric level (0x96), hands used (0x100),
     /// class mask (0xB0), alignment (0xA0, [?] name), natural dice / sides / bonus (0xA3, 0xA5, 0xA7), memorised
     /// spells (0x17–0x2B).</summary>
@@ -163,7 +168,9 @@ public sealed class MonsterAi : IFightController
                 f.EndActions(c);
                 return;
             }
-            if (AcquireTarget(f, c, 0xFF, true, false) && rec.InitiativeValue > 0)
+            // Curse (tpov_005a:004b) also finishes the round of a creature no longer in play (+0x196).
+            if (AcquireTarget(f, c, 0xFF, true, false) && rec.InitiativeValue > 0 &&
+                (f.Program != FightProgram.Cotab || c[FightRules.InPlay] != 0))
                 done = MoveAttack(f, c);
             else
                 done = FinishRound(f, c);
@@ -274,7 +281,10 @@ public sealed class MonsterAi : IFightController
             return false;
         f.State.Morale = f.State.HostileHpPercent;
         f.Effects.Trigger(TriggerMorale, c, f.State);
-        ushort limit = (ushort)(100 - f.Memory.Read(MoraleThresholdCell));
+        // Curse (tpov_005a:137f): the same test on its own cell ($7EC6, area zone 1 + 0x58C).
+        ushort threshold = f.Program == FightProgram.Cotab ? EncounterHost.ReadCell(f.Memory, MoraleThresholdCell)
+            : f.Memory.Read(MoraleThresholdCell);
+        ushort limit = (ushort)(100 - threshold);
         if (f.State.Morale >= limit && f.State.Morale != 0 && c[FightRules.Hostile] != 0)
             return false;
         int fastest = HighestEnemyMovement(f, c);
@@ -433,6 +443,8 @@ public sealed class MonsterAi : IFightController
         int loops = 0;
         bool cont = true, done = false;
         f.Effects.Trigger(TriggerMoveAttack, c, f.State);
+        if (f.Program == FightProgram.Cotab)
+            BandageCotab(f, c);
         if (rec.InitiativeValue == 0)
             cont = false;
         for (int guard = 0; !done && cont; guard++)
@@ -538,6 +550,11 @@ public sealed class MonsterAi : IFightController
     /// </summary>
     public void MoveStep(Fight f, EclCharacter c)
     {
+        if (f.Program == FightProgram.Cotab)
+        {
+            MoveStepCotab(f, c);
+            return;
+        }
         var rec = f.Record(c);
         f.AiMoveStarting?.Invoke(c);   // 0xB3B2's first call: the prompt on row 24 (START 0x76B6, colour 10)
         if (CheckKeystroke(f, c))
@@ -636,6 +653,8 @@ public sealed class MonsterAi : IFightController
     /// </summary>
     public bool CanStep(Fight f, EclCharacter c, int attempt, int baseDir, out bool edge)
     {
+        if (f.Program == FightProgram.Cotab)
+            return CanStepCotab(f, c, attempt, baseDir, out edge);
         edge = false;
         var rec = f.Record(c);
         if (f.Map is not { } map)
@@ -681,6 +700,13 @@ public sealed class MonsterAi : IFightController
             return false;
         if (area == 0)
             return true;
+        if (f.Program == FightProgram.Cotab)
+        {
+            foreach (var e in list)
+                if (AreaBlockedCotab(f, spell, AreaAround(f, e!, area)))
+                    return false;
+            return true;
+        }
         int side = EnemySide(f.State.Current ?? c);
         foreach (var e in list)
             if (AreaAround(f, e!, area).Any(o => o[FightRules.Hostile] != side))
@@ -710,7 +736,8 @@ public sealed class MonsterAi : IFightController
         byte[]? chosen = null;
         int priority = 7;
         byte n = D(f, 7);
-        if (rec[CombatRecord.ItemUseAllowed] != 0 && f.State.TeamCount[EnemySide(c)] > 0 && f.Memory.Read(NoItemUseCell) == 0)
+        ushort noItemUse = f.Memory.Read(f.Program == FightProgram.Cotab ? NoItemUseCellCotab : NoItemUseCell);
+        if (rec[CombatRecord.ItemUseAllowed] != 0 && f.State.TeamCount[EnemySide(c)] > 0 && noItemUse == 0)
         {
             for (int i = 1; i <= n; i++, priority--)
                 foreach (var item in c.Items)
@@ -747,9 +774,13 @@ public sealed class MonsterAi : IFightController
         var rec = f.Record(c);
         var spells = new List<byte>();
         if (rec[CombatRecord.CastAllowed] != 0)
-            for (int i = 0; i < SpellsCount; i++)
+        {
+            // Curse (tpov_005a:060b) takes record bytes 0x1E + 1 .. 0x1E + 0x53: its first slot byte (0x1E) is not read.
+            int first = f.Program == FightProgram.Cotab ? 1 : 0, end = f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
+            for (int i = first; i < end; i++)
                 if (c[SpellsFirst + i] is > 0 and < 0x80)
                     spells.Add(c[SpellsFirst + i]);
+        }
         int chosen = 0, priority = 7;
         byte n = D(f, 7);
         if (spells.Count > 0 && (c[CombatRules.Npc] > 0x7F || f.State.QuickMagic) && f.State.TeamCount[EnemySide(c)] > 0)
@@ -767,7 +798,8 @@ public sealed class MonsterAi : IFightController
     /// call site 0xAE01).</summary>
     public bool TryTurnUndead(Fight f, EclCharacter c)
     {
-        if (f.Record(c)[NoTurning] != 0 || (sbyte)c[ClericLevel] <= 0 || TurnUndead.NextTarget(f, c) is null)
+        bool cleric = f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;
+        if (f.Record(c)[NoTurning] != 0 || !cleric || TurnUndead.NextTarget(f, c) is null)
             return false;
         TurnUndead.Run(f, c, TurnUndeadTable);
         return true;

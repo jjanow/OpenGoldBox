@@ -12,6 +12,11 @@ public enum FightCommand
     Fire,
     // Keys accepted whether or not anything is shown: Alt-M, space, Alt-Q, Alt-R, Alt-X.
     ToggleQuickMagic, PartyToManual, AllQuick, AltR, GodsIntervene,
+    /// <summary>Curse only (<c>tpov_0057:03ec</c>, docs/re/cotab-fight.md "The turn menu"): a cursor key at the menu
+    /// (the arrows, Home, PgUp, End, PgDn and the digits 1–4, 6–9, all read as extended keys) is a step in that
+    /// direction (0 N, clockwise) through Move with the key (<c>:0b26</c>), move mode staying on after it. PoR's menu
+    /// drops these keys (the keypad filter), so it never accepts them.</summary>
+    StepNorth, StepNorthEast, StepEast, StepSouthEast, StepSouth, StepSouthWest, StepWest, StepNorthWest,
 }
 
 /// <summary>The Done menu's entries (0xA64C).</summary>
@@ -133,6 +138,9 @@ public sealed class FightMenu
 {
     /// <summary>VM cells: no magic here ($49E5, word [DS:49D2]+0x1CA), the party attacked an ally ($6E33).</summary>
     public const ushort NoMagicCell = 0x49E5, AttackedAlliesCell = 0x6E33;
+    /// <summary>Curse's: no magic $4BE5 (word [DS:4FB2]+0x1CA, read by <c>tpov_0057:0788</c>), attacked an ally $7F33
+    /// (word [DS:4FB6]+0x666, written by <c>tpov_008d:2f1f</c>; the fight start clears it).</summary>
+    public const ushort CotabNoMagicCell = 0x4BE5, CotabAttackedAlliesCell = 0x7F33;
     /// <summary>Creature bytes: memorised spells 0x17–0x2B, item count 0xC7.</summary>
     public static readonly CreatureRef SpellsFirst = CreatureField.SpellsMemorised,
         SpellsLast = CreatureField.SpellsMemorised + 20,
@@ -179,6 +187,10 @@ public sealed class FightMenu
 
     private void Notice(FightNotice n, EclCharacter? who = null) => Chooser.Notice(n, who);
 
+    /// <summary>The fight runs Curse's program (<see cref="FightProgram.Cotab"/>): Curse's turn menu
+    /// (<c>tpov_0057:03ec</c> and its routines; docs/re/cotab-fight.md "The turn menu").</summary>
+    private bool Cotab => Fight.Program == FightProgram.Cotab;
+
     // ---- 0x9B21 -----------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -220,7 +232,9 @@ public sealed class FightMenu
         bool done = false;
         while (!done)
         {
-            Fight.Effects.Trigger(FightRules.TriggerActionStart, c, Fight.State);
+            // 0x9E6D runs trigger 0x0F at every display; Curse's :0788 none (its turn :0281 runs it once).
+            if (!Cotab)
+                Fight.Effects.Trigger(FightRules.TriggerActionStart, c, Fight.State);
             var entries = Entries();
             FightCommand cmd;
             while (!Accepted(cmd = Chooser.Choose(this, entries), entries))
@@ -239,8 +253,73 @@ public sealed class FightMenu
         return true;
     }
 
-    private static bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
-        cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd);
+    private bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
+        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab;
+
+    /// <summary>The direction (0 N, clockwise) of a <see cref="FightCommand.StepNorth"/>… command, else null.</summary>
+    public static int? StepDirection(FightCommand cmd) =>
+        cmd is >= FightCommand.StepNorth and <= FightCommand.StepNorthWest ? cmd - FightCommand.StepNorth : null;
+
+    /// <summary>The step command in direction <paramref name="direction"/> (0 N, clockwise).</summary>
+    public static FightCommand Step(int direction) => FightCommand.StepNorth + (direction & 7);
+
+    /// <summary>
+    /// Curse's menu keys (<c>tpov_0057:0788</c> with the menu routine <c>tpov_0104:03d8</c>, then the dispatch of
+    /// <c>:03ec</c> on the extended-key flag DS:72AF): what a key the menu routine returns does, or null when the
+    /// program reads again or does nothing. Not extended: the hotkey of a shown entry (the routine returns no other
+    /// letter; Return gives the lit entry's) or space. Extended (the routine's set CS:0x748 keeps 0x10, 0x13, 0x2D,
+    /// 0x32 and the cursor keys, the rest becomes 0 and is read again): the cursor keys (0x48 N, 0x49 NE, 0x4D E,
+    /// 0x51 SE, 0x50 S, 0x4F SW, 0x4B W, 0x47 NW) step, Alt-M (0x32) toggles quick magic, Alt-Q (0x10), Alt-X (0x2D),
+    /// Alt-R (0x13: nothing). The menu routine gives the digits 1–9 and the backslash as extended keys through DS:279F (1 End,
+    /// 2 Down, 3 PgDn, 4 Left, 5 space, 6 Right, 7 Home, 8 Up, 9 PgUp; the backslash 0x37): so '2' is a step south, not
+    /// PoR's Alt-M, and '5' and the backslash are read again.
+    /// </summary>
+    public static FightCommand? CotabMenuKey(byte key, bool extended, IReadOnlyList<FightCommand> entries)
+    {
+        if (!extended)
+            return key == 0x20 ? FightCommand.PartyToManual
+                : entries.Where(e => e < FightCommand.ToggleQuickMagic && e != FightCommand.Fire)
+                    .Select(e => (FightCommand?)e).FirstOrDefault(e => e.ToString()![0] == key);
+        if (CotabStepKey(key) is int d)
+            return Step(d);
+        return key switch
+        {
+            0x32 => FightCommand.ToggleQuickMagic,
+            0x10 => FightCommand.AllQuick,
+            0x2D => FightCommand.GodsIntervene,
+            0x13 => FightCommand.AltR,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Curse's menu routine (<c>tpov_0104:03d8</c> with "extended keys allowed", as the fight menu and Move call it) on
+    /// one BIOS key (ReadKey's character, then its scan code for an extended key): the key it returns and its extended
+    /// flag (DS:72AF), before any hotkey test. An extended key gives its scan code; the digits 1–9 and the backslash
+    /// become extended keys through DS:279F (1 0x4F End, 2 0x50 Down, 3 0x51 PgDn, 4 0x4B Left, 5 0x20, 6 0x4D Right,
+    /// 7 0x47 Home, 8 0x48 Up, 9 0x49 PgUp; backslash 0x37); a letter is upper-cased. Escape (0), Return (the lit
+    /// entry's letter) and ',' / '.' (the lit entry moves) are the routine's own and not mapped here. Run under
+    /// emulation (<c>cotab_menu_oracle.py</c> "keys").
+    /// </summary>
+    public static (byte Key, bool Extended) CotabMenuRead(byte ascii, byte scan)
+    {
+        if (ascii == 0)
+            return (scan, true);
+        if (ascii is >= (byte)'1' and <= (byte)'9')
+            return (CotabDigitKeys[ascii - '1'], true);
+        if (ascii == '\\')
+            return (0x37, true);
+        return (ascii is >= (byte)'a' and <= (byte)'z' ? (byte)(ascii - 0x20) : ascii, false);
+    }
+
+    /// <summary>DS:279F + '1'..'9': the scan codes Curse's menu routine gives the digits.</summary>
+    private static readonly byte[] CotabDigitKeys = [0x4F, 0x50, 0x51, 0x4B, 0x20, 0x4D, 0x47, 0x48, 0x49];
+
+    /// <summary>Curse's Move (<c>tpov_0057:0b26</c>): the scan code of a direction key → 0–7 (0 N, clockwise), else null.</summary>
+    public static int? CotabStepKey(byte key) => key switch
+    {
+        0x48 => 0, 0x49 => 1, 0x4D => 2, 0x51 => 3, 0x50 => 4, 0x4F => 5, 0x4B => 6, 0x47 => 7, _ => null,
+    };
 
     /// <summary>
     /// 0x9E6D: Move when +6 &gt; 0; View, Aim; Use when the item count 0xC7 &gt; 0; Cast when a byte of 0x17–0x2B is non-zero,
@@ -251,6 +330,10 @@ public sealed class FightMenu
         var c = Creature;
         var rec = Record;
         var e = new List<FightCommand>();
+        // Curse (:0788): the memorised spells over the whole field (0x1E–0x71, 84 slots; DS:4FB2 the zone); Turn when
+        // the cleric level 0x109 > 0 or the old cleric level 0x111 > 0 with the second class past the first
+        // (tpov_00fe:13d1), and +0x11 = 0.
+        int spellSlots = Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
         if (rec[CombatRecord.Movement] > 0)
             e.Add(FightCommand.Move);
         e.Add(FightCommand.View);
@@ -260,12 +343,16 @@ public sealed class FightMenu
         if (c[ItemCount] > 0)
             e.Add(FightCommand.Use);
         bool spells = false;
-        for (var i = SpellsFirst; i.Index <= SpellsLast.Index; i += 1)
-            if (c[i] > 0)
+        for (int i = 0; i <= spellSlots; i++)
+            if (c[SpellsFirst + i] > 0)
                 spells = true;
-        if (spells && rec[CombatRecord.CastAllowed] != 0 && Fight.Memory.Read(NoMagicCell) == 0)
+        if (spells && rec[CombatRecord.CastAllowed] != 0 && Fight.Memory.Read(Cotab ? CotabNoMagicCell : NoMagicCell) == 0)
             e.Add(FightCommand.Cast);
-        if ((sbyte)c[TurnUndead.ClericLevel] > 0 && rec[CombatRecord.TriedTurning] == 0)
+        bool turns = Cotab
+            ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
+              (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
+            : (sbyte)c[TurnUndead.ClericLevel] > 0;
+        if (turns && rec[CombatRecord.TriedTurning] == 0)
             e.Add(FightCommand.Turn);
         e.Add(FightCommand.Quick);
         e.Add(FightCommand.Done);
@@ -309,6 +396,8 @@ public sealed class FightMenu
     {
         var c = Creature;
         var sub = SubRoutine;
+        if (StepDirection(cmd) is int step)
+            return sub?.Invoke(cmd) ?? MoveCotab(step); // Curse :03ec: a cursor key → :0b26 with the key
         switch (cmd)
         {
             case FightCommand.Move:
@@ -366,6 +455,14 @@ public sealed class FightMenu
                     MakeQuick(Fight, x);
                 return true;
             case FightCommand.GodsIntervene:
+                if (sub is not null && Cotab)
+                {
+                    // The test seam stands for tpov_008d:48d9 (Curse's menu oracle): its result is "it worked".
+                    if (sub(cmd))
+                        return true;
+                    Notice(FightNotice.DoesNotWork);
+                    return false;
+                }
                 if (!CheatEnabled)
                 {
                     Notice(FightNotice.DoesNotWork);
@@ -507,7 +604,9 @@ public sealed class FightMenu
     /// creature out of play or helpless after it ends its actions. Escape undoes the move: +6 and facing restored and the
     /// creature put back (0x317E1; done when it can't be). At the end +6 &lt; 2 becomes 0. Returns "done".
     /// </summary>
-    public bool Move()
+    public bool Move() => Cotab ? MoveCotab(null) : MovePor();
+
+    private bool MovePor()
     {
         var c = Creature;
         var rec = Record;
@@ -576,6 +675,102 @@ public sealed class FightMenu
     }
 
     /// <summary>
+    /// Curse's Move (<c>tpov_0057:0b26</c>, docs/re/cotab-fight.md "The turn menu"), entered with a key: a cursor key
+    /// from the menu (<paramref name="first"/> = its direction) is taken as the first key, the menu's M (key 0x20)
+    /// reads one. PoR's loop otherwise (while +6 &gt; 1 and the last key was not Return / Escape; Escape undoes the move,
+    /// at the end +6 &lt; 2 becomes 0), with Curse's step: the creature faces the direction (+9,
+    /// <c>tpov_0121:0b3f</c>); the square there (<see cref="IFightMap.Look"/>, Curse's probe <c>tpov_0121:0d04</c>):
+    /// a creature → <see cref="AttackByMove"/> (<c>:0f03</c>, PoR's with Curse offsets); ground 0 → the flee question,
+    /// yes: done = the flee (<c>tpov_008d:0d1b</c>, PoR's 0x13465), no: not done; else the cost test is Curse's:
+    /// the terrain's cost byte (DS:26A4 + 4 × ground) × 3 for a diagonal (odd direction), × 2 otherwise (a byte, so it
+    /// wraps), 0xFF when the byte is 0xFF; more than +6 → "can't go there", else the step. Curse's step is
+    /// <c>tpov_008d:0954</c> (free attacks), <c>:0748</c> (the move, only while +6 ≠ 0) and <c>tpov_00e3:0e47(1)</c>
+    /// (terrain), none ported: <see cref="IFightMoves.Step"/> runs PoR's [?] (its own cost test passes whenever
+    /// Curse's does, save the wrap). A creature out of play or helpless (<c>tpov_00ed:0bdb</c>) after it ends its
+    /// actions, done. Returns "done".
+    /// </summary>
+    private bool MoveCotab(int? first)
+    {
+        var c = Creature;
+        var rec = Record;
+        byte savedMove = rec[CombatRecord.Movement], savedFacing = rec[CombatRecord.Facing];
+        var map = Fight.Map;
+        var start = map?.Position(c);
+        bool done = false;
+        var read = new MoveInput(8); // :0b26's key 0x20: read one
+        var key = first is int d ? new MoveInput(d) : read;
+        while (rec[CombatRecord.Movement] > 1 && key != MoveInput.Return && key != MoveInput.Escape)
+        {
+            if (key == read)
+                key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
+            if (key == MoveInput.Escape)
+            {
+                rec[CombatRecord.Movement] = savedMove;
+                done = map is not null && start is { } s && !map.Place(c, s.X, s.Y); // tpov_0121:115a
+                rec[CombatRecord.Facing] = savedFacing;
+                continue;
+            }
+            if (key.IsDirection)
+                StepCotab(key.Direction, ref done);
+            if (key != MoveInput.Return)
+                key = read;
+        }
+        if (rec[CombatRecord.Movement] < 2)
+            rec[CombatRecord.Movement] = 0;
+        return done;
+    }
+
+    private void StepCotab(int dir, ref bool done)
+    {
+        var c = Creature;
+        var rec = Record;
+        var map = Fight.Map;
+        rec[CombatRecord.Facing] = (byte)dir; // tpov_0121:0b3f (the rest of it draws)
+        var (ground, occupant) = map is null ? ((byte)1, null) : map.Look(c, dir);
+        if (occupant is not null)
+        {
+            if (AttackByMoveSeam is { } seam)
+            {
+                if (seam(occupant) is bool r)
+                    done = r;
+            }
+            else
+                AttackByMove(occupant, ref done);
+            return;
+        }
+        if (ground == 0)
+        {
+            // tpov_008d:0d1b (PoR's 0x13465) ends the actions on every path and returns that routine's 1: done
+            // whether or not the creature got away.
+            done = false;
+            if (Chooser.ConfirmFlee(this))
+            {
+                Fight.Moves.Flee(Fight, c);
+                Fight.EndActions(c);
+                done = true;
+            }
+            return;
+        }
+        byte raw = map?.MoveCost(ground) ?? 1;
+        byte cost = raw == 0xFF ? (byte)0xFF : (byte)(raw * ((dir & 1) != 0 ? 3 : 2));
+        if (rec[CombatRecord.Movement] < cost)
+        {
+            Notice(FightNotice.Blocked);
+            return;
+        }
+        Fight.Moves.Step(Fight, c, dir);
+        if (c[FightRules.InPlay] == 0 || FightRules.IsHelpless(c))
+        {
+            Fight.EndActions(c);
+            done = true;
+        }
+    }
+
+    /// <summary>[Test seam] Replaces Curse's attack by moving (<c>:0f03</c>) as the move oracle's trap does: returns its
+    /// "done", or null when it leaves "done" as it was.</summary>
+    internal Func<EclCharacter, bool?>? AttackByMoveSeam { get; set; }
+
+    /// <summary>
     /// 0xA54C: attack the creature moved into. A ranged weapon that is not throwable can't ("not with that weapon").
     /// Else the attack-ally check; then +0x0A = the defender, the sweep when it applies (done), else the note-direction
     /// + MakeAttack pair with no ammunition (done = actions over). <paramref name="done"/> is left alone otherwise.
@@ -615,7 +810,7 @@ public sealed class FightMenu
             return true;
         if (!Chooser.ConfirmAttackAlly(this, defender))
             return false;
-        Fight.Memory.Write(AttackedAlliesCell, 1);
+        Fight.Memory.Write(Cotab ? CotabAttackedAlliesCell : AttackedAlliesCell, 1);
         foreach (var x in Fight.List)
         {
             if (x[FightRules.Status] == 0 && x[CombatRules.Npc] > 0x7F)

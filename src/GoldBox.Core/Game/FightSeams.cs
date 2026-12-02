@@ -114,6 +114,14 @@ public interface IFightMoves
     /// <summary>0x13465: try to flee off the map edge (the AI calls it when a fleeing creature's step meets the edge).
     /// True = the move is over. Default false.</summary>
     bool Flee(Fight fight, EclCharacter c) => false;
+
+    /// <summary>
+    /// Curse's AI step after the facing (<c>tpov_005a:09d1</c>'s tail): the free attacks (<c>tpov_008d:0954</c>, PoR
+    /// 0x130AD); out of play → actions end; else the move (<c>tpov_008d:0748</c>, PoR 0x12F0D) <b>only while the
+    /// movement left (+6) is not 0</b> (PoR always moves), out of play after it → actions end, then
+    /// <c>tpov_00e3:0e47(1, c)</c>. Default: <see cref="Step"/>.
+    /// </summary>
+    void StepAiCotab(Fight fight, EclCharacter c, int direction) => Step(fight, c, direction);
 }
 
 /// <summary>
@@ -154,6 +162,9 @@ public interface IFightSpells
     /// <summary>The spell table entry (DS:31FA + 16 × spell) bytes the AI reads: 13 priority, 14 needs targets
     /// (0 = cast with no target check), 15 area. Default (0, 0, 0): the AI never picks the spell.</summary>
     (byte Priority, byte Targeted, byte Area) AiInfo(int spell) => (0, 0, 0);
+    /// <summary>Spell table bytes 8 (save) and 9 (save type), which Curse's area test <c>tpov_005a:02af</c> reads
+    /// (DS:37E4 / 37E5 + 16 × spell). Default (0, 0).</summary>
+    (byte Save, byte SaveType) AiSaveInfo(int spell) => (0, 0);
     /// <summary>0x27741: the spell's range in squares for the current caster.</summary>
     int Range(Fight fight, EclCharacter caster, int spell) => 0;
     /// <summary>0x143F3: a cure target for spell 3 exists (the AI's cure test). Default false.</summary>

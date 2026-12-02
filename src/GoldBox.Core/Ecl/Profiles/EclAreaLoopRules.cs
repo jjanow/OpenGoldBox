@@ -13,7 +13,7 @@ public enum EclScriptSwitchShape
     /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran.
     /// </summary>
     Cotab,
-    /// <summary>SotSB: the area loop (OVR 0x4A50 …) was not read `[?]`; the VM runs vectors 4, 0 and 1.</summary>
+    /// <summary>A dialect whose area loop was not read `[?]`; the VM runs vectors 4, 0 and 1.</summary>
     Unread,
 }
 
@@ -39,10 +39,36 @@ public sealed class EclAreaLoopRules
     public int? NewGameAlternateScript { get; init; }
 
     /// <summary>
+    /// The disk byte a new game sets with <see cref="NewGameScript"/> / <see cref="NewGameAlternateScript"/>: SotSB 2 /
+    /// 1 (<c>tpov_0050:3db9</c>, DS:7420). Null: the disk is left as it is (Curse).
+    /// </summary>
+    public (byte Script, byte Alternate)? NewGameDisks { get; init; }
+
+    /// <summary>
+    /// The area loop's entry sets the leave-area flag when the demo flag is clear and no list member is in play (SotSB
+    /// DS:67F5 = <c>tpov_0050:3d56</c>). False: the entry leaves the flag as it is (Curse).
+    /// </summary>
+    public bool EntryLeavesWhenPartyOut { get; init; }
+
+    /// <summary>
+    /// When the command loop ends (the leave-area flag), every list member is removed, the icon slot freed and the
+    /// party size counted down (SotSB <c>tpov_00ef:38a4</c> per member, Ghidra's (1, 0)). False: the members stay (Curse:
+    /// the main program's reset empties the list).
+    /// </summary>
+    public bool PartyRemovedAtEnd { get; init; }
+
+    /// <summary>
     /// The PROGRAM id that sets the leave-area flag (Curse 3: DS:4FE0 := 1). While the flag is set the run loop
     /// dispatches nothing and the command loop does no step; the area loop clears it when it ends.
     /// </summary>
     public ushort? LeaveAreaProgramId { get; init; }
+
+    /// <summary>
+    /// The run loop dispatches nothing while the leave-area flag is set (Curse DS:4FE0, SotSB DS:67F5: the run loop
+    /// <c>tpov_0050:3bf2</c> tests it before each opcode), so a DAMAGE that leaves no member in play ends the vector
+    /// there and no later vector runs. False: the dialect has no such flag (PoR).
+    /// </summary>
+    public bool RunLoopStopsOnLeaveArea { get; init; }
 
     /// <summary>
     /// The game-mode bytes a changed write to the view flag ($4BE6) drives: the old mode is kept (Curse DS:4FD4, SotSB
@@ -129,6 +155,15 @@ public sealed class EclAreaLoopRules
     /// ageing record word 0x76 over the list DS:6524). Null: not read (SotSB); the clock then does not move.
     /// </summary>
     public ushort? ClockFirstCell { get; init; } = 0x49C6;
+
+    /// <summary>The year word's carry limit: PoR and Curse 256 (DS:363A / DS:3E2C), SotSB 100 (DS:4BFE).</summary>
+    public ushort ClockYearLimit { get; init; } = 256;
+
+    /// <summary>
+    /// A year overflow ages every member and also subtracts the limit (SotSB <c>tpov_010c:0240</c>, which then sets
+    /// DS:7D44 = 1 `[?]`). False: the members age and the year word keeps counting (PoR 0x240BE, Curse).
+    /// </summary>
+    public bool ClockYearWraps { get; init; }
 
     /// <summary>
     /// Each top-of-loop command read stores the running script id into the old-script cell while no switch is pending

@@ -26,9 +26,20 @@ public sealed class CombatTables
     /// <param name="startQuad">DS:02F6 (x) and DS:02FE (y): [ring &gt; 0] × 4 corners, signed.</param>
     /// <param name="rowBand">DS:0306, 5 grids × 6 rows × (lo, hi) signed: the open columns of each row.</param>
     /// <param name="wildMap">DS:3648, 44 bytes per row (36 rows): the wilderness terrain codes.</param>
+    /// <param name="featureSteps">Curse DS:034C: dx × 4 then dy × 4 (N, E, S, W), signed: the dungeon arena's
+    /// feature spread (<see cref="ArenaBuilder.BuildDungeonCotab"/>); null for PoR.</param>
+    /// <param name="wildClass">Curse DS:0354: the wilderness feature class of each area kind 0..31
+    /// (<see cref="ArenaBuilder.BuildWildernessCotab"/>); null for PoR.</param>
     public CombatTables(byte[] terrain, byte[] iconDelta, byte[] ringDir, byte[] ringStart, byte[] quadDir,
-        byte[] startQuadX, byte[] startQuadY, byte[] rowBand, byte[]? wildMap = null)
+        byte[] startQuadX, byte[] startQuadY, byte[] rowBand, byte[]? wildMap = null, byte[]? featureSteps = null,
+        byte[]? wildClass = null)
     {
+        if (featureSteps is not null)
+            Check(featureSteps, 8, nameof(featureSteps));
+        if (wildClass is not null)
+            Check(wildClass, WildClassCount, nameof(wildClass));
+        FeatureSteps = featureSteps;
+        WildClass = wildClass;
         Check(terrain, 64 * TerrainEntrySize, nameof(terrain), atLeast: true);
         Check(iconDelta, 64, nameof(iconDelta));
         Check(ringDir, 16, nameof(ringDir));
@@ -63,6 +74,29 @@ public sealed class CombatTables
     public byte[] StartQuadY { get; }
     public byte[] RowBand { get; }
     public byte[]? WildMap { get; }
+    public byte[]? FeatureSteps { get; }
+    public byte[]? WildClass { get; }
+
+    /// <summary>Area kinds the wilderness class table covers (Curse VM $4CA1: the scripts set 0..31).</summary>
+    public const int WildClassCount = 32;
+
+    /// <summary>Curse DS:034B/034F + k (k = 1..4): the feature step's x and y.</summary>
+    public int FeatureStepX(int k) => (sbyte)(FeatureSteps ?? throw NoTable())[k - 1];
+    public int FeatureStepY(int k) => (sbyte)(FeatureSteps ?? throw NoTable())[4 + k - 1];
+
+    /// <summary>
+    /// Curse <c>tpov_005d:0991</c>: DS:0354[kind], the wilderness feature class (bits as <see cref="ArenaBuilder.TerrainClass"/>).
+    /// [?] A kind past 31 reads the bytes after the table (the turn-undead table's row 0 and on); none of Curse's
+    /// scripts sets one, and 0 is returned here.
+    /// </summary>
+    public byte WildClassOf(int kind)
+    {
+        var t = WildClass ?? throw NoTable();
+        return (byte)kind < t.Length ? t[(byte)kind] : (byte)0;
+    }
+
+    private static InvalidOperationException NoTable() =>
+        new("this program's combat tables have no Curse arena tables (DS:034C / DS:0354)");
 
     /// <summary>Wilderness map row length (DS:3648 is indexed y × 44 + x).</summary>
     public const int WildMapStride = 44;

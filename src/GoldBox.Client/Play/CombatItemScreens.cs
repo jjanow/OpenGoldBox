@@ -311,6 +311,7 @@ public sealed partial class CombatChooser
             AiMessage.GodsIntervene => CombatMsg.GodsIntervene,
             AiMessage.ForcedToFlee => CombatMsg.ForcedToFlee,
             AiMessage.Surrenders => CombatMsg.Surrenders,
+            AiMessage.Bandaged => CombatMsg.IsBandaged, // Curse tpov_00ed:335f: the bandaged creature, row 10
             AiMessage.QuickMagicOn => CombatMsg.AiMagicOn,
             _ => CombatMsg.AiMagicOff,
         };

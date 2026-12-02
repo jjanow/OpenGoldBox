@@ -202,11 +202,12 @@ public sealed class CreatureLayout
     /// <summary>The element count of <paramref name="f"/> in this game (0 when absent).</summary>
     public int Count(CreatureField f) => _slots[f.Id]?.Count ?? 0;
 
-    /// <summary>The layout of a record of <paramref name="recordSize"/> bytes, or null for a size no layout has (SotSB's 439 bytes: not read yet).</summary>
+    /// <summary>The layout of a record of <paramref name="recordSize"/> bytes, or null for a size no layout has.</summary>
     public static CreatureLayout? ForSize(int recordSize) => recordSize switch
     {
         0x11D => Por,
         0x1A6 => Cotab,
+        0x1B7 => Sotsb,
         _ => null,
     };
 
@@ -377,5 +378,51 @@ public sealed class CreatureLayout
         [CreatureField.DamageBonus] = S(0x1A2, 2),
         [CreatureField.Hp] = S(0x1A4),
         [CreatureField.Movement] = S(0x1A5),
+    });
+
+    /// <summary>
+    /// Secret of the Silver Blades v1.30, 439 bytes (docs/re/sotsb-party.md §1). <b>Partial</b>: only the fields a
+    /// read SotSB routine touches are placed, each pinned by the program (the $7C00 view reader / writer OVR 0x9830 /
+    /// 0x9D20, the party handlers in <c>tpov_0050</c>, the saving throw <c>tpov_0145:1137</c>, the to-hit
+    /// <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader <c>tpov_00f8:22e6</c> / <c>:2676</c>); every
+    /// other field is absent and throws <see cref="CreatureFieldException"/> `[?]` until a routine pins it. Seven class
+    /// levels (no monk: ADD EP and the level-pair reads stop at 0x117) and seven old levels after them.
+    /// </summary>
+    public static CreatureLayout Sotsb { get; } = new("SotSB", 0x1B7, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x000, 16),          // view $7C00 text (OVR 0xA628)
+        [CreatureField.Abilities] = S(0x011, 6, 2),   // current bytes: INT 0x13 (view 0x15), CON 0x19 (0x18), CHA 0x1B (0x19, 0x2CF; CHKPARTY)
+        [CreatureField.SpellsMemorised] = S(0x01E, 75), // writer 0x1B–0x65 → 0x1E–0x68; SPELL tpov_0050:32ba i = 0..0x4A
+        [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human)
+        [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10)
+        [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240
+        [CreatureField.Saves] = S(0x0E8, 5),          // tpov_0145:1137 reads 0xE8 + type; view 0x9B → 0xE9
+        [CreatureField.LevelHighest] = S(0x0EE),      // view 0xA0
+        [CreatureField.LevelAtChange] = S(0x0EF),     // tpov_0164:0d6b
+        [CreatureField.ThiefSkills] = S(0x0F3, 8),    // view 0xA5–0xAC; CHKPARTY
+        [CreatureField.EffectListPointer] = S(0x0FB, 4), // tpov_0151:28c8; zeroed by the loader
+        [CreatureField.Npc] = S(0x0FF),               // ADDNPC morale; view 0xB8
+        [CreatureField.Money] = S(0x103, 14),         // view 0xBB–0xC5; ROB tpov_007d:1d49
+        [CreatureField.Levels] = S(0x111, 7),         // ADD EP 0x111–0x117; tpov_0164:0cf9
+        [CreatureField.LevelsOld] = S(0x118, 7),      // view 0xC9–0xD0 pairs; CHKPARTY; PARTYSTR
+        [CreatureField.Gender] = S(0x11F),            // view 0xD6 (Curse's gender case)
+        [CreatureField.Alignment] = S(0x120),         // view 0xD8 (Curse's alignment case)
+        [CreatureField.RandomByte] = S(0x12B),        // ADDNPC: the monster id (tpov_00f8:25c3; Curse 0x126)
+        [CreatureField.Experience] = S(0x12C, 4),     // ADD EP
+        [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7
+        [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9
+        [CreatureField.IconOrder] = S(0x155),         // tpov_00f8:2676 icon slot
+        [CreatureField.ItemListPointer] = S(0x161, 4), // ROB tpov_007d:1e78; FINDITEM
+        [CreatureField.SaveBonus] = S(0x19A),         // tpov_0145:1137
+        [CreatureField.NextPointer] = S(0x19D, 4),    // every list walk
+        [CreatureField.CombatPointer] = S(0x1A1, 4),  // tpov_0151:2953 (combat mode)
+        [CreatureField.Status] = S(0x1A6),            // tpov_0151:2953; view 0x100
+        [CreatureField.InPlay] = S(0x1A7),            // tpov_0151:2953; DAMAGE's end test; view 0x100
+        [CreatureField.Hostile] = S(0x1A8),           // view 0x10C; LOADMON's difficulty test
+        [CreatureField.AutoCombat] = S(0x1A9),        // view 0x10C
+        [CreatureField.Thac0] = S(0x1AA),             // PARTYSTR
+        [CreatureField.Ac] = S(0x1AB),                // PARTYSTR; tpov_0145:0fcd
+        [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119
+        [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B
     });
 }

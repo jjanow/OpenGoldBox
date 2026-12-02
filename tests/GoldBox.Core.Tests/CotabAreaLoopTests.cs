@@ -62,11 +62,9 @@ public class CotabAreaLoopTests
         Assert.Null(p.DivRemainderCell);
         Assert.False(p.StepFromSignExtended || p.CommandReadWritesScriptId || p.InitKeepsLoadingFlag);
 
-        var s = EclProfiles.Sotsb13.AreaLoop;
-        Assert.Equal(EclScriptSwitchShape.Unread, s.ScriptSwitch);
+        var s = EclProfiles.Sotsb13.AreaLoop; // SotsbAreaLoopTests
+        Assert.Equal(EclScriptSwitchShape.Cotab, s.ScriptSwitch);
         Assert.Equal(((byte)4, (byte)4), s.ViewFlagGameModes);
-        Assert.Null(s.EdgeStepCell);
-        Assert.Null(s.StepFromCells);
     }
 
     [Fact]

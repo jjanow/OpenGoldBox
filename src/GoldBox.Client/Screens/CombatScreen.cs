@@ -333,6 +333,30 @@ public sealed class CombatScreen
 
     /// <summary>A direction from the move keys this frame: the four arrows (or the pad's D-pad / stick, two at once =
     /// a diagonal) and the four diagonal actions (keypad Home / PgUp / End / PgDn, the right stick).</summary>
+    /// <summary>The fight runs Curse's program (its menu keys, <see cref="FightMenu.CotabMenuKey"/>).</summary>
+    private bool Curse => _view.Fight?.Program == FightProgram.Cotab;
+
+    /// <summary>
+    /// Curse's menu and Move: a key its menu routine (<see cref="FightMenu.CotabMenuRead"/>) reads as a cursor key (the
+    /// arrows, Home, PgUp, End, PgDn, the keypad and the top row's digits 1–4, 6–9) → its direction; the pad's right
+    /// stick diagonals (<see cref="GameAction.StepUpLeft"/>…) too. Null otherwise.
+    /// </summary>
+    public static int? CotabStep(ActionInput input)
+    {
+        if (input.NewInput is (InputDevice.Keyboard, var name))
+        {
+            if (DosKeys.Of(name) is not { } dos)
+                return null;
+            var (key, ext) = FightMenu.CotabMenuRead(dos.Ascii, dos.Scan);
+            return ext ? FightMenu.CotabStepKey(key) : null;
+        }
+        if (input.Pressed(GameAction.StepUpRight)) return 1;
+        if (input.Pressed(GameAction.StepDownRight)) return 3;
+        if (input.Pressed(GameAction.StepDownLeft)) return 5;
+        if (input.Pressed(GameAction.StepUpLeft)) return 7;
+        return null;
+    }
+
     public static int? Direction(ActionInput input)
     {
         bool up = input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.Forward);
@@ -375,7 +399,7 @@ public sealed class CombatScreen
                 }
                 return false;
             case CombatMoveRequest:
-                if (Direction(input) is { } d)
+                if ((Curse ? CotabStep(input) ?? Direction(input) : Direction(input)) is { } d) // Curse: the top row's digits too
                 {
                     answer = new MoveInput(d);
                     return true;
@@ -413,6 +437,22 @@ public sealed class CombatScreen
     {
         answer = null;
         int n = c.Items.Count;
+        // Curse's menu (tpov_0057:03ec): the cursor keys and the digits step (Move with the key); ',' / '.' move the lit
+        // entry, as its menu routine tpov_0104:03d8 does (the arrows are no menu keys there). The pad keeps its D-pad on
+        // the lit entry and steps with the right stick's diagonals; the mouse and the pad also reach every step
+        // through MOVE (the same routine, reading the key itself).
+        if (IsMainMenu(c) && Curse)
+        {
+            if (CotabStep(input) is int d)
+            {
+                answer = CombatChooser.AnswerStepNorth - d;
+                return true;
+            }
+            if (input.NewInput is (InputDevice.Keyboard, "OemComma"))
+                _selected = (_selected + n - 1) % n;
+            if (input.NewInput is (InputDevice.Keyboard, "OemPeriod"))
+                _selected = (_selected + 1) % n;
+        }
         if (input.Pressed(GameAction.MenuLeft)) _selected = (_selected + n - 1) % n;
         if (input.Pressed(GameAction.MenuRight)) _selected = (_selected + 1) % n;
         if (input.Pressed(GameAction.Confirm))

@@ -343,7 +343,7 @@ public static class PorRulesTables
             Terrain = new TerrainTable
             {
                 DsOffset = at.Terrain,
-                Entries = [.. Enumerable.Range(0, TerrainTable.Count).Select(t =>
+                Entries = [.. Enumerable.Range(0, at.TerrainCount).Select(t =>
                 {
                     var e = U8s(ds, at.Terrain + 4 * t, 4);
                     return new TerrainEntry { Terrain = t, MoveCost = e[0], SightHeight = e[1], BlockingHeight = e[2], Tile = e[3] };
@@ -371,6 +371,8 @@ public static class PorRulesTables
                 StartQuadY = Grid(ds, at.StartQuadY, 2, 4, true),
                 RowBand = Grid(ds, at.RowBand, 5, 12, true),
             },
+            FeatureSteps = at.FeatureSteps is { } fs ? Grid(ds, fs, 2, 4, true) : null,
+            WildernessClasses = at.WildClass is { } wc ? Grid(ds, wc, 1, Core.Game.CombatTables.WildClassCount, false) : null,
             Source = StartExe,
         };
     }
@@ -549,10 +551,10 @@ public static class PorRulesTables
         Fixed("startQuadY", p.StartQuadY.DsOffset, at.StartQuadY);
         Fixed("rowBand", p.RowBand.DsOffset, at.RowBand);
 
-        w.Count("terrain entries", m.Terrain.Entries.Count, TerrainTable.Count);
+        w.Count("terrain entries", m.Terrain.Entries.Count, at.TerrainCount);
         foreach (var t in m.Terrain.Entries)
         {
-            w.Range("terrain", t.Terrain, 0, TerrainTable.Count - 1);
+            w.Range("terrain", t.Terrain, 0, at.TerrainCount - 1);
             w.U8s(m.Terrain.DsOffset + 4 * t.Terrain, [t.MoveCost, t.SightHeight, t.BlockingHeight, t.Tile], $"terrain {t.Terrain}");
         }
         w.Count("icon sizes", m.IconCells.Sizes.Count, IconCellTable.LastSize - IconCellTable.FirstSize + 1);
@@ -582,6 +584,18 @@ public static class PorRulesTables
         Grid("startQuadX", p.StartQuadX, 2, 4, true);
         Grid("startQuadY", p.StartQuadY, 2, 4, true);
         Grid("rowBand", p.RowBand, 5, 12, true);
+        // Curse's arena tables: present exactly when the profile reads them.
+        void Optional(string name, ByteGrid? g, int? want, int rows, int cols, bool signed)
+        {
+            if ((g is null) != (want is null))
+                throw w.Error(g is null ? $"{name} missing ({m.Profile})" : $"{name}: not read under {m.Profile}");
+            if (g is null)
+                return;
+            Fixed(name, g.DsOffset, want!.Value);
+            Grid(name, g, rows, cols, signed);
+        }
+        Optional("featureSteps", m.FeatureSteps, at.FeatureSteps, 2, 4, true);
+        Optional("wildernessClasses", m.WildernessClasses, at.WildClass, 1, Core.Game.CombatTables.WildClassCount, false);
     }
 
     /// <summary>Collects a file's cells; a cell written twice or a value out of range is refused.</summary>
