@@ -537,7 +537,9 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
   `CotabGazes` (row 10, no pause), the gaze flight, a save (type 1); failed: Hold 0x34 for 60 minutes (param 255, no
   removal call; `tpov_00e3:13f0`, no immunity test) and `CotabIsParalyzed` (row 10, no pause). Spell 0x24's entry is not
   offensive (+0x0E = 0, area 8), so Curse's AI aim `tpov_008d:201c` takes the gazer itself and sets no other
-  creature: **the gaze never lands** (all 48 cases: nothing). Core does the same; a question for the user (s110).
+  creature: **the gaze never lands** (all 48 cases: nothing). An original bug, fixed (decided s111,
+  `original-bugs.md`): the pick uses spell 0x41, as the stoning gaze; `FightSpells.CotabAsProgram` keeps 0x24 for the
+  oracle (`Paralysing_gaze_finds_a_target_with_the_fix`).
 - **0x57** `tpov_008d:42f2`, the rays: the combat record's other creature cleared; the search (`:41c1`(1): `:3e44`
   range 0xFF, not relaxed, a new target; its sight walk `tpov_011c:03f1` only writes 0x57's done byte, which no ray
   reads and the cast overwrites). Up to four rounds: the other creature and its distance (a byte; read before the nil
@@ -848,9 +850,12 @@ not. DS:744F is the first target, read by several routines without the count DS:
   0xFF). The computer's aim (spell table +0x0E = 1: `:3e44`, an enemy in range) always picks an enemy's square, so an AI
   caster (a monster, or a party member on Quick or auto magic; the AI weighs Dimension Door at priority 1) always lands
   on a taken square: icon size 0, in play, drawn nowhere; the move `tpov_008d:0748` sets the square without the size, so
-  it stays off the map for the fight. An original bug, fixed (`original-bugs.md`): the caster keeps the square it left
-  with its size (the spell spent, the line still shown); `FightSpells.CotabAsProgram` keeps the program's way for the
-  oracle. Confirmed on 40 map cases
+  it stays off the map for the fight. An original bug, fixed (`original-bugs.md`; decided s111): a taken square is no
+  target, so the AI's should-cast test (`MonsterAi.DecideCast`) never chooses Dimension Door and its aim
+  (`FightSpells.AimAuto`) finds none; as a backstop the teleport onto a taken square keeps the caster on the square it
+  left with its size (the spell spent, the line still shown); `FightSpells.CotabAsProgram` keeps the program's way for
+  the oracle. The player's abort question after giving up the aim (yes) loses the spell, as for every spell (the
+  program's rule, unchanged). Confirmed on 40 map cases
   (the effects, every slot's square and size after; 13 with a blocked square). The cases give the 0x90 / 0x8B records
   removal flag 0, so the removal handlers do not run there: they are not yet Core's on Curse (§10's mapping).
 - **Cloud Kill** `:4f95` (`FightSpells.CotabMap.cs`): DS:6FB7 = 1. As Stinking Cloud (§14) on the second list

@@ -296,7 +296,9 @@ public sealed partial class EffectHandlers
     /// <c>tpov_00c2:62a4</c> (0x7E), the paralysing gaze: the combat record's other creature cleared, the pick (spell
     /// 0x24), DS:6FBD = the other creature. With one: "gazes" (row 10, no pause), the gaze's flight (cell 0x12, 4
     /// frames, 45 ms); it saves (type 1); failed: Hold 0x34 for 60 minutes (param 0xFF, no removal call;
-    /// <c>tpov_00e3:13f0</c>, no immunity test) and "is paralyzed" on it (row 10, no pause).
+    /// <c>tpov_00e3:13f0</c>, no immunity test) and "is paralyzed" on it (row 10, no pause). Spell 0x24's entry is not
+    /// offensive, so the program's aim takes the gazer itself and the gaze never lands: an original bug, fixed (decided
+    /// s111): the pick uses spell 0x41, as the stoning gaze does; <see cref="FightSpells.CotabAsProgram"/> keeps 0x24.
     /// </summary>
     private void CotabParalysingGaze(EclCharacter c)
     {
@@ -304,7 +306,7 @@ public sealed partial class EffectHandlers
             return;
         var rec = F.Record(c);
         rec.Other = null;
-        CotabSpecialPick(f, s, 0x24);
+        CotabSpecialPick(f, s, s.CotabAsProgram ? 0x24 : 0x41); // original bug, fixed: 0x24 aims at the gazer
         var o = rec.Other;
         Cells.Other = o;
         if (o is null)

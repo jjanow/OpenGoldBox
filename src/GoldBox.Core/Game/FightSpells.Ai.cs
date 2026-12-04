@@ -103,7 +103,10 @@ public sealed partial class FightSpells
         {
             // Curse's aim tpov_008d:201c with ai ≠ 0: one search (:3e44, the spell's range, not relaxed, a new
             // target), refused when the target is helpless (tpov_00ed:0bdb) and the spell's effect (+0x0A) is one of
-            // DS:27CC–27CF; no ally test around the target and no second try (PoR's 0x14611 makes 20)
+            // DS:27CC–27CF; no ally test around the target and no second try (PoR's 0x14611 makes 20).
+            // Dimension Door: the search finds only a taken square, so no target (original bug, fixed, decided s111)
+            if (spell == FightMenu.CotabAimNoCreatureSpell && !CotabAsProgram)
+                return false;
             if (!MonsterAi.AcquireTarget(fight, caster, Range(fight, caster, spell), false, true))
                 return false;
             var ct = rec.Other!;

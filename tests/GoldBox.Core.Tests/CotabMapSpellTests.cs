@@ -221,4 +221,19 @@ public partial class CotabSpellProgramTests
         }
         Assert.True(blocked >= 5, $"only {blocked} blocked cases");
     }
+
+    /// <summary>The aim fix (decided s111, docs/re/original-bugs.md): the computer's aim only finds an enemy's square,
+    /// which is taken, so with the fix the AI never chooses Dimension Door (0xAEAB) and its aim finds no target.</summary>
+    [OracleFact]
+    public void The_ai_passes_dimension_door_over_with_the_fix()
+    {
+        var k = Of("lowroutine").First(c => c.GetProperty("spell").GetInt32() == 83 && c.TryGetProperty("cells", out _));
+        var map = new CombatMap(Kit.Value.Tables);
+        var r = Build(k, _ => map);
+        SetUpMap(k, r, map, []);
+        r.Spells.CotabAsProgram = false;
+        Assert.False(MonsterAi.DecideCast(r.Fight, r.Current, 83, 0));
+        Assert.False(r.Spells.AimAuto(r.Fight, r.Current, 83, out var t));
+        Assert.Null(t);
+    }
 }

@@ -56,8 +56,9 @@ public partial class CotabSpellProgramTests
         return id == 0x61 && rec[0x19] is < 4 or > 20;
     }
 
-    /// <summary>Replays one handler case; its differences go to <paramref name="fails"/>.</summary>
-    private static void ReplayHandler(JsonElement k, int n, List<string> fails)
+    /// <summary>Replays one handler case; its differences go to <paramref name="fails"/>. With
+    /// <paramref name="asProgram"/> false the s111 fixes are on and nothing is compared (the run is returned).</summary>
+    private static Run ReplayHandler(JsonElement k, int n, List<string> fails, bool asProgram = true)
     {
         var map = new CombatMap(Kit.Value.Tables);
         var r = Build(k, _ => map);
@@ -77,6 +78,7 @@ public partial class CotabSpellProgramTests
             r.Effects.LeaveMap = c => map.Remove(c, shown: true);
         r.Effects.CotabMirrorAsProgram = true;
         r.Effects.CotabElectricityAsProgram = true;
+        r.Spells.CotabAsProgram = asProgram; // the paralysing gaze's pick (the s111 fix) off as the program
         var others = k.GetProperty("others").EnumerateArray().Select(x => x.GetInt32()).ToList();
         var combats = k.GetProperty("combats").EnumerateArray().Select(x => Convert.FromHexString(x.GetString()!)).ToList();
         for (int i = 0; i < r.All.Count; i++)
@@ -111,6 +113,8 @@ public partial class CotabSpellProgramTests
         bool removed = k.GetProperty("removed").GetInt32() != 0;
         var before = (byte[])who.Record.Clone();
         fx.CallHandler(id, who, node >= 0 ? who.Effects[node] : null, removed);
+        if (!asProgram)
+            return r;
 
         string what = $"case {n} handler 0x{id:X2}";
         var res = r.Result;
@@ -120,7 +124,7 @@ public partial class CotabSpellProgramTests
             short v = (short)((sbyte)before[0x10C] + (sbyte)before[0x114] * EclMemory.CotabSecondClassActive(who) - 1);
             if (id != 0x8D || !removed || v >= 0 || who.Record[0x191] != (byte)(v / 5 + 1))
                 fails.Add($"{what}: divide error case, +0x191 {who.Record[0x191]} (sum {v})");
-            return;
+            return r;
         }
         var want = res.GetProperty("cells");
         var got = new Dictionary<int, byte>
@@ -162,6 +166,35 @@ public partial class CotabSpellProgramTests
                 fails.Add($"{what}: combat {i} other {o} vs {wantO[i]}");
         }
         Compare(fails, what, r);
+        return r;
+    }
+
+    /// <summary>The paralysing gaze 0x7E fix (decided s111, docs/re/original-bugs.md): the program picks with spell
+    /// 0x24, not offensive, so its aim takes the gazer and the gaze never lands (every oracle case); fixed, it picks
+    /// with spell 0x41 as the stoning gaze does, so it finds an enemy and the hold 0x34 can land.</summary>
+    [HandlerOracleFact]
+    public void Paralysing_gaze_finds_a_target_with_the_fix()
+    {
+        int cases = 0, aimed = 0, held = 0, n = 0;
+        foreach (var k in HandlerCases.Value)
+        {
+            n++;
+            if (k.GetProperty("id").GetInt32() != 0x7E || k.GetProperty("result").TryGetProperty("nilRead", out _)
+                || k.GetProperty("result").TryGetProperty("undefined", out _))
+                continue;
+            cases++;
+            var r = ReplayHandler(k, n, [], asProgram: false);
+            var who = r.All[k.GetProperty("who").GetInt32()];
+            if (r.Effects.Cells.Other is { } o && !ReferenceEquals(o, who))
+            {
+                aimed++;
+                if (EffectHandlers.FindEffect(o, 0x34) is not null)
+                    held++;
+            }
+        }
+        Assert.True(cases > 0, "no 0x7E case");
+        Assert.True(aimed > 0, $"the gaze aimed at no one in {cases} cases");
+        Assert.True(held > 0, $"the gaze held no one in {aimed} aimed cases");
     }
 
     [HandlerOracleFact]

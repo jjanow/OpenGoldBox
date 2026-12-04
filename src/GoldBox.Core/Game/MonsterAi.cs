@@ -683,13 +683,19 @@ public sealed partial class MonsterAi : IFightController
     /// 0xAEAB: should the creature cast this spell now? Priority (spell table byte 13) below the minimum → no. A spell
     /// other than 3 with byte 14 = 0 → yes. Spell 3 with a cure target (0x143F3) → yes. Else the enemies within the
     /// spell's range (0x27741): none → no; area (byte 15) 0 → yes; else no when the area around any of them takes in a
-    /// creature not on the enemy side (0xAE15).
+    /// creature not on the enemy side (0xAE15). Curse: Dimension Door (0x53) is never chosen: the computer's aim only
+    /// finds an enemy's square, which is taken, so the program's teleport left the caster off the map; an original bug,
+    /// fixed (decided s111: a taken square is no target, so the AI has none and passes the spell over);
+    /// <see cref="FightSpells.CotabAsProgram"/> keeps the program's way.
     /// </summary>
     public static bool DecideCast(Fight f, EclCharacter c, int spell, int minPriority)
     {
         var (priority, targeted, area) = f.Spells.AiInfo(spell);
         if (priority < minPriority)
             return false;
+        if (f.Program == FightProgram.Cotab && spell == FightMenu.CotabAimNoCreatureSpell
+            && f.Spells is FightSpells { CotabAsProgram: false })
+            return false; // original bug, fixed: no free square to aim at
         if (spell != 3 && targeted == 0)
             return true;
         if (spell == 3 && f.Spells.FindCureTarget(f, c))
