@@ -5,7 +5,7 @@ namespace GoldBox.Core.Game;
 // Curse of the Azure Bonds v1.3: the spell routines of ids 65 and up (tpov_00c2:414a … :57f1, the routine table DS:72BA
 // built by tpov_00c2:658f; docs/re/cotab-spells.md §8 and §14). Each was read in the cotab13 project (the arguments
 // from the push sequences) and confirmed under emulation (cotab_spell_oracle.py, kind "highroutine";
-// CotabHighSpellTests). Routines on the combat map (the cone tpov_00c2:17cf, Dimension Door) and Cloud Kill stay [?].
+// CotabHighSpellTests). Dimension Door and Cloud Kill are in FightSpells.CotabMap.cs.
 public sealed partial class FightSpells
 {
     /// <summary>[Test seam] Run Curse's routines the program's way where Core fixes an original bug (Neutralize
@@ -24,7 +24,7 @@ public sealed partial class FightSpells
     /// <summary>The routines of ids 65 and up Core runs (<see cref="CotabHighRoutine"/>).</summary>
     private static bool CotabHigh(ushort r) => r is 0x414A or 0x4185 or 0x41DA or 0x42D0 or 0x435A or 0x43F0 or 0x4431
         or 0x4479 or 0x44DA or 0x451A or 0x45FD or 0x46BB or 0x4777 or 0x47A4 or 0x47DC or 0x486D or 0x4C42 or 0x4DF6
-        or 0x4F0B or 0x4F4E or 0x55F2 or 0x569E or 0x56CC or 0x56FA or 0x57F1 or 0x4AE2 or 0x5550 or 0x5727;
+        or 0x4F0B or 0x4F4E or 0x55F2 or 0x569E or 0x56CC or 0x56FA or 0x57F1 or 0x4AE2 or 0x5550 or 0x5727 or 0x4931 or 0x4F95;
 
     /// <summary>Curse's routine <paramref name="r"/> of ids 65 and up; false when it is not one of them.</summary>
     private bool CotabHighRoutine(ushort r, int spell, EclCharacter caster)
@@ -104,6 +104,12 @@ public sealed partial class FightSpells
             case 0x5727:
                 Cotab98(spell);
                 return true;
+            case 0x4931:
+                CotabDimensionDoor(spell, caster);
+                return true;
+            case 0x4F95:
+                CotabCloudKill(spell, caster);
+                return true;
         }
         return false;
     }
@@ -121,32 +127,8 @@ public sealed partial class FightSpells
     /// <c>tpov_00ed:24f7</c>, 99: <c>:218a</c>). The dice are drawn even with no target.</summary>
     private void CotabHealFirst(int spell, int amount)
     {
-        if (First is { } t && CotabHeal(t, (byte)amount, false))
+        if (First is { } t && Effects.CotabRestoreHitPoints(t, (byte)amount, false))
             Event?.Invoke(t, spell, EffectEvent.Healed);
-    }
-
-    /// <summary>
-    /// Curse's heal <c>tpov_00e3:23d5(flag, amount, c)</c>: only for status 0, 1, 4 or 5; with the flag only below full
-    /// HP; HP + amount (a byte), at most max HP. Unlike PoR's 0x2C647 there is no rot (0x32) test. Out of play a dying
-    /// creature (5) becomes unconscious (4), and an unconscious one outside a fight runs handler 0x4E (removed set).
-    /// </summary>
-    internal bool CotabHeal(EclCharacter c, byte amount, bool flag)
-    {
-        if (!EffectHandlers.HealableStatus.Contains(c[CreatureField.Status]))
-            return false;
-        if (flag && c[CreatureField.Hp] >= c[CreatureField.HpMax])
-            return false;
-        c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + amount);
-        if (c[CreatureField.Hp] > c[CreatureField.HpMax])
-            c[CreatureField.Hp] = c[CreatureField.HpMax];
-        if (c[CreatureField.InPlay] == 0)
-        {
-            if (c[CreatureField.Status] == 5)
-                c[CreatureField.Status] = 4;
-            if (c[CreatureField.Status] == 4 && !Effects.InCombat)
-                Effects.CallHandler(0x4E, c, null, true);
-        }
-        return true;
     }
 
     /// <summary>
@@ -202,8 +184,8 @@ public sealed partial class FightSpells
         Effects.Cells.PendingEffect = 0x40;
         if (other is not null)
             Effects.Trigger(9, other, F);
-        else
-            Diag("[?] Curse Poison with no last target: the program runs the immunities on a nil record");
+        // else: original bug, fixed (docs/re/original-bugs.md "Curse: Poison with no last target"): the program runs
+        // the class on a nil record
         if (Effects.Cells.PendingEffect == 0x40)
             Effects.CallHandler(0x40, cur, null, false);
     }

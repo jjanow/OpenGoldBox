@@ -974,7 +974,7 @@ public static class CampScreens
         void OnEffect(EclCharacter t, EffectEvent e)
         {
             // 0x2C540's text (START 0x2B8B) and its unaffected words (0x2C532) are shown where they happen.
-            if (cast.Spells.Effects.EffectText is { } key)
+            if (e != EffectEvent.HandlerLine && cast.Spells.Effects.EffectText is { } key)
                 EffectMessage(c, t, Cut40(c.Resources.CombatTexts.Effect(key)));
             else if (e == EffectEvent.Unaffected)
                 EffectMessage(c, t, c.Resources.CombatTexts[CombatMsg.Unaffected]);
@@ -991,6 +991,10 @@ public static class CampScreens
         }
         cast.Spells.Event += OnSpell;
         cast.Spells.Effects.Event += OnEffect;
+        // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1) outside a fight
+        cast.Spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, c.Resources.CombatTexts,
+            (prompt, words, cancel) => c.Dialog.Menu(words, prompt, cancel));
+        cast.Spells.Miscast = (who, _) => shown.Message(who, c.Resources.CombatTexts.Effect(EffectTexts.CotabMiscasts), true);
         try
         {
             run();
@@ -999,6 +1003,8 @@ public static class CampScreens
         {
             cast.Spells.Event -= OnSpell;
             cast.Spells.Effects.Event -= OnEffect;
+            cast.Spells.CotabMenu = null;
+            cast.Spells.Miscast = null;
         }
         // [?] The other events' messages outside a fight (damage, healing) are not matched: they are
         // listed in our words.

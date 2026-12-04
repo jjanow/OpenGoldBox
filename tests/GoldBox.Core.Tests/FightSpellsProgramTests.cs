@@ -95,7 +95,8 @@ public class FightSpellsProgramTests
             }
             var fight = new Fight(memory, new EncounterState(), new BaseItemTable([]), rng.Next, new EndActionsController(),
                 map is null ? new GridGeometry() : map, fx);
-            var spells = new FightSpells(table, fx, rng.Next);
+            // Dispel Magic going on to a freed record: the program's way on the oracle's heap (freed records unchanged)
+            var spells = new FightSpells(table, fx, rng.Next) { DispelFreedAsProgram = true };
             fight.Spells = spells;
             var current = list[k.GetProperty("current").GetInt32()];
             spells.Range(fight, current, 1); // binds the engine to the fight

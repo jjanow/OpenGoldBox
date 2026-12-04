@@ -5,8 +5,8 @@ namespace GoldBox.Core.Game;
 /// <summary>
 /// One cloud of Curse's cloud lists (DS:7575, DS:7579; 0x1E-byte nodes from GetMem, docs/re/cotab-fight.md "The
 /// clouds"): +0 caster, +4 next, +7 + i the terrain under cell i, +0x10 + i "cell i was clouded" (i = 1..9; the first
-/// list uses 1..4), +0x1A / +0x1B the aimed square, +0x1C the caster's cloud number. Built by the spells
-/// (<c>tpov_00c2</c>, not ported here); ended by handlers 40 (<c>tpov_0064:0c1d</c>) and 91 (<c>tpov_0064:1ab9</c>).
+/// list uses 1..4), +0x1A / +0x1B the aimed square, +0x1C the caster's cloud number. Built by the spells Stinking Cloud
+/// (<c>tpov_00c2:27eb</c>) and Cloud Kill (<c>:4f95</c>); ended by handlers 40 (<c>tpov_0064:0c1d</c>) and 91 (<c>tpov_0064:1ab9</c>).
 /// </summary>
 public sealed class CotabCloud
 {

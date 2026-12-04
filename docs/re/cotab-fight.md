@@ -409,12 +409,9 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
 - The calls out of the terrain `tpov_00e3:0e47` run as PoR's ports, not compared: the effect with its message
   `tpov_00e3:22e1` (`AddEffectWithMessage`, PoR 0x2C540), the effect add `:13f0` (`AddEffect`, 0x2BD3C), the drop
   `:0014` (`InflictStatus`, 0xECB3, with PoR's dropped-effect list), the handler call `:00c7`.
-- Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read only in part: the 12 ids that point at empty
-  routines (0x05, 0x0C, 0x0E, 0x10, 0x13, 0x18, 0x26, 0x37, 0x5C, 0x7F, 0x8C, 0x92) and Spiritual Hammer 0x17
-  (`cotab-spells.md` §10), 40 and 91 (above), and the ids of `EffectHandlers.CotabHandler`. Every other id of Curse's
-  lists runs PoR's handler of the same number on the Curse record, also ids PoR's lists never ran (0x45 in class 1,
-  0x39 and 0x91 in class 2, 0x67, 0x86, 0x51, 0x52, 0x55, 0x6E, 0x49, 0x54, 0x1B, 0x7E, …), while `tpov_0064` holds
-  27 new handlers whose numbers are unknown `[?]`. Other ids 0x80 and up on an effect record (classes 2, 4, 5, 6, 7, 9,
-  14, 22 list them; PoR's handlers of those numbers are item handlers) are reported and skipped.
+- Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read whole and matched under emulation
+  (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
+  Curse runs the same code. Left: 0x57 (`tpov_008d:42f2`, the rays) runs nothing `[?]`, and the eight ids whose entry
+  the builder never sets run nothing (a diagnostic) `[?]`.
 - What fills the cloud lists: Curse's area spells (`tpov_00c2`). Until they are ported a stinking cloud is PoR's
   spell 34 in PoR's list (`EffectHandlers.Clouds`), and handler 40 ends it as PoR's when Curse's list has no match.

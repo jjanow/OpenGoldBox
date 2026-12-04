@@ -17,6 +17,28 @@ public sealed partial class EffectHandlers
     /// </summary>
     public void CallHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
+        // A handler whose removal call removes its own record again (the program unlinks it after the call) recurses
+        // until the stack runs out, in the program as here: stopped at a depth no real chain reaches.
+        if (_handlerDepth >= 32)
+        {
+            Diag($"[?] effect handler {id} recurses (its removal removes it again)");
+            return;
+        }
+        _handlerDepth++;
+        try
+        {
+            CallHandlerOnce(id, c, node, removed);
+        }
+        finally
+        {
+            _handlerDepth--;
+        }
+    }
+
+    private int _handlerDepth;
+
+    private void CallHandlerOnce(byte id, EclCharacter c, byte[]? node, bool removed)
+    {
         if (Cotab && CotabHandler(id, c, node, removed))
             return;
         if (EmptyHandlers.Contains(id))

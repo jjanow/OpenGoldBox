@@ -588,6 +588,21 @@ def main(argv):
             r[0x96] = r2.choice([0, 0x80, 0xFF])
             d['creatures'][0]['record'] = r.hex()
         cases.append(d)
+    # Dispel Magic over records whose removal handlers change the same list (after the others, their own generator):
+    # 0x16 (22: removes 0x0F; with poison 0x37 the creature dies and loses the DS:0C14 effects), 0x65 (101: adds
+    # 0x3B), 0x64 (100: adds 0x66), 0x20 (32: collapses), with the removal flag set, low levels, a strong caster
+    r3 = random.Random(0xD15)
+    for sid in (41, 46):
+        for _ in range(30):
+            pool = [(0x16, 1), (0x0F, 0), (0x0F, 1), (0x37, 0), (0x65, 1), (0x64, 1), (0x62, 0), (0x3B, 1), (0x01, 0),
+                    (0x20, 1), (0x66, 1), (0x16, 1), (0x65, 1)]
+            ef = [effect(x, r3.randrange(1, 90), r3.choice([r3.randrange(0, 8), r3.randrange(0, 8), 0xFF]), fl)
+                  for x, fl in r3.sample(pool, r3.randrange(2, 7))]
+            caster = creature(r3, levels=[r3.randrange(8, 12), 0, 0, 0, 0, r3.randrange(8, 12), 0, 0])
+            t = creature(r3, status=r3.choice([0, 0, 0, 1]))
+            cases.append({'kind': 'spell', 'id': sid, 'creatures': [{'record': bytes(r).hex(), 'effects': e, 'items': []}
+                                                                     for r, e in ((caster, []), (t, ef))],
+                          'current': 0, 'seed': r3.getrandbits(32), 'targets': [1]})
     for c in cases:
         try:
             c['result'] = o.run(c)

@@ -73,7 +73,7 @@ public sealed partial class FightSpells
                 if (Targets.Count != 0)
                 {
                     byte heal = (byte)(Dice(2, 8) + 1);
-                    if (First is { } t58 && CotabVenuesFor().RestoreHitPoints(t58, heal, false))
+                    if (First is { } t58 && Effects.CotabRestoreHitPoints(t58, heal, false))
                         Event?.Invoke(t58, spell, EffectEvent.Healed); // tpov_00ed:24f7
                 }
                 return true;
@@ -85,7 +85,7 @@ public sealed partial class FightSpells
                 // The program does not test the count: 2d4 is drawn and DS:744F healed even with no target (a stale
                 // pointer then); Core draws and heals nobody, as PoR's port (s53).
                 byte heal = (byte)(Dice(2, 4) + 2);
-                if (First is { } t62 && CotabVenuesFor().RestoreHitPoints(t62, heal, false))
+                if (First is { } t62 && Effects.CotabRestoreHitPoints(t62, heal, false))
                     Event?.Invoke(t62, spell, EffectEvent.Healed); // tpov_00ed:218a
                 return true;
             }
@@ -113,21 +113,24 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// tpov_00c2:2444 (ids 23, 49, 94): the save modifier by the number of targets DS:744E: 1 → −2 for id 23, else −3;
-    /// 2 → −1; 3 or 4 → 0 (`[?]` other counts leave it unset; 0 here); then <see cref="CotabHoldTargets"/>.
+    /// 2 → −1; 3 or 4 → 0; then <see cref="CotabHoldTargets"/>. Other counts would leave it unset, but the fight's
+    /// pick gives these ids at most 3 (23, pick mode 6) or 4 (49, 94, mode 7) targets and none is cast in camp
+    /// (DS:37E3 = 0), so it is not reached (0 here).
     /// </summary>
     private void CotabHoldPerson(int spell)
     {
         int n = Targets.Count;
         sbyte mod = n switch { 1 => spell == 0x17 ? (sbyte)-2 : (sbyte)-3, 2 => -1, 3 or 4 => 0, _ => 0 };
         if (n > 4)
-            Diag("[?] Hold Person with more than 4 targets: the program's save modifier is unset; 0 taken");
+            Diag("Hold Person with more than 4 targets (the program's pick gives at most 4): save modifier 0 taken");
         CotabHoldTargets(spell, mod);
     }
 
     /// <summary>
     /// tpov_00c2:1b24(text, modifier) (PoR's 0x28670 loop): from the last target to the first (nil slots skipped):
     /// a further target gets the cast's flight from the caster (display); for ids 0x4F and 0x51 the last target
-    /// counts as saved with the save byte 1, any other a saving throw of type +9 with the modifier and the table's save
+    /// counts as saved with the save byte 1 (their budget pick <see cref="CotabBudgetPick"/> ends by listing the creature
+    /// that passes the budget), any other a saving throw of type +9 with the modifier and the table's save
     /// byte +8; a target of type +0x11A or size +0xDE above 1 counts as saved, except for id 0x5E; then the table's
     /// effect +10 with its message for the duration (drawn first), the casting level, no removal call.
     /// </summary>
@@ -183,8 +186,9 @@ public sealed partial class FightSpells
     /// <summary>
     /// tpov_00c2:2c5b Strength on the first target (DS:744F), class tests on the current level (+0x109 + k, signed,
     /// above 0) or the old one (+0x111 + k) above the level at the change (+0xE6): a magic-user gains 1d4, then a
-    /// cleric or thief 1d6, then a fighter 1d8, each roll replacing the last (`[?]` none: the gain is an unset byte;
-    /// 0 here). The new Strength = the <b>current</b> Strength (+0x11) + gain; above 18 a fighter, paladin or ranger
+    /// cleric or thief 1d6, then a fighter 1d8, each roll replacing the last. None of these (a monster or NPC with no
+    /// such level): the program adds an unset byte (stack residue); an original bug, fixed: nothing happens
+    /// (docs/re/original-bugs.md "Curse: Strength on a creature with no class"). The new Strength = the <b>current</b> Strength (+0x11) + gain; above 18 a fighter, paladin or ranger
     /// (current or old level as above) gets 18 / (current exceptional +0x1C + (Str − 18) × 10, at most 100), others
     /// 18 / 0. Raised (<c>tpov_00e3:1728</c> against the permanent bytes +0x10 / +0x1D): effect 0x26 for the duration
     /// with param gain + 100 (not the code), removal on, then the Strength recalculated (<c>18d9(0)</c>). Not raised:
@@ -214,7 +218,7 @@ public sealed partial class FightSpells
             rolled = true;
         }
         if (!rolled)
-            Diag("[?] Curse's Strength on a creature with no class tested: the gain is an unset byte; 0 taken");
+            return; // original bug, fixed: the program's gain is an unset byte
         byte str = (byte)(t[CreatureField.Abilities] + gain);
         byte exc = 0;
         if (str > 0x12)
@@ -283,31 +287,16 @@ public sealed partial class FightSpells
                 Diag("[?] Dispel Magic with a dropped first target reads a nil pointer");
                 break;
             }
-            bool any = false;
-            // the walk saves each node's next before testing it and follows it, so records a removal handler appends
-            // at the end are reached too
-            var node = t.Effects.Count > 0 ? t.Effects[0] : null;
-            while (node is not null)
+            // PoR's walk (DispelWalk): each record's next read before the test, a record a handler freed skipped (an
+            // original bug, fixed)
+            bool any = DispelWalk(t, cur =>
             {
-                int at = t.Effects.IndexOf(node);
-                var next = at >= 0 && at + 1 < t.Effects.Count ? t.Effects[at + 1] : null;
-                var cur = node;
-                node = next;
                 if (cur[3] == 0xFF)
-                    continue;
+                    return false;
                 Globals.Ds4845 = (byte)(cur[3] & 0x0F);
                 Globals.Ds4844 = CotabDispelChance(lvl, Globals.Ds4845);
-                if (Dice(1, 100) <= Globals.Ds4844)
-                {
-                    Effects.RemoveEffect(t, cur[0], cur);
-                    any = true;
-                    if (next is not null && !t.Effects.Contains(next))
-                    {
-                        Diag("[?] Dispel Magic: a removal handler freed the next record, which the program reads on");
-                        break;
-                    }
-                }
-            }
+                return Dice(1, 100) <= Globals.Ds4844;
+            });
             if (any)
                 Event?.Invoke(t, spell, EffectEvent.SpellMagicDispelled);
         }
@@ -429,9 +418,11 @@ public sealed partial class FightSpells
     /// level's experience (the signed dword at DS:4293 + 0x63·k + 4·(level + 1)) is above 0 and below the lowest so
     /// far (from 10,000,000), and that the race allows (<c>tpov_00ed:3138</c>, <see cref="EffectHandlers.RaceLevelLimit"/>),
     /// is chosen; it gains a level and the experience +0x127 rises to that threshold when below. Then the class
-    /// recalculation <c>tpov_00fe:03c6</c> (<see cref="EffectHandlers.LevelStats"/>) and the message. `[?]` With no
-    /// class chosen the program adds 1 at +0x109 + an unset index (PoR's residue 8 would be Curse's old cleric level
-    /// +0x111); Core changes no level then.
+    /// recalculation <c>tpov_00fe:03c6</c> (<see cref="EffectHandlers.LevelStats"/>) and the message. With no class
+    /// chosen (every level 0, past 13, at the race's limit or without a next level) the program adds 1 at +0x109 + an
+    /// unset index and raises the experience to 10,000,000, the search's starting value: an original bug, fixed
+    /// (docs/re/original-bugs.md "Curse: Restoration with no class to restore"): no level and no experience change
+    /// (the hit points come back, the recalculation and the message as the program).
     /// </summary>
     private void CotabRestoration(int spell)
     {
@@ -465,11 +456,11 @@ public sealed partial class FightSpells
             min = thr;
         }
         if (cls >= 0)
+        {
             t[CreatureField.Levels + cls]++;
-        else
-            Diag("[?] Curse's Restoration with no class chosen raises a level byte at an unset index; none raised");
-        if ((int)t.DWord(CreatureField.Experience) < min)
-            t.SetDWord(CreatureField.Experience, (uint)min);
+            if ((int)t.DWord(CreatureField.Experience) < min)
+                t.SetDWord(CreatureField.Experience, (uint)min);
+        }
         if (Effects.LevelStats is { } ls)
             ls(t);
         else
@@ -509,7 +500,7 @@ public sealed partial class FightSpells
         Resolve(spell, 0, false, d, 9, caster);
     }
 
-    /// <summary>[Test seam] Stinking Cloud's terrain check <c>tpov_00e3:0e47(1, c)</c>; null = the engine's
+    /// <summary>[Test seam] Stinking Cloud's and Cloud Kill's terrain check <c>tpov_00e3:0e47(1, c)</c>; null = the engine's
     /// (<see cref="EffectHandlers.TerrainCotab(EclCharacter, bool)"/>).</summary>
     internal Action<EclCharacter>? CotabCloudTerrain { get; set; }
 

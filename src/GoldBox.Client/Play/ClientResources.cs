@@ -130,7 +130,7 @@ public sealed class ClientResources
         return new ClientResources
         {
             Texts = new GameText(program),
-            CombatTexts = new CombatText(program),
+            CombatTexts = program is not null ? new CombatText(program) : new CombatText(keyed),
             ItemWord = program is null ? _ => null : program.ItemWord,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,

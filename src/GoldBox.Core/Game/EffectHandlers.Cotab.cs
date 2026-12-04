@@ -64,7 +64,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private bool CotabHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
-        if (CotabHighHandler(id, c, node, removed))
+        if (CotabHighHandler(id, c, node, removed) || CotabTableHandler(id, c, node, removed))
             return true;
         switch (id)
         {
@@ -97,19 +97,17 @@ public sealed partial class EffectHandlers
             case 23: // tpov_0064:0583 Spiritual Hammer: PoR's 0xF43B with kind 0xA0 and Ready
                 CotabSpiritualHammer(c, removed);
                 return true;
-            case 0x39: // tpov_0064:129a: PoR's 58 (0x100AD), not its mummy rot 57: the combat record's movement +6 = 0,
-                       // during the movement count (DS:6FB4) the rate DS:6FB0 = 0 (cotab_venue_oracle.py, Heal's removal)
-                F.Record(c)[CombatRecord.Movement] = 0;
-                if (F.CalculatingMovement)
-                    F.RateX2 = 0;
-                return true;
             case 40: // tpov_0064:0c1d: the first cloud list's cloud ends (PoR's 0xF91E on Curse's nodes). [?] Until Curse's
                      // cloud spells fill CotabClouds, a cloud only in PoR's list (PoR's spell 34 routine) ends as PoR's.
                 return CotabCloudGone(CotabClouds, c, node);
+            case 0x53 or 0x56 or 0x58 or 0x5A or 0x7E or 0x80 or 0x83 or 0x84:
+                // tpov_0064:2ad8 sets no DS:6FC4 entry for these ids (Curse's class 14 lists them): tpov_00e3:00c7 calls
+                // what the table holds there `[?]`. Nothing runs.
+                Diag($"[?] Curse effect handler {id} (an effect, not an item): DS:6FC4 holds no handler for it");
+                return true;
             case >= 128 when node is not { Length: >= 0x3F }:
-                // Curse's lists run ids 0x80–0x8F as effects (9-byte records); PoR's 128 and up are item handlers that
-                // read the item's +0x3D. [?] Curse's handlers for these ids (tpov_0064, table DS:6FC4) are not read:
-                // nothing runs.
+                // Curse's lists run ids 0x80–0x93 as effects (9-byte records); PoR's 128 and up are item handlers that
+                // read the item's +0x3D: every one Curse sets is ported (EffectHandlers.CotabTable.cs)
                 Diag($"[?] Curse effect handler {id} (an effect, not an item) not read");
                 return true;
             case 91: // tpov_0064:1ab9 (PoR's 91 is Magic Missile's): the second cloud list's cloud ends

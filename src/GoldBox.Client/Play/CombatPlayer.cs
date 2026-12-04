@@ -378,6 +378,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             spells.ItemUsed = ItemUsed;
             spells.Event += SpellEvent;
             spells.Effects.Event += EffectMessage;
+            // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1)
+            spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, Text,
+                (prompt, words, cancel) => Choose(CombatMode.Question, prompt, words, cancel));
+            spells.Miscast = Miscast;
         }
         if (fight.Controller is MenuController { Ai: MonsterAi ai })
         {
@@ -476,6 +480,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             spells.ItemUsed = null;
             spells.Event -= SpellEvent;
             spells.Effects.Event -= EffectMessage;
+            spells.CotabMenu = null;
+            spells.Miscast = null;
         }
         if (fight.Controller is MenuController { Ai: MonsterAi ai })
         {
@@ -1061,6 +1067,12 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         if (View.Fight is not { } fight)
             return;
         var t = Text;
+        if (e == EffectEvent.HandlerLine && fight.Spells is FightSpells { Effects: { EffectText: { } line } fx })
+        {
+            // Curse's handlers: tpov_00ed:1788(creature, text, row, pause), PoR's START 0x16EC
+            HandlerMessage(c, Text.Effect(line) + (fx.EffectSuffix ?? ""), fx.EffectRow, fx.EffectPause);
+            return;
+        }
         if (fight.Spells is FightSpells { Effects.EffectText: { } key })
         {
             EffectTextMessage(c, key);
@@ -1393,6 +1405,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.MovePrompt = null; // the menu is written over row 24
         var r = ask(new ChoiceRequest(null, items, false, cancel) { MenuPrompt = prompt, Selected = selected, MenuPromptColour = promptColour });
         return r is int i ? i : cancel ?? 0;
+    }
+
+    /// <summary>Curse's miscast (<c>tpov_00c2:12e1</c> → <c>:648d</c>): the caster and the miscast word as the cast
+    /// message shows them, the spell's label on row 23; nothing is cast.</summary>
+    private void Miscast(EclCharacter caster, int spell)
+    {
+        View.StatusLine = null;
+        Say(caster, Text.Effect(EffectTexts.CotabMiscasts));
+        View.StatusLine = Text[CombatMsg.SpellLabel].Trim() + SpellLabel(spell);
     }
 
     /// <summary>The yes/no routine 0x2D9A0: the shared highlight goes to No first (0x2D9B9), so the menu opens on No

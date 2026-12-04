@@ -6,10 +6,6 @@ namespace GoldBox.Core.Game;
 // and up, where Curse's routine differs from Core's PoR handler of the same number.
 public sealed partial class EffectHandlers
 {
-    /// <summary>[Display hook] Sticks to Snakes' message (<c>tpov_0064:00dc</c> → <c>tpov_00ed:218a</c>) and
-    /// Feeblemind's lost-spell message (<c>tpov_0064:1595</c>, row 12): the creature and the effect id.</summary>
-    public Action<EclCharacter, byte>? CotabHandlerMessage { get; set; }
-
     /// <summary>The handlers of <see cref="CotabHandler"/> added for the spells of ids 65 and up; true when handled.</summary>
     private bool CotabHighHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
@@ -42,7 +38,7 @@ public sealed partial class EffectHandlers
                 if ((F.DamageFlags & 0x20) != 0)
                 {
                     Nullify(0);
-                    CotabHandlerMessage?.Invoke(c, 0x49);
+                    CotabLine(c, EffectTexts.CotabUnaffected, 10, true);
                 }
                 return true;
             case 0x88: // tpov_0064:27cc (new): Entangle: the combat record's movement +6 = 0
@@ -58,11 +54,6 @@ public sealed partial class EffectHandlers
                     }
                     F.Record(c)[CombatRecord.Turned] = 0;
                 }
-                return true;
-            case 0x23 or 0x3F or 0x8F or 0x91:
-                // tpov_0064:09d9 Confusion, :13ca Minor Globe, :2975 Fire Shield, :2a19 Dispel Evil: new in Curse (0x91:
-                // PoR's 87 routine), not read: nothing runs [?] (PoR's handler of the same number would be wrong)
-                Diag($"[?] Curse effect handler {id} not read");
                 return true;
             default:
                 return false;
@@ -81,7 +72,7 @@ public sealed partial class EffectHandlers
             node[3] = (byte)(node[3] - n);
         else
             RemoveEffect(c, 3);
-        CotabHandlerMessage?.Invoke(c, 3);
+        CotabEffectMessage(c, EffectTexts.CotabSnakes);
         FightRules.EndActions(F.Record(c));
     }
 
@@ -94,14 +85,14 @@ public sealed partial class EffectHandlers
     {
         c[CreatureField.Abilities + 1] = 7;
         c[CreatureField.Abilities + 2] = 7;
-        CotabHandlerMessage?.Invoke(c, 0x44);
+        CotabLine(c, EffectTexts.CotabStupid, 10, true);
         if (!InCombat)
             return;
         var rec = F.Record(c);
         rec[CombatRecord.CastAllowed] = 0;
         if (rec[CombatRecord.SpellCast] == 0)
             return;
-        CotabHandlerMessage?.Invoke(c, 0x44);
+        CotabLine(c, EffectTexts.CotabLostSpell, 12, true);
         FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast]);
         rec[CombatRecord.SpellCast] = 0;
     }

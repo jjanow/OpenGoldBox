@@ -92,6 +92,7 @@ public sealed partial class FightSpells : IFightSpells
         _random = random;
         Effects.CasterLevel ??= s => CasterLevel(s);
         Effects.SpellLost ??= (_, spell) => { if (Current is { } cur) RemoveSpell(cur, spell); };
+        Effects.SpellTable ??= table;
     }
 
     public SpellTable Table { get; }
@@ -495,6 +496,12 @@ public sealed partial class FightSpells : IFightSpells
                 return false;
             Targets.AddRange(Around(fight, c, mode & 7));
             Effects.Cells.MultiTarget = 1;
+            return true;
+        }
+        if (Cotab && mode == CotabBudgetMode)
+        {
+            // Curse's budget pick (tpov_008d:2231 mode 5): the creatures aimed are the list, picked even when empty
+            Targets.AddRange(aimed);
             return true;
         }
         int picks = (Table[spell].Area & 3) + 1;

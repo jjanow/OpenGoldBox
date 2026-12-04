@@ -79,6 +79,18 @@ public sealed class CotabFightKitTests
         Assert.Equal(ds.Slice(0x034C, 8).ToArray(), module.Tables.FeatureSteps);
         Assert.Equal(ds.Slice(0x0354, CombatTables.WildClassCount).ToArray(), module.Tables.WildClass);
         Assert.Equal(FightProgram.Cotab, module.Program);
+        // Restoration's experience rows (DS:4293): the folder's are the program's bytes; the module's are rebuilt from
+        // rules/experience.json and agree on every longint Restoration reads below level 12 (index 2..12)
+        Assert.NotNull(folder.CotabExperienceRows);
+        Assert.NotNull(module.CotabExperienceRows);
+        for (int c = 0; c < 8; c++)
+            for (int l = 2; l <= 12; l++)
+            {
+                int at = FightSpells.CotabExperienceStride * c + 4 * l;
+                Assert.Equal(folder.CotabExperienceRows.AsSpan(at, 4).ToArray(), module.CotabExperienceRows.AsSpan(at, 4).ToArray());
+            }
+        Assert.True(module.Spells is not null && new FightSpells(module.Spells, new EffectHandlers(_ => 0), _ => 0) { Cotab = true,
+            CotabExperienceRows = module.CotabExperienceRows }.CotabModelled(56)); // Restoration runs on a module
     }
 
     [CotabFact]

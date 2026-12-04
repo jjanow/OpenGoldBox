@@ -289,4 +289,28 @@ public class FightSpellsTests
     }
 
     private static uint _expectedSeed;
+
+    /// <summary>Dispel Magic over a record whose removal handler takes out the next one (handler 22 removes 0x0F): the
+    /// program goes on to the freed record and tests it (a draw); with the fix (docs/re/original-bugs.md "Dispel Magic
+    /// and a freed record") the walk goes on with the record after it.</summary>
+    [PorFact]
+    public void Dispel_magic_skips_a_record_a_handler_freed_with_the_fix()
+    {
+        foreach (bool asProgram in new[] { false, true })
+        {
+            var caster = Creature("caster");
+            var target = Creature("target");
+            target.Effects.Add([0x16, 5, 0, 1, 1, 0, 0, 0, 0]);
+            target.Effects.Add([0x0F, 5, 0, 1, 0, 0, 0, 0, 0]);
+            target.Effects.Add([0x01, 5, 0, 1, 0, 0, 0, 0, 0]);
+            var (fight, spells, rng) = Setup(new Area(), new Rng(), caster, target);
+            spells.DispelFreedAsProgram = asProgram;
+            fight.State.Current = caster;
+            spells.Range(fight, caster, 1);
+            spells.Targets.Add(target);
+            spells.Routine(41, caster);
+            Assert.Empty(target.Effects);
+            Assert.Equal(asProgram ? 3 : 2, rng.Ranges.Count(r => r == 100));
+        }
+    }
 }

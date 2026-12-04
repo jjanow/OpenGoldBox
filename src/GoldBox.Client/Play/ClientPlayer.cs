@@ -1558,7 +1558,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cotab = kit?.Program == FightProgram.Cotab,
             CotabClassLevels = kit?.CotabClassLevels,
         };
-        FightKit.WireLevels(effects, kit?.LevelTables);
+        FightKit.WireLevels(effects, kit?.LevelTables, kit?.CotabClassRecalc); // Curse: its race limit and class recalculation
         return effects;
     }
 

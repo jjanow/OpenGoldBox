@@ -125,6 +125,15 @@ public partial class CotabSpellProgramTests
         string tw = string.Join(" ", res.GetProperty("targetsAfter").EnumerateArray().Select(x => x.GetInt32()));
         if (r.Spell is 47 or 64 && tg != tw)
             fails.Add($"{what}: targets {tg} vs {tw}");
+        if (r.Spell == 83 && res.TryGetProperty("slots", out var slots))
+        {
+            // Dimension Door's move: each slot's square and icon size after (DS:66BD + 4k)
+            string sg = string.Join(" ", Enumerable.Range(1, slots.GetArrayLength()).Select(k =>
+                $"{(byte)map.SlotPosition(k).X},{(byte)map.SlotPosition(k).Y}/{map.SlotSize(k)}"));
+            string sw = string.Join(" ", slots.EnumerateArray().Select(s => $"{s[0].GetInt32()},{s[1].GetInt32()}/{s[3].GetInt32()}"));
+            if (sg != sw)
+                fails.Add($"{what}: slots {sg} vs {sw}");
+        }
     }
 
     /// <summary>Every lowroutine case: the routine Core runs for the id (all of them modelled), with at least 8

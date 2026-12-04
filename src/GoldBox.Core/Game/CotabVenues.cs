@@ -146,13 +146,13 @@ public sealed class CotabVenues
                 effects.Cells.Lock = 0;
                 break;
             case Cure.CureLight: // :043b(1..3): 1d8, 2d8 + 1, 3d8 + 3 through tpov_00e3:1381, then 23d5(member, n, 0)
-                RestoreHitPoints(c, Dice(8, 1), false);
+                effects.CotabRestoreHitPoints(c, Dice(8, 1), false);
                 break;
             case Cure.CureSerious:
-                RestoreHitPoints(c, (byte)(Dice(8, 2) + 1), false);
+                effects.CotabRestoreHitPoints(c, (byte)(Dice(8, 2) + 1), false);
                 break;
             case Cure.CureCritical:
-                RestoreHitPoints(c, (byte)(Dice(8, 3) + 3), false);
+                effects.CotabRestoreHitPoints(c, (byte)(Dice(8, 3) + 3), false);
                 break;
             case Cure.Heal:
                 Heal(c);
@@ -217,32 +217,6 @@ public sealed class CotabVenues
     }
 
     /// <summary>
-    /// The heal routine <c>tpov_00e3:23d5(flag, amount, creature)</c>: only for status 0, 1, 4 or 5; with the flag only
-    /// below full HP; HP += amount (byte, wrapping), at most max HP. Unlike PoR's 0x2C647 Curse has no rot (0x32) test.
-    /// Then, out of play: dying (5) becomes unconscious (4), and an unconscious member outside a fight (DS:4FD3 ≠ 5) runs
-    /// handler 0x4E (removed set, no record). True when healed.
-    /// </summary>
-    public bool RestoreHitPoints(EclCharacter c, byte amount, bool flag)
-    {
-        var r = c.Record;
-        if (!EffectHandlers.HealableStatus.Contains(r[Status]))
-            return false;
-        if (flag && r[Hp] >= r[HpMax])
-            return false;
-        r[Hp] = (byte)(r[Hp] + amount);
-        if (r[Hp] > r[HpMax])
-            r[Hp] = r[HpMax];
-        if (r[InPlay] == 0)
-        {
-            if (r[Status] == 5)
-                r[Status] = 4;
-            if (r[Status] == 4 && !effects.InCombat)
-                effects.CallHandler(0x4E, c, null, true);
-        }
-        return true;
-    }
-
-    /// <summary>
     /// Heal (<c>:043b(4)</c>, new in Curse): the amount max HP − HP − 1d4 (a byte) through 23d5 with flag 0; then
     /// blindness 0x21, the six diseases and feeblemind 0x44 removed, and Intelligence and Wisdom recalculated
     /// (<c>tpov_00e3:18d9(1)</c>, <c>(2)</c>). <b>Original bugs, fixed:</b> (1) within 1d4 of full HP (or above it) the
@@ -255,7 +229,7 @@ public sealed class CotabVenues
         var r = c.Record;
         byte d = Dice(4, 1);
         int amount = r[HpMax] - r[Hp] - d;
-        RestoreHitPoints(c, AsProgram ? (byte)amount : (byte)Math.Max(0, amount), false);
+        effects.CotabRestoreHitPoints(c, AsProgram ? (byte)amount : (byte)Math.Max(0, amount), false);
         effects.RemoveEffect(c, 0x21);
         if (!AsProgram)
             effects.Cells.Lock = 1;

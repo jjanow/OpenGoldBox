@@ -52,6 +52,27 @@ public static class CotabTextCatalog
         ["Msg.NpcHis"] = 0x7157,
         ["Msg.NpcHer"] = 0x7163,
         ["Msg.NpcShareEnd"] = 0x715B,
+        ["EffectMsg.CotabSnakes"] = 0xFFAB, // Curse own: the effect handlers tpov_0064 (cotab-spells.md §10)
+        ["EffectMsg.CotabStupid"] = 0x11465,
+        ["EffectMsg.CotabLostSpell"] = 0x1146F,
+        ["EffectMsg.CotabUnaffected"] = 0x115AB,
+        ["EffectMsg.CotabRunsAway"] = 0x10892,
+        ["EffectMsg.CotabConfused"] = 0x1089C,
+        ["EffectMsg.CotabBerserk"] = 0x108A8,
+        ["EffectMsg.CotabEnraged"] = 0x108B5,
+        ["EffectMsg.CotabZapped"] = 0x12850,
+        ["EffectMsg.CotabDispelled"] = 0x128DF,
+        ["EffectMsg.CotabResistsDispelEvil"] = 0x128EC,
+        ["EffectMsg.CotabSuffocates"] = 0x10255,
+        ["EffectMsg.CotabGoesBerzerk"] = 0x1168D,
+        ["EffectMsg.CotabParalyzed"] = 0x123FD,
+        ["EffectMsg.CotabEngulfs"] = 0x17391,
+        ["EffectMsg.CotabHugs"] = 0x17B6E,
+        ["EffectMsg.CotabFlameType"] = 0x32BBE,
+        ["EffectMsg.CotabHotCold"] = 0x32BCB,
+        ["EffectMsg.CotabAbortSpell"] = 0x32BE2,
+        ["EffectMsg.CotabAbortYesNo"] = 0x32BF0,
+        ["EffectMsg.CotabMiscasts"] = 0x2F26B,
         ["Msg.PressAnyKey"] = 0x7405,
         ["Msg.PartyKilled"] = 0x3222,
         ["Msg.DamageContinue"] = 0x323E,
@@ -455,7 +476,8 @@ public static class CotabTextCatalog
     public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
-            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
+            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
+            || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;

@@ -53,6 +53,7 @@ AREA = 0x4FB2  # the region's VM memory: word +0x1CC (VM $4BE6) is Entangle's ou
 ARENA_PTR, SLOTS, PTRS, REBUILD = 0x6EAC, 0x66BD, 0x6D4F, 0x40423  # highcone's map; tpov_0121:03e7 rebuilds the grid
 U_008D = 0x13368
 FIGHTCAST, LISTPICK, ACTIONSEND = U_008D + 0x276D, U_00AF + 0x347C, U_ED + 0x27E4
+PICK, AIM = U_008D + 0x2231, U_008D + 0x201C  # the fight's target pick and its aim
 BUILD_HANDLERS = 0x129BF  # tpov_0064:2ad8, the effect handler table DS:6FC4
 GETMEM, FREEMEM = 0x91AF, 0x91C4
 SEED = 0x47F0
@@ -120,6 +121,11 @@ class Oracle:
         e.trap_ovr(LISTPICK, self._listpick)
         e.trap_ovr(RECALC, self._recalc)
         low_traps(self)
+        # the pick kind: tpov_008d:201c(spell, ai, mode, var target) answered from the case's aims, the cursor
+        # tpov_0121:031c(x, y) a drawing
+        self.aims = []
+        e.trap_ovr(AIM, self._aim)
+        e.trap_ovr(U_0121 + 0x031C, Emu.ret(4))
         self.ptrs = []
         self.trap_cast = False
         e.call(BUILD_HANDLERS)
@@ -213,6 +219,13 @@ class Oracle:
             # makes it unlimited, as Core walks
             sp = e.stack()
             e.wb(sp - 0x800, b'\xff' * 0x800)
+
+    def _aim(self, em):
+        a = self.aims.pop(0) if self.aims else -1
+        self.log.append(['aim', em.arg(8) & 0xFF, em.arg(6) & 0xFF, em.arg(4) & 0xFF, a])
+        if a >= 0:
+            em.wb(em.arg(2) * 16 + em.arg(0), ptrb(self.ptrs[a]))
+        em.pop_ret(10, 1 if a >= 0 else 0)
 
     def _actions_end(self, em):
         self.log.append(['actionsEnd'])
@@ -360,6 +373,29 @@ class Oracle:
             if k == 'highroutine':  # the target list after (the cone rebuilds it): creature indices, -1 for others
                 res['tlist'] = [ptrs.index(q) if q in ptrs else -1
                                 for q in (e.dsptr(TLIST + 4 * i) for i in range(e.dsb(TCOUNT)))]
+        elif k == 'pick':
+            # tpov_008d:2231(spell, ai, var picked) in a fight; the aims answered from the case (creature index, -1
+            # none), the squares tpov_0121:0c32 / 0c5a from its places
+            self.state = {}
+            self.places = {ptrs[i]: tuple(pl) for i, pl in enumerate(case['places'])}
+            self.aims = list(case['aims'])
+            e.set_dsb(TCOUNT, 0x55)
+            picked = e.alloc(2)
+            e.wb(lin(picked), [0x55])
+            e.call(PICK, [sp, case['ai'], picked[0], picked[1]])
+            res['picked'] = e.rb(lin(picked), 1)[0]
+            res['tlist'] = [ptrs.index(q) if q in ptrs else -1
+                            for q in (e.dsptr(TLIST + 4 * i) for i in range(e.dsb(TCOUNT)))]
+            res['multi'] = e.dsb(MULTI)
+            res['aim'] = [e.dsb(AIMX), e.dsb(AIMY)]
+            res['aimsLeft'] = len(self.aims)
+            self.aims = []
+            self.places = {}
+        elif k == 'race':
+            # tpov_00ed:3138(creature, class), the race level limit, run itself
+            self.state = {'race': True}
+            res['stops'] = e.call(RACE_LIMIT, [cur[0], cur[1], case['cls']])[0] & 0xFF
+            self.state = {}
         elif k == 'lowroutine-handler':
             # an effect handler of the table DS:6FC4 called directly: (creature, node, removed); DS:6FB1 / 6FB7 / 6FB6
             e.set_dsb(SPELL, case['cells'][0])
@@ -536,6 +572,10 @@ def make_cases(rng, scale):
         add('fight', rng.randrange(1, 101), [pack(creature(rng))], fight=1, ai=rng.choice([0, 1]), combat=comb.hex())
     # the routines from id 65 up, last and with their own generator, so the cases above stay as they were
     high_cases(random.Random(20261206), scale, add)
+    # the two combat-map routines (83, 91), after those with their own generator again
+    map_spell_cases(random.Random(20261207), scale, add)
+    pick_cases(random.Random(20261208), scale, add)
+    race_cases(random.Random(20261209), scale, add)
     return cases
 
 
@@ -770,7 +810,9 @@ def low_traps(o):
     e.trap_ovr(PARTY_PANEL, Emu.ret(4))
 
     def race(em):
-        # (creature, class): Pascal pushes the pointer first, so the class lies lowest
+        # (creature, class): Pascal pushes the pointer first, so the class lies lowest; the kind race runs it
+        if o.state.get('race'):
+            return
         p = (em.arg(4), em.arg(2))
         cls = em.arg(0) & 0xFF
         stop = cls in o.state.get('raceLimit', ())
@@ -834,6 +876,8 @@ def low_traps(o):
         em.pop_ret(8)
     e.trap_ovr(U_0121 + 0x09DD, draw)
     e.trap_start(0, 0x57F9, Emu.ret(0))
+    # tpov_0121:0572(slot, x, y): redraws a slot's cells (Dimension Door's old square); drawing only
+    e.trap_ovr(U_0121 + 0x0572, Emu.ret(6))
 
 
 def cloud_bytes(o, ptrs, cl):
@@ -850,6 +894,9 @@ def low_map_setup(o, case, ptrs):
     """A map case: the arena cells, the creatures on their slots (DS:66BD + 4k, pointers DS:6D4F + 4k, the grid rebuilt
     by tpov_0121:03e7), the cloud lists DS:7575 / DS:7579, the area word $4BE6; else an empty arena and lists."""
     e = o.e
+    # the highroutine cases point DS:6EAC and DS:4FB2 at their own blocks: back to these (map_spell_cases run later)
+    e.set_dsptr(ARENA_PTR, o.arena)
+    e.set_dsptr(AREA_PTR, o.area)
     for off in (CLOUDS1, CLOUDS2):
         e.wb(e.ds(off), b'\0\0\0\0')
     e.set_dsb(BODY_COUNT, 0)
@@ -906,6 +953,8 @@ def low_map_after(o, case, ptrs, res):
         p = e.dsptr(TLIST + 4 * i)
         tl.append(ptrs.index(p) if p in ptrs else -1)
     res['targetsAfter'] = tl
+    # the slots after (DS:66BD + 4k: x, y, size +3), for Dimension Door's move
+    res['slots'] = [list(e.rb(e.ds(SLOTS + 4 * k), 4)) for k in range(1, len(case['places']) + 1)]
     o.state.pop('map', None)
 
 
@@ -1068,6 +1117,125 @@ def low_map_cases(rng, scale, add, caster, target, eff):
             ts = rng.sample(range(n), rng.randint(0, n))
             add('lowroutine', sp, cs, targets=ts, aim=[ax & 0xFF, ay & 0xFF], cells=bytes(cells).hex(), places=places,
                 area1cc=rng.choice([0, 0, 1, 2]))
+
+
+def map_spell_cases(rng, scale, add):
+    """83 Dimension Door and 91 Cloud Kill (lowroutine map cases, DS:4FD3 = 5): the caster is creature 0 on slot 1."""
+    from_dir = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, 0)]
+    cells1, cells2 = [8, 2, 3, 4], [8, 0, 1, 2, 3, 4, 5, 6, 7]
+
+    def caster(**kw):
+        lv = [0] * 8
+        for k in rng.sample(range(8), rng.choice([1, 1, 2])):
+            lv[k] = rng.randrange(1, 16)
+        return creature(rng, levels=lv, **kw)
+
+    def clouds(n, ax, ay, cells, spread):
+        lists = {'clouds1': [], 'clouds2': []}
+        for key, cls, terr in (('clouds1', cells1, 0x1E), ('clouds2', cells2, 0x1C)):
+            for _i in range(rng.choice([0, 0, 1, 2, 3])):
+                cx, cy = ax + rng.randint(-spread, spread), ay + rng.randint(-spread, spread)
+                cl = low_cloud(rng, rng.choice([0, 0, rng.randrange(n)]), cx, cy, rng.randrange(3), len(cls))
+                cl['under'] = [rng.choice([23, 23, 0x1F, 0x1E, 0x1C, rng.randrange(66)]) for _ in range(9)]
+                lists[key].append(cl)
+                for i, d in enumerate(cls):
+                    dx, dy = from_dir[d]
+                    if cl['used'][i] and 0 <= cx + dx < 50 and 0 <= cy + dy < 25 and rng.random() < 0.85:
+                        cells[(cy + dy) * 50 + cx + dx] = terr
+        return lists
+
+    # 91 Cloud Kill: the new node on the second list, the nine cells, the terrain under each (clouds of both lists,
+    # bodies), the terrain checks (big creatures over several cells)
+    for _ in range(40 * scale):
+        n = rng.randint(1, 6)
+        (ax, ay), cells, places = low_world(rng, n, near=rng.choice([1, 2]))
+        lists = clouds(n, ax, ay, cells, 1)
+        bodies = []
+        for k in range(rng.choice([0, 0, 1, 2])):
+            bx, by = ax + rng.randint(-1, 1), ay + rng.randint(-1, 1)
+            if 0 <= bx < 50 and 0 <= by < 25:
+                cells[by * 50 + bx] = 0x1F
+                bodies.append([rng.randrange(n), bx, by, rng.choice([23, 0x1E, 0x1C, 5])])
+        cs = [pack(caster(), [effect(0x5B, 3, rng.randrange(256), 1)] if rng.random() < 0.3 else [])]
+        cs += [pack(creature(rng)) for _i in range(n - 1)]
+        add('lowroutine', 91, cs, targets=[], aim=[ax & 0xFF, ay & 0xFF], cells=bytes(cells).hex(), places=places,
+            bodies=bodies, fight=1, **lists)
+    # 83 Dimension Door: the caster (slot 1) held or drained (0x3A) by creatures next to it (0x90 / 0x8B, param the
+    # holder's victim slot; removal flag 0: their handlers tpov_008d:46fc / :45c6 are not run here), then moved to the
+    # aimed square: free, taken, off the map, a wall, a cloud
+    for _ in range(40 * scale):
+        n = rng.randint(1, 6)
+        (cx, cy), cells, places = low_world(rng, n, near=1)
+        size = rng.choice([1, 1, 1, 2, 3])
+        if cx >= 48 or cy >= 23:
+            size = 1
+        places[0] = [cx, cy, size]
+        for i in range(1, n):
+            if places[i][:2] == [cx, cy]:
+                places[i] = [min(49, cx + 2), cy, 1]
+        lists = clouds(n, cx, cy, cells, 4)
+        kind = rng.choice(['free', 'free', 'taken', 'off', 'wall', 'cloud', 'any'])
+        for _t in range(100):
+            ax, ay = rng.randrange(0, 50), rng.randrange(0, 25)
+            if abs(ax - cx) < 12 and abs(ay - cy) < 8:
+                break
+        if kind == 'taken' and n > 1:
+            ax, ay = places[rng.randrange(1, n)][:2]
+        elif kind == 'off':
+            ax, ay = rng.choice([(ax, ay), (49, ay), (ax, 24), (-1 & 0xFF, ay)])
+            if 0 <= ax < 50 and 0 <= ay < 25:
+                cells[ay * 50 + ax] = 0
+        elif kind == 'wall':
+            cells[ay * 50 + ax] = rng.choice([1, 10, 32])
+        elif kind == 'cloud':
+            cells[ay * 50 + ax] = rng.choice([0x1C, 0x1E])
+        elif kind == 'free':
+            cells[ay * 50 + ax] = 23
+        ef0 = [effect(0x3A, 0, 0xFF, 0)] if rng.random() < 0.75 else []
+        if rng.random() < 0.2:
+            ef0.insert(0, effect(rng.choice([0x0D, 0x01, 0x22]), 5, 3, 0))
+        cs = [pack(caster(size=size), ef0)]
+        for i in range(1, n):
+            ef = []
+            for eid in rng.sample([0x90, 0x8B, 0x01], rng.choice([0, 1, 1, 2, 3])):
+                ef.append(effect(eid, rng.randrange(0, 200), rng.choice([1, 1, 1, rng.randrange(0, n + 2)]), 0))
+            cs.append(pack(creature(rng), ef))
+        add('lowroutine', 83, cs, targets=rng.choice([[], [0]]), aim=[ax & 0xFF, ay & 0xFF], cells=bytes(cells).hex(),
+            places=places, fight=1, **lists)
+
+
+def pick_cases(rng, scale, add):
+    """The budget pick (tpov_008d:2231, mode 5) of 79 Faerie Fire and 81 Charm Monsters, player and AI: the caster
+    (creature 0) and up to 8 others of all sizes and level bytes, aimed in a random order with repeats."""
+    for sp in (79, 81):
+        for ai in (0, 1):
+            for _ in range(30 * scale):
+                n = rng.randint(1, 9)
+                cs = []
+                for i in range(n):
+                    lv = None
+                    if i == 0:
+                        lv = [0] * 8
+                        # casting class 1 (druid spells) goes by the ranger level − 7; no cleric / magic-user level → 6
+                        lv[rng.choice([0, 4, 4, 4, 5])] = rng.choice([0, 1, 3, 8, 9, 10, 11, 12, 14])
+                    c = creature(rng, levels=lv, size=rng.choice([1, 1, 1, 2, 3, 4, 0, 5]),
+                                 hd=rng.choice([0, 1, 2, 3, 4, 7, 0x80, 0xFF, rng.randrange(256)]))
+                    cs.append(pack(c))
+                aims = [rng.randrange(n) for _i in range(rng.randint(0, 14))]
+                if rng.random() < 0.5:
+                    aims.append(-1)
+                places = [[rng.randrange(50), rng.randrange(25)] for _i in range(n)]
+                add('pick', sp, cs, ai=ai, aims=aims, places=places, fight=1)
+
+
+def race_cases(rng, scale, add):
+    """The race level limit tpov_00ed:3138(creature, class): races 0..7, the limits' levels and Strength around 17."""
+    for _ in range(300 * scale):
+        c = creature(rng, race=rng.choice([1, 2, 3, 4, 5, rng.randrange(8)]))
+        cls = rng.choice([0, 2, 2, rng.randrange(8)])
+        c[0x109 + cls] = rng.choice([4, 5, 6, 7, 8, 9, 0, 0xFF, rng.randrange(256)])
+        c[0x11] = rng.choice([16, 17, 17, 18, rng.randrange(3, 26)])
+        add('race', 0, [pack(c)], cls=cls)
 
 
 LOW_POOL = [0x0C, 0x0E, 0x26, 0x92, 0x35, 0x37, 0x21, 0x2A, 0x27, 0x0B, 0x01, 0x16, 0x24, 0x44, 0x22, 0x2B, 0x2C,

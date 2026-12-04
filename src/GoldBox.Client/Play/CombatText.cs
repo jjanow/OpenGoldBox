@@ -295,6 +295,28 @@ public sealed class CombatText
         [EffectTexts.CharmGaze] = "FALLS UNDER A CHARM",
         [EffectTexts.Coughs] = "COUGHS",
         [EffectTexts.Nausea] = "RETCHES",
+        // Curse's handler texts (our words; a Curse module's text/en.json holds the program's)
+        [EffectTexts.CotabSnakes] = "STRUGGLES WITH SNAKES",
+        [EffectTexts.CotabStupid] = "IS DIMWITTED",
+        [EffectTexts.CotabLostSpell] = "LOSES A SPELL",
+        [EffectTexts.CotabUnaffected] = "IS NOT AFFECTED",
+        [EffectTexts.CotabRunsAway] = "FLEES",
+        [EffectTexts.CotabConfused] = "IS BEWILDERED",
+        [EffectTexts.CotabBerserk] = "FLIES INTO A RAGE",
+        [EffectTexts.CotabEnraged] = "IS FURIOUS",
+        [EffectTexts.CotabZapped] = "IS BURNED BY THE SHIELD",
+        [EffectTexts.CotabDispelled] = "IS SENT AWAY",
+        [EffectTexts.CotabResistsDispelEvil] = "WITHSTANDS THE DISPEL",
+        [EffectTexts.CotabSuffocates] = "CHOKES TO DEATH",
+        [EffectTexts.CotabGoesBerzerk] = "FLIES INTO A RAGE",
+        [EffectTexts.CotabParalyzed] = "CANNOT MOVE",
+        [EffectTexts.CotabEngulfs] = "SWALLOWS ",
+        [EffectTexts.CotabHugs] = "CRUSHES ",
+        [EffectTexts.CotabFlameType] = "SHIELD: ",
+        [EffectTexts.CotabHotCold] = "HOT COLD",
+        [EffectTexts.CotabAbortSpell] = "GIVE UP THE SPELL? ",
+        [EffectTexts.CotabAbortYesNo] = "YES NO",
+        [EffectTexts.CotabMiscasts] = "FUMBLES THE SPELL",
     };
 
     private readonly Dictionary<string, string> _effects = [];
@@ -312,8 +334,20 @@ public sealed class CombatText
         foreach (var id in Table.Keys.Concat(StartTable.Keys))
             if (program.Text("CombatMsg." + id) is { } s)
                 _texts[id] = s;
-        foreach (var key in EffectTexts.All)
+        // Curse's own keys come from a Curse module's texts (PoR's program has none of them)
+        foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll))
             if (program.Text(key) is { } s)
+                _effects[key] = s;
+    }
+
+    /// <summary>A game without PoR's program (Curse): our wordings, with the module's texts by key
+    /// (<paramref name="keyed"/>) for Curse's handler texts (<see cref="EffectTexts.CotabAll"/>).</summary>
+    public CombatText(IReadOnlyDictionary<string, string>? keyed)
+    {
+        if (keyed is null)
+            return;
+        foreach (var key in EffectTexts.CotabAll)
+            if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
     }
 

@@ -261,6 +261,29 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
     }
 
     /// <summary>
+    /// Curse's <c>tpov_0121:115a</c>(creature, x, y, 0) in a fight (DS:4FD3 = 5), as Dimension Door calls it: the
+    /// creature's slot gets icon size +0xDE AND 0x7F and the square; Curse's probe <c>tpov_0121:0d04</c> on its own cells
+    /// (<see cref="ProbeCotab"/>, the centre): no other creature, a terrain not 0 and a move cost not 0xFF → the grid is
+    /// rebuilt (<c>:03e7</c>) and true; else the icon size is set to 0 (the grid not rebuilt) and false. With the last
+    /// argument 0 the body entries are not touched.
+    /// </summary>
+    public bool PlaceCotab(EclCharacter c, int x, int y)
+    {
+        int slot = Slot(c);
+        _size[slot] = (byte)(c[FightRules.Size] & 0x7F);
+        _x[slot] = (byte)x;
+        _y[slot] = (byte)y;
+        var p = ProbeCotab(c, CombatTables.Center);
+        if (p.Slot != 0 || p.Terrain == 0 || Tables.Cost(p.Terrain) == 0xFF)
+        {
+            _size[slot] = 0;
+            return false;
+        }
+        Rebuild();
+        return true;
+    }
+
+    /// <summary>
     /// 0x1638E's write: DS:5F2A + 4 × slot := 0, the grid not rebuilt (its cells keep the slot until the next 0x30ADA).
     /// <b>Original bug, fixed (user, s51; not an option):</b> for a creature with no slot (0x31399 gives 0) the program
     /// writes DS:5F2A + 0, which is the slot count itself, to 0; the engine skips such a creature and leaves the count.
@@ -665,6 +688,17 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         var (x, y) = Position(from);
         BuildTargetList(x, y, range, 255, IconSize(from));
         return ListedCreatures();
+    }
+
+    /// <summary>Curse's berserk handler <c>tpov_0064:27e0</c>: the list <c>tpov_011c:08d8</c> around the creature (its
+    /// cell and icon size, range and cone 0xFF, the arena's line mode as it is) and the creature of its second entry
+    /// (DS:6EB4; the creature itself is first). With fewer than two listed the entry is the last list's (as the
+    /// program reads it).</summary>
+    public EclCharacter? SecondListed(EclCharacter c)
+    {
+        var (x, y) = Position(c);
+        BuildTargetList(x, y, 0xFF, 0xFF, IconSize(c));
+        return _creature[_targets[2].Slot];
     }
 
     /// <summary>0x313F3's terrain 0 for a cell: outside the arena.</summary>

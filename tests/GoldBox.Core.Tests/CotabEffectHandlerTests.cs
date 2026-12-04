@@ -58,8 +58,12 @@ public class CotabEffectHandlerTests
                 var (h, t, _) = Rig();
                 Give(t, id);
                 h.Trigger(cls, t, new FightState());
-                if (id >= 0x80 && id != 0x88) // 0x88: Curse's Entangle handler tpov_0064:27cc, ported (cotab-spells.md §10)
-                    Assert.Contains(h.Diagnostics, d => d.Contains($"handler {id}"));
+                // every id 0x80 and up of Curse's lists runs Curse's own handler (cotab-spells.md §10), but those
+                // whose DS:6FC4 entry the table builder never sets (reported, nothing runs)
+                if (id is 0x53 or 0x56 or 0x58 or 0x5A or 0x7E or 0x80 or 0x83 or 0x84)
+                    Assert.Contains(h.Diagnostics, d => d.Contains("holds no handler"));
+                else
+                    Assert.DoesNotContain(h.Diagnostics, d => d.Contains($"handler {id} (an effect"));
             }
     }
 
@@ -159,5 +163,181 @@ public class CotabEffectHandlerTests
         var f = new FightState { AttackRoll = 10 };
         h.Trigger(16, t, f);
         Assert.Equal(attack, f.AttackRoll);
+    }
+
+    private sealed class Distance(int d) : IFightGeometry
+    {
+        public int DirectionToward(EclCharacter from, EclCharacter to) => 0;
+        int IFightGeometry.Distance(EclCharacter a, EclCharacter b) => d;
+    }
+
+    /// <summary>A random source that answers the values in turn (Dice(1, n) = value + 1), then 0.</summary>
+    private static Func<ushort, ushort> Rolls(params ushort[] v)
+    {
+        var q = new Queue<ushort>(v);
+        return _ => q.Count > 0 ? q.Dequeue() : (ushort)0;
+    }
+
+    private static (EffectHandlers H, EclCharacter Target, EclCharacter Current, List<(EclCharacter, EffectEvent, string?)> Seen)
+        Rig(Func<ushort, ushort> random)
+    {
+        var target = CotabPartyOpcodeTests.Member("T");
+        var current = CotabPartyOpcodeTests.Member("C");
+        var party = new EclParty();
+        party.Members.AddRange([current, target]);
+        party.CurrentIndex = 0;
+        var rules = new EclPartyRules(new EclMemory(profile: EclProfiles.Cotab13) { Party = party }, _ => 0);
+        var h = new EffectHandlers(random) { Cotab = true };
+        h.AttachTo(rules);
+        var seen = new List<(EclCharacter, EffectEvent, string?)>();
+        h.Event += (c, e) => seen.Add((c, e, h.EffectText));
+        foreach (var c in new[] { target, current })
+        {
+            c[CreatureField.HpMax] = 30;
+            c[CreatureField.Hp] = 20;
+            for (int i = 0; i < 5; i++)
+                c[CreatureField.Saves + i] = 20; // saves only on a natural 20
+        }
+        return (h, target, current, seen);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Fire_shield_burns_an_attacker_within_one_square(int distance, bool burns)
+    {
+        // tpov_0064:2975: the attacker (current) within 1 square takes twice the pending damage as magic, then the cells
+        // are put back
+        var (h, t, cur, seen) = Rig(_ => 0);
+        h.Geometry = new Distance(distance);
+        Give(t, 0x8F);
+        var f = new FightState { PendingDamage = 5, DamageFlags = 1 };
+        h.Trigger(5, t, f);
+        Assert.Equal(burns ? 10 : 20, cur[CreatureField.Hp]);
+        Assert.Equal(20, t[CreatureField.Hp]);
+        Assert.Equal((5, 1), (f.PendingDamage, f.DamageFlags));
+        Assert.Equal(burns, seen.Any(x => x.Item2 == EffectEvent.HandlerLine && x.Item3 == EffectTexts.CotabZapped));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void Dispel_evil_sends_away_a_creature_of_bit_0(byte flags, bool gone)
+    {
+        // tpov_0064:2a19 on its carrier's hit (the carrier is the current character): the one hit (+0x0A) with +0x14B
+        // bit 0 fails its save (natural 1 here) and is gone (status 8); 4 and 0x91 leave the carrier
+        var (h, t, cur, seen) = Rig(_ => 0);
+        Give(cur, 4);
+        Give(cur, 0x91);
+        t[CreatureField.CreatureTypeFlags] = flags;
+        var f = new FightState();
+        f.Record(cur).Other = t;
+        h.Trigger(2, cur, f);
+        Assert.Equal(gone ? 8 : 0, t[CreatureField.Status]);
+        Assert.Equal(gone ? 0 : 2, cur.Effects.Count);
+        Assert.Same(t, h.Cells.Other);
+        Assert.Contains(seen, x => x.Item2 == EffectEvent.HandlerLine &&
+            x.Item3 == (gone ? EffectTexts.CotabDispelled : EffectTexts.CotabResistsDispelEvil));
+    }
+
+    [Theory]
+    [InlineData(4, EffectTexts.CotabRunsAway)]   // 1d100 = 5: runs away (Fear 0x8E for 10 minutes)
+    [InlineData(29, EffectTexts.CotabConfused)]  // 30: confused, its actions end
+    [InlineData(69, EffectTexts.CotabBerserk)]   // 70: berserk (0x89, param the hostile byte)
+    [InlineData(89, EffectTexts.CotabEnraged)]   // 90: enraged
+    public void Confusion_by_1d100(ushort roll, string text)
+    {
+        // tpov_0064:09d9 at a turn with no spell cast (class 21); the save after (type 4, − 2) fails on 1d20 = 1
+        var (h, _, cur, seen) = Rig(Rolls(roll, 0));
+        Give(cur, 0x23);
+        var f = new FightState();
+        f.Record(cur).InitiativeValue = 5;
+        h.Trigger(0x15, cur, f);
+        Assert.Contains(seen, x => x.Item3 == text);
+        Assert.Equal(text == EffectTexts.CotabRunsAway, EffectHandlers.FindEffect(cur, 0x23) is null);
+        if (text == EffectTexts.CotabRunsAway)
+        {
+            Assert.Equal(10, EffectHandlers.FindEffect(cur, 0x8E)![1]);
+            Assert.Equal(0xB3, cur[CreatureField.Npc]);
+            Assert.Equal(1, cur[CreatureField.AutoCombat]);
+        }
+        if (text == EffectTexts.CotabBerserk)
+            Assert.Equal(1, EffectHandlers.FindEffect(cur, 0x89)![1]);
+        if (text == EffectTexts.CotabConfused)
+            Assert.Equal(0, f.Record(cur).InitiativeValue);
+    }
+
+    [Fact]
+    public void Confusion_ends_on_a_saved_throw()
+    {
+        var (h, _, cur, _) = Rig(Rolls(89, 19)); // enraged, then a natural 20
+        Give(cur, 0x23);
+        h.Trigger(0x15, cur, new FightState());
+        Assert.Null(EffectHandlers.FindEffect(cur, 0x23));
+    }
+
+    [Theory]
+    [InlineData(3, 0)]
+    [InlineData(4, 9)]
+    public void Minor_globe_stops_spells_below_level_4(byte level, int damage)
+    {
+        // tpov_0064:13ca (classes 6 and 9): DS:6FB1 a spell whose level (+1) is below 4 → nothing of it
+        var (h, t, _, _) = Rig(_ => 0);
+        h.SpellTable = new SpellTable(new Dictionary<int, SpellInfo> { [7] = new(2, level, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+        Give(t, 0x3F);
+        h.Cells.Spell = 7;
+        var f = new FightState { PendingDamage = 9 };
+        h.Trigger(6, t, f);
+        Assert.Equal(damage, f.PendingDamage);
+        h.Cells.Spell = 0; // no spell: nothing
+        f.PendingDamage = 9;
+        h.Trigger(6, t, f);
+        Assert.Equal(9, f.PendingDamage);
+    }
+
+    [Fact]
+    public void Curse_heals_a_hot_shielded_creature()
+    {
+        // Curse's heal tpov_00e3:23d5 has no rot test: its 0x32 is the hot Fire Shield. PoR's 0x2C647 refuses a creature
+        // with 0x32 (its rot); Curse's Cure Light Wounds (id 3) heals through the engine's heal, now Curse's.
+        var (h, t, _, _) = Rig(_ => 0);
+        Give(t, 0x32);
+        Assert.True(h.RestoreHitPoints(t, 5, false));
+        Assert.Equal(25, t[CreatureField.Hp]);
+        Assert.True(h.CotabRestoreHitPoints(t, 10, false));
+        Assert.Equal(30, t[CreatureField.Hp]); // at most max HP
+        Assert.False(h.CotabRestoreHitPoints(t, 1, true)); // the flag: only below full HP
+        var por = new EffectHandlers(_ => 0);
+        Assert.False(por.RestoreHitPoints(t, 1, false)); // PoR's rot test
+    }
+
+    [Fact]
+    public void An_item_power_adds_and_removes_its_effect()
+    {
+        // tpov_0064:26d3 (0x93, PoR's 128–139 routine): the item's +0x3D effect added (param 255, removal call) and,
+        // outside a fight, its handler run; on removal that effect leaves
+        var (h, t, _, _) = Rig(_ => 0);
+        var item = new byte[EclCharacter.ItemRecordSize];
+        item[0x3D] = 0x2A;
+        h.CallHandler(0x93, t, item, false);
+        Assert.Equal([0x2A, 0, 0, 0xFF, 1], EffectHandlers.FindEffect(t, 0x2A)![..5]);
+        h.CallHandler(0x93, t, item, true);
+        Assert.Null(EffectHandlers.FindEffect(t, 0x2A));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1)]   // the program: a divide error (the sum − 1 divided unsigned); fixed: 1
+    [InlineData(1, 0, 1)]
+    [InlineData(11, 0, 3)]  // (11 − 1) div 5 + 1
+    public void Effect_0x8D_removal_sets_byte_0x191(byte level, byte old, byte want)
+    {
+        var (h, t, _, _) = Rig(_ => 0);
+        t.Record[0x10C] = level;
+        t.Record[0x114] = old;
+        h.CallHandler(0x8D, t, [0x8D, 0, 0, 0, 1, 0, 0, 0, 0], true);
+        Assert.Equal(want, t.Record[0x191]);
+        t.Record[0x191] = 0x55;
+        h.CallHandler(0x8D, t, [0x8D, 0, 0, 0, 1, 0, 0, 0, 0], false); // only on removal
+        Assert.Equal(0x55, t.Record[0x191]);
     }
 }

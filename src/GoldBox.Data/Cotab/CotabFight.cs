@@ -16,8 +16,9 @@ namespace GoldBox.Data.Cotab;
 /// table's first byte. Rows 0 of the step pattern and of the turn-undead table are not indexed.
 /// </summary>
 /// <remarks>
-/// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table
-/// (Core reads PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4), the level-stats tables (PoR's
+/// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table as
+/// PoR's (Core reads PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4; Restoration gets its rows
+/// from <see cref="ExperienceRows"/>), the level-stats tables (PoR's
 /// 0x2AA87 indexes THAC0 × 11 and saves × 0x2D; Curse's <c>tpov_00fe:000f</c> is CHANGED-logic, × 13 and × 0x3C, its
 /// slot tables not decoded) and the effect handlers' name lists (not located, §5). The spell table keeps all 100 ids;
 /// its casting-class byte is numbered anew in Curse (§2) `[?]`.
@@ -63,6 +64,29 @@ public static class CotabFight
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             TurnUndead = turnUndead,
             Program = FightProgram.Cotab,
+            CotabExperienceRows = ExperienceRows(rules.Experience, profile),
         };
+    }
+
+    /// <summary>
+    /// Restoration's experience rows (DS:4293, 8 × 0x63 bytes, <see cref="FightSpells.CotabExperienceRows"/>) rebuilt
+    /// from <c>rules/experience.json</c> (levels 2–12 under <c>cotab-1.3</c>); null without that file. The bytes the file
+    /// does not carry read 0 `[?]`: levels 0 and 1 (Restoration reads level + 1, so never these) and the flag bytes
+    /// after level 12, which the program reads as the next level's longint for a class at level 12 or 13 (0 here: no
+    /// such class is chosen; docs/re/cotab-program-tables.md §4).
+    /// </summary>
+    public static byte[]? ExperienceRows(ExperienceDocument? xp, PorRulesProfile profile)
+    {
+        if (xp is null || xp.Profile != profile.Name || profile.ExperienceStride != FightSpells.CotabExperienceStride)
+            return null;
+        var rows = new byte[8 * FightSpells.CotabExperienceStride];
+        foreach (var c in xp.Classes)
+            for (int i = 0; i < c.Levels.Length; i++)
+            {
+                int at = FightSpells.CotabExperienceStride * c.Class + 4 * (ExperienceDocument.FirstLevel + i);
+                if (c.Class is >= 0 and < 8 && at + 4 <= FightSpells.CotabExperienceStride * (c.Class + 1))
+                    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(rows.AsSpan(at), c.Levels[i]);
+            }
+        return rows;
     }
 }

@@ -29,6 +29,28 @@ HAND = {
     'Msg.NpcHis': (0x7157, 'NPC share line, sex 0 (CS:14DA)'),
     'Msg.NpcHer': (0x7163, 'NPC share line, other sex (CS:14E6)'),
     'Msg.NpcShareEnd': (0x715B, 'NPC share line, its end (CS:14DE)'),
+    # Curse's own keys: the effect handlers' texts (unit tpov_0064, docs/re/cotab-spells.md §10)
+    'EffectMsg.CotabSnakes': (0xFFAB, 'Sticks to Snakes 0x03, tpov_0064:00dc, CS:00C4'),
+    'EffectMsg.CotabStupid': (0x11465, 'Feeblemind 0x44, tpov_0064:1595, CS:157E'),
+    'EffectMsg.CotabLostSpell': (0x1146F, 'Feeblemind 0x44, CS:1588'),
+    'EffectMsg.CotabUnaffected': (0x115AB, 'item power 0x49, tpov_0064:16d2, CS:16C4'),
+    'EffectMsg.CotabRunsAway': (0x10892, 'Confusion 0x23, tpov_0064:09d9, CS:09AB'),
+    'EffectMsg.CotabConfused': (0x1089C, 'Confusion 0x23, CS:09B5'),
+    'EffectMsg.CotabBerserk': (0x108A8, 'Confusion 0x23, CS:09C1'),
+    'EffectMsg.CotabEnraged': (0x108B5, 'Confusion 0x23, CS:09CE'),
+    'EffectMsg.CotabZapped': (0x12850, 'Fire Shield 0x8F, tpov_0064:2975, CS:2969'),
+    'EffectMsg.CotabDispelled': (0x128DF, 'Dispel Evil 0x91, tpov_0064:2a19, CS:29F8'),
+    'EffectMsg.CotabResistsDispelEvil': (0x128EC, 'Dispel Evil 0x91, CS:2A05'),
+    'EffectMsg.CotabSuffocates': (0x10255, 'suffocation 0x0D, tpov_0064:0379, CS:036E'),
+    'EffectMsg.CotabGoesBerzerk': (0x1168D, 'berserk 0x4D, tpov_0064:17b3, CS:17A6'),
+    'EffectMsg.CotabParalyzed': (0x123FD, 'paralysing 0x7A, tpov_0064:2523, CS:2516'),
+    'EffectMsg.CotabEngulfs': (0x17391, 'engulf 0x39, tpov_008d:4032, CS:4029 (the name follows)'),
+    'EffectMsg.CotabHugs': (0x17B6E, 'hug 0x60, tpov_008d:480c, CS:4806 (the name follows)'),
+    'EffectMsg.CotabFlameType': (0x32BBE, 'Fire Shield menu, tpov_00c2:4c42, CS:4C09'),
+    'EffectMsg.CotabHotCold': (0x32BCB, 'Fire Shield menu words, CS:4C16'),
+    'EffectMsg.CotabAbortSpell': (0x32BE2, 'Fire Shield second menu, CS:4C2D'),
+    'EffectMsg.CotabAbortYesNo': (0x32BF0, 'Fire Shield second menu words, CS:4C3B'),
+    'EffectMsg.CotabMiscasts': (0x2F26B, 'the miscast, tpov_00c2:12e1, CS:12B6'),
 }
 # PoR's own end sequence, intro credits, passwords and file name: Curse has none of them.
 POR_ONLY = re.compile(r'^(End\.|Intro\.|Hall\.(Password|Understood)$|Fight\.Password$)')

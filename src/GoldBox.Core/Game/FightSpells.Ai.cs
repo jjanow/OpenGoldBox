@@ -171,6 +171,13 @@ public sealed partial class FightSpells
             Effects.Cells.MultiTarget = 1;
             return true;
         }
+        if (Cotab && mode == CotabBudgetMode)
+        {
+            // Curse tpov_008d:2231 mode 5 (Faerie Fire, Charm Monsters): the budget pick; the aim is the last one added
+            Targets.AddRange(CotabBudgetPick(spell, true, () => AimAuto(fight, caster, spell, out var a) ? a : null));
+            AimedSquare = SquareOf(fight, Targets.Count > 0 ? Targets[^1] : caster);
+            return true;
+        }
         for (int picks = (area & 3) + 1; picks > 0; picks--)
             if (AimAuto(fight, caster, spell, out var t) && !Targets.Contains(t))
                 Targets.Add(t);

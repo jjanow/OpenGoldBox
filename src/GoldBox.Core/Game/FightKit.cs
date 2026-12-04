@@ -73,12 +73,21 @@ public sealed class FightKit
     /// The level seams of an effect engine: the race level limit (START 0x3AF7, <see cref="LevelStats.RaceLimitStops"/>)
     /// and, with <paramref name="tables"/>, the level stats 0x2AA87 (<see cref="LevelStats.Apply"/>).
     /// </summary>
-    public static void WireLevels(EffectHandlers effects, LevelStatsTables? tables)
+    public static void WireLevels(EffectHandlers effects, LevelStatsTables? tables, Action<EclCharacter>? cotabClassRecalc = null)
     {
-        effects.RaceLevelLimit = LevelStats.RaceLimitStops;
-        if (tables is not null)
+        // Curse (docs/re/cotab-spells.md §14, Restoration): its race limit tpov_00ed:3138 and, when the host carries
+        // it, its class recalculation tpov_00fe:03c6 (GoldBox.Characters, which this project cannot reference)
+        effects.RaceLevelLimit = effects.Cotab ? CotabLevels.RaceLimitStops : LevelStats.RaceLimitStops;
+        if (effects.Cotab && cotabClassRecalc is not null)
+            effects.LevelStats = cotabClassRecalc;
+        else if (tables is not null)
             effects.LevelStats = c => LevelStats.Apply(c, tables);
     }
+
+    /// <summary>Curse's class recalculation <c>tpov_00fe:03c6</c> (GoldBox.Characters <c>CotabPorImport.RecalcClassStats</c>,
+    /// reached through the VM's <see cref="EclVm.CotabClassRecalc"/>) for the fights' level changes (Restoration);
+    /// null = not carried.</summary>
+    public Action<EclCharacter>? CotabClassRecalc { get; set; }
 
     /// <summary>
     /// One fight over the creature list in <paramref name="memory"/>'s party (DS:5D96, party first, then the monsters),
@@ -97,7 +106,7 @@ public sealed class FightKit
         var map = new CombatMap(Tables);
         var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, CotabClassLevels = CotabClassLevels };
         effects.ExperienceTable = Experience;
-        WireLevels(effects, LevelTables);
+        WireLevels(effects, LevelTables, CotabClassRecalc);
         // The fight start's key reads (START 0x8AB2 from 0xE402 and 0xDFC6): a waiting key is taken and dropped.
         _ = AiKey?.Invoke();
         bool altX = AltXEnabled?.Invoke() == true;

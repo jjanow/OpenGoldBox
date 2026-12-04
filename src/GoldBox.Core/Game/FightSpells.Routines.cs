@@ -312,10 +312,10 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// 0x2939D: DS:6820 = 1, level = casting level. Once per target in the list — but always on the <b>first</b>
-    /// target (the routine reads DS:6C95 each time, a quirk): each of its effect records with param below 255 (the next
-    /// one taken first): DS:4845 = param AND 0x0F (the effect's level), chance = 50 + 5 × (level − that) when the caster
-    /// is higher, 50 − 2 × (that − level) when lower, else 50 (a byte); 1d100 ≤ chance → the record goes (0x2AF10).
-    /// Any gone → message.
+    /// target (the routine reads DS:6C95 each time, a quirk): its effect list walked (<see cref="DispelWalk"/>); a record
+    /// with param below 255: DS:4845 = param AND 0x0F (the effect's level), chance = 50 + 5 × (level − that) when the
+    /// caster is higher, 50 − 2 × (that − level) when lower, else 50 (a byte); 1d100 ≤ chance → the record goes
+    /// (0x2AF10, its removal handler first). Any gone → message.
     /// </summary>
     private void DispelMagic(int spell)
     {
@@ -329,27 +329,83 @@ public sealed partial class FightSpells
                 Diag("[?] Dispel Magic with a dropped first target reads a nil pointer");
                 return;
             }
-            bool any = false;
-            foreach (var node in t.Effects.ToList())
+            bool any = DispelWalk(t, rec =>
             {
-                if (!t.Effects.Contains(node))
-                    continue; // [?] the program follows the next pointer it saved even when a handler freed that node
-                if (node[3] >= 0xFF)
-                    continue;
-                Ds4845 = (byte)(node[3] & 0x0F);
+                if (rec[3] >= 0xFF)
+                    return false;
+                Ds4845 = (byte)(rec[3] & 0x0F);
                 byte chance = lvl > Ds4845 ? (byte)((lvl - Ds4845) * 5 + 0x32)
                     : lvl < Ds4845 ? (byte)(0x32 - (Ds4845 - lvl) * 2) : (byte)0x32;
                 Globals.Ds4844 = chance; // 0x29446 / 0x2946B / 0x29470
-                if (Dice(1, 100) <= chance)
-                {
-                    Effects.RemoveEffect(t, node[0], node);
-                    any = true;
-                }
-            }
+                return Dice(1, 100) <= chance;
+            });
             if (any)
                 Event?.Invoke(t, spell, EffectEvent.SpellMagicDispelled);
         }
     }
+
+    /// <summary>
+    /// Dispel Magic's walk of a creature's effect list (PoR 0x2939D, Curse <c>tpov_00c2:31e4</c>): by the next pointers,
+    /// each record's next read before <paramref name="test"/> (true: the record goes, 0x2AF10 with its removal handler
+    /// first), so records a removal handler appends are reached too. Returns whether any record went.
+    /// <para>Original bug, fixed (docs/re/original-bugs.md "Dispel Magic and a freed record"): when a removal handler
+    /// takes out the record the walk goes to next (PoR's handler 22 removes 0x0F; a creature that drops loses the
+    /// DS:0C14 effects), the program goes on to the freed record: it tests it, may run its handler again and take it
+    /// out of a list it is not in (a write through nil, a second FreeMem), then follows its next pointer, which FreeMem
+    /// has overwritten. Here the walk skips freed records and goes on with the first record still in the list along
+    /// their old next pointers. <see cref="DispelFreedAsProgram"/> keeps the program's way on a heap that leaves freed
+    /// records as they were (the oracle's).</para>
+    /// </summary>
+    private bool DispelWalk(EclCharacter t, Func<byte[], bool> test)
+    {
+        bool any = false;
+        var list = t.Effects;
+        // the next pointer each record had when it left the list (a freed record keeps it)
+        var freed = new Dictionary<byte[], byte[]?>(ReferenceEqualityComparer.Instance);
+        var leaving = Effects.Leaving;
+        Effects.Leaving = (c, rec, next) =>
+        {
+            leaving?.Invoke(c, rec, next);
+            if (ReferenceEquals(c, t))
+                freed[rec] = next;
+        };
+        try
+        {
+            byte[]? Next(byte[] rec)
+            {
+                int at = list.IndexOf(rec);
+                if (at >= 0)
+                    return at + 1 < list.Count ? list[at + 1] : null;
+                return freed.TryGetValue(rec, out var n) ? n : null;
+            }
+            var node = list.Count > 0 ? list[0] : null;
+            while (node is not null)
+            {
+                var cur = node;
+                bool live = list.Contains(cur);
+                node = Next(cur);
+                if (!test(cur))
+                    continue;
+                any = true;
+                if (live)
+                    Effects.RemoveEffect(t, cur[0], cur);
+                else if (cur[4] != 0)
+                    Effects.CallHandler(cur[0], t, cur, true); // the program's way: the freed record's handler again
+                if (!DispelFreedAsProgram)
+                    while (node is not null && !list.Contains(node))
+                        node = Next(node);
+            }
+        }
+        finally
+        {
+            Effects.Leaving = leaving;
+        }
+        return any;
+    }
+
+    /// <summary>[Test seam] Dispel Magic goes on to a record a removal handler freed, as the program does on a heap
+    /// that leaves freed records unchanged (the oracle's); off: the fix (<see cref="DispelWalk"/>).</summary>
+    internal bool DispelFreedAsProgram { get; set; }
 
     /// <summary>
     /// 0x29558: the first target losing Bestow Curse 0x24 (message) → message and done. Else its first item with the

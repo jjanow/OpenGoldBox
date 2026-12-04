@@ -79,12 +79,22 @@ public sealed partial class PorGame
             Cotab = kit?.Program == FightProgram.Cotab,
             CotabClassLevels = kit?.CotabClassLevels,
         };
-        FightKit.WireLevels(OutsideEffects, kit?.LevelTables);
+        // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
+        Action<EclCharacter>? cotabClassRecalc = null;
+        if (kit is { Program: FightProgram.Cotab })
+            kit.CotabClassRecalc = cotabClassRecalc = c =>
+            {
+                if (Vm.CotabClassRecalc is { } r)
+                    r(c);
+                else
+                    Vm.Diagnostics.Add("[?] Curse's class recalculation tpov_00fe:03c6 needs its program (--cotab DIR)");
+            };
+        FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc);
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.
         var front = new ForwardingHost();
         Vm = new EclVm(memory, front) { Scripts = content };
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
-        FightKit.WireLevels(Vm.Effects, kit?.LevelTables);
+        FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc);
         // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
         // Curse's program PoR's START 0x1758 stands in [?].
         if (kit is { Program: FightProgram.Cotab })

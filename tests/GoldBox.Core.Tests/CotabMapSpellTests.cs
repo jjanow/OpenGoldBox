@@ -1,0 +1,149 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// Curse's budget pick (<c>tpov_008d:2231</c> mode 5, <c>FightSpells.CotabPick.cs</c>; docs/re/cotab-spells.md §15)
+/// against the program: the oracle's kind <c>pick</c> runs the fight's target pick for Faerie Fire and Charm Monsters
+/// with the aims <c>tpov_008d:201c</c> answered from the case. Dimension Door and Cloud Kill (the map cases of the kind
+/// lowroutine) are replayed by <see cref="Low_routines_match_DS_72BA"/>.
+/// </summary>
+public partial class CotabSpellProgramTests
+{
+    [OracleFact]
+    public void Budget_pick_matches_tpov_008d_2231_mode_5()
+    {
+        var fails = new List<string>();
+        int n = 0;
+        foreach (var k in Of("pick"))
+        {
+            var r = Build(k);
+            int sp = r.Spell;
+            bool ai = k.GetProperty("ai").GetInt32() != 0;
+            var aims = new Queue<int>(k.GetProperty("aims").EnumerateArray().Select(x => x.GetInt32()));
+            Assert.Equal(FightSpells.CotabBudgetMode, r.Spells.Table[sp].Area & 0x0F);
+            var list = r.Spells.CotabBudgetPick(sp, ai, () => aims.Count > 0 && aims.Dequeue() is var a and >= 0 ? r.All[a] : null);
+            var res = r.Result;
+            string what = $"case {n} spell {sp} ai {(ai ? 1 : 0)}";
+            string got = string.Join(" ", list.Select(t => r.All.IndexOf(t)));
+            string want = string.Join(" ", res.GetProperty("tlist").EnumerateArray().Select(x => x.GetInt32()));
+            if (got != want)
+                fails.Add($"{what}: targets {got} vs {want}");
+            if (aims.Count != res.GetProperty("aimsLeft").GetInt32())
+                fails.Add($"{what}: {aims.Count} aims left vs {res.GetProperty("aimsLeft").GetInt32()}");
+            if (res.GetProperty("picked").GetInt32() != 1 || res.GetProperty("multi").GetInt32() != 0)
+                fails.Add($"{what}: picked / DS:6FB7 {res.GetProperty("picked")} / {res.GetProperty("multi")}");
+            if (r.Rng.Seed != res.GetProperty("seedAfter").GetUInt32())
+                fails.Add($"{what}: RandSeed");
+            n++;
+        }
+        Done(fails, n, 100);
+    }
+
+    /// <summary>Faerie Fire's pick: size-1 creatures are taken until the total passes the budget (the casting level);
+    /// the one that passes it stays listed last (the program's routine <c>:1b24</c> counts it as saved), the aims after
+    /// it are not made.</summary>
+    [OracleFact]
+    public void Faerie_fire_takes_targets_until_the_budget_is_passed()
+    {
+        var k = Of("pick").First(c => c.GetProperty("spell").GetInt32() == 79);
+        var r = Build(k);
+        for (int i = 0; i < 8; i++)
+            r.All[0].Record[0x109 + i] = (byte)(i is 0 or 4 or 5 ? 12 : 0); // whichever casting class: a budget above 0
+        int budget = r.Spells.CasterLevel(79);
+        Assert.True(budget > 0);
+        var others = Enumerable.Range(0, budget + 3).Select(_ =>
+        {
+            var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab);
+            c.Record[0xDE] = 1;
+            return c;
+        }).ToList();
+        var aims = new Queue<EclCharacter>(others);
+        var list = r.Spells.CotabBudgetPick(79, false, () => aims.Count > 0 ? aims.Dequeue() : null);
+        Assert.Equal(others.Take(budget + 1), list);
+        Assert.Equal(2, aims.Count);
+    }
+}
+
+public partial class CotabSpellProgramTests
+{
+    /// <summary>Curse's race level limit <c>tpov_00ed:3138</c>(creature, class) run by the program (kind race) against
+    /// <see cref="CotabLevels.RaceLimitStops"/> (Restoration's test in a Curse fight and camp).</summary>
+    [OracleFact]
+    public void Race_level_limit_matches_tpov_00ed_3138()
+    {
+        var fails = new List<string>();
+        int n = 0;
+        foreach (var k in Of("race"))
+        {
+            var c = Build(k).All[0];
+            int cls = k.GetProperty("cls").GetInt32();
+            bool want = k.GetProperty("result").GetProperty("stops").GetInt32() != 0;
+            if (CotabLevels.RaceLimitStops(c, cls) != want)
+                fails.Add($"case {n}: race {c.Record[0x74]} class {cls} level {(sbyte)c.Record[0x109 + cls]} Str {c.Record[0x11]}: {!want} vs {want}");
+            n++;
+        }
+        Done(fails, n, 300);
+    }
+}
+
+public partial class CotabSpellProgramTests
+{
+    /// <summary>Curse's Strength on a creature with no class it tests: the program adds an unset byte; fixed, nothing
+    /// happens and nothing is drawn (docs/re/original-bugs.md "Curse: Strength on a creature with no class").</summary>
+    [OracleFact]
+    public void Strength_on_a_creature_with_no_class_does_nothing_with_the_fix()
+    {
+        var r = Build(Of("lowroutine").First(c => c.GetProperty("spell").GetInt32() == 35));
+        var t = r.All[1];
+        for (int i = 0; i < 8; i++)
+            t.Record[0x109 + i] = t.Record[0x111 + i] = 0;
+        t.Effects.Clear();
+        byte str = t.Record[0x11];
+        long draws = r.Rng.Draws;
+        r.Spells.Targets.Add(t);
+        r.Spells.Routine(35, r.Current);
+        Assert.Equal(str, t.Record[0x11]);
+        Assert.Empty(t.Effects);
+        Assert.Equal(draws, r.Rng.Draws);
+    }
+
+    /// <summary>Curse's Restoration with no class it can restore (no level): the program raises a level byte at an
+    /// unset index and the experience to 10,000,000; fixed, the hit points come back and nothing else changes.</summary>
+    [OracleFact]
+    public void Restoration_with_no_class_keeps_levels_and_experience_with_the_fix()
+    {
+        var r = Build(Of("lowroutine").First(c => c.GetProperty("spell").GetInt32() == 56));
+        var t = r.All[1];
+        for (int i = 0; i < 8; i++)
+            t.Record[0x109 + i] = 0;
+        t[CreatureField.DrainLevels] = 1;
+        t[CreatureField.DrainHp] = 4;
+        t.SetDWord(CreatureField.Experience, 100);
+        byte hp = t[FightRules.Hp];
+        var before = (byte[])t.Record.Clone();
+        r.Spells.Targets.Clear();
+        r.Spells.Targets.Add(t);
+        r.Effects.RaceLevelLimit = (_, _) => false;
+        r.Effects.LevelStats = _ => { };
+        r.Spells.Routine(56, r.Current);
+        Assert.Equal(100u, t.DWord(CreatureField.Experience));
+        Assert.Equal(before.AsSpan(0x109, 16).ToArray(), t.Record.AsSpan(0x109, 16).ToArray());
+        Assert.Equal((byte)(hp + 4), t[FightRules.Hp]);
+        Assert.Equal(0, t[CreatureField.DrainLevels]);
+    }
+
+    /// <summary>Curse's Poison when the caster has no last target: the program runs the immunities (class 9) on a nil
+    /// record; fixed, they are skipped and the poisonous touch (handler 0x40) still runs.</summary>
+    [OracleFact]
+    public void Poison_with_no_last_target_skips_the_immunities_with_the_fix()
+    {
+        var r = Build(Of("highroutine").First(c => c.GetProperty("spell").GetInt32() == 68));
+        r.Fight.Record(r.Current).Other = null;
+        foreach (var t in r.Case.GetProperty("targets").EnumerateArray())
+            r.Spells.Targets.Add(r.All[t.GetInt32()]);
+        r.Spells.Routine(68, r.Current);
+        Assert.Equal(0x40, r.Effects.Cells.PendingEffect);
+    }
+}

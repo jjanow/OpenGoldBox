@@ -140,6 +140,16 @@ public enum EffectEvent
     // Spell routines' own messages (docs/re/spells-effects.md "Spell routine messages").
     SpellStrengthened, SpellReduced, SpellEffectRemoved, SpellCloudFormed, SpellBlindnessCured,
     SpellMagicDispelled, SpellCurseLifted, SpellItemUncursed, SpellLevelRestored,
+    /// <summary>Curse's Dimension Door <c>tpov_00c2:4931</c>: the caster, row 10 (<c>tpov_00ed:1788</c>).</summary>
+    SpellTeleported,
+    /// <summary>Curse's Cloud Kill <c>tpov_00c2:4f95</c>: the caster, row 10, then the pause.</summary>
+    SpellDeadlyCloudFormed,
+    /// <summary>
+    /// Curse's handlers (table DS:6FC4): <c>tpov_00ed:1788</c>(creature, text, row, pause), PoR's START 0x16EC: the
+    /// text's key in <see cref="EffectHandlers.EffectText"/>, the row and pause flag in
+    /// <see cref="EffectHandlers.EffectRow"/> / <see cref="EffectHandlers.EffectPause"/> while the event runs.
+    /// </summary>
+    HandlerLine,
 }
 
 /// <summary>The data-segment cells the effect handlers read and write besides those in <see cref="FightState"/>.</summary>
@@ -402,6 +412,10 @@ public sealed partial class EffectHandlers : IFightEffects
         return e;
     }
 
+    /// <summary>Called as a record leaves a creature's list (<see cref="RemoveEffect"/>): the creature, the record and
+    /// the record that followed it then, which the program's freed record still points to (Dispel Magic's walk).</summary>
+    internal Action<EclCharacter, byte[], byte[]?>? Leaving { get; set; }
+
     /// <summary>
     /// 0x2AF10: the record given, or the first with this id; nothing when none. When its byte 4 is set the handler of
     /// <paramref name="id"/> runs with "removed" first; then it leaves the list.
@@ -415,7 +429,10 @@ public sealed partial class EffectHandlers : IFightEffects
             CallHandler(id, c, node, true);
         int i = c.Effects.FindIndex(e => ReferenceEquals(e, node));
         if (i >= 0)
+        {
+            Leaving?.Invoke(c, node, i + 1 < c.Effects.Count ? c.Effects[i + 1] : null);
             c.Effects.RemoveAt(i);
+        }
         // Curse's removal tpov_00e3:010a then recalculates the ability the effect changed (tpov_00e3:18d9):
         // Friends 0x0E → Charisma; Enlarge 0x0C, Strength 0x26 and 0x92 → Strength (docs/re/cotab-spells.md).
         if (Cotab)
@@ -427,11 +444,15 @@ public sealed partial class EffectHandlers : IFightEffects
         }
     }
 
-    /// <summary>0x2BEF4: the first instance of each effect in DS:0C14 leaves a creature that drops.</summary>
+    /// <summary>0x2BEF4: the first instance of each effect in DS:0C14 leaves a creature that drops. Curse
+    /// (<c>tpov_00e3:15ab</c>): its own 19 ids (<see cref="Fight.CotabDroppedEffects"/>), then a creature with 0x4D
+    /// whose NPC byte is 0xB3 goes to the party side.</summary>
     public void RemoveEffectsHp0(EclCharacter c)
     {
-        foreach (var id in FightRules.DroppedEffects)
+        foreach (var id in Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
+        if (Cotab && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
+            c[Hostile] = 0;
     }
 
     /// <summary>0x2BEBC: every invisibility (0x19) record leaves the creature, one after the other.</summary>
@@ -493,6 +514,12 @@ public sealed partial class EffectHandlers : IFightEffects
     /// event runs; null otherwise.
     /// </summary>
     public string? EffectText { get; private set; }
+
+    /// <summary>The text row of a <see cref="EffectEvent.HandlerLine"/> (10 or 12).</summary>
+    public int EffectRow { get; private set; } = 10;
+
+    /// <summary>The pause flag of a <see cref="EffectEvent.HandlerLine"/>.</summary>
+    public bool EffectPause { get; private set; }
 
     /// <summary>0xEC7A: adds the effect with "removal runs the handler" unless the effect lock DS:681F is set.</summary>
     private bool AddEffectIfNoLock(EclCharacter c, byte id, byte param, ushort minutes)
@@ -611,6 +638,12 @@ public sealed partial class EffectHandlers : IFightEffects
     public void InflictStatus(EclCharacter c, byte status, EffectEvent message)
     {
         Emit(c, message);
+        StatusAfterMessage(c, status);
+    }
+
+    /// <summary><see cref="InflictStatus"/> after its message.</summary>
+    private void StatusAfterMessage(EclCharacter c, byte status)
+    {
         if (c[Status] is 6 or 7 or 8)
             return;
         c[Status] = status;
@@ -635,6 +668,8 @@ public sealed partial class EffectHandlers : IFightEffects
     /// </summary>
     public bool RestoreHitPoints(EclCharacter c, byte hp, bool bypass)
     {
+        if (Cotab)
+            return CotabRestoreHitPoints(c, hp, bypass);
         if (!HealableStatus.Contains(c[Status]))
             return false;
         if (!(c[Hp] < c[HpMax] && bypass))
@@ -645,6 +680,33 @@ public sealed partial class EffectHandlers : IFightEffects
                 return false;
         }
         c[Hp] = (byte)(c[Hp] + hp);
+        if (c[Hp] > c[HpMax])
+            c[Hp] = c[HpMax];
+        if (c[InPlay] == 0)
+        {
+            if (c[Status] == 5)
+                c[Status] = 4;
+            if (c[Status] == 4 && !InCombat)
+                CallHandler(0x4E, c, null, true);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Curse's heal <c>tpov_00e3:23d5(flag, amount, c)</c>, the one routine of its spells (Cure Light Wounds 3, 58, 62,
+    /// 71, 99), its temple and its camp: only for status 0, 1, 4 or 5 (the set constant 0x33); with the flag only below
+    /// full HP; HP + amount (a byte), at most max HP. Unlike PoR's 0x2C647 there is no rot test: Curse's 0x32 is the hot
+    /// Fire Shield (cotab-spells.md §10), which does not stop a heal. Then, out of play: dying (5) becomes unconscious
+    /// (4), and an unconscious creature outside a fight (DS:4FD3 ≠ 5) runs handler 0x4E (removed set, no record). True
+    /// when healed. <see cref="RestoreHitPoints"/> runs this one when <see cref="Cotab"/>.
+    /// </summary>
+    public bool CotabRestoreHitPoints(EclCharacter c, byte amount, bool flag)
+    {
+        if (!HealableStatus.Contains(c[Status]))
+            return false;
+        if (flag && c[Hp] >= c[HpMax])
+            return false;
+        c[Hp] = (byte)(c[Hp] + amount);
         if (c[Hp] > c[HpMax])
             c[Hp] = c[HpMax];
         if (c[InPlay] == 0)

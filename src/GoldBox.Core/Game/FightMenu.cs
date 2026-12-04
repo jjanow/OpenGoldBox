@@ -1252,6 +1252,17 @@ public sealed partial class FightMenu
                 targets.Add(t);
             return (true, targets, aimed);
         }
+        if (mode == FightSpells.CotabBudgetMode && Fight.Spells is FightSpells { Cotab: true } f5)
+        {
+            // Curse tpov_008d:2231 mode 5 (Faerie Fire, Charm Monsters): aims against the budget; a creature already
+            // taken gets the message and is aimed again
+            var list = f5.CotabBudgetPick(spell, false, () => AimOnce(false, out _), t =>
+            {
+                Notice(FightNotice.AlreadyTargeted, t);
+                return Reject();
+            });
+            return (true, list, null);
+        }
         int picks = (Fight.Spells is FightSpells f2 ? f2.Table[spell].Area & 3 : 0) + 1;
         while (picks > 0)
         {

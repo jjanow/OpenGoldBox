@@ -96,7 +96,9 @@ is **99 bytes**: longints for levels 0–12 (levels 0, 1 are other data, as PoR'
 (non-zero only for cleric, paladin, ranger, magic-user; not read). The reader takes level + 1, so at level 12 it reads
 the first flag bytes as a longint `[?]` (as PoR's reads past its rows). Druid and monk rows are −1 throughout; −1
 marks a level the class does not reach. Where PoR's class reaches a level, Curse's value is PoR's. Written:
-`rules/experience.json`, levels 2–12.
+`rules/experience.json`, levels 2–12. The fight kit of a module rebuilds Restoration's rows from it
+(`CotabFight.ExperienceRows`, `FightKit.CotabExperienceRows`); the flag bytes are not carried `[?]` (they read 0, and
+only Restoration on a class at level 12 or 13 reads them, as the next level's longint).
 
 **Level stats.** PoR's routine 0x2AA87 is Curse's `tpov_00fe:000f` (OVR 0x3AC6F), CHANGED-logic, with helpers
 `:07fb` and `:0aea`. The locator finds it by its opening (once in GAME.OVR) and reads each table's immediate at its
@@ -193,7 +195,8 @@ entries), carried in `combatMap.json`'s terrain (0..65 under `cotab-1.3`), and a
 6 (DS:02B8 + 36 = DS:02DC) is the ring-direction table's first byte, which `combatMap.json` owns. Row 0 of the step pattern and of the turn-undead table are not indexed. The spell table holds Curse's 100 ids
 (`SpellTable.Size`). Left out, each `[?]`, because Core's readers have PoR's shapes and Curse's routines differ:
 
-- the experience table (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4);
+- the experience table as PoR's `Experience` (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63
+  bytes, §4); Curse's Restoration gets its rows rebuilt from `rules/experience.json` (`CotabExperienceRows`, §4);
 - the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
 - the effect handlers' name lists (not located, §5);
 - the wilderness map (Curse has none: its arena builder reads a class per area kind, DS:0354, carried as

@@ -25,6 +25,34 @@ public static class EffectTexts
         AuraParalysis = "EffectMsg.AuraParalysis", CharmGaze = "EffectMsg.CharmGaze",
         Coughs = "EffectMsg.Coughs", Nausea = "EffectMsg.Nausea";
 
+    /// <summary>
+    /// Curse's handler texts (table DS:6FC4, docs/re/cotab-spells.md §10): keys of Curse's catalog only
+    /// (<c>GoldBox.Data.Cotab.CotabTextCatalog</c>), each a Pascal string in the handler unit <c>tpov_0064</c>.
+    /// </summary>
+    public const string CotabSnakes = "EffectMsg.CotabSnakes", CotabStupid = "EffectMsg.CotabStupid",
+        CotabLostSpell = "EffectMsg.CotabLostSpell", CotabUnaffected = "EffectMsg.CotabUnaffected",
+        CotabRunsAway = "EffectMsg.CotabRunsAway", CotabConfused = "EffectMsg.CotabConfused",
+        CotabBerserk = "EffectMsg.CotabBerserk", CotabEnraged = "EffectMsg.CotabEnraged",
+        CotabZapped = "EffectMsg.CotabZapped", CotabDispelled = "EffectMsg.CotabDispelled",
+        CotabResistsDispelEvil = "EffectMsg.CotabResistsDispelEvil", CotabSuffocates = "EffectMsg.CotabSuffocates",
+        CotabGoesBerzerk = "EffectMsg.CotabGoesBerzerk", CotabParalyzed = "EffectMsg.CotabParalyzed",
+        CotabEngulfs = "EffectMsg.CotabEngulfs", CotabHugs = "EffectMsg.CotabHugs";
+
+    /// <summary>Curse's Fire Shield menus (<c>tpov_00c2:4c42</c>: the prompt and its words, then the give-up question)
+    /// and the miscast word (<c>tpov_00c2:12e1</c>), keys of Curse's catalog as <see cref="CotabSnakes"/>.</summary>
+    public const string CotabFlameType = "EffectMsg.CotabFlameType", CotabHotCold = "EffectMsg.CotabHotCold",
+        CotabAbortSpell = "EffectMsg.CotabAbortSpell", CotabAbortYesNo = "EffectMsg.CotabAbortYesNo",
+        CotabMiscasts = "EffectMsg.CotabMiscasts";
+
+    /// <summary>Curse's own keys (<see cref="CotabSnakes"/> …, <see cref="CotabFlameType"/> …).</summary>
+    public static readonly IReadOnlyList<string> CotabAll =
+    [
+        CotabSnakes, CotabStupid, CotabLostSpell, CotabUnaffected, CotabRunsAway, CotabConfused, CotabBerserk,
+        CotabEnraged, CotabZapped, CotabDispelled, CotabResistsDispelEvil, CotabSuffocates, CotabGoesBerzerk,
+        CotabParalyzed, CotabEngulfs, CotabHugs, CotabFlameType, CotabHotCold, CotabAbortSpell, CotabAbortYesNo,
+        CotabMiscasts,
+    ];
+
     /// <summary>Every key (the catalog must hold each one).</summary>
     public static readonly IReadOnlyList<string> All =
     [
