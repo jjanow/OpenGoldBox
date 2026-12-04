@@ -1602,6 +1602,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             {
                 int i when i >= 0 && i < keys.Count => keys[i],
                 AimPick pick => pick,
+                AimKey k => k, // Curse: a cursor key at the Aim menu (CombatScreen, FightMenu.CotabAimKey)
                 _ => AimKey.Exit,
             };
             switch (key)

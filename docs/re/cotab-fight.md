@@ -131,12 +131,40 @@ keeps footprints inside); the cases keep them inside. The bandage branch and the
 A whole turn (`:004b`) is not run under emulation: its callees out of the unit (below) are PoR's ports, so a whole-turn
 oracle would compare them rather than the AI.
 
-**Not ported, PoR's ports on the Curse record `[?]`**: the target search `tpov_008d:3e44`, can-target `:1143`, turn
-undead's target test `:1433` and turning `:1228` (which reads the cleric level: the old cleric level the test above
-admits is not used there `[?]`), the cast `:276d` and the item use `tpov_00af:2478`, the effect search `tpov_00ed:2345`,
-the enemies-within-range count `tpov_00ed:25e0`, the target list `tpov_011c:08d8`, the free attacks `tpov_008d:0954`
-and the move `:0748` (CHANGED-logic), the attack `:19db`, the sweep `:0f3d`, the movement rate `:0124` / `:2e8f`,
+The target search `tpov_008d:3e44`, can-target `:1143`, the enemies-within-range count `tpov_00ed:25e0`, the target
+list `tpov_011c:08d8`, the attack `:19db` and the sweep `:0f3d` are confirmed under emulation since s102 (see "The
+attack" and "Targets and the sweep"); turning `:1228` / `:1433` and the item use `tpov_00af:2478` since s103 (see "Turn
+undead" and `cotab-items.md`).
+
+**Not ported, PoR's ports on the Curse record `[?]`**: the cast `:276d`, the effect search `tpov_00ed:2345`,
+the free attacks `tpov_008d:0954`
+and the move `:0748` (CHANGED-logic), the movement rate `:0124` / `:2e8f`,
 and `tpov_00e3:0e47(1, c)` after a step (PoR's terrain effects 0x2B9D1 stand in).
+
+## Turn undead (`tpov_008d:1228` with its target test `:1433`, PoR 0x13965 / 0x13B4C)
+
+Core: `TurnUndead.Run` on a `FightProgram.Cotab` fight (`TurnUndead.ColumnCotab`). PoR's routine (`combat-menu.md`
+"Turn undead") with Curse's record offsets (combat record +0x18D: +0x11 the cleric turned this fight, +0x10 the
+target turned; the row +0xE9; status +0x195 = 8 and in play +0x196 = 0 for a destroyed one) and table (the signed
+byte at DS:0369 + 10 × row + column), the enemies-in-range count `tpov_00ed:25e0` (range 0xFF) and the slot list
+DS:75A9 / pointers DS:6D4F for the target test, and these differences:
+
+- **The column** counts the old cleric level: L = cleric level +0x109 + old cleric level +0x111 × `tpov_00fe:13d1`
+  (1 when the second class of a human dual-class has passed the level at the change: `EclMemory.CotabSecondClassActive`),
+  a signed byte. 9–13 → column 9, outside 1–13 → 10, but for L of 1–8 the program takes +0x109 alone as the column:
+  a former cleric (+0x109 = 0) turns with column 0, which reads the row before's column 10, and a
+  cleric with both levels turns with only its current one. Fixed: the column is L (`original-bugs.md`; test `CotabTurnProgramTests.Column_counts_the_old_cleric_level`).
+  `ColumnCotab(c, asProgram: true)` gives the program's column for the oracle.
+- After each creature turned or destroyed DS:75FF = 1 (the panel's flag) and the panel `tpov_00ed:0a2d`, and
+  `tpov_00ed:186f` after each target and at the end: display.
+- At the end the end of actions `tpov_00ed:27e4` stores its result in DS:75F5 (the menu's done).
+
+**Confirmed** on 400 cases under unicorn (`tools/scripts/cotab_turn_oracle.py`, private fixture
+`cotab/turn-oracle.json`, `CotabTurnProgramTests`): made-up clerics (former clerics, dual-classes, odd levels) and up
+to 8 creatures on a combat map, the target test, the enemies-in-range count with the area search, the side test, the
+second-class test, the dice and the end of actions run as they are; the messages, taking a creature off the map and
+the team count trapped and logged. Records, combat records, the log and RandSeed equal (with the program's column; a
+negative +0x109, which would read before the table, is not run).
 
 ## The turn menu (`tpov_0057:03ec` and its routines, PoR 0x9B21–0xAA81)
 
@@ -227,11 +255,11 @@ Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's fiv
 
 **Still PoR's under the Curse menu `[?]`** (each called as Core's PoR port on the Curse record):
 
-- Aim `tpov_008d:3b25`: one more byte argument (the menu passes 1; its meaning not read `[?]`), a candidate list of
-  its own, and the cursor keys at its menu go straight to the cursor walk (`2a05:3395`); Core's `Aim` is PoR's
-  0x15D53.
-- View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` (`IFightItemScreens`, PoR's).
-- Cast `tpov_008d:276d` and Turn `tpov_008d:1228` (`TurnUndead.Run` with PoR's table and level byte).
+- Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; its walk `:3395` and Target `:31d8` stay PoR's).
+- View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` run on `FightItemScreens` with Curse's entries, item use
+  `:2478` and item handler `:1b04` (`cotab-items.md`, matched); their Trade / Drop / Spells / Halve / Join branches are
+  PoR's ports on the Curse record.
+- Cast `tpov_008d:276d`.
 - The step: `tpov_008d:0954` (free attacks), `:0748` (the move; 150 → 194 instructions in the ledger: it may charge
   the terrain × 2 / × 3 where Core's `FightMoves.MoveOne` charges a flat 2 / 3), `tpov_00e3:0e47` (terrain) through
   `IFightMoves.Step`; the probe `tpov_0121:0d04` and the put-back `tpov_0121:115a` through `IFightMap`.
@@ -241,10 +269,80 @@ Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's fiv
   `tpov_00e3:0414`, the ammunition limit) as `FightRules.RecalcAttacksLeft` with PoR's trigger and the s86 fix: the
   oracle ran it for real but with no items, no effects and combat +8 = 0, so none of those paths was compared.
 
+## The attack (`tpov_008d:19db` and its routines, PoR 0x1407F)
+
+Core: `Fight.Cotab.cs` (`MakeAttackCotab`, `RollAttacksCotab`, `WeaponDamageCotab`, `HitCotab`, `IsBackstabCotab`,
+`AttackRollCotab`, `NoteAttackDirectionCotab`), taken by `Fight.MakeAttack` / `NoteAttackDirection` when
+`Fight.Program` is `Cotab`, so every caller (the menu's move-attack `tpov_0057:0f03`, the AI `tpov_005a:0db1`, the free
+attacks `:0954`, the sweep `:0f3d`, Aim's Target `:31d8`, the effect handlers) gets Curse's attack. PoR's path is
+unchanged.
+
+| Curse | PoR | Differs |
+|---|---|---|
+| `:194d` the note | 0x13FF1 | the direction is Curse's `:29bc` |
+| `:19db` the attack | 0x1407F | DS:7600 / DS:75FF = 1 (display); DS:75A8 = round + 15; the defender turns toward the attacker when attacked fewer than **2** times this turn (+0x0F; PoR 3) and not from behind; the missile's flight `:2bf1` with the ammunition, and with the readied weapon when its type is 0x2F **or 0x65**; with attacks left: the attacker current, `:14eb`, the spent ammunition (count − DS:75F1; at 0: unlinked `tpov_00ed:159c`, or with a throwable weapon (`tpov_00ed:3027`) and +0x3E ≠ 0x89 a copy (+0x34 = 0) at the head of the treasure list DS:6FA6 and in DS:6528), the recalculation `tpov_00ed:0c20`; done → the end of actions `tpov_00ed:27e4` |
+| `:14eb` the attacks | 0x13C01 | the defender's recalculation `tpov_00ed:0c20` before trigger 0x0B; the backstab against the rear AC − **4** (PoR − 2); from behind (+0x0F > 1, the attacker in the defender's facing by `:29bc`, +0x12 > 4) the rear AC; after each hit an attacker out of play (a hit handler) loses that phase's attacks; an ammunition item of count 0 and type 0x64 takes both phases' attacks; an attacker out of play is done |
+| `:0192` the damage | 0x1298C | the backstab multiplier: ((thief level + old thief level × `tpov_00fe:13d1`) − 1, as an unsigned word, shr 2, low byte) + 2 (level 0 → 1); triggers 4 / 5 |
+| `:0318` the hit | 0x12AF4 | damage > 0 clears the defender's cast allowed and removes the spell it was casting from **the defender's** 84 memorised slots (`tpov_00ed:1520`; PoR removes it from the current creature, the attacker); a dropped creature loses the 19 effects at DS:0A32 (`tpov_00e3:15ab`; PoR 16), and with effect 0x4D and NPC byte 0xB3 goes to the party side (+0x197 = 0) `[?]` which creature that is; trigger 0x0D; the map removal `tpov_0121:0e6f` only while still out of play |
+| `:28d7` the backstab | 0x14D6F | the old thief level counts with the second class active; **no off-hand test**; type 0x61 also allowed; the defender's size (+0xDE AND 0x7F) under 2; the direction `:29bc` |
+| `tpov_00e3:1245` the roll | 0x2BBA1 | the modifier cells $7F71 (party side) / $7F70 (`Fight.CotabPartyThac0Cell`); the cast's touch roll `tpov_00c2:0f7f` calls it too (`FightSpells` takes `AttackRollCotab` on Curse; not run under emulation, and the rest of that path, the defence byte and trigger 0x0B before it, is still PoR's `[?]`) |
+
+**The helpless defender** (`tpov_00ed:0bdb`): the phase steps down while that phase has no attacks left; at phase 0 it
+reads the rear AC byte +0x19B and below 0 past the record. Core stops at 0 `[?]` (a rear AC byte of 0; never seen).
+Then the hit with HP + 5 (shown as 1), invisibility goes, both phases 0, done. The readied weapon's type is read
+through +0x151 with no nil test (0000:002E without a weapon); Core takes no weapon as neither 0x2F nor 0x65 `[?]`.
+
+**Original bug fixed** (`original-bugs.md`): the defender's turn stores the opposite direction and leaves the right one
+to the drawing `tpov_0121:0b3f`, which runs only when it is on screen (`tpov_0121:0761`); off screen it kept facing
+away. Core always turns it toward the attacker.
+
+**Confirmed** under unicorn (`tools/scripts/cotab_attack_oracle.py`, private fixture `cotab/attack-oracle.json`,
+`CotabAttackProgramTests`): 300 notes, 300 backstabs (91 true: half the cases bent toward one), 300 damages and 900
+whole attacks `:19db` (records, combat records, DS cells, the arena and slot sizes, the effects, the items and the
+readied weapon, the treasure list, DS:6528, the logged triggers / removals / recalculations / flights, done, RandSeed;
+the off-screen facing turned back for the fix). The trigger dispatcher `tpov_00e3:0414` is trapped and scripted: a hit's
+trigger 2 / 3 may take the attacker out of play, trigger 0x0D may put the defender back in play. `tpov_00ed:0c20`, the
+flight and the drawing are trapped; the roll, the dice, the damage `tpov_00ed:23d5`, `:1520`, `:159c`, `:27e4`,
+`:0bdb`, `:2708`, `:2fe4`, `:3027`, `tpov_00e3:15ab` and the map removal run as they are.
+
+## Targets and the sweep
+
+Each is PoR's routine with the Curse record and cells; Core's PoR ports (`CombatMap.BuildTargetList` / `CountTargets`,
+`FightSearch.EnemiesNear`, `MonsterAi.CanTarget`, `FightMoves.CanTarget`, `MonsterAi.AcquireTarget`,
+`SweepAttack.Try`) match the program on the Curse record. Confirmed under unicorn in the same oracle:
+
+- `targets`, 300 cases: `tpov_00ed:25e0` with the target list `tpov_011c:08d8` (its cone `:054a`, line `:03f1`, the
+  sort `5460:0033`) on maps with big creatures, odd hostile bytes (2, 0x80, 0xFF) and ranges 1–255: the count, the list
+  DS:6EAE + 3i (slot, distance, direction) and the slots DS:75A9 + i (PoR DS:671B / DS:6DE4).
+- `cantarget`, 300 cases: `:1143` with the dispatcher scripted (DS:6FB5 set on chosen [creature, trigger, other]).
+- `search`, 300 cases: `:3e44` (force new, relaxed, range, creature) with 1143, 25e0, 08d8 and the dice run: the
+  target taken, the line mode (arena +6), the triggers, RandSeed.
+- `sweep`, 300 cases (91 sweeps, 226 attacks): `:0f3d` with the distance `tpov_00ed:2708`, 25e0, 08d8 and
+  `tpov_0121:0caa` run, the note and the attack trapped: the calls in order with the attacker's +0x19C at each. A
+  defender missing from the enemy list makes the program write through an index it never set (PoR's `[?]`); the cases
+  keep the defender an adjacent enemy.
+
+## Aim (`tpov_008d:3b25`, PoR 0x15D53)
+
+PoR's Aim (range from the weapon: DS:5D1C[type] − 1, none → 1, 0 or 0xFF → 1; the candidates from the target list with
+range 0x7F `:388f`; Next / Prev `:3932`; Target `:31d8`; Manual `:3395`), with one more byte argument and the
+cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation, not run under emulation `[?]`):
+
+- Pascal order (creature, range, attack mode, square mode, **creature target**, done, result). The turn menu passes
+  (0xFF, 1, 0, 1). The cast's aim `:201c` passes attack mode 0 and creature target = spell ≠ 0x53. With 0, the Aim
+  menu `:3027` offers no Target outside attack mode, and the walk `:3395` offers none on a creature (a bare square in
+  square mode still is). Core: `FightMenu._cotabAimTakesCreature`, set by `AimSpell` `[?]` which spell 0x53 is.
+- The key dispatch (`FightMenu.CotabAimKey`): N, P, M, T, C as PoR's. An extended key in the set CS:0x3B05 (the eight
+  cursor scan codes, and so the digits 1–4 and 6–9 through DS:279F) goes to the walk. The walk then starts on the
+  candidate and reads its own keys; the key is not a step. The loop ends on a key in CS:0x3AE5 (Escape, E). The
+  Client sends a cursor key or digit at Curse's Aim menu to Manual (`CombatScreen.DecideChoice`).
+- The walk `:3395` and Target `:31d8` are PoR's 0x155F5 / 0x154F2 with Curse's routines (the ally check `:2f1f`, the
+  sweep, the note, the attack); not compared beyond the extra byte `[?]`.
+
 ## Not ported (each `[?]`)
 
 - The calls out of the AI and the menu listed under "The monster AI" and "The turn menu".
-- The attack `tpov_008d:19db` beyond its first store (its item copies DS:6528, the hit handlers), the end-of-round
+- The end-of-round
   creature `tpov_00e3:0e47`, the bandage check `tpov_00ed:335f`, Curse's trigger lists other than 12 and 16
   (`tpov_00e3:0414`; triggers 0x15 and 0x16 run what the effect engine has for them).
 - The second cloud list (DS:7579).

@@ -8,7 +8,7 @@ namespace GoldBox.Core.Game;
 
 /// <summary>The View menu's entries (0x21AED). Rename is the Amiga program's own (hunk 10 +0x542C, see
 /// <see cref="FightItemScreens.WithAmigaRename"/>); DOS has no such entry.</summary>
-public enum ViewEntry { Items, Spells, Trade, Drop, Rename, Exit }
+public enum ViewEntry { Items, Spells, Trade, Drop, Rename, Exit, Heal, Cure }
 
 /// <summary>The Items menu's entries (0x21F32).</summary>
 public enum ItemsEntry { Ready, Use, Trade, Drop, Halve, Join, Sell, Id, Exit }
@@ -60,7 +60,7 @@ public interface IItemScreenChooser
 /// The View (0x21AED) and Items (0x21F32) screens in a fight (<see cref="IFightItemScreens"/>); the entry lists also for
 /// the other places the program opens them (DS:49F3: 1 shop, 2–4 [?], 5 fight, 6 [?]).
 /// </summary>
-public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclCharacter, byte[], bool>? itemHandler = null)
+public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<EclCharacter, byte[], bool>? itemHandler = null)
     : IFightItemScreens
 {
     /// <summary>DS:49F3 in a fight.</summary>
@@ -168,7 +168,8 @@ public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclChara
     /// <summary>
     /// 0x21AED in a fight for the current creature: until Exit or "done", the View menu: Items → the Items screen
     /// (<see cref="Use"/>, which may report done); Spells → the memorised list (nothing changes); Drop → drop money
-    /// (<see cref="DropMoney"/>). Returns done. The page (0x21084) recalculates the creature (0x21642 → START 0x1758)
+    /// (<see cref="DropMoney"/>). On Curse (<c>tpov_00af:0b70</c>) the entries are <see cref="ViewEntriesCotab"/>; Heal and
+    /// Cure are never shown in a fight. Returns done. The page (0x21084) recalculates the creature (0x21642 → START 0x1758)
     /// each time it is drawn: on entry and after the keys of <see cref="RedrawsViewPage"/> (read s19), so after Drop
     /// the weight word is lower but the derived bytes (movement…) stand until the next recalculation.
     /// </summary>
@@ -178,7 +179,7 @@ public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclChara
         fight.RecalculateStats(c);
         while (!done)
         {
-            var entries = ViewEntries(c, InFight);
+            var entries = ViewEntriesFor(fight, c);
             var pick = Chooser.ChooseView(c, entries);
             if (!entries.Contains(pick) || pick == ViewEntry.Exit)
                 break;
@@ -204,7 +205,9 @@ public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclChara
     /// 0x21F32 in a fight (the menu's Use, and View's Items) for the current creature: while not done, the item count
     /// 0xC7 is above 0 and the player does not leave: the entries (<see cref="ItemsEntries"/>) and the item list; the
     /// chosen entry acts on the chosen item: Ready → 0x2250A; Use → a "needs readying" message unless readied, else for a usable
-    /// item the item use 0x22AC4 (<see cref="FightSpells.UseItemNow"/>; done as it reports); Drop → <see cref="CanLetGo"/>
+    /// item the item use 0x22AC4 (<see cref="FightSpells.UseItemNow"/>; done as it reports); on Curse
+    /// (<c>tpov_00af:1583</c>) the same with Curse's entries (<see cref="ItemsEntriesCotab"/>) and item use
+    /// (<c>tpov_00af:2478</c>); Drop → <see cref="CanLetGo"/>
     /// and "drop it?", then the item leaves (START 0x20A9); Halve (0x22827); Join (0x228D7). After each choice the stats
     /// are recalculated (START 0x1758). Returns done.
     /// </summary>
@@ -238,7 +241,7 @@ public sealed class FightItemScreens(IItemScreenChooser chooser, Action<EclChara
                 fight.RecalculateStats(c);
                 continue;
             }
-            var entries = ItemsEntries(c, InFight, fight.Record(c), fight.Memory);
+            var entries = ItemsEntriesFor(fight, c);
             var (entry, item) = Chooser.ChooseItem(c, entries, c.Items);
             if (!entries.Contains(entry) || entry == ItemsEntry.Exit)
                 break;

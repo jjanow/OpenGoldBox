@@ -29,7 +29,7 @@ public sealed class EndActionsController : IFightController
 /// <see cref="IFightController"/>; <see cref="FightKit.Create"/> wires the program's parts. Random draws follow the
 /// program's order (the fight_quick capture replays draw for draw, <c>FightQuickReplayTests</c>).
 /// </summary>
-public sealed class Fight
+public sealed partial class Fight
 {
     public Fight(EclMemory memory, EncounterState encounter, BaseItemTable items, Func<ushort, ushort> random,
         IFightController controller, IFightGeometry geometry, IFightEffects? effects = null)
@@ -376,6 +376,11 @@ public sealed class Fight
     /// </summary>
     public void NoteAttackDirection(EclCharacter attacker, EclCharacter defender)
     {
+        if (Cotab)
+        {
+            NoteAttackDirectionCotab(attacker, defender); // tpov_008d:194d
+            return;
+        }
         var d = Record(defender);
         d[CombatRecord.FlankCount]++;
         int angle = (Geometry.DirectionToward(defender, attacker) - d[CombatRecord.Facing] + 8) % 8;
@@ -424,10 +429,10 @@ public sealed class Fight
     /// </summary>
     public FightRules.AttackOutcome MakeAttack(EclCharacter attacker, EclCharacter defender, bool fromBehind = false, byte[]? ammo = null)
     {
+        if (Cotab)
+            return MakeAttackCotab(attacker, defender, fromBehind, ammo); // tpov_008d:19db
         var dRec = Record(defender);
         var aRec = Record(attacker);
-        if (Cotab)
-            State.RoundLimit = (byte)(State.RoundCounter + CotabIdleRounds); // tpov_008d:19db, its first store
         AttackStarting?.Invoke(attacker, defender);
         if (dRec[CombatRecord.FlankCount] < 3 && !fromBehind)
         {

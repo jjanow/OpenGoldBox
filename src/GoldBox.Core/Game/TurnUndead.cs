@@ -58,6 +58,21 @@ public static class TurnUndead
     };
 
     /// <summary>
+    /// Curse's column (<c>tpov_008d:1228</c>): the level is the cleric level +0x109 plus the old cleric level +0x111
+    /// when the second class has passed the first (<c>tpov_00fe:13d1</c>, <see cref="EclMemory.CotabSecondClassActive"/>),
+    /// a signed byte; 9–13 → 9, outside 1–13 → 10. For a level of 1–8 the program takes the cleric level +0x109 alone,
+    /// so a former cleric (+0x109 = 0) turns with column 0, the row before's last byte: fixed, the level is the column
+    /// (docs/re/original-bugs.md). <paramref name="asProgram"/> gives the program's column (the oracle tests).
+    /// </summary>
+    public static int ColumnCotab(EclCharacter c, bool asProgram = false)
+    {
+        sbyte level = (sbyte)(c[ClericLevel] + c[CreatureField.LevelsOld] * EclMemory.CotabSecondClassActive(c));
+        if (level is >= 1 and <= 8)
+            return asProgram ? (sbyte)c[ClericLevel] : level;
+        return level is >= 9 and <= 13 ? 9 : 10;
+    }
+
+    /// <summary>
     /// 0x13B4C: among the cleric's enemies at any range (START 0x2FD3 range 0xFF), in the search's order, the first with
     /// combat record +0x10 (turned) = 0 and row 0x76 &gt; 0 with the lowest row (strictly lower than the best so far,
     /// starting at 13). Null when none.
@@ -84,9 +99,12 @@ public static class TurnUndead
     /// v &gt; 0 turns it (+0x10 = 1), v ≤ 0 destroys it (off the map, status 8, in play 0); left − 1 when &gt; 0; count − 1;
     /// count back to 1 when it reached 0 with left &gt; 0 and v &lt; 0. Nothing affected: "nothing happens". Teams counted
     /// (START 0x2F7B), actions end (START 0x31D7). <paramref name="table"/> is needed only once a target is found.
+    /// On Curse (<c>tpov_008d:1228</c> with its test <c>:1433</c>; <see cref="FightProgram.Cotab"/>) the same with
+    /// Curse's record offsets and table, the column from <see cref="ColumnCotab"/> (<paramref name="column"/> replaces
+    /// it, for tests), and DS:75FF = 1 before the panel (display).
     /// </summary>
     public static TurnUndeadResult Run(Fight fight, EclCharacter cleric, TurnUndeadTable? table,
-        Action<FightNotice, EclCharacter?>? notice = null)
+        Action<FightNotice, EclCharacter?>? notice = null, Func<EclCharacter, int>? column = null)
     {
         notice?.Invoke(FightNotice.TurnsUndead, cleric);
         bool affected = false, stop = false;
@@ -95,14 +113,15 @@ public static class TurnUndead
         byte count = FightRules.Dice(fight.Random, 1, 12);
         byte roll = FightRules.Dice(fight.Random, 1, 20);
         byte dice = count;
-        int column = Column((sbyte)cleric[ClericLevel]);
+        int col = column?.Invoke(cleric)
+            ?? (fight.Program == FightProgram.Cotab ? ColumnCotab(cleric) : Column((sbyte)cleric[ClericLevel]));
         var turned = new List<EclCharacter>();
         var destroyed = new List<EclCharacter>();
         while (NextTarget(fight, cleric) is { } t && count > 0 && !stop)
         {
             if (table is null)
                 throw new InvalidOperationException("turn undead found an undead target but has no turn-undead table (START.EXE)");
-            sbyte v = table.Value((sbyte)t[Row], column);
+            sbyte v = table.Value((sbyte)t[Row], col);
             if (roll < Math.Abs((int)v))
             {
                 stop = true;

@@ -154,6 +154,28 @@ public sealed class CotabProgramTests
         Assert.Null(set.LevelStats.ClericSlots);
     }
 
+    /// <summary>
+    /// The name tables the character page <c>tpov_00af:0081</c> indexes with the record byte (race, class, gender,
+    /// alignment, status: docs/re/cotab-program-tables.md §4a) are in the catalogue whole: every entry a string that fits
+    /// its stride, and each table ends where the next one starts.
+    /// </summary>
+    [CotabFact]
+    public void The_name_tables_are_read_whole()
+    {
+        var texts = Curse.Value.Texts();
+        foreach (var (key, count, stride) in new[]
+                 {
+                     (CotabTextCatalog.RaceKey, 8, 10), (CotabTextCatalog.ClassKey, 18, 27), (CotabTextCatalog.GenderKey, 2, 7),
+                     (CotabTextCatalog.AlignmentKey, 9, 17), (CotabTextCatalog.StatusKey, 10, 13),
+                 })
+            for (int k = 0; k < count; k++)
+                Assert.InRange(texts[key + k].Length, 1, stride - 1);
+        // Contiguity: class 0..17 end at the race table, race 0..7 at the alignments, alignments 0..8 at the genders.
+        Assert.Equal(0xE9E, 0xCB8 + 27 * 18);
+        Assert.Equal(0xEEE, 0xE9E + 10 * 8);
+        Assert.Equal(0xF87, 0xEEE + 17 * 9);
+    }
+
     [CotabFact]
     public void The_module_carries_the_texts_and_the_located_tables()
     {

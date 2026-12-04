@@ -530,7 +530,9 @@ public sealed partial class FightSpells : IFightSpells
             if (Table[Effects.Cells.Spell].RangeFixed == 0xFF)
             {
                 Effects.Trigger(FightRules.TriggerDefenderAc, t, F);
-                if (!FightRules.AttackRoll(caster, t, t[FightRules.Ac], F, _fight?.Memory ?? new EclMemory(), _random, Effects))
+                // Curse's cast rolls with its own roll tpov_00e3:1245 (tpov_00c2:0f7f), the modifier cells $7F70 / $7F71
+                if (_fight is { Program: FightProgram.Cotab } cf ? !cf.AttackRollCotab(caster, t, t[FightRules.Ac])
+                    : !FightRules.AttackRoll(caster, t, t[FightRules.Ac], F, _fight?.Memory ?? new EclMemory(), _random, Effects))
                 {
                     damage = 0;
                     saved = true;

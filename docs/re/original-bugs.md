@@ -15,7 +15,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 |---|---|---|---|---|
 | The wild boar double free | A wild boar revived in a fight and still in play when its revive effect runs out: the program frees its record twice and stops with "Runtime error 204". | The boar dies and the fight goes on. | 0x2AF10 (s39) | `combat-menu.md` |
 | Long text hang | The text routine loops forever on a string of 255 or more characters. | The text is drawn. | START 0x77F8 (s48) | `ecl-format.md` |
-| Items page endless loop | With a stale item count (an empty list, a count above 0) the Items page loops forever. | The page is left. | 0x21FB1 (s51) | `camp.md` |
+| Items page endless loop | With a stale item count (an empty list, a count above 0) the Items page loops forever. Curse's Items page has the same fault. | The page is left. | 0x21FB1 (s51); Curse tpov_00af:1583 | `camp.md`, `cotab-items.md` |
 | Sound suspend hang | Turning sound back on (Ctrl-S) while a sound is inside its auto-stop bracket leaves the timer interrupt chained to itself: the game freezes at the next tick. | No hang. | START 0x8C5B (s64, s65) | `sound.md` §2.1 |
 | Curse FIX's divide error | (Curse, ported as the camp's FIX option.) The rest time is divided by the cure capacity over the missing HP taken as a byte; when that quotient is 256, 512… the byte is 0 and the program stops with a divide-by-zero error. | The rest time is left undivided. | tpov_009d:2242 (s75) | `cotab-fix.md` |
 | Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
@@ -43,6 +43,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
 | Attacks gained by a View / Items visit | After the character has attacked this round (combat record +8 = 1), the attacks-left routine run after every View or Items visit in a fight sets attacks left to the raw base-rate byte 0xA1 (counted in half attacks, read as whole attacks) whenever the new count is not below the attacks left, or with a ranged weapon, or for melee at twice the attacks left or more. So killing with the first swing and opening and closing View, or readying a bow, gives more attacks than were left: a 3/2 fighter on an odd round with 1 left gets 3. | Once the character has attacked, a View / Items visit or a weapon swap keeps or lowers the attacks left, never raises them: the smaller of the count the routine computes for the weapon now in hand (after the ammunition limit) and the attacks left before the visit; the raw 0xA1 is never taken (with a high rate of fire and a low 0xA1 it also took attacks away: a weapon whose rate of fire is 12 halves, say darts at the PoR table's 6 doubled by an effect of trigger 0x12, with 5 left, became 2). Before the first attack the new weapon still gets its full count; the ammunition limit still applies. Attacks per round come only from the character (0xA1) and the weapon's own rate. | 0x1351E (user, s86) | `combat-format.md` "Attacks left" |
+| Curse: a former cleric's turn undead | (Curse.) Turn undead adds the old cleric level of a human dual-class to the cleric level to pick the table column, but for a sum of 1–8 it then takes the current cleric level alone: a former cleric (cleric level 0) reads column 0, which is the row before's last column, and a cleric with both levels turns with the current one only (sums of 9 and up use the sum). | The column is the sum, as for 9 and up. | tpov_008d:1228 (s102) | `cotab-fight.md` "Turn undead" |
 
 ## Stale pointers and values
 
@@ -58,6 +59,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Wilderness arena on an unlisted terrain | A wilderness fight on a square whose terrain code the arena's class switch does not list (a few overland squares) builds its river, trees and features from a stale stack byte, which changes with memory layout and earlier dice. | Those squares count as class 0 (open land with no features of their own). | 0xCE75 (s68) | `combat-map.md` |
 | The vampire's charm gaze range | The charm gaze sights its target with a range word it never sets. It normally holds a leftover that puts no limit on the range, but when the last character the vampire's target search tested is invisible or blinking the leftover is 0 and the gaze cannot land that turn. | No range limit, every turn. | 0x10AD2, handler 84 (s68) | `spells-effects.md` |
 | The AI's spell list | The monster AI can pick a spell that is still pending. Curse's AI has the same fault. | Pending spells are skipped. | (s50); Curse tpov_005a:060b | `spells-effects.md`, `cotab-fight.md` |
+| Curse: pending spells when a slot item comes off | (Curse.) Unreadying an item that raised the magic-user spell slots rebuilds the slots and forgets the memorised magic-user spells past them, looking each spell up in the spell table. A spell still being memorised (its id with bit 7 set) indexes past the table's 100 entries into unrelated bytes. Two such ids find a magic-user class there: one at level 20, whose count lands on the routine's own return address so the program continues at the wrong place, and one at level 3, which is forgotten when the character has no third-level slots. All other pending spells are not counted. | No pending spell is counted. | tpov_00af:1b04 (s102) | `cotab-items.md` |
 
 ## Screens and input
 
@@ -120,6 +122,15 @@ program's own bytes).
 
 Tests: `CotabPartyOpcodeTests.ChkParty_view_cell_selectors_read_their_fields`; `CotabPartyProgramTests` keeps the
 program's result for every other selector. `CotabEffectHandlerTests.Save_class_elements` (effect 54). `CotabDoorProgramTests` keeps the program's Knock (slot cleared, no face); the faces are set by `AreaLoop`.
+
+**Curse fight.**
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| An attacked creature off screen faces away | When a creature attacked fewer than twice this turn (and not from behind) turns toward its attacker, the program first stores the opposite direction and leaves the right one to the icon drawing, which runs only when the creature is on screen. A defender off screen keeps facing away from its attacker, so the next attacker from that side may count as behind it (rear armour class, backstab). | The defender always faces its attacker, as it does on screen. | tpov_008d:19db (s102) | `cotab-fight.md` "The attack" |
+
+Tests: `CotabAttackProgramTests.Attack_matches_the_program` (the program's other bytes, with the facing turned back
+for the off-screen cases).
 
 ## Pools of Darkness (camp FIX, POOLS choice)
 

@@ -37,6 +37,11 @@ public sealed class FightKit
     /// <summary>Whose fight routines the fights follow (<see cref="Fight.Program"/>).</summary>
     public FightProgram Program { get; init; } = FightProgram.Por;
 
+    /// <summary>Curse's magic-user slot rows (DS:44AB on, <see cref="CotabItemHandler.MageSlotRowsLength"/> bytes) for its
+    /// item handler's kind 1 (<see cref="CotabItemHandler"/>); null = not carried (a module): kind 1 is reported and not run,
+    /// readied or unreadied `[?]`.</summary>
+    public byte[]? CotabMageSlotRows { get; set; }
+
     /// <summary>
     /// The stat recalculation of the fights this kit builds (<see cref="Fight.Recalculate"/>); null = PoR's START 0x1758
     /// (<see cref="StatRecalc.Recalculate"/>). Curse's is <c>tpov_00ed:0c20</c>, which Core does not hold (GoldBox.Characters'
@@ -91,7 +96,19 @@ public sealed class FightKit
         bool altX = AltXEnabled?.Invoke() == true;
         // Ready / unready of an item with 0x3E > 0x7F runs its handler through 0x2AEEA (0x2250A; s30: handlers 131 and
         // 135 show their texts, 128… add the item's effect).
-        void ItemHandler(EclCharacter c, byte[] item, bool removed) => effects.CallHandler(item[0x3E], c, item, removed);
+        // Curse: its own item handler tpov_00af:1b04 (CotabItemHandler), called by its Ready tpov_00af:1ed6.
+        var cotabCalls = new CotabItemCalls(effects);
+        void ItemHandler(EclCharacter c, byte[] item, bool removed)
+        {
+            if (Program != FightProgram.Cotab)
+                effects.CallHandler(item[0x3E], c, item, removed);
+            else if ((item[0x3E] & 0x7F) == 1 && CotabMageSlotRows is null)
+                // Neither direction runs without the rows: doubling on ready with no rebuild on unready would grow the
+                // slots each time.
+                effects.Diagnostics.Add("[?] Curse item handler kind 1: the magic-user slot rows DS:44AB are not carried");
+            else
+                CotabItemHandler.Run(c, item, !removed, cotabCalls, Spells, CotabMageSlotRows ?? []);
+        }
         var ai = new MonsterAi(AiSteps, null, TurnUndead) { ReadKey = AiKey, AltX = () => altX, ItemHandler = ItemHandler };
         // The View / Use screens (0x21AED / 0x21F32) when the chooser also answers them.
         screens ??= chooser is IItemScreenChooser itemChooser ? new FightItemScreens(itemChooser, ItemHandler) : null;

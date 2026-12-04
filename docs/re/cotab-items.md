@@ -1,0 +1,128 @@
+# Curse of the Azure Bonds: the View and Items screens (DOS v1.3)
+
+Curse's View (`tpov_00af:0b70`) and Items (`tpov_00af:1583`) screens, the item use `:2478`, the item handler `:1b04`
+(new in Curse) and the paladin's Heal and Cure (`:36d7` / `:37ec`, new in Curse), against Pool of Radiance's View
+0x21AED, Items 0x21F32 and item use 0x22AC4 (`camp.md`, `combat-menu.md`). Read in the `cotab13` / `por13` Ghidra
+projects and by disassembly (`:36d7` / `:37ec` are not functions in the project); session 102. Core: the Curse
+branches of `FightItemScreens` (`FightItemScreens.Cotab.cs`), `FightSpells.UseItemNow`, `CotabItemHandler`,
+`CotabPaladin`, all taken when `Fight.Program` is `Cotab`.
+
+**Confirmed** under unicorn (`tools/scripts/cotab_items_oracle.py`, private fixture `cotab/items-oracle.json`,
+`CotabItemsProgramTests`), 300 cases of each kind, every case matching: the View and Items **entry lines** (the menu
+routines trapped, answering Escape: the screens' key dispatch after a choice is not run), the item use in a fight,
+the item handler, Heal and Cure. What each kind runs and traps is in the script's header.
+
+## The View screen (`:0b70`, PoR 0x21AED)
+
+The page `:0081` sets DS:4B0C to the current creature (DS:6520); the entry tests read the record through DS:4B0C. In a
+fight (DS:4FD3 = 5) `tpov_0121:0130` runs first and `:00f2` after (display). The entries, in order
+(Core `ViewEntriesCotab`):
+
+- Items: the item list pointer +0x14D (a far pointer: either word non-zero).
+- Spells: any of the 84 memorised bytes +0x1E..+0x71 non-zero (PoR: 0x17..0x2B).
+- Trade: (NPC byte +0xF7 < 0x80, or out of play +0x196 = 0, or status +0x195 = 1), money (any of the seven words
+  +0xFB), and not a fight.
+- Drop: money.
+- **Heal** (`:35f0`): a paladin (class +0x75 = 3, or the old paladin level +0x114 > 0, signed, with `tpov_00fe:13d1`,
+  the second class past the first: `EclMemory.CotabSecondClassActive`), not a fight, status +0x195 = 0, and no effect
+  0x8C (the effect search `tpov_00ed:2345`).
+- **Cure** (`:3655`): a paladin as above, not a fight, status 0, cures left +0x191 > 0. The week's effect 0x8D is
+  not tested here.
+- Exit, always.
+
+The keys: I → the Items screen, S → the memorised list (`:347c`), T → Trade, D → Drop, H → Heal, C → Cure; the page is
+drawn again after the keys of the set at CS:0B50. Escape or Exit leaves. At the end `tpov_00ed:2a29` redraws the
+screen of the game mode (display). The Trade / Drop / Spells branches are PoR's ports on the Curse record `[?]` (not
+run under emulation).
+
+## The Items screen (`:1583`, PoR 0x21F32)
+
+While the item count +0x14C stays as it was and not done: with a count of 0 it returns at once; with a count above 0
+and a list the entries (Core `ItemsEntriesCotab`), the list menu `tpov_0104:0e9f` and the chosen entry; after each
+choice the recalculation `tpov_00ed:0c20`. A count above 0 with no list loops for ever, as PoR's page does
+(`original-bugs.md` "Items page endless loop": the engine leaves the page). The entries:
+
+- Ready, always.
+- Use: in play (+0x196), the no-item-use cell VM $4BE5 (the area word [DS:4FB2]+0x1CA, PoR $49E5) = 0, and game mode
+  2, 3 or 4, or a fight with combat record +2 ≠ 0.
+- Trade: the NPC test above and not a fight.
+- Drop, always. Halve: count +0x14C < 16. Join, always.
+- Sell: the NPC test and DS:4FD3 = 1 (the shop). Id: DS:4FD3 = 1.
+- No Exit word: Escape leaves (Core's `ItemsEntry.Exit` stands for it).
+
+The keys: R → Ready (`:1ed6`), U → Use, T → Trade, D → Drop (with the yes/no question), H → Halve, J → Join, S →
+Sell, I → Id, and V → `:10a6` (not on the line `[?]`, not read). Use: an item that is not readied (+0x34 = 0) gives a
+message; else a scroll (`tpov_00c2:63b2`: the base item's slot byte DS:5D10 + 16 × type is 11..13) or power +0x3D > 0
+with kind +0x3E < 0x80 runs the item use; out of a fight done is cleared after it.
+
+## Item use (`:2478`, PoR 0x22AC4)
+
+Core `FightSpells.UseItemNow` with the Curse branch. DS:757D (PoR's DS:6DBF, "using an item") = 0.
+
+1. A scroll: DS:72B6 = the item; the spell is the one picked from it (`:347c` in its scroll mode). Otherwise an item
+   with power +0x3D > 0 and kind +0x3E < 0x80: DS:757D = 1, the spell is **the power's low 7 bits** (PoR: the power,
+   less 0x17 above 0x38; Curse's spell ids 1..100 include the item powers). No spell: done = 0, nothing more.
+2. In a fight, a creature not under the computer (+0x198 = 0): the map is drawn around it (`tpov_00ed:2dc0`, display).
+3. An item (not a scroll): its message (`tpov_00ed:1788`) and the item line (display).
+4. DS:757D = 1, then the cast `tpov_00c2:12e1(done, 0, +0x198, spell)` at once. **A scroll is first tested**: when
+   neither the first old class (`tpov_00fe:12aa`) nor the first class (`:1306`) is magic-user (5) or cleric (0) and the
+   user has no magic-user (+0x10E) and no cleric (+0x109) level (signed, < 1), only a thief of level 10 and up (+0x10F
+   > 9) reads it, and only on 1d100 < 76 (`tpov_00e3:1381`); anyone else gets the failure message and no cast (done
+   unchanged). `:12aa` / `:1306`: for a human (+0x74 = 7) the index of the first non-zero of the seven old (+0x111) /
+   current (+0x109) level bytes, 0x11 when that byte is not above 0, and 0x11 for any other race.
+5. DS:757D = 0. In a fight a spell whose table byte 11 (DS:37E7 + 16 × spell) is not 0 ends the actions
+   (`tpov_00ed:27e4`: combat record bytes 0, 3, 6, 7 cleared) and done = 1, whether the cast or the scroll failed.
+6. Done: a scroll loses the spell (`tpov_00c2:63ff`: the last of +0x3C..+0x3E whose low 7 bits are the spell is
+   cleared, the name word +0x30 − 1, below 0xD2 the scroll leaves the list `tpov_00ed:159c`); an item with charges
+   +0x3C > 0 loses one of a stack (+0x39 > 1) or one charge, and at 0 charges leaves the list. The item count +0x14C
+   is not rewritten.
+
+The cases keep the power within the table (as the shipped items do; past id 100 the program reads the bytes after
+the table, which Core's `SpellTable` answers as empty `[?]`).
+
+## The item handler (`:1b04`, new in Curse)
+
+Ready (`:1ed6`) runs it after readying (readied = 1) or unreadying an item with kind +0x3E > 0x7F, on the current
+creature, where PoR's Ready calls the effect handler 0x2AEEA. Core `CotabItemHandler.Run`. The kind's low 7 bits:
+
+| Kind | What |
+|---|---|
+| 0 | DS:759C = 1; the effect handler `tpov_00e3:00c7` of the kind byte (removed when unreadied) |
+| 1 | Readied: the magic-user slots +0x137..+0x139 each doubled. Unreadied: rebuilt (below) |
+| 2 | `tpov_00e3:18d9(3)`, then the thief skills `tpov_00fe:0aea` |
+| 4 | When the item's alignment (+0x3D low 4 bits) is not the creature's (+0x11B): unreadied (+0x34 = 0), DS:6FAF = 8, in a fight the map redrawn (display), damage +0x3D high 4 bits (`tpov_00e3:1fba(0, 0, damage, c)`), DS:6FB8 = 1 (the page redrawn) |
+| 5 | `18d9(0)` |
+| 6 | `18d9(4)`, `18d9(5)` |
+| 8 | `18d9(+0x3D)` for +0x3D = 0..5 |
+| 9 | Unreadied: effect 0x17 removed (`tpov_00e3:010a`) |
+| 10 | `18d9(3)` |
+| 11 | the thief skills |
+| 12 | `18d9(1)` |
+| 13 | `18d9(0)`, `18d9(1)` |
+| other | nothing |
+
+**Kind 1 unreadied**: the magic-user level L = +0x10E + the old level +0x116 × `tpov_00fe:13d1` (a signed byte);
++0x137..+0x13B = 0, +0x137 = 1, then for each level 2..L the row DS:44AB + 5 × level, columns 1..5, added to the five
+slots (so the rows are increments). The counters are six stack bytes, the first still holding L and the other five
+cleared; for every memorised byte +0x1E..+0x71 whose spell table entry (DS:37DC + 16 × id) has class 2, the count of
+its level (byte 1) rises and when it passes the slots byte +0x136 + level the spell is forgotten (0). Levels past 12
+read the bytes after the rows: the kit carries DS:44AB for every row a signed level reaches (641 bytes,
+`FightKit.CotabMageSlotRows`, from the program's folder). Pending spells (bit 7) read past the table: fixed, they
+are not counted (`original-bugs.md`).
+
+Not ported here, each `[?]`: `tpov_00e3:18d9` (the ability recalculation: `ICotabItemCalls.Recalc18d9` reports it;
+another lane ports it) and the thief skills `tpov_00fe:0aea` (`ThiefSkills`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
+1 is then reported and not run, readied or unreadied (doubling with no rebuild would grow the slots) `[?]`.
+
+## Heal and Cure (`:36d7` / `:37ec`, new in Curse)
+
+Both start with the screen redraw `tpov_00ed:2a29` (display), take the party list head DS:6524 as the default and let
+the player pick a member (`tpov_00ed:2e23`); none picked → the page redrawn, nothing more. Core `CotabPaladin`.
+
+- **Heal**: the heal `tpov_00e3:23d5(target, amount, 0)` with amount = 2 × (paladin level +0x10C + old paladin
+  level +0x114 × `13d1`), signed bytes, the low byte taken; its answer picks one of two messages (display); then the
+  paladin gets effect 0x8C for 1,440 minutes (`tpov_00e3:13f0(c, 0x8C, 0x5A0, 0, 0)`) whether the heal took or not.
+- **Cure**: the six effects DS:082A..082F (read through DS:0829 + k, k = 1..6; the loop counter is the cell DS:7761)
+  are looked for on the target; with none of them a message and the yes/no question `tpov_0104:11e4` (not Y: nothing
+  more). Then DS:6FB6 = 1, each of the six removed (`tpov_00e3:010a`), DS:6FB6 = 0; the cures left +0x191 − 1 when
+  above 0; effect 0x8D for 10,080 minutes (`13f0(c, 0x8D, 0x2760, 0, 1)`) unless the paladin has it; a message.

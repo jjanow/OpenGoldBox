@@ -1,4 +1,5 @@
 using GoldBox.Core.Game;
+using GoldBox.Data.Cotab;
 using GoldBox.Data.Por;
 using GoldBox.Data.Games;
 
@@ -58,7 +59,8 @@ public sealed class ClientResources
     /// <summary>
     /// The character page's name tables (View 0x21084, read s18): gender DS:0FEC + 7·k (record 0x9E), race DS:0F03 +
     /// 10·k (0x2E), alignment DS:0F53 + 17·k (0xA0), class DS:0D38 + 27·k (0x2F), status DS:1047 + 13·k (0x10C) and the
-    /// money lines' coin names DS:0FFA + 11·k (0x21547). Null where not read (another version: our words).
+    /// money lines' coin names DS:0FFA + 11·k (0x21547). Null where not read (another version: our words). On Curse
+    /// (no PoR program) the first five from the module's text keys (docs/re/cotab-program-tables.md §4a).
     /// </summary>
     public Func<int, string?> Gender { get; init; } = _ => null;
     public Func<int, string?> Race { get; init; } = _ => null;
@@ -119,6 +121,12 @@ public sealed class ClientResources
         // The page indexes these with the record byte unchecked (any byte reads whatever lies there, as the program does).
         Func<int, string?> Table(int b, int stride) =>
             k => v13 && k is >= 0 and <= 255 ? program!.PascalString(b + stride * k, stride - 1) : null;
+        // A game without PoR's program (Curse): the module's text keys of its own name tables (CotabTextCatalog), the
+        // entries the program's tables hold; a byte past them reads our words.
+        var keyed = v13 ? null : dir.ModuleTexts();
+        Func<int, string?> Named(int b, int stride, string key) => keyed is null
+            ? Table(b, stride)
+            : k => keyed.TryGetValue(key + k, out var w) ? w : null;
         return new ClientResources
         {
             Texts = new GameText(program),
@@ -133,11 +141,11 @@ public sealed class ClientResources
             OrderMenus = v13 && Ds(OrderMenuDs) is { } o1 && Ds(OrderMenuDs + 41) is { } o2 ? [o1, o2] : null,
             SpellName = id => id is >= 1 and <= 56 ? Ds(SpellNamesDs + 41 * (id - 1)) : null,
             LevelName = l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
-            Gender = Table(GenderDs, 7),
-            Race = Table(RaceDs, 10),
-            Alignment = Table(AlignmentDs, 17),
-            ClassName = Table(ClassDs, 27),
-            StatusName = Table(StatusDs, 13),
+            Gender = Named(GenderDs, 7, CotabTextCatalog.GenderKey),
+            Race = Named(RaceDs, 10, CotabTextCatalog.RaceKey),
+            Alignment = Named(AlignmentDs, 17, CotabTextCatalog.AlignmentKey),
+            ClassName = Named(ClassDs, 27, CotabTextCatalog.ClassKey),
+            StatusName = Named(StatusDs, 13, CotabTextCatalog.StatusKey),
             SheetCoin = Table(SheetCoinDs, 11),
             Spells = program?.Spells(),
             HallTexts = new HallText(program),

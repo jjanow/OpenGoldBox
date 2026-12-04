@@ -110,12 +110,32 @@ place, checking the opcode (PoR's method):
 | Thief by race | DS:3F20 (+0xC26) | race × 8 + skill, races 1–7 | DS:3D3B | follows level 11 (PoR: level 8); races 2–7 equal |
 | Thief by Dexterity | DS:3F33 (+0xCD9) | Dexterity × 5 + skill | DS:3D4E | Dexterity 9–18 equal |
 | Spell slots | DS:42BC, 43E5, 4448, 44AB (+0xBF, +0x18A, +0x245, +0x31B) | level × 5 + spell level 1–5 | DS:40BC, 41D4 (× 3) | **not decoded** `[?]`: the routine adds a table's row to the record's slot counts for every level up to the class level (increments, PoR's rows are totals); which class owns which table is not read |
-| Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race `[?]` (not decoded) |
+| Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race (Create's class choices, `CotabCharacterCreation.ClassChoices`); not a name table: the names are §4a |
 
 Written: `rules/levelStats.json` with THAC0, saves and the three thief tables and **no** `clericSlots` / `mageSlots`
 (optional fields; PoR's file always has them). The `cotab-1.3` rules profile carries the dimensions (experience
 stride 0x63 and levels 2–12, THAC0 13 levels, saves stride 0x3C and levels 1–12, thief levels 1–12); `por-1.3`
 keeps PoR's.
+
+## 4a. The name tables (the character page)
+
+The character page `tpov_00af:0081` (PoR's 0x21084) indexes five string tables with the record byte (signed), each a
+row of Pascal strings of a fixed stride; Create's lists read the same tables. Read s102; each table ends where the
+next begins, which fixes the counts:
+
+| Table | DS | Stride | Entries | Record byte | PoR |
+|---|---|---|---|---|---|
+| Class | 0x0CB8 | 27 | 0..17 (ends at 0x0E9E) | +0x75 | DS:0D38 |
+| Race | 0x0E9E | 10 | 0..7 (ends at 0x0EEE) | +0x74 | DS:0F03 |
+| Alignment | 0x0EEE | 17 | 0..8 (ends at 0x0F87) | +0x11B | DS:0F53 |
+| Gender | 0x0F87 | 7 | 0..1 (the coin names follow at 0x0F95, 11 bytes each) | +0x119 | DS:0FEC |
+| Status | 0x0FE2 | 13 | 0..9 (entry 10 is empty) | +0x195 | DS:1047 |
+
+Curse has no `rules/program.json` (its data segment is not handed to PoR's fixed-offset readers), so the module carries
+these as text keys in `text/en.json` (`CotabTextCatalog.Image`: `PartyMsg.Race0..7`, `Class0..17`, `Gender0..1`,
+`Alignment0..8`, `Status0..9`, read from the player's START.EXE by the importer), and the Client's pages take them
+from there when the game has no PoR program (`ClientResources.Load`). A byte past a table reads whatever lies there
+in the program; the Client shows its own words for it `[?]`. The coin names DS:0F95 (the money lines) are not wired.
 
 ## 5. Not located yet `[?]`
 

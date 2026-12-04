@@ -458,14 +458,22 @@ public static class CotabTextCatalog
     public const int DataSegmentImage = 0xABE0;
 
     /// <summary>START.EXE data-segment strings (image offsets): the start menu's twelve entries (string[40]s at DS:0553 +
-    /// 42·i, the enabled byte after each) and its hotkey line DS:052A; Create's lists: the race names DS:0E9E + 10·code
-    /// (codes 1..7), the class names DS:0CB8 + 27·code (0..16), the genders DS:0F87 + 7·g, the alignments DS:0EEE +
-    /// 17·a (0..8).</summary>
+    /// 42·i, the enabled byte after each) and its hotkey line DS:052A; the name tables Create's lists and the character
+    /// page (<c>tpov_00af:0081</c>) index with the record byte: the race names DS:0E9E + 10·code (0..7, record 0x74),
+    /// the class names DS:0CB8 + 27·code (0..17, 0x75), the genders DS:0F87 + 7·g (0..1, 0x119), the alignments DS:0EEE
+    /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195). Each table ends where the next begins
+    /// (the genders end at the coin names DS:0F95, 11 bytes each, whose seventh ends at DS:0FE2); the status table's
+    /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
         Enumerable.Range(0, 12).Select(i => KeyValuePair.Create($"PartyMsg.MenuEntry{i}", DataSegmentImage + 0x553 + 42 * i))
             .Append(KeyValuePair.Create("PartyMsg.MenuHotkeys", DataSegmentImage + 0x52A))
-            .Concat(Enumerable.Range(1, 7).Select(c => KeyValuePair.Create($"PartyMsg.Race{c}", DataSegmentImage + 0xE9E + 10 * c)))
-            .Concat(Enumerable.Range(0, 17).Select(c => KeyValuePair.Create($"PartyMsg.Class{c}", DataSegmentImage + 0xCB8 + 27 * c)))
+            .Concat(Enumerable.Range(0, 8).Select(c => KeyValuePair.Create($"PartyMsg.Race{c}", DataSegmentImage + 0xE9E + 10 * c)))
+            .Concat(Enumerable.Range(0, 18).Select(c => KeyValuePair.Create($"PartyMsg.Class{c}", DataSegmentImage + 0xCB8 + 27 * c)))
             .Concat(Enumerable.Range(0, 2).Select(g => KeyValuePair.Create($"PartyMsg.Gender{g}", DataSegmentImage + 0xF87 + 7 * g)))
-            .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a))));
+            .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a)))
+            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k))));
+
+    /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
+    public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",
+        AlignmentKey = "PartyMsg.Alignment", StatusKey = "PartyMsg.Status";
 }

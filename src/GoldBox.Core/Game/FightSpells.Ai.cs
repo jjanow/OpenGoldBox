@@ -225,6 +225,7 @@ public sealed partial class FightSpells
     {
         Bind(fight);
         UsingItem = false;
+        bool cotab = fight.Program == FightProgram.Cotab;
         bool scroll = IsScroll(fight.Items, item);
         int spell = 0;
         if (scroll)
@@ -232,11 +233,12 @@ public sealed partial class FightSpells
         else if (item[ItemPower] > 0 && item[ItemKind] < 0x80)
         {
             UsingItem = true;
-            spell = item[ItemPower];
+            // Curse (tpov_00af:2478): the power's low 7 bits, no shift past 0x38 (Curse's spell ids are its own).
+            spell = cotab ? item[ItemPower] & 0x7F : item[ItemPower];
         }
         if (spell == 0)
             return false;
-        if (UsingItem && spell > 0x38)
+        if (UsingItem && spell > 0x38 && !cotab)
             spell -= 0x17;
         if (UsingItem)
             ItemUsed?.Invoke(user, item);
@@ -245,9 +247,15 @@ public sealed partial class FightSpells
         bool done;
         try
         {
-            done = cast is not null
-                ? cast(spell, ai)
-                : CastNow(fight, user, spell, ai ? () => PickAuto(fight, user, spell) : () => playerPick?.Invoke(spell) ?? false);
+            if (cotab && scroll && !CanReadScrollCotab(fight, user))
+            {
+                ScrollFailed?.Invoke(user);
+                done = false;
+            }
+            else
+                done = cast is not null
+                    ? cast(spell, ai)
+                    : CastNow(fight, user, spell, ai ? () => PickAuto(fight, user, spell) : () => playerPick?.Invoke(spell) ?? false);
         }
         finally
         {
@@ -262,6 +270,36 @@ public sealed partial class FightSpells
             return false;
         SpendItem(user, item, scroll, spell);
         return true;
+    }
+
+    /// <summary>Curse: a scroll read failed (<see cref="CanReadScrollCotab"/>; its message, <c>tpov_00ed:1788</c>).</summary>
+    public Action<EclCharacter>? ScrollFailed { get; set; }
+
+    /// <summary>
+    /// Curse's scroll test in <c>tpov_00af:2478</c>: when neither the first old class (<c>tpov_00fe:12aa</c>) nor the
+    /// first class (<c>:1306</c>) is magic-user (5) or cleric (0) and the user has no magic-user (+0x10E) or cleric
+    /// (+0x109) level, only a thief of level 10 and up (+0x10F &gt; 9) reads it, on 1d100 &lt; 76; anyone else reads it.
+    /// </summary>
+    public static bool CanReadScrollCotab(Fight fight, EclCharacter user)
+    {
+        int old = FirstClassCotab(user, CreatureField.LevelsOld), now = FirstClassCotab(user, CreatureField.Levels);
+        if (old == 5 || now == 5 || old == 0 || now == 0)
+            return true;
+        if ((sbyte)user[CreatureField.Levels + 5] >= 1 || (sbyte)user[CreatureField.Levels] >= 1)
+            return true;
+        return (sbyte)user[CreatureField.Levels + 6] > 9 && FightRules.Dice(fight.Random, 1, 100) < 0x4C;
+    }
+
+    /// <summary><c>tpov_00fe:1306</c> (levels +0x109) / <c>:12aa</c> (old levels +0x111): for a human (+0x74 = 7) the
+    /// index of the first non-zero level byte (0..7), 0x11 when that byte is not above 0; 0x11 for other races.</summary>
+    public static int FirstClassCotab(EclCharacter c, CreatureField levels)
+    {
+        if (c[CreatureField.Race] != 7)
+            return 0x11;
+        int k = 0;
+        while (k < 7 && c[levels + k] == 0)
+            k++;
+        return (sbyte)c[levels + k] < 1 ? 0x11 : k;
     }
 
     /// <summary>

@@ -134,7 +134,7 @@ public sealed class NoFightItemScreens : IFightItemScreens
 /// <see cref="Fight"/> and its seams (<see cref="Fight.Map"/>, <see cref="Fight.Moves"/>, <see cref="Fight.Spells"/>).
 /// The menu itself draws no random numbers.
 /// </summary>
-public sealed class FightMenu
+public sealed partial class FightMenu
 {
     /// <summary>VM cells: no magic here ($49E5, word [DS:49D2]+0x1CA), the party attacked an ally ($6E33).</summary>
     public const ushort NoMagicCell = 0x49E5, AttackedAlliesCell = 0x6E33;
@@ -939,7 +939,8 @@ public sealed class FightMenu
                 continue;
             }
             skipped = 0;
-            bool offered = attack ? TargetOffered(cand, range) : Fight.Geometry.Distance(c, cand) <= range;
+            bool offered = attack ? TargetOffered(cand, range)
+                : Fight.Geometry.Distance(c, cand) <= range && (!Cotab || _cotabAimTakesCreature); // Curse: tpov_008d:3027
             var view = new AimView(cand, Fight.Geometry.Distance(c, cand), range, offered) { Attack = attack };
             var key = Chooser.ChooseAim(this, view);
             switch (key)
@@ -1079,7 +1080,7 @@ public sealed class FightMenu
                 offered = false;
             if (who is not null)
             {
-                if (!Targetable(Fight, c, who))
+                if (!Targetable(Fight, c, who) || (Cotab && !_cotabAimTakesCreature)) // Curse: tpov_008d:3395
                     offered = false;
                 if (attack)
                 {
@@ -1228,7 +1229,9 @@ public sealed class FightMenu
         (int X, int Y)? aimed = null;
         EclCharacter? AimOnce(bool squareMode, out bool done)
         {
+            _cotabAimTakesCreature = spell != CotabAimNoCreatureSpell; // Curse: tpov_008d:201c's third argument
             done = AimAt(range, false, squareMode, out var t, out aimed);
+            _cotabAimTakesCreature = true;
             Record.Other = t; // 0x14648: +0x0A = the aim's result
             return t;
         }

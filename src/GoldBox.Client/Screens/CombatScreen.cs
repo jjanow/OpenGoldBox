@@ -453,6 +453,18 @@ public sealed class CombatScreen
             if (input.NewInput is (InputDevice.Keyboard, "OemPeriod"))
                 _selected = (_selected + 1) % n;
         }
+        // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the
+        // cursor walk, Manual (FightMenu.CotabAimKey).
+        if (Curse && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null &&
+            input.NewInput is (InputDevice.Keyboard, var aimKey) && DosKeys.Of(aimKey) is { } dk)
+        {
+            var (aimScan, ext) = FightMenu.CotabMenuRead(dk.Ascii, dk.Scan);
+            if (ext && FightMenu.CotabAimKey(aimScan, ext) == CotabAimCommand.Manual)
+            {
+                answer = AimKey.Manual;
+                return true;
+            }
+        }
         if (input.Pressed(GameAction.MenuLeft)) _selected = (_selected + n - 1) % n;
         if (input.Pressed(GameAction.MenuRight)) _selected = (_selected + 1) % n;
         if (input.Pressed(GameAction.Confirm))

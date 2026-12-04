@@ -1,0 +1,79 @@
+using GoldBox.Client.Play;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
+using GoldBox.Data.Cotab;
+using GoldBox.Data.Dax;
+using GoldBox.Data.Games;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// The character pages' name tables on a game without PoR's program (Curse): <see cref="ClientResources"/> reads them
+/// from the module's text keys (<see cref="CotabTextCatalog"/>, docs/re/cotab-program-tables.md §4a), so the View page
+/// shows the program's words instead of "RACE 7".
+/// </summary>
+public class CotabNameTablesTests
+{
+    private sealed class TextsOnly(IReadOnlyDictionary<string, string> texts) : IGameContent
+    {
+        public IReadOnlyDictionary<string, string>? ModuleTexts() => texts;
+        public string Origin => "texts";
+        public int? ScriptDisk(int script) => null;
+        public int? MapDisk(int id) => null;
+        public MonsterData? Monster(int disk, int id) => null;
+        public IReadOnlyList<byte[]>? TreasureList(int disk, int id) => null;
+        public BaseItemTable? ItemTypes() => null;
+        public PorProgramData? Program() => null;
+        public byte[]? ArtData(string file, int id) => null;
+        public bool NoWrapOffMap(int script) => false;
+        public string? SaveFolder => null;
+        public byte[]? LoadBlock(int disk, int script) => null;
+        public AreaMap? LoadMap(int disk, int id) => null;
+        public IReadOnlyList<DaxPicture>? Picture(string file, int id) => null;
+    }
+
+    [Fact]
+    public void Names_come_from_the_module_keys()
+    {
+        var r = ClientResources.Load(new TextsOnly(new Dictionary<string, string>
+        {
+            [CotabTextCatalog.RaceKey + 7] = "R7", [CotabTextCatalog.ClassKey + 3] = "C3", [CotabTextCatalog.GenderKey + 1] = "G1",
+            [CotabTextCatalog.AlignmentKey + 0] = "A0", [CotabTextCatalog.StatusKey + 4] = "S4",
+        }));
+        Assert.Equal("R7", r.Race(7));
+        Assert.Equal("C3", r.ClassName(3));
+        Assert.Equal("G1", r.Gender(1));
+        Assert.Equal("A0", r.Alignment(0));
+        Assert.Equal("S4", r.StatusName(4));
+        Assert.Null(r.Race(8)); // past the table: our words
+    }
+
+    private static string? Dir()
+    {
+        var d = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR");
+        return string.IsNullOrWhiteSpace(d) || !Directory.Exists(d) ? null : d;
+    }
+
+    public sealed class CotabDataFactAttribute : FactAttribute
+    {
+        public CotabDataFactAttribute()
+        {
+            if (Dir() is null)
+                Skip = "needs GOLDBOX_COTAB_DIR";
+        }
+    }
+
+    [CotabDataFact]
+    public void Curse_program_names_reach_the_page()
+    {
+        var dir = Dir()!;
+        var texts = CotabProgram.Open(new CotabGameDirectory(dir))!.Texts();
+        var r = ClientResources.Load(new TextsOnly(texts));
+        Assert.All(Enumerable.Range(0, 8), k => Assert.False(string.IsNullOrEmpty(r.Race(k))));
+        Assert.All(Enumerable.Range(0, 18), k => Assert.False(string.IsNullOrEmpty(r.ClassName(k))));
+        Assert.All(Enumerable.Range(0, 9), k => Assert.False(string.IsNullOrEmpty(r.Alignment(k))));
+        Assert.All(Enumerable.Range(0, 10), k => Assert.False(string.IsNullOrEmpty(r.StatusName(k))));
+        Assert.Equal(texts[CotabTextCatalog.RaceKey + 7], r.Race(7));
+    }
+}
