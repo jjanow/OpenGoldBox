@@ -361,7 +361,7 @@ public sealed partial class EffectHandlers
     partial void CallHoldHandlers(byte id, EclCharacter c, byte[]? node, bool removed, ref bool handled);
 
     /// <summary>0x2BD18: dice with the count stored in DS:681C first.</summary>
-    private byte DamageDiceRoll(int count, int sides)
+    internal byte DamageDiceRoll(int count, int sides)
     {
         F.DamageDice = (byte)count;
         return Dice(count, sides);

@@ -395,7 +395,8 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
 - Pascal order (creature, range, attack mode, square mode, **creature target**, done, result). The turn menu passes
   (0xFF, 1, 0, 1). The cast's aim `:201c` passes attack mode 0 and creature target = spell ≠ 0x53. With 0, the Aim
   menu `:3027` offers no Target outside attack mode, and the walk `:3395` offers none on a creature (a bare square in
-  square mode still is). Core: `FightMenu._cotabAimTakesCreature`, set by `AimSpell` `[?]` which spell 0x53 is.
+  square mode still is). Core: `FightMenu._cotabAimTakesCreature`, set by `AimSpell`. 0x53 is 83, Dimension Door
+  (`cotab-spells.md` §15).
 - The key dispatch (`FightMenu.CotabAimKey`): N, P, M, T, C as PoR's. An extended key in the set CS:0x3B05 (the eight
   cursor scan codes, and so the digits 1–4 and 6–9 through DS:279F) goes to the walk. The walk then starts on the
   candidate and reads its own keys; the key is not a step. The loop ends on a key in CS:0x3AE5 (Escape, E). The
@@ -411,7 +412,7 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
   `:0014` (`InflictStatus`, 0xECB3, with PoR's dropped-effect list), the handler call `:00c7`.
 - Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read whole and matched under emulation
   (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
-  Curse runs the same code. Left: 0x57 (`tpov_008d:42f2`, the rays) runs nothing `[?]`, and the eight ids whose entry
-  the builder never sets run nothing (a diagnostic) `[?]`.
+  Curse runs the same code; the eight ids `tpov_0064:2ad8` leaves alone are the monsters' specials that
+  `tpov_00c2:658f` sets, ported with the rays 0x57 (s110, §10 "The specials").
 - What fills the cloud lists: Curse's area spells (`tpov_00c2`). Until they are ported a stinking cloud is PoR's
   spell 34 in PoR's list (`EffectHandlers.Clouds`), and handler 40 ends it as PoR's when Curse's list has no match.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Curse of the Azure Bonds v1.3: every effect handler of the table DS:6FC4 (built by tpov_0064:2ad8) run by the
-program itself (por_emu.py, unicorn) on made-up creatures, for GoldBox.Core's CotabHandlerTableTests
+"""Curse of the Azure Bonds v1.3: every effect handler of the table DS:6FC4 (built by tpov_0064:2ad8, the eight monster
+specials 0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84 by tpov_00c2:658f) run by the program itself (por_emu.py, unicorn) on made-up creatures, for GoldBox.Core's CotabHandlerTableTests
 (docs/re/cotab-spells.md §10).
 
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
@@ -14,7 +14,14 @@ arena DS:6EAC, slots DS:66BD, pointers DS:6D4F, the grid rebuilt by tpov_0121:03
 0c5a). The cells DS:6FAC (save roll), 6FAD (effect pending), 6FAE (damage), 6FAF (element mask), 6FB0 (rate), 6FB1
 (spell), 6FB2 (damage dice), 6FB4 (movement count), 6FB5 (no target), 6FB6 (lock), 6FB7 (single / several
 targets), 6FB9 (attack roll), 6FBA / 6FBB (hits in phase 1 / 2), 6FC1 (save type), 6FC2 (last save) and DS:4FD3 (5 = a fight) are random. The handler is called through tpov_00e3:00c7(id, creature,
-record, removed) with DS:759C = 0. Out: the cells, the three combat records, the records' changed bytes, effect lists
+record, removed) with DS:759C = 0; the target pick DS:72BA entry 0 is the fight's tpov_008d:2231 in a fight, the camp's
+tpov_00c2:114d outside. The specials and the rays 0x57 run in a fight with the carrier current (their monster's turn),
+plus 36 cases each with the carrier against two enemies 1..8 squares away. Trapped besides cotab_spell_oracle's: the
+effect message tpov_00ed:218a (logged), START's Delay 083f:029c and the downed blit root:2c23 (they run for ever on the
+made-up screen state); the aim tpov_008d:201c runs for the AI (ai = 1) and is answered from the case for the player;
+the cone's sight walk gets range 0xFFFF (its word is stack residue). Cases kept with no state after: a divide error
+(0x8D, the game stops: 'divideError'), a read through a nil record or creature ('nilRead'), 0x93's call through
+garbage ('undefined'). Out: the cells, the three combat records, the records' changed bytes, effect lists
 and items, the log (trapped display routines, the recalculation tpov_00ed:0c20, the actions end) and RandSeed. The
 output goes in tests/fixtures-private/cotab.
 """
@@ -26,9 +33,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cotab_spell_oracle as so  # noqa: E402
+from por_emu import Emu  # noqa: E402
 from cotab_spell_oracle import Oracle, creature, effect, item, pack, lin, ptrb, COMBAT, U_E3, MODE, CURRENT  # noqa: E402
 
 TABLE = 0x6FC4
+WALK = 0x3F876  # tpov_011c:03f1, the sight walk
 CELLS = [0x6FAC, 0x6FAD, 0x6FAE, 0x6FAF, 0x6FB0, 0x6FB1, 0x6FB2, 0x6FB4, 0x6FB5, 0x6FB6, 0x6FB7, 0x6FB9, 0x6FBA,
          0x6FBB, 0x6FC1, 0x6FC2]
 # effects a carrier may hold besides the handler's own (the ones its handler searches or removes among them)
@@ -36,13 +45,55 @@ OPEN = bytes([23] * 1250).hex()
 POOL = [0x04, 0x0F, 0x16, 0x18, 0x19, 0x1B, 0x23, 0x2A, 0x32, 0x36, 0x37, 0x44, 0x4A, 0x50, 0x79, 0x8E, 0x89, 0x91]
 
 
-# the ids whose DS:6FC4 entry is no handler (docs/re/cotab-spells.md §10, "nil")
-NIL = {0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84}
+# the monsters' specials (class 14) and the rays 0x57 (class 3 and 14) run on a monster's turn in a fight only, the
+# monster being the current character DS:6520: their cases are all in a fight with the carrier current (the draws are
+# still made, so the other cases stay as they were)
+IN_FIGHT = {0x53, 0x56, 0x57, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84}
+
+
+def new_oracle(gamedir):
+    """cotab_spell_oracle's Oracle with the effect message tpov_00ed:218a(text, flag, creature) trapped and logged: in a
+    fight it draws the creature's flash and waits (START's Delay loops and blits, which run for ever under emulation
+    with the made-up screen state); it changes nothing else."""
+    o = Oracle(gamedir)
+
+    def message(em):
+        o.log.append(['effectMessage'])
+        em.pop_ret(10)
+    o.e.trap_ovr(so.U_ED + 0x218A, message)
+    # START 083f:029c, the CRT unit's Delay(ms): its calibrated busy loop (083f:02bf) never ends here (the map removal
+    # tpov_0121:0e6f and the attack's display wait through it); a wait changes nothing
+    o.e.trap_start(0x083F, 0x029C, Emu.ret(2))
+    # START root:2c23, the picture blit the map removal's downed flash draws with (16 bytes of arguments): with the
+    # made-up screen pointers it reads past memory or loops; it draws only
+    o.e.trap_start(0, 0x2C23, Emu.ret(0x10))
+    # the aim tpov_008d:201c(spell, ai, mode, var target): answered from the case's aims for the player (ai = 0), run
+    # as it is for the AI (the target search tpov_008d:3e44 and the sight walk), as the specials' and 0x57's casts pick
+    answered = o.e.traps[o.e.unit_linear(so.AIM)[0]]
+
+    def aim(em):
+        if em.arg(6) & 0xFF == 0:
+            answered(em)
+        else:
+            o.log.append(['aimAi', em.arg(8) & 0xFF])
+    o.e.trap_ovr(so.AIM, aim)
+    # the cone tpov_00c2:17cf's sight walk tpov_011c:03f1 (called at :1917) reads a range word the cone never sets
+    # (stack residue; cotab-spells.md §15 `[?]`): made 0xFFFF (no limit, as Core walks and as cotab_spell_oracle's
+    # cone cases fill it), so a cast from 0x57 or a cone breath does not hang on the emulator's residue
+    cone_ret = (o.e.unitseg[next(p for fo, size, p in o.e.units if fo <= so.U_C2 < fo + size)], 0x191C)
+
+    def walk(em):
+        ip, cs = struct.unpack('<HH', em.rb(em.stack(), 4))
+        if (cs, ip) == cone_ret:
+            em.wb(em.arg(6) * 16 + em.arg(4), b'\xff\xff')
+    o.e.trap_ovr(WALK, walk)
+    return o
 
 
 def table_ids(o):
-    """The ids of DS:6FC4 that have a handler (1..147)."""
-    return [i for i in range(1, 148) if i not in NIL]
+    """The ids of DS:6FC4 (1..147): tpov_0064:2ad8 sets 139 of them and tpov_00c2:658f the other eight (0x53, 0x56, 0x58,
+    0x5A, 0x7E, 0x80, 0x83, 0x84: the monsters' specials of class 14; docs/re/cotab-spells.md §10)."""
+    return list(range(1, 148))
 
 
 def ready_slots(o, p):
@@ -145,10 +196,39 @@ def make_cases(rng, ids, scale):
                       str(0x6FB7): rng.randrange(2), str(0x6FB9): rng.randrange(256), str(0x6FC2): rng.randrange(2),
                       str(0x6FB2): rng.randrange(0, 5), str(0x6FBA): rng.randrange(0, 4), str(0x6FBB): rng.randrange(0, 4),
                       str(0x6FC1): rng.randrange(0, 5)}
-            cases.append({'kind': 'handler', 'spell': 0, 'id': hid, 'creatures': packs, 'current': rng.choice([0, 0, 1]),
+            cur = rng.choice([0, 0, 1])
+            cases.append({'kind': 'handler', 'spell': 0, 'id': hid, 'creatures': packs,
+                          'current': 1 if hid in IN_FIGHT else cur,
                           'who': 1, 'node': node, 'removed': rng.choice([0, 0, 1]), 'combats': combats,
                           'others': others, 'cells': cells_, 'places': places,
-                          'fight': rng.choice([0, 1, 1])})
+                          'fight': 1 if hid in IN_FIGHT else rng.choice([0, 1, 1])})
+    return cases
+
+
+def make_special_cases(rng, scale):
+    """36 more cases for each special and 0x57 (appended, from their own seed, so the cases above stay): the carrier
+    on one side, the other two in play on the other, at 1..8 squares, so each ray, breath and cast branch is met."""
+    cases = []
+    for c in make_cases(rng, sorted(IN_FIGHT), 3 * scale):
+        side = rng.randrange(2)
+        for k, p in enumerate(c['creatures']):
+            r = bytearray.fromhex(p['record'])
+            r[0x197] = side if k == 1 else 1 - side
+            r[0x196], r[0x195] = 1, 0
+            p['record'] = r.hex()
+        x0, y0 = c['places'][1][:2]
+        taken = {(x0, y0)}
+        for k in (0, 2):
+            for _t in range(200):
+                d = rng.randint(1, 8)
+                x, y = x0 + rng.choice([-d, d, rng.randint(-d, d)]), y0 + rng.choice([-d, d, rng.randint(-d, d)])
+                if (x, y) not in taken and 0 <= x < 50 and 0 <= y < 25:
+                    break
+            taken.add((x, y))
+            c['places'][k] = [x, y, 1]
+        c['node'] = c['node'] if c['node'] >= 0 else next(
+            (i for i, e in enumerate(c['creatures'][1]['effects']) if int(e[:2], 16) == c['id']), -1)
+        cases.append(c)
     return cases
 
 
@@ -156,20 +236,34 @@ def main(argv):
     if len(argv) not in (3, 4):
         print(__doc__)
         return 2
-    o = Oracle(argv[1])
+    o = new_oracle(argv[1])
     scale = int(argv[3]) if len(argv) == 4 else 1
     ids = table_ids(o)
     rng = random.Random(20261204)
-    cases = make_cases(rng, ids, scale)
+    cases = make_cases(rng, ids, scale) + make_special_cases(random.Random(20261205), scale)
     out, bad = [], {}
     for i, c in enumerate(cases):
         c['seed'] = o.fresh(rng)
         try:
             c['result'] = run_case(o, c)
-        except Exception as x:  # a handler that does not return under these traps: reported, left out
-            bad.setdefault(c['id'], str(x)[:120])
-            o = Oracle(argv[1])  # an aborted routine leaves the machine's state behind: start afresh
-            continue
+        except Exception as x:
+            if 'int 0x0' in str(x):
+                # the CPU's divide error (INT 0): in the game Turbo Pascal's runtime error 200 ends the program
+                # (0x8D's original bug, docs/re/original-bugs.md); kept with no state after, Core's fix is checked
+                c['result'] = {'divideError': 1}
+            elif getattr(o, 'nil_read', False):
+                # it read through a nil record or creature (low memory) and then a pointer it found there: the
+                # machine's data, kept as a nil read (not compared)
+                c['result'] = {'nilRead': 1}
+            elif c['id'] == 0x93:
+                # the item handler given an effect record reads +0x3D past its 9 bytes and calls that handler id
+                # (tpov_00e3:00c7 past DS:6FC4's 147 entries jumps into other data): undefined, not compared
+                c['result'] = {'undefined': 1}
+            else:  # a handler that does not return under these traps: reported, left out
+                bad.setdefault(c['id'], str(x)[:120])
+                o = new_oracle(argv[1])  # an aborted routine leaves the machine's state behind: start afresh
+                continue
+            o = new_oracle(argv[1])
         out.append(c)
     with open(argv[2], 'w') as f:
         json.dump({'source': 'GAME.OVR / START.EXE v1.3 run under unicorn (tools/scripts/cotab_handler_oracle.py)',
@@ -187,6 +281,9 @@ def run_case(o, case):
     for p in ptrs:
         ready_slots(o, p)
     o.state = {}
+    # the slot pointers DS:6D4F (up to the bodies DS:6E6C) cleared, so a hold's param past the case's creatures reads
+    # a nil creature (left out as a nil read), not a stale pointer of an earlier case
+    o.e.wb(o.e.ds(so.PTRS), bytes(0x6E6C - so.PTRS))
     so.low_map_setup(o, dict(case, cells=OPEN), ptrs)
     return run_after_map(o, case, ptrs)
 
@@ -196,6 +293,9 @@ def run_after_map(o, case, ptrs):
     cur = ptrs[case['current']]
     e.set_dsptr(CURRENT, cur)
     e.set_dsb(MODE, 5 if case.get('fight') else 0)
+    # the target pick DS:72BA entry 0: the fight's tpov_008d:2231 (stub 008d:0066, set with DS:4FD3 = 5 by the fight
+    # tpov_0057:0100), else the camp's tpov_00c2:114d (stub 00c2:0034, put back by tpov_0057:004b)
+    e.set_dsptr(so.ROUTINES, (0x8D, 0x66) if case.get('fight') else (0xC2, 0x34))
     cbs = []
     for i, p in enumerate(ptrs):
         cb = struct.unpack('<HH', e.rb(lin(p) + 0x18D, 4))

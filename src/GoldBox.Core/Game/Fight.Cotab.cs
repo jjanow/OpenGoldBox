@@ -19,6 +19,28 @@ public sealed partial class Fight
     /// party side (+0x197 = 0) `[?]` which spell or monster that is.</summary>
     public const byte CotabDropSideEffect = 0x4D, CotabDropSideNpc = 0xB3;
 
+    /// <summary><c>tpov_00e3:15ab</c>: the first record of each of <see cref="CotabDroppedEffects"/> leaves the creature
+    /// (<c>tpov_00e3:010a</c> with no node), then the 0x4D / 0xB3 side change.</summary>
+    public static void CotabDropEffects(EclCharacter c, IFightEffects effects)
+    {
+        foreach (var id in CotabDroppedEffects)
+            FightRules.RemoveFirstEffect(c, id, effects);
+        if (c.HasEffect(CotabDropSideEffect) && c[CreatureField.Npc] == CotabDropSideNpc)
+            c[FightRules.Hostile] = 0;
+    }
+
+    /// <summary>The drop list of a creature leaving play outside the attack (flee, surrender: PoR's 0x2BDF0, Curse's
+    /// <c>tpov_00e3:14a7</c>): PoR's 0x2BEF4 (<see cref="FightRules.DroppedEffects"/>, with the miscast 74), Curse's
+    /// <c>tpov_00e3:15ab</c> (<see cref="CotabDropEffects"/>).</summary>
+    public static void DropEffects(Fight f, EclCharacter c)
+    {
+        if (f.Program == FightProgram.Cotab)
+            CotabDropEffects(c, f.Effects);
+        else
+            foreach (var id in FightRules.DroppedEffects)
+                FightRules.RemoveFirstEffect(c, id, f.Effects);
+    }
+
     /// <summary>Curse's VM cells of the THAC0 modifiers read by the attack roll <c>tpov_00e3:1245</c>: words
     /// [DS:4FB6]+0x6E2 (party side) and +0x6E0 (the rest), $7F71 / $7F70 (PoR $6E71 / $6E70), low byte, signed.</summary>
     public const ushort CotabPartyThac0Cell = 0x7F71, CotabMonsterThac0Cell = 0x7F70;
@@ -302,10 +324,7 @@ public sealed partial class Fight
         if (def[FightRules.InPlay] == 0)
         {
             down = true;
-            foreach (var id in CotabDroppedEffects)
-                FightRules.RemoveFirstEffect(def, id, Effects);
-            if (def.HasEffect(CotabDropSideEffect) && def[CreatureField.Npc] == CotabDropSideNpc)
-                def[FightRules.Hostile] = 0;
+            CotabDropEffects(def, Effects);
             Effects.Trigger(FightRules.TriggerHpZero, def, State);
             if (def[FightRules.InPlay] == 0 && Geometry is CombatMap map && map.OnMap(def))
                 map.Downed(def, State, sound: !State.FrontEndPlaysDowned);

@@ -330,8 +330,7 @@ public sealed partial class MonsterAi : IFightController
         c[FightRules.Hp] = 0;
         f.Map?.Remove(c);
         f.EndActions(c);
-        foreach (var id in FightRules.DroppedEffects)
-            FightRules.RemoveFirstEffect(c, id, f.Effects);
+        Fight.DropEffects(f, c); // PoR 0x2BEF4, Curse tpov_00e3:15ab (via tpov_00e3:14a7 from tpov_005a:137f)
     }
 
     // ---- Targets ------------------------------------------------------------------------------------------------

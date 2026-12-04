@@ -185,3 +185,40 @@ public partial class CotabSpellProgramTests
         Assert.Equal(0x40, r.Effects.Cells.PendingEffect);
     }
 }
+
+public partial class CotabSpellProgramTests
+{
+    /// <summary>Dimension Door onto a taken square (the oracle's blocked map cases): the program leaves the caster with
+    /// icon size 0 on the aimed square, off the map; fixed (docs/re/original-bugs.md "Curse: Dimension Door onto a taken
+    /// square"), the caster stays on the square it left with its size, and the line is still shown.</summary>
+    [OracleFact]
+    public void Dimension_door_onto_a_taken_square_leaves_the_caster_in_place_with_the_fix()
+    {
+        int blocked = 0;
+        foreach (var k in Of("lowroutine").Where(c => c.GetProperty("spell").GetInt32() == 83 && c.TryGetProperty("cells", out _)))
+        {
+            int cur = k.GetProperty("current").GetInt32();
+            var place = k.GetProperty("places")[cur];
+            var after = k.GetProperty("result").GetProperty("slots")[cur];
+            if (after[3].GetInt32() != 0)
+                continue; // placed: the fix changes nothing (the replay of every case checks it)
+            blocked++;
+            var map = new CombatMap(Kit.Value.Tables);
+            var r = Build(k, _ => map);
+            SetUpMap(k, r, map, []);
+            r.Spells.CotabAsProgram = false;
+            if (k.TryGetProperty("aim", out var aim))
+                r.Spells.Aim = (aim[0].GetInt32(), aim[1].GetInt32());
+            var events = new List<EffectEvent>();
+            r.Spells.Event += (_, _, e) => events.Add(e);
+            r.Spells.Routine(83, r.Current);
+            int slot = cur + 1;
+            Assert.Equal((place[0].GetInt32(), place[1].GetInt32()),
+                ((byte)map.SlotPosition(slot).X, (byte)map.SlotPosition(slot).Y));
+            Assert.Equal(place[2].GetInt32(), map.SlotSize(slot));
+            Assert.Equal(slot, map.Contents(place[0].GetInt32(), place[1].GetInt32()).Slot);
+            Assert.Equal([EffectEvent.SpellTeleported], events);
+        }
+        Assert.True(blocked >= 5, $"only {blocked} blocked cases");
+    }
+}

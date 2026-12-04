@@ -27,6 +27,37 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _rules;
     }
 
+    private Dictionary<string, string>? _texts;
+    private List<string>? _spellNames;
+    private bool _textsRead;
+
+    private void ReadTexts()
+    {
+        if (_textsRead)
+            return;
+        _textsRead = true;
+        if (Cotab.CotabProgram.Open(this) is { } p)
+        {
+            _texts = p.Texts();
+            _spellNames = p.SpellNames();
+        }
+    }
+
+    /// <summary>The program's texts by catalogue key (<see cref="Cotab.CotabTextCatalog"/>), as the importer writes
+    /// them; null without START.EXE / GAME.OVR.</summary>
+    public IReadOnlyDictionary<string, string>? ModuleTexts()
+    {
+        ReadTexts();
+        return _texts;
+    }
+
+    /// <summary>The spell names from the program, as the importer writes them; null without the program.</summary>
+    public IReadOnlyList<string>? ModuleSpellNames()
+    {
+        ReadTexts();
+        return _spellNames;
+    }
+
     private PorViewTables? _view;
     private bool _viewRead;
 

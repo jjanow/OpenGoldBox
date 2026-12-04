@@ -59,6 +59,11 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
     public static FlightAnimation AcidBreath(int fromX, int fromY, int toX, int toY) =>
         new(fromX, fromY, toX, toY, [new(AcidBlock, false, false)], 30);
 
+    /// <summary>Curse's specials and rays (<c>tpov_00ed:1a59</c>(cell 0xD + block), then <c>:1aa4</c> with a frame count
+    /// of 1, 30 ms): the block's first picture from one square to another (0x57's rays, the cone breaths).</summary>
+    public static FlightAnimation Ray(int block, int fromX, int fromY, int toX, int toY) =>
+        new(fromX, fromY, toX, toY, [new(block, false, false)], 30);
+
     /// <summary>
     /// The aim's Next / Prev (0x15B84 with its fly flag, the call at 0x15D02): the cursor box (cell 0x19, set up by
     /// 0x2432(0x19, 0, 0, 0) at 0x15D66 and again after Manual / Target) from the shown candidate's square to the next

@@ -280,7 +280,8 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
     /// <summary>
     /// 0x2BDF0 (the message part aside): a creature in play leaves it: in play 0, status = <paramref name="status"/>,
     /// HP 0 unless the status is 3 (fled), its icon leaves the map, its actions end (START 0x31D7), and it loses its
-    /// <see cref="FightRules.DroppedEffects"/> (0x2BEF4). Nothing happens to a creature already out of play.
+    /// <see cref="FightRules.DroppedEffects"/> (0x2BEF4; Curse's <c>tpov_00e3:14a7</c> runs its own list
+    /// <c>:15ab</c>, <see cref="Fight.CotabDropEffects"/>). Nothing happens to a creature already out of play.
     /// </summary>
     public void PutOutOfPlay(Fight fight, EclCharacter c, CreatureStatus status)
     {
@@ -292,7 +293,6 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
             c[FightRules.Hp] = 0;
         Map.TakeOff(c);
         FightRules.EndActions(fight.Record(c));
-        foreach (var id in FightRules.DroppedEffects)
-            FightRules.RemoveFirstEffect(c, id, fight.Effects);
+        Fight.DropEffects(fight, c); // PoR 0x2BEF4, Curse tpov_00e3:15ab (19 ids, keeps the miscast 0x4A)
     }
 }

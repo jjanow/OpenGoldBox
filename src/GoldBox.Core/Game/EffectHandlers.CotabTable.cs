@@ -243,11 +243,8 @@ public sealed partial class EffectHandlers
                     c.Record[0x191] = (byte)(v / 5 + 1);
                 }
                 return true;
-            case 0x57: // tpov_008d:42f2 (new): four rounds of rays at the other creature (disintegrate, stone, death,
-                       // 2d8 + 1, then the casts of spells 0x54, 0x37 and 0x15 through tpov_00c2:12e1) by its distance: not
-                       // ported [?]; nothing runs (PoR's 87 of the same number would be wrong)
-                Diag("[?] Curse effect handler 0x57 (tpov_008d:42f2, the rays) not ported");
-                return true;
+            case 0x57: // tpov_008d:42f2 (new): up to four rays or casts at the other creature by its distance
+                return CotabSpecial(id, c, node); // EffectHandlers.CotabSpecials.cs
             case 0x8B: // tpov_008d:45c6 (PoR's 75 routine changed): the engulf's hold, two 2d8 attacks
                 CotabHoldAttack(c, node, removed, 0x8B, 2);
                 return true;

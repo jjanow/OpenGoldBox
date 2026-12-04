@@ -101,10 +101,8 @@ public sealed partial class EffectHandlers
                      // cloud spells fill CotabClouds, a cloud only in PoR's list (PoR's spell 34 routine) ends as PoR's.
                 return CotabCloudGone(CotabClouds, c, node);
             case 0x53 or 0x56 or 0x58 or 0x5A or 0x7E or 0x80 or 0x83 or 0x84:
-                // tpov_0064:2ad8 sets no DS:6FC4 entry for these ids (Curse's class 14 lists them): tpov_00e3:00c7 calls
-                // what the table holds there `[?]`. Nothing runs.
-                Diag($"[?] Curse effect handler {id} (an effect, not an item): DS:6FC4 holds no handler for it");
-                return true;
+                // the monsters' specials: DS:6FC4's entries set by tpov_00c2:658f (EffectHandlers.CotabSpecials.cs)
+                return CotabSpecial(id, c, node);
             case >= 128 when node is not { Length: >= 0x3F }:
                 // Curse's lists run ids 0x80–0x93 as effects (9-byte records); PoR's 128 and up are item handlers that
                 // read the item's +0x3D: every one Curse sets is ported (EffectHandlers.CotabTable.cs)

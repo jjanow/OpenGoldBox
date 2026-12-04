@@ -246,11 +246,32 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>The AI's cast begins, or a spell routine shows a direct or animated creature message.</summary>
-    private void SpellEvent(EclCharacter who, int spell, EffectEvent e)
+    internal void SpellEvent(EclCharacter who, int spell, EffectEvent e)
     {
         if (e == EffectEvent.BeginsCasting)
         {
             Say(who, Text[CombatMsg.BeginsCasting]);
+            return;
+        }
+        if (e == EffectEvent.SpellTeleported)
+        {
+            // Curse's Dimension Door tpov_00c2:4931: the caster placed, ScrollView(its square, delta 0, centre)
+            // (tpov_0121:09dd), then tpov_00ed:1788(caster, CS:4927, row 10, pause 1)
+            if (View.Fight?.Map is { } m)
+            {
+                var (x, y) = m.Position(who);
+                View.Scroll(x, y, 0);
+            }
+            Say(who, Text.Effect(EffectTexts.CotabTeleports));
+            return;
+        }
+        if (e == EffectEvent.SpellDeadlyCloudFormed && View.Fight?.Spells is FightSpells ck)
+        {
+            // Curse's Cloud Kill tpov_00c2:4f95: the cells already hold 0x1C; tpov_00ed:1788(caster, CS:4F7B, row 10,
+            // pause 0) over the ground the screen still shows, then ScrollView(aim, 255, centre) draws the cloud, the
+            // game-speed delay (root:57f9) and the clear (tpov_00ed:186f)
+            CloudMessage(who, Text.Effect(EffectTexts.CotabDeadlyCloud), ck.Effects.CotabClouds2.LastOrDefault(),
+                CotabCloud.Cells2, ck.Aim);
             return;
         }
         if (e == EffectEvent.Healed && spell == 3)
@@ -263,6 +284,8 @@ public sealed partial class CombatChooser
         string text = Text[message.Text];
         if (message.Animated)
             ShowHit(who, text, effect: true);
+        else if (e == EffectEvent.SpellCloudFormed && View.Fight?.Spells is FightSpells { Cotab: true } sc)
+            CloudMessage(who, text, sc.Effects.CotabClouds.LastOrDefault(), CotabCloud.Cells1, sc.Aim); // [?] Curse's own line
         else if (e == EffectEvent.SpellCloudFormed && View.Fight?.Spells is FightSpells spells)
         {
             View.Page = null;
@@ -284,6 +307,26 @@ public sealed partial class CombatChooser
         }
         else
             Say(who, text);
+    }
+
+    /// <summary>
+    /// Curse's cloud lines (Stinking Cloud, Cloud Kill): the line under the caster's name from row 10 with no pause while
+    /// the cloud's cells still show the ground they had (<see cref="CotabCloud.Shown"/>), then the view rebuilt on the
+    /// aimed square (ScrollView(aim, 255, centre)), the game-speed pause and rows 10–21 cleared.
+    /// </summary>
+    private void CloudMessage(EclCharacter who, string text, CotabCloud? cloud, int[] cells, (int X, int Y) aim)
+    {
+        View.Page = null;
+        View.Mode = CombatMode.Watch;
+        if (cloud is not null)
+            for (int i = 1; i < cells.Length; i++)
+                if (cloud.Used[i])
+                    (View.HeldGround ??= []).TryAdd(cloud.Cell(cells, i), cloud.Shown[i]);
+        PrintCreatureMessage(who, text, CombatView.MessageTop, false);
+        View.HeldGround = null;
+        View.Scroll(aim.X, aim.Y, 255);
+        Pause(MessageMs);
+        ClearMessageWindow();
     }
 
     /// <summary>

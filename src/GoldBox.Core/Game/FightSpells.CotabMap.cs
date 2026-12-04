@@ -15,7 +15,12 @@ public sealed partial class FightSpells
     /// (<c>tpov_00e3:010a</c>, each with its removal handler). Then the caster's old cells are drawn again
     /// (<c>tpov_0121:0572</c>), it is put on the aimed square DS:7573 / 7574 (<c>tpov_0121:115a</c>(c, x, y, 0):
     /// <see cref="CombatMap.PlaceCotab"/>; a blocked square leaves it with icon size 0, off the map), drawn there and
-    /// "teleports" is shown (row 10). DS:6FB7 is not set.
+    /// its line shown (row 10, <see cref="EffectEvent.SpellTeleported"/>). DS:6FB7 is not set. A blocked square (another
+    /// creature there, terrain 0 or move cost 0xFF) is never offered to the player's aim (the cursor walk
+    /// <c>tpov_008d:3395</c> refuses creatures and cost 0xFF, and terrain 0 blocks its line) but is what the AI's aim
+    /// always picks (<c>tpov_008d:201c</c> → <c>:3e44</c>: an enemy's square; spell table +0x0E = 1); the program then
+    /// leaves the caster off the map: an original bug, fixed (the caster stays where it was);
+    /// <see cref="CotabAsProgram"/> keeps the program's way.
     /// </summary>
     private void CotabDimensionDoor(int spell, EclCharacter caster)
     {
@@ -40,7 +45,18 @@ public sealed partial class FightSpells
                 Effects.RemoveEffect(o, 0x8B);
             }
         }
-        map.PlaceCotab(cur, (sbyte)(byte)Aim.X, (sbyte)(byte)Aim.Y);
+        int slot = map.Slot(cur);
+        var from = map.SlotPosition(slot);
+        int size = map.SlotSize(slot);
+        if (!map.PlaceCotab(cur, (sbyte)(byte)Aim.X, (sbyte)(byte)Aim.Y) && !CotabAsProgram)
+        {
+            // Original bug, fixed (docs/re/original-bugs.md "Curse: Dimension Door onto a taken square"): the program
+            // leaves the caster in play with icon size 0, off the map for the rest of the fight (no move puts it back);
+            // here it stays on the square it left (the spell spent). CotabAsProgram keeps the program's way.
+            map.SetSlotPosition(slot, from.X, from.Y);
+            map.SetSlotSize(slot, size);
+            map.Rebuild();
+        }
         Event?.Invoke(cur, spell, EffectEvent.SpellTeleported);
     }
 
@@ -115,7 +131,10 @@ public sealed partial class FightSpells
             }
             cloud.Under[i] = (byte)terrain;
             if (cloud.Used[i] && CombatArena.InArena(x, y))
+            {
+                cloud.Shown[i] = map.Arena[x, y];
                 map.Arena[x, y] = 0x1C;
+            }
         }
         Event?.Invoke(cur, spell, EffectEvent.SpellDeadlyCloudFormed);
         if (!CotabAsProgram) // original bug, fixed: one check per creature

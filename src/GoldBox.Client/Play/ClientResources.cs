@@ -124,6 +124,7 @@ public sealed class ClientResources
         // A game without PoR's program (Curse): the module's text keys of its own name tables (CotabTextCatalog), the
         // entries the program's tables hold; a byte past them reads our words.
         var keyed = v13 ? null : dir.ModuleTexts();
+        var names = v13 ? null : dir.ModuleSpellNames();
         Func<int, string?> Named(int b, int stride, string key) => keyed is null
             ? Table(b, stride)
             : k => keyed.TryGetValue(key + k, out var w) ? w : null;
@@ -141,7 +142,9 @@ public sealed class ClientResources
             MagicMenu = Ds(MagicMenuDs),
             AlterMenu = Ds(AlterMenuDs),
             OrderMenus = v13 && Ds(OrderMenuDs) is { } o1 && Ds(OrderMenuDs + 41) is { } o2 ? [o1, o2] : null,
-            SpellName = id => id is >= 1 and <= 56 ? Ds(SpellNamesDs + 41 * (id - 1)) : null,
+            SpellName = names is { Count: > 0 }
+                ? id => id >= 1 && id <= names.Count && names[id - 1] is { Length: > 0 } n ? n : null
+                : id => id is >= 1 and <= 56 ? Ds(SpellNamesDs + 41 * (id - 1)) : null,
             LevelName = l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
             Gender = Named(GenderDs, 7, CotabTextCatalog.GenderKey),
             Race = Named(RaceDs, 10, CotabTextCatalog.RaceKey),

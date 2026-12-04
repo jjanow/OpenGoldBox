@@ -212,6 +212,30 @@ public class CombatMapTests
     }
 
     [Fact]
+    public void A_fled_creature_loses_its_games_drop_list()
+    {
+        // PoR's 0x2BDF0 runs 0x2BEF4 (DS:0C14, with 74 = Curse's miscast 0x4A); Curse's tpov_00e3:14a7 (the flee
+        // tpov_008d:0d1b, the surrender tpov_005a:137f) runs tpov_00e3:15ab: its 19 ids (0x0D in, 0x4A out), then a
+        // creature with 0x4D and NPC byte 0xB3 goes to the party side
+        foreach (var cotab in new[] { false, true })
+        {
+            var (fight, map, moves) = Setup((10, 10, 1, 1));
+            var c = fight.List[0];
+            c[CreatureField.Npc] = 0xB3;
+            foreach (byte id in new byte[] { 0x0D, 0x4A, 0x4D })
+                c.Effects.Add([id, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+            var f2 = new Fight(fight.Memory, fight.Encounter, fight.Items, new TurboPascalRandom(7).Next, fight.Controller, map)
+            {
+                Program = cotab ? FightProgram.Cotab : FightProgram.Por,
+            };
+            Assert.True(moves.Flee(f2, c)); // no enemy: away
+            var left = c.Effects.Select(e => e[0]).ToArray();
+            Assert.Equal(cotab ? new byte[] { 0x4A, 0x4D } : new byte[] { 0x0D, 0x4D }, left);
+            Assert.Equal(cotab ? 0 : 1, c[FightRules.Hostile]);
+        }
+    }
+
+    [Fact]
     public void Fleeing_from_an_equally_fast_enemy_draws_one_1d2()
     {
         var (fight, map, moves) = Setup((10, 10, 0, 1), (20, 10, 1, 1));

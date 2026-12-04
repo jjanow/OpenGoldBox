@@ -34,10 +34,10 @@ public partial class CotabSpellProgramTests
         return doc.RootElement.GetProperty("cases").EnumerateArray().Select(e => e.Clone()).ToList();
     });
 
-    /// <summary>The ids not compared: 0x57 (the rays <c>tpov_008d:42f2</c>, not ported, <c>[?]</c> in cotab-spells.md
-    /// §10); 0x36, whose original bug (DS:5D0B for DS:6FC2) Core fixes (<see cref="CotabEffectHandlerTests"/>
-    /// Save_class_elements; docs/re/original-bugs.md); 0x93, an item handler (CotabEffectHandlerTests).</summary>
-    private static readonly HashSet<int> HandlersNotPorted = [0x57, 0x36, 0x93];
+    /// <summary>The ids not compared: 0x36, whose original bug (DS:5D0B for DS:6FC2) Core fixes
+    /// (<see cref="CotabEffectHandlerTests"/> Save_class_elements; docs/re/original-bugs.md); 0x93, an item handler
+    /// (CotabEffectHandlerTests).</summary>
+    private static readonly HashSet<int> HandlersNotPorted = [0x36, 0x93];
 
     /// <summary>Cases whose result is the program's undefined data, not compared: an item handler (0x93) given an effect
     /// record reads +0x3D past its 9 bytes; a hold (0x8B, 0x90) whose param names a combat slot past the case's
@@ -108,10 +108,20 @@ public partial class CotabSpellProgramTests
         byte id = (byte)k.GetProperty("id").GetInt32();
         var who = r.All[k.GetProperty("who").GetInt32()];
         int node = k.GetProperty("node").GetInt32();
-        fx.CallHandler(id, who, node >= 0 ? who.Effects[node] : null, k.GetProperty("removed").GetInt32() != 0);
+        bool removed = k.GetProperty("removed").GetInt32() != 0;
+        var before = (byte[])who.Record.Clone();
+        fx.CallHandler(id, who, node >= 0 ? who.Effects[node] : null, removed);
 
         string what = $"case {n} handler 0x{id:X2}";
         var res = r.Result;
+        if (res.TryGetProperty("divideError", out _))
+        {
+            // the program stops with a divide error (0x8D, docs/re/original-bugs.md): Core's fix, the signed quotient
+            short v = (short)((sbyte)before[0x10C] + (sbyte)before[0x114] * EclMemory.CotabSecondClassActive(who) - 1);
+            if (id != 0x8D || !removed || v >= 0 || who.Record[0x191] != (byte)(v / 5 + 1))
+                fails.Add($"{what}: divide error case, +0x191 {who.Record[0x191]} (sum {v})");
+            return;
+        }
         var want = res.GetProperty("cells");
         var got = new Dictionary<int, byte>
         {
@@ -131,6 +141,11 @@ public partial class CotabSpellProgramTests
         bool endsActions = res.GetProperty("log").EnumerateArray().Any(e => e[0].GetString() == "actionsEnd");
         var wantC = res.GetProperty("combats").EnumerateArray().Select(x => Convert.FromHexString(x.GetString()!)).ToList();
         var wantO = res.GetProperty("combatOthers").EnumerateArray().Select(x => x.GetInt32()).ToList();
+        // the facing tpov_0121:0b3f is trapped by the oracle (logged with its direction): a cast's caster (0x57's
+        // casts, the current character) faces the logged direction
+        var faces = res.GetProperty("log").EnumerateArray().Where(e => e[0].GetString() == "face").ToList();
+        if (faces.Count > 0)
+            wantC[k.GetProperty("current").GetInt32()][CombatRecord.Facing] = (byte)faces[^1][3].GetInt32();
         for (int i = 0; i < r.All.Count; i++)
         {
             var rec = r.Fight.Record(r.All[i]);
@@ -154,12 +169,14 @@ public partial class CotabSpellProgramTests
     {
         var fails = new List<string>();
         var perId = new SortedDictionary<int, int>();
-        int n = 0, nil = 0;
+        int n = 0, nil = 0, divide = 0;
         foreach (var k in HandlerCases.Value)
         {
             int id = k.GetProperty("id").GetInt32();
             perId[id] = perId.GetValueOrDefault(id) + 1;
-            if (k.GetProperty("result").TryGetProperty("nilRead", out _))
+            if (k.GetProperty("result").TryGetProperty("divideError", out _))
+                divide++;
+            else if (k.GetProperty("result").TryGetProperty("nilRead", out _) || k.GetProperty("result").TryGetProperty("undefined", out _))
             {
                 nil++; // the handler read through a nil record or creature (low memory): not compared
                 n++;
@@ -182,6 +199,7 @@ public partial class CotabSpellProgramTests
         Assert.True(fails.Count == 0, $"handlers (fails): {string.Join(" ", byId)}\n" + string.Join("\n", fails.Take(200)));
         Assert.True(perId.Count >= 130, $"{perId.Count} ids");
         Assert.True(nil * 5 < n, $"{nil} of {n} cases read through nil");
+        Assert.True(divide > 0, "no divide-error case of 0x8D");
         Done(fails, n, 1500);
     }
 

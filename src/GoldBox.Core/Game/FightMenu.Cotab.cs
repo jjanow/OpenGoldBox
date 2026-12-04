@@ -18,8 +18,8 @@ public sealed partial class FightMenu
     /// </summary>
     private bool _cotabAimTakesCreature = true;
 
-    /// <summary>The spell whose aim (<c>tpov_008d:201c</c>) passes 0 as Aim's third argument `[?]` which spell 0x53 is
-    /// and why.</summary>
+    /// <summary>The spell whose aim (<c>tpov_008d:201c</c>) passes 0 as Aim's third argument: 0x53 = 83, Dimension Door
+    /// (its square must be free: docs/re/cotab-spells.md §15).</summary>
     public const int CotabAimNoCreatureSpell = 0x53;
 
     /// <summary>

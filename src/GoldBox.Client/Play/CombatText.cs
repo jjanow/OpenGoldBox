@@ -317,6 +317,26 @@ public sealed class CombatText
         [EffectTexts.CotabAbortSpell] = "GIVE UP THE SPELL? ",
         [EffectTexts.CotabAbortYesNo] = "YES NO",
         [EffectTexts.CotabMiscasts] = "FUMBLES THE SPELL",
+        [EffectTexts.CotabTeleports] = "STEPS THROUGH SPACE",
+        [EffectTexts.CotabDeadlyCloud] = "CONJURES A DEADLY FOG",
+        [EffectTexts.CotabGazes] = "GAZES",
+        [EffectTexts.CotabReflects] = "TURNS THE GAZE BACK",
+        [EffectTexts.CotabStoned] = "TURNS TO STONE",
+        [EffectTexts.CotabBreathes] = "BREATHES LIGHTNING",
+        [EffectTexts.CotabSpitsAcid] = "SPITS ACID",
+        [EffectTexts.CotabSpitsAndMisses] = "SPITS ACID WIDE",
+        [EffectTexts.CotabBreathesAcid] = "BREATHES A CONE OF ACID",
+        [EffectTexts.CotabBreathesFire] = "BREATHES A CONE OF FIRE",
+        [EffectTexts.CotabBitesFire] = "SCORCHES WITH FIRE",
+        [EffectTexts.CotabThrowsLightning] = "HURLS A BOLT",
+        [EffectTexts.CotabIsParalyzed] = "IS FROZEN IN PLACE",
+        [EffectTexts.CotabDisintegrateRay] = "SHOOTS A DISINTEGRATION BEAM",
+        [EffectTexts.CotabDisintegrated] = "TURNS TO DUST",
+        [EffectTexts.CotabStoneRay] = "SHOOTS A PETRIFYING BEAM",
+        [EffectTexts.CotabRayStoned] = "TURNS TO STONE",
+        [EffectTexts.CotabDeathRay] = "SHOOTS A DEATH BEAM",
+        [EffectTexts.CotabRayKilled] = "DIES",
+        [EffectTexts.CotabWoundsYou] = "SHOOTS A SEARING BEAM",
     };
 
     private readonly Dictionary<string, string> _effects = [];
@@ -340,13 +360,17 @@ public sealed class CombatText
                 _effects[key] = s;
     }
 
-    /// <summary>A game without PoR's program (Curse): our wordings, with the module's texts by key
-    /// (<paramref name="keyed"/>) for Curse's handler texts (<see cref="EffectTexts.CotabAll"/>).</summary>
+    /// <summary>A game without PoR's program (Curse): the module's texts by key (<paramref name="keyed"/>): the fight
+    /// texts PoR's keys name at Curse's offsets (<c>CombatMsg.*</c>, CotabTextCatalog), the effect texts and Curse's own
+    /// (<see cref="EffectTexts.CotabAll"/>); our wordings for any key the module lacks.</summary>
     public CombatText(IReadOnlyDictionary<string, string>? keyed)
     {
         if (keyed is null)
             return;
-        foreach (var key in EffectTexts.CotabAll)
+        foreach (var id in Table.Keys.Concat(StartTable.Keys))
+            if (keyed.TryGetValue("CombatMsg." + id, out var s))
+                _texts[id] = s;
+        foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll))
             if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
     }

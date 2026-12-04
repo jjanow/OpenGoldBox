@@ -54,6 +54,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <c>rules/program.json</c> (Curse); null when there are none.</summary>
     IReadOnlyDictionary<string, string>? ModuleTexts() => Program()?.Texts;
 
+    /// <summary>The spell names by id (index 0 = spell 1; a module's <c>text/en.json</c>), also without
+    /// <c>rules/program.json</c> (Curse); null when there are none.</summary>
+    IReadOnlyList<string>? ModuleSpellNames() => Program()?.SpellNames;
+
     /// <summary>
     /// The 3D view's program tables (the wall-piece layout DS:0C8C, the sky colour list, the command line): the
     /// program's (<see cref="Program"/>), or a game's own where its other tables are not located yet (Curse: START.EXE

@@ -99,6 +99,20 @@ public sealed partial class FightSpells
             return true;
         }
         var rec = fight.Record(caster);
+        if (Cotab)
+        {
+            // Curse's aim tpov_008d:201c with ai ≠ 0: one search (:3e44, the spell's range, not relaxed, a new
+            // target), refused when the target is helpless (tpov_00ed:0bdb) and the spell's effect (+0x0A) is one of
+            // DS:27CC–27CF; no ally test around the target and no second try (PoR's 0x14611 makes 20)
+            if (!MonsterAi.AcquireTarget(fight, caster, Range(fight, caster, spell), false, true))
+                return false;
+            var ct = rec.Other!;
+            if (FightRules.IsHelpless(ct) && FightRules.HelplessEffects.Contains(info.Effect))
+                return false;
+            target = ct;
+            AimedSquare = SquareOf(fight, ct);
+            return true;
+        }
         byte side = FightSearch.EnemySide(caster);
         for (int tries = 20; tries > 0; tries--)
         {

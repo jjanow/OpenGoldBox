@@ -38,11 +38,37 @@ public static class EffectTexts
         CotabGoesBerzerk = "EffectMsg.CotabGoesBerzerk", CotabParalyzed = "EffectMsg.CotabParalyzed",
         CotabEngulfs = "EffectMsg.CotabEngulfs", CotabHugs = "EffectMsg.CotabHugs";
 
+    /// <summary>Curse's monster specials and rays (<c>tpov_00c2:585e</c>–<c>:62a4</c>, <c>tpov_008d:42f2</c>; §10), keys
+    /// of Curse's catalog as <see cref="CotabSnakes"/>.</summary>
+    public const string CotabGazes = "EffectMsg.CotabGazes",
+        CotabReflects = "EffectMsg.CotabReflects",
+        CotabStoned = "EffectMsg.CotabStoned",
+        CotabBreathes = "EffectMsg.CotabBreathes",
+        CotabSpitsAcid = "EffectMsg.CotabSpitsAcid",
+        CotabSpitsAndMisses = "EffectMsg.CotabSpitsAndMisses",
+        CotabBreathesAcid = "EffectMsg.CotabBreathesAcid",
+        CotabBreathesFire = "EffectMsg.CotabBreathesFire",
+        CotabBitesFire = "EffectMsg.CotabBitesFire",
+        CotabThrowsLightning = "EffectMsg.CotabThrowsLightning",
+        CotabIsParalyzed = "EffectMsg.CotabIsParalyzed",
+        CotabDisintegrateRay = "EffectMsg.CotabDisintegrateRay",
+        CotabDisintegrated = "EffectMsg.CotabDisintegrated",
+        CotabStoneRay = "EffectMsg.CotabStoneRay",
+        CotabRayStoned = "EffectMsg.CotabRayStoned",
+        CotabDeathRay = "EffectMsg.CotabDeathRay",
+        CotabRayKilled = "EffectMsg.CotabRayKilled",
+        CotabWoundsYou = "EffectMsg.CotabWoundsYou";
+
     /// <summary>Curse's Fire Shield menus (<c>tpov_00c2:4c42</c>: the prompt and its words, then the give-up question)
     /// and the miscast word (<c>tpov_00c2:12e1</c>), keys of Curse's catalog as <see cref="CotabSnakes"/>.</summary>
     public const string CotabFlameType = "EffectMsg.CotabFlameType", CotabHotCold = "EffectMsg.CotabHotCold",
         CotabAbortSpell = "EffectMsg.CotabAbortSpell", CotabAbortYesNo = "EffectMsg.CotabAbortYesNo",
         CotabMiscasts = "EffectMsg.CotabMiscasts";
+
+    /// <summary>Curse's two map spells' lines (docs/re/cotab-spells.md §15), keys of Curse's catalog as
+    /// <see cref="CotabSnakes"/>: Dimension Door's (<c>tpov_00c2:4931</c>, CS:4927) and Cloud Kill's
+    /// (<c>tpov_00c2:4f95</c>, CS:4F7B), each shown under the caster's name.</summary>
+    public const string CotabTeleports = "EffectMsg.CotabTeleports", CotabDeadlyCloud = "EffectMsg.CotabDeadlyCloud";
 
     /// <summary>Curse's own keys (<see cref="CotabSnakes"/> …, <see cref="CotabFlameType"/> …).</summary>
     public static readonly IReadOnlyList<string> CotabAll =
@@ -50,7 +76,10 @@ public static class EffectTexts
         CotabSnakes, CotabStupid, CotabLostSpell, CotabUnaffected, CotabRunsAway, CotabConfused, CotabBerserk,
         CotabEnraged, CotabZapped, CotabDispelled, CotabResistsDispelEvil, CotabSuffocates, CotabGoesBerzerk,
         CotabParalyzed, CotabEngulfs, CotabHugs, CotabFlameType, CotabHotCold, CotabAbortSpell, CotabAbortYesNo,
-        CotabMiscasts,
+        CotabMiscasts, CotabTeleports, CotabDeadlyCloud, CotabGazes, CotabReflects, CotabStoned, CotabBreathes,
+        CotabSpitsAcid, CotabSpitsAndMisses, CotabBreathesAcid, CotabBreathesFire, CotabBitesFire, CotabThrowsLightning,
+        CotabIsParalyzed, CotabDisintegrateRay, CotabDisintegrated, CotabStoneRay, CotabRayStoned, CotabDeathRay,
+        CotabRayKilled, CotabWoundsYou,
     ];
 
     /// <summary>Every key (the catalog must hold each one).</summary>

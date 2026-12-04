@@ -227,8 +227,9 @@ else
         };
         var program = content.Program();
         menuProgram = program;
-        player.Chooser.Text = new CombatText(program);
-        if (program?.SpellNames is { Count: > 0 } names)
+        // A game without PoR's program (Curse): the module's texts by key (EffectTexts.CotabAll) and its spell names
+        player.Chooser.Text = program is not null ? new CombatText(program) : new CombatText(content.ModuleTexts());
+        if ((program?.SpellNames ?? content.ModuleSpellNames()) is { Count: > 0 } names)
         {
             var spells = new SpellNames(names);
             player.Chooser.SpellName = id => spells[id];

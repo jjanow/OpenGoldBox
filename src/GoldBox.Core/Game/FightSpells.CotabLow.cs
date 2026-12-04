@@ -566,7 +566,10 @@ public sealed partial class FightSpells
             }
             cloud.Under[i] = (byte)terrain;
             if (cloud.Used[i] && CombatArena.InArena(x, y))
+            {
+                cloud.Shown[i] = map.Arena[x, y];
                 map.Arena[x, y] = 0x1E;
+            }
         }
         Event?.Invoke(cur, spell, EffectEvent.SpellCloudFormed);
         for (int i = 2; i <= 4; i++)
@@ -639,7 +642,7 @@ public sealed partial class FightSpells
     /// rebound 0 on entry (PoR: any wall); a creature there other than the last slot hit: DS:6FAF = 0x0C, a saving
     /// throw of the type (modifier 0), the damage as non-weapon damage halved when saved, DS:6FAF = 0.
     /// </summary>
-    private void CotabBoltHit(ref bool rebound, int lastSlot, int saveType, byte damage, int x, int y)
+    internal void CotabBoltHit(ref bool rebound, int lastSlot, int saveType, byte damage, int x, int y)
     {
         if (_fight?.Geometry is not CombatMap map)
         {
@@ -670,7 +673,7 @@ public sealed partial class FightSpells
     /// line, whose distance starts again from 0, the difference wraps and usually ends the bolt — as read). The walk goes
     /// on along the same line until a rebound or nothing left. DS:6FB7 = 0 at the end.
     /// </summary>
-    private void CotabBolt(bool bonus, int saveType, byte damage, int length)
+    internal void CotabBolt(bool bonus, int saveType, byte damage, int length)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {

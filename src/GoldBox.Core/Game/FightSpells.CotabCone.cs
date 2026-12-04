@@ -81,7 +81,7 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// <c>tpov_00c2:17cf</c>(caster x, caster y, aim x, aim y, width, length): the cone from the current character's
-    /// square towards the aimed square (<see cref="Aim"/>, DS:7573 / 7574), on the combat map. Rebuilds the targets.
+    /// square (the spells; the breaths 0x5A / 0x80 pass the breather's, <paramref name="origin"/>) towards the aimed square (<see cref="Aim"/>, DS:7573 / 7574), on the combat map. Rebuilds the targets.
     /// <list type="number">
     /// <item>The line from the caster to the aim is walked and each step's direction kept (the path).</item>
     /// <item>The aim moves on along the path, over and over, while the distance (from the walk, + 2 per straight and
@@ -101,14 +101,14 @@ public sealed partial class FightSpells
     /// </list>
     /// False when there is no map (nothing changed).
     /// </summary>
-    private bool CotabCone(int length, int width)
+    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null)
     {
-        if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
+        if (_fight?.Geometry is not CombatMap map || Current is not { } cur || (origin is null && !map.OnMap(cur)))
         {
             Diag("[?] Curse's cone (tpov_00c2:17cf) needs the combat map");
             return false;
         }
-        var (cxp, cyp) = map.Position(cur);
+        var (cxp, cyp) = origin ?? map.Position(cur);
         sbyte cx = (sbyte)cxp, cy = (sbyte)cyp, ax = (sbyte)Aim.X, ay = (sbyte)Aim.Y;
         // 1. the path
         var line = new CotabLine(cx, cy, ax, ay);

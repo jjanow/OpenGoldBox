@@ -604,7 +604,12 @@ public sealed partial class EffectHandlers : IFightEffects
             if (rec[CombatRecord.SpellCast] > 0)
             {
                 Emit(c, EffectEvent.CastingLost);
-                SpellLost?.Invoke(c, rec[CombatRecord.SpellCast]);
+                // Curse's tpov_00e3:1fba removes the memorised copy from the damaged creature (tpov_00ed:1520 on
+                // its own record); PoR's START 0x202B from the current character (SpellLost's default)
+                if (Cotab)
+                    FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast]);
+                else
+                    SpellLost?.Invoke(c, rec[CombatRecord.SpellCast]);
                 rec[CombatRecord.SpellCast] = 0;
             }
         }

@@ -51,6 +51,27 @@ HAND = {
     'EffectMsg.CotabAbortSpell': (0x32BE2, 'Fire Shield second menu, CS:4C2D'),
     'EffectMsg.CotabAbortYesNo': (0x32BF0, 'Fire Shield second menu words, CS:4C3B'),
     'EffectMsg.CotabMiscasts': (0x2F26B, 'the miscast, tpov_00c2:12e1, CS:12B6'),
+    'EffectMsg.CotabTeleports': (0x328DC, 'Dimension Door, tpov_00c2:4931, CS:4927'),
+    'EffectMsg.CotabDeadlyCloud': (0x32F30, 'Cloud Kill, tpov_00c2:4f95, CS:4F7B'),
+    # Curse's monster specials tpov_00c2:585e-:62a4 and the rays tpov_008d:42f2 (cotab-spells.md §10)
+    'EffectMsg.CotabGazes': (0x337F3, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabReflects': (0x337FC, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabStoned': (0x33809, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabBreathes': (0x33A08, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabSpitsAcid': (0x33B82, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabSpitsAndMisses': (0x33B8D, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabBreathesAcid': (0x33CCB, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabBreathesFire': (0x33EAB, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabBitesFire': (0x34038, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabThrowsLightning': (0x34155, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabIsParalyzed': (0x3424C, 'monster specials, tpov_00c2:585e-:62a4'),
+    'EffectMsg.CotabDisintegrateRay': (0x175E3, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabDisintegrated': (0x175FC, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabStoneRay': (0x1760E, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabRayStoned': (0x17629, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabDeathRay': (0x17633, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabRayKilled': (0x17645, 'the rays 0x57, tpov_008d:42f2'),
+    'EffectMsg.CotabWoundsYou': (0x1764F, 'the rays 0x57, tpov_008d:42f2'),
 }
 # PoR's own end sequence, intro credits, passwords and file name: Curse has none of them.
 POR_ONLY = re.compile(r'^(End\.|Intro\.|Hall\.(Password|Understood)$|Fight\.Password$)')

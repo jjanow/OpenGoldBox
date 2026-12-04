@@ -18,6 +18,9 @@ public sealed class CotabCloud
     public byte[] Under { get; } = new byte[10];
     /// <summary>+0x10 + i: the cell was clouded (index 1..9).</summary>
     public bool[] Used { get; } = new bool[10];
+    /// <summary>Not the program's: the arena cell as the screen showed it before the cloud's terrain was written (index
+    /// 1..9); the Client keeps it on screen while the cloud's line types (the map is drawn again after it).</summary>
+    public byte[] Shown { get; } = new byte[10];
     /// <summary>+0x1D: Dispel Magic failed against this cloud once (<c>tpov_00c2:31e4</c>); it is never tested again.</summary>
     public bool DispelTried { get; set; }
 

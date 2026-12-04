@@ -1,0 +1,423 @@
+using GoldBox.Core.Ecl;
+
+namespace GoldBox.Core.Game;
+
+// Curse's monster specials (docs/re/cotab-spells.md §10 "The specials"): the eight DS:6FC4 entries tpov_00c2:658f sets
+// (0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84; tpov_0064:2ad8 leaves them alone) and the rays 0x57
+// (tpov_008d:42f2). All run in a fight (class 14, the monster's turn; 0x57 class 3 too). They pick through DS:72BA
+// entry 0 with ai = 1 (the fight's pick tpov_008d:2231, FightSpells.PickAuto for the current character), and the
+// breaths hit through Curse's bolt (tpov_00c2:3986 / :3a44) and cone (:17cf). Matched under emulation
+// (cotab_handler_oracle.py, CotabHandlerTableTests).
+public sealed partial class EffectHandlers
+{
+    /// <summary>The handlers of this file; true when handled.</summary>
+    private bool CotabSpecial(byte id, EclCharacter c, byte[]? node)
+    {
+        switch (id)
+        {
+            case 0x53: // tpov_00c2:585e, the stoning gaze
+                CotabStoningGaze(c);
+                return true;
+            case 0x56: // tpov_00c2:5bee, the acid spit
+                CotabSpit(c, 0x41, 7, 0x1F, CombatSpit.Acid);
+                return true;
+            case 0x83: // tpov_00c2:6091, the fire bite
+                CotabSpit(c, 0x41, 2, 0x33, CombatSpit.Fire);
+                return true;
+            case 0x58: // tpov_00c2:5a5d, the lightning breath (PoR's handler 88 on Curse's cells)
+                CotabLightningBreath(c, node);
+                return true;
+            case 0x5A: // tpov_00c2:5d24, the acid breath (a cone)
+                CotabConeBreath(c, node, 0x30, 6, 1, enemiesOnly: true, EffectTexts.CotabBreathesAcid);
+                return true;
+            case 0x80: // tpov_00c2:5f04, the fire breath (a cone)
+                CotabConeBreath(c, node, 0x21, 9, 3, enemiesOnly: false, EffectTexts.CotabBreathesFire);
+                return true;
+            case 0x84: // tpov_00c2:61b1, the thrown lightning
+                CotabThrownLightning(c);
+                return true;
+            case 0x7E: // tpov_00c2:62a4, the paralysing gaze
+                CotabParalysingGaze(c);
+                return true;
+            case 0x57: // tpov_008d:42f2, the rays
+                CotabRays(c);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private enum CombatSpit { Acid, Fire }
+
+    /// <summary>The fight and its spells, or null with a diagnostic (the specials need both).</summary>
+    private (Fight Fight, FightSpells Spells)? CotabSpecialFight(byte id)
+    {
+        if (_attached is { Spells: FightSpells s } f)
+            return (f, s);
+        Diag($"[?] Curse's special 0x{id:X2} needs the fight's spells (FightSpells)");
+        return null;
+    }
+
+    /// <summary>
+    /// DS:72BA entry 0 (spell, ai = 1, var done): in a fight <c>tpov_008d:2231</c>, the AI's pick for the current
+    /// character (<see cref="FightSpells.PickAuto"/>): the targets DS:744E / 744F, the aim DS:7573 / 7574; returns done
+    /// (DS:7760). Outside a fight the camp's <c>tpov_00c2:114d</c> `[?]` (the specials run in a fight only).
+    /// </summary>
+    private bool CotabSpecialPick(Fight f, FightSpells s, int spell)
+    {
+        if (!InCombat)
+        {
+            Diag("[?] a Curse special outside a fight would pick through tpov_00c2:114d (not ported)");
+            return false;
+        }
+        if (Current is not { } cur)
+            return false;
+        return s.PickAuto(f, cur, spell);
+    }
+
+    /// <summary>The flight (<c>tpov_00ed:1a59</c>(cell) then <c>:1aa4</c>(from, to, frames, delay)) between two creatures
+    /// on the map.</summary>
+    private void CotabFly(EclCharacter from, EclCharacter? to, Func<int, int, int, int, FlightAnimation> flight) =>
+        Fly(from, to, flight);
+
+    /// <summary>
+    /// <c>tpov_00c2:585e</c> (0x53), the stoning gaze (PoR's handler 83 with a pick): the combat record's other creature
+    /// cleared, the pick (spell 0x41). With an other creature then: DS:6FBD = it, the text "gazes" (row 10, no pause),
+    /// the gaze's flight (cell 0x12, 4 frames, 45 ms). When the gazer carries 0x7F, the first readied item (+0x34) of the
+    /// target with 0x76 at +0x2F, +0x30 or +0x31 reflects it: its text on the target (row 12, no pause), the flight
+    /// back, and the gazer is the victim (DS:6FBD). The victim saves (type 1); failed: stone (status 7, its text,
+    /// <c>tpov_00e3:0014</c>).
+    /// </summary>
+    private void CotabStoningGaze(EclCharacter c)
+    {
+        if (CotabSpecialFight(0x53) is not var (f, s))
+            return;
+        var rec = F.Record(c);
+        rec.Other = null;
+        CotabSpecialPick(f, s, 0x41);
+        if (rec.Other is not { } o)
+            return;
+        Cells.Other = o;
+        CotabLine(c, EffectTexts.CotabGazes, 10, false);
+        CotabFly(c, o, FlightAnimation.Gaze);
+        var victim = o;
+        if (FindEffect(c, 0x7F) is not null)
+            foreach (var it in o.Items)
+                if (it.Length > 0x34 && it[0x34] != 0 && (it[0x2F] == 0x76 || it[0x30] == 0x76 || it[0x31] == 0x76))
+                {
+                    CotabLine(o, EffectTexts.CotabReflects, 12, false);
+                    CotabFly(o, c, FlightAnimation.Gaze);
+                    victim = c;
+                    Cells.Other = c;
+                    break;
+                }
+        if (!SavingThrow(victim, 1, 0))
+            CotabDies(victim, 7, EffectTexts.CotabStoned);
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:5bee</c> (0x56, the acid spit) and <c>:6091</c> (0x83, the fire bite): the pick (spell 0x41),
+    /// DS:6FBD = the combat record's other creature, 1d100. The spit: other within <paramref name="reach"/> − 1 squares
+    /// (<c>tpov_00ed:2708</c> below 7) and the roll below <paramref name="below"/> (0x1F): "spits acid" (row 10, pause),
+    /// the flight (cell 0x17, 1 frame, 30 ms), the other saves (type 3) and takes the spitter's max HP (+0x78) as
+    /// non-weapon damage, halved when saved; within reach but the roll missed: "spits acid and misses". The bite: the
+    /// roll below 0x33 first, then the other adjacent (distance below 2): DS:6FAF = 1, the actions end (DS:7760 = 1),
+    /// "breathes fire", the same flight, a save (type 3) and 7 damage halved when saved. No other creature: nothing
+    /// (the program reads the distance through the nil pointer first).
+    /// </summary>
+    private void CotabSpit(EclCharacter c, int spell, int reach, byte below, CombatSpit kind)
+    {
+        if (CotabSpecialFight(kind == CombatSpit.Acid ? (byte)0x56 : (byte)0x83) is not var (f, s))
+            return;
+        CotabSpecialPick(f, s, spell);
+        var o = F.Record(c).Other;
+        Cells.Other = o;
+        byte roll = Dice(1, 100);
+        if (o is null)
+        {
+            Diag("[?] a Curse spit or bite with no other creature: the distance reads 0000:xxxx");
+            return;
+        }
+        if (Geometry is null)
+        {
+            Diag("[?] a Curse spit or bite needs the distance (IFightGeometry)");
+            return;
+        }
+        if (kind == CombatSpit.Acid)
+        {
+            if (Geometry.Distance(o, c) >= reach)
+                return;
+            if (roll >= below)
+            {
+                CotabLine(c, EffectTexts.CotabSpitsAndMisses, 10, true);
+                return;
+            }
+            CotabLine(c, EffectTexts.CotabSpitsAcid, 10, true);
+        }
+        else
+        {
+            if (roll >= below || Geometry.Distance(o, c) >= reach)
+                return;
+            F.DamageFlags = 1;
+            FightRules.EndActions(F.Record(c));
+            CotabLine(c, EffectTexts.CotabBitesFire, 10, true);
+        }
+        CotabFly(c, o, FlightAnimation.AcidBreath);
+        bool saved = SavingThrow(o, 3, 0);
+        NonWeaponDamage(o, kind == CombatSpit.Acid ? c[HpMax] : (byte)7, 2, saved);
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:5a5d</c> (0x58), the lightning breath, PoR's handler 88 on Curse's cells: not when the round counter
+    /// (DS:75A7) is not 0 and 1d100 ≤ 50. DS:6FAF = 0x24; "breathes" (row 10, pause); the pick (spell 0x33); the aim
+    /// becomes the breather's square + the sign of (aim − square) on each axis, one more where that is + 1; the
+    /// breather's invisibility goes; the flight (cell 0x13, 4 frames, 50 ms) to the aim; Curse's bolt hit on the aim
+    /// and the bolt (length 10, no bonus), both save type 3 and damage = the breather's max HP (+0x78). The record's
+    /// byte 3 above 0xFD counts down, else the record goes; the actions end.
+    /// </summary>
+    private void CotabLightningBreath(EclCharacter c, byte[]? node)
+    {
+        if (F.RoundCounter != 0 && Dice(1, 100) <= 0x32)
+            return;
+        if (CotabSpecialFight(0x58) is not var (f, s))
+            return;
+        if (f.Geometry is not CombatMap map || !map.OnMap(c))
+        {
+            Diag("[?] Curse's lightning breath needs the combat map");
+            return;
+        }
+        F.DamageFlags = 0x24;
+        var (px, py) = map.Position(c);
+        CotabLine(c, EffectTexts.CotabBreathes, 10, true);
+        CotabSpecialPick(f, s, 0x33);
+        int ax = (sbyte)(byte)(px + Math.Sign((sbyte)(byte)s.Aim.X - px)), ay = (sbyte)(byte)(py + Math.Sign((sbyte)(byte)s.Aim.Y - py));
+        if (ax == px + 1)
+            ax++;
+        if (ay == py + 1)
+            ay++;
+        s.Aim = ((byte)ax, (byte)ay);
+        RemoveInvisibility(c);
+        F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)ax, (sbyte)(byte)ay));
+        bool rebound = false;
+        s.CotabBoltHit(ref rebound, 0, 3, c[HpMax], s.Aim.X, s.Aim.Y);
+        s.CotabBolt(false, 3, c[HpMax], 10);
+        if (node is not { Length: > 3 })
+            Diag("[?] handler 0x58 with a nil record reads 0000:0003");
+        else if (node[3] > 0xFD)
+            node[3]--;
+        else
+            RemoveEffect(c, 0x58, node);
+        FightRules.EndActions(F.Record(c));
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:5d24</c> (0x5A, acid) and <c>:5f04</c> (0x80, fire), the cone breaths: DS:7760 = 0 (acid only); in
+    /// the first round (DS:75A7 = 0) the record's byte 3 = 3; with byte 3 not 0: DS:6FAF = the element, the pick (spell
+    /// 0x3D; done to DS:7760); picked: the cone (<c>:17cf</c>) from the breather's square to the aim (length, width).
+    /// Acid: any listed target not on the side the breather fights (<c>tpov_00ed:2564</c>) sets DS:7760 = 0. Picked and
+    /// a target listed: the text (row 10, pause), the flight (cell 0x12, 1 frame, 30 ms) to the first target, each
+    /// target saves (type 3) and takes the breather's max HP (+0x78), halved when saved; byte 3 − 1; the actions end.
+    /// </summary>
+    private void CotabConeBreath(EclCharacter c, byte[]? node, byte element, int length, int width, bool enemiesOnly, string key)
+    {
+        byte id = enemiesOnly ? (byte)0x5A : (byte)0x80;
+        if (node is not { Length: > 3 })
+        {
+            Diag($"[?] handler 0x{id:X2} with a nil record reads 0000:0003");
+            return;
+        }
+        if (CotabSpecialFight(id) is not var (f, s))
+            return;
+        if (f.Geometry is not CombatMap map || !map.OnMap(c))
+        {
+            Diag($"[?] Curse's breath 0x{id:X2} needs the combat map");
+            return;
+        }
+        if (F.RoundCounter == 0)
+            node[3] = 3;
+        if (node[3] == 0)
+            return;
+        F.DamageFlags = element;
+        var origin = map.Position(c);
+        bool done = CotabSpecialPick(f, s, 0x3D);
+        if (done)
+            s.CotabCone(length, width, origin);
+        if (enemiesOnly)
+        {
+            byte side = FightSearch.EnemySide(c);
+            foreach (var t in s.Targets)
+                if (t is null || t[Hostile] != side)
+                    done = false;
+        }
+        if (!done || s.Targets.Count == 0)
+            return;
+        CotabLine(c, key, 10, true);
+        CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
+        foreach (var t in s.Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            bool saved = SavingThrow(t, 3, 0);
+            NonWeaponDamage(t, c[HpMax], 2, saved);
+        }
+        node[3]--;
+        FightRules.EndActions(F.Record(c));
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:61b1</c> (0x84), the thrown lightning, while the round counter (DS:75A7) is below 4: "throws
+    /// lightning" (row 10, pause), the pick (spell 0x33), the thrower's invisibility goes, the flight (cell 0x13, 4
+    /// frames, 50 ms) to the aim, Curse's bolt hit on the aim (save type 4, 16d6, the count to DS:6FB2) and the bolt
+    /// (length 10, no bonus, save type 4, another 16d6); the actions end. The aim is the pick's, not moved.
+    /// </summary>
+    private void CotabThrownLightning(EclCharacter c)
+    {
+        if (F.RoundCounter >= 4)
+            return;
+        if (CotabSpecialFight(0x84) is not var (f, s))
+            return;
+        if (f.Geometry is not CombatMap map || !map.OnMap(c))
+        {
+            Diag("[?] Curse's thrown lightning needs the combat map");
+            return;
+        }
+        var (px, py) = map.Position(c);
+        CotabLine(c, EffectTexts.CotabThrowsLightning, 10, true);
+        CotabSpecialPick(f, s, 0x33);
+        RemoveInvisibility(c);
+        F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)s.Aim.X, (sbyte)(byte)s.Aim.Y));
+        bool rebound = false;
+        s.CotabBoltHit(ref rebound, 0, 4, DamageDiceRoll(16, 6), s.Aim.X, s.Aim.Y);
+        s.CotabBolt(false, 4, DamageDiceRoll(16, 6), 10);
+        FightRules.EndActions(F.Record(c));
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:62a4</c> (0x7E), the paralysing gaze: the combat record's other creature cleared, the pick (spell
+    /// 0x24), DS:6FBD = the other creature. With one: "gazes" (row 10, no pause), the gaze's flight (cell 0x12, 4
+    /// frames, 45 ms); it saves (type 1); failed: Hold 0x34 for 60 minutes (param 0xFF, no removal call;
+    /// <c>tpov_00e3:13f0</c>, no immunity test) and "is paralyzed" on it (row 10, no pause).
+    /// </summary>
+    private void CotabParalysingGaze(EclCharacter c)
+    {
+        if (CotabSpecialFight(0x7E) is not var (f, s))
+            return;
+        var rec = F.Record(c);
+        rec.Other = null;
+        CotabSpecialPick(f, s, 0x24);
+        var o = rec.Other;
+        Cells.Other = o;
+        if (o is null)
+            return;
+        CotabLine(c, EffectTexts.CotabGazes, 10, false);
+        CotabFly(c, o, FlightAnimation.Gaze);
+        if (SavingThrow(o, 1, 0))
+            return;
+        AddEffect(o, 0x34, 0x3C, 0xFF, false);
+        CotabLine(o, EffectTexts.CotabIsParalyzed, 10, false);
+    }
+
+    /// <summary>
+    /// <c>tpov_008d:42f2</c> (0x57), the rays. The combat record's other creature cleared; the search (<c>:41c1</c>(1):
+    /// <c>:3e44</c> range 0xFF, not relaxed, a new target; its sight walk <c>tpov_011c:03f1</c> only sets the cast's
+    /// done byte, which the cast overwrites). Up to four rounds, each: the other creature (+0x0A) and its distance
+    /// (<c>tpov_00ed:2708</c>, a byte); one round used; with an other creature the first that applies, each once:
+    /// <list type="bullet">
+    /// <item>distance ≤ 2: "fires a disintegrate ray" (row 10, pause), the flight (cell 0x12, 1 frame, 30 ms), a save
+    /// (type 3), failed: "is disintegrated", gone (status 8; <c>tpov_00e3:0014</c>);</item>
+    /// <item>≤ 3: the stone ray (cell 0x17), save type 1, failed: stone (7);</item>
+    /// <item>≤ 4: the death ray (cell 0x12), save type 0, failed: dead (6);</item>
+    /// <item>≤ 5: "wounds you" (cell 0x12), 2d8 (count to DS:6FB2) + 1 non-weapon damage, no save;</item>
+    /// <item>else the casts through <c>tpov_00c2:12e1</c>(spell, ai 1, announce 1) by the current character: spell 0x54,
+    /// then 0x37, then 0x15.</item>
+    /// </list>
+    /// After a ray (not a cast) the search again (<c>:41c1</c>(0): the target kept while it is an enemy in play that may
+    /// be chosen). The rounds end early when the combat record holds no other creature.
+    /// </summary>
+    private void CotabRays(EclCharacter c)
+    {
+        if (CotabSpecialFight(0x57) is not var (f, s))
+            return;
+        if (Geometry is null)
+        {
+            Diag("[?] handler 0x57 needs the distance (IFightGeometry)");
+            return;
+        }
+        var rec = F.Record(c);
+        rec.Other = null;
+        MonsterAi.AcquireTarget(f, c, 0xFF, false, true);
+        byte flags = 0;
+        int rounds = 4;
+        do
+        {
+            var o = rec.Other;
+            rounds--;
+            if (o is null)
+                continue;
+            byte dist = (byte)Geometry.Distance(c, o);
+            if (dist <= 2 && (flags & 1) == 0)
+            {
+                flags |= 1;
+                CotabRay(f, c, o, EffectTexts.CotabDisintegrateRay, FlightAnimation.SpellBlock, 3, 8, EffectTexts.CotabDisintegrated);
+            }
+            else if (dist <= 3 && (flags & 2) == 0)
+            {
+                flags |= 2;
+                CotabRay(f, c, o, EffectTexts.CotabStoneRay, FlightAnimation.AcidBlock, 1, 7, EffectTexts.CotabRayStoned);
+            }
+            else if (dist <= 4 && (flags & 4) == 0)
+            {
+                flags |= 4;
+                CotabRay(f, c, o, EffectTexts.CotabDeathRay, FlightAnimation.SpellBlock, 0, 6, EffectTexts.CotabRayKilled);
+            }
+            else if (dist <= 5 && (flags & 8) == 0)
+            {
+                flags |= 8;
+                CotabLine(c, EffectTexts.CotabWoundsYou, 10, true);
+                CotabFly(c, o, (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
+                NonWeaponDamage(o, (byte)(DamageDiceRoll(2, 8) + 1), 0, false);
+                MonsterAi.AcquireTarget(f, c, 0xFF, false, false);
+            }
+            else if ((flags & 0x10) == 0)
+            {
+                CotabRayCast(f, s, 0x54);
+                flags |= 0x10;
+            }
+            else if ((flags & 0x20) == 0)
+            {
+                CotabRayCast(f, s, 0x37);
+                flags |= 0x20;
+            }
+            else if ((flags & 0x40) == 0)
+            {
+                CotabRayCast(f, s, 0x15);
+                flags |= 0x40;
+            }
+        }
+        while (rounds != 0 && rec.Other is not null);
+    }
+
+    /// <summary>One of 0x57's three save-or-else rays (<c>tpov_008d:4159</c> draws its flight), then the search again.</summary>
+    private void CotabRay(Fight f, EclCharacter c, EclCharacter o, string fires, int block, int saveType, byte status, string fate)
+    {
+        CotabLine(c, fires, 10, true);
+        CotabFly(c, o, (fx, fy, tx, ty) => FlightAnimation.Ray(block, fx, fy, tx, ty));
+        if (!SavingThrow(o, saveType, 0))
+            CotabDies(o, status, fate);
+        MonsterAi.AcquireTarget(f, c, 0xFF, false, false);
+    }
+
+    /// <summary><c>tpov_00c2:12e1</c>(spell, ai 1, announce 1, var done) from 0x57: the current character casts, the AI
+    /// picking (<see cref="FightSpells.CastNow"/> with <see cref="FightSpells.PickAuto"/>).</summary>
+    private void CotabRayCast(Fight f, FightSpells s, int spell)
+    {
+        if (!InCombat)
+        {
+            Diag("[?] handler 0x57's cast outside a fight (tpov_00c2:12e1's camp branch, not ported)");
+            return;
+        }
+        if (Current is not { } cur)
+            return;
+        s.CastNow(f, cur, spell, () => s.PickAuto(f, cur, spell));
+    }
+}
