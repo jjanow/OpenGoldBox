@@ -103,4 +103,4 @@ Curse's own after it), Buy's calls and list rows. Found on the way: Curse's effe
 - The carry test's strength allowance (`tpov_00ed:1440`) is PoR's `Carrying.StrengthAllowance` on Curse's record
   `[?]` (not compared: the oracle scripts the test).
 - The module's heal names come from the text keys; without them the Client shows its own `[?]`.
-- Whether Raise Dead should also lower the permanent Constitution is not decided (the program does not).
+- Raise Dead lowers only 0x19 in the program; decided s105: also lower the permanent 0x18 (a bug fix, not built yet).
