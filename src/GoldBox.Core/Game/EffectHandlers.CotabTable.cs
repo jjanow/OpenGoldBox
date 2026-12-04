@@ -9,6 +9,9 @@ namespace GoldBox.Core.Game;
 // distance (IFightGeometry.Distance), tpov_00ed:218a + :186f the effect message, tpov_00ed:1788 the message line.
 public sealed partial class EffectHandlers
 {
+    /// <summary>[Test seam] Handler 0x54 the program's way: HP + 8, a byte, no cap (the s108 fix off).</summary>
+    internal bool CotabElectricityAsProgram { get; set; }
+
     /// <summary>The spell table (DS:37DC + 16·id; Curse's): Minor Globe reads a spell's level (+1).</summary>
     public SpellTable? SpellTable { get; set; }
 
@@ -149,13 +152,17 @@ public sealed partial class EffectHandlers
                         F.PendingDamage = 0;
                 }
                 return true;
-            case 0x54: // tpov_0064:19e1 (PoR's 86 routine): electricity: nothing of it and HP + 8 (a byte, no cap); the
-                       // 1d8 it rolls is not used [?]
+            case 0x54: // tpov_0064:19e1 (PoR's 86 routine): electricity: nothing of it and HP + 8 (a byte, no cap; the
+                       // 1d8 it rolls is not used). Original bug, fixed (decided s108, original-bugs.md "Curse: the
+                       // electricity heal"): HP + the 1d8, at most max HP; CotabElectricityAsProgram keeps the program's
                 if ((F.DamageFlags & 4) != 0)
                 {
                     Nullify(0);
-                    Dice(1, 8);
-                    c[Hp] = (byte)(c[Hp] + 8);
+                    byte heal = Dice(1, 8);
+                    if (CotabElectricityAsProgram)
+                        c[Hp] = (byte)(c[Hp] + 8);
+                    else
+                        c[Hp] = (byte)Math.Min(c[Hp] + heal, Math.Max((int)c[Hp], c[HpMax]));
                 }
                 return true;
             case 0x55: // tpov_0064:1a14 (PoR's 96 routine): the attacker's weapon of base byte 7 = 1 → damage 1

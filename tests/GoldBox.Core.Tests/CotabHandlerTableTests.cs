@@ -76,6 +76,7 @@ public partial class CotabSpellProgramTests
         if (r.InFight) // Curse's map removal tpov_0121:0e6f leaves the combat record alone outside a fight
             r.Effects.LeaveMap = c => map.Remove(c, shown: true);
         r.Effects.CotabMirrorAsProgram = true;
+        r.Effects.CotabElectricityAsProgram = true;
         var others = k.GetProperty("others").EnumerateArray().Select(x => x.GetInt32()).ToList();
         var combats = k.GetProperty("combats").EnumerateArray().Select(x => Convert.FromHexString(x.GetString()!)).ToList();
         for (int i = 0; i < r.All.Count; i++)
@@ -182,5 +183,27 @@ public partial class CotabSpellProgramTests
         Assert.True(perId.Count >= 130, $"{perId.Count} ids");
         Assert.True(nil * 5 < n, $"{nil} of {n} cases read through nil");
         Done(fails, n, 1500);
+    }
+
+    /// <summary>The handler 0x54 fix (decided s108, docs/re/original-bugs.md): electricity heals the 1d8 the handler
+    /// rolls, at most max HP; the program adds a flat 8 to the byte (no cap, wrapping past 255).</summary>
+    [OracleFact]
+    public void Electricity_heals_its_1d8_up_to_max_hp_with_the_fix()
+    {
+        foreach (bool asProgram in new[] { true, false })
+            foreach (var (hp, max) in new (byte, byte)[] { (10, 100), (95, 100), (250, 255) })
+            {
+                var r = Build(Of("lowroutine").First());
+                var c = r.Current;
+                c[FightRules.Hp] = hp;
+                c[FightRules.HpMax] = max;
+                r.Fight.State.DamageFlags = 4;
+                r.Effects.CotabElectricityAsProgram = asProgram;
+                var twin = new TurboPascalRandom(r.Rng.Seed);
+                byte roll = FightRules.Dice(x => (ushort)twin.Next(x), 1, 8);
+                r.Effects.CallHandler(0x54, c, null, false);
+                byte want = asProgram ? (byte)(hp + 8) : (byte)Math.Min(hp + roll, max);
+                Assert.Equal(want, c[FightRules.Hp]);
+            }
     }
 }

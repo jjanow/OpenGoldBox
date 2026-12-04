@@ -448,7 +448,9 @@ record +0x0A, which the handler copies to DS:6FBD.
   shows its text (CS:17A6). Removed: an NPC byte 0xB3 → 0; hostile = 0 (0x4D) or the record's param (0x89).
 - **0x51** `:197f`: damage halved. **0x52** `:1990`: fire or cold → a saving throw (type 4); saved against a spell
   whose save byte (+8) is set → nothing, else halved. **0x54** `:19e1` (PoR's 86 routine): electricity → nothing of it,
-  and HP + 8 (a byte, no cap); the 1d8 it rolls just before is not used `[?]`. **0x55** `:1a14` (PoR's 96 routine):
+  and HP + 8 (a byte, no cap); the 1d8 it rolls just before is not used. An original bug, fixed (decided s108,
+  `original-bugs.md`): HP + the 1d8, at most max HP (`EffectHandlers.CotabElectricityAsProgram` keeps the program's
+  way for the oracle). **0x55** `:1a14` (PoR's 96 routine):
   the attacker's weapon of base byte 7 = 1 → damage 1.
 - **0x57** `tpov_008d:42f2` (new): up to four rounds against the other creature by its distance: within 2 a
   disintegrate ray (save type 3 or gone, status 8), within 3 a stone ray (save type 1 or stone, 7), within 4 a death
@@ -571,7 +573,7 @@ DS:744F, which the program reads even with no target (a stale pointer: Core then
   more targets would leave it unset, but the fight's pick `tpov_008d:2231` gives 23 (pick mode 6) at most 3 and 49,
   94 (mode 7) at most 4, and the camp's pick refuses them (DS:37E3 = 0): not reached), then `:1b24`(modifier), shared with ids 79 and 81: from the last target
   to the first (nil skipped), a further target gets the cast's flight (display); for ids 0x4F and 0x51 the last target
-  counts as saved with save byte 1, others save (type +9, the modifier) with the table's save byte; type +0x11A or
+  counts as saved with save byte 1 (fixed s108: only when the pick went over the budget, see "The budget pick"), others save (type +9, the modifier) with the table's save byte; type +0x11A or
   size +0xDE above 1 counts as saved except for id 0x5E (94); then the table's effect with its message, the duration
   (drawn first), the casting level, no removal call (`FightSpells.CotabHoldTargets`).
 - **Mirror Image** `:2748`: the plain resolution with strength 1d4 × 16 + the casting level (PoR: 1d4). Handler 0x1C
@@ -587,8 +589,9 @@ DS:744F, which the program reads even with no target (a stale pointer: Core then
   bodies already there (the node, the list, the cells and the checks).
 - **Strength** `:2c5b`: a class counts by its current level (+0x109 + k above 0) or its old one (+0x111 + k) above
   the level at the change +0xE6: magic-user 1d4, then cleric or thief 1d6, then fighter 1d8, each replacing the last
-  (none, on a monster or NPC with no such level: the program adds an unset byte; an original bug, fixed: nothing
-  happens, `original-bugs.md`). The new Strength is the **current** Strength +0x11 + gain; above 18 a fighter,
+  (none, on a monster or NPC with no such level: the program adds an unset byte; an original bug, fixed (decided
+  s108, replacing s107's "nothing happens"): the creature counts as a fighter, 1d8 and the fighter's exceptional
+  Strength above 18, `original-bugs.md`). The new Strength is the **current** Strength +0x11 + gain; above 18 a fighter,
   paladin or ranger gets 18 / (current exceptional +0x1C + 10 per point above 18, at most 100), others 18 / 0. Raised
   (`tpov_00e3:1728` against the permanent bytes): effect 0x26 for the duration with param **gain + 100**, removal on,
   and the Strength recalculated (§12). Not raised: nothing (PoR added the effect always).
@@ -698,8 +701,10 @@ not. DS:744F is the first target, read by several routines without the count DS:
   Confirmed on 120 cases (kind pick: player and AI, every aim answered from the case; the list, the aims made,
   RandSeed). The pick can also end with the total still within the budget: the player's Exit (with 1 creature, or
   after a repeat), no creature left to aim at, the AI's repeats using up the budget, or a budget of 0 (casting level
-  0). The last creature is then within the budget and `:1b24` still counts it as saved (as read; a question, not
-  called a bug).
+  0). The last creature is then within the budget and `:1b24` still counts it as saved. An original bug, fixed
+  (decided s108, `original-bugs.md`): `:1b24` counts the last target saved only when the pick ended by going over the
+  budget (`FightSpells.CotabPickOverBudget`, set by the pick, read and cleared by `CotabHoldTargets`); every other
+  ending resolves each listed target. `FightSpells.CotabAsProgram` keeps the program's way for the oracle.
 - **Confusion** `:486d`: 2d8 (`:1381`) caps DS:744E; each target saves (type 4) and gets 0x23 for the duration of 82.
 - **Fire Shield** `:4c42`, on the current character, until done: +0x198 = 0 → the letter menu `tpov_0104:03d8` (H, C,
   else a second menu whose Y ends it); else 1d10 ≤ 5 → C, else H. H: 0x32, C: 0x36, then 0x8F, each for the duration
@@ -761,7 +766,9 @@ not. DS:744F is the first target, read by several routines without the count DS:
   on the cell (its pointer not tested `[?]`). The cloud line (GAME.OVR 0x32F30, row 10), drawing, pause. Then every cell's
   slot that is not 0 gets the terrain check `tpov_00e3:0e47(1, c)` in cell order: the slots are **not** made unique
   (Stinking Cloud's are), so a creature over several cells is checked once per cell, each a new saving throw for a
-  level 5 or 6 creature (as read; a question, not called a bug). The loop's tail writes cell 9's kept terrain to +0x10
+  level 5 or 6 creature. An original bug, fixed (decided s108, `original-bugs.md`): the slots are made unique as
+  Stinking Cloud's (a later cell's equal slot dropped), one check per creature (`FightSpells.CotabAsProgram` keeps the
+  program's way for the oracle; 8 of the 40 cases repeat a check). The loop's tail writes cell 9's kept terrain to +0x10
   and its arena cell again (no change). Confirmed on 40 map cases (the node, both lists, the cells, the checks).
 
 ## Open

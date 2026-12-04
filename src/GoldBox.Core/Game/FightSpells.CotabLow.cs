@@ -130,7 +130,11 @@ public sealed partial class FightSpells
     /// tpov_00c2:1b24(text, modifier) (PoR's 0x28670 loop): from the last target to the first (nil slots skipped):
     /// a further target gets the cast's flight from the caster (display); for ids 0x4F and 0x51 the last target
     /// counts as saved with the save byte 1 (their budget pick <see cref="CotabBudgetPick"/> ends by listing the creature
-    /// that passes the budget), any other a saving throw of type +9 with the modifier and the table's save
+    /// that passes the budget). The program does so however the pick ended (Exit, no target left, the AI's repeats,
+    /// budget 0), so a target within the budget is lost: an original bug, fixed (decided s108, docs/re/original-bugs.md
+    /// "Curse: Faerie Fire and Charm Monsters lose their last target"): only when the pick went over the budget
+    /// (<see cref="CotabPickOverBudget"/>; <see cref="CotabAsProgram"/> keeps the program's way). Any other target gets
+    /// a saving throw of type +9 with the modifier and the table's save
     /// byte +8; a target of type +0x11A or size +0xDE above 1 counts as saved, except for id 0x5E; then the table's
     /// effect +10 with its message for the duration (drawn first), the casting level, no removal call.
     /// </summary>
@@ -138,6 +142,8 @@ public sealed partial class FightSpells
     {
         int n = Targets.Count;
         var info = Table[spell];
+        bool lastOver = CotabAsProgram || CotabPickOverBudget;
+        CotabPickOverBudget = false;
         for (int i = n - 1; i >= 0; i--)
         {
             if (Targets[i] is not { } t)
@@ -156,7 +162,7 @@ public sealed partial class FightSpells
             }
             bool saved;
             byte saveByte;
-            if (spell is 0x4F or 0x51 && i == n - 1)
+            if (spell is 0x4F or 0x51 && i == n - 1 && lastOver)
             {
                 saved = true;
                 saveByte = 1;
@@ -187,8 +193,9 @@ public sealed partial class FightSpells
     /// tpov_00c2:2c5b Strength on the first target (DS:744F), class tests on the current level (+0x109 + k, signed,
     /// above 0) or the old one (+0x111 + k) above the level at the change (+0xE6): a magic-user gains 1d4, then a
     /// cleric or thief 1d6, then a fighter 1d8, each roll replacing the last. None of these (a monster or NPC with no
-    /// such level): the program adds an unset byte (stack residue); an original bug, fixed: nothing happens
-    /// (docs/re/original-bugs.md "Curse: Strength on a creature with no class"). The new Strength = the <b>current</b> Strength (+0x11) + gain; above 18 a fighter, paladin or ranger
+    /// such level): the program adds an unset byte (stack residue); an original bug, fixed (decided s108): the creature
+    /// counts as a fighter, 1d8 and the fighter's exceptional Strength (docs/re/original-bugs.md "Curse: Strength on a
+    /// creature with no class"). The new Strength = the <b>current</b> Strength (+0x11) + gain; above 18 a fighter, paladin or ranger
     /// (current or old level as above) gets 18 / (current exceptional +0x1C + (Str − 18) × 10, at most 100), others
     /// 18 / 0. Raised (<c>tpov_00e3:1728</c> against the permanent bytes +0x10 / +0x1D): effect 0x26 for the duration
     /// with param gain + 100 (not the code), removal on, then the Strength recalculated (<c>18d9(0)</c>). Not raised:
@@ -218,12 +225,12 @@ public sealed partial class FightSpells
             rolled = true;
         }
         if (!rolled)
-            return; // original bug, fixed: the program's gain is an unset byte
+            gain = Dice(1, 8); // original bug, fixed (s108): the program's gain is an unset byte; as a fighter
         byte str = (byte)(t[CreatureField.Abilities] + gain);
         byte exc = 0;
         if (str > 0x12)
         {
-            if (!Has(2) && !Has(3) && !Has(4))
+            if (rolled && !Has(2) && !Has(3) && !Has(4))
                 str = 0x12;
             else
             {

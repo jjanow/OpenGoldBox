@@ -97,6 +97,7 @@ public partial class CotabSpellProgramTests
         if (r.Spell is 51 or 60)
             r.Fight.State.Flight = f => log.Add($"flight {(sbyte)(byte)f.FromX} {(sbyte)(byte)f.FromY} {(sbyte)(byte)f.ToX} {(sbyte)(byte)f.ToY}");
         r.Spells.CotabDispelCellsAsProgram = true;
+        r.Spells.CotabAsProgram = true; // Cloud Kill's one check per creature (the s108 fix) off
     }
 
     private static string CloudText(CotabCloud c, List<EclCharacter> all) =>
@@ -208,6 +209,34 @@ public partial class CotabSpellProgramTests
             fx.CallHandler(0x1C, c, node, false);
             Assert.Equal(asProgram, c.Effects.Count == 1);
         }
+    }
+
+    /// <summary>The Cloud Kill fix (decided s108, docs/re/original-bugs.md): each creature under the cloud gets one
+    /// terrain check, in cell order; the program checks a creature over several cells once per cell. Every
+    /// lowroutine case of spell 91: the program's checks with the repeats dropped.</summary>
+    [OracleFact]
+    public void Cloud_kill_checks_each_creature_once_with_the_fix()
+    {
+        int repeats = 0;
+        foreach (var k in Of("lowroutine").Where(c => c.GetProperty("spell").GetInt32() == 91))
+        {
+            var map = new CombatMap(Kit.Value.Tables);
+            var r = Build(k, _ => map);
+            var log = new List<string>();
+            SetUpMap(k, r, map, log);
+            r.Spells.CotabAsProgram = false;
+            foreach (var t in k.GetProperty("targets").EnumerateArray())
+                r.Spells.Targets.Add(r.All[t.GetInt32()]);
+            var aim = k.GetProperty("aim");
+            r.Spells.Aim = (aim[0].GetInt32(), aim[1].GetInt32());
+            r.Effects.Cells.Spell = 91;
+            r.Spells.Routine(91, r.Current);
+            var program = r.Result.GetProperty("log").EnumerateArray().Where(e => e[0].GetString() == "terrain")
+                .Select(e => $"terrain {e[1].GetInt32()} {e[2].GetInt32()}").ToList();
+            repeats += program.Count - program.Distinct().Count();
+            Assert.Equal(program.Distinct(), log);
+        }
+        Assert.True(repeats >= 5, $"only {repeats} repeated checks in the program's cases");
     }
 
     /// <summary>The Dispel Magic fix (docs/re/original-bugs.md): a cloudkill (second list) whose west cell lies by the

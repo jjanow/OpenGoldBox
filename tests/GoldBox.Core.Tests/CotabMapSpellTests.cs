@@ -63,6 +63,40 @@ public partial class CotabSpellProgramTests
         var list = r.Spells.CotabBudgetPick(79, false, () => aims.Count > 0 ? aims.Dequeue() : null);
         Assert.Equal(others.Take(budget + 1), list);
         Assert.Equal(2, aims.Count);
+        Assert.True(r.Spells.CotabPickOverBudget);
+        aims = new Queue<EclCharacter>(others.Take(2));
+        r.Spells.CotabBudgetPick(79, false, () => aims.Count > 0 ? aims.Dequeue() : null);
+        Assert.Equal(budget >= 2, !r.Spells.CotabPickOverBudget);
+    }
+
+    /// <summary>The budget pick fix (decided s108, docs/re/original-bugs.md): <c>:1b24</c> counts Faerie Fire's last
+    /// target as saved (no saving throw drawn) only when the pick went over the budget; a pick that ended any other
+    /// way gives every target its saving throw. The program counts the last one saved always.</summary>
+    [OracleFact]
+    public void Budget_pick_saves_the_last_target_only_over_the_budget_with_the_fix()
+    {
+        var draws = new Dictionary<(bool, bool), long>();
+        foreach (bool asProgram in new[] { true, false })
+            foreach (bool over in new[] { true, false })
+            {
+                var r = Build(Of("highroutine").First(c => c.GetProperty("spell").GetInt32() == 79));
+                r.Spells.CotabAsProgram = asProgram;
+                r.Spells.CotabPickOverBudget = over;
+                r.Spells.Targets.Clear();
+                foreach (var t in r.All.Skip(1).Take(2))
+                {
+                    t.Record[0xDE] = 1;
+                    t[EffectHandlers.CreatureType] = 0;
+                    r.Spells.Targets.Add(t);
+                }
+                long before = r.Rng.Draws;
+                r.Spells.Routine(79, r.Current);
+                draws[(asProgram, over)] = r.Rng.Draws - before;
+                Assert.False(r.Spells.CotabPickOverBudget);
+            }
+        Assert.Equal(draws[(true, true)], draws[(true, false)]);
+        Assert.Equal(draws[(true, true)], draws[(false, true)]);
+        Assert.True(draws[(false, false)] > draws[(false, true)], $"{draws[(false, false)]} vs {draws[(false, true)]}");
     }
 }
 
@@ -90,23 +124,27 @@ public partial class CotabSpellProgramTests
 
 public partial class CotabSpellProgramTests
 {
-    /// <summary>Curse's Strength on a creature with no class it tests: the program adds an unset byte; fixed, nothing
-    /// happens and nothing is drawn (docs/re/original-bugs.md "Curse: Strength on a creature with no class").</summary>
+    /// <summary>Curse's Strength on a creature with no class it tests: the program adds an unset byte; fixed (decided
+    /// s108), the creature counts as a fighter: 1d8 drawn, and above 18 the fighter's exceptional Strength
+    /// (docs/re/original-bugs.md "Curse: Strength on a creature with no class"). At 18/00 only a fighter is raised.</summary>
     [OracleFact]
-    public void Strength_on_a_creature_with_no_class_does_nothing_with_the_fix()
+    public void Strength_on_a_creature_with_no_class_rolls_as_a_fighter_with_the_fix()
     {
         var r = Build(Of("lowroutine").First(c => c.GetProperty("spell").GetInt32() == 35));
         var t = r.All[1];
         for (int i = 0; i < 8; i++)
             t.Record[0x109 + i] = t.Record[0x111 + i] = 0;
         t.Effects.Clear();
-        byte str = t.Record[0x11];
+        t[CreatureField.Abilities] = t[CreatureField.AbilitiesPermanent] = 18;
+        t[CreatureField.StrengthExceptional] = t[CreatureField.StrengthExceptionalPermanent] = 0;
         long draws = r.Rng.Draws;
+        r.Spells.Targets.Clear();
         r.Spells.Targets.Add(t);
         r.Spells.Routine(35, r.Current);
-        Assert.Equal(str, t.Record[0x11]);
-        Assert.Empty(t.Effects);
-        Assert.Equal(draws, r.Rng.Draws);
+        Assert.True(r.Rng.Draws > draws);
+        var e = Assert.Single(t.Effects);
+        Assert.Equal(0x26, e[0]);
+        Assert.InRange(e[3], 101, 108);
     }
 
     /// <summary>Curse's Restoration with no class it can restore (no level): the program raises a level byte at an

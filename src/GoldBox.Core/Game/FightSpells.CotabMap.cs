@@ -59,8 +59,11 @@ public sealed partial class FightSpells
     /// tested `[?]`, as Stinking Cloud).</item>
     /// </list>
     /// Clouded cells become 0x1C. Message (row 10), drawing, pause. Then every cell's slot that is not 0 gets the terrain
-    /// check <c>tpov_00e3:0e47(1, c)</c>, in cell order: unlike Stinking Cloud the slots are not made unique, so a
-    /// creature over several cells is checked once per cell (as the program does).
+    /// check <c>tpov_00e3:0e47(1, c)</c>, in cell order. The program does not make the slots unique (unlike Stinking
+    /// Cloud), so a creature over several cells is checked once per cell: an original bug, fixed (decided s108,
+    /// docs/re/original-bugs.md "Curse: Cloud Kill checks a big creature once per square"): the slots are made unique as
+    /// Stinking Cloud's (a later cell's equal slot dropped), each creature checked once; <see cref="CotabAsProgram"/>
+    /// keeps the program's way.
     /// </summary>
     private void CotabCloudKill(int spell, EclCharacter caster)
     {
@@ -115,6 +118,11 @@ public sealed partial class FightSpells
                 map.Arena[x, y] = 0x1C;
         }
         Event?.Invoke(cur, spell, EffectEvent.SpellDeadlyCloudFormed);
+        if (!CotabAsProgram) // original bug, fixed: one check per creature
+            for (int i = 2; i <= 9; i++)
+                for (int j = 1; j < i; j++)
+                    if (slots[i] == slots[j])
+                        slots[i] = 0;
         for (int i = 1; i <= 9; i++)
             if (slots[i] != 0 && map.SlotCreature(slots[i]) is { } c)
             {
