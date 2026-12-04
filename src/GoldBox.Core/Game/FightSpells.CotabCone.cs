@@ -1,0 +1,304 @@
+using GoldBox.Core.Ecl;
+
+namespace GoldBox.Core.Game;
+
+// Curse of the Azure Bonds v1.3: the cone tpov_00c2:17cf (Fear 84, Cone of Cold 92, item power 98) with Curse's line
+// walk tpov_011c:01a5 / :024c and its sight walk :03f1 (docs/re/cotab-spells.md §14), confirmed under emulation on
+// made-up combat maps (cotab_spell_oracle.py, kind "highcone").
+public sealed partial class FightSpells
+{
+    /// <summary>
+    /// Curse's line (<c>tpov_011c:01a5</c> starts it, <c>:024c</c> steps it): +0 / +2 start, +4 / +6 end, +8 error
+    /// (0 at the start), +0x0A / +0x0C |dx| / |dy|, +0x0E / +0x10 the current cell, +0x12 / +0x14 the steps (signs),
+    /// +0x16 the distance (a byte: 2 per step, 3 for a diagonal), +0x17 the direction of the last step (DS:255A by the
+    /// step's dy + 1, dx + 1). Unlike PoR's 0x2FCF2 the error starts at 0, the major axis is x when |dx| ≥ |dy|, and
+    /// the minor axis steps when 2 × the minor sum reaches the major length.
+    /// </summary>
+    internal sealed class CotabLine
+    {
+        public short Sx, Sy, Ex, Ey, Err, Adx, Ady, Cx, Cy, StepX, StepY;
+        public byte Dist, Dir;
+
+        /// <summary>DS:255A: the direction of a step by (dy + 1) × 3 + (dx + 1).</summary>
+        private static readonly byte[] Dirs = [7, 0, 1, 6, 8, 2, 5, 4, 3];
+
+        public CotabLine(int sx, int sy, int ex, int ey)
+        {
+            Sx = (short)sx; Sy = (short)sy; Ex = (short)ex; Ey = (short)ey;
+            Cx = Sx; Cy = Sy;
+            Adx = (short)Math.Abs(Ex - Sx);
+            Ady = (short)Math.Abs(Ey - Sy);
+            StepX = (short)Math.Sign(Ex - Sx);
+            StepY = (short)Math.Sign(Ey - Sy);
+        }
+
+        /// <summary><c>tpov_011c:024c</c>: one step; false (nothing moved) at the end.</summary>
+        public bool Step()
+        {
+            int dx = 1, dy = 1;
+            bool moved = false;
+            if (Adx < Ady)
+            {
+                if (Cy != Ey)
+                {
+                    Cy += StepY;
+                    dy = StepY + 1;
+                    Err = (short)(Err + 2 * Adx);
+                    Dist += 2;
+                    if (Ady <= Err)
+                    {
+                        Err = (short)(Err - 2 * Ady);
+                        Cx += StepX;
+                        dx = StepX + 1;
+                        Dist++;
+                    }
+                    moved = true;
+                }
+            }
+            else if (Cx != Ex)
+            {
+                Cx += StepX;
+                dx = StepX + 1;
+                Err = (short)(Err + 2 * Ady);
+                Dist += 2;
+                if (Adx <= Err)
+                {
+                    Err = (short)(Err - 2 * Adx);
+                    Cy += StepY;
+                    dy = StepY + 1;
+                    Dist++;
+                }
+                moved = true;
+            }
+            Dir = Dirs[dy * 3 + dx];
+            return moved;
+        }
+    }
+
+    /// <summary>DS:0A12 / 0A1A and DS:0A22 / 0A2A: the two side points of the cone's far end by the direction (dx, dy).</summary>
+    private static readonly sbyte[] ConeSide1X = [-1, 0, 0, 1, 1, 0, 0, -1], ConeSide1Y = [0, -1, -1, 0, 0, 1, 1, 0],
+        ConeSide2X = [1, 1, 0, 0, -1, -1, 0, 0], ConeSide2Y = [0, 0, 1, 1, 0, 0, -1, -1];
+
+    /// <summary>
+    /// <c>tpov_00c2:17cf</c>(caster x, caster y, aim x, aim y, width, length): the cone from the current character's
+    /// square towards the aimed square (<see cref="Aim"/>, DS:7573 / 7574), on the combat map. Rebuilds the targets.
+    /// <list type="number">
+    /// <item>The line from the caster to the aim is walked and each step's direction kept (the path).</item>
+    /// <item>The aim moves on along the path, over and over, while the distance (from the walk, + 2 per straight and
+    /// + 3 per diagonal path step) is below 2 × length (a byte) and the aim lies strictly inside the arena (x 1..48,
+    /// y 1..23); then it is clamped to x 0..49, y 0..24.</item>
+    /// <item>The sight walk <c>tpov_011c:03f1</c> from the caster cuts the aim back to the first cell that blocks the
+    /// caster's sight (unless the arena's line mode +6 is set). Its range is a word the program never sets (stack
+    /// residue) `[?]`: Core walks with no range limit.</item>
+    /// <item>The main line from the caster to that end: each cell's creature slot (the grid DS:6871,
+    /// <c>tpov_0121:0505</c>) is listed once; the direction of the last step that found a slot is kept. <b>Original
+    /// bug, fixed:</b> the program's "already listed" flag is never cleared on this line, so after the first slot met
+    /// twice (a big creature) no later creature on it is listed; Core tests each cell afresh.</item>
+    /// <item>Width above 1: a line from the caster to the end + DS:0A22 / 0A2A[direction] (clamped) lists its slots
+    /// (<c>:1702</c>, once each); width above 2 also one to the end + DS:0A12 / 0A1A[direction]. With no slot on the
+    /// main line the direction is unset in the program `[?]`: Core uses the main line's last step.</item>
+    /// <item>The targets DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.</item>
+    /// </list>
+    /// False when there is no map (nothing changed).
+    /// </summary>
+    private bool CotabCone(int length, int width)
+    {
+        if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
+        {
+            Diag("[?] Curse's cone (tpov_00c2:17cf) needs the combat map");
+            return false;
+        }
+        var (cxp, cyp) = map.Position(cur);
+        sbyte cx = (sbyte)cxp, cy = (sbyte)cyp, ax = (sbyte)Aim.X, ay = (sbyte)Aim.Y;
+        // 1. the path
+        var line = new CotabLine(cx, cy, ax, ay);
+        var path = new List<byte>();
+        while (line.Step())
+            path.Add(line.Dir);
+        // 2. the aim moves on
+        byte d = line.Dist, len2 = (byte)(length * 2);
+        int i = 0;
+        while (d < len2)
+        {
+            if (!(ax < 0x31 && ax > 0 && ay < 0x18 && ay > 0))
+                break;
+            if (path.Count == 0)
+            {
+                Diag("[?] Curse's cone aimed at the caster's own square: the path is empty (stack residue)");
+                break;
+            }
+            byte dir = path[i];
+            d += (byte)(dir % 2 == 0 ? 2 : 3);
+            ax = (sbyte)(ax + CombatTables.DirDx[dir]);
+            ay = (sbyte)(ay + CombatTables.DirDy[dir]);
+            i = i == path.Count - 1 ? 0 : i + 1;
+        }
+        Clamp(ref ax, ref ay);
+        // 3. the sight walk tpov_011c:03f1 (no range limit [?])
+        SightWalk(map, cx, cy, ref ax, ref ay);
+        // 4. the main line
+        var listed = new List<int>();
+        byte lastDir = 0;
+        bool found = false, sticky = false;
+        line = new CotabLine(cx, cy, ax, ay);
+        byte mainDir = 0;
+        while (line.Step())
+        {
+            mainDir = line.Dir;
+            int slot = SlotAt(map, line.Cx, line.Cy);
+            if (slot == 0)
+                continue;
+            bool dup = listed.Contains(slot);
+            if (CotabAsProgram)
+            {
+                if (listed.Count == 0)
+                    sticky = false;
+                else if (dup)
+                    sticky = true;
+                dup = sticky;
+            }
+            if (!dup)
+                listed.Add(slot);
+            lastDir = line.Dir;
+            found = true;
+        }
+        // 5. the sides
+        if (width > 1)
+        {
+            if (!found)
+            {
+                Diag("[?] Curse's cone with no creature on its main line: the program's direction is unset");
+                lastDir = mainDir;
+            }
+            sbyte s1x = (sbyte)(ax + ConeSide1X[lastDir]), s1y = (sbyte)(ay + ConeSide1Y[lastDir]);
+            Clamp(ref s1x, ref s1y);
+            sbyte s2x = (sbyte)(ax + ConeSide2X[lastDir]), s2y = (sbyte)(ay + ConeSide2Y[lastDir]);
+            Clamp(ref s2x, ref s2y);
+            Side(map, listed, cx, cy, s2x, s2y);
+            if (width > 2)
+                Side(map, listed, cx, cy, s1x, s1y);
+        }
+        // 6. the targets
+        Targets.Clear();
+        foreach (int slot in listed)
+        {
+            var c = map.SlotCreature(slot);
+            if (!ReferenceEquals(c, cur))
+                Targets.Add(c);
+        }
+        return true;
+
+        static void Clamp(ref sbyte x, ref sbyte y)
+        {
+            if (x > 0x31)
+                x = 0x31;
+            else if (x < 0)
+                x = 0;
+            if (y > 0x18)
+                y = 0x18;
+            else if (y < 0)
+                y = 0;
+        }
+    }
+
+    /// <summary><c>tpov_0121:0505</c>: the slot on a cell of the grid DS:6871; 0 off the arena (x 0..49, y 0..24).</summary>
+    private static int SlotAt(CombatMap map, int x, int y) => x is >= 0 and <= 0x31 && y is >= 0 and <= 0x18 ? map.SlotAt(x, y) : 0;
+
+    /// <summary><c>tpov_00c2:1702</c>: a line from the caster to (<paramref name="ex"/>, <paramref name="ey"/>); each
+    /// cell's slot is listed once.</summary>
+    private static void Side(CombatMap map, List<int> listed, int cx, int cy, int ex, int ey)
+    {
+        var line = new CotabLine(cx, cy, ex, ey);
+        while (line.Step())
+        {
+            int slot = SlotAt(map, line.Cx, line.Cy);
+            if (slot != 0 && !listed.Contains(slot))
+                listed.Add(slot);
+        }
+    }
+
+    /// <summary>
+    /// <c>tpov_011c:03f1</c> as the cone calls it: from the caster's cell, while the arena's line mode +6 is set or the
+    /// current cell's blocking height (terrain byte 2) is at most the sight height of the caster's cell (byte 1), the
+    /// line steps; at its end the aim stays. Else the aim becomes the current cell. (The program also stops past
+    /// 2 × range + 1 half squares, range being a word it never sets `[?]`.)
+    /// </summary>
+    private static void SightWalk(CombatMap map, int cx, int cy, ref sbyte ax, ref sbyte ay)
+    {
+        var line = new CotabLine(cx, cy, ax, ay);
+        int sight = map.Tables.SightHeight(Cell(map, cx, cy));
+        while (map.Arena.LineMode != 0 || map.Tables.Blocking(Cell(map, line.Cx, line.Cy)) <= sight)
+            if (!line.Step())
+                return;
+        ax = (sbyte)line.Cx;
+        ay = (sbyte)line.Cy;
+    }
+
+    private static byte Cell(CombatMap map, int x, int y) => CombatArena.InArena(x, y) ? map.Arena[x, y] : (byte)0;
+
+    /// <summary>tpov_00c2:5550 Cone of Cold: n = (casting level + 1) div 2, at least 1; the cone (n, width 2); then level
+    /// d4 (count to DS:6FB2) + level, element 10, the plain resolution.</summary>
+    private void CotabConeOfCold(int spell, EclCharacter caster)
+    {
+        byte level = CasterLevel(spell);
+        byte n = (byte)((level + 1) >> 1);
+        if (n == 0)
+            n = 1;
+        if (!CotabCone(n, 2))
+            return;
+        F.DamageDice = level;
+        byte d = (byte)(level + Dice(level, 4));
+        Resolve(spell, 0, false, d, 10, caster);
+    }
+
+    /// <summary>
+    /// tpov_00c2:4ae2 Fear: the cone (6, width 3); each target (no nil test) saves (type 4); failed: 0x8E for the duration
+    /// of 84 (<c>22e1</c>: param 0, removal call, a save negates), then whether it took or not its combat record's
+    /// turned +0x10 = 1, +0x198 = 1, an NPC byte +0xF7 under 0x80 becomes 0xB3 and its last target +0x0A is nil; saved:
+    /// its message.
+    /// </summary>
+    private void CotabFear(int spell)
+    {
+        if (!CotabCone(6, 3))
+            return;
+        foreach (var t in Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            bool saved = Effects.SavingThrow(t, 4, 0);
+            if (saved)
+            {
+                Event?.Invoke(t, spell, EffectEvent.Unaffected);
+                continue;
+            }
+            Effects.AddEffectWithMessage(t, 0x8E, Duration(0x54), 0, true, 1, saved, EffectEvent.EffectGained,
+                EffectTexts.ForSpell(spell));
+            var rec = F.Record(t);
+            rec[CombatRecord.Turned] = 1;
+            t[CreatureField.AutoCombat] = 1;
+            if (t[CreatureField.Npc] < 0x80)
+                t[CreatureField.Npc] = 0xB3;
+            rec.Other = null;
+        }
+    }
+
+    /// <summary>DS:3E04 (1 in v1.3, read only by tpov_00c2:5727): the save reduction of item power 98's damage.</summary>
+    public const byte Cotab98Reduction = 1;
+
+    /// <summary>tpov_00c2:5727 (item power 98): the cone (3, width 1); each target 6d6 (count to DS:6FB2) through
+    /// <c>tpov_00e3:1fba</c> with the reduction DS:3E04 and "saved" for a creature type +0x11A other than 0x12 (so with
+    /// reduction 1 only type 0x12 is hurt).</summary>
+    private void Cotab98(int spell)
+    {
+        if (!CotabCone(3, 1))
+            return;
+        foreach (var t in Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            bool saved = t[CreatureField.CreatureType] != 0x12;
+            F.DamageDice = 6;
+            Effects.NonWeaponDamage(t, Dice(6, 6), Cotab98Reduction, saved);
+        }
+    }
+}

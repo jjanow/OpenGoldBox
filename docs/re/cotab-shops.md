@@ -74,7 +74,7 @@ lock is set as row 1 does). The die is rolled either way.
 
 **Raise Dead (row 7).** Only the current Constitution 0x19 drops; the permanent 0x18 stays, so a later
 recalculation of Constitution (`tpov_00e3:18d9(4)`, run by items with a Constitution kind and some effects) gives
-the point and its hit points back. The max-HP rule is PoR's: d = max HP − rolled HP 0x12C (0 when not above); from
+the point and its hit points back (bug, fixed as decided s105: the permanent 0x18 drops by one too, when above 0). The max-HP rule is PoR's: d = max HP − rolled HP 0x12C (0 when not above); from
 Con 14 up s = Σ over classes with a level > 0 of (fighter: (Con − 14) × level; else level, doubled from Con 16), a
 byte; d div s when s ≠ 0; max HP − d unless Con ≥ 17 with no fighter level and 0xE6 ≥ the fighter level. Bug, fixed
 as decided for PoR (s61): max HP loses the Constitution hit points the point gave by Curse's own rule
@@ -103,4 +103,3 @@ Curse's own after it), Buy's calls and list rows. Found on the way: Curse's effe
 - The carry test's strength allowance (`tpov_00ed:1440`) is PoR's `Carrying.StrengthAllowance` on Curse's record
   `[?]` (not compared: the oracle scripts the test).
 - The module's heal names come from the text keys; without them the Client shows its own `[?]`.
-- Raise Dead lowers only 0x19 in the program; decided s105: also lower the permanent 0x18 (a bug fix, not built yet).

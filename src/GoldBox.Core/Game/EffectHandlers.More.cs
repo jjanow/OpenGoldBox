@@ -395,7 +395,7 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// 0x11570: magic resistance of <paramref name="pct"/>. chance = pct − 5 × (11 − casting level of DS:681B, START
     /// 0x3262), a byte. When an effect is being added (DS:6817 ≠ 0) or element bit 3 is set: 1d100 ≤ chance → nothing
-    /// (DS:6817, DS:6818 = 0).
+    /// (DS:6817, DS:6818 = 0). Curse's <c>tpov_0064:20ee</c> adds the 5 per level below 11 instead (cotab-spells.md §10).
     /// </summary>
     private void MagicResistance(byte pct)
     {
@@ -407,7 +407,8 @@ public sealed partial class EffectHandlers
             Diag("[?] magic resistance needs the casting level (START 0x3262)");
             level = 0;
         }
-        byte chance = (byte)(pct - 5 * (11 - level));
+        // Curse (tpov_0064:20ee, run by its handlers 0x69 / 0x6A): pct + 5 × (11 − level), the other sign
+        byte chance = Cotab ? (byte)(pct + 5 * (11 - level)) : (byte)(pct - 5 * (11 - level));
         if (Cells.PendingEffect == 0 && (F.DamageFlags & 8) == 0)
             return;
         if (Dice(1, 100) <= chance)

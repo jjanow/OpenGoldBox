@@ -18,10 +18,16 @@ public sealed class CotabCloud
     public byte[] Under { get; } = new byte[10];
     /// <summary>+0x10 + i: the cell was clouded (index 1..9).</summary>
     public bool[] Used { get; } = new bool[10];
+    /// <summary>+0x1D: Dispel Magic failed against this cloud once (<c>tpov_00c2:31e4</c>); it is never tested again.</summary>
+    public bool DispelTried { get; set; }
 
     /// <summary>DS:27D9 + i (i = 1..4): the first list's cells, from the aimed square: centre, east, south-east, south
     /// (a 2 × 2 block, as PoR's DS:290D).</summary>
     public static readonly int[] Cells1 = [0, 8, 2, 3, 4];
+
+    /// <summary>DS:27D9 + i (i = 1..9): the first list's table read on past its four cells (into the second's), as
+    /// Dispel Magic (<c>tpov_00c2:31e4</c>) reads it for both lists.</summary>
+    public static readonly int[] Cells1Extended = [0, 8, 2, 3, 4, 8, 0, 1, 2, 3];
 
     /// <summary>DS:27DD + i (i = 1..9): the second list's cells: centre, then the eight directions (a 3 × 3 block).</summary>
     public static readonly int[] Cells2 = [0, 8, 0, 1, 2, 3, 4, 5, 6, 7];

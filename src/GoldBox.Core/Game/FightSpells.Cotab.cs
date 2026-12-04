@@ -199,7 +199,10 @@ public sealed partial class FightSpells
     /// <summary>Curse routines Core runs (<see cref="CotabRoutine"/>); the others are `[?]` (cotab-spells.md).</summary>
     public bool CotabModelled(int spell) =>
         spell is >= 1 and <= 100 && (CotabAsPor.Contains(CotabRoutines[spell]) || CotabPlain.Contains(CotabRoutines[spell]) ||
-                                     CotabOwn(CotabRoutines[spell]));
+                                     CotabOwn(CotabRoutines[spell]) || CotabLowOwn(CotabRoutines[spell]) ||
+                                     CotabHigh(CotabRoutines[spell]))
+        // Restoration needs Curse's experience table (a module carries none `[?]`)
+        && !(CotabRoutines[spell] == 0x3D68 && CotabExperienceRows is null);
 
     private static bool CotabOwn(ushort r) => r is 0x2005 or 0x213A or 0x21DA or 0x2221;
 
@@ -218,6 +221,8 @@ public sealed partial class FightSpells
             PorRoutine(spell, caster);
             return;
         }
+        if (CotabLowRoutine(r, spell, caster))
+            return;
         switch (r)
         {
             case 0x2005: // Enlarge
@@ -233,6 +238,8 @@ public sealed partial class FightSpells
                 CotabMagicMissile(spell, caster);
                 return;
         }
+        if (CotabHighRoutine(r, spell, caster))
+            return;
         Diag($"[?] Curse spell routine {spell} (tpov_00c2:{r:x4}) not ported");
     }
 

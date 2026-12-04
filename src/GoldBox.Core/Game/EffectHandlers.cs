@@ -553,7 +553,13 @@ public sealed partial class EffectHandlers : IFightEffects
     {
         F.PendingDamage = damage;
         Trigger(6, c, F);
-        if (saved)
+        if (!saved)
+        {
+            // Curse's tpov_00e3:1fba runs trigger class 0x14 (0x32, 0x36: the elemental weaknesses) on a failed save
+            if (Cotab)
+                Trigger(0x14, c, F);
+        }
+        else
         {
             if (saveReduction == 1)
                 F.PendingDamage = 0;

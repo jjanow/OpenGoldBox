@@ -64,6 +64,8 @@ public sealed partial class EffectHandlers
     /// </summary>
     private bool CotabHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
+        if (CotabHighHandler(id, c, node, removed))
+            return true;
         switch (id)
         {
             // Empty in Curse (each entry is push bp / mov bp,sp / pop bp / retf 0Ah, read off DS:6FC4 after
@@ -72,6 +74,26 @@ public sealed partial class EffectHandlers
             // docs/re/cotab-spells.md "Effect handlers"). PoR's 0xF115 / 0xF231 would rewrite Strength / Charisma here.
             case 0x05 or 0x0C or 0x0E or 0x10 or 0x13 or 0x18 or 0x26 or 0x37 or 0x5C or 0x7F or 0x8C or 0x92:
                 return true;
+            case 0x1C: // tpov_0064:073f Mirror Image (cotab-spells.md §14)
+                CotabMirrorImage(c, node);
+                return true;
+            case 0x20: // tpov_0064:089e Animated: PoR's 0xF776 with the old fighter level counted
+            {
+                byte param = node is { Length: > 3 } ? node[3] : (byte)0;
+                if (node is { Length: > 4 })
+                    node[4] = 0;
+                if (Cells.Lock == 0)
+                    InflictStatus(c, 6, EffectEvent.Collapses);
+                c[Hostile] = (byte)(param >> 4);
+                c[Auto] = 1;
+                c[UndeadLevel] = 0;
+                c[AttackLevel] = (byte)(c[FighterLevel] + c[CreatureField.LevelsOld + 2] * EclMemory.CotabSecondClassActive(c));
+                c[MoveBase] = 0x0C;
+                if (c[Npc] == AnimatedMember)
+                    c[Npc] = 0;
+                c[CreatureType] = 0;
+                return true;
+            }
             case 23: // tpov_0064:0583 Spiritual Hammer: PoR's 0xF43B with kind 0xA0 and Ready
                 CotabSpiritualHammer(c, removed);
                 return true;
@@ -185,5 +207,40 @@ public sealed partial class EffectHandlers
             Emit(c, EffectEvent.GainsItem);
         }
         RecalculateStats(c);
+    }
+
+    /// <summary>[Test seam] Mirror Image's handler with the program's count (the original bug
+    /// <see cref="CotabMirrorImage"/> fixes).</summary>
+    public bool CotabMirrorAsProgram { get; set; }
+
+    /// <summary>
+    /// Handler 0x1C <c>tpov_0064:073f</c>, Mirror Image: Curse's spell (<c>tpov_00c2:2748</c>) packs the images in the
+    /// param's high nibble and the casting level in the low one (for Dispel Magic). 1d(images + 1) above 1, during a
+    /// spell (DS:6FB1 ≠ 0) aimed at one target (DS:6FB7 = 0): the attack is nullified, the image-lost message, and the
+    /// param goes down by 1; at 0 the effect goes (<c>tpov_00e3:010a</c>). The program takes the 1 off the whole byte,
+    /// so it eats the level nibble first and an image goes only every 16 hits or so: an original bug, fixed (an image
+    /// is 16 off the param; the effect goes when no image is left; <see cref="CotabMirrorAsProgram"/>).
+    /// </summary>
+    private void CotabMirrorImage(EclCharacter c, byte[]? node)
+    {
+        if (node is not { Length: > 3 })
+            return;
+        byte d = Dice(1, (byte)((node[3] >> 4) + 1));
+        if (d <= 1 || Cells.Spell == 0 || Cells.MultiTarget != 0)
+            return;
+        Nullify(0);
+        Emit(c, EffectEvent.LostImage);
+        if (CotabMirrorAsProgram)
+        {
+            node[3]--;
+            if (node[3] == 0)
+                RemoveEffect(c, 0x1C);
+        }
+        else
+        {
+            node[3] = (byte)(node[3] - 0x10);
+            if (node[3] >> 4 == 0)
+                RemoveEffect(c, 0x1C);
+        }
     }
 }

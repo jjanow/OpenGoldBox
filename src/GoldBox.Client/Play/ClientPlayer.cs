@@ -1758,6 +1758,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cast = Resources.Spells is null ? null : new CampCast(new FightSpells(table, effects, random)
             {
                 Globals = mem.SpellGlobals, Cotab = effects.Cotab, // Curse's casting level, castable test, miscast, routines
+                CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
             }, t.Party),
             Resources = Resources,
             Save = SaveGame,

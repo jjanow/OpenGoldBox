@@ -378,8 +378,26 @@ public class CotabVenueProgramTests
         var fx = new EffectHandlers(_ => 0) { Cotab = true };
         new CotabVenues(fx, _ => 0, new Quiet(), classLevels).Run(CotabVenues.Cure.RaiseDead, c, new uint[7]);
         Assert.Equal(16, c.Record[0x19]);
+        Assert.Equal(16, c.Record[0x18]); // the permanent point goes too (s105)
         Assert.Equal(40, c.Record[0x78]);
         Assert.Equal(1, c.Record[0x1A4]);
         Assert.Equal(0, c.Record[0x195]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Raise_dead_lowers_the_permanent_constitution_only_when_fixed(bool program)
+    {
+        var c = Member();
+        c.Record[0x195] = 6;
+        c.Record[0x196] = 0;
+        c.Record[0x19] = 15;
+        c.Record[0x18] = 15;
+        Money.SetCharacterGold(c, 6000);
+        var fx = new EffectHandlers(_ => 0) { Cotab = true };
+        new CotabVenues(fx, _ => 0, new Quiet(), null) { AsProgram = program }.Run(CotabVenues.Cure.RaiseDead, c, new uint[7]);
+        Assert.Equal(14, c.Record[0x19]);
+        Assert.Equal(program ? 15 : 14, c.Record[0x18]);
     }
 }

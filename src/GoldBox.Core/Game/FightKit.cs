@@ -45,6 +45,10 @@ public sealed class FightKit
     /// <summary>Curse's class table DS:3EBB (<see cref="EffectHandlers.CotabClassLevels"/>); null = not carried `[?]`.</summary>
     public byte[]? CotabClassLevels { get; set; }
 
+    /// <summary>Curse's experience table DS:4293 (<see cref="FightSpells.CotabExperienceRows"/>, 8 × 0x63 bytes); null =
+    /// not carried (a module) `[?]`.</summary>
+    public byte[]? CotabExperienceRows { get; set; }
+
     /// <summary>
     /// The stat recalculation of the fights this kit builds (<see cref="Fight.Recalculate"/>); null = PoR's START 0x1758
     /// (<see cref="StatRecalc.Recalculate"/>). Curse's is <c>tpov_00ed:0c20</c>, which Core does not hold (GoldBox.Characters'
@@ -126,7 +130,10 @@ public sealed class FightKit
         effects.LeaveMap = c => map.Remove(c, shown: true);
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
-        fight.Spells = new FightSpells(Spells, effects, random) { Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab };
+        fight.Spells = new FightSpells(Spells, effects, random)
+        {
+            Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
+        };
         effects.Attach(fight);
         WireClock(fight, effects, time ?? new CampState());
         FightPlacement.Start(fight, map, area, deferStartEffects);

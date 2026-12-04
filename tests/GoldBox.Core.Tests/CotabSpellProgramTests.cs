@@ -16,7 +16,7 @@ namespace GoldBox.Core.Tests;
 /// ability recalculation <c>tpov_00e3:18d9</c>, the spell routines (DS:72BA), the cast <c>:12e1</c> and the fight's
 /// Cast <c>tpov_008d:276d</c>. Core must give the same records, effects, items, cells and RandSeed.
 /// </summary>
-public class CotabSpellProgramTests
+public partial class CotabSpellProgramTests
 {
     private static readonly string? File_ = CotabData.Fixtures is { } d ? Path.Combine(d, "spells-oracle.json") : null;
 
@@ -74,7 +74,7 @@ public class CotabSpellProgramTests
         public bool InFight => Case.TryGetProperty("fight", out var f) && f.GetInt32() != 0;
     }
 
-    private static Run Build(JsonElement k)
+    private static Run Build(JsonElement k, Func<List<EclCharacter>, IFightGeometry>? geometry = null)
     {
         var kit = Kit.Value;
         var all = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
@@ -90,11 +90,15 @@ public class CotabSpellProgramTests
         {
             Cotab = true, CotabClassLevels = kit.CotabClassLevels, CotabHammerAsProgram = true,
         };
-        var fight = new Fight(memory, new EncounterState(), kit.Items, rng.Next, new EndActionsController(), new GridGeometry(), fx)
+        var fight = new Fight(memory, new EncounterState(), kit.Items, rng.Next, new EndActionsController(),
+            geometry?.Invoke(all) ?? new GridGeometry(), fx)
         {
             Program = FightProgram.Cotab,
         };
-        var spells = new FightSpells(kit.Spells, fx, rng.Next) { Cotab = true, Globals = memory.SpellGlobals };
+        var spells = new FightSpells(kit.Spells, fx, rng.Next)
+        {
+            Cotab = true, Globals = memory.SpellGlobals, CotabExperienceRows = kit.CotabExperienceRows,
+        };
         fight.Spells = spells;
         int current = k.GetProperty("current").GetInt32();
         spells.Range(fight, all[current], 1); // binds the engine to the fight (draws nothing)
@@ -299,9 +303,15 @@ public class CotabSpellProgramTests
         var bySpell = fails.Select(f => f.Split(' ')[3]).GroupBy(x => x).Select(g => $"{g.Key}:{g.Count()}");
         Assert.True(fails.Count == 0, $"spells (fails): {string.Join(" ", bySpell)}\n" + string.Join("\n", fails.Take(30)));
         Done(fails, n, 200);
+        // the other routine kinds (highroutine: ids 65 and up, CotabHighSpellTests) count for their ids
+        foreach (var k in Cases.Value.Where(c => c.GetProperty("kind").GetString() is { } s && s != "routine" && s.EndsWith("routine")))
+            perId[k.GetProperty("spell").GetInt32()]++;
         // every id Core runs has at least 8 oracle cases, and the oracle runs only those (cotab-spells.md §8): a routine
         // added to the modelled sets needs its cases first
         Assert.Empty(notModelled);
+        // the routine kinds of the later lanes (lowroutine…) count too; their own tests replay them
+        foreach (var k in Cases.Value.Where(c => c.GetProperty("kind").GetString() is { } kd && kd != "routine" && kd.Contains("routine")))
+            perId[k.GetProperty("spell").GetInt32()]++;
         var spells = Build(Of("routine").First()).Spells;
         var uncovered = Enumerable.Range(1, 100).Where(id => spells.CotabModelled(id) != (perId[id] >= 8)).ToList();
         Assert.True(uncovered.Count == 0, "modelled without 8 cases, or the reverse: " + string.Join(" ", uncovered));

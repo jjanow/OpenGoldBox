@@ -265,7 +265,7 @@ public sealed partial class FightSpells
             p[EffectHandlers.UndeadLevel] = 2;
             p[EffectHandlers.AttackLevel] = 0;
             p[EffectHandlers.MoveBase] = 6;
-            for (int i = 0; i < MemorisedSlots; i++)
+            for (int i = 0; i < SlotCount(p); i++) // PoR 21 slots, Curse 84 (+0x1E..+0x71)
                 p[Memorised + i] = 0;
             p[EffectHandlers.Npc] = p[EffectHandlers.Npc] > 0x7F ? (byte)0xB2 : EffectHandlers.AnimatedMember;
             p[EffectHandlers.CreatureType] = 4;

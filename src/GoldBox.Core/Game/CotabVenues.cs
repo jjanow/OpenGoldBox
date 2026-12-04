@@ -31,7 +31,7 @@ public interface ICotabTempleCalls
 /// cursed item and drops the effect its kind gives instead of clearing the curse; Buy's price by the shop's price class
 /// (VM cell $7F6D, DS:4FB6 + 0x6DA); the Buy list starts on its first row. Original bugs fixed here (each in
 /// docs/re/original-bugs.md; <see cref="AsProgram"/> keeps the program's way for the oracle tests): Heal's amount wraps
-/// near full HP; Raise Dead's max-HP division; Buy charging a stale word in a shop of another price class; the Heal
+/// near full HP; Raise Dead's max-HP division and its permanent Constitution kept; Buy charging a stale word in a shop of another price class; the Heal
 /// entry's disease removal without the effect lock; the poison cure's removal order (PoR's s51 fix).
 /// </summary>
 public sealed class CotabVenues
@@ -61,7 +61,7 @@ public sealed class CotabVenues
     /// <summary>The VM cell of the shop's price class ($7F6D = DS:4FB6 + 0x6DA; scripts write 8, 16, 32 or 64).</summary>
     public const int PriceClassCell = 0x7F6D;
 
-    private const int Hp = 0x1A4, HpMax = 0x78, HpRolled = 0x12C, Status = 0x195, InPlay = 0x196, Con = 0x19,
+    private const int Hp = 0x1A4, HpMax = 0x78, HpRolled = 0x12C, Status = 0x195, InPlay = 0x196, Con = 0x19, ConPermanent = 0x18,
         Levels = 0x109, LevelAtChange = 0xE6, ItemReadied = 0x34, ItemCursed = 0x36, ItemPower = 0x3D, ItemKind = 0x3E,
         ItemValue = 0x3A;
 
@@ -290,8 +290,9 @@ public sealed class CotabVenues
 
     /// <summary>
     /// Raise Dead (<c>:0636</c>) after payment: DS:6FB6 = 1, 0x20 and 0x37 removed, DS:6FB6 = 0; HP 1, status 0, in play
-    /// 1; the <b>current</b> Constitution 0x19 − 1 when above 0 (the permanent 0x18 is kept, so a later recalculation of
-    /// Constitution <c>18d9(4)</c> gives the point back). Max HP: see <see cref="RaiseDeadMaxHp"/>.
+    /// 1; the <b>current</b> Constitution 0x19 − 1 when above 0. The program keeps the permanent 0x18, so a later
+    /// recalculation of Constitution <c>18d9(4)</c> gives the point and its hit points back. <b>Original bug, fixed
+    /// (user, s105):</b> the permanent Constitution 0x18 − 1 too, when above 0. Max HP: see <see cref="RaiseDeadMaxHp"/>.
     /// </summary>
     private void RaiseDead(EclCharacter c)
     {
@@ -306,6 +307,8 @@ public sealed class CotabVenues
         byte oldCon = r[Con];
         if (r[Con] != 0)
             r[Con]--;
+        if (!AsProgram && r[ConPermanent] != 0)
+            r[ConPermanent]--;
         RaiseDeadMaxHp(c, oldCon);
     }
 

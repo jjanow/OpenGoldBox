@@ -58,7 +58,7 @@ public class CotabEffectHandlerTests
                 var (h, t, _) = Rig();
                 Give(t, id);
                 h.Trigger(cls, t, new FightState());
-                if (id >= 0x80)
+                if (id >= 0x80 && id != 0x88) // 0x88: Curse's Entangle handler tpov_0064:27cc, ported (cotab-spells.md §10)
                     Assert.Contains(h.Diagnostics, d => d.Contains($"handler {id}"));
             }
     }

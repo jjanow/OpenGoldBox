@@ -36,6 +36,10 @@ public static class PorFight
                     GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength).ToArray();
                 // The ability recalculation's class table DS:3EBB (Constitution's hit points per level).
                 kit.CotabClassLevels = GoldBox.Core.Game.CotabAbilities.ClassLevels(p.Program.Ds);
+                // The experience table DS:4293 (Restoration, tpov_00c2:3d68).
+                if (p.Offsets.Experience is { } xb && p.Offsets.ExperienceStride == GoldBox.Core.Game.FightSpells.CotabExperienceStride
+                    && p.Program.Ds.Length >= xb + 8 * GoldBox.Core.Game.FightSpells.CotabExperienceStride)
+                    kit.CotabExperienceRows = p.Program.Ds.Slice(xb, 8 * GoldBox.Core.Game.FightSpells.CotabExperienceStride).ToArray();
             }
             return kit;
         }
