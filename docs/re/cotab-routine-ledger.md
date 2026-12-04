@@ -142,7 +142,7 @@ Read from the calls and data of each NEW routine, not from a whole reading: ever
 1. **Spells and effects (64 new).**
    - `tpov_00c2` (GAME.OVR 0x2DFB5; it holds PoR's spell unit 0x27018…, 33 new): a run of short routines, each ending in one status message. The messages cover hold, poison cure, raising, slaying, entangling, outlining, invisibility, charm, confusion, teleport, fear, a hot / cold flame choice, slow, protection and healing. These read as Curse's added spell routines. Next to them are monster specials: acid and fire breath, thrown lightning and a paralysing gaze.
    - `tpov_0064` (GAME.OVR 0xFEE7, PoR's effect handler unit 0xEC5B…, 27 new): further effect handlers. Their messages cover fighting snakes, suffocation, fleeing or confusion, lost intelligence with a lost spell, berserk rage, a clearing cloud, paralysis, zapping and dispel evil. Their handler numbers need Curse's handler table, which PoR builds at 0x11DFD and which has not been read here.
-   - `tpov_00e3:18d9` (585 instructions) and three helpers, called by the routines for spells 13, 14 and 59.
+   - `tpov_00e3:18d9` (585 instructions) and three helpers, called by the routines for spells 13, 14 and 59: the ability recalculation, `cotab-spells.md` §12.
 2. **Drawing and text (about 25).**
    - START segment 0226 (`root:43df`…`root:4c43`, 15 routines under the wall / tile piece draw, the 3D backdrop and the end-game animation): Curse's piece and picture drawing primitives. They replace PoR's masked piece draw START 0x4F14 and picture block draw START 0x53B1, both GONE.
    - `root:4ebf`, `:59c2`, `:5a61`, `:5ac1` (under the list window and the string draw) take the place of PoR's glyph draw START 0x726F (GONE).
@@ -694,17 +694,17 @@ Open `[?]`:
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note |
 |---|---|---|---|---|---|---|---|---|---|
 | tpov_0042:0000 | 0x4B73 | 13 | — |  | NEW |  |  | none (unit head) |  |
-| tpov_0042:0045 | 0x4BB8 | 42 | 0x458A | see `shop-format.md` Temple | SAME | W | VenueScreens.HealList, VenueScreens.Heal, TempleRules | reuse | data / strings moved (3) |
-| tpov_0042:00f1 | 0x4C64 | 139 | 0x4636 | see `shop-format.md` Price checks | CHANGED-minor | W | VenueScreens.HealList, VenueScreens.PayColours, Payer.Pay | small variant | 137 → 139 instructions (+2 / −0) |
-| tpov_0042:027e | 0x4DF1 | 53 | 0x47C0 | temple cure blindness: 33 removed through 0x2AF10 | CHANGED-layout | W | TempleRules.Apply | reuse + Curse layout | same code, 1 text |
-| tpov_0042:0322 | 0x4E95 | 75 | 0x4864 | temple cure 1: six effects (DS:0114) removed through 0x2AF10 under the lock DS:681F | CHANGED-constants | W | TempleRules.CureDisease | small variant | same code, 2 array base not in the data maps, 1 text |
-| tpov_0042:043b | 0x4FAE | 192 | 0x4978 | temple cures 2–4: heal 1d8 / 2d8+1 / 3d8+3 through 0x2C647 (flag 0; handler 0x4E revives) | CHANGED-logic med | W | TempleRules.Apply, EffectHandlers.RestoreHitPoints | variant | 103 → 192 instructions (+89 / −0), 3 new branches, calls +9 (2 to Curse-only routines) |
-| tpov_0042:0636 | 0x51A9 | 175 | 0x4A87 | temple raise dead: 32 and 55 removed through 0x2AF10 under DS:681F, HP / Con / max-HP rule (max HP fixed s61: the hall's Con bonus difference per level) | CHANGED-logic | W | TempleRules.RaiseDead | variant | 170 → 175 instructions (+6 / −1), 1 new branch |
-| tpov_0042:088b | 0x53FE | 77 | 0x4CC8 | temple cure poison: 55, 22, 15 removed through 0x2AF10 under DS:681F (s51 decision: every record, lock held throughout; handler 22's lock clearing and kill fixed) | CHANGED-layout | W | TempleRules.CurePoison | reuse + Curse layout | same code, 1 text |
-| tpov_0042:0974 | 0x54E7 | 72 | 0x4DB1 | temple remove curse (DS:6C95 := member, spell routine 0x29558) | CHANGED-layout | W | TempleRules.RemoveCurse | reuse + Curse layout | same code, 2 record field offsets, 1 text |
-| tpov_0042:0a62 | 0x55D5 | 46 | 0x4E9F | temple stone to flesh | CHANGED-layout | W | TempleRules.Apply | reuse + Curse layout | same code, 5 record field offsets, 1 text |
-| tpov_0042:0b11 | 0x5684 | 220 | 0x4F4E | temple heal list | CHANGED-logic med | W | PorProgram.TempleNames, SpellPageLayout.WholeTitle, VenueScreens.Temple | variant | 278 → 220 instructions (+9 / −67), 2 new branches, calls +2 (1 to Curse-only routines) −7 |
-| tpov_0042:0dd9 | 0x594C | 250 | 0x5280 | temple | CHANGED-logic | W | VenueScreens, VenueScreens.PriceField, EncounterHost.Combat, MoneyScreens.StayForMoney (s48: the go-back question no longer clears the priest's message) | variant | 239 → 250 instructions (+11 / −0), 1 new branch |
+| tpov_0042:0045 | 0x4BB8 | 42 | 0x458A | see `shop-format.md` Temple | SAME | W | VenueScreens.HealList, VenueScreens.Heal, TempleRules | reuse | data / strings moved (3); s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:00f1 | 0x4C64 | 139 | 0x4636 | see `shop-format.md` Price checks | CHANGED-minor | W | VenueScreens.HealList, VenueScreens.PayColours, Payer.Pay | small variant | 137 → 139 instructions (+2 / −0); s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:027e | 0x4DF1 | 53 | 0x47C0 | temple cure blindness: 33 removed through 0x2AF10 | CHANGED-layout | W | TempleRules.Apply | reuse + Curse layout | same code, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0322 | 0x4E95 | 75 | 0x4864 | temple cure 1: six effects (DS:0114) removed through 0x2AF10 under the lock DS:681F | CHANGED-constants | W | TempleRules.CureDisease | small variant | same code, 2 array base not in the data maps, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:043b | 0x4FAE | 192 | 0x4978 | temple cures 2–4: heal 1d8 / 2d8+1 / 3d8+3 through 0x2C647 (flag 0; handler 0x4E revives) | CHANGED-logic med | W | TempleRules.Apply, EffectHandlers.RestoreHitPoints | variant | 103 → 192 instructions (+89 / −0), 3 new branches, calls +9 (2 to Curse-only routines); s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0636 | 0x51A9 | 175 | 0x4A87 | temple raise dead: 32 and 55 removed through 0x2AF10 under DS:681F, HP / Con / max-HP rule (max HP fixed s61: the hall's Con bonus difference per level) | CHANGED-logic | W | TempleRules.RaiseDead | variant | 170 → 175 instructions (+6 / −1), 1 new branch; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:088b | 0x53FE | 77 | 0x4CC8 | temple cure poison: 55, 22, 15 removed through 0x2AF10 under DS:681F (s51 decision: every record, lock held throughout; handler 22's lock clearing and kill fixed) | CHANGED-layout | W | TempleRules.CurePoison | reuse + Curse layout | same code, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0974 | 0x54E7 | 72 | 0x4DB1 | temple remove curse (DS:6C95 := member, spell routine 0x29558) | CHANGED-layout | W | TempleRules.RemoveCurse | reuse + Curse layout | same code, 2 record field offsets, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0a62 | 0x55D5 | 46 | 0x4E9F | temple stone to flesh | CHANGED-layout | W | TempleRules.Apply | reuse + Curse layout | same code, 5 record field offsets, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0b11 | 0x5684 | 220 | 0x4F4E | temple heal list | CHANGED-logic med | W | PorProgram.TempleNames, SpellPageLayout.WholeTitle, VenueScreens.Temple | variant | 278 → 220 instructions (+9 / −67), 2 new branches, calls +2 (1 to Curse-only routines) −7; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0042:0dd9 | 0x594C | 250 | 0x5280 | temple | CHANGED-logic | W | VenueScreens, VenueScreens.PriceField, EncounterHost.Combat, MoneyScreens.StayForMoney (s48: the go-back question no longer clears the priest's message) | variant | 239 → 250 instructions (+11 / −0), 1 new branch; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
 | tpov_0042:101f | 0x5B92 | 4 | 0x54A9 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  |
 
 #### Unit tpov_0045, segment 1d1e, GAME.OVR 0x5C7D–0x75F4: combat (13 routines: SAME 3, CHANGED 9, NEW 1)
@@ -730,10 +730,10 @@ Open `[?]`:
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note |
 |---|---|---|---|---|---|---|---|---|---|
 | tpov_0048:0000 | 0x76FB | 10 | — |  | NEW |  |  | none (unit head) |  |
-| tpov_0048:004e | 0x7749 | 318 | 0x6D04 | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | CHANGED-logic med | W | TradeContext.StoredItemName, VenueScreens.Buy, VenueScreens.ItemPage | variant | 212 → 318 instructions (+129 / −23), 7 new branches, calls +7 −2 |
-| tpov_0048:034c | 0x7A47 | 94 | 0x6F0D | see `combat-format.md` After combat | CHANGED-layout | W | VenueScreens.Buy, VenueScreens.TakeItems, TakeSteps.TakeItems | reuse + Curse layout | same code, 4 record field offsets |
-| tpov_0048:0474 | 0x7B6F | 161 | 0x7035 | see `combat-format.md` Shop | CHANGED-logic med | W | TradeContext.SubRoutine, VenueScreens.Buy, ShopRules.GiveCopy | variant | 106 → 161 instructions (+56 / −1), 7 new branches, calls +1 (1 to Curse-only routines) |
-| tpov_0048:06e7 | 0x7DE2 | 269 | 0x7212 | shop | CHANGED-logic | W | VenueScreens, VenueScreens.VenueWord, EncounterHost.Combat | variant | 258 → 269 instructions (+11 / −0), 1 new branch |
+| tpov_0048:004e | 0x7749 | 318 | 0x6D04 | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | CHANGED-logic med | W | TradeContext.StoredItemName, VenueScreens.Buy, VenueScreens.ItemPage | variant | 212 → 318 instructions (+129 / −23), 7 new branches, calls +7 −2; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0048:034c | 0x7A47 | 94 | 0x6F0D | see `combat-format.md` After combat | CHANGED-layout | W | VenueScreens.Buy, VenueScreens.TakeItems, TakeSteps.TakeItems | reuse + Curse layout | same code, 4 record field offsets; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0048:0474 | 0x7B6F | 161 | 0x7035 | see `combat-format.md` Shop | CHANGED-logic med | W | TradeContext.SubRoutine, VenueScreens.Buy, ShopRules.GiveCopy | variant | 106 → 161 instructions (+56 / −1), 7 new branches, calls +1 (1 to Curse-only routines); s104: Curse port `CotabVenues` (`cotab-shops.md`) |
+| tpov_0048:06e7 | 0x7DE2 | 269 | 0x7212 | shop | CHANGED-logic | W | VenueScreens, VenueScreens.VenueWord, EncounterHost.Combat | variant | 258 → 269 instructions (+11 / −0), 1 new branch; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
 | tpov_0048:095e | 0x8059 | 4 | 0x746C | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  |
 
 #### Unit tpov_004c, segment 1f4d, GAME.OVR 0x80D8–0xA42B: ECL VM (34 routines: SAME 12, CHANGED 21, NEW 1)
@@ -910,7 +910,7 @@ Open `[?]`:
 | tpov_0064:1243 | 0x1112A | 20 | — |  | NEW |  |  | new port |  |
 | tpov_0064:1274 | 0x1115B | 4 | 0xFFB7 | effect handler 55; empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  |
 | tpov_0064:127b | 0x11162 | 15 | 0xFFBE | effect handler 56 | SAME | W | EffectHandlers.CallHandler | reuse |  |
-| tpov_0064:129a | 0x11181 | 10 | 0x100AD | effect handler 58 | CHANGED-layout med | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 record field offset |
+| tpov_0064:129a | 0x11181 | 10 | 0x100AD | effect handler 58 | CHANGED-layout med | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 record field offset; s104: Curse table id 0x39 (not PoR 58), `EffectHandlers.Cotab` (`cotab-shops.md` §5) |
 | tpov_0064:12ba | 0x111A1 | 15 | 0x100CD | effect handler 59 | SAME | W | EffectHandlers.CallHandler | reuse |  |
 | tpov_0064:12d8 | 0x111BF | 30 | 0x119E3 | effect handler 123 | CHANGED-logic med | W | EffectHandlers.CallMoreHandlers | variant | 32 → 30 instructions (+6 / −8), 2 new branches |
 | tpov_0064:132b | 0x11212 | 36 | 0x100EB | effect handler 61 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 text |
@@ -1316,7 +1316,7 @@ Open `[?]`:
 | tpov_00c2:3126 | 0x310DB | 68 | — |  | NEW |  |  | new port |  |
 | tpov_00c2:31e4 | 0x31199 | 349 | 0x2939D | spell routine for spells 41, 46 | CHANGED-logic `[?]` | W | FightSpells.MoreRoutine, FightSpells.DispelMagic | variant | 118 → 349 instructions (+231 / −0), 29 new branches, calls +4 (1 to Curse-only routines) |
 | tpov_00c2:359a | 0x3154F | 35 | 0x294EE | spell routine for spell 42 | CHANGED-layout | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse + Curse layout | same code, 1 record field offset |
-| tpov_00c2:3605 | 0x315BA | 88 | 0x29558 | spell routine for spell 43 | CHANGED-logic med | W | VenueScreens.Heal, FightSpells.MoreRoutine, FightSpells.RemoveCurse | variant | 63 → 88 instructions (+26 / −1), 3 new branches, calls +2 (1 to Curse-only routines) |
+| tpov_00c2:3605 | 0x315BA | 88 | 0x29558 | spell routine for spell 43 | CHANGED-logic med | W | VenueScreens.Heal, FightSpells.MoreRoutine, FightSpells.RemoveCurse | variant | 63 → 88 instructions (+26 / −1), 3 new branches, calls +2 (1 to Curse-only routines); s104: Curse port `CotabVenues` (`cotab-shops.md`) |
 | tpov_00c2:371b | 0x316D0 | 25 | 0x2961C | spell routine for spell 44 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (2) |
 | tpov_00c2:3754 | 0x31709 | 25 | 0x29655 | spell routine for spell 45 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (2) |
 | tpov_00c2:3782 | 0x31737 | 104 | 0x29683 | spell routine for spells 47, 64 | SAME | W | FightSpells.FireballRangeCell, FightSpells.MoreRoutine, FightSpells.Fireball | reuse | data / strings moved (20) |
@@ -1409,7 +1409,7 @@ Open `[?]`:
 | tpov_00e3:18d9 | 0x368FB | 585 | — |  | NEW |  |  | new port |  |
 | tpov_00e3:1fba | 0x36FDC | 306 | 0x2C22E | see `combat-format.md` The fight | CHANGED-logic | W | CombatChooser.AttackMade, CombatChooser.EffectMessage, CombatMsg | variant | 297 → 306 instructions (+9 / −0), calls +1 |
 | tpov_00e3:22e1 | 0x37303 | 87 | 0x2C540 | see `camp.md` Magic menu | CHANGED-logic | W | PorTextCatalog, CombatChooser.AttackMade, CombatChooser.EffectMessage | variant | 93 → 87 instructions (+0 / −6) |
-| tpov_00e3:23d5 | 0x373F7 | 71 | 0x2C647 | see `camp.md` Heal | CHANGED-logic | W | CampScreens.Rest, FightSpells.Routine, EffectHandlers.CallHandler | variant | 82 → 71 instructions (+0 / −11), calls −1 |
+| tpov_00e3:23d5 | 0x373F7 | 71 | 0x2C647 | see `camp.md` Heal | CHANGED-logic | W | CampScreens.Rest, FightSpells.Routine, EffectHandlers.CallHandler | variant | 82 → 71 instructions (+0 / −11), calls −1; s104: Curse port `CotabVenues` (`cotab-shops.md`) |
 | tpov_00e3:24c7 | 0x374E9 | 75 | 0x2C753 | see `combat-format.md` The fight | CHANGED-layout | W | PorTextCatalog, OutsideEffectMessages.Show, CombatMsg | reuse + Curse layout | same code, 4 record field offsets |
 | tpov_00e3:2590 | 0x375B2 | 4 | 0x2C81C | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  |
 

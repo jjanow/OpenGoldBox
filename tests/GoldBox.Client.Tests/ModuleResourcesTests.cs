@@ -48,7 +48,7 @@ public class ModuleResourcesTests
 
         var ga = a.Texts;
         var gb = b.Texts;
-        Assert.Equal(Enum.GetValues<Msg>().Length, gb.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count, gb.FromGame);
         Assert.Equal(Enum.GetValues<Msg>().Select(m => ga.Original(m)), Enum.GetValues<Msg>().Select(m => gb.Original(m)));
         Assert.Equal(GoldBox.Core.Game.CampSpells.LabelledEffects.Select(ga.EffectLabel), GoldBox.Core.Game.CampSpells.LabelledEffects.Select(gb.EffectLabel));
 

@@ -28,8 +28,8 @@ public class CotabEffectHandlerTests
     [Fact]
     public void Every_class_12_and_16_id_runs_on_the_Curse_record()
     {
-        foreach (var (cls, ids) in EffectHandlers.CotabClasses)
-            foreach (var id in ids)
+        foreach (var cls in new[] { 12, 16 })
+            foreach (var id in EffectHandlers.CotabClasses[cls])
             {
                 var (h, t, _) = Rig();
                 Give(t, id);
@@ -48,14 +48,35 @@ public class CotabEffectHandlerTests
     }
 
     [Fact]
-    public void Other_trigger_classes_run_nothing_with_a_diagnostic()
+    public void Every_listed_id_runs_on_an_effect_record()
     {
+        // ids 0x80 and up are PoR's item handlers (they read an item's +0x3D): on Curse's 9-byte effect records they
+        // are reported and skipped
+        foreach (var (cls, ids) in EffectHandlers.CotabClasses)
+            foreach (var id in ids)
+            {
+                var (h, t, _) = Rig();
+                Give(t, id);
+                h.Trigger(cls, t, new FightState());
+                if (id >= 0x80)
+                    Assert.Contains(h.Diagnostics, d => d.Contains($"handler {id}"));
+            }
+    }
+
+    [Fact]
+    public void Classes_without_a_list_run_nothing()
+    {
+        // tpov_00e3:0414 has lists for classes 1..0x17 only (PoR's class 0 runs 0x7E; Curse's none)
         var (h, t, _) = Rig();
-        Give(t, 0x71); // PoR class 6
-        var f = new FightState { PendingDamage = 8 };
-        h.Trigger(6, t, f);
+        Give(t, 0x7E);
+        Give(t, 0x8A);
+        var f = new FightState { PendingDamage = 8, TargetBlocked = 0 };
+        h.Trigger(0, t, f);
+        h.Trigger(0x18, t, f);
         Assert.Equal(8, f.PendingDamage);
-        Assert.Contains(h.Diagnostics, d => d.Contains("class 6"));
+        Assert.Equal(0, f.TargetBlocked);
+        Assert.Empty(h.Diagnostics);
+        Assert.Equal([0x8A], EffectHandlers.CotabClasses[0x16]);
     }
 
     [Theory]

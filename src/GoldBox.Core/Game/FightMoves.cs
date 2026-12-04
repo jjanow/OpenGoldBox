@@ -8,7 +8,7 @@ namespace GoldBox.Core.Game;
 /// AI (0xB663–0xB6E2) share; what to do with a creature or the map edge in the way is the caller's (attack, or the
 /// flee question → <see cref="Flee"/>).
 /// </summary>
-public sealed class FightMoves(CombatMap map) : IFightMoves
+public sealed partial class FightMoves(CombatMap map) : IFightMoves
 {
     public CombatMap Map { get; } = map;
 
@@ -72,28 +72,6 @@ public sealed class FightMoves(CombatMap map) : IFightMoves
         }
         fight.Effects.Terrain(c, fight.State);
         return result;
-    }
-
-    /// <summary>
-    /// Curse's AI step tail (<see cref="IFightMoves.StepAiCotab"/>, <c>tpov_005a:09d1</c>): the free attacks; out of
-    /// play → actions end and nothing more; else the move only while +6 ≠ 0; out of play → actions end; then the
-    /// terrain effects. [?] The last call is Curse's <c>tpov_00e3:0e47(1, c)</c> (not ported; PoR's 0x2B9D1 stands in,
-    /// as at Curse's end of round), and the free attacks and the move are PoR's ports on the Curse record.
-    /// </summary>
-    public void StepAiCotab(Fight fight, EclCharacter c, int direction)
-    {
-        var rec = fight.Record(c);
-        AttacksOfOpportunity(fight, c, direction);
-        if (c[FightRules.InPlay] == 0)
-        {
-            FightRules.EndActions(rec);
-            return;
-        }
-        if (rec[CombatRecord.Movement] != 0)
-            MoveOne(fight, c, direction);
-        if (c[FightRules.InPlay] == 0)
-            FightRules.EndActions(rec);
-        fight.Effects.Terrain(c, fight.State);
     }
 
     /// <summary>
@@ -264,7 +242,7 @@ public sealed class FightMoves(CombatMap map) : IFightMoves
             away = true;
         else
         {
-            ushort partyMove = fight.Memory.Read(FightRules.PartyMoveCell);
+            ushort partyMove = fight.Memory.Read(fight.PartyMoveCell);
             byte own = (byte)(FightRules.CreatureMovement(c, partyMove, fight.State, fight.Effects) >> 1);
             byte enemy = HighestEnemyMovement(fight, c);
             if (enemy < own)
@@ -286,7 +264,7 @@ public sealed class FightMoves(CombatMap map) : IFightMoves
     public static byte HighestEnemyMovement(Fight fight, EclCharacter c)
     {
         byte enemy = c[FightRules.Hostile] == 0 ? (byte)1 : (byte)0;
-        ushort partyMove = fight.Memory.Read(FightRules.PartyMoveCell);
+        ushort partyMove = fight.Memory.Read(fight.PartyMoveCell);
         byte best = 0;
         foreach (var e in fight.List)
         {

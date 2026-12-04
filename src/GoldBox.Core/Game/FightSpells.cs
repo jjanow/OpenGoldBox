@@ -114,6 +114,9 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     internal Func<Fight, EclCharacter, int, bool>? TargetPick { get; set; }
 
+    /// <summary>[Test seam] Replaces the spell routine <see cref="CastNow"/> runs, as the cast oracles trap it.</summary>
+    internal Action<int>? RoutineHook { get; set; }
+
     public event Action<EclCharacter, int, EffectEvent>? Event;
     /// <summary>[Display hook] 0x27D48: the cast message (caster, spell) shown before the target pick when the spell
     /// is not cast from an item or scroll (DS:6DBF = 0).</summary>
@@ -155,13 +158,14 @@ public sealed partial class FightSpells : IFightSpells
     /// cast-allowed test (the menu offers Cast only with +1 set, 0x9B21). Checked under emulation
     /// (CombatCastProgramTests, list cases).
     /// </summary>
-    public IReadOnlyList<int> Castable(Fight fight, EclCharacter caster) => MemorisedList(caster);
+    public IReadOnlyList<int> Castable(Fight fight, EclCharacter caster) =>
+        Cotab ? CotabCastList(caster, InCombat).Select(r => r.Id).ToList() : MemorisedList(caster);
 
     /// <summary>0x275B4(0): the memorised list's ids (see <see cref="Castable"/>).</summary>
     public static List<int> MemorisedList(EclCharacter caster)
     {
         var ids = new List<int>();
-        for (int i = 0; i < MemorisedSlots; i++)
+        for (int i = 0; i < SlotCount(caster); i++)
         {
             byte s = caster[Memorised + i];
             if (s is > 0 and < 0x80)
@@ -185,13 +189,17 @@ public sealed partial class FightSpells : IFightSpells
     /// holding <paramref name="spell"/> (exact byte, so a pending one never matches) is cleared, or gets bit 7.</summary>
     public static void RemoveSpell(EclCharacter c, int spell, bool keep)
     {
-        for (int i = 0; i < MemorisedSlots; i++)
+        for (int i = 0; i < SlotCount(c); i++)
             if (c[Memorised + i] == (byte)spell)
             {
                 c[Memorised + i] = keep ? (byte)(spell | 0x80) : (byte)0;
                 return;
             }
     }
+
+    /// <summary>The record's memorised slots: PoR 21 (START 0x202B), Curse 84 (tpov_00ed:1520 loops 0..0x53 from
+    /// +0x1E, the first exact match cleared; the same rule).</summary>
+    public static int SlotCount(EclCharacter c) => c.Layout?.Slot(CreatureField.SpellsMemorised)?.Count ?? MemorisedSlots;
 
     // ---- Levels, range, duration ------------------------------------------------------------------------------------
 
@@ -202,6 +210,8 @@ public sealed partial class FightSpells : IFightSpells
     public byte CasterLevel(int spell)
     {
         var cur = Current;
+        if (Cotab)
+            return CotabCasterLevel(cur, Table[spell].CastClass, UsingItem);
         byte lvl = Table[spell].CastClass switch
         {
             0 => cur?[ClericLevel] ?? 0,
@@ -374,6 +384,13 @@ public sealed partial class FightSpells : IFightSpells
         fight.State.Current = caster;
         try
         {
+            // Curse (tpov_00c2:12e1): a carrier of effect 0x4A miscasts on 1d2 = 1 before the cast message: no pick,
+            // no routine, the memorised copy kept.
+            if (Cotab && CotabMiscasts(caster, spell))
+            {
+                CastDone?.Invoke(caster);
+                return false;
+            }
             if (!UsingItem)
                 Announce?.Invoke(caster, spell);
             if (!pick())
@@ -414,7 +431,10 @@ public sealed partial class FightSpells : IFightSpells
                 RemoveSpell(caster, spell);
             Event?.Invoke(caster, spell, EffectEvent.SpellCast);
             Effects.Cells.Spell = (byte)spell;
-            Routine(spell, caster);
+            if (RoutineHook is { } hook)
+                hook(spell);
+            else
+                Routine(spell, caster);
             Effects.Cells.Spell = 0;
             Effects.Cells.MultiTarget = 0;
             CastDone?.Invoke(caster);
@@ -529,6 +549,10 @@ public sealed partial class FightSpells : IFightSpells
             bool saved = info.Save != 0 && Effects.SavingThrow(t, info.SaveType, 0);
             if (Table[Effects.Cells.Spell].RangeFixed == 0xFF)
             {
+                // PoR's class 0x0B dispatcher 0x2B1E4 recalculates the target itself; Curse's tpov_00c2:0f7f calls the
+                // recalculation tpov_00ed:0c20 before its class 0x0B (tpov_00e3:0414 does not)
+                if (_fight is { Program: FightProgram.Cotab } rf)
+                    rf.Recalculate?.Invoke(t);
                 Effects.Trigger(FightRules.TriggerDefenderAc, t, F);
                 // Curse's cast rolls with its own roll tpov_00e3:1245 (tpov_00c2:0f7f), the modifier cells $7F70 / $7F71
                 if (_fight is { Program: FightProgram.Cotab } cf ? !cf.AttackRollCotab(caster, t, t[FightRules.Ac])
@@ -587,8 +611,17 @@ public sealed partial class FightSpells : IFightSpells
         61, 62, 63, 64, 65, 66, 67,
     ];
 
-    /// <summary>The routine of a spell; the targets are in <see cref="Targets"/>, DS:681B = spell.</summary>
+    /// <summary>The routine of a spell; the targets are in <see cref="Targets"/>, DS:681B = spell. Curse's
+    /// (<see cref="Cotab"/>) go through its own routine table (<see cref="CotabRoutine"/>).</summary>
     public void Routine(int spell, EclCharacter caster)
+    {
+        if (Cotab)
+            CotabRoutine(spell, caster);
+        else
+            PorRoutine(spell, caster);
+    }
+
+    private void PorRoutine(int spell, EclCharacter caster)
     {
         switch (spell)
         {

@@ -315,14 +315,10 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Trigger(int trigger, EclCharacter c, FightState fight)
     {
         _fight = fight;
-        if (trigger == FightRules.TriggerDefenderAc)
+        if (trigger == FightRules.TriggerDefenderAc && !Cotab)
             RecalculateStats(c);
         if (!(Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
-        {
-            if (Cotab)
-                Diag($"[?] Curse trigger class {trigger}: its effect list (tpov_00e3:0414) was not read");
-            return;
-        }
+            return; // no list for the class: nothing runs (tpov_00e3:0414 returns too)
         foreach (var id in ids)
             TriggerEffect(c, id);
     }
@@ -341,7 +337,17 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Terrain(EclCharacter c, FightState fight)
     {
         _fight = fight;
-        TerrainCheck(c);
+        if (Cotab)
+            TerrainCotab(c, false); // tpov_0057:09b3: tpov_00e3:0e47(0, c)
+        else
+            TerrainCheck(c);
+    }
+
+    /// <summary>Curse's <c>tpov_00e3:0e47(moved, c)</c> (<see cref="TerrainCotab(EclCharacter, bool)"/>).</summary>
+    public void TerrainCotab(EclCharacter c, FightState fight, bool moved)
+    {
+        _fight = fight;
+        TerrainCotab(c, moved);
     }
 
     // ---- The trigger of one effect (0x2B04A) -------------------------------------------------------------------------
@@ -410,6 +416,15 @@ public sealed partial class EffectHandlers : IFightEffects
         int i = c.Effects.FindIndex(e => ReferenceEquals(e, node));
         if (i >= 0)
             c.Effects.RemoveAt(i);
+        // Curse's removal tpov_00e3:010a then recalculates the ability the effect changed (tpov_00e3:18d9):
+        // Friends 0x0E → Charisma; Enlarge 0x0C, Strength 0x26 and 0x92 → Strength (docs/re/cotab-spells.md).
+        if (Cotab)
+        {
+            if (id == 0x0E)
+                CotabRecalculate(5, c);
+            else if (id is 0x0C or 0x26 or 0x92)
+                CotabRecalculate(0, c);
+        }
     }
 
     /// <summary>0x2BEF4: the first instance of each effect in DS:0C14 leaves a creature that drops.</summary>
@@ -450,7 +465,9 @@ public sealed partial class EffectHandlers : IFightEffects
         if (FindEffect(c, id) is { } old)
         {
             ushort left = (ushort)(old[1] | (old[2] << 8));
-            if ((left > 0 && minutes > left) || minutes == 0)
+            // Curse (tpov_00e3:22e1): the first record with this id leaves whenever it has minutes left, whatever the
+            // new duration (docs/re/cotab-spells.md "The effect add")
+            if (Cotab ? left > 0 : (left > 0 && minutes > left) || minutes == 0)
                 RemoveEffect(c, id, old);
         }
         AddEffect(c, id, minutes, param, onRemove);

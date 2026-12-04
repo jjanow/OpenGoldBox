@@ -116,12 +116,12 @@ public interface IFightMoves
     bool Flee(Fight fight, EclCharacter c) => false;
 
     /// <summary>
-    /// Curse's AI step after the facing (<c>tpov_005a:09d1</c>'s tail): the free attacks (<c>tpov_008d:0954</c>, PoR
+    /// Curse's step after the facing, the AI's (<c>tpov_005a:09d1</c>'s tail) and the turn menu's Move (<c>tpov_0057:0b26</c>): the free attacks (<c>tpov_008d:0954</c>, PoR
     /// 0x130AD); out of play → actions end; else the move (<c>tpov_008d:0748</c>, PoR 0x12F0D) <b>only while the
     /// movement left (+6) is not 0</b> (PoR always moves), out of play after it → actions end, then
     /// <c>tpov_00e3:0e47(1, c)</c>. Default: <see cref="Step"/>.
     /// </summary>
-    void StepAiCotab(Fight fight, EclCharacter c, int direction) => Step(fight, c, direction);
+    void StepCotab(Fight fight, EclCharacter c, int direction) => Step(fight, c, direction);
 }
 
 /// <summary>

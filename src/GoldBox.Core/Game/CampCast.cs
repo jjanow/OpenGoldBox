@@ -19,6 +19,9 @@ public sealed class CampCast
         Cast,
         /// <summary>[?] The spell's routine is not modelled in Core yet: nothing is cast and the spell stays.</summary>
         NotModelled,
+        /// <summary>Curse (tpov_00c2:12e1): the caster carries effect 0x4A and 1d2 gave 1: the miscast message, nothing
+        /// cast, the spell kept.</summary>
+        Miscast,
     }
 
     /// <summary>The display and answers 0x27C38 asks for outside a fight (all optional).</summary>
@@ -107,11 +110,16 @@ public sealed class CampCast
                     else
                         FightSpells.RemoveSpell(caster, spell); // 0x27CD7: START 0x202B
                 }
+                // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1)
+                if (Spells.Cotab)
+                    Spells.CotabMiscasts(caster, spell);
                 return Outcome.CombatOnly;
             }
+            if (Spells.Cotab && Spells.CotabMiscasts(caster, spell))
+                return Outcome.Miscast;
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
-            if (hooks.Routine is null && !FightSpells.Modelled.Contains(spell))
+            if (hooks.Routine is null && !(Spells.Cotab ? Spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
                 return Outcome.NotModelled;
             done = hooks.Pick is { } scripted ? scripted(spell) : Pick(spell, caster, hooks.PickMember);
             if (!done)

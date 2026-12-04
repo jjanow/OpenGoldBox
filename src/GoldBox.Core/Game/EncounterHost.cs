@@ -339,6 +339,10 @@ public sealed class EncounterHost : IEclHost
             else
                 CombatRunner.Fight(State);
             AfterCombatStep();
+            // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
+            // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
+            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && Outdoors)
+                Inner.LoadOutdoorPicture();
             State.Duel = false;
         }
         Set(SearchMode, (ushort)(Get(SearchMode) & 1));
@@ -422,6 +426,11 @@ public sealed class EncounterHost : IEclHost
     /// <summary>The after-combat step (GAME.OVR 0x6AA5): <see cref="AfterCombat"/>, then the loot or defeat screen.</summary>
     private void AfterCombatStep()
     {
+        if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        {
+            AfterCombatStepCotab();
+            return;
+        }
         var step = new AfterCombat(Memory, State, Random, Diagnostics);
         var outcome = step.Run();
         if (!outcome.PartyDefeated || State.Duel)
@@ -435,6 +444,38 @@ public sealed class EncounterHost : IEclHost
         step.Finish(outcome);
         if (Vm is not null)
             Vm.ExternalStop = outcome.PartyDefeated;
+        if (outcome.PartyDefeated)
+            PartyDefeated?.Invoke();
+    }
+
+    /// <summary>
+    /// Curse's after-combat step <c>tpov_0045:17a2</c> (docs/re/cotab-after-combat.md): <see cref="AfterCombat"/> on
+    /// Curse's cells; in the demo (DS:4FD5) only the removal. Then on the loot path (party not destroyed, or a duel) the
+    /// NPC share <c>:150e</c>, the summary <c>:0abc</c> and the loot menu <c>:10c3</c>, else the defeat screen. DS:4FE0
+    /// (the leave-area flag) is what the results left: set when the party was destroyed, so the area loop ends.
+    /// </summary>
+    private void AfterCombatStepCotab()
+    {
+        bool demo = Vm?.NewGameAlternate ?? false;
+        var step = new AfterCombat(Memory, State, Random, Diagnostics)
+        {
+            Demo = demo,
+            RemoveEffect = Vm is { } vm ? (c, id) => vm.Effects.RemoveEffect(c, id) : null,
+            Recalculate = Vm?.CotabStatRecalc,
+        };
+        var outcome = step.Run();
+        if (demo)
+            return;
+        if (!outcome.PartyDefeated || State.Duel)
+        {
+            NpcsTakingShare = FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money);
+            CombatRunner.Loot(State, step.CotabSummary(outcome));
+        }
+        else
+            CombatRunner.PartyDestroyed(State);
+        step.Finish(outcome);
+        if (Vm is not null)
+            Vm.LeaveArea = outcome.PartyDefeated;
         if (outcome.PartyDefeated)
             PartyDefeated?.Invoke();
     }
@@ -539,7 +580,7 @@ public sealed class EncounterHost : IEclHost
     private void SetUpDuel(bool mirror)
     {
         State.Duel = true;
-        Memory.Write(AfterCombat.MirrorDuel, (ushort)(mirror ? 1 : 0));
+        Set(AfterCombat.MirrorDuel, (ushort)(mirror ? 1 : 0));
         var party = Memory.Party;
         var cur = party?.Current;
         if (party is null || cur is null)

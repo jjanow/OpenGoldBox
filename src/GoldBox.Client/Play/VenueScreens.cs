@@ -96,6 +96,11 @@ public static class VenueScreens
     /// </summary>
     public static void Buy(TradeContext t)
     {
+        if (t.Cotab)
+        {
+            CotabBuy(t);
+            return;
+        }
         ShopRules.PriceStock(t.Treasure);
         int position = 1;
         while (t.Current is { } c && t.Treasure.Count > 0)
@@ -118,6 +123,39 @@ public static class VenueScreens
                     RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]); // the copy step's refusal, 0x6F39
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Curse's Buy (<c>tpov_0048:0474</c>, <see cref="CotabVenues"/>): the list (<c>:004e</c>: a value 0 becomes 1, the
+    /// price by the shop's class $7F6D over the name's end) from row 0; B or Return buys the lit item for the current
+    /// member at the price shown (the program charges a stale word in a shop of another class: an original bug, fixed),
+    /// anything else leaves. The carry test <c>tpov_00af:324b</c> is PoR's rule on Curse's record after the recalculation.
+    /// </summary>
+    private static void CotabBuy(TradeContext t)
+    {
+        int position = 0, cls = t.CotabPriceClass;
+        while (t.Current is { } c && t.Treasure.Count > 0)
+        {
+            CotabVenues.PriceStock(t.Treasure);
+            var rows = t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it),
+                CotabVenues.ListPrice(CotabVenues.Value(it), cls))).ToList();
+            var page = ItemPage(t, t.Text[Msg.ShopTitle], "BUY", rows, position);
+            var a = t.Dialog.Page(page);
+            if (a.Action != 0 || a.Row < 0 || a.Row >= t.Treasure.Count)
+                return;
+            position = a.Row;
+            var item = t.Treasure[a.Row];
+            var r = CotabVenues.Buy(c, t.Pool, item, CotabVenues.BuyPrice(CotabVenues.Value(item), cls),
+                (m, it) =>
+                {
+                    t.Recalculate(m);
+                    return ShopRules.CanCarry(m, it, Carrying.StrengthAllowance(m));
+                }, t.Recalculate);
+            if (r == CotabVenues.BuyResult.NotEnoughMoney)
+                RowMessageOver(t, page, t.Text[Msg.ShopNoMoney]);
+            else if (r == CotabVenues.BuyResult.CannotCarry)
+                RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]);
         }
     }
 
@@ -283,6 +321,71 @@ public static class VenueScreens
         ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "POISON", "RAISE", "CURSE",
          "STONE", "LEAVE"];
 
+    /// <summary>Our names for Curse's heal list when the module carries no names `[?]` (the program's table is DS:00BD + 41·k).</summary>
+    private static readonly string[] CotabCures =
+        ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "HEAL", "POISON", "RAISE", "CURSE",
+         "STONE"];
+
+    /// <summary>
+    /// One of Curse's heal entries (<c>tpov_0042:027e</c> … <c>:0a62</c>) through <see cref="CotabVenues.Run"/>, its calls
+    /// drawn as PoR's (the same texts and boxes, <see cref="Heal"/>).
+    /// </summary>
+    private static void CotabHeal(TradeContext t, EclCharacter c, List<string> names, string who, int i)
+    {
+        if (t.Effects is not { } fx)
+            return;
+        new CotabVenues(fx, t.Random, new CotabTempleScreen(t, names, who), t.CotabClassLevels)
+            .Run((CotabVenues.Cure)i, c, t.Pool);
+    }
+
+    /// <summary>The Client's side of <see cref="ICotabTempleCalls"/>.</summary>
+    private sealed class CotabTempleScreen(TradeContext t, List<string> names, string who) : ICotabTempleCalls
+    {
+        public void MemberMessage(EclCharacter c, CotabVenues.Said text, CotabVenues.Cure cure, int row, bool pause)
+        {
+            string? s = text switch
+            {
+                CotabVenues.Said.Cured => t.Text[Msg.IsCured],
+                CotabVenues.Said.EffectRemoved => CombatText.SpellMessage(EffectEvent.SpellEffectRemoved) is { } m ? t.CombatTexts[m.Text] : null,
+                _ => CotabAbsent(cure) is { } a ? t.Text[a] : null,
+            };
+            if (s is not null)
+                VenueScreens.MemberMessage(t, c, AmigaView.Case(c.Name), AmigaView.Case(s.Length > 40 ? s[..40] : s), pause);
+        }
+
+        public bool YesNo(CotabVenues.Asked question, CotabVenues.Cure cure) => question == CotabVenues.Asked.CureAnyway
+            ? t.Dialog.YesNo(t.Text[Msg.CureAnyway])
+            : t.Dialog.YesNo(t.Text[Msg.PayForCure], colours: PayColours);
+
+        public void ClearBox() =>
+            t.Dialog.Text.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
+
+        public void PriceText(CotabVenues.Cure cure, ushort price) =>
+            t.Dialog.Show(GameText.Cat(names[(int)cure] + t.Text[Msg.WillOnlyCost], price) + t.Text[Msg.GoldPieces]);
+
+        public void NoMoney() => CharacterView.RowMessage(t, t.Text[Msg.TempleNoMoney]);
+
+        public void SpellMessage(EclCharacter c, EffectEvent e)
+        {
+            if (CombatText.SpellMessage(e) is { } m)
+            {
+                string text = t.CombatTexts[m.Text];
+                VenueScreens.MemberMessage(t, c, AmigaView.Case(c.Name), text.Length > 40 ? text[..40] : text, pause: true);
+            }
+        }
+    }
+
+    private static Msg? CotabAbsent(CotabVenues.Cure cure) => cure switch
+    {
+        CotabVenues.Cure.Blindness => Msg.NotBlind,
+        CotabVenues.Cure.Disease => Msg.NotDiseased,
+        CotabVenues.Cure.Poison => Msg.NotPoisoned,
+        CotabVenues.Cure.RaiseDead => Msg.NotDead,
+        CotabVenues.Cure.RemoveCurse => Msg.NotCursed,
+        CotabVenues.Cure.StoneToFlesh => Msg.NotStoned,
+        _ => null,
+    };
+
     private static Msg? Absent(TempleRules.Cure cure) => cure switch
     {
         TempleRules.Cure.Blindness => Msg.NotBlind,
@@ -316,14 +419,15 @@ public static class VenueScreens
     /// </summary>
     public static void HealList(TradeContext t)
     {
-        var names = (t.TempleNames ?? OurCures).Select(n => AmigaView.Case(n)).ToList();
+        var names = (t.TempleNames ?? (t.Cotab ? CotabCures : OurCures)).Select(n => AmigaView.Case(n)).ToList();
         int position = 0; // [bp−0xC]: 0 on entry (see above), then the row the list returns
+        int entries = t.Cotab ? CotabVenues.HealRows : 9; // Curse (tpov_0042:0b11): ten cures, no Leave row
         while (t.Current is { } c)
         {
             string who = AmigaView.Case(c.Name);
             var page = HealPage(t, names, who, position);
             var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= 9)
+            if (a.Action != 0 || a.Row < 0 || a.Row >= entries)
             {
                 t.Dialog.Text.Clear(); // 0x51A0: START 0x27D9 draws the screen again, the text box empty
                 return;
@@ -333,7 +437,12 @@ public static class VenueScreens
             try
             {
                 if (!Seam(t, "CURE", i))
-                    Heal(t, c, names, who, i);
+                {
+                    if (t.Cotab)
+                        CotabHeal(t, c, names, who, i);
+                    else
+                        Heal(t, c, names, who, i);
+                }
             }
             finally
             {
@@ -452,7 +561,12 @@ public static class VenueScreens
             int k = 0;
             foreach (var npc in npcsTakingShare)
             {
-                box.PrintIn(5, 5 + k, 34, 22, AmigaView.Case(npc.Name) + t.Text[Msg.TakesShare], clear: true, colour: 10);
+                // Curse (tpov_0045:150e, the outcome carries the program's summary line): the name, the verb, his or her
+                // by the record's sex (0: his), the end, in one string.
+                string line = outcome.Summary is null
+                    ? t.Text[Msg.TakesShare]
+                    : t.Text[Msg.NpcHidesShare] + t.Text[npc[CreatureField.Gender] == 0 ? Msg.NpcHis : Msg.NpcHer] + t.Text[Msg.NpcShareEnd];
+                box.PrintIn(5, 5 + k, 34, 22, AmigaView.Case(npc.Name) + line, clear: true, colour: 10);
                 k += 2;
             }
             t.ShowWindow(box.WindowLines());
@@ -483,6 +597,20 @@ public static class VenueScreens
         // 0x5E94: after the fled and the lost-duel lines the program sets its share argument to 0 before the
         // number is written (run under emulation, SummaryProgramTests; combat-format.md "After combat").
         int share = result is Msg.PartyFled or Msg.LostDuel ? 0 : outcome.ExperienceShare;
+        // Curse (tpov_0045:0abc, AfterCombat.CotabSummary): the program's own pick, the lost line also outside a duel
+        // ($7EE6 set and no winner), and the share it shows (0 after the fled and lost lines).
+        if (outcome.Summary is { } picked)
+        {
+            result = picked switch
+            {
+                AfterCombatSummary.FoundTreasure => Msg.FoundTreasure,
+                AfterCombatSummary.PartyWon => Msg.PartyWon,
+                AfterCombatSummary.WonDuel => Msg.WonDuel,
+                AfterCombatSummary.Lost => Msg.LostDuel,
+                _ => Msg.PartyFled,
+            };
+            share = outcome.ExperienceShare;
+        }
         t.ShowWindow(
         [
             new WindowLine(1, 3, t.Text[result]),

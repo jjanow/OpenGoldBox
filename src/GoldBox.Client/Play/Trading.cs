@@ -120,6 +120,11 @@ public sealed class TradeContext
     /// </summary>
     public void Recalculate(EclCharacter c)
     {
+        if (CotabRecalculate is { } cotab)
+        {
+            cotab(c);
+            return;
+        }
         if (ItemTypes is { } items)
         {
             StatRecalc.Recalculate(c, items);
@@ -128,6 +133,17 @@ public sealed class TradeContext
         Carrying.RecalculateWeight(c);
         c[StatRecalc.ItemCount] = (byte)Math.Min(c.Items.Count, 255);
     }
+    /// <summary>
+    /// Curse's shop and temple (<see cref="CotabVenues"/>, units <c>tpov_0048</c> / <c>tpov_0042</c>) in place of PoR's:
+    /// ten heal rows with Heal, Buy's price class $7F6D, the Buy list from row 0. Set for a Curse game.
+    /// </summary>
+    public bool Cotab { get; init; }
+    /// <summary>Curse's class table DS:3EBB for the fixed Raise Dead (<see cref="CotabVenues"/>); null: max HP kept `[?]`.</summary>
+    public byte[]? CotabClassLevels { get; init; }
+    /// <summary>Curse's stat recalculation <c>tpov_00ed:0c20</c> (the kit's), used by <see cref="Recalculate"/>.</summary>
+    public Action<EclCharacter>? CotabRecalculate { get; init; }
+    /// <summary>The shop's price class: VM cell $7F6D (PoR's $6E6D offset in Curse's character view), 16 without a game.</summary>
+    public int CotabPriceClass => Memory is { } m ? EncounterHost.ReadCell(m, CotabVenues.PriceClassCell - 0x1100) : 16;
     /// <summary>The temple's heal list names (program table), or null.</summary>
     public IReadOnlyList<string>? TempleNames { get; init; }
     /// <summary>The hall's tables (DS:408E, the Constitution bonus) for raise dead's fixed max-HP rule (user s61,

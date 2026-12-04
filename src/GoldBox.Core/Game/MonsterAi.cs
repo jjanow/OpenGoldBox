@@ -288,7 +288,7 @@ public sealed partial class MonsterAi : IFightController
         if (f.State.Morale >= limit && f.State.Morale != 0 && c[FightRules.Hostile] != 0)
             return false;
         int fastest = HighestEnemyMovement(f, c);
-        int own = FightRules.CreatureMovement(c, f.Memory.Read(FightRules.PartyMoveCell), f.State, f.Effects) >> 1;
+        int own = FightRules.CreatureMovement(c, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects) >> 1;
         if (fastest <= own)
         {
             rec[Fleeing] = 1;
@@ -311,7 +311,7 @@ public sealed partial class MonsterAi : IFightController
         int side = EnemySide(c), best = 0;
         foreach (var e in f.List)
             if (e[FightRules.Hostile] == side && e[FightRules.InPlay] != 0)
-                best = Math.Max(best, FightRules.CreatureMovement(e, f.Memory.Read(FightRules.PartyMoveCell), f.State, f.Effects) >> 1);
+                best = Math.Max(best, FightRules.CreatureMovement(e, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects) >> 1);
         return best;
     }
 
@@ -942,7 +942,7 @@ public sealed partial class MonsterAi : IFightController
             changed = true;
         }
         f.RecalculateStats(c); // 0xC3CD
-        FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects);
+        FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects, f.Program == FightProgram.Cotab);
         var offHand = FightRules.Equipment(c, f.Items)[FightRules.SlotOffHand];
         bool change = !(offHand is not null && (ReferenceEquals(offHand, shield) || offHand[0x36] != 0));
         if (c[HandsUsed] > 2)

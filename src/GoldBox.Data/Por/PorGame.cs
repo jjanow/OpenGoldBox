@@ -76,6 +76,8 @@ public sealed partial class PorGame
             List = () => memory.Party?.Members ?? [],
             CurrentCharacter = () => memory.Party?.Current,
             ExperienceTable = kit?.Experience,
+            Cotab = kit?.Program == FightProgram.Cotab,
+            CotabClassLevels = kit?.CotabClassLevels,
         };
         FightKit.WireLevels(OutsideEffects, kit?.LevelTables);
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.

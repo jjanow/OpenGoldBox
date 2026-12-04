@@ -619,7 +619,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public (ushort Slot, ushort Character)? Spell(ushort spell) => null;
     public void Picture(ushort picture) { }
     public void LoadMap(int map) { }
-    public void LoadOutdoorPicture() => Log.Add("LOADFILES outdoors (wilderness picture)");
+    public void LoadOutdoorPicture() => Log.Add("outdoor big picture (LOADFILES; Curse: also after a fight)");
     /// <summary>The wall sets: the program's cache the save copies is <see cref="GoldBox.Data.Por.PorViewArt.WallCache"/>.</summary>
     public void LoadWallSet(int slot, int? set) { }
     public void Clock(ushort minutes) { }
@@ -1410,6 +1410,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             TempleNames = Resources.TempleNames,
             Training = Resources.Training,
             Effects = game?.OutsideEffects,
+            Cotab = game?.Kit is { Program: FightProgram.Cotab },
+            CotabClassLevels = game?.Kit?.CotabClassLevels,
+            CotabRecalculate = game?.Kit is { Program: FightProgram.Cotab } ck ? ck.Recalculate : null,
             ItemEffects = () => CampEffects(party),
             Halt = Halt,
             ViewPage = ViewPage,
@@ -1551,6 +1554,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             List = () => party.Members,
             CurrentCharacter = () => party.Current,
             ExperienceTable = kit?.Experience,
+            // Curse: its handlers, effect add and ability recalculation (docs/re/cotab-spells.md)
+            Cotab = kit?.Program == FightProgram.Cotab,
+            CotabClassLevels = kit?.CotabClassLevels,
         };
         FightKit.WireLevels(effects, kit?.LevelTables);
         return effects;
@@ -1749,7 +1755,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Spells = spells,
             Rest = rest,
             Memory = mem,
-            Cast = Resources.Spells is null ? null : new CampCast(new FightSpells(table, effects, random) { Globals = mem.SpellGlobals }, t.Party),
+            Cast = Resources.Spells is null ? null : new CampCast(new FightSpells(table, effects, random)
+            {
+                Globals = mem.SpellGlobals, Cotab = effects.Cotab, // Curse's casting level, castable test, miscast, routines
+            }, t.Party),
             Resources = Resources,
             Save = SaveGame,
             Saves = Saves,

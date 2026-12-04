@@ -17,17 +17,26 @@ public static class LootRules
     private static readonly CreatureRef Memorised = CreatureField.SpellsMemorised;
     private const int Slots = 21;
 
+    /// <summary>Curse's third Detect Magic (id 0x4D, the spell table's casting class 1, ids 77–80).</summary>
+    public const int CotabThirdDetect = 0x4D;
+
     /// <summary>
     /// 0x64A6–0x64FD: only when there are items, the memorised bytes 0x17 + k (k = 0..20) of the current character
     /// DS:5D92 are walked until the first one equal to 5 or 11 (a spell still to be memorised, id + 0x80, does not
     /// count); its id is the spell D casts ([bp−0x10B]). 0 = none: the line has no Detect and D is no hotkey.
+    /// Curse (<c>tpov_0045:10c3</c>, the record's layout): the 84 slots at +0x1E, the ids 5, 11 and 0x4D (all three
+    /// named Detect Magic), and only while the current character is in play (+0x196 ≠ 0).
     /// </summary>
     public static int DetectSpell(EclCharacter? current, bool items)
     {
         if (!items || current is null)
             return 0;
-        for (int k = 0; k < Slots; k++)
-            if (current[Memorised + k] is ClericDetect or MageDetect)
+        bool cotab = ReferenceEquals(current.Layout, CreatureLayout.Cotab);
+        if (cotab && current[CombatRules.InPlay] == 0)
+            return 0;
+        int slots = cotab ? current.Layout!.Count(CreatureField.SpellsMemorised) : Slots;
+        for (int k = 0; k < slots; k++)
+            if (current[Memorised + k] is ClericDetect or MageDetect || cotab && current[Memorised + k] == CotabThirdDetect)
                 return current[Memorised + k];
         return 0;
     }

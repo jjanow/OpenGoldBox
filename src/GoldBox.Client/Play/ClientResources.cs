@@ -134,7 +134,9 @@ public sealed class ClientResources
             ItemWord = program is null ? _ => null : program.ItemWord,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
-            TempleNames = program?.TempleNames(),
+            TempleNames = program?.TempleNames() ?? (keyed is not null
+                && Enumerable.Range(0, 10).Select(k => keyed.TryGetValue(CotabTextCatalog.TempleKey + k, out var w) ? w : null).ToList()
+                    is var tn && tn.All(n => n is { Length: > 0 }) ? tn.Select(n => n!).ToList() : null),
             CampMenu = camp,
             MagicMenu = Ds(MagicMenuDs),
             AlterMenu = Ds(AlterMenuDs),

@@ -324,6 +324,36 @@ public class VenueTests
     }
 
     [Theory]
+    [InlineData(AfterCombatSummary.Lost, 0, Msg.LostDuel)]          // outside a duel: $7EE6 set and no winner
+    [InlineData(AfterCombatSummary.PartyWon, 250, Msg.PartyWon)]
+    [InlineData(AfterCombatSummary.FoundTreasure, 40, Msg.FoundTreasure)]
+    public void Curse_summary_shows_the_programs_line_and_share(AfterCombatSummary picked, int share, Msg expected)
+    {
+        // tpov_0045:0abc (AfterCombat.CotabSummary picks the line and the share): the flags alone would say PartyWon.
+        var (t, s) = Context(new Script((object?)null), Party(Member("ANNA")));
+        var outcome = new AfterCombatOutcome(false, false, false, true, share, 0) { Summary = picked };
+        VenueScreens.Summary(t, outcome, duel: false);
+        var w = Assert.Single(s.Windows);
+        Assert.Equal(new WindowLine(1, 3, t.Text[expected]), w[0]);
+        Assert.EndsWith(share.ToString(System.Globalization.CultureInfo.InvariantCulture), w[1].Text);
+    }
+
+    [Fact]
+    public void Curse_npc_share_line_says_his_or_her_by_the_records_sex()
+    {
+        // tpov_0045:150e: the name, the verb, his (sex 0) or her, the end.
+        var (t, s) = Context(new Script(null, null, 2), Party(Member("ANNA")));
+        var he = Member("GNOLL");
+        var she = Member("HILDA");
+        she[CreatureField.Gender] = 1;
+        var outcome = new AfterCombatOutcome(false, false, true, true, 0, 0) { Summary = AfterCombatSummary.PartyWon };
+        VenueScreens.Loot(t, outcome, duel: false, [he, she]);
+        string all = string.Join("|", s.Windows[0].Select(l => l.Text));
+        Assert.Contains(t.Text[Msg.NpcHidesShare].Trim() + " " + t.Text[Msg.NpcHis], all);
+        Assert.Contains(t.Text[Msg.NpcHidesShare].Trim() + " " + t.Text[Msg.NpcHer], all);
+    }
+
+    [Theory]
     [InlineData(1, true)]       // KEEP
     [InlineData(0, false)]      // SELL
     public void Appraise_keeps_or_sells_a_gem(int answer, bool kept)
@@ -809,7 +839,7 @@ public class ClientResourcesTests
             return;
         var dir = new PorGameDirectory(d);
         var r = ClientResources.Load(dir);
-        Assert.Equal(Enum.GetValues<Msg>().Length, r.Texts.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count, r.Texts.FromGame);
         Assert.Equal(10, r.TempleNames?.Count);
         Assert.NotNull(r.CampMenu);
         Assert.Equal(6, r.CampMenu!.Split(' ').Length);

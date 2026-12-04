@@ -10,8 +10,8 @@ public interface ICotabItemCalls
     /// <summary><c>tpov_00e3:00c7</c> (PoR's 0x2AEEA): the effect handler of <paramref name="kind"/> on the creature with the
     /// item as its record, <paramref name="removed"/> on unready.</summary>
     void CallHandler(byte kind, EclCharacter c, byte[] item, bool removed);
-    /// <summary><c>tpov_00e3:18d9</c>(<paramref name="which"/>, c): a recalculation the program also runs for spells 13, 14
-    /// and 59 (585 instructions, not ported) `[?]`.</summary>
+    /// <summary><c>tpov_00e3:18d9</c>(<paramref name="which"/>, c): the ability recalculation (<see cref="CotabAbilities"/>),
+    /// which the spells Enlarge, Reduce, Friends and others run too.</summary>
     void Recalc18d9(int which, EclCharacter c);
     /// <summary><c>tpov_00fe:0aea</c>: the thief skills recalculated.</summary>
     void ThiefSkills(EclCharacter c);
@@ -150,15 +150,15 @@ public static class CotabItemHandler
 /// <summary>
 /// <see cref="ICotabItemCalls"/> on the effect engine: the handler <c>00c7</c> is <see cref="EffectHandlers.CallHandler"/>,
 /// the damage <c>1fba</c> <see cref="EffectHandlers.NonWeaponDamage"/> (no save), the removal <c>010a</c>
-/// <see cref="EffectHandlers.RemoveEffect"/>. <c>tpov_00e3:18d9</c> and the thief skills <c>tpov_00fe:0aea</c> are not
-/// ported: each is reported in <see cref="EffectHandlers.Diagnostics"/> `[?]`.
+/// <see cref="EffectHandlers.RemoveEffect"/>, the recalculation <c>tpov_00e3:18d9</c>
+/// <see cref="EffectHandlers.CotabRecalculate"/>. The thief skills <c>tpov_00fe:0aea</c> are not ported: reported in
+/// <see cref="EffectHandlers.Diagnostics"/> `[?]`.
 /// </summary>
 public sealed class CotabItemCalls(EffectHandlers effects) : ICotabItemCalls
 {
     public void CallHandler(byte kind, EclCharacter c, byte[] item, bool removed) => effects.CallHandler(kind, c, item, removed);
 
-    public void Recalc18d9(int which, EclCharacter c) =>
-        effects.Diagnostics.Add($"[?] Curse item handler: tpov_00e3:18d9({which}) not ported");
+    public void Recalc18d9(int which, EclCharacter c) => effects.CotabRecalculate(which, c);
 
     public void ThiefSkills(EclCharacter c) =>
         effects.Diagnostics.Add("[?] Curse item handler: the thief skills tpov_00fe:0aea not ported");

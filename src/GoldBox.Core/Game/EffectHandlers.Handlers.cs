@@ -17,7 +17,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     public void CallHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
-        if (Cotab && CotabHandler(id, c, removed))
+        if (Cotab && CotabHandler(id, c, node, removed))
             return;
         if (EmptyHandlers.Contains(id))
             return;

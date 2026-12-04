@@ -63,7 +63,11 @@ public static class FightPlacement
         map.State = fight.State;
         map.Bodies.Clear();
         if (fight.Effects is EffectHandlers eh)
+        {
             eh.Clouds.Clear();
+            eh.CotabClouds.Clear(); // Curse tpov_005d:1c3b: DS:7575 and DS:7579 = nil
+            eh.CotabClouds2.Clear();
+        }
         map.Arena.ResetHeader();
         if (fight.Program == FightProgram.Cotab)
         {

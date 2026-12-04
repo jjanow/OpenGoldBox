@@ -42,6 +42,9 @@ public sealed class FightKit
     /// readied or unreadied `[?]`.</summary>
     public byte[]? CotabMageSlotRows { get; set; }
 
+    /// <summary>Curse's class table DS:3EBB (<see cref="EffectHandlers.CotabClassLevels"/>); null = not carried `[?]`.</summary>
+    public byte[]? CotabClassLevels { get; set; }
+
     /// <summary>
     /// The stat recalculation of the fights this kit builds (<see cref="Fight.Recalculate"/>); null = PoR's START 0x1758
     /// (<see cref="StatRecalc.Recalculate"/>). Curse's is <c>tpov_00ed:0c20</c>, which Core does not hold (GoldBox.Characters'
@@ -88,7 +91,7 @@ public sealed class FightKit
         bool deferStartEffects = false)
     {
         var map = new CombatMap(Tables);
-        var effects = new EffectHandlers(random, Names);
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, CotabClassLevels = CotabClassLevels };
         effects.ExperienceTable = Experience;
         WireLevels(effects, LevelTables);
         // The fight start's key reads (START 0x8AB2 from 0xE402 and 0xDFC6): a waiting key is taken and dropped.
@@ -123,7 +126,7 @@ public sealed class FightKit
         effects.LeaveMap = c => map.Remove(c, shown: true);
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
-        fight.Spells = new FightSpells(Spells, effects, random) { Globals = memory.SpellGlobals };
+        fight.Spells = new FightSpells(Spells, effects, random) { Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab };
         effects.Attach(fight);
         WireClock(fight, effects, time ?? new CampState());
         FightPlacement.Start(fight, map, area, deferStartEffects);

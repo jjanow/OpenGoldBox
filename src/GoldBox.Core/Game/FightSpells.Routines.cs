@@ -406,7 +406,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// 0x2977C: DS:6820 = 1, budget = casting level. In list order a target on <paramref name="side"/> while the budget
     /// lasts uses one: when it loses <paramref name="cancels"/> (message) it leaves the list; every other target leaves
-    /// too. The resolution runs; then the rate effects (class 0x12) run on each target left.
+    /// too. The resolution runs; then the rate effects (class 0x12) run on each target left (PoR only: Curse's
+    /// <c>tpov_00c2:387b</c> stops after the resolution).
     /// </summary>
     private void OneSideRate(int spell, byte cancels, byte side, EclCharacter caster)
     {
@@ -426,6 +427,9 @@ public sealed partial class FightSpells
                 Targets[i] = null;
         }
         Resolve(spell, 0, false, 0, 0, caster);
+        // Curse's tpov_00c2:387b ends with the resolution: no class 0x12 run on the targets
+        if (_fight is { Program: FightProgram.Cotab })
+            return;
         foreach (var t in Targets.ToList())
             if (t is not null)
                 Effects.Trigger(FightRules.TriggerRate, t, F);

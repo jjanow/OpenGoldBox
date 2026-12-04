@@ -110,8 +110,8 @@ read the bytes after the rows: the kit carries DS:44AB for every row a signed le
 `FightKit.CotabMageSlotRows`, from the program's folder). Pending spells (bit 7) read past the table: fixed, they
 are not counted (`original-bugs.md`).
 
-Not ported here, each `[?]`: `tpov_00e3:18d9` (the ability recalculation: `ICotabItemCalls.Recalc18d9` reports it;
-another lane ports it) and the thief skills `tpov_00fe:0aea` (`ThiefSkills`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
+`tpov_00e3:18d9`, the ability recalculation, is `CotabAbilities` (`cotab-spells.md` §12; `CotabItemCalls.Recalc18d9`).
+Not ported here `[?]`: the thief skills `tpov_00fe:0aea` (`ThiefSkills`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
 1 is then reported and not run, readied or unreadied (doubling with no rebuild would grow the slots) `[?]`.
 
 ## Heal and Cure (`:36d7` / `:37ec`, new in Curse)

@@ -31,17 +31,18 @@ As PoR's: DS:4FD3 (game mode) = 5, the fight start, then rounds until a side is 
   - trigger 0x0F, then **trigger 0x15 when the combat record's byte 0 (spell cast) is 0**, then the AI (record
     +0x198, PoR +0x10F) or the menu.
 - **End of round** (`:09b3`, PoR 0xA087): the clock (`tpov_00b6:03fa`), DS:75A7 (round) + 1, the enemy HP
-  percentage, per creature trigger 0x13 and `tpov_00e3:0e47(0, creature)` (PoR's end-of-round creature with one more
-  argument `[?]`), the dying count (status +0x195), the bandage check `tpov_00ed:335f`, the team count. The fight is
+  percentage, per creature trigger 0x13 and `tpov_00e3:0e47(0, creature)` (the terrain, see "The step": with 0 only
+  its cloudkill part runs), the dying count (status +0x195), the bandage check `tpov_00ed:335f`, the team count. The fight is
   over when a side is empty **or when DS:75A8 ≤ DS:75A7** (bytes). The continue question is asked when the party side
   is left, the enemy side empty and DS:4FD5 (the demo flag) is 0 (PoR: DS:49F4, never set).
 - **The no-attack limit**: DS:75A8 = 15 at the fight start and DS:75A7 + 15 at every attack (the first store of
   `tpov_008d:19db`, PoR's MakeAttack 0x13F41). So a fight in which no attack is made for 15 rounds ends
-  (`Fight.CotabIdleRounds`, `FightState.RoundLimit`). What the after-combat step makes of a fight that ended with both
-  sides standing is Curse's `tpov_0045` (not ported) `[?]`.
+  (`Fight.CotabIdleRounds`, `FightState.RoundLimit`). After a fight that ended with both sides standing, the
+  after-combat step (`cotab-after-combat.md`) counts the party as winners (an okay member), the monsters still okay
+  add no experience, coins or items, and every monster leaves the list (the oracle's cases with everyone okay).
 - **Clean-up** (`:004b`): frees two cloud lists of 0x1E-byte nodes, DS:7575 (PoR's DS:6DBB, 0x13-byte nodes) and
-  DS:7579 (a second area spell's: `tpov_00c2:4f95` builds it, `tpov_0064:1ab9` reads it; not ported `[?]`), and the
-  arena.
+  DS:7579 (a second area spell's: `tpov_00c2:4f95` builds it, handler 91 `tpov_0064:1ab9` reads it; see "The
+  clouds"), and the arena.
 
 ## The fight start (`tpov_005d:1c3b`, PoR 0xE402)
 
@@ -106,7 +107,7 @@ Read in the `cotab13` / `por13` projects (session 102). Core: `MonsterAi` with t
 | `:04aa` item use | 0xAFA4 | the no-item cell is $4BE5 (area word 0x1CA; PoR $49E5) | `UseItem` |
 | `:060b` spell choice | 0xB105 | the list is record bytes 0x1E + 1 … 0x1E + 0x53 (83 bytes; slot byte 0x1E itself is not read). Pending spells (bit 7) are taken as PoR's are: the same fix applies (`original-bugs.md`) | `CastSpell` |
 | `:073b` step test | 0xB235 | Curse's probe (`tpov_0121:0d04`, below); a terrain of cost 0xFF (DS:26A4) → no; the need (cost × 2, × 3 diagonally, byte) is compared with the movement (+6) where PoR compares the cost; a cell of 0x1E needs movement + 1 unless the creature has one of effects 0x20, 0x1E, 0x6F, 0x7D, 0x81, 0x3F, is forced to flee (+0x10) or makes a saving throw (type 0, no modifier, rolled last); a cell of 0x1C needs movement + 1 when the highest level (+0xE5, signed) is under 7, none of 0x81, 0x6F, 0x85, not forced to flee and no 0x7D (no throw) | `CanStepCotab` |
-| `:09d1` one step | 0xB3B2 | it stays (finish) also when an NPC (+0xF7 > 0x7F) rolls 1d100 with the enemy-side HP % (DS:75F3) > roll + morale (DS:6FBC) and it is not hostile = 1; a magic-user that is not fleeing stays only without body armour (readied slot 2, +0x159; PoR: always); the direction to the target is Curse's own `tpov_008d:29bc` (below); the fleeing direction reads DS:722B; after the facing the free attacks (`tpov_008d:0954`), and the move (`tpov_008d:0748`) **only while +6 ≠ 0**, then `tpov_00e3:0e47(1, c)` | `MoveStepCotab`, `StaysCotab`, `IFightMoves.StepAiCotab` |
+| `:09d1` one step | 0xB3B2 | it stays (finish) also when an NPC (+0xF7 > 0x7F) rolls 1d100 with the enemy-side HP % (DS:75F3) > roll + morale (DS:6FBC) and it is not hostile = 1; a magic-user that is not fleeing stays only without body armour (readied slot 2, +0x159; PoR: always); the direction to the target is Curse's own `tpov_008d:29bc` (below); the fleeing direction reads DS:722B; after the facing the free attacks (`tpov_008d:0954`), and the move (`tpov_008d:0748`) **only while +6 ≠ 0**, then `tpov_00e3:0e47(1, c)` | `MoveStepCotab`, `StaysCotab`, `IFightMoves.StepCotab` |
 | `:0db1` move / attack | 0xB6FC | after trigger 0x0E a party-side creature (+0x197 = 0) bandages the first dying party member (`tpov_00ed:335f(1)`: PoR's Bandage 0xA806 with its message) and has initiative 0, which ends its move and attack. DS:480A = 0 is stored and never read | `BandageCotab` |
 | `:11f7`, `:1269`, `:137f`, `:1535`, `:1673`, `:1bcb` | 0xBB0F, 0xBB81, 0xBC97, 0xBE4D, 0xBF8A, 0xC4E2 | record offsets, table bases (base items DS:5D10), cells only; morale's threshold is Curse's $7EC6 (`EncounterHost.ReadCell`) | PoR's code on the Curse layout |
 
@@ -136,10 +137,77 @@ list `tpov_011c:08d8`, the attack `:19db` and the sweep `:0f3d` are confirmed un
 attack" and "Targets and the sweep"); turning `:1228` / `:1433` and the item use `tpov_00af:2478` since s103 (see "Turn
 undead" and `cotab-items.md`).
 
-**Not ported, PoR's ports on the Curse record `[?]`**: the cast `:276d`, the effect search `tpov_00ed:2345`,
-the free attacks `tpov_008d:0954`
-and the move `:0748` (CHANGED-logic), the movement rate `:0124` / `:2e8f`,
-and `tpov_00e3:0e47(1, c)` after a step (PoR's terrain effects 0x2B9D1 stand in).
+The cast `:276d` and the spells: `cotab-spells.md` (matched under emulation). The step after the facing (free attacks,
+move, terrain) is Curse's since s104 (`IFightMoves.StepCotab`, see "The step").
+
+## The step (free attacks `tpov_008d:0954`, move `:0748`, terrain `tpov_00e3:0e47`)
+
+Core: `FightMoves.Cotab.cs` (`StepCotab`, `FreeAttacksCotab`, `MoveOneCotab`), `EffectHandlers.Clouds.Cotab.cs`
+(`TerrainCotab`, the cloud lists, handlers 40 and 91), `EffectHandlers.CotabClasses`. Confirmed under emulation:
+`tools/scripts/cotab_moves_oracle.py`, `CotabMovesProgramTests` (s104; 4,756 cases: every trigger class 0–255, 300
+each of helpless, search, count, rate, enemy rate, bandage, attacks left, the two cloud handlers, 600 each of move, free
+attacks and terrain).
+
+- **The step** after the caller's facing and tests, the same for the turn menu's Move (`tpov_0057:0b26`) and the AI
+  (`tpov_005a:09d1`): the free attacks; a mover out of play after them ends its actions and nothing more happens; else
+  the move **only while the movement left (+6) is not 0** (PoR always calls its move); out of play → actions end; then
+  `0e47(1, c)`. The callers then end the actions of a creature out of play or helpless.
+- **Free attacks** `:0954` = PoR's 0x130AD on the Curse record: the enemies adjacent now (`tpov_00ed:25e0`, range 1,
+  PoR's count) less those still adjacent from the square one step on; each in order, while the mover is in play, not
+  helpless, allowed to target the mover (`:1143`), with neither effect 0x4B nor 0x4A (the search `tpov_00ed:2345`:
+  first node with the id) and with initiative (combat +3) above 0, or not attacked this turn (+0x0F = 0), or the mover
+  in the cone of one of its facing − 2 … + 2 (`tpov_011c:054a`), makes one attack from behind in its last phase with
+  attacks left (at least 1; phase 2 first when +0x11C = 0); its +0x0A–0x0D are put back after; the mover's panel when
+  still in play.
+- **The move** `:0748` (PoR 0x12F0D) differs: the **cost is the destination cell's terrain** (one cell, the slot's
+  square plus the direction, whatever the icon size): the cost byte DS:26A4 + 4 × terrain, × 3 for a diagonal, × 2
+  otherwise, kept as a byte (PoR: 3 or 2 whatever the terrain). **Cost above the movement left: the movement becomes 0
+  and the creature still moves** (PoR: no move). Then as PoR's: the slot moves, the grid is rebuilt, +0x0F / +0x12 = 0,
+  the step sound, the guards `:065d` (each adjacent enemy on guard, +7 ≠ 0, and not helpless, while the mover is in
+  play: +7 = 0, the note `:194d`, the attack `:19db` without "from behind"), and a mover then out of play or helpless
+  has movement 0.
+- **Helpless** `tpov_00ed:0bdb`: one of the effects at DS:27CC..27CF (0x33, 0x34, 0x35, 0x1F: PoR's list; the loop
+  reads DS:27CB + 1..4) = `FightRules.IsHelpless`.
+- **The movement** `:0124`: PoR's 0x1291E (`FightRules.CreatureMovement`) on +0x1A5 with the party's modifier from
+  the word [DS:4FB6] + 0x6E4 (VM $7F72: the $7C00 region's cell $7C00 + n is the word at [DS:4FB6] + 2n,
+  `cotab-ecl.md` §3; `FightRules.CotabPartyMoveCell`; PoR $6E72, the same offset), trigger 0x12 through Curse's
+  lists. `:2e8f`, the fastest enemy in play, = PoR's 0x15103.
+- **Attacks left** `:0dd4` = PoR's 0x1351E (`FightRules.RecalcAttacksLeft`, with the rate of fire at DS:5D15 + 16 ×
+  type) save one test: the ammunition's count (+0x39) caps the attacks **only when it is not 0** (PoR: at least 1
+  always). The s86 fix applies to Curse too (the test compares the program's rule and the fix's bound).
+- **The bandage check** `tpov_00ed:335f(flag)` = PoR's 0xA806 (`FightMenu.Bandage`): the first party-side creature
+  with combat +0x13 = 0 and status 5; with the flag it becomes status 4, combat +0x0E = 0, with its message.
+- **The terrain** `tpov_00e3:0e47(moved, c)` (PoR 0x2B9D1), for a creature in play, with Curse's probe in place
+  (`tpov_0121:0d04`, direction 8; its first out-argument flags terrain 0x1C, the second 0x1E):
+  - on 0x1E and `moved` = 1 (never at the end of round), with none of the effects 0x1F, 0x20, 0x6F, 0x7D (PoR also
+    tests 0x1E): a saving throw (type 0, modifier 0). The current creature (DS:6520) is the cloud's caster for the
+    effect (`tpov_00e3:0d03` over the first list), then put back. Failed: nausea 0x1F for 1d4 + 1 minutes (param 0xFF,
+    no removal call, save does not negate), then its handler with the record a search for 0x1F finds. Saved:
+    coughing 0x1E for 1 minute, its handler with a nil record (the out pointer of the last 0x7D search).
+  - then on 0x1C (the cloudkill) and still in play, by the byte +0xE5 (signed; `[?]` which level byte): 0–4 die; 5 a
+    saving throw (type 0, modifier −4), 6 (type 0, modifier 0), failed die; others nothing. To die: the poisoned
+    message (row 10, pause), effect 0x37 (0 minutes, param 0xFF), status 6 with the killed message.
+  - The caster search `0d03` pairs cell i's flag with the direction DS:27DA + i, one on from the clouds' own
+    DS:27D9 + i: an original bug, fixed (`original-bugs.md` "Curse's cloud caster"). `[?]` What reads the current
+    creature during the effect add (the immunity triggers, class 9, may).
+- **Trigger lists** `tpov_00e3:0414` (`EffectHandlers.CotabClasses`): classes 1–0x17 (class 0 and above 0x17 run
+  nothing; PoR's class 0 runs 0x7E). New classes 0x14 (0x32, 0x36), 0x15 (0x23: the turn's no-spell-yet trigger),
+  0x16 (0x8A: the fight start's), 0x17 (0x4A). The routine does not recalculate the creature for class 0x0B (PoR's
+  0x2B1E4 does): Curse's callers call `tpov_00ed:0c20` themselves first (the attack roll `tpov_008d:14eb`, the spell
+  resolution `tpov_00c2:0f7f` for touch spells). Each id runs through `tpov_00e3:027a` (PoR 0x2B04A;
+  its aura set CS:025A is PoR's: 0x15, 0x2D, 0x2E, 0x31). Curse's fight, camp and outside-fight effect engines run
+  these lists and Curse's handlers (`EffectHandlers.Cotab`; before s104 `FightKit` never set it, so Curse fights ran
+  PoR's lists).
+
+### The clouds
+
+Two lists of 0x1E-byte nodes: +0 caster, +4 next, +7 + i the terrain under cell i, +0x10 + i "cell i clouded"
+(i = 1..9), +0x1A / +0x1B the aimed square, +0x1C the caster's cloud number. DS:7575 (2 × 2 cells, DS:27D9 + i: 8, 2,
+3, 4; terrain 0x1E) and DS:7579 (3 × 3 cells, DS:27DD + i: 8, 0..7; terrain 0x1C). Handler 40 (`tpov_0064:0c1d`) and
+handler 91 (`tpov_0064:1ab9`) end a cloud: the first cloud of their list cast by the creature with number param ÷ 16
+(none: nothing); the air-clears message (`tpov_00ed:172c`); each clouded cell gets 0x1F when a body (DS:6E6C + 7k,
+k = 1..DS:6EAB, non-nil) lies on it, else the terrain it covered; the node is unlinked and freed; every remaining
+cloud of that list is drawn again (0x1E, or 0x1C for the second list). They run whether or not it is the removal call.
 
 ## Turn undead (`tpov_008d:1228` with its target test `:1433`, PoR 0x13965 / 0x13B4C)
 
@@ -259,15 +327,11 @@ Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's fiv
 - View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` run on `FightItemScreens` with Curse's entries, item use
   `:2478` and item handler `:1b04` (`cotab-items.md`, matched); their Trade / Drop / Spells / Halve / Join branches are
   PoR's ports on the Curse record.
-- Cast `tpov_008d:276d`.
-- The step: `tpov_008d:0954` (free attacks), `:0748` (the move; 150 → 194 instructions in the ledger: it may charge
-  the terrain × 2 / × 3 where Core's `FightMoves.MoveOne` charges a flat 2 / 3), `tpov_00e3:0e47` (terrain) through
-  `IFightMoves.Step`; the probe `tpov_0121:0d04` and the put-back `tpov_0121:115a` through `IFightMap`.
-- `tpov_00ed:0bdb` (helpless: effects listed at DS:27CC) as `FightRules.IsHelpless` (the oracle's creatures have no
-  effects, so its answer was always no).
-- The attacks-left recalculation `tpov_008d:0dd4` (CHANGED-logic in the ledger: Curse's trigger list 0x12 through
-  `tpov_00e3:0414`, the ammunition limit) as `FightRules.RecalcAttacksLeft` with PoR's trigger and the s86 fix: the
-  oracle ran it for real but with no items, no effects and combat +8 = 0, so none of those paths was compared.
+- Cast `tpov_008d:276d`: PoR's 0x14C0F on Curse's table, the cast `tpov_00c2:12e1` and the spell routines in
+  `cotab-spells.md` (matched; the routines marked `[?]` there are not run).
+- The probe `tpov_0121:0d04` and the put-back `tpov_0121:115a` through `IFightMap`. The step (`:0954`, `:0748`,
+  `tpov_00e3:0e47`), the helpless test `tpov_00ed:0bdb` and the attacks left `:0dd4` are Curse's and matched: see
+  "The step".
 
 ## The attack (`tpov_008d:19db` and its routines, PoR 0x1407F)
 
@@ -342,7 +406,15 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
 ## Not ported (each `[?]`)
 
 - The calls out of the AI and the menu listed under "The monster AI" and "The turn menu".
-- The end-of-round
-  creature `tpov_00e3:0e47`, the bandage check `tpov_00ed:335f`, Curse's trigger lists other than 12 and 16
-  (`tpov_00e3:0414`; triggers 0x15 and 0x16 run what the effect engine has for them).
-- The second cloud list (DS:7579).
+- The calls out of the terrain `tpov_00e3:0e47` run as PoR's ports, not compared: the effect with its message
+  `tpov_00e3:22e1` (`AddEffectWithMessage`, PoR 0x2C540), the effect add `:13f0` (`AddEffect`, 0x2BD3C), the drop
+  `:0014` (`InflictStatus`, 0xECB3, with PoR's dropped-effect list), the handler call `:00c7`.
+- Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read only in part: the 12 ids that point at empty
+  routines (0x05, 0x0C, 0x0E, 0x10, 0x13, 0x18, 0x26, 0x37, 0x5C, 0x7F, 0x8C, 0x92) and Spiritual Hammer 0x17
+  (`cotab-spells.md` §10), 40 and 91 (above), and the ids of `EffectHandlers.CotabHandler`. Every other id of Curse's
+  lists runs PoR's handler of the same number on the Curse record, also ids PoR's lists never ran (0x45 in class 1,
+  0x39 and 0x91 in class 2, 0x67, 0x86, 0x51, 0x52, 0x55, 0x6E, 0x49, 0x54, 0x1B, 0x7E, …), while `tpov_0064` holds
+  27 new handlers whose numbers are unknown `[?]`. Other ids 0x80 and up on an effect record (classes 2, 4, 5, 6, 7, 9,
+  14, 22 list them; PoR's handlers of those numbers are item handlers) are reported and skipped.
+- What fills the cloud lists: Curse's area spells (`tpov_00c2`). Until they are ported a stinking cloud is PoR's
+  spell 34 in PoR's list (`EffectHandlers.Clouds`), and handler 40 ends it as PoR's when Curse's list has no match.

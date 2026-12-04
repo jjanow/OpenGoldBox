@@ -31,8 +31,12 @@ public static class PorFight
             // The item handler's magic-user slot rows (DS:44AB) from the folder's program; a module carries none [?].
             if (content is CotabGameDirectory dir && Cotab.CotabProgram.Open(dir) is { } p
                 && p.Program.Ds.Length >= GoldBox.Core.Game.CotabItemHandler.MageSlotRowsDs + GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength)
+            {
                 kit.CotabMageSlotRows = p.Program.Ds.Slice(GoldBox.Core.Game.CotabItemHandler.MageSlotRowsDs,
                     GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength).ToArray();
+                // The ability recalculation's class table DS:3EBB (Constitution's hit points per level).
+                kit.CotabClassLevels = GoldBox.Core.Game.CotabAbilities.ClassLevels(p.Program.Ds);
+            }
             return kit;
         }
         return content.Program()?.FightKit(items);

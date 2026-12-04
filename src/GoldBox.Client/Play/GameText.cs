@@ -12,6 +12,8 @@ public enum Msg
     LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
     LootTitle, ItemsHeader, TakePrompt, TreasureLeft, ClaimTreasure, TakesShare, ShareContinue, EndTitle, MonstersRejoice,
     PressAnyKey,
+    // Curse's NPC share line (tpov_0045:150e): name, the verb, his / her by the record's sex, the end
+    NpcHidesShare, NpcHis, NpcHer, NpcShareEnd,
     // ECL DAMAGE (0x2729–0x2752 of unit 0xD46; 0x959F of unit 0x74D3)
     PartyKilled, DamageContinue, DamageDies, DamageHitFor, DamagePoints, DamageHitContinue,
     // Shop (0x6CF3–0x71E7)
@@ -64,6 +66,9 @@ public enum Msg
 /// </summary>
 public sealed class GameText
 {
+    /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
+    public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd };
+
     private static readonly Dictionary<Msg, string> Table = new()
     {
         [Msg.CureAnyway] = "CAST THE CURE ANYWAY:",
@@ -105,6 +110,10 @@ public sealed class GameText
         [Msg.TreasureLeft] = "TREASURE REMAINS.",
         [Msg.ClaimTreasure] = "GO BACK FOR IT?",
         [Msg.TakesShare] = " TAKES A SHARE.",
+        [Msg.NpcHidesShare] = " KEEPS ",
+        [Msg.NpcHis] = "HIS",
+        [Msg.NpcHer] = "HER",
+        [Msg.NpcShareEnd] = " PART.",
         [Msg.MonstersRejoice] = "THE PARTY IS LOST.",
         [Msg.ShareContinue] = "press enter",
         [Msg.EndTitle] = "THE END",

@@ -272,7 +272,7 @@ public class CotabAiProgramTests
             Log.Add("flee");
             return true;
         }
-        public void StepAiCotab(Fight fight, EclCharacter c, int direction) => Log.Add($"step {direction}");
+        public void StepCotab(Fight fight, EclCharacter c, int direction) => Log.Add($"step {direction}");
     }
 
     private static Case BuildMove(JsonElement c, Moves? moves = null)

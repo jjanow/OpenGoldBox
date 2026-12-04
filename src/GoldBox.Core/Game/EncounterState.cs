@@ -61,6 +61,12 @@ public sealed class EncounterState
     /// <summary>The ENCMENU loop is running (DS:84E9).</summary>
     public bool InEncounterMenu { get; set; }
 
+    /// <summary>
+    /// Curse DS:8B72: the experience share the after-combat step last computed (<c>tpov_0045:0037</c>). Written only
+    /// when the party won, so the summary of a fight with no winner shows the value left from an earlier one.
+    /// </summary>
+    public int CotabLastShare { get; set; }
+
     /// <summary>CLRMON: counts, flags and treasure reset; the monster records stay.</summary>
     public void Clear()
     {

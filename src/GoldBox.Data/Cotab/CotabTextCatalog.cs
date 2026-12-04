@@ -33,6 +33,7 @@ public static class CotabTextCatalog
         ["Msg.NotStoned"] = 0x55B7,
         ["Msg.TempleMoneyLeft"] = 0x58D1,
         ["Msg.TempleGoBack"] = 0x591C,
+        ["Msg.LostDuel"] = 0x6673, // hand: the summary tpov_0045:0abc's lost line, also outside a duel
         ["Msg.WonDuel"] = 0x668C,
         ["Msg.PartyWon"] = 0x66A3,
         ["Msg.PartyFled"] = 0x665F,
@@ -47,6 +48,10 @@ public static class CotabTextCatalog
         ["Msg.ClaimTreasure"] = 0x6D10,
         ["Msg.MonstersRejoice"] = 0x73CF,
         ["Msg.ShareContinue"] = 0x7168,
+        ["Msg.NpcHidesShare"] = 0x7145, // Curse's own: the NPC share line tpov_0045:150e, in four parts
+        ["Msg.NpcHis"] = 0x7157,
+        ["Msg.NpcHer"] = 0x7163,
+        ["Msg.NpcShareEnd"] = 0x715B,
         ["Msg.PressAnyKey"] = 0x7405,
         ["Msg.PartyKilled"] = 0x3222,
         ["Msg.DamageContinue"] = 0x323E,
@@ -449,7 +454,8 @@ public static class CotabTextCatalog
     /// <summary>Curse's own keys (its start menu and the routines under it: no PoR string to pair them with).</summary>
     public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
-            or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
+            or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
+            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt")
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;
@@ -461,7 +467,7 @@ public static class CotabTextCatalog
     /// 42·i, the enabled byte after each) and its hotkey line DS:052A; the name tables Create's lists and the character
     /// page (<c>tpov_00af:0081</c>) index with the record byte: the race names DS:0E9E + 10·code (0..7, record 0x74),
     /// the class names DS:0CB8 + 27·code (0..17, 0x75), the genders DS:0F87 + 7·g (0..1, 0x119), the alignments DS:0EEE
-    /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195). Each table ends where the next begins
+    /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195); the temple's heal names DS:00BD + 41·k (k = 1..10). Each table ends where the next begins
     /// (the genders end at the coin names DS:0F95, 11 bytes each, whose seventh ends at DS:0FE2); the status table's
     /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
@@ -471,9 +477,14 @@ public static class CotabTextCatalog
             .Concat(Enumerable.Range(0, 18).Select(c => KeyValuePair.Create($"PartyMsg.Class{c}", DataSegmentImage + 0xCB8 + 27 * c)))
             .Concat(Enumerable.Range(0, 2).Select(g => KeyValuePair.Create($"PartyMsg.Gender{g}", DataSegmentImage + 0xF87 + 7 * g)))
             .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a)))
-            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k))));
+            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k)))
+            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{TempleKey}{k}", DataSegmentImage + 0xBD + 41 * (k + 1)))));
 
     /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
     public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",
         AlignmentKey = "PartyMsg.Alignment", StatusKey = "PartyMsg.Status";
+
+    /// <summary>The temple's ten heal names (string[40]s at DS:00BD + 41·k, k = 1..10; <c>tpov_0042:0b11</c>), keys
+    /// <c>Msg.TempleName0</c> … <c>9</c> (<see cref="Image"/>).</summary>
+    public const string TempleKey = "Msg.TempleName";
 }

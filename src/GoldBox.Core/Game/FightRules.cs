@@ -43,6 +43,9 @@ public interface IFightEffects
     void Removed(EclCharacter c, byte[] effect);
     /// <summary>The terrain check 0x2B9D1 the end of round runs for every creature after its trigger-0x13 effects.</summary>
     void Terrain(EclCharacter c, FightState fight) { }
+    /// <summary>Curse's terrain <c>tpov_00e3:0e47(flag, c)</c>: <paramref name="moved"/> = 1 after a step (the stinking
+    /// cloud part runs only then), 0 at the end of round (<see cref="EffectHandlers.TerrainCotab"/>).</summary>
+    void TerrainCotab(EclCharacter c, FightState fight, bool moved) { }
 }
 
 public sealed class NoFightEffects : IFightEffects
@@ -86,6 +89,10 @@ public static class FightRules
     /// <summary>VM cells: surprise mask ($6DCB: bit 0 party, bit 1 monsters), monster / party THAC0 modifiers
     /// ($6E70 / $6E71, low byte, signed), party movement modifier ($6E72).</summary>
     public const ushort SurpriseCell = 0x6DCB, MonsterThac0Cell = 0x6E70, PartyThac0Cell = 0x6E71, PartyMoveCell = 0x6E72;
+
+    /// <summary>Curse's party movement modifier: the word [DS:4FB6] + 0x6E4, VM $7F72 (read by the movement
+    /// <c>tpov_008d:0124</c>, which is otherwise <see cref="CreatureMovement"/>).</summary>
+    public const ushort CotabPartyMoveCell = 0x7F72;
 
     /// <summary>Effect trigger classes the fight passes to 0x2B1E4 (call sites cited in the spec).</summary>
     public const int TriggerDamageAttacker = 4, TriggerDamageDefender = 5, TriggerTurnStart = 7, TriggerAttackRollAttacker = 0x0A,
@@ -215,7 +222,11 @@ public static class FightRules
     /// the base rate written first. Fixed (user, s86): once the creature has attacked this round (combat record +8 ≠ 0)
     /// 0x113 = min(attacks, the value it had on entry), so the call never adds attacks (and never takes the raw 0xA1).
     /// </summary>
-    public static void RecalcAttacksLeft(EclCharacter c, CombatRecord rec, BaseItemTable items, FightState fight, IFightEffects effects)
+    /// <remarks><paramref name="cotab"/>: Curse's <c>tpov_008d:0dd4</c>, the same routine save that it caps the attacks
+    /// by the ammunition's count only when that count (+0x39) is not 0 (PoR: at least 1 always).
+    /// <paramref name="asOriginal"/>: the program's rule without the fix (for the comparisons with the program).</remarks>
+    public static void RecalcAttacksLeft(EclCharacter c, CombatRecord rec, BaseItemTable items, FightState fight, IFightEffects effects,
+        bool cotab = false, bool asOriginal = false)
     {
         bool ranged = false;
         byte previous = c[CreatureField.Attacks];
@@ -235,7 +246,7 @@ public static class FightRules
         if (ranged && ammo is not null)
         {
             byte limit = Math.Max((byte)1, ammo[0x39]);
-            if (limit < attacks)
+            if (limit < attacks && (!cotab || ammo[0x39] != 0))
                 attacks = limit;
         }
         bool made = rec[CombatRecord.MadeAttack] != 0;
@@ -245,6 +256,12 @@ public static class FightRules
         // / Items visit or a swap after an attack could give more attacks than were left (or, with 0xA1 below them,
         // fewer). Here, once the creature has attacked, 0x113 = min(attacks, previous): the visit keeps or lowers the
         // count by the weapon now in hand, never raises it. Before the first attack the program's rule is unchanged.
+        if (asOriginal)
+        {
+            if (!made || attacks < previous || (attacks < 2 * previous && !ranged))
+                c[CreatureField.Attacks] = attacks;
+            return;
+        }
         c[CreatureField.Attacks] = made ? Math.Min(attacks, previous) : attacks;
     }
 
@@ -257,14 +274,14 @@ public static class FightRules
     /// movement (<see cref="CreatureMovement"/>) into +6. One draw (the 1d6) per creature in play.
     /// </summary>
     public static void BeginRound(EclCharacter c, CombatRecord rec, FightState fight, BaseItemTable items, EclMemory memory,
-        Func<ushort, ushort> random, IFightEffects effects)
+        Func<ushort, ushort> random, IFightEffects effects, bool cotab = false)
     {
         rec[CombatRecord.SpellCast] = 0;
         rec[CombatRecord.CastAllowed] = 1;
         rec[CombatRecord.ItemUseAllowed] = 1;
         rec[CombatRecord.MadeAttack] = 0;
         rec[CombatRecord.AttackPhase] = 2;
-        RecalcAttacksLeft(c, rec, items, fight, effects);
+        RecalcAttacksLeft(c, rec, items, fight, effects, cotab);
         fight.RateX2 = c[BaseAttacksSecondary];
         fight.CalculatingMovement = false;
         effects.Trigger(TriggerRate, c, fight);
@@ -285,7 +302,7 @@ public static class FightRules
         }
         else
             rec.InitiativeValue = 0;
-        rec[CombatRecord.Movement] = CreatureMovement(c, memory.Read(PartyMoveCell), fight, effects);
+        rec[CombatRecord.Movement] = CreatureMovement(c, memory.Read(cotab ? CotabPartyMoveCell : PartyMoveCell), fight, effects);
     }
 
     /// <summary>The dice routine 0x2BCCD: a byte sum of <paramref name="count"/> × (Random(sides) + 1).</summary>

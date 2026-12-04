@@ -13,12 +13,12 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public sealed class CotabFightTests
 {
-    private static (PorGame Game, FightKit Kit) Brawl()
+    private static (PorGame Game, FightKit Kit) Brawl(RecordingCombatRunner? runner = null)
     {
         var content = new CotabGameDirectory(CotabData.Dir!);
         var program = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
         var player = new PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
-            new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), null,
+            new ScriptedEncounterUi { StopWhenInputMissing = true }, runner ?? new RecordingCombatRunner(), null,
             ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, program, faithful: true));
         var g = PorGame.FromCotabSave(content, PorViewArt.Load(content), Path.Combine(CotabData.Dir!, "SAVGAMA.DAT"), player, 1);
         g.Encounter.ClearMonsters();
@@ -43,6 +43,41 @@ public sealed class CotabFightTests
         Assert.True(fight.List.Count > 10);
         int rounds = fight.Run(200);
         Assert.InRange(rounds, 1, 199);
+    }
+
+    /// <summary>
+    /// COMBAT on Curse (<c>tpov_003c:17e4</c>): the host builds the fight, runs it and then Curse's after-combat step
+    /// (<c>tpov_0045:17a2</c>, <see cref="AfterCombat"/> on Curse's cells): the monsters leave the list, $7EC8 counts the
+    /// ones out of play, and on a win every member in play gains its part of the share (<see cref="AfterCombat.ExperienceForCotab"/>).
+    /// </summary>
+    [CotabFact]
+    public void Combat_runs_curses_after_combat_step()
+    {
+        var runner = new RecordingCombatRunner();
+        var (g, kit) = Brawl(runner);
+        var host = g.Encounter;
+        host.FightBuilder = state => kit.Create(g.Memory, state, g.Rng.Next, Area(g));
+        var party = g.Memory.Party!.Members.Take(EncounterHost.ReadCell(g.Memory, AfterCombat.PartySize)).ToList();
+        var xp = party.ToDictionary(c => c, c => c.DWord(CombatRules.Experience));
+        var monsters = g.Encounter.State.Monsters.ToList();
+        int worth = monsters.Sum(CombatRules.CreatureExperience);
+        Assert.True(worth > 0, "the brawl's monsters carry experience");
+        host.Combat();
+        Assert.DoesNotContain(g.Memory.Party.Members, monsters.Contains);
+        var calls = runner.Calls;
+        Assert.Contains(calls, c => c.StartsWith("Loot", StringComparison.Ordinal) || c == "PartyDestroyed");
+        Assert.True(EncounterHost.ReadCell(g.Memory, AfterCombat.MonstersDefeated) > 0);
+        if (calls.FirstOrDefault(c => c.StartsWith("Loot", StringComparison.Ordinal)) is { } loot
+            && int.Parse(loot[5..], System.Globalization.CultureInfo.InvariantCulture) is var share and > 0)
+        {
+            // The award runs before the revivals, so a member's state after the step does not say whether it gained:
+            // each one has its old experience or its old experience plus its part.
+            foreach (var c in party)
+                Assert.Contains(c.DWord(CombatRules.Experience), new[] { xp[c], xp[c] + (uint)AfterCombat.ExperienceForCotab(c, share) });
+            Assert.Contains(party, c => c.DWord(CombatRules.Experience) > xp[c]);
+        }
+        else // seed 1 wins the brawl; a later change to the fight may need another seed here
+            Assert.Fail($"the brawl was not won: {string.Join(", ", calls)}");
     }
 
     [CotabFact]

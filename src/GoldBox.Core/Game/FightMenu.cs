@@ -405,7 +405,7 @@ public sealed partial class FightMenu
             case FightCommand.View:
             {
                 bool done = sub?.Invoke(cmd) ?? Screens.View(Fight, c, this);
-                FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects);
+                FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects, Cotab);
                 return done;
             }
             case FightCommand.Aim:
@@ -422,7 +422,7 @@ public sealed partial class FightMenu
             case FightCommand.Use:
             {
                 bool done = sub?.Invoke(cmd) ?? Screens.Use(Fight, c, this);
-                FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects);
+                FightRules.RecalcAttacksLeft(c, Record, Fight.Items, Fight.State, Fight.Effects, Cotab);
                 return done;
             }
             case FightCommand.Cast:
@@ -685,9 +685,8 @@ public sealed partial class FightMenu
     /// the terrain's cost byte (DS:26A4 + 4 × ground) × 3 for a diagonal (odd direction), × 2 otherwise (a byte, so it
     /// wraps), 0xFF when the byte is 0xFF; more than +6 → "can't go there", else the step. Curse's step is
     /// <c>tpov_008d:0954</c> (free attacks), <c>:0748</c> (the move, only while +6 ≠ 0) and <c>tpov_00e3:0e47(1)</c>
-    /// (terrain), none ported: <see cref="IFightMoves.Step"/> runs PoR's [?] (its own cost test passes whenever
-    /// Curse's does, save the wrap). A creature out of play or helpless (<c>tpov_00ed:0bdb</c>) after it ends its
-    /// actions, done. Returns "done".
+    /// (terrain): <see cref="IFightMoves.StepCotab"/>. A creature out of play or helpless (<c>tpov_00ed:0bdb</c>) after it
+    /// ends its actions, done. Returns "done".
     /// </summary>
     private bool MoveCotab(int? first)
     {
@@ -758,7 +757,7 @@ public sealed partial class FightMenu
             Notice(FightNotice.Blocked);
             return;
         }
-        Fight.Moves.Step(Fight, c, dir);
+        Fight.Moves.StepCotab(Fight, c, dir);
         if (c[FightRules.InPlay] == 0 || FightRules.IsHelpless(c))
         {
             Fight.EndActions(c);

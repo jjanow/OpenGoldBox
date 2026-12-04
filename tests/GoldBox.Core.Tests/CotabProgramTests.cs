@@ -55,8 +55,8 @@ public sealed class CotabProgramTests
             return;
         var por = PorProgramData.FromProgram(Pool.Value, null).Texts;
         var curse = Curse.Value.Texts();
-        // Every key but the four hand-checked ones with other wording (cotab_text_catalog.py ACCEPTED) holds PoR's text.
-        string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin"];
+        // Every key but the hand-checked ones with other wording (cotab_text_catalog.py ACCEPTED and HAND) holds PoR's text.
+        string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin", "Msg.LostDuel"];
         foreach (var (k, s) in curse)
             if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k))
                 Assert.Equal(por[k], s);

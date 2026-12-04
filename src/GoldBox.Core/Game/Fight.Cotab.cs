@@ -292,7 +292,7 @@ public sealed partial class Fight
             rec[CombatRecord.CastAllowed] = 0;
             if (rec[CombatRecord.SpellCast] != 0)
             {
-                RemoveSpellCotab(def, rec[CombatRecord.SpellCast]);
+                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast]); // tpov_00ed:1520 (84 slots)
                 rec[CombatRecord.SpellCast] = 0;
             }
         }
@@ -311,19 +311,5 @@ public sealed partial class Fight
                 map.Downed(def, State, sound: !State.FrontEndPlaysDowned);
         }
         State.AttackEnd?.Invoke(message, down);
-    }
-
-    /// <summary><c>tpov_00ed:1520</c>: the first of the 84 memorised slots (+0x1E) holding <paramref name="spell"/>
-    /// (exact byte) is cleared (kept pending with the <see cref="FightSpells.KeepCastSpells"/> option).</summary>
-    private static void RemoveSpellCotab(EclCharacter c, int spell)
-    {
-        bool keep = FightSpells.KeepCastSpells();
-        int n = c.Layout?.Count(CreatureField.SpellsMemorised) ?? 0;
-        for (int i = 0; i < n; i++)
-            if (c[CreatureField.SpellsMemorised + i] == (byte)spell)
-            {
-                c[CreatureField.SpellsMemorised + i] = keep ? (byte)(spell | 0x80) : (byte)0;
-                return;
-            }
     }
 }

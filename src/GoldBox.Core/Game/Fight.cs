@@ -54,6 +54,10 @@ public sealed partial class Fight
     public FightProgram Program { get; init; } = FightProgram.Por;
     private bool Cotab => Program == FightProgram.Cotab;
 
+    /// <summary>The VM cell of the party's movement modifier: PoR's $6E72 (<see cref="FightRules.PartyMoveCell"/>), Curse's
+    /// $7F72 (<see cref="FightRules.CotabPartyMoveCell"/>).</summary>
+    public ushort PartyMoveCell => Cotab ? FightRules.CotabPartyMoveCell : FightRules.PartyMoveCell;
+
     /// <summary>Curse: rounds a fight may go on with no attack made (DS:75A8 = round + 15 at the start, <c>tpov_005d:1c3b</c>,
     /// and at every attack, <c>tpov_008d:19db</c>).</summary>
     public const int CotabIdleRounds = 15;
@@ -221,7 +225,7 @@ public sealed partial class Fight
     {
         FightRules.CountTeams(List, State);
         foreach (var c in List)
-            FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects);
+            FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
         Memory.Write(FightRules.SurpriseCell, 0);
         while (NextCreature() is { } c)
             Turn(c);
@@ -378,7 +382,10 @@ public sealed partial class Fight
     {
         if (Cotab)
         {
-            NoteAttackDirectionCotab(attacker, defender); // tpov_008d:194d
+            if (NoteSeam is { } note)
+                note(attacker, defender);
+            else
+                NoteAttackDirectionCotab(attacker, defender); // tpov_008d:194d
             return;
         }
         var d = Record(defender);
@@ -388,6 +395,13 @@ public sealed partial class Fight
             angle = 8 - angle;
         d[CombatRecord.FlankSpread] = (byte)((d[CombatRecord.FlankSpread] + angle) % 8);
     }
+
+    /// <summary>[Test seam] Curse only: replaces the note <c>tpov_008d:194d</c> as the move oracle's trap does.</summary>
+    internal Action<EclCharacter, EclCharacter>? NoteSeam { get; set; }
+
+    /// <summary>[Test seam] Curse only: replaces the attack <c>tpov_008d:19db</c> as the move oracle's trap does
+    /// (attacker, defender, from behind).</summary>
+    internal Func<EclCharacter, EclCharacter, bool, FightRules.AttackOutcome>? MakeAttackSeam { get; set; }
 
     /// <summary>
     /// A melee attack as the menu's move-into and the AI make it: <see cref="NoteAttackDirection"/>, then MakeAttack
@@ -430,7 +444,8 @@ public sealed partial class Fight
     public FightRules.AttackOutcome MakeAttack(EclCharacter attacker, EclCharacter defender, bool fromBehind = false, byte[]? ammo = null)
     {
         if (Cotab)
-            return MakeAttackCotab(attacker, defender, fromBehind, ammo); // tpov_008d:19db
+            return MakeAttackSeam?.Invoke(attacker, defender, fromBehind)
+                   ?? MakeAttackCotab(attacker, defender, fromBehind, ammo); // tpov_008d:19db
         var dRec = Record(defender);
         var aRec = Record(attacker);
         AttackStarting?.Invoke(attacker, defender);

@@ -10,14 +10,24 @@ namespace GoldBox.Core.Game;
 /// <param name="ExperienceShare">DS:84D6: each character's share of the experience (0 when not won).</param>
 /// <param name="MonstersDefeated">VM $6DC8 after the clean-up: removed monsters and hostiles that were out of play.</param>
 public sealed record AfterCombatOutcome(bool PartyDefeated, bool PartyFled, bool Won, bool HostileFound, int ExperienceShare,
-    int MonstersDefeated);
+    int MonstersDefeated)
+{
+    /// <summary>
+    /// Curse only (<c>tpov_0045:0abc</c>, <see cref="AfterCombat.CotabSummary"/>): the summary's line as the program
+    /// picks it; null on PoR, whose screen picks it from the flags above.
+    /// </summary>
+    public AfterCombatSummary? Summary { get; init; }
+}
+
+/// <summary>The summary screen's result line (Curse <c>tpov_0045:0abc</c>).</summary>
+public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFled }
 
 /// <summary>
 /// The after-combat step (GAME.OVR 0x6AA5, docs/re/combat-format.md "After combat"): outcome, experience, removal
 /// of the monsters from the party list, then the loot step and the one-fight settings reset. It works on the party
 /// list (<see cref="EclParty.Members"/>, the program's DS:5D96 list) and the VM cells it writes.
 /// </summary>
-public sealed class AfterCombat
+public sealed partial class AfterCombat
 {
     /// <summary>VM cells: combat result ($6DC7: 0 won, 0x80 party destroyed, 0x81 party fled), monsters defeated, party size.</summary>
     public const ushort CombatResult = 0x6DC7, MonstersDefeated = 0x6DC8, PartySize = 0x6E3E, NoCombatItems = 0x6DE3,
@@ -61,6 +71,8 @@ public sealed class AfterCombat
     /// <summary>Runs 0x6AA5 up to the loot step; the caller runs the loot or defeat screen, then <see cref="Finish"/>.</summary>
     public AfterCombatOutcome Run()
     {
+        if (IsCotab)
+            return RunCotab();
         _memory.Write(CombatResult, ResultWon);
         _hostileFound = false;
         var r = Results();
@@ -71,6 +83,11 @@ public sealed class AfterCombat
     /// <summary>After the loot (or the defeat screen): the one-fight settings are cleared (0x6BAF–0x6BE6).</summary>
     public void Finish(AfterCombatOutcome outcome)
     {
+        if (IsCotab)
+        {
+            FinishCotab(outcome);
+            return;
+        }
         if (outcome.PartyDefeated && !_state.Duel)
             _memory.Write(CombatResult, ResultDestroyed);
         else

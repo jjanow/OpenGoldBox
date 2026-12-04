@@ -13,23 +13,86 @@ public sealed partial class EffectHandlers
     public bool Cotab { get; init; }
 
     /// <summary>
-    /// Curse's trigger classes as tpov_00e3:0414 runs them. Only the two DAMAGE uses were read (12: the saving throw,
-    /// 16: to-hit); the other classes' lists are <c>[?]</c> and run nothing (with a diagnostic).
+    /// Curse's class table DS:3EBB (8 bytes, by class; <see cref="CotabAbilities.ClassLevelsDs"/>): the level from which
+    /// a class gains no more Constitution hit points, read by <c>tpov_00e3:18d9</c>'s Constitution branch. Null: not
+    /// carried (a module), that branch does nothing `[?]`.
+    /// </summary>
+    public byte[]? CotabClassLevels { get; set; }
+
+    /// <summary><c>tpov_00e3:18d9(ability, c)</c> with this engine's class table and effect removal
+    /// (<see cref="CotabAbilities.Recalculate"/>).</summary>
+    public void CotabRecalculate(int ability, EclCharacter c) =>
+        CotabAbilities.Recalculate(ability, c, CotabClassLevels, this);
+
+    /// <summary>
+    /// Curse's trigger classes as <c>tpov_00e3:0414</c> runs them (each id through <c>tpov_00e3:027a</c>, in this order;
+    /// classes 0 and above 0x17 run nothing). Read from the routine and confirmed under emulation (every class 0..255,
+    /// <c>cotab_moves_oracle.py</c> "classes"). Unlike PoR's 0x2B1E4, the routine does not recalculate the creature for
+    /// class 0x0B: Curse's attack calls the recalculation itself (<c>tpov_00ed:0c20</c>).
     /// </summary>
     public static readonly IReadOnlyDictionary<int, byte[]> CotabClasses = new Dictionary<int, byte[]>
     {
+        [1] = [0x25, 0x19, 0x47, 0x45],
+        [2] = [0x4F, 0x50, 0x91, 0x39, 0x60, 0x7A, 0x7B],
+        [3] = [0x40, 0x41, 0x42, 0x43, 0x46, 0x4F, 0x57],
+        [4] = [0x1D, 0x06, 0x67, 0x4B, 0x4C, 0x86],
+        [5] = [0x1C, 0x29, 0x68, 0x78, 0x65, 0x73, 0x74, 0x77, 0x5E, 0x75, 0x3C, 0x51, 0x52, 0x55, 0x82, 0x8F],
+        [6] = [0x71, 0x3D, 0x0A, 0x14, 0x69, 0x6A, 0x70, 0x72, 0x76, 0x11, 0x5D, 0x65, 0x1C, 0x6E, 0x49, 0x52, 0x54, 0x81,
+               0x85, 0x87, 0x3F],
+        [7] = [0x33, 0x34, 0x35, 0x1F, 0x03, 0x1B, 0x88],
+        [8] = [0x63, 0x52, 0x59, 0x48, 0x38],
+        [9] = [0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x70, 0x7C, 0x7D, 0x3F, 0x81],
+        [10] = [0x01, 0x02, 0x21, 0x24, 0x31, 0x06, 0x12, 0x1A, 0x4B, 0x4C],
+        [11] = [0x21, 0x11, 0x08, 0x09, 0x2D, 0x2E, 0x1E, 0x07],
         [12] = EclPartyRules.CotabSaveTriggerEffects,
+        [13] = [0x63, 0x64, 0x4B],
+        [14] = [0x53, 0x58, 0x79, 0x56, 0x57, 0x5A, 0x7E, 0x80, 0x83, 0x84, 0x8B],
+        [15] = [0x15, 0x1E, 0x0B, 0x0D, 0x4D],
         [16] = EclPartyRules.CotabHitTriggerEffects,
+        [17] = [0x01, 0x02, 0x0B],
+        [18] = [0x27, 0x2A, 0x3A],
+        [19] = [0x62, 0x17, 0x48, 0x38, 0x0B],
+        [20] = [0x32, 0x36],
+        [21] = [0x23],
+        [22] = [0x8A],
+        [23] = [0x4A],
     };
 
     /// <summary>
     /// The Curse handlers that differ from PoR's (tpov_0064 routines); true when the id was handled here. Every other id
     /// runs PoR's handler on the Curse record layout.
     /// </summary>
-    private bool CotabHandler(byte id, EclCharacter c, bool removed)
+    private bool CotabHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
         switch (id)
         {
+            // Empty in Curse (each entry is push bp / mov bp,sp / pop bp / retf 0Ah, read off DS:6FC4 after
+            // tpov_0064:2ad8): Enlarge 0x0C, Friends 0x0E, Strength 0x26 and 0x92 change nothing themselves; the ability
+            // they raise is recalculated by tpov_00e3:18d9 (the spells' routines and the effect removal call it,
+            // docs/re/cotab-spells.md "Effect handlers"). PoR's 0xF115 / 0xF231 would rewrite Strength / Charisma here.
+            case 0x05 or 0x0C or 0x0E or 0x10 or 0x13 or 0x18 or 0x26 or 0x37 or 0x5C or 0x7F or 0x8C or 0x92:
+                return true;
+            case 23: // tpov_0064:0583 Spiritual Hammer: PoR's 0xF43B with kind 0xA0 and Ready
+                CotabSpiritualHammer(c, removed);
+                return true;
+            case 0x39: // tpov_0064:129a: PoR's 58 (0x100AD), not its mummy rot 57: the combat record's movement +6 = 0,
+                       // during the movement count (DS:6FB4) the rate DS:6FB0 = 0 (cotab_venue_oracle.py, Heal's removal)
+                F.Record(c)[CombatRecord.Movement] = 0;
+                if (F.CalculatingMovement)
+                    F.RateX2 = 0;
+                return true;
+            case 40: // tpov_0064:0c1d: the first cloud list's cloud ends (PoR's 0xF91E on Curse's nodes). [?] Until Curse's
+                     // cloud spells fill CotabClouds, a cloud only in PoR's list (PoR's spell 34 routine) ends as PoR's.
+                return CotabCloudGone(CotabClouds, c, node);
+            case >= 128 when node is not { Length: >= 0x3F }:
+                // Curse's lists run ids 0x80–0x8F as effects (9-byte records); PoR's 128 and up are item handlers that
+                // read the item's +0x3D. [?] Curse's handlers for these ids (tpov_0064, table DS:6FC4) are not read:
+                // nothing runs.
+                Diag($"[?] Curse effect handler {id} (an effect, not an item) not read");
+                return true;
+            case 91: // tpov_0064:1ab9 (PoR's 91 is Magic Missile's): the second cloud list's cloud ends
+                CotabCloudGone(CotabClouds2, c, node);
+                return true;
             case 4: // tpov_0064:015f (new): the current character's 0x14B bit 0 [?] → attack − 7
                 if (Current is { } c4 && (c4[CreatureField.CreatureTypeFlags] & 1) != 0)
                     F.AttackRoll -= 7;
@@ -84,5 +147,43 @@ public sealed partial class EffectHandlers
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// <c>tpov_0064:0583</c>, Curse's Spiritual Hammer (PoR 0xF43B): the first item of type 0x14 with 0x31 = 0xF3 is
+    /// looked for; removed → it leaves the list (<c>tpov_00ed:159c</c>). Not removed, none there and fewer than 16
+    /// items (+0x14C): a new item (type 0x14, 0x30 = 0x14, 0x31 = 0xF3, 0x32 = 1, power 0x17, kind 0xA0; PoR 0x89) is
+    /// appended (<c>:1690</c>) and Ready <c>tpov_00af:1ed6</c> runs, which tests the hands, slot and class of the
+    /// current character (DS:6520, the caster; <see cref="ItemCommands.Ready"/>; kind 0x20 has no case in the item
+    /// handler <c>tpov_00af:1b04</c>), then the message. Last the holder's stats are recalculated (<c>tpov_00ed:0c20</c>).
+    /// <b>Original bug, fixed:</b> the program appends a copy of the new item and readies the original, which it then
+    /// frees, so the hammer in the list is never readied (only Ready's refusal messages show). Here Ready works on the
+    /// hammer in the list (<see cref="CotabHammerAsProgram"/> keeps the program's way for the oracle tests;
+    /// docs/re/original-bugs.md).
+    /// </summary>
+    /// <summary>[Test seam] Ready readies a freed copy of the new hammer, as the program does (<see cref="CotabSpiritualHammer"/>).</summary>
+    internal bool CotabHammerAsProgram { get; set; }
+
+    private void CotabSpiritualHammer(EclCharacter c, bool removed)
+    {
+        var item = c.Items.FirstOrDefault(i => i[0x2E] == 0x14 && i[0x31] == 0xF3);
+        if (removed && item is not null)
+            c.Items.Remove(item);
+        if (!removed && item is null && c[CreatureField.ItemCount] < 0x10)
+        {
+            var it = new byte[EclCharacter.ItemRecordSize];
+            it[0x2E] = 0x14;
+            it[0x30] = 0x14;
+            it[0x31] = 0xF3;
+            it[0x32] = 1;
+            it[0x3D] = 0x17;
+            it[0x3E] = 0xA0;
+            c.Items.Add(it);
+            if (Items is not null && (Current ?? c) is { } readier)
+                ItemCommands.Ready(Items, readier, CotabHammerAsProgram ? (byte[])it.Clone() : it,
+                    InCombat ? FightItemScreens.InFight : (byte)0, null);
+            Emit(c, EffectEvent.GainsItem);
+        }
+        RecalculateStats(c);
     }
 }

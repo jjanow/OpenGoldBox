@@ -20,6 +20,16 @@ ACCEPTED = {
     'PartyMsg.ModifyPrompt': 'party menu Modify prompt, shorter',
     'CombatMsg.SelectCoin': 'coin type prompt, one trailing space more',
 }
+# Keys paired by hand where the routines' string references do not align: key -> (Curse GAME.OVR offset, how checked).
+HAND = {
+    'Msg.LostDuel': (0x6673, 'the summary tpov_0045:0abc\'s lost line, worded for any lost fight: Curse also shows it '
+                             'outside a duel ($7EE6 set, no winner; s104)'),
+    # Curse's own keys (CotabTextCatalog.OwnKeys): the NPC share line tpov_0045:150e in four parts, his / her by sex
+    'Msg.NpcHidesShare': (0x7145, 'NPC share line, its verb (tpov_0045:150e, CS:14C8; s104)'),
+    'Msg.NpcHis': (0x7157, 'NPC share line, sex 0 (CS:14DA)'),
+    'Msg.NpcHer': (0x7163, 'NPC share line, other sex (CS:14E6)'),
+    'Msg.NpcShareEnd': (0x715B, 'NPC share line, its end (CS:14DE)'),
+}
 # PoR's own end sequence, intro credits, passwords and file name: Curse has none of them.
 POR_ONLY = re.compile(r'^(End\.|Intro\.|Hall\.(Password|Understood)$|Fight\.Password$)')
 
@@ -75,7 +85,8 @@ def main():
         return refs(cot, cs, extent(cstarts, cs)[1])
 
     src = open(os.path.join(a.repo, 'src/GoldBox.Data/Por/PorTextCatalog.cs')).read()
-    ov_part, img_part = src.split('IReadOnlyDictionary<string, int> Image')
+    ov_part, img_part = src.split('IReadOnlyDictionary<string, int> Image = new')[:2]
+    img_part = img_part.split('};')[0]
     entry = r'\["([^"]+)"\] = (0x[0-9A-Fa-f]+)'
     ovk = [(k, int(o, 16)) for k, o in re.findall(entry, ov_part.split('Overlay = new')[1])]
     imk = [(k, int(o, 16)) for k, o in re.findall(entry, img_part)]
@@ -128,6 +139,9 @@ def main():
             found[k] = pick
         else:
             left[k] = 'not found [?]'
+    for k, (off, how) in HAND.items():
+        left.pop(k, None)
+        found[k] = (off, 'hand')
     for k, (off, how) in found.items():
         print(f'        ["{k}"] = 0x{off:X},' + (f' // {how}' if how != 'routine' else ''))
     kinds = {}

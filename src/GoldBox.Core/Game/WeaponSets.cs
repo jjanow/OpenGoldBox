@@ -286,7 +286,7 @@ public sealed class WeaponSets(WeaponSetMarks marks)
         bool ok = swap();
         if (!ReferenceEquals(before, FightRules.Equipment(c, f.Items)[FightRules.SlotWeapon]))
         {
-            FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects);
+            FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects, f.Program == FightProgram.Cotab);
             PanelRedrawn?.Invoke(c);
         }
         return ok;

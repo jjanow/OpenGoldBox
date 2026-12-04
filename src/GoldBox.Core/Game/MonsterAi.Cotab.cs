@@ -102,7 +102,7 @@ public sealed partial class MonsterAi
     /// <c>tpov_005a:09d1</c> (PoR 0xB3B2, <see cref="MoveStep"/>): as PoR's with <see cref="StaysCotab"/>, Curse's
     /// direction toward the target (<see cref="CombatMap.DirectionTowardCotab(EclCharacter, EclCharacter?)"/>), the
     /// facing DS:722B for a fleeing creature, <see cref="CanStepCotab"/>, and the step through
-    /// <see cref="IFightMoves.StepAiCotab"/> (no move with movement 0 after the free attacks).
+    /// <see cref="IFightMoves.StepCotab"/> (no move with movement 0 after the free attacks).
     /// </summary>
     private void MoveStepCotab(Fight f, EclCharacter c)
     {
@@ -175,7 +175,7 @@ public sealed partial class MonsterAi
             return;
         rec[CombatRecord.Facing] = newDir; // tpov_0121:0b3f
         f.State.Posed?.Invoke(c);
-        f.Moves.StepAiCotab(f, c, newDir);
+        f.Moves.StepCotab(f, c, newDir);
         if (c[FightRules.InPlay] == 0)
             f.EndActions(c);
     }

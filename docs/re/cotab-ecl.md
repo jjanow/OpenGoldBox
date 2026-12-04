@@ -195,7 +195,7 @@ the 25 blocks.
 | 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
 | 22 | PSURPRISE | 2 | 2 | 0x1F87 | PoR's, class byte 0x75 | 0 |
 | 23 | SURPRISE | 4 | 4 | 0x2027 | PoR's rule (two 1d6: `tpov_00e3:1381(sides 6, count 1)` sums Random(sides) + 1); the result is written through the writer to **$02CB**, which is no cell and no write case, so it is **lost** (as in SotSB) | 0 |
-| 24 | COMBAT | 0 | 0 | 0x20ED | `tpov_003c:17e4`, PoR's branches on Curse's cells: no LOADMON (DS:8B83) and no duel (DS:8B70): $7F6C (area 0x6D8) = 1 → 0 and the shop, else $7EE2 (0x5C4) = 1 → 0 and the temple, else the after-combat step; otherwise the view caps $7EC1, the fight `tpov_0057:0100` and the after-combat step, and outdoors the big picture `tpov_0110:080c(0x79)` `[?]` (PoR reloads BACPAC / ICON there; not ported). Last: DS:4FD3 := 3 while $4BE6 = 0, else 4 (straight), $7ECA AND 1, DS:8B62–8B63 and DS:8B7C cleared, redraw `tpov_00ed:2a29` | |
+| 24 | COMBAT | 0 | 0 | 0x20ED | `tpov_003c:17e4`, PoR's branches on Curse's cells: no LOADMON (DS:8B83) and no duel (DS:8B70): $7F6C (area 0x6D8) = 1 → 0 and the shop, else $7EE2 (0x5C4) = 1 → 0 and the temple, else the after-combat step; otherwise the view caps $7EC1, the fight `tpov_0057:0100` and the after-combat step, and outdoors ($4BE6 = 0) the big picture `tpov_0110:080c(0x79)`, the overland map, after every fight (no DS:72A4 test; the host calls `LoadOutdoorPicture`, the Client draws nothing yet; PoR reloads BACPAC / ICON there). The after-combat step: `cotab-after-combat.md`. Last: DS:4FD3 := 3 while $4BE6 = 0, else 4 (straight), $7ECA AND 1, DS:8B62–8B63 and DS:8B7C cleared, redraw `tpov_00ed:2a29` | |
 | 25, 26 | ONGOTO, ONGOSUB | 2+n | 0 | 0x23EE | count = operand 2 | |
 | 27 | TREASURE | 8 | 8 | 0x24A6 | `ITEM<d>.DAX` | |
 | 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
@@ -623,11 +623,12 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 
 ## Open `[?]`
 
-- Still at PoR's cells on Curse memory (fight and after-combat code, not yet ported): `AfterCombat` $6DC7 / $6DC8 /
-  $6DE3 / $6E3E, the duel's $6DE6 (CALL $8000 / $8001, dropped: outside Curse's regions), `MonsterAi` $6DC6
-  (`FightMenu` takes Curse's $7F33 / $4BE5 since the turn menu's port, `cotab-fight.md`). (The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host
+- Still at PoR's cells on Curse memory: `MonsterAi` $6DC6 (`FightMenu` takes Curse's $7F33 / $4BE5 since the turn
+  menu's port, `cotab-fight.md`). `AfterCombat` reads and writes Curse's $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's
+  $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). (The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host
   follows it since s101, `cotab-fight.md`.)
-- COMBAT's outdoor big picture `tpov_0110:080c(0x79)` after a fight; DS:4FCD, which every encounter handler bumps.
+- The Client's drawing of the outdoor big picture (LOADFILES, and COMBAT after an outdoor fight); DS:4FCD, which every
+  encounter handler bumps.
 
 - Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).
