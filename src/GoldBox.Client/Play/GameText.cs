@@ -57,6 +57,8 @@ public enum Msg
     // Appraise (0x26569–0x26623)
     NoGems, OneGem, Gems, OneJewel, Jewels, FineCollection, GemsItem, JewelryItem, AppraisePrompt, GemValued, YouCan,
     JewelValued,
+    // Curse's Memorize: the druid row (tpov_009d:05d4, CS:05AE)
+    DruidSpells,
 }
 
 /// <summary>
@@ -67,7 +69,7 @@ public enum Msg
 public sealed class GameText
 {
     /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
-    public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd };
+    public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd, Msg.DruidSpells };
 
     private static readonly Dictionary<Msg, string> Table = new()
     {
@@ -141,6 +143,7 @@ public sealed class GameText
         [Msg.CanMemorise] = "free spell slots:",
         [Msg.ClericSpells] = "            Cleric:",
         [Msg.MageSpells] = "              Mage:",
+        [Msg.DruidSpells] = "             Druid:",
         [Msg.MemoriseThese] = "Keep These? ",
         [Msg.CannotMemorise] = "has no spell slots",
         [Msg.MemoriseTheseAgain] = "Keep These? ",

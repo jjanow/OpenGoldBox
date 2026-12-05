@@ -318,7 +318,7 @@ public static class CampCare
             if (!CampSpells.HasSlots(c))
                 continue;
             var set = new List<int>();
-            for (int i = 0; i < CampSpells.Slots; i++)
+            for (int i = 0; i < CampSpells.SlotCount(c); i++)
                 if (c[CampSpells.Memorised + i] is var b and not 0)
                     set.Add(b & 0x7F);
             if (set.Count == 0)
@@ -344,14 +344,14 @@ public static class CampCare
                 continue;
             CampSpells.ResetMemorise(c);
             var have = new List<int>();
-            for (int i = 0; i < CampSpells.Slots; i++)
+            for (int i = 0; i < CampSpells.SlotCount(c); i++)
                 if (c[CampSpells.Memorised + i] is var b and not 0)
                     have.Add(b);
             foreach (int s in set)
             {
                 if (have.Remove(s))
                     continue;
-                if (s is <= 0 or > SpellTable.Count || c.OffsetOf(CampSpells.Known) + s >= c.Record.Length || c[c.OffsetOf(CampSpells.Known) + s] == 0)
+                if (s is <= 0 || s > spells.Table.Size || c.OffsetOf(CampSpells.Known) + s >= c.Record.Length || c[c.OffsetOf(CampSpells.Known) + s] == 0)
                     continue;
                 if (spells.MarkMemorise(c, s))
                     n++;

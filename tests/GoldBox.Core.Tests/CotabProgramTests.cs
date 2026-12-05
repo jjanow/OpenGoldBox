@@ -57,7 +57,7 @@ public sealed class CotabProgramTests
         var curse = Curse.Value.Texts();
         // Every key but the hand-checked ones with other wording (cotab_text_catalog.py ACCEPTED and HAND) holds PoR's text.
         string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin", "Msg.LostDuel",
-            "Msg.InSpellBook", "Msg.ToBeMemorised", "Msg.ToBeScribed"];
+            "Msg.InSpellBook", "Msg.ToBeMemorised", "Msg.ToBeScribed", "Hall.ToChooseFrom"];
         foreach (var (k, s) in curse)
             if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k))
                 Assert.Equal(por[k], s);
@@ -168,6 +168,7 @@ public sealed class CotabProgramTests
                  {
                      (CotabTextCatalog.RaceKey, 8, 10), (CotabTextCatalog.ClassKey, 18, 27), (CotabTextCatalog.GenderKey, 2, 7),
                      (CotabTextCatalog.AlignmentKey, 9, 17), (CotabTextCatalog.StatusKey, 10, 13),
+                     (CotabTextCatalog.CoinKey, 7, 11),
                  })
             for (int k = 0; k < count; k++)
                 Assert.InRange(texts[key + k].Length, 1, stride - 1);
@@ -175,6 +176,10 @@ public sealed class CotabProgramTests
         Assert.Equal(0xE9E, 0xCB8 + 27 * 18);
         Assert.Equal(0xEEE, 0xE9E + 10 * 8);
         Assert.Equal(0xF87, 0xEEE + 17 * 9);
+        // The genders end at the coin names DS:0F95, whose seventh ends at the status names DS:0FE2.
+        Assert.Equal(0xF95, 0xF87 + 7 * 2);
+        Assert.Equal(0xFE2, 0xF95 + 11 * 7);
+        Assert.Equal("Platinum", texts[CotabTextCatalog.CoinKey + 4]);
     }
 
     [CotabFact]

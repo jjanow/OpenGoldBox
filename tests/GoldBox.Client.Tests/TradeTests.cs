@@ -24,6 +24,7 @@ public class TradeTests
         public readonly Queue<(int Kind, ushort Amount)?> CoinAnswers = new();
         public readonly List<CoinTexts?> CoinWords = [];
         public readonly List<EclCharacter> ViewPages = [];
+        public readonly List<ViewEntry[]> ViewMenus = [];
         /// <summary>Each View page's encumbrance and damage dice as they were when it was drawn.</summary>
         public readonly List<(ushort Weight, byte Dice, byte Sides)> ViewShown = [];
 
@@ -31,7 +32,11 @@ public class TradeTests
         {
         }
 
-        public Rig(BaseItemTable? items, params EclCharacter[] members)
+        public Rig(BaseItemTable? items, params EclCharacter[] members) : this(false, items, members)
+        {
+        }
+
+        public Rig(bool cotab, BaseItemTable? items, params EclCharacter[] members)
         {
             Party.Members.AddRange(members);
             Party.CurrentIndex = 0;
@@ -48,11 +53,15 @@ public class TradeTests
                         case DelayRequest d:
                             Seen.Add(("pause", d.BottomLine?.Text));
                             return null;
+                        case KeyRequest when cotab:
+                            Seen.Add(("key", w.ToString()));
+                            return null;
                         default:
                             throw new InvalidOperationException($"unexpected {r}");
                     }
                 }, w),
                 Text = new GameText(),
+                Cotab = cotab,
                 Party = Party,
                 Pool = new uint[7],
                 Treasure = [],
@@ -64,6 +73,7 @@ public class TradeTests
                 ViewPage = (c, entries) =>
                 {
                     ViewPages.Add(c);
+                    ViewMenus.Add([.. entries]);
                     ViewShown.Add((c.Word(Money.Weight), c[0x115], c[0x117]));
                     return ViewAnswers.Count > 0 ? entries.ToList().IndexOf((ViewEntry)ViewAnswers.Dequeue()) : entries.Count - 1;
                 },
@@ -267,5 +277,46 @@ public class TradeTests
         Assert.Equal(1500, b.Word(Money.Weight));
         Assert.Equal(3, rig.Redraws);
         Assert.Equal([a, b, b, b], rig.Lit);                  // the later picks start on BRAN (DS:471A)
+    }
+
+    private static EclCharacter CursePaladin(string name, byte hp = 10, byte maxHp = 20)
+    {
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab) { Name = name };
+        c[CreatureField.Class] = 3;              // 0x75 = 3: paladin
+        c[CreatureField.Levels + 3] = 4;         // paladin level 4: Heal restores 2 x 4
+        c[CreatureField.CureDiseaseUses] = 1;    // +0x191: a cure left
+        c[CreatureField.Hp] = hp;
+        c[CreatureField.HpMax] = maxHp;
+        c.SetWord(CreatureField.Money + 2 * 3, 50); // gold: Trade and Drop
+        return c;
+    }
+
+    [Fact]
+    public void Curse_view_offers_heal_and_cure_to_a_paladin_and_trade_comes_first()
+    {
+        // tpov_00af:0b70: no items, no spells, money, a paladin with no effect 0x8C and a cure left outside a fight:
+        // Trade Drop Heal Cure Exit (the Client showed PoR's Trade Drop Exit).
+        var rig = new Rig(true, null, CursePaladin("ANNA"));
+        CharacterView.Run(rig.T, Venue.Camp);
+        Assert.Equal([ViewEntry.Trade, ViewEntry.Drop, ViewEntry.Heal, ViewEntry.Cure, ViewEntry.Exit], rig.ViewMenus.Single());
+        // PoR keeps its own entries.
+        var por = new Rig(false, null, CursePaladin("BRAN"));
+        CharacterView.Run(por.T, Venue.Camp);
+        Assert.DoesNotContain(ViewEntry.Heal, por.ViewMenus.Single());
+    }
+
+    [Fact]
+    public void Curse_heal_restores_the_picked_member_and_leaves_effect_0x8C()
+    {
+        var a = CursePaladin("ANNA", hp: 5);
+        var rig = new Rig(true, null, a);
+        rig.ViewAnswers.Enqueue((int)ViewEntry.Heal);
+        rig.Answers.Enqueue(0);                              // Select: the pick starts on the paladin herself
+        CharacterView.Run(rig.T, Venue.Camp);
+        Assert.Equal(13, a[CreatureField.Hp]);               // 5 + 2 x 4
+        Assert.NotNull(EffectHandlers.FindEffect(a, FightItemScreens.HealedToday));
+        // The page drawn again after Heal no longer offers it (once a day).
+        Assert.DoesNotContain(ViewEntry.Heal, rig.ViewMenus[1]);
+        Assert.Contains(ViewEntry.Cure, rig.ViewMenus[1]);
     }
 }

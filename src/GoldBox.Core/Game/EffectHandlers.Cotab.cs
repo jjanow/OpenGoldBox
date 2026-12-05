@@ -19,6 +19,11 @@ public sealed partial class EffectHandlers
     /// </summary>
     public byte[]? CotabClassLevels { get; set; }
 
+    /// <summary>Curse's thief-skill recalculation <c>tpov_00fe:0aea</c> (GoldBox.Characters, reached through
+    /// <see cref="Ecl.EclVm.CotabThiefSkills"/>), which the item handler's kinds 2 and 11 run; null = not carried, reported
+    /// in <see cref="Diagnostics"/> `[?]`.</summary>
+    public Action<EclCharacter>? CotabThiefSkills { get; set; }
+
     /// <summary><c>tpov_00e3:18d9(ability, c)</c> with this engine's class table and effect removal
     /// (<see cref="CotabAbilities.Recalculate"/>).</summary>
     public void CotabRecalculate(int ability, EclCharacter c) =>

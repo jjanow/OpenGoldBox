@@ -734,6 +734,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
                 CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey]);
+                if (CotabEndSave is { } endSave)
+                {
+                    // tpov_003c:3169..: the writes (DS:8B89 too), the hall tpov_00a7:01cc, the save question; the VM then
+                    // halts without writing again (EndGameTrainFree is set)
+                    GoldBox.Core.Game.CotabEndGame.Finish(memory());
+                    CotabHall?.Invoke();
+                    endSave();
+                }
                 break;
             case 8: EndGameSequence(); break;
             case 9: Camp(); break;
@@ -745,6 +753,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// (<see cref="CotabEndGame.Text"/>), or null without the program (the pages then print empty).
     /// </summary>
     public Func<ushort, string?>? CotabEndText { get; set; }
+
+    /// <summary>Curse's save question after the end game and the hall (<c>tpov_003c:31dd</c>, then <c>tpov_00a1:3f5e</c> on Y).</summary>
+    public Action? CotabEndSave { get; set; }
 
     private bool IsCotab() => Game()?.Memory is { } gm && GoldBox.Core.Explore.CotabPictures.Applies(gm);
 
@@ -769,6 +780,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// as DOS fill-ins; the Amiga sequence has no place for them).
     /// </summary>
     public bool AmigaEndGame { get; set; } = true;
+
+    /// <summary>The frame delays of <c>PIC</c> block <paramref name="block"/> of the current disk (DS:5376), or empty.</summary>
+    public IReadOnlyList<uint> PictureDelays(int block)
+    {
+        var content = Game()?.Content;
+        return content?.Picture($"PIC{memory().Disk}", block) is { Count: > 0 } frames
+            ? [.. frames.Select(f => f.Delay ?? 0)]
+            : [];
+    }
 
     /// <summary>The frame delays of an end-game animation block (FINAL of the disk, else of any disk), or null.</summary>
     public Func<int, int, IReadOnlyList<uint>>? EndArtDelays => (disk, block) =>
@@ -1581,7 +1601,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cotab = kit?.Program == FightProgram.Cotab,
             CotabClassLevels = kit?.CotabClassLevels,
         };
-        FightKit.WireLevels(effects, kit?.LevelTables, kit?.CotabClassRecalc); // Curse: its race limit and class recalculation
+        FightKit.WireLevels(effects, kit?.LevelTables, kit?.CotabClassRecalc, kit?.CotabThiefSkills); // Curse: its race limit and class recalculation
         return effects;
     }
 
@@ -1763,17 +1783,23 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         CampScreens.CastMenu(CampContextFor(t, DrawInterface));
     }
 
+    /// <summary>
+    /// The spell table the camp's lists and Cast run on: the program's; on Curse without one (a module carries no
+    /// program) the kit's table DS:37DC (<see cref="FightKit.Spells"/>), so Cast, Memorize and Scribe work there with
+    /// Curse's own pieces (<see cref="FightSpells.Cotab"/>, <c>CotabSpellLists</c>). Null: no table, no Cast.
+    /// </summary>
+    internal static SpellTable? CampSpellTable(SpellTable? program, bool cotab, SpellTable? kit) =>
+        program ?? (cotab ? kit : null);
+
     /// <summary>The camp's rules on this game: spell table, scroll test, the effect engine out of combat, the generator.</summary>
     private CampContext CampContextFor(TradeContext t, Action? interfaceRedraw = null)
     {
         var mem = memory();
         var game = Game();
         Func<ushort, ushort> random = n => game is null ? (ushort)0 : game.Rng.Next(n);
-        var table = Resources.Spells ?? new SpellTable(new Dictionary<int, SpellInfo>());
         var effects = CampEffects(t.Party);
-        // Curse: a module carries no PoR program (Resources.Spells is null), so the lists read the kit's table DS:37DC.
-        if (effects.Cotab && Resources.Spells is null && game?.Kit?.Spells is { } kitSpells)
-            table = kitSpells;
+        var castTable = CampSpellTable(Resources.Spells, effects.Cotab, game?.Kit?.Spells);
+        var table = castTable ?? new SpellTable(new Dictionary<int, SpellInfo>());
         // Curse: the lists of tpov_00c2:0a74 with the castable test :001e outside a fight (CotabSpellLists).
         var spells = new CampSpells(table, it => Resources.ItemSlot(it) is > 10 and < 14)
         {
@@ -1789,7 +1815,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Spells = spells,
             Rest = rest,
             Memory = mem,
-            Cast = Resources.Spells is null ? null : new CampCast(new FightSpells(table, effects, random)
+            // Curse on a module: no PoR program, so the cast runs on the kit's table (DS:37DC) with Curse's own pieces
+            // (FightSpells.Cotab: the castable test, casting level, miscast; the lists CotabSpellLists).
+            Cast = castTable is null ? null : new CampCast(new FightSpells(table, effects, random)
             {
                 Globals = mem.SpellGlobals, Cotab = effects.Cotab, // Curse's casting level, castable test, miscast, routines
                 CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)

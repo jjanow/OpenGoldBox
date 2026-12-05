@@ -84,7 +84,7 @@ public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, 
         {
             if (!CanCast(c))
                 continue;
-            for (int i = 0; i < CampSpells.Slots; i++)
+            for (int i = 0; i < CampSpells.SlotCount(c); i++)
             {
                 byte s = c[CampSpells.Memorised + i];
                 if (s == CureLight)

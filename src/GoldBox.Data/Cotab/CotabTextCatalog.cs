@@ -123,6 +123,7 @@ public static class CotabTextCatalog
         ["Msg.NoSpellsMemorised"] = 0x1942B,
         ["Msg.CanMemorise"] = 0x194FB,
         ["Msg.ClericSpells"] = 0x19509,
+        ["Msg.DruidSpells"] = 0x1951C,
         ["Msg.MageSpells"] = 0x1952F,
         ["Msg.MemoriseThese"] = 0x19878, // content
         ["Msg.CannotMemorise"] = 0x19890,
@@ -165,7 +166,7 @@ public static class CotabTextCatalog
         ["Msg.InSpellBook"] = 0x2A490, // "in Grimoire" (tpov_00af:347c kind 1)
         ["Msg.OnScroll"] = 0x2A49C,
         ["Msg.OnScrolls"] = 0x2A4A6,
-        ["Msg.ToBeMemorised"] = 0x2A4BB, // "to Memorize" (kind 5); kind 4's "to Choose" 0x2A4B1 has no key (training not wired)
+        ["Msg.ToBeMemorised"] = 0x2A4BB, // "to Memorize" (kind 5); kind 4's "to Choose" 0x2A4B1 is Hall.ToChooseFrom
         ["Msg.ToBeScribed"] = 0x2A4C7, // "to Scribe" (kind 6)
         ["Msg.ChooseSpell"] = 0x2E177,
         ["Msg.CastAction"] = 0x2E13C,
@@ -300,6 +301,8 @@ public static class CotabTextCatalog
         ["CombatMsg.ViewSpells"] = 0x27B87,
         ["CombatMsg.ViewTrade"] = 0x27B8F,
         ["CombatMsg.ViewDrop"] = 0x27B96,
+        ["CombatMsg.ViewHeal"] = 0x27B9C, // tpov_00af:0b3f, the paladin's Heal (tpov_00af:0b70)
+        ["CombatMsg.ViewCure"] = 0x27BA2, // tpov_00af:0b45, the paladin's Cure
         ["CombatMsg.ViewExit"] = 0x27BA8,
         ["CombatMsg.ItemsReady"] = 0x2856B,
         ["CombatMsg.ItemsUse"] = 0x28571,
@@ -470,6 +473,7 @@ public static class CotabTextCatalog
         ["Hall.WishToTrain"] = 0x24CC4,
         ["Hall.Congratulations"] = 0x24CDB,
         ["Hall.Learn"] = 0x2E151,
+        ["Hall.ToChooseFrom"] = 0x2A4B1, // "to Choose": tpov_00af:347c kind 4, training's learn list
         ["Menu.Shop"] = 0x7D18,
         ["Menu.ShopNoMoney"] = 0x7D3F,
         ["Menu.Temple"] = 0x5882,
@@ -500,8 +504,8 @@ public static class CotabTextCatalog
     public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
-            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
-            || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
+            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
+            || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;
@@ -525,12 +529,18 @@ public static class CotabTextCatalog
             .Concat(Enumerable.Range(0, 2).Select(g => KeyValuePair.Create($"PartyMsg.Gender{g}", DataSegmentImage + 0xF87 + 7 * g)))
             .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a)))
             .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k)))
+            .Concat(Enumerable.Range(0, 7).Select(k => KeyValuePair.Create($"{CoinKey}{k}", DataSegmentImage + 0xF95 + 11 * k)))
             .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{TempleKey}{k}", DataSegmentImage + 0xBD + 41 * (k + 1))))
             .Concat(Enumerable.Range(1, 9).Select(l => KeyValuePair.Create($"{SpellLevelKey}{l}", DataSegmentImage + 0x877 + 41 * l))));
 
     /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
     public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",
         AlignmentKey = "PartyMsg.Alignment", StatusKey = "PartyMsg.Status";
+
+    /// <summary>The character page's coin names DS:0F95 + 11·kind (0 Copper .. 4 Platinum, 5 Gems, 6 Jewelry; the money
+    /// lines <c>tpov_00af:0596</c> read the table, the immediate 0x0F95 at <c>tpov_00af:05dc</c>), keys
+    /// <c>PartyMsg.Coin0</c> … <c>6</c> (<see cref="Image"/>). PoR's page has DS:0FFA (CP, SP, … PP).</summary>
+    public const string CoinKey = "PartyMsg.Coin";
 
     /// <summary>The temple's ten heal names (string[40]s at DS:00BD + 41·k, k = 1..10; <c>tpov_0042:0b11</c>), keys
     /// <c>Msg.TempleName0</c> … <c>9</c> (<see cref="Image"/>).</summary>

@@ -92,7 +92,7 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
     /// <summary>
     /// The 3D view's tables from START.EXE, found by structure as PoR's (<see cref="PorStartExe"/>): Curse's wall-piece
     /// layout is PoR's, value for value (cotab-program-tables.md §4). `[?]` The sky list read 102 bytes before it is
-    /// PoR's position; Curse's backdrop (<c>tpov_0116:0184</c>, CHANGED-logic) was not read, so it is not confirmed.
+    /// PoR's position; Curse's redraw reads its sky list at DS:0A8A (cotab-program-tables.md §4b), not compared with it.
     /// Null without START.EXE or the table.
     /// </summary>
     public PorViewTables? ViewTables()

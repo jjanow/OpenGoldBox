@@ -45,7 +45,10 @@ public static class CharacterView
             // The menu has only the entries 0x21AED offers (FightItemScreens.ViewEntries): DOSBox-X s24, a fighter with
             // no memorised spells gets Items, Trade, Drop, Exit, so its Exit (4th) leaves the shared highlight on the
             // shop menu's 4th entry (Appraise).
-            var entries = AmigaView.Entries(FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0), c);
+            // Curse (tpov_00af:0b70, FightItemScreens.ViewEntriesCotab): Items, Spells, Trade, Drop, Heal, Cure, Exit.
+            var entries = t.Cotab
+                ? FightItemScreens.ViewEntriesCotab(c, Context(venue))
+                : AmigaView.Entries(FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0), c);
             // Each full draw of the page recalculates the member (0x21084 → 0x21642 → START 0x1758): on entry and after
             // I, S and T (the redraw set 0x21ACD), so an edited save's weight word or a traded weapon's dice show fresh.
             // Drop and the Amiga's Rename redraw nothing but the money lines (shown): no recalculation there.
@@ -80,6 +83,12 @@ public static class CharacterView
                 case ViewEntry.Spells when t.ShowMemorised is { } showSpells:
                     showSpells(); // 0x21D05: 0x239D6 shows the memorised list; S is in the redraw set, the page again
                     break;
+                case ViewEntry.Heal:
+                    PaladinHeal(t, c);
+                    break;
+                case ViewEntry.Cure:
+                    PaladinCure(t, c);
+                    break;
                 case ViewEntry.Spells or ViewEntry.Trade or ViewEntry.Drop:
                     // Over the program's page there is no text window: the notice goes on its bottom line.
                     NotBuilt(t, Word(entry), page is not null);
@@ -94,6 +103,43 @@ public static class CharacterView
     }
 
     private static string Word(ViewEntry e) => e.ToString().ToUpperInvariant();
+
+    // Curse's paladin entries (tpov_00af:36d7 / :37ec; the rules in CotabPaladin). Their pool's words, quoted from the
+    // unit's constants (tpov_00af:36ae / :37c8): "Heal whom? ", " feels better", " is unaffected"; "Cure whom? ",
+    // "is not diseased", "cure anyway: ", " is cured". Where and in which colour the lines go, and whether the name
+    // goes before "is not diseased", is not traced `[?]` (the routines' code is undefined in the Ghidra project):
+    // the Client shows them in the text window.
+
+    /// <summary>View's Heal (<c>tpov_00af:36d7</c>): the member pick, the heal <c>tpov_00e3:23d5</c>, effect 0x8C.</summary>
+    internal static CotabAbilityResult PaladinHeal(TradeContext t, EclCharacter paladin)
+    {
+        var target = MemberPick.Run(t, "HEAL WHOM? ", paladin, t.PickMenu);
+        var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true }; // the heal draws no random number
+        var r = CotabPaladin.Heal(paladin, target, (who, amount) => fx.CotabRestoreHitPoints(who, amount, false));
+        if (target is not null)
+            t.Dialog.Say(AmigaView.Case(target.Name) + (r == CotabAbilityResult.Healed ? " FEELS BETTER" : " IS UNAFFECTED"));
+        t.RosterDrawn();
+        return r;
+    }
+
+    /// <summary>View's Cure (<c>tpov_00af:37ec</c>): the member pick, "cure anyway" when not diseased, the six removed.</summary>
+    internal static CotabAbilityResult PaladinCure(TradeContext t, EclCharacter paladin)
+    {
+        var target = MemberPick.Run(t, "CURE WHOM? ", paladin, t.PickMenu);
+        var r = CotabPaladin.Cure(paladin, target,
+            who => t.Dialog.YesNo(AmigaView.Case(who.Name) + " IS NOT DISEASED CURE ANYWAY: "),
+            (who, id) =>
+            {
+                if (t.Effects is { } fx)
+                    fx.RemoveEffect(who, id);
+                else
+                    who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
+            });
+        if (r == CotabAbilityResult.Cured && target is not null)
+            t.Dialog.Say(AmigaView.Case(target.Name) + " IS CURED");
+        t.RosterDrawn();
+        return r;
+    }
 
     /// <summary>DS:49F3 for a venue: 0 party menu / hall, 1 shop and temple, 2 camp, 4 (or 3) exploring, 6 loot.</summary>
     public static byte Context(Venue venue) => venue switch

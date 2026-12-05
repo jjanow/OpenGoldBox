@@ -294,4 +294,59 @@ public class CotabStartMenuFlowTests
         Assert.Equal(want, c.Record);
         Assert.Equal("WIZARD", c.Name);
     }
+
+    /// <summary>The training hall's View, Items, Ready runs Curse's item handler <c>tpov_00af:1b04</c> (the Ready
+    /// <c>tpov_00af:1ed6</c> every venue reaches through the Items page <c>tpov_005a:1673</c>), not PoR's 0x2AEEA: MOGION's
+    /// item (kind 0x80, +0x3D = 0x59) adds effect 0x59 when readied and removes it when taken off, as in the camp.</summary>
+    [CotabDataFact]
+    public void The_halls_ready_runs_curses_item_handler()
+    {
+        using var r = Start();
+        var party = new EclParty();
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab) { Name = "A" };
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var g = r.MakeGame(party);
+        g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        r.Flow.Cotab!.Hall = g;
+        r.Flow.Party = party;
+        var t = r.Flow.ViewTrade();
+        Assert.NotNull(t.CotabItemRules);
+        Assert.Same(g.Kit!.Spells, t.CotabItemRules!.Value.Spells);
+        Assert.NotNull(t.ShowMemorised); // View's S
+        var item = new byte[63];
+        item[0x2E] = 3;
+        item[ItemCommands.Kind] = 0x80;
+        item[0x3D] = 0x59;
+        t.ItemHandler!(c, item, false);
+        Assert.NotNull(EffectHandlers.FindEffect(c, 0x59));
+        t.ItemHandler!(c, item, true);
+        Assert.Null(EffectHandlers.FindEffect(c, 0x59));
+    }
+
+    /// <summary>The start menu (no hall) makes its game for View too, so the same handler runs there.</summary>
+    [CotabDataFact]
+    public void The_start_menus_ready_runs_curses_item_handler()
+    {
+        using var r = Start();
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab) { Name = "A" };
+        r.Flow.Party.Members.Add(c);
+        r.Flow.Party.CurrentIndex = 0;
+        var t = r.Flow.ViewTrade();
+        Assert.NotNull(t.CotabItemRules);
+        Assert.NotNull(t.ShowMemorised);
+    }
+
+    /// <summary>The camp's spell table: the program's when there is one; Curse without one (a module) the kit's DS:37DC, so
+    /// the camp's Cast exists there; PoR without one: none.</summary>
+    [Fact]
+    public void The_camps_cast_on_a_curse_module_uses_the_kits_table()
+    {
+        var program = SpellTable.FromBytes(new byte[100 * 16], 100);
+        var kit = SpellTable.FromBytes(new byte[100 * 16], 100);
+        Assert.Same(program, ClientPlayer.CampSpellTable(program, true, kit));
+        Assert.Same(kit, ClientPlayer.CampSpellTable(null, true, kit));
+        Assert.Null(ClientPlayer.CampSpellTable(null, false, kit));
+        Assert.Same(program, ClientPlayer.CampSpellTable(program, false, null));
+    }
 }

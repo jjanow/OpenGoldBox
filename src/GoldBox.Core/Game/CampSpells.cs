@@ -65,6 +65,15 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     private int Level(int spell) => Table[spell & 0x7F].Level;
 
+    /// <summary>
+    /// The memorised slots the routines walk: PoR 21 (record 0x17), Curse 84 (record 0x1E; <c>tpov_009d:0032</c>,
+    /// <c>:018b</c>, <c>:028e</c>, <c>:086f</c> and <c>tpov_00b6:0960</c> all run to 0x53). Taken from the layout.
+    /// </summary>
+    public static int SlotCount(EclCharacter c) => c.Layout?.Count(CreatureField.SpellsMemorised) ?? Slots;
+
+    /// <summary>Curse's record: five slot bytes per class (cleric 0x12D, druid 0x132, magic-user 0x137).</summary>
+    public static bool CotabSlots(EclCharacter c) => c.Layout?.Count(CreatureField.ClericSlots) >= 5;
+
     // ---- Checks (0x17B9D) -----------------------------------------------------------------------------------------
 
     /// <summary>
@@ -90,7 +99,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public ushort PrepMinutes(EclCharacter c)
     {
         byte maxMem = 0, maxScr = 0, sumMem = 0, sumScr = 0;
-        for (int i = 0; i < Slots; i++)
+        int n = SlotCount(c);
+        for (int i = 0; i < n; i++)
             if (c[Memorised + i] > 0x7F)
             {
                 byte l = (byte)Level(c[Memorised + i]);
@@ -118,7 +128,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>0x1798A: pending memorised slots (bit 7) become empty; record 0x2C := 0.</summary>
     public static void ResetMemorise(EclCharacter c)
     {
-        for (int i = 0; i < Slots; i++)
+        int n = SlotCount(c);
+        for (int i = 0; i < n; i++)
             if (c[Memorised + i] > 0x7F)
                 c[Memorised + i] = 0;
         c[PrepHours] = 0;
@@ -150,6 +161,13 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// keeps the magic-user list at 0x137); any other pair reads on from the cleric list as PoR's arithmetic does.</summary>
     public static byte SlotsFor(EclCharacter c, int cls, int level)
     {
+        if (CotabSlots(c))
+        {
+            // tpov_009d:0307 / :028e: record[0x12C + 5·class + level] (class 0 cleric, 1 druid, 2 magic-user; signed
+            // bytes, unchecked like the program).
+            int o = c.OffsetOf(CreatureField.ClericSlots) - 1 + 5 * (sbyte)cls + (sbyte)level;
+            return o >= 0 && o < c.Record.Length ? c[o] : (byte)0;
+        }
         if (c.Layout is { } l && level >= 1)
         {
             if (cls == 0 && level <= l.Count(CreatureField.ClericSlots))
@@ -165,16 +183,23 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// 0x17A8D: the slots of a class and level less the memorised or pending spells of that level and class (a byte:
     /// it wraps below 0 after a level loss).
     /// </summary>
-    public byte SlotsLeft(EclCharacter c, int level, int cls)
+    public byte SlotsLeft(EclCharacter c, int level, int cls) => unchecked((byte)SlotsLeftWord(c, level, cls));
+
+    /// <summary>
+    /// The same count as a word: Curse's <c>tpov_009d:028e</c> returns slot byte − count in AX (the Memorize screen
+    /// prints it through Str, so it can read "-1"; the marking tests only AL). PoR's 0x17A8D keeps a byte.
+    /// </summary>
+    public int SlotsLeftWord(EclCharacter c, int level, int cls)
     {
         byte n = 0;
-        for (int i = 0; i < Slots; i++)
+        int count = SlotCount(c);
+        for (int i = 0; i < count; i++)
         {
             byte s = c[Memorised + i];
             if (s > 0 && Table[s & 0x7F].Level == level && Table[s & 0x7F].CastClass == cls)
                 n++;
         }
-        return unchecked((byte)(SlotsFor(c, cls, level) - n));
+        return SlotsFor(c, cls, level) - n;
     }
 
     /// <summary>
@@ -183,8 +208,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public static bool HasSlots(EclCharacter c)
     {
-        for (int cls = 0; cls <= 1; cls++)
-            for (int l = 1; l <= 3; l++)
+        bool cotab = CotabSlots(c); // tpov_009d:05d4: classes 0..2 (cleric, druid, magic-user), levels 1..5
+        for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
+            for (int l = 1; l <= (cotab ? 5 : 3); l++)
                 if (SlotsFor(c, cls, l) != 0)
                     return true;
         return false;
@@ -213,8 +239,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>0x18055: an exchange sort of the 21 slots by id (bit 7 ignored, the bit kept with its spell); empty first.</summary>
     public static void Sort(EclCharacter c)
     {
-        for (int i = 0; i < Slots - 1; i++)
-            for (int j = i; j < Slots; j++)
+        int n = SlotCount(c); // Curse tpov_009d:086f: i 0..0x52, j i..0x53
+        for (int i = 0; i < n - 1; i++)
+            for (int j = i; j < n; j++)
                 if ((c[Memorised + i] & 0x7F) > (c[Memorised + j] & 0x7F))
                     (c[Memorised + i], c[Memorised + j]) = (c[Memorised + j], c[Memorised + i]);
     }
@@ -349,7 +376,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public int FinishMemorise(EclCharacter c, ref bool done, Action<EclCharacter, int> finished)
     {
-        for (int i = 0; i < Slots; i++)
+        int n = SlotCount(c); // Curse tpov_00b6:0960: 0..0x53
+        for (int i = 0; i < n; i++)
         {
             byte s = c[Memorised + i];
             if (s <= 0x7F)

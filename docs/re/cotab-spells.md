@@ -87,7 +87,16 @@ lists its spells is not read `[?]`; the Client's scroll lists keep PoR's kind-2 
 `CotabCastable` set (the scroll modes with `CotabSpellLists.Identifies`). Confirmed: 420 cases, 60 per mode
 (`cotab_spelllist_oracle.py`, `CotabSpellListProgramTests`: rows, headings, stars, counts, the hidden byte after).
 Client: the camp's Cast, Memorize, Scribe and View → Spells on Curse take these lists (tried on Xvfb: Cast, Memorize,
-Scribe, View); training's kind 4 is not wired `[?]`.
+Scribe, View); training's kind 4 (s114): the Client's Curse hall (`PartyMenuFlow.CotabLearnRows`) builds the learn list
+with `CotabSpellLists.Build(4)` over the program's spell table DS:37DC and the castable test outside a fight, on the
+record after the level-up, and shows it with its headings under "NAME Spells to Choose" (`Hall.ToChooseFrom` = GAME.OVR
+0x2A4B1; a Curse module needs a re-import for the word); when its spells differ from `CotabTraining.Learnable` (the same
+rule) the plain list stands `[?]`. Not compared with DOSBox-X `[?]`.
+On a module (no program, so no PoR spell table in the Client's resources) the camp's Cast runs on the kit's table
+DS:37DC (`ClientPlayer.CampSpellTable`; s115: before, the camp had no `CampCast` there) with `FightSpells.Cotab`, and
+the start menu / hall's View → S lists through the same table (`PartyMenuFlow.ViewTrade`). Tried on Xvfb with a module
+from save A (Ledera current): C and the camp's Magic → Cast lit the entry and then showed nothing (no list, no "no
+spells" message) `[?]`; next: a module save with a memorised spell.
 
 ## 5. Removal `tpov_00ed:1520`(creature, spell)
 
@@ -1016,6 +1025,28 @@ pause 0); key `EffectMsg.CotabDeadlyCloud`, `EffectEvent.SpellDeadlyCloudFormed`
   Stinking Cloud's (a later cell's equal slot dropped), one check per creature (`FightSpells.CotabAsProgram` keeps the
   program's way for the oracle; 8 of the 40 cases repeat a check). The loop's tail writes cell 9's kept terrain to +0x10
   and its arena cell again (no change). Confirmed on 40 map cases (the node, both lists, the cells, the checks).
+
+## 16. Memorize on 84 slots (s115)
+
+Curse's camp memorise routines are PoR's with Curse's record: 84 memorised slots at +0x1E (bit 7 = pending), base
+hours at +0x72, five slot bytes per class at +0x12C + 5·class + level (class 0 cleric +0x12D, 1 druid +0x132, 2
+magic-user +0x137; the spell table's +0 is the class, +1 the level).
+- `tpov_009d:0032` preparation minutes: PoR 0x17831 over 84 slots and the readable items' bytes +0x3C..+0x3E.
+- `:018b` pending slots cleared, +0x72 := 0. `:086f` the exchange sort, i 0..0x52, j i..0x53 (empty first).
+- `:028e`(level, class) slots left: slot byte − the memorised or pending spells of that class and level, returned as a
+  word. The marking (`:0955` / `:09db`) tests only AL (`OR AL,AL; JBE`), so a count below 0 still marks; then the
+  first zero byte from +0x1E (no bound) gets id + 0x80 and `:086f` sorts.
+- `:05d4` the slot box: classes 0..2, levels 1..5; a class with any non-zero slot byte gets its row (CS:059B
+  "Cleric Spells:", CS:05AE "Druid Spells:", CS:05C1 "Magic-User Spells:", 18 wide) from row 20, the numbers at
+  columns 20 + 3·(level − 1) as Str of `:028e`'s word cut to two characters, CS:058B (a space) where the slot byte is 0.
+  It returns whether any class showed.
+- `tpov_00b6:0960` the rest's finishing: PoR 0x246F1 over 84 slots.
+- `tpov_009d:1f22` (FIX's cure pool) walks 84 slots too.
+Port: `CampSpells.SlotCount` / `CotabSlots` / `SlotsLeftWord`, `SpellLists.SlotBox` (`Msg.DruidSpells`, GAME.OVR
+0x1951C). Oracle: `tools/scripts/cotab_memorize_oracle.py` (0032, 018b, 028e, 086f; 240 cases,
+`tests/fixtures-private/cotab/memorize-oracle.json`, `CotabMemorizeProgramTests`). Not run under the oracle `[?]`:
+`:05d4` (read from the disassembly), `:0955` / `:09db` (UI), `tpov_00b6:0960` (message traps needed). Scribe
+(`:0bab`, `SlotsFor` per class) was not re-read for Curse `[?]`.
 
 ## Open
 

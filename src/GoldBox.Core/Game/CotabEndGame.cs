@@ -22,7 +22,14 @@ public sealed record CotabEndKey(bool ClearRow) : EndGameStep;
 /// <c>tpov_00ac:0b79(loops, pic, 3, 3)</c>: <c>PIC&lt;disk&gt;</c> block <paramref name="Pic"/> loaded into a set of
 /// its own, its frames drawn at cell (3, 3) in turn on the clock (each held its own delay), <paramref name="Loops"/>
 /// passes; the last frame stays. The set is then freed (<c>tpov_0110:0556</c>), which sets DS:72A4 := 0xFF.
-/// <paramref name="AreaFlag"/>: area word 0x3FE ($4CFF) is 1 while it plays and 0 after (only for block 0x4D) [?] (its reader not found).
+/// <paramref name="AreaFlag"/>: area word 0x3FE ($4CFF) is 1 while it plays and 0 after (only for block 0x4D). Its
+/// readers (s115): the PIC frame draw <c>tpov_0110:000a</c> (<c>:0019</c>, <c>:002b</c>), which with $4CFF ≠ 0 first
+/// recolours the frame through <c>root:3853(frame, 1, 0, DS:0AAA, DS:0A9A)</c>: each colour i of DS:0A9A (0..15) goes to
+/// DS:0AAA[i] (<see cref="CotabEndGame.SpiritRecolour"/>), a pixel at a time with chance 1 in 4 (Random(4) = 0, the
+/// "1" argument), then draws it through the buffer (<c>root:2c23</c>, <c>:3548</c>) instead of <c>root:3347</c>; and the
+/// menu wait <c>tpov_0104:03d8</c>, which animates the loaded PIC while $4CFF ≠ 0 (<c>:0511</c>) and then steps a frame
+/// on every pass, not on its delay (<c>:058a</c>), and clears $4CFF when a key is chosen (<c>:07b7</c>). [?] The
+/// recolour is not drawn by the Client (the spirit shows in its own colours).
 /// </summary>
 public sealed record CotabEndAnimation(byte Pic, int Loops, bool AreaFlag) : EndGameStep;
 
@@ -36,11 +43,49 @@ public sealed record CotabEndHeadBody(byte Block) : EndGameStep;
 public sealed record CotabEndBigPicture(byte Id) : EndGameStep;
 
 /// <summary>
-/// <c>tpov_00ac:09f4</c>: the closing loop until a key (DS:4AFA): random bursts (1–3 per pass, 2–6 each, origin
-/// (0x41, 0x41), speeds 35–54 and −(50–54)) drawn and erased over the big picture. [?] Not ported: the Client waits
-/// for a key over the picture.
+/// <c>tpov_00ac:09f4</c>: the closing loop until a key (DS:4AFA) over the big picture, read s115. Each pass draws
+/// Random(10000); only a 0 fires (<see cref="Launch"/>): the rocket <c>:085e(0, 60, …)</c> from (0x41, 0x41) (60
+/// steps, each a <c>root:868c(15)</c> wait), the burst set-up <c>:00b8</c> at its end, the same path again with the
+/// sparks <c>:085e(1, 60, …)</c>, then <c>:079b</c> puts the picture back under every spark. The key is polled
+/// (<c>root:86eb</c>, read <c>:86fd</c>) <b>only after a burst</b> (<c>:0b45</c>), so a key waits for the next burst
+/// to end. [?] The rocket and spark drawing (<c>:0000</c>, <c>:0030</c>, <c>:04f7</c>) and <c>:00b8</c>'s Real (6-byte)
+/// trigonometry are not ported: the Client waits for a key over the picture.
 /// </summary>
-public sealed record CotabEndBursts : EndGameStep;
+public sealed record CotabEndBursts : EndGameStep
+{
+    /// <summary>The steps of each rocket path <c>:085e</c> (the second argument).</summary>
+    public const int PathSteps = 0x3C;
+
+    /// <summary>The start cell of every rocket (DS:4AFF, DS:4B01), in <c>:085e</c>'s units (× 32 inside).</summary>
+    public const int Origin = 0x41;
+
+    /// <summary>
+    /// One pass of <c>09f4</c>'s loop on <paramref name="random"/> (Turbo Pascal's Random, in the program's order):
+    /// null when Random(10000) ≠ 0 (no burst; 1 draw). Else DS:4AFB..4AFD := 1, the group count DS:4B0B :=
+    /// Random(2) + 1, each group's size Random(5) + 2 into DS:4AFB + i, then the speeds DS:4B03 := Random(20) + 35 and
+    /// DS:4B05 := −(Random(5) + 50). The rest of the burst draws from the same generator (<c>:00b8</c>, <c>:085e</c>'s
+    /// colours) and is not modelled [?].
+    /// </summary>
+    public static Burst? Launch(Ecl.TurboPascalRandom random)
+    {
+        if (random.Next(10000) != 0)
+            return null;
+        var sizes = new byte[] { 1, 1, 1 }; // root:aa42(1, 3, DS:4AFB)
+        int groups = random.Next(2) + 1;
+        for (int i = 0; i < groups; i++)
+            sizes[i] = (byte)(random.Next(5) + 2);
+        int dx = random.Next(20) + 35;
+        int dy = -(random.Next(5) + 50);
+        return new Burst(groups, sizes, dx, dy);
+    }
+
+    /// <summary>
+    /// A launch: <paramref name="Groups"/> (DS:4B0B, 1–2), the three group bytes DS:4AFB..4AFD (<paramref name="Sizes"/>:
+    /// 2–6 for a group, 1 for none; <c>:00b8</c> sets a group up only when its byte is above 1), the speeds DS:4B03 /
+    /// DS:4B05.
+    /// </summary>
+    public sealed record Burst(int Groups, byte[] Sizes, int SpeedX, int SpeedY);
+}
 
 /// <summary>
 /// Curse of the Azure Bonds DOS v1.3: the end game, <c>tpov_00ac:111c</c>, run by PROGRAM 8 (<c>tpov_003c:30fe</c>)
@@ -69,6 +114,50 @@ public static class CotabEndGame
 
     /// <summary>The PIC block of the third animation's loop count: byte((10 − DS:4FC2) × 2).</summary>
     public static int SpiritLoops(int gameSpeed) => (byte)((10 - gameSpeed) * 2);
+
+    /// <summary>GAME.OVR offset of <c>tpov_003c:0000</c> (PROGRAM's unit; <c>bin/cotabaddr tpov_003c:30db</c> = 0x39E4).</summary>
+    public const int ProgramUnitFileOffset = 0x39E4 - 0x30DB;
+
+    /// <summary>
+    /// The save question's constant <c>tpov_003c:30db</c>, asked through <c>tpov_0104:11e4(0xF, 10, 0xD, text)</c> after
+    /// the hall's <c>tpov_00a7:01cc</c>; on Y the save writer <c>tpov_00a1:3f5e</c> (its slot menu, then the files).
+    /// </summary>
+    public const ushort SaveQuestionOffset = 0x30DB;
+
+    /// <summary>The save question's text from <paramref name="gameOvr"/>, or null past its end.</summary>
+    public static string? SaveQuestion(ReadOnlySpan<byte> gameOvr)
+    {
+        int at = ProgramUnitFileOffset + SaveQuestionOffset;
+        if (at >= gameOvr.Length || at + 1 + gameOvr[at] > gameOvr.Length)
+            return null;
+        return System.Text.Encoding.Latin1.GetString(gameOvr.Slice(at + 1, gameOvr[at]));
+    }
+
+    /// <summary>
+    /// How long <c>tpov_00ac:0b79</c> keeps the program in its loop: <paramref name="loops"/> passes over the frames, each
+    /// frame redrawn until the DOS clock has moved <b>more than</b> (DS:4FC2 + 3) × its delay hundredths since the last
+    /// change (<c>:0c11</c>–<c>:0c4c</c>: (speed + 3) × the frame's dword delay through <c>root:9982</c>, then jg / ja), the
+    /// rule of PoR's end game (<see cref="EndGame.FrameTime"/>). No key is read meanwhile (keys wait in the BIOS buffer).
+    /// The loop stops as the pass count reaches <paramref name="loops"/> (the last frame stays up). It is a do-while
+    /// tested after each redraw: a loop count of 0 (byte((10 − speed) × 2) at speed 10) stops after the first frame's
+    /// first draw, with no wait.
+    /// </summary>
+    public static TimeSpan AnimationTime(int gameSpeed, IReadOnlyList<uint> delays, int loops)
+    {
+        if (delays.Count == 0 || loops == 0)
+            return TimeSpan.Zero;
+        int passes = loops;
+        var one = TimeSpan.Zero;
+        foreach (var d in delays)
+            one += EndGame.FrameTime(gameSpeed, d);
+        return one * passes;
+    }
+
+    /// <summary>
+    /// DS:0AAA, the target colours of the $4CFF recolour (<c>root:3853</c> from DS:0A9A = 0..15): colours 0–3, 8, 9, 11–13
+    /// and 15 become 12 (light red); 4–7, 10 and 14 stay.
+    /// </summary>
+    public static ReadOnlySpan<byte> SpiritRecolour => [0x0C, 0x0C, 0x0C, 0x0C, 0x04, 0x05, 0x06, 0x07, 0x0C, 0x0C, 0x0A, 0x0C, 0x0C, 0x0C, 0x0E, 0x0C];
 
     /// <summary>The big picture of the closing scene, BIGPIC 122.</summary>
     public const byte FinalBigPicture = 0x7A;
@@ -136,13 +225,14 @@ public static class CotabEndGame
     public static void End(EclMemory m) => m.GameMode = m.PreviousGameMode;
 
     /// <summary>
-    /// PROGRAM 8's writes after <c>111c</c> (<c>tpov_003c:30fe</c>): DS:8B89 := 1 (not modelled: the start menu's
-    /// Train flag [?]), $4CFD := 255 (area 0x3FA), $7EA8 := 255 (0x550 of $7C00), and every record in the party list
+    /// PROGRAM 8's writes after <c>111c</c> (<c>tpov_003c:30fe</c>): DS:8B89 := 1 (<see cref="EclMemory.EndGameTrainFree"/>:
+    /// the hall's training is free from then on), $4CFD := 255 (area 0x3FA), $7EA8 := 255 (0x550 of $7C00), and every record in the party list
     /// DS:6524: HP +0x1A4 := max HP +0x78, status +0x195 := 0, in play +0x196 := 1. Then (the host's) the start menu's
     /// <c>tpov_00a7:01cc</c>, the save question <c>tpov_0104:11e4</c> and on Y the save <c>tpov_00a1:3f5e</c>, and the halt.
     /// </summary>
     public static void Finish(EclMemory m)
     {
+        m.EndGameTrainFree = true; // DS:8B89 := 1 (tpov_003c:3169)
         m.Write(CotabStartMenu.EndGameCell, 255);
         m.Write(CotabStartMenu.HallCell, 255);
         foreach (var c in m.Party?.Members ?? [])

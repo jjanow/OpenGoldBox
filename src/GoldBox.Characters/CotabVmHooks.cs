@@ -19,6 +19,9 @@ public static class CotabVmHooks
     {
         int residue = faithful ? 7 : 0;
         vm.CotabClassRecalc = c => CotabPorImport.RecalcClassStats(c.Record, ds, residue, c.Items, new int?[13], !faithful);
+        // tpov_00fe:0aea from the item handler tpov_00af:1b04 (kinds 2 and 11): the bonus local [bp-2] there holds what
+        // the handler's caller left `[?]` (not traced); faithful keeps 7 as on 03c6, fixed uses 0 like every other caller
+        vm.CotabThiefSkills = c => CotabPorImport.RecalcThiefSkills(c.Record, ds, residue, c.Items, !faithful);
         vm.CotabStatRecalc = c => CotabPorImport.RecalcStats(c.Record, c.Items, ds);
         var fixes = faithful ? CotabPorImport.LoadFixes.Faithful : CotabPorImport.LoadFixes.Fixed;
         vm.CotabLoadRecalc = c => CotabPorImport.RecalcLoad(c.Record, c.Items, ds, fixes, npcPass: true);

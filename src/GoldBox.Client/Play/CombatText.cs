@@ -31,6 +31,8 @@ public enum CombatMsg
     PanelHitpoints, PanelAc, PanelHelpless,
     // The View menu (0x21AED): entries and prompt.
     ViewItems, ViewSpells, ViewTrade, ViewDrop, ViewExit, ViewPrompt,
+    // Curse's View adds the paladin's Heal and Cure (tpov_00af:0b70; PoR has neither).
+    ViewHeal, ViewCure,
     // The Items screen (0x21F32): entries, title, column heading, messages; let go (0x21DAA).
     ItemsReady, ItemsUse, ItemsTrade, ItemsDrop, ItemsHalve, ItemsJoin, ItemsSell, ItemsId, ItemsTitle, ItemsHeading,
     MustBeReadied, Your, GoneForever, DropIt, MustBeUnreadied, ScribeWarning, OkayToLose,
@@ -146,6 +148,8 @@ public sealed class CombatText
         [CombatMsg.ViewTrade] = "TRADE ",
         [CombatMsg.ViewDrop] = "DROP ",
         [CombatMsg.ViewExit] = "EXIT",
+        [CombatMsg.ViewHeal] = "HEAL ",
+        [CombatMsg.ViewCure] = "CURE ",
         [CombatMsg.ViewPrompt] = "VIEW:",
         [CombatMsg.ItemsReady] = "READY",
         [CombatMsg.ItemsUse] = " USE",
@@ -385,6 +389,9 @@ public sealed class CombatText
     /// <summary><see cref="Effect(string)"/> for one machine: DOS upper case, the Amiga the program's own case.</summary>
     public string Effect(string key, bool amiga) =>
         GameText.Cased(_effects.TryGetValue(key, out var s) ? s : EffectTable.TryGetValue(key, out var t) ? t : key, amiga);
+
+    /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
+    public static readonly IReadOnlySet<CombatMsg> CotabOnly = new HashSet<CombatMsg> { CombatMsg.ViewHeal, CombatMsg.ViewCure };
 
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;

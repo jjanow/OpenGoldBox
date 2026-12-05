@@ -186,8 +186,13 @@ public sealed class CotabItemCalls(EffectHandlers effects) : ICotabItemCalls
 
     public void Recalc18d9(int which, EclCharacter c) => effects.CotabRecalculate(which, c);
 
-    public void ThiefSkills(EclCharacter c) =>
-        effects.Diagnostics.Add("[?] Curse item handler: the thief skills tpov_00fe:0aea not ported");
+    public void ThiefSkills(EclCharacter c)
+    {
+        if (effects.CotabThiefSkills is { } t)
+            t(c);
+        else
+            effects.Diagnostics.Add("[?] Curse item handler: the thief skills tpov_00fe:0aea need Curse's program (--cotab DIR)");
+    }
 
     public void Damage(EclCharacter c, byte damage) => effects.NonWeaponDamage(c, damage, 0, false);
 

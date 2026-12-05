@@ -433,6 +433,8 @@ public sealed partial class CombatChooser
         ViewEntry.Spells => CombatMsg.ViewSpells,
         ViewEntry.Trade => CombatMsg.ViewTrade,
         ViewEntry.Drop => CombatMsg.ViewDrop,
+        ViewEntry.Heal => CombatMsg.ViewHeal,
+        ViewEntry.Cure => CombatMsg.ViewCure,
         _ => CombatMsg.ViewExit,
     }].Trim();
 
@@ -471,7 +473,9 @@ public sealed partial class CombatChooser
             View.Mode = CombatMode.Page;
             var shownEntries = AmigaView.Entries(entries, c);
             int exit = shownEntries.Count - 1;
-            var a = Ask(new PageRequest([.. shownEntries.Select(ViewWord)], Text[CombatMsg.ViewPrompt].Trim(), exit) { SharedHighlight = true }) as ListAnswer;
+            // Curse's View (tpov_00af:0b70) has an empty prompt (tpov_00af:0b04, length 0).
+            string prompt = View.Fight?.Program == FightProgram.Cotab ? "" : Text[CombatMsg.ViewPrompt].Trim();
+            var a = Ask(new PageRequest([.. shownEntries.Select(ViewWord)], prompt, exit) { SharedHighlight = true }) as ListAnswer;
             var pick = a is { Action: >= 0 } && a.Action < shownEntries.Count ? shownEntries[a.Action] : ViewEntry.Exit;
             _lastView = pick == ViewEntry.Exit ? null : (c, View.Page!, pick);
             if (pick == ViewEntry.Rename)

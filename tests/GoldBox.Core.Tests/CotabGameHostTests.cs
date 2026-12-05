@@ -311,6 +311,22 @@ public sealed class CotabGameHostTests
     }
 
     [CotabFact]
+    public void The_sky_pictures_have_the_sizes_the_backdrop_draw_places()
+    {
+        // tpov_0116:0184 (cotab-program-tables.md §4b): DS:7242 at text row 7 fills the view's lower 48 lines (block
+        // 252, 88×48), the sun DS:723E is 24×24 (251), the north picture DS:723A 88×16 (250); the mapping is by size.
+        var (dir, _) = Module.Value;
+        foreach (var content in new GoldBox.Data.Games.IGameContent[] { new CotabGameDirectory(CotabData.Dir!), PorModule.Open(dir) })
+        {
+            Assert.Equal((88, 16), Size(content, 250));
+            Assert.Equal((24, 24), Size(content, 251));
+            Assert.Equal((88, 48), Size(content, 252));
+        }
+        static (int, int) Size(GoldBox.Data.Games.IGameContent c, int id) =>
+            c.Picture("SKY", id) is [var p, ..] ? (p.Width, p.Height) : (0, 0);
+    }
+
+    [CotabFact]
     public void The_view_tables_come_from_curses_start_exe()
     {
         var (dir, _) = Module.Value;
@@ -318,6 +334,8 @@ public sealed class CotabGameHostTests
         // Curse's wall-piece layout is PoR's value for value (cotab-program-tables.md §3).
         Assert.Equal([0, 2, 6, 10, 22, 38, 54, 110, 132, 154], folder.Layout.Start);
         Assert.Equal(6, folder.ExploreCommands!.Count); // the 3D area's command line, six words
+        // The sky list the redraw tpov_010d:00ba indexes by $4BFD / $4BFE: DS:0A8A (cotab-program-tables.md §4b).
+        Assert.Equal([0, 15, 4, 11, 13, 2, 9, 14, 0, 15, 4, 11, 13, 2, 9, 14], folder.SkyColours);
         var doc = System.Text.Json.JsonSerializer.Deserialize<GoldBox.Data.Module.ViewTablesDocument>(
             File.ReadAllText(Path.Combine(dir, GoldBox.Data.Module.ViewTablesDocument.RelativePath)), GoldBox.Data.Module.ModuleSchemas.Strict)!;
         var module = PorModule.Open(dir).ViewTables()!;

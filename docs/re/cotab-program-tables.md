@@ -34,7 +34,7 @@ Result: **405 keys** paired with PoR's in `text/en.json` (plus 24 of Curse's own
 | PoR only (46) | `End.*` and `End.File` (PoR's end sequence), `Intro.*` (PoR's credits), `Hall.Password`, `Hall.Understood`, `Fight.Password` |
 | Other wording, not checked `[?]` (11) | `Msg.MonstersOn/Off`, `Msg.PortraitsOn/Off` (Curse's Display options at those places are other switches: Curse has 26 string references there against PoR's 22), `Msg.RestMenu` (other hotkeys), `CombatMsg.Blocked`, `CombatMsg.HandlerCharmGazes`, `CombatMsg.HandlerHeldFast`, `CombatMsg.HandlerStartsTraining`, `CombatMsg.SpellItemUncursed`, `EffectMsg.Reading` |
 | Several copies, reader not paired `[?]` (4) | `Msg.IsItADeal`, `CombatMsg.HandlerStronger`, `CombatMsg.StatusDrainKilled`, `EffectMsg.CharmGaze` |
-| Not found `[?]` (41) | the Display list's title and labels (`Msg.DisplayTitle`, `EffectLabel.0/1/2/4/6/7`), the spell book words (`Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed`, `CombatOnly`, `Hall.ToChooseFrom`), both `ViewPrompt`s, the coin prompts (`Msg.TradeSelectCoin`, `Msg.SelectCoin`), duel / loot / shop / end titles (`Msg.LostDuel`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`), `Msg.CampPrompt`, `Msg.RiverBlocks`, the party menu's `KeepCharacter`, `AddExit`, `PortraitMenu`, and 15 effect handler messages (`CombatMsg.Rots`, `StatusRotsAway`, `Drained*`, `StatusDeadForever`, `StatusEscapes`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`, `EffectMsg.FearParalysis`, `FearWeakened`, `AuraParalysis`) |
+| Not found `[?]` (41) | the Display list's title and labels (`Msg.DisplayTitle`, `EffectLabel.0/1/2/4/6/7`), the spell book words (`Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed`, `CombatOnly`; `Hall.ToChooseFrom` found s114: 0x2A4B1), both `ViewPrompt`s, the coin prompts (`Msg.TradeSelectCoin`, `Msg.SelectCoin`), duel / loot / shop / end titles (`Msg.LostDuel`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`), `Msg.CampPrompt`, `Msg.RiverBlocks`, the party menu's `KeepCharacter`, `AddExit`, `PortraitMenu`, and 15 effect handler messages (`CombatMsg.Rots`, `StatusRotsAway`, `Drained*`, `StatusDeadForever`, `StatusEscapes`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`, `EffectMsg.FearParalysis`, `FearWeakened`, `AuraParalysis`) |
 
 Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
 Curse screens that print them.
@@ -65,7 +65,7 @@ Curse screens that print them.
 | Item name words | DS:1042 | DS:10A7 | string[20] array, PoR's locator (stride 21, 250+ readable words) | `gbitem.py` already reads it. **Not in the module** `[?]`: PoR's engine reads the words from `rules/program.json`'s data segment, which Curse does not get, so a Curse module names no item yet |
 | Camp menu line | DS:042A | DS:0508 | OVR 0x1B417 in `tpov_009d:242b` (0x196A0); found by the camp loop's opening, not PoR's DS:49F3 anchor | the line differs (Curse's own commands) |
 | Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text |
-| View tables, sky colours, explore line | START file 45114 (by structure) | START file 52826 | `PorStartExe` (PoR's locator, found once); written as `rules/view.json` | wall-piece layout equal to PoR's value for value; the command line found (six words, Curse's own); the sky list (PoR's position, 102 bytes before) `[?]`: Curse's backdrop `tpov_0116:0184` not read |
+| View tables, sky colours, explore line | START file 45114 (by structure) | START file 52826 | `PorStartExe` (PoR's locator, found once); written as `rules/view.json` | wall-piece layout equal to PoR's value for value; the command line found (six words, Curse's own); the sky list DS:0A8A, 80 bytes before the table (§4b) |
 
 **Combat map** (s100). PoR reads its tables at fixed DS offsets (`PorCombatTables`, `combat-map.md` "Tables"); each
 Curse offset is the immediate of a `mov al,[di+imm]` (8A 85) reader at its place in v1.3's GAME.OVR, and the readers
@@ -140,6 +140,44 @@ from there when the game has no PoR program (`ClientResources.Load`). A byte pas
 in the program; the Client shows its own words for it `[?]`. The coin names DS:0F95 (the money lines) are not wired.
 The spell lists' level headings DS:0877 + 41·level (levels 1..9, string[40]s; `tpov_00c2:0a74`, PoR's DS:0A79) are
 carried the same way as `Msg.SpellLevel1..9` (s112; `ClientResources.LevelName` on Curse).
+
+## 4b. The 3D backdrop (s115)
+
+The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curse's backdrop is not PoR's.
+
+- **Sky colour** (redraw `tpov_010d:00ba`, when $4BE6-area word 0x1CC ≠ 0): DS:7224 = DS:0A8A[$4BFD], or
+  DS:0A8A[$4BFE] when the party's square has an event byte ≥ 0x80 (area words 0x1FA / 0x1FC). The Client read PoR's
+  $49FD / $49FE on Curse, which are not Curse's cells: fixed (`EclMemory.SkyCell`, `BackdropRule.For`). DS:0A8A (START file 45034) holds 0, 15, 4, 11, 13, 2, 9, 14
+  twice, 80 bytes before the piece table (DS:0ADA, file 45114); the importer took PoR's distance (102) and carried
+  the wrong 16 bytes (3, 5, 2, 8, …): fixed (`CotabProgramImport.SkyColours`). **A Curse module needs a re-import**
+  (`rules/view.json`).
+- **Video byte DS:5000 = 0** (CGA): with DS:8B81 set the redraw computes horizon 1, horizon 2 and ground from DS:7603 /
+  DS:7602 (`tpov_010d:0014` / `:0048` / `:007c`, not read `[?]`) and stores the four through `tpov_0116:0165`; the
+  draw `tpov_0116:0184` fills 43 / 1 / 2 / 42 rows (PoR's bands, at screen y 16, 59, 60, 62, x 11 bytes in).
+- **DS:5000 ≠ 0** (EGA, Tandy; the DOSBox-X rig is EGA): the redraw sets the ground DS:7227 = 8 and leaves DS:7225 /
+  DS:7226. The draw fills the sky 44 rows from y 16, DS:7226 2 rows from y 60 and the ground 42 rows from y 62 (no
+  horizon 1), then, on a square with event byte < 0x80 and sky colour 0x0B, the sun (DS:723E) by the hour $4BC9
+  (area word 0x192) and the facing DS:722B (`root:2c23(pic, 1, 0, a, b)`):
+
+  | Facing | Hours | (a, b) |
+  |---|---|---|
+  | 2 (east) | 1–5 | (7 − h, 9) |
+  | 4 (south) | 3–5 | (7 − h, h − 1) |
+  | 4 (south) | 13–15 | (h − 11, h − 6) |
+  | 6 (west) | 13–18 | (h − 11, 2) |
+
+  and, facing north (0) under the same test, the picture DS:723A at (2, 2); last, always, DS:7242 at (7, 2).
+  (a, b) read as (text row, text column): the view box starts at (2, 2), and DS:7242 at row 7 covers the view's
+  lower 48 lines, the size of SKY block 252 (88×48) `[?]`. The three pointers are zeroed by `tpov_0060:0054` and
+  filled by the SKY load (survey-cotab.md: 250 88×16, 251 the 24×24 sun, 252 88×48); which block goes to DS:723A /
+  DS:7242 is by size only `[?]`, and whether the pictures are drawn opaque or masked `[?]`.
+- DOSBox-X (EGA, save `cotab_test_save.py … C --script 1 --pos 1,1,0`, hour 0): light-cyan sky, the 88×16 cloud and
+  mountain strip at the view's top (DS:723A facing north = SKY 250), the cobblestone ground over the lower 48 lines
+  (DS:7242 = SKY 252), the wall pieces over both: the reading above holds; the sun not seen (hour 0).
+- Code: `CotabBackdrop` (Core; `Pictures`, `Bands`; `CotabBackdropTests`) and `PorGame.DrawCotabBackdrop` (DOS art
+  only, when the content has SKY 252; the Amiga-art backdrop is unchanged). The SKY sizes are checked on real data
+  (`The_sky_pictures_have_the_sizes_the_backdrop_draw_places`). Not compared pixel by pixel with the Client `[?]`;
+  the sun's placement (row, column order) not seen in DOSBox-X `[?]`.
 
 ## 5. Not located yet `[?]`
 

@@ -334,6 +334,13 @@ else
             {
                 var ovr = File.ReadAllBytes(ovrPath);
                 player.CotabEndText = off => GoldBox.Core.Game.CotabEndGame.Text(ovr, off); // tpov_00ac:111c's pages
+                if (GoldBox.Core.Game.CotabEndGame.SaveQuestion(ovr) is { } endQuestion)
+                    player.CotabEndSave = () =>
+                    {
+                        if (game is not null)
+                            hf.Cotab!.Hall = game;
+                        hf.CotabEndSaveQuestion(endQuestion);
+                    };
             }
             player.CotabHall = () =>
             {

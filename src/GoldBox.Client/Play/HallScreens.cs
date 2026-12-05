@@ -351,12 +351,31 @@ public static class HallScreens
     /// Learn and the list comes back until a spell is chosen (Escape does not leave). The first highlighted row
     /// is the list routine's entry rule (row 0 a heading → the window's last row; DOSBox-X showed the last one).
     /// </summary>
-    internal static int Learn(HallTrainer h, EclCharacter who, IReadOnlyList<int> spells, Func<int, int>? levelOf = null)
+    /// <remarks>Curse (<paramref name="cotabRows"/>, <c>tpov_00c2:0a74</c> mode 4 as <see cref="CotabSpellLists.Build"/>
+    /// orders it, with its headings): the rows and headings come from that list, the title is "NAME Spells " + the
+    /// list's words (<c>tpov_00af:347c</c> kind 4, "to Choose", <paramref name="cotabWord"/>) as the camp's lists.</remarks>
+    internal static int Learn(HallTrainer h, EclCharacter who, IReadOnlyList<int> spells, Func<int, int>? levelOf = null,
+        IReadOnlyList<CampSpellRow>? cotabRows = null, string? cotabWord = null)
     {
         var rows = new List<string>();
         var ids = new List<int>();
         var labels = new HashSet<int>();
         int last = 0;
+        if (cotabRows is not null)
+        {
+            foreach (var r in cotabRows)
+            {
+                if (r.HeadingLevel is { } l)
+                {
+                    labels.Add(rows.Count);
+                    rows.Add(AmigaView.Case(h.Resources.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"));
+                    ids.Add(0);
+                }
+                rows.Add("  " + AmigaView.Case(h.Resources.SpellName(r.Spell) ?? $"SPELL {r.Spell.ToString(CultureInfo.InvariantCulture)}"));
+                ids.Add(r.Spell);
+            }
+            spells = [];
+        }
         foreach (int s in spells)
         {
             int level = levelOf?.Invoke(s) ?? h.Resources.Spells?[s].Level ?? 0;
@@ -370,7 +389,10 @@ public static class HallScreens
             rows.Add("  " + AmigaView.Case((h.Resources.SpellName(s) ?? $"SPELL {s.ToString(CultureInfo.InvariantCulture)}")));
             ids.Add(s);
         }
-        string title = AmigaView.Case(who.Name) + "'S " + h.Resources.Texts[Msg.SpellsWord] + AmigaView.Case(h.Text["Hall.ToChooseFrom"]);
+        string word = cotabWord ?? h.Text["Hall.ToChooseFrom"];
+        string title = cotabWord is not null
+            ? AmigaView.Case(who.Name) + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
+            : AmigaView.Case(who.Name) + "'S " + h.Resources.Texts[Msg.SpellsWord] + AmigaView.Case(word);
         int row = 0, top = 0; // 0x1C8EB: the position word −1 once; the loop (back to 0x1C8F0) keeps it
         while (true)
         {
@@ -387,7 +409,7 @@ public static class HallScreens
                 Top = top,
                 // the list's screen: "Spells " + the list's words for kind 4 (0x239A0), the choose-spell prompt (action 4)
                 Spell = new SpellPageLayout(AmigaView.Case(who.Name), CombatChooser.NameColour(who),
-                    AmigaView.Case((h.Resources.Texts[Msg.SpellsWord] + h.Text["Hall.ToChooseFrom"])))
+                    AmigaView.Case((h.Resources.Texts[Msg.SpellsWord] + word)))
                 {
                     Prompt = AmigaView.Case(h.Resources.Texts[Msg.ChooseSpell].TrimEnd()) + " ",
                 },

@@ -82,13 +82,29 @@ public static class CotabProgramImport
             return null;
         try
         {
-            var s = PorStartExe.Open(exe);
-            return new PorViewTables(s.Layout, s.SkyColours, s.ExploreCommands);
+            var bytes = File.ReadAllBytes(exe);
+            var s = new PorStartExe(bytes);
+            return new PorViewTables(s.Layout, SkyColours(bytes, s.LayoutOffset) ?? s.SkyColours, s.ExploreCommands);
         }
         catch (FormatException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Curse's sky list DS:0A8A (the redraw <c>tpov_010d:00ba</c> indexes it by $4BFD / $4BFE), 80 bytes before the
+    /// piece table DS:0ADA; PoR's list sits 102 bytes before its table (cotab-program-tables.md §4b). Null when out of
+    /// range or not 16 EGA colours.
+    /// </summary>
+    public static byte[]? SkyColours(byte[] exe, int layoutOffset)
+    {
+        const int before = 0x0ADA - 0x0A8A;
+        int at = layoutOffset - before;
+        if (at < 0 || at + 16 > exe.Length)
+            return null;
+        var sky = exe.AsSpan(at, 16).ToArray();
+        return sky.Any(c => c > 15) ? null : sky;
     }
 
     /// <summary>The decoded rules files of the tables found (each null when its table was not found).</summary>

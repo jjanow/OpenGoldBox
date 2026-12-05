@@ -1290,7 +1290,8 @@ public sealed partial class EclVm
                     LeaveArea = true; // DS:4FE0 := 1
                 if (CotabHandlers && v == 8)
                 {
-                    Game.CotabEndGame.Finish(Memory); // tpov_003c:30fe after 111c: $4CFD, $7EA8, HP to max, status
+                    if (!Memory.EndGameTrainFree) // a host that ran the hall and the save question has done them already
+                        Game.CotabEndGame.Finish(Memory); // tpov_003c:30fe after 111c: DS:8B89, $4CFD, $7EA8, HP to max, status
                     GameEnded = true; // START 0x6700: the program halts
                     return null;
                 }
@@ -1531,6 +1532,13 @@ public sealed partial class EclVm
     /// run by ADDNPC on a loaded record whose 0xF7 is ≥ 0x80. Null: skipped with a diagnostic.
     /// </summary>
     public Action<EclCharacter>? CotabClassRecalc { get; set; }
+
+    /// <summary>
+    /// Curse: <c>tpov_00fe:0aea</c>, the thief-skill recalculation (GoldBox.Characters <c>CotabPorImport.RecalcThiefSkills</c>),
+    /// run by the item handler <c>tpov_00af:1b04</c> kinds 2 and 11 (<see cref="Game.CotabItemHandler"/>). Null: not carried
+    /// (a module, no <c>--cotab DIR</c>): skipped with a diagnostic.
+    /// </summary>
+    public Action<EclCharacter>? CotabThiefSkills { get; set; }
 
     /// <summary>SotSB: <c>tpov_0164:0366</c>, run by ADDNPC on a loaded record whose 0xFF is ≥ 0x80 `[?]` (not read). Null:
     /// skipped with a diagnostic.</summary>

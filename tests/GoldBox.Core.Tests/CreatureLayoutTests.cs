@@ -240,7 +240,7 @@ public class CreatureLayoutTests
             x[F.MageSlots + 1] = 2;   // Curse 0x138, not PoR's cleric-plus-three arithmetic (0x130)
         });
         Assert.Equal(3, GoldBox.Core.Game.CampSpells.SlotsFor(c, 0, 2));
-        Assert.Equal(2, GoldBox.Core.Game.CampSpells.SlotsFor(c, 1, 2));
+        Assert.Equal(2, GoldBox.Core.Game.CampSpells.SlotsFor(c, 2, 2)); // Curse's class 2 = magic-user (tpov_009d:0307)
         var p = new EclCharacter();
         p[F.MageSlots + 1] = 2;
         Assert.Equal(2, p.Record[0xB6]);

@@ -56,6 +56,22 @@ public sealed partial class PartyMenuFlow
 
     private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
 
+    /// <summary>
+    /// PROGRAM 8's question after the end game and the hall (<c>tpov_003c:31dd</c>): <c>tpov_0104:11e4(0xF, 10, 0xD,
+    /// <paramref name="question"/>)</c> (prompt colour 13); on Y the save writer <c>tpov_00a1:3f5e</c> with its slot menu
+    /// (<see cref="SaveMenu"/>). Returns whether a save was written.
+    /// </summary>
+    public bool CotabEndSaveQuestion(string question)
+    {
+        if (Cotab?.Hall is { } hall)
+        {
+            _cotabGame = hall;
+            Party = hall.Memory.Party ??= new EclParty();
+            GameMemory = hall.Memory;
+        }
+        return YesNo(question, 13) && SaveMenu();
+    }
+
     /// <summary>The game the menu's entries work on, made when first needed (<see cref="CotabMenuHooks.NewGame"/>): its VM
     /// runs LoadChar's recalculations for Add, its memory is what Save writes before Begin.</summary>
     private PorGame CotabGame()
@@ -407,7 +423,8 @@ public sealed partial class PartyMenuFlow
         }
         string HT(string key) => hooks.Texts.TryGetValue(key, out var s) ? s : h.Text[key];
         int hallByte = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) & 0xFF;
-        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte);
+        bool free = _cotabGame?.Memory.EndGameTrainFree ?? false; // DS:8B89, set after the end game
+        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte, free);
         if (refusal != GoldBox.Characters.CotabTraining.Refusal.None)
         {
             string key = refusal switch
@@ -445,8 +462,26 @@ public sealed partial class PartyMenuFlow
         {
             h.State.Page = null;
         }
+        // the learn list (tpov_00a7:4d07 -> tpov_00af:347c kind 4 -> tpov_00c2:0a74 mode 4): CotabSpellLists' order and
+        // headings over the program's spell table, on the record after the level-up; titled "Spells to Choose"
         GoldBox.Characters.CotabTraining.Train(c.Record, ds, Random.Next, mask, hooks.Fixes,
-            list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1)));
+            list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1),
+                CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free);
+    }
+
+    /// <summary>
+    /// <c>tpov_00c2:0a74</c> mode 4 for training (<see cref="CotabSpellLists.Build"/>) over the program's spell table
+    /// (DS:37DC, id x 16) with the castable test <c>tpov_00c2:001e</c> outside a fight. Null (the plain list) when its
+    /// spells are not those of <paramref name="list"/> (<c>CotabTraining.Learnable</c>, the same rule) `[?]`.
+    /// </summary>
+    internal static IReadOnlyList<CampSpellRow>? CotabLearnRows(EclCharacter c, GoldBox.Characters.CotabProgram ds, IReadOnlyList<int> list)
+    {
+        var bytes = new byte[100 * 16];
+        for (int i = 0; i < bytes.Length; i++)
+            bytes[i] = ds.At(GoldBox.Characters.CotabProgram.Spells + 16 + i);
+        var table = SpellTable.FromBytes(bytes, 100);
+        var rows = CotabSpellLists.Build(4, c, table, id => FightSpells.CotabCanCast(table[id].CastClass, c, false));
+        return rows.Select(r => r.Spell).Order().SequenceEqual(list.Order()) ? rows : null;
     }
 
     /// <summary>

@@ -236,6 +236,9 @@ public sealed class EclMemory
     public event Action<EclMemoryWrite>? Written;
     /// <summary>Raised for undefined or unconfirmed accesses (never thrown).</summary>
     public event Action<string>? Diagnostic;
+    /// <summary>The sky cell of the dialect: PoR $49FD, SotSB and Curse $4BFD (the alternate sky is the next cell).</summary>
+    public ushort SkyCell => (ushort)(_globals.Start + 0xFD);
+
     /// <summary>Raised on writes to $49FD/$49FE (sky/ceiling colour: "extra handling in the writer" `[?]`).</summary>
     public event Action<ushort, ushort>? SkyCeilingWritten;
     /// <summary>A write of v &gt; 0x80 to $6E22/$6E24/$6E26 loads wall set (v AND 0x7F) into slot 1/2/3 (0x2F6FF).</summary>
@@ -288,6 +291,14 @@ public sealed class EclMemory
     /// start-up and the new-game init, after a free (<c>tpov_0110:0556</c>, also inside the big-picture load). Not saved.
     /// </summary>
     public byte LoadedPicture { get; set; } = 0xFF;
+
+    /// <summary>
+    /// Curse DS:8B89, set to 1 by PROGRAM 8 after the end game (<c>tpov_003c:3169</c>, <see cref="Game.CotabEndGame.Finish"/>):
+    /// the hall's training (<c>tpov_00a7:4d07</c>, read at <c>:4d65</c> and <c>:5486</c>) then skips the gold check and the
+    /// 1,000-gold fee, as DS:75A1 (debug) does. Cleared by the new-game and load inits (<c>tpov_0060:0566</c>, <c>:08e5</c>).
+    /// Not saved.
+    /// </summary>
+    public bool EndGameTrainFree { get; set; }
 
     /// <summary>
     /// Curse DS:7292, the file name of the loaded PIC set (<c>PIC</c>, <c>SPRIT</c>, …; the disk digit is added at the

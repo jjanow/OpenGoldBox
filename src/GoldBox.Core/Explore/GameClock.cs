@@ -138,7 +138,8 @@ public static class BackdropRule
     /// <summary>The backdrop for the VM state: sky list, cells $49FD/$49FE, the event byte of the party's square, $C059/$C05F.</summary>
     public static Backdrop For(EclMemory memory, IReadOnlyList<byte> skyColours, int eventByte)
     {
-        int index = eventByte >= 0x80 ? memory.Read(0x49FE) : memory.Read(0x49FD);
+        // PoR $49FD / $49FE; Curse's redraw tpov_010d:00ba reads $4BFD / $4BFE (area words 0x1FA / 0x1FC).
+        int index = memory.Read((ushort)(memory.SkyCell + (eventByte >= 0x80 ? 1 : 0)));
         byte c059 = (byte)(memory.SpecialWriteValues.TryGetValue(0xC059, out var a) ? a : InitC059);
         byte c05F = (byte)(memory.SpecialWriteValues.TryGetValue(0xC05F, out var b) ? b : InitC05F);
         return new Backdrop(skyColours[index & 15], Horizon1(c05F), Horizon2(c05F), Ground(c059));

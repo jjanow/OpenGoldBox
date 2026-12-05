@@ -80,7 +80,15 @@ public sealed partial class PorGame
             CotabClassLevels = kit?.CotabClassLevels,
         };
         // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
-        Action<EclCharacter>? cotabClassRecalc = null;
+        Action<EclCharacter>? cotabClassRecalc = null, cotabThiefSkills = null;
+        if (kit is { Program: FightProgram.Cotab })
+            kit.CotabThiefSkills = cotabThiefSkills = c =>
+            {
+                if (Vm.CotabThiefSkills is { } t)
+                    t(c);
+                else
+                    Vm.Diagnostics.Add("[?] Curse's thief skills tpov_00fe:0aea need its program (--cotab DIR)");
+            };
         if (kit is { Program: FightProgram.Cotab })
             kit.CotabClassRecalc = cotabClassRecalc = c =>
             {
@@ -89,12 +97,12 @@ public sealed partial class PorGame
                 else
                     Vm.Diagnostics.Add("[?] Curse's class recalculation tpov_00fe:03c6 needs its program (--cotab DIR)");
             };
-        FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc);
+        FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.
         var front = new ForwardingHost();
         Vm = new EclVm(memory, front) { Scripts = content };
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
-        FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc);
+        FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
         // Curse's program PoR's START 0x1758 stands in [?].
         if (kit is { Program: FightProgram.Cotab })
@@ -604,8 +612,47 @@ public sealed partial class PorGame
         var p = Memory.Position;
         if (areaMap)
             ViewRaster.DrawAreaMap(f, x, y, View3D.ComposeAreaMap(map, p.X, p.Y, p.Facing, Art.Symbols.Bases[4]), Art.Symbols);
+        else if (GoldBox.Core.Explore.CotabPictures.Applies(Memory) && Art.BackdropBase is null && Content.Picture("SKY", 252) is not null)
+        {
+            DrawCotabBackdrop(f, x, y, p.Facing);
+            ViewRaster.DrawSymbols(f, x, y, View3D.Compose(map, p.X, p.Y, p.Facing, Art.Layout, Art.Walls), Art.Symbols, masked: true);
+        }
         else
             ViewRaster.Draw3D(f, x, y, Backdrop(), View3D.Compose(map, p.X, p.Y, p.Facing, Art.Layout, Art.Walls), Art.Symbols);
+    }
+
+    /// <summary>
+    /// Curse's EGA backdrop (<c>tpov_0116:0184</c>, DS:5000 ≠ 0; cotab-program-tables.md §4b): the sky over 44 rows,
+    /// horizon 2 over rows 44–45 (its colour then `[?]`: PoR's rule kept), the ground 8, then the SKY pictures at text
+    /// cells (the view box starts at (2, 2)), drawn unmasked `[?]`. The SKY block of each pointer is by size `[?]`.
+    /// </summary>
+    private void DrawCotabBackdrop(IndexedFrame f, int x, int y, int facing)
+    {
+        var d = Backdrop();
+        int ev = Loop.EventHere();
+        int hour = GameClock.First(Memory) is { } c ? Memory.Read((ushort)(c + GameClock.Hours)) : 0;
+        var b = CotabBackdrop.Bands(d.Sky, d.Horizon2);
+        f.FillRect(x, y, ViewRaster.ViewPixels, 44, b.Sky);
+        f.FillRect(x, y + 44, ViewRaster.ViewPixels, 2, b.Horizon2);
+        f.FillRect(x, y + 46, ViewRaster.ViewPixels, 42, b.Ground);
+        foreach (var pl in CotabBackdrop.Pictures(d.Sky, ev, facing, hour))
+        {
+            int id = pl.Picture switch
+            {
+                CotabBackdrop.SkyPicture.North => 250,
+                CotabBackdrop.SkyPicture.Sun => 251,
+                _ => 252,
+            };
+            if (Content.Picture("SKY", id) is not [var pic, ..] || pic.Items.Count == 0)
+                continue;
+            int ox = x + (pl.Column - 2) * 8, oy = y + (pl.Row - 2) * 8;
+            var px = pic.Items[0];
+            for (int r = 0; r < pic.Height; r++)
+                for (int col = 0; col < pic.Width; col++)
+                    if (ox + col >= x && ox + col < x + ViewRaster.ViewPixels && oy + r >= y && oy + r < y + ViewRaster.ViewPixels
+                        && ox + col < f.Width && oy + r < f.Height)
+                        f[ox + col, oy + r] = px[r * pic.Width + col];
+        }
     }
 
     public IndexedFrame RenderView(bool areaMap)

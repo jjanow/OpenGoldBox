@@ -153,7 +153,7 @@ public sealed class ClientResources
             Alignment = Named(AlignmentDs, 17, CotabTextCatalog.AlignmentKey),
             ClassName = Named(ClassDs, 27, CotabTextCatalog.ClassKey),
             StatusName = Named(StatusDs, 13, CotabTextCatalog.StatusKey),
-            SheetCoin = Table(SheetCoinDs, 11),
+            SheetCoin = Named(SheetCoinDs, 11, CotabTextCatalog.CoinKey), // Curse: DS:0F95 ("Platinum"; PoR "PP")
             Spells = program?.Spells(),
             HallTexts = new HallText(program),
             Training = PorTrainingTables.From(program),

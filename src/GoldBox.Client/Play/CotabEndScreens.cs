@@ -8,8 +8,9 @@ namespace GoldBox.Client.Play;
 /// Curse's end game on the screen (<c>tpov_00ac:111c</c>, <see cref="CotabEndGame.Steps"/>): the pages flowed into the
 /// text box in colour 10, the row-24 key lines, the PICs and the close-up at (3, 3), BIGPIC 122 in the big-picture
 /// layout, then a key. The texts are the program's (<c>tpov_00ac</c> constants read from the <c>--cotab</c> GAME.OVR).
-/// [?] The PIC animations' clocked loops (<c>tpov_00ac:0b79</c>) are not timed: the PIC goes up and the next step
-/// follows at once (it animates while the next key is waited for); the closing bursts <c>:09f4</c> are a plain key wait.
+/// The PIC animations hold the sequence for their passes (<c>tpov_00ac:0b79</c>, <see cref="CotabEndGame.AnimationTime"/>);
+/// [?] after them the view keeps animating where the program leaves the last frame up, and the closing bursts
+/// <c>:09f4</c> are a plain key wait (<see cref="CotabEndBursts"/>).
 /// </summary>
 public static class CotabEndScreens
 {
@@ -35,6 +36,9 @@ public static class CotabEndScreens
                         break;
                     case CotabEndAnimation a:
                         player.ShowPicture(a.Pic, null);
+                        // tpov_00ac:0b79 holds the program for its passes (no key read); the view animates meanwhile
+                        if (CotabEndGame.AnimationTime(memory.GameSpeed, player.PictureDelays(a.Pic), a.Loops) is { Ticks: > 0 } hold)
+                            ask(new DelayRequest(hold) { Animation = true });
                         break;
                     case CotabEndHeadBody hb:
                         player.ShowPicture(hb.Block, hb.Block); // HEAD and BODY block 0x41 (tpov_0110:05d8 / :06dc)

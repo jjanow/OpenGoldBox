@@ -190,22 +190,29 @@ public static class SpellLists
             new(1, 19, AmigaView.Case(text[Msg.CanMemorise].Trim())) { Glyphs = true }, // printed (Amiga hunk 13 +0x4A70 → the text routine)
         };
         int row = 20;
-        for (int cls = 0; cls <= 1; cls++)
+        bool cotab = CampSpells.CotabSlots(who); // Curse tpov_009d:05d4: cleric, druid, magic-user rows, levels 1–5
+        int levels = cotab ? 5 : 3;
+        for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
         {
-            if (!Enumerable.Range(1, 3).Any(l => CampSpells.SlotsFor(who, cls, l) != 0))
+            if (!Enumerable.Range(1, levels).Any(l => CampSpells.SlotsFor(who, cls, l) != 0))
                 continue;
-            lines.Add(new(1, row, AmigaView.Case(text[cls == 0 ? Msg.ClericSpells : Msg.MageSpells].TrimEnd()).PadLeft(18)));
-            for (int l = 1; l <= 3; l++)
+            lines.Add(new(1, row, AmigaView.Case(text[ClassHeading(cotab, cls)].TrimEnd()).PadLeft(18)));
+            for (int l = 1; l <= levels; l++)
             {
                 if (CampSpells.SlotsFor(who, cls, l) == 0)
                     continue;
-                string n = ((byte)slotsLeft(l, cls)).ToString(CultureInfo.InvariantCulture);
+                // PoR prints 0x17A8D's byte; Curse prints :028e's word (Str, cut to two characters)
+                string n = (cotab ? slotsLeft(l, cls) : (byte)slotsLeft(l, cls)).ToString(CultureInfo.InvariantCulture);
                 lines.Add(new(20 + 3 * (l - 1), row, n.Length > 2 ? n[..2] : n));
             }
             row++;
         }
         return lines;
     }
+
+    /// <summary>The slot row's heading: PoR cleric / magic-user; Curse cleric / druid / magic-user (CS:059B, :05AE, :05C1).</summary>
+    public static Msg ClassHeading(bool cotab, int cls) =>
+        cls == 0 ? Msg.ClericSpells : cotab && cls == 1 ? Msg.DruidSpells : Msg.MageSpells;
 }
 
 /// <summary>
@@ -1095,7 +1102,7 @@ public static class CampScreens
                 Say(c, who, c.Text[Msg.CannotMemorise]);
                 break;
             }
-            var box = SpellLists.SlotBox(who, c.Text, (l, cls) => c.Spells.SlotsLeft(who, l, cls));
+            var box = SpellLists.SlotBox(who, c.Text, (l, cls) => CampSpells.CotabSlots(who) ? c.Spells.SlotsLeftWord(who, l, cls) : c.Spells.SlotsLeft(who, l, cls));
             SlotMessage(c, box, shown ? c.LastPage : null);
             shown = drawn = true;
             var (spell, _) = SpellPage(c, CampSpells.ListKind.SpellBook, Msg.MemoriseAction, SlotLines(c, who), place, box);
@@ -1178,15 +1185,18 @@ public static class CampScreens
     private static List<ListLine> SlotLines(CampContext c, EclCharacter who)
     {
         var lines = new List<ListLine> { new(AmigaView.Case(who.Name) + " " + c.Text[Msg.CanMemorise], 10, 1) };
-        for (int cls = 0; cls <= 1; cls++)
+        bool cotab = CampSpells.CotabSlots(who);
+        for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
         {
-            var s = new System.Text.StringBuilder(c.Text[cls == 0 ? Msg.ClericSpells : Msg.MageSpells].PadLeft(18));
+            var s = new System.Text.StringBuilder(c.Text[SpellLists.ClassHeading(cotab, cls)].PadLeft(18));
             bool any = false;
-            for (int l = 1; l <= 3; l++)
+            for (int l = 1; l <= (cotab ? 5 : 3); l++)
             {
                 bool has = CampSpells.SlotsFor(who, cls, l) != 0;
                 any |= has;
-                s.Append(' ').Append(has ? c.Spells.SlotsLeft(who, l, cls).ToString(CultureInfo.InvariantCulture).PadLeft(2) : "  ");
+                string left = cotab ? c.Spells.SlotsLeftWord(who, l, cls).ToString(CultureInfo.InvariantCulture)
+                    : c.Spells.SlotsLeft(who, l, cls).ToString(CultureInfo.InvariantCulture);
+                s.Append(' ').Append(has ? (left.Length > 2 ? left[..2] : left).PadLeft(2) : "  ");
             }
             if (any)
                 lines.Add(new(s.ToString(), 10, 1));

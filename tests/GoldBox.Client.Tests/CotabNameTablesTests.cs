@@ -49,6 +49,16 @@ public class CotabNameTablesTests
         Assert.Null(r.Race(8)); // past the table: our words
     }
 
+    [Fact]
+    public void Coin_names_come_from_the_module_keys_and_the_sheet_upper_cases_them()
+    {
+        // tpov_00af:0596's money lines read DS:0F95 + 11·kind ("Platinum"); PoR's DS:0FFA has "PP".
+        var r = ClientResources.Load(new TextsOnly(new Dictionary<string, string> { [CotabTextCatalog.CoinKey + 4] = "Platinum" }));
+        Assert.Equal("Platinum", r.SheetCoin(4));
+        Assert.Equal("PLATINUM", CombatSheet.CoinName(r, 4));
+        Assert.Equal("GP", CombatSheet.CoinName(r, 3)); // a key the module lacks: our word
+    }
+
     private static string? Dir()
     {
         var d = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR");
@@ -75,5 +85,9 @@ public class CotabNameTablesTests
         Assert.All(Enumerable.Range(0, 9), k => Assert.False(string.IsNullOrEmpty(r.Alignment(k))));
         Assert.All(Enumerable.Range(0, 10), k => Assert.False(string.IsNullOrEmpty(r.StatusName(k))));
         Assert.Equal(texts[CotabTextCatalog.RaceKey + 7], r.Race(7));
+        string[] coins = ["Copper", "Silver", "Electrum", "Gold", "Platinum", "Gems", "Jewelry"];
+        Assert.Equal(coins, Enumerable.Range(0, 7).Select(k => r.SheetCoin(k)));
+        Assert.Equal("Heal", texts["CombatMsg.ViewHeal"].Trim());
+        Assert.Equal("Cure", texts["CombatMsg.ViewCure"].Trim());
     }
 }

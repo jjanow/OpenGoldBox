@@ -35,6 +35,17 @@ drawn again after the keys of the set at CS:0B50. Escape or Exit leaves. At the 
 screen of the game mode (display). The Trade / Drop / Spells branches are PoR's ports on the Curse record `[?]` (not
 run under emulation).
 
+The menu line (s115): the words come from the unit's pool `tpov_00af:0b23`..`:0b4b` ("Items ", "Spells ", "Trade ",
+"Drop ", "Heal ", "Cure ", "Exit"; GAME.OVR 0x27B80..0x27BA8, keys `CombatMsg.ViewHeal` 0x27B9C / `ViewCure` 0x27BA2)
+and the menu `tpov_0104:03d8` gets the empty string at `tpov_00af:0b04` as its prompt: Curse shows no "VIEW:" (a
+paladin with no items or spells: "TRADE DROP HEAL CURE EXIT", Trade lit first). The loop's leave set is CS:0B03
+{#0, 'E'}. The money lines (`:0596`, the immediate 0x0F95 at `:05dc`) name the coins from DS:0F95 + 11·kind
+("Copper" .. "Platinum", "Gems", "Jewelry"; module keys `PartyMsg.Coin0..6`), where PoR's page has "PP". Whether the
+menu's highlight (`[bp-0x2E]`, never set in `:0b70`) starts on the first word each time is `[?]` (the Client opens on
+it). Heal's and Cure's own lines (pool `:36ae` "Heal whom? ", " feels better", " is unaffected"; `:37c8` "Cure whom? ",
+"is not diseased", "cure anyway: ", " is cured"): their placement, colour and pauses are not traced (`:36d7` / `:37ec`
+are undefined code in the Ghidra project) `[?]`; the Client prints them in the text window.
+
 ## The Items screen (`:1583`, PoR 0x21F32)
 
 While the item count +0x14C stays as it was and not done: with a count of 0 it returns at once; with a count above 0
@@ -88,8 +99,12 @@ the same in the camp, the shop and the other venues as in a fight (decompiled s1
 through `CotabItemHandler.Ready` from the fight (`FightKit`) and outside one (the Client's `TradeContext.ItemHandler`
 with `CotabItemRules`, s114: before, the camp's Ready ran PoR's 0x2AEEA on Curse). Tried on Xvfb (s114, save A with
 a test ring of kind 0x84, +0x3D 0x5F on the paladin: camp → View → Items → R left the ring unreadied and took 5 HP,
-49 → 44; MOGION's item, kind byte 0x80: readied, a camp save carries effect 0x59, unreadied it is gone). Curse's start
-menu View (`PartyMenuFlow`) still runs PoR's 0x2AEEA `[?]`. The kind's low 7 bits:
+49 → 44; MOGION's item, kind byte 0x80: readied, a camp save carries effect 0x59, unreadied it is gone). The start
+menu / training hall `tpov_00a7:01cc` calls the same View (`:04ca` → `tpov_00af:0b70`, whose Items `:1583` reaches
+Ready at `:191d`), so its Ready runs `:1b04` too (s115: `PartyMenuFlow.ViewTrade` carries `CotabItemRules` from the
+menu's game kit, the hall's or the one the menu makes; before, it ran PoR's 0x2AEEA; tests
+`CotabStartMenuFlowTests.The_halls_ready_runs_curses_item_handler`, `The_start_menus_ready_…`). Not tried on Xvfb or
+against DOSBox-X `[?]`. The kind's low 7 bits:
 
 | Kind | What |
 |---|---|
@@ -117,7 +132,18 @@ read the bytes after the rows: the kit carries DS:44AB for every row a signed le
 are not counted (`original-bugs.md`).
 
 `tpov_00e3:18d9`, the ability recalculation, is `CotabAbilities` (`cotab-spells.md` §12; `CotabItemCalls.Recalc18d9`).
-Not ported here `[?]`: the thief skills `tpov_00fe:0aea` (`ThiefSkills`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
+The thief skills `tpov_00fe:0aea` (`ThiefSkills`, kinds 2 and 11) run GoldBox.Characters'
+`CotabPorImport.RecalcThiefSkills` (the routine as the import and load use it, `cotab-por-import.md`) through
+`EclVm.CotabThiefSkills` (set by `CotabVmHooks` with `--cotab DIR`) → `FightKit.CotabThiefSkills` →
+`EffectHandlers.CotabThiefSkills`; without Curse's program (a module alone) the call is reported in the diagnostics and
+skipped `[?]`. Read again s114 (decompiled and disassembled): the scan of the item list stops at the first readied item
+(+0x34 ≠ 0) with 0x3E above 0x80 whose low 7 bits are 0xB or 2; level = +0x10F + +0x117 × `tpov_00fe:13d1` (a byte);
+2 with level < 4: level 4 and no +10; per skill i = 1..8 the level is restored after 0xB's raise; the bonus local
+[bp-2] is written only by 0xB's skills 1 and 2. **At this call site the bonus local holds what the item handler's
+caller left in that stack slot `[?]`** (not traced: the 7 of the class recalculation is that caller's frame, not
+this one's); the default (fixed) run uses 0 as everywhere else (`original-bugs.md` "Thief skills +7"), the faithful
+hooks keep 7. Tests: `CotabThiefSkillsTests` (seam, plain sums, specials 0xB and 2, the first readied item; no
+oracle cases yet `[?]`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
 1 is then reported and not run, readied or unreadied (doubling with no rebuild would grow the slots) `[?]`.
 
 ## Heal and Cure (`:36d7` / `:37ec`, new in Curse)

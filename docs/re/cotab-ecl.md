@@ -401,16 +401,35 @@ into (1, 17)–(38, 22) colour 10, the first of each page clearing the window:
 1. page `:0c87`, `:0cb6`, `:0ceb`, `:0d21`; the key line `root:561a` (`:0d5b`, colour 13, one key; row 24 not cleared);
 2. page `:0d76`…`:0e15`; `tpov_00ac:0b79(1, 0x4A, 3, 3)`; key line, `tpov_0104:07ee` (row 24 cleared);
 3. page `:0e4f`…`:0ef2`; `0b79(1, 0x4B, 3, 3)`; key line, clear;
-4. page `:0eff`…`:0f95`; $4CFF (area 0x3FE) := 1, `0b79(byte((10 − DS:4FC2) × 2), 0x4D, 3, 3)`, $4CFF := 0 `[?]` (its
-   reader not found); HEAD / BODY 0x41 loaded (`tpov_0110:05d8(0x41, 0x41)`) and drawn at (3, 3) (`:06dc(1, 3, 3)`);
+4. page `:0eff`…`:0f95`; $4CFF (area 0x3FE) := 1, `0b79(byte((10 − DS:4FC2) × 2), 0x4D, 3, 3)`, $4CFF := 0 (its
+   readers below); HEAD / BODY 0x41 loaded (`tpov_0110:05d8(0x41, 0x41)`) and drawn at (3, 3) (`:06dc(1, 3, 3)`);
 5. page `:0f9b`…`:102a`; key line, clear; **BIGPIC 0x7A** loaded and drawn (`tpov_0110:080c` / `:087a`);
-6. page `:104e`…`:10f4`; `tpov_00ac:09f4` until a key (DS:4AFA): bursts of 1–3 groups of 2–6 from (0x41, 0x41)
-   with random speeds (35–54, −(50–54)), drawn and erased over the picture `[?]` (not ported: the Client waits for a key);
+6. page `:104e`…`:10f4`; `tpov_00ac:09f4` until a key (DS:4AFA), read s115 (`CotabEndBursts.Launch`): each pass
+   draws Random(10000) and only a 0 fires a burst: DS:4AFB..4AFD := 1 (`root:aa42`), DS:4B0B := Random(2) + 1 groups
+   (1–2), each Random(5) + 2 (2–6) into DS:4AFB + i, speeds DS:4B03 := Random(20) + 35 and DS:4B05 := −(Random(5) + 50);
+   the rocket's path `:085e(0, 60, …)` from (0x41, 0x41) worked out without drawing (positions × 32, 60 steps, each
+   `root:868c(15)`) to its top, the burst set-up `:00b8` there (40 sparks × 3 groups; Turbo Pascal Real trigonometry,
+   colours by DS:5000), the path again drawn `:085e(1, 60, …)` (the rocket in colour Random(7) + 8 while DS:4B01 is
+   9–64) and `:079b` (the picture put
+   back under every spark). **The key is polled only after a burst** (`root:86eb` at `:0b45`), so a key waits for the
+   end of the next burst; how often one fires follows the CPU speed (one draw per pass). `[?]` The drawing (`:0000`,
+   `:0030`, `:04f7`, `:00b8`'s Real maths) is not ported: the Client waits for a key over the picture;
 then DS:4FD3 := DS:4FD4 and the redraw `tpov_00ed:2a29`. `0b79(loops, pic, x, y)` loads `PIC` block pic into a set
 on its own stack (`:0103`, so DS:72A4 := pic and DS:7292 := `PIC`), draws its frames in turn at (x, y), each until
-its delay × `root:9982` hundredths have passed (`root:5668`), counts a pass each time it wraps past the last frame and
+the clock has moved **more than** (DS:4FC2 + 3) × its delay hundredths (`:0c11`–`:0c4c`, the longint multiply
+`root:9982`, jg / ja; PoR's end-game rule, `CotabEndGame.AnimationTime`; the loop is a do-while, so 0 loops (speed 10's
+spirit) stops after one draw) (`root:5668`), counts a pass each time it wraps past the last frame and
 stops after `loops` passes (the last frame stays); then frees that set (`:0556`: DS:72A4 := 0xFF, DS:7292 := ""; the
 frames of DS:7246 stay allocated). `[?]` Not run under emulation or seen in DOSBox-X.
+
+**$4CFF** (area word 0x3FE, set only around the spirit's `0b79`; read s115 by a byte search of GAME.OVR for
+`ES:[DI + 0x3FE]`): the PIC frame draw `tpov_0110:000a` with $4CFF ≠ 0 recolours the frame first,
+`root:3853(frame, 1, 0, DS:0AAA, DS:0A9A)`: colour i (DS:0A9A = 0..15) becomes DS:0AAA[i] = 0C 0C 0C 0C 04 05 06 07 0C
+0C 0A 0C 0C 0C 0E 0C (`CotabEndGame.SpiritRecolour`: all but 4–7, 10 and 14 to light red), each pixel only when
+Random(4) = 0 (the argument 1; so the generator moves per matching pixel), then draws through the buffer
+(`root:2c23`, `:3548`) instead of `root:3347`. The menu wait `tpov_0104:03d8` animates the loaded PIC while $4CFF ≠ 0
+(`:0511`), steps its frame on every pass instead of by the delay (`:058a`) and clears $4CFF when a key is taken
+(`:07b7`). `[?]` The recolour is not drawn by the Client; DOSBox-X not compared.
 
 **The overland marker** (`tpov_0109`): in the horizontal menu routine `tpov_0104:03d8`, while DS:4FD3 = 3, DS:72AA =
 0x79 and DS:72A4 ≠ 0x50, an 8 × 8 cell of colour 15 (DS:8C90, filled 0xFF at the start-up) blinks at column
@@ -446,7 +465,7 @@ The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 |---|---|
 | 0 | `tpov_00a7:0000` and `:01cc` (the training hall, as PoR's 0 `[?]`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
 | 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it; the main program then starts a new game at its start menu (§7 "After the area loop"). VM: `EclVm.LeaveArea` |
-| 8 | end game: the end sequence `tpov_00ac:111c` (§5b "The end game"), DS:8B89 := 1, $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; the start menu's `tpov_00a7:01cc`, a question (`tpov_0104:11e4`) and, on Y, the save (`tpov_00a1:3f5e`) (the host's; `CotabEndGame.Finish` does the writes, DS:8B89 not modelled); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
+| 8 | end game: the end sequence `tpov_00ac:111c` (§5b "The end game"), DS:8B89 := 1 (read only by the hall's training `tpov_00a7:4d07` at `:4d65` / `:5486`: no gold check, no 1,000 fee, as the debug flag DS:75A1; cleared by the inits `tpov_0060:0566` / `:08e5`; `EclMemory.EndGameTrainFree`), $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; the start menu's `tpov_00a7:01cc`, a question (`tpov_0104:11e4`) and, on Y, the save (`tpov_00a1:3f5e`) (the question is the constant `tpov_003c:30db`, GAME.OVR 0x39E4, through `tpov_0104:11e4(0xF, 10, 0xD, …)`; the Client runs `CotabEndGame.Finish`, the hall, the question and the slot menu after the pages, and the VM's own `Finish` is then skipped); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
 | 9 | camp: PC saved, `tpov_003c:3094` (vector 2, the camp menu `tpov_009d:242b`, vector 3 when a rest was interrupted, redraw), PC restored, **then EXIT, always** (no guard cell like SotSB's $4C38) |
 
 Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.

@@ -546,8 +546,29 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// </summary>
     public void View()
     {
+        var t = ViewTrade();
+        try
+        {
+            CharacterView.Run(t, Venue.PartyMenu, ViewPage);
+        }
+        finally
+        {
+            PickScreen = false;
+            TextOverPage = null;
+        }
+    }
+
+    /// <summary>View's trade context on the menu's party (<see cref="View"/>): the camp's screens' rules here.</summary>
+    internal TradeContext ViewTrade()
+    {
         // The camp's screens on the menu's party. The party menu draws no text window: our notices (commands not built
         // yet) go on its bottom line. No pool or treasure list here.
+        // Curse: the menu's game (the hall's, a Load's or the new game made for it) carries the kit: Curse's spell table
+        // DS:37DC and magic-user slot rows DS:44AB. The Items page's Ready tpov_00af:1ed6 is the one routine every venue
+        // reaches (callers tpov_005a:1673, the Items page, and the camp's), so its item handler tpov_00af:1b04
+        // (CotabItemHandler) runs here as in the camp; View's S lists through the kit's table on a module.
+        var cotabKit = Cotab is null ? null : Cotab.Hall?.Kit ?? (Party.Members.Count > 0 ? CotabGame().Kit : null);
+        var spellTable = Resources?.Spells ?? cotabKit?.Spells;
         var memory = GameMemory ?? _loaded?.Memory;
         // The Items page's box (1, 21)–(38, 22) is the program's print (Trade's scribe warning, START 0x77F8 / Amiga
         // hunk 10 +0x5616; Drop's, Sell's and Id's where built): the Amiga's waits speed × 2 ticks after each word (hunk
@@ -579,9 +600,12 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // DS:49F3 = 0: Ready of an item with a handler (0x2250A → 0x2AEEA) runs it here too.
             ItemEffects = () => new EffectHandlers(n => Random.Next(n))
             {
+                Cotab = Cotab is not null,
                 List = () => Party.Members,
                 CurrentCharacter = () => Party.Current,
             },
+            // Curse: its own item handler tpov_00af:1b04 (CotabItemHandler.Ready), not PoR's 0x2AEEA.
+            CotabItemRules = cotabKit is { Program: FightProgram.Cotab } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
@@ -590,7 +614,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Halt = Halt,
             // S (0x21D05: 0x239D6 kind 0, action 0), the call every caller of 0x21AED makes: the memorised list on the
             // list's own screen with Exit; S is in the redraw set, so the page comes back after it.
-            ShowMemorised = Resources is { Spells: { } table } r
+            ShowMemorised = Resources is { } r && spellTable is { } table
                 ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, new CampSpells(table, it => r.ItemSlot(it) is > 10 and < 14)
                 {
                     // Curse: tpov_00c2:0a74 mode 0 outside a fight (CotabSpellLists).
@@ -603,20 +627,13 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Coins = Coins,
             Memory = memory,
             PickMenu = Resources?.TargetMenu,
+            Cotab = Cotab is not null, // Curse's View entries (tpov_00af:0b70: Heal, Cure)
             // Trade's START 0x3379 with DS:49F3 = 0 (case 0: everything inside the outer frame blanked); the member pick
             // then draws the party list in the party menu's layout with its pick lit (DOSBox-X s42, the hall of slot C).
             InterfaceRedraw = () => PickScreen = true,
             RosterDrawnLit = who => PickLit = who,
         };
-        try
-        {
-            CharacterView.Run(t, Venue.PartyMenu, ViewPage);
-        }
-        finally
-        {
-            PickScreen = false;
-            TextOverPage = null;
-        }
+        return t;
     }
 
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
@@ -735,7 +752,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public int ViewPage(EclCharacter c, IReadOnlyList<ViewEntry> entries) =>
         ask(new SheetRequest(c, [.. entries.Select(texts.ViewWord)])
         {
-            Prompt = texts.ViewPrompt,
+            // Curse's View (tpov_00af:0b70) passes the menu an empty prompt (the string at tpov_00af:0b04 has length 0):
+            // its line is the words alone, "TRADE DROP HEAL CURE EXIT".
+            Prompt = Cotab is not null ? "" : texts.ViewPrompt,
             // 0x21AED's loop takes I, S, T, D and Exit only: no member selection (no 0x23819 call) in View.
             PartySelect = false,
             CancelAction = entries.Count - 1,
