@@ -577,7 +577,9 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
 = 0x80, the fire breath, with the item as its record, on Ready (removed 0) and on unready (removed 1; the breath does
 not test it). The shipped data has one such item: MOGION's readied item (MON3ITM block 24, the second item; +0x3D =
 0x59), so whoever readies it runs the fire breath (a party member, if the item reaches the party as loot: not
-checked `[?]`): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). Every other way
+checked `[?]`): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). **Fixed** (decided s113, `original-bugs.md`): the byte is PoR's numbering
+(0x80 = add the item's effect), so the engine's item handler runs 0x93 for kind 0 (effect 0x59 added on ready,
+removed on unready); `CotabItemHandler.Run(asProgram: true)` keeps 0x80 for the oracle. Every other way
 in (a removal with byte 4 set, an item power 0x93's +0x3D) needs data the game does not ship (§10 "Who sets the
 removal flag"). Outside a fight (DS:4FD3 ≠ 5) DS:72BA entry 0 is the camp's pick **`tpov_00c2:114d`**(spell, ai, var
 done), PoR's 0x27AA9 on Curse's cells (the ai argument unused): DS:756F (the remembered target) defaults to DS:6520;

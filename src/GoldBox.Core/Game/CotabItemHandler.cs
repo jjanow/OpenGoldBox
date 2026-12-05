@@ -35,13 +35,21 @@ public static class CotabItemHandler
     /// carries them as they are.</summary>
     public const int MageSlotRowsDs = 0x44AB, MageSlotRowsLength = 128 * 5 + 1;
 
+    /// <summary>Curse's handler 0x93 <c>tpov_0064:26d3</c>, an item's power: the item's effect +0x3D added or removed
+    /// (the fix for kind 0, see <see cref="Run"/>).</summary>
+    public const byte ItemPowerHandler = 0x93;
+
     /// <summary>What the handler did beyond the record: DS:759C (set by kind 0), DS:6FB8 (the page's redraw flag, kind 4).</summary>
     public readonly record struct Flags(bool Ds759C, bool Redraw);
 
     /// <summary>
     /// <c>tpov_00af:1b04</c> on <paramref name="c"/> (the current creature) for <paramref name="item"/>:
     /// <list type="bullet">
-    /// <item>0: DS:759C = 1; the effect handler of the kind byte (<see cref="ICotabItemCalls.CallHandler"/>, removed when unreadied).</item>
+    /// <item>0: DS:759C = 1; the effect handler of the kind byte (<see cref="ICotabItemCalls.CallHandler"/>, removed when unreadied).
+    /// The kind byte is then 0x80, Curse's fire breath; the one shipped item with it (MOGION's, MON3ITM block 24) carries
+    /// PoR's numbering, where 0x80 adds the item's effect +0x3D. <b>Fixed</b> (decided s113, docs/re/original-bugs.md):
+    /// the handler run is Curse's own for that, 0x93 (the item's effect added on ready, removed on unready);
+    /// <paramref name="asProgram"/> keeps the program's 0x80 for the oracle tests.</item>
     /// <item>1 (more first- to third-level magic-user slots): readied, the slots +0x137..+0x139 each doubled; unreadied, the
     /// slots rebuilt from the magic-user level L (+0x10E plus the old +0x116 when <c>tpov_00fe:13d1</c>, a signed byte):
     /// +0x137..+0x13B = 0, +0x137 = 1, then for each level 2..L the row DS:44AB + 5 × level added; then every memorised
@@ -54,8 +62,9 @@ public static class CotabItemHandler
     /// </list>
     /// </summary>
     /// <param name="mageSlotRows">DS:44AB on, at least <see cref="MageSlotRowsLength"/> bytes (kind 1 unreadied).</param>
+    /// <param name="asProgram">Kind 0 runs the program's handler 0x80 (the fire breath), not the fix's 0x93.</param>
     public static Flags Run(EclCharacter c, byte[] item, bool readied, ICotabItemCalls calls, SpellTable spells,
-        ReadOnlySpan<byte> mageSlotRows)
+        ReadOnlySpan<byte> mageSlotRows, bool asProgram = false)
     {
         bool f759C = false, redraw = false;
         byte kind = (byte)(item[0x3E] & 0x7F);
@@ -63,7 +72,7 @@ public static class CotabItemHandler
         {
             case 0:
                 f759C = true;
-                calls.CallHandler(item[0x3E], c, item, !readied);
+                calls.CallHandler(asProgram ? item[0x3E] : ItemPowerHandler, c, item, !readied);
                 break;
             case 1 when readied:
                 for (int a = 0; a < 3; a++)

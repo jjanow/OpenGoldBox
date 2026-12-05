@@ -232,7 +232,8 @@ public partial class CotabSpellProgramTests
     /// (<see cref="EffectHandlers.CampSpells"/>). Readying an item whose kind byte is 0x80 (Curse's item handler
     /// tpov_00af:1b04, kind 0) runs handler 0x80, the fire breath, with the item as its record: in the first round
     /// (DS:75A7 = 0) its byte 3 becomes 3, DS:6FAF the fire element, and the camp pick tpov_00c2:114d of spell 0x3D
-    /// (target mode 0) leaves the list as the current character and picks nothing.</summary>
+    /// (target mode 0) leaves the list as the current character and picks nothing. (The program's way: the engine's fix
+    /// runs 0x93 instead, <see cref="Readying_a_kind_0x80_item_adds_its_effect_with_the_fix"/>.)</summary>
     [HandlerOracleFact]
     public void Fire_breath_runs_outside_a_fight_with_the_camp_pick()
     {
@@ -249,11 +250,38 @@ public partial class CotabSpellProgramTests
         var item = new byte[0x3F];
         item[0x3E] = 0x80;
         item[0x3D] = 0x59;
-        CotabItemHandler.Run(all[0], item, readied: true, new CotabItemCalls(fx), kit.Spells, []);
+        CotabItemHandler.Run(all[0], item, readied: true, new CotabItemCalls(fx), kit.Spells, [], asProgram: true);
         Assert.Equal(3, item[3]);
         Assert.Equal([all[0]], spells.Targets);
         Assert.Same(all[0], spells.Globals.Ds6DB5);
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("needs the spells"));
+    }
+
+    /// <summary>The fix (decided s113): readying MOGION's item (kind byte 0x80, +0x3D = 0x59) adds effect 0x59 through
+    /// handler 0x93, unreadying removes it; no breath.</summary>
+    [HandlerOracleFact]
+    public void Readying_a_kind_0x80_item_adds_its_effect_with_the_fix()
+    {
+        var k = HandlerCases.Value.First(c => c.GetProperty("id").GetInt32() == 0x80);
+        var kit = Kit.Value;
+        var all = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
+        var rng = new TurboPascalRandom(1);
+        var party = new EclParty { CurrentIndex = 0 };
+        party.Members.AddRange(all);
+        var fx = new EffectHandlers(rng.Next, kit.Names) { Cotab = true, CotabClassLevels = kit.CotabClassLevels };
+        var spells = new FightSpells(kit.Spells, fx, rng.Next) { Cotab = true };
+        _ = new CampCast(spells, party);
+        var c = all[0];
+        fx.RemoveEffect(c, 0x59);
+        var item = new byte[0x3F];
+        item[0x3E] = 0x80;
+        item[0x3D] = 0x59;
+        var flags = CotabItemHandler.Run(c, item, readied: true, new CotabItemCalls(fx), kit.Spells, []);
+        Assert.True(flags.Ds759C);
+        Assert.NotNull(EffectHandlers.FindEffect(c, 0x59));
+        Assert.Equal(0, item[3]);
+        CotabItemHandler.Run(c, item, readied: false, new CotabItemCalls(fx), kit.Spells, []);
+        Assert.Null(EffectHandlers.FindEffect(c, 0x59));
     }
 
     [HandlerOracleFact]

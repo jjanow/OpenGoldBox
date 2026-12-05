@@ -5,7 +5,7 @@ namespace GoldBox.Core.Game;
 // Curse's monster specials (docs/re/cotab-spells.md §10 "The specials"): the eight DS:6FC4 entries tpov_00c2:658f sets
 // (0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84; tpov_0064:2ad8 leaves them alone) and the rays 0x57
 // (tpov_008d:42f2). They run in a fight (class 14, the monster's turn; 0x57 class 3 too) and outside one when a handler
-// call reaches them there (readying an item whose kind byte is 0x80 runs the fire breath, tpov_00af:1b04). They pick
+// call reaches them there (in the program, readying an item whose kind byte is 0x80 runs the fire breath, tpov_00af:1b04; the engine fixes that, s113). They pick
 // through DS:72BA entry 0 with ai = 1: in a fight tpov_008d:2231 (FightSpells.PickAuto for the current character),
 // outside the camp's tpov_00c2:114d (CampCast.PickFor); the breaths hit through Curse's bolt (tpov_00c2:3986 / :3a44)
 // and cone (:17cf). Matched under emulation in and outside a fight (cotab_handler_oracle.py, CotabHandlerTableTests).

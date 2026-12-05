@@ -242,7 +242,7 @@ public class CotabItemsProgramTests
             var c = Build(k);
             var log = new List<string>();
             bool readied = k.GetProperty("readied").GetInt32() != 0;
-            var flags = CotabItemHandler.Run(c.All[0], c.Items[0], readied, new Calls(log), kit.Spells, kit.CotabMageSlotRows);
+            var flags = CotabItemHandler.Run(c.All[0], c.Items[0], readied, new Calls(log), kit.Spells, kit.CotabMageSlotRows, asProgram: true);
             string got = Log(log), want = WantLog(k);
             if (got != want)
                 fails.Add($"case {n} log: {got} vs {want}");
