@@ -16,7 +16,8 @@ public sealed partial class Fight
         [0x07, 0x0B, 0x0D, 0x15, 0x17, 0x1E, 0x1F, 0x20, 0x33, 0x34, 0x35, 0x3A, 0x3B, 0x5F, 0x62, 0x88, 0x89, 0x8B, 0x90];
 
     /// <summary><c>tpov_00e3:15ab</c>: a dropped creature with effect 0x4D whose NPC byte (+0xF7) is 0xB3 goes to the
-    /// party side (+0x197 = 0) `[?]` which spell or monster that is.</summary>
+    /// party side (+0x197 = 0): a party member turned by 0x4D (its handler <c>tpov_0064:17b3</c> gives an NPC byte below
+    /// 0x80 the value 0xB3) who dropped while turned.</summary>
     public const byte CotabDropSideEffect = 0x4D, CotabDropSideNpc = 0xB3;
 
     /// <summary><c>tpov_00e3:15ab</c>: the first record of each of <see cref="CotabDroppedEffects"/> leaves the creature
@@ -129,8 +130,8 @@ public sealed partial class Fight
     /// map itself.</item>
     /// </list>
     /// The helpless defender (<c>tpov_00ed:0bdb</c>: effects 0x33, 0x34, 0x35, 0x1F at DS:27CC): the phase steps down
-    /// while that phase has no attacks left (at phase 0 the program reads the rear AC byte, +0x19B; below 0 it reads
-    /// past the record: stopped at 0 here `[?]`), DS:75F0 + phase + 1, the hit with HP + 5, invisibility goes, both
+    /// while that phase has no attacks left (at phase 0 the program reads the attacker's rear AC byte, +0x19B, never 0
+    /// for a real creature, so it stops there too; a 0 would send it past the record), DS:75F0 + phase + 1, the hit with HP + 5, invisibility goes, both
     /// phases 0, done.
     /// </summary>
     private FightRules.AttackOutcome RollAttacksCotab(EclCharacter att, EclCharacter def, bool fromBehind, byte[]? ammo)

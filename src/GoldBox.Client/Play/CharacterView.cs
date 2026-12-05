@@ -512,18 +512,25 @@ public static class CharacterView
 
     /// <summary>START 0x2233 (0x1693): the text on row 24 in green, the game-speed pause (PauseOnly), row 24 cleared. The
     /// Amiga's copy (hunk 13 +0x4928) draws the whole string (no per-word wait) and waits speed · 100 ms
-    /// (<see cref="AmigaView.MessagePause"/>).</summary>
+    /// (<see cref="AmigaView.MessagePause"/>). Curse's <c>tpov_00ed:172c</c>: row 24 cleared, the text (string[40]) at
+    /// column 0 in colour 10, <c>root:57f9</c> = Delay(DS:4FC2 × 100 ms), row 24 cleared (DOSBox-X s117: the camp
+    /// View's "MATHEW FEELS BETTER" 0.40 s at speed 4; the Client held PoR's 0.9 s).</summary>
     internal static void RowMessage(TradeContext t, string text)
     {
-        if (AmigaView.MessagePause(t.GameSpeed) is { Ticks: > 0 } pause)
+        if (Hold(t) is { Ticks: > 0 } pause)
             t.Dialog.Ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
+
+    /// <summary>The game-speed pause of the venue's game: PoR's PauseOnly (× 225 ms; the Amiga's × 100), Curse's only
+    /// one <c>root:57f9</c> (× 100 ms, <see cref="CampContext.CotabHold"/>).</summary>
+    private static TimeSpan Hold(TradeContext t) =>
+        t.Cotab ? CampContext.CotabHold(t.GameSpeed) : AmigaView.MessagePause(t.GameSpeed);
 
     /// <summary>PauseOnly (START 0x7E4E): DS:49E2 × 225 ms, no key (the Amiga's Sell / Id: hunk 10 +0x6096 / +0x64A0,
     /// speed · 100 ms).</summary>
     private static void PauseOnly(TradeContext t)
     {
-        if (AmigaView.MessagePause(t.GameSpeed) is { Ticks: > 0 } pause)
+        if (Hold(t) is { Ticks: > 0 } pause)
             t.Dialog.Ask(new DelayRequest(pause));
     }
 

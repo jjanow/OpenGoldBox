@@ -107,6 +107,7 @@ but GOSUB, DS:84D2/84D3.
 dotnet run --project src/GoldBox.Tools -- ecl-check GAMEDIR
 dotnet run --project src/GoldBox.Tools -- ecl-run GAMEDIR SCRIPT [--vector N|all|init] [--save SAVGAMA.DAT]
     [--steps N] [--follow] [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out trace.jsonl]
+    [--vm PROFILE] [--cell ADDR=VALUE …]
 dotnet run --project src/GoldBox.Tools -- ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]
 ```
 

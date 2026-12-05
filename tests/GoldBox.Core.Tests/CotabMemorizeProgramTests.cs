@@ -100,6 +100,46 @@ public class CotabMemorizeProgramTests
     /// resets, as <c>CampScreens.Memorise</c> / <c>Scribe</c> run them), and the rest's finishes <c>tpov_00b6:0960</c> /
     /// <c>:0a22</c> (<see cref="CampSpells.FinishMemorise"/> / <see cref="CampSpells.FinishScribe"/>).
     /// </summary>
+    /// <summary>
+    /// The refusal check <c>tpov_009d:03a0</c>(activity) of Cast, Memorize and Scribe (s117) against
+    /// <see cref="CampSpells.Check"/> on Curse's memory: the area word [DS:4FB2]+0x1CA (VM $4BE5) refuses Cast alone,
+    /// status 1 or in play 0 every activity; the refusal is one <c>tpov_00ed:1788</c> line (colour 10, mode 1).
+    /// </summary>
+    [OracleFact]
+    public void Refusal_check_matches_tpov_009d_03a0()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
+        var fails = new List<string>();
+        var seen = new Dictionary<CampRefusal, int>();
+        int n = -1;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            n++;
+            if (k.GetProperty("kind").GetString() != "check")
+                continue;
+            var c = Load(k.GetProperty("creatures")[0]);
+            var memory = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13);
+            memory.Write(CampSpells.CotabAntiMagicCell, (ushort)k.GetProperty("area").GetInt32());
+            int activity = k.GetProperty("activity").GetInt32();
+            var r = CampSpells.Check((CampActivity)activity, c, memory);
+            var res = k.GetProperty("result");
+            var log = res.GetProperty("log").EnumerateArray().ToList();
+            string? text = log.Count > 0 ? log[0][1].GetString() : null;
+            var want = res.GetProperty("al").GetInt32() != 0 ? CampRefusal.None
+                : text!.StartsWith("cannot", StringComparison.Ordinal) ? CampRefusal.NoMagicHere : CampRefusal.NoCondition;
+            if (r != want || log.Count != (want == CampRefusal.None ? 0 : 1))
+                fails.Add($"case {n}: activity {activity} {r} vs {want} ({text})");
+            if (log.Count > 0 && (log[0][2].GetInt32() != 10 || log[0][3].GetInt32() != 1))
+                fails.Add($"case {n}: line arguments {log[0]}");
+            string word = activity switch { 1 => "cast any spells", 2 => "memorize spells", 3 => "scribe any scrolls", _ => "" };
+            if (want == CampRefusal.NoCondition && text != "is in no condition to " + word)
+                fails.Add($"case {n}: text '{text}'");
+            seen[want] = seen.GetValueOrDefault(want) + 1;
+        }
+        Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(20)));
+        Assert.True(seen.Count == 3 && seen.Values.Sum() >= 120, "results seen: " + string.Join(", ", seen));
+    }
+
     [OracleFact]
     public void Memorize_and_scribe_screens_match_tpov_009d()
     {
@@ -113,7 +153,7 @@ public class CotabMemorizeProgramTests
         {
             n++;
             string kind = k.GetProperty("kind").GetString()!;
-            if (kind is "prep" or "reset" or "count" or "sort")
+            if (kind is "prep" or "reset" or "count" or "sort" or "check")
                 continue;
             string at = $"case {n} {kind}";
             var c = Load(k.GetProperty("creatures")[0]);

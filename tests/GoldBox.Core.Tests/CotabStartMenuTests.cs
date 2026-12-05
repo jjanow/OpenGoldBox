@@ -239,6 +239,31 @@ public class CotabStartMenuTests
     }
 
     [CotabFact]
+    public void Save_As_opening_ends_with_the_view_drawn_over_the_arm_picture()
+    {
+        // Save A's script word $4BF2 is 0: the area loop starts script 1 as a new game's (DS:8B88 = 0, DS:47FB = 0).
+        // Vector 4: LOADFILES / LOADPIECES (DS:47FB := 1), CALL $2E10 (the view), the first page, PICTURE 10 (the arm,
+        // DS:8B7C), the second page, CALL $2E10: with DS:47FB and DS:8B7C set the view redraw tpov_010d:00ba and the
+        // position line (tpov_003c:2f3e), so the arm comes down; then the loop's own view redraw under DS:4FDB
+        // (tpov_003c:3852, no tpov_00ed:2a29 with DS:8B88 = 0). DOSBox-X s117: the corridor after the second page.
+        var content = new CotabGameDirectory(CotabData.Dir!);
+        var ui = new ScriptedEncounterUi();
+        var player = new PorPlayer(new ScriptedEclHost(), ui, new RecordingCombatRunner(), new NullAreaUi(),
+            ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(CotabData.Dir!), faithful: true));
+        var g = PorGame.LoadCotabSave(content, PorViewArt.Load(content), Path.Combine(CotabData.Dir!, "SAVGAMA.DAT"), player, 1);
+        var drawn = new List<string>();
+        g.Loop.InterfaceDrawn += state => drawn.Add("interface " + state);
+        g.Loop.Redrawn += () => drawn.Add("view");
+        g.RunCotabBegin(4);
+        Assert.Equal(EclStopReason.Exit, g.EntryRun.Reason);
+        Assert.Equal(["RestoreView", "ViewRedrawn", "ShowPicture 10 -", "RestoreView", "ViewRedrawn"], ui.Calls);
+        Assert.Equal(["view"], drawn); // the loop's tpov_010d:00ba; no layout redraw
+        Assert.False(g.Memory.PictureShown);
+        Assert.False(g.Memory.BigPictureRedraw);
+        Assert.True(g.Memory.FilesLoadedSinceSwitch); // DS:47FB
+    }
+
+    [CotabFact]
     public void A_camp_save_of_the_running_game_writes_mode_2_and_the_wall_sets()
     {
         var content = new CotabGameDirectory(CotabData.Dir!);

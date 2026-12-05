@@ -54,6 +54,7 @@ public static class Program
             usage:
               goldbox-tools ecl-run   GAMEDIR SCRIPT [--vector N|all] [--save SAVGAMx.DAT] [--steps N] [--follow]
                                       [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out FILE.jsonl]
+                                      [--vm PROFILE] [--cell ADDR=VALUE …]
               goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3, ecl-cotab-1.3)
               goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR] [--vm ecl-cotab-1.3]
               goldbox-tools view-compare GAMEDIR SAVGAMx.DAT REF.bin [--map] [--dump] [--keys ULRDSK]
@@ -76,10 +77,25 @@ public static class Program
         int steps = 10_000;
         bool follow = false;
         var host = new ScriptedEclHost();
+        var profile = EclProfiles.Default;
+        var cells = new List<(ushort Address, ushort Value)>();
         for (int i = 2; i < a.Length; i++)
         {
             switch (a[i])
             {
+                case "--vm":
+                    profile = EclProfiles.TryGet(a[++i], out var p)
+                        ? p
+                        : throw new ArgumentException($"unknown VM profile {a[i]} (have: {string.Join(", ", EclProfiles.Names)})");
+                    break;
+                case "--cell":
+                {
+                    // ADDR=VALUE (0x… or decimal), written after the script is loaded and before the vectors run
+                    var kv = a[++i].Split('=');
+                    cells.Add((Convert.ToUInt16(kv[0], kv[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? 16 : 10),
+                        Convert.ToUInt16(kv[1], kv[1].StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? 16 : 10)));
+                    break;
+                }
                 case "--vector": vectorArg = a[++i]; break;
                 case "--save": save = a[++i]; break;
                 case "--steps": steps = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
@@ -102,8 +118,10 @@ public static class Program
         }
 
         int disk = dir.DiskOf(script) ?? throw new ArgumentException($"no ECL block {script} in {dir.Root}");
-        var memory = new EclMemory();
-        var vm = new EclVm(memory, host) { Scripts = dir };
+        var memory = new EclMemory(profile: profile);
+        var vm = new EclVm(memory, host, profile) { Scripts = dir };
+        if (save is not null && profile != EclProfiles.Default)
+            throw new ArgumentException("--save reads a Pool of Radiance save; with --vm set the state with --cell");
         GoldBox.Core.Game.FightKit.WireLevels(vm.Effects, dir.Program()?.LevelTables());  // ADDNPC's level stats, as in PorGame
         using var writer = outPath is null ? Console.Out : new StreamWriter(outPath);
         vm.Trace = new JsonlTraceWriter(writer);
@@ -124,10 +142,12 @@ public static class Program
             vm.LoadScript(script, disk);
         }
 
+        foreach (var (address, value) in cells)
+            memory.Write(address, value);
         int[] vectors = vectorArg switch
         {
             "all" => [4, 0, 1, 2, 3],
-            "init" => [EclLayout.VectorInit],
+            "init" => [profile.InitVector],
             _ => [int.Parse(vectorArg, CultureInfo.InvariantCulture)],
         };
         int rc = 0;

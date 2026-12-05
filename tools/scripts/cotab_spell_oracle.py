@@ -228,6 +228,8 @@ class Oracle:
         if self.in_cone:
             seg, off = em.arg(6), em.arg(4)
             self.log.append(['coneRange', struct.unpack('<H', em.rb(seg * 16 + off, 2))[0]])
+            # the byte after it (the cone's BP - 0x76): the side lines' direction as the cast left it (step 5)
+            self.log.append(['coneDir', em.rb(seg * 16 + off + 2, 1)[0]])
             self.in_cone = False
 
     def _cone(self, em):
@@ -1498,8 +1500,10 @@ def main(argv):
             raise RuntimeError('case %d %s %d: %s' % (i, c['kind'], c['spell'], x)) from x
         out.append(c)
     with open(argv[2], 'w') as f:
-        json.dump({'source': 'GAME.OVR / START.EXE v1.3 run under unicorn (tools/scripts/cotab_spell_oracle.py)',
-                   'cases': out}, f, separators=(',', ':'))
+        head = {'source': 'GAME.OVR / START.EXE v1.3 run under unicorn (tools/scripts/cotab_spell_oracle.py)'}
+        if only == 'playercone':  # DS:0A12.. read past the four 8-byte side tables by an unset direction (0..255)
+            head['sideTables'] = bytes(o.e.dsb(0x0A12 + i) for i in range(0x118)).hex()
+        json.dump({**head, 'cases': out}, f, separators=(',', ':'))
         f.write('\n')
     print('%d cases' % len(out))
     return 0

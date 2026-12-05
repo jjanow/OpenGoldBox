@@ -61,19 +61,30 @@ public class CotabPicturesTests
     }
 
     [Fact]
-    public void Other_modes_and_the_3d_view_put_the_big_picture_away()
+    public void Other_modes_put_the_big_picture_away_and_the_3d_view_is_drawn_over_it()
     {
         var m = Memory();
         m.BigPictureShown = new BigPictureDraw(0x79, 1);
         m.GameMode = 4;
+        m.EntryLayoutDue = true;
         CotabPictures.InterfaceRedraw(m, outdoors: false, leftArea: false);
         Assert.Null(m.BigPictureShown);
-        m.BigPictureShown = new BigPictureDraw(0x79, 1);
+        Assert.False(m.EntryLayoutDue);   // tpov_00ed:2afa, DS:8B88 := 0 in mode 4
+        Assert.False(m.BigPictureRedraw); // its view redraw cleared DS:759A
+        // The 3D view redraw tpov_0116:0820 draws the 88 x 88 view alone: the picture stays around it (DOSBox-X s117,
+        // a test save whose vector 0 is PICTURE 120 in script 1, then a step and a turn).
+        m.BigPictureShown = new BigPictureDraw(0x78, 2);
         m.BigPictureRedraw = true;
         bool drawn = false;
         Assert.True(CotabPictures.ViewRedraw(m, outdoors: false, leftArea: false, () => drawn = true));
         Assert.True(drawn);
+        Assert.Equal(new BigPictureDraw(0x78, 2, ViewOver: true), m.BigPictureShown);
+        Assert.False(m.BigPictureRedraw);
+        // CLEARBOX draws the whole 3D layout: nothing of the picture stays; DS:8B88 := 0.
+        m.EntryLayoutDue = true;
+        CotabPictures.ClearBox(m);
         Assert.Null(m.BigPictureShown);
+        Assert.False(m.EntryLayoutDue);
     }
 
     [Fact]

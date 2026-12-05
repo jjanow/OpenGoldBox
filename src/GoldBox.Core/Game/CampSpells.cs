@@ -51,6 +51,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     /// <summary>VM cell the cast check reads (zone $4900 + 0x1CA bytes = $49E5): non-zero = no spells here.</summary>
     public const ushort AntiMagicCell = 0x49E5;
+    /// <summary>Curse's cell of the same check (<c>tpov_009d:03b1</c>: the word [DS:4FB2]+0x1CA = VM $4BE5).</summary>
+    public const ushort CotabAntiMagicCell = 0x4BE5;
 
     public SpellTable Table { get; } = table;
 
@@ -78,11 +80,15 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     /// <summary>
     /// 0x17B9D: casting is refused when $49E5 is non-zero; any activity when the character is animated (status 1) or
-    /// not in play (0x10D = 0).
+    /// not in play (0x10D = 0). Curse's <c>tpov_009d:03a0</c> is the same routine branch for branch (disassembled
+    /// s117; under unicorn: cotab_memorize_oracle.py "check") on its own cells: the area word [DS:4FB2]+0x1CA
+    /// (<see cref="CotabAntiMagicCell"/>, unsigned above 0) for activity 1 only, then status +0x195 = 1 or in play
+    /// +0x196 = 0 for every activity (the record layout gives the offsets).
     /// </summary>
     public static CampRefusal Check(CampActivity a, EclCharacter c, EclMemory memory)
     {
-        if (a == CampActivity.Cast && memory.Read(AntiMagicCell) > 0)
+        ushort cell = memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab ? CotabAntiMagicCell : AntiMagicCell;
+        if (a == CampActivity.Cast && memory.Read(cell) > 0)
             return CampRefusal.NoMagicHere;
         if (c[Status] == 1 || c[InPlay] == 0)
             return CampRefusal.NoCondition;

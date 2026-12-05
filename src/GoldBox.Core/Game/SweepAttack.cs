@@ -39,8 +39,9 @@ public static class SweepAttack
         notice?.Invoke(FightNotice.Sweeps, attacker);
         if (list.Count > 0 && !ReferenceEquals(list[0], defender))
         {
-            // [?] A defender missing from the list (an ally) makes the program write the old first entry to an index it
-            // never set; here the defender just replaces the first entry.
+            // A defender missing from the list (an ally) makes the program write the old first entry to an index it
+            // never set (PoR and Curse tpov_008d:0f3d, its local BP − 5): an original bug, fixed: the defender just
+            // replaces the first entry (docs/re/original-bugs.md).
             if (pos >= 0)
                 list[pos] = list[0];
             list[0] = defender;

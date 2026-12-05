@@ -1295,7 +1295,7 @@ public sealed class ExploreScreen : IScreen
             return;
         }
         if (CotabBigPicture() is { } big)
-            DrawBigPictureLayout(f, big, pending);
+            DrawBigPictureLayout(f, font, big, pending);
         else
             DrawAreaLayout(f, font, pending, input);
 
@@ -1411,7 +1411,7 @@ public sealed class ExploreScreen : IScreen
     /// drawn since at cell (3, 3) over it (PICTURE below 0x78), and in the overland's horizontal menus the marker
     /// blinking (<see cref="CotabPictures.MarkerBlinks"/>). No party list, view box or position line.
     /// </summary>
-    private void DrawBigPictureLayout(IndexedFrame f, BigPictureDraw big, PlayerRequest? pending)
+    private void DrawBigPictureLayout(IndexedFrame f, TextFont font, BigPictureDraw big, PlayerRequest? pending)
     {
         Chrome.Box(f, 0, 0, 39, 23);
         Chrome.HLine(f, 16, 1, 38);
@@ -1419,6 +1419,13 @@ public sealed class ExploreScreen : IScreen
         Chrome.BraidCell(f, 39, 16, true);
         if (big.Id != 0xFF)
             _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
+        if (big.ViewOver && _game.Loop.InView3D)
+        {
+            // A 3D view redraw since (tpov_0116:0820): the view alone over the picture, no box; then the position line.
+            _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
+            f.FillRect(17 * 8, StatusRow * 8, 22 * 8, 8, 0); // the line's cells 17–38 cleared over the picture (DOSBox-X s117)
+            Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
+        }
         if (ShownPicture is { } picture)
             _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour);
         if (pending is ChoiceRequest { Vertical: false } menu && CotabPictures.MarkerBlinks(_game.Memory)

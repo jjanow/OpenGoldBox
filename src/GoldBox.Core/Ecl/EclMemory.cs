@@ -323,6 +323,25 @@ public sealed class EclMemory
     public bool BigPictureRedraw { get; set; }
 
     /// <summary>
+    /// Curse DS:8B88: the area loop <c>tpov_003c:3758</c> owes the screen its whole 3D layout. The loop's start sets it
+    /// while the area's script word $4BF2 is not 0 (a loaded game) and clears it for a new game; CLEARBOX
+    /// (<c>tpov_003c:2d38</c>), the 3D redraw <c>tpov_00ed:2a29</c> (mode 4) and the LOADFILES / LOADPIECES handler's
+    /// end (<c>tpov_003c:0c41</c>, once both ran and DS:4FD4 = 3) clear it. Read after the loop's vector 4 (with
+    /// DS:4FDB set and DS:4FD3 not 3: the redraw <c>tpov_00ed:2a29</c> runs only while it is 1) and by that handler's
+    /// end. Not saved.
+    /// </summary>
+    public bool EntryLayoutDue { get; set; }
+
+    /// <summary>
+    /// Curse DS:47FC / DS:47FD: LOADPIECES / LOADFILES ran since the area loop <c>tpov_003c:3758</c> started (its start
+    /// is their only clear; the handler <c>tpov_003c:0c41</c> sets them and reads both at its end). Not saved.
+    /// </summary>
+    public bool PiecesLoadedInLoop { get; set; }
+
+    /// <summary>See <see cref="PiecesLoadedInLoop"/> (DS:47FD, LOADFILES).</summary>
+    public bool FilesLoadedInLoop { get; set; }
+
+    /// <summary>
     /// The big picture on Curse's screen (the last <c>tpov_0110:087a</c>), or null when another layout was drawn since.
     /// Display state for the Client; not a program cell.
     /// </summary>

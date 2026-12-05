@@ -271,6 +271,75 @@ public class CotabAreaLoopTests
         Assert.Equal(3, alt[0x7F3E]);        // p2 = 1: the party size is not counted down
     }
 
+    /// <summary>A loaded game ($4BF2 = 7) whose vector 4 is <paramref name="v4"/>; the events the area entry raised, in order.</summary>
+    private static (List<string> Events, VmRig Rig) LoadedEntry(Func<EclAsm, EclAsm> v4, int script = 7, int viewFlag = 1)
+    {
+        var block = v4(Asm().Vector(4, "v4").Vector(0, "v0").Vector(1, "v0").Label("v0").Op(EclOpcodes.Exit).Label("v4"))
+            .Op(EclOpcodes.Exit);
+        var rig = VmRig.Of(block, profile: C);
+        rig.Vm.Scripts = new Scripts(new() { [1] = block.Build() });
+        rig.Memory.Disk = 2;
+        rig.Memory.Write(0x4BF2, (ushort)script);
+        rig.Memory.StoreRaw(0x4BE6, (ushort)viewFlag);
+        if (script != 0)
+            rig.Vm.SetCurrentScript(script, 2);
+        var events = new List<string>();
+        rig.Vm.EntryInterfaceDue += () =>
+        {
+            events.Add("interface");
+            GoldBox.Core.Explore.CotabPictures.InterfaceRedraw(rig.Memory, outdoors: false, leftArea: false); // tpov_00ed:2a29
+        };
+        rig.Vm.EntryViewRedraw += () => events.Add(rig.Memory.BigPictureRedraw ? "view" : "view without DS:759A");
+        rig.Vm.EntryLayoutDrawn += () => events.Add("layout");
+        Assert.Equal(EclStopReason.Exit, rig.Vm.RunLoadedGame().Reason);
+        return (events, rig);
+    }
+
+    [Fact]
+    public void A_loaded_games_vector_4_is_followed_by_the_redraw_and_the_view()
+    {
+        // tpov_003c:3852: DS:4FD3 != 3 and DS:4FDB != 0: with DS:8B88 = 1 the redraw tpov_00ed:2a29, then DS:759A := 1 and
+        // the view redraw tpov_010d:00ba (save A: the arm picture comes down after the opening's text).
+        var (events, rig) = LoadedEntry(a => a.Op(EclOpcodes.Picture, Imm8(2)));
+        Assert.Equal(["interface", "view"], events);
+        Assert.False(rig.Memory.EntryLayoutDue); // DS:8B88 := 0 by the redraw's mode 4
+        Assert.False(rig.Vm.LoadingSave);
+
+        // CLEARBOX in vector 4 clears DS:8B88: the view redraw alone.
+        Assert.Equal(["view"], LoadedEntry(a => a.Op(EclOpcodes.ClearBox)).Events);
+        // On the overland (DS:4FD3 = 3) nothing is drawn after the vector.
+        Assert.Empty(LoadedEntry(a => a, viewFlag: 0).Events);
+        // A script word of 0 (a new game's memory) starts with DS:8B88 = 0: the view redraw alone under DS:4FDB.
+        Assert.Equal(["view"], LoadedEntry(a => a, script: 0).Events);
+        // Not a loaded game (DS:4FDB = 0): nothing.
+        var fresh = VmRig.Of(Block(), profile: C);
+        fresh.Vm.Scripts = new Scripts(new() { [1] = Block().Build() });
+        fresh.Memory.Disk = 2;
+        int raised = 0;
+        fresh.Vm.EntryInterfaceDue += () => raised++;
+        fresh.Vm.EntryViewRedraw += () => raised++;
+        fresh.Vm.RunAreaEntry();
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void The_load_pair_draws_the_layout_once_after_the_overland()
+    {
+        // tpov_003c:0d8d: LOADFILES and LOADPIECES both ran in this loop (DS:47FC / 47FD), DS:4FD4 = 3, DS:4FD3 != 3 and
+        // DS:8B88 set: the 3D layout, list and position line; DS:8B88 := 0, so the loop's redraw is the view alone.
+        Func<EclAsm, EclAsm> pair = a => a
+            .Op(EclOpcodes.LoadFiles, Imm8(255), Imm8(255), Imm8(255))
+            .Op(EclOpcodes.LoadPieces, Imm8(255), Imm8(255), Imm8(255));
+        var (events, rig) = LoadedEntry(a => pair(a.Op(EclOpcodes.Save, Imm8(0), Mem(0x4BE6)).Op(EclOpcodes.Save, Imm8(1), Mem(0x4BE6))));
+        Assert.Equal(["layout", "view"], events);
+        Assert.True(rig.Memory.FilesLoadedInLoop && rig.Memory.PiecesLoadedInLoop);
+        // With the mode before still 3D (DS:4FD4 != 3) the pair draws nothing and DS:8B88 stays for the loop's redraw.
+        Assert.Equal(["interface", "view"], LoadedEntry(pair).Events);
+        // One of the two alone: nothing.
+        Assert.Equal(["interface", "view"], LoadedEntry(a => a.Op(EclOpcodes.Save, Imm8(0), Mem(0x4BE6))
+            .Op(EclOpcodes.Save, Imm8(1), Mem(0x4BE6)).Op(EclOpcodes.LoadFiles, Imm8(255), Imm8(255), Imm8(255))).Events);
+    }
+
     [Fact]
     public void A_loaded_game_keeps_the_saved_script_bytes()
     {

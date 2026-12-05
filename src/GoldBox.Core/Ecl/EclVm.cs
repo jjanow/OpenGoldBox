@@ -500,6 +500,8 @@ public sealed partial class EclVm
                 last = FollowScriptChangeCotab(maxStepsPerRun, out bool ok);
                 if (!ok)
                     return last;
+                if (!ScriptChanged)
+                    Memory.PreviousGameMode = Memory.GameMode; // tpov_003c:3753, DS:4FD4 := DS:4FD3 once no NEWECL is pending
                 continue;
             }
             if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Unread)
@@ -775,7 +777,8 @@ public sealed partial class EclVm
                     Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
                     script = Value(1) & 0xFF;
                 }
-                Memory.FilesLoadedSinceSwitch = false; // DS:4431 := 0 (0x19AA)
+                if (!CotabHandlers) // Curse's DS:47FB is cleared by the area loop's start only (tpov_003c:3785)
+                    Memory.FilesLoadedSinceSwitch = false; // DS:4431 := 0 (0x19AA)
                 HostCall("ScriptChanging", [Num(script)], null, () => Host.ScriptChanging((ushort)script));
                 if (Scripts is null)
                 {
@@ -1015,6 +1018,8 @@ public sealed partial class EclVm
                 return null;
             case EclOpcodes.ClearBox:
                 HostCall("ClearBox", [], null, Host.ClearBox); // [?] op 3D (L)
+                if (CotabHandlers)
+                    Memory.EntryLayoutDue = false; // tpov_003c:2d73, DS:8B88 := 0 (DS:8B7A := 1 has no reader)
                 return null;
             case EclOpcodes.Delay:
                 HostCall("Delay", [], null, Host.Delay); // P: game speed × 225 ms (host)
@@ -1232,7 +1237,11 @@ public sealed partial class EclVm
                     EntryPairStep(files: true);
                 }
                 else if (CotabHandlers)
+                {
+                    Memory.FilesLoadedInLoop = true; // DS:47FD := 1 (tpov_003c:0c7f)
                     DoLoadFilesCotab();
+                    LoadPairEndCotab();
+                }
                 else
                     DoLoadFilesSotsb();
                 return null;
@@ -1244,7 +1253,11 @@ public sealed partial class EclVm
                     EntryPairStep(files: false);
                 }
                 else if (CotabHandlers)
+                {
+                    Memory.PiecesLoadedInLoop = true; // DS:47FC := 1 (tpov_003c:0ce2)
                     DoLoadPiecesCotab();
+                    LoadPairEndCotab();
+                }
                 else
                     DoLoadPiecesSotsb();
                 return null;
@@ -1757,7 +1770,8 @@ public sealed partial class EclVm
     /// not 255 or 127 and $4BE6 ≠ 0: $4BC5 = o1, GEO block o1 is loaded (tpov_0116:130d) and $7EC9 = 0. If o3 ≠ 255,
     /// $4BE6 = 0 and DS:72A4 (the loaded PIC's id) ≠ 0x50 (PIC 80): the big-picture load tpov_0110:080c(0x79)
     /// (<see cref="Explore.CotabPictures.Load"/>; no draw).
-    /// [?] The redraw after both LOADFILES and LOADPIECES ran (DS:47FC, 47FD) with DS:4FD4 = 3 is display only.
+    /// The handler's end, once both LOADFILES and LOADPIECES ran (DS:47FC, 47FD) with DS:4FD4 = 3:
+    /// <see cref="LoadPairEndCotab"/>.
     /// </summary>
     private void DoLoadFilesCotab()
     {
@@ -1809,8 +1823,10 @@ public sealed partial class EclVm
     /// event byte read again, $7ED5 = 0, the current character saved, vector 4; without a NEWECL there (DS:47F9), $4BF2
     /// = the running id, a redraw (display), vector 0, then vector 1 and the saved character restored, each only while
     /// no NEWECL ran. A NEWECL ends the pass and the next one starts with the newest script's vector 4 (the caller
-    /// loops while one ran). <paramref name="ok"/> is false when a run ended abnormally. [?] The redraw rule (DS:4FD3 /
-    /// 4FD4 / 47FB) is display only and not modelled.
+    /// loops while one ran). <paramref name="ok"/> is false when a run ended abnormally. The redraw is the view redraw
+    /// <c>tpov_010d:00ba</c> (<see cref="ScriptSwitchRedrawn"/>), run when ((DS:4FD4 ≠ 4 or DS:4FD3 = 4) and DS:47FB ≠ 0)
+    /// or (DS:4FD4 = 4 and DS:4FD3 = 4) (<c>tpov_003c:36d6</c>–<c>:3706</c>); the caller stores DS:4FD4 := DS:4FD3 after
+    /// the last pass.
     /// </summary>
     private EclRunResult FollowScriptChangeCotab(int maxSteps, out bool ok)
     {
@@ -1827,7 +1843,9 @@ public sealed partial class EclVm
         if (!ok || ScriptChanged)
             return last;
         Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
-        ScriptSwitchRedrawn?.Invoke();
+        byte before = Memory.PreviousGameMode, now = Memory.GameMode; // DS:4FD4, DS:4FD3
+        if (((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
+            ScriptSwitchRedrawn?.Invoke();
         last = RunVector(0, maxSteps);
         ok = Ok(last);
         LoadPending();

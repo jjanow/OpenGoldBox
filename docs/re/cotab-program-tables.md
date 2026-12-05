@@ -215,10 +215,17 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   SKY 252) over the empty map buffer, the Client has no map and prints NO VIEW. A real save in a 3D area always has
   its wall sets, so play never meets this `[?]` (a dungeon comparison needs a save with the dungeon's wall sets).
 
-  The afternoon sun (hours 13–18) is not seen in DOSBox-X: script 1 shows sky 0 at those hours (its choice of
-  $4BFD, not read `[?]`); its placement rests on the unicorn cases and the morning shots, which use the same draw.
-- Open: the sky list is indexed with the area word unbounded (`DS:0A8A + word`); `BackdropRule.For` masks it with 15
-  (a word above 15 would read the bytes after the list) `[?]`, no script seen writing one.
+  The afternoon sun (hours 14–18) is not seen in DOSBox-X: script 1 shows sky 0 at those hours. Its choice (read
+  s117): the init $8014 stores $4BFE := 9 (colour 15, the white of event squares) and calls $9D7E, as does vector 0
+  ($8137) on every step: $4BFD := 11 (colour 11), or **8 (colour 0) when the hour $4BC9 ≥ 14**. So hours 0–13 have
+  the day sky and the sun's morning places, hour 13 its first afternoon place (south (2, 7), west (2, 2)), 14–23 the
+  dark sky. The placement for 14–18 rests on the unicorn cases and the morning shots, which use the same draw.
+- **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
+  16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
+  shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's
+  $7F79 (8 or 11): always the list's second copy, in bounds. A word of 16 or more would read the START data after the
+  list (DS:0A9A …, the 64 bytes before the piece table, then the table); the Core does not carry those bytes and
+  keeps 4 bits (`BackdropRule.For`): documented, not reachable with the shipped scripts.
 - Code: `CotabBackdrop` (Core; `Pictures`, `Bands`, `Fills`, `Redraw`; `CotabBackdropTests`,
   `CotabBackdropProgramTests`) and `PorGame.DrawCotabBackdrop` (EGA branch, DOS art only, when the content has SKY
   252; the Amiga-art backdrop is unchanged). The SKY sizes are checked on real data
@@ -274,8 +281,22 @@ in the program holds positions or terrain, so no `rules/overland.json` is writte
 
 With index 0 first, names and entries agree where they can be checked: 0 Tilverton (entry: refused), 9 Hap (entry:
 script 49, and coming back from 48 sets 9), 13 Myth Drannor (entry: script 64, and coming back from 64 sets 13). `[?]`
-Index 4 (the Standing Stones' name) takes the sewers branch (script 3), as do 10 and 12; not confirmed by a run. A
-DOSBox-X trace should confirm the tables before the remaster draws travel from them.
+Index 4 (the Standing Stones' name) has the sewers branch (script 3) in the entry table, as do 10 and 12.
+
+Run headless (s117, `goldbox-tools ecl-run GAME 80 --vm ecl-cotab-1.3 --cell 0x4C9C=N`, the init vector; no trace
+needed, the runs are unambiguous):
+
+- **4**: the entry table is never reached. Script 80 tests `$4C9B = 4` at $80B2, before the enter-or-continue
+  prompt and before the `$4C0C` shortcut to the table ($8536), and goes to the Standing
+  Stones' scene $81C4 (the grey robed man and his three-way menu), then the road
+  menu. The table's sewers entry for 4 is filler.
+- **3** (Dagger Falls): the prompt, ENTER CITY → the town branch $8615 (PICTURE 80, the town menu).
+- **10** and **12**: the prompt with the names of the 14-way table at $9012 (HILLSFAR, MYTH DRANNOR), ENTER CITY →
+  the sewers-entrance line and `NEWECL 3` (disk 2). Those two values are stored only by script 81's
+  init, on the way back from scripts 16 / 17 (10: with the invasion line) and 32 / 34
+  (12: with the civil-war line); script 80's own writes are 0, 9 and 13 and the route menus' picks ($4C02 tables).
+  `[?]` Whether play reaches script 80's prompt at 10 or 12 (script 81 has its own menus for the northern places and
+  returns with `NEWECL 80`) needs script 81's flow read; the table itself runs as decoded.
 
 ## 7. The fight kit
 

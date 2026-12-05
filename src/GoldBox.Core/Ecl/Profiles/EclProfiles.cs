@@ -286,6 +286,7 @@ public static class EclProfiles
             RunLoopStopsOnLeaveArea = true,      // the run loop tests DS:4FE0 before each opcode
             ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
             EntryGameModes = (4, 3),             // DS:4FD3 := 4, then 3 while $4BE6 = 0
+            EntryRedraw = true,                  // tpov_003c:3852: the redraw after a loaded game's vector 4
             CombatEndGameModes = (3, 4),         // COMBAT tpov_003c:17e4: DS:4FD3 := 3 while $4BE6 = 0, else 4
             InitStoresViewFlagRaw = true,        // OVR 0x82C0
             InitKeepsLoadingFlag = true,         // DS:4FDB

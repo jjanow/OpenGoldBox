@@ -569,7 +569,7 @@ public sealed class EncounterHost : IEclHost
 
     /// <summary>CALL ids handled here; others go to the inner host.</summary>
     public const ushort CallStepForward = 0xC01E, CallMirrorDuel = 0x8000, CallSoloFight = 0x8001, CallRedraw = 0x2C90,
-        CallWallAhead = 0xC018;
+        CallWallAhead = 0xC018, CallRedrawCotab = 0x2E10;
 
     /// <summary>Combat icon (<c>CPIC</c> block) the mirror duel loads for the copy (GAME.OVR 0x8FC3).</summary>
     public const byte MirrorIcon = 11;
@@ -596,6 +596,32 @@ public sealed class EncounterHost : IEclHost
                 break;
             case CallSoloFight:
                 SetUpDuel(false);
+                break;
+            case CallRedrawCotab when Explore.CotabPictures.Applies(Memory):
+                // Curse tpov_003c:2f3e: the event byte read again (tpov_0116:07a5). With DS:47FB set (a loaded game's
+                // kept script, or a LOADFILES / LOADPIECES since the area loop started) and a redraw flag up (DS:8B7C
+                // picture, 8B7F sprite, 8B81 / 8B82 / 8B84): DS:759A := 1, the view redraw tpov_010d:00ba (outdoors the
+                // big picture, in 3D the view: a PIC at (3, 3) is gone), the position line tpov_00ed:2b66, the five
+                // flags cleared (DS:8B7D and DS:8B62 / 8B63 are not touched) and the wall ahead DS:722C read again.
+                // Save A's opening ends with it: the arm picture comes down (DOSBox-X s117).
+                Memory.Position.EventByte = EventByteHere();
+                if (Memory.FilesLoadedSinceSwitch
+                    && (Memory.PictureShown || State.SpriteShown || Memory.ViewRedrawFlags != ViewRedraw.None))
+                {
+                    Memory.BigPictureRedraw = true;
+                    if (Explore.CotabPictures.ViewRedraw(Memory, Outdoors, Vm?.LeaveArea ?? false, null))
+                        Ui.RestoreView();
+                    Ui.ViewRedrawn();
+                    Memory.ViewRedrawFlags = ViewRedraw.None;
+                    Memory.PictureShown = false;
+                    State.SpriteShown = false;
+                    if (Map is not null)
+                    {
+                        var p = Memory.Position;
+                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                    }
+                }
+                Inner.Call(routine);
                 break;
             case CallRedraw:
                 // 0x3A44: the event byte is read again from the map. 0x3A54: with DS:4431 set (files loaded since the

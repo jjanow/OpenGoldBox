@@ -84,6 +84,12 @@ public sealed class EclAreaLoopRules
     public (byte Entry, byte ViewFlagClear)? EntryGameModes { get; init; }
 
     /// <summary>
+    /// The area loop redraws after a loaded game's vector 4: Curse <c>tpov_003c:3852</c> (DS:8B88, DS:4FDB, DS:4FD3 ≠ 3;
+    /// <c>EclVm.EntryRedraw</c>). PoR's first pass has its own rule (<c>EclVm.EntryDrawArmed</c>); SotSB `[?]` (not read).
+    /// </summary>
+    public bool EntryRedraw { get; init; }
+
+    /// <summary>
     /// The game mode COMBAT's handler stores last, straight into the byte (no writer, the kept mode untouched): Curse
     /// DS:4FD3 := 3 while $4BE6 = 0, else 4 (<c>tpov_003c:17e4</c>). PoR: none (its handler sets DS:49F3 by the view
     /// mode instead). SotSB `[?]` (not read).

@@ -56,7 +56,7 @@ public partial class CotabSpellProgramTests
             string what = $"case {n} spell {sp} (tpov_00c2:{FightSpells.CotabRoutines[sp]:x4})";
             if (r.Spells.Diagnostics.Count > 0)
                 what += " [" + string.Join("; ", r.Spells.Diagnostics) + "]";
-            if (r.Spells.Diagnostics.Any(d => d.Contains("direction is unset")))
+            if (r.Spells.Diagnostics.Any(d => d.Contains("direction is a stack byte")))
             {
                 unsetDir++; // the program's side direction is stack residue there (cotab-spells.md §14): not compared
                 n++;

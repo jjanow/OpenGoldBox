@@ -28,19 +28,22 @@ public partial class CotabSpellProgramTests
         }
     }
 
-    private static readonly Lazy<List<JsonElement>> PlayerCones = new(() =>
+    private static readonly Lazy<(List<JsonElement> Cases, byte[] SideTables)> PlayerConeData = new(() =>
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(PlayerConeFile!));
-        return doc.RootElement.GetProperty("cases").EnumerateArray().Select(e => e.Clone()).ToList();
+        return (doc.RootElement.GetProperty("cases").EnumerateArray().Select(e => e.Clone()).ToList(),
+            Convert.FromHexString(doc.RootElement.GetProperty("sideTables").GetString()!));
     });
+
+    private static List<JsonElement> PlayerCones => PlayerConeData.Value.Cases;
 
     [PlayerConeFact]
     public void Cone_range_word_on_the_whole_cast_matches_the_program()
     {
         var fails = new List<string>();
-        int n = 0, own = 0, limited = 0, differ = 0, unsetDir = 0, unsetDiffer = 0;
+        int n = 0, own = 0, limited = 0, differ = 0, unsetDir = 0, unsetFixDiffers = 0;
         var perSpell = new SortedDictionary<int, int>();
-        foreach (var k in PlayerCones.Value)
+        foreach (var k in PlayerCones)
         {
             var res = k.GetProperty("result");
             var log = res.GetProperty("log").EnumerateArray().ToList();
@@ -58,6 +61,7 @@ public partial class CotabSpellProgramTests
             int sp = r.Spell;
             perSpell[sp] = perSpell.GetValueOrDefault(sp) + 1;
             r.Spells.CotabAsProgram = true;
+            r.Spells.CotabConeSideData = PlayerConeData.Value.SideTables;
             Assert.True(r.Spells.Pick(r.Fight, r.Current, sp, [], aim));
             string what = $"case {n} spell {sp} ai {k.GetProperty("ai").GetInt32()} aim {aim}";
             ushort want = (ushort)word[1].GetInt32();
@@ -65,20 +69,18 @@ public partial class CotabSpellProgramTests
                 fails.Add($"{what}: range word {r.Spells.CotabConeResidueAfterFlight(sp)} vs {want}");
             if ((ushort)(want * 2 + 1) < 0x100)
                 limited++;
+            // the side direction's byte (the cone's BP − 0x76) as the flight left it, read with no creature on the
+            // middle line (§15 step 5)
+            int wantDir = log.First(e => e[0].GetString() == "coneDir")[1].GetInt32();
+            if (sp != 98 && r.Spells.CotabConeSideResidueAfterFlight(sp) != wantDir)
+                fails.Add($"{what}: side direction byte {r.Spells.CotabConeSideResidueAfterFlight(sp)} vs {wantDir}");
             r.Effects.Cells.Spell = (byte)sp;
             r.Spells.RoutineAfterFlight(sp, r.Current);
             n++;
             string got = string.Join(" ", r.Spells.Targets.Select(t => r.All.IndexOf(t))),
                 wantT = string.Join(" ", res.GetProperty("tlist").EnumerateArray().Select(x => x.GetInt32()));
-            if (r.Spells.Diagnostics.Any(d => d.Contains("direction is unset")))
-            {
-                // no creature on the main line: the side lines' direction is a stack byte (§15 step 5), Core takes the
-                // main line's last step; counted, not compared
-                unsetDir++;
-                if (got != wantT)
-                    unsetDiffer++;
-            }
-            else if (got != wantT)
+            Assert.DoesNotContain(r.Spells.Diagnostics, d => d.Contains("direction is a stack byte"));
+            if (got != wantT)
                 fails.Add($"{what}: targets {got} vs {wantT}");
             // the fix: no range limit (the same cast with the word ignored)
             var f = Build(k, all => ConeMap(k, places, all));
@@ -87,13 +89,25 @@ public partial class CotabSpellProgramTests
             f.Spells.Routine(sp, f.Current);
             if (string.Join(" ", f.Spells.Targets.Select(t => f.All.IndexOf(t))) != got)
                 differ++;
+            // the same cast as the program runs it but for the side direction (the fix: the middle line's last step)
+            var u = Build(k, all => ConeMap(k, places, all));
+            u.Spells.CotabAsProgram = true;
+            Assert.True(u.Spells.Pick(u.Fight, u.Current, sp, [], aim));
+            u.Effects.Cells.Spell = (byte)sp;
+            u.Spells.RoutineAfterFlight(sp, u.Current);
+            if (u.Spells.Diagnostics.Any(d => d.Contains("direction is a stack byte")))
+            {
+                unsetDir++;
+                if (string.Join(" ", u.Spells.Targets.Select(t => u.All.IndexOf(t))) != got)
+                    unsetFixDiffers++;
+            }
         }
         Assert.True(fails.Count == 0, $"{fails.Count} of {n}\n" + string.Join("\n", fails.Take(40)));
         Assert.All(new[] { 84, 92, 98 }, s => Assert.True(perSpell.GetValueOrDefault(s) >= 8, $"spell {s}: {perSpell.GetValueOrDefault(s)} cases"));
         Assert.True(limited > 0 && differ > 0, $"limited {limited}, differ with the fix {differ}");
         Assert.True(n >= 80, $"{n} cases ({own} aimed at the caster's square)");
-        // The side lines' direction when no creature is on the main line is a stack byte (§15 step 5, [?]): Core takes the
-        // main line's last step. Not compared; at s116 10 of 40 such cases differ from the program.
-        Assert.True(unsetDir > 0, "no case with the side direction unset");
+        // The side lines' direction with no creature on the middle line (§15 step 5): the program's stale byte is
+        // modelled and every such case compared above; the fix (the middle line's last step) changes some of them.
+        Assert.True(unsetDir >= 20 && unsetFixDiffers > 0, $"side direction unset in {unsetDir} cases, the fix differs in {unsetFixDiffers}");
     }
 }

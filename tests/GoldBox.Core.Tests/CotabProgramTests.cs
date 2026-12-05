@@ -57,7 +57,7 @@ public sealed class CotabProgramTests
         var curse = Curse.Value.Texts();
         // Every key but the hand-checked ones with other wording (cotab_text_catalog.py ACCEPTED and HAND) holds PoR's text.
         string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin", "Msg.LostDuel",
-            "Msg.InSpellBook", "Msg.ToBeMemorised", "Msg.ToBeScribed", "Hall.ToChooseFrom"];
+            "Msg.InSpellBook", "Msg.ToBeMemorised", "Msg.ToBeScribed", "Hall.ToChooseFrom", "Msg.RestMenu"];
         foreach (var (k, s) in curse)
             if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k))
                 Assert.Equal(por[k], s);

@@ -97,12 +97,15 @@ public sealed partial class FightSpells
     /// twice (a big creature) no later creature on it is listed; Core tests each cell afresh.</item>
     /// <item>Width above 1: a line from the caster to the end + DS:0A22 / 0A2A[direction] (clamped) lists its slots
     /// (<c>:1702</c>, once each); width above 2 also one to the end + DS:0A12 / 0A1A[direction]. With no slot on the
-    /// main line the direction is unset in the program `[?]`: Core uses the main line's last step.</item>
+    /// main line the direction is a byte the program never set (its local BP − 0x76, the byte after the range word):
+    /// an original bug, fixed: Core uses the main line's last step. The program's way
+    /// (<see cref="CotabConeSideResidue"/>, <paramref name="sideDir"/>) reads the four tables past their 8 entries
+    /// with it (<see cref="CotabConeSideData"/>).</item>
     /// <item>The targets DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.</item>
     /// </list>
     /// False when there is no map (nothing changed).
     /// </summary>
-    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null, ushort? range = null)
+    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null, ushort? range = null, byte? sideDir = null)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || (origin is null && !map.OnMap(cur)))
         {
@@ -166,14 +169,29 @@ public sealed partial class FightSpells
         // 5. the sides
         if (width > 1)
         {
-            if (!found)
+            sbyte s1x, s1y, s2x, s2y;
+            if (!found && sideDir is { } stale && CotabConeSideData is { Length: >= 0x118 } ds)
             {
-                Diag("[?] Curse's cone with no creature on its main line: the program's direction is unset");
-                lastDir = mainDir;
+                // the program's way: the byte the cast's flight left, as an index from each table's start
+                s1x = (sbyte)(ax + (sbyte)ds[stale]);
+                s1y = (sbyte)(ay + (sbyte)ds[8 + stale]);
+                s2x = (sbyte)(ax + (sbyte)ds[0x10 + stale]);
+                s2y = (sbyte)(ay + (sbyte)ds[0x18 + stale]);
             }
-            sbyte s1x = (sbyte)(ax + ConeSide1X[lastDir]), s1y = (sbyte)(ay + ConeSide1Y[lastDir]);
+            else
+            {
+                if (!found)
+                {
+                    if (CotabAsProgram)
+                        Diag("[?] Curse's cone with no creature on its main line: the program's direction is a stack byte not modelled here");
+                    lastDir = mainDir; // the fix
+                }
+                s1x = (sbyte)(ax + ConeSide1X[lastDir]);
+                s1y = (sbyte)(ay + ConeSide1Y[lastDir]);
+                s2x = (sbyte)(ax + ConeSide2X[lastDir]);
+                s2y = (sbyte)(ay + ConeSide2Y[lastDir]);
+            }
             Clamp(ref s1x, ref s1y);
-            sbyte s2x = (sbyte)(ax + ConeSide2X[lastDir]), s2y = (sbyte)(ay + ConeSide2Y[lastDir]);
             Clamp(ref s2x, ref s2y);
             Side(map, listed, cx, cy, s2x, s2y);
             if (width > 2)
@@ -248,6 +266,13 @@ public sealed partial class FightSpells
         try { return CotabConeResidueAt(spell); } finally { _cotabCastFlight = false; }
     }
 
+    /// <summary>For tests: the side direction's byte as if the cast's flight had just run.</summary>
+    internal byte? CotabConeSideResidueAfterFlight(int spell)
+    {
+        _cotabCastFlight = true;
+        try { return CotabConeSideResidue(spell); } finally { _cotabCastFlight = false; }
+    }
+
     /// <summary>For tests: the spell's routine as <see cref="CastNow"/> runs it after the cast's flight in a fight.</summary>
     internal void RoutineAfterFlight(int spell, EclCharacter caster)
     {
@@ -255,17 +280,36 @@ public sealed partial class FightSpells
         try { Routine(spell, caster); } finally { _cotabCastFlight = false; }
     }
 
-    private ushort? CotabConeResidueAt(int spell)
+    private ushort? CotabConeResidueAt(int spell) => CotabConeFrame(spell) is { } f ? (ushort)(f[0] | f[1] << 8) : null;
+
+    /// <summary>
+    /// The cone's side direction (its local BP − 0x76, the byte after the range word) as the cast's flight left it,
+    /// which the program reads when no creature stands on the cone's middle line (docs/re/cotab-spells.md §15 step 5):
+    /// Fear (84) finds the flight line's distance byte there (+0x16: 2 per step, 3 per diagonal step on the line
+    /// from the caster × 3 to the aim × 3, so 6 and up), Cone of Cold (92) the direction of the flight's step 16 (8
+    /// past the line's end). The program indexes its four 8-entry tables DS:0A12.. with it unchecked
+    /// (<see cref="CotabConeSideData"/>). Null as <see cref="CotabConeResidue"/> is.
+    /// </summary>
+    internal byte? CotabConeSideResidue(int spell) => CotabConeFrame(spell) is { } f ? f[2] : null;
+
+    /// <summary>
+    /// DS:0A12 and the 0x118 bytes from there (the four side tables and what follows them in the program's data), for
+    /// the program's way with the side direction unset: set by tests that replay the program (the oracle's fixture
+    /// carries the bytes). Null: Core's fix (the middle line's last step) is used.
+    /// </summary>
+    internal byte[]? CotabConeSideData { get; set; }
+
+    /// <summary>The three bytes of the flight's dead frame under the cone's BP − 0x78..− 0x76 (the range word, the side
+    /// direction).</summary>
+    private byte[]? CotabConeFrame(int spell)
     {
         if (!CotabAsProgram || !_cotabCastFlight || !CotabConeFlightResidue || _fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
             return null;
-        var (cx, cy) = map.Position(cur);
-        var flight = new CotabLine((sbyte)cx * 3, (sbyte)cy * 3, (sbyte)Aim.X * 3, (sbyte)Aim.Y * 3);
-        if (spell == 84)
-            return (ushort)flight.StepY;
-        int at = spell switch { 92 => 14, 98 => 10, _ => -1 };
+        int at = spell switch { 84 => 0, 92 => 14, 98 => 10, _ => -1 };
         if (at < 0)
             return null;
+        var (cx, cy) = map.Position(cur);
+        var flight = new CotabLine((sbyte)cx * 3, (sbyte)cy * 3, (sbyte)Aim.X * 3, (sbyte)Aim.Y * 3);
         var dirs = new byte[0x94];
         Array.Fill(dirs, (byte)8);
         for (int i = 0; i < dirs.Length; i++)
@@ -275,7 +319,9 @@ public sealed partial class FightSpells
             if (!moved)
                 break;
         }
-        return (ushort)(dirs[at] | dirs[at + 1] << 8);
+        return spell == 84
+            ? [(byte)flight.StepY, (byte)(flight.StepY >> 8), flight.Dist]
+            : [dirs[at], dirs[at + 1], dirs[at + 2]];
     }
 
     /// <summary>
@@ -306,7 +352,7 @@ public sealed partial class FightSpells
         byte n = (byte)((level + 1) >> 1);
         if (n == 0)
             n = 1;
-        if (!CotabCone(n, 2, range: CotabConeResidue(92)))
+        if (!CotabCone(n, 2, range: CotabConeResidue(92), sideDir: CotabConeSideResidue(92)))
             return;
         F.DamageDice = level;
         byte d = (byte)(level + Dice(level, 4));
@@ -321,7 +367,7 @@ public sealed partial class FightSpells
     /// </summary>
     private void CotabFear(int spell)
     {
-        if (!CotabCone(6, 3, range: CotabConeResidue(84)))
+        if (!CotabCone(6, 3, range: CotabConeResidue(84), sideDir: CotabConeSideResidue(84)))
             return;
         foreach (var t in Targets.ToList())
         {

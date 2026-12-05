@@ -280,6 +280,7 @@ public sealed class AreaLoop
     /// </summary>
     public void Redraw()
     {
+        ViewOverBigPicture();
         Redrawn?.Invoke();
         if (Overland.Shown(Memory))
         {
@@ -294,6 +295,17 @@ public sealed class AreaLoop
         Memory.Position.EventByte = EventHere();
         if (Memory.Read(NoAreaMap) != 0)
             ShowAreaMap = false;
+    }
+
+    /// <summary>
+    /// Curse's 3D view draw <c>tpov_0116:0820</c> (a step's, a turn's, the area map's) draws the view's 88 × 88 pixels
+    /// alone: a big picture on the screen stays around it (<see cref="BigPictureDraw.ViewOver"/>; cotab-ecl.md §5b).
+    /// </summary>
+    private void ViewOverBigPicture()
+    {
+        if (CotabPictures.Applies(Memory) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
+            && Memory.BigPictureShown is { ViewOver: false } big)
+            Memory.BigPictureShown = big with { ViewOver = true };
     }
 
     /// <summary>
@@ -400,6 +412,19 @@ public sealed class AreaLoop
         InterfaceDrawn?.Invoke(state);
         if (state is 3 or 4)
             Redraw();
+    }
+
+    /// <summary>
+    /// Curse's 3D layout <c>root:1466</c> with the party list and the position line and no view redraw (the LOADFILES /
+    /// LOADPIECES handler's end <c>tpov_003c:0d8d</c>): <see cref="InterfaceDrawn"/> with state 4 alone. A big picture
+    /// on the screen is drawn over.
+    /// </summary>
+    public void DrawLayout()
+    {
+        OverlandLayout = false;
+        InterfaceMarker = null;
+        Memory.BigPictureShown = null;
+        InterfaceDrawn?.Invoke(4);
     }
 
     /// <summary>
@@ -521,6 +546,7 @@ public sealed class AreaLoop
                 if (Memory.Read(NoAreaMap) == 0)
                 {
                     ShowAreaMap = !ShowAreaMap;
+                    ViewOverBigPicture();
                     ViewDrawn?.Invoke(); // 0x2EEF4
                 }
                 else
@@ -705,6 +731,7 @@ public sealed class AreaLoop
         var p = Memory.Position;
         p.Facing = (byte)facing;
         p.WallAhead = (byte)(Map?.Wall(p.X, p.Y, facing) ?? 0);
+        ViewOverBigPicture();
         ViewDrawn?.Invoke(); // 0x2EEF4
     }
 

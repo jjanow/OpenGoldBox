@@ -670,7 +670,27 @@ loot menu offers it. Not played to that fight `[?]`. Confirmed under emulation: 
 through a nil record), the aim and round counter given, compared with the list DS:744E / 744F, DS:756F and the yes/no
 count besides the usual state (`cotab_handler_oracle.py`, `Every_handler_of_DS_6FC4_matches_the_program`).
 
-**Tried in the Client** (s112, Xvfb, a fresh import, test saves with CLRMON / LOADMON / COMBAT on the monsters' disks): the rays (disintegrate, stone with a save made, death with the killed line, the wounds line and its damage), the hooded medusa's gaze and the stoned line, the dracolich's gaze and fire cone, the slug's spit (hit and miss) and Tyranthraxus' thrown lightning show the module's lines in the order above, each under the attacker's name. Not met in those runs: the reflect line, the paralysed line, the fire bite, the acid cone (the dragon died first); 0x58 is on no shipped monster. Not compared in DOSBox-X `[?]`.
+**Tried in the Client** (s112, Xvfb, a fresh import, test saves with CLRMON / LOADMON / COMBAT on the monsters' disks): the rays (disintegrate, stone with a save made, death with the killed line, the wounds line and its damage), the hooded medusa's gaze and the stoned line, the dracolich's gaze and fire cone, the slug's spit (hit and miss) and Tyranthraxus' thrown lightning show the module's lines in the order above, each under the attacker's name. Not met in those runs: the reflect line, the paralysed line, the fire bite, the acid cone (the dragon died first); 0x58 is on no shipped monster.
+
+**Compared with DOSBox-X** (s117, `MACHINE=ega CYCLES=20000`, the same test saves on both sides, every member on
+Quick, `fight_frames.py grab` with the rule `VIEW AIM=q`; the panel's cells of the first frame with each line, pixel
+for pixel): the fire bite (six Hell Hounds: "HELL HOUND / BREATHES FIRE", then the victim's "TAKES 7 POINTS OF DAMAGE
+FROM FIRE", 3 when saved), the acid cone (six Black Dragons: "BLACK DRAGON / BREATHES ACID", "TAKES 48 POINTS OF
+DAMAGE", 24 when saved, the killed line under it) and the reflected gaze (six Hooded Medusas against members who each
+hold a readied Silver Mirror: "HOODED MEDUSA / GAZES..." on rows 10–11, the member's name and "REFLECTS IT!" on rows
+12–13 under it, then "HOODED MEDUSA / IS STONED", or nothing more when the medusa saves): 0 pixels apart in the panel
+for each line. An "IS PARALYZED" line shows in DOSBox-X after a Dracolich's hit (with its cold damage), not from the
+gaze (the s111 fix). The fights' dice differ between the two sides (not seeded), so the victims' names do.
+Recipe: `cotab_test_save.py GAME SAVEDIR <letter> --script N --pos 0,0,0 --code 0x9D80=09000001e64b0b00<id>0006
+00<id>2400 --vector 4=0x9D80 --cell 0x7EC6=100` (SAVE 0 → $4BE6, LOADMON id × 6, COMBAT, EXIT) with a script of
+the monster's disk short enough to leave $9D80 free: Hell Hound id 68 in script 69 (disk 6), Hooded Medusa 39 in
+script 35 (disk 4), Black Dragon 53 and Dracolich 60 in script 82 (disk 1). The morale threshold $7EC6 = 100 keeps
+the monsters from fleeing (with save A's value the hounds flee in panic at once; 0 makes it worse: steady needs the
+side's morale ≥ 100 − the threshold). The mirrors: `CHRDATA<n>.SWG` beside each member's `.SAV`, one 63-byte record
+= ITEM4.DAX block 1 record 1 (Silver Mirror, 0x76 at +0x30) with +0x34 = 1 (readied) and the next pointer +0x2A
+zeroed; the program lists it on load. DOSBox-X keys: Escape × 8, `l`, the slot letter, `b`. The Client reads the
+same files from its saves folder (`$CLIENT_HOME/goldbox/por-saves/cotab/`: `SAVGAM<letter>.DAT` and the `CHRDATA*`
+files) with `--save <letter>`.
 
 Curse's AI aim `tpov_008d:201c` with ai ≠ 0 (s110, met through the specials' picks): a spell whose +0x0E is 0 takes
 the caster (spell 3 the cure target `:1dfe`); else **one** search (`:3e44`, the spell's range, not relaxed, a new
@@ -971,7 +991,7 @@ not. DS:744F is the first target, read by several routines without the count DS:
      read 0" came from the oracle trapping the flight and is withdrawn. Core models the word
      (`FightSpells.CotabConeResidue`, used under `CotabAsProgram` while `CastNow`'s routine runs after a fight
      flight); every compared case's word and targets match (`CotabPlayerConeTests`). Cases aimed at the caster's own
-     square and those with the side direction unset (step 5, `[?]`; 10 of 40 differ) are not compared. An original
+     square are not compared (step 2). An original
      bug, fixed (`original-bugs.md`): Core walks with no range limit on every path.
   4. The middle line to that end: each cell's slot (the grid DS:6871, `tpov_0121:0505`) is listed once, and the
      direction of the last step that found a slot kept. The program's "already listed" flag is set by a slot met
@@ -979,8 +999,17 @@ not. DS:744F is the first target, read by several routines without the count DS:
      original bug, fixed (`CotabAsProgram` keeps it; `Cone_lists_the_creature_behind_a_big_one_with_the_fix`).
   5. Width above 1: a line from the caster to the end + DS:0A22 / 0A2A[direction] lists its slots (`:1702`); width
      above 2 also one to the end + DS:0A12 / 0A1A[direction] (both side points clamped). With no slot on the middle
-     line the direction is a stack byte: an original bug, fixed (the middle line's last step); the oracle cases with
-     it (under a tenth) are not compared.
+     line the direction is a byte the cone never set: an original bug, fixed (the middle line's last step).
+     **Settled (s117):** the direction is the cone's local BP − 0x76, the byte after the range word of step 3, so on
+     a cast it is the next byte of the flight's dead frame: Fear (84) reads the flight line's distance byte (+0x16
+     of the line from the caster × 3 to the aim × 3: 2 a step, 3 a diagonal step, so 6, 9, 12 … and never 0..7),
+     Cone of Cold (92) the direction of the flight's step 16 (8 on a path of fewer steps; 98 has width 1). The four
+     tables are read with it unchecked, so Fear's side points come from the data after DS:0A12 (0x118 bytes:
+     constants of other tables) and Cone of Cold's with 8 from each next table's first entry (the end + (0, 1) and
+     the end + (0, 7)). Core models the byte (`FightSpells.CotabConeSideResidue`, the bytes from the
+     fixture: `CotabConeSideData`) under `CotabAsProgram`; the `playercone` oracle logs it (`coneDir`) and all 120
+     casts' targets match, those with no creature on the middle line included (the fix changes some of them). The
+     breaths 0x5A / 0x80 make no flight: their byte is what was left before the monster's turn, not modelled.
   6. DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.
   Then: Cone of Cold level d4 (`:13cc`) + level, element 10, the plain resolution. Fear: each target saves (type 4);
   failed → 0x8E for the duration of 84 (`22e1`: param 0, removal call, a save negates), combat record +0x10 = 1,
@@ -1091,12 +1120,26 @@ number fix above.
 
 The camp Magic menu's C and the command line's C both run `tpov_009d:04d5` (PoR's 0x17CD2, changed):
 1. DS:756F := 0, DS:7571 := 0, **DS:72AE := 1** (the shared menu cell to the first entry; PoR leaves it).
-2. The check `tpov_009d:03a0`(1) (PoR's 0x17B9D, read from the disassembly, Ghidra has no function there): activity 1
-   (Cast) and `[DS:4FB2]`+0x1CA > 0 → the message CS:0336 (no magic here); status 0x195 = 1 or in-play 0x196 = 0 → CS:0356
-   and the activity's word (CS:036D / 037D / 038D). Same shape as PoR's.
+2. The check `tpov_009d:03a0`(activity) (PoR's 0x17B9D; Ghidra has no function there, disassembled s117 from
+   GAME.OVR 0x1930E): a string[40] starts empty; activity = 1 and the word `[DS:4FB2]`+0x1CA above 0 (unsigned; VM
+   $4BE5) → CS:0336 "cannot cast spells in this area"; else status +0x195 = 1 or in play +0x196 = 0 → CS:0356 "is in
+   no condition to " + the activity's words (1 CS:036D "cast any spells", 2 CS:037D "memorize spells", 3 CS:038D
+   "scribe any scrolls"; any other activity: the first part alone). Empty → AL = 1. Else AL = 0 and
+   `tpov_00ed:1788`(current DS:6520, text, colour 10, mode 1): the line held `root:57f9` (speed × 100 ms, no key),
+   rows 18–22 cleared, row 24 untouched. A refused Cast ends at `:057c` with no redraw, DS:72AE already 1 (step 1);
+   Memorize (`:0955`) and Scribe (`:0bab`) call the check first and touch nothing when refused.
+   Port: `CampSpells.Check` (**fixed s117: it read PoR's cell $49E5 on Curse's memory, so a no-magic area never
+   refused the camp Cast; now `CotabAntiMagicCell` $4BE5 by the memory's profile**), `CampScreens.Allowed` (Curse:
+   row 24 kept; a refused Cast calls `MenuCellFirst`). Under unicorn: `cotab_memorize_oracle.py` kind `check`, 120
+   cases (activities 0–4, area word 0 / 1 / 2 / 0x100 / 0x8000 / 0xFFFF, status and in-play varied; AL and the line's
+   text, colour and mode), `CotabMemorizeProgramTests.Refusal_check_matches_tpov_009d_03a0`.
 3. Until no spell is picked: `tpov_00af:347c`(&notEmpty, &pos, 1, 0) = the memorised list (`tpov_00c2:0a74` mode 0;
-   with param 3 = 1 it draws the window again on every pass, so after a cast DOSBox-X shows one blank frame of the
-   window before the list comes back; the Client draws the list straight away). A spell: `root:17fd`(0x16, 0x26, 0x11, 1)
+   with param 3 = 1, or a position word below 0, `347c` calls `root:17bd` before the title and the rows: `root:1330`
+   (the whole screen's frame, its inside cleared) and the 40 cells of row 2 from the table DS:0B78 + 0x11E. There
+   is **no delay** in `347c`, `17bd` or `1330`: the "blank window frame" DOSBox-X shows after each cast (s117: three
+   emulator frames, 0.07 s at 3000 cycles: the cleared window, then the frame's joints on rows 2 and 23, then the
+   title and rows) is the time the emulated machine takes to draw, not a held picture. The Client draws the same
+   calls in one frame and holds nothing; its list after the cast is 0 cells apart from DOSBox-X's). A spell: `root:17fd`(0x16, 0x26, 0x11, 1)
    **clears (1, 17)–(38, 22) with no frame** (PoR draws the box's frame 03F1:0000), then `tpov_00c2:12e1`(spell, 1, 0).
    No spell with a non-empty list (Exit): the flag set, the loop ends. An empty list: the no-spells line (CS:04BD =
    GAME.OVR 0x1942B) through `tpov_00ed:1788`(1, 10, text, DS:6520) and the loop ends.
@@ -1128,8 +1171,43 @@ no frame (`TradeContext.ShowPageCleared`). Compared in DOSBox-X after the fix, 3
   and the list after the cast 0 px; holds DOSBox-X 0.44 s / 0.39 s / 0.40 s (casts, is affected, no spells after Read
   Magic), Client 0.48 / 0.36 / 0.32–0.40 s; after Exit (Escape) from the list on the command line both show AREA lit.
 The same with no `--cotab` on the module: identical frames. Tests: `CampScreenTests.An_empty_cast_flashes_the_no_spells_line_for_the_game_speed`,
-`A_cast_over_the_list_clears_the_box_with_no_frame_on_curse`. Not compared: the refusals of step 2 on Curse `[?]`; the rest's
-lines' hold on Curse (the Client keeps PoR's pause there) `[?]`.
+`A_cast_over_the_list_clears_the_box_with_no_frame_on_curse`, `A_refused_cast_holds_the_game_speed_and_resets_the_menu_cell_on_curse`.
+The refusals of step 2 are compared under unicorn (above), not in DOSBox-X (save A has no member out of play and no
+no-magic area at hand); the rest's lines: §18.
+
+## 18. The rest's screens `tpov_00b6` (s117)
+
+Read from the decompilation; DOSBox-X s117 with save A (Encamp, End × 5 to Philippe, Magic, Memorize: Home × 3,
+Return (Read Magic), Home × 3, Return (Detect Magic), E, E, Y; Rest, R). The Client after the fixes: every message
+frame 0 cells apart on rows 14–24, the same rest-time values under each line (00:00:15 and 00:00:00).
+- **Every hold is `root:57f9`** = Delay(DS:4FC2 × 100 ms): no key anywhere in the rest (PoR's DOS program waits for
+  a key on these lines; the Amiga's waits speed × 100 ms as Curse does).
+  - `tpov_00c2:648d`(spell, text, creature), the finishes' "has memorized" / "has scribed" (called by `:0960` /
+    `:0a22` after the rest-time line `:0615`(0)): outside a fight `root:17fd` clears (1, 18)–(38, 22), the name at
+    (1, 19) in its colour (`tpov_00ed:18a2`), the text at column name length + 2 and the spell's name (DS:27BF +
+    0x29 × id) at (1, 20) in colour 10, `57f9`, `tpov_00ed:186f`. In a fight (DS:4FD3 = 5) the line goes through
+    `1788` and row 23 instead (not reached by the rest). DOSBox-X: 0.39 s and 0.38 s; Client 0.43 s.
+  - `:08a1`(display) the heal, every 288 ticks (DS:7596 above 0x11F): each member `tpov_00e3:23d5`(member, 1, 0);
+    the rest-time line when display ≠ 0; CS:0887 at (1, 19) in colour 10; the party list (`tpov_00ed:0798`) when
+    anyone healed; `57f9`; `186f`.
+  - `:0cef`(display) the loop: a key (`root:86eb`) with display ≠ 0 → the rest-time line and the yes/no CS:0CBB
+    "Stop Resting? " (15, 10, 13), Y ends, else `tpov_0104:07ee`; each tick `:049f`(1, 5), the rest-time line every
+    5th tick, `tpov_00b6:03fa`(1, 5), `:08a1`, `:0b4d`, `:0c03`; the interruption (the area's words +0x5A4 / +0x5A6 at
+    DS:4FB6, the counter DS:4FDC, 1d100): `186f`, the rest-time line, CS:0CCA "Your repose is suddenly interrupted!"
+    at (1, 19) in colour 15, `57f9`. At the end `root:580e`(0x16, 0x26, 0x11, 1) and DS:7598 := 0.
+- **The rest-time menu `:0751`**: CS:070A "Rest Days Hours Mins Add Subtract Exit" (GAME.OVR 0x2B460; PoR's line is
+  "Rest daYs Hrs Mins Inc Dec Exit") through `tpov_0104:03d8`. Keys: R or Return rests; D / H / M pick the field
+  4 / 3 / 2 (days, hours, minutes); A adds (minutes + 5, else the field's word + 1, then `:03c8`), S subtracts
+  (`:049f`(1, 5) for minutes, else `:049f`(field, 1)); Up = A, Down = S, Left the field + 1 (above 4 → 2), Right the
+  field − 1 (below 2 → 4); any other key leaves. The field starts on 2. The Client showed PoR's line and took D as
+  "Dec": now `Msg.RestMenu` is in Curse's catalogue and `RestUi.RestMenu` gives the roles by position on Curse
+  (row 24 0 cells apart from DOSBox-X).
+- The handler messages during the rest (`tpov_00ed:1788`, rows 18–22 with DS:7598 = 1) hold `57f9` too
+  (`CampContext.OutsideMessages`: Curse's hold resting or not).
+Client: `CampScreens.RestUi` (`Hold`, `SpellMessage`, `PartyHealed`, `Interrupted`), tests
+`CampScreenTests.The_rest_lines_hold_the_game_speed_with_no_key_on_curse`,
+`The_rest_menu_of_curse_takes_its_roles_by_position`. Not run in DOSBox-X: the heal line, the interruption and the
+stop question (read from the routine only).
 
 ## Open
 
@@ -1143,6 +1221,7 @@ lines' hold on Curse (the Client keeps PoR's pause there) `[?]`.
 - Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
   past level 12 are settled, §14).
 - Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
-  cone's range word with the side direction unset (§15 step 5; Core's no limit is the fix).
+  cone aimed at the caster's own square (§15 step 2: the empty path reads the flight's dead frame too, not modelled);
+  the breaths' range word and side direction (§15 steps 3 and 5: left from before the monster's turn).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

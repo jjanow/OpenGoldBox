@@ -26,6 +26,10 @@ s116 (a second generator, so the cases above keep their bytes):
   tpov_00c2:648d logged) -> AL, done after, the record after.
 - finishScribe: tpov_00b6:0a22(var done, creature), the scribing finish (tpov_00c2:63b2 / :63ff run) -> AL, done,
   the record and items after.
+s117 (a third generator, after the others):
+- check: tpov_009d:03a0(activity) run as it is (the refusal check of Cast 1, Memorize 2, Scribe 3; 0 and 4 too) with
+  the area word [DS:4FB2]+0x1CA, the status +0x195 and the in-play byte +0x196 varied -> AL and the panel line
+  tpov_00ed:1788 (text, colour, mode) when it refuses.
 N scales the number of cases per kind (default 1).
 """
 import json
@@ -84,6 +88,18 @@ class MemoOracle(so.Oracle):
                                [cur[0], cur[1], done[0], done[1]])[0] & 0xFF
             res['done'] = e.rb(so.lin(done), 1)[0]
             res['log'] = self.flow
+        elif k == 'check':
+            # tpov_009d:03a0(activity) -> AL; the area word [DS:4FB2]+0x1CA, the refusal through tpov_00ed:1788
+            area = e.alloc(0x400)
+            e.wb(so.lin(area) + 0x1CA, struct.pack('<H', case['area']))
+            e.set_dsptr(so.AREA, area)
+            self.flow = []
+            self.real_check = True
+            try:
+                res['al'] = e.call(CHECK, [case['activity']])[0] & 0xFF
+            finally:
+                self.real_check = False
+            res['log'] = self.flow
         after = self.read_creature(cur)
         res['record'] = after['record']
         if k in ('scribe', 'finishScribe'):
@@ -101,8 +117,11 @@ class MemoOracle(so.Oracle):
         self.puts = None
         self.flow = []
 
+        self.real_check = False
+
         def check(em):
-            em.pop_ret(2, 1)
+            if not self.real_check:  # the "check" cases run the routine itself
+                em.pop_ret(2, 1)
         e.trap_ovr(CHECK, check)
 
         def panel(em):
@@ -263,6 +282,11 @@ def main(argv):
     cases = make_cases(rng, scale, classes)
     rng2 = random.Random(20261206)
     cases += make_screen_cases(rng2, scale, classes)
+    rng3 = random.Random(20261207)  # s117: the refusal check, after the others so their cases stay as they were
+    for _ in range(120 * scale):
+        c = so.creature(rng3, status=rng3.choice([0, 0, 0, 1, 1, 2, 3, 8, 255]), inplay=rng3.choice([1, 1, 1, 0, 2, 255]))
+        cases.append({'kind': 'check', 'creatures': [so.pack(c)], 'activity': rng3.choice([1, 1, 1, 2, 3, 0, 4]),
+                      'area': rng3.choice([0, 0, 0, 1, 2, 0x100, 0x8000, 0xFFFF])})
     for i, c in enumerate(cases):
         c['seed'] = o.fresh(rng2 if c['kind'] in SCREEN_KINDS else rng)
         try:

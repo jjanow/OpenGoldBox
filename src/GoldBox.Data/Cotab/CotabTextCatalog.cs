@@ -153,6 +153,7 @@ public static class CotabTextCatalog
         ["Msg.AlterPrompt"] = 0x1AC65,
         ["Msg.PicsExit"] = 0x1ACA1,
         ["Msg.RestTime"] = 0x2B35E,
+        ["Msg.RestMenu"] = 0x2B460, // hand: the rest-time menu tpov_00b6:0751 (CS:070A), Curse's own words and keys
         ["Msg.PartyHealed"] = 0x2B5DD,
         ["Msg.HasMemorised"] = 0x2B6A8,
         ["Msg.HasScribed"] = 0x2B76C,

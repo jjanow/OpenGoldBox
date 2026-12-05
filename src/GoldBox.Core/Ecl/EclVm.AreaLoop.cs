@@ -53,6 +53,14 @@ public sealed partial class EclVm
             Memory.GameMode = Memory.Read(Profile.Cells.ViewFlag) == 0 ? modes.ViewFlagClear : modes.Entry;
         int saved = Memory.Read(Profile.Cells.OldScriptId);
         int script = saved & 0xFF; // DS:8B78, the id byte
+        // tpov_003c:3776–37a5: DS:47FC / 47FD := 0; DS:8B88 := 1, then 0 when the script word is 0 (a new game).
+        Memory.PiecesLoadedInLoop = false;
+        Memory.FilesLoadedInLoop = false;
+        Memory.EntryLayoutDue = rules.EntryRedraw && saved != 0;
+        // DS:47FB := 0 (:3785), then 1 for a loaded game that keeps its script bytes (:3807); LOADFILES / LOADPIECES
+        // set it too. CALL $2E10 and the script switch redraw only while it is set.
+        if (rules.EntryRedraw)
+            Memory.FilesLoadedSinceSwitch = LoadingSave && saved != 0;
         if (saved == 0)
         {
             script = NewGameAlternate && rules.NewGameAlternateScript is { } alt ? alt : newGame;
@@ -100,10 +108,51 @@ public sealed partial class EclVm
             Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
         else if (r.Reason is EclStopReason.NewScript)
             r = FollowScriptChanges(maxSteps);
+        if (rules.EntryRedraw && r.Reason is EclStopReason.Exit or EclStopReason.NewScript)
+            EntryRedraw();
         LoadingSave = false;
         CommandRead();
         return r;
     }
+
+    /// <summary>
+    /// The area loop's redraw after vector 4 and its switch (<c>tpov_003c:3852</c>–<c>:3876</c>; cotab-ecl.md §7), only
+    /// in a loaded game (DS:4FDB ≠ 0) outside the overland (DS:4FD3 ≠ 3): with DS:8B88 = 1 the redraw
+    /// <c>tpov_00ed:2a29</c> (<see cref="EntryInterfaceDue"/>: in mode 4 the 3D layout, the view, the party list and the
+    /// position line, DS:8B88 := 0); then DS:759A := 1 and the view redraw <c>tpov_010d:00ba</c>
+    /// (<see cref="EntryViewRedraw"/>). This is what takes down the picture a loaded game's vector 4 left up (save A's
+    /// arm). A CLEARBOX in that vector 4 (DS:8B88 := 0) leaves the view redraw alone.
+    /// </summary>
+    private void EntryRedraw()
+    {
+        if (Memory.GameMode == 3 || !LoadingSave)
+            return;
+        if (Memory.EntryLayoutDue)
+            EntryInterfaceDue?.Invoke();
+        Memory.BigPictureRedraw = true; // DS:759A := 1
+        EntryViewRedraw?.Invoke();
+    }
+
+    /// <summary>The view redraw <c>tpov_010d:00ba</c> the area loop runs after a loaded game's vector 4 (<see cref="EntryRedraw"/>).</summary>
+    public event Action? EntryViewRedraw;
+
+    /// <summary>
+    /// The end of Curse's LOADFILES / LOADPIECES handler (<c>tpov_003c:0d8d</c>–<c>:0dcc</c>): once both ran in this area
+    /// loop (DS:47FC, DS:47FD) and the mode before the last $4BE6 write was the overland's (DS:4FD4 = 3): outside the
+    /// overland (DS:4FD3 ≠ 3) and with DS:8B88 set, the 3D layout <c>root:1466</c>, the party list and the position line
+    /// (<see cref="EntryLayoutDrawn"/>; no view); DS:8B88 := 0 either way.
+    /// </summary>
+    private void LoadPairEndCotab()
+    {
+        if (!Memory.PiecesLoadedInLoop || !Memory.FilesLoadedInLoop || Memory.PreviousGameMode != 3)
+            return;
+        if (Memory.GameMode != 3 && Memory.EntryLayoutDue)
+            EntryLayoutDrawn?.Invoke();
+        Memory.EntryLayoutDue = false;
+    }
+
+    /// <summary>The 3D layout, party list and position line drawn by <see cref="LoadPairEndCotab"/> (no view redraw).</summary>
+    public event Action? EntryLayoutDrawn;
 
     /// <summary>
     /// One forward-step key in Curse's command loop (OVR 0x4184–0x4302; cotab-ecl.md §7), after the command read

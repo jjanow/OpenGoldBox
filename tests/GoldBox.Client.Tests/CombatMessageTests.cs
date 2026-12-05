@@ -313,4 +313,38 @@ public class CombatMessageTests
         Assert.Null(view.MovePrompt);
         Assert.Equal(notice == FightNotice.GodsIntervene ? null : (3, 3), view.Cursor);
     }
+
+    [Fact]
+    public void Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24()
+    {
+        // tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in the panel with row 24
+        // blank, the hold, the panel kept; nothing affected: tpov_00ed:172c's line on row 24, the hold, the row
+        // cleared, the cleric's line still up; then the panel goes.
+        var seen = new List<(string? Line, string Panel, int Writes)>();
+        var view = new CombatView { Speed = 4, MovePrompt = "MOVE" };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = FightProgram.Cotab };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest)
+                seen.Add((view.PageMessage, string.Join(" ", view.Panel.Lines.Select(l => l.Trim()).Where(l => l.Length > 0)),
+                    view.Row24Writes));
+            return null;
+        }, view);
+        var cleric = Creature("Shara", 0);
+        int writes = view.Row24Writes;
+        chooser.Notice(FightNotice.TurnsUndead, cleric);
+        chooser.Notice(FightNotice.NothingHappens, null);
+        Assert.Equal(2, seen.Count);
+        string turns = chooser.Text[CombatMsg.TurnsUndead].Trim();
+        Assert.Null(seen[0].Line);                                        // row 24 blank under the cleric's line
+        Assert.True(seen[0].Writes > writes);                             // the menu row does not stay
+        Assert.Contains(turns, seen[0].Panel);
+        Assert.Equal(chooser.Text[CombatMsg.NothingHappens], seen[1].Line); // on row 24
+        Assert.Contains(turns, seen[1].Panel);                            // the cleric's line still in the panel
+        Assert.Null(view.PageMessage);
+        Assert.Null(view.MovePrompt);
+        Assert.Equal("", string.Concat(view.Panel.Lines.Skip(9)).Trim()); // the message window cleared at the end
+    }
 }

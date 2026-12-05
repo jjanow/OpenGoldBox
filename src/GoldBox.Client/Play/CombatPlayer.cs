@@ -1800,6 +1800,29 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 View.Cursor = null; // 0x1638E redraws the map after its message: the cursor box goes (DOSBox-X s24)
             return;
         }
+        if (View.Fight is { Program: FightProgram.Cotab } && notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
+        {
+            // Curse's turn undead tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in
+            // the panel from row 10 (tpov_00ed:1788 with no pause) with row 24 blank, the hold root:57f9, and the
+            // panel is not cleared; with nothing affected tpov_00ed:172c puts its line on row 24 (column 0, colour
+            // 10), holds and clears the row, the cleric's line still in the panel; the panel goes at the end
+            // (tpov_00ed:186f). PoR's lines both go in the panel.
+            if (notice == FightNotice.TurnsUndead)
+            {
+                View.Page = null;
+                View.Mode = CombatMode.Watch;
+                View.MovePrompt = null;
+                View.Row24Written(); // the menu row does not stay under the message
+                PrintCreatureMessage(who, t[CombatMsg.TurnsUndead], CombatView.MessageTop, false);
+                Pause(MessageMs);
+            }
+            else
+            {
+                PageSay(t[CombatMsg.NothingHappens]);
+                ClearMessageWindow();
+            }
+            return;
+        }
         string text = notice switch
         {
             FightNotice.Blocked => t[CombatMsg.Blocked],

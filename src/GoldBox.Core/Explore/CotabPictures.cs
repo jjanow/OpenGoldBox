@@ -7,7 +7,10 @@ namespace GoldBox.Core.Explore;
 /// disk <paramref name="Disk"/>, drawn at pixel (8, 8) inside the full window with the divider at row 16. Id 0xFF: the
 /// store was empty when it was drawn (the frame alone).
 /// </summary>
-public readonly record struct BigPictureDraw(byte Id, int Disk);
+/// <param name="ViewOver">The 3D view was drawn over it since (<c>tpov_0116:0820</c>: the 88 × 88 view alone at
+/// pixel (24, 24)), with the position line the command read and CALL $2E10 draw after it (<c>tpov_00ed:2b66</c>);
+/// the picture's other cells stay (DOSBox-X s117, a test save whose vector 0 is PICTURE 120 in script 1).</param>
+public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false);
 
 /// <summary>
 /// Curse's two picture stores and its big-picture routines (docs/re/cotab-ecl.md §5b; <c>tpov_0110</c>, <c>tpov_010d</c>):
@@ -127,7 +130,9 @@ public static class CotabPictures
             }
             else
             {
-                m.BigPictureShown = null; // the 3D view drawn (the layout's other cells: see cotab-ecl.md §5b [?])
+                // tpov_0116:0820 draws the view's 88 × 88 pixels and nothing else: a big picture stays around it.
+                if (m.BigPictureShown is { } big)
+                    m.BigPictureShown = big with { ViewOver = true };
                 draw3D?.Invoke();
                 drawn = true;
             }
@@ -151,6 +156,14 @@ public static class CotabPictures
             return;
         }
         m.BigPictureShown = null;
+        if (m.GameMode == 4)
+        {
+            // Mode 4: the 3D layout root:1466, the view redraw tpov_010d:00ba (DS:759A := 0 unless DS:4FE0), the party
+            // list and the position line, then DS:8B88 := 0 (tpov_00ed:2afa).
+            if (!leftArea)
+                m.BigPictureRedraw = false;
+            m.EntryLayoutDue = false;
+        }
         if (m.GameMode == 2)
             PicLoaded(m, CampPicture); // the camp's PIC 0x1D (tpov_0110:0103 into DS:7246, not drawn here)
         else if (m.GameMode == 6)
@@ -169,6 +182,7 @@ public static class CotabPictures
     public static byte? ClearBox(EclMemory m)
     {
         m.BigPictureShown = null;
+        m.EntryLayoutDue = false; // DS:8B88 := 0 (DS:8B7A := 1 has no reader in the program)
         return m.LoadedPicture != 0xFF && m.LoadedPictureName == PicFile ? m.LoadedPicture : null;
     }
 

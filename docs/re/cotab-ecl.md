@@ -217,7 +217,7 @@ the 25 blocks.
 | 3A | DELAY | 0 | 0 | 0x3214 | | |
 | 3B | SPELL | 3 | 3 | 0x373C | no residue; every member searched; real destinations (§5a) | 2 |
 | 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
-| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1 `[?]` (readers not read). No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` | |
+| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1. DS:8B88 is the area loop's "whole layout owed" byte (§7, "The loop's redraw"); DS:8B7A has **no reader** (s117: four writes in GAME.OVR, here, EXIT `tpov_003c:00e4` := 0 and the two inits, none in START). The frame draw `tpov_0110:000a(ptr, flag, col, row)` draws nothing for a nil pointer; else, with $4CFF = 0 and flag 0 the plain copy `root:3347`, otherwise (the flag is 1 here) the recolour `root:3853` while $4CFF ≠ 0 and `root:2c23` unmasked at cell (col − 1, row − 1) + the view blit `root:3548`: the first frame of **whatever set is in DS:7246** (PIC, SPRIT, …) goes to (3, 3) at its own size. No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` (a PIC set's frame is drawn; a sprite set's first frame is not drawn by the Client `[?]`: no shipped script was seen running CLEARBOX with one loaded) | |
 | 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
 | 3F | FIND SPECIAL | 1 | 1 | 0x3BAE | flags cleared; "=" when `tpov_00ed:2345` finds effect v on the current character (the list at record 0xF2, next +5, byte 0 the id), else "≠" | 2 |
 | 40 | DESTROY ITEMS | 1 | 1 | 0x3C02 | each member in list order (next +0x189); each item (list +0x14D, next +0x2A) whose byte +0x2E is v goes to `tpov_00ed:159c` (unlinked, freed); then `tpov_00ed:0c20` on the member (item / stat recalculation, `[?]` not modelled). The current character is not changed | 13 |
@@ -241,12 +241,16 @@ This is SotSB's chain without 0x41. **Mis-skips: 15, 25, 26, 2B (variadic, skip 
 No IF in the scripts is followed by one (decoder check, §8).
 
 **LOADFILES** (OVR 0x154A, shared with LOADPIECES):
-- All three values are fetched (low bytes), and DS:47FB is set.
+- All three values are fetched (low bytes), and DS:47FB is set (`EclMemory.FilesLoadedSinceSwitch` on Curse: cleared only by the area loop's start `:3785`, set again there for a loaded game that keeps its script bytes `:3807`; NEWECL does not clear it; read by CALL $2E10 and the script switch's redraw).
 - If o1 ≠ 255 / 127 and $4BE6 ≠ 0: $4BC5 = o1, the map is loaded (`tpov_0116:130d`, `GEO<d>`) and $7EC9 = 0.
 - **If o3 ≠ 255, $4BE6 = 0 and DS:72A4 ≠ 0x50: `tpov_0110:080c(0x79)`**, PoR's outdoor picture branch: the big-picture
   load only (no draw; §5b). DS:72A4 is the id of the loaded PIC set (0xFF when none): with PIC 80 loaded the overland
   map is not loaded.
 - DS:47FD is set.
+- **The handler's end** (`tpov_003c:0d8d`, both opcodes; s117): when DS:47FC and DS:47FD are both set (cleared only by
+  the area loop's start) and DS:4FD4 = 3 (the mode before the last $4BE6 write was the overland's): with DS:4FD3 ≠ 3
+  and DS:8B88 ≠ 0 the 3D layout `root:1466`, the party list `tpov_00ed:0798` and the position line `:2b66` (no view);
+  then DS:8B88 := 0 either way. `EclVm.LoadPairEndCotab`, `EclVm.EntryLayoutDrawn` → `AreaLoop.DrawLayout`.
 
 **LOADPIECES** (same handler):
 - DS:47FC is set.
@@ -369,7 +373,7 @@ id **DS:72A4**) and the **big picture** DS:72A6 (one far pointer; id **DS:72AA**
    - $7EE1 = 255, v ≥ 0x78: DS:8B7D := 1, **the big-picture load (v) and draw**, DS:759A := 0;
    - $7EE1 ≠ 255: head + body (`tpov_004c:0543(v, head)`, PoR's 0x79E4).
 
-**A big picture in a 3D script** (s116): the only one in the shipped scripts is ECL2 block 4 $84C8 (PICTURE 120, the dream after the Fire Knives), followed by four PRINTCLR pages through HMENU key waits (L9664), CLEARBOX and NEWECL 80, with no view redraw between, so the 3D view is never drawn over it. A view redraw `:00ba` in 3D would draw the view alone (`tpov_0116:0820`: the 88 × 88 view) and leave the big picture's other cells; CLEARBOX draws the whole 3D layout (table, opcode 3D), so no cells are left. Script 80's town entry (L85D8: $4BE6 := 1, CLEARBOX, $4BE6 := 0, PICTURE 80) takes the same path on every town: DOSBox-X s116 (save at script 80, `--cell 0x4C9C=1`, Return: Shadowdale's menu) shows the 3D layout with the gold box, PIC 80 in it, the party list and position line; the Client matches cell for cell (before, it left the overland up with PIC 80 over it). The Client's 3D view over a kept big picture (a module's PICTURE 255 after PICTURE ≥ 0x78 in 3D) still draws the whole layout `[?]`: no shipped script does it.
+**A big picture in a 3D script** (s116): the only one in the shipped scripts is ECL2 block 4 $84C8 (PICTURE 120, the dream after the Fire Knives), followed by four PRINTCLR pages through HMENU key waits (L9664), CLEARBOX and NEWECL 80, with no view redraw between, so the 3D view is never drawn over it. A view redraw `:00ba` in 3D would draw the view alone (`tpov_0116:0820`: the 88 × 88 view) and leave the big picture's other cells; CLEARBOX draws the whole 3D layout (table, opcode 3D), so no cells are left. Script 80's town entry (L85D8: $4BE6 := 1, CLEARBOX, $4BE6 := 0, PICTURE 80) takes the same path on every town: DOSBox-X s116 (save at script 80, `--cell 0x4C9C=1`, Return: Shadowdale's menu) shows the 3D layout with the gold box, PIC 80 in it, the party list and position line; the Client matches cell for cell (before, it left the overland up with PIC 80 over it). **A 3D view redraw over a big picture** (s117): `tpov_010d:00ba` in 3D calls `tpov_0116:0820`, which draws the backdrop, the walls and the blit `root:3548` inside the view's 88 × 88 pixels only; the picture's other cells stay, with no box, list or frame until a layout draw (CLEARBOX, `tpov_00ed:2a29`, the load pair's end). DOSBox-X (test save `cotab_test_save.py … B --script 1 --pos 7,13,2 --code 0x9D00=0E007800 --vector 0=0x9D00`: vector 0 is PICTURE 120; load B, Begin, Up, Right): BIGPIC 120 in the full window with the corridor at pixel (24, 24) over it and the position line on row 15 (cells 17–38 cleared), the same after the turn. Ported: `BigPictureDraw.ViewOver` (`CotabPictures.ViewRedraw`, `AreaLoop.Redraw` and the turn's draw), `ExploreScreen.DrawBigPictureLayout`; the Client's screen is the same pixel for pixel after the step and after the turn (its help lines on rows 20–22 apart).
 
 **The view redraw** `tpov_010d:00ba`: DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
 destroyed): outdoors ($4BE6 = 0) **the big-picture draw when DS:759A ≠ 0**; in 3D the view (`tpov_0116:0820`). Last
@@ -451,7 +455,7 @@ while the marker is up would be put back in its place at the erase; no menu was 
 
 | Raw id | Effect |
 |---|---|
-| $2E10 | event byte read again (DS:722D, `tpov_0116:07a5`); when DS:47FB and a redraw flag (DS:8B7C, 8B7F, 8B81, 8B82, 8B84) are set: view redraw, flags cleared, wall ahead read again (`tpov_0116:06a2`). PoR's $2C90 in shape |
+| $2E10 | `tpov_003c:2f3e` (read whole s117): event byte read again (DS:722D, `tpov_0116:07a5`); when DS:47FB and a redraw flag (DS:8B7C, 8B7F, 8B81, 8B82, 8B84) are set: DS:759A := 1, the view redraw `tpov_010d:00ba`, the position line `tpov_00ed:2b66`, the five flags cleared (DS:8B7D, DS:8B62 / 8B63 untouched), wall ahead read again (`tpov_0116:06a2`). PoR's $2C90 in shape. **This is what takes a script's picture down**: save A's opening (script 1 $8014: LOADFILES, LOADPIECES, CALL $2E10, page 1, PICTURE 10, page 2, GOTO $9CB0 → PRINTCLR, CALL $2E10, EXIT) ends with the corridor in DOSBox-X; the Client left the arm up (the call was PoR's $2C90 only): `EncounterHost.Call` (`CallRedrawCotab`), s117 |
 | $8000 / $8001 | `tpov_004c:1b9a(1)` / `(0)`: PoR's $8000 / $8001 shape (PoR `tpov_002b:1a6f(1/0)`, mirror duel / solo fight) `[?]` (body not compared) |
 | $B200 | sound by $03DE: 10 → DS:25C4, anything else (8 included) → DS:25C2 (PoR's $BA03 plays nothing for other values) |
 | $C01E | one square forward (`tpov_004c:1b01`), as PoR |
@@ -523,8 +527,18 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     next member current, another member with its predecessor current (a current not in the list: nothing); the
     record is freed; p2 = 0 counts $7F3E down (DUMP passes (1, 0)); a null current becomes the head. Modelled
     (`EclVm.RunAreaEntry`, `EclPartyRules.RemoveCurrent(countDown: false)`). Otherwise: without a
-    NEWECL $4BF2 = DS:8B78; with one, the script switch. Then a redraw when DS:4FD3 ≠ 3 and DS:4FDB ≠ 0 (display),
-    and DS:4FDB = 0.
+    NEWECL $4BF2 = DS:8B78; with one, the script switch. Then **the loop's redraw** (`:3852`–`:3876`, s117) when
+    DS:4FD3 ≠ 3 and DS:4FDB ≠ 0 (a loaded game): with DS:8B88 = 1 the redraw `tpov_00ed:2a29` (mode 4: `root:1466`,
+    the view redraw, the party list, the position line, DS:8B88 := 0); then DS:759A := 1 and the view redraw
+    `tpov_010d:00ba`; and DS:4FDB = 0. **DS:8B88**: the loop's start sets 1, then 0 when the script word $4BF2 is 0
+    (`:378a` / `:37a5`); CLEARBOX, `tpov_00ed:2a29` mode 4 (`:2afa`) and the LOADFILES / LOADPIECES handler's end
+    clear it; read here and by that handler's end only. The start also clears DS:47FA–47FD and DS:8B7E and sets
+    DS:47FB = 1 for a loaded game with $4BF2 ≠ 0 (the script bytes kept). The shipped save A has $4BF2 = 0: script 1
+    is loaded as a new game's, DS:8B88 = 0, so its entry ends with the view redraw alone (the picture came down in
+    vector 4's last CALL $2E10, §6). A save with $4BF2 ≠ 0 gets the whole layout (test save B of §5b: no opening
+    text, the layout and view at once, as the Client). `EclVm.EntryRedraw` (`EclAreaLoopRules.EntryRedraw`,
+    `EclMemory.EntryLayoutDue`), `PorGame.RunCotabBegin`; `CotabAreaLoopTests`, `CotabStartMenuTests`
+    (`Save_As_opening_ends_with_the_view_drawn_over_the_arm_picture`).
   - **Command loop** (OVR 0x4184–0x4302), while DS:4FE0 = 0 (`EclVm.RunStepCommand`, `RunLookCommand`):
     1. The top-of-loop command read (`tpov_0099:08df`; `0099:002A`) sets the selected character and, while no
        switch is pending (DS:47F9 = 0), $4BF2 = DS:8B78 (`CommandReadWritesScriptId`, `EclVm.CommandRead(true)`).
@@ -616,11 +630,14 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   1. The animation is reset and DS:47F9 is cleared.
   2. The event byte is read again and $7ED5 = 0.
   3. The current character is saved and vector 4 runs.
-  4. Without a NEWECL: $4BF2 = the running id, a redraw (by the modes DS:4FD3 / 4FD4 and DS:47FB), vector 0, then
+  4. Without a NEWECL: $4BF2 = the running id, the view redraw `tpov_010d:00ba` when ((DS:4FD4 ≠ 4 or DS:4FD3 = 4)
+     and DS:47FB ≠ 0) or (DS:4FD4 = 4 and DS:4FD3 = 4) (`:36d6`–`:3706`), vector 0, then
      vector 1 and the saved character restored, each only while no NEWECL ran.
 
   The pass repeats while a NEWECL ran (the newest script's vector 4 comes first). At the end, DS:4FD4 = DS:4FD3.
-  The VM follows this; the redraw rule is display only `[?]`.
+  The VM follows this, the redraw rule included since s117 (`EclVm.FollowScriptChangeCotab`: `ScriptSwitchRedrawn`
+  only under the rule; DS:4FD4 := DS:4FD3 after the last pass). The pass starts by freeing the PIC set
+  (`tpov_0110:0556`) and clearing DS:729B / DS:72A5 := 0xFF.
 - **No-wrap scripts**: the map accessors `tpov_0116:0573`, `:06a2` and `:07a5` (OVR 0x3E535, 0x3E664, 0x3E767) return
   0 off the map only while the running script (DS:8B78) is **0 or 10**: PoR's ids, kept. The importer writes
   `noWrapOffMap` from this set (`CotabImporter.NoWrapScripts`). No Curse block has either id, so **every Curse map

@@ -254,6 +254,20 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   `ColumnCotab(c, asProgram: true)` gives the program's column for the oracle.
 - After each creature turned or destroyed DS:75FF = 1 (the panel's flag) and the panel `tpov_00ed:0a2d`, and
   `tpov_00ed:186f` after each target and at the end: display.
+- **The lines** (read and seen in DOSBox-X s117, save A's Shara, cleric 5, against two Dracoliches; T on her menu):
+  the cleric's line goes in the panel from row 10 with no pause of its own (`tpov_00ed:1788`(0, 10)), then
+  `tpov_0104:07ee` (`[?]` not read) and the hold `root:57f9`; row 24 is blank under it (the menu does not stay) and
+  the panel is not cleared after it. With nothing affected the line goes on **row 24** (`tpov_00ed:172c`: row 24
+  cleared, the text at column 0 in colour 10, the hold, row 24 cleared) while the cleric's line is still in the
+  panel; the panel goes at the end. PoR puts both lines in the panel. The Client does Curse's
+  (`CombatChooser.Notice`; test `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`): both frames
+  match DOSBox-X outside the map (the dice differ). A destroyed creature's line is `:1788`(0, 10) too, a turned one's
+  goes through `tpov_00ed:218a`: not seen (no shipped save turns anything at hand), the Client shows them as PoR's.
+- **The menu's TURN** (DOSBox-X and the Client, save A): Shara's menu reads MOVE VIEW AIM USE TURN QUICK DONE on
+  both, the paladins' (level 5) has no TURN on either; the lit word carries over from the last member's menu by its
+  position on both. The holds were not timed (the DOSBox-X runs were at 20,000 cycles, where the program's delays
+  run short): the Client holds each line 225 ms × speed, PoR's pause, where the camp's same hold `root:57f9` was
+  measured at 100 ms × speed (`cotab-spells.md` §17) `[?]`.
 - At the end the end of actions `tpov_00ed:27e4` stores its result in DS:75F5 (the menu's done).
 
 **Confirmed** on 400 cases under unicorn (`tools/scripts/cotab_turn_oracle.py`, private fixture
@@ -376,14 +390,24 @@ unchanged.
 | `:19db` the attack | 0x1407F | DS:7600 / DS:75FF = 1 (display); DS:75A8 = round + 15; the defender turns toward the attacker when attacked fewer than **2** times this turn (+0x0F; PoR 3) and not from behind; the missile's flight `:2bf1` with the ammunition, and with the readied weapon when its type is 0x2F **or 0x65**; with attacks left: the attacker current, `:14eb`, the spent ammunition (count − DS:75F1; at 0: unlinked `tpov_00ed:159c`, or with a throwable weapon (`tpov_00ed:3027`) and +0x3E ≠ 0x89 a copy (+0x34 = 0) at the head of the treasure list DS:6FA6 and in DS:6528), the recalculation `tpov_00ed:0c20`; done → the end of actions `tpov_00ed:27e4` |
 | `:14eb` the attacks | 0x13C01 | the defender's recalculation `tpov_00ed:0c20` before trigger 0x0B; the backstab against the rear AC − **4** (PoR − 2); from behind (+0x0F > 1, the attacker in the defender's facing by `:29bc`, +0x12 > 4) the rear AC; after each hit an attacker out of play (a hit handler) loses that phase's attacks; an ammunition item of count 0 and type 0x64 takes both phases' attacks; an attacker out of play is done |
 | `:0192` the damage | 0x1298C | the backstab multiplier: ((thief level + old thief level × `tpov_00fe:13d1`) − 1, as an unsigned word, shr 2, low byte) + 2 (level 0 → 1); triggers 4 / 5 |
-| `:0318` the hit | 0x12AF4 | damage > 0 clears the defender's cast allowed and removes the spell it was casting from **the defender's** 84 memorised slots (`tpov_00ed:1520`; PoR removes it from the current creature, the attacker); a dropped creature loses the 19 effects at DS:0A32 (`tpov_00e3:15ab`; PoR 16), and with effect 0x4D and NPC byte 0xB3 goes to the party side (+0x197 = 0) `[?]` which creature that is; trigger 0x0D; the map removal `tpov_0121:0e6f` only while still out of play |
+| `:0318` the hit | 0x12AF4 | damage > 0 clears the defender's cast allowed and removes the spell it was casting from **the defender's** 84 memorised slots (`tpov_00ed:1520`; PoR removes it from the current creature, the attacker); a dropped creature loses the 19 effects at DS:0A32 (`tpov_00e3:15ab`; PoR 16), and with effect 0x4D and NPC byte 0xB3 goes to the party side (+0x197 = 0): 0x4D's handler `tpov_0064:17b3` is the only one that pairs the two (it turns its carrier on its own side in a fight, hostile XOR 1, and gives an NPC byte below 0x80, a party member's, 0xB3; `cotab-spells.md` §10), so this is a party member who dropped while turned: back on the party's side for the fight's end (`tpov_00e3:15ab` read s117; a monster's or an NPC's byte becomes 0xB2 and stays); trigger 0x0D; the map removal `tpov_0121:0e6f` only while still out of play |
 | `:28d7` the backstab | 0x14D6F | the old thief level counts with the second class active; **no off-hand test**; type 0x61 also allowed; the defender's size (+0xDE AND 0x7F) under 2; the direction `:29bc` |
-| `tpov_00e3:1245` the roll | 0x2BBA1 | the modifier cells $7F71 (party side) / $7F70 (`Fight.CotabPartyThac0Cell`); the cast's touch roll `tpov_00c2:0f7f` calls it too (`FightSpells` takes `AttackRollCotab` on Curse; not run under emulation, and the rest of that path, the defence byte and trigger 0x0B before it, is still PoR's `[?]`) |
+| `tpov_00e3:1245` the roll | 0x2BBA1 | the modifier cells $7F71 (party side) / $7F70 (`Fight.CotabPartyThac0Cell`); the cast's touch roll `tpov_00c2:0f7f` calls it too (`FightSpells.Resolve` takes `AttackRollCotab` on Curse). The path around it read whole (s117) and it is Core's order: per target the save (only with the table's save byte +8 set), then for a spell whose fixed range +2 is 0xFF (the entry of the spell being cast, DS:6FB1, not the routine's own id) the target's recalculation `tpov_00ed:0c20`, trigger 0x0B, the roll against the target's AC byte +0x19A with the current creature DS:6520 as attacker; a miss zeroes the damage for this **and every later** target and counts as saved; then the damage `1fba` and the effect `22e1`. Run under emulation by the spell oracle's `routine` / `cast` kinds (the roll and its cells for real, `cotab-spells.md` §11, §13) |
 
-**The helpless defender** (`tpov_00ed:0bdb`): the phase steps down while that phase has no attacks left; at phase 0 it
-reads the rear AC byte +0x19B and below 0 past the record. Core stops at 0 `[?]` (a rear AC byte of 0; never seen).
+**The helpless defender** (`tpov_00ed:0bdb`: any of the four effects DS:27CC): the attacker's phase byte (combat +4)
+steps down while the attacker's attacks byte +0x19B + phase is 0, with no lower bound (`:14eb`'s else branch, read
+s117). `:19db` calls `:14eb` only with an attack left in one of the two phases, so the walk passes phase 1 only when
+the phase byte is below the phase that still has attacks (phase 1 with attacks only in +0x19D); at phase 0 the byte
+read is the attacker's own rear AC +0x19B, where the walk stops: the recalculation makes it the AC parts − 2 and no
+creature has it 0 (an AC byte of 0x32 is AC 10). The attack then counts in DS:75F0 + 0 and the hit lands. Core stops
+at 0 the same way (the attack oracle's cases carry rear AC bytes 1–69 for this read and match). A rear AC
+byte of 0 would send the phase to 0xFF and the read to +0x29A, past the record: not reachable with any real
+creature, not modelled.
 Then the hit with HP + 5 (shown as 1), invisibility goes, both phases 0, done. The readied weapon's type is read
-through +0x151 with no nil test (0000:002E without a weapon); Core takes no weapon as neither 0x2F nor 0x65 `[?]`.
+through +0x151 with no nil test in `:19db` (`:14eb`'s own read for the large-size dice does test the pointer): with
+no weapon it is the byte at 0000:002E, the low byte of INT 0Bh's segment, as in PoR (`combat-menu.md`: 0x00 in
+DOSBox-X, so no flight). Core takes no weapon as neither 0x2F nor 0x65: the same on DOSBox-X, and an original bug
+fixed for a machine whose IRQ 3 vector's segment ends in 0x2F or 0x65 (`original-bugs.md`).
 
 **Original bug fixed** (`original-bugs.md`): the defender's turn stores the opposite direction and leaves the right one
 to the drawing `tpov_0121:0b3f`, which runs only when it is on screen (`tpov_0121:0761`); off screen it kept facing
@@ -412,8 +436,12 @@ Each is PoR's routine with the Curse record and cells; Core's PoR ports (`Combat
   target taken, the line mode (arena +6), the triggers, RandSeed.
 - `sweep`, 300 cases (91 sweeps, 226 attacks): `:0f3d` with the distance `tpov_00ed:2708`, 25e0, 08d8 and
   `tpov_0121:0caa` run, the note and the attack trapped: the calls in order with the attacker's +0x19C at each. A
-  defender missing from the enemy list makes the program write through an index it never set (PoR's `[?]`); the cases
-  keep the defender an adjacent enemy.
+  defender missing from the enemy list (`:25e0` with range 1 around the attacker: an ally attacked through Aim, or an
+  enemy the list leaves out) makes the program write through an index it never set (read s117: the index is the
+  local BP − 5, set only when the defender is met in the list; the program then stores the list's first slot at
+  DS:75A8 + that stale byte, anywhere in the 256 bytes from there, and puts the defender first). An original bug,
+  fixed (`original-bugs.md`): Core puts the defender first and writes nothing else, which is the program's list
+  whenever the stale index falls outside it. The cases keep the defender an adjacent enemy.
 
 ## Aim (`tpov_008d:3b25`, PoR 0x15D53)
 

@@ -476,4 +476,70 @@ public class CampScreenTests
         var hold = Assert.IsType<DelayRequest>(s.Asked.Last());
         Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), hold.Duration);
     }
+
+    /// <summary>
+    /// Curse's refusal check <c>tpov_009d:03a0</c> (s117) shows its line through <c>tpov_00ed:1788</c> mode 1: speed ×
+    /// 100 ms, row 24 kept; Cast sets DS:72AE := 1 before the check (<c>:04ec</c>), so a refused Cast still puts the
+    /// shared cell on the first word; nothing was drawn, no redraw. PoR: 225 ms × speed, the cell left.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_refused_cast_holds_the_game_speed_and_resets_the_menu_cell_on_curse(bool cotab)
+    {
+        var m = Member("MATHEW");
+        m[0x10D] = 0; // not in play
+        var (t, s) = Context(new Script(new object?[] { null }), m);
+        int cellFirst = 0, redraws = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
+            interfaceRedraw: () => redraws++);
+        CampScreens.CastMenu(camp);
+        Assert.Equal(0, s.Left);
+        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
+        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(cotab, d.KeepCommandLine);
+        Assert.Equal(cotab ? 1 : 0, cellFirst);
+        Assert.Equal(0, redraws);
+    }
+
+    /// <summary>
+    /// Curse's rest lines (s117): the finishes' "has memorized" / "has scribed" (<c>tpov_00c2:648d</c>), the heal line
+    /// (<c>tpov_00b6:08a1</c>) and the interruption (<c>tpov_00b6:0cef</c>) all hold <c>root:57f9</c>, speed × 100 ms,
+    /// and ask no key (DOSBox-X: Philippe's two spells 0.39 s each at speed 4). PoR's DOS program waits for a key.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_rest_lines_hold_the_game_speed_with_no_key_on_curse(bool cotab)
+    {
+        var who = Member("PHILIPPE");
+        var (t, s) = Context(new Script(null, null, null, null), who);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
+        var ui = new CampScreens.RestUi(camp);
+        ui.Memorised(who, 3);
+        Assert.Single(s.Asked);
+        ui.Scribed(who, 5);
+        ui.PartyHealed(true);
+        ui.Interrupted();
+        Assert.Equal(4, s.Asked.Count);
+        foreach (var r in s.Asked)
+            if (cotab)
+                Assert.Equal(TimeSpan.FromMilliseconds(400), Assert.IsType<DelayRequest>(r).Duration);
+            else
+                Assert.IsNotType<DelayRequest>(r);
+    }
+
+    /// <summary>Curse's rest-time menu <c>tpov_00b6:0751</c> (CS:070A): D is Days, A adds, S subtracts, so the roles go by
+    /// position; PoR's line gives them by its hotkeys (Y days, I, D).</summary>
+    [Fact]
+    public void The_rest_menu_of_curse_takes_its_roles_by_position()
+    {
+        var (items, keys, _, roles) = CampScreens.RestUi.RestMenu("Rest Days Hours Mins Add Subtract Exit", null, true);
+        Assert.Equal(["REST", "DAYS", "HOURS", "MINS", "ADD", "SUBTRACT", "EXIT"], items);
+        Assert.Equal("RDHMASE", keys);
+        Assert.Equal(CampScreens.RestUi.EntryRoles, roles);
+        (_, keys, _, roles) = CampScreens.RestUi.RestMenu("Rest daYs Hrs Mins Inc Dec Exit", null);
+        Assert.Equal("RYHMIDE", keys);
+        Assert.Equal(CampScreens.RestUi.EntryRoles, roles);
+    }
 }

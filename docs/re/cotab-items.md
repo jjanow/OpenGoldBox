@@ -168,7 +168,14 @@ string loaded into a stack temporary (`root:9a32`) and concatenated (`root:9abf`
   Not Y → the page. A diseased target skips all three ([bp-6] starts as 'Y').
 - Cure's result: name + " is cured" through `:172c` as Heal's, after the effect 0x8D; then the page.
 DOSBox-X s116 (save A, hall and camp): matched pixel for pixel in the hall (the pick prompt is the text + " ",
-Select at column 12). In the camp the Client still shows the hall's pick screen `[?]` (LANE-NOTES s116).
+Select at column 12). **In the camp** (s117, save A, Encamp → View → Heal / Cure with Mathew): `2a29`'s mode 2 draws
+the frame `root:1466`, the camp picture (PIC 29), the party list and the position line, and the Client's pick, the
+"is not diseased" panel with "cure anyway: " and the page after are 0 cells apart from DOSBox-X outside the camp
+fire's animation cells and the Client's own key hints (rows 12–13 under the party list while a choice waits); s116's
+"hall's pick screen" did not show again. What differed was the hold of the row-24 line: `tpov_00ed:172c` waits
+`root:57f9` = Delay(DS:4FC2 × 100 ms) (DOSBox-X: "MATHEW FEELS BETTER" 0.40 s, "MATHEW IS CURED" 0.40 s at speed 4),
+the Client held PoR's 225 ms × speed (0.92 s). Fixed for every row-24 message and timed pause of the View / Items /
+shop screens on Curse (`CharacterView.Hold`: Curse has no other game-speed delay than `root:57f9`; Client 0.39 s).
 Client: `CharacterView.PaladinHeal` / `PaladinCure` (the redraw `TradeContext.InterfaceRedraw`, `MemberPick` from the
 head, `RowMessage`, the panel line). Before s116 the Client started the pick on the paladin and put the lines in the
 text window with a key wait, and asked "NAME IS NOT DISEASED CURE ANYWAY:" as one question.

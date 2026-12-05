@@ -180,7 +180,30 @@ public sealed partial class PorGame
         if (modeAtEntry is { } mode)
             Memory.GameMode = mode;
         Memory.Write(CotabStartMenu.HallCell, 0);
-        EntryRun = CotabLoaded ? Vm.RunLoadedGame() : Vm.RunAreaEntry();
+        // The loop's redraw after a loaded game's vector 4 (tpov_003c:3852, EclVm.EntryRedraw): the redraw
+        // tpov_00ed:2a29 while DS:8B88 = 1 (mode 4: the 3D layout with its text window cleared, the view, the party list
+        // and the position line), then the view redraw tpov_010d:00ba: the picture vector 4 left up comes down.
+        void Interface() => Loop.DrawInterface();
+        void View()
+        {
+            if (Core.Explore.CotabPictures.ViewRedraw(Memory, Memory.Read(Vm.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea, null))
+                Loop.Redraw();
+        }
+        // The LOADFILES / LOADPIECES handler's end (tpov_003c:0d8d): the layout, party list and position line, no view.
+        void Layout() => Loop.DrawLayout();
+        Vm.EntryInterfaceDue += Interface;
+        Vm.EntryViewRedraw += View;
+        Vm.EntryLayoutDrawn += Layout;
+        try
+        {
+            EntryRun = CotabLoaded ? Vm.RunLoadedGame() : Vm.RunAreaEntry();
+        }
+        finally
+        {
+            Vm.EntryInterfaceDue -= Interface;
+            Vm.EntryViewRedraw -= View;
+            Vm.EntryLayoutDrawn -= Layout;
+        }
         if (Loop.Map is { } m)
         {
             m.Bounded = Content.NoWrapOffMap(Vm.CurrentScript);
