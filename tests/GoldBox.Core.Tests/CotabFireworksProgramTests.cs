@@ -77,7 +77,9 @@ public class CotabFireworksProgramTests
         }
 
         public void Pass() { }
-        public void SparkStep() { }
+        public void SparkStep() => Steps++;
+        public void SetUp() => SetUps++;
+        public int Steps, SetUps;
     }
 
     private static List<string> OracleLog(JsonElement c) =>
@@ -262,6 +264,79 @@ public class CotabFireworksProgramTests
         Assert.True(fails.Count == 0, $"{fails.Count} of {n}:\n" + string.Join("\n", fails.Take(20)));
     }
 
+    [Fact]
+    public void Machine_time_is_the_instruction_count_at_3000_cycles()
+    {
+        Assert.Equal(3000, CotabFireworks.InstructionsPerMillisecond);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), CotabFireworks.MachineTime(3000));
+        Assert.Equal(143, CotabFireworks.MachineTime(CotabFireworks.PassInstructions).Ticks); // 14.3 µs a pass
+        // A full spark step (120 put back, 120 read, 120 drawn): 19.4 ms.
+        var step = CotabFireworks.MachineTime(CotabFireworks.StepInstructions + 360 * CotabFireworks.PixelCallInstructions);
+        Assert.InRange(step.TotalMilliseconds, 19.3, 19.5);
+    }
+
+    /// <summary>A screen that only keeps the program's time, charged as the Client's surface charges it.</summary>
+    private sealed class TimeScreen(int bursts) : IFireworksScreen
+    {
+        private long _instructions, _delayMs;
+        private int _pathDelays = -1;
+        public readonly List<double> Starts = [], Rockets = [], Sparks = [];
+        private double _rocketEnd;
+
+        private double Now => _delayMs / 1000.0 + CotabFireworks.MachineTime(_instructions).TotalSeconds;
+
+        public byte GetPixel(int x, int y) { Calls++; _instructions += CotabFireworks.PixelCallInstructions; return 1; }
+        public void PutPixel(int x, int y, byte colour) { Calls++; _instructions += CotabFireworks.PixelCallInstructions; }
+        public void Palette(byte register, byte value) { Calls++; _instructions += CotabFireworks.PixelCallInstructions; }
+        public int Calls, Steps;
+
+        public void Delay(int milliseconds)
+        {
+            _delayMs += milliseconds;
+            if (milliseconds != CotabFireworks.PathDelay || _pathDelays < 0 || ++_pathDelays != CotabFireworks.PathSteps)
+                return;
+            Rockets.Add(Now - Starts[^1]); // the drawn path's last step
+            _rocketEnd = Now;
+            _pathDelays = -1;
+        }
+
+        public void Pass() => _instructions += CotabFireworks.PassInstructions;
+
+        public void SetUp()
+        {
+            _instructions += CotabFireworks.SetupInstructions;
+            Starts.Add(Now);
+            _pathDelays = 0;
+        }
+
+        public void SparkStep() { Steps++; _instructions += CotabFireworks.StepInstructions; }
+
+        public bool KeyPressed()
+        {
+            Sparks.Add(Now - _rocketEnd);
+            return Starts.Count >= bursts;
+        }
+
+        public byte ReadKey() => 0x0D;
+    }
+
+    /// <summary>
+    /// The pace the counts give against the DOSBox-X recordings (EGA, 3000 cycles, 60 frames a second; s117: 47 bursts,
+    /// one every 3.05 s; s120: 48 bursts, one every 3.08 s, the rocket drawn for 0.91 s, the sparks on the screen for
+    /// 0.73 s on average, 0.42 to 0.90 s). Seen from the drawn rocket's first step to the next one's, as the
+    /// recordings are read.
+    /// </summary>
+    [Fact]
+    public void The_counted_pace_is_the_recorded_one()
+    {
+        var screen = new TimeScreen(400);
+        new CotabFireworks(1).Run(new TurboPascalRandom(1234), screen);
+        var periods = screen.Starts.Zip(screen.Starts.Skip(1), (a, b) => b - a).ToList();
+        Assert.InRange(periods.Average(), 3.00, 3.10);
+        Assert.InRange(screen.Rockets.Average(), 0.90, 0.92);
+        Assert.InRange(screen.Sparks.Average(), 0.73, 0.80); // with the last steps, whose sparks have left the picture
+    }
+
     [OracleFact]
     public void Closing_loop_matches_tpov_00ac_09f4()
     {
@@ -282,6 +357,10 @@ public class CotabFireworksProgramTests
                 fails.Add($"{id}: seed");
             if (FirstDiff(OracleLog(c), screen.Log) is { Length: > 0 } ld)
                 fails.Add($"{id}: {ld}");
+            // An extended key (a 0, then its scan code) costs one more burst than a plain key: one set-up per burst.
+            int bursts = c.GetProperty("burstsBeforeKey").GetInt32() + 1 + (c.GetProperty("keys")[0].GetInt32() == 0 ? 1 : 0);
+            if (screen.SetUps != bursts || screen.Steps < 26 * bursts)
+                fails.Add($"{id}: {screen.SetUps} set-ups, {screen.Steps} steps for {bursts} bursts");
         }
         Assert.True(n >= 12, $"only {n} cases");
         Assert.True(fails.Count == 0, $"{fails.Count} of {n}:\n" + string.Join("\n", fails.Take(20)));

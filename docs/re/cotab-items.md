@@ -42,7 +42,7 @@ paladin with no items or spells: "TRADE DROP HEAL CURE EXIT", Trade lit first). 
 {#0, 'E'}. The money lines (`:0596`, the immediate 0x0F95 at `:05dc`) name the coins from DS:0F95 + 11·kind
 ("Copper" .. "Platinum", "Gems", "Jewelry"; module keys `PartyMsg.Coin0..6`), where PoR's page has "PP". Whether the
 menu's highlight (`[bp-0x2E]`, never set in `:0b70`) starts on the first word each time is `[?]` (the Client opens on
-it). The View highlight: the shared cell DS:72AE (the hall's V leaves it on 6, its word in the hotkey line DS:052A; the camp sets 1 before View; DOSBox-X s116). Heal's and Cure's own lines: see "Heal and Cure" below (s116).
+it). The View highlight: the shared cell DS:72AE (the hall's V leaves it on 6, its word in the hotkey line DS:052A; the camp sets 1 before View; DOSBox-X s116; the command line `tpov_0099:08df` sets 1 for V and E, and for C when the member's status 0x195 is 0, so View from the area menu opens on ITEMS; DOSBox-X s120, `ExploreScreen.Took`). Heal's and Cure's own lines: see "Heal and Cure" below (s116).
 
 ## The Items screen (`:1583`, PoR 0x21F32)
 
@@ -63,6 +63,17 @@ The keys: R → Ready (`:1ed6`), U → Use, T → Trade, D → Drop (with the ye
 Sell, I → Id, and V → `:10a6` (not on the line `[?]`, not read). Use: an item that is not readied (+0x34 = 0) gives a
 message; else a scroll (`tpov_00c2:63b2`: the base item's slot byte DS:5D10 + 16 × type is 11..13) or power +0x3D > 0
 with kind +0x3E < 0x80 runs the item use; out of a fight done is cleared after it.
+
+## Item names (`tpov_00ed:0466`, PoR START 0x0FE2)
+
+PoR's name routine (items-format.md: count, the three word bytes +0x2F..+0x31 written last to first, the hidden mask
++0x35, the plural rule) with one new branch (314 instructions against 309). PoR's last plural clause is "type 0x49 or
+0x1C (the two ammunition types) and word +0x31 ≠ 0xB1"; Curse's is "… and word +0x31 ≠ 0xB1 **and ≠ 0x87**", so a
+bundle whose first-written word is 0x87 keeps its plural for the type word, as 0xB1 does. The words are the string[20]
+table DS:1042 + 21·w (module keys `Item.Word1`…`255`, cotab-program-tables.md §3 / §4). Engine:
+`ItemNames.Compose(cotab: true)`; the Client passes `ClientResources.CotabItemNames` (a Curse module that carries the
+words). Test: `CarryingTests.Curse_ammunition_takes_no_plural_on_word_0x87`. DOSBox-X s120: the Items and Ready pages
+(long sword, shield, plate mail; two MU scrolls, quarter staff) and View's WEAPON / ARMOR rows equal pixel for pixel.
 
 ## Item use (`:2478`, PoR 0x22AC4)
 

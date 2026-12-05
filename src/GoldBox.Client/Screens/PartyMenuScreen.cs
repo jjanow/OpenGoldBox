@@ -29,7 +29,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     private PlayerRequest? _shown;
     private PlayerRequest? _background;
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
-    private TimeSpan _delayEnd;
+    private TimeSpan _delayEnd, _choiceEnd;
     /// <summary>Train's Learn list (a full-screen list page).</summary>
     private readonly ListPage _list = new() { Shared = flow.Highlight }; // the list routine's global top (MenuHighlight.ListTop)
     private int _selected, _word;
@@ -179,6 +179,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             _selected = cp.Page.Selected;
         if (r is DelayRequest d)
             _delayEnd = _clock.Elapsed + d.Duration;
+        if (r is ChoiceRequest { TimeOut: { } timeOut })
+            _choiceEnd = _clock.Elapsed + timeOut.After;
         if (AsList(r) is { } l)
         {
             _list.Sync(l);
@@ -238,7 +240,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // {G, O}; other extended codes do nothing): the digits 7 / 1 of either row pick the member too (s60).
                 if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
-                if (input.Pressed(GameAction.Confirm)) return new Reply(_selected);
+                // Curse's start menu calls the menu routine with no words (tpov_00a7:01cc -> tpov_0104:03d8 with both
+                // word colours 0), so Return is not a key there: the loop goes on (DOSBox-X s120). The pad's A and a
+                // mouse-made Confirm still take the pointed entry.
+                if (input.Pressed(GameAction.Confirm) && !(flow.Cotab is not null && input.NewInput is (InputDevice.Keyboard, _)))
+                    return new Reply(_selected);
                 // Escape: the menu routine returns 0, which runs nothing but clears DS:557D (0x19CB3)
                 if (input.Pressed(GameAction.Cancel)) return new Reply(PartyMenuFlow.OtherKey);
                 // The hidden J (0x19E2C), from its binding (the pad's left stick) as from the J key.
@@ -309,6 +315,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (c.PartySelect && input.Pressed(GameAction.PreviousMember)) return new Reply(ChoiceRequest.PreviousMember);
                 if (c.PartySelect && input.Pressed(GameAction.NextMember)) return new Reply(ChoiceRequest.NextMember);
                 if (c.ConfirmAnswer is { } confirm && input.Pressed(GameAction.Confirm)) return new Reply(confirm);
+                if (c.TimeOut is { } over && _clock.Elapsed >= _choiceEnd) return new Reply(over.Answer);
                 return Words(c.Items, c.CancelIndex, input, c.Hotkeys);
             case TextRequest t:
                 return TypeOrPick(t, input);
@@ -803,6 +810,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 break;
             case null when flow.Hall.Page is not null:
                 break;
+            case null when pending is ChoiceRequest { BlankScreen: true }:
+                break;
             default:
                 Chrome.Box(f, 0, 0, 39, 23);
                 break;
@@ -977,7 +986,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         var amiga = new List<(int Col, int Row, string Text, int AmigaColour)>();
         int nameRow = AmigaView.On ? AmigaView.NameRow : 1;
         foreach (var (col, row, text, colour) in AmigaView.Sheet(CombatSheet.Build(resources, c, weapon, armour,
-                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord).Trim()),
+                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord, cotab: resources.CotabItemNames).Trim()),
                      WeaponSetQol.Spare(c, weapon, Items)), c, amiga))
             if ((c.Name.Length > 0 && !hideName) || row != nameRow)
                 Chrome.Text(f, font, col, row, Fit(text, 40 - col),

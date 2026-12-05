@@ -201,7 +201,7 @@ the 25 blocks.
 | 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
 | 29 | ENCMENU | 14 | 14 | 0x29C6 | | |
 | 2A | GETTABLE | 3 | 3 | 0x1748 | | |
-| 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2 | |
+| 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2; its menu is the helper `tpov_004c:17aa` (PoR 0x8B57): an extended key runs the party selection `tpov_00af:32cf` and the list `tpov_00ed:0798`, then the menu again (DOSBox-X s120: End on the press-enter line lights the next member; `ClientPlayer.HorizontalMenu`) | |
 | 2C | PARLEY | 6 | 6 | 0x30C0 | | |
 | 2D | CALL | 1 | 1 | 0x382C | raw ids (§6) | 167 |
 | 2E | DAMAGE | 5 | 5 | 0x3261 | f bit 0x10 hits a saved creature too; the wipe flag is DS:4FE0 (§5a) | 24 |
@@ -417,9 +417,49 @@ into (1, 17)–(38, 22) colour 10, the first of each page clearing the window:
    `root:868c(15)`) to its top, the burst set-up `:00b8` there (40 sparks × 3 groups; Turbo Pascal Real trigonometry,
    colours by DS:5000), the path again drawn `:085e(1, 60, …)` (the rocket in colour Random(7) + 8 while DS:4B01 is
    9–64) and `:079b` (the picture put
-   back under every spark). **The key is polled only after a burst** (`root:86eb` at `:0b45`), so a key waits for the
-   end of the next burst; how often one fires follows the CPU speed (one draw per pass). `[?]` The drawing (`:0000`,
-   `:0030`, `:04f7`, `:00b8`'s Real maths) is not ported: the Client waits for a key over the picture;
+   back under every spark). **The key is polled only after a burst** (`:0b45`–`:0b5d`: KeyPressed `root:86eb`, then
+   ReadKey `root:86fd` into DS:4AFA), so a key waits for the end of the next burst. An extended key (arrows, function
+   keys) reads as 0 with its scan code kept in DS:8CBF: the loop goes on and the poll after one more burst reads the
+   scan code and ends it (`original-bugs.md`, "An arrow key ends the fireworks a burst late"; the Client ends on
+   every key at the next poll). Seen in DOSBox-X (s120): Up pressed 0.7 s after a burst, the next burst ran
+   0.6–2.3 s after the key, one more 3.6–5.3 s after it, and the screen went with that one's end; the Client, Up
+   pressed 0.6 s into a burst, left at that burst's end 1.0 s later.
+
+   **The drawing is ported** (s116, `CotabFireworks` with the screen behind `IFireworksScreen`; the Client's
+   `CotabFireworksSurface` lays the written pixels over BIGPIC 122): the pixel calls `:0000` / `:0030` (INT 10h
+   AH = 0Ch / 0Dh through `Intr` `root:813b`), the flash `:0068`, the set-up `:00b8` (Turbo Pascal Real maths), the
+   path `:085e` and the spark steps `:04f7` / `:079b`, matched call for call with the program under unicorn
+   (`tools/scripts/cotab_endgame_oracle.py`, `CotabFireworksProgramTests`).
+
+   **The pace** (s117, s120). The unit calls Delay (`root:868c`) in two places only: the rocket's path `:0957`
+   (15 ms a step, 60 steps, in both the worked-out and the drawn run) and the flash `:0081` / `:00a6` (1 ms). The
+   empty passes, `:00b8` and the spark steps have no Delay: they run at the machine's speed. Instruction counts
+   under unicorn (12 bursts, 483 spark steps): 43 per empty pass (about 10,000 passes between bursts), 986,860 for
+   `:00b8`, a spark step 16,738 + 34 per pixel call (rms 131); a burst makes about 14,300 pixel calls in about
+   40 spark steps. **Decided (user, s119): the fireworks keep the pace of DOSBox-X at 3000 cycles**
+   (`docs/decisions.md`): the Client plays the counts at 3000 instructions per millisecond
+   (`CotabFireworks.MachineTime`) and the Delay calls as they are. One number is measured, not counted `[?]`: what
+   `Intr` and DOSBox-X's own INT 10h cost per pixel call, 81 instructions (s120; the value that gives the recorded
+   pace below; s117 had 71), 115 with the caller's 34.
+
+   Recorded at 60 frames a second, 150 s each, timed by script from the rocket's first drawn pixel (s120;
+   DOSBox-X `MACHINE=ega`, 3000 cycles, nothing else running):
+
+   | | DOSBox-X | counted (400 bursts) | Client |
+   |---|---|---|---|
+   | bursts | 48 | | 49 |
+   | a burst every | 3.08 s (2.87–3.53; s117: 3.05 s) | 3.05 s | 3.04 s (2.82–3.58) |
+   | the rocket drawn | 0.91 s | 0.91 s | 0.90 s |
+   | sparks on the screen | 0.73 s (0.42–0.90) | 0.77 s with the last steps, whose sparks have left the picture | 0.72 s (0.52–0.87) |
+   | nothing drawn before the rocket | 1.42 s | | 1.39 s |
+
+   The frame between bursts is the same in both: 0 of 64,000 pixels differ (320 × 200 EGA colour numbers, the first
+   and the last quiet frame of each recording), apart from the rocket's stray pixel at (66, 63) while its colour is
+   not the picture's (`original-bugs.md`). A 60 frames a second grab cannot count the spark steps (about 19 ms
+   each; the program's sparks are off the screen for part of every step). The Client shows the end of each step and
+   takes a pause's overrun off the next ones (its pauses end on its own frames; without that a step took two frames
+   and a burst came every 3.30 s, s120). `[?]` Not drawn by the Client: the flash (palette register 9 for 1 ms,
+   seen in DOSBox-X on a frame now and then);
 then DS:4FD3 := DS:4FD4 and the redraw `tpov_00ed:2a29`. `0b79(loops, pic, x, y)` loads `PIC` block pic into a set
 on its own stack (`:0103`, so DS:72A4 := pic and DS:7292 := `PIC`), draws its frames in turn at (x, y), each until
 the clock has moved **more than** (DS:4FC2 + 3) × its delay hundredths (`:0c11`–`:0c4c`, the longint multiply

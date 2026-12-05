@@ -51,6 +51,14 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public IReadOnlyList<int>? Columns { get; init; }
 
+    /// <summary>Curse's menu time-out (<c>tpov_0104:03d8</c> at OVR 0x3C63C: DS:72B0 hundredths of a second after the
+    /// menu opened it answers the key DS:72B4): the time and the item answered; null: none (DS:72B0 = 0).</summary>
+    public (TimeSpan After, int Answer)? TimeOut { get; init; }
+
+    /// <summary>The menu stands on a cleared screen, no frame: Curse's title menu after the credits page's clear
+    /// (<c>tpov_0039:0632</c> ends with root:56e2; DOSBox-X s120: rows 0–23 black).</summary>
+    public bool BlankScreen { get; init; }
+
     /// <summary>The menu words start right after <see cref="MenuPrompt"/> as given, its trailing spaces counted (Curse's
     /// member pick <c>tpov_00ed:2e23</c>: the prompt + " "); false: one column after the prompt.</summary>
     public bool PromptAsIs { get; init; }

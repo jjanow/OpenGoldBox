@@ -118,6 +118,10 @@ public sealed class ClientArt
     /// </summary>
     public PorArtImage? IntroTitle() => Title() ?? _content?.Art(IntroContainer, 2, PorArtChoice.Dos);
 
+    /// <summary>Curse's introduction pictures: DOS TITLE blocks 1–4 (<c>tpov_0039:0632</c>), null where missing.</summary>
+    public IReadOnlyList<PorArtImage?> CotabIntroBlocks() =>
+        [.. Enumerable.Range(1, 4).Select(b => _content?.Art(IntroContainer, b, PorArtChoice.Dos))];
+
     /// <summary>The DOS pictures of the introduction (TITLE.DAX, GAME.OVR 0x6F5 names the file).</summary>
     public const string IntroContainer = "TITLE";
 

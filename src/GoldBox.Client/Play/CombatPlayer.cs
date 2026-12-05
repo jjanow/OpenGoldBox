@@ -549,7 +549,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             return;
         if (AmigaView.On)
         {
-            foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord)))
+            foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames)))
             {
                 View.WeaponTyped = shown;
                 ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed)) { Chained = true });
@@ -559,7 +559,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         if (!Typing())
             return;
-        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord));
+        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames));
         for (int i = 1; i <= n; i++)
         {
             View.WeaponTyped = i;

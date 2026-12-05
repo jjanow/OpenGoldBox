@@ -34,6 +34,10 @@ public sealed class CotabMenuHooks
     /// <summary>The next new game's start (<see cref="CotabStartState"/>): facing 0 at start-up, 2 after a reset.</summary>
     public CotabStartState Start { get; set; } = CotabStartState.StartUp;
 
+    /// <summary>The title menu (Play / Demo) START's main program shows before this start menu, by its time-out
+    /// (<see cref="CotabTitle.TimeOut"/>: at start-up and after a demo run); null: none.</summary>
+    public TimeSpan? TitleTimeOut { get; init; }
+
     /// <summary>The running game when the menu is the training hall (PROGRAM 0); null at the start menu.</summary>
     public PorGame? Hall { get; set; }
 
@@ -96,6 +100,28 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>
+    /// START's title menu (root:017f–01ca, and root:02d1–031f after a demo run): <c>tpov_0104:03d8</c> with the prompt
+    /// root:0006 and the words root:0025 (colours 13 / 10 / 15), under the time-out DS:72B0 that answers D (DS:72B4).
+    /// True: D, the demo (DS:4FD5 = 1). Escape answers 0, which is not D. Without the module's texts (an older import)
+    /// the menu is left out.
+    /// </summary>
+    private bool CotabTitleMenu(TimeSpan timeOut)
+    {
+        if (CT("TitlePrompt") is not { } prompt || CT("TitleWords") is not { } line)
+            return false;
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length != 2)
+            return false;
+        Highlight.Index = 0;
+        var answer = ask(new ChoiceRequest(null, words, false, CotabTitle.Play)
+        {
+            MenuPrompt = prompt, MenuPromptColour = 13, PromptAsIs = true, TimeOut = (timeOut, CotabTitle.Demo),
+            BlankScreen = true,
+        });
+        return answer is int i && CotabTitle.StartsDemo(i);
+    }
+
+    /// <summary>
     /// <c>tpov_00a7:01cc</c>: DS:4FD3 kept and set to 0, DS:75A1 = 0; then the loop: the party list and the enabled
     /// entries redrawn (<see cref="CotabStartMenu.Enabled"/>), the menu on the hotkey line DS:052A. Extended keys: Home /
     /// End select (the set CS:013D); others do nothing. Any other key clears DS:5D0B unless it is E or S, then runs its
@@ -109,6 +135,17 @@ public sealed partial class PartyMenuFlow
             _cotabGame = hall;
             Party = hall.Memory.Party ??= new EclParty();
             GameMemory = hall.Memory;
+        }
+        if (hooks.Hall is null && hooks.TitleTimeOut is { } timeOut && CotabTitleMenu(timeOut))
+        {
+            // The demo (root:01f6–0236): disk 1, game speed 9, no code wheel and no start menu; the area loop then
+            // starts script 82 with nobody in the party (EclVm.NewGameAlternate).
+            var demo = hooks.NewGame(new EclParty(), hooks.Start with { Demo = true });
+            Party = demo.Memory.Party ?? Party;
+            GameMemory = demo.Memory;
+            Started = demo;
+            demo.RunCotabBegin();
+            return;
         }
         byte modeAtEntry = _cotabGame?.Memory.GameMode ?? 4; // the start-up's DS:4FD3 = 4
         if (_cotabGame is not null)
@@ -133,8 +170,14 @@ public sealed partial class PartyMenuFlow
             _notice = null;
             if (answer is PasswordAnswer || ReferenceEquals(answer, OtherKey))
             {
-                // J (OVR 0x2066B) compares ParamStr(2) with DS:8C94 and toggles DS:75A1 with a message: `[?]` not ported
-                // (it offers Train and H outside a hall). Like a hidden letter, it clears DS:5D0B.
+                // J (OVR 0x2064D): with ParamStr(2) equal to the word DS:8C94 it toggles DS:75A1 and shows the on / off
+                // message (tpov_00ed:172c); else nothing. Like every key but E and S, it clears DS:5D0B.
+                if (answer is PasswordAnswer && CT("DebugWord") is { } word
+                    && CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word))
+                {
+                    debug = !debug;
+                    _notice = CT(debug ? "FreeTrainingOn" : "FreeTrainingOff");
+                }
                 saved = false;
                 continue;
             }
@@ -548,8 +591,8 @@ public sealed partial class PartyMenuFlow
     /// that source until Exit, six player characters or eight members. Each pick not marked: LoadChar
     /// (<see cref="GoldBox.Data.Module.Cotab.CotabSaveGame.LoadChar"/>), the mark, the join test
     /// (<see cref="CotabStartMenu.AddTest"/>): the join <c>tpov_00a1:360a</c> ($7F3E + 1), or the mark taken off and the
-    /// refusal. Only the Curse source is built: Pool and Hillsfar convert through the character manager's imports, not
-    /// wired here yet.
+    /// refusal. Pool and Hillsfar files are listed and converted by <see cref="GoldBox.Characters.CotabAddSources"/>
+    /// (they need Curse's program tables, <see cref="CotabMenuHooks.Program"/>).
     /// </summary>
     private void CotabAdd()
     {
@@ -559,15 +602,13 @@ public sealed partial class PartyMenuFlow
         if (ask(new ChoiceRequest(null, [.. sources.Select(AmigaView.Case)], false, sources.Count - 1)
                 { MenuPrompt = CT("AddFrom") ?? "ADD FROM: " }) is not int src || src < 0 || src >= sources.Count - 1)
             return;
-        if (src != 0)
-        {
-            _notice = texts.NotBuilt(sources[src]);
-            return;
-        }
-        var list = CotabRosterFiles.List(hooks.RosterFolder);
+        // DS:759E = 0, 1, 2: the list tpov_00a1:0465 of that source in the save folder (the roster folder here).
+        var mode = (GoldBox.Characters.CotabAddSources.Mode)src;
+        var list = GoldBox.Characters.CotabAddSources.List(hooks.RosterFolder, mode, Party.Members.Select(m => m.Name),
+            CT("AddSavedGame") ?? "from saved game ");
         if (list.Count == 0)
             return;
-        var rows = list.Select(x => x.Name).ToList();
+        var rows = list.Select(x => x.Shown).ToList();
         var mark = CT("AddMark") ?? "* ";
         var words = new List<string> { (CT("AddWord") ?? "Add ").Trim(), AmigaView.Case(CotabEntry(CotabMenuEntry.Exit).Split(' ')[0]) };
         var g = CotabGame();
@@ -585,10 +626,37 @@ public sealed partial class PartyMenuFlow
             if (a is null || a.Action is not (PickRequest.RowChosen or 0))
                 break;
             row = a.Row;
-            if (row < 0 || row >= rows.Count || rows[row].StartsWith('*') || CotabRosterFiles.Read(hooks.RosterFolder, list[row].Stem) is not { } files)
+            if (row < 0 || row >= rows.Count || rows[row].StartsWith('*'))
                 continue;
             bool missing = false;
-            var c = GoldBox.Data.Module.Cotab.CotabSaveGame.LoadChar(g.Vm, files.Record, files.Items, files.Effects, ref missing);
+            EclCharacter c;
+            if (mode == GoldBox.Characters.CotabAddSources.Mode.Curse)
+            {
+                if (CotabRosterFiles.Read(hooks.RosterFolder, Path.GetFileNameWithoutExtension(list[row].File)) is not { } files)
+                    continue;
+                c = GoldBox.Data.Module.Cotab.CotabSaveGame.LoadChar(g.Vm, files.Record, files.Items, files.Effects, ref missing);
+            }
+            else
+            {
+                // LoadChar's conversions tpov_00a1:14b3 (Pool) and :1f35 (Hillsfar) read Curse's program tables.
+                if (hooks.Program is not { } prog)
+                {
+                    _notice = texts.NotBuilt(sources[src]);
+                    return;
+                }
+                try
+                {
+                    c = mode == GoldBox.Characters.CotabAddSources.Mode.Pool
+                        ? GoldBox.Characters.CotabAddSources.LoadPool(list[row].File, prog, g.Vm, ref missing)
+                        : GoldBox.Characters.CotabAddSources.LoadHillsfar(list[row].File, prog);
+                }
+                catch (Exception e) when (e is IOException or FormatException)
+                {
+                    // [?] the program waits for a disk when a file it expects is missing; here the pick does nothing.
+                    Console.Error.WriteLine($"add {Path.GetFileName(list[row].File)}: {e.Message}");
+                    continue;
+                }
+            }
             if (missing)
                 g.Vm.Diagnostics.Add("add: LoadChar's recalculations not wired (Curse's program needed: --cotab DIR)");
             rows[row] = mark + rows[row];

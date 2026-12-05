@@ -112,6 +112,9 @@ public sealed class TradeContext
     public required Func<int, int> Random { get; init; }
     /// <summary>Item name word w from the program's table, or null.</summary>
     public Func<int, string?> Word { get; init; } = _ => null;
+
+    /// <summary>Curse's item name routine (<c>ItemNames.Compose</c>'s <c>cotab</c>).</summary>
+    public bool CotabNames { get; init; }
     /// <summary>Whether an item type is a scroll (base slot 11..13; GAME.OVR 0x2A255), from the ITEMS table.</summary>
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
 
@@ -277,11 +280,11 @@ public sealed class TradeContext
     /// <summary>Detect magic (effect 5) on any party member: the naming routine marks magical items with "*".</summary>
     public bool Detect => Party.Members.Any(m => m.HasEffect(5));
 
-    public string ItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect).TrimEnd());
+    public string ItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames).TrimEnd());
 
     /// <summary>The name as the naming routine leaves it (START 0x0FE2: ending in a space), which the shop's stock rows
     /// copy whole (0x6D04).</summary>
-    public string StoredItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect));
+    public string StoredItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames));
 
     /// <summary>The pool holds money (0x25C07, first answer).</summary>
     public bool PoolHasMoney => Pool.Any(v => v != 0);

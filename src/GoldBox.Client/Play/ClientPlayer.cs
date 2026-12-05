@@ -261,7 +261,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     private int Choose(string? prompt, IReadOnlyList<string> items, bool vertical = false, int? cancel = null,
         bool animates = false, int? listRow = null, bool scriptText = false, (int Words, int Capitals)? amigaPens = null,
-        ListPaging? paging = null)
+        ListPaging? paging = null, bool partySelect = false)
     {
         // The menu routine 0x2CC8C also animates while VM $4AFF is not 0, and clears it at its end (AreaLoop.MenuAnimateCell).
         var mem = memory();
@@ -270,7 +270,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         try
         {
             return runner.Ask(new ChoiceRequest(prompt, items, vertical, cancel)
-                { Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText, AmigaPens = amigaPens })
+                {
+                    Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText, AmigaPens = amigaPens,
+                    PartySelect = partySelect, ExtendedKeysPickFirst = partySelect,
+                })
                 is int i ? i : 0;
         }
         finally
@@ -367,6 +370,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>The position line's text now (set by the explore screen).</summary>
     public Func<string>? PositionLineSource { get; set; }
+
+    /// <summary>The game <see cref="DrawnPositionLine"/> was taken from (the explore screen of another game takes the
+    /// line anew).</summary>
+    public object? PositionLineGame { get; set; }
 
     /// <summary>The program drew the position line now (<see cref="DrawnPositionLine"/>).</summary>
     public void PositionLineNow() => DrawnPositionLine = PositionLineSource?.Invoke();
@@ -540,7 +547,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void Delay()
     {
-        var wait = AmigaView.MessagePause(memory().GameSpeed);
+        // Curse: the handler tpov_003c:290b calls root:57f9 (:2912) = Delay(DS:4FC2 × 100) ms, the program's one
+        // game-speed delay (DOSBox-X s120, the demo at speed 9: a page stands 2 of 1.8 s shots, 4 with PoR's 225 ms).
+        var wait = IsCotab() ? CampContext.CotabHold(memory().GameSpeed) : AmigaView.MessagePause(memory().GameSpeed);
         if (wait > TimeSpan.Zero)
             runner.Ask(new DelayRequest(wait));
     }
@@ -569,9 +578,30 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         Text.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
         return (ushort)pick;
     }
-    public ushort HorizontalMenu(IReadOnlyList<string> choices) =>
-        (ushort)Choose(null, [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)], animates: CloseUpAnimates,
-            amigaPens: AmigaView.HmenuPens);
+    /// <summary>
+    /// HMENU's menu is the menu helper (PoR 0x8B57, Curse <c>tpov_004c:17aa</c>, the same code): the menu routine with
+    /// the extended-key flag; an extended key goes to the party selection (0x23819 / <c>tpov_00af:32cf</c>: Home / End,
+    /// any other the first member), the party list is drawn again and the menu runs again. DOSBox-X s120 (Curse, the
+    /// press-enter line after a text): End lights the next member. The Client's own keys keep their meaning
+    /// (<see cref="ChoiceRequest.ExtendedKeysPickFirst"/>). [?] The Amiga's HMENU is not read for this: left as it was.
+    /// </summary>
+    public ushort HorizontalMenu(IReadOnlyList<string> choices)
+    {
+        string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
+        while (true)
+        {
+            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: !AmigaView.On);
+            if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
+                return (ushort)a;
+            if (memory().Party is { Members.Count: > 0 } party)
+                PartySelection.Select(party, a switch
+                {
+                    ChoiceRequest.PreviousMember => PartySelection.Home,
+                    ChoiceRequest.NextMember => PartySelection.End,
+                    _ => (byte)0,
+                });
+        }
+    }
 
     /// <summary>
     /// HMENU (GAME.OVR 0x1E17, read s21): a menu of one word that equals the code string at 0x1DCB (exact compare,
@@ -1506,6 +1536,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Treasure = state?.TreasureItems ?? [],
             Random = n => game is null ? 0 : game.Rng.Next((ushort)n),
             Word = Resources.ItemWord,
+            CotabNames = Resources.CotabItemNames,
             IsScroll = Resources.IsScroll,
             ItemTypes = Resources.ItemTypes,
             TempleNames = Resources.TempleNames,

@@ -100,6 +100,14 @@ public sealed class ExploreScreen : IScreen
             Interlocked.Increment(ref _viewRedraws); // and a picture kept on screen (DrawView)
         };
         player.PositionLineSource = () => StatusLine(game, player.CampingLine);
+        // Another game than the line was last taken from (Curse's next demo run or new game after its area loop ended):
+        // the area loop's entry draws the screen with the new game's line (DOSBox-X s120: the second demo run shows
+        // "7,13 E 00:00", the reset's facing and clock, not the first run's last line).
+        if (!ReferenceEquals(player.PositionLineGame, game))
+        {
+            player.PositionLineGame = game;
+            player.PositionLineNow();
+        }
         game.Loop.TravelFacingSet += player.PositionLineNow; // the overland arrow's new facing on the line before the step
         game.Loop.ViewDrawn += () =>
         {
@@ -118,6 +126,7 @@ public sealed class ExploreScreen : IScreen
         _combat = new CombatScreen(player.FightView, _art.Combat, game.Art.Font, runner, player.Chooser.Text,
             player.Resources.ItemWord)
         {
+            CotabItemNames = player.Resources.CotabItemNames,
             StatusName = s => player.Resources.StatusName(s),
             Report = Report,
             Highlight = _highlight,
@@ -369,12 +378,18 @@ public sealed class ExploreScreen : IScreen
         _ => NotYet(word),
     };
 
-    /// <summary>A command taken by its hotkey: the shared highlight moves to it.</summary>
+    /// <summary>A command taken by its hotkey: the shared highlight moves to it. Curse's command line
+    /// (<c>tpov_0099:08df</c>) then sets the cell DS:72AE := 1 for V (before View <c>tpov_00af:0b70</c>) and for E, so
+    /// View's menu and the camp's open on their first word (DOSBox-X s120: ITEMS lit after the area menu's V; PoR
+    /// leaves the cell on the command's word). Its C does the same when the member's status is 0, as the Cast
+    /// routine itself does (<see cref="ClientPlayer.MenuCellFirst"/>).</summary>
     private void Took(char letter)
     {
         int at = Array.FindIndex(Commands, w => w[0] == letter);
         if (at >= 0)
             _highlight.Chosen(at);
+        if (letter is 'V' or 'E' && CotabPictures.Applies(_game.Memory))
+            _highlight.Index = 0;
     }
 
     /// <summary>

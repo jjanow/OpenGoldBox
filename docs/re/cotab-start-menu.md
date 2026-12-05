@@ -23,24 +23,77 @@ Addresses are `tpov_NNNN:off` (GAME.OVR file offset beside them) or `root:off` (
 in `cotab-ecl.md`. Ghidra lists a routine's last-pushed parameter first (its `param_1`); the routines below are named
 in Ghidra's order. Texts are named by catalogue key (`CotabTextCatalog`, imported into `text/en.json`), never quoted.
 
-## 1. Main program (root:0130–0340)
+## 1. Main program (root:0130–0352)
 
-After the unit initialisers, the start-up `tpov_0060:0054` runs. Then the title menu: Play / Demo, `tpov_0104:03d8` with
-a time-out (DS:72B0 = 3000) whose key is D (DS:72B4). D sets the demo flag DS:4FD5. Unless D or the program's command
-word, the code wheel `tpov_003f:0118` runs. Then the loop:
-1. Disk: DS:5C08 = 2, or 1 and the game speed DS:4FC2 = 9 for the demo.
+After the unit initialisers, the start-up `tpov_0060:0054` runs. Then:
+- The introduction `tpov_0039:0632` (§1a), unless ParamStr(1) equals the word at root:0000 (root:0169–0178, a string
+  compare; catalogue key `PartyMsg.StartWord`).
+- The title menu (root:017f–01ca): `tpov_0104:03d8` with the prompt root:0006 and the words root:0025 ("Play Demo"),
+  colours 13 / 10 / 15, under a time-out: DS:72B0 = 3000 hundredths of a second (30 s), answer key D (DS:72B4). The
+  time-out is measured from the menu's own start (OVR 0x3C63C), so a key that moves the highlight does not restart it.
+  Escape answers 0, which is not D. D sets the demo flag DS:4FD5.
+- Unless D, or ParamStr(2) equal to the word DS:8C94 (a copy of DS:24EE made by the unit initialiser root:8110;
+  `PartyMsg.DebugWord`), the code wheel `tpov_003f:0118` runs.
+
+Then the loop:
+1. Disk: DS:5C08 = 2, or 1 and the game speed DS:4FC2 = 9 for the demo (root:01f6–0236).
 2. The start menu `tpov_00a7:01cc` (skipped by the demo).
 3. The map loader's set-up `tpov_0116:0165`.
-4. The area loop `tpov_003c:3758` (`cotab-ecl.md` §7).
+4. The area loop `tpov_003c:3758` (`cotab-ecl.md` §7). In the demo it starts script 82 on disk 1 with nobody in the
+   party and runs only the script's vector 4.
 5. The new-game reset `tpov_0060:06e5`.
-6. With the demo flag, the title menu again (time-out 1000): another key clears the flag and goes through the code wheel.
+6. With the demo flag still set (root:02c7–031f): the introduction again, then the title menu with DS:72B0 = 1000
+   (10 s, answer D again). Another key clears the flag and goes through the code wheel test as at start-up.
 
 The program never leaves this loop on its own; Exit's quit (root:6700) ends it.
 
-Client: the start menu is the first screen (`--module` of a Curse module without `--save` / `--area`). The title
-menu, the demo and the introduction are not built `[?]`, and the code wheel is dropped (copy protection, as for PoR).
-When the area loop ends (DS:4FE0: PROGRAM 3 or a wipe; `AreaLoop.Ended`), the explore screen goes to a new start menu
-with the reset's start state (`ExploreScreen.CotabMenu`).
+While DS:4FD5 is set the key read root:6812 does not wait: it returns 0 when no key is waiting, and the text pause
+root:5516 does not wait either, so the demo's script runs through its pages by their own delays.
+
+Client: `Program.cs` shows the introduction (`CotabIntroScreen`) and then the title menu
+(`PartyMenuFlow.CotabTitleMenu`, a `ChoiceRequest` with `TimeOut` and `BlankScreen`) before the first start menu of
+a Curse module without `--save` / `--area`; `--param WORD` is the command tail (ParamStr(1) / (2)). The code wheel is
+dropped (copy protection, as for PoR). D or the time-out starts the demo (`CotabStartState.Demo`,
+`EclVm.NewGameAlternate`). When the area loop ends (DS:4FE0: PROGRAM 3 or a wipe; `AreaLoop.Ended`), the explore
+screen goes to a new start menu with the reset's start state (`ExploreScreen.CotabMenu` → `CotabMenuAfter`): after a
+demo run the introduction first, then the title menu with the 10 s time-out.
+
+The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu; a shot every 1.8 s on both):
+- The sequence is the same: the script's pages (the town picture and its two texts, the overland map and its text,
+  the camp picture, the fight with the black dragons, the map, the treasure picture, the two end pictures), then the
+  logo, title, names and credits, the title menu on a black screen for 10 s, and the demo again.
+- The text pages keep step once ECL DELAY holds speed × 100 ms on Curse (the handler `tpov_003c:290b` calls root:57f9
+  at `:2912`; the Client used PoR's 225 ms: each page stood twice as long). Shots 3, 4, 7 and 11 of the first three
+  pages are equal pixel for pixel.
+- The second run's position line reads `7,13 E 00:00` on both (the reset's facing 2 and a new clock). The Client
+  showed the first run's last line (`N 00:02`) until the explore screen of another game takes the line anew.
+- One run took about 107 s in DOSBox-X and 96 s in the Client. The fights differ (random numbers; three dragons and a
+  lost fight in the Client's run, a won one in DOSBox-X's), and DOSBox-X stands about 15 s longer on the camp page
+  before the fight (its loading at 3000 cycles `[?]` not separated from a program delay).
+- The title menu's screen is equal pixel for pixel (0 of 64,000).
+
+## 1a. The introduction `tpov_0039:0632` (s117)
+
+Pictures are blocks of TITLE.DAX; each page ends after its time or at a key (the wait `tpov_0039:0000`). Curse's key
+flush root:6952 really empties the keyboard buffer (PoR's does nothing), so one key ends one page only.
+
+| Step | What is drawn | Wait |
+|---|---|---|
+| Logo | block 1 at (0, 0) | 5 s |
+| Title | block 2 at (0, 0), block 3 at cell (6, 11) | 10 s |
+| Names | tune 12 (cue word DS:25C8), block 4 at cell (0, 11) over the title picture | 10 s |
+| Credits | clear (root:56e2), the frame root:1403 with its two dividers, 34 text lines (`tpov_0039:01dd`) | 10 s |
+
+The title, names and credits steps run only when CURSE.CFG's intro letter is F (DS:4FB1, read at root:223f); with any
+other letter only the logo is shown. After the credits the screen is cleared (root:56e2): the title menu stands on a
+black screen, its line on row 24 (DOSBox-X s120: rows 0–23 all black behind the menu).
+
+Checked against DOSBox-X (EGA, 320 × 200 colour indices): the logo, title, names and credits pages and the title
+menu's screen are equal pixel for pixel in the Client; page times 5 / 10 / 10 / 10 s and the menu's 30 s / 10 s as
+read.
+
+Core: `CotabIntro` (steps, times, the credits lines' positions; the lines' texts are the catalogue keys
+`CotabIntro.0`–`29`), `CotabTitle` (the words, time-outs, ParamStr).
 
 ## 2. Start-up `tpov_0060:0054` and the reset `tpov_0060:06e5`
 
@@ -76,7 +129,11 @@ PoR's party menu 0x19AE0 (`start-menu.md` §2) with a twelfth entry, H, the huma
 3. The entries are string[40]s at DS:0553 + 42·i, each followed by its enabled byte (DS:057C + 42·i). Keys
    `PartyMsg.MenuEntry0..11`.
 4. The menu `tpov_0104:03d8` with the hotkey line DS:052A (`PartyMsg.MenuHotkeys`: the twelve letters and J), the
-   prompt `PartyMsg.ChooseFunction` and the colours 13 / 10.
+   prompt `PartyMsg.ChooseFunction` and the colours 13 / 10. The call's two word-colour arguments are 0 (prompt
+   colour 13, extended-key flag 1), which makes the routine's word list empty: Return is then not a key (the routine
+   stays in its loop; with words it returns the lit word's hotkey). DOSBox-X s120: Return on the menu changes
+   nothing. Client: the keyboard's Return is ignored on Curse's menu (`PartyMenuScreen`); the pad's A takes the
+   pointed entry.
 
 Enabled bytes (OVR 0x201D5–0x20279), `CotabStartMenu.Enabled`:
 
@@ -145,7 +202,9 @@ plus the calls and the ending. On 600 cases (seed 1201: 51 Begin, 49 quit, 500 k
 **Load** `tpov_00a1:37b5` (`cotab-ecl.md` §7 "Loading a save"). It does not leave the menu: the menu stays up with the
 loaded party, and DS:4FDB = 1 makes Begin enter the loaded game. Engine: `PorGame.LoadCotabSave` loads (memory, LoadChar
 per member, map and wall sets) and runs nothing; `RunCotabBegin` then runs `EclVm.RunLoadedGame`. Load is offered only
-with nobody current.
+with nobody current. Its slot question is the routine's own string "Load Which Game: " (OVR 0x1EE80, in the constant pool
+ahead of `:37b5`; key `PartyMsg.LoadWhich`, in the catalogue since s95) followed by the letters of the saves present;
+the Client's slot menu prints it on a Curse module (DOSBox-X s120: row 24 equal).
 
 **Drop** `tpov_00a7:25da`:
 1. Two yes / no questions: `PartyMsg.Drop` + name + `PartyMsg.Forever`, then `PartyMsg.AreYouSure`.
@@ -181,8 +240,13 @@ tests nothing first; a missing file is no error). Callers: the loader, the save 
 1. The window cleared.
 2. The source menu: `PartyMsg.AddFrom` and the words `PartyMsg.AddSources`. C → DS:759E = 0 (Curse files), P → 1
    (Pool of Radiance), H → 2 (Hillsfar); E or Escape leaves.
-3. `tpov_00a1:0465` builds the list. With 0 it is the save path's `*.guy` through `tpov_00a1:008b`; with 1 and 2 the
-   other games' patterns (`cotab-por-import.md`).
+3. `tpov_00a1:0465` builds the list in the save folder (DS:5C0A) through the scan `tpov_00a1:008b`: with 0 `*.guy`,
+   with 1 `*.cha` and then `*.sav`, with 2 `*.hil` (the patterns at `tpov_00a1:044d`–`045f`). The scan takes only files
+   of the mode's size (DS:0511 + mode·2: 422, 285, 188), reads the name at DS:0508 + mode (0, 0, 4: a 16-byte Pascal
+   string, a C string for Hillsfar) and one byte at DS:050B + mode·2 (0xF7, 0x84: the NPC byte; not read in mode 2).
+   A file is left out when that byte is above 0x7F or its name, padded to 15, equals a party member's. The row is the
+   name padded to 15 with spaces (DS:04F8); when the file name's characters 9–12 are `.SAV` (`tpov_00a1:0075`) the
+   note `PartyMsg.AddSavedGame` (`:007a`) and the file name's 7th character follow; 40 characters at most.
 4. The list `tpov_0104:0e9f` with the word `PartyMsg.AddWord` and the prompt `PartyMsg.AddPrompt`.
 5. On Return or A, for an entry not marked (`PartyMsg.AddMark`):
    - LoadChar `tpov_00a1:22a0` (DS:759E's conversion) into a new record;
@@ -215,10 +279,17 @@ Otherwise the message, tested in this order with signed ≥ 1:
 0x10C / 0x10D are the paladin and ranger level bytes of the class levels 0x109.. (`cotab-character-format.md`), 0x11B
 the alignment.
 
-Client: only the Curse source is built. Its list is the roster folder's `.GUY` files (`CotabRosterFiles.List`),
-LoadChar through `CotabSaveGame.LoadChar` on the menu's game VM (Curse's recalculations, `--cotab DIR`). Pool and
-Hillsfar show "not in this build": their conversions exist in the character manager (`CotabPorImport`,
-`CotabHillsfarImport`) but are not wired to the menu yet.
+Client: the three sources are built (`GoldBox.Characters.CotabAddSources`: the list and LoadChar by mode; s120). The
+folder is the roster folder (the program's save folder). Curse: LoadChar through `CotabSaveGame.LoadChar` on the menu's
+game VM (Curse's recalculations, `--cotab DIR`). Pool: `CotabPorImport.ConvertRecord`, the side files `NAME.swg` /
+`NAME.fx` by the converted name, PoR's kept effects, then the same LoadChar. Hillsfar: `CotabHillsfarImport.FromFolder`
+(`hillsfar-import.md`). Both use the character manager's fixed conversions (`original-bugs.md`: the Strength slip, a
+saved-game member's racial effects, Hillsfar's lost items and effects) and need Curse's program tables; without them
+the source shows "not in this build". The Pool list was seen in DOSBox-X (s74, `fixtures-private/cotab/por-import`:
+four `.CHA` names, two saved-game rows with the letter, no NPC file) and is a flow test; the row's text beyond that
+(the note's column) and the Client's page were not compared with DOSBox-X this session `[?]`. `[?]` When Hillsfar's
+merge finds the stored name but not the file named like the `.HIL`, the program waits for a disk; the Client's pick
+does nothing.
 
 **Create, Modify, Train, H, View.** Create (`:0752`), Modify (`:2830`), Train (`:4d07`), H (`tpov_00fe:0eed`) and
 the icon editor (`:3ec6`) are in §4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
@@ -502,7 +573,12 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
 1. **Slot.** The slot menu: `tpov_0104:03d8` with the slot letters; with DS:4FD3 = 2 (camp) one byte argument is 1
    instead of 0 (`[?]` its meaning is not read). Escape leaves.
 2. **Disk space.** DS:759E = 0, the save path checked (`FUN_31ec:0655`). The bytes needed: 0x3208 when `SAVGAMx.DAT` is
-   not there yet, plus the members' files (`FUN_31ec:3dab`). Too little space: a message, and nothing is written.
+   not there yet (root:60d1), plus `FUN_31ec:3dab` over the party list: 0x1A6 a member, 0x3F an item, 9 an effect.
+   The free bytes are DiskFree of the save path's drive (root:820e with UpCase(DS:5C0B) − 0x40). The save goes on when
+   the free count is not negative and either above 0xFFFF or at least the bytes needed (an unsigned 16-bit compare).
+   Else the message `tpov_00a1:3ecc` ("Can't save.  No room on this disk.", OVR 0x1F5FD, no catalogue key) through
+   root:561a in colour 14, and nothing is written. The engine does not model disk space (s120: read, not ported: its
+   saves are other files on another file system).
 3. **Open.** `SAVGAMx.DAT` is opened for writing. On a DOS error: on drives A: and B: a message and another try (a disk
    swap); on C: and above the error text, and the save gives up.
 4. **Header cells.** $4BFC = DS:4FC2 (speed), $4BFF = DS:4FD7 × 2 + DS:4FD8, $7F12 = DS:5C08 (disk).
@@ -549,12 +625,19 @@ Checked (`CotabSaveWriterTests`):
 
 ## 7. Open `[?]`
 
-- The title menu (Play / Demo, the demo's script 82 loop) and the introduction: not built.
-- J and the debug flag DS:75A1.
+- J (OVR 0x2064D): ported (§1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
+  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes beyond the menu's entries (Train and H offered
+  outside a hall) is not read `[?]`.
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
 - The icon editor: what its scratch slot 11 leaves for the overland marker. H: the refusal's second colour byte 15
   (read as the ground). Neither routine was compared with DOSBox-X: both are matched under emulation only.
-- Add's Pool and Hillsfar sources: the character manager's conversions, not wired.
+- Add's Pool and Hillsfar lists: not compared with DOSBox-X pixel for pixel (§4 Add); the missing-file wait.
 - Begin's redraw choices: display only.
-- The writer's disk-space check: not modelled.
+- The writer's disk-space check (§5 step 2): read, not modelled.
 - PROGRAM 0's Load: allowed by the routine only with an empty party; the Client's hall runs it as the start menu's.
+  Read s120: the handler `tpov_003c:30fe` runs `tpov_00a7:0000` and `:01cc`, then the redraw `tpov_00ed:2a29` unless
+  DS:72A4 = 0x50 or $4BE6 ≠ 0, and the script goes on after the PROGRAM command. The loader `tpov_00a1:37b5` is the
+  same as from the start menu: the save's memory areas (the script area with them), DS:4FDB := 1, DS:4FD4 := DS:4FD3,
+  DS:4FD3 := 0. So after a hall Load and Begin the running script continues at its old position over the loaded
+  areas, with DS:4FDB still set until the area loop's next entry clears it. `[?]` What that run does (the old PC in
+  the loaded script bytes, the switch to the save's script $4BF2) was not followed or run under emulation; not ported.

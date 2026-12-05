@@ -19,12 +19,18 @@ public interface IFireworksScreen
     byte ReadKey();
 
     /// <summary>
-    /// One pass of <c>:09f4</c>'s loop that fired no burst (a Random(10000) draw only). Its time is the CPU's [?]
-    /// (<see cref="CotabFireworks.PassTime"/>).
+    /// One pass of <c>:09f4</c>'s loop that fired no burst (a Random(10000) draw only; no Delay: its time is the
+    /// machine's, <see cref="CotabFireworks.PassInstructions"/>).
     /// </summary>
     void Pass();
 
-    /// <summary>One spark step <c>:04f7</c> drawn (no Delay in it: its time is the CPU's and the BIOS's [?]).</summary>
+    /// <summary><c>:00b8</c> done (the Real maths of 3 groups and 120 sparks; <see cref="CotabFireworks.SetupInstructions"/>).</summary>
+    void SetUp();
+
+    /// <summary>
+    /// One spark step <c>:04f7</c> drawn (no Delay in it: its time is the machine's,
+    /// <see cref="CotabFireworks.StepInstructions"/> and <see cref="CotabFireworks.PixelCallInstructions"/> per pixel call).
+    /// </summary>
     void SparkStep();
 }
 
@@ -33,8 +39,12 @@ public interface IFireworksScreen
 /// <list type="bullet">
 /// <item><c>:09f4</c> <see cref="Run"/>: GetMem 0xAC8 (3 groups × 40 sparks × 0x17 bytes) at DS:4AE6; until a key
 /// (DS:4AFA): Random(10000), and only a 0 fires a burst (<see cref="CotabEndBursts.Launch"/>); after the burst
-/// KeyPressed and, when a key waits, ReadKey into DS:4AFA (an extended key's 0 keeps the loop going until the next
-/// burst reads its second byte); then FreeMem.</item>
+/// KeyPressed and, when a key waits, ReadKey into DS:4AFA (<c>:0b45</c>–<c>:0b5d</c>). The CRT unit's ReadKey
+/// (<c>root:86fd</c>) answers 0 for an extended key and keeps its scan code in DS:8CBF, which makes KeyPressed
+/// (<c>root:86eb</c>) true: the 0 keeps the loop going and the KeyPressed after the next burst reads the scan code
+/// and ends it, so an arrow or function key ends the fireworks one burst later than any other key (an original bug;
+/// the Client's screen never answers 0: docs/re/original-bugs.md, "An arrow key ends the fireworks a burst late");
+/// then FreeMem.</item>
 /// <item>A burst: x = y = 0x41, the speeds; the path <c>:085e(0, 60, …)</c> worked out without drawing (its 60
 /// Delay(15) still run); <c>:00b8</c> sets the sparks up at its end; the speeds put back, x = y = 0x41, the path again
 /// drawn <c>:085e(1, 60, …)</c>; then <c>:079b</c>: DS:4AEA + 1 spark steps <c>:04f7</c> and the picture put back under
@@ -97,13 +107,37 @@ public sealed class CotabFireworks
     public static readonly Real48 Sixteen = new(0x0085, 0, 0);
 
     /// <summary>
-    /// [?] The time of one empty pass of <c>:09f4</c> (a Random(10000) and a compare), which the CPU sets: about 10,000
-    /// passes come between bursts. Measured in DOSBox-X (s116, see cotab-ecl.md).
+    /// The fireworks' pace. The unit calls Delay (<c>root:868c</c>) only in the rocket's path (15 ms a step, <c>:0957</c>)
+    /// and the flash (1 ms, <c>:0081</c> / <c>:00a6</c>): the empty passes, <c>:00b8</c> and the spark steps run as fast
+    /// as the machine does. The counts below are the instructions the program executes (counted under unicorn, s117:
+    /// 12 bursts, 483 spark steps, the step fit's rms 131 instructions), and the Client plays them at
+    /// <see cref="InstructionsPerMillisecond"/>, DOSBox-X's 3000 cycles (the project's test setting). Checked against
+    /// DOSBox-X (EGA, 3000 cycles, 47 and 48 bursts recorded at 60 frames a second, s117 and s120): a burst every 3.05
+    /// and 3.08 s on average, the drawn rocket 0.90 s (60 × 15 ms), the sparks 0.73 s (docs/re/cotab-ecl.md §5b).
     /// </summary>
-    public static TimeSpan PassTime { get; set; } = TimeSpan.FromTicks(1000); // 0.1 ms
+    public static int InstructionsPerMillisecond { get; set; } = 3000;
 
-    /// <summary>[?] The time of one spark step <c>:04f7</c> (BIOS pixel calls only; measured in DOSBox-X, s116).</summary>
-    public static TimeSpan SparkStepTime { get; set; } = TimeSpan.FromMilliseconds(40);
+    /// <summary>One empty pass of <c>:09f4</c> (Random(10000) and the compare): about 10,000 come between bursts.</summary>
+    public const int PassInstructions = 43;
+
+    /// <summary><c>:00b8</c> (mean; a pause of about a third of a second before the rocket is drawn).</summary>
+    public const int SetupInstructions = 986_860;
+
+    /// <summary>One spark step <c>:04f7</c> without its pixel calls (four loops over 120 records).</summary>
+    public const int StepInstructions = 16_738;
+
+    /// <summary>
+    /// One BIOS pixel or palette call: 34 of the caller's loop (the step fit's slope, counted) and 81 for <c>Intr</c>
+    /// (<c>root:813b</c>) and DOSBox-X's INT 10h. [?] The 81 is measured, not counted (the emulator's own BIOS and the
+    /// time it charges for the video ports are not in the program): the value that gives the recorded pace, a burst
+    /// every 3.05 s (s117) and 3.08 s (s120) and the sparks on the screen for 0.73 s (s120); a burst makes about
+    /// 14,300 calls. s117's 71 gave a burst every 3.00 s and sparks 6% short of the recording.
+    /// </summary>
+    public const int PixelCallInstructions = 115;
+
+    /// <summary>The time the reference machine takes for <paramref name="instructions"/>.</summary>
+    public static TimeSpan MachineTime(long instructions) =>
+        TimeSpan.FromTicks(instructions * TimeSpan.TicksPerMillisecond / InstructionsPerMillisecond);
 
     /// <summary>The video byte DS:5000 (0 CGA, 1 EGA, 2 Tandy): the spark colours and the flash.</summary>
     public byte Video { get; }
@@ -387,6 +421,7 @@ public sealed class CotabFireworks
             short x = Origin, y = Origin, vx = (short)b.SpeedX, vy = (short)b.SpeedY;
             Path(false, PathSteps, ref x, ref y, ref vx, ref vy, random, screen);
             Setup(x, y, (short)b.SpeedX, vy, b.Sizes, random, screen);
+            screen.SetUp();
             short x2 = Origin, y2 = Origin, vx2 = (short)b.SpeedX, vy2 = (short)b.SpeedY;
             Path(true, PathSteps, ref x2, ref y2, ref vx2, ref vy2, random, screen);
             Burst(screen);

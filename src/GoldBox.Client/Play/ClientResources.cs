@@ -16,6 +16,9 @@ public sealed class ClientResources
     /// <summary>The fight's texts (also the effect messages a camp Cast shows, <see cref="CampScreens"/>).</summary>
     public CombatText CombatTexts { get; init; } = new();
     public Func<int, string?> ItemWord { get; init; } = _ => null;
+
+    /// <summary>Curse's item name routine (<c>ItemNames.Compose</c>'s <c>cotab</c>): the words came from a Curse module's keys.</summary>
+    public bool CotabItemNames { get; init; }
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
     /// <summary>The ITEMS table (the stat recalculation START 0x1758 reads the readied items' base bytes), or null.</summary>
     public BaseItemTable? ItemTypes { get; init; }
@@ -140,6 +143,9 @@ public sealed class ClientResources
                 : keyed is not null && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal))
                     ? w => keyed.TryGetValue(CotabTextCatalog.ItemWordKey + w, out var word) ? word : w is >= 1 and <= 255 ? "" : null
                 : _ => null,
+            // Curse's name routine (tpov_00ed:0466) on a module that carries Curse's item words.
+            CotabItemNames = program is null && keyed is not null
+                && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)),
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null

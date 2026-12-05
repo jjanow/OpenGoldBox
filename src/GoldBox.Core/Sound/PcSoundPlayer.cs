@@ -34,6 +34,8 @@ public enum SoundCue
     Fireball = 12,
     /// <summary>A missile arrives.</summary>
     MissileIn = 13,
+    /// <summary>Curse: the introduction's tune 12 (the cue word DS:25C8; <c>tpov_0039:0632</c>). PoR's word plays nothing.</summary>
+    Title = 14,
 }
 
 /// <summary>

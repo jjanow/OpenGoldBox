@@ -110,6 +110,10 @@ bool startAtMenu = options.Area is null && options.Save is null;
 bool isCotab = false;
 // The next Curse new game's start (tpov_0060:0054 at start-up; tpov_0060:06e5 after an area loop).
 var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
+// The title menu (Play / Demo) before the next Curse start menu: START's main program shows it at start-up and after a
+// demo run (root:017f, root:02d1), by its time-out; null: none.
+TimeSpan? cotabTitle = GoldBox.Core.Game.CotabTitle.TimeOut(startUp: true, afterDemo: false);
+IReadOnlyDictionary<string, string> cotabTexts = new Dictionary<string, string>();
 PorViewArt? menuContent = null;
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
@@ -305,6 +309,7 @@ else
             // Curse's start menu (tpov_00a7:01cc) on the same screen as PoR's party menu, and its hall (PROGRAM 0).
             var texts = new PartyMenuTexts(program, player.Resources);
             var moduleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();
+            cotabTexts = moduleTexts;
             CotabMenuHooks Hooks(GoldBox.Data.Por.CotabStartState start) => new()
             {
                 NewGame = (party, st) => game = WithSound(PorGame.CotabNewGame(content, art, party, who, seed, st)),
@@ -321,10 +326,12 @@ else
                 RosterDeletes = () => settings.RosterDeletes,
                 Start = start,
                 Program = cotabProgram,
+                TitleTimeOut = cotabTitle,
             };
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
             {
                 Cotab = Hooks(cotabNext),
+                ProgramWord = () => player.ProgramWord,
                 SaveSlots = Slots,
                 Saves = player.Saves,
                 SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCotab(slot, g, "menu"),
@@ -621,7 +628,7 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         {
             Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs },
             SpellName = player!.Resources.SpellName,
-            ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord).Trim(),
+            ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames).Trim(),
             CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
             GameFolders = GameFolders(),
         },
@@ -663,7 +670,26 @@ GoldBox.Characters.IRulesCheck? RulesCheck()
 IScreen? CotabMenuAfter(PorGame ended, IScreenHost host)
 {
     cotabNext = new GoldBox.Data.Por.CotabStartState(Facing: 2, Pictures: ended.CotabPictures, Animation: ended.CotabAnimation);
-    return NewMenu(host);
+    // After a demo run (DS:4FD5 still set): the introduction again, then the title menu with the shorter time-out
+    // (root:02c7–031f); after a played game the start menu at once.
+    bool afterDemo = ended.Vm.NewGameAlternate;
+    cotabTitle = GoldBox.Core.Game.CotabTitle.TimeOut(startUp: false, afterDemo);
+    if (NewMenu(host) is not { } menu)
+        return null;
+    return afterDemo && CurseIntroScreen(host, () => host.Replace(menu)) is { } intro ? intro : menu;
+}
+// Curse's introduction tpov_0039:0632 (TITLE blocks 1–4, tune 12, the credits page), or null when the module lacks its
+// pictures or texts (an older import).
+CotabIntroScreen? CurseIntroScreen(IScreenHost host, Action done)
+{
+    if (clientArt is null || menuContent is null || player is null)
+        return null;
+    var blocks = clientArt.CotabIntroBlocks();
+    var texts = cotabTexts;
+    var intro = new CotabIntroScreen(blocks, [.. blocks.Select(b => b is null ? 0 : palette.Base(b.PaletteRgb))], menuContent.Font,
+        i => texts.GetValueOrDefault(GoldBox.Data.Cotab.CotabTextCatalog.IntroKey + i.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        () => player.Sound.Cue(GoldBox.Core.Sound.SoundCue.Title), done);
+    return intro.Empty ? null : intro;
 }
 IScreen? NewMenu(IScreenHost host)
 {
@@ -809,9 +835,17 @@ using var window = new GoldBoxGame(
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
-            // Curse: its title (Play / Demo) and introduction are not built; the start menu comes first.
+            // Curse: the introduction tpov_0039:0632 unless ParamStr(1) is the program's start word (root:0169), then
+            // the title menu (the flow's first request, PartyMenuFlow.CotabTitleMenu) on the menu's screen.
             if (isCotab)
-                return menu;
+            {
+                if (!GoldBox.Core.Game.CotabTitle.PlaysIntro(GoldBox.Core.Game.CotabTitle.ParamStr(player.ProgramWord, 1),
+                        cotabTexts.GetValueOrDefault(GoldBox.Data.Cotab.CotabTextCatalog.StartWordKey))
+                    || CurseIntroScreen(host, host.Pop) is not { } curseIntro)
+                    return menu;
+                host.Push(menu);
+                return curseIntro;
+            }
             // The introduction first (GAME.OVR 0x6FB: logo, title, credits), as the program runs it before the code
             // wheel and the party menu. A start from a save or an area skips it, as the program's debug start does, and
             // so does the start word when it is the program's debugging word (START 0x116: ParamStr(1) equal skips the

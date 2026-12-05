@@ -162,7 +162,7 @@ public sealed partial class CombatChooser
     private bool Detect => View.Fight?.List.Any(m => m[FightRules.Hostile] == 0 && m.HasEffect(5)) ?? false;
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources().ItemWord, Detect).Trim());
+        AmigaView.Case(ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames).Trim());
 
     private string SpellLabel(int spell) =>
         AmigaView.Case(SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture));   // the Amiga draws the stored case
@@ -422,7 +422,7 @@ public sealed partial class CombatChooser
             armour = eq[FightRules.SlotBodyArmour];
         }
         page.Texts.AddRange(AmigaView.Sheet(CombatSheet.Build(Resources(), c, weapon, armour,
-            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect).Trim()),
+            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames).Trim()),
             WeaponSetQol.Spare(c, weapon, View.Fight?.Items)), c, page.AmigaTexts));
         return page;
     }

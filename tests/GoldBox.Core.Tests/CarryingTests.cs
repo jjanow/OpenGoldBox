@@ -132,4 +132,24 @@ public class CarryingTests
         arrows[0x39] = 12;
         Assert.Equal("12 Arrows ", ItemNames.Compose(arrows, Word));
     }
+
+    /// <summary>Curse's name routine (tpov_00ed:0466): the two ammunition types (0x49, 0x1C) keep the plural off the
+    /// first word written when it is 0x87 as well as 0xB1; PoR's routine does so for 0xB1 only.</summary>
+    [Theory]
+    [InlineData(0x49)]
+    [InlineData(0x1C)]
+    public void Curse_ammunition_takes_no_plural_on_word_0x87(int type)
+    {
+        static string? W(int w) => w switch { 3 => "Arrow", 0x87 => "Blessed", 0xB1 => "Silver", _ => null };
+        var it = new byte[EclCharacter.ItemRecordSize];
+        it[0x2E] = (byte)type;
+        it[0x30] = 3;
+        it[0x31] = 0x87;
+        it[0x39] = 12;
+        Assert.Equal("12 Blessed Arrows ", ItemNames.Compose(it, W, cotab: true));
+        Assert.Equal("12 Blesseds Arrow ", ItemNames.Compose(it, W));
+        it[0x31] = 0xB1;
+        Assert.Equal("12 Silver Arrows ", ItemNames.Compose(it, W, cotab: true));
+        Assert.Equal("12 Silver Arrows ", ItemNames.Compose(it, W));
+    }
 }

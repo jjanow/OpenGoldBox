@@ -139,6 +139,83 @@ public class CotabStartMenuFlowTests
         Assert.Equal(3, r.Asked.OfType<ChoiceRequest>().Count()); // Add's source, the save slot, Exit
     }
 
+    /// <summary>tests/fixtures-private/&lt;name&gt;, or null.</summary>
+    private static string? Fixtures(params string[] name)
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine([d.FullName, "tests", "fixtures-private", .. name]);
+            if (Directory.Exists(p))
+                return p;
+        }
+        return null;
+    }
+
+    private static void CopyInto(string from, string to, Func<string, bool>? which = null)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var f in Directory.EnumerateFiles(from).Where(f => which?.Invoke(Path.GetFileName(f)) ?? true))
+            File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+    }
+
+    /// <summary>Add's Pool source over the files of the DOSBox-X run (fixtures-private/cotab/por-import: the list
+    /// showed the four .CHA names, then the two saved-game members with their letter, not the NPC file).</summary>
+    [CotabDataFact]
+    public void Add_from_pool_lists_cha_then_sav_files_and_converts_the_pick()
+    {
+        if (Fixtures("cotab", "por-import", "por") is not { } por)
+            return;
+        using var r = Start();
+        CopyInto(por, r.Roster);
+        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(1); // Pool (DS:759E = 1)
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // BAKSHI
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // the second saved-game member
+        r.Answers.Enqueue(new ListAnswer(1, 0)); // the list's Exit
+        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(0); // yes
+        r.Answers.Enqueue(0); // unsaved: yes again
+        r.Flow.Run();
+        var first = r.Asked.OfType<PickRequest>().First();
+        Assert.Equal(6, first.Rows.Count);
+        Assert.Equal(["* BAKSHI", "PHINEAS", "RHIANNON", "THRENDER GRONE"], first.Rows.Take(4).Select(x => x.TrimEnd()));
+        Assert.EndsWith("from saved game B", first.Rows[4]);
+        Assert.Equal(15 + "from saved game B".Length, first.Rows[4].Length);
+        Assert.Equal(2, r.Flow.Party.Members.Count);
+        var bakshi = r.Flow.Party.Members[0];
+        Assert.Equal("BAKSHI", bakshi.Name);
+        Assert.Equal(300, bakshi.Record[0x103] | bakshi.Record[0x104] << 8); // the conversion's platinum
+        Assert.Equal(0, bakshi.Record[0x143]); // the join's icon slots
+        Assert.Equal(1, r.Flow.Party.Members[1].Record[0x143]);
+        Assert.Empty(bakshi.Items); // PoR's items are not imported
+    }
+
+    /// <summary>Add's Hillsfar source: the folder's 188-byte .HIL files by name; a pick is LoadChar's mode 2.</summary>
+    [CotabDataFact]
+    public void Add_from_hillsfar_lists_hil_files_and_adds_the_pick()
+    {
+        if (Fixtures("hillsfar", "run1", "in") is not { } hil)
+            return;
+        using var r = Start();
+        CopyInto(hil, r.Roster);
+        int files = Directory.EnumerateFiles(hil).Count(f => f.EndsWith(".HIL", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length == 188);
+        Assert.True(files > 0);
+        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(2); // Hillsfar (DS:759E = 2)
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(0);
+        r.Answers.Enqueue(0);
+        r.Flow.Run();
+        var first = r.Asked.OfType<PickRequest>().First();
+        Assert.Equal(files, first.Rows.Count);
+        Assert.Single(r.Flow.Party.Members);
+        Assert.Equal(first.Rows[0][2..].TrimEnd(), r.Flow.Party.Members[0].Name); // the rows are the flow's own list: marked by now
+        // the second list shows the pick marked
+        Assert.StartsWith("* ", r.Asked.OfType<PickRequest>().Last().Rows[0]);
+    }
+
     [CotabDataFact]
     public void An_unsaved_party_asks_again_and_no_saves_and_stays()
     {

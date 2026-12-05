@@ -10,11 +10,14 @@ namespace GoldBox.Client.Play;
 /// The screen <see cref="CotabFireworks"/> draws on in the Client (Curse's closing fireworks over BIGPIC 122): a copy
 /// of the rendered 320 × 200 screen taken once (<see cref="Capture"/>, by the explore screen's big-picture draw), read
 /// and written by the burst routines on the game's worker thread, and the written pixels laid over every later frame
-/// (<see cref="Overlay"/>). The program's waits become pauses: each Delay (the rocket's 15 ms steps), each spark step
-/// (<see cref="CotabFireworks.SparkStepTime"/> [?]) and the empty passes between bursts (<see cref="CotabFireworks.PassTime"/>
-/// [?]). A key pressed meanwhile is remembered and taken by the KeyPressed after the next burst, as the program polls only
-/// there; any key ends the loop [?] (the Client's key answer carries no code, so an extended key's first 0 is not
-/// modelled). The palette flash (1 ms) is not drawn [?].
+/// (<see cref="Overlay"/>). The program's waits become pauses: each Delay (the rocket's 15 ms steps, the flash's 1 ms)
+/// and the machine's time for the empty passes, the burst set-up, the spark steps and every pixel call
+/// (<see cref="CotabFireworks.MachineTime"/>: the program's instruction counts at DOSBox-X's 3000 cycles). The pixel
+/// calls' time is paid with the next Delay or step, so a frame shows the end of a step, never a half-drawn one (the
+/// program's sparks are off the screen for part of each step). A key pressed meanwhile is remembered and taken by the
+/// KeyPressed after the next burst, as the program polls only there. Every key ends the loop: ReadKey never answers
+/// an extended key's 0 here, which in the program runs one more burst (an original bug: docs/re/original-bugs.md,
+/// "An arrow key ends the fireworks a burst late"). The palette flash (1 ms) is not drawn.
 /// </summary>
 public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IFireworksScreen
 {
@@ -28,6 +31,9 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
 
     /// <summary>The flush point of the empty passes: their time is paid in pauses of at least this.</summary>
     public static readonly TimeSpan PassFlush = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>The most a pause's overrun takes off the next pauses (<see cref="Pay"/>).</summary>
+    public static readonly TimeSpan MaxCredit = TimeSpan.FromMilliseconds(50);
 
     public bool Captured => _captured;
 
@@ -61,23 +67,30 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
     }
 
     /// <summary>[?] Outside the screen the BIOS reads and writes elsewhere in video memory; here a read gives 0 and a write is dropped.</summary>
-    public byte GetPixel(int x, int y) => x is >= 0 and < Width && y is >= 0 and < Height ? _pixels[y * Width + x] : (byte)0;
+    public byte GetPixel(int x, int y)
+    {
+        _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
+        return x is >= 0 and < Width && y is >= 0 and < Height ? _pixels[y * Width + x] : (byte)0;
+    }
 
     public void PutPixel(int x, int y, byte colour)
     {
+        _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
         if (x is < 0 or >= Width || y is < 0 or >= Height)
             return;
         _pixels[y * Width + x] = (byte)(colour & 0x0F); // EGA mode 0Dh keeps 4 bits (bit 7 would XOR; never set here)
         _written[y * Width + x] = true;
     }
 
-    public void Palette(byte register, byte value) { }
+    public void Palette(byte register, byte value) => _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
 
     public void Delay(int milliseconds) => Owe(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.Zero);
 
-    public void Pass() => Owe(CotabFireworks.PassTime, PassFlush);
+    public void Pass() => Owe(CotabFireworks.MachineTime(CotabFireworks.PassInstructions), PassFlush);
 
-    public void SparkStep() => Owe(CotabFireworks.SparkStepTime, TimeSpan.Zero);
+    public void SetUp() => Owe(CotabFireworks.MachineTime(CotabFireworks.SetupInstructions), TimeSpan.Zero);
+
+    public void SparkStep() => Owe(CotabFireworks.MachineTime(CotabFireworks.StepInstructions), TimeSpan.Zero);
 
     public bool KeyPressed()
     {
@@ -85,6 +98,7 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
         return _keyWaiting;
     }
 
+    /// <summary>Never 0: an extended key ends the loop as any other does (the program's extra burst is not kept).</summary>
     public byte ReadKey()
     {
         _keyWaiting = false;
@@ -98,14 +112,19 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
             Pay();
     }
 
-    /// <summary>The time owed as pauses; a key during them is remembered (the pause then runs on to its end).</summary>
+    /// <summary>
+    /// The time owed as pauses; a key during them is remembered (the pause then runs on to its end). A pause ends on
+    /// one of the Client's frames, later than asked: what it ran over is taken off the next ones (<see cref="_owed"/>
+    /// goes below zero), so the steps keep the program's pace on average instead of a whole frame each (s120: a spark
+    /// step took two 60 Hz frames, a burst 3.30 s). No more than <see cref="MaxCredit"/> is carried, so a stall of the
+    /// Client is not caught up in a rush.
+    /// </summary>
     private void Pay()
     {
         if (_owed <= TimeSpan.Zero)
             return;
         var clock = Stopwatch.StartNew();
         var total = _owed;
-        _owed = TimeSpan.Zero;
         while (clock.Elapsed < total)
         {
             var left = total - clock.Elapsed;
@@ -119,6 +138,9 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
             else
                 break;
         }
+        _owed = total - clock.Elapsed;
+        if (_owed < -MaxCredit)
+            _owed = -MaxCredit;
     }
 }
 

@@ -457,6 +457,7 @@ public static class CotabTextCatalog
         ["PartyMsg.AddSources"] = 0x235A6,
         ["PartyMsg.AddWord"] = 0x235D1,
         ["PartyMsg.AddMark"] = 0x235D6,
+        ["PartyMsg.AddSavedGame"] = 0x1B7AB, // the list scan tpov_00a1:008b: a *.SAV row's note before the slot letter (s120)
         ["PartyMsg.AddPaladinEvil"] = 0x235D9, // Add's three refusals
         ["PartyMsg.AddRangers"] = 0x235FD,
         ["PartyMsg.AddNoEvil"] = 0x23617,
@@ -466,6 +467,40 @@ public static class CotabTextCatalog
         ["PartyMsg.Reroll"] = 0x20710, // Create tpov_00a7:0752: the roll's question and the save question around the name
         ["PartyMsg.SaveCharacter"] = 0x20730,
         ["PartyMsg.SaveCharacterEnd"] = 0x20736,
+        // The introduction's credits page tpov_0039:01dd, in the order of the unit's constants (Core CotabIntro.CreditLines
+        // holds the positions; s117)
+        ["CotabIntro.0"] = 0x129,
+        ["CotabIntro.1"] = 0x14E,
+        ["CotabIntro.2"] = 0x152,
+        ["CotabIntro.3"] = 0x15D,
+        ["CotabIntro.4"] = 0x161,
+        ["CotabIntro.5"] = 0x16C,
+        ["CotabIntro.6"] = 0x181,
+        ["CotabIntro.7"] = 0x18B,
+        ["CotabIntro.8"] = 0x18F,
+        ["CotabIntro.9"] = 0x1A1,
+        ["CotabIntro.10"] = 0x1B2,
+        ["CotabIntro.11"] = 0x1C7,
+        ["CotabIntro.12"] = 0x1D7,
+        ["CotabIntro.13"] = 0x1E4,
+        ["CotabIntro.14"] = 0x1F1,
+        ["CotabIntro.15"] = 0x1FC,
+        ["CotabIntro.16"] = 0x20C,
+        ["CotabIntro.17"] = 0x219,
+        ["CotabIntro.18"] = 0x227,
+        ["CotabIntro.19"] = 0x233,
+        ["CotabIntro.20"] = 0x241,
+        ["CotabIntro.21"] = 0x24A,
+        ["CotabIntro.22"] = 0x255,
+        ["CotabIntro.23"] = 0x262,
+        ["CotabIntro.24"] = 0x26F,
+        ["CotabIntro.25"] = 0x279,
+        ["CotabIntro.26"] = 0x286,
+        ["CotabIntro.27"] = 0x293,
+        ["CotabIntro.28"] = 0x2A0,
+        ["CotabIntro.29"] = 0x2AB,
+        ["PartyMsg.FreeTrainingOn"] = 0x20190, // the start menu's J (OVR 0x2064D): DS:75A1 set / cleared
+        ["PartyMsg.FreeTrainingOff"] = 0x201A1,
         ["PartyMsg.ChangeHeading"] = 0x3BB0D, // H, the class change tpov_00fe:0eed: the list's heading and prompt word,
         ["PartyMsg.ChangeNotQualified"] = 0x3BB1C, // the refusal after the name, the message around the class name
         ["PartyMsg.ChangeSelect"] = 0x3BB2F,
@@ -529,7 +564,8 @@ public static class CotabTextCatalog
             or "PartyMsg.ChangeIsNow" or "PartyMsg.ChangeIsNowEnd"
             or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
             || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
-            || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
+            || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal)
+            || k.StartsWith(IntroKey, StringComparison.Ordinal) || k is "PartyMsg.FreeTrainingOn" or "PartyMsg.FreeTrainingOff")
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;
@@ -548,6 +584,10 @@ public static class CotabTextCatalog
     /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
         Enumerable.Range(0, 12).Select(i => KeyValuePair.Create($"PartyMsg.MenuEntry{i}", DataSegmentImage + 0x553 + 42 * i))
+            .Append(KeyValuePair.Create(StartWordKey, 0x0))
+            .Append(KeyValuePair.Create(TitlePromptKey, 0x6))
+            .Append(KeyValuePair.Create(TitleWordsKey, 0x25))
+            .Append(KeyValuePair.Create(DebugWordKey, DataSegmentImage + 0x24EE))
             .Append(KeyValuePair.Create("PartyMsg.MenuHotkeys", DataSegmentImage + 0x52A))
             .Concat(Enumerable.Range(0, 8).Select(c => KeyValuePair.Create($"PartyMsg.Race{c}", DataSegmentImage + 0xE9E + 10 * c)))
             .Concat(Enumerable.Range(0, 18).Select(c => KeyValuePair.Create($"PartyMsg.Class{c}", DataSegmentImage + 0xCB8 + 27 * c)))
@@ -562,6 +602,14 @@ public static class CotabTextCatalog
     /// <summary>The icon editor's five menu lines (string[40]s at DS:0723 + 41·state, states 1..5: main, parts, colours,
     /// size, step; <c>tpov_00a7:3ec6</c>), keys <c>PartyMsg.IconMenu1</c> … <c>5</c> (<see cref="Image"/>).</summary>
     public const string IconMenuKey = "PartyMsg.IconMenu";
+
+    /// <summary>The main program's own constants (START's code segment 0, s117): the start word ParamStr(1) is compared
+    /// with (root:0000; equal skips the introduction), the title menu's prompt (root:0006) and its two words (root:0025).
+    /// <see cref="DebugWordKey"/>: the word ParamStr(2) is compared with (DS:24EE, copied to DS:8C94 at start-up; equal
+    /// skips the code wheel and lets the start menu's J toggle DS:75A1). <see cref="IntroKey"/> + n: the credits page's
+    /// texts (<see cref="Overlay"/>).</summary>
+    public const string StartWordKey = "PartyMsg.StartWord", TitlePromptKey = "PartyMsg.TitlePrompt",
+        TitleWordsKey = "PartyMsg.TitleWords", DebugWordKey = "PartyMsg.DebugWord", IntroKey = "CotabIntro.";
 
     /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
     public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",

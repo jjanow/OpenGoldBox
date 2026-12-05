@@ -28,6 +28,9 @@ public sealed class CombatScreen
     private readonly ScriptRunner _runner;
     private readonly CombatText _text;
     private readonly Func<int, string?> _itemWord;
+
+    /// <summary>Curse's item name routine (<c>ItemNames.Compose</c>'s <c>cotab</c>).</summary>
+    public bool CotabItemNames { get; init; }
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly ListPage _list = new();
 
@@ -1249,7 +1252,7 @@ public sealed class CombatScreen
             if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
-                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord), true, Chrome.Green);
+                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames), true, Chrome.Green);
                 cursorRow = box.Row;
                 int left = _view.WeaponTyped ?? int.MaxValue; // typed while DS:4A00 is set (CombatChooser.ShowPanel)
                 for (int row = 7; row <= 9; row++)

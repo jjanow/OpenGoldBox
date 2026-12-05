@@ -16,8 +16,10 @@ public static class ItemNames
     /// The name the game shows for <paramref name="item"/>. <paramref name="detect"/>: a party member has effect 5
     /// (detect magic), which adds "* " before a magical item (plus or save bonus &gt; 0, or cursed). A missing word
     /// shows as "#id". The result ends in a space as the program's does, and is cut to 40 characters.
+    /// <paramref name="cotab"/>: Curse's routine (<c>tpov_00ed:0466</c>, docs/re/cotab-items.md "Item names"), whose one
+    /// new branch keeps the two ammunition types' plural off for word 0x87 as well as 0xB1.
     /// </summary>
-    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false)
+    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false)
     {
         var s = new StringBuilder();
         if (detect && ((sbyte)item[Plus] > 0 || (sbyte)item[SaveBonus] > 0 || item[Cursed] != 0))
@@ -42,7 +44,7 @@ public static class ItemNames
                 || (k == 1 && vis > 4 && type != 0x56)
                 || (k == 2 && (vis & 1) == 0)
                 || (k == 3 && type == 0x56)
-                || (type is 0x49 or 0x1C && item[0x31] != 0xB1));
+                || (type is 0x49 or 0x1C && item[0x31] != 0xB1 && !(cotab && item[0x31] == 0x87)));
             if (plural)
             {
                 s.Append("s ");

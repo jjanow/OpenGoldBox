@@ -625,6 +625,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
+            CotabNames = Resources?.CotabItemNames ?? false,
             IsScroll = Resources?.IsScroll ?? (_ => false),
             ItemTypes = items ?? Resources?.ItemTypes,
             Halt = Halt,
@@ -659,7 +660,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5))).Trim());
+        AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false).Trim());
 
     /// <summary>The Items page's list cells while its frame is not drawn again (<see cref="CombatPage.ListCells"/>).</summary>
     private TextWindow? _itemsCells;
@@ -899,7 +900,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     }
 
     /// <summary>Load's slot menu: the letters A–J of the saves present and no Exit word (0x1F5FF–0x1F6C3 builds the list
-    /// from the letters only; DOSBox-X s21); Escape gives up. The slot, or null (none, Escape).</summary>
+    /// from the letters only; DOSBox-X s21); Escape gives up. Curse: its own prompt
+    /// ("Load Which Game: ", module key PartyMsg.LoadWhich; DOSBox-X s120). The slot, or null (none, Escape).</summary>
     public char? PickSlot()
     {
         bool loads = LoadGame is not null || Cotab is not null;
@@ -920,7 +922,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return null;
         }
         var words = slots.Select(s => s.ToString()).ToList();
-        if (ask(new ChoiceRequest(null, words, false, words.Count) { MenuPrompt = texts.LoadWhich }) is not int k
+        if (ask(new ChoiceRequest(null, words, false, words.Count) { MenuPrompt = CT("LoadWhich") ?? texts.LoadWhich }) is not int k
             || k < 0 || k >= slots.Count)
             return null;
         return slots[k];
