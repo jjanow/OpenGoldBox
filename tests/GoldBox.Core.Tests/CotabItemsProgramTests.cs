@@ -258,6 +258,124 @@ public class CotabItemsProgramTests
         Done(fails, n, 300);
     }
 
+    /// <summary>The thief skills <c>tpov_00fe:0aea</c> called directly, its unset bonus local [bp-2] set by the oracle
+    /// to the case's value.</summary>
+    [OracleFact]
+    public void Thief_skills_match_tpov_00fe_0aea()
+    {
+        int n = 0, special = 0;
+        var fails = new List<string>();
+        var ds = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
+        foreach (var k in Of("thief"))
+        {
+            var c = Build(k);
+            GoldBox.Characters.CotabVmHooks.ThiefSkillsAsProgram(c.All[0], ds, k.GetProperty("local").GetInt32());
+            special += c.Items.Any(i => i[0x34] != 0 && i[0x3E] is 0x8B or 0x82) ? 1 : 0;
+            CheckBytes(fails, n, k, c);
+            n++;
+        }
+        Assert.True(special > 100, $"only {special} cases with a special item");
+        Done(fails, n, 600);
+    }
+
+    /// <summary>
+    /// What <c>tpov_00fe:0aea</c>'s bonus local holds when the item handler <c>tpov_00af:1b04</c> calls it, run at
+    /// many stack depths: on kind 2 the low byte of the handler's frame pointer (pushed by <c>tpov_00e3:18d9</c>'s
+    /// entry, the call before), on kind 11 a stack byte nothing in the handler wrote (the emulator's fill 0xEE). The
+    /// skills after are the routine's with that value: no rule value, so the engine starts from 0 (original-bugs.md).
+    /// </summary>
+    [OracleFact]
+    public void The_item_handlers_thief_skills_start_from_a_stack_byte()
+    {
+        int n = 0, two = 0, eleven = 0;
+        var fails = new List<string>();
+        var ds = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
+        foreach (var k in Of("thiefsite"))
+        {
+            var c = Build(k);
+            int kind = c.Items[0][0x3E] & 0x7F, local = k.GetProperty("local").GetInt32();
+            int bp = k.GetProperty("handlerBp").GetInt32();
+            var writer = k.GetProperty("writer");
+            if (bp != k.GetProperty("sp").GetInt32() - 12)
+                fails.Add($"case {n}: the handler's frame pointer {bp:X}");
+            if (kind == 2)
+            {
+                two++;
+                if (writer.ValueKind != JsonValueKind.Array || writer[0].GetString() != "00e3" || writer[1].GetInt32() != 0x18D9)
+                    fails.Add($"case {n}: kind 2 written by {writer}");
+                if (local != (bp & 0xFF))
+                    fails.Add($"case {n}: kind 2 local {local:X} with the frame pointer {bp:X}");
+            }
+            else
+            {
+                eleven++;
+                if (writer.ValueKind != JsonValueKind.Null || local != 0xEE)
+                    fails.Add($"case {n}: kind 11 local {local:X} written by {writer}");
+            }
+            c.All[0].Record[0x17] = (byte)k.GetProperty("dex").GetInt32(); // 18d9(3) ran before (kind 2)
+            GoldBox.Characters.CotabVmHooks.ThiefSkillsAsProgram(c.All[0], ds, local);
+            string got = string.Join(",", c.All[0].Record.AsSpan(0xEA, 8).ToArray());
+            string want = string.Join(",", k.GetProperty("skills").EnumerateArray().Select(x => x.GetInt32()));
+            if (got != want)
+                fails.Add($"case {n} skills: {got} vs {want}");
+            n++;
+        }
+        Assert.True(two > 80 && eleven > 80, $"{two} kind 2, {eleven} kind 11");
+        Done(fails, n, 300);
+    }
+
+    /// <summary>The item handler's calls with the engine's own ability recalculation and thief skills (the rest logged).</summary>
+    private sealed class EngineCalls(EffectHandlers effects, GoldBox.Characters.CotabProgram ds, List<string> log) : ICotabItemCalls
+    {
+        public void CallHandler(byte kind, EclCharacter c, byte[] item, bool removed) => log.Add($"handler {kind} {(removed ? 1 : 0)}");
+        public void Recalc18d9(int which, EclCharacter c) => effects.CotabRecalculate(which, c);
+        public void ThiefSkills(EclCharacter c) => GoldBox.Characters.CotabVmHooks.ThiefSkillsAsProgram(c, ds, 0);
+        public void Damage(EclCharacter c, byte damage) => log.Add($"damage {damage}");
+        public void RemoveEffect(EclCharacter c, byte id) => log.Add($"remove 0 {id}");
+    }
+
+    /// <summary>
+    /// The item handler <c>tpov_00af:1b04</c> as the item screens run it, with the ability recalculation
+    /// <c>tpov_00e3:18d9</c> (<see cref="EffectHandlers.CotabRecalculate"/>) and the thief skills run for real on both
+    /// sides (the thief skills' local 0).
+    /// </summary>
+    [OracleFact]
+    public void Item_handler_with_its_recalculations_matches_the_program()
+    {
+        int n = 0, changed = 0;
+        var fails = new List<string>();
+        var kit = Kit.Value;
+        var ds = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
+        foreach (var k in Of("handlerfull"))
+        {
+            var c = Build(k);
+            var log = new List<string>();
+            var effects = new EffectHandlers(_ => 0) { Cotab = true, CotabClassLevels = kit.CotabClassLevels };
+            bool readied = k.GetProperty("readied").GetInt32() != 0;
+            var flags = CotabItemHandler.Run(c.All[0], c.Items[0], readied, new EngineCalls(effects, ds, log), kit.Spells,
+                kit.CotabMageSlotRows, asProgram: true);
+            // 18d9's own removal of effect 0x3E (Constitution below 20) is trapped and logged by the oracle; the
+            // engine's recalculation does it inside (no such effect in these cases)
+            string got = Log(log), want = WantLog(k).Replace("remove 62", "").Trim(' ', '|');
+            if (got != want)
+                fails.Add($"case {n} log: {got} vs {want}");
+            var cells = k.GetProperty("cells").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            var gotCells = new[] { flags.Ds759C ? 1 : 0, flags.Redraw ? 1 : 0, log.Any(l => l.StartsWith("damage", StringComparison.Ordinal)) ? 8 : 0 };
+            if (!gotCells.SequenceEqual(cells))
+                fails.Add($"case {n} cells {string.Join(",", gotCells)} vs {string.Join(",", cells)}");
+            changed += k.GetProperty("recordsAfter").TryGetProperty("0", out _) ? 1 : 0;
+            string gotFx = string.Join(" ", c.All[0].Effects.Select(e => Convert.ToHexString(e.AsSpan(0, 5))));
+            string wantFx = string.Join(" ", k.GetProperty("effectsAfter").EnumerateArray().Select(e =>
+                Convert.ToHexString(e.EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray())));
+            if (gotFx != wantFx)
+                fails.Add($"case {n} effects: {gotFx} vs {wantFx}");
+            CheckBytes(fails, n, k, c);
+            n++;
+        }
+        Assert.True(changed > 200, $"only {changed} cases with a changed record");
+        Done(fails, n, 600);
+    }
+
     /// <summary>
     /// The item handler's kind 1 unreadied (<c>tpov_00af:1b04</c>) with pending spells (bit 7): the program reads their
     /// entries past the 100-entry table; two of those say class 2: 0x89 at level 20, whose count is the low byte of the

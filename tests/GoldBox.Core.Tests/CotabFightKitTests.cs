@@ -89,6 +89,16 @@ public sealed class CotabFightKitTests
                 int at = FightSpells.CotabExperienceStride * c + 4 * l;
                 Assert.Equal(folder.CotabExperienceRows.AsSpan(at, 4).ToArray(), module.CotabExperienceRows.AsSpan(at, 4).ToArray());
             }
+        // With the slot gains (rules/levelStats.json, s117) the module's rows are the program's bytes from class 0's
+        // level 2 on: the gains lie in the rows' tails and the next rows' first eight bytes.
+        Assert.Equal(folder.CotabExperienceRows.AsSpan(8).ToArray(), module.CotabExperienceRows.AsSpan(8).ToArray());
+        // The item handler's magic-user slot rows DS:44AB: the module's are the program's through the experience table
+        // (the magic-user's gains, the thief's and the monk's rows); past it only the cells a file owns.
+        Assert.NotNull(folder.CotabMageSlotRows);
+        Assert.NotNull(module.CotabMageSlotRows);
+        Assert.Equal(CotabItemHandler.MageSlotRowsLength, module.CotabMageSlotRows.Length);
+        Assert.Equal(folder.CotabMageSlotRows.AsSpan(0, 0x100).ToArray(), module.CotabMageSlotRows.AsSpan(0, 0x100).ToArray());
+        Assert.Contains(module.CotabMageSlotRows.Take(66), b => b != 0);
         Assert.True(module.Spells is not null && new FightSpells(module.Spells, new EffectHandlers(_ => 0), _ => 0) { Cotab = true,
             CotabExperienceRows = module.CotabExperienceRows }.CotabModelled(56)); // Restoration runs on a module
     }
@@ -111,6 +121,26 @@ public sealed class CotabFightKitTests
         // A file without the table (a module imported before s116) gives none: the branch stays a no-op [?].
         Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = null }, PorRulesProfiles.Cotab13));
         Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = stats.ClassLevels with { DsOffset = 0x3EBC } },
+            PorRulesProfiles.Cotab13));
+    }
+
+    /// <summary>
+    /// The item handler's magic-user slot rows DS:44AB (tpov_00af:1b04 kind 1) travel in rules/levelStats.json's
+    /// mageSlotRows (s117): the module's kit has the program's 641 bytes, as the folder's, and its Ready runs kind 1.
+    /// </summary>
+    [CotabFact]
+    public void The_module_carries_the_mage_slot_rows_DS_44AB()
+    {
+        var (dir, _) = Module();
+        var stats = ModuleJson.Read<LevelStatsDocument>(Path.Combine(dir, LevelStatsDocument.RelativePath));
+        Assert.Equal(0x44AB, stats.MageSlotRows!.DsOffset);
+        Assert.Equal(641, stats.MageSlotRows.Bytes.Length);
+        var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!))!;
+        var module = PorFight.Kit(PorModule.Open(dir))!;
+        Assert.Equal(Curse.Value.Program.Ds.Slice(0x44AB, 641).ToArray(), module.CotabMageSlotRows);
+        Assert.Equal(folder.CotabMageSlotRows, module.CotabMageSlotRows);
+        Assert.Null(CotabFight.MageSlotRows(stats with { MageSlotRows = null }, PorRulesProfiles.Cotab13));
+        Assert.Null(CotabFight.MageSlotRows(stats with { MageSlotRows = stats.MageSlotRows with { DsOffset = 0x44AC } },
             PorRulesProfiles.Cotab13));
     }
 

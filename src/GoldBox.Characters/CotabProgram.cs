@@ -20,6 +20,48 @@ public sealed class CotabProgram
     /// Seek 2, BlockRead 0x810 bytes (the file's 2048 bytes after its 2-byte header).</summary>
     public byte[]? BaseItems { get; }
 
+    /// <summary>
+    /// True when the segment holds the character manager's tables (the race limits check; a program read from
+    /// <c>START.EXE</c> always does). False for <see cref="FromContent"/>'s segment: Create, Modify, the training hall
+    /// and the transfers read tables a module does not carry `[?]`.
+    /// </summary>
+    public bool HasCreationTables { get; } = true;
+
+    private CotabProgram(byte[] ds, byte[] baseItems, bool creationTables)
+    {
+        _ds = ds;
+        BaseItems = baseItems;
+        HasCreationTables = creationTables;
+    }
+
+    /// <summary>
+    /// The record recalculations' tables (<see cref="CotabVmHooks"/>: THAC0, saves, the thief tables, the spell table,
+    /// the slot gains, the class usability bits DS:3EA2 and the base items) from a module's decoded files, encoded at
+    /// Curse's offsets into an empty segment (<see cref="GoldBox.Data.Cotab.CotabFight.DataSegment"/>; cells no file
+    /// owns read 0). Null unless the content is Curse's with <c>rules/spells.json</c>, a <c>rules/levelStats.json</c>
+    /// with slot gains (s117 imports), the eight class bits of <c>records/itemTypes.json</c> and the item types, all at
+    /// the offsets the recalculations read.
+    /// </summary>
+    public static CotabProgram? FromContent(GoldBox.Data.Games.IGameContent content)
+    {
+        var classItemBits = content.ItemClassBits();
+        if (content.Game != GoldBox.Data.Games.GameProfiles.Cotab || content.RulesTables() is not { } rules
+            || content.ItemTypes() is not { } items || classItemBits is not { Count: 8 }
+            || rules.Spells is not { DsOffset: Spells } || rules.LevelStats is not { SlotGains: { Count: > 0 } gains } stats
+            || stats.Thac0.DsOffset != Thac0 || stats.Saves.DsOffset != Saves || stats.ThiefBase.DsOffset != ThiefBase
+            || stats.ThiefRace.DsOffset != ThiefRace || stats.ThiefDex.DsOffset != ThiefDex
+            || gains.Any(g => g.DsOffset != SlotGain + 99 * g.Class))
+            return null;
+        var ds = GoldBox.Data.Cotab.CotabFight.DataSegment(rules);
+        for (int c = 0; c < 8; c++)
+            ds[ClassItemMask + c] = (byte)classItemBits[c];
+        var table = new byte[0x810];
+        for (int t = 0; t < GoldBox.Core.Game.BaseItemTable.Count; t++)
+            for (int k = 0; k < GoldBox.Core.Game.BaseItemTable.EntrySize; k++)
+                table[t * 16 + k] = items[t, k];
+        return new CotabProgram(ds, table, creationTables: false);
+    }
+
     public CotabProgram(byte[] startExe, byte[]? itemsFile = null)
     {
         if (itemsFile is { Length: > 2 })

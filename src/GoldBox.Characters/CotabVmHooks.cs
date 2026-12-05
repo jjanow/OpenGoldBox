@@ -11,17 +11,28 @@ namespace GoldBox.Characters;
 /// fixed: the unreadied item's stats too, docs/re/original-bugs.md "Stats of an unreadied item").
 /// The thief skills' stale bonus and the special-0xB bonus are the original bugs fixed by default
 /// (docs/re/original-bugs.md "Thief skills +7", "Thief-skill bonus of a special item");
-/// <paramref name="faithful"/> keeps the program's values (7, the bonus left in the local) for byte comparisons.
+/// <paramref name="faithful"/> keeps the program's values (7 on the class recalculation, the bonus left in the local)
+/// for byte comparisons; the item handler's call of the thief skills starts from 0 in both (below).
 /// </summary>
 public static class CotabVmHooks
 {
+    /// <summary><c>tpov_00fe:0aea</c> as the program runs it with its bonus local [bp-2] holding
+    /// <paramref name="local"/> at the entry (the oracle's cases set it; no fix applied).</summary>
+    public static void ThiefSkillsAsProgram(EclCharacter c, CotabProgram ds, int local) =>
+        CotabPorImport.RecalcThiefSkills(c.Record, ds, local, c.Items);
+
     public static void Attach(EclVm vm, CotabProgram ds, bool faithful = false)
     {
         int residue = faithful ? 7 : 0;
         vm.CotabClassRecalc = c => CotabPorImport.RecalcClassStats(c.Record, ds, residue, c.Items, new int?[13], !faithful);
-        // tpov_00fe:0aea from the item handler tpov_00af:1b04 (kinds 2 and 11): the bonus local [bp-2] there holds what
-        // the handler's caller left `[?]` (not traced); faithful keeps 7 as on 03c6, fixed uses 0 like every other caller
-        vm.CotabThiefSkills = c => CotabPorImport.RecalcThiefSkills(c.Record, ds, residue, c.Items, !faithful);
+        // tpov_00fe:0aea from the item handler tpov_00af:1b04 (kinds 2 and 11): the bonus local [bp-2] is not a rule
+        // value there (traced s117 under emulation, cotab_items_oracle.py kind thiefsite). Kind 2: the low byte of the
+        // handler's own frame pointer, which the Dexterity recalculation tpov_00e3:18d9 called just before pushed into
+        // that stack byte, so it follows the stack depth of the screen the item was readied from. Kind 11: nothing in
+        // the handler writes the byte (what the handler's caller, or an interrupt, last left below the stack). Both
+        // runs start from 0 (docs/re/original-bugs.md "Thief skills from a readied item"); faithful keeps only the
+        // special-0xB bonus carried into skills 3-8.
+        vm.CotabThiefSkills = c => CotabPorImport.RecalcThiefSkills(c.Record, ds, 0, c.Items, !faithful);
         vm.CotabStatRecalc = c => CotabPorImport.RecalcStats(c.Record, c.Items, ds);
         var fixes = faithful ? CotabPorImport.LoadFixes.Faithful : CotabPorImport.LoadFixes.Fixed;
         vm.CotabLoadRecalc = c => CotabPorImport.RecalcLoad(c.Record, c.Items, ds, fixes, npcPass: true);

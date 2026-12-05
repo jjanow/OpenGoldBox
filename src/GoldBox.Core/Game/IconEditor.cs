@@ -23,6 +23,15 @@ namespace GoldBox.Core.Game;
 /// The kept values ([bp-4] head, [bp-5] weapon, [bp-6] size, [bp-0x15] the six colour bytes) are read when the editor
 /// starts and again after a No (0x1D1DE). The head's Keep reads the head from the party's first record (DS:5D92), the
 /// record being edited in both callers.
+/// <para>
+/// Curse of the Azure Bonds v1.3 runs the same routine at <c>tpov_00a7:3ec6</c> (OVR 0x23EAD; Create's step after the
+/// name, docs/re/cotab-start-menu.md §4a) on its own record (head 0x141, weapon 0x142, size 0x144, colours
+/// 0x145..0x14A, through the record's layout), its menu lines at DS:0723 + 41·state (<see cref="CotabMenuLines"/>)
+/// and the current character DS:6520. Its own part: on the main menu, color-1 and color-2 with the video byte DS:5000
+/// = 0 (CGA, <see cref="NoColour"/>) show a bottom-line message (root:579f, <c>PartyMsg.IconNoColour</c>) and stay on
+/// the main menu (<see cref="Refused"/>). A key the menu marks extended is ignored (the caller does not pass it).
+/// Matched on 700 emulated cases (<c>cotab_icon_oracle.py</c>).
+/// </para>
 /// </summary>
 public sealed class IconEditor
 {
@@ -44,6 +53,16 @@ public sealed class IconEditor
 
     /// <summary>DS:07BF + 41·state: the menu lines (string[40] each).</summary>
     public const int MenuLines = 0x07BF, MenuLineSize = 41;
+
+    /// <summary>Curse's menu lines: DS:0723 + 41·state.</summary>
+    public const int CotabMenuLines = 0x0723;
+
+    /// <summary>Curse only: the video byte DS:5000 is 0 (CGA), so the main menu refuses the two colour menus.</summary>
+    public bool NoColour { get; init; }
+
+    /// <summary>The last <see cref="Key"/> was a colour menu refused under <see cref="NoColour"/>: the caller shows
+    /// the message (root:579f, colour 14).</summary>
+    public bool Refused { get; private set; }
 
     /// <summary>The 1-based position (Pascal Delete / Insert at 0x1D3BD–0x1D3D4) of the four characters the colour line's
     /// third word replaces.</summary>
@@ -98,6 +117,7 @@ public sealed class IconEditor
     /// </summary>
     public bool Key(char k)
     {
+        Refused = false;
         switch (State)
         {
             case Menu.Main:
@@ -109,6 +129,11 @@ public sealed class IconEditor
                         break;
                     case '1':
                     case '2':
+                        if (NoColour)
+                        {
+                            Refused = true; // tpov_00a7:3ec6: DS:5000 = 0
+                            break;
+                        }
                         State = Menu.Colours;
                         HighNibble = k == '2';
                         break;

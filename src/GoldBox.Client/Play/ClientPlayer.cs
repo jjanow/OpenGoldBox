@@ -1893,7 +1893,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Saves = Saves,
             Quit = Quit,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
-            EditIcon = IconEditor is { } edit ? c => { edit(c); game?.Loop.IconEditorDone(); } : null,
+            // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130); what its scratch slots
+            // leave for Curse's overland marker is [?].
+            EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab()) game?.Loop.IconEditorDone(); } : null,
             Effects = effects,
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,

@@ -1037,15 +1037,15 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         // restored at 0x1D8A7 after the IconOk question), so it shows dark grey, row 24 and the frame's gaps too; Draw
         // swaps the whole frame (CombatScreen.SwapGrey). The boxes below give the colours as seen, swapped back here.
         Chrome.Box(f, 0, 0, 39, 23);
-        var old = new EclCharacter(ic.OldRecord);
+        var old = new EclCharacter(ic.OldRecord, ic.OldRecord.Length, ic.Character.Layout);
         void Pair(EclCharacter c, int y, string label)
         {
             Chrome.Text(f, font, 8, y / 8 - 1, label, Chrome.White);
             DrawIconPair(f, art.Combat, c, y);
-            Chrome.Text(f, font, 3, y / 8 + 3, AmigaView.Case(Fit(Texts("IconFrames") ?? "READY   ACTION", 30)), Chrome.White);
+            Chrome.Text(f, font, 3, y / 8 + 3, AmigaView.Case(Fit(ic.Labels?.Frames ?? Texts("IconFrames") ?? "READY   ACTION", 30)), Chrome.White);
         }
-        Pair(old, 56, AmigaView.Case((Texts("IconOld") ?? "OLD")));
-        Pair(ic.Character, 104, AmigaView.Case((Texts("IconNew") ?? "NEW")));
+        Pair(old, 56, AmigaView.Case(ic.Labels?.Old ?? Texts("IconOld") ?? "OLD"));
+        Pair(ic.Character, 104, AmigaView.Case(ic.Labels?.New ?? Texts("IconNew") ?? "NEW"));
     }
 
     /// <summary>

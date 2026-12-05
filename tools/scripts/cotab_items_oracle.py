@@ -22,6 +22,17 @@ the base item table DS:5D10 is the folder's ITEMS. Kinds (N cases each):
 - handler: tpov_00af:1b04(readied, item), the item handler: the effect handler tpov_00e3:00c7, tpov_00e3:18d9, the
   thief skills tpov_00fe:0aea, the damage tpov_00e3:1fba and the effect removal tpov_00e3:010a trapped and logged;
   tpov_00fe:13d1, the spell table DS:37DC and the slot rows DS:44AB read as they are.
+- thief: tpov_00fe:0aea(creature), the thief skills, called directly on a record with up to three items; the routine's
+  bonus local [bp-2], which it reads without setting (only special 0xB's skills 1 and 2 write it), is set by the
+  oracle at the routine's entry to the case's "local". tpov_00fe:13d1 runs.
+- thiefsite: the item handler tpov_00af:1b04 on an item of kind 2 or 11 with tpov_00e3:18d9 and tpov_00fe:0aea run as
+  they are, called at the case's stack depth ("sp"): "local" is what 0aea's [bp-2] holds at its entry, "writer" the
+  instruction that last wrote that stack byte during the call (null: none, the byte is the emulator's stack fill
+  0xEE) and "handlerBp" the handler's frame pointer. "skills" are +0xEA..+0xF1 after, "dex" +0x17 after.
+- handlerfull: the item handler tpov_00af:1b04 with the ability recalculation tpov_00e3:18d9 and the thief skills run as
+  they are (0aea's local set to 0), on a record with abilities, hit points and one to three items; the effect handler
+  tpov_00e3:00c7, the damage and the effect removal trapped as in the handler kind; GetMem from the oracle's heap
+  ("effectsAfter": the effect list after, 18d9 adds 0x3E at Constitution 20 and above).
 - heal / cure: tpov_00af:36d7 / :37ec (the paladin's Heal and Cure): the member pick tpov_00ed:2e23 (scripted: a
   member or none), the heal tpov_00e3:23d5 (logged, scripted result), the effect search (from the case), the effect
   adder tpov_00e3:13f0 and remover tpov_00e3:010a (logged), the yes/no question tpov_0104:11e4 (scripted).
@@ -38,7 +49,9 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from por_emu import Emu  # noqa: E402
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_BP, UC_X86_REG_CS, UC_X86_REG_DX, UC_X86_REG_IP, UC_X86_REG_SP, UC_X86_REG_SS  # noqa: E402
+from por_emu import Emu, STACKSEG  # noqa: E402
 
 REC, COMBAT, ITEM = 0x1A6, 0x40, 0x3F
 CURRENT, HEAD, MODE, BASE_ITEMS, ZONE, SEED = 0x6520, 0x6524, 0x4FD3, 0x5D10, 0x4FB2, 0x47F0
@@ -420,6 +433,148 @@ def handler_case(o, rng):
     return case
 
 
+# ---- the thief skills ------------------------------------------------------------------------------------------------
+
+class ThiefOracle(Oracle):
+    """A second program image: 18d9 and 0aea run (the handler kind's oracle traps them)."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        self.trap(0xE3, 0x00C7, lambda em: (self.log.append(['handler', em.arg(10) & 0xFF, em.arg(0) & 0xFF]), em.pop_ret(12)))
+        self.logged(0xE3, 0x1FBA, 'damage', 10, args=(4,))
+        self.logged(0xE3, 0x010A, 'remove', 10, args=(4,))
+        self.quiet(0xED, 0x2DC0, 0)
+        e = self.e
+
+        def getmem(em):  # System.GetMem from the oracle's heap (18d9 adds effect 0x3E at Constitution 20 and above)
+            p = e.alloc(em.arg(0))
+            em.pop_ret(2, p[1])
+            em.uc.reg_write(UC_X86_REG_DX, p[0])
+        e.trap_start(0, 0x91AF, getmem)
+        self.last = {}
+        self.seen = None
+        self.poke = None
+        self.inv = {v: k for k, v in e.unitseg.items()}
+
+        def on_write(uc, _access, addr, size, _value, _ud):
+            w = (uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP))
+            for k in range(size):
+                self.last[addr + k] = w
+        e.uc.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=STACKSEG * 16 + 0xF000, end=STACKSEG * 16 + 0xFFFF)
+        entry = e.unit_linear(self.ovr(0xFE, 0x0AEA))[0]
+
+        def on_entry(uc, _addr, _size, _ud):
+            # at the entry SP points at the far return address: after PUSH BP / MOV BP,SP the local [bp-2] is SP - 4
+            slot = uc.reg_read(UC_X86_REG_SS) * 16 + uc.reg_read(UC_X86_REG_SP) - 4
+            if self.poke is not None:
+                e.wb(slot, [self.poke])
+                return
+            w = self.last.get(slot)
+            self.seen = {'local': e.rb(slot)[0], 'handlerBp': uc.reg_read(UC_X86_REG_BP),
+                         'writer': None if w is None else ['%04x' % self.inv.get(w[0], w[0]), w[1]]}
+        e.uc.hook_add(UC_HOOK_CODE, on_entry, begin=entry, end=entry)
+
+
+def thief_creature(rng):
+    r = creature(rng)
+    r[0x74] = rng.randrange(8)
+    r[0x17] = rng.choice([rng.randrange(3, 26), rng.randrange(3, 26), rng.randrange(0, 26)])
+    r[0x10F] = rng.choice([0, rng.randrange(1, 13), rng.randrange(1, 13), rng.randrange(1, 13), rng.randrange(13, 40)])
+    r[0x117] = rng.choice([0, 0, rng.randrange(1, 13)])
+    for k in range(8):
+        r[0xEA + k] = rng.randrange(256)
+    return r
+
+
+def thief_case(o, rng):
+    recs = [thief_creature(rng)]
+    items = []
+    for _ in range(rng.choice([0, 1, 1, 2, 3])):
+        it = random_item(rng, o, scroll=False)
+        it[0x3E] = rng.choice([0x8B, 0x8B, 0x82, 0x82, 0x0B, 0x02, 0x81, 0x80, rng.randrange(256)])
+        items.append(it)
+    o.st = {'effects': {}}
+    o.build(recs, items, rng.choice([1, 5]))
+    o.poke = rng.choice([0, 0, 5, 7, 0xE4, 0xEE, rng.randrange(256)])
+    o.e.call(o.ovr(0xFE, 0x0AEA), [o.ptrs[0][0], o.ptrs[0][1]])
+    case = case_of('thief', recs, items, o.e.dsb(MODE), local=o.poke)
+    results(o, case, recs, items)
+    return case
+
+
+def thiefsite_case(o, rng):
+    recs = [thief_creature(rng)]
+    it = random_item(rng, o, scroll=False)
+    it[0x3E] = rng.choice([0x82, 0x8B])
+    it[0x34] = 1
+    readied = rng.choice([0, 1])
+    o.st = {'effects': {}}
+    o.build(recs, [it], rng.choice([1, 5]))
+    e = o.e
+    for cell in (0x759C, 0x6FB8, 0x6FAF):
+        e.set_dsb(cell, 0)
+    o.poke, o.seen = None, None
+    o.last.clear()
+    sp = 0xFFF0 - 2 * rng.randrange(0, 200)
+    e.call(o.ovr(0xAF, 0x1B04), [o.item_ptrs[0][0], o.item_ptrs[0][1], readied], sp=sp)
+    after = o.record(0)
+    case = case_of('thiefsite', recs, [it], e.dsb(MODE), readied=readied, sp=sp, dex=after[0x17],
+                   skills=list(after[0xEA:0xF2]))
+    case.update(o.seen)
+    case['log'] = []
+    return case
+
+
+def handlerfull_case(o, rng):
+    r = thief_creature(rng)
+    for i in range(6):
+        v = rng.choice([3, 8, 12, 15, 16, 17, 18, 18, 19, 20, 21, 22, 24, 25])
+        r[0x10 + 2 * i] = v
+        r[0x11 + 2 * i] = v if rng.random() < 0.7 else rng.randrange(3, 26)
+    r[0x17] = r[0x16]
+    r[0x1D] = rng.choice([0, 0, 50, 99, 100])
+    r[0x1C] = r[0x1D] if rng.random() < 0.7 else rng.choice([0, 30, 100])
+    for k in range(8):
+        r[0x109 + k] = rng.choice([0, 0, rng.randrange(1, 16)])
+        r[0x111 + k] = rng.choice([0, 0, 0, rng.randrange(1, 14)])
+    # 18d9's Constitution branch divides by the number of classes whose level is above the level at the class change
+    # (+0xE6): with none the program stops with a run-time error, so every case has one
+    r[0xE6] = rng.choice([0, 0, 0, rng.randrange(1, 10)])
+    if not any(v > r[0xE6] for v in r[0x109:0x111]):
+        r[0x109 + rng.randrange(8)] = r[0xE6] + rng.randrange(1, 6)
+    r[0x78] = rng.randrange(4, 80)
+    r[0x12C] = rng.randrange(0, r[0x78] + 1)
+    r[0x1A4] = rng.randrange(1, r[0x78] + 1)
+    for k in range(5):
+        r[0x137 + k] = rng.choice([0, 1, 2, 3])
+    for k in range(84):
+        r[0x1E + k] = rng.choice([0] * 6 + [rng.randrange(1, 0x65)])
+    items = []
+    for _ in range(rng.choice([1, 1, 2, 3])):
+        it = random_item(rng, o, scroll=False)
+        it[0x3E] = rng.choice([0x81, 0x82, 0x85, 0x86, 0x88, 0x8A, 0x8B, 0x8C, 0x8D, 0x80, 0x05])
+        it[0x3D] = rng.choice([0, 1, 2, 3, 4, 5, 6, 7])
+        items.append(it)
+    readied = rng.choice([0, 1])
+    o.st = {'effects': {}}
+    o.build([r], items, rng.choice([1, 5]))
+    e = o.e
+    for cell in (0x759C, 0x6FB8, 0x6FAF):
+        e.set_dsb(cell, 0)
+    o.poke = 0
+    e.call(o.ovr(0xAF, 0x1B04), [o.item_ptrs[0][0], o.item_ptrs[0][1], readied])
+    case = case_of('handlerfull', [r], items, e.dsb(MODE), readied=readied)
+    case['cells'] = [e.dsb(0x759C), e.dsb(0x6FB8), e.dsb(0x6FAF)]
+    results(o, case, [r], items)
+    case['effectsAfter'] = []  # the effect list after: [id, minutes (2 bytes), param, flag] per node
+    off, seg = struct.unpack('<HH', e.rb(lin(o.ptrs[0]) + 0xF2, 4))
+    while (off, seg) != (0, 0):
+        node = e.rb(seg * 16 + off, 9)
+        case['effectsAfter'].append(list(node[:5]))
+        off, seg = struct.unpack('<HH', node[5:9])
+    return case
+
+
 # ---- Heal / Cure ----------------------------------------------------------------------------------------------------
 
 def ability_traps(o):
@@ -519,9 +674,16 @@ def main():
     for kind in ('view', 'items'):
         for _ in range(count):
             cases.append(view_case(o, rng, kind))
+    ot = ThiefOracle(gamedir)  # after the others, so their cases stay as they were
+    for _ in range(count * 2):
+        cases.append(thief_case(ot, rng))
+    for _ in range(count):
+        cases.append(thiefsite_case(ot, rng))
+    for _ in range(count * 2):
+        cases.append(handlerfull_case(ot, rng))
     with open(out, 'w') as f:
         json.dump({'cases': cases}, f, separators=(',', ':'))
-    for k in ('handler', 'use', 'heal', 'cure', 'view', 'items'):
+    for k in ('handler', 'use', 'heal', 'cure', 'view', 'items', 'thief', 'thiefsite', 'handlerfull'):
         cs = [c for c in cases if c['kind'] == k]
         print('%s: %d cases, %d with a log' % (k, len(cs), sum(1 for c in cs if c['log'])))
 

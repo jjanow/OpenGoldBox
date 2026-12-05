@@ -37,8 +37,8 @@ public static class CotabProgramImport
         if (texts.Count == 0)
             report.Notes.Add("GAME.OVR is not the v1.3 overlay: no program texts");
         else
-            report.Notes.Add($"text/en.json: {CotabTextCatalog.Overlay.Count} of PoR's {PorTextCatalog.Overlay.Count + PorTextCatalog.Image.Count} " +
-                             "text keys (PoR-only, other wording or not found: re/cotab-program-tables.md §1)");
+            report.Notes.Add($"text/en.json: {CotabTextCatalog.PairedWithPor} of PoR's {PorTextCatalog.Overlay.Count + PorTextCatalog.Image.Count} " +
+                             "text keys (the others are PoR-only texts or have no Curse string: re/cotab-program-tables.md §1)");
 
         if (ViewTables(game) is { } view)
             ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
@@ -68,8 +68,12 @@ public static class CotabProgramImport
         var missing = PorRulesProfiles.Cotab13.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
         if (missing.Count > 0)
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
-        report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §5): the spell-slot tables (levelStats.json has " +
-                         "none), NPC portraits; no rules/program.json (the temple names travel as text keys, Curse has no effect name lists)");
+        if (set.Creation is null)
+            report.Notes.Add("rules/creation.json: the race / class list was not found");
+        if (!texts.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)))
+            report.Notes.Add("text/en.json: the item name words were not found (items show no names)");
+        if (set.LevelStats is { SlotGains: null })
+            report.Notes.Add("rules/levelStats.json: the spell-slot tables were not found (no slotGains)");
     }
 
     /// <summary>
@@ -121,13 +125,51 @@ public static class CotabProgramImport
             LevelStats = o.LevelTables is { } l
                 ? PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex, profile,
                     ds.Length >= GoldBox.Core.Game.CotabAbilities.ClassLevelsDs + GoldBox.Core.Game.CotabAbilities.ClassLevelsLength
-                        ? GoldBox.Core.Game.CotabAbilities.ClassLevelsDs : null)
+                        ? GoldBox.Core.Game.CotabAbilities.ClassLevelsDs : null,
+                    SlotGainTables(l, o.ExperienceStride, ds.Length),
+                    ds.Length >= GoldBox.Core.Game.CotabItemHandler.MageSlotRowsDs + GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength
+                        ? (GoldBox.Core.Game.CotabItemHandler.MageSlotRowsDs, GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength)
+                        : null)
                 : null,
             TurnUndead = o.TurnUndead is { } tu ? PorRulesTables.DecodeTurnUndead(ds, tu, profile) : null,
             AiSteps = o.AiSteps is { } ai ? PorRulesTables.DecodeAiSteps(ds, ai, profile) : null,
             RandomItems = o.RandomItems is { } ri ? PorRulesTables.DecodeRandomItems(ds, ri, profile) : null,
             CombatMap = CombatMapAt(ds, o.CombatMap) ? PorRulesTables.DecodeCombatMap(ds, profile) : null,
+            Creation = Creation(ds, o.ClassesByRace, profile),
         };
+    }
+
+    private static CreationDocument? Creation(byte[] ds, int? classesByRace, string profile)
+    {
+        if (classesByRace is not { } b || b + CreationDocument.RowSize * (CreationDocument.LastRace + 1) > ds.Length)
+            return null;
+        try
+        {
+            return PorRulesTables.DecodeCreation(ds, b, profile);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The classes of the level-stats routine's four slot blocks, in the routine's order (<c>tpov_00fe:000f</c>: the
+    /// cleric's, the paladin's from level 9, the ranger's from level 8, the magic-user's).
+    /// </summary>
+    public static readonly IReadOnlyList<int> SlotGainClasses = [0, 3, 4, 5];
+
+    /// <summary>
+    /// The four slot tables with their classes, or null unless each immediate is the first one plus the experience
+    /// stride times its class (the tables are the tails of the experience rows) and the last row lies in the segment.
+    /// </summary>
+    public static IReadOnlyList<(int Class, int DsOffset)>? SlotGainTables(CotabLevelTables l, int stride, int dsLength)
+    {
+        if (l.SlotTables.Length != SlotGainClasses.Count || stride <= 0)
+            return null;
+        var tables = SlotGainClasses.Select((c, i) => (Class: c, DsOffset: l.SlotTables[i])).ToList();
+        int end = SlotGainTable.SpellLevels * SlotGainTable.LastLevel + SlotGainTable.SpellLevels + 1;
+        return tables.All(t => t.DsOffset == l.SlotTables[0] + stride * t.Class && t.DsOffset + end <= dsLength) ? tables : null;
     }
 
     /// <summary>

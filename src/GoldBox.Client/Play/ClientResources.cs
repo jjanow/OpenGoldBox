@@ -128,11 +128,18 @@ public sealed class ClientResources
         Func<int, string?> Named(int b, int stride, string key) => keyed is null
             ? Table(b, stride)
             : k => keyed.TryGetValue(key + k, out var w) ? w : null;
+        // The catalogue's texts: the program's, else the module's by key (Curse).
+        string? Text(string key) => program is not null ? program.Text(key) : keyed is not null && keyed.TryGetValue(key, out var t) ? t : null;
         return new ClientResources
         {
             Texts = program is not null || keyed is null ? new GameText(program) : new GameText(keyed),
             CombatTexts = program is not null ? new CombatText(program) : new CombatText(keyed),
-            ItemWord = program is null ? _ => null : program.ItemWord,
+            // Curse: the item name words by text key (CotabTextCatalog.ItemWordKey). An empty word has no key: it reads
+            // "" as the program's empty string does; a module without the words (imported before s117) reads none.
+            ItemWord = program is not null ? program.ItemWord
+                : keyed is not null && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal))
+                    ? w => keyed.TryGetValue(CotabTextCatalog.ItemWordKey + w, out var word) ? word : w is >= 1 and <= 255 ? "" : null
+                : _ => null,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null
@@ -160,9 +167,9 @@ public sealed class ClientResources
             HallDefaults = program is null ? null
                 : [.. Enum.GetValues<TrainingHall.Entry>().Select(e => PorTrainingTables.MenuDefault(program, e) ?? true)],
             ItemSlot = items is null ? _ => -1 : it => items[it[0x2E], BaseItemTable.Slot],
-            PagePrompt = program?.PagePrompt,
-            TargetMenu = program?.Text("Pick.Select") is { } sel && program.Text("Pick.Exit") is { } ex ? sel + ex : null,
-            SelectMenu = program?.Text("Pick.Select"),
+            PagePrompt = dir.ModulePagePrompt(),
+            TargetMenu = Text("Pick.Select") is { } sel && Text("Pick.Exit") is { } ex ? sel + ex : null,
+            SelectMenu = Text("Pick.Select"),
             MenuLines = MenuLinesOf(program, v13 ? Ds : _ => null, dir),
         };
     }

@@ -58,6 +58,15 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <c>rules/program.json</c> (Curse); null when there are none.</summary>
     IReadOnlyList<string>? ModuleSpellNames() => Program()?.SpellNames;
 
+    /// <summary>The text window's page prompt, as <see cref="ModuleTexts"/> (a game without PoR's program: its own).</summary>
+    string? ModulePagePrompt() => Program()?.PagePrompt;
+
+    /// <summary>
+    /// Curse: the usability bit of class 0..7 (the program's DS:3EA2, <c>records/itemTypes.json</c>'s <c>classBits</c>),
+    /// which the record recalculations sum into the record's byte 0x12B; null when not read or for another game.
+    /// </summary>
+    IReadOnlyList<int>? ItemClassBits() => null;
+
     /// <summary>
     /// The 3D view's program tables (the wall-piece layout DS:0C8C, the sky colour list, the command line): the
     /// program's (<see cref="Program"/>), or a game's own where its other tables are not located yet (Curse: START.EXE

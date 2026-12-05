@@ -240,23 +240,26 @@ else
         player.Qol.Register(ClientSettings.DifficultySection, settings.WriteDifficulty, n => settings.ReadDifficulty(n),
             reset: () => { }); // lane G; a new game keeps the level chosen (docs/qol-plan.md lane G)
         // Curse's recalculations behind ADDNPC and the loader (CotabVmHooks) read Curse's program: --cotab DIR.
+        // Without it, the recalculations' tables come from the content (a module imported since s117, or the folder):
+        // GoldBox.Characters.CotabProgram.FromContent; the menu's Create, Modify and Train still need --cotab.
         var cotabProgram = cotab ? CotabProgram() : null;
+        var cotabRecalc = cotab ? cotabProgram ?? GoldBox.Characters.CotabProgram.FromContent(content) : null;
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
             Difficulty: () => settings.DifficultyChoice,
             ConfigureVm: !cotab ? null : vm =>
             {
-                if (cotabProgram is not null)
-                    GoldBox.Characters.CotabVmHooks.Attach(vm, cotabProgram);
+                if (cotabRecalc is not null)
+                    GoldBox.Characters.CotabVmHooks.Attach(vm, cotabRecalc);
                 else
-                    vm.Diagnostics.Add("Curse's record recalculations (ADDNPC, the loader) need its program: start with --cotab DIR");
+                    vm.Diagnostics.Add("Curse's record recalculations (ADDNPC, the loader) need its tables: re-import the module (goldbox-import cotab) or start with --cotab DIR");
             });
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         string? savePath = null;
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
         var tables = program?.CreationTables();
-        // Curse: the menu pages keep no item table yet (its kit's ITEMS is not checked on those pages, PLAN G8).
-        var items = cotab ? null : PorFight.Kit(content)?.Items;
+        // Curse: the menu pages take the content's ITEMS table (PoR's codec, records/itemTypes.json).
+        var items = cotab ? content.ItemTypes() : PorFight.Kit(content)?.Items;
         if (startAtMenu && tables is null && !cotab)
             throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");
         if (startAtMenu && items is null && !cotab)
@@ -330,6 +333,8 @@ else
             };
             hallFlow = makeFlow();
             var hf = hallFlow;
+            // The camp's Alter Icon (tpov_009d:1dcd) runs the same icon editor tpov_00a7:3ec6 on the current character.
+            player.IconEditor = hf.EditIcon;
             // PROGRAM 0: the same menu routine on the running game (Train and H offered while $7EA8 is set).
             if (options.CotabDirectory is { } endDir && new GoldBox.Data.Games.CotabGameDirectory(endDir).Find("GAME.OVR") is { } ovrPath)
             {

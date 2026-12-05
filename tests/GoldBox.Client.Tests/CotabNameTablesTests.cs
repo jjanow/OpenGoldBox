@@ -50,6 +50,28 @@ public class CotabNameTablesTests
     }
 
     [Fact]
+    public void Item_words_and_the_member_pick_come_from_the_module_keys()
+    {
+        // The item records' three name bytes index the words (DS:1042 + 21·w in the program): a module carries them
+        // as Item.Word<w>, an empty word has no key and reads as no word.
+        var r = ClientResources.Load(new TextsOnly(new Dictionary<string, string>
+        {
+            [CotabTextCatalog.ItemWordKey + 7] = "W7", [CotabTextCatalog.ItemWordKey + 200] = "W200",
+            ["Pick.Select"] = "Sel", ["Pick.Exit"] = " Ex",
+        }));
+        Assert.Equal("W7", r.ItemWord(7));
+        Assert.Equal("W200", r.ItemWord(200));
+        Assert.Equal("", r.ItemWord(8)); // an empty word of the table
+        Assert.Null(r.ItemWord(0));
+        Assert.Null(ClientResources.Load(new TextsOnly(new Dictionary<string, string>())).ItemWord(7)); // an older module
+        var item = new byte[0x3F];
+        item[0x2F] = 7;
+        Assert.Contains("W7", ItemNames.Compose(item, r.ItemWord));
+        Assert.Equal("Sel Ex", r.TargetMenu);
+        Assert.Equal("Sel", r.SelectMenu);
+    }
+
+    [Fact]
     public void Coin_names_come_from_the_module_keys_and_the_sheet_upper_cases_them()
     {
         // tpov_00af:0596's money lines read DS:0F95 + 11·kind ("Platinum"); PoR's DS:0FFA has "PP".

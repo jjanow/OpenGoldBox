@@ -462,6 +462,69 @@ public class CotabMovesProgramTests
         Assert.True(added > 20 && died > 20, $"{added} cases with a cloud effect, {died} with a death");
     }
 
+    /// <summary>The scripted saving throw of the "terrainfull" cases; every other call is the engine's own.</summary>
+    private sealed class ScriptedSaves(ICotabTerrainCalls engine, List<EclCharacter> all, List<string> log, Queue<int> saves)
+        : ICotabTerrainCalls
+    {
+        public bool Save(EclCharacter c, int type, int modifier)
+        {
+            log.Add($"save {all.IndexOf(c)} {type & 0xFF} {modifier & 0xFF}");
+            return saves.Count > 0 && saves.Dequeue() != 0;
+        }
+
+        public void AddWithMessage(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove, byte saveNegates,
+            bool saved, EffectEvent message, string text) =>
+            engine.AddWithMessage(c, id, minutes, param, onRemove, saveNegates, saved, message, text);
+        public void Handler(byte id, EclCharacter c, byte[]? node) => engine.Handler(id, c, node);
+        public void Poisoned(EclCharacter c) => engine.Poisoned(c);
+        public void AddEffect(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove) =>
+            engine.AddEffect(c, id, minutes, param, onRemove);
+        public void Dies(EclCharacter c, byte status) => engine.Dies(c, status);
+    }
+
+    /// <summary>The terrain <c>tpov_00e3:0e47</c> with its callees run by the program as they are (the effect with its
+    /// message <c>:22e1</c>, the add <c>:13f0</c>, the handler call <c>:00c7</c>, the death <c>:0014</c> with
+    /// <c>:15ab</c>, the trigger lists and the map removal): only the saving throw is scripted and the stat recalculation
+    /// <c>tpov_00ed:0c20</c> logged.</summary>
+    [OracleFact]
+    public void Terrain_with_its_callees_matches_the_program()
+    {
+        var fails = new List<string>();
+        int n = 0, changed = 0, died = 0;
+        foreach (var c in Of("terrainfull"))
+        {
+            n++;
+            var k = Build(c, engine: true);
+            var eh = k.Effects!;
+            k.Map.State = k.Fight.State;
+            eh.LeaveMap = m => k.Map.Remove(m, shown: true);
+            eh.Recalculate = m => k.Log.Add($"stats {k.All.IndexOf(m)}");
+            var casters = c.GetProperty("clouds1Casters").EnumerateArray().Select(x => x.GetInt32()).ToList();
+            var nodes = c.GetProperty("clouds1Nodes").EnumerateArray().Select(x => x.GetString()!).ToList();
+            for (int i = 0; i < nodes.Count; i++)
+                eh.CotabClouds.Add(Cloud(k.All, casters[i], nodes[i]));
+            var saves = new Queue<int>(c.GetProperty("saves").EnumerateArray().Select(x => x.GetInt32()));
+            eh.CotabTerrainCalls = new ScriptedSaves(eh, k.All, k.Log, saves);
+            eh.CotabCloudSearchAsOriginal = true;
+            eh.TerrainCotab(k.All[0], k.Fight.State, c.GetProperty("flag").GetInt32() != 0);
+            Check(fails, n, "log", string.Join("; ", k.Log), OracleLog(c, "save", "stats"));
+            Check(fails, n, "current", k.Fight.State.Current is { } cur ? k.All.IndexOf(cur) : -1, c.GetProperty("currentAfter").GetInt32());
+            string before = c.GetProperty("effects").GetRawText(), after = c.GetProperty("effectsAfter").GetRawText();
+            changed += before != after ? 1 : 0;
+            died += c.GetProperty("recordsAfter").TryGetProperty("0", out var r0) &&
+                    Convert.FromHexString(r0.GetString()!)[0x196] == 0 && k.All[0].Record[0x196] == 0 ? 1 : 0;
+            var want = c.GetProperty("effectsAfter").EnumerateArray().ToList();
+            for (int i = 0; i < k.All.Count; i++)
+                Check(fails, n, $"effects {i}",
+                    string.Join(" ", k.All[i].Effects.Select(e => Convert.ToHexString(e.AsSpan(0, 5)))),
+                    string.Join(" ", want[i].EnumerateArray().Select(e =>
+                        Convert.ToHexString(e.EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray()))));
+            CompareState(fails, n, c, k);
+        }
+        Done(fails, n, 400);
+        Assert.True(changed > 40 && died > 20, $"{changed} cases with a changed effect list, {died} with a death");
+    }
+
     [OracleFact]
     public void Cloud_handlers_40_and_91_match_the_program()
     {

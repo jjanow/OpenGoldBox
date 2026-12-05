@@ -199,12 +199,16 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(0); // roll again: yes
         r.Answers.Enqueue(1); // roll again: no
         r.Answers.Enqueue("tester");
+        // the icon editor tpov_00a7:3ec6 (Parts tint-1 tint-2 Size Exit): Parts, Head, Next, Keep, Exit, Exit, then yes
+        foreach (int a in new[] { 0, 0, 0, 2, 2, 4, 0 })
+            r.Answers.Enqueue(a);
         r.Answers.Enqueue(0); // save TESTER: yes
         r.Answers.Enqueue(3); // Exit
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
         Assert.Equal(2, r.Asked.OfType<SheetRequest>().Count());
+        Assert.Equal(7, r.Asked.OfType<IconRequest>().Count());
         var files = CotabRosterFiles.Read(r.Roster, "TESTER");
         Assert.NotNull(files);
         var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
@@ -217,6 +221,8 @@ public class CotabStartMenuFlowTests
         cc.Roll();
         cc.Roll();
         cc.Keep("TESTER");
+        Assert.Equal(1, files.Value.Record[0x141]); // the head the editor stepped to and kept
+        cc.Record[0x141] = 1;
         Assert.Equal(cc.Record, files.Value.Record);
         Assert.True(cc.Record[0x109] > 1, "the training raised the level from the XP");
     }
@@ -253,6 +259,47 @@ public class CotabStartMenuFlowTests
         Assert.Contains("Train", Shown(r)[3], StringComparison.OrdinalIgnoreCase);
         Assert.Equal(level + 1, c.Record[0x10B]);
         Assert.Equal(1500 - GoldBox.Characters.CotabTraining.Fee, GoldBox.Characters.CotabTraining.Gold(c.Record, ds));
+        Assert.Equal(2, r.Asked.OfType<PartyMenuRequest>().Count());
+    }
+
+    [CotabDataFact]
+    public void H_in_the_hall_lists_the_classes_a_human_qualifies_for_and_changes_the_class()
+    {
+        using var r = Start();
+        var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+        var rng = new TurboPascalRandom(7);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, rng.Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+        cc.PickRace(7);
+        cc.PickGender(0);
+        cc.PickClass(2); // fighter
+        cc.PickAlignment(cc.AlignmentChoices()[0]);
+        cc.Roll();
+        cc.Keep("CHANGER");
+        var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+        for (int a = 0; a < 6; a++)
+            c.Record[0x10 + 2 * a] = c.Record[0x11 + 2 * a] = 18;
+        int level = c.Record[0x10B];
+        var choices = GoldBox.Characters.CotabClassChange.Choices(c.Record, ds);
+        Assert.NotEmpty(choices);
+        Assert.DoesNotContain(2, choices);
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var g = r.MakeGame(party);
+        g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        r.Flow.Cotab!.Hall = g;
+        r.Answers.Enqueue(4); // H (Create, Drop, Modify, Train, Human change, …)
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(null); // the message's pause
+        // the answers run out at the menu after the change
+        Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
+        Assert.Equal(choices.Count, r.Asked.OfType<PickRequest>().Single().Rows.Count);
+        Assert.Equal(choices[0], c.Record[0x75]);
+        Assert.Equal(0, c.Record[0x10B]);
+        Assert.Equal(level, c.Record[0x113]);
+        Assert.Equal(1, c.Record[0x109 + choices[0]]);
+        // H is offered once: the old class hides it
+        Assert.False(CotabStartMenu.HumanChangeOffered(c));
         Assert.Equal(2, r.Asked.OfType<PartyMenuRequest>().Count());
     }
 

@@ -196,7 +196,10 @@ The same per-opcode trace for Curse (`cotab-ecl.md`):
   CMPAND in the traces agrees with the VM.
 - **Run.** Start with the two-line command `ECLTRACE` / `START`, `bochs debug port e9 = true` and a `[log] logfile`.
   Keys from the title: Return × 3, P, a letter and Return at the translation wheel, L, the slot, B. Send the keys
-  after P one call at a time with pauses (sent in one burst, the wheel took only the first letter).
+  after P one call at a time with pauses (sent in one burst, the wheel took only the first letter). s118, plain
+  (untraced) copy at 3000 cycles on `MACHINE=ega`: keys sent before the wheel's prompt is drawn are dropped, the
+  prompt ignored `a` and took `l`, and Return on an empty field does nothing; one run with P sent 26 s after start
+  went into the demo instead (wait for the title menu, check with a shot before P).
 - **Test saves.** `tools/scripts/cotab_test_save.py` writes a slot that starts in any script: the script bytes of
   block N, $4BF2 = N, the disk byte and $7F12, a position, cells, script bytes and vectors. A vector pointed at a
   script's own NEWECL (or at `SAVE → $7F12; NEWECL`) enters map-less scripts and changes disks by the real code.

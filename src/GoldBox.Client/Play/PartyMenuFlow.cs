@@ -91,6 +91,10 @@ public sealed record CharacterPageRequest(CombatPage Page, IReadOnlyList<string>
 /// <summary>The icon editor's page (0x1D1AC): the old and the new combat icon, ready and action frames.</summary>
 public sealed record IconRequest(EclCharacter Character, byte[] OldRecord, IReadOnlyList<string> Actions) : PlayerRequest
 {
+    /// <summary>The page's three labels (old, new, the frames line) when they are not the PoR program's: Curse's, from
+    /// its module texts.</summary>
+    public (string Old, string New, string Frames)? Labels { get; init; }
+
     /// <summary>The answer for Escape in the editor's menus (the menu routine's 0).</summary>
     public const int Escape = -1;
 
@@ -478,22 +482,33 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// the old icon. The new icon is drawn from the record, so it shows each step at once. Create's last step and the
     /// camp's Alter Icon (0x1951F, <see cref="CampContext.EditIcon"/>) run the same routine; it asks only
     /// <see cref="IconRequest"/>s.
+    /// <para>
+    /// Curse (<see cref="Cotab"/>): the same routine at <c>tpov_00a7:3ec6</c> on the Curse record (Create's step after
+    /// the name and the camp's Alter Icon <c>tpov_009d:1dcd</c>), its lines and words from the module's texts
+    /// (<see cref="CotabIconMenu"/>). The Client draws EGA, so the CGA refusal of the colour menus (DS:5000 = 0,
+    /// <c>PartyMsg.IconNoColour</c>) never shows.
+    /// </para>
     /// </summary>
     public void EditIcon(EclCharacter c)
     {
+        bool curse = Cotab is not null;
         var ed = new IconEditor(c);
         var old = (byte[])c.Record.Clone();
+        (string, string, string)? labels = curse && CT("IconOld") is { } lo && CT("IconNew") is { } ln && CT("IconFrames") is { } lf
+            ? (lo, ln, lf) : null;
         while (true)
         {
-            var (items, keys) = texts.IconMenu(ed.State, ed.HighNibble, ed.OffersSmall);
-            if (ask(new IconRequest(c, old, items) { Hotkeys = keys, CancelAction = IconRequest.Escape }) is not int i)
+            var (items, keys) = curse ? CotabIconMenu(ed.State, ed.HighNibble, ed.OffersSmall)
+                : texts.IconMenu(ed.State, ed.HighNibble, ed.OffersSmall);
+            if (ask(new IconRequest(c, old, items) { Hotkeys = keys, CancelAction = IconRequest.Escape, Labels = labels }) is not int i)
                 continue;
             if (!ed.Key(i >= 0 && i < keys.Length ? keys[i] : '\0'))
                 continue;
             Highlight.Index = 1;
-            if (ask(new IconRequest(c, old, texts.YesNo) { Prompt = texts.IconOk }) is 0)
+            if (ask(new IconRequest(c, old, texts.YesNo) { Prompt = curse ? CT("IconOk") ?? texts.IconOk : texts.IconOk, Labels = labels }) is 0)
             {
-                PlaySong?.Invoke(3);
+                if (!curse)
+                    PlaySong?.Invoke(3);
                 return;
             }
             ed.Restart();
@@ -986,9 +1001,15 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
     /// size line after the other size's word; split into words and hotkeys as the menu routine reads them. Without the
     /// program, short wordings of ours with the same hotkeys.
     /// </summary>
-    public (List<string> Items, string Hotkeys) IconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall)
+    public (List<string> Items, string Hotkeys) IconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall) =>
+        IconMenu(program?.PascalString(IconEditor.MenuLine(m), 40), m, highNibble, offersSmall, T);
+
+    /// <summary><see cref="IconMenu(IconEditor.Menu, bool, bool)"/> on a given line (null or empty: our wording) with
+    /// the four words from <paramref name="word"/> (IconHair, IconFace, IconSmall, IconLarge).</summary>
+    public static (List<string> Items, string Hotkeys) IconMenu(string? programLine, IconEditor.Menu m, bool highNibble,
+        bool offersSmall, Func<string, string?> word)
     {
-        string line = program?.PascalString(IconEditor.MenuLine(m), 40) is { Length: > 0 } s ? s : m switch
+        string line = programLine is { Length: > 0 } s ? s : m switch
         {
             IconEditor.Menu.Main => "Parts tint-1 tint-2 Size Exit",
             IconEditor.Menu.Parts => "Head Weapon Exit",
@@ -998,11 +1019,11 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
         };
         if (m == IconEditor.Menu.Colours && line.Length >= IconEditor.ColourWordAt - 1 + IconEditor.ColourWordLength)
         {
-            string word = highNibble ? T("IconFace") ?? "Face" : T("IconHair") ?? "Hair";
-            line = line.Remove(IconEditor.ColourWordAt - 1, IconEditor.ColourWordLength).Insert(IconEditor.ColourWordAt - 1, word);
+            string w = highNibble ? word("IconFace") ?? "Face" : word("IconHair") ?? "Hair";
+            line = line.Remove(IconEditor.ColourWordAt - 1, IconEditor.ColourWordLength).Insert(IconEditor.ColourWordAt - 1, w);
         }
         if (m == IconEditor.Menu.Size)
-            line = (offersSmall ? T("IconSmall") ?? "Small" : T("IconLarge") ?? "Large") + line;
+            line = (offersSmall ? word("IconSmall") ?? "Small" : word("IconLarge") ?? "Large") + line;
         return CampScreens.ParseMenu(line);
     }
     /// <summary>The lists' Exit word: the first word of the menu's Exit entry.</summary>

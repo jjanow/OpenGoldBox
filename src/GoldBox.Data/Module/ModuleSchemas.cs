@@ -35,6 +35,7 @@ public static class ModuleSchemas
         ("rules-random-items.schema.json", typeof(RandomItemsDocument)),
         ("rules-temple.schema.json", typeof(TempleDocument)),
         ("rules-combat-map.schema.json", typeof(CombatMapDocument)),
+        ("rules-creation.schema.json", typeof(CreationDocument)),
         ("rules-view.schema.json", typeof(ViewTablesDocument)),
         ("rules-overland-picture.schema.json", typeof(OverlandPictureDocument)),
         ("rules-window-frame.schema.json", typeof(WindowFrameDocument)),

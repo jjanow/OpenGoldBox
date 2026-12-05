@@ -115,7 +115,44 @@ public sealed record LevelStatsDocument : IRulesDocument
     /// thief, monk): the level from which a class gains no more Constitution hit points (the ability recalculation
     /// <c>tpov_00e3:18d9</c>, training, the temple's Raise Dead). Null for PoR (its routine has no such table).</summary>
     public ClassLevelTable? ClassLevels { get; init; }
+    /// <summary>Curse's spell-slot tables (the level-stats routine <c>tpov_00fe:000f</c>): per casting class the slots
+    /// gained at each level (DS offset + level × 5 + spell level 1..5; the routine adds the rows of every level up to
+    /// the class level to the record's slot counts). Null for PoR (its tables are totals: <see cref="ClericSlots"/>).
+    /// docs/re/cotab-program-tables.md §4.</summary>
+    public List<SlotGainTable>? SlotGains { get; init; }
+    /// <summary>Curse's magic-user slot rows DS:44AB as its item handler <c>tpov_00af:1b04</c> reads them (kind 1
+    /// unreadied: row = level × 5, columns 1..5, increments; 641 bytes, every row a signed level reaches, so the bytes
+    /// after level 12's row too). Null for PoR and for a module imported before s117.</summary>
+    public SlotRowsTable? MageSlotRows { get; init; }
     public SourceRef? Source { get; init; }
+}
+
+/// <summary>
+/// One class's slot gains (Curse): <see cref="DsOffset"/> is the immediate the routine indexes with level × 5 + spell
+/// level; levels <see cref="FirstLevel"/>..<see cref="LastLevel"/> in order. The cells lie in the tail of the class's
+/// experience row and the first eight bytes of the next row (levels 11 and 12).
+/// </summary>
+public sealed record SlotGainTable
+{
+    public const int FirstLevel = 2, LastLevel = 12, SpellLevels = 5;
+    /// <summary>The class (0 cleric, 3 paladin, 4 ranger, 5 magic-user).</summary>
+    public required int Class { get; init; }
+    public required int DsOffset { get; init; }
+    public required List<SlotGainLevel> Levels { get; init; }
+}
+
+public sealed record SlotGainLevel
+{
+    public required int Level { get; init; }
+    /// <summary>Slots gained at this level for spell levels 1..5.</summary>
+    public required int[] Gains { get; init; }
+}
+
+/// <summary>Raw bytes of a slot-row table from <see cref="DsOffset"/> on.</summary>
+public sealed record SlotRowsTable
+{
+    public required int DsOffset { get; init; }
+    public required int[] Bytes { get; init; }
 }
 
 /// <summary>A byte per class at <see cref="DsOffset"/> (classes 0..7).</summary>
@@ -308,6 +345,35 @@ public sealed record RandomItemEntry
     public int Value { get; init; }
     /// <summary>→ props 0x3C..0x3E.</summary>
     public required int[] Props { get; init; }
+}
+
+/// <summary>
+/// <c>rules/creation.json</c> (Curse): the race / class list the character creation and the training hall index with
+/// the record's race (base + race × 14: a count, then that many class-combination ids; docs/re/cotab-program-tables.md
+/// §4). Races <see cref="FirstRace"/>..<see cref="LastRace"/>; race 0's row is the race limits' last bytes.
+/// </summary>
+public sealed record CreationDocument : IRulesDocument
+{
+    public const string RelativePath = "rules/creation.json";
+    public const int FirstRace = 1, LastRace = 7, RowSize = 14;
+    public required string Profile { get; init; }
+    public required ClassesByRaceTable ClassesByRace { get; init; }
+    public SourceRef? Source { get; init; }
+}
+
+public sealed record ClassesByRaceTable
+{
+    public required int DsOffset { get; init; }
+    public required List<RaceClasses> Races { get; init; }
+}
+
+public sealed record RaceClasses
+{
+    public required int Race { get; init; }
+    /// <summary>The class-combination ids the race may take (the row's count byte is their number).</summary>
+    public required int[] Classes { get; init; }
+    /// <summary>The row's bytes after the ids, when any of them is not zero (kept so the row rebuilds).</summary>
+    public int[]? Padding { get; init; }
 }
 
 /// <summary>

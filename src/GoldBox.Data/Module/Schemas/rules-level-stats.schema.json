@@ -323,6 +323,70 @@
         "levels"
       ]
     },
+    "slotGains": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "integer"
+          },
+          "dsOffset": {
+            "type": "integer"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "integer"
+                },
+                "gains": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "required": [
+                "level",
+                "gains"
+              ]
+            }
+          }
+        },
+        "required": [
+          "class",
+          "dsOffset",
+          "levels"
+        ]
+      }
+    },
+    "mageSlotRows": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "required": [
+        "dsOffset",
+        "bytes"
+      ]
+    },
     "source": {
       "type": [
         "object",

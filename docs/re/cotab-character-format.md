@@ -75,7 +75,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x01C | 1 | `abilities.str_exc.current` | Exceptional Strength (current) | Conv 0x16; read by the Strength code `tpov_00ed` (4cb5:127f) |
 | 0x01D | 1 | `abilities.str_exc.base` | Exceptional Strength (permanent) | Conv 0x16 |
 | 0x01E | 84 | `spells.memorized` | One spell id per slot, bit 7 = pending | talonius; 0 after the conversion (not copied) `[?]` slot count beyond 21 |
-| 0x072 | 1 | `spells.prep_hours` | Rest hours before pending spells finish (s8) | talonius `[?]`; 0 in all shipped records |
+| 0x072 | 1 | `spells.prep_hours` | Rest hours before pending spells finish (s8) | talonius; 0 in all shipped records. Read s117 (GAME.OVR sweep for `es:[di+disp]`): written by the camp's memorise `tpov_009d:0032`, zeroed by `:018b`, tested and decremented by the rest `tpov_00b6:0b4d` / `:0c03` (`CampRest.PrepTick`) |
 | 0x073 | 1 | `thac0_base` | Base THAC0, 60−x | Conv 0x2D; rebuilt by `tpov_00fe:03c6` = max over classes of DS:3E3A[class·13+level] |
 | 0x074 | 1 | `race` | enum (s8) | Conv 0x2E |
 | 0x075 | 1 | `class` | enum (s8) | Conv 0x2F |
@@ -123,7 +123,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x143 | 1 | `icon.order` | Icon-animation slot, given at the party join (first free 0..7) | not written by Conv (PoR 0xBF skipped); DOSBox-X: 0..5 in party order after Add |
 | 0x144 | 1 | `icon.size` | 1 small, 2 large | Conv 0xC0 |
 | 0x145 | 6 | `icon.colors` | Six colour pairs | Conv 0xC1 |
-| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | talonius `[?]`; not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters. Bit 0 also gives an attacker − 7 to hit a carrier of effect 4 (`tpov_0064:015f`, `cotab-ecl.md` §5a) |
+| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | talonius `[?]`; not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters. Bit 0 also gives an attacker − 7 to hit a carrier of effect 4 (`tpov_0064:015f`, `cotab-ecl.md` §5a). s117 sweep: read only, one bit each: bit 0 also `tpov_0064:2a19` (handler 87); bit 1 `tpov_0064:044a` (handler 18) and bit 2 `:06fb` (handler 26), attack + 1 against such a creature (`cotab-program-tables.md` §5); bit 3 `tpov_0064:277c` (routine not read `[?]`) |
 | 0x14C | 1 | `item_count` | Items in the list | Conv 0xC7; derived (`tpov_00ed:0c20` counts) |
 | 0x14D | 4 | – | Far pointer to the item list | **stale** |
 | 0x151 | 52 | – | 13 far pointers to readied items (weapon … bolts, PoR order) | **stale/derived** (`tpov_00ed:0c20` rebuilds from the readied flag; the monster loader `tpov_00a1:329c` zeroes 0xF2, 0x14D and 0x189–0x190 but keeps these, 0 in all 81 shipped MON records) |
@@ -132,8 +132,8 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x187 | 2 | `derived.encumbrance` | Weight carried (coins) | derived (items + the 7 money words) |
 | 0x189 | 4 | – | Far pointer: next creature | **stale** |
 | 0x18D | 4 | – | Far pointer: combat record | **stale** |
-| 0x191 | 1 | `cure_disease_uses` | Paladin's cure-disease uses left | talonius; 1 in both shipped paladins, 0 elsewhere `[?]` |
-| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, checked in DOSBox-X, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files |
+| 0x191 | 1 | `cure_disease_uses` | Paladin's cure-disease uses left | talonius; 1 in both shipped paladins, 0 elsewhere. Holds (s117 sweep): set to 1 at creation `tpov_00a7:0dfe` (beside +0x10C = 1, the paladin), tested by View's Cure entry `tpov_00af:3694`, tested and decremented by Cure `tpov_00af:38fc` / `:3907`, written from AL by `tpov_0064:28ef` (not read `[?]`: likely the refill) |
+| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, checked in DOSBox-X, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files. s117 sweep: 0x192 is read as a **word** by the position line `tpov_00ed:2b66` (pushes it) and the 3D backdrop `tpov_0116:0184`, its bit 0 by the ECL unit `tpov_004c:07e4`; 0x193 has no access of its own (the word's high byte) and 0x194 none at all in GAME.OVR (START.EXE not swept) |
 | 0x195 | 1 | `combat.status` | enum | Conv 0x10C |
 | 0x196 | 1 | `combat.in_play` | In play | Conv 0x10D |
 | 0x197 | 1 | `combat.hostile` | 0 party, 1 enemy (s8) | Conv 0x10E |
@@ -303,5 +303,5 @@ zero), mode byte 12807 = 2 (camp), previous mode 0, the three wall-set slots (1,
 ## Open `[?]`
 
 The clock cells $4BC6–$4BCC: CLOCK copies the seven words, the order of the fields in them is not read (the engine
-save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). Meaning of 0x14B bits beyond talonius' bit 0; 0x191..0x194 (only talonius and the survey); the 84 memorised slots'
+save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x14B bit 3's routine `tpov_0064:277c`, 0x191's writer `tpov_0064:28ef` and what the word at 0x192 means to its two readers (s117 sweep, rows above); 0x194 (no access found); the 84 memorised slots'
 layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).

@@ -176,6 +176,11 @@ public sealed class PorModule : IGameContent
     public ItemTypesDocument? ItemTypesDocument() =>
         Modules.File(Module.ItemTypesDocument.RelativePath) is { } p ? ModuleJson.Read<ItemTypesDocument>(p) : null;
 
+    /// <summary><c>records/itemTypes.json</c>'s <c>classBits</c> by class 0..7, or null unless all eight are there.</summary>
+    public IReadOnlyList<int>? ItemClassBits() =>
+        ItemTypesDocument()?.ClassBits is { Classes: { Count: 8 } c } && c.Select(x => x.Class).Order().SequenceEqual(Enumerable.Range(0, 8))
+            ? [.. c.OrderBy(x => x.Class).Select(x => x.Bit)] : null;
+
     /// <summary>A fresh table on each call (the table is mutable), as the folder source reads the file each time.</summary>
     public BaseItemTable? ItemTypes()
     {
@@ -236,6 +241,10 @@ public sealed class PorModule : IGameContent
     /// <summary><c>text/en.json</c>'s strings (with or without <c>rules/program.json</c>), or null without the file.</summary>
     public IReadOnlyDictionary<string, string>? ModuleTexts() =>
         _texts ??= Modules.File(TextDocument.RelativePath) is { } tp ? ModuleJson.Read<TextDocument>(tp).Strings : null;
+
+    /// <summary><c>text/en.json</c>'s page prompt (with or without <c>rules/program.json</c>), or null.</summary>
+    public string? ModulePagePrompt() =>
+        Program()?.PagePrompt ?? (Modules.File(TextDocument.RelativePath) is { } tp ? ModuleJson.Read<TextDocument>(tp).PagePrompt : null);
 
     private IReadOnlyList<string>? _spellNames;
 

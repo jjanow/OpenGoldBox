@@ -27,14 +27,22 @@ messages and the member pick's two words sit in unit `tpov_00ed` (OVR 0x380BA–
 0x1583, 0x3226, 0x2EEA and 0x37E8. So Curse's catalogue holds only GAME.OVR offsets (`ProgramTextCatalog` picks the
 catalogue by GAME.OVR's size: PoR 206,105, Curse 272,137).
 
-Result: **405 keys** paired with PoR's in `text/en.json` (plus 24 of Curse's own since s94, `CotabTextCatalog.OwnKeys`: the start menu's twelve entries and hotkey line from DS:0553 / DS:052A and eleven GAME.OVR strings of its entries, `cotab-start-menu.md`): 385 by the paired routine, 8 of them the START.EXE strings below, 8 by content, 4 hand-checked. Left out (102):
+Result (s117): **414 keys** paired with PoR's in `text/en.json`: 405 by the three methods above (385 by the paired
+routine, 8 of them the START.EXE strings above, 8 by content, 4 hand-checked), the others paired by hand since (s114:
+the spell book words `Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed` and `Hall.ToChooseFrom` 0x2A4B1; s117:
+`Msg.RestMenu`, and by their neighbours in the routine, in PoR's order, `Msg.TradeSelectCoin` 0x29C63 between TradeTo
+and TradeHowMuch, `Msg.SelectCoin` 0x2C96D before HowMuch, `CombatMsg.SpellItemUncursed` 0x315A4 after
+SpellCurseLifted, with other wording). The file holds 832 strings: those 414, 166 of Curse's own
+(`CotabTextCatalog.OwnKeys`: the start menu, the icon editor, the class change, the temple names, the spell-level
+headings and others, each in its screen's spec) and the 252 item words (§3). `tools/scripts/cotab_text_keys.py
+[--por DIR --cotab DIR] [--text]` lists the PoR keys Curse's catalogue lacks and, with the two folders, how often
+PoR's bytes occur in Curse's GAME.OVR. Left out (93):
 
 | Why | Keys |
 |---|---|
-| PoR only (46) | `End.*` and `End.File` (PoR's end sequence), `Intro.*` (PoR's credits), `Hall.Password`, `Hall.Understood`, `Fight.Password` |
-| Other wording, not checked `[?]` (11) | `Msg.MonstersOn/Off`, `Msg.PortraitsOn/Off` (Curse's Display options at those places are other switches: Curse has 26 string references there against PoR's 22), `Msg.RestMenu` (other hotkeys), `CombatMsg.Blocked`, `CombatMsg.HandlerCharmGazes`, `CombatMsg.HandlerHeldFast`, `CombatMsg.HandlerStartsTraining`, `CombatMsg.SpellItemUncursed`, `EffectMsg.Reading` |
-| Several copies, reader not paired `[?]` (4) | `Msg.IsItADeal`, `CombatMsg.HandlerStronger`, `CombatMsg.StatusDrainKilled`, `EffectMsg.CharmGaze` |
-| Not found `[?]` (41) | the Display list's title and labels (`Msg.DisplayTitle`, `EffectLabel.0/1/2/4/6/7`), the spell book words (`Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed`, `CombatOnly`; `Hall.ToChooseFrom` found s114: 0x2A4B1), both `ViewPrompt`s, the coin prompts (`Msg.TradeSelectCoin`, `Msg.SelectCoin`), duel / loot / shop / end titles (`Msg.LostDuel`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`), `Msg.CampPrompt`, `Msg.RiverBlocks`, the party menu's `KeepCharacter`, `AddExit`, `PortraitMenu`, and 15 effect handler messages (`CombatMsg.Rots`, `StatusRotsAway`, `Drained*`, `StatusDeadForever`, `StatusEscapes`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`, `EffectMsg.FearParalysis`, `FearWeakened`, `AuraParalysis`) |
+| PoR only (46) | `End.0`–`End.12` and `End.File` (PoR's end sequence), `Intro.0`–`Intro.28` (PoR's credits), `Hall.Password`, `Fight.Password`, `Hall.Understood` |
+| Several copies of PoR's bytes, reader not paired `[?]` (4) | `Msg.IsItADeal` (2), `CombatMsg.HandlerStronger` (2), `CombatMsg.StatusDrainKilled` (5), `EffectMsg.CharmGaze` (3) |
+| No string with PoR's bytes in Curse's GAME.OVR (43) | `Msg.` (13): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle`, `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`, `CampPrompt` (Curse's string at OVR 0x1B382, between MakesCamp and QuitToDos, has no trailing space: not paired `[?]`, the camp line's column would move; needs a DOSBox-X look). `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
 
 Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
 Curse screens that print them.
@@ -62,9 +70,9 @@ Curse screens that print them.
 | Turn undead | DS:0369 | DS:0447 | OVR 0x14678 in `tpov_008d:1228` (0x13965): row × 10 + column, the row from a DS table (`mov al,[di+00E9]`), not the record | rows 1–10 equal PoR's |
 | AI step pattern | DS:02B8 | DS:02AE | OVR 0xC196 in `tpov_005a:073b` (0xB235), 0xC62D in `:09d1` (0xB3B2); PoR's pattern unchanged | rows 1–6 equal PoR's |
 | Random item array | DS:082E | DS:0970 | OVR 0x2D450, 0x2D4CD in `tpov_00ba:1007` (0x25C99); PoR's pattern | same shape; some words differ (Curse's own items) |
-| Item name words | DS:1042 | DS:10A7 | string[20] array, PoR's locator (stride 21, 250+ readable words) | `gbitem.py` already reads it. **Not in the module** `[?]`: PoR's engine reads the words from `rules/program.json`'s data segment, which Curse does not get, so a Curse module names no item yet |
+| Item name words | DS:1042 | DS:10A7 | string[20] array, PoR's locator (stride 21, 250+ readable words) | `gbitem.py` reads it. **In the module since s117** as text keys `Item.Word1`…`255` (`CotabProgram.ItemWords`, `CotabTextCatalog.ItemWordKey`): 252 words; 62, 63 and 144 are empty and have no key (they read as no word). `ClientResources.ItemWord` reads them on a module, and the party pages take the module's item types (`Program.cs`) |
 | Camp menu line | DS:042A | DS:0508 | OVR 0x1B417 in `tpov_009d:242b` (0x196A0); found by the camp loop's opening, not PoR's DS:49F3 anchor | the line differs (Curse's own commands) |
-| Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text |
+| Page prompt | root:5178's string | START 0x77F8 | PoR's locator, routine at root:5178 | same text; `text/en.json`'s `pagePrompt`, read on a module through `IGameContent.ModulePagePrompt` (s117) |
 | View tables, sky colours, explore line | START file 45114 (by structure) | START file 52826 | `PorStartExe` (PoR's locator, found once); written as `rules/view.json` | wall-piece layout equal to PoR's value for value; the command line found (six words, Curse's own); the sky list DS:0A8A, 80 bytes before the table (§4b) |
 
 **Combat map** (s100). PoR reads its tables at fixed DS offsets (`PorCombatTables`, `combat-map.md` "Tables"); each
@@ -92,13 +100,14 @@ shapes, profile `cotab-1.3`, which names the combat map's offsets: `CombatMapOff
 
 **Experience DS:4293**: readers `mov dx,63h / mul dx / mov di,ax / add di,cx / cmp word [di+4295h],0` at OVR 0x24FB2
 (`tpov_00a7`) and 0x31DD9 (`tpov_00c2`); PoR's are the same code with 0x38 (GAME.OVR 0x1C55C, 0x29D12). So a class row
-is **99 bytes**: longints for levels 0–12 (levels 0, 1 are other data, as PoR's), then 47 bytes of 0/1 flags `[?]`
-(non-zero only for cleric, paladin, ranger, magic-user; not read). The reader takes level + 1, so at level 12 it reads
-the first flag bytes as a longint `[?]` (as PoR's reads past its rows). Druid and monk rows are −1 throughout; −1
+is **99 bytes**: longints for levels 0–12 (levels 0, 1 are other data, as PoR's), then 47 bytes that are the class's **spell-slot
+gains** (s117, below; non-zero only for cleric, paladin, ranger, magic-user). The reader takes level + 1, so at level 12 it reads
+the first slot-gain bytes as a longint (as PoR's reads past its rows). Druid and monk rows are −1 throughout; −1
 marks a level the class does not reach. Where PoR's class reaches a level, Curse's value is PoR's. Written:
 `rules/experience.json`, levels 2–12. The fight kit of a module rebuilds Restoration's rows from it
-(`CotabFight.ExperienceRows`, `FightKit.CotabExperienceRows`); the flag bytes are not carried `[?]` (they read 0, and
-only Restoration on a class at level 12 or 13 reads them, as the next level's longint).
+(`FightKit.CotabExperienceRows`); since s117 the rows are the program's bytes from byte 8 on, the tails coming from
+`rules/levelStats.json`'s `slotGains` (a module imported before reads 0 there; only Restoration on a class at level
+12 or 13 reads them, as the next level's longint).
 
 **Level stats.** PoR's routine 0x2AA87 is Curse's `tpov_00fe:000f` (OVR 0x3AC6F), CHANGED-logic, with helpers
 `:07fb` and `:0aea`. The locator finds it by its opening (once in GAME.OVR) and reads each table's immediate at its
@@ -111,14 +120,20 @@ place, checking the opcode (PoR's method):
 | Thief by level | DS:3EC0 (+0xC47) | level × 8 + skill, levels 1–12 | DS:3CF3, 1–9 | 1–9 equal PoR's |
 | Thief by race | DS:3F20 (+0xC26) | race × 8 + skill, races 1–7 | DS:3D3B | follows level 11 (PoR: level 8); races 2–7 equal |
 | Thief by Dexterity | DS:3F33 (+0xCD9) | Dexterity × 5 + skill | DS:3D4E | Dexterity 9–18 equal |
-| Spell slots | DS:42BC, 43E5, 4448, 44AB (+0xBF, +0x18A, +0x245, +0x31B) | level × 5 + spell level 1–5 | DS:40BC, 41D4 (× 3) | **not decoded** `[?]`: the routine adds a table's row to the record's slot counts for every level up to the class level (increments, PoR's rows are totals); which class owns which table is not read |
-| Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race (Create's class choices, `CotabCharacterCreation.ClassChoices`); not a name table: the names are §4a |
+| Spell slots | DS:42BC, 43E5, 4448, 44AB (+0xBF, +0x18A, +0x245, +0x31B) | level × 5 + spell level 1–5, levels 2–12 | DS:40BC, 41D4 (× 3) | decoded s117: the four immediates are DS:42BC + 99 × class for classes 0 cleric, 3 paladin (from level 9), 4 ranger (from level 8), 5 magic-user, in the routine's order, so each table is the **tail of its class's experience row** (levels 11 and 12 lie in the next row's first 8 bytes; the other classes' tails are 0). The routine adds a row to the record's slot counts for every level up to the class level (increments; PoR's rows are totals). Reader: `CotabPorImport.RecalcSpellSlots` |
+| Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race (Create's class choices, `CotabCharacterCreation.ClassChoices`); not a name table: the names are §4a. Located by its readers (s117, `CotabProgram.ClassesByRaceBase`: `mov al,es:[di+74h] / cbw / mov dx,0Eh / mul dx / mov di,ax`, then `mov al,[di+imm]`, six in GAME.OVR, all agreeing), written as `rules/creation.json` (`CreationDocument`, races 1..7; race 0's row is the race limits' last bytes) |
 
 Written: `rules/levelStats.json` with THAC0, saves and the three thief tables and **no** `clericSlots` / `mageSlots`
 (optional fields; PoR's file always has them); since s116 also `classLevels`, the class table **DS:3EBB** (8 bytes
 by class, the level from which a class gains no more Constitution hit points: 10 15 10 10 11 12 11 19; read by the
 ability recalculation `tpov_00e3:18d9`, training and the fixed Raise Dead), which `CotabFight.Kit` hands to
-`FightKit.CotabClassLevels` on a module (before, a module carried none and the Constitution branch did nothing). The `cotab-1.3` rules profile carries the dimensions (experience
+`FightKit.CotabClassLevels` on a module (before, a module carried none and the Constitution branch did nothing);
+since s117 also `mageSlotRows`, the 641 raw bytes from **DS:44AB** that the item handler `tpov_00af:1b04` kind 1 reads
+(row = magic-user level × 5, columns 1..5, increments; the bytes past level 12's row included, as a signed level
+reaches them: they overlap the tables after, which the encoder checks), handed to `FightKit.CotabMageSlotRows`; and
+`slotGains`, the four slot tables above (class, `dsOffset`, levels 2..12 × spell levels 1..5). `mageSlotRows` starts on
+the magic-user's `slotGains` and runs over the next experience rows and the saves: where two fields or two files give
+the same byte they must agree (`PorRulesTables` encoder, `CotabFight.DataSegment`). The `cotab-1.3` rules profile carries the dimensions (experience
 stride 0x63 and levels 2–12, THAC0 13 levels, saves stride 0x3C and levels 1–12, thief levels 1–12); `por-1.3`
 keeps PoR's.
 
@@ -244,10 +259,17 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   nothing is imported; Core's Curse handlers (`EffectHandlers.CotabTable.cs` 0x12 / 0x1A, `EffectHandlers.Cotab.cs`
   47 / 48) already follow the program, and the kit's `EffectNameTables` stays empty on Curse. These lists were
   never shown on screen (in PoR either): they are to-hit tests only.
-- **NPC portrait tables** (ADDNPC): PoR's pattern finds none.
+- **NPC portrait tables** (ADDNPC): PoR's pattern finds none, and Curse has none: its ADDNPC loader makes no
+  portrait rolls (`CotabNpcLoader`). Nothing to import.
 - **Overland**: section 6.
 
 No `rules/program.json` is written: the engine's raw data-segment readers use PoR's fixed offsets.
+
+**Still read from the program only (`--cotab DIR`), not carried by a module** (s117): Create / Modify / Train and the
+transfers' tables (race limits DS:3F88, class minimums 4174, alignments 41DA, hit dice 081A / 0822, coin values 0CA4,
+ages, gold dice, icon colours 3EC2, Constitution hit points 4281) and the end game's GAME.OVR texts
+(`CotabProgram.HasCreationTables` is false for a module's tables). The record recalculations no longer need the
+program: §7.
 
 ## 6. Area names and the overland
 
@@ -312,9 +334,19 @@ entries), carried in `combatMap.json`'s terrain (0..65 under `cotab-1.3`), and a
 - the experience table as PoR's `Experience` (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63
   bytes, §4); Curse's Restoration gets its rows rebuilt from `rules/experience.json` (`CotabExperienceRows`, §4);
 - the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
+  the record recalculations read them another way, below;
 - the effect handlers' name lists (Curse has none: its handlers test record bytes, §5);
 - the wilderness map (Curse has none: its arena builder reads a class per area kind, DS:0354, carried as
   `combatMap.json`'s `wildernessClasses`, with the dungeon arena's `featureSteps` DS:034C; `cotab-fight.md`).
 
 **In the host (s101):** the kit builds Curse's fight (`FightProgram.Cotab`: start, arena, loop, menu, AI;
 `cotab-fight.md`), and the game host takes it (`PorGame.Kit`), so COMBAT fights; the brawl was fought in the Client.
+
+**The recalculations from a module (s117).** `GoldBox.Characters.CotabProgram.FromContent` builds the tables
+`CotabVmHooks` read (THAC0, saves, the thief tables, the spell table, the slot gains, the class usability bits DS:3EA2
+and the base items) from a module: `CotabFight.DataSegment` (every `cotab-1.3` rules file encoded at its own offsets
+into an empty segment; two files may give the same byte only with the same value), `records/itemTypes.json`'s eight
+`classBits` (`IGameContent.ItemClassBits`) and the item types. Null unless the module has `rules/spells.json`, a
+`rules/levelStats.json` with `slotGains` and the class bits, all at the offsets the recalculations read (a module
+imported before s117: re-import, or pass `--cotab DIR`). The Client attaches the hooks from it when no `--cotab` is
+given (run on Xvfb: the module with save A loads with no diagnostic).

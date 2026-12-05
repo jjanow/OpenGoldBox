@@ -97,7 +97,8 @@ public class CotabThiefSkillsTests
             for (int i = 1; i <= 8; i++)
             {
                 Assert.Equal(Sum(ds, 6, race, 16, i, 0), fixedC[0xE9 + i]);
-                Assert.Equal(Sum(ds, 6, race, 16, i, 7), faithfulC[0xE9 + i]);   // the program's [bp-2] residue 7
+                // the item handler's call: the program's local is no rule value there (stack depth / unset), 0 in both
+                Assert.Equal(Sum(ds, 6, race, 16, i, 0), faithfulC[0xE9 + i]);
             }
         }
     }

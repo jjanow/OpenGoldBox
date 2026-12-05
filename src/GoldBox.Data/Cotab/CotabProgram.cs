@@ -19,6 +19,8 @@ public sealed record CotabProgramOffsets
     /// <summary>The experience table (class 0's level 0; v1.3: DS:4293) and its bytes per class (v1.3: 0x63).</summary>
     public int? Experience { get; init; }
     public int ExperienceStride { get; init; }
+    /// <summary>The race / class list (<see cref="CotabProgram.ClassesByRaceBase"/>; v1.3: DS:3FFA), or null.</summary>
+    public int? ClassesByRace { get; init; }
     /// <summary>The level-stats routine's tables (<see cref="CotabProgram.LevelTables"/>), or null.</summary>
     public CotabLevelTables? LevelTables { get; init; }
     /// <summary>The combat map's tables (<see cref="CotabProgram.CombatMap"/>), or null.</summary>
@@ -27,7 +29,8 @@ public sealed record CotabProgramOffsets
 
 /// <summary>
 /// DS offsets of the tables Curse's level-stats routine <c>tpov_00fe:000f</c> (OVR 0x3AC6F) and its helpers
-/// <c>:07fb</c>, <c>:0aea</c> read. The four spell-slot increment tables (5 per level) are named here but not decoded `[?]`.
+/// <c>:07fb</c>, <c>:0aea</c> read. The four spell-slot increment tables (5 per level) are the tails of the experience rows of
+/// classes 0, 3, 4, 5 (<see cref="Module.Cotab.CotabProgramImport.SlotGainTables"/>, docs/re/cotab-program-tables.md §4).
 /// </summary>
 public sealed record CotabLevelTables(int Thac0, int Saves, int ThiefBase, int ThiefRace, int ThiefDex, int[] SlotTables);
 
@@ -61,6 +64,7 @@ public sealed class CotabProgram
             Experience = exp?.Base,
             ExperienceStride = exp?.Stride ?? 0,
             LevelTables = LevelTables(program),
+            ClassesByRace = ClassesByRaceBase(program),
             CombatMap = CombatMap(program),
         };
     }
@@ -72,7 +76,30 @@ public sealed class CotabProgram
             : null;
 
     /// <summary>The program's texts by key (<see cref="CotabTextCatalog"/>; none unless GAME.OVR is v1.3's).</summary>
-    public Dictionary<string, string> Texts() => CotabTextCatalog.Cotab13.Read(Program);
+    /// <remarks>With the item name words (<see cref="ItemWords"/>) when the catalogue's texts are there.</remarks>
+    public Dictionary<string, string> Texts()
+    {
+        var texts = CotabTextCatalog.Cotab13.Read(Program);
+        if (texts.Count > 0)
+            foreach (var (key, word) in ItemWords())
+                texts[key] = word;
+        return texts;
+    }
+
+    /// <summary>
+    /// The item name words as text keys <c>Item.Word1</c> … <c>255</c> (<see cref="CotabTextCatalog.ItemWordKey"/>): the
+    /// string[20] array found by PoR's locator (v1.3: DS:1042 + 21·w; the item records' three name bytes index it,
+    /// <see cref="Core.Game.ItemNames"/>). Empty words are left out (they read as no word); none when not found.
+    /// </summary>
+    public Dictionary<string, string> ItemWords()
+    {
+        var words = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Offsets.ItemWords is { } b)
+            for (int w = 1; w <= 255; w++)
+                if (PorDsTables.ItemWord(Program.Ds, b, w) is { Length: > 0 } s)
+                    words[CotabTextCatalog.ItemWordKey + w] = s;
+        return words;
+    }
 
     /// <summary>Spell names 1..<see cref="CotabProgramOffsets.SpellCount"/>, an unused id as "" (v1.3: 57, 59–65, 95–99), or null.</summary>
     public List<string>? SpellNames()
@@ -234,6 +261,29 @@ public sealed class CotabProgram
             if (i >= 3 && o[i - 3] == 0xBA && o[i - 1] == 0 && i + pat.Length + 3 <= o.Length && o[i + pat.Length + 2] == 0)
                 found.Add((BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + pat.Length)) - 2, o[i - 2]));
         return found.Count == 1 ? found.Single() : null;
+    }
+
+    /// <summary>
+    /// The race / class list's DS offset (v1.3: DS:3FFA): the immediate of <c>mov al,[di+imm]</c> after <c>mov al,es:[di+74h]
+    /// / cbw / mov dx,0Eh / mul dx / mov di,ax</c> (the record's race × 14; with <c>add di,cx</c> for an id), read by
+    /// Create's class list and the training hall (GAME.OVR 0x20C12, 0x3B9D2 … in v1.3). Null unless at least two readers
+    /// are found and all agree.
+    /// </summary>
+    public static int? ClassesByRaceBase(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        byte[] pat = [0x26, 0x8A, 0x45, 0x74, 0x98, 0xBA, 0x0E, 0x00, 0xF7, 0xE2, 0x8B, 0xF8];
+        var found = new List<int>();
+        foreach (int h in All(o, pat))
+        {
+            int i = h + pat.Length;
+            if (i + 6 <= o.Length && o[i] == 0x03 && o[i + 1] == 0xF9)
+                i += 2;
+            if (i + 4 <= o.Length && o[i] == 0x8A && o[i + 1] == 0x85)
+                found.Add(BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + 2)));
+        }
+        return found.Count >= 2 && found.Distinct().Count() == 1 ? found[0] : null;
     }
 
     /// <summary>

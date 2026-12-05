@@ -54,6 +54,15 @@ public sealed partial class PartyMenuFlow
 
     private string? CT(string key) => Cotab?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
 
+    /// <summary>
+    /// Curse's icon editor line for a menu state (DS:0723 + 41·state, <c>PartyMsg.IconMenu1</c> … <c>5</c> of the
+    /// module's texts; a module imported before s117 lacks them and gets our wording with the same hotkeys), built as
+    /// <c>tpov_00a7:3ec6</c> builds it: the colour line's third word replaced by the hair or face word (Delete /
+    /// Insert at 13), the size line after the other size's word.
+    /// </summary>
+    private (List<string> Items, string Hotkeys) CotabIconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall) =>
+        PartyMenuTexts.IconMenu(CT("IconMenu" + (int)m), m, highNibble, offersSmall, CT);
+
     private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
 
     /// <summary>
@@ -125,7 +134,7 @@ public sealed partial class PartyMenuFlow
             if (answer is PasswordAnswer || ReferenceEquals(answer, OtherKey))
             {
                 // J (OVR 0x2066B) compares ParamStr(2) with DS:8C94 and toggles DS:75A1 with a message: `[?]` not ported
-                // (Train and H, which it offers, are not built yet). Like a hidden letter, it clears DS:5D0B.
+                // (it offers Train and H outside a hall). Like a hidden letter, it clears DS:5D0B.
                 saved = false;
                 continue;
             }
@@ -155,6 +164,9 @@ public sealed partial class PartyMenuFlow
                     break;
                 case CotabMenuEntry.Modify:
                     CotabModifyEntry();
+                    break;
+                case CotabMenuEntry.HumanChange:
+                    CotabChangeClass();
                     break;
                 case CotabMenuEntry.Drop:
                     CotabDrop();
@@ -214,7 +226,6 @@ public sealed partial class PartyMenuFlow
                     break;
                 }
                 default:
-                    // H: Curse's class change tpov_00fe:0eed is not ported yet (PLAN step 1, G6)
                     _notice = texts.NotBuilt(shown[pick].Item1);
                     break;
             }
@@ -288,8 +299,8 @@ public sealed partial class PartyMenuFlow
     /// alignment (Exit on a list leaves without a character); the roll with the training to the XP's level, the page
     /// and "roll again?" until No; the name (asked again while empty); then the save question with the name: Yes writes
     /// the character to the roster (<c>tpov_00a1:0dfc</c>), No drops it. The character never joins the party.
-    /// The icon editor between the name and the question (<c>tpov_00a7:3ec6</c>: Curse's own parts) is not ported
-    /// `[?]`: the icon stays the record's defaults.
+    /// The icon editor runs between the name and the question (<c>tpov_00a7:3ec6</c> at <c>tpov_00a7:241d</c>,
+    /// <see cref="EditIcon"/>) on the new record.
     /// </summary>
     private void CotabCreate()
     {
@@ -334,6 +345,11 @@ public sealed partial class PartyMenuFlow
             name = AmigaView.CreationName(ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false,
                 EclCharacter.MaxNameLength)) as string ?? "", false);
         cc.Keep(name);
+        // tpov_00a7:241d: the icon editor on the new record (its ten icon bytes 0x141..0x14A go back into Create's).
+        var edited = Shown();
+        EditIcon(edited);
+        int icon = edited.OffsetOf(IconEditor.Head);
+        Array.Copy(edited.Record, icon, cc.Record, icon, 10);
         if (!YesNo((CT("SaveCharacter") ?? "SAVE ") + name + (CT("SaveCharacterEnd") ?? "? ")))
             return;
         CotabWriteRoster(Shown());
@@ -406,6 +422,46 @@ public sealed partial class PartyMenuFlow
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// H (<c>tpov_00fe:0eed</c>, <see cref="GoldBox.Characters.CotabClassChange"/>) on the current character: the
+    /// classes it qualifies for as a list under <c>PartyMsg.ChangeHeading</c>; none: the name with
+    /// <c>PartyMsg.ChangeNotQualified</c> on the bottom line. Exit leaves with nothing changed; a pick changes the
+    /// class and shows the name, <c>PartyMsg.ChangeIsNow</c>, the class name and <c>PartyMsg.ChangeIsNowEnd</c>
+    /// (colour 10). The refusal is root:579f(15, 4) in the program: colour 4, the second byte 15 read as the ground
+    /// `[?]`; the Client's bottom line draws colour 4 on the black ground. The thief skills' stale bonus follows
+    /// the fix set (docs/re/original-bugs.md "Thief skills +7").
+    /// </summary>
+    private void CotabChangeClass()
+    {
+        var hooks = Cotab!;
+        if (Party.Current is not { } c)
+            return;
+        if (hooks.Program is not { } ds)
+        {
+            _notice = CotabEntry(CotabMenuEntry.HumanChange).Split(' ')[0] + " " + NeedsProgram;
+            return;
+        }
+        void Say(string text, byte colour)
+        {
+            if (Trainer() is { } h)
+                HallScreens.Message(h, text, colour);
+            else
+                _notice = text;
+        }
+        var choices = GoldBox.Characters.CotabClassChange.Choices(c.Record, ds);
+        if (choices.Count == 0)
+        {
+            Say(c.Name + (CT("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4);
+            return;
+        }
+        string ClassName(int k) => CT($"Class{k}") ?? $"CLASS {k}";
+        if (Pick([.. choices.Select(ClassName)], "ChangeHeading", CT("ChangeHeading")) is not { } row)
+            return;
+        int cls = choices[row];
+        GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue);
+        Say(c.Name + (CT("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (CT("ChangeIsNowEnd") ?? "."), 10);
     }
 
     /// <summary>

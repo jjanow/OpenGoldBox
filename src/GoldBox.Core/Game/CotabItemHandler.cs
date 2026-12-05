@@ -128,7 +128,7 @@ public static class CotabItemHandler
     /// <summary>
     /// Ready's call of the handler (<c>tpov_00af:1ed6</c>, in a fight and outside one alike: the program tests no DS:4FD3
     /// there) on an effect engine: <see cref="Run"/> with <see cref="CotabItemCalls"/>, except kind 1 with no slot rows
-    /// (a module carries none), which is reported in <see cref="EffectHandlers.Diagnostics"/> and not run in either
+    /// (a module imported before s117 carries none), which is reported in <see cref="EffectHandlers.Diagnostics"/> and not run in either
     /// direction (doubling on ready with no rebuild on unready would grow the slots each time). Null when not run.
     /// </summary>
     public static Flags? Ready(EffectHandlers effects, EclCharacter c, byte[] item, bool removed, SpellTable spells,
@@ -177,7 +177,8 @@ public static class CotabItemHandler
 /// <see cref="ICotabItemCalls"/> on the effect engine: the handler <c>00c7</c> is <see cref="EffectHandlers.CallHandler"/>,
 /// the damage <c>1fba</c> <see cref="EffectHandlers.NonWeaponDamage"/> (no save), the removal <c>010a</c>
 /// <see cref="EffectHandlers.RemoveEffect"/>, the recalculation <c>tpov_00e3:18d9</c>
-/// <see cref="EffectHandlers.CotabRecalculate"/>. The thief skills <c>tpov_00fe:0aea</c> are not ported: reported in
+/// <see cref="EffectHandlers.CotabRecalculate"/>. The thief skills <c>tpov_00fe:0aea</c> are GoldBox.Characters'
+/// (<see cref="EffectHandlers.CotabThiefSkills"/>); without Curse's program they are reported in
 /// <see cref="EffectHandlers.Diagnostics"/> `[?]`.
 /// </summary>
 public sealed class CotabItemCalls(EffectHandlers effects) : ICotabItemCalls

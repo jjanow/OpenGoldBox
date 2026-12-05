@@ -19,8 +19,9 @@ namespace GoldBox.Data.Cotab;
 /// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table as
 /// PoR's (Core reads PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4; Restoration gets its rows
 /// from <see cref="ExperienceRows"/>), the level-stats tables (PoR's
-/// 0x2AA87 indexes THAC0 × 11 and saves × 0x2D; Curse's <c>tpov_00fe:000f</c> is CHANGED-logic, × 13 and × 0x3C, its
-/// slot tables not decoded) and the effect handlers' name lists (not located, §5). The spell table keeps all 100 ids;
+/// 0x2AA87 indexes THAC0 × 11 and saves × 0x2D; Curse's <c>tpov_00fe:000f</c> is CHANGED-logic, × 13 and × 0x3C; its
+/// slot tables are <c>rules/levelStats.json</c>'s <c>slotGains</c>, read by the record recalculations) and the effect
+/// handlers' name lists (Curse has none, §5). The spell table keeps all 100 ids;
 /// its casting-class byte is numbered anew in Curse (§2) `[?]`.
 /// </remarks>
 public static class CotabFight
@@ -32,7 +33,7 @@ public static class CotabFight
     /// The kit from <paramref name="rules"/> (spells, AI steps, turn undead, combat map, all under <c>cotab-1.3</c>)
     /// and the item types, or null when one of those files is missing or names another profile.
     /// </summary>
-    /// <exception cref="RulesTablesException">Two files own the same byte, or a file does not encode.</exception>
+    /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
     public static FightKit? Kit(PorRulesSet rules, BaseItemTable items)
     {
         var profile = PorRulesProfiles.Cotab13;
@@ -42,17 +43,7 @@ public static class CotabFight
         IRulesDocument[] docs = [spells, ai, turn, map];
         if (docs.Any(d => d.Profile != profile.Name))
             return null;
-        var ds = new byte[DsSize];
-        var owner = new Dictionary<int, IRulesDocument>();
-        foreach (var doc in docs)
-            foreach (var (off, b) in PorRulesTables.Encode(doc))
-            {
-                if (off >= ds.Length)
-                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is past the data segment");
-                if (!owner.TryAdd(off, doc))
-                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is also owned by {owner[off].GetType().Name}");
-                ds[off] = b;
-            }
+        var ds = DataSegment(rules);
         if (PorDsTables.Spells(ds, spells.DsOffset, profile.SpellCount) is not { } table
             || PorDsTables.TurnUndead(ds, turn.DsOffset) is not { } turnUndead)
             return null;
@@ -64,12 +55,53 @@ public static class CotabFight
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             TurnUndead = turnUndead,
             Program = FightProgram.Cotab,
-            CotabExperienceRows = ExperienceRows(rules.Experience, profile),
+            // Restoration's rows DS:4293: the experience file's longints with the slot gains in the rows' tails, as
+            // the program's bytes lie (rules/levelStats.json's slotGains; without them the tails read 0).
+            CotabExperienceRows = rules.Experience is { } xp && xp.Profile == profile.Name
+                && profile.ExperienceStride == FightSpells.CotabExperienceStride
+                ? ds.AsSpan(xp.DsOffset, 8 * FightSpells.CotabExperienceStride).ToArray() : null,
             // DS:3EBB from rules/levelStats.json (s116; a module imported before carries none: null, the Constitution
             // branch of the recalculation and the fixed Raise Dead then do nothing [?]).
             CotabClassLevels = ClassLevels(rules.LevelStats, profile),
+            // DS:44AB from rules/levelStats.json (s117; a module imported before carries none: the item handler's
+            // kind 1 is then reported and not run).
+            CotabMageSlotRows = MageSlotRows(rules.LevelStats, profile),
         };
     }
+
+    /// <summary>
+    /// Curse's data segment as the decoded files give it: every file of <paramref name="rules"/> under
+    /// <c>cotab-1.3</c> encoded at its own offsets into an empty segment (cells no file owns read 0).
+    /// </summary>
+    /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
+    public static byte[] DataSegment(PorRulesSet rules)
+    {
+        var ds = new byte[DsSize];
+        var owner = new Dictionary<int, IRulesDocument>();
+        foreach (var (_, doc) in rules.Present())
+        {
+            if (doc.Profile != PorRulesProfiles.Cotab13.Name)
+                continue;
+            foreach (var (off, b) in PorRulesTables.Encode(doc))
+            {
+                if (off >= ds.Length)
+                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is past the data segment");
+                // levelStats.json's raw mageSlotRows run on over other files' tables: a shared byte must agree.
+                if (!owner.TryAdd(off, doc) && ds[off] != b)
+                    throw new RulesTablesException($"{doc.GetType().Name}: DS:{off:X4} is also owned by {owner[off].GetType().Name} with another value");
+                ds[off] = b;
+            }
+        }
+        return ds;
+    }
+
+    /// <summary>The item handler's magic-user slot rows DS:44AB (<see cref="FightKit.CotabMageSlotRows"/>) from
+    /// <c>rules/levelStats.json</c>'s <c>mageSlotRows</c>; null without it, under another profile, or when it is not
+    /// the 641 bytes at DS:44AB.</summary>
+    public static byte[]? MageSlotRows(LevelStatsDocument? stats, PorRulesProfile profile) =>
+        stats is { MageSlotRows: { } t } && stats.Profile == profile.Name && t.DsOffset == CotabItemHandler.MageSlotRowsDs
+            && t.Bytes.Length == CotabItemHandler.MageSlotRowsLength && t.Bytes.All(v => v is >= 0 and <= 255)
+            ? [.. t.Bytes.Select(v => (byte)v)] : null;
 
     /// <summary>The class table DS:3EBB (<see cref="FightKit.CotabClassLevels"/>) from <c>rules/levelStats.json</c>'s
     /// <c>classLevels</c>; null without it, under another profile, or when it is not 8 bytes at DS:3EBB.</summary>

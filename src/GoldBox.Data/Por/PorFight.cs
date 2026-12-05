@@ -28,7 +28,8 @@ public static class PorFight
         {
             if (content.RulesTables() is not { } rules || Cotab.CotabFight.Kit(rules, items) is not { } kit)
                 return null;
-            // The item handler's magic-user slot rows (DS:44AB) from the folder's program; a module carries none [?].
+            // The item handler's magic-user slot rows (DS:44AB) from the folder's program (a module: CotabFight.Kit,
+            // from rules/levelStats.json).
             if (content is CotabGameDirectory dir && Cotab.CotabProgram.Open(dir) is { } p
                 && p.Program.Ds.Length >= GoldBox.Core.Game.CotabItemHandler.MageSlotRowsDs + GoldBox.Core.Game.CotabItemHandler.MageSlotRowsLength)
             {

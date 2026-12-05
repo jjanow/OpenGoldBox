@@ -213,6 +213,7 @@ public static class CotabTextCatalog
         ["Msg.TradeWithWhom"] = 0x2915D,
         ["Msg.TradeOverloaded"] = 0x2916E,
         ["Msg.TradeTo"] = 0x29C57, // content
+        ["Msg.TradeSelectCoin"] = 0x29C63, // neighbours: between TradeTo and TradeHowMuch, as PoR's (s117)
         ["Msg.TradeHowMuch"] = 0x29C80,
         ["Msg.WillYouTrade"] = 0x29C8A,
         ["Msg.MoneyToPool"] = 0x2BE8D,
@@ -224,6 +225,7 @@ public static class CotabTextCatalog
         ["Msg.CoinSilver"] = 0x2C82B,
         ["Msg.CoinCopper"] = 0x2C833,
         ["Msg.CoinJewelry"] = 0x2C83B,
+        ["Msg.SelectCoin"] = 0x2C96D, // neighbours: before HowMuch, as PoR's (s117)
         ["Msg.HowMuch"] = 0x2C989,
         ["Msg.WillYouTake"] = 0x2C993,
         ["Msg.NoGems"] = 0x2D4EF,
@@ -388,6 +390,7 @@ public static class CotabTextCatalog
         ["CombatMsg.SpellBlindnessCured"] = 0x30F71,
         ["CombatMsg.SpellMagicDispelled"] = 0x3118D,
         ["CombatMsg.SpellCurseLifted"] = 0x31597,
+        ["CombatMsg.SpellItemUncursed"] = 0x315A4, // neighbours: after SpellCurseLifted, as PoR's; other wording (s117)
         ["CombatMsg.SpellLevelRestored"] = 0x31D11,
         ["EffectMsg.Blessed"] = 0x2FD0A,
         ["EffectMsg.Cursed"] = 0x2FD3C,
@@ -446,6 +449,7 @@ public static class CotabTextCatalog
         ["PartyMsg.IconHair"] = 0x23E71,
         ["PartyMsg.IconFace"] = 0x23E76,
         ["PartyMsg.IconOk"] = 0x23E9B,
+        ["PartyMsg.IconNoColour"] = 0x23E5F, // the icon editor tpov_00a7:3ec6: color-1 / color-2 refused on CGA (DS:5000 = 0)
         ["PartyMsg.LoadWhich"] = 0x1EE80,
         // The start menu tpov_00a7:01cc and its entries (docs/re/cotab-start-menu.md), Curse's own (no PoR pair)
         ["PartyMsg.QuitUnsaved"] = 0x20171, // Exit's second question
@@ -462,6 +466,11 @@ public static class CotabTextCatalog
         ["PartyMsg.Reroll"] = 0x20710, // Create tpov_00a7:0752: the roll's question and the save question around the name
         ["PartyMsg.SaveCharacter"] = 0x20730,
         ["PartyMsg.SaveCharacterEnd"] = 0x20736,
+        ["PartyMsg.ChangeHeading"] = 0x3BB0D, // H, the class change tpov_00fe:0eed: the list's heading and prompt word,
+        ["PartyMsg.ChangeNotQualified"] = 0x3BB1C, // the refusal after the name, the message around the class name
+        ["PartyMsg.ChangeSelect"] = 0x3BB2F,
+        ["PartyMsg.ChangeIsNow"] = 0x3BB36,
+        ["PartyMsg.ChangeIsNowEnd"] = 0x3BB4B,
         ["EffectLabel.3"] = 0x19EA9,
         ["EffectLabel.5"] = 0x19EBB,
         ["EffectLabel.8"] = 0x19EEA,
@@ -503,6 +512,9 @@ public static class CotabTextCatalog
         ["Pick.Exit"] = 0x3A499, // routine (START → overlay)
     };
 
+    /// <summary>The keys paired with PoR's catalogue (<see cref="Overlay"/> keys PoR's catalogue also has).</summary>
+    public static int PairedWithPor => Overlay.Keys.Count(k => PorTextCatalog.Overlay.ContainsKey(k) || PorTextCatalog.Image.ContainsKey(k));
+
     private static ProgramTextCatalog? _cotab13;
 
     /// <summary>This catalogue as a <see cref="ProgramTextCatalog"/> (Curse DOS v1.3).</summary>
@@ -513,6 +525,8 @@ public static class CotabTextCatalog
     public static IReadOnlySet<string> OwnKeys => _own ??= new HashSet<string>(
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
+            or "PartyMsg.IconNoColour" or "PartyMsg.ChangeHeading" or "PartyMsg.ChangeNotQualified" or "PartyMsg.ChangeSelect"
+            or "PartyMsg.ChangeIsNow" or "PartyMsg.ChangeIsNowEnd"
             or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
             || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
             || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
@@ -528,7 +542,8 @@ public static class CotabTextCatalog
     /// page (<c>tpov_00af:0081</c>) index with the record byte: the race names DS:0E9E + 10·code (0..7, record 0x74),
     /// the class names DS:0CB8 + 27·code (0..17, 0x75), the genders DS:0F87 + 7·g (0..1, 0x119), the alignments DS:0EEE
     /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195); the temple's heal names DS:00BD + 41·k (k = 1..10);
-    /// the spell lists' level headings DS:0877 + 41·level (1..9). Each table ends where the next begins
+    /// the spell lists' level headings DS:0877 + 41·level (1..9); the icon editor's menu lines DS:0723 + 41·state
+    /// (1..5; <c>tpov_00a7:3ec6</c>). Each table ends where the next begins
     /// (the genders end at the coin names DS:0F95, 11 bytes each, whose seventh ends at DS:0FE2); the status table's
     /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
@@ -541,7 +556,12 @@ public static class CotabTextCatalog
             .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k)))
             .Concat(Enumerable.Range(0, 7).Select(k => KeyValuePair.Create($"{CoinKey}{k}", DataSegmentImage + 0xF95 + 11 * k)))
             .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{TempleKey}{k}", DataSegmentImage + 0xBD + 41 * (k + 1))))
-            .Concat(Enumerable.Range(1, 9).Select(l => KeyValuePair.Create($"{SpellLevelKey}{l}", DataSegmentImage + 0x877 + 41 * l))));
+            .Concat(Enumerable.Range(1, 9).Select(l => KeyValuePair.Create($"{SpellLevelKey}{l}", DataSegmentImage + 0x877 + 41 * l)))
+            .Concat(Enumerable.Range(1, 5).Select(s => KeyValuePair.Create($"{IconMenuKey}{s}", DataSegmentImage + 0x723 + 41 * s))));
+
+    /// <summary>The icon editor's five menu lines (string[40]s at DS:0723 + 41·state, states 1..5: main, parts, colours,
+    /// size, step; <c>tpov_00a7:3ec6</c>), keys <c>PartyMsg.IconMenu1</c> … <c>5</c> (<see cref="Image"/>).</summary>
+    public const string IconMenuKey = "PartyMsg.IconMenu";
 
     /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
     public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",
@@ -551,6 +571,10 @@ public static class CotabTextCatalog
     /// lines <c>tpov_00af:0596</c> read the table, the immediate 0x0F95 at <c>tpov_00af:05dc</c>), keys
     /// <c>PartyMsg.Coin0</c> … <c>6</c> (<see cref="Image"/>). PoR's page has DS:0FFA (CP, SP, … PP).</summary>
     public const string CoinKey = "PartyMsg.Coin";
+
+    /// <summary>The item name words (string[20]s at DS:1042 + 21·w, w = 1..255, read through the located array:
+    /// <see cref="CotabProgram.ItemWords"/>), keys <c>Item.Word1</c> … <c>255</c>; an empty word has no key.</summary>
+    public const string ItemWordKey = "Item.Word";
 
     /// <summary>The temple's ten heal names (string[40]s at DS:00BD + 41·k, k = 1..10; <c>tpov_0042:0b11</c>), keys
     /// <c>Msg.TempleName0</c> … <c>9</c> (<see cref="Image"/>).</summary>

@@ -29,7 +29,20 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
 
     private Dictionary<string, string>? _texts;
     private List<string>? _spellNames;
+    private string? _pagePrompt;
     private bool _textsRead;
+
+    /// <summary>The text window's page prompt from the program, or null.</summary>
+    public string? ModulePagePrompt()
+    {
+        ReadTexts();
+        return _pagePrompt;
+    }
+
+    /// <summary>The class usability bits DS:3EA2 from the program (<see cref="Module.Cotab.CotabItemClassBits"/>), or null.</summary>
+    public IReadOnlyList<int>? ItemClassBits() =>
+        Find("START.EXE") is { } exe && Module.Cotab.CotabItemClassBits.Read(File.ReadAllBytes(exe)) is { Classes: { Count: 8 } c }
+            ? [.. c.OrderBy(x => x.Class).Select(x => x.Bit)] : null;
 
     private void ReadTexts()
     {
@@ -40,6 +53,7 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         {
             _texts = p.Texts();
             _spellNames = p.SpellNames();
+            _pagePrompt = p.PagePrompt();
         }
     }
 

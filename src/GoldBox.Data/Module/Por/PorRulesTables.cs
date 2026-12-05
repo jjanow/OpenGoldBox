@@ -53,7 +53,7 @@ public static class PorRulesProfiles
     [
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
         TurnUndeadDocument.RelativePath, AiStepsDocument.RelativePath, RandomItemsDocument.RelativePath,
-        CombatMapDocument.RelativePath,
+        CombatMapDocument.RelativePath, CreationDocument.RelativePath,
     ], SpellCount: 100)
     {
         ExperienceStride = 0x63, ExperienceLastLevel = 12, Thac0Levels = 13, SaveStride = 0x3C, SaveLastLevel = 12,
@@ -79,6 +79,8 @@ public sealed record PorRulesSet
     public RandomItemsDocument? RandomItems { get; init; }
     public TempleDocument? Temple { get; init; }
     public CombatMapDocument? CombatMap { get; init; }
+    /// <summary>Curse's <c>rules/creation.json</c> (no file of PoR's: its creation tables stay in <c>program.json</c>).</summary>
+    public CreationDocument? Creation { get; init; }
 
     /// <summary>The files present, by module path.</summary>
     public IEnumerable<(string Path, IRulesDocument Doc)> Present()
@@ -89,6 +91,7 @@ public sealed record PorRulesSet
                      (LevelStatsDocument.RelativePath, LevelStats), (TurnUndeadDocument.RelativePath, TurnUndead),
                      (AiStepsDocument.RelativePath, AiSteps), (RandomItemsDocument.RelativePath, RandomItems),
                      (TempleDocument.RelativePath, Temple), (CombatMapDocument.RelativePath, CombatMap),
+                     (CreationDocument.RelativePath, Creation),
                  })
             if (d is not null)
                 yield return (p, d);
@@ -106,7 +109,8 @@ public sealed record PorRulesSet
 /// </summary>
 public static class PorRulesTables
 {
-    /// <summary>Module path → document type of every decoded rules file.</summary>
+    /// <summary>Module path → document type of every decoded rules file PoR's importer writes (Curse's own
+    /// <c>rules/creation.json</c> is not among them: <see cref="PorRulesSet.Creation"/>).</summary>
     public static readonly IReadOnlyList<(string Path, Type Type)> Files =
     [
         (SpellsDocument.RelativePath, typeof(SpellsDocument)),
@@ -218,7 +222,9 @@ public static class PorRulesTables
     /// tables are not PoR's (Curse) passes null for them and the document has none.
     /// </summary>
     public static LevelStatsDocument DecodeLevelStats(byte[] ds, int thac0, int? clericSlots, int? mageSlots, int saves,
-        int thiefBase, int thiefRace, int thiefDex, string profile, int? classLevels = null)
+        int thiefBase, int thiefRace, int thiefDex, string profile, int? classLevels = null,
+        IReadOnlyList<(int Class, int DsOffset)>? slotGains = null,
+        (int Offset, int Length)? mageSlotRows = null)
     {
         var shape = PorRulesProfiles.ForRules(profile);
         var o = (Thac0: thac0, Saves: saves, ThiefBase: thiefBase, ThiefRace: thiefRace, ThiefDex: thiefDex);
@@ -271,9 +277,38 @@ public static class PorRulesTables
         },
         ClassLevels = classLevels is { } cl
             ? new ClassLevelTable { DsOffset = cl, Levels = U8s(ds, cl, ClassLevelTable.Classes) } : null,
+        SlotGains = slotGains?.Select(t => new SlotGainTable
+        {
+            Class = t.Class,
+            DsOffset = t.DsOffset,
+            Levels = [.. Span(SlotGainTable.FirstLevel, SlotGainTable.LastLevel).Select(l => new SlotGainLevel
+                { Level = l, Gains = U8s(ds, t.DsOffset + SlotGainTable.SpellLevels * l + 1, SlotGainTable.SpellLevels) })],
+        }).ToList(),
+        MageSlotRows = mageSlotRows is { } mr
+            ? new SlotRowsTable { DsOffset = mr.Offset, Bytes = U8s(ds, mr.Offset, mr.Length) } : null,
         Source = StartExe,
         };
     }
+
+    /// <summary>Curse's race / class list at <paramref name="b"/> (race × 14: count, ids), races 1..7.</summary>
+    /// <exception cref="FormatException">A row's count is over 13.</exception>
+    public static CreationDocument DecodeCreation(byte[] ds, int b, string profile) => new()
+    {
+        Profile = profile,
+        ClassesByRace = new ClassesByRaceTable
+        {
+            DsOffset = b,
+            Races = [.. Span(CreationDocument.FirstRace, CreationDocument.LastRace).Select(r =>
+            {
+                int at = b + CreationDocument.RowSize * r, n = ds[at];
+                if (n >= CreationDocument.RowSize)
+                    throw new FormatException($"race {r}: {n} classes");
+                var pad = U8s(ds, at + 1 + n, CreationDocument.RowSize - 1 - n);
+                return new RaceClasses { Race = r, Classes = U8s(ds, at + 1, n), Padding = pad.Any(v => v != 0) ? pad : null };
+            })],
+        },
+        Source = StartExe,
+    };
 
     public static TurnUndeadDocument DecodeTurnUndead(byte[] ds, int b, string profile) => new()
     {
@@ -394,6 +429,7 @@ public static class PorRulesTables
             RandomItemsDocument => RandomItemsDocument.RelativePath,
             TempleDocument => TempleDocument.RelativePath,
             CombatMapDocument => CombatMapDocument.RelativePath,
+            CreationDocument => CreationDocument.RelativePath,
             _ => throw new ArgumentException($"not a rules document: {doc.GetType().Name}", nameof(doc)),
         });
         switch (doc)
@@ -451,6 +487,20 @@ public static class PorRulesTables
                     int[] words = [e.Word3, e.Word2, e.Word1, e.Weight, e.Value, .. e.Props];
                     for (int f = 0; f < words.Length; f++)
                         w.U16(ri.DsOffset + 2 * (e.Magic + f), words[f]);
+                }
+                break;
+            case CreationDocument cr:
+                w.Count("races", cr.ClassesByRace.Races.Count, CreationDocument.LastRace - CreationDocument.FirstRace + 1);
+                foreach (var r in cr.ClassesByRace.Races)
+                {
+                    w.Range("race", r.Race, CreationDocument.FirstRace, CreationDocument.LastRace);
+                    int room = CreationDocument.RowSize - 1 - r.Classes.Length;
+                    if (room < 0 || r.Padding is { } rp && rp.Length != room)
+                        throw w.Error($"race {r.Race}: {r.Classes.Length} classes and {r.Padding?.Length ?? 0} padding bytes do not fill {CreationDocument.RowSize - 1}");
+                    int at = cr.ClassesByRace.DsOffset + CreationDocument.RowSize * r.Race;
+                    w.Put(at, (byte)r.Classes.Length);
+                    w.U8s(at + 1, r.Classes, $"race {r.Race} classes");
+                    w.U8s(at + 1 + r.Classes.Length, r.Padding ?? new int[room], $"race {r.Race} padding");
                 }
                 break;
             case TempleDocument t:
@@ -538,6 +588,21 @@ public static class PorRulesTables
             w.Count("classLevels", cl.Levels.Length, ClassLevelTable.Classes);
             w.U8s(cl.DsOffset, cl.Levels, "classLevels");
         }
+        foreach (var t in l.SlotGains ?? [])
+        {
+            w.Range("slotGains class", t.Class, 0, 7);
+            w.Count($"slotGains class {t.Class} levels", t.Levels.Count, SlotGainTable.LastLevel - SlotGainTable.FirstLevel + 1);
+            foreach (var g in t.Levels)
+            {
+                w.Range($"slotGains class {t.Class} level", g.Level, SlotGainTable.FirstLevel, SlotGainTable.LastLevel);
+                w.Count($"slotGains class {t.Class} level {g.Level}", g.Gains.Length, SlotGainTable.SpellLevels);
+                w.U8s(t.DsOffset + SlotGainTable.SpellLevels * g.Level + 1, g.Gains, $"slotGains class {t.Class} level {g.Level}");
+            }
+        }
+        // The raw rows run on into the tables after them (the saves DS:45BE among them): a byte another table of this
+        // file also holds must agree with it.
+        if (l.MageSlotRows is { } mr)
+            w.Overlay(mr.DsOffset, mr.Bytes, "mageSlotRows");
     }
 
     private static void EncodeCombatMap(Cells w, CombatMapDocument m)
@@ -639,6 +704,22 @@ public static class PorRulesTables
             }
         }
 
+        /// <summary>Raw bytes that may run over cells already written: those must hold the same value.</summary>
+        public void Overlay(int off, int[] v, string what)
+        {
+            for (int i = 0; i < v.Length; i++)
+            {
+                Range($"{what} value {i}", v[i], 0, 255);
+                if (Bytes.TryGetValue(off + i, out byte have))
+                {
+                    if (have != v[i])
+                        throw Error($"{what} value {i} ({v[i]}) disagrees with DS:{off + i:X4} of another table ({have})");
+                }
+                else
+                    Put(off + i, (byte)v[i]);
+            }
+        }
+
         public void S8s(int off, int[] v, string what)
         {
             for (int i = 0; i < v.Length; i++)
@@ -730,6 +811,7 @@ public static class PorRulesTables
             RandomItems = R<RandomItemsDocument>(RandomItemsDocument.RelativePath),
             Temple = R<TempleDocument>(TempleDocument.RelativePath),
             CombatMap = R<CombatMapDocument>(CombatMapDocument.RelativePath),
+            Creation = R<CreationDocument>(CreationDocument.RelativePath),
         };
     }
 

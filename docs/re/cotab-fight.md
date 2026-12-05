@@ -464,7 +464,12 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
 ## Not ported (each `[?]`)
 
 - The calls out of the AI and the menu listed under "The monster AI" and "The turn menu".
-- The calls out of the terrain `tpov_00e3:0e47`, **compared s112 by reading** (cotab13 against por13; no oracle run):
+- The calls out of the terrain `tpov_00e3:0e47`, compared s112 by reading (cotab13 against por13) and **run s117
+  under the oracle** (`cotab_moves_oracle.py` kind `terrainfull`, 600 cases, 99 with a cloud effect or a death;
+  `CotabMovesProgramTests.Terrain_with_its_callees_matches_the_program`: `:22e1`, `:13f0`, `:00c7` with the handlers
+  of 0x1E / 0x1F, `:0014` with `:15ab`, the trigger lists and the map removal run as they are, the saving throw
+  scripted, the stat recalculation `tpov_00ed:0c20` logged, DS:4FD3 = 5; records, effect lists, combat records,
+  cells and RandSeed after all match, no port difference):
   the effect with its message `tpov_00e3:22e1` (PoR 0x2C540) differs only in the old record's removal (Curse: whenever
   it has minutes left; PoR: when the new duration is longer, or permanent), which Core follows
   (`EffectHandlers.AddEffectWithMessage`, `Cotab`); the effect add `:13f0` is PoR's 0x2BD3C on Curse's list head +0xF2
@@ -472,7 +477,8 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
   (0x195 / 0x196 / 0x1A4, statuses 6–8 kept) with Curse's own drop `:15ab` (the 19 ids at DS:0A32 and the 0x4D / 0xB3
   side change, `EffectHandlers.RemoveEffectsHp0`), then trigger class 0x0D, the map removal when out of play, and the
   party list unless DS:4FD3 = 5; the handler call `:00c7` is the table DS:6FBF + 4·id, or the item handler DS:720C
-  while DS:759C is set (`CotabItemHandler`). No difference from Core found; `[?]` not run under the oracle.
+  while DS:759C is set (`CotabItemHandler`). No difference from Core found. (With DS:4FD3 ≠ 5 the oracle's death
+  leaves the map as it is: the removal is the fight's.)
 - Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read whole and matched under emulation
   (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
   Curse runs the same code; the eight ids `tpov_0064:2ad8` leaves alone are the monsters' specials that

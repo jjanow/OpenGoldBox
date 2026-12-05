@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CreationDocument",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "type": "string"
+    },
+    "classesByRace": {
+      "type": "object",
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "race": {
+                "type": "integer"
+              },
+              "classes": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "padding": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "race",
+              "classes"
+            ]
+          }
+        }
+      },
+      "required": [
+        "dsOffset",
+        "races"
+      ]
+    },
+    "source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "container"
+      ]
+    }
+  },
+  "required": [
+    "profile",
+    "classesByRace"
+  ]
+}

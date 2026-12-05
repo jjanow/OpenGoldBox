@@ -209,14 +209,14 @@ class Emu:
         self.set_dsw(0x4428, v & 0xFFFF)
         self.set_dsw(0x442A, v >> 16)
 
-    def call(self, where, args=(), limit=200_000_000):
+    def call(self, where, args=(), limit=200_000_000, sp=0xFFF0):
         """Far call. where = GAME.OVR file offset, or (seg, off) in START.EXE. args: words, pushed in order (Pascal
-        pushes the first parameter first; a far pointer is (seg, off) = two words, segment first)."""
+        pushes the first parameter first; a far pointer is (seg, off) = two words, segment first). sp: the stack
+        pointer before the arguments (an oracle that shows what depends on the stack depth lowers it)."""
         uc = self.uc
         uc.reg_write(UC_X86_REG_DS, self.dseg)
         uc.reg_write(UC_X86_REG_ES, self.dseg)
         uc.reg_write(UC_X86_REG_SS, STACKSEG)
-        sp = 0xFFF0
         # The stack below the arguments holds 0xEE, so a value the routine never set reads the same every run.
         self.wb(STACKSEG * 16 + 0xF000, b'\xee' * 0xFF0)
         for a in args:

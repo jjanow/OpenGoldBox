@@ -1,6 +1,7 @@
 # Curse of the Azure Bonds: start menu, new game and save writer (DOS v1.3)
 
-Status: **program read** (s94, `cotab13`; Create, Train and Modify s95, §4a, each checked under emulation). The menu
+Status: **program read** (s94, `cotab13`; Create, Train and Modify s95, the icon editor and H s117, §4a, each checked
+under emulation). The menu
 routine was **checked under emulation**: 600 cases, every menu state, entry routine call and ending matched
 (`tools/scripts/cotab_startmenu_oracle.py` → `tests/fixtures-private/cotab/startmenu-oracle.json`,
 `CotabStartMenuProgramTests`). The save writer was **matched with
@@ -115,7 +116,7 @@ entry runs when its byte is set:
   - Without a party, or saved since, the first Y quits.
   - This is not PoR's loop of saves until one succeeds (`CotabStartMenu.Exit`).
 - **J**: a command-line string (`root:aa56(2)`) compared with DS:8C94 (`root:9b37`) `[?]`; when equal, DS:75A1 is toggled and one of two messages shown through
-  `tpov_00ed:172c`. `[?]` Not ported: Train and H, which it offers, are not built. The Client's J only clears DS:5D0B.
+  `tpov_00ed:172c`. `[?]` Not ported. The Client's J only clears DS:5D0B.
 
 The routine is also PROGRAM 0's menu (`tpov_00a7:0000`, then `:01cc`; `cotab-ecl.md` §6): the same loop on the
 running game, where Begin returns to the script. Client: `ClientPlayer.CotabHall` runs the Curse flow on the game
@@ -219,9 +220,9 @@ LoadChar through `CotabSaveGame.LoadChar` on the menu's game VM (Curse's recalcu
 Hillsfar show "not in this build": their conversions exist in the character manager (`CotabPorImport`,
 `CotabHillsfarImport`) but are not wired to the menu yet.
 
-**Create, Modify, Train, H, View.** Create (`:0752`, 2,873 instructions), Modify (`:2830`), Train (`:4d07`) and H
-(`tpov_00fe:0eed`) are not ported yet: the Client answers "not in this build". View uses PoR's character pages on the
-Curse record (the G8 raw-offset items: AC and HP read PoR's fields).
+**Create, Modify, Train, H, View.** Create (`:0752`), Modify (`:2830`), Train (`:4d07`), H (`tpov_00fe:0eed`) and
+the icon editor (`:3ec6`) are in §4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
+AC and HP read PoR's fields).
 
 ## 4a. Create, Train and Modify (s95)
 
@@ -309,7 +310,7 @@ list frees the record and leaves.
 
 **Keep.**
 1. The name: `PartyMsg.CharacterName`, root:53f6, 15 characters, asked again while empty.
-2. The icon editor `tpov_00a7:3ec6`.
+2. The icon editor `tpov_00a7:3ec6` (called at `:241d`; below).
 3. Each permanent ability 0x10 + 2i := the current one, 0x1D := 0x1C.
 4. The question `PartyMsg.SaveCharacter` + name + `PartyMsg.SaveCharacterEnd`. Y runs the roster writer
    `tpov_00a1:0dfc` with no stem; N frees the record.
@@ -364,7 +365,8 @@ The race limits are by race, class and level with current Str 0x11 / Int 0x13:
 - druid spells need Wis 9 and ranger 7;
 - magic-user spells need Int 9. The armoured human's test applies only with DS:4FD3 = 5.
 
-The Client's hall byte is $7EA8's low byte; DS:8B89 is `[?]` (the Client passes 0).
+The Client's hall byte is $7EA8's low byte. DS:8B89 is the end game's flag (PROGRAM 8 sets it at `tpov_003c:3169`,
+`cotab-ecl.md` §6; the inits clear it): training is free after the end sequence. Client: `EclMemory.EndGameTrainFree`.
 
 ### Modify `tpov_00a7:2830` (OVR 0x22817)
 
@@ -402,10 +404,77 @@ The stats are recalculated (`tpov_00ed:0c20`) after every key.
 
 **Keep.** The routine ends on a K that is not extended. Typed on the name field, the K is typed first. Then:
 - the Wisdom slots rebuilt (`0686(1)`);
-- 0xF8 := 1 `[?]` (its meaning);
+- 0xF8 := 1: the NPC treasure share (PoR's 0x85, which PoR's Modify sets the same way, `start-menu.md` "Keep";
+  the share count is 0xF8 AND 7, `cotab-after-combat.md`);
 - 0x12C := max HP − (Σ `:24ee` × level, the ranger + 1, at or above the name level name level − 1, a byte) div
   classes;
 - the permanent abilities := current, 0x1D := 0x1C.
+
+### The icon editor `tpov_00a7:3ec6` (OVR 0x23EAD; s117)
+
+PoR's editor 0x1D1AC (`start-menu.md` "Icon editor"; ledger: 713 → 706 instructions) on the Curse record: head 0x141
+(0..13), weapon 0x142 (0..31), size 0x144, the six colour bytes 0x145..0x14A, the current character DS:6520. Two
+callers: Create (`:241d`) and the camp's Alter Icon (`tpov_009d:1dcd`, followed by the redraw `tpov_00ed:2a29`).
+
+- **The same**: the state byte [bp-8] and its five menus (main, parts, colours, size, step), the kept values, Keep
+  and Exit, the exit set CS:3E94 = {0, E}, the question (`PartyMsg.IconOk`, `tpov_0104:11e4(0xF, 10, 0xD)`) and the
+  restart on No. The labels sit at the same cells (old row 6, new row 12, column 8; the frames line rows 10 and 16,
+  column 3).
+- **Curse's own**:
+  - The menu lines are string[40]s at DS:0723 + 41·state (`PartyMsg.IconMenu1..5`), read by `tpov_0104:03d8` with
+    the colours 0xD / 10 / 0xF. A key the menu marks extended does nothing.
+  - On the main menu, color-1 and color-2 test the video byte DS:5000. With 0 (CGA) the routine shows
+    `PartyMsg.IconNoColour` on the bottom line (root:579f, colour 14) and stays on the main menu.
+  - The icon is built through the order byte: 0x143 is kept, set to 12 for `tpov_00a1:0a90(0)` and put back, so the
+    preview lives in slot 12 (`:3c5b`, `:3b7c`).
+  - The end is `tpov_0121:0130` (the palette back). PoR's reload of ICON blocks 0 and 1 into slots 11 and 12 on the
+    overland (0x1D843) is gone. `[?]` What `:0a90`'s scratch slot 11 leaves for Curse's overland marker.
+
+**Checked under emulation**: `tools/scripts/cotab_icon_oracle.py` → `cotab/icon-oracle.json`, 700 cases (random
+walks of 0..60 keys with Escape and extended keys, No answers, the video byte 0 / 1 / 2; 279 refusals), matched by
+`CotabIconEditorProgramTests` on Core's `IconEditor` (`NoColour`, `Refused`).
+
+### H, the class change `tpov_00fe:0eed` (OVR 0x3BB4D; s117)
+
+Called with the current character. The menu offers it only in a hall (or with the debug flag) to a human with no
+old class (§3).
+
+1. **The list.** A heading node (`PartyMsg.ChangeHeading`), then one node for each class of the race's row DS:3FFA +
+   14·race (a count, then the codes) that passes the test `:0d3e`. The loop counter is the global DS:7761.
+2. **The test `:0d3e`** (nested; `CotabClassChange.Qualifies`). The current class is `:1306`: a human's first class
+   0..6 with a level byte 0x109 + class ≠ 0, or 0x11.
+   - The class is not the current one.
+   - Every ability the current class needs above 8 (its minimums DS:4174 + 6·class) is 15 or more.
+   - Every ability the new class needs above 8 is 17 or more.
+   - The alignment 0x11B is one of the new class's (DS:41DA + 10·class).
+   - The abilities read are the bytes 0x10 + 2·i.
+3. **No class passes**: the name and `PartyMsg.ChangeNotQualified` on the bottom line (root:579f(15, 4): the two colour
+   bytes it hands to the text routine root:5029, 4 the text's; 15 read as the ground `[?]`), the list freed (`tpov_0104:1306`), return.
+4. **The list menu** `tpov_0104:0e9f` (rows 2..0x16, columns 1..0x26, colours 0xF / 10 / 0xD, the word
+   `PartyMsg.ChangeSelect`). 0 (Exit) returns with nothing changed; the list is not freed on that path. Other keys
+   ask again until S.
+5. **The change** (`CotabClassChange.Change`):
+   - XP 0x127 := 0 and byte 0x11C := 2.
+   - The class code is found by comparing the picked line with the names of classes 0..7 (DS:0CB8 + 27·code). A
+     human's row holds only those. No match leaves 8.
+   - The old class's level (`:1362`) goes to 0x111 + old class. 0xE6 := 0xE5, then 0xE5 := 1.
+   - Level byte 0x109 + old class := 0 and 0x109 + new class := 1.
+   - The fifteen slot bytes 0x12D.. := 0. A cleric gets 0x12D := 1. A magic-user gets 0x137 := 1 and the spells
+     0x83, 0x84, 0x8A and 0x8D learnt.
+   - Class byte 0x75 := the new class.
+   - The message: name, `PartyMsg.ChangeIsNow`, the class name, `PartyMsg.ChangeIsNowEnd` (root:579f, colour 10).
+   - The memorised spells 0x1E..0x71 := 0.
+   - The class recalculation `:03c6`, then `:0686(1)`, `:07fb` and `:0aea` once more. The last runs whatever the
+     thief level, with the stale bonus 7 (`original-bugs.md` "Thief skills +7").
+   - Every item of the list whose class mask (DS:5D1D + 16·type) misses 0x12B and that is not cursed (0x36 = 0) is
+     unreadied (0x34 := 0).
+
+The old class comes back when the new level passes the old one (`:13d1`: `:1362` above 0xE6;
+`CotabPorImport.EarlierClassActive`).
+
+**Checked under emulation**: `tools/scripts/cotab_classchange_oracle.py` → `cotab/classchange-oracle.json`, 900
+cases (records Create made, abilities, alignment, levels and items changed; 470 changes, 386 refusals, 44 Escapes),
+matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, the record and the readied bytes.
 
 ### In the Client
 
@@ -413,8 +482,17 @@ The stats are recalculated (`tpov_00ed:0c20`) after every key.
   without the stale 7, `original-bugs.md` "Thief skills +7"); the byte checks use `Faithful`.
 - **Modify.** The Client asks the whole name with its text prompt (`CotabModify.SetName`); the program edits it key by
   key at row 1 (a Client difference).
-- **Not built.** The icon editor `:3ec6` (Curse's own part list, not PoR's). H. J's debug flag, which
-  offers Train everywhere.
+- **Icon editor.** `PartyMenuFlow.EditIcon` with Curse's lines and words from the module's texts
+  (`CotabIconMenu`), in Create after the name and in the camp's Alter Icon. The Client draws EGA, so the CGA refusal
+  never shows. A module imported before s117 lacks `PartyMsg.IconMenu1..5` and shows our wording with the same
+  hotkeys: import again.
+- **H.** `PartyMenuFlow.CotabChangeClass`: the list, then the message through the hall's bottom line. The refusal
+  is drawn in colour 4 on the black ground (the program's second colour byte 15 is `[?]`). The thief skills' stale
+  bonus follows the fix set.
+- **Tried on Xvfb** (s117, a fresh import, no `--save`): Create to the name, then the editor by keyboard (Parts →
+  Head → Next → Keep, color-1 → Body → Next × 2 → Keep, Size, Exit, Yes; `TEST.GUY` holds head 1 and colour byte
+  0x93), by the virtual pad (A on the lit word) and by the mouse (a click on a word of the line).
+- **Not built.** J's debug flag, which offers Train and H everywhere.
 - **Tried on Xvfb** (s95, `--module` of a fresh import, `--cotab`): Create through the four lists, roll again, the name,
   Save, then Add listing the new roster file. **The roll page shows wrong values** (AC 60, HP 0, Str 0): the character
   page still reads PoR's record offsets (PLAN step 1, G8).
@@ -473,9 +551,9 @@ Checked (`CotabSaveWriterTests`):
 
 - The title menu (Play / Demo, the demo's script 82 loop) and the introduction: not built.
 - J and the debug flag DS:75A1.
-- H (`tpov_00fe:0eed`) and the icon editor `tpov_00a7:3ec6`: not ported. Create's, Train's and Modify's pages draw
-  through PoR's character page (G8).
-- DS:8B89 (no gold check, no fee in Train) and 0xF8 (Modify's Keep sets it): meaning `[?]`.
+- Create's, Train's and Modify's pages draw through PoR's character page (G8).
+- The icon editor: what its scratch slot 11 leaves for the overland marker. H: the refusal's second colour byte 15
+  (read as the ground). Neither routine was compared with DOSBox-X: both are matched under emulation only.
 - Add's Pool and Hillsfar sources: the character manager's conversions, not wired.
 - Begin's redraw choices: display only.
 - The writer's disk-space check: not modelled.

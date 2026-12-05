@@ -552,6 +552,8 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | `rules/spells.json` | spell table 31FA | ids 1..67, the 16 bytes as Core's `SpellInfo` names them (spells-effects.md "Spells") |
 | `rules/experience.json` | experience 409B (class × 0x38 + level × 4) | levels 2..9 per class 0..7 (−1: a level the class does not reach `[?]`) |
 | `rules/levelStats.json` | THAC0 3C7C, cleric slots 40BC, magic-user slots 41D4, saves 426E, thief level 3CF3, race 3D3B, Dexterity 3D4E | THAC0 classes 0..7 × levels 0..10; slots levels 2..6 × spell levels 1..3; saves classes 0..7 × levels 1..9 × the five saves; thief skills levels 1..9; race adjustments races 1..7; Dexterity adjustments 9..18 (five skills) |
+| `rules/levelStats.json`, Curse's fields | `classLevels` 3EBB, `slotGains` 42BC + 99 × class, `mageSlotRows` 44AB | `classLevels`: a byte per class 0..7 (s116); `slotGains` (s117): per casting class (0, 3, 4, 5) the slots gained at levels 2..12 for spell levels 1..5 (cell = `dsOffset` + level × 5 + spell level; the tails of the experience rows); `mageSlotRows` (s117): 641 raw bytes from 44AB as the item handler reads them. No `clericSlots` / `mageSlots` (PoR's totals). `re/cotab-program-tables.md` §4 |
+| `rules/creation.json` (Curse only, s117) | race / class list 3FFA (14 × race) | `classesByRace`: races 1..7, each the class-combination ids the race may take (the row's count byte is their number; non-zero bytes after the ids kept as `padding`). Schema `rules-creation.schema.json` |
 | `rules/turnUndead.json` | 0447 (10 × row + column) | rows 1..10 × columns 1..10, signed |
 | `rules/aiSteps.json` | 02AE (5 × row + attempt) | rows 1..6 × attempts 1..5 |
 | `rules/randomItems.json` | 0970 (2 × (n + field)) | the 19 entries n = 1 + 8k, eight words each (item-format.md) |
@@ -562,12 +564,14 @@ A file owns only the cells it names. The tables interleave in the data segment: 
 10..13 are the cleric (class 0) and magic-user (class 5) spell slots; the cells of levels 0 and 1 are other data `[?]`;
 saves and THAC0 rows past a class's last level are the next class's; thief race 0's row is thief level 9; PoR's terrain
 64 and 65 are icon size 0's cells (Curse's are its fords, in `combatMap.json`); random-item word 0 and AI attempt 6 of row 6 are other data. Those cells stay only in
-`program.json`, and a program read that lands on them reads what the program reads. No two files own the same byte.
+`program.json`, and a program read that lands on them reads what the program reads. No two files own the same byte
+(Curse, which has no `program.json`: `mageSlotRows` is raw and runs over the magic-user's `slotGains`, later experience
+rows and the saves; a byte two fields or two files give must be the same in both, else the tables are refused).
 
 The engine reads `program.json` first, then writes every decoded file's cells over its data segment and takes the
 files' offsets (`PorRulesTables.Load`, from `PorModule.Program()`), so Core's readers stay as they are and a changed
 field changes the table (tested). Without decoded files the raw path is used as before. With any of them present, the
-rules profile requires all eight, each naming that profile, else the module fails on its first program read
+rules profile requires all of its files (PoR's eight; Curse's eight: no `temple.json`, with `creation.json`), each naming that profile, else the module fails on its first program read
 (`RulesTablesException`). The decoded files rebuild the program's bytes cell for cell (`RULES` in `PorRoundTrip`),
 and the tables read from a module equal those read from the program files (`RulesTablesTests`).
 
@@ -603,6 +607,10 @@ where it is not. The rules profile checks that every table it needs is there whe
   `CombatMsg.Handler*`, `CombatMsg.Status*` (`StatusRevived*`, `StatusEscapes`), `CombatMsg.Poisoned`, `Rots`,
   `Drained*`, `CombatMsg.BattleBegins`, `CombatMsg.Guarding`. Strings in the data segment (menus, item words, temple
   names, spell and level names) are read from `rules/program.json` and not repeated here.
+- **Curse** (no `rules/program.json`): the data segment's strings are text keys too: the item name words
+  `Item.Word1`…`Item.Word255` (s117; the item records' three name bytes index them, an empty word has no key), the
+  temple names `Msg.TempleName0..9`, the spell-level headings, the start menu's entries, the icon editor's menu lines
+  `PartyMsg.IconMenu1..5` and the class change's `PartyMsg.Change*`; `pagePrompt` as PoR's.
 - Program strings, read from the EXE by offset per release (the offsets differ between v1.0 and v1.1 in DQK), keyed
   by a stable name where the engine uses them and by offset otherwise.
 - Area text pools of FRUA designs live with the events (section 9). Script text lives in the scripts (section 8).
@@ -743,12 +751,15 @@ false for every Curse script; area names from `CotabAreaNames` for 14 scripts (`
 monsters carry the 422-byte creature fields (`PorRecordFields.CotabCreature`). `ITEMS` goes to `records/itemTypes.json`
 with PoR's codec and Curse's `classBits` (§11), read from START.EXE. The shipped save goes to `saves/a.json`
 (`CotabEngineSave`, §15 "Curse"). The program (`CotabProgramImport`, `re/cotab-program-tables.md`): `text/en.json`
-(429 catalogue keys: 405 paired with PoR's, 24 of Curse's own for the start menu (`re/cotab-start-menu.md`); 100
-spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (no slot tables),
-`turnUndead`, `aiSteps`, `randomItems`, `combatMap` under the `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
+(832 strings since s117: 414 paired with PoR's, 166 of Curse's own, the 252 item words `Item.Word*`; 100
+spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (with `classLevels`, `slotGains` and
+`mageSlotRows`, §12), `turnUndead`, `aiSteps`, `randomItems`, `combatMap`, `creation` (the race / class list) under the
+`cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,
 experience stride 0x63 and levels 2–12, THAC0 13 levels, saves and thief levels 1–12); each rebuilds the program's
 bytes. With no `rules/program.json`, the engine builds Curse's fight kit from these files (`CotabFight`: encoded into
-an empty data segment and read at Curse's offsets; `re/cotab-program-tables.md` §7). The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
+an empty data segment and read at Curse's offsets; `re/cotab-program-tables.md` §7), and since s117 the record
+recalculations' tables too (`CotabProgram.FromContent`), so a module loads and plays without `--cotab DIR`; Create,
+Modify, Train, the transfers and the end game's texts still need the program. The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
 `view`): the wall-piece layout found by structure in Curse's START.EXE (`PorStartExe`; PoR's values exactly), the sky
 list at PoR's position before it `[?]` (Curse's backdrop not read), the command line. No `rules/program.json` and no
 `rules/overland.json` (no tile map). The overland marker's places on BIGPIC 121 go to `rules/overlandPicture.json`
@@ -758,8 +769,8 @@ re-import for it). The stone window frame's tile tables go to `rules/windowFrame
 tables of piece numbers 0–9 over symbols 0x11E / 0x114, from DS:0B50–0C81, found through `root:1330`–`17FD`;
 `re/cotab-frame.md`; s114, a module needs a re-import for it). Sound: `audio/dos/pcsound.json` from
 Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data moved (origin 0x11A), `commands`
-`cotab-1.3`, the cue words in the file. Not imported yet, each named in the report's notes: the program tables not
-located yet. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,
+`cotab-1.3`, the cue words in the file. The report notes a table that was not found (the race / class list, the item
+words, the slot tables). v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,
 128 item types, 600 art blocks (579 pictures, 21 raw), 1 engine save; 1,639 comparisons (the `ITEMS` file and its
 types' fields, and 11 for the save files), all identical.
 The game host opens the module (`PorModule.Playable`: PoR's and Curse's handler sets; SotSB's is refused) and loads a
@@ -814,7 +825,7 @@ files only one game has; `goldbox-import detect DIR`).
    `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round trip, 8 files), the
    module's tables equal the program's, a changed field changes the table, and the schemas and strict reads cover them.
    The rules profile also carries each table's dimensions and the combat map's offsets; `cotab-1.3` (Curse) has seven
-   of the eight files (no temple), with Curse's dimensions and `levelStats.json` without spell-slot tables but with `classLevels` (DS:3EBB, s116)
+   of the eight files (no temple), with Curse's dimensions and `levelStats.json` without spell-slot tables but with `classLevels` (DS:3EBB, s116) and `mageSlotRows` (DS:44AB, 641 bytes, s117)
    (`re/cotab-program-tables.md`).
 
 ## 18. Open `[?]`

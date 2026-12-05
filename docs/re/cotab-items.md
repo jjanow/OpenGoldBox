@@ -137,12 +137,28 @@ The thief skills `tpov_00fe:0aea` (`ThiefSkills`, kinds 2 and 11) run GoldBox.Ch
 skipped `[?]`. Read again s114 (decompiled and disassembled): the scan of the item list stops at the first readied item
 (+0x34 ≠ 0) with 0x3E above 0x80 whose low 7 bits are 0xB or 2; level = +0x10F + +0x117 × `tpov_00fe:13d1` (a byte);
 2 with level < 4: level 4 and no +10; per skill i = 1..8 the level is restored after 0xB's raise; the bonus local
-[bp-2] is written only by 0xB's skills 1 and 2. **At this call site the bonus local holds what the item handler's
-caller left in that stack slot `[?]`** (not traced: the 7 of the class recalculation is that caller's frame, not
-this one's); the default (fixed) run uses 0 as everywhere else (`original-bugs.md` "Thief skills +7"), the faithful
-hooks keep 7. Tests: `CotabThiefSkillsTests` (seam, plain sums, specials 0xB and 2, the first readied item; no
-oracle cases yet `[?]`). A module carries no slot rows (`CotabMageSlotRows` is null; only a kit built from the program's folder has them): kind
-1 is then reported and not run, readied or unreadied (doubling with no rebuild would grow the slots) `[?]`.
+[bp-2] is written only by 0xB's skills 1 and 2. **At this call site the bonus local is no rule value** (traced s117
+under emulation with a write trace of the stack, `cotab_items_oracle.py` kind `thiefsite`, 300 cases at 200 stack
+depths): on kind 2 it is the low byte of the item handler's own frame pointer, because the Dexterity recalculation
+`18d9(3)` called just before takes 2 more argument bytes than `0aea` and its `PUSH BP` lands on that stack byte (so
+the bonus follows the stack depth of the screen the item was readied from: camp, hall, fight; the depths themselves
+not derived `[?]`); on kind 11 nothing in the handler writes the byte (it is what the handler's caller, or an
+interrupt, last left below the stack pointer). Both runs (fixed and faithful hooks) therefore start from 0 at this
+call site (`original-bugs.md` "Thief skills from a readied item"); the 7 of the class recalculation belongs to the
+import / load path only. The routine itself matches the program on 600 direct cases with the local set by the oracle
+(kind `thief`: levels, races, Dexterity, up to three items with specials 0xB / 2, readied or not;
+`CotabItemsProgramTests.Thief_skills_match_tpov_00fe_0aea`, `The_item_handlers_thief_skills_start_from_a_stack_byte`;
+`CotabThiefSkillsTests` for the seam). A module carries the slot rows since s117: the importer writes the 641 bytes at DS:44AB as
+`mageSlotRows` into `rules/levelStats.json` (they run on into the tables after them, the saves among them, so the
+encoder checks the shared bytes agree) and `CotabFight.Kit` hands them to `FightKit.CotabMageSlotRows`
+(`CotabFightKitTests.The_module_carries_the_mage_slot_rows_DS_44AB`). **A module imported before s117 needs a
+re-import**: without the rows kind 1 is still reported and not run, readied or unreadied (doubling with no rebuild
+would grow the slots). The handler with `18d9` and the thief skills run for real on both sides (the item screens'
+path, s117): 600 cases, kinds 1, 2, 5, 6, 8, 10, 11, 12, 13 on records with abilities, hit points and one to three
+items (`cotab_items_oracle.py` kind `handlerfull`,
+`CotabItemsProgramTests.Item_handler_with_its_recalculations_matches_the_program`; record, items and the effect list
+after, effect 0x3E added at Constitution 20 and above). `18d9`'s Constitution branch stops with a run-time error when
+no class level is above the level at the class change (division by the class count; Core changes nothing there).
 
 ## Heal and Cure (`:36d7` / `:37ec`, new in Curse)
 

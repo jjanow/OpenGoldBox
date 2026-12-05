@@ -31,6 +31,12 @@ Kinds:
   creature DS:6520; it appends the node so the later search finds it), the handler call tpov_00e3:00c7 (logged:
   whether its record is nil), the messages tpov_00ed:1788 / root:57f9, the effect add tpov_00e3:13f0 and the death
   tpov_00e3:0014 trapped (logged); the probe, the cloud search tpov_00e3:0d03 and the dice run.
+- terrainfull: the same call with its callees run as they are: the effect with its message tpov_00e3:22e1 (its
+  trigger list tpov_00e3:0414 and the handlers it reaches, the search, the removal tpov_00e3:010a, the add
+  tpov_00e3:13f0 with GetMem from the oracle's heap), the handler call tpov_00e3:00c7, the death tpov_00e3:0014
+  (tpov_00e3:15ab, its trigger list, the map removal tpov_0121:0e6f); only the saving throw (scripted), the messages
+  (logged), the stat recalculation tpov_00ed:0c20 (logged) and the display are trapped; DS:4FD3 = 5 (a fight). The
+  effect lists after are in "effectsAfter".
 - cloudgone: tpov_0064:1ab9 (handler 91) with the second cloud list DS:7579 and the bodies DS:6E6C + 7k (count
   DS:6EAB); FreeMem root:91c4 and the message tpov_00ed:172c trapped. cloudgone1: the same for tpov_0064:0c1d
   (handler 40) on the first list DS:7575 (4 cells).
@@ -43,6 +49,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from unicorn.x86_const import UC_X86_REG_DX  # noqa: E402
 from por_emu import Emu  # noqa: E402
 from cotab_ai_oracle import find, lin, ptrb, TERRAINS  # noqa: E402
 
@@ -64,7 +71,7 @@ EFFECT_POOL = [0x33, 0x34, 0x35, 0x1F, 0x1E, 0x20, 0x6F, 0x7D, 0x4A, 0x4B, 0x19,
 
 
 class Oracle:
-    def __init__(self, gamedir, classes=False):
+    def __init__(self, gamedir, classes=False, full=False):
         with open(find(gamedir, 'START.EXE'), 'rb') as f:
             exe = f.read()
         with open(find(gamedir, 'GAME.OVR'), 'rb') as f:
@@ -87,7 +94,8 @@ class Oracle:
             if cls == 0x12 and 'rate' in self.state:
                 e.set_dsb(0x6FB0, self.state['rate'])
             em.pop_ret(6)
-        e.trap_ovr(DISPATCH, dispatch)
+        if not full:
+            e.trap_ovr(DISPATCH, dispatch)
 
         def logged(name, nbytes, ptr_arg=None, ax=None, extra=()):
             def f(em):
@@ -147,16 +155,33 @@ class Oracle:
                              em.arg(4) & 0xFF, self.who(e.dsw(CURRENT + 2), e.dsw(CURRENT))])
             self.append_effect(self.ptrs[c][0], [eid, minutes & 0xFF, minutes >> 8, em.arg(10) & 0xFF, 0])
             em.pop_ret(20)
-        e.trap_ovr(ADD_MSG, add_msg)
+        if not full:
+            e.trap_ovr(ADD_MSG, add_msg)
 
         def handler(em):
             rec = (em.arg(4), em.arg(2))
             self.log.append(['handler', self.who(em.arg(8), em.arg(6)), em.arg(10) & 0xFF,
                              0 if rec == (0, 0) else 1])
             em.pop_ret(12)
-        e.trap_ovr(HANDLER, handler)
-        e.trap_ovr(ADD_EFFECT, logged('addEffect', 12, ptr_arg=8, extra=(6, 4, 2, 0)))
-        e.trap_ovr(DIES, logged('dies', 10, ptr_arg=6, extra=(4,)))
+        if full:
+            # the display the callees reach: tpov_00ed:18a2 / 186f / 0798 / 218a, the root's drawing and delays
+            for a, n in ((0x38F47, 10), (0x38F14, 0), (0x37E3D, 4), (0x3982F, 10)):
+                e.trap_ovr(a, Emu.ret(n, 0))
+            for a, n in ((0x5178, 18), (0x5029, 12), (0x868C, 2), (0x2C23, 16), (0x3548, 0), (0x561A, 8)):
+                e.trap_start(0, a, Emu.ret(n))
+
+            def getmem(em):
+                p = e.alloc(em.arg(0))
+                em.pop_ret(2, p[1])
+                em.uc.reg_write(UC_X86_REG_DX, p[0])
+            e.trap_start(0, 0x91AF, getmem)
+            e.trap_ovr(0x382C5, logged('stats', 4, ptr_arg=0))  # tpov_00ed:0c20, the stat recalculation
+            e.call(0x129BF)  # tpov_0064:2ad8 and tpov_00c2:658f build the handler table DS:6FC4
+            e.call(0x34544)
+        else:
+            e.trap_ovr(HANDLER, handler)
+            e.trap_ovr(ADD_EFFECT, logged('addEffect', 12, ptr_arg=8, extra=(6, 4, 2, 0)))
+            e.trap_ovr(DIES, logged('dies', 10, ptr_arg=6, extra=(4,)))
 
         def freemem(em):
             self.log.append(['free', em.arg(0)])
@@ -520,8 +545,19 @@ def build_list(o, head_off, nodes):
         prev = p
 
 
-def terrain_case(o, rng):
-    case, recs, combats = setup(o, rng, 'terrain', rng.randint(1, 4), effects=0.4)
+def effect_list(o, i):
+    e = o.e
+    out = []
+    off, seg = struct.unpack('<HH', e.rb(lin(o.ptrs[i][0]) + 0xF2, 4))
+    while (off, seg) != (0, 0):
+        node = e.rb(seg * 16 + off, 9)
+        out.append(list(node[:5]))
+        off, seg = struct.unpack('<HH', node[5:9])
+    return out
+
+
+def terrain_case(o, rng, kind='terrain'):
+    case, recs, combats = setup(o, rng, kind, rng.randint(1, 4), effects=0.4)
     e = o.e
     x, y, _s = case['places'][0]
     cells = bytearray.fromhex(case['cells'])
@@ -547,9 +583,13 @@ def terrain_case(o, rng):
     flag = rng.choice([0, 1])
     case['flag'] = flag
     p = o.ptrs[0][0]
+    if kind == 'terrainfull':
+        e.set_dsb(0x4FD3, 5)  # in a fight: the death takes the creature off the map
     e.call(TERRAIN, [p[0], p[1], flag])
     after(o, case, recs, combats)
     case['currentAfter'] = o.who(e.dsw(CURRENT + 2), e.dsw(CURRENT))
+    if kind == 'terrainfull':
+        case['effectsAfter'] = [effect_list(o, i) for i in range(len(recs))]
     return case
 
 
@@ -611,6 +651,9 @@ def main():
                move_case, free_case, terrain_case, cloudgone_case, lambda o_, r_: cloudgone_case(o_, r_, True)):
         for _ in range(count * (2 if fn in (move_case, free_case, terrain_case) else 1)):
             cases.append(fn(o, rng))
+    of = Oracle(gamedir, full=True)  # after the others, so their cases stay as they were
+    for _ in range(count * 2):
+        cases.append(terrain_case(of, rng, 'terrainfull'))
     with open(out, 'w') as f:
         json.dump({'cases': cases}, f, indent=0)
     for k in sorted({c['kind'] for c in cases}):
