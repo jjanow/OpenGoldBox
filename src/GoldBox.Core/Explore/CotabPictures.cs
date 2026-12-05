@@ -158,6 +158,21 @@ public static class CotabPictures
     }
 
     /// <summary>
+    /// CLEARBOX <c>tpov_003c:2d38</c> (Curse's own; PoR's blanks the picture window): the script PC + 1, the 3D layout
+    /// <c>root:1466</c> (rows 1–22 cleared, the frame, column 16, divider row 16 and the gold view box), the party list
+    /// <c>tpov_00ed:0798</c> and the position line <c>:2b66</c> (both skipped while DS:4FD3 = 3), the loaded set's first
+    /// frame at cell (3, 3) (<c>tpov_0110:000a</c> on DS:7246; nothing when the set was freed: <c>:0556</c> zeroes it, so
+    /// after a big picture none), the position line again, then DS:8B88 := 0 and DS:8B7A := 1 `[?]` (not read). So no
+    /// big picture stays on the screen: <see cref="EclMemory.BigPictureShown"/> := null. Returns the PIC id to draw at
+    /// (3, 3), or null (none loaded; an encounter sprite set, <see cref="SpriteFile"/>, is not drawn here `[?]`).
+    /// </summary>
+    public static byte? ClearBox(EclMemory m)
+    {
+        m.BigPictureShown = null;
+        return m.LoadedPicture != 0xFF && m.LoadedPictureName == PicFile ? m.LoadedPicture : null;
+    }
+
+    /// <summary>
     /// The overland marker's state (<c>tpov_0104:03d8</c>): it blinks in the horizontal menu while DS:4FD3 = 3,
     /// DS:72AA = 0x79 and DS:72A4 ≠ 0x50.
     /// </summary>

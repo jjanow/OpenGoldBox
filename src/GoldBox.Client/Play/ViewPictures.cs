@@ -117,9 +117,10 @@ public sealed class ViewPictures
 
     /// <summary>
     /// Draws <paramref name="v"/> into the window whose top-left pixel is (<paramref name="x"/>, <paramref name="y"/>);
-    /// false (nothing drawn) when the content has no such art.
+    /// false (nothing drawn) when the content has no such art. <paramref name="recolour"/>: Curse's spirit, its PIC frames
+    /// recoloured on each draw (DOS art; <see cref="CotabRecolouredPicture"/>).
     /// </summary>
-    public bool Draw(IndexedFrame f, int x, int y, ViewPicture v, int frame = 0)
+    public bool Draw(IndexedFrame f, int x, int y, ViewPicture v, int frame = 0, CotabRecolouredPicture? recolour = null)
     {
         switch (v.Kind)
         {
@@ -131,6 +132,8 @@ public sealed class ViewPictures
                 f.FillRect(x, y, Window, Window, (byte)b);
                 if (frame > 0 && frame < img.Frames.Count)
                     p = Composed(p, img.Frames[frame]);
+                if (recolour is { } rc && rc.Id == v.Id && img.Variant == "dos")
+                    p = rc.Draw(frame, p);
                 Blit(f, x, y, 0, 0, p, b, transparent: false);
                 return true;
             }

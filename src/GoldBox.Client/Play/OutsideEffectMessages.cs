@@ -18,7 +18,7 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest, object?> ask, Func<int> speed,
     CombatText texts, Func<bool> resting, Action<SoundCue>? cue = null, Action? framed = null,
-    Action<EclCharacter>? revived = null, Action? listDrawn = null)
+    Action<EclCharacter>? revived = null, Action? listDrawn = null, Func<int, TimeSpan>? hold = null)
 {
     /// <summary>
     /// Shows the event's message as the program does outside a fight; false for an event this class does not draw (the
@@ -122,10 +122,11 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
     private void Clear() => window.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
 
     /// <summary>PauseOnly (START 0x709:0x0DBE): DS:49E2 × 225 ms; speed 0 waits nothing. The Amiga's creature message
-    /// routine (hunk 13 +0x4A7C): speed · 100 ms (<see cref="AmigaView.MessagePause"/>).</summary>
+    /// routine (hunk 13 +0x4A7C): speed · 100 ms (<see cref="AmigaView.MessagePause"/>). <c>hold</c>, when given,
+    /// replaces it (Curse's camp cast: <c>root:57f9</c>, speed × 100 ms).</summary>
     private void Pause()
     {
-        if (AmigaView.MessagePause(speed()) is { Ticks: > 0 } pause)
+        if ((hold ?? AmigaView.MessagePause)(speed()) is { Ticks: > 0 } pause)
             ask(new DelayRequest(pause));
     }
 

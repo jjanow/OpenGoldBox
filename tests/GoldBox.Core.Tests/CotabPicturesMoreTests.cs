@@ -20,6 +20,26 @@ public class CotabPicturesMoreTests
         public IReadOnlyList<byte[]>? ItemList(int disk, int id) => null;
     }
 
+    /// <summary>
+    /// Curse's CLEARBOX <c>tpov_003c:2d38</c> draws the 3D layout (root:1466): no big picture stays (script 80's town
+    /// entry CLEARBOX / PICTURE 80, and ECL2 block 4's dream PICTURE 120 … CLEARBOX), and the loaded PIC set's first
+    /// frame goes at (3, 3); a set freed by the big-picture load draws nothing (DOSBox-X s116: the town screen).
+    /// </summary>
+    [Fact]
+    public void Clearbox_draws_the_3d_layout_and_the_loaded_pic()
+    {
+        var m = Memory();
+        CotabPictures.Load(m, CotabPictures.Overland);
+        CotabPictures.Draw(m);
+        Assert.NotNull(m.BigPictureShown);
+        Assert.Null(CotabPictures.ClearBox(m)); // the overland's load freed the PIC set
+        Assert.Null(m.BigPictureShown);
+        CotabPictures.PicLoaded(m, 12);
+        Assert.Equal((byte)12, CotabPictures.ClearBox(m));
+        CotabPictures.PicLoaded(m, 3, CotabPictures.SpriteFile); // a sprite set: not drawn here [?]
+        Assert.Null(CotabPictures.ClearBox(m));
+    }
+
     [Fact]
     public void End_game_steps_follow_the_program()
     {

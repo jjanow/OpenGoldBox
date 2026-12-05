@@ -93,6 +93,39 @@ public sealed class CotabFightKitTests
             CotabExperienceRows = module.CotabExperienceRows }.CotabModelled(56)); // Restoration runs on a module
     }
 
+    /// <summary>
+    /// The class table DS:3EBB (Constitution's hit-point levels: the recalculation tpov_00e3:18d9, the fixed Raise Dead)
+    /// travels in rules/levelStats.json's classLevels (s116): the module's kit has the program's 8 bytes, as the folder's.
+    /// </summary>
+    [CotabFact]
+    public void The_module_carries_the_class_table_DS_3EBB()
+    {
+        var (dir, _) = Module();
+        var stats = ModuleJson.Read<LevelStatsDocument>(Path.Combine(dir, LevelStatsDocument.RelativePath));
+        Assert.Equal(0x3EBB, stats.ClassLevels!.DsOffset);
+        Assert.Equal(new[] { 10, 15, 10, 10, 11, 12, 11, 19 }, stats.ClassLevels.Levels);
+        var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!))!;
+        var module = PorFight.Kit(PorModule.Open(dir))!;
+        Assert.Equal(Curse.Value.Program.Ds.Slice(0x3EBB, 8).ToArray(), module.CotabClassLevels);
+        Assert.Equal(folder.CotabClassLevels, module.CotabClassLevels);
+        // A file without the table (a module imported before s116) gives none: the branch stays a no-op [?].
+        Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = null }, PorRulesProfiles.Cotab13));
+        Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = stats.ClassLevels with { DsOffset = 0x3EBC } },
+            PorRulesProfiles.Cotab13));
+    }
+
+    /// <summary>The temple's ten heal names travel as text keys Msg.TempleName0..9 (a Curse module has no program).</summary>
+    [CotabFact]
+    public void The_module_carries_the_temple_names()
+    {
+        var (dir, _) = Module();
+        var text = ModuleJson.Read<TextDocument>(Path.Combine(dir, TextDocument.RelativePath));
+        var names = Enumerable.Range(0, 10).Select(k => text.Strings[CotabTextCatalog.TempleKey + k]).ToList();
+        Assert.Equal("Cure Blindness", names[0]);
+        Assert.Equal("Stone to Flesh", names[9]);
+        Assert.All(names, n => Assert.InRange(n.Length, 1, 40));
+    }
+
     [CotabFact]
     public void A_combat_map_file_at_other_offsets_is_refused()
     {

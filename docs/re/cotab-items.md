@@ -42,9 +42,7 @@ paladin with no items or spells: "TRADE DROP HEAL CURE EXIT", Trade lit first). 
 {#0, 'E'}. The money lines (`:0596`, the immediate 0x0F95 at `:05dc`) name the coins from DS:0F95 + 11·kind
 ("Copper" .. "Platinum", "Gems", "Jewelry"; module keys `PartyMsg.Coin0..6`), where PoR's page has "PP". Whether the
 menu's highlight (`[bp-0x2E]`, never set in `:0b70`) starts on the first word each time is `[?]` (the Client opens on
-it). Heal's and Cure's own lines (pool `:36ae` "Heal whom? ", " feels better", " is unaffected"; `:37c8` "Cure whom? ",
-"is not diseased", "cure anyway: ", " is cured"): their placement, colour and pauses are not traced (`:36d7` / `:37ec`
-are undefined code in the Ghidra project) `[?]`; the Client prints them in the text window.
+it). The View highlight: the shared cell DS:72AE (the hall's V leaves it on 6, its word in the hotkey line DS:052A; the camp sets 1 before View; DOSBox-X s116). Heal's and Cure's own lines: see "Heal and Cure" below (s116).
 
 ## The Items screen (`:1583`, PoR 0x21F32)
 
@@ -150,6 +148,30 @@ oracle cases yet `[?]`). A module carries no slot rows (`CotabMageSlotRows` is n
 
 Both start with the screen redraw `tpov_00ed:2a29` (display), take the party list head DS:6524 as the default and let
 the player pick a member (`tpov_00ed:2e23`); none picked → the page redrawn, nothing more. Core `CotabPaladin`.
+
+**The screen** (s116, read from a capstone disassembly of the two routines, which are still undefined code in the
+Ghidra project: `retrore annotations import` adds the entry points but makes no function; confirmed under unicorn,
+`cotab_items_oracle.py`'s `display` list, 600 cases, `CotabPaladinViewProgramTests`). Each pool string is a Pascal
+string loaded into a stack temporary (`root:9a32`) and concatenated (`root:9abf`); module keys `CombatMsg.ViewHealWhom`
+(GAME.OVR 0x2A70B, `:36ae` "Heal whom? "), `ViewHealed` (0x2A717, " feels better"), `ViewHealUnaffected` (0x2A725,
+" is unaffected"), `ViewCureWhom` (0x2A815, `:37b8` "Cure whom? "), `ViewNotDiseased` (0x2A821, "is not diseased"),
+`ViewCureAnyway` (0x2A831, "cure anyway: "), `ViewCured` (0x2A83F, " is cured").
+- The pick: `tpov_00ed:2e23`(prompt, 1, var who) with who = DS:6524 (the list's head, not the paladin), the flag 1
+  adding Exit (E or 0 → none).
+- Heal's result: name + " feels better" (the heal took) or " is unaffected" through `tpov_00ed:172c`: row 24
+  cleared, the text (cut to 40) at column 0 in colour 10, PauseOnly (`root:57f9`, the game-speed pause, no key), row 24
+  cleared (PoR's START 0x2233). Then effect 0x8C and the page `:0081`.
+- Cure with none of the six: `tpov_00ed:1788`(target, "is not diseased", row 0, pause 0). Outside a fight (DS:7598 = 0,
+  PoR's DS:6DDA) that clears (1, 17)–(38, 22), puts the name at (1, 18) in its colour (`tpov_00ed:18a2`) and the text
+  from (1, 19) in colour 10; no frame redraw (PoR's START 0x16EC draws one), no pause. Then the yes/no
+  `tpov_0104:11e4`("cure anyway: ", 13, 10, 15) alone (as Drop's), then `tpov_00ed:186f` clears (1, 18)–(38, 22).
+  Not Y → the page. A diseased target skips all three ([bp-6] starts as 'Y').
+- Cure's result: name + " is cured" through `:172c` as Heal's, after the effect 0x8D; then the page.
+DOSBox-X s116 (save A, hall and camp): matched pixel for pixel in the hall (the pick prompt is the text + " ",
+Select at column 12). In the camp the Client still shows the hall's pick screen `[?]` (LANE-NOTES s116).
+Client: `CharacterView.PaladinHeal` / `PaladinCure` (the redraw `TradeContext.InterfaceRedraw`, `MemberPick` from the
+head, `RowMessage`, the panel line). Before s116 the Client started the pick on the paladin and put the lines in the
+text window with a key wait, and asked "NAME IS NOT DISEASED CURE ANYWAY:" as one question.
 
 - **Heal**: the heal `tpov_00e3:23d5(target, amount, 0)` with amount = 2 × (paladin level +0x10C + old paladin
   level +0x114 × `13d1`), signed bytes, the low byte taken; its answer picks one of two messages (display); then the

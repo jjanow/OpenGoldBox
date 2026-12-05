@@ -7,10 +7,12 @@ namespace GoldBox.Client.Play;
 /// <summary>
 /// Curse's end game on the screen (<c>tpov_00ac:111c</c>, <see cref="CotabEndGame.Steps"/>): the pages flowed into the
 /// text box in colour 10, the row-24 key lines, the PICs and the close-up at (3, 3), BIGPIC 122 in the big-picture
-/// layout, then a key. The texts are the program's (<c>tpov_00ac</c> constants read from the <c>--cotab</c> GAME.OVR).
-/// The PIC animations hold the sequence for their passes (<c>tpov_00ac:0b79</c>, <see cref="CotabEndGame.AnimationTime"/>);
-/// [?] after them the view keeps animating where the program leaves the last frame up, and the closing bursts
-/// <c>:09f4</c> are a plain key wait (<see cref="CotabEndBursts"/>).
+/// layout, then the fireworks until a key. The texts are the program's (<c>tpov_00ac</c> constants read from the
+/// <c>--cotab</c> GAME.OVR). Each PIC animation <c>tpov_00ac:0b79</c> steps its frames on its own clock
+/// (<see cref="EndGame.FrameTime"/> per frame, its passes) and leaves the last frame up (<see
+/// cref="ClientPlayer.HeldPictureFrame"/>); the spirit's (block 0x4D, $4CFF) frames turn red as they are drawn
+/// (<see cref="CotabRecolouredPicture"/>). BIGPIC 122 covers the close-up. The fireworks <c>:09f4</c> run as the program
+/// (<see cref="CotabFireworks"/>, on the game's generator) over the screen they read back (<see cref="CotabFireworksSurface"/>).
 /// </summary>
 public static class CotabEndScreens
 {
@@ -18,8 +20,9 @@ public static class CotabEndScreens
     public const ushort KeyLine = 0x0D5B;
 
     public static void Run(ClientPlayer player, TextWindow text, Func<PlayerRequest, object?> ask, EclMemory memory,
-        Func<ushort, string?> unitText, string fallbackKeyLine)
+        Func<ushort, string?> unitText, string fallbackKeyLine, TurboPascalRandom? random = null)
     {
+        random ??= new TurboPascalRandom((uint)Environment.TickCount);
         CotabEndGame.Begin(memory);
         try
         {
@@ -35,26 +38,66 @@ public static class CotabEndScreens
                         ask(new KeyRequest(unitText(KeyLine) ?? fallbackKeyLine));
                         break;
                     case CotabEndAnimation a:
-                        player.ShowPicture(a.Pic, null);
-                        // tpov_00ac:0b79 holds the program for its passes (no key read); the view animates meanwhile
-                        if (CotabEndGame.AnimationTime(memory.GameSpeed, player.PictureDelays(a.Pic), a.Loops) is { Ticks: > 0 } hold)
-                            ask(new DelayRequest(hold) { Animation = true });
+                        Animate(player, ask, memory.GameSpeed, a, random);
                         break;
                     case CotabEndHeadBody hb:
                         player.ShowPicture(hb.Block, hb.Block); // HEAD and BODY block 0x41 (tpov_0110:05d8 / :06dc)
                         break;
                     case CotabEndBigPicture:
                         player.RestoreView(); // BIGPIC 122 in the full window (memory.BigPictureShown)
+                        player.PictureCovered(); // tpov_0110:087a draws over the close-up at (3, 3)
                         break;
                     case CotabEndBursts:
-                        ask(new KeyRequest("")); // tpov_00ac:09f4 until a key, no prompt [?] the bursts not drawn
+                        Fireworks(player, ask, memory, random);
                         break;
                 }
             }
         }
         finally
         {
+            player.Fireworks = null;
             CotabEndGame.End(memory);
         }
+    }
+
+    /// <summary>
+    /// <c>tpov_00ac:0b79(loops, pic, 3, 3)</c>: frame 1 first, each frame held (speed + 3) × its delay (more than, whole
+    /// ticks), <paramref name="a"/>.Loops passes; with 0 loops (speed 10's spirit) one draw and no wait. The last frame
+    /// stays (the set is freed: the spirit's recolour stops where it was). [?] One draw of the frame per Client frame
+    /// (the program redraws on every pass of its clock loop).
+    /// </summary>
+    private static void Animate(ClientPlayer player, Func<PlayerRequest, object?> ask, int speed, CotabEndAnimation a,
+        TurboPascalRandom random)
+    {
+        player.ShowPicture(a.Pic, null);
+        var delays = player.PictureDelays(a.Pic);
+        if (a.AreaFlag) // $4CFF = 1: the PIC frame draw recolours (its own generator: see CotabRecolouredPicture)
+            player.PictureRecolour = new CotabRecolouredPicture(a.Pic, new TurboPascalRandom(random.Seed ^ 0x4CFF));
+        player.HeldPictureFrame = 0;
+        if (a.Loops == 0 || delays.Count == 0)
+            ask(new DelayRequest(TimeSpan.FromMilliseconds(20)) { Animation = true }); // one draw (on screen for a frame)
+        else
+            for (int pass = 0; pass < a.Loops; pass++)
+                for (int k = 0; k < delays.Count; k++)
+                {
+                    player.HeldPictureFrame = k;
+                    ask(new DelayRequest(EndGame.FrameTime(speed, delays[k])) { Animation = true, Chained = true });
+                }
+        if (player.PictureRecolour is { } rc)
+            rc.Frozen = true;
+    }
+
+    /// <summary>
+    /// <c>tpov_00ac:09f4</c> on the screen as drawn: the bursts until a key (<see cref="CotabFireworks.Run"/>). The
+    /// generator is the game's (the program's Random); the rocket's put-back of a pixel it never read (an original bug,
+    /// original-bugs.md) is fixed.
+    /// </summary>
+    private static void Fireworks(ClientPlayer player, Func<PlayerRequest, object?> ask, EclMemory memory,
+        TurboPascalRandom random)
+    {
+        var surface = new CotabFireworksSurface(ask);
+        player.Fireworks = surface;
+        surface.WaitForCapture();
+        new CotabFireworks(1).Run(random, surface); // DS:5000 = 1: EGA, the art the Client draws
     }
 }

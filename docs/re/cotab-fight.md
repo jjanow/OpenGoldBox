@@ -127,6 +127,28 @@ out-arguments) and does not enter the terrain choice; PoR lets 0x1E override the
 1 ty ≤ y, tx ≥ x, b ≤ dy ≤ a; 2 tx ≥ x, dy ≤ b; 3 ty ≥ y, tx ≥ x, b ≤ dy ≤ a; 4 ty ≥ y, dy ≥ a; 5 ty ≥ y, tx ≤ x, b ≤ dy
 ≤ a; 6 tx ≤ x, dy ≤ b; 7 ty ≤ y, tx ≤ x, b ≤ dy ≤ a (the same cell: 0). PoR's AI aims with the cone test 0x14E38.
 
+**The bottom line during a monster's turn** (read s116, the order of the calls): the turn `:004b` clears row 24 at
+once (`tpov_0104:07ee` = root:4fea(0x28, 0, 0x18, 0)) and the message window (`tpov_00ed:186f`), as PoR's 0xABCF does
+(the Client's `MonsterAi.Starting`). The move line ("MOVE/ATTACK, MOVE LEFT = n", row 24, colour 10, its text at
+`:09b5`) is printed only by the step `:09d1`, at its top, before its stay test. The specials (class 0x0E: 0x53, 0x58,
+0x79, 0x56, 0x57, 0x5A, 0x7E, 0x80, 0x83, 0x84, 0x8B, so every breath) run from `tpov_00e3:0414(c, 0x0E)` at the top
+of the move / attack `:0db1`, before its loop calls `:09d1`. So **a breath is never preceded by the move line in the
+same `:0db1` call**: in the turn's first `:0db1` row 24 is blank (cleared by `:004b`). `:004b` calls `:0db1` again
+when it returned with the turn not over (the target died after an attack, or the sweep / finish set done without
+ending the turn), and that call runs class 0x0E again: a second breath there comes after the move line a step of the
+first call left on row 24 (nothing clears it in between). Core has the same order (`MonsterAi.Turn` →
+`MoveAttack`: the trigger, then `MoveStep`, whose first call is `Fight.AiMoveStarting`), and the Client clears the
+line at the turn's start (`CombatPlayer`'s `ai.Starting`): no difference. **Seen in DOSBox-X** (s116, save D below,
+every frame grabbed with `fight_frames.py grab`, the party on Quick): a Dracolich's turn opens with row 24 blank and
+"DRACOLICH BREATHES FIRE" comes with row 24 still blank (the first case); another Dracolich moves ("MOVE/ATTACK, MOVE
+LEFT = 4"), takes a free attack, hits Travis twice until he goes down and is dying, and then "DRACOLICH BREATHES FIRE"
+with "MOVE/ATTACK, MOVE LEFT = 4" still on row 24 (the second case: `:0db1` called again after the kill). Not
+seeded: the Client's run (s114) showed the first case; the second follows the same code (`MonsterAi.MoveAttack`
+returns with the target out of play, `Turn` calls it again, the trigger fires, `View.MovePrompt` is not cleared in
+between). Save D: `cotab_test_save.py GAME GAME/SAVE D --script 80 --pos 0,0,0 --code
+0x9D80=09000001e64b0b003c0006003c2401011480 --vector 4=0x9D80` (six Dracoliches, LOADMON 60), DOSBox-X `MACHINE=ega
+CYCLES=20000`, keys Escape ×8, `l`, `d`, `b`; grab rule `VIEW AIM=q`.
+
 **Confirmed** under unicorn on 2,100 cases (`tools/scripts/cotab_ai_oracle.py`, private fixture
 `cotab/ai-oracle.json`, `CotabAiProgramTests`; results and RandSeed equal): the probe and the direction (300 each, on
 made-up maps; nil targets included), the step test (300: the effect search trapped and answered from the case, the

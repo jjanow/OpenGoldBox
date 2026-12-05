@@ -25,6 +25,9 @@ the base item table DS:5D10 is the folder's ITEMS. Kinds (N cases each):
 - heal / cure: tpov_00af:36d7 / :37ec (the paladin's Heal and Cure): the member pick tpov_00ed:2e23 (scripted: a
   member or none), the heal tpov_00e3:23d5 (logged, scripted result), the effect search (from the case), the effect
   adder tpov_00e3:13f0 and remover tpov_00e3:010a (logged), the yes/no question tpov_0104:11e4 (scripted).
+  Their screen calls go to the case's 'display' list in order (s116): the redraw tpov_00ed:2a29, the pick's prompt,
+  flag and start member, the row-24 line tpov_00ed:172c (text), the panel line tpov_00ed:1788 (member, text, row,
+  pause), the yes/no's text and colours, the clear tpov_00ed:186f and the page :0081.
 Records are given and compared as sparse [offset, byte] lists. Out: the logs, the record and item bytes changed, the
 cells the routines write.
 """
@@ -78,6 +81,7 @@ class Oracle:
         e.wb(e.ds(BASE_ITEMS), self.items)
         self.scrolls = [t for t in range(128) if 11 <= self.items[16 * t] <= 13]
         self.log = []
+        self.disp = []
         self.st = {}
         self.ptrs = []
         self.item_ptrs = []
@@ -98,6 +102,10 @@ class Oracle:
             em.pop_ret(nbytes, self.st.get(name, ax))
         self.trap(unit, off, f)
 
+    def pstr(self, seg, off):
+        n = self.e.rb(seg * 16 + off)[0]
+        return bytes(self.e.rb(seg * 16 + off + 1, n)).decode('latin-1')
+
     def index(self, seg, off):
         return self.ptrs.index((seg, off)) if (seg, off) in self.ptrs else -1
 
@@ -116,6 +124,7 @@ class Oracle:
         e = self.e
         e.reset_heap()
         self.log = []
+        self.disp = []
         self.zone = e.alloc(0x400)
         e.set_dsptr(ZONE, self.zone)
         self.ptrs = [e.alloc(REC) for _ in records]
@@ -270,13 +279,18 @@ def view_case(o, rng, kind):
 
 def install_screen_quiet(o):
     e = o.e
-    for unit, off, n in ((0x121, 0x0130, 0), (0x121, 0x00F2, 0), (0xED, 0x2A29, 0), (0xED, 0x0466, 16),
+    def redraw(em):
+        o.disp.append(['redraw'])
+        em.pop_ret(0)
+    o.trap(0xED, 0x2A29, redraw)
+    for unit, off, n in ((0x121, 0x0130, 0), (0x121, 0x00F2, 0), (0xED, 0x0466, 16),
                          (0xED, 0x18A2, 10), (0xED, 0x0C20, 4)):
         o.quiet(unit, off, n)
 
     def page(em):
         # tpov_00af:0081, the page: its one store beyond the display, DS:4B0C = the current creature
         em.set_dsptr(0x4B0C, em.dsptr(CURRENT))
+        o.disp.append(['page'])
         em.pop_ret(0)
     o.trap(0xAF, 0x0081, page)
 
@@ -298,7 +312,10 @@ def use_traps(o):
     o.trap(0xC2, 0x12E1, cast)
 
     def message(em):
+        # tpov_00ed:1788(creature far, text far, row, pause): Ghidra (pause, row, text, creature)
         o.log.append(['msg', em.arg(0) & 0xFF])
+        o.disp.append(['panel', o.index(em.arg(10), em.arg(8)), o.pstr(em.arg(6), em.arg(4)), em.arg(2) & 0xFF,
+                       em.arg(0) & 0xFF])
         em.pop_ret(12)
     o.trap(0xED, 0x1788, message)
 
@@ -410,6 +427,8 @@ def ability_traps(o):
         # tpov_00ed:2e23(prompt far, 1, out far): the out pointer pushed last
         t = o.st['pick']
         out = em.arg(2) * 16 + em.arg(0)
+        start = struct.unpack('<HH', bytes(em.rb(out, 4)))
+        o.disp.append(['pick', o.pstr(em.arg(8), em.arg(6)), em.arg(4) & 0xFF, o.index(start[1], start[0])])
         em.wb(out, ptrb(o.ptrs[t] if t >= 0 else None))
         o.log.append(['pick'])
         em.pop_ret(10)
@@ -435,11 +454,22 @@ def ability_traps(o):
     o.trap(0xE3, 0x010A, remove)
 
     def yes_no(em):
+        # tpov_0104:11e4(text far, a, b, c): Ghidra (c, b, a, text)
         o.log.append(['ask'])
+        o.disp.append(['ask', o.pstr(em.arg(8), em.arg(6)), em.arg(4) & 0xFF, em.arg(2) & 0xFF, em.arg(0) & 0xFF])
         em.pop_ret(10, o.st['answer'])
     o.trap(0x104, 0x11E4, yes_no)
-    o.quiet(0xED, 0x172C, 4)
-    o.quiet(0xED, 0x186F, 0)
+
+    def row24(em):
+        # tpov_00ed:172c(text far): row 24 in colour 10, the game-speed pause, row 24 cleared
+        o.disp.append(['row24', o.pstr(em.arg(2), em.arg(0))])
+        em.pop_ret(4)
+    o.trap(0xED, 0x172C, row24)
+
+    def clear(em):
+        o.disp.append(['clear'])
+        em.pop_ret(0)
+    o.trap(0xED, 0x186F, clear)
 
 
 def ability_case(o, rng, kind):
@@ -463,6 +493,7 @@ def ability_case(o, rng, kind):
     case = case_of(kind, recs, [], 1, pick=pick, healed=o.st['healed'], answer=o.st['answer'],
                    effects={str(i): sorted(s) for i, s in effects.items()})
     case['cell6fb6'] = o.e.dsb(0x6FB6)
+    case['display'] = o.disp
     results(o, case, recs, [])
     return case
 

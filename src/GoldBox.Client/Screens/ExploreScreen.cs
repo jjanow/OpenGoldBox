@@ -92,6 +92,7 @@ public sealed class ExploreScreen : IScreen
         _list.Shared = _highlight; // the list pages enter and page the list routine's global top (MenuHighlight.ListTop)
         _game = game;
         _player = player;
+        player.MenuCellFirst = () => _highlight.Index = 0; // Curse's Cast: DS:72AE := 1
         game.Loop.Redrawn += () =>
         {
             player.PositionLineErased = false; // the step redraws the position line (0x17707)
@@ -223,7 +224,7 @@ public sealed class ExploreScreen : IScreen
     public int Selected => _selected;
 
     /// <summary>The picture window's animation frame (0-based).</summary>
-    public int PictureFrame => _anim.Frame;
+    public int PictureFrame => _player.HeldPictureFrame ?? _anim.Frame;
 
     /// <summary>The command line now: the overland's (<see cref="OverlandUi.CommandLine"/>) while DS:49FA is 2–4.</summary>
     private string[] Commands => SaveCommand.Line(OverlandUi.Commands(_game) ? OverlandUi.CommandLine(_commands) : _commands, _player);
@@ -240,7 +241,7 @@ public sealed class ExploreScreen : IScreen
             return;
         _promptSeen = false;
         _player.Notice = null;
-        if (_player.ViewBlanked && !OverlandUi.Shown(_game))
+        if (_player.ViewBlanked && !OverlandUi.Shown(_game) && !CotabPictures.Applies(_game.Memory)) // Curse's CLEARBOX draws the box
             _player.ViewBoxBlank = true; // the command's redraw draws the view alone (ClientPlayer.ViewBoxBlank)
         _player.ViewBlanked = false; // CLEARBOX's blank lasts until the next command's redraw (or a script switch's, SwitchRedrawn)
         char? letter = command switch
@@ -655,7 +656,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>First column of a horizontal menu's items: after the menu prompt and a space.</summary>
-    private static int MenuStart(ChoiceRequest c) => c.MenuPrompt is { Length: > 0 } p ? p.Length + 1 : 0;
+    private static int MenuStart(ChoiceRequest c) => c.MenuPrompt is { Length: > 0 } p ? p.Length + (c.PromptAsIs ? 0 : 1) : 0;
 
     private int? ItemAt(ChoiceRequest c, int col, int row)
     {
@@ -780,7 +781,8 @@ public sealed class ExploreScreen : IScreen
         }
         if (_left)
             return;
-        if (PartyPages is { } pages && PartyMenuScreen.IsPage(_runner.Pending))
+        // Curse's hall in a running game (PROGRAM 0, the end game's tpov_00a7:01cc) is the start menu's own screen.
+        if (PartyPages is { } pages && (PartyMenuScreen.IsPage(_runner.Pending) || _runner.Pending is PartyMenuRequest))
         {
             _host.Push(pages());
             return;
@@ -1249,7 +1251,7 @@ public sealed class ExploreScreen : IScreen
             // The frames a hall menu drew over the page while $4AFF was set, left until the loop draws the page again
             // (HallState.PictureOver; DOSBox-X s43).
             if (hall.PictureOver != HallPicture.None && hall.Page is null && ShownPicture is { } picture
-                && _art.Pictures.Draw(f, ViewX, ViewY, picture, _anim.Frame) && hall.PictureOver == HallPicture.UnderList)
+                && _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour) && hall.PictureOver == HallPicture.UnderList)
                 HallView.DrawListOver(f, font, _game.Memory.Party);
             return;
         }
@@ -1418,7 +1420,7 @@ public sealed class ExploreScreen : IScreen
         if (big.Id != 0xFF)
             _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
         if (ShownPicture is { } picture)
-            _art.Pictures.Draw(f, ViewX, ViewY, picture, _anim.Frame);
+            _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour);
         if (pending is ChoiceRequest { Vertical: false } menu && CotabPictures.MarkerBlinks(_game.Memory)
             && _game.Content.OverlandPicture() is { } places && big.Id == places.Picture)
         {
@@ -1433,6 +1435,11 @@ public sealed class ExploreScreen : IScreen
         }
         else
             _markerMenu = null;
+        if (_player.Fireworks is { } fireworks)
+        {
+            fireworks.Capture(f); // once: the screen under the bursts (the program reads it back pixel by pixel)
+            fireworks.Overlay(f);
+        }
     }
 
     /// <summary>The area screen's windows, view, party list and position line (START 0x3379's layouts; Curse's outdoor
@@ -1512,7 +1519,7 @@ public sealed class ExploreScreen : IScreen
         f.Clear(0);
         Array.Copy(page, f.Pixels, page.Length);
         if (ShownPicture is { } picture && !_player.PictureUndrawn)
-            _art.Pictures.Draw(f, ViewX, ViewY, picture, _anim.Frame);
+            _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour);
         DrawTextWindow(f, font);
         switch (pending)
         {
@@ -1556,7 +1563,8 @@ public sealed class ExploreScreen : IScreen
             {
                 for (int r = TextWindow.Top; r <= TextWindow.Bottom; r++)
                     Chrome.Clear(f, TextWindow.Left, r, TextWindow.Right - TextWindow.Left + 1);
-                Chrome.Box(f, TextWindow.Left - 1, TextWindow.Top - 1, TextWindow.Right + 1, TextWindow.Bottom + 1);
+                if (_player.PageUnderFrame) // Curse's camp Cast blanks the box with no frame (root:17fd, DOSBox-X s116)
+                    Chrome.Box(f, TextWindow.Left - 1, TextWindow.Top - 1, TextWindow.Right + 1, TextWindow.Bottom + 1);
             }
             switch (pending)
             {
@@ -1845,8 +1853,10 @@ public sealed class ExploreScreen : IScreen
             // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
             // modes 2 and 6; DOSBox-X s112, the loot after an overland fight: PIC 1 in the box): no view under it.
             // The end game (DS:4FD3 = 7, tpov_00ac:111c) draws its PICs at (3, 3) whatever the view.
+            // Curse's CLEARBOX draws the 3D layout outdoors too (script 80's town entry): its box blank or a PIC in it.
             if (!(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
-                    || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState)))
+                    || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState
+                    || _game.Memory.BigPictureShown is null)))
             {
                 Chrome.Text(f, font, 3, 7, "NO VIEW", Chrome.Cyan);
                 return;
@@ -1887,6 +1897,13 @@ public sealed class ExploreScreen : IScreen
             var (head, body) = _player.VenuePortrait;
             _art.Pictures.DrawVenuePortrait(f, ViewX, ViewY, head, body, _game.Memory.Disk);
         }
+        else if (_player.ViewBlanked && CotabPictures.Applies(_game.Memory))
+        {
+            // Curse's CLEARBOX (tpov_003c:2d38): the layout root:1466 with its gold box, the inside blank.
+            for (int y = 0; y < 88; y++)
+                for (int x = 0; x < 88; x++)
+                    f[ViewX + x, ViewY + y] = 0;
+        }
         else if (_player.ViewBlanked)
         {
             // CLEARBOX blanks cells (1, 1)–(15, 15) (START 0x7E63 from 0x386D), the view's own box too; PROTECT's runes
@@ -1905,10 +1922,10 @@ public sealed class ExploreScreen : IScreen
                 for (int x = 0; x < 88; x++)
                     f[ViewX + x, ViewY + y] = 0;
         }
-        else if (ShownPicture is { } picture && _art.Pictures.Draw(f, ViewX, ViewY, picture, _anim.Frame))
+        else if (ShownPicture is { } picture && _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour))
         {
             // the encounter picture, portrait or sprite in the chosen art (ViewPictures)
-            _pictureOnScreen = (picture, _anim.Frame, Volatile.Read(ref _viewRedraws));
+            _pictureOnScreen = (picture, PictureFrame, Volatile.Read(ref _viewRedraws));
         }
         else if (ShownPicture is { } elsewhere && _art.Pictures.Exists(elsewhere))
         {

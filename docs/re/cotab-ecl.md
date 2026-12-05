@@ -180,7 +180,7 @@ the 25 blocks.
 | 0A | LOADCHAR | 1 | 1 | 0xBF2 | member (v AND 0x7F) current when listed; DS:8B87 = 1 when not. Bit 0x80 with DS:8B6C and 8B6D: removal `tpov_00a7:3a25(1, 0)` (below) | |
 | 0B | LOADMON | 3 | 3 | 0xD6E | `tpov_003c:0465`, PoR's steps: list cap **63** (DS:47FE < 0x3F); the record from Curse's monster loader `tpov_004c:0442` → `tpov_00a1:329c` (422 bytes, no icon size or colour dice: ADDNPC's loader, `CotabNpcLoader`); count 0 → 1; icon `tpov_012a:01d0(DS:761D, v3)`; icon slot DS:761D into record 0x143; copies push each item / effect node onto their own head, so a copy's lists are the first's reversed (PoR's loop does the same); DS:761D + 1, DS:8B83 = 1 | |
 | 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed; `tpov_003c:03c9`: sprite DS:761B, $7EC0 (area 0x580) = v2, picture DS:761C, $7EC1 (0x582) = min(v2, view `tpov_004c:04b4`: 2 while $4BE6 = 0, else squares to a wall, at most 2), draw `tpov_004c:0580` | |
-| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | APPROACH (`tpov_003c:0835`): $7EC1 > 0 → − 1 and the draw; then DS:4FCD + 1 `[?]` (a counter every handler bumps). PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture load and draw `tpov_0110:080c` / `:087a` (§5b) | |
+| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | APPROACH (`tpov_003c:0835`): $7EC1 > 0 → − 1 and the draw; then DS:4FCD + 1: DS:4FCD is the script PC (the interpreter loop `tpov_003c:3607` fetches each opcode at DS:4FBE + DS:4FCD − 0x8000), so a handler with no operands steps past its own opcode byte (s116). PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture load and draw `tpov_0110:080c` / `:087a` (§5b) | |
 | 0F, 10 | INPUTNUM, INPUTSTR | 2 | 2 | 0x1267, 0x12AD | | |
 | 11, 12 | PRINT, PRINTCLR | 1 | 1 | 0x1325 | | |
 | 13 | RETURN | 0 | 0 | 0x13C1 | **empty stack: EXIT** (calls 0x959) | 268 |
@@ -217,7 +217,7 @@ the 25 blocks.
 | 3A | DELAY | 0 | 0 | 0x3214 | | |
 | 3B | SPELL | 3 | 3 | 0x373C | no residue; every member searched; real destinations (§5a) | 2 |
 | 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
-| 3D | CLEARBOX | 0 | 0 | 0x3641 | | |
+| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1 `[?]` (readers not read). No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` | |
 | 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
 | 3F | FIND SPECIAL | 1 | 1 | 0x3BAE | flags cleared; "=" when `tpov_00ed:2345` finds effect v on the current character (the list at record 0xF2, next +5, byte 0 the id), else "≠" | 2 |
 | 40 | DESTROY ITEMS | 1 | 1 | 0x3C02 | each member in list order (next +0x189); each item (list +0x14D, next +0x2A) whose byte +0x2E is v goes to `tpov_00ed:159c` (unlinked, freed); then `tpov_00ed:0c20` on the member (item / stat recalculation, `[?]` not modelled). The current character is not changed | 13 |
@@ -368,6 +368,8 @@ id **DS:72A4**) and the **big picture** DS:72A6 (one far pointer; id **DS:72AA**
      (`tpov_0110:000a(…, 1, 3, 3)`), also over a big picture;
    - $7EE1 = 255, v ≥ 0x78: DS:8B7D := 1, **the big-picture load (v) and draw**, DS:759A := 0;
    - $7EE1 ≠ 255: head + body (`tpov_004c:0543(v, head)`, PoR's 0x79E4).
+
+**A big picture in a 3D script** (s116): the only one in the shipped scripts is ECL2 block 4 $84C8 (PICTURE 120, the dream after the Fire Knives), followed by four PRINTCLR pages through HMENU key waits (L9664), CLEARBOX and NEWECL 80, with no view redraw between, so the 3D view is never drawn over it. A view redraw `:00ba` in 3D would draw the view alone (`tpov_0116:0820`: the 88 × 88 view) and leave the big picture's other cells; CLEARBOX draws the whole 3D layout (table, opcode 3D), so no cells are left. Script 80's town entry (L85D8: $4BE6 := 1, CLEARBOX, $4BE6 := 0, PICTURE 80) takes the same path on every town: DOSBox-X s116 (save at script 80, `--cell 0x4C9C=1`, Return: Shadowdale's menu) shows the 3D layout with the gold box, PIC 80 in it, the party list and position line; the Client matches cell for cell (before, it left the overland up with PIC 80 over it). The Client's 3D view over a kept big picture (a module's PICTURE 255 after PICTURE ≥ 0x78 in 3D) still draws the whole layout `[?]`: no shipped script does it.
 
 **The view redraw** `tpov_010d:00ba`: DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
 destroyed): outdoors ($4BE6 = 0) **the big-picture draw when DS:759A ≠ 0**; in 3D the view (`tpov_0116:0820`). Last
@@ -731,12 +733,7 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 
 ## Open `[?]`
 
-- Still at PoR's cells on Curse memory: `MonsterAi` $6DC6 (`FightMenu` takes Curse's $7F33 / $4BE5 since the turn
-  menu's port, `cotab-fight.md`). `AfterCombat` reads and writes Curse's $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's
-  $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). (The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host
-  follows it since s101, `cotab-fight.md`.)
-- DS:4FCD, which every encounter handler bumps.
-
+- (Closed s116.) No fight routine reads PoR's cells on Curse memory any more: `MonsterAi`'s morale test reads $6DC6 through `EncounterHost.ReadCell`, which is Curse's $7EC6 (the morale routine `tpov_005a:137f` reads word [DS:4FB6] + 0x58C, the $7C00 area's 0x2C6); its item-use cell is $4BE5 and the party's movement $7F72 (`Fight.PartyMoveCell`); `FightMenu` takes $7F33 / $4BE5 (`cotab-fight.md`); `AfterCombat` reads and writes $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host follows it since s101 (`cotab-fight.md`).
 - Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).
 - The removal's `tpov_012a:0156(record 0x143)` call.

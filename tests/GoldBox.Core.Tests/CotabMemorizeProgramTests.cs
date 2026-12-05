@@ -51,6 +51,8 @@ public class CotabMemorizeProgramTests
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
             string kind = k.GetProperty("kind").GetString()!;
+            if (kind is not ("prep" or "reset" or "count" or "sort"))
+                continue; // the s116 screen kinds: Memorize_and_scribe_screens_match_tpov_009d
             var c = Load(k.GetProperty("creatures")[0]);
             var classes = k.GetProperty("classes").EnumerateObject().ToDictionary(p => int.Parse(p.Name), p => p.Value.GetInt32());
             var spells = new CampSpells(table, it => classes.GetValueOrDefault(it[0x2E]) is > 10 and < 14);
@@ -90,6 +92,217 @@ public class CotabMemorizeProgramTests
         }
         Assert.True(fails.Count == 0, $"{fails.Count} of {n} differ:\n" + string.Join("\n", fails.Take(20)));
         Assert.True(perKind.Count == 4 && perKind.Values.All(v => v >= 60), "cases per kind: " + string.Join(", ", perKind));
+    }
+
+    /// <summary>
+    /// s116: the slot box <c>tpov_009d:05d4</c> (its answer and <c>:028e</c>'s words), Memorize <c>:0955</c> and Scribe
+    /// <c>:0bab</c> whole (the program's sequence of lists, questions and messages replayed through Core's marks and
+    /// resets, as <c>CampScreens.Memorise</c> / <c>Scribe</c> run them), and the rest's finishes <c>tpov_00b6:0960</c> /
+    /// <c>:0a22</c> (<see cref="CampSpells.FinishMemorise"/> / <see cref="CampSpells.FinishScribe"/>).
+    /// </summary>
+    [OracleFact]
+    public void Memorize_and_scribe_screens_match_tpov_009d()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
+        var table = Kit.Value.Spells;
+        var fails = new List<string>();
+        var perKind = new Dictionary<string, int>();
+        var seen = new Dictionary<string, int>();
+        int n = -1;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            n++;
+            string kind = k.GetProperty("kind").GetString()!;
+            if (kind is "prep" or "reset" or "count" or "sort")
+                continue;
+            string at = $"case {n} {kind}";
+            var c = Load(k.GetProperty("creatures")[0]);
+            var classes = k.GetProperty("classes").EnumerateObject().ToDictionary(p => int.Parse(p.Name), p => p.Value.GetInt32());
+            var spells = new CampSpells(table, it => classes.GetValueOrDefault(it[0x2E]) is > 10 and < 14);
+            var res = k.GetProperty("result");
+            var log = res.TryGetProperty("log", out var lg) ? lg.EnumerateArray().ToList() : [];
+            int p = 0;
+            JsonElement? Next(string what)
+            {
+                if (p < log.Count && log[p][0].GetString() == what)
+                    return log[p++];
+                fails.Add($"{at}: wanted {what} at log {p}, have {(p < log.Count ? log[p].ToString() : "the end")}");
+                p = log.Count;
+                return null;
+            }
+            void Text(string what, string text)
+            {
+                if (Next(what) is { } e && e[1].GetString() != text)
+                    fails.Add($"{at}: {what} '{e[1].GetString()}' vs '{text}'");
+            }
+            bool No() => Next("question") is { } q && q[2].GetString() == "N";
+            (int Kind, bool NonEmpty, int Pick)? List()
+            {
+                if (Next("list") is not { } e)
+                    return null;
+                return (e[1].GetInt32(), e[3].GetInt32() != 0, e[4].GetInt32());
+            }
+            switch (kind)
+            {
+                case "slotbox":
+                {
+                    bool any = CampSpells.HasSlots(c);
+                    if (any != (res.GetProperty("al").GetInt32() != 0))
+                        fails.Add($"{at}: any {any}");
+                    var want = res.GetProperty("counts").EnumerateArray().Select(x => x.GetInt32()).ToList();
+                    for (int i = 0; i < 15; i++)
+                        if ((spells.SlotsLeftWord(c, i % 5 + 1, i / 5) & 0xFFFF) != want[i])
+                            fails.Add($"{at}: count {i}");
+                    break;
+                }
+                case "memorize":
+                {
+                    // :0955: the pending list (kind 5) and its question; then while not done the slot box (its panel
+                    // line, or the refusal and done), the book (kind 1: 0 done, else the marking); at the end, when
+                    // the book was shown, the pending list and the question again; the redraw when a list was drawn.
+                    bool done = false;
+                    if (List() is { NonEmpty: true })
+                    {
+                        if (No())
+                            CampSpells.ResetMemorise(c);
+                        else
+                            done = true;
+                    }
+                    bool shown = false;
+                    while (!done && p < log.Count)
+                    {
+                        if (!CampSpells.HasSlots(c))
+                        {
+                            Text("panel", "cannot memorize any spells");
+                            break;
+                        }
+                        Text("panel", "can memorize:");
+                        if (List() is not { } l)
+                            break;
+                        shown = true;
+                        if (l.Pick == 0)
+                            break;
+                        spells.MarkMemorise(c, l.Pick);
+                    }
+                    if (shown && List() is { NonEmpty: true } && No())
+                        CampSpells.ResetMemorise(c);
+                    if (p < log.Count && log[p][0].GetString() == "redraw")
+                        p++;
+                    break;
+                }
+                case "scribe":
+                {
+                    bool done = false;
+                    if (List() is { NonEmpty: true })
+                    {
+                        if (No())
+                            spells.ResetScribe(c);
+                        else
+                            done = true;
+                    }
+                    bool shown = false;
+                    while (!done && p < log.Count)
+                    {
+                        if (List() is not { } l)
+                            break;
+                        if (l.Pick == 0)
+                        {
+                            if (!l.NonEmpty)
+                                Text("panel", "has no copyable scrolls");
+                            else
+                                shown = true;
+                            break;
+                        }
+                        shown = true;
+                        var r = spells.MarkScribe(c, l.Pick);
+                        seen[r.ToString()] = seen.GetValueOrDefault(r.ToString()) + 1;
+                        switch (r)
+                        {
+                            case CampSpells.ScribeResult.AlreadyKnown: Text("row", "You already know that spell"); break;
+                            case CampSpells.ScribeResult.NoSlot: Text("row", "You can not scribe that spell."); break;
+                            case CampSpells.ScribeResult.AlreadyScribing:
+                                // one line per matching pending byte on the item that holds it
+                                Text("row", "You are already scibing that spell");
+                                while (p < log.Count && log[p][0].GetString() == "row" && log[p][1].GetString() == "You are already scibing that spell")
+                                    p++;
+                                break;
+                        }
+                    }
+                    if (shown && List() is { NonEmpty: true } && No())
+                        spells.ResetScribe(c);
+                    if (p < log.Count && log[p][0].GetString() == "redraw")
+                        p++;
+                    break;
+                }
+                case "finish":
+                case "finishScribe":
+                {
+                    bool done = k.GetProperty("done").GetInt32() != 0;
+                    int lvl = kind == "finish"
+                        ? spells.FinishMemorise(c, ref done, (_, sp) => { Next("restDraw"); if (Next("message") is { } e && e[1].GetInt32() != sp) fails.Add($"{at}: spell {sp}"); })
+                        : spells.FinishScribe(c, ref done, (_, sp) => { Next("restDraw"); if (Next("message") is { } e && e[1].GetInt32() != sp) fails.Add($"{at}: spell {sp}"); }, asProgram: true);
+                    if ((lvl & 0xFF) != res.GetProperty("al").GetInt32())
+                        fails.Add($"{at}: level {lvl} vs {res.GetProperty("al").GetInt32()}");
+                    if ((done ? 1 : 0) != res.GetProperty("done").GetInt32())
+                        fails.Add($"{at}: done {done}");
+                    break;
+                }
+            }
+            if (p < log.Count)
+                fails.Add($"{at}: log left from {p}: {log[p]}");
+            var after = Convert.FromHexString(res.GetProperty("record").GetString()!);
+            for (int i = 0; i < after.Length; i++)
+                if (!Pointer(i) && after[i] != c.Record[i])
+                {
+                    fails.Add($"{at}: record +0x{i:X} {c.Record[i]} vs {after[i]}");
+                    break;
+                }
+            if (res.TryGetProperty("items", out var its))
+            {
+                var want = its.EnumerateArray().Select(x => Convert.FromHexString(x.GetString()!)).ToList();
+                if (want.Count != c.Items.Count)
+                    fails.Add($"{at}: items {c.Items.Count} vs {want.Count}");
+                else
+                    for (int j = 0; j < want.Count; j++)
+                        if (!want[j].AsSpan(0, 0x2A).SequenceEqual(c.Items[j].AsSpan(0, 0x2A)) || !want[j].AsSpan(0x2E).SequenceEqual(c.Items[j].AsSpan(0x2E)))
+                            fails.Add($"{at}: item {j}");
+            }
+            perKind[kind] = perKind.GetValueOrDefault(kind) + 1;
+        }
+        Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(20)));
+        Assert.True(perKind.Count == 5 && perKind.Values.All(v => v >= 60), "cases per kind: " + string.Join(", ", perKind));
+        Assert.True(seen.Count >= 3, "scribe results seen: " + string.Join(", ", seen));
+    }
+
+    /// <summary>original-bugs.md "Scribing finish after a used-up scroll": the fixed scan finds the next scroll's
+    /// pending spell after a used-up scroll left the list; the program's stops there and answers 0.</summary>
+    [Fact]
+    public void Scribing_finish_goes_on_after_a_used_up_scroll()
+    {
+        var bytes = new byte[101 * 16];
+        bytes[16 * 6 + 1] = 2; // spell 7: level 2 (entry 1 first)
+        bytes[16 * 8 + 1] = 3; // spell 9: level 3
+        var spells = new CampSpells(SpellTable.FromBytes(bytes, 101), _ => true);
+        EclCharacter Make()
+        {
+            var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab);
+            var a = new byte[0x3F];
+            a[0x3C] = 0x87;
+            a[0x30] = 0xD2; // one spell: used up, the scroll goes
+            var b = new byte[0x3F];
+            b[0x3C] = 0x89;
+            b[0x30] = 0xD2;
+            c.Items.Add(a);
+            c.Items.Add(b);
+            return c;
+        }
+        var fixedRun = Make();
+        bool done = false;
+        Assert.Equal(3, spells.FinishScribe(fixedRun, ref done, (_, _) => { }));
+        Assert.Single(fixedRun.Items);
+        var program = Make();
+        done = false;
+        Assert.Equal(0, spells.FinishScribe(program, ref done, (_, _) => { }, asProgram: true));
     }
 
     /// <summary>The record's pointers (effects, items, combat, next) are the emulator's own.</summary>

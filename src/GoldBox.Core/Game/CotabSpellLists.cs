@@ -8,7 +8,8 @@ namespace GoldBox.Core.Game;
 /// <c>tpov_00af:347c</c>(kind) calls it (docs/re/cotab-spells.md §4). The kinds and their callers: 0 "in Memory" (the
 /// fight's Cast <c>tpov_008d:27ac</c>, the camp's <c>tpov_009d:04d5</c>), 1 "in Grimoire" and 5 "to Memorize" (Memorize
 /// <c>tpov_009d:0955</c> / <c>:09db</c>), 3 "on Scrolls" and 6 "to Scribe" (Scribe <c>:0bab</c>, <c>:0e24</c>), 4 "to
-/// Choose" (training's new spell <c>tpov_00a7:4d07</c>), 2 "on Scroll" (the scroll in use DS:72B6; no 347c caller).
+/// Choose" (training's new spell <c>tpov_00a7:4d07</c>), 2 "on Scroll" (the scroll in use DS:72B6: the item use
+/// <c>tpov_00af:2478</c> at <c>:24b9</c>, a near call Ghidra misses), and 0 also View's S (<c>tpov_00af:0b70</c> at <c>:0df8</c>).
 /// </summary>
 public static class CotabSpellLists
 {

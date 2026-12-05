@@ -69,7 +69,7 @@ public static class CotabProgramImport
         if (missing.Count > 0)
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
         report.Notes.Add("rules/ not located yet (re/cotab-program-tables.md §5): the spell-slot tables (levelStats.json has " +
-                         "none), temple, effect name lists, NPC portraits; no rules/program.json");
+                         "none), NPC portraits; no rules/program.json (the temple names travel as text keys, Curse has no effect name lists)");
     }
 
     /// <summary>
@@ -119,7 +119,9 @@ public static class CotabProgramImport
             Experience = o.Experience is { } xp && o.ExperienceStride == PorRulesProfiles.Cotab13.ExperienceStride
                 ? PorRulesTables.DecodeExperience(ds, xp, profile) : null,
             LevelStats = o.LevelTables is { } l
-                ? PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex, profile)
+                ? PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex, profile,
+                    ds.Length >= GoldBox.Core.Game.CotabAbilities.ClassLevelsDs + GoldBox.Core.Game.CotabAbilities.ClassLevelsLength
+                        ? GoldBox.Core.Game.CotabAbilities.ClassLevelsDs : null)
                 : null,
             TurnUndead = o.TurnUndead is { } tu ? PorRulesTables.DecodeTurnUndead(ds, tu, profile) : null,
             AiSteps = o.AiSteps is { } ai ? PorRulesTables.DecodeAiSteps(ds, ai, profile) : null,

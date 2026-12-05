@@ -481,7 +481,7 @@ public sealed class ListPage
             if (i == _action && usable)
                 Chrome.AmigaGadget?.Entry(f, col, row, w);   // under Amiga: the pressed gadget, not a lit word
             if (i == _action && usable && Chrome.InverseLit && Chrome.AmigaGadget is null)
-                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:01e9) [?] the gap after it
+                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:0e9f → :03d8 → :01e9: first-letter hotkeys one cell apart, so the word alone)
         }
         Chrome.Text(f, font, 0, HintRow(r), Fit(Hint(r, input), 40), Chrome.Grey);
     }
@@ -522,8 +522,13 @@ public sealed class ListPage
         }
         else
         {
-            Chrome.Box(f, 0, 0, 39, 2);
-            Chrome.Box(f, 0, 2, 39, last + 1);
+            if (s.NoTitleRule)
+                Chrome.Box(f, 0, 0, 39, 23); // Curse's root:1330 / :15c2: no rule under the title
+            else
+            {
+                Chrome.Box(f, 0, 0, 39, 2);
+                Chrome.Box(f, 0, 2, 39, last + 1);
+            }
             Chrome.Text(f, font, 1, 1, Fit(s.Name + "'S", 38), s.NameColour);
             int titleCol = 1 + s.Name.Length + 3;
             if (titleCol < 39)
@@ -576,7 +581,7 @@ public sealed class ListPage
             if (i == _action && usable)
                 Chrome.AmigaGadget?.Entry(f, col, row, w);   // under Amiga: the pressed gadget, not a lit word
             if (i == _action && usable && Chrome.InverseLit && Chrome.AmigaGadget is null)
-                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:01e9) [?] the gap after it
+                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:0e9f → :03d8 → :01e9: first-letter hotkeys one cell apart, so the word alone)
         }
         if (input.LastDevice != InputDevice.Keyboard)
             Chrome.Text(f, font, 0, ActionRow - 1, Fit(Hint(r, input), 40), Chrome.Grey);

@@ -411,6 +411,9 @@ public sealed class EncounterHost : IEclHost
                 CombatRunner.Fight(State, fight);
             else
                 CombatRunner.Fight(State);
+            // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3)
+            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+                Memory.TypesText = true;
             AfterCombatStep();
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
@@ -469,6 +472,10 @@ public sealed class EncounterHost : IEclHost
         WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
         if (Explore.CotabPictures.Applies(Memory))
             Explore.CotabPictures.FreeForFight(Memory); // tpov_005d:1c6e: DS:72AA := 0xFF
+        // Curse: DS:4FE2 (its typing flag, PoR's DS:4A00) = 0, the start's first store (tpov_005d:1c41): the fight's
+        // texts print whole, with no wait after each character (root:50ae, docs/re/cotab-fight.md)
+        if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+            Memory.TypesText = false;
         // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0).
         if (Memory.Profile.Name != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && ReadCell(Memory, MoraleThreshold) > 100)
             WriteCell(Memory, MoraleThreshold, 100);

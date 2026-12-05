@@ -86,7 +86,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>
     /// After each character the text routine draws (0x7737): when DS:4A00 is set (<see cref="EclMemory.TypesText"/>)
-    /// Delay(DS:49E2 × 10) ms (START 0x777B–0x778D); speed 0 waits nothing. Off with <see cref="TypesText"/> (tests).
+    /// Delay(DS:49E2 × 10) ms (START 0x777B–0x778D; Curse: DS:4FE2, × 3, <see cref="EclMemory.TypeDelayMs"/>); speed 0
+    /// waits nothing. Off with <see cref="TypesText"/> (tests).
     /// </summary>
 
     private void TypeDelay()
@@ -95,7 +96,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return;
         var m = memory();
         if (m.TypesText && m.GameSpeed > 0)
-            runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(10 * m.GameSpeed))
+            runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(m.TypeDelayMs))
             {
                 Chained = true,
                 KeepCommandLine = true,
@@ -140,6 +141,26 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>The encounter picture, sprite or portrait the view shows (drawn by <see cref="ViewPictures"/>; null = none).</summary>
     public ViewPicture? ViewPicture { get; private set; }
+
+    /// <summary>
+    /// The PIC frame a program loop holds on the screen (Curse's end-game <c>tpov_00ac:0b79</c>: its frames on its own
+    /// clock, the last one left up), or null: the view's own animation picks it. Cleared by the next picture.
+    /// </summary>
+    public int? HeldPictureFrame { get; set; }
+
+    /// <summary>Curse's spirit recolour ($4CFF), or null (<see cref="CotabRecolouredPicture"/>). Cleared by the next picture.</summary>
+    public CotabRecolouredPicture? PictureRecolour { get; set; }
+
+    /// <summary>Curse's closing fireworks over BIGPIC 122 while they run (<see cref="CotabFireworksSurface"/>), or null.</summary>
+    public CotabFireworksSurface? Fireworks { get; set; }
+
+    /// <summary>The close-up is drawn over (the big-picture draw <c>tpov_0110:087a</c> covers cell (3, 3)).</summary>
+    public void PictureCovered()
+    {
+        ViewPicture = null;
+        HeldPictureFrame = null;
+        PictureRecolour = null;
+    }
 
     /// <summary>A one-line message (the area loop's own, or a stand-in notice) shown on the first text row.</summary>
     public string? Notice { get; set; }
@@ -382,6 +403,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void ClearBox()
     {
+        if (IsCotab())
+        {
+            ClearBoxCotab();
+            return;
+        }
         ViewBlanked = true;
         ViewGlyphs = [];
         _windowCleared = true;
@@ -405,6 +431,27 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         _glyphsInWindow = false;
         _windowCleared = false;
         Text.Home();
+    }
+
+    /// <summary>
+    /// Curse's CLEARBOX (<c>tpov_003c:2d38</c>, <see cref="GoldBox.Core.Explore.CotabPictures.ClearBox"/>): the area's 3D
+    /// layout with its gold view box, party list and position line, also on the overland (script 80's town entry:
+    /// CLEARBOX, then PICTURE 80; DOSBox-X s116, save at script 80 with $4C9C = 1: the town screen); the text window
+    /// cleared (<c>root:1330</c> clears rows 1–22); the view's inside blank, or the loaded PIC's first frame at (3, 3).
+    /// </summary>
+    private void ClearBoxCotab()
+    {
+        var pic = GoldBox.Core.Explore.CotabPictures.ClearBox(memory());
+        Text.Clear();
+        ViewGlyphs = [];
+        ViewBoxBlank = false;
+        if (pic is { } id)
+            ShowPicture(id, null);
+        else
+        {
+            ViewOverlay = null;
+            ViewBlanked = true; // the inside of the gold box stays blank until a picture or the view's redraw
+        }
     }
 
     /// <summary>DS:84DE: CLEARBOX ran since the last EXIT (0x3872; cleared by EXIT 0xE31 and the start-up 0xE9EF).</summary>
@@ -733,7 +780,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
-                CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey]);
+                CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey],
+                    Game()?.Rng);
                 if (CotabEndSave is { } endSave)
                 {
                     // tpov_003c:3169..: the writes (DS:8B89 too), the hall tpov_00a7:01cc, the save question; the VM then
@@ -741,6 +789,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                     GoldBox.Core.Game.CotabEndGame.Finish(memory());
                     CotabHall?.Invoke();
                     endSave();
+                    // then the program halts (START 0x6700, back to DOS): the Client closes, as the camp's Quit to DOS
+                    // (Xvfb s116: the hall's Exit, "quit anyway" Y, the question Y, slot C saved, then the window closed)
+                    Quit?.Invoke();
                 }
                 break;
             case 8: EndGameSequence(); break;
@@ -819,7 +870,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             {
                 Trade = camp.Trade, State = camp.State, Spells = camp.Spells, Rest = camp.Rest, Memory = camp.Memory,
                 Cast = camp.Cast, Resources = camp.Resources, Save = l => SaveGame(l, 0), Saves = camp.Saves, Quit = camp.Quit,
-                EditIcon = camp.EditIcon,
+                EditIcon = camp.EditIcon, Highlight = camp.Highlight,
             },
             State = hall,
             Text = Resources.HallTexts,
@@ -1025,6 +1076,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     public void ShowPicture(byte picture, byte? head)
     {
+        HeldPictureFrame = null;
+        PictureRecolour = null;
         ViewBlanked = false; // a picture after CLEARBOX shows (DOSBox-X, s19: CLEARBOX, CALL $0806, PICTURE 40)
         ViewOverlay = head is { } h ? ["PICTURE", $"HEAD {h}", $"BODY {picture}"] : ["PICTURE", $"{picture}"];
         ViewPicture = head is { } hd
@@ -1073,7 +1126,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void ViewDrawn()
     {
-        if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()))
+        if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()) && !IsCotab()) // Curse's CLEARBOX draws the box
             ViewBoxBlank = true;
         ViewBlanked = false;
         ViewOverlay = null;
@@ -1352,6 +1405,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// (<see cref="TradeContext.ShowPageBare"/>), until START 0x16EC frames the box again.</summary>
     public bool PageUnderBare { get; set; }
 
+    /// <summary>With <see cref="PageUnderBox"/> and not <see cref="PageUnderBare"/>: the box's frame is drawn around the
+    /// blanked inside (false: blanked only, Curse's camp Cast, <see cref="TradeContext.ShowPageCleared"/>).</summary>
+    public bool PageUnderFrame { get; set; } = true;
+
+    /// <summary>The command line's shared menu cell to its first entry (Curse's Cast, DS:72AE := 1); set by the
+    /// explore screen, which owns the cell.</summary>
+    public Action? MenuCellFirst { get; set; }
+
     /// <summary>The text box's frame was drawn again over the screen's (<see cref="TradeContext.FrameTextBox"/>).</summary>
     public bool TextBoxFramed { get; set; }
 
@@ -1412,9 +1473,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 KeepsCombatRow24 = true;
                 TypesInto(box);
             },
-            ShowPageUnder = p => (PageUnder, PageUnderBox, PageUnderBare) = (p, true, false),
-            ShowPageAlone = p => (PageUnder, PageUnderBox, PageUnderBare) = (p, false, false),
-            ShowPageBare = p => (PageUnder, PageUnderBox, PageUnderBare) = (p, true, true),
+            ShowPageUnder = p => (PageUnder, PageUnderBox, PageUnderBare, PageUnderFrame) = (p, true, false, true),
+            ShowPageAlone = p => (PageUnder, PageUnderBox, PageUnderBare, PageUnderFrame) = (p, false, false, true),
+            ShowPageBare = p => (PageUnder, PageUnderBox, PageUnderBare, PageUnderFrame) = (p, true, true, true),
+            ShowPageCleared = p => (PageUnder, PageUnderBox, PageUnderBare, PageUnderFrame) = (p, true, false, false),
             // False is START 0x27D9 / 0x3379's redraw, whose camp case draws the position line (s60: DOSBox-X shows
             // the camping word on it when the camp opens after a DAMAGE wipe in vector 2, which had blanked it).
             FrameTextBox = on =>
@@ -1503,6 +1565,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// for the camp's, shop's, temple's and loot menu's View; null: <see cref="CharacterView"/>'s own page.
     /// </summary>
     public Func<EclCharacter, IReadOnlyList<ViewEntry>, int>? ViewPage { get; set; }
+
+    /// <summary>The screens' shared menu highlight (Program's one cell), for the camp's Curse reset; null in tests.</summary>
+    public MenuHighlight? MenuHighlight { get; set; }
 
     /// <summary>The run-time error the original program would have quit to DOS with; the game is over (null = running).</summary>
     public ProgramHaltException? Halted { get; set; }
@@ -1811,6 +1876,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var camp = new CampContext
         {
             Trade = t,
+            Highlight = MenuHighlight,
             State = state,
             Spells = spells,
             Rest = rest,
@@ -1831,6 +1897,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Effects = effects,
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
+            CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
+            MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
             Care = CampCare,
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false))
             {

@@ -141,7 +141,10 @@ public sealed partial class PartyMenuFlow
             var entry = entries[pick];
             if (CotabStartMenu.ClearsSaved(char.ToUpperInvariant(shown[pick].Item1.FirstOrDefault())))
                 saved = false;
-            Highlight.Chosen(pick);
+            // The menu's hotkey line DS:052A has all thirteen words (C D M T H V A R L S B E J), the shown entries or
+            // not: the hotkey moves DS:72AE to its word there (tpov_0104:03d8 at :06fe), so V leaves the cell on the
+            // 6th entry and a View menu of five words opens on its first (DOSBox-X s116: TRADE lit after the hall's V).
+            Highlight.Chosen((int)entry);
             switch (entry)
             {
                 case CotabMenuEntry.Create:

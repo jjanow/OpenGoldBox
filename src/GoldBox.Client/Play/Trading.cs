@@ -52,6 +52,10 @@ public sealed class TradeContext
     /// the box (<see cref="FrameTextBox"/>). Null takes it away.</summary>
     public Action<ListRequest?> ShowPageBare { get; init; } = _ => { };
 
+    /// <summary>As <see cref="ShowPageUnder"/> with the box's inside blanked but no frame: Curse's camp Cast
+    /// (<c>tpov_009d:04d5</c> clears (1, 17)–(38, 22) through <c>root:17fd</c>; DOSBox-X s116). Null takes it away.</summary>
+    public Action<ListRequest?> ShowPageCleared { get; init; } = _ => { };
+
     /// <summary>
     /// START 0x16EC's camp branch drew the text box's frame again (03F1:0000 around (1, 17)–(38, 22)): its top row runs
     /// through the joint at (16, 16) until the screen is redrawn (START 0x27D9). False: the redraw.

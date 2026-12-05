@@ -51,6 +51,10 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public IReadOnlyList<int>? Columns { get; init; }
 
+    /// <summary>The menu words start right after <see cref="MenuPrompt"/> as given, its trailing spaces counted (Curse's
+    /// member pick <c>tpov_00ed:2e23</c>: the prompt + " "); false: one column after the prompt.</summary>
+    public bool PromptAsIs { get; init; }
+
     /// <summary>
     /// The menu also takes the party selection keys (the original's Home / End, and G / O in the shop, temple and
     /// loot menus): answered <see cref="PreviousMember"/> / <see cref="NextMember"/>.
@@ -305,6 +309,13 @@ public sealed record SpellPageLayout(string Name, byte NameColour, string Title)
 
     /// <summary>The list window's first column (0x2D669's x0: 1 for the spell lists, 2 for the heal list).</summary>
     public int RowColumn { get; init; } = 1;
+
+    /// <summary>
+    /// Curse's frame for this page (<c>tpov_00af:347c</c> at :3565, s116): the window <c>root:1330</c> alone in a fight,
+    /// <c>root:15c2</c> (the divider on row 16, no row-2 rule under the title) for Memorize's book (mode 2), else
+    /// <c>root:17bd</c> (the row-2 rule, PoR's look). True: no row-2 rule (DOSBox-X s116: Memorize's book page).
+    /// </summary>
+    public bool NoTitleRule { get; init; }
 
     /// <summary>The column the menu words start at on row 24 when set (the heal list's "Heal Exit" from column 0).</summary>
     public int? MenuColumn { get; init; }

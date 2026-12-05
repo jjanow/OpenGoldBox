@@ -65,8 +65,18 @@ public static class CotabFight
             TurnUndead = turnUndead,
             Program = FightProgram.Cotab,
             CotabExperienceRows = ExperienceRows(rules.Experience, profile),
+            // DS:3EBB from rules/levelStats.json (s116; a module imported before carries none: null, the Constitution
+            // branch of the recalculation and the fixed Raise Dead then do nothing [?]).
+            CotabClassLevels = ClassLevels(rules.LevelStats, profile),
         };
     }
+
+    /// <summary>The class table DS:3EBB (<see cref="FightKit.CotabClassLevels"/>) from <c>rules/levelStats.json</c>'s
+    /// <c>classLevels</c>; null without it, under another profile, or when it is not 8 bytes at DS:3EBB.</summary>
+    public static byte[]? ClassLevels(LevelStatsDocument? stats, PorRulesProfile profile) =>
+        stats is { ClassLevels: { } t } && stats.Profile == profile.Name && t.DsOffset == CotabAbilities.ClassLevelsDs
+            && t.Levels.Length == CotabAbilities.ClassLevelsLength && t.Levels.All(v => v is >= 0 and <= 255)
+            ? [.. t.Levels.Select(v => (byte)v)] : null;
 
     /// <summary>
     /// Restoration's experience rows (DS:4293, 8 × 0x63 bytes, <see cref="FightSpells.CotabExperienceRows"/>) rebuilt

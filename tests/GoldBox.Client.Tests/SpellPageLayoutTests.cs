@@ -149,14 +149,14 @@ public class SpellPageLayoutTests
     public void Curse_slot_lines_have_three_classes_five_levels_and_print_the_word()
     {
         // tpov_009d:05d4: cleric / druid / magic-user rows (a class with no slot byte skipped), levels 1–5 at columns
-        // 20, 23, 26, 29, 32; :028e's word through Str, cut to two characters ("-1" after a level loss).
+        // 20, 23, 26, 29, 32; :028e's word through Str, cut to two characters (a word of -1 after a level loss shows "25", cotab-spells.md §16).
         var who = new EclCharacter(new byte[0x1A6], 0x1A6, CreatureLayout.Cotab);
         who.Name = "ALIAS";
         who[0x132 + 0] = 1; // druid level 1
         who[0x137 + 4] = 1; // magic-user level 5
         var box = SpellLists.SlotBox(who, new GameText(), (level, cls) => cls == 1 ? -1 : 1);
         Assert.Contains(box, l => l.Row == 20 && l.Column == 1 && l.Text.Contains("Druid", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(box, l => (l.Column, l.Row, l.Text) == (20, 20, "-1"));
+        Assert.Contains(box, l => (l.Column, l.Row, l.Text) == (20, 20, "25"));
         Assert.Contains(box, l => (l.Column, l.Row, l.Text) == (32, 21, "1"));
         Assert.DoesNotContain(box, l => l.Row == 22);
         Assert.Equal(Msg.DruidSpells, SpellLists.ClassHeading(true, 1));

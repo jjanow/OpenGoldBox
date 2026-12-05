@@ -371,8 +371,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     /// <summary>
     /// 0x246F1: the memorised slots in order. A pending slot (above 0x7F): with <paramref name="done"/> clear it is
-    /// finished (bit 7 removed, <paramref name="finished"/> called) and done is set; with done set the scan stops and
-    /// returns that spell's level. Returns 0 when no further pending slot exists.
+    /// finished (bit 7 removed, <paramref name="finished"/> called) and done is set; with done set the scan stops at the next
+    /// pending spell whose level (table byte 1) is not 0 and returns it (a level-0 one is passed over: the loop runs while
+    /// the level found is 0). Returns 0 when none follows.
     /// </summary>
     public int FinishMemorise(EclCharacter c, ref bool done, Action<EclCharacter, int> finished)
     {
@@ -383,7 +384,12 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             if (s <= 0x7F)
                 continue;
             if (done)
-                return Level(s);
+            {
+                // the loop runs while i < n and the level found is 0: a pending spell of level 0 is passed over
+                if (Level(s) is var l and not 0)
+                    return l;
+                continue;
+            }
             c[Memorised + i] = (byte)(s - 0x80);
             finished(c, c[Memorised + i]);
             done = true;
@@ -395,12 +401,20 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// 0x247B3: the scribing counterpart over the readable items' scroll bytes above 0x80: finishing one marks the
     /// spell known (0x32 + id := 1), takes it off the scroll (<see cref="RemoveFromScroll"/>, which may drop the item;
     /// the scan goes on with the item that followed it) and calls <paramref name="finished"/>.
+    /// <para>An original bug, fixed (s116, Curse's <c>tpov_00b6:0a22</c> under unicorn; <c>original-bugs.md</c>
+    /// "Scribing finish after a used-up scroll"): the item removal <c>tpov_00ed:159c</c> clears the dropped item's link,
+    /// so the program's scan ends with that item's bytes and returns 0 when the next pending scroll lies on a later
+    /// item (the timer then takes a memorised spell's level, or 0, which wraps to 255 ticks). <paramref name="asProgram"/>
+    /// keeps the program's stop (the oracle's comparison).</para>
     /// </summary>
-    public int FinishScribe(EclCharacter c, ref bool done, Action<EclCharacter, int> finished)
+    public int FinishScribe(EclCharacter c, ref bool done, Action<EclCharacter, int> finished, bool asProgram = false)
     {
         var items = c.Items.ToList();
+        bool dropped = false;
         foreach (var it in items)
         {
+            if (dropped)
+                break; // asProgram: the removed item's link is nil
             if (!Readable(it))
                 continue;
             for (int k = 0; k < 3; k++)
@@ -409,10 +423,15 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                 if (b <= 0x80)
                     continue;
                 if (done)
-                    return Level(b);
+                {
+                    if (Level(b) is var l and not 0) // as 0x246F1: a level of 0 does not stop the scan
+                        return l;
+                    continue;
+                }
                 int sp = b & 0x7F;
                 c[Known + sp] = 1;
                 RemoveFromScroll(c, it, sp);
+                dropped = asProgram && !c.Items.Contains(it);
                 finished(c, sp);
                 done = true;
             }

@@ -50,7 +50,8 @@ public class CampScreenTests
 
     /// <summary>A camp on a hand-made party: spells 3 (cleric 1, one member), 5 (cleric 1, caster), 15 (magic-user 1,
     /// combat only); every generator draw 0.</summary>
-    internal static CampContext Camp(TradeContext t, EclMemory? memory = null, List<char>? saved = null)
+    internal static CampContext Camp(TradeContext t, EclMemory? memory = null, List<char>? saved = null,
+        bool cotab = false, Action? cellFirst = null, Action? interfaceRedraw = null)
     {
         var m = memory ?? new EclMemory();
         m.Party = t.Party;
@@ -78,6 +79,9 @@ public class CampScreenTests
                 saved?.Add(k);
                 return null;
             },
+            CotabCast = cotab,
+            MenuCellFirst = cellFirst,
+            InterfaceRedraw = interfaceRedraw,
         };
     }
 
@@ -409,5 +413,67 @@ public class CampScreenTests
         Assert.False(VenueScreens.Camp(Camp(t3, memory), null));
         Assert.Null(memory.SpellGlobals.Ds6DB5);
         Assert.Equal(0, s3.Left);
+    }
+
+    /// <summary>
+    /// Curse's Cast <c>tpov_009d:04d5</c> with nothing memorised (s116, DOSBox-X save A, Mathew, command line C at
+    /// speed 4): "has no spells memorized" for DS:4FC2 × 100 ms (<c>tpov_00ed:1788</c> mode 1 → <c>root:57f9</c>), no key,
+    /// row 24 as it was (the command line, CAST lit), no redraw, then the command line with its first word lit
+    /// (DS:72AE := 1). PoR's 0x17CD2: 225 ms a step, row 24 not kept, the cell left.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_empty_cast_flashes_the_no_spells_line_for_the_game_speed(bool cotab)
+    {
+        var (t, s) = Context(new Script(new object?[] { null }), Member("MATHEW"));
+        int cellFirst = 0, redraws = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
+            interfaceRedraw: () => redraws++);
+        CampScreens.CastMenu(camp);
+        Assert.Equal(0, s.Left);
+        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
+        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(cotab, d.KeepCommandLine);
+        Assert.Equal(cotab ? 1 : 0, cellFirst);
+        Assert.Equal(0, redraws);
+    }
+
+    /// <summary>
+    /// Curse's cast over the spell list (s116, DOSBox-X: Philippe's Detect Magic and Read Magic from the command line):
+    /// <c>root:17fd</c> clears (1, 17)–(38, 22) with no frame (<see cref="TradeContext.ShowPageCleared"/>; PoR frames the
+    /// box, <see cref="TradeContext.ShowPageUnder"/>); the no-spells line after the last spell holds speed × 100 ms over
+    /// the stale list the same way; a list was drawn, so the redraw runs and the cell is not reset.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_cast_over_the_list_clears_the_box_with_no_frame_on_curse(bool cotab)
+    {
+        var a = Member("ANNA");
+        a[0x17] = 15;                   // a combat-only spell: the lose question, no routine
+        var (t0, s) = Context(new Script(
+            new ListAnswer(0, 1),       // spell 15
+            0,                          // Lose it? YES
+            null), a);                  // nothing memorised now: the message's hold
+        var under = new List<(string, bool)>();
+        var t = new TradeContext
+        {
+            Dialog = t0.Dialog, Text = t0.Text, Party = t0.Party, Pool = t0.Pool, Treasure = t0.Treasure, Random = t0.Random,
+            ShowPageUnder = p => under.Add(("framed", p is not null)),
+            ShowPageCleared = p => under.Add(("cleared", p is not null)),
+        };
+        int cellFirst = 0, redraws = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
+            interfaceRedraw: () => redraws++);
+        CampScreens.CastMenu(camp);
+        Assert.Equal(0, s.Left);
+        Assert.Equal(0, a[0x17]);
+        var kind = cotab ? "cleared" : "framed";
+        Assert.Equal([(kind, true), ("framed", false), (kind, true), ("framed", false)], under);
+        Assert.Equal(0, cellFirst);
+        Assert.Equal(1, redraws);
+        var hold = Assert.IsType<DelayRequest>(s.Asked.Last());
+        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), hold.Duration);
     }
 }

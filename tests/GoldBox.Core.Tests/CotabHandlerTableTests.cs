@@ -86,6 +86,7 @@ public partial class CotabSpellProgramTests
         r.Effects.CotabMirrorAsProgram = true;
         r.Effects.CotabElectricityAsProgram = true;
         r.Spells.CotabAsProgram = asProgram; // the paralysing gaze's pick (the s111 fix) off as the program
+        r.Spells.CotabConeFlightResidue = false; // this oracle traps the cast's flight and fills the cone's word with 0xFFFF
         var others = k.GetProperty("others").EnumerateArray().Select(x => x.GetInt32()).ToList();
         var combats = k.GetProperty("combats").EnumerateArray().Select(x => Convert.FromHexString(x.GetString()!)).ToList();
         for (int i = 0; i < r.All.Count; i++)

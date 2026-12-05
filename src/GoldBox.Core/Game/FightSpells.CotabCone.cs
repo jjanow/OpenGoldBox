@@ -89,7 +89,8 @@ public sealed partial class FightSpells
     /// y 1..23); then it is clamped to x 0..49, y 0..24.</item>
     /// <item>The sight walk <c>tpov_011c:03f1</c> from the caster cuts the aim back to the first cell that blocks the
     /// caster's sight (unless the arena's line mode +6 is set). Its range is a word the program never sets (stack
-    /// residue) `[?]`: Core walks with no range limit.</item>
+    /// residue, <see cref="CotabConeResidue"/>, passed as <paramref name="range"/> only by the program's way): an
+    /// original bug, fixed: Core walks with no range limit.</item>
     /// <item>The main line from the caster to that end: each cell's creature slot (the grid DS:6871,
     /// <c>tpov_0121:0505</c>) is listed once; the direction of the last step that found a slot is kept. <b>Original
     /// bug, fixed:</b> the program's "already listed" flag is never cleared on this line, so after the first slot met
@@ -101,7 +102,7 @@ public sealed partial class FightSpells
     /// </list>
     /// False when there is no map (nothing changed).
     /// </summary>
-    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null)
+    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null, ushort? range = null)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || (origin is null && !map.OnMap(cur)))
         {
@@ -134,8 +135,8 @@ public sealed partial class FightSpells
             i = i == path.Count - 1 ? 0 : i + 1;
         }
         Clamp(ref ax, ref ay);
-        // 3. the sight walk tpov_011c:03f1 (no range limit [?])
-        SightWalk(map, cx, cy, ref ax, ref ay);
+        // 3. the sight walk tpov_011c:03f1: no range limit (the fix); the program's residue word under CotabAsProgram
+        SightWalk(map, cx, cy, ref ax, ref ay, range);
         // 4. the main line
         var listed = new List<int>();
         byte lastDir = 0;
@@ -218,16 +219,77 @@ public sealed partial class FightSpells
     }
 
     /// <summary>
-    /// <c>tpov_011c:03f1</c> as the cone calls it: from the caster's cell, while the arena's line mode +6 is set or the
-    /// current cell's blocking height (terrain byte 2) is at most the sight height of the caster's cell (byte 1), the
-    /// line steps; at its end the aim stays. Else the aim becomes the current cell. (The program also stops past
-    /// 2 × range + 1 half squares, range being a word it never sets `[?]`.)
+    /// The cone's range word (its local BP − 0x78, which <c>tpov_00c2:17cf</c> passes to the sight walk and never
+    /// writes; docs/re/cotab-spells.md §15 step 3) as the program leaves it on a cast through <c>tpov_00c2:12e1</c> in a
+    /// fight: the last routine to use that stack is the cast's flight <c>tpov_00ed:1aa4</c>(caster's square, the aim,
+    /// 4 frames, 30 ms), run between the pick and the spell's routine. Its frame holds a line from the caster × 3 to the
+    /// aim × 3 (BP − 0xAC, Curse's line <see cref="CotabLine"/>) and the list of that line's step directions (BP − 0x94,
+    /// 0x94 bytes filled with 8, then each step's direction, and 8 for the step that ended it). Each routine's frame puts
+    /// the cone's word elsewhere in it: Fear (84) on the line's y step (+0x14: 1, −1 or 0), Cone of Cold (92) on the
+    /// directions of steps 14 and 15, item power 98 on steps 10 and 11. The walk stops after 2 × word + 1 (a word)
+    /// half squares: Fear's cone ends two squares out when the aim lies south of the caster, one square out on the
+    /// caster's row, and has no limit northwards; the other two only with a long enough path whose second step there
+    /// goes north (direction 0). Null (no limit, the fix) unless <see cref="CotabAsProgram"/>, and for the breaths
+    /// (no cast, no flight). Confirmed under emulation on the whole cast (kind "playercone": the player's Aim with keys
+    /// and the computer's, the flight run).
     /// </summary>
-    private static void SightWalk(CombatMap map, int cx, int cy, ref sbyte ax, ref sbyte ay)
+    internal ushort? CotabConeResidue(int spell) => CotabConeResidueAt(spell);
+
+    /// <summary>Set by <see cref="CastNow"/> while the routine of a cast that made its flight in a fight runs.</summary>
+    private bool _cotabCastFlight;
+
+    /// <summary>Off for replays of oracles that trap the cast's flight and force the cone's word (the handler oracle).</summary>
+    internal bool CotabConeFlightResidue { get; set; } = true;
+
+    /// <summary>For tests: the word as if the cast's flight had just run.</summary>
+    internal ushort? CotabConeResidueAfterFlight(int spell)
+    {
+        _cotabCastFlight = true;
+        try { return CotabConeResidueAt(spell); } finally { _cotabCastFlight = false; }
+    }
+
+    /// <summary>For tests: the spell's routine as <see cref="CastNow"/> runs it after the cast's flight in a fight.</summary>
+    internal void RoutineAfterFlight(int spell, EclCharacter caster)
+    {
+        _cotabCastFlight = true;
+        try { Routine(spell, caster); } finally { _cotabCastFlight = false; }
+    }
+
+    private ushort? CotabConeResidueAt(int spell)
+    {
+        if (!CotabAsProgram || !_cotabCastFlight || !CotabConeFlightResidue || _fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
+            return null;
+        var (cx, cy) = map.Position(cur);
+        var flight = new CotabLine((sbyte)cx * 3, (sbyte)cy * 3, (sbyte)Aim.X * 3, (sbyte)Aim.Y * 3);
+        if (spell == 84)
+            return (ushort)flight.StepY;
+        int at = spell switch { 92 => 14, 98 => 10, _ => -1 };
+        if (at < 0)
+            return null;
+        var dirs = new byte[0x94];
+        Array.Fill(dirs, (byte)8);
+        for (int i = 0; i < dirs.Length; i++)
+        {
+            bool moved = flight.Step();
+            dirs[i] = flight.Dir;
+            if (!moved)
+                break;
+        }
+        return (ushort)(dirs[at] | dirs[at + 1] << 8);
+    }
+
+    /// <summary>
+    /// <c>tpov_011c:03f1</c> as the cone calls it: from the caster's cell, while the arena's line mode +6 is set or the
+    /// current cell's blocking height (terrain byte 2) is at most the sight height of the caster's cell (byte 1), and
+    /// the line's distance (a byte) is at most 2 × <paramref name="range"/> + 1 (a word; none when null), the line
+    /// steps; at its end the aim stays. Else the aim becomes the current cell.
+    /// </summary>
+    private static void SightWalk(CombatMap map, int cx, int cy, ref sbyte ax, ref sbyte ay, ushort? range = null)
     {
         var line = new CotabLine(cx, cy, ax, ay);
         int sight = map.Tables.SightHeight(Cell(map, cx, cy));
-        while (map.Arena.LineMode != 0 || map.Tables.Blocking(Cell(map, line.Cx, line.Cy)) <= sight)
+        int limit = range is { } r ? (ushort)(r * 2 + 1) : int.MaxValue;
+        while ((map.Arena.LineMode != 0 || map.Tables.Blocking(Cell(map, line.Cx, line.Cy)) <= sight) && line.Dist <= limit)
             if (!line.Step())
                 return;
         ax = (sbyte)line.Cx;
@@ -244,7 +306,7 @@ public sealed partial class FightSpells
         byte n = (byte)((level + 1) >> 1);
         if (n == 0)
             n = 1;
-        if (!CotabCone(n, 2))
+        if (!CotabCone(n, 2, range: CotabConeResidue(92)))
             return;
         F.DamageDice = level;
         byte d = (byte)(level + Dice(level, 4));
@@ -259,7 +321,7 @@ public sealed partial class FightSpells
     /// </summary>
     private void CotabFear(int spell)
     {
-        if (!CotabCone(6, 3))
+        if (!CotabCone(6, 3, range: CotabConeResidue(84)))
             return;
         foreach (var t in Targets.ToList())
         {
@@ -290,7 +352,7 @@ public sealed partial class FightSpells
     /// reduction 1 only type 0x12 is hurt).</summary>
     private void Cotab98(int spell)
     {
-        if (!CotabCone(3, 1))
+        if (!CotabCone(3, 1, range: CotabConeResidue(98)))
             return;
         foreach (var t in Targets.ToList())
         {

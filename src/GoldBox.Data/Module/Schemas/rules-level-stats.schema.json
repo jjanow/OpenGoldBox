@@ -302,6 +302,27 @@
         "dexterity"
       ]
     },
+    "classLevels": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "required": [
+        "dsOffset",
+        "levels"
+      ]
+    },
     "source": {
       "type": [
         "object",

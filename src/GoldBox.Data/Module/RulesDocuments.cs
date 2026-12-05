@@ -111,7 +111,19 @@ public sealed record LevelStatsDocument : IRulesDocument
     public required ThiefRaceTable ThiefRace { get; init; }
     /// <summary>Thief skill adjustment by Dexterity (DS:3D4E, Dexterity × 5 + skill 1..5, signed): Dexterity 9..18.</summary>
     public required ThiefDexTable ThiefDex { get; init; }
+    /// <summary>Curse's class table DS:3EBB (8 bytes by class: cleric, druid, fighter, paladin, ranger, magic-user,
+    /// thief, monk): the level from which a class gains no more Constitution hit points (the ability recalculation
+    /// <c>tpov_00e3:18d9</c>, training, the temple's Raise Dead). Null for PoR (its routine has no such table).</summary>
+    public ClassLevelTable? ClassLevels { get; init; }
     public SourceRef? Source { get; init; }
+}
+
+/// <summary>A byte per class at <see cref="DsOffset"/> (classes 0..7).</summary>
+public sealed record ClassLevelTable
+{
+    public const int Classes = 8;
+    public required int DsOffset { get; init; }
+    public required int[] Levels { get; init; }
 }
 
 public sealed record Thac0Table

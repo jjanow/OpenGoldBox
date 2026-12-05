@@ -33,6 +33,21 @@ public sealed class CampContext
     /// its redraws (0x17D96, the target pick's 0x27AFA) draw the exploring screen, not the camp's. Null in the camp.
     /// </summary>
     public Action? InterfaceRedraw { get; init; }
+
+    /// <summary>
+    /// Curse's Cast <c>tpov_009d:04d5</c> (s116): its own steps where PoR's 0x17CD2 differs. The shared menu cell
+    /// DS:72AE := 1 on entry (the command line comes back with its first word lit when no list was drawn); over the
+    /// spell list the cast clears (1, 17)–(38, 22) through <c>root:17fd</c> with no frame (PoR draws the box's frame,
+    /// 03F1:0000); the no-spells message (<c>tpov_00ed:1788</c>, mode 1) leaves row 24 as it was. False: PoR's.
+    /// </summary>
+    public bool CotabCast { get; init; }
+
+    /// <summary>Curse's Cast sets the shared menu cell to the first entry (DS:72AE := 1); null when nothing keeps it.</summary>
+    public Action? MenuCellFirst { get; init; }
+
+    /// <summary>The shared menu highlight (DS:6B2B / Curse's DS:72AE), or null when the host has none (tests): Curse's
+    /// camp sets it to the first entry before View, Magic, Rest and Alter.</summary>
+    public MenuHighlight? Highlight { get; init; }
     /// <summary>Called with the entry Magic (0x18C22) is about to run ("cast", "memorize", "scribe", "display", "rest"),
     /// for the dispatch check against the program (CampMenuProgramTests); null in play.</summary>
     public Action<string>? MagicEntry { get; set; }
@@ -43,10 +58,16 @@ public sealed class CampContext
     /// <summary>The camp's FIX (Curse, <see cref="GoldBox.Core.Game.CampFix"/>) on this game; null without one.</summary>
     public GoldBox.Core.Game.CampFix? Fix { get; init; }
 
-    /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.</summary>
+    /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.
+    /// Curse's cast (not resting) holds each message DS:4FC2 × 100 ms (<see cref="CotabHold"/>; DOSBox-X s116: Read Magic's
+    /// "is affected" 0.39 s at speed 4); the rest's lines keep PoR's pause there, not compared [?].</summary>
     public OutsideEffectMessages OutsideMessages(bool resting) =>
         new(Dialog.Text, Dialog.Ask, () => Memory.GameSpeed, Resources.CombatTexts, () => resting, Cue, () => Trade.FrameTextBox(true),
-            Trade.HoldRosterName, Trade.RosterDrawn);
+            Trade.HoldRosterName, Trade.RosterDrawn, CotabCast && !resting ? CotabHold : null);
+
+    /// <summary>Curse's message hold <c>root:57f9</c>: Delay(DS:4FC2 × 100) ms (PoR's PauseOnly is × 225; the Amiga's
+    /// timed pause is the same 100, <see cref="AmigaView.TimedPause"/>).</summary>
+    public static TimeSpan CotabHold(int speed) => AmigaView.TimedPause(speed);
 
     public Dialog Dialog => Trade.Dialog;
     public GameText Text => Trade.Text;
@@ -155,7 +176,11 @@ public static class SpellLists
             Paging = Paging(res.CombatTexts, memorize: action == Msg.MemoriseAction, wordsAt: actions.Length - 1),
             Selected = place?.Row ?? 0,
             Top = place?.Top ?? 0,
-            Spell = Layout(who, text, suffix, action is not null, box),
+            // Curse: Memorize's book (mode 2) gets root:15c2's frame, no rule under the title (tpov_00af:347c)
+            Spell = Layout(who, text, suffix, action is not null, box) with
+            {
+                NoTitleRule = spells.CotabCastable is not null && action == Msg.MemoriseAction,
+            },
         };
         return (request, ids, labels);
     }
@@ -201,8 +226,9 @@ public static class SpellLists
             {
                 if (CampSpells.SlotsFor(who, cls, l) == 0)
                     continue;
-                // PoR prints 0x17A8D's byte; Curse prints :028e's word (Str, cut to two characters)
-                string n = (cotab ? slotsLeft(l, cls) : (byte)slotsLeft(l, cls)).ToString(CultureInfo.InvariantCulture);
+                // PoR prints 0x17A8D's byte; Curse passes :028e's word to tpov_00ed:10cc, which formats its low byte
+                // unsigned (s116, under unicorn: a count of −1 shows "25", the first two characters of "255")
+                string n = ((byte)slotsLeft(l, cls)).ToString(CultureInfo.InvariantCulture);
                 lines.Add(new(20 + 3 * (l - 1), row, n.Length > 2 ? n[..2] : n));
             }
             row++;
@@ -321,8 +347,8 @@ public static class CampScreens
     /// row 18, the text typed from row 19), and the pause flag is PauseOnly, the game-speed delay, not a key (D s39: Drop's
     /// relief message cleared 0.9 s after it was typed at speed 4).
     /// </summary>
-    private static void Say(CampContext c, EclCharacter who, string text, bool pause = true) =>
-        PanelMessage(c, who, AmigaView.Case(text), pause);
+    private static void Say(CampContext c, EclCharacter who, string text, bool pause = true, bool keepRow24 = false) =>
+        PanelMessage(c, who, AmigaView.Case(text), pause, keepRow24);
 
     // ---- Camp (0x196A0) ------------------------------------------------------------------------------------------
 
@@ -352,6 +378,11 @@ public static class CampScreens
                 char k = Menu(c, careLine, carePrompt, columns: careColumns);
                 if (k is '<' or '>' or '=')
                     continue;
+                // Curse's camp menu tpov_009d:242b sets DS:72AE := 1 before View, Magic, Rest and Alter (not Save, not
+                // FIX), so their first menus open on the first entry (DOSBox-X s116: '.' to Magic, then V, View on
+                // TRADE); PoR's camp leaves the cell where the camp menu's hotkey put it (cotab-fix.md).
+                if (c.Trade.Cotab && k is 'V' or 'M' or 'R' or 'A' && c.Highlight is { } hl)
+                    hl.Index = 0;
                 switch (k)
                 {
                     case 'S':
@@ -740,6 +771,9 @@ public static class CampScreens
     /// <summary>
     /// Cast (0x17CD2): the remembered target cleared; refused per 0x17B9D; else the memorised list (Cast) until none
     /// is chosen: each choice is cast (<see cref="CampCast"/>); an empty list gives the no-spells message.
+    /// Curse (<c>tpov_009d:04d5</c>, <see cref="CampContext.CotabCast"/>): the message holds DS:4FC2 × 100 ms with no key
+    /// (<c>tpov_00ed:1788</c> mode 1: <c>root:57f9</c>, then <c>:186f</c> clears it), row 24 as it was; at speed 4 a
+    /// 0.4 s flash, so with nobody's spells memorised (save A) the command line's C looks like nothing (s116).
     /// </summary>
     public static void CastMenu(CampContext c)
     {
@@ -760,10 +794,13 @@ public static class CampScreens
                     // An empty list draws nothing (0x239D6 returns before its window), so after a cast the message
                     // stands over the page left from that cast, its menu line kept on row 24 (DOSBox-X s66: the last
                     // spell cast, then the no-spells message over the stale list, then START 0x3379).
-                    c.Trade.ShowPageUnder(stale);
+                    if (c.CotabCast)
+                        c.Trade.ShowPageCleared(stale); // tpov_00ed:1788 blanks the box's rows, no frame
+                    else
+                        c.Trade.ShowPageUnder(stale);
                     try
                     {
-                        Say(c, who, c.Text[Msg.NoSpellsMemorised]);
+                        Say(c, who, c.Text[Msg.NoSpellsMemorised], keepRow24: c.CotabCast);
                     }
                     finally
                     {
@@ -772,6 +809,8 @@ public static class CampScreens
                 }
                 if (drawn)
                     Redrawn(c);
+                else if (c.CotabCast)
+                    c.MenuCellFirst?.Invoke(); // DS:72AE := 1 on entry, no list since to move it (tpov_009d:04ec)
                 return;
             }
             // 0x17D15–0x17D52 (P, s30): the text box's frame (03F1:0000 around (1, 17)–(38, 22)) is drawn over the
@@ -779,7 +818,11 @@ public static class CampScreens
             // then the position word goes back to −1, so the next list draws its page afresh (0x239D6 / 0x270A2 draw
             // the window and title only for a position below 0). Row 24 keeps the list's menu line (DOSBox-X s29).
             stale = c.LastPage;
-            c.Trade.ShowPageUnder(stale);
+            // Curse (tpov_009d:052d): root:17fd clears (1, 17)–(38, 22), no frame (DOSBox-X s116).
+            if (c.CotabCast)
+                c.Trade.ShowPageCleared(stale);
+            else
+                c.Trade.ShowPageUnder(stale);
             try
             {
                 if (c.CastSpell is { } cast)
@@ -856,8 +899,10 @@ public static class CampScreens
         w.Put(TextWindow.Top + 2, TextWindow.Left, name, 11);
         w.Put(TextWindow.Top + 2, TextWindow.Left + name.Length + 1, c.Text[Msg.Casts].Trim(), 10);
         w.Put(TextWindow.Top + 3, TextWindow.Left, SpellName(c, spell), 10);
+        // Curse (tpov_00c2:12e1's announce): DS:4FC2 × 100 ms (DOSBox-X s116: 0.44 s at speed 4).
         if (c.Memory.GameSpeed > 0)
-            c.Dialog.Ask(new DelayRequest(TimeSpan.FromMilliseconds(225 * c.Memory.GameSpeed)));
+            c.Dialog.Ask(new DelayRequest(c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed)
+                : TimeSpan.FromMilliseconds(225 * c.Memory.GameSpeed)));
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         WithCastMessages(c, cast, () => cast.Cast(spell, remembered => PickTarget(c, remembered)));
     }
@@ -1058,7 +1103,10 @@ public static class CampScreens
     internal static void EffectMessage(CampContext c, EclCharacter who, string text) => PanelMessage(c, who, text, true);
 
     /// <summary>START 0x16EC outside a fight with DS:6DDA = 0 (00BA:1765–00BA:17DA); see <see cref="EffectMessage"/>.</summary>
-    private static void PanelMessage(CampContext c, EclCharacter who, string text, bool pause)
+    /// <param name="keepRow24">The pause keeps row 24 as it was, the command line included (Curse's
+    /// <c>tpov_00ed:1788</c> draws nothing there; DOSBox-X s116: the command line with CAST lit under the no-spells
+    /// message).</param>
+    private static void PanelMessage(CampContext c, EclCharacter who, string text, bool pause, bool keepRow24 = false)
     {
         c.Trade.FrameTextBox(true);
         var w = c.Dialog.Text;
@@ -1067,9 +1115,11 @@ public static class CampScreens
         w.PrintIn(TextWindow.Left, TextWindow.Top + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
         if (!pause)
             return;
-        // The Amiga's creature message routine (hunk 13 +0x4A7C): speed · 100 ms (AmigaView.MessagePause).
-        if (AmigaView.MessagePause(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
-            c.Dialog.Ask(new DelayRequest(wait));
+        // The Amiga's creature message routine (hunk 13 +0x4A7C): speed · 100 ms (AmigaView.MessagePause). Curse's
+        // tpov_00ed:1788 mode 1 holds root:57f9, DS:4FC2 × 100 ms, not PoR's 225 (DOSBox-X s116: 0.4 s at speed 4).
+        var hold = c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed);
+        if (hold is { Ticks: > 0 } wait)
+            c.Dialog.Ask(new DelayRequest(wait) { KeepCommandLine = keepRow24 });
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
     }
 
@@ -1194,8 +1244,7 @@ public static class CampScreens
             {
                 bool has = CampSpells.SlotsFor(who, cls, l) != 0;
                 any |= has;
-                string left = cotab ? c.Spells.SlotsLeftWord(who, l, cls).ToString(CultureInfo.InvariantCulture)
-                    : c.Spells.SlotsLeft(who, l, cls).ToString(CultureInfo.InvariantCulture);
+                string left = c.Spells.SlotsLeft(who, l, cls).ToString(CultureInfo.InvariantCulture); // the low byte (10cc)
                 s.Append(' ').Append(has ? (left.Length > 2 ? left[..2] : left).PadLeft(2) : "  ");
             }
             if (any)

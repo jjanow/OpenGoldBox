@@ -814,7 +814,7 @@ files only one game has; `goldbox-import detect DIR`).
    `program.json`'s data segment by the engine; each rebuilds its bytes (`RULES` in the round trip, 8 files), the
    module's tables equal the program's, a changed field changes the table, and the schemas and strict reads cover them.
    The rules profile also carries each table's dimensions and the combat map's offsets; `cotab-1.3` (Curse) has seven
-   of the eight files (no temple), with Curse's dimensions and `levelStats.json` without spell-slot tables
+   of the eight files (no temple), with Curse's dimensions and `levelStats.json` without spell-slot tables but with `classLevels` (DS:3EBB, s116)
    (`re/cotab-program-tables.md`).
 
 ## 18. Open `[?]`

@@ -554,6 +554,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         finally
         {
             PickScreen = false;
+            PickText = null;
             TextOverPage = null;
         }
     }
@@ -583,8 +584,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             },
             Typed = () =>
             {
-                if (memory is { TypesText: true, GameSpeed: byte s and > 0 })
-                    ask(new DelayRequest(TimeSpan.FromMilliseconds(10 * s)) { Chained = true });
+                if (memory is { TypesText: true, GameSpeed: > 0 } m)
+                    ask(new DelayRequest(TimeSpan.FromMilliseconds(m.TypeDelayMs)) { Chained = true });
             },
         };
         TradeContext t = null!;
@@ -630,7 +631,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Cotab = Cotab is not null, // Curse's View entries (tpov_00af:0b70: Heal, Cure)
             // Trade's START 0x3379 with DS:49F3 = 0 (case 0: everything inside the outer frame blanked); the member pick
             // then draws the party list in the party menu's layout with its pick lit (DOSBox-X s42, the hall of slot C).
-            InterfaceRedraw = () => PickScreen = true,
+            InterfaceRedraw = () =>
+            {
+                PickScreen = true;
+                PickText = box; // Curse's Heal / Cure write their panel line into it (tpov_00ed:1788)
+            },
             RosterDrawnLit = who => PickLit = who,
         };
         return t;
@@ -674,6 +679,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// next page. Set by the item and money Trade (<see cref="TradeContext.InterfaceRedraw"/>).
     /// </summary>
     public bool PickScreen { get; set; }
+
+    /// <summary>The text window View's commands write over the pick screen (Curse's Cure: <c>tpov_00ed:1788</c>'s name
+    /// on row 18 and "is not diseased" from row 19, DOSBox-X s116 in the hall); null when nothing writes there.</summary>
+    public TextWindow? PickText { get; set; }
 
     /// <summary>The member the pick lights (START 00BA:2CA1), or null for nobody.</summary>
     public EclCharacter? PickLit { get; set; }

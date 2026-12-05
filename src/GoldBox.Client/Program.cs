@@ -181,6 +181,7 @@ else
         Console.Error.WriteLine($"art: {ClientArt.Label(settings.ArtChoice)}");
         player = new ClientPlayer(runner, () => game!.Memory)
         {
+            MenuHighlight = sharedHighlight,
             Resources = ClientResources.Load(content),
             Game = () => game,
             PlaySong = PlayAmigaSong,

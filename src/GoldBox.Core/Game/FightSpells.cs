@@ -433,10 +433,19 @@ public sealed partial class FightSpells : IFightSpells
                 RemoveSpell(caster, spell);
             Event?.Invoke(caster, spell, EffectEvent.SpellCast);
             Effects.Cells.Spell = (byte)spell;
-            if (RoutineHook is { } hook)
-                hook(spell);
-            else
-                Routine(spell, caster);
+            // Curse: the flight's dead frame is what the cone's range word reads (CotabConeResidue)
+            _cotabCastFlight = Cotab && InCombat && fight.Map is { } fm && fm.OnMap(caster);
+            try
+            {
+                if (RoutineHook is { } hook)
+                    hook(spell);
+                else
+                    Routine(spell, caster);
+            }
+            finally
+            {
+                _cotabCastFlight = false;
+            }
             Effects.Cells.Spell = 0;
             Effects.Cells.MultiTarget = 0;
             CastDone?.Invoke(caster);

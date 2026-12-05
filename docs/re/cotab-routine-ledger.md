@@ -1073,7 +1073,7 @@ Open `[?]`:
 | tpov_009d:0307 | 0x19275 | 20 | — |  | NEW |  |  | inner entry [?] |  |
 | tpov_009d:0353 | 0x192C1 | 159 | — |  | NEW |  |  | new port |  |
 | tpov_009d:03a0 | 0x1930E | 114 | 0x17B9D | see `camp.md` Check | CHANGED-layout | W | CampContext.CastCheck, RestUi.Allowed, RestUi.CastMenu | reuse + Curse layout | same code, 2 record field offsets |
-| tpov_009d:04d5 | 0x19443 | 77 | 0x17CD2 | see `camp.md` View from the camp, shop, temple and loot menu | CHANGED-logic | W | GameAction, CampContext.CastCheck, SpellLists.CampScreens | variant | 89 → 77 instructions (+2 / −14), 1 new branch, calls −1 |
+| tpov_009d:04d5 | 0x19443 | 77 | 0x17CD2 | see `camp.md` View from the camp, shop, temple and loot menu | CHANGED-logic | W | GameAction, CampContext.CastCheck, SpellLists.CampScreens | variant | 89 → 77 instructions (+2 / −14), 1 new branch, calls −1; read whole s116 (`cotab-spells.md` §17: DS:72AE := 1, no frame, speed × 100 ms hold; CampContext.CotabCast), DOSBox-X compared |
 | tpov_009d:05d4 | 0x19542 | 212 | 0x17DD5 | see `camp.md` Magic menu | CHANGED-logic med | W | ListRequest.SpellPageLayout, SpellLists.SlotBox, RestUi.SlotMessage | variant | 201 → 212 instructions (+29 / −18), 1 new branch, calls +1 |
 | tpov_009d:07c2 | 0x19730 | 65 | 0x17FAB | see `camp.md` Camp menu | CHANGED-minor | W | SpellLists.CampScreens, CampScreens.Camp, CampScreens.Save | small variant | 63 → 65 instructions (+2 / −0) |
 | tpov_009d:086f | 0x197DD | 57 | 0x18055 | see `camp.md` Magic menu | CHANGED-constants | W | CampSpells, CampSpells.ResetParty, CampSpells.Sort | small variant | same code, 6 record field offsets, 3 constants |

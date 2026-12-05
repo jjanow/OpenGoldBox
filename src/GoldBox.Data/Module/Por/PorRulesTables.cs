@@ -218,7 +218,7 @@ public static class PorRulesTables
     /// tables are not PoR's (Curse) passes null for them and the document has none.
     /// </summary>
     public static LevelStatsDocument DecodeLevelStats(byte[] ds, int thac0, int? clericSlots, int? mageSlots, int saves,
-        int thiefBase, int thiefRace, int thiefDex, string profile)
+        int thiefBase, int thiefRace, int thiefDex, string profile, int? classLevels = null)
     {
         var shape = PorRulesProfiles.ForRules(profile);
         var o = (Thac0: thac0, Saves: saves, ThiefBase: thiefBase, ThiefRace: thiefRace, ThiefDex: thiefDex);
@@ -269,6 +269,8 @@ public static class PorRulesTables
                     { Dexterity = d, PickPockets = s[0], OpenLocks = s[1], FindTraps = s[2], MoveSilently = s[3], HideInShadows = s[4] };
             })],
         },
+        ClassLevels = classLevels is { } cl
+            ? new ClassLevelTable { DsOffset = cl, Levels = U8s(ds, cl, ClassLevelTable.Classes) } : null,
         Source = StartExe,
         };
     }
@@ -530,6 +532,11 @@ public static class PorRulesTables
             w.Range("dexterity", d.Dexterity, ThiefDexTable.FirstDexterity, ThiefDexTable.LastDexterity);
             w.S8s(l.ThiefDex.DsOffset + 5 * d.Dexterity + 1,
                 [d.PickPockets, d.OpenLocks, d.FindTraps, d.MoveSilently, d.HideInShadows], $"dexterity {d.Dexterity}");
+        }
+        if (l.ClassLevels is { } cl)
+        {
+            w.Count("classLevels", cl.Levels.Length, ClassLevelTable.Classes);
+            w.U8s(cl.DsOffset, cl.Levels, "classLevels");
         }
     }
 

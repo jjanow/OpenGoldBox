@@ -1748,7 +1748,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             RowActions = new HashSet<int> { 0 },
             Labels = labels,
             Paging = SpellPaging(2),
-            Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true),
+            // Curse in a fight: tpov_00af:347c draws root:1330 alone (no rule under the title)
+            Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true) with
+            {
+                NoTitleRule = menu.Fight.Spells is FightSpells { Cotab: true },
+            },
             Grey = true, // the menu's Cast keeps the combat palette (D s33), unlike View's Spells
         };
         var a = ask(req) as ListAnswer;

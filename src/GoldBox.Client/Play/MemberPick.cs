@@ -20,8 +20,10 @@ public static class MemberPick
     /// The pick on <paramref name="t"/>'s party, starting on <paramref name="start"/>; <paramref name="menu"/> is the
     /// program's item line (Select Exit) or null for ours. Returns the member picked, or null.
     /// </summary>
-    public static EclCharacter? Run(TradeContext t, string prompt, EclCharacter? start, string? menu)
+    public static EclCharacter? Run(TradeContext t, string prompt, EclCharacter? start, string? menu, bool cotabPrompt = false)
     {
+        // Curse's tpov_00ed:2e23 prints its prompt + CS:2E1A (" ") before the menu, the prompt's own spaces kept: "Heal
+        // whom? " puts Select at column 12 (DOSBox-X s116).
         var party = t.Party;
         var (items, keys) = CampScreens.ParseMenu(menu ?? "Select Exit");
         var pick = start;
@@ -30,7 +32,8 @@ public static class MemberPick
             t.RosterDrawnLit(pick);
             int a = t.Dialog.Ask(new ChoiceRequest(null, items, false, Escaped)
             {
-                MenuPrompt = prompt.TrimEnd(),
+                MenuPrompt = cotabPrompt ? prompt + " " : prompt.TrimEnd(),
+                PromptAsIs = cotabPrompt,
                 PartySelect = true,
                 Hotkeys = keys,
                 // Return gives 13, which ends the loop with the pick whatever word is lit (DOSBox-X s42: Exit lit from

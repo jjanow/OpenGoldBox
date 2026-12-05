@@ -82,8 +82,7 @@ The routine returns 1 for a non-empty list. The page `tpov_00af:347c`(var, var, 
 (GAME.OVR 0x2A486 … 0x2A4C7; keys `Msg.InMemory`, `InSpellBook`, `OnScroll`, `OnScrolls`, `ToBeMemorised`,
 `ToBeScribed`; "to Choose" has none). Callers by kind: 0 the fight's Cast `tpov_008d:27ac` and the camp `tpov_009d:04d5`;
 5 and 1 Memorize (`tpov_009d:0955`, `:09db`); 6 and 3 Scribe (`:0bab`, `:0e24`); 4 training's new spell
-`tpov_00a7:4d07`; 2 none (`347c` is `0a74`'s only caller and no caller passes kind 2: how Curse's Use of a scroll
-lists its spells is not read `[?]`; the Client's scroll lists keep PoR's kind-2 flow with Curse's identification). Core: `CotabSpellLists.Build` (0, 1, 4, 5) and `CampSpells` with
+`tpov_00a7:4d07`; 2 the item use `tpov_00af:2478` (at `:24b9`, after DS:72B6 := the scroll, page argument 1), and 0 also View's S `tpov_00af:0b70` (at `:0df8`, argument 0). Those two are near calls inside unit `00af` (`push cs` / `call` E8): Ghidra resolves them to `tpov_009d:0c0c`, so its caller list of `347c` misses them (s116 byte scan; the s114 note that no caller passes kind 2 was wrong). The first push of every call is the kind / mode, the second the page argument: 1 or a negative position redraws the window first (`root:1330` in a fight, DS:4FD3 = 5; else argument 2 `root:15c2`, any other `root:17bd`). The Client's scroll list (`CampSpells.ScrollList` with Curse's identification, `CombatChooser.ChooseScrollSpell`) is `:0912`(0)'s rows; the oracle's 60 mode-2 cases cover them). Core: `CotabSpellLists.Build` (0, 1, 4, 5) and `CampSpells` with
 `CotabCastable` set (the scroll modes with `CotabSpellLists.Identifies`). Confirmed: 420 cases, 60 per mode
 (`cotab_spelllist_oracle.py`, `CotabSpellListProgramTests`: rows, headings, stars, counts, the hidden byte after).
 Client: the camp's Cast, Memorize, Scribe and View → Spells on Curse take these lists (tried on Xvfb: Cast, Memorize,
@@ -601,7 +600,7 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
   damage, no save; then the casts `tpov_00c2:12e1`(spell, ai 1, announce 1) by the current character, spell 0x54,
   then 0x37, then 0x15 (Core's `FightSpells.CastNow` with `PickAuto`). After each ray (not a cast) the search again
   (`:41c1`(0): the target kept while it is an enemy in play that may be chosen). The rounds end early when no other
-  creature is left. Its casts' cone (Fear 0x54) reads the cone's unset range word (§15 `[?]`): the oracle gives it
+  creature is left. Its casts' cone (Fear 0x54) reads the cone's range word (§15 step 3, the flight's dead frame): the oracle gives it
   0xFFFF as Core walks.
 
 **The specials outside a fight** (s112). A handler call outside a fight reaches them through Curse's item handler
@@ -963,9 +962,17 @@ not. DS:744F is the first target, read by several routines without the count DS:
      reads **0**, written inside the same cast by the AI pick's own line code (the sight walk's write-back
      `tpov_011c:049c` and the line stepper `:023a` / `:02be` at the same depth), so the line stops after one step;
      the breaths 0x5A / 0x80 read a word the handler's chain never writes (left from before the monster's turn; 0x1E75
-     in the oracle, no limit in practice); the player's cast (the aim's cursor walk before it) was not emulated `[?]`.
-     Left as the program leaves it, 2 of the oracle's 43 0x57 cases list other targets. An original bug, fixed
-     (`original-bugs.md`): Core walks with no range limit on every path.
+     in the oracle, no limit in practice). **s116 (the whole cast, oracle kind `playercone`, 120 casts of Fear, Cone of
+     Cold and item power 98 through `:12e1` with the fight's pick `tpov_008d:2231`, the Aim on scripted keys or the
+     computer's, and the cast's flight run):** the word is the flight animation's dead frame (struct at BP − 0xAC, its
+     step-direction list at BP − 0x94 filled with 8). Fear reads the line's StepY: aimed south 1 (the cone stops 2
+     squares out), on the caster's row 0 (1 square), north −1 (no limit). Cone of Cold reads the directions of steps
+     14 and 15, item power 98 those of steps 10 and 11: limited only on long paths that turn north. The s112 "AI casts
+     read 0" came from the oracle trapping the flight and is withdrawn. Core models the word
+     (`FightSpells.CotabConeResidue`, used under `CotabAsProgram` while `CastNow`'s routine runs after a fight
+     flight); every compared case's word and targets match (`CotabPlayerConeTests`). Cases aimed at the caster's own
+     square and those with the side direction unset (step 5, `[?]`; 10 of 40 differ) are not compared. An original
+     bug, fixed (`original-bugs.md`): Core walks with no range limit on every path.
   4. The middle line to that end: each cell's slot (the grid DS:6871, `tpov_0121:0505`) is listed once, and the
      direction of the last step that found a slot kept. The program's "already listed" flag is set by a slot met
      again and never cleared, so after a big creature (two cells on the line) nobody later on the line is listed: an
@@ -1038,15 +1045,91 @@ magic-user +0x137; the spell table's +0 is the class, +1 the level).
   first zero byte from +0x1E (no bound) gets id + 0x80 and `:086f` sorts.
 - `:05d4` the slot box: classes 0..2, levels 1..5; a class with any non-zero slot byte gets its row (CS:059B
   "Cleric Spells:", CS:05AE "Druid Spells:", CS:05C1 "Magic-User Spells:", 18 wide) from row 20, the numbers at
-  columns 20 + 3·(level − 1) as Str of `:028e`'s word cut to two characters, CS:058B (a space) where the slot byte is 0.
-  It returns whether any class showed.
+  columns 20 + 3·(level − 1) through `root:5029`(column, row, colour 10, 0, text), CS:058B (a space) where the slot
+  byte is 0. **The number** is `tpov_00ed:10cc`(byte, var string) on `:028e`'s word: the routine takes a byte, so the
+  low byte is formatted unsigned and the string[2] copy keeps its first two characters (s116, under unicorn: a count
+  of −1 shows "25", of −8 "24"; s115's port printed "-1"). Before the rows, when any class shows,
+  `tpov_00ed:1788`(current, CS:058D "can memorize:", 10, pause 0): outside a fight rows 17–22 cleared, the name on
+  row 18, the words from row 19, no frame redraw (PoR's START 0x16EC draws one) `[?]` (how it looks over the book
+  page: DOSBox-X). It returns whether any class showed.
+- `:0955` Memorize (the loop's top is `:09d7`; s115's ":09db" is inside it): the check `:03a0`(2); DS:72AE := 1; the
+  pending list (`347c` kind 5, mode 0): listed → the yes/no CS:090A "Memorize These Spells? " (14, 10, 15), N →
+  `:018b`, else done. Then until done: `:05d4`; no class → `1788`(current, CS:0922 "cannot memorize any spells", 10,
+  pause 1) and done; else the book (kind 1, mode 2): 0 → done; else `:028e`(level, class of the pick) tested on AL
+  only, and the first zero byte from +0x1E (a byte index: past +0x11D it would wrap to +0x1E) gets id + 0x80, then
+  `:086f`. At the end, when the position word is not −1 (a list was shown), the pending list again and CS:093D
+  "Memorize these spells? " (N → `:018b`); `tpov_00ed:2a29` when a list was drawn.
+- `:0bab` Scribe (s116, disassembled): PoR's 0x1838C step for step on Curse's record: the check `:03a0`(3); the
+  pending list (kind 6, mode 0) with CS:0B09 "Scribe These Spells? " (N → `:01ce`, the scroll bits cleared on the
+  readable items, `tpov_00c2:63b2`); then the scroll list (kind 3, mode 3) until 0 (nothing listed:
+  `1788`(current, CS:0B1F "has no copyable scrolls", 10, pause 1)): the book byte +0x78 + id set → row 24
+  (`tpov_00ed:172c`) CS:0B37 "You already know that spell"; a readable item with that spell pending (bit 7) → CS:0B53
+  "You are already scibing that spell" (sic) once per matching byte of the first such item; the slot byte
+  +0x12C + 5·class + level (table bytes 0 / 1 signed) = 0 → CS:0B76 "You can not scribe that spell."; else the first
+  byte equal to the id on any item (readable or not) gets bit 7. Every message goes back to the list. The end
+  (`:0e24`): when the position word is not −1, the pending list and CS:0B95 "Scribe these spells? " (N → `:01ce`);
+  `2a29` when a list was drawn. Core's `CampSpells.MarkScribe` already takes the Curse slot byte (`SlotsFor` with
+  `CotabSlots`) and book (+0x78): nothing to port.
 - `tpov_00b6:0960` the rest's finishing: PoR 0x246F1 over 84 slots.
 - `tpov_009d:1f22` (FIX's cure pool) walks 84 slots too.
+- `tpov_00b6:0960`(var done, creature) the rest's memorise finish and `:0a22` the scribing finish: PoR's 0x246F1 /
+  0x247B3; a finished spell calls the rest display `:0615`(0) and `tpov_00c2:648d`(creature, CS:0952 "has memorized"
+  / "has scribed", spell). With done set the scan stops on the next pending slot only when its level byte is not 0
+  (`while i < 0x54 and level = 0`: a level-0 pending id, e.g. 0x80, is passed over; both finishes, and PoR's; Core
+  returned at once before s116, now ported). The scribing finish: when the finished spell uses up its scroll,
+  `tpov_00c2:63ff` → `tpov_00ed:159c` removes the item and **clears its link** (+0x2A := nil), so the scan ends with
+  that item's bytes: an original bug, fixed (`original-bugs.md` "Scribing finish after a used-up scroll";
+  `CampSpells.FinishScribe(asProgram: true)` keeps the program's stop for the oracle).
 Port: `CampSpells.SlotCount` / `CotabSlots` / `SlotsLeftWord`, `SpellLists.SlotBox` (`Msg.DruidSpells`, GAME.OVR
-0x1951C). Oracle: `tools/scripts/cotab_memorize_oracle.py` (0032, 018b, 028e, 086f; 240 cases,
-`tests/fixtures-private/cotab/memorize-oracle.json`, `CotabMemorizeProgramTests`). Not run under the oracle `[?]`:
-`:05d4` (read from the disassembly), `:0955` / `:09db` (UI), `tpov_00b6:0960` (message traps needed). Scribe
-(`:0bab`, `SlotsFor` per class) was not re-read for Curse `[?]`.
+0x1951C). Oracle: `tools/scripts/cotab_memorize_oracle.py` (0032, 018b, 028e, 086f: 240 cases; s116: slotbox,
+memorize, scribe, finish, finishScribe, 60 each, 540 in all; `tests/fixtures-private/cotab/memorize-oracle.json`,
+`CotabMemorizeProgramTests` (Memorize and Scribe replayed through Core's marks and resets, as the PoR camp test
+does), `CotabSlotBoxProgramTests` (the slot box's cells against `SpellLists.SlotBox`)). All matching after the
+number fix above.
+
+## 17. The camp Cast `tpov_009d:04d5` (s116)
+
+The camp Magic menu's C and the command line's C both run `tpov_009d:04d5` (PoR's 0x17CD2, changed):
+1. DS:756F := 0, DS:7571 := 0, **DS:72AE := 1** (the shared menu cell to the first entry; PoR leaves it).
+2. The check `tpov_009d:03a0`(1) (PoR's 0x17B9D, read from the disassembly, Ghidra has no function there): activity 1
+   (Cast) and `[DS:4FB2]`+0x1CA > 0 → the message CS:0336 (no magic here); status 0x195 = 1 or in-play 0x196 = 0 → CS:0356
+   and the activity's word (CS:036D / 037D / 038D). Same shape as PoR's.
+3. Until no spell is picked: `tpov_00af:347c`(&notEmpty, &pos, 1, 0) = the memorised list (`tpov_00c2:0a74` mode 0;
+   with param 3 = 1 it draws the window again on every pass, so after a cast DOSBox-X shows one blank frame of the
+   window before the list comes back; the Client draws the list straight away). A spell: `root:17fd`(0x16, 0x26, 0x11, 1)
+   **clears (1, 17)–(38, 22) with no frame** (PoR draws the box's frame 03F1:0000), then `tpov_00c2:12e1`(spell, 1, 0).
+   No spell with a non-empty list (Exit): the flag set, the loop ends. An empty list: the no-spells line (CS:04BD =
+   GAME.OVR 0x1942B) through `tpov_00ed:1788`(1, 10, text, DS:6520) and the loop ends.
+4. When a list was drawn or a spell cast: `tpov_00ed:2a29` (the interface redraw).
+
+`tpov_00ed:1788`(mode, colour, text, creature): outside a fight (DS:4FD3 ≠ 5) clears rows 17 or 18 (DS:7598, set by
+`tpov_0060` and `tpov_00b6:0cef`) to 22 at columns 1–38, the name on the next row, the text below; mode ≠ 0:
+`root:57f9` = Delay(DS:4FC2 × 100) ms, **no key**, then `:186f` clears rows 18–22. Row 24 is not touched. In a fight
+(DS:4FD3 = 5) it writes in the right panel instead (not reached by the camp Cast).
+
+**Why "C shows nothing" (PLAN s115).** Save A has no memorised spell on any member, and its game speed is 4: the line
+"has no spells memorized" stands 0.4 s and goes, no key asked, the screen not redrawn. It looks like nothing happened.
+The original does the same. DOSBox-X s116 (save A loaded from the start menu, Begin, Return × 6, C with Mathew
+current; then in the camp, Magic, C with Ledera current): the line for 0.40 s (frames 0.08 s apart), row 24 kept as it
+was (the command line with CAST lit, or the Magic menu), no redraw, then the command line with AREA lit (DS:72AE = 1),
+also when SEARCH was lit before (after View's Exit).
+
+Client fixes (s116, `CampContext.CotabCast`): the no-spells line, the casts line and the cast's effect lines hold
+speed × 100 ms (`CampContext.CotabHold`; they held PoR's 225 ms × speed, 0.9 s at speed 4); the no-spells line keeps
+row 24 (`DelayRequest.KeepCommandLine`; the Client blanked it); an empty Cast with no list drawn puts the shared cell
+on the first word (`ClientPlayer.MenuCellFirst`; the Client left CAST lit); the cast over the list clears the box with
+no frame (`TradeContext.ShowPageCleared`). Compared in DOSBox-X after the fix, 320×200 pixel compare:
+- command line, Mathew, nothing memorised: rows 14–24 equal during the line and after (rows 3–13 differ only by the
+  opening's arm picture, which the Client still shows after the opening where DOSBox-X shows the corridor `[?]`, not
+  this lane's);
+- camp, Ledera, nothing memorised: equal but the camp fire's animation rows;
+- Philippe with Detect Magic and Read Magic memorised (camp Magic → Memorize, Home ×3 / End to the spells in DOSBox-X,
+  the arrows do not move the list there; Rest): the list, "PHILIPPE CASTS / DETECT MAGIC", "PHILIPPE / IS AFFECTED"
+  and the list after the cast 0 px; holds DOSBox-X 0.44 s / 0.39 s / 0.40 s (casts, is affected, no spells after Read
+  Magic), Client 0.48 / 0.36 / 0.32–0.40 s; after Exit (Escape) from the list on the command line both show AREA lit.
+The same with no `--cotab` on the module: identical frames. Tests: `CampScreenTests.An_empty_cast_flashes_the_no_spells_line_for_the_game_speed`,
+`A_cast_over_the_list_clears_the_box_with_no_frame_on_curse`. Not compared: the refusals of step 2 on Curse `[?]`; the rest's
+lines' hold on Curse (the Client keeps PoR's pause there) `[?]`.
 
 ## Open
 
@@ -1060,6 +1143,6 @@ Port: `CampSpells.SlotCount` / `CotabSlots` / `SlotsLeftWord`, `SpellLists.SlotB
 - Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
   past level 12 are settled, §14).
 - Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
-  cone's range word on the player's path (§15; AI casts read 0, the breaths no limit, Core's no limit is the fix).
+  cone's range word with the side direction unset (§15 step 5; Core's no limit is the fix).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

@@ -3,7 +3,7 @@
 GoldBox.Core's CotabSpellProgramTests (docs/re/cotab-spells.md).
 
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
-    cotab_spell_oracle.py GAMEDIR OUT.json [N]
+    cotab_spell_oracle.py GAMEDIR OUT.json [N] [--only KIND]
 
 N scales the number of cases per kind (default 1). Every case has made-up 0x1A6-byte records in the creature list
 (DS:6524, links +0x189, combat records +0x18D), their effects (+0xF2, 9-byte nodes) and items (+0x14D, 0x3F bytes);
@@ -27,6 +27,12 @@ DS:6520 is the current character, RandSeed (DS:47F0) random. Kinds:
   target (combat +0x0A), DS:6FAD, the letter menu tpov_0104:03d8 (answered, logged) and, for the cone (84, 92, 98), a
   combat map (arena DS:6EAC, slots DS:66BD, pointers DS:6D4F, grid rebuilt) and the target list after.
 - highhandler: Curse's effect handlers through tpov_00e3:00c7(id, creature, record, removed), cells and combat after.
+- playercone: the cone spells (84, 92, 98) cast whole through tpov_00c2:12e1(spell, ai, 1, var done) in a fight on a
+  made-up combat map, with the fight's pick tpov_008d:2231 (DS:72BA entry 0 in a fight) and its aim tpov_008d:201c run
+  for real: the player's Aim :3b25 (ai 0; its letter menu tpov_0104:03d8 answered from the case's keys, the key
+  flush root:6952 and the delay root:868c returning at once) or the computer's (ai 1). Logged: the cone's range word
+  (the word tpov_011c:03f1 reads through its range pointer when the cone tpov_00c2:17cf calls it: the stack residue
+  of cotab-spells.md section 15 step 3) and the aim at the cone's entry; the target list and the aim after.
 The stat recalculation tpov_00ed:0c20 is trapped and logged (Core's Fight.Recalculate). Text, sound and drawing routines are trapped (they return at once). Out: the records' changed bytes, effect lists and
 items after,
 the cells named per kind, the log and RandSeed after. The output goes in tests/fixtures-private/cotab.
@@ -54,6 +60,8 @@ ARENA_PTR, SLOTS, PTRS, REBUILD = 0x6EAC, 0x66BD, 0x6D4F, 0x40423  # highcone's 
 U_008D = 0x13368
 FIGHTCAST, LISTPICK, ACTIONSEND = U_008D + 0x276D, U_00AF + 0x347C, U_ED + 0x27E4
 PICK, AIM = U_008D + 0x2231, U_008D + 0x201C  # the fight's target pick and its aim
+SIGHT_WALK, CONE = 0x3F485 + 0x03F1, U_C2 + 0x17CF  # tpov_011c:03f1, the cone tpov_00c2:17cf
+DELAY, KEY_FLUSH = 0x868C, 0x6952  # root: Delay(ms), the key flush (KeyPressed / ReadKey loop)
 BUILD_HANDLERS = 0x129BF  # tpov_0064:2ad8, the effect handler table DS:6FC4
 GETMEM, FREEMEM = 0x91AF, 0x91C4
 SEED = 0x47F0
@@ -62,7 +70,8 @@ AIMX, AIMY, ITEMUSE, MODE, ROUTINES = 0x7573, 0x7574, 0x757D, 0x4FD3, 0x72BA
 G1, G2 = 0x4CCD, 0x4CCE
 # display / sound routines that return at once (GAME.OVR offset or (seg, off) in START; argument bytes)
 OVR_TRAPS = {U_ED + 0x1788: 12, U_ED + 0x172C: 4, U_ED + 0x186F: 0, U_ED + 0x1A59: 2, U_ED + 0x1AA4: 12,
-             U_ED + 0x0A2D: 4, U_ED + 0x2DC0: 0, U_C2 + 0x648D: 10, U_0121 + 0x1356: 8}
+             U_ED + 0x0A2D: 4, U_ED + 0x2DC0: 0, U_C2 + 0x648D: 10, U_0121 + 0x1356: 8,
+             U_ED + 0x218A: 10}  # tpov_00ed:218a, a creature's icon animation (reached by the playercone kind only)
 START_TRAPS = {0x5029: 12, 0x17FD: 8, 0x69B0: 2}
 # the cast's fight branch (DS:4FD3 = 5): the caster's square x / y, the direction search, the view test (answered)
 # and the facing tpov_0121:0b3f (logged: its args)
@@ -124,7 +133,14 @@ class Oracle:
         # the pick kind: tpov_008d:201c(spell, ai, mode, var target) answered from the case's aims, the cursor
         # tpov_0121:031c(x, y) a drawing
         self.aims = []
+        self.aim_real = False  # playercone: the pick's aim runs (Aim's letter menu answered from self.keys)
+        self.keys = []
+        self.in_cone = False
         e.trap_ovr(AIM, self._aim)
+        e.trap_start(0, KEY_FLUSH, Emu.ret(0))
+        e.trap_start(0, DELAY, Emu.ret(2))
+        e.trap_ovr(SIGHT_WALK, self._sight_walk)
+        e.trap_ovr(CONE, self._cone)
         e.trap_ovr(U_0121 + 0x031C, Emu.ret(4))
         self.ptrs = []
         self.trap_cast = False
@@ -140,6 +156,16 @@ class Oracle:
         e.wb(lin(self.routine_stub), b'\xcb' * 16)
         e._trap(lin(self.pick_stub), self._pick)
         e._trap(lin(self.routine_stub), self._routine)
+        # playercone: the cast's fight branch between the pick and the routine runs for real (tpov_00ed:1a59, the
+        # facing tpov_0121:0b3f, the view test :0761, the draw :09dd and the flight tpov_00ed:1aa4, whose dead frame
+        # holds the cone's range word); only the drawing leaves under them return at once
+        for off in (U_ED + 0x1A59, U_ED + 0x1AA4, U_0121 + 0x0B3F, U_0121 + 0x0761, U_0121 + 0x09DD):
+            self._real_when_aiming(e.unit_linear(off)[0])
+        u12a = next(fo for fo, _size, p in e.units if p == 0x12A)
+        for where, n in ((U_ED + 0x1924, 8), (u12a + 0x0504, 10), (u12a + 0x00F7, 8)):
+            e.trap_ovr(where, self._leaf(n))
+        for off, n in ((0x2C23, 16), (0x3548, 0)):
+            e.trap_start(0, off, self._leaf(n))
         self.heap_mark = e.heap
 
     def _rec(self, off, n):
@@ -181,8 +207,44 @@ class Oracle:
             em.pop_ret(4, self.places[p][k] if p in self.places else dflt)
         return f
 
+    def _real_when_aiming(self, lin_):
+        # the trap already there stays for every other kind; playercone runs the routine itself
+        old = self.e.traps[lin_]
+
+        def f(em):
+            if not self.aim_real:
+                old(em)
+        self.e._trap(lin_, f)
+
+    def _leaf(self, n):
+        # a drawing routine under the playercone branch: returns at once there (never reached by the other kinds)
+        def f(em):
+            if self.aim_real:
+                em.pop_ret(n)
+        return f
+
+    def _sight_walk(self, em):
+        # playercone: the range word tpov_011c:03f1 reads when the cone calls it (its 2nd parameter, a far pointer)
+        if self.in_cone:
+            seg, off = em.arg(6), em.arg(4)
+            self.log.append(['coneRange', struct.unpack('<H', em.rb(seg * 16 + off, 2))[0]])
+            self.in_cone = False
+
+    def _cone(self, em):
+        if self.aim_real:
+            self.in_cone = True
+            self.log.append(['coneAim', em.dsb(AIMX), em.dsb(AIMY)])
+
     def _menu(self, em):
         # tpov_0104:03d8(text, text, five bytes, var key): 22 bytes of arguments; the letter is returned in AL
+        if self.aim_real:
+            # Aim's menus and the manual walk's: (key, extended); the extended flag goes to its var and DS:72AF
+            k, x = self.keys.pop(0) if self.keys else (ord('E'), 0)  # E: Exit (Aim's and the walk's)
+            self.log.append(['key', k, x])
+            em.wb(em.arg(2) * 16 + em.arg(0), [x])
+            em.set_dsb(0x72AF, x)
+            em.pop_ret(22, k)
+            return
         a = self.answers.pop(0) if self.answers else ord('Y')
         self.log.append(['menu', a])
         em.pop_ret(22, a)
@@ -221,6 +283,8 @@ class Oracle:
             e.wb(sp - 0x800, b'\xff' * 0x800)
 
     def _aim(self, em):
+        if self.aim_real:
+            return
         a = self.aims.pop(0) if self.aims else -1
         self.log.append(['aim', em.arg(8) & 0xFF, em.arg(6) & 0xFF, em.arg(4) & 0xFF, a])
         if a >= 0:
@@ -439,6 +503,29 @@ class Oracle:
                 self.trap_cast = False
             res['done'] = e.rb(lin(done), 1)[0]
             res['combat'] = e.rb(cb, COMBAT).hex()
+        elif k == 'playercone':
+            # the whole cast in a fight: 12e1 with the fight's pick (DS:72BA entry 0 = tpov_008d:2231) and its aim
+            self.high_setup(case, ptrs, cur)
+            self.state = {'map': True}
+            e.set_dsb(MODE, 5)
+            saved = e.dsptr(ROUTINES)
+            e.set_dsptr(ROUTINES, e.unit_linear(PICK)[1:])
+            self.aim_real = True
+            self.keys = [tuple(x) for x in case['keys']]
+            done = e.alloc(2)
+            e.wb(lin(done), [0])
+            try:
+                e.call(CAST, [sp, case['ai'], 1, done[0], done[1]])
+            finally:
+                e.set_dsptr(ROUTINES, saved)
+                self.aim_real = False
+                self.in_cone = False
+                self.state = {}
+            res['done'] = e.rb(lin(done), 1)[0]
+            res['keysLeft'] = len(self.keys)
+            res['aim'] = [e.dsb(AIMX), e.dsb(AIMY)]
+            res['tlist'] = [ptrs.index(q) if q in ptrs else -1
+                            for q in (e.dsptr(TLIST + 4 * i) for i in range(e.dsb(TCOUNT)))]
         elif k == 'cast':
             saved = [e.dsptr(ROUTINES), e.dsptr(ROUTINES + 4 * sp)]
             e.set_dsptr(ROUTINES, self.pick_stub)
@@ -576,7 +663,45 @@ def make_cases(rng, scale):
     map_spell_cases(random.Random(20261207), scale, add)
     pick_cases(random.Random(20261208), scale, add)
     race_cases(random.Random(20261209), scale, add)
+    player_cone_cases(random.Random(20261210), scale, add)
     return cases
+
+
+def player_cone_cases(rng, scale, add):
+    """playercone (s116): the cones cast whole through 12e1 by the player (Aim's keys) or the computer, so the cone's
+    range word is what the program's own pick leaves (cotab-spells.md section 15 step 3). Some aims on row 0 (the
+    word gives a limit there for Cone of Cold) and some aimed cells of a terrain other than the floor (Fear's word)."""
+    terrains = [23] * 14 + [0, 1, 5, 10, 26, 27, 30, 31, 36, 40, 50, 56, 60, 62, 64, 65, 0x3B, 0x3C, 0x40]
+    seqs = [[('N', 0), ('T', 0)], [('N', 0), ('N', 0), ('T', 0)], [('P', 0), ('T', 0)],
+            [('M', 0), (0x4D, 1), ('T', 0)], [('M', 0), (0x50, 1), (0x50, 1), (0x0D, 0)],
+            [('M', 0), (0x48, 1), (0x48, 1), (0x4B, 1), ('T', 0)], [(0x4B, 1), (0x48, 1), ('T', 0)], None]
+    for sp in (84, 92, 98):
+        for _ in range(40 * scale):
+            obst = rng.choice([0.0, 0.05, 0.2])
+            cells = bytearray(rng.choice(terrains) if rng.random() < obst else 23 for _i in range(1250))
+            row0 = rng.random() < 0.3
+            cx, cy = rng.randrange(1, 49), (rng.randrange(1, 4) if row0 else rng.randrange(1, 24))
+            places, taken = [(cx, cy, 1)], {(cx, cy)}
+            for i in range(rng.choice([2, 3, 5, 8])):
+                for _t in range(100):
+                    x, y = cx + rng.randint(-6, 6), cy + rng.randint(-6, 6)
+                    if row0 and i == 0:
+                        y = 0
+                    if 0 <= x < 50 and 0 <= y < 25 and (x, y) not in taken:
+                        break
+                taken.add((x, y))
+                places.append((x, y, 1))
+            if rng.random() < 0.3:  # the aimed creatures' cells on another terrain (the sight height there)
+                for x, y, _s in places[1:]:
+                    cells[y * 50 + x] = rng.choice(terrains)
+            caster = creature(rng, levels=[0, 0, 0, 0, 0, rng.randrange(5, 15), 0, 0], status=0, inplay=1, hostile=0)
+            caster[0x1E] = sp
+            ts = [pack(creature(rng, hostile=1, inplay=1, status=0)) for _i in places[1:]]
+            seq = rng.choice(seqs)
+            keys = [] if seq is None else [[ord(k) if isinstance(k, str) else k, x] for k, x in seq]
+            add('playercone', sp, [pack(caster)] + ts, targets=[], places=places, cells=cells.hex(), fight=1,
+                ai=1 if seq is None else 0, keys=keys, linemode=rng.choice([0, 0, 0, 1]),
+                g=[rng.randrange(256), rng.randrange(256)], mods=[0, 0])
 
 
 def abil_cases(rng, scale, add):
@@ -1350,6 +1475,11 @@ def low_routine_cases(rng, scale, add):
 
 
 def main(argv):
+    only = None
+    if '--only' in argv:  # one kind into its own fixture (the other kinds' cases are made and dropped)
+        i = argv.index('--only')
+        only = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) not in (3, 4):
         print(__doc__)
         return 2
@@ -1357,6 +1487,8 @@ def main(argv):
     scale = int(argv[3]) if len(argv) == 4 else 1
     rng = random.Random(20261203)
     cases = make_cases(rng, scale)
+    if only:
+        cases = [c for c in cases if c['kind'] == only]
     out = []
     for i, c in enumerate(cases):
         c['seed'] = o.fresh(rng)

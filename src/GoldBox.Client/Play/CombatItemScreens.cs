@@ -722,8 +722,8 @@ public sealed partial class CombatChooser
     {
         if (((View.Fight?.Spells as FightSpells)?.Table ?? Resources().Spells) is not { } table)
             return 0;
-        // Curse: :0912's identification (the dual-class cleric). Curse's v1.3 never calls :0a74 mode 2 (its only caller
-        // tpov_00af:347c gets kinds 0, 1, 3, 4, 5, 6): how its Use of a scroll lists the spells is not read [?].
+        // Curse: :0912's identification (the dual-class cleric). Curse's item use tpov_00af:2478 lists the scroll through
+        // tpov_00af:347c(kind 2, page 1) at :24b9 (DS:72B6 := the scroll) → :0a74 mode 2 → :0912(0).
         var list = CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll),
             View.Fight?.Spells is FightSpells { Cotab: true });
         if (list.Count == 0)

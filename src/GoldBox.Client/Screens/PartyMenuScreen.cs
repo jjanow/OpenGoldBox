@@ -123,7 +123,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             // Over View's pages only our notices (a key with a bottom-line text) and the drop amount stay, and while Sell
             // or Id talks over the Items page (flow.TextOverPage) their yes/no, pauses and row-24 messages.
             bool viewPages = _background is SheetRequest { IsView: true } or CharacterPageRequest;
-            if (IsPage(r)
+            if (IsPage(r) || r is PartyMenuRequest // Curse's hall in a running game (its menu, then its pages)
                 || (viewPages && r is KeyRequest { Prompt.Length: > 0 } or TextRequest)
                 // the money Trade's refusal (0x250D5: START 0x1693 on row 24) over its coin list
                 || (_background is CharacterPageRequest { PickRows: true } && r is DelayRequest { BottomLine: not null })
@@ -761,6 +761,15 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             Chrome.Box(f, 0, 0, 39, 23);
             var party = flow.Party;
             Chrome.PartyList(f, font, party, 1, flow.PickLit is { } lit ? party.Members.IndexOf(lit) : -1);
+            // Curse's Heal / Cure (DOSBox-X s116, the hall): Cure's panel line (tpov_00ed:1788, rows 17–22, no frame)
+            // and the result lines on row 24 during their pause (tpov_00ed:172c).
+            if (flow.PickText is { } pt)
+                Chrome.TextRuns(f, font, pt.Runs(TextWindow.Top, TextWindow.Bottom));
+            if (pending is DelayRequest { BottomLine: { } pbl })
+            {
+                Chrome.Clear(f, 0, MenuRow, 40);
+                Chrome.Text(f, font, 0, MenuRow, Fit(pbl.Text, 40), pbl.Colour);
+            }
             back = null;
         }
         switch (back)

@@ -188,8 +188,8 @@ public static class Chrome
             for (int x = 0; x < 8; x++)
             {
                 byte v = tile.Length == SymbolSet.TilePixels ? tile[y * 8 + x] : StandIn(x, y, piece);
-                // Curse's frame tiles hold the see-through colour 13 in places; DOSBox-X shows black there (the window was
-                // cleared by root:17fd first, s114 cell compare) [?] whether tpov_019c:0171's draw masks or maps 13.
+                // Curse's frame tiles hold the see-through colour 13 in places; DOSBox-X shows black there (s114 cell
+                // compare), and tpov_019c:0171 draws frame cells opaque (root:3347, a plain copy; s116): black, unmasked.
                 f[x0 + x, y0 + y] = CurseFrame is not null && v == IndexedFrame.MaskColour ? (byte)0 : v;
             }
     }

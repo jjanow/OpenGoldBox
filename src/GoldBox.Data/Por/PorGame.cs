@@ -623,19 +623,21 @@ public sealed partial class PorGame
 
     /// <summary>
     /// Curse's EGA backdrop (<c>tpov_0116:0184</c>, DS:5000 ≠ 0; cotab-program-tables.md §4b): the sky over 44 rows,
-    /// horizon 2 over rows 44–45 (its colour then `[?]`: PoR's rule kept), the ground 8, then the SKY pictures at text
-    /// cells (the view box starts at (2, 2)), drawn unmasked `[?]`. The SKY block of each pointer is by size `[?]`.
+    /// horizon 2 over rows 44–45 (PoR's rule kept; SKY 252 covers it), the ground 8, then the SKY pictures at text
+    /// cells (the view box starts at (2, 2)), drawn masked: <c>root:2c23(…, 1, 0, row, col)</c> takes the masked copy
+    /// <c>root:4c43</c> on flag bit 0 in every video branch, the mask built from colour 13 by the loader
+    /// <c>root:2371(ptr, 0xd, 1, block)</c>. The blocks are the loader's literals (<c>tpov_0060:0054</c>): DS:723A = SKY
+    /// 250, DS:723E = 251, DS:7242 = 252.
     /// </summary>
     private void DrawCotabBackdrop(IndexedFrame f, int x, int y, int facing)
     {
         var d = Backdrop();
         int ev = Loop.EventHere();
         int hour = GameClock.First(Memory) is { } c ? Memory.Read((ushort)(c + GameClock.Hours)) : 0;
-        var b = CotabBackdrop.Bands(d.Sky, d.Horizon2);
-        f.FillRect(x, y, ViewRaster.ViewPixels, 44, b.Sky);
-        f.FillRect(x, y + 44, ViewRaster.ViewPixels, 2, b.Horizon2);
-        f.FillRect(x, y + 46, ViewRaster.ViewPixels, 42, b.Ground);
-        foreach (var pl in CotabBackdrop.Pictures(d.Sky, ev, facing, hour))
+        // The Client draws the EGA branch (DS:5000 = 1).
+        foreach (var fill in CotabBackdrop.Fills(1, CotabBackdrop.Bands(d.Sky, d.Horizon2)))
+            f.FillRect(x, y + fill.Y - CotabBackdrop.ViewTop, ViewRaster.ViewPixels, fill.Rows, fill.Colour);
+        foreach (var pl in CotabBackdrop.Pictures(1, d.Sky, ev, facing, hour))
         {
             int id = pl.Picture switch
             {
@@ -650,7 +652,7 @@ public sealed partial class PorGame
             for (int r = 0; r < pic.Height; r++)
                 for (int col = 0; col < pic.Width; col++)
                     if (ox + col >= x && ox + col < x + ViewRaster.ViewPixels && oy + r >= y && oy + r < y + ViewRaster.ViewPixels
-                        && ox + col < f.Width && oy + r < f.Height)
+                        && ox + col < f.Width && oy + r < f.Height && px[r * pic.Width + col] != IndexedFrame.MaskColour)
                         f[ox + col, oy + r] = px[r * pic.Width + col];
         }
     }

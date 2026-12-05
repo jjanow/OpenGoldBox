@@ -104,30 +104,46 @@ public static class CharacterView
 
     private static string Word(ViewEntry e) => e.ToString().ToUpperInvariant();
 
-    // Curse's paladin entries (tpov_00af:36d7 / :37ec; the rules in CotabPaladin). Their pool's words, quoted from the
-    // unit's constants (tpov_00af:36ae / :37c8): "Heal whom? ", " feels better", " is unaffected"; "Cure whom? ",
-    // "is not diseased", "cure anyway: ", " is cured". Where and in which colour the lines go, and whether the name
-    // goes before "is not diseased", is not traced `[?]` (the routines' code is undefined in the Ghidra project):
-    // the Client shows them in the text window.
+    // Curse's paladin entries (tpov_00af:36d7 / :37ec; the rules in CotabPaladin), read s116 from the disassembly (the
+    // two are undefined code in the Ghidra project; docs/re/cotab-items.md "Heal and Cure"). Both: the screen of the
+    // game mode first (tpov_00ed:2a29), the member pick tpov_00ed:2e23 from the party list's head DS:6524 with the
+    // pool's prompt and an Exit; none picked → the page (:0081) and nothing more. Heal's and Cure's result lines are
+    // tpov_00ed:172c (row 24 in green, the game-speed pause, row 24 cleared: RowMessage); Cure's "is not diseased" is
+    // tpov_00ed:1788(target, text, 0, 0), its panel line, then the yes/no tpov_0104:11e4 and tpov_00ed:186f's clear.
 
-    /// <summary>View's Heal (<c>tpov_00af:36d7</c>): the member pick, the heal <c>tpov_00e3:23d5</c>, effect 0x8C.</summary>
-    internal static CotabAbilityResult PaladinHeal(TradeContext t, EclCharacter paladin)
+    /// <summary>View's Heal (<c>tpov_00af:36d7</c>): the member pick, the heal <c>tpov_00e3:23d5</c>, the line on row 24,
+    /// effect 0x8C.</summary>
+    internal static CotabAbilityResult PaladinHeal(TradeContext t, EclCharacter paladin,
+        Func<EclCharacter, byte, bool>? heal = null)
     {
-        var target = MemberPick.Run(t, "HEAL WHOM? ", paladin, t.PickMenu);
+        InterfaceRedraw(t); // tpov_00ed:2a29
+        var x = t.CombatTexts;
+        var target = MemberPick.Run(t, x[CombatMsg.ViewHealWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
         var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true }; // the heal draws no random number
-        var r = CotabPaladin.Heal(paladin, target, (who, amount) => fx.CotabRestoreHitPoints(who, amount, false));
+        var r = CotabPaladin.Heal(paladin, target, heal ?? ((who, amount) => fx.CotabRestoreHitPoints(who, amount, false)));
         if (target is not null)
-            t.Dialog.Say(AmigaView.Case(target.Name) + (r == CotabAbilityResult.Healed ? " FEELS BETTER" : " IS UNAFFECTED"));
+            RowMessage(t, Cut40(AmigaView.Case(target.Name)
+                + x[r == CotabAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         t.RosterDrawn();
         return r;
     }
 
-    /// <summary>View's Cure (<c>tpov_00af:37ec</c>): the member pick, "cure anyway" when not diseased, the six removed.</summary>
+    /// <summary>View's Cure (<c>tpov_00af:37ec</c>): the member pick; not diseased: the name and "is not diseased" in the
+    /// text box (rows 17–22, no pause), the yes/no "cure anyway: " and rows 18–22 cleared; on Y (or diseased) the six
+    /// removed and the line on row 24.</summary>
     internal static CotabAbilityResult PaladinCure(TradeContext t, EclCharacter paladin)
     {
-        var target = MemberPick.Run(t, "CURE WHOM? ", paladin, t.PickMenu);
+        InterfaceRedraw(t); // tpov_00ed:2a29
+        var x = t.CombatTexts;
+        var target = MemberPick.Run(t, x[CombatMsg.ViewCureWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
         var r = CotabPaladin.Cure(paladin, target,
-            who => t.Dialog.YesNo(AmigaView.Case(who.Name) + " IS NOT DISEASED CURE ANYWAY: "),
+            who =>
+            {
+                PanelLine(t, who, x[CombatMsg.ViewNotDiseased]); // tpov_00ed:1788(who, text, 0, 0)
+                bool yes = t.Dialog.YesNo(x[CombatMsg.ViewCureAnyway]); // tpov_0104:11e4(text, 13, 10, 15), as Drop's
+                t.Dialog.Text.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom); // :186f
+                return yes;
+            },
             (who, id) =>
             {
                 if (t.Effects is { } fx)
@@ -136,9 +152,28 @@ public static class CharacterView
                     who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
             });
         if (r == CotabAbilityResult.Cured && target is not null)
-            t.Dialog.Say(AmigaView.Case(target.Name) + " IS CURED");
+            RowMessage(t, Cut40(AmigaView.Case(target.Name) + x[CombatMsg.ViewCured]));
         t.RosterDrawn();
         return r;
+    }
+
+    /// <summary>DS:6524, the party list's head: where Heal's and Cure's pick starts (not the paladin).</summary>
+    private static EclCharacter? PartyHead(TradeContext t) => t.Party.Members.Count > 0 ? t.Party.Members[0] : null;
+
+    /// <summary>tpov_00ed:172c copies its text into a string[40].</summary>
+    private static string Cut40(string s) => s.Length > 40 ? s[..40] : s;
+
+    /// <summary>
+    /// <c>tpov_00ed:1788</c>(creature, text, row, pause 0) outside a fight: DS:7598 (the rest running, PoR's DS:6DDA) is 0
+    /// here, so (1, 17)–(38, 22) cleared, the name at (1, 18) in its colour (<c>tpov_00ed:18a2</c>), the text word-wrapped
+    /// from (1, 19) in green; no frame redraw (PoR's START 0x16EC draws one), no pause, nothing cleared after.
+    /// </summary>
+    private static void PanelLine(TradeContext t, EclCharacter who, string text)
+    {
+        var w = t.Dialog.Text;
+        w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
+        w.Put(TextWindow.Top + 1, TextWindow.Left, AmigaView.Case(who.Name), CombatChooser.NameColour(who));
+        w.PrintIn(TextWindow.Left, TextWindow.Top + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
     }
 
     /// <summary>DS:49F3 for a venue: 0 party menu / hall, 1 shop and temple, 2 camp, 4 (or 3) exploring, 6 loot.</summary>

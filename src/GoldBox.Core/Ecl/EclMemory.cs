@@ -219,6 +219,13 @@ public sealed class EclMemory
     public bool TypesText { get; set; } = true;
 
     /// <summary>
+    /// The wait after each typed character while <see cref="TypesText"/> is set: PoR's START 0x777B Delay(DS:49E2 × 10)
+    /// ms; Curse's printer root:50ae Delay(DS:4FC2 × 3) ms (its flag is DS:4FE2, which its fight clears for the fight:
+    /// docs/re/cotab-fight.md "The fight, top level").
+    /// </summary>
+    public int TypeDelayMs => GameSpeed * (Profile.Name == Profiles.EclProfiles.Cotab13Name ? 3 : 10);
+
+    /// <summary>
     /// Last value written to each special write address (writer 0x814A): $03DE → DS:84CC (sound picked by CALL
     /// $BA03: 8 or 10), $00B8 / $00B9 → DS:84CE / DS:84D0 (never read by the program), $C059 / $C05F → low byte to
     /// DS:6F68 / DS:6F69 (3D-view background colour codes, applied at the next redraw; the script init sets them to

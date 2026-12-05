@@ -303,6 +303,14 @@ public static class CotabTextCatalog
         ["CombatMsg.ViewDrop"] = 0x27B96,
         ["CombatMsg.ViewHeal"] = 0x27B9C, // tpov_00af:0b3f, the paladin's Heal (tpov_00af:0b70)
         ["CombatMsg.ViewCure"] = 0x27BA2, // tpov_00af:0b45, the paladin's Cure
+        // Heal's and Cure's own pools (tpov_00af:36ae / :37b8; s116, read from the disassembly of :36d7 / :37ec)
+        ["CombatMsg.ViewHealWhom"] = 0x2A70B, // tpov_00af:36ae, the member pick's prompt
+        ["CombatMsg.ViewHealed"] = 0x2A717, // :36ba, name + it on row 24 (tpov_00ed:172c)
+        ["CombatMsg.ViewHealUnaffected"] = 0x2A725, // :36c8
+        ["CombatMsg.ViewCureWhom"] = 0x2A815, // :37b8
+        ["CombatMsg.ViewNotDiseased"] = 0x2A821, // :37c4, the panel line under the name (tpov_00ed:1788)
+        ["CombatMsg.ViewCureAnyway"] = 0x2A831, // :37d4, the yes/no's text (tpov_0104:11e4)
+        ["CombatMsg.ViewCured"] = 0x2A83F, // :37e2, name + it on row 24
         ["CombatMsg.ViewExit"] = 0x27BA8,
         ["CombatMsg.ItemsReady"] = 0x2856B,
         ["CombatMsg.ItemsUse"] = 0x28571,
@@ -505,7 +513,8 @@ public static class CotabTextCatalog
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
             or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
-            || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
+            || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
+            || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal))
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;

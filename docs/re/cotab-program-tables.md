@@ -115,7 +115,10 @@ place, checking the opcode (PoR's method):
 | Race / class list | DS:3FFA (`tpov_00fe` OVR 0x3B9D0) | race × 14 | — | a count and class-combination ids per race (Create's class choices, `CotabCharacterCreation.ClassChoices`); not a name table: the names are §4a |
 
 Written: `rules/levelStats.json` with THAC0, saves and the three thief tables and **no** `clericSlots` / `mageSlots`
-(optional fields; PoR's file always has them). The `cotab-1.3` rules profile carries the dimensions (experience
+(optional fields; PoR's file always has them); since s116 also `classLevels`, the class table **DS:3EBB** (8 bytes
+by class, the level from which a class gains no more Constitution hit points: 10 15 10 10 11 12 11 19; read by the
+ability recalculation `tpov_00e3:18d9`, training and the fixed Raise Dead), which `CotabFight.Kit` hands to
+`FightKit.CotabClassLevels` on a module (before, a module carried none and the Constitution branch did nothing). The `cotab-1.3` rules profile carries the dimensions (experience
 stride 0x63 and levels 2–12, THAC0 13 levels, saves stride 0x3C and levels 1–12, thief levels 1–12); `por-1.3`
 keeps PoR's.
 
@@ -151,39 +154,89 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   twice, 80 bytes before the piece table (DS:0ADA, file 45114); the importer took PoR's distance (102) and carried
   the wrong 16 bytes (3, 5, 2, 8, …): fixed (`CotabProgramImport.SkyColours`). **A Curse module needs a re-import**
   (`rules/view.json`).
-- **Video byte DS:5000 = 0** (CGA): with DS:8B81 set the redraw computes horizon 1, horizon 2 and ground from DS:7603 /
-  DS:7602 (`tpov_010d:0014` / `:0048` / `:007c`, not read `[?]`) and stores the four through `tpov_0116:0165`; the
-  draw `tpov_0116:0184` fills 43 / 1 / 2 / 42 rows (PoR's bands, at screen y 16, 59, 60, 62, x 11 bytes in).
-- **DS:5000 ≠ 0** (EGA, Tandy; the DOSBox-X rig is EGA): the redraw sets the ground DS:7227 = 8 and leaves DS:7225 /
-  DS:7226. The draw fills the sky 44 rows from y 16, DS:7226 2 rows from y 60 and the ground 42 rows from y 62 (no
-  horizon 1), then, on a square with event byte < 0x80 and sky colour 0x0B, the sun (DS:723E) by the hour $4BC9
-  (area word 0x192) and the facing DS:722B (`root:2c23(pic, 1, 0, a, b)`):
+- **Video byte DS:5000** (`root:1c7c`): 0 CGA, 1 EGA (the adapter letter 'E'), 2 Tandy ('T'); the DOSBox-X rig is EGA.
+- **CGA (DS:5000 = 0)**: with DS:8B81 set the redraw computes horizon 1 / horizon 2 from DS:7603 and the ground from
+  DS:7602 through `tpov_010d:0014` / `:0048` / `:007c` and stores the four through `tpov_0116:0165`. The three maps
+  are PoR's (`BackdropRule.Horizon1` / `Horizon2` / `Ground`: 8 → 0 / 8, 0x41 → 0 / 7, else 15 / 7; ground 0x0B → 8,
+  6 → 1, else 6; 768 unicorn cases). DS:7602 / 7603 are Curse's $C059 / $C05F (the special write `tpov_004c:0d52`
+  sets them and DS:8B81), 0xDB / 0xE8 at start-up (`tpov_0060:0054`) and 0x41 / 9 at the script init
+  (`tpov_004c:0207`), as PoR's. The draw `tpov_0116:0184` fills 43 / 1 / 2 / 42 rows at screen y 16, 59, 60, 62 (x 11
+  bytes in) and draws no picture. The Client has no CGA mode: `CotabBackdrop.Fills(0, …)` is the port, matched under
+  unicorn, not drawn anywhere.
+- **EGA / Tandy (DS:5000 ≠ 0)**: the redraw sets the ground DS:7227 = 8 and leaves DS:7225 / DS:7226. DS:7226 is
+  written only by `tpov_0116:0165`, which on this branch only the main program calls (`root:026c`, with the bytes it
+  just read: no change), so it keeps its start value (BSS, not read). It never shows: SKY 252 covers it (below). The draw
+  fills the sky 44 rows from y 16, DS:7226 2 rows from y 60 and the ground 42 rows from y 62 (no horizon 1), then,
+  on a square with event byte < 0x80 and sky colour 0x0B, the sun (DS:723E) by the hour $4BC9 (area word 0x192, read
+  unsigned) and the facing DS:722B (`root:2c23(screen, pic, 1, 0, row, column)`):
 
-  | Facing | Hours | (a, b) |
+  | Facing | Hours | (row, column) |
   |---|---|---|
   | 2 (east) | 1–5 | (7 − h, 9) |
   | 4 (south) | 3–5 | (7 − h, h − 1) |
   | 4 (south) | 13–15 | (h − 11, h − 6) |
   | 6 (west) | 13–18 | (h − 11, 2) |
 
-  and, facing north (0) under the same test, the picture DS:723A at (2, 2); last, always, DS:7242 at (7, 2).
-  (a, b) read as (text row, text column): the view box starts at (2, 2), and DS:7242 at row 7 covers the view's
-  lower 48 lines, the size of SKY block 252 (88×48) `[?]`. The three pointers are zeroed by `tpov_0060:0054` and
-  filled by the SKY load (survey-cotab.md: 250 88×16, 251 the 24×24 sun, 252 88×48); which block goes to DS:723A /
-  DS:7242 is by size only `[?]`, and whether the pictures are drawn opaque or masked `[?]`.
-- DOSBox-X (EGA, save `cotab_test_save.py … C --script 1 --pos 1,1,0`, hour 0): light-cyan sky, the 88×16 cloud and
-  mountain strip at the view's top (DS:723A facing north = SKY 250), the cobblestone ground over the lower 48 lines
-  (DS:7242 = SKY 252), the wall pieces over both: the reading above holds; the sun not seen (hour 0).
-- Code: `CotabBackdrop` (Core; `Pictures`, `Bands`; `CotabBackdropTests`) and `PorGame.DrawCotabBackdrop` (DOS art
-  only, when the content has SKY 252; the Amiga-art backdrop is unchanged). The SKY sizes are checked on real data
-  (`The_sky_pictures_have_the_sizes_the_backdrop_draw_places`). Not compared pixel by pixel with the Client `[?]`;
-  the sun's placement (row, column order) not seen in DOSBox-X `[?]`.
+  and, facing north (0) under the same test, DS:723A at (2, 2); last, always, DS:7242 at (7, 2). The draw
+  `root:47ba` (EGA; `:4529` CGA, `:4a6c` Tandy, the same shape) multiplies the first by 8 × the screen width: (row,
+  column) in text cells, the view box at (2, 2).
+- **The SKY blocks** (s116): the loader `tpov_0060:0054` (EGA / Tandy only) calls `root:2371(&ptr, 0xd, 1, block)`
+  with the blocks as literals: DS:723A = SKY 250 (88×16 clouds and mountains), DS:723E = SKY 251 (24×24 sun),
+  DS:7242 = SKY 252 (88×48 ground). All three are drawn **masked**: `2c23`'s first flag byte 1 takes the masked copy
+  `root:4c43` (`(screen & mask) | picture`; flag 0 would take the plain copy `:4be4`) in every video branch, and
+  `root:2505` builds the mask from colour 13 (the loader's 0xd). SKY 252's rows 0–2 are colour 13 (the sky shows
+  through at view rows 40–42), row 3 black, rows 4–5 colour 7 over the horizon-2 band, rows 6–47 the cobblestones
+  over the whole ground band: on EGA the ground fill and DS:7226 never show. The Client drew the pictures opaque
+  (colour 13 as magenta under the clouds, around the sun and over view rows 40–42): fixed s116.
+- **Under unicorn** (s116, `tools/scripts/cotab_backdrop_oracle.py`, fixture `cotab/backdrop-oracle.json`,
+  `CotabBackdropProgramTests`): the three CGA maps on every byte (768 cases), the draw `tpov_0116:0184` on 750 made-up
+  states (video byte 0 / 1 / 2, the band bytes, facing incl. odd values, hour 0–23 and any word, event byte; the fills
+  `root:3fc7` and pictures `root:2c23` trapped and logged) and the redraw `tpov_010d:00ba` on 750 (DS:72A4, DS:4FE0,
+  DS:759A, DS:8B81, DS:7602 / 7603, area words 0x1CC / 0x1F6 / 0x1FA / 0x1FC, event byte; `tpov_0116:0820` and
+  `tpov_0110:087a` trapped): `CotabBackdrop.Fills`, `Pictures(video, …)` and `Redraw` give the same calls and bytes.
+- **DOSBox-X against the Client, pixel by pixel** (s116; EGA, CYCLES 20000; the Client `--module` of a fresh import
+  `--art dos --sound off --seed 1`; both screens reduced to 320×200 EGA indices): test saves from
+  `cotab_test_save.py GAME GAME/SAVE <L> …` loaded on both sides (DOSBox-X: Return until the wheel, a, Return, L, the
+  letter, B; the Client `--save <path to SAVGAM<L>.DAT> --cotab <game>`). Every view matched: 0 differing pixels in
+  the 88×88 view (the only differences on screen are the Client's help lines, text rows 20–22):
+
+  | Save | Args | Seen |
+  |---|---|---|
+  | C | `--script 1 --pos 1,1,0 --map 1` (hour 0) | sky 11, the cloud strip (SKY 250) masked, sky through 252's top rows |
+  | D | `--script 1 --pos 1,1,2 --map 1 --cell 0x4BC9=3` | the sun at (4, 9), behind the right wall |
+  | H | `--script 1 --pos 1,1,2 --map 1 --cell 0x4BC9=1` | the sun at (6, 9) |
+  | G | `--script 1 --pos 1,1,4 --map 1 --cell 0x4BC9=4` | the sun at (3, 3) above the wall ahead |
+  | E | `--script 1 --pos 1,1,4 --map 1 --cell 0x4BC9=14` | sky 0 (script 1 picks a dark sky at 14:00): no sun |
+  | F | `--script 1 --pos 1,1,6 --map 1 --cell 0x4BC9=15` | sky 0, no sun |
+  | I | `--script 1 --pos 1,3,0 --map 1` (hour 0) | the shop's square, event 0x82: sky 15 from $4BFE, no cloud strip |
+
+  Not comparable: save J (`--script 16 --pos 10,3,4 --map 16 --cell 0x4BC9=14`, a dungeon on disk 3). These test
+  saves carry save A's wall-set words (DS:722E = 0), so the Load reads no map; DOSBox-X draws the backdrop (sky 0,
+  SKY 252) over the empty map buffer, the Client has no map and prints NO VIEW. A real save in a 3D area always has
+  its wall sets, so play never meets this `[?]` (a dungeon comparison needs a save with the dungeon's wall sets).
+
+  The afternoon sun (hours 13–18) is not seen in DOSBox-X: script 1 shows sky 0 at those hours (its choice of
+  $4BFD, not read `[?]`); its placement rests on the unicorn cases and the morning shots, which use the same draw.
+- Open: the sky list is indexed with the area word unbounded (`DS:0A8A + word`); `BackdropRule.For` masks it with 15
+  (a word above 15 would read the bytes after the list) `[?]`, no script seen writing one.
+- Code: `CotabBackdrop` (Core; `Pictures`, `Bands`, `Fills`, `Redraw`; `CotabBackdropTests`,
+  `CotabBackdropProgramTests`) and `PorGame.DrawCotabBackdrop` (EGA branch, DOS art only, when the content has SKY
+  252; the Amiga-art backdrop is unchanged). The SKY sizes are checked on real data
+  (`The_sky_pictures_have_the_sizes_the_backdrop_draw_places`).
 
 ## 5. Not located yet `[?]`
 
 - **Temple heal list**: PoR's locator (a stride-41 array of exactly ten names) finds none; Curse's temple
-  (`tpov_0042:0b11`, partner of 0x4F4E) is CHANGED-logic.
-- **Effect handler name lists** (PoR handlers 18, 26, 47, 48): PoR's pattern finds none.
+  (`tpov_0042:0b11`, partner of 0x4F4E) is CHANGED-logic. Located since (`cotab-shops.md` §3): ten string[40]s at
+  DS:00BD + 41·k, carried as text keys `Msg.TempleName0..9` (`ClientResources` reads them on a module).
+- **Effect handler name lists** (PoR handlers 18, 26, 47, 48): **Curse has none** (s116, read). Its handlers test record
+  bytes where PoR compares monster names: 0x12 `tpov_0064:044a` and 0x1A `:06fb` the other creature's (combat record
+  +0x0A, copied to DS:6FBD) +0x14B bit 1 / bit 2 → attack + 1; 0x2F `:1153` the current creature (DS:6520) of type
+  +0x11A 2 or 10 with size (+0xDE AND 0x7F) 2 → attack − 4; 0x30 `:11a2` type 1 with size 2 → attack − 4 (no
+  code-segment names). No routine of GAME.OVR has PoR's `mov cl,4 / shl di,cl / add di,imm` name-slot read, so
+  nothing is imported; Core's Curse handlers (`EffectHandlers.CotabTable.cs` 0x12 / 0x1A, `EffectHandlers.Cotab.cs`
+  47 / 48) already follow the program, and the kit's `EffectNameTables` stays empty on Curse. These lists were
+  never shown on screen (in PoR either): they are to-hit tests only.
 - **NPC portrait tables** (ADDNPC): PoR's pattern finds none.
 - **Overland**: section 6.
 
@@ -238,7 +291,7 @@ entries), carried in `combatMap.json`'s terrain (0..65 under `cotab-1.3`), and a
 - the experience table as PoR's `Experience` (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63
   bytes, §4); Curse's Restoration gets its rows rebuilt from `rules/experience.json` (`CotabExperienceRows`, §4);
 - the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
-- the effect handlers' name lists (not located, §5);
+- the effect handlers' name lists (Curse has none: its handlers test record bytes, §5);
 - the wilderness map (Curse has none: its arena builder reads a class per area kind, DS:0354, carried as
   `combatMap.json`'s `wildernessClasses`, with the dungeon arena's `featureSteps` DS:034C; `cotab-fight.md`).
 
