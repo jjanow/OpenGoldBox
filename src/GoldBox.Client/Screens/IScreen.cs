@@ -109,7 +109,13 @@ public static class Chrome
     /// </summary>
     public static void Lit(IndexedFrame f, TextFont font, int col, int row, string text, byte colour, bool listRow)
     {
-        if (!font.DrawLit(f, col * 8, row * 8, text, listRow))
+        if (font.DrawLit(f, col * 8, row * 8, text, listRow))
+            return;
+        // Curse's list window lit row (tpov_0104:0a65 → root:5029(text, lit colour, 0): colour 0 on the lit colour, where
+        // the unlit row :0b07 passes 0, colour), from the row's first to its last non-space character (:09d3 / :0a1f).
+        if (listRow && InverseLit && text.Trim() is { Length: > 0 } trimmed)
+            font.Draw(f, (col + text.IndexOf(trimmed[0])) * 8, row * 8, trimmed, 0, colour);
+        else
             Text(f, font, col, row, text, colour);
     }
 
@@ -135,6 +141,40 @@ public static class Chrome
     /// columns, +2 the top and bottom rows; 8X8D1 block 202 tiles 20…). Every window seen so far uses style 0.</summary>
     public const int FrameSymbol = 0x114;
 
+    /// <summary>
+    /// Curse's stone frame tables (<see cref="GoldBox.Data.Module.WindowFrameDocument"/>, <see cref="CotabFrame"/>), or
+    /// null for PoR's braid. Set by the Client from the content; the Amiga frame, when set, takes precedence.
+    /// </summary>
+    public static GoldBox.Data.Module.WindowFrameDocument? CurseFrame { get; set; }
+
+    /// <summary>
+    /// Curse's menu line lights its current entry inverse (<c>tpov_0104:01e9</c>: each cell of the entry's range through
+    /// root:4ebf with colour 0 on the lit colour; PoR's routine 0x2CAA9 draws it in the lit colour on black). Set by the
+    /// Client on Curse; the Amiga gadget, when set, takes precedence.
+    /// </summary>
+    public static bool InverseLit { get; set; }
+
+    /// <summary>
+    /// Curse's lit entry (<c>tpov_0104:01e9</c>) over a drawn menu line: the cells from entry <paramref name="selected"/>'s
+    /// hotkey (<c>Cap</c>) to two cells before the next entry's (the gap and the next word's letters before its hotkey
+    /// included), the last entry to its word's end, in colour 0 on <paramref name="lit"/>. A lit colour 0 lights nothing.
+    /// </summary>
+    public static void InverseEntry(IndexedFrame f, TextFont font, int row, IReadOnlyList<(int Col, int Cap, string Word)> placed,
+        int selected, byte lit)
+    {
+        if (selected < 0 || selected >= placed.Count || lit == 0)
+            return;
+        var line = new char[Columns];
+        Array.Fill(line, ' ');
+        foreach (var (c, _, w) in placed)
+            for (int j = 0; j < w.Length && c + j < Columns; j++)
+                line[c + j] = w[j];
+        var (col, cap, word) = placed[selected];
+        int last = selected + 1 < placed.Count ? placed[selected + 1].Cap - 2 : col + word.Length - 1;
+        for (int c = cap; c <= last && c < Columns; c++)
+            font.Draw(f, c * 8, row * 8, line[c].ToString(), 0, lit);
+    }
+
     /// <summary>The frame's pieces: a corner (or a joint), a cell of a left/right column, a cell of a top/bottom row.</summary>
     public enum FramePiece { Corner = 0, Vertical = 1, Horizontal = 2 }
 
@@ -142,10 +182,16 @@ public static class Chrome
     public static void FrameCell(IndexedFrame f, int col, int row, FramePiece piece)
     {
         int x0 = col * 8, y0 = row * 8;
-        var tile = FrameSymbols is { } s ? s.Tile(FrameSymbol + (int)piece) : [];
+        int symbol = CurseFrame is { } curse ? CotabFrame.Symbol(curse, col, row, piece) : FrameSymbol + (int)piece;
+        var tile = FrameSymbols is { } s ? s.Tile(symbol) : [];
         for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++)
-                f[x0 + x, y0 + y] = tile.Length == SymbolSet.TilePixels ? tile[y * 8 + x] : StandIn(x, y, piece);
+            {
+                byte v = tile.Length == SymbolSet.TilePixels ? tile[y * 8 + x] : StandIn(x, y, piece);
+                // Curse's frame tiles hold the see-through colour 13 in places; DOSBox-X shows black there (the window was
+                // cleared by root:17fd first, s114 cell compare) [?] whether tpov_019c:0171's draw masks or maps 13.
+                f[x0 + x, y0 + y] = CurseFrame is not null && v == IndexedFrame.MaskColour ? (byte)0 : v;
+            }
     }
 
     /// <summary>A corner cell (also the joints where dividers meet a frame).</summary>
@@ -249,11 +295,40 @@ public static class Chrome
             a.Window(f, col0 + 1, row0 + 1, col1 - 1, row1 - 1); // the window inside the frame (hunk 25 +0x16D4)
             return;
         }
+        if (CurseFrame is not null)
+        {
+            CurseBox(f, col0, row0, col1, row1);
+            return;
+        }
         HLine(f, row0, col0, col1);
         HLine(f, row1, col0, col1);
         VLine(f, col0, row0, row1);
         VLine(f, col1, row0, row1);
         foreach (var (c, r) in new[] { (col0, row0), (col1, row0), (col0, row1), (col1, row1) })
             BraidCell(f, c, r, true);
+    }
+
+    // Curse (root:1330, root:1466's view box): each cell's symbol from where it stands (CotabFrame.Symbol: the
+    // columns' cells over row 0's, a divider row's and row 23's over the columns').
+    private static void CurseBox(IndexedFrame f, int col0, int row0, int col1, int row1)
+    {
+        CotabFrame.InViewBox = (col0, row0, col1, row1) == (2, 2, 14, 14);
+        try
+        {
+            for (int r = row0; r <= row1; r++)
+            {
+                FrameCell(f, col0, r, FramePiece.Vertical);
+                FrameCell(f, col1, r, FramePiece.Vertical);
+            }
+            for (int c = col0; c <= col1; c++)
+            {
+                FrameCell(f, c, row0, FramePiece.Horizontal);
+                FrameCell(f, c, row1, FramePiece.Horizontal);
+            }
+        }
+        finally
+        {
+            CotabFrame.InViewBox = false;
+        }
     }
 }

@@ -118,12 +118,8 @@ public sealed class FightKit
         {
             if (Program != FightProgram.Cotab)
                 effects.CallHandler(item[0x3E], c, item, removed);
-            else if ((item[0x3E] & 0x7F) == 1 && CotabMageSlotRows is null)
-                // Neither direction runs without the rows: doubling on ready with no rebuild on unready would grow the
-                // slots each time.
-                effects.Diagnostics.Add("[?] Curse item handler kind 1: the magic-user slot rows DS:44AB are not carried");
             else
-                CotabItemHandler.Run(c, item, !removed, cotabCalls, Spells, CotabMageSlotRows ?? []);
+                CotabItemHandler.Ready(effects, c, item, removed, Spells, CotabMageSlotRows, cotabCalls);
         }
         var ai = new MonsterAi(AiSteps, null, TurnUndead) { ReadKey = AiKey, AltX = () => altX, ItemHandler = ItemHandler };
         // The View / Use screens (0x21AED / 0x21F32) when the chooser also answers them.

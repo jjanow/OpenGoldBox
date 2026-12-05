@@ -114,7 +114,7 @@ public static class SpellLists
         ListPlace? place = null, IReadOnlyList<WindowLine>? box = null, byte[]? scroll = null)
     {
         var list = scroll is not null
-            ? CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll))
+            ? CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
             : spells.List(who, kind, it => res.ItemSlot(it));
         if (list.Count == 0)
             return null;
@@ -129,7 +129,9 @@ public static class SpellLists
                 rows.Add(AmigaView.Case(res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"));
                 ids.Add(0);
             }
-            rows.Add((r.Pending ? " *" : "  ") + SpellName(res, r.Spell));
+            // Curse's :05b9 adds " (n)" (CS:05B4, CS:05B7) for a spell listed more than once.
+            rows.Add((r.Pending ? " *" : "  ") + SpellName(res, r.Spell)
+                + (r.Count > 1 ? " (" + r.Count.ToString(CultureInfo.InvariantCulture) + ")" : ""));
             ids.Add(r.Spell);
         }
         Msg suffix = scroll is not null ? Msg.OnScroll : kind switch
@@ -854,6 +856,31 @@ public static class CampScreens
     }
 
     /// <summary>
+    /// The cast's answers outside a fight (0x27C38's camp branch; Curse's <c>tpov_00c2:12e1</c>): a combat-only spell's
+    /// two lines at rows 19 / 20 (the spell's name or the item's words) and the yes/no (0x27D30 / 0x27CCA: 13, 15, 10),
+    /// the member pick (0x27AA9 mode 2), START 0x2383's clear at the end. The item use's, and on Curse the camp
+    /// engine's <see cref="EffectHandlers.CampHooks"/> (the rays 0x57 cast from a handler outside a fight).
+    /// </summary>
+    internal static CampCast.Hooks CastHooks(CampContext c)
+    {
+        var w = c.Dialog.Text;
+        bool CombatOnly(int spell, bool fromItem)
+        {
+            w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
+            w.Put(19, 1, fromItem ? c.Text[Msg.ThatItem] : SpellName(c, spell), 10);
+            w.Put(20, 1, c.Text[fromItem ? Msg.CombatOnlyItem : Msg.CombatOnly], 10);
+            bool yes = c.Dialog.YesNo(c.Text[fromItem ? Msg.UseIt : Msg.LoseIt], colours: VenueScreens.PayColours); // 0x27D30 / 0x27CCA: 13, 15, 10
+            return yes;
+        }
+        return new CampCast.Hooks
+        {
+            CombatOnly = CombatOnly,
+            PickMember = remembered => PickTarget(c, remembered),
+            End = () => w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom), // START 0x2383
+        };
+    }
+
+    /// <summary>
     /// The Items page's Use outside a fight (0x222F0 with DS:49F3 = 2–4, read s49): an item not readied gets the
     /// must-be-readied message on row 24 (START 0x2233); a usable one (a scroll, or power 0x3D &gt; 0 with kind 0x3E
     /// &lt; 0x80) goes to the item use 0x22AC4 (<see cref="CampCast.UseItem"/>): a scroll's spell from its list (kind 2,
@@ -895,20 +922,7 @@ public static class CampScreens
                 c.Dialog.Ask(new DelayRequest(wait));
             w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         }
-        bool CombatOnly(int spell, bool fromItem)
-        {
-            w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
-            w.Put(19, 1, fromItem ? c.Text[Msg.ThatItem] : SpellName(c, spell), 10);
-            w.Put(20, 1, c.Text[fromItem ? Msg.CombatOnlyItem : Msg.CombatOnly], 10);
-            bool yes = c.Dialog.YesNo(c.Text[fromItem ? Msg.UseIt : Msg.LoseIt], colours: VenueScreens.PayColours); // 0x27D30 / 0x27CCA: 13, 15, 10
-            return yes;
-        }
-        var hooks = new CampCast.Hooks
-        {
-            CombatOnly = CombatOnly,
-            PickMember = remembered => PickTarget(c, remembered),
-            End = () => w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom), // START 0x2383
-        };
+        var hooks = CastHooks(c);
         int ScrollSpell()
         {
             // The scroll's list stays on the screen through the cast (D s49: the item's combat-only lines over it with

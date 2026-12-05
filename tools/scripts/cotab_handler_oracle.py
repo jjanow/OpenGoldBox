@@ -147,7 +147,8 @@ def kept(i):
 
 
 def watch_nil(o):
-    """A read or write of linear 0..0x3FF (the interrupt table) during the handler: a nil record or creature used."""
+    """A read or write of linear 0..0x4FF (the interrupt table and the BIOS data) during the handler: a nil record or
+    creature used, or the nil arena outside a fight (0x4E9 bytes from 0000:0000)."""
     o.nil_read = False
     if getattr(o, 'nil_hook', False):
         return
@@ -155,7 +156,7 @@ def watch_nil(o):
 
     def hook(uc, access, address, size, value, user):
         o.nil_read = True
-    o.e.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, hook, begin=0, end=0x3FF)
+    o.e.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, hook, begin=0, end=0x4FF)
     o.nil_hook = True
 
 
@@ -255,8 +256,9 @@ def make_camp_cases(rng, scale):
     pick is the camp's tpov_00c2:114d (its target mode, DS:37E3 + 16·spell: 0 for 0x41, 0x33 and 0x3D, 4 for 0x24),
     0x57's casts take :12e1's camp branch (mode 0: the two lines and the yes/no, answered from 'answers'). The
     remembered target DS:756F ('remembered', a creature index or -1 = nil), the pick's list DS:744E / 744F and
-    DS:756F after are recorded. Outside a fight the program still reads the combat map and the combat records as the
-    last fight left them; the cases keep the map of the fight cases."""
+    DS:756F after are recorded. Outside a fight the slots DS:66BD and their creatures DS:6D4F and the combat
+    records are as the last fight left them (the cases keep the fight cases'), but the arena DS:6EAC is nil (freed by
+    tpov_0057:004b): a special that reads it (the distance, the flight, the bolt, the search) is a nil read."""
     cases = []
     for c in make_special_cases(rng, scale):
         c['fight'] = 0
@@ -363,6 +365,11 @@ def run_after_map(o, case, ptrs):
         e.set_dsb(so.AIMY, case['aim'][1])
         e.set_dsb(0x75A7, case['round'])
         o.answers = [ord(a) for a in case['answers']]
+        # the arena DS:6EAC / 6EAE: freed and made nil by the fight's end tpov_0057:004b (allocated again only by
+        # tpov_005d:1030 when the next fight starts), so outside a fight a handler that reads the arena reads the
+        # interrupt table (a nil read); the slots DS:66BD / 66C0 and their creatures DS:6D4F stay as the last fight
+        # left them (here the case's)
+        e.wb(e.ds(0x6EAC), b'\0\0\0\0')
     watch_nil(o)
     who = ptrs[case['who']]
     node = (0, 0)

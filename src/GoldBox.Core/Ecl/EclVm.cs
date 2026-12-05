@@ -1290,6 +1290,7 @@ public sealed partial class EclVm
                     LeaveArea = true; // DS:4FE0 := 1
                 if (CotabHandlers && v == 8)
                 {
+                    Game.CotabEndGame.Finish(Memory); // tpov_003c:30fe after 111c: $4CFD, $7EA8, HP to max, status
                     GameEnded = true; // START 0x6700: the program halts
                     return null;
                 }

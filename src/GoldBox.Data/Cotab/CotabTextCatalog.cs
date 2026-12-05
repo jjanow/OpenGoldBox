@@ -162,8 +162,11 @@ public static class CotabTextCatalog
         ["Msg.Saving"] = 0x1F673,
         ["Msg.SpellsWord"] = 0x2A4D1,
         ["Msg.InMemory"] = 0x2A486,
+        ["Msg.InSpellBook"] = 0x2A490, // "in Grimoire" (tpov_00af:347c kind 1)
         ["Msg.OnScroll"] = 0x2A49C,
         ["Msg.OnScrolls"] = 0x2A4A6,
+        ["Msg.ToBeMemorised"] = 0x2A4BB, // "to Memorize" (kind 5); kind 4's "to Choose" 0x2A4B1 has no key (training not wired)
+        ["Msg.ToBeScribed"] = 0x2A4C7, // "to Scribe" (kind 6)
         ["Msg.ChooseSpell"] = 0x2E177,
         ["Msg.CastAction"] = 0x2E13C,
         ["Msg.MemoriseAction"] = 0x2E141,

@@ -732,10 +732,21 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
+            case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
+                CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey]);
+                break;
             case 8: EndGameSequence(); break;
             case 9: Camp(); break;
         }
     }
+
+    /// <summary>
+    /// Curse's end-game texts: the Pascal string at <c>tpov_00ac</c>:offset of the <c>--cotab</c> GAME.OVR
+    /// (<see cref="CotabEndGame.Text"/>), or null without the program (the pages then print empty).
+    /// </summary>
+    public Func<ushort, string?>? CotabEndText { get; set; }
+
+    private bool IsCotab() => Game()?.Memory is { } gm && GoldBox.Core.Explore.CotabPictures.Applies(gm);
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
@@ -1111,7 +1122,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         _freedPicture = ViewPicture; // 0xE40D: the fight start frees the frame table
         int speed = memory().GameSpeed;
         FightView.Speed = (byte)(speed <= 9 ? speed : 0);
-        FightView.Dungeon = memory().ViewMode == 1; // DUNGCOM only when DS:49FA = 1, else WILDCOM (0xD81B; combat-menu.md "Ground")
+        // DUNGCOM only when DS:49FA = 1, else WILDCOM (0xD81B; combat-menu.md "Ground"); Curse: the view flag $4BE6 (tpov_005d:1030)
+        FightView.Dungeon = GoldBox.Data.Por.PorFight.DungeonArena(memory());
         // The fight start's line on the area screen (0xE430–0xE452). The program shows it before the arena is built;
         // the build draws nothing and only the arena's own dice, so showing it after FightKit.Create changes nothing.
         PlaySong?.Invoke(2);
@@ -1136,6 +1148,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return;
         OtherLayout();
         Interface = Venue.Loot;
+        if (IsCotab())
+            GoldBox.Core.Explore.CotabPictures.PicLoaded(memory(), GoldBox.Core.Explore.CotabPictures.LootPicture); // tpov_00ed:2a29 mode 6
         PartyMenuUnder = false; // the window 03F1:02E8 (1, 1, 38, 22) over the whole page, then START 0x3379 case 6
         LootDrawn = false;
         var camp = CampContextFor(t);
@@ -1418,7 +1432,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cotab = game?.Kit is { Program: FightProgram.Cotab },
             CotabClassLevels = game?.Kit?.CotabClassLevels,
             CotabRecalculate = game?.Kit is { Program: FightProgram.Cotab } ck ? ck.Recalculate : null,
-            ItemEffects = () => CampEffects(party),
+            // Curse: the camp's engine with its spells and answers (CampContextFor: EffectHandlers.CampSpells /
+            // CampHooks), which a handler the item handler runs outside a fight picks or casts with (the rays 0x57's
+            // combat-only yes/no).
+            ItemEffects = () => game?.Kit is { Program: FightProgram.Cotab } ? CampContextFor(t).Effects : CampEffects(party),
+            CotabItemRules = game?.Kit is { Program: FightProgram.Cotab } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
@@ -1700,6 +1718,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var mem = memory();
         byte state = mem.InterfaceState;
         mem.InterfaceState = 2; // 0x196AC; the old value back on the way out (0x197F2)
+        // Curse tpov_009d:242b: the loaded PIC set kept (DS:729B / DS:72A5), mode 2's PIC 29, the kept one back at the end
+        (string, byte)? keptPicture = IsCotab() ? GoldBox.Core.Explore.CotabPictures.CampEnter(mem) : null;
         try
         {
             PlaySong?.Invoke(1);
@@ -1712,6 +1732,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             PlaySong?.Invoke(0);
             Interface = before;
             mem.InterfaceState = state;
+            if (keptPicture is { } kept)
+                GoldBox.Core.Explore.CotabPictures.CampLeave(mem, kept);
         }
     }
 
@@ -1748,12 +1770,19 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var game = Game();
         Func<ushort, ushort> random = n => game is null ? (ushort)0 : game.Rng.Next(n);
         var table = Resources.Spells ?? new SpellTable(new Dictionary<int, SpellInfo>());
-        var spells = new CampSpells(table, it => Resources.ItemSlot(it) is > 10 and < 14);
         var effects = CampEffects(t.Party);
+        // Curse: a module carries no PoR program (Resources.Spells is null), so the lists read the kit's table DS:37DC.
+        if (effects.Cotab && Resources.Spells is null && game?.Kit?.Spells is { } kitSpells)
+            table = kitSpells;
+        // Curse: the lists of tpov_00c2:0a74 with the castable test :001e outside a fight (CotabSpellLists).
+        var spells = new CampSpells(table, it => Resources.ItemSlot(it) is > 10 and < 14)
+        {
+            CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+        };
         var state = CampState;
         var rest = new CampRest(mem, state, spells, random, (c, e) => effects.RemoveEffect(c, e[0], e),
             c => effects.RestoreHitPoints(c, 1, false));
-        return new CampContext
+        var camp = new CampContext
         {
             Trade = t,
             State = state,
@@ -1781,6 +1810,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 Effects = effects,
             },
         };
+        // Curse: a handler run outside a fight with a pick or a cast (the specials, the rays 0x57) asks through the
+        // camp's answers: the combat-only lines and yes/no, the member pick, the end's clear (CampScreens.CastHooks).
+        effects.CampHooks = CampScreens.CastHooks(camp);
+        return camp;
     }
 
     /// <summary>

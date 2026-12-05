@@ -206,6 +206,66 @@ public class ItemsPageCommandTests
         Assert.Equal(1, pauses);
     }
 
+    /// <summary>Curse's Ready outside a fight (tpov_00af:1ed6) runs its item handler tpov_00af:1b04, not PoR's
+    /// 0x2AEEA: kind 0x81 readied doubles the magic-user slots (PoR's handler 0x81 is something else).</summary>
+    [Fact]
+    public void Curse_ready_outside_a_fight_runs_its_item_handler()
+    {
+        var p = new EclParty();
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab) { Name = "A" };
+        c[0x137] = 1;
+        c[0x138] = 3;
+        p.Members.Add(c);
+        p.CurrentIndex = 0;
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(_ => null, new TextWindow()),
+            Text = new GameText(),
+            Party = p,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            Memory = new EclMemory(),
+            ItemEffects = () => new EffectHandlers(_ => 0) { Cotab = true, List = () => p.Members, CurrentCharacter = () => p.Current },
+            CotabItemRules = (SpellTable.FromBytes(new byte[100 * 16], 100), new byte[CotabItemHandler.MageSlotRowsLength]),
+        };
+        var g = Item(Ring);
+        g[ItemCommands.Kind] = 0x81;
+        t.ItemHandler!(c, g, false);
+        Assert.Equal(2, c[0x137]);
+        Assert.Equal(6, c[0x138]);
+    }
+
+    /// <summary>MOGION's item (kind byte 0x80, +0x3D = 0x59) readied in the camp on Curse: the fix's item power 0x93
+    /// adds effect 0x59, unready removes it (decided s113).</summary>
+    [Fact]
+    public void Curse_ready_outside_a_fight_adds_the_kind_0x80_items_effect()
+    {
+        var p = new EclParty();
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab) { Name = "A" };
+        p.Members.Add(c);
+        p.CurrentIndex = 0;
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(_ => null, new TextWindow()),
+            Text = new GameText(),
+            Party = p,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            Memory = new EclMemory(),
+            ItemEffects = () => new EffectHandlers(_ => 0) { Cotab = true, List = () => p.Members, CurrentCharacter = () => p.Current },
+            CotabItemRules = (SpellTable.FromBytes(new byte[100 * 16], 100), new byte[CotabItemHandler.MageSlotRowsLength]),
+        };
+        var g = Item(Ring);
+        g[ItemCommands.Kind] = 0x80;
+        g[0x3D] = 0x59;
+        t.ItemHandler!(c, g, false);
+        Assert.NotNull(EffectHandlers.FindEffect(c, 0x59));
+        t.ItemHandler!(c, g, true);
+        Assert.Null(EffectHandlers.FindEffect(c, 0x59));
+    }
+
     [Fact]
     public void Drop_warns_in_the_box_asks_and_the_item_is_gone_in_every_venue()
     {

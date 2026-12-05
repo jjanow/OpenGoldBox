@@ -247,6 +247,21 @@ public sealed class PorModule : IGameContent
     /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
     /// tables are not located: Curse), else null.
     /// </summary>
+    private WindowFrameDocument? _windowFrame;
+    private bool _windowFrameRead;
+
+    /// <summary><c>rules/windowFrame.json</c> (Curse's stone frame tables), or null.</summary>
+    public WindowFrameDocument? WindowFrame()
+    {
+        if (!_windowFrameRead)
+        {
+            _windowFrameRead = true;
+            _windowFrame = Modules.File(WindowFrameDocument.RelativePath) is { } p
+                ? ModuleJson.Read<WindowFrameDocument>(p) : null;
+        }
+        return _windowFrame;
+    }
+
     private OverlandPictureDocument? _overlandPicture;
     private bool _overlandPictureRead;
 

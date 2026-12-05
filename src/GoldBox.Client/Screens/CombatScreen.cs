@@ -968,6 +968,18 @@ public sealed class CombatScreen
                 Chrome.AmigaGadget?.Entry(f, col, MenuRow, w);   // under Amiga: the pressed gadget, not a lit word
             col += w.Length + 1;
         }
+        CurseLit(f, words, start, selected);
+    }
+
+    /// <summary>Curse's lit entry over a menu line of words from <paramref name="start"/>, one cell apart (tpov_0104:01e9).</summary>
+    private void CurseLit(IndexedFrame f, IReadOnlyList<string> words, int start, int selected)
+    {
+        if (!Chrome.InverseLit || Chrome.AmigaGadget is not null)
+            return;
+        var placed = new List<(int, int, string)>();
+        for (int i = 0, c = start; i < words.Count && words[i].Length > 0 && c + words[i].Length <= 40; c += words[i].Length + 1, i++)
+            placed.Add((c, c, words[i]));
+        Chrome.InverseEntry(f, _font, MenuRow, placed, selected, Chrome.White);
     }
 
     /// <summary>How to work a page on the pad or with the mouse (the keyboard uses the original's keys).</summary>
@@ -1073,14 +1085,23 @@ public sealed class CombatScreen
             Chrome.Box(f, 22, 0, 39, 22);
             return;
         }
-        // DOSBox-X: braid on rows 0 and 22, columns 0, 22 and 39; yellow corners where they meet.
-        Chrome.HLine(f, 0, 0, 39);
-        Chrome.HLine(f, 22, 0, 39);
-        Chrome.VLine(f, 0, 0, 22);
-        Chrome.VLine(f, 22, 0, 22);
-        Chrome.VLine(f, 39, 0, 22);
-        foreach (var (c, r) in new[] { (0, 0), (22, 0), (39, 0), (0, 22), (22, 22), (39, 22) })
-            Chrome.BraidCell(f, c, r, true);
+        // DOSBox-X: braid on rows 0 and 22, columns 0, 22 and 39; yellow corners where they meet. Curse (root:16c7): its
+        // stone tables, the columns over row 0, row 22 over the columns (CotabFrame).
+        CotabFrame.InFight = Chrome.CurseFrame is not null;
+        try
+        {
+            Chrome.HLine(f, 0, 0, 39);
+            Chrome.HLine(f, 22, 0, 39);
+            Chrome.VLine(f, 0, 0, 22);
+            Chrome.VLine(f, 22, 0, 22);
+            Chrome.VLine(f, 39, 0, 22);
+            foreach (var (c, r) in new[] { (0, 0), (22, 0), (39, 0), (0, 22), (22, 22), (39, 22) })
+                Chrome.BraidCell(f, c, r, true);
+        }
+        finally
+        {
+            CotabFrame.InFight = false;
+        }
     }
 
     private void DrawMap(IndexedFrame f)
@@ -1351,6 +1372,7 @@ public sealed class CombatScreen
                 Chrome.AmigaGadget?.Entry(f, col, MenuRow, word);
             col += word.Length + 1;
         }
+        CurseLit(f, [.. items.Select(it => it.Word)], prompt.Length, selected);
     }
 
     /// <summary>A horizontal menu on row 24: the prompt, then each entry with a white hotkey, the highlighted one white.</summary>
@@ -1376,6 +1398,7 @@ public sealed class CombatScreen
                 Chrome.AmigaGadget?.Entry(f, col, MenuRow, w);   // under Amiga: the pressed gadget, not a lit word
             col += w.Length + 1;
         }
+        CurseLit(f, c.Items, start, selected);
     }
 
     private bool IsMainMenu(ChoiceRequest c) => _view.Mode == CombatMode.Menu && c.MenuPrompt is null;

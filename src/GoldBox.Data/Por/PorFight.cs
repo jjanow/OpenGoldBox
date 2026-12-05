@@ -58,13 +58,23 @@ public static class PorFight
     /// <remarks>Curse (<c>tpov_005d:1030</c>): the 3D arena (view mode 1) while the view flag $4BE6 is set, else its
     /// wilderness (0), with the area kind $4CA1 (<see cref="FightStartArea.WildKind"/>); the map is passed outdoors too
     /// (Curse's placement reads its walls).</remarks>
+    /// <summary>
+    /// Whether the fight start builds the 3D arena and loads its ground tiles from DUNGCOM (else the wilderness and
+    /// WILDCOM). PoR (0xD815 / 0xD81B): DS:49FA = 1. Curse (<c>tpov_005d:1030</c>): the area word 0x1CC (VM $4BE6,
+    /// the view flag) not 0, for both the tile file (DUNGCOM 0x19 tiles, else WILDCOM 0x21) and the builder.
+    /// </summary>
+    public static bool DungeonArena(EclMemory memory) =>
+        memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+            ? memory.Read(memory.Profile.Cells.ViewFlag) != 0
+            : memory.ViewMode == 1;
+
     public static FightStartArea Area(EclMemory memory, byte[]? planes, int eclBlock, bool duel = false, Func<int, bool>? noWrapOffMap = null)
     {
         var p = memory.Position;
         bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
         return new FightStartArea
         {
-            ViewMode = cotab ? (memory.Read(memory.Profile.Cells.ViewFlag) != 0 ? 1 : 0) : memory.ViewMode,
+            ViewMode = cotab ? (DungeonArena(memory) ? 1 : 0) : memory.ViewMode,
             WildKind = cotab ? memory.Read(CotabWildKindCell) & 0xFF : 0,
             PartyX = p.X,
             PartyY = p.Y,

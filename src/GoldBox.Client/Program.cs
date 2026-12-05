@@ -159,6 +159,8 @@ else
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
+        Chrome.InverseLit = cotab; // Curse's lit menu entry (tpov_0104:01e9)
+        Chrome.CurseFrame = cotab ? content.WindowFrame() : null; // Curse's stone frame (root:1330), else the braid
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
         Chrome.AmigaFrame = clientArt.Frame;
@@ -328,6 +330,11 @@ else
             hallFlow = makeFlow();
             var hf = hallFlow;
             // PROGRAM 0: the same menu routine on the running game (Train and H offered while $7EA8 is set).
+            if (options.CotabDirectory is { } endDir && new GoldBox.Data.Games.CotabGameDirectory(endDir).Find("GAME.OVR") is { } ovrPath)
+            {
+                var ovr = File.ReadAllBytes(ovrPath);
+                player.CotabEndText = off => GoldBox.Core.Game.CotabEndGame.Text(ovr, off); // tpov_00ac:111c's pages
+            }
             player.CotabHall = () =>
             {
                 if (game is null)

@@ -58,6 +58,20 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _spellNames;
     }
 
+    private Module.WindowFrameDocument? _frame;
+    private bool _frameRead;
+
+    /// <summary>The stone frame's tables from the program (<see cref="Cotab.CotabWindowFrame"/>), or null.</summary>
+    public Module.WindowFrameDocument? WindowFrame()
+    {
+        if (!_frameRead)
+        {
+            _frameRead = true;
+            _frame = Cotab.CotabProgram.Open(this) is { } p ? Cotab.CotabWindowFrame.Read(p.Program) : null;
+        }
+        return _frame;
+    }
+
     private Module.OverlandPictureDocument? _marker;
     private bool _markerRead;
 

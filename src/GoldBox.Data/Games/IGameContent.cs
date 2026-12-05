@@ -72,6 +72,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     Module.OverlandPictureDocument? OverlandPicture() => null;
 
     /// <summary>
+    /// Curse's stone window frame tables (<see cref="Module.WindowFrameDocument"/>: a module's <c>rules/windowFrame.json</c>,
+    /// a game folder's START.EXE), or null (the frame is PoR's braid).
+    /// </summary>
+    Module.WindowFrameDocument? WindowFrame() => null;
+
+    /// <summary>
     /// Art block <paramref name="id"/> of DAX file <paramref name="file"/> (name without <c>.DAX</c>, e.g. <c>CPIC3</c>,
     /// <c>8X8D1</c>, <c>DUNGCOM</c>) as a picture's frames (one frame unless the block is an animation), or null when
     /// absent or not a picture.

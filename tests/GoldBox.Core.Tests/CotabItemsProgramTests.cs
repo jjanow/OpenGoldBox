@@ -284,6 +284,24 @@ public class CotabItemsProgramTests
         Assert.Equal([9, 0x89, 0xAA, 0], c.Record.AsSpan(0x1E, 4).ToArray());
     }
 
+    /// <summary>Ready's call (tpov_00af:1ed6, the same in a fight and outside one): kind 1 without the slot rows (a
+    /// module) is reported and runs in neither direction; with the rows, readied doubles the slots.</summary>
+    [Fact]
+    public void Ready_runs_kind_1_only_with_the_slot_rows()
+    {
+        var spells = SpellTable.FromBytes(new byte[100 * 16], 100);
+        var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab);
+        c[0x137] = 2;
+        var item = new byte[0x3F];
+        item[0x3E] = 0x81;
+        var fx = new EffectHandlers(_ => 0) { Cotab = true };
+        Assert.Null(CotabItemHandler.Ready(fx, c, item, removed: false, spells, null));
+        Assert.Equal(2, c[0x137]);
+        Assert.Contains(fx.Diagnostics, d => d.Contains("DS:44AB"));
+        Assert.NotNull(CotabItemHandler.Ready(fx, c, item, removed: false, spells, new byte[CotabItemHandler.MageSlotRowsLength]));
+        Assert.Equal(4, c[0x137]);
+    }
+
     [OracleFact]
     public void Heal_matches_tpov_00af_36d7()
     {

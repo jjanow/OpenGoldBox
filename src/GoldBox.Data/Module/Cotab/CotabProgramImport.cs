@@ -50,6 +50,11 @@ public static class CotabProgramImport
         else
             report.Notes.Add("GAME.OVR: the overland marker's tables not found: no rules/overlandPicture.json");
 
+        if (CotabWindowFrame.Read(program.Program) is { } frame)
+            ModuleJson.Write(im.Out(WindowFrameDocument.RelativePath), frame);
+        else
+            report.Notes.Add("START.EXE: the window frame's tables not found: no rules/windowFrame.json");
+
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
         foreach (var (path, doc) in set.Present())

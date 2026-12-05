@@ -24,6 +24,10 @@ ACCEPTED = {
 HAND = {
     'Msg.LostDuel': (0x6673, 'the summary tpov_0045:0abc\'s lost line, worded for any lost fight: Curse also shows it '
                              'outside a duel ($7EE6 set, no winner; s104)'),
+    # the spell list titles of tpov_00af:347c (kinds 1, 5, 6; CS:3433 / 345E / 346A; s114), Curse's own wording
+    'Msg.InSpellBook': (0x2A490, 'list title kind 1, "in Grimoire" (PoR "in Spell Book")'),
+    'Msg.ToBeMemorised': (0x2A4BB, 'list title kind 5, "to Memorize"'),
+    'Msg.ToBeScribed': (0x2A4C7, 'list title kind 6, "to Scribe"'),
     # Curse's own keys (CotabTextCatalog.OwnKeys): the NPC share line tpov_0045:150e in four parts, his / her by sex
     'Msg.NpcHidesShare': (0x7145, 'NPC share line, its verb (tpov_0045:150e, CS:14C8; s104)'),
     'Msg.NpcHis': (0x7157, 'NPC share line, sex 0 (CS:14DA)'),

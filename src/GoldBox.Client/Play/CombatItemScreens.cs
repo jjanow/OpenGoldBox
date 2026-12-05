@@ -498,7 +498,10 @@ public sealed partial class CombatChooser
     /// </summary>
     private void ShowMemorised(EclCharacter c)
     {
-        var (rows, _, labels) = MemorisedList(c, View.Fight);
+        // Curse: tpov_00af:347c(kind 0) → tpov_00c2:0a74(0), the Cast list's rows (CotabCastRows).
+        var (rows, _, labels) = View.Fight?.Spells is FightSpells { Cotab: true } cotab
+            ? CotabCastRows(c, cotab)
+            : MemorisedList(c, View.Fight);
         View.Page = null;
         View.Mode = CombatMode.Spell;
         Ask(new ListRequest([new ListLine(Name(c), NameColour(c))], rows, [ViewWord(ViewEntry.Exit)], 0, FirstRow: SpellLists.FirstRow)
@@ -715,7 +718,10 @@ public sealed partial class CombatChooser
     {
         if (((View.Fight?.Spells as FightSpells)?.Table ?? Resources().Spells) is not { } table)
             return 0;
-        var list = CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll));
+        // Curse: :0912's identification (the dual-class cleric). Curse's v1.3 never calls :0a74 mode 2 (its only caller
+        // tpov_00af:347c gets kinds 0, 1, 3, 4, 5, 6): how its Use of a scroll lists the spells is not read [?].
+        var list = CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll),
+            View.Fight?.Spells is FightSpells { Cotab: true });
         if (list.Count == 0)
             return 0;
         var rows = new List<string>();

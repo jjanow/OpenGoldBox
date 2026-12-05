@@ -754,7 +754,9 @@ list at PoR's position before it `[?]` (Curse's backdrop not read), the command 
 `rules/overland.json` (no tile map). The overland marker's places on BIGPIC 121 go to `rules/overlandPicture.json`
 (`OverlandPictureDocument`: the big picture's block, the index cell $4CA1, 32 columns and 32 rows in screen cells from
 the program's tables DS:0A4A / 0A6A, found through `tpov_0109:0005`; `re/cotab-ecl.md` §5b; s112, a module needs a
-re-import for it). Sound: `audio/dos/pcsound.json` from
+re-import for it). The stone window frame's tile tables go to `rules/windowFrame.json` (`WindowFrameDocument`: thirteen
+tables of piece numbers 0–9 over symbols 0x11E / 0x114, from DS:0B50–0C81, found through `root:1330`–`17FD`;
+`re/cotab-frame.md`; s114, a module needs a re-import for it). Sound: `audio/dos/pcsound.json` from
 Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data moved (origin 0x11A), `commands`
 `cotab-1.3`, the cue words in the file. Not imported yet, each named in the report's notes: the program tables not
 located yet. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,

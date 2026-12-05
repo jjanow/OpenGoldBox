@@ -123,6 +123,11 @@ public sealed class EncounterHost : IEclHost
     private void Draw()
     {
         var m = Memory;
+        if (Explore.CotabPictures.Applies(m))
+        {
+            DrawCotab();
+            return;
+        }
         ushort distance = ReadCell(m, Distance);
         bool closeUpWasUp = m.CloseUpUp;
         if (!closeUpWasUp)
@@ -155,6 +160,74 @@ public sealed class EncounterHost : IEclHost
             Ui.ShowEncounter(State.Sprite, State.Picture, 0);
         }
         else if (!closeUpWasUp)
+            Ui.ShowEncounterSprite(m.EncounterSprite, State.Picture, distance);
+    }
+
+    /// <summary>
+    /// Curse's encounter draw <c>tpov_004c:0580</c>(state DS:8B62, distance, picture, sprite) (cotab-ecl.md §5b), on
+    /// DS:8B62 (<see cref="EclMemory.EncounterSpriteUp"/>), DS:8B63 (<see cref="EclMemory.CloseUpUp"/>), DS:8B86
+    /// (<see cref="EclMemory.CloseUpHead"/>), DS:7228 (<see cref="EclMemory.AreaMapShown"/>):
+    /// <list type="number">
+    /// <item>No close-up up: with the sprite up DS:759A := 1 and the view redraw <c>tpov_010d:00ba</c> (outdoors the
+    /// big picture, in 3D the view). Without it: the area map off with the same redraw when it was on; then <b>only in
+    /// 3D</b> ($4BE6 ≠ 0) the sprite's <c>SPRIT</c> set loaded (DS:72A4 := sprite), DS:8B62 := 1, DS:8B7F := 1. Then
+    /// the sprite drawn at distance + 1 only while DS:4FD3 = 4 (<c>tpov_0110:074d</c>): outdoors none is loaded or
+    /// drawn, the big picture stays.</item>
+    /// <item>The close-up when (no close-up up, or DS:8B86 ≠ $7EE1), distance 0, DS:4FD3 = 4 and (DS:8B85 = 0 or
+    /// DS:4FD9 ≠ 0; PoR's DS:84E9 / 49F6 by shape): DS:8B86 := $7EE1, DS:8B7C := 1; with $7EE1 = 255 the <c>PIC</c>
+    /// set (DS:72A4 := picture) and its first frame at (3, 3), else head + body (<c>tpov_004c:0543</c>, DS:8B7D := 0);
+    /// DS:8B63 := 1. Unlike PoR's 0x7A21 a new head redraws the close-up even when one is up.</item>
+    /// </list>
+    /// </summary>
+    private void DrawCotab()
+    {
+        var m = Memory;
+        ushort distance = ReadCell(m, Distance);
+        bool closeUpWasUp = m.CloseUpUp;
+        bool threeD = !Outdoors; // $4BE6 ≠ 0 (area word 0x1CC)
+        bool spriteDrawn = false;
+        if (!closeUpWasUp)
+        {
+            if (!m.EncounterSpriteUp)
+            {
+                if (m.AreaMapShown)
+                {
+                    m.AreaMapShown = false; // DS:7228 := 0
+                    m.BigPictureRedraw = true; // DS:759A := 1
+                    if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                        Ui.RestoreView();
+                }
+                if (threeD)
+                {
+                    Explore.CotabPictures.PicLoaded(m, State.Sprite, Explore.CotabPictures.SpriteFile); // tpov_0110:0103(DS:7246, 1, sprite, "SPRIT")
+                    m.EncounterSpriteUp = true; // DS:8B62
+                    m.EncounterSprite = State.Sprite;
+                    State.SpriteShown = true; // DS:8B7F
+                }
+            }
+            else
+            {
+                m.BigPictureRedraw = true; // DS:759A := 1
+                if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                    Ui.RestoreView();
+            }
+            spriteDrawn = m.GameMode == 4; // tpov_0110:074d(DS:7246, distance + 1)
+        }
+        ushort head = ReadHeadPicture(m);
+        bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head) && distance == 0 && m.GameMode == 4
+                       && !(State.InEncounterMenu && !CampSettings.MonsterPictures(m));
+        if (closeUp)
+        {
+            m.CloseUpHead = (byte)head; // DS:8B86
+            m.PictureShown = true; // DS:8B7C
+            if (head == 255)
+                Explore.CotabPictures.PicLoaded(m, State.Picture); // tpov_0110:0103(DS:7246, 0, picture, "PIC"), frame 1 at (3, 3)
+            else
+                m.PictureArmed = false; // tpov_004c:0543, DS:8B7D := 0
+            m.CloseUpUp = true; // DS:8B63
+            Ui.ShowEncounter(State.Sprite, State.Picture, 0);
+        }
+        else if (spriteDrawn)
             Ui.ShowEncounterSprite(m.EncounterSprite, State.Picture, distance);
     }
 

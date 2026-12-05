@@ -125,6 +125,23 @@ public static class CotabItemHandler
         return new Flags(f759C, redraw);
     }
 
+    /// <summary>
+    /// Ready's call of the handler (<c>tpov_00af:1ed6</c>, in a fight and outside one alike: the program tests no DS:4FD3
+    /// there) on an effect engine: <see cref="Run"/> with <see cref="CotabItemCalls"/>, except kind 1 with no slot rows
+    /// (a module carries none), which is reported in <see cref="EffectHandlers.Diagnostics"/> and not run in either
+    /// direction (doubling on ready with no rebuild on unready would grow the slots each time). Null when not run.
+    /// </summary>
+    public static Flags? Ready(EffectHandlers effects, EclCharacter c, byte[] item, bool removed, SpellTable spells,
+        byte[]? mageSlotRows, ICotabItemCalls? calls = null)
+    {
+        if ((item[0x3E] & 0x7F) == 1 && mageSlotRows is null)
+        {
+            effects.Diagnostics.Add("[?] Curse item handler kind 1: the magic-user slot rows DS:44AB are not carried");
+            return null;
+        }
+        return Run(c, item, !removed, calls ?? new CotabItemCalls(effects), spells, mageSlotRows ?? []);
+    }
+
     /// <summary>Kind 1 unreadied (see <see cref="Run"/>).</summary>
     private static void MageSlotsRebuilt(EclCharacter c, SpellTable spells, ReadOnlySpan<byte> rows)
     {

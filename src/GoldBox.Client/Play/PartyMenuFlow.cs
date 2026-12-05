@@ -591,7 +591,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // S (0x21D05: 0x239D6 kind 0, action 0), the call every caller of 0x21AED makes: the memorised list on the
             // list's own screen with Exit; S is in the redraw set, so the page comes back after it.
             ShowMemorised = Resources is { Spells: { } table } r
-                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, new CampSpells(table, it => r.ItemSlot(it) is > 10 and < 14), t.Current)
+                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, new CampSpells(table, it => r.ItemSlot(it) is > 10 and < 14)
+                {
+                    // Curse: tpov_00c2:0a74 mode 0 outside a fight (CotabSpellLists).
+                    CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+                }, t.Current)
                 : null,
             MessagesOnBottomLine = true,
             ItemsPage = (c, entries, row, name) => ItemsPage(c, entries, row, name),

@@ -63,8 +63,31 @@ DS:4BB4[0]) and the flag +0x29 = 1, then a walk over the rows that puts a headin
 (signed) is above the one before it. The headings are module text keys `Msg.SpellLevel1`…`9` (`CotabTextCatalog.Image`).
 Every spell list page goes through `tpov_00af:347c`(kind), called by the fight's Cast `tpov_008d:27ac` (kind 0) and the
 camp's unit `tpov_009d`. Core: `FightSpells.CotabListHeadings`; Client: the fight's Cast list (`CombatChooser.CotabCastRows`,
-84 slots). The camp's lists, the fight's View → Spells and the scroll lists on Curse still use PoR's builder `[?]`
-(not ported: modes 1–6 and the camp's callers not read).
+84 slots).
+
+**The other modes** (s114, read and run): `:0a74`(mode) clears DS:4BB4 and the node list DS:4B5C, then by mode:
+- 0 the 84 slots, byte 1..0x7F, castable (§3 on byte AND 0x7F); 5 the slots above 0x7F, castable (rows " *", CS:05AE);
+- 1 the ids 1..100 with the book byte +0x78 + id ≠ 0, castable; 4 the ids 1..100 whose "to choose" byte
+  +300 + 5·class + level (table bytes 0 and 1, signed) is ≠ 0, castable and not in the book;
+- each through `:05b9` (one row per id, a repeat counts in DS:4B60, a new id before the first id of a higher level);
+- 2 `:0912`(0) on the item DS:72B6; 3 `:09f4`(0) and 6 `:09f4`(1) over the character's items (+0x14D) whose class
+  (DS:5D10 + 16·type) is 11..13 (`tpov_00c2:63b2`). `:0912` first clears the item's hidden byte +0x35 when the reader
+  carries effect 0x10, or the item's class is 12 (cleric scroll) and the reader's cleric level +0x109 > 0 **or**
+  +0xE6 < +0x111 (signed: a dual-class whose old class was cleric; PoR's 0x27466 has no such test); a still hidden
+  item adds nothing; else each byte +0x3C..+0x3E (mode 6: above 0x80; else ≠ 0) goes through `:03ed` (appended in
+  order, no counting, " *" above 0x7F, a heading DS:0877 + 41·level whenever the level differs from the previous
+  row's, the first row always) and the item pointer into DS:4C08 + 4·DS:4CCC. The scroll modes get no heading pass.
+The routine returns 1 for a non-empty list. The page `tpov_00af:347c`(var, var, mode, kind) titles it "Spells " (CS:3474)
++ CS:3429 + kind: "in Memory", "in Grimoire", "on Scroll", "on Scrolls", "to Choose", "to Memorize", "to Scribe"
+(GAME.OVR 0x2A486 … 0x2A4C7; keys `Msg.InMemory`, `InSpellBook`, `OnScroll`, `OnScrolls`, `ToBeMemorised`,
+`ToBeScribed`; "to Choose" has none). Callers by kind: 0 the fight's Cast `tpov_008d:27ac` and the camp `tpov_009d:04d5`;
+5 and 1 Memorize (`tpov_009d:0955`, `:09db`); 6 and 3 Scribe (`:0bab`, `:0e24`); 4 training's new spell
+`tpov_00a7:4d07`; 2 none (`347c` is `0a74`'s only caller and no caller passes kind 2: how Curse's Use of a scroll
+lists its spells is not read `[?]`; the Client's scroll lists keep PoR's kind-2 flow with Curse's identification). Core: `CotabSpellLists.Build` (0, 1, 4, 5) and `CampSpells` with
+`CotabCastable` set (the scroll modes with `CotabSpellLists.Identifies`). Confirmed: 420 cases, 60 per mode
+(`cotab_spelllist_oracle.py`, `CotabSpellListProgramTests`: rows, headings, stars, counts, the hidden byte after).
+Client: the camp's Cast, Memorize, Scribe and View → Spells on Curse take these lists (tried on Xvfb: Cast, Memorize,
+Scribe, View); training's kind 4 is not wired `[?]`.
 
 ## 5. Removal `tpov_00ed:1520`(creature, spell)
 
@@ -576,8 +599,7 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
 `tpov_00af:1b04`: an item whose kind byte +0x3E is 0x80 (kind 0x3E AND 0x7F = 0) runs `tpov_00e3:00c7` with id +0x3E
 = 0x80, the fire breath, with the item as its record, on Ready (removed 0) and on unready (removed 1; the breath does
 not test it). The shipped data has one such item: MOGION's readied item (MON3ITM block 24, the second item; +0x3D =
-0x59), so whoever readies it runs the fire breath (a party member, if the item reaches the party as loot: not
-checked `[?]`): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). **Fixed** (decided s113, `original-bugs.md`): the byte is PoR's numbering
+0x59), so whoever readies it runs the fire breath (a party member too: it reaches the party as loot, s114 below): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). **Fixed** (decided s113, `original-bugs.md`): the byte is PoR's numbering
 (0x80 = add the item's effect), so the engine's item handler runs 0x93 for kind 0 (effect 0x59 added on ready,
 removed on unready); `CotabItemHandler.Run(asProgram: true)` keeps 0x80 for the oracle. Every other way
 in (a removal with byte 4 set, an item power 0x93's +0x3D) needs data the game does not ship (§10 "Who sets the
@@ -593,13 +615,50 @@ creature is touched:
 - the cone breaths 0x5A / 0x80 set byte 3 to 3 in the first round (DS:75A7 = 0, as the last fight left it) and
   DS:6FAF to the element, then stop (acid also DS:7760 = 0);
 - the spit 0x56 and the bite 0x83 read the other creature their record still holds and its distance, and the
-  lightning breath 0x58 and the thrown lightning 0x84 fire at the aim the last fight left, on the combat map the last
-  fight left (Core: these need the map; with none attached they stop with a `[?]` diagnostic);
-- the rays 0x57 search and measure on that map too (Core: likewise), and their casts take `:12e1`'s camp branch: 0x54,
-  0x37 and 0x15 are combat only (mode 0), so each asks the two lines and the yes/no of the current character (Y removes
-  its memorised copy), then the miscast test, no cast (`CampCast.RunFor`).
+  lightning breath 0x58 and the thrown lightning 0x84 fire at the aim the last fight left;
+- the rays 0x57 search and measure, and their casts would take `:12e1`'s camp branch: 0x54, 0x37 and 0x15 are combat
+  only (mode 0), so each asks the two lines and the yes/no of the current character (Y removes its memorised copy),
+  then the miscast test, no cast (`CampCast.RunFor`).
+
+**No arena outside a fight** (s114). The fight's end `tpov_0057:004b` frees the arena (FreeMem 0x4E9) and sets DS:6EAC /
+6EAE to nil; only the next fight's start `tpov_005d:1030` allocates it again (no other write; before the first fight
+the pointer is the zeroed data segment's nil). What stays is the slot table DS:66BD (+0 x, +1 y, +3 size; count
+DS:66C0) and its creatures DS:6D4F as the last fight left them (monster records freed by the same routine's lists
+DS:7575 / 7579). So outside a fight: the distance `tpov_00ed:2708` writes 0000:0006 (1, then 0) and its flood
+`tpov_011c:08d8` walks the sight lines over 0000:0000 (the interrupt table and the BIOS data as terrain) from the stale
+slots; the flight `tpov_00ed:1aa4`, the bolt (the grid through `tpov_0121:0505`) and the target search
+`tpov_008d:3e44` read it too. Machine data: an original bug, **fixed** (`original-bugs.md`): each special stops at
+its first arena read with what came before done:
+- the spit 0x56 and the bite 0x83: the pick, DS:6FBD, the 1d100 roll, then (an other creature held) the distance:
+  stop (the bite's missed roll stops it before the distance anyway);
+- 0x58: the round test, DS:6FAF = 0x24, "breathes", the pick, the aim moved from the stale slot's square (Core keeps
+  no slots outside a fight; the moved aim is overwritten by the next fight's pick before it is read), the
+  invisibility removed, then the flight: stop (no bolt, byte 3 not counted, the actions not ended);
+- 0x84: the round test, "throws lightning", the pick, the invisibility removed, then the flight: stop;
+- 0x57: the other creature cleared, then the search: stop (no other creature, so the rounds end and the casts are
+  never reached);
+- the gazes and the cone breaths never reach the arena outside a fight (the mode-0 pick lists no one, done = 0).
+The flight reads the arena (+2 / +3, the view's corner, and the redraw `tpov_0121:09dd`) whenever its path is longer
+than two steps (read from the code: the oracle traps the flight, so its cases show the bolt's reads instead); the
+bolt then reads it through the grid lookup `tpov_0121:0505` for every cell on the map. An aim off the map (the round
+counter's case below) gives a bolt that reads no cell, but its flight there is longer than two steps.
+Confirmed under emulation (s114): the handler oracle's camp cases run with DS:6EAC = nil and the low-memory watch
+widened to 0..0x4FF (the arena is 0x4E9 bytes): of the 36 camp cases each, 0x56 36 and 0x57 36 read low memory, 0x83
+15 (the other 21 missed the roll), 0x58 23 (the other 13 failed the round test), 0x84 21 (the other 15: 14 with the round
+counter 4 or more, and one whose aim lies off the map, so the bolt reads no cell; its six-step flight, trapped by the
+oracle, reads the arena in the program); the gazes' and the cones' 36 each never
+read it and still match. The fight cases are unchanged. Core: `EffectHandlers.CotabArenaNil`;
+`Specials_outside_a_fight_stop_at_the_nil_arena_with_the_fix` (the nil-read and short-flight cases, nothing changed).
 Core reaches the camp's spells through `EffectHandlers.CampSpells` (set by `CampCast`) and the answers through
-`EffectHandlers.CampHooks`. Confirmed under emulation: 36 camp cases per special and 0x57 (324; ten 0x58 cases read
+`EffectHandlers.CampHooks`. The Client (s114) gives the Items page's handler engine on Curse both: the camp's engine
+(`CampContextFor`), whose `CampHooks` are the camp cast's answers (`CampScreens.CastHooks`: the two lines at rows 19 / 20
+and the yes/no, the member pick, START 0x2383's clear); where those lines fall over the Items page is not compared
+with DOSBox-X `[?]` (with the fix no shipped data reaches a special from Ready).
+**MOGION's item as loot** (s114, read from the scripts): MOGION (MON3CHA block 24) is loaded only in ECL3 block 18
+(`LOADMON #24, #1` at 0x974F with 5 × monster 25 and 6 × monster 17, `COMBAT` at 0x975D, after the altar scene);
+that block never sets $7EE3 (only ECL4 blocks 34, 35 and 37 do), so on a win in which she is killed every item she
+carries, this one too, goes to the treasure list with its readied byte cleared (`cotab-after-combat.md` §4) and the
+loot menu offers it. Not played to that fight `[?]`. Confirmed under emulation: 36 camp cases per special and 0x57 (324; ten 0x58 cases read
 through a nil record), the aim and round counter given, compared with the list DS:744E / 744F, DS:756F and the yes/no
 count besides the usual state (`cotab_handler_oracle.py`, `Every_handler_of_DS_6FC4_matches_the_program`).
 

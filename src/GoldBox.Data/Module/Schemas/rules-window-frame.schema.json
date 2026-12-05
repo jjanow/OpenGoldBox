@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WindowFrameDocument",
+  "type": "object",
+  "properties": {
+    "symbol": {
+      "type": "integer"
+    },
+    "viewSymbol": {
+      "type": "integer"
+    },
+    "top": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "divider": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "bottom": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "left": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "middle": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "right": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "viewTop": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "viewBottom": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "viewLeft": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "viewRight": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "fightLeft": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "fightMiddle": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "fightRight": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "source": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    }
+  },
+  "required": [
+    "top",
+    "divider",
+    "bottom",
+    "left",
+    "middle",
+    "right",
+    "viewTop",
+    "viewBottom",
+    "viewLeft",
+    "viewRight",
+    "fightLeft",
+    "fightMiddle",
+    "fightRight"
+  ]
+}

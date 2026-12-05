@@ -20,7 +20,11 @@ public enum CampActivity { Cast = 1, Memorise = 2, Scribe = 3 }
 /// slot or scroll byte was pending, the scroll it is on (scroll lists), and the spell level when a level heading
 /// comes before it (the level differs from the previous row's; the first row always has one).
 /// </summary>
-public sealed record CampSpellRow(int Spell, bool Pending, byte[]? Scroll, int? HeadingLevel);
+public sealed record CampSpellRow(int Spell, bool Pending, byte[]? Scroll, int? HeadingLevel)
+{
+    /// <summary>Curse's lists count a repeated spell on one row (DS:4B60, shown " (n)" above 1); PoR's rows are 1.</summary>
+    public int Count { get; init; } = 1;
+}
 
 /// <summary>One line of the camp's Display list (0x187ED) for a character's effect.</summary>
 /// <param name="Spell">The spell 1..56 whose table effect (+10) is the effect id, else 0.</param>
@@ -52,6 +56,12 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     /// <summary>Base item slot 11..13 (0x2A255; 0x2463D's scan): the item holds scroll spells.</summary>
     public Func<byte[], bool> Readable { get; } = readable;
+
+    /// <summary>
+    /// Curse (set by the Client on a Curse game): the castable test <c>tpov_00c2:001e</c>(character, id) the lists
+    /// <see cref="CotabSpellLists"/> use; null = PoR's lists.
+    /// </summary>
+    public Func<EclCharacter, int, bool>? CotabCastable { get; init; }
 
     private int Level(int spell) => Table[spell & 0x7F].Level;
 
@@ -252,6 +262,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public List<CampSpellRow> List(EclCharacter c, ListKind kind, Func<byte[], int>? itemSlot = null)
     {
+        // Curse: tpov_00c2:0a74 modes 0, 1, 5 (:05b9); the scroll modes 3 / 6 below with Curse's identification.
+        if (CotabCastable is { } castable && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
+            return CotabSpellLists.Build((int)kind, c, Table, id => castable(c, id));
         var rows = new List<(int Spell, bool Pending, byte[]? Scroll)>();
         switch (kind)
         {
@@ -277,7 +290,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                 {
                     if (!Readable(it))
                         continue;
-                    if (c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && itemSlot?.Invoke(it) == 12))
+                    if (CotabCastable is not null
+                            ? CotabSpellLists.Identifies(c, itemSlot?.Invoke(it) ?? 0)
+                            : c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && itemSlot?.Invoke(it) == 12))
                         it[Hidden] = 0;
                     if (it[Hidden] != 0)
                         continue;
@@ -299,9 +314,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// scroll still hidden lists nothing; else each non-zero byte 0x3C–0x3E in order, through the row routine 0x272A5
     /// (level and name of the byte AND 0x7F, a byte above 0x7F marked pending), with the level headings.
     /// </summary>
-    public static List<CampSpellRow> ScrollList(SpellTable table, EclCharacter c, byte[] scroll, int slot)
+    public static List<CampSpellRow> ScrollList(SpellTable table, EclCharacter c, byte[] scroll, int slot, bool cotab = false)
     {
-        if (c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && slot == 12))
+        // Curse (tpov_00c2:0a74 mode 2 → :0912(0) on DS:72B6): the same rows through :03ed, its own identification.
+        if (cotab ? CotabSpellLists.Identifies(c, slot) : c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && slot == 12))
             scroll[Hidden] = 0;
         var rows = new List<(int Spell, bool Pending, byte[]? Scroll)>();
         if (scroll[Hidden] == 0)

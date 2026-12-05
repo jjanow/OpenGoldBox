@@ -480,6 +480,8 @@ public sealed class ListPage
             Chrome.Text(f, font, col + 1, row, w[1..], rest);
             if (i == _action && usable)
                 Chrome.AmigaGadget?.Entry(f, col, row, w);   // under Amiga: the pressed gadget, not a lit word
+            if (i == _action && usable && Chrome.InverseLit && Chrome.AmigaGadget is null)
+                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:01e9) [?] the gap after it
         }
         Chrome.Text(f, font, 0, HintRow(r), Fit(Hint(r, input), 40), Chrome.Grey);
     }
@@ -573,6 +575,8 @@ public sealed class ListPage
             Chrome.Text(f, font, col + 1, row, w[1..], rest);
             if (i == _action && usable)
                 Chrome.AmigaGadget?.Entry(f, col, row, w);   // under Amiga: the pressed gadget, not a lit word
+            if (i == _action && usable && Chrome.InverseLit && Chrome.AmigaGadget is null)
+                font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:01e9) [?] the gap after it
         }
         if (input.LastDevice != InputDevice.Keyboard)
             Chrome.Text(f, font, 0, ActionRow - 1, Fit(Hint(r, input), 40), Chrome.Grey);

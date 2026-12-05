@@ -159,6 +159,11 @@ public sealed class TradeContext
     /// </summary>
     public Func<EffectHandlers>? ItemEffects { get; init; }
 
+    /// <summary>Curse's spell table and magic-user slot rows DS:44AB (the kit's) for its item handler
+    /// <c>tpov_00af:1b04</c> (<see cref="CotabItemHandler.Ready"/>), which Curse's Ready <c>tpov_00af:1ed6</c> runs
+    /// outside a fight as in one; null: not Curse (PoR's 0x2AEEA runs).</summary>
+    public (SpellTable Spells, byte[]? MageSlotRows)? CotabItemRules { get; init; }
+
     /// <summary>
     /// The item handler 0x2AEEA (kind 0x3E &gt; 0x7F) run by the Items page's Ready outside a fight (0x2250A): the
     /// handler on an <see cref="ItemEffects"/> engine with its messages shown as START 0x16EC / 0x1693 show them outside
@@ -173,7 +178,10 @@ public sealed class TradeContext
         fx.Event += (who, e) => shown.Show(who, e, fx);
         try
         {
-            fx.CallHandler(item[ItemCommands.Kind], c, item, removed);
+            if (CotabItemRules is { } cotab)
+                CotabItemHandler.Ready(fx, c, item, removed, cotab.Spells, cotab.MageSlotRows);
+            else
+                fx.CallHandler(item[ItemCommands.Kind], c, item, removed);
         }
         finally
         {

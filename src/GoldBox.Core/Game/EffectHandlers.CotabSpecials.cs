@@ -8,7 +8,8 @@ namespace GoldBox.Core.Game;
 // call reaches them there (in the program, readying an item whose kind byte is 0x80 runs the fire breath, tpov_00af:1b04; the engine fixes that, s113). They pick
 // through DS:72BA entry 0 with ai = 1: in a fight tpov_008d:2231 (FightSpells.PickAuto for the current character),
 // outside the camp's tpov_00c2:114d (CampCast.PickFor); the breaths hit through Curse's bolt (tpov_00c2:3986 / :3a44)
-// and cone (:17cf). Matched under emulation in and outside a fight (cotab_handler_oracle.py, CotabHandlerTableTests).
+// and cone (:17cf). Matched under emulation in and outside a fight (cotab_handler_oracle.py, CotabHandlerTableTests);
+// outside a fight the arena is nil and those that read it stop there (s114 fix, CotabArenaNil).
 public sealed partial class EffectHandlers
 {
     /// <summary>The handlers of this file; true when handled.</summary>
@@ -61,6 +62,17 @@ public sealed partial class EffectHandlers
         Diag($"[?] Curse's special 0x{id:X2} needs the spells (FightSpells)");
         return null;
     }
+
+    /// <summary>
+    /// Outside a fight the arena DS:6EAC is nil: the fight's end <c>tpov_0057:004b</c> frees it and only the next
+    /// fight's start <c>tpov_005d:1030</c> allocates it again (the slots DS:66BD / 66C0 and their creatures DS:6D4F
+    /// stay as the last fight left them). A special that then reads the arena (the distance <c>tpov_00ed:2708</c>, the
+    /// flight <c>:1aa4</c>, the bolt, the search <c>tpov_008d:3e44</c>) reads the interrupt table and the BIOS data as
+    /// terrain, and the distance writes 0000:0006: the machine's data, an original bug (confirmed under emulation, the
+    /// handler oracle's camp cases read low memory). Fixed: the special stops at that read, with everything before it
+    /// done (docs/re/original-bugs.md). True when the arena is nil.
+    /// </summary>
+    private bool CotabArenaNil => !InCombat;
 
     /// <summary>
     /// DS:72BA entry 0 (spell, ai = 1, var done) for the current character: in a fight <c>tpov_008d:2231</c>, the AI's
@@ -150,6 +162,9 @@ public sealed partial class EffectHandlers
             Diag("[?] a Curse spit or bite with no other creature: the distance reads 0000:xxxx");
             return;
         }
+        // outside a fight the distance reads the nil arena (the bite first tests its roll): stopped there (fixed)
+        if (CotabArenaNil)
+            return;
         if (Geometry is null)
         {
             Diag("[?] a Curse spit or bite needs the distance (IFightGeometry)");
@@ -193,15 +208,24 @@ public sealed partial class EffectHandlers
             return;
         if (CotabSpecialFight(0x58) is not var (f, s))
             return;
-        if (Geometry is not CombatMap map || !map.OnMap(c))
+        var map = Geometry as CombatMap;
+        if (!CotabArenaNil && (map is null || !map.OnMap(c)))
         {
             Diag("[?] Curse's lightning breath needs the combat map");
             return;
         }
         F.DamageFlags = 0x24;
-        var (px, py) = map.Position(c);
         CotabLine(c, EffectTexts.CotabBreathes, 10, true);
         CotabSpecialPick(f, s, 0x33);
+        if (CotabArenaNil)
+        {
+            // outside a fight: the square comes from the slots the last fight left (Core keeps none) and the aim moved
+            // from it is not read before the next fight's pick; the invisibility goes, then the flight reads the nil
+            // arena: stopped there (fixed)
+            RemoveInvisibility(c);
+            return;
+        }
+        var (px, py) = map!.Position(c);
         int ax = (sbyte)(byte)(px + Math.Sign((sbyte)(byte)s.Aim.X - px)), ay = (sbyte)(byte)(py + Math.Sign((sbyte)(byte)s.Aim.Y - py));
         if (ax == px + 1)
             ax++;
@@ -292,15 +316,18 @@ public sealed partial class EffectHandlers
             return;
         if (CotabSpecialFight(0x84) is not var (f, s))
             return;
-        if (Geometry is not CombatMap map || !map.OnMap(c))
+        var map = Geometry as CombatMap;
+        if (!CotabArenaNil && (map is null || !map.OnMap(c)))
         {
             Diag("[?] Curse's thrown lightning needs the combat map");
             return;
         }
-        var (px, py) = map.Position(c);
         CotabLine(c, EffectTexts.CotabThrowsLightning, 10, true);
         CotabSpecialPick(f, s, 0x33);
         RemoveInvisibility(c);
+        if (CotabArenaNil)
+            return; // outside a fight the flight reads the nil arena: stopped there (fixed)
+        var (px, py) = map!.Position(c);
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)s.Aim.X, (sbyte)(byte)s.Aim.Y));
         bool rebound = false;
         s.CotabBoltHit(ref rebound, 0, 4, DamageDiceRoll(16, 6), s.Aim.X, s.Aim.Y);
@@ -356,9 +383,15 @@ public sealed partial class EffectHandlers
     {
         if (CotabSpecialFight(0x57) is not var (fight, s))
             return;
+        if (CotabArenaNil)
+        {
+            // outside a fight the search (:41c1 → :3e44) reads the nil arena: stopped there (fixed), the other creature
+            // cleared before it; with no other creature the rounds end, so the camp casts are never reached
+            F.Record(c).Other = null;
+            return;
+        }
         if (Geometry is null || fight is not { } f)
         {
-            // outside a fight the search (:41c1) and the distances read the combat map the last fight left `[?]`
             Diag("[?] handler 0x57 needs the combat map (the search and the distance)");
             return;
         }
@@ -431,7 +464,8 @@ public sealed partial class EffectHandlers
     /// picks (<see cref="FightSpells.CastNow"/> with <see cref="FightSpells.PickAuto"/>). Outside a fight the cast's camp
     /// branch (<see cref="CampCast.RunFor"/>): the three spells 0x54, 0x37 and 0x15 are combat only (target mode 0), so
     /// the two lines and the yes/no (<see cref="CampHooks"/>; Y removes the current character's memorised copy), the
-    /// miscast test, no cast. Confirmed under emulation (the handler oracle's camp cases).
+    /// miscast test, no cast. Outside a fight 0x57 no longer reaches it (the search reads the nil arena first,
+    /// <see cref="CotabArenaNil"/>); the camp branch was matched under emulation with a map given (s112).
     /// </summary>
     private void CotabRayCast(FightSpells s, int spell)
     {

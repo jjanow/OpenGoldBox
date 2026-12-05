@@ -1658,7 +1658,12 @@ public sealed class ExploreScreen : IScreen
                 AmigaMenuCharacter(f, font, col + j, text[j], new AmigaMenuPens(menuPen, menuPen));
             return;
         }
-        Chrome.Text(f, font, col, MenuRow, text, KeyColour(k));
+        // Curse: a key wait drawn as a one-entry menu is that entry lit, colour 0 on the lit colour (tpov_0104:01e9;
+        // DOSBox-X s114: the summary's press-enter line inverse).
+        if (Chrome.InverseLit && k.AsMenu && k.Colour is null && AmigaView.KeyColour(k) is null && text.TrimEnd() is { Length: > 0 } lit)
+            font.Draw(f, col * 8, MenuRow * 8, lit, 0, Chrome.White);
+        else
+            Chrome.Text(f, font, col, MenuRow, text, KeyColour(k));
     }
 
     private static byte KeyColour(KeyRequest k) => AmigaView.KeyColour(k) ?? k.Colour ?? (k.AsMenu ? Chrome.White : MenuPromptColour);
@@ -1839,7 +1844,9 @@ public sealed class ExploreScreen : IScreen
             // the Client entered without one; a load always has the map buffer, PorGame.Loaded).
             // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
             // modes 2 and 6; DOSBox-X s112, the loot after an overland fight: PIC 1 in the box): no view under it.
-            if (!(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null)))
+            // The end game (DS:4FD3 = 7, tpov_00ac:111c) draws its PICs at (3, 3) whatever the view.
+            if (!(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
+                    || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState)))
             {
                 Chrome.Text(f, font, 3, 7, "NO VIEW", Chrome.Cyan);
                 return;
@@ -1958,6 +1965,8 @@ public sealed class ExploreScreen : IScreen
         if (amiga)
             items = AmigaView.MenuCase(items);
         int col = start;
+        // Curse (tpov_0104:01e9): the lit entry's cells in colour 0 on the lit colour (CursePlacedWords below).
+        var placed = Chrome.InverseLit && gadget is null && !amiga ? new List<(int Col, int Cap, string Word)>() : null;
         for (int i = 0; i < items.Count; i++)
         {
             var w = items[i];
@@ -1965,6 +1974,7 @@ public sealed class ExploreScreen : IScreen
                 col = start + columns[i];
             if (col + w.Length > 40)
                 break;
+            placed?.Add((col, col + (hotkey is null ? 0 : Math.Max(0, w.IndexOf(hotkey(i)))), w));
             if (amiga)
             {
                 for (int j = 0; j < w.Length; j++)
@@ -1991,6 +2001,8 @@ public sealed class ExploreScreen : IScreen
                 gadget?.Entry(f, col, MenuRow, w);
             col += w.Length + 1;
         }
+        if (placed is not null)
+            Chrome.InverseEntry(f, font, MenuRow, placed, selected, white);
     }
 
     /// <summary>

@@ -376,6 +376,42 @@ DS:72A4 ≠ 0x50; mode 1 with DS:72A4 = 0x50 draws PIC 80's first frame at (3, 3
 (`PIC1` block 80)**: while it is the loaded PIC, the outdoor redraws leave the screen alone (the start menu's Begin
 `tpov_00a7:01cc`, PROGRAM 0 `tpov_003c:30fe`, the encounter loop `tpov_003c:20bd` and LOADFILES test it too).
 
+**The encounter draw** `tpov_004c:0580`(state DS:8B62, distance, picture, sprite) (SETUPMON, APPROACH, the encounter
+loop; read s114, `EncounterHost.DrawCotab`). With no close-up up (DS:8B63 = 0): a sprite up → DS:759A := 1 and the
+view redraw `:00ba`; none up → when the area map is on (DS:7228) it is turned off with the same redraw, then **only in
+3D** ($4BE6 ≠ 0) the `SPRIT` set of the sprite is loaded (`:0103`, flag 1; DS:72A4 := sprite), DS:8B62 := 1, DS:8B7F
+:= 1. Then the set is drawn at distance + 1 (`tpov_0110:074d`) **only while DS:4FD3 = 4**. So outdoors nothing is
+loaded or drawn and the big picture stays (PoR's 0x7A21 draws a sprite at slot 2 on the overland). The close-up:
+when (DS:8B63 = 0 or DS:8B86 ≠ $7EE1), distance 0, DS:4FD3 = 4 and (DS:8B85 = 0 or DS:4FD9 ≠ 0; PoR's DS:84E9 /
+49F6 by shape `[?]`): DS:8B86 := $7EE1, DS:8B7C := 1; $7EE1 = 255 → the `PIC` set (DS:72A4 := picture) and its first
+frame at (3, 3); else head + body `:0543` and DS:8B7D := 0; DS:8B63 := 1. Unlike PoR a different head redraws the
+close-up while one is up.
+
+**The PIC set's name** DS:7292: `:0103` skips the load only when both the name and the id match; `:0556` frees any set
+(also a caller's own) and always writes DS:7292 := "" and DS:72A4 := 0xFF. **The camp** `tpov_009d:242b`: DS:729B :=
+DS:7292, DS:72A5 := DS:72A4, DS:4FD3 := 2, the redraw (mode 2: `PIC` 29 loaded); at its end, when the first three
+characters of DS:729B are `PIC` (constant `:2427`), `:0103(DS:7246, 0, DS:72A5, DS:729B)` loads it back (a kept 0xFF
+loads nothing); a kept sprite or an empty name is not loaded back, DS:72A4 stays 29. The redraw `tpov_00ed:2a29`
+**mode 6** (the loot screens `tpov_0045:0dfc` / `:0f2e` / `:10c3`) loads `PIC` 1 into DS:72A4. Mode 1 draws PIC 80's
+first frame when DS:72A4 = 0x50, else HEAD / BODY DS:4FDF / 4FDE (`tpov_0110:05d8`: ids DS:7288 / 728D, not DS:72A4).
+
+**The end game** `tpov_00ac:111c` (PROGRAM 8, read s114; `CotabEndGame`): DS:4FD4 := DS:4FD3, DS:4FD3 := 7. The
+texts are the unit's Pascal constants (GAME.OVR offset = 0x265C6 − 0xC87 + unit offset), flowed through `root:5178`
+into (1, 17)–(38, 22) colour 10, the first of each page clearing the window:
+1. page `:0c87`, `:0cb6`, `:0ceb`, `:0d21`; the key line `root:561a` (`:0d5b`, colour 13, one key; row 24 not cleared);
+2. page `:0d76`…`:0e15`; `tpov_00ac:0b79(1, 0x4A, 3, 3)`; key line, `tpov_0104:07ee` (row 24 cleared);
+3. page `:0e4f`…`:0ef2`; `0b79(1, 0x4B, 3, 3)`; key line, clear;
+4. page `:0eff`…`:0f95`; $4CFF (area 0x3FE) := 1, `0b79(byte((10 − DS:4FC2) × 2), 0x4D, 3, 3)`, $4CFF := 0 `[?]` (its
+   reader not found); HEAD / BODY 0x41 loaded (`tpov_0110:05d8(0x41, 0x41)`) and drawn at (3, 3) (`:06dc(1, 3, 3)`);
+5. page `:0f9b`…`:102a`; key line, clear; **BIGPIC 0x7A** loaded and drawn (`tpov_0110:080c` / `:087a`);
+6. page `:104e`…`:10f4`; `tpov_00ac:09f4` until a key (DS:4AFA): bursts of 1–3 groups of 2–6 from (0x41, 0x41)
+   with random speeds (35–54, −(50–54)), drawn and erased over the picture `[?]` (not ported: the Client waits for a key);
+then DS:4FD3 := DS:4FD4 and the redraw `tpov_00ed:2a29`. `0b79(loops, pic, x, y)` loads `PIC` block pic into a set
+on its own stack (`:0103`, so DS:72A4 := pic and DS:7292 := `PIC`), draws its frames in turn at (x, y), each until
+its delay × `root:9982` hundredths have passed (`root:5668`), counts a pass each time it wraps past the last frame and
+stops after `loops` passes (the last frame stays); then frees that set (`:0556`: DS:72A4 := 0xFF, DS:7292 := ""; the
+frames of DS:7246 stay allocated). `[?]` Not run under emulation or seen in DOSBox-X.
+
 **The overland marker** (`tpov_0109`): in the horizontal menu routine `tpov_0104:03d8`, while DS:4FD3 = 3, DS:72AA =
 0x79 and DS:72A4 ≠ 0x50, an 8 × 8 cell of colour 15 (DS:8C90, filled 0xFF at the start-up) blinks at column
 DS:0A4A[$4CA1], row DS:0A6A[$4CA1] (in cells; `:0005` reads the index, area word 0x342 = $4CA1). Before the menu's
@@ -410,7 +446,7 @@ The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 |---|---|
 | 0 | `tpov_00a7:0000` and `:01cc` (the training hall, as PoR's 0 `[?]`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
 | 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it; the main program then starts a new game at its start menu (§7 "After the area loop"). VM: `EclVm.LeaveArea` |
-| 8 | end game: $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; a question and, on yes, the save (`tpov_00a1:3f5e`) `[?]` (the sequence is the host's); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
+| 8 | end game: the end sequence `tpov_00ac:111c` (§5b "The end game"), DS:8B89 := 1, $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; the start menu's `tpov_00a7:01cc`, a question (`tpov_0104:11e4`) and, on Y, the save (`tpov_00a1:3f5e`) (the host's; `CotabEndGame.Finish` does the writes, DS:8B89 not modelled); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
 | 9 | camp: PC saved, `tpov_003c:3094` (vector 2, the camp menu `tpov_009d:242b`, vector 3 when a rest was interrupted, redraw), PC restored, **then EXIT, always** (no guard cell like SotSB's $4C38) |
 
 Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.

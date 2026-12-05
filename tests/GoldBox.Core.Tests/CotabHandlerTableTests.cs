@@ -42,9 +42,16 @@ public partial class CotabSpellProgramTests
     /// <summary>Cases whose result is the program's undefined data, not compared: an item handler (0x93) given an effect
     /// record reads +0x3D past its 9 bytes; a hold (0x8B, 0x90) whose param names a combat slot past the case's
     /// creatures reads a stale entry of DS:6D4F; Constitution's save bonus (0x61) for a Constitution outside 4..20 reads
-    /// stack residue (the s50 fix, docs/re/original-bugs.md).</summary>
+    /// stack residue (the s50 fix, docs/re/original-bugs.md). Outside a fight (the camp cases) the lightning breath 0x58
+    /// and the thrown lightning 0x84 whose flight ran with no nil read: the oracle traps the flight (tpov_00ed:1aa4,
+    /// which reads the nil arena DS:6EAC past two steps) and the aim lay off the map, so the bolt read no cell (Core
+    /// stops at the flight, the s114 fix).</summary>
     private static bool Undefined(JsonElement k, int id)
     {
+        if (id is 0x58 or 0x84 && k.TryGetProperty("camp", out var cp) && cp.GetInt32() != 0
+            && k.GetProperty("result").TryGetProperty("log", out var log)
+            && log.EnumerateArray().Any(e => e[0].GetString() == "flight"))
+            return true;
         var who = k.GetProperty("creatures")[k.GetProperty("who").GetInt32()];
         var rec = Convert.FromHexString(who.GetProperty("record").GetString()!);
         int node = k.GetProperty("node").GetInt32();
@@ -282,6 +289,41 @@ public partial class CotabSpellProgramTests
         Assert.Equal(0, item[3]);
         CotabItemHandler.Run(c, item, readied: false, new CotabItemCalls(fx), kit.Spells, []);
         Assert.Null(EffectHandlers.FindEffect(c, 0x59));
+    }
+
+    /// <summary>The s114 fix (docs/re/original-bugs.md): outside a fight the arena DS:6EAC is nil (freed by the fight's
+    /// end tpov_0057:004b), and the spit 0x56, the bite 0x83, the lightning breath 0x58, the thrown lightning 0x84 and
+    /// the rays 0x57 read it (the oracle's camp cases read low memory, or, for a short flight, go on with the stale grid).
+    /// Core stops at that read: no damage, no status change, no other creature for the rays, no map diagnostic.</summary>
+    [HandlerOracleFact]
+    public void Specials_outside_a_fight_stop_at_the_nil_arena_with_the_fix()
+    {
+        int n = 0, cases = 0;
+        var seen = new HashSet<int>();
+        foreach (var k in HandlerCases.Value)
+        {
+            n++;
+            int id = k.GetProperty("id").GetInt32();
+            if (id is not (0x56 or 0x83 or 0x58 or 0x84 or 0x57) || !k.TryGetProperty("camp", out var cp) || cp.GetInt32() == 0)
+                continue;
+            var res = k.GetProperty("result");
+            if (!res.TryGetProperty("nilRead", out _) && !Undefined(k, id))
+                continue;
+            cases++;
+            seen.Add(id);
+            var hp = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
+            var r = ReplayHandler(k, n, [], asProgram: false);
+            for (int i = 0; i < r.All.Count; i++)
+            {
+                Assert.Equal(hp[i][FightRules.Hp], r.All[i][FightRules.Hp]);
+                Assert.Equal(hp[i][FightRules.Status], r.All[i][FightRules.Status]);
+            }
+            if (id == 0x57)
+                Assert.Null(r.Fight.Record(r.All[k.GetProperty("who").GetInt32()]).Other);
+            Assert.DoesNotContain(r.Effects.Diagnostics, d => d.Contains("combat map") || d.Contains("IFightGeometry"));
+        }
+        Assert.Equal(5, seen.Count);
+        Assert.True(cases >= 100, $"{cases} cases");
     }
 
     [HandlerOracleFact]

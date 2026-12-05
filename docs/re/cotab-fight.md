@@ -55,6 +55,13 @@ DS:6528 the thrown item; $7F33 = 0), with these differences:
 - For every creature, **trigger 8 and then trigger 0x16** (PoR: 8 only).
 - The arena (`:1030`): the 3D arena while the area word 0x1CC (VM $4BE6, the view flag) is not 0, else the
   wilderness (PoR: DS:49FA = 1).
+  The same word picks the ground tiles: DUNGCOM (0x19 tiles at 0) when not 0, else WILDCOM (0x21 tiles at 0), then
+  RANDCOM (6 at 0x22) as PoR. Core `PorFight.DungeonArena` (builder and the Client's combat screen; s114: the screen
+  had read DS:49FA and drew Curse's outdoor arena with DUNGCOM). DOSBox-X vs Client on save C (s112 recipe; the save
+  goes in the game copy's `SAVE\` folder, the program's save path DS:5C0A): both the wilderness ground.
+- The continue question (`:09b3`) is the yes/no routine `tpov_0104:11e4(15, 10, 13, text)`: DS:72AE = 2, so it opens
+  on No, as PoR's 0x2D9A0; the Client does the same (`CombatPlayer.YesNo`, selected 1). DOSBox-X and the Client
+  (s114) both open on No and Return answers No; only the lit entry's look differs (Curse inverse, the Client white).
 - Placement (`:1380`, PoR 0xDB48): PoR skips the 3D walls while DS:49FA > 1; Curse skips them while DS:4FD3 = 3,
   but the fight has set DS:4FD3 = 5 before its start, so Curse always reads the walls of the map buffer, outdoors the
   map last loaded. The rest is PoR's (`:1233` takes `tpov_0121:0d04`, the probe with two more out-arguments).

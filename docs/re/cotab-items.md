@@ -83,7 +83,13 @@ the table, which Core's `SpellTable` answers as empty `[?]`).
 ## The item handler (`:1b04`, new in Curse)
 
 Ready (`:1ed6`) runs it after readying (readied = 1) or unreadying an item with kind +0x3E > 0x7F, on the current
-creature, where PoR's Ready calls the effect handler 0x2AEEA. Core `CotabItemHandler.Run`. The kind's low 7 bits:
+creature, where PoR's Ready calls the effect handler 0x2AEEA. Ready tests no DS:4FD3 around the call, so it runs
+the same in the camp, the shop and the other venues as in a fight (decompiled s114). Core `CotabItemHandler.Run`,
+through `CotabItemHandler.Ready` from the fight (`FightKit`) and outside one (the Client's `TradeContext.ItemHandler`
+with `CotabItemRules`, s114: before, the camp's Ready ran PoR's 0x2AEEA on Curse). Tried on Xvfb (s114, save A with
+a test ring of kind 0x84, +0x3D 0x5F on the paladin: camp → View → Items → R left the ring unreadied and took 5 HP,
+49 → 44; MOGION's item, kind byte 0x80: readied, a camp save carries effect 0x59, unreadied it is gone). Curse's start
+menu View (`PartyMenuFlow`) still runs PoR's 0x2AEEA `[?]`. The kind's low 7 bits:
 
 | Kind | What |
 |---|---|

@@ -99,4 +99,25 @@ public sealed class CotabFightTests
         FightPlacement.Start(por, map, Area(g));
         Assert.Equal(40, por.Run(40)); // PoR's fight has no such limit
     }
+
+    /// <summary>
+    /// <c>tpov_005d:1030</c>: Curse picks the ground tiles (DUNGCOM / WILDCOM) and the builder by the view flag $4BE6,
+    /// not by DS:49FA; PoR by DS:49FA = 1 (0xD81B). The Client's combat screen draws with the same choice.
+    /// </summary>
+    [Fact]
+    public void DungeonArenaFollowsTheViewFlagOnCurse()
+    {
+        var m = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13) { ViewMode = 1 };
+        m.Write(m.Profile.Cells.ViewFlag, 0);
+        Assert.False(PorFight.DungeonArena(m)); // outdoors (save C's SAVE 0 → $4BE6): the wilderness
+        Assert.Equal(0, PorFight.Area(m, null, 80).ViewMode);
+        m.Write(m.Profile.Cells.ViewFlag, 1);
+        m.ViewMode = 0;
+        Assert.True(PorFight.DungeonArena(m));
+        Assert.Equal(1, PorFight.Area(m, null, 80).ViewMode);
+        var por = new EclMemory { ViewMode = 1 };
+        Assert.True(PorFight.DungeonArena(por));
+        por.ViewMode = 3;
+        Assert.False(PorFight.DungeonArena(por));
+    }
 }

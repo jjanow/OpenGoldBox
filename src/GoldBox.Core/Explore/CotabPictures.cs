@@ -33,10 +33,52 @@ public static class CotabPictures
     /// The PIC loader <c>tpov_0110:0103</c>'s id store: a load of <paramref name="id"/> (not 0xFF, which loads nothing)
     /// frees the set first (<c>:0556</c>) and keeps the id in DS:72A4.
     /// </summary>
-    public static void PicLoaded(EclMemory m, byte id)
+    public static void PicLoaded(EclMemory m, byte id, string name = PicFile)
     {
-        if (id != 0xFF)
-            m.LoadedPicture = id;
+        // tpov_0110:0103: nothing when the name and id are the loaded ones, or for id 0xFF; else the set is freed
+        // (:0556), DS:7292 := name, DS:72A4 := id (also when the block turns out missing).
+        if (id == 0xFF || (id == m.LoadedPicture && name == m.LoadedPictureName))
+            return;
+        m.LoadedPictureName = name;
+        m.LoadedPicture = id;
+    }
+
+    /// <summary>The free <c>tpov_0110:0556</c> on any set: DS:7292 := "" and DS:72A4 := 0xFF.</summary>
+    public static void Freed(EclMemory m)
+    {
+        m.LoadedPictureName = "";
+        m.LoadedPicture = 0xFF;
+    }
+
+    /// <summary>The PIC sets' file name <c>PIC</c> (PICTURE, the camp's and the loot's PICs).</summary>
+    public const string PicFile = "PIC";
+
+    /// <summary>The encounter sprites' file name <c>SPRIT</c> (<c>tpov_004c:0576</c>).</summary>
+    public const string SpriteFile = "SPRIT";
+
+    /// <summary>The camp's PIC (<c>tpov_00ed:2a29</c> mode 2) and the loot's (mode 6).</summary>
+    public const byte CampPicture = 0x1D, LootPicture = 1;
+
+    /// <summary>
+    /// The camp menu <c>tpov_009d:242b</c>'s start: the loaded set's name DS:7292 kept in DS:729B and its id DS:72A4 in
+    /// DS:72A5 (returned), DS:4FD3 := 2 and the redraw <c>tpov_00ed:2a29</c> (mode 2: PIC 29 loaded).
+    /// </summary>
+    public static (string Name, byte Id) CampEnter(EclMemory m)
+    {
+        var kept = (m.LoadedPictureName, m.LoadedPicture);
+        PicLoaded(m, CampPicture);
+        return kept;
+    }
+
+    /// <summary>
+    /// The camp menu's end (<c>tpov_009d:25af</c>–<c>:25e4</c>): when the kept name's first three characters are
+    /// <c>PIC</c> (constant <c>:2427</c>), that set is loaded back (<c>tpov_0110:0103</c> with DS:729B and DS:72A5);
+    /// a kept id 0xFF loads nothing. Any other set (a sprite, the head / body, none) is not: DS:72A4 stays 29.
+    /// </summary>
+    public static void CampLeave(EclMemory m, (string Name, byte Id) kept)
+    {
+        if (kept.Name.Length >= 3 && kept.Name[..3] == PicFile)
+            PicLoaded(m, kept.Id, kept.Name);
     }
 
     /// <summary>
@@ -45,7 +87,7 @@ public static class CotabPictures
     /// </summary>
     public static void Load(EclMemory m, byte n)
     {
-        m.LoadedPicture = 0xFF; // tpov_0110:0556
+        Freed(m); // tpov_0110:0556
         if (m.BigPicture == n)
             return;
         m.BigPicture = n;
@@ -96,7 +138,8 @@ public static class CotabPictures
 
     /// <summary>
     /// The redraw <c>tpov_00ed:2a29</c>'s outdoor mode (DS:4FD3 = 3): DS:759A := 1, then the view redraw only while
-    /// DS:72A4 ≠ 0x50. Other modes draw their own layout (the 3D one, the camp's): no big picture stays on the screen.
+    /// DS:72A4 ≠ 0x50. Other modes draw their own layout (the 3D one, the camp's): no big picture stays on the screen;
+    /// mode 2 loads the camp's PIC 29 and mode 6 the loot's PIC 1 (DS:72A4).
     /// </summary>
     public static void InterfaceRedraw(EclMemory m, bool outdoors, bool leftArea)
     {
@@ -105,9 +148,13 @@ public static class CotabPictures
         {
             if (m.LoadedPicture != KeepsScreen)
                 ViewRedraw(m, outdoors, leftArea, null);
+            return;
         }
-        else
-            m.BigPictureShown = null;
+        m.BigPictureShown = null;
+        if (m.GameMode == 2)
+            PicLoaded(m, CampPicture); // the camp's PIC 0x1D (tpov_0110:0103 into DS:7246, not drawn here)
+        else if (m.GameMode == 6)
+            PicLoaded(m, LootPicture); // the loot's PIC 1
     }
 
     /// <summary>

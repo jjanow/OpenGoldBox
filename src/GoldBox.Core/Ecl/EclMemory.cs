@@ -289,6 +289,12 @@ public sealed class EclMemory
     /// </summary>
     public byte LoadedPicture { get; set; } = 0xFF;
 
+    /// <summary>
+    /// Curse DS:7292, the file name of the loaded PIC set (<c>PIC</c>, <c>SPRIT</c>, …; the disk digit is added at the
+    /// read): "" after a free (<c>tpov_0110:0556</c>). Not saved.
+    /// </summary>
+    public string LoadedPictureName { get; set; } = "";
+
     /// <summary>Curse DS:72AA, the id of the loaded big picture (0xFF: none; the fight's start frees it). Not saved.</summary>
     public byte BigPicture { get; set; } = 0xFF;
 
