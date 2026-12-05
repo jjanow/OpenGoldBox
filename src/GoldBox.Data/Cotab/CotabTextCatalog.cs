@@ -106,6 +106,7 @@ public static class CotabTextCatalog
         ["Msg.ShopMoneyLeft"] = 0x7D64,
         ["Msg.ShopGoBack"] = 0x7DB7,
         ["Msg.MakesCamp"] = 0x1B34A,
+        ["Msg.CampPrompt"] = 0x1B382, // hand: "Camp:" with no trailing space (PoR's has one); the items follow at column 5 (DOSBox-X s121)
         ["Msg.QuitToDos"] = 0x1B388,
         ["Msg.NoAreaMapHere"] = 0x18902,
         ["Msg.EncounterMenuParley"] = 0x2969,

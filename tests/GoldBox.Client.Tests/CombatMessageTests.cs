@@ -347,4 +347,51 @@ public class CombatMessageTests
         Assert.Null(view.MovePrompt);
         Assert.Equal("", string.Concat(view.Panel.Lines.Skip(9)).Trim()); // the message window cleared at the end
     }
+
+    [Theory]
+    [InlineData(FightProgram.Cotab, FightNotice.Turned)]
+    [InlineData(FightProgram.Cotab, FightNotice.Destroyed)]
+    [InlineData(FightProgram.Por, FightNotice.Turned)]
+    [InlineData(FightProgram.Por, FightNotice.Destroyed)]
+    public void Curse_turned_and_destroyed_lines_show_the_creature_in_the_panel(FightProgram program, FightNotice notice)
+    {
+        // tpov_008d:1228 (DOSBox-X s121, Shara against Lizard Men and Bugbears given a turn row, speed 4): the panel
+        // shows the creature; "IS TURNED" comes with the effect picture's (speed + 1) × 4 frames of 70 ms and no hold
+        // (1.54 s seen); "IS DESTROYED" stays through the removal's hold root:57f9 = speed × 100 ms; then the lines
+        // go. PoR's routine prints either line with its own pause (speed × 225 ms).
+        var seen = new List<(TimeSpan Wait, bool Animation, string Panel)>();
+        var view = new CombatView { Speed = 4 };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = program };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                seen.Add((d.Duration, d.Animation,
+                    string.Join(" ", view.Panel.Lines.Select(l => l.Trim()).Where(l => l.Length > 0))));
+            return null;
+        }, view);
+        var undead = Creature("Wight", 1);
+        chooser.Notice(notice, undead);
+        string line = chooser.Text[notice == FightNotice.Turned ? CombatMsg.IsTurned : CombatMsg.IsDestroyed].Trim();
+        Assert.All(seen, f => Assert.Contains(line, f.Panel));
+        var holds = seen.Where(f => !f.Animation).Select(f => f.Wait.TotalMilliseconds).ToList();
+        if (program == FightProgram.Por)
+            Assert.Equal([900.0], holds);
+        else if (notice == FightNotice.Turned)
+        {
+            Assert.Empty(holds);                                          // no game-speed hold after the frames
+            Assert.Equal(20, seen.Count(f => f.Animation && f.Wait == TimeSpan.FromMilliseconds(70)));
+        }
+        else
+        {
+            Assert.Equal([400.0], holds);                                 // the removal's hold, Curse's 100 ms a step
+            // tpov_0121:0e6f: nine 10 ms frames of the two removal pictures before the hold
+            Assert.Equal(9, seen.Count(f => f.Animation && f.Wait == TimeSpan.FromMilliseconds(10)));
+            Assert.False(view.HitMarkerAlt);
+        }
+        if (program == FightProgram.Cotab)
+            Assert.StartsWith("WIGHT", seen[0].Panel.ToUpperInvariant()); // the creature's own panel
+        Assert.Equal("", string.Concat(view.Panel.Lines.Skip(9)).Trim()); // the lines cleared at the end
+    }
 }

@@ -87,7 +87,8 @@ PoR has no cleric spells above level 3, so the level 4 and 5 slot counts are 0 (
 is PoR's own loop (`CampRest.Run(ui, quiet: true)`), with its 1-HP day heal, preparation and interruption; the heal is
 PoR's 0x2C647 (`EffectHandlers.RestoreHitPoints(c, n, false)`), so a rotting member is not healed, as in PoR.
 The Client's camp line puts Fix before Exit and, as Curse, starts the items right after the prompt's colon
-(`CampCare.MenuLine`).
+(`CampCare.MenuLine`). On a Curse module Fix is on the line whatever the option says (s121,
+`CampCare.FixOffered`: it is Curse's own menu; DOSBox-X: `cotab-spells.md` §18).
 
 ## REST re-memorising (P): not in Curse, not in SotSB
 

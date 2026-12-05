@@ -43,7 +43,10 @@ public class CombatStartMessageTests
     [InlineData(4, 900)]
     [InlineData(1, 225)]
     [InlineData(0, -1)]
-    public void The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update(int speed, int pauseMs)
+    [InlineData(4, 400, FightProgram.Cotab)] // tpov_005d:1c3b: root:57f9, speed × 100 ms
+    [InlineData(9, 900, FightProgram.Cotab)]
+    public void The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update(int speed, int pauseMs,
+        FightProgram program = FightProgram.Por)
     {
         // 0xE430: row 24 cleared, PauseOnly (speed × 225 ms, nothing at speed 0), then the text at column 0 in colour
         // 10 with no pause after it (the arena build and the combat screen follow).
@@ -55,7 +58,7 @@ public class CombatStartMessageTests
                 seen.Add(d);
             return null;
         }, view) { Text = Texts() };
-        chooser.BattleBegins();
+        chooser.BattleBegins(program);
         var lines = seen.Select(d => d.BottomLine).ToList();
         if (pauseMs >= 0)
         {

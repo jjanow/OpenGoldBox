@@ -65,7 +65,9 @@ public sealed class CotabProgramTests
         string[] other = ["Msg.HmenuButton", "Msg.Interrupted", "PartyMsg.ModifyPrompt", "CombatMsg.SelectCoin", "Msg.LostDuel",
             "Msg.InSpellBook", "Msg.ToBeMemorised", "Msg.ToBeScribed", "Hall.ToChooseFrom", "Msg.RestMenu",
             // s117, paired by their neighbours in the routine: a space more, and the temple's other wording
-            "Msg.TradeSelectCoin", "Msg.SelectCoin", "CombatMsg.SpellItemUncursed"];
+            "Msg.TradeSelectCoin", "Msg.SelectCoin", "CombatMsg.SpellItemUncursed",
+            // s121, seen in DOSBox-X: the camp prompt with no trailing space
+            "Msg.CampPrompt"];
         foreach (var (k, s) in curse)
             if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k) && !k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal))
                 Assert.Equal(por[k], s);

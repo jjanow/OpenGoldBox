@@ -217,7 +217,7 @@ the 25 blocks.
 | 3A | DELAY | 0 | 0 | 0x3214 | | |
 | 3B | SPELL | 3 | 3 | 0x373C | no residue; every member searched; real destinations (§5a) | 2 |
 | 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
-| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1. DS:8B88 is the area loop's "whole layout owed" byte (§7, "The loop's redraw"); DS:8B7A has **no reader** (s117: four writes in GAME.OVR, here, EXIT `tpov_003c:00e4` := 0 and the two inits, none in START). The frame draw `tpov_0110:000a(ptr, flag, col, row)` draws nothing for a nil pointer; else, with $4CFF = 0 and flag 0 the plain copy `root:3347`, otherwise (the flag is 1 here) the recolour `root:3853` while $4CFF ≠ 0 and `root:2c23` unmasked at cell (col − 1, row − 1) + the view blit `root:3548`: the first frame of **whatever set is in DS:7246** (PIC, SPRIT, …) goes to (3, 3) at its own size. No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` (a PIC set's frame is drawn; a sprite set's first frame is not drawn by the Client `[?]`: no shipped script was seen running CLEARBOX with one loaded) | |
+| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1. DS:8B88 is the area loop's "whole layout owed" byte (§7, "The loop's redraw"); DS:8B7A has **no reader** (s117: four writes in GAME.OVR, here, EXIT `tpov_003c:00e4` := 0 and the two inits, none in START). The frame draw `tpov_0110:000a(ptr, flag, col, row)` draws nothing for a nil pointer; else, with $4CFF = 0 and flag 0 the plain copy `root:3347`, otherwise (the flag is 1 here) the recolour `root:3853` while $4CFF ≠ 0 and `root:2c23` unmasked at cell (col − 1, row − 1) + the view blit `root:3548`: the first frame of **whatever set is in DS:7246** (PIC, SPRIT, …) goes to (3, 3) at its own size. No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` (a PIC set's frame is drawn; a sprite set's first frame is not drawn by the Client. s121, all 25 scripts disassembled: the sprite loader `tpov_004c:0580` is called by SETUPMON, APPROACH and ENCMENU only; CLEARBOX is in scripts 80 / 81 (11 town and area entries: `CLEARBOX; NEWECL n`, or `$4BE6 := 1; CLEARBOX; $4BE6 := 0; PICTURE 80`), 82 (three `CLEARBOX; PICTURE`), 4 ($865F `CLEARBOX; NEWECL 80`) and 16 ($9AD5, the first-entry scene called from the init, before any of its encounters). So a set left by an evaded overland encounter can still be loaded at an entry's CLEARBOX, but in every case the next opcode draws the same 88 × 88 box again (the PICTURE, or the new script's view) with no key wait or delay between: the sprite frame is never seen standing. DOSBox-X s121 at script 16's entry: the blank box, as the Client. Not ported for that reason; a script that waits after such a CLEARBOX would show the difference `[?]`) | |
 | 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
 | 3F | FIND SPECIAL | 1 | 1 | 0x3BAE | flags cleared; "=" when `tpov_00ed:2345` finds effect v on the current character (the list at record 0xF2, next +5, byte 0 the id), else "≠" | 2 |
 | 40 | DESTROY ITEMS | 1 | 1 | 0x3C02 | each member in list order (next +0x189); each item (list +0x14D, next +0x2A) whose byte +0x2E is v goes to `tpov_00ed:159c` (unlinked, freed); then `tpov_00ed:0c20` on the member (item / stat recalculation, `[?]` not modelled). The current character is not changed | 13 |
@@ -477,6 +477,16 @@ Random(4) = 0 (the argument 1; so the generator moves per matching pixel), then 
 (`:0511`), steps its frame on every pass instead of by the delay (`:058a`) and clears $4CFF when a key is taken
 (`:07b7`). `[?]` The recolour is not drawn by the Client; DOSBox-X not compared.
 
+**The opening's arm picture** (s121; save A: Load, Begin, Return for page 2 with PICTURE 10, Return for the
+corridor). PIC 10 has three frames; the menu wait plays them as PoR's does (`tpov_0104:0522`–`:05ac`: the frame drawn
+on every pass through `tpov_0110:000a`, the next frame once GetTime `root:5668` has moved by the frame's delay dword
+× 10 centiseconds, the clock restarted by every menu call). DOSBox-X (EGA, 10000 cycles) and the Client, the window
+grabbed as fast as the X server gives it for 6 s: each frame holds 0.20–0.25 s on both (delay 2: 4 timer ticks), in
+the same order; each of the three frames is the same on both, 0 pixels apart (the "36 pixels in 14 cells" of s120
+were two different frames of the loop: the pairs are 23–30 pixels in 10–13 cells apart). After the second Return
+both show the corridor, 0 pixels apart outside the Client's help lines (text rows 20–22; during the pages its key
+hints on rows 12–13, 536 pixels in 19 cells). Nothing to fix.
+
 **The overland marker** (`tpov_0109`): in the horizontal menu routine `tpov_0104:03d8`, while DS:4FD3 = 3, DS:72AA =
 0x79 and DS:72A4 ≠ 0x50, an 8 × 8 cell of colour 15 (DS:8C90, filled 0xFF at the start-up) blinks at column
 DS:0A4A[$4CA1], row DS:0A6A[$4CA1] (in cells; `:0005` reads the index, area word 0x342 = $4CA1). Before the menu's
@@ -583,14 +593,25 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
     1. The top-of-loop command read (`tpov_0099:08df`; `0099:002A`) sets the selected character and, while no
        switch is pending (DS:47F9 = 0), $4BF2 = DS:8B78 (`CommandReadWritesScriptId`, `EclVm.CommandRead(true)`).
        The read itself (`tpov_0099:08df`, read whole): $7EC9 (area 0x592) = 0; with DS:4FD3 = 4 it loops on the
-       Area / Cast / View / Encamp / Search / Look menu until a key ends it. A (area view, only when globals 0x1F6
-       allows it, else a message) toggles DS:7228 and redraws; C casts (`tpov_009d:04d5`) when the current record's
+       Area / Cast / View / Encamp / Search / Look menu until a key ends it. A (area view, only when globals 0x1F6,
+       the cell $4BFB, is 0, else a message; the position line `tpov_00ed:2b66` drops its "x,y " by the same
+       cell: `EclAreaLoopRules.NoAreaMapCell`, s121) toggles DS:7228 and redraws; C casts (`tpov_009d:04d5`) when the current record's
        0x195 is 0; V views (`tpov_00af:0b70`); E ends the read (camp, above); S: $7ECA xor 1; L: $7ECA or 2,
        `tpov_00b6:03fa(2, 1)`, DS:4FCD = DS:4FC5, ends the read. Extended keys: up (0x48) runs `tpov_0099:0765` and
        ends the read (the forward step); down / left / right turn the facing DS:722B by 4 / 6 / 2 (mod 8), recompute
        DS:722C (`tpov_0116:06a2`) and redraw (left and right with the step sound DS:25C2). Any other key goes to
        `tpov_00af:32cf` (selection) and `tpov_00ed:0798` on the current character. Each pass ends with
        `tpov_00ed:2b66`. The key returned is the last one read.
+       **Return, ',' and '.'** (s121): the menu is `tpov_0104:03d8(flag, 0, 1, 15, 10, 13, words, "")`. With a
+       colour argument non-zero the routine takes Return: it answers the lit word's hotkey (the letter of entry
+       DS:72AE in the word string; 0x0D only when that letter is 0), so the read runs the lit word as if its letter
+       was typed. ',' and '.' move DS:72AE one word back / on, wrapping, redraw the line and read on. DOSBox-X
+       (save A, Load, Begin, Return ×2 for the opening; AREA is lit): Return shows the area map, Return again the
+       view; '.' '.' Return opens View's page. So a third Return after the opening is the area map, not a page.
+       PoR's routine 0x2CC8C differs in the Return branch only: it answers 0x0D, which its command read 0x17254
+       matches with no word (nothing runs; read in the PoR program, not run); ',' / '.' are the same.
+       Client: `ExploreScreen.LitCommand` (Confirm on a Curse module's 3D line; the pad's A too) and
+       `MoveLitWord` (both games); `CotabCommandLineTests`, `PlayTests.Return_on_the_command_line_…`.
     2. While $7ECA > 1 or the key is E (and DS:4FE0 = 0): key E (OVR 0x399D) runs `tpov_009d:0000` (the
        overlay units' initialisers) and the camp routine `tpov_003c:3094` that PROGRAM 9 runs: vector 2 (DS:4FC7),
        the camp menu `tpov_009d:242b`, and after an interrupted rest the redraw `tpov_00ed:2a29` and vector 3

@@ -971,7 +971,24 @@ not. DS:744F is the first target, read by several routines without the count DS:
   2. The line from the caster to the aim is walked and each step's direction kept. The aim then moves on along that
      path (cycling) while the distance (the walk's, + 2 per straight and + 3 per diagonal path step) is below
      2 × length (a byte) and the aim is strictly inside the arena (x 1..48, y 1..23); then clamped to 0..49 / 0..24
-     (`:16b7`). An aim on the caster's own square leaves the path empty and the program reads a stack byte `[?]`.
+     (`:16b7`). **An aim on the caster's own square (s121)** (Aim > Manual, then Return or Target with the cursor
+     on the caster: the pick accepts it) leaves the path empty: the count − 1, a byte, is 255, so the walk reads
+     the 256 bytes from the path's start (BP − 0x53) in turn: + 2 for a byte of 0, 2, 4 or 6, + 3 for 1, 3, 5 or
+     7, nothing for any other, and the aim moves by DS:2696[byte] / DS:269F[byte] unchecked (the two 9-entry
+     tables, then the terrain table's bytes). On a cast those bytes are: the path's 50, which the zero-step
+     flight left as 8 (its direction list; logged for all three spells); BP − 0x21 the last index 0xFF (the tables
+     give 0, 0 there); − 0x20 the index itself, 51 (+1, 0); − 0x1F the distance, 0: + 2, and the step is read
+     again from the same byte, now 2 (east); − 0x1E a byte not yet set (8 from the flight for all three);
+     − 0x1D the stop flag 0 (north); from − 0x1C the cone's own line of no length: the caster's x, 0, y, 0, x,
+     0, y, 0, six zeros, x, 0, y, 0, the signs 0, the distance 0, the direction 8 — each 0 a step north, x and
+     y directions when below 8 and table bytes otherwise. So the aim ends north-east of the caster by an amount
+     that depends on its square (Fear from (42, 17) ends at (42, 12), item power 98 from (41, 2) at (48, 1)),
+     and the cone goes on from there with the range word and side byte of steps 3 and 5. The length is doubled
+     in place in the parameter. Core: `FightSpells.CotabConeOwnSquare` under `CotabAsProgram` (the tables from
+     the fixture, `CotabConeDirData`); oracle kind `selfcone`, 108 casts (36 a spell, 24 with targets): range
+     word, side byte and targets all match (`Cone_aimed_at_the_casters_own_square_matches_the_program`). Past
+     the line (BP − 4 and up: unset bytes, the saved BP, the return address; a length of 19 squares or more)
+     the frame is not modelled `[?]`. An original bug, fixed (`original-bugs.md`): the aim stays on the caster.
   3. The sight walk `tpov_011c:03f1` cuts the aim back to the first cell whose blocking height (terrain byte 2,
      DS:26A6) is above the caster's cell's sight height (byte 1, DS:26A5), unless the arena's line mode +6 is set. Its
      range is a word the cone never sets (stack residue): Core walks with no range (the length already bounds
@@ -981,8 +998,8 @@ not. DS:744F is the first target, read by several routines without the count DS:
      that stack word left. Under emulation with nothing forced: an AI cast through `:12e1` (0x57's Fear, 22 cones)
      reads **0**, written inside the same cast by the AI pick's own line code (the sight walk's write-back
      `tpov_011c:049c` and the line stepper `:023a` / `:02be` at the same depth), so the line stops after one step;
-     the breaths 0x5A / 0x80 read a word the handler's chain never writes (left from before the monster's turn; 0x1E75
-     in the oracle, no limit in practice). **s116 (the whole cast, oracle kind `playercone`, 120 casts of Fear, Cone of
+     the breaths 0x5A / 0x80 read a word their own pick leaves (s121, step 5: the overlay segment of `tpov_00ed`;
+     no limit in practice). **s116 (the whole cast, oracle kind `playercone`, 120 casts of Fear, Cone of
      Cold and item power 98 through `:12e1` with the fight's pick `tpov_008d:2231`, the Aim on scripted keys or the
      computer's, and the cast's flight run):** the word is the flight animation's dead frame (struct at BP − 0xAC, its
      step-direction list at BP − 0x94 filled with 8). Fear reads the line's StepY: aimed south 1 (the cone stops 2
@@ -1009,7 +1026,18 @@ not. DS:744F is the first target, read by several routines without the count DS:
      the end + (0, 7)). Core models the byte (`FightSpells.CotabConeSideResidue`, the bytes from the
      fixture: `CotabConeSideData`) under `CotabAsProgram`; the `playercone` oracle logs it (`coneDir`) and all 120
      casts' targets match, those with no creature on the middle line included (the fix changes some of them). The
-     breaths 0x5A / 0x80 make no flight: their byte is what was left before the monster's turn, not modelled.
+     breaths 0x5A / 0x80 make no flight. **Read under the oracle (s121,** a write hook on the stack over the 72
+     breath cases of `cotab_handler_oracle.py`, the AI's aim run for real): both are written during the handler's
+     own run before the cone (the pick's chain, by the two writers' places), the same way in every case. The range word (BP − 0x78) is the code segment pushed by the far call
+     at `tpov_00ed:261b` (in the enemies-in-range count `:25e0`): the segment
+     the overlay manager loaded unit `tpov_00ed` at (0x751E in the oracle). The walk's limit is 2 × word + 1 as a
+     word against a byte distance, so it limits only for a segment of 0x0000–0x007F or 0x8000–0x807F: the
+     machine's memory layout, no limit in practice. The side byte (BP − 0x76) is the low byte of the BP saved by
+     the prologue of a trigger dispatch `tpov_00e3:0414` called below the handler: a stack offset, fixed by the
+     depth of the monster's turn in the real program's stack and not known from the oracle (its stack base is
+     made up; 0x40 there) `[?]`. Neither can be modelled from the game's data, so the breaths keep the fixes
+     (no range limit, the middle line's last step); the fire breath (width 3) with nobody on its middle line is
+     the only case the byte decides. A DOSBox-X trace of SP at `tpov_00c2:17cf` in a breath would give the byte.
   6. DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.
   Then: Cone of Cold level d4 (`:13cc`) + level, element 10, the plain resolution. Fear: each target saves (type 4);
   failed → 0x8E for the duration of 84 (`22e1`: param 0, removal call, a save negates), combat record +0x10 = 1,
@@ -1162,9 +1190,9 @@ speed × 100 ms (`CampContext.CotabHold`; they held PoR's 225 ms × speed, 0.9 s
 row 24 (`DelayRequest.KeepCommandLine`; the Client blanked it); an empty Cast with no list drawn puts the shared cell
 on the first word (`ClientPlayer.MenuCellFirst`; the Client left CAST lit); the cast over the list clears the box with
 no frame (`TradeContext.ShowPageCleared`). Compared in DOSBox-X after the fix, 320×200 pixel compare:
-- command line, Mathew, nothing memorised: rows 14–24 equal during the line and after (rows 3–13 differ only by the
-  opening's arm picture, which the Client still shows after the opening where DOSBox-X shows the corridor `[?]`, not
-  this lane's);
+- command line, Mathew, nothing memorised: rows 14–24 equal during the line and after (rows 3–13 differed only by the
+  opening's arm picture, which the Client then still showed after the opening; fixed s117 (CALL $2E10), 0 pixels
+  apart s121, `cotab-ecl.md` "The opening's arm picture");
 - camp, Ledera, nothing memorised: equal but the camp fire's animation rows;
 - Philippe with Detect Magic and Read Magic memorised (camp Magic → Memorize, Home ×3 / End to the spells in DOSBox-X,
   the arrows do not move the list there; Rest): the list, "PHILIPPE CASTS / DETECT MAGIC", "PHILIPPE / IS AFFECTED"
@@ -1172,8 +1200,7 @@ no frame (`TradeContext.ShowPageCleared`). Compared in DOSBox-X after the fix, 3
   Magic), Client 0.48 / 0.36 / 0.32–0.40 s; after Exit (Escape) from the list on the command line both show AREA lit.
 The same with no `--cotab` on the module: identical frames. Tests: `CampScreenTests.An_empty_cast_flashes_the_no_spells_line_for_the_game_speed`,
 `A_cast_over_the_list_clears_the_box_with_no_frame_on_curse`, `A_refused_cast_holds_the_game_speed_and_resets_the_menu_cell_on_curse`.
-The refusals of step 2 are compared under unicorn (above), not in DOSBox-X (save A has no member out of play and no
-no-magic area at hand); the rest's lines: §18.
+The refusals of step 2 in DOSBox-X: s121, below (§18 "Seen in DOSBox-X").
 
 ## 18. The rest's screens `tpov_00b6` (s117)
 
@@ -1206,8 +1233,78 @@ frame 0 cells apart on rows 14–24, the same rest-time values under each line (
   (`CampContext.OutsideMessages`: Curse's hold resting or not).
 Client: `CampScreens.RestUi` (`Hold`, `SpellMessage`, `PartyHealed`, `Interrupted`), tests
 `CampScreenTests.The_rest_lines_hold_the_game_speed_with_no_key_on_curse`,
-`The_rest_menu_of_curse_takes_its_roles_by_position`. Not run in DOSBox-X: the heal line, the interruption and the
-stop question (read from the routine only).
+`The_rest_menu_of_curse_takes_its_roles_by_position`.
+
+### Seen in DOSBox-X (s121): the refusals, the heal line, the stop question, the interruption, the camp line
+
+**Test saves** (recipe; a `cotab_dosbox_game.py` copy, `MACHINE=ega`, 10000 cycles; the same files in the game folder
+the module is imported from, Client `--save B|C|D --seed 1`):
+- Members (shared by every slot): `CHRDATA1.SAV` (MATHEW) HP 0x1A4 = 20 of 49; `CHRDATA3.SAV` (TRAVIS) status
+  0x195 = 4, in play 0x196 = 0, HP 0x1A4 = 0. The party list shows TRAVIS light red with 0 HP.
+- Slots by `cotab_test_save.py GAME SAVE X --script 2 --pos 7,13,0 --map 1 --code 0x80DB=<hex>`: ECL2 block 2 (its init
+  `$8014` ends at once when $4BF2 = 2), the camp vector `$80DB` replaced. No script writes $4BE5 (the init clears it),
+  and the init clears $7ED2 / $7ED3 too, so cells set in the save would not survive the Load: the camp vector sets them.
+  - **B** `09000101d27e09006401d37e00`: SAVE #1,[$7ED2]; SAVE #100,[$7ED3]; EXIT (a roll every tick, 100 %).
+  - **C** `09000101e54b09000001d27e09000001d37e00`: SAVE #1,[$4BE5]; both rest cells 0 (a no-magic area).
+  - **D** `09000001d27e09000001d37e00`: both rest cells 0 (no interruption).
+- Keys in DOSBox-X: wait 20 s, Return, 3 s, Return, 3 s, P, 4 s, A, Return (the wheel), 4 s: the start menu (check
+  by a shot); L, the slot letter, 5 s, B, 6 s: the area screen with no opening text. Four boots of four reached the area this way (save A needs Return × 6 more for the opening text).
+- Frames: the DOSBox-X window grabbed with `xwd` every 30–100 ms after the key, the Client with `client_xvfb.sh
+  frames`; both reduced to 320×200 EGA indices and compared cell by cell. Leftovers in every compare: the camp fire's
+  animation (28–49 px in the picture, rows 3–4 and 10–13, columns 5–13) and the Client's two key hint lines on rows
+  12–13 while a menu waits (not shown during a hold).
+
+**Results, Client against DOSBox-X after the fixes below:**
+- **The camp line** (the shipped save A, Encamp): `CAMP:SAVE VIEW MAGIC REST ALTER FIX EXIT`, 40 columns, the prompt at
+  column 0 with no space after the colon and SAVE at column 5. Row 24: 0 px. Before: the Client showed PoR's
+  `CAMP: SAVE VIEW MAGIC REST ALTER EXIT` (no Fix unless the option CAMP FIX was on, the prompt PoR's).
+- **The refusals** (D: Encamp, End × 2 to TRAVIS, Magic; C, M, S): "TRAVIS" at (1, 18) in light red (his name
+  colour, out of play), "IS IN NO CONDITION TO CAST ANY SPELLS" / "… MEMORIZE SPELLS" / "… SCRIBE ANY SCROLLS" at
+  (1, 19) in colour 10, row 24 the Magic menu as it was (CAST, MEMORIZE, SCRIBE lit), then rows 18–22 cleared; after
+  Cast's refusal CAST is lit (DS:72AE = 1). Each of the three message frames and the frames after: 0 px on the whole
+  screen but the fire. (C: Encamp, Magic, C with MATHEW current): "MATHEW" in cyan, "CANNOT CAST SPELLS IN THIS
+  AREA": 0 px but the fire.
+- **The heal line** (D after the refusals: R (Magic's Rest), D, A, A = 02:00:00, R): at 288 ticks "REST TIME:
+  01:00:15" (the last 5th-tick line) with TRAVIS's handler message "TRAVIS" (cyan) / "GETS BACK UP" on rows 19–20
+  (the heal `tpov_00e3:23d5` on an unconscious member runs handler 0x4E; the party list not redrawn for it), then
+  "REST TIME: 01:00:00" and "THE WHOLE PARTY IS HEALED" at (1, 19), the party list with the new HP (MATHEW 21,
+  TRAVIS 1; TRAVIS, the current member, stays lit); at 576 ticks "REST TIME: 00:00:00" and the line again (22 and 2).
+  The three frames: 0 px but the fire. After the rest: rows 18–22 cleared, the Magic menu with CAST lit: 0 px but the
+  fire and the hints.
+- **The stop question** (the same rest again, any key while it runs): the rest-time line with the time left at that
+  tick (not only a 5th tick's: 01:05:10, 01:22:20), row 24 "STOP RESTING? YES NO" in colours 13 / 10 with **NO lit**.
+  N: the rest goes on. Y: rows 18–22 cleared, the Magic menu, the clock on the position line advanced by the time
+  rested. Client: row 24 and the screen 0 px but the fire, the rest-time digits and the clock's (the key's tick is not
+  the same one), and a hint line on row 12 while the question waits.
+- **The interruption** (B: Encamp, R, H, A = 00:01:00, R): at the first tick "REST TIME: 00:00:55" and "YOUR REPOSE
+  IS SUDDENLY INTERRUPTED!" at (1, 19) in colour 15, the rest-time menu still on row 24: 0 px but the fire. Then the
+  camp routine's redraw `tpov_00ed:2a29`: the whole screen cleared, the area's view, the party list, the position
+  line "7,13 N 00:05" **without CAMPING**, row 24 blank; then vector 3 (`$8122`: "LOADING...PLEASE WAIT" on row 24
+  while its picture loads, the picture, the encounter's one text line and the page prompt). The Client's frame
+  at the page prompt: 0 px but its hint lines; rows 23–24 while the text types: 0 px. The Client does not show the
+  loading line or the view before the picture (it loads nothing there).
+
+**Fixed s121:**
+- `CampRest` read PoR's cells $6DD2 / $6DD3 on Curse's memory, so **no rest on Curse was ever interrupted**; now
+  `CampRest.InterruptCells`: $7ED2 / $7ED3 under Curse's handlers (the words [DS:4FB6]+0x5A4 / +0x5A6;
+  `CampFixTests.A_rest_on_Curse_is_interrupted_by_Curses_cells`).
+- After an interrupted rest the Client kept the camp's position line (CAMPING) and the rest-time menu on row 24 under
+  vector 3's text: `ClientPlayer.Camp` now runs the interface redraw (`DrawInterface`) and clears row 24 on Curse.
+  Checked by the frame compare above only (no Client test rig starts Curse's camp from a save yet).
+- The camp line: Fix is on Curse's line whatever the option CAMP FIX says (`CampCare.FixOffered`; the option still
+  picks POOLS), and `Msg.CampPrompt` is paired with GAME.OVR 0x1B382 (`CampCareTests.
+  Curse_has_fix_on_its_camp_line_with_every_option_off`, `cotab-program-tables.md` §1).
+
+**Holds at 10000 cycles.** `root:57f9` is `root:868c`(DS:4FC2 × 100), the CRT unit's Delay (a loop over `root:86af`
+per millisecond, calibrated at start-up). At 10000 cycles the lines above stood 0.12–0.2 s at game speed 4 (the
+refusal 0.15 s, the heal line 0.2 s, the interruption 0.12 s), against the 0.39–0.40 s measured at 3000 cycles
+(§17, s116 / s117); a two-day rest took 1.2 s. `[?]` why the calibrated loop runs short at the higher cycle count
+(not decoded: the calibration `root:86af` was not read); the Client keeps speed × 100 ms.
+
+**Not seen:** the Client's own pace of the rest (a rest-time line every 0.1 s: two days take 11 s against 1.2 s in
+DOSBox-X at 10000 cycles) was not matched to a cycle count. The Client's `--save` start on these slots shows ENCAMP
+lit on the command line where DOSBox-X shows AREA after the start menu's Begin `[?]` (the shared menu cell after a
+Load; not a camp screen, not followed).
 
 ## Open
 
@@ -1221,7 +1318,8 @@ stop question (read from the routine only).
 - Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
   past level 12 are settled, §14).
 - Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
-  cone aimed at the caster's own square (§15 step 2: the empty path reads the flight's dead frame too, not modelled);
-  the breaths' range word and side direction (§15 steps 3 and 5: left from before the monster's turn).
+  cone aimed at the caster's own square past its own line (§15 step 2: a length of 19 squares or more);
+  the breaths' range word and side direction (§15 step 5, read s121: an overlay segment and a stack offset of the
+  real program, which the oracle's memory layout does not give; a DOSBox-X trace of SP at the cone would).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

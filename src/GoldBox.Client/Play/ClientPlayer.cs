@@ -1230,7 +1230,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // The fight start's line on the area screen (0xE430–0xE452). The program shows it before the arena is built;
         // the build draws nothing and only the arena's own dice, so showing it after FightKit.Create changes nothing.
         PlaySong?.Invoke(2);
-        Chooser.BattleBegins();
+        Chooser.BattleBegins(fight.Program);
         Chooser.Attach(fight);
         fight.State.Sound = Sound;
         try
@@ -1836,12 +1836,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         mem.InterfaceState = 2; // 0x196AC; the old value back on the way out (0x197F2)
         // Curse tpov_009d:242b: the loaded PIC set kept (DS:729B / DS:72A5), mode 2's PIC 29, the kept one back at the end
         (string, byte)? keptPicture = IsCotab() ? GoldBox.Core.Explore.CotabPictures.CampEnter(mem) : null;
+        bool interrupted;
         try
         {
             PlaySong?.Invoke(1);
             var camp = CampContextFor(t);
             t.UseItem = (who, item) => CampScreens.UseItem(camp, who, item);
-            return VenueScreens.Camp(camp, Resources.CampMenu);
+            interrupted = VenueScreens.Camp(camp, Resources.CampMenu);
         }
         finally
         {
@@ -1851,6 +1852,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             if (keptPicture is { } kept)
                 GoldBox.Core.Explore.CotabPictures.CampLeave(mem, kept);
         }
+        // Curse's camp routine tpov_003c:3094: after an interrupted rest the interface redraw tpov_00ed:2a29, then
+        // vector 3 (DOSBox-X s121: the area's view, the party list and the position line without CAMPING, row 24
+        // blank, before the script's picture and text; the rest-time menu stayed on row 24 under the script's text).
+        if (interrupted && IsCotab())
+        {
+            DrawInterface();
+            Interlocked.Increment(ref _bottomRowClears);
+        }
+        return interrupted;
     }
 
     /// <summary>

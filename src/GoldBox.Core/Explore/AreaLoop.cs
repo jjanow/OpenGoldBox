@@ -200,6 +200,12 @@ public sealed class AreaLoop
     /// <summary>The door and step rules of the running game (<see cref="EclAreaLoopRules.Doors"/>).</summary>
     public DoorRuleSet Doors => Vm.Profile.AreaLoop.Doors;
 
+    /// <summary>The running game's "no area map" cell (<see cref="EclAreaLoopRules.NoAreaMapCell"/>; PoR $49FB, Curse $4BFB).</summary>
+    public ushort NoAreaMapCell => Vm.Profile.AreaLoop.NoAreaMapCell ?? NoAreaMap;
+
+    /// <summary>The area map and the position line's "x,y " are allowed here (the cell is 0).</summary>
+    public bool AreaMapAllowed => Memory.Read(NoAreaMapCell) == 0;
+
     private ushort SearchCell => VmSteps ? Vm.Profile.AreaLoop.SearchModeCell ?? SearchMode : SearchMode;
 
     private ushort ReadCell(ushort cell) =>
@@ -293,7 +299,7 @@ public sealed class AreaLoop
         if (InterfaceMarker is not null)
             InterfaceMarkerCovered = true;
         Memory.Position.EventByte = EventHere();
-        if (Memory.Read(NoAreaMap) != 0)
+        if (!AreaMapAllowed)
             ShowAreaMap = false;
     }
 
@@ -543,7 +549,7 @@ public sealed class AreaLoop
                 return;
             case AreaCommand.TurnAround: Turn(Facing.Back(Memory.Position.Facing)); return;
             case AreaCommand.AreaMap:
-                if (Memory.Read(NoAreaMap) == 0)
+                if (AreaMapAllowed)
                 {
                     ShowAreaMap = !ShowAreaMap;
                     ViewOverBigPicture();

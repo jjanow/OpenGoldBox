@@ -751,7 +751,7 @@ false for every Curse script; area names from `CotabAreaNames` for 14 scripts (`
 monsters carry the 422-byte creature fields (`PorRecordFields.CotabCreature`). `ITEMS` goes to `records/itemTypes.json`
 with PoR's codec and Curse's `classBits` (§11), read from START.EXE. The shipped save goes to `saves/a.json`
 (`CotabEngineSave`, §15 "Curse"). The program (`CotabProgramImport`, `re/cotab-program-tables.md`): `text/en.json`
-(832 strings since s117: 414 paired with PoR's, 166 of Curse's own, the 252 item words `Item.Word*`; 100
+(832 strings since s117, 415 paired with PoR's since s121; then: 414 paired with PoR's, 166 of Curse's own, the 252 item words `Item.Word*`; 100
 spell names, the page prompt) and `rules/spells`, `experience`, `levelStats` (with `classLevels`, `slotGains` and
 `mageSlotRows`, §12), `turnUndead`, `aiSteps`, `randomItems`, `combatMap`, `creation` (the race / class list) under the
 `cotab-1.3` rules profile, whose dimensions are Curse's (100 spells,

@@ -33,6 +33,9 @@ DS:6520 is the current character, RandSeed (DS:47F0) random. Kinds:
   flush root:6952 and the delay root:868c returning at once) or the computer's (ai 1). Logged: the cone's range word
   (the word tpov_011c:03f1 reads through its range pointer when the cone tpov_00c2:17cf calls it: the stack residue
   of cotab-spells.md section 15 step 3) and the aim at the cone's entry; the target list and the aim after.
+- selfcone: the same casts aimed at the caster's own square (Aim > Manual, Return or Target on the caster): the
+  cone's path is empty (section 15 step 2). Also logged: the frame under the cone at its entry (conePath), the
+  aim after step 2 (coneEnd) and the cone's frame then (coneFrame); the fixture's head carries DS:2696.. (dirTables).
 The stat recalculation tpov_00ed:0c20 is trapped and logged (Core's Fight.Recalculate). Text, sound and drawing routines are trapped (they return at once). Out: the records' changed bytes, effect lists and
 items after,
 the cells named per kind, the log and RandSeed after. The output goes in tests/fixtures-private/cotab.
@@ -136,6 +139,7 @@ class Oracle:
         self.aim_real = False  # playercone: the pick's aim runs (Aim's letter menu answered from self.keys)
         self.keys = []
         self.in_cone = False
+        self.self_cone = False
         e.trap_ovr(AIM, self._aim)
         e.trap_start(0, KEY_FLUSH, Emu.ret(0))
         e.trap_start(0, DELAY, Emu.ret(2))
@@ -230,12 +234,20 @@ class Oracle:
             self.log.append(['coneRange', struct.unpack('<H', em.rb(seg * 16 + off, 2))[0]])
             # the byte after it (the cone's BP - 0x76): the side lines' direction as the cast left it (step 5)
             self.log.append(['coneDir', em.rb(seg * 16 + off + 2, 1)[0]])
+            if self.self_cone:  # the aim after the cone's step 2 (its 3rd and 4th parameters: var y, var x)
+                self.log.append(['coneEnd', em.rb(em.arg(14) * 16 + em.arg(12), 1)[0],
+                                 em.rb(em.arg(10) * 16 + em.arg(8), 1)[0]])
+                # the cone's frame from its path (BP - 0x55) to its last parameter (BP + 0x11) after step 2; the
+                # range word is its BP - 0x7A
+                self.log.append(['coneFrame', bytes(em.rb(seg * 16 + off + 0x7A - 0x55, 0x67)).hex()])
             self.in_cone = False
 
     def _cone(self, em):
         if self.aim_real:
             self.in_cone = True
             self.log.append(['coneAim', em.dsb(AIMX), em.dsb(AIMY)])
+            if self.self_cone:  # the frame the cone's path lies on (its BP - 0x55 .. BP - 1; BP = SP - 2 at the entry), as the cast left it
+                self.log.append(['conePath', bytes(em.rb(em.stack() - 2 - 0x55, 0x55)).hex()])
 
     def _menu(self, em):
         # tpov_0104:03d8(text, text, five bytes, var key): 22 bytes of arguments; the letter is returned in AL
@@ -505,7 +517,7 @@ class Oracle:
                 self.trap_cast = False
             res['done'] = e.rb(lin(done), 1)[0]
             res['combat'] = e.rb(cb, COMBAT).hex()
-        elif k == 'playercone':
+        elif k in ('playercone', 'selfcone'):
             # the whole cast in a fight: 12e1 with the fight's pick (DS:72BA entry 0 = tpov_008d:2231) and its aim
             self.high_setup(case, ptrs, cur)
             self.state = {'map': True}
@@ -513,6 +525,7 @@ class Oracle:
             saved = e.dsptr(ROUTINES)
             e.set_dsptr(ROUTINES, e.unit_linear(PICK)[1:])
             self.aim_real = True
+            self.self_cone = k == 'selfcone'
             self.keys = [tuple(x) for x in case['keys']]
             done = e.alloc(2)
             e.wb(lin(done), [0])
@@ -666,6 +679,7 @@ def make_cases(rng, scale):
     pick_cases(random.Random(20261208), scale, add)
     race_cases(random.Random(20261209), scale, add)
     player_cone_cases(random.Random(20261210), scale, add)
+    self_cone_cases(random.Random(20261305), scale, add)
     return cases
 
 
@@ -703,6 +717,32 @@ def player_cone_cases(rng, scale, add):
             keys = [] if seq is None else [[ord(k) if isinstance(k, str) else k, x] for k, x in seq]
             add('playercone', sp, [pack(caster)] + ts, targets=[], places=places, cells=cells.hex(), fight=1,
                 ai=1 if seq is None else 0, keys=keys, linemode=rng.choice([0, 0, 0, 1]),
+                g=[rng.randrange(256), rng.randrange(256)], mods=[0, 0])
+
+
+def self_cone_cases(rng, scale, add):
+    """selfcone (s121): the cones cast whole as playercone does, aimed at the caster's own square (Aim > Manual, the
+    cursor left on the caster or walked away and back, then Return / Target): the path of cotab-spells.md section 15
+    step 2 is empty, and the cone reads its first direction from a byte it never set."""
+    seqs = [[('M', 0), (0x0D, 0)], [('M', 0), ('T', 0)], [('M', 0), (0x4D, 1), (0x4B, 1), (0x0D, 0)],
+            [('M', 0), (0x50, 1), (0x48, 1), ('T', 0)]]
+    for sp in (84, 92, 98):
+        for _ in range(12 * scale):
+            cx, cy = rng.randrange(1, 49), rng.randrange(1, 24)
+            places, taken = [(cx, cy, 1)], {(cx, cy)}
+            for _i in range(rng.choice([2, 3, 5, 8])):
+                for _t in range(100):
+                    x, y = cx + rng.randint(-4, 4), cy + rng.randint(-4, 4)
+                    if 0 <= x < 50 and 0 <= y < 25 and (x, y) not in taken:
+                        break
+                taken.add((x, y))
+                places.append((x, y, 1))
+            caster = creature(rng, levels=[0, 0, 0, 0, 0, rng.randrange(5, 15), 0, 0], status=0, inplay=1, hostile=0)
+            caster[0x1E] = sp
+            ts = [pack(creature(rng, hostile=1, inplay=1, status=0)) for _i in places[1:]]
+            keys = [[ord(k) if isinstance(k, str) else k, x] for k, x in rng.choice(seqs)]
+            add('selfcone', sp, [pack(caster)] + ts, targets=[], places=places, cells=(bytes([23]) * 1250).hex(),
+                fight=1, ai=0, keys=keys, linemode=rng.choice([0, 0, 0, 1]),
                 g=[rng.randrange(256), rng.randrange(256)], mods=[0, 0])
 
 
@@ -1501,8 +1541,10 @@ def main(argv):
         out.append(c)
     with open(argv[2], 'w') as f:
         head = {'source': 'GAME.OVR / START.EXE v1.3 run under unicorn (tools/scripts/cotab_spell_oracle.py)'}
-        if only == 'playercone':  # DS:0A12.. read past the four 8-byte side tables by an unset direction (0..255)
+        if only in ('playercone', 'selfcone'):  # DS:0A12.. read past the four 8-byte side tables by an unset direction (0..255)
             head['sideTables'] = bytes(o.e.dsb(0x0A12 + i) for i in range(0x118)).hex()
+            # DS:2696 / 269F, the two 9-entry step tables, read with any byte by a cone aimed at the caster's square
+            head['dirTables'] = bytes(o.e.dsb(0x2696 + i) for i in range(0x110)).hex()
         json.dump({**head, 'cases': out}, f, separators=(',', ':'))
         f.write('\n')
     print('%d cases' % len(out))

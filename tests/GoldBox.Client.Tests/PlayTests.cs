@@ -400,6 +400,30 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
+    /// <summary>PoR's command line (0x17254): the menu routine 0x2CC8C answers Return with 0x0D, which is no command
+    /// (Curse's answers the lit word's letter: <see cref="CotabCommandLineTests"/>); ',' / '.' move the lit word.</summary>
+    [Fact]
+    public void Return_on_the_command_line_runs_nothing_and_comma_and_full_stop_move_the_lit_word()
+    {
+        if (Dir() is null)
+            return;
+        var r = Start();
+        Settle(r);
+        long t0 = GameClock.TotalMinutes(r.Game.Memory);
+        int lit = r.Screen.MenuHighlight;
+        Press(r, GameAction.Confirm);
+        Assert.Null(r.Runner.Pending);
+        Assert.False(r.Screen.ShowingAreaMap);
+        Assert.Equal(t0, GameClock.TotalMinutes(r.Game.Memory));
+        Assert.Equal(lit, r.Screen.MenuHighlight);
+        Key(r, Keys.OemPeriod);
+        Assert.Equal((lit + 1) % 6, r.Screen.MenuHighlight);
+        Key(r, Keys.OemComma);
+        Assert.Equal(lit, r.Screen.MenuHighlight);
+        Assert.Equal(t0, GameClock.TotalMinutes(r.Game.Memory));
+        r.Runner.Dispose();
+    }
+
     [Fact]
     public void Encamp_opens_the_programs_camp_menu_and_view()
     {

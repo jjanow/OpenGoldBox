@@ -1138,7 +1138,7 @@ public sealed class CombatScreen
             int px = MapX + (x - _view.ViewX) * Square, py = MapY + (y - _view.ViewY) * Square;
             CombatArt.Draw(f, pic, px, py, Mirrored(c), clip);
         }
-        if (_view.HitMarker is { } hm && _art.Sprite(CombatArt.HitMarker) is { } skull)
+        if (_view.HitMarker is { } hm && _art.Sprite(CombatArt.HitMarker + (_view.HitMarkerAlt ? 128 : 0)) is { } skull)
             // On every cell of the creature's footprint (0x315FE–0x31682: 0x3073A for i = 0..3; DOSBox-X s38/s39: both
             // cells of the wild boar's). The whole picture, colour 0 included (DOSBox-X s30: the skull's three colour-0
             // pixels show colour 0 — grey under the combat palette — whatever lies under them; s29's "3 skull pixels").

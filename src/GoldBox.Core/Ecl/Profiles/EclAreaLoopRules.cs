@@ -120,6 +120,14 @@ public sealed class EclAreaLoopRules
     public ushort? SearchModeCell { get; init; }
 
     /// <summary>
+    /// The "no area map" cell (globals word 0x1F6): not 0, the A command prints its message instead of the map, the
+    /// view redraw clears the map flag and the position line leaves the "x,y " out. PoR $49FB (0x17254, START
+    /// 0x34AB), Curse $4BFB (<c>tpov_0099:08df</c>, <c>tpov_00ed:2b66</c>; DOSBox-X s121: script 49 shows "S 03:00").
+    /// Null: PoR's cell (<c>AreaLoop.NoAreaMap</c>; SotSB's not read).
+    /// </summary>
+    public ushort? NoAreaMapCell { get; init; }
+
+    /// <summary>
     /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's
     /// <c>AreaLoop.Step</c>), Curse $7EC9 (area offset 0x592). Null: not read (SotSB).
     /// </summary>

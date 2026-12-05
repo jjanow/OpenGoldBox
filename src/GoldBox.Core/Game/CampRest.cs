@@ -112,6 +112,15 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// <summary>VM cells (zone $6B00 + 0x5A4 / 0x5A6): rest ticks between interruption rolls, and the roll's percent.</summary>
     public const ushort SafeTicksCell = 0x6DD2, InterruptPercentCell = 0x6DD3;
 
+    /// <summary>Curse's cells of the same two words (<c>tpov_00b6:0cef</c>: [DS:4FB6]+0x5A4 / +0x5A6 = VM $7ED2 / $7ED3;
+    /// its camp vectors write them, e.g. ECL2 block 2 $8108: 96 ticks, 10 %, and the script init clears both).</summary>
+    public const ushort CotabSafeTicksCell = 0x7ED2, CotabInterruptPercentCell = 0x7ED3;
+
+    /// <summary>The game's interruption cells: Curse's $7ED2 / $7ED3 under Curse's handlers, else PoR's $6DD2 / $6DD3.</summary>
+    public static (ushort SafeTicks, ushort Percent) InterruptCells(EclMemory memory) =>
+        memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab
+            ? (CotabSafeTicksCell, CotabInterruptPercentCell) : (SafeTicksCell, InterruptPercentCell);
+
     /// <summary>Rest ticks per whole-party heal (0x2463D: 0x120, a day of 5-minute ticks).</summary>
     public const int HealTicks = 288;
 
@@ -191,14 +200,15 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
             HealTick(ui, quiet);
             PrepTick(ui, prepare);
             PrepBaseTick(ref tick, ui);
-            ushort safe = Memory.Read(SafeTicksCell);
+            var (safeCell, percentCell) = InterruptCells(Memory);
+            ushort safe = Memory.Read(safeCell);
             if (safe > 0)
             {
                 State.IntervalTicks++;
                 if (State.IntervalTicks >= safe)
                 {
                     State.IntervalTicks = 0;
-                    if (FightRules.Dice(random, 1, 100) <= Memory.Read(InterruptPercentCell))
+                    if (FightRules.Dice(random, 1, 100) <= Memory.Read(percentCell))
                     {
                         ui.Interrupted();
                         stop = true;

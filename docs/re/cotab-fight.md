@@ -252,22 +252,66 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   a former cleric (+0x109 = 0) turns with column 0, which reads the row before's column 10, and a
   cleric with both levels turns with only its current one. Fixed: the column is L (`original-bugs.md`; test `CotabTurnProgramTests.Column_counts_the_old_cleric_level`).
   `ColumnCotab(c, asProgram: true)` gives the program's column for the oracle.
-- After each creature turned or destroyed DS:75FF = 1 (the panel's flag) and the panel `tpov_00ed:0a2d`, and
-  `tpov_00ed:186f` after each target and at the end: display.
+- Each creature affected (read s121): `tpov_0121:1356`(0, 3, creature) = with DS:7600 set (the map display's flag
+  `[?]`: the attack, the cast, the AI and the step write it) the view scroll `tpov_0121:09dd`(8, 3, its square) (PoR's
+  ScrollView, delta 3, no direction), then DS:75FF = 1 (the panel's flag) and the panel `tpov_00ed:0a2d` **of the
+  creature** (the cleric's line goes with the panel). Turned: combat +0x10 = 1, then `tpov_00ed:218a`(text, 1,
+  creature) = the effect message: the effect picture (cell 0x16), the scroll when it is not wholly in view, the
+  effect sound DS:25B6, the line from row 10 (`:1788`(0, 10)), the picture's four frames (`root:2c23`, Delay(70)
+  each) DS:4FC2 + 1 times, and no hold (`root:57f9` only at speed 0, where it waits nothing). Destroyed: the line
+  `:1788`(0, 10) with no pause, the removal `tpov_0121:0e6f` (below), then status 8, in play 0. `tpov_00ed:186f`
+  clears the lines after each creature and at the end.
+- **The removal `tpov_0121:0e6f`** (every death of Curse's fight; PoR 0x3154B) in a fight, for a creature with no
+  body entry yet: the scroll when not wholly in view, the cell redraw `:0572`, the body sound DS:25B8, then **nine
+  frames** k = 0..8: the picture DS:66B0 + 4 × (k mod 2) on each footprint cell in view (`root:2c23` mode 5),
+  copied (`root:3548`), Delay(10); a party member (combat +0x13 = 0) gets its body entry and terrain 0x1F (not over
+  0x1E); the hold `root:57f9`; the cell redraw, the icon off the map (slot size 0, grid rebuilt `:03e7`), the scroll
+  to the view's centre, combat +3 / +6 / +0 / +7 = 0. Outside a fight: the sound and the hold only. The two pictures
+  are COMSPR 11 (the skull on colour 4) and 11 + 128 (on colour 12); PoR's shows the one picture for its pause.
+  The Client: `CombatChooser.Downed` (`CombatView.HitMarkerAlt`), on Curse's fights only.
 - **The lines** (read and seen in DOSBox-X s117, save A's Shara, cleric 5, against two Dracoliches; T on her menu):
   the cleric's line goes in the panel from row 10 with no pause of its own (`tpov_00ed:1788`(0, 10)), then
-  `tpov_0104:07ee` (`[?]` not read) and the hold `root:57f9`; row 24 is blank under it (the menu does not stay) and
-  the panel is not cleared after it. With nothing affected the line goes on **row 24** (`tpov_00ed:172c`: row 24
+  `tpov_0104:07ee` = `root:4fea`(0x28, 0, 0x18, 0): row 24's 40 columns filled with spaces (read s121; it is why
+  the menu does not stay) and the hold `root:57f9`; the panel is not cleared after it. With nothing affected the
+  line goes on **row 24** (`tpov_00ed:172c`: row 24
   cleared, the text at column 0 in colour 10, the hold, row 24 cleared) while the cleric's line is still in the
   panel; the panel goes at the end. PoR puts both lines in the panel. The Client does Curse's
   (`CombatChooser.Notice`; test `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`): both frames
-  match DOSBox-X outside the map (the dice differ). A destroyed creature's line is `:1788`(0, 10) too, a turned one's
-  goes through `tpov_00ed:218a`: not seen (no shipped save turns anything at hand), the Client shows them as PoR's.
+  match DOSBox-X outside the map (the dice differ).
+- **Turned and destroyed, seen in DOSBox-X (s121)**, `MACHINE=ega CYCLES=3000`, speed 4, every changed frame
+  grabbed with its time. Curse ships no monster with a turn row (record +0xE9 is 0 in all 81 MON<n>CHA.DAX blocks),
+  so the test copy gets one: `tools/scripts/cotab_mon_patch.py MON1CHA.DAX 83 0xE9=1` (Lizard Man, the skeleton's
+  row) and `… 86 0xE9=7` (Bugbear), on the DOSBox-X copy and on the folder the module is imported from; save D =
+  `cotab_test_save.py GAME SAVEDIR D --script 82 --pos 0,0,0 --code
+  0x9D80=09000001e64b0b0053000300530b00560003005624 --vector 4=0x9D80 --cell 0x7EC6=100` (three of each); the
+  party Guards (`d`, `g`) until Shara's menu, then `t`. Shara as shipped (cleric 5) turns both kinds; with her
+  CHRDATA5.SAV +0x109 = 9 the Lizard Men are destroyed and the Bugbears turned. Turned: the cleric's line 0.45 s,
+  the view moves to the creature, the panel is the creature's (name, hit points, AC), "LIZARD MAN / IS TURNED" on
+  rows 10–11 with the effect picture flashing 20 frames (67 / 83 ms apart) for 1.54 s, the lines cleared, 0.13 s
+  later the next creature. Destroyed: the same panel, "IS DESTROYED", the two skull pictures in turn (60 Hz grabs
+  catch six of the nine), the first one held 0.42 s, cleared together with the lines (0.55 s in all). The Client
+  showed both lines as PoR's (the cleric still in the panel, the line with the pause, no pictures); it now does
+  Curse's (`CombatChooser.Notice`, test `Curse_turned_and_destroyed_lines_show_the_creature_in_the_panel`): the
+  panel columns 23–39 with row 24 are 0 pixels apart for the destroyed and the turned frame (320×200 EGA indices),
+  both skull pictures 0 of 576 apart, the turned line 1.6 s (20 frames at the Client's 60 Hz), the removal's frames
+  16.7 ms apart for the program's 10. Not seeded alike: the two sides' dice and squares differ; the arena of this
+  made-up fight also puts the monsters next to the party in the Client and out of view in DOSBox-X `[?]` (not
+  looked into: the script sets no distance).
 - **The menu's TURN** (DOSBox-X and the Client, save A): Shara's menu reads MOVE VIEW AIM USE TURN QUICK DONE on
   both, the paladins' (level 5) has no TURN on either; the lit word carries over from the last member's menu by its
-  position on both. The holds were not timed (the DOSBox-X runs were at 20,000 cycles, where the program's delays
-  run short): the Client holds each line 225 ms × speed, PoR's pause, where the camp's same hold `root:57f9` was
-  measured at 100 ms × speed (`cotab-spells.md` §17) `[?]`.
+  position on both.
+- **The holds** (s121): every timed line of Curse's fight waits `root:57f9` = Delay(DS:4FC2 × 100) ms and nothing
+  else scales with the game speed but the effect picture's rounds: the attack message `tpov_008d:0318` (after the
+  result's text; again after a lost spell's line through `:1788` mode 1; a death waits in `tpov_0121:0e6f`), the
+  message line `tpov_00ed:1788` with its pause flag, the row-24 line `:172c`, turn undead `tpov_008d:1228`, the
+  fight start `tpov_005d:1c3b` (row 24 cleared, the hold, then "A BATTLE BEGINS..." with no hold). Timed in DOSBox-X
+  (`MACHINE=ega CYCLES=3000`, save D above, a text's first frame to its clearing): at speed 4 "TURNS UNDEAD..."
+  0.45 s, "ESCAPE IS BLOCKED" 0.40, a monster's "GUARDING" 0.40; at speed 8 (Done → Speed → Slower × 4) "ATTACKS /
+  TRAVIS / AND MISSES" 0.78, three hits 0.80 each, "ESCAPE IS BLOCKED" 0.78, "IS FORCED TO FLEE" 0.82. PoR's
+  PauseOnly is × 225 ms (1.8 s at speed 8). The Client held PoR's; Curse's fights now hold × 100
+  (`CombatChooser.MessageUnit`, tests `The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update` and the
+  destroyed case above): the Client's attack line 0.42 s and "GUARDING" 0.42 s at speed 4. PoR's fights are
+  unchanged.
 - At the end the end of actions `tpov_00ed:27e4` stores its result in DS:75F5 (the menu's done).
 
 **Confirmed** on 400 cases under unicorn (`tools/scripts/cotab_turn_oracle.py`, private fixture

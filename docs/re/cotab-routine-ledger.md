@@ -1145,7 +1145,7 @@ Open `[?]`:
 | tpov_00a7:3a25 | 0x23A0C | 104 | 0x1CC10 | see `start-menu.md` Remove | CHANGED-logic | W | HallScreens.Run, HallTrainer.HallHooks, PartyMenuFlow.Remove | variant | 95 → 104 instructions (+13 / −4), 1 new branch |
 | tpov_00a7:3b7c | 0x23B63 | 102 | 0x1CE5E | icon editor: preview draw (recoloured icon) | SAME | W | DrawIconPair | reuse | data / strings moved (7) |
 | tpov_00a7:3c5b | 0x23C42 | 200 | 0x1CF3D | icon recolour into slot 12 from the record | CHANGED-logic | W | CombatArt | variant | 206 → 200 instructions (+0 / −6) |
-| tpov_00a7:3ec6 | 0x23EAD | 706 | 0x1D1AC | icon editor | CHANGED-logic | W | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon | variant | 713 → 706 instructions (+40 / −47), 2 new branches, calls +3 (1 to Curse-only routines) −4 |
+| tpov_00a7:3ec6 | 0x23EAD | 706 | 0x1D1AC | icon editor | CHANGED-logic | W | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon | variant | 713 → 706 instructions (+40 / −47), 2 new branches, calls +3 (1 to Curse-only routines) −4; s118: Curse port in `PartyMenuFlow.Cotab` (`cotab-start-menu.md`) |
 | tpov_00a7:45c1 | 0x245A8 | 92 | 0x1D8B0 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | CharacterModify.HpMinimum, CharacterCreation.Roll, CharacterCreation.ConHpBonus | variant | 44 → 92 instructions (+55 / −7), 14 new branches |
 | tpov_00a7:46ba | 0x246A1 | 88 | 0x1D932 | see `start-menu.md` Modify | CHANGED-layout | W | CharacterModify.HpMinimum | reuse + Curse layout | same code, 2 record field offsets |
 | tpov_00a7:4793 | 0x2477A | 243 | 0x1DA0B | see `start-menu.md` Modify | CHANGED-logic `[?]` | W | CharacterModify.HpMaximum | variant | 176 → 243 instructions (+141 / −74), 11 new branches, calls +1 −1 |
@@ -1482,8 +1482,8 @@ Open `[?]`:
 | tpov_00fe:0686 | 0x3B2E6 | 123 | 0x2AC36 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | CharacterModify.Lower, CharacterCreation.Roll, LevelStats.Apply | variant | Wisdom spell bonus (`cotab-por-import.md`); 49 → 123 instructions (+74 / −0), 8 new branches, calls +1 (1 to Curse-only routines) |
 | tpov_00fe:07fb | 0x3B45B | 289 | 0x2ACDC | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | saving throws rebuilt (`cotab-por-import.md`); 86 → 289 instructions (+203 / −0), 28 new branches |
 | tpov_00fe:0aea | 0x3B74A | 224 | 0x2ADB0 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | thief skills rebuilt (`cotab-por-import.md`); 125 → 224 instructions (+112 / −13), 16 new branches, calls +1 (1 to Curse-only routines) |
-| tpov_00fe:0d3e | 0x3B99E | 144 | — |  | NEW |  |  | new port | class change helper (called by the class change) [?] |
-| tpov_00fe:0eed | 0x3BB4D | 358 | — |  | NEW |  |  | new port | class change: new class pick and qualification check (dual class) |
+| tpov_00fe:0d3e | 0x3B99E | 144 | — |  | NEW |  |  | new port | class change helper (called by the class change); s118: Curse port `CotabClassChange` (`cotab-start-menu.md`) |
+| tpov_00fe:0eed | 0x3BB4D | 358 | — |  | NEW |  |  | new port | class change: new class pick and qualification check (dual class); s118: Curse port `CotabClassChange` (`cotab-start-menu.md`) |
 | tpov_00fe:12aa | 0x3BF0A | 33 | — |  | NEW |  |  | new port |  |
 | tpov_00fe:1306 | 0x3BF66 | 33 | — |  | NEW |  |  | new port |  |
 | tpov_00fe:1362 | 0x3BFC2 | 29 | — |  | NEW |  |  | new port |  |

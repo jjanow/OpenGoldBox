@@ -110,4 +110,68 @@ public partial class CotabSpellProgramTests
         // modelled and every such case compared above; the fix (the middle line's last step) changes some of them.
         Assert.True(unsetDir >= 20 && unsetFixDiffers > 0, $"side direction unset in {unsetDir} cases, the fix differs in {unsetFixDiffers}");
     }
+
+    private static readonly string? SelfConeFile =
+        CotabData.Fixtures is { } d ? Path.Combine(d, "selfcone-oracle.json") : null;
+
+    /// <summary>
+    /// A cone aimed at the caster's own square (docs/re/cotab-spells.md §15 step 2; oracle kind "selfcone", Aim >
+    /// Manual with the cursor on the caster): the path is empty, so the program walks the aim on with the bytes of
+    /// its unset path, which the cast's zero-step flight left as 8 (no step): the aim stays, the middle line is
+    /// empty, and the side lines go from the caster to the side points of the stale direction byte.
+    /// </summary>
+    [Fact]
+    public void Cone_aimed_at_the_casters_own_square_matches_the_program()
+    {
+        if (SelfConeFile is null || !File.Exists(SelfConeFile) || CotabData.Dir is null)
+            return; // needs the private fixture cotab/selfcone-oracle.json and GOLDBOX_COTAB_DIR
+        using var doc = JsonDocument.Parse(File.ReadAllText(SelfConeFile));
+        byte[] sides = Convert.FromHexString(doc.RootElement.GetProperty("sideTables").GetString()!);
+        byte[] dirs = Convert.FromHexString(doc.RootElement.GetProperty("dirTables").GetString()!);
+        var fails = new List<string>();
+        int n = 0, withTargets = 0, fixDiffers = 0;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            var res = k.GetProperty("result");
+            var log = res.GetProperty("log").EnumerateArray().ToList();
+            var word = log.First(e => e[0].GetString() == "coneRange");
+            var coneAim = log.First(e => e[0].GetString() == "coneAim");
+            (int X, int Y) aim = (coneAim[1].GetInt32(), coneAim[2].GetInt32());
+            var places = k.GetProperty("places");
+            Assert.Equal((places[0][0].GetInt32(), places[0][1].GetInt32()), aim);
+            var r = Build(k, all => ConeMap(k, places, all));
+            int sp = r.Spell;
+            r.Spells.CotabAsProgram = true;
+            r.Spells.CotabConeSideData = sides;
+            r.Spells.CotabConeDirData = dirs;
+            Assert.True(r.Spells.Pick(r.Fight, r.Current, sp, [], aim));
+            string what = $"case {n} spell {sp} aim {aim}";
+            if (r.Spells.CotabConeResidueAfterFlight(sp) != (ushort)word[1].GetInt32())
+                fails.Add($"{what}: range word {r.Spells.CotabConeResidueAfterFlight(sp)} vs {word[1].GetInt32()}");
+            int wantDir = log.First(e => e[0].GetString() == "coneDir")[1].GetInt32();
+            if (sp != 98 && r.Spells.CotabConeSideResidueAfterFlight(sp) != wantDir)
+                fails.Add($"{what}: side direction byte {r.Spells.CotabConeSideResidueAfterFlight(sp)} vs {wantDir}");
+            r.Effects.Cells.Spell = (byte)sp;
+            r.Spells.RoutineAfterFlight(sp, r.Current);
+            n++;
+            string got = string.Join(" ", r.Spells.Targets.Select(t => r.All.IndexOf(t))),
+                wantT = string.Join(" ", res.GetProperty("tlist").EnumerateArray().Select(x => x.GetInt32()));
+            if (got != wantT)
+                fails.Add($"{what}: targets {got} vs {wantT}");
+            if (wantT.Length > 0)
+                withTargets++;
+            // the fix: the same cast as the game plays it
+            var f = Build(k, all => ConeMap(k, places, all));
+            Assert.True(f.Spells.Pick(f.Fight, f.Current, sp, [], aim));
+            f.Effects.Cells.Spell = (byte)sp;
+            f.Spells.Routine(sp, f.Current);
+            if (string.Join(" ", f.Spells.Targets.Select(t => f.All.IndexOf(t))) != wantT)
+                fixDiffers++;
+        }
+        Assert.True(fails.Count == 0, $"{fails.Count} of {n}\n" + string.Join("\n", fails.Take(40)));
+        Assert.True(n >= 30 && withTargets > 0, $"{n} cases, {withTargets} with targets, the fix differs in {fixDiffers}");
+        _selfConeFixDiffers = fixDiffers;
+    }
+
+    private static int _selfConeFixDiffers;
 }

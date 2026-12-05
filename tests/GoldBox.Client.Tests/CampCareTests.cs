@@ -33,7 +33,10 @@ public class CampCareTests
         return c;
     }
 
-    private static CampContext Camp(Script s, CampCareOptions care, params EclCharacter[] members)
+    private static CampContext Camp(Script s, CampCareOptions care, params EclCharacter[] members) =>
+        Camp(s, care, false, members);
+
+    private static CampContext Camp(Script s, CampCareOptions care, bool cotab, params EclCharacter[] members)
     {
         var p = new EclParty();
         p.Members.AddRange(members);
@@ -58,6 +61,7 @@ public class CampCareTests
             Memory = c.Memory,
             Cast = c.Cast,
             Care = care,
+            CotabCast = cotab,
             Fix = new CampFix(c.Rest, n => (ushort)(n - 1), (m, n) => fx.RestoreHitPoints(m, n, false)), // d8s roll 8
         };
     }
@@ -130,6 +134,20 @@ public class CampCareTests
         Assert.Equal("Save View Magic Rest Alter Exit", line);
         Assert.Equal("Camp: ", prompt);
         Assert.Null(cols);
+    }
+
+    [Fact]
+    public void Curse_has_fix_on_its_camp_line_with_every_option_off()
+    {
+        // DOSBox-X s121 (the shipped save, Encamp): "CAMP:SAVE VIEW MAGIC REST ALTER FIX EXIT", 40 columns, the prompt
+        // (GAME.OVR 0x1B382, no trailing space) at column 0 and SAVE at column 5
+        var c = Camp(new Script(), new CampCareOptions(), true, Member("A"));
+        Assert.True(CampCare.FixOffered(c));
+        var (line, prompt, cols) = CampCare.MenuLine(c, "Save View Magic Rest Alter Exit", "Camp:");
+        Assert.Equal("Save View Magic Rest Alter Fix Exit", line);
+        Assert.Equal("Camp:", prompt);
+        Assert.Equal([-1, 4, 9, 15, 20, 26, 30], cols);
+        Assert.False(CampCare.FixOffered(Camp(new Script(), new CampCareOptions(), Member("A")))); // PoR: the option
     }
 
     [Fact]

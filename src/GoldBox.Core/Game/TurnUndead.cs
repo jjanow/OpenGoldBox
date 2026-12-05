@@ -137,7 +137,11 @@ public static class TurnUndead
             else
             {
                 notice?.Invoke(FightNotice.Destroyed, t);
-                fight.Map?.Remove(t);
+                // Curse's tpov_0121:0e6f shows the removal (the front end's, with the body sound: s121 in DOSBox-X).
+                if (fight.Program == FightProgram.Cotab && fight.Map is CombatMap shownMap)
+                    shownMap.Remove(t, shown: true);
+                else
+                    fight.Map?.Remove(t);
                 t[FightRules.Status] = (byte)CreatureStatus.Gone;
                 t[FightRules.InPlay] = 0;
                 destroyed.Add(t);

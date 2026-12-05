@@ -53,6 +53,6 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         if (!enabled() || _loop is not { } loop || !loop.InView3D || loop.Map is not { } map)
             return;
         var p = loop.Memory.Position;
-        state.Record(map, p.X, p.Y, p.Facing, loop.Memory.Read(AreaLoop.NoAreaMap) == 0);
+        state.Record(map, p.X, p.Y, p.Facing, loop.AreaMapAllowed);
     }
 }

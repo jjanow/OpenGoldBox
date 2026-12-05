@@ -27,22 +27,23 @@ messages and the member pick's two words sit in unit `tpov_00ed` (OVR 0x380BA–
 0x1583, 0x3226, 0x2EEA and 0x37E8. So Curse's catalogue holds only GAME.OVR offsets (`ProgramTextCatalog` picks the
 catalogue by GAME.OVR's size: PoR 206,105, Curse 272,137).
 
-Result (s117): **414 keys** paired with PoR's in `text/en.json`: 405 by the three methods above (385 by the paired
+Result (s121): **415 keys** paired with PoR's in `text/en.json`: 405 by the three methods above (385 by the paired
 routine, 8 of them the START.EXE strings above, 8 by content, 4 hand-checked), the others paired by hand since (s114:
 the spell book words `Msg.InSpellBook`, `ToBeMemorised`, `ToBeScribed` and `Hall.ToChooseFrom` 0x2A4B1; s117:
 `Msg.RestMenu`, and by their neighbours in the routine, in PoR's order, `Msg.TradeSelectCoin` 0x29C63 between TradeTo
 and TradeHowMuch, `Msg.SelectCoin` 0x2C96D before HowMuch, `CombatMsg.SpellItemUncursed` 0x315A4 after
-SpellCurseLifted, with other wording). The file holds 832 strings: those 414, 166 of Curse's own
+SpellCurseLifted, with other wording; s121: `Msg.CampPrompt` 0x1B382, "Camp:" with no trailing space, seen in
+DOSBox-X: the items start at column 5, `cotab-spells.md` §18). The file held 832 strings at s117 (872 at s121, counted): the 414 of then, 166 of Curse's own
 (`CotabTextCatalog.OwnKeys`: the start menu, the icon editor, the class change, the temple names, the spell-level
 headings and others, each in its screen's spec) and the 252 item words (§3). `tools/scripts/cotab_text_keys.py
 [--por DIR --cotab DIR] [--text]` lists the PoR keys Curse's catalogue lacks and, with the two folders, how often
-PoR's bytes occur in Curse's GAME.OVR. Left out (93):
+PoR's bytes occur in Curse's GAME.OVR. Left out (92):
 
 | Why | Keys |
 |---|---|
 | PoR only (46) | `End.0`–`End.12` and `End.File` (PoR's end sequence), `Intro.0`–`Intro.28` (PoR's credits), `Hall.Password`, `Fight.Password`, `Hall.Understood` |
 | Several copies of PoR's bytes, reader not paired `[?]` (4) | `Msg.IsItADeal` (2), `CombatMsg.HandlerStronger` (2), `CombatMsg.StatusDrainKilled` (5), `EffectMsg.CharmGaze` (3) |
-| No string with PoR's bytes in Curse's GAME.OVR (43) | `Msg.` (13): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle`, `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`, `CampPrompt` (Curse's string at OVR 0x1B382, between MakesCamp and QuitToDos, has no trailing space: not paired `[?]`, the camp line's column would move; needs a DOSBox-X look). `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
+| No string with PoR's bytes in Curse's GAME.OVR (42) | `Msg.` (12): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle`, `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`. `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
 
 Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
 Curse screens that print them.
@@ -235,6 +236,39 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   ($8137) on every step: $4BFD := 11 (colour 11), or **8 (colour 0) when the hour $4BC9 ≥ 14**. So hours 0–13 have
   the day sky and the sun's morning places, hour 13 its first afternoon place (south (2, 7), west (2, 2)), 14–23 the
   dark sky. The placement for 14–18 rests on the unicorn cases and the morning shots, which use the same draw.
+- **Other areas, other wall sets** (s121; DOSBox-X EGA at 10000 cycles against the Client, whole screens as 320×200
+  EGA indices). The saves get their map and wall sets by the program's own NEWECL: script 1 at 7,13 facing east,
+  the step vector pointed at `SAVE disk → $7F12; NEWECL N; EXIT` in free script space:
+  `cotab_test_save.py GAME GAME/SAVE <L> --script 1 --pos 7,13,2 --map 1 --cell 0x4BC9=<hour> --code
+  0x9D00=0900<disk>01127F2000<N>00 --vector 0=0x9D00` (disk and N as two hex digits). Keys on both sides: Load,
+  Begin, Return ×2 (script 1's opening), Up (the step runs the NEWECL), then the walk in the table. Each key is sent
+  after the screen stood still for a second, and the shot is taken when it stands again.
+
+  | Save | N (disk), hour | Wall sets | Keys after Up | Compared |
+  |---|---|---|---|---|
+  | B | 16 (3), 3 | 5 / 6 / 7 | Return ×3 (menu, two pages), Return ×2 (area map on, off), Right ×2, Up | Yulash at 0,6 E / S / W with the sun, the area map, the way out to the overland's question: 0 pixels (one cell of the HP column: the entry's random damage) |
+  | C | 16 (3), 10 | 5 / 6 / 7 | Return ×3, Right ×4, Up | four facings at 10:00 (the sun elsewhere), the checkpoint's question: 0 |
+  | D | 32 (4), 3 | 9 / 10 / 11 | Return ×5, Right ×4, Up ×2 | Zhentil Keep at 2,0 S / W / N / E (sun, cloud strip, gate): 0 |
+  | F | 64 (6), 9 | 17 / 18 / 16 | Right ×3, Up | Myth Drannor at 7,13 E / S / W / N, cloud strip, and its area map in four facings: 0 |
+  | G | 49 (5), 3 | 12 | Return, Right ×3, Up ×2 | the village at 3,0 S / W / N / E: 0 after the position line fix below |
+  | I | 53 (5), 3 | 14 / 15 / 8 | Return ×5, Right ×4, Up ×2 | the tower's red rooms (sky 10), six views: 0 |
+  | J | 66 (6), 9 | 13 / 16 | Right ×3, Up ×2, Left, Up | the ruins, seven views, and the area map in four facings: 0 |
+
+  Outside the 3D views the only differences are the Client's own help lines (text rows 20–22 at the command line,
+  rows 12–13 during a page or menu). A random encounter on a step (DOSBox-X seeds from the clock) ends a walk
+  early: compare the shots before it. Script 51 (hours 3 and 15, saves H / E) goes straight into its story pages
+  and gives no free view.
+- **The position line without "x,y "** (found by save G). `tpov_00ed:2b66` puts the coordinates in only while
+  globals word 0x1F6 is 0: that is Curse's cell **$4BFB** (PoR's $49FB), the same word that makes A print its
+  message instead of the map (`tpov_0099:08df`) and clears the map flag in the view redraw. Script 49 stores 1
+  there ($8028): DOSBox-X shows "S 03:00", the Client showed "3,0 S 03:00" and would have shown the area map (it
+  read PoR's address on Curse's memory, always 0). Fixed: `EclAreaLoopRules.NoAreaMapCell` (Curse 0x4BFB),
+  `AreaLoop.AreaMapAllowed` (the A command, the redraw, the position line, the QoL automap);
+  `CotabCommandLineTests.The_no_area_map_cell_hides_the_coordinates_and_the_map`.
+- **A NEWECL in a loaded game's init, 3D to 3D** `[?]` (test rig only: the same save with `--vector 4=0x9D00`,
+  so Begin's init runs the NEWECL): DOSBox-X draws the new script's view at (3, 3) and its text over the start
+  menu's screen, with no frame, box or party list until something draws the layout; the Client draws the whole 3D
+  layout. No shipped save starts like that; not ported.
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

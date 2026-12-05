@@ -59,6 +59,9 @@ public sealed class CombatView
     public bool CursorDrawnOver { get; set; }
     /// <summary>The square of the downed picture (COMSPR 11, CreatureDowned 0x3154B), shown during its pause.</summary>
     public (int X, int Y)? HitMarker { get; set; }
+    /// <summary>The downed picture's other copy (COMSPR 11 + 128, the light ground): Curse's removal
+    /// <c>tpov_0121:0e6f</c> draws the two in turn before its hold.</summary>
+    public bool HitMarkerAlt { get; set; }
     /// <summary>
     /// The downed creature's footprint (its slot's icon size DS:5F2A, read before 0x31772 takes it off the map):
     /// 0x315FE–0x31682 draws the picture on every footprint cell (0x3073A, i = 0..3).
@@ -416,12 +419,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// one Client update (the runner hands it to the screen before that frame's draw). Call before <see cref="Attach"/>
     /// (the combat screen takes over drawing once attached).
     /// </summary>
-    public void BattleBegins()
+    public void BattleBegins(FightProgram program = FightProgram.Por)
     {
         if (!Pauses)
             return; // the tests' setting: no waits at all
+        // Curse's fight start tpov_005d:1c3b: row 24 cleared (tpov_0104:07ee), root:57f9 = Delay(DS:4FC2 × 100) ms,
+        // then the line (root:5029 at column 0, row 24, colour 10) and no pause after it.
         if (View.Speed is > 0 and <= 9)
-            ask(new DelayRequest(TimeSpan.FromMilliseconds(225 * View.Speed)) { BottomLine = ("", StartLineColour) });
+            ask(new DelayRequest(TimeSpan.FromMilliseconds(MessageUnit(program) * View.Speed)) { BottomLine = ("", StartLineColour) });
         ask(new DelayRequest(TimeSpan.Zero) { BottomLine = (Text[CombatMsg.BattleBegins], StartLineColour) });
     }
 
@@ -1012,6 +1017,20 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.HitMarker = sq;
         View.HitMarkerSize = size;
         sound?.Cue(GoldBox.Core.Sound.SoundCue.Body); // 0x31744, the picture drawn (DOSBox-X s39: the tune starts with it)
+        if (View.Fight is { Program: FightProgram.Cotab })
+        {
+            // Curse's removal tpov_0121:0e6f (read s121): nine frames k = 0..8, the picture DS:66B0 + 4 × (k mod 2)
+            // on every footprint cell in view, copied (root:3548), Delay(10) each; the last is the first picture,
+            // which stays through the hold root:57f9. DOSBox-X s121 (a Lizard Man destroyed by Turn Undead, 60 Hz
+            // grabs): the skull on colour 4 and on colour 12 in turn, then 0.42 s on colour 4 at speed 4.
+            for (int k = 0; k <= 8; k++)
+            {
+                View.HitMarkerAlt = k % 2 == 1;
+                View.Copied();
+                Pause(RemovalFrameMs, animation: true);
+            }
+            View.HitMarkerAlt = false;
+        }
         Pause(MessageMs);
         View.HitMarker = null;
         // 0x3177B–0x3179C: after the pause and the map removal, ScrollView(view centre, 3, none): no rebuild, but the
@@ -1373,6 +1392,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>One frame of the hit picture (Delay(70) at START 0x2CCB).</summary>
     private const int HitFrameMs = 70;
+    /// <summary>One frame of Curse's removal pictures (Delay(10) at <c>tpov_0121:0edb</c>'s loop).</summary>
+    private const int RemovalFrameMs = 10;
     /// <summary>COMSPR blocks of icon cells 23 (damage) and 22 (an effect) (0xEADC: COMSPR i into cell i + 13).</summary>
     private const int DamageSprite = 10, EffectSprite = 9;
 
@@ -1380,7 +1401,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// PauseOnly, START 0x709:0x0DBE: Delay(DS:49E2 × 225) ms (the game speed; speed 0 does not wait), the routine the
     /// attack messages (0x12CFB, 0x12E12), the item use and the message routine 0x1693 call.
     /// </summary>
-    private int MessageMs => 225 * View.Speed;
+    private int MessageMs => MessageUnit(View.Fight?.Program ?? FightProgram.Por) * View.Speed;
+
+    /// <summary>
+    /// The milliseconds of the message pause per game-speed step: PoR's PauseOnly 225; Curse's only game-speed delay
+    /// <c>root:57f9</c> = Delay(DS:4FC2 × 100) ms, which every timed line of its fight calls (read s121: the attack
+    /// message <c>tpov_008d:0318</c>, the death <c>tpov_0121:0e6f</c>, the message line <c>tpov_00ed:1788</c> with its
+    /// pause, the row-24 line <c>:172c</c>, the effect message <c>:218a</c> at speed 0, turn undead
+    /// <c>tpov_008d:1228</c>, the fight start <c>tpov_005d:1c3b</c>; timed in DOSBox-X, <c>cotab-fight.md</c> "The holds").
+    /// </summary>
+    public static int MessageUnit(FightProgram program) => program == FightProgram.Cotab ? 100 : 225;
 
     private object? Ask(PlayerRequest request) => ask(request);
 
@@ -1821,6 +1851,30 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 PageSay(t[CombatMsg.NothingHappens]);
                 ClearMessageWindow();
             }
+            return;
+        }
+        if (View.Fight is { Program: FightProgram.Cotab } && who is not null
+            && notice is FightNotice.Turned or FightNotice.Destroyed)
+        {
+            // Curse's tpov_008d:1228 for each creature affected (read and seen in DOSBox-X s121, cotab-fight.md "Turn
+            // undead"): tpov_0121:1356(0, 3, creature) = the view scroll to its square (delta 3), DS:75FF = 1 and the
+            // panel tpov_00ed:0a2d of the creature (the cleric's line goes with it). Turned: tpov_00ed:218a(text, 1,
+            // creature) = the effect message (the line from row 10, the effect picture in speed + 1 rounds of four
+            // 70 ms frames, no hold). Destroyed: the line tpov_00ed:1788(0, 10) with no pause, then the removal
+            // tpov_0121:0e6f (the downed picture and the hold root:57f9). Then tpov_00ed:186f clears the lines.
+            // PoR's routine prints either line with the pause, the cleric still in the panel.
+            Centered(who, 3, false);
+            ShowPanel(who);
+            if (notice == FightNotice.Turned)
+                ShowHit(who, t[CombatMsg.IsTurned], effect: true);
+            else
+            {
+                View.Page = null;
+                View.Mode = CombatMode.Watch;
+                PrintCreatureMessage(who, t[CombatMsg.IsDestroyed], CombatView.MessageTop, false);
+                Downed(who);
+            }
+            ClearMessageWindow();
             return;
         }
         string text = notice switch

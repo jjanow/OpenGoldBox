@@ -128,6 +128,32 @@ public class CampFixTests
     }
 
     [Fact]
+    public void A_rest_on_Curse_is_interrupted_by_Curses_cells()
+    {
+        // DOSBox-X s121 (a save in ECL2 block 2 whose camp vector writes $7ED2 = 1, $7ED3 = 100): the first tick
+        // interrupts, the rest time 00:00:55 of an hour. PoR's $6DD2 / $6DD3 mean nothing on Curse's memory.
+        var curse = GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13;
+        Assert.Equal((CampRest.CotabSafeTicksCell, CampRest.CotabInterruptPercentCell), CampRest.InterruptCells(new EclMemory(profile: curse)));
+        Assert.Equal((CampRest.SafeTicksCell, CampRest.InterruptPercentCell), CampRest.InterruptCells(new EclMemory()));
+        var (fix, state, m, _) = Make(curse, _ => 0, Member("A", 1, 30));
+        m.Write(CampRest.CotabSafeTicksCell, 1);
+        m.Write(CampRest.CotabInterruptPercentCell, 100);
+        state.RestTime[CampTime.Hours] = 1;
+        var ui = new Ui();
+        Assert.True(fix.Rest.Run(ui, quiet: false));
+        Assert.Equal(1, ui.Interrupts);
+        Assert.Equal("00:05", GameClock.Format(m));
+        var (fix2, state2, m2, _) = Make(curse, _ => 0, Member("A", 1, 30));
+        m2.Write(CampRest.SafeTicksCell, 1);
+        m2.Write(CampRest.InterruptPercentCell, 100);                    // PoR's cells: not read on Curse
+        state2.RestTime[CampTime.Hours] = 1;
+        var ui2 = new Ui();
+        Assert.False(fix2.Rest.Run(ui2, quiet: false));
+        Assert.Equal(0, ui2.Interrupts);
+        Assert.Equal("01:00", GameClock.Format(m2));
+    }
+
+    [Fact]
     public void The_days_heal_message_in_a_fix_does_not_show_the_rest_time()
     {
         // A day's rest needs more than PoR's slots give; check the quiet loop itself through Run(ui, quiet).

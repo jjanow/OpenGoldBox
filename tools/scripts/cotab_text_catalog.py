@@ -28,6 +28,7 @@ HAND = {
     'Msg.InSpellBook': (0x2A490, 'list title kind 1, "in Grimoire" (PoR "in Spell Book")'),
     'Msg.ToBeMemorised': (0x2A4BB, 'list title kind 5, "to Memorize"'),
     'Msg.ToBeScribed': (0x2A4C7, 'list title kind 6, "to Scribe"'),
+    'Msg.CampPrompt': (0x1B382, 'the camp menu\'s prompt, no trailing space: the items start at column 5 (DOSBox-X s121)'),
     'Msg.RestMenu': (0x2B460, 'the rest-time menu tpov_00b6:0751 (CS:070A): Days / Hours / Mins / Add / Subtract (s117)'),
     # Curse's own keys (CotabTextCatalog.OwnKeys): the NPC share line tpov_0045:150e in four parts, his / her by sex
     'Msg.NpcHidesShare': (0x7145, 'NPC share line, its verb (tpov_0045:150e, CS:14C8; s104)'),

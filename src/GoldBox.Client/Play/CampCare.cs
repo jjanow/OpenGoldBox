@@ -128,14 +128,20 @@ public static class CampCare
     public const string SetsMenu = "Store Restore Exit";
 
     /// <summary>
+    /// Whether the camp menu has Fix: always on Curse (its own menu line, root:b00e, has it: DOSBox-X s121, the shipped
+    /// save, "CAMP:SAVE VIEW MAGIC REST ALTER FIX EXIT"), on PoR with the option CAMP FIX.
+    /// </summary>
+    public static bool FixOffered(CampContext c) => c.Fix is not null && (c.CotabCast || c.Care.Fix());
+
+    /// <summary>
     /// The camp menu line with the options on: Curse's line puts Fix before Exit ("Save View Magic Rest Alter Fix
     /// Exit", Curse root:b00e), the spell sets add "seTs" (hotkey T) after it. Curse's prompt has no trailing space,
     /// so its line starts one column earlier (items from column 5, the line 40 columns); with both additions the line
-    /// alone fills row 24 and the prompt is left out. Off: the program's line and prompt as they are.
+    /// alone fills row 24 and the prompt is left out. Off (PoR): the program's line and prompt as they are.
     /// </summary>
     public static (string Line, string? Prompt, IReadOnlyList<int>? Columns) MenuLine(CampContext c, string line, string? prompt)
     {
-        bool fix = c.Care.Fix() && c.Fix is not null, sets = c.Care.SpellSets();
+        bool fix = FixOffered(c), sets = c.Care.SpellSets();
         if (!fix && !sets)
             return (line, prompt, null);
         var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -227,7 +233,7 @@ public static class CampCare
     {
         switch (key)
         {
-            case 'F' when c.Care.Fix() && c.Fix is not null:
+            case 'F' when FixOffered(c):
                 return Fix(c);
             case 'T' when c.Care.SpellSets():
                 Sets(c);

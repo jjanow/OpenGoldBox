@@ -832,7 +832,8 @@ public sealed class ExploreScreen : IScreen
             _promptSeen = true; // QoL AUTOSAVE: once per command prompt (docs/saves-qol.md)
             _player.CommandPrompt(_game);
         }
-        if (input.Pressed(GameAction.SaveAnywhere) && _player.SaveAnywhereOn)
+        GameAction? lit = LitCommand(input);
+        if ((input.Pressed(GameAction.SaveAnywhere) || lit == GameAction.SaveAnywhere) && _player.SaveAnywhereOn)
         {
             RunSaveAnywhere();
             return;
@@ -860,17 +861,51 @@ public sealed class ExploreScreen : IScreen
             else PickMember(input);
             return;
         }
-        if (input.Pressed(GameAction.AreaMap)) Run(AreaCommand.AreaMap);
-        else if (input.Pressed(GameAction.Search)) Run(AreaCommand.Search);
-        else if (input.Pressed(GameAction.Look)) Run(AreaCommand.Look);
-        else if (input.Pressed(GameAction.Encamp)) Run(AreaCommand.Encamp);
-        else if (input.Pressed(GameAction.View)) RunMenu(AreaCommand.View);
-        else if (input.Pressed(GameAction.Cast)) RunMenu(AreaCommand.Cast);
+        if (input.Pressed(GameAction.AreaMap) || lit == GameAction.AreaMap) Run(AreaCommand.AreaMap);
+        else if (input.Pressed(GameAction.Search) || lit == GameAction.Search) Run(AreaCommand.Search);
+        else if (input.Pressed(GameAction.Look) || lit == GameAction.Look) Run(AreaCommand.Look);
+        else if (input.Pressed(GameAction.Encamp) || lit == GameAction.Encamp) Run(AreaCommand.Encamp);
+        else if (input.Pressed(GameAction.View) || lit == GameAction.View) RunMenu(AreaCommand.View);
+        else if (input.Pressed(GameAction.Cast) || lit == GameAction.Cast) RunMenu(AreaCommand.Cast);
+        else if (MoveLitWord(input)) { }
         else if (input.Pressed(GameAction.TurnLeft)) Run(AreaCommand.TurnLeft);
         else if (input.Pressed(GameAction.TurnRight)) Run(AreaCommand.TurnRight);
         else if (input.Pressed(GameAction.TurnAround)) Run(AreaCommand.TurnAround);
         else if (input.Pressed(GameAction.Forward)) Run(AreaCommand.Forward);
         else PickMember(input);
+    }
+
+    /// <summary>
+    /// Return on the 3D command line. Curse's menu routine <c>tpov_0104:03d8</c> answers Return with the lit word's
+    /// hotkey (the letter of entry DS:72AE; the command read <c>tpov_0099:08df</c> passes colours 15 / 10, so Return
+    /// counts), and the command read runs it as the typed letter (DOSBox-X s121: Return on AREA shows the map, a
+    /// second one the view; after '.' '.' it opens View). PoR's routine 0x2CC8C answers 0x0D itself there, which its
+    /// command read 0x17254 matches with no word: nothing runs (read s121). The pad's Confirm goes the same way.
+    /// </summary>
+    private GameAction? LitCommand(ActionInput input)
+    {
+        if (!input.Pressed(GameAction.Confirm) || !AtCommandPrompt || _runner.Busy || !CotabPictures.Applies(_game.Memory)
+            || OverlandUi.Commands(_game))
+            return null;
+        string[] words = Commands;
+        return words.Length == 0 ? null : CommandAction(words[_highlight.Start(words.Length)]);
+    }
+
+    /// <summary>
+    /// ',' / '.' on the command line: the menu routine (PoR 0x2CE93 / 0x2CEB7, Curse <c>tpov_0104:03d8</c>) moves the
+    /// lit word and the shared cell, wrapping, and reads the next key; no command runs (DOSBox-X s121 on Curse; PoR
+    /// read only).
+    /// </summary>
+    private bool MoveLitWord(ActionInput input)
+    {
+        if (input.NewInput is not (InputDevice.Keyboard, "OemComma" or "OemPeriod") || !AtCommandPrompt || _runner.Busy)
+            return false;
+        int n = Commands.Length;
+        if (n == 0)
+            return false;
+        int at = _highlight.Start(n);
+        _highlight.Index = input.NewInput is (InputDevice.Keyboard, "OemComma") ? (at + n - 1) % n : (at + 1) % n;
+        return true;
     }
 
     /// <summary>
@@ -1799,7 +1834,7 @@ public sealed class ExploreScreen : IScreen
     {
         var m = game.Memory;
         var (px, py) = Overland.StatusPosition(m); // the overland's x, y in modes 2–4 (START 0x34C2)
-        string s = m.Read(AreaLoop.NoAreaMap) == 0 ? $"{px},{py} " : "";
+        string s = game.Loop.AreaMapAllowed ? $"{px},{py} " : "";
         s += Facing.Letter(m.Position.Facing) + " " + GameClock.Format(m);
         if (camping)
             s += " CAMPING";

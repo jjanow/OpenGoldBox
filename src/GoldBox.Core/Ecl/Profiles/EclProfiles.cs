@@ -292,6 +292,7 @@ public static class EclProfiles
             InitKeepsLoadingFlag = true,         // DS:4FDB
             EdgeStepCell = 0x7ED5,               // view offset 0x2D5
             SearchModeCell = 0x7ECA,             // S xor 1, L or 2 (tpov_0099:08df), area offset 0x594
+            NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_0099:08df, tpov_00ed:2b66)
             StepCancelCell = 0x7EC9,             // area offset 0x592: cleared by each command read, >= 255 cancels
             Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_0099:0b80 and its door routines (cotab-ecl.md §7 "Doors")
             StepGameMode = 4,                    // tpov_0099:0b80 steps only with DS:4FD3 = 4

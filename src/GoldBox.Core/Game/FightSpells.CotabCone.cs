@@ -128,7 +128,10 @@ public sealed partial class FightSpells
                 break;
             if (path.Count == 0)
             {
-                Diag("[?] Curse's cone aimed at the caster's own square: the path is empty (stack residue)");
+                // Aimed at the caster's own square: no path. An original bug, fixed: the aim stays (the program
+                // walks on with the bytes of its frame, CotabConeOwnSquare).
+                if (CotabAsProgram)
+                    CotabConeOwnSquare(cx, cy, ref ax, ref ay, d, len2);
                 break;
             }
             byte dir = path[i];
@@ -217,6 +220,55 @@ public sealed partial class FightSpells
                 y = 0x18;
             else if (y < 0)
                 y = 0;
+        }
+    }
+
+    /// <summary>
+    /// DS:2696 and the 0x110 bytes from there (the step tables DS:2696 / 269F by direction 0..8 and what follows them
+    /// in the program's data), for the program's way with a cone aimed at the caster's own square
+    /// (<see cref="CotabConeOwnSquare"/>): set by tests that replay the program (the oracle's fixture carries them).
+    /// </summary>
+    internal byte[]? CotabConeDirData { get; set; }
+
+    /// <summary>
+    /// The program's way with a cone aimed at the caster's own square (docs/re/cotab-spells.md §15 step 2; oracle kind
+    /// "selfcone"): the path holds no step, so its last index (the count − 1, a byte) is 255 and the walk reads 256
+    /// bytes from the path's start BP − 0x55 in turn, whatever they are: + 2 for 0, 2, 4, 6, + 3 for 1, 3, 5, 7,
+    /// nothing for any other value, and the aim moves by DS:2696[byte] / DS:269F[byte], read unchecked. Those bytes
+    /// are, on a cast that made its flight: the 50 of the path (BP − 0x53), left by the flight's direction list (8,
+    /// no step); BP − 0x21 the last index 0xFF; − 0x20 the index itself (51); − 0x1F the distance so far (0: the
+    /// distance grows by 2, and the step is then read again from the same byte, now 2: east); − 0x1E a byte not yet
+    /// set (8 from the flight); − 0x1D the stop flag (0); from − 0x1C the cone's line (words: start, end, error, |dx|,
+    /// |dy|, cell, signs; the distance 0 and the direction 8), a line of no length on the caster's square: its zeros
+    /// step the aim north, and the caster's x and y, read as directions, move it by whatever the tables hold there.
+    /// Past the line (BP − 4 and up: four unset bytes, the saved BP, the return address; reached with a length of 19
+    /// squares and more) the frame is not modelled `[?]`; neither is a cone with no flight before it (the breaths).
+    /// </summary>
+    private void CotabConeOwnSquare(sbyte cx, sbyte cy, ref sbyte ax, ref sbyte ay, byte d, byte len2)
+    {
+        if (CotabConeDirData is not { Length: >= 0x110 } data || !_cotabCastFlight || !CotabConeFlightResidue)
+        {
+            Diag("[?] Curse's cone aimed at the caster's own square: the program walks on with stack bytes not modelled here");
+            return;
+        }
+        byte ux = (byte)cx, uy = (byte)cy;
+        byte[] own = [ux, 0, uy, 0, ux, 0, uy, 0, 0, 0, 0, 0, 0, 0, ux, 0, uy, 0, 0, 0, 0, 0, 0, 8];
+        for (int i = 0; d < len2 && ax < 0x31 && ax > 0 && ay < 0x18 && ay > 0; i++)
+        {
+            if (i >= 55 + own.Length)
+            {
+                Diag("[?] Curse's cone aimed at the caster's own square: the walk reads past the cone's line");
+                return;
+            }
+            byte v = i switch { < 50 => 8, 50 => 0xFF, 51 => 51, 52 => d, 53 => 8, 54 => 0, _ => own[i - 55] };
+            if (v is 0 or 2 or 4 or 6)
+                d += 2;
+            else if (v is 1 or 3 or 5 or 7)
+                d += 3;
+            if (i == 52)
+                v = d; // the byte is the distance itself, read again after the add
+            ax = (sbyte)(ax + (sbyte)data[v]);
+            ay = (sbyte)(ay + (sbyte)data[9 + v]);
         }
     }
 
