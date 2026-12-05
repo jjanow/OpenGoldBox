@@ -1161,8 +1161,9 @@ def map_spell_cases(rng, scale, add):
         add('lowroutine', 91, cs, targets=[], aim=[ax & 0xFF, ay & 0xFF], cells=bytes(cells).hex(), places=places,
             bodies=bodies, fight=1, **lists)
     # 83 Dimension Door: the caster (slot 1) held or drained (0x3A) by creatures next to it (0x90 / 0x8B, param the
-    # holder's victim slot; removal flag 0: their handlers tpov_008d:46fc / :45c6 are not run here), then moved to the
-    # aimed square: free, taken, off the map, a wall, a cloud
+    # holder's victim slot; removal flag 1 as the hug and the engulf add them (tpov_008d:480c / :4032), so the removal
+    # runs their handlers tpov_008d:46fc / :45c6, which free the victim), then moved to the aimed square: free, taken,
+    # off the map, a wall, a cloud
     for _ in range(40 * scale):
         n = rng.randint(1, 6)
         (cx, cy), cells, places = low_world(rng, n, near=1)
@@ -1198,7 +1199,7 @@ def map_spell_cases(rng, scale, add):
         for i in range(1, n):
             ef = []
             for eid in rng.sample([0x90, 0x8B, 0x01], rng.choice([0, 1, 1, 2, 3])):
-                ef.append(effect(eid, rng.randrange(0, 200), rng.choice([1, 1, 1, rng.randrange(0, n + 2)]), 0))
+                ef.append(effect(eid, rng.randrange(0, 200), rng.choice([1, 1, 1, rng.randrange(0, n + 2)]), int(eid != 0x01)))
             cs.append(pack(creature(rng), ef))
         add('lowroutine', 83, cs, targets=rng.choice([[], [0]]), aim=[ax & 0xFF, ay & 0xFF], cells=bytes(cells).hex(),
             places=places, fight=1, **lists)

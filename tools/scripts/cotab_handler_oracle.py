@@ -16,7 +16,9 @@ arena DS:6EAC, slots DS:66BD, pointers DS:6D4F, the grid rebuilt by tpov_0121:03
 targets), 6FB9 (attack roll), 6FBA / 6FBB (hits in phase 1 / 2), 6FC1 (save type), 6FC2 (last save) and DS:4FD3 (5 = a fight) are random. The handler is called through tpov_00e3:00c7(id, creature,
 record, removed) with DS:759C = 0; the target pick DS:72BA entry 0 is the fight's tpov_008d:2231 in a fight, the camp's
 tpov_00c2:114d outside. The specials and the rays 0x57 run in a fight with the carrier current (their monster's turn),
-plus 36 cases each with the carrier against two enemies 1..8 squares away. Trapped besides cotab_spell_oracle's: the
+plus 36 cases each with the carrier against two enemies 1..8 squares away, and 36 each outside a fight (the camp
+pick tpov_00c2:114d with its member pick tpov_00ed:2e23 answered, the yes/no of :12e1's camp branch answered, the
+aim and round counter given; the list DS:744E / 744F and DS:756F after recorded). Trapped besides cotab_spell_oracle's: the
 effect message tpov_00ed:218a (logged), START's Delay 083f:029c and the downed blit root:2c23 (they run for ever on the
 made-up screen state); the aim tpov_008d:201c runs for the AI (ai = 1) and is answered from the case for the player;
 the cone's sight walk gets range 0xFFFF (its word is stack residue). Cases kept with no state after: a divide error
@@ -87,6 +89,22 @@ def new_oracle(gamedir):
         if (cs, ip) == cone_ret:
             em.wb(em.arg(6) * 16 + em.arg(4), b'\xff\xff')
     o.e.trap_ovr(WALK, walk)
+    # the camp pick tpov_00c2:114d (DS:72BA entry 0 outside a fight), target mode 2: the redraw tpov_00ed:2a29 (it
+    # sets DS:759A = 1 and draws) and the member pick tpov_00ed:2e23(var target, 1, prompt), answered from the case's
+    # 'member' (a creature index, or -1: given up, the target nil)
+    def redraw(em):
+        o.log.append(['redraw'])
+        em.set_dsb(0x759A, 1)
+        em.pop_ret(0)
+    o.e.trap_ovr(so.U_ED + 0x2A29, redraw)
+
+    def member(em):
+        a = o.member
+        o.log.append(['member', a])
+        em.wb(em.arg(8) * 16 + em.arg(6), ptrb(o.ptrs[a]) if a >= 0 else b'\0\0\0\0')
+        em.pop_ret(10)
+    o.e.trap_ovr(so.U_ED + 0x2E23, member)
+    o.member = -1
     return o
 
 
@@ -232,6 +250,30 @@ def make_special_cases(rng, scale):
     return cases
 
 
+def make_camp_cases(rng, scale):
+    """36 more cases for each special and 0x57 outside a fight (DS:4FD3 not 5; appended, from their own seed): the
+    pick is the camp's tpov_00c2:114d (its target mode, DS:37E3 + 16·spell: 0 for 0x41, 0x33 and 0x3D, 4 for 0x24),
+    0x57's casts take :12e1's camp branch (mode 0: the two lines and the yes/no, answered from 'answers'). The
+    remembered target DS:756F ('remembered', a creature index or -1 = nil), the pick's list DS:744E / 744F and
+    DS:756F after are recorded. Outside a fight the program still reads the combat map and the combat records as the
+    last fight left them; the cases keep the map of the fight cases."""
+    cases = []
+    for c in make_special_cases(rng, scale):
+        c['fight'] = 0
+        c['current'] = rng.choice([0, 1, 1])
+        c['remembered'] = rng.choice([-1, -1, 0, 1, 2])
+        c['member'] = rng.choice([-1, 0, 1, 2])
+        c['answers'] = ''.join(rng.choice('YN') for _i in range(3))
+        # the aim DS:7573 / 7574 and the round counter DS:75A7 as the last fight left them (the camp pick sets
+        # neither; the lightning breath and the thrown lightning fire at that aim)
+        x0, y0 = c['places'][1][:2]
+        c['aim'] = [(x0 + rng.randint(-6, 6)) & 0xFF, (y0 + rng.randint(-6, 6)) & 0xFF]
+        c['round'] = rng.choice([0, 0, 1, 3, 4, 7])
+        c['camp'] = 1
+        cases.append(c)
+    return cases
+
+
 def main(argv):
     if len(argv) not in (3, 4):
         print(__doc__)
@@ -240,7 +282,8 @@ def main(argv):
     scale = int(argv[3]) if len(argv) == 4 else 1
     ids = table_ids(o)
     rng = random.Random(20261204)
-    cases = make_cases(rng, ids, scale) + make_special_cases(random.Random(20261205), scale)
+    cases = make_cases(rng, ids, scale) + make_special_cases(random.Random(20261205), scale) + \
+        make_camp_cases(random.Random(20261206), scale)
     out, bad = [], {}
     for i, c in enumerate(cases):
         c['seed'] = o.fresh(rng)
@@ -308,6 +351,18 @@ def run_after_map(o, case, ptrs):
         e.set_dsb(int(off), v)
     e.set_dsb(0x759C, 0)
     e.wb(e.ds(0x6FBD), b'\0\0\0\0')  # the other creature DS:6FBD: nil
+    camp = case.get('camp')
+    if camp:
+        # the camp pick's state: the remembered target DS:756F, the list DS:744E / 744F cleared, the member pick's
+        # answer, the yes/no answers
+        r = case['remembered']
+        e.set_dsptr(0x756F, ptrs[r] if r >= 0 else (0, 0))
+        e.wb(e.ds(so.TCOUNT), bytes(1 + 4 * 16))
+        o.member = case['member']
+        e.set_dsb(so.AIMX, case['aim'][0])
+        e.set_dsb(so.AIMY, case['aim'][1])
+        e.set_dsb(0x75A7, case['round'])
+        o.answers = [ord(a) for a in case['answers']]
     watch_nil(o)
     who = ptrs[case['who']]
     node = (0, 0)
@@ -337,6 +392,13 @@ def run_after_map(o, case, ptrs):
         before, rec = bytes.fromhex(c['record']), bytes.fromhex(a['record'])
         a['record'] = [[i, rec[i]] for i in range(so.REC) if rec[i] != before[i] and not kept(i)]
         res['after'].append(a)
+    if camp:
+        def index(q):
+            return ptrs.index(q) if q in ptrs else (-2 if q == (0, 0) else -1)
+        n = e.dsb(so.TCOUNT)
+        res['targets'] = [index(e.dsptr(so.TLIST + 4 * i)) for i in range(min(n, 16))]
+        res['remembered'] = index(e.dsptr(0x756F))
+        o.answers = []
     res['seedAfter'] = o.seed()
     res['log'] = [list(x) for x in o.log]
     return res

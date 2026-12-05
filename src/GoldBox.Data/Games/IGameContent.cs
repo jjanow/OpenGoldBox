@@ -66,6 +66,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     PorViewTables? ViewTables() => Program()?.View;
 
     /// <summary>
+    /// Curse's overland marker places on BIGPIC 121 (<see cref="Module.OverlandPictureDocument"/>: a module's
+    /// <c>rules/overlandPicture.json</c>, a game folder's START.EXE), or null when absent (no marker is drawn).
+    /// </summary>
+    Module.OverlandPictureDocument? OverlandPicture() => null;
+
+    /// <summary>
     /// Art block <paramref name="id"/> of DAX file <paramref name="file"/> (name without <c>.DAX</c>, e.g. <c>CPIC3</c>,
     /// <c>8X8D1</c>, <c>DUNGCOM</c>) as a picture's frames (one frame unless the block is an animation), or null when
     /// absent or not a picture.

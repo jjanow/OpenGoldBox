@@ -132,14 +132,22 @@ PoR's 0x644B with Curse's line strings (CS:1024 base, CS:1046 / 105B with money 
 ## 9. COMBAT around it (`tpov_003c:17e4`)
 
 No LOADMON and no duel: shop ($7F6C), temple ($7EE2) or the step alone. Otherwise the view cap, the fight, the step;
-then **outdoors ($4BE6 = 0) the big picture `tpov_0110:080c(0x79)`**, the overland map BIGPIC 121, after every fight
-(no DS:72A4 test, unlike LOADFILES); the host calls `LoadOutdoorPicture` there. DS:8B70 is cleared after it.
+then **outdoors ($4BE6 = 0) the big-picture load `tpov_0110:080c(0x79)`**, the overland map BIGPIC 121, after every
+fight (no DS:72A4 test, unlike LOADFILES; the fight's start freed the old copy, so it is read again); the redraw at the
+end (`tpov_00ed:2a29`, mode 3) draws it (`cotab-ecl.md` §5b, `CotabPictures`). DS:8B70 is cleared after it.
 
 ## 10. Open `[?]`
 
-- The Client draws nothing for `LoadOutdoorPicture` yet (Curse's big-picture routine, `cotab-ecl.md`).
 - D's cast with id 0x4D goes through the Client's PoR cast (`CampScreens.LootDetect`); Curse's cast `tpov_00c2:12e1`
   is lane C's port.
-- The defeat screen's and the loot menu's windows and colours are PoR's in the Client (not compared on Curse).
+- **Compared s112** (DOSBox-X vs Client on Xvfb, an overland fight planted in script 80 by `cotab_test_save.py`
+  (vector 4 → `SAVE 0 → $4BE6; LOADMON 83, 1, 83; COMBAT; GOTO $8014`, slot C; LOADMON 60, 6, 60 for the defeat, slot D),
+  Quick for every member): the summary's three lines and key line, the defeat window's text and key line, the loot
+  screen's PIC 1 in the box and the overland map after the loot match cell for cell once the Client takes the module's
+  `Msg.*` texts (it showed its own wordings) and drops PoR's "THE END" title (Curse's `:17a2` window `root:1330` has
+  none). Left: every Curse window frame is PoR's braid in the Client (Curse draws its own stone frame from the tables
+  DS:0B50 / 0B78 / 0BA0 / 0BE2 / 0C0B over symbols 0x11E +; the 3D layout's inner view box is not drawn by Curse), the
+  lit menu entry (Curse: inverse, black on white; the Client: white text), and the fight's arena outdoors (DOSBox-X:
+  the wilderness arena; the Client: a dungeon arena) `[?]`.
 - The effect handlers run on removal are Curse's when the fight's effect engine is Curse's (`RemoveEffect` hook);
   the oracle traps `tpov_00e3:00c7`.

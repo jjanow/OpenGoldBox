@@ -235,6 +235,23 @@ public sealed class ViewPictures
     public static int SpriteFrame(int distance, int frames, bool onOverland = false) =>
         Math.Clamp(onOverland ? 1 : distance, 0, Math.Max(0, frames - 1));
 
+    /// <summary>
+    /// Curse's big picture (<c>BIGPIC&lt;disk&gt;</c> block <paramref name="id"/>, 304 × 120) whole with its top-left at
+    /// (<paramref name="x"/>, <paramref name="y"/>) (<c>root:3347</c>, unmasked); false when the content has no such block.
+    /// </summary>
+    public bool DrawBig(IndexedFrame f, int x, int y, int id, int disk)
+    {
+        if (Find("BIGPIC", id, disk) is not { Frames: [var p, ..] } img || p.Items.Count == 0)
+            return false;
+        int b = Base(img);
+        var px = p.Items[0];
+        for (int r = 0; r < p.Height; r++)
+            for (int c = 0; c < p.Width; c++)
+                if (x + c < f.Width && y + r < f.Height)
+                    f[x + c, y + r] = (byte)(b + px[r * p.Width + c]);
+        return true;
+    }
+
     private int Base(PorArtImage img) => img.Variant == "dos" || _paletteBase is null ? 0 : _paletteBase(img.PaletteRgb);
 
     /// <summary>The first screen index of <paramref name="img"/>'s palette run (0 for DOS art).</summary>

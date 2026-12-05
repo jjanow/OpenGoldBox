@@ -247,6 +247,21 @@ public sealed class PorModule : IGameContent
     /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
     /// tables are not located: Curse), else null.
     /// </summary>
+    private OverlandPictureDocument? _overlandPicture;
+    private bool _overlandPictureRead;
+
+    /// <summary><c>rules/overlandPicture.json</c> (Curse's overland marker places), or null.</summary>
+    public OverlandPictureDocument? OverlandPicture()
+    {
+        if (!_overlandPictureRead)
+        {
+            _overlandPictureRead = true;
+            _overlandPicture = Modules.File(OverlandPictureDocument.RelativePath) is { } p
+                ? ModuleJson.Read<OverlandPictureDocument>(p) : null;
+        }
+        return _overlandPicture;
+    }
+
     public PorViewTables? ViewTables() =>
         Program()?.View ?? (Modules.File(ViewTablesDocument.RelativePath) is { } p ? ModuleJson.Read<ViewTablesDocument>(p).ToTables() : null);
 

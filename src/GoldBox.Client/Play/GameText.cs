@@ -284,6 +284,21 @@ public sealed class GameText
             _effectLabels[i] = program.Text("EffectLabel." + i);
     }
 
+    /// <summary>
+    /// A game without PoR's program (a Curse module): the module's text keys (<c>text/en.json</c>, the program's strings
+    /// by PoR's keys, CotabTextCatalog); a key the module lacks keeps our wording.
+    /// </summary>
+    public GameText(IReadOnlyDictionary<string, string>? keyed)
+    {
+        if (keyed is null)
+            return;
+        foreach (var id in Table.Keys)
+            if (keyed.TryGetValue("Msg." + id, out var s))
+                _texts[id] = s;
+        for (int i = 0; i < _effectLabels.Length; i++)
+            _effectLabels[i] = keyed.TryGetValue("EffectLabel." + i, out var l) ? l : null;
+    }
+
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;
 

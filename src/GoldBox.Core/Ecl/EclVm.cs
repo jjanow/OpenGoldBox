@@ -1746,7 +1746,8 @@ public sealed partial class EclVm
     /// <summary>
     /// Curse LOADFILES (OVR 0x154A, shared with LOADPIECES): all three values fetched (low bytes); DS:47FD set. If o1 is
     /// not 255 or 127 and $4BE6 ≠ 0: $4BC5 = o1, GEO block o1 is loaded (tpov_0116:130d) and $7EC9 = 0. If o3 ≠ 255,
-    /// $4BE6 = 0 and DS:72A4 ≠ 0x50: tpov_0110:080c(0x79), the outdoor picture as PoR's `[?]` (DS:72A4 not read).
+    /// $4BE6 = 0 and DS:72A4 (the loaded PIC's id) ≠ 0x50 (PIC 80): the big-picture load tpov_0110:080c(0x79)
+    /// (<see cref="Explore.CotabPictures.Load"/>; no draw).
     /// [?] The redraw after both LOADFILES and LOADPIECES ran (DS:47FC, 47FD) with DS:4FD4 = 3 is display only.
     /// </summary>
     private void DoLoadFilesCotab()
@@ -1759,9 +1760,11 @@ public sealed partial class EclVm
             HostCall("LoadMap", [Num(o1)], null, () => Host.LoadMap(o1));
             Memory.Write(Profile.Cells.MapLoadedClear, 0);
         }
-        if (o3 != 255 && ReadMem(Profile.Cells.ViewFlag) == 0)
+        // tpov_003c:0c41: the big-picture load tpov_0110:080c(0x79) (load only; the redraw draws it), unless PIC 80 is
+        // the loaded PIC (DS:72A4 = 0x50; cotab-ecl.md §5b).
+        if (o3 != 255 && ReadMem(Profile.Cells.ViewFlag) == 0 && Memory.LoadedPicture != Explore.CotabPictures.KeepsScreen)
         {
-            Diag("[?] LOADFILES: the outdoor picture call (tpov_0110:080c) also needs DS:72A4 ≠ 0x50 (not modelled)");
+            Explore.CotabPictures.Load(Memory, Explore.CotabPictures.Overland);
             HostCall("LoadOutdoorPicture", [], null, Host.LoadOutdoorPicture);
         }
     }

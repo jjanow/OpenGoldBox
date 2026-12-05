@@ -130,7 +130,7 @@ public sealed class ClientResources
             : k => keyed.TryGetValue(key + k, out var w) ? w : null;
         return new ClientResources
         {
-            Texts = new GameText(program),
+            Texts = program is not null || keyed is null ? new GameText(program) : new GameText(keyed),
             CombatTexts = program is not null ? new CombatText(program) : new CombatText(keyed),
             ItemWord = program is null ? _ => null : program.ItemWord,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
@@ -145,7 +145,9 @@ public sealed class ClientResources
             SpellName = names is { Count: > 0 }
                 ? id => id >= 1 && id <= names.Count && names[id - 1] is { Length: > 0 } n ? n : null
                 : id => id is >= 1 and <= 56 ? Ds(SpellNamesDs + 41 * (id - 1)) : null,
-            LevelName = l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
+            LevelName = keyed is not null
+                ? l => keyed.TryGetValue(CotabTextCatalog.SpellLevelKey + l, out var w) ? w : null
+                : l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
             Gender = Named(GenderDs, 7, CotabTextCatalog.GenderKey),
             Race = Named(RaceDs, 10, CotabTextCatalog.RaceKey),
             Alignment = Named(AlignmentDs, 17, CotabTextCatalog.AlignmentKey),

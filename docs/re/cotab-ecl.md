@@ -180,7 +180,7 @@ the 25 blocks.
 | 0A | LOADCHAR | 1 | 1 | 0xBF2 | member (v AND 0x7F) current when listed; DS:8B87 = 1 when not. Bit 0x80 with DS:8B6C and 8B6D: removal `tpov_00a7:3a25(1, 0)` (below) | |
 | 0B | LOADMON | 3 | 3 | 0xD6E | `tpov_003c:0465`, PoR's steps: list cap **63** (DS:47FE < 0x3F); the record from Curse's monster loader `tpov_004c:0442` → `tpov_00a1:329c` (422 bytes, no icon size or colour dice: ADDNPC's loader, `CotabNpcLoader`); count 0 → 1; icon `tpov_012a:01d0(DS:761D, v3)`; icon slot DS:761D into record 0x143; copies push each item / effect node onto their own head, so a copy's lists are the first's reversed (PoR's loop does the same); DS:761D + 1, DS:8B83 = 1 | |
 | 0C | SETUPMON | 3 | **3** | 0xCD2 | PoR's mis-skip fixed; `tpov_003c:03c9`: sprite DS:761B, $7EC0 (area 0x580) = v2, picture DS:761C, $7EC1 (0x582) = min(v2, view `tpov_004c:04b4`: 2 while $4BE6 = 0, else squares to a wall, at most 2), draw `tpov_004c:0580` | |
-| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | APPROACH (`tpov_003c:0835`): $7EC1 > 0 → − 1 and the draw; then DS:4FCD + 1 `[?]` (a counter every handler bumps). PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture routine `tpov_0110:080c` / `:087a` `[?]` (not checked against the engine, which passes the number on as for PoR) | |
+| 0D, 0E | APPROACH, PICTURE | 0, 1 | 0, 1 | 0x113E, 0x117C | APPROACH (`tpov_003c:0835`): $7EC1 > 0 → − 1 and the draw; then DS:4FCD + 1 `[?]` (a counter every handler bumps). PICTURE (`tpov_003c:0873`, read s93): the head cell is $7EE1 (area offset 0x5C2; 255 = a whole picture, else head + body); a whole picture below 0x78 comes from PIC (`tpov_0110:0103`), 0x78 and up from the big-picture load and draw `tpov_0110:080c` / `:087a` (§5b) | |
 | 0F, 10 | INPUTNUM, INPUTSTR | 2 | 2 | 0x1267, 0x12AD | | |
 | 11, 12 | PRINT, PRINTCLR | 1 | 1 | 0x1325 | | |
 | 13 | RETURN | 0 | 0 | 0x13C1 | **empty stack: EXIT** (calls 0x959) | 268 |
@@ -195,7 +195,7 @@ the 25 blocks.
 | 21, 37 | LOADFILES, LOADPIECES | 3 | 3 | 0x154A | LOADFILES and LOADPIECES (below) | 22, 23 |
 | 22 | PSURPRISE | 2 | 2 | 0x1F87 | PoR's, class byte 0x75 | 0 |
 | 23 | SURPRISE | 4 | 4 | 0x2027 | PoR's rule (two 1d6: `tpov_00e3:1381(sides 6, count 1)` sums Random(sides) + 1); the result is written through the writer to **$02CB**, which is no cell and no write case, so it is **lost** (as in SotSB) | 0 |
-| 24 | COMBAT | 0 | 0 | 0x20ED | `tpov_003c:17e4`, PoR's branches on Curse's cells: no LOADMON (DS:8B83) and no duel (DS:8B70): $7F6C (area 0x6D8) = 1 → 0 and the shop, else $7EE2 (0x5C4) = 1 → 0 and the temple, else the after-combat step; otherwise the view caps $7EC1, the fight `tpov_0057:0100` and the after-combat step, and outdoors ($4BE6 = 0) the big picture `tpov_0110:080c(0x79)`, the overland map, after every fight (no DS:72A4 test; the host calls `LoadOutdoorPicture`, the Client draws nothing yet; PoR reloads BACPAC / ICON there). The after-combat step: `cotab-after-combat.md`. Last: DS:4FD3 := 3 while $4BE6 = 0, else 4 (straight), $7ECA AND 1, DS:8B62–8B63 and DS:8B7C cleared, redraw `tpov_00ed:2a29` | |
+| 24 | COMBAT | 0 | 0 | 0x20ED | `tpov_003c:17e4`, PoR's branches on Curse's cells: no LOADMON (DS:8B83) and no duel (DS:8B70): $7F6C (area 0x6D8) = 1 → 0 and the shop, else $7EE2 (0x5C4) = 1 → 0 and the temple, else the after-combat step; otherwise the view caps $7EC1, the fight `tpov_0057:0100` and the after-combat step, and outdoors ($4BE6 = 0) the big-picture load `tpov_0110:080c(0x79)`, the overland map, after every fight (no DS:72A4 test; it only loads: the fight freed the old copy, and the redraw at the end draws it, §5b; PoR reloads BACPAC / ICON there). The after-combat step: `cotab-after-combat.md`. Last: DS:4FD3 := 3 while $4BE6 = 0, else 4 (straight), $7ECA AND 1, DS:8B62–8B63 and DS:8B7C cleared, redraw `tpov_00ed:2a29` | |
 | 25, 26 | ONGOTO, ONGOSUB | 2+n | 0 | 0x23EE | count = operand 2 | |
 | 27 | TREASURE | 8 | 8 | 0x24A6 | `ITEM<d>.DAX` | |
 | 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
@@ -243,8 +243,9 @@ No IF in the scripts is followed by one (decoder check, §8).
 **LOADFILES** (OVR 0x154A, shared with LOADPIECES):
 - All three values are fetched (low bytes), and DS:47FB is set.
 - If o1 ≠ 255 / 127 and $4BE6 ≠ 0: $4BC5 = o1, the map is loaded (`tpov_0116:130d`, `GEO<d>`) and $7EC9 = 0.
-- **If o3 ≠ 255, $4BE6 = 0 and DS:72A4 ≠ 0x50: `tpov_0110:080c(0x79)`**, PoR's outdoor picture branch. `[?]` DS:72A4
-  was not read; the VM calls the host's outdoor picture and logs the condition.
+- **If o3 ≠ 255, $4BE6 = 0 and DS:72A4 ≠ 0x50: `tpov_0110:080c(0x79)`**, PoR's outdoor picture branch: the big-picture
+  load only (no draw; §5b). DS:72A4 is the id of the loaded PIC set (0xFF when none): with PIC 80 loaded the overland
+  map is not loaded.
 - DS:47FD is set.
 
 **LOADPIECES** (same handler):
@@ -334,6 +335,58 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
   i = 1..101 compares record 0x1E + i with v1 (slot 0 never; past the 84 slots up to 0x83). d1 = i, or 255 when
   i > 100; d2 = the members passed without a match (the last member's index when none matched). Both destinations
   are the raw fields (`tpov_004c:06d7`), not PoR's low bytes.
+
+### 5b. PICTURE and the big pictures (`tpov_003c:0873`, `tpov_0110`; read s112)
+
+Curse keeps two picture stores: the **PIC set** DS:7246 (count byte, then 8-byte frame entries; file name DS:7292,
+id **DS:72A4**) and the **big picture** DS:72A6 (one far pointer; id **DS:72AA**). Both ids are 0xFF after the start-up
+(`tpov_0060:0054`, OVR writes at `:04fe` / `:0521`) and the new-game init (`tpov_0060:06e5`, `:0890` / `:08b3`).
+
+- **Free the PIC set** `tpov_0110:0556`: every frame freed, the set zeroed, DS:7292 := 0, **DS:72A4 := 0xFF**.
+- **PIC load** `tpov_0110:0103(set, flag, id, name)`: unless the name and id are the ones loaded (DS:7292, DS:72A4)
+  or id = 0xFF: (pictures on DS:4FD8: a load line at row 24, display only) the set freed (`:0556`), DS:7292 := name,
+  **DS:72A4 := id**, the block read from `<name><disk>` and its frames built (XOR deltas against the first). A
+  missing block shows the load-error line (`root:561a`, display only) and leaves the set empty. Callers: PICTURE,
+  SETUPMON's draw `tpov_004c:0580` (PIC / SPRIT), the camp `tpov_009d:242b` (keeps DS:72A4 in DS:72A5 and loads it
+  back at its end), the redraw `tpov_00ed:2a29` (mode 2: PIC 29, mode 6: PIC 1) and `tpov_00ac:0b79` (PROGRAM 8).
+- **Big-picture load** `tpov_0110:080c(n)`: the PIC set is freed first (**so DS:72A4 := 0xFF**), then, only when
+  DS:72AA ≠ n, `BIGPIC<d>` block n (d = the disk byte DS:5C08; name `bigpic` at OVR 0x3DEAB) is read into DS:72A6
+  (`root:2371`: the old picture freed first) and **DS:72AA := n**. It draws nothing.
+- **Big-picture draw** `tpov_0110:087a`: `root:1582` (the full window `root:1330`: rows 1–22 cleared, frame row 0,
+  columns 0 and 39, row 23, then the divider row 16 from DS:0B78) and the picture DS:72A6 at cell (1, 1), pixel (8, 8)
+  (`root:3347`; the shipped big pictures are 304 × 120, so they fill cells 1–38 × 1–15). No party list, view box or
+  position line.
+- The fight's start (`tpov_005d:1c3b`) frees DS:72A6 and sets **DS:72AA := 0xFF** (the big picture's memory goes to
+  the fight), so the load after an outdoor fight reads the block again.
+
+**PICTURE** (`tpov_003c:0873`), v = operand 1, the head cell $7EE1 (area 0x5C2):
+
+1. v = 255: when (DS:4FD4 ≠ 4 or DS:4FD3 = 4) and (DS:8B7C ≠ 0 or DS:8B7F ≠ 0): DS:759A := 1, the view redraw
+   `tpov_010d:00ba`, DS:8B7C := 0, DS:8B7F := 0, DS:8B7D := 1. Then DS:8B62 := 0, DS:8B63 := 0.
+2. Else DS:8B63 := 1, DS:8B7C := 1, and:
+   - $7EE1 = 255, v < 0x78: DS:8B7D := 1, PIC v loaded (`:0103`, name `PIC`) and its first frame drawn at cell (3, 3)
+     (`tpov_0110:000a(…, 1, 3, 3)`), also over a big picture;
+   - $7EE1 = 255, v ≥ 0x78: DS:8B7D := 1, **the big-picture load (v) and draw**, DS:759A := 0;
+   - $7EE1 ≠ 255: head + body (`tpov_004c:0543(v, head)`, PoR's 0x79E4).
+
+**The view redraw** `tpov_010d:00ba`: DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
+destroyed): outdoors ($4BE6 = 0) **the big-picture draw when DS:759A ≠ 0**; in 3D the view (`tpov_0116:0820`). Last
+DS:759A := 0. The redraw `tpov_00ed:2a29` sets DS:759A := 1 first, and its mode 3 (outdoors) calls `:00ba` only when
+DS:72A4 ≠ 0x50; mode 1 with DS:72A4 = 0x50 draws PIC 80's first frame at (3, 3) instead of the view. **0x50 is PIC 80
+(`PIC1` block 80)**: while it is the loaded PIC, the outdoor redraws leave the screen alone (the start menu's Begin
+`tpov_00a7:01cc`, PROGRAM 0 `tpov_003c:30fe`, the encounter loop `tpov_003c:20bd` and LOADFILES test it too).
+
+**The overland marker** (`tpov_0109`): in the horizontal menu routine `tpov_0104:03d8`, while DS:4FD3 = 3, DS:72AA =
+0x79 and DS:72A4 ≠ 0x50, an 8 × 8 cell of colour 15 (DS:8C90, filled 0xFF at the start-up) blinks at column
+DS:0A4A[$4CA1], row DS:0A6A[$4CA1] (in cells; `:0005` reads the index, area word 0x342 = $4CA1). Before the menu's
+loop it is drawn and erased at once (`:002e` keeps the 8 × 8 cell under it in DS:65E4 and draws, `:005d` puts the kept
+cell back); then from the time T at the menu's start (`root:5668`, hundredths of a second from the DOS clock) it is
+drawn at T + 30 and erased at T + 80, and again every 80 (on 0.5 s, off 0.3 s; disassembly OVR `:0458`–`:0478`,
+`:04e5`–`:050a`, `:0780`–`:07a7`). A chosen key erases it before the menu returns (`:07d1`). Scripts 80 and 81 set
+$4CA1 by GETTABLE from their own tables (values 0x08–0x1F, 0xFF marks "none" and is tested first); the program's two
+tables have 32 entries each. DOSBox-X s112 (save B at script 80, $4CA1 = 0): the marker at cell (4, 15), white about
+five frames in eight. `[?]` DS:65E4 is also the scratch cell of the frame-symbol draw `tpov_019c:0171`, so a symbol drawn
+while the marker is up would be put back in its place at the erase; no menu was seen doing it.
 
 ## 6. CALL and PROGRAM ids
 
@@ -627,8 +680,7 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
   menu's port, `cotab-fight.md`). `AfterCombat` reads and writes Curse's $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's
   $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). (The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host
   follows it since s101, `cotab-fight.md`.)
-- The Client's drawing of the outdoor big picture (LOADFILES, and COMBAT after an outdoor fight); DS:4FCD, which every
-  encounter handler bumps.
+- DS:4FCD, which every encounter handler bumps.
 
 - Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).
@@ -636,7 +688,6 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
 - PROGRAM 0's details and PROGRAM 8's end-game sequence.
 - DESTROY ITEMS' recalculation `tpov_00ed:0c20` (not modelled).
-- LOADFILES' DS:72A4.
 - Whether PoR's DIV also stores a remainder (PoR's VM does not; not checked in the PoR program).
 - The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
 - f's meaning.

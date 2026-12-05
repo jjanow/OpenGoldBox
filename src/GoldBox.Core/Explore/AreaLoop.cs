@@ -393,6 +393,10 @@ public sealed class AreaLoop
         OverlandLayout = false;
         InterfaceMarker = null;
         byte state = Memory.InterfaceState;
+        // Curse's redraw tpov_00ed:2a29: outdoors (DS:4FD3 = 3) the big picture again (cotab-ecl.md §5b); other
+        // modes draw their own layout over it.
+        if (CotabPictures.Applies(Memory))
+            CotabPictures.InterfaceRedraw(Memory, Memory.Read(Memory.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea);
         InterfaceDrawn?.Invoke(state);
         if (state is 3 or 4)
             Redraw();

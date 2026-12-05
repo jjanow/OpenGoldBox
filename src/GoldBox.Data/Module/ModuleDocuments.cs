@@ -357,6 +357,30 @@ public sealed record ViewTablesDocument
     public List<string>? ExploreCommands { get; init; }
 }
 
+/// <summary>
+/// <c>rules/overlandPicture.json</c> (Curse, §16.1): the overland marker's places on the big picture BIGPIC 121
+/// (docs/re/cotab-ecl.md §5b): an 8 × 8 cell of colour 15 at column <see cref="Columns"/>[i], row <see cref="Rows"/>[i]
+/// (screen cells) for the location index i in the VM cell <see cref="IndexCell"/>; read from START.EXE's data segment.
+/// </summary>
+public sealed record OverlandPictureDocument
+{
+    public const string RelativePath = "rules/overlandPicture.json";
+    /// <summary>The big picture the marker blinks on (BIGPIC block).</summary>
+    public int Picture { get; init; } = 121;
+    /// <summary>The VM cell holding the location index (Curse $4CA1, area word 0x342).</summary>
+    public int IndexCell { get; init; } = 0x4CA1;
+    public required int[] Columns { get; init; }
+    public required int[] Rows { get; init; }
+    public OverlandPictureSource? Source { get; init; }
+}
+
+public sealed record OverlandPictureSource
+{
+    public required string Container { get; init; }
+    public int Columns { get; init; }
+    public int Rows { get; init; }
+}
+
 /// <summary><c>text/&lt;lang&gt;.json</c> (§13): program strings by key, the spell names and the page prompt.</summary>
 public sealed record TextDocument
 {

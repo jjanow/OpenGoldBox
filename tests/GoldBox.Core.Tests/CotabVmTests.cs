@@ -405,7 +405,17 @@ public class CotabVmTests(ITestOutputHelper output)
         rig2.Memory.Write(0x4BE6, 0);
         rig2.Run();
         Assert.Equal(["LoadOutdoorPicture"], rig2.Host.Calls);
-        var rig3 = Rig(Asm().Op(EclOpcodes.LoadFiles, Imm8(49), Imm8(0), Imm8(255)).Op(EclOpcodes.Exit));
+        Assert.Equal(0x79, rig2.Memory.BigPicture); // tpov_0110:080c(0x79): loaded, the PIC set freed
+        Assert.Equal(0xFF, rig2.Memory.LoadedPicture);
+        Assert.Null(rig2.Memory.BigPictureShown); // the load draws nothing
+        // DS:72A4 = 0x50 (PIC 80 loaded): no load (tpov_003c:0c41)
+        var rigPic80 = Rig(asm);
+        rigPic80.Memory.Write(0x4BE6, 0);
+        rigPic80.Memory.LoadedPicture = 0x50;
+        rigPic80.Run();
+        Assert.Empty(rigPic80.Host.Calls);
+        Assert.Equal(0xFF, rigPic80.Memory.BigPicture);
+        var rig3 =Rig(Asm().Op(EclOpcodes.LoadFiles, Imm8(49), Imm8(0), Imm8(255)).Op(EclOpcodes.Exit));
         rig3.Memory.Write(0x4BE6, 0);
         rig3.Run();
         Assert.Empty(rig3.Host.Calls);

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OverlandPictureDocument",
+  "type": "object",
+  "properties": {
+    "picture": {
+      "type": "integer"
+    },
+    "indexCell": {
+      "type": "integer"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "container"
+      ]
+    }
+  },
+  "required": [
+    "columns",
+    "rows"
+  ]
+}

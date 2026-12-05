@@ -198,6 +198,37 @@ public sealed partial class CombatChooser
         return (rows, ids, labels);
     }
 
+    /// <summary>
+    /// Curse's Cast list (<c>tpov_00af:347c</c> → <c>tpov_00c2:0a74</c> mode 0, docs/re/cotab-spells.md §4): the rows of
+    /// <see cref="FightSpells.CotabCastList"/> (castable memorised spells by level, each once), each built by the row
+    /// routine <c>:05b9</c> as "  " (CS:05B1) + the spell's name (DS:27BF + 41·id) and, for a count above 1, " (" (CS:05B4)
+    /// + the count + ")" (CS:05B7); then the heading pass (<see cref="FightSpells.CotabListHeadings(IReadOnlyList{int})"/>,
+    /// the headings DS:0877 + 41·level). Ids: 0 on a heading.
+    /// </summary>
+    private (List<string> Rows, List<int> Ids, HashSet<int> Labels) CotabCastRows(EclCharacter c, FightSpells spells)
+    {
+        var list = spells.CotabCastList(c, spells.InCombat);
+        var headings = spells.CotabListHeadings([.. list.Select(r => r.Id)]);
+        var rows = new List<string>();
+        var ids = new List<int>();
+        var labels = new HashSet<int>();
+        int h = 0;
+        for (int i = 0; i < list.Count; i++)
+        {
+            for (; h < headings.Count && headings[h].Before == i; h++)
+            {
+                labels.Add(rows.Count);
+                int level = headings[h].Level;
+                rows.Add(AmigaView.Case(Resources().LevelName(level) ?? "LEVEL " + level.ToString(CultureInfo.InvariantCulture)));
+                ids.Add(0);
+            }
+            var (id, count) = list[i];
+            rows.Add("  " + SpellLabel(id) + (count > 1 ? " (" + count.ToString(CultureInfo.InvariantCulture) + ")" : ""));
+            ids.Add(id);
+        }
+        return (rows, ids, labels);
+    }
+
     /// <summary>The spell list's paging (0x270A2: rows 5–22) for a menu line of <paramref name="actions"/> ending in Exit.</summary>
     private ListPaging SpellPaging(int actions) => SpellLists.Paging(Text, memorize: false, wordsAt: actions - 1);
 
@@ -285,7 +316,9 @@ public sealed partial class CombatChooser
         if (message.Animated)
             ShowHit(who, text, effect: true);
         else if (e == EffectEvent.SpellCloudFormed && View.Fight?.Spells is FightSpells { Cotab: true } sc)
-            CloudMessage(who, text, sc.Effects.CotabClouds.LastOrDefault(), CotabCloud.Cells1, sc.Aim); // [?] Curse's own line
+            // Curse's Stinking Cloud tpov_00c2:27eb prints CS:27D3 (GAME.OVR 0x30788): Curse's catalogue gives that string PoR's
+            // key CombatMsg.SpellCloudFormed (the same job, its own bytes), so the line is Curse's own.
+            CloudMessage(who, text, sc.Effects.CotabClouds.LastOrDefault(), CotabCloud.Cells1, sc.Aim);
         else if (e == EffectEvent.SpellCloudFormed && View.Fight?.Spells is FightSpells spells)
         {
             View.Page = null;

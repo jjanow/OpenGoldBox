@@ -111,6 +111,24 @@ public partial class CotabSpellProgramTests
         var who = r.All[k.GetProperty("who").GetInt32()];
         int node = k.GetProperty("node").GetInt32();
         bool removed = k.GetProperty("removed").GetInt32() != 0;
+        // outside a fight (the camp cases): the remembered target DS:756F, the member pick's answer and the yes/no
+        // answers of the camp pick tpov_00c2:114d and the cast's camp branch
+        bool camp = k.TryGetProperty("camp", out var cp) && cp.GetInt32() != 0;
+        int asked = 0;
+        if (camp)
+        {
+            int rem = k.GetProperty("remembered").GetInt32(), mem = k.GetProperty("member").GetInt32();
+            var answers = k.GetProperty("answers").GetString()!;
+            r.Spells.Globals.Ds6DB5 = rem >= 0 ? r.All[rem] : null;
+            var aimAt = k.GetProperty("aim");
+            r.Spells.Aim = (aimAt[0].GetInt32(), aimAt[1].GetInt32()); // DS:7573 / 7574 as the last fight left them
+            f.RoundCounter = (byte)k.GetProperty("round").GetInt32(); // DS:75A7 likewise
+            fx.CampHooks = new CampCast.Hooks
+            {
+                CombatOnly = (_, _) => asked < answers.Length ? answers[asked++] == 'Y' : (asked++ >= 0),
+                PickMember = _ => mem >= 0 ? r.All[mem] : null,
+            };
+        }
         var before = (byte[])who.Record.Clone();
         fx.CallHandler(id, who, node >= 0 ? who.Effects[node] : null, removed);
         if (!asProgram)
@@ -165,6 +183,19 @@ public partial class CotabSpellProgramTests
             if (o != wantO[i])
                 fails.Add($"{what}: combat {i} other {o} vs {wantO[i]}");
         }
+        if (camp)
+        {
+            int Index(EclCharacter? c) => c is null ? -2 : r.All.IndexOf(c);
+            string gotT = string.Join(" ", r.Spells.Targets.Select(Index)),
+                wantT = string.Join(" ", res.GetProperty("targets").EnumerateArray().Select(x => x.GetInt32()));
+            if (gotT != wantT)
+                fails.Add($"{what}: DS:744F list {gotT} vs {wantT}");
+            if (Index(r.Spells.Globals.Ds6DB5) != res.GetProperty("remembered").GetInt32())
+                fails.Add($"{what}: DS:756F {Index(r.Spells.Globals.Ds6DB5)} vs {res.GetProperty("remembered").GetInt32()}");
+            int wantAsked = res.GetProperty("log").EnumerateArray().Count(e => e[0].GetString() == "yesno");
+            if (asked != wantAsked)
+                fails.Add($"{what}: {asked} yes/no questions vs {wantAsked}");
+        }
         Compare(fails, what, r);
         return r;
     }
@@ -195,6 +226,34 @@ public partial class CotabSpellProgramTests
         Assert.True(cases > 0, "no 0x7E case");
         Assert.True(aimed > 0, $"the gaze aimed at no one in {cases} cases");
         Assert.True(held > 0, $"the gaze held no one in {aimed} aimed cases");
+    }
+
+    /// <summary>The real camp: no fight attached, the camp's spells registered by <see cref="CampCast"/>
+    /// (<see cref="EffectHandlers.CampSpells"/>). Readying an item whose kind byte is 0x80 (Curse's item handler
+    /// tpov_00af:1b04, kind 0) runs handler 0x80, the fire breath, with the item as its record: in the first round
+    /// (DS:75A7 = 0) its byte 3 becomes 3, DS:6FAF the fire element, and the camp pick tpov_00c2:114d of spell 0x3D
+    /// (target mode 0) leaves the list as the current character and picks nothing.</summary>
+    [HandlerOracleFact]
+    public void Fire_breath_runs_outside_a_fight_with_the_camp_pick()
+    {
+        var k = HandlerCases.Value.First(c => c.GetProperty("id").GetInt32() == 0x80);
+        var kit = Kit.Value;
+        var all = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
+        var rng = new TurboPascalRandom(1);
+        var party = new EclParty { CurrentIndex = 0 };
+        party.Members.AddRange(all);
+        var fx = new EffectHandlers(rng.Next, kit.Names) { Cotab = true, CotabClassLevels = kit.CotabClassLevels };
+        var spells = new FightSpells(kit.Spells, fx, rng.Next) { Cotab = true };
+        _ = new CampCast(spells, party);
+        Assert.Same(spells, fx.CampSpells);
+        var item = new byte[0x3F];
+        item[0x3E] = 0x80;
+        item[0x3D] = 0x59;
+        CotabItemHandler.Run(all[0], item, readied: true, new CotabItemCalls(fx), kit.Spells, []);
+        Assert.Equal(3, item[3]);
+        Assert.Equal([all[0]], spells.Targets);
+        Assert.Same(all[0], spells.Globals.Ds6DB5);
+        Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("needs the spells"));
     }
 
     [HandlerOracleFact]

@@ -423,6 +423,8 @@ public sealed class ExploreScreen : IScreen
         if (click.Right)
             return AutomapOn?.Invoke() == true && click.Y < MenuRow * 8 && click.X < 17 * 8 ? GameAction.Automap : null; // the automap (QoL)
         int col = click.X / 8, row = click.Y / 8;
+        if (CotabBigPicture() is not null)
+            return row == MenuRow && WordAt(Commands, col) is { } bigCmd ? CommandAction(Commands[bigCmd]) : null; // no view or party list under it
         if (OverlandUi.Commands(_game))
         {
             if (OverlandUi.Click(_game, click.X, click.Y) is { } travel)
@@ -512,7 +514,7 @@ public sealed class ExploreScreen : IScreen
                     _hasClickAnswer = true;
                     return null;
                 }
-                if (c.PartySelect && RosterAt(click.X / 8, click.Y / 8) is { } m)
+                if (c.PartySelect && CotabBigPicture() is null && RosterAt(click.X / 8, click.Y / 8) is { } m)
                 {
                     _clickAnswer = TradeContext.MemberPick - m;
                     _hasClickAnswer = true;
@@ -1290,67 +1292,10 @@ public sealed class ExploreScreen : IScreen
                 DrawLine(f, font, Commands, _highlight.Start(Commands.Length), 0); // the DAMAGE wipe's pause: row 24 kept (DOSBox-X s22)
             return;
         }
-        // The area screen is up: a later window with no fight before it (a COMBAT with no monsters straight to the NPC
-        // share, 0x6866 → 0x695E) keeps the area's row 24 instead, taken at the end of this draw (DOSBox-X s66, save E:
-        // the command line under the typed share text until the key line).
-        // Frame cells as on the original screen: outer box, the divider under the view and party list, the divider
-        // between view and party list, the view's own box, the box over the command line.
-        bool overlandBoxed = OverlandUi.Shown(_game) && OverlandBoxed;
-        // The overland's layouts have no inner box (0x2E03F; START 0x3379 case 3), also when the redraw draws the 3D
-        // view there ($49E6 != 0; PICTURE then draws no box either, 0x15B5).
-        bool viewBox = !OverlandUi.Commands(_game) || overlandBoxed;
-        bool overlandLayout = OverlandUi.Commands(_game) && (_game.Loop.OverlandInterfacePending || _game.Loop.OverlandLayout);
-        if (Chrome.AmigaFrame is not null)
-        {
-            // The Amiga frames the screen as whole windows, later ones over earlier ones' shared cells. Seen in FS-UAE
-            // (s39, the explore and camp screens after a load): the full window (1, 1)–(38, 22), the text box's
-            // (1, 17)–(38, 22), the view's (1, 1)–(15, 15) and its box (3, 3)–(13, 13): rows 0, 16 and 23 are strips from
-            // column 1, column 16 the view window's right side, the corners at (16, 0) and (16, 16) the view window's
-            // (por-art-formats.md §4 "Window frame"). That is the 3D layout (hunk 13 +0x5A82, the copy of START 0x32CA,
-            // also under the overland's venues). The overland interface (hunk 13 +0x5E80 → hunk 25 +0x1D4E, the copy of
-            // 0x2E03F) draws three windows instead: the view's (1, 1)–(15, 15), the party list's (17, 1)–(38, 15) and the
-            // text box's (1, 17)–(38, 22), so column 16 is the party window's left side, row 0 over it that window's top
-            // and (16, 16) the text box's top edge (FS-UAE s45, block 26's overland after a Load).
-            if (overlandLayout)
-            {
-                Chrome.Box(f, 0, 0, 16, 16);
-                Chrome.Box(f, 16, 0, 39, 16);
-                Chrome.Box(f, 0, 16, 39, 23);
-            }
-            else
-            {
-                Chrome.Box(f, 0, 0, 39, 23);
-                Chrome.Box(f, 0, 16, 39, 23);
-                Chrome.Box(f, 0, 0, 16, 16);
-            }
-            if (viewBox)
-                Chrome.Box(f, 2, 2, 14, 14);
-        }
+        if (CotabBigPicture() is { } big)
+            DrawBigPictureLayout(f, big, pending);
         else
-        {
-            Chrome.Box(f, 0, 0, 39, 23);
-            Chrome.HLine(f, 16, 1, 38);
-            Chrome.VLine(f, 16, 1, 15);
-            if (viewBox)
-                Chrome.Box(f, 2, 2, 14, 14); // the 3D view's own box; the overland view fills cells 1–15
-            foreach (var (c, r) in new[] { (16, 0), (0, 16), (16, 16), (39, 16) })
-                if (!(overlandLayout && (c, r) == (16, 16))) // the overland interface's text box frame runs through it (AreaLoop.OverlandLayout)
-                    Chrome.BraidCell(f, c, r, true);
-        }
-        if (_player.TextBoxFramed && Chrome.AmigaFrame is null) // [?] the Amiga camp keeps the view window's (16, 16) corner (FS-UAE s39)
-            Chrome.Box(f, 0, 16, 39, 23); // START 0x16EC's camp branch drew the box's frame again (D s33: the joint goes)
-
-        DrawView(f, font);
-        DrawRoster(f, font);
-
-        if (_player.Interface is not (Venue.Loot or Venue.Shop) && !_player.PositionLineErased) // START 0x3379 cases 1 and 6 draw no position line
-            Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
-        if (pending is ChoiceRequest choice)
-        {
-            Chrome.Text(f, font, 17, 12, Fit(ChoiceHint(choice, input), 22), Chrome.Grey);
-            if (choice.PartySelect)
-                Chrome.Text(f, font, 17, 13, Fit(MemberHint(input), 22), Chrome.Grey);
-        }
+            DrawAreaLayout(f, font, pending, input);
 
         switch (pending)
         {
@@ -1443,6 +1388,117 @@ public sealed class ExploreScreen : IScreen
         {
             _combatRow24 ??= new byte[f.Width * 8];
             Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
+        }
+    }
+
+    /// <summary>
+    /// Curse's big picture on the screen (<see cref="EclMemory.BigPictureShown"/>, cotab-ecl.md §5b), or null: the
+    /// camp and the venues draw their own layouts over it (Curse's redraw <c>tpov_00ed:2a29</c> modes 2 and 6).
+    /// </summary>
+    private BigPictureDraw? CotabBigPicture() =>
+        CotabPictures.Applies(_game.Memory) && _player.Interface is null && !_player.Camping && _player.Scene is null
+            ? _game.Memory.BigPictureShown : null;
+
+    /// <summary>When the horizontal menu the overland marker blinks in came up (<c>tpov_0104:03d8</c>'s start time).</summary>
+    private readonly System.Diagnostics.Stopwatch _markerClock = new();
+    private PlayerRequest? _markerMenu;
+
+    /// <summary>
+    /// Curse's big-picture screen (<c>tpov_0110:087a</c>): the full window with the divider at row 16 (<c>root:1582</c>),
+    /// BIGPIC <see cref="BigPictureDraw.Id"/> at pixel (8, 8) (an empty store or a missing block: the frame alone), a PIC
+    /// drawn since at cell (3, 3) over it (PICTURE below 0x78), and in the overland's horizontal menus the marker
+    /// blinking (<see cref="CotabPictures.MarkerBlinks"/>). No party list, view box or position line.
+    /// </summary>
+    private void DrawBigPictureLayout(IndexedFrame f, BigPictureDraw big, PlayerRequest? pending)
+    {
+        Chrome.Box(f, 0, 0, 39, 23);
+        Chrome.HLine(f, 16, 1, 38);
+        Chrome.BraidCell(f, 0, 16, true);
+        Chrome.BraidCell(f, 39, 16, true);
+        if (big.Id != 0xFF)
+            _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
+        if (ShownPicture is { } picture)
+            _art.Pictures.Draw(f, ViewX, ViewY, picture, _anim.Frame);
+        if (pending is ChoiceRequest { Vertical: false } menu && CotabPictures.MarkerBlinks(_game.Memory)
+            && _game.Content.OverlandPicture() is { } places && big.Id == places.Picture)
+        {
+            if (!ReferenceEquals(menu, _markerMenu))
+            {
+                _markerMenu = menu;
+                _markerClock.Restart();
+            }
+            if (CotabPictures.MarkerOn(_markerClock.ElapsedMilliseconds / 10)
+                && CotabPictures.MarkerCell(_game.Memory, places.Columns, places.Rows) is var (col, row))
+                f.FillRect(col * 8, row * 8, 8, 8, 15);
+        }
+        else
+            _markerMenu = null;
+    }
+
+    /// <summary>The area screen's windows, view, party list and position line (START 0x3379's layouts; Curse's outdoor
+    /// screen is <see cref="DrawBigPictureLayout"/>).</summary>
+    private void DrawAreaLayout(IndexedFrame f, TextFont font, PlayerRequest? pending, ActionInput input)
+    {
+        // The area screen is up: a later window with no fight before it (a COMBAT with no monsters straight to the NPC
+        // share, 0x6866 → 0x695E) keeps the area's row 24 instead, taken at the end of this draw (DOSBox-X s66, save E:
+        // the command line under the typed share text until the key line).
+        // Frame cells as on the original screen: outer box, the divider under the view and party list, the divider
+        // between view and party list, the view's own box, the box over the command line.
+        bool overlandBoxed = OverlandUi.Shown(_game) && OverlandBoxed;
+        // The overland's layouts have no inner box (0x2E03F; START 0x3379 case 3), also when the redraw draws the 3D
+        // view there ($49E6 != 0; PICTURE then draws no box either, 0x15B5).
+        bool viewBox = !OverlandUi.Commands(_game) || overlandBoxed;
+        bool overlandLayout = OverlandUi.Commands(_game) && (_game.Loop.OverlandInterfacePending || _game.Loop.OverlandLayout);
+        if (Chrome.AmigaFrame is not null)
+        {
+            // The Amiga frames the screen as whole windows, later ones over earlier ones' shared cells. Seen in FS-UAE
+            // (s39, the explore and camp screens after a load): the full window (1, 1)–(38, 22), the text box's
+            // (1, 17)–(38, 22), the view's (1, 1)–(15, 15) and its box (3, 3)–(13, 13): rows 0, 16 and 23 are strips from
+            // column 1, column 16 the view window's right side, the corners at (16, 0) and (16, 16) the view window's
+            // (por-art-formats.md §4 "Window frame"). That is the 3D layout (hunk 13 +0x5A82, the copy of START 0x32CA,
+            // also under the overland's venues). The overland interface (hunk 13 +0x5E80 → hunk 25 +0x1D4E, the copy of
+            // 0x2E03F) draws three windows instead: the view's (1, 1)–(15, 15), the party list's (17, 1)–(38, 15) and the
+            // text box's (1, 17)–(38, 22), so column 16 is the party window's left side, row 0 over it that window's top
+            // and (16, 16) the text box's top edge (FS-UAE s45, block 26's overland after a Load).
+            if (overlandLayout)
+            {
+                Chrome.Box(f, 0, 0, 16, 16);
+                Chrome.Box(f, 16, 0, 39, 16);
+                Chrome.Box(f, 0, 16, 39, 23);
+            }
+            else
+            {
+                Chrome.Box(f, 0, 0, 39, 23);
+                Chrome.Box(f, 0, 16, 39, 23);
+                Chrome.Box(f, 0, 0, 16, 16);
+            }
+            if (viewBox)
+                Chrome.Box(f, 2, 2, 14, 14);
+        }
+        else
+        {
+            Chrome.Box(f, 0, 0, 39, 23);
+            Chrome.HLine(f, 16, 1, 38);
+            Chrome.VLine(f, 16, 1, 15);
+            if (viewBox)
+                Chrome.Box(f, 2, 2, 14, 14); // the 3D view's own box; the overland view fills cells 1–15
+            foreach (var (c, r) in new[] { (16, 0), (0, 16), (16, 16), (39, 16) })
+                if (!(overlandLayout && (c, r) == (16, 16))) // the overland interface's text box frame runs through it (AreaLoop.OverlandLayout)
+                    Chrome.BraidCell(f, c, r, true);
+        }
+        if (_player.TextBoxFramed && Chrome.AmigaFrame is null) // [?] the Amiga camp keeps the view window's (16, 16) corner (FS-UAE s39)
+            Chrome.Box(f, 0, 16, 39, 23); // START 0x16EC's camp branch drew the box's frame again (D s33: the joint goes)
+
+        DrawView(f, font);
+        DrawRoster(f, font);
+
+        if (_player.Interface is not (Venue.Loot or Venue.Shop) && !_player.PositionLineErased) // START 0x3379 cases 1 and 6 draw no position line
+            Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
+        if (pending is ChoiceRequest choice)
+        {
+            Chrome.Text(f, font, 17, 12, Fit(ChoiceHint(choice, input), 22), Chrome.Grey);
+            if (choice.PartySelect)
+                Chrome.Text(f, font, 17, 13, Fit(MemberHint(input), 22), Chrome.Grey);
         }
     }
 
@@ -1781,8 +1837,13 @@ public sealed class ExploreScreen : IScreen
         {
             // A mode the redraw 0x2DCF4 draws nothing for (DS:49FA 0 or 5+ with $49E6 = 0), or no map in memory (a game
             // the Client entered without one; a load always has the map buffer, PorGame.Loaded).
-            Chrome.Text(f, font, 3, 7, "NO VIEW", Chrome.Cyan);
-            return;
+            // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
+            // modes 2 and 6; DOSBox-X s112, the loot after an overland fight: PIC 1 in the box): no view under it.
+            if (!(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null)))
+            {
+                Chrome.Text(f, font, 3, 7, "NO VIEW", Chrome.Cyan);
+                return;
+            }
         }
         else if (OverlandUi.Commands(_game) && OverlandMarkerOverView() is { } marker)
         {

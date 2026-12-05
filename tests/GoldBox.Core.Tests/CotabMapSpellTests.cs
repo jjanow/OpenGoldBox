@@ -172,6 +172,37 @@ public partial class CotabSpellProgramTests
         Assert.Equal(0, t[CreatureField.DrainLevels]);
     }
 
+    /// <summary>Curse's Restoration on a class past its experience table (docs/re/original-bugs.md "Curse: Restoration
+    /// past the experience table"): the table DS:4293 ends with level 12's threshold; the program reads the flag bytes
+    /// after it as level 13's (1 for the magic-user, class 5) and raises a level 12 magic-user to 13; fixed, no class
+    /// past the table is chosen (as on a module, whose rows carry no such bytes).</summary>
+    [OracleFact]
+    public void Restoration_past_the_experience_table_gives_no_level_with_the_fix()
+    {
+        foreach (bool asProgram in new[] { true, false })
+        {
+            var r = Build(Of("lowroutine").First(c => c.GetProperty("spell").GetInt32() == 56));
+            Assert.NotNull(r.Spells.CotabExperienceRows);
+            r.Spells.CotabExperienceRows = Kit.Value.CotabExperienceRows; // the program's bytes (a game folder)
+            r.Spells.CotabAsProgram = asProgram;
+            var t = r.All[1];
+            for (int i = 0; i < 8; i++)
+                t.Record[0x109 + i] = 0;
+            t.Record[0x109 + 5] = 12;
+            t[CreatureField.DrainLevels] = 1;
+            t[CreatureField.DrainHp] = 4;
+            t.SetDWord(CreatureField.Experience, 100);
+            r.Spells.Targets.Clear();
+            r.Spells.Targets.Add(t);
+            r.Effects.RaceLevelLimit = (_, _) => false;
+            r.Effects.LevelStats = _ => { };
+            r.Spells.Routine(56, r.Current);
+            Assert.Equal(asProgram ? 13 : 12, t.Record[0x109 + 5]);
+            Assert.Equal(100u, t.DWord(CreatureField.Experience));
+            Assert.Equal(0, t[CreatureField.DrainLevels]);
+        }
+    }
+
     /// <summary>Curse's Poison when the caster has no last target: the program runs the immunities (class 9) on a nil
     /// record; fixed, they are skipped and the poisonous touch (handler 0x40) still runs.</summary>
     [OracleFact]

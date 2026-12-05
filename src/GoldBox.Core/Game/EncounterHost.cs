@@ -342,7 +342,10 @@ public sealed class EncounterHost : IEclHost
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
             if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && Outdoors)
+            {
+                Explore.CotabPictures.Load(Memory, Explore.CotabPictures.Overland); // load only: the redraw below draws it
                 Inner.LoadOutdoorPicture();
+            }
             State.Duel = false;
         }
         Set(SearchMode, (ushort)(Get(SearchMode) & 1));
@@ -391,6 +394,8 @@ public sealed class EncounterHost : IEclHost
     internal static void StartFight(EclMemory Memory, EncounterState State)
     {
         WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
+        if (Explore.CotabPictures.Applies(Memory))
+            Explore.CotabPictures.FreeForFight(Memory); // tpov_005d:1c6e: DS:72AA := 0xFF
         // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0).
         if (Memory.Profile.Name != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && ReadCell(Memory, MoraleThreshold) > 100)
             WriteCell(Memory, MoraleThreshold, 100);
@@ -654,6 +659,11 @@ public sealed class EncounterHost : IEclHost
     public void Picture(ushort picture)
     {
         byte v = (byte)picture;
+        if (Explore.CotabPictures.Applies(Memory))
+        {
+            PictureCotab(v);
+            return;
+        }
         if (v != 255)
         {
             Memory.CloseUpUp = true; // 0x15F3 (DS:84EA is not written)
@@ -677,6 +687,58 @@ public sealed class EncounterHost : IEclHost
         Memory.PictureShown = false;
         State.SpriteShown = false;
         Memory.PictureArmed = true;
+    }
+
+    /// <summary>
+    /// Curse's PICTURE <c>tpov_003c:0873</c> (cotab-ecl.md §5b), on its DS bytes (DS:8B7C / 8B7D / 8B7F / 8B62 / 8B63 =
+    /// <see cref="EclMemory.PictureShown"/>, <see cref="EclMemory.PictureArmed"/>, the sprite's
+    /// <see cref="EncounterState.SpriteShown"/>, <see cref="EclMemory.EncounterSpriteUp"/>, <see cref="EclMemory.CloseUpUp"/>):
+    /// <list type="bullet">
+    /// <item>255: when (DS:4FD4 ≠ 4 or DS:4FD3 = 4) and a picture or the sprite is up: DS:759A := 1, the view redraw
+    /// <c>tpov_010d:00ba</c> (outdoors the big picture again, in 3D the view), the two flags cleared, DS:8B7D := 1. Then
+    /// DS:8B62–8B63 cleared.</item>
+    /// <item>Else DS:8B63 := 1, DS:8B7C := 1; with the head cell $7EE1 = 255: DS:8B7D := 1 and PIC v (below 0x78, its
+    /// first frame at cell (3, 3), also over a big picture) or the big-picture load and draw (0x78 and up, DS:759A :=
+    /// 0); with a head: head + body (<c>tpov_004c:0543</c>).</item>
+    /// </list>
+    /// </summary>
+    private void PictureCotab(byte v)
+    {
+        var m = Memory;
+        if (v == 255)
+        {
+            if ((m.PreviousGameMode != 4 || m.GameMode == 4) && (m.PictureShown || State.SpriteShown))
+            {
+                m.BigPictureRedraw = true;
+                if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                    Ui.RestoreView(); // the big picture or the 3D view drawn again over the PIC
+                m.PictureShown = false;
+                State.SpriteShown = false;
+                m.PictureArmed = true;
+            }
+            m.ClearEncounterDraw();
+            return;
+        }
+        m.CloseUpUp = true; // DS:8B63
+        m.PictureShown = true; // DS:8B7C
+        ushort head = ReadHeadPicture(m);
+        if (head != 255)
+        {
+            m.PictureArmed = false; // the head + body loader (as PoR's 0x79E4)
+            Ui.ShowPicture(v, (byte)head);
+            return;
+        }
+        m.PictureArmed = true; // DS:8B7D
+        if (v < Explore.CotabPictures.FirstBig)
+        {
+            Explore.CotabPictures.PicLoaded(m, v); // tpov_0110:0103 (PIC)
+            Ui.ShowPicture(v, null); // its first frame at (3, 3) (tpov_0110:000a)
+            return;
+        }
+        Explore.CotabPictures.Load(m, v); // tpov_0110:080c
+        Explore.CotabPictures.Draw(m);    // tpov_0110:087a
+        Ui.RestoreView();                 // no PIC over it
+        m.BigPictureRedraw = false;       // DS:759A
     }
 
     public void SpriteOff()

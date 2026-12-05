@@ -407,9 +407,15 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
 ## Not ported (each `[?]`)
 
 - The calls out of the AI and the menu listed under "The monster AI" and "The turn menu".
-- The calls out of the terrain `tpov_00e3:0e47` run as PoR's ports, not compared: the effect with its message
-  `tpov_00e3:22e1` (`AddEffectWithMessage`, PoR 0x2C540), the effect add `:13f0` (`AddEffect`, 0x2BD3C), the drop
-  `:0014` (`InflictStatus`, 0xECB3, with PoR's dropped-effect list), the handler call `:00c7`.
+- The calls out of the terrain `tpov_00e3:0e47`, **compared s112 by reading** (cotab13 against por13; no oracle run):
+  the effect with its message `tpov_00e3:22e1` (PoR 0x2C540) differs only in the old record's removal (Curse: whenever
+  it has minutes left; PoR: when the new duration is longer, or permanent), which Core follows
+  (`EffectHandlers.AddEffectWithMessage`, `Cotab`); the effect add `:13f0` is PoR's 0x2BD3C on Curse's list head +0xF2
+  (append at the tail, 9-byte record: id, minutes, param, flag); the drop `:0014` is PoR's 0xECB3 on Curse's offsets
+  (0x195 / 0x196 / 0x1A4, statuses 6–8 kept) with Curse's own drop `:15ab` (the 19 ids at DS:0A32 and the 0x4D / 0xB3
+  side change, `EffectHandlers.RemoveEffectsHp0`), then trigger class 0x0D, the map removal when out of play, and the
+  party list unless DS:4FD3 = 5; the handler call `:00c7` is the table DS:6FBF + 4·id, or the item handler DS:720C
+  while DS:759C is set (`CotabItemHandler`). No difference from Core found; `[?]` not run under the oracle.
 - Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read whole and matched under emulation
   (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
   Curse runs the same code; the eight ids `tpov_0064:2ad8` leaves alone are the monsters' specials that

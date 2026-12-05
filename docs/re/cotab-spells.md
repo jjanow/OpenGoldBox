@@ -52,8 +52,19 @@ Confirmed: 300 cases.
 Over the 84 memorised slots (+0x1E..+0x71) of the current character: a slot whose byte is 1..0x7F and whose spell
 passes §3 is listed. A spell already listed counts once more (DS:4B60, shown as a count); a new one goes before the
 first listed spell of a higher spell level, so the list runs by level, each level in slot order (ids at DS:4BB4). The
-level headings are display. The routine returns 0 for an empty list. PoR's list (0x275B4) has no castable test and
-keeps duplicates. Core: `FightSpells.CotabCastList`, used by `Castable` on Curse. Confirmed: 150 cases.
+routine returns 0 for an empty list. PoR's list (0x275B4) has no castable test and keeps duplicates. Core:
+`FightSpells.CotabCastList`, used by `Castable` on Curse. Confirmed: 150 cases.
+
+**The rows and headings** (s112, read): `:05b9` writes each row as the prefix CS:05B1 (two spaces; a byte above 0x7F,
+mode 5's pending spells, takes CS:05AE, a space and a star) + the name DS:27BF + 41·id, then, for a count above 1, CS:05B4
++ the count (`tpov_00ed:10cc`) + CS:05B7 (the count in brackets). After the rows, modes 0, 1, 4 and 5 (not the scroll
+modes 2, 3, 6, which get no headings) add the headings: a node at the head with the string DS:0877 + 41·(level of
+DS:4BB4[0]) and the flag +0x29 = 1, then a walk over the rows that puts a heading node before each row whose level
+(signed) is above the one before it. The headings are module text keys `Msg.SpellLevel1`…`9` (`CotabTextCatalog.Image`).
+Every spell list page goes through `tpov_00af:347c`(kind), called by the fight's Cast `tpov_008d:27ac` (kind 0) and the
+camp's unit `tpov_009d`. Core: `FightSpells.CotabListHeadings`; Client: the fight's Cast list (`CombatChooser.CotabCastRows`,
+84 slots). The camp's lists, the fight's View → Spells and the scroll lists on Curse still use PoR's builder `[?]`
+(not ported: modes 1–6 and the camp's callers not read).
 
 ## 5. Removal `tpov_00ed:1520`(creature, spell)
 
@@ -96,6 +107,14 @@ PoR's 0x14C0F on Curse's table: done := 0; spell 0 → the list pick (`tpov_00af
 its message and no spell; with ai = 0 the redraw; then delay = +12 div 3: 0 → the cast (§6, announce 1) and done :=
 the actions end (`tpov_00ed:27e4`); else done := 1, the begins-casting message, combat record +0 := spell, +3 := +3 −
 delay when +3 (signed) is above the delay, else 1. Core: `FightSpells.CombatCastStep`. Confirmed: 200 cases.
+
+**Seen in DOSBox-X and the Client** (s112, Xvfb, the same test save): the list page (title "Spells" + the in-memory
+words, the choose-spell prompt with Cast and Exit on row 24, the lit row starting on the last spell) and the aim's two
+bottom lines (row 23 the spell label, row 24 the aim menu with Target lit) **stay up through the spell's messages**
+(Stinking Cloud's line and each creature's cough lines; Cloud Kill's in the Client) in both programs, until the next
+creature's menu. Exiting a spell's aim asks the abort question (PoR's `ConfirmAbortSpell`); a Yes ends the turn with the
+spell gone. A begun Fire Shield (casting time) survived the round's end in the Client and asked its flame type at the
+caster's next turn (seed 7, save of the bar patrons; the "lost at the round's end" report not reproduced).
 
 ## 8. The routine table DS:72BA
 
@@ -243,8 +262,8 @@ same number. The column "Core" says what Core runs: Curse's own port (`EffectHan
 id is matched under emulation: `tools/scripts/cotab_handler_oracle.py` calls each handler through `tpov_00e3:00c7` on
 three made-up creatures (current character, carrier, another; each combat record's other creature set) on an open
 combat map, with the cells DS:6FAC–6FC2 random, and `CotabHandlerTableTests` replays every case (cases where the
-program reads or writes through a nil record or creature, i.e. low memory, are not compared): 147 ids, 2,088 cases
-(s110), among them 36 more per special and 0x57 (below). **The eight ids `tpov_0064:2ad8` leaves alone** (0x53, 0x56,
+program reads or writes through a nil record or creature, i.e. low memory, are not compared): 147 ids, 2,412 cases
+(s112), among them 36 more per special and 0x57 in a fight (s110) and 36 outside one (s112; below). **The eight ids `tpov_0064:2ad8` leaves alone** (0x53, 0x56,
 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84) are not empty: the dispatcher `tpov_00e3:00c7` calls DS:6FC0 + 4·id, and those
 entries (DS:710C, 7118, 7120, 7128, 71B8, 71C0, 71CC, 71D0) are the procedure variables the spell table builder
 `tpov_00c2:658f` sets at start-up (§8): the monsters' specials, "The specials" below. (Read s106 after the handler
@@ -501,7 +520,7 @@ record +0x0A, which the handler copies to DS:6FBD.
 **The specials** (s110; class 14, the monster's turn, and 0x57 class 3 too; `EffectHandlers.CotabSpecials.cs`;
 matched under emulation on 48 cases each, the carrier being the current character DS:6520 as on its turn). They pick
 through DS:72BA entry 0 (spell, ai 1, var done DS:7760): in a fight the fight's pick `tpov_008d:2231` (set with
-DS:4FD3 = 5 by `tpov_0057:0100`; outside, `tpov_00c2:114d`, which these never meet: Core reports it `[?]`), Core's
+DS:4FD3 = 5 by `tpov_0057:0100`; outside, the camp's `tpov_00c2:114d`, below), Core's
 `FightSpells.PickAuto` for the current character: the targets DS:744E / 744F, the aim DS:7573 / 7574. Texts are Pascal
 strings in their unit (`EffectTexts.CotabGazes` … with their GAME.OVR offsets in `CotabTextCatalog`); "row 10, pause"
 is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, frames, delay); "dies with" is
@@ -553,6 +572,37 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
   creature is left. Its casts' cone (Fear 0x54) reads the cone's unset range word (§15 `[?]`): the oracle gives it
   0xFFFF as Core walks.
 
+**The specials outside a fight** (s112). A handler call outside a fight reaches them through Curse's item handler
+`tpov_00af:1b04`: an item whose kind byte +0x3E is 0x80 (kind 0x3E AND 0x7F = 0) runs `tpov_00e3:00c7` with id +0x3E
+= 0x80, the fire breath, with the item as its record, on Ready (removed 0) and on unready (removed 1; the breath does
+not test it). The shipped data has one such item: MOGION's readied item (MON3ITM block 24, the second item; +0x3D =
+0x59), so whoever readies it runs the fire breath (a party member, if the item reaches the party as loot: not
+checked `[?]`): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). Every other way
+in (a removal with byte 4 set, an item power 0x93's +0x3D) needs data the game does not ship (§10 "Who sets the
+removal flag"). Outside a fight (DS:4FD3 ≠ 5) DS:72BA entry 0 is the camp's pick **`tpov_00c2:114d`**(spell, ai, var
+done), PoR's 0x27AA9 on Curse's cells (the ai argument unused): DS:756F (the remembered target) defaults to DS:6520;
+DS:744E = 1, DS:744F = DS:6520, done := 1; by the target mode DS:37E3 + 16·spell: 1 so; 2 the redraw `tpov_00ed:2a29`
+(DS:759A = 1) and the member pick `tpov_00ed:2e23`(DS:756F, 1, prompt), given up: list and DS:756F nil, done := 0; 4
+the list from DS:6524 along +0x189 (entry 1 on, the caster overwritten); others done := 0 with the list left as the
+caster. Core: `CampCast.PickFor` (the camp's `Pick` and the specials share it). The specials' spells 0x41, 0x33 and
+0x3D are mode 0, 0x24 mode 4, so nothing is picked and neither the aim DS:7573 / 7574 nor the combat record's other
+creature is touched:
+- the gazes 0x53 / 0x7E clear the other creature and do nothing more (0x7E's mode-4 pick lists every creature);
+- the cone breaths 0x5A / 0x80 set byte 3 to 3 in the first round (DS:75A7 = 0, as the last fight left it) and
+  DS:6FAF to the element, then stop (acid also DS:7760 = 0);
+- the spit 0x56 and the bite 0x83 read the other creature their record still holds and its distance, and the
+  lightning breath 0x58 and the thrown lightning 0x84 fire at the aim the last fight left, on the combat map the last
+  fight left (Core: these need the map; with none attached they stop with a `[?]` diagnostic);
+- the rays 0x57 search and measure on that map too (Core: likewise), and their casts take `:12e1`'s camp branch: 0x54,
+  0x37 and 0x15 are combat only (mode 0), so each asks the two lines and the yes/no of the current character (Y removes
+  its memorised copy), then the miscast test, no cast (`CampCast.RunFor`).
+Core reaches the camp's spells through `EffectHandlers.CampSpells` (set by `CampCast`) and the answers through
+`EffectHandlers.CampHooks`. Confirmed under emulation: 36 camp cases per special and 0x57 (324; ten 0x58 cases read
+through a nil record), the aim and round counter given, compared with the list DS:744E / 744F, DS:756F and the yes/no
+count besides the usual state (`cotab_handler_oracle.py`, `Every_handler_of_DS_6FC4_matches_the_program`).
+
+**Tried in the Client** (s112, Xvfb, a fresh import, test saves with CLRMON / LOADMON / COMBAT on the monsters' disks): the rays (disintegrate, stone with a save made, death with the killed line, the wounds line and its damage), the hooded medusa's gaze and the stoned line, the dracolich's gaze and fire cone, the slug's spit (hit and miss) and Tyranthraxus' thrown lightning show the module's lines in the order above, each under the attacker's name. Not met in those runs: the reflect line, the paralysed line, the fire bite, the acid cone (the dragon died first); 0x58 is on no shipped monster. Not compared in DOSBox-X `[?]`.
+
 Curse's AI aim `tpov_008d:201c` with ai ≠ 0 (s110, met through the specials' picks): a spell whose +0x0E is 0 takes
 the caster (spell 3 the cure target `:1dfe`); else **one** search (`:3e44`, the spell's range, not relaxed, a new
 target), refused when the target is helpless (`tpov_00ed:0bdb`) and the spell's effect (+0x0A) is one of
@@ -573,8 +623,22 @@ again finds the same record and recurses until the stack overflows (Confusion 0x
 flag, which no spell sets; the lightning breath 0x58 does not test "removed", so a 0x58 record with byte 4 set
 breathes again on its removal and removes itself again, ending only when the d100 skips the breath, never in the
 first round). In the program that is a crash; Core's `CallHandler` stops at a nesting depth of 32 (a diagnostic, the
-innermost call skipped), which no finite chain the program survives reaches in practice `[?]` (whether any monster
-data sets byte 4 on 0x58 or 0x23).
+innermost call skipped), which no finite chain the program survives reaches in practice.
+
+**Who sets the removal flag** (s112, settled for the shipped game). Byte 4 is written only by the effect add
+`tpov_00e3:13f0`(flag, param, minutes, id, creature) and by the loaders, which copy records as stored:
+- the monster loader `tpov_00a1:329c` copies `MON<disk>SPC.DAX` 9 bytes at a time (only the link +5 cleared), and
+  LoadChar `tpov_00a1:22a0` the character's `.FX` file the same way. Every SPC record of MON1–MON6 has byte 4 = 0;
+  **no monster carries 0x58 at all** (the specials found: 0x53, 0x56, 0x57, 0x5A ×2, 0x7E ×2, 0x80 ×2, 0x83, 0x84,
+  all param 0xFF); the shipped save's `.FX` records have byte 4 = 0 too.
+- the program's own adds with flag 1 are of ids 0x0F, 0x2C, 0x3B, 0x3E, 0x4E, 0x66 (`tpov_0064:0038`'s callers,
+  `:1fcc`, `tpov_00c2:2519`, `tpov_00e3:18d9`), 0x0C, 0x26, 0x5F, 0x66, 0x92 (`tpov_00c2:2005`, `:2c5b`, `:3fb7`,
+  `tpov_0064:1ee8`, `:1f91`), the holds 0x8B / 0x90 on the carrier (`tpov_008d:4032`, `:480c`), an item's power
+  (`tpov_0064:26d3`, its +0x3D) and the spell resolution's effect (`tpov_00e3:22e1`, the routine's flag). The only
+  spell whose effect (DS:37E6 + 16·spell) is one of the specials, 0x23 or the holds is Confusion 0x52 → 0x23, and its
+  routine `:486d` adds it with flag 0.
+So in the shipped game no 0x58 or 0x23 record ever has byte 4 set and the nesting cannot start; a module's own monster
+data (an edited `SPC` record) could set it, and there Core's depth guard applies.
 
 **The heal.** Curse has one heal, `tpov_00e3:23d5(flag, amount, c)` (`EffectHandlers.CotabRestoreHitPoints`, which
 `RestoreHitPoints` runs on Curse): only for status 0, 1, 4 or 5; with the flag only below full HP; HP + amount (a
@@ -673,7 +737,7 @@ DS:744F, which the program reads even with no target (a stale pointer: Core then
   level) minutes, param number × 16 + level, removal on; the four cells DS:27D9 + i clouded when their terrain is not 0
   and its cost not 0xFF; the terrain kept is the cell's own, under a cloud the last other node's kept one that is not
   0x1E, under a body (0x1F) the last body entry's (the program does not test the body's pointer `[?]`); clouded cells
-  become 0x1E; message, drawing, pause; the slots found made unique (a later equal slot dropped) and each creature gets
+  become 0x1E; the message (`tpov_00ed:1788`, row 10, no pause: the string at CS:27D3, GAME.OVR 0x30788, which Curse's catalogue gives PoR's key `CombatMsg.SpellCloudFormed`), the drawing (ScrollView(aim, 255, centre)), the game-speed pause and the clear; the slots found made unique (a later equal slot dropped) and each creature gets
   the terrain check `tpov_00e3:0e47(1, c)` (`EffectHandlers.TerrainCotab`). Confirmed on 40 cases with clouds and
   bodies already there (the node, the list, the cells and the checks).
 - **Strength** `:2c5b`: a class counts by its current level (+0x109 + k above 0) or its old one (+0x111 + k) above
@@ -714,8 +778,12 @@ DS:744F, which the program reads even with no target (a stale pointer: Core then
   it wraps (as read). Confirmed on 60 cases on a combat map (every flight segment, the damage).
 - **Restoration** `:3d68`: PoR's on Curse's experience table DS:4293 (8 rows of 0x63 bytes, the signed dword at
   + 4·(level + 1); `FightKit.CotabExperienceRows`: from the program for a game folder, rebuilt from
-  `rules/experience.json` for a module, `CotabFight.ExperienceRows`, levels 2–12, the bytes past level 12 read 0
-  `[?]`: only a class at level 12 or 13 reads them, as the next level's longint), the race limit `tpov_00ed:3138`
+  `rules/experience.json` for a module, `CotabFight.ExperienceRows`, levels 2–12, the bytes past level 12 read 0:
+  only a class at level 12 or 13 reads them, as the next level's longint; s112: in the program they are other flag
+  bytes, 1 at level 12 and 0x10000 at level 13 for classes 0 and 5, 0 for the others, so the program raises a level
+  12 or 13 cleric or magic-user past its table (Curse's own caps, cleric 10 and magic-user 11, never reach it; an
+  imported or edited character can): an original bug, fixed, no next level past level 12, so a game folder and a
+  module agree (`original-bugs.md`; `CotabAsProgram` keeps the program's read), the race limit `tpov_00ed:3138`
   (`EffectHandlers.RaceLevelLimit`) and the class recalculation `tpov_00fe:03c6` (`EffectHandlers.LevelStats`), both
   scripted / logged by the oracle's routine cases. The race limit `tpov_00ed:3138`(creature, class) is PoR's START
   0x3AF7 on Curse's record (level +0x109 + class signed, race +0x74, the current Strength +0x11; levels tested for
@@ -817,8 +885,17 @@ not. DS:744F is the first target, read by several routines without the count DS:
      (`:16b7`). An aim on the caster's own square leaves the path empty and the program reads a stack byte `[?]`.
   3. The sight walk `tpov_011c:03f1` cuts the aim back to the first cell whose blocking height (terrain byte 2,
      DS:26A6) is above the caster's cell's sight height (byte 1, DS:26A5), unless the arena's line mode +6 is set. Its
-     range is a word the cone never sets (stack residue) `[?]`: Core walks with no range (the length already bounds
-     the cone); the oracle fills the stack with 0xFF, which gives the same.
+     range is a word the cone never sets (stack residue): Core walks with no range (the length already bounds
+     the cone); the oracle fills the stack with 0xFF, which gives the same. **Settled (s112):** the walk's range is
+     an in / out word (it reads the limit, the line stops after 2 × range + 1 steps, and it writes back the steps
+     taken); the cone passes its local BP − 0x78, never written, so the walk reads whatever the last routine to use
+     that stack word left. Under emulation with nothing forced: an AI cast through `:12e1` (0x57's Fear, 22 cones)
+     reads **0**, written inside the same cast by the AI pick's own line code (the sight walk's write-back
+     `tpov_011c:049c` and the line stepper `:023a` / `:02be` at the same depth), so the line stops after one step;
+     the breaths 0x5A / 0x80 read a word the handler's chain never writes (left from before the monster's turn; 0x1E75
+     in the oracle, no limit in practice); the player's cast (the aim's cursor walk before it) was not emulated `[?]`.
+     Left as the program leaves it, 2 of the oracle's 43 0x57 cases list other targets. An original bug, fixed
+     (`original-bugs.md`): Core walks with no range limit on every path.
   4. The middle line to that end: each cell's slot (the grid DS:6871, `tpov_0121:0505`) is listed once, and the
      direction of the last step that found a slot kept. The program's "already listed" flag is set by a slot met
      again and never cleared, so after a big creature (two cells on the line) nobody later on the line is listed: an
@@ -856,8 +933,11 @@ not. DS:744F is the first target, read by several routines without the count DS:
   left with its size (the spell spent, the line still shown); `FightSpells.CotabAsProgram` keeps the program's way for
   the oracle. The player's abort question after giving up the aim (yes) loses the spell, as for every spell (the
   program's rule, unchanged). Confirmed on 40 map cases
-  (the effects, every slot's square and size after; 13 with a blocked square). The cases give the 0x90 / 0x8B records
-  removal flag 0, so the removal handlers do not run there: they are not yet Core's on Curse (§10's mapping).
+  (the effects, every slot's square and size after; 13 with a blocked square). Since s112 the cases give the 0x90 /
+  0x8B records removal flag 1, as the hug and the engulf add them on the carrier (`tpov_008d:480c` / `:4032`), so the
+  removal runs their handlers (removed: the victim's 0x3A, and for 0x8B its 0x0D, leave); Core's removal
+  (`EffectHandlers.RemoveEffect`, a flagged record's handler first) runs Curse's `CotabHoldAttack` and matches on all
+  40 (31 of them changed by the flag).
 - **Cloud Kill** `:4f95` (`FightSpells.CotabMap.cs`): DS:6FB7 = 1. As Stinking Cloud (§14) on the second list
   DS:7579 (`EffectHandlers.CotabClouds2`), nine cells DS:27DD + i (the aimed square, then north and on clockwise),
   effect 0x5B on the current character (casting level minutes, param number × 16 + level, removal on; added before the
@@ -878,12 +958,16 @@ pause 0); key `EffectMsg.CotabDeadlyCloud`, `EffectEvent.SpellDeadlyCloudFormed`
 
 ## Open
 
-- A cleared body entry under a new stinking cloud or cloudkill (§14, §15): the program does not test the entry's
-  pointer, so an entry a move emptied (square 0, 0, terrain 0) counts on square (0, 0); Core skips emptied entries.
-  Whether a body can lie on (0, 0) was not checked.
-- Restoration on a module: the experience rows past level 12 (the flag bytes a level 12 or 13 class reads) are not
-  carried; the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does.
-- Ids 65 and up: Dimension Door's 0x90 / 0x8B removal handlers (Curse's `tpov_008d:46fc` / `:45c6`) not run by Core
-  (§10); Entangle's and the cone's residue values (stack bytes the program never sets; Core's values are the fixes).
+- A cleared body entry under a new stinking cloud or cloudkill (§14, §15), settled s112 as reachable: the program
+  does not test the entry's pointer, so an entry a move emptied (a party member's body when it moves again: square
+  0, 0, terrain 0) counts on square (0, 0). That square is open floor in many real arenas (terrain 23 at (0, 0) in
+  107 of the arena oracle's 150 outdoor and 24 of its 300 dungeon arenas), so a body can lie there; a cloud over it
+  then keeps terrain 0 under that cell when an emptied entry follows the body's, and the square turns to terrain 0
+  (no floor) when the cloud ends. An original bug, fixed (`original-bugs.md`): Core skips emptied entries. Not run
+  under emulation (no oracle case puts a body on (0, 0)).
+- Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
+  past level 12 are settled, §14).
+- Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
+  cone's range word on the player's path (§15; AI casts read 0, the breaths no limit, Core's no limit is the fix).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

@@ -132,7 +132,8 @@ public sealed partial class FightSpells : IFightSpells
     private EclCharacter? Current => Effects.CurrentCharacter();
     private FightState F => _fight?.State ?? _scratch;
     private readonly FightState _scratch = new();
-    private bool InCombat => Effects.InCombat;
+    /// <summary>The effect engine's fight flag (Curse's castable test reads it; the Client's Cast list too).</summary>
+    public bool InCombat => Effects.InCombat;
 
     private byte Dice(int n, int s) => FightRules.Dice(_random, (byte)n, (byte)s);
     private void Diag(string s)

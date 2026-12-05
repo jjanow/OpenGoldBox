@@ -36,6 +36,7 @@ public static class ModuleSchemas
         ("rules-temple.schema.json", typeof(TempleDocument)),
         ("rules-combat-map.schema.json", typeof(CombatMapDocument)),
         ("rules-view.schema.json", typeof(ViewTablesDocument)),
+        ("rules-overland-picture.schema.json", typeof(OverlandPictureDocument)),
         ("overland.schema.json", typeof(OverlandDocument)),
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),

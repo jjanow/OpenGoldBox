@@ -49,7 +49,7 @@ public sealed partial class PorGame
     /// each member through LoadChar <c>tpov_00a1:22a0</c>, whose recalculations need Curse's program:
     /// <see cref="EclVm.CotabLoadRecalc"/>, attached with the other hooks through <see cref="PorPlayer.ConfigureVm"/>).</item>
     /// <item>What the loader reads after it (<see cref="CotabSaveGame.Load"/>): the map $4BC5 from the current disk, then
-    /// each wall-set slot, or BIGPIC 121 (`[?]` not drawn: the Client's screens are PoR's until G8).</item>
+    /// each wall-set slot, or BIGPIC 121 (the big-picture load, <see cref="GoldBox.Core.Explore.CotabPictures.Load"/>).</item>
     /// <item><paramref name="started"/>, then the area loop's entry (<see cref="EclVm.RunLoadedGame"/>: DS:4FDB = 1,
     /// vector 4, a pending switch, the first command read).</item>
     /// </list>
@@ -95,8 +95,8 @@ public sealed partial class PorGame
             g.Loop.LoadMap(sg.MapId); // tpov_0116_130d: GEO<disk> block $4BC5
         foreach (var (id, slot) in load.WallSetLoads)
             g.AreaHost.LoadWallSet(slot, id); // tpov_0116_1025(slot, id), slot order
-        if (load.BigPicture121)
-            g.Vm.Diagnostics.Add("[?] load: BIGPIC 121 ($4BE6 = 0) is not drawn (Curse's screens: G8)");
+        if (load.BigPicture121) // tpov_00a1:3d8d: the big-picture load (0x79); the entry's redraw draws it
+            GoldBox.Core.Explore.CotabPictures.Load(g.Memory, GoldBox.Core.Explore.CotabPictures.Overland);
         return g;
     }
 

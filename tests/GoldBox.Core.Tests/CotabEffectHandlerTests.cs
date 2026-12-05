@@ -59,9 +59,10 @@ public class CotabEffectHandlerTests
                 Give(t, id);
                 h.Trigger(cls, t, new FightState());
                 // every id 0x80 and up of Curse's lists runs Curse's own handler (cotab-spells.md §10); the monsters'
-                // specials (0x53 … 0x84, entries set by tpov_00c2:658f) need the fight's spells, reported without one
+                // specials (0x53 … 0x84, entries set by tpov_00c2:658f) need the spells (the fight's, or the camp's
+                // CampSpells), reported without either
                 if (id is 0x53 or 0x56 or 0x57 or 0x58 or 0x5A or 0x7E or 0x80 or 0x83 or 0x84)
-                    Assert.Contains(h.Diagnostics, d => d.Contains("needs the fight's spells") || d.Contains("nil record"));
+                    Assert.Contains(h.Diagnostics, d => d.Contains("needs the spells") || d.Contains("nil record"));
                 else
                     Assert.DoesNotContain(h.Diagnostics, d => d.Contains($"handler {id} (an effect"));
             }

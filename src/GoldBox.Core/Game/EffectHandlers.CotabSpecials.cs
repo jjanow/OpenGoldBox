@@ -4,10 +4,11 @@ namespace GoldBox.Core.Game;
 
 // Curse's monster specials (docs/re/cotab-spells.md §10 "The specials"): the eight DS:6FC4 entries tpov_00c2:658f sets
 // (0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84; tpov_0064:2ad8 leaves them alone) and the rays 0x57
-// (tpov_008d:42f2). All run in a fight (class 14, the monster's turn; 0x57 class 3 too). They pick through DS:72BA
-// entry 0 with ai = 1 (the fight's pick tpov_008d:2231, FightSpells.PickAuto for the current character), and the
-// breaths hit through Curse's bolt (tpov_00c2:3986 / :3a44) and cone (:17cf). Matched under emulation
-// (cotab_handler_oracle.py, CotabHandlerTableTests).
+// (tpov_008d:42f2). They run in a fight (class 14, the monster's turn; 0x57 class 3 too) and outside one when a handler
+// call reaches them there (readying an item whose kind byte is 0x80 runs the fire breath, tpov_00af:1b04). They pick
+// through DS:72BA entry 0 with ai = 1: in a fight tpov_008d:2231 (FightSpells.PickAuto for the current character),
+// outside the camp's tpov_00c2:114d (CampCast.PickFor); the breaths hit through Curse's bolt (tpov_00c2:3986 / :3a44)
+// and cone (:17cf). Matched under emulation in and outside a fight (cotab_handler_oracle.py, CotabHandlerTableTests).
 public sealed partial class EffectHandlers
 {
     /// <summary>The handlers of this file; true when handled.</summary>
@@ -49,29 +50,40 @@ public sealed partial class EffectHandlers
 
     private enum CombatSpit { Acid, Fire }
 
-    /// <summary>The fight and its spells, or null with a diagnostic (the specials need both).</summary>
-    private (Fight Fight, FightSpells Spells)? CotabSpecialFight(byte id)
+    /// <summary>The fight (null outside one when none is attached) and the spells (the fight's, else
+    /// <see cref="CampSpells"/>), or null with a diagnostic.</summary>
+    private (Fight? Fight, FightSpells Spells)? CotabSpecialFight(byte id)
     {
         if (_attached is { Spells: FightSpells s } f)
             return (f, s);
-        Diag($"[?] Curse's special 0x{id:X2} needs the fight's spells (FightSpells)");
+        if (!InCombat && CampSpells is { } cs)
+            return (null, cs);
+        Diag($"[?] Curse's special 0x{id:X2} needs the spells (FightSpells)");
         return null;
     }
 
     /// <summary>
-    /// DS:72BA entry 0 (spell, ai = 1, var done): in a fight <c>tpov_008d:2231</c>, the AI's pick for the current
-    /// character (<see cref="FightSpells.PickAuto"/>): the targets DS:744E / 744F, the aim DS:7573 / 7574; returns done
-    /// (DS:7760). Outside a fight the camp's <c>tpov_00c2:114d</c> `[?]` (the specials run in a fight only).
+    /// DS:72BA entry 0 (spell, ai = 1, var done) for the current character: in a fight <c>tpov_008d:2231</c>, the AI's
+    /// pick (<see cref="FightSpells.PickAuto"/>): the targets DS:744E / 744F, the aim DS:7573 / 7574 and the combat
+    /// record's other creature; outside a fight the camp's <c>tpov_00c2:114d</c> (<see cref="CampCast.PickFor"/>): the
+    /// list is the current character, then by the spell's target mode; the specials' spells 0x41, 0x33 and 0x3D are
+    /// mode 0 (done 0, the list left as the current character), 0x24 mode 4 (every creature of the list); neither
+    /// touches the aim or the other creature. Returns done (DS:7760).
     /// </summary>
-    private bool CotabSpecialPick(Fight f, FightSpells s, int spell)
+    private bool CotabSpecialPick(Fight? f, FightSpells s, int spell)
     {
-        if (!InCombat)
+        if (Current is not { } cur)
         {
-            Diag("[?] a Curse special outside a fight would pick through tpov_00c2:114d (not ported)");
+            Diag("[?] a Curse special's pick with no current character reads DS:6520 = nil");
             return false;
         }
-        if (Current is not { } cur)
+        if (!InCombat)
+            return CampCast.PickFor(s, spell, cur, List(), CampHooks?.PickMember);
+        if (f is null)
+        {
+            Diag("[?] a Curse special's pick in a fight needs the fight");
             return false;
+        }
         return s.PickAuto(f, cur, spell);
     }
 
@@ -181,7 +193,7 @@ public sealed partial class EffectHandlers
             return;
         if (CotabSpecialFight(0x58) is not var (f, s))
             return;
-        if (f.Geometry is not CombatMap map || !map.OnMap(c))
+        if (Geometry is not CombatMap map || !map.OnMap(c))
         {
             Diag("[?] Curse's lightning breath needs the combat map");
             return;
@@ -228,20 +240,24 @@ public sealed partial class EffectHandlers
         }
         if (CotabSpecialFight(id) is not var (f, s))
             return;
-        if (f.Geometry is not CombatMap map || !map.OnMap(c))
-        {
-            Diag($"[?] Curse's breath 0x{id:X2} needs the combat map");
-            return;
-        }
         if (F.RoundCounter == 0)
             node[3] = 3;
         if (node[3] == 0)
             return;
         F.DamageFlags = element;
-        var origin = map.Position(c);
+        // the breather's square (tpov_0121:0c32 / 0c5a) is read before the pick; only the cone uses it
+        var map = Geometry as CombatMap;
+        var origin = map is not null && map.OnMap(c) ? map.Position(c) : ((int X, int Y)?)null;
         bool done = CotabSpecialPick(f, s, 0x3D);
         if (done)
-            s.CotabCone(length, width, origin);
+        {
+            if (origin is not { } o0)
+            {
+                Diag($"[?] Curse's breath 0x{id:X2} needs the combat map");
+                return;
+            }
+            s.CotabCone(length, width, o0);
+        }
         if (enemiesOnly)
         {
             byte side = FightSearch.EnemySide(c);
@@ -276,7 +292,7 @@ public sealed partial class EffectHandlers
             return;
         if (CotabSpecialFight(0x84) is not var (f, s))
             return;
-        if (f.Geometry is not CombatMap map || !map.OnMap(c))
+        if (Geometry is not CombatMap map || !map.OnMap(c))
         {
             Diag("[?] Curse's thrown lightning needs the combat map");
             return;
@@ -338,11 +354,12 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void CotabRays(EclCharacter c)
     {
-        if (CotabSpecialFight(0x57) is not var (f, s))
+        if (CotabSpecialFight(0x57) is not var (fight, s))
             return;
-        if (Geometry is null)
+        if (Geometry is null || fight is not { } f)
         {
-            Diag("[?] handler 0x57 needs the distance (IFightGeometry)");
+            // outside a fight the search (:41c1) and the distances read the combat map the last fight left `[?]`
+            Diag("[?] handler 0x57 needs the combat map (the search and the distance)");
             return;
         }
         var rec = F.Record(c);
@@ -382,17 +399,17 @@ public sealed partial class EffectHandlers
             }
             else if ((flags & 0x10) == 0)
             {
-                CotabRayCast(f, s, 0x54);
+                CotabRayCast(s, 0x54);
                 flags |= 0x10;
             }
             else if ((flags & 0x20) == 0)
             {
-                CotabRayCast(f, s, 0x37);
+                CotabRayCast(s, 0x37);
                 flags |= 0x20;
             }
             else if ((flags & 0x40) == 0)
             {
-                CotabRayCast(f, s, 0x15);
+                CotabRayCast(s, 0x15);
                 flags |= 0x40;
             }
         }
@@ -409,16 +426,24 @@ public sealed partial class EffectHandlers
         MonsterAi.AcquireTarget(f, c, 0xFF, false, false);
     }
 
-    /// <summary><c>tpov_00c2:12e1</c>(spell, ai 1, announce 1, var done) from 0x57: the current character casts, the AI
-    /// picking (<see cref="FightSpells.CastNow"/> with <see cref="FightSpells.PickAuto"/>).</summary>
-    private void CotabRayCast(Fight f, FightSpells s, int spell)
+    /// <summary>
+    /// <c>tpov_00c2:12e1</c>(spell, ai 1, announce 1, var done) from 0x57 by the current character. In a fight the AI
+    /// picks (<see cref="FightSpells.CastNow"/> with <see cref="FightSpells.PickAuto"/>). Outside a fight the cast's camp
+    /// branch (<see cref="CampCast.RunFor"/>): the three spells 0x54, 0x37 and 0x15 are combat only (target mode 0), so
+    /// the two lines and the yes/no (<see cref="CampHooks"/>; Y removes the current character's memorised copy), the
+    /// miscast test, no cast. Confirmed under emulation (the handler oracle's camp cases).
+    /// </summary>
+    private void CotabRayCast(FightSpells s, int spell)
     {
+        if (Current is not { } cur)
+            return;
         if (!InCombat)
         {
-            Diag("[?] handler 0x57's cast outside a fight (tpov_00c2:12e1's camp branch, not ported)");
+            bool done = false;
+            CampCast.RunFor(s, cur, List(), spell, announce: true, CampHooks ?? new CampCast.Hooks(), ref done);
             return;
         }
-        if (Current is not { } cur)
+        if (_attached is not { } f)
             return;
         s.CastNow(f, cur, spell, () => s.PickAuto(f, cur, spell));
     }

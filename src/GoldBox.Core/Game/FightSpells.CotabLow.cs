@@ -418,6 +418,10 @@ public sealed partial class FightSpells
     /// <summary>The bytes per class of Curse's experience table (v1.3: 0x63).</summary>
     public const int CotabExperienceStride = 0x63;
 
+    /// <summary>The last level whose threshold Curse's experience table holds (+ 4·12; the bytes after it are other
+    /// flags).</summary>
+    public const int CotabExperienceLastLevel = 12;
+
     /// <summary>
     /// tpov_00c2:3d68 Restoration (PoR's 0x29C5B on the Curse record) on the first target with drained levels (+0xE7
     /// above 0): g = drained HP +0xE8 ÷ +0xE7; max HP +0x78, HP +0x1A4 and rolled HP +0x12C + g, +0xE8 − g, +0xE7 − 1.
@@ -429,7 +433,9 @@ public sealed partial class FightSpells
     /// chosen (every level 0, past 13, at the race's limit or without a next level) the program adds 1 at +0x109 + an
     /// unset index and raises the experience to 10,000,000, the search's starting value: an original bug, fixed
     /// (docs/re/original-bugs.md "Curse: Restoration with no class to restore"): no level and no experience change
-    /// (the hit points come back, the recalculation and the message as the program).
+    /// (the hit points come back, the recalculation and the message as the program). A level of 12 or 13 reads the
+    /// flag bytes past the table as its next threshold: an original bug, fixed (no next level past level 12;
+    /// <see cref="CotabAsProgram"/> keeps the program's read).
     /// </summary>
     private void CotabRestoration(int spell)
     {
@@ -454,6 +460,12 @@ public sealed partial class FightSpells
                 continue;
             int at = CotabExperienceStride * k + 4 * (lvl + 1);
             int thr = at + 4 <= xp.Length ? System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(xp.AsSpan(at)) : 0;
+            // Original bug, fixed (docs/re/original-bugs.md "Curse: Restoration past the experience table"): the table
+            // ends with level 12's threshold; a level 12 or 13 reads the flag bytes that follow as the next level's
+            // (1 or 0x10000 for classes 0 and 5), so the program raises such a class past its table. Here a level
+            // past the table has no next level (as a module, which carries no such bytes, always read).
+            if (lvl >= CotabExperienceLastLevel && !CotabAsProgram)
+                thr = 0;
             if (thr <= 0 || thr >= min)
                 continue;
             if (Effects.RaceLevelLimit is { } lim ? lim(t, k) : NoRaceLimit())

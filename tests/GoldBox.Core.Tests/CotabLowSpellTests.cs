@@ -21,6 +21,7 @@ public partial class CotabSpellProgramTests
         var log = new List<string>();
         if (map is not null)
             SetUpMap(k, r, map, log);
+        r.Spells.CotabAsProgram = true; // the program's way (Restoration past the experience table: the s112 fix off)
         var stops = k.TryGetProperty("script", out var script) && script.TryGetProperty("raceLimit", out var rl)
             ? rl.EnumerateArray().Select(x => x.GetInt32()).ToHashSet()
             : [];

@@ -751,7 +751,10 @@ bytes. With no `rules/program.json`, the engine builds Curse's fight kit from th
 an empty data segment and read at Curse's offsets; `re/cotab-program-tables.md` §7). The 3D view's tables go to `rules/view.json` (`ViewTablesDocument`, the shape of `rules/program.json`'s
 `view`): the wall-piece layout found by structure in Curse's START.EXE (`PorStartExe`; PoR's values exactly), the sky
 list at PoR's position before it `[?]` (Curse's backdrop not read), the command line. No `rules/program.json` and no
-`rules/overland.json` (no tile map). Sound: `audio/dos/pcsound.json` from
+`rules/overland.json` (no tile map). The overland marker's places on BIGPIC 121 go to `rules/overlandPicture.json`
+(`OverlandPictureDocument`: the big picture's block, the index cell $4CA1, 32 columns and 32 rows in screen cells from
+the program's tables DS:0A4A / 0A6A, found through `tpov_0109:0005`; `re/cotab-ecl.md` §5b; s112, a module needs a
+re-import for it). Sound: `audio/dos/pcsound.json` from
 Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data moved (origin 0x11A), `commands`
 `cotab-1.3`, the cue words in the file. Not imported yet, each named in the report's notes: the program tables not
 located yet. v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,

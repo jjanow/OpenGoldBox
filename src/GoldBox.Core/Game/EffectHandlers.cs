@@ -270,6 +270,14 @@ public sealed partial class EffectHandlers : IFightEffects
 
     /// <summary>DS:49F3 = 5: a fight is running (auras need the map, damage changes the team counts).</summary>
     public bool InCombat { get; set; }
+    /// <summary>The spells outside a fight (set by <see cref="CampCast"/>): Curse's specials pick through the camp's
+    /// <c>tpov_00c2:114d</c> and the rays 0x57 cast through <c>tpov_00c2:12e1</c>'s camp branch with them when no fight
+    /// is attached.</summary>
+    public FightSpells? CampSpells { get; set; }
+    /// <summary>The answers a handler's pick or cast outside a fight asks for (Curse's specials, the rays 0x57): the
+    /// combat-only question (<see cref="CampCast.Hooks.CombatOnly"/>, unanswered = N), the member pick of target mode
+    /// 2 (<see cref="CampCast.Hooks.PickMember"/>, unanswered = given up), the cast message, the end's clear.</summary>
+    public CampCast.Hooks? CampHooks { get; set; }
     /// <summary>The creature list (DS:5D96).</summary>
     public Func<IReadOnlyList<EclCharacter>> List { get; set; } = () => [];
     /// <summary>The current character (DS:5D92). In a fight: <see cref="FightState.Current"/> when set.</summary>

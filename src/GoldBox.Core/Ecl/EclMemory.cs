@@ -284,6 +284,27 @@ public sealed class EclMemory
     public byte PreviousGameMode { get; set; }
 
     /// <summary>
+    /// Curse DS:72A4, the id of the loaded PIC set (<see cref="Explore.CotabPictures"/>; cotab-ecl.md §5b): 0xFF at the
+    /// start-up and the new-game init, after a free (<c>tpov_0110:0556</c>, also inside the big-picture load). Not saved.
+    /// </summary>
+    public byte LoadedPicture { get; set; } = 0xFF;
+
+    /// <summary>Curse DS:72AA, the id of the loaded big picture (0xFF: none; the fight's start frees it). Not saved.</summary>
+    public byte BigPicture { get; set; } = 0xFF;
+
+    /// <summary>The disk byte (DS:5C08) <see cref="BigPicture"/> was read with (<c>BIGPIC&lt;d&gt;</c>).</summary>
+    public int BigPictureDisk { get; set; }
+
+    /// <summary>Curse DS:759A: the view redraw <c>tpov_010d:00ba</c> draws the big picture outdoors while it is set.</summary>
+    public bool BigPictureRedraw { get; set; }
+
+    /// <summary>
+    /// The big picture on Curse's screen (the last <c>tpov_0110:087a</c>), or null when another layout was drawn since.
+    /// Display state for the Client; not a program cell.
+    /// </summary>
+    public Explore.BigPictureDraw? BigPictureShown { get; set; }
+
+    /// <summary>
     /// SotSB DS:A4D1: set by LOADCHAR when the list has no member v, cleared when it has (also cleared at OVR 0x3E01,
     /// in ADDNPC). While set, a read of $7D00 gives 0 (OVR 0x9B40). Curse DS:8B87: the same, and a read of $7D00 clears it
     /// (GAME.OVR 0x8AC1).

@@ -1734,7 +1734,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // headings (a camp-only one is refused after the pick, FightMenu.Cast), in the list routine's window (rows 5–22)
         // with Next / Prev before Exit. An empty list returns at once (0x2D69C). The screen is the list's own
         // (SpellPageLayout: title, frames, the choose-spell prompt on row 24; D s33).
-        var (rows, ids, labels) = MemorisedList(menu.Creature, menu.Fight);
+        // Curse: tpov_008d:276d → tpov_00af:347c(kind 0) → tpov_00c2:0a74(0), its own list (CotabCastRows).
+        var (rows, ids, labels) = menu.Fight.Spells is FightSpells { Cotab: true } cotab
+            ? CotabCastRows(menu.Creature, cotab)
+            : MemorisedList(menu.Creature, menu.Fight);
         if (ids.All(s => s == 0))
             return null;
         View.Mode = CombatMode.Spell;

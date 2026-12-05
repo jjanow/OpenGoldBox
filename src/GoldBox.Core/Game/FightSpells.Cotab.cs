@@ -145,6 +145,35 @@ public sealed partial class FightSpells
     }
 
     /// <summary>
+    /// tpov_00c2:0a74's heading pass (modes 0, 1, 4 and 5; the scroll modes 2, 3 and 6 add none), after the rows are
+    /// built: a heading node goes at the list's head for the level of the first id (DS:4BB4[0]), then the walk takes
+    /// each row's id in turn and puts a heading before the row whose level (table byte 1, signed) is above the level
+    /// before it. A heading is the string at DS:0877 + 41·level with the node's flag +0x29 = 1 (not a spell row). An
+    /// empty list gets none. Returns (row index the heading goes before, its level) in list order.
+    /// </summary>
+    public static List<(int Before, int Level)> CotabListHeadings(IReadOnlyList<int> ids, Func<int, int> level)
+    {
+        var headings = new List<(int Before, int Level)>();
+        if (ids.Count == 0)
+            return headings;
+        int last = (sbyte)level(ids[0]);
+        headings.Add((0, last));
+        for (int k = 1; k < ids.Count; k++)
+        {
+            int prev = last;
+            if (ids[k] != 0)
+                last = (sbyte)level(ids[k]);
+            if (prev < last)
+                headings.Add((k, last));
+        }
+        return headings;
+    }
+
+    /// <summary><see cref="CotabListHeadings"/> on this table's levels.</summary>
+    public List<(int Before, int Level)> CotabListHeadings(IReadOnlyList<int> ids) =>
+        CotabListHeadings(ids, s => Table[s & 0x7F].Level);
+
+    /// <summary>
     /// tpov_00c2:12e1's miscast, after the combat-only refusal (which it follows either way): the current character
     /// carries effect 0x4A (<c>tpov_00ed:2345</c>) → 1d2; 1 → the miscast message (:648d) and no cast: nothing picked,
     /// no routine, the memorised copy kept. Returns true for a miscast.

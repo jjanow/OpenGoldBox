@@ -58,6 +58,20 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _spellNames;
     }
 
+    private Module.OverlandPictureDocument? _marker;
+    private bool _markerRead;
+
+    /// <summary>The overland marker's places from the program (<see cref="Cotab.CotabProgram.OverlandPicture"/>), or null.</summary>
+    public Module.OverlandPictureDocument? OverlandPicture()
+    {
+        if (!_markerRead)
+        {
+            _markerRead = true;
+            _marker = Cotab.CotabProgram.Open(this)?.OverlandPicture();
+        }
+        return _marker;
+    }
+
     private PorViewTables? _view;
     private bool _viewRead;
 

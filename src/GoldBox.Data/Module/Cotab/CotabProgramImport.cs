@@ -45,6 +45,11 @@ public static class CotabProgramImport
         else
             report.Notes.Add("START.EXE: wall-piece table not found: no rules/view.json");
 
+        if (program.OverlandPicture() is { } marker)
+            ModuleJson.Write(im.Out(OverlandPictureDocument.RelativePath), marker);
+        else
+            report.Notes.Add("GAME.OVR: the overland marker's tables not found: no rules/overlandPicture.json");
+
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
         foreach (var (path, doc) in set.Present())

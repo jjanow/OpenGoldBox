@@ -510,7 +510,8 @@ public static class CotabTextCatalog
     /// 42·i, the enabled byte after each) and its hotkey line DS:052A; the name tables Create's lists and the character
     /// page (<c>tpov_00af:0081</c>) index with the record byte: the race names DS:0E9E + 10·code (0..7, record 0x74),
     /// the class names DS:0CB8 + 27·code (0..17, 0x75), the genders DS:0F87 + 7·g (0..1, 0x119), the alignments DS:0EEE
-    /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195); the temple's heal names DS:00BD + 41·k (k = 1..10). Each table ends where the next begins
+    /// + 17·a (0..8, 0x11B) and the status names DS:0FE2 + 13·s (0..9, 0x195); the temple's heal names DS:00BD + 41·k (k = 1..10);
+    /// the spell lists' level headings DS:0877 + 41·level (1..9). Each table ends where the next begins
     /// (the genders end at the coin names DS:0F95, 11 bytes each, whose seventh ends at DS:0FE2); the status table's
     /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
@@ -521,7 +522,8 @@ public static class CotabTextCatalog
             .Concat(Enumerable.Range(0, 2).Select(g => KeyValuePair.Create($"PartyMsg.Gender{g}", DataSegmentImage + 0xF87 + 7 * g)))
             .Concat(Enumerable.Range(0, 9).Select(a => KeyValuePair.Create($"PartyMsg.Alignment{a}", DataSegmentImage + 0xEEE + 17 * a)))
             .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{StatusKey}{k}", DataSegmentImage + 0xFE2 + 13 * k)))
-            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{TempleKey}{k}", DataSegmentImage + 0xBD + 41 * (k + 1)))));
+            .Concat(Enumerable.Range(0, 10).Select(k => KeyValuePair.Create($"{TempleKey}{k}", DataSegmentImage + 0xBD + 41 * (k + 1))))
+            .Concat(Enumerable.Range(1, 9).Select(l => KeyValuePair.Create($"{SpellLevelKey}{l}", DataSegmentImage + 0x877 + 41 * l))));
 
     /// <summary>The name tables' text keys (<see cref="Image"/>), each followed by the record byte's value.</summary>
     public const string RaceKey = "PartyMsg.Race", ClassKey = "PartyMsg.Class", GenderKey = "PartyMsg.Gender",
@@ -530,4 +532,8 @@ public static class CotabTextCatalog
     /// <summary>The temple's ten heal names (string[40]s at DS:00BD + 41·k, k = 1..10; <c>tpov_0042:0b11</c>), keys
     /// <c>Msg.TempleName0</c> … <c>9</c> (<see cref="Image"/>).</summary>
     public const string TempleKey = "Msg.TempleName";
+
+    /// <summary>The spell lists' level headings (string[40]s at DS:0877 + 41·level, levels 1..9; <c>tpov_00c2:0a74</c>),
+    /// keys <c>Msg.SpellLevel1</c> … <c>9</c> (<see cref="Image"/>).</summary>
+    public const string SpellLevelKey = "Msg.SpellLevel";
 }

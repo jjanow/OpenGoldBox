@@ -60,6 +60,7 @@ public sealed class CampCast
         Spells = spells;
         _party = party;
         spells.Effects.InCombat = false;
+        spells.Effects.CampSpells = spells; // a handler that picks or casts outside a fight (Curse's specials)
         spells.Effects.List = () => _party.Members;
         spells.Effects.CurrentCharacter = () => _party.Current;
         spells.UsingItem = false;
@@ -97,10 +98,19 @@ public sealed class CampCast
     {
         if (_party.Current is not { } caster)
             return Outcome.NoTarget;
-        bool item = Spells.UsingItem;
+        return RunFor(Spells, caster, _party.Members, spell, announce, hooks, ref done);
+    }
+
+    /// <summary><see cref="Run"/> for <paramref name="caster"/> (DS:6520) with <paramref name="list"/> as the creature
+    /// list (mode 4), on <paramref name="spells"/>: also what an effect handler that casts outside a fight runs (Curse's
+    /// rays 0x57 through <c>tpov_00c2:12e1</c>, <see cref="EffectHandlers.CampSpells"/>).</summary>
+    internal static Outcome RunFor(FightSpells spells, EclCharacter caster, IReadOnlyList<EclCharacter> list, int spell,
+        bool announce, Hooks hooks, ref bool done)
+    {
+        bool item = spells.UsingItem;
         try
         {
-            if (TargetMode(spell) == 0)
+            if (spells.Table[spell].Target == 0)
             {
                 bool yes = hooks.CombatOnly?.Invoke(spell, item) ?? false;
                 if (yes)
@@ -111,29 +121,29 @@ public sealed class CampCast
                         FightSpells.RemoveSpell(caster, spell); // 0x27CD7: START 0x202B
                 }
                 // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1)
-                if (Spells.Cotab)
-                    Spells.CotabMiscasts(caster, spell);
+                if (spells.Cotab)
+                    spells.CotabMiscasts(caster, spell);
                 return Outcome.CombatOnly;
             }
-            if (Spells.Cotab && Spells.CotabMiscasts(caster, spell))
+            if (spells.Cotab && spells.CotabMiscasts(caster, spell))
                 return Outcome.Miscast;
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
-            if (hooks.Routine is null && !(Spells.Cotab ? Spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
+            if (hooks.Routine is null && !(spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
                 return Outcome.NotModelled;
-            done = hooks.Pick is { } scripted ? scripted(spell) : Pick(spell, caster, hooks.PickMember);
+            done = hooks.Pick is { } scripted ? scripted(spell) : PickFor(spells, spell, caster, list, hooks.PickMember);
             if (!done)
                 return Outcome.NoTarget;
-            Spells.Effects.RemoveInvisibility(caster);
+            spells.Effects.RemoveInvisibility(caster);
             if (!item)
                 FightSpells.RemoveSpell(caster, spell);
-            Spells.Effects.Cells.Spell = (byte)spell;
+            spells.Effects.Cells.Spell = (byte)spell;
             if (hooks.Routine is { } routine)
                 routine(spell);
             else
-                Spells.Routine(spell, caster);
-            Spells.Effects.Cells.Spell = 0;
-            Spells.Effects.Cells.MultiTarget = 0;
+                spells.Routine(spell, caster);
+            spells.Effects.Cells.Spell = 0;
+            spells.Effects.Cells.MultiTarget = 0;
             return Outcome.Cast;
         }
         finally
@@ -147,26 +157,41 @@ public sealed class CampCast
     /// := 1; mode 1: so; mode 2: the member pick from DS:6DB5 (given up: the list and DS:6DB5 cleared, done := 0);
     /// mode 4: every creature of the list DS:5D96; other modes: done := 0.
     /// </summary>
-    internal bool Pick(int spell, EclCharacter caster, Func<EclCharacter?, EclCharacter?>? pick)
+    internal bool Pick(int spell, EclCharacter caster, Func<EclCharacter?, EclCharacter?>? pick) =>
+        PickFor(Spells, spell, caster, _party.Members, pick);
+
+    /// <summary>
+    /// The pick of <see cref="Pick"/> on <paramref name="spells"/> with <paramref name="list"/> as the creature list.
+    /// Curse's <c>tpov_00c2:114d</c>(spell, ai, var done) is the same routine (read s112; its ai argument unused): the
+    /// remembered target DS:756F (<see cref="SpellGlobals.Ds6DB5"/>) defaults to the current character DS:6520, the
+    /// list DS:744E / 744F is the caster and done := 1; by the target mode DS:37E3 + 16·spell: 1 so; 2 the redraw
+    /// <c>tpov_00ed:2a29</c> and the member pick <c>tpov_00ed:2e23</c>(DS:756F, 1, prompt), given up: the list and
+    /// DS:756F nil, done := 0; 4 the list from DS:6524 along +0x189 (entry 1 on); other modes done := 0, the list
+    /// left as the caster. Confirmed under emulation through Curse's specials outside a fight
+    /// (<c>cotab_handler_oracle.py</c> camp cases).
+    /// </summary>
+    internal static bool PickFor(FightSpells spells, int spell, EclCharacter caster, IReadOnlyList<EclCharacter> list,
+        Func<EclCharacter?, EclCharacter?>? pick)
     {
-        Remembered ??= caster;
-        var t = Spells.Targets;
+        var g = spells.Globals;
+        g.Ds6DB5 ??= caster;
+        var t = spells.Targets;
         t.Clear();
         t.Add(caster);
-        switch (TargetMode(spell))
+        switch (spells.Table[spell].Target)
         {
             case 1:
                 return true;
             case 2:
-                Remembered = pick?.Invoke(Remembered);
+                g.Ds6DB5 = pick?.Invoke(g.Ds6DB5);
                 t.Clear();
-                if (Remembered is null)
+                if (g.Ds6DB5 is null)
                     return false;
-                t.Add(Remembered);
+                t.Add(g.Ds6DB5);
                 return true;
             case 4:
                 t.Clear();
-                t.AddRange(_party.Members);
+                t.AddRange(list);
                 return true;
             default:
                 return false;

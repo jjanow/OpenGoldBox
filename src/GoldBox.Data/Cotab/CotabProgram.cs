@@ -88,6 +88,47 @@ public sealed class CotabProgram
     /// <summary>The text window's page prompt (Curse root:5178, PoR START 0x77F8's partner), or null.</summary>
     public string? PagePrompt() => Program.PagePrompt();
 
+    /// <summary>
+    /// The overland marker's two tables (column, row; 32 bytes each): the immediates of <c>les di,[imm] / mov
+    /// di,es:[di+0x342] / mov al,[di+imm]</c> twice in a row (<c>tpov_0109:0005</c>, OVR 0x3D471: DS:0A4A, DS:0A6A in
+    /// v1.3). Null unless found once.
+    /// </summary>
+    public static (int Columns, int Rows)? OverlandMarkerTables(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        byte[] pat = [0x26, 0x8B, 0xBD, 0x42, 0x03, 0x8A, 0x85];
+        var hits = All(o, pat).ToList();
+        var found = new List<(int, int)>();
+        for (int k = 0; k + 1 < hits.Count; k++)
+            if (hits[k + 1] - hits[k] == 18 && hits[k] >= 4 && o[hits[k] - 4] == 0xC4 && o[hits[k] - 3] == 0x3E)
+                found.Add((BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(hits[k] + 7)),
+                           BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(hits[k + 1] + 7))));
+        return found.Count == 1 ? found[0] : null;
+    }
+
+    /// <summary>
+    /// <c>rules/overlandPicture.json</c> from the program (<see cref="OverlandMarkerTables"/>), or null when the tables
+    /// are not found or a place falls outside the big picture's cells (columns 1–38, rows 1–15).
+    /// </summary>
+    public Module.OverlandPictureDocument? OverlandPicture()
+    {
+        if (OverlandMarkerTables(Program) is not var (c, r))
+            return null;
+        var ds = Program.Ds;
+        if (c + 32 > ds.Length || r + 32 > ds.Length)
+            return null;
+        int[] cols = [.. ds.Slice(c, 32).ToArray().Select(b => (int)b)];
+        int[] rows = [.. ds.Slice(r, 32).ToArray().Select(b => (int)b)];
+        if (cols.Any(v => v is < 1 or > 38) || rows.Any(v => v is < 1 or > 15))
+            return null;
+        return new Module.OverlandPictureDocument
+        {
+            Columns = cols, Rows = rows,
+            Source = new Module.OverlandPictureSource { Container = "START.EXE", Columns = c, Rows = r },
+        };
+    }
+
     // ---- locators ----------------------------------------------------------------------------------------------------
 
     private static IEnumerable<int> All(ReadOnlyMemory<byte> code, byte[] pat)

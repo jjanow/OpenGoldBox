@@ -1166,8 +1166,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         PlaySong?.Invoke(5);
         var t = Resources.Texts;
         var box = new TextWindow(1, 1, 38, 22);
-        string title = t[Msg.EndTitle];
-        box.Put(1, Math.Max(1, (1 + 38 - title.Length) / 2), title, 15);
+        // Curse (tpov_0045:17a2, the defeat branch): the window root:1330 has no title; the text box (2, 5)–(37, 22) in
+        // colour 10 and the key line in colour 13 as PoR's (DOSBox-X s112, save D's overland fight).
+        if (Game()?.Memory is not { } gm || !GoldBox.Core.Explore.CotabPictures.Applies(gm))
+        {
+            string title = t[Msg.EndTitle];
+            box.Put(1, Math.Max(1, (1 + 38 - title.Length) / 2), title, 15);
+        }
         WindowAfterFight = true;
         KeepsCombatRow24 = true;
         TypesInto(box); // before 0x6BAF: typed when DS:4A00 was set as the fight began
