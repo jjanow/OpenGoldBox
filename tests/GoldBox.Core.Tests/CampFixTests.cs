@@ -18,9 +18,12 @@ public class CampFixTests
     }
 
     private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, byte)> Heals) Make(
-        Func<ushort, ushort> random, params EclCharacter[] members)
+        Func<ushort, ushort> random, params EclCharacter[] members) => Make(null, random, members);
+
+    private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, byte)> Heals) Make(
+        GoldBox.Core.Ecl.Profiles.EclProfile? profile, Func<ushort, ushort> random, params EclCharacter[] members)
     {
-        var m = new EclMemory();
+        var m = profile is null ? new EclMemory() : new EclMemory(profile: profile);
         var p = new EclParty();
         p.Members.AddRange(members);
         p.CurrentIndex = 0;
@@ -256,6 +259,24 @@ public class CampFixTests
         Assert.False(fix2.Run(new Ui()));
         Assert.True(blind.HasEffect(CampFix.Blind));
         Assert.Equal("00:00", GameClock.Format(m2));
+    }
+
+    [Fact]
+    public void Pools_on_Curse_reads_Curses_no_magic_cell()
+    {
+        // User, s119: PoD's gate with Curse's cell $4BE5; PoR's $49E5 means nothing there.
+        var curse = GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13;
+        var (fix, _, m, heals) = Make(curse, _ => 0, Cleric("CLERIC", 2, 1, hp: 5));
+        fix.Pools = () => true;
+        m.Write(CampSpells.CotabAntiMagicCell, 1);
+        Assert.False(fix.Run(new Ui()));
+        Assert.Empty(heals);
+        Assert.Equal("00:00", GameClock.Format(m));
+        var (fix2, _, m2, _) = Make(curse, _ => 0, Cleric("CLERIC", 2, 1, hp: 5));
+        fix2.Pools = () => true;
+        m2.Write(CampSpells.AntiMagicCell, 1);
+        fix2.Run(new Ui());
+        Assert.NotEqual("00:00", GameClock.Format(m2));                  // not gated: the rest ran
     }
 
     [Fact]

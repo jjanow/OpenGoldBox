@@ -275,14 +275,16 @@ program: §7.
 
 **Area names.** Neither the program nor the scripts hold a name per area, as in PoR. The importer writes our own short
 names (`CotabAreaNames`, at most 19 characters), after the area list of GameBanshee's Curse walkthrough (PoR's come
-from Lee's FAQ), and only where the script's own text names or plainly shows the place: 1 and 2 Tilverton (2 loads
-map 1), 3 Tilverton Sewers, 4 Fire Knives Hideout, 16 Yulash, 17 Pit of Moander, 32 Zhentil Keep, 34 Beholder Cave,
-49 Hap, 51 Wizard's Tower (Dracandros), 64 Myth Drannor (script 80's init sets location 13 when coming from 64,
-and name entries 13 and 14 are both Myth Drannor), 67 Grand Ruined Temple, 80 and 81 Wilderness. No name `[?]`:
-18 and 21 (Moander's cult, 18 keeps its caller's map), 33 and 35 (Bane's temple in Zhentil Keep?), 37 (a manor that
-points to Oxam's tower), 48, 50 (caves between Hap and the tower), 53 (drow caverns), 66 (approach to the ruined
-temple), 69 (ruins: Hillsfar, Phlan or Teshwave ruins), 82 (the unattended run). The walkthrough's Burial Glen,
-Oxam's Tower and the three optional ruins are not yet matched to scripts.
+from Lee's FAQ) and, since s119 (user), the section titles of the game's own Clue Book (1989), each matched to a
+script by the script's text and by the scripts it comes from and leaves to. After the walkthrough: 1 and 2 Tilverton
+(2 loads map 1), 3 Tilverton Sewers, 4 Fire Knives Hideout, 16 Yulash, 17 Pit of Moander, 32 Zhentil Keep, 34
+Beholder Cave, 49 Hap, 51 Wizard's Tower (Dracandros), 67 Grand Ruined Temple, 80 and 81 Wilderness. After the Clue
+Book: 18 Pit of Moander (keeps map 17 and returns to 17), 33 Shrine of Bane (K; leads to 34), 35 Zhentil Keep (the
+keep's court: keeps map 32 and returns to 32), 37 Oxam's Tower (R; the manor and the tower its text names), 50
+Dracolich Cave (F; the caverns between Hap and the tower), 53 Caverns (T), 64 Burial Glen (M; the overland's Myth
+Drannor leads here: script 80's init sets location 13 when coming from 64, and name entries 13 and 14 are both Myth
+Drannor), 66 Myth Drannor Ruins (N; between the glen and the temple, 67), 69 Ruins (its own text; the Clue Book's
+ruins near several northern towns). No name in any source: 21 (Moander's cult), 48, 82 (the unattended run).
 
 **Overland: no tile map.** Curse's overland is menu travel run by scripts 80 and 81 (disk 1) over BIGPIC 121; nothing
 in the program holds positions or terrain, so no `rules/overland.json` is written. As read from the listings

@@ -282,7 +282,9 @@ public sealed class CotabProgramTests
         AreaDocument A(int id) => ModuleJson.Read<AreaDocument>(Path.Combine(dir, ResourceKey.Area(id).RelativePath(".json")));
         Assert.Equal("TILVERTON", A(1).Name);
         Assert.Equal("ZHENTIL KEEP", A(32).Name);
-        Assert.Null(A(18).Name); // [?] no name read for it
+        Assert.Equal("SHRINE OF BANE", A(33).Name); // s117: the Clue Book's section titles
+        Assert.Null(A(21).Name); // no name in any source
+        Assert.Equal(22, CotabAreaNames.Scripts.Count);
         Assert.All(CotabAreaNames.Scripts.Values, n => Assert.InRange(n.Length, 1, 19));
     }
 }

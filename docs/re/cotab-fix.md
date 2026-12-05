@@ -190,7 +190,7 @@ of step 7. Messages are PoD's own texts at `tpov_006b:203f`–`:20ba`.
 PoR's party has cleric slots of levels 1–3 only (0xB2–0xB4) and magic-user slots of levels 1–3, no druid: every branch
 but Cure Light Wounds (level 1), Remove Curse and Cure Blindness (level 3) counts 0 and never runs, so it is not ported
 (a PoR spell of those ids does not exist for the party). The spell ids 3, 37, 43 and the effects 0x21, 0x24 are PoR's
-too; known spells 0x32 + id, Wisdom 0x12, status 0x10C. The gate is PoR's no-magic cell $49E5. The rest is
+too; known spells 0x32 + id, Wisdom 0x12, status 0x10C. The gate is the game's own no-magic cell: PoR's $49E5, on a Curse module Curse's $4BE5 (user, s119; Curse's own FIX `:2338` has no such test, its callees `:208f`, `:1f22`, `:1f02`, `:20ed`, `:1fdd`, `:2280` read s119). The rest is
 `CampRest.Run(ui, quiet: true, prepare: false)` (PoR's loop, nothing finished). Remove Curse runs PoR's remove-curse
 routine 0x29558 (`TempleRules.RemoveCurse`: the curse effect goes, its own messages); Cure Blindness removes 0x21 from
 the member through the effect engine. The messages are PoR's spell texts for the same cures (the sight-restored message,

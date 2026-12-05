@@ -54,6 +54,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>Curse's cell of the same check (<c>tpov_009d:03b1</c>: the word [DS:4FB2]+0x1CA = VM $4BE5).</summary>
     public const ushort CotabAntiMagicCell = 0x4BE5;
 
+    /// <summary>The game's no-magic cell: Curse's $4BE5 under Curse's handlers, else PoR's $49E5.</summary>
+    public static ushort NoMagicCell(EclMemory memory) =>
+        memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab ? CotabAntiMagicCell : AntiMagicCell;
+
     public SpellTable Table { get; } = table;
 
     /// <summary>Base item slot 11..13 (0x2A255; 0x2463D's scan): the item holds scroll spells.</summary>
@@ -87,7 +91,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public static CampRefusal Check(CampActivity a, EclCharacter c, EclMemory memory)
     {
-        ushort cell = memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab ? CotabAntiMagicCell : AntiMagicCell;
+        ushort cell = NoMagicCell(memory);
         if (a == CampActivity.Cast && memory.Read(cell) > 0)
             return CampRefusal.NoMagicHere;
         if (c[Status] == 1 || c[InPlay] == 0)

@@ -244,7 +244,7 @@ public static class CampCare
     {
         if (c.Fix!.Missing() == 0)
             return false; // tpov_009d:2338 / PoD tpov_006b:26f2: nothing at all, the text box untouched
-        if (c.Fix.Pools() && c.Memory.Read(CampSpells.AntiMagicCell) != 0)
+        if (c.Fix.Pools() && c.Memory.Read(CampSpells.NoMagicCell(c.Memory)) != 0)
             return false; // PoD's gate (no magic here): nothing at all either
         var shown = c.OutsideMessages(resting: true);
         void OnEffect(EclCharacter t, EffectEvent e) => shown.Show(t, e, c.Effects);

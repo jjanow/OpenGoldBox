@@ -46,7 +46,7 @@ public sealed partial class CampFix
 
     /// <summary>
     /// tpov_006b:26f2. Nothing when the area forbids magic (PoD's zone byte [DS:87F8]+1, the "cannot cast spells in this
-    /// area" test of tpov_006b:03be; PoR's $49E5) or no HP are missing (:1b34). Else: the capacity and the spell counts
+    /// area" test of tpov_006b:03be; PoR's $49E5, Curse's $4BE5: user, s119) or no HP are missing (:1b34). Else: the capacity and the spell counts
     /// (:189f), the rest time kept and set (:1b93), the quiet rest without spell preparation (DS:AE64 = 1); interrupted,
     /// it returns true. Else the dice (:1a4e), the cures (:20c8), the HP handed out (:1f85), the party list
     /// (<paramref name="healed"/>), the rest time put back; then the second round: the needs counted (:25bd), its spells
@@ -54,7 +54,7 @@ public sealed partial class CampFix
     /// </summary>
     public bool RunPools(ICampRestUi ui, Action? healed = null)
     {
-        if (Rest.Memory.Read(CampSpells.AntiMagicCell) != 0 || Missing() == 0)
+        if (Rest.Memory.Read(CampSpells.NoMagicCell(Rest.Memory)) != 0 || Missing() == 0)
             return false;
         var n = new PoolsCounts();
         Capacity(n);
