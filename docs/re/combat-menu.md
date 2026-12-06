@@ -279,7 +279,7 @@ Arguments: creature, range (0xFF = from the weapon), attack mode (1 from the men
   **0xA0** at its first aim (6 casts), 1 after Next, Exit and the abort question's No. Core: `AimKey.Other`,
   `FightMenu.AimStepMenu` / `AimStepCast` / `AimStepIndex` (`FightMenuTests`); the Client sends space as Other
   (`CombatScreen.AimMenuRepeatKey`) and Center to Core. The Client's keyboard Return stays its own key (the lit
-  entry, as in its other menus) `[?]` (the program's Return repeats the step; a question for the user).
+  entry, as in its other menus; decided s126: the program's Return repeats the step, the Client's does not).
 - **Target** (0x15438, attack mode): the attack-ally check; when it allows: the result holds the defender and its
   square; the sweep when it applies → actions end (START 0x31D7; the move path does not do this); otherwise note the
   direction (0x13FF1), ammunition = the ranged weapon's ammunition, except a throwable weapon at distance 1 uses none;
