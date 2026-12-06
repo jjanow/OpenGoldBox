@@ -11,9 +11,6 @@ namespace GoldBox.Client.Tests;
 /// </summary>
 public class AmigaPrintTests
 {
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
-
     /// <summary>
     /// hunk 25 +0x1286–0x1292: Delay(speed × 2 ticks) after each word, the last word (the NUL alone after a delimiter or
     /// space) included; nothing per character. DOS (START 0x777B) waits per character instead.
@@ -116,11 +113,10 @@ public class AmigaPrintTests
     /// yellow 18), read at "Memorize These Spells?" (hunk 1 +0x3E9C); "pay for cure" (hunk 25 +0x3A72) passes the
     /// letters' pens swapped (16 / 28), as DOS 0x46CE passes 15 / 10.
     /// </summary>
-    [Fact]
+    [PorAmigaProgramFact]
     public void The_yes_no_pens_come_from_the_amiga_callers()
     {
-        if (Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var amiga = PorAmigaData.Dir!;
         var bytes = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         var pens = PorAmigaText.ReadCalls(bytes)!.Pens;
         Assert.Equal(24, pens[PorAmigaText.YesNoWarnPen]);
@@ -134,11 +130,10 @@ public class AmigaPrintTests
     /// +0x2864); the loot's take passes the list routine "Items:" with no space (hunk 19 +0x862 → hunk 20 +0xE6), Buy
     /// "Items: " as DOS.
     /// </summary>
-    [Fact]
+    [PorAmigaProgramFact]
     public void The_timed_message_pen_and_the_take_prompt_come_from_the_program()
     {
-        if (Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var amiga = PorAmigaData.Dir!;
         var calls = PorAmigaText.ReadCalls(File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program))!;
         Assert.Equal(24, calls.Pens[PorAmigaText.TimedWarnPen]);
         Assert.Equal("Items:", calls.Strings[PorAmigaText.LootItemsPromptKey]);

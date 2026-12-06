@@ -1,22 +1,65 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace GoldBox.Data.Module.Por;
 
 /// <summary>
 /// <c>--game DIR</c> plays through a module too (docs/module-format.md §17.4): the folder is imported once into
-/// <c>&lt;cache&gt;/por-&lt;key&gt;</c>, where the key hashes the importer's name and every file of the folder (name and
-/// bytes), so a changed game folder or a newer importer imports again. With an Amiga folder (<c>--amiga DIR</c>) the
-/// overlay is imported too and the key also hashes the Amiga files the overlay reads (<see cref="PorAmigaArt.InputFiles"/>),
-/// so a cache without the overlay (or with another one) is not reused. The import is written to a temporary folder and
-/// renamed into place when complete. Old cache folders are left as they are (nothing is deleted); a reused folder
-/// gets its write time set to now, so a cleaner can tell which ones are still in use.
+/// <c>&lt;cache&gt;/por-&lt;source&gt;-&lt;build&gt;</c>. The source part hashes every file of the folder (name and
+/// bytes); with an Amiga folder (<c>--amiga DIR</c>) the overlay is imported too and the source part also hashes the
+/// Amiga files the overlay reads (<see cref="PorAmigaArt.InputFiles"/>), so a cache without the overlay (or with another
+/// one) is not reused. The build part (<see cref="BuildKey"/>) hashes <see cref="PorImporter.ImporterName"/> and the
+/// module version ids of the built <c>GoldBox.Core</c> and <c>GoldBox.Data</c> assemblies (all the code an import
+/// runs), so any release whose importer or engine code differs imports again, bumped name or not (s129; until then the
+/// key held the name only). The import is written to a temporary folder and renamed into place when complete; a
+/// reused folder gets its write time set to now.
+/// <para>
+/// Old folders (<see cref="Prune"/>, run on every <see cref="Ensure"/>): entries of the same source made by another
+/// build, the one pre-s129 folder of that source (<c>por-&lt;16 hex&gt;</c>, the old key: name + files) and abandoned
+/// temporary folders are removed once no run has used them for <see cref="PruneAfter"/> (a Client of another build may
+/// still be playing from one). Only directories directly in the cache root whose names this class makes, never a link,
+/// never the folder in use, and a module folder only with its manifest inside; each is renamed to a tombstone first, so a
+/// delete that stops midway never leaves a gutted module under a reusable name. Other games' folders, other sources and
+/// anything else in the cache root are left alone. Nothing the player writes lives here: saves, settings and automap
+/// exports go to the saves and settings folders (the module's <c>saves/</c> holds the game's shipped saves, only read).
+/// </para>
 /// </summary>
 public static class PorModuleCache
 {
+    private const string Prefix = "por-";
+    private const string TempPrefix = ".import-";
+    private const string TombstonePrefix = ".old-";
+
+    /// <summary>How long an old build's folder of the same source, or a temporary folder, is kept after its last use.</summary>
+    public static readonly TimeSpan PruneAfter = TimeSpan.FromDays(1);
+
+    private static readonly Lazy<string> Build = new(() => BuildId(PorImporter.ImporterName,
+        [typeof(GoldBox.Core.Ecl.EclVm).Assembly.ManifestModule.ModuleVersionId, typeof(PorImporter).Assembly.ManifestModule.ModuleVersionId]));
+
+    /// <summary>
+    /// This build's part of the key (12 hex digits): the importer's name and the module version ids of <c>GoldBox.Core</c>
+    /// and <c>GoldBox.Data</c>. The ids come from the (deterministic) compiler, so they are the same for one build on
+    /// every machine and need no file on disk (a single-file publish has none); any change to the code, or the version
+    /// and git commit the SDK stamps into the assemblies, gives new ids (so each release, and each commit of a developer
+    /// build, imports once again).
+    /// </summary>
+    public static string BuildKey => Build.Value;
+
+    /// <summary>The build part of the key for <paramref name="importerName"/> and the assemblies' module version ids.</summary>
+    public static string BuildId(string importerName, IEnumerable<Guid> moduleVersionIds)
+    {
+        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        h.AppendData(System.Text.Encoding.UTF8.GetBytes(importerName + "\n"));
+        foreach (var id in moduleVersionIds)
+            h.AppendData(id.ToByteArray());
+        return Convert.ToHexStringLower(h.GetHashAndReset())[..12];
+    }
+
     /// <summary>The cached module for <paramref name="gameDir"/> (plus the Amiga overlay from <paramref name="amigaDir"/>), importing it first when needed; returns its folder.</summary>
     public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null)
     {
-        var target = Path.Combine(cacheRoot, "por-" + Key(gameDir, amigaDir));
+        var (source, legacy) = SourceKeys(gameDir, amigaDir);
+        var target = Path.Combine(cacheRoot, Prefix + source + "-" + BuildKey);
         if (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
         {
             try
@@ -29,41 +72,143 @@ public static class PorModuleCache
             catch (UnauthorizedAccessException)
             {
             }
-            return target;
         }
-        Directory.CreateDirectory(cacheRoot);
-        var temp = Path.Combine(cacheRoot, $".import-{Guid.NewGuid():N}");
-        PorImporter.Import(gameDir, temp, amigaDir);
-        try
+        else
         {
-            Directory.Move(temp, target);
+            Directory.CreateDirectory(cacheRoot);
+            var temp = Path.Combine(cacheRoot, $"{TempPrefix}{Guid.NewGuid():N}");
+            PorImporter.Import(gameDir, temp, amigaDir);
+            try
+            {
+                Directory.Move(temp, target);
+            }
+            catch (IOException) when (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
+            {
+                // Another run imported the same folder meanwhile; its copy is used (the temporary one stays, and a
+                // later prune removes it).
+            }
         }
-        catch (IOException) when (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
-        {
-            // Another run imported the same folder meanwhile; its copy is used (the temporary one stays).
-        }
+        Prune(cacheRoot, source, legacy, Path.GetFileName(target), DateTime.UtcNow, PruneAfter);
         return target;
     }
 
-    /// <summary>The cache key of a game folder, and of the Amiga files when an Amiga folder is given (16 hex digits).</summary>
-    public static string Key(string gameDir, string? amigaDir = null)
+    /// <summary>The cache key of a game folder, and of the Amiga files when an Amiga folder is given: source and build parts.</summary>
+    public static string Key(string gameDir, string? amigaDir = null) => Key(gameDir, amigaDir, BuildKey);
+
+    /// <summary>The cache key with another build part (<paramref name="buildKey"/>; tests).</summary>
+    public static string Key(string gameDir, string? amigaDir, string buildKey) =>
+        SourceKeys(gameDir, amigaDir).Source + "-" + buildKey;
+
+    /// <summary>
+    /// The source part of the key (16 hex digits: the game files, and the Amiga files when given) and the pre-s129 key
+    /// of the same files (the importer's name, then the same data), read in one pass.
+    /// </summary>
+    public static (string Source, string Legacy) SourceKeys(string gameDir, string? amigaDir = null)
     {
-        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        h.AppendData(System.Text.Encoding.UTF8.GetBytes(PorImporter.ImporterName + "\n"));
+        using var source = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var legacy = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        legacy.AppendData(System.Text.Encoding.UTF8.GetBytes(PorImporter.ImporterName + "\n"));
+        void Add(ReadOnlySpan<byte> data)
+        {
+            source.AppendData(data);
+            legacy.AppendData(data);
+        }
         foreach (var f in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
         {
-            h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
-            h.AppendData(File.ReadAllBytes(f));
+            Add(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
+            Add(File.ReadAllBytes(f));
         }
         if (amigaDir is not null)
         {
-            h.AppendData("--amiga\n"u8);
+            Add("--amiga\n"u8);
             foreach (var f in PorAmigaArt.InputFiles(amigaDir))
             {
-                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
-                h.AppendData(File.ReadAllBytes(f));
+                Add(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                Add(File.ReadAllBytes(f));
             }
         }
-        return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
+        return (Convert.ToHexStringLower(source.GetHashAndReset())[..16], Convert.ToHexStringLower(legacy.GetHashAndReset())[..16]);
+    }
+
+    private static readonly Regex Hex16 = new("^[0-9a-f]{16}$");
+    private static readonly Regex TempName = new(@"^\.import-[0-9a-f]{32}$");
+    private static readonly Regex TombstoneName = new(@"^\.old-[0-9a-f]{32}$");
+
+    /// <summary>
+    /// Removes from <paramref name="cacheRoot"/> (directly in it, never below a link) what this cache made and no longer
+    /// needs: the folders of source <paramref name="sourceKey"/> made by other builds (<c>por-&lt;source&gt;-&lt;12
+    /// hex&gt;</c> with a manifest inside) and the pre-s129 folder <c>por-&lt;legacyKey&gt;</c> (with a manifest), when
+    /// not written to for <paramref name="keepFor"/> before <paramref name="nowUtc"/>; temporary <c>.import-</c> folders
+    /// as old; and tombstones left by an earlier prune. Never <paramref name="keepName"/>, never a link. Each is renamed
+    /// to a tombstone, then deleted without following links. Errors are ignored (another run may be pruning, a file may
+    /// be in use). Returns the number of entries removed.
+    /// </summary>
+    public static int Prune(string cacheRoot, string sourceKey, string? legacyKey, string keepName, DateTime nowUtc, TimeSpan keepFor)
+    {
+        if (!Hex16.IsMatch(sourceKey) || (legacyKey is not null && !Hex16.IsMatch(legacyKey)))
+            throw new ArgumentException("source and legacy keys are 16 lower-case hex digits");
+        var otherBuild = new Regex($"^{Prefix}{sourceKey}-[0-9a-f]{{12}}$");
+        var legacyName = legacyKey is null ? null : Prefix + legacyKey;
+        var cutoff = nowUtc - keepFor;
+        var removed = 0;
+        try
+        {
+            var root = new DirectoryInfo(cacheRoot);
+            if (!root.Exists)
+                return 0;
+            foreach (var entry in root.EnumerateDirectories())
+            {
+                var name = entry.Name;
+                if (name == keepName || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    continue;
+                bool tombstone = TombstoneName.IsMatch(name);
+                bool module = otherBuild.IsMatch(name) || name == legacyName;
+                if (!tombstone && !module && !TempName.IsMatch(name))
+                    continue;
+                if (!tombstone && entry.LastWriteTimeUtc >= cutoff)
+                    continue;
+                if (module && !File.Exists(Path.Combine(entry.FullName, ModuleManifest.FileName)))
+                    continue;
+                try
+                {
+                    var path = entry.FullName;
+                    if (!tombstone)
+                    {
+                        path = Path.Combine(cacheRoot, $"{TombstonePrefix}{Guid.NewGuid():N}");
+                        Directory.Move(entry.FullName, path);
+                    }
+                    DeleteTree(new DirectoryInfo(path));
+                    removed++;
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        return removed;
+    }
+
+    /// <summary>Deletes a real directory and everything in it; a link inside is removed itself, never followed.</summary>
+    private static void DeleteTree(DirectoryInfo dir)
+    {
+        foreach (var entry in dir.EnumerateFileSystemInfos())
+        {
+            if (entry is DirectoryInfo sub && !sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                DeleteTree(sub);
+            else if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry is DirectoryInfo link)
+                link.Delete(); // non-recursive: removes the link only
+            else
+                entry.Delete();
+        }
+        dir.Delete();
     }
 }

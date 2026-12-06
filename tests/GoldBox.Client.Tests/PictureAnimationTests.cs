@@ -93,14 +93,12 @@ public class PictureAnimationTests
         Assert.Equal(4u, f.Delay);
     }
 
-    [Fact]
+    [PorFact]
     public void The_camp_picture_frames_match_dosbox()
     {
         // PIC 29 (the camp, every disk): DOSBox-X s19 showed exactly the first frame and the first XOR the second
         // (0 differing pixels in the 88 × 88 window), alternating; delays 2 and 2.
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (string.IsNullOrWhiteSpace(d) || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         var content = new PorGameDirectory(d);
         var pictures = new ViewPictures(content);
         var v = new ViewPicture(ViewPictureKind.Picture, 29, null, 0, 1);
@@ -111,14 +109,12 @@ public class PictureAnimationTests
         int changed = Enumerable.Range(0, 88 * 88).Count(i => composed.Items[0][i] != frames[0].Items[0][i]);
         Assert.Equal(676, changed);   // the flames: DOSBox-X's two frames differ in 676 pixels
     }
-    [Fact]
+    [PorFact]
     public void A_picture_on_another_disk_only_is_not_drawn()
     {
         // PICTURE (0x159C) loads from PIC<disk> of the current disk only; a block that is not there draws nothing, the
         // window keeps the view (DOSBox-X s22). The Client knows the art exists, so it shows no stand-in either.
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (string.IsNullOrWhiteSpace(d) || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         var content = new PorGameDirectory(d);
         var (id, on, off) = (from i in Enumerable.Range(0, 256)
                              from a in Enumerable.Range(1, 8)

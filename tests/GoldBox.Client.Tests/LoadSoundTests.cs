@@ -33,13 +33,12 @@ public class LoadSoundTests
         return path;
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_loaded_games_vector_4_sound_plays_on_both_loads(bool partyMenu)
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var dir = new PorGameDirectory(d);
         var folder = Directory.CreateTempSubdirectory("load-sound-");
         try

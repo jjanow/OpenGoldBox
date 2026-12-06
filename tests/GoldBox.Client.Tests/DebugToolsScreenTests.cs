@@ -137,11 +137,9 @@ public class DebugToolsScreenTests
     private static int SquareX(int x) => AutomapScreen.MapX + x * AutomapScreen.Cell + 5;
     private static int SquareY(int y) => AutomapScreen.MapY + y * AutomapScreen.Cell + 5;
 
-    [Fact]
+    [PorFact]
     public void Off_no_hotkey_acts_and_the_automaps_debug_keys_and_rows_do_nothing()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(debug: false);
         var screen = new AutomapScreen(r.Automap, r.Game, r.Font, r.Host) { Debug = r.Debug };
         Assert.False(r.Debug.Hotkey(screen, Frame(r.Input, GameAction.DebugMonitor), r.Host, r.Font));
@@ -158,11 +156,9 @@ public class DebugToolsScreenTests
         Assert.Equal("", r.Debug.Teleport(r.Game, 1, 1, Facing.North));
     }
 
-    [Fact]
+    [PorFact]
     public void On_the_automap_teleports_to_the_cursor_square_and_facing_with_no_time_and_sets_an_event()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(debug: true);
         var m = r.Game.Memory;
         long minutes = GameClock.TotalMinutes(m);
@@ -218,11 +214,9 @@ public class DebugToolsScreenTests
         screen.Draw(frame, r.Input);
     }
 
-    [Fact]
+    [PorFact]
     public void The_monitor_opens_by_key_and_middle_click_lists_the_script_and_watches_and_sets_cells()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(debug: true);
         var top = new AutomapScreen(r.Automap, r.Game, r.Font, r.Host);
         Assert.True(r.Debug.Hotkey(top, Frame(r.Input, GameAction.DebugMonitor), r.Host, r.Font));
@@ -277,11 +271,9 @@ public class DebugToolsScreenTests
         Click(m, input, oc * 8 + 2, or * 8 + 2);
     }
 
-    [Fact]
+    [PorFact]
     public void In_a_fight_ctrl_w_drops_every_enemy_to_1_hp_and_leaves_the_party()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = CombatScreenGameTests.ToFight();
         try
         {

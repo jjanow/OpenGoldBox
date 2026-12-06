@@ -29,11 +29,10 @@ public class CombatStartMessageTests
 
     private static CombatText Texts() => Dir() is { } dir ? new CombatText(new PorGameDirectory(dir).Program()) : new CombatText();
 
-    [Fact]
+    [PorFact]
     public void The_battle_line_comes_from_the_game_files()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var t = new CombatText(new PorGameDirectory(dir).Program());
         Assert.False(string.IsNullOrWhiteSpace(t[CombatMsg.BattleBegins]));
         Assert.NotEqual(new CombatText()[CombatMsg.BattleBegins], t[CombatMsg.BattleBegins]);
@@ -78,11 +77,10 @@ public class CombatStartMessageTests
         Assert.Empty(seen);
     }
 
-    [Fact]
+    [PorFact]
     public void A_zero_duration_bottom_line_waits_for_a_draw_even_if_updates_catch_up()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var content = new PorGameDirectory(dir);
         using var runner = new ScriptRunner();
         PorGame? game = null;

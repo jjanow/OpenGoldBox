@@ -76,11 +76,10 @@ public class CombatStatusMessageTests
         CombatMsg.Rots, CombatMsg.Drained, CombatMsg.DrainedOneLevel, CombatMsg.DrainedLevels,
     ];
 
-    [Fact]
+    [PorFact]
     public void Every_status_message_comes_from_the_game_files()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var t = new CombatText(new PorGameDirectory(dir).Program());
         var ours = new CombatText();
         Assert.All(Ids, m => Assert.False(string.IsNullOrWhiteSpace(t[m])));
@@ -91,13 +90,12 @@ public class CombatStatusMessageTests
         Assert.NotEqual(t[CombatMsg.StatusPoisonDeath], t[CombatMsg.StatusPoisonKilled]);
     }
 
-    [Fact]
+    [PorFact]
     public void A_creature_turned_to_stone_waits_twice_then_the_panel_clears()
     {
         // 0xECB3 on a creature in play: the text from row 10 (no pause flag), then CreatureDowned's pause (still out of
         // play), PauseOnly (0xED44) and START 0x17E3.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var hero = Creature("Hero", 0);
         r.Chooser.EffectMessage(hero, EffectEvent.Stoned);
@@ -114,11 +112,10 @@ public class CombatStatusMessageTests
         Assert.True(r.MessageAreaClear);
     }
 
-    [Fact]
+    [PorFact]
     public void A_creature_back_in_play_after_trigger_0x0D_gets_only_PauseOnly()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var orc = Creature("Orc", 1);
         r.Chooser.EffectMessage(orc, EffectEvent.FallsDead);
@@ -128,7 +125,7 @@ public class CombatStatusMessageTests
         Assert.True(r.MessageAreaClear);
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(EffectEvent.PoisonDeath, CombatMsg.StatusPoisonDeath)]
     [InlineData(EffectEvent.Collapses, CombatMsg.StatusCollapses)]
     [InlineData(EffectEvent.RotsAway, CombatMsg.StatusRotsAway)]
@@ -139,8 +136,7 @@ public class CombatStatusMessageTests
     public void A_status_text_shows_from_row_10_and_stays_without_a_pause(EffectEvent e, CombatMsg text)
     {
         // A creature already dead, stone or gone: 0xECB3 returns after its text, which stays until the next one.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         r.Chooser.EffectMessage(Creature("Zombie", 0, inPlay: false), e);
         Assert.Empty(r.Pauses);
@@ -149,11 +145,10 @@ public class CombatStatusMessageTests
         Assert.Equal(Rig.Flat(r.T(text)), Rig.Join(rows, 11, 21));
     }
 
-    [Fact]
+    [PorFact]
     public void A_poisoned_hit_pauses_without_clearing_and_the_death_text_replaces_it()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var hero = Creature("Hero", 0);
         r.Chooser.EffectMessage(hero, EffectEvent.Poisoned);
@@ -166,11 +161,10 @@ public class CombatStatusMessageTests
         Assert.Equal(r.T(CombatMsg.StatusPoisonKilled), Rig.Row(r.View.Panel.Lines, 11));
     }
 
-    [Fact]
+    [PorFact]
     public void The_rot_shows_with_the_pause_and_clears()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         r.Chooser.EffectMessage(Creature("Hero", 0), EffectEvent.Rots);
         var p = Assert.Single(r.Pauses);
@@ -178,15 +172,14 @@ public class CombatStatusMessageTests
         Assert.True(r.MessageAreaClear);
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(1)]
     [InlineData(2)]
     public void The_level_drain_names_the_levels_lost_then_the_target_is_gone(int count)
     {
         // 0x10D7D: CS:20EF + (count > 1: Str(count) + CS:20DF; else CS:20E7), START 0x16EC row 10 with the pause flag;
         // an animated target then goes (0xECB3 status 8, 0x10E15) with its end.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var fx = new EffectHandlers(_ => 0);
         var fight = r.View.Fight!;
@@ -205,14 +198,13 @@ public class CombatStatusMessageTests
         Assert.True(r.MessageAreaClear);
     }
 
-    [Fact]
+    [PorFact]
     public void An_animated_creature_downed_by_spell_damage_shows_its_collapse_under_the_downed_picture()
     {
         // A real fight on the combat map: 0x2C22E's damage words and pause, the down words (0x2C4E0, no wait), then
         // 0x2BEF4 removes Animate Dead's 0x20 and handler 32 prints its text through 0xECB3 over them (row 10, no
         // pause; dead already, so nothing more), then CreatureDowned's picture on its square and pause, START 0x17E3.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var map = new CombatMap(r.Program.CombatTables());
         for (int y = 0; y < CombatArena.Height; y++)
@@ -262,11 +254,10 @@ public class CombatStatusMessageTests
         CombatMsg.HandlerAirClears, CombatMsg.HandlerNeedsGiantStrength,
     ];
 
-    [Fact]
+    [PorFact]
     public void The_s30_texts_come_from_the_game_files()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var t = new CombatText(new PorGameDirectory(dir).Program());
         var ours = new CombatText();
         Assert.All(S30Ids, m => Assert.False(string.IsNullOrWhiteSpace(t[m])));
@@ -274,13 +265,12 @@ public class CombatStatusMessageTests
         Assert.NotEqual(t[CombatMsg.StatusRevivedEnemy], t[CombatMsg.StatusRevived]);
     }
 
-    [Fact]
+    [PorFact]
     public void A_revive_and_the_handler_texts_show_from_row_10_with_the_pause_and_row_24_texts_on_the_bottom_line()
     {
         // 0x2C753: START 0x16EC(creature, its text by 0x10E, row 10, pause 1); handler 87: the same on the target;
         // handler 40: START 0x1693 (row 24, the pause).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var boar = Creature("Boar", 1);
         r.Chooser.EffectMessage(boar, EffectEvent.Revived);
@@ -296,11 +286,10 @@ public class CombatStatusMessageTests
         Assert.Null(r.View.PageMessage);
     }
 
-    [Fact]
+    [PorFact]
     public void The_flee_shows_got_away_in_the_panel_and_a_blocked_escape_on_row_24()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var hero = Creature("Hero", 0);
         r.Chooser.FleeMessage(hero, false); // START 0x1693: row 24 only, the panel untouched

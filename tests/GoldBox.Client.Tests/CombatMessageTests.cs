@@ -62,11 +62,10 @@ public class CombatMessageTests
     private static EclCharacter Creature(string name, byte hostile, bool inPlay = true) =>
         new() { Name = name, [FightRules.Hostile] = hostile, [FightRules.InPlay] = (byte)(inPlay ? 1 : 0) };
 
-    [Fact]
+    [PorFact]
     public void A_hit_that_drops_the_defender_shows_both_messages_with_a_pause_each()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var thrender = Creature("Thrender", 0);
         var goblin = Creature("Goblin", 1, inPlay: false);
@@ -98,11 +97,10 @@ public class CombatMessageTests
         Assert.All(r.View.Panel.Lines.Skip(9), l => Assert.Equal("", l));
     }
 
-    [Fact]
+    [PorFact]
     public void A_killed_defender_gets_the_killed_message_two_rows_below_the_down_words()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var goblin = Creature("Goblin", 1);
         var darkstar = Creature("Darkstar", 0, inPlay: false);
@@ -121,11 +119,10 @@ public class CombatMessageTests
         Assert.Equal(r.T(CombatMsg.IsKilled), Rig.Row(second, 19));
     }
 
-    [Fact]
+    [PorFact]
     public void A_miss_and_a_slain_helpless_defender_use_their_own_words()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var a = Creature("Thrender", 0);
         var d = Creature("Goblin", 1);
@@ -140,11 +137,10 @@ public class CombatMessageTests
         Assert.NotEqual("", Rig.Row(r.Pauses[1].Rows, 14)); // v1.3's words take two rows
     }
 
-    [Fact]
+    [PorFact]
     public void Spell_damage_names_its_element_and_the_down_words_follow_at_the_cursor()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var goblin = Creature("Goblin", 1);
         var s = r.Fight.State;
@@ -183,11 +179,10 @@ public class CombatMessageTests
             Rig.Join(r.Pauses[0].Rows, 11, 13));
     }
 
-    [Fact]
+    [PorFact]
     public void Cure_blindness_shows_the_removal_pause_then_the_spell_effect_frames()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var cleric = Creature("Cleric", 0);
         var target = Creature("Target", 0);
@@ -210,11 +205,10 @@ public class CombatMessageTests
         Assert.NotEqual(fallbacks[CombatMsg.SpellBlindnessCured], r.T(CombatMsg.SpellBlindnessCured));
     }
 
-    [Fact]
+    [PorFact]
     public void Every_effect_message_comes_from_the_game_files()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var t = new CombatText(new PorGameDirectory(dir).Program());
         Assert.Equal(EffectTexts.All.Count, t.EffectsFromGame);
         Assert.All(EffectTexts.All, k => Assert.False(string.IsNullOrWhiteSpace(t.Effect(k))));
@@ -226,11 +220,10 @@ public class CombatMessageTests
         Assert.All(new[] { 4, 9, 15, 20, 28, 47, 64, 65 }, s => Assert.Null(EffectTexts.ForSpell(s)));
     }
 
-    [Fact]
+    [PorFact]
     public void An_effect_message_shows_its_text_with_the_effect_frames_and_no_pause()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var goblin = Creature("Goblin", 1);
         r.Chooser.EffectTextMessage(goblin, EffectTexts.Asleep);
@@ -242,14 +235,13 @@ public class CombatMessageTests
         Assert.All(r.View.Panel.Lines.Skip(9), l => Assert.Equal("", l)); // START 0x2383 afterwards
     }
 
-    [Fact]
+    [PorFact]
     public void In_a_fight_the_panel_text_is_typed_out_at_speed_times_10_ms_per_character()
     {
         // With DS:4A00 set (the start-up or a fight before, no PRINT or ENCMENU since) START 0x7737 waits
         // Delay(DS:49E2 × 10) after every character it draws (spaces too); the names written at a fixed cell
         // (START 0x23B6) are not typed. With it clear (a fight after ENCMENU or PRINT) the text shows at once.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         foreach (bool typing in new[] { true, false })
         {
             var r = new Rig(dir);
@@ -268,11 +260,10 @@ public class CombatMessageTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void An_ai_turn_shows_the_creature_and_waits_one_frame()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var orc = Creature("Orc", 1);
         orc[CombatRules.AutoCombat] = 1;

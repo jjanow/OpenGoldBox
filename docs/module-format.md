@@ -790,15 +790,23 @@ files only one game has; `goldbox-import detect DIR`).
    screens take only the content interface.
 2. `GoldBox.Importer` (CLI `goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR]`): everything in section 16, DOS and
    the Amiga overlay. The importer and the round trip live in `GoldBox.Data/Module/Por/` (the Client imports with
-   them); the CLI stays in `GoldBox.Importer`. The Client's module cache key hashes the importer version (item 4), so
-   a new importer version rebuilds the cache.
+   them); the CLI stays in `GoldBox.Importer`. The Client's module cache key hashes the importer's build (item 4), so
+   a new importer rebuilds the cache.
 3. **Round-trip test:** for every raw resource, module → original block must be byte-identical to the DAX block
    (`PorRoundTrip`, also run by the CLI, every imported kind). The same scripts, saves and golden DOSBox captures run
    identically from the module alone (`PorModuleTests`: art, program and saves from the module too), and the Client's
    texts, tables and combat art match (`ModuleResourcesTests`).
-4. Client `--module DIR` needs no game folder. `--game DIR` imports into `$XDG_CACHE_HOME/goldbox/modules/por-<key>`
-   (`PorModuleCache`; the key hashes the importer version and the folder's files) and plays from there, so the Client
-   always runs from a module. Old cache folders are not removed. `--amiga DIR` (remembered; or
+4. Client `--module DIR` needs no game folder. `--game DIR` imports into
+   `$XDG_CACHE_HOME/goldbox/modules/por-<source>-<build>` (`PorModuleCache`; the source part hashes the folder's files,
+   the build part the importer's name and the module version ids of the built `GoldBox.Core` and `GoldBox.Data`, s129)
+   and plays from there, so the Client always runs from a module, and every release whose code differs imports again
+   (the version and git commit are stamped into the assemblies, so in practice once per release). Old folders: on every
+   start the cache removes the folders of the same source made by other builds, the pre-s129 folder of that source
+   (`por-<16 hex>`) and abandoned `.import-` folders once unused for a day (another Client build may still be playing
+   from one); only directories directly in the cache root with those exact names (a module folder only with its
+   `module.json`), never a link, never the folder in use, renamed to `.old-<id>` before the delete. Other sources'
+   folders and anything else there are left alone. Nothing the player writes lives in the cache (saves, settings and
+   automap exports have their own folders; the module's `saves/` holds the game's shipped saves, only read). `--amiga DIR` (remembered; or
    `GOLDBOX_POR_AMIGA_DIR`) imports the Amiga overlay with the folder; the cache key then also hashes the Amiga files
    the overlay reads (`PorAmigaArt.InputFiles`: `program`, the overlay `.dax` files, `intro` when present), so a cache
    without the overlay is not reused. `text/en.json` holds the View page's labels (`Msg.NpcTag`, `WeaponLabel`,

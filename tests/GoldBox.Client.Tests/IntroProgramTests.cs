@@ -30,6 +30,18 @@ public class IntroProgramTests
         }
     }
 
+    /// <summary>An oracle fact that also reads the player's PoR files.</summary>
+    public sealed class OraclePorFactAttribute : FactAttribute
+    {
+        public OraclePorFactAttribute()
+        {
+            if (File_ is null || !File.Exists(File_))
+                Skip = "needs the private fixture program-v1.3/intro.json.gz";
+            else if (!PorData.Present)
+                Skip = PorData.SkipReason;
+        }
+    }
+
     private static readonly Lazy<JsonDocument> Doc = new(() =>
     {
         using var gz = new GZipStream(File.OpenRead(File_!), CompressionMode.Decompress);
@@ -159,12 +171,10 @@ public class IntroProgramTests
 
     /// <summary>The credits page 0x2DA (two windows 0x41F8, the lines 0x76B6) as drawn under emulation, against
     /// <see cref="IntroScreen.DrawCredits"/> with the program's texts (needs GOLDBOX_POR_DIR) and the oracle's font.</summary>
-    [OracleFact]
+    [OraclePorFact]
     public void Credits_page_matches_0x2DA()
     {
-        var dir = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (dir is null || !Directory.Exists(dir))
-            return;
+        var dir = PorData.Dir!;
         var program = PorProgramData.Open(new PorGameDirectory(dir))!;
         var root = Doc.Value.RootElement;
         var font = new TextFont(Convert.FromHexString(root.GetProperty("font").GetString()!));

@@ -132,6 +132,19 @@ The game seeds RandSeed (DS:4428, dword) from the DOS clock at start-up, so it d
   `90` bytes: RandSeed then keeps its initial 0, and the Client started with `--seed 0` draws the same numbers. With
   the same keys both sides then placed and played whole fights alike (combat-menu.md party-destroyed row 24,
   combat-ai.md "The messages on screen"). The Client's copy needs no patch.
+- **Curse: the same dice without states** (s129). Its start-up `tpov_0060:0054` calls Randomize (root:a5e1: INT 21h
+  AH=2Ch, CX → RandSeed DS:47F0, DX → DS:47F2) once, at `tpov_0060:008e` (GAME.OVR 0xF5F6, `9A 71 16 F7 08`);
+  `cotab_dosbox_game.py IMAGE OUT --seed0` replaces it with five `90`: RandSeed keeps its initial 0, the Client
+  takes `--seed 0`.
+- **Seed at COMBAT** (Curse, s129). `tools/dosbox/seedprobe_cotab.s` (SEEDPRB.COM) is ECLTRACE's hook (same `--trace`
+  patch, same two-line start `SEEDPRB` / `START …`, `bochs debug port e9 = true`) that does nothing but, when the
+  instruction about to run is COMBAT (0x24), write `S hhhh llll` (RandSeed high, low word as it was) to port E9 and
+  set RandSeed := SEED_HI:SEED_LO (`--defsym` at build). The Client's side is `--combat-seed N` (prints the same
+  `S hhhh llll` line on stderr, i.e. its `client.log`, and sets the seed). A fight then starts from one seed on both
+  sides whatever was drawn before it. The name must be 8.3 (`SEEDPROBE` was cut to SEEDPROB and not found), and
+  kept resident at 0x17 paragraphs START.EXE did not reach its title in two boots (1 frame in 140 s; at 0x1A, the
+  padding in the source, it ran as with ECLTRACE's 0x19, two boots) `[?]` why. Checked: without `--seed0` the
+  line read the boot's clock as Randomize stored it.
 
 ## VM state from a save state: `tools/scripts/dosbox_state.py`
 

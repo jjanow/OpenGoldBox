@@ -106,11 +106,9 @@ public class PartyMenuScreenTests
     /// The page's portrait window needs the portraits flag ($49FF bit 0) and the disk byte 3 (0x21530; DOSBox-X s25:
     /// Modify after a state-0 load of a disk-2 save, or with portraits off, shows neither portrait nor box).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_portrait_window_needs_portraits_on_and_disk_3()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(1);
         Assert.True(r.Flow.PortraitShown); // start-up: disk 3, portraits on
         var m = new GoldBox.Core.Ecl.EclMemory { Disk = 3 };
@@ -124,11 +122,9 @@ public class PartyMenuScreenTests
         Assert.False(r.Flow.PortraitShown);
     }
 
-    [Fact]
+    [PorFact]
     public void Keyboard_creates_a_human_adds_it_and_begins()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(4242);
         var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Equal([PartyMenuItem.Create, PartyMenuItem.Add, PartyMenuItem.Load, PartyMenuItem.Exit], menu.Items.Select(i => i.Item));
@@ -204,14 +200,12 @@ public class PartyMenuScreenTests
         Assert.Equal((15, 1), (r.Game!.Memory.Position.X, r.Game.Memory.Position.Y));
     }
 
-    [Fact]
+    [PorFact]
     public void A_creation_list_shows_its_label_only_when_the_list_top_is_0()
     {
         // DOSBox-X s44: a fresh start (the list routine's top DS:6B29 = 1) shows the races from row 2 with no label;
         // after camp Display (position 0, top 0) the label on row 2 and the races from row 3, the gender list
         // likewise. The Amiga starts with the top 0 (hunk 25 +0x1540): its labels show from the start.
-        if (Dir() is null)
-            return;
         using (var r = Start(77))
         {
             Assert.Equal(MenuHighlight.DosListTop, r.Flow.Highlight.ListTop);
@@ -256,11 +250,9 @@ public class PartyMenuScreenTests
         Assert.Equal(0, h.ListTop);
     }
 
-    [Fact]
+    [PorFact]
     public void The_pad_alone_creates_and_adds_and_drops()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(77);
         r.Act(GameAction.Confirm);               // the first entry: Create
         Assert.IsType<PickRequest>(r.Runner.Pending);
@@ -305,11 +297,9 @@ public class PartyMenuScreenTests
         Assert.NotNull(after.Notice);
     }
 
-    [Fact]
+    [PorFact]
     public void The_mouse_picks_entries_rows_and_words()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(9);
         void Click(int col, int row, bool right = false)
         {
@@ -373,11 +363,9 @@ public class PartyMenuScreenTests
         return c.Record;
     }
 
-    [Fact]
+    [PorFact]
     public void Keyboard_modifies_the_current_character()
     {
-        if (Dir() is null)
-            return;
         using var r = WithFighter();
         var c = r.Flow.Party.Current!;
         var before = (byte[])c.Record.Clone();
@@ -415,11 +403,9 @@ public class PartyMenuScreenTests
         Assert.Equal(Expected(r, kept, ModifyKey.Left, ModifyKey.Down, ModifyKey.Left, ModifyKey.Exit), c.Record);
     }
 
-    [Fact]
+    [PorFact]
     public void A_character_with_experience_is_refused()
     {
-        if (Dir() is null)
-            return;
         using var r = WithFighter(xp: 1);
         var before = (byte[])r.Flow.Party.Current!.Record.Clone();
         r.Key(Keys.M);
@@ -436,11 +422,9 @@ public class PartyMenuScreenTests
         Assert.Equal(before, r.Flow.Party.Current!.Record);
     }
 
-    [Fact]
+    [PorFact]
     public void The_pad_modifies_exits_and_keeps()
     {
-        if (Dir() is null)
-            return;
         using var r = WithFighter();
         var c = r.Flow.Party.Current!;
         var before = (byte[])c.Record.Clone();
@@ -471,11 +455,9 @@ public class PartyMenuScreenTests
         Assert.Equal(1, c[CharacterModify.TreasureShare]);
     }
 
-    [Fact]
+    [PorFact]
     public void The_mouse_picks_fields_steps_them_and_keeps()
     {
-        if (Dir() is null)
-            return;
         using var r = WithFighter();
         var c = r.Flow.Party.Current!;
         var before = (byte[])c.Record.Clone();
@@ -522,11 +504,9 @@ public class PartyMenuScreenTests
         Assert.IsType<IconRequest>(r.Runner.Pending);
     }
 
-    [Fact]
+    [PorFact]
     public void Creation_asks_again_only_for_an_empty_name()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(31);
         r.Key(Keys.C);
         for (int i = 0; i < 5; i++)
@@ -551,11 +531,9 @@ public class PartyMenuScreenTests
     /// (0x1CD66) redraws only the portrait over the page left from before the name, so row 1 has no name, and its line
     /// takes the colours 15 (words) and 10 (capitals and the lit word).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Creation_types_the_name_after_the_prompt_and_the_portrait_menu_is_the_programs()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(31);
         r.Key(Keys.C);
         for (int i = 0; i < 5; i++)
@@ -583,11 +561,9 @@ public class PartyMenuScreenTests
         Assert.Equal([10, 10, 10, 15, 10, 15], new[] { 0, 1, 5, 6, 10, 11 }.Select(c => Cell(page, c, 24).Max()));
     }
 
-    [Fact]
+    [PorFact]
     public void The_icon_editor_has_the_programs_menus_and_colours()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(31);
         CreateToIcon(r);
         var main = Assert.IsType<IconRequest>(r.Runner.Pending);
@@ -625,11 +601,9 @@ public class PartyMenuScreenTests
     /// Next / Prev, paging through the shared top. DOSBox-X with 30 names: ROSTER01–21 with "ADD EXIT NEXT"; N shows
     /// ROSTER10–30 with ROSTER10 lit and "ADD EXIT PREV" (top min(0 + 21, 30 − 21) = 9).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Add_pages_its_roster_in_the_programs_window_through_the_shared_top()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(77);
         for (int i = 1; i <= 30; i++)
         {
@@ -673,11 +647,9 @@ public class PartyMenuScreenTests
         Assert.Single(r.Flow.Party.Members);
     }
 
-    [Fact]
+    [PorFact]
     public void Save_before_begin_writes_the_unstarted_game_and_load_takes_it_back_to_the_menu()
     {
-        if (Dir() is null)
-            return;
         var saves = Directory.CreateTempSubdirectory("goldbox-saves-");
         try
         {
@@ -732,11 +704,9 @@ public class PartyMenuScreenTests
     /// hands over to its explore screen) before the entry runs, so the hall reads the loaded game; Begin ends the entry
     /// and the menu's run with it.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Load_of_a_save_whose_entry_opens_the_hall_hands_over_first()
     {
-        if (Dir() is null)
-            return;
         var saves = Directory.CreateTempSubdirectory("goldbox-saves-");
         try
         {
@@ -769,11 +739,9 @@ public class PartyMenuScreenTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void Exit_with_a_party_asks_for_a_slot_until_a_save_is_written()
     {
-        if (Dir() is null)
-            return;
         var saves = Directory.CreateTempSubdirectory("goldbox-saves-");
         try
         {
@@ -839,11 +807,9 @@ public class PartyMenuScreenTests
     /// question under Id's result), until a row-24 message (START 0x2233) writes it; the page's menu comes back with
     /// the page.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Sell_and_ids_yes_no_line_stays_on_row_24_while_the_next_text_types()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(5, (flow, t, items) =>
         {
             var c = new EclCharacter { Name = "ONE" };
@@ -895,11 +861,9 @@ public class PartyMenuScreenTests
     /// bring the page back (S is in the redraw set) with its first word lit, as the list routine left the cell; the
     /// list's entry (position 0) takes the list routine's global top to 0, as every 0x2D669 call does.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void View_spells_shows_the_memorised_list_on_the_party_menu()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         var one = r.Flow.Party.Members[0];
         one[0x17] = 1;                                         // a memorised spell (0x17–0x2B)
@@ -937,11 +901,9 @@ public class PartyMenuScreenTests
     /// selection); Items opens the items menu without Use (DS:49F3 = 0) and comes back to the View menu; Escape and Exit
     /// go back to the party menu; a member without items has no Items.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void View_is_the_camp_view_menu_on_the_program_page()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         var party = r.Flow.Party;
         r.Key(Keys.V);
@@ -1013,13 +975,11 @@ public class PartyMenuScreenTests
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
     }
 
-    [Fact]
+    [PorFact]
     public void The_items_trade_pick_on_the_party_menu_blanks_the_menu()
     {
         // DOSBox-X s68 (the hall of slot C, View → Items → Trade): 0x2276E's START 0x3379 with DS:49F3 = 0 blanks the
         // screen inside the frame, then the pick draws the party list only; no menu entries under it.
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         r.Key(Keys.V);
         r.Key(Keys.I);
@@ -1035,14 +995,12 @@ public class PartyMenuScreenTests
                 Assert.Single(Cell(fp, col, row));             // nothing under the list
     }
 
-    [Fact]
+    [PorFact]
     public void Views_items_and_coin_lists_take_the_list_top_to_0_so_create_shows_its_labels()
     {
         // Read s45: View's Items (0x21F32: position 0 on entry, 0x21F5F) and the coin list of Drop (0x2365B) call the
         // list routine 0x2D669, whose entry takes the global top DS:6B29 from the start-up's 1 to 0 (0x2D766); a later
         // Create then shows "Pick Race" (por-art-formats.md "Creation's list labels").
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         Assert.Equal(MenuHighlight.DosListTop, r.Flow.Highlight.ListTop);
         r.Key(Keys.V);
@@ -1069,11 +1027,9 @@ public class PartyMenuScreenTests
     /// row), the amount typed, the coin list again until Escape; View then opens on Items (0x2D669 stored 1 in the
     /// cell), and the page keeps the old encumbrance (only the money lines are redrawn, 0x21547).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void View_drop_goes_through_the_coin_list()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         var me = r.Flow.Party.Members[0];
         int kind = CombatSheet.MoneyKinds(me)[0];
@@ -1106,11 +1062,9 @@ public class PartyMenuScreenTests
     /// member, Return), the money Trade by the pad (the pick, the coin row, the amount clamped to what is held as it is
     /// typed) and the mouse (a name, then Select); the pick screen is the frame and the party list with the pick lit.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Trade_by_keys_pad_and_mouse()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         var (one, two) = (r.Flow.Party.Members[0], r.Flow.Party.Members[1]);
         var item = one.Items[0];
@@ -1177,11 +1131,9 @@ public class PartyMenuScreenTests
 
     /// <summary>The pad and the mouse on View's menu: a click on a word picks it, B backs out, A takes the highlighted
     /// word.</summary>
-    [Fact]
+    [PorFact]
     public void Pad_and_mouse_work_the_view_menu()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         r.Key(Keys.V);
         r.Act(GameAction.NextMember);                          // nothing in View
@@ -1208,11 +1160,9 @@ public class PartyMenuScreenTests
     /// ignores; keypad flag 0, so extended keys are swallowed); Escape leaves View, and V again opens on Items (the
     /// party menu's menu call resets the cell). The pad's A still takes the highlighted word.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void View_keys_are_the_programs()
     {
-        if (Dir() is null)
-            return;
         using var r = WithTwoFighters();
         r.Key(Keys.V);
         var page = Assert.IsType<SheetRequest>(r.Runner.Pending);
@@ -1279,11 +1229,9 @@ public class PartyMenuScreenTests
     /// for game speed 1 × 225 ms and turns Train on; Train then raises a level-1 character with no gold or experience
     /// checks (the page, the question, "Congratulations", the hit points), from the menu's generator.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void J_with_the_word_offers_train_and_train_raises_the_menus_character()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(21, word: Word() + " MORE");
         AddHero(r, classChoice: 1);              // a human fighter, 0 experience, a few gold
         var hero = r.Flow.Party.Current!;
@@ -1330,11 +1278,9 @@ public class PartyMenuScreenTests
     /// Remove in the hall's menu (0x1CC10) takes the remembered cast target DS:6DB5 with the member (original bug fixed,
     /// user s51; camp.md "The remembered target DS:6DB5"): the program keeps the stale pointer.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Remove_clears_the_remembered_target()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(21);
         AddHero(r);
         var hero = r.Flow.Party.Current!;
@@ -1348,11 +1294,9 @@ public class PartyMenuScreenTests
         Assert.Null(m.SpellGlobals.Ds6DB5);
     }
 
-    [Fact]
+    [PorFact]
     public void J_with_another_word_or_none_does_nothing()
     {
-        if (Dir() is null)
-            return;
         foreach (var word in new string?[] { null, "OTHER", Word().ToLowerInvariant() })
         {
             using var r = Start(22, word: word);
@@ -1368,11 +1312,9 @@ public class PartyMenuScreenTests
     /// DOSBox-X s24: X then Right typed during J's message opened Modify (Right's scan code 0x4D read as 'M'); the pad's
     /// left-stick press is J.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Keys_typed_during_js_message_are_read_as_the_program_reads_them()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(23, word: Word());
         AddHero(r);
         r.Input.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.LeftStick), default), default,
@@ -1390,11 +1332,9 @@ public class PartyMenuScreenTests
     }
 
     /// <summary>A magic-user trained at the start-up menu picks a spell on the Learn list (the hall's 0x239D6 mode 4).</summary>
-    [Fact]
+    [PorFact]
     public void Train_at_the_start_up_menu_shows_the_learn_list()
     {
-        if (Dir() is null)
-            return;
         using var r = Start(24, word: Word());
         AddHero(r, classChoice: 2);
         var hero = r.Flow.Party.Current!;
@@ -1413,13 +1353,11 @@ public class PartyMenuScreenTests
         Assert.Equal(2, hero[TrainingHall.MageLevel]);
     }
 
-    [Fact]
+    [PorFact]
     public void The_dos_name_entry_ends_on_escape_and_the_amount_keeps_six_characters()
     {
         // Creation's name (0x1B7BE) is START 0x7A73 with 15 characters: Escape ends the line with what was typed, as
         // Return does (0x7B83); punctuation is typed. The amount 0x24F1D keeps a leading zero to six characters (s55).
-        if (Dir() is null)
-            return;
         object? name = null, amount = null;
         using var r = Start(1, script: (_, runner) =>
         {
@@ -1448,11 +1386,9 @@ public class PartyMenuScreenTests
     /// por13), so the keyboard's Return is no key there: nothing runs and the screen stays as it was, on the empty
     /// menu and with a member, whichever entry the arrows point at. The pad's A still takes the pointed entry.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_keyboard_return_on_the_party_menu_runs_nothing_and_leaves_the_screen()
     {
-        if (Dir() is null)
-            return;
         using (var r = Start(4242))
         {
             var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);

@@ -170,13 +170,11 @@ public class ExploreScreenTests
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
     }
 
-    [Fact]
+    [PorFact]
     public void Monsters_loaded_before_a_fight_stay_off_the_party_list()
     {
         // LOADMON appends to the party list (DS:5D96), but DOSBox-X s29 (a vampire loaded by a step's script) shows
         // only the six members on the area screen through the battle line: the list is drawn only at fixed points.
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         byte[] Rows()
@@ -191,11 +189,9 @@ public class ExploreScreenTests
         Assert.Equal(before, Rows());
     }
 
-    [Fact]
+    [PorFact]
     public void Home_and_end_on_the_command_line_pick_the_member_and_redraw_the_position_line()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var party = r.Game.Memory.Party!;
@@ -209,11 +205,9 @@ public class ExploreScreenTests
         Assert.Equal(before, party.CurrentIndex);
     }
 
-    [Fact]
+    [PorFact]
     public void Typing_keeps_visible_exploration_commands_until_a_prompt_replaces_them()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         using var runner = r.Runner;
         byte[] CommandRow()
@@ -261,13 +255,11 @@ public class ExploreScreenTests
         return box;
     }
 
-    [Fact]
+    [PorFact]
     public void A_picture_on_another_disk_leaves_the_picture_shown_until_the_view_is_redrawn()
     {
         // DOSBox-X s24 (save A, disk 2): PICTURE 2, then PICTURE 3 (only PIC4 holds it) keeps picture 2 in the window;
         // the step's redraw then shows the view. With nothing shown before, the view stays.
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         Assert.Equal(2, r.Game.Memory.Disk);
@@ -283,12 +275,10 @@ public class ExploreScreenTests
         Assert.Equal(view, ViewBox(r));
     }
 
-    [Fact]
+    [PorFact]
     public void The_view_redraw_takes_a_picture_off_the_window()
     {
         // The step's redraw 0x2DCF4 draws the view over a picture still up (DOSBox-X s24: PICTURE 2 stays until the step).
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var view = ViewBox(r);
@@ -298,13 +288,11 @@ public class ExploreScreenTests
         Assert.Equal(view, ViewBox(r));
     }
 
-    [Fact]
+    [PorFact]
     public void The_close_up_animates_only_after_the_steps_pass()
     {
         // DS:84E1 is set by the step's pass before vector 1 (0x4223), not before vector 0: after a load a PICTURE in the
         // first step's vector 0 stays on its first frame (DOSBox-X s24).
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         Assert.False(r.Player.PictureArmed);
@@ -320,12 +308,10 @@ public class ExploreScreenTests
         r.Screen.Update(r.Input);
     }
 
-    [Fact]
+    [PorFact]
     public void The_pads_shoulders_stay_look_and_encamp_and_the_triggers_pick_the_member()
     {
         // The shoulders are bound to Look / Encamp and to the member keys; on the command line the commands win.
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var party = r.Game.Memory.Party!;
@@ -345,11 +331,9 @@ public class ExploreScreenTests
         Settle(r);
     }
 
-    [Fact]
+    [PorFact]
     public void Walks_to_the_door_and_the_door_menu_waits_for_the_player()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         // Save A at 15,4 W; the route of the door captures to 10,2 facing N.
         GameAction[] route =
@@ -382,11 +366,9 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Search_and_look_take_the_original_time()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
         Press(r, GameAction.Search);
@@ -406,14 +388,12 @@ public class ExploreScreenTests
     /// ends it (Up, E, L); DS:84E4 is then 1, and a text nothing of the script's wrote is left alone. DOSBox-X s127
     /// (test save step-text): the text stood through Right, A, A, S and was gone after L, and after E.
     /// </summary>
-    [Theory]
+    [PorTheory]
     [InlineData(GameAction.Look)]
     [InlineData(GameAction.Encamp)]
     [InlineData(GameAction.Forward)]
     public void A_scripts_text_stays_through_turns_and_goes_at_the_key_that_ends_the_read(GameAction ends)
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         string Window() => string.Join("|", r.Player.Text.Lines).Trim('|', ' ');
         void Printed(string text)
@@ -437,33 +417,49 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    // [?] s127: fails as written, and never ran in its lane (the class filter missed it). After Look on save A the
-    // window is empty and the flag 0 again; with the flag forced to 1 the text still goes on Look. Either Look's
-    // vector prints with a clear here, or the Client has another clear on Look: not followed (PLAN "Next").
-    [Fact(Skip = "[?] s127: Look still clears a text with the flag at 1; not followed")]
+    /// <summary>
+    /// A text no script printed is not cleared by the command read with DS:84E4 at 1; on save A it goes all the same,
+    /// by Look's vector: save A's vector 1 (ECL2 block 20) opens with PRINTCLR "" ($9984), and PRINTCLR clears the
+    /// window and stores DS:84E4 := 0 whatever its text (PoR tpov_001f:0a09 → 0x77F8 clears before the empty-string
+    /// check). So after Look the window is empty and the flag 0; the text is still there when the vector starts.
+    /// </summary>
+    [PorFact]
     public void A_text_no_script_printed_is_not_cleared_by_the_command_read()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
-        Press(r, GameAction.Look);                            // the first read that ends: DS:84E4 := 1
+        Press(r, GameAction.Look);                            // the read clears (DS:84E4 := 1), then vector 1's PRINTCLR ""
         Settle(r);
-        Assert.True(r.Game.Memory.TextWindowCleared);
+        Assert.False(r.Game.Memory.TextWindowCleared);        // PRINTCLR stored 0
+        Assert.All(r.Player.Text.Lines, l => Assert.True(string.IsNullOrWhiteSpace(l)));
+        r.Game.Memory.TextWindowCleared = true;               // as after a read whose vector printed nothing
         r.Player.Text.Print("NOT A SCRIPT'S TEXT.", clear: true);
-        Press(r, GameAction.Look);                            // save A's vector 1 prints nothing here
+        var atRun = new WindowAtRun(r.Player);
+        r.Game.Vm.Trace = atRun;
+        Press(r, GameAction.Look);
         Settle(r);
-        Assert.True(r.Game.Memory.TextWindowCleared);
-        Assert.Contains("NOT A SCRIPT'S TEXT.", string.Join("|", r.Player.Text.Lines));
+        Assert.Contains("NOT A SCRIPT'S TEXT.", atRun.Window);  // the read left it: on screen when vector 1 starts
+        Assert.DoesNotContain("NOT A SCRIPT'S TEXT.", string.Join("|", r.Player.Text.Lines)); // PRINTCLR "" took it
+        Assert.False(r.Game.Memory.TextWindowCleared);
         r.Runner.Dispose();
+    }
+
+    /// <summary>The text window's lines when the first vector starts to run.</summary>
+    private sealed class WindowAtRun(ClientPlayer player) : GoldBox.Core.Ecl.IEclTraceSink
+    {
+        public string? Window { get; private set; }
+        public void Step(GoldBox.Core.Ecl.EclTraceStep step) { }
+        public void Event(string kind, IReadOnlyDictionary<string, string> fields)
+        {
+            if (kind == "run")
+                Window ??= string.Join("|", player.Text.Lines);
+        }
     }
 
     /// <summary>PoR's command line (0x17254): the menu routine 0x2CC8C answers Return with 0x0D, which is no command
     /// (Curse's answers the lit word's letter: <see cref="CotabCommandLineTests"/>); ',' / '.' move the lit word.</summary>
-    [Fact]
+    [PorFact]
     public void Return_on_the_command_line_runs_nothing_and_comma_and_full_stop_move_the_lit_word()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
@@ -481,11 +477,9 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Encamp_opens_the_programs_camp_menu_and_view()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Press(r, GameAction.Encamp);
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
@@ -507,11 +501,9 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Text_entry_works_with_keys_and_with_the_grid()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         object? answer = null;
         r.Runner.Start(() => answer = r.Runner.Ask(new TextRequest("", false, 10)));
@@ -525,11 +517,9 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Clicking_a_menu_item_chooses_it()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         object? answer = null;
         r.Runner.Start(() => answer = r.Runner.Ask(new ChoiceRequest(null, ["YES", "NO"], false)));
@@ -547,11 +537,9 @@ public class ExploreScreenTests
     /// vector runs; View's exit and a Cast that showed a list draw START 0x3379 (the CLEARBOX box ring back, the text
     /// box blank); a Cast with nothing memorised (Thrender, a fighter) draws nothing, so the ring stays blank.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void View_and_cast_on_the_command_line_by_key_pad_and_mouse()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var party = r.Game.Memory.Party!;
@@ -602,11 +590,9 @@ public class ExploreScreenTests
     /// clears the cell; "CAMPING" stays on the position line until DS:49F3 is written again (View's exit draws case 2
     /// again, the window blank).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_camp_state_left_by_a_hall_load_draws_the_camp_screen()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var m = r.Game.Memory;
@@ -646,11 +632,9 @@ public class ExploreScreenTests
     /// lights member 2, End again member 3; Left, PgDn, F5 the first; Home from member 2 the first. The Client: End /
     /// Home and the keys it gives no meaning to do the same; Left keeps the Client's meaning (the lit word; user s50).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Hmenu_on_por_passes_extended_keys_to_the_party_selection()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var party = r.Game.Memory.Party!;
@@ -698,11 +682,9 @@ public class ExploreScreenTests
     /// A turn (0x2ED72 + 0x2EEF4) and the area map toggle (0x2EEF4) draw the view into the window over a picture, as a
     /// redraw does; the picture flags DS:84E0 / 84E1 are not touched (DOSBox-X s42: the view after Left, h5).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_turn_or_the_area_map_draws_over_a_picture()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         r.Runner.Start(() => r.Player.ShowPicture(2, null));
@@ -726,11 +708,9 @@ public class ExploreScreenTests
     /// HMENU in vector 4: the page with the picture at cell (3, 3) and no view box, the text at row 17, WAIT on row 24;
     /// 0 differing EGA pixels against the Client).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_party_menu_loads_vector_4_draws_over_the_menu_page()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Settle(r);
         var page = new byte[320 * 8 * 24];

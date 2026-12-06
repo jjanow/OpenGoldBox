@@ -100,11 +100,11 @@ public class AmigaTextRunTests
     /// 16). The Amiga's strings are the DOS program's byte for byte, and DOS colour 10 is pen 28: the Client's line
     /// (<see cref="CampScreens.Speed"/>) needs only the program's case and the whole-string draw.
     /// </summary>
-    [Fact]
+    [PorAmigaFact]
     public void The_speed_line_is_the_dos_programs_and_one_string_in_pen_28()
     {
-        if (Env("GOLDBOX_POR_DIR") is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var program = new PorGameDirectory(dos).Program()!;
         var bytes = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         foreach (var key in new[] { "Msg.GameSpeedIs", "Msg.SpeedRange", "Msg.GameSpeedPrompt", "Msg.Faster", "Msg.Slower", "Msg.SpeedExit" })
@@ -343,6 +343,4 @@ public class AmigaTextRunTests
         };
     }
 
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
 }

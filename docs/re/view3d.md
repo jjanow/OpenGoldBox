@@ -281,6 +281,11 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
     `EclVm`, `AreaLoop.EndsRead` / `ReadClearsTextWindow`, `ExploreScreen.Run` / `RunPass` (both games; before s127
     PoR's window was cleared on a step only, and Curse's on Up / E / L whatever had written it). Tests:
     `CommandReadClearTests`, `PlayTests.A_scripts_text_stays_through_turns_…`, `A_text_no_script_printed_…`.
+    PRINTCLR clears the window and stores DS:84E4 := 0 whatever its text: `tpov_001f:0a09` stores the 0 first, and the
+    print routine 0x77F8 clears the box (0x7E63) before it checks for an empty string (read s129). So a PRINTCLR ""
+    empties the window: save A's vector 1 (ECL2 block 20, the Look / step vector) opens with one at $9984, so on save
+    A the window is empty and DS:84E4 is 0 after every Look, and a text no script printed goes by that PRINTCLR, not by
+    the read (the test checks the window when the vector starts).
     Also seen s127 (`C=load-text`: vector 4 is a PRINTCLR with no menu): after the start menu's Load the window is
     empty at the command line; the text is gone before the first read (`[?]` which redraw of the load takes it; not
     followed). The Client's window is empty there too (`--save C`).

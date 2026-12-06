@@ -35,11 +35,10 @@ public class ExploreTradeTests
         input.Update(default, default, default, TimeSpan.Zero, _ => null);
     }
 
-    [Fact]
+    [PorFact]
     public void Item_and_money_trade_on_the_overland_by_keys_and_pad()
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var dir = new PorGameDirectory(d);
         var savePath = dir.Find("SAVGAMA.DAT")!;
         var save = PorSaveGame.PlaceOnOverland(File.ReadAllBytes(savePath), dir, 26, 8, 19, Facing.North);

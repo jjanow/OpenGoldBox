@@ -51,11 +51,10 @@ public class CombatHandlerMessageTests
     private static EclCharacter Creature(string name, byte hostile) =>
         new() { Name = name, [FightRules.Hostile] = hostile, [FightRules.InPlay] = 1 };
 
-    [Fact]
+    [PorFact]
     public void Every_handler_message_comes_from_the_game_files()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var t = new CombatText(new PorGameDirectory(dir).Program());
         CombatMsg[] ids = [CombatMsg.HandlerGazes, CombatMsg.HandlerGazeReflected, CombatMsg.HandlerStoned,
             CombatMsg.HandlerCharmGazes, CombatMsg.HandlerBreathes, CombatMsg.HandlerSpitsAcid];
@@ -64,11 +63,10 @@ public class CombatHandlerMessageTests
         Assert.All(ids, m => Assert.NotEqual(ours[m], t[m])); // the program's words, not our fallback
     }
 
-    [Fact]
+    [PorFact]
     public void A_gaze_and_its_reflection_stay_in_the_panel_without_a_pause()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         var basilisk = Creature("Basilisk", 1);
         var hero = Creature("Hero", 0);
@@ -96,11 +94,10 @@ public class CombatHandlerMessageTests
         Assert.All(Enumerable.Range(12, 10), k => Assert.Equal("", Rig.Row(rows, k)));
     }
 
-    [Fact]
+    [PorFact]
     public void A_charm_gaze_shows_from_row_10_without_a_pause()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         r.Chooser.EffectMessage(Creature("Vampire", 1), EffectEvent.CharmGazes);
         Assert.Empty(r.Pauses);
@@ -108,13 +105,12 @@ public class CombatHandlerMessageTests
         Assert.Equal(r.T(CombatMsg.HandlerCharmGazes), Rig.Row(r.View.Panel.Lines, 11));
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(EffectEvent.Breathes, CombatMsg.HandlerBreathes)]
     [InlineData(EffectEvent.SpitsAcid, CombatMsg.HandlerSpitsAcid)]
     public void A_breath_shows_from_row_10_with_the_pause_and_clears_the_window(EffectEvent e, CombatMsg text)
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = new Rig(dir);
         r.Chooser.EffectMessage(Creature("Dragon", 1), e);
         var p = Assert.Single(r.Pauses);

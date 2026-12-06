@@ -268,11 +268,10 @@ public class QuickMenuGameTests
         Frame(r, true, from + 450);
     }
 
-    [Fact]
+    [PorFact]
     public void Held_back_opens_the_menu_with_what_opens_here_and_a_tap_stays_controls()
     {
-        if (Start(debug: false) is not { } r)
-            return;
+        var r = Start(debug: false)!;
         using var _ = r.Runner;
         // Every option off, no debug tools: nothing to offer, so the hold falls back to the tap (Controls) on release.
         Hold(r, 0);
@@ -312,11 +311,10 @@ public class QuickMenuGameTests
         Assert.Equal(2, menu.Selected);
     }
 
-    [Fact]
+    [PorFact]
     public void The_debug_monitor_is_listed_only_with_debug_tools_on()
     {
-        if (Start(debug: true) is not { } r)
-            return;
+        var r = Start(debug: true)!;
         using var _ = r.Runner;
         var entries = r.Screen.QuickMenuEntries();
         Assert.Equal("DEBUG MONITOR", entries[^1].Label);

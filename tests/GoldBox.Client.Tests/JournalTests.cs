@@ -175,11 +175,10 @@ public class JournalTests(ITestOutputHelper output)
     /// ENTRY " of block 13 that its callers follow with the number): the journal items the detector finds. Texts printed
     /// from a string variable (block 0's proclamation of the day) are left out here. No game text is quoted.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_por_scripts_name_these_entries()
     {
-        if (TestRig.PorDir() is not { } dir)
-            return;
+        var dir = TestRig.PorDir()!;
         var game = new Data.Por.PorGameDirectory(dir);
         var entries = new SortedSet<int>();
         var proclamations = new SortedSet<int>();
@@ -230,11 +229,10 @@ public class JournalTests(ITestOutputHelper output)
 
     /// <summary>Save A on the real game: the place is read off the game (script, square, facing, clock), the Client
     /// player's PRINT feeds the journal, and a new game empties it (<see cref="QolSaveSections.Reset"/>).</summary>
-    [Fact]
+    [PorFact]
     public void The_client_players_prints_record_with_the_games_place()
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var dir = new Data.Por.PorGameDirectory(d);
         var art = Data.Por.PorViewArt.Load(dir);
         var runner = new ScriptRunner();

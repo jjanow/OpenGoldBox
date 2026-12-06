@@ -21,11 +21,9 @@ public class ModuleResourcesTests
     private static readonly Lazy<string> Module = new(() =>
         GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Dir()!));
 
-    [Fact]
+    [PorFact]
     public void Texts_and_tables_are_the_same_from_the_module()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var mod = PorModule.Open(Module.Value);
         Assert.Null(mod.SaveFolder is { } sf && sf.StartsWith(Dir()!, StringComparison.Ordinal) ? sf : null);
@@ -68,11 +66,9 @@ public class ModuleResourcesTests
         return b;
     }
 
-    [Fact]
+    [PorFact]
     public void Combat_art_is_the_same_from_the_module()
     {
-        if (Dir() is null)
-            return;
         var a = new CombatArt(new PorGameDirectory(Dir()!));
         var b = new CombatArt(PorModule.Open(Module.Value));
         static string Key(CombatPicture? p) => p is null ? "-" : $"{p.Width}x{p.Height}:{Convert.ToHexString(p.Pixels)}";
@@ -99,16 +95,29 @@ public class ModuleResourcesTests
             }
     }
 
-    [Fact]
+    [PorFact]
     public void The_cache_imports_once_per_game_folder()
     {
-        if (Dir() is null)
-            return;
         // The player's cache itself, in a folder of this test's own (the other tests use the test cache).
         var root = Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root, $"test-{Guid.NewGuid()}");
         var first = PorModuleCache.Ensure(Dir()!, root);
         Assert.Equal(first, PorModuleCache.Ensure(Dir()!, root));
         Assert.Equal("por-" + PorModuleCache.Key(Dir()!), Path.GetFileName(first));
         Assert.Single(Directory.EnumerateDirectories(root));
+
+        // Another build's folder of the same game folder, unused for two days, goes at the next start; one of another
+        // game folder stays.
+        var stale = Path.Combine(root, "por-" + PorModuleCache.Key(Dir()!, null, new string('0', 12)));
+        var other = Path.Combine(root, "por-" + new string('f', 16) + "-" + new string('0', 12));
+        foreach (var d in new[] { stale, other })
+        {
+            Directory.CreateDirectory(d);
+            File.WriteAllText(Path.Combine(d, GoldBox.Data.Module.ModuleManifest.FileName), "{}");
+            Directory.SetLastWriteTimeUtc(d, DateTime.UtcNow - TimeSpan.FromDays(2));
+        }
+        Assert.Equal(first, PorModuleCache.Ensure(Dir()!, root));
+        Assert.False(Directory.Exists(stale));
+        Assert.True(Directory.Exists(other));
+        Assert.True(File.Exists(Path.Combine(first, GoldBox.Data.Module.ModuleManifest.FileName)));
     }
 }

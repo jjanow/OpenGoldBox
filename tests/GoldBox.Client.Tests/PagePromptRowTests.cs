@@ -56,11 +56,10 @@ public class PagePromptRowTests
         return set;
     }
 
-    [Fact]
+    [PorFact]
     public void The_page_prompt_stays_under_the_text_typed_after_it_until_another_line_is_drawn()
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var r = Start(new PorGameDirectory(d));
         using (r.Runner)
         {

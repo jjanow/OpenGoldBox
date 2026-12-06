@@ -62,11 +62,9 @@ public class OverlandScreenTests
 
     private static (int, int) Where(Rig r) => Overland.Position(r.Game.Memory);
 
-    [Fact]
+    [PorFact]
     public void Arrows_travel_in_their_direction_and_the_3D_keys_do_nothing_else()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Assert.True(OverlandUi.Shown(r.Game));
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
@@ -84,11 +82,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_pad_dpad_travels()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var pad = new GamePadState(default, default, default, new GamePadDPad(ButtonState.Released, ButtonState.Released,
             ButtonState.Pressed, ButtonState.Released)); // left
@@ -101,11 +97,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_click_on_the_view_travels_towards_it()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         // The marker is in the window's middle square (2, 2): pixels 56–79 from the view at (8, 8).
         Assert.Equal(GameAction.TurnRight, r.Screen.MapClick(new ScreenClick(8 + 110, 8 + 60, false)));
@@ -116,11 +110,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_screen_draws_the_view_the_position_line_and_the_overland_command_line()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var f = new IndexedFrame(320, 200);
         r.Screen.Draw(f, r.Input);
@@ -137,11 +129,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_pyramid_question_after_the_recovery_stands_under_the_position_line_as_last_drawn()
     {
-        if (Dir() is null)
-            return;
         // DOSBox-X and FS-UAE s68 (save-overland 27 3,20 W, $4AB3 = 254, $4AA2 = 0; West twice, Return): block 26's
         // vector 0 types the recovery text, puts the party on 7,17 and redraws (CALL $2C90), then moves it to 6,16 and
         // calls $2C90 again with no redraw flag up, so the pyramid's question stands under "20,17 W", not 19,16.
@@ -169,11 +159,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_river_turns_the_party_back_with_the_programs_message_flashed_on_row_24()
     {
-        if (Dir() is null)
-            return;
         var r = Start(26, 5, 19);                          // the river east of 18,19 ($4AA2 = 0)
         r.Game.Memory.GameSpeed = 4;
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
@@ -196,11 +184,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_old_facings_marker_stays_up_while_the_river_message_shows()
     {
-        if (Dir() is null)
-            return;
         // DOSBox-X (s39, 26 at 8,19 N, Left into the river at 7,19): during the row-24 message the marker is still the
         // north one (unmirrored); the step's redraw after it draws the west one (mirrored, the next frame).
         var r = Start(26, 8, 19);
@@ -223,11 +209,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_sprite_goes_over_the_tiles_without_the_box_and_a_picture_in_the_box()
     {
-        if (Dir() is null)
-            return;
         // DOSBox-X s39 (26 at 10,20: SETUPMON 0, 2, 0; APPROACH): the sprite over the tiles. The stand-in text kept beside
         // it (for missing art) boxed it before s39.
         var r = Start();
@@ -242,11 +226,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Clearbox_on_the_overland_blanks_the_window_without_the_box()
     {
-        if (Dir() is null)
-            return;
         // DOSBox-X s41 (vector 1 = CLEARBOX, Look on the overland): cells 1–15 blank, no box; PICTURE draws the box
         // (0x15C7–0x15E8 with $49E6 = 0).
         var r = Start();
@@ -271,11 +253,9 @@ public class OverlandScreenTests
         return view;
     }
 
-    [Fact]
+    [PorFact]
     public void Speed_0_shows_no_river_message()
     {
-        if (Dir() is null)
-            return;
         var r = Start(26, 5, 19);
         r.Game.Memory.GameSpeed = 0;                       // Delay(0): printed and cleared at once
         Press(r, GameAction.TurnRight);
@@ -284,11 +264,9 @@ public class OverlandScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_where_there_is_no_area_map_flashes_not_here_on_row_24()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var savePath = dir.Find("SAVGAMA.DAT")!;           // save A: a 3D map
         var runner = new ScriptRunner();
@@ -317,11 +295,9 @@ public class OverlandScreenTests
     /// vector 4 loads files, so the switch redraws the 3D view (0x3FF5) over the blanked window (live vpad run, s25:
     /// the window had stayed black until the next command).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Entering_phlan_shows_its_3d_view_at_once()
     {
-        if (Dir() is null)
-            return;
         var r = Start(26, 12, 25, 1);
         Press(r, GameAction.TurnAround);                   // South onto 12,26
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);

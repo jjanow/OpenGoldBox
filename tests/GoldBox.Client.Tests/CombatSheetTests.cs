@@ -146,12 +146,10 @@ public class CombatSheetTests
         Assert.Equal(1, h.Index);
     }
 
-    [Fact]
+    [PorFact]
     public void The_load_menu_leaves_the_highlight_on_the_slots_place_among_the_saves()
     {
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (d is null || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         // The shipped folder holds saves A, B and J (DOSBox-X: "A B J"; Load B → the area line on Cast).
         var letters = Directory.EnumerateFiles(d, "SAVGAM?.DAT").Select(f => char.ToUpperInvariant(Path.GetFileName(f)[6])).Order().ToList();
         foreach (var (ch, i) in letters.Select((ch, i) => (ch, i)))
@@ -159,12 +157,10 @@ public class CombatSheetTests
         Assert.Equal(0, GoldBox.Client.Screens.ExploreScreen.LoadMenuIndex(d, 'Z'));
     }
 
-    [Fact]
+    [PorFact]
     public void Gender_2_reads_past_the_gender_table_as_the_program_does()
     {
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (d is null || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         // Restoration at the race limit adds 1 to the gender byte (spells-effects.md); DOSBox-X's View showed a female
         // elf after it as "COPPER ELF" (fixture restoration_limit): entry 2 of the 7-byte table at DS:0FEC is the
         // first coin name.

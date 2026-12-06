@@ -70,19 +70,16 @@ public class AmigaMenuTextTests
         Assert.Equal(3, new PickRequest(["a"], ["x"], 0) { Title = "t" }.FirstRow);
     }
 
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
-
     /// <summary>
     /// Every DOS menu line the Client learns from is in the Amiga <c>program</c> byte for byte (a C string there), but
     /// the Amiga's own wordings (rest-time menu, the Alter pictures' and monsters' lines, Add's line), which the Client
     /// does not take for the Amiga; and the spelling the Client learns reaches the words it draws.
     /// </summary>
-    [Fact]
+    [PorAmigaFact]
     public void The_dos_menu_lines_are_the_amiga_programs()
     {
-        if (Env("GOLDBOX_POR_DIR") is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var program = new PorGameDirectory(dos).Program()!;
         var bytes = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         string[] amigaOwn = ["Msg.RestMenu", "Msg.MonstersOn", "Msg.MonstersOff", "Msg.PortraitsOn", "Msg.PortraitsOff", "PartyMsg.AddExit"];

@@ -414,12 +414,10 @@ public class KeyBufferTests
     }
 
     /// <summary>The explore screen hands the fights its game builds the key check (0xBB81) on its action layer.</summary>
-    [Fact]
+    [PorFact]
     public void The_screen_wires_the_fights_key_check_to_its_buffer()
     {
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (string.IsNullOrWhiteSpace(d) || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         var dir = new Data.Por.PorGameDirectory(d);
         var art = Data.Por.PorViewArt.Load(dir);
         var runner = new Play.ScriptRunner();

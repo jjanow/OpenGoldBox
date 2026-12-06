@@ -155,7 +155,8 @@ public sealed partial class ClientSettings
     /// <summary>
     /// Where <c>--game DIR</c> is imported before play (<see cref="Data.Module.Por.PorModuleCache"/>):
     /// <c>$XDG_CACHE_HOME/goldbox/modules/</c> (default <c>~/.cache/goldbox/modules/</c>). The modules there hold the
-    /// player's game data, for the player's own use; they are rebuilt from the game folder when it or the importer changes.
+    /// player's game data, for the player's own use; they are rebuilt from the game folder when it or the Client's build
+    /// changes, and an old build's folder of the same game folder is removed once unused for a day.
     /// </summary>
     public static string ModuleCacheFolder
     {

@@ -63,11 +63,10 @@ public class VenuePortraitTests
 
     private static readonly byte[] Shop = [0x1C, 0x09, 0, 1, 1, 0x6C, 0x6E, 0x24]; // CLRMON, SAVE 1 → $6E6C, COMBAT
 
-    [Fact]
+    [PorFact]
     public void A_fresh_sessions_shop_box_is_empty_on_a_disk_without_head_0()
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var r = Start(new PorGameDirectory(d), Shop);
         Assert.Equal(((byte)0, (byte)0), r.Player.VenuePortrait);
         r.Runner.Start(() => r.Game.Loop.Execute(AreaCommand.Forward));
@@ -76,12 +75,11 @@ public class VenuePortraitTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_shop_box_shows_the_last_head_and_body_given_to_the_loader()
     {
         // SAVE 5 → $6DE1, PICTURE 2: head 5 + body 2 through 0x79E4 (both on disk 2); then the shop.
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         byte[] code = [0x09, 0, 5, 1, 0xE1, 0x6D, 0x0E, 0, 2, .. Shop];
         var r = Start(new PorGameDirectory(d), code);
         r.Runner.Start(() => r.Game.Loop.Execute(AreaCommand.Forward));

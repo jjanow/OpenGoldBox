@@ -249,11 +249,10 @@ public class SavesQolTests
     /// overland, location types 2–4 of scripts 25–27, the wilderness by view mode). The table itself moved to the
     /// importer unchanged (<see cref="PorAreaNames.Maps"/>), so the old rule is written out here against it.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_fresh_module_names_every_place_as_the_old_table_did()
     {
-        if (Dir() is not { } dos)
-            return;
+        var dos = Dir()!;
         var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
         static string Old(int type, int map, int block) => type switch
         {
@@ -330,11 +329,9 @@ public class SavesQolTests
     private static EngineSaveDocument Read(string path) =>
         System.Text.Json.JsonSerializer.Deserialize<EngineSaveDocument>(File.ReadAllText(path), ModuleSchemas.Strict)!;
 
-    [Fact]
+    [PorFact]
     public void With_every_option_off_a_camp_save_is_the_originals()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var r = Start(new ClientSettings(), folder);
@@ -352,11 +349,9 @@ public class SavesQolTests
         });
     }
 
-    [Fact]
+    [PorFact]
     public void A_camp_save_into_slot_K_on_the_save_page_loads_back()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var settings = new ClientSettings { MoreSaveSlots = true };
@@ -384,11 +379,9 @@ public class SavesQolTests
         });
     }
 
-    [Fact]
+    [PorFact]
     public void An_autosave_snapshot_is_the_camp_saves_bytes_and_leaves_memory_alone()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var r = Start(new ClientSettings(), folder);
@@ -407,11 +400,9 @@ public class SavesQolTests
         });
     }
 
-    [Fact]
+    [PorFact]
     public void Autosave_writes_on_an_area_change_and_before_a_fight()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var settings = new ClientSettings { Autosaves = 3 };
@@ -442,11 +433,9 @@ public class SavesQolTests
         });
     }
 
-    [Fact]
+    [PorFact]
     public void Save_anywhere_saves_from_the_command_line_as_the_camp_does()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var settings = new ClientSettings();
@@ -474,11 +463,9 @@ public class SavesQolTests
     /// step east into New Phlan, block 0): the saves hold $49F2 = 0 as a camp Save there would (its E is a command
     /// read), so they load into block 0, not the slums (seen in the Client before the fix: the Load took block 20).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_save_at_the_first_prompt_of_a_new_area_loads_into_that_area()
     {
-        if (Dir() is null)
-            return;
         InTemp(folder =>
         {
             var settings = new ClientSettings { SaveAnywhere = true, Autosaves = 3 };

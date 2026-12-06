@@ -29,6 +29,18 @@ public class CotabStartMenuFlowTests
         }
     }
 
+    /// <summary>A Curse-data fact that also needs a private fixture folder (tests/fixtures-private/&lt;path&gt;).</summary>
+    public sealed class CotabFixtureFactAttribute : FactAttribute
+    {
+        public CotabFixtureFactAttribute(params string[] path)
+        {
+            if (Dir() is null)
+                Skip = "needs GOLDBOX_COTAB_DIR";
+            else if (Fixtures(path) is null)
+                Skip = "needs the private fixture folder tests/fixtures-private/" + string.Join('/', path);
+        }
+    }
+
     private sealed class Rig : IDisposable
     {
         public required PartyMenuFlow Flow { get; init; }
@@ -168,11 +180,10 @@ public class CotabStartMenuFlowTests
 
     /// <summary>Add's Pool source over the files of the DOSBox-X run (fixtures-private/cotab/por-import: the list
     /// showed the four .CHA names, then the two saved-game members with their letter, not the NPC file).</summary>
-    [CotabDataFact]
+    [CotabFixtureFact("cotab", "por-import", "por")]
     public void Add_from_pool_lists_cha_then_sav_files_and_converts_the_pick()
     {
-        if (Fixtures("cotab", "por-import", "por") is not { } por)
-            return;
+        var por = Fixtures("cotab", "por-import", "por")!;
         using var r = Start();
         CopyInto(por, r.Roster);
         r.Answers.Enqueue(1); // Add
@@ -199,11 +210,10 @@ public class CotabStartMenuFlowTests
     }
 
     /// <summary>Add's Hillsfar source: the folder's 188-byte .HIL files by name; a pick is LoadChar's mode 2.</summary>
-    [CotabDataFact]
+    [CotabFixtureFact("hillsfar", "run1", "in")]
     public void Add_from_hillsfar_lists_hil_files_and_adds_the_pick()
     {
-        if (Fixtures("hillsfar", "run1", "in") is not { } hil)
-            return;
+        var hil = Fixtures("hillsfar", "run1", "in")!;
         using var r = Start();
         CopyInto(hil, r.Roster);
         int files = Directory.EnumerateFiles(hil).Count(f => f.EndsWith(".HIL", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length == 188);
@@ -235,11 +245,10 @@ public class CotabStartMenuFlowTests
     /// (DOSBox-X s125, BAKSHI.HIL with the record under OTHER.CHA: "Couldn't find BAKSHI.cha. Check install." for
     /// ever). The Client says it once on the menu and adds nobody (original-bugs.md).
     /// </summary>
-    [CotabDataFact]
+    [CotabFixtureFact("hillsfar", "run1", "in")]
     public void Add_from_hillsfar_names_the_missing_merge_file_once_and_adds_nobody()
     {
-        if (Fixtures("hillsfar", "run1", "in") is not { } hil)
-            return;
+        var hil = Fixtures("hillsfar", "run1", "in")!;
         using var r = Start();
         Directory.CreateDirectory(r.Roster);
         File.Copy(Path.Combine(hil, "BAKSHI.HIL"), Path.Combine(r.Roster, "BAKSHI.HIL"));

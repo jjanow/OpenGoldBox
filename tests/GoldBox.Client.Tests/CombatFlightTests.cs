@@ -94,14 +94,12 @@ public class CombatFlightTests
         Assert.Equal(new FlightFrame(block, second, mirror), Assert.Single(a.Frames));
     }
 
-    [Fact]
+    [PorFact]
     public void Every_flight_picture_is_in_the_art()
     {
         // COMSPR 0–8 and their second pictures (+128): the arrows (0–2), the missiles (3, 4, 7, 8), the spell (5) and
         // the bolt (6); DOS art and Best (the Amiga with DOS filling what it lacks).
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (string.IsNullOrWhiteSpace(d) || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         var dir = new GoldBox.Data.Por.PorGameDirectory(d);
         foreach (var art in new[] { new CombatArt(dir) })
             for (int b = 0; b <= 8; b++)

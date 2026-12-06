@@ -80,11 +80,9 @@ public class CampPlayTests
     /// and Shift-F3 answer Share, Take and View; F10 answers Detect only when Detect is on the line; F1 alone stays
     /// the controls key and Shift-F1 is the program's other key.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Loot_menu_extended_keys_reach_the_menu()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var answers = new List<char>();
         void Run(bool detect)
@@ -129,11 +127,9 @@ public class CampPlayTests
     /// cursor-pad code (keypad 9 = PgUp = I in Take:), Right keeps moving the lit word, Home stays the member key on a
     /// menu that picks members and gives 0x47 (G, Gems) on Appraise's, which does not.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Venue_extended_keys_reach_the_menu()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var answers = new List<int>();
         void Run(bool partySelect)
@@ -165,11 +161,9 @@ public class CampPlayTests
         Assert.Null(r.Runner.Pending);
     }
 
-    [Fact]
+    [PorFact]
     public void Rest_with_actions_then_save_with_keys_and_load_it_again()
     {
-        if (Dir() is null)
-            return;
         var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
         try
         {
@@ -221,11 +215,9 @@ public class CampPlayTests
     /// frames on every pass; it clears the cell, and the camp menu after it holds them for their delays again
     /// (DOSBox-X s43: the picture changed on every capture under the quit question, 0.22 s holds after No).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_quit_question_after_a_camp_save_runs_the_camp_picture_every_pass()
     {
-        if (Dir() is null)
-            return;
         var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
         try
         {
@@ -256,11 +248,9 @@ public class CampPlayTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void The_camp_uses_the_games_state_and_the_level_seams()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Assert.Same(r.Game.Camp, r.Player.CampState);
         var effects = r.Player.CampEffects(r.Game.Memory.Party!);
@@ -293,13 +283,11 @@ public class CampPlayTests
         Assert.Null(CampScreens.MenuColumns("Save Game View")); // a word with no capital joins the item before it
     }
 
-    [Fact]
+    [PorFact]
     public void Resting_holds_the_position_line_and_the_minutes_stay_lit()
     {
         // D s33: the rest loop never draws the position line (the camp's Rest draws it after, 0x1804A); the rest-time
         // line keeps the field the menu left lit until the 5th tick shows it again.
-        if (Dir() is null)
-            return;
         var r = Start();
         Press(r, GameAction.Encamp);
         Key(r, Keys.R);                                        // Rest: the rest-time menu
@@ -330,14 +318,12 @@ public class CampPlayTests
         return (byte)Array.IndexOf(n, n.Max());
     }
 
-    [Fact]
+    [PorFact]
     public void Rest_time_menu_left_right_move_the_field_and_an_entry_starts_at_its_capital()
     {
         // 0x244ED (D s38): Left / Right move the time field on row 17 and leave row 24's lit word; the menu routine's
         // entries run from their capital to two cells before the next, so "daYs" lit shows "YS" white and "DA" green;
         // Rest lit also lights the D.
-        if (Dir() is null)
-            return;
         var r = Start();
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
         Press(r, GameAction.Encamp);
@@ -397,14 +383,12 @@ public class CampPlayTests
             string.Concat(Enumerable.Range(0, 31).Select(c => CellColour(f, c, 24) is var k && k == 0 ? "." : k.ToString("x")));
     }
 
-    [Fact]
+    [PorFact]
     public void A_held_name_stays_through_steps_and_turns_until_the_camp_draws_the_list()
     {
         // D s39 (revive then Exit, Left, Up, Right, Up, A, A, Encamp): the light red name stays through the steps, the
         // turns and the area map (nothing there calls 00BA:0767; here turns and the map, as a step in save A runs its
         // script); the camp's entry (START 0x27D9 case 2) draws it cyan.
-        if (Dir() is null)
-            return;
         var r = Start();
         var party = r.Game.Memory.Party!;
         var who = party.Members[^1];
@@ -440,11 +424,9 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Camp_by_mouse_rest_stop_and_place_order()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var party = r.Game.Memory.Party!;
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
@@ -479,14 +461,12 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Area_menus_open_on_the_shared_highlight_as_in_dosbox()
     {
         // DOSBox-X (s19), save A loaded as A: Encamp → the camp menu on REST; R → the rest menu on MINS; Exit (7th) →
         // the camp menu on SAVE (past its end); A → the Alter menu on its 5th; Escape → the camp menu on ALTER; Save, C
         // → the quit question on NO; N → the camp menu on VIEW.
-        if (Dir() is null)
-            return;
         var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
         try
         {
@@ -528,12 +508,10 @@ public class CampPlayTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void The_camp_picture_animates_while_a_camp_menu_waits()
     {
         // PIC 29 (two frames, delays 2 and 2: 200 ms each); DOSBox-X alternates them about every 0.22 s.
-        if (Dir() is null)
-            return;
         var r = Start();
         Press(r, GameAction.Encamp);
         Sync(r);
@@ -558,13 +536,11 @@ public class CampPlayTests
         r.Screen.Update(r.Input);
     }
 
-    [Fact]
+    [PorFact]
     public void Display_is_the_programs_list_an_empty_entry_then_names_as_labels()
     {
         // P s34 (0x187ED): one full-screen window with the title centred, 0x2D669's window (1, 4)-(38, 22) with colours
         // 11 / 10 / 15 and Exit alone; the list opens with an empty entry, each member's name a label, an empty entry after.
-        if (Dir() is null)
-            return;
         var r = Start();
         Press(r, GameAction.Encamp);
         Key(r, Keys.M);                                        // Magic
@@ -591,13 +567,11 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_no_spells_message_after_the_last_cast_stands_over_the_stale_list()
     {
         // DOSBox-X s66: once the last memorised spell is cast the list comes back empty and draws nothing (0x239D6), so
         // the no-spells message stands over the page the cast left, its menu line on row 24; then START 0x3379.
-        if (Dir() is null)
-            return;
         var r = Start();
         var who = r.Game.Memory.Party!.Current!;
         for (int i = 0; i < 21; i++)
@@ -632,7 +606,7 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Row_24_under_the_delays_after_a_camp_question_keeps_the_question_on_DOS_and_is_blank_on_the_Amiga(bool amiga)
@@ -640,8 +614,6 @@ public class CampPlayTests
         // DOSBox-X s67: a combat-only spell's lose-it question answered Yes, then the no-spells message: row 24 keeps the
         // question's line. The Amiga menu routine blanks row 24 on its way out (FS-UAE s44; s68 the temple's cure message
         // after the pay question over a blank row): under the Amiga pages the row is blank under the delays.
-        if (Dir() is null)
-            return;
         bool was = AmigaView.On;
         try
         {
@@ -676,14 +648,12 @@ public class CampPlayTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void The_command_lines_cast_keeps_the_lose_it_line_under_the_no_spells_message()
     {
         // DOSBox-X s68: the command line's Cast (0x17CD2 with DS:49F3 = 4) of a last combat-only spell answered Yes: the
         // no-spells message stands over the stale list and row 24 keeps the question's line (as the camp's, s66), not the
         // list's menu line.
-        if (Dir() is null)
-            return;
         var r = Start();
         var party = r.Game.Memory.Party!;
         var mage = party.Members[4];                           // Darkstar, the magic-user of save A
@@ -722,14 +692,12 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Memorize_types_its_slot_lines_first_asks_over_the_page_and_redraws_at_the_end()
     {
         // D s33 (DOSBox-X, camp Memorize): 0x17DD5's message (name row 18, "can memorize:" from row 19, the class lines)
         // over the camp screen with the box's frame drawn again, then the book page with those lines in its text box; the
         // keep question over the pending list (prompt colour 14); START 0x27D9 at the end empties the text window.
-        if (Dir() is null)
-            return;
         var r = Start();
         var bakshi = r.Game.Memory.Party!.Members[1];
         for (int i = 0; i < 21; i++)
@@ -763,13 +731,11 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_camp_cast_keeps_the_spell_list_under_the_text_box()
     {
         // 0x17D15–0x17D39 (P, s30; DOSBox-X s29): the box's frame is drawn over the spell list and its inside blanked;
         // the list's title stays above it and row 24 keeps the list's menu line while the cast's messages show.
-        if (Dir() is null)
-            return;
         var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
         try
         {
@@ -814,11 +780,9 @@ public class CampPlayTests
         return px;
     }
 
-    [Fact]
+    [PorFact]
     public void Alter_order_by_pad_actions_moves_the_member()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var party = r.Game.Memory.Party!;
         var first = party.Members[0];
@@ -865,11 +829,9 @@ public class CampPlayTests
     /// Alter Icon (0x1951F) runs the icon editor 0x1D1AC on the current member: the explore screen puts the party menu's
     /// icon page over the camp, which takes keys, the pad and the mouse, and closes when the Alter menu asks again.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Alter_icon_edits_the_current_members_icon_over_the_camp()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
         var runner = new ScriptRunner();

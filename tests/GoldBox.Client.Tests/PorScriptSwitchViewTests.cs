@@ -95,11 +95,10 @@ public class PorScriptSwitchViewTests
         return new Rig(screen, game, runner, player, new ActionInput(InputBindings.Defaults()));
     }
 
-    [Fact]
+    [PorFact]
     public void The_old_view_stays_under_a_new_scripts_vector_4_until_its_redraw()
     {
-        if (Start() is not { } r)
-            return;
+        var r = Start()!;
         var (screen, game, runner, player, input) = r;
         void Wait()
         {
@@ -148,11 +147,10 @@ public class PorScriptSwitchViewTests
     /// B=overland-page</c>): 0 pixels of the view box change under vector 0's page, 6655 after its key (the tiles).
     /// The Client drew the tiles under the page.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_old_view_stays_through_a_switch_to_the_overland_until_its_command_line()
     {
-        if (Start() is not { } r)
-            return;
+        var r = Start()!;
         var (screen, game, runner, player, input) = r;
         void Wait()
         {

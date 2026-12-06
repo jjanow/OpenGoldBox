@@ -164,11 +164,9 @@ public class AutomapScreenTests : IDisposable
         }
     }
 
-    [Fact]
+    [PorFact]
     public void Off_the_key_and_the_right_click_do_nothing_nothing_is_recorded_and_a_save_has_no_section()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(on: false);
         var pos = r.Game.Memory.Position;
         var before = (pos.X, pos.Y, pos.Facing, GameClock.TotalMinutes(r.Game.Memory));
@@ -183,11 +181,9 @@ public class AutomapScreenTests : IDisposable
         Assert.Null(json["qol"]);
     }
 
-    [Fact]
+    [PorFact]
     public void On_steps_are_recorded_and_m_opens_the_screen_which_keys_pad_and_mouse_drive()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(on: true);
         int id = r.Game.Loop.Map!.Id;
         Walk(r, 2);
@@ -244,11 +240,9 @@ public class AutomapScreenTests : IDisposable
         Press(screen, input, GameAction.Confirm);
     }
 
-    [Fact]
+    [PorFact]
     public void Where_the_program_refuses_its_area_map_none_is_shown_unless_map_everywhere()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(on: true);
         r.Game.Memory.Write(AreaLoop.NoAreaMap, 1); // as an area script that refuses the Area map
         var screen = new AutomapScreen(r.Session, r.Game, r.Game.Art.Font, r.Host);
@@ -259,11 +253,9 @@ public class AutomapScreenTests : IDisposable
         Assert.Equal(r.Game.Loop.Map!.Id, screen.Shown);
     }
 
-    [Fact]
+    [PorFact]
     public void A_camp_save_keeps_squares_and_notes_and_a_load_brings_them_back_and_a_new_game_starts_empty()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start(on: true);
         int id = r.Game.Loop.Map!.Id;
         Walk(r, 2);

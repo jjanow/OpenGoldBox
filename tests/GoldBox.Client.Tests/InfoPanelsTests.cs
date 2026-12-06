@@ -364,11 +364,9 @@ public class InfoPanelsGameTests
         return (steps, Snapshot(r, fight), opened);
     }
 
-    [Fact]
+    [PorFact]
     public void Looking_at_the_fight_with_combat_info_on_changes_nothing_in_it()
     {
-        if (Dir() is null)
-            return;
         Rig? off = null;
         uint seed = 1;
         for (; seed < 40 && off is null; seed++)
@@ -390,11 +388,9 @@ public class InfoPanelsGameTests
         Assert.Equal(endOff, endOn);
     }
 
-    [Fact]
+    [PorFact]
     public void With_combat_info_off_the_keys_and_clicks_do_what_they_did()
     {
-        if (Dir() is null)
-            return;
         Rig? r = null;
         for (uint seed = 1; seed < 40 && r is null; seed++)
             r = ToFight(seed, on: false);
@@ -407,11 +403,9 @@ public class InfoPanelsGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_combat_page_opens_on_the_aimed_creature_and_shows_its_numbers()
     {
-        if (Dir() is null)
-            return;
         Rig? r = null;
         for (uint seed = 1; seed < 40 && r is null; seed++)
             r = ToFight(seed, on: true);
@@ -442,11 +436,9 @@ public class InfoPanelsGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_party_hud_reads_the_party_and_the_programs_tables_without_writing()
     {
-        if (Dir() is null)
-            return;
         var r = Start(1, on: true);
         var party = r.Game.Memory.Party!;
         var before = party.Members.Select(m => Convert.ToHexString(m.Record)).ToList();
@@ -480,11 +472,9 @@ public class InfoPanelsGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void At_the_party_menu_the_hud_shows_that_menus_party_not_the_destroyed_games()
     {
-        if (Dir() is null)
-            return;
         var r = Start(1, on: true);
         var dead = r.Game.Memory.Party!; // the game in memory after a wipe
         GoldBox.Core.Ecl.EclParty? menu = new(); // the party menu after the wipe: a fresh, empty party
@@ -500,11 +490,9 @@ public class InfoPanelsGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Hold_person_and_sleep_add_the_effects_the_marks_read()
     {
-        if (Dir() is null)
-            return;
         var spells = new PorGameDirectory(Dir()!).Program()!.Spells()!;
         Assert.Equal(CreatureFacts.HeldEffect, spells[23].Effect);   // Hold Person (cleric)
         Assert.Equal(CreatureFacts.AsleepEffect, spells[21].Effect); // Sleep

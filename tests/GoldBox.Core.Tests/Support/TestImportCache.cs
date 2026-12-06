@@ -9,7 +9,7 @@ namespace GoldBox.Core.Tests.Support;
 /// <summary>
 /// Imports reused across test runs, so runs do not each leave a new module folder under <c>&lt;temp&gt;/goldbox-tests/</c>
 /// (s29: ~1,200 left-behind imports filled the tmpfs's inodes). A folder is named by
-/// <see cref="PorModuleCache.Key"/> (importer name, game files, Amiga files) plus <see cref="BuildKey"/>: a hash of
+/// <see cref="PorModuleCache.Key"/> (game files, Amiga files, the player cache's build part) plus <see cref="BuildKey"/>: a hash of
 /// the built <c>GoldBox.Core</c> and <c>GoldBox.Data</c> assemblies (all the code an import runs), so any change to
 /// the importer or to the engine code under it imports again (s128: the key had hashed <c>GoldBox.Data</c> only, and
 /// the Client tests' modules none of the code), and, when <c>GOLDBOX_TEST_RUN</c> is set (tools/scripts/test_all.sh
@@ -47,7 +47,7 @@ public static class TestImportCache
     /// <summary>
     /// The Client tests' module of PoR's folder <paramref name="gameDir"/> (with the Amiga overlay when given), imported
     /// once per build like <see cref="Import"/>. The Client tests use this, never <see cref="PorModuleCache.Ensure"/>'s
-    /// player cache, whose key holds no hash of the code (only <see cref="PorImporter.ImporterName"/>).
+    /// player cache, which prunes its old builds' folders (and whose key leaves out the test run's id).
     /// </summary>
     public static string ClientModule(string gameDir, string? amigaDir = null) =>
         Import(amigaDir is null ? "client-module" : "client-amiga-module", gameDir, amigaDir).Dir;

@@ -6,11 +6,11 @@ namespace GoldBox.Client;
 /// <summary>
 /// Command line of the Client:
 /// <code>
-///   GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--seed N]
+///   GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--seed N] [--combat-seed N]
 /// </code>
 /// <c>--game</c> is the player's Pool of Radiance (DOS) folder; it is remembered in the settings, so it is needed once
 /// (the environment variable <c>GOLDBOX_POR_DIR</c> also works). The folder is imported into a module in the cache
-/// folder first (<see cref="ClientSettings.ModuleCacheFolder"/>, again only when the folder changes) and the game runs
+/// folder first (<see cref="ClientSettings.ModuleCacheFolder"/>, again only when the folder or the build changes) and the game runs
 /// from that module. <c>--module DIR</c> plays a module made by <c>goldbox-import por</c> (docs/module-format.md)
 /// instead, with no game folder. Without <c>--save</c> or <c>--area</c> the Client
 /// starts at the party menu, the original's first screen (create, add and load characters, load a saved game, begin a
@@ -42,6 +42,8 @@ public sealed record ClientOptions
 
     /// <summary>--seed N: the random generator's start value (tests and replays); default the clock, as the game.</summary>
     public uint? Seed { get; init; }
+    /// <summary>--combat-seed N: RandSeed := N at every ECL COMBAT (tests: one seed with DOSBox-X's seedprobe_cotab.s).</summary>
+    public uint? CombatSeed { get; init; }
     /// <summary>--stretch / --no-stretch: 4:3 display (remembered).</summary>
     public bool? Stretch43 { get; init; }
     /// <summary>--amiga DIR: the unpacked Amiga disks for the overlay (remembered).</summary>
@@ -69,7 +71,7 @@ public sealed record ClientOptions
     /// <summary>--debug / --no-debug: the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).</summary>
     public bool? DebugTools { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--debug|--no-debug] [--seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--debug|--no-debug] [--seed N] [--combat-seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -86,6 +88,7 @@ public sealed record ClientOptions
                 "--at" => o with { At = ParseAt(Next()) },
                 "--scale" => o with { Scale = int.Parse(Next(), CultureInfo.InvariantCulture) },
                 "--seed" => o with { Seed = uint.Parse(Next(), CultureInfo.InvariantCulture) },
+                "--combat-seed" => o with { CombatSeed = uint.Parse(Next(), CultureInfo.InvariantCulture) },
                 "--stretch" => o with { Stretch43 = true },
                 "--no-stretch" => o with { Stretch43 = false },
                 "--amiga" => o with { AmigaDirectory = Next() },

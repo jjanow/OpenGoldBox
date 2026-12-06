@@ -81,7 +81,40 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
   dragons' number and squares and the first creature to act differ (random numbers on both sides: the arena's
   scenery is rolled too), so the placement itself cannot be compared without one seed on both sides. A try at
   that (a state taken on the camp page, RandSeed DS:47F0 written, loaded with F12+L at the title menu of a new
-  run) ended DOSBox-X at the load; not followed further. `[?]` The demo fight with one seed on both sides.
+  run) ended DOSBox-X at the load; not followed further.
+- **The demo fight with one seed on both sides** (s129; `dosbox-trace-method.md` "Curse: the same dice without
+  states" and "Seed at COMBAT"). Recipe: `cotab_dosbox_game.py IMAGE G --seed0 --trace`; SEEDPRB.COM built with
+  `--defsym SEED_LO=0x3039 --defsym SEED_HI=0` (12345) into G; `DEADLINE=600 MACHINE=ega CONF_EXTRA=$'[dosbox]\nbochs
+  debug port e9 = true\n[log]\nlogfile = L/e9.log' dosbox_xvfb.sh start :89 G $'SEEDPRB\nSTART STING'`,
+  `fight_frames.py until :89 dosbox DEMO --font G/8X8D1.DAX` (waits for the title; with the probe resident the boot took longer than the 12 s without it, not measured), then `fight_frames.py
+  grab :89 dosbox D.npz --font G/8X8D1.DAX --step '.*=d' --presses 1 --tail 140 --seconds 150`. The Client:
+  `client_xvfb.sh start :90 --module MOD --cotab G0 --seed 0 --combat-seed 12345 --sound off --param STING`, 8 s,
+  the same grab (`client`, `--tail 100 --seconds 110`). `fight_frames.py ocr` of both from "A BATTLE BEGINS".
+  - **No draw before the fight's COMBAT on either side**: RandSeed at COMBAT was 0 in DOSBox-X (`--seed0`, port E9
+    `S 0000 0000`) and in the Client (`--seed 0`, `S 0000 0000`). Without `--seed0` the probe read `S 291A 1211`:
+    the DOS clock of the boot (CX = 12h 11m, i.e. 18:17; DX = 41 s, 26/100), exactly what Randomize stored, so the
+    probe reads the right cell and nothing is drawn from the start-up to the demo's COMBAT. So `--seed0` with
+    `--seed 0` alone already starts both fights from one seed; the probe and `--combat-seed` give any other one.
+    The Client's first fight after D is repeatable: two runs from 12345 both drew 2935 numbers and ended on RandSeed
+    0x6545FFE0. A later demo run's fight (the title's time-out after a first run) went otherwise from the same
+    12345 at COMBAT (a dragon, then Cynthia, against a dragon, then Rustle) `[?]` not followed.
+  - **Equal**: the arena's scenery (the stone, grass, the tree and bush around the party; the view on Rustle's turn
+    compared by eye, the two views a row apart), the party's squares, the black dragons' hit points (48).
+  - **Different `[?]`**: the first creatures to act. DOSBox-X: in all three fights seen (seed 0, 12345, and the
+    second run after a seed-0 boot) every party member's panel came up before any dragon's (Grendel first from 0,
+    Rustle from 12345; Rustle moves from 12 moves left to 1 and guards). The Client: a black dragon first from both
+    seeds tried (0 and 12345; seed 1, the state after one draw from 0, gave the same fight as 0), which steps next to
+    the party before Rustle's turn. A pattern, not a shifted stream. The demo flag DS:4FD5 has no reader in the
+    fight's or the AI's units (readers: START's main loop, the text pause root:53f6, the key read root:6812, the
+    area loop `tpov_003c:3758`, the after-combat step `tpov_0045`, the fight's continue question `tpov_0057:09b3`,
+    the reset `tpov_0060:0054` and the start menu `tpov_00a7:01cc`), so it is no demo-only rule in the fight.
+  - **Different `[?]`**: the party's icons in the demo fight. DOSBox-X draws Rustle, Cynthia and Grendel in their
+    colours; the Client draws the current one as a grey figure and the others as dark outlines (settled party-turn
+    frames). Wrong demo-party records (ADDNPC's) could explain this and the order above: next, compare the three
+    records (and their combat records' initiative) at COMBAT, a DOSBox-X state against the Client's.
+  - The Client starts every new game's generator from `--seed` again (`PorGame.CotabNewGame`), so the second demo
+    run's fight starts from the same seed; the original keeps one RandSeed through the loop (its second run's fight
+    differs from the first). Not changed `[?]` (the party menu flow has its own generator too, `PartyMenuFlow.Random`).
 - **The camp page, measured s122** (frame grabs with `fight_frames.py`, D at the title menu, from the page's text to
   the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
   pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,

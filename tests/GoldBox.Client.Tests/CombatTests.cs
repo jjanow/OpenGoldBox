@@ -417,13 +417,11 @@ public class CombatScreenGameTests
         throw new InvalidOperationException("no seed reached the goblin fight");
     }
 
-    [Fact]
+    [PorFact]
     public void A_charmed_member_keeps_the_party_icon()
     {
         // DOSBox-X s29 (a vampire's charm gaze 84 on Brother Sean): the charm handler 0xF05B sets the NPC byte to 0xB3,
         // and the member is still drawn with his own icon (cast box, moves, attacks), not left blank.
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var me = v.Current!;
@@ -447,15 +445,13 @@ public class CombatScreenGameTests
         me[CombatRules.Npc] = npc;
     }
 
-    [Fact]
+    [PorFact]
     public void A_joined_npc_is_drawn_with_the_composed_party_icon()
     {
         // ADDNPC (0x1F248): the NPC byte is 0x80 OR morale / 2, and the party join 0x1F42C builds its slot's picture
         // with 0x1E468 from the record (CHEAD 0xBD, CBODY 0xBE, colours 0xC1–0xC6) as for a player character; no CPIC
         // is loaded for it. DOSBox-X s39 (ADDNPC 94, the level 3 magic-user): drawn with that icon, the Client left the
         // square empty. A party-side creature (combat record +0x13 = 0) with an NPC byte draws the composed icon.
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var me = v.Current!;
@@ -483,13 +479,11 @@ public class CombatScreenGameTests
         me[0xBF] = slot;
     }
 
-    [Fact]
+    [PorFact]
     public void The_downed_picture_is_drawn_on_the_ground_not_over_the_icon()
     {
         // DOSBox-X s30 (a scorpion's poisoned hit killing Rhiannon): COMSPR 11's see-through pixels show the ground,
         // not the creature's icon under it (s29's "3 skull pixels" black in the Client).
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var me = v.Current!;
@@ -521,13 +515,11 @@ public class CombatScreenGameTests
         v.HitMarker = null;
     }
 
-    [Fact]
+    [PorFact]
     public void The_downed_picture_covers_every_cell_of_the_footprint()
     {
         // CreatureDowned 0x315FE–0x31682 draws COMSPR 11 on each cell 0x3073A gives for the slot's icon size (i = 0..3):
         // DOSBox-X s38/s39, the wild boar (2 × 1) shows it on both cells.
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var me = v.Current!;
@@ -569,11 +561,9 @@ public class CombatScreenGameTests
     /// <summary>The fight's palette swap (0 and 8: dark grey; see the colour-0 check above).</summary>
     private static byte CombatPalette(byte c) => c switch { 0 => 8, 8 => 0, _ => c };
 
-    [Fact]
+    [PorFact]
     public void The_fight_shows_the_programs_menu_and_plays_to_the_end_on_the_screen()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
@@ -689,11 +679,9 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void View_and_Use_open_the_programs_item_screens_in_a_fight()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var fight = v.Fight!;
@@ -782,13 +770,11 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_fights_item_and_coin_lists_enter_the_list_routines_global_top()
     {
         // Read s45: Use's Items page (0x21F32, position 0 on entry, 0x21F5F) and View's coin list (0x234E1, position 0,
         // 0x2365B) call 0x2D669, whose entry takes the global top DS:6B29 to the position at most (0x2D766).
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var me = r.Player.FightView.Current!;
         r.Highlight.ListTop = MenuHighlight.DosListTop;
@@ -847,11 +833,9 @@ public class CombatScreenGameTests
         return (CombatScreen.MapX + (x - v.ViewX) * 24 + 12, CombatScreen.MapY + (y - v.ViewY) * 24 + 12);
     }
 
-    [Fact]
+    [PorFact]
     public void Manuals_return_takes_target_with_the_lit_entry_kept()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var fight = v.Fight!;
@@ -892,11 +876,9 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void An_items_spell_is_aimed_on_the_map_by_keys_pad_and_mouse()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var fight = v.Fight!;
@@ -974,11 +956,9 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_scrolls_spell_is_aimed_on_the_map_not_under_the_items_page()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var fight = v.Fight!;
@@ -1019,11 +999,9 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Combat_item_lists_coins_and_yes_no_follow_the_shared_highlight()
     {
-        if (Dir() is null)
-            return;
         var r = ToFight();
         var v = r.Player.FightView;
         var me = v.Current!;
@@ -1100,11 +1078,9 @@ public class CombatScreenGameTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_game_files_give_the_programs_fight_texts_and_spell_names()
     {
-        if (Dir() is null)
-            return;
         var program = new PorGameDirectory(Dir()!).Program()!;
         var t = new CombatText(program);
         Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count, t.FromGame);
@@ -1116,11 +1092,9 @@ public class CombatScreenGameTests
         Assert.All(Enumerable.Range(1, spells.Count), i => Assert.False(string.IsNullOrWhiteSpace(spells[i])));
     }
 
-    [Fact]
+    [PorFact]
     public void Party_icons_are_composed_from_the_art()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var art = new CombatArt(dir);
         Assert.Equal(25, art.Dungeon.Count);
@@ -1140,13 +1114,11 @@ public class CombatScreenGameTests
         Assert.NotNull(art.Sprite(CombatArt.HitMarker));
     }
 
-    [Fact]
+    [PorFact]
     public void Party_icon_heads_are_ored_into_the_body_as_the_builder()
     {
         // GAME.OVR 0x1E315 (read s60): EGA pixel bytes ORed, masks ANDed. CHEAD 3 over CBODY 1 (size 1, pose 0) has two
         // pixels drawn in both: (7, 7) head 4 | body 7 = 7 and (6, 8) head 4 | body 15 = 15 (a head drawn over gives 4).
-        if (Dir() is null)
-            return;
         var art = new CombatArt(new PorGameDirectory(Dir()!));
         var member = new Core.Ecl.EclCharacter();
         member[CombatArt.IconHead] = 3;
@@ -1160,7 +1132,7 @@ public class CombatScreenGameTests
         Assert.Equal(15, icon.Pixels[8 * 24 + 6]);
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(26, "bcb363a456232bd31955989bc3162a10f742d644772fc2c07e12c3d934b9e5fd")]
     [InlineData(27, "7faf5e1bbb76a5e0fb0af1191b9fd27165c8a51336c1d23fbbdb6e7c4b8b0167")]
     [InlineData(31, "de5da7e892b12fe3114f00117a1f268bb537dedb4300392d2d004a9f140e16df")]
@@ -1169,8 +1141,6 @@ public class CombatScreenGameTests
         // DOSBox-X s24 (save K's Slums fight, fight_casts' setup, several boots): 24 × 24 cells of terrain 26 and 27
         // (rare features, scrolled into view with Manual aim) and 31 (two bodies) reduced to EGA indices as shown,
         // i.e. with the combat palette's 0/8 swap; every sample of a terrain gave the same cell.
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var tables = PorCombatTables.Open(dir)!;
         Assert.Equal(CombatArt.RareFirstTile + terrain - 26, tables.Tile(terrain));
@@ -1179,12 +1149,10 @@ public class CombatScreenGameTests
         Assert.Equal(sha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(shown)));
     }
 
-    [Fact]
+    [PorFact]
     public void Every_rare_terrain_draws_a_randcom_tile()
     {
         // Terrains 0x1A–0x1F (features 26–29, the area-spell cloud 30, a body 31) carry tiles 0x22–0x27 in a dungeon too.
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var tables = PorCombatTables.Open(dir)!;
         var art = new CombatArt(dir);
@@ -1192,7 +1160,7 @@ public class CombatScreenGameTests
             Assert.Same(art.Rare[t - 0x1A], art.Ground(tables.Tile(t), dungeon: true));
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(23, "fbdf93999e5fdc8d5d8b73b72739f562b4a9f63d75691de03fb57c8545fe98ad")]
     [InlineData(33, "6369cb22ae8f8b31caebb503ab6aa3d1c849c3a800457fd4cb17781718a1da5b")]
     [InlineData(37, "a52865a7d20add2fe871da439d2325d3ff95ac78389f105223232b26f9877414")]
@@ -1224,8 +1192,6 @@ public class CombatScreenGameTests
         // s28: RandSeed DS:4428 patched in the state before the step (0x3A6D3172: terrain 28 at 31,14, shown by moving
         // the Manual aim cursor past it; 0x7A17D593: 29 at 31,13 on the first screen; the arena builder starts 5 draws
         // after that seed, as ArenaBuilder.BuildWilderness predicted), and Darkstar's Stinking Cloud (a 2 × 2 of 30).
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var tables = PorCombatTables.Open(dir)!;
         var tile = new CombatArt(dir).Ground(tables.Tile(terrain), dungeon: false)!;
@@ -1233,15 +1199,13 @@ public class CombatScreenGameTests
         Assert.Equal(sha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(shown)));
     }
 
-    [Fact]
+    [PorFact]
     public void Every_wilderness_terrain_draws_a_wildcom_tile()
     {
         // combat-menu.md "Ground, program read" (s26): outside a 3D area 0xD815 loads WILDCOM block 1 at tile 0 (the
         // loader copies the block's own 34 items, up to RANDCOM's first tile 0x22) and the ground draws index the sheet
         // by the terrain's tile byte with no special case. Every terrain the wilderness builder writes, over the whole
         // overland map and many seeds, has a WILDCOM or RANDCOM tile: 23 → 22, 26–31 → RANDCOM 0–5, 32–65 → 0–33.
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var tables = PorCombatTables.Open(dir)!;
         var art = new CombatArt(dir);

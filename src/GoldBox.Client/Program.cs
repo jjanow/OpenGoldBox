@@ -261,6 +261,7 @@ else
             });
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
+        GoldBox.Data.Por.PorGame.CombatSeed = options.CombatSeed;
         string? savePath = null;
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
         var tables = program?.CreationTables();

@@ -82,15 +82,14 @@ public class VmenuPagingWhoTests
 
     private static PorGameDirectory? Dir() => TestRig.PorDir() is { } d ? new PorGameDirectory(d) : null;
 
-    [Fact]
+    [PorFact]
     public void A_vmenu_longer_than_its_window_pages_with_next_and_prev_and_escape_takes_the_lit_entry()
     {
         // 0x2D669 under VMENU (DOSBox-X s44, nine entries under "PICK ONE:"): rows 18-22 show the first five, row 24
         // "NEXT" from column 1; End wraps inside the window; N moves the window by five, at most to the last full one
         // (top 4), the highlight keeping its place; other letters (A, E) do nothing; PgUp goes back; Escape stores the
         // highlighted entry (1).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         int pick = -1;
         r.Runner.Start(() => pick = r.Player.VerticalMenu("PICK ONE:", Nine));
@@ -124,13 +123,12 @@ public class VmenuPagingWhoTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Vmenu_enters_the_list_routines_global_top_and_its_paging_leaves_it()
     {
         // Read s45: VMENU calls 0x2D669 with the position 0 (0x1D51), so its entry takes the global top DS:6B29 to 0
         // (0x2D766); N / PgUp move the word itself (0x2D502), which keeps it after the menu, Escape included.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         Assert.Equal(MenuHighlight.DosListTop, r.Highlight.ListTop);
         r.Runner.Start(() => r.Player.VerticalMenu("PICK ONE:", Nine));
@@ -150,13 +148,12 @@ public class VmenuPagingWhoTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_two_row_prompt_leaves_four_rows_and_the_last_window_overlaps()
     {
         // DOSBox-X s44: seven entries under a prompt of two rows: rows 19-22; PgDn from the second row → DELTA..GOLF
         // (top 3 = 7 − 4), ECHO lit; Return stores 4.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         int pick = -1;
         r.Runner.Start(() => pick = r.Player.VerticalMenu("A LONGER QUESTION THAT RUNS ONTO A SECOND LINE OF THE BOX:", Nine[..7]));
@@ -173,11 +170,10 @@ public class VmenuPagingWhoTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_vmenu_that_fits_shows_no_words_and_takes_no_page_keys()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         int pick = -1;
         r.Runner.Start(() => pick = r.Player.VerticalMenu("PICK:", Nine[..3]));
@@ -196,13 +192,12 @@ public class VmenuPagingWhoTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void Who_is_the_member_pick_with_select_alone_and_escape_then_select_leaves_nobody()
     {
         // GAME.OVR 0x3879: the box blanked, then START's member pick 0x37E8 with the Exit flag 0 on DS:5D92: row 24 the
         // prompt and Select; End moves the lit member (DOSBox-X s44: End twice → the third member, kept after EXIT).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         var party = r.Game.Memory.Party!;
         int? pick = null;

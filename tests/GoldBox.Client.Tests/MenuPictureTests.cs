@@ -122,8 +122,7 @@ public class MenuPictureTests
 
     private static void Run(string kind, Action<PorGameDirectory, string> test, bool quick = false)
     {
-        if (TestRig.PorDir() is not { } d)
-            return;
+        var d = TestRig.PorDir()!;
         var dir = new PorGameDirectory(d);
         var folder = Directory.CreateTempSubdirectory("menu-picture-");
         try
@@ -136,7 +135,7 @@ public class MenuPictureTests
         }
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData("shop")]
     [InlineData("temple")]
     public void A_venues_first_menu_after_a_load_runs_the_picture_in_its_view_box_until_the_screen_is_drawn_again(string kind) =>
@@ -166,7 +165,7 @@ public class MenuPictureTests
             r.Runner.Dispose();
         });
 
-    [Fact]
+    [PorFact]
     public void A_venue_menu_with_the_cell_clear_keeps_its_view_box_empty() =>
         Run("shop", (dir, path) =>
         {
@@ -179,7 +178,7 @@ public class MenuPictureTests
             r.Runner.Dispose();
         });
 
-    [Fact]
+    [PorFact]
     public void The_summarys_press_enter_runs_the_loaded_picture_over_the_window_then_the_loot_shows_the_chest() =>
         Run("treasure", (dir, path) =>
         {
@@ -204,7 +203,7 @@ public class MenuPictureTests
             r.Runner.Dispose();
         });
 
-    [Fact]
+    [PorFact]
     public void A_fight_from_a_loaded_entry_frees_the_picture() =>
         Run("fight", (dir, path) =>
         {
@@ -223,7 +222,7 @@ public class MenuPictureTests
             r.Runner.Dispose();
         });
 
-    [Fact]
+    [PorFact]
     public void A_won_fight_asks_to_continue_and_that_menu_clears_the_flag_before_the_summary() =>
         Run("fight", (dir, path) =>
         {

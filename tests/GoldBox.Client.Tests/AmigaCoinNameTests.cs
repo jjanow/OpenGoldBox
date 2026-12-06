@@ -12,11 +12,10 @@ namespace GoldBox.Client.Tests;
 [Collection(AmigaViewStatic.Name)]
 public class AmigaCoinNameTests
 {
-    [Fact]
+    [PorFact]
     public void Trade_and_Drop_name_the_coin_with_takes_label_under_the_Amiga_pages()
     {
-        if (TestRig.PorDir() is not { } dir)
-            return;
+        var dir = TestRig.PorDir()!;
         var r = ClientResources.Load(new PorGameDirectory(dir));
         bool was = AmigaView.On;
         try

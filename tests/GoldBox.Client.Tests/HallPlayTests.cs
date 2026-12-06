@@ -79,11 +79,9 @@ public class HallPlayTests
             c[0xAC + i] = (byte)(xp >> (8 * i));
     }
 
-    [Fact]
+    [PorFact]
     public void Hall_trains_a_thief_with_keys_and_leaves_with_the_pad()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         var party = r.Game.Memory.Party!;
         var thief = party.Members[5];
@@ -118,11 +116,9 @@ public class HallPlayTests
         _ = ask;
     }
 
-    [Fact]
+    [PorFact]
     public void Hall_refuses_with_a_message_and_a_click_picks_an_entry()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.Write(TrainingHall.HallMaskCell, 116);  // thieves only: the dwarf fighter is refused
         r.Runner.Start(() => r.Player.TrainingHall());
@@ -140,11 +136,9 @@ public class HallPlayTests
         Assert.False(r.Runner.Busy);
     }
 
-    [Fact]
+    [PorFact]
     public void End_game_plays_its_steps_and_clears_the_scene()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.GameSpeed = 9;   // 2 loops per animation
         r.Input.SkipPauses = true;     // QoL: Enter ends a pause early (the original's cannot be cut short)
@@ -176,11 +170,9 @@ public class HallPlayTests
     /// (or pad button: Confirm), a click or any other key; the dragon and the spirit loop on the scene's clock
     /// meanwhile, and the three closing pauses are gone. Off is the test above (the player's default).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void End_game_pages_wait_for_a_key_a_click_or_a_pad_button_with_the_option_on()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         Assert.False(r.Player.EndingPagesWait());                 // a bare player: the program's timed pages
         r.Player.EndingPagesWait = () => true;
@@ -253,11 +245,9 @@ public class HallPlayTests
         Assert.Equal(0, scene.FrameOf(scene.Layers[0]));
     }
 
-    [Fact]
+    [PorFact]
     public void Amiga_end_game_plays_its_three_blocks_once_each_block_8_backwards()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.GameSpeed = 9;   // no effect on the Amiga sequence
         r.Input.SkipPauses = true;
@@ -298,11 +288,9 @@ public class HallPlayTests
     /// FS-UAE s69: the Amiga end game blanks the box's cells between its blocks (hunk 25 +0x197A), so the second block's
     /// 38-character line keeps its pass-2 pixels on the frame at x 312 through the third block, until the closing redraw.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Amiga_end_game_keeps_a_38_character_lines_frame_pixels_until_its_end()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Input.SkipPauses = true;
         var counts = new Dictionary<int, int> { [2] = 1, [7] = 1, [8] = 1 };
@@ -348,14 +336,12 @@ public class HallPlayTests
     /// J (0x19E2C) with the program's first command-line word equal to the word in the files: the cheat flag shows
     /// Train in a hall that teaches nothing ($6DA8 = 0), after the message with its pause. Keyboard, pad and mouse.
     /// </summary>
-    [Theory]
+    [PorTheory]
     [InlineData(InputDevice.Keyboard)]
     [InlineData(InputDevice.Gamepad)]
     [InlineData(InputDevice.Mouse)]
     public void Hall_J_with_the_programs_word_turns_the_cheat_on(InputDevice device)
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Player.ProgramWord = Word(r) + " MORE";       // ParamStr(1): the first word of the command tail
         r.Game.Memory.Write(TrainingHall.HallMaskCell, 0);
@@ -389,11 +375,9 @@ public class HallPlayTests
 
     /// <summary>J with no word, another word, the word in another case or as the second word: nothing happens (no
     /// message, no line read, no Train).</summary>
-    [Fact]
+    [PorFact]
     public void Hall_J_with_another_word_does_nothing()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.Write(TrainingHall.HallMaskCell, 0);
         foreach (var word in new[] { null, "", Word(r).ToLowerInvariant(), Word(r) + "X", "X " + Word(r) })
@@ -426,11 +410,9 @@ public class HallPlayTests
     /// The hall over an empty party (DOSBox-X s42: Remove × 6, then Load): the four entries alone, no NAME / AC / HP
     /// heading, and the entries stay while Load's slot question is on row 24 (the menu routine draws only that row).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_hall_over_an_empty_party_keeps_its_entries_under_the_load_question()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.Party!.Members.Clear();
         r.Game.Memory.Party.CurrentIndex = -1;
@@ -459,11 +441,9 @@ public class HallPlayTests
     /// 0x2CC8C) clears it at its end (0x2CFAD): after Begin the step's HMENU over PICTURE 2 does not animate (DOSBox-X
     /// s42: PICTURE 2; PROGRAM 0; PRINT; HMENU from a start-up Load, Save E in the hall, Begin: the view stayed still).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void The_halls_menu_clears_the_menu_animate_flag_a_save_set()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Runner.Answered = r.Player.MenuEnded; // as Program.cs
         var folder = Directory.CreateTempSubdirectory("hall-save-");
@@ -526,11 +506,9 @@ public class HallPlayTests
     /// Escape, and the loop drew its page again (no picture: the menu had cleared $4AFF). A second Save in the same run
     /// after another PICTURE 2 drew nothing only because the hall's disk 3 has no PIC 2 (PICTURE 29 showed both times).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_hall_menu_after_a_save_draws_the_loaded_picture_over_the_page()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Runner.Answered = r.Player.MenuEnded; // as Program.cs
         r.Runner.Asking = r.Player.MenuAsked;
@@ -587,11 +565,9 @@ public class HallPlayTests
     /// (0x19E69 skips the redraw flag): the list's rows 4 to 4 + n are blanked from column 1 to 38 and drawn over the
     /// picture, the rest of it stays (DOSBox-X s43: End after a Save left rows 3 and 11–13 of PICTURE 2).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void A_member_pick_draws_the_party_list_over_the_picture_left_on_the_hall_page()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Runner.Answered = r.Player.MenuEnded;
         r.Runner.Asking = r.Player.MenuAsked;
@@ -623,11 +599,9 @@ public class HallPlayTests
     /// The key buffer (GetKey START 0x89E9 keeps the last waiting key): keys pressed during the refusal message's pause
     /// do not act then; the last one is read by the menu afterwards (B: Begin leaves the hall).
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Keys_pressed_during_a_hall_message_act_after_it()
     {
-        if (Dir() is null)
-            return;
         var r = Start();
         r.Game.Memory.GameSpeed = 2;
         r.Game.Memory.Write(TrainingHall.HallMaskCell, 116);  // thieves only: the dwarf fighter is refused
@@ -660,11 +634,9 @@ public class HallPlayTests
     /// <summary>The hall's roster entries are the party menu's (PartyMenuFlow on the game's party): Remove writes the
     /// character to the roster and lowers $6E3E, Add brings it back over the overlay page and raises it again, and Load
     /// ends the game for the screen to load the save.</summary>
-    [Fact]
+    [PorFact]
     public void Hall_roster_entries_run_the_party_menu_on_the_games_party()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
         var runner = new ScriptRunner();
@@ -814,11 +786,9 @@ public class HallPlayTests
     /// (<c>started</c>). Without it the hall's first read of the memory threw (no game yet) or read the game being left.
     /// The hall comes up on the loaded game's party under its explore screen, and Begin ends the entry.
     /// </summary>
-    [Fact]
+    [PorFact]
     public void Hall_opened_by_a_loaded_saves_entry_runs_on_the_loaded_game()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
         var runner = new ScriptRunner();
@@ -862,11 +832,9 @@ public class HallPlayTests
 
     /// <summary>DOSBox-X s68 (the hall of slot C): View → Items → Trade draws the pick on START 0x3379 case 0, the
     /// party list alone with no hall menu under it; the party pages' overlay stays up for the pick and draws it.</summary>
-    [Fact]
+    [PorFact]
     public void Hall_view_items_trade_pick_stays_on_the_overlay_with_no_menu_under_it()
     {
-        if (Dir() is null)
-            return;
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
         var runner = new ScriptRunner();

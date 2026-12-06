@@ -18,14 +18,11 @@ namespace GoldBox.Client.Tests;
 [Collection(AmigaViewStatic.Name)]
 public class AmigaFightAmountTests
 {
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
-
-    [Fact]
+    [PorAmigaFact]
     public void The_fights_drop_amount_is_the_amiga_requester_under_the_Amiga_pages()
     {
-        if (TestRig.PorDir() is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         var gadget = AmigaGadget.Load(module, PorArtChoice.Amiga, new ScreenPalette().Base);
         Assert.NotNull(gadget);

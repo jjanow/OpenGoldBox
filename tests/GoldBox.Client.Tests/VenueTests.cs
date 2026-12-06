@@ -848,12 +848,10 @@ public class VenueTests
 /// <summary>The program texts and tables the screens read (skipped without GOLDBOX_POR_DIR).</summary>
 public class ClientResourcesTests
 {
-    [Fact]
+    [PorFact]
     public void Every_text_and_table_is_found_in_v13()
     {
-        var d = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (string.IsNullOrWhiteSpace(d) || !Directory.Exists(d))
-            return;
+        var d = PorData.Dir!;
         var dir = new PorGameDirectory(d);
         var r = ClientResources.Load(dir);
         Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count, r.Texts.FromGame);

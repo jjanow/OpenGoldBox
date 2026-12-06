@@ -336,6 +336,29 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   its pages in DOSBox-X (s125, `original-bugs.md` "A loaded game's first texts go over the start menu"); the
   engine draws the layout first and keeps it so. Seen s121 with the rig's save and `--vector 4=0x9D00` (Begin's
   init runs the NEWECL): the new script's view at (3, 3) and its text over the start menu's screen. Not ported.
+  **A real save from 35's camp, played through on both sides** (s127 made, s129 checked): the program's own save
+  from the cell's `PROGRAM 9` at $812D (fixture `tests/fixtures-private/cotab/court-save`, slot D; `strong/` = the
+  same with every member's HP 250, byte 0x1A4). It holds $4BF2 = 35, $4CE4 = $4C0E = 255 and what the script wrote
+  before the camp ($7EC6 = 80, $7EE1 = 255), position 10,1 N, mode byte 2, wall sets 9, 10, 11. Loaded, vector 4
+  runs the trial: PICTURE 32 and "OYEZ" over the start menu (the original bug above), NOT GUILTY / GUILTY, the
+  pages, the walk to 14,1, RANDOM #4's monsters (DOSBox-X: gladiators in one run, manticores in another; the
+  Client's run: ogres, $7F7B = 1), COMBAT, the loot menu inside COMBAT, the escort-outside line with no key, the
+  walk, the magistrate's page in the full layout (the fight's redraw drew it), the magistrate's closing line and
+  NEWECL 32: script 32's view at 10,2 S under that text, AREA lit on the command line. The loot line differs with
+  the fight: DOSBox-X's manticore fight, ended by "CONTINUE BATTLE" `n`, gave VIEW POOL EXIT and Exit went on at
+  once; the Client's ogres left money (VIEW TAKE POOL SHARE EXIT), so Exit asked whether to go back (No goes on).
+  The original's question with treasure left was not seen in this run. State at the end (DOSBox-X F12+S state,
+  `cotab_dosbox_state.py STATE 0x4BF2 0x4C0E 0x4CE4 0x4CE1 DS:8B88`): DS:8B78 = 32, DS:4FD4 = DS:4FD3 = 4, DS:8B88 =
+  0, $4CE4 = 0, $4C0E = 255. Client: `CotabCourtSaveTests` (the same script, modes, position and DS:8B88; Quick
+  fight, about 2.5 min). The Client's last frame against DOSBox-X's: the view interior (24..111), the text window
+  and the position line 0 pixels apart; the frame and the lit word's style differ only because the test rig does not
+  set `Chrome.CurseFrame` / `Chrome.InverseLit` (Program.cs does). DOSBox-X recipe (s129): `cotab_dosbox_game.py`
+  copy, the fixture's `strong/` files in `SAVE\` with bytes 0x124, 0x19A, 0x19B := 70 and 0x199 := 60 in each
+  member (AC −13; the HP-250 party alone was destroyed by 19 gladiators), EGA, 10000 cycles, `savefile=` /
+  `compresssaveparts=false` for F12+S; space ×3 (3 s apart), `p`, `a` Return, `l`, `d`, `b`, 8 s, Return ×5 (7 s
+  apart: NOT GUILTY, the pages and walks up to the fight), `q` for each member until the fight ends ("CONTINUE
+  BATTLE" with a manticore out of reach: `n` ends it as won), Return, `e`, 12 s (the walk), Return. `[?]` Saves in the
+  camps of 80 and 81 (overland, mode 3) were not made or played.
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

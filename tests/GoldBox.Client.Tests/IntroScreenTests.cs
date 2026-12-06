@@ -145,12 +145,10 @@ public class IntroScreenTests
 
     // ---- the player's files (nothing checked without GOLDBOX_POR_DIR) ----
 
-    [Fact]
+    [PorFact]
     public void The_module_holds_the_intro_pictures_and_texts()
     {
-        var dir = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        if (dir is null || !Directory.Exists(dir))
-            return;
+        var dir = PorData.Dir!;
         var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dir));
         var art = new ClientArt(module, null, new ScreenPalette(), PorArtChoice.Best);
         var logo = art.IntroLogo();

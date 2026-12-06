@@ -124,11 +124,10 @@ public class AmigaHandlerRulesTests
         return seen;
     }
 
-    [Fact]
+    [PorFact]
     public void Rake_and_hold_follow_the_DOS_rules_under_the_Amiga_art()
     {
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var tables = PorCombatTables.Open(new PorGameDirectory(dir))!;
         bool was = AmigaView.On;
         try

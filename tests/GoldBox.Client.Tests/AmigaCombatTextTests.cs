@@ -13,9 +13,6 @@ namespace GoldBox.Client.Tests;
 /// </summary>
 public class AmigaCombatTextTests
 {
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
-
     /// <summary>The texts the Amiga program does not hold (s45): Alt-M's refusal, Alt-X's message (no such paths in its
     /// fight keys, hunk 1 +0x1D5A) and handler 77's hold (its handler 77, hunk 7 +0x1A6C, prints "not affected").</summary>
     private static readonly string[] NotOnAmiga = ["CombatMsg.DoesNotWork", "CombatMsg.GodsIntervene", "CombatMsg.HandlerHeldFast"];
@@ -35,11 +32,11 @@ public class AmigaCombatTextTests
     /// <c>program</c> (the same bytes, case included) but the three it has none for; under the Amiga pages the Client
     /// shows those bytes as stored, under DOS upper case.
     /// </summary>
-    [Fact]
+    [PorAmigaFact]
     public void The_fight_texts_are_the_amiga_programs_string_for_string()
     {
-        if (Env("GOLDBOX_POR_DIR") is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var program = new PorGameDirectory(dos).Program()!;
         var bytes = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         var text = new CombatText(program);
@@ -104,11 +101,11 @@ public class AmigaCombatTextTests
     /// DAMAGE's hit / dies line (hunk 4 +0x2384–0x239E) goes through the text window's print with pen 24 (DOS colour 15),
     /// its texts DOS's bytes (hunk 5 +0x34, +0x40, +0x4E; GAME.OVR 0x9554–0x9569); the pen reaches the module.
     /// </summary>
-    [Fact]
+    [PorAmigaFact]
     public void The_damage_line_takes_the_amiga_callers_pen()
     {
-        if (Env("GOLDBOX_POR_DIR") is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var bytes = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         Assert.Equal(24, PorAmigaText.ReadCalls(bytes)!.Pens[PorAmigaText.DamageLinePen]);
         var program = new PorGameDirectory(dos).Program()!;

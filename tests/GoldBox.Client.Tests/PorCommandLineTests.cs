@@ -33,11 +33,10 @@ public class PorCommandLineTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void Comma_and_full_stop_move_the_lit_word_and_return_runs_nothing()
     {
-        if (PorScriptSwitchViewTests.Start() is not { } r)
-            return;
+        var r = PorScriptSwitchViewTests.Start()!;
         try
         {
             string line = ExploreScreen.StatusLine(r.Game, false);

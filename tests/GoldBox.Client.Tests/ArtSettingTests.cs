@@ -249,14 +249,16 @@ public class ArtSettingTests
         Assert.Equal([(byte)4, (byte)15, (byte)12, (byte)14, (byte)12, (byte)1, (byte)5],
             new byte[] { 0, 15, 8, 7, 8, 1, 6 }.Select(c => PorAmigaArt.BackdropPen(c)!.Value));
         Assert.Null(PorAmigaArt.BackdropPen(2));
-        // With both programs: the DOS sky list moved to pens is the Amiga sky list (hunk 8 +0x35F, file offset 0x1604B).
-        var dos = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
-        var amiga = Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
-        if (string.IsNullOrWhiteSpace(dos) || !Directory.Exists(dos) || string.IsNullOrWhiteSpace(amiga)
-            || !File.Exists(Path.Combine(amiga, "program")))
-            return;
+    }
+
+    /// <summary>With both programs: the DOS sky list moved to pens is the Amiga sky list (hunk 8 +0x35F, file offset 0x1604B).</summary>
+    [PorAmigaFact]
+    public void The_amiga_sky_pens_are_the_amiga_programs_sky_list()
+    {
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         var sky = PorViewArt.Load(new PorGameDirectory(dos)).Program.SkyColours;
-        var program = File.ReadAllBytes(Path.Combine(amiga, "program"));
+        var program = File.ReadAllBytes(PorAmigaArt.Locate(amiga).Program);
         Assert.Equal(program.AsSpan(0x1604B, 16).ToArray(), sky.Select(c => PorAmigaArt.BackdropPen(c)!.Value).ToArray());
     }
 
@@ -522,14 +524,11 @@ public class ArtSettingTests
 
     // ---- the player's files (DOS + Amiga; nothing checked without GOLDBOX_POR_DIR and GOLDBOX_POR_AMIGA_DIR) ----
 
-    private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
-
-    [Fact]
+    [PorAmigaFact]
     public void The_cache_key_covers_the_amiga_files_and_the_art_follows_the_setting()
     {
-        if (Env("GOLDBOX_POR_DIR") is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
-            return;
+        var dos = PorData.Dir!;
+        var amiga = PorAmigaData.Dir!;
         Assert.NotEqual(PorModuleCache.Key(dos), PorModuleCache.Key(dos, amiga));
         Assert.Equal(PorModuleCache.Key(dos, amiga), PorModuleCache.Key(dos, amiga));
         var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));

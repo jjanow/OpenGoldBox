@@ -75,14 +75,13 @@ public class EntryScreenTests
 
     private static PorGameDirectory? Dir() => TestRig.PorDir() is { } d ? new PorGameDirectory(d) : null;
 
-    [Fact]
+    [PorFact]
     public void A_vmenu_prints_its_prompt_in_the_box_and_lists_from_column_1_under_it()
     {
         // GAME.OVR 0x1C4E: the prompt through 0x77F8 (clear, colour 10) at (1, 17), the list 0x2D669 from the row after
         // the cursor's, colours 10 / 15, no cursor glyph; afterwards the box blanked and the cursor kept (DOSBox-X s43:
         // a PRINT after the menu went on at the prompt's end, column 12).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         r.Runner.Start(() =>
         {
@@ -107,13 +106,12 @@ public class EntryScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_ecl_inputs_have_no_prompt_and_type_from_column_1()
     {
         // INPUTNUM / INPUTSTR (0x1697 / 0x16DA): the line input START 0x7A73 with an empty prompt; each character at the
         // prompt's length + 1 on (0x7B0E): DOSBox-X s43 showed "12" from column 1 on row 24.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         int typed = -1;
         r.Runner.Start(() => typed = r.Player.InputNumber());
@@ -137,13 +135,12 @@ public class EntryScreenTests
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
     }
 
-    [Fact]
+    [PorFact]
     public void The_dos_line_input_types_what_0x7A73_takes()
     {
         // START 0x7A73 adds any key 0x20–0x7A (punctuation and shifted digits included), not '{' (0x7B) or above; INPUTNUM
         // runs it too and asks again for a line Val refuses (s55; the Client typed only the grid's characters before).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         string? line = null;
         r.Runner.Start(() => line = r.Player.InputString());
@@ -168,13 +165,12 @@ public class EntryScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_amount_input_keeps_six_characters()
     {
         // 0x24F1D: digits appended to a string[6]; only a leading zero gets past five below 65536, and a seventh digit
         // leaves the line as it is (camp.md "The amount (0x24F1D)"; the Client took 5 before s55).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir);
         object? typed = null;
         r.Runner.Start(() => typed = r.Runner.Ask(new TextRequest("HOW MUCH?", true, AmigaView.AmountLength(false)) { Maximum = 65535 }));
@@ -194,14 +190,13 @@ public class EntryScreenTests
         bytes[o + 1] = 0;
     }
 
-    [Fact]
+    [PorFact]
     public void A_load_that_reads_no_map_draws_the_map_buffer_with_the_interfaces_marker()
     {
         // DOSBox-X s43 (scratch save H: save A, location type 2, script EXIT, start-up Load): the 3D view of an empty map
         // (the buffer DS:6A5C read all zeros), the horseman over its top-left corner, no inner box and no joint at
         // (16, 16) (the overland interface's layout 0x2E03F), DS:6DDC 1 afterwards.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var r = Start(dir, NoMapRead);
         Assert.NotNull(r.Game.Loop.Map);
         Assert.True(r.Game.Loop.InView3D);
@@ -225,13 +220,12 @@ public class EntryScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_load_that_reads_no_map_keeps_the_sessions_map_in_the_buffer()
     {
         // DOSBox-X s43: save G (slums) loaded, its step's hall, Load of save H: the buffer held GEO2 block 20 byte for
         // byte, and the view showed the slums' corridor. The Client hands the running game's map to the load.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var slums = Start(dir).Game.Loop.Map!;
         var r = Start(dir, NoMapRead, slums);
         Assert.Same(slums, r.Game.Loop.Map);
@@ -239,14 +233,13 @@ public class EntryScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void An_overland_load_keeps_its_wall_ahead_byte_and_the_camp_brings_the_joint_back()
     {
         // The buffer a Load leaves is not read on the overland ($49E6 = 0): DS:6AB0 stays the saved byte. The camp draws
         // its own windows: DOSBox-X s43 (save-overland 26 10,20,N): no joint at (16, 16) on the overland, the joint in
         // the camp and after its Exit.
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         var savePath = dir.Find("SAVGAMA.DAT")!;
         var save = PorSaveGame.PlaceOnOverland(File.ReadAllBytes(savePath), dir, 26, 10, 20, Facing.North);
         save[PorSaveGame.OffPosition + 3] = 0x5A;           // a wall-ahead byte no empty buffer would give
@@ -311,7 +304,7 @@ public class EntryScreenTests
         Assert.Contains((byte)14, Colours(f, 16, 16));      // START 0x3379's layout: the joint
     }
 
-    [Theory]
+    [PorTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_shop_or_temple_on_the_overland_brings_the_joint_back_for_good(bool temple)
@@ -320,8 +313,7 @@ public class EntryScreenTests
         // case 3 (0x2635): DOSBox-X s44 (save-overland 26 10,20,N, vector 0 = CLRMON, SAVE 1 to $6E6C / $6DE2, COMBAT
         // once): the window blank with the empty box in it and the joint at (16, 16); after Exit the overland with the
         // joint, also after the next step (the interface, START 0x36FE, needs DS:49F9 < 2).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         byte[] code = [0x1C, 0x09, 0, 1, 1, (byte)(temple ? 0xE2 : 0x6C), (byte)(temple ? 0x6D : 0x6E), 0x24];
         var r = StartOverland(dir, code);
         Assert.DoesNotContain((byte)14, Colours(Draw(r), 16, 16));
@@ -343,14 +335,13 @@ public class EntryScreenTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void The_loot_menu_on_the_overland_shows_the_chest_in_the_box_and_the_joint_stays()
     {
         // START 0x3379 case 6 (0x32CA(1), PIC block 1 in the box): DOSBox-X s44 (vector 0 = CLRMON, TREASURE 100 copper,
         // COMBAT once): the summary, then the window blank with the chest in the box and the joint; Exit, No (treasure
         // left): the overland with the joint, also after the next step. A won fight ends the same way (DOSBox-X s44).
-        if (Dir() is not { } dir)
-            return;
+        var dir = Dir()!;
         byte[] code = [0x1C, 0x27, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0x24];
         var r = StartOverland(dir, code);
         TravelNorth(r);

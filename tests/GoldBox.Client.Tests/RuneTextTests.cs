@@ -66,11 +66,9 @@ public class RuneTextTests
 
     private static byte[] FontData(Rig r) => DaxFile.Open(r.Dir.Find("8X8D1.DAX")!).Block(201)!;
 
-    [Fact]
+    [PorFact]
     public void The_parchment_runes_go_into_the_cleared_picture_window()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start();
         r.Player.Print("A", clearFirst: true); // the PRINTCLR before them leaves the cursor in the text box (row 17)
         // ECL4 block 21 $9BD7: CLEARBOX, PROTECT, PRINTRET, PROTECT, PRINTRET, PROTECT.
@@ -108,11 +106,9 @@ public class RuneTextTests
         Assert.Empty(r.Player.ViewGlyphs);
     }
 
-    [Fact]
+    [PorFact]
     public void The_password_runes_follow_the_text_on_its_row_in_the_text_box()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start();
         // ECL5 block 4 $A45E: PRINTCLR (empty), PROTECT (empty line), PRINTCLR, PROTECT, PRINTRET, PRINT, PROTECT.
         var script = Run(r, 5, 4, 0xA45E, 7);
@@ -136,13 +132,11 @@ public class RuneTextTests
         }
     }
 
-    [Fact]
+    [PorFact]
     public void Glyph_lines_below_the_text_box_land_on_rows_23_and_24_until_drawn_over()
     {
         // P, s30 (no v1.3 script does this): PROTECT draws at the cursor on any row up to 24 and column up to 39 (START
         // 0x726F); past row 22 the lines go over the box's bottom frame (row 23) and the bottom row (24).
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start();
         r.Game.Memory.GameSpeed = 2;
         r.Player.Text.MoveTo(5, 22);
@@ -178,14 +172,12 @@ public class RuneTextTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorFact]
     public void A_long_line_in_the_cleared_window_runs_over_its_frame_into_the_party_list_side()
     {
         // P, s30: from (2, 5) a 20-glyph line fills columns 2–15, the window's frame column 16 and 17–21 beside it.
         // EXIT's redraw of the window (1, 1)–(15, 15) with its frame takes columns 0–16 back; the rest stays [?] until
         // the Client's next command redraw.
-        if (TestRig.PorDir() is null)
-            return;
         var r = Start();
         r.Player.Print("A", clearFirst: true);
         r.Player.ClearBox();
@@ -207,11 +199,9 @@ public class RuneTextTests
 /// <summary>A CLEARBOX blank under the view redraw (DOSBox-X s39, save A: CLEARBOX; NEWECL 20).</summary>
 public class ClearBoxRedrawTests
 {
-    [Fact]
+    [PorFact]
     public void The_view_comes_back_alone_and_its_box_stays_blank()
     {
-        if (TestRig.PorDir() is null)
-            return;
         var dir = new PorGameDirectory(TestRig.PorDir()!);
         var runner = new ScriptRunner();
         PorGame? game = null;
@@ -297,7 +287,7 @@ public class TextTypingTests
 /// <summary>
 /// PROTECT's glyphs under Best / Amiga (docs/re/ecl-format.md "PROTECT"; P, s38): the Amiga program draws them in its
 /// rune font (disk A's <c>fonts/protect/8</c>, module <c>art/amiga/protect/0/8</c>) in pen 28, set bits only (JAM1).
-/// Needs GOLDBOX_POR_DIR and GOLDBOX_POR_AMIGA_DIR with disk A's <c>fonts</c> folder; returns without them.
+/// Needs GOLDBOX_POR_DIR and GOLDBOX_POR_AMIGA_DIR with disk A's <c>fonts</c> folder; skipped without them.
 /// </summary>
 public class AmigaRuneTests
 {
@@ -342,11 +332,10 @@ public class AmigaRuneTests
             }
     }
 
-    [Fact]
+    [PorAmigaRuneFontFact]
     public void The_parchment_runes_are_drawn_in_the_amiga_rune_font_and_pen()
     {
-        if (Start(PorArtChoice.Amiga) is not { } r)
-            return;
+        var r = Start(PorArtChoice.Amiga)!;
         r.Player.Print("A", clearFirst: true);
         var data = DaxFile.Open(r.Dir.Find("ECL4.DAX")!).Block(21)!;
         var vm = new EclVm(r.Game.Memory, r.Player);
@@ -376,11 +365,10 @@ public class AmigaRuneTests
         r.Runner.Dispose();
     }
 
-    [Fact]
+    [PorAmigaRuneFontFact]
     public void Amiga_runes_in_the_text_box_and_over_the_frame_draw_their_set_bits_only()
     {
-        if (Start(PorArtChoice.Best) is not { } r)
-            return;
+        var r = Start(PorArtChoice.Best)!;
         Assert.NotNull(r.Art.Runes);
         // ECL5 block 4 $A45E: the runes after the text on rows 17 and 19.
         var data = DaxFile.Open(r.Dir.Find("ECL5.DAX")!).Block(4)!;
@@ -415,15 +403,16 @@ public class AmigaRuneTests
     /// <summary>
     /// The text under the Amiga art (docs/re/por-art-formats.md §4 "Text font"; P, s39): disk A's <c>poolrad.font</c>,
     /// drawn twice as the program's string routine does, in the pen PRINT uses for DOS colour 10 (28) and in pen 29 one
-    /// pixel to the right. Best and Original DOS keep the DOS text font. Returns without the player's files.
+    /// pixel to the right. Best and Original DOS keep the DOS text font. Skipped without the player's files.
     /// </summary>
-    [Fact]
+    [PorAmigaTextFontFact]
     public void Text_is_drawn_in_the_amiga_text_font_and_pens_under_amiga_only()
     {
-        if (TestRig.PorDir() is null || Module.Value is not { } module || module.AmigaTextPens() is not { } pens
-            || module.Art(GoldBox.Data.Module.Por.PorAmigaText.Container, GoldBox.Data.Module.Por.PorAmigaText.Id, PorArtChoice.Amiga)
-                is not { Variant: "amiga", Frames: [var cells] } img)
-            return;
+        var module = Module.Value!;
+        var pens = module.AmigaTextPens()!;
+        var img = module.Art(GoldBox.Data.Module.Por.PorAmigaText.Container, GoldBox.Data.Module.Por.PorAmigaText.Id, PorArtChoice.Amiga)!;
+        Assert.Equal("amiga", img.Variant);
+        var cells = Assert.Single(img.Frames);
         Assert.Equal(28, pens[Chrome.Green]);
         var view = PorViewArt.Load(module);
         var palette = new ScreenPalette();
@@ -510,16 +499,15 @@ public class AmigaRuneTests
     /// <summary>
     /// The Amiga window frame (docs/re/por-art-formats.md §4 "Window frame"; P, s39): hunk 25 +0x16D4 copies the top
     /// and bottom strips, the sides and the corner from their own top-left corners around the window's cells. Under the
-    /// Amiga art only. Returns without the player's files.
+    /// Amiga art only. Skipped without the player's files.
     /// </summary>
-    [Fact]
+    [PorAmigaFact]
     public void Windows_are_framed_with_the_amiga_strips_under_amiga_only()
     {
-        if (Module.Value is not { } module
-            || Enumerable.Range(0, 5).Select(i => module.Art(GoldBox.Data.Module.Por.PorAmigaFrame.Container,
-                GoldBox.Data.Module.Por.PorAmigaFrame.FirstId + i, PorArtChoice.Amiga)).ToList() is not { } imgs
-            || imgs.Any(i => i is not { Variant: "amiga" }))
-            return;
+        var module = Module.Value!;
+        var imgs = Enumerable.Range(0, 5).Select(i => module.Art(GoldBox.Data.Module.Por.PorAmigaFrame.Container,
+            GoldBox.Data.Module.Por.PorAmigaFrame.FirstId + i, PorArtChoice.Amiga)).ToList();
+        Assert.All(imgs, i => Assert.Equal("amiga", i?.Variant));
         var palette = new ScreenPalette();
         var art = new ClientArt(module, null, palette, PorArtChoice.Amiga);
         Assert.NotNull(art.Frame);

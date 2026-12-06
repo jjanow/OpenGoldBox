@@ -44,6 +44,12 @@ public sealed partial class PorGame
     public EncounterHost Encounter { get; }
     public AreaHost AreaHost { get; }
     public TurboPascalRandom Rng { get; }
+    /// <summary>
+    /// Test aid (the Client's --combat-seed N): at every ECL COMBAT, RandSeed := this value, after the old one is written
+    /// to stderr as <c>S hhhh llll</c> (high, low word), as tools/dosbox/seedprobe_cotab.s does in DOSBox-X, so a fight
+    /// starts from one known seed on both sides whatever was drawn before it. Null (the default): untouched.
+    /// </summary>
+    public static uint? CombatSeed { get; set; }
     /// <summary>The session's QoL save sections (<see cref="PorPlayer.Qol"/>): a Save attaches them, a Load restores them.</summary>
     public Module.QolSaveSections? Qol { get; }
     /// <summary>
@@ -99,7 +105,16 @@ public sealed partial class PorGame
             };
         FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.
-        var front = new ForwardingHost();
+        var front = new ForwardingHost
+        {
+            BeforeCombat = () =>
+            {
+                if (CombatSeed is not uint s)
+                    return;
+                Console.Error.WriteLine($"S {Rng.Seed >> 16:X4} {Rng.Seed & 0xFFFF:X4}");
+                Rng.Seed = s;
+            },
+        };
         Vm = new EclVm(memory, front) { Scripts = content };
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
         FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
@@ -677,6 +692,7 @@ public sealed partial class PorGame
     private sealed class ForwardingHost : IEclHost
     {
         public IEclHost Target { get; set; } = null!;
+        public Action? BeforeCombat { get; init; }
         public void Print(string text, bool clearFirst) => Target.Print(text, clearFirst);
         public void PrintReturn() => Target.PrintReturn();
         public void ClearBox() => Target.ClearBox();
@@ -695,7 +711,11 @@ public sealed partial class PorGame
         public void ClearMonsters() => Target.ClearMonsters();
         public ushort PartyStrength() => Target.PartyStrength();
         public EclPartyCheck CheckParty(ushort field, ushort effect) => Target.CheckParty(field, effect);
-        public void Combat() => Target.Combat();
+        public void Combat()
+        {
+            BeforeCombat?.Invoke();
+            Target.Combat();
+        }
         public void Treasure(IReadOnlyList<ushort> values) => Target.Treasure(values);
         public void Rob(ushort wholeParty, ushort moneyPercent, ushort itemChance) => Target.Rob(wholeParty, moneyPercent, itemChance);
         public void Damage(ushort attack, ushort dice, ushort sides, ushort bonus, ushort extra) => Target.Damage(attack, dice, sides, bonus, extra);

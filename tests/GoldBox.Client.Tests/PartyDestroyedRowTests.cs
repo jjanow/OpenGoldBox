@@ -25,11 +25,10 @@ public class PartyDestroyedRowTests
 
     private static bool RowHas(IndexedFrame f, byte colour) => f.Pixels.Skip(Row24 * f.Width).Take(8 * f.Width).Contains(colour);
 
-    [Fact]
+    [PorFact]
     public void The_fights_last_move_line_stays_on_row_24_until_the_key_line()
     {
-        if (TestRig.PorDir() is not { } dir)
-            return;
+        var dir = TestRig.PorDir()!;
         var content = new PorGameDirectory(dir);
         using var runner = new ScriptRunner();
         PorGame? game = null;
@@ -75,14 +74,13 @@ public class PartyDestroyedRowTests
         runner.Answer(null);
         Assert.False(player.KeepsCombatRow24);
     }
-    [Fact]
+    [PorFact]
     public void A_message_cleared_after_the_last_drawn_fight_frame_leaves_row_24_blank()
     {
         // DOSBox-X s68 (save D with the goblins made sure to win): the teammate-dying line at the round's end (START
         // 0x1693: row 24, the pause, the row cleared) is the fight's last; the window then types over a blank row 24.
         // The Client's last combat frame may still show the line (the fight ends before the next draw).
-        if (TestRig.PorDir() is not { } dir)
-            return;
+        var dir = TestRig.PorDir()!;
         var content = new PorGameDirectory(dir);
         using var runner = new ScriptRunner();
         PorGame? game = null;
@@ -120,13 +118,12 @@ public class PartyDestroyedRowTests
         runner.Answer(null);
     }
 
-    [Fact]
+    [PorFact]
     public void With_no_fight_before_it_the_npc_share_window_keeps_the_area_command_line()
     {
         // A COMBAT with no monsters goes straight to the NPC share (0x6866 → 0x695E): nothing draws row 24 before the
         // share's key line, so the area's command line stays under the typed text (DOSBox-X s66, test save E).
-        if (TestRig.PorDir() is not { } dir)
-            return;
+        var dir = TestRig.PorDir()!;
         var content = new PorGameDirectory(dir);
         using var runner = new ScriptRunner();
         PorGame? game = null;
