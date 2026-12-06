@@ -70,6 +70,18 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
 - One run took about 107 s in DOSBox-X and 96 s in the Client. The fights differ (random numbers; three dragons and a
   lost fight in the Client's run, a won one in DOSBox-X's), and DOSBox-X stands about 15 s longer on the camp page
   before the fight (its loading at 3000 cycles `[?]` not separated from a program delay).
+- **The fight's start, compared s125** (the parts that do not hang on the dice; DOSBox-X EGA at 3000 cycles, a shot
+  every 0.5 s; the Client a frame every 0.11 s): DOSBox-X shows "A BATTLE BEGINS..." on row 24 under the camp page
+  (one shot), then the combat frame with a blank arena and panel and the line still on row 24 (one shot), then the
+  arena with the first creature's panel and its row-24 line. The Client goes from the camp page to the full combat
+  screen between two frames: its line stands one update and its screen is built at once, as `CombatChooser
+  .BattleBegins` says (the program's times here are its loading and drawing at 3000 cycles, not a Delay). The
+  first full frames against each other: the frame (rows 0 and 23, columns 0 and 39: 124 cells) 0 cells apart, the
+  panel's label rows and the ground equal wherever no piece or number stands; the trees, bushes and stones, the
+  dragons' number and squares and the first creature to act differ (random numbers on both sides: the arena's
+  scenery is rolled too), so the placement itself cannot be compared without one seed on both sides. A try at
+  that (a state taken on the camp page, RandSeed DS:47F0 written, loaded with F12+L at the title menu of a new
+  run) ended DOSBox-X at the load; not followed further. `[?]` The demo fight with one seed on both sides.
 - **The camp page, measured s122** (frame grabs with `fight_frames.py`, D at the title menu, from the page's text to
   the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
   pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,
@@ -319,7 +331,18 @@ menu after the Pool pick are 0 pixels apart; the two added characters show the s
   and B: the label, the drive and ":" (a disk swap), on C: and above "Couldn't find " + the file name + its end
   (`PartyMsg.CouldntFind` / `CouldntFindEnd`, image 0x5E97 / 0x5EA6). It returns only once the file is there, so on a
   hard disk there is no way out (`original-bugs.md`). The Client shows the line once on the menu and leaves the list.
-  Not run in DOSBox-X.
+  `root:5d0a(text, colour)` (read s125): the text cut to 40 characters, row 24 filled with 40 blocks (character
+  0xDB) in colour 0, the text written at column 0 in the colour, one key read (`root:6812`), the row blanked again;
+  its writer `root:5c7c` → `root:5c10` is the BIOS character write, so the line stands in the ROM's 8 × 8 letters
+  with its lower case, not in the game's font. `root:5d0a` has three callers: the two here and `root:64a8`.
+  **DOSBox-X (s125):** `C:\SAVE\` with `BAKSHI.HIL` and its PoR record under another file name (`OTHER.CHA`, so
+  the stored name matches and `BAKSHI.CHA` is missing); `a h`, Return on the one row: the list stays, its name no
+  longer lit, and row 24 reads "Couldn't find BAKSHI.cha. Check install." in yellow (the `.HIL`'s stem as the
+  directory gives it, the extension as the merge writes it). Return, Escape and E change nothing: every key blanks
+  the row and the loop writes it again. **Client:** the same words and file name once on the start menu's bottom
+  line, in the game's letters (capitals; it carries no ROM font), then the menu as before, nobody added. Before
+  s125 the Client named the `.HIL`; fixed (`CotabHillsfarImport.FromFolder` names the file it wanted). Test
+  `CotabStartMenuFlowTests.Add_from_hillsfar_names_the_missing_merge_file_once_and_adds_nobody`.
 
 **Create, Modify, Train, H, View.** Create (`:0752`), Modify (`:2830`), Train (`:4d07`), H (`tpov_00fe:0eed`) and
 the icon editor (`:3ec6`) are in §4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
@@ -410,7 +433,13 @@ list frees the record and leaves.
 - The page (`tpov_00af:0697`, whose stat recalculation `tpov_00ed:0c20` writes the record), then the question.
 
 **Keep.**
-1. The name: `PartyMsg.CharacterName`, root:53f6, 15 characters, asked again while empty.
+1. The name: `PartyMsg.CharacterName`, root:53f6, 15 characters, asked again while empty. The routine (read
+   whole s125): row 24 cleared, the prompt at column 0, then a loop on the key read root:6812: a key 0x20..0x7A
+   below the length limit is appended and drawn in colour 15 at the next column (from the prompt's length + 1),
+   Backspace drops the last character and blanks its cell, Return or Escape ends; the row is cleared and the text
+   upper-cased. **No cursor is drawn** by it or by root:6812 (nothing blinks). The Client's Curse prompts
+   (`PartyMenuScreen.DrawTextEntry`, `ExploreScreen.DrawTypedLine`) show none either; PoR keeps the Client's "_".
+   Test `CotabStartMenuFlowTests.The_name_prompt_shows_the_typed_text_and_no_cursor`.
 2. The icon editor `tpov_00a7:3ec6` (called at `:241d`; below).
 3. Each permanent ability 0x10 + 2i := the current one, 0x1D := 0x1C.
 4. The question `PartyMsg.SaveCharacter` + name + `PartyMsg.SaveCharacterEnd`. Y runs the roster writer
@@ -603,8 +632,8 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
   Weapon → Next → Keep, color-2 → Weapon → Next → Keep, Exit, Exit, Yes), the save question, Add's source question and
   list, the hall menu, H's list, H's refusal frame, the menu after a change, and the first page after Begin with a
   party made in the menu (two characters created, added, Begin). What still differs is noise: the rolled values, the
-  Client's grey help lines (rows 12–13 and 20–22 in play), the Client's text cursor at the name prompt, the animated
-  pictures' phase. Fixed on the way:
+  Client's grey help lines (rows 12–13 and 20–22 in play), the animated pictures' phase (the Client's text cursor
+  at the name prompt was taken out in s125: the routine draws none). Fixed on the way:
   - the lists' label shows every time and the line reads Select, Exit from column 0 (`tpov_0104:0e9f`: a list that
     fits the 21 rows takes the shared top DS:72AC to 0; the caller's word `PartyMsg.PickSelect` / `ChangeSelect`,
     then " Exit"; `MenuHighlight.ListEnteredCotab`), Return takes the lit word;
@@ -691,7 +720,7 @@ Checked (`CotabSaveWriterTests`):
   outside a hall) is not read `[?]`.
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
 - The icon editor and H: settled s122 (§4a "Against DOSBox-X").
-- Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop is read, not run in DOSBox-X.
+- Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop run in DOSBox-X s125 (§4 Add).
 - Begin's redraw choices: display only.
 - The writer's disk-space check (§5 step 2): ported s122.
 - PROGRAM 0's Load: allowed by the routine only with an empty party; the Client's hall runs it as the start menu's.
@@ -721,6 +750,30 @@ Checked (`CotabSaveWriterTests`):
     `CotabStartMenuFlowTests.The_halls_load_then_begin_drops_the_running_script_for_the_loaded_game`,
     `…_hands_the_screen_to_the_loaded_game` (the screens and the script thread, save A),
     `The_halls_begin_without_a_load_returns_to_the_running_script`.
-  - `[?]` Not run under emulation or in DOSBox-X (it needs a save standing at a hall, every member removed, then
-    Load; no such test save or recipe exists yet): the port is from the program text, the screen after Begin is not
-    compared.
+  - **DOSBox-X (s125; EGA, 10,000 cycles).** Test save H = `cotab_test_save.py GAME SAVE H --recipe hall` (script 1,
+    Tilverton, at 5,3 facing north: the hall's door; its square 5,2 has event 0x8C). Load H on the start menu,
+    Begin, Up (the hall's event, "DO YOU WANT TO TRAIN?"), Y: the hall's menu with $7EA8 = 0x7F and $4C07 = 1.
+    Remove × 6 (each at once, no question; a `<NAME>.GUY` is written), the four-entry menu, Load. States read with
+    `cotab_dosbox_state.py`:
+    - **Load A** (the shipped new-game save: $4BF2 = 0 and a script area of 7,680 zero bytes): after the Load
+      position 7,13 facing 0, $4BF2 = 0, $7EA8 = 0, script bytes 0, DS:4FDB = 1, DS:8B78 = 1 (still the hall's
+      script id), DS:4FD3 = 0. After Begin: DS:4FD3 = 4, everything else the same; the screen is the 3D layout's
+      empty frame (no view, no party list, no position line) over the command line. The hall's script went on at
+      $9011 in the zero bytes (opcode 0 = EXIT) and the move menu came back inside the same area-loop pass: $4BF2
+      is not written, DS:4FDB is not cleared, the script's init and vector 4 never run (facing stays 0) and every
+      vector of script 1 now points into zero bytes, so no event of Tilverton runs until the game is saved and
+      loaded again. Return on the command line draws the area map and the position line "7,13 N 00:00"; the party
+      list stays undrawn.
+    - **Load H** (the same script as the hall's): after the Load 5,3 facing 0, $4BF2 = 1, $7EA8 = 0, $4C07 = 0,
+      DS:4FDB = 1. After Begin the hall's tail runs over the menu's screen, which is not cleared: picture 4 and
+      "'YOU'RE SHOWING GREAT PROGRESS. …' YOU EXIT THE HALL." on top of the menu's entries, press-enter, then the
+      tail's step back moves the loaded party from 5,3 to 5,4 and the view is drawn over the left-over menu text;
+      the party list comes back only with the next event's redraw. DS:4FDB stays 1 and DS:4FD3 = 4 from then on.
+    Both runs are as read above (Begin with DS:4FDB ≠ 0 skips the redraw; the script goes on at its old pointer in
+    the loaded bytes) except that the area loop's end (`$4BF2 := DS:8B78`, DS:4FDB := 0) is not reached while the
+    party stays in the area: the event returns to the move menu, not to the loop's top.
+  - **Client against it (s125, the same keys on Xvfb, save H in the Client's own save folder):** Load A + Begin in
+    the hall gives the new game's start as from the start menu (7,13 facing east after script 1's init and vector
+    4, the "YOU AWAKEN IN A SMALL ROOM" pages, view and party list drawn). The Client keeps this: the program's
+    result is the bug of `original-bugs.md` "A hall's Load runs on in the hall's script" (a dead script or a
+    left-over screen), not a rule.

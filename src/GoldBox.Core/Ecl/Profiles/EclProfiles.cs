@@ -94,6 +94,7 @@ public static class EclProfiles
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Por13,   // 0x3EFA
+            ViewModeDraws3D = true,                     // 0x2DCFA–0x2DD15: DS:49FA = 1 or $49E6 ≠ 0
             EdgeStepCell = EclVm.EdgeStepCell,          // $6DD5 (0x16D58)
             SearchModeCell = 0x6DCA,                    // S / L (AreaLoop.SearchMode, Look path 0x4132)
             StepCancelCell = 0x6DC9,                    // AreaLoop.CancelStep (the host's step 0x17438)
@@ -178,6 +179,7 @@ public static class EclProfiles
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
+            ViewModeDraws3D = true,              // [?] SotSB's redraw not read: PoR's shape on its own cell $4BE6
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
             NewGameDisks = (2, 1),
@@ -282,6 +284,7 @@ public static class EclProfiles
             ScriptSwitch = EclScriptSwitchShape.Cotab,
             NewGameScript = 1,
             NewGameAlternateScript = 82,         // the demo (DS:4FD5)
+            RedrawSkippedOnLeaveArea = true,     // tpov_010d:00ba tests DS:4FE0 first; its 3D test is $4BE6 alone
             LeaveAreaProgramId = 3,              // DS:4FE0
             RunLoopStopsOnLeaveArea = true,      // the run loop tests DS:4FE0 before each opcode
             ViewFlagGameModes = (3, 4),          // writer OVR 0x8E2A: DS:4FD4 := DS:4FD3, DS:4FD3 := 3 / 4
@@ -296,6 +299,7 @@ public static class EclProfiles
             StepCancelCell = 0x7EC9,             // area offset 0x592: cleared by each command read, >= 255 cancels
             Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_0099:0b80 and its door routines (cotab-ecl.md §7 "Doors")
             StepGameMode = 4,                    // tpov_0099:0b80 steps only with DS:4FD3 = 4
+            CommandLineGameMode = 4,             // tpov_0099:08df reads keys only with DS:4FD3 = 4
             DivRemainderCell = 0x7F3F,           // OVR 0xAA3, view offset 0x33F
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2 (OVR 0x4279–0x428E)
             StepFromSignExtended = true,

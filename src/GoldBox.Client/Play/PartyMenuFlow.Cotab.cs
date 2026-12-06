@@ -669,8 +669,13 @@ public sealed partial class PartyMenuFlow
                     // 14 (root:5d0a) and another try, without end. The Client says it once and leaves the list
                     // (original-bugs.md "Add: a missing merge file never lets go").
                     Console.Error.WriteLine($"add {Path.GetFileName(list[row].File)}: {e.Message}");
-                    _notice = AmigaView.Case((CT("CouldntFind") ?? "COULDN'T FIND ")
-                        + Path.GetFileName(e.FileName ?? list[row].File).ToUpperInvariant() + (CT("CouldntFindEnd") ?? "."));
+                    // The file named is the one the merge opens: the .HIL's stem with .guy / .cha (DOSBox-X s125:
+                    // "Couldn't find BAKSHI.cha. Check install."). The program writes the line through the BIOS
+                    // (root:5d0a → root:5c10, the ROM's 8 × 8 letters, lower case kept, 40 characters); the Client
+                    // has no ROM font and shows the words in the game's letters.
+                    string line = AmigaView.Case((CT("CouldntFind") ?? "COULDN'T FIND ")
+                        + (e.FileName ?? Path.GetFileName(list[row].File)) + (CT("CouldntFindEnd") ?? "."));
+                    _notice = line.Length > 40 ? line[..40] : line;
                     break;
                 }
                 catch (Exception e) when (e is IOException or FormatException)

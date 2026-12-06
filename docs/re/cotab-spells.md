@@ -146,6 +146,13 @@ bottom lines (row 23 the spell label, row 24 the aim menu with Target lit) **sta
 creature's menu. Exiting a spell's aim asks the abort question (PoR's `ConfirmAbortSpell`); a Yes ends the turn with the
 spell gone. A begun Fire Shield (casting time) survived the round's end in the Client and asked its flame type at the
 caster's next turn (seed 7, save of the bar patrons; the "lost at the round's end" report not reproduced).
+**Under the oracle** (s125, `cotab_spell_oracle.py … 6 --only fight`: 1200 cases of `:276d`, 749 of them begun, 13
+with Fire Shield, whose casting time +12 is 4, delay 1): every begun cast leaves +0 = the spell and +3 at 1 or more
+(+3 − delay, or 1), so the caster is always picked again in the same round (the pick takes any +3 above 0) and the
+round's start, which clears +0, never meets a begun spell. What else clears +0 in the program: the menu turn that
+casts it, the end of actions, and a hit with damage (the spell's memorised copy goes with it, `tpov_00ed:1520`); Fire
+Shield's own second menu answered Y ends the cast with the spell gone. So the program has no loss at the round's
+end; the report was most likely one of those (not reproduced in the Client either; left).
 
 ## 8. The routine table DS:72BA
 
@@ -603,13 +610,22 @@ is `tpov_00ed:1788`; a flight is `tpov_00ed:1a59`(cell) + `:1aa4`(from, to, fram
   creature is left. Its casts' cone (Fear 0x54) reads the cone's range word (§15 step 3, the flight's dead frame): the oracle gives it
   0xFFFF as Core walks.
 
-**The specials outside a fight** (s112). A handler call outside a fight reaches them through Curse's item handler
-`tpov_00af:1b04`: an item whose kind byte +0x3E is 0x80 (kind 0x3E AND 0x7F = 0) runs `tpov_00e3:00c7` with id +0x3E
-= 0x80, the fire breath, with the item as its record, on Ready (removed 0) and on unready (removed 1; the breath does
-not test it). The shipped data has one such item: MOGION's readied item (MON3ITM block 24, the second item; +0x3D =
-0x59), so whoever readies it runs the fire breath (a party member too: it reaches the party as loot, s114 below): outside a fight as below, in a fight the real breath on the fight's pick (`cotab_items_oracle.py` kind "handler" logs the call with 0x80). **Fixed** (decided s113, `original-bugs.md`): the byte is PoR's numbering
-(0x80 = add the item's effect), so the engine's item handler runs 0x93 for kind 0 (effect 0x59 added on ready,
-removed on unready); `CotabItemHandler.Run(asProgram: true)` keeps 0x80 for the oracle. Every other way
+**The specials outside a fight** (s112; the way in corrected s125). Curse's item handler `tpov_00af:1b04` on an
+item whose kind byte +0x3E is 0x80 (kind AND 0x7F = 0) sets **DS:759C = 1** and calls `tpov_00e3:00c7` with the kind
+byte as the id. With DS:759C set `:00c7` does not take the table's entry for that id: it calls DS:720C, the table's
+entry 0x93 = `tpov_0064:26d3`, the item power (also `cotab-shops.md`, `cotab-fight.md`). That routine clears DS:759C
+and, readied: adds the item's effect +0x3D (`tpov_00e3:13f0`(1, 0xFF, 0, id)) and, outside a fight (DS:4FD3 ≠ 5), calls
+the handler of that id once with a nil record (`:00c7`(0, nil, creature, id)); unreadied: removes the effect
+(`tpov_00e3:010a`). So an item never runs handler 0x80: s112 read the id argument of the trapped call
+(`cotab_items_oracle.py` kind "handler" logs it: 0x80) as the handler run, and s113's "MOGION's item breathes fire"
+with its fix (run 0x93) was the program's own behaviour all along (the entry is out of `original-bugs.md`; the engine
+is unchanged: `CotabItemHandler.Run` runs 0x93, its `asProgram` only passes the call's id argument for the oracle's
+log). The shipped items of kind byte 0x80 (scanned s125: all 390 records of `ITEM1`–`6.DAX` and `MON1`–`6ITM.DAX`):
+eight, with the effects +0x3D 0x06 and 0x4C (`ITEM2` block 3), 0x4D (`ITEM4` block 35), 0x4B (`ITEM5` block 50),
+0x4D, 0x4A and 0x38 (`ITEM6` blocks 64, 65) and 0x59 (MOGION's, `MON3ITM` block 24, the second item; it reaches the
+party as loot, s114 below). None is a special's id (0x53, 0x56, 0x57, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84), so **no
+shipped data runs a special outside a fight**, in the program or in the engine. What follows is what each would do
+there (read and run under emulation with made-up calls). Every other way
 in (a removal with byte 4 set, an item power 0x93's +0x3D) needs data the game does not ship (§10 "Who sets the
 removal flag"). Outside a fight (DS:4FD3 ≠ 5) DS:72BA entry 0 is the camp's pick **`tpov_00c2:114d`**(spell, ai, var
 done), PoR's 0x27AA9 on Curse's cells (the ai argument unused): DS:756F (the remembered target) defaults to DS:6520;
@@ -660,13 +676,20 @@ read it and still match. The fight cases are unchanged. Core: `EffectHandlers.Co
 Core reaches the camp's spells through `EffectHandlers.CampSpells` (set by `CampCast`) and the answers through
 `EffectHandlers.CampHooks`. The Client (s114) gives the Items page's handler engine on Curse both: the camp's engine
 (`CampContextFor`), whose `CampHooks` are the camp cast's answers (`CampScreens.CastHooks`: the two lines at rows 19 / 20
-and the yes/no, the member pick, START 0x2383's clear); where those lines fall over the Items page is not compared
-with DOSBox-X `[?]` (with the fix no shipped data reaches a special from Ready).
+and the yes/no, the member pick, START 0x2383's clear). Where those lines fall over the Items page is not compared
+with DOSBox-X and cannot be on shipped data: no shipped item's effect is the rays' 0x57 (the scan above), and the
+rays stop at the nil arena before their casts (the fix above), so the yes/no is reached by a made-up call only
+(the branch itself is matched under emulation, `Every_handler_of_DS_6FC4_matches_the_program`).
 **MOGION's item as loot** (s114, read from the scripts): MOGION (MON3CHA block 24) is loaded only in ECL3 block 18
 (`LOADMON #24, #1` at 0x974F with 5 × monster 25 and 6 × monster 17, `COMBAT` at 0x975D, after the altar scene);
 that block never sets $7EE3 (only ECL4 blocks 34, 35 and 37 do), so on a win in which she is killed every item she
 carries, this one too, goes to the treasure list with its readied byte cleared (`cotab-after-combat.md` §4) and the
-loot menu offers it. Not played to that fight `[?]`. Confirmed under emulation: 36 camp cases per special and 0x57 (324; ten 0x58 cases read
+loot menu offers it. **Played s125** on both sides (DOSBox-X EGA and the Client, a test save jumping to the script's own
+$9741 with the three monsters' hit points 1, spells cleared and THAC0 0 on a test copy; every member on Quick): the
+party wins (3475 experience each on both sides), Take lists 23 items, the six cultists' and then MOGION's five in
+reverse record order (Plate Mail, Shield, Mace, Cloak, Ioun Stone Incandescent Blue: the head insertion), the summary
+and both list pages 0 pixels apart; in the Client the Cloak goes to the current member unreadied and Ready adds the
+effect with no fire breath (the s113 fix). The rig: `cotab-after-combat.md` §8. Confirmed under emulation: 36 camp cases per special and 0x57 (324; ten 0x58 cases read
 through a nil record), the aim and round counter given, compared with the list DS:744E / 744F, DS:756F and the yes/no
 count besides the usual state (`cotab_handler_oracle.py`, `Every_handler_of_DS_6FC4_matches_the_program`).
 
@@ -1046,12 +1069,29 @@ not. DS:744F is the first target, read by several routines without the count DS:
      three (acid, width 1): byte 0xDE with word 0x1121, 0xFF with 0x4FF5, 0xDE with 0x26F6. The Dracolich's three
      (fire, width 3): 0xFF with 0x4FF5 each time. So two residues turn up, neither game data: the word is never in
      0x0000–0x007F or 0x8000–0x807F (no range limit, as the fix), and the byte is 0xDE or 0xFF, never a direction
-     0..7. With such a byte and nobody on the middle line the program takes the fire breath's two side points from
-     the bytes 0xDE or 0xFF past the starts of the four 8-entry tables (other tables' constants): two squares
-     unrelated to the cone. The fix (the middle line's last step) is therefore not what the program does there but
-     what its tables are for; it stays (`original-bugs.md`), and the program's own result is not modelled for the
-     breaths (it would need the 0xFF / 0xDE choice, which the trace does not explain `[?]`: the pick's chain leaves
-     one or the other).
+     0..7. **Explained (s125,** `tools/dosbox/stackwatch_cotab.s`: single step from the breath routine's entry to
+     the cone, every write to the two cells with its call chain; `dosbox-trace-method.md` "Stack cell watch"; a
+     Dracolich's and a Black Dragon's fight in real play, 0xDE twice and 0xFF twice with their chains, and the
+     probe's stack dump of two breaths of the demo's fight, one of each with the screen pointer on the range
+     word both times): both breath routines pick with spell
+     0x3D, ai 1 (`:5d77` / `:5f52`), whose target byte DS:37E2 + 16 × 0x3D is 4: one target, the pick's branch at
+     `tpov_008d:261a`. It runs (a) the aim `tpov_008d:201c` → the search `:3e44` → the may-be-chosen test `:1143`,
+     whose two trigger dispatches `tpov_00e3:0414` (returns `:1181`, `:11c2`) each push BP = 0x3BDE at the cell:
+     **0xDE**; then (b) the redraw of the target's square `tpov_0121:031c`: the ground, and, when a creature
+     stands there with any of its cells inside the 7 × 7 view (`:0761`(0), `:0730`), its icon through
+     `tpov_012a:0504`(icon, 0, facing +9, …). A facing below 4 copies the picture and writes nothing at the cell
+     (the buffer's GetMem pushes down to the word above it); a facing of 4..7 mirrors it (`root:2df4`), and the
+     byte mirror `root:2cb1` keeps its result in its local at BP − 2, the same address: the cell is left with the
+     mirror of the last byte done, the mask's fourth byte of the bottom row's first cell: **0xFF** on the party
+     icons traced (a clear corner). The drawing `root:2c23` then pushes the far pointer DS:5006 (the screen
+     buffer) with its segment on the range word: 0x4FF5 in s122's runs (it moves with the resident probe's size;
+     a memory segment, never a limiting range); with no icon drawn the word is what the search left (0x1121,
+     0x26F6 in s122). So: **side byte 0xFF when the breath's target is in view and faces 4..7, else 0xDE.**
+     With nobody on the middle line the fire breath's two side points are then the end square plus (DS:0A12 + b,
+     DS:0A1A + b) and (DS:0A22 + b, DS:0A2A + b), bytes far past the four 8-entry tables: (+4, +5) and (+2, +9)
+     for 0xDE, (0, 0) and (+1, +9) for 0xFF, clamped to the map (`:16b7`): two squares unrelated to the cone. The
+     fix (the middle line's last step) is what the tables are for; it stays (`original-bugs.md`) and the
+     program's own points are not modelled (Core knows neither the view nor the icon's mask).
   6. DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.
   Then: Cone of Cold level d4 (`:13cc`) + level, element 10, the plain resolution. Fear: each target saves (type 4);
   failed → 0x8E for the duration of 84 (`22e1`: param 0, removal call, a save negates), combat record +0x10 = 1,
@@ -1336,8 +1376,8 @@ pace is the machine's. The Client's 0.1 s a line made the same day 5.7 s. **Buil
 program's pace): on Curse the Client takes one frame of its own per rest-time line it draws, none for the four
 ticks between (`CampScreens.RestUi.StopAsked` after `ShowRestTime`), so a day's 57 lines take 57 frames, 0.95 s at
 60 Hz; a key is answered at the frame after a line, at most four ticks (12 ms of the program's time) late
-(`CampScreenTests.A_days_rest_takes_a_frame_per_line_on_curse`, `A_key_stops_curses_rest_at_the_frame_after_a_line`).
-PoR keeps a frame a tick (its own pace was not measured here). The `--save` start's lit word: settled s122 (`cotab-ecl.md` "The lit word after a
+(`CampScreenTests.A_days_rest_takes_a_frame_per_line`, `A_key_stops_curses_rest_at_the_frame_after_a_line`).
+PoR measured s125 (a line every refresh too, `camp.md` "The rest loop") and brought to the same rule. The `--save` start's lit word: settled s122 (`cotab-ecl.md` "The lit word after a
 Load").
 
 ## Open
@@ -1352,7 +1392,7 @@ Load").
 - Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
   past level 12 are settled, §14).
 - Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
-  the breaths' side byte in the real program is 0xDE or 0xFF (§15 step 5, traced s122); which of the two a given
-  breath gets is not explained `[?]` (the breaths keep the fix either way).
+  the breaths' side byte in the real program is 0xDE or 0xFF by the redraw of the target's square (§15 step 5,
+  explained s125; the breaths keep the fix).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

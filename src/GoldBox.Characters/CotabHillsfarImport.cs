@@ -121,11 +121,11 @@ public static class CotabHillsfarImport
         IReadOnlyList<byte[]> porEffects = [];
         if (StoredNameMatch(dir, ".guy", name))
             guy = CotabCharacterFiles.Read(PorCharacterFiles.Find(dir, stem + ".guy") ?? throw new FileNotFoundException(
-                $"a .GUY holds the name '{name}' but {stem}.GUY does not exist (Curse waits for a disk)"));
+                $"a .GUY holds the name '{name}' but {stem}.GUY does not exist (Curse waits for a disk)", stem.ToUpperInvariant() + ".guy"));
         else if (StoredNameMatch(dir, ".cha", name))
         {
             var por = PorCharacterFiles.Read(PorCharacterFiles.Find(dir, stem + ".cha") ?? throw new FileNotFoundException(
-                $"a .CHA holds the name '{name}' but {stem}.CHA does not exist"));
+                $"a .CHA holds the name '{name}' but {stem}.CHA does not exist", stem.ToUpperInvariant() + ".cha"));
             cha = por.Record;
             porEffects = por.Effects;
         }

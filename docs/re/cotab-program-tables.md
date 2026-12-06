@@ -164,7 +164,7 @@ carried the same way as `Msg.SpellLevel1..9` (s112; `ClientResources.LevelName` 
 
 The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curse's backdrop is not PoR's.
 
-- **Sky colour** (redraw `tpov_010d:00ba`, when $4BE6-area word 0x1CC ≠ 0): DS:7224 = DS:0A8A[$4BFD], or
+- **Sky colour** (redraw `tpov_010d:00ba`, when $4BE6-area word 0x1CC ≠ 0 and DS:4FE0 = 0; the engine tests the same since s125): DS:7224 = DS:0A8A[$4BFD], or
   DS:0A8A[$4BFE] when the party's square has an event byte ≥ 0x80 (area words 0x1FA / 0x1FC). The Client read PoR's
   $49FD / $49FE on Curse, which are not Curse's cells: fixed (`EclMemory.SkyCell`, `BackdropRule.For`). DS:0A8A (START file 45034) holds 0, 15, 4, 11, 13, 2, 9, 14
   twice, 80 bytes before the piece table (DS:0ADA, file 45114); the importer took PoR's distance (102) and carried
@@ -277,14 +277,22 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   | 67 (6) | 67, 13 / 16 / 3, $4BFE 13 | Return ×11 | the kitchen's page, the walk west (6,13, then 0,13 on the line), eleven pages with pictures: 0 but one animation shot (29) and the first view's sky (below) |
   | 69 (6) | 69, 17 / 18 / 13, $4BFD 11, $4BFB 1 | Return, Right ×2, Up, Return ×2 | the page, E / S / W, the way out, the overland's prompt (64 pixels: the marker's blink) and menu: 0 |
 
+  **Widened s125** (the same rig; the Client's hint rows aside, 0 pixels on every shot): script 32 (Return ×5, a,
+  Right ×2, a: Zhentil Keep with its area map on, turned and off), 49 and 53 (`a` changes nothing on either side),
+  script 33 on script 32's map as play enters it (the rig's code runs LOADFILES 32, 2, 255, LOADPIECES 9, 10, 11
+  and $4CE3 = 255 before NEWECL 33: the shrine's picture, three pages, the scripted walk, 9,11 W / N / E and a
+  step; shots 10 s after each key), script 50 with $4C60 = 1 (its page without the fight, then the area map on,
+  turned, off) and entered with $4BF2 = 51 (the files, no page). The area map now stands compared on 4, 16, 17,
+  32, 50, 64 and 66.
+
   Found and fixed on the way (each read in the program, then seen equal):
   - **The old view under the new script's entry text.** The script switch `tpov_003c:3677` runs vector 4 before its
     view redraw, so the window keeps the old script's view through vector 4's pages (script 1's corridor under the
     sewers', the hideout's, the pit's … first page; 4817 pixels in the box before the fix). The Client drew the view
     from the live state on every frame: it now keeps the view it showed from the switch's start to the first routine
-    that draws one (`EclVm.ScriptSwitchStarted` / `ScriptSwitchEnded`, `ClientPlayer.ViewHeld`). `[?]` A switch whose
-    rule draws no view leaves the old one up in the program until the next command's redraw; the Client shows the
-    live view from the switch's end.
+    that draws one (`EclVm.ScriptSwitchStarted` / `ScriptSwitchEnded`, `ClientPlayer.ViewHeld`). A switch whose
+    rule draws no view (3D to mode 3) leaves the old one up after its end too: seen in DOSBox-X and built s125
+    (`cotab-ecl.md` §7 "A switch whose rule draws no view").
   - **CALL $C01E sets DS:8B82** on Curse (`tpov_004c:1b01`'s last store; PoR's sets no flag), so the CALL $2E10 after
     it redraws the view and the position line: script 67's walk ($93EB: facing, $2E10, DELAY, $C01E, $B200, DELAY,
     $2E10, DELAY per square) shows every square and "6,13", then "0,13"; the Client stayed at "7,13" and stood still
@@ -294,7 +302,8 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
     before a PICTURE (the bonds fading): the frame draw recolours the PIC on every pass of the menu wait until its
     key clears the cell (`cotab-ecl.md` §5b), so by the time the page stands the box is all light red (script 51,
     PIC 55; one stray pixel differs, the generator's). The Client showed the picture unchanged (3094 pixels):
-    `ClientPlayer.ShowPicture` / `MenuEnded`.
+    `ClientPlayer.ShowPicture` / `MenuEnded`. Paced s125: one recoloured draw per pass of the wait, 0.82 s each at 3000
+    cycles, on both sides (`cotab-ecl.md` "$4CFF").
   - **The backdrop's event byte is DS:722D**, as last read, not the map's byte now (`PorGame.BackdropEvent`).
   - **The sky is latched at the redraw** (DS:7224 := the list's colour inside `tpov_010d:00ba`; the draw
     `tpov_0116:0184` reads DS:7224). Script 67's vector 0 stores $4BFE = 13 after the switch's redraw: entered
@@ -317,11 +326,15 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   (`cotab-ecl.md` §7): Begin leaves the start menu on the screen and the area loop draws the layout
   (`tpov_00ed:2a29` mode 4) only in its own redraw, after vector 4 and any switch it started; the switch's redraw is
   the view alone (`tpov_010d:00ba`) and a LOADFILES / LOADPIECES ends by clearing DS:8B88, the "layout owed" byte.
-  So the new script's view and text go over the menu's screen and nothing draws the frame until a command does. Play
-  cannot get there: every script's vector 4 run headless with $4BF2 = its own id (a loaded game; the other cells
-  zero, `goldbox-tools ecl-run GAME N --vm ecl-cotab-1.3 --cell 0x4BF2=N --vector 4`) ends without a NEWECL, but
-  script 48's, whose vector 4 leaves for another script at once in that state, so no save is made in it. `[?]` Only
-  the zero state was run, not every flag combination. Seen s121 with the rig's save and `--vector 4=0x9D00` (Begin's
+  So the new script's view and text go over the menu's screen and nothing draws the frame until a command does.
+  Headless (s122, wider s125: `goldbox-tools ecl-run GAME N --vm ecl-cotab-1.3 --cell 0x4BF2=N --vector 4`, the
+  cells $4C00–$4CFE and $7F79–$7F82 all 0, all 1 and all 255, menus answered 0 and 1): 21 of the 25 vectors 4 end
+  without a NEWECL. Script 48's leaves at once in every state (no save is made in it). **Scripts 35, 80 and 81
+  reach one through their menus**, and all three hold a `PROGRAM 9` (camp, so a save): 80 and 81 are the overland
+  (mode 3, the big picture covers the screen: nothing of the menu shows), 35 is the tavern and court of Zhentil
+  Keep, 3D to 3D (NEWECL 32 when it lets the party go). A save made in script 35 does show the start menu under
+  its pages in DOSBox-X (s125, `original-bugs.md` "A loaded game's first texts go over the start menu"); the
+  engine draws the layout first and keeps it so. Seen s121 with the rig's save and `--vector 4=0x9D00` (Begin's
   init runs the NEWECL): the new script's view at (3, 3) and its text over the start menu's screen. Not ported.
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the

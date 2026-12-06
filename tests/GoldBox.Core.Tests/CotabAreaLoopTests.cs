@@ -451,6 +451,7 @@ public class CotabAreaLoopTests
     [CotabTheory]
     [InlineData("items2")]
     [InlineData("swg")]
+    [InlineData("npc")] // items2 with members 2, 4 and 6 as NPCs (0xF7 = 0x8A): the second 03c6 of tpov_00a1:360a (s125)
     public void A_load_recalculates_each_member_as_the_program(string fixture)
     {
         string dir = Path.Combine(CotabData.Fixtures!, fixture);

@@ -270,6 +270,10 @@ public class CotabFireworksProgramTests
         Assert.Equal(3000, CotabFireworks.InstructionsPerMillisecond);
         Assert.Equal(TimeSpan.FromMilliseconds(1), CotabFireworks.MachineTime(3000));
         Assert.Equal(143, CotabFireworks.MachineTime(CotabFireworks.PassInstructions).Ticks); // 14.3 µs a pass
+        // A pixel call: 34 of the caller, 68 of Intr (counted, cotab_endgame_oracle.py --intr), 13 of DOSBox-X's BIOS.
+        Assert.Equal(68, CotabFireworks.IntrInstructions);
+        Assert.Equal(115, CotabFireworks.PixelCallInstructions);
+        Assert.Equal(81, CotabFireworks.IntrInstructions + CotabFireworks.BiosCallInstructions);
         // A full spark step (120 put back, 120 read, 120 drawn): 19.4 ms.
         var step = CotabFireworks.MachineTime(CotabFireworks.StepInstructions + 360 * CotabFireworks.PixelCallInstructions);
         Assert.InRange(step.TotalMilliseconds, 19.3, 19.5);

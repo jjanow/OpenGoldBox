@@ -5,6 +5,7 @@ TurboPascalRealTests (docs/re/cotab-ecl.md §5b "The end game").
 
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     cotab_endgame_oracle.py GAMEDIR OUT.json [N]
+    cotab_endgame_oracle.py GAMEDIR --intr          the instruction count of one Intr call (the fireworks' pace)
 
 Kinds (N scales the case counts, default 1):
 - real: the System unit's Real entries (START segment 0x8F7): add 112b, sub 1131, mul 113d, div 1143, compare 114d,
@@ -370,7 +371,34 @@ def make_recolour(o, rng, scale):
     return cases
 
 
+def count_intr(gamedir):
+    """Instructions of one Intr call (root:813b), the handler being a single IRET. Intr pushes its own segment and
+    offset 0x45 as the handler's return frame, so it must be entered through the Dos unit's segment (paragraph 0x813,
+    offset 0x0B): called as 0000:813B the frame names 0000:0045 and the run goes astray (s122)."""
+    from unicorn import UC_HOOK_CODE
+    with open(next(os.path.join(gamedir, f) for f in os.listdir(gamedir) if f.upper() == 'START.EXE'), 'rb') as f:
+        exe = f.read()
+    with open(next(os.path.join(gamedir, f) for f in os.listdir(gamedir) if f.upper() == 'GAME.OVR'), 'rb') as f:
+        ovr = f.read()
+    e = Emu(exe, ovr)
+    seg, _ = e.alloc(16)
+    e.wb(seg * 16, b'\xcf')                                   # the handler: IRET
+    e.wb(0x10 * 4, struct.pack('<HH', 0, seg))
+    rseg, _ = e.alloc(32)
+    e.wb(rseg * 16, struct.pack('<10H', 0x0C05, 0, 10, 20, 0, 0, 0, 0, 0, 0))
+    n = [0]
+
+    def step(_uc, _addr, _size, _ud):
+        n[0] += 1
+    e.uc.hook_add(UC_HOOK_CODE, step)
+    e.call((INTR >> 4, INTR & 15), args=(0x10, rseg, 0), limit=5000)
+    return n[0] - 2                                            # without the IRET and the sentinel's HLT
+
+
 def main(argv):
+    if len(argv) == 3 and argv[2] == '--intr':
+        print('Intr root:813b: %d instructions (the handler an IRET, not counted)' % count_intr(argv[1]))
+        return 0
     if len(argv) not in (3, 4):
         print(__doc__)
         return 2

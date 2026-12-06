@@ -44,7 +44,8 @@ public sealed class PictureAnimation
     /// <summary>
     /// Curse's CALL $6803 (<c>tpov_003c:2f23</c>, read s124): the current frame DS:7247 of the loaded set drawn at
     /// cell (3, 3) (<c>tpov_0110:000a</c>), then DS:7247 + 1, back to 1 once it is above the set's count DS:7246.
-    /// <paramref name="frames"/>: the set's count (0: no set, nothing to show; the index ends on its first value).
+    /// <paramref name="frames"/>: the set's count (0: no set: every pointer of the freed table is nil, so <c>000a</c>
+    /// draws nothing, and the index ends on 1, its first value, whatever it was).
     /// </summary>
     public void CallStep(int frames)
     {

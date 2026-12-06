@@ -339,6 +339,10 @@ public sealed class CombatScreen
     /// <summary>The fight runs Curse's program (its menu keys, <see cref="FightMenu.CotabMenuKey"/>).</summary>
     private bool Curse => _view.Fight?.Program == FightProgram.Cotab;
 
+    /// <summary>Space at the Aim menu of either program (PoR 0x15D53, Curse <c>tpov_008d:3b25</c>): the menu routine
+    /// returns it and Aim has no use for it, so its last step is made again (<see cref="AimKey.Other"/>).</summary>
+    public static bool AimMenuRepeatKey(ActionInput input) => input.NewInput is (InputDevice.Keyboard, "Space");
+
     /// <summary>What an extended key does at Curse's Aim menu (<c>tpov_008d:3b25</c>, the menu routine's key through
     /// <see cref="FightMenu.CotabMenuRead"/>): a cursor key or its digit opens the walk (Manual); another one ('5', the
     /// backslash, a function key) is no key of Aim's and makes its last step again (<see cref="AimKey.Other"/>). Null:
@@ -481,6 +485,13 @@ public sealed class CombatScreen
         if (Curse && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
         {
             answer = aimAnswer;
+            return true;
+        }
+        // Space at the Aim menu (both programs: the menu routine returns it, 0x2CC8C / tpov_0104:03d8, and Aim has no
+        // use for it): the last step again (AimKey.Other; DOSBox-X: Next, space = two candidates on).
+        if (_view.Mode == CombatMode.Aim && c.MenuPrompt is not null && AimMenuRepeatKey(input))
+        {
+            answer = AimKey.Other;
             return true;
         }
         if (input.Pressed(GameAction.MenuLeft)) _selected = (_selected + n - 1) % n;

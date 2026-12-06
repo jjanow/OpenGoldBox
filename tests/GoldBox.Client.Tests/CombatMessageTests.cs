@@ -314,8 +314,10 @@ public class CombatMessageTests
         Assert.Equal(notice == FightNotice.GodsIntervene ? null : (3, 3), view.Cursor);
     }
 
-    [Fact]
-    public void Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24()
+    [Theory]
+    [InlineData(FightProgram.Cotab)]
+    [InlineData(FightProgram.Por)] // PoR's 0x13965: the same calls (START 0x228C(0, 10), 0x2233; read s125)
+    public void Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24(FightProgram program)
     {
         // tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in the panel with row 24
         // blank, the hold, the panel kept; nothing affected: tpov_00ed:172c's line on row 24, the hold, the row
@@ -324,7 +326,7 @@ public class CombatMessageTests
         var view = new CombatView { Speed = 4, MovePrompt = "MOVE" };
         view.Fight = new Fight(new EclMemory(), new EncounterState(),
             new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
-        { Program = FightProgram.Cotab };
+        { Program = program };
         var chooser = new CombatChooser(q =>
         {
             if (q is DelayRequest)

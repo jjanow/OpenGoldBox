@@ -20,12 +20,25 @@ public class PorScriptSwitchViewTests
 {
     private const int ViewX = 24, ViewY = 24, Size = 88;
     private const byte TestScript = 98;
+    private const byte OverlandScript = 26;
 
     /// <summary>The game's scripts plus the test script (a whole block: 2-byte prefix, vectors, EXIT at $991F, code at $9920).</summary>
     private sealed class WithTestScript(IEclScriptSource inner) : IEclScriptSource
     {
         public byte[]? LoadBlock(int disk, int script)
         {
+            if (script == OverlandScript)
+            {
+                // por_test_saves.py's overland-page block: vector 4 = SAVE #0, [$49E6]; vector 0 = HMENU "WAIT".
+                var o = new List<byte> { 0, 0 };
+                for (int k = 0; k < 5; k++)
+                    o.AddRange([0x01, 0x01, (byte)(k == 4 ? 0x20 : k == 0 ? 0x27 : 0x1F), 0x99]);
+                o.AddRange(new byte[0x1F - 0x14]);
+                o.Add(0x00);                                                           // $991F EXIT
+                o.AddRange([0x09, 0x00, 0x00, 0x01, 0xE6, 0x49, 0x00]);                // $9920 SAVE #0, [$49E6]; EXIT
+                o.AddRange([0x2B, 0x01, 0x82, 0x6E, 0x00, 1, 0x80, 3, 0x5C, 0x12, 0x54, 0x00]); // $9927 HMENU; EXIT
+                return [.. o];
+            }
             if (script != TestScript)
                 return inner.LoadBlock(disk, script);
             var b = new List<byte> { 0, 0 };
@@ -121,6 +134,60 @@ public class PorScriptSwitchViewTests
             Press(GameAction.Confirm);                                // the switch's redraw: the new map and wall sets
             Assert.False(player.ViewHeld);
             Assert.Equal(2955, Apart(old, View(screen, input)));
+        }
+        finally
+        {
+            runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A switch whose rule draws no view (0x3FD2–0x3FF5: view mode 1 → 2–4, here a block 26 whose vector 4 stores
+    /// $49E6 = 0): the old script's 3D view stays in the window through the new script's vectors 0 and 1, until the
+    /// overland command routine draws its screen (START 0x36FE). DOSBox-X s125 (<c>por_test_saves.py DIR
+    /// B=overland-page</c>): 0 pixels of the view box change under vector 0's page, 6655 after its key (the tiles).
+    /// The Client drew the tiles under the page.
+    /// </summary>
+    [Fact]
+    public void The_old_view_stays_through_a_switch_to_the_overland_until_its_command_line()
+    {
+        if (Start() is not { } r)
+            return;
+        var (screen, game, runner, player, input) = r;
+        void Wait()
+        {
+            for (int guard = 0; guard < 4000 && runner.Busy && runner.Pending is null or DelayRequest; guard++)
+            {
+                Thread.Sleep(5);
+                input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                screen.Update(input);
+            }
+        }
+        void Press(GameAction a)
+        {
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            input.Inject(a);
+            screen.Update(input);
+            Wait();
+        }
+        try
+        {
+            var old = View(screen, input);
+            game.Vm.Scripts = new WithTestScript(game.Vm.Scripts!);
+            ushort step = game.Vm.Vectors[0];
+            byte[] code = [0x20, 0x00, OverlandScript, 0x00];         // NEWECL #26; EXIT
+            for (int i = 0; i < code.Length; i++)
+                game.Memory.Write((ushort)(step + i), code[i]);
+            Press(GameAction.Forward);
+            Assert.Null(runner.Fault);
+            Assert.Equal(OverlandScript, game.Vm.CurrentScript);
+            Assert.IsType<ChoiceRequest>(runner.Pending);             // vector 0's menu; the switch drew no view
+            Assert.Equal(3, game.Memory.ViewMode);
+            Assert.True(player.ViewHeld);
+            Assert.Equal(0, Apart(old, View(screen, input)));
+            Press(GameAction.Confirm);                                // the switch ends: the overland's screen
+            Assert.False(player.ViewHeld);
+            Assert.Equal(6655, Apart(old, View(screen, input)));
         }
         finally
         {

@@ -66,8 +66,8 @@ public static class CotabEndScreens
     /// stays (the set is freed: the spirit's recolour stops where it was). The spirit (block 0x4D under $4CFF: one
     /// frame, delay 0) is drawn once per pass through the recolour, and the pass lasts that draw's machine time
     /// (<see cref="FrameHold"/>): 12 passes at speed 4, each a redder picture, about 10 s (DOSBox-X s122; user s123:
-    /// the 3000-cycle pace, as the fireworks'). [?] Each pass's picture shows at the pass's start here; the program's
-    /// shows when its draw is done (the same pace, one pass earlier).
+    /// the 3000-cycle pace, as the fireworks'). The picture as loaded shows first (<c>:0bd6</c>, drawn before the loop);
+    /// each pass's redder one shows when its draw is done, the last as the loop ends.
     /// </summary>
     public static void Animate(ClientPlayer player, Func<PlayerRequest, object?> ask, int speed, CotabEndAnimation a,
         TurboPascalRandom random)
@@ -78,7 +78,22 @@ public static class CotabEndScreens
         if (a.AreaFlag) // $4CFF = 1: the PIC frame draw recolours (its own generator: see CotabRecolouredPicture)
             player.PictureRecolour = rc = new CotabRecolouredPicture(a.Pic, new TurboPascalRandom(random.Seed ^ 0x4CFF)) { Stepped = true };
         player.HeldPictureFrame = 0;
-        if (a.Loops == 0 || delays.Count == 0)
+        if (rc is not null && delays.Count > 0 && delays.All(d => d == 0))
+        {
+            // The loop's own draw recolours and only then puts the frame on the screen (tpov_0110:000a: root:3853,
+            // then root:2c23 / :3548), so the picture as loaded stands for the first pass and each redder one shows
+            // at its pass's end; the last one is drawn as the loop ends. The pass counter is a byte tested after
+            // the count, so 0 loops (speed 10, no menu gives it) is 256 passes here: the clock test of a delay-0
+            // frame passes after the first draw.
+            int passes = a.Loops == 0 ? 256 : a.Loops;
+            for (int pass = 0; pass < passes; pass++)
+            {
+                ask(new DelayRequest(FrameHold(speed, 0, true)) { Animation = true, Chained = true });
+                rc.NextDraw();
+            }
+            ask(new DelayRequest(TimeSpan.FromMilliseconds(20)) { Animation = true, Chained = true }); // the last draw on screen
+        }
+        else if (a.Loops == 0 || delays.Count == 0)
         {
             rc?.NextDraw();
             ask(new DelayRequest(TimeSpan.FromMilliseconds(20)) { Animation = true }); // one draw (on screen for a frame)
@@ -89,7 +104,10 @@ public static class CotabEndScreens
                 {
                     player.HeldPictureFrame = k;
                     rc?.NextDraw();
-                    ask(new DelayRequest(FrameHold(speed, delays[k], rc is not null)) { Animation = true, Chained = true });
+                    // The clock starts before the set is loaded (:0b8c, then tpov_0110:0103), so the first frame's
+                    // hold has run out by its first test: it stays for its two draws only.
+                    var hold = pass == 0 && k == 0 && delays.Count > 1 ? CotabEndGame.FirstFrameTime : FrameHold(speed, delays[k], rc is not null);
+                    ask(new DelayRequest(hold) { Animation = true, Chained = true });
                 }
         if (rc is not null)
             rc.Frozen = true;

@@ -154,6 +154,16 @@ public static class CotabEndGame
     }
 
     /// <summary>
+    /// How long <c>0b79</c>'s first frame stays on its first pass. The loop's clock is read before the picture set is
+    /// loaded (<c>:0b8c</c>; the load <c>tpov_0110:0103</c> with "LOADING...PLEASE WAIT" on row 24 took 1.6 s for block
+    /// 0x4A and 1.1 s for 0x4B in DOSBox-X at 3000 cycles, s125), so the first test finds the frame's hold (0.35 s and
+    /// less) already over: the frame is drawn twice (<c>:0bd6</c>, then the loop's draw) and the next one follows,
+    /// 0.05–0.06 s later (measured; machine time, the 3000-cycle pace). [?] A machine that loads the set faster than
+    /// the frame's hold would keep it for the rest of the hold.
+    /// </summary>
+    public static readonly TimeSpan FirstFrameTime = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
     /// One pass of <c>0b79</c> over the spirit (block 0x4D: one frame, delay 0, $4CFF set): the frame recoloured
     /// (<c>root:3853</c>) and drawn through the buffer, about 2.4 million instructions, 0.82 s at DOSBox-X's 3000 cycles
     /// (measured s122: 12 passes at speed 4, a change every 0.82 s, 10.2 s in all). Machine time, kept at the

@@ -39,6 +39,47 @@ public class CotabMemorizeProgramTests
         return x;
     }
 
+    /// <summary>
+    /// The slots' layout (s125, cotab-character-format.md "The memorised slots"): one flat list of 84 bytes from 0x1E.
+    /// The codec's sort is the program's <c>:086f</c> on every sort case, and its read (memorised = bytes 1..0x7F,
+    /// pending = bytes above 0x7F, in slot order) written back gives the program's sorted bytes again as a multiset
+    /// with the empty slots first, on every record the oracle's routines left.
+    /// </summary>
+    [OracleFact]
+    public void The_codec_sorts_and_reads_the_84_slots_as_the_program_leaves_them()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
+        int sorts = 0, records = 0;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            if (!k.GetProperty("result").TryGetProperty("record", out var after))
+                continue;
+            byte[] want = Convert.FromHexString(after.GetString()!).AsSpan(0x1E, 84).ToArray();
+            if (k.GetProperty("kind").GetString() == "sort")
+            {
+                byte[] got = Convert.FromHexString(k.GetProperty("creatures")[0].GetProperty("record").GetString()!)
+                    .AsSpan(0x1E, 84).ToArray();
+                GoldBox.Characters.CotabCharacterCodec.SortSlots(got);
+                Assert.Equal(want, got);
+                sorts++;
+            }
+            // the codec's view of the slots and its write of that view
+            var memorised = want.Where(b => b is > 0 and < 0x80).ToList();
+            var pending = want.Where(b => b >= 0x80).ToList();
+            byte[] written = new byte[84];
+            memorised.Concat(pending).ToArray().CopyTo(written, 0);
+            GoldBox.Characters.CotabCharacterCodec.SortSlots(written);
+            Assert.Equal(want.Order(), written.Order());
+            int filled = want.Count(b => (b & 0x7F) != 0);             // a pending id 0 (0x80) sorts with the empty slots
+            Assert.All(written.Take(84 - filled), b => Assert.Equal(0, b & 0x7F));
+            for (int i = 84 - filled + 1; i < 84; i++)
+                Assert.True((written[i - 1] & 0x7F) <= (written[i] & 0x7F));
+            records++;
+        }
+        Assert.Equal(60, sorts);
+        Assert.True(records >= 60);
+    }
+
     [OracleFact]
     public void Memorise_routines_match_tpov_009d()
     {

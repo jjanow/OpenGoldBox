@@ -294,9 +294,12 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   the menu does not stay) and the hold `root:57f9`; the panel is not cleared after it. With nothing affected the
   line goes on **row 24** (`tpov_00ed:172c`: row 24
   cleared, the text at column 0 in colour 10, the hold, row 24 cleared) while the cleric's line is still in the
-  panel; the panel goes at the end. PoR puts both lines in the panel. The Client does Curse's
-  (`CombatChooser.Notice`; test `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`): both frames
-  match DOSBox-X outside the map (the dice differ).
+  panel; the panel goes at the end. **PoR's routine 0x13965 does the same** (read in `por13` s125: the cleric's
+  line START 0x228C(0, 10), row 24 filled 0x2CED7, the hold 0x7E4E; nothing affected: the row-24 message START
+  0x2233, colour 10; the window cleared 0x2383 at the end; s117's "PoR puts both lines in the panel" was not from
+  the program). The Client does this on both DOS games; the Amiga's routine is not read `[?]`, it keeps both lines in the panel
+  (`CombatChooser.Notice`; test `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`, both
+  programs): Curse's two frames match DOSBox-X outside the map (the dice differ); PoR's are not run in DOSBox-X.
 - **Turned and destroyed, seen in DOSBox-X (s121)**, `MACHINE=ega CYCLES=3000`, speed 4, every changed frame
   grabbed with its time. Curse ships no monster with a turn row (record +0xE9 is 0 in all 81 MON<n>CHA.DAX blocks),
   so the test copy gets one: `tools/scripts/cotab_mon_patch.py MON1CHA.DAX 83 0xE9=1` (Lizard Man, the skeleton's
@@ -441,7 +444,7 @@ Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's fiv
 
 **Still PoR's under the Curse menu `[?]`** (each called as Core's PoR port on the Curse record):
 
-- Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; Aim, its walk `:3395` and Target `:31d8` run under the oracle s124).
+- Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; Aim, its walk `:3395` and Target `:31d8` run under the oracle s124, s125).
 - View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` run on `FightItemScreens` with Curse's entries, item use
   `:2478` and item handler `:1b04` (`cotab-items.md`, matched); their Trade / Drop / Spells / Halve / Join branches are
   PoR's ports on the Curse record.
@@ -563,9 +566,12 @@ and leave the same done, result, records, combat records, arena, items, effects,
     not a cursor key: '5' = 0x20, the backslash = 0x37, the function and Alt keys), and the loop's end calls `:3932`
     with it: after a Next such a key goes to the next candidate again (with the box's flight), after Target / Manual
     / Center it stays. Core: `AimKey.Other`; the Client sends it for such an extended key at Curse's Aim menu
-    (`CombatScreen.CotabAimMenuKey`). The byte is **not set before the first key**: Core starts it at 0
-    (`original-bugs.md`). Center and any other key also run the target check `:1143` again before the menu
-    (`AimKey.Center`).
+    (`CombatScreen.CotabAimMenuKey`), and `AimKey.Other` for space (`CombatScreen.AimMenuRepeatKey`). Center and any
+    other key also run the target check `:1143` again before the menu (`AimKey.Center`; the Client's Center goes to
+    Core since s125, so it clears the step).
+  - **The byte is not set before the first key: it is what the stack holds** (measured in DOSBox-X s125, below).
+    Core: `FightMenu.AimStepMenu` / `AimStepCast`, and the index step as the program's byte add
+    (`FightMenu.AimStepIndex`: 0 → the last entry, past the list → the first).
   - **After Target or the walk the list is built again and `:3932` is called with step 0**: the place is kept;
     when the list has become too short for it (an attack took a creature off the map) it wraps to the first entry
     and the box flies there from the square the old candidate stood on (the buffer's stale entry). With the place
@@ -573,11 +579,39 @@ and leave the same done, result, records, combat records, arena, items, effects,
   - In attack mode a done Target leaves the result = the candidate and its square (Core left it empty; nothing
     reads it there). A Target whose attack does not end the actions also leaves it set while Aim goes on; Core has
     none then (unread).
-- Not reached `[?]`: attack mode with square mode on a bare square (Target would run `:31d8` on a nil creature; no
-  caller passes both); an empty candidate list (the aimer is always in it); the step byte's real first value; the
-  defender off screen and the scripted knock-out / revival of the attack oracle (the cases keep the view test 1).
-  The Client keeps Center to itself (it does not reach Core, so a Center between a Next and a do-nothing key does
-  not clear the step there). PoR's 0x15D53 was not read for the repeated step (`AimKey.Other` does nothing in PoR).
+- **The extra cases (s125)**: `aim-oracle-extra.json` (written beside the fixture by the same script; seeds 0xA134 /
+  0xA135 / 0xA136, 400 a kind): the three kinds again with creatures **off screen** (the in-view test
+  `tpov_0121:0761` answers 0 for a random set), the attack oracle's scripted **knock-out** of the aimer (a hit's
+  trigger 2 / 3) and **revival** of creature 1 (trigger 0x0D), mostly attacks with a long reach and keys that take
+  Target more often (target: 28 knocked out, 54 revived; walk 6 / 12; aim 12 / 27). No difference from Core. The
+  program's off-screen facing (the bug Core fixed, "The attack") is put back by the test in `Fight.DefenderTurned`
+  for the creatures off screen, so the notes, backstab tests and turns after it compare as the program ran them
+  (without that 25 / 35 / 73 cases differ).
+- **Not reachable, read from the callers (s125)**: Aim has two callers, the turn menu `tpov_0057:0509` with the
+  constants (0xFF, 1, 0, 1) and the cast's aim `:2060` with attack mode 0; the walk `:3395` is called only by Aim
+  (`:3cd2`, `:3dac`) and Target `:31d8` only by Aim (`:3d19`) and the walk (`:37a0`). So attack mode never comes
+  with square mode, and Target is never run on a bare square (a nil creature). The candidate list `:388f` is the
+  target list `tpov_011c:08d8` around the aimer's own square with range 0x7F and both sides: the aimer is in it
+  (first, at distance 0: every oracle case), so it is never empty.
+- **The step byte's first value (DOSBox-X, s125)**: probe `tools/dosbox/aimprobe.s` (`dosbox-trace-method.md` "Aim
+  residue probe") at Aim's entry, the dragon fight of the cone probe with spells given to every member.
+  - The menu's Aim (BP 3D84): **0x73 at the first Aim of every turn** (10 turn starts, six members, three rounds,
+    before and after the dragon's turns). The cell is written by nothing between two Aims of one turn: Aim, Exit,
+    Aim: 0x73 again; after Next, Exit: 1; Prev: 0xFF; Next, Manual, Exit, Exit: 0; Center: 0; and View, Move
+    (Escape) or Use between the two Aims leave it (1 stayed 1). 0x73 as a step goes to the list's first entry (the
+    aimer) from anywhere in a list shorter than 116, so a do-nothing first key stays on the aimer; `a`, Next, space
+    showed the third candidate.
+  - The cast's aim (BP 3CD6, another cell): **0x1C at the first aim of every Cast** (Sleep three times, Charm Person
+    twice); through the abort question's No it keeps the last aim's step (Next 1, Prev 0xFF, Center
+    0, Exit alone unchanged). 0x1C goes 28 candidates on in a list of 29 or more, else to the first entry.
+  - Core: `FightMenu.AimStepAtTurnStart`, `CotabAimStepAtCast`; one cell for the turn's menu Aims, one for a cast's
+    aims (`original-bugs.md`). `[?]` not measured: an item's aim (Use: another depth; Core starts it like a cast),
+    a cast begun in an earlier round, and the turn menu's cell after a cast in the same turn (the cast's frames
+    lie over it; a cast that is aborted ends the turn, so no menu Aim follows one).
+- PoR's 0x15D53 is the same routine (read in `por13` and run in DOSBox-X s125: `combat-menu.md` "Aim", the step
+  byte): its space and Return make the last step again, its cell holds 0x73 at a turn's first Aim too. PoR's Target
+  0x15438 was read for the square: it stores the creature's own square (0x31321 / 0x31349) as Curse's `:31d8`
+  does, so the s124 fix in the shared `FightMenu.Manual` is PoR's behaviour too (read, not run).
 
 ## Not ported (each `[?]`)
 

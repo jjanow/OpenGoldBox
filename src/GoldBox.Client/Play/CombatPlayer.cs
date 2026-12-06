@@ -437,8 +437,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void TypeDelay()
     {
         if (View.Speed > 0 && Pauses && Typing())
-            ask(new DelayRequest(TimeSpan.FromMilliseconds(10 * View.Speed)) { Chained = true });
+            _typing.Wait(TimeSpan.FromMilliseconds(10 * View.Speed), t => ask(new DelayRequest(t) { Chained = true }));
     }
+
+    private readonly PacedPause _typing = new();
 
     /// <summary>The Amiga print's wait after a word (hunk 25 +0x1286: speed × 2 ticks, no typing-flag test).</summary>
     private void WordDelay()
@@ -1661,9 +1663,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 case AimKey k:
                     return k;
                 case "center":
+                    // 0x15D53 / tpov_008d:3b25: the view centred on the candidate, the step byte cleared, then the
+                    // loop again (the target check and the menu): Core's AimKey.Center
                     if (Square(c) is { } sq)
                         View.Center(sq.X, sq.Y);
-                    continue;
+                    return AimKey.Center;
                 case AimPick ap:
                     // A click on the creature shown targets it (when offered); on another creature, shows that one.
                     if (View.Fight?.Map?.At(ap.X, ap.Y) is { } picked)
@@ -1830,13 +1834,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 View.Cursor = null; // 0x1638E redraws the map after its message: the cursor box goes (DOSBox-X s24)
             return;
         }
-        if (View.Fight is { Program: FightProgram.Cotab } && notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
+        if ((View.Fight is { Program: FightProgram.Cotab } || !AmigaView.On)
+            && notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
         {
             // Curse's turn undead tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in
             // the panel from row 10 (tpov_00ed:1788 with no pause) with row 24 blank, the hold root:57f9, and the
             // panel is not cleared; with nothing affected tpov_00ed:172c puts its line on row 24 (column 0, colour
             // 10), holds and clears the row, the cleric's line still in the panel; the panel goes at the end
-            // (tpov_00ed:186f). PoR's lines both go in the panel.
+            // (tpov_00ed:186f). PoR's DOS routine 0x13965 does the same with its own copies of the four routines
+            // (START 0x228C(0, 10), 0x2CED7, 0x7E4E, 0x2233, 0x2383; read s125). The Amiga's is not read.
             if (notice == FightNotice.TurnsUndead)
             {
                 View.Page = null;

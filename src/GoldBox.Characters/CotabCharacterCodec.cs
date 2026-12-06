@@ -13,6 +13,22 @@ namespace GoldBox.Characters;
 public sealed class CotabCharacterCodec : ICharacterCodec
 {
     public const int RecordSize = 0x1A6, MemorizedSlots = 84, SpellCount = 100;
+
+    /// <summary>
+    /// The memorised slots as the program's Memorize leaves them (<c>tpov_009d:086f</c>, run after every pick): an
+    /// exchange sort on the byte without bit 7, i = 0..82, j = i..83, swapped when slot j is below slot i, so the empty
+    /// slots come first and the spells follow by id. The slots are one flat list (record 0x1E + i, i = 0..83; 0 empty,
+    /// the spell id, bit 7 = being memorised): no ranges per class or level, those come from the spell table. A changed
+    /// list is written this way because two readers start at slot 1 (the fight's AI <c>tpov_005a:060b</c>, the script
+    /// command SPELL): a spell in slot 0 is never found by them, and after the sort slot 0 is only used when all 84 are.
+    /// </summary>
+    public static void SortSlots(Span<byte> slots)
+    {
+        for (int i = 0; i < slots.Length - 1; i++)
+            for (int j = i; j < slots.Length; j++)
+                if ((slots[j] & 0x7F) < (slots[i] & 0x7F))
+                    (slots[i], slots[j]) = (slots[j], slots[i]);
+    }
     public const string FormatId = "cotab-dos", TableId = "cotab";
 
     public string Format => FormatId;
@@ -150,6 +166,7 @@ public sealed class CotabCharacterCodec : ICharacterCodec
                     throw new FormatException($"{c.Name}: {slots.Length} memorised spells, Curse holds {MemorizedSlots}");
                 r.AsSpan(0x1E, MemorizedSlots).Clear();
                 slots.CopyTo(r, 0x1E);
+                SortSlots(r.AsSpan(0x1E, MemorizedSlots));
             }
             if (sp.Table == TableId)
                 for (int i = 0; i < 15 && i < sp.Slots.Count; i++)

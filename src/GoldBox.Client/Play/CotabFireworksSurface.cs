@@ -174,10 +174,10 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
 /// <summary>
 /// The spirit's frames as the program leaves them: <c>tpov_0110:000a</c> with $4CFF ≠ 0 recolours the frame in place
 /// on every draw (<see cref="CotabRecolour.Spirit"/>), so the red grows with each redraw of <c>tpov_00ac:0b79</c>'s loop.
-/// The Client recolours once per frame it draws [?] (the program's count of redraws is its CPU's) from its own
-/// generator [?] (the program's draws move RandSeed by a CPU-set amount); <see cref="Stepped"/>: once per draw the
-/// program's loop made (<see cref="NextDraw"/>; the end game's spirit, a pass every
-/// <see cref="CotabEndGame.SpiritPassTime"/>). <see cref="Frozen"/>: the set is freed, the last frame stays on the
+/// The Client recolours from its own generator [?] (the program's draws move RandSeed by a CPU-set amount), once per
+/// draw the program's loop made (<see cref="Stepped"/>, <see cref="NextDraw"/>): the end game's spirit and the menu
+/// wait under a script's own $4CFF (<see cref="StartPasses"/>), a pass every <see cref="CotabEndGame.SpiritPassTime"/>;
+/// without <see cref="Stepped"/> once per frame the Client draws. <see cref="Frozen"/>: the set is freed, the last frame stays on the
 /// screen as it was.
 /// </summary>
 public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
@@ -196,6 +196,31 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
     /// <summary>The program's loop draws the frame once more (set on the worker; the next Client frame shows it).</summary>
     public void NextDraw() => Interlocked.Increment(ref _draws);
 
+    private static readonly System.Diagnostics.Stopwatch Wall = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>The clock of <see cref="StartPasses"/> (the tests set their own).</summary>
+    public Func<TimeSpan> Now { get; set; } = () => Wall.Elapsed;
+
+    private TimeSpan? _pass;
+    private TimeSpan _passesFrom;
+    private long _passes;
+
+    /// <summary>
+    /// The menu wait <c>tpov_0104:03d8</c> opened with $4CFF ≠ 0: every pass of its loop draws the frame through the
+    /// recolour (<c>:0522</c>–<c>:054b</c>), and a pass is as long as that draw, <paramref name="pass"/> (DOSBox-X at
+    /// 3000 cycles, s125, script 51's PIC 55: a redder picture every 0.82–0.83 s, the first one a pass after the menu
+    /// line). One <see cref="NextDraw"/> per pass from now on, until <see cref="Frozen"/>. A second call changes
+    /// nothing.
+    /// </summary>
+    public void StartPasses(TimeSpan pass)
+    {
+        if (_pass is not null || pass <= TimeSpan.Zero)
+            return;
+        _passesFrom = Now();
+        _passes = 0;
+        _pass = pass;
+    }
+
     /// <summary>Frame <paramref name="frame"/> (<paramref name="p"/>, the composed DOS frame) recoloured once more
     /// (<see cref="Stepped"/>: once for each draw asked since the last one, or as it stands).</summary>
     public DaxPicture Draw(int frame, DaxPicture p)
@@ -206,6 +231,13 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
         {
             if (!_frames.TryGetValue(frame, out var px))
                 _frames[frame] = px = p.Items[0].ToArray();
+            if (Stepped && !Frozen && _pass is { } pass)
+            {
+                long due = (Now() - _passesFrom).Ticks / pass.Ticks;
+                if (due > _passes)
+                    Interlocked.Add(ref _draws, (int)Math.Min(due - _passes, 1000));
+                _passes = due;
+            }
             for (int n = Stepped ? Interlocked.Exchange(ref _draws, 0) : Frozen ? 0 : 1; n > 0; n--)
                 CotabRecolour.Spirit(px, p.Height, p.Width / 8, random);
             return DaxPicture.Create(p.Width, p.Height, p.X, p.Y, [px.ToArray()], delay: p.Delay);

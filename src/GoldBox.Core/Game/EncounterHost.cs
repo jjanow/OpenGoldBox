@@ -615,7 +615,8 @@ public sealed class EncounterHost : IEclHost
                     Memory.BigPictureRedraw = true;
                     if (Explore.CotabPictures.ViewRedraw(Memory, Outdoors, Vm?.LeaveArea ?? false, null))
                         Ui.RestoreView();
-                    Explore.CotabBackdrop.LatchSky(Memory);
+                    if (!(Vm?.LeaveArea ?? false)) // tpov_010d:00ba stores nothing with DS:4FE0 set
+                        Explore.CotabBackdrop.LatchSky(Memory);
                     Ui.ViewRedrawn();
                     Memory.ViewRedrawFlags = ViewRedraw.None;
                     Memory.PictureShown = false;

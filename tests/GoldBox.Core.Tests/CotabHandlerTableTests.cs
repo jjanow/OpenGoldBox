@@ -240,8 +240,9 @@ public partial class CotabSpellProgramTests
     /// (<see cref="EffectHandlers.CampSpells"/>). Readying an item whose kind byte is 0x80 (Curse's item handler
     /// tpov_00af:1b04, kind 0) runs handler 0x80, the fire breath, with the item as its record: in the first round
     /// (DS:75A7 = 0) its byte 3 becomes 3, DS:6FAF the fire element, and the camp pick tpov_00c2:114d of spell 0x3D
-    /// (target mode 0) leaves the list as the current character and picks nothing. (The program's way: the engine's fix
-    /// runs 0x93 instead, <see cref="Readying_a_kind_0x80_item_adds_its_effect_with_the_fix"/>.)</summary>
+    /// (target mode 0) leaves the list as the current character and picks nothing. (A made-up way in: the program's
+    /// item call goes to 0x93 whatever the id, <see cref="Readying_a_kind_0x80_item_adds_its_effect_with_the_fix"/>;
+    /// <c>asProgram</c> only hands the id on.)</summary>
     [HandlerOracleFact]
     public void Fire_breath_runs_outside_a_fight_with_the_camp_pick()
     {
@@ -265,8 +266,8 @@ public partial class CotabSpellProgramTests
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("needs the spells"));
     }
 
-    /// <summary>The fix (decided s113): readying MOGION's item (kind byte 0x80, +0x3D = 0x59) adds effect 0x59 through
-    /// handler 0x93, unreadying removes it; no breath.</summary>
+    /// <summary>The program (tpov_00e3:00c7 with DS:759C set, read s125; s113 took it for a fix): readying MOGION's item
+    /// (kind byte 0x80, +0x3D = 0x59) adds effect 0x59 through handler 0x93, unreadying removes it; no breath.</summary>
     [HandlerOracleFact]
     public void Readying_a_kind_0x80_item_adds_its_effect_with_the_fix()
     {

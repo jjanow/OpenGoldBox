@@ -584,6 +584,55 @@ public class FightMenuTests
         Assert.Equal(8, near[FightRules.Hp]);
     }
 
+    /// <summary>Aim's step byte (0x15D53 [bp-0xDD], the same in Curse's tpov_008d:3b25; DOSBox-X with the probe
+    /// tools/dosbox/aimprobe.s, docs/re/combat-menu.md "Aim"): a key Aim has no use for (PoR: space, Return) makes
+    /// the stored step again. At a turn's first Aim the stack holds 0x73, which goes to the list's first entry; the
+    /// cell outlives Aim, so a later Aim of the same turn starts with the step the last one ended on.</summary>
+    [Fact]
+    public void A_key_Aim_has_no_use_for_makes_the_last_step_again_and_the_step_outlives_Aim()
+    {
+        var hero = Creature("H");
+        var a = Creature("G1", hostile: true);
+        var b = Creature("G2", hostile: true);
+        var c = Creature("G3", hostile: true);
+        var s = Make([(hero, 4, 4), (a, 4, 5), (b, 4, 7), (c, 4, 9)], null, 10, 1);
+        var menu = s.Menu(hero);
+        foreach (var k in new[] { AimKey.Other, AimKey.Next, AimKey.Other, AimKey.Other, AimKey.Other, AimKey.Exit })
+            s.Script.Aims.Enqueue(k);
+        Assert.False(menu.Aim());
+        // the first key: 0x73 on from the first entry is past the list, so the first entry; then Next and three repeats
+        Assert.Equal([hero, hero, a, b, c, hero], s.Script.AimShown.Select(v => v.Candidate));
+        // the next Aim of the turn: the step is still Next's
+        s.Script.AimShown.Clear();
+        foreach (var k in new[] { AimKey.Other, AimKey.Prev, AimKey.Exit })
+            s.Script.Aims.Enqueue(k);
+        Assert.False(menu.Aim());
+        Assert.Equal([hero, a, hero], s.Script.AimShown.Select(v => v.Candidate));
+        // now Prev's; Center clears it
+        s.Script.AimShown.Clear();
+        foreach (var k in new[] { AimKey.Other, AimKey.Center, AimKey.Other, AimKey.Exit })
+            s.Script.Aims.Enqueue(k);
+        Assert.False(menu.Aim());
+        Assert.Equal([hero, c, c, c], s.Script.AimShown.Select(v => v.Candidate));
+        // a new turn's menu starts at 0x73 again
+        Assert.Equal(FightMenu.AimStepAtTurnStart, s.Menu(hero).AimStepMenu);
+    }
+
+    /// <summary>0x15B84's index step: a byte add, 0 = the last entry, past the list = the first.</summary>
+    [Fact]
+    public void Aims_step_wraps_as_the_programs_byte_does()
+    {
+        Assert.Equal(1, FightMenu.AimStepIndex(0, 1, 4));
+        Assert.Equal(0, FightMenu.AimStepIndex(3, 1, 4));
+        Assert.Equal(3, FightMenu.AimStepIndex(0, 0xFF, 4));
+        Assert.Equal(2, FightMenu.AimStepIndex(2, 0, 4));
+        Assert.Equal(0, FightMenu.AimStepIndex(2, 0x73, 4));   // a turn's first Aim
+        Assert.Equal(0, FightMenu.AimStepIndex(0, 0x1C, 28));  // Curse's cast: the first entry in a list of 28
+        Assert.Equal(28, FightMenu.AimStepIndex(0, 0x1C, 29)); // 28 on in a longer one
+        Assert.Equal(0, FightMenu.AimStepIndex(3, 0xA0, 40));  // PoR's cast
+        Assert.Equal(39, FightMenu.AimStepIndex(95, 0xA0, 40)); // the byte wraps to 0: the last entry
+    }
+
     [Fact]
     public void Aim_range_and_Target_rules_for_ranged_weapons()
     {

@@ -236,8 +236,8 @@ public class ItemsPageCommandTests
         Assert.Equal(6, c[0x138]);
     }
 
-    /// <summary>MOGION's item (kind byte 0x80, +0x3D = 0x59) readied in the camp on Curse: the fix's item power 0x93
-    /// adds effect 0x59, unready removes it (decided s113).</summary>
+    /// <summary>MOGION's item (kind byte 0x80, +0x3D = 0x59) readied in the camp on Curse: the item power 0x93
+    /// adds effect 0x59, unready removes it (the program's own way, read s125).</summary>
     [Fact]
     public void Curse_ready_outside_a_fight_adds_the_kind_0x80_items_effect()
     {

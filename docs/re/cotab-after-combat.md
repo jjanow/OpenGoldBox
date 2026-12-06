@@ -120,6 +120,22 @@ PoR's 0x644B with Curse's line strings (CS:1024 base, CS:1046 / 105B with money 
   to 5, 11 or **0x4D**, and only while that character is in play (+0x196 ≠ 0). The three ids are all named Detect
   Magic in Curse's spell names (0x4D: casting class 1 in the spell table, ids 77–80). `LootRules.DetectSpell`. D
   casts through `tpov_00c2:12e1(spell)`.
+- **Take's item list** `:0dfc` / `:0d2b` (s125): the window `root:1330` (the full-screen frame, **no title**), every
+  treasure item named (`tpov_00ed:0466`), then the list routine `tpov_0104:0e9f` with the window (1, 1)–(38, 22),
+  colours 13 / 10 / 15, the prompt CS:0D1E and the word list, from the position word (0 at the start): **22 rows from
+  row 1** (PoR: a "Loot" title on row 1 and 19 rows from row 4). T or Return gives the lit item through the copy step
+  `tpov_0048:034c` and unlinks it from DS:6FA6; anything else, or an empty list, leaves; `tpov_00ed:2a29` at the end.
+  Client: `VenueScreens.ItemPage` (`CotabItemPageFirstRow`, `CotabItemPageRows`; the shop's Buy passes the same window,
+  `cotab-shops.md` §2). **Played s125 against DOSBox-X** (ECL3 block 18's fight with MOGION; `MACHINE=ega
+  CYCLES=20000`, the Client `--art dos`): test copy `cotab_mon_patch.py MON3CHA.DAX <24|25|17> 0x78=1 0x12C=1 0x1A4=1
+  0x1E..0x29=0 0x73=0 0x199=0 0x124=50 0x19A=50 0x19B=50` (hit points 1, no spells, THAC0 0, AC 10; with hit points 1
+  alone the party is destroyed by the Hold Persons, with attacks 0 the monsters never close in), save
+  `cotab_test_save.py GAME SAVEDIR E --script 18 --pos 0,0,0 --code 0x9D80=09000001e64b01014197 --vector 4=0x9D80
+  --cell 0x7EC6=100` (SAVE 0 → $4BE6; GOTO $9741, the script's own CLRMON / LOADMON × 3 / COMBAT), every member on
+  Quick (`fight_frames.py grab … --rule 'VIEW AIM=q' --rule 'CONTINUE BATTLE=n'`: both sides ask "CONTINUE BATTLE"
+  once the last monster is down). The summary (3475 each), the take's page 1, page 2 after Next (the last 22 of the 23
+  items) and page 1 after Prev: 0 of 64,000 pixels apart; the loot menu differs only in the hit points (dice) and the
+  Client's help lines. Before s125 the Client drew PoR's page (title, 19 rows).
 - V `tpov_00af:0b70` (View), T `:0f2e` (Take), P `tpov_00ba:0527` (Pool, refused when the key came extended: Down),
   S `tpov_00ba:0659` (Share), E / Escape: the exit question (CS:1073, CS:1093, CS:106A; `tpov_004c:17aa`) when money
   or items are left.

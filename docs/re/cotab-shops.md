@@ -26,6 +26,9 @@ ports on Curse's record).
   price: class 1, 2, 4, 8 shift the value right by 4, 3, 2, 1; 32, 64, 128 shift it left by 1, 2, 3 (a word); any
   other class shows the value. The row is written into the item's name field and `tpov_00ed:0466` builds the name
   again after the list. DS:72AE := 0; the list routine `tpov_0104:0e9f` with the window (1, 1)–(38, 22).
+  So the stock fills rows 1–22 with no title row, as the loot's take (seen in DOSBox-X s125,
+  `cotab-after-combat.md` §8); the Client's page does the same since s125 (it drew PoR's "Shop" title and 19 rows).
+  The Buy page itself is not compared with DOSBox-X `[?]`.
 - Buy starts the position word at 0 (PoR: 1) and DS:4806 := 1. B or Return buys the lit item; any other key leaves.
 - The charged price [bp−8] uses the same shifts, but has **no branch for the other classes**: in a class-16 shop it
   is whatever the shop menu's call left in that stack word (under emulation 15, the menu routine's colour argument;

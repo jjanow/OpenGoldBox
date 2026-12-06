@@ -606,12 +606,14 @@ public static class CampScreens
 
         public bool StopAsked()
         {
-            // The program checks the keyboard every tick (0x24B1D, START keypressed); so does the Client, a frame a tick.
-            // Curse (tpov_00b6:0cef) has no wait in the loop either, and at DOSBox-X's 3000 cycles a tick is 3 ms: every
-            // rest-time line (each 5th tick) falls on a screen refresh of its own, a day's 57 lines in 0.86 s (s122).
-            // So Curse's rest takes a Client frame only for a tick that follows a drawn line (user, s123); a key
-            // pressed meanwhile is answered there, at most four ticks late (12 ms of the program's time).
-            if (c.CotabCast && !_lineDrawn)
+            // The program checks the keyboard every tick (0x24B1D, START keypressed) and has no wait in the loop
+            // (PoR 0x24A66, Curse tpov_00b6:0cef): at DOSBox-X's 3000 cycles a tick is 3 ms on both, so every rest-time
+            // line (each 5th tick) falls on a screen refresh of its own (Curse s122: a day's 57 lines in 0.86 s; PoR
+            // s125: nine lines 13–25 ms apart, 48 ticks in 0.16 s, before an encounter ended the rest). So the rest
+            // takes a Client frame only for a tick that follows a drawn line (user, s123, for Curse; PoR brought to
+            // it s125; was a frame a tick, 4.8 s a day); a key pressed meanwhile is answered there, at most four
+            // ticks late (12 ms of the program's time). [?] The Amiga's pace is not measured: a frame a tick.
+            if (!AmigaView.On && !_lineDrawn)
                 return false;
             _lineDrawn = false;
             if (c.Dialog.Ask(new DelayRequest(Poll) { ReportInput = true }) is not true)

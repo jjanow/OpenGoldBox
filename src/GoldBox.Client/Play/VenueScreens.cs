@@ -168,16 +168,17 @@ public static class VenueScreens
     /// letter or Return leaves the list (0x706D, 0x61BC). The Amiga passes the same window and positions (hunk 22
     /// +0x5418–0x545E, hunk 19 +0x7F0–0x86C). <paramref name="prompt"/>: the caller's own prompt as the program has it
     /// (the Amiga's take passes "Items:" with no space, <see cref="AmigaView.LootItemsPrompt"/>, so its words start
-    /// right after the colon); null: "Items: " (DOS, and the Amiga's Buy).
+    /// right after the colon); null: "Items: " (DOS, and the Amiga's Buy). On Curse the list takes the whole window and
+    /// there is no title (<see cref="CotabItemPageFirstRow"/>).
     /// </summary>
     public static ListRequest ItemPage(TradeContext t, string title, string word, IReadOnlyList<string> rows, int position,
         string? prompt = null) =>
-        new([], rows, [word, "EXIT"], 1, FirstRow: ItemPageFirstRow)
+        new([], rows, [word, "EXIT"], 1, FirstRow: t.Cotab ? CotabItemPageFirstRow : ItemPageFirstRow)
         {
             Selected = position,
             RowActions = new HashSet<int> { 0 },
-            Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, ItemPageRows, 1),
-            Spell = new SpellPageLayout("", 15, AmigaView.Case(title.Trim()))
+            Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, t.Cotab ? CotabItemPageRows : ItemPageRows, 1),
+            Spell = new SpellPageLayout("", 15, t.Cotab ? "" : AmigaView.Case(title.Trim()))
             {
                 CentredTitle = true,
                 AmigaTitlePen = AmigaView.On ? WindowTitlePen : null,
@@ -207,6 +208,13 @@ public static class VenueScreens
 
     /// <summary>The item page's list window (1, 4)–(38, 22): its first row and its rows.</summary>
     public const int ItemPageFirstRow = 4, ItemPageRows = 19;
+
+    /// <summary>
+    /// Curse's item page: the loot's take (<c>tpov_0045:0d2b</c>: the window <c>root:1330</c>, no title) and the shop's
+    /// Buy (<c>tpov_0048:004e</c>) both pass the list routine <c>tpov_0104:0e9f</c> the window (1, 1)–(38, 22): 22 rows
+    /// from row 1 and no title row (DOSBox-X s125, the take after ECL3 block 18's fight: 23 items, 22 a page).
+    /// </summary>
+    public const int CotabItemPageFirstRow = 1, CotabItemPageRows = 22;
 
     /// <summary>
     /// A stock row (0x6D04): 30 spaces, the value right-aligned in them, then the name copied over from the first

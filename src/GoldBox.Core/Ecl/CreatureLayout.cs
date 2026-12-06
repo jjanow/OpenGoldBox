@@ -303,8 +303,8 @@ public sealed class CreatureLayout
         [CreatureField.Abilities] = S(0x011, 6, 2),
         [CreatureField.StrengthExceptional] = S(0x01C),
         [CreatureField.StrengthExceptionalPermanent] = S(0x01D),
-        [CreatureField.SpellsMemorised] = S(0x01E, 84),
-        [CreatureField.SpellPrepHours] = S(0x072), // [?] talonius only; 0 in every shipped record
+        [CreatureField.SpellsMemorised] = S(0x01E, 84), // one flat list (0 empty, id, bit 7 pending); class / level from the spell table
+        [CreatureField.SpellPrepHours] = S(0x072), // written by the camp's memorise tpov_009d:0032, counted down by the rest
         [CreatureField.Thac0Base] = S(0x073),
         [CreatureField.Race] = S(0x074),
         [CreatureField.Class] = S(0x075),

@@ -45,11 +45,12 @@ public static class CotabItemHandler
     /// <summary>
     /// <c>tpov_00af:1b04</c> on <paramref name="c"/> (the current creature) for <paramref name="item"/>:
     /// <list type="bullet">
-    /// <item>0: DS:759C = 1; the effect handler of the kind byte (<see cref="ICotabItemCalls.CallHandler"/>, removed when unreadied).
-    /// The kind byte is then 0x80, Curse's fire breath; the one shipped item with it (MOGION's, MON3ITM block 24) carries
-    /// PoR's numbering, where 0x80 adds the item's effect +0x3D. <b>Fixed</b> (decided s113, docs/re/original-bugs.md):
-    /// the handler run is Curse's own for that, 0x93 (the item's effect added on ready, removed on unready);
-    /// <paramref name="asProgram"/> keeps the program's 0x80 for the oracle tests.</item>
+    /// <item>0: DS:759C = 1 and the handler call <c>tpov_00e3:00c7</c> with the kind byte as its id (the kind byte is then
+    /// 0x80). With DS:759C set that call goes to DS:720C, the item power 0x93 <c>tpov_0064:26d3</c>, whatever the id: the
+    /// item's effect +0x3D added on ready, removed on unready (<see cref="ICotabItemCalls.CallHandler"/> with
+    /// <see cref="ItemPowerHandler"/>). Read s125; s112 took the id argument for the handler run (the fire breath 0x80)
+    /// and s113 "fixed" it to 0x93, which is what the program does. <paramref name="asProgram"/> passes the id argument
+    /// as the program pushes it, for the oracle's log of the trapped call.</item>
     /// <item>1 (more first- to third-level magic-user slots): readied, the slots +0x137..+0x139 each doubled; unreadied, the
     /// slots rebuilt from the magic-user level L (+0x10E plus the old +0x116 when <c>tpov_00fe:13d1</c>, a signed byte):
     /// +0x137..+0x13B = 0, +0x137 = 1, then for each level 2..L the row DS:44AB + 5 × level added; then every memorised
@@ -62,7 +63,8 @@ public static class CotabItemHandler
     /// </list>
     /// </summary>
     /// <param name="mageSlotRows">DS:44AB on, at least <see cref="MageSlotRowsLength"/> bytes (kind 1 unreadied).</param>
-    /// <param name="asProgram">Kind 0 runs the program's handler 0x80 (the fire breath), not the fix's 0x93.</param>
+    /// <param name="asProgram">Kind 0 passes the call's id argument (the kind byte), as the oracle logs the trapped call;
+    /// not what the program then runs (0x93).</param>
     public static Flags Run(EclCharacter c, byte[] item, bool readied, ICotabItemCalls calls, SpellTable spells,
         ReadOnlySpan<byte> mageSlotRows, bool asProgram = false)
     {

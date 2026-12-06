@@ -201,7 +201,7 @@ the 25 blocks.
 | 28 | ROB | 3 | 3 | 0x287F | v3 is the item chance (PoR: v2 twice); money and items as PoR at 0xFB / 0x14D | 10 |
 | 29 | ENCMENU | 14 | 14 | 0x29C6 | | |
 | 2A | GETTABLE | 3 | 3 | 0x1748 | | |
-| 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2; its menu is the helper `tpov_004c:17aa` (PoR 0x8B57): an extended key runs the party selection `tpov_00af:32cf` and the list `tpov_00ed:0798`, then the menu again (DOSBox-X s120: End on the press-enter line lights the next member; `ClientPlayer.HorizontalMenu`) | |
+| 2B | HMENU | 2+n | 0 | 0x19BD | count = operand 2; its menu is the helper `tpov_004c:17aa` (PoR 0x8B57): an extended key runs the party selection `tpov_00af:32cf` and the list `tpov_00ed:0798`, then the menu again (DOSBox-X s120: End on the press-enter line lights the next member; `ClientPlayer.HorizontalMenu`). PoR's HMENU 0x1E17 calls its helper at 001F:1232 and runs the same way in DOSBox-X (s125, v1.3: End the next member, Left / PgDn / F5 the first, Home the one before). Left and the other arrows pick the first member in both programs; the Client keeps its own arrows there, a standing decision (user s50, `shop-format.md` "Party selection"), not an open item | |
 | 2C | PARLEY | 6 | 6 | 0x30C0 | | |
 | 2D | CALL | 1 | 1 | 0x382C | raw ids (§6) | 167 |
 | 2E | DAMAGE | 5 | 5 | 0x3261 | f bit 0x10 hits a saved creature too; the wipe flag is DS:4FE0 (§5a) | 24 |
@@ -217,7 +217,7 @@ the 25 blocks.
 | 3A | DELAY | 0 | 0 | 0x3214 | | |
 | 3B | SPELL | 3 | 3 | 0x373C | no residue; every member searched; real destinations (§5a) | 2 |
 | 3C | PROTECT | 1 | 1 | 0x3B48 | **the copy-protection check**: DS:8B62–8B63 and DS:8B7C cleared; the operand is loaded and **never read**; `tpov_003f:0118` (the translation-wheel question) and a redraw (`tpov_00ed:2a29`). `[?]` What a wrong answer does | 1 |
-| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1. DS:8B88 is the area loop's "whole layout owed" byte (§7, "The loop's redraw"); DS:8B7A has **no reader** (s122: the Ghidra project lists four references to it, all writes, `tpov_003c:00e4`, `:2d78`, `tpov_0060:04d1`, `:0863`, and its neighbours DS:8B79 / 8B7B are read as bytes only; s117: four writes in GAME.OVR, here, EXIT `tpov_003c:00e4` := 0 and the two inits, none in START). The frame draw `tpov_0110:000a(ptr, flag, col, row)` draws nothing for a nil pointer; else, with $4CFF = 0 and flag 0 the plain copy `root:3347`, otherwise (the flag is 1 here) the recolour `root:3853` while $4CFF ≠ 0 and `root:2c23` unmasked at cell (col − 1, row − 1) + the view blit `root:3548`: the first frame of **whatever set is in DS:7246** (PIC, SPRIT, …) goes to (3, 3) at its own size. No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` (a PIC set's frame is drawn, and since s122 a sprite set's first frame: `ViewPictureKind.SpriteSetFrame`, the stored pixels unmasked with their top-left at the box's corner, as `root:47ba` copies them: it reads the frame's height and width words only. The frame draw is ported whole, `CotabPictures.FrameDraw`, equal to the program on 600 emulated calls, `tools/scripts/cotab_framedraw_oracle.py`, `CotabFrameDrawProgramTests`; the two flag bytes of `root:2c23` are pushed as words whose high byte is whatever AH held. s121, all 25 scripts disassembled: the sprite loader `tpov_004c:0580` is called by SETUPMON, APPROACH and ENCMENU only; CLEARBOX is in scripts 80 / 81 (11 town and area entries: `CLEARBOX; NEWECL n`, or `$4BE6 := 1; CLEARBOX; $4BE6 := 0; PICTURE 80`), 82 (three `CLEARBOX; PICTURE`), 4 ($865F `CLEARBOX; NEWECL 80`) and 16 ($9AD5, the first-entry scene called from the init, before any of its encounters). So a set left by an evaded overland encounter can still be loaded at an entry's CLEARBOX, but in every case the next opcode draws the same 88 × 88 box again (the PICTURE, or the new script's view) with no key wait or delay between: the sprite frame is never seen standing. DOSBox-X s121 at script 16's entry: the blank box, as the Client. `[?]` Not seen in DOSBox-X for that reason: the sprite frame's look rests on the program text) | |
+| 3D | CLEARBOX | 0 | 0 | 0x3641 | `tpov_003c:2d38` (s116; **not PoR's blank**): PC + 1, the 3D layout `root:1466` (rows 1–22 cleared, text window included; frame, column 16, divider row 16, the gold view box), the party list `tpov_00ed:0798` and the position line `:2b66` (each skipped while DS:4FD3 = 3), the loaded set DS:7246's first frame at (3, 3) (`tpov_0110:000a`; a set freed by `:0556` is zeroed, so nothing after a big picture), the position line again, DS:8B88 := 0, DS:8B7A := 1. DS:8B88 is the area loop's "whole layout owed" byte (§7, "The loop's redraw"); DS:8B7A has **no reader** (s122: the Ghidra project lists four references to it, all writes, `tpov_003c:00e4`, `:2d78`, `tpov_0060:04d1`, `:0863`, and its neighbours DS:8B79 / 8B7B are read as bytes only; s117: four writes in GAME.OVR, here, EXIT `tpov_003c:00e4` := 0 and the two inits, none in START). The frame draw `tpov_0110:000a(ptr, flag, col, row)` draws nothing for a nil pointer; else, with $4CFF = 0 and flag 0 the plain copy `root:3347`, otherwise (the flag is 1 here) the recolour `root:3853` while $4CFF ≠ 0 and `root:2c23` unmasked at cell (col − 1, row − 1) + the view blit `root:3548`: the first frame of **whatever set is in DS:7246** (PIC, SPRIT, …) goes to (3, 3) at its own size. No big picture stays (§5b). `CotabPictures.ClearBox`, `ClientPlayer.ClearBoxCotab` (a PIC set's frame is drawn, and since s122 a sprite set's first frame: `ViewPictureKind.SpriteSetFrame`, the stored pixels unmasked with their top-left at the box's corner, as `root:47ba` copies them: it reads the frame's height and width words only. **Seen in DOSBox-X s125** (test save: script 1 at 5,5 facing south, the step vector = SETUPMON 2, 2, 2; HMENU; CLEARBOX; HMENU): the blank box with the set's first, largest frame at its left; against the Client 267 pixels, all the frame's outline (colour 13 in the file, 0 on the screen, as in the masked draw): fixed (`ViewPictures.Draw`), 0 pixels now; `CotabViewRedrawTests.Clearbox_with_a_sprite_up_draws_the_sets_first_frame_with_a_black_outline` holds DOSBox-X's colour counts. The frame draw is ported whole, `CotabPictures.FrameDraw`, equal to the program on 600 emulated calls, `tools/scripts/cotab_framedraw_oracle.py`, `CotabFrameDrawProgramTests`; the two flag bytes of `root:2c23` are pushed as words whose high byte is whatever AH held. s121, all 25 scripts disassembled: the sprite loader `tpov_004c:0580` is called by SETUPMON, APPROACH and ENCMENU only; CLEARBOX is in scripts 80 / 81 (11 town and area entries: `CLEARBOX; NEWECL n`, or `$4BE6 := 1; CLEARBOX; $4BE6 := 0; PICTURE 80`), 82 (three `CLEARBOX; PICTURE`), 4 ($865F `CLEARBOX; NEWECL 80`) and 16 ($9AD5, the first-entry scene called from the init, before any of its encounters). So a set left by an evaded overland encounter can still be loaded at an entry's CLEARBOX, but in every case the next opcode draws the same 88 × 88 box again (the PICTURE, or the new script's view) with no key wait or delay between: the sprite frame is never seen standing. DOSBox-X s121 at script 16's entry: the blank box, as the Client. `[?]` Not seen in DOSBox-X for that reason: the sprite frame's look rests on the program text) | |
 | 3E | DUMP | 0 | 0 | 0x3B7A | PC + 1; removal `tpov_00a7:3a25(1, 0)`; the new current character becomes the selected one (DS:47FF); party list redraw | 5 |
 | 3F | FIND SPECIAL | 1 | 1 | 0x3BAE | flags cleared; "=" when `tpov_00ed:2345` finds effect v on the current character (the list at record 0xF2, next +5, byte 0 the id), else "≠" | 2 |
 | 40 | DESTROY ITEMS | 1 | 1 | 0x3C02 | each member in list order (next +0x189); each item (list +0x14D, next +0x2A) whose byte +0x2E is v goes to `tpov_00ed:159c` (unlinked, freed); then `tpov_00ed:0c20` on the member (item / stat recalculation, `[?]` not modelled). The current character is not changed | 13 |
@@ -313,6 +313,10 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
   - 20 Resist Fire (`:0480`) and 25 Invisibility (`:06c6`): only when not run for a removal (first argument 0); 25
     takes the 4 off only when the current character lacks 0x18 (PoR: always).
   - 37 Blink (`:0b80`): combat record (+0x18D) byte 3 **equal to 0** (PoR: above 0) → no target, attack roll 0xFF.
+    Byte 3 is the initiative here as in PoR (read s125): the end of actions `tpov_00ed:27e4` zeroes it (+3, +0, +7,
+    +6), the fight's Cast `tpov_008d:276d` takes the casting delay from it, the round's start rolls it. So Curse's
+    blinker cannot be chosen once its actions are over for the round (PoR's test is the other way round: before it
+    has acted).
     `[?]` whether byte 3 is still the initiative in Curse's combat record.
   - 47 (`:1153`): other creature from combat record +0x0A; the current character of type 2 or 10 and size (AND 0x7F)
     2 → − 4 (PoR: type 1 and the giant names). 48 (`:11a2`): type 1 and size 2 → − 4 (PoR: two names).
@@ -320,7 +324,9 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
     54 is empty): bit 0 → save + 2; else bit 1 and DS:5D0B = 0 → damage × 2 (fixed to DS:6FC2: `original-bugs.md`).
   - DS:6FC2 is the last saving throw's result (`tpov_00e3:12f1`: 1 at its start and while it runs the class-12
     trigger, 0 on a natural 1, 1 on a 20, else roll ≥ the save byte); `EffectCells.SaveSucceeded`.
-  The other trigger classes' Curse lists were not read `[?]`: they run nothing for Curse, with a diagnostic.
+  The other classes' lists (1–0x17) are in `cotab-fight.md` "Trigger lists" (`EffectHandlers.CotabClasses`, read s104
+  and matched on every class 0–255 by `cotab_moves_oracle.py`): the engine runs them all; class 0 and classes above
+  0x17 have no list in the program and run nothing.
 - **ADDNPC** (`:2dca`): `tpov_00a1:357d(v1)`: with $7F3E (word) < 8, a 0x1A6-byte record is loaded by `tpov_00a1:329c`
   (the monster loader, `CotabNpcLoader`: block v1 of `MON<DS:5C08>CHA.DAX`, 0x1A6 bytes copied, the far pointers
   0xF2, 0xF4, 0x14D, 0x14F, 0x189–0x190 zeroed; then with DS:5D0A = 1 the same block of `SPC` as a chain of 9-byte
@@ -375,7 +381,10 @@ id **DS:72A4**) and the **big picture** DS:72A6 (one far pointer; id **DS:72AA**
 
 **A big picture in a 3D script** (s116): the only one in the shipped scripts is ECL2 block 4 $84C8 (PICTURE 120, the dream after the Fire Knives), followed by four PRINTCLR pages through HMENU key waits (L9664), CLEARBOX and NEWECL 80, with no view redraw between, so the 3D view is never drawn over it. A view redraw `:00ba` in 3D would draw the view alone (`tpov_0116:0820`: the 88 × 88 view) and leave the big picture's other cells; CLEARBOX draws the whole 3D layout (table, opcode 3D), so no cells are left. Script 80's town entry (L85D8: $4BE6 := 1, CLEARBOX, $4BE6 := 0, PICTURE 80) takes the same path on every town: DOSBox-X s116 (save at script 80, `--cell 0x4C9C=1`, Return: Shadowdale's menu) shows the 3D layout with the gold box, PIC 80 in it, the party list and position line; the Client matches cell for cell (before, it left the overland up with PIC 80 over it). **A 3D view redraw over a big picture** (s117): `tpov_010d:00ba` in 3D calls `tpov_0116:0820`, which draws the backdrop, the walls and the blit `root:3548` inside the view's 88 × 88 pixels only; the picture's other cells stay, with no box, list or frame until a layout draw (CLEARBOX, `tpov_00ed:2a29`, the load pair's end). DOSBox-X (test save `cotab_test_save.py … B --script 1 --pos 7,13,2 --code 0x9D00=0E007800 --vector 0=0x9D00`: vector 0 is PICTURE 120; load B, Begin, Up, Right): BIGPIC 120 in the full window with the corridor at pixel (24, 24) over it and the position line on row 15 (cells 17–38 cleared), the same after the turn. Ported: `BigPictureDraw.ViewOver` (`CotabPictures.ViewRedraw`, `AreaLoop.Redraw` and the turn's draw), `ExploreScreen.DrawBigPictureLayout`; the Client's screen is the same pixel for pixel after the step and after the turn (its help lines on rows 20–22 apart).
 
-**The view redraw** `tpov_010d:00ba`: DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
+**The view redraw** `tpov_010d:00ba` (decompiled whole s125; its 3D test is the word $4BE6 alone, no view mode byte:
+`AreaLoop.Draws3D` with `EclAreaLoopRules.ViewModeDraws3D` false; with DS:4FE0 set it reads, stores and draws nothing,
+the sky DS:7224 and the event byte DS:722D included: `RedrawSkippedOnLeaveArea`, `AreaLoop.Redraw`, the switch's redraw
+and CALL $2E10's sky store; `CotabBackdropTests.TheRedrawDoesNothingWhileTheLeaveAreaFlagIsSet`): DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
 destroyed): outdoors ($4BE6 = 0) **the big-picture draw when DS:759A ≠ 0**; in 3D the view (`tpov_0116:0820`). Last
 DS:759A := 0. The redraw `tpov_00ed:2a29` sets DS:759A := 1 first, and its mode 3 (outdoors) calls `:00ba` only when
 DS:72A4 ≠ 0x50; mode 1 with DS:72A4 = 0x50 draws PIC 80's first frame at (3, 3) instead of the view. **0x50 is PIC 80
@@ -438,11 +447,15 @@ into (1, 17)–(38, 22) colour 10, the first of each page clearing the window:
    `:00b8`, a spark step 16,738 + 34 per pixel call (rms 131); a burst makes about 14,300 pixel calls in about
    40 spark steps. **Decided (user, s119): the fireworks keep the pace of DOSBox-X at 3000 cycles**
    (`docs/decisions.md`): the Client plays the counts at 3000 instructions per millisecond
-   (`CotabFireworks.MachineTime`) and the Delay calls as they are. One number is measured, not counted `[?]`: what
-   `Intr` and DOSBox-X's own INT 10h cost per pixel call, 81 instructions (s120; the value that gives the recorded
-   pace below; s117 had 71), 115 with the caller's 34. s122: a count of `Intr` under unicorn was tried on the
-   bare image (called at offset 0x813B with the image at segment 0) and ran astray: the routine patches the interrupt
-   number into its own code through its unit's segment, which the bare call does not set up. Left as measured.
+   (`CotabFireworks.MachineTime`) and the Delay calls as they are. A pixel call is 115 instructions in three parts (s125): 34 of the caller's loop (counted), 68 of `Intr`
+   `root:813b` (counted under unicorn with an IRET as the handler, `cotab_endgame_oracle.py GAMEDIR --intr`: 39 up
+   to its far return into the vector, 29 after the handler), and 13 that DOSBox-X charges for its own INT 10h (its
+   BIOS stub and the time it takes for the video ports: the emulator's, not the program's, so measured: 81 for
+   `Intr` and the BIOS together is the value that gives the recorded pace below; s117 had 71). Why the s122 count
+   ran astray: `Intr` builds the handler's return frame from its own code segment and the fixed offset 0x45 (PUSHF,
+   PUSH CS, PUSH 0x45, then a far return into the vector read from 0000:4·n; no code is patched), so it must be
+   entered as 0813:000B, the Dos unit's segment; called as 0000:813B the handler returns to 0000:0045.
+   `CotabFireworks.PixelCallerInstructions` / `IntrInstructions` / `BiosCallInstructions`; the pace is unchanged.
 
    Recorded at 60 frames a second, 150 s each, timed by script from the rocket's first drawn pixel (s120;
    DOSBox-X `MACHINE=ega`, 3000 cycles, nothing else running):
@@ -470,7 +483,7 @@ the clock has moved **more than** (DS:4FC2 + 3) × its delay hundredths (`:0c11`
 `root:9982`, jg / ja; PoR's end-game rule, `CotabEndGame.AnimationTime`; the loop is a do-while, so 0 loops (speed 10's
 spirit) stops after one draw) (`root:5668`), counts a pass each time it wraps past the last frame and
 stops after `loops` passes (the last frame stays); then frees that set (`:0556`: DS:72A4 := 0xFF, DS:7292 := ""; the
-frames of DS:7246 stay allocated). `[?]` Not run under emulation or seen in DOSBox-X.
+frames of DS:7246 stay allocated). Seen in DOSBox-X (below).
 
 **Seen in DOSBox-X, s122** (save E of `plan-done.md` "Done s120", `MACHINE=ega`; one `fight_frames.py` grab with
 Return at each key line; times from the Return that ends page 3 to page 5's key line):
@@ -478,7 +491,7 @@ Return at each key line; times from the Return that ends page 3 to page 5's key 
 | | DOSBox-X 3000 cycles | DOSBox-X 20000 cycles | Client |
 |---|---|---|---|
 | pages 2 and 3, Return to key line | 6.0 s, 4.9 s | 3.0 s, 2.6 s | 5.9 s, 4.7 s |
-| pages 4 and 5 (the spirit) | 14.5 s | 2.3 s | 6.1 s (s122); about 15.3 s since s124 |
+| pages 4 and 5 (the spirit) | 14.5 s | 2.3 s | 6.1 s (s122); 15.3 s since s124 (measured s125, before that session's fixes) |
 | the spirit's picture changing | 10.2 s, a change every 0.82 s | 1.5 s, every 0.12 s | 0.64 s, every frame (s122); 9.84 s, every 0.82 s since s124 |
 
 `PIC` block 0x4D has one frame with delay 0, so `0b79`'s test "more than 0 hundredths" passes at the next change of
@@ -489,9 +502,40 @@ key recipe's allowance, not a measurement. **Built s124** (user, s123: the 3000-
 each pass is one recoloured draw held `CotabEndGame.SpiritPassTime` = 0.82 s (`CotabEndScreens.Animate` /
 `FrameHold`; `CotabRecolouredPicture.Stepped` recolours once per pass, not once per Client frame), 12 passes at
 speed 4 = 9.84 s (`CotabPictureFrameCallTests.The_spirit_holds_each_recoloured_pass_for_the_draws_time`; the
-Client's 15.3 s is the s122 figure plus the difference, not timed again). `[?]` Each pass's picture shows at the
-pass's start in the Client and at its end in the program (the same pace, one pass apart); the menu wait's
-recoloured draws under a script's own $4CFF (scripts 4, 18, 34, 51) still recolour once per Client frame.
+Client's 15.3 s is the s122 figure plus the difference).
+
+**Timed again, s125** (the same save and grab on both sides, speed 4; phases split by which part of the screen
+changes: text rows 16–22, the picture's 88 × 88, row 24):
+
+| | DOSBox-X 3000 cycles | Client (s125) |
+|---|---|---|
+| page text typed (213, 172, 152, 175 characters) | 2.55, 2.05, 1.82, 2.09 s = 12.0 ms a character | 2.51, 2.04, 1.80, 2.08 s (16.5 ms a character before s125) |
+| "LOADING...PLEASE WAIT" on row 24 (the set's load) | 1.60 s (0x4A), 1.12 s (0x4B), 0.26 s (0x4D) | not shown, no time |
+| 0x4A: first frame, then each change | 0.06, 0.20, 0.22, 0.17, 0.23, 0.22 s; key line 0.67 s later | 0.04, 0.21, 0.22, 0.17, 0.22, 0.22 s; 0.72 s |
+| 0x4B | 0.05, 0.22, 0.20, 0.05 s; key line 1.07 s later | 0.05, 0.22, 0.22, 0.05 s; 1.10 s |
+| the spirit: picture as loaded, then 12 redder ones | every 0.83 s (9.94 s), the last 0.23 s before the HEAD / BODY | every 0.82 s (9.83 s), 0.03 s |
+| Return to key line: page 2, page 3, pages 4 and 5 | 6.0, 4.8, 14.5 s | 4.3, 3.7, 13.8 s (the loads' time apart) |
+
+What the run settled, and what was built:
+- **The order of a pass**: `0b79` draws the frame as loaded once before its loop (`:0bd6`, `root:2c23` / `:3548`), and
+  each pass recolours first and then puts the frame on the screen (`tpov_0110:000a`), so the screen shows the plain
+  picture during the first pass and the n-times recoloured one from the end of pass n; the 12th shows as the loop
+  ends (red pixels of the 88 × 88 box, both sides: 4109 as loaded, 7622 / 7636 at the end). The Client showed each
+  one a pass early and never the plain picture; `CotabEndScreens.Animate` now waits, then draws.
+- **The first frame of an animation**: the loop's clock is read before the set is loaded (`:0b8c`), so by the first
+  test the first frame's hold is over and the second frame follows after two draws, 0.05–0.06 s (the Client held it
+  its (speed + 3) × delay: 0.36 s and 0.21 s). `CotabEndGame.FirstFrameTime` = 50 ms, measured; `[?]` a machine whose
+  load is shorter than the hold would keep the frame for the rest of it.
+- **Typing**: `root:50ae`'s Delay(speed × 3 ms) is 12 ms a character at speed 4 in DOSBox-X, as read. The Client gave
+  every such delay a whole 60 Hz frame (16.5 ms a character, every text of the game); `PacedPause` takes a pause's
+  overrun off the next ones (`ClientPlayer.TypeDelay`, the fight's and the party menu's too; `PacedPauseTests`).
+- **Zero loops** (speed 10, which no menu gives: Slower stops at 9): the pass counter is a byte compared after the
+  count, and a delay-0 frame's test passes on the first draw, so the spirit would run 256 passes, not one
+  (`Animate`; not seen in DOSBox-X).
+- Not built: the loads' time with "LOADING...PLEASE WAIT" on row 24 (machine time: disk and unpacking), as for
+  every other load in the Client.
+
+The menu wait's recoloured draws under a script's own $4CFF (scripts 4, 18, 34, 51): see "$4CFF" below.
 The animations 0x4A and 0x4B (delays above 0) keep step: a frame every 0.21 s on both sides.
 
 **The fireworks' end on a plain key** (the same run): space pressed 9.1 s after the Return that starts page 6; the
@@ -505,7 +549,17 @@ extended key.
 Random(4) = 0 (the argument 1; so the generator moves per matching pixel), then draws through the buffer
 (`root:2c23`, `:3548`) instead of `root:3347`. The menu wait `tpov_0104:03d8` animates the loaded PIC while $4CFF ≠ 0
 (`:0511`), steps its frame on every pass instead of by the delay (`:058a`) and clears $4CFF when a key is taken
-(`:07b7`). `[?]` The recolour is not drawn by the Client; DOSBox-X not compared.
+(`:07b7`). **Paced, s125** (DOSBox-X EGA at 3000 cycles; a save on script 51 whose vector 4 is $8415, grabbed
+from Begin): PICTURE's own draw recolours once (PIC 55 has 4281 light red pixels of 7744 as stored, 5113 as first
+shown), the page's menu line comes 0.69 s later, and from then the wait shows a redder picture every 0.82–0.83 s
+(5760, 6215, 6602, 6891, 7101 … 7740 after 25 passes, all 7744 after 30): nothing but the pass's own work paces
+it, the recoloured draw of an 88 × 88 frame, the spirit's `CotabEndGame.SpiritPassTime`. The four pictures (14, 19,
+33, 55) have one frame each. The Client recoloured once per frame of its own (all red within a second); now once
+at PICTURE and once per 0.82 s while the menu waits (`ClientPlayer.ShowPicture` / `MenuAsked`,
+`CotabRecolouredPicture.StartPasses`; Xvfb: a change every 0.82 s, 7744 after 30;
+`CotabViewRedrawTests.A_scripts_own_4CFF_recolours_its_picture_once_per_pass_until_the_menu_key`). `[?]` A set of
+several frames under $4CFF (a frame per pass, `:058a`; no shipped script has one) is not built: the Client steps
+its frames by the menu's own rule.
 
 **The opening's arm picture** (s121; save A: Load, Begin, Return for page 2 with PICTURE 10, Return for the
 corridor). PIC 10 has three frames; the menu wait plays them as PoR's does (`tpov_0104:0522`–`:05ac`: the frame drawn
@@ -540,7 +594,7 @@ while the marker is up would be put back in its place at the erase; no menu was 
 | $B200 | sound by $03DE: 10 → DS:25C4, anything else (8 included) → DS:25C2 (PoR's $BA03 plays nothing for other values) |
 | $C01E | one square forward (`tpov_004c:1b01`), as PoR's, then **DS:8B82 := 1** (s122; PoR's sets no redraw flag), so the next $2E10 redraws the view and the position line (script 67's walk in DOSBox-X) |
 | $C018 | wall ahead read again, **only while $4BE6 = 0** (PoR: while the view mode is 1), as SotSB |
-| $6803 | read whole s124 (`tpov_003c:2f23`'s last branch): the PIC set's frame DS:7247 (1-based; far pointer at DS:7244 + 8 × DS:7247) drawn at (3, 3) through `tpov_0110:000a(frame, 1, 3, 3)` (so recoloured while $4CFF ≠ 0), DS:7247 + 1, back to 1 when above the count DS:7246, then `root:57f9` = Delay(DS:4FC2 × 100) ms. No test of the count or of what the screen shows: with no set loaded the entry is the freed one `[?]` (nil: not followed into `000a`). Built s124: `ClientPlayer.Call` (the step, then the hold, chained), `PictureAnimation.CallStep` / `Shown` (the frame drawn stays up while the index is one further; a menu's pass draws the current one). The demo's camp page (script 82 $81E2–$820A, **eleven** calls, not twelve: 44 bytes) steps PIC 29's four frames every 0.9 s (`CotabPictureFrameCallTests`; `cotab-start-menu.md` §1) |
+| $6803 | read whole s124 (`tpov_003c:2f23`'s last branch): the PIC set's frame DS:7247 (1-based; far pointer at DS:7244 + 8 × DS:7247) drawn at (3, 3) through `tpov_0110:000a(frame, 1, 3, 3)` (so recoloured while $4CFF ≠ 0), DS:7247 + 1, back to 1 when above the count DS:7246, then `root:57f9` = Delay(DS:4FC2 × 100) ms. No test of the count or of what the screen shows. **With no set loaded** (read s125): the free `tpov_0110:0556` releases each frame (`root:3f4c`, which also stores nil) and then zeroes the whole 66-byte table (`root:aa42(0, 0x42, set)`: count DS:7246 = 0, index DS:7247 = 0, eight nil pointers), and `000a` returns at once on a nil pointer; so a call draws nothing, leaves the index at 1 (0 or 1 + 1 against count 0) and still takes the hold. The first call after a free uses entry 0, which is not a frame: its pointer is the word DS:7244 (the segment of the third sky picture, loaded at start-up by `tpov_0060:0660` `root:2371(&DS:7242, …, 0xFC)`) over the word DS:7246 (count and index, 0), a non-nil 0000:segment, so the program draws whatever low memory holds there `[?]` (machine memory, not followed; `original-bugs.md`). Only script 82 (the demo) calls $6803, eleven times after its PICTURE 29, so no shipped script reaches either case. The frees: the script switch `tpov_003c:3677`, the fight's start `tpov_005d:1c3b`, `tpov_0099:0b80`, the big picture load `tpov_0110:080c`, and a load of another set (`:0103`). Client: nothing drawn, a picture left undrawn stays so, the hold taken (`ClientPlayer.Call`; `CotabPictureFrameCallTests.The_call_with_no_set_loaded_draws_nothing_and_still_holds`). Built s124: `ClientPlayer.Call` (the step, then the hold, chained), `PictureAnimation.CallStep` / `Shown` (the frame drawn stays up while the index is one further; a menu's pass draws the current one). The demo's camp page (script 82 $81E2–$820A, **eleven** calls, not twelve: 44 bytes) steps PIC 29's four frames every 0.9 s (`CotabPictureFrameCallTests`; `cotab-start-menu.md` §1) |
 
 The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 
@@ -654,10 +708,28 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
        in `tpov_0048:0287`. The Client's `--save` start seeded the cell with the slot's place among the saves, as
        PoR's Load does (it enters the game from the load menu): slot D of four opened with ENCAMP lit. Now 0 on
        Curse (`ExploreScreen.SaveStartIndex`, test `CotabCommandLineTests.A_save_start_on_curse_opens_on_the_first_word`).
-       Not read: which start-menu instruction leaves the 1 `[?]` (the Client's start menu does it by a read with
-       no words, `MenuHighlight.Start(0)`, which gives the same cell as DOSBox-X on both runs).
+       **The writer of the 1** (read s125, `xrefs` on DS:72AE: 13 stores of a constant, the menu routine's own
+       stores and no other): the start menu's read is `tpov_0104:03d8(…, 0, 1, 0, 0, 13, DS:052A, prompt)` with
+       the thirteen one-letter words "C D M T H V A R L S B E J" and no colours (no word is lit). A typed letter
+       stores its word's number in the cell (`:0718`, the search from `:06fe`): L leaves 9, B leaves **11**. So
+       the start menu does not leave 1: Begin leaves 11, and the first menu read after it stores the 1, at the
+       routine's entry (`:0426`–`:0433`: the cell above the word count goes to 1), because the command line has
+       six words and a fight's menu fewer than eleven. The Client does the same: `Highlight.Chosen(entry)` at the
+       start menu's hotkey (`PartyMenuFlow.Cotab.cs`) and `MenuHighlight.Start(count)` at every menu.
        Client: `ExploreScreen.LitCommand` (Confirm on a Curse module's 3D line; the pad's A too) and
        `MoveLitWord` (both games); `CotabCommandLineTests`, `PlayTests.Return_on_the_command_line_…`.
+       **Outside mode 4 the read takes no key** (s125): the menu loop runs only while DS:4FD3 = 4; in any other
+       mode the routine falls through and returns its key byte, an uninitialised local (`[?]` what the loop's E
+       test then sees; taken as not E). So in mode 3 the command loop runs pass after pass with no key: vector 0,
+       no step, the redraw (nothing unless DS:759A asks for the big picture), vector 1: the overland script 80
+       lives there (its vector 1 is the travel menu). DOSBox-X (test script 98, below): the page of its vector 0
+       came back after every key. `EclAreaLoopRules.CommandLineGameMode`, `AreaLoop.ReadsNoKey`,
+       `AreaCommand.Pass`, `ExploreScreen.RunPass`.
+       **The text window's clear** (`:0b35`, s125): on its way out (after the key that ended it, or at once
+       outside mode 4) the read clears cells (1, 17)–(38, 22) (`root:17fd`) when DS:8B80 = 0 and sets DS:8B80 = 1.
+       DS:8B80 is cleared by PRINT / PRINTCLR (`tpov_003c:0a2b`), VMENU (`:0ef0`) and ENCMENU (`:20c9`) and has no
+       other reference: text a script printed goes at the next Up, E or L, not at a turn, A, S, C or V. The Client
+       clears on those keys and on every keyless pass (`ExploreScreen.Run`, `RunPass`).
     2. While $7ECA > 1 or the key is E (and DS:4FE0 = 0): key E (OVR 0x399D) runs `tpov_009d:0000` (the
        overlay units' initialisers) and the camp routine `tpov_003c:3094` that PROGRAM 9 runs: vector 2 (DS:4FC7),
        the camp menu `tpov_009d:242b`, and after an interrupted rest the redraw `tpov_00ed:2a29` and vector 3
@@ -746,6 +818,18 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   On the screen (s122, DOSBox-X): vector 4 runs before the redraw, so the old script's view stands under the new
   script's entry pages; the redraw then takes the event byte DS:722D as the pass read it, before vector 4 loaded
   the new map, unless a CALL $2E10 read it again (`cotab-program-tables.md` §4b "The other scripts").
+  **A switch whose rule draws no view** (s125): from the 3D view the rule fails only towards another mode (4 → 3,
+  a vector 4 that stores $4BE6 = 0; 4 → 4 always redraws). The old script's 3D view then stays in the window
+  through vectors 0 and 1 and after the switch, until something draws the window. DOSBox-X: `cotab_test_save.py
+  GAME GAME/SAVE B --script 1 --pos 7,13,2 --map 1 --code 0x9D00=09000201127f20006200 --vector 0=0x9D00 --block
+  98=<vectors 0 → $8020, 1–3 → $801F, 4 → $8014; $8014 SAVE #0, [$4BE6]; EXIT; $801F EXIT; $8020 PRINTCLR, HMENU
+  [$7F79], #1, "WAIT"; EXIT>` (the block goes into the copy's ECL2.DAX); Load, Begin, Up: the page under the old
+  view (0 pixels of the view box against the shot before Up), and 0 pixels of the whole screen after Return,
+  Return and Right (vector 0 runs again each pass). The Client drew an empty box from the store on; it now keeps
+  the view (`ClientPlayer.ViewHeld` is no longer dropped at the switch's end, `ExploreScreen.DrawView` draws the
+  kept view first). `CotabViewRedrawTests.The_old_view_stays_after_a_switch_that_draws_no_view` (the same script
+  in memory). `[?]` A switch that starts with no 3D view in the window (the overland to a 3D script that loads no
+  files) keeps its window in the program too; the Client keeps only a 3D view.
   PoR's switch shows the same in DOSBox-X (s124, a test script: `ecl-format.md` "On the screen: the old view under
   vector 4"). Client tests on the walks' rig (save A after its opening, vector 0 → `SAVE disk → $7F12; NEWECL N`):
   `CotabViewRedrawTests` (script 3's entry page over script 1's view, 0 pixels; the sky kept from redraw to redraw
@@ -866,7 +950,6 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 ## Open `[?]`
 
 - (Closed s116.) No fight routine reads PoR's cells on Curse memory any more: `MonsterAi`'s morale test reads $6DC6 through `EncounterHost.ReadCell`, which is Curse's $7EC6 (the morale routine `tpov_005a:137f` reads word [DS:4FB6] + 0x58C, the $7C00 area's 0x2C6); its item-use cell is $4BE5 and the party's movement $7F72 (`Fight.PartyMoveCell`); `FightMenu` takes $7F33 / $4BE5 (`cotab-fight.md`); `AfterCombat` reads and writes $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host follows it since s101 (`cotab-fight.md`).
-- Curse's trigger class lists other than 12 and 16 (`tpov_00e3:0414`); the combat record's byte 3 in Blink.
 - PROTECT's failure path (`tpov_003f:0118`).
 - The removal's `tpov_012a:0156(record 0x143)` call.
 - CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.

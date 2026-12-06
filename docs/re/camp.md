@@ -370,10 +370,17 @@ minutes, minutes is non-zero:
 
 Then the text box is cleared and DS:6DDA := 0.
 
-The program polls the keyboard on every tick (0x24B1D). The Client asks the screen for a key before every tick (step 1),
-one Client update a tick (`CampScreens.RestUi`), so a key stops the rest at the tick DOS would and the clock can stop on
-any 5 minutes. Cost: about 4.8 s a rested day at 60 Hz (the ticks themselves run in no time, machine time not copied,
-s40). Client run on Xvfb (save A, camp Rest, 1 day set): a space 1.3 s in brought the stop question with "00:15:50" left
+The program polls the keyboard on every tick (0x24B1D) and the loop has no wait (read again s125 in `por13`,
+`tpov_008c:0c9a`: no Delay call; the interruption's message alone is held). **Its pace, s125** (DOSBox-X EGA at 3000
+cycles, save A, Encamp, Rest, Left ×2, Inc = 01:00:00, Rest, `fight_frames.py grab`, the frames where row 17
+changed): a rest-time line on every screen refresh, nine lines 13–25 ms apart (16.6 ms on average), 48 ticks in 0.16 s
+= 3 ms a tick, as Curse's (`cotab-spells.md` §18), until the Slums' encounter ended that rest at 14:50; its message
+stood 0.90 s. The Client took one update a tick (4.8 s a rested day at 60 Hz, s40); since s125 it takes one per
+rest-time line it draws, as on Curse (`CampScreens.RestUi.StopAsked`: a day's 57 lines in 57 frames, 0.95 s), so a
+key is answered at the frame after a line, at most four ticks (12 ms of the program's time) late, and the clock stops
+on a line's tick + 1. `[?]` A whole uninterrupted day not timed (the nine lines are the measurement); the Amiga's
+rest keeps a frame a tick, not measured. Tests: `CampScreenTests.A_days_rest_takes_a_frame_per_line`,
+`A_key_during_the_rest_asks_to_stop`. Client run (s40, a frame a tick then) on Xvfb (save A, camp Rest, 1 day set): a space 1.3 s in brought the stop question with "00:15:50" left
 (row 24 the question and Yes / No, the position line still at the start time); Yes ended the rest with the clock at
 19:00 (10:50 + 8:10). The amount input (0x24F1D) in the same run (loot Take, gems, maximum 2): "1234567" shows "2"
 (above the maximum the maximum's digits), "0000001" shows "000000" (the seventh digit refused).

@@ -1114,8 +1114,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         {
             Chrome.Text(f, font, 0, MenuRow, Fit(prompt, 40), PromptColour);
             // START 0x7A73 draws each typed character from the prompt's length + 1 (0x7B0E; DOSBox-X s66: creation's
-            // name from column 17); the "_" after it is the Client's.
-            Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + "_", Math.Max(0, 39 - prompt.Length)), Chrome.White);
+            // name from column 17); the "_" after it is the Client's. Curse's routine root:53f6 is the same and the
+            // Curse menu shows it as the program does: no cursor (its key read root:6812 draws none; DOSBox-X s122).
+            Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + (flow.Cotab is null ? "_" : ""), Math.Max(0, 39 - prompt.Length)), Chrome.White);
         }
         if (input.LastDevice == InputDevice.Keyboard)
             return;

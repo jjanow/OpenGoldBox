@@ -258,6 +258,53 @@ side byte [bp−0x76], the range word [bp−0x78]. Patch the test copy's GAME.OV
 of MON1; `…0b003c0001003c24` for the Dracolich, 60); Load, Begin, then Done > Guard (`d`, `g`) for every member: the
 dragon closes and breathes within three or four rounds. Results: `cotab-spells.md` §15 step 5.
 
+## Aim residue probe (PoR and Curse)
+
+`tools/dosbox/aimprobe.s` (APROBE.COM, built as the others) logs the step byte Aim reads before writing it
+(`cotab-fight.md` "Aim", `combat-menu.md` "Aim"): `A bbbb rr` = Aim's BP and [bp−0xDD] at Aim's entry. Patch the
+test copy's GAME.OVR at Aim's first instruction after its frame (the same bytes in both games): Curse 0x16E94, PoR
+0x15D5A, `B0 19` → `CD 66` (the handler redoes the load). Start with `dosbox_xvfb.sh start :N COPY $'APROBE\nSTART'`,
+`bochs debug port e9 = true` and a `[log] logfile` in `CONF_EXTRA`, `MACHINE=ega CYCLES=10000`. Curse: the cone
+probe's dragon fight (save E), every `SAVE/CHRDATAn.SAV` bytes 0x1E–0x21 = 15, 15, 10, 21 so every member has Cast;
+20 s, Return, 3 s, Return, 3 s, P, 4 s, A, Return, 4 s, L, E, 5 s, B, 8 s: the first member's menu; A = the menu's
+Aim, C, C = Sleep's aim (Home / Down on the list for another spell), E then Y or N at the abort question, D, G =
+Done, Guard. PoR: `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200 --spells 5:21 --spells 4:1`; 15 s, Return,
+3 s, Return, 3 s, Return, 4 s, L, 2 s, A, 6 s, Up, 8 s: the fight. Results: the two specs.
+
+## Stack cell watch (Curse)
+
+`tools/dosbox/stackwatch_cotab.s` (SWATCH.COM) finds who wrote a stack cell a routine reads before writing it: it
+single-steps the program (INT 1) from a start entry to the cone and keeps the last eight writes to the cone's two
+cells, each with the writer's address, the value, SP, BP and five frames of the call chain; the cone call prints them
+to port E9, and `tools/scripts/cotab_stackwatch.py PROBE.txt` names the code by its bytes (the overlay units' load
+segments are not needed). Patches of the test copy's GAME.OVR: the cone's store 0x2F78A `C6 46 E0 00` → `CD 66 90 90`;
+the start entries `55 89 E5` → `55 CD 64` at 0x33CD9 and 0x33EB9 (the breath routines); `55 89 E5` → `55 CD 65` at
+0x15599, 0x15384, 0x40C6E, 0x40C96, 0x38FC9, 0x35436, 0x39C09, 0x39C85, 0x40358, 0x144AB (routines the pick runs: each
+switches the trap flag back on, which the overlay manager's INT 3Fh drops at every overlay load; no gap was counted in
+the runs). Run with `CYCLES=100000` (a watched instruction costs about 60) and the E9 log as for the probe; the first
+breath only sets the watch up (SS, the cells), the later ones are traced. Limits found: a watch left on through a
+party member's menu ends the program (exit to DOS, no message, cause not found), so it ends at the cone or when the
+start routine returns; the trap's and the hooks' own frames land below SP, so a cell they cover is carried in a shadow
+(put back at the cone) and the hook on `tpov_00e3:0414` overwrites the range word outside the watch (read the range
+word from the plain probe). The probe `coneprobe_cotab.s` now also dumps the 160 bytes under the cone's frame (`S`
+line): dead frames there name the last routines by their return addresses. Start path in DOSBox-X (the title menu
+must be answered, or D starts the demo): space ×3, `p`, any letter and Return (the code wheel), `l`, the slot, `b`.
+Result: `cotab-spells.md` §15 step 5.
+
+## Item handler frame probe (Curse)
+
+`tools/dosbox/itemprobe_cotab.s` (IPROBE.COM, built as the others) logs the frame pointer of Curse's item handler
+`tpov_00af:1b04` each time an item with a handler byte is readied or unreadied: `I bbbb ff` = the handler's BP and its
+flag argument (01 Ready, 00 unready). The low byte of that BP is what the thief-skill recalculation reads as its bonus
+after a kind-2 item (`cotab-items.md`, `original-bugs.md` "Thief skills from a readied item"). Patch the test copy's
+GAME.OVR at 0x28B6A: `8B 16 22 65` → `CD 66 90 90` (the handler redoes the load). Start with `CONF_EXTRA=$'[dosbox]\nbochs
+debug port e9 = true\n[log]\nlogfile = LOG' dosbox_xvfb.sh start :N COPY $'IPROBE\nSTART'`. A member's items for the
+test: `SAVE/CHRDATA1.SWG` = MON3ITM.DAX block 24 record 0 (the Ioun Stone, +0x3E = 0x88) with the next pointer
++0x2A..+0x2D and the readied byte +0x34 zeroed. Keys: View `v`, Items `i`, Ready `r` on the lit first row. Measured
+s125 (`MACHINE=ega CYCLES=20000`; save A for the start menu, the area menu and the camp, the `cotab-after-combat.md` §8
+save E for the fight and the loot): start menu 3A2E, area menu 3A0E, camp 3A3A, fight View 39F8, fight Use 3B34, loot
+View 37D2. The resident probe does not move the program's stack (the values are offsets in its own stack segment).
+
 ## Comparing a headless VM against a capture
 
 `goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]` (code:

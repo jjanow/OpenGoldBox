@@ -267,6 +267,19 @@ Arguments: creature, range (0xFF = from the weapon), attack mode (1 from the men
   creature itself and either it has no ranged weapon, or it has one with ammunition (START 0x3A2B) and no enemy
   stands next to it (START 0x2FD3 range 1) unless the weapon is throwable. Outside attack mode only distance ≤
   range counts.
+- **The step byte** ([bp-0xDD]; read in `por13` and run in DOSBox-X s125 with `tools/dosbox/aimprobe.s`, the
+  four-orc fight of `fight_save.py … 1C0B0004000400042400 --hp 200 --spells 5:21 --spells 4:1`): Next stores 1, Prev
+  0xFF, Manual / Target / Center 0, and after every key that is not Exit 0x15B84 steps the list by it. The menu
+  0x1529B calls the menu routine without the keypad flag and with word colours 10 / 15, so besides its words'
+  hotkeys and Escape it returns **space and Return (13)**, which Aim has no branch for: the stored step is made
+  again (**D**: Next → Brother Sean, space → Rhiannon, Return → Darkstar). Aim never sets the byte before its
+  first key; the stack cell holds **0x73 at the first Aim of a turn** (BP 3E7E, 5 turn starts; space then stays on
+  the aimer: 0x73 on is past the list, which 0x15B84 turns into the first entry) and the last Aim's step at a later
+  Aim of the same turn (after Next, Exit: 1; Prev: 0xFF; Center: 0). A cast's aim lies deeper (BP 3DD6 / 3DFE):
+  **0xA0** at its first aim (6 casts), 1 after Next, Exit and the abort question's No. Core: `AimKey.Other`,
+  `FightMenu.AimStepMenu` / `AimStepCast` / `AimStepIndex` (`FightMenuTests`); the Client sends space as Other
+  (`CombatScreen.AimMenuRepeatKey`) and Center to Core. The Client's keyboard Return stays its own key (the lit
+  entry, as in its other menus) `[?]` (the program's Return repeats the step; a question for the user).
 - **Target** (0x15438, attack mode): the attack-ally check; when it allows: the result holds the defender and its
   square; the sweep when it applies → actions end (START 0x31D7; the move path does not do this); otherwise note the
   direction (0x13FF1), ammunition = the ranged weapon's ammunition, except a throwable weapon at distance 1 uses none;
@@ -382,7 +395,13 @@ Called by the menu's Turn and by the AI (0xAE01).
    - Else the creature is affected: v > 0 → turned (+0x10 = 1, message); v ≤ 0 → destroyed (message, taken off the
      map 0x3154B, status 8, in play 0). `left` − 1 when > 0; `count` − 1; when `count` reaches 0 while `left` > 0
      and v < 0, `count` = 1 again.
-5. Nothing affected: a message that it had no effect. Teams counted (START 0x2F7B); actions end (DS:6E31 = 1).
+5. Nothing affected: a message that it had no effect, on **row 24** (START 0x2233: the row cleared, the text at
+   column 0 in colour 10, the hold 0x7E4E, the row cleared), the cleric's line (step 1: START 0x228C(0, 10), then row
+   24 filled with spaces 0x2CED7 and the hold) still in the panel. Teams counted (START 0x2F7B); actions end
+   (DS:6E31 = 1); the message window cleared (START 0x2383). Read s125; Curse's `tpov_008d:1228` is the same
+   (`cotab-fight.md`). Each affected creature: the view scroll 0x3E0:1298(0, 3), its panel START 0x1583, then turned:
+   START 0x2B8B(text, 1, creature); destroyed: START 0x228C(0, 10) and the removal 0x3154B; the window cleared after
+   each. The Client's PoR path for these two lines is older than this reading (a plain line with its pause) `[?]`.
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.

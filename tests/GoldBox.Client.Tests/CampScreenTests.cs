@@ -102,7 +102,7 @@ public class CampScreenTests
         var answers = new List<object?> { 3, 2 };            // REST, then HOURS
         answers.AddRange(Enumerable.Repeat<object?>(4, 8));  // INC ×8 (Up answers INC as well)
         answers.Add(0);                                       // REST
-        answers.AddRange(Enumerable.Repeat<object?>(false, 96)); // the key polls, one a tick: nothing pressed
+        answers.AddRange(Enumerable.Repeat<object?>(false, 19)); // the key polls, one after each rest-time line (ticks 5…95): nothing pressed
         answers.Add(5);                                       // EXIT the camp
         var (t, s) = Context(new Script([.. answers]), Member("ANNA"));
         var camp = Camp(t);
@@ -121,11 +121,11 @@ public class CampScreenTests
     {
         var (t, s) = Context(new Script(
             3, 2, 4, 0,                 // REST, HOURS, INC, REST
-            true, 0,                    // input at the first poll; Stop resting? YES
+            true, 0,                    // input at the first poll (the frame after the first line); Stop resting? YES
             5), Member("ANNA"));
         var camp = Camp(t);
         VenueScreens.Camp(camp, null);
-        Assert.Equal("00:00", GameClock.Format(camp.Memory));   // the poll comes before the first tick
+        Assert.Equal("00:25", GameClock.Format(camp.Memory));   // five ticks, the line, then the poll before the sixth
         Assert.Equal(0, s.Left);
     }
 
@@ -144,7 +144,7 @@ public class CampScreenTests
             0,                          // Memorize these spells? YES
             4, 0,                       // REST (4 h 15 min = 51 ticks), REST in the rest menu
         };
-        answers.AddRange(Enumerable.Repeat<object?>(false, 51));      // a poll before each of the 51 ticks
+        answers.AddRange(Enumerable.Repeat<object?>(false, 10));      // a poll after each rest-time line of the 51 ticks
         answers.Add(null);              // "has memorized" at tick 51
         answers.Add(5);                 // EXIT magic
         answers.Add(5);                 // EXIT camp
@@ -531,12 +531,13 @@ public class CampScreenTests
 
     /// <summary>
     /// Curse's rest has no wait of its own (DOSBox-X s122, 3000 cycles: a day's 57 rest-time lines one per screen
-    /// refresh, 0.86 s): the Client takes one frame per line it draws, not one per tick. PoR keeps a frame a tick.
+    /// refresh, 0.86 s), nor has PoR's (0x24A66; DOSBox-X s125: a line every refresh, 3 ms a tick): the Client takes
+    /// one frame per line it draws, not one per tick.
     /// </summary>
     [Theory]
     [InlineData(true, 57)]
-    [InlineData(false, 288)]
-    public void A_days_rest_takes_a_frame_per_line_on_curse(bool cotab, int frames)
+    [InlineData(false, 57)]
+    public void A_days_rest_takes_a_frame_per_line(bool cotab, int frames)
     {
         var polls = new List<DelayRequest>();
         var t = new TradeContext

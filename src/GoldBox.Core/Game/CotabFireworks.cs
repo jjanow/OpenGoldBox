@@ -126,14 +126,27 @@ public sealed class CotabFireworks
     /// <summary>One spark step <c>:04f7</c> without its pixel calls (four loops over 120 records).</summary>
     public const int StepInstructions = 16_738;
 
+    /// <summary>The caller's loop round one BIOS pixel or palette call (the step fit's slope, counted under unicorn).</summary>
+    public const int PixelCallerInstructions = 34;
+
     /// <summary>
-    /// One BIOS pixel or palette call: 34 of the caller's loop (the step fit's slope, counted) and 81 for <c>Intr</c>
-    /// (<c>root:813b</c>) and DOSBox-X's INT 10h. [?] The 81 is measured, not counted (the emulator's own BIOS and the
-    /// time it charges for the video ports are not in the program): the value that gives the recorded pace, a burst
-    /// every 3.05 s (s117) and 3.08 s (s120) and the sparks on the screen for 0.73 s (s120); a burst makes about
-    /// 14,300 calls. s117's 71 gave a burst every 3.00 s and sparks 6% short of the recording.
+    /// Turbo Pascal's <c>Intr</c> (<c>root:813b</c>, the Dos unit at paragraph 0x813) for one call, counted under
+    /// unicorn with an IRET as the handler (s125, <c>cotab_endgame_oracle.py --intr</c>): 39 instructions up to the
+    /// far return into the interrupt's vector and 29 from the return frame it pushed (its own segment : 0x45).
     /// </summary>
-    public const int PixelCallInstructions = 115;
+    public const int IntrInstructions = 68;
+
+    /// <summary>
+    /// What DOSBox-X charges for its own INT 10h per call at 3000 cycles: the emulator's BIOS and the time it takes
+    /// for the video ports are not in the program, so this part is measured (decided s119: the fireworks keep
+    /// DOSBox-X's pace). 81 − <see cref="IntrInstructions"/>: 81 for <c>Intr</c> and the BIOS together gives the
+    /// recorded pace, a burst every 3.05 s (s117) and 3.08 s (s120) and the sparks on the screen for 0.73 s (s120);
+    /// a burst makes about 14,300 calls. s117's 71 gave a burst every 3.00 s and sparks 6% short of the recording.
+    /// </summary>
+    public const int BiosCallInstructions = 13;
+
+    /// <summary>One BIOS pixel or palette call: the caller's loop, <c>Intr</c> and DOSBox-X's INT 10h (115).</summary>
+    public const int PixelCallInstructions = PixelCallerInstructions + IntrInstructions + BiosCallInstructions;
 
     /// <summary>The time the reference machine takes for <paramref name="instructions"/>.</summary>
     public static TimeSpan MachineTime(long instructions) =>

@@ -1,4 +1,5 @@
 using GoldBox.Client.Play;
+using GoldBox.Client.Screens;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Game;
@@ -63,6 +64,35 @@ public class CotabVenueScreenTests
         Assert.Equal(0, seen.OfType<ListRequest>().First().Selected);
         Assert.Single(c.Items);
         Assert.Equal(5800, Money.CharacterGold(c)); // 200, not the program's 15
+    }
+
+    /// <summary>
+    /// Curse's item page (the loot's take <c>tpov_0045:0d2b</c>, the shop's Buy <c>tpov_0048:004e</c>): the list routine
+    /// gets the window (1, 1)–(38, 22), so 22 rows from row 1 and no title (DOSBox-X s125 after ECL3 block 18's fight:
+    /// 23 items, page 2 = the last 22, 0 pixels apart from the Client on both pages). PoR's is 19 rows under a title.
+    /// </summary>
+    [Fact]
+    public void The_take_and_buy_lists_fill_rows_1_to_22_with_no_title()
+    {
+        var items = Enumerable.Range(0, 23).Select(_ => Item(10)).ToList();
+        var (t, c, seen) = Context(items, new Queue<object?>([new ListAnswer(0, 21), new ListAnswer(1, 0)]), 16);
+        VenueScreens.TakeItems(t);
+        Assert.Equal(22, t.Treasure.Count);
+        Assert.Single(c.Items);
+        var first = seen.OfType<ListRequest>().First();
+        Assert.Equal((1, 22, 1), (first.FirstRow, first.Paging!.Rows, first.Paging.WordsAt));
+        Assert.Equal("", first.Spell!.Title);
+        Assert.True(first.Spell.CentredTitle);                         // the full-screen window, nothing on row 1 but the list
+        Assert.Equal(["TAKE", "EXIT"], first.Actions);
+
+        var page = new ListPage { Shared = new MenuHighlight { ListTop = 0 } };
+        page.Sync(first);
+        Assert.Equal(["TAKE", "NEXT", "EXIT"], page.ShownActions);     // 23 items: one more than a page
+
+        (t, _, seen) = Context(items, new Queue<object?>([new ListAnswer(1, 0)]), 16);
+        VenueScreens.Buy(t);
+        var buy = seen.OfType<ListRequest>().First();
+        Assert.Equal((1, 22, ""), (buy.FirstRow, buy.Paging!.Rows, buy.Spell!.Title));
     }
 
     [Fact]

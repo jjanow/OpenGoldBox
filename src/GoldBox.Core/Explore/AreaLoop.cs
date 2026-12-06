@@ -37,6 +37,11 @@ public enum AreaCommand
     View,
     /// <summary>C: Cast 0x17CD2, on both lines (<see cref="AreaLoop.MenuCommand"/>; not through <see cref="AreaLoop.Execute"/>).</summary>
     Cast,
+    /// <summary>
+    /// No key: Curse's command read in a game mode other than 4 returns at once (<see cref="AreaLoop.ReadsNoKey"/>,
+    /// <c>tpov_0099:08df</c>), and the loop runs vector 0, the step's mode test (no step), the redraw and vector 1.
+    /// </summary>
+    Pass,
 }
 
 /// <summary>Messages the explore loop itself shows (the program's own fixed texts are not reproduced).</summary>
@@ -179,8 +184,11 @@ public sealed class AreaLoop
     /// <summary>
     /// The redraw 0x2DCF4 draws the 3D view: DS:49FA = 1 or $49E6 ≠ 0 (0x2DCFA–0x2DD15: $49E6 ≠ 0 makes the mode 1);
     /// modes 2–4 with $49E6 = 0 are the overland (<see cref="Overland.Shown"/>), any other mode draws nothing.
+    /// Curse's redraw <c>tpov_010d:00ba</c> tests its own cell $4BE6 (area word 0x1CC) and no view mode
+    /// (<see cref="EclAreaLoopRules.ViewModeDraws3D"/>); the cell is the profile's view flag.
     /// </summary>
-    public static bool Draws3D(EclMemory m) => m.ViewMode == 1 || m.Read(View3DCell) != 0;
+    public static bool Draws3D(EclMemory m) =>
+        (m.Profile.AreaLoop.ViewModeDraws3D && m.ViewMode == 1) || m.Read(m.Profile.Cells.ViewFlag) != 0;
 
     /// <summary>
     /// The 3D view is up (<see cref="Draws3D"/>) and a map is in memory. A loaded game always has one: a Load that reads
@@ -196,6 +204,12 @@ public sealed class AreaLoop
     /// <see cref="VmStep"/> as the host's part, on the profile's cells (Curse $7EC9 / $7ECA / $7ED5, stored raw).
     /// </summary>
     public bool VmSteps => Vm.Profile.AreaLoop.StepGameMode is not null;
+
+    /// <summary>
+    /// The next command read takes no key (<see cref="EclAreaLoopRules.CommandLineGameMode"/>: Curse outside game mode
+    /// 4): the front end runs <see cref="AreaCommand.Pass"/> instead of waiting at a command line.
+    /// </summary>
+    public bool ReadsNoKey => Vm.Profile.AreaLoop.CommandLineGameMode is { } mode && Memory.GameMode != mode;
 
     /// <summary>The door and step rules of the running game (<see cref="EclAreaLoopRules.Doors"/>).</summary>
     public DoorRuleSet Doors => Vm.Profile.AreaLoop.Doors;
@@ -286,6 +300,10 @@ public sealed class AreaLoop
     /// </summary>
     public void Redraw()
     {
+        // Curse tpov_010d:00ba: with DS:4FE0 set (PROGRAM 3, a DAMAGE that left no member in play) nothing is read,
+        // stored or drawn: the event byte DS:722D, the sky DS:7224 and the window stay as they were.
+        if (Memory.Profile.AreaLoop.RedrawSkippedOnLeaveArea && Vm.LeaveArea)
+            return;
         ViewOverBigPicture();
         Redrawn?.Invoke();
         if (Overland.Shown(Memory))
@@ -451,6 +469,8 @@ public sealed class AreaLoop
     {
         if (Ended || command is not (AreaCommand.View or AreaCommand.Cast))
             return;
+        if ((command == AreaCommand.Pass) != ReadsNoKey)
+            return; // a key where the read takes none, or a pass where it waits for one
         Memory.MenuAnimates = false; // the command line's menu 0x2CC8C ended (0x2CFAD: $4AFF := 0)
         EnterCommandRoutine();
         if (command == AreaCommand.View)

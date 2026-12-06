@@ -117,7 +117,7 @@ against DOSBox-X `[?]`. The kind's low 7 bits:
 
 | Kind | What |
 |---|---|
-| 0 | DS:759C = 1; the effect handler `tpov_00e3:00c7` of the kind byte (removed when unreadied) |
+| 0 | DS:759C = 1; the handler call `tpov_00e3:00c7`, which DS:759C sends to the item power `tpov_0064:26d3` (table entry 0x93): the effect +0x3D added (outside a fight its handler called once with a nil record), removed when unreadied (`cotab-spells.md` "The specials outside a fight") |
 | 1 | Readied: the magic-user slots +0x137..+0x139 each doubled. Unreadied: rebuilt (below) |
 | 2 | `tpov_00e3:18d9(3)`, then the thief skills `tpov_00fe:0aea` |
 | 4 | When the item's alignment (+0x3D low 4 bits) is not the creature's (+0x11B): unreadied (+0x34 = 0), DS:6FAF = 8, in a fight the map redrawn (display), damage +0x3D high 4 bits (`tpov_00e3:1fba(0, 0, damage, c)`), DS:6FB8 = 1 (the page redrawn) |
@@ -152,8 +152,11 @@ skipped `[?]`. Read again s114 (decompiled and disassembled): the scan of the it
 under emulation with a write trace of the stack, `cotab_items_oracle.py` kind `thiefsite`, 300 cases at 200 stack
 depths): on kind 2 it is the low byte of the item handler's own frame pointer, because the Dexterity recalculation
 `18d9(3)` called just before takes 2 more argument bytes than `0aea` and its `PUSH BP` lands on that stack byte (so
-the bonus follows the stack depth of the screen the item was readied from: camp, hall, fight; the depths themselves
-not derived `[?]`); on kind 11 nothing in the handler writes the byte (it is what the handler's caller, or an
+the bonus follows the stack depth of the screen the item was readied from. **Measured s125** in DOSBox-X with a
+probe in the handler (`tools/dosbox/itemprobe_cotab.s`, `dosbox-trace-method.md` "Item handler frame probe"), the
+handler's BP on Ready and on the unready alike: the start menu's View 3A2E, the area menu's View 3A0E, the camp's
+View 3A3A, the fight's View → Items 39F8, the fight's Use 3B34, the loot menu's View 37D2: so the program's bonus
+there is 46, 14, 58, 248, 52 and 210. Not measured: the View of a shop, a temple and the training hall `[?]`); on kind 11 nothing in the handler writes the byte (it is what the handler's caller, or an
 interrupt, last left below the stack pointer). Both runs (fixed and faithful hooks) therefore start from 0 at this
 call site (`original-bugs.md` "Thief skills from a readied item"); the 7 of the class recalculation belongs to the
 import / load path only. The routine itself matches the program on 600 direct cases with the local set by the oracle

@@ -87,21 +87,23 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>
     /// After each character the text routine draws (0x7737): when DS:4A00 is set (<see cref="EclMemory.TypesText"/>)
     /// Delay(DS:49E2 × 10) ms (START 0x777B–0x778D; Curse: DS:4FE2, × 3, <see cref="EclMemory.TypeDelayMs"/>); speed 0
-    /// waits nothing. Off with <see cref="TypesText"/> (tests).
+    /// waits nothing. Off with <see cref="TypesText"/> (tests). Paced over the run of characters (<see cref="PacedPause"/>).
     /// </summary>
-
     private void TypeDelay()
     {
         if (!TypesText || _atOnce)
             return;
         var m = memory();
         if (m.TypesText && m.GameSpeed > 0)
-            runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(m.TypeDelayMs))
+            _typing.Wait(TimeSpan.FromMilliseconds(m.TypeDelayMs), t => runner.Ask(new DelayRequest(t)
             {
                 Chained = true,
                 KeepCommandLine = true,
-            });
+            }));
     }
+
+    /// <summary>The typing delays' pace: a delay shorter than a frame does not take a whole frame each.</summary>
+    private readonly PacedPause _typing = new();
 
     /// <summary>The program's texts for the screens (our wordings until <see cref="Resources"/> are set).</summary>
     public ClientResources Resources { get; set; } = new();
@@ -213,6 +215,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public PlayerRequest MenuAsked(PlayerRequest request)
     {
+        // Curse's menu routine with $4CFF ≠ 0 (tpov_0104:0511): a recoloured draw on every pass, each pass that draw's
+        // machine time (the spirit's, CotabEndGame.SpiritPassTime; scaled by the QoL animation speed as a loop's hold).
+        if (IsProgramMenu(request) && PictureRecolour is { Stepped: true, Frozen: false } rc && IsCotab()
+            && Game() is { } cg && cg.Memory.Read(RecolourCell) != 0)
+            rc.StartPasses(CotabEndGame.SpiritPassTime * (AnimationTiming.LoopHold(100, runner.AnimationSpeed) / 100));
         if (!IsProgramMenu(request) || Game() is not { } g || !g.Memory.MenuAnimates || !FramesLoaded)
             return request;
         switch (request)
@@ -736,8 +743,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // each at the demo's speed 9; DOSBox-X s122: the page stands 13.6 s).
         if (routine == CallPictureFrame && IsCotab())
         {
+            // No test of the count: with no set loaded (freed by tpov_0110:0556, which zeroes all 66 bytes: count 0,
+            // index 0, every frame pointer nil) the frame's pointer is nil and tpov_0110:000a draws nothing; the index
+            // still ends on 1 and the hold is still taken. The first call after a free reads entry 0, the two words
+            // before the frames (the third sky picture's segment DS:7244 and the count / index word): see
+            // original-bugs.md "CALL $6803 on a freed picture set"; nothing is drawn here.
             Interlocked.Increment(ref _pictureFrameSteps);
-            PictureUndrawn = false; // the call draws the frame
+            if (FramesLoaded)
+                PictureUndrawn = false; // the call draws the frame
             if (CampContext.CotabHold(memory().GameSpeed) is var hold && hold > TimeSpan.Zero)
                 runner.Ask(new DelayRequest(hold) { Chained = true }); // back to back: the screen's frame of delay in noticing each end does not add up
         }
@@ -1146,6 +1159,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>Curse's $4CFF (area word 0x3FE): while not 0 the PIC frame draw recolours (cotab-ecl.md §5b).</summary>
     private const ushort RecolourCell = 0x4CFF;
 
+    /// <summary>The clock of the menu wait's recoloured passes (<see cref="CotabRecolouredPicture.Now"/>; the tests' own), or null: real time.</summary>
+    public Func<TimeSpan>? RecolourClock { get; set; }
+
     public void ShowPicture(byte picture, byte? head)
     {
         HeldPictureFrame = null;
@@ -1158,10 +1174,16 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (head is { } last)
             VenuePortrait = (last, picture); // the head + body loader 0x79E4 (0x79EF / 0x79F5)
         else if (IsCotab() && memory().Read(RecolourCell) != 0)
+        {
             // A script's own $4CFF (script 51 $8415: SAVE #1, [$4CFF]; PICTURE #55, the bonds fading): the frame draw
             // tpov_0110:000a recolours the PIC on every draw until a menu's key clears the cell (MenuEnded).
-            // DOSBox-X s122: the box all light red by the time the page stands. Generator [?]: see CotabRecolouredPicture.
-            PictureRecolour = new CotabRecolouredPicture(picture, new TurboPascalRandom(RecolourCell));
+            // PICTURE's own draw recolours once (DOSBox-X s125, PIC 55: 4281 light red pixels as stored, 5113 as first
+            // shown); the menu wait then draws once per pass (MenuAsked). Generator [?]: see CotabRecolouredPicture.
+            PictureRecolour = new CotabRecolouredPicture(picture, new TurboPascalRandom(RecolourCell)) { Stepped = true };
+            if (RecolourClock is { } clock)
+                PictureRecolour.Now = clock;
+            PictureRecolour.NextDraw();
+        }
     }
 
     /// <summary>
@@ -1201,9 +1223,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// Curse's script switch is between its start and its view redraw (<c>tpov_003c:3677</c>: vector 4 runs before the
     /// redraw <c>:36d6</c>–<c>:3706</c>): the window keeps the view it showed, the old script's, under the new script's
     /// entry texts (DOSBox-X s122, scripts 3, 4, 17, 21, 34, 50, 67 and 69 entered by NEWECL). Ended by every routine
-    /// that draws the view: the switch's redraw, CALL $2E10's, a command's, an interface's, and by the switch's end
-    /// (<c>[?]</c> a switch whose rule draws no view leaves the old one up in the program until the next command's
-    /// redraw; the Client shows the live view from the switch's end). PoR's switch 0x3EFA reads the same (vector 4,
+    /// that draws the view: the switch's redraw, CALL $2E10's, a command's, an interface's. A switch whose rule
+    /// draws no view (from the 3D view to PoR's overland modes or Curse's mode 3) leaves the old one up after its
+    /// end too (DOSBox-X s125, both games): on PoR until the overland command routine draws its screen, right after
+    /// the switch (<see cref="SwitchEnded"/>), on Curse until the next routine that draws the window. PoR's switch 0x3EFA reads the same (vector 4,
     /// then the redraw 0x3FF5) and DOSBox-X shows the same (s124: the Slums' view under a test script's entry page,
     /// which loaded another map; the Client drew the new map at once, 2955 pixels in the box).
     /// </summary>
@@ -1213,7 +1236,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The script switch starts a pass (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchStarted"/>).</summary>
     public void SwitchStarted() => _viewHeld = true;
 
-    /// <summary>The script switch ended (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchEnded"/>).</summary>
+    /// <summary>The script switch ended (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchEnded"/>) and PoR's overland
+    /// command routine draws its screen next (the explore screen calls this only then).</summary>
     public void SwitchEnded() => _viewHeld = false;
 
     public void RestoreView() => ViewOverlay = null;

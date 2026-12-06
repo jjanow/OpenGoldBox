@@ -584,6 +584,60 @@ public class ExploreScreenTests
     }
 
     /// <summary>
+    /// HMENU on PoR (0x1E17 at 001F:1232 → the menu helper 0x8B57): an extended key goes to the party selection
+    /// 0x23819 and the menu runs again. DOSBox-X s125 (v1.3, a test save's one-word HMENU "WAIT", six members): End
+    /// lights member 2, End again member 3; Left, PgDn, F5 the first; Home from member 2 the first. The Client: End /
+    /// Home and the keys it gives no meaning to do the same; Left keeps the Client's meaning (the lit word; user s50).
+    /// </summary>
+    [Fact]
+    public void Hmenu_on_por_passes_extended_keys_to_the_party_selection()
+    {
+        if (Dir() is null)
+            return;
+        var r = Start();
+        Settle(r);
+        var party = r.Game.Memory.Party!;
+        party.CurrentIndex = 0;
+        ushort? picked = null;
+        r.Runner.Start(() => picked = r.Player.HorizontalMenu(["WAIT"]));
+        var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        Assert.True(menu.PartySelect);
+        Assert.True(menu.ExtendedKeysPickFirst);
+        void Wait(int index)
+        {
+            for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
+                Thread.Sleep(5);
+            Assert.Equal(index, party.CurrentIndex);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the menu again
+        }
+        Key(r, Keys.End);
+        Wait(1);
+        Key(r, Keys.End);
+        Wait(2);
+        Key(r, Keys.PageDown);
+        Wait(0);
+        Key(r, Keys.End);
+        Wait(1);
+        Key(r, Keys.F5);
+        Wait(0);
+        Key(r, Keys.End);
+        Wait(1);
+        Key(r, Keys.Home);
+        Wait(0);
+        Key(r, Keys.End);
+        Wait(1);
+        Key(r, Keys.Left); // the Client's own arrow: one word, nothing moves, the member stays
+        Thread.Sleep(50);
+        Assert.Equal(1, party.CurrentIndex);
+        Assert.Null(picked);
+        Press(r, GameAction.Confirm);
+        for (int k = 0; k < 400 && picked is null; k++)
+            Thread.Sleep(5);
+        Assert.Equal((ushort)0, picked);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>
     /// A turn (0x2ED72 + 0x2EEF4) and the area map toggle (0x2EEF4) draw the view into the window over a picture, as a
     /// redraw does; the picture flags DS:84E0 / 84E1 are not touched (DOSBox-X s42: the view after Left, h5).
     /// </summary>

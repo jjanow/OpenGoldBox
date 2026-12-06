@@ -5,6 +5,11 @@ made-up records and combat maps, for GoldBox.Core's CotabAimProgramTests (docs/r
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     cotab_aim_oracle.py GAMEDIR OUT.json [N]
 
+OUT.json gets the cases of seeds 0xA131-3; OUT-extra.json (beside it) those of seeds 0xA134-6, the same three kinds
+with creatures off screen (the in-view test tpov_0121:0761 answers 0 for the creatures of "offscreen"; logged
+[off, creature]), the attack oracle's scripted knock-out of the aimer (a hit's trigger 2 / 3) and revival of creature 1
+(trigger 0x0D), mostly attacks, and keys that take Target more often.
+
 The world, the records, the items, the scripted trigger dispatcher and the traps are cotab_attack_oracle.py's (its
 "attack" kind: the whole attack runs as it is). Kinds, N cases each (creature 0 aims):
 - target: tpov_008d:31d8 (creature, target, attack mode 1, var done, var result) on any other creature, in or out of
@@ -22,7 +27,7 @@ or [walk, x, y, the creature on the panel (-1 none), range, Target on the line, 
 tpov_00ed:0a2d, the clears root:17fd / tpov_00ed:1924, the print root:5029 and the redraws only draw.
 Out: as the attack kind's (records, combat records, cells, items, effects, DS cells, RandSeed after), and done, the
 result (creature, x, y), the arena's cursor byte +4, the "attacked allies" word.
-The output goes in tests/fixtures-private/cotab (aim-oracle.json).
+The output goes in tests/fixtures-private/cotab (aim-oracle.json, aim-oracle-extra.json).
 """
 import json
 import os
@@ -103,6 +108,18 @@ class AimOracle(at.Oracle):
             em.pop_ret(10, ord(a))
         e.trap_ovr(YESNO, yesno)
 
+        def in_view(em):
+            # the "extra" cases: the creatures of self.offscreen are off screen (tpov_0121:0761 answers 0 for them)
+            c = self.index.get(em.arg(4), -1) if em.arg(2) == 0 else -1
+            seen = 0 if c in self.offscreen else 1
+            self.log.append(['view', c, em.arg(0) & 0xFF])
+            if not seen:
+                self.log.append(['off', c])
+            em.pop_ret(6, seen)
+        self.offscreen = set()
+        self.eager = False
+        e.trap_ovr(at.IN_VIEW, in_view)
+
         def fly(em):
             # (from x, from y, to x, to y, 1, 0): Ghidra's first parameter is the last pushed
             sq = [em.arg(k) & 0xFF for k in (10, 8, 6, 4)]
@@ -119,6 +136,8 @@ class AimOracle(at.Oracle):
         r = self.rng
         if self.menus >= self.max_menus:
             return ord('E'), 0
+        if self.eager and offered and r.random() < 0.6:
+            return ord('T'), 0
         x = r.random()
         if x < 0.28:
             return ord('N'), 0
@@ -141,7 +160,7 @@ class AimOracle(at.Oracle):
         if self.menus >= self.max_menus:
             return ord('E'), 0
         v = r.random()
-        if offered and v < 0.3:
+        if offered and (v < 0.3 or self.eager and r.random() < 0.5):
             return ord('T'), 0
         if v < 0.82:
             if self.goal and r.random() < 0.75:
@@ -161,7 +180,7 @@ class AimOracle(at.Oracle):
         return r.choice([(ord('E'), 0), (0, 0)])
 
 
-def build(o, rng, kind, body=False):
+def build(o, rng, kind, body=False, extra=False):
     """The attack kind's set-up; creature 0 aims. Returns case, recs, combats, ptrs."""
     e = o.e
     spread = rng.choice([1, 2, 4, 7])
@@ -207,7 +226,17 @@ def build(o, rng, kind, body=False):
     case['items'] = [bytes(x).hex() for x in its]
     o.state['view'] = 1
     o.state['knock'] = o.state['revive'] = False
+    o.offscreen = set()
+    o.eager = extra
     case.update({'view': 1, 'knock': False, 'revive': False})
+    if extra:
+        # the attack oracle's scripted handlers (a hit's trigger 2 / 3 takes the aimer out of play, trigger 0x0D puts
+        # creature 1 back in play) and creatures off screen
+        o.state['knock'] = rng.random() < 0.5
+        o.state['revive'] = rng.random() < 0.5
+        x = rng.random()
+        o.offscreen = set(range(1, n)) if x < 0.3 else {i for i in range(n) if rng.random() < 0.5} if x < 0.85 else set()
+        case.update({'knock': o.state['knock'], 'revive': o.state['revive'], 'offscreen': sorted(o.offscreen)})
     if rng.random() < 0.3:
         case['blocks'] = o.state['blocks'] = at.blocks_for(rng, n, 0)
     e.set_dsptr(at.CURRENT, ptrs[0][0])
@@ -253,8 +282,8 @@ def finish(o, case, recs, combats, ptrs, done, result):
     return case
 
 
-def target_case(o, rng):
-    case, recs, combats, ptrs = build(o, rng, 'target')
+def target_case(o, rng, extra=False):
+    case, recs, combats, ptrs = build(o, rng, 'target', extra=extra)
     t = 1 if rng.random() < 0.5 else rng.randrange(1, len(ptrs))   # creature 1 is mostly an enemy
     done, result = outs(o)
     a, d = ptrs[0][0], ptrs[t][0]
@@ -263,9 +292,11 @@ def target_case(o, rng):
     return finish(o, case, recs, combats, ptrs, done, result)
 
 
-def modes(rng):
+def modes(rng, extra=False):
     """(range, attack mode, square mode, creature target): the turn menu's (0xFF, 1, 0, 1) and the cast's."""
     x = rng.random()
+    if extra and x < 0.8:              # the extra cases: mostly attacks, most with a long reach
+        return rng.choice([0xFF, 5, 0x7F, 0x7F]), 1, 0, 1
     if x < 0.45:
         return rng.choice([0xFF, 0xFF, 1, 2, 5, 0x7F]), 1, 0, 1
     if x < 0.5:
@@ -273,11 +304,11 @@ def modes(rng):
     return (rng.choice([0, 1, 2, 3, 6, 12, 0x7F, 0xFF]), 0, rng.choice([0, 1]), rng.choice([1, 1, 1, 0]))
 
 
-def walk_case(o, rng):
-    case, recs, combats, ptrs = build(o, rng, 'walk', body=rng.random() < 0.25)
+def walk_case(o, rng, extra=False):
+    case, recs, combats, ptrs = build(o, rng, 'walk', body=rng.random() < 0.25, extra=extra)
     places = at.case_places(case)
     start = rng.choice([i for i, p in enumerate(places) if p[2] != 0])
-    rg, attack, square, takes = modes(rng)
+    rg, attack, square, takes = modes(rng, extra)
     if rg in (0, 0xFF):                # Aim has made these 1 before it calls the walk
         rg = 1 if not attack else rng.choice([1, 3, 8])
     done, result = outs(o)
@@ -287,9 +318,9 @@ def walk_case(o, rng):
     return finish(o, case, recs, combats, ptrs, done, result)
 
 
-def aim_case(o, rng):
-    case, recs, combats, ptrs = build(o, rng, 'aim', body=rng.random() < 0.1)
-    rg, attack, square, takes = modes(rng)
+def aim_case(o, rng, extra=False):
+    case, recs, combats, ptrs = build(o, rng, 'aim', body=rng.random() < 0.1, extra=extra)
+    rg, attack, square, takes = modes(rng, extra)
     done, result = outs(o)
     a = ptrs[0][0]
     o.e.call(AIM, [a[0], a[1], rg, attack, square, takes, done[0], done[1], result[0], result[1]])
@@ -307,13 +338,24 @@ def main():
         cases += [fn(o, rng) for _ in range(count)]
     with open(out, 'w') as f:
         json.dump({'cases': cases}, f, separators=(',', ':'))
+    base = len(cases)
+    # the extra cases (s125): off-screen creatures, the scripted knock-out of the aimer and revival of creature 1
+    for fn, seed in ((target_case, 0xA134), (walk_case, 0xA135), (aim_case, 0xA136)):
+        rng = random.Random(seed)
+        cases += [fn(o, rng, extra=True) for _ in range(count)]
+    with open(out[:-5] + '-extra.json', 'w') as f:
+        json.dump({'cases': cases[base:]}, f, separators=(',', ':'))
     for k in ('target', 'walk', 'aim'):
         cs = [c for c in cases if c['kind'] == k]
         menus = sum(1 for c in cs for x in c['log'] if x[0] in ('aim', 'walk'))
-        print('%s: %d cases, %d done, %d menus, %d questions, %d attacks' % (
+        ex = [c for c in cs if 'offscreen' in c]
+        print('%s: %d cases, %d done, %d menus, %d questions, %d attacks; extra %d: %d knocked out, %d revived, '
+              '%d turns off screen' % (
             k, len(cs), sum(1 for c in cs if c['done'] == 1), menus,
             sum(1 for c in cs for x in c['log'] if x[0] == 'ask'),
-            sum(1 for c in cs if any(x[0] == 'trig' and x[2] in (2, 3, 5) for x in c['log']))))
+            sum(1 for c in cs if any(x[0] == 'trig' and x[2] in (2, 3, 5) for x in c['log'])), len(ex),
+            sum(1 for c in ex if ['out', 0] in c['log']), sum(1 for c in ex if ['in', 1] in c['log']),
+            sum(1 for c in ex for x in c['log'] if x[0] == 'off')))
 
 
 if __name__ == '__main__':

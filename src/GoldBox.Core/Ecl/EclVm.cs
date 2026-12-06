@@ -1878,7 +1878,10 @@ public sealed partial class EclVm
             return last;
         Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
         byte before = Memory.PreviousGameMode, now = Memory.GameMode; // DS:4FD4, DS:4FD3
-        if (((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
+        // The redraw itself does nothing while DS:4FE0 is set (a vector 4 that ran PROGRAM 3 or destroyed the party):
+        // no sky store, no view (tpov_010d:00ba; EclAreaLoopRules.RedrawSkippedOnLeaveArea).
+        if ((((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
+            && !(LeaveArea && Profile.AreaLoop.RedrawSkippedOnLeaveArea))
         {
             Explore.CotabBackdrop.LatchSky(Memory); // DS:7224, kept through vectors 0 and 1 until the next redraw
             ScriptSwitchRedrawn?.Invoke();

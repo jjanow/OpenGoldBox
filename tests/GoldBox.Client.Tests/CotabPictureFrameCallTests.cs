@@ -40,6 +40,43 @@ public class CotabPictureFrameCallTests
         Assert.Equal((0, 0), (a.Shown, a.Frame));
     }
 
+    /// <summary>CALL $6803 with no picture set loaded (<c>tpov_0110:0556</c> zeroed the table: nil pointers, count 0):
+    /// nothing is drawn, the hold <c>root:57f9</c> is still taken (speed × 100 ms), and a picture left undrawn stays
+    /// so.</summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void The_call_with_no_set_loaded_draws_nothing_and_still_holds()
+    {
+        var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
+        var content = new CotabGameDirectory(dir);
+        using var loader = new ScriptRunner();
+        PorGame? game = null;
+        var first = new ClientPlayer(loader, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game, TypesText = false };
+        var who = new PorPlayer(first, first, first, first, QuickFight: true,
+            ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(dir)));
+        loader.Start(() => game = PorGame.FromCotabSave(content, PorViewArt.Load(content), Path.Combine(dir, "SAVGAMA.DAT"), who, 1, g => game = g));
+        Assert.Null(loader.Fault);                       // save A, parked on its opening page: a Curse game's memory
+        game!.Memory.GameSpeed = 4;
+        using var runner = new ScriptRunner();
+        var player = new ClientPlayer(runner, () => game.Memory) { Game = () => game };
+        Assert.Null(player.ViewPicture);
+        player.PictureUndrawn = true;
+        runner.Start(() => player.Call(ClientPlayer.CallPictureFrame));
+        var hold = Assert.IsType<DelayRequest>(runner.Pending);
+        Assert.Equal((TimeSpan.FromMilliseconds(400), true), (hold.Duration, hold.Chained));
+        runner.Answer(null);
+        Assert.Null(runner.Fault);
+        Assert.Equal(1, player.TakePictureFrameSteps());
+        Assert.True(player.PictureUndrawn);              // no frame was drawn
+        Assert.Null(player.ViewPicture);
+        var a = new PictureAnimation();
+        a.Show(null);
+        a.CallStep(0);
+        Assert.Equal((0, 0), (a.Shown, a.Frame));        // DS:7247 = 1 again
+        a.Show("fire");
+        a.CallStep(4);                                   // a set loaded afterwards starts on its first frame
+        Assert.Equal((0, 1), (a.Shown, a.Frame));
+    }
+
     /// <summary>The demo's camp page (script 82: PICTURE 29, the text, eleven CALL $6803 at $81E2–$820A): each call steps the frame
     /// once and holds 0.9 s at the demo's speed 9, 9.9 s in all (DOSBox-X s122: the page stands 13.6 s, the Client's
     /// was 2.8 s without the calls).</summary>
@@ -129,7 +166,7 @@ public class CotabPictureFrameCallTests
         var asked = new List<DelayRequest>();
         var draws = new List<bool>();
         var frame = DaxPicture.Create(8, 8, 0, 0, [new byte[64]]);
-        byte[]? last = null;
+        byte[]? last = null, first = null;
         object? Ask(PlayerRequest r)
         {
             asked.Add(Assert.IsType<DelayRequest>(r));
@@ -137,18 +174,33 @@ public class CotabPictureFrameCallTests
             var now = rc.Draw(0, frame).Items[0].ToArray();   // the frame the Client draws during the hold
             Assert.Equal(now, rc.Draw(0, frame).Items[0]);    // a second Client frame: the same picture
             draws.Add(last is null || !now.AsSpan().SequenceEqual(last));
+            first ??= now;
             last = now;
             return null;
         }
         var spirit = CotabEndGame.Steps(4).OfType<CotabEndAnimation>().Single(a => a.AreaFlag);
         Assert.Equal((0x4D, 12), (spirit.Pic, spirit.Loops));
         CotabEndScreens.Animate(player, Ask, 4, spirit, new TurboPascalRandom(1));
-        Assert.Equal(12, asked.Count);
-        Assert.All(asked, d => Assert.Equal((TimeSpan.FromMilliseconds(820), true, true), (d.Duration, d.Animation, d.Chained)));
-        Assert.Equal(TimeSpan.FromSeconds(9.84), asked.Aggregate(TimeSpan.Zero, (t, d) => t + d.Duration));
+        Assert.Equal(13, asked.Count);                        // 12 passes and the frame that shows the last draw
+        Assert.All(asked.Take(12), d => Assert.Equal((TimeSpan.FromMilliseconds(820), true, true), (d.Duration, d.Animation, d.Chained)));
+        Assert.Equal(TimeSpan.FromSeconds(9.84), asked.Take(12).Aggregate(TimeSpan.Zero, (t, d) => t + d.Duration));
+        Assert.Equal(new byte[64], first);                    // the first pass shows the picture as loaded (:0bd6)
         Assert.True(draws.Count(x => x) >= 10);               // 64 black pixels, 1 in 4 turns red on each draw
         Assert.True(player.PictureRecolour!.Frozen);
         Assert.Equal(last, player.PictureRecolour.Draw(0, frame).Items[0]); // the last frame stays as it was
+
+        // the dragon's animation 0x4A: the first frame of the first pass stays for its draws only (the clock ran
+        // through the load), the others their (speed + 3) × delay hundredths
+        var first4A = CotabEndGame.Steps(4).OfType<CotabEndAnimation>().First();
+        Assert.Equal((0x4A, 1, false), (first4A.Pic, first4A.Loops, first4A.AreaFlag));
+        var d4A = player.PictureDelays(0x4A);
+        Assert.True(d4A.Count > 1);
+        asked.Clear();
+        player.PictureRecolour = null;
+        CotabEndScreens.Animate(player, r => { asked.Add((DelayRequest)r); return null; }, 4, first4A, new TurboPascalRandom(1));
+        Assert.Equal(d4A.Count, asked.Count);
+        Assert.Equal(CotabEndGame.FirstFrameTime, asked[0].Duration);
+        Assert.Equal(d4A.Skip(1).Select(d => EndGame.FrameTime(4, d)), asked.Skip(1).Select(a => a.Duration));
 
         Assert.Equal(CotabEndGame.SpiritPassTime, CotabEndScreens.FrameHold(4, 0, recoloured: true));
         Assert.Equal(EndGame.FrameTime(4, 0), CotabEndScreens.FrameHold(4, 0, recoloured: false));

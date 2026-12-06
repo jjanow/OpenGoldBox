@@ -103,6 +103,11 @@ picked another); camp menu: Insert and Alt-Z the first member, keypad 1 / 7 as E
 menu helper 0x8B57 (the loot's exit question): keypad 1 the next member, Shift-F3 the first. Shift-F1 there opens the
 Client's controls screen (F1 has a Client meaning; only the loot and venue menus give Shift-F1 the program's Take).
 Order's Select not tried.
+**HMENU through the helper, DOSBox-X s125 (v1.3):** HMENU 0x1E17 calls 0x8B57 at 001F:1232 (`tpov_002b:1684`: the
+menu with the keypad flag; an extended key → 0x23819, the party list `root:1307`, the menu again). A test save's
+one-word HMENU (`por_test_saves.py DIR B=frame-spill`, Up): End lights member 2, End member 3, Left member 1; End then
+PgDn, End then F5: member 1; End then Home: member 1. The Client does the same but for Left (its own arrow, above):
+`PlayTests.Hmenu_on_por_passes_extended_keys_to_the_party_selection`.
 
 **Extended keys in the venue menus** (decided s53). The shop (0x72F9–0x7426), temple
 (0x5327–0x5463), Take: (0x6315–0x6354) and Appraise (0x2663B's first menu) loops run the menu routine with the keypad

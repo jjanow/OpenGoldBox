@@ -52,7 +52,7 @@ public static class Overland
     /// The redraw (0x2DCF4) draws the overland: DS:49FA is 2–4 and $49E6 = 0 ($49E6 ≠ 0 makes it draw the 3D view,
     /// 0x2DD00–0x2DD0E).
     /// </summary>
-    public static bool Shown(EclMemory m) => IsMode(m.ViewMode) && m.Read(AreaLoop.View3DCell) == 0;
+    public static bool Shown(EclMemory m) => IsMode(m.ViewMode) && m.Read(m.Profile.Cells.ViewFlag) == 0;
 
     /// <summary>
     /// Tiles the move refuses outright (0x16F86–0x16FC0, compares on the stored 1-based tile number): 0x4E, 0x7E–0x80,

@@ -600,6 +600,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         // hunk 10 +0x5616; Drop's, Sell's and Id's where built): the Amiga's waits speed × 2 ticks after each word (hunk
         // 25 +0x1286, read s47: no typing flag), DOS's types per character only while DS:4A00 is set (only PRINT sets
         // it). Its text is drawn over the page (TextOverPage) while the command talks.
+        var typing = new PacedPause();
         var box = new TextWindow
         {
             WordTyped = () =>
@@ -610,7 +611,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Typed = () =>
             {
                 if (memory is { TypesText: true, GameSpeed: > 0 } m)
-                    ask(new DelayRequest(TimeSpan.FromMilliseconds(m.TypeDelayMs)) { Chained = true });
+                    typing.Wait(TimeSpan.FromMilliseconds(m.TypeDelayMs), d => ask(new DelayRequest(d) { Chained = true }));
             },
         };
         TradeContext t = null!;

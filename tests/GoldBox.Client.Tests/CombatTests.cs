@@ -87,6 +87,19 @@ public class CombatScreenUnitTests
         Assert.Null(CotabAimKeyFor(new KeyboardState(Keys.Enter)));
     }
 
+    /// <summary>Space at the Aim menu of both programs is a key Aim has no use for: the last step again (DOSBox-X,
+    /// PoR and Curse: Next, space = two candidates on).</summary>
+    [Fact]
+    public void Space_at_the_aim_menu_repeats_the_step()
+    {
+        var i = Input();
+        i.Update(new KeyboardState(Keys.Space), default, default, TimeSpan.Zero, _ => null);
+        Assert.True(CombatScreen.AimMenuRepeatKey(i));
+        var j = Input();
+        j.Update(new KeyboardState(Keys.Enter), default, default, TimeSpan.Zero, _ => null);
+        Assert.False(CombatScreen.AimMenuRepeatKey(j));
+    }
+
     [Fact]
     public void Two_held_directions_make_a_diagonal_on_the_pad()
     {

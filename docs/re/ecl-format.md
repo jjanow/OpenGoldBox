@@ -825,6 +825,16 @@ value from before the switch (0x3F28).
     raises `ScriptSwitchStarted` / `ScriptSwitchEnded` on PoR's shape too and `ClientPlayer.ViewHeld` keeps the window
     until the switch's redraw, a CALL $2C90's or the switch's end; a switch that starts with no 3D view in the window
     keeps nothing (`ExploreScreen.DrawView`). `PorScriptSwitchViewTests` (0 and 2955 pixels, the same rig in memory).
+    **A switch whose rule draws no view** (s125): from view mode 1 the rule fails only towards the overland (1 →
+    2–4: a block 25–27 whose vector 4 clears $49E6; 1 → 1 always redraws). The old 3D view then stays through
+    vectors 0 and 1, until the overland command routine draws its screen (START 0x36FE) right after the switch.
+    DOSBox-X: `por_test_saves.py DIR B=overland-page` (a block 26 of our own in the copy's ECL2.DAX: vector 4 =
+    SAVE #0, [$49E6]; vector 0 = PRINTCLR, a one-word HMENU; save A with vector 0 = NEWECL 26), the keys above:
+    0 pixels of the view box under the page, 6655 after Return (the tiles; 13013 in the window). The Client drew
+    the tiles under the page: `ExploreScreen.DrawView` now draws a kept view before the overland's, and the
+    switch's end drops it only for the overland command routine.
+    `PorScriptSwitchViewTests.The_old_view_stays_through_a_switch_to_the_overland_until_its_command_line` (0 and
+    6655 pixels).
   - **DS:49FF in a switch** (party destroyed): 0x3EFA never tests it, so a vector 4 that destroyed the party is
     followed by the view mode, the redraw and vectors 0 and 1 (which run nothing: 0x3EB7 tests DS:49FF first) and the
     current member restored. With DS:49FF already set when the command routine returns (a loaded game's vector 4

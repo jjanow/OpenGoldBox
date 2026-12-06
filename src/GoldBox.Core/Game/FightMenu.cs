@@ -26,11 +26,11 @@ public enum DoneCommand { Guard, Delay, Quit, Bandage, Speed, Exit }
 public enum SpeedCommand { Slower, Faster, Exit }
 
 /// <summary>Keys of the aim menu (0x1529B) the Core model takes. Manual opens the cursor on squares (0x155F5,
-/// <see cref="IFightMenuChooser.ChooseManual"/>). Center stands for Center and for any key the program's Aim does
-/// nothing with: the view is the screen's, and the loop comes round to the same candidate (its target check and the
-/// menu again). Other is a key Curse's Aim (<c>tpov_008d:3b25</c>) does nothing with (space, an extended key that is
-/// not a cursor key): its step byte keeps the last value, so the last Next / Prev is made again (none after Target,
-/// Manual or Center).</summary>
+/// <see cref="IFightMenuChooser.ChooseManual"/>). Center: the view is the screen's; the step byte is cleared and the
+/// loop comes round to the same candidate (its target check and the menu again). Other is a key Aim (0x15D53,
+/// <c>tpov_008d:3b25</c>) does nothing with (space; PoR's Return; in Curse an extended key that is not a cursor
+/// key): its step byte keeps its value, so the last Next / Prev is made again (none after Target, Manual or Center;
+/// before the first key the byte is what the stack held, <see cref="FightMenu.AimStepAtTurnStart"/>).</summary>
 public enum AimKey { Next, Prev, Target, Exit, Manual, Center, Other }
 
 /// <summary>
@@ -930,10 +930,10 @@ public sealed partial class FightMenu
         if (list.Count == 0)
             return false;
         int idx = 0, dir = 1, skipped = 0; // dir: the last Next / Prev (bp-0xDC), the direction skips go
-        // Curse's step byte (tpov_008d:3b25 [bp-0xDD]): Next 1, Prev -1, Target / Manual / Center 0; a key that does
-        // nothing leaves it, and the step is made again. [?] The program does not set it before the first key (a
-        // stack byte: under the oracle 0xEE, 1 and 0xFF as the first step each did what they say); 0 here.
-        int last = 0;
+        // The step byte (0x15D53 and tpov_008d:3b25 [bp-0xDD]): Next 1, Prev 0xFF, Target / Manual / Center 0; a key
+        // that does nothing leaves it, and the step is made again. Aim never sets it before its first key: it is
+        // what the stack holds (AimStepMenu / AimStepCast).
+        ref byte last = ref (attack ? ref AimStepMenu : ref AimStepCast);
         bool done = false;
         while (true)
         {
@@ -953,23 +953,20 @@ public sealed partial class FightMenu
             switch (key)
             {
                 case AimKey.Next:
-                    dir = last = 1;
+                    dir = 1;
+                    last = 1;
                     idx = Wrap(idx + 1, list.Count);
                     AimFlight(cand, list[idx]);
                     break;
                 case AimKey.Prev:
-                    dir = last = -1;
+                    dir = -1;
+                    last = 0xFF;
                     idx = Wrap(idx - 1, list.Count);
                     AimFlight(cand, list[idx]);
                     break;
-                case AimKey.Other when Cotab:
-                    if (last != 0)
-                    {
-                        idx = Wrap(idx + last, list.Count);
-                        AimFlight(cand, list[idx]);
-                    }
-                    break;
                 case AimKey.Other:
+                    idx = AimStepIndex(idx, last, list.Count);
+                    AimFlight(cand, list[idx]);
                     break;
                 case AimKey.Target:
                     last = 0;
@@ -1030,6 +1027,44 @@ public sealed partial class FightMenu
 
     private static int Wrap(int i, int n) => ((i % n) + n) % n;
 
+    /// <summary>0x15B84 / <c>tpov_008d:3932</c>'s step on the list index (a byte, 1-based there; 0-based here): the
+    /// step byte is added (wrapping at 256), 0 becomes the last entry, a place past the list the first. Next (1) and
+    /// Prev (0xFF) wrap round the list; a stack leftover like 0x73 goes to the first entry from anywhere in a list
+    /// of fewer than 116.</summary>
+    internal static int AimStepIndex(int index, byte step, int count)
+    {
+        int i = (index + 1 + step) & 0xFF;
+        if (i == 0)
+            i = count;
+        if (i > count)
+            i = 1;
+        return i - 1;
+    }
+
+    /// <summary>What Aim's step byte holds at the first Aim of a creature's turn from the menu: 0x73, the same in
+    /// PoR v1.3 and Curse v1.3 (DOSBox-X, a probe at Aim's entry: 10 turn starts of six members over three rounds in
+    /// Curse, 5 in PoR; the byte is never set by Aim before its first key, so it is what the turn's earlier calls
+    /// left on the stack). A key Aim has no use for as the first key so steps 0x73 on: to the list's first entry,
+    /// the aimer.</summary>
+    public const byte AimStepAtTurnStart = 0x73;
+
+    /// <summary>The same byte at the first aim of a cast, where Aim's frame lies deeper (Curse <c>tpov_008d:201c</c>:
+    /// 0x1C at every fresh Cast, Sleep three times and Charm Person twice; PoR 0x14611: 0xA0, six casts). With 0x1C a
+    /// do-nothing first key goes 28 candidates on in a list of 29 or more, else to the first. [?] An item's aim
+    /// (Use) lies at another depth and was not measured: it starts like a cast.</summary>
+    public const byte CotabAimStepAtCast = 0x1C, PorAimStepAtCast = 0xA0;
+
+    /// <summary>The step byte of the menu's Aim (attack mode): it is a stack cell no call between two Aims of one
+    /// turn writes (DOSBox-X: Aim, Next, Exit, then View, Move or Use, Aim again: still 1), so a later Aim of the
+    /// turn starts with the step the last one ended on.</summary>
+    internal byte AimStepMenu = AimStepAtTurnStart;
+
+    /// <summary>The step byte of a cast's aim: set when a cast starts its pick (<see cref="StartCastAim"/>), kept
+    /// from aim to aim through the abort question's No (DOSBox-X: Next, Exit, No: 1; Prev: 0xFF; Center: 0).</summary>
+    internal byte AimStepCast;
+
+    private void StartCastAim() => AimStepCast = Cotab ? CotabAimStepAtCast : PorAimStepAtCast;
+
     /// <summary>
     /// 0x15B84 with its fly flag set (the call at 0x15FB4 after a key that is not Exit and left Aim not done): the cursor
     /// box flies (<see cref="FlightAnimation.AimCursor"/>, 0x15D02) from the shown candidate's square (DS:5F27 / 5F28)
@@ -1068,6 +1103,7 @@ public sealed partial class FightMenu
     {
         if (Fight.Spells is not FightSpells fs)
             return false;
+        StartCastAim();
         while (true)
         {
             var (picked, targets, square) = AimSpell(spell);
@@ -1244,6 +1280,7 @@ public sealed partial class FightMenu
     private void CastNow(int spell, bool begun)
     {
         var c = Creature;
+        StartCastAim();
         while (true)
         {
             var (picked, targets, square) = AimSpell(spell);

@@ -458,7 +458,7 @@ public class CampPlayTests
         Assert.IsType<DelayRequest>(r.Runner.Pending);             // the first key poll, before the first tick (s55)
         Click(r, 10, 20);                                          // a click anywhere: stop resting?
         Click(r, 14, 24);                                          // YES ("STOP RESTING? " then YES)
-        Assert.Equal(t0, GameClock.TotalMinutes(r.Game.Memory));   // stopped before any tick
+        Assert.Equal(t0 + 25, GameClock.TotalMinutes(r.Game.Memory)); // stopped at the frame after the first rest-time line (five ticks)
 
         var first = party.Members[0];
         Assert.Equal("CAMP:", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);

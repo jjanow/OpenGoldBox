@@ -142,7 +142,8 @@ public class CotabEffectHandlerTests
         f.Record(t).InitiativeValue = 5;
         h.Trigger(16, t, f);
         Assert.Equal(10, f.AttackRoll);
-        f.Record(t).InitiativeValue = 0;
+        FightRules.EndActions(f.Record(t)); // tpov_00ed:27e4 zeroes byte 3, the initiative: out of reach from then on
+        Assert.Equal(0, f.Record(t).InitiativeValue);
         h.Trigger(16, t, f);
         Assert.Equal(-1, f.AttackRoll);
         Assert.Equal(1, f.TargetBlocked);

@@ -13,6 +13,39 @@ public class CotabNpcLoaderTests
 
     private static readonly int[] Pointers = [0x14D, 0x14E, 0x14F, 0x150, 0xF2, 0xF3, 0xF4, 0xF5, 0x189, 0x18A, 0x18B, 0x18C, 0x18D, 0x18E, 0x18F, 0x190];
 
+    /// <summary>
+    /// The item power <c>tpov_0064:26d3</c> (kind byte 0x80: <c>tpov_00af:1b04</c> sets DS:759C, so <c>tpov_00e3:00c7</c>
+    /// goes to DS:720C) adds the item's effect +0x3D and, outside a fight, calls that id's handler. No shipped item's
+    /// effect is one of the monster specials, so none runs outside a fight (docs/re/cotab-spells.md "The specials outside
+    /// a fight"; the scan of s125: 390 records, eight of kind byte 0x80).
+    /// </summary>
+    [CotabFact]
+    public void No_shipped_item_power_is_a_monster_special()
+    {
+        byte[] specials = [0x53, 0x56, 0x57, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84];
+        var powers = new List<(string File, int Block, byte Effect)>();
+        int records = 0;
+        for (int disk = 1; disk <= 6; disk++)
+            foreach (string name in new[] { $"ITEM{disk}.DAX", $"MON{disk}ITM.DAX" })
+            {
+                if (Read(name) is not { } bytes)
+                    continue;
+                var dax = new DaxFile(bytes);
+                foreach (var e in dax.Entries)
+                {
+                    var raw = dax.Decode(e);
+                    Assert.Equal(0, raw.Length % 63);
+                    for (int at = 0; at < raw.Length; at += 63, records++)
+                        if (raw[at + 0x3E] == 0x80)
+                            powers.Add((name, e.Id, raw[at + 0x3D]));
+                }
+            }
+        Assert.Equal(390, records);
+        Assert.Equal(8, powers.Count);
+        Assert.Contains(("MON3ITM.DAX", 24, (byte)0x59), powers); // MOGION's
+        Assert.DoesNotContain(powers, p => specials.Contains(p.Effect));
+    }
+
     [CotabFact]
     public void Every_monster_of_every_disk_loads_as_the_raw_blocks()
     {

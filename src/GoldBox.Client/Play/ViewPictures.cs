@@ -210,12 +210,13 @@ public sealed class ViewPictures
             }
             case ViewPictureKind.SpriteSetFrame:
             {
-                // root:2c23 with both flags 0: the plain copy of the stored pixels (no mask, the key colour as it
-                // is), the frame's own cell offsets not read. [?] Not seen in DOSBox-X: no shipped script waits
-                // after a CLEARBOX with a sprite set loaded (read from the program, s122).
+                // root:2c23 with both flags 0: the plain copy of the set's first frame as the loader keeps it (no
+                // mask), the frame's own cell offsets not read. The loaded pixels hold 0 where the file has the
+                // outline colour 13, as in the masked draw. Seen in DOSBox-X s125 (a test script: SETUPMON 2, 2, 2,
+                // a menu, CLEARBOX, a menu; 0 pixels apart; before, the outline showed as colour 13: 267 pixels).
                 if (Find("SPRIT", v.Id, v.Disk) is not { Frames: [var first, ..] } img)
                     return false;
-                Blit(f, x, y, 0, 0, first, Base(img), transparent: false);
+                Blit(f, x, y, 0, 0, first, Base(img), transparent: false, blackenMagenta: img.Variant == "dos");
                 return true;
             }
         }

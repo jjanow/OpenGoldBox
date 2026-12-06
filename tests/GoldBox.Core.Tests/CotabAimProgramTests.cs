@@ -21,18 +21,27 @@ public class CotabAimProgramTests
     {
         public OracleFactAttribute()
         {
-            if (File_ is null || !File.Exists(File_))
-                Skip = "needs the private fixture cotab/aim-oracle.json";
+            if (File_ is null || !File.Exists(File_) || !File.Exists(File_[..^5] + "-extra.json"))
+                Skip = "needs the private fixtures cotab/aim-oracle.json and aim-oracle-extra.json";
             else if (CotabData.Dir is null)
                 Skip = "needs GOLDBOX_COTAB_DIR";
         }
     }
 
+    /// <summary>The cases of aim-oracle.json, then those of aim-oracle-extra.json (creatures off screen, the scripted
+    /// knock-out of the aimer and revival of creature 1; they carry "offscreen").</summary>
     private static readonly Lazy<List<JsonElement>> Cases = new(() =>
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
-        return doc.RootElement.GetProperty("cases").EnumerateArray().Select(e => e.Clone()).ToList();
+        var all = new List<JsonElement>();
+        foreach (string f in new[] { File_!, File_![..^5] + "-extra.json" })
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(f));
+            all.AddRange(doc.RootElement.GetProperty("cases").EnumerateArray().Select(e => e.Clone()));
+        }
+        return all;
     });
+
+    private static bool Extra(JsonElement c) => c.TryGetProperty("offscreen", out _);
 
     private static IEnumerable<JsonElement> Of(string kind) => Cases.Value.Where(c => c.GetProperty("kind").GetString() == kind);
 
@@ -115,6 +124,18 @@ public class CotabAimProgramTests
         public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable) => throw new InvalidOperationException();
     }
 
+    [ThreadStatic] private static int OffScreenTurns;
+
+    /// <summary>The extra cases must reach what they are for: defenders turned off screen, the aimer knocked out by a
+    /// hit's trigger ([out, 0]) and creature 1 put back in play by trigger 0x0D ([in, 1]).</summary>
+    private static void ExtrasReached(string kind, int turns, int outs, int ins)
+    {
+        var extra = Of(kind).Where(Extra).ToList();
+        int Logged(string what) => extra.Count(c => c.GetProperty("log").EnumerateArray().Any(e => e[0].GetString() == what));
+        Assert.True(extra.Count >= 300 && OffScreenTurns >= turns && Logged("out") >= outs && Logged("in") >= ins,
+            $"extra cases too narrow: {extra.Count} cases, {OffScreenTurns} turns off screen, {Logged("out")} knocked out, {Logged("in")} revived");
+    }
+
     private static (CotabAttackProgramTests.Case K, Replay R, FightMenu Menu) Start(JsonElement c, List<string> fails, int n)
     {
         var k = CotabAttackProgramTests.Build(c);
@@ -124,8 +145,26 @@ public class CotabAimProgramTests
         k.Fight.State.Flight = f => k.Log.Add(f.Frames.Count == 1 && f.Frames[0].Block == FlightAnimation.CursorBlock && f.DelayMs == 0
             ? (f.FromX, f.FromY) == (f.ToX, f.ToY) ? "" : $"fly {f.FromX} {f.FromY} {f.ToX} {f.ToY}"
             : "flight");
+        // A defender off screen: the program leaves it facing away from its attacker (the turn stores the opposite
+        // direction and the drawing that stores the right one is skipped), an original bug Core has fixed
+        // (docs/re/original-bugs.md). The cases with creatures off screen put the program's facing back here, so that
+        // everything after it (the notes, the backstab test, the next turn) is compared as the program ran it.
+        if (c.TryGetProperty("offscreen", out var off))
+        {
+            var away = off.EnumerateArray().Select(x => k.All[x.GetInt32()]).ToHashSet();
+            k.Fight.DefenderTurned = (d, _) =>
+            {
+                if (away.Contains(d))
+                {
+                    var rec = k.Fight.Record(d);
+                    rec[CombatRecord.Facing] = (byte)((rec[CombatRecord.Facing] + 4) % 8);
+                    OffScreenTurns++;
+                }
+            };
+        }
         var r = new Replay(c, k, fails, n);
-        return (k, r, new FightMenu(k.Fight, k.All[0], r));
+        // The oracle's stack is zero where Aim's step byte lies (in the game it holds 0x73 at a turn's first Aim)
+        return (k, r, new FightMenu(k.Fight, k.All[0], r) { AimStepMenu = 0, AimStepCast = 0 });
     }
 
     private static void Compare(List<string> fails, int n, JsonElement c, CotabAttackProgramTests.Case k, Replay r, bool done,
@@ -158,6 +197,7 @@ public class CotabAimProgramTests
     [OracleFact]
     public void Target_matches_the_program()
     {
+        OffScreenTurns = 0;
         var fails = new List<string>();
         int n = 0, asked = 0, done = 0;
         foreach (var c in Of("target"))
@@ -169,7 +209,8 @@ public class CotabAimProgramTests
             asked += r.Asked;
             done += d ? 1 : 0;
         }
-        CotabAttackProgramTests.Done(fails, n, 300);
+        CotabAttackProgramTests.Done(fails, n, 700);
+        ExtrasReached("target", 60, 15, 30);
         Assert.True(asked > 20 && done > 50 && done < n, $"cases too narrow: {asked} {done}");
     }
 
@@ -178,6 +219,7 @@ public class CotabAimProgramTests
     [OracleFact]
     public void Walk_matches_the_program()
     {
+        OffScreenTurns = 0;
         var fails = new List<string>();
         int n = 0, menus = 0, offered = 0, done = 0;
         foreach (var c in Of("walk"))
@@ -192,7 +234,8 @@ public class CotabAimProgramTests
             offered += r.Offered;
             done += d ? 1 : 0;
         }
-        CotabAttackProgramTests.Done(fails, n, 300);
+        CotabAttackProgramTests.Done(fails, n, 700);
+        ExtrasReached("walk", 8, 3, 6);
         Assert.True(menus > 1500 && offered > 300 && done > 50, $"cases too narrow: {menus} {offered} {done}");
     }
 
@@ -201,6 +244,7 @@ public class CotabAimProgramTests
     [OracleFact]
     public void Aim_matches_the_program()
     {
+        OffScreenTurns = 0;
         var fails = new List<string>();
         int n = 0, menus = 0, offered = 0, done = 0;
         foreach (var c in Of("aim"))
@@ -214,7 +258,8 @@ public class CotabAimProgramTests
             offered += r.Offered;
             done += d ? 1 : 0;
         }
-        CotabAttackProgramTests.Done(fails, n, 300);
+        CotabAttackProgramTests.Done(fails, n, 700);
+        ExtrasReached("aim", 12, 6, 12);
         Assert.True(menus > 2000 && offered > 400 && done > 50, $"cases too narrow: {menus} {offered} {done}");
     }
 }

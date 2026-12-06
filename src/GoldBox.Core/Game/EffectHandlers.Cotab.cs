@@ -136,7 +136,8 @@ public sealed partial class EffectHandlers
                 }
                 return true;
             case 37: // tpov_0064:0b80 Blink: combat record +3 equal to 0 (PoR: above 0) → no target, attack roll 0xFF.
-                     // [?] whether +3 is the initiative in Curse's combat record
+                     // +3 is the initiative in Curse too (tpov_00ed:27e4 zeroes it, tpov_008d:276d delays by it): a
+                     // blinker is out of reach once its actions are over for the round.
                 if (F.Record(c).InitiativeValue == 0)
                 {
                     F.TargetBlocked = 1;

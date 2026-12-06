@@ -96,6 +96,21 @@ public sealed class EclAreaLoopRules
     /// </summary>
     public (byte ViewFlagClear, byte ViewFlagSet)? CombatEndGameModes { get; init; }
 
+    /// <summary>
+    /// The view redraw draws the 3D view in view mode 1 whatever the view flag holds (PoR 0x2DCFA–0x2DD15: DS:49FA = 1
+    /// or $49E6 ≠ 0). False: the view flag alone decides (Curse <c>tpov_010d:00ba</c>: area word 0x1CC, the cell
+    /// $4BE6, ≠ 0; read s125). The cell is the profile's <c>Cells.ViewFlag</c> (<c>AreaLoop.Draws3D</c>).
+    /// SotSB `[?]` (its redraw was not read; PoR's shape with its own cell).
+    /// </summary>
+    public bool ViewModeDraws3D { get; init; }
+
+    /// <summary>
+    /// The view redraw does nothing while the leave-area flag is set (Curse <c>tpov_010d:00ba</c>: DS:4FE0 ≠ 0 skips
+    /// the event byte, the sky store DS:7224, the area-map switch-off, the view and the DS:759A clear; read s125).
+    /// PoR's 0x2DCF4 does not test DS:49FF; SotSB `[?]` (not read).
+    /// </summary>
+    public bool RedrawSkippedOnLeaveArea { get; init; }
+
     /// <summary>The script init stores the view flag = 1 straight into the area (Curse OVR 0x82C0: no mode switch).</summary>
     public bool InitStoresViewFlagRaw { get; init; }
 
@@ -140,6 +155,17 @@ public sealed class EclAreaLoopRules
     /// step applies them (PoR <c>AreaLoop.Step</c>).
     /// </summary>
     public byte? StepGameMode { get; init; }
+
+    /// <summary>
+    /// The command read shows its menu and waits for keys only in this game mode (Curse <c>tpov_0099:08df</c>: DS:4FD3
+    /// = 4; read s125). In any other mode it returns at once, so the command loop runs its pass (vector 0, no step,
+    /// the redraw, vector 1, the switch after a NEWECL) again and again with no key: the overland script 80 lives in
+    /// that loop (its vector 1 is the travel menu). DOSBox-X s125: a test script in mode 3 whose vector 0 prints a
+    /// page and waits showed the page again after each key. The key byte the read returns there is an uninitialised
+    /// local (`[?]` what the loop's E test sees; taken as not E). Null: the read always waits (PoR), or was not read
+    /// (SotSB `[?]`).
+    /// </summary>
+    public byte? CommandLineGameMode { get; init; }
 
     /// <summary>The door menu's and step's game rules (docs/re/cotab-ecl.md §7 "Doors"): PoR's unless set.</summary>
     public Doors.DoorRuleSet Doors { get; init; } = GoldBox.Core.Doors.DoorRuleSet.Por;

@@ -229,6 +229,37 @@ public class CotabStartMenuFlowTests
         Assert.StartsWith("* ", r.Asked.OfType<PickRequest>().Last().Rows[0]);
     }
 
+    /// <summary>
+    /// Add from Hillsfar when a <c>.CHA</c> holds the Hillsfar character's stored name but the file named like the
+    /// <c>.HIL</c> is not there: the open root:5eb7 names the file it wants, the <c>.HIL</c>'s stem with <c>.cha</c>
+    /// (DOSBox-X s125, BAKSHI.HIL with the record under OTHER.CHA: "Couldn't find BAKSHI.cha. Check install." for
+    /// ever). The Client says it once on the menu and adds nobody (original-bugs.md).
+    /// </summary>
+    [CotabDataFact]
+    public void Add_from_hillsfar_names_the_missing_merge_file_once_and_adds_nobody()
+    {
+        if (Fixtures("hillsfar", "run1", "in") is not { } hil)
+            return;
+        using var r = Start();
+        Directory.CreateDirectory(r.Roster);
+        File.Copy(Path.Combine(hil, "BAKSHI.HIL"), Path.Combine(r.Roster, "BAKSHI.HIL"));
+        File.Copy(Path.Combine(hil, "BAKSHI.CHA"), Path.Combine(r.Roster, "OTHER.CHA"));
+        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(2); // Hillsfar
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(3); // Exit (the empty menu's fourth entry)
+        r.Answers.Enqueue(0);
+        r.Flow.Run();
+        Assert.Empty(r.Flow.Party.Members);
+        Assert.Single(r.Asked.OfType<PickRequest>());
+        var menus = r.Asked.OfType<PartyMenuRequest>().ToList();
+        Assert.Equal(2, menus.Count);
+        Assert.Null(menus[0].Notice);
+        Assert.Contains("BAKSHI.CHA", menus[1].Notice, StringComparison.Ordinal);
+        Assert.DoesNotContain(".HIL", menus[1].Notice, StringComparison.OrdinalIgnoreCase);
+        Assert.True(menus[1].Notice!.Length <= 40);
+    }
+
     [CotabDataFact]
     public void An_unsaved_party_asks_again_and_no_saves_and_stays()
     {
@@ -636,6 +667,52 @@ public class CotabStartMenuFlowTests
         r.Flow.Run();
         Assert.Equal(4, hall.Memory.GameMode);
         Assert.Equal(0, hall.Memory.Read(CotabStartMenu.HallCell));
+    }
+
+    /// <summary>
+    /// The line input root:53f6 (Create's name, the new file name): the prompt, each typed character from the
+    /// prompt's length + 1 in colour 15, and no cursor (the routine and its key read root:6812 draw none; DOSBox-X
+    /// s122 shows none). The cell after the typed text stays black.
+    /// </summary>
+    [CotabDataFact]
+    public void The_name_prompt_shows_the_typed_text_and_no_cursor()
+    {
+        using var r = Start(screens: true);
+        var host = new Screens();
+        var art = new ClientArt(r.Content, r.Art, new GoldBox.Client.ScreenPalette(), PorArtChoice.Dos);
+        var screen = new GoldBox.Client.Screens.PartyMenuScreen(r.Flow, r.Runner, host, r.Art.Font, r.Player.Resources, art, _ => null!);
+        host.Push(screen);
+        const string prompt = "CHARACTER NAME:";
+        object? typed = null;
+        r.Runner.Start(() => typed = r.Runner.Ask(new TextRequest(prompt, false, 15)));
+        var input = new GoldBox.Client.Input.ActionInput(GoldBox.Client.Input.InputBindings.Defaults());
+        void Pass(Microsoft.Xna.Framework.Input.Keys? k = null)
+        {
+            input.Update(k is { } key ? new Microsoft.Xna.Framework.Input.KeyboardState(key) : default, default, default, TimeSpan.Zero, _ => null);
+            screen.Update(input);
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        }
+        bool Blank(int col)
+        {
+            var f = new GoldBox.Core.Explore.IndexedFrame(320, 200);
+            screen.Draw(f, input);
+            for (int y = 192; y < 200; y++)
+                for (int x = col * 8; x < col * 8 + 8; x++)
+                    if (f[x, y] != 0)
+                        return false;
+            return true;
+        }
+        Pass();
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        Assert.True(Blank(prompt.Length + 1)); // empty: nothing after the prompt
+        Pass(Microsoft.Xna.Framework.Input.Keys.A);
+        Pass(Microsoft.Xna.Framework.Input.Keys.B);
+        Assert.False(Blank(prompt.Length + 1));
+        Assert.False(Blank(prompt.Length + 2));
+        Assert.True(Blank(prompt.Length + 3)); // no cursor after the text
+        // Return ends the line; the runner's work is over then and the screen hands over (the test host's Quit throws).
+        Assert.Throws<InvalidOperationException>(() => Pass(Microsoft.Xna.Framework.Input.Keys.Enter));
+        Assert.Equal("AB", typed);
     }
 
     private sealed class Screens : GoldBox.Client.Screens.IScreenHost

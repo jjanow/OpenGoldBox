@@ -116,7 +116,14 @@ public sealed class ExploreScreen : IScreen
             Interlocked.Increment(ref _viewRedraws);
         };
         game.Vm.ScriptSwitchStarted += player.SwitchStarted;
-        game.Vm.ScriptSwitchEnded += player.SwitchEnded;
+        // A switch whose rule drew no view leaves the old script's view in the window until something draws it
+        // again (DOSBox-X s125, both games). PoR's overland command routine draws its screen as soon as the switch
+        // is over (START 0x36FE, AreaLoop.OverlandInterfacePending): the kept view ends there.
+        game.Vm.ScriptSwitchEnded += () =>
+        {
+            if (OverlandUi.Commands(game))
+                player.SwitchEnded();
+        };
         game.Vm.ScriptSwitchRedrawn += () =>
         {
             player.SwitchRedrawn(); // 0x3FF5: the new area's view over the old script's picture or blank
@@ -283,8 +290,12 @@ public sealed class ExploreScreen : IScreen
             _lineAtCommand = StatusLine(_game, _player.CampingLine);
             _scriptAtCommand = _game.Vm.CurrentScript;
         }
-        if (command == AreaCommand.Forward)
-            _player.Text.Clear(); // [?] when the original clears the text window is not read; we clear on a step
+        // Curse (tpov_0099:0b35, read s125): the command read clears the text window (1, 17)–(38, 22) on its way out
+        // when a PRINT / PRINTCLR, VMENU or ENCMENU wrote since the last read (DS:8B80 = 0, then := 1): the keys that
+        // end the read (Up, E, L), not a turn, A, S, C or V. PoR: [?] not read; cleared on a step.
+        if (command == AreaCommand.Forward
+            || (command is AreaCommand.Look or AreaCommand.Encamp && CotabPictures.Applies(_game.Memory)))
+            _player.Text.Clear();
         _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
         _runner.Start(() => _game.Loop.Execute(command));
         if (_runner.Fault is { } e)
@@ -330,6 +341,21 @@ public sealed class ExploreScreen : IScreen
     /// <summary>The area loop ended (party destroyed, DS:49FF, after its screen and key): the program quits, or the
     /// party menu follows with the option on. Curse (DS:4FE0: PROGRAM 3 or a wipe): the program goes back to its start
     /// menu <c>tpov_00a7:01cc</c> with a new game (<see cref="CotabMenu"/>).</summary>
+    /// <summary>
+    /// Curse's command loop in a game mode other than 4 (<see cref="AreaLoop.ReadsNoKey"/>): no menu, no key; the read
+    /// clears the text window when a PRINT, VMENU or ENCMENU wrote since the last read (DS:8B80), and the loop runs
+    /// vector 0, the redraw (nothing in the window unless DS:759A asks for the big picture) and vector 1.
+    /// </summary>
+    private void RunPass()
+    {
+        _player.Notice = null;
+        _player.Text.Clear(); // tpov_0099:0b35: DS:8B80 = 0 → the window (1, 17)–(38, 22) cleared, DS:8B80 := 1
+        _runner.Start(() => _game.Loop.Execute(AreaCommand.Pass));
+        if (_runner.Fault is { } e)
+            Report(e);
+        AfterCommand();
+    }
+
     private void AfterCommand()
     {
         if (_left)
@@ -864,6 +890,11 @@ public sealed class ExploreScreen : IScreen
         if (!_runner.Busy && _game.Loop.Ended && _game.Loop.VmSteps && !_left)
         {
             AfterCommand(); // Curse: DS:4FE0 already set by the entry (no command ran to see it)
+            return;
+        }
+        if (!_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null && _game.Loop.ReadsNoKey)
+        {
+            RunPass(); // Curse outside game mode 4: the command read returns at once (AreaLoop.ReadsNoKey)
             return;
         }
         if (!_promptSeen && !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null)
@@ -1929,7 +1960,16 @@ public sealed class ExploreScreen : IScreen
             HallView.DrawScene(f, scene, _art.Pictures); // the end game (PROGRAM 8) over the view and its box
             return;
         }
-        if (OverlandUi.Shown(_game))
+        if (_player.ViewHeld && _viewOnScreen is { } keptView)
+        {
+            // A script switch before its redraw, or after a switch whose rule drew none: the view the window showed
+            // stays (ClientPlayer.ViewHeld), whatever the new script's mode would draw (PoR's overland after a
+            // vector 4 that cleared $49E6, Curse's mode 3 after one that cleared $4BE6: DOSBox-X s125).
+            for (int y = 0; y < ViewSize; y++)
+                for (int x = 0; x < ViewSize; x++)
+                    f[ViewX + x, ViewY + y] = keptView[y * ViewSize + x];
+        }
+        else if (OverlandUi.Shown(_game))
         {
             _viewOnScreen = null; // no 3D view in the window to keep (ClientPlayer.ViewHeld)
             // The overland view (OverlandUi); encounter pictures and the like go over it as over the 3D view
@@ -1973,13 +2013,6 @@ public sealed class ExploreScreen : IScreen
             _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
             if (!marker.Covered)
                 DrawOverlandMarker(f, marker.Draw);
-        }
-        else if (_player.ViewHeld && _viewOnScreen is { } kept)
-        {
-            // A script switch before its redraw: the view the window showed stays (ClientPlayer.ViewHeld).
-            for (int y = 0; y < ViewSize; y++)
-                for (int x = 0; x < ViewSize; x++)
-                    f[ViewX + x, ViewY + y] = kept[y * ViewSize + x];
         }
         else
         {
@@ -2198,10 +2231,10 @@ public sealed class ExploreScreen : IScreen
     /// <summary>
     /// The line input START 0x7A73 on row 24: the prompt at column 0, each typed character at the next column from the
     /// prompt's length + 1 (0x7B0E), so with INPUTSTR's and INPUTNUM's empty prompt from column 1 (DOSBox-X s43). The
-    /// "_" after it is the Client's.
+    /// "_" after it is the Client's; a Curse game shows none, as its routine root:53f6 draws none.
     /// </summary>
     private void DrawTypedLine(IndexedFrame f, TextFont font, TextRequest t) =>
-        Chrome.Text(f, font, 0, MenuRow, Fit(t.Prompt + " " + _typed + "_", 40), Chrome.White);
+        Chrome.Text(f, font, 0, MenuRow, Fit(t.Prompt + " " + _typed + (CotabPictures.Applies(_game.Memory) ? "" : "_"), 40), Chrome.White);
 
     private void DrawTextEntry(IndexedFrame f, TextFont font, TextRequest t)
     {

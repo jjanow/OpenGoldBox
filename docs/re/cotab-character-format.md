@@ -74,7 +74,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x010 | 12 | `abilities.*` | Six pairs **permanent, current**: STR 0x10/0x11, INT 0x12/0x13, WIS 0x14/0x15, DEX 0x16/0x17, CON 0x18/0x19, CHA 0x1A/0x1B | Conv loop writes 0x10+2i and 0x11+2i; the recalculations read the current byte (Str 0x11, Dex 0x17, Wis 0x15, Con 0x19). PoR had one byte each |
 | 0x01C | 1 | `abilities.str_exc.current` | Exceptional Strength (current) | Conv 0x16; read by the Strength code `tpov_00ed` (4cb5:127f) |
 | 0x01D | 1 | `abilities.str_exc.base` | Exceptional Strength (permanent) | Conv 0x16 |
-| 0x01E | 84 | `spells.memorized` | One spell id per slot, bit 7 = pending | talonius; 0 after the conversion (not copied) `[?]` slot count beyond 21 |
+| 0x01E | 84 | `spells.memorized` | One spell id per slot, bit 7 = pending: one flat list, "The memorised slots" below | 0 after the conversion (not copied); 84 slots 0x1E..0x71 in every routine read (s125) |
 | 0x072 | 1 | `spells.prep_hours` | Rest hours before pending spells finish (s8) | talonius; 0 in all shipped records. Read s117 (GAME.OVR sweep for `es:[di+disp]`): written by the camp's memorise `tpov_009d:0032`, zeroed by `:018b`, tested and decremented by the rest `tpov_00b6:0b4d` / `:0c03` (`CampRest.PrepTick`) |
 | 0x073 | 1 | `thac0_base` | Base THAC0, 60−x | Conv 0x2D; rebuilt by `tpov_00fe:03c6` = max over classes of DS:3E3A[class·13+level] |
 | 0x074 | 1 | `race` | enum (s8) | Conv 0x2E |
@@ -300,8 +300,63 @@ zero), mode byte 12807 = 2 (camp), previous mode 0, the three wall-set slots (1,
 3. The field survey: 0x72, 0xE6, 0x111.., 0xF9, 0xFA, 0x192.. are 0 in every shipped record; 0xF6 is 255 in every
    monster; 0x191 = 1 in the two paladins only; 0x198 = 1 in every monster, 0 in PCs; 0x143 = party position in PCs.
 
+## The memorised slots (0x1E..0x71, settled s125)
+
+Read in the camp's memorise unit (`tpov_009d:018b`, `:028e`, `:086f`), the rest's finish (`tpov_00b6:0960`) and the
+cast's removal (`tpov_00ed:1520`); the oracle fixture `memorize-oracle.json` (600 cases) runs the same routines.
+
+- **One flat list**: slot i is the byte 0x1E + i, i = 0..83. No slot belongs to a class or a spell level; a spell's
+  class and level are the spell table's bytes 0 and 1 (DS:37DC + 16·id), read each time.
+- **A slot's byte**: 0 empty; 1..0x7F the id of a memorised spell (castable); 0x80 + id a spell being memorised
+  (chosen in Memorize, not yet rested for: "pending"). The same id may fill several slots (the Cast list counts them).
+- **Learned** is not in the slots: the book byte 0x78 + id (ids 1..100) is non-zero for a spell the character knows.
+- **How many**: the slot bytes 0x12C + 5·class + level (cleric 0x12D..0x131, druid 0x132..0x136, magic-user
+  0x137..0x13B, levels 1..5). `:028e`(level, class) = that byte − the slots (memorised or pending) whose spell has
+  that class and level.
+- **Memorize** writes id + 0x80 into the first zero byte from 0x1E, then sorts (`:086f`): an exchange sort on the
+  byte without bit 7, i = 0..82, j = i..83, swapped when slot j is below slot i: the empty slots first, then by id.
+  `:018b` zeroes every byte above 0x7F and 0x72. The rest's finish clears bit 7 of the first pending slot per call.
+- **Cast** removes the first slot holding the exact id (`:1520`, i = 0..83) and leaves the hole.
+- **Readers that start at slot 1**: the fight's AI list (`tpov_005a:060b`, slots 1..83) and the script command SPELL
+  (i = 1..101, `cotab-ecl.md`). The shipped monster records keep slot 0 empty and are not sorted (MOGION: 00 17 17 17
+  17 4C 4C 44 44 2C), so nothing shipped is lost; a member's slot 0 is only filled when all 84 are (the sort).
+- Codec (`CotabCharacterCodec`): `spells.memorized` / `spells.pending` are the bytes 1..0x7F / above 0x7F in slot
+  order; a changed list is written through the program's sort (`SortSlots`), an unchanged one byte for byte. Core:
+  `CreatureField.SpellsMemorised` (0x1E, 84), `SpellPrepHours` (0x72), the slot bytes `ClericSlots` / `DruidSlots` /
+  `MageSlots`. Test `The_codec_sorts_and_reads_the_84_slots_as_the_program_leaves_them` (the 60 sort cases byte for
+  byte, every record the oracle's routines left).
+
+## Ability writes: current and permanent (settled s125)
+
+Each ability is a pair, permanent 0x10 + 2i and current 0x11 + 2i (exceptional Strength: current 0x1C, permanent
+0x1D). PoR's one byte is Curse's **current** byte in Core (`CreatureField.Abilities`), so a PoR routine run on a Curse
+record writes the current byte alone. Per routine, what the program writes: read off the records the unicorn oracles
+left (every case's bytes 0x10..0x1D before and after; the port is compared with the same records by each routine's
+oracle test, all passing) and pinned by `CotabPermanentAbilityTests`.
+
+| Routine | Current | Permanent | Port |
+|---|---|---|---|
+| The recalculation `tpov_00e3:18d9`(ability) (spells, effect removal, the item handler, the temple's cures) | rebuilt from the permanent byte and the effects (all six, 0x1C) | never | `CotabAbilities.Recalculate` (oracle kind `abil`) |
+| Effect handler 0x2B (and 0x22 disease, which runs it): Strength − 1 | 0x11 | no | PoR's handler on the current byte: the same. The next Strength recalculation rebuilds it from the permanent byte, in the program too |
+| Effect handler 0x44 Feeblemind: Intelligence and Wisdom 7 | 0x13, 0x15 | no | `EffectHandlers.CotabHigh` |
+| Effect handlers 0x0C Enlarge, 0x0E Friends, 0x26 Strength, 0x92 | nothing (empty entries of DS:6FC4) | no | empty on Curse; PoR's 0xF115 / 0xF231 are not run |
+| Every other handler of DS:6FC4 (147 ids, 2,412 cases) | nothing | no | – |
+| Spell routines 12 Enlarge, 13 Reduce, 35, 41, 43, 46, 59 (the Strength spells and the dispels, through the recalculation) | 0x11, 0x1C (43: any) | no | `FightSpells.Cotab*` |
+| Spell routine 14 Friends | 0x1B | no | the same |
+| Spell routine 93 (Feeblemind's effect) | 0x13, 0x15 | no | the same |
+| Spell routine 75 Raise Dead | 0x19 (rebuilt) | **0x18 − 1** | `CotabRaiseDead` |
+| Temple: Heal (5), Remove Curse (8) | through the recalculation | no | `CotabVenues` |
+| Temple: Raise Dead (7) | 0x19 − 1 | **no** (original bug: a later recalculation gives the point back; fixed s105, Core lowers 0x18 too) | `CotabVenues.RaiseDead` |
+| Creation (782 records), Modify (700 cases) | written | written (always equal to the current byte) | `CharacterCreation`, `CharacterModify` |
+| Training, the class change | nothing | nothing | – |
+| The PoR and Hillsfar imports | written | written (`cotab-por-import.md`, `hillsfar-import.md`) | the codecs |
+| Scripts | the raw record offset the script names | the same | the VM |
+
+PoR's other ability writers in Core are not reached on a Curse record: the Strength effect (12 / 38), the training
+manual (PoR's handler 7), the giant-strength item routine (PoR's 128–139; Curse's 0x93 is its own) and PoR's spell
+routines 12 / 14 / 38 (Curse has its own routine table). Nothing differed: no port change.
+
 ## Open `[?]`
 
 The clock cells $4BC6–$4BCC: CLOCK copies the seven words, the order of the fields in them is not read (the engine
-save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found); the 84 memorised slots'
-layout; status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).
+save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found); status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).
