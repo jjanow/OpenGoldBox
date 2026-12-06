@@ -254,7 +254,7 @@ public class SavesQolTests
     {
         if (Dir() is not { } dos)
             return;
-        var module = PorModule.Open(PorModuleCache.Ensure(dos, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache")));
+        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
         static string Old(int type, int map, int block) => type switch
         {
             2 => "WEST WILDERNESS",

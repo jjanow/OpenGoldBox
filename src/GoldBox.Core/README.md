@@ -121,6 +121,20 @@ dotnet run --project src/GoldBox.Tools -- ecl-compare GAMEDIR [FIXTURES] [--capt
 `ecl-compare` replays the private DOSBox-X golden captures (`GoldBox.Data.Por.Dosbox`, method in
 `docs/re/dosbox-trace-method.md`) and prints, per capture, a match or the first divergence.
 
+**The full run** (before a wrap, a merge or a release; private repo): `tools/scripts/test_all.sh RUNDIR`, with
+RUNDIR a new folder in the session's scratch folder. It builds every game folder below fresh from the checked
+masters (`tools/scripts/test_data.sh`), rebuilds the solution from scratch, and runs both test projects at once
+in the run's own TMPDIR and XDG folders, with `GOLDBOX_TEST_RUN` in every test cache's key. Nothing from an earlier
+run, build or game copy is reused, and the user's own settings are never read (user, s128: finding bugs comes before
+speed, always). It fails on a failed test and on any test skipped for missing data, lists every other skip, and
+retries only the build or test run that crashed with "Internal CLR error". About a minute; a run takes ~43,000
+inodes of the `/tmp` tmpfs, so remove RUNDIR (by its literal path) once read. Lanes keep running only the classes
+they touched (`--filter`).
+
+The test caches (`Support/TestImportCache.cs`, linked into the Client tests too) key every import by the game files
+and a hash of the built `GoldBox.Core` and `GoldBox.Data` assemblies (s128: the key had hashed `GoldBox.Data` only,
+and the Client tests used the player's cache, whose key holds no code hash, only `PorImporter.ImporterName`).
+
 `tests/GoldBox.Core.Tests` contains three kinds of tests:
 
 - **Synthetic tests.** They use bytecode built with a small assembler (`Support/EclAsm.cs`) and need no game files.

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The test caches (keys, pruning) shared with the Core tests. -->
+    <Compile Include="..\GoldBox.Core.Tests\Support\TestImportCache.cs" Link="Support\TestImportCache.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\GoldBox.Client\GoldBox.Client.csproj" />
   </ItemGroup>
 

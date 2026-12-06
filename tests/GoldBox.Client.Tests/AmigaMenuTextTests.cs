@@ -95,7 +95,7 @@ public class AmigaMenuTextTests
         }
         Assert.Equal(amigaOwn.Order(), missing.Order());
 
-        var module = PorModule.Open(PorModuleCache.Ensure(dos, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-amiga-cache"), amiga));
+        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         var spelling = AmigaView.Spelling(ClientResources.Load(module).MenuLines);
         foreach (var w in new[] { "ENCAMP", "BUY", "APPRAISE", "COMBAT", "RENAME", "HALVE", "MOVE", "ITEMS" })
         {

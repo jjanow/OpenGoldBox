@@ -35,8 +35,7 @@ public class IconBuildProgramTests
         }
     }
 
-    private static CombatArt Art() => new(PorModule.Open(PorModuleCache.Ensure(Game!,
-        Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache"))));
+    private static CombatArt Art() => new(PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
 
     private static EclCharacter Record(byte[] icon, bool identity)
     {

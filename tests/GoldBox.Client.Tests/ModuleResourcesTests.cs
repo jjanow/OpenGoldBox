@@ -19,7 +19,7 @@ public class ModuleResourcesTests
     }
 
     private static readonly Lazy<string> Module = new(() =>
-        PorModuleCache.Ensure(Dir()!, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache")));
+        GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Dir()!));
 
     [Fact]
     public void Texts_and_tables_are_the_same_from_the_module()
@@ -104,8 +104,11 @@ public class ModuleResourcesTests
     {
         if (Dir() is null)
             return;
-        var first = Module.Value;
-        Assert.Equal(first, PorModuleCache.Ensure(Dir()!, Path.GetDirectoryName(first)!));
+        // The player's cache itself, in a folder of this test's own (the other tests use the test cache).
+        var root = Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root, $"test-{Guid.NewGuid()}");
+        var first = PorModuleCache.Ensure(Dir()!, root);
+        Assert.Equal(first, PorModuleCache.Ensure(Dir()!, root));
         Assert.Equal("por-" + PorModuleCache.Key(Dir()!), Path.GetFileName(first));
+        Assert.Single(Directory.EnumerateDirectories(root));
     }
 }

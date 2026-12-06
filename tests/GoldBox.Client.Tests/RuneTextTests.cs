@@ -306,8 +306,7 @@ public class AmigaRuneTests
 
     private static readonly Lazy<GoldBox.Data.Module.Por.PorModule?> Module = new(() =>
         Env("GOLDBOX_POR_DIR") is { } dos && Env("GOLDBOX_POR_AMIGA_DIR") is { } amiga
-            ? GoldBox.Data.Module.Por.PorModule.Open(GoldBox.Data.Module.Por.PorModuleCache.Ensure(dos,
-                Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-amiga-cache"), amiga))
+            ? GoldBox.Data.Module.Por.PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga))
             : null);
 
     private sealed record Rig(ExploreScreen Screen, PorGame Game, ClientPlayer Player, PorGameDirectory Dir, ActionInput Input,

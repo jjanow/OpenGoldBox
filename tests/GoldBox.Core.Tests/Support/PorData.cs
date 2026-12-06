@@ -74,10 +74,11 @@ public static class PorData
     private static readonly Lazy<(string Dir, List<string> Left)> Release = new(() =>
     {
         var from = Dir ?? throw new InvalidOperationException(SkipReason);
-        // One copy per content of the folder (reused by later runs, touched on use; TestImportCache.Prune removes
-        // copies unused for a day): written to a temporary folder and renamed into place when complete.
+        // One copy per content of the folder and TestImportCache.BuildKey (so per build, and per run under
+        // GOLDBOX_TEST_RUN), reused by later runs with the same key and touched on use; TestImportCache.Prune removes
+        // copies unused for three hours. Written to a temporary folder and renamed into place when complete.
         var root = Path.Combine(Path.GetTempPath(), "goldbox-tests");
-        var to = Path.Combine(root, $"por-release-{GoldBox.Data.Module.Por.PorModuleCache.Key(from)}");
+        var to = Path.Combine(root, $"por-release-{GoldBox.Data.Module.Por.PorModuleCache.Key(from)}-{TestImportCache.BuildKey}");
         var left = new List<string>();
         var release = new List<string>();
         foreach (var path in Directory.EnumerateFiles(from).Order(StringComparer.Ordinal))

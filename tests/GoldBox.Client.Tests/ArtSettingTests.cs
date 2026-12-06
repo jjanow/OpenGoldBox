@@ -532,9 +532,8 @@ public class ArtSettingTests
             return;
         Assert.NotEqual(PorModuleCache.Key(dos), PorModuleCache.Key(dos, amiga));
         Assert.Equal(PorModuleCache.Key(dos, amiga), PorModuleCache.Key(dos, amiga));
-        var root = Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-amiga-cache");
-        var module = PorModule.Open(PorModuleCache.Ensure(dos, root, amiga));
-        var plain = PorModule.Open(PorModuleCache.Ensure(dos, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache")));
+        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var plain = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
 
         // Walls: Original DOS gives exactly the DOS tiles; Best and Amiga move them into the Amiga table's run.
         var palette = new ScreenPalette();

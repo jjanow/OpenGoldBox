@@ -90,6 +90,10 @@ DENY = [
     "tools/scripts/por_dosbox_game.py",
     # Same for CotAB: holds a byte pattern of the translation-wheel check.
     "tools/scripts/cotab_dosbox_game.py",
+    # The full test run and its data builder: they build from the master images (reverse-engineering/) and call
+    # por_dosbox_game.py, so they only work in the private repo.
+    "tools/scripts/test_all.sh",
+    "tools/scripts/test_data.sh",
 ]
 # tools/public/<name> -> <name in the public tree>
 PUBLIC_FILES = {"README.md": "README.md", "LICENSE": "LICENSE", "gitignore": ".gitignore",

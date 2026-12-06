@@ -151,7 +151,7 @@ public class IntroScreenTests
         var dir = Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
         if (dir is null || !Directory.Exists(dir))
             return;
-        var module = PorModule.Open(PorModuleCache.Ensure(dir, Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache")));
+        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dir));
         var art = new ClientArt(module, null, new ScreenPalette(), PorArtChoice.Best);
         var logo = art.IntroLogo();
         var title = art.IntroTitle();

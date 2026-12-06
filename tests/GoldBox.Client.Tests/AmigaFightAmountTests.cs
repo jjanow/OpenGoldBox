@@ -26,8 +26,7 @@ public class AmigaFightAmountTests
     {
         if (TestRig.PorDir() is not { } dos || Env("GOLDBOX_POR_AMIGA_DIR") is not { } amiga)
             return;
-        var module = PorModule.Open(PorModuleCache.Ensure(dos,
-            Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-amiga-cache"), amiga));
+        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         var gadget = AmigaGadget.Load(module, PorArtChoice.Amiga, new ScreenPalette().Base);
         Assert.NotNull(gadget);
         var r = CombatScreenGameTests.ToFight();

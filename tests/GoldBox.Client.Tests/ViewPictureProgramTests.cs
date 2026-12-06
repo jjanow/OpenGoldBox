@@ -33,8 +33,7 @@ public class ViewPictureProgramTests
     public void Picture_frames_and_sprites_match_the_program_window()
     {
         using var doc = DrawProgramTests.Load(File_!);
-        var pictures = new ViewPictures(PorModule.Open(PorModuleCache.Ensure(Game!,
-            Path.Combine(Path.GetTempPath(), "goldbox-tests", "client-module-cache"))));
+        var pictures = new ViewPictures(PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
         var fails = new List<string>();
         int n = 0, sprites = 0, nil = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
