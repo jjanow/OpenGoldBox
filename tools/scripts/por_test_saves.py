@@ -38,6 +38,10 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  in hand (the fight's View -> Drop amount question; s69)
     money-shop-fight  the same loot, then a shop (slot F's), then $6E6C := 0 and money-fight's fight: one load for
                  the shop's Sell and the fight's Drop (s69)
+    entry-page   one step on runs NEWECL 98, a script this tool adds to the copy's ECL2.DAX (save A's disk): its
+                 vector 4 runs LOADFILES 9 and LOADPIECES 1 / 9 / 23 (script 9's own map and wall sets), PRINTCLR and
+                 a one-word HMENU: an entry page waiting before the switch's view redraw (0x3FF5), the old script's
+                 view still in the window (s124); its other vectors are an EXIT
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
@@ -119,6 +123,31 @@ NAMED = {
     + imm(0, 0, 0, 0, 0, 0, 0, 255) + bytes([SAVE]) + imm(1) + b'\x01\x6c\x6e' + bytes([COMBAT, SAVE]) + imm(0)
     + b'\x01\x6c\x6e' + bytes([CLRMON, LOADMON]) + imm(2, 8, 2) + bytes([COMBAT]),
 }
+ENTRY_BLOCK = 98   # the script 'entry-page' adds to ECL2.DAX
+NEWECL, LOADFILES, LOADPIECES = 0x20, 0x21, 0x37
+NAMED['entry-page'] = bytes([NEWECL]) + imm(ENTRY_BLOCK)
+ENTRY_CODE = (bytes([LOADFILES]) + imm(9, 2, 255) + bytes([LOADPIECES]) + imm(1, 9, 23) + bytes([PRINTCLR])
+              + text('ENTRY PAGE OF THE TEST SCRIPT.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'))
+
+
+def add_ecl_block(path, block_id, script):
+    """Appends (or replaces) a block in a DOS DAX file: 9-byte index entries (id, offset from the data's start, raw
+    size, packed size), the data packed as literal runs of up to 128 bytes (docs/re/dax-format.md)."""
+    data = path.read_bytes()
+    n = struct.unpack_from('<H', data, 0)[0]
+    ents = [struct.unpack_from('<BiHH', data, 2 + k) for k in range(0, n, 9)]
+    body = data[2 + n:]
+    kept = [(i, body[off:off + comp], raw) for i, off, raw, comp in ents if i != block_id]
+    raw = b'\x00\x00' + script   # the 2-byte prefix the loader drops
+    packed = b''.join(bytes([len(raw[k:k + 128]) - 1]) + raw[k:k + 128] for k in range(0, len(raw), 128))
+    kept.append((block_id, packed, len(raw)))
+    index, blob = b'', b''
+    for i, comp, rawsize in kept:
+        index += struct.pack('<BiHH', i, len(blob), rawsize, len(comp))
+        blob += comp
+    path.write_bytes(struct.pack('<H', len(index)) + index + blob)
+
+
 VECTOR = {'camp-wipe': 2}  # the vector that runs the test code (0 unless named here)
 SETUPMON, APPROACH = 0x0C, 0x0D
 WAIT = bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT')
@@ -312,6 +341,10 @@ def main(argv):
         shutil.copyfile(game / 'FINAL5.DAX', game / 'FINAL2.DAX')
     save('I', bytes([PRINT]) + text('FIRST TEXT BEFORE THE HALL.') + bytes([PROGRAM]) + imm(0) + bytes([PRINT])
          + text('SECOND.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'))
+    if any(name == 'entry-page' for _, name in named):
+        ecl = next(q for q in game.iterdir() if q.name.upper() == 'ECL2.DAX')
+        vectors = b''.join(b'\x01\x01' + struct.pack('<H', 0x9920 if k == 4 else 0x991F) for k in range(5))
+        add_ecl_block(ecl, ENTRY_BLOCK, vectors + bytes(0x1F - 0x14) + b'\x00' + ENTRY_CODE + b'\x00')
     for slot, name in named:
         place = int(name.split('-')[1]) if name.startswith('sprite-') else None
         save(slot, NAMED[name], vector=VECTOR.get(name, 0), place=place)

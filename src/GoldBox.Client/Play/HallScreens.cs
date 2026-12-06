@@ -630,3 +630,31 @@ public sealed class HallLoadException(char slot) : Exception($"load save {slot}"
 {
     public char Slot { get; } = slot;
 }
+
+/// <summary>
+/// Curse: Begin in the training hall's menu (PROGRAM 0, <c>tpov_00a7:01cc</c>) after its Load (offered only with every
+/// member removed; the loader <c>tpov_00a1:37b5</c> brings the save's memory areas, the script area with them, and
+/// sets DS:4FDB). The program returns into the hall's script at its old code pointer over the loaded script area
+/// (docs/re/cotab-start-menu.md §7, original-bugs.md "A hall's Load runs on in the hall's script"). Here the running
+/// script ends at this point and the loaded game is entered as the start menu's Begin enters it
+/// (<see cref="Begin"/>); the screen hands over to <see cref="Game"/>.
+/// </summary>
+public sealed class HallBeginLoadedException(PorGame game, byte mode, char slot) : Exception($"begin with loaded save {slot}")
+{
+    /// <summary>The game the hall's Load made (<see cref="PorGame.LoadCotabSave"/>), with the menu's party.</summary>
+    public PorGame Game { get; } = game;
+    /// <summary>DS:4FD3 at the menu's entry, which Begin puts back (OVR 0x2056A).</summary>
+    public byte Mode { get; } = mode;
+    public char Slot { get; } = slot;
+
+    /// <summary>UI thread, the old script's thread ended: Begin on a new one (<see cref="PorGame.RunCotabBegin"/>: DS:4FD3
+    /// back, $7EA8 = 0, the area loop's loaded-game entry), until it ends or waits for the player. Returns the fault
+    /// that ended it, if any.</summary>
+    public Exception? Begin(ScriptRunner runner)
+    {
+        var g = Game;
+        byte mode = Mode;
+        runner.Start(() => g.RunCotabBegin(mode));
+        return runner.Fault;
+    }
+}

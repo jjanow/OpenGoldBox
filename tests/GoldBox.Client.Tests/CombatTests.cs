@@ -66,6 +66,27 @@ public class CombatScreenUnitTests
         Assert.Equal(FightCommand.StepSouth, FightMenu.Step(CombatChooser.AnswerStepNorth - (CombatChooser.AnswerStepNorth - 4)));
     }
 
+    private static AimKey? CotabAimKeyFor(KeyboardState k)
+    {
+        var i = Input();
+        i.Update(k, default, default, TimeSpan.Zero, _ => null);
+        return CombatScreen.CotabAimMenuKey(i);
+    }
+
+    /// <summary>Curse's Aim menu (tpov_008d:3b25, CotabAimProgramTests): a cursor key or its digit opens the walk; an
+    /// extended key Aim has no use for makes its last Next / Prev again; the menu's letters stay the menu's.</summary>
+    [Fact]
+    public void Curses_aim_menu_walks_on_the_cursor_keys_and_repeats_its_step_on_other_extended_keys()
+    {
+        Assert.Equal(AimKey.Manual, CotabAimKeyFor(new KeyboardState(Keys.Up)));
+        Assert.Equal(AimKey.Manual, CotabAimKeyFor(new KeyboardState(Keys.D3)));
+        Assert.Equal(AimKey.Other, CotabAimKeyFor(new KeyboardState(Keys.D5)));
+        Assert.Equal(AimKey.Other, CotabAimKeyFor(new KeyboardState(Keys.OemPipe)));
+        Assert.Null(CotabAimKeyFor(new KeyboardState(Keys.N)));
+        Assert.Null(CotabAimKeyFor(new KeyboardState(Keys.Space)));
+        Assert.Null(CotabAimKeyFor(new KeyboardState(Keys.Enter)));
+    }
+
     [Fact]
     public void Two_held_directions_make_a_diagonal_on_the_pad()
     {

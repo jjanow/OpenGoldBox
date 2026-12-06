@@ -100,7 +100,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             else if (request is not DelayRequest || request is DelayRequest { BottomLine: not null })
                 _talkChoice = null; // START 0x2233 writes row 24 and clears it after its pause
             runner.Answer(reply.Value);
-            if (runner.Fault is { } e)
+            // Curse's hall: Begin after a Load ends the running script; the explore screen under this overlay hands
+            // over to the loaded game (ExploreScreen.HallBegin).
+            if (runner.Fault is { } e && !(Overlay && e is HallBeginLoadedException))
             {
                 Console.Error.WriteLine("party menu: " + e);
                 Problem = "ERROR: " + e.Message.ToUpperInvariant();

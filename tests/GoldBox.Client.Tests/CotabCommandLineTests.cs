@@ -25,9 +25,9 @@ public class CotabCommandLineTests
         public void SaveBindings() { }
     }
 
-    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
+    internal sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
 
-    private static Rig Start()
+    internal static Rig Start()
     {
         var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
         var content = new CotabGameDirectory(dir);
@@ -59,13 +59,13 @@ public class CotabCommandLineTests
         return r;
     }
 
-    private static void Idle(Rig r)
+    internal static void Idle(Rig r)
     {
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
         r.Screen.Update(r.Input);
     }
 
-    private static void Press(Rig r, GameAction a)
+    internal static void Press(Rig r, GameAction a)
     {
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
         r.Input.Inject(a);
@@ -228,7 +228,7 @@ public class CotabCommandLineTests
     }
 
     /// <summary>Updates until a request waits for the player (holds and typing run out).</summary>
-    private static void Settle(Rig r)
+    internal static void Settle(Rig r)
     {
         for (int guard = 0; (r.Runner.Pending is null or DelayRequest) && r.Runner.Busy && guard < 2000; guard++)
         {

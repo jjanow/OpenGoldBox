@@ -69,6 +69,19 @@ public static class CotabBackdrop
     public static IReadOnlyList<Placement> Pictures(int video, byte skyColour, int eventByte, int facing, int hour) =>
         video == 0 ? [] : Pictures(skyColour, eventByte, facing, hour);
 
+    /// <summary>
+    /// The sky store of the redraw <c>tpov_010d:00ba</c> (DS:7224 := the sky list at $4BFD, or $4BFE on an event byte
+    /// ≥ 0x80, with the 3D view up): called where the program redraws the view (the area loop's redraw, the script
+    /// switch's, CALL $2E10's). The colour stays until the next redraw whatever a script stores in the cells
+    /// (DOSBox-X s122: script 67's vector 0 stores $4BFE = 13 after the switch's redraw and the sky stays white for
+    /// its first page). Curse only; the index is kept (<see cref="Ecl.EclMemory.SkyLatched"/>), the list is constant.
+    /// </summary>
+    public static void LatchSky(Ecl.EclMemory m)
+    {
+        if (CotabPictures.Applies(m) && AreaLoop.Draws3D(m))
+            m.SkyLatched = (byte)m.Read((ushort)(m.SkyCell + (m.Position.EventByte >= 0x80 ? 1 : 0)));
+    }
+
     /// <summary>The backdrop bytes the redraw keeps: DS:7224–7228 (sky, horizon 1, horizon 2, ground, DS:7228) and DS:722D.</summary>
     public record struct RedrawState(byte Sky, byte Horizon1, byte Horizon2, byte Ground, byte B7228, byte EventHere, byte B759A);
 

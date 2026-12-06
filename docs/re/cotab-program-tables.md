@@ -296,11 +296,16 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
     PIC 55; one stray pixel differs, the generator's). The Client showed the picture unchanged (3094 pixels):
     `ClientPlayer.ShowPicture` / `MenuEnded`.
   - **The backdrop's event byte is DS:722D**, as last read, not the map's byte now (`PorGame.BackdropEvent`).
-  - `[?]` **The sky is latched at the redraw** (DS:7224 := the list's colour inside `tpov_010d:00ba`); the Client
-    reads $4BFD / $4BFE on every frame. Script 67's vector 0 stores $4BFE = 13 after the switch's redraw: entered
-    from script 1 (the rig; $4BFE = 9) DOSBox-X shows the white sky for one page, the Client the green one (1280
-    pixels). In play script 67 is entered from 66, which stores 13 too: no difference there. Not ported: it needs
-    the view kept from redraw to redraw.
+  - **The sky is latched at the redraw** (DS:7224 := the list's colour inside `tpov_010d:00ba`; the draw
+    `tpov_0116:0184` reads DS:7224). Script 67's vector 0 stores $4BFE = 13 after the switch's redraw: entered
+    from script 1 (the rig; $4BFE = 9) DOSBox-X shows the white sky for one page, where the Client, reading
+    $4BFD / $4BFE on every frame, showed the new one (1280 pixels). In play script 67 is entered from 66, which
+    stores 13 too: no difference there. Built s124: `CotabBackdrop.LatchSky` keeps the cell's value
+    (`EclMemory.SkyLatched`) at the three redraws the engine has (the area loop's `AreaLoop.Redraw`, the script
+    switch's in `EclVm.FollowScriptChangeCotab`, CALL $2E10's in `EncounterHost.Call`) and `BackdropRule.For` reads
+    it; a turn or the area map draws with the kept colour. Before a game's first redraw the cells are read. Tests:
+    `CotabBackdropTests.CurseSkyIsLatchedAtTheRedrawAndKeptUntilTheNext`,
+    `CotabViewRedrawTests.The_sky_is_taken_at_a_redraw_and_kept_until_the_next` (the rig's shape).
 - **The position line without "x,y "** (found by save G). `tpov_00ed:2b66` puts the coordinates in only while
   globals word 0x1F6 is 0: that is Curse's cell **$4BFB** (PoR's $49FB), the same word that makes A print its
   message instead of the map (`tpov_0099:08df`) and clears the map flag in the view redraw. Script 49 stores 1

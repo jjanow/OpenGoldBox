@@ -615,6 +615,7 @@ public sealed class EncounterHost : IEclHost
                     Memory.BigPictureRedraw = true;
                     if (Explore.CotabPictures.ViewRedraw(Memory, Outdoors, Vm?.LeaveArea ?? false, null))
                         Ui.RestoreView();
+                    Explore.CotabBackdrop.LatchSky(Memory);
                     Ui.ViewRedrawn();
                     Memory.ViewRedrawFlags = ViewRedraw.None;
                     Memory.PictureShown = false;

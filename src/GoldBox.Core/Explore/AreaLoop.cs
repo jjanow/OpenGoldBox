@@ -299,6 +299,7 @@ public sealed class AreaLoop
         if (InterfaceMarker is not null)
             InterfaceMarkerCovered = true;
         Memory.Position.EventByte = EventHere();
+        CotabBackdrop.LatchSky(Memory);
         if (!AreaMapAllowed)
             ShowAreaMap = false;
     }

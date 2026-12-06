@@ -167,6 +167,13 @@ public sealed class ExploreScreen : IScreen
     /// <summary>A save loaded in the training hall: the new game's screen (its entry run), or null when it failed.</summary>
     public Func<char, IScreen?>? LoadSave { get; init; }
 
+    /// <summary>Curse: Begin in the hall's menu after its Load (<see cref="HallBeginLoadedException"/>): the running
+    /// script has ended; the loaded game's screen with its entry run on a new script thread, or null when it failed.</summary>
+    public Func<HallBeginLoadedException, IScreen?>? HallBegin { get; init; }
+
+    /// <summary>The hall's Begin this screen has acted on (the fault stays on the runner until its next start).</summary>
+    private HallBeginLoadedException? _hallBegun;
+
     /// <summary>
     /// The party menu after the party is destroyed (QoL <see cref="ClientSettings.AfterDefeatMenu"/>); null: as the
     /// original, whose game loop returns and the program quits to DOS (START 0x142, docs/re/start-menu.md §8).
@@ -235,7 +242,7 @@ public sealed class ExploreScreen : IScreen
     public int Selected => _selected;
 
     /// <summary>The picture window's animation frame (0-based).</summary>
-    public int PictureFrame => _player.HeldPictureFrame ?? _anim.Frame;
+    public int PictureFrame => _player.HeldPictureFrame ?? _anim.Shown;
 
     /// <summary>The command line now: the overland's (<see cref="OverlandUi.CommandLine"/>) while DS:49FA is 2–4.</summary>
     private string[] Commands => SaveCommand.Line(OverlandUi.Commands(_game) ? OverlandUi.CommandLine(_commands) : _commands, _player);
@@ -348,6 +355,17 @@ public sealed class ExploreScreen : IScreen
 
     private void Report(Exception e)
     {
+        if (e is HallBeginLoadedException begin)
+        {
+            if (ReferenceEquals(begin, _hallBegun))
+                return;
+            _hallBegun = begin;
+            if (HallBegin?.Invoke(begin) is { } loaded)
+                Leave(loaded);
+            else
+                _player.Notice = $"SAVE {begin.Slot} COULD NOT BE LOADED.";
+            return;
+        }
         if (e is HallLoadException load)
         {
             if (LoadSave?.Invoke(load.Slot) is { } next)
@@ -784,6 +802,12 @@ public sealed class ExploreScreen : IScreen
             });
             return;
         }
+        // Curse's hall menu runs on the overlay (PartyPages), which answered its Begin: the fault is taken here.
+        if (!_runner.Busy && _runner.Fault is HallBeginLoadedException hallBegin && !ReferenceEquals(hallBegin, _hallBegun))
+        {
+            Report(hallBegin);
+            return;
+        }
         PartyWatch?.Invoke(_game.Memory.Party, _combat.Active); // phase 6: the item cheats (all off: nothing)
         if (Info?.Open(input) == true)
             return;
@@ -797,6 +821,8 @@ public sealed class ExploreScreen : IScreen
         Sync();
         var shown = ShownPicture;
         _anim.Show(shown);
+        for (int steps = _player.TakePictureFrameSteps(); steps > 0; steps--) // Curse's CALL $6803
+            _anim.CallStep(shown is null ? 0 : _art.Pictures.Delays(shown).Count);
         bool everyPass = _runner.Pending is ChoiceRequest { EveryPass: true } or HallMenuRequest { EveryPass: true }
             or KeyRequest { EveryPass: true };
         if ((everyPass || _runner.Pending is ChoiceRequest { Animates: true }) && shown is not null)
@@ -1905,6 +1931,7 @@ public sealed class ExploreScreen : IScreen
         }
         if (OverlandUi.Shown(_game))
         {
+            _viewOnScreen = null; // no 3D view in the window to keep (ClientPlayer.ViewHeld)
             // The overland view (OverlandUi); encounter pictures and the like go over it as over the 3D view
             // (DOSBox-X: a monster sprite at the 3D view's place over the tiles).
             if (_player.RecoveryView is { } pan && _game.Content.Overland() is { } map)
@@ -1922,6 +1949,7 @@ public sealed class ExploreScreen : IScreen
         }
         else if (!_game.Loop.InView3D)
         {
+            _viewOnScreen = null;
             // A mode the redraw 0x2DCF4 draws nothing for (DS:49FA 0 or 5+ with $49E6 = 0), or no map in memory (a game
             // the Client entered without one; a load always has the map buffer, PorGame.Loaded).
             // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
@@ -1948,7 +1976,7 @@ public sealed class ExploreScreen : IScreen
         }
         else if (_player.ViewHeld && _viewOnScreen is { } kept)
         {
-            // Curse's script switch before its redraw: the view the window showed stays (ClientPlayer.ViewHeld).
+            // A script switch before its redraw: the view the window showed stays (ClientPlayer.ViewHeld).
             for (int y = 0; y < ViewSize; y++)
                 for (int x = 0; x < ViewSize; x++)
                     f[ViewX + x, ViewY + y] = kept[y * ViewSize + x];

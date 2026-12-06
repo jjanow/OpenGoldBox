@@ -149,6 +149,7 @@ program's result for every other selector. `CotabEffectHandlerTests.Save_class_e
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
 | An attacked creature off screen faces away | When a creature attacked fewer than twice this turn (and not from behind) turns toward its attacker, the program first stores the opposite direction and leaves the right one to the icon drawing, which runs only when the creature is on screen. A defender off screen keeps facing away from its attacker, so the next attacker from that side may count as behind it (rear armour class, backstab). | The defender always faces its attacker, as it does on screen. | tpov_008d:19db (s102) | `cotab-fight.md` "The attack" |
+| Aim's step byte is not set before the first key | Aim's Next / Prev step is a local byte that Next, Prev, Target, Manual and Center set and nothing sets at the start. A key Aim has no use for (space, '5', the backslash, a function key) makes the stored step again, so as the first key at the Aim menu it steps by whatever the stack held: under the oracle a stack byte of 1 went to the next candidate, 0xFF to the previous one, 0xEE stayed. | The step starts at 0: such a first key stays on the candidate. After a Next or Prev the key repeats it, as in the program. | tpov_008d:3b25 (s124) | `cotab-fight.md` "Aim" |
 
 Tests: `CotabAttackProgramTests.Attack_matches_the_program` (the program's other bytes, with the facing turned back
 for the off-screen cases).
@@ -194,15 +195,20 @@ the file there (`cotab-start-menu.md` §4 Add). **Client:** the line is shown on
 
 ### Add: a Hillsfar character turns the start menu into a hall
 
-The Hillsfar merge's silent training sets the hall flag $7EA8 to 0xFF and leaves it, so Train (and H) stay on the
-start menu until it ends (`cotab-start-menu.md` §4 Add; DOSBox-X s122). **Kept** as the program does it (it gives
-nothing for free: Train still asks its experience and fee); a question for the user whether to clear the flag.
+The Hillsfar merge's silent training (`tpov_00a1:1f35`) sets the hall flag $7EA8 to 0xFF and leaves it, so Train
+(and H for a human) stay on the start menu until it ends (`cotab-start-menu.md` §4 Add; DOSBox-X s122: CLERIC.HIL
+added, Train and H on the menu). **Client:** the flag is put back after the add to what it was before it (0 on the
+start menu: no Train, no H; in a training hall the hall's own value stays). Test:
+`CotabStartMenuFlowTests.Add_from_hillsfar_lists_hil_files_and_adds_the_pick`.
 
 ### A hall's Load runs on in the hall's script
 
 In a training hall with every member removed the menu offers Load. The loader swaps in the save's memory and script
 bytes, and Begin returns into the hall's script at its old code pointer: with a save from another script the program
-decodes foreign bytes from the middle (`cotab-start-menu.md` §7). **Client:** not built yet (see there).
+decodes foreign bytes from the middle (`cotab-start-menu.md` §7). **Client:** Begin after the hall's Load ends the
+running script and enters the loaded game as the start menu's Begin does (its area loop's loaded-game entry, the
+screen handed to it). Tests: `CotabStartMenuFlowTests.The_halls_load_then_begin_drops_the_running_script_for_the_loaded_game`,
+`The_halls_load_then_begin_hands_the_screen_to_the_loaded_game`.
 
 ## Pools of Darkness (camp FIX, POOLS choice)
 

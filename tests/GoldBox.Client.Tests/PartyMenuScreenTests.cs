@@ -1435,4 +1435,62 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         Assert.Equal("000123", amount);
     }
+
+    private static byte[] Shot(Rig r)
+    {
+        var f = new IndexedFrame(320, 200);
+        r.Screen.Draw(f, r.Input);
+        return (byte[])f.Pixels.Clone();
+    }
+
+    /// <summary>
+    /// The party menu calls the menu routine with no words (0x19C8D -> 0x2CC8C, both word colours 0; read s122 in
+    /// por13), so the keyboard's Return is no key there: nothing runs and the screen stays as it was, on the empty
+    /// menu and with a member, whichever entry the arrows point at. The pad's A still takes the pointed entry.
+    /// </summary>
+    [Fact]
+    public void A_keyboard_return_on_the_party_menu_runs_nothing_and_leaves_the_screen()
+    {
+        if (Dir() is null)
+            return;
+        using (var r = Start(4242))
+        {
+            var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+            var shot = Shot(r);
+            r.Key(Keys.Enter);                       // Create pointed at
+            Assert.Same(menu, r.Runner.Pending);
+            Assert.Equal(shot, Shot(r));
+            r.Key(Keys.Down);                        // Add
+            shot = Shot(r);
+            r.Key(Keys.Enter);
+            r.Key(Keys.Enter);
+            Assert.Same(menu, r.Runner.Pending);
+            Assert.Equal(shot, Shot(r));
+            Assert.Empty(r.Flow.Party.Members);
+            Assert.Empty(r.Host.Pushed);
+            Assert.False(r.Host.Quitted);
+            Assert.Null(r.Game);
+            r.Key(Keys.Up);
+            r.Act(GameAction.Confirm);               // the pad's A: Create's race list
+            Assert.IsType<PickRequest>(r.Runner.Pending);
+        }
+        using (var r = WithFighter())
+        {
+            var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+            var record = (byte[])r.Flow.Party.Current!.Record.Clone();
+            for (int i = 0; i < menu.Items.Count; i++)
+            {
+                var shot = Shot(r);
+                r.Key(Keys.Enter);                   // every entry in turn: Drop, Modify, ... Begin, Exit
+                Assert.Same(menu, r.Runner.Pending);
+                Assert.Equal(shot, Shot(r));
+                r.Key(Keys.Down);
+            }
+            Assert.Single(r.Flow.Party.Members);
+            Assert.Equal(record, r.Flow.Party.Current!.Record);
+            Assert.Empty(r.Host.Pushed);
+            Assert.False(r.Host.Quitted);
+            Assert.Null(r.Game);
+        }
+    }
 }

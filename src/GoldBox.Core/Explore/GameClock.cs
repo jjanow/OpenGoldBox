@@ -141,7 +141,8 @@ public static class BackdropRule
         // PoR $49FD / $49FE; Curse's redraw tpov_010d:00ba reads $4BFD / $4BFE (area words 0x1FA / 0x1FC).
         // Curse adds the word to DS:0A8A with no bound; the shipped scripts store 8–13 only, and the bytes after the
         // list are not carried, so 4 bits are kept (cotab-program-tables.md §4b).
-        int index = memory.Read((ushort)(memory.SkyCell + (eventByte >= 0x80 ? 1 : 0)));
+        // Curse's draw reads DS:7224, the colour its last redraw took (EclMemory.SkyLatched), not the cells.
+        int index = memory.SkyLatched ?? memory.Read((ushort)(memory.SkyCell + (eventByte >= 0x80 ? 1 : 0)));
         byte c059 = (byte)(memory.SpecialWriteValues.TryGetValue(0xC059, out var a) ? a : InitC059);
         byte c05F = (byte)(memory.SpecialWriteValues.TryGetValue(0xC05F, out var b) ? b : InitC05F);
         return new Backdrop(skyColours[index & 15], Horizon1(c05F), Horizon2(c05F), Ground(c059));

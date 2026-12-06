@@ -23,6 +23,37 @@ public class CotabBackdropTests
     }
 
     [Fact]
+    public void CurseSkyIsLatchedAtTheRedrawAndKeptUntilTheNext()
+    {
+        // tpov_010d:00ba stores DS:7224; the draw tpov_0116:0184 reads DS:7224, so a store into the cells between two
+        // redraws shows only at the second (DOSBox-X s122, script 67 entered from script 1).
+        var m = new EclMemory(profile: EclProfiles.Cotab13);
+        m.Write(0x4BFD, 11);
+        m.Write(0x4BFE, 9);
+        Assert.Null(m.SkyLatched);                               // before any redraw: the cells
+        m.Position.EventByte = 0x80;
+        CotabBackdrop.LatchSky(m);
+        Assert.Equal((byte)9, m.SkyLatched);
+        m.Write(0x4BFE, 13);
+        m.Write(0x4BFD, 8);
+        Assert.Equal(9, BackdropRule.For(m, Sky, 0x80).Sky);
+        Assert.Equal(9, BackdropRule.For(m, Sky, 0).Sky);        // the event byte chose the cell at the redraw
+        CotabBackdrop.LatchSky(m);
+        Assert.Equal(13, BackdropRule.For(m, Sky, 0x80).Sky);
+        m.Position.EventByte = 0;
+        CotabBackdrop.LatchSky(m);
+        Assert.Equal(8, BackdropRule.For(m, Sky, 0x80).Sky);
+
+        // PoR's draw reads the cells: no latch.
+        var por = new EclMemory();
+        por.Write(0x49FD, 11);
+        CotabBackdrop.LatchSky(por);
+        Assert.Null(por.SkyLatched);
+        por.Write(0x49FD, 12);
+        Assert.Equal(12, BackdropRule.For(por, Sky, 0).Sky);
+    }
+
+    [Fact]
     public void EgaPicturesFollowFacingAndHour()
     {
         // tpov_0116:0184, DS:5000 != 0: the ground picture always at row 7, column 2; the north picture and the sun only

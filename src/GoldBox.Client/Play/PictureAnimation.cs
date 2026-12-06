@@ -30,8 +30,35 @@ public sealed class PictureAnimation
     /// <summary>The DOS clock at <paramref name="now"/> in centiseconds: whole ticks, converted as DOSBox-X's INT 21h 2Ch does.</summary>
     public static long Centiseconds(TimeSpan now) => (long)(Math.Floor(now.TotalMilliseconds / TickMs) * 6553600.0 / 1193182);
 
-    /// <summary>The frame shown (0-based; the program's DS:6ABF − 1).</summary>
+    /// <summary>The current frame (0-based; the program's DS:6ABF − 1, Curse's DS:7247 − 1): the one the next draw shows.</summary>
     public int Frame { get; private set; }
+
+    private int? _drawn;
+
+    /// <summary>
+    /// The frame on the screen: <see cref="Frame"/>, but after Curse's CALL $6803 (<see cref="CallStep"/>) the frame
+    /// that call drew, the index being one further already, until a menu's pass draws the current one.
+    /// </summary>
+    public int Shown => _drawn ?? Frame;
+
+    /// <summary>
+    /// Curse's CALL $6803 (<c>tpov_003c:2f23</c>, read s124): the current frame DS:7247 of the loaded set drawn at
+    /// cell (3, 3) (<c>tpov_0110:000a</c>), then DS:7247 + 1, back to 1 once it is above the set's count DS:7246.
+    /// <paramref name="frames"/>: the set's count (0: no set, nothing to show; the index ends on its first value).
+    /// </summary>
+    public void CallStep(int frames)
+    {
+        if (frames <= 0)
+        {
+            Frame = 0;
+            _drawn = null;
+            return;
+        }
+        if (Frame >= frames)
+            Frame = 0;
+        _drawn = Frame;
+        Frame = Frame + 1 >= frames ? 0 : Frame + 1;
+    }
 
     /// <summary>A picture is loaded: a different one starts on its first frame (the loader skips one already loaded).</summary>
     public void Show(object? picture)
@@ -40,6 +67,7 @@ public sealed class PictureAnimation
             return;
         _picture = picture;
         Frame = 0;
+        _drawn = null;
     }
 
     /// <summary>A menu with the animate flag opened at <paramref name="now"/>: the clock restarts.</summary>
@@ -52,6 +80,7 @@ public sealed class PictureAnimation
     /// </summary>
     public void Tick(TimeSpan now, IReadOnlyList<uint> delays, AnimationSpeed speed = AnimationSpeed.Original)
     {
+        _drawn = null; // the menu's pass draws the current frame
         if (delays.Count < 2)
         {
             Frame = 0;

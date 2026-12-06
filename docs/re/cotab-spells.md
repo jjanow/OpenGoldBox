@@ -1327,13 +1327,17 @@ refusal 0.15 s, the heal line 0.2 s, the interruption 0.12 s), against the 0.39�
 (§17, s116 / s117); a two-day rest took 1.2 s. `[?]` why the calibrated loop runs short at the higher cycle count
 (not decoded: the calibration `root:86af` was not read); the Client keeps speed × 100 ms.
 
-**Not seen:** the Client's own pace of the rest (a rest-time line every 0.1 s: two days take 11 s against 1.2 s in
+**The rest's pace** (the Client's was a rest-time line every 0.1 s: two days took 11 s against 1.2 s in
 DOSBox-X at 10000 cycles). **Measured s122 at 3000 cycles** (`MACHINE=ega CYCLES=3000`, boot waits × 3; slot C =
 slot D's recipe above, Encamp, R, D, A = 01:00:00, R; `fight_frames.py grab`, the frames where row 17 changed): the
 57 rest-time lines of the day's 288 ticks come 15–18 ms apart, one per screen refresh, the whole day in 0.86 s
 (3 ms a tick); then the closing message's hold, 0.42 s, and the menu. The rest loop has no wait of its own: its
-pace is the machine's. The Client's 0.1 s a line makes the same day 5.7 s. A timing choice, left to the user
-(question in the s122 notes). The `--save` start's lit word: settled s122 (`cotab-ecl.md` "The lit word after a
+pace is the machine's. The Client's 0.1 s a line made the same day 5.7 s. **Built s124** (user, s123: the
+program's pace): on Curse the Client takes one frame of its own per rest-time line it draws, none for the four
+ticks between (`CampScreens.RestUi.StopAsked` after `ShowRestTime`), so a day's 57 lines take 57 frames, 0.95 s at
+60 Hz; a key is answered at the frame after a line, at most four ticks (12 ms of the program's time) late
+(`CampScreenTests.A_days_rest_takes_a_frame_per_line_on_curse`, `A_key_stops_curses_rest_at_the_frame_after_a_line`).
+PoR keeps a frame a tick (its own pace was not measured here). The `--save` start's lit word: settled s122 (`cotab-ecl.md` "The lit word after a
 Load").
 
 ## Open

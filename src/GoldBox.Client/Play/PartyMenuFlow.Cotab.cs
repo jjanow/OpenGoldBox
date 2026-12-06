@@ -240,6 +240,11 @@ public sealed partial class PartyMenuFlow
                     ushort endGame = g?.Memory.Read(CotabStartMenu.EndGameCell) ?? 0;
                     if (!CotabStartMenu.BeginAllowed(Party.Members.Count, endGame, demo: false))
                         break;
+                    // PROGRAM 0's menu after its Load (an empty party's): the program returns into the hall's script
+                    // over the loaded script area; here the running script is dropped and the loaded game entered as
+                    // the start menu's Begin enters it (HallBeginLoadedException; cotab-start-menu.md §7).
+                    if (hooks.Hall is { } running && g is not null && !ReferenceEquals(g, running))
+                        throw new HallBeginLoadedException(g, modeAtEntry, _cotabLoadedSlot);
                     if (hooks.Hall is not null)
                     {
                         // PROGRAM 0's menu: back to the running script (DS:4FD3 restored, $7EA8 = 0)
@@ -674,10 +679,10 @@ public sealed partial class PartyMenuFlow
                     continue;
                 }
                 // The Hillsfar paths all end in the silent training (tpov_00a1:1f35), which sets the hall's flag $7EA8
-                // to 0xFF and leaves it: the menu offers Train (and H to a human) from then until it ends (DOSBox-X
-                // s122: CLERIC.HIL added, Train and H on the menu).
-                if (mode == GoldBox.Characters.CotabAddSources.Mode.Hillsfar)
-                    g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+                // to 0xFF and leaves it: the program's start menu offers Train (and H to a human) from then until it
+                // ends (DOSBox-X s122: CLERIC.HIL added, Train and H on the menu). Fixed here: the flag stays what
+                // it was before the add, 0 on the start menu and the hall's own value in a hall (the conversion
+                // writes no cell; original-bugs.md "Add: a Hillsfar character turns the start menu into a hall").
             }
             if (missing)
                 g.Vm.Diagnostics.Add("add: LoadChar's recalculations not wired (Curse's program needed: --cotab DIR)");
@@ -708,6 +713,9 @@ public sealed partial class PartyMenuFlow
     /// Load (enabled only with no current member): the slot, then the loader (<see cref="CotabMenuHooks.Load"/>); the menu
     /// stays up with the loaded party (the first member current) and Begin enters the loaded game.
     /// </summary>
+    /// <summary>The slot of the menu's last Load (<see cref="HallBeginLoadedException.Slot"/>).</summary>
+    private char _cotabLoadedSlot = 'A';
+
     private void CotabLoad()
     {
         if (PickSlot() is not { } slot)
@@ -724,6 +732,7 @@ public sealed partial class PartyMenuFlow
             return;
         }
         _cotabGame = g;
+        _cotabLoadedSlot = slot;
         Party.Members.Clear();
         if (g.Memory.Party is { } p)
             Party.Members.AddRange(p.Members);

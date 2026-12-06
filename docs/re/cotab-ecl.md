@@ -478,14 +478,20 @@ Return at each key line; times from the Return that ends page 3 to page 5's key 
 | | DOSBox-X 3000 cycles | DOSBox-X 20000 cycles | Client |
 |---|---|---|---|
 | pages 2 and 3, Return to key line | 6.0 s, 4.9 s | 3.0 s, 2.6 s | 5.9 s, 4.7 s |
-| pages 4 and 5 (the spirit) | 14.5 s | 2.3 s | 6.1 s |
-| the spirit's picture changing | 10.2 s, a change every 0.82 s | 1.5 s, every 0.12 s | 0.64 s, every frame |
+| pages 4 and 5 (the spirit) | 14.5 s | 2.3 s | 6.1 s (s122); about 15.3 s since s124 |
+| the spirit's picture changing | 10.2 s, a change every 0.82 s | 1.5 s, every 0.12 s | 0.64 s, every frame (s122); 9.84 s, every 0.82 s since s124 |
 
 `PIC` block 0x4D has one frame with delay 0, so `0b79`'s test "more than 0 hundredths" passes at the next change of
 the DOS clock and the loop's length is its own work: each of the 12 passes (speed 4) draws the frame again through
 the $4CFF recolour, about 0.82 s of machine time at 3000 cycles (2.4 million instructions; it scales with the cycle
-count, which a clock wait would not). The Client draws a pass on every frame of its own. The earlier "35 s" was the
-key recipe's allowance, not a measurement. **Not changed** (pace: a question for the user, as the fireworks' was).
+count, which a clock wait would not). The Client drew a pass on every frame of its own. The earlier "35 s" was the
+key recipe's allowance, not a measurement. **Built s124** (user, s123: the 3000-cycle pace, as the fireworks'):
+each pass is one recoloured draw held `CotabEndGame.SpiritPassTime` = 0.82 s (`CotabEndScreens.Animate` /
+`FrameHold`; `CotabRecolouredPicture.Stepped` recolours once per pass, not once per Client frame), 12 passes at
+speed 4 = 9.84 s (`CotabPictureFrameCallTests.The_spirit_holds_each_recoloured_pass_for_the_draws_time`; the
+Client's 15.3 s is the s122 figure plus the difference, not timed again). `[?]` Each pass's picture shows at the
+pass's start in the Client and at its end in the program (the same pace, one pass apart); the menu wait's
+recoloured draws under a script's own $4CFF (scripts 4, 18, 34, 51) still recolour once per Client frame.
 The animations 0x4A and 0x4B (delays above 0) keep step: a frame every 0.21 s on both sides.
 
 **The fireworks' end on a plain key** (the same run): space pressed 9.1 s after the Return that starts page 6; the
@@ -534,7 +540,7 @@ while the marker is up would be put back in its place at the erase; no menu was 
 | $B200 | sound by $03DE: 10 → DS:25C4, anything else (8 included) → DS:25C2 (PoR's $BA03 plays nothing for other values) |
 | $C01E | one square forward (`tpov_004c:1b01`), as PoR's, then **DS:8B82 := 1** (s122; PoR's sets no redraw flag), so the next $2E10 redraws the view and the position line (script 67's walk in DOSBox-X) |
 | $C018 | wall ahead read again, **only while $4BE6 = 0** (PoR: while the view mode is 1), as SotSB |
-| $6803 | next frame of the picture animation table DS:7244 / 7246 / 7247, then START 0x57F9 (speed × 100 ms). Timed s122 on the demo's camp page: twelve calls hold the page 10.8 s longer than the Client, which does nothing for this id (`cotab-start-menu.md` §1) `[?]` body not ported |
+| $6803 | read whole s124 (`tpov_003c:2f23`'s last branch): the PIC set's frame DS:7247 (1-based; far pointer at DS:7244 + 8 × DS:7247) drawn at (3, 3) through `tpov_0110:000a(frame, 1, 3, 3)` (so recoloured while $4CFF ≠ 0), DS:7247 + 1, back to 1 when above the count DS:7246, then `root:57f9` = Delay(DS:4FC2 × 100) ms. No test of the count or of what the screen shows: with no set loaded the entry is the freed one `[?]` (nil: not followed into `000a`). Built s124: `ClientPlayer.Call` (the step, then the hold, chained), `PictureAnimation.CallStep` / `Shown` (the frame drawn stays up while the index is one further; a menu's pass draws the current one). The demo's camp page (script 82 $81E2–$820A, **eleven** calls, not twelve: 44 bytes) steps PIC 29's four frames every 0.9 s (`CotabPictureFrameCallTests`; `cotab-start-menu.md` §1) |
 
 The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 
@@ -636,7 +642,8 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
        matches with no word; ',' / '.' are the same. Confirmed in DOSBox-X on PoR (s122; the test copy of
        `por_dosbox_game.py`, EGA, 10000 cycles, Return, L, A; AREA lit at 15,4 W): '.' '.' lights CAST, then VIEW;
        ',' ×3 goes back over AREA and wraps to LOOK; Return leaves LOOK lit and runs nothing (the same with CAST
-       lit: no page, the clock stands).
+       lit: no page, the clock stands). The Client does the same
+       (`PorCommandLineTests`, s124: no difference found).
        **The lit word after a Load** (s122): Curse's Load comes back to the start menu and the game starts with
        Begin, so the load menu's slot index never reaches the command line: the start menu's read leaves DS:72AE on
        1, and the first command line has AREA lit (a fight that starts at once: MOVE) whatever slot was loaded.
@@ -739,6 +746,10 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   On the screen (s122, DOSBox-X): vector 4 runs before the redraw, so the old script's view stands under the new
   script's entry pages; the redraw then takes the event byte DS:722D as the pass read it, before vector 4 loaded
   the new map, unless a CALL $2E10 read it again (`cotab-program-tables.md` §4b "The other scripts").
+  PoR's switch shows the same in DOSBox-X (s124, a test script: `ecl-format.md` "On the screen: the old view under
+  vector 4"). Client tests on the walks' rig (save A after its opening, vector 0 → `SAVE disk → $7F12; NEWECL N`):
+  `CotabViewRedrawTests` (script 3's entry page over script 1's view, 0 pixels; the sky kept from redraw to redraw
+  on script 67; script 51's $4CFF recolour until the menu's key).
   The VM follows this, the redraw rule included since s117 (`EclVm.FollowScriptChangeCotab`: `ScriptSwitchRedrawn`
   only under the rule; DS:4FD4 := DS:4FD3 after the last pass). The pass starts by freeing the PIC set
   (`tpov_0110:0556`) and clearing DS:729B / DS:72A5 := 0xFF.
@@ -867,6 +878,4 @@ These are the points where the PoR host (`PorModule`, `EncounterHost`, the Clien
 - The `8X8D` name builder.
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
   with bit 7 clear there; the replay uses 0).
-- The sky colour is latched at the view redraw (DS:7224); the Client reads the sky cells on every frame
-  (`cotab-program-tables.md` §4b, script 67 entered from script 1).
 - The pending switch the command loop still runs with DS:4FE0 set (not modelled: `RunStepCommand` just ends).

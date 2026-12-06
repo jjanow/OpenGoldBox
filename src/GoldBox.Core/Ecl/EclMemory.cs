@@ -246,6 +246,14 @@ public sealed class EclMemory
     /// <summary>The sky cell of the dialect: PoR $49FD, SotSB and Curse $4BFD (the alternate sky is the next cell).</summary>
     public ushort SkyCell => (ushort)(_globals.Start + 0xFD);
 
+    /// <summary>
+    /// Curse's DS:7224 as an index: the sky cell's value the last view redraw <c>tpov_010d:00ba</c> took ($4BFD, or
+    /// $4BFE on an event byte ≥ 0x80), kept until the next redraw; the backdrop draw <c>tpov_0116:0184</c> reads this,
+    /// not the cells (<see cref="GoldBox.Core.Explore.CotabBackdrop.LatchSky"/>). Null before the first redraw (the
+    /// cells are read) and on PoR, whose draw reads the cells. Not saved.
+    /// </summary>
+    public byte? SkyLatched { get; set; }
+
     /// <summary>Raised on writes to $49FD/$49FE (sky/ceiling colour: "extra handling in the writer" `[?]`).</summary>
     public event Action<ushort, ushort>? SkyCeilingWritten;
     /// <summary>A write of v &gt; 0x80 to $6E22/$6E24/$6E26 loads wall set (v AND 0x7F) into slot 1/2/3 (0x2F6FF).</summary>

@@ -175,8 +175,10 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
 /// The spirit's frames as the program leaves them: <c>tpov_0110:000a</c> with $4CFF ≠ 0 recolours the frame in place
 /// on every draw (<see cref="CotabRecolour.Spirit"/>), so the red grows with each redraw of <c>tpov_00ac:0b79</c>'s loop.
 /// The Client recolours once per frame it draws [?] (the program's count of redraws is its CPU's) from its own
-/// generator [?] (the program's draws move RandSeed by a CPU-set amount). <see cref="Frozen"/>: the set is freed, the
-/// last frame stays on the screen as it was.
+/// generator [?] (the program's draws move RandSeed by a CPU-set amount); <see cref="Stepped"/>: once per draw the
+/// program's loop made (<see cref="NextDraw"/>; the end game's spirit, a pass every
+/// <see cref="CotabEndGame.SpiritPassTime"/>). <see cref="Frozen"/>: the set is freed, the last frame stays on the
+/// screen as it was.
 /// </summary>
 public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
 {
@@ -186,7 +188,16 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
 
     public bool Frozen { get; set; }
 
-    /// <summary>Frame <paramref name="frame"/> (<paramref name="p"/>, the composed DOS frame) recoloured once more.</summary>
+    /// <summary>The frames are recoloured once per <see cref="NextDraw"/>, not once per frame the Client draws.</summary>
+    public bool Stepped { get; init; }
+
+    private int _draws;
+
+    /// <summary>The program's loop draws the frame once more (set on the worker; the next Client frame shows it).</summary>
+    public void NextDraw() => Interlocked.Increment(ref _draws);
+
+    /// <summary>Frame <paramref name="frame"/> (<paramref name="p"/>, the composed DOS frame) recoloured once more
+    /// (<see cref="Stepped"/>: once for each draw asked since the last one, or as it stands).</summary>
     public DaxPicture Draw(int frame, DaxPicture p)
     {
         if (p.Items.Count == 0 || p.Width % 8 != 0)
@@ -195,7 +206,7 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
         {
             if (!_frames.TryGetValue(frame, out var px))
                 _frames[frame] = px = p.Items[0].ToArray();
-            if (!Frozen)
+            for (int n = Stepped ? Interlocked.Exchange(ref _draws, 0) : Frozen ? 0 : 1; n > 0; n--)
                 CotabRecolour.Spirit(px, p.Height, p.Width / 8, random);
             return DaxPicture.Create(p.Width, p.Height, p.X, p.Y, [px.ToArray()], delay: p.Delay);
         }

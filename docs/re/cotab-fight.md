@@ -441,7 +441,7 @@ Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's fiv
 
 **Still PoR's under the Curse menu `[?]`** (each called as Core's PoR port on the Curse record):
 
-- Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; its walk `:3395` and Target `:31d8` stay PoR's).
+- Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; Aim, its walk `:3395` and Target `:31d8` run under the oracle s124).
 - View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` run on `FightItemScreens` with Curse's entries, item use
   `:2478` and item handler `:1b04` (`cotab-items.md`, matched); their Trade / Drop / Spells / Halve / Join branches are
   PoR's ports on the Curse record.
@@ -522,7 +522,7 @@ Each is PoR's routine with the Curse record and cells; Core's PoR ports (`Combat
 
 PoR's Aim (range from the weapon: DS:5D1C[type] − 1, none → 1, 0 or 0xFF → 1; the candidates from the target list with
 range 0x7F `:388f`; Next / Prev `:3932`; Target `:31d8`; Manual `:3395`), with one more byte argument and the
-cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation, not run under emulation `[?]`):
+cursor keys at its menu (Core `FightMenu.Cotab.cs`). **Run under the oracle s124** (below):
 
 - Pascal order (creature, range, attack mode, square mode, **creature target**, done, result). The turn menu passes
   (0xFF, 1, 0, 1). The cast's aim `:201c` passes attack mode 0 and creature target = spell ≠ 0x53. With 0, the Aim
@@ -534,7 +534,50 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`; read from the decompilation,
   candidate and reads its own keys; the key is not a step. The loop ends on a key in CS:0x3AE5 (Escape, E). The
   Client sends a cursor key or digit at Curse's Aim menu to Manual (`CombatScreen.DecideChoice`).
 - The walk `:3395` and Target `:31d8` are PoR's 0x155F5 / 0x154F2 with Curse's routines (the ally check `:2f1f`, the
-  sweep, the note, the attack); not compared beyond the extra byte `[?]`.
+  sweep, the note, the attack).
+
+**Under the oracle (s124).** `tools/scripts/cotab_aim_oracle.py GAMEDIR OUT.json [N]` (fixture
+`tests/fixtures-private/cotab/aim-oracle.json`, seeds 0xA131 / 0xA132 / 0xA133, 400 cases a kind;
+`CotabAimProgramTests`). The world, records, items and scripted trigger dispatcher are the attack oracle's, and the
+attack runs whole. The menu routine `tpov_0104:03d8` is scripted with keys it can return (a word's hotkey, space,
+Escape, an extended key), the yes / no question `tpov_0104:11e4` answers Y or N; each menu call is logged (the
+creature on the panel, the "Range = n" printed, Target on the line, for the walk the square at [bp-0x33] / [bp-0x34])
+together with the triggers of the target check `:1143` and the cursor box's flights `tpov_00ed:1aa4`. Core replays
+each case with the same keys and must show the same menus in the same order, with the same triggers between them,
+and leave the same done, result, records, combat records, arena, items, effects, DS cells and RandSeed.
+
+- **target** (400): `:31d8` in attack mode on any other creature, in or out of range (84 ally questions, 238 done).
+  `FightMenu.TargetAttack`: no difference.
+- **walk** (400; 2259 menus, 773 with Target, 49 on the arena's edge, 94 cases with a party member's body): `:3395`
+  from any creature, attack mode (range 1–0x7F) and spell mode with and without square mode and the creature-target
+  byte, walls near the aimer, the keys T / C / E / Escape / space, the cursor keys and other extended keys. The walk
+  reads the key's value alone: an extended 0x54 (Shift-F1) is Target, 0x43 (F9) Center. One difference, fixed:
+  **Target in attack mode stores the creature's own square** (`:31d8` writes `tpov_0121:0c32` / `:0c5a` over the
+  cursor's square), which for a large creature under the cursor's other squares is its corner; Core kept the
+  cursor's (`FightMenu.Manual`, PoR's path too: nothing reads the square in attack mode, and PoR's 0x154F2 was
+  not run for it `[?]`). In spell mode the square stays the cursor's.
+- **aim** (400; 3059 menus, 1647 of the Aim menu): `:3b25` whole with (range, attack, square, creature target) as
+  the turn menu (0xFF, 1, 0, 1) and the cast pass them. Differences, fixed:
+  - **A key Aim has no use for makes the last step again.** The step byte ([bp-0xDD]: Next 1, Prev 0xFF; Target,
+    the walk and Center 0) is not touched by any other key the menu routine returns (space; an extended key that is
+    not a cursor key: '5' = 0x20, the backslash = 0x37, the function and Alt keys), and the loop's end calls `:3932`
+    with it: after a Next such a key goes to the next candidate again (with the box's flight), after Target / Manual
+    / Center it stays. Core: `AimKey.Other`; the Client sends it for such an extended key at Curse's Aim menu
+    (`CombatScreen.CotabAimMenuKey`). The byte is **not set before the first key**: Core starts it at 0
+    (`original-bugs.md`). Center and any other key also run the target check `:1143` again before the menu
+    (`AimKey.Center`).
+  - **After Target or the walk the list is built again and `:3932` is called with step 0**: the place is kept;
+    when the list has become too short for it (an attack took a creature off the map) it wraps to the first entry
+    and the box flies there from the square the old candidate stood on (the buffer's stale entry). With the place
+    still in the list nothing flies, whoever is there now. Core flew nothing (`FightMenu.AimFlightFrom`).
+  - In attack mode a done Target leaves the result = the candidate and its square (Core left it empty; nothing
+    reads it there). A Target whose attack does not end the actions also leaves it set while Aim goes on; Core has
+    none then (unread).
+- Not reached `[?]`: attack mode with square mode on a bare square (Target would run `:31d8` on a nil creature; no
+  caller passes both); an empty candidate list (the aimer is always in it); the step byte's real first value; the
+  defender off screen and the scripted knock-out / revival of the attack oracle (the cases keep the view test 1).
+  The Client keeps Center to itself (it does not reach Core, so a Center between a Next and a do-nothing key does
+  not clear the step there). PoR's 0x15D53 was not read for the repeated step (`AimKey.Other` does nothing in PoR).
 
 ## Not ported (each `[?]`)
 

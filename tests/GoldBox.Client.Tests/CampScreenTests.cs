@@ -529,6 +529,65 @@ public class CampScreenTests
                 Assert.IsNotType<DelayRequest>(r);
     }
 
+    /// <summary>
+    /// Curse's rest has no wait of its own (DOSBox-X s122, 3000 cycles: a day's 57 rest-time lines one per screen
+    /// refresh, 0.86 s): the Client takes one frame per line it draws, not one per tick. PoR keeps a frame a tick.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 57)]
+    [InlineData(false, 288)]
+    public void A_days_rest_takes_a_frame_per_line_on_curse(bool cotab, int frames)
+    {
+        var polls = new List<DelayRequest>();
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(r =>
+            {
+                if (r is DelayRequest { ReportInput: true } d)
+                {
+                    polls.Add(d);
+                    return false;
+                }
+                return null;
+            }, new TextWindow()),
+            Text = new GameText(),
+            Party = new EclParty(),
+            Pool = new uint[7],
+            Treasure = [],
+            Random = n => 0,
+        };
+        t.Party.Members.Add(Member("ANNA"));
+        t.Party.CurrentIndex = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
+        var ui = new CampScreens.RestUi(camp);
+        int lines = 0;
+        for (int tick = 1; tick <= 288; tick++) // CampRest.Run's order: the key poll, then every 5th tick the line
+        {
+            Assert.False(ui.StopAsked());
+            if (tick % 5 == 0)
+            {
+                ui.ShowRestTime();
+                lines++;
+            }
+        }
+        Assert.Equal(57, lines);
+        Assert.Equal(frames, polls.Count);
+        Assert.All(polls, d => Assert.Equal(TimeSpan.Zero, d.Duration));
+    }
+
+    [Fact]
+    public void A_key_stops_curses_rest_at_the_frame_after_a_line()
+    {
+        var (t, s) = Context(new Script(true, 0), Member("ANNA"));
+        var ui = new CampScreens.RestUi(Camp(t, new EclMemory { GameSpeed = 4 }, cotab: true));
+        for (int tick = 1; tick <= 5; tick++)
+            Assert.False(ui.StopAsked());      // no line yet: no frame, nothing asked
+        Assert.Empty(s.Asked);
+        ui.ShowRestTime();
+        Assert.True(ui.StopAsked());           // the key, then "Stop resting?" YES
+        Assert.Equal(0, s.Left);
+    }
+
     /// <summary>Curse's rest-time menu <c>tpov_00b6:0751</c> (CS:070A): D is Days, A adds, S subtracts, so the roles go by
     /// position; PoR's line gives them by its hotkeys (Y days, I, D).</summary>
     [Fact]

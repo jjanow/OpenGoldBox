@@ -154,6 +154,14 @@ public static class CotabEndGame
     }
 
     /// <summary>
+    /// One pass of <c>0b79</c> over the spirit (block 0x4D: one frame, delay 0, $4CFF set): the frame recoloured
+    /// (<c>root:3853</c>) and drawn through the buffer, about 2.4 million instructions, 0.82 s at DOSBox-X's 3000 cycles
+    /// (measured s122: 12 passes at speed 4, a change every 0.82 s, 10.2 s in all). Machine time, kept at the
+    /// 3000-cycle pace as the fireworks' (user, s123).
+    /// </summary>
+    public static readonly TimeSpan SpiritPassTime = TimeSpan.FromMilliseconds(820);
+
+    /// <summary>
     /// DS:0AAA, the target colours of the $4CFF recolour (<c>root:3853</c> from DS:0A9A = 0..15): colours 0–3, 8, 9, 11–13
     /// and 15 become 12 (light red); 4–7, 10 and 14 stay.
     /// </summary>

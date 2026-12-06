@@ -483,11 +483,13 @@ public sealed partial class EclVm
     /// Curse's script switch <c>tpov_003c:3677</c> starts a pass (the new script loaded, vector 4 not yet run): the
     /// screen still shows the old script's view and keeps it through vector 4's texts and key waits, until the pass's
     /// redraw (<see cref="ScriptSwitchRedrawn"/>, <c>:36d6</c>–<c>:3706</c>) or another routine draws the view (DOSBox-X
-    /// s122: script 1's view under script 3's entry text). Display only.
+    /// s122: script 1's view under script 3's entry text). PoR's switch 0x3EFA the same, its redraw at 0x3FF5
+    /// (DOSBox-X s124; no shipped PoR script prints in vector 4 before a CALL $2C90, so only a test script shows it).
+    /// Display only.
     /// </summary>
     public event Action? ScriptSwitchStarted;
 
-    /// <summary>The last pass of Curse's script switch ended (no NEWECL pending, or a run ended abnormally).</summary>
+    /// <summary>The last pass of the script switch ended (no NEWECL pending, or a run ended abnormally).</summary>
     public event Action? ScriptSwitchEnded;
 
     /// <summary>
@@ -501,6 +503,20 @@ public sealed partial class EclVm
     /// restored (0x4016). Repeats while the flag is set (at most <paramref name="maxSwitches"/> passes).
     /// </summary>
     public EclRunResult FollowScriptChanges(int maxStepsPerRun = 100_000, int maxSwitches = 32)
+    {
+        bool started = false;
+        try
+        {
+            return FollowScriptChangePasses(maxStepsPerRun, maxSwitches, ref started);
+        }
+        finally
+        {
+            if (started)
+                ScriptSwitchEnded?.Invoke(); // PoR's shape; Curse's raises its own
+        }
+    }
+
+    private EclRunResult FollowScriptChangePasses(int maxStepsPerRun, int maxSwitches, ref bool started)
     {
         var last = new EclRunResult(EclStopReason.Exit, 0);
         for (int i = 0; i < maxSwitches && ScriptChanged; i++)
@@ -543,6 +559,10 @@ public sealed partial class EclVm
             var saved = Memory.Party?.Current;
             Memory.PreviousViewMode = Memory.ViewMode; // DS:49F9 := DS:49FA (0x3F28)
             Memory.ViewMode = 1;
+            // PoR's switch 0x3EFA runs vector 4 before its redraw (0x3FF5) too: the window keeps the old script's
+            // view under vector 4's texts (DOSBox-X s124, the entry-page test save: 0 pixels in the box).
+            started = true;
+            ScriptSwitchStarted?.Invoke();
             last = RunVector(Profile.InitVector, maxStepsPerRun);
             // 0x3EFA never tests DS:49FF: after a vector that destroyed the party the pass goes on (view mode, redraw,
             // vectors 0 and 1, which then run nothing, and the current member restored; ecl-format.md "DS:49FF in a switch", AreaLoopProgramTests).
@@ -1859,7 +1879,10 @@ public sealed partial class EclVm
         Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
         byte before = Memory.PreviousGameMode, now = Memory.GameMode; // DS:4FD4, DS:4FD3
         if (((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
+        {
+            Explore.CotabBackdrop.LatchSky(Memory); // DS:7224, kept through vectors 0 and 1 until the next redraw
             ScriptSwitchRedrawn?.Invoke();
+        }
         last = RunVector(0, maxSteps);
         ok = Ok(last);
         LoadPending();

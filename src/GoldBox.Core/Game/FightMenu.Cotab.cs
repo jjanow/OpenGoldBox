@@ -1,3 +1,5 @@
+using GoldBox.Core.Ecl;
+
 namespace GoldBox.Core.Game;
 
 /// <summary>What Curse's Aim does with a key its Aim menu returns (<see cref="FightMenu.CotabAimKey"/>).</summary>
@@ -17,6 +19,23 @@ public sealed partial class FightMenu
     /// <c>tpov_008d:201c</c> passes "spell ≠ <see cref="CotabAimNoCreatureSpell"/>".
     /// </summary>
     private bool _cotabAimTakesCreature = true;
+
+    /// <summary><c>tpov_008d:3b25</c> with all its arguments (creature = this menu's; range, attack mode, square mode,
+    /// creature target): the turn menu's Aim is (0xFF, 1, 0, 1), the cast's aim attack mode 0.</summary>
+    internal bool CotabAim(int range, bool attack, bool squareMode, bool takesCreature, out EclCharacter? result, out (int X, int Y)? square)
+    {
+        _cotabAimTakesCreature = takesCreature;
+        try { return AimAt(range, attack, squareMode, out result, out square); }
+        finally { _cotabAimTakesCreature = true; }
+    }
+
+    /// <summary><c>tpov_008d:3395</c>, the cursor walk, with all its arguments (see <see cref="Manual"/>).</summary>
+    internal bool CotabManual(EclCharacter start, int range, bool attack, bool squareMode, bool takesCreature, out EclCharacter? result, out (int X, int Y)? square)
+    {
+        _cotabAimTakesCreature = takesCreature;
+        try { return Manual(start, range, attack, squareMode, out result, out square); }
+        finally { _cotabAimTakesCreature = true; }
+    }
 
     /// <summary>The spell whose aim (<c>tpov_008d:201c</c>) passes 0 as Aim's third argument: 0x53 = 83, Dimension Door
     /// (its square must be free: docs/re/cotab-spells.md §15).</summary>

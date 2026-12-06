@@ -73,12 +73,18 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
 - **The camp page, measured s122** (frame grabs with `fight_frames.py`, D at the title menu, from the page's text to
   the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
   pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,
-  $9AE0–$9B0B) are twelve `CALL $6803` after the text, and no DELAY command before the fight (the other pages end in
+  $9AE0–$9B0B) are eleven `CALL $6803` (44 bytes; "twelve" in the s122 notes was a miscount) after the text, and no DELAY command before the fight (the other pages end in
   four DELAYs). `cotab-ecl.md` §6 reads CALL $6803 as the next frame of the picture's animation and then
-  `root:57f9` (speed × 100 ms): at the demo's speed 9 that is 12 × 0.9 s = 10.8 s, the 10.8 s the Client lacks (its
+  `root:57f9` (speed × 100 ms): at the demo's speed 9 that is 11 × 0.9 s = 9.9 s of the 10.8 s the Client lacked (its
   CALL handler does nothing for $6803: no frame step, no pause). So the time is a program delay, not loading. The
   20000-cycle figures are not usable for delays (Delay runs short there, §4a). **Not changed** (pace: the user's
-  call); what to build is CALL $6803's frame step and pause.
+  call); what to build is CALL $6803's frame step and pause. **Built s124** (`cotab-ecl.md` §6, the handler read
+  whole): each call draws the set's current frame, steps the index and holds speed × 100 ms. The Client on Xvfb
+  (`client_xvfb.sh start :61 --module … --cotab … --seed 1 --sound off`, the title menu's 30 s time-out,
+  `fight_frames.py grab :61 client OUT.npz --font 8X8D1.DAX --seconds 100`; second run of the demo's pages): the
+  page appears at 85.77 s, its text is typed by 88.24 s, the fire's frame changes ten times 0.90 s apart
+  (89.18–97.28 s; the first call draws the frame already up), the fight's line comes at 99.11 s: 13.3 s against
+  DOSBox-X's 13.6 s (the 0.3 s left is within the loading at 3000 cycles, not separated).
 - The title menu's screen is equal pixel for pixel (0 of 64,000).
 
 ## 1a. The introduction `tpov_0039:0632` (s117)
@@ -305,7 +311,8 @@ menu after the Pool pick are 0 pixels apart; the two added characters show the s
 - **Hillsfar leaves the hall flag set.** Every Hillsfar path ends in the merge `tpov_00a1:1f35`, whose silent
   training writes $7EA8 := 0xFF and never puts it back. The start menu then offers Train (and H to a human) until
   it ends (§3: the flag is cleared when the menu returns). Seen in DOSBox-X (CLERIC.HIL added: Train and H on the
-  menu); the Client does the same (`PartyMenuFlow.CotabAdd`).
+  menu). An original bug, fixed in the Client (decided s123, `original-bugs.md`): `PartyMenuFlow.CotabAdd` puts the
+  flag back to its value before the add, so the start menu shows no Train and no H after a Hillsfar add.
 - **A missing file.** The merge opens the `.GUY` / `.CHA` through `root:5eb7(file, 0, label, path)`. That routine
   tests the file (`root:60d1`); when it is missing it swaps the two path strings DS:4F0A / DS:4F5A once and tests
   again; still missing and not quiet, it shows a line in colour 14 through `root:5d0a` and starts over: on drives A:
@@ -703,10 +710,17 @@ Checked (`CotabSaveWriterTests`):
   - A save made under another script: the code pointer lands at the hall's offset inside the other script's bytes
     (anywhere, also inside a command), and the loop writes the hall's id over the save's $4BF2. What runs is
     whatever those bytes decode to: an original bug with no defined result (`original-bugs.md`).
-  - `[?]` Not run under emulation or in DOSBox-X (it needs a hall with every member removed, then Load). **Not
-    ported**: the Client's hall Load makes a new game object while the old one's script is still running, and its
-    Begin returns into the old script on the old memory. What to build: on the hall's Begin after a Load, drop the
-    running script and enter the loaded game as the start menu's Begin does (`PorGame.RunCotabBegin` →
-    `EclVm.RunLoadedGame`), handing the screen over as the QoL load does (`Program.LoadInto`: a new runner thread and
-    explore screen). That equals the program in the same-script case but for the init / vector 4 and the hall
-    event's tail, and replaces the undefined case.
+  - Client (s124): the hall's Load makes the loaded game (`PorGame.LoadCotabSave`) and the menu goes on with its
+    party; Begin after it throws `HallBeginLoadedException` (the game, DS:4FD3 of the menu's entry, the slot) out of
+    the PROGRAM handler, which ends the running script's thread where it stands. The explore screen under the hall's
+    overlay takes it (`ExploreScreen.HallBegin` → `Program.HallBeginInto`): Begin as the start menu's
+    (`PorGame.RunCotabBegin` → `EclVm.RunLoadedGame`: DS:4FD3 back, $7EA8 = 0, the area loop's loaded-game entry) on a
+    new runner thread, and the loaded game's explore screen replaces the old one. That equals the program in the
+    same-script case but for the init / vector 4 (run here, not there) and the hall event's tail (run there, not
+    here), and replaces the undefined case. A Begin without a Load returns to the running script as before. Tests:
+    `CotabStartMenuFlowTests.The_halls_load_then_begin_drops_the_running_script_for_the_loaded_game`,
+    `…_hands_the_screen_to_the_loaded_game` (the screens and the script thread, save A),
+    `The_halls_begin_without_a_load_returns_to_the_running_script`.
+  - `[?]` Not run under emulation or in DOSBox-X (it needs a save standing at a hall, every member removed, then
+    Load; no such test save or recipe exists yet): the port is from the program text, the screen after Begin is not
+    compared.

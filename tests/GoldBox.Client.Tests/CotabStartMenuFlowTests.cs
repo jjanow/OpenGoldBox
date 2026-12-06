@@ -39,6 +39,9 @@ public class CotabStartMenuFlowTests
         public List<PlayerRequest> Asked { get; } = [];
         public bool Quit { get; set; }
         public required ClientPlayer Player { get; init; }
+        public required CotabGameDirectory Content { get; init; }
+        public required PorViewArt Art { get; init; }
+        public PorGame? Game { get; set; }
         public string Roster => Path.Combine(Temp.FullName, "characters");
         public string Saves => Temp.FullName;
 
@@ -52,7 +55,7 @@ public class CotabStartMenuFlowTests
     /// <summary>The menu's entries as shown on the last menu request.</summary>
     private static List<string> Shown(Rig r) => [.. r.Asked.OfType<PartyMenuRequest>().Last().Items.Select(i => i.Name)];
 
-    private static Rig Start()
+    private static Rig Start(bool screens = false)
     {
         var content = new CotabGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -67,16 +70,20 @@ public class CotabStartMenuFlowTests
         object? Ask(PlayerRequest q)
         {
             rig!.Asked.Add(q);
+            if (screens)
+                return runner.Ask(q); // answered by the screens, on the runner's script thread
             return rig.Answers.Count > 0 ? rig.Answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
         }
-        string SavePath(char l) => Path.Combine(temp.FullName, GoldBox.Data.Module.Por.PorEngineSave.FileName(l));
+        // An engine save the menu wrote, else the program's own file (SaveA: SAVGAMA.DAT with its members' files).
+        string SavePath(char l) => Path.Combine(temp.FullName, GoldBox.Data.Module.Por.PorEngineSave.FileName(l)) is var json && File.Exists(json)
+            ? json : Path.Combine(temp.FullName, $"SAVGAM{l}.DAT");
         var texts = new PartyMenuTexts(null, player.Resources);
         var flow = new PartyMenuFlow(Ask, texts, null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
         {
             Cotab = new CotabMenuHooks
             {
                 NewGame = (party, st) => game = PorGame.CotabNewGame(content, art, party, who, 1, st),
-                Load = l => game = PorGame.LoadCotabSave(content, art, SavePath(l), who, 1),
+                Load = l => rig!.Game = game = PorGame.LoadCotabSave(content, art, SavePath(l), who, 1),
                 Save = (l, g) => player.SaveCotab(l, g, "menu"),
                 RosterFolder = Path.Combine(temp.FullName, "characters"),
                 Texts = new Dictionary<string, string>(),
@@ -87,7 +94,7 @@ public class CotabStartMenuFlowTests
             Quit = () => rig!.Quit = true,
             Resources = player.Resources,
         };
-        rig = new Rig { Player = player, Flow = flow, Temp = temp, Runner = runner, MakeGame = party => game = PorGame.CotabNewGame(content, art, party, who, 1, CotabStartState.StartUp) };
+        rig = new Rig { Player = player, Flow = flow, Temp = temp, Runner = runner, Content = content, Art = art, MakeGame = party => game = PorGame.CotabNewGame(content, art, party, who, 1, CotabStartState.StartUp) };
         return rig;
     }
 
@@ -205,13 +212,15 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(2); // Hillsfar (DS:759E = 2)
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0));
-        // The merge's silent training leaves the hall flag $7EA8 = 0xFF (tpov_00a1:1f35; DOSBox-X s122): Train is on
-        // the menu now (BAKSHI is no human: no H), so Exit is the tenth entry.
-        r.Answers.Enqueue(9); // Exit
+        // The program's merge leaves the hall flag $7EA8 = 0xFF (tpov_00a1:1f35; DOSBox-X s122: Train on the start
+        // menu). Fixed (original-bugs.md): the flag is 0 again after the add, the menu has no Train and no H, so
+        // Exit is the ninth entry.
+        r.Answers.Enqueue(8); // Exit
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(0);
         r.Flow.Run();
-        Assert.Equal(10, Shown(r).Count);
+        Assert.Equal(9, Shown(r).Count);
+        Assert.Equal(["Create", "Drop", "Modify", "View", "Add", "Remove", "Save", "Begin", "Exit"], Shown(r));
         var first = r.Asked.OfType<PickRequest>().First();
         Assert.Equal(files, first.Rows.Count);
         Assert.Single(r.Flow.Party.Members);
@@ -561,5 +570,177 @@ public class CotabStartMenuFlowTests
         Assert.Same(kit, ClientPlayer.CampSpellTable(null, true, kit));
         Assert.Null(ClientPlayer.CampSpellTable(null, false, kit));
         Assert.Same(program, ClientPlayer.CampSpellTable(program, false, null));
+    }
+
+    /// <summary>The shipped save A as the rig's slot A (its members' files are read from the game folder).</summary>
+    private static string SaveA(Rig r)
+    {
+        foreach (var f in Directory.EnumerateFiles(Dir()!, "CHRDATA*"))
+            File.Copy(f, Path.Combine(r.Saves, Path.GetFileName(f)));
+        string path = Path.Combine(r.Saves, "SAVGAMA.DAT");
+        File.Copy(Path.Combine(Dir()!, "SAVGAMA.DAT"), path);
+        return path;
+    }
+
+    /// <summary>
+    /// The hall's menu (PROGRAM 0) with every member removed offers Load; Begin after it ends the running script
+    /// (the program returns into the hall's script over the loaded script area: original-bugs.md) and hands the loaded
+    /// game on with DS:4FD3 of the menu's entry (docs/re/cotab-start-menu.md §7).
+    /// </summary>
+    [CotabDataFact]
+    public void The_halls_load_then_begin_drops_the_running_script_for_the_loaded_game()
+    {
+        using var r = Start();
+        SaveA(r);
+        var hall = r.MakeGame(new EclParty());
+        hall.Memory.GameMode = 4;
+        hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        r.Flow.Cotab!.Hall = hall;
+        r.Answers.Enqueue(2); // Load (Create, Add, Load, Exit: nobody to train)
+        r.Answers.Enqueue(0); // slot A
+        r.Answers.Enqueue(7); // Begin (Create, Drop, Modify, View, Add, Remove, Save, Begin, Exit)
+        var begin = Assert.Throws<HallBeginLoadedException>(() => r.Flow.Run());
+        Assert.Equal(["Create", "Add", "Load", "Exit"], [.. r.Asked.OfType<PartyMenuRequest>().First().Items.Select(i => i.Name)]);
+        Assert.Equal("Begin", Shown(r)[7]);
+        Assert.NotSame(hall, begin.Game);
+        Assert.Same(r.Game, begin.Game);
+        Assert.Equal(4, begin.Mode);
+        Assert.Equal('A', begin.Slot);
+        Assert.True(begin.Game.CotabLoaded);
+        Assert.NotEmpty(begin.Game.Memory.Party!.Members);
+        Assert.Equal(-1, hall.Vm.CurrentScript);       // nothing ran on the old game
+        Assert.Equal(EclStopReason.Exit, begin.Game.EntryRun.Reason);
+        Assert.Equal(0, begin.Game.EntryRun.Steps);    // nor on the new one yet: its Begin is the screen's
+    }
+
+    /// <summary>A Begin in the hall without a Load goes back to the running script as before (DS:4FD3 back, $7EA8 = 0).</summary>
+    [CotabDataFact]
+    public void The_halls_begin_without_a_load_returns_to_the_running_script()
+    {
+        using var r = Start();
+        Roster(r, 0);
+        var hall = r.MakeGame(new EclParty());
+        hall.Memory.GameMode = 4;
+        hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        r.Flow.Cotab!.Hall = hall;
+        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(0);
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        Assert.Throws<InvalidOperationException>(() => r.Flow.Run()); // the answers run out at the menu with the member
+        int beginAt = Shown(r).IndexOf("Begin");
+        Assert.True(beginAt > 0);
+        Assert.Contains("Train", Shown(r));
+        hall.Memory.GameMode = 4; // the menu's DS:4FD3 = 0 was left by the run cut short
+        r.Answers.Enqueue(beginAt);
+        r.Flow.Run();
+        Assert.Equal(4, hall.Memory.GameMode);
+        Assert.Equal(0, hall.Memory.Read(CotabStartMenu.HallCell));
+    }
+
+    private sealed class Screens : GoldBox.Client.Screens.IScreenHost
+    {
+        public List<GoldBox.Client.Screens.IScreen> Stack { get; } = [];
+        public GoldBox.Client.Screens.IScreen Top => Stack[^1];
+        public void Push(GoldBox.Client.Screens.IScreen screen) => Stack.Add(screen);
+        public void Pop() => Stack.RemoveAt(Stack.Count - 1);
+        public void Quit() => throw new InvalidOperationException("quit");
+        public void SaveBindings() { }
+    }
+
+    /// <summary>
+    /// The same through the screens and the script thread: PROGRAM 0 runs the hall's menu on the overlay over the
+    /// running game's screen; Load A and Begin end that thread where it stands (what follows PROGRAM 0 never runs), and
+    /// the loaded game takes the screen with its own entry on a new thread: the save's position and party, script 1
+    /// (save A's $4BF2 = 0), the running game's memory left as it was.
+    /// </summary>
+    [CotabDataFact]
+    public void The_halls_load_then_begin_hands_the_screen_to_the_loaded_game()
+    {
+        using var r = Start(screens: true);
+        string path = SaveA(r);
+        var hall = r.MakeGame(new EclParty());
+        hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        (hall.Memory.Position.X, hall.Memory.Position.Y, hall.Memory.Position.Facing) = (3, 4, 6); // not the save's square
+        var (x, y, facing) = (hall.Memory.Position.X, hall.Memory.Position.Y, hall.Memory.Position.Facing);
+        var host = new Screens();
+        var art = new ClientArt(r.Content, r.Art, new GoldBox.Client.ScreenPalette(), PorArtChoice.Dos);
+        GoldBox.Client.Screens.ExploreScreen? next = null;
+        Exception? beginFault = null;
+        var explore = new GoldBox.Client.Screens.ExploreScreen(hall, r.Player, r.Runner, host)
+        {
+            PartyPages = () => new GoldBox.Client.Screens.PartyMenuScreen(r.Flow, r.Runner, host, r.Art.Font, r.Player.Resources, art, _ => null!)
+                { Overlay = true },
+            HallBegin = b => (beginFault = b.Begin(r.Runner)) is null
+                ? next = new GoldBox.Client.Screens.ExploreScreen(b.Game, r.Player, r.Runner, host) : null,
+        };
+        host.Push(explore);
+        r.Player.CotabHall = () =>
+        {
+            r.Flow.Cotab!.Hall = hall;
+            r.Flow.Run();
+        };
+        bool wentOn = false;
+        r.Runner.Start(() =>
+        {
+            r.Player.Program(0); // the PROGRAM command's handler
+            wentOn = true;       // the script's next command
+        });
+        var input = new GoldBox.Client.Input.ActionInput(GoldBox.Client.Input.InputBindings.Defaults());
+        void Pass(Microsoft.Xna.Framework.Input.Keys? k = null)
+        {
+            input.Update(k is { } key ? new Microsoft.Xna.Framework.Input.KeyboardState(key) : default, default, default, TimeSpan.Zero, _ => null);
+            host.Top.Update(input);
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        }
+        Pass();
+        Assert.IsType<GoldBox.Client.Screens.PartyMenuScreen>(host.Top);
+        var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Equal(["Create", "Add", "Load", "Exit"], [.. menu.Items.Select(i => i.Name)]);
+        Pass(Microsoft.Xna.Framework.Input.Keys.L);
+        Assert.IsNotType<PartyMenuRequest>(r.Runner.Pending);
+        Pass(Microsoft.Xna.Framework.Input.Keys.A);
+        menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Contains("Begin", menu.Items.Select(i => i.Name));
+        var loaded = r.Game!;
+        Assert.NotSame(hall, loaded);
+        Pass(Microsoft.Xna.Framework.Input.Keys.B);
+        for (int i = 0; i < 4 && next is null; i++)
+            Pass();
+        Assert.Null(beginFault);
+        Assert.NotNull(next);
+        Assert.Same(next, host.Top);
+        Assert.Single(host.Stack);
+        Assert.Same(loaded, next!.Game);
+        Assert.False(wentOn);
+        Assert.Null(r.Runner.Fault);
+        // the loaded game: the save's place and party, its own script entered
+        var reference = PorGame.LoadCotabSave(r.Content, PorViewArt.Load(r.Content), path,
+            new PorPlayer(r.Player, r.Player, r.Player, r.Player, QuickFight: true), 1);
+        // (the facing is the entry's: save A's vector 4 turns the party)
+        Assert.Equal((reference.Memory.Position.X, reference.Memory.Position.Y), (loaded.Memory.Position.X, loaded.Memory.Position.Y));
+        Assert.NotEqual((x, y), (loaded.Memory.Position.X, loaded.Memory.Position.Y));
+        Assert.Equal([.. reference.Memory.Party!.Members.Select(m => m.Name)], [.. loaded.Memory.Party!.Members.Select(m => m.Name)]);
+        Assert.NotEmpty(loaded.Memory.Party.Members);
+        Assert.Equal(1, loaded.Vm.CurrentScript);
+        Assert.Equal(0, loaded.Memory.Read(CotabStartMenu.HallCell));
+        Assert.Equal(4, loaded.Memory.GameMode);
+        // the running game: no script entered, its memory as the hall left it
+        Assert.Equal(-1, hall.Vm.CurrentScript);
+        Assert.Equal((x, y, facing), (hall.Memory.Position.X, hall.Memory.Position.Y, hall.Memory.Position.Facing));
+        Assert.Equal(0xFF, hall.Memory.Read(CotabStartMenu.HallCell));
+        // the screen goes on with the loaded game: its entry's first question is answered on the new screen
+        if (r.Runner.Pending is { } first)
+        {
+            for (int i = 0; i < 400 && ReferenceEquals(r.Runner.Pending, first); i++)
+            {
+                input.Update(new Microsoft.Xna.Framework.Input.KeyboardState(i % 2 == 0 ? [Microsoft.Xna.Framework.Input.Keys.Enter] : []), default, default,
+                    TimeSpan.FromMilliseconds(50), _ => null);
+                host.Top.Update(input);
+            }
+            Assert.NotSame(first, r.Runner.Pending);
+            Assert.Null(r.Runner.Fault);
+            Assert.False(wentOn);
+        }
     }
 }

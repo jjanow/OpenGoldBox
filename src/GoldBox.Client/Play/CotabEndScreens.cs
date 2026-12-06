@@ -63,29 +63,45 @@ public static class CotabEndScreens
     /// <summary>
     /// <c>tpov_00ac:0b79(loops, pic, 3, 3)</c>: frame 1 first, each frame held (speed + 3) × its delay (more than, whole
     /// ticks), <paramref name="a"/>.Loops passes; with 0 loops (speed 10's spirit) one draw and no wait. The last frame
-    /// stays (the set is freed: the spirit's recolour stops where it was). [?] One draw of the frame per Client frame
-    /// (the program redraws on every pass of its clock loop).
+    /// stays (the set is freed: the spirit's recolour stops where it was). The spirit (block 0x4D under $4CFF: one
+    /// frame, delay 0) is drawn once per pass through the recolour, and the pass lasts that draw's machine time
+    /// (<see cref="FrameHold"/>): 12 passes at speed 4, each a redder picture, about 10 s (DOSBox-X s122; user s123:
+    /// the 3000-cycle pace, as the fireworks'). [?] Each pass's picture shows at the pass's start here; the program's
+    /// shows when its draw is done (the same pace, one pass earlier).
     /// </summary>
-    private static void Animate(ClientPlayer player, Func<PlayerRequest, object?> ask, int speed, CotabEndAnimation a,
+    public static void Animate(ClientPlayer player, Func<PlayerRequest, object?> ask, int speed, CotabEndAnimation a,
         TurboPascalRandom random)
     {
         player.ShowPicture(a.Pic, null);
         var delays = player.PictureDelays(a.Pic);
+        CotabRecolouredPicture? rc = null;
         if (a.AreaFlag) // $4CFF = 1: the PIC frame draw recolours (its own generator: see CotabRecolouredPicture)
-            player.PictureRecolour = new CotabRecolouredPicture(a.Pic, new TurboPascalRandom(random.Seed ^ 0x4CFF));
+            player.PictureRecolour = rc = new CotabRecolouredPicture(a.Pic, new TurboPascalRandom(random.Seed ^ 0x4CFF)) { Stepped = true };
         player.HeldPictureFrame = 0;
         if (a.Loops == 0 || delays.Count == 0)
+        {
+            rc?.NextDraw();
             ask(new DelayRequest(TimeSpan.FromMilliseconds(20)) { Animation = true }); // one draw (on screen for a frame)
+        }
         else
             for (int pass = 0; pass < a.Loops; pass++)
                 for (int k = 0; k < delays.Count; k++)
                 {
                     player.HeldPictureFrame = k;
-                    ask(new DelayRequest(EndGame.FrameTime(speed, delays[k])) { Animation = true, Chained = true });
+                    rc?.NextDraw();
+                    ask(new DelayRequest(FrameHold(speed, delays[k], rc is not null)) { Animation = true, Chained = true });
                 }
-        if (player.PictureRecolour is { } rc)
+        if (rc is not null)
             rc.Frozen = true;
     }
+
+    /// <summary>
+    /// How long <c>0b79</c> keeps a frame: <see cref="EndGame.FrameTime"/>, the clock's part, and for a delay-0 frame
+    /// drawn through the $4CFF recolour the draw's own time <see cref="CotabEndGame.SpiritPassTime"/> (the clock test
+    /// passes at once there, so the pass is as long as its work).
+    /// </summary>
+    public static TimeSpan FrameHold(int speed, uint delay, bool recoloured) =>
+        recoloured && delay == 0 ? CotabEndGame.SpiritPassTime : EndGame.FrameTime(speed, delay);
 
     /// <summary>
     /// <c>tpov_00ac:09f4</c> on the screen as drawn: the bursts until a key (<see cref="CotabFireworks.Run"/>). The

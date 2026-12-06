@@ -339,6 +339,25 @@ public sealed class CombatScreen
     /// <summary>The fight runs Curse's program (its menu keys, <see cref="FightMenu.CotabMenuKey"/>).</summary>
     private bool Curse => _view.Fight?.Program == FightProgram.Cotab;
 
+    /// <summary>What an extended key does at Curse's Aim menu (<c>tpov_008d:3b25</c>, the menu routine's key through
+    /// <see cref="FightMenu.CotabMenuRead"/>): a cursor key or its digit opens the walk (Manual); another one ('5', the
+    /// backslash, a function key) is no key of Aim's and makes its last step again (<see cref="AimKey.Other"/>). Null:
+    /// not an extended key (the menu's own keys).</summary>
+    public static AimKey? CotabAimMenuKey(ActionInput input)
+    {
+        if (input.NewInput is not (InputDevice.Keyboard, var name) || DosKeys.Of(name) is not { } dk)
+            return null;
+        var (key, ext) = FightMenu.CotabMenuRead(dk.Ascii, dk.Scan);
+        if (!ext)
+            return null;
+        return FightMenu.CotabAimKey(key, ext) switch
+        {
+            CotabAimCommand.Manual => AimKey.Manual,
+            CotabAimCommand.None => AimKey.Other,
+            _ => null,
+        };
+    }
+
     /// <summary>
     /// Curse's menu and Move: a key its menu routine (<see cref="FightMenu.CotabMenuRead"/>) reads as a cursor key (the
     /// arrows, Home, PgUp, End, PgDn, the keypad and the top row's digits 1–4, 6–9) → its direction; the pad's right
@@ -457,16 +476,12 @@ public sealed class CombatScreen
                 _selected = (_selected + 1) % n;
         }
         // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the
-        // cursor walk, Manual (FightMenu.CotabAimKey).
-        if (Curse && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null &&
-            input.NewInput is (InputDevice.Keyboard, var aimKey) && DosKeys.Of(aimKey) is { } dk)
+        // cursor walk, Manual (FightMenu.CotabAimKey). Another extended key ('5', the backslash, a function key) is
+        // one the program's Aim does nothing with, which there makes the last Next / Prev again (AimKey.Other).
+        if (Curse && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
         {
-            var (aimScan, ext) = FightMenu.CotabMenuRead(dk.Ascii, dk.Scan);
-            if (ext && FightMenu.CotabAimKey(aimScan, ext) == CotabAimCommand.Manual)
-            {
-                answer = AimKey.Manual;
-                return true;
-            }
+            answer = aimAnswer;
+            return true;
         }
         if (input.Pressed(GameAction.MenuLeft)) _selected = (_selected + n - 1) % n;
         if (input.Pressed(GameAction.MenuRight)) _selected = (_selected + 1) % n;

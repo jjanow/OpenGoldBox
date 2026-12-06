@@ -72,7 +72,7 @@ public class CotabAttackProgramTests
         public void Removed(EclCharacter c, byte[] effect) => log.Add($"rm {all.IndexOf(c)} {effect[0]}");
     }
 
-    private sealed class Case
+    internal sealed class Case
     {
         public required Fight Fight;
         public required CombatMap Map;
@@ -81,7 +81,7 @@ public class CotabAttackProgramTests
         public required List<string> Log;
     }
 
-    private static Case Build(JsonElement k)
+    internal static Case Build(JsonElement k)
     {
         var kit = Kit.Value;
         var map = new CombatMap(kit.Tables);
@@ -148,13 +148,13 @@ public class CotabAttackProgramTests
         return new Case { Fight = fight, Map = map, All = all, Rng = rng, Log = log };
     }
 
-    private static void Check(List<string> fails, int n, string what, object got, object want)
+    internal static void Check(List<string> fails, int n, string what, object got, object want)
     {
         if (!Equals(got, want))
             fails.Add($"case {n} {what}: {got} vs {want}");
     }
 
-    private static void Done(List<string> fails, int n, int min)
+    internal static void Done(List<string> fails, int n, int min)
     {
         Assert.True(n >= min, $"only {n} cases");
         Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(20)));
@@ -162,7 +162,7 @@ public class CotabAttackProgramTests
 
     /// <summary>Records and combat records after (combat bytes 0x0A–0x0D, the far pointer, are compared as
     /// <see cref="CombatRecord.Other"/>); the expected combat bytes may be adjusted by <paramref name="fixCombat"/>.</summary>
-    private static void CompareState(List<string> fails, int n, JsonElement c, Case k, Action<int, byte[]>? fixCombat = null)
+    internal static void CompareState(List<string> fails, int n, JsonElement c, Case k, Action<int, byte[]>? fixCombat = null)
     {
         var recs = c.GetProperty("records").EnumerateArray().ToList();
         var combats = c.GetProperty("combats").EnumerateArray().ToList();
@@ -203,9 +203,9 @@ public class CotabAttackProgramTests
         }
     }
 
-    private static List<string> OracleLog(JsonElement c) => c.GetProperty("log").EnumerateArray()
+    internal static List<string> OracleLog(JsonElement c, bool fly = false) => c.GetProperty("log").EnumerateArray()
         .Select(e => e.EnumerateArray().Select(x => x.ToString()).ToList())
-        .Where(e => e[0] is "trig" or "rm" or "recalc" or "flight" or "block")
+        .Where(e => e[0] is "trig" or "rm" or "recalc" or "flight" or "block" || (fly && e[0] == "fly"))
         .Select(e => e[0] == "flight" ? "flight" : string.Join(' ', e)).ToList();
 
     [OracleFact]
@@ -257,7 +257,7 @@ public class CotabAttackProgramTests
         Done(fails, n, 100);
     }
 
-    private static void CompareCells(List<string> fails, int n, JsonElement c, Case k)
+    internal static void CompareCells(List<string> fails, int n, JsonElement c, Case k)
     {
         var ds = c.GetProperty("ds");
         var s = k.Fight.State;
@@ -267,6 +267,33 @@ public class CotabAttackProgramTests
                 s.TeamCount[0], s.TeamCount[1]),
             string.Join(' ', B("6FAE"), B("6FAF"), B("6FB2"), B("6FB9"), B("6FBA"), B("6FBB"), B("75F0"), B("75F1"),
                 B("75F2"), B("75A8"), B("6FAA"), B("6FAB")));
+    }
+
+    /// <summary>What an attack leaves besides the records: the DS cells, the bodies, the arena cells and slot sizes, the
+    /// effects, the attacker's items, the treasure and the thrown item.</summary>
+    internal static void CompareWorld(List<string> fails, int n, JsonElement c, Case k)
+    {
+        CompareCells(fails, n, c, k);
+        Check(fails, n, "bodies", k.Map.Bodies.Count, c.GetProperty("ds").GetProperty("6EAB").GetInt32());
+        // the arena cells and slot sizes (the body left by a party member, the icon removed)
+        var cells = Convert.FromHexString(c.GetProperty("cells").GetString()!);
+        foreach (var p in c.GetProperty("cellsAfter").EnumerateObject())
+            cells[int.Parse(p.Name)] = (byte)p.Value.GetInt32();
+        Check(fails, n, "arena", Convert.ToHexString(k.Map.Arena.Bytes.AsSpan(CombatArena.HeaderSize, 1250)), Convert.ToHexString(cells));
+        var sizes = c.GetProperty("sizesAfter").EnumerateArray().Select(x => x.GetInt32()).ToList();
+        Check(fails, n, "sizes", string.Join(' ', Enumerable.Range(1, sizes.Count).Select(k.Map.SlotSize)), string.Join(' ', sizes));
+        // the effects and the attacker's items (the next pointers +0x2A–0x2D are the program's own)
+        var effs = c.GetProperty("effectsAfter").EnumerateArray().ToList();
+        for (int i = 0; i < k.All.Count; i++)
+            Check(fails, n, $"effects {i}", string.Join(' ', k.All[i].Effects.Select(e => e[0])),
+                string.Join(' ', effs[i].EnumerateArray().Select(x => x.GetInt32())));
+        static string Item(byte[] b) { var x = (byte[])b.Clone(); x.AsSpan(0x2A, 4).Clear(); return Convert.ToHexString(x); }
+        Check(fails, n, "items", string.Join(' ', k.All[0].Items.Select(Item)),
+            string.Join(' ', c.GetProperty("itemsAfter").EnumerateArray().Select(x => Item(Convert.FromHexString(x.GetString()!)))));
+        var treasure = c.GetProperty("treasure");
+        Check(fails, n, "treasure", k.Fight.Encounter.TreasureItems.Count > 0 ? Item(k.Fight.Encounter.TreasureItems[0]) : "",
+            treasure.ValueKind == JsonValueKind.Null ? "" : Item(Convert.FromHexString(treasure.GetString()!)));
+        Check(fails, n, "thrown", k.Fight.Encounter.LastThrownItem is not null, c.GetProperty("thrownSet").GetBoolean());
     }
 
     /// <summary>
@@ -300,30 +327,10 @@ public class CotabAttackProgramTests
                     fixedFacing++;
                 }
             });
-            CompareCells(fails, n, c, k);
-            Check(fails, n, "bodies", k.Map.Bodies.Count, c.GetProperty("ds").GetProperty("6EAB").GetInt32());
+            CompareWorld(fails, n, c, k);
             Check(fails, n, "seed", k.Rng.Seed, c.GetProperty("seedAfter").GetUInt32());
             Check(fails, n, "log", string.Join("; ", k.Log), string.Join("; ", OracleLog(c)));
             Check(fails, n, "done", outcome.ActionsDone ? 1 : 0, c.GetProperty("done").GetInt32() != 0 ? 1 : 0);
-            // the arena cells and slot sizes (the body left by a party member, the icon removed)
-            var cells = Convert.FromHexString(c.GetProperty("cells").GetString()!);
-            foreach (var p in c.GetProperty("cellsAfter").EnumerateObject())
-                cells[int.Parse(p.Name)] = (byte)p.Value.GetInt32();
-            Check(fails, n, "arena", Convert.ToHexString(k.Map.Arena.Bytes.AsSpan(CombatArena.HeaderSize, 1250)), Convert.ToHexString(cells));
-            var sizes = c.GetProperty("sizesAfter").EnumerateArray().Select(x => x.GetInt32()).ToList();
-            Check(fails, n, "sizes", string.Join(' ', Enumerable.Range(1, sizes.Count).Select(k.Map.SlotSize)), string.Join(' ', sizes));
-            // the effects and the attacker's items (the next pointers +0x2A–0x2D are the program's own)
-            var effs = c.GetProperty("effectsAfter").EnumerateArray().ToList();
-            for (int i = 0; i < k.All.Count; i++)
-                Check(fails, n, $"effects {i}", string.Join(' ', k.All[i].Effects.Select(e => e[0])),
-                    string.Join(' ', effs[i].EnumerateArray().Select(x => x.GetInt32())));
-            static string Item(byte[] b) { var x = (byte[])b.Clone(); x.AsSpan(0x2A, 4).Clear(); return Convert.ToHexString(x); }
-            Check(fails, n, "items", string.Join(' ', k.All[0].Items.Select(Item)),
-                string.Join(' ', c.GetProperty("itemsAfter").EnumerateArray().Select(x => Item(Convert.FromHexString(x.GetString()!)))));
-            var treasure = c.GetProperty("treasure");
-            Check(fails, n, "treasure", k.Fight.Encounter.TreasureItems.Count > 0 ? Item(k.Fight.Encounter.TreasureItems[0]) : "",
-                treasure.ValueKind == JsonValueKind.Null ? "" : Item(Convert.FromHexString(treasure.GetString()!)));
-            Check(fails, n, "thrown", k.Fight.Encounter.LastThrownItem is not null, c.GetProperty("thrownSet").GetBoolean());
         }
         Done(fails, n, 300);
         Assert.True(fixedFacing > 0 && hits > 0 && downs > 0, $"cases too narrow: {fixedFacing} {hits} {downs}");

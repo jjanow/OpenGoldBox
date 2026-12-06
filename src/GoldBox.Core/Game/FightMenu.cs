@@ -25,9 +25,13 @@ public enum DoneCommand { Guard, Delay, Quit, Bandage, Speed, Exit }
 /// <summary>The game-speed menu's entries (0xA8FD).</summary>
 public enum SpeedCommand { Slower, Faster, Exit }
 
-/// <summary>Keys of the aim menu (0x1529B) the Core model takes (Center is screen-only). Manual opens the cursor on
-/// squares (0x155F5, <see cref="IFightMenuChooser.ChooseManual"/>).</summary>
-public enum AimKey { Next, Prev, Target, Exit, Manual }
+/// <summary>Keys of the aim menu (0x1529B) the Core model takes. Manual opens the cursor on squares (0x155F5,
+/// <see cref="IFightMenuChooser.ChooseManual"/>). Center stands for Center and for any key the program's Aim does
+/// nothing with: the view is the screen's, and the loop comes round to the same candidate (its target check and the
+/// menu again). Other is a key Curse's Aim (<c>tpov_008d:3b25</c>) does nothing with (space, an extended key that is
+/// not a cursor key): its step byte keeps the last value, so the last Next / Prev is made again (none after Target,
+/// Manual or Center).</summary>
+public enum AimKey { Next, Prev, Target, Exit, Manual, Center, Other }
 
 /// <summary>
 /// What Manual (0x155F5) reads: a cursor direction 0–7 (0 N, clockwise: the arrow, Home, PgUp, End, PgDn keys),
@@ -926,6 +930,10 @@ public sealed partial class FightMenu
         if (list.Count == 0)
             return false;
         int idx = 0, dir = 1, skipped = 0; // dir: the last Next / Prev (bp-0xDC), the direction skips go
+        // Curse's step byte (tpov_008d:3b25 [bp-0xDD]): Next 1, Prev -1, Target / Manual / Center 0; a key that does
+        // nothing leaves it, and the step is made again. [?] The program does not set it before the first key (a
+        // stack byte: under the oracle 0xEE, 1 and 0xFF as the first step each did what they say); 0 here.
+        int last = 0;
         bool done = false;
         while (true)
         {
@@ -945,16 +953,26 @@ public sealed partial class FightMenu
             switch (key)
             {
                 case AimKey.Next:
-                    dir = 1;
+                    dir = last = 1;
                     idx = Wrap(idx + 1, list.Count);
                     AimFlight(cand, list[idx]);
                     break;
                 case AimKey.Prev:
-                    dir = -1;
+                    dir = last = -1;
                     idx = Wrap(idx - 1, list.Count);
                     AimFlight(cand, list[idx]);
                     break;
+                case AimKey.Other when Cotab:
+                    if (last != 0)
+                    {
+                        idx = Wrap(idx + last, list.Count);
+                        AimFlight(cand, list[idx]);
+                    }
+                    break;
+                case AimKey.Other:
+                    break;
                 case AimKey.Target:
+                    last = 0;
                     if (!view.TargetOffered)
                     {
                         if (Reject())
@@ -968,23 +986,41 @@ public sealed partial class FightMenu
                         Fight.AimCellRedrawn?.Invoke(cand);
                         return true;
                     }
+                    var at = Fight.Map is { } am && am.OnMap(cand) ? am.Position(cand) : ((int X, int Y)?)null;
                     done = TargetAttack(cand);
                     Fight.AimCellRedrawn?.Invoke(cand);
                     if (done)
+                    {
+                        result = cand; // the result is the candidate and its square (0x15438; unread in attack mode)
+                        square = at;
                         return true;
+                    }
                     list = FightSearch.Nearby(Fight, c, AimSearchRange);
                     if (list.Count == 0)
                         return false;
-                    idx = idx >= list.Count ? 0 : idx; // same place in the rebuilt list (step 0, 0x15B84 wraps)
+                    if (idx >= list.Count) // same place in the rebuilt list (step 0, 0x15B84 wraps)
+                    {
+                        idx = 0;
+                        AimFlightFrom(at, list[0]);
+                    }
                     break;
                 case AimKey.Manual:
+                    last = 0;
+                    var from = Fight.Map is { } mm && mm.OnMap(cand) ? mm.Position(cand) : ((int X, int Y)?)null;
                     done = Manual(cand, range, attack, squareMode, out result, out square);
                     if (done)
                         return true;
                     list = FightSearch.Nearby(Fight, c, AimSearchRange); // 0x15AE1 again, step 0
                     if (list.Count == 0)
                         return false;
-                    idx = idx >= list.Count ? 0 : idx;
+                    if (idx >= list.Count)
+                    {
+                        idx = 0;
+                        AimFlightFrom(from, list[0]);
+                    }
+                    break;
+                case AimKey.Center:
+                    last = 0;
                     break;
                 default:
                     return done;
@@ -1009,6 +1045,16 @@ public sealed partial class FightMenu
             var (tx, ty) = m.Position(to);
             fly(FlightAnimation.AimCursor(fx, fy, tx, ty));
         }
+    }
+
+    /// <summary>The same flight from a square: after Target or Manual the list is built again, and when it has become
+    /// too short for the candidate's place the step-0 call wraps to the first entry and flies there from the square
+    /// the candidate stood on (the list's stale entry; run under the oracle, CotabAimProgramTests). With the place
+    /// still in the list nothing flies, whoever stands there now.</summary>
+    private void AimFlightFrom((int X, int Y)? from, EclCharacter to)
+    {
+        if (from is { } f && Fight.State.Flight is { } fl && Fight.Map is { } map && map.OnMap(to) && map.Position(to) != f)
+            fl(FlightAnimation.AimCursor(f.X, f.Y, map.Position(to).X, map.Position(to).Y));
     }
 
     /// <summary>
@@ -1104,7 +1150,16 @@ public sealed partial class FightMenu
                 {
                     result = who;
                     square = (x, y);
-                    done = !attack || (who is not null && TargetAttack(who));
+                    if (attack && who is not null)
+                    {
+                        // Target (0x154F2 / tpov_008d:31d8) stores the creature's own square over the cursor's (the
+                        // corner of a large creature); read before the attack, which may take it off the map
+                        if (map.OnMap(who))
+                            square = map.Position(who);
+                        done = TargetAttack(who);
+                    }
+                    else
+                        done = !attack;
                 }
                 if (!done)
                 {

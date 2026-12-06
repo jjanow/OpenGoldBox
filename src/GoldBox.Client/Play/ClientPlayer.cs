@@ -719,9 +719,28 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The wall sets: the program's cache the save copies is <see cref="GoldBox.Data.Por.PorViewArt.WallCache"/>.</summary>
     public void LoadWallSet(int slot, int? set) { }
     public void Clock(ushort minutes) { }
+    /// <summary>Curse's CALL id of the picture's next frame and hold (see <see cref="Call"/>).</summary>
+    public const ushort CallPictureFrame = 0x6803;
+
+    private int _pictureFrameSteps;
+
+    /// <summary>The CALL $6803 frame steps since the last take (the explore screen applies them to its animation).</summary>
+    public int TakePictureFrameSteps() => Interlocked.Exchange(ref _pictureFrameSteps, 0);
+
     public void Call(ushort routine)
     {
         Log.Add($"CALL {routine:X4}");
+        // Curse's CALL $6803 (tpov_003c:2f23, read s124): the loaded PIC set's current frame DS:7247 drawn at (3, 3)
+        // (tpov_0110:000a), the index one further (back to 1 above the count DS:7246), then root:57f9, Delay(DS:4FC2
+        // × 100) ms. The demo's camp page has eleven after its text (script 82 $81E2–$820A: the fire's four frames in turn, 0.9 s
+        // each at the demo's speed 9; DOSBox-X s122: the page stands 13.6 s).
+        if (routine == CallPictureFrame && IsCotab())
+        {
+            Interlocked.Increment(ref _pictureFrameSteps);
+            PictureUndrawn = false; // the call draws the frame
+            if (CampContext.CotabHold(memory().GameSpeed) is var hold && hold > TimeSpan.Zero)
+                runner.Ask(new DelayRequest(hold) { Chained = true }); // back to back: the screen's frame of delay in noticing each end does not add up
+        }
         // CALL $BA03 (OVR 0x3AC6): the sound picked by the last write to $03DE (DS:84CC): 8 → step, 10 → cue 262A.
         if (routine == 0xBA03 && memory().SpecialWriteValues.TryGetValue(0x03DE, out var which))
         {
@@ -1184,17 +1203,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// entry texts (DOSBox-X s122, scripts 3, 4, 17, 21, 34, 50, 67 and 69 entered by NEWECL). Ended by every routine
     /// that draws the view: the switch's redraw, CALL $2E10's, a command's, an interface's, and by the switch's end
     /// (<c>[?]</c> a switch whose rule draws no view leaves the old one up in the program until the next command's
-    /// redraw; the Client shows the live view from the switch's end).
+    /// redraw; the Client shows the live view from the switch's end). PoR's switch 0x3EFA reads the same (vector 4,
+    /// then the redraw 0x3FF5) and DOSBox-X shows the same (s124: the Slums' view under a test script's entry page,
+    /// which loaded another map; the Client drew the new map at once, 2955 pixels in the box).
     /// </summary>
     public bool ViewHeld => _viewHeld;
     private volatile bool _viewHeld;
 
     /// <summary>The script switch starts a pass (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchStarted"/>).</summary>
-    public void SwitchStarted()
-    {
-        if (IsCotab())
-            _viewHeld = true;
-    }
+    public void SwitchStarted() => _viewHeld = true;
 
     /// <summary>The script switch ended (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchEnded"/>).</summary>
     public void SwitchEnded() => _viewHeld = false;

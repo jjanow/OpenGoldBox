@@ -811,6 +811,20 @@ value from before the switch (0x3F28).
     and entering it (1 → 2..4) never does. 0x2DCF4 itself re-reads the event byte only when DS:49FA = 1 or $49E6 ≠ 0.
     Before vector 4, when DS:49F9 > 1 and DS:49FA = 1, a message is printed (0x3F9E–0x3FCD). Modelled in
     `EclVm.FollowScriptChanges`.
+  - **On the screen: the old view under vector 4** (DOSBox-X s124). Vector 4 runs before the redraw, so the window
+    keeps the old script's 3D view through whatever vector 4 prints or asks, as on Curse (`cotab-ecl.md` §7). No
+    shipped script shows it: every vector 4 that prints with the 3D view up runs CALL $2C90 first (Sokal Keep's
+    $9AAA) or prints from another vector. Seen with a test script. Recipe: `por_dosbox_game.py IMAGE DIR`, then
+    `por_test_saves.py DIR B=entry-page` (save A, the Slums at 15,4 W; vector 0 = NEWECL 98, a block the tool adds to
+    the copy's ECL2.DAX: vector 4 = LOADFILES 9, 2, 255; LOADPIECES 1, 9, 23; PRINTCLR; a one-word HMENU). DOSBox-X
+    at 10000 cycles, machine ega: Return ×3 (titles), l, b (Load, slot B: the game starts at the command line), shot
+    1; Up, 5 s, shot 2 (the page and WAIT); Return, 4 s, shot 3. View box (88 × 88 at 24,24 of the 320 × 200 EGA
+    indices): shot 1 against 2 = 0 pixels, 2 against 3 = 2955 (map 9's walls). The Client with the same save and
+    keys (`--game DIR --save B --seed 1 --scale 2 --no-stretch`) drew the new map under the page (2955 pixels in
+    the box against DOSBox-X); shots 1 and 3 were equal but for its hint rows 20–22. Fixed: `EclVm.FollowScriptChanges`
+    raises `ScriptSwitchStarted` / `ScriptSwitchEnded` on PoR's shape too and `ClientPlayer.ViewHeld` keeps the window
+    until the switch's redraw, a CALL $2C90's or the switch's end; a switch that starts with no 3D view in the window
+    keeps nothing (`ExploreScreen.DrawView`). `PorScriptSwitchViewTests` (0 and 2955 pixels, the same rig in memory).
   - **DS:49FF in a switch** (party destroyed): 0x3EFA never tests it, so a vector 4 that destroyed the party is
     followed by the view mode, the redraw and vectors 0 and 1 (which run nothing: 0x3EB7 tests DS:49FF first) and the
     current member restored. With DS:49FF already set when the command routine returns (a loaded game's vector 4

@@ -720,6 +720,18 @@ IScreen? LoadInto(char slot, IScreenHost host)
     }
     return loaded is null ? null : ExploreFor(loaded, slot, host);
 }
+// Curse: Begin in the hall's menu after its Load (the running script ended with HallBeginLoadedException): the loaded
+// game's Begin on a new script thread, handed over before it ends as LoadInto's is.
+IScreen? HallBeginInto(HallBeginLoadedException begin, IScreenHost host)
+{
+    game = begin.Game;
+    if (begin.Begin(runner) is { } f)
+    {
+        Console.Error.WriteLine("hall load, begin: " + f);
+        return null;
+    }
+    return ExploreFor(begin.Game, begin.Slot, host);
+}
 // QoL JOURNAL (docs/journal.md): the player's journal records while the option is on, with the game's place and time,
 // and is kept in the engine save's qol.journal section.
 static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
@@ -766,6 +778,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
         }
         : null,
     LoadSave = slot => LoadInto(slot, host),
+    HallBegin = begin => HallBeginInto(begin, host),
     // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
     PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
     CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : null,
