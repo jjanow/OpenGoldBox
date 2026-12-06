@@ -28,7 +28,20 @@ ports on Curse's record).
   again after the list. DS:72AE := 0; the list routine `tpov_0104:0e9f` with the window (1, 1)–(38, 22).
   So the stock fills rows 1–22 with no title row, as the loot's take (seen in DOSBox-X s125,
   `cotab-after-combat.md` §8); the Client's page does the same since s125 (it drew PoR's "Shop" title and 19 rows).
-  The Buy page itself is not compared with DOSBox-X `[?]`.
+  **Compared with DOSBox-X s127** (EGA, 20000 cycles; save B = `cotab_test_save.py … B --recipe hall --code
+  0x8FCA=01012B84`: the hall's event at 5,2 jumps to the weapon shop's $842B, TREASURE 5, class 16; Up, `y`, `b`;
+  the Client with `--save B --seed 1 --art dos`): the first page, the second (Next), the third and last, the lit
+  row after End × 3, after Home × 4 from the top (it wraps to row 22), on the last page, after Prev, after a buy
+  (B) and a second one (Return): each 0 pixels apart (320 × 200 EGA indices). The lit row is the 30-column row in
+  inverse; the page has no coin line; the command line is "ITEMS: BUY NEXT PREV EXIT" (magenta prompt). The cursor
+  keys do nothing in the program's list (Home / End move the row); the Client also takes Up / Down.
+- **The shop's and the temple's menu keep the position line** (s127): the redraw `tpov_00ed:2a29` mode 1 (DS:4FD3 =
+  1) is the 3D layout when DS:8B6E is set, the picture, the party list `tpov_00ed:0798` and the position line
+  `:2b66`; mode 6 (loot) ends at the party list. DOSBox-X: "5,2 N 00:01" on row 15 of the menu on entry, after
+  View and after Buy / Heal, shop and temple alike. The Client drew none there (PoR's rule, START 0x3379 cases 1
+  and 6); fixed (`ExploreScreen.PositionLineShown`). Left apart: rows 12–13, the Client's own key help lines. The
+  View page and its Items page from the shop, the temple and the hall: 0 pixels apart (the View menu opens with its
+  second word lit from a shop or temple and EXIT from the hall, on both sides: DS:72AE).
 - Buy starts the position word at 0 (PoR: 1) and DS:4806 := 1. B or Return buys the lit item; any other key leaves.
 - The charged price [bp−8] uses the same shifts, but has **no branch for the other classes**: in a class-16 shop it
   is whatever the shop menu's call left in that stack word (under emulation 15, the menu routine's colour argument;

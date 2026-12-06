@@ -27,6 +27,32 @@ public class AmigaHandlerRulesTests
         return string.IsNullOrWhiteSpace(d) || !Directory.Exists(d) ? null : d;
     }
 
+    /// <summary>The Amiga's turn undead (hunk 4 +0x3252, read s127): after the cleric's line the pause comes first
+    /// (hunk 25 +0xD7A) and row 24 is blanked after it (hunk 19 +0x58A8), so the menu stays under the line for the
+    /// pause; DOS's 0x13965 blanks the row first.</summary>
+    [Fact]
+    public void The_Amigas_turn_undead_line_blanks_row_24_after_its_pause()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            var (before, atPause, after) = CombatMessageTests.TurnLineRow24Writes(FightProgram.Por);
+            Assert.Equal(before, atPause);
+            Assert.True(after > atPause);
+            (before, atPause, _) = CombatMessageTests.TurnLineRow24Writes(FightProgram.Cotab); // Curse has no Amiga pages
+            Assert.True(atPause > before);
+            AmigaView.On = false;
+            (before, atPause, after) = CombatMessageTests.TurnLineRow24Writes(FightProgram.Por);
+            Assert.True(atPause > before);
+            Assert.Equal(atPause, after);
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
     private static EclCharacter Creature(byte hostile)
     {
         var c = new EclCharacter();

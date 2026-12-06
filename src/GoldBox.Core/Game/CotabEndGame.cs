@@ -140,7 +140,12 @@ public static class CotabEndGame
     /// rule of PoR's end game (<see cref="EndGame.FrameTime"/>). No key is read meanwhile (keys wait in the BIOS buffer).
     /// The loop stops as the pass count reaches <paramref name="loops"/> (the last frame stays up). It is a do-while
     /// tested after each redraw: a loop count of 0 (byte((10 − speed) × 2) at speed 10) stops after the first frame's
-    /// first draw, with no wait.
+    /// first draw, with no wait. The clock is first read before the picture set is loaded (<c>:0b8c</c>, then the load
+    /// <c>tpov_0110:0103</c>), so the first frame's hold runs from before the load: a load longer than the hold (1.6 s
+    /// for block 0x4A and 1.1 s for 0x4B in DOSBox-X at 3000 cycles, against holds of 0.35 s and less) leaves the frame
+    /// up for two draws only (0.05–0.06 s, s125), a shorter one for the rest of the hold. The load's time is the
+    /// machine's (disk and unpacking) and is not copied (decisions.md s126, rule b): here the load takes no time and
+    /// the first frame keeps its whole hold, as every other frame.
     /// </summary>
     public static TimeSpan AnimationTime(int gameSpeed, IReadOnlyList<uint> delays, int loops)
     {
@@ -152,16 +157,6 @@ public static class CotabEndGame
             one += EndGame.FrameTime(gameSpeed, d);
         return one * passes;
     }
-
-    /// <summary>
-    /// How long <c>0b79</c>'s first frame stays on its first pass. The loop's clock is read before the picture set is
-    /// loaded (<c>:0b8c</c>; the load <c>tpov_0110:0103</c> with "LOADING...PLEASE WAIT" on row 24 took 1.6 s for block
-    /// 0x4A and 1.1 s for 0x4B in DOSBox-X at 3000 cycles, s125), so the first test finds the frame's hold (0.35 s and
-    /// less) already over: the frame is drawn twice (<c>:0bd6</c>, then the loop's draw) and the next one follows,
-    /// 0.05–0.06 s later (measured; machine time, the 3000-cycle pace). [?] A machine that loads the set faster than
-    /// the frame's hold would keep it for the rest of the hold.
-    /// </summary>
-    public static readonly TimeSpan FirstFrameTime = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
     /// One pass of <c>0b79</c> over the spirit (block 0x4D: one frame, delay 0, $4CFF set): the frame recoloured
@@ -180,6 +175,9 @@ public static class CotabEndGame
     /// <summary>The big picture of the closing scene, BIGPIC 122.</summary>
     public const byte FinalBigPicture = 0x7A;
 
+    /// <summary>The QoL key wait after page 4 (<see cref="Steps"/>): the program's key line, row 24 cleared after.</summary>
+    public static readonly CotabEndKey PageWait = new(true);
+
     private static IEnumerable<EndGameStep> Page(bool waitAfter, params ushort[] texts)
     {
         for (int i = 0; i < texts.Length; i++)
@@ -190,8 +188,12 @@ public static class CotabEndGame
 
     /// <summary>
     /// The steps of <c>tpov_00ac:111c</c> at game speed DS:4FC2 = <paramref name="gameSpeed"/>, in the program's order.
+    /// The program waits for a key after pages 1, 2, 3 and 5 and ends the fireworks of page 6 on a key; only page 4
+    /// (the spirit's) is timed: it stands for the spirit's passes (about 10 s at speed 4) and page 5 then replaces it.
+    /// <paramref name="pagesWait"/> (QoL, not the program's; user s126, docs/qol-plan.md "The ending's pages"): page 4
+    /// waits for a key as well, after the spirit's last pass (<see cref="PageWait"/>).
     /// </summary>
-    public static IReadOnlyList<EndGameStep> Steps(int gameSpeed)
+    public static IReadOnlyList<EndGameStep> Steps(int gameSpeed, bool pagesWait = false)
     {
         var s = new List<EndGameStep>();
         s.AddRange(Page(false, 0x0C87, 0x0CB6, 0x0CEB, 0x0D21));
@@ -204,6 +206,8 @@ public static class CotabEndGame
         s.Add(new CotabEndKey(true));
         s.AddRange(Page(false, 0x0EFF, 0x0F2D, 0x0F62, 0x0F95));
         s.Add(new CotabEndAnimation(0x4D, SpiritLoops(gameSpeed), true));
+        if (pagesWait)
+            s.Add(PageWait);
         s.Add(new CotabEndHeadBody(0x41));
         s.AddRange(Page(true, 0x0F9B, 0x0FC2, 0x0FF7, 0x102A));
         s.Add(new CotabEndBigPicture(FinalBigPicture));

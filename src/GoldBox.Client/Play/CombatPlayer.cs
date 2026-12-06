@@ -1834,23 +1834,31 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 View.Cursor = null; // 0x1638E redraws the map after its message: the cursor box goes (DOSBox-X s24)
             return;
         }
-        if ((View.Fight is { Program: FightProgram.Cotab } || !AmigaView.On)
-            && notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
+        if (notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
         {
             // Curse's turn undead tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in
             // the panel from row 10 (tpov_00ed:1788 with no pause) with row 24 blank, the hold root:57f9, and the
             // panel is not cleared; with nothing affected tpov_00ed:172c puts its line on row 24 (column 0, colour
             // 10), holds and clears the row, the cleric's line still in the panel; the panel goes at the end
             // (tpov_00ed:186f). PoR's DOS routine 0x13965 does the same with its own copies of the four routines
-            // (START 0x228C(0, 10), 0x2CED7, 0x7E4E, 0x2233, 0x2383; read s125). The Amiga's is not read.
+            // (START 0x228C(0, 10), 0x2CED7, 0x7E4E, 0x2233, 0x2383; read s125, seen in DOSBox-X s127). The Amiga's
+            // (hunk 4 +0x3252, read s127) is the same routine with the two calls after the cleric's line the other
+            // way round: the pause (hunk 25 +0xD7A) with the menu still on row 24, then the row blanked (hunk 19
+            // +0x58A8).
+            bool amiga = AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
             if (notice == FightNotice.TurnsUndead)
             {
                 View.Page = null;
                 View.Mode = CombatMode.Watch;
                 View.MovePrompt = null;
-                View.Row24Written(); // the menu row does not stay under the message
                 PrintCreatureMessage(who, t[CombatMsg.TurnsUndead], CombatView.MessageTop, false);
+                // The row is filled after the line has been typed (DOSBox-X s127, PoR: the menu with Turn lit
+                // stays under the typing, then row 24 blank through the hold).
+                if (!amiga)
+                    View.Row24Written();
                 Pause(MessageMs);
+                if (amiga)
+                    View.Row24Written();
             }
             else
             {
@@ -1859,8 +1867,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             }
             return;
         }
-        if (View.Fight is { Program: FightProgram.Cotab } && who is not null
-            && notice is FightNotice.Turned or FightNotice.Destroyed)
+        if (who is not null && notice is FightNotice.Turned or FightNotice.Destroyed)
         {
             // Curse's tpov_008d:1228 for each creature affected (read and seen in DOSBox-X s121, cotab-fight.md "Turn
             // undead"): tpov_0121:1356(0, 3, creature) = the view scroll to its square (delta 3), DS:75FF = 1 and the
@@ -1868,7 +1875,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             // creature) = the effect message (the line from row 10, the effect picture in speed + 1 rounds of four
             // 70 ms frames, no hold). Destroyed: the line tpov_00ed:1788(0, 10) with no pause, then the removal
             // tpov_0121:0e6f (the downed picture and the hold root:57f9). Then tpov_00ed:186f clears the lines.
-            // PoR's routine prints either line with the pause, the cleric still in the panel.
+            // PoR's 0x13965 makes the same calls (read in por13 s127: the scroll 0x3E0:1298(0, 3), the panel START
+            // 0x1583, turned START 0x2B8B(text, 1), destroyed START 0x228C(0, 10) and the removal 0x3154B, the
+            // window cleared START 0x2383; seen in DOSBox-X s127), and so does the Amiga's (hunk 22 +0x1582, hunk
+            // 13 +0x3E4A, +0x53F2, +0x4970, hunk 22 +0x10FE, hunk 13 +0x4A8C). The removal is each program's own
+            // (Downed: PoR's one picture for its pause, Curse's nine frames).
             Centered(who, 3, false);
             ShowPanel(who);
             if (notice == FightNotice.Turned)

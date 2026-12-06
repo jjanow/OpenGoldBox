@@ -445,7 +445,8 @@ public static class HallScreens
         int speed = memory.GameSpeed;
         try
         {
-            foreach (var step in amiga ? EndGame.AmigaSteps() : EndGame.Steps(memory.Read(0x6E3E), speed))
+            bool wait = player.EndingPagesWait();
+            foreach (var step in amiga ? EndGame.AmigaSteps(wait) : EndGame.Steps(memory.Read(0x6E3E), speed, wait))
             {
                 switch (step)
                 {
@@ -471,6 +472,21 @@ public static class HallScreens
                         break;
                     case EndGamePause:
                         ask(new DelayRequest(EndGame.Pause(speed)));
+                        break;
+                    case EndGameKey k:
+                        // QoL (the ending's pages wait for a key): the page prompt on row 24 until a key, a click or
+                        // a pad button; the page's animation goes on looping on the screen's clock meanwhile.
+                        if (k.Looping is { } la && (player.EndArtDelays?.Invoke(scene.Disk, la.Block) ?? []) is { Count: > 0 } ld
+                            && scene.Layers.Count > 0 && scene.Layers[^1].Animation)
+                            scene.Loop = new EndLoop([.. ld.Select(d => EndGame.FrameTime(speed, d))]);
+                        try
+                        {
+                            ask(new KeyRequest { PagePrompt = true });
+                        }
+                        finally
+                        {
+                            scene.Loop = null;
+                        }
                         break;
                     case EndGameFrames fr:
                         int count = player.EndArt?.Invoke(scene.Disk, fr.Block)?.Frames.Count ?? 0;
@@ -530,6 +546,44 @@ public sealed class EndScene(int disk)
     /// <summary>The Amiga sequence: the layers are drawn from the chosen art with their own palette, in the picture window.</summary>
     public bool Amiga { get; init; }
     public List<EndLayer> Layers { get; } = [];
+
+    /// <summary>
+    /// QoL (the ending's pages wait for a key): while a page waits, its animation (the last layer) goes on looping on
+    /// this clock, each frame held as in the program's loop; null: the layers' own frames.
+    /// </summary>
+    public volatile EndLoop? Loop;
+
+    /// <summary>The frame of <paramref name="layer"/> to draw now: <see cref="Loop"/>'s for the running animation.</summary>
+    public int FrameOf(EndLayer layer) =>
+        Loop is { } loop && layer.Animation && Layers.Count > 0 && ReferenceEquals(layer, Layers[^1]) ? loop.Frame() : layer.Frame;
+}
+
+/// <summary>
+/// An animation that loops while its page waits for a key: frame k stays <paramref name="Holds"/>[k], starting from the
+/// first frame (the program's loop ended on the last one).
+/// </summary>
+public sealed record EndLoop(IReadOnlyList<TimeSpan> Holds)
+{
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>The frame showing now.</summary>
+    public int Frame() => FrameAt(_clock.Elapsed);
+
+    /// <summary>The frame showing <paramref name="elapsed"/> after the wait began.</summary>
+    public int FrameAt(TimeSpan elapsed)
+    {
+        long total = Holds.Sum(h => h.Ticks);
+        if (total <= 0)
+            return 0;
+        long t = elapsed.Ticks % total;
+        for (int k = 0; k < Holds.Count; k++)
+        {
+            if (t < Holds[k].Ticks)
+                return k;
+            t -= Holds[k].Ticks;
+        }
+        return Holds.Count - 1;
+    }
 }
 
 /// <summary>What the hall screens work on.</summary>

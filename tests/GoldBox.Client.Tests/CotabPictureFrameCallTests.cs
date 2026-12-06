@@ -189,8 +189,8 @@ public class CotabPictureFrameCallTests
         Assert.True(player.PictureRecolour!.Frozen);
         Assert.Equal(last, player.PictureRecolour.Draw(0, frame).Items[0]); // the last frame stays as it was
 
-        // the dragon's animation 0x4A: the first frame of the first pass stays for its draws only (the clock ran
-        // through the load), the others their (speed + 3) × delay hundredths
+        // the dragon's animation 0x4A: every frame its (speed + 3) × delay hundredths, the first one too (the
+        // program's loses the set's load time from its hold: machine time, not copied)
         var first4A = CotabEndGame.Steps(4).OfType<CotabEndAnimation>().First();
         Assert.Equal((0x4A, 1, false), (first4A.Pic, first4A.Loops, first4A.AreaFlag));
         var d4A = player.PictureDelays(0x4A);
@@ -199,11 +199,61 @@ public class CotabPictureFrameCallTests
         player.PictureRecolour = null;
         CotabEndScreens.Animate(player, r => { asked.Add((DelayRequest)r); return null; }, 4, first4A, new TurboPascalRandom(1));
         Assert.Equal(d4A.Count, asked.Count);
-        Assert.Equal(CotabEndGame.FirstFrameTime, asked[0].Duration);
-        Assert.Equal(d4A.Skip(1).Select(d => EndGame.FrameTime(4, d)), asked.Skip(1).Select(a => a.Duration));
+        Assert.Equal(d4A.Select(d => EndGame.FrameTime(4, d)), asked.Select(a => a.Duration));
+        Assert.Equal(CotabEndGame.AnimationTime(4, d4A, 1), asked.Aggregate(TimeSpan.Zero, (t, a) => t + a.Duration));
 
         Assert.Equal(CotabEndGame.SpiritPassTime, CotabEndScreens.FrameHold(4, 0, recoloured: true));
         Assert.Equal(EndGame.FrameTime(4, 0), CotabEndScreens.FrameHold(4, 0, recoloured: false));
         Assert.Equal(EndGame.FrameTime(4, 2), CotabEndScreens.FrameHold(4, 2, recoloured: true));
+    }
+
+    /// <summary>
+    /// QoL "the ending's pages wait for a key": Curse's end game asks for a key after pages 1, 2, 3 and 5 by itself;
+    /// with the option the spirit's page 4 waits too, under the same key line, after the spirit's last pass and
+    /// before the close-up. Off: the program's four waits. The fireworks end on a key either way.
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void The_spirits_page_waits_for_a_key_with_the_option_on()
+    {
+        var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
+        var content = new CotabGameDirectory(dir);
+        using var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game, TypesText = false };
+        var who = new PorPlayer(player, player, player, player, QuickFight: true,
+            ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(dir)));
+        runner.Start(() => game = PorGame.FromCotabSave(content, PorViewArt.Load(content), Path.Combine(dir, "SAVGAMA.DAT"), who, 1, g => game = g));
+        Assert.Null(runner.Fault);
+        for (byte disk = 1; disk <= 8 && player.PictureDelays(0x4D).Count == 0; disk++)
+            game!.Memory.Disk = disk;
+
+        List<string> Play(bool pagesWait)
+        {
+            var log = new List<string>();
+            object? Ask(PlayerRequest r)
+            {
+                switch (r)
+                {
+                    case KeyRequest k:
+                        Assert.Equal("KEY LINE", k.Prompt);
+                        log.Add("key");
+                        return null;
+                    case DelayRequest { ReportInput: true }:
+                        return true;                          // a key during the fireworks
+                    case DelayRequest { Animation: true, Chained: true } d when d.Duration == CotabEndGame.SpiritPassTime:
+                        if (log.Count == 0 || log[^1] != "spirit")
+                            log.Add("spirit");
+                        return null;
+                    default:
+                        return null;
+                }
+            }
+            CotabEndScreens.Run(player, player.Text, Ask, game!.Memory, o => o == CotabEndScreens.KeyLine ? "KEY LINE" : "",
+                "fallback", new TurboPascalRandom(1), pagesWait);
+            return log;
+        }
+
+        Assert.Equal(["key", "key", "key", "spirit", "key"], Play(false));
+        Assert.Equal(["key", "key", "key", "spirit", "key", "key"], Play(true));
     }
 }

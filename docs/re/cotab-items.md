@@ -156,7 +156,7 @@ the bonus follows the stack depth of the screen the item was readied from. **Mea
 probe in the handler (`tools/dosbox/itemprobe_cotab.s`, `dosbox-trace-method.md` "Item handler frame probe"), the
 handler's BP on Ready and on the unready alike: the start menu's View 3A2E, the area menu's View 3A0E, the camp's
 View 3A3A, the fight's View → Items 39F8, the fight's Use 3B34, the loot menu's View 37D2: so the program's bonus
-there is 46, 14, 58, 248, 52 and 210. Not measured: the View of a shop, a temple and the training hall `[?]`); on kind 11 nothing in the handler writes the byte (it is what the handler's caller, or an
+there is 46, 14, 58, 248, 52 and 210. **Measured s127** (the same probe; saves B and C of `cotab-shops.md` §2 and the hall recipe's H; Up, `y`, `v`, `i`, `r`, `r`): the shop's View 39AA, the temple's View 39B8, the training hall's View 38E6: bonus 170, 184 and 230. The Client's value is 0 on every screen (the logged fix)); on kind 11 nothing in the handler writes the byte (it is what the handler's caller, or an
 interrupt, last left below the stack pointer). Both runs (fixed and faithful hooks) therefore start from 0 at this
 call site (`original-bugs.md` "Thief skills from a readied item"); the 7 of the class recalculation belongs to the
 import / load path only. The routine itself matches the program on 600 direct cases with the local set by the oracle

@@ -264,6 +264,26 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   - E (Encamp): returns;
   - arrows: Left/Right/Down turn (facing + 6 / + 2 / + 4, wall ahead read again, view redrawn, no script, no time);
     Up calls the forward key 0x16D58 and returns;
+  - **The way out clears the text window** (0x173ED–0x17405, `tpov_0072:0d22`–`:0d3a`; read s127 in `por13`, Curse's
+    `tpov_0099:0b35` unchanged): after the key loop, DS:49F9 := DS:49FA, then when the program byte **DS:84E4** is 0
+    the cells (1, 17)–(38, 22) are cleared (START 0x4047(22, 38, 17, 1)) and DS:84E4 := 1. DS:84E4 has five
+    references in all (`xrefs`): this test and store, and a store of 0 at the start of PRINT / PRINTCLR
+    (`tpov_001f:0a18`), VMENU (`:0f0f`) and ENCMENU (`:1f04`); it is 0 from the start-up (zeroed data), is not saved
+    and a Load does not touch it. So a text a script printed stays in the window through every key that loops inside
+    the routine (the turns, A, S, C, V and unknown keys) and is cleared by the next key that ends the read: **Up, E
+    or L** in the 3D view (a refused step too), **E, L or any arrow** on the overland (DS:49FA 2–4; with DS:49FA
+    outside 1–4 the routine reads no key and clears at once). A text nothing of the script's wrote (the camp's, a
+    fight's, the hall's) is not cleared here. DOSBox-X s127 (EGA, 10000 cycles; `por_test_saves.py GAME
+    B=step-text`: the first step's vector 0 prints once; load: 12 s, Return × 3, `l`, `b`, 7 s): Up (the text),
+    Right, `a`, `a`, `s`: the text stands; `l`: the window is empty (10 minutes on). Second run: Up, `e`: the camp
+    opens on an empty window ("THE PARTY MAKES CAMP..." alone), `e`: empty at the command line. The Client the same on
+    Xvfb (it draws its key help in the empty window). Client: `EclMemory.TextWindowCleared`, the three stores in
+    `EclVm`, `AreaLoop.EndsRead` / `ReadClearsTextWindow`, `ExploreScreen.Run` / `RunPass` (both games; before s127
+    PoR's window was cleared on a step only, and Curse's on Up / E / L whatever had written it). Tests:
+    `CommandReadClearTests`, `PlayTests.A_scripts_text_stays_through_turns_…`, `A_text_no_script_printed_…`.
+    Also seen s127 (`C=load-text`: vector 4 is a PRINTCLR with no menu): after the start menu's Load the window is
+    empty at the command line; the text is gone before the first read (`[?]` which redraw of the load takes it; not
+    followed). The Client's window is empty there too (`--save C`).
   - other keys: 0x23819 (party member selection, `shop-format.md` "Party selection"): Home / End the previous /
     next member; any other extended key (PgUp, PgDn, Ins, Del, the F-keys, Alt-letters, the digit keys 3 / 5 / 9 and
     backslash of either row) makes the **first** member current (PgUp checked in DOSBox-X). The Client wires Home /

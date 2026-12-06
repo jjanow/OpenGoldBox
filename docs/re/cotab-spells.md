@@ -152,7 +152,26 @@ with Fire Shield, whose casting time +12 is 4, delay 1): every begun cast leaves
 round's start, which clears +0, never meets a begun spell. What else clears +0 in the program: the menu turn that
 casts it, the end of actions, and a hit with damage (the spell's memorised copy goes with it, `tpov_00ed:1520`); Fire
 Shield's own second menu answered Y ends the cast with the spell gone. So the program has no loss at the round's
-end; the report was most likely one of those (not reproduced in the Client either; left).
+end; the report was most likely one of those (not reproduced in the Client either).
+**Closed (s127): not reproducible.** One more look, at what can take the shield itself (effects 0x32 hot / 0x36 cold
+and 0x8F) once it is cast, each read:
+- **The duration**: 2 + the casting level minutes (row 85: +4 = 2, +5 = 1), and the end of round moves the clock one
+  minute (`tpov_0057:09b3` → `tpov_00b6:03fa`), so the shield ends **at a round's end**, 2 + level rounds after the
+  cast, in the program and in Core. A shield seen to go at a round's end is this.
+- **The round's end** itself: trigger 0x13 and the terrain call; none of the three effects answers trigger 0x13
+  (0x32 / 0x36 answer class 0x14, 0x8F class 5).
+- **The caster dropped** (`tpov_00e3:15ab`): the 19 ids at DS:0A32 (`Fight.CotabDroppedEffects`) hold none of the
+  three; a knocked-out caster keeps the shield.
+- **Dispel Magic** takes it by its own rules, as any timed effect.
+- **Cure Disease** `:30dc` → `:3037` (read s127): PoR's routine copied with PoR's ids, and it still removes effect
+  **0x32**, PoR's rot, which in Curse is the hot Fire Shield (and then 0x39, in Curse the engulf special; no Curse
+  monster record carries a rot effect, MON1–6SPC surveyed). So Cure Disease on the carrier of a hot shield ended its
+  hot half with the effect's message, 0x8F left. An original bug, fixed: Curse's Cure Disease leaves 0x32 and 0x39
+  (`FightSpells.CureDisease`; `CotabAsProgram` keeps the program's way; `original-bugs.md`; test
+  `CotabHighSpellTests.Cure_disease_leaves_a_hot_fire_shield_with_the_fix`).
+- A begun cast (before the shield exists): the s125 list above.
+With the 1200 oracle cases, the Client run that kept it (seed 7) and these readings nothing loses a Fire Shield
+unasked except the duration and the Cure Disease bug; the item is no longer carried as open.
 
 ## 8. The routine table DS:72BA
 
@@ -833,7 +852,7 @@ their own generator, so the cases before them stay as they were.
 `FightSpells.CotabLow.cs`. Each matched the program under the oracle (kind lowroutine, §13); "the first target" is
 DS:744F, which the program reads even with no target (a stale pointer: Core then affects nobody).
 - **Sleep** `:2306` and **Animate Dead** `:2e19` are PoR's (Animate Dead clears all 84 memorised slots).
-  **Cure Disease** `:30dc` is PoR's `:3037`.
+  **Cure Disease** `:30dc` is PoR's `:3037` (it removes PoR's rot id 0x32, Curse's hot Fire Shield: fixed, §7).
 - **Hold Person** `:2444` (23, 49, 94): the save modifier by the count (1 → −2 for 23, else −3; 2 → −1; 3, 4 → 0;
   more targets would leave it unset, but the fight's pick `tpov_008d:2231` gives 23 (pick mode 6) at most 3 and 49,
   94 (mode 7) at most 4, and the camp's pick refuses them (DS:37E3 = 0): not reached), then `:1b24`(modifier), shared with ids 79 and 81: from the last target

@@ -314,6 +314,26 @@ public class CombatMessageTests
         Assert.Equal(notice == FightNotice.GodsIntervene ? null : (3, 3), view.Cursor);
     }
 
+    /// <summary>The cleric's turn-undead line under the current <see cref="AmigaView.On"/>: the row-24 write count
+    /// before the notice, at its pause and after it.</summary>
+    internal static (int Before, int AtPause, int After) TurnLineRow24Writes(FightProgram program)
+    {
+        var view = new CombatView { Speed = 4 };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = program };
+        int atPause = -1;
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest)
+                atPause = view.Row24Writes;
+            return null;
+        }, view);
+        int before = view.Row24Writes;
+        chooser.Notice(FightNotice.TurnsUndead, Creature("Shara", 0));
+        return (before, atPause, view.Row24Writes);
+    }
+
     [Theory]
     [InlineData(FightProgram.Cotab)]
     [InlineData(FightProgram.Por)] // PoR's 0x13965: the same calls (START 0x228C(0, 10), 0x2233; read s125)
@@ -360,7 +380,7 @@ public class CombatMessageTests
         // tpov_008d:1228 (DOSBox-X s121, Shara against Lizard Men and Bugbears given a turn row, speed 4): the panel
         // shows the creature; "IS TURNED" comes with the effect picture's (speed + 1) × 4 frames of 70 ms and no hold
         // (1.54 s seen); "IS DESTROYED" stays through the removal's hold root:57f9 = speed × 100 ms; then the lines
-        // go. PoR's routine prints either line with its own pause (speed × 225 ms).
+        // go. PoR's 0x13965 makes the same calls (read s127, seen in DOSBox-X): only its removal differs.
         var seen = new List<(TimeSpan Wait, bool Animation, string Panel)>();
         var view = new CombatView { Speed = 4 };
         view.Fight = new Fight(new EclMemory(), new EncounterState(),
@@ -378,12 +398,17 @@ public class CombatMessageTests
         string line = chooser.Text[notice == FightNotice.Turned ? CombatMsg.IsTurned : CombatMsg.IsDestroyed].Trim();
         Assert.All(seen, f => Assert.Contains(line, f.Panel));
         var holds = seen.Where(f => !f.Animation).Select(f => f.Wait.TotalMilliseconds).ToList();
-        if (program == FightProgram.Por)
-            Assert.Equal([900.0], holds);
-        else if (notice == FightNotice.Turned)
+        if (notice == FightNotice.Turned)
         {
             Assert.Empty(holds);                                          // no game-speed hold after the frames
             Assert.Equal(20, seen.Count(f => f.Animation && f.Wait == TimeSpan.FromMilliseconds(70)));
+        }
+        else if (program == FightProgram.Por)
+        {
+            // PoR's 0x13965 (read s127): the line START 0x228C(0, 10) with no pause, then the removal 0x3154B with
+            // its one picture and PauseOnly (speed × 225 ms).
+            Assert.Equal([900.0], holds);
+            Assert.DoesNotContain(seen, f => f.Animation);
         }
         else
         {
@@ -392,8 +417,7 @@ public class CombatMessageTests
             Assert.Equal(9, seen.Count(f => f.Animation && f.Wait == TimeSpan.FromMilliseconds(10)));
             Assert.False(view.HitMarkerAlt);
         }
-        if (program == FightProgram.Cotab)
-            Assert.StartsWith("WIGHT", seen[0].Panel.ToUpperInvariant()); // the creature's own panel
+        Assert.StartsWith("WIGHT", seen[0].Panel.ToUpperInvariant());     // the creature's own panel
         Assert.Equal("", string.Concat(view.Panel.Lines.Skip(9)).Trim()); // the lines cleared at the end
     }
 }

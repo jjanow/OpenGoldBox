@@ -276,8 +276,18 @@ Arguments: creature, range (0xFF = from the weapon), attack mode (1 from the men
   first key; the stack cell holds **0x73 at the first Aim of a turn** (BP 3E7E, 5 turn starts; space then stays on
   the aimer: 0x73 on is past the list, which 0x15B84 turns into the first entry) and the last Aim's step at a later
   Aim of the same turn (after Next, Exit: 1; Prev: 0xFF; Center: 0). A cast's aim lies deeper (BP 3DD6 / 3DFE):
-  **0xA0** at its first aim (6 casts), 1 after Next, Exit and the abort question's No. Core: `AimKey.Other`,
-  `FightMenu.AimStepMenu` / `AimStepCast` / `AimStepIndex` (`FightMenuTests`); the Client sends space as Other
+  **0xA0** at its first aim (6 casts), 1 after Next, Exit and the abort question's No. **s127** (the same probe;
+  `fight_save.py … --spells N:3,21` for every member and `--item 6:MON2ITM.DAX:94:0 --item 1:MON2ITM.DAX:94:0`, the
+  readied wand; the lists move with Home / End): BP 3DD6 is the cast from the list (Sleep), **BP 3DFE the cast
+  begun earlier** (Cure Light Wounds: "begins casting", cast from the turn's start later in the round), 0xA0 there
+  too (three more, one after another member's turn with an item's aim in it, one after the caster's own Aim, Next,
+  Exit). **An item's aim** (Use, the wand; BP 3C92): **0xFE** twice (two members, with and without an Aim
+  before), 0x20 once (after Down keys and a Use on the dagger, which the Items screen has no use for): a leftover
+  of the Items screen; Exit and the question's No keep it, Next gives 1. Each is the list's first entry in any
+  fight (0xFE in a list shorter than 254). **The spell list leaves the menu's cell alone** (Cast, Exit, Aim: 0x73
+  stayed 0x73 and 1 stayed 1; Curse's list writes 0x1C over it, `cotab-fight.md` "Aim"). Core: `AimKey.Other`,
+  `FightMenu.AimStepMenu` / `AimStepCast` / `AimStepIndex`, `PorAimStepAtItem` = 0xFE (the 0x20 is not kept: a
+  leftover with the same result) (`FightMenuTests`); the Client sends space as Other
   (`CombatScreen.AimMenuRepeatKey`) and Center to Core. The Client's keyboard Return stays its own key (the lit
   entry, as in its other menus; decided s126: the program's Return repeats the step, the Client's does not).
 - **Target** (0x15438, attack mode): the attack-ally check; when it allows: the result holds the defender and its
@@ -401,7 +411,38 @@ Called by the menu's Turn and by the AI (0xAE01).
    (DS:6E31 = 1); the message window cleared (START 0x2383). Read s125; Curse's `tpov_008d:1228` is the same
    (`cotab-fight.md`). Each affected creature: the view scroll 0x3E0:1298(0, 3), its panel START 0x1583, then turned:
    START 0x2B8B(text, 1, creature); destroyed: START 0x228C(0, 10) and the removal 0x3154B; the window cleared after
-   each. The Client's PoR path for these two lines is older than this reading (a plain line with its pause) `[?]`.
+   each. Read again in `por13` s127 (`2aa0:116a`, the calls in this order) and the Client's PoR path brought in line
+   (`CombatChooser.Notice`: the creature centred and in the panel, turned = the effect message `ShowHit`, destroyed =
+   the line and the removal `Downed`, the window cleared; before, a plain line with its pause under the cleric's
+   panel).
+   **D (s127)**: `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200 --monpatch 4:0x76=1 --char 5:0x96=L` (the
+   fight's four orcs, monster 4, given row 1; Darkstar a cleric of level L: 4 → v = 1, always turned; 6 → v = 0,
+   destroyed), the boot keys of "Aim residue probe", Done, Guard until the cleric's menu, T; frames with
+   `fight_frames.py grab` on both sides (the Client: `--game OUT --save A --seed 1 --sound off`, Up), compared
+   outside the map view (the arena and the dice are not seeded in DOSBox-X). Turned: the cleric's line typed with
+   the menu still on row 24 (Turn lit), row 24 blank for the 0.9 s hold, then four times the orc's panel, "is
+   turned" typed, the effect picture's frames (1.9–2.0 s a creature at speed 4), no hold, the window cleared; the
+   Client's frames from the first orc on all have an exact DOSBox-X frame (the cleric differed in that run).
+   Destroyed: the same with "is destroyed" and the downed picture's pause (1.45 s a creature); 58 Client frames, 0
+   without an exact DOSBox-X frame. Nothing affected (a level-1 cleric's failed roll, both sides): the cleric's
+   line, row 24 blank 0.9 s, the message on row 24 0.9 s, the row and the window cleared. One difference found and
+   fixed: the Client blanked row 24 before typing the cleric's line; the program types it first (`CombatChooser.Notice`).
+   Tests: `CombatMessageTests.Curse_turned_and_destroyed_lines_show_the_creature_in_the_panel` (both programs).
+
+**The Amiga's routine** (hunk 4 +0x3252, the target test +0x3430; read s127 in `poramiga10`): a straight
+translation of 0x13965 with the Amiga record's offsets (level +0x98, combat record pointer +0x10A, row +0x76, status
++0x10E / in play +0x10F): the same two draws in the same order (hunk 13 stub of the dice with (1, 12), then (1,
+20)), the same column and loop, the same target test (range 0xFF, +0x10 = 0, the lowest row above 0 and under 13),
+the same `left` / `count` rule, and the same calls for a creature affected (the scroll hunk 22 +0x1582 with delta
+3, the panel hunk 13 +0x3E4A, turned the effect message hunk 13 +0x53F2 with 1, destroyed the line hunk 13
++0x4970(creature, text, 10, 0) and the removal hunk 22 +0x10FE, the window cleared hunk 13 +0x4A8C), the row-24
+message hunk 13 +0x4928 when nothing was affected, the team count, the actions' end and the window cleared. **One
+difference**: after the cleric's line the Amiga calls the pause first (hunk 25 +0xD7A, Delay(speed · 5 ticks)) and
+blanks row 24 after it (hunk 19 +0x58A8); DOS fills row 24 first and then holds. So on the Amiga the menu stays
+under the cleric's line for the pause. Client: under the Amiga art `CombatChooser.Notice` writes row 24 after the
+pause (`AmigaHandlerRulesTests.The_Amigas_turn_undead_line_blanks_row_24_after_its_pause`); the other lines are
+DOS's (before s127 the Amiga art kept all four lines in the panel with a pause each, from no reading). Not run in
+FS-UAE.
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.
@@ -1255,5 +1296,5 @@ called once in `ScriptRunner.Ask` for every `DelayRequest` tagged `Animation`).
 
 - The abort question's wording and what it shows (0x27EF2); the 1–7 mode's repeat message (0x14B7F).
 - Sweep with a defender missing from the adjacent-enemy list.
-- Turn undead against real undead (no capture yet).
+- Turn undead against real undead (no capture; s127 ran it in DOSBox-X against orcs given a turn row, "Turn undead" D).
 - Status 8 after turn undead in the after-combat step.

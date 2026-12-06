@@ -221,6 +221,38 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
         _pass = pass;
     }
 
+    private readonly Dictionary<int, int> _owed = [];
+    private int _passFrame, _nextFrame;
+
+    /// <summary>
+    /// The frame the menu wait's passes show, or null (no passes running: the caller's own frame). A pass draws frame
+    /// DS:7247 through the recolour and then steps it, wrapping (<c>tpov_0104:0522</c>–<c>:05ac</c>: under $4CFF the
+    /// step is taken on every pass, not by the frame's delay), so a set of <paramref name="frames"/> frames shows
+    /// one frame a pass, each recoloured only on its own passes. DOSBox-X s127 (PIC 10's three frames under a test
+    /// script's $4CFF, 3000 cycles): PICTURE's draw frame 1 (3268 light red), then every 0.82 s frame 1 again (4168),
+    /// 2 (3241), 3 (3257), 1 (4885), 2 (4210), 3 (4231), 1 (5480) …
+    /// </summary>
+    public int? PassFrame(int frames)
+    {
+        lock (_frames)
+        {
+            if (!Stepped || _pass is not { } pass || frames < 1)
+                return null;
+            if (!Frozen)
+            {
+                long due = (Now() - _passesFrom).Ticks / pass.Ticks;
+                for (long n = Math.Min(due - _passes, 1000); n > 0; n--)
+                {
+                    _passFrame = _nextFrame % frames;
+                    _owed[_passFrame] = _owed.GetValueOrDefault(_passFrame) + 1;
+                    _nextFrame = (_passFrame + 1) % frames;
+                }
+                _passes = Math.Max(due, _passes);
+            }
+            return _passFrame;
+        }
+    }
+
     /// <summary>Frame <paramref name="frame"/> (<paramref name="p"/>, the composed DOS frame) recoloured once more
     /// (<see cref="Stepped"/>: once for each draw asked since the last one, or as it stands).</summary>
     public DaxPicture Draw(int frame, DaxPicture p)
@@ -231,14 +263,13 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
         {
             if (!_frames.TryGetValue(frame, out var px))
                 _frames[frame] = px = p.Items[0].ToArray();
-            if (Stepped && !Frozen && _pass is { } pass)
+            int passes = 0;
+            if (Stepped && _pass is not null)
             {
-                long due = (Now() - _passesFrom).Ticks / pass.Ticks;
-                if (due > _passes)
-                    Interlocked.Add(ref _draws, (int)Math.Min(due - _passes, 1000));
-                _passes = due;
+                PassFrame(1); // a caller that did not ask for the passes' frame: every pass is this frame's
+                _owed.Remove(frame, out passes);
             }
-            for (int n = Stepped ? Interlocked.Exchange(ref _draws, 0) : Frozen ? 0 : 1; n > 0; n--)
+            for (int n = Stepped ? Interlocked.Exchange(ref _draws, 0) + passes : Frozen ? 0 : 1; n > 0; n--)
                 CotabRecolour.Spirit(px, p.Height, p.Width / 8, random);
             return DaxPicture.Create(p.Width, p.Height, p.X, p.Y, [px.ToArray()], delay: p.Delay);
         }

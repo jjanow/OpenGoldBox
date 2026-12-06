@@ -179,7 +179,12 @@ public static class EclProfiles
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
-            ViewModeDraws3D = true,              // [?] SotSB's redraw not read: PoR's shape on its own cell $4BE6
+            // The redraw tpov_0174:0034 (read s127, sotsb-party.md §4a): nothing while DS:67F5 is set; its 3D test is
+            // $4BE6 ≠ 0 or $4C38 ≠ 0 (globals words 0x1CC, 0x270), no view-mode byte. [?] $4C38 has no hook here.
+            ViewModeDraws3D = false,
+            RedrawSkippedOnLeaveArea = true,
+            NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_00d6:08c3's A, the redraw); [?] $4CFD too
+            CommandLineGameMode = 4,             // tpov_00d6:08c3 reads keys only with DS:67E7 = 4
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
             NewGameDisks = (2, 1),

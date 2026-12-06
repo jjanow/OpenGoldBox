@@ -99,6 +99,16 @@ public sealed partial class ClientSettings
     public bool AfterDefeatMenu { get; set; }
 
     /// <summary>
+    /// QoL, <b>on by default</b> (user s126; the first option that ships on), off = original: the ending's timed pages
+    /// wait for a key, a click or a pad button, so nobody misses them: Pool of Radiance's three pages (the program
+    /// waits for no key in its end game: the dragon and the spirit go on looping while a page waits, and the last
+    /// page's wait stands in for its three pauses) and the spirit's page of Curse's (the only one the program does
+    /// not end on a key). Changed on the OPTIONS page's ENDING PAGES row (<see cref="SettingToggle.EndingPages"/>) or
+    /// with <c>--ending-wait</c> / <c>--no-ending-wait</c>.
+    /// </summary>
+    public bool EndingPagesWait { get; set; } = true;
+
+    /// <summary>
     /// QoL, off = original: Confirm (or a click) ends a pause early, and keys pressed during a pause are dropped. The
     /// original's pauses cannot be cut short and a key pressed meanwhile waits for the next key read, which keeps only
     /// the last one (docs/re/view3d.md "Keys while the program is busy").

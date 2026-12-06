@@ -366,7 +366,7 @@ minutes, minutes is non-zero:
 6. the preparation timers (0x248D6), then the hourly base count (0x2497E);
 7. when $6DD2 > 0: DS:49FB + 1; at $6DD2 or more DS:49FB := 0 and 1d100 (the dice routine through 00B0:0048, the
    generator's `Random(100) + 1`) ≤ $6DD3 interrupts: the message box cleared, the rest time shown, the interruption
-   message 0x24A45 (white, row 19), a key; the loop ends and the routine returns true.
+   message 0x24A45 (white, row 19), PauseOnly (START 0x7E4E; no key); the loop ends and the routine returns true.
 
 Then the text box is cleared and DS:6DDA := 0.
 
@@ -378,8 +378,23 @@ changed): a rest-time line on every screen refresh, nine lines 13–25 ms apart 
 stood 0.90 s. The Client took one update a tick (4.8 s a rested day at 60 Hz, s40); since s125 it takes one per
 rest-time line it draws, as on Curse (`CampScreens.RestUi.StopAsked`: a day's 57 lines in 57 frames, 0.95 s), so a
 key is answered at the frame after a line, at most four ticks (12 ms of the program's time) late, and the clock stops
-on a line's tick + 1. `[?]` A whole uninterrupted day not timed (the nine lines are the measurement); the Amiga's
-rest keeps a frame a tick, not measured. Tests: `CampScreenTests.A_days_rest_takes_a_frame_per_line`,
+on a line's tick + 1. **A whole day, s127** (the same run with a save whose script area is the test tool's EXITs and
+whose $6DD2 / $6DD3 are 0, so no roll: `por_test_saves.py` slot I with save words 2049 + 2 × 0x2D2 / 0x2D3 zeroed;
+REST TIME 01:00:00, `r` at 0.41 s): row 17 changed on 44 refreshes in a row, 0.467–1.184 s (16.7 ms apart), the first
+shown 00:23:35, the last 00:00:00: 288 ticks in 0.72 s, 2.5 ms a tick, so of the 57 lines the program draws 44 reach
+the screen. Then the heal line typed over four refreshes (1.184–1.251 s), standing until 2.153 s with no key
+pressed, the box cleared and the camp menu back. The Client on the same save: 58 changes 0.446–1.393 s (57 lines,
+0.95 s), the heal line 0.91 s, the clear. The 0.23 s is machine time (no wait in the loop; rule: every line a frame),
+nothing to change. **The rest's messages read no key** (s127; the spec said "a key" and the Client waited for one):
+the heal 0x2463D, the finishes' message 0x2A332 (camp branch) and the interruption in 0x24A66 all end in START
+0x7E4E (PauseOnly, Delay(DS:49E2 × 225 ms)) and START 0x2383; `CampScreens.RestUi.Hold`, test
+`CampScreenTests.The_rest_lines_hold_the_game_speed_with_no_key`. **The Amiga's rest pace, read s127** (`poramiga10`, the loop hunk 1 +0x34BA, decompiled whole with its callees): the
+same steps in the same order and no wait: the key check hunk 1 +0x03AC is a GetMsg / ReplyMsg on the window's port
+(no Wait), the rest-time line +0x2F16 is the string routine hunk 25 +0xC3C (SetDrMd, Move, SetAPen, Text, twice) and
+the character routine +0xA4E, the tick's routines (+0x2D84, +0x2CDA, +0x3192, +0x33A8, +0x3432) call no dos Delay and
+no WaitTOF; only the messages pause (the timed pause hunk 25 +0xD7A). So its pace is the 68000's own (machine time,
+not measured in FS-UAE), and the Client's Amiga pages take a frame per rest-time line as DOS (was a frame a tick,
+4.8 s a day). Tests: `CampScreenTests.A_days_rest_takes_a_frame_per_line`,
 `A_key_during_the_rest_asks_to_stop`. Client run (s40, a frame a tick then) on Xvfb (save A, camp Rest, 1 day set): a space 1.3 s in brought the stop question with "00:15:50" left
 (row 24 the question and Yes / No, the position line still at the start time); Yes ended the rest with the clock at
 19:00 (10:50 + 8:10). The amount input (0x24F1D) in the same run (loot Take, gems, maximum 2): "1234567" shows "2"
@@ -414,7 +429,7 @@ cleared and count := 0; then word[unit] − count and the carry.
 
 **Heal (0x2463D)**: DS:6DD8 + 1; at 0x120 (288 ticks, a day) each party member is healed 1 HP through 0x2C647 without
 bypass (`spells-effects.md`); the rest time shown, the heal message 0x24623 (row 19), the party list redrawn when
-anyone healed, a key, the box cleared, DS:6DD8 := 0. The message comes even when nobody healed.
+anyone healed, PauseOnly (START 0x7E4E; no key), the box cleared (START 0x2383), DS:6DD8 := 0. The message comes even when nobody healed.
 
 **Preparation (0x248D6, 0x2497E)**: each tick every member's timer goes down by one (a byte: 0 wraps to 255). When it
 is 0 and record 0x2C is 0, the next pending spell is finished: scribing first (0x247B3), else memorising (0x246F1);

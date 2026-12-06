@@ -36,6 +36,7 @@ public static class OptionGroups
     public static IReadOnlyList<SettingToggle> General(ClientSettings settings, OptionHooks hooks) =>
     [
         SettingToggle.AfterDefeat(settings, hooks.Saved),
+        SettingToggle.EndingPages(settings, hooks.Saved),
         SettingToggle.Animation(settings, hooks.Animation, hooks.Saved),
         SettingToggle.AmigaAltKeys(settings, hooks.AmigaAltKeys, hooks.Saved),
         SettingToggle.AmigaGridOffText(settings, hooks.AmigaGridOffText, hooks.Saved),

@@ -290,11 +290,11 @@ public sealed class ExploreScreen : IScreen
             _lineAtCommand = StatusLine(_game, _player.CampingLine);
             _scriptAtCommand = _game.Vm.CurrentScript;
         }
-        // Curse (tpov_0099:0b35, read s125): the command read clears the text window (1, 17)–(38, 22) on its way out
-        // when a PRINT / PRINTCLR, VMENU or ENCMENU wrote since the last read (DS:8B80 = 0, then := 1): the keys that
-        // end the read (Up, E, L), not a turn, A, S, C or V. PoR: [?] not read; cleared on a step.
-        if (command == AreaCommand.Forward
-            || (command is AreaCommand.Look or AreaCommand.Encamp && CotabPictures.Applies(_game.Memory)))
+        // The command read's way out (PoR 0x17054 at tpov_0072:0d22, read s127; Curse tpov_0099:0b35, s125) clears the
+        // text window (1, 17)–(38, 22) when a PRINT / PRINTCLR, VMENU or ENCMENU wrote since the last clear (DS:84E4 /
+        // DS:8B80 = 0, then := 1): on the keys that end the read (Up, E, L; the overland's arrows), not on a turn, A,
+        // S, C or V.
+        if (_game.Loop.ReadClearsTextWindow(command))
             _player.Text.Clear();
         _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
         _runner.Start(() => _game.Loop.Execute(command));
@@ -349,7 +349,8 @@ public sealed class ExploreScreen : IScreen
     private void RunPass()
     {
         _player.Notice = null;
-        _player.Text.Clear(); // tpov_0099:0b35: DS:8B80 = 0 → the window (1, 17)–(38, 22) cleared, DS:8B80 := 1
+        if (_game.Loop.ReadClearsTextWindow(AreaCommand.Pass)) // tpov_0099:0b35: DS:8B80 = 0 → the window cleared, DS:8B80 := 1
+            _player.Text.Clear();
         _runner.Start(() => _game.Loop.Execute(AreaCommand.Pass));
         if (_runner.Fault is { } e)
             Report(e);
@@ -1529,7 +1530,8 @@ public sealed class ExploreScreen : IScreen
     /// Curse's big-picture screen (<c>tpov_0110:087a</c>): the full window with the divider at row 16 (<c>root:1582</c>),
     /// BIGPIC <see cref="BigPictureDraw.Id"/> at pixel (8, 8) (an empty store or a missing block: the frame alone), a PIC
     /// drawn since at cell (3, 3) over it (PICTURE below 0x78), and in the overland's horizontal menus the marker
-    /// blinking (<see cref="CotabPictures.MarkerBlinks"/>). No party list, view box or position line.
+    /// blinking (<see cref="CotabPictures.MarkerBlinks"/>). No view box or position line, and no party list until
+    /// a script switch ends in another mode than 3 (<see cref="BigPictureDraw.PartyListOver"/>).
     /// </summary>
     private void DrawBigPictureLayout(IndexedFrame f, TextFont font, BigPictureDraw big, PlayerRequest? pending)
     {
@@ -1539,6 +1541,15 @@ public sealed class ExploreScreen : IScreen
         Chrome.BraidCell(f, 39, 16, true);
         if (big.Id != 0xFF)
             _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
+        if (big.PartyListOver)
+        {
+            // The switch's end drew the list over the picture (tpov_00ed:0798; DOSBox-X s127): cells 17–38 of each
+            // member's row cleared first (root:17fd), and of the row after the last.
+            int members = _game.Memory.Party?.Members.Count ?? 0;
+            for (int row = 4; row <= 4 + members; row++)
+                Chrome.Clear(f, 17, row, 22);
+            DrawRoster(f, font);
+        }
         if (big.ViewOver && _game.Loop.InView3D)
         {
             // A 3D view redraw since (tpov_0116:0820): the view alone over the picture, no box; then the position line.
@@ -1626,7 +1637,7 @@ public sealed class ExploreScreen : IScreen
         DrawView(f, font);
         DrawRoster(f, font);
 
-        if (_player.Interface is not (Venue.Loot or Venue.Shop) && !_player.PositionLineErased) // START 0x3379 cases 1 and 6 draw no position line
+        if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory)) && !_player.PositionLineErased)
             Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
         if (pending is ChoiceRequest choice)
         {
@@ -1635,6 +1646,19 @@ public sealed class ExploreScreen : IScreen
                 Chrome.Text(f, font, 17, 13, Fit(MemberHint(input), 22), Chrome.Grey);
         }
     }
+
+    /// <summary>
+    /// Whether the interface's redraw draws the position line. PoR (START 0x3379): cases 1 (shop, temple) and 6 (loot)
+    /// draw none. Curse (<c>tpov_00ed:2a29</c>): mode 1 ends in the party list and the position line <c>:2b66</c>, so
+    /// the shop's and the temple's menu keep the line on row 15, on entry and after Buy / Heal and View (DOSBox-X s127:
+    /// "5,2 N 00:01" under the party list); mode 6 (loot) draws the list only.
+    /// </summary>
+    public static bool PositionLineShown(Venue? venue, bool cotab) => venue switch
+    {
+        Venue.Loot => false,
+        Venue.Shop => cotab,
+        _ => true,
+    };
 
     /// <summary>
     /// A party menu Load's vector 4 before START 0x3379 (<see cref="ClientPlayer.PartyMenuUnder"/>, DOSBox-X s42): the
@@ -1949,9 +1973,19 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private bool OverlandBoxed => OverlandUi.Boxed(_player) || _player.Interface is Venue.Camp or Venue.Shop or Venue.Loot;
 
-    /// <summary>The 88 × 88 3D view as last drawn from the game's state (kept for <see cref="ClientPlayer.ViewHeld"/>).</summary>
+    /// <summary>The 88 × 88 view box as last drawn from the game's state, a 3D view or the box of a mode that draws
+    /// none (kept for <see cref="ClientPlayer.ViewHeld"/>).</summary>
     private byte[]? _viewOnScreen;
     private const int ViewSize = 88;
+
+    /// <summary>Takes the view box's 88 × 88 pixels of <paramref name="f"/> as what the window shows now.</summary>
+    private void KeepView(IndexedFrame f)
+    {
+        var now = _viewOnScreen ??= new byte[ViewSize * ViewSize];
+        for (int y = 0; y < ViewSize; y++)
+            for (int x = 0; x < ViewSize; x++)
+                now[y * ViewSize + x] = f[ViewX + x, ViewY + y];
+    }
 
     private void DrawView(IndexedFrame f, TextFont font)
     {
@@ -1989,7 +2023,10 @@ public sealed class ExploreScreen : IScreen
         }
         else if (!_game.Loop.InView3D)
         {
-            _viewOnScreen = null;
+            // No view is drawn: the box keeps what the layout left in it. Kept like a 3D view, so a switch to a 3D
+            // script whose rule draws no view (Curse's tpov_003c:36d6 with DS:47FB = 0) does not bring the new
+            // script's view up before a routine draws it (ClientPlayer.ViewHeld).
+            KeepView(f);
             // A mode the redraw 0x2DCF4 draws nothing for (DS:49FA 0 or 5+ with $49E6 = 0), or no map in memory (a game
             // the Client entered without one; a load always has the map buffer, PorGame.Loaded).
             // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
@@ -2017,10 +2054,7 @@ public sealed class ExploreScreen : IScreen
         else
         {
             _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
-            var now = _viewOnScreen ??= new byte[ViewSize * ViewSize];
-            for (int y = 0; y < ViewSize; y++)
-                for (int x = 0; x < ViewSize; x++)
-                    now[y * ViewSize + x] = f[ViewX + x, ViewY + y];
+            KeepView(f);
         }
         if (ShownPicture is null || _player.ViewBlanked || _player.Interface == Venue.Shop)
             _pictureOnScreen = null;

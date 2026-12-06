@@ -219,6 +219,17 @@ public sealed class EclMemory
     public bool TypesText { get; set; } = true;
 
     /// <summary>
+    /// DS:84E4 (PoR; Curse DS:8B80), a program byte: 1 once the command read has cleared the text window since a script
+    /// last wrote there. Its only references (PoR <c>xrefs</c> s127, Curse s125): PRINT / PRINTCLR (PoR
+    /// <c>tpov_001f:0a18</c>, Curse <c>tpov_003c:0a2b</c>), VMENU (<c>:0f0f</c> / <c>:0ef0</c>) and ENCMENU (<c>:1f04</c> /
+    /// <c>:20c9</c>) store 0 as they begin; the command read's way out (PoR 0x17054 at <c>tpov_0072:0d22</c>, Curse
+    /// <c>tpov_0099:0b35</c>) tests it, clears cells (1, 17)–(38, 22) when it is 0 and stores 1
+    /// (<see cref="Explore.AreaLoop.ReadClearsTextWindow"/>). 0 from the start-up (the program's zeroed data); not
+    /// saved, and a Load does not touch it.
+    /// </summary>
+    public bool TextWindowCleared { get; set; }
+
+    /// <summary>
     /// The wait after each typed character while <see cref="TypesText"/> is set: PoR's START 0x777B Delay(DS:49E2 × 10)
     /// ms; Curse's printer root:50ae Delay(DS:4FC2 × 3) ms (its flag is DS:4FE2, which its fight clears for the fight:
     /// docs/re/cotab-fight.md "The fight, top level").

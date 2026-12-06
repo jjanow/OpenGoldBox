@@ -251,6 +251,24 @@ public partial class CotabSpellProgramTests
         }
     }
 
+    /// <summary>Cure Disease (tpov_00c2:30dc → :3037, docs/re/original-bugs.md): the program's copy of PoR's routine
+    /// still removes effect 0x32, PoR's rot, which in Curse is the hot Fire Shield; fixed, the shield stays and the
+    /// disease goes.</summary>
+    [OracleFact]
+    public void Cure_disease_leaves_a_hot_fire_shield_with_the_fix()
+    {
+        foreach (bool asProgram in new[] { true, false })
+        {
+            var (_, t, _) = HighCast(39, asProgram, (_, t) =>
+            {
+                foreach (byte id in new byte[] { 0x32, 0x8F, 0x22 })
+                    EffectHandlers.AddEffect(t, id, 10, 0, false);
+            });
+            var left = t.Effects.Select(e => e[0]).Where(id => id is 0x32 or 0x8F or 0x22).ToList();
+            Assert.Equal(asProgram ? [0x8F] : [0x32, 0x8F], left);
+        }
+    }
+
     /// <summary>Raise Dead the spell (tpov_00c2:451a) lowers the permanent Constitution and rebuilds max HP by the
     /// recalculation: neither of the temple's Raise Dead bugs is in it (cotab-spells.md §14).</summary>
     [OracleFact]

@@ -225,7 +225,7 @@ public sealed class HallView
             int b = scene.Amiga ? pictures.RunBase(img) : 0;
             // Later frames of a FINAL block are XOR deltas against the first (loader 0x2E170, as PIC; DOSBox-X s22: the
             // spirit's frames drawn raw showed speckled colours and a black box).
-            int k = Math.Clamp(layer.Frame, 0, img.Frames.Count - 1);
+            int k = Math.Clamp(scene.FrameOf(layer), 0, img.Frames.Count - 1);
             var p = k == 0 ? img.Frames[0] : ViewPictures.Composed(img.Frames[0], img.Frames[k]);
             if (p.Items.Count == 0)
                 continue;

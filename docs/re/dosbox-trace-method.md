@@ -269,7 +269,11 @@ probe's dragon fight (save E), every `SAVE/CHRDATAn.SAV` bytes 0x1E–0x21 = 15,
 20 s, Return, 3 s, Return, 3 s, P, 4 s, A, Return, 4 s, L, E, 5 s, B, 8 s: the first member's menu; A = the menu's
 Aim, C, C = Sleep's aim (Home / Down on the list for another spell), E then Y or N at the abort question, D, G =
 Done, Guard. PoR: `fight_save.py BASE OUT 1C0B0004000400042400 --hp 200 --spells 5:21 --spells 4:1`; 15 s, Return,
-3 s, Return, 3 s, Return, 4 s, L, 2 s, A, 6 s, Up, 8 s: the fight. Results: the two specs.
+3 s, Return, 3 s, Return, 4 s, L, 2 s, A, 6 s, Up, 8 s: the fight. Results: the two specs. s127 additions: a begun
+cast (Curse: bytes 0x1E–0x21 = 34, 47, 21, 15 and Fireball, the list's lit row; PoR: `--spells N:3,21` and Cure
+Light Wounds, Home on the list) and an item's aim (Curse: `SAVE/CHRDATAn.SWG` = ITEM4.DAX block 32 record 7, the
+Wand of Magic Missiles, with +0x2A..+0x2D zeroed and +0x34 = 1, then U, U; PoR: `--item N:MON2ITM.DAX:94:0`, then
+U, End until the wand, U). PoR's lists move with Home / End, not the arrow keys.
 
 ## Stack cell watch (Curse)
 
@@ -303,7 +307,7 @@ test: `SAVE/CHRDATA1.SWG` = MON3ITM.DAX block 24 record 0 (the Ioun Stone, +0x3E
 +0x2A..+0x2D and the readied byte +0x34 zeroed. Keys: View `v`, Items `i`, Ready `r` on the lit first row. Measured
 s125 (`MACHINE=ega CYCLES=20000`; save A for the start menu, the area menu and the camp, the `cotab-after-combat.md` §8
 save E for the fight and the loot): start menu 3A2E, area menu 3A0E, camp 3A3A, fight View 39F8, fight Use 3B34, loot
-View 37D2. The resident probe does not move the program's stack (the values are offsets in its own stack segment).
+View 37D2; s127: the shop's View 39AA, the temple's View 39B8, the hall's View 38E6. The resident probe does not move the program's stack (the values are offsets in its own stack segment).
 
 ## Comparing a headless VM against a capture
 

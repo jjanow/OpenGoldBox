@@ -13,6 +13,8 @@ namespace GoldBox.Client.Play;
 /// cref="ClientPlayer.HeldPictureFrame"/>); the spirit's (block 0x4D, $4CFF) frames turn red as they are drawn
 /// (<see cref="CotabRecolouredPicture"/>). BIGPIC 122 covers the close-up. The fireworks <c>:09f4</c> run as the program
 /// (<see cref="CotabFireworks"/>, on the game's generator) over the screen they read back (<see cref="CotabFireworksSurface"/>).
+/// With <c>pagesWait</c> (QoL <see cref="ClientSettings.EndingPagesWait"/>) the one timed page, the spirit's page 4,
+/// waits for a key under the program's key line once the spirit has turned red; the fireworks run until a key either way.
 /// </summary>
 public static class CotabEndScreens
 {
@@ -20,13 +22,13 @@ public static class CotabEndScreens
     public const ushort KeyLine = 0x0D5B;
 
     public static void Run(ClientPlayer player, TextWindow text, Func<PlayerRequest, object?> ask, EclMemory memory,
-        Func<ushort, string?> unitText, string fallbackKeyLine, TurboPascalRandom? random = null)
+        Func<ushort, string?> unitText, string fallbackKeyLine, TurboPascalRandom? random = null, bool pagesWait = false)
     {
         random ??= new TurboPascalRandom((uint)Environment.TickCount);
         CotabEndGame.Begin(memory);
         try
         {
-            foreach (var step in CotabEndGame.Steps(memory.GameSpeed))
+            foreach (var step in CotabEndGame.Steps(memory.GameSpeed, pagesWait))
             {
                 CotabEndGame.Apply(memory, step);
                 switch (step)
@@ -104,9 +106,10 @@ public static class CotabEndScreens
                 {
                     player.HeldPictureFrame = k;
                     rc?.NextDraw();
-                    // The clock starts before the set is loaded (:0b8c, then tpov_0110:0103), so the first frame's
-                    // hold has run out by its first test: it stays for its two draws only.
-                    var hold = pass == 0 && k == 0 && delays.Count > 1 ? CotabEndGame.FirstFrameTime : FrameHold(speed, delays[k], rc is not null);
+                    // The loop's clock is read before the set is loaded (:0b8c, then tpov_0110:0103), so the program's
+                    // first frame loses the load's time from its hold (1.6 s and 1.1 s in DOSBox-X: gone after two
+                    // draws). The Client loads in no time, so the frame keeps its whole hold (machine time: rule b).
+                    var hold = FrameHold(speed, delays[k], rc is not null);
                     ask(new DelayRequest(hold) { Animation = true, Chained = true });
                 }
         if (rc is not null)

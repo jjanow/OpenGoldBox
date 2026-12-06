@@ -505,12 +505,14 @@ public class CampScreenTests
     /// <summary>
     /// Curse's rest lines (s117): the finishes' "has memorized" / "has scribed" (<c>tpov_00c2:648d</c>), the heal line
     /// (<c>tpov_00b6:08a1</c>) and the interruption (<c>tpov_00b6:0cef</c>) all hold <c>root:57f9</c>, speed × 100 ms,
-    /// and ask no key (DOSBox-X: Philippe's two spells 0.39 s each at speed 4). PoR's DOS program waits for a key.
+    /// and ask no key (DOSBox-X: Philippe's two spells 0.39 s each at speed 4). PoR's DOS program holds PauseOnly
+    /// (START 0x7E4E, speed × 225 ms) at the same three places and reads no key either (s127: 0x2463D, 0x2A332,
+    /// 0x24A66; DOSBox-X: the heal line 0.90 s at speed 4).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void The_rest_lines_hold_the_game_speed_with_no_key_on_curse(bool cotab)
+    public void The_rest_lines_hold_the_game_speed_with_no_key(bool cotab)
     {
         var who = Member("PHILIPPE");
         var (t, s) = Context(new Script(null, null, null, null), who);
@@ -523,10 +525,7 @@ public class CampScreenTests
         ui.Interrupted();
         Assert.Equal(4, s.Asked.Count);
         foreach (var r in s.Asked)
-            if (cotab)
-                Assert.Equal(TimeSpan.FromMilliseconds(400), Assert.IsType<DelayRequest>(r).Duration);
-            else
-                Assert.IsNotType<DelayRequest>(r);
+            Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), Assert.IsType<DelayRequest>(r).Duration);
     }
 
     /// <summary>

@@ -1050,13 +1050,28 @@ public sealed partial class FightMenu
 
     /// <summary>The same byte at the first aim of a cast, where Aim's frame lies deeper (Curse <c>tpov_008d:201c</c>:
     /// 0x1C at every fresh Cast, Sleep three times and Charm Person twice; PoR 0x14611: 0xA0, six casts). With 0x1C a
-    /// do-nothing first key goes 28 candidates on in a list of 29 or more, else to the first. [?] An item's aim
-    /// (Use) lies at another depth and was not measured: it starts like a cast.</summary>
+    /// do-nothing first key goes 28 candidates on in a list of 29 or more, else to the first. A spell begun earlier
+    /// and cast from the turn's start lies at another depth and holds the same (s127: Curse BP 3CFE 0x1C, a begun
+    /// Fireball; PoR BP 3DFE 0xA0, three begun Cure Light Wounds, one after another member's turn).</summary>
     public const byte CotabAimStepAtCast = 0x1C, PorAimStepAtCast = 0xA0;
 
-    /// <summary>The step byte of the menu's Aim (attack mode): it is a stack cell no call between two Aims of one
-    /// turn writes (DOSBox-X: Aim, Next, Exit, then View, Move or Use, Aim again: still 1), so a later Aim of the
-    /// turn starts with the step the last one ended on.</summary>
+    /// <summary>The same byte at the first aim of an item's spell (Use; DOSBox-X s127, a readied wand). Curse: 0x74
+    /// every time (the menu's Use at BP 3B92 three times, two boots, and View, Items, Use at BP 3A56). PoR (BP
+    /// 3C92): 0xFE twice (two members, with and without an Aim before), 0x20 once after keys the Items screen has no
+    /// use for: a leftover of the Items screen, the usual value is kept. Each goes to the list's first entry (the
+    /// aimer) in a list shorter than 116 / 254.</summary>
+    public const byte CotabAimStepAtItem = 0x74, PorAimStepAtItem = 0xFE;
+
+    /// <summary>What Curse's spell list leaves in the menu Aim's cell: the Cast entry's list page lies over it, so
+    /// after Cast and Exit from the list the next Aim of the turn starts at 0x1C whatever the step was (DOSBox-X
+    /// s127, three times: after Next, as the turn's first Aim, after Prev; keys on the list or none). PoR's list
+    /// leaves the cell alone (0x73 stayed, 1 stayed 1).</summary>
+    public const byte CotabAimStepAfterSpellList = 0x1C;
+
+    /// <summary>The step byte of the menu's Aim (attack mode): a stack cell that View, Move, Use and PoR's spell list
+    /// do not write between two Aims of one turn (DOSBox-X: Aim, Next, Exit, then one of them, Aim again: still 1),
+    /// so a later Aim of the turn starts with the step the last one ended on. Curse's spell list does write it
+    /// (<see cref="CotabAimStepAfterSpellList"/>).</summary>
     internal byte AimStepMenu = AimStepAtTurnStart;
 
     /// <summary>The step byte of a cast's aim: set when a cast starts its pick (<see cref="StartCastAim"/>), kept
@@ -1064,6 +1079,8 @@ public sealed partial class FightMenu
     internal byte AimStepCast;
 
     private void StartCastAim() => AimStepCast = Cotab ? CotabAimStepAtCast : PorAimStepAtCast;
+
+    private void StartItemAim() => AimStepCast = Cotab ? CotabAimStepAtItem : PorAimStepAtItem;
 
     /// <summary>
     /// 0x15B84 with its fly flag set (the call at 0x15FB4 after a key that is not Exit and left Aim not done): the cursor
@@ -1101,9 +1118,9 @@ public sealed partial class FightMenu
     /// </summary>
     public bool PickForItem(int spell)
     {
+        StartItemAim();
         if (Fight.Spells is not FightSpells fs)
             return false;
-        StartCastAim();
         while (true)
         {
             var (picked, targets, square) = AimSpell(spell);
@@ -1251,7 +1268,10 @@ public sealed partial class FightMenu
     {
         var c = Creature;
         var castable = Fight.Spells.Castable(Fight, c);
-        if (Chooser.ChooseSpell(this, castable) is not { } spell || spell <= 0)
+        var chosen = Chooser.ChooseSpell(this, castable);
+        if (Cotab)
+            AimStepMenu = CotabAimStepAfterSpellList;   // the list page's frames lie over the menu Aim's cell
+        if (chosen is not { } spell || spell <= 0)
             return false;
         switch (FightSpells.CombatCastStep(Fight.Spells, Record, spell, out sbyte initiative))
         {

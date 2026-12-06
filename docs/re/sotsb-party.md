@@ -160,6 +160,78 @@ case) and the face test `tpov_017e:0568`, so the profile keeps PoR's door rules 
 record through the partial layout, so a field it lacks throws rather than reading PoR's offset); the camp menu `tpov_00e1:30df`; the
 effect timeout.
 
+### 4a. The view redraw (`tpov_0174:0034`) and the command read (`tpov_00d6:08c3`), read s127
+
+Both decompiled whole (project `sotsb13`); Curse's counterparts are `tpov_010d:00ba` and `tpov_0099:08df`
+(`cotab-ecl.md` §7). Cells: globals DS:67C6 (word offset 2 × (cell − $4B00)), view DS:67CA.
+
+**The redraw `tpov_0174:0034`** (called by the loop's entry redraw after `tpov_0151:3031`, the Look pass, each
+pass after the step, and the switch):
+
+    if DS:8A52 == 9: DS:8DB6 = 0
+    if DS:67F5 == 0:
+        if word 0x1CC ($4BE6) == 0 and word 0x270 ($4C38) == 0:
+            if DS:8DB6 != 0: tpov_0178:0910()                      # the big-picture draw
+        else:
+            DS:89DB = tpov_017e:079a(y DS:89D8, x DS:89D7)         # the event byte
+            DS:89D2 = byte [DS:0AA8 + word 0x1FA], or word 0x1FC when DS:89DB >= 0x80   # the sky
+            if DS:6816 == 0:
+                if DS:A4CB == 0: DS:89D5 = 8
+                else: DS:89D3 = tpov_0174:0000(DS:8F4D); DS:89D4 = 3; DS:89D5 = 3;
+                      tpov_017e:015a(3, 3, DS:89D3, DS:89D2)
+            if word 0x1F6 ($4BFB) != 0: DS:89D6 = 0                # the area map flag
+            if word 0x3FA ($4CFD) != 0xFF: DS:89D6 = 0
+            tpov_017e:0815(facing DS:89D9, y, x)                   # the view
+        DS:8DB6 = 0
+
+Against Curse's:
+- The picture that keeps the screen is **PIC 9** (DS:8A52, the loaded set's id; Curse PIC 80 in DS:72A4), and the
+  redraw request is DS:8DB6 (Curse DS:759A).
+- The outdoor branch needs **both $4BE6 = 0 and $4C38 = 0**: a script that sets $4C38 gets the 3D view with $4BE6
+  clear. Curse tests $4BE6 alone. `[?]` $4C38's writers and meaning were not searched; the engine tests $4BE6 only.
+- The area map is switched off unless **$4CFD = 255** (Curse: only by $4BFB). `[?]` Not in the engine.
+- The backdrop: one colour routine `tpov_0174:0000` on DS:8F4D and the constants 3, 3 (Curse: three nested
+  routines on DS:7603 / 7602); the sky table is at DS:0AA8 (Curse DS:0A8A), still with no bound. `[?]` Bodies not
+  read (drawing).
+- The same: nothing at all while the leave flag DS:67F5 is set, no view-mode byte in the 3D test
+  (`EclAreaLoopRules.RedrawSkippedOnLeaveArea`, `ViewModeDraws3D = false`, set s127).
+
+**The command read `tpov_00d6:08c3`**: $7EC9 (view 0x592) = 0; the loop below only with DS:67E7 = 4, where the key
+byte and the done flag start at 0; then, as Curse's `:0b35`, the text window (1, 17)–(38, 22) is cleared when
+DS:A4CA = 0 (`root:1ee9`) and DS:A4CA = 1; the key byte is returned. Outside mode 4 the byte is the uninitialised
+local, as in Curse (taken as not E: `cotab-ecl.md` §7; `EclAreaLoopRules.CommandLineGameMode` = 4, set s127).
+
+The loop has **two menus**, switched by DS:A4D4 (cleared by the area loop before its first read):
+
+- DS:A4D4 = 0, the command line **"Move Area Cast View Encamp Search Look"** (`tpov_016b:03c9(&ext, 0, 1, 15, 10,
+  13, words, "")`, Curse's menu call; DS:8A88 = 1 before it, DS:8A61 saved before the branches and restored after):
+  - **M**: `tpov_016b:0d08` (`root:5712(0x28, 0, 0x18, 0)`, row 24 cleared) and DS:A4D4 = 1.
+  - A: with $4BFB = 0 the map flag DS:89D6 toggles and the view is drawn (`tpov_017e:0815`); else a string test
+    (`root:dc9e`, then a compare with the string at DS:A5E6) lets the map through, `[?]` not read (a debug or
+    parameter test by its shape); failing it, "Not Here" (`root:5f9d(0, 14, …)`) and the position line
+    `tpov_0151:316a`.
+  - C: DS:8A88 = 0; when the current record's byte 0x1A6 is 0, DS:8A61 = 1 and the cast menu `tpov_00e1:09d1`.
+  - V: DS:8A88 = 0, DS:8A61 = 1, `tpov_0100:0d0f`.
+  - E: ends the read (the loop runs the camp `tpov_0050:352b` with DS:8A61 = 1, restored after; no call of the
+    units' initialisers as Curse's `tpov_009d:0000`).
+  - S: $7ECA xor 1, the position line. L: $7ECA or 2, the clock `tpov_010c:033b(2, 1)`, the position line,
+    DS:67E1 = DS:67D9 (vector 1), ends the read.
+  - An extended key: the party selection `tpov_0100:39ae(key)` between `tpov_0151:0987(0, current)` and
+    `(1, current)` (the lit name off and on), then the position line. **No movement here.**
+- DS:A4D4 = 1, the move line **"Exit"** (the same menu call, one word): **E** sets DS:A4D4 = 0 (back to the
+  command line; the read goes on); up (0x48) runs the forward key `tpov_00d6:071b`, ends the read and draws the
+  position line; down / left / right turn the facing DS:89D9 by 4 / 6 / 2 (mod 8; left and right with the step
+  sound DS:19DA), recompute the wall ahead DS:89DA (`tpov_017e:0697`), draw the view and the position line. Each
+  of the four **stores 0 in the key byte**, so a step returns 0, never 'H' as in Curse. Other keys do nothing
+  (no party selection on this line).
+
+So walking in SotSB is behind **M** (Curse walks from the command line), the line returns to the commands with E,
+and DS:A4D4 stays set between reads: after a step the next read opens on the move line again.
+
+Engine: the profile's `CommandLineGameMode`, `RedrawSkippedOnLeaveArea`, `ViewModeDraws3D` and `NoAreaMapCell`
+($4BFB) follow this reading (s127). `[?]` Not built: the two-menu command line (the Client has no SotSB explore
+screen yet), the $4C38 and $4CFD tests, the string test of A.
+
 ## 5. Opcodes 0x1F and 0x3C at run time
 
 The run loop `tpov_0050:3bf2` (OVR 0x47FD) fetches the opcode byte and calls the dispatcher `tpov_0050:3980` (OVR 0x458B) while
@@ -175,3 +247,5 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 - The layout's other fields (portraits, icons, slots, spell book, item usability, base attacks, …): read with the
   routines that use them.
 - The door routines, the camp menu, the effect timeout, DS:7D44.
+- §4a: $4C38 (the redraw's second 3D test), $4CFD (area map off unless 255), A's string test against DS:A5E6, the
+  backdrop routine `tpov_0174:0000`; the two-menu command line is not built.

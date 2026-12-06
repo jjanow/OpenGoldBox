@@ -50,6 +50,31 @@ public class SettingToggleTests
         Assert.True(ClientSettings.FromJson(settings.ToJson()).AfterDefeatMenu);
     }
 
+    /// <summary>ENDING PAGES (<see cref="ClientSettings.EndingPagesWait"/>): the first option that ships on; a settings
+    /// file from before it reads as on; TIMED is the original.</summary>
+    [Fact]
+    public void Ending_pages_wait_for_a_key_by_default_and_can_be_timed()
+    {
+        var settings = new ClientSettings();
+        Assert.True(settings.EndingPagesWait);
+        Assert.True(ClientSettings.FromJson("{}").EndingPagesWait);
+        int saves = 0;
+        var t = SettingToggle.EndingPages(settings, () => saves++);
+        Assert.Equal("ENDING PAGES: WAIT FOR KEY", t.Row);
+        Assert.Contains("TIMED IS THE ORIGINAL GAME.", t.Explanation);
+        t.Flip();
+        Assert.False(settings.EndingPagesWait);
+        Assert.Equal("ENDING PAGES: TIMED", t.Row);
+        Assert.False(ClientSettings.FromJson(settings.ToJson()).EndingPagesWait);
+        t.Flip();
+        Assert.True(settings.EndingPagesWait);
+        Assert.Equal(2, saves);
+        Assert.Contains(OptionGroups.General(settings, new OptionHooks { Saved = () => { } }), o => o.Label == "ENDING PAGES");
+        Assert.True(ClientOptions.Parse(["--ending-wait"]).EndingPagesWait);
+        Assert.False(ClientOptions.Parse(["--no-ending-wait"]).EndingPagesWait);
+        Assert.Null(ClientOptions.Parse([]).EndingPagesWait);
+    }
+
     [Fact]
     public void The_options_page_flips_after_defeat_with_keys_pad_and_mouse()
     {

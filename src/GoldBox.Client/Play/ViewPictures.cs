@@ -133,9 +133,11 @@ public sealed class ViewPictures
                     return false;
                 int b = Base(img);
                 f.FillRect(x, y, Window, Window, (byte)b);
+                var rc = recolour is { } r && r.Id == v.Id && img.Variant == "dos" ? r : null;
+                frame = rc?.PassFrame(img.Frames.Count) ?? frame; // the menu wait under $4CFF: a frame a pass
                 if (frame > 0 && frame < img.Frames.Count)
                     p = Composed(p, img.Frames[frame]);
-                if (recolour is { } rc && rc.Id == v.Id && img.Variant == "dos")
+                if (rc is not null)
                     p = rc.Draw(frame, p);
                 Blit(f, x, y, 0, 0, p, b, transparent: false);
                 return true;

@@ -182,6 +182,178 @@ public class CotabViewRedrawTests
         }
     }
 
+    /// <summary>The game's scripts plus whole test blocks of our own by id.</summary>
+    private sealed class WithTestScripts(GoldBox.Core.Ecl.IEclScriptSource inner, Dictionary<int, byte[]> scripts)
+        : GoldBox.Core.Ecl.IEclScriptSource
+    {
+        public byte[]? LoadBlock(int disk, int id) =>
+            scripts.TryGetValue(id, out var script) ? [0, 0, .. script] : inner.LoadBlock(disk, id);
+    }
+
+    /// <summary>Rows 1–15 of the whole screen (the window a big picture fills) of the frame the screen draws now.</summary>
+    private static byte[] Window(Rig r)
+    {
+        var f = new IndexedFrame(320, 200);
+        r.Screen.Draw(f, r.Input);
+        var v = new byte[320 * 120];
+        for (int y = 0; y < 120; y++)
+            for (int x = 0; x < 320; x++)
+                v[y * 320 + x] = f[x, 8 + y];
+        return v;
+    }
+
+    /// <summary>
+    /// An outdoor test script 98 (vector 4 = SAVE #0, [$4BE6]; vector 0 = <paramref name="draw"/>, a one-word HMENU,
+    /// SAVE #1, [$4BE6], NEWECL 97) and a 3D one that loads no files (97: vector 0 = PRINTCLR, the HMENU; its init
+    /// stores $4BE6 = 1 raw, so the mode 4 comes from 98's store).
+    /// </summary>
+    private static void OutdoorAndIndoor(Rig r, params byte[] draw)
+    {
+        byte[] outdoor =
+        [
+            0x01, 0x01, 0x20, 0x80, 0x01, 0x01, 0x1F, 0x80, 0x01, 0x01, 0x1F, 0x80, 0x01, 0x01, 0x1F, 0x80,
+            0x01, 0x01, 0x14, 0x80,
+            0x09, 0x00, 0x00, 0x01, 0xE6, 0x4B, 0x00,                  // $8014 SAVE #0, [$4BE6]; EXIT
+            0x00, 0x00, 0x00, 0x00, 0x00,                              // $801F EXIT (vectors 1–3)
+            .. draw,                                                   // $8020
+            0x2B, 0x01, 0x79, 0x7F, 0x00, 0x01, 0x80, 0x03, 0x5C, 0x12, 0x54, // HMENU [$7F79], #1, "WAIT"
+            0x09, 0x00, 0x01, 0x01, 0xE6, 0x4B,                        // SAVE #1, [$4BE6]
+            0x20, 0x00, 0x61,                                          // NEWECL 97
+            0x00,
+        ];
+        byte[] indoor =
+        [
+            0x01, 0x01, 0x20, 0x80, 0x01, 0x01, 0x1F, 0x80, 0x01, 0x01, 0x1F, 0x80, 0x01, 0x01, 0x1F, 0x80,
+            0x01, 0x01, 0x1F, 0x80,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // $8014–$801F EXIT (vectors 1–4)
+            0x12, 0x80, 0x03, 0x40, 0x11, 0xC5,                        // $8020 PRINTCLR "PAGE"
+            0x2B, 0x01, 0x79, 0x7F, 0x00, 0x01, 0x80, 0x03, 0x5C, 0x12, 0x54, // HMENU [$7F79], #1, "WAIT"
+            0x00,
+        ];
+        r.Game.Vm.Scripts = new WithTestScripts(r.Game.Vm.Scripts!, new() { [98] = outdoor, [97] = indoor });
+        r.Game.Memory.Write(0x7EE1, 255);                  // a whole picture, not a head and body
+    }
+
+    /// <summary>
+    /// The switch's rule draws no view from the outdoor mode to the 3D one either while DS:47FB is 0
+    /// (<c>tpov_003c:36d6</c>–<c>:3706</c>: no LOADFILES since the area loop started), so what the window held
+    /// stays: the outdoor script's big picture (PICTURE 121), its CLEARBOX blank or its PIC, under the 3D script's
+    /// entry page and on the command line after it. The 3D view comes at the next routine that draws it (a turn:
+    /// the view's 88 × 88 pixels and the position line's cells 17–38, alone over a big picture).
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void A_big_picture_stays_after_a_switch_to_a_3D_script_that_draws_no_view() => WindowStays(0);
+
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void A_clearbox_blank_stays_after_a_switch_to_a_3D_script_that_draws_no_view() => WindowStays(1);
+
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void A_picture_stays_after_a_switch_to_a_3D_script_that_draws_no_view() => WindowStays(2);
+
+    /// <summary>The box of the outdoor mode with nothing in it (no big picture, CLEARBOX blank or PIC up: the state
+    /// forced here, the kept 3D view dropped as a routine that draws the window does) stays too: the Client drew
+    /// the new script's 3D view at once.</summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void An_empty_box_stays_after_a_switch_to_a_3D_script_that_draws_no_view() => WindowStays(3);
+
+    /// <summary>
+    /// The same from an empty big-picture frame, against DOSBox-X (s127; `cotab_test_save.py GAME GAME/SAVE B --script 1
+    /// --pos 7,13,2 --cell 0x4BF2=0 --cell 0x4BE6=0` with block 1 replaced by the outdoor script and block 97 the 3D
+    /// one: Load, Begin, shot, Return, shot, Return, shot, Right, shot): the page alone (110 pixels, 0 in the
+    /// window), then the party list over the frame's right half (1620 pixels in rows 1–15), then the view's box
+    /// (3784) and the position line (196).
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void An_empty_big_picture_frame_gets_the_party_list_at_the_switchs_end_and_the_view_at_a_turn() => WindowStays(4);
+
+    private static void WindowStays(int content)
+    {
+        var r = Start();
+        try
+        {
+            var first = View(r);
+            byte[] draw = content switch
+            {
+                0 => [0x0E, 0x00, 0x79],                   // PICTURE 121: the big picture
+                1 => [0x3D],                               // CLEARBOX: the 3D layout, its box blank
+                2 => [0x3D, 0x0E, 0x00, 0x01],             // CLEARBOX; PICTURE 1: a PIC in the box
+                _ => [],
+            };
+            OutdoorAndIndoor(r, draw);
+            Enter(r, 98, 2);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the outdoor script's menu
+            if (content == 0)
+                Assert.Equal((byte)121, r.Game.Memory.BigPictureShown?.Id);
+            if (content == 3)
+                r.Player.ViewDrawn();                      // the kept 3D view is gone from the window
+            if (content == 4)
+            {
+                // The outdoor redraw with an empty store (tpov_0110:087a: the frame alone), as the program shows a
+                // test save that starts outdoors in a script with no files (DOSBox-X s127).
+                r.Game.Memory.BigPicture = 0xFF;
+                CotabPictures.Draw(r.Game.Memory);
+            }
+            var old = Window(r);
+            var oldView = View(r);
+            Assert.True(Apart(first, oldView) > 1000);     // not script 1's view any more
+            r.Game.Memory.FilesLoadedSinceSwitch = false;  // DS:47FB = 0: no LOADFILES since the loop's start
+            Return(r);
+            Assert.Null(r.Runner.Fault);
+            Assert.Equal(97, r.Game.Vm.CurrentScript);
+            Assert.Equal(4, r.Game.Memory.GameMode);
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the 3D script's page; the switch drew no view
+            Assert.Equal(0, Apart(oldView, View(r)));
+            if (content == 0)
+                Assert.Equal(0, Apart(old, Window(r)));
+            Return(r);                                     // the switch ends: the command line, the window as it was
+            Assert.Null(r.Runner.Fault);
+            Assert.Equal(0, Apart(oldView, View(r)));
+            if (content is 0 or 4)
+            {
+                // ... but for the party list the switch's end draws in mode 4 (tpov_00ed:0798), over the picture:
+                // the headings at row 2, the six rows from row 4 and the cleared row after them, cells 17–38.
+                var listed = Window(r);
+                int inList = 0, elsewhere = 0;
+                for (int y = 0; y < 120; y++)
+                    for (int x = 0; x < 320; x++)
+                        if (old[y * 320 + x] != listed[y * 320 + x])
+                        {
+                            if (x >= 17 * 8 && x < 39 * 8 && y + 8 >= 2 * 8 && y + 8 < 11 * 8)
+                                inList++;
+                            else
+                                elsewhere++;
+                        }
+                Assert.Equal(0, elsewhere);
+                Assert.True(inList > 1000, $"{inList}");
+                if (content == 4)
+                    Assert.Equal(1620, inList);            // DOSBox-X s127: the list over an empty big-picture frame
+                old = listed;
+            }
+            Press(r, GameAction.TurnRight);                // a turn draws the view
+            Wait(r);
+            var turned = Window(r);
+            int inBox = 0, outside = 0;
+            for (int y = 0; y < 120; y++)
+                for (int x = 0; x < 320; x++)
+                    if (old[y * 320 + x] != turned[y * 320 + x])
+                    {
+                        if (x >= ViewX && x < ViewX + Size && y + 8 >= ViewY && y + 8 < ViewY + Size)
+                            inBox++;
+                        else if (y + 8 < 15 * 8 || x < 17 * 8 || x >= 39 * 8) // not the position line
+                            outside++;
+                    }
+            Assert.True(inBox > 1000, $"{inBox}");
+            if (content is 0 or 4)
+                Assert.Equal(0, outside);
+            // (DOSBox-X s127: 3784 pixels in the box and the line's 196; its test save loads no map or wall set, so
+            // the view itself is not this rig's.)
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
     /// <summary>The count of each colour index in the 88 × 88 view window.</summary>
     private static int[] Colours(byte[] view)
     {
@@ -285,6 +457,84 @@ public class CotabViewRedrawTests
                 var kept = View(r);
                 Assert.Equal(0, Apart(kept, View(r)));     // no further recolour
             }
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A set of several frames under a script's own $4CFF (s127; no shipped script has one): the menu wait's pass draws
+    /// frame DS:7247 through the recolour and steps it on every pass (<c>tpov_0104:0522</c>–<c>:05ac</c>), so each
+    /// frame is recoloured on its own passes only. DOSBox-X (3000 cycles; a test script SAVE #1, [$4CFF]; PICTURE
+    /// #10; a press-Return HMENU; PIC 10 has three frames): light red pixels 3268 at PICTURE (frame 1), then 0.82 s
+    /// apart 4168 (frame 1 again), 3241 (2), 3257 (3), 4885 (1), 4210 (2), 4231 (3), 5480 (1) …
+    /// </summary>
+    [Fact]
+    public void A_set_of_several_frames_under_4CFF_shows_a_frame_a_pass_each_recoloured_on_its_own_passes()
+    {
+        var now = TimeSpan.FromSeconds(5);
+        var rc = new CotabRecolouredPicture(10, new GoldBox.Core.Ecl.TurboPascalRandom(7)) { Stepped = true, Now = () => now };
+        var frames = Enumerable.Range(0, 3).Select(k => GoldBox.Data.Dax.DaxPicture.Create(88, 88, 0, 0, [Enumerable.Repeat((byte)(k + 1), 88 * 88).ToArray()])).ToArray();
+        int Red(int f) => rc.Draw(f, frames[f]).Items[0].Count(c => c == 12);
+        Assert.Null(rc.PassFrame(3));                       // no menu yet: the caller's own frame
+        rc.NextDraw();                                      // PICTURE's own draw: frame 1 once
+        int first = Red(0);
+        Assert.InRange(first, 1700, 2200);                  // a quarter of 7744
+        rc.StartPasses(CotabEndGame.SpiritPassTime);
+        Assert.Equal(0, rc.PassFrame(3));
+        Assert.Equal(first, Red(0));
+        var red = new int[3];
+        red[0] = first;
+        foreach (int f in new[] { 0, 1, 2, 0, 1, 2, 0 })    // pass 1 draws frame 1 again, then 2, 3, 1 …
+        {
+            now += CotabEndGame.SpiritPassTime;
+            Assert.Equal(f, rc.PassFrame(3));
+            for (int other = 0; other < 3; other++)
+                if (other != f)
+                    Assert.Equal(red[other], Red(other));   // the frames not drawn this pass stay as they were
+            int grown = Red(f);
+            Assert.True(grown > red[f] + 500, $"frame {f}: {red[f]} -> {grown}");
+            Assert.Equal(grown, Red(f));
+            red[f] = grown;
+        }
+        rc.Frozen = true;                                   // the menu's key
+        now += CotabEndGame.SpiritPassTime * 5;
+        Assert.Equal(0, rc.PassFrame(3));
+        Assert.Equal(red[0], Red(0));
+    }
+
+    /// <summary>
+    /// CALL $C01E moves the party and draws nothing: the window shows the old square until the script's CALL $2E10
+    /// (s127, DOSBox-X at 3000 cycles against the Client on script 33's walk $8113, which runs CALL $C01E, DELAY,
+    /// CALL $2E10, DELAY per square: the program's view changes 0.49–0.52 s after a turn and 0.91–0.92 s after a
+    /// step's redraw, the Client's changed at the CALL $C01E, one DELAY early).
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void The_view_stays_after_a_scripts_step_until_its_redraw()
+    {
+        var r = Start();
+        try
+        {
+            var m = r.Game.Memory;
+            byte[] wait = [0x2B, 0x01, 0x79, 0x7F, 0x00, 0x01, 0x80, 0x03, 0x5C, 0x12, 0x54]; // HMENU [$7F79], #1, "WAIT"
+            byte[] code = [.. wait, 0x2D, 0x01, 0x1E, 0xC0, .. wait, 0x2D, 0x01, 0x10, 0x2E, .. wait, 0x00];
+            for (int i = 0; i < code.Length; i++)
+                m.Write((ushort)(0x9D00 + i), code[i]);
+            r.Game.Vm.Vectors[0] = 0x9D00;
+            Press(r, GameAction.Forward);
+            Wait(r);
+            Assert.Null(r.Runner.Fault);
+            var before = View(r);
+            var (x, y) = (m.Position.X, m.Position.Y);
+            Return(r);                                     // CALL $C01E, the second menu
+            Assert.NotEqual((x, y), (m.Position.X, m.Position.Y));
+            Assert.True(r.Player.ViewHeld);
+            Assert.Equal(0, Apart(before, View(r)));       // the old square's view
+            Return(r);                                     // CALL $2E10, the third menu
+            Assert.False(r.Player.ViewHeld);
+            Assert.True(Apart(before, View(r)) > 0);
         }
         finally
         {

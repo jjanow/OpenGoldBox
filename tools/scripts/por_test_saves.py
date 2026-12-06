@@ -46,6 +46,11 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  ECL2.DAX (save A's disk has none): vector 4 stores $49E6 = 0, vector 0 is PRINTCLR and a one-word
                  HMENU. The switch 0x3EFA goes from view mode 1 to 3 and draws no view (0x3FD2-0x3FF5): the old
                  script's 3D view stays under the page until the overland command routine draws its screen (s125)
+    load-text    vector 4 (run by the load, not vector 0) is a PRINTCLR of a short text and no menu (s127: the
+                 program's window is empty at the command line after the load)
+    step-text    the first step on prints a short text (PRINTCLR, no menu) and sets $9F10; later steps print
+                 nothing: the text stands in the text window at the command line until the command read clears it
+                 (0x17054 / DS:84E4; s127)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
@@ -115,6 +120,9 @@ NAMED = {
     + bytes([PRINT]) + text('DONE.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'),
     'long-text': bytes([PRINTCLR]) + text(('LONG TEST TEXT FOR THE PRINT ' * 9)[:255]) + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT'),
+    'load-text': bytes([PRINTCLR]) + text('A TEXT THE LOAD PRINTED.'),
+    'step-text': b'\x03\x01\x10\x9f' + imm(0) + b'\x16' + bytes([PRINTCLR]) + text('A TEXT THE STEP PRINTED.')
+    + bytes([SAVE]) + imm(1) + b'\x01\x10\x9f',
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
     'frame-spill': bytes([PRINTCLR]) + text('THE FIRST TEXT LINE ENDS ON COLUMN 38M') + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT') + bytes([PRINTCLR]) + text('SECOND TEXT.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1)
@@ -159,7 +167,7 @@ def add_ecl_block(path, block_id, script):
     path.write_bytes(struct.pack('<H', len(index)) + index + blob)
 
 
-VECTOR = {'camp-wipe': 2}  # the vector that runs the test code (0 unless named here)
+VECTOR = {'camp-wipe': 2, 'load-text': 4}  # the vector that runs the test code (0 unless named here)
 SETUPMON, APPROACH = 0x0C, 0x0D
 WAIT = bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT')
 # disk -> (map, wall-set ids, x, y, facing, close-up PIC) for the sprite-D-S saves: a corridor with two open squares

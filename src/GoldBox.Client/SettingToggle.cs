@@ -107,6 +107,23 @@ public sealed partial class SettingToggle
         };
 
     /// <summary>
+    /// QoL <see cref="ClientSettings.EndingPagesWait"/>: WAIT FOR KEY (the default) or TIMED (off, the original's pages
+    /// on the clock). Each change is saved; the running game reads the setting when its ending starts.
+    /// </summary>
+    public static SettingToggle EndingPages(ClientSettings settings, Action? saved = null) =>
+        new("ENDING PAGES", "TIMED", "WAIT FOR KEY", () => settings.EndingPagesWait, v =>
+        {
+            settings.EndingPagesWait = v;
+            (saved ?? settings.Save)();
+        })
+        {
+            Explanation = "THE PAGES OF THE GAME'S ENDING. WAIT FOR KEY: EACH PAGE STAYS UNTIL A KEY, A CLICK OR A " +
+                "PAD BUTTON, SO NOTHING IS MISSED; ITS ANIMATION PLAYS ON MEANWHILE. TIMED: THE PAGES CHANGE ON " +
+                "THE CLOCK, AS IN THE ORIGINAL GAME, WHERE THEIR TIME DEPENDS ON THE GAME SPEED. TIMED IS THE " +
+                "ORIGINAL GAME.",
+        };
+
+    /// <summary>
     /// QoL <see cref="ClientSettings.AnimationSpeed"/>: SLOWEST, SLOWER, ORIGINAL (off, the program's timings), FASTER,
     /// FASTEST, INSTANT. Each change is saved and handed to <paramref name="apply"/> (the running game's
     /// <see cref="Play.ScriptRunner.AnimationSpeed"/> and audio).

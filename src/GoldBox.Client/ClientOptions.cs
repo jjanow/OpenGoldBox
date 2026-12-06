@@ -63,10 +63,13 @@ public sealed record ClientOptions
     public bool? AmigaGridOffText { get; init; }
     /// <summary>--roster-deletes / --no-roster-deletes: the program's roster deletes on Save and Load (remembered; off by default).</summary>
     public bool? RosterDeletes { get; init; }
+    /// <summary>--ending-wait / --no-ending-wait: the ending's pages wait for a key (remembered; QoL, on by default;
+    /// <see cref="ClientSettings.EndingPagesWait"/>).</summary>
+    public bool? EndingPagesWait { get; init; }
     /// <summary>--debug / --no-debug: the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).</summary>
     public bool? DebugTools { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--debug|--no-debug] [--seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--debug|--no-debug] [--seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -95,6 +98,8 @@ public sealed record ClientOptions
                 "--no-amiga-grid-off-text" => o with { AmigaGridOffText = false },
                 "--roster-deletes" => o with { RosterDeletes = true },
                 "--no-roster-deletes" => o with { RosterDeletes = false },
+                "--ending-wait" => o with { EndingPagesWait = true },
+                "--no-ending-wait" => o with { EndingPagesWait = false },
                 "--debug" => o with { DebugTools = true },
                 "--no-debug" => o with { DebugTools = false },
                 "--sound" => Next() is var sw && (Audio.ClientAudio.Parse(sw) is not null || sw.Equals("off", StringComparison.OrdinalIgnoreCase))

@@ -8,6 +8,23 @@ namespace GoldBox.Client.Tests;
 /// <summary>The shop, temple, loot and camp screens driven with scripted answers (no window, no game files).</summary>
 public class VenueTests
 {
+    /// <summary>
+    /// The position line under the party list: PoR's shop, temple and loot redraw draw none (START 0x3379 cases 1
+    /// and 6); Curse's mode 1 draws it (<c>tpov_00ed:2a29</c>, DOSBox-X s127: the shop's and the temple's menu on
+    /// entry, after View and after Buy / Heal), its loot (mode 6) does not.
+    /// </summary>
+    [Theory]
+    [InlineData(null, false, true)]
+    [InlineData(null, true, true)]
+    [InlineData(Venue.Camp, false, true)]
+    [InlineData(Venue.Camp, true, true)]
+    [InlineData(Venue.Shop, false, false)]
+    [InlineData(Venue.Shop, true, true)]
+    [InlineData(Venue.Loot, false, false)]
+    [InlineData(Venue.Loot, true, false)]
+    public void The_position_line_stays_on_Curses_shop_and_temple_menu(Venue? venue, bool cotab, bool shown) =>
+        Assert.Equal(shown, GoldBox.Client.Screens.ExploreScreen.PositionLineShown(venue, cotab));
+
     /// <summary>Answers requests in order and keeps them for checks.</summary>
     private sealed class Script(params object?[] answers)
     {

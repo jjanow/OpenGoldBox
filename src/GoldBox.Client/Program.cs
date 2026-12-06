@@ -34,8 +34,9 @@ var settings = ClientSettings.Load();
 if (options.GameDirectory is not null || options.Stretch43 is not null || options.AmigaDirectory is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
     || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null
-    || options.DebugTools is not null)
+    || options.DebugTools is not null || options.EndingPagesWait is not null)
 {
+    settings.EndingPagesWait = options.EndingPagesWait ?? settings.EndingPagesWait;
     settings.DebugTools = options.DebugTools ?? settings.DebugTools;
     settings.RosterDeletes = options.RosterDeletes ?? settings.RosterDeletes;
     settings.AmigaAltKeys = options.AmigaAltKeys ?? settings.AmigaAltKeys;
@@ -189,6 +190,7 @@ else
             Resources = ClientResources.Load(content),
             Game = () => game,
             PlaySong = PlayAmigaSong,
+            EndingPagesWait = () => settings.EndingPagesWait,
         };
         JournalSetup(player, () => game, settings.Journal);
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.

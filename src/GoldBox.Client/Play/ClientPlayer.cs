@@ -862,7 +862,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
                 CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey],
-                    Game()?.Rng);
+                    Game()?.Rng, EndingPagesWait());
                 if (CotabEndSave is { } endSave)
                 {
                     // tpov_003c:3169..: the writes (DS:8B89 too), the hall tpov_00a7:01cc, the save question; the VM then
@@ -912,6 +912,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// as DOS fill-ins; the Amiga sequence has no place for them).
     /// </summary>
     public bool AmigaEndGame { get; set; } = true;
+
+    /// <summary>
+    /// QoL <see cref="ClientSettings.EndingPagesWait"/>: the ending's timed pages wait for a key (PoR's three pages,
+    /// Curse's page 4). Unset: off, the program's timed pages.
+    /// </summary>
+    public Func<bool> EndingPagesWait { get; set; } = () => false;
 
     /// <summary>The frame delays of <c>PIC</c> block <paramref name="block"/> of the current disk (DS:5376), or empty.</summary>
     public IReadOnlyList<uint> PictureDelays(int block)
@@ -1232,6 +1238,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public bool ViewHeld => _viewHeld;
     private volatile bool _viewHeld;
+
+    /// <summary>Curse's CALL $C01E (<see cref="GoldBox.Core.Game.IEncounterServices.ViewKept"/>): the party moved, the
+    /// window still shows the old square until a routine draws the view (the script's CALL $2E10, a command, an
+    /// interface).</summary>
+    public void ViewKept() => _viewHeld = true;
 
     /// <summary>The script switch starts a pass (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchStarted"/>).</summary>
     public void SwitchStarted() => _viewHeld = true;

@@ -285,7 +285,8 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// 0x292A2 (also spell 58): under the effect lock, the first target loses (each with a message) Cause Disease 0x22;
-    /// 0x2B and then its 0x2C and 0x1F; rot 0x32 and then its 0x39. True when any of 0x22, 0x2B, 0x32 went.
+    /// 0x2B and then its 0x2C and 0x1F; rot 0x32 and then its 0x39 (PoR only, see below). True when any of 0x22, 0x2B,
+    /// 0x32 went.
     /// </summary>
     private bool CureDisease()
     {
@@ -301,7 +302,11 @@ public sealed partial class FightSpells
             Effects.RemoveEffect(t, 0x2C);
             Effects.RemoveEffect(t, 0x1F);
         }
-        if (RemoveWithMessage(t, 0x32))
+        // Curse's copy tpov_00c2:3037 still takes 0x32 and 0x39, which in Curse are the hot Fire Shield and the
+        // engulf special (no Curse monster carries rot): Cure Disease on a hot Fire Shield's carrier ended the
+        // shield's hot half. An original bug, fixed (original-bugs.md "Curse: Cure Disease ends a hot Fire Shield");
+        // CotabAsProgram keeps the program's way for the oracle.
+        if ((!Cotab || CotabAsProgram) && RemoveWithMessage(t, 0x32))
         {
             any = true;
             Effects.RemoveEffect(t, 0x39);

@@ -10,7 +10,10 @@ namespace GoldBox.Core.Explore;
 /// <param name="ViewOver">The 3D view was drawn over it since (<c>tpov_0116:0820</c>: the 88 × 88 view alone at
 /// pixel (24, 24)), with the position line the command read and CALL $2E10 draw after it (<c>tpov_00ed:2b66</c>);
 /// the picture's other cells stay (DOSBox-X s117, a test save whose vector 0 is PICTURE 120 in script 1).</param>
-public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false);
+/// <param name="PartyListOver">The party list was drawn over it since (<c>tpov_00ed:0798</c> at the script switch's
+/// end <c>tpov_003c:3741</c>, in any mode but 3): the headings at row 2 and each member's row from row 4 with cells
+/// 17–38 cleared, one cleared row after the last (DOSBox-X s127: 1620 pixels of an empty big-picture frame).</param>
+public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false, bool PartyListOver = false);
 
 /// <summary>
 /// Curse's two picture stores and its big-picture routines (docs/re/cotab-ecl.md §5b; <c>tpov_0110</c>, <c>tpov_010d</c>):
@@ -106,6 +109,18 @@ public static class CotabPictures
     /// </summary>
     public static void Draw(EclMemory m) =>
         m.BigPictureShown = new BigPictureDraw(m.BigPicture, m.BigPicture == 0xFF ? 0 : m.BigPictureDisk);
+
+    /// <summary>
+    /// The party list draw <c>tpov_00ed:0798</c> at the script switch's end (<c>tpov_003c:3739</c>–<c>:3741</c>, on the
+    /// restored current character): nothing in mode 3 (DS:4FD3), else the list over whatever the screen holds. Over
+    /// the 3D layout it is the list drawn again; a big picture left up by a switch whose rule drew no view gets the
+    /// list over its right half (<see cref="BigPictureDraw.PartyListOver"/>).
+    /// </summary>
+    public static void SwitchEndPartyList(EclMemory m)
+    {
+        if (m.GameMode != 3 && m.BigPictureShown is { PartyListOver: false } big)
+            m.BigPictureShown = big with { PartyListOver = true };
+    }
 
     /// <summary>
     /// The view redraw <c>tpov_010d:00ba</c>: with PIC 80 loaded DS:759A := 0; then, unless the party left the area

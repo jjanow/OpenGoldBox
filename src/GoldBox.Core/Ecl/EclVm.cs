@@ -993,6 +993,7 @@ public sealed partial class EclVm
                 int count = LoadVariadic(info, () => { dst = DestWord(1); prompt = _strings[1]; });
                 var choices = Enumerable.Range(1, count).Select(Text).ToList();
                 ushort r = 0;
+                Memory.TextWindowCleared = false; // DS:84E4 := 0 (PoR tpov_001f:0f0f, Curse tpov_003c:0ef0)
                 HostCall("VerticalMenu", [prompt, .. choices], () => Num(r), () => r = Host.VerticalMenu(prompt, choices));
                 Memory.Write(dst, r);
                 return null;
@@ -1043,6 +1044,7 @@ public sealed partial class EclVm
                 bool clear = op == EclOpcodes.PrintClr;
                 // DS:4A00 = 1 (0x1763) for the text, 0 after it (0x17DC): PRINT always types and leaves typing off.
                 Memory.TypesText = true;
+                Memory.TextWindowCleared = false; // DS:84E4 := 0 (PoR tpov_001f:0a18, Curse tpov_003c:0a2b)
                 HostCall(clear ? "PrintClear" : "Print", [text], null, () => Host.Print(text, clear));
                 Memory.TypesText = false;
                 return null;
@@ -1096,6 +1098,7 @@ public sealed partial class EclVm
                 var menu = new EclEncounterMenu(Value16(1), Value16(2), Value16(3), DestWord(4), Values(5, 5),
                     [Text(10), Text(11), Text(12)], Value16(13), Value16(14));
                 ushort? r = null;
+                Memory.TextWindowCleared = false; // DS:84E4 := 0 (PoR tpov_001f:1f04, Curse tpov_003c:20c9)
                 HostCall("EncounterMenu",
                     [Num(menu.Monster), Num(menu.Distance), Num(menu.Picture), JsonlTraceWriter.Hex(menu.DestinationAddress),
                      .. menu.Reactions.Select(Num), .. menu.DistanceTexts, Num(menu.Move1), Num(menu.Move2)],
@@ -1896,6 +1899,8 @@ public sealed partial class EclVm
         LoadPending();
         if (ok && !ScriptChanged && Memory.Party is { } party)
             party.SetCurrent(saved);
+        if (ok && !ScriptChanged)
+            Explore.CotabPictures.SwitchEndPartyList(Memory); // tpov_00ed:0798 on the restored character (:3741)
         return last;
     }
 

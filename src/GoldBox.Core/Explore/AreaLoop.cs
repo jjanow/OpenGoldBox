@@ -211,6 +211,35 @@ public sealed class AreaLoop
     /// </summary>
     public bool ReadsNoKey => Vm.Profile.AreaLoop.CommandLineGameMode is { } mode && Memory.GameMode != mode;
 
+    /// <summary>
+    /// The keys that end the command read (PoR 0x17054, read s127; Curse <c>tpov_0099:08df</c>, s125): in the 3D view
+    /// (PoR DS:49FA = 1, Curse's mode 4) E, L and the Up arrow (after the forward key 0x16D58; a refused step ends it
+    /// too); on PoR's overland (DS:49FA 2–4) E, L and each of the four arrows; and the read that takes no key
+    /// (<see cref="AreaCommand.Pass"/>). The turns, A, S, C, V and every other key loop inside the routine.
+    /// </summary>
+    public bool EndsRead(AreaCommand command) => command switch
+    {
+        AreaCommand.Pass or AreaCommand.Look or AreaCommand.Encamp => true,
+        AreaCommand.Forward => !Overland.Commands(Memory),
+        AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth or AreaCommand.TravelWest => Overland.Commands(Memory),
+        _ => false,
+    };
+
+    /// <summary>
+    /// The command read's way out (PoR 0x17054's last lines <c>tpov_0072:0d22</c>–<c>:0d3a</c>, Curse
+    /// <c>tpov_0099:0b35</c>): when DS:84E4 (Curse DS:8B80, <see cref="EclMemory.TextWindowCleared"/>) is 0, the text
+    /// window (1, 17)–(38, 22) is cleared (START 0x4047(22, 38, 17, 1)) and the byte set to 1. True: the caller clears
+    /// the window before the command runs. So a text a script printed (PRINT, PRINTCLR, VMENU, ENCMENU) stays through
+    /// turns, A, S, C and V and goes at the next key that ends the read; a text from anything else is not cleared here.
+    /// </summary>
+    public bool ReadClearsTextWindow(AreaCommand command)
+    {
+        if (!EndsRead(command) || Memory.TextWindowCleared)
+            return false;
+        Memory.TextWindowCleared = true;
+        return true;
+    }
+
     /// <summary>The door and step rules of the running game (<see cref="EclAreaLoopRules.Doors"/>).</summary>
     public DoorRuleSet Doors => Vm.Profile.AreaLoop.Doors;
 

@@ -297,9 +297,12 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   panel; the panel goes at the end. **PoR's routine 0x13965 does the same** (read in `por13` s125: the cleric's
   line START 0x228C(0, 10), row 24 filled 0x2CED7, the hold 0x7E4E; nothing affected: the row-24 message START
   0x2233, colour 10; the window cleared 0x2383 at the end; s117's "PoR puts both lines in the panel" was not from
-  the program). The Client does this on both DOS games; the Amiga's routine is not read `[?]`, it keeps both lines in the panel
-  (`CombatChooser.Notice`; test `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`, both
-  programs): Curse's two frames match DOSBox-X outside the map (the dice differ); PoR's are not run in DOSBox-X.
+  the program). The Client does this on every program (`CombatChooser.Notice`; test
+  `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`, both programs): Curse's two frames match
+  DOSBox-X outside the map (the dice differ); PoR's were run in DOSBox-X s127 with the turned and destroyed lines
+  and match (`combat-menu.md` "Turn undead", where the Amiga's routine is read too: the pause before the row-24
+  blank). The row is filled after the cleric's line has been typed (seen in PoR s127; the calls come in the same
+  order here), so the menu stays under the typing.
 - **Turned and destroyed, seen in DOSBox-X (s121)**, `MACHINE=ega CYCLES=3000`, speed 4, every changed frame
   grabbed with its time. Curse ships no monster with a turn row (record +0xE9 is 0 in all 81 MON<n>CHA.DAX blocks),
   so the test copy gets one: `tools/scripts/cotab_mon_patch.py MON1CHA.DAX 83 0xE9=1` (Lizard Man, the skeleton's
@@ -605,9 +608,26 @@ and leave the same done, result, records, combat records, arena, items, effects,
     twice); through the abort question's No it keeps the last aim's step (Next 1, Prev 0xFF, Center
     0, Exit alone unchanged). 0x1C goes 28 candidates on in a list of 29 or more, else to the first entry.
   - Core: `FightMenu.AimStepAtTurnStart`, `CotabAimStepAtCast`; one cell for the turn's menu Aims, one for a cast's
-    aims (`original-bugs.md`). `[?]` not measured: an item's aim (Use: another depth; Core starts it like a cast),
-    a cast begun in an earlier round, and the turn menu's cell after a cast in the same turn (the cast's frames
-    lie over it; a cast that is aborted ends the turn, so no menu Aim follows one).
+    aims (`original-bugs.md`).
+  - **The three other paths (DOSBox-X, s127)**, the same probe and fight, every member with Stinking Cloud,
+    Fireball, Sleep, Magic Missile (`CHRDATAn.SAV` 0x1E–0x21 = 34, 47, 21, 15) and a readied Wand of Magic Missiles
+    (`SAVE/CHRDATAn.SWG` = ITEM4.DAX block 32 record 7, +0x2A..+0x2D zeroed, +0x34 = 1):
+    - **An item's aim** (Use; BP 3B92 from the menu's Use, BP 3A56 through View, Items, Use): **0x74** every time
+      (the menu's Use three times over two boots and two members, the View path once); kept through the abort
+      question's No, Next 1, Prev 0xFF as a cast's. 0x74 goes to the list's first entry (the aimer) in a list
+      shorter than 116. Core: `FightMenu.CotabAimStepAtItem` (`PickForItem`).
+    - **A cast begun earlier** (Fireball, casting time 3: "begins casting", then the turn's start casts it; BP 3CFE,
+      the cast from the list is BP 3CD6): **0x1C**, as a cast from the list. Core had this already (`CastNow`).
+    - **The menu's cell after Cast**: a finished or aborted cast ends the turn, so the only way back to the menu is
+      Exit from the spell list, and **Curse's spell list writes 0x1C over the menu Aim's cell**: Aim, Next, Exit,
+      Cast, Exit, Aim: 0x1C (not 1); Cast, Home, Exit, Aim as the turn's first Aim: 0x1C (not 0x73); Aim, Prev,
+      Exit, Cast, Down, Escape, Aim: 0x1C (not 0xFF). So after a look at the spell list a do-nothing key at Aim no
+      longer repeats the last step: it goes to the first entry (28 on in a list of 29 or more). Core:
+      `FightMenu.CotabAimStepAfterSpellList`, set by `Cast` once the list has been shown
+      (`FightMenuTests.The_spell_list_and_an_items_aim_leave_their_own_step_bytes`). PoR's list leaves the cell
+      alone (`combat-menu.md` "Aim").
+    - Seen on the way, not followed: the item's Aim menu came up with **Prev** lit, not Next (both Use paths; the
+      Items menu's lit entry, Use, was its second) `[?]` (the Client's lit entry there not compared).
 - PoR's 0x15D53 is the same routine (read in `por13` and run in DOSBox-X s125: `combat-menu.md` "Aim", the step
   byte): its space and Return make the last step again, its cell holds 0x73 at a turn's first Aim too. PoR's Target
   0x15438 was read for the square: it stores the creature's own square (0x31321 / 0x31349) as Curse's `:31d8`

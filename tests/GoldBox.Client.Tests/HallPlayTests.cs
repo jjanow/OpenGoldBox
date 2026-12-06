@@ -171,6 +171,88 @@ public class HallPlayTests
         Assert.Null(r.Player.Scene);
     }
 
+    /// <summary>
+    /// QoL "the ending's pages wait for a key" on: each of the three pages stands under the page prompt until a key
+    /// (or pad button: Confirm), a click or any other key; the dragon and the spirit loop on the scene's clock
+    /// meanwhile, and the three closing pauses are gone. Off is the test above (the player's default).
+    /// </summary>
+    [Fact]
+    public void End_game_pages_wait_for_a_key_a_click_or_a_pad_button_with_the_option_on()
+    {
+        if (Dir() is null)
+            return;
+        var r = Start();
+        Assert.False(r.Player.EndingPagesWait());                 // a bare player: the program's timed pages
+        r.Player.EndingPagesWait = () => true;
+        r.Game.Memory.GameSpeed = 9;   // 2 loops per animation
+        r.Input.SkipPauses = true;
+        r.Runner.Start(() => r.Player.EndGameSequence());
+        int frames = 0, waits = 0;
+        var looping = new List<int?>();
+        for (int guard = 0; r.Runner.Busy && guard < 20000; guard++)
+        {
+            Thread.Sleep(1);
+            switch (r.Runner.Pending)
+            {
+                case DelayRequest:
+                    Assert.Null(r.Player.Scene!.Loop);
+                    frames++;
+                    Press(r, GameAction.Confirm);
+                    break;
+                case KeyRequest k:
+                    Assert.True(k.PagePrompt);
+                    var scene = r.Player.Scene!;
+                    looping.Add(scene.Loop is null ? null : scene.Layers[^1].Block);
+                    if (scene.Loop is { } loop)
+                    {
+                        Assert.Equal(scene.Layers[^1].Block == 2 ? 4 : 6, loop.Holds.Count);
+                        Assert.Equal(loop.Frame(), scene.FrameOf(scene.Layers[^1]));
+                        Assert.Equal(0, scene.FrameOf(scene.Layers[0]));        // the arena picture under it stands
+                    }
+                    for (int i = 0; i < 5; i++)
+                        Frame(r);                                               // nothing pressed: the page stays
+                    Assert.Same(k, r.Runner.Pending);
+                    switch (waits++)
+                    {
+                        case 0: Press(r, GameAction.Confirm); break;            // Enter / pad A
+                        case 1:                                                 // a click anywhere
+                            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                            if (r.Screen.MapClick(new ScreenClick(160, 100, false)) is { } a)
+                                r.Input.Inject(a);
+                            r.Screen.Update(r.Input);
+                            break;
+                        default: Press(r, GameAction.Cancel); break;            // Esc / pad B
+                    }
+                    for (int g = 0; ReferenceEquals(r.Runner.Pending, k) && g < 2000; g++)
+                        Thread.Sleep(1);
+                    break;
+            }
+        }
+        Assert.False(r.Runner.Busy);
+        Assert.Null(r.Runner.Fault);
+        Assert.Equal([2, 7, null], looping);                      // the dragon, the spirit, then block 8's last frame
+        Assert.Equal(2 * 4 + 2 * 6 + 6, frames);                  // the program's loops first, and no closing pauses
+        Assert.Null(r.Player.Scene);
+    }
+
+    [Fact]
+    public void A_waiting_pages_animation_loops_each_frame_held_its_own_time()
+    {
+        var loop = new EndLoop([TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(20)]);
+        int At(int ms) => loop.FrameAt(TimeSpan.FromMilliseconds(ms));
+        Assert.Equal([0, 0, 1, 2, 2, 0, 1, 2], new[] { 0, 29, 30, 40, 59, 60, 90, 119 }.Select(At));
+        Assert.Equal(0, new EndLoop([]).FrameAt(TimeSpan.FromSeconds(1)));
+        Assert.Equal(0, new EndLoop([TimeSpan.Zero]).FrameAt(TimeSpan.FromSeconds(1)));
+        // only the running animation (the last layer) takes the loop's frame
+        var scene = new EndScene(1);
+        scene.Layers.Add(new EndLayer(3, 1, 1, 0, false));
+        scene.Layers.Add(new EndLayer(7, 3, 1, 5, true));
+        Assert.Equal(5, scene.FrameOf(scene.Layers[1]));
+        scene.Loop = loop;
+        Assert.InRange(scene.FrameOf(scene.Layers[1]), 0, 2);
+        Assert.Equal(0, scene.FrameOf(scene.Layers[0]));
+    }
+
     [Fact]
     public void Amiga_end_game_plays_its_three_blocks_once_each_block_8_backwards()
     {

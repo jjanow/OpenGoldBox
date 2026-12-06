@@ -23,6 +23,58 @@ public class EndGameTests
         Assert.Equal(3, steps.OfType<EndGamePause>().Count());
     }
 
+    /// <summary>QoL "the ending's pages wait for a key": off, the program's steps; on, a wait after each page's
+    /// animation (the dragon's and the spirit's loop on meanwhile) and the last one in place of the three pauses.</summary>
+    [Fact]
+    public void Pages_that_wait_for_a_key_keep_the_programs_steps_and_add_three_waits()
+    {
+        var timed = EndGame.Steps(6, 4);
+        Assert.Equal(timed, EndGame.Steps(6, 4, pagesWait: false));
+        Assert.Empty(timed.OfType<EndGameKey>());
+        var waits = EndGame.Steps(6, 4, pagesWait: true);
+        var dragon = new EndGameAnimation(2, 3, 5, 15);
+        var spirit = new EndGameAnimation(7, 3, 1, 15);
+        Assert.Equal([new EndGameKey(dragon), new EndGameKey(spirit), new EndGameKey()], waits.OfType<EndGameKey>());
+        Assert.Empty(waits.OfType<EndGamePause>());
+        Assert.Equal(timed.Where(s => s is not EndGamePause), waits.Where(s => s is not EndGameKey));
+        // each wait follows its page's animation, before the next page is drawn
+        for (int i = 0; i < waits.Count; i++)
+            if (waits[i] is EndGameKey k)
+                Assert.Equal(k.Looping ?? new EndGameAnimation(8, 3, 1, 1), waits[i - 1]);
+        Assert.IsType<EndGamePicture>(waits[waits.ToList().IndexOf(new EndGameKey(dragon)) + 1]);
+        Assert.IsType<EndGameClearText>(waits[waits.ToList().IndexOf(new EndGameKey(spirit)) + 1]);
+        Assert.IsType<EndGameKey>(waits[^1]);
+
+        var amiga = EndGame.AmigaSteps();
+        Assert.Empty(amiga.OfType<EndGameKey>());
+        var amigaWaits = EndGame.AmigaSteps(pagesWait: true);
+        Assert.Equal(amiga, amigaWaits.Where(s => s is not EndGameKey));
+        Assert.Equal(3, amigaWaits.OfType<EndGameKey>().Count());
+        for (int i = 0; i < amigaWaits.Count; i++)
+            if (amigaWaits[i] is EndGameKey k)
+            {
+                Assert.Null(k.Looping);
+                Assert.IsType<EndGameFrames>(amigaWaits[i - 1]);
+            }
+    }
+
+    /// <summary>Curse's end game ends every page but the spirit's on a key by itself; the option adds that one wait.</summary>
+    [Fact]
+    public void Curses_spirit_page_waits_for_a_key_only_with_the_option()
+    {
+        var timed = CotabEndGame.Steps(4);
+        Assert.Equal(timed, CotabEndGame.Steps(4, pagesWait: false));
+        Assert.Equal(4, timed.OfType<CotabEndKey>().Count());
+        int spirit = timed.ToList().FindIndex(s => s is CotabEndAnimation { AreaFlag: true });
+        Assert.IsType<CotabEndHeadBody>(timed[spirit + 1]);       // the program goes straight on to the close-up and page 5
+        var waits = CotabEndGame.Steps(4, pagesWait: true);
+        Assert.Equal(timed.Count + 1, waits.Count);
+        Assert.Equal(timed.Take(spirit + 1), waits.Take(spirit + 1));
+        Assert.Same(CotabEndGame.PageWait, waits[spirit + 1]);
+        Assert.True(CotabEndGame.PageWait.ClearRow);
+        Assert.Equal(timed.Skip(spirit + 1), waits.Skip(spirit + 2));
+    }
+
     [Fact]
     public void Positions_and_loops_are_the_programs()
     {

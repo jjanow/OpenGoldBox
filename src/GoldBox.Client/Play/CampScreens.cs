@@ -612,8 +612,11 @@ public static class CampScreens
             // s125: nine lines 13–25 ms apart, 48 ticks in 0.16 s, before an encounter ended the rest). So the rest
             // takes a Client frame only for a tick that follows a drawn line (user, s123, for Curse; PoR brought to
             // it s125; was a frame a tick, 4.8 s a day); a key pressed meanwhile is answered there, at most four
-            // ticks late (12 ms of the program's time). [?] The Amiga's pace is not measured: a frame a tick.
-            if (!AmigaView.On && !_lineDrawn)
+            // ticks late (12 ms of the program's time). A whole day, s127: 288 ticks in 0.72 s in DOSBox-X (44 of the
+            // 57 lines reach the screen), 57 frames here. The Amiga's loop (hunk 1 +0x34BA, read s127) has no wait
+            // either: no Delay, no WaitTOF, the key check a GetMsg, the line plain Move / SetAPen / Text calls; its
+            // pace is the machine's, so it takes the same frame a line (was a frame a tick).
+            if (!_lineDrawn)
                 return false;
             _lineDrawn = false;
             if (c.Dialog.Ask(new DelayRequest(Poll) { ReportInput = true }) is not true)
@@ -652,8 +655,10 @@ public static class CampScreens
             }
             else
             {
+                // PoR DOS (0x2463D, read s127): the line, the party list, PauseOnly (START 0x7E4E), START 0x2383: no
+                // key (DOSBox-X: the line stood 0.90 s at speed 4 after a whole day's rest).
                 c.Dialog.Text.Put(19, 1, c.Text[Msg.PartyHealed], 10);
-                c.Dialog.WaitKey();
+                Hold();
             }
             ClearMessages();
         }
@@ -665,14 +670,18 @@ public static class CampScreens
         public void Memorised(EclCharacter who, int spell) => SpellMessage(who, Msg.HasMemorised, spell);
         public void Scribed(EclCharacter who, int spell) => SpellMessage(who, Msg.HasScribed, spell);
 
-        /// <summary>Curse's rest lines hold <c>root:57f9</c>, Delay(DS:4FC2 × 100 ms), and ask no key (s117).</summary>
+        /// <summary>The rest lines' hold, no key: Curse's <c>root:57f9</c>, Delay(DS:4FC2 × 100 ms) (s117); PoR's
+        /// PauseOnly, START 0x7E4E, Delay(DS:49E2 × 225 ms) (s127: the heal line 0x2463D, the finishes' message
+        /// 0x2A332 outside a fight, the interruption in 0x24A66 all call it and read no key).</summary>
         private void Hold()
         {
-            if (CampContext.CotabHold(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
+            var hold = c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed, amiga: false);
+            if (hold is { Ticks: > 0 } wait)
                 c.Dialog.Ask(new DelayRequest(wait));
         }
 
-        /// <summary>The out-of-combat spell message (PrintCastSpellMsg): name and text on row 19, the spell on row 20, a key.
+        /// <summary>The out-of-combat spell message (PrintCastSpellMsg): name and text on row 19, the spell on row 20, the
+        /// game-speed hold (PoR 0x2A332's camp branch: PauseOnly, START 0x2383; no key).
         /// Curse's <c>tpov_00c2:648d</c> outside a fight (called by the rest's finishes <c>tpov_00b6:0960</c> /
         /// <c>:0a22</c> after the rest-time line <c>:0615</c>(0)): <c>root:17fd</c> clears (1, 18)–(38, 22), the name at
         /// (1, 19) in its colour (<c>tpov_00ed:18a2</c>), the text after it (column name length + 2) and the spell's
@@ -701,7 +710,7 @@ public static class CampScreens
             if (amiga)
                 c.Dialog.Ask(new DelayRequest(AmigaView.TimedPause(c.Memory.GameSpeed)));
             else
-                c.Dialog.WaitKey();
+                Hold();
             ClearMessages();
         }
 
@@ -724,8 +733,9 @@ public static class CampScreens
                 c.Dialog.Ask(new DelayRequest(AmigaView.TimedPause(c.Memory.GameSpeed)));
                 return;
             }
+            // PoR DOS (0x24A66's interruption): the line in white, PauseOnly, no key (DOSBox-X s125: 0.90 s at speed 4).
             c.Dialog.Text.Put(19, 1, c.Text[Msg.Interrupted], 15);
-            c.Dialog.WaitKey();
+            Hold();
         }
 
         private void ClearMessages()

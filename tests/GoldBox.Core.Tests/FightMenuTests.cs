@@ -618,6 +618,44 @@ public class FightMenuTests
         Assert.Equal(FightMenu.AimStepAtTurnStart, s.Menu(hero).AimStepMenu);
     }
 
+    /// <summary>What lies in Aim's step cell where the s125 probe had not looked (DOSBox-X s127, the same probe;
+    /// docs/re/cotab-fight.md "Aim"): PoR's spell list leaves the menu Aim's cell alone, Curse's writes 0x1C over
+    /// it; an item's aim (Use) starts at 0xFE in PoR and 0x74 in Curse, each the list's first entry in a fight.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_spell_list_and_an_items_aim_leave_their_own_step_bytes(bool cotab)
+    {
+        var hero = Creature("H");
+        var a = Creature("G1", hostile: true);
+        var b = Creature("G2", hostile: true);
+        var s = Make([(hero, 4, 4), (a, 4, 5), (b, 4, 7)], null, 10, 1);
+        var fight = new Fight(s.Fight.Memory, s.Fight.Encounter, s.Fight.Items, s.Rng.Next, new EndActionsController(), s.Map)
+        {
+            Spells = new TestSpells(castingTime: 0),
+            Program = cotab ? FightProgram.Cotab : FightProgram.Por,
+        };
+        var menu = new FightMenu(fight, hero, s.Script, null, null, null);
+        foreach (var k in new[] { AimKey.Next, AimKey.Exit })
+            s.Script.Aims.Enqueue(k);
+        Assert.False(menu.Aim());
+        Assert.Equal(1, menu.AimStepMenu);
+        s.Script.Spell = null;                      // Cast, then Exit from the list
+        Assert.False(menu.Cast());
+        Assert.Equal(cotab ? FightMenu.CotabAimStepAfterSpellList : (byte)1, menu.AimStepMenu);
+        Assert.Equal(0x1C, FightMenu.CotabAimStepAfterSpellList);
+        // the next Aim's do-nothing key: PoR makes Next again, Curse goes 0x1C on, past the list, to the first entry
+        s.Script.AimShown.Clear();
+        foreach (var k in new[] { AimKey.Other, AimKey.Exit })
+            s.Script.Aims.Enqueue(k);
+        Assert.False(menu.Aim());
+        Assert.Equal(cotab ? [hero, hero] : [hero, a], s.Script.AimShown.Select(v => v.Candidate));
+
+        menu.PickForItem(15);                       // no real spells here: only the start of the pick
+        Assert.Equal(cotab ? 0x74 : 0xFE, menu.AimStepCast);
+        Assert.Equal(0, FightMenu.AimStepIndex(0, menu.AimStepCast, 3));   // the first entry
+    }
+
     /// <summary>0x15B84's index step: a byte add, 0 = the last entry, past the list = the first.</summary>
     [Fact]
     public void Aims_step_wraps_as_the_programs_byte_does()
