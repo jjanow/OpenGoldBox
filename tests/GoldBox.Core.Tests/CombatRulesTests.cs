@@ -353,6 +353,31 @@ public class CombatRulesTests
         return (host, memory, inner);
     }
 
+    /// <summary>
+    /// Curse's CALL $C01E (<c>tpov_004c:1b01</c>, read s122) ends with DS:8B82 := 1, so the next CALL $2E10 redraws the
+    /// view and the position line (DOSBox-X: script 67's walk); PoR's step sets no redraw flag.
+    /// </summary>
+    [Fact]
+    public void Call_C01E_sets_the_position_redraw_flag_on_Curse_only()
+    {
+        var (host, memory, _) = Host();
+        memory.Position.Facing = 2;
+        host.Call(EncounterHost.CallStepForward);
+        Assert.Equal(ViewRedraw.None, memory.ViewRedrawFlags);
+
+        var curse = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13) { Party = new EclParty { CurrentIndex = 0 } };
+        curse.Party!.Members.Add(Member("A"));
+        var chost = new EncounterHost(curse, new ScriptedEclHost(), new ScriptedEncounterUi(), new RecordingCombatRunner())
+        {
+            CurrentBlock = () => 67,
+        };
+        curse.Position.Facing = 6;
+        curse.Position.X = 7;
+        chost.Call(EncounterHost.CallStepForward);
+        Assert.Equal(6, curse.Position.X);
+        Assert.Equal(ViewRedraw.Position, curse.ViewRedrawFlags);
+    }
+
     [Theory]
     [InlineData(5, 5, 0, 5, 4)]
     [InlineData(5, 0, 0, 5, 15)]

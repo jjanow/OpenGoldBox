@@ -258,6 +258,49 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   rows 12–13 during a page or menu). A random encounter on a step (DOSBox-X seeds from the clock) ends a walk
   early: compare the shots before it. Script 51 (hours 3 and 15, saves H / E) goes straight into its story pages
   and gives no free view.
+- **The other scripts** (s122; the same rig and cycles, one save per script, the walk driven by a script that waits
+  for a still second before each key and keeps every frame; wall sets and sky as the script's LOADPIECES and its
+  $4BFD / $4BFE stores name them). Keys after Load, Begin: Up (the NEWECL), then the list.
+
+  | N (disk) | Map, wall sets, sky stores | Keys after Up | Compared (pixels apart outside the Client's hint lines) |
+  |---|---|---|---|
+  | 2 (2) | map 1, 1 / 2 / 4, $4BFE 10 | n (the rest question), Return ×3 | the inn at 9,3 S, the three pages up to the fight: 0 |
+  | 3 (2) | 3, 1 / 2 / 4, $4BFE 13, $4BFB 1 | Return, Right ×2, Up, a ×2, Left, Up | the sewers' entry page and E / S / W, a step, the line without x,y and no area map on A: 0 |
+  | 4 (2) | 4, 1 / 2 / 4, $4BFE 9 / 10 | Return ×3, Right ×2, Up, a ×2, Left, Up | the hideout's three pages, 7,13 E / S / W, a bump, the area map on and off, 7,14 S: 0 |
+  | 17 (3) | 17, 3 / 6 / 7, sky 8 | Return ×5, Right ×2, Up, a ×2, Left, Up | five pages, the pit at 0,0 E / S / W, the area map: 0 |
+  | 21 (3) | 21, 3 / 5 / 7, sky 8, $4BFB 1 | Return, Right ×2, Up, Return ×2 | the page, E / S / W, the way out's question, the overland's prompt and Shadowdale's menu: 0 |
+  | 33 (4) | no LOADFILES (the rig keeps map 1), 3 / 10 / 11, $4BFE 8, $4BFB 1 | Right ×2, Up, a ×2, Left, Up | no entry text; E / S / W, two steps: 0 |
+  | 34 (4) | 33, 3 / 8, $4BFE 8 | Return ×9 (the fourth on the menu's lit word), Right ×2 | nine pages with the beholder's pictures, 12,7 W / N / E: 0 but the pictures' animation frame (402–553 pixels in the box on four shots taken while it moved) |
+  | 37 (4) | 37, 8 / 10 / 11, sky 8, $4BFB 1 | e (Explore), Return, Right ×2, Up | the shop's question, the foyer's page, S / W / N, the way out to the overland's prompt: 0 |
+  | 50 (5) | 50, 8, $4BFE 10 | none | the lava tube's entry page at 15,5 W (a fight follows): 0 |
+  | 51 (5) | 51, 14 / 15, $4BFE 10, $4BFD 11 / 8, $4BFB 1 | Return ×10 | the courtyard at 7,13 E under two pages and a menu, the roof at 3,1 S with its pictures, the bonds fading (below): 0 but one animation shot (385) and one pixel of the faded picture |
+  | 67 (6) | 67, 13 / 16 / 3, $4BFE 13 | Return ×11 | the kitchen's page, the walk west (6,13, then 0,13 on the line), eleven pages with pictures: 0 but one animation shot (29) and the first view's sky (below) |
+  | 69 (6) | 69, 17 / 18 / 13, $4BFD 11, $4BFB 1 | Return, Right ×2, Up, Return ×2 | the page, E / S / W, the way out, the overland's prompt (64 pixels: the marker's blink) and menu: 0 |
+
+  Found and fixed on the way (each read in the program, then seen equal):
+  - **The old view under the new script's entry text.** The script switch `tpov_003c:3677` runs vector 4 before its
+    view redraw, so the window keeps the old script's view through vector 4's pages (script 1's corridor under the
+    sewers', the hideout's, the pit's … first page; 4817 pixels in the box before the fix). The Client drew the view
+    from the live state on every frame: it now keeps the view it showed from the switch's start to the first routine
+    that draws one (`EclVm.ScriptSwitchStarted` / `ScriptSwitchEnded`, `ClientPlayer.ViewHeld`). `[?]` A switch whose
+    rule draws no view leaves the old one up in the program until the next command's redraw; the Client shows the
+    live view from the switch's end.
+  - **CALL $C01E sets DS:8B82** on Curse (`tpov_004c:1b01`'s last store; PoR's sets no flag), so the CALL $2E10 after
+    it redraws the view and the position line: script 67's walk ($93EB: facing, $2E10, DELAY, $C01E, $B200, DELAY,
+    $2E10, DELAY per square) shows every square and "6,13", then "0,13"; the Client stayed at "7,13" and stood still
+    over a second mid-walk, so a key meant for the next page was lost (`EncounterHost.Call`,
+    `ClientPlayer.ViewRedrawn`).
+  - **A script's own $4CFF.** Scripts 4 ($83E6), 18 ($95E5), 34 ($8365) and 51 ($8415) store 1 or 255 in $4CFF
+    before a PICTURE (the bonds fading): the frame draw recolours the PIC on every pass of the menu wait until its
+    key clears the cell (`cotab-ecl.md` §5b), so by the time the page stands the box is all light red (script 51,
+    PIC 55; one stray pixel differs, the generator's). The Client showed the picture unchanged (3094 pixels):
+    `ClientPlayer.ShowPicture` / `MenuEnded`.
+  - **The backdrop's event byte is DS:722D**, as last read, not the map's byte now (`PorGame.BackdropEvent`).
+  - `[?]` **The sky is latched at the redraw** (DS:7224 := the list's colour inside `tpov_010d:00ba`); the Client
+    reads $4BFD / $4BFE on every frame. Script 67's vector 0 stores $4BFE = 13 after the switch's redraw: entered
+    from script 1 (the rig; $4BFE = 9) DOSBox-X shows the white sky for one page, the Client the green one (1280
+    pixels). In play script 67 is entered from 66, which stores 13 too: no difference there. Not ported: it needs
+    the view kept from redraw to redraw.
 - **The position line without "x,y "** (found by save G). `tpov_00ed:2b66` puts the coordinates in only while
   globals word 0x1F6 is 0: that is Curse's cell **$4BFB** (PoR's $49FB), the same word that makes A print its
   message instead of the map (`tpov_0099:08df`) and clears the map flag in the view redraw. Script 49 stores 1
@@ -265,15 +308,23 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   read PoR's address on Curse's memory, always 0). Fixed: `EclAreaLoopRules.NoAreaMapCell` (Curse 0x4BFB),
   `AreaLoop.AreaMapAllowed` (the A command, the redraw, the position line, the QoL automap);
   `CotabCommandLineTests.The_no_area_map_cell_hides_the_coordinates_and_the_map`.
-- **A NEWECL in a loaded game's init, 3D to 3D** `[?]` (test rig only: the same save with `--vector 4=0x9D00`,
-  so Begin's init runs the NEWECL): DOSBox-X draws the new script's view at (3, 3) and its text over the start
-  menu's screen, with no frame, box or party list until something draws the layout; the Client draws the whole 3D
-  layout. No shipped save starts like that; not ported.
+- **A NEWECL in a loaded game's init, 3D to 3D** (the test rig only, settled s122). From the redraw rules
+  (`cotab-ecl.md` §7): Begin leaves the start menu on the screen and the area loop draws the layout
+  (`tpov_00ed:2a29` mode 4) only in its own redraw, after vector 4 and any switch it started; the switch's redraw is
+  the view alone (`tpov_010d:00ba`) and a LOADFILES / LOADPIECES ends by clearing DS:8B88, the "layout owed" byte.
+  So the new script's view and text go over the menu's screen and nothing draws the frame until a command does. Play
+  cannot get there: every script's vector 4 run headless with $4BF2 = its own id (a loaded game; the other cells
+  zero, `goldbox-tools ecl-run GAME N --vm ecl-cotab-1.3 --cell 0x4BF2=N --vector 4`) ends without a NEWECL, but
+  script 48's, whose vector 4 leaves for another script at once in that state, so no save is made in it. `[?]` Only
+  the zero state was run, not every flag combination. Seen s121 with the rig's save and `--vector 4=0x9D00` (Begin's
+  init runs the NEWECL): the new script's view at (3, 3) and its text over the start menu's screen. Not ported.
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's
   $7F79 (8 or 11): always the list's second copy, in bounds. A word of 16 or more would read the START data after the
-  list (DS:0A9A …, the 64 bytes before the piece table, then the table); the Core does not carry those bytes and
+  list (s122, the bytes read from START.EXE at file 45050): 16–31 the identity table DS:0A9A (colour = word − 16),
+  32–47 the spirit's recolour table DS:0AAA (12 but 4–7 at 36–39, 10 at 42, 14 at 46), 48–63 another identity table,
+  64–79 a fourth (identity but 0 at 77), then the piece table DS:0ADA. The Core does not carry those bytes and
   keeps 4 bits (`BackdropRule.For`): documented, not reachable with the shipped scripts.
 - Code: `CotabBackdrop` (Core; `Pictures`, `Bands`, `Fills`, `Redraw`; `CotabBackdropTests`,
   `CotabBackdropProgramTests`) and `PorGame.DrawCotabBackdrop` (EGA branch, DOS art only, when the content has SKY
@@ -353,8 +404,15 @@ needed, the runs are unambiguous):
   the sewers-entrance line and `NEWECL 3` (disk 2). Those two values are stored only by script 81's
   init, on the way back from scripts 16 / 17 (10: with the invasion line) and 32 / 34
   (12: with the civil-war line); script 80's own writes are 0, 9 and 13 and the route menus' picks ($4C02 tables).
-  `[?]` Whether play reaches script 80's prompt at 10 or 12 (script 81 has its own menus for the northern places and
-  returns with `NEWECL 80`) needs script 81's flow read; the table itself runs as decoded.
+  **Play never reaches script 80's prompt at 10 or 12** (settled s122 from the listings). The route table is the
+  same 14 × 4 bytes in both scripts (80 $9C02, 81 $9C61; 255 = no route) and the route index is location × 4 +
+  pick. Script 80 hands over to 81 on indices 7, 13 and 18 (to 5, 7 and 11), the only northern destinations in the
+  rows of its own locations (0–4, 8, 9, 13); 10 and 12 are destinations only in rows 5, 7, 10, 11 and 12, all
+  script 81's. Script 81 goes back with `NEWECL 80` on indices 20, 28 and 45 only (to 1, 3 and 4) and after the
+  flight to Dagger Falls ($92EC stores 3). Every other `NEWECL 80` comes from scripts 3, 4, 37, 48, 53 and 64, none
+  of which stores $4C9C and none of which is entered from script 81's side (16, 17, 18, 21, 32–35 and 69 return to
+  81 only). So $4C9C is 10 or 12 only inside script 81, and the sewers entry at 10 and 12 in script 80's table is
+  filler like 4's.
 
 ## 7. The fight kit
 

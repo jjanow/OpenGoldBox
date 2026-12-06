@@ -35,8 +35,10 @@ public class CotabPicturesMoreTests
         Assert.Null(CotabPictures.ClearBox(m)); // the overland's load freed the PIC set
         Assert.Null(m.BigPictureShown);
         CotabPictures.PicLoaded(m, 12);
-        Assert.Equal((byte)12, CotabPictures.ClearBox(m));
-        CotabPictures.PicLoaded(m, 3, CotabPictures.SpriteFile); // a sprite set: not drawn here [?]
+        Assert.Equal((CotabPictures.PicFile, (byte)12), CotabPictures.ClearBox(m));
+        CotabPictures.PicLoaded(m, 3, CotabPictures.SpriteFile); // a sprite set: its first frame, as any set's
+        Assert.Equal((CotabPictures.SpriteFile, (byte)3), CotabPictures.ClearBox(m));
+        CotabPictures.Freed(m);
         Assert.Null(CotabPictures.ClearBox(m));
     }
 

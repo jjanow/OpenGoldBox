@@ -187,6 +187,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void MenuEnded(PlayerRequest request)
     {
+        // Curse's menu routine tpov_0104:03d8 clears $4CFF when a key is chosen (:07b7): the recolour stops there.
+        if (IsProgramMenu(request) && Game() is { } cg && IsCotab() && cg.Memory.Read(RecolourCell) != 0)
+        {
+            cg.Memory.Write(RecolourCell, 0);
+            if (PictureRecolour is { } rc)
+                rc.Frozen = true;
+        }
         if (IsProgramMenu(request) && Game() is { } g)
             g.Memory.MenuAnimates = false;
     }
@@ -444,7 +451,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// Curse's CLEARBOX (<c>tpov_003c:2d38</c>, <see cref="GoldBox.Core.Explore.CotabPictures.ClearBox"/>): the area's 3D
     /// layout with its gold view box, party list and position line, also on the overland (script 80's town entry:
     /// CLEARBOX, then PICTURE 80; DOSBox-X s116, save at script 80 with $4C9C = 1: the town screen); the text window
-    /// cleared (<c>root:1330</c> clears rows 1–22); the view's inside blank, or the loaded PIC's first frame at (3, 3).
+    /// cleared (<c>root:1330</c> clears rows 1–22); the view's inside blank, or the loaded set's first frame at (3, 3)
+    /// (a PIC, or an encounter's sprite set: <see cref="ViewPictureKind.SpriteSetFrame"/>).
     /// </summary>
     private void ClearBoxCotab()
     {
@@ -452,11 +460,22 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         Text.Clear();
         ViewGlyphs = [];
         ViewBoxBlank = false;
-        if (pic is { } id)
+        if (pic is { File: GoldBox.Core.Explore.CotabPictures.PicFile, Id: var id })
             ShowPicture(id, null);
+        else if (pic is { Id: var sprite })
+        {
+            // An encounter's sprite set left in DS:7246: its first frame, unmasked, at the box's corner.
+            HeldPictureFrame = null;
+            PictureRecolour = null;
+            ViewBlanked = true; // the layout's blank box under it
+            ViewOverlay = null;
+            ViewPicture = new ViewPicture(ViewPictureKind.SpriteSetFrame, sprite, null, 0, memory().Disk);
+        }
         else
         {
             ViewOverlay = null;
+            if (ViewPicture is { Kind: ViewPictureKind.SpriteSetFrame })
+                ViewPicture = null; // an earlier CLEARBOX's sprite frame: the set is gone
             ViewBlanked = true; // the inside of the gold box stays blank until a picture or the view's redraw
         }
     }
@@ -984,6 +1003,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void InterfaceDrawn(byte state)
     {
         PartyMenuUnder = false;
+        _viewHeld = false;
         if (state is not (2 or 3 or 4))
             return;
         WindowsDrawn();
@@ -1104,6 +1124,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         };
     }
 
+    /// <summary>Curse's $4CFF (area word 0x3FE): while not 0 the PIC frame draw recolours (cotab-ecl.md §5b).</summary>
+    private const ushort RecolourCell = 0x4CFF;
+
     public void ShowPicture(byte picture, byte? head)
     {
         HeldPictureFrame = null;
@@ -1115,6 +1138,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, memory().Disk);
         if (head is { } last)
             VenuePortrait = (last, picture); // the head + body loader 0x79E4 (0x79EF / 0x79F5)
+        else if (IsCotab() && memory().Read(RecolourCell) != 0)
+            // A script's own $4CFF (script 51 $8415: SAVE #1, [$4CFF]; PICTURE #55, the bonds fading): the frame draw
+            // tpov_0110:000a recolours the PIC on every draw until a menu's key clears the cell (MenuEnded).
+            // DOSBox-X s122: the box all light red by the time the page stands. Generator [?]: see CotabRecolouredPicture.
+            PictureRecolour = new CotabRecolouredPicture(picture, new TurboPascalRandom(RecolourCell));
     }
 
     /// <summary>
@@ -1137,6 +1165,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     public void ViewRedrawn()
     {
+        _viewHeld = false;
+        if (IsCotab())
+            PositionLineNow(); // CALL $2E10's redraw draws the line after the view (tpov_00ed:2b66; DOSBox-X s122, script 67's walk)
         PositionLineErased = false;
         Interlocked.Increment(ref _positionLineDraws);
     }
@@ -1147,6 +1178,27 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void SwitchRedrawn() => ViewDrawn();
 
+    /// <summary>
+    /// Curse's script switch is between its start and its view redraw (<c>tpov_003c:3677</c>: vector 4 runs before the
+    /// redraw <c>:36d6</c>–<c>:3706</c>): the window keeps the view it showed, the old script's, under the new script's
+    /// entry texts (DOSBox-X s122, scripts 3, 4, 17, 21, 34, 50, 67 and 69 entered by NEWECL). Ended by every routine
+    /// that draws the view: the switch's redraw, CALL $2E10's, a command's, an interface's, and by the switch's end
+    /// (<c>[?]</c> a switch whose rule draws no view leaves the old one up in the program until the next command's
+    /// redraw; the Client shows the live view from the switch's end).
+    /// </summary>
+    public bool ViewHeld => _viewHeld;
+    private volatile bool _viewHeld;
+
+    /// <summary>The script switch starts a pass (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchStarted"/>).</summary>
+    public void SwitchStarted()
+    {
+        if (IsCotab())
+            _viewHeld = true;
+    }
+
+    /// <summary>The script switch ended (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchEnded"/>).</summary>
+    public void SwitchEnded() => _viewHeld = false;
+
     public void RestoreView() => ViewOverlay = null;
 
     /// <summary>
@@ -1156,6 +1208,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void ViewDrawn()
     {
+        _viewHeld = false;
         if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()) && !IsCotab()) // Curse's CLEARBOX draws the box
             ViewBoxBlank = true;
         ViewBlanked = false;
@@ -2010,6 +2063,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "NO SAVE FOLDER.";
         try
         {
+            // tpov_00a1:3f5e step 2: the disk-space test before anything is written, on the save folder's drive (the
+            // slot's file stands for SAVGAMx.DAT). No room: the program's line, and no save.
+            if (!GoldBox.Data.Module.Cotab.CotabSaveGame.HasRoom(DiskFree(SaveFolder),
+                    GoldBox.Data.Module.Cotab.CotabSaveGame.RoomNeeded(g.Memory.Party ?? new GoldBox.Core.Ecl.EclParty(), SlotExists(letter))))
+                return (g.Content.ModuleTexts()?.GetValueOrDefault("PartyMsg.SaveNoRoom") ?? "CAN'T SAVE. NO ROOM ON THIS DISK.").ToUpperInvariant();
             var files = g.SaveCotab(SaveBook.BuildLetter(letter), gameMode);
             var save = SaveBook.Finish(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
                 GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
@@ -2027,6 +2085,28 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "SAVE FAILED: " + e.Message;
         }
     }
+
+    /// <summary>The free bytes of the drive a folder is on (the program's DiskFree), asked of the nearest folder that
+    /// exists. When the host cannot tell, the answer is "plenty": the write itself then reports a full disk (the
+    /// program refuses a drive it cannot read; a host folder is not a DOS drive). Settable for tests.</summary>
+    public Func<string, long> DiskFree { get; set; } = folder =>
+    {
+        try
+        {
+            string? dir = Path.GetFullPath(folder);
+            while (dir is not null && !Directory.Exists(dir))
+                dir = Path.GetDirectoryName(dir);
+            return dir is null ? long.MaxValue : new DriveInfo(dir).AvailableFreeSpace;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return long.MaxValue;
+        }
+    };
+
+    /// <summary>The slot's save is there already (the program's test of <c>SAVGAMx.DAT</c>).</summary>
+    private bool SlotExists(char letter) =>
+        SaveFolder is { } f && File.Exists(Path.Combine(f, GoldBox.Data.Module.Por.PorEngineSave.FileName(letter)));
 
     /// <summary>Called after every Curse save with the files written: the writer's roster erase <c>tpov_00a1:0c90</c>
     /// per member (<see cref="GoldBox.Data.Module.Cotab.CotabSaveFiles.ErasedFiles"/>), under ROSTER DELETES.</summary>

@@ -44,6 +44,10 @@ public sealed class HallState
 {
     public List<(int Col, int Row, string Text, byte Colour)>? Page { get; set; }
     public (string Text, byte Colour)? Message { get; set; }
+
+    /// <summary>The ground colour of <see cref="Message"/>'s cells (Curse's root:579f takes a ground and a text colour:
+    /// H's refusal is red on white, DOSBox-X s122); 0 = the black ground.</summary>
+    public byte MessageGround { get; set; }
     /// <summary>Load brought a save of interface state ≠ 0: the menu ends at once (0x19D91 → 0x19E6C), as Begin does.</summary>
     public bool LeaveAfterLoad { get; set; }
 
@@ -268,17 +272,21 @@ public static class HallScreens
     };
 
     /// <summary>A message on the bottom line for the program's Delay (START 0x7DF8: game speed × 225 ms).</summary>
-    public static void Message(HallTrainer h, string text, byte colour)
+    /// <para>Curse's root:579f (<paramref name="cotab"/>): the text in <paramref name="colour"/> on
+    /// <paramref name="ground"/> for root:57f9's pause (speed × 100 ms), then the row cleared.</para>
+    public static void Message(HallTrainer h, string text, byte colour, byte ground = 0, bool cotab = false)
     {
         h.State.Message = (AmigaView.Case(text), colour);
+        h.State.MessageGround = ground;
         try
         {
             // The Amiga's timed message (hunk 25 +0xE10, the hall's refusals hunk 10 +0x24FC …): speed · 100 ms.
-            h.Ask(new DelayRequest(AmigaView.MessagePause(h.GameSpeed)));
+            h.Ask(new DelayRequest(cotab ? CampContext.CotabHold(h.GameSpeed) : AmigaView.MessagePause(h.GameSpeed)));
         }
         finally
         {
             h.State.Message = null;
+            h.State.MessageGround = 0;
         }
     }
 

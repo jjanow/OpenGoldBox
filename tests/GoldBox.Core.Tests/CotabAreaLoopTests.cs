@@ -105,6 +105,27 @@ public class CotabAreaLoopTests
         Assert.Equal(5, rig[F]);
     }
 
+    /// <summary>
+    /// The script switch <c>tpov_003c:3677</c> runs vector 4 before its view redraw: the start is announced before any
+    /// of the new script's code, the end after its vectors 4, 0 and 1 (the Client keeps the old view between the
+    /// start and the first redraw; DOSBox-X s122, script 1's view under script 3's entry text).
+    /// </summary>
+    [Fact]
+    public void A_script_switch_announces_its_start_before_vector_4_and_its_end_after_vector_1()
+    {
+        var target = Block().Build();
+        var rig = VmRig.Of(Block(a => a.Op(EclOpcodes.NewEcl, Imm8(17))), profile: C);
+        rig.Vm.Scripts = new Scripts(new() { [17] = target });
+        rig.Memory.Write(F, 0);
+        var seen = new List<string>();
+        rig.Vm.ScriptSwitchStarted += () => seen.Add($"start {rig[F]}");
+        rig.Vm.ScriptSwitchRedrawn += () => seen.Add($"redraw {rig[F]}");
+        rig.Vm.ScriptSwitchEnded += () => seen.Add($"end {rig[F]}");
+        rig.Vm.RunStepCommand(_ => { });
+        // No files loaded by this vector 4, so the rule draws no view: start (F as the old script left it), end (16 + 1 + 4).
+        Assert.Equal(["start 0", "end 21"], seen);
+    }
+
     [Fact]
     public void No_step_after_a_newecl_in_vector_0()
     {

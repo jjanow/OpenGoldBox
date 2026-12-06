@@ -125,6 +125,7 @@ that game. Addresses are offsets in the CotAB DOS v1.3 program (GAME.OVR overlay
 | Hillsfar import: racial abilities | Merging a Hillsfar character into a Pool of Radiance character reads no effect file, so a dwarf, gnome, elf, half-elf or halfling arrives without its racial abilities (DOSBox-X: an elf and a dwarf, no effects written). | The PoR character's racial effects are kept. | tpov_00a1:22a0 (s80) | `hillsfar-import.md` |
 | Hillsfar import: effects of a new demi-human | A new dwarf, gnome, elf, half-elf or halfling made from a Hillsfar character gets its racial effects, but an effect file of the same name beside it is chained to an unset pointer and lost (DOSBox-X: effect 18 in `DWARFX.FX`, only the racial effects written). | The file's effects are kept after the racial ones. | tpov_00a1:22a0 (s80) | `hillsfar-import.md` |
 | Hillsfar import: not okay | Merging a Hillsfar character into a character that is not okay (dead, unconscious…): the training refuses it with its message but never says it is done, so the program asks again for ever (DOSBox-X: the message stays, no key gets out). | The import is refused with a message. | tpov_00a7:4d07 (s80) | `hillsfar-import.md` |
+| Hillsfar import: missing file | (Curse.) Adding a Hillsfar character whose matching character file is not in the save folder: on a hard disk the program shows its "couldn't find" line and asks for the file again for ever, with no key out. | The line is shown once and the list is left. | root:5eb7 (s122; read in the program, not run) | `cotab-start-menu.md` |
 
 Tests: `HillsfarImportTests.DefaultsFixTheBugs`, `NotOkayIsRefused`, `FaithfulImportMatchesTheProgram` (the Hillsfar
 rows); `CotabCharacterTests.TransferFixesTheBugs` (the three fixes), `StrengthFixCapsTheExceptionalPercentage`,
@@ -184,6 +185,24 @@ Tests: `CotabVenueProgramTests` (the program's way under emulation, and each fix
 | Entangle's duration | The spell asks for the duration of the wrong number, past the end of the spell table, so the effect lasts 24 minutes or, for most casters, a number left over from other work (hundreds of minutes). | Entangle lasts its own duration. | tpov_00c2:46bb (s106) | `cotab-spells.md` |
 
 Tests: `CotabSpellProgramTests` (`High_routines_match_DS_72BA` the program's way, `Neutralize_poison_removes_every_poison_record_with_the_fix`, `Entangle_lasts_its_own_duration_with_the_fix`, `Restoration_past_the_experience_table_gives_no_level_with_the_fix`, `Readying_a_kind_0x80_item_adds_its_effect_with_the_fix`, `Cone_lists_the_creature_behind_a_big_one_with_the_fix`, `Specials_outside_a_fight_stop_at_the_nil_arena_with_the_fix`).
+
+### Add: a missing merge file never lets go
+
+Add → Hillsfar on a character whose stored name matches a `.GUY` or `.CHA` that is not in the save folder: the open
+routine `root:5eb7` shows "Couldn't find …" and tries again without end; on a hard disk the only way on is to put
+the file there (`cotab-start-menu.md` §4 Add). **Client:** the line is shown once and the list is left.
+
+### Add: a Hillsfar character turns the start menu into a hall
+
+The Hillsfar merge's silent training sets the hall flag $7EA8 to 0xFF and leaves it, so Train (and H) stay on the
+start menu until it ends (`cotab-start-menu.md` §4 Add; DOSBox-X s122). **Kept** as the program does it (it gives
+nothing for free: Train still asks its experience and fee); a question for the user whether to clear the flag.
+
+### A hall's Load runs on in the hall's script
+
+In a training hall with every member removed the menu offers Load. The loader swaps in the save's memory and script
+bytes, and Begin returns into the hall's script at its old code pointer: with a save from another script the program
+decodes foreign bytes from the middle (`cotab-start-menu.md` §7). **Client:** not built yet (see there).
 
 ## Pools of Darkness (camp FIX, POOLS choice)
 

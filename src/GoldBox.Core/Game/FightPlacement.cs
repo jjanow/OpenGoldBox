@@ -36,8 +36,12 @@ public sealed class FightStartArea
 /// </summary>
 public static class FightPlacement
 {
-    /// <summary>VM cell of the monsters' distance in 3D squares ($6DC1, word at zone 1 + 0x582).</summary>
+    /// <summary>VM cell of the monsters' distance in 3D squares ($6DC1, word at zone 1 + 0x582; Curse $7EC1, the same
+    /// word of its area DS:4FB6, read at <c>tpov_005d:184d</c> / <c>:187e</c>): read through
+    /// <see cref="EncounterHost.ReadCell"/>.</summary>
     public const ushort DistanceCell = 0x6DC1;
+    /// <summary>The party size cell ($6E3E; Curse $7F3E, area offset 0x67C).</summary>
+    public const ushort PartySizeCell = 0x6E3E;
     /// <summary>VM cells the wilderness arena reads (zone 0 + 0x186 / + 0x188 / + 0x366).</summary>
     public const ushort WildXCell = 0x49C3, WildYCell = 0x49C4, YarashCell = 0x4AB3;
     /// <summary>Effect trigger the fight start runs for every creature (0x2B1E4 with 8).</summary>
@@ -114,7 +118,7 @@ public static class FightPlacement
     /// $6E3E; facing from the party's.</summary>
     public static void InitRecords(Fight fight, CombatTables t, int partyFacing)
     {
-        int partySize = fight.Memory.Read(0x6E3E);
+        int partySize = EncounterHost.ReadCell(fight.Memory, PartySizeCell);
         int n = 0;
         foreach (var c in fight.List)
         {
@@ -161,7 +165,7 @@ public static class FightPlacement
             map.SetSlotSize(k, 0);
         map.Rebuild();
         int facing = area.PartyFacing & 0xFF;
-        int dist = fight.Memory.Read(DistanceCell);
+        int dist = EncounterHost.ReadCell(fight.Memory, DistanceCell);
         var teams = new TeamGrid[2] { new(), new() };
         teams[0].PlaceX = 0;
         teams[0].PlaceY = 0;

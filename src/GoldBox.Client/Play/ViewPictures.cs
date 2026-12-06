@@ -16,6 +16,9 @@ public enum ViewPictureKind
     Portrait,
     /// <summary>A <c>SPRIT&lt;disk&gt;</c> frame over the 3D view (the monster at distance 1–2).</summary>
     Sprite,
+    /// <summary>A <c>SPRIT&lt;disk&gt;</c> set's first frame as Curse's frame draw <c>tpov_0110:000a</c> puts it after
+    /// CLEARBOX: unmasked, at its own size, its top-left at the view box's corner (cotab-ecl.md §5).</summary>
+    SpriteSetFrame,
 }
 
 /// <summary>
@@ -203,6 +206,16 @@ public sealed class ViewPictures
                 var p = img.Frames[SpriteFrame(v.Distance, img.Frames.Count, v.OnOverland)];
                 Blit(f, x, y, p.X * 8, p.Y * 8, p, Base(img), transparent: true,
                     blackenMagenta: img.Variant == "dos");
+                return true;
+            }
+            case ViewPictureKind.SpriteSetFrame:
+            {
+                // root:2c23 with both flags 0: the plain copy of the stored pixels (no mask, the key colour as it
+                // is), the frame's own cell offsets not read. [?] Not seen in DOSBox-X: no shipped script waits
+                // after a CLEARBOX with a sprite set loaded (read from the program, s122).
+                if (Find("SPRIT", v.Id, v.Disk) is not { Frames: [var first, ..] } img)
+                    return false;
+                Blit(f, x, y, 0, 0, first, Base(img), transparent: false);
                 return true;
             }
         }

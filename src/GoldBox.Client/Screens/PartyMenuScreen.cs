@@ -240,10 +240,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // {G, O}; other extended codes do nothing): the digits 7 / 1 of either row pick the member too (s60).
                 if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
-                // Curse's start menu calls the menu routine with no words (tpov_00a7:01cc -> tpov_0104:03d8 with both
-                // word colours 0), so Return is not a key there: the loop goes on (DOSBox-X s120). The pad's A and a
+                // The party menu calls the menu routine with no words (both word colours 0: PoR 0x19C8D -> 0x2CC8C,
+                // read s122 in por13: Return ends the routine only when a word colour is set; Curse tpov_00a7:01cc ->
+                // tpov_0104:03d8, DOSBox-X s120), so Return is not a key there: the loop goes on. The pad's A and a
                 // mouse-made Confirm still take the pointed entry.
-                if (input.Pressed(GameAction.Confirm) && !(flow.Cotab is not null && input.NewInput is (InputDevice.Keyboard, _)))
+                if (input.Pressed(GameAction.Confirm) && input.NewInput is not (InputDevice.Keyboard, _))
                     return new Reply(_selected);
                 // Escape: the menu routine returns 0, which runs nothing but clears DS:557D (0x19CB3)
                 if (input.Pressed(GameAction.Cancel)) return new Reply(PartyMenuFlow.OtherKey);
@@ -290,7 +291,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (w > 0 && input.Pressed(GameAction.MenuRight)) _word = (_word + 1) % w;
                 if (input.Pressed(GameAction.Cancel)) return new Reply(new ListAnswer(p.CancelAction, _selected));
                 if (input.Pressed(GameAction.Confirm))
-                    return new Reply(new ListAnswer(n > 0 ? PickRequest.RowChosen : p.CancelAction, _selected));
+                    // Curse's lists have two words (Select, Exit): Return takes the lit one (tpov_0104:03d8's answer).
+                    return new Reply(new ListAnswer(n > 0 && !(w > 1 && _word == p.CancelAction) ? PickRequest.RowChosen : p.CancelAction, _selected));
                 if (Key(input, out var k))
                     for (int i = 0; i < w; i++)
                         if (p.Actions[i].Length > 0 && p.Actions[i][0] == k)
@@ -561,7 +563,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
 
     /// <summary>
     /// First column of the words: right after the prompt (it ends with its own space); with no prompt, column 1 for the
-    /// vertical menu's words (DOSBox-X: the creation lists' EXIT), column 0 for the others.
+    /// vertical menu's lone word (DOSBox-X: the creation lists' EXIT: the list routine adds " Exit" to an empty line), column
+    /// 0 for the others (Curse's lists: the caller's word, then " Exit"; DOSBox-X s122).
     /// </summary>
     private static int WordsStart(string? prompt, bool vertical = false) =>
         prompt is { Length: > 0 } p ? p.Length : vertical ? 1 : 0;
@@ -589,7 +592,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PickRequest p when row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23:
                 _selected = row - p.FirstRow;
                 break;
-            case PickRequest p when row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, true)) is { } w:
+            case PickRequest p when row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, p.Actions.Count == 1)) is { } w:
                 _word = w;
                 break;
             case SheetRequest s when row == MenuRow && WordAt(s.Actions, col, WordsStart(s.Prompt)) is { } w:
@@ -644,7 +647,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     return GameAction.Cancel;
                 if (row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23)
                     Give(new ListAnswer(PickRequest.RowChosen, row - p.FirstRow));
-                else if (row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, true)) is { } w)
+                else if (row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, p.Actions.Count == 1)) is { } w)
                     Give(new ListAnswer(w, _selected));
                 return null;
             case CharacterPageRequest cp:
@@ -753,6 +756,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         }
         f.Clear(0);
         var back = pending is ChoiceRequest or TextRequest or KeyRequest or DelayRequest ? _background : pending;
+        if (pending is ChoiceRequest { EmptyFrame: true })
+            back = null; // the frame alone (the switch's default)
         if (flow.Hall.Page is { } page)
         {
             // Train's page (0x1C32D) over the menu window: "NAME will become:" and the levels.
@@ -822,7 +827,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Line(f, m.Notice ?? m.Prompt, m.Notice is null ? PromptColour : Chrome.Yellow, [], -1);
                 break;
             case PickRequest p:
-                Line(f, p.Prompt, PromptColour, p.Actions, _word, WordsStart(p.Prompt, true));
+                Line(f, p.Prompt, PromptColour, p.Actions, _word, WordsStart(p.Prompt, p.Actions.Count == 1));
                 break;
             case SheetRequest s:
                 // DOS 0x1CD66 calls the menu routine with colours 0 / 15 / 10 (0x1CDAF–0x1CDBD): the words white, their
@@ -904,13 +909,18 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 font.DrawAmiga(f, 0, MenuRow * 8, t, devPen);
             }
         }
-        if (back is IconRequest)
-            CombatScreen.SwapGrey(f); // the icon editor's palette, row 24 included (D s39)
+        // The icon editor's palette, row 24 included (D s39). Curse puts the palette back when the editor ends
+        // (tpov_0121:0130), so Create's save question stands over the page in the normal palette (DOSBox-X s122).
+        if (back is IconRequest && (pending is IconRequest || flow.Cotab is null))
+            CombatScreen.SwapGrey(f);
         // J's message and Train's (START 0x7DF8 / 0x2233: bottom line, during the pause).
         if (flow.Hall.Message is { } msg)
         {
             Chrome.Clear(f, 0, MenuRow, 40);
-            Chrome.Text(f, font, 0, MenuRow, Fit(msg.Text, 40), msg.Colour);
+            if (flow.Hall.MessageGround is not 0 and var ground)
+                font.Draw(f, 0, MenuRow * 8, Fit(msg.Text, 40), msg.Colour, ground); // root:5029: each cell on the ground colour
+            else
+                Chrome.Text(f, font, 0, MenuRow, Fit(msg.Text, 40), msg.Colour);
         }
         if (Problem is { } p2)
             Chrome.Text(f, font, 0, MenuRow, Fit(p2, 40), Chrome.Yellow);

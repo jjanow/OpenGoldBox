@@ -480,6 +480,17 @@ public sealed partial class EclVm
     public event Action? ScriptSwitchRedrawn;
 
     /// <summary>
+    /// Curse's script switch <c>tpov_003c:3677</c> starts a pass (the new script loaded, vector 4 not yet run): the
+    /// screen still shows the old script's view and keeps it through vector 4's texts and key waits, until the pass's
+    /// redraw (<see cref="ScriptSwitchRedrawn"/>, <c>:36d6</c>–<c>:3706</c>) or another routine draws the view (DOSBox-X
+    /// s122: script 1's view under script 3's entry text). Display only.
+    /// </summary>
+    public event Action? ScriptSwitchStarted;
+
+    /// <summary>The last pass of Curse's script switch ended (no NEWECL pending, or a run ended abnormally).</summary>
+    public event Action? ScriptSwitchEnded;
+
+    /// <summary>
     /// After a run that switched scripts (routine 0x3EFA), while the script-changed flag DS:442F is set: the new script
     /// is already loaded and initialised by NEWECL. Each pass reads the event byte of the party's square again
     /// (<see cref="ScriptSwitchEventByte"/>), clears the edge-step cell $6DD5 (0x3F00–0x3F16), saves the current
@@ -497,7 +508,10 @@ public sealed partial class EclVm
             LoadPending();
             if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Cotab)
             {
+                ScriptSwitchStarted?.Invoke();
                 last = FollowScriptChangeCotab(maxStepsPerRun, out bool ok);
+                if (!ok || !ScriptChanged)
+                    ScriptSwitchEnded?.Invoke();
                 if (!ok)
                     return last;
                 if (!ScriptChanged)

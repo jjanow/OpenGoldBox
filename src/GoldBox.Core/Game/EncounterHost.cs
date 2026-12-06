@@ -580,6 +580,10 @@ public sealed class EncounterHost : IEclHost
         {
             case CallStepForward:
                 StepForward();
+                // Curse's tpov_004c:1b01 ends with DS:8B82 := 1 (read s122): the next CALL $2E10 redraws the view and
+                // the position line (DOSBox-X: script 67's walk shows each square; "6,13", then "0,13").
+                if (Explore.CotabPictures.Applies(Memory))
+                    Memory.ViewRedrawFlags |= ViewRedraw.Position;
                 break;
             case CallWallAhead:
                 // 0x3AFA: in the 3D view (DS:49FA = 1) the wall type ahead DS:6AB0 is read again (0x2ED72).

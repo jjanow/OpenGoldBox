@@ -17,7 +17,7 @@ namespace GoldBox.Client.Play;
 /// program's sparks are off the screen for part of each step). A key pressed meanwhile is remembered and taken by the
 /// KeyPressed after the next burst, as the program polls only there. Every key ends the loop: ReadKey never answers
 /// an extended key's 0 here, which in the program runs one more burst (an original bug: docs/re/original-bugs.md,
-/// "An arrow key ends the fireworks a burst late"). The palette flash (1 ms) is not drawn.
+/// "An arrow key ends the fireworks a burst late"). The palette flash (1 ms) lasts one drawn frame (<see cref="Palette"/>).
 /// </summary>
 public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IFireworksScreen
 {
@@ -57,6 +57,15 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
             for (int x = 0; x < Math.Min(Width, f.Width); x++)
                 if (_written[y * Width + x])
                     f[x, y] = _pixels[y * Width + x];
+        // The flash: one frame with the register's colour shown as the other, over the whole screen.
+        if (System.Threading.Interlocked.Exchange(ref _flash, -1) is >= 0 and var flash)
+        {
+            byte from = (byte)(flash >> 8), to = (byte)flash;
+            for (int y = 0; y < f.Height; y++)
+                for (int x = 0; x < f.Width; x++)
+                    if (f[x, y] == from)
+                        f[x, y] = to;
+        }
     }
 
     /// <summary>Waits (on the worker) until the screen has been taken, at most a few frames.</summary>
@@ -82,7 +91,25 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
         _written[y * Width + x] = true;
     }
 
-    public void Palette(byte register, byte value) => _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
+    /// <summary>
+    /// The flash <c>:0068</c>: palette register <paramref name="register"/> shows another colour's value for the 1 ms
+    /// Delay, then its own again. A picture shorter than a frame lasts one Client update (the s27 rule): a register
+    /// set to another colour is kept for the next drawn frame (<see cref="Overlay"/>), whatever the call that puts it
+    /// back. The value is the EGA register's (the mode's intensity bit 8 added to colours 8–15).
+    /// </summary>
+    public void Palette(byte register, byte value)
+    {
+        _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
+        byte shown = (byte)(value >= 16 ? value - 8 : value);
+        if (register < 16 && shown < 16 && shown != register)
+            _flash = register << 8 | shown;
+    }
+
+    /// <summary>The flash waiting for its frame: register &lt;&lt; 8 | the colour shown, or −1.</summary>
+    private volatile int _flash = -1;
+
+    /// <summary>A flash is waiting to be drawn (tests).</summary>
+    public bool FlashPending => _flash >= 0;
 
     public void Delay(int milliseconds) => Owe(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.Zero);
 

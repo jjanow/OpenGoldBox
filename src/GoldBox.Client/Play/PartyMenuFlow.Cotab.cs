@@ -393,7 +393,8 @@ public sealed partial class PartyMenuFlow
         EditIcon(edited);
         int icon = edited.OffsetOf(IconEditor.Head);
         Array.Copy(edited.Record, icon, cc.Record, icon, 10);
-        if (!YesNo((CT("SaveCharacter") ?? "SAVE ") + name + (CT("SaveCharacterEnd") ?? "? ")))
+        // the question in colour 13 (DOSBox-X s122)
+        if (!YesNo((CT("SaveCharacter") ?? "SAVE ") + name + (CT("SaveCharacterEnd") ?? "? "), 13))
             return;
         CotabWriteRoster(Shown());
     }
@@ -486,21 +487,22 @@ public sealed partial class PartyMenuFlow
             _notice = CotabEntry(CotabMenuEntry.HumanChange).Split(' ')[0] + " " + NeedsProgram;
             return;
         }
-        void Say(string text, byte colour)
+        void Say(string text, byte colour, byte ground = 0)
         {
             if (Trainer() is { } h)
-                HallScreens.Message(h, text, colour);
+                HallScreens.Message(h, text, colour, ground, cotab: true);
             else
                 _notice = text;
         }
         var choices = GoldBox.Characters.CotabClassChange.Choices(c.Record, ds);
         if (choices.Count == 0)
         {
-            Say(c.Name + (CT("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4);
+            // root:579f(15, 4): red on a white ground (DOSBox-X s122, 22 cells white under the text)
+            Say(c.Name + (CT("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
             return;
         }
         string ClassName(int k) => CT($"Class{k}") ?? $"CLASS {k}";
-        if (Pick([.. choices.Select(ClassName)], "ChangeHeading", CT("ChangeHeading")) is not { } row)
+        if (Pick([.. choices.Select(ClassName)], "ChangeHeading", CT("ChangeHeading"), CT("ChangeSelect"), column: 1) is not { } row)
             return;
         int cls = choices[row];
         GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue);
@@ -600,7 +602,7 @@ public sealed partial class PartyMenuFlow
         var sources = (CT("AddSources") ?? "CURSE POR HILLSFAR EXIT").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         Highlight.Index = 0;
         if (ask(new ChoiceRequest(null, [.. sources.Select(AmigaView.Case)], false, sources.Count - 1)
-                { MenuPrompt = CT("AddFrom") ?? "ADD FROM: " }) is not int src || src < 0 || src >= sources.Count - 1)
+                { MenuPrompt = CT("AddFrom") ?? "ADD FROM: ", EmptyFrame = true }) is not int src || src < 0 || src >= sources.Count - 1)
             return;
         // DS:759E = 0, 1, 2: the list tpov_00a1:0465 of that source in the save folder (the roster folder here).
         var mode = (GoldBox.Characters.CotabAddSources.Mode)src;
@@ -610,15 +612,21 @@ public sealed partial class PartyMenuFlow
             return;
         var rows = list.Select(x => x.Shown).ToList();
         var mark = CT("AddMark") ?? "* ";
-        var words = new List<string> { (CT("AddWord") ?? "Add ").Trim(), AmigaView.Case(CotabEntry(CotabMenuEntry.Exit).Split(' ')[0]) };
+        // "Add " keeps its space: the lit word is four cells and Exit starts two cells on (DOSBox-X s122)
+        var words = new List<string> { CT("AddWord") is { Length: > 0 } aw ? aw.TrimStart() : "ADD ", AmigaView.Case(CotabEntry(CotabMenuEntry.Exit).Split(' ')[0]) };
         var g = CotabGame();
         int row = 0;
+        // The list menu tpov_0104:0e9f's window (rows 2..0x16) with its Next / Prev words between the caller's word and
+        // Exit: the page keeps the frame (DOSBox-X s122).
+        var pageWords = CombatTexts.Words(CombatMsg.AimNextPrevManual);
+        var paging = new ListPaging(pageWords.ElementAtOrDefault(0) ?? "NEXT", pageWords.ElementAtOrDefault(1) ?? "PREV", AddRows, 1);
         while (Party.Members.Count < 8)
         {
             var listRequest = new ListRequest([], [.. rows.Select(AmigaView.Case)], words, words.Count - 1, FirstRow: AddFirstRow)
             {
                 Selected = row,
                 RowActions = new HashSet<int> { 0 },
+                Paging = paging,
                 Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = AmigaView.Case(CT("AddPrompt") ?? texts.AddPrompt) },
             };
             Highlight.ListEntered(row, rows.Count);
@@ -650,12 +658,26 @@ public sealed partial class PartyMenuFlow
                         ? GoldBox.Characters.CotabAddSources.LoadPool(list[row].File, prog, g.Vm, ref missing)
                         : GoldBox.Characters.CotabAddSources.LoadHillsfar(list[row].File, prog);
                 }
+                catch (FileNotFoundException e)
+                {
+                    // The open root:5eb7 (not quiet): on a hard disk "Couldn't find NAME.EXT. Check install." in colour
+                    // 14 (root:5d0a) and another try, without end. The Client says it once and leaves the list
+                    // (original-bugs.md "Add: a missing merge file never lets go").
+                    Console.Error.WriteLine($"add {Path.GetFileName(list[row].File)}: {e.Message}");
+                    _notice = AmigaView.Case((CT("CouldntFind") ?? "COULDN'T FIND ")
+                        + Path.GetFileName(e.FileName ?? list[row].File).ToUpperInvariant() + (CT("CouldntFindEnd") ?? "."));
+                    break;
+                }
                 catch (Exception e) when (e is IOException or FormatException)
                 {
-                    // [?] the program waits for a disk when a file it expects is missing; here the pick does nothing.
                     Console.Error.WriteLine($"add {Path.GetFileName(list[row].File)}: {e.Message}");
                     continue;
                 }
+                // The Hillsfar paths all end in the silent training (tpov_00a1:1f35), which sets the hall's flag $7EA8
+                // to 0xFF and leaves it: the menu offers Train (and H to a human) from then until it ends (DOSBox-X
+                // s122: CLERIC.HIL added, Train and H on the menu).
+                if (mode == GoldBox.Characters.CotabAddSources.Mode.Hillsfar)
+                    g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
             }
             if (missing)
                 g.Vm.Diagnostics.Add("add: LoadChar's recalculations not wired (Curse's program needed: --cotab DIR)");

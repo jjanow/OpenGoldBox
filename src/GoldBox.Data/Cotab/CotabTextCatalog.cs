@@ -427,6 +427,8 @@ public static class CotabTextCatalog
         ["PartyMsg.ChooseFunction"] = 0x20111,
         ["PartyMsg.QuitToDos"] = 0x20164,
         ["PartyMsg.PickRace"] = 0x206B3,
+        ["PartyMsg.SaveNoRoom"] = 0x1F5FD, // the save writer tpov_00a1:3f5e's disk-space refusal (s122)
+        ["PartyMsg.PickSelect"] = 0x206C1, // Create's lists: the word handed to the list menu tpov_0104:0e9f (s122)
         ["PartyMsg.PickGender"] = 0x206C8,
         ["PartyMsg.PickClass"] = 0x206D4,
         ["PartyMsg.PickAlignment"] = 0x206DF,
@@ -562,7 +564,7 @@ public static class CotabTextCatalog
         Overlay.Keys.Where(k => k is "PartyMsg.QuitUnsaved" or "PartyMsg.Overwrite" or "PartyMsg.OverwriteEnd"
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
             or "PartyMsg.IconNoColour" or "PartyMsg.ChangeHeading" or "PartyMsg.ChangeNotQualified" or "PartyMsg.ChangeSelect"
-            or "PartyMsg.ChangeIsNow" or "PartyMsg.ChangeIsNowEnd"
+            or "PartyMsg.ChangeIsNow" or "PartyMsg.ChangeIsNowEnd" or "PartyMsg.PickSelect" or "PartyMsg.SaveNoRoom"
             or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
             || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
             || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal)
@@ -585,6 +587,8 @@ public static class CotabTextCatalog
     /// entry 10 is empty (docs/re/cotab-program-tables.md §4a).</summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>(
         Enumerable.Range(0, 12).Select(i => KeyValuePair.Create($"PartyMsg.MenuEntry{i}", DataSegmentImage + 0x553 + 42 * i))
+            .Append(KeyValuePair.Create("PartyMsg.CouldntFind", 0x5E97)) // the open root:5eb7's message on a hard disk (s122)
+            .Append(KeyValuePair.Create("PartyMsg.CouldntFindEnd", 0x5EA6))
             .Append(KeyValuePair.Create(StartWordKey, 0x0))
             .Append(KeyValuePair.Create(TitlePromptKey, 0x6))
             .Append(KeyValuePair.Create(TitleWordsKey, 0x25))

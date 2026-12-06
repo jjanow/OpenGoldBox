@@ -247,6 +247,17 @@ reads them:
 NOP): 0x10AEB `89 16 28 68` → `CD 66 07 90`, 0x11144 and 0x112FC `26 8A 45 14` → `CD 66 08 90` / `CD 66 09 90`; the
 handler redoes the replaced store or load. Results: `spells-effects.md` "Handlers 40, 84, 88, 90, 97 under emulation".
 
+## Cone residue probe (Curse)
+
+`tools/dosbox/coneprobe_cotab.s` (CPROBE.COM, built as the others: `as`, then `ld -Ttext=0x100 --oformat=binary`)
+logs the two locals Curse's cone `tpov_00c2:17cf` reads before writing them: `C bbbb ss wwww` = the cone's BP, the
+side byte [bp−0x76], the range word [bp−0x78]. Patch the test copy's GAME.OVR at 0x2F78A: `C6 46 E0 00` → `CD 66 90
+90` (the handler redoes the store). Start with `dosbox_xvfb.sh start :N COPY $'CPROBE\nSTART'`, `bochs debug port e9
+= true` and a `[log] logfile` in `CONF_EXTRA`. Breath fights: `cotab_test_save.py COPY COPY/SAVE E --script 82 --pos
+0,0,0 --code 0x9D80=09000001e64b0b00350001003524 --vector 4=0x9D80 --cell 0x7EC6=100` (one Black Dragon, monster 53
+of MON1; `…0b003c0001003c24` for the Dracolich, 60); Load, Begin, then Done > Guard (`d`, `g`) for every member: the
+dragon closes and breathes within three or four rounds. Results: `cotab-spells.md` §15 step 5.
+
 ## Comparing a headless VM against a capture
 
 `goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR]` (code:

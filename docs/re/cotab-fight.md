@@ -65,6 +65,23 @@ DS:6528 the thrown item; $7F33 = 0), with these differences:
 - Placement (`:1380`, PoR 0xDB48): PoR skips the 3D walls while DS:49FA > 1; Curse skips them while DS:4FD3 = 3,
   but the fight has set DS:4FD3 = 5 before its start, so Curse always reads the walls of the map buffer, outdoors the
   map last loaded. The rest is PoR's (`:1233` takes `tpov_0121:0d04`, the probe with two more out-arguments).
+- **The distance** (s122). The team origins (`:17fe`, OVR 0xEF57–0xEFB4; DS:4A1C / 4A1D the two teams' x, 4A1E /
+  4A1F their y, 4A22 the party's direction) are PoR's: the party at (0, 0), the monsters at the facing's step
+  (DS:2696 / 269F, facing DS:722B) × the distance word, and the distance is the word at **area DS:4FB6 + 0x582 =
+  $7EC1** (PoR $6DC1 + 0x1100, as every encounter cell); the list's party size is + 0x67C = $7F3E (OVR 0xE866).
+  COMBAT (`tpov_003c:17e4`) calls `tpov_004c:04b4(facing, y, x)` before the fight: outdoors (area word 0x1CC = 0)
+  it stores **2** in the cell itself and answers 2; indoors it counts the open squares ahead (`tpov_0116:06a2`, at
+  most 2) and COMBAT lowers the cell to that count. So a script that sets no distance fights at 2 outdoors and at
+  min(what the cell held, open squares) indoors. The host did this already (`EncounterHost.ViewDistance`, `Combat`),
+  but `FightPlacement.PlaceAll` and `InitRecords` read PoR's addresses $6DC1 / $6E3E on Curse's memory: distance 0
+  in every Curse fight (the monsters among the party) and the party size 0. Fixed (`EncounterHost.ReadCell`), test
+  `CotabFightTests.Placement_reads_curses_distance_cell`. **Seen in DOSBox-X** (save D below, `MACHINE=ega`, 10000
+  cycles, a save state at the first menu; DS = START's load segment + 0xABE): DS:4A1C.. = 00 00 00 FE, the cell 2,
+  DS:4FD3 = 5, and the slot table DS:66C1 + 4 × slot (x, y, slot, size; PoR DS:5F2B) has the six monsters at
+  (17, 2) (16, 2) (18, 2) (16, 1) (15, 1) (17, 1): the Core's placement on the same set-up (save D's script and
+  position, 3 + 3 monsters, view flag 0) gives the same six squares; the party's squares (26..30, 13..14) differ
+  by one member, the random ground under them being another. Before the fix the Client drew the monsters beside
+  the party; now both sides open with only the party in view.
 
 ## The arena
 
@@ -252,8 +269,10 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   a former cleric (+0x109 = 0) turns with column 0, which reads the row before's column 10, and a
   cleric with both levels turns with only its current one. Fixed: the column is L (`original-bugs.md`; test `CotabTurnProgramTests.Column_counts_the_old_cleric_level`).
   `ColumnCotab(c, asProgram: true)` gives the program's column for the oracle.
-- Each creature affected (read s121): `tpov_0121:1356`(0, 3, creature) = with DS:7600 set (the map display's flag
-  `[?]`: the attack, the cast, the AI and the step write it) the view scroll `tpov_0121:09dd`(8, 3, its square) (PoR's
+- Each creature affected (read s121): `tpov_0121:1356`(0, 3, creature) = with DS:7600 set (the map display's flag;
+  settled s122: the turn's start `tpov_0057:031b` stores 1 for every party member, and only a party member has
+  the menu's Turn, so it is always set here; the other stores of 1 are the attack `tpov_008d:19e3`, `:0ae7`,
+  `:27f1`, the cast `tpov_00c2:14fd` and `tpov_0060:051e` / `:08b0`) the view scroll `tpov_0121:09dd`(8, 3, its square) (PoR's
   ScrollView, delta 3, no direction), then DS:75FF = 1 (the panel's flag) and the panel `tpov_00ed:0a2d` **of the
   creature** (the cleric's line goes with the panel). Turned: combat +0x10 = 1, then `tpov_00ed:218a`(text, 1,
   creature) = the effect message: the effect picture (cell 0x16), the scroll when it is not wholly in view, the
@@ -294,9 +313,9 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   Curse's (`CombatChooser.Notice`, test `Curse_turned_and_destroyed_lines_show_the_creature_in_the_panel`): the
   panel columns 23–39 with row 24 are 0 pixels apart for the destroyed and the turned frame (320×200 EGA indices),
   both skull pictures 0 of 576 apart, the turned line 1.6 s (20 frames at the Client's 60 Hz), the removal's frames
-  16.7 ms apart for the program's 10. Not seeded alike: the two sides' dice and squares differ; the arena of this
-  made-up fight also puts the monsters next to the party in the Client and out of view in DOSBox-X `[?]` (not
-  looked into: the script sets no distance).
+  16.7 ms apart for the program's 10. Not seeded alike: the two sides' dice and squares differ. (The monsters
+  beside the party in the Client and out of view in DOSBox-X: the placement read PoR's distance cell, fixed s122,
+  "The distance" under the fight start.)
 - **The menu's TURN** (DOSBox-X and the Client, save A): Shara's menu reads MOVE VIEW AIM USE TURN QUICK DONE on
   both, the paladins' (level 5) has no TURN on either; the lit word carries over from the last member's menu by its
   position on both.
@@ -312,6 +331,18 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   (`CombatChooser.MessageUnit`, tests `The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update` and the
   destroyed case above): the Client's attack line 0.42 s and "GUARDING" 0.42 s at speed 4. PoR's fights are
   unchanged.
+- **CRT Delay's calibration** (s122; why the same holds stood 0.12–0.2 s at 10000 cycles). `root:57f9` calls the
+  unit's Delay `root:868c`: per millisecond one run of the loop `root:86af` (compare a byte that never changes,
+  0040:0000, and LOOP: three instructions a pass) with CX = the word DS:8CBA. The start-up (`root:8455`–`:847a`)
+  sets that word once: it waits for the timer tick byte 0040:006C to change, runs the same loop on that byte with
+  CX = 0xFFFF until the next tick (54.9 ms), and stores (0xFFFF − CX left) ÷ 55. CX is 16 bits, so a machine that
+  makes more than 65,535 passes in one tick runs the counter out and gets the ceiling 65,535 ÷ 55 = 1191 passes
+  per "millisecond", however fast it is. DOSBox-X counts one cycle an instruction: at 3000 cycles a tick holds
+  54,900 passes, the word is 998 and a hold of 400 is 0.40 s; the ceiling is reached at about 3,580 cycles; at
+  10000 cycles the word is 1191 and the same hold is 400 × 1191 × 3 ÷ 10,000 = 0.14 s (seen: 0.15 s on the rest's
+  interruption line, 0.12–0.2 s in s121). So the program's holds are speed × 100 ms on any machine up to the
+  ceiling (the XT and AT classes of its day) and shorter in proportion above it. The Client holds the nominal
+  speed × 100 ms; not changed.
 - At the end the end of actions `tpov_00ed:27e4` stores its result in DS:75F5 (the menu's done).
 
 **Confirmed** on 400 cases under unicorn (`tools/scripts/cotab_turn_oracle.py`, private fixture

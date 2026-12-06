@@ -38,6 +38,7 @@ public class CotabStartMenuFlowTests
         public Queue<object?> Answers { get; } = new();
         public List<PlayerRequest> Asked { get; } = [];
         public bool Quit { get; set; }
+        public required ClientPlayer Player { get; init; }
         public string Roster => Path.Combine(Temp.FullName, "characters");
         public string Saves => Temp.FullName;
 
@@ -86,7 +87,7 @@ public class CotabStartMenuFlowTests
             Quit = () => rig!.Quit = true,
             Resources = player.Resources,
         };
-        rig = new Rig { Flow = flow, Temp = temp, Runner = runner, MakeGame = party => game = PorGame.CotabNewGame(content, art, party, who, 1, CotabStartState.StartUp) };
+        rig = new Rig { Player = player, Flow = flow, Temp = temp, Runner = runner, MakeGame = party => game = PorGame.CotabNewGame(content, art, party, who, 1, CotabStartState.StartUp) };
         return rig;
     }
 
@@ -204,10 +205,13 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(2); // Hillsfar (DS:759E = 2)
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0));
-        r.Answers.Enqueue(8); // Exit
+        // The merge's silent training leaves the hall flag $7EA8 = 0xFF (tpov_00a1:1f35; DOSBox-X s122): Train is on
+        // the menu now (BAKSHI is no human: no H), so Exit is the tenth entry.
+        r.Answers.Enqueue(9); // Exit
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(0);
         r.Flow.Run();
+        Assert.Equal(10, Shown(r).Count);
         var first = r.Asked.OfType<PickRequest>().First();
         Assert.Equal(files, first.Rows.Count);
         Assert.Single(r.Flow.Party.Members);
@@ -234,6 +238,51 @@ public class CotabStartMenuFlowTests
         r.Flow.Run();
         Assert.True(r.Quit);
         Assert.True(File.Exists(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('A'))));
+    }
+
+    /// <summary>
+    /// The save writer's disk-space test (<c>tpov_00a1:3f5e</c> step 2): 0x3208 for a new slot plus 0x1A6 a member,
+    /// 0x3F an item, 9 an effect; refused below that unless more than 0xFFFF bytes are free, and nothing is written.
+    /// </summary>
+    [CotabDataFact]
+    public void A_save_with_no_room_on_the_disk_is_refused_and_writes_nothing()
+    {
+        using var r = Start();
+        Roster(r, 0, 1);
+        r.Answers.Enqueue(1);
+        r.Answers.Enqueue(0);
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        r.Answers.Enqueue(6); // Save
+        r.Answers.Enqueue(2); // slot C: no room
+        r.Answers.Enqueue(6); // Save again with room
+        r.Answers.Enqueue(2);
+        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(0);
+        bool first = true;
+        var party = r.Flow.Party;
+        r.Player.DiskFree = _ =>
+        {
+            ushort need = CotabSaveGame.RoomNeeded(party, false);
+            Assert.Equal(0x3208 + party.Members.Sum(m => 0x1A6 + 0x3F * m.Items.Count + 9 * m.Effects.Count), need);
+            if (first)
+            {
+                first = false;
+                Assert.Empty(Directory.GetFiles(r.Temp.FullName, "*.json"));
+                return need - 1;
+            }
+            return need;
+        };
+        r.Flow.Run();
+        Assert.True(r.Quit);
+        Assert.False(first);
+        Assert.Single(Directory.GetFiles(r.Temp.FullName, "*.json"));
+        Assert.Contains(r.Asked.OfType<PartyMenuRequest>(), m => m.Notice is { } n && n.Contains("ROOM", StringComparison.OrdinalIgnoreCase));
+        Assert.True(CotabSaveGame.HasRoom(0x10000, 0xFFFF));
+        Assert.True(CotabSaveGame.HasRoom(0x3208, 0x3208));
+        Assert.False(CotabSaveGame.HasRoom(0x3207, 0x3208));
+        Assert.False(CotabSaveGame.HasRoom(-1, 0));
     }
 
     [CotabDataFact]
@@ -302,6 +351,46 @@ public class CotabStartMenuFlowTests
         cc.Record[0x141] = 1;
         Assert.Equal(cc.Record, files.Value.Record);
         Assert.True(cc.Record[0x109] > 1, "the training raised the level from the XP");
+    }
+
+    /// <summary>
+    /// DOSBox-X s122 (Create twice, then Add): the list menu <c>tpov_0104:0e9f</c> shows each list's label every time (a
+    /// list that fits takes the shared top to 0), with the words Select and Exit, and Select takes the lit row; the
+    /// save question is in colour 13; Add's source question stands in the empty frame, and its list is the paged page.
+    /// </summary>
+    [CotabDataFact]
+    public void Creates_lists_keep_their_label_and_select_word_and_add_asks_in_the_empty_frame()
+    {
+        using var r = Start();
+        Roster(r, 0);
+        r.Flow.Highlight.ListPaged(5); // a top some earlier list left
+        r.Answers.Enqueue(0); // Create
+        r.Answers.Enqueue(new ListAnswer(0, 5)); // Select on human
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(1, 0)); // Exit on the alignment list: no character
+        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(0); // Curse
+        r.Answers.Enqueue(new ListAnswer(1, 0)); // the list's Exit
+        r.Answers.Enqueue(3); // Exit
+        r.Answers.Enqueue(0); // yes
+        r.Flow.Run();
+        Assert.True(r.Quit);
+        var picks = r.Asked.OfType<PickRequest>().ToList();
+        Assert.Equal(5, picks.Count);
+        foreach (var p in picks.Take(4))
+        {
+            Assert.Equal(2, p.Actions.Count);
+            Assert.Equal(1, p.CancelAction);
+            Assert.StartsWith("S", p.Actions[0], StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.Equal(0, r.Flow.Highlight.ListTop);
+        var from = r.Asked.OfType<ChoiceRequest>().First(c => c.EmptyFrame);
+        Assert.Equal(4, from.Items.Count);
+        var add = picks[4];
+        Assert.NotNull(add.List?.Paging);
+        Assert.Equal(PartyMenuFlow.AddRows, add.List!.Paging!.Rows);
+        Assert.EndsWith(" ", add.Actions[0]); // the lit word keeps its space: four cells
     }
 
     [CotabDataFact]

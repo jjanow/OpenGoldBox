@@ -73,6 +73,22 @@ public sealed class MenuHighlight
     /// </summary>
     public void ListPaged(int top) => ListTop = top;
 
+    /// <summary>
+    /// Curse's list menu <c>tpov_0104:0e9f</c> on entry (the shared top DS:72AC): a list of <paramref name="count"/>
+    /// nodes that fits the window's <paramref name="rows"/> takes the top to 0; a top past the position comes back to
+    /// it; a top past the count goes to 0.
+    /// </summary>
+    public int ListEnteredCotab(int position, int count, int rows)
+    {
+        if (count <= rows)
+            ListTop = 0;
+        if (position < ListTop)
+            ListTop = position;
+        if (count < ListTop)
+            ListTop = 0;
+        return ListTop;
+    }
+
     /// <summary><see cref="ListEntered"/>'s rule on a given top.</summary>
     public static int EnterList(int top, int position, int count)
     {

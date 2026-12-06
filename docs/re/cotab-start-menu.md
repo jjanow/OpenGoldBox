@@ -70,6 +70,15 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
 - One run took about 107 s in DOSBox-X and 96 s in the Client. The fights differ (random numbers; three dragons and a
   lost fight in the Client's run, a won one in DOSBox-X's), and DOSBox-X stands about 15 s longer on the camp page
   before the fight (its loading at 3000 cycles `[?]` not separated from a program delay).
+- **The camp page, measured s122** (frame grabs with `fight_frames.py`, D at the title menu, from the page's text to
+  the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
+  pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,
+  $9AE0–$9B0B) are twelve `CALL $6803` after the text, and no DELAY command before the fight (the other pages end in
+  four DELAYs). `cotab-ecl.md` §6 reads CALL $6803 as the next frame of the picture's animation and then
+  `root:57f9` (speed × 100 ms): at the demo's speed 9 that is 12 × 0.9 s = 10.8 s, the 10.8 s the Client lacks (its
+  CALL handler does nothing for $6803: no frame step, no pause). So the time is a program delay, not loading. The
+  20000-cycle figures are not usable for delays (Delay runs short there, §4a). **Not changed** (pace: the user's
+  call); what to build is CALL $6803's frame step and pause.
 - The title menu's screen is equal pixel for pixel (0 of 64,000).
 
 ## 1a. The introduction `tpov_0039:0632` (s117)
@@ -286,10 +295,24 @@ game VM (Curse's recalculations, `--cotab DIR`). Pool: `CotabPorImport.ConvertRe
 (`hillsfar-import.md`). Both use the character manager's fixed conversions (`original-bugs.md`: the Strength slip, a
 saved-game member's racial effects, Hillsfar's lost items and effects) and need Curse's program tables; without them
 the source shows "not in this build". The Pool list was seen in DOSBox-X (s74, `fixtures-private/cotab/por-import`:
-four `.CHA` names, two saved-game rows with the letter, no NPC file) and is a flow test; the row's text beyond that
-(the note's column) and the Client's page were not compared with DOSBox-X this session `[?]`. `[?]` When Hillsfar's
-merge finds the stored name but not the file named like the `.HIL`, the program waits for a disk; the Client's pick
-does nothing.
+four `.CHA` names, two saved-game rows with the letter, no NPC file) and is a flow test.
+
+DOSBox-X against the Client, s122 (the files of `fixtures-private/cotab/por-import/por` and
+`fixtures-private/hillsfar/run1/in` in `C:\SAVE\` and in the Client's roster folder; `a p`, End × 5, Return, `e`,
+`a h`, End, Return, `e`): the source question, the Pool list (three `.CHA` names, then the two saved-game rows with
+the note at column 16), the list after each End and after the pick, the Hillsfar list (six names) and the party
+menu after the Pool pick are 0 pixels apart; the two added characters show the same AC and HP on both sides.
+- **Hillsfar leaves the hall flag set.** Every Hillsfar path ends in the merge `tpov_00a1:1f35`, whose silent
+  training writes $7EA8 := 0xFF and never puts it back. The start menu then offers Train (and H to a human) until
+  it ends (§3: the flag is cleared when the menu returns). Seen in DOSBox-X (CLERIC.HIL added: Train and H on the
+  menu); the Client does the same (`PartyMenuFlow.CotabAdd`).
+- **A missing file.** The merge opens the `.GUY` / `.CHA` through `root:5eb7(file, 0, label, path)`. That routine
+  tests the file (`root:60d1`); when it is missing it swaps the two path strings DS:4F0A / DS:4F5A once and tests
+  again; still missing and not quiet, it shows a line in colour 14 through `root:5d0a` and starts over: on drives A:
+  and B: the label, the drive and ":" (a disk swap), on C: and above "Couldn't find " + the file name + its end
+  (`PartyMsg.CouldntFind` / `CouldntFindEnd`, image 0x5E97 / 0x5EA6). It returns only once the file is there, so on a
+  hard disk there is no way out (`original-bugs.md`). The Client shows the line once on the menu and leaves the list.
+  Not run in DOSBox-X.
 
 **Create, Modify, Train, H, View.** Create (`:0752`), Modify (`:2830`), Train (`:4d07`), H (`tpov_00fe:0eed`) and
 the icon editor (`:3ec6`) are in §4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
@@ -499,7 +522,10 @@ callers: Create (`:241d`) and the camp's Alter Icon (`tpov_009d:1dcd`, followed 
   - The icon is built through the order byte: 0x143 is kept, set to 12 for `tpov_00a1:0a90(0)` and put back, so the
     preview lives in slot 12 (`:3c5b`, `:3b7c`).
   - The end is `tpov_0121:0130` (the palette back). PoR's reload of ICON blocks 0 and 1 into slots 11 and 12 on the
-    overland (0x1D843) is gone. `[?]` What `:0a90`'s scratch slot 11 leaves for Curse's overland marker.
+    overland (0x1D843) is gone, and nothing takes its place: `:0a90` loads the head into slot 11
+    (`tpov_012a:01d0(11, head)`), merges it into the order slot's two frames (DS:65F0 + 8·slot) and frees slot 11
+    again (`tpov_012a:0156(11)`). Curse's overland marker is no icon: it is the 8 × 8 cell DS:8C90 with its kept cell
+    DS:65E4 (`cotab-ecl.md` "The overland marker"), so the editor leaves nothing for it (read s122).
 
 **Checked under emulation**: `tools/scripts/cotab_icon_oracle.py` → `cotab/icon-oracle.json`, 700 cases (random
 walks of 0..60 keys with Escape and extended keys, No answers, the video byte 0 / 1 / 2; 279 refusals), matched by
@@ -520,7 +546,8 @@ old class (§3).
    - The alignment 0x11B is one of the new class's (DS:41DA + 10·class).
    - The abilities read are the bytes 0x10 + 2·i.
 3. **No class passes**: the name and `PartyMsg.ChangeNotQualified` on the bottom line (root:579f(15, 4): the two colour
-   bytes it hands to the text routine root:5029, 4 the text's; 15 read as the ground `[?]`), the list freed (`tpov_0104:1306`), return.
+   bytes it hands to the text routine root:5029: 15 the ground, 4 the text; DOSBox-X s122: red on white cells, the
+   text's cells only, for root:57f9's pause, then the row cleared), the list freed (`tpov_0104:1306`), return.
 4. **The list menu** `tpov_0104:0e9f` (rows 2..0x16, columns 1..0x26, colours 0xF / 10 / 0xD, the word
    `PartyMsg.ChangeSelect`). 0 (Exit) returns with nothing changed; the list is not freed on that path. Other keys
    ask again until S.
@@ -557,12 +584,36 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
   (`CotabIconMenu`), in Create after the name and in the camp's Alter Icon. The Client draws EGA, so the CGA refusal
   never shows. A module imported before s117 lacks `PartyMsg.IconMenu1..5` and shows our wording with the same
   hotkeys: import again.
-- **H.** `PartyMenuFlow.CotabChangeClass`: the list, then the message through the hall's bottom line. The refusal
-  is drawn in colour 4 on the black ground (the program's second colour byte 15 is `[?]`). The thief skills' stale
-  bonus follows the fix set.
+- **H.** `PartyMenuFlow.CotabChangeClass`: the list (rows at column 1, no two-space lead), then the message through
+  the hall's bottom line for speed × 100 ms (`HallScreens.Message(…, cotab: true)`). The refusal is red on white
+  cells (`HallState.MessageGround`). The thief skills' stale bonus follows the fix set.
 - **Tried on Xvfb** (s117, a fresh import, no `--save`): Create to the name, then the editor by keyboard (Parts →
   Head → Next → Keep, color-1 → Body → Next × 2 → Keep, Size, Exit, Yes; `TEST.GUY` holds head 1 and colour byte
   0x93), by the virtual pad (A on the lit word) and by the mouse (a click on a word of the line).
+- **Against DOSBox-X** (s122, `MACHINE=ega`, 10000 cycles, 320 × 200 EGA indices; the Client `--scale 2
+  --no-stretch`). 0 pixels apart: Create's four lists, the icon editor from Create (Parts → Head → Next → Keep,
+  color-1 → Body → Next × 2 → Keep, Size → Keep, Exit, the question) and from the camp's Alter → Icon (Parts →
+  Weapon → Next → Keep, color-2 → Weapon → Next → Keep, Exit, Exit, Yes), the save question, Add's source question and
+  list, the hall menu, H's list, H's refusal frame, the menu after a change, and the first page after Begin with a
+  party made in the menu (two characters created, added, Begin). What still differs is noise: the rolled values, the
+  Client's grey help lines (rows 12–13 and 20–22 in play), the Client's text cursor at the name prompt, the animated
+  pictures' phase. Fixed on the way:
+  - the lists' label shows every time and the line reads Select, Exit from column 0 (`tpov_0104:0e9f`: a list that
+    fits the 21 rows takes the shared top DS:72AC to 0; the caller's word `PartyMsg.PickSelect` / `ChangeSelect`,
+    then " Exit"; `MenuHighlight.ListEnteredCotab`), Return takes the lit word;
+  - no portrait frame on the roll page (`PartyMenuFlow.PortraitShown` is false on Curse);
+  - Create's save question stands over the icon page in the normal palette, its prompt in colour 13;
+  - Add's source question stands in the empty frame (`ChoiceRequest.EmptyFrame`); Add's list keeps the frame, the
+    prompt and the list menu's paging, End / Home move the row, and the lit word is "Add " with its space;
+  - after the camp's Alter Icon the text window is empty (the redraw `tpov_00ed:2a29`).
+  - Timing: H's refusal stood 0.40 s in DOSBox-X at 3000 cycles (speed 4 × 100 ms, `hrun.sh`-style grab) and
+    0.41 s in the Client. At 10000 cycles it stood 0.15 s: the program's Delay (`root:868c`, Turbo Pascal's) runs
+    short at high cycle counts, so timings are taken at 3000 cycles only.
+  - Recipe: `cotab_dosbox_game.py IMAGE L/dos`; hall save = `SAVGAMA.DAT` byte 2049 + 0x550 := 0xFF, SHARA
+    (`CHRDATA5.SAV`) bytes 0x14 and 0x15 := 14 so H refuses her; the same files in a copy of the game folder, imported
+    (`goldbox-import cotab L/game2 L/mod2`). Keys: Play, the wheel, `l a`, `h` (MATHEW's list), `e`, End × 4, `h`
+    (the refusal; frames with `fight_frames.py grab … --rule '.*=h' --presses 1 --tail 1.5`), End, `h`, End, `s`;
+    then `b`, Return × 2, `e a i`.
 - **Not built.** J's debug flag, which offers Train and H everywhere.
 - **Tried on Xvfb** (s95, `--module` of a fresh import, `--cotab`): Create through the four lists, roll again, the name,
   Save, then Add listing the new roster file. **The roll page shows wrong values** (AC 60, HP 0, Str 0): the character
@@ -576,9 +627,12 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
    not there yet (root:60d1), plus `FUN_31ec:3dab` over the party list: 0x1A6 a member, 0x3F an item, 9 an effect.
    The free bytes are DiskFree of the save path's drive (root:820e with UpCase(DS:5C0B) − 0x40). The save goes on when
    the free count is not negative and either above 0xFFFF or at least the bytes needed (an unsigned 16-bit compare).
-   Else the message `tpov_00a1:3ecc` ("Can't save.  No room on this disk.", OVR 0x1F5FD, no catalogue key) through
-   root:561a in colour 14, and nothing is written. The engine does not model disk space (s120: read, not ported: its
-   saves are other files on another file system).
+   Else the message `tpov_00a1:3ecc` (OVR 0x1F5FD, `PartyMsg.SaveNoRoom`) through root:561a (ground 0, colour 14,
+   then the key wait root:6812), and nothing is written. Ported s122: `CotabSaveGame.RoomNeeded` / `HasRoom`, asked by
+   `ClientPlayer.SaveCotab` of the save folder's drive (`ClientPlayer.DiskFree`: the nearest folder that exists; the
+   slot's engine save stands for `SAVGAMx.DAT`). The refusal is the caller's notice line (the start menu's and the
+   camp's), with no save written. When the host cannot tell the free space the save goes on (the program refuses a
+   drive it cannot read).
 3. **Open.** `SAVGAMx.DAT` is opened for writing. On a DOS error: on drives A: and B: a message and another try (a disk
    swap); on C: and above the error text, and the save gives up.
 4. **Header cells.** $4BFC = DS:4FC2 (speed), $4BFF = DS:4FD7 × 2 + DS:4FD8, $7F12 = DS:5C08 (disk).
@@ -629,15 +683,30 @@ Checked (`CotabSaveWriterTests`):
   `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes beyond the menu's entries (Train and H offered
   outside a hall) is not read `[?]`.
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
-- The icon editor: what its scratch slot 11 leaves for the overland marker. H: the refusal's second colour byte 15
-  (read as the ground). Neither routine was compared with DOSBox-X: both are matched under emulation only.
-- Add's Pool and Hillsfar lists: not compared with DOSBox-X pixel for pixel (§4 Add); the missing-file wait.
+- The icon editor and H: settled s122 (§4a "Against DOSBox-X").
+- Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop is read, not run in DOSBox-X.
 - Begin's redraw choices: display only.
-- The writer's disk-space check (§5 step 2): read, not modelled.
+- The writer's disk-space check (§5 step 2): ported s122.
 - PROGRAM 0's Load: allowed by the routine only with an empty party; the Client's hall runs it as the start menu's.
   Read s120: the handler `tpov_003c:30fe` runs `tpov_00a7:0000` and `:01cc`, then the redraw `tpov_00ed:2a29` unless
   DS:72A4 = 0x50 or $4BE6 ≠ 0, and the script goes on after the PROGRAM command. The loader `tpov_00a1:37b5` is the
   same as from the start menu: the save's memory areas (the script area with them), DS:4FDB := 1, DS:4FD4 := DS:4FD3,
   DS:4FD3 := 0. So after a hall Load and Begin the running script continues at its old position over the loaded
-  areas, with DS:4FDB still set until the area loop's next entry clears it. `[?]` What that run does (the old PC in
-  the loaded script bytes, the switch to the save's script $4BF2) was not followed or run under emulation; not ported.
+  areas, with DS:4FDB still set until the area loop's next entry clears it. Read on s122:
+  - Begin in the menu (`:01cc`, key B) with DS:4FDB ≠ 0 skips the frame and party redraw (only `root:1466` when
+    $4BE4 = 0), calls `tpov_0104:07ee`, clears $7EA8 and returns to the PROGRAM handler, which returns to the
+    script loop: the next command is read at the old code pointer, from the script area the save brought.
+  - A save made under the same script as the hall: the bytes are the same, the hall's script goes on after its
+    PROGRAM 0 on the loaded memory and ends; the area loop then finds no NEWECL, writes $4BF2 := DS:8B78 (the same
+    id), runs its loaded-game redraw (`cotab-ecl.md` §7: DS:4FDB ≠ 0 and DS:4FD3 ≠ 3) and clears DS:4FDB. Net: the
+    loaded game at its saved place; the new script's init and vector 4 do not run, the tail of the hall's event does.
+  - A save made under another script: the code pointer lands at the hall's offset inside the other script's bytes
+    (anywhere, also inside a command), and the loop writes the hall's id over the save's $4BF2. What runs is
+    whatever those bytes decode to: an original bug with no defined result (`original-bugs.md`).
+  - `[?]` Not run under emulation or in DOSBox-X (it needs a hall with every member removed, then Load). **Not
+    ported**: the Client's hall Load makes a new game object while the old one's script is still running, and its
+    Begin returns into the old script on the old memory. What to build: on the hall's Begin after a Load, drop the
+    running script and enter the loaded game as the start menu's Begin does (`PorGame.RunCotabBegin` →
+    `EclVm.RunLoadedGame`), handing the screen over as the QoL load does (`Program.LoadInto`: a new runner thread and
+    explore screen). That equals the program in the same-script case but for the init / vector 4 and the hall
+    event's tail, and replaces the undefined case.

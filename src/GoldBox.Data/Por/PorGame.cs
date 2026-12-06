@@ -593,10 +593,19 @@ public sealed partial class PorGame
             Loop.Redraw();
     }
 
+    /// <summary>
+    /// The event byte the backdrop tests. Curse's redraw <c>tpov_010d:00ba</c> and draw <c>tpov_0116:0184</c> take
+    /// DS:722D, the byte as last read (the step, CALL $2E10, a script switch's start), not the map's byte now: a script
+    /// switch reads it before vector 4 loads the new map, so the switch's redraw still has the old square's (DOSBox-X
+    /// s122, script 67 entered from script 1's event square: its first view under the event sky $4BFE). PoR: the map's.
+    /// </summary>
+    private int BackdropEvent() =>
+        GoldBox.Core.Explore.CotabPictures.Applies(Memory) ? Memory.Position.EventByte : Loop.EventHere();
+
     /// <summary>The four backdrop colours now (<see cref="BackdropRule"/>).</summary>
     public Backdrop Backdrop()
     {
-        var d = BackdropRule.For(Memory, Art.Program.SkyColours, Loop.EventHere());
+        var d = BackdropRule.For(Memory, Art.Program.SkyColours, BackdropEvent());
         if (Art.BackdropBase is not { } b)
             return d;
         // Under the Amiga walls the bands take the Amiga program's pens of the same palette (PorAmigaArt.BackdropPen).
@@ -632,7 +641,7 @@ public sealed partial class PorGame
     private void DrawCotabBackdrop(IndexedFrame f, int x, int y, int facing)
     {
         var d = Backdrop();
-        int ev = Loop.EventHere();
+        int ev = BackdropEvent();
         int hour = GameClock.First(Memory) is { } c ? Memory.Read((ushort)(c + GameClock.Hours)) : 0;
         // The Client draws the EGA branch (DS:5000 = 1).
         foreach (var fill in CotabBackdrop.Fills(1, CotabBackdrop.Bands(d.Sky, d.Horizon2)))

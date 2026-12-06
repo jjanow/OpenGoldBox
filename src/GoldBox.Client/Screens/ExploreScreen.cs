@@ -88,7 +88,7 @@ public sealed class ExploreScreen : IScreen
     public ExploreScreen(PorGame game, ClientPlayer player, ScriptRunner runner, IScreenHost host, char lastLetter = 'A',
         ClientArt? art = null, MenuHighlight? highlight = null)
     {
-        _highlight = highlight ?? new MenuHighlight { Index = LoadMenuIndex(game.Content.SaveFolder, char.ToUpperInvariant(lastLetter)) };
+        _highlight = highlight ?? new MenuHighlight { Index = SaveStartIndex(game, lastLetter) };
         _list.Shared = _highlight; // the list pages enter and page the list routine's global top (MenuHighlight.ListTop)
         _game = game;
         _player = player;
@@ -115,6 +115,8 @@ public sealed class ExploreScreen : IScreen
             player.ViewDrawn(); // a turn or the area map (0x2EEF4) draws over the picture or blank (DOSBox-X s42)
             Interlocked.Increment(ref _viewRedraws);
         };
+        game.Vm.ScriptSwitchStarted += player.SwitchStarted;
+        game.Vm.ScriptSwitchEnded += player.SwitchEnded;
         game.Vm.ScriptSwitchRedrawn += () =>
         {
             player.SwitchRedrawn(); // 0x3FF5: the new area's view over the old script's picture or blank
@@ -415,6 +417,17 @@ public sealed class ExploreScreen : IScreen
         int i = letters.IndexOf(slot);
         return i < 0 ? 0 : i;
     }
+
+    /// <summary>
+    /// The cell a game started straight from a save (<c>--save</c>, no start menu) opens with. PoR's Load goes into the
+    /// game from its load menu, so the cell is the slot's place there (<see cref="LoadMenuIndex"/>; DOSBox-X s18). Curse's
+    /// Load comes back to the start menu and the game starts with Begin; the start menu's read leaves the cell on the
+    /// first entry (the Client's start menu: <c>MenuHighlight.Start(0)</c>), so the first command line has AREA lit and
+    /// a fight's first menu MOVE, whatever slot was loaded (DOSBox-X s121 with slots A–D and s122 with A and D, slot D
+    /// each time: AREA / MOVE lit).
+    /// </summary>
+    public static int SaveStartIndex(PorGame game, char slot) =>
+        CotabPictures.Applies(game.Memory) ? 0 : LoadMenuIndex(game.Content.SaveFolder, char.ToUpperInvariant(slot));
 
     private GameAction? NotYet(string command)
     {
@@ -1879,6 +1892,10 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private bool OverlandBoxed => OverlandUi.Boxed(_player) || _player.Interface is Venue.Camp or Venue.Shop or Venue.Loot;
 
+    /// <summary>The 88 × 88 3D view as last drawn from the game's state (kept for <see cref="ClientPlayer.ViewHeld"/>).</summary>
+    private byte[]? _viewOnScreen;
+    private const int ViewSize = 88;
+
     private void DrawView(IndexedFrame f, TextFont font)
     {
         if (_player.Scene is { } scene)
@@ -1929,8 +1946,21 @@ public sealed class ExploreScreen : IScreen
             if (!marker.Covered)
                 DrawOverlandMarker(f, marker.Draw);
         }
+        else if (_player.ViewHeld && _viewOnScreen is { } kept)
+        {
+            // Curse's script switch before its redraw: the view the window showed stays (ClientPlayer.ViewHeld).
+            for (int y = 0; y < ViewSize; y++)
+                for (int x = 0; x < ViewSize; x++)
+                    f[ViewX + x, ViewY + y] = kept[y * ViewSize + x];
+        }
         else
+        {
             _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
+            var now = _viewOnScreen ??= new byte[ViewSize * ViewSize];
+            for (int y = 0; y < ViewSize; y++)
+                for (int x = 0; x < ViewSize; x++)
+                    now[y * ViewSize + x] = f[ViewX + x, ViewY + y];
+        }
         if (ShownPicture is null || _player.ViewBlanked || _player.Interface == Venue.Shop)
             _pictureOnScreen = null;
         if (_player.ViewBlanked && OverlandUi.Shown(_game))
@@ -1960,6 +1990,9 @@ public sealed class ExploreScreen : IScreen
             for (int y = 0; y < 88; y++)
                 for (int x = 0; x < 88; x++)
                     f[ViewX + x, ViewY + y] = 0;
+            // ... and a loaded sprite set's first frame over it (tpov_0110:000a; a PIC set clears ViewBlanked).
+            if (_player.ViewPicture is { Kind: ViewPictureKind.SpriteSetFrame } set)
+                _art.Pictures.Draw(f, ViewX, ViewY, set);
         }
         else if (_player.ViewBlanked)
         {

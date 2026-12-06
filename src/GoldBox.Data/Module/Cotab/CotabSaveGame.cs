@@ -277,6 +277,26 @@ public sealed class CotabSaveGame
     }
 
     /// <summary>
+    /// The bytes the save writer wants free before it writes (<c>tpov_00a1:3f5e</c> step 2): 0x3208 when the slot's
+    /// <c>SAVGAMx.DAT</c> is not there yet, plus <c>:3dab</c> over the party list: 0x1A6 a member, 0x3F an item, 9 an
+    /// effect. A 16-bit sum, as the program keeps it.
+    /// </summary>
+    public static ushort RoomNeeded(EclParty party, bool slotExists)
+    {
+        int n = slotExists ? 0 : 0x3208;
+        foreach (var c in party.Members)
+            n += 0x1A6 + 0x3F * c.Items.Count + 9 * c.Effects.Count;
+        return (ushort)n;
+    }
+
+    /// <summary>
+    /// The writer's test of the save drive's free bytes (DiskFree, a signed 32-bit count): it goes on when the count
+    /// is not negative and either above 0xFFFF or at least <paramref name="needed"/> (an unsigned 16-bit compare);
+    /// otherwise it shows <c>PartyMsg.SaveNoRoom</c> (OVR 0x1F5FD, colour 14, root:561a) and writes nothing.
+    /// </summary>
+    public static bool HasRoom(long free, ushort needed) => free >= 0 && (free > 0xFFFF || needed <= (ushort)free);
+
+    /// <summary>
     /// The save writer <c>tpov_00a1:3f5e</c> (OVR 0x1F68F; cotab-ecl.md §7 "Save writer") after its slot menu and disk
     /// check: first $4BFC = DS:4FC2 (<see cref="EclMemory.GameSpeed"/>), $4BFF = DS:4FD7 × 2 + DS:4FD8
     /// (<paramref name="pictures"/>, <paramref name="animation"/>) and $7F12 = the disk byte DS:5C08, written into

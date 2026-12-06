@@ -176,14 +176,56 @@ public static class CotabPictures
     /// <c>tpov_00ed:0798</c> and the position line <c>:2b66</c> (both skipped while DS:4FD3 = 3), the loaded set's first
     /// frame at cell (3, 3) (<c>tpov_0110:000a</c> on DS:7246; nothing when the set was freed: <c>:0556</c> zeroes it, so
     /// after a big picture none), the position line again, then DS:8B88 := 0 and DS:8B7A := 1 `[?]` (not read). So no
-    /// big picture stays on the screen: <see cref="EclMemory.BigPictureShown"/> := null. Returns the PIC id to draw at
-    /// (3, 3), or null (none loaded; an encounter sprite set, <see cref="SpriteFile"/>, is not drawn here `[?]`).
+    /// big picture stays on the screen: <see cref="EclMemory.BigPictureShown"/> := null. Returns the loaded set whose
+    /// first frame goes to (3, 3), a PIC or an encounter sprite set (<see cref="SpriteFile"/>): the frame draw takes
+    /// whatever DS:7246 holds (<see cref="FrameDraw"/>, flag 1); null when none is loaded.
     /// </summary>
-    public static byte? ClearBox(EclMemory m)
+    public static (string File, byte Id)? ClearBox(EclMemory m)
     {
         m.BigPictureShown = null;
         m.EntryLayoutDue = false; // DS:8B88 := 0 (DS:8B7A := 1 has no reader in the program)
-        return m.LoadedPicture != 0xFF && m.LoadedPictureName == PicFile ? m.LoadedPicture : null;
+        return m.LoadedPicture != 0xFF && m.LoadedPictureName is PicFile or SpriteFile
+            ? (m.LoadedPictureName, m.LoadedPicture)
+            : null;
+    }
+
+    /// <summary>What the frame draw <c>tpov_0110:000a</c> calls, in order.</summary>
+    public enum FrameDrawCall
+    {
+        /// <summary><c>root:3347(frame, row, column)</c>: the plain copy to the screen.</summary>
+        Copy,
+        /// <summary><c>root:3853(frame, 1, 0, DS:0AAA, DS:0A9A)</c>: the spirit's recolour, in place (<see cref="Game.CotabRecolour"/>).</summary>
+        Recolour,
+        /// <summary><c>root:2c23(DS:5002, frame, 0, 0, row, column)</c>: the unmasked draw into the screen buffer, in text cells.</summary>
+        Picture,
+        /// <summary><c>root:3548</c>: the buffer's changed rows to the screen.</summary>
+        Blit,
+    }
+
+    /// <summary>One call of <see cref="FrameDraw"/>; <paramref name="Row"/> / <paramref name="Column"/> are the words pushed (0 where the call takes none).</summary>
+    public readonly record struct FrameDrawStep(FrameDrawCall Call, ushort Row, ushort Column);
+
+    /// <summary>
+    /// The picture frame draw <c>tpov_0110:000a(column, row, flag, frame)</c>, whole: nothing for a nil frame pointer
+    /// (<paramref name="frame"/> false); with $4CFF (<paramref name="cell4CFF"/>, area word 0x3FE) = 0 and
+    /// <paramref name="flag"/> = 0 the plain copy at (row, column); else the recolour while $4CFF ≠ 0, the unmasked
+    /// buffer draw at (row − 1, column − 1) (16-bit) and the blit. The frame is whatever the pointer holds (a PIC's or
+    /// a sprite set's first frame), drawn at its own size with its top-left at that cell: the draw <c>root:47ba</c>
+    /// reads the frame's height and width words only and clips at the buffer's edges. Equal to the program on 600
+    /// emulated calls (<c>cotab_framedraw_oracle.py</c>).
+    /// </summary>
+    public static IReadOnlyList<FrameDrawStep> FrameDraw(bool frame, ushort cell4CFF, byte flag, ushort column, ushort row)
+    {
+        if (!frame)
+            return [];
+        if (cell4CFF == 0 && flag == 0)
+            return [new(FrameDrawCall.Copy, row, column)];
+        var calls = new List<FrameDrawStep>(3);
+        if (cell4CFF != 0)
+            calls.Add(new(FrameDrawCall.Recolour, 0, 0));
+        calls.Add(new(FrameDrawCall.Picture, (ushort)(row - 1), (ushort)(column - 1)));
+        calls.Add(new(FrameDrawCall.Blit, 0, 0));
+        return calls;
     }
 
     /// <summary>

@@ -101,6 +101,43 @@ public sealed class CotabFightTests
     }
 
     /// <summary>
+    /// The placement (<c>tpov_005d:17fe</c>, OVR 0xEF6E / 0xEF9F) reads the monsters' distance from Curse's own cell
+    /// $7EC1 (area DS:4FB6 + 0x582), which COMBAT (<c>tpov_003c:17e4</c> with <c>tpov_004c:04b4</c>) sets to 2 outdoors
+    /// whatever the script did. Reading PoR's $6DC1 gave 0: the monsters stood among the party (s121 save D; DOSBox-X
+    /// has them two placement steps north, out of the 7 × 7 view).
+    /// </summary>
+    [CotabFact]
+    public void Placement_reads_curses_distance_cell()
+    {
+        static int Nearest(int distance)
+        {
+            var (g, kit) = Brawl();
+            g.Memory.Write(g.Memory.Profile.Cells.ViewFlag, 0); // outdoors: the wilderness arena, no walls in the way
+            EncounterHost.WriteCell(g.Memory, FightPlacement.DistanceCell, (ushort)distance);
+            var map = new CombatMap(kit.Tables);
+            var fight = new Fight(g.Memory, g.Encounter.State, kit.Items, g.Rng.Next, new EndActionsController(), map)
+            {
+                Program = FightProgram.Cotab,
+                Recalculate = kit.Recalculate,
+            };
+            FightPlacement.Start(fight, map, Area(g));
+            int nearest = int.MaxValue;
+            foreach (var a in fight.List.Where(c => c[FightRules.Hostile] == 0))
+                foreach (var b in fight.List.Where(c => c[FightRules.Hostile] != 0))
+                {
+                    var (ax, ay) = map.Position(a);
+                    var (bx, by) = map.Position(b);
+                    nearest = Math.Min(nearest, Math.Max(Math.Abs(ax - bx), Math.Abs(ay - by)));
+                }
+            return nearest;
+        }
+
+        int beside = Nearest(0), apart = Nearest(2);
+        Assert.Equal(1, beside);
+        Assert.True(apart >= 4, $"nearest monster {apart} squares away");
+    }
+
+    /// <summary>
     /// <c>tpov_005d:1030</c>: Curse picks the ground tiles (DUNGCOM / WILDCOM) and the builder by the view flag $4BE6,
     /// not by DS:49FA; PoR by DS:49FA = 1 (0xD81B). The Client's combat screen draws with the same choice.
     /// </summary>

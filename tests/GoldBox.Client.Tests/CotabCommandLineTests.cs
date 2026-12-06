@@ -25,7 +25,7 @@ public class CotabCommandLineTests
         public void SaveBindings() { }
     }
 
-    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input);
+    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
 
     private static Rig Start()
     {
@@ -41,7 +41,7 @@ public class CotabCommandLineTests
         Assert.Null(runner.Fault);
         var input = new ActionInput(InputBindings.Defaults());
         var screen = new ExploreScreen(game!, player, runner, new NoHost(), highlight: new MenuHighlight());
-        var r = new Rig(screen, game!, runner, input);
+        var r = new Rig(screen, game!, runner, input, player);
         // the opening's pages (Return each), until the command line waits
         for (int guard = 0; (runner.Pending is not null || runner.Busy) && guard < 400; guard++)
         {
@@ -144,6 +144,96 @@ public class CotabCommandLineTests
         finally
         {
             r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A game started straight from a slot (<c>--save</c>): Curse's start menu, which Begin goes through after any
+    /// Load, leaves the menu cell on the first entry, so the command line opens on AREA whatever the slot's place among
+    /// the saves (DOSBox-X s121 / s122, slot D of A–D and of A, D). PoR's Load enters the game from the load menu and
+    /// keeps the slot's place.
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void A_save_start_on_curse_opens_on_the_first_word()
+    {
+        var r = Start();
+        try
+        {
+            var folder = Directory.CreateTempSubdirectory("goldbox-savestart");
+            foreach (char c in "ABCD")
+                File.WriteAllBytes(Path.Combine(folder.FullName, $"SAVGAM{c}.DAT"), []);
+            Assert.Equal(3, ExploreScreen.LoadMenuIndex(folder.FullName, 'D')); // the load menu's own place
+            Assert.Equal(0, ExploreScreen.SaveStartIndex(r.Game, 'D'));
+            Assert.Equal(0, ExploreScreen.SaveStartIndex(r.Game, 'J'));
+            folder.Delete(true);
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Curse's camp from a save, and a rest interrupted at its first tick (the cells $7ED2 = 1, $7ED3 = 100 written
+    /// while the camp menu waits, as save B's camp vector does in DOSBox-X s121): the camp routine
+    /// <c>tpov_003c:3094</c> runs the interface redraw <c>tpov_00ed:2a29</c> before vector 3, so the position line
+    /// loses CAMPING, row 24 is cleared (the rest-time menu does not stay under the script's text) and the camp's
+    /// picture is no longer the one on screen. Keys: Encamp, R, H, A (00:01:00), R.
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void An_interrupted_rest_redraws_the_interface_before_vector_3()
+    {
+        var r = Start();
+        try
+        {
+            Press(r, GameAction.Encamp);
+            Settle(r);
+            Assert.True(r.Player.CampingLine);
+            Assert.EndsWith("CAMPING", ExploreScreen.StatusLine(r.Game, r.Player.CampingLine));
+            var (safe, percent) = CampRest.InterruptCells(r.Game.Memory);
+            r.Game.Memory.Write(safe, 1);
+            r.Game.Memory.Write(percent, 100);
+            int clears = r.Player.BottomRowClears;
+            ushort minutesBefore = Clock(r);
+            Key(r, Keys.R);                                // Rest: the rest-time menu
+            Settle(r);
+            Key(r, Keys.H);                                // Hours
+            Settle(r);
+            Key(r, Keys.A);                                // Add: 00:01:00
+            Settle(r);
+            Key(r, Keys.R);                                // Rest: interrupted at the first tick
+            for (int guard = 0; r.Player.BottomRowClears == clears && guard < 2000; guard++)
+            {
+                Thread.Sleep(5);
+                Idle(r);
+            }
+            Assert.True(r.Player.BottomRowClears > clears, "the redraw after the interruption clears row 24");
+            Settle(r);
+            Assert.False(r.Player.CampingLine);
+            Assert.DoesNotContain("CAMPING", ExploreScreen.StatusLine(r.Game, r.Player.CampingLine));
+            Assert.InRange(Clock(r) - minutesBefore, 0, 59); // the hour was not rested
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>The clock in minutes (the position line's "hh:mm").</summary>
+    private static ushort Clock(Rig r)
+    {
+        string line = ExploreScreen.StatusLine(r.Game, false);
+        int at = line.IndexOf(':');
+        return (ushort)(int.Parse(line.AsSpan(at - 2, 2)) * 60 + int.Parse(line.AsSpan(at + 1, 2)));
+    }
+
+    /// <summary>Updates until a request waits for the player (holds and typing run out).</summary>
+    private static void Settle(Rig r)
+    {
+        for (int guard = 0; (r.Runner.Pending is null or DelayRequest) && r.Runner.Busy && guard < 2000; guard++)
+        {
+            Thread.Sleep(5);
+            Idle(r);
         }
     }
 }

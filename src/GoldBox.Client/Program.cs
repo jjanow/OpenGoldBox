@@ -740,7 +740,7 @@ static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, bool on)
 MenuHighlight SharedHighlightFor(PorGame g, char letter)
 {
     if (partyMenu is null)
-        sharedHighlight.Index = ExploreScreen.LoadMenuIndex(g.Content.SaveFolder, char.ToUpperInvariant(letter));
+        sharedHighlight.Index = ExploreScreen.SaveStartIndex(g, letter);
     return sharedHighlight;
 }
 // A game in front: the party menu's flow is no longer the side panels' party.

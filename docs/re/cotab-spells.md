@@ -988,7 +988,9 @@ not. DS:744F is the first target, read by several routines without the count DS:
      the fixture, `CotabConeDirData`); oracle kind `selfcone`, 108 casts (36 a spell, 24 with targets): range
      word, side byte and targets all match (`Cone_aimed_at_the_casters_own_square_matches_the_program`). Past
      the line (BP − 4 and up: unset bytes, the saved BP, the return address; a length of 19 squares or more)
-     the frame is not modelled `[?]`. An original bug, fixed (`original-bugs.md`): the aim stays on the caster.
+     the frame is not modelled: it cannot arise in play (s122). The cones' lengths are 6 (Fear), 3 (item power
+     98), 6 / 9 (the breaths, whose aim is the AI's and never the breather's square) and (level + 1) div 2 for
+     Cone of Cold, which needs a casting level of 37 for 19. An original bug, fixed (`original-bugs.md`): the aim stays on the caster.
   3. The sight walk `tpov_011c:03f1` cuts the aim back to the first cell whose blocking height (terrain byte 2,
      DS:26A6) is above the caster's cell's sight height (byte 1, DS:26A5), unless the arena's line mode +6 is set. Its
      range is a word the cone never sets (stack residue): Core walks with no range (the length already bounds
@@ -1037,7 +1039,19 @@ not. DS:744F is the first target, read by several routines without the count DS:
      depth of the monster's turn in the real program's stack and not known from the oracle (its stack base is
      made up; 0x40 there) `[?]`. Neither can be modelled from the game's data, so the breaths keep the fixes
      (no range limit, the middle line's last step); the fire breath (width 3) with nobody on its middle line is
-     the only case the byte decides. A DOSBox-X trace of SP at `tpov_00c2:17cf` in a breath would give the byte.
+     the only case the byte decides. **Traced in DOSBox-X (s122,** `tools/dosbox/coneprobe_cotab.s`: an INT 66h
+     hook on the cone's first store after its frame is set up, which logs BP, the byte BP − 0x76 and the word
+     BP − 0x78 to port E9; `dosbox-trace-method.md` "Cone residue probe"; made-up fights of one Black Dragon and of
+     one Dracolich, outdoors, the party guarding): the cone's BP is 0x3C42 in all six breaths. The Black Dragon's
+     three (acid, width 1): byte 0xDE with word 0x1121, 0xFF with 0x4FF5, 0xDE with 0x26F6. The Dracolich's three
+     (fire, width 3): 0xFF with 0x4FF5 each time. So two residues turn up, neither game data: the word is never in
+     0x0000–0x007F or 0x8000–0x807F (no range limit, as the fix), and the byte is 0xDE or 0xFF, never a direction
+     0..7. With such a byte and nobody on the middle line the program takes the fire breath's two side points from
+     the bytes 0xDE or 0xFF past the starts of the four 8-entry tables (other tables' constants): two squares
+     unrelated to the cone. The fix (the middle line's last step) is therefore not what the program does there but
+     what its tables are for; it stays (`original-bugs.md`), and the program's own result is not modelled for the
+     breaths (it would need the 0xFF / 0xDE choice, which the trace does not explain `[?]`: the pick's chain leaves
+     one or the other).
   6. DS:744E / 744F: the listed slots' creatures (DS:6D4F), the current character left out.
   Then: Cone of Cold level d4 (`:13cc`) + level, element 10, the plain resolution. Fear: each target saves (type 4);
   failed → 0x8E for the duration of 84 (`22e1`: param 0, removal call, a save negates), combat record +0x10 = 1,
@@ -1283,6 +1297,17 @@ the module is imported from, Client `--save B|C|D --seed 1`):
   while its picture loads, the picture, the encounter's one text line and the page prompt). The Client's frame
   at the page prompt: 0 px but its hint lines; rows 23–24 while the text types: 0 px. The Client does not show the
   loading line or the view before the picture (it loads nothing there).
+  **Timed s122** (save B, 10000 cycles, every changed frame of the DOSBox-X window with its time,
+  `fight_frames.py grab :N dosbox OUT.npz --seconds 14`, the keys above; the Client the same way): the message
+  frame stands 0.15 s (the hold `root:57f9`, 0.40 s at 3000 cycles, see `cotab-fight.md` "CRT Delay"); the screen
+  is cleared and drawn again over 0.08 s (three partial frames); the finished redraw with "LOADING...PLEASE WAIT"
+  on row 24 stands 0.065 s, the same frame with row 24 blank 0.10 s more, then the picture replaces the view and the
+  text types. Nothing in the program waits between the redraw and the picture: the 0.165 s of the area's view and
+  the 0.065 s of the loading line are the redraw's and the disk's time at that cycle count. The Client goes from the
+  message frame (50 px apart: the fire and the clock) straight to the picture frame (0 px apart), holding the
+  message 0.42 s. Left so under the standing decisions (docs/decisions.md s39 / s40: machine and disk time is not
+  held; geo-format.md: NEWECL's loading line "is disk time, not shown"); showing the two frames would need a
+  made-up hold, a question for the user (PLAN section 11, s122).
 
 **Fixed s121:**
 - `CampRest` read PoR's cells $6DD2 / $6DD3 on Curse's memory, so **no rest on Curse was ever interrupted**; now
@@ -1290,7 +1315,8 @@ the module is imported from, Client `--save B|C|D --seed 1`):
   `CampFixTests.A_rest_on_Curse_is_interrupted_by_Curses_cells`).
 - After an interrupted rest the Client kept the camp's position line (CAMPING) and the rest-time menu on row 24 under
   vector 3's text: `ClientPlayer.Camp` now runs the interface redraw (`DrawInterface`) and clears row 24 on Curse.
-  Checked by the frame compare above only (no Client test rig starts Curse's camp from a save yet).
+  Test (s122): `CotabCommandLineTests.An_interrupted_rest_redraws_the_interface_before_vector_3` (save A after its
+  opening, Encamp, the two cells written while the camp menu waits, R H A R; fails without the redraw).
 - The camp line: Fix is on Curse's line whatever the option CAMP FIX says (`CampCare.FixOffered`; the option still
   picks POOLS), and `Msg.CampPrompt` is paired with GAME.OVR 0x1B382 (`CampCareTests.
   Curse_has_fix_on_its_camp_line_with_every_option_off`, `cotab-program-tables.md` §1).
@@ -1302,9 +1328,13 @@ refusal 0.15 s, the heal line 0.2 s, the interruption 0.12 s), against the 0.39�
 (not decoded: the calibration `root:86af` was not read); the Client keeps speed × 100 ms.
 
 **Not seen:** the Client's own pace of the rest (a rest-time line every 0.1 s: two days take 11 s against 1.2 s in
-DOSBox-X at 10000 cycles) was not matched to a cycle count. The Client's `--save` start on these slots shows ENCAMP
-lit on the command line where DOSBox-X shows AREA after the start menu's Begin `[?]` (the shared menu cell after a
-Load; not a camp screen, not followed).
+DOSBox-X at 10000 cycles). **Measured s122 at 3000 cycles** (`MACHINE=ega CYCLES=3000`, boot waits × 3; slot C =
+slot D's recipe above, Encamp, R, D, A = 01:00:00, R; `fight_frames.py grab`, the frames where row 17 changed): the
+57 rest-time lines of the day's 288 ticks come 15–18 ms apart, one per screen refresh, the whole day in 0.86 s
+(3 ms a tick); then the closing message's hold, 0.42 s, and the menu. The rest loop has no wait of its own: its
+pace is the machine's. The Client's 0.1 s a line makes the same day 5.7 s. A timing choice, left to the user
+(question in the s122 notes). The `--save` start's lit word: settled s122 (`cotab-ecl.md` "The lit word after a
+Load").
 
 ## Open
 
@@ -1318,8 +1348,7 @@ Load; not a camp screen, not followed).
 - Restoration on a module: the class recalculation needs Curse's program (`--cotab DIR`) as ADDNPC's does (the rows
   past level 12 are settled, §14).
 - Ids 65 and up: Entangle's residue value (a stack byte the program never sets; Core's value is the fix); the
-  cone aimed at the caster's own square past its own line (§15 step 2: a length of 19 squares or more);
-  the breaths' range word and side direction (§15 step 5, read s121: an overlay segment and a stack offset of the
-  real program, which the oracle's memory layout does not give; a DOSBox-X trace of SP at the cone would).
+  the breaths' side byte in the real program is 0xDE or 0xFF (§15 step 5, traced s122); which of the two a given
+  breath gets is not explained `[?]` (the breaths keep the fix either way).
 - Casting class other than 0..3 in §2.
 - The cast's display order in the menu (§6) follows PoR's port, not the program.

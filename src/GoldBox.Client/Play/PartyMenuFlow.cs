@@ -227,7 +227,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// 0x19AE7); a Load leaves the save's disk byte and flags (DOSBox-X s25: a state-0 save of disk 2, or with portraits
     /// off, shows Modify's page with no portrait and no box); the hall sets the disk to 3.
     /// </summary>
-    public bool PortraitShown => (GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3 || AmigaView.On));
+    public bool PortraitShown => Cotab is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3 || AmigaView.On)));
 
     /// <summary>A save the hall's Load could not read (not in the original: its saves always fit).</summary>
     public void CouldNotLoad(char slot) => _notice = texts.CouldNotLoad(slot);
@@ -383,10 +383,20 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     // ---- Create ---------------------------------------------------------------------------------------------------
 
     /// <summary>A vertical pick (0x2D669 with Exit): the list position, or null on Exit.</summary>
-    private int? Pick(IReadOnlyList<string> rows, string titleKey, string? title = null)
+    private int? Pick(IReadOnlyList<string> rows, string titleKey, string? title = null, string? selectWord = null, int column = 3)
     {
         // The list's entry 0 is the label, the rows 1..n, the position 1 (0x1A09B): the label shows when the list
         // routine's global top is 0 (MenuHighlight.ListTop), on DOS and the Amiga alike.
+        if (Cotab is not null)
+        {
+            // Curse's list menu tpov_0104:0e9f (rows 2..0x16: 21 rows): a list that fits takes the shared top DS:72AC to
+            // 0, so the label always shows; the words are the caller's ("Select") and Exit, and any answer but E,
+            // Escape or 0 takes the row (DOSBox-X s122: the four Create lists, twice over).
+            Highlight.ListEnteredCotab(1, rows.Count + 1, 21);
+            var c = ask(new PickRequest(rows, [selectWord ?? CT("PickSelect") ?? CT("ChangeSelect") ?? "SELECT", texts.Exit], 1)
+                { Column = column, Title = title ?? texts.Text(titleKey) }) as ListAnswer; // H's rows have no two-space lead
+            return c is { Action: PickRequest.RowChosen or 0 } ? c.Row : null;
+        }
         int top = Highlight.ListEntered(1, rows.Count + 1);
         var a = ask(new PickRequest(rows, [texts.Exit], 0) { Column = 3, Title = top == 0 ? title ?? texts.Text(titleKey) : null }) as ListAnswer;
         return a is { Action: PickRequest.RowChosen } ? a.Row : null;

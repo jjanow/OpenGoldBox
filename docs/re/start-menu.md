@@ -717,3 +717,13 @@ v1.3 does **not** go back to the party menu: the program ends (D: both paths end
   means running the program again; the party is gone with the program's memory, the roster and save files on disk are
   as they were. A return to the party menu is an engine option (off = quit, as the original): Client
   `ClientSettings.AfterDefeatMenu`, the controls screen's AFTER DEFEAT row (QUIT / PARTY MENU).
+
+## Return on the party menu (read s122)
+
+The party menu's loop (GAME.OVR 0x19C8D…, `por13` `3171:0394`'s function) calls the menu routine 0x2CC8C
+(`tpov_03c5:03bd`) with both word colours 0 and prompt colour 13. In the routine Return (13) ends the loop only when
+one of the two word colours is not 0 (its flag at `[bp-0x8f]`); with both 0 the key is dropped and the loop goes on.
+So Return is no key on PoR's party menu either, as on Curse's (`cotab-start-menu.md` §3). The Client's menu took
+the first entry on a keyboard Return until s122 (`PartyMenuScreen`); the pad's A and a click still take the pointed
+entry. Not run in DOSBox-X.
+

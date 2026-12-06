@@ -1467,7 +1467,13 @@ public static class CampScreens
                     // 0x1951F: the icon editor 0x1D1AC (0078:002F) on the current character (DS:5D92), then the screen
                     // redrawn for the interface state (START 0x3379): the camp's own frame comes back with the menu.
                     if (c.EditIcon is { } edit && c.Party.Current is { } who)
+                    {
                         edit(who);
+                        // Curse tpov_009d:1dcd: the redraw tpov_00ed:2a29 after the editor leaves the text window
+                        // empty (DOSBox-X s122: the camp's first line is gone).
+                        if (c.Trade.Cotab)
+                            c.Dialog.Text.Clear();
+                    }
                     else
                         c.Dialog.Say("ICON: NOT IN THIS BUILD YET.", colour: 14);
                     c.Trade.RosterDrawn(); // 0x19524: START 0x27D9 (case 2) draws the party list

@@ -59,6 +59,10 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// (<c>tpov_0039:0632</c> ends with root:56e2; DOSBox-X s120: rows 0–23 black).</summary>
     public bool BlankScreen { get; init; }
 
+    /// <summary>The question stands in the party menu's empty frame: no menu entries or party list behind it (Curse's
+    /// Add source question; DOSBox-X s122).</summary>
+    public bool EmptyFrame { get; init; }
+
     /// <summary>The menu words start right after <see cref="MenuPrompt"/> as given, its trailing spaces counted (Curse's
     /// member pick <c>tpov_00ed:2e23</c>: the prompt + " "); false: one column after the prompt.</summary>
     public bool PromptAsIs { get; init; }
