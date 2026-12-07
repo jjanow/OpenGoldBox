@@ -34,6 +34,11 @@ public sealed partial class CombatChooser
     {
         if (a.Frames.Count == 0)
             return;
+        if (View.Fight is { Program: FightProgram.Cotab })
+        {
+            FlightCotab(a);
+            return;
+        }
         int x0 = a.FromX, y0 = a.FromY, x1 = a.ToX, y1 = a.ToY;
         // 0x25DE–0x2691: the path.
         var path = new List<int>();
@@ -131,6 +136,146 @@ public sealed partial class CombatChooser
             View.Scroll(x1, y1, 3);
         if (a.DelayMs > 0)
             DrawFlying((x1 - View.ViewX) * 3, (y1 - View.ViewY) * 3, a.Frames[frame], a.DelayMs);
+    }
+
+    /// <summary>
+    /// Curse's moving icon <c>tpov_00ed:1aa4</c>(delay, frames, to, from) (read s131), every Curse flight (the missiles
+    /// <c>tpov_008d:2bf1</c>, the casts <c>tpov_00c2:12e1</c>, the aim's box, the specials). Differences from PoR's:
+    /// <list type="bullet">
+    /// <item>The path is Curse's line (<see cref="FightSpells.CotabLine"/>) from (from × 3) to (to × 3), one entry per
+    /// call including the failing one (the centre, 8); with n entries the walk covers entries 0 .. n − 3 (n − 2 &lt; 2:
+    /// nothing at all). Each pass steps first, then draws: the first picture is one third out of the start.</item>
+    /// <item>The view: both ends in view → redrawn where it is; else both distances under 7 → centred on the midpoint
+    /// (fixed); else redrawn where it is (follow).</item>
+    /// <item>When the icon leaves the view (a position past 0..18; it was drawn there first) the view is rebuilt centred
+    /// on the target (ScrollView(…, 0xFF); the program's edge offsets: target + 3 − target below 3, target + (target −
+    /// 49) / (target − 24) at the far edges, 46 / 21 clamped by the scroll), and the path is walked back from its last
+    /// step to the square where it enters that view, drawing nothing. In follow mode the walk goes on from there into
+    /// the view; in fixed mode the flight ends.</item>
+    /// <item>At the end: the view brought to the target (ScrollView(target, 3)) when it is out of it, the frame drawn on
+    /// the target, Delay, erased (delay 0: left drawn).</item>
+    /// </list>
+    /// DOSBox-X s131 (Curse's demo fight from seed 0): Grendel's sling from (27, 14) at a dragon at (17, 2) ends with the
+    /// view on the dragons.
+    /// </summary>
+    internal void FlightCotab(FlightAnimation a)
+    {
+        int fromX = a.FromX, fromY = a.FromY, toX = a.ToX, toY = a.ToY;
+        var line = new FightSpells.CotabLine(fromX * 3, fromY * 3, toX * 3, toY * 3);
+        var path = new List<int>();
+        while (path.Count < FlightPathMax)
+        {
+            bool moved = line.Step();
+            path.Add(line.Dir);
+            if (!moved)
+                break;
+        }
+        int last = path.Count - 2;
+        if (last < 2)
+            return;
+
+        bool fixedView;
+        int cx, cy;
+        if (View.InView(fromX, fromY) && View.InView(toX, toY))
+            (fixedView, cx, cy) = (true, View.ViewX + 3, View.ViewY + 3);
+        else if (Math.Abs(toX - fromX) < 7 && Math.Abs(toY - fromY) < 7)
+            (fixedView, cx, cy) = (true, fromX + (toX - fromX) / 2, fromY + (toY - fromY) / 2);
+        else
+            (fixedView, cx, cy) = (false, View.ViewX + 3, View.ViewY + 3);
+        View.Scroll(cx, cy, 255);
+
+        int step = 0, subX = 0, subY = 0, frame = 0;
+        int px = fromX, py = fromY; // the square the pass starts from (BP+0x0A / +0x08)
+        int Dx(int i) => CombatTables.DirDx[i < path.Count ? path[i] : CombatTables.Center];
+        int Dy(int i) => CombatTables.DirDy[i < path.Count ? path[i] : CombatTables.Center];
+        bool done = false;
+        while (!done)
+        {
+            int c1 = (px - View.ViewX) * 3 + subX, c2 = (py - View.ViewY) * 3 + subY;
+            bool off = false;
+            do
+            {
+                int dx = Dx(step), dy = Dy(step);
+                c1 += dx;
+                c2 += dy;
+                if (a.DelayMs > 0 || c1 % 3 == 0 || c2 % 3 == 0)
+                {
+                    DrawFlying(c1, c2, a.Frames[frame], a.DelayMs);
+                    if (++frame >= a.Frames.Count)
+                        frame = 0;
+                }
+                step++;
+                if (c1 < 0 || c1 > FlightCellMax || c2 < 0 || c2 > FlightCellMax)
+                    off = true;
+                if (!off && step < last)
+                {
+                    subX += dx;
+                    subY += dy;
+                    if (Math.Abs(subX) == 3)
+                    {
+                        px += Math.Sign(subX);
+                        subX = 0;
+                    }
+                    if (Math.Abs(subY) == 3)
+                    {
+                        py += Math.Sign(subY);
+                        subY = 0;
+                    }
+                }
+            }
+            while (step < last && !off);
+            if (step < last)
+            {
+                // :1d85: the icon left the view: the view onto the target, the path walked back to where it enters.
+                subX = subY = 0;
+                px = toX;
+                py = toY;
+                int ox = toX + 3 < 50 ? (toX < 3 ? 3 - toX : 0) : toX - 49;
+                int oy = toY + 3 < 25 ? (toY < 3 ? 3 - toY : 0) : toY - 24;
+                View.Scroll(toX + ox, toY + oy, 255);
+                int r1 = (toX - View.ViewX) * 3, r2 = (toY - View.ViewY) * 3;
+                step = last;
+                // [?] A start inside the target's view would walk the byte index below 0 into the stack above the
+                // path (BP − 0x95 …); not reached by the both-in-view and distance tests in practice; stopped here.
+                while (step >= 0)
+                {
+                    int dx = Dx(step), dy = Dy(step);
+                    r1 -= dx;
+                    r2 -= dy;
+                    if (r1 > FlightCellMax)
+                        px = View.ViewX + 6;
+                    else if (r1 < 0)
+                        px = View.ViewX;
+                    if (r2 > FlightCellMax)
+                        py = View.ViewY + 6;
+                    else if (r2 < 0)
+                        py = View.ViewY;
+                    if (r1 < 0 || r1 > FlightCellMax || r2 < 0 || r2 > FlightCellMax)
+                        break;
+                    subX -= dx;
+                    subY -= dy;
+                    if (Math.Abs(subX) == 3)
+                    {
+                        px += Math.Sign(subX);
+                        subX = 0;
+                    }
+                    if (Math.Abs(subY) == 3)
+                    {
+                        py += Math.Sign(subY);
+                        subY = 0;
+                    }
+                    step--;
+                }
+                done = fixedView;
+                continue;
+            }
+            // :2030: on the target.
+            done = true;
+            if (!View.InView(toX, toY))
+                View.Scroll(toX, toY, 3);
+            if (a.DelayMs > 0)
+                DrawFlying((toX - View.ViewX) * 3, (toY - View.ViewY) * 3, a.Frames[frame], a.DelayMs);
+        }
     }
 
     /// <summary>DS:25C0: the direction 0–7 of a step (dx, dy), 8 for none.</summary>

@@ -356,6 +356,25 @@ public class SotsbVmTests(ITestOutputHelper output)
         Assert.Equal(0, rig[0x7ECB]);
     }
 
+    /// <summary>
+    /// SotSB's round start (<c>tpov_00c9:0000</c>, called by the fight loop <c>tpov_0089:011d</c>) is Curse's
+    /// (<c>tpov_008d:0000</c>): it reads the word [DS:67CA] + 0x596 (= $7ECB; DS:67CA is the character-view area, whose
+    /// +0x5C2 is the $7EE1 the script init sets to 255) and the loop clears it after every creature's round start.
+    /// The engine's surprise cell (<see cref="GoldBox.Core.Game.FightRules.SurpriseCell"/>, read and cleared through
+    /// EncounterHost) is that $7ECB: a script's SAVE reaches it and the loop's clear shows in the VM. (The round start
+    /// itself cannot run on a SotSB record yet: the profile's creature layout has no fight fields [?].)
+    /// </summary>
+    [Fact]
+    public void A_script_store_to_7ECB_is_the_surprise_cell_the_round_start_reads_and_the_loop_clears()
+    {
+        var rig = Rig(Asm().Op(EclOpcodes.Save, Imm8(2), Mem(0x7ECB)).Op(EclOpcodes.Exit));
+        rig.Run();
+        Assert.Equal(2, rig[0x7ECB]);
+        Assert.Equal(2, GoldBox.Core.Game.EncounterHost.ReadCell(rig.Memory, GoldBox.Core.Game.FightRules.SurpriseCell));
+        GoldBox.Core.Game.EncounterHost.WriteCell(rig.Memory, GoldBox.Core.Game.FightRules.SurpriseCell, 0); // tpov_0089:011d
+        Assert.Equal(0, rig[0x7ECB]);
+    }
+
     [Fact]
     public void Loadfiles_uses_the_moved_cells_and_has_no_outdoor_branch()
     {

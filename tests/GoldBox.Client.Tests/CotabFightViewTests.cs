@@ -1,0 +1,128 @@
+using GoldBox.Client.Play;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// Curse's fight view (read s131, docs/re/cotab-start-menu.md "The demo fight"): the flight <c>tpov_00ed:1aa4</c>, the
+/// missile pictures of <c>tpov_008d:2bf1</c> and DS:7600 set again at each AI step (<c>tpov_005a:0d03</c>).
+/// </summary>
+public class CotabFightViewTests
+{
+    private sealed class Idle : IFightController
+    {
+        public void Act(Fight fight, EclCharacter creature, bool auto) { }
+    }
+
+    private sealed class Rig
+    {
+        public readonly CombatView View = new() { Speed = 1 };
+        public readonly List<(int Ms, int Cx, int ViewX)> Draws = [];
+        public readonly CombatChooser Chooser;
+        public readonly CombatMap Map;
+        public readonly Fight Fight;
+        public readonly EclCharacter Dragon = new() { Name = "DRAGON", [FightRules.Hostile] = 1, [FightRules.InPlay] = 1 };
+
+        public Rig()
+        {
+            Chooser = new CombatChooser(q =>
+            {
+                if (q is DelayRequest d && View.Flying is { } f)
+                    Draws.Add(((int)d.Duration.TotalMilliseconds, f.Cx, View.ViewX));
+                return null;
+            }, View);
+            var icon = new byte[64];
+            Array.Fill(icon, (byte)0xFF);
+            icon[8] = 0; icon[9] = 0;                                   // size 1: one cell
+            byte[] two = [0, 0, 1, 0, 0, 1, 1, 1];                      // size 2: 2 × 2 cells
+            two.CopyTo(icon, 16);
+            Map = new CombatMap(new CombatTables(new byte[64 * 4], icon, new byte[16], new byte[16], [7, 2, 3, 6],
+                new byte[8], new byte[8], new byte[60]));
+            Fight = new Fight(new EclMemory(), new EncounterState(),
+                new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), Map)
+            { Program = FightProgram.Cotab };
+            Map.SetSlotCreature(1, Dragon);
+            Map.SetSlotSize(1, 2);
+            Map.SlotCount = 2;
+        }
+
+        public void PutDragon(int x, int y)
+        {
+            Map.SetSlotPosition(1, x, y);
+            Map.Rebuild();
+        }
+    }
+
+    [Fact]
+    public void A_long_flight_puts_the_view_on_the_target_and_comes_in_from_its_edge()
+    {
+        // From (1, 1) to (20, 1), view at 0: neither near nor both in view → the view stays and the icon walks out of it
+        // (drawn once at third 19, past the edge, as the program steps before it draws); then the view is rebuilt on
+        // the target (centre 20 → view x 17) and the walk goes on from the square where the path enters that view.
+        var r = new Rig();
+        r.Chooser.FlightCotab(FlightAnimation.Bolt(1, 1, 20, 1));
+        var first = r.Draws.TakeWhile(d => d.ViewX == 0).Select(d => d.Cx).ToList();
+        Assert.Equal(Enumerable.Range(4, 16), first);                  // 4 .. 19: one third out of the start first
+        var second = r.Draws.Skip(first.Count).ToList();
+        Assert.All(second, d => Assert.Equal(17, d.ViewX));
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 9], second.Select(d => d.Cx));
+        Assert.Equal(17, r.View.ViewX);
+        Assert.Null(r.View.Flying);
+    }
+
+    [Fact]
+    public void A_short_flight_inside_the_view_walks_all_but_its_last_step_then_draws_on_the_target()
+    {
+        var r = new Rig();
+        r.Chooser.FlightCotab(FlightAnimation.Spell(1, 1, 4, 1));
+        // The line (3, 3) → (12, 3): 9 steps and the failing call, 10 entries; the walk covers entries 0 .. 7.
+        Assert.Equal([4, 5, 6, 7, 8, 9, 10, 11, 12], r.Draws.Select(d => d.Cx));
+        Assert.Equal(0, r.View.ViewX);
+    }
+
+    [Fact]
+    public void Curse_missiles_use_its_own_pictures()
+    {
+        var sling = FlightAnimation.MissileCotab(0, 0, 5, 0, 0x2F, 2);
+        Assert.Equal(10, sling.DelayMs);
+        Assert.Equal([new FlightFrame(8, false, false), new FlightFrame(8, true, false)], sling.Frames);
+        var other = FlightAnimation.MissileCotab(0, 0, 5, 0, 0x30, 2);
+        Assert.Equal(20, other.DelayMs);
+        Assert.Equal([new FlightFrame(7, false, false), new FlightFrame(7, true, false)], other.Frames);
+        Assert.Single(FlightAnimation.MissileCotab(0, 0, 5, 0, 0x64, 2).Frames); // 'd' is an arrow in Curse
+    }
+
+    [Fact]
+    public void An_ai_step_sets_the_map_flag_again_and_brings_the_view_onto_a_creature_half_in_view()
+    {
+        var r = new Rig();
+        r.PutDragon(1, 5);
+        r.Chooser.Attach(r.Fight);
+        r.View.ViewX = 4;
+        r.View.ViewY = 2;
+        // No cell in view: DS:7600 = 0, nothing scrolls.
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.False(r.Chooser.MapShown);
+        Assert.Equal(4, r.View.ViewX);
+        // Half in view (cells x 3 and 4): DS:7600 = 1, 0b3f's ScrollView(its square, 3): centre 7 → 3, view x 0.
+        r.PutDragon(3, 5);
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.True(r.Chooser.MapShown);
+        Assert.Equal(0, r.View.ViewX);
+    }
+
+    [Fact]
+    public void A_cast_sets_the_map_flag_at_the_casters_pose_after_the_pick()
+    {
+        // tpov_00c2:12e1 stores DS:7600 = 1 at :14fb, after the target's pick and right before 0b3f(0, 1, dir, caster).
+        var r = new Rig();
+        r.PutDragon(1, 5);
+        r.Chooser.Attach(r.Fight);
+        r.View.ViewX = 4;
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.False(r.Chooser.MapShown);
+        r.Fight.State.Posed!(r.Dragon);
+        Assert.True(r.Chooser.MapShown);
+    }
+}

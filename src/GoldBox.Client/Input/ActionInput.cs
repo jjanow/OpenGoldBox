@@ -53,6 +53,9 @@ public sealed class ActionInput(InputBindings bindings)
 
     private bool UseAmigaKeys => AmigaKeys ?? Play.AmigaView.On;
 
+    /// <summary>The Amiga program's keys are in force (<see cref="AmigaKeys"/>, else the Amiga art).</summary>
+    public bool UsesAmigaKeys => UseAmigaKeys;
+
     /// <summary>
     /// QoL (<see cref="ClientSettings.AmigaAltKeys"/>, user s48), off = original: with <see cref="AmigaFightKeys"/> in
     /// force the bindings' keys (DOS's Alt-M / Alt-Q) trigger those actions too.
@@ -66,7 +69,21 @@ public sealed class ActionInput(InputBindings bindings)
     private static IReadOnlyList<string> KeysOf(InputBindings bindings, GameAction a, bool amiga, bool altToo) =>
         amiga && AmigaFightKeys.TryGetValue(a, out var k) ? altToo ? [.. k, .. bindings.Keys(a)] : k
         : amiga && AmigaMemberKeys.TryGetValue(a, out var m) ? [.. bindings.Keys(a), .. m]
+        : amiga && AmigaMenuKeys.TryGetValue(a, out var w) ? [.. bindings.Keys(a), .. w]
         : bindings.Keys(a);
+
+    /// <summary>
+    /// The Amiga menu routine's keys that move the lit word (hunk 19 +0x4DD6, read s131): its table (hunk 20 +0x629)
+    /// gives right Alt (raw 0x65) 0x06, the next word, and right Amiga (0x67; the host's right Windows or Menu key, as
+    /// FS-UAE maps it) 0x04, the previous, both wrapping. FS-UAE s131 on a three-word HMENU: right Amiga lit the last
+    /// word from the first (space then answered it); right Alt is read only (FS-UAE passed neither the host's right Alt
+    /// nor a key mapped to it). Added to the bindings' keys under the Amiga art.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<GameAction, string[]> AmigaMenuKeys = new Dictionary<GameAction, string[]>
+    {
+        [GameAction.MenuRight] = ["RightAlt"],
+        [GameAction.MenuLeft] = ["RightWindows", "Apps"],
+    };
 
     /// <summary>
     /// The Amiga program's keys that its table (hunk 20 +0x629) turns into keypad digits besides the keypad itself:

@@ -1013,6 +1013,11 @@ public sealed class ExploreScreen : IScreen
     {
         if (input.NewInput is not (InputDevice.Keyboard, var name) || DosKeys.MemberPick(name) is not { } code)
             return null;
+        // The Amiga's menu routine (hunk 19 +0x4DD6 → +0x57D0, read s131) flags only the digits 1-9 (either row, and the
+        // keys its table turns into them) for the party selection; the Amiga has no PgUp / PgDn / Ins, F1-F5 give 0xFF
+        // and F6-F10's codes are no hotkeys, so they do nothing (FS-UAE s131: F5 left the member as it was).
+        if (input.UsesAmigaKeys && !DosKeys.IsDigitKey(name))
+            return null;
         foreach (var a in ClientMeaning)
             if (input.Pressed(a))
                 return null;
@@ -1206,6 +1211,11 @@ public sealed class ExploreScreen : IScreen
                 if (back) _selected = (_selected + n - 1) % n;
                 if (fwd) _selected = (_selected + 1) % n;
                 if (input.Pressed(GameAction.Confirm))
+                    return new Reply(c.ConfirmAnswer ?? _selected);
+                // The Amiga's menu routine (hunk 19 +0x4DD6, read s131; FS-UAE s131 on a three-word HMENU): space (0x20
+                // in its table) answers the lit word; right Alt / right Amiga move it (ActionInput.AmigaMenuKeys). The
+                // Amiga shows no lit word (the gadgets' flags stay 0); the Client keeps its own.
+                if (!c.Vertical && input.UsesAmigaKeys && input.NewInput is (InputDevice.Keyboard, "Space"))
                     return new Reply(c.ConfirmAnswer ?? _selected);
                 if (input.Pressed(GameAction.Cancel) && c.CancelIndex is { } ci)
                     return new Reply(ci);

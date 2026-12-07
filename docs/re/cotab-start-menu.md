@@ -134,20 +134,54 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
     Cynthia, black dragon, Rustle, Grendel, black dragon, Rustle, Grendel, black dragon, Rustle, Grendel on both; the
     dragon's steps (24, 22, 21, 19 … 14) and hits (Cynthia for 11, then 2) are equal; the settled frames of Grendel's
     and Rustle's turns, the guarding and the dragon's approach are equal pixel for pixel.
-  - **DS:7600 built s130**: Curse's turn (`tpov_0057:0281`) sets the map display's flag to 0 for a hostile creature
-    with no cell in view (`tpov_0121:0761(0)`), else 1; while 0 the turn's centring (`tpov_0121:1356`), the steps'
-    scrolls and redraws (`:0748`) and the facing's scroll (`tpov_0121:0b3f`) are skipped; the attack (`:19db`) and a
-    cast (`tpov_00c2:14fd`) set it. DOSBox-X: the dragon walks off-view with the view standing still. The Client:
-    `CombatChooser.MapShown`. `[?]` the cast's store is taken at its announcement (its exact place not read).
-  - **Next differences `[?]`** (same runs): (1) the view at an attack: at the dragon's first attack (dragon 21,6 size
-    4, Cynthia 23,7, view x 21, y 4) DOSBox-X moves the view 4 columns left; the program's aim `tpov_005a:0db1` →
-    `tpov_0121:09dd(29bc(attacker → target) = 3, 2, its square)` (read) keeps it, as the Client does; the opposite
-    direction (7) would give DOSBox-X's view exactly (tried: every later settled frame equal), but the reading says
-    otherwise, so not taken. Grendel's sling attack (27,14 → dragon 17,2, view 24,10): DOSBox-X's view goes onto the
-    dragons, the Client's does not (neither aim direction moves it). Something in the attack's display path (a
-    stale DS:6828 / 67E0 in `tpov_0121:0761`?) is not read. (2) Cynthia's guarding panel: 359 pixels in the panel's
-    rows 7–8 (a line the Client shows and DOSBox-X does not, or the reverse). (3) 12 pixels at (10–13, 18–21) on
-    Grendel's turn.
+  - **DS:7600 built s130, writers read s131**: Curse's turn (`tpov_0057:0281`) sets the map display's flag to 0 for a
+    hostile creature with no cell in view (`tpov_0121:0761(0)`), else 1; while 0 the turn's centring
+    (`tpov_0121:1356`), the steps' scrolls and redraws (`:0748`) and the facing's scroll (`tpov_0121:0b3f`) are
+    skipped. Its other writers are listed in `cotab-fight.md` "Turn": above all **each AI step** `tpov_005a:09d1`
+    sets it again by the same rule (`:0d03`) just before the step's facing `0b3f(0, 0, new facing)`, so a dragon
+    that walked unseen and ended a step half in view brings the view onto itself (ScrollView(its square, 3)) at its
+    next step; the AI's cast stores 1 after the target's pick, before the caster's pose (`tpov_00c2:14fb`), not at
+    its message. The Client: `CombatChooser.MapShown` (`CotabStepFaced`, `Posed`).
+  - **The view at attacks: settled s131** (Client bugs).
+    (1) The dragon's view move before its first attack on Cynthia (DOSBox-X: 4 columns left) is the step rule above,
+    not the aim: the aim `tpov_005a:0db1` at `:10d5` pushes the attacker's square, delta 2, then `29bc`(attacker,
+    target) (read again: the attacker is pushed first and `29bc` reads it as the start), as the Client did. The
+    dragon's step ended half in the view (x 21), DS:7600 became 1 at its next step and `0b3f` centred the view on
+    its square (view x 21 → 17); with the step rule every later settled frame is equal. s130's "opposite aim
+    direction" landed on the same view by chance (not followed).
+    (2) Grendel's sling from (27, 14) at a dragon at (17, 2): Curse's flight `tpov_00ed:1aa4` is not PoR's START
+    0x25C9. When the icon leaves the view, the view is rebuilt centred on the target and the path is walked back to
+    where it enters that view; the walk goes on from there (or ends, when the view was fixed on the midpoint).
+    Also: each pass steps before it draws, the walk covers all but the line's last step, and the missile's pictures
+    (`tpov_008d:2bf1`) are Curse's (0x2F, 0x62, 0x65 COMSPR 8 at 10 ms, others COMSPR 7 at 20 ms, the second picture
+    not mirrored; 0x64 an arrow), aimed with `29bc`. The Client: `CombatChooser.FlightCotab`,
+    `FlightAnimation.MissileCotab` (`CotabFightViewTests`).
+    (3) The removal's skull (`tpov_0121:0e6f`) is drawn with `root:2c23` mode 5 (colour 0 see-through) over the
+    ground that the cell redraw `:0572` puts back (tiles only): its colour-0 pixels show the ground's, where the
+    Client drew grey: 4 pixels on Grendel's turn 8 and 9 on Rustle's turn 13 (the skull's eyes and teeth), now 0;
+    most likely s130's "12 pixels on Grendel's turn" (that run's frames not kept).
+  - **Rerun s131** (seed 0 both sides; `fight_frames.py grab` as above, `--tail 140 --seconds 150` / `--tail 100
+    --seconds 110`; frames held 0.5 s or more from "A BATTLE BEGINS", lined up by panel name and row 24): DOSBox-X
+    34 such frames, 25 equal pixel for pixel. Per turn (pixels differing in each settled frame): 1 Grendel 1547
+    (below); 2 Rustle 0; 3 Cynthia 359 (guarding, below), 0; 4 dragon 0, 0, 0; 5 Cynthia 0; 6 dragon 0; 7 Rustle 0,
+    0; 8 Grendel 0, 0; 9 dragon 0, 0, 3 (below); 10 Rustle 0; 11 Grendel 0; 12 dragon 0, 0; 13 Rustle 0, 0, 0;
+    14 Grendel: its turn's first frame is equal (DOSBox-X 0.18 s, the Client 0.02 s), then DOSBox-X holds the fight
+    screen 1.18 s with the combat palette gone (grey ground drawn black) before the overland map; the Client goes
+    to the map at once `[?]` (the fight's end, cause not read). "A BATTLE BEGINS" stays 0.77 s in DOSBox-X and under
+    0.5 s in the Client `[?]`. The demo's closing pages after the fight were not compared.
+    - Grendel's sling, 1547 pixels: the struck dragon's icon faces away in DOSBox-X (mirrored: 275 pixels left, the
+      tree's under it). It was off screen when attacked, so the program kept the opposite facing that it stores
+      first; the Client turns it to its attacker (`original-bugs.md` "An attacked creature off screen faces away").
+    - Cynthia's guarding panel, 359 pixels (rows 7–8): the weapon line. DOSBox-X's panel shows no weapon through
+      her whole first turn (moves and GUARDING, then 0.88 s more) and "QUARTER STAFF +1" first in a panel drawn
+      after that, at the turn's end; the Client readies the staff at the AI's readying before her first step and
+      draws it from there. `[?]` Not followed. Possibly play-changing (whether she holds the staff while guarding).
+      Lead: Curse's readying `tpov_005a:1673` (redraws the panel `tpov_00ed:0a2d` when it changes anything) is its
+      own routine, the Client runs PoR's 0xBF8A for both; not compared.
+    - Turn 9, 3 pixels in a skull's see-through pixels (x 115–116, y 117–118): DOSBox-X shows grey 8 there under
+      the skull although the bare cell after the removal has 0 there; the Client shows that 0 `[?]` (in the other
+      two deaths the see-through pixels equal the bare cell's before and after; the ground redraw under the skull
+      is from the reading of `:0572`, the frames do not tell it from see-through alone).
   - **The party's icons: settled s130** (Client bugs). DOSBox-X draws Rustle, Cynthia and Grendel in their colours;
     the Client drew the current one as a grey figure and the others as dark outlines. Curse's ADDNPC
     (`tpov_00a1:357d`) loads CPIC block v1 into the new member's slot 0x143 (`tpov_012a:01d0(slot, v1, "CPIC")`,

@@ -249,3 +249,24 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 - The door routines, the camp menu, the effect timeout, DS:7D44.
 - §4a: $4C38 (the redraw's second 3D test), $4CFD (area map off unless 255), A's string test against DS:A5E6, the
   backdrop routine `tpov_0174:0000`; the two-menu command line is not built.
+
+## 4b. The round start and the surprise cell (read s131, lane D)
+
+Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / `tpov_0057:0100` (cotab-fight.md).
+- **Round start** `tpov_00c9:0000` (OVR 0xCE30 area; called per creature by the fight loop `tpov_0089:011d`, the only
+  caller): same steps as Curse's with SotSB's offsets (combat record pointer +0x1A1, in play +0x1A7, hostile +0x1A8,
+  Dex through `tpov_0151:117c`, 1d6 `tpov_0145:11c6`). Formula identical: initiative = 1d6 + Dex adjustment, at least 1,
+  minus 6 when (hostile + 1) AND the low byte of the mask is non-zero, outside 0-20 -> 0 (bit 1 = the monsters).
+- **The cell**: the word **[DS:67CA] + 0x596** (= VM **$7ECB**, PoR $6DCB, the same +0x1100 shift as Curse).
+  DS:67CA is the character-view area: the script init `tpov_007d:021e` stores 255 at +0x5C2 (= $7EE1) and the view
+  case 0x33E reads +0x67C (= $7F3E), both consistent with the profile's `CharacterView = 0x7C00`.
+- **Who clears it**: the fight loop `tpov_0089:011d` stores 0 there once every creature's round start has run
+  (before `tpov_0089:0741`).
+- **Who sets it**: scripts with SAVE (SURPRISE writes the lost constant $02CB, §survey-sotsb 10.4). SAVE 1 or 2 -> $7ECB
+  stands in ECL1 blocks 16 and 32, ECL2 64 and 68, ECL3 80, 97, 98 (and more; SAVE 0 in ECL2 49, 50, 52, ECL3 80, 81,
+  82). The engine needs no SotSB-specific cell: `FightRules.SurpriseCell` through `EncounterHost.ReadCell` /
+  `WriteCell` already lands on $7ECB for the 0x7C00 profile (test
+  `SotsbVmTests.A_script_store_to_7ECB_is_the_surprise_cell_the_round_start_reads_and_the_loop_clears`).
+- **Open `[?]`**: SotSB's creature record layout has no fight fields in `CreatureLayout` yet (in play +0x1A7, hostile
+  +0x1A8 are the program's), so `FightRules.BeginRound` cannot run on a SotSB record until the G6 fight port.
+

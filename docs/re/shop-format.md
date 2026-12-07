@@ -108,20 +108,37 @@ menu with the keypad flag; an extended key → 0x23819, the party list `root:130
 one-word HMENU (`por_test_saves.py DIR B=frame-spill`, Up): End lights member 2, End member 3, Left member 1; End then
 PgDn, End then F5: member 1; End then Home: member 1. The Client does the same but for Left (its own arrow, above):
 `PlayTests.Hmenu_on_por_passes_extended_keys_to_the_party_selection`.
-**The Amiga's HMENU helper (hunk 4 +0x1910, read s130, poramiga10):** the same loop as DOS 0x8B57: the menu routine
-(hunk 19 +0x4DD6) with pens 26 / 28 / 16 and the keypad flag; a key returned with the extended flag goes to hunk 10
-+0x6A40 and the party list is redrawn (`FUN_0002eee6`), then the menu again; a mouse click on no gadget
-(result 1) just loops; Escape (0) and Return without the flag loop; a capital or digit answers its index in the
-choices' hotkey string (not found: -1, DOS's 0xFF); Return with the flag answers 0. The party selection takes the
-ASCII key: '7' the previous member (the head wraps to the last), '1' the next (the last wraps to the head), any other
-digit the head; the keys are left Shift / left Alt / keypad 7 / 1 (combat-menu.md "The Amiga's keys"); Home, End, F5,
-PgDn give nothing there (no such keys on the Amiga). Client (s130): the Amiga art now passes them
-(`HorizontalMenu` `partySelect` was off under the Amiga; test `PlayTests.Hmenu_takes_the_amiga_member_keys`). Not
-ported, G8 candidates (`[?]` untried in FS-UAE): other digits (keypad 2 / 3 / 8 / 9, cursor up / down, which the table maps
-to '8' / '2') pick the first member on the Amiga but are ignored by the Client's Amiga mode (it takes DOS's F5 / PgDn /
-Insert); the menu's own highlight keys: the Amiga moves it with cursor Left / Right (bytes 4 / 6), wrapping both ways,
-space takes the lit word, and ',' '.' do nothing (DOS: ',' '.' move it, arrows are extended keys, space returns ' ');
-the Client gives the Amiga art the DOS keys here.
+**The Amiga's HMENU helper (hunk 4 +0x1910, read s130 and s131, poramiga10; run in FS-UAE s131):** the same loop as
+DOS 0x8B57: the menu routine (hunk 19 +0x4DD6) with HMENU's arguments (hunk 16 +0x2C6A: pens 28 / 28 / 28, the Return
+flag set for a one-word HMENU only, the animation flag) and the digit flag; a key returned with the digit flag goes to
+the party selection hunk 10 +0x6A40 and the party list is redrawn (`FUN_0002eee6`), then the menu again; a mouse click
+on no gadget (result 1) runs the party list's click and loops; 0 loops; Return answers 0 when the Return flag is set,
+else loops; a capital or digit answers its index in the choices' hotkey string (not found: -1, DOS's 0xFF). The menu
+routine reads Intuition RAWKEYs through the key table hunk 20 +0x629 (combat-menu.md "The Amiga's keys"): the digits
+1-9 (either row, the cursor keys as '8' / '2' / '6' / '4', left Shift '7', left Alt '1') come back with the digit
+flag: '7' the previous member (the head wraps to the last), '1' the next (the last wraps to the head), any other the
+head; right Alt (0x06) and right Amiga (0x04) move the lit word on / back, wrapping; space answers the lit word's
+capital; Escape (table 0xFE) answers 0; any other key is looked up in the menu text (a hit answers it, a miss 0, which
+also clears the digit flag); F1-F5, F9, Help, backslash give 0xFF (nothing). The lit word is never drawn: the routine
+clears the gadgets' flags (+0xC) on every move, so the Amiga shows no highlight, only space reveals it. **FS-UAE s131**
+(`por_amiga_test_saves.py A.adf E=code:hmenu-three`, Load E, keypad 8: four rounds of PICK A WORD / ALPHA BETA GAMMA,
+the word answered printed after each): space answered ALPHA; right Amiga (host right Windows or Menu) then space
+GAMMA; Return on the three-word menu nothing, on the one-word WAIT the answer; '1' the next member, '7' (top row and
+keypad) from the head the last, cursor Left / Down the head, F5 nothing (the table gives 0x54 0xFF; the press went
+through xdotool, which may add Alt to F-keys), 'z' nothing; Escape after '1' the head (the digit flag kept from the
+key before: an original bug, `original-bugs.md`; after 'z' Escape did nothing). Right Alt **not run** (the host's
+right Alt did not move the word; a second try mapped F9 to it, `keyboard_key_f9 = action_key_alt_right`, but an F-key
+press may carry Alt; next time map a plain key, e.g. `keyboard_key_home`): read only, the table's 0x06 beside right
+Amiga's 0x04, which ran. Client (s131, under the Amiga keys): only the digit keys go to the party selection
+(`ExploreScreen.ExtendedMemberAnswer`, `DosKeys.IsDigitKey`; DOS's extra keys F1-F10, PgUp / PgDn, Ins / Del,
+backslash do nothing), on every menu that takes it (HMENU, the 3D / overland command line, the camp, Magic, Alter,
+Order's Select: all the same Amiga menu routine); right Alt / right Windows / Menu move the lit word
+(`ActionInput.AmigaMenuKeys` on MenuRight / MenuLeft, so on every horizontal menu, the fight's included: the routine
+is the one for every horizontal menu, combat-menu.md "The Amiga's keys"); space answers it on the non-fight menus
+(`ExploreScreen`; the fight menu's space not changed); Escape does nothing.
+The Client's own keys keep their meaning as on DOS (user s50): the arrows move the lit word (the Amiga's arrows are
+digits, the head), Return answers the lit word (s48), and the lit word stays drawn. Tests
+`PlayTests.Hmenu_takes_the_amiga_member_keys`, `Hmenu_takes_the_amiga_menu_keys`, `Hmenu_on_dos_ignores_the_amiga_menu_keys`.
 
 **Extended keys in the venue menus** (decided s53). The shop (0x72F9–0x7426), temple
 (0x5327–0x5463), Take: (0x6315–0x6354) and Appraise (0x2663B's first menu) loops run the menu routine with the keypad

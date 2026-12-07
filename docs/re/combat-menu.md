@@ -447,16 +447,41 @@ the Client's. Times from the key (speed 4 / speed 1): the menu on row 24 is **go
 (the Amiga menu does not stay under the typing, so the blank-after-the-pause order is not visible; the Client's menu
 goes at the key press too), the line typed by +0.6 s / +0.24 s, **the row-24 line comes 0.80 s / 0.24 s after the last
 character**, stays **0.40 s / 0.12 s** (= Delay(speed · 5 ticks) of 20 ms, the hold of hunk 13 +0x4928 = blank row 24,
-print, the same pause 0x45A3A, blank) and goes with the panel's line (+0.02 s). The wait before the row-24 line
-measures twice the one decoded pause (0.2 s per speed step, not 0.1) `[?]` (the routine calls 0x45A3A once there;
-the last character's own wait or the A500's drawing time may be in it). Client (`CombatChooser.Notice`, Amiga art):
-those two waits as Delay(speed · 10 ticks) and Delay(speed · 5 ticks) instead of DOS's 225 ms a step twice (before:
-1.56 s and 0.92 s at speed 4; now 0.80 s and 0.42 s, checked in the Client on Xvfb); test
-`AmigaHandlerRulesTests.The_Amigas_turn_undead_waits_are_ticks_of_the_game_speed`. **Not run: turned and destroyed
-lines** (a monster with a turn row needs a patched `moncha.dax`, whose Amiga compression has no writer here): read
-only. **Difference left**: the Amiga typed the panel's line per character (the Client's line came in two steps in these
-runs, the typing option being off); whether the Amiga types whatever the option is, is an Amiga-wide matter, not turn
-undead's `[?]`.
+print, the same pause 0x45A3A, blank) and goes with the panel's line (+0.02 s). **Why the first wait is long (read
+s131):** the cleric's line goes through the creature message routine hunk 13 +0x4970 into the Amiga's print (hunk 25
++0x10EC), which waits Delay(speed · 2 ticks) after **every word**, the NUL's own included, and has no typing-flag test
+and no wait per character. "turns undead..." cuts into "turns ", "undead.", ".", ".", NUL, so after the last glyph come
+two word waits and then the pause: 9 ticks a speed step (0.72 s / 0.18 s), the rest (0.06-0.08 s) the A500's drawing.
+**Typing option settled:** the Amiga types every panel line per word whatever the option (the Client's
+`TextWindow.PrintAmiga` + `WordTyped`, no flag test); s130's "one character at a time, 0.04 s each" was the drawing
+(a word takes 2-3 video frames to draw); FS-UAE s131 at speed 4: "TURNS " at +0.00, "UNDEAD." +0.22, "." +0.42,
+"." +0.58, the creature's panel +1.42. Client: the line through the panel's word print, then one Delay(speed · 5
+ticks) (`CombatChooser.Notice`; s130 had put a double pause there on top of the word waits); test
+`AmigaHandlerRulesTests.The_Amigas_turn_undead_waits_are_ticks_of_the_game_speed`.
+**Turned and destroyed run in FS-UAE (s131):** no `moncha.dax` writer is needed: two copies of disk A's `program`
+patched besides the code wheel: the target test's row read h4:348E `1029 0076` → `7001 4E71` (every enemy has row 1)
+and the table read h4:333A `1829 FFFF` → `7801 4E71` (v = 1: turned) or `7800 4E71` (v = 0: destroyed); file offset
+= `map.json` units[4].file_offset (37608) + the hunk offset, written with `adf_patch_file.py`; save D
+(`code:fight`, eight goblin guards), speed 4, Guard until a cleric's menu (Conly, Laurann), T; 50 fps grabs of the
+window (`xwininfo`'s absolute corner, not `xdotool getwindowgeometry`'s). Each creature (speed 4): the view scroll if
+needed (one map redraw, 0.38 s from the window clear), the panel (name and HP at once, then 0.34 s to the AC row and
+the weapon typed per word `[?]`: the panel routine hunk 13 +0x3E4A has no Delay between its rows; seen on every panel
+of these runs, its cause not found), then the line from row 10 in the creature's pen, typed per word ("Is ", then
+"destroyed" / "turned" +0.18-0.20). **Destroyed:** after the NUL's wait the downed picture (+0.20-0.24 after the last
+word), held **0.44-0.48 s** (the removal hunk 22 +0x10FE: its sound, then the pause 0x45A3A, Delay(speed · 5 ticks)),
+the map redrawn without it, the window cleared. **Turned:** the effect message (hunk 13 +0x53F2 with 1): the line
+(no pause), then (speed + 1) × 4 picture frames with **no Delay**: each is drawn and copied (hunk 25 +0x896, a beam
+wait), so one video frame each: 20 frames in **0.42 s**, no hold after them, the window cleared. With 0 (damage) the
+same routine shows one round of 4 frames and then waits the pause (read only, not run). Client brought in line
+(s131, Amiga art only; `ShowHit` and `Downed` serve every hit and kill, so all Amiga fights change with them):
+the removal's hold `AmigaTicksMs(AmigaPauseTicks)` (`CombatChooser.Downed`, before 225 ms a step: 0.9 s), the hit
+frames 20 ms paced (`ShowHit`, before 70 ms: 1.4 s for "is turned"), the damage hold Delay(speed · 5 ticks); on Xvfb
+(`fight_save.py BASE OUT 1C0B0002000800022400 --hp 200 --monpatch 2:0x76=1 --char 5:0x96=4` or `=6`, `--art amiga`):
+the turned frames 0.44-0.46 s, "is" / "turned" 0.16-0.18 s apart. Tests
+`AmigaHandlerRulesTests.The_Amigas_removal_holds_the_downed_picture_speed_x_5_ticks`,
+`The_Amigas_effect_frames_are_one_video_frame_each`. The Client's other fight waits under the Amiga art still use
+DOS's 225 ms a step (`MessageMs`); the Amiga's creature message routine (hunk 13 +0x4A7C) calls the same 0x45A3A, so
+they are likely all Delay(speed · 5 ticks) `[?]` (not checked one by one).
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.

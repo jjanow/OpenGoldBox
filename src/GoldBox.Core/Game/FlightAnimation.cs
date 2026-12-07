@@ -100,4 +100,32 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
                 return new(fromX, fromY, toX, toY, [new(b, false, false), new(b, true, true)], 20);
         }
     }
+
+    /// <summary>
+    /// Curse's missile <c>tpov_008d:2bf1</c> (read s131): the direction is Curse's <c>29bc</c> (attacker → defender);
+    /// types 9, 0x15, 0x1C, 0x1F, 0x49 and 0x64 one arrow picture as PoR's (<c>tpov_00ed:1924</c>(mirror, slot,
+    /// picture, cell 0x0D + block)), 10 ms; 2, 7, 0x14 the four frames of COMSPR 3 (<c>:1a59</c>(0x10)) and 0x55, 0x56
+    /// those of COMSPR 4 (0x11), 50 ms; 0x2F, 0x62, 0x65 COMSPR 8 (cell 0x15), any other type COMSPR 7 (0x14): its first
+    /// and second pictures, neither mirrored, 10 ms and 20 ms. The flight is <c>tpov_00ed:1aa4</c>.
+    /// </summary>
+    public static FlightAnimation MissileCotab(int fromX, int fromY, int toX, int toY, byte itemType, int direction)
+    {
+        int d = direction & 7;
+        switch (itemType)
+        {
+            case 9 or 0x15 or 0x1C or 0x1F or 0x49 or 0x64:
+                FlightFrame f = (d & 1) != 0
+                    ? new(1, d is 3 or 5, d is 5 or 7)
+                    : new(d % 4, d / 4 == 1, false);
+                return new(fromX, fromY, toX, toY, [f], 10);
+            case 2 or 7 or 0x14:
+                return new(fromX, fromY, toX, toY, Burst(3), 50);
+            case 0x55 or 0x56:
+                return new(fromX, fromY, toX, toY, Burst(4), 50);
+            case 0x2F or 0x62 or 0x65:
+                return new(fromX, fromY, toX, toY, [new(8, false, false), new(8, true, false)], 10);
+            default:
+                return new(fromX, fromY, toX, toY, [new(7, false, false), new(7, true, false)], 20);
+        }
+    }
 }

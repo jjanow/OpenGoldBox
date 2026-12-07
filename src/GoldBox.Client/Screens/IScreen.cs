@@ -113,10 +113,33 @@ public static class Chrome
             return;
         // Curse's list window lit row (tpov_0104:0a65 → root:5029(text, lit colour, 0): colour 0 on the lit colour, where
         // the unlit row :0b07 passes 0, colour), from the row's first to its last non-space character (:09d3 / :0a1f).
-        if (listRow && InverseLit && text.Trim() is { Length: > 0 } trimmed)
-            font.Draw(f, (col + text.IndexOf(trimmed[0])) * 8, row * 8, trimmed, 0, colour);
+        if (listRow && InverseLit && text.Length > 0)
+        {
+            var (start, length) = CurseLitSpan(text);
+            if (length > 0)
+                font.Draw(f, (col + start) * 8, row * 8, text.Substring(start, length), 0, colour);
+        }
         else
             Text(f, font, col, row, text, colour);
+    }
+
+    /// <summary>
+    /// Curse's list window lit span (<c>tpov_0104:0a65</c>): <c>:09d3</c> the first non-space position (1-based; it stops
+    /// at the length n), <c>:0a1f</c> the last (it stops at 1), then <c>Copy(row, first, last − first + 1)</c> with the
+    /// count a byte, zero-extended into Copy (<c>:0af4</c>). So a row with text lights from its first to its last character; a row of spaces only lights one
+    /// space at column n (n = 1, or n ≥ 3 where the count wraps to a large byte and Copy keeps the last character), and
+    /// nothing when n = 2 (count 0). DOSBox-X s131: the camp Display's " " head entry is one white cell at (1, 4).
+    /// Returns the 0-based start and the length.
+    /// </summary>
+    internal static (int Start, int Length) CurseLitSpan(string text)
+    {
+        int n = text.Length, first = 1, last = n;
+        while (first < n && text[first - 1] == ' ')
+            first++;
+        while (last > 1 && text[last - 1] == ' ')
+            last--;
+        int count = (byte)(last - first + 1);
+        return (first - 1, Math.Min(count, Math.Max(0, n - first + 1)));
     }
 
     /// <summary>Blank <paramref name="cells"/> cells from (col, row).</summary>

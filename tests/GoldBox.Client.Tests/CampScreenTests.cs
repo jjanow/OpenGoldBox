@@ -261,6 +261,28 @@ public class CampScreenTests
         Assert.Equal(0, s.Left);
     }
 
+    /// <summary>
+    /// Curse's game save <c>tpov_00a1:3f5e</c> writes its line on row 24 only and never the text window (DOSBox-X s131,
+    /// the overland camp of script 80: "THE PARTY MAKES CAMP..." stays over the quit question); PoR's 0x1FD3E shows its
+    /// saving line in the text window and clears it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Curses_save_leaves_the_text_window_alone(bool cotab)
+    {
+        var (t, _) = Context(new Script(1), Member("ANNA")); // slot B
+        t = new TradeContext
+        {
+            Dialog = t.Dialog, Text = t.Text, Party = t.Party, Pool = t.Pool, Treasure = t.Treasure, Random = t.Random,
+            Cotab = cotab,
+        };
+        var camp = Camp(t, saved: []);
+        camp.Dialog.Text.Put(18, 1, "THE PARTY MAKES CAMP...", 10);
+        Assert.True(CampScreens.Save(camp));
+        Assert.Equal(cotab, !camp.Dialog.Text.IsEmpty);
+    }
+
     [Fact]
     public void Cast_cure_light_wounds_on_a_picked_member_uses_the_spell()
     {
@@ -286,6 +308,47 @@ public class CampScreenTests
         Assert.Equal(["SELECT", "EXIT"], pick.Items);
         Assert.True(pick.PartySelect);
         Assert.Equal(0, t.Party.CurrentIndex);      // the caster stays current (DS:5D92 is not changed)
+    }
+
+    /// <summary>
+    /// Curse's Cast <c>tpov_009d:04d5</c> keeps its list position word through the loop (−1 once before it, read s131):
+    /// after a cast the list opens on the row picked last (DOSBox-X s131, the overland camp: Cure Light Wounds cast, the
+    /// list back with Cause Light Wounds lit in its place). PoR's 0x17CD2 starts each list afresh.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    public void Curses_cast_list_comes_back_on_the_row_picked(bool cotab, int secondSelected)
+    {
+        var a = Member("ANNA");
+        a[0x17] = 3;                    // CLW memorised twice: the list keeps a row 2 after the cast
+        a[0x18] = 3;
+        a[0x19] = 3;
+        var lists = new List<ListRequest>();
+        object? Ask(PlayerRequest r)
+        {
+            switch (r)
+            {
+                case ListRequest l:
+                    lists.Add(l);
+                    return lists.Count == 1 ? new ListAnswer(0, 2) : new ListAnswer(l.Actions.Count - 1, 0);
+                case ChoiceRequest c when c.Items.Contains("SELECT"):
+                    return 0;
+                default:
+                    return null;
+            }
+        }
+        var p = new EclParty();
+        p.Members.Add(a);
+        p.CurrentIndex = 0;
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(Ask, new TextWindow()), Text = new GameText(), Party = p, Pool = new uint[7], Treasure = [],
+            Random = n => 0,
+        };
+        CampScreens.CastMenu(Camp(t, cotab: cotab));
+        Assert.Equal(2, lists.Count);
+        Assert.Equal(secondSelected, lists[1].Selected);
     }
 
     [Fact]

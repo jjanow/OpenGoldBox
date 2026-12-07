@@ -76,6 +76,11 @@ public static class DosKeys
         return null;
     }
 
+    /// <summary>A digit key 1-9 of either row (<c>D1</c>..<c>D9</c>, <c>NumPad1</c>..<c>NumPad9</c>).</summary>
+    public static bool IsDigitKey(string name) =>
+        name.Length == 2 && name[0] == 'D' && name[1] is >= '1' and <= '9'
+        || name.Length == 7 && name.StartsWith("NumPad", StringComparison.Ordinal) && name[6] is >= '1' and <= '9';
+
     /// <summary>
     /// What a key gives the party selection 0x23819 in a menu run with the keypad flag (the camp's menus, Order's
     /// Select, the menu helper 0x8B57) or on the 3D / overland command line, under the s50 rule (user; shop-format.md

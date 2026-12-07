@@ -173,8 +173,12 @@ public sealed partial class MonsterAi
             done = true;
         if (done)
             return;
+        byte before = rec[CombatRecord.Facing];
         rec[CombatRecord.Facing] = newDir; // tpov_0121:0b3f
-        f.State.Posed?.Invoke(c);
+        if (f.State.CotabStepFaced is { } faced)
+            faced(c, before); // tpov_005a:0d03 (DS:7600), tpov_0121:0b3f(0, 0, newDir, c)
+        else
+            f.State.Posed?.Invoke(c);
         f.Moves.StepCotab(f, c, newDir);
         if (c[FightRules.InPlay] == 0)
             f.EndActions(c);

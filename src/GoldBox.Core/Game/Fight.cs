@@ -433,8 +433,10 @@ public sealed partial class Fight
         {
             var (ax, ay) = fm.Position(attacker);
             var (dx, dy) = fm.Position(defender);
-            fly(FlightAnimation.Missile(ax, ay, dx, dy, item.Length > 0x2E ? item[0x2E] : (byte)0,
-                Geometry.DirectionToward(attacker, defender)));
+            byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
+            fly(Program == FightProgram.Cotab
+                ? FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)) // tpov_008d:2bf1
+                : FlightAnimation.Missile(ax, ay, dx, dy, type, Geometry.DirectionToward(attacker, defender)));
         }
         State.Sound.Cue(Sound.SoundCue.MissileIn);
         State.Sound.EndResident();

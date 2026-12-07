@@ -142,7 +142,12 @@ The game seeds RandSeed (DS:4428, dword) from the DOS clock at start-up, so it d
   set RandSeed := SEED_HI:SEED_LO (`--defsym` at build). The Client's side is `--combat-seed N` (prints the same
   `S hhhh llll` line on stderr, i.e. its `client.log`, and sets the seed). A fight then starts from one seed on both
   sides whatever was drawn before it. The name must be 8.3 (`SEEDPROBE` was cut to SEEDPROB and not found), and
-  kept resident at 0x17 paragraphs (handler and helpers, ending at 0x16E; no padding needed) it boots to the title and credits like ECLTRACE's 0x19 (s130, four boots; s129's "no title at 0x17" did not repeat, so size was not the cause, a slow boot under load is likelier). Checked: without `--seed0` the
+  kept resident at **0x1A paragraphs** (`.org 0x95` pins `install`): at 0x17 START hung on a black screen before the
+  title (s129 three boots; s131 four boots at 0x17 and one at 0x1D, every one at 0x1A booted), so s130's "0x17 boots"
+  did not hold; why the size matters is not known `[?]`. Since s131 it also writes `R pppp hhhh llll` before every
+  RANDOM (opcode 0x08; the instruction's address and RandSeed, nothing changed), so an encounter's rolls before
+  COMBAT can be lined up with the Client's (`GOLDBOX_RNG_LOG=1`, its `R n value` lines) and the Client's `--seed`
+  chosen: see `cotab-program-tables.md`, the forest patrol's fight. Checked: without `--seed0` the S
   line read the boot's clock as Randomize stored it.
 
 ## VM state from a save state: `tools/scripts/dosbox_state.py`

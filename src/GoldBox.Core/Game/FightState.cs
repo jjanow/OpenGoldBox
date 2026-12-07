@@ -150,6 +150,14 @@ public sealed class FightState
     /// </summary>
     public Action<EclCharacter>? Posed { get; set; }
 
+    /// <summary>
+    /// Display hook (no game state), Curse's AI step <c>tpov_005a:09d1</c> before it moves: DS:7600 (the map display's
+    /// flag) set again, 0 for a hostile creature none of whose cells is in view, else 1 (<c>:0d03</c>), then
+    /// <c>tpov_0121:0b3f</c>(0, 0, new facing, creature) (the facing already stored; the argument is the old one). A
+    /// front end without it gets <see cref="Posed"/>.
+    /// </summary>
+    public Action<EclCharacter, byte>? CotabStepFaced { get; set; }
+
     // Cells the monster AI (GAME.OVR 0xABCF, docs/re/combat-ai.md) passes to the effect handlers and the map.
     /// <summary>DS:6825: the morale value the trigger-0x11 effects see (morale check 0xBC97).</summary>
     public byte Morale { get; set; }

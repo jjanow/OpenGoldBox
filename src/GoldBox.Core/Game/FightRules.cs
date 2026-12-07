@@ -295,8 +295,8 @@ public static class FightRules
             if (init < 1)
                 init = 1;
             // Curse reads the word [DS:4FB6] + 0x596 (VM $7ECB) straight from the area (tpov_008d:0000): the PoR cell's
-            // offset in the game's character-view area (EncounterHost.ReadCell). [?] SotSB gets the same shift ($7ECB);
-            // its round start was not read.
+            // offset in the game's character-view area (EncounterHost.ReadCell). SotSB's round start (tpov_00c9:0000) is the
+            // same: [DS:67CA] + 0x596 = $7ECB, cleared by its loop tpov_0089:011d (sotsb-party.md §4b).
             int mask = ((sbyte)c[Hostile] + 1) & EncounterHost.ReadCell(memory, SurpriseCell);
             if ((byte)mask != 0)
                 init = (sbyte)(init - 6);

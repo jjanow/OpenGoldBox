@@ -32,6 +32,9 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
     long-text    PRINTCLR of a 255-character text, then a one-word HMENU: the text routine's 255 case (START 0x77F8)
     frame-spill  PRINTCLR of a 38-character text (its last glyph on column 38), a one-word HMENU, PRINTCLR of a short
                  text, the HMENU again: the Amiga box clear's pass-2 pixels on the frame (s70)
+    hmenu-three  four times: PRINTCLR of a short text, a three-word HMENU (ALPHA BETA GAMMA), then PRINTCLR of the
+                 word answered ("BETA PICKED.") and a one-word HMENU: the menu's keys (the lit word's moves, space,
+                 the digits; s131)
     money-temple CLRMON, TREASURE 20 copper, silver, electrum and gold and 250 platinum, COMBAT (a loot to Take every
                  coin kind from), then SAVE 1 -> $6DE2, COMBAT: a temple (250 platinum pay a 1000-gold cure; s68)
     money-fight  money-temple's loot, then CLRMON, LOADMON 2 x8, COMBAT: save D's goblin guards with every coin kind
@@ -128,6 +131,10 @@ NAMED = {
     + imm(1) + text('WAIT'),
     'long-text': bytes([PRINTCLR]) + text(('LONG TEST TEXT FOR THE PRINT ' * 9)[:255]) + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT'),
+    'hmenu-three': (bytes([PRINTCLR]) + text('PICK A WORD.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(3) + text('ALPHA')
+                    + text('BETA') + text('GAMMA') + b''.join(b'\x03\x01\x82\x6e' + imm(i) + b'\x16' + bytes([PRINTCLR])
+                                                              + text(w + ' PICKED.') for i, w in enumerate(('ALPHA', 'BETA', 'GAMMA')))
+                    + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT')) * 4,
     'load-text': bytes([PRINTCLR]) + text('A TEXT THE LOAD PRINTED.'),
     'step-text': b'\x03\x01\x10\x9f' + imm(0) + b'\x16' + bytes([PRINTCLR]) + text('A TEXT THE STEP PRINTED.')
     + bytes([SAVE]) + imm(1) + b'\x01\x10\x9f',

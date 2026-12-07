@@ -43,7 +43,7 @@ PoR's bytes occur in Curse's GAME.OVR. Left out (92):
 |---|---|
 | PoR only (46) | `End.0`–`End.12` and `End.File` (PoR's end sequence), `Intro.0`–`Intro.28` (PoR's credits), `Hall.Password`, `Fight.Password`, `Hall.Understood` |
 | Several copies of PoR's bytes, reader not paired `[?]` (4) | `Msg.IsItADeal` (2), `CombatMsg.HandlerStronger` (2), `CombatMsg.StatusDrainKilled` (5), `EffectMsg.CharmGaze` (3) |
-| No string with PoR's bytes in Curse's GAME.OVR (42) | `Msg.` (12): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle`, `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`. `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
+| No string with PoR's bytes in Curse's GAME.OVR (42) | `Msg.` (12): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle` (read s131: Curse's camp Display has no title, `tpov_009d:103a`), `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`. `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
 
 Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
 Curse screens that print them.
@@ -385,6 +385,60 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
     position 0,0 in all five; the saved cells ($4C9C) as made.
   - Client: all five load into the same menus, the camp opens on the same word, Exit returns to the same menu with
     the same first word lit, and the inn camps return to the town menu; no difference found, no code change.
+  - **Rest, Magic and the forest patrol's fight against DOSBox-X (s131)**, every frame grabbed on both sides
+    (`fight_frames.py grab`, DOSBox-X EGA at 10000 cycles, :143 / :144) and the saves written after each compared byte
+    for byte (VM areas, script, position, the six records; the record's stale pointer bytes 0xF2–0xF5, 0x14F–0x152,
+    0x189–0x18C and the item's name cache are machine leftovers).
+    - **The same dice.** DOSBox-X copy `cotab_dosbox_game.py IMAGE G --seed0 --trace` with SEEDPRB.COM (built with
+      `--defsym SEED_LO=0x3039 --defsym SEED_HI=0`; it also writes `R pppp hhhh llll` before every RANDOM), the
+      fixtures copied to `G\SAVE`; boot `SEEDPRB` / `START`, Return until the title menu, Return, `l` Return (wheel),
+      `l`, the slot letter, `b`. Every fresh boot drew 4 numbers before the patrol's first RANDOM (RandSeed 0x33DC589C
+      at $84DE; the source of the 4 not read); the Client draws none before it, so it starts with `--seed 870078620`
+      (0x33DC589C) and `--combat-seed 12345`, the save given by path (`--save G0/SAVE/SAVGAMx.DAT`). A reload in the
+      same DOSBox-X session draws nothing more: read the next `R 84DE` line and give that seed. Both sides then print
+      the same `S hhhh llll` at COMBAT.
+    - **The patrol** ($84DE: RANDOM 6 → the tables $9D4B / $9D52 (monsters 0x50, 0x51, 0x52 ×3, 0x35 ×2; 7, 7, 5, 6,
+      7, 1, 2 of them), RANDOM 1 added to the count, RANDOM 2 = 2 → TREASURE, COMBAT, back to the patrol menu): from
+      0x33DC589C hippogriffs with the treasure branch, the only table row run. Save H (80-forest) as made, all on
+      Quick (`--rule VIEW.AIM=q --rule CONTINUE.BATTLE=n`): the party destroyed, "THE MONSTERS REJOICE …", the party
+      menu, equal. Its copy I with each member's 0x78 / 0x1A4 := 250, 0x12C := 230, base AC 0x124 := 70 (the stems in
+      SAVGAMI.DAT renamed to CHRDATI, or the load reads slot H's files): the party wins after CONTINUE BATTLE (`n`);
+      Return, the loot menu (one RING; Take Items, Share), Exit, the patrol menu (CAMP lit), Camp, Save B. **Draws
+      equal**: 6311 from COMBAT to the next patrol's RANDOM on both (and 3675 in an earlier run of slot I that still
+      read slot H's records, against ettins from the reload's seed 0x36B30B42, the party destroyed). The 189 settled
+      frames of the won fight (held 0.25 s or more) are all among DOSBox-X's but 2: 9 pixels each in the dying members'
+      skull icons (the eye and nose holes: DOSBox-X shows green / blue pixels there, the Client dark ones; boxes
+      (91,81)–(94,94) and (67,61)–(94,70)) `[?]` not followed. The loot menu, the item list, the patrol menu and the camp
+      equal but for the Client's key hints (rows 12–13, its own addition, masked) and the fire's frame. The fight took
+      29.4 s in DOSBox-X and 47.3 s in the Client (destroyed-party run): `root:57f9`'s calibrated delay runs short at
+      10000 cycles (below), not a difference. Save B: VM areas, script and
+      records equal, except Travis's thief skills (+7 in DOSBox-X: the thief residue, an original bug the Client fixes,
+      `cotab-por-import.md`).
+    - **Fixed on the way** (Client): Curse's AI step `tpov_005a:09d1` sets DS:7600 again before its facing
+      (`cotab-fight.md` "Turn"), so a hostile walking into the view is drawn and followed (the hippogriff's walk: the
+      Client's view stood one column off after it, the whole frame shifted; the ettin run had 11 of 69 settled frames
+      not found before the fix and 1, the skull, after); the move line is a frame of its own while the map is not
+      shown. The Client side (`MapShown`, the move-line frame) has no test of its own, only the Core hook's. Curse's camp Save (`tpov_00a1:3f5e`) writes row 24 only and leaves
+      the text window (the Client cleared "THE PARTY MAKES CAMP..." under the quit question).
+    - **Rest** (save J: 80-prompt's copy with $7ED2 := 1, $7ED3 := 100 and every member 5 HP down; prompt `c`, `r`,
+      `d` `a` (1 day), `r`): no interruption on either side (vector 2, $9BF4 / $9C53, zeroes $7ED2 / $7ED3 when PROGRAM 9
+      runs the camp; saved 0 on both), 288 ticks, "THE WHOLE PARTY IS HEALED", the camp menu. Every Client frame
+      equal to one of DOSBox-X's but for row 17's rest time (DOSBox-X draws 19 of the 57 lines at 10000 cycles: machine
+      pace, `camp.md` Rest). The holds: DOSBox-X 0.13–0.15 s, the Client 0.42 s: `root:57f9` at speed 4 is calibrated
+      on the CPU and runs short at 10000 cycles (`cotab-fight.md`, the hold); not a difference.
+    - **Magic** (save J, Shara: End ×4, `m`, `m`; the book opens on FIND TRAPS; Return, End, Return, End, End, Return,
+      End, Return: Find Traps, Bless, Cure and Cause Light Wounds; `e` `e` `y`; `s` Scribe (no scroll: nothing), `d`
+      Display, `e`, `r` `r` (the rest of the preparations: the four "SHARA HAS MEMORIZED" lines in order), `c`, End,
+      End, Return (Cure Light Wounds), Return (on Shara), `e`, Save C): every step's frame equal, Save C equal (VM,
+      clock, slots, HP) but the thief residue. Up / Down on the lists move nothing in the program (a Client addition,
+      `camp.md`); Home / End drive both. **Fixed** (Client): Display has no title on Curse (`tpov_009d:103a` opens
+      `root:1330`), and its " " head entry is lit as one white cell (`tpov_0104:0a65`: a row of spaces lights one
+      space at its length, none at length 2; `Chrome.CurseLitSpan`); the Cast list keeps its row through the loop
+      (`tpov_009d:04d5` sets its position word to −1 once), so after a cast it opens on the row picked (Cause Light
+      Wounds lit in Cure's place; Find Traps, the last row, cast: the list back with its new last row lit, equal).
+      The lit span's count is zero-extended (`:0af4` `xor ah,ah`) into Copy. `[?]` not compared: Scribe with a scroll
+      (no scroll in these saves), a magic-user's Memorize. Rest and Magic were run from 80-prompt only; script 81 and
+      the inn camps run the same PROGRAM 9 (read, not run).
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

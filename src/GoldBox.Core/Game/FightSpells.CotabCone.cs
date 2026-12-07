@@ -14,7 +14,7 @@ public sealed partial class FightSpells
     /// step's dy + 1, dx + 1). Unlike PoR's 0x2FCF2 the error starts at 0, the major axis is x when |dx| ≥ |dy|, and
     /// the minor axis steps when 2 × the minor sum reaches the major length.
     /// </summary>
-    internal sealed class CotabLine
+    public sealed class CotabLine
     {
         public short Sx, Sy, Ex, Ey, Err, Adx, Ady, Cx, Cy, StepX, StepY;
         public byte Dist, Dir;

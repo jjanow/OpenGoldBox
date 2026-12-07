@@ -250,7 +250,6 @@ public sealed partial class CombatChooser
     /// <summary><see cref="FightSpells.Announce"/>: every cast not from an item (the AI's included).</summary>
     private void Announce(EclCharacter caster, int spell)
     {
-        MapShown = true; // Curse: the cast stores DS:7600 = 1 (tpov_00c2:14fd) `[?]` before or after its message not read
         if (_announced is { } a && ReferenceEquals(a.Caster, caster) && a.Spell == spell)
         {
             _announced = null;

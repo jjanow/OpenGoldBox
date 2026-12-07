@@ -383,6 +383,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.FleeMessage = FleeMessage;
         fight.State.Flight = Flight;
         fight.State.Posed = Posed;
+        fight.State.CotabStepFaced = CotabStepFaced;
         fight.PartyMemberDying = () => PageSay(Text[CombatMsg.TeammateDying]); // 0xA134 (DOSBox-X s29: row 24, pause)
         fight.PanelShown = c => ShowPanel(c);
         fight.Guarded = _ => PageSay(Text[CombatMsg.Guarding]); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
@@ -490,6 +491,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.FleeMessage = null;
         fight.State.Flight = null;
         fight.State.Posed = null;
+        fight.State.CotabStepFaced = null;
         fight.PartyMemberDying = null;
         fight.Guarded = null;
         fight.StepDrawing = null;
@@ -637,6 +639,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     private void Posed(EclCharacter c)
     {
+        // Curse's cast tpov_00c2:12e1 stores DS:7600 = 1 (:14fb) after the target pick, right before this pose
+        // (0b3f(0, 1, dir, caster)); not at its message, and not at all when nothing is picked (read s131). The menu's
+        // Cast (tpov_008d:276d with 0) has stored it already, before the spell list's choice is announced (:27ef).
+        if (View.Fight is { Program: FightProgram.Cotab })
+            MapShown = true;
         if (Square(c) is not { } sq || !MapShown)
             return;
         if (!WhollyInView(c))
@@ -645,6 +652,24 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Cursor = null;
         View.GroundRedrawn(Footprint(c)); // 0x31232 with frame 1: 0x30C65(slot)
         View.Copied();
+    }
+
+    /// <summary>
+    /// Curse's AI step <c>tpov_005a:09d1</c> before the move (read s131): DS:7600 is set again (<c>:0d03</c>), 0 for a
+    /// hostile creature none of whose cells is in view (<c>tpov_0121:0761(0)</c>), else 1 (and 1 whenever DS:75FE is
+    /// set, `[?]` not modelled: 0 on the target search's own steps, a stale value on the forced steps of the loop's
+    /// head), then <c>tpov_0121:0b3f</c>(0, 0, new facing): with the flag set, a creature not wholly in view gets
+    /// ScrollView(its square, 3, none) and its cell is redrawn when the icon's side changed. So a dragon that walked
+    /// unseen and stepped half into view brings the view onto itself at its next step (DOSBox-X s131, the demo fight
+    /// from seed 0: the black dragon from (20, 5), view x 21 → 17, before its attack on Cynthia).
+    /// </summary>
+    private void CotabStepFaced(EclCharacter c, byte before)
+    {
+        MapShown = c[FightRules.Hostile] == 0 || AnyCellInView(c);
+        if (!MapShown || View.Fight is not { } f)
+            return;
+        bool sideChanged = (before >> 2) != (f.Record(c)[CombatRecord.Facing] >> 2);
+        FacingDrawn(c, 0, sideChanged);
     }
 
     /// <summary>
@@ -667,8 +692,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.StatusLine = null;
         // Curse (tpov_0057:0281): DS:7600 = 0 for a hostile creature none of whose cells is in view (tpov_0121:0761),
         // else 1; with 0 the turn's centring (tpov_0121:1356), its steps' scrolls and redraws (tpov_008d:0748) and its
-        // facing's scroll (tpov_0121:0b3f) are skipped until an attack sets it (tpov_008d:19db). s130 DOSBox-X: the
-        // demo's dragon walks off-view with the view standing still.
+        // facing's scroll (tpov_0121:0b3f) are skipped. Set again before each AI step (CotabStepFaced), by an attack
+        // (tpov_008d:19db) and by a cast (Posed). s130 DOSBox-X: the demo's dragon walks off-view with the view still.
         MapShown = View.Fight is not { Program: FightProgram.Cotab } || c[FightRules.Hostile] == 0 || AnyCellInView(c);
         if (MapShown)
             Centered(c, 2, true);
@@ -749,8 +774,17 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void Stepping(EclCharacter c)
     {
         if (c[CombatRules.AutoCombat] != 0 && View.Fight is { } f)
-            View.MovePrompt = Text[CombatMsg.AiMoveLeft] +
+        {
+            string line = Text[CombatMsg.AiMoveLeft] +
                 (f.Record(c)[CombatRecord.Movement] / 2).ToString(CultureInfo.InvariantCulture) + " ";
+            bool changed = View.MovePrompt != line;
+            View.MovePrompt = line;
+            // Curse: the line goes to the screen whatever DS:7600 says (tpov_005a:09d1 prints it at its top); with the
+            // map not shown no step frame follows, so the line is a frame of its own (DOSBox-X s131: an off-view
+            // hippogriff's "MOVE LEFT = 18, 16, 14 …" counted down with the view standing still).
+            if (!MapShown && changed)
+                Frame();
+        }
     }
 
     /// <summary>
@@ -864,9 +898,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     internal void AiAttackAimed(EclCharacter attacker, EclCharacter defender)
     {
         // Curse (tpov_005a:0db1 at :10d5): tpov_0121:09dd(29bc(attacker → target), 2, its square): Curse's slope
-        // direction, not PoR's cone test. [?] s130 DOSBox-X: at the demo dragon's attack (dragon (21,6), Cynthia (23,7),
-        // view x 21) the view moved 4 columns left, which this aim (SE, inside the band) does not do; the opposite
-        // direction would; the cause was not found (cotab-start-menu.md).
+        // direction, not PoR's cone test (pushes re-read s131: attacker first). The demo dragon's view move before its
+        // attack (s130's question) is the step's DS:7600 store and facing scroll (CotabStepFaced), not this aim.
         if (Square(attacker) is { } a && View.Fight?.Map is CombatMap map)
             View.Scroll(a.X, a.Y, 2, View.Fight is { Program: FightProgram.Cotab }
                 ? map.DirectionTowardCotab(attacker, defender) : map.DirectionToward(attacker, defender));
@@ -1065,7 +1098,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             }
             View.HitMarkerAlt = false;
         }
-        Pause(MessageMs);
+        // The Amiga's removal (hunk 22 +0x10FE, read s131) holds the picture with the pause hunk 25 +0xD7A,
+        // Delay(speed × 5 ticks): FS-UAE s131 (goblin guards destroyed by turn undead, speed 4) 0.44–0.48 s from the
+        // picture to the map without it, the drawing included; DOS's PauseOnly is 225 ms a step.
+        Pause(AmigaView.On && View.Fight is not { Program: FightProgram.Cotab } ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
         View.HitMarker = null;
         // 0x3177B–0x3179C: after the pause and the map removal, ScrollView(view centre, 3, none): no rebuild, but the
         // cell redraw 0x30A0F of the centre square draws the creature there standing, so an attacker on the view's
@@ -1410,19 +1446,31 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         PrintCreatureMessage(c, text, CombatView.MessageTop, false);
         int reps = effect ? View.Speed : 0;
         int sprite = effect ? EffectSprite : DamageSprite;
+        // The Amiga's copy (hunk 13 +0x53F2, read s131) has no Delay between the frames: each is drawn and copied
+        // (hunk 25 +0x896, which waits for the beam), so it stays one video frame; damage then waits the pause hunk 25
+        // +0xD7A, Delay(speed × 5 ticks). FS-UAE s131 (turn undead's "is turned", speed 4): the 20 frames in 0.42 s.
+        bool amiga = AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
         for (int i = 0; i <= reps; i++)
             for (int j = 0; j < 4; j++)
             {
                 if (sq is { } s)
                     View.Flash = (s.X, s.Y, j >= 2 ? sprite + 128 : sprite, j is 1 or 2);
                 View.Copied(); // START 0x2B8B: each frame is drawn into the view buffer and copied (START 0x6192)
-                Pause(HitFrameMs, animation: true);
+                if (amiga) // paced: 20 ms frames on a 60 Hz screen would each take two of its frames
+                    _hitFrames.Wait(TimeSpan.FromMilliseconds(AmigaHitFrameMs), t => Pause((int)Math.Ceiling(t.TotalMilliseconds), animation: true));
+                else
+                    Pause(HitFrameMs, animation: true);
             }
         View.Flash = null;
         sound?.EndResident(); // START 0x2D07: set auto-stop(10)
         if (!effect)
-            Pause(MessageMs);
+            Pause(amiga ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
     }
+
+    /// <summary>One frame of the Amiga's hit picture: one PAL video frame (the copy's beam wait, no Delay).</summary>
+    internal const int AmigaHitFrameMs = 20;
+
+    private readonly PacedPause _hitFrames = new();
 
     /// <summary>One frame of the hit picture (Delay(70) at START 0x2CCB).</summary>
     private const int HitFrameMs = 70;
@@ -1895,10 +1943,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                     View.Row24Written();
                 // FS-UAE s130 (PoR Amiga, speed 4 and 1, 50 and 25 fps grabs): the line typed, then 0.80 s (0.24 s at
                 // speed 1) before the row-24 line, which stays 0.40 s (0.12 s) and goes with the panel's line; the
-                // menu on row 24 is gone from the first typed character. The decoded pause is one Delay(speed × 5
-                // ticks) (hunk 25 +0xD7A) and the row-24 line's own (hunk 13 +0x4928, the same call); the wait before
-                // the row-24 line measures twice the decoded one `[?]` (not explained by the routine).
-                Pause(amiga ? AmigaTicksMs(2 * AmigaPauseTicks) : MessageMs);
+                // menu on row 24 is gone from the first typed character. After the last glyph the Amiga's print
+                // (hunk 25 +0x10EC) still waits twice speed × 2 ticks (the last word's wait and the NUL's, both made
+                // by the panel's WordTyped), then the one Delay(speed × 5 ticks) (hunk 25 +0xD7A): 9 ticks a speed
+                // step, the rest of the measured time the A500's drawing (s131).
+                Pause(amiga ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
                 if (amiga)
                     View.Row24Written();
             }

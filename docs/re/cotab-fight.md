@@ -30,8 +30,27 @@ As PoR's: DS:4FD3 (game mode) = 5, the fight start, then rounds until a side is 
 - **Turn** (`:0281`, PoR 0x99FD). As PoR's (combat record +0x0F, +0x12, +7 cleared; trigger 7; initiative 20 → 19;
   current creature), then:
   - a hostile creature (+0x197) sets DS:7600 = 1 only when one of its cells is in view (`tpov_0121:0761`, PoR
-    0x30E54); DS:7600 = 1 for the party. Its readers draw (`tpov_0121:0b3f`, `:1356`) and the attack sets it to 1
-    (`tpov_008d:19db`): display.
+    0x30E54); DS:7600 = 1 for the party. Its readers draw (`tpov_0121:0b3f`, `:1356`, the step `tpov_008d:0748`):
+    display. Writers (read s131): this turn start; **each AI step** `tpov_005a:09d1` at `:0d03`, by the same rule
+    (and 1 whenever DS:75FE is set), right before the step's facing `tpov_0121:0b3f(0, 0, new facing)`, which then
+    scrolls the view onto a creature not wholly in view (ScrollView(its square, 3)); the attack `tpov_008d:19db`;
+    before a step's free attacks `tpov_008d:0954` (`:0ae5`, DS:75FF too, when one of the creatures it leaves
+    attacks); the menu's Cast `tpov_008d:276d` with
+    argument 0 (`:27ef`, after the spell's choice, with DS:75FF and `tpov_0121:1356(1, 3, caster)`); the cast
+    `tpov_00c2:12e1` in a fight after the target's pick, before the caster's pose (`:14fb`; the AI's cast comes this
+    way, `tpov_005a:060b` → `276d`(…, 1, spell)); the start-up's initialisations `tpov_0060:0054` / `:06e5` (called
+    from the entry, `:051c` / `:08ae`). The Client:
+    `CombatChooser.MapShown` (turn start, `CotabStepFaced`, `AttackStarting`, `Posed`).
+    The AI step's store (`:0cd4`–`:0cf6`, once the step is chosen): DS:7600 := 0 when DS:75FE = 0, the creature has
+    no cell in view and it is hostile, else 1. DS:75FE is the move / attack pass's "attacking" flag (`tpov_005a:0db1`:
+    0 at each pass's top, 1 when it attacks; a pass that steps has it 0: the main loop's call `:1021` runs only when
+    DS:75FE = 0). `[?]` A fleeing creature's steps (`:0e6c`, before the pass resets DS:75FE) read what the last pass
+    left; the Client takes 0 there. So an off-view hostile's steps draw nothing until one ends in view; from that
+    step on the view follows it. The move line ("MOVE/ATTACK, MOVE LEFT = n") is printed at `:09d1`'s top whatever
+    DS:7600 holds, and is a frame of its own in the Client while the map is not shown. DOSBox-X s131 (the forest
+    patrol's hippogriff, `cotab-program-tables.md` "Saves in the camps of scripts 80 and 81"): its line counts
+    18 → 3 with the view still, then the view jumps onto it as it walks in. The store's place before the facing is
+    checked against the step oracle (`CotabAiProgramTests.Ai_step_matches_tpov_005a_09d1`).
   - the stat recalculation is Curse's `tpov_00ed:0c20` (`EclVm.CotabStatRecalc`, passed as `FightKit.Recalculate`);
     DS:75FF = 1 (display), the panel `tpov_00ed:0a2d` (PoR START 0x1583).
   - trigger 0x0F, then **trigger 0x15 when the combat record's byte 0 (spell cast) is 0**, then the AI (record

@@ -458,8 +458,12 @@ public static class CampScreens
         // character files' disk-access line go to row 24 through the string routine for the disk's time
         // (hunk 16 +0x1780, +0x564…; machine time, not shown, as the script load's row-24 line), and row 24 is blanked
         // (hunk 19 +0x58A8). FS-UAE s60: the camp's text stays over the quit question.
+        // Curse's writer tpov_00a1:3f5e does the same on DOS: row 24 cleared, its saving line there (colour 10) for the
+        // disk's time, row 24 cleared again (tpov_0104:07ee); the text window is never written (DOSBox-X s131: "THE
+        // PARTY MAKES CAMP..." stays over the quit question after a camp save on the overland).
         bool amiga = AmigaView.On;
-        if (!amiga)
+        bool keepsText = amiga || c.Trade.Cotab;
+        if (!keepsText)
             c.Dialog.Show(c.Text[Msg.Saving]);
         bool written = true;
         if (c.Save?.Invoke(slot) is { } problem)
@@ -467,7 +471,7 @@ public static class CampScreens
             c.Dialog.Say(AmigaView.Case(problem), colour: 14);
             written = false;
         }
-        else if (amiga)
+        else if (keepsText)
             return true;
         c.Dialog.Text.Clear();
         return written;
@@ -858,9 +862,13 @@ public static class CampScreens
         }
         bool drawn = false; // [bp−4]: a list was drawn or a spell cast → START 0x27D9 at the end (0x17D90)
         ListRequest? stale = null; // the page the last cast stood over (an empty list draws none over it)
+        // Curse's tpov_009d:04d5 sets its position word to −1 once, before its loop, and hands it to every list
+        // (tpov_00af:347c): after a cast the next list opens on the same row (DOSBox-X s131, the overland camp: Cure
+        // Light Wounds cast, the list back with Cause Light Wounds lit in its place). PoR's 0x17CD2 resets it each time.
+        var place = c.CotabCast ? new ListPlace() : null;
         while (c.Party.Current is { } who)
         {
-            var (spell, notEmpty) = c.CastPage?.Invoke() ?? SpellPage(c, CampSpells.ListKind.InMemory, Msg.CastAction);
+            var (spell, notEmpty) = c.CastPage?.Invoke() ?? SpellPage(c, CampSpells.ListKind.InMemory, Msg.CastAction, place: place);
             drawn |= notEmpty;
             if (spell == 0)
             {
@@ -1420,7 +1428,8 @@ public static class CampScreens
             Labels = labels,
             Paging = paging,
             // The Amiga's window routine with the raw colour 15 (hunk 1 +0x46BA–0x46D4), as Buy's "Shop": pen 30.
-            Spell = new SpellPageLayout("", 15, AmigaView.Case(c.Text[Msg.DisplayTitle]))
+            // Curse's Display tpov_009d:103a opens its window with root:1330 and no title (DOSBox-X s131).
+            Spell = new SpellPageLayout("", 15, c.Trade.Cotab ? "" : AmigaView.Case(c.Text[Msg.DisplayTitle]))
             {
                 CentredTitle = true,
                 // DOS: the list routine's label colour 11 from Display's call. The Amiga's list routine draws every label

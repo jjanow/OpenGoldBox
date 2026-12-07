@@ -54,8 +54,10 @@ public class AmigaHandlerRulesTests
     }
 
     /// <summary>FS-UAE s130 (PoR Amiga, Brother Sean's turn against goblins, speed 4: 0.80 s from the typed line to the
-    /// row-24 line, which stays 0.40 s; speed 1: 0.24 s and 0.12 s): the Amiga's waits are Delay(speed x 5 ticks) of
-    /// 20 ms, the first measured at twice that; DOS's are the game-speed pause (225 ms a step) twice.</summary>
+    /// row-24 line, which stays 0.40 s; speed 1: 0.24 s and 0.12 s). The Amiga's print (hunk 25 +0x10EC) waits
+    /// speed x 2 ticks after each word, the NUL's included ("TURNS ", "UNDEAD.", ".", ".", NUL), then turn undead's one
+    /// Delay(speed x 5 ticks) (hunk 25 +0xD7A): 9 ticks a speed step after the last glyph (s131); the row-24 line holds
+    /// Delay(speed x 5 ticks). DOS's are the game-speed pause (225 ms a step) twice.</summary>
     [Fact]
     public void The_Amigas_turn_undead_waits_are_ticks_of_the_game_speed()
     {
@@ -63,10 +65,58 @@ public class AmigaHandlerRulesTests
         try
         {
             AmigaView.On = true;
-            Assert.Equal([TimeSpan.FromMilliseconds(800), TimeSpan.FromMilliseconds(400)], CombatMessageTests.TurnWaits(FightProgram.Por, 4));
-            Assert.Equal([TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(100)], CombatMessageTests.TurnWaits(FightProgram.Por, 1));
+            TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
+            // The built-in text "TURNS UNDEAD" has two words (the NUL ends the second); the game's own text has five.
+            Assert.Equal([Ms(160), Ms(160), Ms(400), Ms(400)], CombatMessageTests.TurnWaits(FightProgram.Por, 4, attached: true));
+            Assert.Equal([Ms(40), Ms(40), Ms(100), Ms(100)], CombatMessageTests.TurnWaits(FightProgram.Por, 1, attached: true));
             AmigaView.On = false;
-            Assert.Equal([TimeSpan.FromMilliseconds(900), TimeSpan.FromMilliseconds(900)], CombatMessageTests.TurnWaits(FightProgram.Por, 4));
+            Assert.Equal([Ms(900), Ms(900)], CombatMessageTests.TurnWaits(FightProgram.Por, 4));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>FS-UAE s131 (PoR Amiga, goblin guards given a turn row destroyed by turn undead, speed 4): the removal
+    /// (hunk 22 +0x10FE) holds the downed picture with the pause hunk 25 +0xD7A, Delay(speed x 5 ticks): 0.44-0.48 s
+    /// from the picture to the map without it, drawing included. DOS holds PauseOnly, 225 ms a step.</summary>
+    [Fact]
+    public void The_Amigas_removal_holds_the_downed_picture_speed_x_5_ticks()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Equal([400.0], Holds(FightNotice.Destroyed, 4));
+            Assert.Equal([100.0], Holds(FightNotice.Destroyed, 1));
+            AmigaView.On = false;
+            Assert.Equal([900.0], Holds(FightNotice.Destroyed, 4));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    private static List<double> Holds(FightNotice notice, int speed) =>
+        [.. CombatMessageTests.NoticeWaits(notice, speed).Where(w => !w.Animation).Select(w => w.Ms)];
+
+    /// <summary>FS-UAE s131 (turn undead's "is turned", speed 4): the Amiga's effect message (hunk 13 +0x53F2) shows its
+    /// (speed + 1) x 4 frames one video frame each (the copy's beam wait, no Delay; 20 frames in 0.42 s) and holds
+    /// nothing after them; DOS waits 70 ms a frame.</summary>
+    [Fact]
+    public void The_Amigas_effect_frames_are_one_video_frame_each()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            var waits = CombatMessageTests.NoticeWaits(FightNotice.Turned, 4);
+            Assert.Equal(20, waits.Count(w => w.Animation && w.Ms == 20));
+            Assert.DoesNotContain(waits, w => !w.Animation);
+            AmigaView.On = false;
+            Assert.Equal(20, CombatMessageTests.NoticeWaits(FightNotice.Turned, 4).Count(w => w.Animation && w.Ms == 70));
         }
         finally
         {

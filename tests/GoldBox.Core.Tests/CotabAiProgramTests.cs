@@ -318,13 +318,15 @@ public class CotabAiProgramTests
             var k = BuildMove(c, moves);
             var me = k.All[0];
             var ai = new MonsterAi(Kit.Value.AiSteps) { StepCounters = ((byte)c.GetProperty("last").GetInt32(), (byte)c.GetProperty("blocks").GetInt32()) };
+            // s131: the store of DS:7600 (tpov_005a:0cd4) comes right before the facing, on every path that faces.
+            k.Fight.State.CotabStepFaced = (_, _) => moves.Log.Add("show");
             ai.MoveStep(k.Fight, me);
             var want = new List<string>();
             foreach (var e in log)
                 switch (e[0].GetString())
                 {
                     case "flee": want.Add("flee"); break;
-                    case "face": want.Add($"step {e[1].GetInt32()}"); break;
+                    case "face": want.Add("show"); want.Add($"step {e[1].GetInt32()}"); break;
                 }
             Check(fails, n, "calls", string.Join(";", moves.Log), string.Join(";", want));
             flees += want.Contains("flee") ? 1 : 0;

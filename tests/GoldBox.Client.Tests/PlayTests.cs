@@ -704,6 +704,60 @@ public class ExploreScreenTests
         Wait(0);
         Key(r, Keys.LeftShift);
         Wait(party.Members.Count - 1);
+        // FS-UAE s131 (hunk 19 +0x4DD6): any other digit makes the first member current; F5 (0xFF in its table) and
+        // PgDn (no Amiga key) do nothing, where DOS's helper takes them as extended keys.
+        Key(r, Keys.D5);
+        Wait(0);
+        Key(r, Keys.D1);
+        Wait(1);
+        Key(r, Keys.F5);
+        Key(r, Keys.PageDown);
+        Key(r, Keys.Escape); // the Amiga's stale digit flag made this the first member (original-bugs.md): fixed
+        Thread.Sleep(50);
+        Assert.Equal(1, party.CurrentIndex);
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>
+    /// The Amiga's menu routine (hunk 19 +0x4DD6, read s131, FS-UAE s131 on a three-word HMENU): right Alt lights the
+    /// next word and right Amiga (the host's right Windows key) the previous, wrapping; space answers the lit word.
+    /// </summary>
+    [PorTheory]
+    [InlineData(new[] { Keys.RightAlt }, 1)]
+    [InlineData(new[] { Keys.RightWindows }, 2)]
+    [InlineData(new[] { Keys.RightAlt, Keys.RightAlt, Keys.RightAlt }, 0)]
+    [InlineData(new Keys[0], 0)]
+    public void Hmenu_takes_the_amiga_menu_keys(Keys[] moves, int answer)
+    {
+        var r = Start();
+        Settle(r);
+        r.Input.AmigaKeys = true;
+        ushort? picked = null;
+        r.Runner.Start(() => picked = r.Player.HorizontalMenu(["ALPHA", "BETA", "GAMMA"]));
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        foreach (var k in moves)
+            Key(r, k);
+        Key(r, Keys.Space);
+        for (int k = 0; k < 400 && picked is null; k++)
+            Thread.Sleep(5);
+        Assert.Equal((ushort)answer, picked);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>DOS's menu routine gives right Alt, right Windows and space no meaning there (no answer).</summary>
+    [PorFact]
+    public void Hmenu_on_dos_ignores_the_amiga_menu_keys()
+    {
+        var r = Start();
+        Settle(r);
+        r.Input.AmigaKeys = false;
+        ushort? picked = null;
+        r.Runner.Start(() => picked = r.Player.HorizontalMenu(["ALPHA", "BETA", "GAMMA"]));
+        Key(r, Keys.RightAlt);
+        Key(r, Keys.Space);
+        Thread.Sleep(50);
+        Assert.Null(picked);
         r.Runner.Dispose();
     }
 

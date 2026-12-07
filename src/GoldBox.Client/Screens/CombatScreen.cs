@@ -1168,12 +1168,22 @@ public sealed class CombatScreen
             // On every cell of the creature's footprint (0x315FE–0x31682: 0x3073A for i = 0..3; DOSBox-X s38/s39: both
             // cells of the wild boar's). The whole picture, colour 0 included (DOSBox-X s30: the skull's three colour-0
             // pixels show colour 0 — grey under the combat palette — whatever lies under them; s29's "3 skull pixels").
+            // Curse's removal tpov_0121:0e6f draws the pictures with root:2c23 mode 5, colour 0 see-through (as its
+            // flights' icons), over the ground its cell redraw :0572 put back on the footprint (tiles only, no icon):
+            // the skull's colour-0 pixels show the ground's (DOSBox-X s131, the demo's dragons).
             // [?] A cell outside the view: the program draws at the slot's view position + the cell offset unclipped by
             // this loop; it is always in view here (0x315CD scrolls first), the Client draws only cells in view.
             for (int i = 0; i < 4; i++)
                 if (map.Tables.IconCell(_view.HitMarkerSize, i, out int dx, out int dy) && _view.InView(hm.X + dx, hm.Y + dy))
-                    CombatArt.Draw(f, skull, MapX + (hm.X + dx - _view.ViewX) * Square, MapY + (hm.Y + dy - _view.ViewY) * Square,
-                        false, clip, opaque: true);
+                {
+                    int sx = MapX + (hm.X + dx - _view.ViewX) * Square, sy = MapY + (hm.Y + dy - _view.ViewY) * Square;
+                    bool cotab = _view.Fight.Program == FightProgram.Cotab;
+                    // Curse: the cell redraw :0572 before the pictures draws the ground alone (its tiles, no icon).
+                    if (cotab && CombatArena.InArena(hm.X + dx, hm.Y + dy)
+                        && _art.Ground(map.Tables.Tile(map.Arena[hm.X + dx, hm.Y + dy]), _view.Dungeon) is { } ground)
+                        CombatArt.Draw(f, ground, sx, sy, false, clip, opaque: true);
+                    CombatArt.Draw(f, skull, sx, sy, false, clip, opaque: !cotab);
+                }
         if (_view.Flash is { } fl && _art.Sprite(fl.Sprite) is { } flash)
             CombatArt.Draw(f, flash, MapX + (fl.X - _view.ViewX) * Square, MapY + (fl.Y - _view.ViewY) * Square, fl.Mirror, clip);
         // The moving icon (START 0x25C9) at its position in thirds of a square (8 px): 0x464:0xD71 draws it into the view

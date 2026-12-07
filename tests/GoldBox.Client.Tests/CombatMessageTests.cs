@@ -325,9 +325,28 @@ public class CombatMessageTests
         return (before, atPause, view.Row24Writes);
     }
 
+    /// <summary>The waits (milliseconds, animation frame or not) of a turned / destroyed creature's notice at game speed
+    /// <paramref name="speed"/> (PoR).</summary>
+    internal static List<(double Ms, bool Animation)> NoticeWaits(FightNotice notice, int speed)
+    {
+        var waits = new List<(double, bool)>();
+        var view = new CombatView { Speed = (byte)speed };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = FightProgram.Por };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                waits.Add((d.Duration.TotalMilliseconds, d.Animation));
+            return null;
+        }, view);
+        chooser.Notice(notice, Creature("Wight", 1));
+        return waits;
+    }
+
     /// <summary>The waits of the turn-undead notices at game speed <paramref name="speed"/>: the cleric's line, then the
     /// nothing-affected line on row 24 (the DelayRequests in order).</summary>
-    internal static List<TimeSpan> TurnWaits(FightProgram program, int speed)
+    internal static List<TimeSpan> TurnWaits(FightProgram program, int speed, bool attached = false)
     {
         var waits = new List<TimeSpan>();
         var view = new CombatView { Speed = (byte)speed };
@@ -340,6 +359,8 @@ public class CombatMessageTests
                 waits.Add(d.Duration);
             return null;
         }, view);
+        if (attached)
+            chooser.Attach(view.Fight); // the panel's typing waits as in play
         chooser.Notice(FightNotice.TurnsUndead, Creature("Shara", 0));
         chooser.Notice(FightNotice.NothingHappens, null);
         return waits;
