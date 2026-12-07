@@ -86,7 +86,8 @@ public static class FightRules
         DamageSides = CreatureField.Sides - 1, DamageBonus = CreatureField.DamageBonus - 1, // 0x116 / 0x118 + phase
         Hp = CreatureField.Hp, Movement = CreatureField.Movement, NpcShare = CreatureField.TreasureShare; // 0x11B, 0x11C, 0x85
 
-    /// <summary>VM cells: surprise mask ($6DCB: bit 0 party, bit 1 monsters), monster / party THAC0 modifiers
+    /// <summary>VM cells: surprise mask ($6DCB: bit 0 party, bit 1 monsters; Curse $7ECB, the same area offset, read
+    /// and cleared through <see cref="EncounterHost.ReadCell"/> / <see cref="EncounterHost.WriteCell"/>), monster / party THAC0 modifiers
     /// ($6E70 / $6E71, low byte, signed), party movement modifier ($6E72).</summary>
     public const ushort SurpriseCell = 0x6DCB, MonsterThac0Cell = 0x6E70, PartyThac0Cell = 0x6E71, PartyMoveCell = 0x6E72;
 
@@ -293,7 +294,10 @@ public static class FightRules
             sbyte init = (sbyte)(byte)(Dice(random, 1, 6) + adj);
             if (init < 1)
                 init = 1;
-            int mask = ((sbyte)c[Hostile] + 1) & memory.Read(SurpriseCell);
+            // Curse reads the word [DS:4FB6] + 0x596 (VM $7ECB) straight from the area (tpov_008d:0000): the PoR cell's
+            // offset in the game's character-view area (EncounterHost.ReadCell). [?] SotSB gets the same shift ($7ECB);
+            // its round start was not read.
+            int mask = ((sbyte)c[Hostile] + 1) & EncounterHost.ReadCell(memory, SurpriseCell);
             if ((byte)mask != 0)
                 init = (sbyte)(init - 6);
             if (init < 0 || init > 20)

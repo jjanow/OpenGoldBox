@@ -203,6 +203,7 @@ public sealed class ScriptedEclHost : IEclHost
         Log($"CreateNpc {monster}");
         return NpcFactory?.Invoke(monster);
     }
+    public void LoadNpcIcon(byte monster, int slot) => Log($"LoadNpcIcon {monster} {slot}");
     public void DamageReport(EclDamageReport report) => Log($"Damage {report.Target.Name} {report.Damage}{(report.Dies ? " dies" : "")}");
     public void DamageEnd(bool partyKilled) => Log(partyKilled ? "DamageEnd killed" : "DamageEnd");
 }

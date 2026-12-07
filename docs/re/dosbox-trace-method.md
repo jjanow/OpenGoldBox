@@ -142,8 +142,7 @@ The game seeds RandSeed (DS:4428, dword) from the DOS clock at start-up, so it d
   set RandSeed := SEED_HI:SEED_LO (`--defsym` at build). The Client's side is `--combat-seed N` (prints the same
   `S hhhh llll` line on stderr, i.e. its `client.log`, and sets the seed). A fight then starts from one seed on both
   sides whatever was drawn before it. The name must be 8.3 (`SEEDPROBE` was cut to SEEDPROB and not found), and
-  kept resident at 0x17 paragraphs START.EXE did not reach its title in two boots (1 frame in 140 s; at 0x1A, the
-  padding in the source, it ran as with ECLTRACE's 0x19, two boots) `[?]` why. Checked: without `--seed0` the
+  kept resident at 0x17 paragraphs (handler and helpers, ending at 0x16E; no padding needed) it boots to the title and credits like ECLTRACE's 0x19 (s130, four boots; s129's "no title at 0x17" did not repeat, so size was not the cause, a slow boot under load is likelier). Checked: without `--seed0` the
   line read the boot's clock as Randomize stored it.
 
 ## VM state from a save state: `tools/scripts/dosbox_state.py`

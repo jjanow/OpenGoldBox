@@ -48,8 +48,8 @@ public interface IEncounterUi
     /// <summary>CALL $2C90's redraw (0x3A7E–0x3A83): the view and the position line (START 0x34AB) drawn again.</summary>
     void ViewRedrawn() { }
 
-    /// <summary>Curse's CALL $C01E moved the party and drew nothing: the window keeps the view it showed until the
-    /// next routine that draws it (DOSBox-X s127, script 33's walk).</summary>
+    /// <summary>CALL $C01E moved the party and drew nothing (both games): the window keeps the view it showed until the
+    /// next routine that draws it (DOSBox-X s127, Curse's script 33 walk; s130, PoR's step-call save).</summary>
     void ViewKept() { }
     /// <summary>
     /// The encounter menu: show <paramref name="text"/> (null = none) and return the item picked, 0–3. Throw

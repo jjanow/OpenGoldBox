@@ -108,6 +108,20 @@ menu with the keypad flag; an extended key → 0x23819, the party list `root:130
 one-word HMENU (`por_test_saves.py DIR B=frame-spill`, Up): End lights member 2, End member 3, Left member 1; End then
 PgDn, End then F5: member 1; End then Home: member 1. The Client does the same but for Left (its own arrow, above):
 `PlayTests.Hmenu_on_por_passes_extended_keys_to_the_party_selection`.
+**The Amiga's HMENU helper (hunk 4 +0x1910, read s130, poramiga10):** the same loop as DOS 0x8B57: the menu routine
+(hunk 19 +0x4DD6) with pens 26 / 28 / 16 and the keypad flag; a key returned with the extended flag goes to hunk 10
++0x6A40 and the party list is redrawn (`FUN_0002eee6`), then the menu again; a mouse click on no gadget
+(result 1) just loops; Escape (0) and Return without the flag loop; a capital or digit answers its index in the
+choices' hotkey string (not found: -1, DOS's 0xFF); Return with the flag answers 0. The party selection takes the
+ASCII key: '7' the previous member (the head wraps to the last), '1' the next (the last wraps to the head), any other
+digit the head; the keys are left Shift / left Alt / keypad 7 / 1 (combat-menu.md "The Amiga's keys"); Home, End, F5,
+PgDn give nothing there (no such keys on the Amiga). Client (s130): the Amiga art now passes them
+(`HorizontalMenu` `partySelect` was off under the Amiga; test `PlayTests.Hmenu_takes_the_amiga_member_keys`). Not
+ported, G8 candidates (`[?]` untried in FS-UAE): other digits (keypad 2 / 3 / 8 / 9, cursor up / down, which the table maps
+to '8' / '2') pick the first member on the Amiga but are ignored by the Client's Amiga mode (it takes DOS's F5 / PgDn /
+Insert); the menu's own highlight keys: the Amiga moves it with cursor Left / Right (bytes 4 / 6), wrapping both ways,
+space takes the lit word, and ',' '.' do nothing (DOS: ',' '.' move it, arrows are extended keys, space returns ' ');
+the Client gives the Amiga art the DOS keys here.
 
 **Extended keys in the venue menus** (decided s53). The shop (0x72F9–0x7426), temple
 (0x5327–0x5463), Take: (0x6315–0x6354) and Appraise (0x2663B's first menu) loops run the menu routine with the keypad

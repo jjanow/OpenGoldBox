@@ -1205,6 +1205,15 @@ public sealed class CombatScreen
         // A charmed member (0xF05B sets the NPC byte to 0xB3, the mark Animate Dead also gives a member) keeps the
         // party icon: DOSBox-X s29, Brother Sean charmed by a vampire's gaze, then casting from his own square.
         // [?] An animated member's icon is not seen.
+        // Curse: ADDNPC loads the monster's CPIC block into the member's slot (tpov_00a1:357d → tpov_012a:01d0), and the
+        // icon drawer only reads the slot, so a joined NPC shows the monster's icon (DOSBox-X s130: the demo party's
+        // Rustle, Cynthia and Grendel in their colours). A Load loads the same per NPC member from its record's 0x126
+        // (ClientPlayer: CombatView.ResetPartySlotIcons).
+        if (_view.Fight is { Program: FightProgram.Cotab } && c[CombatRules.Npc] >= 0x80
+            && c[CombatRules.Npc] != EffectHandlers.AnimatedMember && c[CreatureField.IconOrder] < 8
+            && _view.IconPictures.TryGetValue(c[CreatureField.IconOrder], out int npcPic)
+            && (_art.Monster(npcPic & 0xFF, attack, npcPic >> 8) ?? _art.Monster(npcPic & 0xFF, false, npcPic >> 8)) is { } npcIcon)
+            return npcIcon;
         if (c[CombatRules.Npc] < 0x80 || c[CombatRules.Npc] == EffectHandlers.AnimatedMember
             || _view.Fight is { } fight && fight.Record(c)[CombatRecord.NotParty] == 0)
             return _art.Party(c, attack);

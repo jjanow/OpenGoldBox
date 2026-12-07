@@ -3,7 +3,7 @@
 Curse's View (`tpov_00af:0b70`) and Items (`tpov_00af:1583`) screens, the item use `:2478`, the item handler `:1b04`
 (new in Curse) and the paladin's Heal and Cure (`:36d7` / `:37ec`, new in Curse), against Pool of Radiance's View
 0x21AED, Items 0x21F32 and item use 0x22AC4 (`camp.md`, `combat-menu.md`). Read in the `cotab13` / `por13` Ghidra
-projects and by disassembly (`:36d7` / `:37ec` are not functions in the project); session 102. Core: the Curse
+projects and by disassembly; session 102. `:36d7` / `:37ec` are Ghidra functions `PaladinHeal` (to `:37b7`) / `PaladinCure` (to `:3963`) in `cotab13` since s130 (made by a headless GhidraScript `createFunction`; `retrore annotations import` adds only entry points). Core: the Curse
 branches of `FightItemScreens` (`FightItemScreens.Cotab.cs`), `FightSpells.UseItemNow`, `CotabItemHandler`,
 `CotabPaladin`, all taken when `Fight.Program` is `Cotab`.
 
@@ -179,8 +179,8 @@ no class level is above the level at the class change (division by the class cou
 Both start with the screen redraw `tpov_00ed:2a29` (display), take the party list head DS:6524 as the default and let
 the player pick a member (`tpov_00ed:2e23`); none picked → the page redrawn, nothing more. Core `CotabPaladin`.
 
-**The screen** (s116, read from a capstone disassembly of the two routines, which are still undefined code in the
-Ghidra project: `retrore annotations import` adds the entry points but makes no function; confirmed under unicorn,
+**The screen** (s116, read from a capstone disassembly of the two routines, then undefined code in the
+Ghidra project (functions since s130); confirmed under unicorn,
 `cotab_items_oracle.py`'s `display` list, 600 cases, `CotabPaladinViewProgramTests`). Each pool string is a Pascal
 string loaded into a stack temporary (`root:9a32`) and concatenated (`root:9abf`); module keys `CombatMsg.ViewHealWhom`
 (GAME.OVR 0x2A70B, `:36ae` "Heal whom? "), `ViewHealed` (0x2A717, " feels better"), `ViewHealUnaffected` (0x2A725,

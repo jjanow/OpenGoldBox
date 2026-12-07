@@ -275,6 +275,8 @@ else
         {
             g.Loop.Sound = player.Sound;
             player.ShowOutsideEffects(g);
+            // Curse ADDNPC's slot pictures belong to the game that loaded them; a Curse Load loads its NPC members' own
+            player.FightView.ResetPartySlotIcons(g.CotabLoaded ? g.Memory.Party?.Members : null, g.Memory.Disk);
             // The Amiga program's INPUTSTR and text COMPARE under the Amiga pages (read live: the art may change).
             g.Vm.AmigaTextRules = () => AmigaView.On;
             automap?.Attach(g);

@@ -325,6 +325,26 @@ public class CombatMessageTests
         return (before, atPause, view.Row24Writes);
     }
 
+    /// <summary>The waits of the turn-undead notices at game speed <paramref name="speed"/>: the cleric's line, then the
+    /// nothing-affected line on row 24 (the DelayRequests in order).</summary>
+    internal static List<TimeSpan> TurnWaits(FightProgram program, int speed)
+    {
+        var waits = new List<TimeSpan>();
+        var view = new CombatView { Speed = (byte)speed };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = program };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                waits.Add(d.Duration);
+            return null;
+        }, view);
+        chooser.Notice(FightNotice.TurnsUndead, Creature("Shara", 0));
+        chooser.Notice(FightNotice.NothingHappens, null);
+        return waits;
+    }
+
     [Theory]
     [InlineData(FightProgram.Cotab)]
     [InlineData(FightProgram.Por)] // PoR's 0x13965: the same calls (START 0x228C(0, 10), 0x2233; read s125)

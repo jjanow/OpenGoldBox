@@ -175,6 +175,13 @@ public interface IEclHost
     /// </summary>
     EclCharacter? CreateNpc(ushort monster) => null;
 
+    /// <summary>
+    /// Curse ADDNPC (<c>tpov_00a1:357d</c>), after the join <c>tpov_00a1:360a</c> gave the new member its icon slot
+    /// (record 0x143): <c>tpov_012a:01d0(slot, monster, "CPIC")</c> loads CPIC block <paramref name="monster"/> into
+    /// that slot, so the member is drawn in combat with the monster's own icon, not a composed party icon. Display only.
+    /// </summary>
+    void LoadNpcIcon(byte monster, int slot) { }
+
     /// <summary>DAMAGE (0x2E) hit one creature: the text-box line ("dies" / "is hit FOR n points of Damage").</summary>
     void DamageReport(EclDamageReport report) { }
 

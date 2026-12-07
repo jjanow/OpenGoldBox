@@ -679,6 +679,35 @@ public class ExploreScreenTests
     }
 
     /// <summary>
+    /// HMENU under the Amiga art (helper hunk 4 +0x1910 -> hunk 10 +0x6A40, read s130): the menu takes the party
+    /// selection too; left Alt is its '1' (the next member), left Shift its '7' (the previous, wrapping).
+    /// </summary>
+    [PorFact]
+    public void Hmenu_takes_the_amiga_member_keys()
+    {
+        var r = Start();
+        Settle(r);
+        r.Input.AmigaKeys = true;
+        var party = r.Game.Memory.Party!;
+        party.CurrentIndex = 0;
+        r.Runner.Start(() => r.Player.HorizontalMenu(["WAIT"]));
+        Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+        void Wait(int index)
+        {
+            for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
+                Thread.Sleep(5);
+            Assert.Equal(index, party.CurrentIndex);
+        }
+        Key(r, Keys.LeftAlt);
+        Wait(1);
+        Key(r, Keys.LeftShift);
+        Wait(0);
+        Key(r, Keys.LeftShift);
+        Wait(party.Members.Count - 1);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>
     /// A turn (0x2ED72 + 0x2EEF4) and the area map toggle (0x2EEF4) draw the view into the window over a picture, as a
     /// redraw does; the picture flags DS:84E0 / 84E1 are not touched (DOSBox-X s42: the view after Left, h5).
     /// </summary>

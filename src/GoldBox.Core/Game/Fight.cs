@@ -102,6 +102,8 @@ public sealed partial class Fight
     /// action. A front end shows the creature and its panel here. Draws nothing and changes nothing.
     /// </summary>
     public Action<EclCharacter>? TurnStarted { get; set; }
+    /// <summary>Debug: called just before <see cref="TurnStarted"/> (the Client's GOLDBOX_RNG_LOG).</summary>
+    public Action<EclCharacter>? TurnTrace { get; set; }
 
     /// <summary>
     /// Display hook (no game state): after the turn of a creature that got past the first initiative test (whether
@@ -226,7 +228,7 @@ public sealed partial class Fight
         FightRules.CountTeams(List, State);
         foreach (var c in List)
             FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
-        Memory.Write(FightRules.SurpriseCell, 0);
+        EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // Curse tpov_0057:0100: [DS:4FB6] + 0x596 := 0
         while (NextCreature() is { } c)
             Turn(c);
         EndOfRound(out done);
@@ -262,6 +264,7 @@ public sealed partial class Fight
         // 0x9A7F–0x9A95: the view on the creature with its cursor box (0x319D2(c, 2, 1), before the recalculation, which
         // draws nothing) and its panel (START 0x1583) come before trigger 0x0F (s60: Core had shown them after it, and
         // only when the initiative was still above 0).
+        TurnTrace?.Invoke(c);
         TurnStarted?.Invoke(c);
         Effects.Trigger(FightRules.TriggerActionStart, c, State);
         if (Cotab && rec[CombatRecord.SpellCast] == 0)

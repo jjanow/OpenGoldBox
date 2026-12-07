@@ -32,8 +32,13 @@ public sealed class TurboPascalRandom(uint seed)
     public ushort Next(ushort n)
     {
         uint seed = NextSeed();
-        return n == 0 ? (ushort)0 : (ushort)((seed >> 16) % n);
+        ushort v = n == 0 ? (ushort)0 : (ushort)((seed >> 16) % n);
+        Drawn?.Invoke(n, v);
+        return v;
     }
+
+    /// <summary>Debug: called after each Random(n) with n and the result (the Client's GOLDBOX_RNG_LOG).</summary>
+    public Action<ushort, ushort>? Drawn { get; set; }
 
     /// <summary>Advances the seed <paramref name="count"/> times (draws made by code outside the VM).</summary>
     public void Skip(int count)

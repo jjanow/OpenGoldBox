@@ -100,18 +100,65 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
     12345 at COMBAT (a dragon, then Cynthia, against a dragon, then Rustle) `[?]` not followed.
   - **Equal**: the arena's scenery (the stone, grass, the tree and bush around the party; the view on Rustle's turn
     compared by eye, the two views a row apart), the party's squares, the black dragons' hit points (48).
-  - **Different `[?]`**: the first creatures to act. DOSBox-X: in all three fights seen (seed 0, 12345, and the
-    second run after a seed-0 boot) every party member's panel came up before any dragon's (Grendel first from 0,
-    Rustle from 12345; Rustle moves from 12 moves left to 1 and guards). The Client: a black dragon first from both
-    seeds tried (0 and 12345; seed 1, the state after one draw from 0, gave the same fight as 0), which steps next to
-    the party before Rustle's turn. A pattern, not a shifted stream. The demo flag DS:4FD5 has no reader in the
-    fight's or the AI's units (readers: START's main loop, the text pause root:53f6, the key read root:6812, the
-    area loop `tpov_003c:3758`, the after-combat step `tpov_0045`, the fight's continue question `tpov_0057:09b3`,
-    the reset `tpov_0060:0054` and the start menu `tpov_00a7:01cc`), so it is no demo-only rule in the fight.
-  - **Different `[?]`**: the party's icons in the demo fight. DOSBox-X draws Rustle, Cynthia and Grendel in their
-    colours; the Client draws the current one as a grey figure and the others as dark outlines (settled party-turn
-    frames). Wrong demo-party records (ADDNPC's) could explain this and the order above: next, compare the three
-    records (and their combat records' initiative) at COMBAT, a DOSBox-X state against the Client's.
+  - **The first creatures to act: settled s130** (a Client bug). DOSBox-X: in all three fights seen (seed 0, 12345,
+    and the second run after a seed-0 boot) every party member's panel came up before any dragon's (Grendel first
+    from 0, Rustle from 12345; Rustle moves from 12 moves left to 1 and guards); the Client (s129) started with a black
+    dragon. Cause: script 82 stores **SAVE 2 → $7ECB** (the surprise mask, bit 1 = the monsters) just before its
+    LOADMON / COMBAT (with $7F70 = 0xFA and $7F71 = 8, the THAC0 cells); Curse's round start `tpov_008d:0000` reads
+    the mask at [DS:4FB6] + 0x596 (= $7ECB) and the fight loop `tpov_0057:0100` clears it after the round start, but
+    the Client read and cleared PoR's $6DCB, which is no Curse cell. So the dragons' 1d6 + adjustment − 6 fell to 0
+    in round 1 in DOSBox-X and not in the Client. Fixed (`FightRules.BeginRound` and `Fight.Round` through
+    `EncounterHost.ReadCell` / `WriteCell`, which put the PoR offset into Curse's $7C00 area; test
+    `CotabPartyOpcodeTests.A_script_store_to_7ECB_surprises_the_monsters_in_the_round_start`). Real fights are hit
+    too: SAVE 1 or 2 → $7ECB stands in ECL1 scripts 80 and 81, ECL2 3 and 4, ECL3 21 (four times) and ECL6 64, 66,
+    69 (ECL2 2 stores 0).
+    Rerun s130 from seed 0 (`--seed0` / `--seed 0`, :132 / :131): the panels go Grendel, Rustle, Cynthia, black
+    dragon on both sides, and Rustle's first menu frame is equal pixel for pixel (0 of 64,000).
+  - **Cynthia's first turn: settled s130 (follow-up)** (Client bugs). The records at Cynthia's turn (DOSBox-X state,
+    `--seed0`, 3000 cycles; the fight list DS:6524, links +0x189) are the Client's: Rustle (MON 85, fighter 9, no
+    spells), Cynthia (88, magic-user 9: memorised 0x0F ×3 Magic Missile, 0x22, 0x2F, 0x33), Grendel (90, cleric 9, no
+    spells), all 0xF7 = 0xB2, +0x198 = 1, slots 0/1/2; Curse's Magic Missile entry (DS:37DC + 16 × 15) has priority
+    4, range 6 + 4 × level. Both sides drew the same 2718 numbers to Grendel's turn (a 600-cycle state read 2722 inside
+    it). The cause was **Rustle's walk**: the Client's screen wraps the fight's moves (`CombatChooser.ShownMoves`)
+    and did not pass Curse's step on, so the interface's default ran PoR's step, which charges 2 / 3 halves whatever
+    the terrain; Curse's `tpov_008d:0748` charges the destination's cost (DS:26A4) × 2 / × 3. Rustle's path crosses
+    two cost-2 cells (terrain 0x35 at 27,11 and 0x34 at 26,7): DOSBox-X 12, 11, 9 … 3, 2, 1, 0 and stopped at 26,5;
+    the Client 12, 11, 10 … 3, 1 and two squares further, with one more step's 1d100. That shifted the stream by 3:
+    Cynthia's turn began at draw 2754 in DOSBox-X (its opening dice left combat +0x15 = 2) and 2751 in the Client, so
+    the Client's dice reached Magic Missile at pass 4. Fixed (`ShownMoves.StepCotab`, test `CotabShownMovesTests`).
+    The arena (1,250 cells) and the cost table were compared and are equal. Tool: the Client with env
+    `GOLDBOX_RNG_LOG=1` writes to its log every draw (`R n value`), each fight turn's start (`T name draws seed`) and
+    the arena and costs at the fight's start (`A` / `C` lines); a DOSBox-X state's RandSeed gives its draw count from
+    0 by stepping the generator (no draw before COMBAT, above).
+  - **Rerun s130 (seed 0, both sides)**: the turns go Grendel, Rustle, Cynthia (walks 12 → 0, guards), black dragon,
+    Cynthia, black dragon, Rustle, Grendel, black dragon, Rustle, Grendel, black dragon, Rustle, Grendel on both; the
+    dragon's steps (24, 22, 21, 19 … 14) and hits (Cynthia for 11, then 2) are equal; the settled frames of Grendel's
+    and Rustle's turns, the guarding and the dragon's approach are equal pixel for pixel.
+  - **DS:7600 built s130**: Curse's turn (`tpov_0057:0281`) sets the map display's flag to 0 for a hostile creature
+    with no cell in view (`tpov_0121:0761(0)`), else 1; while 0 the turn's centring (`tpov_0121:1356`), the steps'
+    scrolls and redraws (`:0748`) and the facing's scroll (`tpov_0121:0b3f`) are skipped; the attack (`:19db`) and a
+    cast (`tpov_00c2:14fd`) set it. DOSBox-X: the dragon walks off-view with the view standing still. The Client:
+    `CombatChooser.MapShown`. `[?]` the cast's store is taken at its announcement (its exact place not read).
+  - **Next differences `[?]`** (same runs): (1) the view at an attack: at the dragon's first attack (dragon 21,6 size
+    4, Cynthia 23,7, view x 21, y 4) DOSBox-X moves the view 4 columns left; the program's aim `tpov_005a:0db1` →
+    `tpov_0121:09dd(29bc(attacker → target) = 3, 2, its square)` (read) keeps it, as the Client does; the opposite
+    direction (7) would give DOSBox-X's view exactly (tried: every later settled frame equal), but the reading says
+    otherwise, so not taken. Grendel's sling attack (27,14 → dragon 17,2, view 24,10): DOSBox-X's view goes onto the
+    dragons, the Client's does not (neither aim direction moves it). Something in the attack's display path (a
+    stale DS:6828 / 67E0 in `tpov_0121:0761`?) is not read. (2) Cynthia's guarding panel: 359 pixels in the panel's
+    rows 7–8 (a line the Client shows and DOSBox-X does not, or the reverse). (3) 12 pixels at (10–13, 18–21) on
+    Grendel's turn.
+  - **The party's icons: settled s130** (Client bugs). DOSBox-X draws Rustle, Cynthia and Grendel in their colours;
+    the Client drew the current one as a grey figure and the others as dark outlines. Curse's ADDNPC
+    (`tpov_00a1:357d`) loads CPIC block v1 into the new member's slot 0x143 (`tpov_012a:01d0(slot, v1, "CPIC")`,
+    disk byte appended) and the icon drawer reads only the slot; the Client composed a party icon from the MON record's
+    (empty) icon bytes instead. And Curse's CPIC load recolours from DS:0B20 to DS:0B30, two identity tables, so
+    colour 13 stays (PoR's DS:0CD2 → 0CE2 turns it into 8; DS:0B40, 13 → 0, belongs to COMSPR / ICON): the Client's
+    PoR recolour drew Grendel's (CPIC1 block 90; Rustle is 85, Cynthia 88) 42 light-magenta pixels black. Fixed: `IEclHost.LoadNpcIcon`
+    (`EncounterHost` → the icon slot), `CombatScreen.Icon` (a Curse NPC member: its slot's picture),
+    `CombatArt.Monster` without the recolour on Curse (`CotabCombatIconTests`); at each new or loaded game the party
+    slots' pictures are forgotten, and a Curse Load loads each NPC member's (0xF7 ≥ 0x80) CPIC block 0x126 into its
+    slot as the program's Load does (`CombatView.ResetPartySlotIcons`).
   - The Client starts every new game's generator from `--seed` again (`PorGame.CotabNewGame`), so the second demo
     run's fight starts from the same seed; the original keeps one RandSeed through the loop (its second run's fight
     differs from the first). Not changed `[?]` (the party menu flow has its own generator too, `PartyMenuFlow.Random`).

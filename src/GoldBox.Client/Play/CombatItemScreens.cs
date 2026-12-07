@@ -250,6 +250,7 @@ public sealed partial class CombatChooser
     /// <summary><see cref="FightSpells.Announce"/>: every cast not from an item (the AI's included).</summary>
     private void Announce(EclCharacter caster, int spell)
     {
+        MapShown = true; // Curse: the cast stores DS:7600 = 1 (tpov_00c2:14fd) `[?]` before or after its message not read
         if (_announced is { } a && ReferenceEquals(a.Caster, caster) && a.Spell == spell)
         {
             _announced = null;
@@ -653,12 +654,12 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>START 0x1693 (0x2233): row 24 cleared, the text in green at column 0, the game-speed pause, row 24 cleared.</summary>
-    private void PageSay(string text)
+    private void PageSay(string text, int? holdMs = null)
     {
         View.MovePrompt = null; // row 24 is cleared, so an AI move prompt there goes
         View.PageMessage = text;
         if (Pauses)
-            Ask(new DelayRequest(TimeSpan.FromMilliseconds(MessageMs)));
+            Ask(new DelayRequest(TimeSpan.FromMilliseconds(holdMs ?? MessageMs)));
         View.PageMessage = null;
     }
 

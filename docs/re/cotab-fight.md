@@ -20,6 +20,12 @@ As PoR's: DS:4FD3 (game mode) = 5, the fight start, then rounds until a side is 
 
 ## The round, the turn, the end of round
 
+- **Start of round** (`tpov_008d:0000`, PoR 0x127FB; read s130): PoR's steps with Curse's offsets (in play +0x196,
+  hostile +0x197, combat record +0x18D); initiative = `tpov_00ed:11fd` (PoR START 0x1D08's table on Dex +0x17, read) + 1d6 (`tpov_00e3:1381`),
+  at least 1, − 6 when (hostile + 1) AND the surprise mask has a bit set, outside 0–20 → 0. The mask is the word
+  **[DS:4FB6] + 0x596 = VM $7ECB** (PoR $6DCB), read straight from the area; the loop `tpov_0057:0100` sets it to 0
+  after every creature's round start. Scripts write it with SAVE (the SURPRISE opcode's result is lost, cotab-ecl.md):
+  the demo's script 82 stores 2 (the dragons surprised). The engine: `EncounterHost.ReadCell` / `WriteCell`.
 - **Next creature** (`:01bc`): PoR's with the Curse record offsets (links +0x189, combat record pointer +0x18D).
 - **Turn** (`:0281`, PoR 0x99FD). As PoR's (combat record +0x0F, +0x12, +7 cleared; trigger 7; initiative 20 → 19;
   current creature), then:
@@ -300,8 +306,8 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   the program). The Client does this on every program (`CombatChooser.Notice`; test
   `Curse_turn_undead_keeps_its_line_and_puts_nothing_happens_on_row_24`, both programs): Curse's two frames match
   DOSBox-X outside the map (the dice differ); PoR's were run in DOSBox-X s127 with the turned and destroyed lines
-  and match (`combat-menu.md` "Turn undead", where the Amiga's routine is read too: the pause before the row-24
-  blank). The row is filled after the cleric's line has been typed (seen in PoR s127; the calls come in the same
+  and match (`combat-menu.md` "Turn undead", where the Amiga's routine is read and its nothing-affected frames run
+  in FS-UAE s130: the waits before and on the row-24 line, the Client's Amiga art now on them). The row is filled after the cleric's line has been typed (seen in PoR s127; the calls come in the same
   order here), so the menu stays under the typing.
 - **Turned and destroyed, seen in DOSBox-X (s121)**, `MACHINE=ega CYCLES=3000`, speed 4, every changed frame
   grabbed with its time. Curse ships no monster with a turn row (record +0xE9 is 0 in all 81 MON<n>CHA.DAX blocks),
@@ -626,8 +632,12 @@ and leave the same done, result, records, combat records, arena, items, effects,
       `FightMenu.CotabAimStepAfterSpellList`, set by `Cast` once the list has been shown
       (`FightMenuTests.The_spell_list_and_an_items_aim_leave_their_own_step_bytes`). PoR's list leaves the cell
       alone (`combat-menu.md` "Aim").
-    - Seen on the way, not followed: the item's Aim menu came up with **Prev** lit, not Next (both Use paths; the
-      Items menu's lit entry, Use, was its second) `[?]` (the Client's lit entry there not compared).
+    - The item's Aim menu comes up with **Prev** lit, not Next (both Use paths; the Items menu's lit entry, Use, was
+      its second). Settled s130: the Aim menu is the menu routine on the cell shared with every other menu (as PoR's,
+      `combat-menu.md` "Menus": an item's aim opens on the cell the Items list left, its 2nd entry), and the Items list's
+      hotkey U leaves the cell on Use, the 2nd entry, so the Aim line "NEXT PREV MANUAL TARGET CENTER EXIT" opens with
+      PREV lit. The Client does the same with no change (run on Xvfb s130, save D with a readied wand: PREV inverse;
+      `CotabItemAimTests`, private fixture `tests/fixtures-private/cotab/wand-fight`).
 - PoR's 0x15D53 is the same routine (read in `por13` and run in DOSBox-X s125: `combat-menu.md` "Aim", the step
   byte): its space and Return make the last step again, its cell holds 0x73 at a turn's first Aim too. PoR's Target
   0x15438 was read for the square: it stores the creature's own square (0x31321 / 0x31349) as Curse's `:31d8`

@@ -46,11 +46,17 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  ECL2.DAX (save A's disk has none): vector 4 stores $49E6 = 0, vector 0 is PRINTCLR and a one-word
                  HMENU. The switch 0x3EFA goes from view mode 1 to 3 and draws no view (0x3FD2-0x3FF5): the old
                  script's 3D view stays under the page until the overland command routine draws its screen (s125)
+    overland-text  the same switch to block 26 (vector 4 stores $49E6 = 0); its vector 0 PRINTCLRs a short text (no
+                 menu) on the first overland move only ($9F10 counts the runs; the switch's own run prints nothing): a
+                 script's text at the overland's command read, for the arrows' clear (DS:84E4, DS:49FA 2-4; s130).
+                 Not together with overland-page (one block 26)
     load-text    vector 4 (run by the load, not vector 0) is a PRINTCLR of a short text and no menu (s127: the
                  program's window is empty at the command line after the load)
     step-text    the first step on prints a short text (PRINTCLR, no menu) and sets $9F10; later steps print
                  nothing: the text stands in the text window at the command line until the command read clears it
                  (0x17054 / DS:84E4; s127)
+    step-call    one step on runs CALL $C01E (one square forward), PRINTCLR of a short text and a one-word HMENU: what the
+                 window and the position line show between a script's step and the next redraw (s130)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
@@ -118,6 +124,8 @@ NAMED = {
     + bytes([COMBAT]),
     'inputstr': bytes([PRINT]) + text('A QUESTION ABOVE THE TEXT INPUT.') + bytes([INPUTSTR]) + imm(40) + b'\x01\x00\x9f'
     + bytes([PRINT]) + text('DONE.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1) + text('WAIT'),
+    'step-call': bytes([0x2D, 0x01, 0x1E, 0xC0, PRINTCLR]) + text('THE SCRIPT STEPPED.') + bytes([HMENU]) + b'\x01\x82\x6e'
+    + imm(1) + text('WAIT'),
     'long-text': bytes([PRINTCLR]) + text(('LONG TEST TEXT FOR THE PRINT ' * 9)[:255]) + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT'),
     'load-text': bytes([PRINTCLR]) + text('A TEXT THE LOAD PRINTED.'),
@@ -144,9 +152,17 @@ ENTRY_CODE = (bytes([LOADFILES]) + imm(9, 2, 255) + bytes([LOADPIECES]) + imm(1,
 
 OVERLAND_BLOCK = 26   # the wilderness script 'overland-page' adds to ECL2.DAX: (vector 4 code, vector 0 code)
 NAMED['overland-page'] = bytes([NEWECL]) + imm(OVERLAND_BLOCK)
-OVERLAND_CODE = (bytes([SAVE]) + imm(0) + b'\x01\xe6\x49',
-                 bytes([PRINTCLR]) + text('NO REDRAW PAGE OF THE TEST SCRIPT.') + bytes([HMENU]) + b'\x01\x82\x6e'
-                 + imm(1) + text('WAIT'))
+NAMED['overland-text'] = NAMED['overland-page']
+OVERLAND_CODE = {  # name -> (vector 4 code, vector 0 code)
+    'overland-page': (bytes([SAVE]) + imm(0) + b'\x01\xe6\x49',
+                      bytes([PRINTCLR]) + text('NO REDRAW PAGE OF THE TEST SCRIPT.') + bytes([HMENU]) + b'\x01\x82\x6e'
+                      + imm(1) + text('WAIT')),
+    # vector 0 runs in the switch ($9F10 0 -> 1), on the first overland move (prints, $9F10 := 2), then never prints
+    'overland-text': (bytes([SAVE]) + imm(0) + b'\x01\xe6\x49',
+                      b'\x03\x01\x10\x9f' + imm(1) + b'\x16' + bytes([PRINTCLR]) + text('A TEXT THE MOVE PRINTED.')
+                      + b'\x03\x01\x10\x9f' + imm(1) + b'\x16' + bytes([SAVE]) + imm(2) + b'\x01\x10\x9f'
+                      + b'\x03\x01\x10\x9f' + imm(0) + b'\x16' + bytes([SAVE]) + imm(1) + b'\x01\x10\x9f'),
+}
 
 
 def add_ecl_block(path, block_id, script):
@@ -364,9 +380,9 @@ def main(argv):
         ecl = next(q for q in game.iterdir() if q.name.upper() == 'ECL2.DAX')
         vectors = b''.join(b'\x01\x01' + struct.pack('<H', 0x9920 if k == 4 else 0x991F) for k in range(5))
         add_ecl_block(ecl, ENTRY_BLOCK, vectors + bytes(0x1F - 0x14) + b'\x00' + ENTRY_CODE + b'\x00')
-    if any(name == 'overland-page' for _, name in named):
+    for oname in sorted({name for _, name in named if name in OVERLAND_CODE}):
         ecl = next(q for q in game.iterdir() if q.name.upper() == 'ECL2.DAX')
-        init, step = OVERLAND_CODE
+        init, step = OVERLAND_CODE[oname]
         at0 = 0x9920 + len(init) + 1
         vectors = b''.join(b'\x01\x01' + struct.pack('<H', {4: 0x9920, 0: at0}.get(k, 0x991F)) for k in range(5))
         add_ecl_block(ecl, OVERLAND_BLOCK, vectors + bytes(0x1F - 0x14) + b'\x00' + init + b'\x00' + step + b'\x00')

@@ -272,7 +272,15 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
     and a Load does not touch it. So a text a script printed stays in the window through every key that loops inside
     the routine (the turns, A, S, C, V and unknown keys) and is cleared by the next key that ends the read: **Up, E
     or L** in the 3D view (a refused step too), **E, L or any arrow** on the overland (DS:49FA 2–4; with DS:49FA
-    outside 1–4 the routine reads no key and clears at once). A text nothing of the script's wrote (the camp's, a
+    outside 1–4 the routine reads no key and clears at once). **Overland, DOSBox-X s130** (`por_test_saves.py GAME
+    B=overland-text`: a step switches to a block 26 of our own, whose vector 0 PRINTCLRs a text on the first overland
+    move only; EGA, 10000 cycles; Up, 3 s, Right, x, s, s, Left, 2.5 s each): the text stands after Right and through
+    `x` (unknown) and `s` twice (SEARCH on the position line and off again); Left empties the window. The Client the
+    same (`--save B`): the four frames with the text equal to DOSBox-X's pixel for pixel, the one after Left apart only
+    in rows 20–22 (its key help in the empty window). Only Left was run as the clearing arrow, in this one overland
+    mode (the Client's copy needs ECL7's own block 26 taken out, since it
+    refuses one script id on two disks). View (`v`, Escape) also empties it, by its redraw START 0x3379 (cases 3 and 4
+    both blank the text box through 0x32CA; DS:49F3 there not read), not by the read. A text nothing of the script's wrote (the camp's, a
     fight's, the hall's) is not cleared here. DOSBox-X s127 (EGA, 10000 cycles; `por_test_saves.py GAME
     B=step-text`: the first step's vector 0 prints once; load: 12 s, Return × 3, `l`, `b`, 7 s): Up (the text),
     Right, `a`, `a`, `s`: the text stands; `l`: the window is empty (10 minutes on). Second run: Up, `e`: the camp
@@ -286,9 +294,19 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
     empties the window: save A's vector 1 (ECL2 block 20, the Look / step vector) opens with one at $9984, so on save
     A the window is empty and DS:84E4 is 0 after every Look, and a text no script printed goes by that PRINTCLR, not by
     the read (the test checks the window when the vector starts).
-    Also seen s127 (`C=load-text`: vector 4 is a PRINTCLR with no menu): after the start menu's Load the window is
-    empty at the command line; the text is gone before the first read (`[?]` which redraw of the load takes it; not
-    followed). The Client's window is empty there too (`--save C`).
+    **After a Load** (s127, `C=load-text`: vector 4 is a PRINTCLR with no menu): the window is empty at the command
+    line although vector 4 printed. Read s130: the area loop's entry 0x403E (`tpov_001f:32f8`) sets DS:4432 := 1, runs
+    vector 4, then, unless DS:49F3 = 3 (the overland), calls START 0x3379 while DS:4432 is still 1 (0x40BE) and clears
+    it; case 4 starts with 0x32CA(1), whose window draws (START 0x41F8) blank every window, the text box among them. A
+    LOADFILES / LOADPIECES pair inside vector 4 runs that 0x3379 at once (`tpov_001f:0dbf`, DS:4432 := 0 there), so a
+    text vector 4 prints after its pair stays, and one before it goes; on the overland (DS:49F3 = 3) nothing blanks
+    after the vector. The Client follows the same rule (`PorGame.RunLoadedEntry`, `EclVm.EntryInterfaceDue`): its
+    window is empty for `--save C` for the same reason. DS:84E4 across a Load: the byte is not saved and a Load does not
+    touch it, but the only Loads that enter a loaded game through 0x403E are the party menu's, which runs once, before
+    any script (start-menu.md §8: no way back to it), so the byte is still the start-up's 0 there, as in the Client's
+    new memory. The hall's Load (PROGRAM 0) keeps the running game's memory in both (`PorGame.LoadInHall`), apart from
+    the Client's own entry of a save from another area (user decision s39, a path the program does not take). No
+    visible case; nothing to port.
   - other keys: 0x23819 (party member selection, `shop-format.md` "Party selection"): Home / End the previous /
     next member; any other extended key (PgUp, PgDn, Ins, Del, the F-keys, Alt-letters, the digit keys 3 / 5 / 9 and
     backslash of either row) makes the **first** member current (PgUp checked in DOSBox-X). The Client wires Home /

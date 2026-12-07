@@ -180,6 +180,22 @@ public sealed class CombatView
     public void Row24Written() => Row24Writes++;
     /// <summary>Monster icon pictures by icon slot (record 0xBF), from LoadCombatIcon (LOADMON, ADDNPC, the duel).</summary>
     public Dictionary<int, int> IconPictures { get; } = [];
+
+    /// <summary>
+    /// A new or loaded game: the party slots 0–7 forget the pictures Curse's ADDNPC loaded into them (monsters' slots
+    /// start at 8 and are loaded again by every LOADMON), so a later game's members do not show an earlier one's NPC
+    /// icons. A Curse Load (<paramref name="cotabLoad"/>) then loads, as the program's Load does per member with 0xF7
+    /// ≥ 0x80 (cotab-ecl.md "Loading a save"), <c>tpov_012a:01d0(0x143, 0x126, "CPIC")</c>: CPIC block 0x126 of the
+    /// load's disk into the member's slot.
+    /// </summary>
+    public void ResetPartySlotIcons(IEnumerable<EclCharacter>? cotabLoad = null, int disk = 0)
+    {
+        foreach (int slot in IconPictures.Keys.Where(k => k < EncounterState.FirstMonsterIconSlot).ToList())
+            IconPictures.Remove(slot);
+        foreach (var c in cotabLoad ?? [])
+            if (c[CreatureField.Npc] >= 0x80 && c[CreatureField.IconOrder] < EncounterState.FirstMonsterIconSlot)
+                IconPictures[c[CreatureField.IconOrder]] = c[CreatureField.RandomByte] | disk << 8;
+    }
     /// <summary>The game speed DS:49E2 (0 fastest … 9), shared with the Done menu's Speed.</summary>
     public byte Speed { get; set; }
     /// <summary>A 3D area (DUNGCOM ground) or the wilderness (WILDCOM).</summary>
@@ -621,7 +637,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     private void Posed(EclCharacter c)
     {
-        if (Square(c) is not { } sq)
+        if (Square(c) is not { } sq || !MapShown)
             return;
         if (!WhollyInView(c))
             View.Scroll(sq.X, sq.Y, 3);
@@ -649,7 +665,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.HitMarker = null;
         View.Attacking.Clear();
         View.StatusLine = null;
-        Centered(c, 2, true);
+        // Curse (tpov_0057:0281): DS:7600 = 0 for a hostile creature none of whose cells is in view (tpov_0121:0761),
+        // else 1; with 0 the turn's centring (tpov_0121:1356), its steps' scrolls and redraws (tpov_008d:0748) and its
+        // facing's scroll (tpov_0121:0b3f) are skipped until an attack sets it (tpov_008d:19db). s130 DOSBox-X: the
+        // demo's dragon walks off-view with the view standing still.
+        MapShown = View.Fight is not { Program: FightProgram.Cotab } || c[FightRules.Hostile] == 0 || AnyCellInView(c);
+        if (MapShown)
+            Centered(c, 2, true);
         // A menu-driven creature's panel is drawn again by the menu loop (0x9B21) right away: it types once there
         // (DOSBox-X s29: one typing per turn).
         ShowPanel(c, c[CombatRules.AutoCombat] != 0);
@@ -740,7 +762,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void StepDrawing(EclCharacter c, (int X, int Y) to)
     {
         View.HitMarker = null;
-        if (Square(c) is not { } old)
+        if (Square(c) is not { } old || !MapShown)
             return;
         bool ai = c[CombatRules.AutoCombat] != 0;
         if (ai && !View.InView(to.X, to.Y))
@@ -757,7 +779,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void Stepped(EclCharacter c, (int X, int Y) from)
     {
         Remember();
-        if (Square(c) is not { } p)
+        if (Square(c) is not { } p || !MapShown)
             return;
         bool ai = c[CombatRules.AutoCombat] != 0;
         View.Scroll(p.X, p.Y, ai ? 3 : 1);
@@ -829,6 +851,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     internal void AttackStarting(EclCharacter attacker, EclCharacter defender)
     {
+        MapShown = true; // Curse tpov_008d:19db: DS:7600 = 1
         Remember();
         View.Page = null;
         View.Mode = CombatMode.Watch;
@@ -840,8 +863,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     internal void AiAttackAimed(EclCharacter attacker, EclCharacter defender)
     {
+        // Curse (tpov_005a:0db1 at :10d5): tpov_0121:09dd(29bc(attacker → target), 2, its square): Curse's slope
+        // direction, not PoR's cone test. [?] s130 DOSBox-X: at the demo dragon's attack (dragon (21,6), Cynthia (23,7),
+        // view x 21) the view moved 4 columns left, which this aim (SE, inside the band) does not do; the opposite
+        // direction would; the cause was not found (cotab-start-menu.md).
         if (Square(attacker) is { } a && View.Fight?.Map is CombatMap map)
-            View.Scroll(a.X, a.Y, 2, map.DirectionToward(attacker, defender));
+            View.Scroll(a.X, a.Y, 2, View.Fight is { Program: FightProgram.Cotab }
+                ? map.DirectionTowardCotab(attacker, defender) : map.DirectionToward(attacker, defender));
     }
 
     /// <summary>
@@ -901,6 +929,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         else
             View.Attacking.Remove(c);
     }
+
+    /// <summary>Curse's DS:7600 (the map display's flag, set at each turn's start; always true on PoR). See
+    /// <see cref="TurnStarted"/>.</summary>
+    internal bool MapShown { get; private set; } = true;
 
     /// <summary>0x30E54(creature, 0): it has an icon on the map and at least one footprint cell is in the view.</summary>
     private bool AnyCellInView(EclCharacter c)
@@ -1403,6 +1435,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// PauseOnly, START 0x709:0x0DBE: Delay(DS:49E2 × 225) ms (the game speed; speed 0 does not wait), the routine the
     /// attack messages (0x12CFB, 0x12E12), the item use and the message routine 0x1693 call.
     /// </summary>
+    /// <summary>The Amiga's message pause (hunk 25 +0xD7A): Delay(speed × 5 ticks), a tick 20 ms.</summary>
+    public const int AmigaPauseTicks = 5;
+
+    private int AmigaTicksMs(int ticksPerSpeed) => 20 * ticksPerSpeed * View.Speed;
+
     private int MessageMs => MessageUnit(View.Fight?.Program ?? FightProgram.Por) * View.Speed;
 
     /// <summary>
@@ -1856,13 +1893,18 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 // stays under the typing, then row 24 blank through the hold).
                 if (!amiga)
                     View.Row24Written();
-                Pause(MessageMs);
+                // FS-UAE s130 (PoR Amiga, speed 4 and 1, 50 and 25 fps grabs): the line typed, then 0.80 s (0.24 s at
+                // speed 1) before the row-24 line, which stays 0.40 s (0.12 s) and goes with the panel's line; the
+                // menu on row 24 is gone from the first typed character. The decoded pause is one Delay(speed × 5
+                // ticks) (hunk 25 +0xD7A) and the row-24 line's own (hunk 13 +0x4928, the same call); the wait before
+                // the row-24 line measures twice the decoded one `[?]` (not explained by the routine).
+                Pause(amiga ? AmigaTicksMs(2 * AmigaPauseTicks) : MessageMs);
                 if (amiga)
                     View.Row24Written();
             }
             else
             {
-                PageSay(t[CombatMsg.NothingHappens]);
+                PageSay(t[CombatMsg.NothingHappens], amiga ? AmigaTicksMs(AmigaPauseTicks) : null);
                 ClearMessageWindow();
             }
             return;
@@ -1946,5 +1988,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
 
         public bool Flee(Fight fight, EclCharacter c) => Inner.Flee(fight, c);
+
+        /// <summary>Curse's step (<c>tpov_008d:0748</c>: the destination's terrain cost, the move made even when the cost
+        /// is above the movement left), forwarded. s130: without it the interface's default ran PoR's Step on Curse, which
+        /// charges 2 / 3 whatever the terrain (the demo's Rustle went two squares further than in DOSBox-X).</summary>
+        public void StepCotab(Fight fight, EclCharacter c, int direction)
+        {
+            stepping(c);
+            Inner.StepCotab(fight, c, direction);
+        }
     }
 }

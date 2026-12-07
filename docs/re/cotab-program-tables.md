@@ -347,7 +347,13 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   NEWECL 32: script 32's view at 10,2 S under that text, AREA lit on the command line. The loot line differs with
   the fight: DOSBox-X's manticore fight, ended by "CONTINUE BATTLE" `n`, gave VIEW POOL EXIT and Exit went on at
   once; the Client's ogres left money (VIEW TAKE POOL SHARE EXIT), so Exit asked whether to go back (No goes on).
-  The original's question with treasure left was not seen in this run. State at the end (DOSBox-X F12+S state,
+  **The question with treasure left** (s130, DOSBox-X): the save's `RANDOM #4` at $8350 (bytes `08 00 04 01 7b 7f`) made
+  `SAVE #1, [$7F7B]` (`09 00 01 01 7b 7f`; index 1 = block 35, the ogres, 13) and the ogre record's three hit-point
+  words set to 1 (`cotab_mon_patch.py MON4CHA.DAX 35 0x78=1 0x12C=1 0x1A4=1`), the `strong/` party, `q` for each
+  member (about 5 rounds), the continue-battle question `n`: the victory line (216 experience points each), Return, the loot menu. Exit:
+  the question whether to go back for the treasure left, with YES lit first; YES goes back to the loot menu (VIEW lit), a second Exit asks again, NO ends the
+  fight and the magistrate's page follows (10,2 S, clock 00:05). The Client (ogres from its own seed, treasure left)
+  does the same: `CotabCourtSaveTests` answers YES once, then NO. State at the end (DOSBox-X F12+S state,
   `cotab_dosbox_state.py STATE 0x4BF2 0x4C0E 0x4CE4 0x4CE1 DS:8B88`): DS:8B78 = 32, DS:4FD4 = DS:4FD3 = 4, DS:8B88 =
   0, $4CE4 = 0, $4C0E = 255. Client: `CotabCourtSaveTests` (the same script, modes, position and DS:8B88; Quick
   fight, about 2.5 min). The Client's last frame against DOSBox-X's: the view interior (24..111), the text window
@@ -357,8 +363,28 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   member (AC −13; the HP-250 party alone was destroyed by 19 gladiators), EGA, 10000 cycles, `savefile=` /
   `compresssaveparts=false` for F12+S; space ×3 (3 s apart), `p`, `a` Return, `l`, `d`, `b`, 8 s, Return ×5 (7 s
   apart: NOT GUILTY, the pages and walks up to the fight), `q` for each member until the fight ends ("CONTINUE
-  BATTLE" with a manticore out of reach: `n` ends it as won), Return, `e`, 12 s (the walk), Return. `[?]` Saves in the
-  camps of 80 and 81 (overland, mode 3) were not made or played.
+  BATTLE" with a manticore out of reach: `n` ends it as won), Return, `e`, 12 s (the walk), Return.
+- **Saves in the camps of scripts 80 and 81** (overland, mode 3; s130, made and played in DOSBox-X, fixtures
+  `tests/fixtures-private/cotab/camp-saves/<name>/`, test `CotabCampSaveTests`). Each was made by loading a
+  `cotab_test_save.py` save (`--script 80 --pos 0,0,0 --cell 0x4C9C=3`; `--cell 0x4C9C=4 --cell 0x4C81=1` for the
+  forest; `--script 81 --cell 0x4C9C=5`), going to the camp, Save to a slot (the slots are A–J; a letter past J
+  does nothing), "QUIT TO DOS" `n`, Exit. The camps: **80-prompt** (the edge prompt's CAMP, $879B, location 3 Dagger
+  Falls), **80-inn** (the inn's rooms, $8791 sets $4C0C = 1 and falls into the same PROGRAM 9), **80-forest** (the
+  Standing Stones' "PATROL FOREST JOURNEY ON CAMP" menu, $84D5 sets $4C13 = 1, PROGRAM 9 at $84DB), **81-prompt**
+  (CAMP at $81E2, PROGRAM 9 at $85DB, location 5) and **81-inn** (L85D1 sets $4C0C = 1, Voonlar's Bridled Storm).
+  Findings, DOSBox-X and the Client alike:
+  - The camp menu opens on the word the shared highlight holds (the prompt's CAMP: the third, MAGIC lit).
+  - PROGRAM 9 ends the run (EXIT), so the lines after it never run (80's $879E `GOTO $8C87` and the encounter at
+    $84DE after the forest camp). In the overland (mode 3, no key) the area loop's next pass runs vector 1 ("search"
+    = $806B / $814B, the main flow): the prompt, or with $4C0C = 1 the town menu, or with $4C13 = 1 (reset there) the
+    patrol menu again; no encounter follows the forest camp. The camp's Exit leaves the highlight cell past the three
+    words, so the menu opens on its first word (Return = ENTER CITY, and in the forest menu PATROL FOREST).
+  - Loaded, vector 4 goes through $806B / $814B and shows the same screen: the prompt (80-prompt, 81-prompt; the text
+    window holds the prompt), the town menu at once (80-inn: INN STORE BAR LEAVE; 81-inn: INN STORE HALL TEMPLE BAR
+    LEAVE; $4C0C = 1 is cleared at $8536 / $8287), the patrol menu with an empty text window (80-forest). Mode 3,
+    position 0,0 in all five; the saved cells ($4C9C) as made.
+  - Client: all five load into the same menus, the camp opens on the same word, Exit returns to the same menu with
+    the same first word lit, and the inn camps return to the town menu; no difference found, no code change.
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

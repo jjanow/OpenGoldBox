@@ -185,13 +185,21 @@ public sealed class CombatArt
                     break;
                 var s = Single(_dir, $"CPIC{d}", id, _choice, _paletteBase);
                 p = One(s);
-                if (p is not null && s is (_, 0))
+                if (p is not null && s is (_, 0) && !CotabColours)
                     p = p with { Pixels = MonsterColours(p.Pixels) };
             }
             _cpic[key] = p;
         }
         return p;
     }
+
+    /// <summary>
+    /// Curse's icon load <c>tpov_012a:01d0</c> recolours a CPIC picture (LOADMON's and ADDNPC's, name "CPIC" + the
+    /// disk byte) through <c>root:3853</c> from DS:0B20 to DS:0B30, and both tables are the identity (DS:0B40, the one
+    /// COMSPR and ICON may take, has 13 → 0): every colour is kept. DOSBox-X s130: the demo's Grendel (CPIC1 block 90)
+    /// shows his 42 pixels of colour 13 as light magenta, where PoR's 13 → 8 drew them black.
+    /// </summary>
+    private bool CotabColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Cotab;
 
     /// <summary>The CPIC load remap (DS:0CE2 against the identity DS:0CD2): 13 → 8, every other colour kept.</summary>
     public static byte[] MonsterColours(byte[] px) => [.. px.Select(v => v == 13 ? (byte)8 : v)];

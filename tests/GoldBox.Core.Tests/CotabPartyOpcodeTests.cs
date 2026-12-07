@@ -288,7 +288,43 @@ public class CotabPartyOpcodeTests
         Assert.Equal(["NPC 80"], classRecalc);       // before the morale byte, on the loaded 0xF7
         Assert.Equal(["NPC B2"], statRecalc);
         Assert.DoesNotContain(rig.Host.Calls, c => c.StartsWith("Random", StringComparison.Ordinal));
+        // tpov_00a1:35df: the monster's CPIC block into the member's slot 0x143 (tpov_012a:01d0), so it fights with the
+        // monster's icon (the demo party's colours, DOSBox-X s130)
+        Assert.Contains("LoadNpcIcon 24 1", rig.Host.Calls);
         NoHostHandOff(rig);
+    }
+
+    /// <summary>
+    /// The surprise mask on Curse: a script's SAVE to $7ECB (the demo's script 82 stores 2 there before its COMBAT) is
+    /// what the round start <c>tpov_008d:0000</c> reads at [DS:4FB6] + 0x596, and the fight loop clears it after the
+    /// round start (<c>tpov_0057:0100</c>). PoR's $6DCB is no cell of Curse's. s130: the Client read $6DCB, so the
+    /// demo's surprised dragons were not, and one of them acted first.
+    /// </summary>
+    [Fact]
+    public void A_script_store_to_7ECB_surprises_the_monsters_in_the_round_start()
+    {
+        var a = Member("A");
+        var m = Member("M");
+        foreach (var c in new[] { a, m })
+        {
+            c[GoldBox.Core.Game.FightRules.InPlay] = 1;
+            c[GoldBox.Core.Game.FightRules.Dex] = 10; // adjustment 0
+        }
+        m[GoldBox.Core.Game.FightRules.Hostile] = 1;
+        var rig = Rig(new EclAsm().Op(EclOpcodes.Save, Imm8(2), Mem(0x7ECB)), Party(a));
+        rig.Vm.Step();
+        Assert.Equal(2, GoldBox.Core.Game.EncounterHost.ReadCell(rig.Memory, GoldBox.Core.Game.FightRules.SurpriseCell));
+        var fight = new GoldBox.Core.Game.FightState();
+        var items = new GoldBox.Core.Game.BaseItemTable(new byte[GoldBox.Core.Game.BaseItemTable.EntrySize * GoldBox.Core.Game.BaseItemTable.Count]);
+        int Initiative(EclCharacter c)
+        {
+            var rec = fight.Record(c);
+            GoldBox.Core.Game.FightRules.BeginRound(c, rec, fight, items, rig.Memory, _ => 5,
+                GoldBox.Core.Game.NoFightEffects.Instance, cotab: true); // 1d6 = 6
+            return rec.InitiativeValue;
+        }
+        Assert.Equal(6, Initiative(a));
+        Assert.Equal(0, Initiative(m)); // 6 − 6
     }
 
     private static byte[]? ReadCotab(string name) =>

@@ -609,14 +609,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// the extended-key flag; an extended key goes to the party selection (0x23819 / <c>tpov_00af:32cf</c>: Home / End,
     /// any other the first member), the party list is drawn again and the menu runs again. DOSBox-X s120 (Curse, the
     /// press-enter line after a text): End lights the next member. The Client's own keys keep their meaning
-    /// (<see cref="ChoiceRequest.ExtendedKeysPickFirst"/>). [?] The Amiga's HMENU is not read for this: left as it was.
+    /// (<see cref="ChoiceRequest.ExtendedKeysPickFirst"/>). The Amiga's helper (hunk 4 +0x1910) is the same loop: a
+    /// digit the menu routine returns with the keypad flag goes to hunk 10 +0x6A40 ('7' the previous member, '1' the
+    /// next, wrapping; any other digit the first) and the menu again; under the Amiga art the keys are left Shift /
+    /// left Alt (<c>ActionInput.AmigaKeys</c>).
     /// </summary>
     public ushort HorizontalMenu(IReadOnlyList<string> choices)
     {
         string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
         while (true)
         {
-            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: !AmigaView.On);
+            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: true);
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return (ushort)a;
             if (memory().Party is { Members.Count: > 0 } party)
@@ -1239,9 +1242,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public bool ViewHeld => _viewHeld;
     private volatile bool _viewHeld;
 
-    /// <summary>Curse's CALL $C01E (<see cref="GoldBox.Core.Game.IEncounterServices.ViewKept"/>): the party moved, the
-    /// window still shows the old square until a routine draws the view (the script's CALL $2E10, a command, an
-    /// interface).</summary>
+    /// <summary>CALL $C01E (<see cref="GoldBox.Core.Game.IEncounterServices.ViewKept"/>, both games): the party moved,
+    /// the window still shows the old square until a routine draws the view (Curse's CALL $2E10, the area loop's
+    /// redraw, a command, an interface).</summary>
     public void ViewKept() => _viewHeld = true;
 
     /// <summary>The script switch starts a pass (<see cref="GoldBox.Core.Ecl.EclVm.ScriptSwitchStarted"/>).</summary>

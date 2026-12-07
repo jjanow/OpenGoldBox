@@ -53,6 +53,27 @@ public class AmigaHandlerRulesTests
         }
     }
 
+    /// <summary>FS-UAE s130 (PoR Amiga, Brother Sean's turn against goblins, speed 4: 0.80 s from the typed line to the
+    /// row-24 line, which stays 0.40 s; speed 1: 0.24 s and 0.12 s): the Amiga's waits are Delay(speed x 5 ticks) of
+    /// 20 ms, the first measured at twice that; DOS's are the game-speed pause (225 ms a step) twice.</summary>
+    [Fact]
+    public void The_Amigas_turn_undead_waits_are_ticks_of_the_game_speed()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Equal([TimeSpan.FromMilliseconds(800), TimeSpan.FromMilliseconds(400)], CombatMessageTests.TurnWaits(FightProgram.Por, 4));
+            Assert.Equal([TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(100)], CombatMessageTests.TurnWaits(FightProgram.Por, 1));
+            AmigaView.On = false;
+            Assert.Equal([TimeSpan.FromMilliseconds(900), TimeSpan.FromMilliseconds(900)], CombatMessageTests.TurnWaits(FightProgram.Por, 4));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
     private static EclCharacter Creature(byte hostile)
     {
         var c = new EclCharacter();

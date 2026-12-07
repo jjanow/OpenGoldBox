@@ -524,7 +524,7 @@ public class CotabVmTests(ITestOutputHelper output)
         var rig = Rig(asm, m => m.Party = Party(Member("A")));
         rig.Host.NpcFactory = _ => new EclCharacter(null, RecordSize) { Name = "N" }; // a missing record halts (tpov_00a1:329c)
         rig.Run();
-        Assert.Equal(["CreateNpc 3", "DamageEnd killed"],
+        Assert.Equal(["CreateNpc 3", "LoadNpcIcon 3 1", "DamageEnd killed"],
             rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));
         Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("was not read for its 422-byte record"));
         Assert.True(rig.Vm.LeaveArea);

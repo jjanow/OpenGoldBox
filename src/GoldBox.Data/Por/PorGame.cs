@@ -50,6 +50,9 @@ public sealed partial class PorGame
     /// starts from one known seed on both sides whatever was drawn before it. Null (the default): untouched.
     /// </summary>
     public static uint? CombatSeed { get; set; }
+    /// <summary>Debug (env GOLDBOX_RNG_LOG): every draw ("R n value") and each fight turn's start ("T name draws seed")
+    /// on stderr, to line a fight up with DOSBox-X's RandSeed.</summary>
+    public static bool RngLog { get; set; } = Environment.GetEnvironmentVariable("GOLDBOX_RNG_LOG") is { Length: > 0 };
     /// <summary>The session's QoL save sections (<see cref="PorPlayer.Qol"/>): a Save attaches them, a Load restores them.</summary>
     public Module.QolSaveSections? Qol { get; }
     /// <summary>
@@ -71,6 +74,8 @@ public sealed partial class PorGame
         Content = content;
         Art = art;
         Rng = new TurboPascalRandom(seed);
+        if (RngLog)
+            Rng.Drawn = (n, v) => Console.Error.WriteLine($"R {n} {v}");
         Camp = player.Camp ?? new CampState();
         Qol = player.Qol;
         var memory = new EclMemory(profile: content.VmProfile);
@@ -157,6 +162,16 @@ public sealed partial class PorGame
                 // Curse tpov_0057:09b3: no continue question while the demo runs (DS:4FD5).
                 if (kit.Program == FightProgram.Cotab)
                     fight.NoContinueQuestion = Vm.NewGameAlternate;
+                if (RngLog)
+                {
+                    fight.TurnTrace = c => Console.Error.WriteLine($"T {c.Name} {Rng.Draws} {Rng.Seed:X8}");
+                    if (fight.Geometry is CombatMap cm)
+                    {
+                        Console.Error.WriteLine("C " + string.Join(" ", Enumerable.Range(0, 66).Select(t => cm.Tables.Cost(t))));
+                        for (int y = 0; y < CombatArena.Height; y++)
+                            Console.Error.WriteLine("A " + string.Concat(Enumerable.Range(0, CombatArena.Width).Select(x => cm.Arena[x, y].ToString("x2"))));
+                    }
+                }
                 return fight;
             };
         Loop.MapLoaded += m => Encounter.Map = new MapPlanes(m.PlanesArray);
@@ -744,6 +759,7 @@ public sealed partial class PorGame
         public void DamageEnd(bool partyKilled) => Target.DamageEnd(partyKilled);
         public void TextHome() => Target.TextHome();
         public void ShowPartyList(EclCharacter? current) => Target.ShowPartyList(current);
+        public void LoadNpcIcon(byte monster, int slot) => Target.LoadNpcIcon(monster, slot);
     }
 }
 

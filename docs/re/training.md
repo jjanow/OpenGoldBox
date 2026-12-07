@@ -380,7 +380,10 @@ texts, pictures, positions (changed-pixel boxes of the animations) and order as 
 speed 1 (dragon ~5 s, spirit ~13 s). **D** (a test save whose step runs PROGRAM 8 on disk 2 with FINAL5 copied to
 FINAL2, 3000 cycles): every distinct DOSBox-X frame of the dragon, the spirit and the last picture has a Client frame
 equal to it pixel for pixel (later frames of a FINAL block are XOR deltas against the first, as PIC's; the command line
-stays on row 24 during the sequence). A text line of 39 characters (the last group's second line) draws its last
+stays on row 24 during the sequence; s130, save H, EGA at 10000 cycles against the Client with `--no-ending-wait`,
+shots 3 s apart from Up: row 24 is the exploration command line "AREA CAST VIEW ENCAMP SEARCH LOOK" throughout, the
+Client's equal pixel for pixel at four points; with the ENDING PAGES option on WAIT FOR KEY, the default, the Client's
+key prompt takes row 24 while a page waits, its own addition). A text line of 39 characters (the last group's second line) draws its last
 character on column 39, over the frame, on a black cell (the glyph routine draws up to column 39); the Client keeps such
 an overhang cell (`TextWindow`). **D** (save H, speed 4, 3000 cycles, window grabs about 70 a second): the DOS clock moves once a BIOS tick (5.49
 hundredths), so frames hold whole ticks: the dragon's delays 2, 1, 2, 1 (limits 14, 7) held 3, 2, 3, 2 ticks, one loop

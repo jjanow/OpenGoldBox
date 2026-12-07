@@ -438,11 +438,25 @@ the same `left` / `count` rule, and the same calls for a creature affected (the 
 +0x4970(creature, text, 10, 0) and the removal hunk 22 +0x10FE, the window cleared hunk 13 +0x4A8C), the row-24
 message hunk 13 +0x4928 when nothing was affected, the team count, the actions' end and the window cleared. **One
 difference**: after the cleric's line the Amiga calls the pause first (hunk 25 +0xD7A, Delay(speed · 5 ticks)) and
-blanks row 24 after it (hunk 19 +0x58A8); DOS fills row 24 first and then holds. So on the Amiga the menu stays
-under the cleric's line for the pause. Client: under the Amiga art `CombatChooser.Notice` writes row 24 after the
-pause (`AmigaHandlerRulesTests.The_Amigas_turn_undead_line_blanks_row_24_after_its_pause`); the other lines are
-DOS's (before s127 the Amiga art kept all four lines in the panel with a pause each, from no reading). Not run in
-FS-UAE.
+blanks row 24 after it (hunk 19 +0x58A8); DOS fills row 24 first and then holds. **Run in FS-UAE s130** (disk A's
+copy with the code-wheel patch, `por_amiga_test_saves.py A.adf D=code:fight`, Load, one step: eight goblin guards, no
+turn row, so "nothing affected"; the cleric Conly, then Brother Sean in a second boot; 25 and 50 fps `x11grab` of the
+window, game speed 1 and 4 (Done, Speed)). The texts are "TURNS UNDEAD..." under the name in the panel (typed, one
+character at a time, 0.04 s each at speed 4: the DOS typing delay) and "NOTHING HAPPENS..." on row 24, the same as
+the Client's. Times from the key (speed 4 / speed 1): the menu on row 24 is **gone at the first typed character**
+(the Amiga menu does not stay under the typing, so the blank-after-the-pause order is not visible; the Client's menu
+goes at the key press too), the line typed by +0.6 s / +0.24 s, **the row-24 line comes 0.80 s / 0.24 s after the last
+character**, stays **0.40 s / 0.12 s** (= Delay(speed · 5 ticks) of 20 ms, the hold of hunk 13 +0x4928 = blank row 24,
+print, the same pause 0x45A3A, blank) and goes with the panel's line (+0.02 s). The wait before the row-24 line
+measures twice the one decoded pause (0.2 s per speed step, not 0.1) `[?]` (the routine calls 0x45A3A once there;
+the last character's own wait or the A500's drawing time may be in it). Client (`CombatChooser.Notice`, Amiga art):
+those two waits as Delay(speed · 10 ticks) and Delay(speed · 5 ticks) instead of DOS's 225 ms a step twice (before:
+1.56 s and 0.92 s at speed 4; now 0.80 s and 0.42 s, checked in the Client on Xvfb); test
+`AmigaHandlerRulesTests.The_Amigas_turn_undead_waits_are_ticks_of_the_game_speed`. **Not run: turned and destroyed
+lines** (a monster with a turn row needs a patched `moncha.dax`, whose Amiga compression has no writer here): read
+only. **Difference left**: the Amiga typed the panel's line per character (the Client's line came in two steps in these
+runs, the typing option being off); whether the Amiga types whatever the option is, is an Amiga-wide matter, not turn
+undead's `[?]`.
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.

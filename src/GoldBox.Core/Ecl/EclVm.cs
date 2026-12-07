@@ -1664,6 +1664,8 @@ public sealed partial class EclVm
                             ? "[?] ADDNPC: tpov_0164:0366 (class recalculation) not ported; the record keeps its loaded bytes"
                             : "[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
                 }
+                if (CotabHandlers)
+                    Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]); // tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC")
             }
         }
         int morale = Value(2) & 0xFF;

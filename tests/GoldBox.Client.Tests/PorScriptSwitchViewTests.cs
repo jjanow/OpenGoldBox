@@ -192,4 +192,56 @@ public class PorScriptSwitchViewTests
             runner.Dispose();
         }
     }
+
+    /// <summary>
+    /// CALL $C01E (0x8EAE) moves the party and draws nothing: the window keeps the old square's view until the area
+    /// loop's redraw after the vector. DOSBox-X s130 (<c>por_test_saves.py DIR C=step-call</c>: save A at 15,4 W, the
+    /// step's vector 0 is CALL $C01E, PRINTCLR and a one-word HMENU): 0 pixels of the view box change under the menu
+    /// (the position line still reads 15,4), 1936 after its key (the step from 14,4 is refused by the wall; the redraw
+    /// draws 14,4). The Client had drawn the new square at the call.
+    /// </summary>
+    [PorFact]
+    public void The_view_stays_after_a_scripts_step_until_the_area_loops_redraw()
+    {
+        var r = Start()!;
+        var (screen, game, runner, player, input) = r;
+        void Wait()
+        {
+            for (int guard = 0; guard < 4000 && runner.Busy && runner.Pending is null or DelayRequest; guard++)
+            {
+                Thread.Sleep(5);
+                input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                screen.Update(input);
+            }
+        }
+        void Press(GameAction a)
+        {
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            input.Inject(a);
+            screen.Update(input);
+            Wait();
+        }
+        try
+        {
+            var old = View(screen, input);
+            ushort step = game.Vm.Vectors[0];
+            byte[] code = [0x2D, 0x01, 0x1E, 0xC0,                                 // CALL $C01E
+                0x2B, 0x01, 0x82, 0x6E, 0x00, 1, 0x80, 3, 0x5C, 0x12, 0x54, 0x00]; // HMENU [$6E82], #1, "WAIT"; EXIT
+            for (int i = 0; i < code.Length; i++)
+                game.Memory.Write((ushort)(step + i), code[i]);
+            Press(GameAction.Forward);
+            Assert.Null(runner.Fault);
+            Assert.IsType<ChoiceRequest>(runner.Pending);
+            Assert.Equal((14, 4), (game.Memory.Position.X, game.Memory.Position.Y));
+            Assert.True(player.ViewHeld);
+            Assert.Equal(0, Apart(old, View(screen, input)));                 // the old square's view
+            Press(GameAction.Confirm);                                        // the area loop's redraw
+            Assert.False(player.ViewHeld);
+            Assert.Equal(1936, Apart(old, View(screen, input)));
+        }
+        finally
+        {
+            runner.Dispose();
+        }
+    }
 }

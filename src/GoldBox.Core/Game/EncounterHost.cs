@@ -579,11 +579,12 @@ public sealed class EncounterHost : IEclHost
         switch (routine)
         {
             case CallStepForward:
-                // The step draws nothing (tpov_004c:1b01): the window shows the old square until the next redraw
-                // (DOSBox-X s127, script 33's walk $8113: CALL $C01E, DELAY, CALL $2E10, DELAY, and the view changes
-                // at the $2E10 only, 0.8 s after a turn's redraw; the Client drew the new square at the step).
-                if (Explore.CotabPictures.Applies(Memory))
-                    Ui.ViewKept();
+                // The step draws nothing (Curse tpov_004c:1b01, PoR 0x8EAE): the window shows the old square until the
+                // next redraw (DOSBox-X s127, Curse's script 33 walk $8113: CALL $C01E, DELAY, CALL $2E10, DELAY, and
+                // the view changes at the $2E10 only; s130, PoR's por_test_saves.py step-call: the old square's view
+                // under the HMENU after the call, the new one after the area loop's redraw; the Client drew the new
+                // square at the step in both).
+                Ui.ViewKept();
                 StepForward();
                 // Curse's tpov_004c:1b01 ends with DS:8B82 := 1 (read s122): the next CALL $2E10 redraws the view and
                 // the position line (DOSBox-X: script 67's walk shows each square; "6,13", then "0,13").
@@ -903,6 +904,10 @@ public sealed class EncounterHost : IEclHost
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
+
+    /// <summary>Curse ADDNPC's icon load <c>tpov_012a:01d0(slot, monster, "CPIC")</c>: the CPIC picture into the
+    /// member's slot, as LOADMON loads its monsters' (<see cref="IEclHost.LoadNpcIcon"/>).</summary>
+    public void LoadNpcIcon(byte monster, int slot) => Ui.LoadCombatIcon(monster, slot);
 
     /// <summary>
     /// Another game's monster loader in place of PoR's (0x1EEAA), for LOADMON (<see cref="LoadMonster"/>) and ADDNPC

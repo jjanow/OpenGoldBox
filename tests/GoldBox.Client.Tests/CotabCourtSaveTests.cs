@@ -69,6 +69,7 @@ public class CotabCourtSaveTests
             int updates = 0;
             var frame = new IndexedFrame(320, 200);
             bool lootLeft = false;
+            int questions = 0, lootMenus = 0;
             while ((runner.Pending is not null || runner.Busy) && clock.Elapsed < TimeSpan.FromMinutes(8))
             {
                 updates++;
@@ -93,12 +94,16 @@ public class CotabCourtSaveTests
                     {
                         Press(r, GameAction.Cancel);
                         lootLeft = true;
+                        lootMenus++;
                     }
                     else if (lootLeft && ch is { Items: [ "YES", "NO" ] })
                     {
-                        Press(r, GameAction.MenuRight);
+                        // DOSBox-X s130 (ogres planted at 1 hit point, loot left): the question opens on YES, which goes back
+                        // to the loot menu; the second time NO goes on to the magistrate.
+                        if (++questions > 1)
+                            Press(r, GameAction.MenuRight);
                         Press(r, GameAction.Confirm);
-                        lootLeft = false;
+                        lootLeft = questions == 1;
                     }
                     else
                         Press(r, GameAction.Confirm);
@@ -107,6 +112,7 @@ public class CotabCourtSaveTests
             Assert.Null(runner.Fault);
             Assert.True(seen.Count > 0 && seen[0] == "NOT GUILTY", string.Join(" | ", seen));
             Assert.True(game.Vm.CurrentScript == 32, $"script {game.Vm.CurrentScript} mode {game.Memory.GameMode} updates {updates} in {clock.Elapsed.TotalSeconds:0} s pending {runner.Pending?.GetType().Name} busy {runner.Busy} pos {game.Memory.Position.X},{game.Memory.Position.Y} fight {game.Encounter.State.Monsters.Count} seen {string.Join(" | ", seen)}");
+            Assert.True(questions == 2 && lootMenus == 2, $"loot menus {lootMenus}, questions {questions}");
             Assert.Equal(4, game.Memory.GameMode);
             // DOSBox-X s129 (the same save, AC boosted to survive): script 32 at 10,2 facing south, modes 4 / 4, DS:8B88 = 0.
             Assert.Equal((10, 2, 4), ((int)game.Memory.Position.X, (int)game.Memory.Position.Y, (int)game.Memory.Position.Facing));
