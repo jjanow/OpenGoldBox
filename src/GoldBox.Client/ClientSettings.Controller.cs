@@ -16,4 +16,14 @@ public sealed partial class ClientSettings
     /// <summary>The choice the game reads: null for AUTO (also for an empty setting).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public PadChoice? PadChoice => Pad is { Empty: false } p ? p : null;
+
+    /// <summary>
+    /// QoL, off = original (decided s135 under the s126 rule; the G6 "Next" item): while the keyboard is the input the
+    /// Client draws its own key hints over the program's screens: the list pages' "ARROWS ENTER OK ESC BACK" line, the
+    /// menus' "ENTER OK ESC BACK" and "HOME/END: WHO", and the exploring screen's help lines. No original draws them.
+    /// The pad's and the mouse's hints are drawn whatever this says (full controller support, s6: the original names no
+    /// pad button or click). Changed on the OPTIONS page's KEY HINTS row (CONTROLLER group) or with
+    /// <c>--key-hints</c> / <c>--no-key-hints</c>.
+    /// </summary>
+    public bool KeyHints { get; set; }
 }

@@ -207,10 +207,19 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
       Client drew 0x1F's tile under the skull. Fixed: `CombatView.HitMarkerGround` (the body's terrain before,
       taken from its entry) is the ground under the picture (`CombatScreen`; test
       `CotabFightViewTests.A_party_members_skull_stands_on_the_ground_before_its_body`). Rerun: 0 pixels.
+  - **The `--seed0` copy without the probe (s135)**: two fresh copies of the v1.3 image run side by side on Xvfb
+    (EGA, 3000 cycles, `dosbox_xvfb.sh`, `fight_frames.py until … DEMO` then `grab --step '.*=d' --presses 1 --tail
+    60`, `d` pressed at the same moment on both): P = `--seed0 --trace` with SEEDPRB built with SEED 0 (port E9
+    `S 0000 0000`), N = `--seed0` alone, no probe and no trace patch. The arena of "A BATTLE BEGINS" and Grendel's and
+    Rustle's first frames are 0 pixels apart, the panel names and row-24 texts go the same way, and every settled
+    frame of N (held ≥ 0.5 s, 12 in the 60 s grabbed) is found exactly among P's. So `--seed0` alone starts the demo's
+    fight from seed 0, as s129 measured; the s132 run's other arena is not the copy's doing. Likely (not tested): that
+    run's `d` came after the title's time-out had already played a demo, whose fight draws numbers (s129 saw a later
+    demo run go otherwise). Use a fresh boot and press `d` at the first title.
   - **The fight's end and the closing pages: settled s132** (seed 0 at COMBAT on both sides: `SEEDPRB` built with
     SEED 0 and `--trace`, the Client `--seed 0 --combat-seed 0`; both read `S 0000 0000`. A `--seed0` copy without
-    the probe and trace gave another arena in one s132 run, against the Client's seed-0 one, `[?]` not followed: use
-    the probe). DOSBox-X at 3000 cycles: Grendel's turn 14 stands 0.18 s; the fight loop ends (its round end,
+    the probe and trace gave another arena in one s132 run; **not reproduced s135**, see "The `--seed0` copy without
+    the probe" below). DOSBox-X at 3000 cycles: Grendel's turn 14 stands 0.18 s; the fight loop ends (its round end,
     then the clean-up `tpov_0057:004b`, whose last call `tpov_0121:0130` sets the EGA palette back: registers 0 and 8
     to 0 and 8, so the arena's ground, colour 0, turns black at once); then COMBAT's handler `tpov_003c:17e4` loads
     the overlays (`tpov_0045`, `tpov_0109`), runs the after-combat step (in the demo only the removal `:13c7`), loads

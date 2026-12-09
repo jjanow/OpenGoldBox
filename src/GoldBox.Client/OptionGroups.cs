@@ -67,6 +67,6 @@ public static class OptionGroups
         new OptionGroup("SAVES", SettingToggle.SaveOptions(settings, hooks.Saved)),
         new OptionGroup("DEBUG", SettingToggle.DebugGroup(settings, hooks.Debug, hooks.Saved)),
         new OptionGroup("CONTROLLER", [SettingToggle.Pad(settings, hooks.Pads ?? (() => []), hooks.PadState ?? (_ => default),
-            hooks.ActivePad ?? (() => null), hooks.PadChoice, hooks.Saved)]),
+            hooks.ActivePad ?? (() => null), hooks.PadChoice, hooks.Saved), SettingToggle.KeyHints(settings, hooks.Saved)]),
     ];
 }

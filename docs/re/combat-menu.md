@@ -528,7 +528,19 @@ name ends with a space); a weaponless goblin's menu came with its HP / AC rows. 
 the rows 0.72 s after the name, "DARTS" 0.36 s after "11", the menu 0.72 s after "DARTS": equal (`WeaponWords` keeps
 the last word's count for the NUL; test `AmigaHandlerRulesTests.Aims_weapon_line_ends_with_two_word_waits`). The Amiga
 draws the menu over 0.14-0.16 s (8 frames, left to right) and "RANGE = n" on row 23 before the panel's name; the Client
-draws each at once (drawing time).
+draws each at once (drawing time). **The Amiga's sling and Target (s135, read and run):** the
+Amiga's Aim (hunk 4 +0x5110) takes its range from the weapon pointer +0xCE (DOS +0xCC) and the base table's byte 12
+(DS-relative table at h32 +0x2DA, filled at run time from disk B's `items`, which is byte for byte DOS's `ITEMS`: the
+sling, type 0x2F, range 21, flags 0x0A); its candidate menu (hunk 4 +0x48C6) is 0x1529B's: Target when distance ≤
+range and, in attack mode, not the aimer and either no ranged weapon (hunk 13 +0x60BE = START 0x39A3) or ammunition
+found (hunk 13 +0x613E = START 0x3A2B: flags 0x0A count as found with no item) and no enemy at range 1 (hunk 13 +0x577A
+= START 0x2FD3) unless throwable (hunk 13 +0x60FA = START 0x39E6, flags & 0x14 = 0x14: not the sling). So a sling
+never offers Target while an enemy stands next to the slinger, on DOS and the Amiga alike. FS-UAE (s134's save D:
+Goldleaf with the readied sling, beside a goblin at the fight's start): Aim showed NEXT PREV MANUAL CENTER EXIT on
+every candidate, the goblin next to them too, which is s134's sighting; after one step right (no enemy adjacent) Aim
+offered TARGET on Laurann (range 1), Melcar, Conly and a goblin guard at range 3, and Target shot one stone (its
+flight seen between the two), then the attack message with a hit. The Client's `FightMenu.TargetOffered`
+is this rule for every art: no change.
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.

@@ -483,7 +483,8 @@ public sealed class ListPage
             if (i == _action && usable && Chrome.InverseLit && Chrome.AmigaGadget is null)
                 font.Draw(f, col * 8, row * 8, w, 0, Chrome.White); // Curse: the lit word inverse (tpov_0104:0e9f → :03d8 → :01e9: first-letter hotkeys one cell apart, so the word alone)
         }
-        Chrome.Text(f, font, 0, HintRow(r), Fit(Hint(r, input), 40), Chrome.Grey);
+        if (KeyHints.Shown(input)) // the Client's line, not the program's (option KEY HINTS for the keyboard, s135)
+            Chrome.Text(f, font, 0, HintRow(r), Fit(Hint(r, input), 40), Chrome.Grey);
     }
 
     /// <summary>

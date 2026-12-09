@@ -31,5 +31,24 @@ public sealed partial class SettingToggle
                 "READS A PAD.",
         };
 
+    /// <summary>
+    /// QoL <see cref="ClientSettings.KeyHints"/> (decided s135; off = original): OFF (no key hints while the keyboard is
+    /// the input, as the originals) or ON (the Client's key hint lines on menus, list pages and the exploring screen).
+    /// The pad's and the mouse's hints stay either way. Each change is saved.
+    /// </summary>
+    public static SettingToggle KeyHints(ClientSettings settings, Action? saved = null) =>
+        new("KEY HINTS", ["OFF", "ON"], () => settings.KeyHints ? 1 : 0, i =>
+        {
+            settings.KeyHints = i != 0;
+            (saved ?? settings.Save)();
+        },
+            ["KEYBOARD: THE CLIENT'S KEY HINT LINES", "ON MENUS AND PAGES (PAD / MOUSE: ALWAYS)"])
+        {
+            Explanation = "ON: WHILE YOU PLAY WITH THE KEYBOARD, LINES NAMING THE KEYS (\"ENTER OK ESC BACK\", " +
+                "\"HOME/END: WHO\", THE EXPLORING SCREEN'S MOVE / SEARCH / CAMP HELP) ARE DRAWN ON MENUS AND PAGES. " +
+                "OFF: NONE, AS THE ORIGINAL GAMES. WITH THE PAD OR THE MOUSE THE HINTS FOR THEM ARE ALWAYS SHOWN. " +
+                "OFF IS THE ORIGINAL GAME AND THE DEFAULT. OURS.",
+        };
+
     private static string Fit(string s, int n) => s.Length > n ? s[..n] : s;
 }

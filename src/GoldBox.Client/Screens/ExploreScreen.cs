@@ -1452,7 +1452,7 @@ public sealed class ExploreScreen : IScreen
                 DrawTextWindow(f, font);
                 if (pending is ChoiceRequest { Prompt: { } prompt })
                     Chrome.Text(f, font, 1, TextRow + TextRows - 1, Fit(prompt, 38), Chrome.White);
-                if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue)
+                if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue && KeyHints.Shown(input))
                     DrawHelp(f, font, input, OverlandUi.Commands(_game));
                 break;
         }
@@ -1661,7 +1661,7 @@ public sealed class ExploreScreen : IScreen
 
         if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory)) && !_player.PositionLineErased)
             Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
-        if (pending is ChoiceRequest choice)
+        if (pending is ChoiceRequest choice && KeyHints.Shown(input)) // the Client's lines (option KEY HINTS, s135)
         {
             Chrome.Text(f, font, 17, 12, Fit(ChoiceHint(choice, input), 22), Chrome.Grey);
             if (choice.PartySelect)

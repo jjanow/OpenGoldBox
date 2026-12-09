@@ -75,6 +75,34 @@ public class SettingToggleTests
         Assert.Null(ClientOptions.Parse([]).EndingPagesWait);
     }
 
+    /// <summary>KEY HINTS (<see cref="ClientSettings.KeyHints"/>, s135): off = the original (no keyboard hints); the pad's
+    /// and the mouse's hints are drawn either way; a settings file from before it reads as off.</summary>
+    [Fact]
+    public void Key_hints_are_off_for_the_keyboard_by_default_and_always_on_for_pad_and_mouse()
+    {
+        var settings = new ClientSettings();
+        Assert.False(settings.KeyHints);
+        Assert.False(ClientSettings.FromJson("{}").KeyHints);
+        Assert.False(KeyHints.Shown(InputDevice.Keyboard, settings));
+        Assert.False(KeyHints.Shown(InputDevice.Keyboard, null));
+        Assert.True(KeyHints.Shown(InputDevice.Gamepad, settings));
+        Assert.True(KeyHints.Shown(InputDevice.Mouse, settings));
+        int saves = 0;
+        var t = SettingToggle.KeyHints(settings, () => saves++);
+        Assert.Equal("KEY HINTS: OFF", t.Row);
+        Assert.Contains("OFF IS THE ORIGINAL GAME", t.Explanation);
+        t.Flip();
+        Assert.True(settings.KeyHints);
+        Assert.True(KeyHints.Shown(InputDevice.Keyboard, settings));
+        Assert.True(ClientSettings.FromJson(settings.ToJson()).KeyHints);
+        Assert.Equal(1, saves);
+        Assert.Contains(OptionGroups.Build(settings, new OptionHooks { Saved = () => { } }).Single(g => g.Name == "CONTROLLER").Toggles,
+            o => o.Label == "KEY HINTS");
+        Assert.True(ClientOptions.Parse(["--key-hints"]).KeyHints);
+        Assert.False(ClientOptions.Parse(["--no-key-hints"]).KeyHints);
+        Assert.Null(ClientOptions.Parse([]).KeyHints);
+    }
+
     [Fact]
     public void The_options_page_flips_after_defeat_with_keys_pad_and_mouse()
     {

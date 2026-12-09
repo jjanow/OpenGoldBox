@@ -34,8 +34,9 @@ var settings = ClientSettings.Load();
 if (options.GameDirectory is not null || options.Stretch43 is not null || options.AmigaDirectory is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
     || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null
-    || options.DebugTools is not null || options.EndingPagesWait is not null)
+    || options.DebugTools is not null || options.EndingPagesWait is not null || options.KeyHints is not null)
 {
+    settings.KeyHints = options.KeyHints ?? settings.KeyHints;
     settings.EndingPagesWait = options.EndingPagesWait ?? settings.EndingPagesWait;
     settings.DebugTools = options.DebugTools ?? settings.DebugTools;
     settings.RosterDeletes = options.RosterDeletes ?? settings.RosterDeletes;
@@ -614,6 +615,7 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
     ActivePad = () => windowRef?.ActivePad,
     PadChoice = c => { if (windowRef is not null) windowRef.PadChoice = c; },
 });
+GoldBox.Client.Screens.KeyHints.Settings = settings; // option KEY HINTS (decided s135)
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
 WeaponSetQol.Settings = settings; // option WEAPON SETS (docs/qol-plan.md "Melee and missile weapons")
 if (player is not null)
