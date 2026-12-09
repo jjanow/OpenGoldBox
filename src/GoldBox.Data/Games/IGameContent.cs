@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
@@ -12,7 +13,7 @@ namespace GoldBox.Data.Games;
 /// monsters, placed treasure, the item types, the program's tables and texts, the art and the shipped saves. Two kinds
 /// of source implement it: the player's DOS folder (<see cref="DaxGameDirectory"/>: <see cref="PorGameDirectory"/>,
 /// <see cref="CotabGameDirectory"/>; the DAX files and the program) and an imported module
-/// (<see cref="Module.Por.PorModule"/>), which needs no game folder. Lookups take the disk number (the profile's disk
+/// (<see cref="Module.Por.GameModule"/>), which needs no game folder. Lookups take the disk number (the profile's disk
 /// cell: PoR DS:5376, VM $6E12) as the program does; every source answers null where the program's file for that disk
 /// has no such block. Members named after PoR's data (<see cref="PorProgramData"/>, the Amiga overlay) answer null for a
 /// game whose program tables are not located yet.
@@ -167,6 +168,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// module with the Amiga overlay; null otherwise.
     /// </summary>
     GoldBox.Core.Sound.AmigaSoundImage? AmigaSound() => null;
+
+    /// <summary>Curse's Amiga v1.0 sound data (docs/re/sound.md §8): <c>audio/amiga/cotab-sound.json</c> of a module
+    /// imported with <c>--amiga</c>; null otherwise.</summary>
+    GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound() => null;
 
     /// <summary>The folder holding the shipped saves, or null: a game folder's originals (<c>SAVGAM?.DAT</c>, <c>CHRDAT*</c>), a module's engine saves (<c>x.json</c>; <see cref="PorShippedSave"/> reads either).</summary>
     string? SaveFolder { get; }

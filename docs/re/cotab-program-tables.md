@@ -156,7 +156,9 @@ Curse has no `rules/program.json` (its data segment is not handed to PoR's fixed
 these as text keys in `text/en.json` (`CotabTextCatalog.Image`: `PartyMsg.Race0..7`, `Class0..17`, `Gender0..1`,
 `Alignment0..8`, `Status0..9`, read from the player's START.EXE by the importer), and the Client's pages take them
 from there when the game has no PoR program (`ClientResources.Load`). A byte past a table reads whatever lies there
-in the program; the Client shows its own words for it `[?]`. The coin names DS:0F95 (the money lines) are not wired.
+in the program (another table's entry, a coin name, stray bytes): a broken screen, fixed (s139, `original-bugs.md`): the
+Client shows its own word with the number (`CombatSheet`: "RACE 9"; `CotabNameTablesTests`). The coin names DS:0F95 are
+carried as `PartyMsg.Coin0..6` and drawn by the character page's money lines (`ClientResources.SheetCoin`).
 The spell lists' level headings DS:0877 + 41·level (levels 1..9, string[40]s; `tpov_00c2:0a74`, PoR's DS:0A79) are
 carried the same way as `Msg.SpellLevel1..9` (s112; `ClientResources.LevelName` on Curse).
 

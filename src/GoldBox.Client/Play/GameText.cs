@@ -59,6 +59,8 @@ public enum Msg
     JewelValued,
     // Curse's Memorize: the druid row (tpov_009d:05d4, CS:05AE)
     DruidSpells,
+    // Curse's Alter Pics (tpov_009d:1d38, CS:1CFF–1D32): pictures on / off, animation on / off (offered with pictures on)
+    CotabPicsOn, CotabPicsOff, CotabAnimationOn, CotabAnimationOff,
 }
 
 /// <summary>
@@ -69,7 +71,8 @@ public enum Msg
 public sealed class GameText
 {
     /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
-    public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd, Msg.DruidSpells };
+    public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd, Msg.DruidSpells,
+        Msg.CotabPicsOn, Msg.CotabPicsOff, Msg.CotabAnimationOn, Msg.CotabAnimationOff };
 
     private static readonly Dictionary<Msg, string> Table = new()
     {
@@ -144,6 +147,10 @@ public sealed class GameText
         [Msg.ClericSpells] = "            Cleric:",
         [Msg.MageSpells] = "              Mage:",
         [Msg.DruidSpells] = "             Druid:",
+        [Msg.CotabPicsOn] = "Pics on  ",
+        [Msg.CotabPicsOff] = "Pics off  ",
+        [Msg.CotabAnimationOn] = "Anim on  ",
+        [Msg.CotabAnimationOff] = "Anim off  ",
         [Msg.MemoriseThese] = "Keep These? ",
         [Msg.CannotMemorise] = "has no spell slots",
         [Msg.MemoriseTheseAgain] = "Keep These? ",

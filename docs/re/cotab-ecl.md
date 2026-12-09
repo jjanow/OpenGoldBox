@@ -998,7 +998,7 @@ with the step after the fight. The trace checks the instruction stream only, not
 
 ## 10. What the multi-game engine needs from this profile
 
-These are the points where the PoR host (`PorModule`, `EncounterHost`, the Client) assumes PoR and Curse differs:
+These are the points where the PoR host (`GameModule`, `EncounterHost`, the Client) assumes PoR and Curse differs:
 - **Record layout.** Every host routine that reads PoR's 285-byte record breaks on Curse's 422-byte one: the
   combat, shop and camp. The party opcodes run in the VM (§5a); LOADMON, SETUPMON, APPROACH and COMBAT's entry run on
   the host with Curse's loader and cells (`EncounterHost.MonsterLoader`, `ReadCell`: PoR's $6Dxx / $6Exx + 0x1100).

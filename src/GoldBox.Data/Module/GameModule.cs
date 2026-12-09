@@ -3,9 +3,10 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Games;
+using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
-namespace GoldBox.Data.Module.Por;
+namespace GoldBox.Data.Module;
 
 /// <summary>
 /// A module opened as Pool of Radiance content names no VM profile (<c>vm</c>), itself or through a dependency. A
@@ -19,7 +20,8 @@ public sealed class ModuleHasNoVmException(string moduleId)
 }
 
 /// <summary>
-/// Pool of Radiance content read from an imported module (plus its dependencies, <see cref="ModuleResolver"/>).
+/// A game's content read from an imported module (plus its dependencies, <see cref="ModuleResolver"/>): PoR's, Curse's
+/// (its <see cref="Game"/> and VM profile say which; named <c>PorModule</c> until s139).
 /// Lookups bank by disk the kinds the VM profile names (<see cref="EclProfile.BankedKinds"/>; <c>ecl-por-1.3</c>:
 /// monsters and placed treasure; a monster's item and effect lists are reached through its document's keys, which
 /// carry their bank), and bank 0 the rest (docs/module-format.md §2, §16).
@@ -31,7 +33,7 @@ public sealed class ModuleHasNoVmException(string moduleId)
 /// hand-made module) is found on any disk.
 /// </para>
 /// </summary>
-public sealed class PorModule : IGameContent
+public sealed class GameModule : IGameContent
 {
     public ModuleResolver Modules { get; }
 
@@ -61,7 +63,7 @@ public sealed class PorModule : IGameContent
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
     /// <exception cref="EclProfileNotRunnableException">With <paramref name="playable"/>: the host does not play the
     /// profile (SotSB runs in the headless VM only).</exception>
-    public PorModule(ModuleResolver modules, bool playable = true)
+    public GameModule(ModuleResolver modules, bool playable = true)
     {
         Modules = modules;
         VmProfile = EclProfiles.ForVm(modules.Vm) ?? throw new ModuleHasNoVmException(modules.Main.Manifest.Id);
@@ -77,11 +79,11 @@ public sealed class PorModule : IGameContent
     public static bool Playable(EclProfile profile) => profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab;
 
     /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
-    public static PorModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
+    public static GameModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
         new(ModuleResolver.Open(moduleRoot, searchFolders));
 
     /// <summary>Any known game's module as content (scripts, maps, records, art), whether or not the host can play it.</summary>
-    public static PorModule OpenContent(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
+    public static GameModule OpenContent(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
         new(ModuleResolver.Open(moduleRoot, searchFolders), playable: false);
 
     /// <summary>
@@ -326,6 +328,21 @@ public sealed class PorModule : IGameContent
                 _amigaSound = ModuleJson.Read<AmigaSoundDocument>(p).ToImage();
         }
         return _amigaSound;
+    }
+
+    private GoldBox.Core.Sound.CotabAmigaSoundImage? _cotabAmigaSound;
+    private bool _cotabAmigaSoundRead;
+
+    /// <summary><c>audio/amiga/cotab-sound.json</c> (Curse's Amiga sound, docs/re/sound.md §8), or null.</summary>
+    public GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound()
+    {
+        if (!_cotabAmigaSoundRead)
+        {
+            _cotabAmigaSoundRead = true;
+            if (Modules.File(CotabAmigaSoundDocument.RelativePath) is { } p)
+                _cotabAmigaSound = ModuleJson.Read<CotabAmigaSoundDocument>(p).ToImage();
+        }
+        return _cotabAmigaSound;
     }
 
     // ---- art -------------------------------------------------------------------------------------------------------

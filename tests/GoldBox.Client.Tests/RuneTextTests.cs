@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -294,9 +295,9 @@ public class AmigaRuneTests
     private static string? Env(string name) =>
         Environment.GetEnvironmentVariable(name) is { } d && Directory.Exists(d) ? d : null;
 
-    private static readonly Lazy<GoldBox.Data.Module.Por.PorModule?> Module = new(() =>
+    private static readonly Lazy<GoldBox.Data.Module.GameModule?> Module = new(() =>
         Env("GOLDBOX_POR_DIR") is { } dos && Env("GOLDBOX_POR_AMIGA_DIR") is { } amiga
-            ? GoldBox.Data.Module.Por.PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga))
+            ? GoldBox.Data.Module.GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga))
             : null);
 
     private sealed record Rig(ExploreScreen Screen, PorGame Game, ClientPlayer Player, PorGameDirectory Dir, ActionInput Input,

@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Por;
 
@@ -548,7 +549,7 @@ public static class PorAmigaArt
     /// Overlay round trip: every block the overlay holds rebuilds to the decoded Amiga block, and every picture block
     /// of the Amiga files is in the overlay unless it is a placeholder.
     /// </summary>
-    public static RoundTripReport Check(string amigaDir, PorModule module)
+    public static RoundTripReport Check(string amigaDir, GameModule module)
     {
         var r = new RoundTripReport();
         var (_, dataDir) = Locate(amigaDir);

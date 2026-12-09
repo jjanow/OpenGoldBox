@@ -198,7 +198,7 @@ public class CotabSoundTests
         Assert.Equal(cueTable, doc.CueTable);
         Assert.Equal(sound.CueWords, doc.CueWords);
         Assert.Equal(sound.Driver.Bytes, doc.ToImage().Bytes);
-        var module = PorModule.OpenContent(dir); // not playable yet (no rules/program.json)
+        var module = GameModule.OpenContent(dir); // not playable yet (no rules/program.json)
         Assert.Equal(PcSoundCommandUnit.Cotab13, module.Sound()!.Unit);
         Assert.Equal(sound.CueWords, module.Sound()!.CueWords);
     }

@@ -126,7 +126,7 @@ public sealed class CotabSaveTests
     public void A_save_made_while_script_1_runs_holds_that_script()
     {
         var dir = TestImportCache.Import("cotab-module", CotabData.Dir!, importer: (g, o) => CotabImporter.Import(g, o)).Dir;
-        var module = PorModule.OpenContent(dir);
+        var module = GameModule.OpenContent(dir);
         var folder = Path.Combine(CotabData.Fixtures!, "running");
         var bytes = File.ReadAllBytes(Path.Combine(folder, "SAVGAME.DAT"));
         var save = CotabEngineSave.FromFolders(bytes, "SAVGAME.DAT", PorEngineSave.Identity(module.Modules), module.LoadBlock, folder);
@@ -153,7 +153,7 @@ public sealed class CotabSaveTests
         Assert.Equal(6, save.Party!.Count);
         var game = new GoldBox.Data.Games.CotabGameDirectory(CotabData.Dir!);
         Assert.Equal(File.ReadAllBytes(game.Find("SAVGAMA.DAT")!), CotabEngineSave.ToSavgam(save));
-        var rt = PorRoundTrip.Check(game, PorModule.OpenContent(dir));
+        var rt = PorRoundTrip.Check(game, GameModule.OpenContent(dir));
         Assert.Empty(rt.Mismatches);
         Assert.True(rt.Checked["ENGINE SAVE"] >= 7, $"{rt.Checked["ENGINE SAVE"]} save files"); // SAVGAMA + 6 .SAV (+ .FX)
     }

@@ -103,8 +103,8 @@ public sealed partial class PorGame
     /// <summary>DS:4FD7 (pictures on) and DS:4FD8 (animation on): the start-up sets both to 1 (<c>tpov_0060:0054</c>),
     /// a Load takes them from $4BFF, camp Alter changes them, the save writes them into $4BFF; the new-game reset
     /// <c>tpov_0060:06e5</c> keeps them.</summary>
-    public byte CotabPictures { get; set; } = 1;
-    public byte CotabAnimation { get; set; } = 1;
+    public byte CotabPictures { get => Memory.CotabPicturesOn; set => Memory.CotabPicturesOn = value; }
+    public byte CotabAnimation { get => Memory.CotabAnimationOn; set => Memory.CotabAnimationOn = value; }
 
     /// <summary>A Curse game loaded by <see cref="LoadCotabSave"/> (the loader's DS:4FDB = 1): Begin enters the area loop
     /// as a load (<see cref="EclVm.RunLoadedGame"/>), not as a new game.</summary>

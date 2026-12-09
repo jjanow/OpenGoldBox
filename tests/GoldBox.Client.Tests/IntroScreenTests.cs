@@ -149,7 +149,7 @@ public class IntroScreenTests
     public void The_module_holds_the_intro_pictures_and_texts()
     {
         var dir = PorData.Dir!;
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dir));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dir));
         var art = new ClientArt(module, null, new ScreenPalette(), PorArtChoice.Best);
         var logo = art.IntroLogo();
         var title = art.IntroTitle();

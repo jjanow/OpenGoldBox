@@ -319,6 +319,24 @@ public sealed class EclMemory
     public byte LoadedPicture { get; set; } = 0xFF;
 
     /// <summary>
+    /// Curse DS:4FD7, pictures on, and DS:4FD8, animation on (<c>docs/re/cotab-character-format.md</c> "Before writing"):
+    /// 1 at start-up (<c>tpov_0060:0054</c>), from $4BFF on a Load, flipped by camp Alter's Pics (<c>tpov_009d:1d38</c>),
+    /// kept by the new-game reset. Only that menu and the save read DS:4FD7; DS:4FD8 is read by the PIC loader
+    /// <c>tpov_0110:0103</c> (<see cref="LoadedPictureFirstFrameOnly"/>).
+    /// </summary>
+    public byte CotabPicturesOn { get; set; } = 1;
+
+    /// <summary>Curse DS:4FD8, animation on: see <see cref="CotabPicturesOn"/>.</summary>
+    public byte CotabAnimationOn { get; set; } = 1;
+
+    /// <summary>
+    /// The loaded PIC set holds its first frame only: the loader <c>tpov_0110:0103</c> ran with DS:4FD8 = 0 on a set named
+    /// <c>PIC</c> or <c>FINAL</c> (<c>:01c0</c>, <c>:0271</c>: the count byte := 1). A later change of DS:4FD8 acts at the
+    /// next load. False after a free.
+    /// </summary>
+    public bool LoadedPictureFirstFrameOnly { get; set; }
+
+    /// <summary>
     /// Curse DS:8B89, set to 1 by PROGRAM 8 after the end game (<c>tpov_003c:3169</c>, <see cref="Game.CotabEndGame.Finish"/>):
     /// the hall's training (<c>tpov_00a7:4d07</c>, read at <c>:4d65</c> and <c>:5486</c>) then skips the gold check and the
     /// 1,000-gold fee, as DS:75A1 (debug) does. Cleared by the new-game and load inits (<c>tpov_0060:0566</c>, <c>:08e5</c>).

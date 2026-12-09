@@ -28,6 +28,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     private readonly PorSound? _sound;
     private PcSoundPlayer? _player;
     private readonly AmigaMusic? _music;
+    private readonly CotabAmigaSound? _cotab;
     private ClientSoundDevice? _device;
     private readonly DynamicSoundEffectInstance _out;
     private readonly float[] _samples = new float[Chunk];
@@ -41,10 +42,11 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     private static readonly TimeSpan DrawnBracket = TimeSpan.FromMilliseconds(15);
 
     private ClientAudio(PorSound? sound, ClientSoundDevice? device, AmigaMusic? music, DynamicSoundEffectInstance output,
-        int uiThread)
+        int uiThread, CotabAmigaSound? cotab = null)
     {
         _sound = sound;
         _music = music;
+        _cotab = cotab;
         SetDevice(device);
         _out = output;
         _uiThread = uiThread;
@@ -76,16 +78,19 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     /// <summary>
     /// Opens the audio output for the imported DOS or Amiga players, or null when neither is present or audio is unavailable.
     /// </summary>
-    public static ClientAudio? Open(PorSound? sound, ClientSoundDevice? device, AmigaSoundImage? amiga = null)
+    /// <param name="cotabAmiga">Curse's Amiga sound (docs/re/sound.md §8): the Amiga device plays it, by the cue words.</param>
+    public static ClientAudio? Open(PorSound? sound, ClientSoundDevice? device, AmigaSoundImage? amiga = null,
+        CotabAmigaSoundImage? cotabAmiga = null)
     {
-        if (sound is null && amiga is null)
+        if (sound is null && amiga is null && cotabAmiga is null)
             return null;
         DynamicSoundEffectInstance? output = null;
         try
         {
             var music = amiga is null ? null : new AmigaMusic(amiga, SampleRate);
+            var cotab = cotabAmiga is null ? null : new CotabAmigaSound(cotabAmiga, SampleRate);
             output = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Stereo);
-            return new ClientAudio(sound, device, music, output, Environment.CurrentManagedThreadId);
+            return new ClientAudio(sound, device, music, output, Environment.CurrentManagedThreadId, cotab);
         }
         catch (Exception e) when (e is NoAudioHardwareException or InvalidOperationException or TypeInitializationException
                                        or DllNotFoundException)
@@ -117,7 +122,10 @@ public sealed class ClientAudio : ISoundSink, IDisposable
             if (_device == device)
                 return;
             if (_device == ClientSoundDevice.Amiga || device is null)
+            {
                 _music?.Play(0);
+                _cotab?.StopSongs();
+            }
             _device = device;
             _player = device switch
             {
@@ -132,7 +140,59 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     }
 
     /// <summary>The module has the data needed to play sampled effects.</summary>
-    public bool HasAmigaEffects => _music?.HasEffects == true;
+    public bool HasAmigaEffects => _music?.HasEffects == true || _cotab is not null;
+
+    /// <summary>
+    /// Curse's Amiga sound command (<c>h0:2ed98</c>, docs/re/sound.md §8.1) for the Amiga port's own calls the DOS
+    /// program has no cue for: 14 the start-up fanfare, 16 / 17 songs 1 / 2 (the loot screen, the party destroyed), 255
+    /// stop. Only on the Amiga device with Curse's Amiga data.
+    /// </summary>
+    public void CotabCommand(int word)
+    {
+        if (_cotab is null)
+            return;
+        lock (_lock)
+        {
+            if (_device != ClientSoundDevice.Amiga)
+                return;
+            Log($"amiga cotab {word}");
+            _cotab.Command(word);
+        }
+        // Command 14 waits on its own clock until the last chord's hold ends (h0:39d3c): the logic thread does too.
+        if (word == 14 && Environment.CurrentManagedThreadId != _uiThread)
+        {
+            var started = Clock.Elapsed;
+            while (Clock.Elapsed - started < TimeSpan.FromSeconds(3))
+            {
+                lock (_lock)
+                    if (_device != ClientSoundDevice.Amiga || !_cotab.FanfareBusy)
+                        break;
+                Thread.Sleep(5);
+            }
+        }
+    }
+
+    /// <summary>Curse's Amiga song still playing (command 18 waits on it; <see cref="CotabAmigaSound.SongPlaying"/>).</summary>
+    public bool CotabSongPlaying
+    {
+        get
+        {
+            lock (_lock)
+                return _cotab is not null && _device == ClientSoundDevice.Amiga && _cotab.SongPlaying;
+        }
+    }
+
+    /// <summary>
+    /// The DOS cue's word as Curse's Amiga dispatcher takes it: the same words (Cast 2 … missile 12, the title 13, Stop
+    /// 255). The gate words 0 / 1 come only from the DOS program's disk loads and Ctrl-S (the Client's own mute), which
+    /// the Amiga port does not send: null.
+    /// </summary>
+    public static int? CotabWord(SoundCue cue) => cue switch
+    {
+        SoundCue.Stop => 255,
+        SoundCue.GateOff or SoundCue.GateOn => null,
+        _ => (int)cue - 1,
+    };
 
     /// <summary>
     /// The Amiga's PlaySong(n) (hunk 27 +0x6E54): 0 stops, 1–6 start song n (docs/re/sound.md §5.3: 1 the intro and the
@@ -140,7 +200,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     /// </summary>
     public void PlaySong(int song)
     {
-        if (_music is null)
+        if (_music is null || _cotab is not null) // PoR's songs; Curse's Amiga plays its own (CotabCommand)
             return;
         lock (_lock)
         {
@@ -183,6 +243,13 @@ public sealed class ClientAudio : ISoundSink, IDisposable
         bool wait;
         lock (_lock)
         {
+            if (_device == ClientSoundDevice.Amiga && _cotab is not null)
+            {
+                Log($"amiga cotab {cue}");
+                if (CotabWord(cue) is { } word)
+                    _cotab.Command(word);
+                return;
+            }
             if (_device == ClientSoundDevice.Amiga)
             {
                 Log($"amiga {cue}");
@@ -264,7 +331,13 @@ public sealed class ClientAudio : ISoundSink, IDisposable
         {
             if (_device == ClientSoundDevice.Amiga)
             {
-                _music!.PlayEffect(cue);
+                if (_cotab is not null)
+                {
+                    if (CotabWord(cue) is { } word)
+                        _cotab.Command(word);
+                }
+                else
+                    _music!.PlayEffect(cue);
                 return;
             }
             if (_player is not { } player)
@@ -325,6 +398,8 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                 Array.Copy(_samples, _right, Chunk); // the DOS devices are mono: the same on both sides
                 if (_device is not null)
                     _music?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
+                if (_device == ClientSoundDevice.Amiga)
+                    _cotab?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
             }
             for (int i = 0; i < n; i++)
             {

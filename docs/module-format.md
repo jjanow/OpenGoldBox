@@ -86,6 +86,7 @@ rules/overland.json            the overland tile map and special locations (sect
 text/<lang>.json               program and module text by key (section 13)
 audio/dos/pcsound.json         the program's PC-speaker / Tandy sound driver data (section 10a; optional)
 audio/amiga/sound.json         the Amiga version's music and effect players' data (section 10a; with the Amiga overlay)
+audio/amiga/cotab-sound.json   Curse's Amiga sound: samples, song library, waveforms, periods (section 10a; cotab --amiga)
 transfer.json                  what characters bring in and take out (section 14)
 saves/                         shipped saves / premade characters (optional; section 15; PoR: engine saves a.json, j.json)
 ```
@@ -126,7 +127,7 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
   **No `vm` means no ECL VM**. The VM a module runs under is the first `vm` in lookup order: the
   module's own, else its dependencies' (so an add-on with no `vm` runs under the game it extends). When no module in
   the chain names one, the module has no VM: it may hold events, art and records, but no scripts are run. Opening such
-  a module as PoR content (`PorModule`) fails with `ModuleHasNoVmException`, since PoR's areas are ECL scripts. An
+  a module as PoR content (`GameModule`) fails with `ModuleHasNoVmException`, since PoR's areas are ECL scripts. An
   unknown name fails too (`UnknownEclProfileException`). There is no silent default.
 - `dependsOn`: `[{ "id": "frua-base", "version": ">=1.2" }]`. Resolution order is the list order, after the module
   itself.
@@ -188,7 +189,7 @@ match. The PoD and DQK columns above stay documentation until those VMs are buil
   code in the hosts (`EncounterHost`, the Client's player).
 - Character view: `CharacterView` (`Por6B00Redirection`). The redirection list is code in `EclMemory`.
 - Script bytes saved: `ScriptBytesSaved`.
-- Banked kinds: `BankedKinds` and `DiskCheckedKinds` (kind names from section 2). `PorModule` reads both: a
+- Banked kinds: `BankedKinds` and `DiskCheckedKinds` (kind names from section 2). `GameModule` reads both: a
   monster or treasure-list lookup uses the disk as its bank only when the profile banks the kind, and a script or map
   is checked against `meta.disk` only when the profile checks the kind. A monster's item and effect lists are found
   through the keys in its document, which carry their bank. `wallset` is banked by the container's disk digit in the
@@ -206,7 +207,7 @@ fails when the module is opened (`UnknownEclProfileException`).
 Built: `ecl-sotsb-1.3` (`EclProfiles.Sotsb13`), the SotSB column as data. It adds
 `EclReturnOnEmptyStack.Exits`, `EclCharacterView.Sotsb7C00Redirection` and `EclHandlerSet.Sotsb` and
 `ProgramExitGuardCell` (SotSB's PROGRAM 9 exits only while $4C38 = 0; null for PoR; `EclVm` reads it). The
-headless VM runs it (`survey-sotsb.md` §10: the handlers, the $7C00 view, the special-cell changes); `PorModule` still
+headless VM runs it (`survey-sotsb.md` §10: the handlers, the $7C00 view, the special-cell changes); `GameModule` still
 refuses it with `EclProfileNotRunnableException` (the Client reports it like an unknown profile), as the game host
 around the VM (encounters, combat, rules) is PoR's. Its opcode table is `EclOpcodes.Sotsb`: PoR's rows with CLOCK's second
 operand, 3E DUMP, 3F FINDSPECIAL, 40 DESTROYITEMS, 41 ADDEP, and no row for the 0x3C stub; the IF-skip counts are the
@@ -221,7 +222,7 @@ view case offsets into the 422-byte record, the $4BE6 mode switch, RETURN-exits,
 0, 3, 8, 9 (3 and 9 exit, no guard), PROTECT as the copy-protection check (`IEclHost.CopyProtection`), 3E–40, the
 script saved with the game, and PoR's banked kinds (`MON1`–`MON6`). Its table is `EclOpcodes.Cotab` (64 opcodes,
 SotSB's IF-skip chain without 0x41). `ecl-check --vm ecl-cotab-1.3` and `ecl.py … --vm cotab` read a Curse folder;
-the headless VM runs it; `PorModule` refuses it as it does SotSB's.
+the headless VM runs it; `GameModule` refuses it as it does SotSB's.
 
 `EclVmPolicy` stays separate. It holds the `[?]` switches, which a test or a DOSBox check may change for one VM.
 A profile is shared and fixed.
@@ -492,7 +493,12 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `effects` (hunk 33 from `effectsOrigin` 0x574: the effect player's tables), `effectRelocs` (hunk 33 offsets of
   its sample pointers) and `effectSamples` (hunk 29), and `cues` (the 13 cue words at hunk 31 +0x18A8). Found
   through the players' code (`PorAmigaSound`: the relocated table operands must match). Engine side:
-  `IGameContent.AmigaSound()`; the engine runs the music and effect players through a shared `PaulaSynth`. The
+  `IGameContent.AmigaSound()`; the engine runs the music and effect players through a shared `PaulaSynth`.
+  Curse (s139): `goldbox-import cotab … --amiga DIR` writes `audio/amiga/cotab-sound.json`
+  (`CotabAmigaSoundDocument`): `driver` `amiga-cotab-1.0` (docs/re/sound.md §8), `samples` (each `rate` and `data`,
+  base64: `SOUNDS.GLB`'s eleven entries), `songCount` and `songs` (`CURSE.SLB` from its offset table), `waves` (the
+  program's three waveforms) and `periods` (its 12 note periods). Engine side: `IGameContent.CotabAmigaSound()`,
+  `CotabAmigaSound`. The
   Client plays Amiga music under Best / Amiga presentation or Amiga sound. Selecting Amiga sound enables the
   imported sampled effects. The other sound choices use the DOS effect driver.
 - **Curse DOS** (`re/sound.md` §6): the same driver and data as PoR (moved; every tune writes PoR's
@@ -569,7 +575,7 @@ saves and THAC0 rows past a class's last level are the next class's; thief race 
 rows and the saves; a byte two fields or two files give must be the same in both, else the tables are refused).
 
 The engine reads `program.json` first, then writes every decoded file's cells over its data segment and takes the
-files' offsets (`PorRulesTables.Load`, from `PorModule.Program()`), so Core's readers stay as they are and a changed
+files' offsets (`PorRulesTables.Load`, from `GameModule.Program()`), so Core's readers stay as they are and a changed
 field changes the table (tested). Without decoded files the raw path is used as before. With any of them present, the
 rules profile requires all of its files (PoR's eight; Curse's eight: no `temple.json`, with `creation.json`), each naming that profile, else the module fails on its first program read
 (`RulesTablesException`). The decoded files rebuild the program's bytes cell for cell (`RULES` in `PorRoundTrip`),
@@ -773,8 +779,8 @@ Curse's START.EXE (`CotabSound`, §10a; `re/sound.md` §6): PoR's driver data mo
 words, the slot tables). v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,
 128 item types, 600 art blocks (579 pictures, 21 raw), 1 engine save; 1,639 comparisons (the `ITEMS` file and its
 types' fields, and 11 for the save files), all identical.
-The game host opens the module (`PorModule.Playable`: PoR's and Curse's handler sets; SotSB's is refused) and loads a
-Curse save into play (`PorGame.FromCotabSave`, `docs/re/cotab-ecl.md` "Loading a save"); `PorModule.OpenContent`
+The game host opens the module (`GameModule.Playable`: PoR's and Curse's handler sets; SotSB's is refused) and loads a
+Curse save into play (`PorGame.FromCotabSave`, `docs/re/cotab-ecl.md` "Loading a save"); `GameModule.OpenContent`
 opens any known profile's module as content for the headless VM and tools.
 
 Every importer refuses another game's folder and names it (`GameDetector`: the configuration file START.EXE names, and
@@ -783,7 +789,7 @@ files only one game has; `goldbox-import detect DIR`).
 ## 17. Implementation order (built for PoR unless named)
 
 1. `GoldBox.Data/Module`: the manifest, resource keys, a resolver over the module plus its dependencies, readers for
-   maps, scripts and records. `IGameContent` (Data; implemented by `PorGameDirectory`, `Module.Por.PorModule` and the
+   maps, scripts and records. `IGameContent` (Data; implemented by `PorGameDirectory`, `Module.Por.GameModule` and the
    Curse classes) serves scripts, maps, monsters, item/effect/treasure lists, item types, the program's tables and
    texts (`PorProgramData`), art (`Picture`, `ArtData`: wall sets, symbols, font, combat art), saves and the no-wrap
    rule. `PorGame`, `PorArea`, `PorViewArt`, `PorFight`, `PorEncounterData`, the capture replays and the Client's

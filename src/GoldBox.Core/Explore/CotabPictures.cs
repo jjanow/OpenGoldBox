@@ -47,13 +47,30 @@ public static class CotabPictures
             return;
         m.LoadedPictureName = name;
         m.LoadedPicture = id;
+        m.LoadedPictureFirstFrameOnly = FirstFrameOnly(m, name);
     }
+
+    /// <summary>The set name the loader keeps to one frame with animation off (<c>tpov_0110:01ab</c>, CS:00EA).</summary>
+    public const string FinalFile = "FINAL";
+
+    /// <summary>
+    /// <c>tpov_0110:0103</c> with DS:4FD8 = 0 (<see cref="EclMemory.CotabAnimationOn"/>): a set named <c>PIC</c> or
+    /// <c>FINAL</c> (CS:00E6, CS:00EA) is loaded with its count byte 1, so only its first frame is drawn. With animation
+    /// on the loader also clears row 24 and shows its loading message there (CS:00D0) until the read is done, a
+    /// disk-time message the Client does not copy (s126 (b)).
+    /// </summary>
+    public static bool FirstFrameOnly(EclMemory m, string name) => m.CotabAnimationOn == 0 && name is PicFile or FinalFile;
+
+    /// <summary>The frame delays of a set as the loader leaves them: the first only when <paramref name="firstOnly"/>.</summary>
+    public static IReadOnlyList<T> LoadedFrames<T>(IReadOnlyList<T> frames, bool firstOnly) =>
+        firstOnly && frames.Count > 1 ? [frames[0]] : frames;
 
     /// <summary>The free <c>tpov_0110:0556</c> on any set: DS:7292 := "" and DS:72A4 := 0xFF.</summary>
     public static void Freed(EclMemory m)
     {
         m.LoadedPictureName = "";
         m.LoadedPicture = 0xFF;
+        m.LoadedPictureFirstFrameOnly = false;
     }
 
     /// <summary>The PIC sets' file name <c>PIC</c> (PICTURE, the camp's and the loot's PICs).</summary>

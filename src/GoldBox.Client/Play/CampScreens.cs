@@ -42,6 +42,10 @@ public sealed class CampContext
     /// </summary>
     public bool CotabCast { get; init; }
 
+    /// <summary>Curse: Alter's Pics runs Curse's menu <c>tpov_009d:1d38</c> on the pictures / animation bytes DS:4FD7 /
+    /// 4FD8 (<see cref="EclMemory.CotabPicturesOn"/>, <see cref="CampScreens.CotabPictures"/>); false: PoR's.</summary>
+    public bool CotabPics { get; init; }
+
     /// <summary>Curse's Cast sets the shared menu cell to the first entry (DS:72AE := 1); null when nothing keeps it.</summary>
     public Action? MenuCellFirst { get; init; }
 
@@ -1541,6 +1545,9 @@ public static class CampScreens
                         c.Dialog.Say("ICON: NOT IN THIS BUILD YET.", colour: 14);
                     c.Trade.RosterDrawn(); // 0x19524: START 0x27D9 (case 2) draws the party list
                     break;
+                case 'P' when c.CotabPics:
+                    CotabPictures(c);
+                    break;
                 case 'P':
                     Pictures(c);
                     break;
@@ -1671,6 +1678,39 @@ public static class CampScreens
                 c.Dialog.Text.Clear();
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    /// Curse's Pics (<c>tpov_009d:1d38</c>, key P of Alter): "Pics on" / "Pics off", then "Animation on" / "Animation
+    /// off" only while pictures are on, then "Exit", with an empty prompt (CS:1CD8); P flips DS:4FD7, A flips DS:4FD8,
+    /// and the menu comes back until a key in the set CS:1CD7 ({0, 'E'}: Exit or Escape). Pictures on / off is read by
+    /// nothing but this menu and the save ($4BFF); animation off keeps only the first frame of a PIC or FINAL set the
+    /// loader <c>tpov_0110:0103</c> loads next (<see cref="GoldBox.Core.Explore.CotabPictures.FirstFrameOnly"/>).
+    /// </summary>
+    public static void CotabPictures(CampContext c)
+    {
+        while (true)
+        {
+            var m = c.Memory;
+            bool pictures = m.CotabPicturesOn != 0, animation = m.CotabAnimationOn != 0;
+            string line = c.Text.Original(pictures ? Msg.CotabPicsOn : Msg.CotabPicsOff)
+                + (pictures ? c.Text.Original(animation ? Msg.CotabAnimationOn : Msg.CotabAnimationOff) : "")
+                + c.Text.Original(Msg.PicsExit);
+            var (items, keys) = ParseMenu(line);
+            int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count - 1)
+            {
+                Hotkeys = keys,
+                Columns = MenuColumns(line),
+                Animates = true,
+            }) is int a ? a : -1;
+            char k = i >= 0 && i < keys.Length ? keys[i] : '\0';
+            if (k == 'P')
+                m.CotabPicturesOn = (byte)(pictures ? 0 : 1);
+            else if (k == 'A')
+                m.CotabAnimationOn = (byte)(animation ? 0 : 1);
+            else if (k is 'E' or '\0')
+                return;
         }
     }
 

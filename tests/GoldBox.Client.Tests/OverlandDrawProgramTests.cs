@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
@@ -34,7 +35,7 @@ public class OverlandDrawProgramTests
     public void The_overland_view_draw_matches_the_program()
     {
         using var doc = DrawProgramTests.Load(File_!);
-        IGameContent content = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!));
+        IGameContent content = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!));
         var art = PorOverlandArt.Load(content)!;
         var map = content.Overland()!;
         var fails = new List<string>();

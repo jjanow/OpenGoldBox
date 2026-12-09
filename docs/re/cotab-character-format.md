@@ -248,7 +248,14 @@ in one block write; its item and effect files as section "Files"; the DOSBox-X s
 $4BFF := DS:4FD7 × 2 + DS:4FD8 (picture flags), $7F12 := DS:5C08 (disk). DS:4FD7 is **pictures on** and DS:4FD8
 **animation on**: camp Alter's P / A entries (`tpov_009d:1d38`: the pictures entry, then the animation entry only with
 pictures on, each naming its current state; each key flips its byte). With DS:4FD8 = 0 the picture loader `tpov_0110:0103` keeps only
-a picture's first frame; nothing else reads either byte. DS:4FC2 is PoR's game speed (DS:49E2): the Speed menus
+a picture's first frame; nothing else reads either byte. Read whole s139: Alter's P runs a loop on the line "Pics on  " / "Pics
+off  " (CS:1CFF / 1D28), then "Animation on  " / "Animation off  " (CS:1D09 / 1D18) only while DS:4FD7 ≠ 0, then "Exit"
+(CS:1D33), prompt empty (CS:1CD8), no member selection; P and A flip their byte, and the menu comes back until the key is in
+the set CS:1CD7 ({0, 'E'}). The loader's DS:4FD8 reads: set ≠ 0, before the read it clears row 24 and shows its loading
+message (CS:00D0) at column 0 in colour 10, and clears row 24 again after it (a disk-time message: not copied, s126 (b));
+set = 0 and the set's name `PIC` or `FINAL` (CS:00E6 / 00EA), the count byte is 1 (`:0271`), so one frame is drawn until the
+next load. Port: `CampScreens.CotabPictures`, `EclMemory.CotabPicturesOn` / `CotabAnimationOn` /
+`LoadedPictureFirstFrameOnly`, `CotabPictures.FirstFrameOnly`; the texts are `Msg.CotabPicsOn` … (`CotabTextCatalog`). DS:4FC2 is PoR's game speed (DS:49E2): the Speed menus
 (`tpov_009d:1b7b`, combat `tpov_0057:11fa`, 0–9), the delay `root:57f9` (speed × 100 ms), the text drawing `root:50ae`
 (speed × 3 ms a character while DS:4FE2 is set) and the hit flash `tpov_00ed:218a` read it. So byte 0 and $7F12 are equal in every
 file the program writes.

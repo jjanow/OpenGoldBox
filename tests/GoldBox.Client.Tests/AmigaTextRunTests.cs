@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -114,7 +115,7 @@ public class AmigaTextRunTests
             byte[] c = [.. System.Text.Encoding.Latin1.GetBytes(text!), 0];
             Assert.True(bytes.AsSpan().IndexOf(c) >= 0, key + ": " + text);
         }
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         Assert.Equal(28, module.AmigaTextPens()![10]);
         var w = new TextWindow();
         string line = program.Text("Msg.GameSpeedIs") + "4" + program.Text("Msg.SpeedRange");

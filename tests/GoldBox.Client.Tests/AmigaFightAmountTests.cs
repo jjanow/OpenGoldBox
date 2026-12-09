@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -23,7 +24,7 @@ public class AmigaFightAmountTests
     {
         var dos = PorData.Dir!;
         var amiga = PorAmigaData.Dir!;
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         var gadget = AmigaGadget.Load(module, PorArtChoice.Amiga, new ScreenPalette().Base);
         Assert.NotNull(gadget);
         var r = CombatScreenGameTests.ToFight();

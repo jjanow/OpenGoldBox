@@ -35,6 +35,11 @@ HAND = {
     'Msg.NpcHis': (0x7157, 'NPC share line, sex 0 (CS:14DA)'),
     'Msg.NpcHer': (0x7163, 'NPC share line, other sex (CS:14E6)'),
     'Msg.NpcShareEnd': (0x715B, 'NPC share line, its end (CS:14DE)'),
+    # Curse's own keys: camp Alter's Pics menu tpov_009d:1d38 (s139), pictures DS:4FD7 and animation DS:4FD8
+    'Msg.CotabPicsOn': (0x1AC6D, 'Alter Pics, pictures on (CS:1CFF)'),
+    'Msg.CotabAnimationOn': (0x1AC77, 'Alter Pics, animation on (CS:1D09)'),
+    'Msg.CotabAnimationOff': (0x1AC86, 'Alter Pics, animation off (CS:1D18)'),
+    'Msg.CotabPicsOff': (0x1AC96, 'Alter Pics, pictures off (CS:1D28)'),
     # Curse's own keys: the effect handlers' texts (unit tpov_0064, docs/re/cotab-spells.md §10)
     'EffectMsg.CotabSnakes': (0xFFAB, 'Sticks to Snakes 0x03, tpov_0064:00dc, CS:00C4'),
     'EffectMsg.CotabStupid': (0x11465, 'Feeblemind 0x44, tpov_0064:1595, CS:157E'),

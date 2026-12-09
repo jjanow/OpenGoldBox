@@ -146,4 +146,19 @@ public class SoundSettingTests
         chooser.EffectTextMessage(orc, EffectTexts.Asleep);
         Assert.Equal(["(", "Damage", ")", "(", "Effect", ")"], log.Calls);
     }
+
+    [Fact]
+    public void Curse_Amiga_takes_the_DOS_cue_words_and_drops_the_gate_words()
+    {
+        // docs/re/sound.md §8.1: the Amiga dispatcher h0:2ed98 takes the DOS words (cast 2 … missile 12, the title 13).
+        Assert.Equal(255, ClientAudio.CotabWord(SoundCue.Stop));
+        Assert.Null(ClientAudio.CotabWord(SoundCue.GateOff));
+        Assert.Null(ClientAudio.CotabWord(SoundCue.GateOn));
+        Assert.Equal(2, ClientAudio.CotabWord(SoundCue.Cast));
+        Assert.Equal(8, ClientAudio.CotabWord(SoundCue.LightningBolt));
+        Assert.Equal(10, ClientAudio.CotabWord(SoundCue.Step));
+        Assert.Equal(11, ClientAudio.CotabWord(SoundCue.Fireball));
+        Assert.Equal(12, ClientAudio.CotabWord(SoundCue.MissileIn));
+        Assert.Equal(13, ClientAudio.CotabWord(SoundCue.Title));
+    }
 }

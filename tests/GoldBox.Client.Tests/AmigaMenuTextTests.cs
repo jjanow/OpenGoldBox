@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Core.Game;
 using GoldBox.Client.Play;
 using GoldBox.Data.Module.Por;
@@ -92,7 +93,7 @@ public class AmigaMenuTextTests
         }
         Assert.Equal(amigaOwn.Order(), missing.Order());
 
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         var spelling = AmigaView.Spelling(ClientResources.Load(module).MenuLines);
         foreach (var w in new[] { "ENCAMP", "BUY", "APPRAISE", "COMBAT", "RENAME", "HALVE", "MOVE", "ITEMS" })
         {

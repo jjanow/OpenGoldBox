@@ -38,7 +38,7 @@ public static class PorRoundTrip
     /// <c>ITEMS</c> yet (Curse: <see cref="Cotab.CotabImporter"/>) skips that check; Curse's shipped saves are checked
     /// through <see cref="Cotab.CotabEngineSave"/>.
     /// </summary>
-    public static RoundTripReport Check(DaxGameDirectory game, PorModule module)
+    public static RoundTripReport Check(DaxGameDirectory game, GameModule module)
     {
         bool por = game.Game == GameProfiles.Por;
         var r = new RoundTripReport();
@@ -84,14 +84,14 @@ public static class PorRoundTrip
             }
             Compare($"ECL{d} block {e.Id}", rebuilt, b, "ECL");
             // The engine's path: the module source answers the VM's (disk, id) request with the same block.
-            Compare($"ECL{d} block {e.Id} via PorModule", module.LoadBlock(d, e.Id), b, "ECL (engine)");
+            Compare($"ECL{d} block {e.Id} via GameModule", module.LoadBlock(d, e.Id), b, "ECL (engine)");
         });
         Each("GEO{0}.DAX", (d, _, e, b) =>
         {
             var doc = Read<MapDocument>(ResourceKey.Map(e.Id));
             Compare($"GEO{d} block {e.Id}", doc is null ? null : PorModuleCodec.GeoBlock(doc), b, "GEO");
             var map = module.LoadMap(d, e.Id);
-            Compare($"GEO{d} block {e.Id} via PorModule", map is null ? null : [.. b[..2], .. map.PlanesArray], b, "GEO (engine)");
+            Compare($"GEO{d} block {e.Id} via GameModule", map is null ? null : [.. b[..2], .. map.PlanesArray], b, "GEO (engine)");
         });
         Each("MON{0}CHA.DAX", (d, _, e, b) =>
         {
@@ -99,7 +99,7 @@ public static class PorRoundTrip
             Compare($"MON{d}CHA block {e.Id}", doc?.Raw, b, "MONCHA");
             if (doc is not null)
                 Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
-            Compare($"MON{d}CHA block {e.Id} via PorModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
+            Compare($"MON{d}CHA block {e.Id} via GameModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
         Each("MON{0}ITM.DAX", (d, _, e, b) =>
         {
@@ -107,7 +107,7 @@ public static class PorRoundTrip
             Compare($"MON{d}ITM block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "MONITM");
             List($"MON{d}ITM block {e.Id}", doc, PorRecordFields.Item);
             var mon = module.Monster(d, e.Id);
-            Compare($"MON{d}ITM block {e.Id} via PorModule", mon is null ? null : [.. mon.Items.SelectMany(x => x)], b, "MONITM (engine)");
+            Compare($"MON{d}ITM block {e.Id} via GameModule", mon is null ? null : [.. mon.Items.SelectMany(x => x)], b, "MONITM (engine)");
         });
         Each("MON{0}SPC.DAX", (d, _, e, b) =>
         {
@@ -115,7 +115,7 @@ public static class PorRoundTrip
             Compare($"MON{d}SPC block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "MONSPC");
             List($"MON{d}SPC block {e.Id}", doc, PorRecordFields.Effect);
             var mon = module.Monster(d, e.Id);
-            Compare($"MON{d}SPC block {e.Id} via PorModule", mon is null ? null : [.. mon.Effects.SelectMany(x => x)], b, "MONSPC (engine)");
+            Compare($"MON{d}SPC block {e.Id} via GameModule", mon is null ? null : [.. mon.Effects.SelectMany(x => x)], b, "MONSPC (engine)");
         });
         Each("ITEM{0}.DAX", (d, _, e, b) =>
         {
@@ -123,7 +123,7 @@ public static class PorRoundTrip
             Compare($"ITEM{d} block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "ITEM");
             List($"ITEM{d} block {e.Id}", doc, PorRecordFields.Item);
             var list = module.TreasureList(d, e.Id);
-            Compare($"ITEM{d} block {e.Id} via PorModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
+            Compare($"ITEM{d} block {e.Id} via GameModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
         });
         if ((por || game.Game == GameProfiles.Cotab) && game.Find("ITEMS") is { } items)
         {
@@ -150,7 +150,7 @@ public static class PorRoundTrip
                     r.Count("ART (engine)");
                     var mf = module.Picture(name, e.Id);
                     if (!name.StartsWith("WALLDEF", StringComparison.Ordinal) && (mf is null || !SamePictures(frames, mf)))
-                        r.Mismatches.Add($"{name} block {e.Id} via PorModule: pictures differ");
+                        r.Mismatches.Add($"{name} block {e.Id} via GameModule: pictures differ");
                 }
             }
         }
@@ -203,12 +203,12 @@ public static class PorRoundTrip
             Compare("overland special locations", fromDoc is null ? null : PorOverland.SiteBytes(fromDoc.Sites),
                 ds[at.Sites..(at.Sites + PorOverland.SiteCount * PorOverland.SiteSize)], "OVERLAND");
             var mo = ((IGameContent)module).Overland();
-            Compare("overland tiles via PorModule", mo?.Tiles, go.Tiles, "OVERLAND (engine)");
-            Compare("overland special locations via PorModule", mo is null ? null : PorOverland.SiteBytes(mo.Sites),
+            Compare("overland tiles via GameModule", mo?.Tiles, go.Tiles, "OVERLAND (engine)");
+            Compare("overland special locations via GameModule", mo is null ? null : PorOverland.SiteBytes(mo.Sites),
                 PorOverland.SiteBytes(go.Sites), "OVERLAND (engine)");
             if (mo is not null && (mo.Width != go.Width || mo.Height != go.Height))
                 r.Mismatches.Add($"overland: {mo.Width} × {mo.Height} in the module, {go.Width} × {go.Height} in the program");
-            Compare("combat wilderness terrain via PorModule", module.Program()?.CombatTables().WildMap, gp2.CombatTables().WildMap!,
+            Compare("combat wilderness terrain via GameModule", module.Program()?.CombatTables().WildMap, gp2.CombatTables().WildMap!,
                 "OVERLAND (engine)");
             // The land's recovery (s60): the document's tables give the program's bytes at their offsets, the squares its
             // code immediates, and the engine reads the same tables.
@@ -232,7 +232,7 @@ public static class PorRoundTrip
                     || !mr.From.SequenceEqual(gr.From)
                     || !mr.ToA.SequenceEqual(gr.ToA) || !mr.ToB.SequenceEqual(gr.ToB) || !mr.Pan.SequenceEqual(gr.Pan)
                     || mr.First != gr.First || mr.Last != gr.Last)
-                    r.Mismatches.Add("overland recovery via PorModule differs from the program's tables");
+                    r.Mismatches.Add("overland recovery via GameModule differs from the program's tables");
             }
             foreach (var id in game.EclFiles().SelectMany(f => f.File.Entries.Select(e => (int)e.Id)).Distinct())
             {

@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using System.Text.Json;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -35,7 +36,7 @@ public class IconBuildProgramTests
         }
     }
 
-    private static CombatArt Art() => new(PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
+    private static CombatArt Art() => new(GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
 
     private static EclCharacter Record(byte[] icon, bool identity)
     {

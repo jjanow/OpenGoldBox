@@ -203,7 +203,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
             PorProgramData? program = kind switch
             {
                 "--game" => PorProgramData.Open(new PorGameDirectory(dir)),
-                "--module" => PorModule.Open(dir).Program(),
+                "--module" => GameModule.Open(dir).Program(),
                 _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
             };
             var types = kind == "--game" ? new PorGameDirectory(dir).ItemTypes() : null;

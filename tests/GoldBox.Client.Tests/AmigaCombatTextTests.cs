@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Play;
 using GoldBox.Core.Game;
 using GoldBox.Data.Module.Por;
@@ -111,7 +112,7 @@ public class AmigaCombatTextTests
         var program = new PorGameDirectory(dos).Program()!;
         foreach (var key in new[] { "Msg.DamageDies", "Msg.DamageHitFor", "Msg.DamagePoints", "Msg.DamageHitContinue" })
             Assert.True(bytes.AsSpan().IndexOf([.. System.Text.Encoding.Latin1.GetBytes(program.Text(key)!), (byte)0]) >= 0, key);
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
         Assert.Equal(24, module.AmigaCallPens()![PorAmigaText.DamageLinePen]);
     }
 }

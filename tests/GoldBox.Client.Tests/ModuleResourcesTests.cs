@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Data.Module.Por;
@@ -25,7 +26,7 @@ public class ModuleResourcesTests
     public void Texts_and_tables_are_the_same_from_the_module()
     {
         var dir = new PorGameDirectory(Dir()!);
-        var mod = PorModule.Open(Module.Value);
+        var mod = GameModule.Open(Module.Value);
         Assert.Null(mod.SaveFolder is { } sf && sf.StartsWith(Dir()!, StringComparison.Ordinal) ? sf : null);
 
         var a = ClientResources.Load(dir);
@@ -70,7 +71,7 @@ public class ModuleResourcesTests
     public void Combat_art_is_the_same_from_the_module()
     {
         var a = new CombatArt(new PorGameDirectory(Dir()!));
-        var b = new CombatArt(PorModule.Open(Module.Value));
+        var b = new CombatArt(GameModule.Open(Module.Value));
         static string Key(CombatPicture? p) => p is null ? "-" : $"{p.Width}x{p.Height}:{Convert.ToHexString(p.Pixels)}";
         Assert.Equal(a.Dungeon.Select(Key), b.Dungeon.Select(Key));
         Assert.Equal(a.Wilderness.Select(Key), b.Wilderness.Select(Key));

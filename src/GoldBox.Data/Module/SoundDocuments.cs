@@ -136,3 +136,64 @@ public sealed record AmigaSoundDocument
         return d;
     }
 }
+
+/// <summary>
+/// <c>audio/amiga/cotab-sound.json</c> (docs/module-format.md §10a, docs/re/sound.md §8): Curse of the Azure Bonds Amiga
+/// v1.0's sound data, read from the player's disks by <c>goldbox-import cotab … --amiga DIR</c>: the eleven samples
+/// of <c>SOUNDS.GLB</c>, the song library <c>CURSE.SLB</c> from its offset table, and the program's three waveforms and
+/// period table. Bytes are base64.
+/// </summary>
+public sealed record CotabAmigaSoundDocument
+{
+    public const string RelativePath = "audio/amiga/cotab-sound.json";
+
+    /// <summary>The player the engine runs (<c>amiga-cotab-1.0</c>: <see cref="CotabAmigaSound"/>).</summary>
+    public required string Driver { get; init; }
+
+    public required CotabAmigaSampleDocument[] Samples { get; init; }
+
+    /// <summary>The library's song count.</summary>
+    public int SongCount { get; init; }
+
+    /// <summary>The library from its offset table (<see cref="CotabAmigaSoundImage.Songs"/>).</summary>
+    public required byte[] Songs { get; init; }
+
+    /// <summary>The waveforms A, B and C (18, 54, 108 signed bytes).</summary>
+    public required byte[][] Waves { get; init; }
+
+    /// <summary>The note periods (12).</summary>
+    public required int[] Periods { get; init; }
+
+    public SourceRef? Source { get; init; }
+
+    public const string DriverCotab10 = "amiga-cotab-1.0";
+
+    public static CotabAmigaSoundDocument From(CotabAmigaSoundImage d) => new()
+    {
+        Driver = DriverCotab10,
+        Samples = [.. d.Samples.Select(s => new CotabAmigaSampleDocument { Rate = s.Rate, Data = (byte[])(Array)s.Data.Clone() })],
+        SongCount = d.SongCount,
+        Songs = d.Songs,
+        Waves = [.. d.Waves.Select(w => (byte[])(Array)w.Clone())],
+        Periods = [.. d.Periods.Select(p => (int)p)],
+        Source = new SourceRef { Container = "SOUNDS.GLB, CURSE.SLB, Curse" },
+    };
+
+    public CotabAmigaSoundImage ToImage()
+    {
+        if (Driver != DriverCotab10)
+            throw new FormatException($"{RelativePath}: unknown sound driver '{Driver}'");
+        var d = new CotabAmigaSoundImage(
+            [.. Samples.Select(s => new CotabAmigaSample(s.Rate, (sbyte[])(Array)s.Data.Clone()))], SongCount, Songs,
+            [.. Waves.Select(w => (sbyte[])(Array)w.Clone())], [.. Periods.Select(p => (ushort)p)]);
+        d.Validate();
+        return d;
+    }
+}
+
+/// <summary>One <c>SOUNDS.GLB</c> entry: the rate word and the signed samples (base64).</summary>
+public sealed record CotabAmigaSampleDocument
+{
+    public int Rate { get; init; }
+    public required byte[] Data { get; init; }
+}

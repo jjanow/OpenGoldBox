@@ -84,4 +84,79 @@ public static class SoundCommands
         }
         return 0;
     }
+
+    /// <summary>
+    /// cotab-amiga-sound: renders Curse of the Azure Bonds Amiga's sound (docs/re/sound.md §8) to a 16-bit stereo WAV
+    /// from the unpacked disk 1: each <c>--word W@SECONDS</c> is a dispatcher word (2–12 a sample, 13 / 16 / 17 a song, 14
+    /// the fanfare, 255 stop). Prints when each song's last voice ends.
+    /// <code>
+    ///   cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
+    /// </code>
+    /// </summary>
+    public static int CotabAmigaRender(string[] a)
+    {
+        if (a.Length < 2)
+        {
+            Console.Error.WriteLine("usage: cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]");
+            return 2;
+        }
+        var image = GoldBox.Data.Module.Cotab.CotabAmigaSoundImport.Read(a[0]);
+        int rate = 48000;
+        bool filter = true;
+        double seconds = 10;
+        var words = new List<(double At, int Word)>();
+        for (int i = 2; i < a.Length; i++)
+        {
+            switch (a[i])
+            {
+                case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                case "--no-filter": filter = false; break;
+                case "--word":
+                    var p = a[++i].Split('@');
+                    words.Add((double.Parse(p[1], CultureInfo.InvariantCulture), int.Parse(p[0], CultureInfo.InvariantCulture)));
+                    break;
+                default: throw new ArgumentException("unknown option " + a[i]);
+            }
+        }
+        var sound = new CotabAmigaSound(image, rate) { Filter = filter };
+        int total = (int)(seconds * rate), block = rate / 100;
+        var left = new float[block];
+        var right = new float[block];
+        using var outFile = File.Create(a[1]);
+        using var w = new BinaryWriter(outFile);
+        w.Write("RIFF"u8);
+        w.Write(36 + total * 4);
+        w.Write("WAVEfmt "u8);
+        w.Write(16);
+        w.Write((short)1);
+        w.Write((short)2);
+        w.Write(rate);
+        w.Write(rate * 4);
+        w.Write((short)4);
+        w.Write((short)16);
+        w.Write("data"u8);
+        w.Write(total * 4);
+        words.Sort();
+        int next = 0;
+        bool playing = false;
+        for (int done = 0; done < total; done += block)
+        {
+            while (next < words.Count && words[next].At * rate <= done)
+                sound.Command(words[next++].Word);
+            if (playing && !sound.SongPlaying)
+                Console.WriteLine($"song ended at {done / (double)rate:F2} s");
+            playing = sound.SongPlaying;
+            int n = Math.Min(block, total - done);
+            Array.Clear(left);
+            Array.Clear(right);
+            sound.Render(left.AsSpan(0, n), right.AsSpan(0, n));
+            for (int k = 0; k < n; k++)
+            {
+                w.Write((short)Math.Round(Math.Clamp(left[k], -1f, 1f) * 32767));
+                w.Write((short)Math.Round(Math.Clamp(right[k], -1f, 1f) * 32767));
+            }
+        }
+        return 0;
+    }
 }

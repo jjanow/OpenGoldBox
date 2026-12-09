@@ -62,6 +62,7 @@ public class CampCareTests
             Cast = c.Cast,
             Care = care,
             CotabCast = cotab,
+            CotabPics = cotab,
             Fix = new CampFix(c.Rest, n => (ushort)(n - 1), (m, n) => fx.RestoreHitPoints(m, n, false)), // d8s roll 8
         };
     }
@@ -271,6 +272,53 @@ public class CampCareTests
 
     private static CampCareOptions Levelled(DifficultyLevel? level, List<DifficultyLevel> set) =>
         new() { Level = () => level, SetLevel = set.Add };
+
+    [Fact]
+    public void Curse_alter_pics_flips_pictures_and_animation_as_tpov_009d_1d38()
+    {
+        // Alter: Pics (4); Curse's menu: Animation (1), Pics (0), then with pictures off only "Pics off  Exit": Pics (0),
+        // Escape (null: the routine's 0 ends the loop, set CS:1CD7); Alter: Exit (5).
+        var s = new Script(4, 1, 0, 0, null, 5);
+        var c = Camp(s, new CampCareOptions(), true, Member("A"));
+        Assert.Equal((1, 1), (c.Memory.CotabPicturesOn, c.Memory.CotabAnimationOn)); // start-up tpov_0060:0054
+        CampScreens.Alter(c);
+        Assert.Equal(6, s.Asked.Count);
+        var first = Assert.IsType<ChoiceRequest>(s.Asked[1]);
+        Assert.Equal("PAE", first.Hotkeys);           // "Pics on  Animation on  Exit"
+        Assert.Null(first.MenuPrompt);                // the empty prompt CS:1CD8
+        Assert.False(first.PartySelect);
+        Assert.Equal("PAE", ((ChoiceRequest)s.Asked[2]).Hotkeys); // animation off, still offered with pictures on
+        var off = Assert.IsType<ChoiceRequest>(s.Asked[3]);
+        Assert.Equal("PE", off.Hotkeys);              // pictures off: no animation entry
+        Assert.Equal("PAE", ((ChoiceRequest)s.Asked[4]).Hotkeys);
+        Assert.Equal((1, 0), (c.Memory.CotabPicturesOn, c.Memory.CotabAnimationOn));
+        Assert.Equal(['P', 'A', 'E'], first.Items.Select(i => i[0]).ToArray());
+
+        // PoR's Pics stays the monsters / portraits menu.
+        var por = new Script(4, 2, 5);
+        CampScreens.Alter(Camp(por, new CampCareOptions(), Member("A")));
+        Assert.Equal("MPE", ((ChoiceRequest)por.Asked[1]).Hotkeys);
+    }
+
+    [Fact]
+    public void Curse_animation_off_keeps_the_first_frame_of_the_next_PIC_or_FINAL_load()
+    {
+        var m = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13);
+        CotabPictures.PicLoaded(m, 0x1D);
+        Assert.False(m.LoadedPictureFirstFrameOnly);
+        m.CotabAnimationOn = 0;
+        CotabPictures.PicLoaded(m, 0x1D);            // the same set: the loader reads nothing, the frames stay
+        Assert.False(m.LoadedPictureFirstFrameOnly);
+        CotabPictures.PicLoaded(m, 1);               // the next load: count byte 1 (tpov_0110:0271)
+        Assert.True(m.LoadedPictureFirstFrameOnly);
+        CotabPictures.PicLoaded(m, 3, CotabPictures.SpriteFile); // SPRIT is not PIC / FINAL: every frame
+        Assert.False(m.LoadedPictureFirstFrameOnly);
+        Assert.True(CotabPictures.FirstFrameOnly(m, CotabPictures.FinalFile));
+        Assert.Equal([4u], CotabPictures.LoadedFrames([4u, 3u, 1u], true));
+        Assert.Equal([4u, 3u], CotabPictures.LoadedFrames([4u, 3u], false));
+        CotabPictures.Freed(m);
+        Assert.False(m.LoadedPictureFirstFrameOnly);
+    }
 
     [Fact]
     public void Difficulty_original_leaves_alter_as_por_has_it()

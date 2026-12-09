@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -43,7 +44,7 @@ public class ArtSettingTests
 
         public IReadOnlyList<DaxPicture>? Picture(string file, int id) => Dos.GetValueOrDefault((file, id));
 
-        /// <summary>As PorModule: Best and Amiga take the overlay (the fake's "defaults" are Amiga), DOS otherwise.</summary>
+        /// <summary>As GameModule: Best and Amiga take the overlay (the fake's "defaults" are Amiga), DOS otherwise.</summary>
         public PorArtImage? Art(string file, int id, PorArtChoice choice)
         {
             var (container, _) = Data.Module.ArtDocument.SplitName(file);
@@ -531,8 +532,8 @@ public class ArtSettingTests
         var amiga = PorAmigaData.Dir!;
         Assert.NotEqual(PorModuleCache.Key(dos), PorModuleCache.Key(dos, amiga));
         Assert.Equal(PorModuleCache.Key(dos, amiga), PorModuleCache.Key(dos, amiga));
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
-        var plain = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos, amiga));
+        var plain = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
 
         // Walls: Original DOS gives exactly the DOS tiles; Best and Amiga move them into the Amiga table's run.
         var palette = new ScreenPalette();

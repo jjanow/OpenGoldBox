@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Core.Doors;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
@@ -295,7 +296,7 @@ public sealed class CotabGameHostTests
     public void The_modules_shipped_save_loads_as_the_original()
     {
         var (dir, _) = Module.Value;
-        var module = PorModule.Open(dir); // Curse's handler set is played now
+        var module = GameModule.Open(dir); // Curse's handler set is played now
         Assert.Same(GameProfiles.Cotab, module.Game);
         var json = Path.Combine(module.SaveFolder!, "a.json");
         Assert.True(PorGame.IsCotabSave(json));
@@ -316,7 +317,7 @@ public sealed class CotabGameHostTests
         // tpov_0116:0184 (cotab-program-tables.md §4b): DS:7242 at text row 7 fills the view's lower 48 lines (block
         // 252, 88×48), the sun DS:723E is 24×24 (251), the north picture DS:723A 88×16 (250); the mapping is by size.
         var (dir, _) = Module.Value;
-        foreach (var content in new GoldBox.Data.Games.IGameContent[] { new CotabGameDirectory(CotabData.Dir!), PorModule.Open(dir) })
+        foreach (var content in new GoldBox.Data.Games.IGameContent[] { new CotabGameDirectory(CotabData.Dir!), GameModule.Open(dir) })
         {
             Assert.Equal((88, 16), Size(content, 250));
             Assert.Equal((24, 24), Size(content, 251));
@@ -338,12 +339,12 @@ public sealed class CotabGameHostTests
         Assert.Equal([0, 15, 4, 11, 13, 2, 9, 14, 0, 15, 4, 11, 13, 2, 9, 14], folder.SkyColours);
         var doc = System.Text.Json.JsonSerializer.Deserialize<GoldBox.Data.Module.ViewTablesDocument>(
             File.ReadAllText(Path.Combine(dir, GoldBox.Data.Module.ViewTablesDocument.RelativePath)), GoldBox.Data.Module.ModuleSchemas.Strict)!;
-        var module = PorModule.Open(dir).ViewTables()!;
+        var module = GameModule.Open(dir).ViewTables()!;
         Assert.Equal(folder.Layout.Row, doc.Row);
         Assert.Equal(folder.SkyColours, module.SkyColours);
         Assert.Equal(folder.Layout.Column, module.Layout.Column);
         Assert.Equal(folder.ExploreCommands, module.ExploreCommands);
-        Assert.Null(PorModule.Open(dir).Program()); // the other program tables are not located yet
+        Assert.Null(GameModule.Open(dir).Program()); // the other program tables are not located yet
     }
 
     [CotabFact]

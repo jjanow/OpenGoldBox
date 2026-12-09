@@ -10,6 +10,7 @@
 //   (BackdropRule);
 // - the game loop 0x403E; when it returns (the party destroyed) 0899:0000 and Halt(0) (START 0x142, 0x14C): the window
 //   closes, or the party menu when the AFTER DEFEAT option is on (off = the original).
+using GoldBox.Data.Module;
 using GoldBox.Client;
 using GoldBox.Client.Audio;
 using GoldBox.Client.Play;
@@ -152,7 +153,7 @@ else
             }
         }
         var moduleDir = options.ModuleDirectory ?? ImportGame();
-        IGameContent content = PorModule.Open(moduleDir);
+        IGameContent content = GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
         // Curse of the Azure Bonds (PLAN step 1, G6): its start menu tpov_00a7:01cc (PartyMenuFlow.Cotab), a save into
         // play on the game host (PorGame.FromCotabSave), an --area jump (PorGame.EnterCotab); its screens are PoR's
@@ -208,11 +209,13 @@ else
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
-        audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound());
+        audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound());
         Console.Error.WriteLine($"sound: {audio?.Device?.ToString().ToLowerInvariant() ?? "off"}");
         if (audio is not null)
         {
             player.Sound = audio;
+            if (content.CotabAmigaSound() is not null)
+                player.CotabAmigaCommand = audio.CotabCommand;
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }
@@ -224,7 +227,7 @@ else
         player.Saves = new SaveBook(settings, ownSaves)
         {
             OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder),
-            ModuleArea = content is GoldBox.Data.Module.Por.PorModule pm ? pm.AreaDocument : null,
+            ModuleArea = content is GoldBox.Data.Module.GameModule pm ? pm.AreaDocument : null,
         };
         player.Saves.Register(player.Qol);
         player.Autosaves = new Autosave(settings);
@@ -563,7 +566,7 @@ else
                                    or GoldBox.Core.Ecl.EclVmFault or System.Text.Json.JsonException
                                    or GoldBox.Core.Ecl.Profiles.UnknownEclProfileException
                                    or GoldBox.Core.Ecl.Profiles.EclProfileNotRunnableException
-                                   or GoldBox.Data.Module.Por.ModuleHasNoVmException)
+                                   or GoldBox.Data.Module.ModuleHasNoVmException)
     {
         problem = "could not load the game files: " + e.Message;
     }

@@ -47,7 +47,7 @@ public sealed class CotabImportTests
         Assert.NotNull(monster.Fields); // the 422-byte field set (PorRecordFields.CotabCreature)
         var manifest = ModuleManifest.Load(dir);
         Assert.Equal(("cotab", "cotab", "ecl-cotab-1.3", "1.3"), (manifest.Id, manifest.Game, manifest.Vm, manifest.Source!.Release));
-        var rt = PorRoundTrip.Check(new CotabGameDirectory(CotabData.Dir!), PorModule.OpenContent(dir));
+        var rt = PorRoundTrip.Check(new CotabGameDirectory(CotabData.Dir!), GameModule.OpenContent(dir));
         Assert.Empty(rt.Mismatches);
         Assert.Equal(81, rt.Checked["MONCHA (engine)"]);
     }
@@ -95,7 +95,7 @@ public sealed class CotabImportTests
         Assert.Equal([0x80], bits.Unowned);
         Assert.Equal((0x3EA2, 0x0CB8), (bits.Source!.Bits, bits.Source.Names));
         Assert.Contains(ModuleManifest.Load(dir).Source!.Inputs, i => i.File == "ITEMS");
-        var rt = PorRoundTrip.Check(new CotabGameDirectory(CotabData.Dir!), PorModule.OpenContent(dir));
+        var rt = PorRoundTrip.Check(new CotabGameDirectory(CotabData.Dir!), GameModule.OpenContent(dir));
         Assert.Equal(1, rt.Checked["ITEMS"]);
     }
 
@@ -103,8 +103,8 @@ public sealed class CotabImportTests
     public void The_module_opens_as_content_and_for_the_game_host()
     {
         var (dir, _) = Module.Value;
-        Assert.Same(EclProfiles.Cotab13, PorModule.Open(dir).VmProfile); // the host plays Curse's handler set (G6)
-        var m = PorModule.OpenContent(dir);
+        Assert.Same(EclProfiles.Cotab13, GameModule.Open(dir).VmProfile); // the host plays Curse's handler set (G6)
+        var m = GameModule.OpenContent(dir);
         Assert.Same(GameProfiles.Cotab, m.Game);
         Assert.Same(EclProfiles.Cotab13, m.VmProfile);
         // The VM's (disk, id) request: the module answers as the folder does, and null off the script's disk.
@@ -120,7 +120,7 @@ public sealed class CotabImportTests
     public void Every_curse_vector_runs_headless_from_the_module()
     {
         var (dir, _) = Module.Value;
-        var m = PorModule.OpenContent(dir);
+        var m = GameModule.OpenContent(dir);
         foreach (var id in new[] { 1, 16, 50, 80 })
         {
             var block = m.LoadBlock(m.ScriptDisk(id)!.Value, id)!;

@@ -49,7 +49,7 @@ public sealed class CotabFightKitTests
         Assert.True(File.Exists(Path.Combine(dir, CombatMapDocument.RelativePath)));
         Assert.DoesNotContain(report.Notes, n => n.Contains("not found in the program"));
         var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!));
-        var module = PorFight.Kit(PorModule.Open(dir));
+        var module = PorFight.Kit(GameModule.Open(dir));
         Assert.NotNull(folder);
         Assert.NotNull(module);
         foreach (var k in new[] { folder, module })
@@ -115,7 +115,7 @@ public sealed class CotabFightKitTests
         Assert.Equal(0x3EBB, stats.ClassLevels!.DsOffset);
         Assert.Equal(new[] { 10, 15, 10, 10, 11, 12, 11, 19 }, stats.ClassLevels.Levels);
         var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!))!;
-        var module = PorFight.Kit(PorModule.Open(dir))!;
+        var module = PorFight.Kit(GameModule.Open(dir))!;
         Assert.Equal(Curse.Value.Program.Ds.Slice(0x3EBB, 8).ToArray(), module.CotabClassLevels);
         Assert.Equal(folder.CotabClassLevels, module.CotabClassLevels);
         // A file without the table (a module imported before s116) gives none: the branch stays a no-op [?].
@@ -136,7 +136,7 @@ public sealed class CotabFightKitTests
         Assert.Equal(0x44AB, stats.MageSlotRows!.DsOffset);
         Assert.Equal(641, stats.MageSlotRows.Bytes.Length);
         var folder = PorFight.Kit(new CotabGameDirectory(CotabData.Dir!))!;
-        var module = PorFight.Kit(PorModule.Open(dir))!;
+        var module = PorFight.Kit(GameModule.Open(dir))!;
         Assert.Equal(Curse.Value.Program.Ds.Slice(0x44AB, 641).ToArray(), module.CotabMageSlotRows);
         Assert.Equal(folder.CotabMageSlotRows, module.CotabMageSlotRows);
         Assert.Null(CotabFight.MageSlotRows(stats with { MageSlotRows = null }, PorRulesProfiles.Cotab13));

@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -706,11 +706,11 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 - The Curse importer writes `audio/dos/pcsound.json` with PoR's reader (`PorSoundDriver`, by code; `CotabSound`):
   `driver` `por-1.3` (the same sequencer), `commands` **`cotab-1.3`**, `cueTable` 0x25AC and the 16 `cueWords`
   themselves (Curse's module has no `rules/program.json` to read them from).
-- Engine: `PcSoundPlayer(…, unit: PcSoundCommandUnit.Cotab13)` (`PorSound.Unit`, `PorModule.Sound()`,
+- Engine: `PcSoundPlayer(…, unit: PcSoundCommandUnit.Cotab13)` (`PorSound.Unit`, `GameModule.Sound()`,
   `CotabGameDirectory.Sound()`): `StartUp()` installs and leaves the timer, `Cue`/`Command` program at once,
   `BeginResident`/`EndResident` do nothing, 255 uninstalls, 15 and refused words are ignored. Not wired yet: Curse's
   callers (cue points, the DAX and overlay-load cuts, Ctrl-S's command 0 / 1) belong to the Curse engine port.
-- Amiga Curse's sound is a later item (G8), not read.
+- Amiga Curse's sound: §8 (another port, its own players).
 
 ## 7. Open `[?]`
 
@@ -723,3 +723,112 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 - Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6).
 - Curse (§6): what selects the missile routine's second cue; why the overlay-load brackets call the unit heads; the
   Ctrl-S set at 0x083F:00E2; no DOSBox-X check yet.
+
+## 8. Curse of the Azure Bonds Amiga v1.0 (P)
+
+Read s139 from disk 1's program `Curse` (3 hunks: code h0, data h1, BSS h2; Aztec-style small data: the start-up
+`lea h1+0x7FFE, a4` at h0 +0x43C50, and every call `jsr d16(a4)` goes through a `jmp abs.l` table in h1). Ghidra:
+`~/snap/ghidra/common/cotabamiga10` (retrore, image base 0x10000, `h0:XXXX` = hunk 0 offset); Ghidra finds few of
+the A4-table callees, so the routines here were read with capstone and a script that resolves the table. **Another
+port**: nothing of PoR Amiga's players (§5); its own files `SOUNDS.GLB` and `CURSE.SLB` on disk 1 (`DISKA/`).
+
+### 8.1 The dispatcher (h0:2ed98)
+
+`Sound(word)`: words 0..18 and 255, anything else returns. The words are the DOS program's (§6.3): every caller pushes
+the word the DOS call site pushes (cast 2, Lightning Bolt 8, Fireball 11 at h0:30650 / 30644 / 30638, as OVR 0x2F4EF /
+0x2F4E4 / 0x2F4D5 …).
+
+| Word | What |
+|---|---|
+| 0 | sound off, when on (h0:2f044: the flag A4−0x4620 := 0, then the four volumes 0 and DMACON off, h0:42456) |
+| 1 | sound on, when off |
+| 2–12 | sample word − 2 of `SOUNDS.GLB` (§8.2) |
+| 13 | PlaySong(0): the title song (DOS: tune 12, the introduction, h0:2126c) |
+| 14 | the battle fanfare (h0:2ee2e), at the fight start h0:5612 after word 255 |
+| 16, 17 | PlaySong(1), PlaySong(2) |
+| 18 | wait while a song voice is active, running the sequencer (h0:2ef54) |
+| 255 | stop the songs (h0:3a898) |
+| 15 | nothing (DOS: the exit countdown, copy protection) |
+
+Callers of the Amiga-only words: 14 at h0:5622 (the fight start, before the battle-begins line); 16 at h0:2d8e8 (the
+loot routine h0:2d8d2, first thing after its set-up, before it builds the loot menu line) and at h0:2ca6c (a scene
+shown once per a flag A4−0x62CE, a picture drawn, a 300-unit delay and a palette fade, then word 18: which scene `[?]`);
+17 at h0:2dec0 under the party-destroyed message, then 255 after the key (h0:2ded6);
+18 also at h0:56ac (fight start; no song is playing by then). The DOS words 0 / 1 around disk loads are not sent by
+the Amiga port (its loader has no sound call).
+
+### 8.2 Samples (`SOUNDS.GLB`, the player h0:42056)
+
+- **File**: "GLIB", a long (file size), a word count (11) at 8, the type "DIG8" at 12, count + 1 long offsets at 16
+  (the last = the size). Entry: a word **rate** (7418 for all eleven), a long length, the signed 8-bit samples
+  (lengths 6760, 7120, 10560, 5824, 8960, 2240, 4032, 2272, 185, 7264, 460; entry 8's odd length pads its slot to 192).
+- **Load**: word 2..12 reads entry word − 2 from the open file into a 0xE000-byte buffer (h0:3cd4e, GLIB checked).
+- **Play** `h0:42056(1, entry)`: only with the sound flag set. Period = (3 579 545 + rate / 2) / rate = **483** (the NTSC
+  colour clock; on a PAL machine the sample plays at 3 546 895 / 483 = 7343 Hz). A sample still playing is aborted
+  (AbortIO on both requests), min(0x2C00, length) bytes are copied to chip memory, then one audio.device CMD_WRITE each
+  on **channels 0 and 1** (left and right: the same sample on both), volume **0x2D** (45 of 64), one cycle. The count
+  argument (1) repeats the play with a key check between (h0:39c98). The program does not wait for the end.
+- Engine: `CotabAmigaSound.PlaySample`: Paula channels 0 and 1 from the copy, DMA off when one cycle has played
+  (audio.device's end; an odd length plays its whole words `[?]`).
+
+### 8.3 Songs (`CURSE.SLB`, the sequencer h0:3ac12, the music task h0:3ff8e)
+
+- **File**: "SLBR", a long (size), the song count byte (3) at 8, then count + 1 big-endian words from 10: each song's
+  offset from the end of this table, the last the songs' total size (h0:3a9b6). Song: a word **tempo**, a byte
+  **velocity**, a byte **voice count** (3 in each), 5 words: each voice's offset from the song's byte 14.
+- **Clock**: the music task (`Music.task`, h0:3ff8e) asks timer.device (UNIT_MICROHZ) for 10 000 µs, then reads the
+  system time as seconds × 200 + µs / 5000 (h0:3f89e: **5 ms units**) and runs the sequencer pass with it.
+- **Start** `h0:3aaee(n, now)`: each voice: velocity from the header, state 3 (off), tempo divisor
+  **105 · tempo / 24 000** (h0:3a93a; song 0: 0x4800 → 80), remainder 0, next time = now.
+- **Pass** `h0:3ac12(now)`: each of the 5 voice slots whose time ≠ 0 and ≤ now takes **one** event:
+  - state 0 (a repeated note's gap): the note stops, state 3, time + 1;
+  - command pairs (byte > 0x80, ≠ 0xFF): **0x81 x** stops the note (state 3) and stores x in a per-channel byte that
+    nothing reads; **0x84 x** velocity := x; others skipped;
+  - **0xFF**: the voice ends (time 0, note stopped);
+  - a note or rest **(n, code)**: duration (h0:3a962) = 0x6900 >> (code & 7), × 1.5 with bit 3 (halved first), ×
+    k / (k + 1) with k = (code & 0x30) >> 3 (quotient first); time += duration / divisor, the remainder carried (a
+    full divisor adds 1). n = 0x80 is a rest (the note stops). Else the note sounds unless the voice is tied on
+    (state 2) or the music flag A4−0x1A28 is clear (a note still sounding is stopped first). Code bit 6 ties it to the
+    next note (state 2); a next note of the same pitch makes a gap: time − 1, state 0; else state 1.
+  - When a voice ended and no voice is left: the loop song A4−0x1A2A restarts, else the channels are silenced. Every
+    caller leaves the loop song at −1 (PlaySong h0:3abca keeps it; h0:3aabe, the looping start, has no caller): **each
+    song plays once**. Lengths (engine): song 0 104.6 s, song 1 3.88 s, song 2 2.15 s.
+- **Notes** (h0:425f8 → h0:424b8), Paula written directly, voice v on channel v (voice 4: nothing). Period = the table
+  at A4−0x50FA (12 words: 760 717 677 639 603 569 537 507 479 452 427 403) for n mod 12, shifted left (lower octave)
+  or right by n / 12 − 5, at most 2. Then by period: < 375 waveform A (18 bytes, 9 words) at the period; < 750 B (54
+  bytes) at (period + 1) / 3; else C (108 bytes) at (period + 3) / 6; volume velocity / 8 + 3; DMA on (the channel's
+  new waveform takes effect at its next reload, the hardware's way). Period or velocity 0: volume 0, DMA off. The three
+  waveforms (A4−0x50E0, −0x50CE, −0x5098) are single sawtooth cycles at three resolutions, copied to chip memory at
+  start-up (h0:42290), which also sets every channel to waveform A, length 9, period 250, volume 0.
+- **The flags**: A4−0x4620 the sound flag (notes and samples; start-up 1); A4−0x1A28 the music flag (only the key beep
+  h0:39d72 clears and sets it).
+
+### 8.4 The fanfare (word 14, h0:2ee2e) and the beep
+
+Silence, then five chords on channels 0–2 through h0:424b8 at velocity 0x7F (volume 18): (0x2F8, 0x7EC, 0xBE0),
+(0x1FB, 0x5F0, 0x7EC), (0x17C, 0x3F6, 0x5F0), (0xFD, 0x2F8, 0x3F6), (0xBE, 0x1FB, 0x2F8), each held 2 × 7 ticks of the
+72 Hz clock (h0:39d3c; h0:3f83a = seconds × 72 + µs / 13 888), the last 8 × 7, then silence: 1.56 s, which the program
+waits out (running the sequencer and flushing keys at the end). The beep h0:39d72 (called by input routines
+h0:3a266 …, `[?]` which keys): music flag off, channel 2 period 0x12D velocity 0x7F for 5 ticks of that clock, silent for
+1 more, music flag on; not ported.
+
+### 8.5 Engine, module and Client (s139)
+
+- Import: `goldbox-import cotab GAMEDIR OUTDIR --amiga AMIGADIR` (the unpacked disk 1) writes
+  `audio/amiga/cotab-sound.json` (`CotabAmigaSoundImport`: the files, and the program checked at the A4 load and the
+  four table reads h0:422c6 / 422ec / 4230e / 4261c).
+- `CotabAmigaSound` (Core): the dispatcher, the sample player, the sequencer at 10 ms passes on the 200 Hz clock, the
+  note routine and the fanfare, through `PaulaSynth` (PAL clock, the A500 output stage). Tests:
+  `CotabAmigaSoundTests` (`GOLDBOX_COTAB_AMIGA_DIR`); `goldbox-tools cotab-amiga-sound` renders words to a WAV.
+- Client: SOUND AMIGA on a Curse module with this file plays it: the DOS cues by their words (the gate words 0 / 1
+  dropped), PoR's Amiga song hooks ignored, and the Amiga-only words at the fight start (255, 14, waited out), the loot
+  routine (16) and the party destroyed (17, then 255 after the key).
+- **D (FS-UAE 3.2.35, A500 PAL, Kickstart 1.3, disk 1 + 2, no input; s139):** the program boots into the title and
+  plays word 13, then runs its demo. The recording's title song against the engine's render of word 13: the same notes
+  frame for frame (semitone spectrogram, alignment correlation 0.92), the same pitch (a long note 779–780 Hz in both),
+  and no tempo drift (the two stay within 50 ms over 95 s: the music task's 10 ms requests add nothing measurable). The
+  demo's ambush fight opens with the fanfare (correlation 0.978 against the render of word 14, chords and holds); its
+  short sounds are words 10 (the step, sample 8) and 12 (sample 10), the same on both sides. The Client plays as a PAL
+  A500, as the capture.
+- `[?]`: the scene of h0:2ca6c; the beep's callers.
+

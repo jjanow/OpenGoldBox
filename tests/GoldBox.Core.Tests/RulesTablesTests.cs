@@ -67,7 +67,7 @@ public class RulesTablesTests
     public void The_module_tables_equal_the_program_tables_with_and_without_the_decoded_files()
     {
         var p = Original.Value;
-        foreach (var m in new[] { PorModuleData.Open().Program()!, PorModule.Open(MiniModule(decoded: false)).Program()! })
+        foreach (var m in new[] { PorModuleData.Open().Program()!, GameModule.Open(MiniModule(decoded: false)).Program()! })
         {
             Assert.Equal(PorRoundTrip.Describe(p), PorRoundTrip.Describe(m));
             for (int id = 1; id <= Core.Game.SpellTable.Count; id++)
@@ -111,7 +111,7 @@ public class RulesTablesTests
             Find(d[TempleDocument.RelativePath]["heals"]!, "index", 1)["name"] = "Edited";
             Find(d[CombatMapDocument.RelativePath]["terrain"]!["entries"]!, "terrain", 5)["moveCost"] = 7;
         });
-        var m = PorModule.Open(dir).Program()!;
+        var m = GameModule.Open(dir).Program()!;
         Assert.Equal(99, m.Spells()![1].CastTime);
         Assert.Equal(2222, m.ExperienceTable()![2 * 14 + 2]);
         var lt = m.LevelTables()!;
@@ -130,20 +130,20 @@ public class RulesTablesTests
     [PorFact]
     public void The_rules_profile_checks_the_decoded_files()
     {
-        var missing = PorModule.Open(MiniModule(d => d.Remove(TurnUndeadDocument.RelativePath)));
+        var missing = GameModule.Open(MiniModule(d => d.Remove(TurnUndeadDocument.RelativePath)));
         Assert.Contains("rules/turnUndead.json", Assert.Throws<RulesTablesException>(() => missing.Program()).Message);
 
-        var other = PorModule.Open(MiniModule(d => d[SpellsDocument.RelativePath]["profile"] = "por-1.2"));
+        var other = GameModule.Open(MiniModule(d => d[SpellsDocument.RelativePath]["profile"] = "por-1.2"));
         Assert.Contains("por-1.2", Assert.Throws<RulesTablesException>(() => other.Program()).Message);
 
-        var bad = PorModule.Open(MiniModule(d => Find(d[TurnUndeadDocument.RelativePath]["rows"]!, "row", 2)["columns"]![0] = 200));
+        var bad = GameModule.Open(MiniModule(d => Find(d[TurnUndeadDocument.RelativePath]["rows"]!, "row", 2)["columns"]![0] = 200));
         Assert.Throws<RulesTablesException>(() => bad.Program());
 
         var dir = MiniModule();
         var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, ModuleManifest.FileName)))!;
         manifest["rules"] = "frua";
         File.WriteAllText(Path.Combine(dir, ModuleManifest.FileName), manifest.ToJsonString());
-        Assert.Throws<UnknownRulesProfileException>(() => PorModule.Open(dir).Program());
+        Assert.Throws<UnknownRulesProfileException>(() => GameModule.Open(dir).Program());
     }
 
     [Fact]

@@ -38,6 +38,7 @@ public class ModuleSchemaTests
         OverlandDocument.RelativePath => typeof(OverlandDocument),
         PcSoundDocument.RelativePath => typeof(PcSoundDocument),
         AmigaSoundDocument.RelativePath => typeof(AmigaSoundDocument),
+        CotabAmigaSoundDocument.RelativePath => typeof(CotabAmigaSoundDocument),
         AmigaIconColoursDocument.RelativePath => typeof(AmigaIconColoursDocument),
         AmigaTextPensDocument.RelativePath => typeof(AmigaTextPensDocument),
         ItemTypesDocument.RelativePath => typeof(ItemTypesDocument),

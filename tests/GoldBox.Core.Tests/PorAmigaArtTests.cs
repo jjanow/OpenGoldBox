@@ -188,8 +188,8 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.NotNull(pairs);
         Assert.True(PorAmigaArt.IconPairsAgree(pairs));
         Assert.True(report.Amiga!.IconColours);
-        Assert.Equal(pairs, PorModule.Open(dir).AmigaIconPairs());
-        var r = PorAmigaArt.Check(PorAmigaData.Dir!, PorModule.Open(dir));
+        Assert.Equal(pairs, GameModule.Open(dir).AmigaIconPairs());
+        var r = PorAmigaArt.Check(PorAmigaData.Dir!, GameModule.Open(dir));
         Assert.Equal(1, r.Checked["AMIGA ICON COLOURS"]);
         Assert.Empty(r.Mismatches);
         // Not the program: no pairs.
@@ -203,7 +203,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
     [PorAmigaFact]
     public void The_icon_pens_are_what_the_amiga_icon_art_uses()
     {
-        var module = PorModule.Open(Imported.Value.Dir);
+        var module = GameModule.Open(Imported.Value.Dir);
         var counts = new int[16, 16];
         foreach (var file in new[] { "CHEAD", "CBODY" })
             for (int id = 0; id < 256; id++)
@@ -252,7 +252,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Equal(508, amiga.Pictures);
         Assert.Equal(["sprit 1", "sprit 9", "sprit 120"], amiga.Skipped);
         Assert.Empty(amiga.NotPictures);
-        var r = PorAmigaArt.Check(PorAmigaData.Dir!, PorModule.Open(dir));
+        var r = PorAmigaArt.Check(PorAmigaData.Dir!, GameModule.Open(dir));
         output.WriteLine(string.Join(", ", r.Checked.Select(kv => $"{kv.Key} {kv.Value}")));
         Assert.Empty(r.Mismatches);
         Assert.Equal(508, r.Checked["AMIGA ART"]);
@@ -269,7 +269,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         var path = Path.Combine(dir, AmigaSoundDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
         var doc = (AmigaSoundDocument)System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(path), typeof(AmigaSoundDocument), ModuleSchemas.Strict)!;
         Assert.Equal(AmigaSoundDocument.DriverPor10, doc.Driver);
-        var fromModule = PorModule.Open(dir).AmigaSound()!;
+        var fromModule = GameModule.Open(dir).AmigaSound()!;
         var direct = PorAmigaSound.Read(File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program))!;
         Assert.Equal(direct.Music, fromModule.Music);
         Assert.Equal(direct.MusicRelocs, fromModule.MusicRelocs);
@@ -278,7 +278,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Equal(direct.EffectSamples, fromModule.EffectSamples);
         Assert.Equal([5, 9, 8, 10, 12, 11, 6, 11, 4, 7, 0, 2, 2], fromModule.Cues);
         // A module without the overlay has none.
-        Assert.Null(PorModule.Open(PorModuleData.Dir).AmigaSound());
+        Assert.Null(GameModule.Open(PorModuleData.Dir).AmigaSound());
     }
 
     [PorAmigaFact]
@@ -350,7 +350,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
             Assert.Contains(px.Skip(panel.ScreenRow * AmigaIntro.Width).Take(panel.Rows * AmigaIntro.Width), v => v != 0);
             Assert.Equal(!panel.Second, pal.AsSpan().SequenceEqual(titlePalette));
         }
-        var module = PorModule.Open(Imported.Value.Dir);
+        var module = GameModule.Open(Imported.Value.Dir);
         for (int i = 0; i < PorAmigaArt.PanelCount; i++)
         {
             var a = module.Art("INTRO", PorAmigaArt.FirstPanelId + i, PorArtChoice.Best)!;
@@ -365,7 +365,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
     public void Art_picks_the_variant_and_falls_back_to_dos()
     {
         var (dir, _) = Imported.Value;
-        var module = PorModule.Open(dir);
+        var module = GameModule.Open(dir);
         var palettes = PorAmigaArt.Palettes(File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program));
 
         var dosPic = module.Art("PIC1", 1, PorArtChoice.Dos)!;
@@ -394,7 +394,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
             module.Art(DosFile(module, "SPRIT", 0), 0, PorArtChoice.Dos)!.Frames.Count);
     }
 
-    private static string DosFile(PorModule module, string container, int id) =>
+    private static string DosFile(GameModule module, string container, int id) =>
         Enumerable.Range(1, 8).Select(d => container + d).First(f => module.Picture(f, id) is not null);
 
     // ---- the rune font (docs/re/ecl-format.md "PROTECT", PorAmigaRunes) ----
@@ -488,7 +488,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
     {
         var (dir, report) = Imported.Value;
         Assert.True(report.Amiga!.RuneFont);
-        var module = PorModule.Open(dir);
+        var module = GameModule.Open(dir);
         var r = PorAmigaArt.Check(PorAmigaData.Dir!, module);
         Assert.Empty(r.Mismatches);
         Assert.Equal(1, r.Checked["AMIGA RUNE FONT"]);
@@ -634,7 +634,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
     {
         var (dir, report) = Imported.Value;
         Assert.True(report.Amiga!.TextFont);
-        var module = PorModule.Open(dir);
+        var module = GameModule.Open(dir);
         var r = PorAmigaArt.Check(PorAmigaData.Dir!, module);
         Assert.Empty(r.Mismatches);
         Assert.Equal(1, r.Checked["AMIGA TEXT FONT"]);
@@ -724,7 +724,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
 
         var (dir, report) = Imported.Value;
         Assert.True(report.Amiga!.Frame);
-        var module = PorModule.Open(dir);
+        var module = GameModule.Open(dir);
         var r = PorAmigaArt.Check(PorAmigaData.Dir!, module);
         Assert.Empty(r.Mismatches);
         Assert.Equal(1, r.Checked["AMIGA FRAME"]);

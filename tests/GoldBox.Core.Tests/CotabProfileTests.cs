@@ -111,7 +111,7 @@ public class CotabProfileTests(ITestOutputHelper output)
         var root = Path.Combine(tmp.Path, "cotab");
         Directory.CreateDirectory(root);
         new ModuleManifest { FormatVersion = "0.1", Id = "cotab", Vm = "ecl-cotab-1.3" }.Save(root);
-        Assert.Same(C, GoldBox.Data.Module.Por.PorModule.Open(root).VmProfile); // PorModule.Playable: PoR's and Curse's sets
+        Assert.Same(C, GoldBox.Data.Module.GameModule.Open(root).VmProfile); // GameModule.Playable: PoR's and Curse's sets
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
@@ -30,7 +31,7 @@ public static class PorEngineSave
 
     /// <summary>The identity of the content a game runs on: a module's, or <c>por</c> with no hash for a game folder.</summary>
     public static SaveModuleRef Identity(IGameContent content) =>
-        content is PorModule m ? Identity(m.Modules) : new SaveModuleRef { Id = "por" };
+        content is GameModule m ? Identity(m.Modules) : new SaveModuleRef { Id = "por" };
 
     /// <summary>
     /// Converts an original save: <paramref name="savgam"/> (13,137 bytes) and the party's files, read by

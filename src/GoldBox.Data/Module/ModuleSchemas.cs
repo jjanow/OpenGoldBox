@@ -42,6 +42,7 @@ public static class ModuleSchemas
         ("overland.schema.json", typeof(OverlandDocument)),
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),
+        ("cotab-amiga-sound.schema.json", typeof(CotabAmigaSoundDocument)),
         ("amiga-icon-colours.schema.json", typeof(AmigaIconColoursDocument)),
         ("amiga-text-pens.schema.json", typeof(AmigaTextPensDocument)),
         ("amiga-overland-recovery.schema.json", typeof(AmigaOverlandRecoveryDocument)),

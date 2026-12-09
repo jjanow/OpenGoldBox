@@ -153,6 +153,10 @@ public static class CotabTextCatalog
         ["Msg.GameSpeedPrompt"] = 0x1AABD,
         ["Msg.AlterPrompt"] = 0x1AC65,
         ["Msg.PicsExit"] = 0x1ACA1,
+        ["Msg.CotabPicsOn"] = 0x1AC6D, // hand: Alter's Pics tpov_009d:1d38 (CS:1CFF–1D32), Curse's own words
+        ["Msg.CotabAnimationOn"] = 0x1AC77,
+        ["Msg.CotabAnimationOff"] = 0x1AC86,
+        ["Msg.CotabPicsOff"] = 0x1AC96,
         ["Msg.RestTime"] = 0x2B35E,
         ["Msg.RestMenu"] = 0x2B460, // hand: the rest-time menu tpov_00b6:0751 (CS:070A), Curse's own words and keys
         ["Msg.PartyHealed"] = 0x2B5DD,
@@ -565,7 +569,7 @@ public static class CotabTextCatalog
             or "PartyMsg.NewFileName" or "PartyMsg.Reroll" or "PartyMsg.SaveCharacter" or "PartyMsg.SaveCharacterEnd"
             or "PartyMsg.IconNoColour" or "PartyMsg.ChangeHeading" or "PartyMsg.ChangeNotQualified" or "PartyMsg.ChangeSelect"
             or "PartyMsg.ChangeIsNow" or "PartyMsg.ChangeIsNowEnd" or "PartyMsg.PickSelect" or "PartyMsg.SaveNoRoom"
-            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
+            or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("Msg.Cotab", StringComparison.Ordinal) || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
             || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
             || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal)
             || k.StartsWith(IntroKey, StringComparison.Ordinal) || k is "PartyMsg.FreeTrainingOn" or "PartyMsg.FreeTrainingOff")

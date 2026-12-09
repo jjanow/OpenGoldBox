@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Play;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por.Dosbox;
@@ -33,7 +34,7 @@ public class ViewPictureProgramTests
     public void Picture_frames_and_sprites_match_the_program_window()
     {
         using var doc = DrawProgramTests.Load(File_!);
-        var pictures = new ViewPictures(PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
+        var pictures = new ViewPictures(GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!)));
         var fails = new List<string>();
         int n = 0, sprites = 0, nil = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())

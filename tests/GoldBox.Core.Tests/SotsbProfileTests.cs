@@ -137,7 +137,7 @@ public class SotsbProfileTests(ITestOutputHelper output)
         var root = Path.Combine(tmp.Path, "sotsb");
         Directory.CreateDirectory(root);
         new ModuleManifest { FormatVersion = "0.1", Id = "sotsb", Vm = "ecl-sotsb-1.3" }.Save(root);
-        var e = Assert.Throws<EclProfileNotRunnableException>(() => GoldBox.Data.Module.Por.PorModule.Open(root));
+        var e = Assert.Throws<EclProfileNotRunnableException>(() => GoldBox.Data.Module.GameModule.Open(root));
         Assert.Same(S, e.Profile);
     }
 

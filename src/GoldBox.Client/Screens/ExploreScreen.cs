@@ -76,6 +76,21 @@ public sealed class ExploreScreen : IScreen
         : _player.ViewPicture;
 
     /// <summary>
+    /// The shown picture's frame delays as Curse's loader left the set: with animation off at its load
+    /// (<see cref="GoldBox.Core.Ecl.EclMemory.LoadedPictureFirstFrameOnly"/>) a PIC set has its first frame only. PoR: every frame.
+    /// </summary>
+    private IReadOnlyList<uint> ShownDelays(ViewPicture shown)
+    {
+        var delays = _art.Pictures.Delays(shown);
+        var m = _game.Memory;
+        if (!CotabPictures.Applies(m))
+            return delays;
+        bool firstOnly = shown.Kind == ViewPictureKind.Picture && m.LoadedPictureName == CotabPictures.PicFile
+            && m.LoadedPicture == shown.Id ? m.LoadedPictureFirstFrameOnly : CotabPictures.FirstFrameOnly(m, CotabPictures.PicFile);
+        return CotabPictures.LoadedFrames(delays, firstOnly);
+    }
+
+    /// <summary>
     /// The loot menu's picture: 0x644B redraws the screen for DS:49F3 = 6 (START 0x3379, case 6 at 0x3458), which shows
     /// PIC block 1 through the same call as the camp's (0x3D0:0x2A) and draws no position line (read s21; DOSBox-X: the
     /// treasure chest).
@@ -859,12 +874,12 @@ public sealed class ExploreScreen : IScreen
         if (_player.PictureRecolour?.TakeHandoff() is { } handoff) // $4CFF's menu wait ended: one index for both ways
             _anim.Resume(handoff.Shown, handoff.Next);
         for (int steps = _player.TakePictureFrameSteps(); steps > 0; steps--) // Curse's CALL $6803
-            _anim.CallStep(shown is null ? 0 : _art.Pictures.Delays(shown).Count);
+            _anim.CallStep(shown is null ? 0 : ShownDelays(shown).Count);
         bool everyPass = _runner.Pending is ChoiceRequest { EveryPass: true } or HallMenuRequest { EveryPass: true }
             or KeyRequest { EveryPass: true };
         if ((everyPass || _runner.Pending is ChoiceRequest { Animates: true }) && shown is not null)
         {
-            var delays = _art.Pictures.Delays(shown);
+            var delays = ShownDelays(shown);
             if (everyPass) // $4AFF ≠ 0: a frame on every pass (0x2CDD6), one Client update each (ScriptRunner.EveryPass)
                 delays = new uint[delays.Count];
             _anim.Tick(_clock.Elapsed, delays, _runner.AnimationSpeed);

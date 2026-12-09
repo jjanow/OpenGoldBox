@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Game;
@@ -38,7 +39,7 @@ public class EndGameAnimationProgramTests
     public void Frame_order_hold_times_and_the_last_frame_match_the_program()
     {
         using var doc = DrawProgramTests.Load(File_!);
-        IGameContent content = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!));
+        IGameContent content = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!));
         var pictures = new ViewPictures(content);
         var fails = new List<string>();
         int n = 0, totalHolds = 0, totalPhaseOff = 0;

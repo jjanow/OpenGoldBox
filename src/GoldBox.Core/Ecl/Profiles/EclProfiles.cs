@@ -10,7 +10,7 @@ public sealed class UnknownEclProfileException(string name)
 }
 
 /// <summary>
-/// A VM profile the engine knows but a game host cannot run: the PoR module host (<c>PorModule</c>) and its
+/// A VM profile the engine knows but a game host cannot run: the PoR module host (<c>GameModule</c>) and its
 /// encounter, combat and rules code are PoR's; the SotSB handler set runs only in the headless VM so far.
 /// </summary>
 public sealed class EclProfileNotRunnableException(EclProfile profile)

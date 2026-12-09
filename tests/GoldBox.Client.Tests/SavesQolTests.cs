@@ -253,7 +253,7 @@ public class SavesQolTests
     public void A_fresh_module_names_every_place_as_the_old_table_did()
     {
         var dos = Dir()!;
-        var module = PorModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
+        var module = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(dos));
         static string Old(int type, int map, int block) => type switch
         {
             2 => "WEST WILDERNESS",

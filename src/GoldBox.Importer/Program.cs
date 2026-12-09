@@ -1,9 +1,10 @@
+using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
 const string usage = """
     usage: goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
-           goldbox-import cotab GAMEDIR OUTDIR [--no-verify]
+           goldbox-import cotab GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR or Curse)
@@ -14,6 +15,8 @@ const string usage = """
              disks ('program' from disk A, the .dax files from disk B): their art is added as the Amiga overlay.
       cotab  Curse of the Azure Bonds (DOS), first part: scripts, maps, areas, monsters, item / effect / treasure
              lists, the DOS art and the shipped save (no item table or program tables yet; the report's notes name them).
+             AMIGADIR holds the unpacked Amiga v1.0 disks ('Curse' and DISKA's SOUNDS.GLB / CURSE.SLB): their sound
+             is added (audio/amiga/cotab-sound.json).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -55,7 +58,7 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
         var bytes = File.ReadAllBytes(savgam);
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
         // Opened as content: a Curse save goes into whichever module the caller names, checked by profile below.
-        var target = cotabSave ? PorModule.OpenContent(moduleDir) : PorModule.Open(moduleDir);
+        var target = cotabSave ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         if (cotabSave && target.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13)
             throw new FormatException($"{savgam} is a Curse save; the module runs {target.VmProfile.Name}");
         var folder = Path.GetDirectoryName(Path.GetFullPath(savgam))!;
@@ -83,17 +86,26 @@ if (args is ["detect", var detectDir])
 }
 if (args.Length >= 3 && args[0] == "cotab")
 {
-    bool cotabVerify = true;
-    if (args.Length > 4 || (args.Length == 4 && args[3] != "--no-verify"))
+    bool cotabVerify = true, cotabBad = false;
+    string? cotabAmiga = null;
+    for (int i = 3; i < args.Length && !cotabBad; i++)
+    {
+        if (args[i] == "--no-verify")
+            cotabVerify = false;
+        else if (args[i] == "--amiga" && i + 1 < args.Length)
+            cotabAmiga = args[++i];
+        else
+            cotabBad = true;
+    }
+    if (cotabBad)
     {
         Console.Error.WriteLine(usage);
         return 2;
     }
-    cotabVerify = args.Length == 3;
     PorImportReport cotab;
     try
     {
-        cotab = GoldBox.Data.Module.Cotab.CotabImporter.Import(args[1], args[2]);
+        cotab = GoldBox.Data.Module.Cotab.CotabImporter.Import(args[1], args[2], cotabAmiga);
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
     {
@@ -103,7 +115,7 @@ if (args.Length >= 3 && args[0] == "cotab")
     PrintReport(cotab, args[2]);
     if (!cotabVerify)
         return 0;
-    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.CotabGameDirectory(args[1]), PorModule.OpenContent(args[2])));
+    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.CotabGameDirectory(args[1]), GameModule.OpenContent(args[2])));
 }
 if (args is ["schemas", var schemaDir])
 {
@@ -144,7 +156,7 @@ PrintReport(report, outDir);
 
 if (!verify)
     return 0;
-var module = PorModule.Open(outDir);
+var module = GameModule.Open(outDir);
 var rt = PorRoundTrip.Check(new PorGameDirectory(gameDir), module);
 if (amigaDir is not null)
     rt.Add(PorAmigaArt.Check(amigaDir, module));

@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Module.Por;
@@ -19,7 +20,7 @@ public static class PorModuleData
     public static PorImportReport Report => Imported.Value.Report;
 
     /// <summary>A fresh reader of the imported module (its caches are per instance).</summary>
-    public static PorModule Open() => PorModule.Open(Dir);
+    public static GameModule Open() => GameModule.Open(Dir);
 
     private static (string, PorImportReport) Import()
     {

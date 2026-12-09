@@ -937,9 +937,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public IReadOnlyList<uint> PictureDelays(int block)
     {
         var content = Game()?.Content;
-        return content?.Picture($"PIC{memory().Disk}", block) is { Count: > 0 } frames
+        IReadOnlyList<uint> delays = content?.Picture($"PIC{memory().Disk}", block) is { Count: > 0 } frames
             ? [.. frames.Select(f => f.Delay ?? 0)]
             : [];
+        // Curse's end animation loads its PIC set then (tpov_00ac:0b79 → tpov_0110:0103): animation off keeps frame 1.
+        return IsCotab() ? GoldBox.Core.Explore.CotabPictures.LoadedFrames(delays,
+            GoldBox.Core.Explore.CotabPictures.FirstFrameOnly(memory(), GoldBox.Core.Explore.CotabPictures.PicFile)) : delays;
     }
 
     /// <summary>The frame delays of an end-game animation block (FINAL of the disk, else of any disk), or null.</summary>
@@ -1349,6 +1352,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // The fight start's line on the area screen (0xE430–0xE452). The program shows it before the arena is built;
         // the build draws nothing and only the arena's own dice, so showing it after FightKit.Create changes nothing.
         PlaySong?.Invoke(2);
+        // Curse's Amiga port (h0:5612, the fight start): stop, then the fanfare (word 14), which the program waits out.
+        if (IsCotab())
+        {
+            CotabAmigaCommand?.Invoke(255);
+            CotabAmigaCommand?.Invoke(14);
+        }
         Chooser.BattleBegins(fight.Program);
         Chooser.Attach(fight);
         fight.State.Sound = Sound;
@@ -1371,7 +1380,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         OtherLayout();
         Interface = Venue.Loot;
         if (IsCotab())
+        {
             GoldBox.Core.Explore.CotabPictures.PicLoaded(memory(), GoldBox.Core.Explore.CotabPictures.LootPicture); // tpov_00ed:2a29 mode 6
+            CotabAmigaCommand?.Invoke(16); // the Amiga port's loot routine starts song 1 (h0:2d8e4)
+        }
         PartyMenuUnder = false; // the window 03F1:02E8 (1, 1, 38, 22) over the whole page, then START 0x3379 case 6
         LootDrawn = false;
         var camp = CampContextFor(t);
@@ -1400,6 +1412,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void PartyDestroyed(EncounterState state)
     {
         PlaySong?.Invoke(5);
+        // Curse's Amiga port (h0:2dec0): song 2 under the message, stopped after the key (h0:2ded6, word 255).
+        if (IsCotab())
+            CotabAmigaCommand?.Invoke(17);
         var t = Resources.Texts;
         var box = new TextWindow(1, 1, 38, 22);
         // Curse (tpov_0045:17a2, the defeat branch): the window root:1330 has no title; the text box (2, 5)–(37, 22) in
@@ -1417,6 +1432,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             box.PrintIn(2, 5, 37, 22, t[Msg.MonstersRejoice], clear: true, colour: 10);
             Window = box.WindowLines();
             runner.Ask(new KeyRequest(t[Msg.PressAnyKey]) { Original = t.Raw(Msg.PressAnyKey) });
+            if (IsCotab())
+                CotabAmigaCommand?.Invoke(255);
         }
         finally
         {
@@ -1425,6 +1442,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             KeepsCombatRow24 = false;
         }
     }
+
+    /// <summary>
+    /// Curse's Amiga sound words with no DOS cue (<see cref="GoldBox.Client.Audio.ClientAudio.CotabCommand"/>,
+    /// docs/re/sound.md §8.1); null without Curse's Amiga sound.
+    /// </summary>
+    public Action<int>? CotabAmigaCommand { get; set; }
 
     // ---- ECL DAMAGE (GAME.OVR 0x34BB, the line routine 0x959F; DOSBox-X s22) ----------------------------------------
 
@@ -2065,6 +2088,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
+            CotabPics = IsCotab(), // Alter's Pics tpov_009d:1d38
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
             Care = CampCare,
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false))

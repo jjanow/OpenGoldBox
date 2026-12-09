@@ -135,11 +135,11 @@ public class EclProfileTests
             return root;
         }
 
-        Assert.Same(EclProfiles.Por13, PorModule.Open(Module("named", "ecl-por-1.3")).VmProfile);
-        var none = Assert.Throws<ModuleHasNoVmException>(() => PorModule.Open(Module("none", null)));
+        Assert.Same(EclProfiles.Por13, GameModule.Open(Module("named", "ecl-por-1.3")).VmProfile);
+        var none = Assert.Throws<ModuleHasNoVmException>(() => GameModule.Open(Module("none", null)));
         Assert.Equal("none", none.ModuleId);
         Assert.Contains("ecl-por-1.3", none.Message);
-        var e = Assert.Throws<UnknownEclProfileException>(() => PorModule.Open(Module("other", "ecl-dqk")));
+        var e = Assert.Throws<UnknownEclProfileException>(() => GameModule.Open(Module("other", "ecl-dqk")));
         Assert.Equal("ecl-dqk", e.Name);
     }
 
@@ -163,10 +163,10 @@ public class EclProfileTests
         Module("events", null);
         // An add-on on a game runs under the game's VM; its own vm wins over a dependency's.
         Assert.Equal("ecl-por-1.3", ModuleResolver.Open(Module("addon", null, "events", "game")).Vm);
-        Assert.Same(EclProfiles.Por13, PorModule.Open(Path.Combine(tmp.Path, "addon")).VmProfile);
+        Assert.Same(EclProfiles.Por13, GameModule.Open(Path.Combine(tmp.Path, "addon")).VmProfile);
         Assert.Equal("ecl-dqk", ModuleResolver.Open(Module("own", "ecl-dqk", "game")).Vm);
         // No module in the chain names one: no VM, and PoR content refuses it.
         Assert.Null(ModuleResolver.Open(Module("design", null, "events")).Vm);
-        Assert.Throws<ModuleHasNoVmException>(() => PorModule.Open(Path.Combine(tmp.Path, "design")));
+        Assert.Throws<ModuleHasNoVmException>(() => GameModule.Open(Path.Combine(tmp.Path, "design")));
     }
 }

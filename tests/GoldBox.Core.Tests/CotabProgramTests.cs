@@ -75,6 +75,20 @@ public sealed class CotabProgramTests
     }
 
     [CotabFact]
+    public void Alter_pics_words_are_Curses_own()
+    {
+        // tpov_009d:1d38's line (CS:1CFF–1D32): pictures DS:4FD7, animation DS:4FD8 (s139).
+        // The Pascal strings at the catalogue's offsets: lengths 9, 10, 14 and 15 (each word with two trailing
+        // spaces, the menu's separators), the off words one letter longer than the on words; Exit's 4.
+        var t = Curse.Value.Texts();
+        Assert.Equal([9, 10, 14, 15, 4], new[] { "CotabPicsOn", "CotabPicsOff", "CotabAnimationOn", "CotabAnimationOff", "PicsExit" }
+            .Select(k => t["Msg." + k].Length));
+        Assert.All(new[] { "CotabPicsOn", "CotabPicsOff", "CotabAnimationOn", "CotabAnimationOff" },
+            k => Assert.EndsWith("  ", t["Msg." + k]));
+        Assert.Equal(t["Msg.CotabPicsOn"][..4], t["Msg.CotabPicsOff"][..4]);
+    }
+
+    [CotabFact]
     public void Spell_names_run_to_id_100_with_the_unused_ids_empty()
     {
         var o = Curse.Value.Offsets;
@@ -206,7 +220,7 @@ public sealed class CotabProgramTests
         var folder = new CotabGameDirectory(CotabData.Dir!);
         var exe = GoldBox.Characters.CotabProgram.Open(CotabData.Dir!);
         Assert.True(exe.HasCreationTables);
-        foreach (IGameContent content in new IGameContent[] { PorModule.Open(dir), folder })
+        foreach (IGameContent content in new IGameContent[] { GameModule.Open(dir), folder })
         {
             var m = GoldBox.Characters.CotabProgram.FromContent(content);
             Assert.NotNull(m);
@@ -275,7 +289,7 @@ public sealed class CotabProgramTests
         Assert.DoesNotContain(report.Notes, n => n.Contains("not found"));
         Assert.Contains(report.Notes, n => n.Contains($"{CotabTextCatalog.PairedWithPor} of PoR's"));
         // A module's content names items (the words by text key), has the page prompt and the class usability bits.
-        var content = PorModule.Open(dir);
+        var content = GameModule.Open(dir);
         Assert.Equal(Curse.Value.PagePrompt(), content.ModulePagePrompt());
         Assert.Equal(Curse.Value.Program.Ds.Slice(0x3EA2, 8).ToArray().Select(b => (int)b), content.ItemClassBits());
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild"));

@@ -23,7 +23,8 @@ public static class CotabImporter
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
     /// folder that is not Curse's (<see cref="WrongGameFolderException"/>).
     /// </summary>
-    public static PorImportReport Import(string gameDir, string outDir)
+    /// <param name="amigaDir">The Amiga v1.0 disks (unpacked), for <c>audio/amiga/cotab-sound.json</c> (docs/re/sound.md §8); null: none.</param>
+    public static PorImportReport Import(string gameDir, string outDir, string? amigaDir = null)
     {
         var detected = GameDetector.Require(gameDir, GameProfiles.Cotab);
         var game = new CotabGameDirectory(gameDir);
@@ -43,6 +44,12 @@ public static class CotabImporter
         ItemTypes(im, game);
         CotabProgramImport.Run(game, im);
         Sound(game, im, report);
+        if (amigaDir is not null)
+        {
+            ModuleJson.Write(im.Out(CotabAmigaSoundDocument.RelativePath),
+                CotabAmigaSoundDocument.From(CotabAmigaSoundImport.Read(amigaDir)));
+            report.Notes.Add($"Amiga sound: {CotabAmigaSoundDocument.RelativePath} from {amigaDir}");
+        }
         // The shipped save's files are inputs only, as PoR's: the engine save written after the manifest rebuilds them.
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
         {

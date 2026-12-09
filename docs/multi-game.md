@@ -85,7 +85,7 @@ follows the same seam instead of inventing its own. Inputs:
    as PoR's were (method s47).
    The game host: `PorGame` with a `PorGame.Cotab.cs` partial (`FromCotabSave`; ADDNPC through
    `EncounterHost.NpcLoader`; hooks from projects Data cannot reference through `PorPlayer.ConfigureVm`), so the
-   Client keeps its one game type. `PorModule.Playable` lets Curse's handler set into the host. The 3D view's tables
+   Client keeps its one game type. `GameModule.Playable` lets Curse's handler set into the host. The 3D view's tables
    come from `IGameContent.ViewTables()` (Curse: START.EXE by structure, `rules/view.json` in the module).
 6. The Client on Curse, then the Amiga comparison and overlay, then the Curse release. Started: `--module <Curse
    module> [--save X] [--cotab DIR]` loads a save into play (no party menu or `--area` yet: save A without `--save`);

@@ -1,3 +1,4 @@
+using GoldBox.Data.Module;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
@@ -29,7 +30,7 @@ public sealed record PorProgramOffsets
 /// Everything the engine and the Client read from the player's program (START.EXE and GAME.OVR), in one place: the data
 /// segment, the DS offsets of its tables, the view tables, the strings the code segments hold and the spell names.
 /// Built from the program files (<see cref="FromProgram"/>) or from a module's <c>rules/program.json</c> and
-/// <c>text/en.json</c> (<see cref="Module.Por.PorModule"/>); both are read by the same code (<see cref="PorDsTables"/>),
+/// <c>text/en.json</c> (<see cref="Module.Por.GameModule"/>); both are read by the same code (<see cref="PorDsTables"/>),
 /// so a module gives the same tables and texts as the folder it was imported from. Nothing of the program is in our code.
 /// </summary>
 public sealed class PorProgramData
