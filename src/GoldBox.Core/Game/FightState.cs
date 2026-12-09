@@ -158,6 +158,26 @@ public sealed class FightState
     /// </summary>
     public Action<EclCharacter, byte>? CotabStepFaced { get; set; }
 
+    /// <summary>
+    /// Curse's DS:75FE, the AI move / attack pass's "attacking" byte (<c>tpov_005a:0db1</c>): 0 at each pass's top
+    /// (<c>:0ecc</c>), 1 when the remembered target is in reach (<c>:0fdb</c>) or a picked enemy may be attacked
+    /// (<c>:10d0</c>), then, with a ranged weapon readied, the ammunition search's result (<c>:1176</c>,
+    /// <c>tpov_00ed:306c</c>). No other writer: the program never resets it between turns or fights, so the fleeing
+    /// steps at a pass's top (<c>:0e6c</c>) read what the last pass of any creature left. Its one other reader is the AI
+    /// step's map flag (<c>tpov_005a:0cd9</c>, <see cref="CotabStepFaced"/>): display only. Per fight here (decisions).
+    /// </summary>
+    public byte CotabAttacking { get; set; }
+
+    /// <summary>
+    /// Curse's DS:75FF, the panel's pending flag: <c>tpov_00ed:0a2d</c> (the status panel, PoR START 0x1583) draws only
+    /// while it is set and clears it. Every writer sets it and calls the panel at once (the turn start
+    /// <c>tpov_0057:0281</c>, the attack <c>tpov_008d:19db</c>, turn undead, the casts, the free attacks after an
+    /// attack), save the free attacks' <c>tpov_008d:0954</c> at <c>:0ae0</c>, which sets it for each enemy the mover
+    /// leaves and draws only after an attack. So the AI's readying (<c>tpov_005a:1673</c>), whose redraw is the panel
+    /// call alone, draws nothing unless such a step left the flag set (<see cref="MonsterAi.EquipWeaponCotab"/>).
+    /// </summary>
+    public bool CotabPanelPending { get; set; }
+
     // Cells the monster AI (GAME.OVR 0xABCF, docs/re/combat-ai.md) passes to the effect handlers and the map.
     /// <summary>DS:6825: the morale value the trigger-0x11 effects see (morale check 0xBC97).</summary>
     public byte Morale { get; set; }

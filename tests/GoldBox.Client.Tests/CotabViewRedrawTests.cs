@@ -74,6 +74,37 @@ public class CotabViewRedrawTests
     /// $2E10 then redraws with 13 (black). The Client read the cells on every frame (1280 pixels on that page).
     /// </summary>
     [CotabStartMenuFlowTests.CotabDataFact]
+    public void Clearbox_draws_the_party_list_and_position_line_from_memory_unless_the_mode_is_3()
+    {
+        // tpov_003c:2d38 → tpov_00ed:0798 / :2b66, which return at once while DS:4FD3 = 3 (DOSBox-X s132: the demo's
+        // page after its fight shows the dead member's 0 HP, drawn by the CLEARBOX after SAVE 1 → $4BE6).
+        var r = Start();
+        try
+        {
+            var m = r.Game.Memory;
+            var member = m.Party!.Members[0];
+            r.Player.ReleaseRosterNames();
+            r.Player.PositionLineNow();
+            byte hp = member[GoldBox.Core.Ecl.CreatureField.Hp];
+            string? line = r.Player.DrawnPositionLine;
+            member[GoldBox.Core.Ecl.CreatureField.Hp] = 0;
+            m.Position.Facing = (byte)((m.Position.Facing + 2) & 7);
+            m.GameMode = 3;
+            r.Player.ClearBox();
+            Assert.Equal(hp, r.Player.RosterAsDrawn(member)[GoldBox.Core.Ecl.CreatureField.Hp]);
+            Assert.Equal(line, r.Player.DrawnPositionLine);
+            m.GameMode = 4;
+            r.Player.ClearBox();
+            Assert.Equal(0, r.Player.RosterAsDrawn(member)[GoldBox.Core.Ecl.CreatureField.Hp]);
+            Assert.NotEqual(line, r.Player.DrawnPositionLine);
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    [CotabStartMenuFlowTests.CotabDataFact]
     public void The_sky_is_taken_at_a_redraw_and_kept_until_the_next()
     {
         var r = Start();

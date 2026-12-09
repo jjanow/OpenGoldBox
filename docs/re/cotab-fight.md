@@ -44,8 +44,13 @@ As PoR's: DS:4FD3 (game mode) = 5, the fight start, then rounds until a side is 
     The AI step's store (`:0cd4`–`:0cf6`, once the step is chosen): DS:7600 := 0 when DS:75FE = 0, the creature has
     no cell in view and it is hostile, else 1. DS:75FE is the move / attack pass's "attacking" flag (`tpov_005a:0db1`:
     0 at each pass's top, 1 when it attacks; a pass that steps has it 0: the main loop's call `:1021` runs only when
-    DS:75FE = 0). `[?]` A fleeing creature's steps (`:0e6c`, before the pass resets DS:75FE) read what the last pass
-    left; the Client takes 0 there. So an off-view hostile's steps draw nothing until one ends in view; from that
+    DS:75FE = 0). Writers (read s132, the only four, all in `:0db1`): `:0ecc` 0 at each pass's top, `:0fdb` 1 (the
+    remembered target in reach), `:10d0` 1 (a picked enemy at distance 1 or targetable), `:1176` the ammunition
+    search `tpov_00ed:306c`'s result (a ranged weapon readied, right before the attack). Nothing resets it between
+    turns or fights, so a fleeing creature's steps (`:0e6c`, before the pass's store) read what the last pass of any
+    creature left: 1 after an attacking pass, 0 after one that searched or stepped. The Client:
+    `FightState.CotabAttacking` (per fight; the program's value carried over from an earlier fight is not kept, display
+    only), read by `CotabStepFaced` (`CotabReadyingTests`, `CotabFightViewTests`). So an off-view hostile's steps draw nothing until one ends in view; from that
     step on the view follows it. The move line ("MOVE/ATTACK, MOVE LEFT = n") is printed at `:09d1`'s top whatever
     DS:7600 holds, and is a frame of its own in the Client while the map is not shown. DOSBox-X s131 (the forest
     patrol's hippogriff, `cotab-program-tables.md` "Saves in the camps of scripts 80 and 81"): its line counts
@@ -158,7 +163,8 @@ Read in the `cotab13` / `por13` projects (session 102). Core: `MonsterAi` with t
 | `:073b` step test | 0xB235 | Curse's probe (`tpov_0121:0d04`, below); a terrain of cost 0xFF (DS:26A4) → no; the need (cost × 2, × 3 diagonally, byte) is compared with the movement (+6) where PoR compares the cost; a cell of 0x1E needs movement + 1 unless the creature has one of effects 0x20, 0x1E, 0x6F, 0x7D, 0x81, 0x3F, is forced to flee (+0x10) or makes a saving throw (type 0, no modifier, rolled last); a cell of 0x1C needs movement + 1 when the highest level (+0xE5, signed) is under 7, none of 0x81, 0x6F, 0x85, not forced to flee and no 0x7D (no throw) | `CanStepCotab` |
 | `:09d1` one step | 0xB3B2 | it stays (finish) also when an NPC (+0xF7 > 0x7F) rolls 1d100 with the enemy-side HP % (DS:75F3) > roll + morale (DS:6FBC) and it is not hostile = 1; a magic-user that is not fleeing stays only without body armour (readied slot 2, +0x159; PoR: always); the direction to the target is Curse's own `tpov_008d:29bc` (below); the fleeing direction reads DS:722B; after the facing the free attacks (`tpov_008d:0954`), and the move (`tpov_008d:0748`) **only while +6 ≠ 0**, then `tpov_00e3:0e47(1, c)` | `MoveStepCotab`, `StaysCotab`, `IFightMoves.StepCotab` |
 | `:0db1` move / attack | 0xB6FC | after trigger 0x0E a party-side creature (+0x197 = 0) bandages the first dying party member (`tpov_00ed:335f(1)`: PoR's Bandage 0xA806 with its message) and has initiative 0, which ends its move and attack. DS:480A = 0 is stored and never read | `BandageCotab` |
-| `:11f7`, `:1269`, `:137f`, `:1535`, `:1673`, `:1bcb` | 0xBB0F, 0xBB81, 0xBC97, 0xBE4D, 0xBF8A, 0xC4E2 | record offsets, table bases (base items DS:5D10), cells only; morale's threshold is Curse's $7EC6 (`EncounterHost.ReadCell`) | PoR's code on the Curse layout |
+| `:11f7`, `:1269`, `:137f`, `:1535`, `:1bcb` | 0xBB0F, 0xBB81, 0xBC97, 0xBE4D, 0xC4E2 | record offsets, table bases (base items DS:5D10), cells only; morale's threshold is Curse's $7EC6 (`EncounterHost.ReadCell`) | PoR's code on the Curse layout |
+| `:1673` the readying | 0xBF8A | read whole s132: every pick and swap is PoR's on the Curse record (worth `:1535`, adjacent enemy `tpov_00ed:25e0(1)`, the toggle `tpov_00af:1ed6` = 0x2250A, recalculation `tpov_00ed:0c20`, attacks left `tpov_008d:0dd4`), but its redraw is the panel `tpov_00ed:0a2d` alone (`:1bc0`), **without setting DS:75FF**, and the panel draws only while DS:75FF is set (and clears it). Every other caller sets it first (the turn start `tpov_0057:0339`, the attack `tpov_008d:19e6`, turn undead `:134d`, the cast `:27f4`, `:318f`, `:35cb`, `tpov_0057:06f2`, the free attacks `:0cd4`), save the free attacks' `:0ae0`, which sets it for each enemy the mover leaves and draws only after an attack. So the readying at the turn's top (`:01df`) never redraws: the weapon is readied (to-hit, damage, attacks all as PoR's) and shows at the next panel | `EquipWeaponCotab`, `FightState.CotabPanelPending` |
 
 **The probe** `tpov_0121:0d04` (PoR 0x313F3, `CombatMap.ProbeCotab`): the same walk over the footprint cells (slot cells
 DS:66BD + 4k, grid DS:6871, arena DS:6EAC), but a cell of terrain 0x1E or 0x1C sets a flag of its own (two more
@@ -312,7 +318,10 @@ DS:75A9 / pointers DS:6D4F for the target test, and these differences:
   0x1E); the hold `root:57f9`; the cell redraw, the icon off the map (slot size 0, grid rebuilt `:03e7`), the scroll
   to the view's centre, combat +3 / +6 / +0 / +7 = 0. Outside a fight: the sound and the hold only. The two pictures
   are COMSPR 11 (the skull on colour 4) and 11 + 128 (on colour 12); PoR's shows the one picture for its pause.
-  The Client: `CombatChooser.Downed` (`CombatView.HitMarkerAlt`), on Curse's fights only.
+  The Client: `CombatChooser.Downed` (`CombatView.HitMarkerAlt`), on Curse's fights only. The body's terrain 0x1F
+  comes after the frames, so a party member's skull stands on the cell's old ground (its see-through pixels show
+  it); Core's `CombatMap.Downed` stores 0x1F first, so the Client draws the picture over the body entry's saved
+  terrain (`CombatView.HitMarkerGround`; s132, the demo's Cynthia, 3 pixels).
 - **The lines** (read and seen in DOSBox-X s117, save A's Shara, cleric 5, against two Dracoliches; T on her menu):
   the cleric's line goes in the panel from row 10 with no pause of its own (`tpov_00ed:1788`(0, 10)), then
   `tpov_0104:07ee` = `root:4fea`(0x28, 0, 0x18, 0): row 24's 40 columns filled with spaces (read s121; it is why

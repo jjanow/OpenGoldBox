@@ -167,21 +167,57 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
     0; 8 Grendel 0, 0; 9 dragon 0, 0, 3 (below); 10 Rustle 0; 11 Grendel 0; 12 dragon 0, 0; 13 Rustle 0, 0, 0;
     14 Grendel: its turn's first frame is equal (DOSBox-X 0.18 s, the Client 0.02 s), then DOSBox-X holds the fight
     screen 1.18 s with the combat palette gone (grey ground drawn black) before the overland map; the Client goes
-    to the map at once `[?]` (the fight's end, cause not read). "A BATTLE BEGINS" stays 0.77 s in DOSBox-X and under
-    0.5 s in the Client `[?]`. The demo's closing pages after the fight were not compared.
+    to the map at once (settled s132, below). "A BATTLE BEGINS" stays 0.77 s in DOSBox-X and under 0.5 s in the
+    Client (settled s132, below).
     - Grendel's sling, 1547 pixels: the struck dragon's icon faces away in DOSBox-X (mirrored: 275 pixels left, the
       tree's under it). It was off screen when attacked, so the program kept the opposite facing that it stores
       first; the Client turns it to its attacker (`original-bugs.md` "An attacked creature off screen faces away").
     - Cynthia's guarding panel, 359 pixels (rows 7–8): the weapon line. DOSBox-X's panel shows no weapon through
       her whole first turn (moves and GUARDING, then 0.88 s more) and "QUARTER STAFF +1" first in a panel drawn
       after that, at the turn's end; the Client readies the staff at the AI's readying before her first step and
-      draws it from there. `[?]` Not followed. Possibly play-changing (whether she holds the staff while guarding).
-      Lead: Curse's readying `tpov_005a:1673` (redraws the panel `tpov_00ed:0a2d` when it changes anything) is its
-      own routine, the Client runs PoR's 0xBF8A for both; not compared.
-    - Turn 9, 3 pixels in a skull's see-through pixels (x 115–116, y 117–118): DOSBox-X shows grey 8 there under
-      the skull although the bare cell after the removal has 0 there; the Client shows that 0 `[?]` (in the other
-      two deaths the see-through pixels equal the bare cell's before and after; the ground redraw under the skull
-      is from the reading of `:0572`, the frames do not tell it from see-through alone).
+      draws it from there. **Settled s132** (display only): `tpov_005a:1673` readies as PoR's 0xBF8A (read whole),
+      so the staff is readied before her first step in DOSBox-X too; but its redraw is the panel `tpov_00ed:0a2d`
+      alone, which draws only while DS:75FF is set, and the turn start's panel has just cleared it
+      (`cotab-fight.md` "The monster AI", `MonsterAi.EquipWeaponCotab`). Rerun s132 (seed 0 both sides, the same
+      grabs): her GUARDING frames are equal (0 pixels) on both of her guarding turns.
+      Same rerun, lined up by turn and by panel name + row 24 (frames held ≥ 0.5 s in DOSBox-X: 33): Grendel's sling
+      1541 as above; then the struck dragon's icon (rows 10–15, x 80–127) faces left in DOSBox-X and right in the
+      Client in every settled frame of turns 8–13 (1475–1574 pixels) `[?]` (s131 had those equal; the same with
+      the Client's DS:75FE read taken out, so not this lane's change; most likely the off-screen facing of
+      `original-bugs.md` carried on, not followed); the fight's end and closing pages as lane B's notes.
+    - Turn 9, 3 pixels in a skull's see-through pixels (x 115–116, y 117–118): settled s132 (a Client bug). The
+      skull is Cynthia's (the dragon's bite, 48 points): a party member. `tpov_0121:0e6f` redraws the cell `:0572`
+      and draws the nine frames first, and only then stores the body entry and terrain 0x1F; the hold follows and
+      the last `:0572` draws the body's ground. So the skull's colour-0 pixels (its teeth: COMSPR 11 and 139 have
+      their 0s at the same places) show the old ground, and the bare cell after shows 0x1F's tile (its dark specks
+      at those 3 pixels). Core's `CombatMap.Downed` puts 0x1F there before the Client draws the picture, so the
+      Client drew 0x1F's tile under the skull. Fixed: `CombatView.HitMarkerGround` (the body's terrain before,
+      taken from its entry) is the ground under the picture (`CombatScreen`; test
+      `CotabFightViewTests.A_party_members_skull_stands_on_the_ground_before_its_body`). Rerun: 0 pixels.
+  - **The fight's end and the closing pages: settled s132** (seed 0 at COMBAT on both sides: `SEEDPRB` built with
+    SEED 0 and `--trace`, the Client `--seed 0 --combat-seed 0`; both read `S 0000 0000`. A `--seed0` copy without
+    the probe and trace gave another arena in one s132 run, against the Client's seed-0 one, `[?]` not followed: use
+    the probe). DOSBox-X at 3000 cycles: Grendel's turn 14 stands 0.18 s; the fight loop ends (its round end,
+    then the clean-up `tpov_0057:004b`, whose last call `tpov_0121:0130` sets the EGA palette back: registers 0 and 8
+    to 0 and 8, so the arena's ground, colour 0, turns black at once); then COMBAT's handler `tpov_003c:17e4` loads
+    the overlays (`tpov_0045`, `tpov_0109`), runs the after-combat step (in the demo only the removal `:13c7`), loads
+    BIGPIC 121 (`tpov_0110:080c(0x79)`, a disk read when another big picture was loaded), sets DS:4FD3 = 3 or 4 and
+    redraws (`tpov_00ed:2a29`; mode 3: the view `tpov_010d:00ba` only). No Delay on that path: the 1.21 s the
+    black-ground fight screen stands is loading at 3000 cycles (machine), and so is the 0.77 s of "A BATTLE
+    BEGINS...": the fight start `tpov_005d:1c3b` holds `root:57f9` with row 24 blank, then prints the line and
+    builds the arena (the `tpov_2479` part, `root:696e` between: a key check, no wait) with no hold. Not drawn by the
+    Client: no frame of the program's own pacing is lost. Script 82 after COMBAT: DELAY × 2 (the overland map, 1.77 s
+    / 1.83 s), $4BE6 := 1 (DS:4FD3 = 4), CLEARBOX, PICTURE 1 and three text pages with DELAY × 4 each, PICTURE 123,
+    the AZURE BONDS title (PROGRAM 3), then START's title menu. Every page is equal pixel for pixel (0 of 64,000)
+    once settled; DOSBox-X stands longer on four of them (4.78 / 3.67 s, 5.57 / 3.72, 6.95 / 5.01, the title picture
+    0.86 s before its logo) while it loads the next picture: machine. One Client bug: the page after the fight
+    showed the party list and position line as they were at the last frame the combat screen drew (a race: once
+    Cynthia 40 HP okay and `7,13 E 00:03` against DOSBox-X's 0 HP in red and `7,13 N 00:04`; equal in another
+    run). Curse's CLEARBOX `tpov_003c:2d38` draws both from memory (`tpov_00ed:0798`, `:2b66`, each returning at
+    once while DS:4FD3 = 3); the Client's CLEARBOX now takes them at that point (`ClientPlayer.ClearBoxCotab`, test
+    `CotabViewRedrawTests.Clearbox_draws_the_party_list_and_position_line_from_memory_unless_the_mode_is_3`).
+    Rerun s132 (seed 0): every settled frame from "A BATTLE BEGINS" to the title equal except turn 1's 1547 (the
+    logged original bug) and Cynthia's weapon line (359; equal with lane A's readying, merged s132).
   - **The party's icons: settled s130** (Client bugs). DOSBox-X draws Rustle, Cynthia and Grendel in their colours;
     the Client drew the current one as a grey figure and the others as dark outlines. Curse's ADDNPC
     (`tpov_00a1:357d`) loads CPIC block v1 into the new member's slot 0x143 (`tpov_012a:01d0(slot, v1, "CPIC")`,

@@ -408,7 +408,10 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
       read slot H's records, against ettins from the reload's seed 0x36B30B42, the party destroyed). The 189 settled
       frames of the won fight (held 0.25 s or more) are all among DOSBox-X's but 2: 9 pixels each in the dying members'
       skull icons (the eye and nose holes: DOSBox-X shows green / blue pixels there, the Client dark ones; boxes
-      (91,81)–(94,94) and (67,61)–(94,70)) `[?]` not followed. The loot menu, the item list, the patrol menu and the camp
+      (91,81)–(94,94) and (67,61)–(94,70)). s132: most likely the party member's skull of the demo's fight
+      (`cotab-start-menu.md` "The demo fight", turn 9): the see-through holes show the cell's ground before the body
+      (here grass), the Client drew 0x1F's tile or (before s131's see-through) colour 0; fixed there
+      (`CombatView.HitMarkerGround`), this fight not rerun `[?]`. The loot menu, the item list, the patrol menu and the camp
       equal but for the Client's key hints (rows 12–13, its own addition, masked) and the fire's frame. The fight took
       29.4 s in DOSBox-X and 47.3 s in the Client (destroyed-party run): `root:57f9`'s calibrated delay runs short at
       10000 cycles (below), not a difference. Save B: VM areas, script and
@@ -439,6 +442,31 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
       The lit span's count is zero-extended (`:0af4` `xor ah,ah`) into Copy. `[?]` not compared: Scribe with a scroll
       (no scroll in these saves), a magic-user's Memorize. Rest and Magic were run from 80-prompt only; script 81 and
       the inn camps run the same PROGRAM 9 (read, not run).
+  - **Script 81 and the inn camps run, Scribe and a magic-user's Memorize (s132)**, against a fresh DOSBox-X boot
+    (`--seed0 --trace`, SEEDPRB, EGA, 10000 cycles) and the Client with `--seed 870078620`, both sides' screens
+    reduced to EGA and compared at every still point and frame by frame (the camp picture box and the Client's key
+    hints masked); the saves exported (`goldbox-import save-export`) and compared byte for byte (the stem buffer's
+    leftovers after each name and in slots 7–8, offsets 12821 on, are machine leftovers like the record's stale pointers).
+    - **81-prompt** (slot D): CAMP, Rest 1 day, Save J, `n`, Exit: every still frame equal, Save J equal but the thief
+      residue (Travis +7 in DOSBox-X).
+    - **80-inn** (G) and **81-inn** (E): INN, Return (the keeper's words), the camp, Rest (1 day / 2 hours), Save,
+      `n`, Exit: equal, saves equal but the thief residue. **Fixed**: the town menu after the camp's Exit kept
+      "CAMPING" on the position line in the Client. The camp menu's way out `tpov_009d:242b` restores DS:4FD3 and
+      calls `tpov_00ed:2b66` (the position line; PoR 0x197F2 / 0x197F5), so the menu that runs on after PROGRAM 9
+      stands under "0,0 N 00:00" (`ClientPlayer.Camp` takes the line at the exit; `CotabCampSaveTests`).
+    - **Scribe and Memorize** (save I: 81-prompt's copy, slot letters renamed in the stems, Philippe (magic-user 5)
+      given `CHRDATI6.SWG`, the fixture `swg/` Magic User Scroll with +0x35 := 0 and spells 9, 13, 10): Philippe
+      (End ×5), `m`, `s`: the scroll list (Burning Hands, Reduce, Charm Person; the last row lit), Return on Charm
+      Person (known), Home, Return (Reduce marked), Return (already scribing), `e`, the pending list, Return, `y`;
+      `m`: the grimoire with the free slots 4 2 1, Return (Stinking Cloud), Home ×2, Return ×5 (Sleep ×4, the fifth
+      takes nothing), `n`, End ×3, Return on Fireball (nothing), `e`, `y`; `r` `r`: the preparation (5 h 45) ends with
+      "HAS SCRIBED REDUCE", four "HAS MEMORIZED SLEEP", "HAS MEMORIZED STINKING CLOUD". Every Client frame found among
+      DOSBox-X's but the rest-time counter lines DOSBox-X skips at 10000 cycles (machine pace, as s131's Rest); Save B
+      equal (Philippe's book +13, the memorised slots, the scroll's byte 13 used up) but the thief residue. **Fixed**:
+      Scribe's refusals (`tpov_009d:0bab` → `tpov_00ed:172c`: row 24 cleared, the text at column 0 in colour 10,
+      `root:57f9`, row 24 cleared; no key) waited for a key with the camp screen under them in the Client; now the
+      line flashes over the bare scroll list for the game-speed hold and the list comes back (`CampScreenTests`). The
+      blank row 24 DOSBox-X shows between the clear and the list's redraw is not drawn (machine pace).
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

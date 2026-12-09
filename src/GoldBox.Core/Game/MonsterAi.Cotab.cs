@@ -79,6 +79,28 @@ public sealed partial class MonsterAi
     }
 
     /// <summary>
+    /// <c>tpov_005a:1673</c>, Curse's weapon readying (PoR 0xBF8A, <see cref="EquipWeapon"/>; read whole s132). Every
+    /// branch is PoR's on the Curse record (hands +0x185, slots +0x151 weapon / +0x155 off-hand / +0x17D arrows /
+    /// +0x181 bolts, natural attack +0x120 × +0x11E + 2 × +0x122, usability +0x12B, base items DS:5D10): the worth
+    /// <c>:1535</c> (<see cref="WeaponPriority(Fight, EclCharacter, byte[])"/>), "an enemy adjacent"
+    /// <c>tpov_00ed:25e0(1)</c>, the ready toggle <c>tpov_00af:1ed6</c> (PoR 0x2250A, <see cref="Toggle"/>), the
+    /// recalculation <c>tpov_00ed:0c20</c> and the attacks left <c>tpov_008d:0dd4</c>. The one difference is the redraw:
+    /// when anything changed the program calls the panel <c>tpov_00ed:0a2d</c> (<c>:1bc0</c>) <b>without</b> setting
+    /// DS:75FF first, and the panel draws only while DS:75FF is set (<see cref="FightState.CotabPanelPending"/>). The
+    /// turn start drew the panel and cleared it, so the readying at the turn's top (<c>tpov_005a:01df</c>) never
+    /// redraws; the one in the move / attack pass (<c>:109d</c>) redraws only after a step whose free-attack check left
+    /// the flag set. The weapon is readied all the same: what the screen shows lags until the next panel (DOSBox-X s131,
+    /// the demo fight: Cynthia's QUARTER STAFF +1 is readied before her first step but first shown at her turn's end).
+    /// </summary>
+    public void EquipWeaponCotab(Fight f, EclCharacter c)
+    {
+        if (!ReadyBestWeapon(f, c) || !f.State.CotabPanelPending)
+            return;
+        f.State.CotabPanelPending = false; // tpov_00ed:0a2d clears DS:75FF as it draws
+        PanelRedrawn?.Invoke(c);
+    }
+
+    /// <summary>
     /// <c>tpov_005a:09d1</c>'s test before a step (PoR 0xB3B2): the creature stays (finish) with movement / 2 = 0,
     /// initiative ≤ 0; an NPC (+0xF7 &gt; 0x7F) rolls 1d100 and stays when the enemy-side HP % (DS:75F3) &gt; roll +
     /// morale (DS:6FBC) and it is not hostile = 1; a magic-user (class 5) that is not fleeing stays when it wears no body

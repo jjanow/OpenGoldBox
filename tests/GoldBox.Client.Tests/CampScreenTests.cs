@@ -129,6 +129,52 @@ public class CampScreenTests
         Assert.Equal(0, s.Left);
     }
 
+    /// <summary>
+    /// Scribe's refusal of a spell already known (s132, DOSBox-X: Philippe's scroll with Charm Person, known). Curse's
+    /// <c>tpov_009d:0bab</c> → <c>tpov_00ed:172c</c>: the line on row 24 in colour 10 for the game-speed hold
+    /// (speed × 100 ms) over the scroll list as it stands (no text box), no key, then the list again. PoR (0x18318):
+    /// the line and a key.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_known_scroll_spell_flashes_its_line_over_the_list_on_curse(bool cotab)
+    {
+        var a = Member("PHILIPPE");
+        a[0x32 + 15] = 1;               // knows spell 15
+        var scroll = new byte[63];
+        (scroll[0x2E], scroll[0x3C]) = (99, 15); // a readable scroll of spell 15
+        a.Items.Add(scroll);
+        var (t0, s) = Context(new Script(
+            new ListAnswer(0, 1),       // the scroll list: row 0 is the level heading, row 1 spell 15
+            null,                       // the refusal (Curse: the hold; PoR: the key)
+            new ListAnswer(1, 0)), a);  // EXIT
+        var under = new List<(string, bool)>();
+        var t = new TradeContext
+        {
+            Dialog = t0.Dialog, Text = t0.Text, Party = t0.Party, Pool = t0.Pool, Treasure = t0.Treasure, Random = t0.Random,
+            ShowPageUnder = p => under.Add(("framed", p is not null)),
+            ShowPageAlone = p => under.Add(("alone", p is not null)),
+        };
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
+        CampScreens.Scribe(camp);
+        Assert.Equal(0, s.Left);
+        Assert.Equal(15, scroll[0x3C]); // nothing marked
+        var asked = s.Asked[1];
+        if (cotab)
+        {
+            var hold = Assert.IsType<DelayRequest>(asked);
+            Assert.Equal(TimeSpan.FromMilliseconds(400), hold.Duration);
+            Assert.Equal((camp.Text[Msg.AlreadyKnow], (byte)10), hold.BottomLine);
+            Assert.Equal([("alone", true), ("framed", false)], under);
+        }
+        else
+        {
+            Assert.Equal(camp.Text[Msg.AlreadyKnow], Assert.IsType<KeyRequest>(asked).Prompt);
+            Assert.Empty(under);
+        }
+    }
+
     [Fact]
     public void Memorise_from_the_book_then_rest_learns_it()
     {

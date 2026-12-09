@@ -165,6 +165,8 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
         {
             if (candidates[i] == 0 || c[FightRules.InPlay] == 0)
                 continue;
+            if (fight.Program == FightProgram.Cotab)
+                fight.State.CotabPanelPending = true; // tpov_008d:0ae0: DS:75FF = 1 before the attacker's tests
             if (Map.SlotCreature(candidates[i]) is not { } attacker)
                 continue;
             if (FightRules.IsHelpless(attacker) || !CanTarget(fight, attacker, c) ||

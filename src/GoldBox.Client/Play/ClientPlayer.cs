@@ -464,6 +464,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     private void ClearBoxCotab()
     {
         var pic = GoldBox.Core.Explore.CotabPictures.ClearBox(memory());
+        // tpov_003c:2d38 draws the party list (tpov_00ed:0798) and the position line (:2b66) from memory now; both
+        // return at once while DS:4FD3 = 3. DOSBox-X s132, the demo's page after its fight (SAVE 1 → $4BE6 makes the
+        // mode 4, then CLEARBOX): the dead member's 0 HP in red and the fight's clock and facing.
+        if (memory().GameMode != 3)
+        {
+            ReleaseRosterNames();
+            PositionLineNow();
+        }
         Text.Clear();
         ViewGlyphs = [];
         ViewBoxBlank = false;
@@ -1959,6 +1967,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             mem.InterfaceState = state;
             if (keptPicture is { } kept)
                 GoldBox.Core.Explore.CotabPictures.CampLeave(mem, kept);
+            // The camp's way out draws the position line with the old state back (PoR 0x197F2 / 0x197F5; Curse
+            // tpov_009d:242b restores DS:4FD3, then tpov_00ed:2b66): no CAMPING under a script's menu that runs on
+            // after PROGRAM 9 (DOSBox-X s132: the inn camps of scripts 80 and 81 back at the town menu).
+            PositionLineNow();
+            Interlocked.Increment(ref _positionLineDraws);
         }
         // Curse's camp routine tpov_003c:3094: after an interrupted rest the interface redraw tpov_00ed:2a29, then
         // vector 3 (DOSBox-X s121: the area's view, the party list and the position line without CAMPING, row 24

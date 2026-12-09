@@ -113,6 +113,53 @@ public class CotabFightViewTests
     }
 
     [Fact]
+    public void An_ai_step_with_DS_75FE_set_shows_the_map_even_off_view()
+    {
+        // tpov_005a:0cd4–0cf6: DS:7600 := 0 only when DS:75FE = 0, no cell in view and hostile.
+        var r = new Rig();
+        r.PutDragon(1, 5);
+        r.Chooser.Attach(r.Fight);
+        r.View.ViewX = 4;
+        r.View.ViewY = 2;
+        r.Fight.State.CotabAttacking = 1;
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.True(r.Chooser.MapShown);
+        Assert.Equal(0, r.View.ViewX); // 0b3f's ScrollView(its square, 3)
+    }
+
+    [Fact]
+    public void A_party_members_skull_stands_on_the_ground_before_its_body()
+    {
+        // tpov_0121:0e6f draws the cell (:0572) and the nine frames, then stores the body entry and terrain 0x1F, then
+        // holds: the skull's see-through pixels show the old ground (DOSBox-X s132, the demo's turn 9: Cynthia's cell).
+        var r = new Rig();
+        var hero = new EclCharacter { Name = "CYNTHIA" };
+        r.Map.SetSlotCreature(2, hero);
+        r.Map.SetSlotSize(2, 1);
+        r.Map.SetSlotPosition(2, 5, 5);
+        r.Map.SlotCount = 2;
+        r.Map.Rebuild();
+        r.Map.Arena[5, 5] = 7;
+        r.Fight.Memory.Party = new EclParty();
+        r.Fight.Memory.Party.Members.AddRange([hero, r.Dragon]);
+        (int X, int Y, byte Terrain)? seen = null;
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest && r.View.HitMarker is not null)
+                seen ??= r.View.HitMarkerGround;
+            return null;
+        }, r.View);
+        chooser.Attach(r.Fight);
+        var message = new AttackMessage(r.Dragon, hero, 0, 48, true, true, false);
+        r.Fight.State.AttackMessage!(message); // the message, then Core's map removal (Fight.Cotab's attack end)
+        r.Map.Downed(hero, r.Fight.State, sound: false);
+        Assert.Equal(ArenaBuilder.Body, r.Map.Arena[5, 5]);
+        chooser.AttackEnd(message, down: true);
+        Assert.Equal((5, 5, (byte)7), seen);
+        Assert.Null(r.View.HitMarkerGround);
+    }
+
+    [Fact]
     public void A_cast_sets_the_map_flag_at_the_casters_pose_after_the_pick()
     {
         // tpov_00c2:12e1 stores DS:7600 = 1 at :14fb, after the target's pick and right before 0b3f(0, 1, dir, caster).

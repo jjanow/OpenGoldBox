@@ -270,8 +270,7 @@ public static class FightRules
     /// The start of a creature's round (GAME.OVR 0x127FB), run for every creature in list order before the first pick.
     /// Combat record: spell 0, cast allowed 1, item use allowed 1, attacked 0, phase 2; attacks left in phase 1
     /// (<see cref="RecalcAttacksLeft"/>); phase 2 = whole attacks from 0xA2 (after the trigger-0x12 effects); sweep
-    /// budget = 0x6B. In play (0x10D ≠ 0): initiative = 1d6 + <see cref="DexAdjust"/> (signed byte), at least 1; − 6 when
-    /// (hostile + 1) AND the surprise mask $6DCB has a bit set; outside 0–20 it becomes 0. Out of play: 0. Then the
+    /// budget = 0x6B. The initiative (<see cref="Initiative"/>; surprise mask $6DCB). Then the
     /// movement (<see cref="CreatureMovement"/>) into +6. One draw (the 1d6) per creature in play.
     /// </summary>
     public static void BeginRound(EclCharacter c, CombatRecord rec, FightState fight, BaseItemTable items, EclMemory memory,
@@ -288,25 +287,33 @@ public static class FightRules
         effects.Trigger(TriggerRate, c, fight);
         c[CreatureField.Attacks + 1] = AttacksFromRate(fight.RateX2, fight.RoundCounter);
         rec[CombatRecord.SweepBudget] = PartyTools.SweepBudget(c); // c[SweepLevel], or a converted paladin's level
-        if (c[InPlay] != 0)
-        {
-            int adj = DexAdjust(c[Dex]);
-            sbyte init = (sbyte)(byte)(Dice(random, 1, 6) + adj);
-            if (init < 1)
-                init = 1;
-            // Curse reads the word [DS:4FB6] + 0x596 (VM $7ECB) straight from the area (tpov_008d:0000): the PoR cell's
-            // offset in the game's character-view area (EncounterHost.ReadCell). SotSB's round start (tpov_00c9:0000) is the
-            // same: [DS:67CA] + 0x596 = $7ECB, cleared by its loop tpov_0089:011d (sotsb-party.md §4b).
-            int mask = ((sbyte)c[Hostile] + 1) & EncounterHost.ReadCell(memory, SurpriseCell);
-            if ((byte)mask != 0)
-                init = (sbyte)(init - 6);
-            if (init < 0 || init > 20)
-                init = 0;
-            rec.InitiativeValue = init;
-        }
-        else
-            rec.InitiativeValue = 0;
+        rec.InitiativeValue = Initiative(c, memory, random);
         rec[CombatRecord.Movement] = CreatureMovement(c, memory.Read(cotab ? CotabPartyMoveCell : PartyMoveCell), fight, effects);
+    }
+
+    /// <summary>
+    /// The initiative step of the round start (PoR 0x127FB, Curse <c>tpov_008d:0000</c>, SotSB <c>tpov_00c9:0000</c>: the
+    /// same code on each game's record). In play: 1d6 + <see cref="DexAdjust"/> (signed byte), at least 1; − 6 when
+    /// (hostile + 1) AND the low byte of the surprise mask has a bit set; outside 0–20 it becomes 0. Out of play: 0 and
+    /// no draw.
+    /// </summary>
+    public static sbyte Initiative(EclCharacter c, EclMemory memory, Func<ushort, ushort> random)
+    {
+        if (c[InPlay] == 0)
+            return 0;
+        int adj = DexAdjust(c[Dex]);
+        sbyte init = (sbyte)(byte)(Dice(random, 1, 6) + adj);
+        if (init < 1)
+            init = 1;
+        // Curse reads the word [DS:4FB6] + 0x596 (VM $7ECB) straight from the area (tpov_008d:0000): the PoR cell's
+        // offset in the game's character-view area (EncounterHost.ReadCell). SotSB's round start (tpov_00c9:0000) is the
+        // same: [DS:67CA] + 0x596 = $7ECB, cleared by its loop tpov_0089:011d (sotsb-party.md §4b).
+        int mask = ((sbyte)c[Hostile] + 1) & EncounterHost.ReadCell(memory, SurpriseCell);
+        if ((byte)mask != 0)
+            init = (sbyte)(init - 6);
+        if (init < 0 || init > 20)
+            init = 0;
+        return init;
     }
 
     /// <summary>The dice routine 0x2BCCD: a byte sum of <paramref name="count"/> × (Random(sides) + 1).</summary>

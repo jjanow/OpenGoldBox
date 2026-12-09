@@ -19,23 +19,29 @@ engine (no offset guessed). The pattern is Curse's (`cotab-character-format.md`)
 | memorised spells | 0x1E, 75 | the view writer (k 0x1B–0x65 → 0x1E–0x68); SPELL's search (i = 0..0x4A) |
 | race / class | 0x6B / 0x6C | view 0x72 / 0x73; CHKPARTY 0x72; PSURPRISE; `tpov_0164:0cf9` (6 = human) |
 | age (word) | 0x6E | the clock's year carry `tpov_010c:0240` |
+| sweep level / size | 0xE6 / 0xE7 | the round start `tpov_00c9:0000` (+0xE6 → combat record +5); the attacks `tpov_00c9:11dd` (size > 0x80 or (size AND 7) > 1) |
 | saves | 0xE8, 5 | the saving throw `tpov_0145:1137` (0xE8 + type); view 0x9B → 0xE9 |
 | highest level / level at the class change | 0xEE / 0xEF | view 0xA0; `tpov_0164:0d6b` |
+| movement base | 0xED | the movement `tpov_0151:25ea` / `:01ee` (Curse 0xE4) |
 | thief skills | 0xF3, 8 | view 0xA5–0xAC; CHKPARTY |
 | effect list pointer | 0xFB, 4 | `tpov_0151:28c8`; zeroed by the loader |
 | NPC / morale byte | 0xFF | ADDNPC; view 0xB8 |
 | money (7 words) | 0x103, 14 | view 0xBB–0xC5; ROB `tpov_007d:1d49` |
 | levels / old levels | 0x111, 7 / 0x118, 7 | ADD EP; the level pairs (view 0xC9–0xD0); PARTYSTR. Seven classes: no monk |
 | gender / alignment | 0x11F / 0x120 | view 0xD6 / 0xD8 (Curse's cases) |
+| base attacks ×2 (two phases) | 0x121, 2 | attacks left `tpov_00c9:0df9` (0x121), the round start (0x122); `:0902` |
 | monster id | 0x12B | ADDNPC (`tpov_00f8:25c3`; Curse 0x126) |
 | experience (dword) | 0x12C | ADD EP |
 | monster XP / XP per HP | 0x14E (word) / 0x150 | view 0xF7 / 0xF9 |
 | icon slot | 0x155 | `tpov_00f8:2676`; the removal `tpov_00ef:38a4` |
 | item list pointer | 0x161, 4 | ROB `tpov_007d:1e78`; FINDITEM |
+| readied items (13 far pointers) | 0x165, 52 | weapon 0x165 (`tpov_0151:3466`), ammunition 0x191 / 0x195 (`:34fd`) |
 | save bonus | 0x19A | `tpov_0145:1137` |
+| encumbrance (word) | 0x19B | the movement cap `tpov_0151:0396` |
 | next pointer / combat record pointer | 0x19D / 0x1A1 | every list walk / `tpov_0151:2953` |
 | status, in play, hostile, autocombat | 0x1A6–0x1A9 | `tpov_0151:2953`; view 0x100, 0x10C; LOADMON's difficulty test |
-| THAC0 / AC | 0x1AA / 0x1AB | PARTYSTR; to-hit `tpov_0145:0fcd` |
+| THAC0 / AC / rear AC | 0x1AA / 0x1AB / 0x1AC | PARTYSTR; to-hit `tpov_0145:0fcd`; the attacks `tpov_00c9:11dd` (0x1AB + flanked, backstab 0x1AC − 4) |
+| attacks / dice / sides / damage bonus (per phase) | 0x1AD / 0x1AF / 0x1B1 / 0x1B3, 2 each | attacks left `:0df9`, the round start (0x1AE); the damage `tpov_00c9:014c` (0x1AE / 0x1B0 / 0x1B2 + phase); the weapon's dice in `:11dd` |
 | HP / movement | 0x1B5 / 0x1B6 | PARTYSTR, the hit; view 0x119 / 0x11B; CHKPARTY 0x9F |
 
 So 0x1A7 (ADD EP's test in the survey, `[?]` there) is the **in-play** byte.
@@ -244,8 +250,9 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 
 - CHKPARTY's residue average (0x72) and 0xCD / 0xCE; the unready in ROB; SotSB's effect handlers (class 12); the
   combat-mode branch of the hit; ADDNPC's two recalculations and a host-side SotSB NPC loader.
-- The layout's other fields (portraits, icons, slots, spell book, item usability, base attacks, …): read with the
-  routines that use them.
+- The layout's other fields (portraits, icons, slots, spell book, item usability, base dice / sides / bonus, base AC,
+  hands used, HP max, …): read with the routines that use them. The record's pattern puts base dice at 0x123, AC base
+  0x129, hands used 0x199 (Curse + 5 / + 0x14), but no read routine pins them yet `[?]`, so they stay absent.
 - The door routines, the camp menu, the effect timeout, DS:7D44.
 - §4a: $4C38 (the redraw's second 3D test), $4CFD (area map off unless 255), A's string test against DS:A5E6, the
   backdrop routine `tpov_0174:0000`; the two-menu command line is not built.
@@ -267,6 +274,29 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
   82). The engine needs no SotSB-specific cell: `FightRules.SurpriseCell` through `EncounterHost.ReadCell` /
   `WriteCell` already lands on $7ECB for the 0x7C00 profile (test
   `SotsbVmTests.A_script_store_to_7ECB_is_the_surprise_cell_the_round_start_reads_and_the_loop_clears`).
-- **Open `[?]`**: SotSB's creature record layout has no fight fields in `CreatureLayout` yet (in play +0x1A7, hostile
-  +0x1A8 are the program's), so `FightRules.BeginRound` cannot run on a SotSB record until the G6 fight port.
+- **Fields and initiative (s132, lane E)**: `CreatureLayout.Sotsb` now has the fight fields the round start, the damage
+  `tpov_00c9:014c` and the attacks `:11dd` read (§1). The initiative step is `FightRules.Initiative` (split out of
+  `BeginRound`, the same code in all three games). Checked against the program: `tools/scripts/sotsb_round_oracle.py`
+  runs `tpov_00c9:0000` whole under unicorn (`por_emu.Emu` on SotSB's START.EXE / GAME.OVR, RandSeed DS:599C) on 400
+  made-up records with no items and no effects (the effect trigger `tpov_0145:0466` and the square scan
+  `tpov_018b:0c80` trapped), private fixture `sotsb/program-v1.30/round.json`; `SotsbRoundProgramTests` matches
+  every initiative byte, the generator state after, the sweep budget (+5 = 0xE6) and the attacks 0x1AD / 0x1AE
+  (`AttacksFromRate` of 0x121 / 0x122 with the round counter DS:8DC7). The pregenerated `CHRDATA1–6.SAV` (439 bytes,
+  in play, party side, Dex 17–18) roll through the layout (`GOLDBOX_SOTSB_DIR`).
+- **Where SotSB's round start is not Curse's** (read, not ported; the G6 fight port):
+  - Cast allowed (+1) = **not** the second out byte of `tpov_018b:0c80(creature, 8, …)`, a scan of the squares under
+    the creature (tables DS:7EDF / 7EE0 / 7EE2 per icon, DS:1A90 / 1A99 per direction, the map read `tpov_018b:0483`):
+    a square of type 0x1D sets it (0x1B sets the first out byte, unused here). Curse and PoR set +1 = 1. What square
+    0x1D is in play (an anti-magic floor?) `[?]`.
+  - The attacks-left recalculation `tpov_00c9:0df9` keeps the smaller of the new count and the old once the creature
+    has attacked (+8 ≠ 0): PoR's bug (`docs/re/original-bugs.md` "Attacks gained by a View / Items visit") is not in
+    SotSB, which does what the engine's fix does. Ammunition cap as Curse's (only when +0x39 ≠ 0). The round start
+    clears +8 before the call, so there it always takes the new count.
+  - Sweep budget: +0xE6 as it is (no converted-paladin branch of `PartyTools.SweepBudget`).
+  - Movement (+6): `tpov_0151:25ea` rebuilds 0x1B6 from the base 0xED (readied armour of class 2 in the item table
+    DS:7524: weight +0x37 < 0x97 → base, ≤ 399 → 9, else 6; + 3 when the item's +0x32 ≠ 0 and below 10), caps it by
+    encumbrance (`:0396`: 0x19B − `:13bf` → ≤ 0x200 none, ≤ 0x300 9, ≤ 0x400 6, else 3), doubles it for effects 0x27
+    and 0x4A and halves it for 0x2A (`:28c8`), adds the party modifier [DS:67CA] + 0x6E4 ($7F72) on the party side,
+    and returns twice that (DS:87D7). No 1–96 clamp and no trigger-0x12 pass (Curse's `CreatureMovement`). `:13bf`
+    and the meaning of the item bytes `[?]`.
 

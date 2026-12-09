@@ -385,7 +385,10 @@ public sealed class CreatureLayout
     /// read SotSB routine touches are placed, each pinned by the program (the $7C00 view reader / writer OVR 0x9830 /
     /// 0x9D20, the party handlers in <c>tpov_0050</c>, the saving throw <c>tpov_0145:1137</c>, the to-hit
     /// <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader <c>tpov_00f8:22e6</c> / <c>:2676</c>); every
-    /// other field is absent and throws <see cref="CreatureFieldException"/> `[?]` until a routine pins it. Seven class
+    /// other field is absent and throws <see cref="CreatureFieldException"/> `[?]` until a routine pins it. The fight's
+    /// fields (sweep level, size, base and current attacks, damage dice, rear AC, encumbrance, readied items) are pinned
+    /// by the round start <c>tpov_00c9:0000</c> and its callees, the damage <c>:014c</c> and the attacks <c>:11dd</c>
+    /// (sotsb-party.md §4b). Seven class
     /// levels (no monk: ADD EP and the level-pair reads stop at 0x117) and seven old levels after them.
     /// </summary>
     public static CreatureLayout Sotsb { get; } = new("SotSB", 0x1B7, new Dictionary<CreatureField, CreatureSlot>
@@ -396,9 +399,12 @@ public sealed class CreatureLayout
         [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human)
         [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10)
         [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240
+        [CreatureField.SweepLevel] = S(0x0E6),        // round start tpov_00c9:0000 → combat record +5 (Curse 0xDD)
+        [CreatureField.Size] = S(0x0E7),              // the attacks tpov_00c9:11dd (> 0x80 or (x & 7) > 1)
         [CreatureField.Saves] = S(0x0E8, 5),          // tpov_0145:1137 reads 0xE8 + type; view 0x9B → 0xE9
         [CreatureField.LevelHighest] = S(0x0EE),      // view 0xA0
         [CreatureField.LevelAtChange] = S(0x0EF),     // tpov_0164:0d6b
+        [CreatureField.MovementBase] = S(0x0ED),      // the movement tpov_0151:25ea / :01ee (Curse 0xE4)
         [CreatureField.ThiefSkills] = S(0x0F3, 8),    // view 0xA5–0xAC; CHKPARTY
         [CreatureField.EffectListPointer] = S(0x0FB, 4), // tpov_0151:28c8; zeroed by the loader
         [CreatureField.Npc] = S(0x0FF),               // ADDNPC morale; view 0xB8
@@ -407,13 +413,16 @@ public sealed class CreatureLayout
         [CreatureField.LevelsOld] = S(0x118, 7),      // view 0xC9–0xD0 pairs; CHKPARTY; PARTYSTR
         [CreatureField.Gender] = S(0x11F),            // view 0xD6 (Curse's gender case)
         [CreatureField.Alignment] = S(0x120),         // view 0xD8 (Curse's alignment case)
+        [CreatureField.BaseAttacks] = S(0x121, 2),    // attacks left tpov_00c9:0df9 (0x121); round start (0x122)
         [CreatureField.RandomByte] = S(0x12B),        // ADDNPC: the monster id (tpov_00f8:25c3; Curse 0x126)
         [CreatureField.Experience] = S(0x12C, 4),     // ADD EP
         [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7
         [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9
         [CreatureField.IconOrder] = S(0x155),         // tpov_00f8:2676 icon slot
         [CreatureField.ItemListPointer] = S(0x161, 4), // ROB tpov_007d:1e78; FINDITEM
+        [CreatureField.ReadiedPointers] = S(0x165, 52), // weapon 0x165 (tpov_0151:3466), ammunition 0x191 / 0x195 (:34fd)
         [CreatureField.SaveBonus] = S(0x19A),         // tpov_0145:1137
+        [CreatureField.Encumbrance] = S(0x19B, 2),    // the movement cap tpov_0151:0396 (word)
         [CreatureField.NextPointer] = S(0x19D, 4),    // every list walk
         [CreatureField.CombatPointer] = S(0x1A1, 4),  // tpov_0151:2953 (combat mode)
         [CreatureField.Status] = S(0x1A6),            // tpov_0151:2953; view 0x100
@@ -422,6 +431,11 @@ public sealed class CreatureLayout
         [CreatureField.AutoCombat] = S(0x1A9),        // view 0x10C
         [CreatureField.Thac0] = S(0x1AA),             // PARTYSTR
         [CreatureField.Ac] = S(0x1AB),                // PARTYSTR; tpov_0145:0fcd
+        [CreatureField.AcRear] = S(0x1AC),            // the attacks tpov_00c9:11dd (0x1AB + flanked; backstab 0x1AC − 4)
+        [CreatureField.Attacks] = S(0x1AD, 2),        // attacks left tpov_00c9:0df9; round start 0x1AE
+        [CreatureField.Dice] = S(0x1AF, 2),           // the damage tpov_00c9:014c (0x1AE + phase); the weapon's in :11dd
+        [CreatureField.Sides] = S(0x1B1, 2),          // :014c (0x1B0 + phase)
+        [CreatureField.DamageBonus] = S(0x1B3, 2),    // :014c (0x1B2 + phase)
         [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119
         [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B
     });

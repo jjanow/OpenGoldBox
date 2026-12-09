@@ -178,8 +178,12 @@ public class CotabCampSaveTests(ITestOutputHelper output)
                 p = Settle(s);
             }
             Assert.Equal(CampItems, Choice(p).Items);
+            Assert.EndsWith(" CAMPING", s.Screen.ShownStatusLine());
             Choose(s, 6 - s.Screen.MenuHighlight);
             Assert.Equal(town, Choice(Settle(s)).Items);
+            // DOSBox-X s132: the camp's way out (tpov_009d:242b → tpov_00ed:2b66) draws the line without CAMPING
+            // while the town menu runs on in the same script run.
+            Assert.DoesNotContain("CAMPING", s.Screen.ShownStatusLine());
         }
     }
 }

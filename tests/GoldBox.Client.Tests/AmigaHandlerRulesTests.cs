@@ -88,8 +88,9 @@ public class AmigaHandlerRulesTests
         try
         {
             AmigaView.On = true;
-            Assert.Equal([400.0], Holds(FightNotice.Destroyed, 4));
-            Assert.Equal([100.0], Holds(FightNotice.Destroyed, 1));
+            // the creature's panel first (its space print after the name: 2 x speed x 2 ticks), then the hold
+            Assert.Equal([320.0, 400.0], Holds(FightNotice.Destroyed, 4));
+            Assert.Equal([80.0, 100.0], Holds(FightNotice.Destroyed, 1));
             AmigaView.On = false;
             Assert.Equal([900.0], Holds(FightNotice.Destroyed, 4));
         }
@@ -97,6 +98,110 @@ public class AmigaHandlerRulesTests
         {
             AmigaView.On = was;
         }
+    }
+
+    /// <summary>s132: the Amiga's every fight message pause is hunk 25 +0xD7A, Delay(speed x 5 ticks) (the program has
+    /// no other game-speed Delay but the print's word wait); DOS's PauseOnly is speed x 225 ms.</summary>
+    [Fact]
+    public void The_Amigas_fight_message_pause_is_speed_x_5_ticks()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Equal([400.0], Holds(FightNotice.MagicOn, 4));
+            Assert.Equal([900.0], Holds(FightNotice.MagicOn, 9));
+            AmigaView.On = false;
+            Assert.Equal([900.0], Holds(FightNotice.MagicOn, 4));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>s132: the Amiga's fight start (hunk 13 +0x247A) blanks row 24 and draws the line with no Delay; DOS
+    /// waits PauseOnly with the row blank first.</summary>
+    [Fact]
+    public void The_Amigas_fight_start_line_has_no_pause_before_it()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Equal([TimeSpan.Zero], StartWaits(FightProgram.Por, 4));
+            AmigaView.On = false;
+            Assert.Equal([TimeSpan.FromMilliseconds(900), TimeSpan.Zero], StartWaits(FightProgram.Por, 4));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    private static List<TimeSpan> StartWaits(FightProgram program, int speed)
+    {
+        var waits = new List<TimeSpan>();
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                waits.Add(d.Duration);
+            return null;
+        }, new CombatView { Speed = (byte)speed });
+        chooser.BattleBegins(program);
+        return waits;
+    }
+
+    /// <summary>FS-UAE s132 (speed 9 / 1, the fight of save D): the Amiga's panel (hunk 13 +0x3E4A) shows the name and
+    /// then waits twice the print's word wait before the HP and AC rows (0.76 s / 0.11 s): its call of the creature
+    /// message routine passes the text 0x20, which the string copy makes " ", so the print waits for the space and the
+    /// NUL. Only the name is drawn meanwhile. DOS draws the rows at once.</summary>
+    [Fact]
+    public void The_Amigas_panel_waits_two_word_waits_after_the_name()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            var (waits, nameOnly) = PanelWaits(9);
+            Assert.Equal([TimeSpan.FromMilliseconds(720)], waits);
+            Assert.Equal([true], nameOnly);
+            Assert.Equal([TimeSpan.FromMilliseconds(80)], PanelWaits(1).Waits);
+            AmigaView.On = false;
+            Assert.Empty(PanelWaits(9).Waits); // no weapon: nothing typed
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    private sealed class Idle : IFightController
+    {
+        public void Act(Fight fight, EclCharacter creature, bool auto) { }
+    }
+
+    private static (List<TimeSpan> Waits, List<bool> NameOnly) PanelWaits(int speed)
+    {
+        var waits = new List<TimeSpan>();
+        var nameOnly = new List<bool>();
+        var view = new CombatView { Speed = (byte)speed };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = FightProgram.Por };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+            {
+                waits.Add(d.Duration);
+                nameOnly.Add(view.PanelNameOnly);
+            }
+            return null;
+        }, view);
+        chooser.Attach(view.Fight);
+        view.Fight.PanelShown!(Creature(1));
+        Assert.False(view.PanelNameOnly);
+        return (waits, nameOnly);
     }
 
     private static List<double> Holds(FightNotice notice, int speed) =>
@@ -114,7 +219,7 @@ public class AmigaHandlerRulesTests
             AmigaView.On = true;
             var waits = CombatMessageTests.NoticeWaits(FightNotice.Turned, 4);
             Assert.Equal(20, waits.Count(w => w.Animation && w.Ms == 20));
-            Assert.DoesNotContain(waits, w => !w.Animation);
+            Assert.Equal([320.0], waits.Where(w => !w.Animation).Select(w => w.Ms)); // only the panel's space print
             AmigaView.On = false;
             Assert.Equal(20, CombatMessageTests.NoticeWaits(FightNotice.Turned, 4).Count(w => w.Animation && w.Ms == 70));
         }

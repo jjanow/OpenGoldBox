@@ -1373,13 +1373,13 @@ public static class CampScreens
             switch (c.Spells.MarkScribe(who, spell))
             {
                 case CampSpells.ScribeResult.AlreadyKnown:
-                    c.Dialog.WaitKey(c.Text[Msg.AlreadyKnow]);
+                    ScribeMessage(c, c.Text[Msg.AlreadyKnow]);
                     break;
                 case CampSpells.ScribeResult.AlreadyScribing:
-                    c.Dialog.WaitKey(c.Text[Msg.AlreadyScribing]);
+                    ScribeMessage(c, c.Text[Msg.AlreadyScribing]);
                     break;
                 case CampSpells.ScribeResult.NoSlot:
-                    c.Dialog.WaitKey(c.Text[Msg.CannotScribe]);
+                    ScribeMessage(c, c.Text[Msg.CannotScribe]);
                     break;
             }
         }
@@ -1387,6 +1387,31 @@ public static class CampScreens
             c.Spells.ResetScribe(who);
         if (drawn)
             Redrawn(c);
+    }
+
+    /// <summary>
+    /// Scribe's refusals on the bottom line. PoR (0x18318, 0x18334, 0x18357): the text and a key. Curse
+    /// (<c>tpov_009d:0bab</c> → <c>tpov_00ed:172c</c>): row 24 cleared, the text at column 0 in colour 10, the game-speed
+    /// hold <c>root:57f9</c> (DS:4FC2 × 100 ms), row 24 cleared again; no key, the scroll list stays on screen and comes
+    /// back (DOSBox-X s132: a magic-user's scroll of a spell already known, the list back after a flash).
+    /// </summary>
+    private static void ScribeMessage(CampContext c, string text)
+    {
+        if (!c.CotabCast)
+        {
+            c.Dialog.WaitKey(text);
+            return;
+        }
+        c.Trade.ShowPageAlone(c.LastPage); // the list as it stands, its rows unlit, no text box over it
+        try
+        {
+            if (CampContext.CotabHold(c.Memory.GameSpeed) is { Ticks: > 0 } hold)
+                c.Dialog.Ask(new DelayRequest(hold) { BottomLine = (text, 10) });
+        }
+        finally
+        {
+            c.Trade.ShowPageUnder(null);
+        }
     }
 
     /// <summary>

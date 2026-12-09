@@ -474,6 +474,9 @@ public sealed partial class MonsterAi : IFightController
                 done = true;
                 cont = !FinishRound(f, c);
             }
+            bool cotab = f.Program == FightProgram.Cotab;
+            if (cotab)
+                f.State.CotabAttacking = 0; // tpov_005a:0ecc
             bool inReach = false;
             byte range = 1;
             if (FightRules.Equipment(c, f.Items)[FightRules.SlotWeapon] is { } w)
@@ -489,6 +492,8 @@ public sealed partial class MonsterAi : IFightController
                 var (x, y) = map.Position(c);
                 if (map.Line(f, x, y, tx, ty, range, out int len) && (len >> 1) <= range)
                     inReach = true;
+                if (inReach && cotab)
+                    f.State.CotabAttacking = 1; // :0fdb
             }
             if (!inReach)
             {
@@ -509,7 +514,11 @@ public sealed partial class MonsterAi : IFightController
                     continue;
                 }
                 if (f.Geometry.Distance(c, target!) == 1 || CanTarget(f, c, target))
+                {
                     inReach = true;
+                    if (cotab)
+                        f.State.CotabAttacking = 1; // :10d0
+                }
             }
             if (!inReach || target is null)
                 continue;
@@ -525,7 +534,9 @@ public sealed partial class MonsterAi : IFightController
             byte[]? ammo = null;
             if (FightRules.HasRangedWeapon(c, f.Items))
             {
-                FightRules.FindRangedAmmo(c, f.Items, out ammo);
+                bool found = FightRules.FindRangedAmmo(c, f.Items, out ammo);
+                if (cotab)
+                    f.State.CotabAttacking = (byte)(found ? 1 : 0); // :1176: DS:75FE := tpov_00ed:306c's result
                 if (FightRules.HasThrowableWeapon(c, f.Items) && f.Geometry.Distance(c, target) == 1)
                     ammo = null;
             }
@@ -874,6 +885,19 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public void EquipWeapon(Fight f, EclCharacter c)
     {
+        if (f.Program == FightProgram.Cotab)
+        {
+            EquipWeaponCotab(f, c);
+            return;
+        }
+        if (ReadyBestWeapon(f, c))
+            PanelRedrawn?.Invoke(c); // 0xC4D7: START 0x1583
+    }
+
+    /// <summary>The picks and swaps of 0xBF8A (and of Curse's <c>tpov_005a:1673</c>, the same steps on the Curse
+    /// record) up to its last recalculation (0xC4C6); true when anything was swapped (<c>[bp−0x1D]</c>).</summary>
+    private bool ReadyBestWeapon(Fight f, EclCharacter c)
+    {
         var eq = FightRules.Equipment(c, f.Items);
         if (eq[FightRules.SlotWeapon] is { } w0)
             c[HandsUsed] = (byte)(c[HandsUsed] - Hands(f, w0));
@@ -968,8 +992,7 @@ public sealed partial class MonsterAi : IFightController
             changed = true;
         }
         f.RecalculateStats(c); // 0xC4C6
-        if (changed)
-            PanelRedrawn?.Invoke(c); // 0xC4D7: START 0x1583
+        return changed;
     }
 
     /// <summary>

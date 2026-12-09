@@ -265,6 +265,8 @@ public sealed partial class Fight
         // draws nothing) and its panel (START 0x1583) come before trigger 0x0F (s60: Core had shown them after it, and
         // only when the initiative was still above 0).
         TurnTrace?.Invoke(c);
+        if (Cotab)
+            State.CotabPanelPending = false; // tpov_0057:0339 DS:75FF = 1, the panel :0344 draws and clears it
         TurnStarted?.Invoke(c);
         Effects.Trigger(FightRules.TriggerActionStart, c, State);
         if (Cotab && rec[CombatRecord.SpellCast] == 0)

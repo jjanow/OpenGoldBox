@@ -143,6 +143,9 @@ case $cmd in
     mkdir -p "$home"
     command -v bwrap >/dev/null || { echo "bwrap is missing: the Client would see every pad on the machine" >&2; exit 1; }
     sandbox=(bwrap --dev-bind / / --tmpfs /dev/input)
+    # Removable-drive mounts are hidden: an automount whose drive is absent made the bind of / fail (s132). The Client
+    # reads nothing under /media.
+    [[ -d /media ]] && sandbox+=(--tmpfs /media)
     npads=0
     if [[ -n ${VPAD:-} ]]; then npads=1; [[ $VPAD =~ ^[0-9]+$ ]] && npads=$VPAD; fi
     for ((k = 1; k <= npads; k++)); do

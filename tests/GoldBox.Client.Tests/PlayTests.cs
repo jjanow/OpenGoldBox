@@ -720,12 +720,14 @@ public class ExploreScreenTests
     }
 
     /// <summary>
-    /// The Amiga's menu routine (hunk 19 +0x4DD6, read s131, FS-UAE s131 on a three-word HMENU): right Alt lights the
-    /// next word and right Amiga (the host's right Windows key) the previous, wrapping; space answers the lit word.
+    /// The Amiga's menu routine (hunk 19 +0x4DD6, read s131, FS-UAE s131 / s132 on a three-word HMENU): right Alt lights
+    /// the next word (s132: once BETA, twice GAMMA, three times ALPHA) and right Amiga (the host's right Windows key) the
+    /// previous, wrapping; space answers the lit word.
     /// </summary>
     [PorTheory]
     [InlineData(new[] { Keys.RightAlt }, 1)]
     [InlineData(new[] { Keys.RightWindows }, 2)]
+    [InlineData(new[] { Keys.RightAlt, Keys.RightAlt }, 2)]
     [InlineData(new[] { Keys.RightAlt, Keys.RightAlt, Keys.RightAlt }, 0)]
     [InlineData(new Keys[0], 0)]
     public void Hmenu_takes_the_amiga_menu_keys(Keys[] moves, int answer)

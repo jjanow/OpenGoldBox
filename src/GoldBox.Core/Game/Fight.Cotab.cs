@@ -83,6 +83,7 @@ public sealed partial class Fight
         var dRec = Record(defender);
         var aRec = Record(attacker);
         State.RoundLimit = (byte)(State.RoundCounter + CotabIdleRounds);
+        State.CotabPanelPending = false; // :19e6 sets DS:75FF, the panel :1abd draws and clears it
         AttackStarting?.Invoke(attacker, defender);
         if (dRec[CombatRecord.FlankCount] < 2 && !fromBehind)
         {

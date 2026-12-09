@@ -126,10 +126,9 @@ the word answered printed after each): space answered ALPHA; right Amiga (host r
 GAMMA; Return on the three-word menu nothing, on the one-word WAIT the answer; '1' the next member, '7' (top row and
 keypad) from the head the last, cursor Left / Down the head, F5 nothing (the table gives 0x54 0xFF; the press went
 through xdotool, which may add Alt to F-keys), 'z' nothing; Escape after '1' the head (the digit flag kept from the
-key before: an original bug, `original-bugs.md`; after 'z' Escape did nothing). Right Alt **not run** (the host's
-right Alt did not move the word; a second try mapped F9 to it, `keyboard_key_f9 = action_key_alt_right`, but an F-key
-press may carry Alt; next time map a plain key, e.g. `keyboard_key_home`): read only, the table's 0x06 beside right
-Amiga's 0x04, which ran. Client (s131, under the Amiga keys): only the digit keys go to the party selection
+key before: an original bug, `original-bugs.md`; after 'z' Escape did nothing). Right Alt **run s132** (the host's
+Home mapped to it, `keyboard_key_home = action_key_alt_right`, on the same save E): once then space BETA, twice GAMMA,
+three times ALPHA: the next word, wrapping, as read (test `PlayTests` `Hmenu_takes_the_amiga_menu_keys`). Client (s131, under the Amiga keys): only the digit keys go to the party selection
 (`ExploreScreen.ExtendedMemberAnswer`, `DosKeys.IsDigitKey`; DOS's extra keys F1-F10, PgUp / PgDn, Ins / Del,
 backslash do nothing), on every menu that takes it (HMENU, the 3D / overland command line, the camp, Magic, Alter,
 Order's Select: all the same Amiga menu routine); right Alt / right Windows / Menu move the lit word

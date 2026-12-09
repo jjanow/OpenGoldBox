@@ -465,8 +465,14 @@ and the table read h4:333A `1829 FFFF` → `7801 4E71` (v = 1: turned) or `7800 
 (`code:fight`, eight goblin guards), speed 4, Guard until a cleric's menu (Conly, Laurann), T; 50 fps grabs of the
 window (`xwininfo`'s absolute corner, not `xdotool getwindowgeometry`'s). Each creature (speed 4): the view scroll if
 needed (one map redraw, 0.38 s from the window clear), the panel (name and HP at once, then 0.34 s to the AC row and
-the weapon typed per word `[?]`: the panel routine hunk 13 +0x3E4A has no Delay between its rows; seen on every panel
-of these runs, its cause not found), then the line from row 10 in the creature's pen, typed per word ("Is ", then
+the weapon typed per word; **settled s132**: the panel routine hunk 13 +0x3E4A calls the creature message routine
++0x4970 with the text pointer 0x20 (`pea (0x20).w` at +0x3E7E), and the string copy (+0x50E20) takes a "pointer" below
+0x100 as one character, so the routine prints " " through the word print (hunk 25 +0x10EC): one Delay(speed · 2 ticks)
+for the space and one for the NUL, speed · 4 ticks after the name before "Hitpoints" and "AC" (drawn together);
+FS-UAE s132 (save D, `x11grab` at 50 fps piped through numpy, rows 1 / 3 / 5 / 7 of the panel): 0.76 s at speed 9,
+0.11 s at speed 1, the weapon's words 0.38 s apart at speed 9 (one wait). Client `ShowPanel`: the name alone
+(`CombatView.PanelNameOnly`) for two word waits, then the rows, under the Amiga art; test
+`AmigaHandlerRulesTests.The_Amigas_panel_waits_two_word_waits_after_the_name`), then the line from row 10 in the creature's pen, typed per word ("Is ", then
 "destroyed" / "turned" +0.18-0.20). **Destroyed:** after the NUL's wait the downed picture (+0.20-0.24 after the last
 word), held **0.44-0.48 s** (the removal hunk 22 +0x10FE: its sound, then the pause 0x45A3A, Delay(speed · 5 ticks)),
 the map redrawn without it, the window cleared. **Turned:** the effect message (hunk 13 +0x53F2 with 1): the line
@@ -479,9 +485,27 @@ frames 20 ms paced (`ShowHit`, before 70 ms: 1.4 s for "is turned"), the damage 
 (`fight_save.py BASE OUT 1C0B0002000800022400 --hp 200 --monpatch 2:0x76=1 --char 5:0x96=4` or `=6`, `--art amiga`):
 the turned frames 0.44-0.46 s, "is" / "turned" 0.16-0.18 s apart. Tests
 `AmigaHandlerRulesTests.The_Amigas_removal_holds_the_downed_picture_speed_x_5_ticks`,
-`The_Amigas_effect_frames_are_one_video_frame_each`. The Client's other fight waits under the Amiga art still use
-DOS's 225 ms a step (`MessageMs`); the Amiga's creature message routine (hunk 13 +0x4A7C) calls the same 0x45A3A, so
-they are likely all Delay(speed · 5 ticks) `[?]` (not checked one by one).
+`The_Amigas_effect_frames_are_one_video_frame_each`. **The other fight waits (s132, read in `program`):** the
+program's Delay (hunk 36 +0x0, dos.library Delay in 50 Hz ticks) has only these game-speed callers: the pause hunk 25
++0xD7A (speed · 5 ticks), the word print hunk 25 +0x10EC (speed · 2 ticks a word) and the start menu's hunk 25 +0x4576;
+its fixed callers are the missile flight hunk 13 +0x4D6C (Delay(arg) a frame: 5 for a spell's, hunk 22 +0x2BAA; a
+computed one from hunk 4 +0x472E; 0 from hunk 4 +0x55DC), the block load hunk 13 +0x25CE and character creation's hunk
+10 +0xA6C. So every Amiga fight message pause is +0xD7A, 100 ms a speed step against DOS's PauseOnly 225 ms. Its fight
+callers: the attack message hunk 4 +0x2636 (+0x281C after the text, +0x284E / +0x2854 when a spell is lost: the pause,
+then "lost a spell" through the creature message with its own pause, +0x28F8 a defender back in play; the
+"Hitting for" text is referenced at +0x2740), the creature message +0x4970 with its flag (hunk 13 +0x4A7C: the status,
+effect and cure lines of hunk 7 +0x4862 / +0x49E6 / +0x4E90, the spell's "Casts a Spell" hunk 22 +0x4F6C), the row-24
+message hunk 13 +0x4928 (Guarding, +0x59D8), the effect message +0x5574, the removal hunk 22 +0x10FE (+0x112C,
++0x1326), turn undead hunk 4 +0x3252 (+0x327A) and the item screens hunk 10 +0x5F6E / +0x634E (+0x6096, +0x64A0).
+Client: `CombatChooser.MessageMs` is speed × 100 ms under the Amiga art (PoR fights; every site that used 225 ms: the
+attack message, the downed / back-in-play pause, status and effect lines, row-24 messages, the item screens' notices);
+test `AmigaHandlerRulesTests.The_Amigas_fight_message_pause_is_speed_x_5_ticks`. **The fight start** (hunk 13 +0x247A,
+the string referenced at +0x24B6 as an absolute `pea`): row 24 blanked (hunk 19 +0x58A8), "A battle begins..." through
+the string routine, **no Delay** (DOS: PauseOnly with the row blank first); `CombatChooser.BattleBegins` skips the
+pause under the Amiga art (test `The_Amigas_fight_start_line_has_no_pause_before_it`). `[?]` not ported: DOS's fixed
+attack-pose Delay(100) (0x1412E) has no Delay in the Amiga's attack routine hunk 4 +0x34AE (only calls to +0x5B02,
++0x5982 before the message) and no fixed Delay anywhere in the fight hunks, so the Amiga likely shows the pose for
+its drawing time only (not run); the missile frame delays against the Client's (not compared).
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.

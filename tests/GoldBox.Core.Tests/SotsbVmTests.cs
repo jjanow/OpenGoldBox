@@ -361,8 +361,8 @@ public class SotsbVmTests(ITestOutputHelper output)
     /// (<c>tpov_008d:0000</c>): it reads the word [DS:67CA] + 0x596 (= $7ECB; DS:67CA is the character-view area, whose
     /// +0x5C2 is the $7EE1 the script init sets to 255) and the loop clears it after every creature's round start.
     /// The engine's surprise cell (<see cref="GoldBox.Core.Game.FightRules.SurpriseCell"/>, read and cleared through
-    /// EncounterHost) is that $7ECB: a script's SAVE reaches it and the loop's clear shows in the VM. (The round start
-    /// itself cannot run on a SotSB record yet: the profile's creature layout has no fight fields [?].)
+    /// EncounterHost) is that $7ECB: a script's SAVE reaches it and the loop's clear shows in the VM. (The initiative on
+    /// SotSB records against the program: <see cref="SotsbRoundProgramTests"/>.)
     /// </summary>
     [Fact]
     public void A_script_store_to_7ECB_is_the_surprise_cell_the_round_start_reads_and_the_loop_clears()

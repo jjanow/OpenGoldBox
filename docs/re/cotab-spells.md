@@ -1196,7 +1196,7 @@ magic-user +0x137; the spell table's +0 is the class, +1 the level).
   (`tpov_00ed:172c`) CS:0B37 "You already know that spell"; a readable item with that spell pending (bit 7) → CS:0B53
   "You are already scibing that spell" (sic) once per matching byte of the first such item; the slot byte
   +0x12C + 5·class + level (table bytes 0 / 1 signed) = 0 → CS:0B76 "You can not scribe that spell."; else the first
-  byte equal to the id on any item (readable or not) gets bit 7. Every message goes back to the list. The end
+  byte equal to the id on any item (readable or not) gets bit 7. Every message goes back to the list: `172c` clears row 24, prints the text at column 0 in colour 10, holds `root:57f9` (no key) and clears row 24 (s132, DOSBox-X: a flash over the scroll list; `CampScreens.ScribeMessage`). The end
   (`:0e24`): when the position word is not −1, the pending list and CS:0B95 "Scribe these spells? " (N → `:01ce`);
   `2a29` when a list was drawn. Core's `CampSpells.MarkScribe` already takes the Curse slot byte (`SlotsFor` with
   `CotabSlots`) and book (+0x78): nothing to port.

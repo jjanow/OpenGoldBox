@@ -1179,8 +1179,12 @@ public sealed class CombatScreen
                     int sx = MapX + (hm.X + dx - _view.ViewX) * Square, sy = MapY + (hm.Y + dy - _view.ViewY) * Square;
                     bool cotab = _view.Fight.Program == FightProgram.Cotab;
                     // Curse: the cell redraw :0572 before the pictures draws the ground alone (its tiles, no icon).
+                    // A party member's body cell still shows the terrain before the body (CombatView.HitMarkerGround).
+                    byte terrain = CombatArena.InArena(hm.X + dx, hm.Y + dy) ? map.Arena[hm.X + dx, hm.Y + dy] : (byte)0;
+                    if (_view.HitMarkerGround is { } before && before.X == hm.X + dx && before.Y == hm.Y + dy)
+                        terrain = before.Terrain;
                     if (cotab && CombatArena.InArena(hm.X + dx, hm.Y + dy)
-                        && _art.Ground(map.Tables.Tile(map.Arena[hm.X + dx, hm.Y + dy]), _view.Dungeon) is { } ground)
+                        && _art.Ground(map.Tables.Tile(terrain), _view.Dungeon) is { } ground)
                         CombatArt.Draw(f, ground, sx, sy, false, clip, opaque: true);
                     CombatArt.Draw(f, skull, sx, sy, false, clip, opaque: !cotab);
                 }
@@ -1272,6 +1276,11 @@ public sealed class CombatScreen
             // in pen 28, the HP number at column 33 (+0x3DD4), the weapon name printed (+0x10EC) into (23, 7)–(38, 9) in
             // pen 28. Strings are drawn whole (Whole), the printed weapon name glyph by glyph.
             Whole(f, PanelCol, 1, Fit(AmigaView.Case(c.Name), 16), lines.Item2);   // the Amiga draws the name as stored
+            if (_view.PanelNameOnly) // the Amiga's space print after the name (CombatChooser.ShowPanel)
+            {
+                Chrome.TextRuns(f, _font, _view.Panel.Runs(1, CombatView.PanelBottom));
+                return;
+            }
             // The HP number as the party list (START 0x1513): yellow below the maximum 0x32 (DOSBox-X s29: 185 of 200).
             string hpLabel = _text[CombatMsg.PanelHitpoints].Trim() + " ";
             Whole(f, PanelCol, 3, Fit(hpLabel.TrimEnd(), 16), Chrome.Green);

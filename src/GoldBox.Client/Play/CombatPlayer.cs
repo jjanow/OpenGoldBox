@@ -67,6 +67,13 @@ public sealed class CombatView
     /// 0x315FE–0x31682 draws the picture on every footprint cell (0x3073A, i = 0..3).
     /// </summary>
     public int HitMarkerSize { get; set; } = 1;
+    /// <summary>
+    /// Curse: a party member's body cell under the downed picture and the terrain it had before the body (the
+    /// creature's body entry). Curse's removal <c>tpov_0121:0e6f</c> draws the ground (<c>:0572</c>) and the nine
+    /// frames first and only then stores the body entry and terrain 0x1F, so the picture's see-through pixels show the
+    /// old ground; Core's <see cref="CombatMap.Downed"/> has already put 0x1F there when the picture is drawn.
+    /// </summary>
+    public (int X, int Y, byte Terrain)? HitMarkerGround { get; set; }
     /// <summary>A COMSPR picture drawn over a square (PrintNameStringAnim's frames): square, block, mirrored.</summary>
     public (int X, int Y, int Sprite, bool Mirror)? Flash { get; set; }
     /// <summary>
@@ -165,6 +172,8 @@ public sealed class CombatView
 
     /// <summary>While the status panel's weapon name types: the cells shown so far (null = all).</summary>
     public int? WeaponTyped { get; set; }
+    /// <summary>While the Amiga's panel prints its space after the name (hunk 13 +0x3E84): only the name is drawn.</summary>
+    public bool PanelNameOnly { get; set; }
     /// <summary>Row 23 (under the map frame): "RANGE = n", "MOVE … = n" and the like.</summary>
     public string? StatusLine { get; set; }
     /// <summary>Row 24 during an AI creature's move (0xB396 and its moves left, AiMoveStep), green; null = none.</summary>
@@ -301,6 +310,7 @@ public sealed class CombatView
         HeldGround = null;
         GroundDrawnOver.Clear();
         HitMarkerSize = 1;
+        HitMarkerGround = null;
         Flash = null;
         Flying = null;
         CursorSize = 1;
@@ -442,7 +452,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             return; // the tests' setting: no waits at all
         // Curse's fight start tpov_005d:1c3b: row 24 cleared (tpov_0104:07ee), root:57f9 = Delay(DS:4FC2 × 100) ms,
         // then the line (root:5029 at column 0, row 24, colour 10) and no pause after it.
-        if (View.Speed is > 0 and <= 9)
+        // The Amiga's (hunk 13 +0x247A, read s132): row 24 blanked (hunk 19 +0x58A8), the line through the string routine
+        // at (0, 24) in pen 28, no Delay before or after it.
+        if (View.Speed is > 0 and <= 9 && !(AmigaView.On && program != FightProgram.Cotab))
             ask(new DelayRequest(TimeSpan.FromMilliseconds(MessageUnit(program) * View.Speed)) { BottomLine = ("", StartLineColour) });
         ask(new DelayRequest(TimeSpan.Zero) { BottomLine = (Text[CombatMsg.BattleBegins], StartLineColour) });
     }
@@ -569,11 +581,20 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // weapon typed letter by letter on every panel (turns, attacks, each aim candidate) in a fight entered by a
         // step's COMBAT after a load. The Amiga prints it (hunk 13 +0x3F02–0x3F3E: the print hunk 25 +0x10EC into (23,
         // row + 1)–(38, row + 3), pen 28, cleared) and so waits speed × 2 ticks after each word, typing flag or not.
-        if (!type || View.Speed == 0 || !Pauses || View.Fight is not { } fight
-            || FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon] is not { } w)
+        if (!type || View.Speed == 0 || !Pauses || View.Fight is not { } fight)
             return;
+        var w = FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon];
         if (AmigaView.On)
         {
+            // The Amiga's panel (hunk 13 +0x3E84) calls the creature message routine +0x4970 with the text pointer 0x20,
+            // which the string copy (+0x50E20: a "pointer" below 0x100 is one character) makes " ": after the name the
+            // print (hunk 25 +0x10EC) waits for the space and again for the NUL, Delay(speed × 2 ticks) each, before the
+            // HP and AC rows (FS-UAE s132: 0.76 s at speed 9, 0.11 s at speed 1; s131's "0.34 s" at speed 4).
+            View.PanelNameOnly = true;
+            ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed) * 2) { Chained = true });
+            View.PanelNameOnly = false;
+            if (w is null)
+                return;
             foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames)))
             {
                 View.WeaponTyped = shown;
@@ -582,7 +603,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.WeaponTyped = null;
             return;
         }
-        if (!Typing())
+        if (w is null || !Typing())
             return;
         int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames));
         for (int i = 1; i <= n; i++)
@@ -657,15 +678,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>
     /// Curse's AI step <c>tpov_005a:09d1</c> before the move (read s131): DS:7600 is set again (<c>:0d03</c>), 0 for a
     /// hostile creature none of whose cells is in view (<c>tpov_0121:0761(0)</c>), else 1 (and 1 whenever DS:75FE is
-    /// set, `[?]` not modelled: 0 on the target search's own steps, a stale value on the forced steps of the loop's
-    /// head), then <c>tpov_0121:0b3f</c>(0, 0, new facing): with the flag set, a creature not wholly in view gets
+    /// set: <see cref="FightState.CotabAttacking"/>, 0 on the target search's own steps, what the last pass left on the
+    /// fleeing steps at a pass's top), then <c>tpov_0121:0b3f</c>(0, 0, new facing): with the flag set, a creature not wholly in view gets
     /// ScrollView(its square, 3, none) and its cell is redrawn when the icon's side changed. So a dragon that walked
     /// unseen and stepped half into view brings the view onto itself at its next step (DOSBox-X s131, the demo fight
     /// from seed 0: the black dragon from (20, 5), view x 21 → 17, before its attack on Cynthia).
     /// </summary>
     private void CotabStepFaced(EclCharacter c, byte before)
     {
-        MapShown = c[FightRules.Hostile] == 0 || AnyCellInView(c);
+        MapShown = View.Fight?.State.CotabAttacking is > 0 || c[FightRules.Hostile] == 0 || AnyCellInView(c);
         if (!MapShown || View.Fight is not { } f)
             return;
         bool sideChanged = (before >> 2) != (f.Record(c)[CombatRecord.Facing] >> 2);
@@ -1083,6 +1104,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Copied();
         View.HitMarker = sq;
         View.HitMarkerSize = size;
+        // Curse: the body entry and terrain 0x1F come after the frames (tpov_0121:0e6f); Core stored them already.
+        View.HitMarkerGround = View.Fight is { Program: FightProgram.Cotab, Map: CombatMap bodies }
+            && bodies.Bodies.LastOrDefault(b => b is not null && b.Creature == c) is { } body
+            && CombatArena.InArena(body.X, body.Y) && bodies.Arena[body.X, body.Y] == ArenaBuilder.Body
+                ? (body.X, body.Y, body.Terrain) : null;
         sound?.Cue(GoldBox.Core.Sound.SoundCue.Body); // 0x31744, the picture drawn (DOSBox-X s39: the tune starts with it)
         if (View.Fight is { Program: FightProgram.Cotab })
         {
@@ -1103,6 +1129,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // picture to the map without it, the drawing included; DOS's PauseOnly is 225 ms a step.
         Pause(AmigaView.On && View.Fight is not { Program: FightProgram.Cotab } ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
         View.HitMarker = null;
+        View.HitMarkerGround = null;
         // 0x3177B–0x3179C: after the pause and the map removal, ScrollView(view centre, 3, none): no rebuild, but the
         // cell redraw 0x30A0F of the centre square draws the creature there standing, so an attacker on the view's
         // centre loses its pose with the downed picture (DOSBox-X s39: the vampire at the centre over Rhiannon; beside
@@ -1488,7 +1515,17 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     private int AmigaTicksMs(int ticksPerSpeed) => 20 * ticksPerSpeed * View.Speed;
 
-    private int MessageMs => MessageUnit(View.Fight?.Program ?? FightProgram.Por) * View.Speed;
+    /// <summary>
+    /// The fight's message pause. Under the Amiga art (PoR) every one is the pause hunk 25 +0xD7A, Delay(speed × 5
+    /// ticks) (read s132: the program's only other game-speed Delay is the print's speed × 2 ticks a word; its callers
+    /// in a fight: the attack message hunk 4 +0x2636 (+0x281C, +0x284E / +0x2854 with a lost spell, +0x28F8 a defender
+    /// back in play), the creature message +0x4970 with its flag (hunk 13 +0x4A7C: status, effect and spell lines), the
+    /// row-24 message +0x4928 (Guarding), the effect message +0x5574, the removal hunk 22 +0x10FE, turn undead hunk 4
+    /// +0x3252, the item screens hunk 10 +0x6096 / +0x64A0).
+    /// </summary>
+    private int MessageMs => AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }
+        ? AmigaTicksMs(AmigaPauseTicks)
+        : MessageUnit(View.Fight?.Program ?? FightProgram.Por) * View.Speed;
 
     /// <summary>
     /// The milliseconds of the message pause per game-speed step: PoR's PauseOnly 225; Curse's only game-speed delay
