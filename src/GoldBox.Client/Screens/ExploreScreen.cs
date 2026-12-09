@@ -856,6 +856,8 @@ public sealed class ExploreScreen : IScreen
         Sync();
         var shown = ShownPicture;
         _anim.Show(shown);
+        if (_player.PictureRecolour?.TakeHandoff() is { } handoff) // $4CFF's menu wait ended: one index for both ways
+            _anim.Resume(handoff.Shown, handoff.Next);
         for (int steps = _player.TakePictureFrameSteps(); steps > 0; steps--) // Curse's CALL $6803
             _anim.CallStep(shown is null ? 0 : _art.Pictures.Delays(shown).Count);
         bool everyPass = _runner.Pending is ChoiceRequest { EveryPass: true } or HallMenuRequest { EveryPass: true }

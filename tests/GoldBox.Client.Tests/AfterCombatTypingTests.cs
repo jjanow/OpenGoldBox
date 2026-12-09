@@ -27,7 +27,9 @@ public class AfterCombatTypingTests
         party.CurrentIndex = 0;
         var memory = new EclMemory { TypesText = typing, GameSpeed = 2, Party = party };
         using var runner = new ScriptRunner();
-        var player = new ClientPlayer(runner, () => memory);
+        // A still clock: this thread answers the typing pauses, late on a busy machine (a full run's), and the pace
+        // would take that lateness off the next delays.
+        var player = new ClientPlayer(runner, () => memory) { TypingClock = () => TimeSpan.Zero };
         var t = player.Trade(null)!;
         runner.Start(() => work(t));
         var seen = new List<PlayerRequest>();

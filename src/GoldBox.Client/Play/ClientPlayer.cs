@@ -105,6 +105,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The typing delays' pace: a delay shorter than a frame does not take a whole frame each.</summary>
     private readonly PacedPause _typing = new();
 
+    /// <summary>The typing pace's clock (<see cref="PacedPause.Clock"/>; the tests' own).</summary>
+    public Func<TimeSpan> TypingClock { get => _typing.Clock; set => _typing.Clock = value; }
+
     /// <summary>The program's texts for the screens (our wordings until <see cref="Resources"/> are set).</summary>
     public ClientResources Resources { get; set; } = new();
 

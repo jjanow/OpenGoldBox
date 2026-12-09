@@ -576,6 +576,17 @@ at a pass; now `CotabRecolouredPicture.PassFrame` gives the pass's frame and eac
 recolours (`ViewPictures.Draw`); Xvfb on the same save: a frame every 0.82 s, 3225, 4909, 4257, 4214, 5465, 5001,
 4909, 5872 … (its own generator). After the menu's key the last pass's frame stays. Test
 `CotabViewRedrawTests.A_set_of_several_frames_under_4CFF_shows_a_frame_a_pass_each_recoloured_on_its_own_passes`.
+**A later menu over the same set, s137** (no shipped script has one either). The recolour works on the frames' own
+pixels, and the passes and the delays step the one index DS:7247, so a later menu with $4CFF = 0 animates the set
+by its delays from the frame after the last pass's, each frame as red as its own passes left it, no redder. DOSBox-X
+(save H = save B with the HMENU twice, `… 0e000a <HMENU> <HMENU> 00`; Return 14 s after Begin): the key is taken
+at the end of the pass in flight (that pass's frame drawn recoloured once more, 0.7 s after the press: machine time,
+rule (b)); 0.04 s later the second menu's first pass draws the next frame, then 0.20–0.24 s apart (PIC 10's delays
+2, 2, 2) frames 2, 3, 1 … at 5926, 5958, 6455 light red pixels, unchanged over 25 s. The Client froze the last
+pass's frame and animated nothing; now `CotabRecolouredPicture.TakeHandoff` gives the delays' animation
+(`PictureAnimation.Resume`) the shown frame and the index; Xvfb on save H: the next frame at once, then every
+0.22 s, 6232, 6625, 6449 unchanged. Test
+`CotabViewRedrawTests.A_later_menu_animates_the_recoloured_set_by_its_delays_from_the_passes_index`.
 
 **The opening's arm picture** (s121; save A: Load, Begin, Return for page 2 with PICTURE 10, Return for the
 corridor). PIC 10 has three frames; the menu wait plays them as PoR's does (`tpov_0104:0522`–`:05ac`: the frame drawn

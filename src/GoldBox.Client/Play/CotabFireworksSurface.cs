@@ -177,8 +177,9 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
 /// The Client recolours from its own generator [?] (the program's draws move RandSeed by a CPU-set amount), once per
 /// draw the program's loop made (<see cref="Stepped"/>, <see cref="NextDraw"/>): the end game's spirit and the menu
 /// wait under a script's own $4CFF (<see cref="StartPasses"/>), a pass every <see cref="CotabEndGame.SpiritPassTime"/>;
-/// without <see cref="Stepped"/> once per frame the Client draws. <see cref="Frozen"/>: the set is freed, the last frame stays on the
-/// screen as it was.
+/// without <see cref="Stepped"/> once per frame the Client draws. <see cref="Frozen"/>: $4CFF is cleared (the menu's key)
+/// or the set is freed: no more recolours, each frame keeps the pixels its draws left (the recolour works in place),
+/// and a later menu animates the set by its delays from where the passes left it (<see cref="TakeHandoff"/>).
 /// </summary>
 public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
 {
@@ -236,9 +237,8 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
     {
         lock (_frames)
         {
-            if (!Stepped || _pass is not { } pass || frames < 1)
+            if (!Stepped || _pass is not { } pass || frames < 1 || Frozen)
                 return null;
-            if (!Frozen)
             {
                 long due = (Now() - _passesFrom).Ticks / pass.Ticks;
                 for (long n = Math.Min(due - _passes, 1000); n > 0; n--)
@@ -250,6 +250,27 @@ public sealed class CotabRecolouredPicture(int id, TurboPascalRandom random)
                 _passes = Math.Max(due, _passes);
             }
             return _passFrame;
+        }
+    }
+
+    private bool _handedOff;
+
+    /// <summary>
+    /// Once, after <see cref="Frozen"/> ends a menu wait whose passes ran: the frame the last pass drew (still on the
+    /// screen) and the set's index DS:7247, already stepped past it (<c>tpov_0104:058a</c> steps on every pass under
+    /// $4CFF). The program keeps one index for both ways of stepping, so a later menu, with $4CFF = 0, draws frame
+    /// <c>Next</c> on its first pass and goes on by the frames' delays, each frame with the red its own passes gave it
+    /// and no more (DOSBox-X s137, PIC 10's three frames: 5926, 5958, 6455 light red pixels, the same on every turn
+    /// round, 0.20–0.24 s apart, the first 0.04 s after the second menu opened). Null otherwise.
+    /// </summary>
+    public (int Shown, int Next)? TakeHandoff()
+    {
+        lock (_frames)
+        {
+            if (!Frozen || _pass is null || _handedOff)
+                return null;
+            _handedOff = true;
+            return (_passFrame, _nextFrame);
         }
     }
 

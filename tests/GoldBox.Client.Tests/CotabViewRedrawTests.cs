@@ -532,8 +532,57 @@ public class CotabViewRedrawTests
         }
         rc.Frozen = true;                                   // the menu's key
         now += CotabEndGame.SpiritPassTime * 5;
-        Assert.Equal(0, rc.PassFrame(3));
-        Assert.Equal(red[0], Red(0));
+        Assert.Null(rc.PassFrame(3));                       // no more passes: the delays' frame from here
+        Assert.Equal((0, 1), rc.TakeHandoff());             // frame 1 drawn last, the index on frame 2
+        Assert.Null(rc.TakeHandoff());
+        for (int f = 0; f < 3; f++)
+            Assert.Equal(red[f], Red(f));                   // each frame keeps its own red, none grows
+    }
+
+    /// <summary>
+    /// A later menu after the $4CFF menu's key (s137, DOSBox-X at 3000 cycles; save H = save B's code with script 51's
+    /// press-Return HMENU twice: SAVE #1, [$4CFF]; PICTURE #10; HMENU; HMENU): the program keeps one index DS:7247, so
+    /// the second menu's first pass draws the frame after the last pass's (0.04 s after the key's pass) and then steps
+    /// by the delays (PIC 10: 0.20–0.24 s), the frames as the passes left them (5926, 5958, 6455 light red, unchanged
+    /// for 25 s). The Client froze the last pass's frame and animated nothing.
+    /// </summary>
+    [Fact]
+    public void A_later_menu_animates_the_recoloured_set_by_its_delays_from_the_passes_index()
+    {
+        var now = TimeSpan.FromSeconds(5);
+        var rc = new CotabRecolouredPicture(10, new GoldBox.Core.Ecl.TurboPascalRandom(7)) { Stepped = true, Now = () => now };
+        var frames = Enumerable.Range(0, 3).Select(k => GoldBox.Data.Dax.DaxPicture.Create(88, 88, 0, 0, [Enumerable.Repeat((byte)(k + 1), 88 * 88).ToArray()])).ToArray();
+        int Red(int f) => rc.Draw(f, frames[f]).Items[0].Count(c => c == 12);
+        rc.NextDraw();
+        Red(0);
+        rc.StartPasses(CotabEndGame.SpiritPassTime);
+        for (int pass = 0; pass < 6; pass++)                // after PICTURE's draw: frame 1, 2, 3, 1, 2, 3
+        {
+            now += CotabEndGame.SpiritPassTime;
+            Red(rc.PassFrame(3)!.Value);
+        }
+        Assert.Null(rc.TakeHandoff());                      // the passes still run
+        rc.Frozen = true;
+        var red = Enumerable.Range(0, 3).Select(Red).ToArray();
+        Assert.Equal((2, 0), rc.TakeHandoff());             // frame 3 drawn last, the index back on frame 1
+
+        var anim = new PictureAnimation();
+        anim.Show("PIC 10");
+        anim.Resume(2, 0);
+        Assert.Equal(2, anim.Shown);                        // the last pass's frame stays between the menus
+        var clock = TimeSpan.FromSeconds(100);
+        anim.MenuOpened(clock);
+        uint[] delays = [2, 2, 2];
+        var seen = new List<int>();
+        for (int tick = 0; tick < 60; tick++, clock += TimeSpan.FromMilliseconds(1000.0 / 60))
+        {
+            anim.Tick(clock, delays);
+            if (seen.Count == 0 || seen[^1] != anim.Shown)
+                seen.Add(anim.Shown);
+        }
+        Assert.Equal([0, 1, 2, 0, 1], seen);                // frame 1 at once, then on by the delays (0.22 s each)
+        for (int f = 0; f < 3; f++)
+            Assert.Equal(red[f], Red(f));                   // drawn as the passes left them
     }
 
     /// <summary>

@@ -71,6 +71,17 @@ public sealed class PictureAnimation
         _drawn = null;
     }
 
+    /// <summary>
+    /// Curse's menu wait under $4CFF ended (<see cref="CotabRecolouredPicture.TakeHandoff"/>): its last pass drew
+    /// <paramref name="shown"/>, which stays on the screen, and the index DS:7247 is already <paramref name="next"/>,
+    /// the frame a later menu's first pass draws.
+    /// </summary>
+    public void Resume(int shown, int next)
+    {
+        _drawn = shown;
+        Frame = next;
+    }
+
     /// <summary>A menu with the animate flag opened at <paramref name="now"/>: the clock restarts.</summary>
     public void MenuOpened(TimeSpan now) => _since = Centiseconds(now);
 
