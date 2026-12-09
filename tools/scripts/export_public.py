@@ -16,7 +16,8 @@ TARGET must not exist or must be an empty folder. The tree is built from an **al
   tree root).
 
 Never exported: `reverse-engineering/**` (disk images, extracted files, picture dumps), `docs/manuals/**`, PLAN.md,
-AGENTS.md, and anything not on the allow-list.
+`docs/plan/**`, `docs/plan-done.md`, `docs/decisions.md` and `docs/decisions-log.md`, AGENTS.md, and anything not
+on the allow-list.
 
 After writing, the tree is checked; any failure prints the file and line and exits with status 1:
 - no file over the size limit (default 512 KB);
@@ -79,6 +80,12 @@ DENY = [
     "tests/**/fixtures-private/**",
     "reverse-engineering/**",
     "docs/manuals/**",
+    # The private roadmap and decisions (PLAN.md's details; never on the allow-list, denied in case a pattern widens).
+    "PLAN.md",
+    "docs/plan/**",
+    "docs/plan-done.md",
+    "docs/decisions.md",
+    "docs/decisions-log.md",
     "**/__pycache__/**",
     # Hold the Amiga PoR palette values copied from the game program. Export once they are read from the player's
     # program file at import time instead (PLAN phase 1).
