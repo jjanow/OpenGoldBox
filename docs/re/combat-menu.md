@@ -502,10 +502,33 @@ attack message, the downed / back-in-play pause, status and effect lines, row-24
 test `AmigaHandlerRulesTests.The_Amigas_fight_message_pause_is_speed_x_5_ticks`. **The fight start** (hunk 13 +0x247A,
 the string referenced at +0x24B6 as an absolute `pea`): row 24 blanked (hunk 19 +0x58A8), "A battle begins..." through
 the string routine, **no Delay** (DOS: PauseOnly with the row blank first); `CombatChooser.BattleBegins` skips the
-pause under the Amiga art (test `The_Amigas_fight_start_line_has_no_pause_before_it`). `[?]` not ported: DOS's fixed
-attack-pose Delay(100) (0x1412E) has no Delay in the Amiga's attack routine hunk 4 +0x34AE (only calls to +0x5B02,
-+0x5982 before the message) and no fixed Delay anywhere in the fight hunks, so the Amiga likely shows the pose for
-its drawing time only (not run); the missile frame delays against the Client's (not compared).
+pause under the Amiga art (test `The_Amigas_fight_start_line_has_no_pause_before_it`). **The attack pose (s134, read
+and run):** the Amiga's MakeAttack (hunk 4 +0x38B8) shows the attacker's panel (hunk 13 +0x3E4A), draws the pose (hunk
+22 +0xD9C with frame 1) and goes straight on to the missile (hunk 4 +0x4542, twice for a sling as DOS) or the attack
+(+0x34AE): DOS's Delay(100) (0x1412E) has no counterpart. FS-UAE s134 (save D with Goldleaf's sling and Melcar's darts
+readied by their item bytes +0x34; speed 9; 50 fps `x11grab`): Garwan's melee attack: the panel's "SWORD " + NUL
+waits, the pose, the attack message's first word **0.08 s** after the pose (the A500's time for the hit roll and
+sound); Melcar's darts (speed 1): the pose, then 0.34 s to the flight's first position (its ScrollView(…, 255) map
+rebuild, as s131's 0.38 s redraw). Client: `CombatChooser.AttackPosed` waits nothing under the Amiga art (PoR); test
+`AmigaHandlerRulesTests.The_Amigas_attack_pose_waits_nothing`; the A500's drawing time is not drawn (Xvfb: the pose and
+the first position in one frame). **The flight's waits (s134):** hunk 13 +0x4D6C is START 0x25C9's walk (path, view
+choice, whole-square drawing with 0, the end frame) with a tick Delay: each drawn position is drawn, copied (hunk 25
++0x896, the beam wait), Delay(ticks) (hunk 36 +0x0), background back. Its callers (found by the stubs hunk 4 +0x5B1A,
+hunk 7 +0x5256, hunk 22 +0x5AB2): the missile hunk 4 +0x4542 passes DOS's milliseconds / 10 (the same table: 10, 50, 20
+→ 1, 5, 2 ticks; +0x4712 divides by 10), the cast hunk 22 +0x2BAA, Hold Person's further targets +0x34F4, the bolt
++0x47B2 and the lightning breath +0x4E34 5 ticks with 4 frames, the gazes hunk 7 +0x1D9E / +0x1E42 / +0x1F70 4 ticks,
+the acid breath +0x2D72 3 ticks with 1 frame, the aim's cursor hunk 4 +0x55DC 0. FS-UAE s134: Melcar's dart (1 tick) a
+position every **3 frames** (60 ms), Conly's Sleep (5 ticks) every **7-8 frames** (0.14-0.16 s), 14 positions; i.e.
+ticks + 1 frames (Delay after the beam-waited copy) and about a frame more of A500 drawing. Client:
+`FlightAnimation.AmigaTicks`, `CombatChooser.FlightPositionMs` = (ticks + 1) × 20 ms under the Amiga art (PoR), 0 ticks
+as DOS's 0; the drawing time is not drawn (Xvfb: Darkstar's dart every 2 frames). Test
+`AmigaHandlerRulesTests.The_Amigas_flight_waits_its_ticks_and_the_copys_frame_a_position`. **Aim's weapon line
+(s134):** FS-UAE speed 9, Aim on Goldleaf (SLING): the row-24 menu **0.72-0.74 s** after "SLING" (the print's waits for "SLING " and the NUL: the Amiga's naming hunk 13 +0x3812 adds " " after each word, so the
+name ends with a space); a weaponless goblin's menu came with its HP / AC rows. Client on Xvfb (Darkstar, "11 DARTS"):
+the rows 0.72 s after the name, "DARTS" 0.36 s after "11", the menu 0.72 s after "DARTS": equal (`WeaponWords` keeps
+the last word's count for the NUL; test `AmigaHandlerRulesTests.Aims_weapon_line_ends_with_two_word_waits`). The Amiga
+draws the menu over 0.14-0.16 s (8 frames, left to right) and "RANGE = n" on row 23 before the panel's name; the Client
+draws each at once (drawing time).
 
 Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3154B stubbed to zero the slot size):
 every instruction of 0x13965 and the target search 0x13B4C.
@@ -1154,7 +1177,9 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
 - **Moving icon** (P; START 0x25C9 = 0xBA:0x1A29, `retf 0x0C`; the Delays at 0x2884 / 0x2B4A are inside it):
   arguments x0, y0, x1, y1 (squares), frame count, delay (ms, passed to Delay as is: not the game speed). The sprite
   DS:6E36 is built before the call by START 0x257E(cell) (four frames: first picture, first mirrored, second mirrored,
-  second) or by START 0x2432(cell, picture 0/1, slot, mirror). The path: line 0x2FCF2 / 0x2FE1E (stub 0x3DB:0x2A /
+  second) or by START 0x2432(cell, picture 0/1, slot, mirror). The missile's two-frame case (types other than the
+  arrows', 2 / 7 / 0x14 and 0x55 / 0x56; the sling 0x2F) is 0x2432 with (first, slot 0) and (second, slot 1), **neither
+  mirrored** (s134; the Amiga's hunk 4 +0x469E the same; the Client had the second mirrored before). The path: line 0x2FCF2 / 0x2FE1E (stub 0x3DB:0x2A /
   0x2F) from (x0·3, y0·3) to (x1·3, y1·3), in thirds of a square (8 px); each step stores its direction (DS:25C0 by
   (dx, dy), line record +0x19); the failing last call stores DS:25C0's centre entry, no step (0x2FF4A–0x2FF67
   writes +0x19 from the step it took, (0, 0) when none), so with the walk starting

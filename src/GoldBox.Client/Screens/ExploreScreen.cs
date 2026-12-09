@@ -342,6 +342,14 @@ public sealed class ExploreScreen : IScreen
     /// party menu follows with the option on. Curse (DS:4FE0: PROGRAM 3 or a wipe): the program goes back to its start
     /// menu <c>tpov_00a7:01cc</c> with a new game (<see cref="CotabMenu"/>).</summary>
     /// <summary>
+    /// The next update runs <see cref="RunPass"/>: Curse's command read with no key is due. The program draws no command
+    /// line and no help there (the overland camp's Exit: row 24 blank while the map is drawn, then vector 1's menu;
+    /// DOSBox-X s134, the 80-forest camp), so a frame drawn in between shows neither.
+    /// </summary>
+    private bool PassDue => !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null
+        && _game.Loop.ReadsNoKey;
+
+    /// <summary>
     /// Curse's command loop in a game mode other than 4 (<see cref="AreaLoop.ReadsNoKey"/>): no menu, no key; the read
     /// clears the text window when a PRINT, VMENU or ENCMENU wrote since the last read (DS:8B80), and the loop runs
     /// vector 0, the redraw (nothing in the window unless DS:759A asks for the big picture) and vector 1.
@@ -893,7 +901,7 @@ public sealed class ExploreScreen : IScreen
             AfterCommand(); // Curse: DS:4FE0 already set by the entry (no command ran to see it)
             return;
         }
-        if (!_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null && _game.Loop.ReadsNoKey)
+        if (PassDue)
         {
             RunPass(); // Curse outside game mode 4: the command read returns at once (AreaLoop.ReadsNoKey)
             return;
@@ -1444,7 +1452,7 @@ public sealed class ExploreScreen : IScreen
                 DrawTextWindow(f, font);
                 if (pending is ChoiceRequest { Prompt: { } prompt })
                     Chrome.Text(f, font, 1, TextRow + TextRows - 1, Fit(prompt, 38), Chrome.White);
-                if (pending is null && _player.Text.IsEmpty && _player.Notice is null)
+                if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue)
                     DrawHelp(f, font, input, OverlandUi.Commands(_game));
                 break;
         }
@@ -1478,6 +1486,10 @@ public sealed class ExploreScreen : IScreen
             DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.ScriptText, Pens(kept), kept.MenuColours);
             _keptMenuDrawn = true;
         }
+        else if (pending is null && PassDue)
+        {
+            // no command line: the keyless read draws none (PassDue)
+        }
         else if (pending is null || pending is DelayRequest { BottomLine: null } delay
             && (_player.Scene is not null || (delay.KeepCommandLine && commandLineWasDrawn)))
         {
@@ -1499,7 +1511,7 @@ public sealed class ExploreScreen : IScreen
         else if (pending is DelayRequest { BottomLine: not null } bottomDelay)
             DrawBottomLine(f, font, bottomDelay);
 
-        if (pending is null && !_runner.Busy)
+        if (pending is null && !_runner.Busy && !PassDue)
             _player.BottomRowDrawn(); // the run ended: the command line is on row 24 again
         // PROTECT's glyphs outside the text box and the picture window (frame rows 16 / 23, row 24; P s30): drawn over
         // whatever is there, a glyph cell whole (black behind it), until something draws there again. The Amiga rune

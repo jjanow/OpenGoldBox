@@ -307,7 +307,8 @@ public class MovingIconCallerTests
         var (r, _) = WeaponSetup();
         r.Fight.MakeAttack(r.C[0], r.C[1]);
         Assert.Equal(["begin", "cue MissileOut", "fly 10,10>11,10", "cue MissileIn", "end"], r.Log.Events);
-        Assert.Equal([new FlightFrame(8, false, false), new FlightFrame(8, true, true)], r.Log.Flights[0].Frames);
+        // 0x14EAB: 0x2432(mirror 0, slot 0, first) and (mirror 0, slot 1, second): neither mirrored (read s134).
+        Assert.Equal([new FlightFrame(8, false, false), new FlightFrame(8, true, false)], r.Log.Flights[0].Frames);
         Assert.Equal(20, r.Log.Flights[0].DelayMs);
     }
 

@@ -19,6 +19,15 @@ public readonly record struct FlightFrame(int Block, bool Second, bool Mirror);
 public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IReadOnlyList<FlightFrame> Frames, int DelayMs)
 {
     /// <summary>
+    /// The Amiga's Delay per drawn position in 50 Hz ticks (the flight hunk 13 +0x4D6C takes it as its last argument;
+    /// read s134 in <c>poramiga10</c>): the missile hunk 4 +0x4542 passes DOS's milliseconds / 10 (+0x4712, so 1, 5 or 2
+    /// ticks), the spell flights 5 (the cast hunk 22 +0x2BAA, Hold Person's further targets +0x34F4, the bolt +0x47B2,
+    /// the lightning breath +0x4E34), the gazes 4 (hunk 7 +0x1D9E, +0x1E42, +0x1F70), the acid breath 3 (+0x2D72), the
+    /// aim's cursor 0 (hunk 4 +0x55DC). Each drawn position is also copied with a beam wait (hunk 25 +0x896).
+    /// </summary>
+    public int AmigaTicks { get; init; } = DelayMs / 10;
+
+    /// <summary>
     /// START 0x257E (0xBA:0x19DE): the four frames of one icon cell: first picture, first mirrored, second mirrored,
     /// second.
     /// </summary>
@@ -41,23 +50,23 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
 
     /// <summary>The cast's flight to the aimed square (0x27E37–0x27E4D) and Hold Person's to a further target (0x28745).</summary>
     public static FlightAnimation Spell(int fromX, int fromY, int toX, int toY) =>
-        new(fromX, fromY, toX, toY, Burst(SpellBlock), 30);
+        new(fromX, fromY, toX, toY, Burst(SpellBlock), 30) { AmigaTicks = 5 };
 
     /// <summary>One flight of the Lightning Bolt routine 0x29973 (0x29AEC–0x29B02): from the line's start to the cell
     /// about to be hit.</summary>
     public static FlightAnimation Bolt(int fromX, int fromY, int toX, int toY) =>
-        new(fromX, fromY, toX, toY, Burst(BoltBlock), 50);
+        new(fromX, fromY, toX, toY, Burst(BoltBlock), 50) { AmigaTicks = 5 };
 
     /// <summary>The gaze handlers' flights (the sprite 0x257E(cell 0x12), 4 frames, 45 ms, no sound): handler 83's gaze
     /// from the gazer to its last target (0x10987) and, reflected, back from the target to the gazer (0x10A59); handler
     /// 84's charm gaze (0x10BC6).</summary>
     public static FlightAnimation Gaze(int fromX, int fromY, int toX, int toY) =>
-        new(fromX, fromY, toX, toY, Burst(SpellBlock), 45);
+        new(fromX, fromY, toX, toY, Burst(SpellBlock), 45) { AmigaTicks = 4 };
 
     /// <summary>Handler 121's acid breath (0x11930): 0x257E(cell 0x17) but a frame count of 1, so only COMSPR 10's
     /// first picture, 30 ms, from the breather to its last target.</summary>
     public static FlightAnimation AcidBreath(int fromX, int fromY, int toX, int toY) =>
-        new(fromX, fromY, toX, toY, [new(AcidBlock, false, false)], 30);
+        new(fromX, fromY, toX, toY, [new(AcidBlock, false, false)], 30) { AmigaTicks = 3 };
 
     /// <summary>Curse's specials and rays (<c>tpov_00ed:1a59</c>(cell 0xD + block), then <c>:1aa4</c> with a frame count
     /// of 1, 30 ms): the block's first picture from one square to another (0x57's rays, the cone breaths).</summary>
@@ -97,7 +106,7 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
                 return new(fromX, fromY, toX, toY, Burst(4), 50);
             default:
                 int b = itemType == 0x2F ? 8 : 7;
-                return new(fromX, fromY, toX, toY, [new(b, false, false), new(b, true, true)], 20);
+                return new(fromX, fromY, toX, toY, [new(b, false, false), new(b, true, false)], 20);
         }
     }
 

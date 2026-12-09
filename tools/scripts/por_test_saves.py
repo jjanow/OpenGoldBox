@@ -62,6 +62,9 @@ SLOT=NAME writes the named save into slot B..I instead (the program loads A..J; 
                  window and the position line show between a script's step and the next redraw (s130)
     camp-wipe    vector 2 (pre-camp, not vector 0) is slot B's DAMAGE: Encamp destroys the party, then the camp menu
                  opens all the same (0x3B19 / 0x196A0 do not test DS:49FF; s60)
+    camp-program one step on prints a short text (PRINTCLR) and runs PROGRAM 9 (the camp from a script, as New Phlan's
+                 inn at ECL3 block 0 $A1AD; 0x3B56 then EXIT): the camp's way out and the position line it redraws
+                 (0x197F2 / 0x197F5; s134)
     sprite-D-S   a two-frame sprite (s66): the save moved to disk D's 3D map (D 6: map 28 at 2,2 E, wall sets 1 / 2 / 9;
                  D 8: map 16 at 3,4 E, wall sets 9 / 20 / 23), one step on runs SETUPMON S, 2, P (P = PIC 12 on
                  disk 6, 27 on disk 8), a one-word HMENU, APPROACH, HMENU, APPROACH, HMENU: SPRIT<D> block S at
@@ -139,6 +142,7 @@ NAMED = {
     'step-text': b'\x03\x01\x10\x9f' + imm(0) + b'\x16' + bytes([PRINTCLR]) + text('A TEXT THE STEP PRINTED.')
     + bytes([SAVE]) + imm(1) + b'\x01\x10\x9f',
     'camp-wipe': bytes([DAMAGE]) + imm(0xE0, 1, 1, 200, 0),
+    'camp-program': bytes([PRINTCLR]) + text('THE SCRIPT CAMPS.') + bytes([PROGRAM]) + imm(9),
     'frame-spill': bytes([PRINTCLR]) + text('THE FIRST TEXT LINE ENDS ON COLUMN 38M') + bytes([HMENU]) + b'\x01\x82\x6e'
     + imm(1) + text('WAIT') + bytes([PRINTCLR]) + text('SECOND TEXT.') + bytes([HMENU]) + b'\x01\x82\x6e' + imm(1)
     + text('WAIT'),

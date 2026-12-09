@@ -612,6 +612,45 @@ public class CampScreenTests
     }
 
     /// <summary>
+    /// Curse's Memorize <c>tpov_009d:0955</c> stores DS:72AE := 1 once its check passed (<c>:0972</c>; a refusal jumps
+    /// to the end before it), so after the no-slots line (<c>tpov_00ed:1788</c> mode 1, speed × 100 ms) the Magic menu
+    /// comes back with CAST lit (DOSBox-X s134, the 80-forest camp: Mathew, a paladin 5). Scribe has no such store:
+    /// after "has no copyable scrolls" SCRIBE stays lit. PoR's 0x1813B / 0x1838C leave the cell.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 0)]
+    public void Memorize_with_no_slots_puts_the_menu_cell_on_cast_on_curse(bool cotab, bool refused, int expected)
+    {
+        var m = Member("MATHEW");
+        if (refused)
+            m[0x10D] = 0; // not in play: the check's refusal, before the store
+        var (t, s) = Context(new Script(new object?[] { null }), m);
+        int cellFirst = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++);
+        CampScreens.Memorise(camp);
+        Assert.Equal(0, s.Left);
+        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
+        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(expected, cellFirst);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Scribe_with_no_scrolls_leaves_the_menu_cell(bool cotab)
+    {
+        var (t, s) = Context(new Script(new object?[] { null }), Member("MATHEW"));
+        int cellFirst = 0;
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++);
+        CampScreens.Scribe(camp);
+        Assert.Equal(0, s.Left);
+        Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
+        Assert.Equal(0, cellFirst);
+    }
+
+    /// <summary>
     /// Curse's rest lines (s117): the finishes' "has memorized" / "has scribed" (<c>tpov_00c2:648d</c>), the heal line
     /// (<c>tpov_00b6:08a1</c>) and the interruption (<c>tpov_00b6:0cef</c>) all hold <c>root:57f9</c>, speed × 100 ms,
     /// and ask no key (DOSBox-X: Philippe's two spells 0.39 s each at speed 4). PoR's DOS program holds PauseOnly

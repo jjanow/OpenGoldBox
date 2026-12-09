@@ -1216,6 +1216,10 @@ public static class CampScreens
     {
         if (!Allowed(c, CampActivity.Memorise) || c.Party.Current is not { } who)
             return;
+        // Curse tpov_009d:0972: DS:72AE := 1 once the check passed (a refusal jumps to the end before it), so the Magic
+        // menu comes back with CAST lit after the no-slots message (DOSBox-X s134); Scribe has no such store.
+        if (c.CotabCast)
+            c.MenuCellFirst?.Invoke();
         bool done = false;
         var (_, pending) = SpellPage(c, CampSpells.ListKind.ToMemorise, null);
         bool drawn = pending; // [bp−3] (0x18170 / 0x181AF / 0x18212): a list page was drawn

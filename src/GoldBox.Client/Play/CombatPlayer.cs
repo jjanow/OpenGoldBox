@@ -948,12 +948,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>
     /// The attack pose (0x31232 with frame 1 at 0x14113, its facing now set: the cell is redrawn, a cursor box there
-    /// goes; scrolled to first when not wholly in view) and Delay(100) (0x1412E).
+    /// goes; scrolled to first when not wholly in view) and Delay(100) (0x1412E). The Amiga's MakeAttack (hunk 4
+    /// +0x38B8, read s134) draws the pose (hunk 22 +0xD9C with frame 1) and goes straight on to the missile (hunk 4
+    /// +0x4542) or the attack (+0x34AE): no Delay, so under the Amiga art (PoR) the pose waits nothing of its own.
     /// </summary>
     private void AttackPosed(EclCharacter attacker)
     {
         FacingDrawn(attacker, 1);
-        Pause(AttackPoseMs, animation: true);
+        if (!(AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }))
+            Pause(AttackPoseMs, animation: true);
     }
 
     /// <summary>

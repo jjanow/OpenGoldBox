@@ -471,6 +471,29 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
       `root:57f9`, row 24 cleared; no key) waited for a key with the camp screen under them in the Client; now the
       line flashes over the bare scroll list for the game-speed hold and the list comes back (`CampScreenTests`). The
       blank row 24 DOSBox-X shows between the clear and the list's redraw is not drawn (machine pace).
+  - **Memorize's no-slots line, Scribe's refusals and both in the 80-forest camp (s134)**, against a fresh DOSBox-X boot
+    (`--seed0 --trace`, SEEDPRB, EGA, 10000 cycles) and the Client (`--save G0/SAVE/SAVGAMI.DAT --seed 0`), every
+    Client frame and every DOSBox-X still looked up on the other side (the camp picture box and the Client's key hints
+    masked). Save I: 80-forest's copy (stems renamed to CHRDATI), Ledera (fighter / magic-user 4, magic-user slots 3 2
+    0) given `CHRDATI4.SWG`, the fixture `swg/` Magic User Scroll with +0x35 := 0 and spells 47, 83, 13 (Fireball,
+    Dimension Door, Reduce). Keys from the patrol menu: `c`; `m` `m` (Mathew, paladin 5: "CANNOT MEMORIZE ANY SPELLS"),
+    `s` ("HAS NO COPYABLE SCROLLS"), `e`; End ×3 (Ledera), `m` `s`: the scroll list (3rd level Fireball, 4th level
+    Dimension Door, 1st level Reduce, the last row lit), Home, Return ("YOU CAN NOT SCRIBE THAT SPELL."), Home, Return
+    (the same), End ×2, Return (Reduce marked), `e`, `y` (nothing: the pending list's menu is EXIT only), Return, `y`;
+    `m`: the grimoire with slots 3 2, Return ×3 (Stinking Cloud ×2, the third takes nothing), Home ×2, Return ×4
+    (Sleep ×3, the fourth nothing), `e`, Return, `y`; `r` (rest time 6:00) `r`; `e`, `s` `b` `n`, `e`. Results: all
+    922 Client frames' stills among DOSBox-X's and all 1090 DOSBox-X stills among the Client's but two differences,
+    both **fixed**: (1) after Memorize's no-slots line the Magic menu came back with MEMORIZE lit in the Client, CAST in
+    DOSBox-X: `tpov_009d:0972` stores DS:72AE := 1 once the check passed (Scribe has none; SCRIBE stays lit after its
+    no-scrolls line) (`CampScreens.Memorise`, `CampScreenTests.Memorize_with_no_slots_puts_the_menu_cell_on_cast_on_curse`);
+    (2) between the camp's Exit and the patrol menu the Client drew one frame of the overland command screen (the 3D
+    command line and its help lines); the program's keyless command read draws neither, row 24 stays blank while the
+    map is drawn (`ExploreScreen.PassDue`; `CotabCampSaveTests` forest case). Machine pace, not drawn: the holds of
+    `root:57f9` (0.13–0.15 s in DOSBox-X at 10000 cycles, 0.41–0.43 s in the Client at speed 4), the blank row 24 for a
+    frame after each Scribe refusal, "CAN MEMORIZE:" typed 3–4 letters a 60 Hz frame in DOSBox-X (one in the Client),
+    the rest-time lines DOSBox-X skips. Save B exported (`goldbox-import save-export`) and compared byte for byte:
+    equal (Ledera's memorised slots and Reduce scribed) but the stale pointer bytes, the stem buffer from 12831 on and
+    Travis's thief residue (+7 in DOSBox-X).
 - **The list has no bound** (reader read s117, in the redraw `tpov_010d:00ba`): `DS:7224 := byte [DS:0A8A + word]`, a
   16-bit add on the area word $4BFD (or $4BFE on an event square ≥ 0x80), no mask and no compare. Every write in the
   shipped scripts (all of ECL1–6 disassembled: 44 SAVEs to $4BFD / $4BFE) stores 8, 9, 10, 11 or 13, or script 1's

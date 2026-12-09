@@ -40,6 +40,7 @@ public sealed partial class CombatChooser
             return;
         }
         int x0 = a.FromX, y0 = a.FromY, x1 = a.ToX, y1 = a.ToY;
+        int ms = FlightPositionMs(a);
         // 0x25DE–0x2691: the path.
         var path = new List<int>();
         var line = CombatMap.LineWalk.Start(x0 * 3, y0 * 3, x1 * 3, y1 * 3);
@@ -78,9 +79,9 @@ public sealed partial class CombatChooser
             bool off = false;
             do
             {
-                if (a.DelayMs > 0 || c1 % 3 == 0 || c2 % 3 == 0)
+                if (ms > 0 || c1 % 3 == 0 || c2 % 3 == 0)
                 {
-                    DrawFlying(c1, c2, a.Frames[frame], a.DelayMs);
+                    DrawFlying(c1, c2, a.Frames[frame], ms);
                     if (++frame >= a.Frames.Count)
                         frame = 0;
                 }
@@ -134,9 +135,25 @@ public sealed partial class CombatChooser
         // 0x2A95–0x2B80: on the target.
         if (!View.InView(x1, y1))
             View.Scroll(x1, y1, 3);
-        if (a.DelayMs > 0)
-            DrawFlying((x1 - View.ViewX) * 3, (y1 - View.ViewY) * 3, a.Frames[frame], a.DelayMs);
+        if (ms > 0)
+            DrawFlying((x1 - View.ViewX) * 3, (y1 - View.ViewY) * 3, a.Frames[frame], ms);
     }
+
+    /// <summary>
+    /// The wait per drawn position. DOS: Delay(<see cref="FlightAnimation.DelayMs"/>). The Amiga's flight (hunk 13
+    /// +0x4D6C, read s134; the same walk, view and end as START 0x25C9) draws each position, copies it with the beam wait
+    /// (hunk 25 +0x896) and calls Delay(<see cref="FlightAnimation.AmigaTicks"/>) before the background goes back, so
+    /// under the Amiga art (PoR) a position takes its ticks plus that video frame, 20 ms each; 0 ticks (the aim's
+    /// cursor) draws only on whole squares with no wait, as DOS. FS-UAE s134 (50 fps): a dart (1 tick) 3 frames a
+    /// position, Sleep's flight (5 ticks) 7–8; the frame or so more than ticks + 1 is the A500's drawing time.
+    /// </summary>
+    private int FlightPositionMs(FlightAnimation a) =>
+        AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }
+            ? (a.AmigaTicks > 0 ? (a.AmigaTicks + 1) * AmigaFrameMs : 0)
+            : a.DelayMs;
+
+    /// <summary>One PAL video frame / dos.library tick (50 Hz).</summary>
+    private const int AmigaFrameMs = 20;
 
     /// <summary>
     /// Curse's moving icon <c>tpov_00ed:1aa4</c>(delay, frames, to, from) (read s131), every Curse flight (the missiles

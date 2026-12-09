@@ -116,6 +116,10 @@ public class CombatFlightTests
         Assert.Equal((4, 50, 4), Shape(FlightAnimation.Missile(0, 0, 1, 1, 0x55, 2)));
         Assert.Equal((2, 20, 8), Shape(FlightAnimation.Missile(0, 0, 1, 1, 0x2F, 2)));
         Assert.Equal((2, 20, 7), Shape(FlightAnimation.Missile(0, 0, 1, 1, 0x30, 2)));
+        // 0x14EAB / the Amiga's hunk 4 +0x469E (read s134): 0x2432(mirror 0, slot 0, first) then (mirror 0, slot 1,
+        // second): neither picture mirrored.
+        Assert.Equal([new FlightFrame(8, false, false), new FlightFrame(8, true, false)],
+            FlightAnimation.Missile(0, 0, 1, 1, 0x2F, 2).Frames);
         static (int, int, int) Shape(FlightAnimation a) => (a.Frames.Count, a.DelayMs, a.Frames[0].Block);
     }
 }

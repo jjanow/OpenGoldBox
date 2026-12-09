@@ -150,7 +150,19 @@ public class CotabCampSaveTests(ITestOutputHelper output)
         Assert.Equal(forest, Choice(Settle(s)).Items);
         AssertOverland(s, 80, 4);
         Choose(s, 2);
-        Assert.Equal(forest, Choice(ExitCamp(s)).Items);  // no encounter: the camp's PROGRAM 9 ended the run
+        Assert.Equal(CampItems, Choice(Settle(s)).Items);
+        Choose(s, 6 - s.Screen.MenuHighlight);           // Exit
+        // DOSBox-X s134: between the camp's Exit and vector 1's menu the program reads no key and draws no command
+        // line (row 24 blank while the map is drawn); the Client drew the 3D command line and its help for a frame.
+        for (int guard = 0; (s.Runner.Busy || s.Runner.Pending is not null) && guard < 4000; guard++)
+            Thread.Sleep(1);
+        Assert.True(s.Game.Loop.ReadsNoKey);
+        var f = new IndexedFrame(320, 200);
+        s.Screen.Draw(f, s.Rig.Input);
+        Assert.All(f.Pixels.Skip(24 * 8 * f.Width).Take(8 * f.Width), px => Assert.Equal(0, px));
+        Assert.All(f.Pixels.Skip(17 * 8 * f.Width).Take(6 * 8 * f.Width).Where((_, i) => i % f.Width is >= 8 and < 312),
+            px => Assert.Equal(0, px));                  // no help lines in the text window either
+        Assert.Equal(forest, Choice(Settle(s)).Items);  // no encounter: the camp's PROGRAM 9 ended the run
         Assert.Equal(0, s.Game.Memory.Read(0x4C13));
         Choose(s, 1);
         Assert.Equal(["ASHABENFORD", "ESSEMBRA", "HILLSFAR"], Choice(Settle(s)).Items);

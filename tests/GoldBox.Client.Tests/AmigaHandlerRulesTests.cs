@@ -176,6 +176,99 @@ public class AmigaHandlerRulesTests
         }
     }
 
+    /// <summary>s134: the Amiga's MakeAttack (hunk 4 +0x38B8) draws the attack pose and goes on with no Delay (FS-UAE:
+    /// the message 0.08 s after the pose, the A500's time); DOS waits Delay(100) (0x1412E).</summary>
+    [Fact]
+    public void The_Amigas_attack_pose_waits_nothing()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Empty(PoseWaits());
+            AmigaView.On = false;
+            Assert.Equal([TimeSpan.FromMilliseconds(100)], PoseWaits());
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    private static List<TimeSpan> PoseWaits()
+    {
+        var waits = new List<TimeSpan>();
+        var view = new CombatView { Speed = 9 };
+        view.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = FightProgram.Por };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                waits.Add(d.Duration);
+            return null;
+        }, view);
+        chooser.Attach(view.Fight);
+        view.Fight.AttackPosed!(Creature(1));
+        return waits;
+    }
+
+    /// <summary>s134: the Amiga's flight (hunk 13 +0x4D6C) waits Delay(ticks) a drawn position after the beam-waited
+    /// copy: a position takes ticks + 1 video frames (the dart's 1 tick, the spells' 5, the gazes' 4, the acid breath's
+    /// 3, the sling's 2; FS-UAE: 3 and 7-8 frames with the A500's drawing); the aim's cursor (0) waits nothing. DOS
+    /// waits its milliseconds.</summary>
+    [Fact]
+    public void The_Amigas_flight_waits_its_ticks_and_the_copys_frame_a_position()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            Assert.Equal(40, FlightWait(FlightAnimation.Missile(1, 1, 4, 1, 0x49, 2)));
+            Assert.Equal(120, FlightWait(FlightAnimation.Missile(1, 1, 4, 1, 7, 2)));
+            Assert.Equal(60, FlightWait(FlightAnimation.Missile(1, 1, 4, 1, 0x2F, 2)));
+            Assert.Equal(120, FlightWait(FlightAnimation.Spell(1, 1, 4, 1)));
+            Assert.Equal(120, FlightWait(FlightAnimation.Bolt(1, 1, 4, 1)));
+            Assert.Equal(100, FlightWait(FlightAnimation.Gaze(1, 1, 4, 1)));
+            Assert.Equal(80, FlightWait(FlightAnimation.AcidBreath(1, 1, 4, 1)));
+            Assert.Null(FlightWait(FlightAnimation.AimCursor(1, 1, 4, 1)));
+            AmigaView.On = false;
+            Assert.Equal(10, FlightWait(FlightAnimation.Missile(1, 1, 4, 1, 0x49, 2)));
+            Assert.Equal(30, FlightWait(FlightAnimation.Spell(1, 1, 4, 1)));
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
+    /// <summary>The one wait every drawn position of the flight takes (null: nothing waited).</summary>
+    private static int? FlightWait(FlightAnimation a)
+    {
+        var view = new CombatView { Speed = 9 };
+        var waits = new List<int>();
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d && view.Flying is not null)
+                waits.Add((int)d.Duration.TotalMilliseconds);
+            return null;
+        }, view);
+        chooser.Flight(a);
+        Assert.Equal(waits.Count > 0 ? 1 : 0, waits.Distinct().Count());
+        return waits.Count > 0 ? waits[0] : null;
+    }
+
+    /// <summary>s134 (FS-UAE speed 9, Aim on Goldleaf with her sling): the menu comes 0.72-0.74 s after "SLING", the
+    /// print's waits for "SLING " and the NUL; a weaponless goblin's menu comes with its rows. The Client's
+    /// <see cref="CombatChooser.WeaponWords"/>: the item name's trailing space (the Amiga's naming hunk 13 +0x3812 adds
+    /// " " after each word) keeps the last word's count for the NUL's wait (Xvfb: 0.72 s after "DARTS", as FS-UAE).</summary>
+    [Fact]
+    public void Aims_weapon_line_ends_with_two_word_waits()
+    {
+        Assert.Equal([6, 6], CombatChooser.WeaponWords("SLING ")); // the word and its space, then the NUL
+        Assert.Equal([5, 11, 11], CombatChooser.WeaponWords("LONG SWORD "));
+    }
+
     private sealed class Idle : IFightController
     {
         public void Act(Fight fight, EclCharacter creature, bool auto) { }

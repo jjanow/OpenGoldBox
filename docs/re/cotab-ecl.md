@@ -485,7 +485,7 @@ spirit) stops after one draw) (`root:5668`), counts a pass each time it wraps pa
 stops after `loops` passes (the last frame stays); then frees that set (`:0556`: DS:72A4 := 0xFF, DS:7292 := ""; the
 frames of DS:7246 stay allocated). Seen in DOSBox-X (below).
 
-**Seen in DOSBox-X, s122** (save E of `plan-done.md` "Done s120", `MACHINE=ega`; one `fight_frames.py` grab with
+**Seen in DOSBox-X, s122** (save E of `docs/plan/done.md` "Done s120", `MACHINE=ega`; one `fight_frames.py` grab with
 Return at each key line; times from the Return that ends page 3 to page 5's key line):
 
 | | DOSBox-X 3000 cycles | DOSBox-X 20000 cycles | Client |

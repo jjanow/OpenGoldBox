@@ -56,7 +56,12 @@ View, Magic, Rest, Alter, Exit, with its prompt 0x1968C) until Exit, Escape or a
 / End) select the previous / next member (0x23819). Save: the save (below), then **always** the quit question (0x19693),
 also after Escape at the slot menu. View: the character view (0x197B3 → 0x21AED, below). Magic: 0x18C22. Rest: 0x17FAB.
 Alter: 0x1948A. On the way out: 0x17A45 again, DS:6DB5 := nil, DS:49F3 restored, the position line and the text window
-redrawn. The routine returns the interrupted flag to 0x3B19. Return gives 13 in the camp, Magic and Alter menus, which
+redrawn (0x197F2 / 0x197F5; `ClientPlayer.Camp` draws the line with the old state since s132). Run against DOSBox-X
+(s134, `por_test_saves.py B=camp-program`: one step on, PRINTCLR, PROGRAM 9, the camp's Exit; then the command line's
+E and Exit; EGA, 10000 cycles, every Client frame and DOSBox-X still compared, the picture box and the Client's key
+hints and help lines masked): all 65 Client frames are among DOSBox-X's, the camp's way out showing "14,4 W 10:51"
+(no CAMPING) under the 3D command line on both; DOSBox-X's own extra frames are the view and row 24 being drawn (row 24
+blank about 0.3 s after the script's camp: machine pace). The routine returns the interrupted flag to 0x3B19. Return gives 13 in the camp, Magic and Alter menus, which
 those loops ignore (the Client's Return picks the lit word, a Client key). The camp menu and its Magic, Alter, Order,
 Speed and Drop menus and View were run under emulation (`por_campmenu_oracle.py`, `CampMenuProgramTests`,
 `ViewMenuProgramTests`: camp 500 cases, Magic 300, Alter 300, Order 200, Speed 200, Drop 200, View 400; the Client's
