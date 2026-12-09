@@ -411,7 +411,11 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
       (91,81)–(94,94) and (67,61)–(94,70)). s132: most likely the party member's skull of the demo's fight
       (`cotab-start-menu.md` "The demo fight", turn 9): the see-through holes show the cell's ground before the body
       (here grass), the Client drew 0x1F's tile or (before s131's see-through) colour 0; fixed there
-      (`CombatView.HitMarkerGround`), this fight not rerun `[?]`. The loot menu, the item list, the patrol menu and the camp
+      (`CombatView.HitMarkerGround`). **Rerun s133** (slot I rebuilt, one seed, both sides print `S 6CF8 F4BE`, the
+      fight run to the loot menu): 191 settled frames of the Client, all among DOSBox-X's, the skulls 0 pixels apart, no
+      further fix; the one other unequal frame is the first one, the overland party marker's blink (40 pixels, 8 x 8
+      cell, before the fight). A first rerun used a SEEDPRB built for seed 0 (another lane overwrote the file): its
+      arena and first mover differed, not a Client difference. The loot menu, the item list, the patrol menu and the camp
       equal but for the Client's key hints (rows 12–13, its own addition, masked) and the fire's frame. The fight took
       29.4 s in DOSBox-X and 47.3 s in the Client (destroyed-party run): `root:57f9`'s calibrated delay runs short at
       10000 cycles (below), not a difference. Save B: VM areas, script and

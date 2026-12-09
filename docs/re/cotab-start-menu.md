@@ -182,9 +182,22 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
       grabs): her GUARDING frames are equal (0 pixels) on both of her guarding turns.
       Same rerun, lined up by turn and by panel name + row 24 (frames held ≥ 0.5 s in DOSBox-X: 33): Grendel's sling
       1541 as above; then the struck dragon's icon (rows 10–15, x 80–127) faces left in DOSBox-X and right in the
-      Client in every settled frame of turns 8–13 (1475–1574 pixels) `[?]` (s131 had those equal; the same with
-      the Client's DS:75FE read taken out, so not this lane's change; most likely the off-screen facing of
-      `original-bugs.md` carried on, not followed); the fight's end and closing pages as lane B's notes.
+      Client in every settled frame of turns 8–13 (1475–1574 pixels; the same with the Client's DS:75FE read taken
+      out); the fight's end and closing pages as lane B's notes. **Not reproduced s133** (below): no Client bug.
+  - **Rerun s133** (merged main, seed 0 at COMBAT on both sides: a fresh `--seed0 --trace` copy with SEEDPRB built
+    with SEED 0, the Client `--seed 0 --combat-seed 0`, both `S 0000 0000`; the grabs as above; frames held ≥ 0.5 s
+    in DOSBox-X, lined up in order by panel name + row 24 against the Client's frames held ≥ 0.3 s). Per turn
+    (pixels differing in each settled frame): 1 Grendel 1547 (the logged original bug: the dragon at x 80–127,
+    y 56–102 faces away in DOSBox-X); 2 Rustle 0; 3 Cynthia 0, 0; 4 dragon 0, 0, 0, 0, 0 (DOSBox-X holds five
+    frames, the Client three, its last 2.77 s; the two extra are equal to it); 5 Cynthia 0; 6 dragon 0; 7 Rustle 0,
+    0; 8 Grendel 0, 0; 9 dragon 0, 0, 0; 10 Rustle 0; 11 Grendel 0; 12 dragon 0, 0; 13 Rustle 0, 0, 0. So 24 of the
+    25 fight frames equal, and the struck dragon (in view at x 64–127 from turn 8 on) faces the same way on both
+    sides in turns 8–13: the facing the original bug leaves (the program's opposite store while off screen) shows
+    only in turn 1; from the black dragon's turn 4 on (its steps set its facing on both sides) every frame is equal. The
+    closing pages are equal as in s132 (turn 14's black-ground hold and the title's loading frames: machine). The
+    same with a second Client run of main and with a Client built from s132 lane A's own tip (`e8403c1d`, only the
+    3-pixel skull of turn 9, fixed by lane B): so lane A's readying / DS:75FE change turns nothing, and its
+    turns 8–13 difference came from that run or its frame alignment, not from the program or the Client.
     - Turn 9, 3 pixels in a skull's see-through pixels (x 115–116, y 117–118): settled s132 (a Client bug). The
       skull is Cynthia's (the dragon's bite, 48 points): a party member. `tpov_0121:0e6f` redraws the cell `:0572`
       and draws the nine frames first, and only then stores the body entry and terrain 0x1F; the hold follows and
