@@ -439,12 +439,23 @@ public sealed partial class FightSpells
     /// </summary>
     private void CotabRestoration(int spell)
     {
-        if (First is not { } t || t[CreatureField.DrainLevels] == 0)
-            return;
+        if (First is { } t)
+            CotabRestore(t, spell);
+    }
+
+    /// <summary>
+    /// Curse's Restoration (<c>tpov_00c2:3d68</c>, <see cref="CotabRestoration"/>) on <paramref name="t"/>: one drained
+    /// level back, as the spell gives it (the party tools' FIX DRAIN on a Curse game, docs/party-tools.md). False when
+    /// <paramref name="t"/> has no drained level or the experience table is not carried.
+    /// </summary>
+    public bool CotabRestore(EclCharacter t, int spell = 56)
+    {
+        if (t[CreatureField.DrainLevels] == 0)
+            return false;
         if (CotabExperienceRows is not { } xp)
         {
             Diag("[?] Curse's Restoration needs the experience table DS:4293 (FightKit.CotabExperienceRows)");
-            return;
+            return false;
         }
         byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
         t[EffectHandlers.HpMax] += g;
@@ -485,6 +496,7 @@ public sealed partial class FightSpells
         else
             Diag("[?] Curse's class recalculation tpov_00fe:03c6 not wired");
         Event?.Invoke(t, spell, EffectEvent.SpellLevelRestored);
+        return true;
     }
 
     /// <summary>VM $4BE6 (the area word [DS:4FB2] + 0x1CC; PoR's $49E6): 0 makes Fireball rebuild its target list with

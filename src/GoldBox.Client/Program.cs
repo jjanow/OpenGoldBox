@@ -797,8 +797,8 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     DebugMonitorOn = () => debug.On,
     OptionGroups = optionGroups,
     Sound = soundSetting,
-    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack)) : null,
-    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings),
+    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null)) : null,
+    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab } ck ? ck.Recalculate : null),
     Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.CombatInfo, () => settings.PartyHud)
     {
         Fight = player.FightView,

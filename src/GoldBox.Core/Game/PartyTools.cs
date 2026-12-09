@@ -111,6 +111,20 @@ public static class PartyTools
         return n;
     }
 
+    /// <summary>
+    /// FIX DRAIN on a Curse game: Curse's Restoration (<c>tpov_00c2:3d68</c>, <see cref="FightSpells.CotabRestore"/>) once
+    /// per drained level (record 0xE7). Curse's routine always takes the drained level and its hit points back; with no
+    /// class to raise it gives no level (an original bug fixed there), so the loop ends with the drain. Returns the
+    /// drained levels taken back.
+    /// </summary>
+    public static int CotabFixDrain(EclCharacter c, FightSpells spells)
+    {
+        int n = 0;
+        while (c[DrainLevels] > 0 && n < 40 && spells.CotabRestore(c))
+            n++;
+        return n;
+    }
+
     // ---- Race hack -------------------------------------------------------------------------------------------------
 
     /// <summary>

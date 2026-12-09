@@ -119,6 +119,28 @@ keep their order. Off: the pack's own order.
 `qol.raceHack` (module-format.md §15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
 changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
 
-## 6. Later games
+## 6. On Curse
 
-None open for PoR. Phase 5: each later game's ammunition types and GBC's highest plus for it (§3).
+On a Curse of the Azure Bonds game (PLAN step 1 G7) the same page and options run Curse's routines, not PoR's. GBC
+has no Curse rule of its own (no Curse level-up fix in GBC 2.65's list, `re/gbc-features.md` section 2), so each tool
+repeats Curse's program where PoR's repeats PoR's. Code: `CotabPartyTools` (GoldBox.Characters), the Curse branches of
+`PartyToolsScreen` / `PartyToolsContext`, `PartyTools.CotabFixDrain`, `FightSpells.CotabRestore`. Tests:
+`CotabPartyToolsTests`.
+
+| Tool | On Curse |
+|---|---|
+| Level up | Curse's training `tpov_00a7:4d07` as Create runs it (`CotabTraining.TrainOnce`'s classes: every class whose experience reaches its next level and that its race allows, at once), on the hall's path (`CotabTraining.LevelUp`, not Create's fixed spells), then the hall's learn list when the magic-user level rose or the ranger is above 8 (`CotabTraining.Learnable`, chosen on the LEARN WHICH SPELL? page). Free, no experience cap written, several levels at once. Needs Curse's program (`--cotab DIR`): a module carries no hit dice, class bits nor Constitution table, so without it LEVEL UP is not listed. A class at level 12 never rises: Curse's experience table ends there (its thresholds stop at 11 for most classes, 12 for fighter and thief, −1 past that), and the bytes after it are not a level |
+| Fix stats | Curse's class recalculation `tpov_00fe:03c6` (THAC0, saves, spell slots, thief skills; the kit's, so a module is enough) |
+| Encamp-fix | Curse's heal `tpov_00e3:23d5` one point at a time (the camp's, through `EffectHandlers.RestoreHitPoints`): statuses 0, 1, 4, 5 only; no rot test (Curse's 0x32 is the hot Fire Shield) |
+| Fix drain | Curse's Restoration `tpov_00c2:3d68` once per drained level (0xE7), with its two original bugs fixed as in the spell (`original-bugs.md`); needs the experience table (a module imported since s116 carries it) |
+| Race hack | the race byte 0x74 (Curse's races are PoR's numbers); Curse's level limits (`CotabTraining.AtRaceLimit`) then let a former demi-human rise |
+| Class conversion | not listed: GBC's conversion is a PoR hack for paladins and rangers, which Curse has |
+| Inventory copy | as on PoR (the 63-byte items are the same); the 16-item stop is PoR's, Curse's own carry limit not read `[?]` |
+
+After each tool the member is recalculated by Curse's item recalculation `tpov_00ed:0c20` (the kit's), not PoR's START
+0x1758; AUTO-AMMO's top-up uses it too. AUTO-IDENTIFY, QUICK OFF AFTER FIGHTS (Quick 0x198, NPC 0xF7) and SORT ITEMS
+work on the layout's fields as on PoR; Curse's ammunition types are PoR's (0x49, 0x1C: `re/cotab-items.md`).
+
+## 7. Later games
+
+Phase 5: each later game's routines for the tools as above, its ammunition types and GBC's highest plus for it (§3).

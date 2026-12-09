@@ -25,19 +25,45 @@ public sealed class PartyToolsContext
     public Func<int, string?> SpellName { get; init; } = _ => null;
     public RaceHackStore Races { get; init; } = new();
 
-    /// <summary>The context of the running game of <paramref name="player"/> (its party, tables, generator, camp effects).</summary>
-    public static PartyToolsContext For(ClientPlayer player, ClientSettings settings, RaceHackStore races) => new()
+    /// <summary>A Curse of the Azure Bonds game (docs/party-tools.md "On Curse"): the tools run Curse's routines (its
+    /// training, class recalculation, Restoration, item recalculation); PoR's class conversions are not offered.</summary>
+    public bool Cotab { get; init; }
+    /// <summary>Curse's program with its training tables (<c>--cotab DIR</c>; a module carries no hit dice, class bits nor
+    /// Constitution table): LEVEL UP on Curse. Null = no level up on Curse.</summary>
+    public GoldBox.Characters.CotabProgram? CotabHall { get; init; }
+    /// <summary>Curse's record recalculation after an item change (<c>tpov_00ed:0c20</c>, the kit's); null = PoR's START
+    /// 0x1758 (<see cref="ItemTypes"/>).</summary>
+    public Action<EclCharacter>? Recalculate { get; init; }
+    /// <summary>Curse's class recalculation <c>tpov_00fe:03c6</c> (THAC0, saves, spell slots, thief skills): FIX STATS on Curse.</summary>
+    public Action<EclCharacter>? ClassRecalc { get; init; }
+    /// <summary>Curse's experience table DS:4293 (its Restoration, FIX DRAIN on Curse); null = no fix drain on Curse.</summary>
+    public byte[]? CotabExperienceRows { get; init; }
+
+    /// <summary>The context of the running game of <paramref name="player"/> (its party, tables, generator, camp effects).
+    /// <paramref name="cotabProgram"/>: Curse's program (<c>--cotab DIR</c>), for LEVEL UP on a Curse game.</summary>
+    public static PartyToolsContext For(ClientPlayer player, ClientSettings settings, RaceHackStore races,
+        GoldBox.Characters.CotabProgram? cotabProgram = null)
     {
-        Party = () => player.Game()?.Memory.Party,
-        Settings = settings,
-        Training = player.Resources.Training,
-        ItemTypes = player.Resources.ItemTypes,
-        Random = n => player.Game() is { } g ? g.Rng.Next(n) : (ushort)0,
-        Effects = player.CampEffects,
-        Spells = player.Resources.Spells,
-        SpellName = player.Resources.SpellName,
-        Races = races,
-    };
+        var kit = player.Game()?.Kit;
+        bool cotab = kit?.Program == FightProgram.Cotab;
+        return new()
+        {
+            Party = () => player.Game()?.Memory.Party,
+            Settings = settings,
+            Training = cotab ? null : player.Resources.Training,
+            ItemTypes = player.Resources.ItemTypes,
+            Random = n => player.Game() is { } g ? g.Rng.Next(n) : (ushort)0,
+            Effects = player.CampEffects,
+            Spells = cotab ? kit!.Spells : player.Resources.Spells,
+            SpellName = player.Resources.SpellName,
+            Races = races,
+            Cotab = cotab,
+            CotabHall = cotab && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
+            Recalculate = cotab ? kit!.Recalculate : null,
+            ClassRecalc = cotab ? kit!.CotabClassRecalc : null,
+            CotabExperienceRows = cotab ? kit!.CotabExperienceRows : null,
+        };
+    }
 }
 
 /// <summary>
@@ -87,9 +113,9 @@ public sealed class PartyToolsScreen : IScreen
     {
         var s = _x.Settings;
         var rows = new List<(string, Action)>();
-        if (s.ToolLevelUp && _x.Training is not null)
+        if (s.ToolLevelUp && (_x.Training is not null || _x.CotabHall is not null))
             rows.Add(("LEVEL UP", () => Open(PickMember("LEVEL UP WHOM?", LevelUp))));
-        if (s.ToolFixStats && _x.Training is not null)
+        if (s.ToolFixStats && (_x.Cotab ? _x.ClassRecalc is not null : _x.Training is not null))
             rows.Add(("FIX STATS (THE PARTY)", FixStats));
         if (s.ToolEncampFix && _x.Effects is not null)
             rows.Add((s.ToolFixDrain ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
@@ -99,7 +125,7 @@ public sealed class PartyToolsScreen : IScreen
             if (_x.Races.Any)
                 rows.Add(("RESTORE RACES", RestoreRaces));
         }
-        if (s.ToolClassConversion && _x.Training is not null)
+        if (s.ToolClassConversion && _x.Training is not null && !_x.Cotab) // PoR's (GBC 2.31): Curse has paladins and rangers
             rows.Add(("CLASS CONVERSION", () => Open(PickMember("CONVERT WHOM?", c => Open(ConvertPage(c))))));
         if (s.ToolInventoryCopy)
             rows.Add(("INVENTORY COPY", () => Open(PickMember("COPY WHOSE ITEMS?", from =>
@@ -132,7 +158,9 @@ public sealed class PartyToolsScreen : IScreen
 
     private void Recalc(EclCharacter c)
     {
-        if (_x.ItemTypes is { } items)
+        if (_x.Recalculate is { } cotab)
+            cotab(c);
+        else if (_x.ItemTypes is { } items)
             StatRecalc.Recalculate(c, items);
         else
         {
@@ -145,13 +173,15 @@ public sealed class PartyToolsScreen : IScreen
 
     private void LevelUp(EclCharacter c)
     {
-        var t = _x.Training!;
-        int n = PartyTools.LevelUp(c, t, _x.Random, list =>
+        int Learn(IReadOnlyList<int> list)
         {
             int first = list[0];
             _learn.Enqueue((c, [.. list], first));
             return first;
-        });
+        }
+        int n = _x.CotabHall is { } ds
+            ? GoldBox.Characters.CotabPartyTools.LevelUp(c, ds, _x.Random, Learn, GoldBox.Characters.CotabTraining.Fixes.Fixed)
+            : PartyTools.LevelUp(c, _x.Training!, _x.Random, Learn);
         Recalc(c);
         Back();
         _note = n == 0
@@ -186,7 +216,10 @@ public sealed class PartyToolsScreen : IScreen
     {
         foreach (var c in Members)
         {
-            PartyTools.FixStats(c, _x.Training!.Levels);
+            if (_x.Cotab)
+                _x.ClassRecalc!(c); // Curse's tpov_00fe:03c6, as after its level changes
+            else
+                PartyTools.FixStats(c, _x.Training!.Levels);
             Recalc(c);
         }
         _note = "THAC0, SAVES AND SPELL SLOTS FIXED.";
@@ -197,12 +230,14 @@ public sealed class PartyToolsScreen : IScreen
         if (_x.Party() is not { } party || _x.Effects is not { } make)
             return;
         var effects = make(party);
-        FightSpells? spells = _x.Settings.ToolFixDrain && _x.Spells is { } table ? new FightSpells(table, effects, _x.Random) : null;
+        FightSpells? spells = _x.Settings.ToolFixDrain && _x.Spells is { } table && (!_x.Cotab || _x.CotabExperienceRows is not null)
+            ? new FightSpells(table, effects, _x.Random) { Cotab = _x.Cotab, CotabExperienceRows = _x.CotabExperienceRows }
+            : null;
         int healed = 0, restored = 0;
         foreach (var c in party.Members)
         {
             if (spells is not null)
-                restored += PartyTools.FixDrain(c, spells);
+                restored += _x.Cotab ? PartyTools.CotabFixDrain(c, spells) : PartyTools.FixDrain(c, spells);
             healed += PartyTools.EncampFix(c, m => effects.RestoreHitPoints(m, 1, false));
             Recalc(c);
         }
