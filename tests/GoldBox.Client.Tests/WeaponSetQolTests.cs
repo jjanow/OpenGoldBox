@@ -2,6 +2,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Explore;
 using Microsoft.Xna.Framework.Input;
 
 namespace GoldBox.Client.Tests;
@@ -170,6 +171,83 @@ public class WeaponSetQolTests
             Assert.Equal(("MELEE", c.Items[0]), WeaponSetQol.Spare(c, c.Items[2], t));
         });
         With(false, () => Assert.Null(WeaponSetQol.Spare(c, c.Items[0], t)));
+    }
+
+    [Fact]
+    public void A_click_on_the_fight_sheets_other_weapon_line_readies_that_set()
+    {
+        With(true, () =>
+        {
+            var c = Fighter();
+            c[FightRules.InPlay] = 1;
+            c[FightRules.BaseAttacksPrimary] = 2;
+            var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
+            memory.Party.Members.Add(c);
+            var geo = new GridGeometry();
+            geo.Place(c, 1, 1);
+            var fight = new Fight(memory, new EncounterState(), Items(), _ => 0, new EndActionsController(), geo);
+            fight.RecalculateStats(c);
+            var view = new CombatView { Fight = fight };
+            var asked = new List<PageRequest>();
+            var answers = new Queue<object?>([new ListAnswer(WeaponSetQol.SwapSetAction, 0), new ListAnswer(WeaponSetQol.SwapSetAction, 0),
+                new ListAnswer(1, 0)]);
+            var chooser = new CombatChooser(q =>
+            {
+                if (q is PageRequest pr)
+                    asked.Add(pr);
+                return answers.Dequeue();
+            }, view) { Pauses = false };
+            chooser.OpenMenu = new FightMenu(fight, c, chooser) { WeaponSets = WeaponSetQol.Current() };
+            Assert.Equal(ViewEntry.Exit, chooser.ChooseView(c, [ViewEntry.Items, ViewEntry.Exit]));
+            // Sword and shield in hand: the FIRE line is row 19 (the hint moves to 16), a click readies bow and arrows.
+            Assert.Equal(CombatSheet.SpareRow, asked[0].SwapRow);
+            Assert.Equal(16, view.Page!.HintRow);
+            Assert.Equal(3, asked.Count);
+            // The second click (MELEE then) gave the sword and shield back.
+            Assert.Equal(1, c.Items[0][0x34]);
+            Assert.Equal(1, c.Items[1][0x34]);
+            Assert.Equal(0, c.Items[2][0x34]);
+        });
+        // Off: no line, no click.
+        With(false, () =>
+        {
+            var view = new CombatView();
+            PageRequest? asked = null;
+            var chooser = new CombatChooser(q => { asked ??= q as PageRequest; return new ListAnswer(1, 0); }, view) { Pauses = false };
+            chooser.ChooseView(Fighter(), [ViewEntry.Items, ViewEntry.Exit]);
+            Assert.Null(asked!.SwapRow);
+            Assert.Equal(19, view.Page!.HintRow);
+        });
+    }
+
+    [Fact]
+    public void The_sets_swap_from_the_sheet_one_way_then_back()
+    {
+        With(true, () =>
+        {
+            var c = Fighter();
+            c[FightRules.InPlay] = 1;
+            c[FightRules.BaseAttacksPrimary] = 2;
+            var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
+            memory.Party.Members.Add(c);
+            var geo = new GridGeometry();
+            geo.Place(c, 1, 1);
+            var fight = new Fight(memory, new EncounterState(), Items(), _ => 0, new EndActionsController(), geo);
+            fight.RecalculateStats(c);
+            var view = new CombatView { Fight = fight };
+            var spares = new List<string?>();
+            var answers = new Queue<object?>([new ListAnswer(WeaponSetQol.SwapSetAction, 0), new ListAnswer(1, 0)]);
+            var chooser = new CombatChooser(q =>
+            {
+                spares.Add(view.Page?.Texts.FirstOrDefault(t => t is { Row: 19, Col: 1 }).Text);
+                return answers.Dequeue();
+            }, view) { Pauses = false };
+            chooser.OpenMenu = new FightMenu(fight, c, chooser) { WeaponSets = WeaponSetQol.Current() };
+            chooser.ChooseView(c, [ViewEntry.Items, ViewEntry.Exit]);
+            Assert.Equal(["FIRE", "MELEE"], spares);
+            Assert.Equal(1, c.Items[2][0x34]);                  // the bow in hand
+            Assert.Equal(0, c.Items[0][0x34]);
+        });
     }
 
     [Fact]

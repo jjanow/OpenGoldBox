@@ -1299,14 +1299,14 @@ public class ControlsScreenTests
         var word = new WordSetting(() => stored, w => stored = w);
         var font = new TextFont(new byte[177 * 8]);
         var input = new ActionInput(InputBindings.Defaults());
-        // Rows: the actions (with TAKE CONTROL and HALL J), then the word row (no art row), reset, back, quit.
+        // Rows: the actions (with TAKE CONTROL and HALL J), then the word row (no art row), key remap, reset, back, quit.
         var screen = new ControlsScreen(font, new Host(), null, word);
         bool there = false;
         void ToWordRow()
         {
             if (!there)
-                for (int i = 0; i < 4; i++)
-                    Frame(screen, input, a: GameAction.MenuUp);  // up from the first action wraps: quit, back, reset, word
+                for (int i = 0; i < 5; i++)
+                    Frame(screen, input, a: GameAction.MenuUp);  // up from the first action wraps: quit, back, reset, remap, word
             there = true;                                        // the row stays selected after an edit
             Frame(screen, input, a: GameAction.Confirm);
         }

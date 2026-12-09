@@ -405,8 +405,8 @@ public class ArtSettingTests
         var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host, art);
         var input = new ActionInput(InputBindings.Defaults());
 
-        // Up from the first action wraps to QUIT, then BACK, RESET, ART.
-        for (int i = 0; i < 4; i++)
+        // Up from the first action wraps to QUIT, then BACK, RESET, KEY REMAP, ART.
+        for (int i = 0; i < 5; i++)
             Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.Confirm);                // keyboard Enter / pad A
         Assert.Equal(PorArtChoice.Amiga, art.Choice);
@@ -414,9 +414,9 @@ public class ArtSettingTests
         Assert.Equal(PorArtChoice.Dos, art.Choice);
         Press(screen, input, GameAction.MenuLeft);
         Assert.Equal(PorArtChoice.Amiga, art.Choice);
-        // The mouse: a click on the ART row (row 18).
+        // The mouse: a click on the ART row (row 17).
         input.Update(default, default, default, TimeSpan.Zero, _ => null);
-        if (screen.MapClick(new ScreenClick(20, 18 * 8 + 4, false)) is { } a)
+        if (screen.MapClick(new ScreenClick(20, 17 * 8 + 4, false)) is { } a)
             input.Inject(a);
         screen.Update(input);
         Assert.Equal(PorArtChoice.Dos, art.Choice);

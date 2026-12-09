@@ -117,6 +117,28 @@ public sealed class InputBindings
     [JsonInclude]
     public Dictionary<GameAction, Binding> Actions { get; private set; } = [];
 
+    /// <summary>
+    /// The key remap (decided s105, a baseline Client feature in every game): a physical key's name (MonoGame
+    /// <c>Keys</c>) to the name of the key it gives. It sits in front of every key read (<see cref="ActionInput"/>
+    /// remaps the keyboard state before anything looks at it), so the actions, the menu letters, Shift + extended keys,
+    /// the keypad digits, ',' / '.', the Amiga keys, Ctrl-S, typed text and the DOS key buffer all see the key it gives.
+    /// Modifiers (Shift, Alt, Ctrl) are keys like any other. Empty = the original keys.
+    /// </summary>
+    [JsonInclude]
+    public Dictionary<string, string> Remap { get; private set; } = [];
+
+    /// <summary>Remaps <paramref name="from"/> to give <paramref name="to"/>; a key mapped to itself drops its remap.</summary>
+    public void SetRemap(string from, string to)
+    {
+        if (from == to)
+            Remap.Remove(from);
+        else
+            Remap[from] = to;
+    }
+
+    /// <summary>Drops <paramref name="from"/>'s remap (the key gives itself again).</summary>
+    public void ClearRemap(string from) => Remap.Remove(from);
+
     /// <summary>The defaults: the original's keys first (arrows, A), then common alternatives; the pad's D-pad and left stick move.</summary>
     public static InputBindings Defaults()
     {
@@ -249,6 +271,7 @@ public sealed class InputBindings
     /// <summary>Fills actions missing from a saved file with their defaults (a newer Client may add actions).</summary>
     private void CompleteFrom(InputBindings defaults)
     {
+        Remap ??= [];
         foreach (var (a, b) in defaults.Actions)
             if (!Actions.ContainsKey(a))
                 Actions[a] = new Binding { Keys = [.. b.Keys], Buttons = [.. b.Buttons] };

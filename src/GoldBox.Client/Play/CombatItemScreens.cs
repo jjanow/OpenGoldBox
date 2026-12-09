@@ -136,6 +136,11 @@ public sealed record PageRequest(IReadOnlyList<string> Entries, string? Prompt, 
     /// <summary>Ours, option WEAPON SETS: the Items page takes the mark keys (M, F, the pad's L3, a click on SETS).</summary>
     public bool WeaponMarks { get; init; }
 
+    /// <summary>Ours, option WEAPON SETS: the fight's View page row of the other set's weapon (FIRE / MELEE, row 19); a
+    /// click on it answers <see cref="WeaponSetQol.SwapSetAction"/> (that set readied, free as the in-fight Ready).
+    /// Null: no such line.</summary>
+    public int? SwapRow { get; init; }
+
     /// <summary>
     /// The menu is the program's menu routine 0x2CC8C called directly (View's): it opens on the shared cell
     /// (<see cref="MenuHighlight"/>). Otherwise the page is the item list routine 0x2D669 (the Items page, the coin
@@ -152,6 +157,9 @@ public sealed partial class CombatChooser
 
     /// <summary>The menu whose View / Use is open (the aim of an item's spell goes through it).</summary>
     private FightMenu? _menu;
+
+    /// <summary>Tests: the menu whose View is open (set by the fight menu's choice in play).</summary>
+    internal FightMenu? OpenMenu { set => _menu = value; }
     /// <summary>Items was opened from View (black page), not from the menu's Use (grey).</summary>
     private bool _fromView;
     /// <summary>The Items list's row (DOSBox-X: it stays where it was between choices).</summary>
@@ -411,9 +419,9 @@ public sealed partial class CombatChooser
     /// </summary>
     private CombatPage ViewPage(EclCharacter c)
     {
-        // The sheet leaves rows 13–14, 16 and 19 empty: the Client's hint goes on 19.
+        // The sheet leaves rows 13–14, 16 and 19 empty: the Client's hint goes on 19, or on 16 when the WEAPON SETS
+        // line (the other set's weapon) takes 19.
         // Under the Amiga art the Amiga's page (AmigaView: name row, hit points' colours, the portrait window).
-        var page = new CombatPage { FrameRows = [0, 23], HintRow = 19, Portrait = AmigaView.Portrait(c, PortraitsOn()) };
         byte[]? weapon = null, armour = null;
         if (View.Fight is { } fight)
         {
@@ -421,11 +429,17 @@ public sealed partial class CombatChooser
             weapon = eq[FightRules.SlotWeapon];
             armour = eq[FightRules.SlotBodyArmour];
         }
+        var spare = WeaponSetQol.Spare(c, weapon, View.Fight?.Items);
+        _viewSwapRow = spare is null ? null : CombatSheet.SpareRow;
+        var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16, Portrait = AmigaView.Portrait(c, PortraitsOn()) };
         page.Texts.AddRange(AmigaView.Sheet(CombatSheet.Build(Resources(), c, weapon, armour,
             i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames).Trim()),
-            WeaponSetQol.Spare(c, weapon, View.Fight?.Items)), c, page.AmigaTexts));
+            spare), c, page.AmigaTexts));
         return page;
     }
+
+    /// <summary>The row of the View page's WEAPON SETS line drawn last (null: none).</summary>
+    private int? _viewSwapRow;
 
     private string ViewWord(ViewEntry e) => e == ViewEntry.Rename ? AmigaView.RenameWord ?? "RENAME" : Text[e switch
     {
@@ -475,7 +489,15 @@ public sealed partial class CombatChooser
             int exit = shownEntries.Count - 1;
             // Curse's View (tpov_00af:0b70) has an empty prompt (tpov_00af:0b04, length 0).
             string prompt = View.Fight?.Program == FightProgram.Cotab ? "" : Text[CombatMsg.ViewPrompt].Trim();
-            var a = Ask(new PageRequest([.. shownEntries.Select(ViewWord)], prompt, exit) { SharedHighlight = true }) as ListAnswer;
+            var a = Ask(new PageRequest([.. shownEntries.Select(ViewWord)], prompt, exit) { SharedHighlight = true, SwapRow = _viewSwapRow }) as ListAnswer;
+            if (a is { Action: WeaponSetQol.SwapSetAction })
+            {
+                // Ours, option WEAPON SETS: a click on the other set's line readies that set (the swap FIRE and Aim
+                // make, free as the in-fight Ready); the page is drawn again with the sets changed over.
+                SwapSets(c);
+                _lastView = null;
+                continue;
+            }
             var pick = a is { Action: >= 0 } && a.Action < shownEntries.Count ? shownEntries[a.Action] : ViewEntry.Exit;
             _lastView = pick == ViewEntry.Exit ? null : (c, View.Page!, pick);
             if (pick == ViewEntry.Rename)
@@ -493,6 +515,20 @@ public sealed partial class CombatChooser
             ShowMemorised(c);
             View.Fight?.RecalculateStats(c);
         }
+    }
+
+    /// <summary>
+    /// Ours, option WEAPON SETS: the set not in hand readied (the missile set when the melee set is in hand, else the
+    /// melee set), through the fight menu's <see cref="WeaponSets"/> (its refusals are Ready's own messages).
+    /// </summary>
+    private void SwapSets(EclCharacter c)
+    {
+        if (View.Fight is not { } fight || _menu?.WeaponSets is not { } ws)
+            return;
+        if (WeaponSets.MissileInHand(fight.Items, c))
+            ws.ReadyMelee(fight, c);
+        else
+            ws.ReadyMissile(fight, c);
     }
 
     /// <summary>

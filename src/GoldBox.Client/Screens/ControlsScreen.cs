@@ -14,8 +14,8 @@ namespace GoldBox.Client.Screens;
 /// AMIGA, when the screen is given a <see cref="ClientArt"/>; Confirm or a click steps to the next, left/right step both
 /// ways), the start word (the word after START on the DOS command line, typed or picked on a <see cref="CharGrid"/>,
 /// when the screen is given a <see cref="WordSetting"/>), the sound, the OPTIONS row (the QoL options by group,
-/// <see cref="OptionsScreen"/>: GENERAL holds AFTER DEFEAT, ANIMATION and the other on/off settings), reset to
-/// defaults, back, quit. Fully usable with keyboard, mouse or pad alone. The CONTROLS row's pad button is also the
+/// <see cref="OptionsScreen"/>: GENERAL holds AFTER DEFEAT, ANIMATION and the other on/off settings), the key remap
+/// (<see cref="KeyRemapScreen"/>: any key gives another, on every screen), reset to defaults (the remap too), back, quit. Fully usable with keyboard, mouse or pad alone. The CONTROLS row's pad button is also the
 /// quick menu when held (<see cref="QuickMenuScreen"/>); its row says so while selected.
 /// </summary>
 public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? art = null, WordSetting? word = null,
@@ -74,8 +74,11 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         .. Characters is null ? Array.Empty<string>() : ["CHARACTER MANAGER"],
         .. PartyTools is null ? Array.Empty<string>() : ["PARTY TOOLS"],
         .. SaveGame is null ? Array.Empty<string>() : ["SAVE GAME"],
-        "RESET TO DEFAULTS", "BACK TO THE GAME", "QUIT",
+        "KEY REMAP" + (KeyRemapCount is > 0 and var n ? $" ({n})" : ""), "RESET TO DEFAULTS", "BACK TO THE GAME", "QUIT",
     ];
+
+    /// <summary>The remaps in force, shown on the KEY REMAP row (set each Update / Draw from the bindings).</summary>
+    private int KeyRemapCount;
 
     /// <summary>Opens the character manager (<see cref="CharactersScreen"/>); null: no such row.</summary>
     public Func<IScreen>? Characters { get; init; }
@@ -97,7 +100,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     private int PartyToolsExtra => PartyTools is null ? -1 : FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1)
         + (Characters is null ? 0 : 1);
 
-    /// <summary>Index in <see cref="Extra"/> of the SAVE GAME row (just above RESET), or -1.</summary>
+    /// <summary>Index in <see cref="Extra"/> of the SAVE GAME row (just above KEY REMAP), or -1.</summary>
     private int SaveGameExtra => SaveGame is null ? -1 : FirstFixedExtra - 1;
 
     /// <summary>Index in <see cref="Extra"/> of the JOURNAL row, or -1.</summary>
@@ -119,7 +122,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     /// <summary>Index in <see cref="Extra"/> of the row after the optional art, word and sound rows.</summary>
     private int FirstToggle => SoundExtra + (sound is null ? 0 : 1);
 
-    /// <summary>Index in <see cref="Extra"/> of RESET TO DEFAULTS (after the art, word, sound, options and character
+    /// <summary>Index in <see cref="Extra"/> of KEY REMAP, just above RESET TO DEFAULTS (after the art, word, sound, options and character
     /// manager rows).</summary>
     private int FirstFixedExtra => FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1) + (Characters is null ? 0 : 1)
         + (PartyTools is null ? 0 : 1) + (SaveGame is null ? 0 : 1);
@@ -139,11 +142,11 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     private int Count => Rows.Length + Extra.Length;
 
     /// <summary>
-    /// The actions scroll in rows 3–17 (one row fewer for each setting row above RESET; keyboard and pad move the
+    /// The actions scroll in rows 3–16 (one row fewer for each setting row above KEY REMAP; keyboard and pad move the
     /// window with the selection; the mouse clicks the MORE line below them to page). The extras stay on the rows down to
-    /// 21 (19–21 without art and toggles), so every device reaches them.
+    /// 21 (18–21 without art and toggles), so every device reaches them.
     /// </summary>
-    private int VisibleRows => 15 - FirstFixedExtra;
+    private int VisibleRows => 14 - FirstFixedExtra;
     private int MoreRow => FirstRow + VisibleRows;
     private int ExtraRow => MoreRow + 1;
 
@@ -225,6 +228,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
 
     public void Update(ActionInput input)
     {
+        KeyRemapCount = input.Bindings.Remap.Count;
         if (_grid is { } g)
         {
             if (g.Edit(input) is { } done)
@@ -356,14 +360,20 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         switch (_selected - Rows.Length - FirstFixedExtra)
         {
             case 0:
+                // The key remap (s105): every key, every screen (KeyRemapScreen).
+                host.Push(new KeyRemapScreen(font, host));
+                input.Swallow();
+                break;
+            case 1:
+                // The defaults have no remap: a remap that made the keyboard unusable goes with this row too.
                 input.Bindings = InputBindings.Defaults();
                 host.SaveBindings();
                 _note = "DEFAULTS RESTORED.";
                 break;
-            case 1:
+            case 2:
                 host.Pop();
                 break;
-            case 2:
+            case 3:
                 host.Quit();
                 break;
         }
@@ -401,6 +411,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             Chrome.Text(f, font, 2, 22, "TYPE, OR PICK; OK KEEPS IT", Chrome.Grey);
             return;
         }
+        KeyRemapCount = input.Bindings.Remap.Count;
         Chrome.Text(f, font, 2, 1, "CONTROLS", Chrome.White);
         // The pad driving the game (the OPTIONS page's PAD row picks it): the PAD column's buttons are that pad's.
         Chrome.Text(f, font, 11, 1, Fit("PAD: " + (input.PadName ?? "NONE"), 27), Chrome.Grey);

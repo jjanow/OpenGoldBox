@@ -198,6 +198,19 @@ public sealed class ActionInput(InputBindings bindings)
         _injected = false;
         WheelSteps = 0;
 
+        // The physical keys, for the remap page: the first key new this frame, modifiers included, by its own name.
+        NewPhysicalKey = null;
+        foreach (var k in keys.GetPressedKeys())
+            if (_prevRawKeys.IsKeyUp(k))
+            {
+                NewPhysicalKey = k.ToString();
+                if (!IsModifier(k) && !IsShift(k))
+                    break;
+            }
+        _prevRawKeys = keys;
+        // The key remap (s105) comes before every other read: from here on the keys are the ones they give.
+        keys = Remapped(keys, Bindings.Remap);
+
         foreach (var k in keys.GetPressedKeys())
             if (_prevKeys.IsKeyUp(k) && !IsModifier(k))
             {
@@ -289,6 +302,34 @@ public sealed class ActionInput(InputBindings bindings)
         _prevKeys = keys;
         _prevPad = pad;
         _prevMouse = mouse;
+    }
+
+    private KeyboardState _prevRawKeys;
+
+    /// <summary>
+    /// The first physical key pressed this frame (a modifier only when nothing else was), by its MonoGame name, before
+    /// the key remap (<see cref="InputBindings.Remap"/>). Read only by the remap page (<see cref="Screens.KeyRemapScreen"/>),
+    /// so a key remapped away can still be chosen there.
+    /// </summary>
+    public string? NewPhysicalKey { get; private set; }
+
+    /// <summary>
+    /// The keyboard state as the remap gives it: each key held gives the key it is remapped to (or itself); two keys
+    /// may swap. Caps Lock and Num Lock stay as they are. An empty remap returns the state unchanged.
+    /// </summary>
+    public static KeyboardState Remapped(KeyboardState keys, IReadOnlyDictionary<string, string> remap)
+    {
+        if (remap.Count == 0)
+            return keys;
+        var held = keys.GetPressedKeys();
+        var given = new List<Keys>(held.Length);
+        foreach (var k in held)
+        {
+            var to = remap.TryGetValue(k.ToString(), out var name) && Enum.TryParse<Keys>(name, out var t) ? t : k;
+            if (to != Keys.None && !given.Contains(to))
+                given.Add(to);
+        }
+        return new KeyboardState([.. given], keys.CapsLock, keys.NumLock);
     }
 
     private static bool IsModifier(Keys k) =>

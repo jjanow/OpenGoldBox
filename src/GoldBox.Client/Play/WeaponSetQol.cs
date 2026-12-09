@@ -42,6 +42,10 @@ public static class WeaponSetQol
     /// L3, a click on the SETS word). Marking costs nothing and readies nothing.</summary>
     public const int MarkMeleeAction = -30, MarkMissileAction = -31, MarkCycleAction = -32;
 
+    /// <summary>The fight's View page: a click on the other set's weapon line (<see cref="Play.PageRequest.SwapRow"/>)
+    /// readies that set.</summary>
+    public const int SwapSetAction = -33;
+
     /// <summary>The SETS word on the Items page's heading row 3 (a click steps the selected item's mark).</summary>
     public const int SetsColumn = 24;
     public const string SetsWord = "SETS";

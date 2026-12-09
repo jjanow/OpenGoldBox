@@ -35,6 +35,9 @@ public static class CombatSheet
     public const byte White = 15, Green = 10, Yellow = 14;
     public const int MoneyFirstRow = 7, MoneyNameEnd = 19, MoneyValueCol = 21;
 
+    /// <summary>Ours, option WEAPON SETS: the row of the other set's weapon (the program leaves it blank).</summary>
+    public const int SpareRow = 19;
+
     /// <summary>The name colour of START 0x1816: out of play light red, hostile yellow, else cyan.</summary>
     public static byte NameColour(EclCharacter c) =>
         c[CreatureField.InPlay] == 0 ? (byte)12 : c[CreatureField.Hostile] == 1 ? (byte)14 : (byte)11;
@@ -187,8 +190,8 @@ public static class CombatSheet
         // hand, as the program draws it.
         if (spare is { } other)
         {
-            Put(1, 19, other.Label, 7);
-            Put(8, 19, itemName(other.Item), 7);
+            Put(1, SpareRow, other.Label, 7);
+            Put(8, SpareRow, itemName(other.Item), 7);
         }
 
         // Weapon, armour, status.

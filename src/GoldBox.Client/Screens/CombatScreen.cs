@@ -710,6 +710,11 @@ public sealed class CombatScreen
             Answer(new ListAnswer(e, page.Selected));
             return null;
         }
+        if (pr.SwapRow == row && col < 39)
+        {
+            Answer(new ListAnswer(WeaponSetQol.SwapSetAction, page.Selected)); // ours, option WEAPON SETS
+            return null;
+        }
         if (pr.WeaponMarks && row == 3 && col >= WeaponSetQol.SetsColumn && col < WeaponSetQol.SetsColumn + WeaponSetQol.SetsWord.Length
             && page.Rows.Count > 0)
         {

@@ -137,7 +137,7 @@ public class SettingToggleTests
     }
 
     /// <summary>The controls screen has no toggle rows (they are on the OPTIONS page's GENERAL group): with the art
-    /// row, ART 18, RESET 19, BACK 20, QUIT 21.</summary>
+    /// row, ART 17, KEY REMAP 18, RESET 19, BACK 20, QUIT 21.</summary>
     [Fact]
     public void The_controls_screen_keeps_its_rows_without_toggles()
     {
@@ -145,12 +145,12 @@ public class SettingToggleTests
         var host = new Host();
         var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host, art);
         var input = new ActionInput(InputBindings.Defaults());
-        // Up from the first action wraps to QUIT, then BACK, RESET, ART.
-        for (int i = 0; i < 4; i++)
+        // Up from the first action wraps to QUIT, then BACK, RESET, KEY REMAP, ART.
+        for (int i = 0; i < 5; i++)
             Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.Confirm);
         Assert.Equal(PorArtChoice.Amiga, art.Choice);
-        Click(screen, input, 18);
+        Click(screen, input, 17);
         Assert.Equal(PorArtChoice.Dos, art.Choice);
         Click(screen, input, 20);                                // BACK
         Assert.Equal(1, host.Pops);

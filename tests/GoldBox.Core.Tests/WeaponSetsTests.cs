@@ -10,7 +10,8 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public class WeaponSetsTests
 {
-    private const byte Sword = 5, Shield = 12, Spear = 31, LongBow = 43, Arrows = 0x49, Dagger = 8;
+    private const byte Sword = 5, Shield = 12, Spear = 31, LongBow = 43, Arrows = 0x49, Dagger = 8,
+        HeavyCrossbow = 45, LightCrossbow = 46, Bolts = 0x1C;
 
     private static BaseItemTable Items()
     {
@@ -30,6 +31,12 @@ public class WeaponSetsTests
         Weapon(Dagger, 1, 1, 4);
         Weapon(Spear, 2, 1, 6, range: 4, flags: 0x14);
         Weapon(LongBow, 2, 1, 6, range: 22, flags: 0x0B, rof: 4);
+        // PoR's ITEMS (v1.3): the Heavy Crossbow (word 45) is flagged 0x0F, arrows (bit 0) not bolts (bit 7), at a bow's
+        // rate; the Light Crossbow 0x8A, bolts.
+        Weapon(HeavyCrossbow, 2, 1, 4, range: 20, flags: 0x0F, rof: 4);
+        Weapon(LightCrossbow, 2, 1, 4, range: 19, flags: 0x8A, rof: 2);
+        t.Set(Bolts, BaseItemTable.Slot, 10);
+        t.Set(Bolts, 13, 0xFF);
         t.Set(Shield, BaseItemTable.Slot, 1);
         t.Set(Shield, 1, 1);
         t.Set(Shield, 13, 0xFF);
@@ -119,6 +126,44 @@ public class WeaponSetsTests
         Assert.Equal(WeaponRole.None, ws.Marks.Role(dagger));
         ws.Marks.Mark(c, c.Items[1], WeaponRole.None);
         Assert.Null(ws.Marks.Marked(c, WeaponRole.Melee));
+    }
+
+    /// <summary>
+    /// The s86 `[?]` read (s136): PoR's Heavy Crossbow (type 45, flags 0x0F) takes the arrows slot, as the program's
+    /// own ammunition routine START 0x3A2B does for Aim (<see cref="FightRules.FindRangedAmmo"/>): the swap readies
+    /// arrows for it and bolts are no ammunition for it; the Light Crossbow (0x8A) takes the bolts slot. Matches the
+    /// program (s126 (a): which ammunition a weapon shoots is play).
+    /// </summary>
+    [Fact]
+    public void The_heavy_crossbow_shoots_arrows_as_the_program_and_the_light_one_bolts()
+    {
+        var heavy = Item(HeavyCrossbow, false);
+        var arrows = Item(Arrows, false, 20);
+        var bolts = Item(Bolts, false, 20);
+        var c = Fighter("A", Item(Sword, true), heavy, bolts, arrows);
+        var (f, _) = FightWith((c, 1, 1), (Orc(), 8, 8));
+        var ws = new WeaponSets(new WeaponSetMarks());
+        Assert.True(WeaponSets.AmmoFor(f.Items, c, heavy, out var ammo, out var toReady));
+        Assert.Same(arrows, ammo);
+        Assert.Same(arrows, toReady);
+        Assert.True(ws.ReadyMissile(f, c));
+        Assert.True(Readied(heavy) && Readied(arrows));
+        Assert.False(Readied(bolts));
+        Assert.True(FightRules.FindRangedAmmo(c, f.Items, out var shot));
+        Assert.Same(arrows, shot);
+
+        var heavy2 = Item(HeavyCrossbow, false);
+        var d = Fighter("B", Item(Sword, true), heavy2, Item(Bolts, false, 20));
+        var (g, _) = FightWith((d, 1, 1), (Orc(), 8, 8));
+        Assert.False(WeaponSets.AmmoFor(g.Items, d, heavy2, out _, out _));
+        Assert.False(ws.FireOffered(g, d));
+
+        var light = Item(LightCrossbow, false);
+        var lightBolts = Item(Bolts, false, 20);
+        var e = Fighter("C", Item(Sword, true), light, lightBolts, Item(Arrows, false, 20));
+        var (h, _) = FightWith((e, 1, 1), (Orc(), 8, 8));
+        Assert.True(WeaponSets.AmmoFor(h.Items, e, light, out var lightAmmo, out _));
+        Assert.Same(lightBolts, lightAmmo);
     }
 
     [Fact]

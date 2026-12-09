@@ -103,8 +103,8 @@ public class RebindingTests
         var host = new Host();
         var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host);
         var input = new ActionInput(InputBindings.Defaults());
-        // The last action row: up from the first wraps to QUIT, BACK, RESET, then JOURNAL.
-        for (int i = 0; i < 4; i++)
+        // The last action row: up from the first wraps to QUIT, BACK, RESET, KEY REMAP, then JOURNAL.
+        for (int i = 0; i < 5; i++)
             Frame(screen, input, a: GameAction.MenuUp);
         Frame(screen, input, a: GameAction.Confirm);
         Frame(screen, input, Keys.F3);

@@ -125,8 +125,8 @@ public class OptionsScreenTests
             Options = () => new OptionsScreen(new TextFont(new byte[177 * 8]), host, []),
         };
         var input = new ActionInput(InputBindings.Defaults());
-        // Without art and toggles: OPTIONS 18, RESET 19, BACK 20, QUIT 21 (the BACK row stays where it was).
-        Click(screen, input, 18);
+        // Without art and toggles: OPTIONS 17, KEY REMAP 18, RESET 19, BACK 20, QUIT 21 (the BACK row stays where it was).
+        Click(screen, input, 17);
         Assert.IsType<OptionsScreen>(Assert.Single(host.Pushed));
         Click(screen, input, 20);
         Assert.Equal(1, host.Pops);
@@ -139,8 +139,8 @@ public class OptionsScreenTests
         int saves = 0;
         var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host) { SaveGame = () => saves++ };
         var input = new ActionInput(InputBindings.Defaults());
-        // Without art and toggles: SAVE GAME 18, RESET 19, BACK 20, QUIT 21.
-        Click(screen, input, 18);
+        // Without art and toggles: SAVE GAME 17, KEY REMAP 18, RESET 19, BACK 20, QUIT 21.
+        Click(screen, input, 17);
         Assert.Equal(1, saves);
         Assert.Equal(1, host.Pops);
     }

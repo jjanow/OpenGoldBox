@@ -244,7 +244,7 @@ are never used. Lookups are `DS:5582 + 16·type + j`.
 | 9–11 | `dmg_small_medium` | dice count, sides, signed bonus vs. small/medium | verified vs Lee 9.2 |
 | 12 | `range` | missile/throw range, exclusive (Lee's long range + 1) | verified vs Lee 9.2 |
 | 13 | `usable` | class bit mask: 1 magic-user, 2 cleric, 4 thief, 8 fighter, 16 druid, 32 monk, 64 paladin, 128 ranger | bit↔class verified: per-class bit array DS:05D6 (8 bytes) read against the class name array DS:0D38 + 27·k; the test `mask and bit ≠ 0` is DrEvil |
-| 14 | `flags` | bit 0 shoots arrows, 1 dex missile bonus, 2 strength bonus to hit/damage, 3 AI treats as ranged, 4 thrown, 7 shoots bolts | Lee; consistent with every bow/crossbow/thrown type in the table |
+| 14 | `flags` | bit 0 shoots arrows, 1 dex missile bonus, 2 strength bonus to hit/damage, 3 AI treats as ranged, 4 thrown, 7 shoots bolts | Lee; consistent with every bow/crossbow/thrown type in the table, except the Heavy Crossbow (type 45, the program's word 45): 0x0F, arrows, at a bow's rate 4 (the Light Crossbow, 46, is 0x8A: bolts). START 0x3A2B follows the flags, so in v1.3 the Heavy Crossbow shoots arrows (s136; kept) |
 | 15 | `byte15` | always 0 | — |
 
 There is **no weight or price** in this table: weight and value live in each item record. For randomly generated
