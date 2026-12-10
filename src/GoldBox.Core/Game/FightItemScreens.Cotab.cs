@@ -46,7 +46,7 @@ public sealed partial class FightItemScreens
         var e = new List<ViewEntry>();
         if (c.Items.Count > 0)
             e.Add(ViewEntry.Items);
-        if (Enumerable.Range(0, CotabSpellSlots).Any(i => c[Spells + i] != 0))
+        if (Enumerable.Range(0, FightSpells.SlotCount(c)).Any(i => c[Spells + i] != 0)) // Curse 84, SotSB 75 (the layout's field)
             e.Add(ViewEntry.Spells);
         if (MayDeal(c) && HasMoney(c) && context != InFight)
             e.Add(ViewEntry.Trade);
@@ -86,11 +86,13 @@ public sealed partial class FightItemScreens
 
     /// <summary>The View entries for the fight's program.</summary>
     private static IReadOnlyList<ViewEntry> ViewEntriesFor(Fight fight, EclCharacter c) =>
-        fight.Program == FightProgram.Cotab ? ViewEntriesCotab(c, InFight) : ViewEntries(c, InFight);
+        fight.Sotsb ? ViewEntriesSotsb(c, InFight, true) // tpov_0100:0d0f
+            : fight.Program == FightProgram.Cotab ? ViewEntriesCotab(c, InFight) : ViewEntries(c, InFight);
 
     /// <summary>The Items entries for the fight's program.</summary>
     private static IReadOnlyList<ItemsEntry> ItemsEntriesFor(Fight fight, EclCharacter c) =>
-        fight.Program == FightProgram.Cotab
+        fight.Sotsb ? ItemsEntriesSotsb(c, InFight, fight.Record(c), fight.Memory) // tpov_0100:136a
+            : fight.Program == FightProgram.Cotab
             ? ItemsEntriesCotab(c, InFight, fight.Record(c), fight.Memory)
             : ItemsEntries(c, InFight, fight.Record(c), fight.Memory);
 }

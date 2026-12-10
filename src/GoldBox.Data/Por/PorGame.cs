@@ -39,6 +39,10 @@ public sealed partial class PorGame
     public IGameContent Content { get; }
     public PorViewArt Art { get; }
     public EclVm Vm { get; }
+    /// <summary>SotSB's record recalculations and Ready / unready (from the folder's program or the module's rules
+    /// files: <see cref="Sotsb.SotsbProgram.RecalcFor"/>), attached to <see cref="Vm"/>; null for the other games or
+    /// without the tables.</summary>
+    public SotsbRecalc? SotsbRecalc { get; }
     public EclMemory Memory => Vm.Memory;
     public AreaLoop Loop { get; }
     public EncounterHost Encounter { get; }
@@ -66,6 +70,10 @@ public sealed partial class PorGame
     public EffectHandlers OutsideEffects { get; }
     /// <summary>The fight's tables (the program's and the item types), or null when one is not found.</summary>
     public FightKit? Kit { get; }
+    /// <summary>SotSB: <see cref="Kit"/> when it is SotSB's, else the kit <see cref="GoldBox.Data.Sotsb.SotsbFight.Kit"/> builds from the
+    /// rules files, for the spells outside a fight (the camp's and the command line's Cast, docs/re/sotsb-spells.md)
+    /// while hosts get no SotSB fight kit; null on the other games or without the files.</summary>
+    public FightKit? SotsbSpellKit { get; }
     /// <summary>The run of the area entry (vector 4 after a load or an entry).</summary>
     public EclRunResult EntryRun { get; private set; } = new(EclStopReason.Exit, 0);
 
@@ -83,6 +91,9 @@ public sealed partial class PorGame
         // docs/re/cotab-fight.md); the routines those call outside their units run PoR's ports where the code is the
         // same, each graded in docs/re/cotab-routine-ledger.md (Curse St).
         var kit = Kit = PorFight.Kit(content);
+        if (content.Game == GameProfiles.Sotsb)
+            SotsbSpellKit = kit is { Sotsb: true } ? kit
+                : content.RulesTables() is { } sr && content.ItemTypes() is { } si ? GoldBox.Data.Sotsb.SotsbFight.Kit(sr, si) : null;
         OutsideEffects = new EffectHandlers(Rng.Next, kit?.Names)
         {
             List = () => memory.Party?.Members ?? [],
@@ -91,6 +102,9 @@ public sealed partial class PorGame
             // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them nothing of Curse's is read for it [?].
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
             CotabClassLevels = kit?.CotabClassLevels,
+            Sotsb = content.Game == Games.GameProfiles.Sotsb, // SotSB's handler table and heal (the temple's removals, the camp)
+            // SotSB's ability recalculation tpov_0145:16c0 reads its class table DS:4CA9 (the temple, the item handler).
+            SotsbClassLevels = SotsbSpellKit?.SotsbClassLevels,
         };
         // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
         Action<EclCharacter>? cotabClassRecalc = null, cotabThiefSkills = null;
@@ -135,6 +149,16 @@ public sealed partial class PorGame
                 else
                     StatRecalc.Recalculate(c, kit.Items);
             };
+        // SotSB: its stat recalculation tpov_0151:2141 (EclVm.SotsbStatRecalc, attached below for a game folder); never
+        // PoR's START 0x1758, which writes PoR's offsets. Without it (a module) the record stays as it is [?].
+        if (kit is { Sotsb: true })
+            kit.Recalculate = c =>
+            {
+                if (Vm.SotsbStatRecalc is { } r)
+                    r(c);
+                else
+                    Vm.Diagnostics.Add($"[?] SotSB's stat recalculation tpov_0151:2141 needs the program's data segment: {c.Name} kept as it is");
+            };
         Loop = new AreaLoop(Vm, Rng, player.Area) { MapSource = content.LoadMap, NoWrapOffMap = content.NoWrapOffMap };
         // The overland step (view modes 2–4 → wilderness scripts 25–27): the content's map and columns.
         Loop.OverlandMap = content.Overland();
@@ -142,7 +166,7 @@ public sealed partial class PorGame
         Loop.OverlandColumn = mode => content.OverlandColumn(mode - Overland.FirstMode + PorOverland.FirstScript);
         // 0x241A1 → 0x23DCC outside camp (DS:49F3 = 3 or 4): every flag set, the whole list aged.
         Loop.EffectTimeout = (count, unit) => CampTime.TimeOutEffects(memory, Camp.EffectFlags, false, count, unit,
-            (c, e) => OutsideEffects.RemoveEffect(c, e[0], e));
+            (c, e) => OutsideEffects.RemoveEffect(c, e[0], e), OutsideEffects.Sotsb);
         AreaHost = new AreaHost(Loop, player.Host)
         {
             WallSetLoaded = (disk, slot, set) => art.LoadWallSet(disk == 0 ? Vm.CurrentDisk : disk, slot, set),
@@ -150,7 +174,7 @@ public sealed partial class PorGame
         Encounter = new EncounterHost(memory, AreaHost, player.Encounter, player.Combat, new PorEncounterData(content))
         {
             CurrentBlock = () => Vm.CurrentScript,
-            Difficulty = player.Difficulty,
+            Difficulty = SotsbDifficulty(content, memory) ?? player.Difficulty,
         };
         // DS:49FF: the after-combat step sets it on the VM when the party is destroyed; the area loop clears it.
         Encounter.Vm = Vm;
@@ -181,9 +205,25 @@ public sealed partial class PorGame
         if (content.Game == GameProfiles.Cotab)
             WireCotab();
         // SotSB's LoadChar / ADDNPC / DESTROY ITEMS recalculations read the program's data segment: a game folder's
-        // START.EXE (an imported module does not carry it: the hooks stay unset, with a diagnostic where they run).
+        // START.EXE, or an imported module's rules files (SotsbRecalcRules; without them the hooks stay unset).
         if (content.Game == GameProfiles.Sotsb)
-            Sotsb.SotsbProgram.RecalcFor(content)?.Attach(Vm);
+        {
+            // The wall accessor's off-map rule for CALL $C018 / $2DCB's re-reads: blocks 0 and 80 (DS:A4C2).
+            Encounter.NoWrapOffMap = content.NoWrapOffMap;
+            // LOADMON's and ADDNPC's record: SotSB's loader tpov_00f8:22e6 (MON1, 439 bytes, 0x43-byte items).
+            Encounter.MonsterLoader = id => Module.Sotsb.SotsbNpcLoader.Load(content.Monster(Module.Sotsb.SotsbNpcLoader.Disk, (byte)id));
+            SotsbRecalc = Sotsb.SotsbProgram.RecalcFor(content);
+            SotsbRecalc?.Attach(Vm);
+            // The item handler tpov_0100:1a23 that ROB's and DESTROY ITEMS' unready runs (s157), on the outside engine.
+            if (SotsbSpellKit is { } itemKit)
+                Vm.SotsbItemHandler = (c, item, removed) =>
+                    SotsbItemHandler.Ready(OutsideEffects, c, item, removed, itemKit.Spells, itemKit.SotsbMageGains);
+            // The fight's recalculation (FightKit.Recalculate): set above, SotSB's stat pass or a [?] diagnostic.
+            // The outside effect engine's recalculation: SotSB's stat pass (its stand-in restores PoR's offsets).
+            if (SotsbRecalc is not null)
+                OutsideEffects.Recalculate = c => Vm.SotsbStatRecalc?.Invoke(c);
+            WireSotsbEncounter(); // LOADMON's difficulty level
+        }
         player.ConfigureVm?.Invoke(Vm);
     }
 

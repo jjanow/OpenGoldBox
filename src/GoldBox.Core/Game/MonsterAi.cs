@@ -154,7 +154,8 @@ public sealed partial class MonsterAi : IFightController
             Message?.Invoke(c, AiMessage.FleesInPanic);
         if (done)
             return;
-        if (UseItem(f, c) || CastBegun(f, c) || TryTurnUndead(f, c))
+        // SotSB's turn (tpov_0090:000f) has no turn-undead step (SotSB has no turning).
+        if (UseItem(f, c) || CastBegun(f, c) || (!f.Sotsb && TryTurnUndead(f, c)))
         {
             f.EndActions(c);
             return;
@@ -263,8 +264,10 @@ public sealed partial class MonsterAi : IFightController
     {
         var rec = f.Record(c);
         rec[Fleeing] = 0;
-        foreach (var id in f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
-            FightRules.RemoveFirstEffect(c, id, f.Effects);
+        // SotSB (tpov_0090:12ac): its removal tpov_0145:144b is an empty routine.
+        if (!f.Sotsb)
+            foreach (var id in f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
+                FightRules.RemoveFirstEffect(c, id, f.Effects);
         if (rec[ForcedFlee] != 0)
         {
             rec[Fleeing] = 1;
@@ -291,12 +294,13 @@ public sealed partial class MonsterAi : IFightController
         if (f.State.Morale >= limit && f.State.Morale != 0 && c[FightRules.Hostile] != 0)
             return false;
         int fastest = HighestEnemyMovement(f, c);
-        int own = FightRules.CreatureMovement(c, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects) >> 1;
+        int own = (f.Sotsb ? SotsbMove(f, c) : FightRules.CreatureMovement(c, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1;
         if (fastest <= own)
         {
             rec[Fleeing] = 1;
-            foreach (var id in MoraleEffects)
-                FightRules.RemoveFirstEffect(c, id, f.Effects);
+            if (!f.Sotsb) // SotSB removes nothing on fleeing (tpov_0090:12ac)
+                foreach (var id in MoraleEffects)
+                    FightRules.RemoveFirstEffect(c, id, f.Effects);
             return false;
         }
         if (c[Int] > 5)
@@ -314,7 +318,7 @@ public sealed partial class MonsterAi : IFightController
         int side = EnemySide(c), best = 0;
         foreach (var e in f.List)
             if (e[FightRules.Hostile] == side && e[FightRules.InPlay] != 0)
-                best = Math.Max(best, FightRules.CreatureMovement(e, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects) >> 1);
+                best = Math.Max(best, (f.Sotsb ? SotsbMove(f, e) : FightRules.CreatureMovement(e, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1); // SotSB tpov_00c9:2ae2
         return best;
     }
 
@@ -342,8 +346,13 @@ public sealed partial class MonsterAi : IFightController
     /// START 0x2FD3: the enemies (hostile byte = <see cref="EnemySide"/>) within <paramref name="range"/> of the
     /// creature, in map-slot order (the list DS:6DE4). Empty without a combat map.
     /// </summary>
-    public static List<EclCharacter?> EnemiesWithin(Fight f, EclCharacter c, int range) =>
-        FightSearch.EnemiesNear(f, c, range).ToList<EclCharacter?>();
+    public static List<EclCharacter?> EnemiesWithin(Fight f, EclCharacter c, int range)
+    {
+        var list = FightSearch.EnemiesNear(f, c, range).ToList<EclCharacter?>();
+        if (f.Sotsb)
+            SotsbLureFirst(f, c, list); // tpov_0151:2b70
+        return list;
+    }
 
     /// <summary>
     /// 0x13880: may the attacker choose the target? Same creature → yes. Else DS:681E = 0, trigger 1 on the target,
@@ -351,6 +360,8 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public static bool CanTarget(Fight f, EclCharacter attacker, EclCharacter? target)
     {
+        if (f.Sotsb)
+            return FightMoves.CanTargetSotsb(f, attacker, target); // tpov_00c9:1144: trigger 1 only (3bf1, s156 oracle)
         if (target is null)
             return false;
         if (ReferenceEquals(attacker, target))
@@ -395,7 +406,8 @@ public sealed partial class MonsterAi : IFightController
             while (tries > 0 && !found && count > 0)
             {
                 tries--;
-                int k = D(f, (byte)count);
+                // SotSB (tpov_00c9:3bf1): a carrier of 0x5B takes the lure, first in the list, on its first try.
+                int k = f.Sotsb && tries == 19 && SotsbLureListed(f, c, list) ? 1 : D(f, (byte)count);
                 if (list[k - 1] is not { } e)
                     continue;
                 if ((relaxed && f.State.IgnoreObstacles) || CanTarget(f, c, e))
@@ -707,7 +719,7 @@ public sealed partial class MonsterAi : IFightController
         var (priority, targeted, area) = f.Spells.AiInfo(spell);
         if (priority < minPriority)
             return false;
-        if (f.Program == FightProgram.Cotab && spell == FightMenu.CotabAimNoCreatureSpell
+        if (f.Program == FightProgram.Cotab && !f.Sotsb && spell == FightMenu.CotabAimNoCreatureSpell
             && f.Spells is FightSpells { CotabAsProgram: false })
             return false; // original bug, fixed: no free square to aim at
         if (spell != 3 && targeted == 0)
@@ -764,8 +776,7 @@ public sealed partial class MonsterAi : IFightController
                     if (chosen is not null)
                         break;
                     byte spell = item[0x3D];
-                    byte slot = f.Items[item[0x2E], BaseItemTable.Slot];
-                    if (slot is > 10 and < 14 || item[0x3E] >= 0x80 || item[CombatRules.ItemEquipped] == 0 || spell == 0)
+                    if (FightSpells.IsScroll(f.Items, item) || item[0x3E] >= 0x80 || item[CombatRules.ItemEquipped] == 0 || spell == 0)
                         continue;
                     if (spell > 0x38)
                         spell -= 0x17;
@@ -790,12 +801,16 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public bool CastSpell(Fight f, EclCharacter c)
     {
+        if (f.Sotsb)
+            return CastSpellSotsb(f, c);
         var rec = f.Record(c);
         var spells = new List<byte>();
         if (rec[CombatRecord.CastAllowed] != 0)
         {
             // Curse (tpov_005a:060b) takes record bytes 0x1E + 1 .. 0x1E + 0x53: its first slot byte (0x1E) is not read.
-            int first = f.Program == FightProgram.Cotab ? 1 : 0, end = f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
+            // SotSB (tpov_0090:0544) the same loop over its 75 slots, 0x1E + 1 .. 0x1E + 0x4A: the layout's count.
+            int first = f.Program == FightProgram.Cotab ? 1 : 0,
+                end = f.Sotsb ? FightSpells.SlotCount(c) : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
             for (int i = first; i < end; i++)
                 if (c[SpellsFirst + i] is > 0 and < 0x80)
                     spells.Add(c[SpellsFirst + i]);
@@ -840,6 +855,8 @@ public sealed partial class MonsterAi : IFightController
     /// off it). The weapon sets option (<see cref="WeaponSets"/>) uses it for its default sets.</summary>
     public static byte WeaponPriority(BaseItemTable items, EclCharacter c, byte[] item, EclCharacter? target, byte handsUsed)
     {
+        if (items.Sotsb)
+            return WeaponPrioritySotsb(items, c, item, handsUsed);
         int t = item[0x2E];
         byte B(int k) => items[t, k];
         byte p = (byte)(B(9) * B(10));
@@ -904,7 +921,7 @@ public sealed partial class MonsterAi : IFightController
         var eq = FightRules.Equipment(c, f.Items);
         if (eq[FightRules.SlotWeapon] is { } w0)
             c[HandsUsed] = (byte)(c[HandsUsed] - Hands(f, w0));
-        if (eq[FightRules.SlotOffHand] is { } o0)
+        if (eq[FightRules.SlotOffHand] is { } o0 && !f.Sotsb) // SotSB (tpov_0090:1544) takes off the weapon's hands only
             c[HandsUsed] = (byte)(c[HandsUsed] - Hands(f, o0));
         byte[]? ranged = null, melee = null, shield = null;
         byte rangedP = 1, shieldP = 0;

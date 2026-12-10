@@ -43,15 +43,6 @@ public class SotsbClientRoutingTests
     }
 
     [Fact]
-    public void Only_a_save_starts_sotsb()
-    {
-        Assert.Null(ClientGame.SotsbStartRefusal(atMenu: false, area: false));
-        Assert.Contains("[?]", ClientGame.SotsbStartRefusal(atMenu: true, area: false));
-        Assert.Contains("start menu", ClientGame.SotsbStartRefusal(atMenu: true, area: false));
-        Assert.Contains("--area", ClientGame.SotsbStartRefusal(atMenu: false, area: true));
-    }
-
-    [Fact]
     public void Unplayable_is_a_developer_switch()
     {
         Assert.False(ClientOptions.Parse([]).Unplayable);
@@ -76,6 +67,79 @@ public class SotsbClientRoutingTests
         Assert.Equal([cue], log.Calls);
     }
 
+    /// <summary>SotSB's PROGRAM <c>tpov_0050:3596</c> acts on 0 and 9 only: 8 (PoR's and Curse's end game) and the start
+    /// script's 3 load their operand and do nothing.</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(3)]
+    [InlineData(1)]
+    public void Sotsb_program_ids_other_than_0_and_9_do_nothing(ushort id)
+    {
+        var memory = new EclMemory(profile: EclProfiles.Sotsb13);
+        using var runner = new ScriptRunner();
+        var player = new ClientPlayer(runner, () => memory);
+        runner.Start(() => player.Program(id));
+        Assert.Null(runner.Pending);
+        Assert.Null(runner.Fault);
+        Assert.DoesNotContain(player.Log, l => l.Contains("[?]", StringComparison.Ordinal));
+    }
+
+    /// <summary>SotSB's DELAY <c>tpov_0050:2d56</c> and CALL $6803's hold are Curse's: root:5ff7, Delay(DS:67D6 × 100) ms
+    /// (not PoR's message pause); $6803 steps the picture frame and chains its hold.</summary>
+    [Fact]
+    public void Sotsb_delay_and_call_6803_hold_the_game_speed_times_100_ms()
+    {
+        var memory = new EclMemory(profile: EclProfiles.Sotsb13) { GameSpeed = 4 };
+        using var runner = new ScriptRunner();
+        var player = new ClientPlayer(runner, () => memory);
+        runner.Start(player.Delay);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), Assert.IsType<DelayRequest>(runner.Pending).Duration);
+        runner.Answer(null);
+        runner.Start(() => player.Call(ClientPlayer.CallPictureFrame));
+        var hold = Assert.IsType<DelayRequest>(runner.Pending);
+        Assert.Equal((TimeSpan.FromMilliseconds(400), true), (hold.Duration, hold.Chained));
+        runner.Answer(null);
+        Assert.Null(runner.Fault);
+        Assert.Equal(1, player.TakePictureFrameSteps());
+    }
+
+    /// <summary>View's Ready on SotSB (tpov_0100:1c0f): a magic item (kind 0x3E &gt; 0x7F) is refused, since its handler
+    /// tpov_0100:1a23 is not read; a plain item is readied with SotSB's types.</summary>
+    [Fact]
+    public void Sotsb_ready_refuses_a_magic_item_and_readies_a_plain_one()
+    {
+        var c = new EclCharacter(new byte[EclCharacter.SotsbRecordSize], EclCharacter.SotsbRecordSize) { Name = "X" };
+        c.Record[0x130] = 0xFF;
+        var magic = new byte[0x43];
+        magic[0x3E] = 0x80;
+        var plain = new byte[0x43];
+        c.Items.Add(magic);
+        c.Items.Add(plain);
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var asked = new List<PlayerRequest>();
+        var table = new byte[GoldBox.Core.Game.BaseItemTable.EntrySize * GoldBox.Core.Game.BaseItemTable.Count];
+        table[13] = 0xFF; // type 0: every class
+        var types = new GoldBox.Core.Game.BaseItemTable(table);
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(r => { asked.Add(r); return null; }, new TextWindow()),
+            Text = new GameText(),
+            Party = party,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            ItemTypes = types,
+            Sotsb = true,
+        };
+        CharacterView.Ready(t, c, magic, types, Venue.Explore);
+        Assert.Equal(0, magic[0x34]);
+        Assert.Contains(asked, r => r is DelayRequest { BottomLine: { } line } && line.Item1 == "MAGIC ITEMS: NOT READ YET");
+        CharacterView.Ready(t, c, plain, types, Venue.Explore);
+        Assert.Equal(1, plain[0x34]);
+    }
+
     /// <summary>SotSB's missile cue by item type (tpov_00c9:2872, sound.md §9.4): its own types, Curse's tunes.</summary>
     [Theory]
     [InlineData(0x42, "MissileIn")]
@@ -90,12 +154,7 @@ public class SotsbClientRoutingTests
     /// PoR or Curse routine (no game is needed: the refusal comes before any).</summary>
     [Theory]
     [InlineData("program0", "THE TRAINING HALL: NOT READ YET")]
-    [InlineData("program8", "PROGRAM 8: NOT READ YET")]
-    [InlineData("camp", "THE CAMP: NOT READ YET")]
     [InlineData("cast", "CAST: NOT READ YET")]
-    [InlineData("shop", "THE SHOP: NOT READ YET")]
-    [InlineData("temple", "THE TEMPLE: NOT READ YET")]
-    [InlineData("loot", "THE TREASURE: NOT READ YET")]
     [InlineData("fight", "THE FIGHT: NOT READ YET")]
     public void Unread_sotsb_entries_are_refused(string entry, string line)
     {
@@ -106,7 +165,6 @@ public class SotsbClientRoutingTests
         Action run = entry switch
         {
             "program0" => () => player.Program(0),
-            "program8" => () => player.Program(8),
             "camp" => () => player.Camp(),
             "cast" => player.Cast,
             "shop" => () => player.Shop(state),
@@ -152,17 +210,18 @@ public class SotsbClientRoutingTests
         var module = Module.Value.Dir;
         var content = GoldBox.Data.Module.GameModule.OpenContent(module);
         Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(content.Game));
-        Assert.Throws<EclProfileNotRunnableException>(() => GoldBox.Data.Module.GameModule.Open(module));
+        Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(GoldBox.Data.Module.GameModule.Open(module).Game)); // playable since s157
         string save = Path.Combine(module, "saves", "a.json");
         var doc = GoldBox.Data.Module.Por.PorEngineSave.Read(save);
         Assert.True(GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc));
         var sg = new GoldBox.Data.Module.Sotsb.SotsbSaveGame(GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToSavgam(doc));
-        string folder = Path.Combine(Path.GetTempPath(), "goldbox-tests", "sotsb-savebook-" + Guid.NewGuid().ToString("N"));
+        string folder = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root, "sotsb-savebook-" + Guid.NewGuid().ToString("N")));
         var book = new SaveBook(new ClientSettings(), folder) { ModuleArea = content.AreaDocument };
         var row = book.Describe('A', save);
         Assert.NotEqual("UNREADABLE", row.Area);
         Assert.Equal(SaveBook.AreaName(0, sg.MapId, sg.ScriptId, content.AreaDocument), row.Area);
-        Assert.Equal("", row.Time);
+        int Clock(int i) => sg.Cell(0x4BC6 + i) & 0xFF;
+        Assert.Equal($"{Clock(6)}.{Clock(5):00}.{Clock(4):00} {Clock(3):00}:{Clock(2)}{Clock(1)}", row.Time);
     }
 
     [Fact]

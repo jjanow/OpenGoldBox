@@ -18,6 +18,10 @@ public sealed partial class EffectHandlers
     /// <see cref="TerrainSotsb"/> in place of Curse's.</summary>
     public bool Sotsb { get; init; }
 
+    /// <summary>SotSB's class table DS:4CA9 for its ability recalculation's Constitution branch
+    /// (<see cref="SotsbAbilities"/>); null: that branch does nothing `[?]`.</summary>
+    public byte[]? SotsbClassLevels { get; set; }
+
     /// <summary>
     /// SotSB's trigger classes as <c>tpov_0145:0466</c> runs them (each id through <c>tpov_0145:0287</c>, in this order;
     /// classes 0, 0x0D, 0x10 and above 0x16 run nothing). Classes 6 and 9 first run the magic-resistance test
@@ -48,7 +52,7 @@ public sealed partial class EffectHandlers
     };
 
     /// <summary>The classes whose list <c>tpov_0145:0466</c> starts with the magic-resistance test <c>tpov_0145:01e1</c>
-    /// (record 0x1A5 against 1d100; not ported `[?]`: it needs the casting level <c>tpov_0151:2e86</c>).</summary>
+    /// (record 0x1A5 against 1d100; <see cref="SotsbMagicResistance"/>, matched under emulation).</summary>
     public static readonly int[] SotsbResistClasses = [6, 9];
 
     /// <summary>The ids <c>tpov_0145:0287</c> also looks for on the other members (the Pascal set at
@@ -61,20 +65,44 @@ public sealed partial class EffectHandlers
     public static readonly byte[] SotsbEmptyHandlers =
         [5, 12, 14, 16, 19, 24, 38, 55, 59, 72, 76, 84, 85, 87, 101, 102, 109];
 
-    /// <summary>SotSB's handler of <paramref name="id"/>. Only the class-12 ids are ported; the rest do nothing `[?]`.</summary>
+    /// <summary>SotSB's handler of <paramref name="id"/> (the ported files below; an id none of them takes is reported).</summary>
     private void SotsbHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
         if (SotsbEmptyHandlers.Contains(id))
             return;
+        if (SotsbMoreHandler(id, c, node, removed)) // EffectHandlers.SotsbMore.cs
+            return;
+        if (SotsbCalloutHandler(id, c, node, removed)) // EffectHandlers.SotsbCallouts.cs
+            return;
+        if (SotsbLateHandler(id, c, node, removed)) // EffectHandlers.SotsbLate.cs
+            return;
+        if (id is 0x53 or 0x68) // tpov_0113:61ae: the monsters' breath, run removed or not (EffectHandlers.SotsbBreath.cs)
+        {
+            SotsbBreath(id, c, node);
+            return;
+        }
+        if (id == 0x64) // tpov_00a4:30b1: Delayed Blast Fireball goes off (EffectHandlers.SotsbBlast.cs)
+        {
+            SotsbBlastGoesOff(c, node, removed);
+            return;
+        }
+        if (id is 0x28 or 0x5B) // tpov_00a4:1096 / :2c4e: a cloud of DS:8D91 / DS:8D95 ends (EffectHandlers.Clouds.Cotab.cs)
+        {
+            CotabCloudGone(id == 0x28 ? CotabClouds : CotabClouds2, c, node);
+            return;
+        }
         if (removed)
         {
             // Every ported handler acts only when not run for a removal (its first test).
-            if (!SotsbClass12Handlers.Contains(id))
+            if (!SotsbClass12Handlers.Contains(id) && id != 0x42)
                 Diag($"[?] SotSB effect handler 0x{id:X2} not ported");
             return;
         }
         switch (id)
         {
+            case 0x42: // tpov_00a4:1c26 the swallow (EffectHandlers.SotsbSwallow.cs)
+                SotsbSwallow(c);
+                return;
             case 8 or 45: // tpov_00a4:0413: the current character's alignment 2, 5 or 8 → save + 2, attack − 2
                 if (Current is { } e && e[CreatureField.Alignment] is 2 or 5 or 8)
                 {

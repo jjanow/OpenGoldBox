@@ -117,7 +117,9 @@ public sealed partial class MonsterAi
             if (f.State.HostileHpPercent > roll + f.State.Morale && c[FightRules.Hostile] != 1)
                 return true;
         }
-        return rec[Fleeing] == 0 && FightRules.Equipment(c, f.Items)[FightRules.SlotBodyArmour] is null && c[Class] == 5;
+        // SotSB (tpov_0090:08ce): not while the creature's second class is active (tpov_0164:0d6b).
+        return rec[Fleeing] == 0 && FightRules.Equipment(c, f.Items)[FightRules.SlotBodyArmour] is null && c[Class] == 5
+            && !(f.Sotsb && EclMemory.SotsbSecondClassActive(c) != 0);
     }
 
     /// <summary>
@@ -140,7 +142,8 @@ public sealed partial class MonsterAi
         int dir;
         if (rec[Fleeing] == 0)
             // Curse's own direction routine tpov_008d:29bc (by slope), not PoR's cone test 0x14E38.
-            dir = f.Geometry is CombatMap m ? m.DirectionTowardCotab(c, rec.Other)
+            // SotSB's step tpov_0090:08ce calls its own tpov_0151:38c8 (:0a07).
+            dir = f.Geometry is CombatMap m ? f.Sotsb ? m.DirectionTowardSotsb(c, rec.Other) : m.DirectionTowardCotab(c, rec.Other)
                 : rec.Other is { } t ? f.Geometry.DirectionToward(c, t) & 0xFF : 0; // [?] no combat map: PoR's seam
         else
         {
@@ -202,7 +205,8 @@ public sealed partial class MonsterAi
         else
             f.State.Posed?.Invoke(c);
         f.Moves.StepCotab(f, c, newDir);
-        if (c[FightRules.InPlay] == 0)
+        // SotSB (tpov_0090:08ce) also ends the actions of a creature the step left helpless (tpov_0151:0e75).
+        if (c[FightRules.InPlay] == 0 || (f.Sotsb && FightRules.IsHelpless(c)))
             f.EndActions(c);
     }
 
@@ -236,6 +240,8 @@ public sealed partial class MonsterAi
     /// the step's direction, <paramref name="probe"/> what lies there, <paramref name="cost"/> the terrain cost table.</summary>
     public static bool CanStepCotab(Fight f, EclCharacter c, int dir, CombatMap.CotabProbe probe, Func<int, byte> cost, out bool edge)
     {
+        if (f.Sotsb)
+            return CanStepSotsb(f, c, dir, probe, cost, out edge); // tpov_0090:06bb
         edge = false;
         var rec = f.Record(c);
         if (probe.Terrain == 0)

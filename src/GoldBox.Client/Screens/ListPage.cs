@@ -516,7 +516,8 @@ public sealed class ListPage
             // The window (1, 1)–(38, 22), then the title window (1, 1)–(38, 1) over it (START 03F1:02E8 twice; Amiga hunk
             // 25 +0x4138 / +0x4154): the Amiga frame's side tiles below the title are the big window's (FS-UAE s47).
             Chrome.Box(f, 0, 0, 39, 23);
-            Chrome.Box(f, 0, 0, 39, 2);
+            if (!s.NoTitleRule) // SotSB's heal list: root:1d5f, no rule under the title (DOSBox-X s156)
+                Chrome.Box(f, 0, 0, 39, 2);
             if (s.Box is null)
                 Chrome.Box(f, 0, 2, 39, last + 1);
             Title(1, Fit(s.Title, 38));

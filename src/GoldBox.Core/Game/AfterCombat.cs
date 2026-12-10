@@ -17,10 +17,17 @@ public sealed record AfterCombatOutcome(bool PartyDefeated, bool PartyFled, bool
     /// picks it; null on PoR, whose screen picks it from the flags above.
     /// </summary>
     public AfterCombatSummary? Summary { get; init; }
+
+    /// <summary>SotSB's summary <c>tpov_0072:09d7</c> (<see cref="AfterCombat.SotsbSummary"/>): no result line for
+    /// <see cref="AfterCombatSummary.None"/>, the found-treasure line on row 10.</summary>
+    public bool SotsbSummary { get; init; }
+
+    /// <summary>The experience lines (rows 5 and 7) are shown (SotSB: while $4CF5 = 0).</summary>
+    public bool ExperienceShown { get; init; } = true;
 }
 
 /// <summary>The summary screen's result line (Curse <c>tpov_0045:0abc</c>).</summary>
-public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFled }
+public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFled, None }
 
 /// <summary>
 /// The after-combat step (GAME.OVR 0x6AA5, docs/re/combat-format.md "After combat"): outcome, experience, removal
@@ -29,7 +36,9 @@ public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFl
 /// </summary>
 public sealed partial class AfterCombat
 {
-    /// <summary>VM cells: combat result ($6DC7: 0 won, 0x80 party destroyed, 0x81 party fled), monsters defeated, party size.</summary>
+    /// <summary>VM cells: combat result ($6DC7: 0 won, 0x80 party destroyed, 0x81 party fled), monsters defeated, party size.
+    /// Read and written through <see cref="EncounterHost.ReadCell"/>: on SotSB, whose own step <c>tpov_0072:17b8</c> is
+    /// Curse's <c>tpov_0045:17a2</c> on its cells (read s157: no duel branch; survey-sotsb.md §11e), they land on its area cells ($7EC7, $7F3E, $7F70–$7F72, …), not raw $6Dxx.</summary>
     public const ushort CombatResult = 0x6DC7, MonstersDefeated = 0x6DC8, PartySize = 0x6E3E, NoCombatItems = 0x6DE3,
         MirrorDuel = 0x6DE6;
     /// <summary>One-fight settings cleared at the end (0x6BAF–0x6BE6): $6E70–$6E72, $6DE3, $6DE6.</summary>
@@ -73,7 +82,7 @@ public sealed partial class AfterCombat
     {
         if (IsCotab)
             return RunCotab();
-        _memory.Write(CombatResult, ResultWon);
+        Set(CombatResult, ResultWon);
         _hostileFound = false;
         var r = Results();
         int defeated = Cleanup();
@@ -89,12 +98,12 @@ public sealed partial class AfterCombat
             return;
         }
         if (outcome.PartyDefeated && !_state.Duel)
-            _memory.Write(CombatResult, ResultDestroyed);
+            Set(CombatResult, ResultDestroyed);
         else
             _state.TreasureItems.Clear(); // the treasure list is freed after the loot step (0x6AEA–0x6B32)
         _memory.TypesText = true; // DS:4A00 = 1 (0x6BAF): texts after a fight type until the next PRINT or ENCMENU
         foreach (var a in ClearedAtEnd)
-            _memory.Write(a, 0);
+            Set(a, 0);
     }
 
     private bool _hostileFound;
@@ -119,7 +128,7 @@ public sealed partial class AfterCombat
             foreach (var c in list.TakeWhile(c => !NotParty(c)))
             {
                 var s = StatusOf(c);
-                if ((s is CreatureStatus.Fled or CreatureStatus.Animated or CreatureStatus.Okay || _memory.Read(MirrorDuel) == 1)
+                if ((s is CreatureStatus.Fled or CreatureStatus.Animated or CreatureStatus.Okay || Get(MirrorDuel) == 1)
                     && c[CombatRules.Hostile] == 0 && c[CombatRules.Npc] < 0x80)
                     defeated = false;
                 if (s is CreatureStatus.Animated or CreatureStatus.Okay)
@@ -152,7 +161,7 @@ public sealed partial class AfterCombat
                     }
                     else
                     {
-                        _memory.Write(CombatResult, ResultFled);
+                        Set(CombatResult, ResultFled);
                         if (StatusOf(c) == CreatureStatus.Fled)
                         {
                             SetOkay(c);
@@ -169,7 +178,7 @@ public sealed partial class AfterCombat
             {
                 while (list.Count > 0 && !NotParty(list[0]))
                     Remove(0, decrementPartySize: true);
-                _memory.Write(PartySize, 0);
+                Set(PartySize, 0);
             }
         }
         else
@@ -203,7 +212,7 @@ public sealed partial class AfterCombat
     /// </summary>
     private int Share(int notInPlay)
     {
-        if (_state.Duel && _memory.Read(MirrorDuel) != 0)
+        if (_state.Duel && Get(MirrorDuel) != 0)
         {
             var cur = _memory.Party?.Current;
             return cur is null ? 0 : (short)(ushort)((sbyte)cur[CombatRules.LevelHighest] * 100);
@@ -218,7 +227,7 @@ public sealed partial class AfterCombat
             for (int k = 0; k < 7; k++)
                 _state.Money[k] += c.Word(CombatRules.Money + 2 * k);
             total += CombatRules.CreatureExperience(c);
-            if (_memory.Read(NoCombatItems) == 1)
+            if (Get(NoCombatItems) == 1)
                 continue;
             foreach (var item in c.Items)
             {
@@ -242,7 +251,7 @@ public sealed partial class AfterCombat
                 break;
             total += CombatRules.ItemExperience(item);
         }
-        int divisor = (ushort)(_memory.Read(PartySize) - notInPlay);
+        int divisor = (ushort)(Get(PartySize) - notInPlay);
         if (divisor == 0)
         {
             _diagnostics.Add("[?] after combat: experience divided by 0 (the program's long division halts it); share 0");
@@ -260,7 +269,7 @@ public sealed partial class AfterCombat
     {
         var list = List;
         int count = 0;
-        _memory.Write(MonstersDefeated, 0);
+        Set(MonstersDefeated, 0);
         for (int i = 0; i < list.Count;)
         {
             var c = list[i];
@@ -276,7 +285,7 @@ public sealed partial class AfterCombat
                 i++;
             }
         }
-        _memory.Write(MonstersDefeated, (ushort)count);
+        Set(MonstersDefeated, (ushort)count);
         _state.NotParty.Clear();
         if (_memory.Party is { } p)
             p.CurrentIndex = p.Members.Count > 0 ? 0 : -1;
@@ -291,6 +300,6 @@ public sealed partial class AfterCombat
         _state.Monsters.Remove(c);
         _state.NotParty.Remove(c);
         if (decrementPartySize)
-            _memory.Write(PartySize, (ushort)(_memory.Read(PartySize) - 1));
+            Set(PartySize, (ushort)(Get(PartySize) - 1));
     }
 }

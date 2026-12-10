@@ -10,7 +10,7 @@ namespace GoldBox.Core.Game;
 /// AND 7; 0 = not on the map). DS:5F2A (entry 0's size byte) is the slot count, one more than the creatures
 /// registered. The cell → slot grid DS:60DB (25 × 50) is rebuilt from the entries by 0x30ADA.
 /// </summary>
-public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFightTargetList
+public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFightTargetList
 {
     public const int MaxSlots = 255;
 
@@ -148,6 +148,8 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
     /// </summary>
     public CotabProbe ProbeCotab(EclCharacter c, int dir)
     {
+        if (Sotsb)
+            return ProbeSotsb(c, dir); // tpov_018b:0c80 with four out bytes
         int crIdx = 0, terr = 23, best = 1;
         bool has1E = false, has1C = false;
         int slot = Slot(c);
@@ -285,8 +287,9 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
             var (x, y) = SlotPosition(slot);
             byte under = CombatArena.InArena(x, y) ? Arena[x, y] : (byte)0;
             Bodies.Add(new Body(c, x, y, under));
-            if (CombatArena.InArena(x, y) && under != ArenaBuilder.Cloud)
-                Arena[x, y] = ArenaBuilder.Body;
+            // SotSB tpov_018b:0deb: not on a Stinking Cloud square (0x1D); the body type by the status (0x1C / 0x1E)
+            if (CombatArena.InArena(x, y) && under != (Sotsb ? SotsbStinkingCloud : ArenaBuilder.Cloud))
+                Arena[x, y] = Sotsb ? SotsbBodyType(c) : ArenaBuilder.Body;
         }
         _size[slot] = 0;
         Rebuild();
@@ -305,6 +308,8 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
     /// </summary>
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
+        if (Sotsb)
+            return TryPlaceSotsb(c, x, y, moving, fight);
         int slot = Slot(c);
         _size[slot] = (byte)(c[FightRules.Size] & 0x7F);
         _x[slot] = (byte)x;
@@ -695,6 +700,44 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         return 0; // not reached: the eight tests cover every pair of cells
     }
 
+    public int DirectionTowardSotsb(EclCharacter from, EclCharacter? to)
+    {
+        var (x1, y1) = Position(from);
+        var (x2, y2) = Position(to);
+        return DirectionTowardSotsb(x1, y1, x2, y2);
+    }
+
+    /// <summary>
+    /// SotSB's direction <c>tpov_0151:38c8(from, to)</c> (squares by <c>tpov_018b:0bb0</c> / <c>:0bd8</c>): Curse's
+    /// tests (<see cref="DirectionTowardCotab(int, int, int, int)"/>) except that the four diagonals need both
+    /// coordinates to differ (strict tests), so a target one square east or west (dx 1, dy 0, which passes the
+    /// diagonal band) is 2 or 6, not Curse's 1 or 5 (sotsb_round_oracle.py --attack).
+    /// </summary>
+    public static int DirectionTowardSotsb(int x, int y, int tx, int ty)
+    {
+        x = (sbyte)(byte)x; y = (sbyte)(byte)y; tx = (sbyte)(byte)tx; ty = (sbyte)(byte)ty;
+        int dx = Math.Abs(tx - x), dy = Math.Abs(ty - y);
+        int a = (short)(dx * 0x26A) / 0x100, b = (short)(dx * 0x6A) / 0x100;
+        bool diag = b <= dy && dy <= a;
+        for (int d = 0; d < 8; d++)
+        {
+            bool ok = d switch
+            {
+                0 => ty <= y && dy >= a,
+                1 => ty < y && tx > x && diag,
+                2 => tx >= x && dy <= b,
+                3 => ty > y && tx > x && diag,
+                4 => ty >= y && dy >= a,
+                5 => ty > y && tx < x && diag,
+                6 => tx <= x && dy <= b,
+                _ => ty < y && tx < x && diag,
+            };
+            if (ok)
+                return d;
+        }
+        return 0; // not reached
+    }
+
     public int DirectionToward(int fromX, int fromY, int toX, int toY)
     {
         int d = 0;
@@ -838,7 +881,8 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
     /// <summary>0x313F3 (<see cref="Probe"/>): the terrain one step away and the creature there.</summary>
     public (byte Ground, EclCharacter? Occupant) Look(EclCharacter c, int direction)
     {
-        var (slot, terr) = Probe(c, direction);
+        // SotSB's Move (tpov_0089:1194) reads the scan's slot and terrain; its cloud flags play no part there
+        var (slot, terr) = Sotsb ? (ProbeSotsb(c, direction) is var p ? (p.Slot, p.Terrain) : default) : Probe(c, direction);
         return ((byte)terr, slot > 0 ? _creature[slot] : null);
     }
 

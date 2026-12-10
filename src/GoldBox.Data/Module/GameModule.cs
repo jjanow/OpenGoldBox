@@ -57,12 +57,12 @@ public sealed class GameModule : IGameContent
 
     /// <param name="modules">The module and its dependencies.</param>
     /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set the host does not
-    /// play (<see cref="Playable"/>: PoR's and Curse's; SotSB's not) is refused. False opens any known profile's module
+    /// play (<see cref="Playable"/>: PoR's, Curse's and SotSB's) is refused. False opens any known profile's module
     /// as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
     /// <exception cref="EclProfileNotRunnableException">With <paramref name="playable"/>: the host does not play the
-    /// profile (SotSB runs in the headless VM only).</exception>
+    /// profile.</exception>
     public GameModule(ModuleResolver modules, bool playable = true)
     {
         Modules = modules;
@@ -73,13 +73,13 @@ public sealed class GameModule : IGameContent
     }
 
     /// <summary>
-    /// The handler sets the game host plays: PoR's, and Curse's since its host loads a save into play
-    /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St). SotSB's runs in the headless VM only:
-    /// the host loads a SotSB save or new game into it (<c>PorGame.FromSotsbSave</c>, <c>SotsbNewGame</c>; s154) and its
-    /// 3D view art loads (<c>rules/view.json</c>, WALLDEF / 8X8D, the 8X8D5 font; s155, re/sotsb-view3d.md), but its
-    /// LoadChar recalculations and the front end's SotSB paths are not there yet.
+    /// The handler sets the game host plays: PoR's, Curse's since its host loads a save into play
+    /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St), and
+    /// SotSB's since its G6 checks closed (s157: <c>PorGame.FromSotsbSave</c>, <c>SotsbNewGame</c>, the fight, town, camp
+    /// and start menu; PLAN step 2).
     /// </summary>
-    public static bool Playable(EclProfile profile) => profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab;
+    public static bool Playable(EclProfile profile) =>
+        profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb;
 
     /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static GameModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
@@ -195,7 +195,10 @@ public sealed class GameModule : IGameContent
             if (ItemTypesDocument() is { } d)
                 _itemsFile = PorModuleCodec.ItemsFile(d);
         }
-        return _itemsFile is { Length: > 2 } f ? BaseItemTable.FromItemsFile(f) : null;
+        if (_itemsFile is not { Length: > 2 } f)
+            return null;
+        var table = BaseItemTable.FromItemsFile(f);
+        return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : table; // SotSB's arrow, bolt and scroll types
     }
 
     // ---- program tables and texts ------------------------------------------------------------------------------------
@@ -206,11 +209,11 @@ public sealed class GameModule : IGameContent
     private PorRulesSet? _rules;
 
     /// <summary>
-    /// The decoded rules files (<c>rules/*.json</c>) of a game read without <c>rules/program.json</c> (Curse), or null
+    /// The decoded rules files (<c>rules/*.json</c>) of a game read without <c>rules/program.json</c> (Curse, SotSB), or null
     /// for the others (theirs are laid over the program's data segment in <see cref="Program"/>).
     /// </summary>
     public PorRulesSet? RulesTables() =>
-        Game == GameProfiles.Cotab ? _rules ??= PorRulesTables.Read(Modules) : null;
+        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb ? _rules ??= PorRulesTables.Read(Modules) : null;
 
     /// <summary><c>rules/program.json</c> with <c>text/en.json</c>, or null when the module has no program rules.</summary>
     public PorProgramData? Program()
@@ -274,6 +277,20 @@ public sealed class GameModule : IGameContent
                 ? ModuleJson.Read<WindowFrameDocument>(p) : null;
         }
         return _windowFrame;
+    }
+
+    private LineFrameDocument? _lineFrame;
+    private bool _lineFrameRead;
+
+    /// <summary><c>rules/lineFrame.json</c> (SotSB's frame symbols), or null.</summary>
+    public LineFrameDocument? LineFrame()
+    {
+        if (!_lineFrameRead)
+        {
+            _lineFrameRead = true;
+            _lineFrame = Modules.File(LineFrameDocument.RelativePath) is { } p ? ModuleJson.Read<LineFrameDocument>(p) : null;
+        }
+        return _lineFrame;
     }
 
     private OverlandPictureDocument? _overlandPicture;

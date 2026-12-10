@@ -39,9 +39,7 @@ public class CharactersScreenTests
 
     private static string TempDir()
     {
-        var d = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"test-{Guid.NewGuid()}");
-        Directory.CreateDirectory(d);
-        return d;
+        return GoldBox.Core.Tests.Support.TestTemp.Create("test-", "D");
     }
 
     private static CharacterDocument Hero(string name)

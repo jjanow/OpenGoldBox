@@ -27,6 +27,24 @@ public sealed class BaseItemTable
 
     public byte this[int type, int field] => _table[(type & 0x7F) * EntrySize + field];
     public void Set(int type, int field, byte value) => _table[(type & 0x7F) * EntrySize + field] = value;
+
+    /// <summary>The item types the equipment slots 11 (arrows) and 12 (bolts) take and Ready tests: PoR's and Curse's
+    /// 0x49 / 0x1C; SotSB's 0x1E / 0x0C (<c>tpov_0151:2141</c>, <c>tpov_0100:1c0f</c>; <see cref="WithSotsbTypes"/>).</summary>
+    public byte ArrowType { get; private init; } = 0x49;
+    public byte BoltType { get; private init; } = 0x1C;
+
+    /// <summary>SotSB's scroll test <c>tpov_0113:6440</c> goes by type (0x27, 0x28, 0x49: no SotSB type has base slot
+    /// 11–13); null = PoR's and Curse's slot test (<see cref="FightSpells.IsScroll"/>).</summary>
+    public IReadOnlyList<byte>? ScrollTypes { get; private init; }
+
+    /// <summary>SotSB's types: arrows 0x1E, bolts 0x0C, scrolls by type (sotsb-party.md §8).</summary>
+    public static readonly byte[] SotsbScrollTypes = [0x27, 0x28, 0x49];
+
+    /// <summary>A copy of this table with SotSB's arrow, bolt and scroll types.</summary>
+    public BaseItemTable WithSotsbTypes() => new(_table) { ArrowType = 0x1E, BoltType = 0x0C, ScrollTypes = SotsbScrollTypes };
+
+    /// <summary>True for a table with SotSB's types (<see cref="WithSotsbTypes"/>).</summary>
+    public bool Sotsb => ScrollTypes is not null;
 }
 
 /// <summary>
@@ -115,9 +133,14 @@ public static class FightRules
     /// <summary>
     /// The 13 equipment pointers the stat recalculation rebuilds (START 0x1758–0x18D7): for each readied item (0x34 ≠ 0)
     /// in list order, base slot 0–8 → that slot (a later item wins); base slot 9 → ring 1 when empty, else ring 2 when
-    /// that is empty; then, whatever its slot, type 0x49 → arrows and type 0x1C → bolts.
+    /// that is empty; then, whatever its slot, type 0x49 → arrows and type 0x1C → bolts (SotSB 0x1E / 0x0C:
+    /// <see cref="BaseItemTable.ArrowType"/>).
     /// </summary>
-    public static byte[]?[] Equipment(EclCharacter c, BaseItemTable items)
+    public static byte[]?[] Equipment(EclCharacter c, BaseItemTable items) => Equipment(c, items, items.ArrowType, items.BoltType);
+
+    /// <summary><see cref="Equipment(EclCharacter, BaseItemTable)"/> with the game's arrow and bolt types (SotSB 0x1E /
+    /// 0x0C, <see cref="SotsbRecalc.ArrowType"/>).</summary>
+    public static byte[]?[] Equipment(EclCharacter c, BaseItemTable items, byte arrowType, byte boltType)
     {
         var slots = new byte[]?[13];
         foreach (var it in c.Items)
@@ -134,9 +157,9 @@ public static class FightRules
                 else if (slots[10] is null)
                     slots[10] = it;
             }
-            if (it[0x2E] == 0x49)
+            if (it[0x2E] == arrowType)
                 slots[SlotArrows] = it;
-            if (it[0x2E] == 0x1C)
+            if (it[0x2E] == boltType)
                 slots[SlotBolts] = it;
         }
         return slots;

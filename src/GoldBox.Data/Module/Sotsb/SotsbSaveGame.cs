@@ -213,7 +213,7 @@ public sealed class SotsbSaveGame
 
     /// <summary>
     /// LoadChar <c>tpov_00f8:1ceb</c> in SotSB mode (DS:8DBA = 1, set by the loader and the writer; DS:8DBA = 0 is the
-    /// import of a Curse record, not ported): the 439-byte record, then:
+    /// import of a Curse record, <see cref="LoadCurseChar"/>): the 439-byte record, then:
     /// <list type="bullet">
     /// <item>0x6D := 1 when 0x114 ≥ 1 (signed), or when 0x101 = 3 and <see cref="LevelTest"/> holds (<c>:1dd9</c>–<c>:1dfd</c>);</item>
     /// <item>the record's list pointers zeroed: 0x161 items, 0xFB effects, 0x1A1 `[?]`, 0x19D next;</item>
@@ -236,6 +236,34 @@ public sealed class SotsbSaveGame
             r.AsSpan(o, 2).Clear();
         if (items is not null)
             c.Items.AddRange(ReadItems(items));
+        return LoadCharEnd(vm, c, effects, ref recalcMissing);
+    }
+
+    /// <summary>
+    /// LoadChar <c>tpov_00f8:1ceb</c> with DS:8DBA = 0 (Add's Curse source): the record cleared, its list pointers
+    /// zeroed, the 0x1A6-byte <c>.GUY</c> <paramref name="guy"/> imported (<see cref="Core.Game.SotsbCurseImport"/>,
+    /// <paramref name="ds"/> the program's data segment); a ranger (0x115 ≥ 1, or 0x101 = 4 and
+    /// <see cref="LevelTest"/>) gets effect 0x69, a paladin (0x114 ≥ 1, or 0x101 = 3 and the test) 0x6D := 1 and effect 8
+    /// (<c>tpov_0145:1235(0, 0xFF, 0, id)</c>). No items (<c>.STF</c> is read only with DS:8DBA = 1); the effects of
+    /// <c>STEM.SFX</c> when that file is there (Curse writes <c>.FX</c>), then the two recalculations, as
+    /// <see cref="LoadChar"/>.
+    /// </summary>
+    public static EclCharacter LoadCurseChar(EclVm vm, byte[] guy, ReadOnlySpan<byte> ds, byte[]? effects, ref bool recalcMissing)
+    {
+        var c = new EclCharacter(Core.Game.SotsbCurseImport.Import(guy, ds), EclProfiles.Sotsb13.RecordSize);
+        var r = c.Record;
+        if ((sbyte)r[0x115] >= 1 || (r[0x101] == 4 && LevelTest(r)))
+            Core.Game.EffectHandlers.AddEffect(c, 0x69, 0, 0xFF, false);
+        if ((sbyte)r[0x114] >= 1 || (r[0x101] == 3 && LevelTest(r)))
+        {
+            r[0x6D] = 1;
+            Core.Game.EffectHandlers.AddEffect(c, 8, 0, 0xFF, false);
+        }
+        return LoadCharEnd(vm, c, effects, ref recalcMissing);
+    }
+
+    private static EclCharacter LoadCharEnd(EclVm vm, EclCharacter c, byte[]? effects, ref bool recalcMissing)
+    {
         if (effects is not null)
             foreach (var e in effects.Chunk(EclCharacter.EffectRecordSize).Where(x => x.Length == EclCharacter.EffectRecordSize))
             {

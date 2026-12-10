@@ -386,8 +386,8 @@ public sealed class CreatureLayout
     /// the rest by the $7C00 view reader / writer (OVR 0x9830 / 0x9D20), the party handlers in <c>tpov_0050</c>, the
     /// saving throw <c>tpov_0145:1137</c>, the to-hit <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader
     /// <c>tpov_00f8:22e6</c> / <c>:2676</c>, the round start <c>tpov_00c9:0000</c>, the damage <c>:014c</c> and the attacks
-    /// <c>:11dd</c>. Fields no read routine places (Curse's camp hours, undead-turn row, creature type, type flags, item
-    /// count, cure-disease count and script flags; bytes 0x69, 0x6D, 0xF2, 0x15D–0x160, 0x1A5) are absent and throw
+    /// <c>:11dd</c>. Fields no read routine places (Curse's undead-turn row, creature type, type flags, item
+    /// count, cure-disease count and script flags; bytes 0x6D, 0xF2, 0x15D–0x160, 0x1A5) are absent and throw
     /// <see cref="CreatureFieldException"/> `[?]`. Seven class levels (no monk) and seven old levels after them. The
     /// race byte is SotSB's own numbering (the import renumbers Curse's).
     /// </summary>
@@ -399,13 +399,14 @@ public sealed class CreatureLayout
         [CreatureField.StrengthExceptional] = S(0x01C), // the strength code tpov_0151:11fe (Str 18); import 0x1C
         [CreatureField.StrengthExceptionalPermanent] = S(0x01D), // import: Curse 0x1D → 0x1D
         [CreatureField.SpellsMemorised] = S(0x01E, 75), // writer 0x1B–0x65 → 0x1E–0x68; SPELL tpov_0050:32ba i = 0..0x4A
+        [CreatureField.SpellPrepHours] = S(0x069),    // Curse's 0x72: set by the camp's memorise tpov_00e1:0023, cleared by :05c9, the rest's prep ticks tpov_010c:0b8e / :0c3f (sotsb-town.md §2)
         [CreatureField.Thac0Base] = S(0x06A),         // import: Curse 0x73 → 0x6A
         [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human); import renumbers Curse's 0x74
         [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10); import: Curse 0x75
         [CreatureField.CureDiseaseUses] = S(0x06D),   // the paladin's cures left (Curse 0x191): creation 1 (tpov_00ef:0df0), LoadChar 1, effect 0x6E's routine (level − 1) / 5 + 1, the cure tpov_0100:3eea − 1
         [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240; import: Curse 0x76
         [CreatureField.HpMax] = S(0x070),             // view 0x76; import: Curse 0x78
-        [CreatureField.SpellsKnown] = S(0x070, 101),  // spell i at 0x70 + i; import: Curse 0x78 + i, i = 1..100 (0xD5–0xE5 [?])
+        [CreatureField.SpellsKnown] = S(0x070, 0x76), // spell i at 0x70 + i, i = 1..0x75 (the known-spell pass tpov_0164:0000; 0xD5–0xE5 = spells 0x65–0x75); import: Curse 0x78 + i, i = 1..100
         [CreatureField.SweepLevel] = S(0x0E6),        // round start tpov_00c9:0000 → combat record +5; import: Curse 0xDD
         [CreatureField.Size] = S(0x0E7),              // the attacks tpov_00c9:11dd (> 0x80 or (x & 7) > 1); import: Curse 0xDE
         [CreatureField.Saves] = S(0x0E8, 5),          // tpov_0145:1137 reads 0xE8 + type; view 0x9B → 0xE9; import: Curse 0xDF

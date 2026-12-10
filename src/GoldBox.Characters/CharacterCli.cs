@@ -223,6 +223,10 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         var context = new TransferContext
         {
             Cotab = game is not null && target == CotabCharacterCodec.FormatId ? CotabProgram.Open(game) : null,
+            SotsbDs = game is not null && target == SotsbCharacterCodec.FormatId
+                ? GoldBox.Data.Sotsb.SotsbProgram.Open(new GoldBox.Data.Games.SotsbGameDirectory(game))?.Program.Ds.ToArray() : null,
+            SotsbRecalc = game is not null && target == SotsbCharacterCodec.FormatId
+                ? GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(new GoldBox.Data.Games.SotsbGameDirectory(game)) : null,
             AmigaIconPairs = game is not null && target is PorAmigaCharacterCodec.FormatId or PorCharacterCodec.FormatId
                 ? PorAmigaCharacterFiles.IconPairs(game) : null,
         };

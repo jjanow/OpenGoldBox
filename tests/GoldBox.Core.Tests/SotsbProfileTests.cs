@@ -131,14 +131,14 @@ public class SotsbProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void A_module_naming_it_is_refused_when_opened()
+    public void A_module_naming_it_opens_for_play()
     {
         var tmp = new TempFolder();
         var root = Path.Combine(tmp.Path, "sotsb");
         Directory.CreateDirectory(root);
         new ModuleManifest { FormatVersion = "0.1", Id = "sotsb", Vm = "ecl-sotsb-1.3" }.Save(root);
-        var e = Assert.Throws<EclProfileNotRunnableException>(() => GoldBox.Data.Module.GameModule.Open(root));
-        Assert.Same(S, e.Profile);
+        Assert.Same(S, GoldBox.Data.Module.GameModule.Open(root).VmProfile); // GameModule.Playable since s157
+        Assert.True(GoldBox.Data.Module.GameModule.Playable(S));
     }
 
     [Fact]

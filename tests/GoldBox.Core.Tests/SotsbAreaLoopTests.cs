@@ -183,9 +183,16 @@ public class SotsbAreaLoopTests
         m.Write(0x4BC6 + GameClock.Hours, 23);
         m.Write(0x4BC6 + GameClock.TenMinutes, 5);
         m.Write(0x4BC6 + GameClock.Minutes, 9);
+        Assert.Equal(0, m.SotsbAgeChanged.Value);
         GameClock.Advance(m, GameClock.Minutes, 1);
         Assert.Equal(0, m.Read(0x4BC6 + GameClock.Years));
         Assert.Equal(21, m.Party.Members[0].Word(0x6E));
+        // tpov_010c:0240 also sets DS:7D44: the next fight's end runs the ageing test (the fight's engine shares the cell)
+        Assert.Equal(1, m.SotsbAgeChanged.Value);
+        var fx = new GoldBox.Core.Game.EffectHandlers(_ => 0) { SotsbAgeChanged = m.SotsbAgeChanged };
+        Assert.Equal(1, fx.SotsbCell7D44);
+        fx.SotsbCell7D44 = 0; // the fight's end clears it
+        Assert.Equal(0, m.SotsbAgeChanged.Value);
     }
 
     /// <summary>

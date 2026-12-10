@@ -105,6 +105,13 @@ public sealed class EclAreaLoopRules
     public bool ViewModeDraws3D { get; init; }
 
     /// <summary>
+    /// A second VM cell whose non-zero value also makes the redraw draw the 3D view (<c>AreaLoop.Draws3D</c>): SotSB's
+    /// redraw <c>tpov_0174:0034</c> tests area words 0x1CC and 0x270, the cells $4BE6 and $4C38 (read s156). Null: the
+    /// view flag alone.
+    /// </summary>
+    public ushort? SecondViewFlag { get; init; }
+
+    /// <summary>
     /// The view redraw does nothing while the leave-area flag is set (Curse <c>tpov_010d:00ba</c>: DS:4FE0 ≠ 0 skips
     /// the event byte, the sky store DS:7224, the area-map switch-off, the view and the DS:759A clear; read s125).
     /// PoR's 0x2DCF4 does not test DS:49FF; SotSB `[?]` (not read).
@@ -141,6 +148,13 @@ public sealed class EclAreaLoopRules
     /// Null: PoR's cell (<c>AreaLoop.NoAreaMap</c>; SotSB's not read).
     /// </summary>
     public ushort? NoAreaMapCell { get; init; }
+
+    /// <summary>
+    /// SotSB's second area-map cell (globals word 0x3FA, $4CFD; the view redraw, sotsb-party.md §4a): the redraw clears
+    /// the map flag unless it holds 255. The A command does not test it (it toggles the flag and draws the view). Null:
+    /// no such cell (PoR, Curse).
+    /// </summary>
+    public ushort? AreaMapOnCell { get; init; }
 
     /// <summary>
     /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's

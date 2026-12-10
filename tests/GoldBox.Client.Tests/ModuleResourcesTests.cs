@@ -47,13 +47,13 @@ public class ModuleResourcesTests
 
         var ga = a.Texts;
         var gb = b.Texts;
-        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count, gb.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count, gb.FromGame);
         Assert.Equal(Enum.GetValues<Msg>().Select(m => ga.Original(m)), Enum.GetValues<Msg>().Select(m => gb.Original(m)));
         Assert.Equal(GoldBox.Core.Game.CampSpells.LabelledEffects.Select(ga.EffectLabel), GoldBox.Core.Game.CampSpells.LabelledEffects.Select(gb.EffectLabel));
 
         var ca = new CombatText(dir.Program());
         var cb = new CombatText(mod.Program());
-        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count, cb.FromGame);
+        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count, cb.FromGame);
         Assert.Equal(Enum.GetValues<CombatMsg>().Select(m => ca[m]), Enum.GetValues<CombatMsg>().Select(m => cb[m]));
         Assert.Equal(GoldBox.Core.Game.EffectTexts.All.Count, cb.EffectsFromGame);
         Assert.Equal(GoldBox.Core.Game.EffectTexts.All.Select(ca.Effect), GoldBox.Core.Game.EffectTexts.All.Select(cb.Effect));
@@ -100,7 +100,7 @@ public class ModuleResourcesTests
     public void The_cache_imports_once_per_game_folder()
     {
         // The player's cache itself, in a folder of this test's own (the other tests use the test cache).
-        var root = Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root, $"test-{Guid.NewGuid()}");
+        var root = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root, $"test-{Guid.NewGuid()}"));
         var first = PorModuleCache.Ensure(Dir()!, root);
         Assert.Equal(first, PorModuleCache.Ensure(Dir()!, root));
         Assert.Equal("por-" + PorModuleCache.Key(Dir()!), Path.GetFileName(first));

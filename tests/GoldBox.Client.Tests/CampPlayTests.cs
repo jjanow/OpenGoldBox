@@ -127,6 +127,41 @@ public class CampPlayTests
     /// cursor-pad code (keypad 9 = PgUp = I in Take:), Right keeps moving the lit word, Home stays the member key on a
     /// menu that picks members and gives 0x47 (G, Gems) on Appraise's, which does not.
     /// </summary>
+    /// <summary>
+    /// SotSB's member keys through the screen (<see cref="ChoiceRequest.SotsbMembers"/>, tpov_0100:39ae): Up / Down and
+    /// keypad 8 / 2 give the previous / next member; keypad 7 / 1 (PoR's Home / End codes) and a free extended key (F6)
+    /// give the head; the Client's Home / End still step.
+    /// </summary>
+    [PorFact]
+    public void Sotsb_member_keys_reach_the_menu()
+    {
+        var r = Start();
+        var answers = new List<int>();
+        r.Runner.Start(() =>
+        {
+            while (r.Runner.Ask(new ChoiceRequest(null, ["VIEW", "POOL", "EXIT"], false, 2)
+                   {
+                       PartySelect = true,
+                       ExtendedKeysPickFirst = true,
+                   }.SotsbMembers(true)) is int a and not 2)
+                answers.Add(a);
+        });
+        Key(r, Keys.Up);
+        Key(r, Keys.Down);
+        Key(r, Keys.NumPad8);
+        Key(r, Keys.NumPad2);
+        Key(r, Keys.NumPad7);
+        Key(r, Keys.NumPad1);
+        Key(r, Keys.F6);
+        Key(r, Keys.Home);
+        Key(r, Keys.End);
+        Assert.Equal([ChoiceRequest.PreviousMember, ChoiceRequest.NextMember, ChoiceRequest.PreviousMember,
+            ChoiceRequest.NextMember, ChoiceRequest.FirstMember, ChoiceRequest.FirstMember, ChoiceRequest.FirstMember,
+            ChoiceRequest.PreviousMember, ChoiceRequest.NextMember], answers);
+        Key(r, Keys.E);
+        Assert.Null(r.Runner.Pending);
+    }
+
     [PorFact]
     public void Venue_extended_keys_reach_the_menu()
     {

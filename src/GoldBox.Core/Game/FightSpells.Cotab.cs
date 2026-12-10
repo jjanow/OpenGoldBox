@@ -130,7 +130,9 @@ public sealed partial class FightSpells
         for (int i = 0; i < n; i++)
         {
             byte s = c[Memorised + i];
-            if (s == 0 || !CotabCanCast((int)s, c, inFight) || s >= 0x80)
+            // SotSB: its own castable test tpov_0113:0000 (s157: Curse's refused a SotSB magic-user's spells, so the
+            // fight's Cast list came up empty)
+            if (s == 0 || s >= 0x80 || !(Sotsb ? SotsbCanCast((int)s, c, false, inFight) : CotabCanCast((int)s, c, inFight)))
                 continue;
             int level = (sbyte)Table[s].Level;
             int at = rows.FindIndex(r => r.Id == s || level < (sbyte)Table[r.Id].Level);
@@ -226,20 +228,25 @@ public sealed partial class FightSpells
     ];
 
     /// <summary>Curse routines Core runs (<see cref="CotabRoutine"/>); the others are `[?]` (cotab-spells.md).</summary>
-    public bool CotabModelled(int spell) =>
-        spell is >= 1 and <= 100 && (CotabAsPor.Contains(CotabRoutines[spell]) || CotabPlain.Contains(CotabRoutines[spell]) ||
-                                     CotabOwn(CotabRoutines[spell]) || CotabLowOwn(CotabRoutines[spell]) ||
-                                     CotabHigh(CotabRoutines[spell]))
+    public bool CotabModelled(int spell) => spell is >= 1 and <= 100 && CotabModelledRoutine(CotabRoutines[spell]);
+
+    /// <summary>Whether Core runs the Curse routine at <paramref name="r"/> (tpov_00c2 offset).</summary>
+    private bool CotabModelledRoutine(ushort r) =>
+        (CotabAsPor.Contains(r) || CotabPlain.Contains(r) || CotabOwn(r) || CotabLowOwn(r) || CotabHigh(r))
         // Restoration needs Curse's experience table (carried by modules since s116; null only without it)
-        && !(CotabRoutines[spell] == 0x3D68 && CotabExperienceRows is null);
+        && !(r == 0x3D68 && CotabExperienceRows is null);
 
     private static bool CotabOwn(ushort r) => r is 0x2005 or 0x213A or 0x21DA or 0x2221;
 
     /// <summary>The Curse routine of <paramref name="spell"/> (DS:72BA + 4·id); the targets in <see cref="Targets"/>
     /// (DS:744E / 744F), DS:6FB1 = the spell.</summary>
-    private void CotabRoutine(int spell, EclCharacter caster)
+    private void CotabRoutine(int spell, EclCharacter caster) =>
+        CotabRoutineAt(spell is >= 0 and <= 100 ? CotabRoutines[spell] : (ushort)0, spell, caster);
+
+    /// <summary>The Curse routine at <paramref name="r"/> (tpov_00c2 offset) for <paramref name="spell"/>: also SotSB's
+    /// routines that are Curse's (<see cref="SotsbRoutine"/>).</summary>
+    private void CotabRoutineAt(ushort r, int spell, EclCharacter caster)
     {
-        ushort r = spell is >= 0 and <= 100 ? CotabRoutines[spell] : (ushort)0;
         if (CotabPlain.Contains(r))
         {
             Resolve(spell, 0, false, 0, 0, caster);

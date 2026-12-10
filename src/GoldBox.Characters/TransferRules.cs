@@ -8,6 +8,13 @@ public sealed record TransferContext
 {
     public CotabProgram? Cotab { get; init; }
 
+    /// <summary>The player's SotSB program's data segment (START.EXE; the Curse import's Strength limits), or null.</summary>
+    public byte[]? SotsbDs { get; init; }
+
+    /// <summary>SotSB's LoadChar recalculations on its program (<see cref="GoldBox.Core.Game.SotsbRecalc"/>), or null: the
+    /// record keeps the import's bytes.</summary>
+    public GoldBox.Core.Game.SotsbRecalc? SotsbRecalc { get; init; }
+
     /// <summary>The icon pair bytes of the player's PoR Amiga program (<see cref="PorAmigaCharacterFiles.IconPairs"/>):
     /// what a move between the DOS and Amiga records needs for the icon colours.</summary>
     public byte[]? AmigaIconPairs { get; init; }
@@ -146,6 +153,20 @@ public static class TransferRules
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 if (after.Abilities.StrExc < c.Abilities.StrExc)
                     changes.Add($"exceptional Str capped at Curse's {c.Race} limit {after.Abilities.StrExc}{why}");
+                return after;
+            }
+            case "sotsbCurseImport":
+            {
+                if (c.Native?.Format != CotabCharacterCodec.FormatId)
+                    throw new ArgumentException($"{c.Name}: SotSB imports Curse characters only");
+                var ds = context.SotsbDs ?? throw new ArgumentException(
+                    "the Curse → SotSB transfer needs the player's Secret of the Silver Blades program (START.EXE): give its folder");
+                var curse = new CotabCharacterCodec().Encode(c);
+                var native = SotsbCurseTransfer.Convert(curse.Record, ds, context.SotsbRecalc);
+                var after = new SotsbCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
+                changes.AddRange(Differences(c, after).Select(d => d + why));
+                if (c.Items.Count > 0)
+                    changes.Add($"{c.Items.Count} items left behind (SotSB reads no Curse items){why}");
                 return after;
             }
             default:

@@ -59,6 +59,11 @@ public static class EffectTexts
         CotabRayKilled = "EffectMsg.CotabRayKilled",
         CotabWoundsYou = "EffectMsg.CotabWoundsYou";
 
+    /// <summary>SotSB's swallow (effect 0x42, handler <c>tpov_00a4:1c26</c>): the victim's line, the swallower's line
+    /// and the victim's other line; keys of SotSB's catalog, in <see cref="CotabAll"/> for the Client's wordings.</summary>
+    public const string SotsbSwallowed = "EffectMsg.SotsbSwallowed", SotsbBelches = "EffectMsg.SotsbBelches",
+        SotsbDigested = "EffectMsg.SotsbDigested";
+
     /// <summary>Curse's Fire Shield menus (<c>tpov_00c2:4c42</c>: the prompt and its words, then the give-up question)
     /// and the miscast word (<c>tpov_00c2:12e1</c>), keys of Curse's catalog as <see cref="CotabSnakes"/>.</summary>
     public const string CotabFlameType = "EffectMsg.CotabFlameType", CotabHotCold = "EffectMsg.CotabHotCold",
@@ -79,7 +84,7 @@ public static class EffectTexts
         CotabMiscasts, CotabTeleports, CotabDeadlyCloud, CotabGazes, CotabReflects, CotabStoned, CotabBreathes,
         CotabSpitsAcid, CotabSpitsAndMisses, CotabBreathesAcid, CotabBreathesFire, CotabBitesFire, CotabThrowsLightning,
         CotabIsParalyzed, CotabDisintegrateRay, CotabDisintegrated, CotabStoneRay, CotabRayStoned, CotabDeathRay,
-        CotabRayKilled, CotabWoundsYou,
+        CotabRayKilled, CotabWoundsYou, SotsbSwallowed, SotsbBelches, SotsbDigested,
     ];
 
     /// <summary>Every key (the catalog must hold each one).</summary>

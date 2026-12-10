@@ -278,7 +278,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     private int Choose(string? prompt, IReadOnlyList<string> items, bool vertical = false, int? cancel = null,
         bool animates = false, int? listRow = null, bool scriptText = false, (int Words, int Capitals)? amigaPens = null,
-        ListPaging? paging = null, bool partySelect = false)
+        ListPaging? paging = null, bool partySelect = false, bool sotsbMembers = false)
     {
         // The menu routine 0x2CC8C also animates while VM $4AFF is not 0, and clears it at its end (AreaLoop.MenuAnimateCell).
         var mem = memory();
@@ -290,7 +290,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 {
                     Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText, AmigaPens = amigaPens,
                     PartySelect = partySelect, ExtendedKeysPickFirst = partySelect,
-                })
+                }.SotsbMembers(sotsbMembers))
                 is int i ? i : 0;
         }
         finally
@@ -429,7 +429,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         if (IsCotab())
         {
-            ClearBoxCotab();
+            ClearBoxCotab(GoldBox.Core.Explore.CotabPictures.ClearBox(memory()));
+            return;
+        }
+        if (IsSotsb())
+        {
+            // SotSB's CLEARBOX tpov_0050:318c (SotsbPictures.ClearBox): Curse's layout; the set's frame not in the demo.
+            ClearBoxCotab(GoldBox.Core.Explore.SotsbPictures.ClearBox(memory(), Game()?.Vm.NewGameAlternate ?? false));
             return;
         }
         ViewBlanked = true;
@@ -464,17 +470,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// cleared (<c>root:1330</c> clears rows 1–22); the view's inside blank, or the loaded set's first frame at (3, 3)
     /// (a PIC, or an encounter's sprite set: <see cref="ViewPictureKind.SpriteSetFrame"/>).
     /// </summary>
-    private void ClearBoxCotab()
+    private void ClearBoxCotab((string File, byte Id)? pic)
     {
-        var pic = GoldBox.Core.Explore.CotabPictures.ClearBox(memory());
         // tpov_003c:2d38 draws the party list (tpov_00ed:0798) and the position line (:2b66) from memory now; both
         // return at once while DS:4FD3 = 3. DOSBox-X s132, the demo's page after its fight (SAVE 1 → $4BE6 makes the
         // mode 4, then CLEARBOX): the dead member's 0 HP in red and the fight's clock and facing.
-        if (memory().GameMode != 3)
-        {
+        // SotSB: the party list tpov_0151:07c4 also in mode 3 while $4C38 is set (SotsbPictures.PartyListDrawn).
+        bool sotsb = IsSotsb();
+        if (sotsb ? GoldBox.Core.Explore.SotsbPictures.PartyListDrawn(memory()) : memory().GameMode != 3)
             ReleaseRosterNames();
+        if (memory().GameMode != 3)
             PositionLineNow();
-        }
         Text.Clear();
         ViewGlyphs = [];
         ViewBoxBlank = false;
@@ -586,7 +592,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         // Curse: the handler tpov_003c:290b calls root:57f9 (:2912) = Delay(DS:4FC2 × 100) ms, the program's one
         // game-speed delay (DOSBox-X s120, the demo at speed 9: a page stands 2 of 1.8 s shots, 4 with PoR's 225 ms).
-        var wait = IsCotab() ? CampContext.CotabHold(memory().GameSpeed) : AmigaView.MessagePause(memory().GameSpeed);
+        // SotSB's DELAY tpov_0050:2d56 is the same: PC + 1, root:5ff7 = Delay(DS:67D6 × 100) ms (read s156).
+        var wait = IsCotab() || IsSotsb() ? CampContext.CotabHold(memory().GameSpeed) : AmigaView.MessagePause(memory().GameSpeed);
         if (wait > TimeSpan.Zero)
             runner.Ask(new DelayRequest(wait));
     }
@@ -630,10 +637,20 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
         while (true)
         {
-            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: true);
+            // SotSB: the helper tpov_007d:193e (the ECL unit's callers tpov_0050:1183 / :2511 / :2c0e) on its member
+            // pick tpov_0100:39ae: Up / Down the previous / next member, any other extended key the head.
+            bool sotsb = IsSotsb();
+            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: true, sotsbMembers: sotsb);
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return (ushort)a;
-            if (memory().Party is { Members.Count: > 0 } party)
+            if (memory().Party is { Members.Count: > 0 } sp && sotsb)
+                PartySelection.SelectSotsb(sp, a switch
+                {
+                    ChoiceRequest.PreviousMember => PartySelection.SotsbUp,
+                    ChoiceRequest.NextMember => PartySelection.SotsbDown,
+                    _ => (byte)0,
+                });
+            else if (memory().Party is { Members.Count: > 0 } party)
                 PartySelection.Select(party, a switch
                 {
                     ChoiceRequest.PreviousMember => PartySelection.Home,
@@ -759,7 +776,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // (tpov_0110:000a), the index one further (back to 1 above the count DS:7246), then root:57f9, Delay(DS:4FC2
         // × 100) ms. The demo's camp page has eleven after its text (script 82 $81E2–$820A: the fire's four frames in turn, 0.9 s
         // each at the demo's speed 9; DOSBox-X s122: the page stands 13.6 s).
-        if (routine == CallPictureFrame && IsCotab())
+        // SotSB's CALL $6803 (tpov_0050:33c6, read s156) is Curse's on its cells: the frame DS:89F2 + 8 × DS:89F5 drawn at
+        // (3, 3) with flag 1 (tpov_0178:0000: the buffer draw and blit, no recolour), DS:89F5 one further (back to 1 above
+        // the count DS:89F4), then root:5ff7, Delay(DS:67D6 × 100) ms. SotSB's scripts never call it (survey-sotsb.md §10).
+        if (routine == CallPictureFrame && (IsCotab() || IsSotsb()))
         {
             // No test of the count: with no set loaded (freed by tpov_0110:0556, which zeroes all 66 bytes: count 0,
             // index 0, every frame pointer nil) the frame's pointer is nil and tpov_0110:000a draws nothing; the index
@@ -886,9 +906,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         switch (program)
         {
-            // SotSB's PROGRAM 0 (OVR 0x1D73D via 0x41EA) and 8 are not read (survey-sotsb.md §10.4): refused, not PoR's.
+            // SotSB's PROGRAM 0 (tpov_0050:3596): its start menu tpov_00ef:01a1 on the running game (PartyMenuFlow.Sotsb)
+            case 0 when IsSotsb() && SotsbHall is not null: SotsbHall(); break;
             case 0 when IsSotsb(): Refuse("the training hall"); break;
-            case 8 when IsSotsb(): Refuse("PROGRAM 8"); break; // not in SotSB's PROGRAM ids read so far (0, 9)
+            // SotSB's PROGRAM tpov_0050:3596 acts on 0 and 9 only: any other id (8, the start script's 3) loads its
+            // operand and does nothing (no end game: SotSB's scripts never use 8).
+            case not 9 when IsSotsb(): break;
             case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
@@ -938,6 +961,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
+
+    /// <summary>SotSB's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Sotsb"/>); null: refused.</summary>
+    public Action? SotsbHall { get; set; }
 
     /// <summary>The training hall's screen while it is open (<see cref="HallScreens"/>), else null.</summary>
     public HallState? Hall { get; private set; }
@@ -1096,7 +1122,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         PositionLineErased = false;
         if (state == 2)
         {
-            ShowPicture(Screens.ExploreScreen.CampPicture, null);
+            ShowPicture((byte)Screens.ExploreScreen.CampPictureOf(memory()), null);
             PictureUndrawn = true;
         }
     }
@@ -1187,7 +1213,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         ViewPicture = distance == 0
             ? head != 255
                 ? new ViewPicture(ViewPictureKind.Portrait, picture, head, 0, memory().Disk)
-                : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, memory().Disk)
+                : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.ExploreScreen.PicDisk(memory(), picture))
             : new ViewPicture(ViewPictureKind.Sprite, sprite, null, distance, memory().Disk)
             {
                 OnOverland = memory().ViewMode != 1,
@@ -1224,7 +1250,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         ViewOverlay = head is { } h ? ["PICTURE", $"HEAD {h}", $"BODY {picture}"] : ["PICTURE", $"{picture}"];
         ViewPicture = head is { } hd
             ? new ViewPicture(ViewPictureKind.Portrait, picture, hd, 0, memory().Disk)
-            : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, memory().Disk);
+            : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.ExploreScreen.PicDisk(memory(), picture));
         if (head is { } last)
             VenuePortrait = (last, picture); // the head + body loader 0x79E4 (0x79EF / 0x79F5)
         else if (IsCotab() && memory().Read(RecolourCell) != 0)
@@ -1261,7 +1287,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void ViewRedrawn()
     {
         _viewHeld = false;
-        if (IsCotab())
+        if (IsCotab() || IsSotsb()) // SotSB's CALL $2DCB: tpov_0151:316a after the view (tpov_0050:33c6)
             PositionLineNow(); // CALL $2E10's redraw draws the line after the view (tpov_00ed:2b66; DOSBox-X s122, script 67's walk)
         PositionLineErased = false;
         Interlocked.Increment(ref _positionLineDraws);
@@ -1309,7 +1335,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void ViewDrawn()
     {
         _viewHeld = false;
-        if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()) && !IsCotab()) // Curse's CLEARBOX draws the box
+        if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()) && !IsCotab() && !IsSotsb()) // Curse's and SotSB's CLEARBOX draw the box
             ViewBoxBlank = true;
         ViewBlanked = false;
         ViewOverlay = null;
@@ -1432,12 +1458,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The NPC share window, the summary and the loot menu (<see cref="VenueScreens.Loot"/>), DS:49F3 = 6.</summary>
     public void Loot(EncounterState state, AfterCombatOutcome outcome)
     {
-        // SotSB's treasure page is not read: Take would add PoR's 63-byte item records to SotSB's (0x43) members.
-        if (IsSotsb())
-        {
-            Refuse("the treasure");
-            return;
-        }
+        // SotSB's treasure page tpov_0072:0fb0 is Curse's tpov_0045:10c3 (75 slots for Detect); Take copies 0x43-byte
+        // records (SotsbItems.CopyFor; docs/re/sotsb-town.md §3).
         if (Trade(state) is not { } t)
             return;
         OtherLayout();
@@ -1447,6 +1469,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             GoldBox.Core.Explore.CotabPictures.PicLoaded(memory(), GoldBox.Core.Explore.CotabPictures.LootPicture); // tpov_00ed:2a29 mode 6
             CotabAmigaCommand?.Invoke(16); // the Amiga port's loot routine starts song 1 (h0:2d8e4)
         }
+        else if (IsSotsb())
+            GoldBox.Core.Explore.CotabPictures.PicLoaded(memory(), GoldBox.Core.Explore.SotsbPictures.LootPicture); // tpov_0151:3031 mode 6
         PartyMenuUnder = false; // the window 03F1:02E8 (1, 1, 38, 22) over the whole page, then START 0x3379 case 6
         LootDrawn = false;
         var camp = CampContextFor(t);
@@ -1481,8 +1505,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var t = Resources.Texts;
         var box = new TextWindow(1, 1, 38, 22);
         // Curse (tpov_0045:17a2, the defeat branch): the window root:1330 has no title; the text box (2, 5)–(37, 22) in
-        // colour 10 and the key line in colour 13 as PoR's (DOSBox-X s112, save D's overland fight).
-        if (Game()?.Memory is not { } gm || !GoldBox.Core.Explore.CotabPictures.Applies(gm))
+        // colour 10 and the key line in colour 13 as PoR's (DOSBox-X s112, save D's overland fight). SotSB's
+        // (tpov_0072:17b8: root:19d0(1), root:58b9, root:5e1d) has none either (DOSBox-X s157, Marcus's trap).
+        if (Game()?.Memory is not { } gm || !(GoldBox.Core.Explore.CotabPictures.Applies(gm) || GoldBox.Core.Explore.SotsbPictures.Applies(gm)))
         {
             string title = t[Msg.EndTitle];
             box.Put(1, Math.Max(1, (1 + 38 - title.Length) / 2), title, 15);
@@ -1599,22 +1624,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
     }
 
-    // SotSB's shop and temple are not read: PoR's would trade with PoR's prices and item records (63 bytes; SotSB's 0x43).
-    public void Shop(EncounterState state)
-    {
-        if (IsSotsb())
-            Refuse("the shop");
-        else
-            InVenue(state, VenueScreens.Shop);
-    }
+    // SotSB's shop tpov_0079:0804 runs Buy tpov_0079:0469 (SotsbShop, TradeContext.Sotsb; docs/re/sotsb-town.md §4).
+    public void Shop(EncounterState state) => InVenue(state, VenueScreens.Shop);
 
-    public void Temple(EncounterState state)
-    {
-        if (IsSotsb())
-            Refuse("the temple");
-        else
-            InVenue(state, VenueScreens.Temple);
-    }
+    // SotSB's temple tpov_006c:0c89 is the same menu; its heal list is SotSB's own (free; SotsbTemple, sotsb-town.md §5).
+    public void Temple(EncounterState state) => InVenue(state, VenueScreens.Temple);
 
     /// <summary>Shop and temple: DS:49F3 = 1 while the menu runs.</summary>
     private void InVenue(EncounterState state, Action<TradeContext> screen)
@@ -1761,19 +1775,30 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             TempleNames = Resources.TempleNames,
             Training = Resources.Training,
             Effects = game?.OutsideEffects,
-            Cotab = game?.Kit is { Program: FightProgram.Cotab },
+            Cotab = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false },
             CotabClassLevels = game?.Kit?.CotabClassLevels,
             // SotSB: its stat recalculation tpov_0151:2141 (SotsbRecalc, attached to the VM when the program's data
-            // segment is there: a game folder); without it the record stays as it is (PoR's would write PoR's offsets) [?].
+            // segment or the module's rules files are there); without it the record stays as it is (PoR's would write PoR's offsets).
             CotabRecalculate = game?.Kit is { Program: FightProgram.Cotab } ck ? ck.Recalculate
                 : IsSotsb() ? game?.Vm.SotsbStatRecalc
                     ?? (c => Log.Add(ClientGame.NotRead("the stat recalculation without the program's data segment") + $": {c.Name} kept as it is"))
                 : null,
+            // SotSB: Ready / unready tpov_0100:1c0f with its item handler tpov_0100:1a23 (SotsbItemHandler, the trade
+            // context's ItemHandler; CharacterView.Ready refuses a magic item without one, so the log is a fallback).
+            SotsbReady = game?.SotsbRecalc is { } sr && IsSotsb()
+                ? (c, item, context, handler) => sr.Ready(c, item, context, handler ?? ((_, it, removed) => Log.Add(
+                    $"Secret of the Silver Blades: the item handler tpov_0100:1a23 (kind {it[0x3E] & 0x7F}, {(removed ? "unready" : "ready")}) has no SotSB kit")))
+                : null,
             // Curse: the camp's engine with its spells and answers (CampContextFor: EffectHandlers.CampSpells /
             // CampHooks), which a handler the item handler runs outside a fight picks or casts with (the rays 0x57's
             // combat-only yes/no).
-            ItemEffects = () => game?.Kit is { Program: FightProgram.Cotab } ? CampContextFor(t).Effects : CampEffects(party),
-            CotabItemRules = game?.Kit is { Program: FightProgram.Cotab } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            // SotSB: its handler tpov_0100:1a23 (SotsbItemHandler: kinds 0, 1, 3, 5, 9) on the kit's spells, once a host
+            // has a SotSB kit (SotsbItemRules); its effect engine is used for the effect removal and the [?] reports.
+            ItemEffects = IsSotsb() ? (game?.Kit is { Sotsb: true } sKit ? () => { var fx = CampEffects(party); fx.SotsbClassLevels = sKit.SotsbClassLevels; return fx; } : null)
+                : new Func<EffectHandlers>(() => game?.Kit is { Program: FightProgram.Cotab } ? CampContextFor(t).Effects! : CampEffects(party)),
+            Sotsb = IsSotsb(),
+            SotsbItemRules = game?.Kit is { Sotsb: true } sk ? (sk.Spells, sk.SotsbMageGains) : null,
+            CotabItemRules = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
@@ -1912,15 +1937,22 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var game = Game();
         Func<ushort, ushort> random = n => game is null ? (ushort)0 : game.Rng.Next(n);
         var kit = game?.Kit;
-        var effects = new EffectHandlers(random, kit?.Names)
+        var effects = new EffectHandlers(random, (kit ?? game?.SotsbSpellKit)?.Names)
         {
             List = () => party.Members,
             CurrentCharacter = () => party.Current,
             ExperienceTable = kit?.Experience,
             // Curse: its handlers, effect add and ability recalculation (docs/re/cotab-spells.md)
-            Cotab = kit?.Program == FightProgram.Cotab,
+            Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false }, // SotSB's camp handlers: not Curse's [?]
+            SotsbSpellTable = game?.SotsbSpellKit?.SotsbSpellBytes, // SotSB's casting level (docs/re/sotsb-spells.md)
+            SotsbClassLevels = game?.SotsbSpellKit?.SotsbClassLevels, // tpov_0145:16c0's table (Raise Dead, Remove Curse)
             CotabClassLevels = kit?.CotabClassLevels,
+            Sotsb = IsSotsb(), // SotSB's handlers and heal tpov_0145:21bf (only class 12's handlers are ported [?])
+            // SotSB: the touch spells' recalculation tpov_0151:2141 (FightSpells.SotsbTouch)
+            Recalculate = IsSotsb() ? game?.Vm.SotsbStatRecalc : null,
         };
+        if (game is not null)
+            effects.SotsbAgeChanged = game.Memory.SotsbAgeChanged; // SotSB DS:7D44: Haste outside a fight counts at the next fight's end
         FightKit.WireLevels(effects, kit?.LevelTables, kit?.CotabClassRecalc, kit?.CotabThiefSkills); // Curse: its race limit and class recalculation
         return effects;
     }
@@ -2048,15 +2080,19 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// The camp menu (0x196A0, <see cref="VenueScreens.Camp"/>) after vector 2; true when a rest was interrupted (the
     /// area loop then runs vector 3).
     /// </summary>
+    /// <summary>
+    /// The next <see cref="Camp"/> comes from SotSB's command line: the area loop <c>tpov_0050:3db9</c> keeps the lit-word
+    /// cell DS:8A61, sets it to 1 (the first word) for the camp and puts it back after (DOSBox-X s156: the camp line
+    /// opens on Save); PROGRAM 9 does not.
+    /// </summary>
+    public bool SotsbEncampCell { get; set; }
+
     public bool Camp()
     {
-        // SotSB's camp (PROGRAM 9, the command line's Encamp) is not read: PoR's would reset spells and recalculate at
-        // PoR's record offsets. A save is still written by SAVE ANYWHERE (SaveAnywhere → SaveSotsb).
-        if (IsSotsb())
-        {
-            Refuse("the camp");
-            return false;
-        }
+        bool encampCell = SotsbEncampCell;
+        SotsbEncampCell = false;
+        // SotSB's camp tpov_00e1:30df (PROGRAM 9, the command line's Encamp): Curse's path with SotSB's lines and
+        // entries (CampContext.Sotsb, docs/re/sotsb-town.md §2).
         if (Trade(Game()?.Encounter.State) is not { } t)
             return false;
         var before = Interface;
@@ -2068,16 +2104,26 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // Curse tpov_009d:242b: the loaded PIC set kept (DS:729B / DS:72A5), mode 2's PIC 29, the kept one back at the end
         (string, byte)? keptPicture = IsCotab() ? GoldBox.Core.Explore.CotabPictures.CampEnter(mem) : null;
         bool interrupted;
+        (MenuHighlight, int)? keptCell = null;
         try
         {
-            PlaySong?.Invoke(1);
+            if (!IsSotsb()) // SotSB's camp starts no song (tpov_00e1:30df)
+                PlaySong?.Invoke(1);
             var camp = CampContextFor(t);
             t.UseItem = (who, item) => CampScreens.UseItem(camp, who, item);
-            interrupted = VenueScreens.Camp(camp, Resources.CampMenu);
+            if (encampCell && IsSotsb() && camp.Highlight is { } hl)
+            {
+                keptCell = (hl, hl.Index);
+                hl.Index = 0;
+            }
+            interrupted = VenueScreens.Camp(camp, IsSotsb() ? CampScreens.SotsbCampLine : Resources.CampMenu);
         }
         finally
         {
-            PlaySong?.Invoke(0);
+            if (keptCell is var (cellOwner, cell))
+                cellOwner.Index = cell;
+            if (!IsSotsb())
+                PlaySong?.Invoke(0);
             Interface = before;
             mem.InterfaceState = state;
             if (keptPicture is { } kept)
@@ -2108,7 +2154,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (Trade(Game()?.Encounter.State) is not { } t)
             return;
         var camp = CampContextFor(t, DrawInterface);
-        t.UseItem = (who, item) => CampScreens.UseItem(camp, who, item);
+        // SotSB: the item use tpov_0100:27b6 (CampCast.UseItemSotsb) on its spell kit; refused without one.
+        t.UseItem = IsSotsb() && Game()?.SotsbSpellKit is null ? (_, _) => Refuse("using an item")
+            : (who, item) => CampScreens.UseItem(camp, who, item);
         CharacterView.Run(t, Venue.Explore);
         DrawInterface();
     }
@@ -2120,8 +2168,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void Cast()
     {
-        // SotSB's Cast outside the camp is not read: the camp's engine would run PoR's spell handlers on its records.
-        if (IsSotsb())
+        // SotSB: tpov_0113:1403 outside a fight on its own table, castable test and routines (FightSpells.Sotsb,
+        // docs/re/sotsb-spells.md); refused only without the rules files' spell table.
+        if (IsSotsb() && Game()?.SotsbSpellKit is null)
         {
             Refuse("cast");
             return;
@@ -2146,12 +2195,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var game = Game();
         Func<ushort, ushort> random = n => game is null ? (ushort)0 : game.Rng.Next(n);
         var effects = CampEffects(t.Party);
-        var castTable = CampSpellTable(Resources.Spells, effects.Cotab, game?.Kit?.Spells);
+        var castTable = effects.Sotsb ? game?.SotsbSpellKit?.Spells
+            : CampSpellTable(Resources.Spells, effects.Cotab, game?.Kit?.Spells);
         var table = castTable ?? new SpellTable(new Dictionary<int, SpellInfo>());
-        // Curse: the lists of tpov_00c2:0a74 with the castable test :001e outside a fight (CotabSpellLists).
-        var spells = new CampSpells(table, it => Resources.ItemSlot(it) is > 10 and < 14)
+        // Curse: the lists of tpov_00c2:0a74 with the castable test :001e outside a fight (CotabSpellLists); SotSB:
+        // tpov_0113:0b3e with :0000 (SotsbSpellLists).
+        // SotSB: the readable test tpov_0113:6440 goes by type (0x27, 0x28, 0x49). The camp's scribe routines below walk
+        // top-level items only; SotSB's tpov_00e1:0023 / :10a7 also walk a bundle's pieces [?] (sotsb-save.md §2)
+        var spells = new CampSpells(table, effects.Sotsb ? SotsbScrolls.Readable : it => Resources.ItemSlot(it) is > 10 and < 14)
         {
             CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+            SotsbCastable = effects.Sotsb ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
         };
         var state = CampState;
         var rest = new CampRest(mem, state, spells, random, (c, e) => effects.RemoveEffect(c, e[0], e),
@@ -2168,7 +2222,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // (FightSpells.Cotab: the castable test, casting level, miscast; the lists CotabSpellLists).
             Cast = castTable is null ? null : new CampCast(new FightSpells(table, effects, random)
             {
-                Globals = mem.SpellGlobals, Cotab = effects.Cotab, // Curse's casting level, castable test, miscast, routines
+                // Curse's casting level, castable test, miscast, routines; SotSB's own through Curse's (FightSpells.Sotsb)
+                Globals = mem.SpellGlobals, Cotab = effects.Cotab || effects.Sotsb, SotsbMemory = mem, // the touch roll's $7F70 / $7F71
                 CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
             }, t.Party),
             Resources = Resources,
@@ -2185,7 +2240,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
             CotabPics = IsCotab(), // Alter's Pics tpov_009d:1d38
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
-            Care = CampCare,
+            Care = IsSotsb() ? SotsbCampCare() : CampCare,
+            Sotsb = IsSotsb(),
+            Refuse = IsSotsb() ? Refuse : null,
+            SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
+            SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false))
             {
                 Pools = () => CampCare.FixPools(), // CAMP FIX = POOLS: Pools of Darkness's FIX

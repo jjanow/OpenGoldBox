@@ -117,7 +117,9 @@ public abstract class DaxGameDirectory : IGameContent
     }
 
     public BaseItemTable? ItemTypes() =>
-        Find("ITEMS") is { } path && File.ReadAllBytes(path) is { Length: > 2 } bytes ? BaseItemTable.FromItemsFile(bytes) : null;
+        Find("ITEMS") is { } path && File.ReadAllBytes(path) is { Length: > 2 } bytes
+            ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes() : BaseItemTable.FromItemsFile(bytes)
+            : null; // SotSB: its arrow, bolt and scroll types (sotsb-party.md §8)
 
     public IReadOnlyList<DaxPicture>? Picture(string file, int id)
     {

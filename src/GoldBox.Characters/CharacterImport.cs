@@ -8,7 +8,8 @@ namespace GoldBox.Characters;
 /// <summary>The codecs the manager knows, by format id.</summary>
 public static class CharacterFormats
 {
-    public static IReadOnlyList<ICharacterCodec> All { get; } = [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec()];
+    public static IReadOnlyList<ICharacterCodec> All { get; } =
+        [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
         All.FirstOrDefault(c => c.Format == format) ?? throw new FormatException(
@@ -20,6 +21,7 @@ public static class CharacterFormats
         PorCharacterCodec.RecordSize => Get(PorCharacterCodec.FormatId),
         CotabCharacterCodec.RecordSize => Get(CotabCharacterCodec.FormatId),
         PorAmigaCharacterCodec.RecordSize => Get(PorAmigaCharacterCodec.FormatId),
+        SotsbCharacterCodec.RecordSize => Get(SotsbCharacterCodec.FormatId),
         _ => null,
     };
 }

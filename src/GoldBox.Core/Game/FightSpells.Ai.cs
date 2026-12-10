@@ -60,7 +60,7 @@ public sealed partial class FightSpells
                     bestHp = c[FightRules.Hp];
                 }
             }
-            else if (ground == ArenaBuilder.Body)
+            else if (CombatMap.IsBodyGround(ground, fight.Sotsb)) // SotSB tpov_00c9:1b5d: 0x1E or 0x1C
             {
                 foreach (var b in map.Bodies)
                     if (b is not null && b.Creature[FightRules.Status] is not (6 or 7 or 8) && b.X == x && b.Y == y)
@@ -222,8 +222,11 @@ public sealed partial class FightSpells
 
     // ---- Item use (0x22AC4) -----------------------------------------------------------------------------------------
 
-    /// <summary>0x2A255: a scroll (base item slot 11–13).</summary>
-    public static bool IsScroll(BaseItemTable items, byte[] item) => items[item[0x2E], BaseItemTable.Slot] is >= 11 and <= 13;
+    /// <summary>0x2A255: a scroll (base item slot 11–13). SotSB's <c>tpov_0113:6440</c>: type 0x27, 0x28 or 0x49
+    /// (<see cref="BaseItemTable.ScrollTypes"/>).</summary>
+    public static bool IsScroll(BaseItemTable items, byte[] item) => items.ScrollTypes is { } types
+        ? types.Contains(item[0x2E])
+        : items[item[0x2E], BaseItemTable.Slot] is >= 11 and <= 13;
 
     /// <summary>An item the Use command can use: a scroll, or power 0x3D &gt; 0 with kind 0x3E &lt; 0x80.</summary>
     public static bool IsUsable(BaseItemTable items, byte[] item) =>
@@ -271,7 +274,7 @@ public sealed partial class FightSpells
         bool done;
         try
         {
-            if (cotab && scroll && !CanReadScrollCotab(fight, user))
+            if (cotab && scroll && !(fight.Sotsb ? SotsbItemHandler.CanReadScroll(fight, user) : CanReadScrollCotab(fight, user)))
             {
                 ScrollFailed?.Invoke(user);
                 done = false;
@@ -292,7 +295,11 @@ public sealed partial class FightSpells
         }
         if (!done)
             return false;
-        SpendItem(user, item, scroll, spell);
+        // SotSB (tpov_0100:27b6): a scroll's spend is tpov_0113:647f (a bundle's pieces, +0x2F below 100)
+        if (fight.Sotsb && scroll)
+            SotsbScrolls.Spend(user, item, spell);
+        else
+            SpendItem(user, item, scroll, spell);
         return true;
     }
 

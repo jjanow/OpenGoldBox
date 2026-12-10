@@ -193,6 +193,20 @@ public class CotabPartyOpcodeTests
     }
 
     [Fact]
+    public void Rob_of_the_current_character_with_none_current_robs_nobody()
+    {
+        // The program robs through a nil DS:7D38 (SotSB tpov_0050:23d1, s157): machine bytes; the engine robs nobody.
+        var a = Member("A");
+        a.SetWord(CreatureField.Money + 6, 1000);
+        var party = Party(a);
+        party.CurrentIndex = -1;
+        var rig = Rig(new EclAsm().Op(EclOpcodes.Rob, Imm8(0), Imm8(50), Imm8(100)), party);
+        rig.Vm.Step();
+        Assert.Equal(1000, a.Word(CreatureField.Money + 6));
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("ROB of the current character with none current"));
+    }
+
+    [Fact]
     public void Damage_bit_10_hits_a_saved_creature_and_a_wipe_sets_DS_4FE0()
     {
         var a = Member("A", 5);

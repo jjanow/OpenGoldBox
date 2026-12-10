@@ -137,4 +137,29 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
                 return new(fromX, fromY, toX, toY, [new(7, false, false), new(7, true, false)], 20);
         }
     }
+
+    /// <summary>
+    /// SotSB's missile <c>tpov_00c9:2872</c> (read s156, lane Z): Curse's pictures and holds by SotSB's own item types
+    /// (+0x2E): 0x42, 5, 7, 0x0C, 0x1E one arrow picture (cell 0x0D + block, as Curse's), 10 ms; 2, 3, 6 the four frames of
+    /// COMSPR 3 (<c>tpov_0151:1a11</c>(0x10)), 50 ms; 0x1C, 0x1D COMSPR 8 (cell 0x15), 10 ms; any other COMSPR 7 (0x14),
+    /// 20 ms (Curse's fourth group, COMSPR 4, is gone). The flight is <c>tpov_0151:1a5e</c>.
+    /// </summary>
+    public static FlightAnimation MissileSotsb(int fromX, int fromY, int toX, int toY, byte itemType, int direction)
+    {
+        int d = direction & 7;
+        switch (itemType)
+        {
+            case 0x42 or 5 or 7 or 0x0C or 0x1E:
+                FlightFrame f = (d & 1) != 0
+                    ? new(1, d is 3 or 5, d is 5 or 7)
+                    : new(d % 4, d / 4 == 1, false);
+                return new(fromX, fromY, toX, toY, [f], 10);
+            case 2 or 3 or 6:
+                return new(fromX, fromY, toX, toY, Burst(3), 50);
+            case 0x1C or 0x1D:
+                return new(fromX, fromY, toX, toY, [new(8, false, false), new(8, true, false)], 10);
+            default:
+                return new(fromX, fromY, toX, toY, [new(7, false, false), new(7, true, false)], 20);
+        }
+    }
 }

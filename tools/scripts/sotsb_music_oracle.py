@@ -15,8 +15,8 @@ The output device is the one the driver's own detection picks (it is called with
 the probes' IN reads are answered as that device's hardware answers them, everything else reads FFh. psnd: nothing
 answers (the speaker remains); tsnd: the Tandy ROM byte FC00:0000 = 21h; adlib: port 388h reads 06h (an idle OPL2
 status); cms: base+0Ah reads back what was written to base+6 at 220h; innov: the SID's +1Bh at 280h reads a changing
-value (not enough for the probe: the detection still picks the speaker `[?]`); covox: not modelled `[?]`. 'all' runs
-the speaker, Tandy, AdLib and CMS. After the init DS:022E must hold the device's number or the run fails.
+value, and its card test CS:26A0 is answered "found" (the detection then takes base 280h); covox: its register test
+CS:2790 is answered "found" (the first port of DS:0266). 'all' runs all six (Innovation and Covox since s156). After the init DS:022E must hold the device's number or the run fails.
 
 The play call waits for the first interrupt (its start time is the interrupt counter and it loops while that is 0):
 the counter is set to 1 before the call, as the first interrupt after the init leaves it. Interrupts then run until
@@ -34,7 +34,7 @@ import os
 import struct
 import sys
 
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_HOOK_INSN
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_16, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_INSN
 from unicorn.x86_const import (UC_X86_INS_IN, UC_X86_INS_OUT, UC_X86_REG_AX, UC_X86_REG_CS, UC_X86_REG_CX,
                                UC_X86_REG_DS, UC_X86_REG_DX, UC_X86_REG_ES, UC_X86_REG_IP, UC_X86_REG_SP,
                                UC_X86_REG_SS)
@@ -72,6 +72,20 @@ class MusicDriver:
         uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INTR, self._intr)
+        # Innovation and Covox: the probe's card test answers "found" (the SID test CS:26A0 for each base 280h..2E0h,
+        # the Covox register test CS:2790 for each port of DS:0266): the probe then takes its first base as the real
+        # card would make it, and the output's init and song run as on that card. The cards' read-backs themselves are
+        # not modelled `[?]` (read s156).
+        probe = {'innov': 0x26A0, 'covox': 0x2790}.get(device)
+        if probe is not None:
+            uc.hook_add(UC_HOOK_CODE, self._found, None, CS * 16 + probe, CS * 16 + probe)
+
+    def _found(self, uc, _addr, _size, _):
+        sp = uc.reg_read(UC_X86_REG_SP)
+        ip = struct.unpack('<H', uc.mem_read(SS * 16 + sp, 2))[0]   # the probe's near call: ret (the caller pops)
+        uc.reg_write(UC_X86_REG_SP, sp + 2)
+        uc.reg_write(UC_X86_REG_AX, 1)
+        uc.reg_write(UC_X86_REG_IP, ip)
 
     def _out(self, uc, port, size, value, _):
         value &= 0xFF
@@ -216,8 +230,6 @@ def main(argv):
     b = blocks(path)
     res = {'block': BLOCK, 'runs': []}
     for dev in (DEVICES if device == 'all' else [device]):
-        if dev in ('innov', 'covox') and device == 'all':
-            continue
         r = run(b[1], b[2], dev, max_ints)
         if '--full' not in argv:
             r['hashes'] = hashed(r.pop('ticks'))

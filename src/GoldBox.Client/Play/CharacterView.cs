@@ -46,7 +46,9 @@ public static class CharacterView
             // no memorised spells gets Items, Trade, Drop, Exit, so its Exit (4th) leaves the shared highlight on the
             // shop menu's 4th entry (Appraise).
             // Curse (tpov_00af:0b70, FightItemScreens.ViewEntriesCotab): Items, Spells, Trade, Drop, Heal, Cure, Exit.
-            var entries = t.Cotab
+            var entries = t.Sotsb // SotSB tpov_0100:0d0f (FightItemScreens.ViewEntriesSotsb)
+                ? FightItemScreens.ViewEntriesSotsb(c, Context(venue), Context(venue) == FightItemScreens.InFight)
+                : t.Cotab
                 ? FightItemScreens.ViewEntriesCotab(c, Context(venue))
                 : AmigaView.Entries(FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0), c);
             // Each full draw of the page recalculates the member (0x21084 → 0x21642 → START 0x1758): on entry and after
@@ -58,7 +60,7 @@ public static class CharacterView
             shown = null;
             int action = page is not null
                 ? page(onPage, entries)
-                : t.Dialog.Page(new ListRequest(Sheet(t, c), [], [.. entries.Select(Word)], entries.Count - 1)
+                : t.Dialog.Page(new ListRequest(Sheet(t, c), [], [.. entries.Select(e => ViewWord(t, e, venue))], entries.Count - 1)
                 {
                     PartySelect = true,
                     SharedHighlight = true,
@@ -74,6 +76,10 @@ public static class CharacterView
                 case ViewEntry.Drop when page is not null && t.Coins is { } coins:
                     shown = DropMoney(t, c, venue, coins, onPage);
                     break;
+                case ViewEntry.Drop when t.Sotsb && venue == Venue.Vault:
+                    // SotSB's vault without the program's page: the same deposit on the Client's own coin list
+                    shown = DropMoney(t, c, venue, (_, kinds, words) => OwnCoins(t, c, kinds, words), onPage);
+                    break;
                 case ViewEntry.Trade when page is not null && t.Coins is { } coins:
                     TradeMoney(t, c, coins); // T is in the redraw set (0x21ACD): the page is drawn again after it
                     break;
@@ -82,6 +88,12 @@ public static class CharacterView
                     break;
                 case ViewEntry.Spells when t.ShowMemorised is { } showSpells:
                     showSpells(); // 0x21D05: 0x239D6 shows the memorised list; S is in the redraw set, the page again
+                    break;
+                case ViewEntry.Heal when t.Sotsb:
+                    SotsbHeal(t, c);
+                    break;
+                case ViewEntry.Cure when t.Sotsb:
+                    SotsbCure(t, c);
                     break;
                 case ViewEntry.Heal:
                     PaladinHeal(t, c);
@@ -103,6 +115,11 @@ public static class CharacterView
     }
 
     private static string Word(ViewEntry e) => e.ToString().ToUpperInvariant();
+
+    /// <summary>The page's word for an entry: SotSB's money entry reads "Deposit " in the vault (mode 8,
+    /// <c>tpov_0100:0d0f</c>), else <see cref="Word(ViewEntry)"/>.</summary>
+    private static string ViewWord(TradeContext t, ViewEntry e, Venue venue) =>
+        e == ViewEntry.Drop && t.Sotsb && venue == Venue.Vault ? t.CombatTexts[CombatMsg.SotsbViewDeposit].Trim() : Word(e);
 
     // Curse's paladin entries (tpov_00af:36d7 / :37ec; the rules in CotabPaladin), read s116 from the disassembly (the
     // two are undefined code in the Ghidra project; docs/re/cotab-items.md "Heal and Cure"). Both: the screen of the
@@ -157,6 +174,60 @@ public static class CharacterView
         return r;
     }
 
+    /// <summary>SotSB's View Heal <c>tpov_0100:3dc0</c> (<see cref="SotsbPaladin.Heal"/>): Curse's screens (the redraw
+    /// <c>tpov_0151:3031</c>, the pick <c>:36a2</c> from DS:7D3C, the line <c>:16e3</c> on row 24) on SotSB's heal
+    /// <c>tpov_0145:21bf</c> and effect 0x6D.</summary>
+    internal static SotsbAbilityResult SotsbHeal(TradeContext t, EclCharacter paladin)
+    {
+        InterfaceRedraw(t); // tpov_0151:3031
+        var x = t.CombatTexts;
+        var target = MemberPick.Run(t, x[CombatMsg.ViewHealWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
+        var fx = t.Effects ?? new EffectHandlers(_ => 0) { Sotsb = true }; // the heal draws no random number
+        var r = SotsbPaladin.Heal(paladin, target, (who, amount) => fx.SotsbRestoreHitPoints(who, amount, false),
+            (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
+        if (target is not null)
+            RowMessage(t, Cut40(AmigaView.Case(target.Name)
+                + x[r == SotsbAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
+        t.RosterDrawn();
+        return r;
+    }
+
+    /// <summary>SotSB's View Cure <c>tpov_0100:3eea</c> (<see cref="SotsbPaladin.Cure"/>): as Curse's screens; a healthy
+    /// member's cure ends with the paladin's name and " cures the healthy".</summary>
+    internal static SotsbAbilityResult SotsbCure(TradeContext t, EclCharacter paladin)
+    {
+        InterfaceRedraw(t); // tpov_0151:3031
+        var x = t.CombatTexts;
+        var target = MemberPick.Run(t, x[CombatMsg.ViewCureWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
+        var r = SotsbPaladin.Cure(paladin, target,
+            who =>
+            {
+                PanelLine(t, who, x[CombatMsg.ViewNotDiseased]); // tpov_0151:173f(0, 0, text, who)
+                bool yes = t.Dialog.YesNo(x[CombatMsg.ViewCureAnyway]); // tpov_016b:1885(text, 13, 10, 15)
+                t.Dialog.Text.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom); // :1827
+                return yes;
+            },
+            (who, id) =>
+            {
+                if (t.Effects is { } fx)
+                {
+                    byte kept = fx.Cells.Lock; // DS:87DC = 1 around the removals
+                    fx.Cells.Lock = 1;
+                    fx.RemoveEffect(who, id);
+                    fx.Cells.Lock = kept;
+                }
+                else
+                    who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
+            },
+            (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
+        if (r == SotsbAbilityResult.Cured && target is not null)
+            RowMessage(t, Cut40(AmigaView.Case(target.Name) + x[CombatMsg.ViewCured]));
+        else if (r == SotsbAbilityResult.CuredHealthy)
+            RowMessage(t, Cut40(AmigaView.Case(paladin.Name) + x[CombatMsg.SotsbViewCuresHealthy]));
+        t.RosterDrawn();
+        return r;
+    }
+
     /// <summary>DS:6524, the party list's head: where Heal's and Cure's pick starts (not the paladin).</summary>
     private static EclCharacter? PartyHead(TradeContext t) => t.Party.Members.Count > 0 ? t.Party.Members[0] : null;
 
@@ -182,9 +253,31 @@ public static class CharacterView
         Venue.Shop => FightItemScreens.InShop,
         Venue.Camp => 2,
         Venue.Loot => 6,
+        Venue.Vault => FightItemScreens.SotsbDepositMode,
         Venue.Explore => 4, // 3 on the overland: the same entries (Use at 2, 3 and 4)
         _ => 0,
     };
+
+    /// <summary>SotSB's money drop in the vault (<c>tpov_0100:3616</c> in mode 8): "How much " + the coin + "will you
+    /// deposit? " (CS:35F3; "will you drop? " CS:3606 elsewhere).</summary>
+    private static CoinTexts VaultCoinTexts(TradeContext t) =>
+        new(t.CombatTexts[CombatMsg.SelectCoin], t.CombatTexts[CombatMsg.HowMuch], t.CombatTexts[CombatMsg.SotsbWillYouDeposit]);
+
+    /// <summary>The coin kind and amount for <see cref="DropMoney"/> on the Client's own list page (where the program's
+    /// page is not drawn): the member's coin kinds, then "How much " + coin + the question (<paramref name="words"/>:
+    /// the vault's "will you deposit? "), at most what is held. Null: none picked.</summary>
+    private static (int Kind, ushort Amount)? OwnCoins(TradeContext t, EclCharacter c, IReadOnlyList<int> kinds, CoinTexts? words)
+    {
+        var rows = kinds.Select(k => $"{t.Text.Coin(k)} {FightItemScreens.Coins(c, k).ToString(CultureInfo.InvariantCulture)}").ToList();
+        var a = t.Dialog.Page(new ListRequest([], rows, ["EXIT"], 0) { EnterPicks = true });
+        if (a.Action != ListRequest.RowPicked || a.Row < 0 || a.Row >= kinds.Count)
+            return null;
+        int kind = kinds[a.Row];
+        string will = words?.WillYou ?? t.CombatTexts[CombatMsg.SotsbWillYouDeposit];
+        string prompt = GameText.Cat(GameText.Cat(words?.HowMuch ?? t.Text[Msg.HowMuch], t.Text.Coin(kind)), will);
+        var typed = t.Dialog.Ask(new TextRequest(prompt, true, 5) { Maximum = FightItemScreens.Coins(c, kind) }) as string;
+        return ushort.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var amount) ? (kind, amount) : null;
+    }
 
     /// <summary>
     /// View's Drop (0x234E1, then the money lines 0x21547): until no money is left or the player leaves the coin list, a
@@ -206,7 +299,7 @@ public static class CharacterView
         {
             Money();
             var kinds = Enumerable.Range(0, FightItemScreens.CoinKinds).Where(k => FightItemScreens.Coins(c, k) != 0).ToList();
-            if (kinds.Count == 0 || coins(shown, kinds, null) is not { } pick || !kinds.Contains(pick.Kind))
+            if (kinds.Count == 0 || coins(shown, kinds, venue == Venue.Vault ? VaultCoinTexts(t) : null) is not { } pick || !kinds.Contains(pick.Kind))
                 break;
             ushort amount = Math.Min(pick.Amount, FightItemScreens.Coins(c, pick.Kind));
             FightItemScreens.DropCoins(c, pick.Kind, amount, Context(venue), t.Pool);
@@ -286,7 +379,17 @@ public static class CharacterView
     {
         if (t.ItemsPage is { } itemsPage)
         {
-            ProgramItems(t, venue, itemsPage);
+            // SotSB's vault (tpov_0100:136a in mode 8): the Drop word is " Deposit" (CS:12E4)
+            bool deposit = ItemsPages.SotsbDeposit;
+            ItemsPages.SotsbDeposit = t.Sotsb && venue == Venue.Vault;
+            try
+            {
+                ProgramItems(t, venue, itemsPage);
+            }
+            finally
+            {
+                ItemsPages.SotsbDeposit = deposit;
+            }
             return;
         }
         int selected = 0, lastAction = 0;
@@ -298,7 +401,9 @@ public static class CharacterView
             var actions = new List<string> { "READY" };
             if (venue != Venue.PartyMenu)
                 actions.Add("USE");
-            actions.AddRange(["TRADE", "DROP", "HALVE", "JOIN"]);
+            // SotSB's vault (mode 8): the drop word is Deposit (tpov_0100:136a, CS:12E4)
+            bool deposit = t.Sotsb && venue == Venue.Vault;
+            actions.AddRange(["TRADE", deposit ? t.CombatTexts[CombatMsg.SotsbItemsDeposit].Trim() : "DROP", "HALVE", "JOIN"]);
             int sell = -1, id = -1;
             if (venue == Venue.Shop)
             {
@@ -341,15 +446,25 @@ public static class CharacterView
                 Identify(t, c, item);
             else if (actions[a.Action] == "READY" && t.ItemTypes is { } types)
                 Ready(t, c, item, types, venue);
-            else if (actions[a.Action] == "DROP")
+            else if (a.Action == 2 + (venue != Venue.PartyMenu ? 1 : 0))
             {
                 if (ShopRules.SellCheck(item, t.IsScroll(item[0x2E])) is not { } scroll)
                     d.Say(t.Text[Msg.MustBeUnreadied]);
                 else if (!scroll || d.YesNo(t.Text[Msg.OkayToLose]))
                 {
                     var x = t.CombatTexts;
-                    d.Show(x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.GoneForever]);
-                    ItemCommands.Drop(c, item, d.YesNo(x[CombatMsg.DropIt]));
+                    if (deposit)
+                    {
+                        // the vault (tpov_0100:136a mode 8): no question; the item onto the vault's list
+                        d.Show(x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.SotsbLeftInVault]);
+                        if (ItemCommands.Drop(c, item, true))
+                            t.Treasure.Add((byte[])item.Clone());
+                    }
+                    else
+                    {
+                        d.Show(x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.GoneForever]);
+                        ItemCommands.Drop(c, item, d.YesNo(x[CombatMsg.DropIt]));
+                    }
                 }
             }
             else if (actions[a.Action] == "HALVE")
@@ -376,7 +491,9 @@ public static class CharacterView
         while (t.Current is { } c && c.Items.Count > 0)
         {
             PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS (off: the pack's own order)
-            var entries = FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
+            var entries = t.Sotsb // SotSB tpov_0100:136a (FightItemScreens.ItemsEntriesSotsb)
+                ? FightItemScreens.ItemsEntriesSotsb(c, Context(venue), null, t.Memory ?? new EclMemory())
+                : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
             var a = itemsPage(c, entries, row, t.ItemName);
             if (a.Action == PartyQol.DetailsAction && a.Row >= 0 && a.Row < c.Items.Count)
             {
@@ -471,7 +588,7 @@ public static class CharacterView
                     try
                     {
                         if (LetGoOnPage(t, c, item))
-                            DropOnPage(t, c, item);
+                            DropOnPage(t, c, item, venue);
                     }
                     finally
                     {
@@ -593,9 +710,23 @@ public static class CharacterView
     /// row 24 (START 0x1693, the game-speed pause): "It's Cursed", "Wrong Class", "already using " and the name of the
     /// item in the slot (START 0xFE2 on it), "Your hands are full!" (outside a fight always).
     /// </summary>
-    private static void Ready(TradeContext t, EclCharacter c, byte[] item, BaseItemTable types, Venue venue)
+    internal static void Ready(TradeContext t, EclCharacter c, byte[] item, BaseItemTable types, Venue venue)
     {
-        var r = ItemCommands.Ready(types, c, item, Context(venue), t.ItemHandler);
+        if (t.Sotsb && item[ItemCommands.Kind] > 0x7F && (t.SotsbItemRules is null || t.ItemHandler is null))
+        {
+            // SotSB's handler tpov_0100:1a23 (SotsbItemHandler, sotsb-party.md §8) needs the SotSB kit's spells: without
+            // one a magic item is neither readied nor unreadied, rather than flipping +0x34 with no handler.
+            Console.Error.WriteLine(ClientGame.NotRead("readying a magic item (its handler tpov_0100:1a23)"));
+            RowMessage(t, ClientGame.RefusalLine("magic items"));
+            return;
+        }
+        // SotSB tpov_0100:1c0f: on the record's equipment pointers when the recalculations are attached (SotsbReady),
+        // else on pointers rebuilt from the readied items.
+        var r = t.SotsbReady is { } sotsb ? sotsb(c, item, Context(venue), t.ItemHandler)
+            : t.Sotsb
+            ? ItemCommands.Ready(types, c, item, Context(venue), t.ItemHandler,
+                GoldBox.Core.Game.SotsbRecalc.ArrowType, GoldBox.Core.Game.SotsbRecalc.BoltType) // tpov_0100:1c0f
+            : ItemCommands.Ready(types, c, item, Context(venue), t.ItemHandler);
         if (!r.Message)
             return;
         var x = t.CombatTexts;
@@ -614,9 +745,22 @@ public static class CharacterView
     /// (0x2D9A0, colours 13, 10, 15); Yes: the item leaves the list and is freed (START 0x20A9), in every venue alike.
     /// The box is blanked at the end (START 0x4047).
     /// </summary>
-    private static void DropOnPage(TradeContext t, EclCharacter c, byte[] item)
+    private static void DropOnPage(TradeContext t, EclCharacter c, byte[] item, Venue venue)
     {
         var x = t.CombatTexts;
+        if (t.Sotsb && venue == Venue.Vault)
+        {
+            // SotSB tpov_0100:136a's D in mode 8: "Your " + name + "will be left in the vault" (CS:1331) in the box, the
+            // pause (root:5ff7), no question; the item copied (0x43 bytes) onto the end of the treasure list DS:87C8 and
+            // taken off the member (tpov_0151:151b). The program then clears +0x3F..+0x42 of the member's own copy of a
+            // type-0x49 item, which is freed: nothing kept.
+            BoxText(t, x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.SotsbLeftInVault]);
+            PauseOnly(t);
+            if (ItemCommands.Drop(c, item, true))
+                t.Treasure.Add((byte[])item.Clone());
+            BoxBlank(t);
+            return;
+        }
         BoxText(t, x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.GoneForever]);
         ItemCommands.Drop(c, item, t.Dialog.YesNo(x[CombatMsg.DropIt])); // 13, 10, 15 as 0x21DAA's and Sell's
         BoxBlank(t);

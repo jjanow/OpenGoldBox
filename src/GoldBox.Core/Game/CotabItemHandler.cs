@@ -157,7 +157,7 @@ public static class CotabItemHandler
         // The counts: six bytes on the stack, the first left holding the level (only levels 1..5 are counted).
         var count = new byte[256];
         count[0] = (byte)level;
-        for (int d = 0; d < FightItemScreens.CotabSpellSlots; d++)
+        for (int d = 0; d < FightSpells.SlotCount(c); d++) // Curse 84; SotSB's field 75 [?] SotSB's handler not read
         {
             byte s = c[CreatureField.SpellsMemorised + d];
             // A pending spell (bit 7) reads past the 100-entry table (DS:37DC + 16 × id); the program counts the

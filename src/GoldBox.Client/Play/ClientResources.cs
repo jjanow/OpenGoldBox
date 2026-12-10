@@ -20,6 +20,9 @@ public sealed class ClientResources
 
     /// <summary>Curse's item name routine (<c>ItemNames.Compose</c>'s <c>cotab</c>): the words came from a Curse module's keys.</summary>
     public bool CotabItemNames { get; init; }
+
+    /// <summary>SotSB's name routine (<c>tpov_0151:0438</c>, <see cref="GoldBox.Core.Game.ItemNames.ComposeSotsb"/>).</summary>
+    public bool SotsbItemNames { get; init; }
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
     /// <summary>The ITEMS table (the stat recalculation START 0x1758 reads the readied items' base bytes), or null.</summary>
     public BaseItemTable? ItemTypes { get; init; }
@@ -152,10 +155,13 @@ public sealed class ClientResources
             // Curse's name routine (tpov_00ed:0466) on a module that carries Curse's item words.
             CotabItemNames = program is null && keyed is not null
                 && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)),
+            SotsbItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Sotsb,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null
-                && Enumerable.Range(0, 10).Select(k => keyed.TryGetValue(CotabTextCatalog.TempleKey + k, out var w) ? w : null).ToList()
+                // SotSB has an eleventh row, Exit (DS:02E6)
+                && Enumerable.Range(0, keyed.ContainsKey(CotabTextCatalog.TempleKey + 10) ? 11 : 10)
+                    .Select(k => keyed.TryGetValue(CotabTextCatalog.TempleKey + k, out var w) ? w : null).ToList()
                     is var tn && tn.All(n => n is { Length: > 0 }) ? tn.Select(n => n!).ToList() : null),
             CampMenu = camp,
             MagicMenu = Ds(MagicMenuDs),

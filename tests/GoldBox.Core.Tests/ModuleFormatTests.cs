@@ -6,16 +6,13 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// A new folder under <c>&lt;temp&gt;/goldbox-tests/</c>, removed by <see cref="Support.TestImportCache.Prune"/> a day
-/// later.
+/// A new folder under <c>&lt;temp&gt;/goldbox-tests/</c>, removed when the test process exits (<see cref="Support.TestTemp"/>).
 /// </summary>
 public sealed class TempFolder
 {
     public static string Root => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "goldbox-tests");
 
-    public string Path { get; } = System.IO.Path.Combine(Root, $"test-{Guid.NewGuid():N}");
-
-    public TempFolder() => Directory.CreateDirectory(Path);
+    public string Path { get; } = Support.TestTemp.Create("test-");
 }
 
 /// <summary>The module format pieces that need no game files: keys, manifest, resolver, codecs (docs/module-format.md).</summary>

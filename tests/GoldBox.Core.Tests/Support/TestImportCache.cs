@@ -129,6 +129,7 @@ public static class TestImportCache
             return;
         var cutoff = DateTime.UtcNow - KeepFor;
         PruneIn(Root, IsTestEntry, cutoff);
+        PruneSuperseded();
         foreach (var cache in new[] { "client-module-cache", "client-amiga-cache" })
         {
             var dir = Path.Combine(Root, cache);
@@ -137,8 +138,59 @@ public static class TestImportCache
         }
     }
 
+    // Every name the tests create under Root: the Import() folders (name + game key + build key), the scratch folders of
+    // TestTemp.Create (prefix + guid), the import / release work folders and the reports. Exact patterns only.
     private static readonly System.Text.RegularExpressions.Regex TestEntry = new(
-        @"^(\.import-|\.release-|test-|rules-|por-module-|por-module-again-|por-amiga-module-|por-release-|cotab-module-|client-module-|client-amiga-module-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
+        @"^(\.import-|\.release-|test-|rules-|sotsb-sound-empty-|sotsb-sound-|setup-|update-|picker-|detect-|automap-|sotsb-savebook-|cotab-menu-save-|amiga-export-|"
+        + @"por-module-|por-module-again-|por-amiga-module-|por-release-|cotab-module-|cotab-amiga-art-|sotsb-module-|client-module-|client-amiga-module-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
+
+    /// <summary>How long a folder of an older build of the same game files is kept once a newer build's exists.</summary>
+    public static readonly TimeSpan KeepSupersededFor = TimeSpan.FromMinutes(30);
+
+    private static readonly System.Text.RegularExpressions.Regex ImportEntry = new(
+        @"^(?<name>por-module-again|por-amiga-module|por-module|cotab-module|cotab-amiga-art|sotsb-module|client-amiga-module|client-module)-(?<game>[0-9a-f]{16})-[0-9a-f]{12}-(?<build>[0-9a-f]{12})(?<run>-[0-9a-f]+)?(?<report>\.report\.json)?$");
+
+    /// <summary>
+    /// A rebuild imports ~4,300 files again under a new <see cref="BuildKey"/>. When another build's folder of the same
+    /// name and game key exists that is newer than a folder at hand, the older one is removed once it has been unused for
+    /// <see cref="KeepSupersededFor"/> (shorter than <see cref="KeepFor"/>). A run in progress touches its own folder, so it
+    /// stays; this build's folders are never removed.
+    /// </summary>
+    private static void PruneSuperseded()
+    {
+        var cutoff = DateTime.UtcNow - KeepSupersededFor;
+        var newest = new Dictionary<string, DateTime>();
+        var entries = new List<(FileSystemInfo Info, string Group, string Build)>();
+        foreach (var info in new DirectoryInfo(Root).EnumerateFileSystemInfos())
+        {
+            var m = ImportEntry.Match(info.Name);
+            if (!m.Success || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                continue;
+            var group = m.Groups["name"].Value + "-" + m.Groups["game"].Value + m.Groups["run"].Value;
+            entries.Add((info, group, m.Groups["build"].Value));
+            if (!m.Groups["report"].Success && (!newest.TryGetValue(group, out var t) || info.LastWriteTimeUtc > t))
+                newest[group] = info.LastWriteTimeUtc;
+        }
+        foreach (var (info, group, build) in entries)
+        {
+            if (BuildKey.StartsWith(build, StringComparison.Ordinal) || info.LastWriteTimeUtc >= cutoff
+                || !newest.TryGetValue(group, out var latest) || latest <= info.LastWriteTimeUtc)
+                continue;
+            try
+            {
+                if (info is DirectoryInfo d)
+                    d.Delete(recursive: true);
+                else
+                    info.Delete();
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
 
     private static bool IsTestEntry(string name) => TestEntry.IsMatch(name);
 
@@ -154,6 +206,56 @@ public static class TestImportCache
                     d.Delete(recursive: true);
                 else
                     info.Delete();
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Scratch folders of single tests, under <see cref="TestImportCache.Root"/>: <see cref="Create"/> makes one (name =
+/// prefix + guid, a name <see cref="TestImportCache.Prune"/> knows) and every folder made or <see cref="Track"/>ed is
+/// removed when the test process exits, so a test needs no teardown of its own (user rule, 2026-12-10: /tmp is a shared
+/// RAM tmpfs; code that makes temp files removes them itself). A killed run leaves them for Prune.
+/// </summary>
+public static class TestTemp
+{
+    private static readonly List<string> Folders = [];
+
+    static TestTemp() => AppDomain.CurrentDomain.ProcessExit += (_, _) => RemoveAll();
+
+    /// <summary>A new folder <c>Root/&lt;prefix&gt;&lt;guid&gt;</c> (prefix e.g. <c>"test-"</c>), removed at exit.</summary>
+    public static string Create(string prefix, string guidFormat = "N")
+    {
+        var d = Track(Path.Combine(TestImportCache.Root, prefix + Guid.NewGuid().ToString(guidFormat)));
+        Directory.CreateDirectory(d);
+        return d;
+    }
+
+    /// <summary>Registers a folder a test (or the code under test) makes itself, to be removed at exit.</summary>
+    public static string Track(string path)
+    {
+        lock (Folders)
+            Folders.Add(path);
+        return path;
+    }
+
+    private static void RemoveAll()
+    {
+        string[] all;
+        lock (Folders)
+            all = [.. Folders];
+        foreach (var d in all)
+        {
+            try
+            {
+                if (Directory.Exists(d) && !new DirectoryInfo(d).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    Directory.Delete(d, recursive: true);
             }
             catch (IOException)
             {

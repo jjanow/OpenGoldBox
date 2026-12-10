@@ -117,6 +117,52 @@ public class PorModuleCacheTests
         }
     }
 
+    [Fact]
+    public void A_sotsb_prune_touches_only_sotsb_folders()
+    {
+        var root = NewRoot();
+        try
+        {
+            var cache = Path.Combine(root, "cache");
+            Directory.CreateDirectory(cache);
+            var old = DateTime.UtcNow - TimeSpan.FromDays(3);
+            var src = new string('d', 16);
+            var sotsbOld = Module(cache, $"sotsb-{src}-{new string('1', 12)}", old);
+            var cotabOld = Module(cache, $"cotab-{src}-{new string('1', 12)}", old);
+            var keep = $"sotsb-{src}-{new string('2', 12)}";
+            Module(cache, keep, old);
+            Assert.Equal(1, PorModuleCache.Prune(cache, src, null, keep, DateTime.UtcNow, TimeSpan.FromDays(1), "sotsb-"));
+            Assert.False(Directory.Exists(sotsbOld));
+            Assert.True(Directory.Exists(cotabOld));
+            Assert.True(Directory.Exists(Path.Combine(cache, keep)));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [SotsbFact]
+    public void A_sotsb_folder_is_imported_into_the_cache()
+    {
+        var root = NewRoot();
+        try
+        {
+            Assert.True(PorModuleCache.IsSotsb(SotsbData.Dir!));
+            Assert.False(PorModuleCache.IsCotab(SotsbData.Dir!));
+            var key = PorModuleCache.SotsbSourceKey(SotsbData.Dir!);
+            Assert.NotEqual(PorModuleCache.CotabSourceKey(SotsbData.Dir!), key);
+            var dir = PorModuleCache.Ensure(SotsbData.Dir!, root);
+            Assert.StartsWith("sotsb-" + key + "-", Path.GetFileName(dir));
+            Assert.Equal(GoldBox.Data.Games.GameProfiles.Sotsb, GameModule.OpenContent(dir).Game);
+            Assert.Equal(dir, PorModuleCache.Ensure(SotsbData.Dir!, root)); // reused, not imported again
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string Module(string root, string name, DateTime written, bool manifest = true)
     {
         var dir = Path.Combine(root, name);

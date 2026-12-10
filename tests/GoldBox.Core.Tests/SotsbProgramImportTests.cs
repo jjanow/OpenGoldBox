@@ -70,7 +70,7 @@ public sealed class SotsbProgramImportTests
     public void The_fight_kit_builds_from_the_folders_rules()
     {
         var dir = new SotsbGameDirectory(SotsbData.Dir!);
-        Assert.Null(PorFight.Kit(dir)); // hosts get none until SotSB's stat recalculation is ported
+        Assert.True(PorFight.Kit(dir) is { Sotsb: true }); // the host gets it, with SotSB's stat recalculation (s156)
         var kit = SotsbFight.Kit(dir.RulesTables()!, dir.ItemTypes()!);
         Assert.NotNull(kit);
         Assert.True(kit.Sotsb);
@@ -104,21 +104,39 @@ public sealed class SotsbProgramImportTests
     }
 
     [SotsbFact]
+    public void Effect_and_ageing_texts_read_the_program_strings()
+    {
+        var texts = Blades.Value.Texts();
+        foreach (var k in GoldBox.Core.Game.SotsbEffectTexts.All)
+            Assert.True(texts.ContainsKey(k), k);
+        Assert.Equal("is ", texts["EffectMsg.SotsbIs"]);
+        Assert.Equal("gains ", texts["EffectMsg.SotsbGains"]);
+        Assert.Equal("an item", texts["EffectMsg.SotsbAnItem"]);
+        Assert.Equal("is coughing", texts["CombatMsg.HandlerCoughing"]);
+        Assert.Equal("paralyzed by poison", texts["EffectMsg.SotsbParalyzedByPoison"]);
+        Assert.Equal("Giant Strength", texts["EffectMsg.SotsbGiantStrength"]);
+        Assert.Equal("is looking very old", texts[GoldBox.Core.Game.SotsbAging.Warning]);
+        Assert.Equal("dies from age", texts[GoldBox.Core.Game.SotsbAging.Dies]);
+        Assert.Equal("'s body for valuables.", texts[GoldBox.Core.Game.SotsbAging.Body]);
+    }
+
+    [SotsbFact]
     public void The_catalogue_reads_every_key()
     {
         var p = Blades.Value;
         var texts = p.Texts();
         var words = p.ItemWords();
         Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count + words.Count, texts.Count);
-        Assert.Equal(378, SotsbTextCatalog.Overlay.Count);
-        Assert.Equal(100, SotsbTextCatalog.Image.Count);
-        Assert.Equal(14, SotsbTextCatalog.OwnKeys.Count);
-        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 14, SotsbTextCatalog.PairedWithCotab);
+        Assert.Equal(489, SotsbTextCatalog.Overlay.Count); // 378 + the start menu's 6, the title's 22 credits, the temple's and Buy's 20, the swallow's 3, the effect handlers' 9, the ageing's 11, the fight's own 5, Modify's words, Delayed Blast Fireball's 3, the breath's 3 (s156) the item use's oops, the bundle's list title, the pool Take's question and the camp Fix's 7 (s157)
+        Assert.Equal(111, SotsbTextCatalog.Image.Count); // + the effect handlers' 6 DS strings (s156), the ageing prompt DS:0B54 (s157)
+        Assert.Equal(136, SotsbTextCatalog.OwnKeys.Count); // + CombatMsg.SotsbLeftInVault (s156 lane F3), CombatMsg.SotsbScrollOops, Msg.SotsbInBundle, Msg.SotsbAgeContinue, Msg.WillYouTake (a leading space Curse's lacks), the camp Fix's 7 Msg.SotsbFix* (s157)
+        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 135, SotsbTextCatalog.PairedWithCotab);
         // The title screen (root:008b): start word, two lines, the menu's prompt and words, the demo loop's prompt, in
         // the code segment's order.
         Assert.Equal([0x0, 0x5, 0x2D, 0x55, 0x64, 0x6E], new[] { "PartyMsg.StartWord", SotsbTextCatalog.TitleLineKey + 1,
             SotsbTextCatalog.TitleLineKey + 2, "PartyMsg.TitlePrompt", "PartyMsg.TitleWords", SotsbTextCatalog.DemoPromptKey }
             .Select(k => SotsbTextCatalog.Image[k]));
+        Assert.Equal(" will you take? ", texts["Msg.WillYouTake"]); // the pool Take's question, DOSBox-X s157
         Assert.Equal(2, texts["PartyMsg.TitleWords"].Split(' ').Length);
         Assert.Contains("Silver Blades", texts[SotsbTextCatalog.TitleLineKey + 1], StringComparison.Ordinal);
         Assert.All(texts.Values, s => Assert.False(string.IsNullOrEmpty(s)));
@@ -147,8 +165,18 @@ public sealed class SotsbProgramImportTests
         var c = Curse.Value!;
         var mine = Blades.Value.Texts();
         var theirs = c.Texts();
-        foreach (var k in SotsbTextCatalog.Overlay.Keys)
+        foreach (var k in SotsbTextCatalog.Overlay.Keys.Where(k => !SotsbTextCatalog.OwnKeys.Contains(k)))
             Assert.Equal(theirs[k], mine[k]);
+    }
+
+    /// <summary>The after-combat results tpov_0072:0518 end the effects DS:1B42 + i (i = 0..10), and the temple's
+    /// disease entry reads DS:1B3E..1B41 (docs/re/sotsb-town.md §3, §5).</summary>
+    [SotsbFact]
+    public void The_after_combat_and_temple_tables_are_the_programs()
+    {
+        var ds = Blades.Value.Program.Ds.ToArray();
+        Assert.Equal(GoldBox.Core.Game.AfterCombat.SotsbEndedEffects, ds[0x1B42..0x1B4D]);
+        Assert.Equal(GoldBox.Core.Game.SotsbTemple.Diseases, ds[0x1B3E..0x1B42]);
     }
 
     [SotsbFact]

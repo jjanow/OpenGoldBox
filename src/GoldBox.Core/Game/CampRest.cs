@@ -118,7 +118,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
 
     /// <summary>The game's interruption cells: Curse's $7ED2 / $7ED3 under Curse's handlers, else PoR's $6DD2 / $6DD3.</summary>
     public static (ushort SafeTicks, ushort Percent) InterruptCells(EclMemory memory) =>
-        memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab
+        memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
             ? (CotabSafeTicksCell, CotabInterruptPercentCell) : (SafeTicksCell, InterruptPercentCell);
 
     /// <summary>Rest ticks per whole-party heal (0x2463D: 0x120, a day of 5-minute ticks).</summary>
@@ -126,8 +126,9 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
 
     public EclMemory Memory { get; } = memory;
 
-    /// <summary>Curse's handlers: the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
-    private bool Cotab => Memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab;
+    /// <summary>Curse's handlers, and SotSB's (its rest unit <c>tpov_010c</c> is Curse's <c>tpov_00b6</c> on its offsets,
+    /// docs/re/sotsb-town.md §2): the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
+    private bool Cotab => Memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb;
 
     public CampState State { get; } = state;
     public CampSpells Spells { get; } = spells;

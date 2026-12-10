@@ -20,6 +20,9 @@ public sealed class EncounterHost : IEclHost
     public const ushort RequestedDistance = 0x6DC0, Distance = 0x6DC1, SearchMode = 0x6DCA, HeadPicture = 0x6DE1,
         TempleFlag = 0x6DE2, ShopFlag = 0x6E6C, OutdoorsFlag = 0x49E6;
 
+    /// <summary>SotSB's vault flag $4CFC (its own cell, stored raw in its $4B00 region; COMBAT clears it).</summary>
+    public const int SotsbVaultCell = 0x4CFC;
+
     /// <summary>
     /// The close-up's head picture cell (255: a whole picture, else the head over BODY) of <paramref name="m"/>'s
     /// dialect: PoR $6DE1; Curse $7EE1, read straight from the area (PICTURE <c>tpov_003c:0873</c> reads area offset
@@ -86,6 +89,9 @@ public sealed class EncounterHost : IEclHost
     public IWallMap? Map { get; set; }
     /// <summary>The current ECL block (DS:84DC), for the wall accessor's edge rule. Default: none (-1).</summary>
     public Func<int> CurrentBlock { get; set; } = () => -1;
+    /// <summary>Whether an off-map square has no wall while block b runs (the wall accessor's edge rule); null: PoR's
+    /// blocks 0 and 10. SotSB: its areas' rule, blocks 0 and 80 (<c>tpov_017e:0697</c> tests DS:A4C2).</summary>
+    public Func<int, bool>? NoWrapOffMap { get; set; }
 
     /// <summary>Problems met (missing data files, …), for tools and tests.</summary>
     public List<string> Diagnostics { get; } = [];
@@ -104,7 +110,7 @@ public sealed class EncounterHost : IEclHost
             Set(Distance, 2);
             return 2;
         }
-        return EncounterRules.ViewDistance(Map, false, p.X, p.Y, p.Facing, CurrentBlock());
+        return EncounterRules.ViewDistance(Map, false, p.X, p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
     }
 
     /// <summary>
@@ -414,10 +420,18 @@ public sealed class EncounterHost : IEclHost
         // Curse tpov_003c:17e4 reads its units in overlay-load brackets (sound.md §6.2): one before the shop, temple,
         // after-combat step or fight, one after it; in the fight branch the after-combat step itself runs inside the
         // second bracket (timer out: a cue there never ticks, the install's tune 0 replaces it) and the third follows it.
+        if (Explore.SotsbPictures.Applies(Memory))
+            Memory.BigPictureCovers = false; // SotSB's COMBAT tpov_0050:1a66, its first store: DS:67EC := 0
         OverlayLoad();
         if (!State.MonstersLoaded && !State.Duel)
         {
-            if (Get(ShopFlag) == 1)
+            // SotSB tpov_0050:1a60: $4CFC (globals 0x3F8) = 1 → 0 and the vault tpov_0066:0060, before the shop's test
+            if (Explore.SotsbPictures.Applies(Memory) && Memory.Cells4900[SotsbVaultCell - 0x4B00] == 1)
+            {
+                Memory.Cells4900[SotsbVaultCell - 0x4B00] = 0;
+                CombatRunner.SotsbVault(State);
+            }
+            else if (Get(ShopFlag) == 1)
             {
                 Set(ShopFlag, 0);
                 CombatRunner.Shop(State);
@@ -443,8 +457,9 @@ public sealed class EncounterHost : IEclHost
                 CombatRunner.Fight(State, fight);
             else
                 CombatRunner.Fight(State);
-            // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3)
-            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+            // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3); SotSB's
+            // tpov_0089:011d the same (DS:67F8 = 1 at :0216)
+            if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
                 Memory.TypesText = true;
             if (CotabSound)
                 Sound.OverlayLoadBegin(); // tpov_003c:17e4: the bracket encloses tpov_0045:17a2
@@ -511,10 +526,14 @@ public sealed class EncounterHost : IEclHost
             Explore.CotabPictures.FreeForFight(Memory); // tpov_005d:1c6e: DS:72AA := 0xFF
         // Curse: DS:4FE2 (its typing flag, PoR's DS:4A00) = 0, the start's first store (tpov_005d:1c41): the fight's
         // texts print whole, with no wait after each character (root:50ae, docs/re/cotab-fight.md)
-        if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        // SotSB: DS:67F8 = 0, the first store of tpov_0097:1564 (the same flag: root:5838 waits per character while set)
+        bool laterGame = Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+        if (laterGame)
             Memory.TypesText = false;
-        // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0).
-        if (Memory.Profile.Name != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && ReadCell(Memory, MoraleThreshold) > 100)
+        // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0); nor has
+        // SotSB's tpov_0097:1564 (its records :09bf read $7EC6 the same way).
+        if (!laterGame && ReadCell(Memory, MoraleThreshold) > 100)
             WriteCell(Memory, MoraleThreshold, 100);
         State.LastThrownItem = null; // DS:5D9A = nil (0xE476)
         State.NotParty.Clear();
@@ -548,9 +567,9 @@ public sealed class EncounterHost : IEclHost
     /// <summary>The after-combat step (GAME.OVR 0x6AA5): <see cref="AfterCombat"/>, then the loot or defeat screen.</summary>
     private void AfterCombatStep()
     {
-        if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
         {
-            AfterCombatStepCotab();
+            AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md §3)
             return;
         }
         var step = new AfterCombat(Memory, State, Random, Diagnostics);
@@ -583,19 +602,23 @@ public sealed class EncounterHost : IEclHost
         {
             Demo = demo,
             RemoveEffect = Vm is { } vm ? (c, id) => vm.Effects.RemoveEffect(c, id) : null,
-            Recalculate = Vm?.CotabStatRecalc,
+            Recalculate = Explore.SotsbPictures.Applies(Memory) ? Vm?.SotsbStatRecalc : Vm?.CotabStatRecalc,
         };
         var outcome = step.Run();
         if (demo)
             return;
         if (!outcome.PartyDefeated || State.Duel)
         {
+            if (Explore.SotsbPictures.Applies(Memory))
+                step.SotsbSweepAmmunition(); // tpov_0072:13e9 before the NPC share (sotsb_after_oracle.py)
             NpcsTakingShare = FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money);
-            CombatRunner.Loot(State, step.CotabSummary(outcome));
+            CombatRunner.Loot(State, Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome) : step.CotabSummary(outcome));
         }
         else
             CombatRunner.PartyDestroyed(State);
         step.Finish(outcome);
+        if (Explore.SotsbPictures.Applies(Memory))
+            Memory.Cells4900[0x4CF5 - 0x4B00] = 0; // SotSB's step clears $4CF5 at its end too (survey-sotsb.md §11e): the summary's no-experience flag (AfterCombat.SotsbNoExperienceCell)
         if (Vm is not null)
             Vm.LeaveArea = outcome.PartyDefeated;
         if (outcome.PartyDefeated)
@@ -641,7 +664,7 @@ public sealed class EncounterHost : IEclHost
                 else
                 {
                     var p = Memory.Position;
-                    p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                    p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                 }
                 break;
             case CallWallAhead:
@@ -651,8 +674,13 @@ public sealed class EncounterHost : IEclHost
                 else if (Memory.ViewMode == 1)
                 {
                     var p = Memory.Position;
-                    p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                    p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                 }
+                break;
+            case CallMirrorDuel or CallSoloFight when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
+                // SotSB's CALL (OVR 0x3FD1) has no $8000 / $8001 case: no duel. Its twin of PoR's duel flag, DS:A4BA, is
+                // only ever cleared (tpov_00a1:057f start-up, :0936 new game, tpov_0050:1d07 the loot exit; s157).
+                Inner.Call(routine);
                 break;
             case CallMirrorDuel:
                 SetUpDuel(true);
@@ -683,7 +711,7 @@ public sealed class EncounterHost : IEclHost
                     if (Map is not null)
                     {
                         var p = Memory.Position;
-                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                     }
                 }
                 Inner.Call(routine);
@@ -696,12 +724,15 @@ public sealed class EncounterHost : IEclHost
                 // raises the position flag (DS:A4CC, tpov_007d:0ec7; EclMemory.Write), so a script that moved the party
                 // sees both fresh after it (survey-sotsb.md §3.3). The accessors :0697 / :079a are PoR's 0x2ED72 /
                 // 0x2EE71 on the map (on the map: the same bytes); off the map they wrap unless DS:A4C2 is 0 or 0x50
-                // (PoR: block 0 or 10) [?] off-map squares as the host's accessors give them. [?] DS:A4AC (2 bytes
-                // zeroed) and DS:8DB6 := 1: not modelled.
+                // (PoR: block 0 or 10) [?] off-map squares as the host's accessors give them. Inside the test (read
+                // s156): DS:A4AC / A4AD zeroed (root:73b4), DS:8DB6 := 1 and the view redraw tpov_0174:0034
+                // (SotsbPictures.ViewRedraw: outdoors the big picture again, else the 3D view).
                 Memory.Position.EventByte = EventByteHere();
                 if (Memory.PictureShown || State.SpriteShown || Memory.ViewRedrawFlags != ViewRedraw.None)
                 {
-                    if (Memory.PictureShown || State.SpriteShown)
+                    Memory.ClearEncounterDraw();
+                    Memory.BigPictureRedraw = true;
+                    if (Explore.SotsbPictures.ViewRedraw(Memory, Vm?.LeaveArea ?? false, null))
                         Ui.RestoreView();
                     Ui.ViewRedrawn();
                     Memory.ViewRedrawFlags = ViewRedraw.None;
@@ -710,7 +741,7 @@ public sealed class EncounterHost : IEclHost
                     if (Map is not null)
                     {
                         var p = Memory.Position;
-                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                     }
                 }
                 Inner.Call(routine);
@@ -762,7 +793,7 @@ public sealed class EncounterHost : IEclHost
         p.X = (byte)x;
         p.Y = (byte)y;
         p.EventByte = EventAt(x, y);
-        p.WallAhead = (byte)EncounterRules.WallAt(Map, x, y, p.Facing, CurrentBlock());
+        p.WallAhead = (byte)EncounterRules.WallAt(Map, x, y, p.Facing, CurrentBlock(), NoWrapOffMap);
     }
 
     /// <summary>The event byte of the party's square on <see cref="Map"/> (accessor 0x2EE71), e.g. for <see cref="EclVm.ScriptSwitchEventByte"/>.</summary>
@@ -866,7 +897,7 @@ public sealed class EncounterHost : IEclHost
     public void Picture(ushort picture)
     {
         byte v = (byte)picture;
-        if (Explore.CotabPictures.Applies(Memory))
+        if (Explore.CotabPictures.Applies(Memory) || Explore.SotsbPictures.Applies(Memory))
         {
             PictureCotab(v);
             return;
@@ -909,15 +940,22 @@ public sealed class EncounterHost : IEclHost
     /// 0); with a head: head + body (<c>tpov_004c:0543</c>).</item>
     /// </list>
     /// </summary>
+    /// <remarks>SotSB's PICTURE <c>tpov_0050:08a8</c> (read s156) is the same on its DS bytes (DS:A4C6 / A4C7 / A4C9 /
+    /// A4AC / A4AD, the head cell EE1), with SotSB's big-picture ids from 0x70, its view redraw <c>tpov_0174:0034</c>
+    /// and DS:67EC set after a big picture other than 121 (<see cref="Explore.SotsbPictures"/>).</remarks>
     private void PictureCotab(byte v)
     {
         var m = Memory;
+        bool sotsb = Explore.SotsbPictures.Applies(m);
         if (v == 255)
         {
             if ((m.PreviousGameMode != 4 || m.GameMode == 4) && (m.PictureShown || State.SpriteShown))
             {
                 m.BigPictureRedraw = true;
-                if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                bool redrawn = sotsb
+                    ? Explore.SotsbPictures.ViewRedraw(m, Vm?.LeaveArea ?? false, null) // tpov_0174:0034
+                    : Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null);
+                if (redrawn)
                     Ui.RestoreView(); // the big picture or the 3D view drawn again over the PIC
                 m.PictureShown = false;
                 State.SpriteShown = false;
@@ -936,10 +974,16 @@ public sealed class EncounterHost : IEclHost
             return;
         }
         m.PictureArmed = true; // DS:8B7D
-        if (v < Explore.CotabPictures.FirstBig)
+        if (v < (sotsb ? Explore.SotsbPictures.FirstBig : Explore.CotabPictures.FirstBig))
         {
-            Explore.CotabPictures.PicLoaded(m, v); // tpov_0110:0103 (PIC)
-            Ui.ShowPicture(v, null); // its first frame at (3, 3) (tpov_0110:000a)
+            Explore.CotabPictures.PicLoaded(m, v); // tpov_0110:0103 (PIC); SotSB tpov_0178:00ec
+            Ui.ShowPicture(v, null); // its first frame at (3, 3) (tpov_0110:000a; SotSB tpov_0178:0000, flag 1)
+            return;
+        }
+        if (sotsb)
+        {
+            Explore.SotsbPictures.ShowBig(m, v); // tpov_0178:08a2, :0910, DS:67EC, DS:8DB6 := 0
+            Ui.RestoreView();
             return;
         }
         Explore.CotabPictures.Load(m, v); // tpov_0110:080c

@@ -58,6 +58,9 @@ public sealed partial class PartyMenuFlow
 
     private string? CT(string key) => Cotab?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
 
+    /// <summary>The icon editor's texts: Curse's, or SotSB's (its <c>tpov_00ef:3dfc</c> shows Curse's words).</summary>
+    private string? IconText(string key) => CT(key) ?? (Sotsb is not null ? ST(key) : null);
+
     /// <summary>
     /// Curse's icon editor line for a menu state (DS:0723 + 41·state, <c>PartyMsg.IconMenu1</c> … <c>5</c> of the
     /// module's texts; a module imported before s117 lacks them and gets our wording with the same hotkeys), built as
@@ -65,7 +68,7 @@ public sealed partial class PartyMenuFlow
     /// Insert at 13), the size line after the other size's word.
     /// </summary>
     private (List<string> Items, string Hotkeys) CotabIconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall) =>
-        PartyMenuTexts.IconMenu(CT("IconMenu" + (int)m), m, highNibble, offersSmall, CT);
+        PartyMenuTexts.IconMenu(IconText("IconMenu" + (int)m), m, highNibble, offersSmall, IconText);
 
     private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
 
@@ -747,5 +750,5 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>The game the menu's Save writes (<see cref="SaveMenu"/>): Curse's, made when needed.</summary>
-    private PorGame? SaveTarget => Cotab is null ? _loaded : CotabGame();
+    private PorGame? SaveTarget => Cotab is not null ? CotabGame() : Sotsb is not null ? SotsbGame() : _loaded;
 }

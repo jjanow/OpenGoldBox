@@ -323,8 +323,6 @@ public class CharacterManagerTests
     /// <summary>A new folder the test run's prune removes later (<see cref="TestImportCache.Prune"/>).</summary>
     internal static string TempDir()
     {
-        var d = Path.Combine(TestImportCache.Root, $"test-{Guid.NewGuid()}");
-        Directory.CreateDirectory(d);
-        return d;
+        return GoldBox.Core.Tests.Support.TestTemp.Create("test-", "D");
     }
 }

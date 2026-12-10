@@ -329,7 +329,7 @@ public sealed partial class FightSpells
     /// <summary>
     /// tpov_00c2:4c42 Fire Shield, on the current character, until done: a player-run caster (+0x198 = 0) picks from the
     /// letter menu <c>tpov_0104:03d8</c> (<see cref="CotabMenu"/>), others by 1d10 (≤ 5 cold, else hot). Hot: effect 0x32;
-    /// cold: 0x36; either then 0x8F; each for the spell's duration (param 0, no removal call, no save). Another letter:
+    /// cold: 0x36; either then 0x8F (SotSB's :4bc9: 0x70); each for the spell's duration (param 0, no removal call, no save). Another letter:
     /// the second menu, whose Y ends the cast with no shield.
     /// </summary>
     private void CotabFireShield(int spell)
@@ -343,7 +343,7 @@ public sealed partial class FightSpells
             {
                 Effects.AddEffectWithMessage(c, k == 'H' ? (byte)0x32 : (byte)0x36, Duration(0x55), 0, false, 0, false,
                     EffectEvent.EffectGained, EffectTexts.ForSpell(spell));
-                Effects.AddEffectWithMessage(c, 0x8F, Duration(0x55), 0, false, 0, false);
+                Effects.AddEffectWithMessage(c, Sotsb ? (byte)0x70 : (byte)0x8F, Duration(0x55), 0, false, 0, false); // SotSB tpov_0113:4bc9: 0x70
                 return;
             }
             if ((CotabMenu?.Invoke(c, 1) ?? 'Y') == 'Y')

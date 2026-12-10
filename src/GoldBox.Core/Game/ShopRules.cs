@@ -61,9 +61,7 @@ public static class ShopRules
         recalculate(c);
         if (!CanCarry(c, item, strengthAllowance))
             return false;
-        var copy = (byte[])item.Clone();
-        Array.Clear(copy, 0x2A, 4); // next = nil
-        c.Items.Add(copy);
+        c.Items.Add(SotsbItems.CopyFor(c, item)); // next = nil (SotSB: a 0x43 record)
         recalculate(c);
         return true;
     }

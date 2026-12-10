@@ -854,7 +854,7 @@ public class ClientResourcesTests
         var d = PorData.Dir!;
         var dir = new PorGameDirectory(d);
         var r = ClientResources.Load(dir);
-        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count, r.Texts.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count, r.Texts.FromGame);
         Assert.Equal(10, r.TempleNames?.Count);
         Assert.NotNull(r.CampMenu);
         Assert.Equal(6, r.CampMenu!.Split(' ').Length);

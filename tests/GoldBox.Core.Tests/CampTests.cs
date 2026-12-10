@@ -125,6 +125,21 @@ public class CampTests
     }
 
     [Fact]
+    public void Sotsbs_timeout_goes_on_at_the_next_record_after_a_removal()
+    {
+        // SotSB tpov_010c:0000 (s157): the next record is kept before the removal; the head is not aged again.
+        var c = Member();
+        c.Effects.Add(Effect(1, 30));
+        c.Effects.Add(Effect(2, 5));
+        c.Effects.Add(Effect(3, 30));
+        var m = Memory(GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13, c);
+        CampTime.TimeOutEffects(m, new CampState(), 1, CampTime.TenMinutes, (x, e) => x.Effects.Remove(e));
+        Assert.Equal(2, c.Effects.Count);
+        Assert.Equal(20, c.Effects[0][1]);
+        Assert.Equal(20, c.Effects[1][1]);
+    }
+
+    [Fact]
     public void In_camp_unflagged_creatures_are_not_aged()
     {
         var c = Member();

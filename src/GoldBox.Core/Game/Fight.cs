@@ -57,8 +57,8 @@ public sealed partial class Fight
     /// SotSB's fight (docs/re/sotsb-party.md §4b "Wiring"): Curse's routines (<see cref="Program"/> stays
     /// <see cref="FightProgram.Cotab"/>) with SotSB's own parts where they were read: the round start
     /// <see cref="FightRules.BeginRoundSotsb(EclCharacter, CombatRecord, FightState, BaseItemTable, EclMemory, Func{ushort, ushort}, IFightEffects, CombatMap)"/>
-    /// and the turn order <see cref="FightRules.TurnOrderSotsb"/> of the loop <c>tpov_0089:011d</c>. Every other step
-    /// runs Curse's port unread against SotSB `[?]`.
+    /// and the turn order <see cref="FightRules.TurnOrderSotsb"/> of the loop <c>tpov_0089:011d</c>; the turn, the AI, the
+    /// menu, the attack and the effect handlers are SotSB's own where they differ (sotsb-party.md §4b).
     /// </summary>
     public bool Sotsb { get; init; }
 
@@ -227,6 +227,8 @@ public sealed partial class Fight
             Round(out done);
             Rounds++;
         }
+        if (Sotsb)
+            EndSotsb(); // Fight.SotsbEnd.cs: tpov_0089:011d after its last round
         return Rounds;
     }
 
@@ -251,9 +253,9 @@ public sealed partial class Fight
     /// SotSB's round (the loop body of <c>tpov_0089:011d</c>): <c>tpov_0151:2b1c</c> (the team count `[?]` read as
     /// Curse's <c>tpov_00ed:2588</c>), the round start <c>tpov_00c9:0000</c> for every creature in list order (DS:7D3C,
     /// link +0x19D) with the square scan on the combat map, the surprise cell [DS:67CA] + 0x596 ($7ECB) cleared, the turn
-    /// order <c>tpov_0089:0741</c> (<see cref="FightRules.TurnOrderSotsb"/>), then <c>tpov_0089:089e</c> per creature in
-    /// that order (ported as Curse's turn <see cref="Turn"/> `[?]`), then the end of round <c>tpov_0089:0f61</c> (as
-    /// Curse's `[?]`). Without a combat map the scan answers "not blocked".
+    /// order <c>tpov_0089:0741</c> (<see cref="FightRules.TurnOrderSotsb"/>), then <c>tpov_0089:089e</c> per slot of
+    /// that order (<see cref="TurnsSotsb"/>, <see cref="TurnSotsb"/>), then the end of round <c>tpov_0089:0f61</c>
+    /// (<see cref="EndOfRoundSotsb"/>). Without a combat map the scan answers "not blocked".
     /// </summary>
     private void RoundSotsb(out bool done)
     {
@@ -265,9 +267,8 @@ public sealed partial class Fight
             else
                 FightRules.BeginRoundSotsb(c, Record(c), State, Items, Memory, Random, Effects, castBlocked: false);
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // tpov_0089:011d: [DS:67CA] + 0x596 := 0
-        foreach (var c in FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random))
-            Turn(c);
-        EndOfRound(out done);
+        TurnsSotsb(FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random));
+        EndOfRoundSotsb(out done);
     }
 
     /// <summary>0x9938: <see cref="CombatRules.NextCreature"/> over the list (1d100 per creature per pick).</summary>
@@ -396,6 +397,8 @@ public sealed partial class Fight
     /// <summary>Done menu, Delay: initiative 1 (acts again after everyone else this round).</summary>
     public void Delay(EclCharacter c)
     {
+        if (Sotsb)
+            DelaySotsb(c); // tpov_0089:1614: to the end of the turn order
         Record(c).InitiativeValue = 1;
         _delayed = true;
     }
@@ -421,6 +424,11 @@ public sealed partial class Fight
     /// </summary>
     public void NoteAttackDirection(EclCharacter attacker, EclCharacter defender)
     {
+        if (Sotsb && NoteSeam is null)
+        {
+            NoteAttackDirectionSotsb(attacker, defender); // tpov_00c9:1638
+            return;
+        }
         if (Cotab)
         {
             if (NoteSeam is { } note)
@@ -454,6 +462,8 @@ public sealed partial class Fight
     /// </summary>
     public FightRules.AttackOutcome Attack(EclCharacter attacker, EclCharacter defender, bool fromBehind = false, byte[]? ammo = null)
     {
+        if (Sotsb && SotsbNoteAndAttackSeam is { } seam) // Fight.SotsbAttack.cs (test seam)
+            return seam(attacker, defender, fromBehind, ammo);
         NoteAttackDirection(attacker, defender);
         return MakeAttack(attacker, defender, fromBehind, ammo);
     }
@@ -499,7 +509,8 @@ public sealed partial class Fight
         {
             var (ax, ay) = fm.Position(attacker);
             var (dx, dy) = fm.Position(defender);
-            fly(FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
+            fly(Sotsb ? FlightAnimation.MissileSotsb(ax, ay, dx, dy, type, SotsbDirection(attacker, defender))
+                : FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
         }
     }
 
@@ -529,6 +540,9 @@ public sealed partial class Fight
     /// </summary>
     public FightRules.AttackOutcome MakeAttack(EclCharacter attacker, EclCharacter defender, bool fromBehind = false, byte[]? ammo = null)
     {
+        if (Sotsb)
+            return MakeAttackSeam?.Invoke(attacker, defender, fromBehind)
+                   ?? MakeAttackSotsb(attacker, defender, fromBehind, ammo); // tpov_00c9:16c7
         if (Cotab)
             return MakeAttackSeam?.Invoke(attacker, defender, fromBehind)
                    ?? MakeAttackCotab(attacker, defender, fromBehind, ammo); // tpov_008d:19db

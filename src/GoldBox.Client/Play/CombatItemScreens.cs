@@ -52,13 +52,17 @@ public sealed class CombatPage
 /// loot) and its words.</summary>
 public static class ItemsPages
 {
+    /// <summary>SotSB's vault (DS:67E7 = 8): the Items page's Drop word is " Deposit" (<c>tpov_0100:136a</c>). Set by
+    /// <see cref="CharacterView.Items"/> around the vault's Items page (the logic thread's).</summary>
+    [ThreadStatic] public static bool SotsbDeposit;
+
     /// <summary>The Items menu's words (0x21F32's strings, unit 0x2103A).</summary>
     public static string Word(CombatText text, ItemsEntry e) => e switch
     {
         ItemsEntry.Ready => text[CombatMsg.ItemsReady].Trim(),
         ItemsEntry.Use => text[CombatMsg.ItemsUse].Trim(),
         ItemsEntry.Trade => text[CombatMsg.ItemsTrade].Trim(),
-        ItemsEntry.Drop => text[CombatMsg.ItemsDrop].Trim(),
+        ItemsEntry.Drop => (SotsbDeposit ? text[CombatMsg.SotsbItemsDeposit] : text[CombatMsg.ItemsDrop]).Trim(),
         ItemsEntry.Halve => text[CombatMsg.ItemsHalve].Trim(),
         ItemsEntry.Join => text[CombatMsg.ItemsJoin].Trim(),
         ItemsEntry.Sell => text[CombatMsg.ItemsSell].Trim(),
@@ -148,6 +152,11 @@ public sealed record PageRequest(IReadOnlyList<string> Entries, string? Prompt, 
     /// their menu ends (0x2D669 runs its menu through 0x2CC8C).
     /// </summary>
     public bool SharedHighlight { get; init; }
+
+    /// <summary>The entry lit when the page opens (0-based), when the program's cell holds one: SotSB's item list menu
+    /// <c>tpov_016b:13ee</c> leaves DS:8A61 alone (PoR's 0x2D669 stores 1), so the turn menu's U (DS:8A61 = 2) opens on
+    /// Use and the page reopens on the last entry taken. Null: the list routine's own start.</summary>
+    public int? StartEntry { get; init; }
 }
 
 public sealed partial class CombatChooser
@@ -162,6 +171,9 @@ public sealed partial class CombatChooser
     internal FightMenu? OpenMenu { set => _menu = value; }
     /// <summary>Items was opened from View (black page), not from the menu's Use (grey).</summary>
     private bool _fromView;
+
+    /// <summary>SotSB: the Items page's lit entry (DS:8A61) where its last menu ended.</summary>
+    private int _sotsbItemsLit;
     /// <summary>The Items list's row (DOSBox-X: it stays where it was between choices).</summary>
     private int _itemRow;
     /// <summary>The cast already announced by the spell list (skipped once by <see cref="Announce"/>).</summary>
@@ -170,7 +182,7 @@ public sealed partial class CombatChooser
     private bool Detect => View.Fight?.List.Any(m => m[FightRules.Hostile] == 0 && m.HasEffect(5)) ?? false;
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames).Trim());
+        AmigaView.Case(ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim());
 
     private string SpellLabel(int spell) =>
         AmigaView.Case(SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture));   // the Amiga draws the stored case
@@ -433,7 +445,7 @@ public sealed partial class CombatChooser
         _viewSwapRow = spare is null ? null : CombatSheet.SpareRow;
         var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16, Portrait = AmigaView.Portrait(c, PortraitsOn()) };
         page.Texts.AddRange(AmigaView.Sheet(CombatSheet.Build(Resources(), c, weapon, armour,
-            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames).Trim()),
+            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim()),
             spare), c, page.AmigaTexts));
         return page;
     }
@@ -572,10 +584,15 @@ public sealed partial class CombatChooser
         ListAnswer? a;
         while (true)
         {
+            bool entering = _itemsShown is null;
             var page = _itemsShown = ItemsPage(c, items);
             View.Page = page;
             View.Mode = CombatMode.Page;
-            a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit) { WeaponMarks = WeaponSetQol.On }) as ListAnswer;
+            // SotSB (tpov_00c9 turn menu U: DS:8A61 = 2; View's I leaves 1): the shared cell, not reset by 13ee
+            int? start = View.Fight?.Sotsb == true ? entering ? (_fromView ? 0 : 1) : _sotsbItemsLit : null;
+            a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit) { WeaponMarks = WeaponSetQol.On, StartEntry = start }) as ListAnswer;
+            if (a is { Action: >= 0 })
+                _sotsbItemsLit = a.Action;
             // Ours, option WEAPON SETS: a mark (M, F, L3, a click on SETS) changes no rule byte; the page again.
             if (a is null || !WeaponSetQol.IsMarkAction(a.Action))
                 break;
@@ -760,8 +777,11 @@ public sealed partial class CombatChooser
             return 0;
         // Curse: :0912's identification (the dual-class cleric). Curse's item use tpov_00af:2478 lists the scroll through
         // tpov_00af:347c(kind 2, page 1) at :24b9 (DS:72B6 := the scroll) → :0a74 mode 2 → :0912(0).
-        var list = CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll),
-            View.Fight?.Spells is FightSpells { Cotab: true });
+        // SotSB (tpov_0100:27b6 → tpov_0100:3b5a): tpov_0113:0b3e mode 7 for a bundle, 2 for another scroll, with
+        // DS:67E7 = 5 (SotsbScrolls)
+        var list = View.Fight?.Spells is FightSpells { Sotsb: true }
+            ? CampSpells.SotsbScrollList(table, c, SotsbItemHandler.ScrollListKind(scroll), scroll, Resources().ItemSlot, inFight: true)
+            : CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll), View.Fight?.Spells is FightSpells { Cotab: true });
         if (list.Count == 0)
             return 0;
         var rows = new List<string>();
@@ -787,7 +807,9 @@ public sealed partial class CombatChooser
             RowActions = new HashSet<int> { 0 },
             Labels = labels,
             Paging = SpellPaging(2),
-            Spell = SpellLists.Layout(c, Resources().Texts, Msg.OnScroll, prompt: true),
+            Spell = SpellLists.Layout(c, Resources().Texts,
+                View.Fight?.Spells is FightSpells { Sotsb: true } && SotsbItemHandler.ScrollListKind(scroll) == 7 ? Msg.SotsbInBundle : Msg.OnScroll,
+                prompt: true),
             Grey = true,
         }) as ListAnswer;
         View.Page = page;

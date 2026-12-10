@@ -1,0 +1,314 @@
+using GoldBox.Client.Play;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Core.Game;
+using GoldBox.Data.Games;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// Secret of the Silver Blades' start menu <c>tpov_00ef:01a1</c> (<see cref="SotsbStartMenu"/>, <see cref="PartyMenuFlow.Sotsb"/>)
+/// with scripted answers: the enabled entries, Load, Remove to the roster (<c>NAME.WHO</c>) through the character gate,
+/// Add from the roster, Exit's two questions; and the title's timing (<see cref="SotsbTitle"/>).
+/// </summary>
+public class SotsbStartMenuFlowTests
+{
+    private static string? Dir()
+    {
+        var d = Environment.GetEnvironmentVariable("GOLDBOX_SOTSB_DIR");
+        return string.IsNullOrWhiteSpace(d) || !Directory.Exists(d) ? null : d;
+    }
+
+    public sealed class SotsbDataFactAttribute : FactAttribute
+    {
+        public SotsbDataFactAttribute()
+        {
+            if (Dir() is null)
+                Skip = "needs GOLDBOX_SOTSB_DIR";
+        }
+    }
+
+    [Fact]
+    public void The_enabled_entries_follow_the_routines_bytes()
+    {
+        static string On(bool[] e) => string.Concat(Enumerable.Range(0, SotsbStartMenu.Count).Where(i => e[i]).Select(i => SotsbStartMenu.Letters[i]));
+        Assert.Equal("CALIE", On(SotsbStartMenu.Enabled(current: false, hallOrFreeTraining: false)));
+        Assert.Equal("CDMVARSBE", On(SotsbStartMenu.Enabled(current: true, hallOrFreeTraining: false)));
+        Assert.Equal("CDMTHVARSBE", On(SotsbStartMenu.Enabled(current: true, hallOrFreeTraining: true)));
+        Assert.Equal(SotsbMenuEntry.InitializeMouse, SotsbStartMenu.EntryOf('i'));
+        Assert.False(SotsbStartMenu.ClearsSaved('S'));
+        Assert.True(SotsbStartMenu.ClearsSaved('B'));
+        Assert.False(SotsbStartMenu.BeginReturns(0, demo: false));
+        Assert.True(SotsbStartMenu.BeginReturns(0, demo: true));
+        Assert.True(SotsbStartMenu.RemoveSetsEmptyFlag(0, ds67F6: false));
+        Assert.False(SotsbStartMenu.RemoveSetsEmptyFlag(0, ds67F6: true));
+        Assert.Equal(0xF7, SotsbAddSources.NpcByte(SotsbAddSources.Mode.Curse));
+        Assert.Equal(0x84, SotsbAddSources.NpcByte(SotsbAddSources.Mode.Curse, faithful: true));
+    }
+
+    [Fact]
+    public void The_add_test_uses_sotsbs_record()
+    {
+        static EclCharacter C(string name, byte npc = 0, byte paladin = 0, byte ranger = 0, byte align = 0)
+        {
+            var r = new byte[EclProfiles.Sotsb13.RecordSize];
+            r[0] = (byte)name.Length;
+            System.Text.Encoding.Latin1.GetBytes(name).CopyTo(r, 1);
+            r[0xFF] = npc;
+            r[0x114] = paladin;
+            r[0x115] = ranger;
+            r[0x120] = align;
+            return new EclCharacter(r, r.Length);
+        }
+        var party = new List<EclCharacter> { C("A", paladin: 3, align: 0) };
+        Assert.True(SotsbStartMenu.AddTest(party, C("B"), 1).Joins);
+        var evil = SotsbStartMenu.AddTest(party, C("E", align: 2), 1);
+        Assert.Equal((false, AddRefusal.Conflict, "A"), (evil.Joins, evil.Refusal, evil.ConflictName));
+        Assert.False(SotsbStartMenu.AddTest(party, C("A", paladin: 3), 1).Joins); // already in
+    }
+
+    [Fact]
+    public void The_title_waits_run_four_times_fast_with_the_music_and_a_key_ends_it()
+    {
+        var t = new SotsbTitle(music: true);
+        t.Advance(TimeSpan.Zero);
+        Assert.Equal(SotsbTitleStep.Logo, t.Step);
+        t.Advance(TimeSpan.FromSeconds(3.76));
+        Assert.Equal(SotsbTitleStep.Castle, t.Step);
+        t.Advance(TimeSpan.FromSeconds(3.75 + 12.5 + 12.5 + 15 + 20 + 0.01));
+        Assert.Equal(SotsbTitleStep.Done, t.Step);
+        Assert.False(t.EndedByKey);
+        var silent = new SotsbTitle(music: false);
+        silent.Advance(TimeSpan.Zero);
+        silent.Advance(TimeSpan.FromSeconds(14.9));
+        Assert.Equal(SotsbTitleStep.Logo, silent.Step);
+        silent.Key(TimeSpan.FromSeconds(15.5));
+        Assert.Equal(SotsbTitleStep.Done, silent.Step);
+        Assert.True(silent.EndedByKey);
+        Assert.Equal(SotsbTitle.CreditTexts, SotsbTitle.CreditLines.Count);
+    }
+
+    [SotsbDataFact]
+    public void Load_remove_to_the_roster_add_back_and_exit()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var art = PorViewArt.Load(content);
+        var temp = Directory.CreateTempSubdirectory("goldbox-sotsb-menu-");
+        try
+        {
+            using var runner = new ScriptRunner();
+            PorGame? game = null;
+            var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
+            player.SaveFolder = temp.FullName;
+            var who = new PorPlayer(player, player, player, player, QuickFight: true);
+            var answers = new Queue<object?>();
+            var asked = new List<PlayerRequest>();
+            bool quit = false;
+            object? Ask(PlayerRequest q)
+            {
+                asked.Add(q);
+                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+            }
+            string roster = Path.Combine(temp.FullName, "characters");
+            var flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
+            {
+                Sotsb = new SotsbMenuHooks
+                {
+                    NewGame = (party, demo) => game = PorGame.SotsbNewGame(content, art, party, who, 1, demo),
+                    Load = l => game = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, $"SAVGAM{l}.DAT"), who, 1),
+                    Save = (l, g) => player.SaveSotsb(l, g, "menu"),
+                    RosterFolder = roster,
+                },
+                SaveSlots = () => ['A'],
+                SaveGame = (l, party, g) => player.SaveSotsb(l, g!, "menu"),
+                Quit = () => quit = true,
+                Resources = player.Resources,
+            };
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(0); // slot A
+            answers.Enqueue(new ListAnswer(0, 5)); // S on Remove (C D M V A R S B E)
+            answers.Enqueue(0); // Pick Character: Select
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 4)); // Add
+            answers.Enqueue(0); // Secret
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the one roster row; six members end the loop
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(0); // Quit to DOS: yes
+            answers.Enqueue(0); // Game NOT saved: quit anyway
+            flow.Run();
+            Assert.True(quit);
+            var menus = asked.OfType<PickRequest>().Where(p => p.TopRow == SotsbStartMenu.FirstRow).ToList();
+            Assert.Equal(5, menus[0].Rows.Count);
+            Assert.Equal(9, menus[1].Rows.Count);
+            Assert.Equal(2, menus[1].Selected); // the list row is kept between passes (DOSBox-X s156)
+            Assert.Single(Directory.GetFiles(roster, "*.WHO"));
+            Assert.Equal(6, flow.Party.Members.Count);
+            Assert.Equal(6, flow.Party.Members.Select(m => m[0x155]).Distinct().Count());
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    /// <summary>Create (tpov_00ef:07c6) from the menu: the four lists, one reroll, the name, the icon editor's Exit, the
+    /// save question: the roster's NAME.WHO holds the record <see cref="SotsbCharacterCreation"/> makes from the same
+    /// generator; then Add it and Modify it (Add on Strength's field, Keep): the record's Strength rises within the
+    /// race's limit and Keep makes it permanent. A loaded member (not Create's experience) is refused.</summary>
+    [SotsbDataFact]
+    public void Create_writes_the_roster_and_modify_changes_the_new_member()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var art = PorViewArt.Load(content);
+        var temp = Directory.CreateTempSubdirectory("goldbox-sotsb-create-");
+        try
+        {
+            using var runner = new ScriptRunner();
+            PorGame? game = null;
+            var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
+            player.SaveFolder = temp.FullName;
+            var who = new PorPlayer(player, player, player, player, QuickFight: true);
+            var answers = new Queue<object?>();
+            var asked = new List<PlayerRequest>();
+            bool quit = false;
+            object? Ask(PlayerRequest q)
+            {
+                asked.Add(q);
+                // the icon editor: its Exit word, then yes
+                if (q is IconRequest ic)
+                    return ic.Hotkeys is { } keys ? keys.IndexOf('E') : 0;
+                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+            }
+            string roster = Path.Combine(temp.FullName, "characters");
+            var ds = GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(content)!;
+            var recalc = GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(content)!;
+            var flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
+            {
+                Sotsb = new SotsbMenuHooks
+                {
+                    NewGame = (party, demo) => game = PorGame.SotsbNewGame(content, art, party, who, 1, demo),
+                    Load = l => game = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, $"SAVGAM{l}.DAT"), who, 1),
+                    Save = (l, g) => player.SaveSotsb(l, g, "menu"),
+                    RosterFolder = roster,
+                    ProgramDs = ds,
+                    Recalc = recalc,
+                },
+                SaveSlots = () => ['A'],
+                SaveGame = (l, party, g) => player.SaveSotsb(l, g!, "menu"),
+                Quit = () => quit = true,
+                Resources = player.Resources,
+            };
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // Create (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // human
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // male
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // the human's third class (fighter)
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the first alignment
+            answers.Enqueue(0); // reroll: yes
+            answers.Enqueue(1); // reroll: no
+            answers.Enqueue("Tester");
+            answers.Enqueue(0); // save Tester: yes
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1)); // Add
+            answers.Enqueue(0); // Secret
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the new roster row
+            answers.Enqueue(new ListAnswer(1, 0)); // Add's list: Exit
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Modify (C D M V A R S B E)
+            answers.Enqueue(0); // Pick Character: Select
+            answers.Enqueue(ModifyKey.Right); // Add on Strength
+            answers.Enqueue(ModifyKey.Keep);
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(0); // Quit to DOS: yes
+            answers.Enqueue(0); // Game NOT saved: quit anyway
+            try
+            {
+                flow.Run();
+            }
+            catch (InvalidOperationException e)
+            {
+                Assert.Fail(e.Message + " after " + string.Join(", ", asked.Select(a => a.GetType().Name)));
+            }
+            Assert.True(quit);
+            Assert.Equal(2, asked.OfType<SheetRequest>().Count());
+            var file = Assert.Single(Directory.GetFiles(roster, "*.WHO"));
+            var saved = File.ReadAllBytes(file);
+            var rng = new TurboPascalRandom(1);
+            var cc = new SotsbCharacterCreation(ds, n => rng.Next((ushort)n), recalc);
+            cc.PickRace(6);
+            cc.PickGender(0);
+            cc.PickClass(cc.ClassChoices()[2]);
+            cc.PickAlignment(cc.AlignmentChoices()[0]);
+            cc.Roll();
+            cc.Roll();
+            cc.Name("Tester");
+            cc.Keep();
+            // the abilities, levels, experience and hit points as the core made them
+            Assert.Equal(cc.Record.AsSpan(0x10, 0x0E).ToArray(), saved.AsSpan(0x10, 0x0E).ToArray());
+            Assert.Equal(cc.Record.AsSpan(0x111, 7).ToArray(), saved.AsSpan(0x111, 7).ToArray());
+            Assert.Equal(cc.Record.AsSpan(0x12C, 4).ToArray(), saved.AsSpan(0x12C, 4).ToArray());
+            Assert.Equal(cc.Record[0x70], saved[0x70]);
+            var m = Assert.Single(flow.Party.Members);
+            byte str = cc.Record[0x11], hi = ds[SotsbCharacterCreation.AbilityLimits + 16 * 6 + 2];
+            Assert.Equal(Math.Min(str + 1, hi), m.Record[0x11]);
+            Assert.Equal(m.Record[0x11], m.Record[0x10]);
+            Assert.Equal(1, m.Record[0x100]);
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    /// <summary>View's spell lists on the start menu (S, <c>PartyMenuFlow.ViewSpells</c>) take SotSB's castable test
+    /// (<c>tpov_0113:0b3e</c> with <c>:0000</c>, <see cref="FightSpells.SotsbCanCast"/>) on a SotSB flow, not Curse's.</summary>
+    [SotsbDataFact]
+    public void The_start_menus_view_lists_use_sotsbs_castable_test()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var resources = ClientResources.Load(content);
+        var flow = new PartyMenuFlow(_ => null, new PartyMenuTexts(null, resources), null, null, new PorRoster(Path.GetTempPath()), 1)
+        {
+            Sotsb = new SotsbMenuHooks
+            {
+                NewGame = (_, _) => throw new InvalidOperationException(),
+                Load = _ => throw new InvalidOperationException(),
+                Save = (_, _) => null,
+                RosterFolder = Path.GetTempPath(),
+            },
+            Resources = resources,
+        };
+        var spells = flow.ViewSpells(resources.Spells!, resources);
+        Assert.NotNull(spells.SotsbCastable);
+        Assert.Null(spells.CotabCastable);
+    }
+
+    /// <summary>
+    /// The demo (<c>tpov_0050:3db9</c> with DS:67E9 set): script 3's entry runs, then no command loop (:3e95) and the area
+    /// loop returns, so START shows the title again (<c>root:008b</c>); the Client's loop counts as ended there
+    /// (<see cref="EclVm.DemoEntryRan"/>), which takes the explore screen back to the title (<c>Program.SotsbMenuAfter</c>).
+    /// </summary>
+    [SotsbDataFact]
+    public void The_demo_ends_the_area_loop_after_its_entry()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var art = PorViewArt.Load(content);
+        using var runner = new ScriptRunner();
+        PorGame? game = null;
+        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game, TypesText = false };
+        var who = new PorPlayer(player, player, player, player, QuickFight: true);
+        game = PorGame.SotsbNewGame(content, art, new EclParty(), who, 1, demo: true);
+        runner.Start(() => game.RunSotsbBegin());
+        for (int asked = 0; runner.Busy && asked < 20000; asked++)
+        {
+            if (runner.Pending is null)
+            {
+                Thread.Sleep(1);
+                continue;
+            }
+            runner.Answer(null);
+        }
+        Assert.Null(runner.Fault);
+        Assert.False(runner.Busy);
+        Assert.Equal(3, game.Vm.CurrentScript);
+        Assert.True(game.Vm.NewGameAlternate);
+        Assert.True(game.Loop.Ended);
+    }
+}

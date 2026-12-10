@@ -41,11 +41,18 @@ public static class SotsbFight
         {
             Tables = Tables(ds),
             Spells = table,
-            Items = items,
+            Items = items.Sotsb ? items : items.WithSotsbTypes(), // arrows 0x1E, bolts 0x0C, scrolls by type
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             TurnUndead = null, // SotSB has no turning (sotsb-program-tables.md §5)
             Program = FightProgram.Cotab,
             Sotsb = true,
+            SotsbSpellBytes = ds.AsSpan(spells.DsOffset, 16 * (profile.SpellCount + 1)).ToArray(),
+            // The item handler's kind 1 (tpov_0100:1a23) reads the magic-user gains DS:5448 + 7 × level + 5.
+            SotsbMageGains = rules.LevelStats is { SlotGains: { Count: > 0 } }
+                ? ds.AsSpan(SotsbItemHandler.MageGainsDs, 7 * 128).ToArray() : null,
+            // The ability recalculation's class table DS:4CA9 (tpov_0145:16c0's Constitution branch).
+            SotsbClassLevels = rules.LevelStats is { ClassLevels: { DsOffset: SotsbAbilities.ClassLevelsDs } cl } && cl.Levels.Length >= SotsbAbilities.ClassLevelsLength
+                ? [.. cl.Levels.Take(SotsbAbilities.ClassLevelsLength).Select(v => (byte)v)] : null,
         };
     }
 

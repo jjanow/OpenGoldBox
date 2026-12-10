@@ -128,12 +128,24 @@ in the run's own TMPDIR and XDG folders, with `GOLDBOX_TEST_RUN` in every test c
 run, build or game copy is reused, and the user's own settings are never read (user, s128: finding bugs comes before
 speed, always). It fails on a failed test and on any test skipped for missing data, lists every other skip, and
 retries only the build or test run that crashed with "Internal CLR error". About a minute; a run takes ~43,000
-inodes of the `/tmp` tmpfs, so remove RUNDIR (by its literal path) once read. Lanes keep running only the classes
-they touched (`--filter`).
+inodes of the `/tmp` tmpfs, so the script removes RUNDIR itself once the results are printed (a failed run keeps its
+small `*.trx` and `*.log` files in `RUNDIR.failed`; remove that folder by its literal path once read). Lanes keep
+running only the classes they touched (`--filter`).
 
 The test caches (`Support/TestImportCache.cs`, linked into the Client tests too) key every import by the game files
 and a hash of the built `GoldBox.Core` and `GoldBox.Data` assemblies (s128: the key had hashed `GoldBox.Data` only,
 and the Client tests used the player's cache, whose key holds no code hash, only `PorImporter.ImporterName`).
+
+**Temp files (user rule, 2026-12-10: `/tmp` is a RAM-backed tmpfs shared by every session):** code that makes temp files
+removes them itself, and a reusable cache has a pruning rule. Tests make scratch folders with
+`TestTemp.Create(prefix)` (same file as `TestImportCache`; a new folder under `/tmp/goldbox-tests`, removed when the
+test process exits) or register one they name themselves with `TestTemp.Track(path)`; a test that uses its own
+`IDisposable` or `try/finally` removes its folder there. `Directory.CreateTempSubdirectory` folders are deleted by their
+tests. Only the shared import caches stay (`TestImportCache.Import`, `PorData`'s release copy). `TestImportCache.Prune`
+(once, when the test assembly loads) removes, by exact name pattern, every folder the tests create that no run has
+touched for `KeepFor` (3 h), and a superseded build's import (same name and game key, another build, a newer one
+existing) after `KeepSupersededFor` (30 min) unused; this build's folders and any a run is touching stay. A new kind
+of test folder needs its prefix added to `TestEntry` in `TestImportCache.cs`. Never move test temp work to the SSD.
 
 `tests/GoldBox.Core.Tests` contains three kinds of tests:
 

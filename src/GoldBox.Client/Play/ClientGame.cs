@@ -73,13 +73,4 @@ public static class ClientGame
         var line = $"{what.ToUpperInvariant()}: NOT READ YET";
         return line.Length <= 40 ? line : line[..40];
     }
-
-    /// <summary>
-    /// Why the Client cannot start a SotSB run as asked, or null when it can. Only a save starts SotSB: its start menu
-    /// (START's main program, Create, the roster) and an <c>--area</c> jump (no SotSB entry on the host) are not read.
-    /// </summary>
-    public static string? SotsbStartRefusal(bool atMenu, bool area) =>
-        atMenu ? NotRead("the start menu (START's main program, Create, the roster)") + ": start with --save"
-        : area ? NotRead("an --area jump (the host has no SotSB area entry)") + ": start with --save"
-        : null;
 }

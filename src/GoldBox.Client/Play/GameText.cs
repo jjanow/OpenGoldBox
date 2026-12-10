@@ -8,6 +8,16 @@ public enum Msg
     // Temple (0x4577–0x4F44, 0x5205)
     CureAnyway, WillOnlyCost, GoldPieces, PayForCure, TempleNoMoney, IsCured, HowCanWeHelp,
     NotBlind, NotDiseased, NotDead, NotPoisoned, NotCursed, NotStoned, TempleMoneyLeft, TempleGoBack,
+    // SotSB's temple (tpov_006c, free) and Buy's purchase line (tpov_0079:0469)
+    SotsbCanSee, SotsbHealed, SotsbMustBeRaised, SotsbStonemason, SotsbNotHere, SotsbNoNeed, SotsbFullyHealed,
+    SotsbCannotBeRaised, SotsbResurrected, SotsbNoLongerPoisoned, SotsbCurseLifted, SotsbStoneCured, SotsbBuys, SotsbBuysA,
+    SotsbNotBlind, SotsbNotDiseased, SotsbNotDead, SotsbNotPoisoned, SotsbNotCursed, SotsbNotStoned, SotsbIsCured,
+    // SotSB's camp Fix (tpov_00e1:2876–:28f0)
+    SotsbFixHealed, SotsbFixFlesh, SotsbFixDetoxified, SotsbFixRaised, SotsbFixCurse, SotsbFixDisease, SotsbFixSight,
+    // SotSB's after-combat summary tpov_0072:09d7, row 10: DS:0310, CS:09D3 (when nothing was found), DS:0326
+    SotsbFoundTreasure, SotsbFoundNo, SotsbFoundEnd,
+    // SotSB's character page tpov_0100:0041 / :078e labels (CS strings of tpov_0100)
+    SotsbSheetStatus, SotsbSheetYears, SotsbSheetLevel, SotsbSheetExperience, SotsbSheetStr, SotsbSheetInt, SotsbSheetWis, SotsbSheetDex, SotsbSheetCon, SotsbSheetCha, SotsbSheetHitPoints, SotsbSheetArmorClass, SotsbSheetEncumbrance, SotsbSheetThac0, SotsbSheetMovement, SotsbSheetDamage,
     // After combat (0x5DBB–0x6A8B)
     LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
     LootTitle, ItemsHeader, TakePrompt, TreasureLeft, ClaimTreasure, TakesShare, ShareContinue, EndTitle, MonstersRejoice,
@@ -43,6 +53,8 @@ public enum Msg
     // Spell lists and the cast (0x23973–0x27C16)
     SpellsWord, InMemory, InSpellBook, OnScroll, OnScrolls, ToBeMemorised, ToBeScribed, ChooseSpell, CastAction, MemoriseAction,
     ScribeAction, CastOnWhom, CombatOnly, LoseIt, Casts, ThatItem, CombatOnlyItem, UseIt,
+    // SotSB's list title for a bundle's spells (tpov_0100:3b5a kind 7, CS:3B1D)
+    SotsbInBundle,
     // Character view (0x2103A–0x21AC7)
     Age, Str, Int, Wis, Dex, Con, Cha, Level, Exp, Status, Encumbrance, Movement, ViewPrompt,
     NpcTag, WeaponLabel, ArmorLabel, AcLabel, HpLabel, Thac0Label, DamageLabel,
@@ -74,6 +86,10 @@ public sealed class GameText
     public static readonly IReadOnlySet<Msg> CotabOnly = new HashSet<Msg> { Msg.NpcHidesShare, Msg.NpcHis, Msg.NpcHer, Msg.NpcShareEnd, Msg.DruidSpells,
         Msg.CotabPicsOn, Msg.CotabPicsOff, Msg.CotabAnimationOn, Msg.CotabAnimationOff };
 
+    /// <summary>Keys only SotSB's program has (the temple's and Buy's <c>Msg.Sotsb*</c> texts, s156): PoR and Curse find none.</summary>
+    public static readonly IReadOnlySet<Msg> SotsbOnly =
+        Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Sotsb", StringComparison.Ordinal)).ToHashSet();
+
     private static readonly Dictionary<Msg, string> Table = new()
     {
         [Msg.CureAnyway] = "CAST THE CURE ANYWAY:",
@@ -91,6 +107,53 @@ public sealed class GameText
         [Msg.NotStoned] = "IS NOT STONE.",
         [Msg.TempleMoneyLeft] = "THERE IS MONEY LEFT IN THE POOL.",
         [Msg.TempleGoBack] = "GO BACK FOR IT?",
+        [Msg.SotsbSheetStatus] = "STATE:",
+        [Msg.SotsbSheetYears] = " OLD",
+        [Msg.SotsbSheetLevel] = "LVL",
+        [Msg.SotsbSheetExperience] = "EXP:",
+        [Msg.SotsbSheetStr] = "ST  ",
+        [Msg.SotsbSheetInt] = "IN  ",
+        [Msg.SotsbSheetWis] = "WI  ",
+        [Msg.SotsbSheetDex] = "DX  ",
+        [Msg.SotsbSheetCon] = "CN  ",
+        [Msg.SotsbSheetCha] = "CH  ",
+        [Msg.SotsbSheetHitPoints] = "HP ",
+        [Msg.SotsbSheetArmorClass] = "AC",
+        [Msg.SotsbSheetEncumbrance] = "LOAD",
+        [Msg.SotsbSheetThac0] = "TO HIT  ",
+        [Msg.SotsbSheetMovement] = "MOVE",
+        [Msg.SotsbSheetDamage] = "DMG",
+        [Msg.SotsbFoundTreasure] = "THE PARTY GETS ",
+        [Msg.SotsbFoundNo] = "NO ",
+        [Msg.SotsbFoundEnd] = "LOOT!",
+        [Msg.SotsbCanSee] = "SEES AGAIN.",
+        [Msg.SotsbFixHealed] = "IS MADE WHOLE.",
+        [Msg.SotsbFixFlesh] = "IS FLESH ONCE MORE.",
+        [Msg.SotsbFixDetoxified] = "IS RID OF POISON.",
+        [Msg.SotsbFixRaised] = "RETURNS TO LIFE.",
+        [Msg.SotsbFixCurse] = "IS FREED OF A CURSE.",
+        [Msg.SotsbFixDisease] = "IS RID OF DISEASE.",
+        [Msg.SotsbFixSight] = "CAN SEE ONCE MORE.",
+        [Msg.SotsbHealed] = "IS HEALED.",
+        [Msg.SotsbMustBeRaised] = "IS DEAD: RAISE FIRST.",
+        [Msg.SotsbStonemason] = "IS STONE: NOT HEALED HERE.",
+        [Msg.SotsbNotHere] = "IS GONE.",
+        [Msg.SotsbNoNeed] = "IS NOT WOUNDED.",
+        [Msg.SotsbFullyHealed] = "IS WHOLLY HEALED.",
+        [Msg.SotsbCannotBeRaised] = "CANNOT RISE AGAIN.",
+        [Msg.SotsbResurrected] = "LIVES AGAIN.",
+        [Msg.SotsbNoLongerPoisoned] = "IS FREE OF POISON.",
+        [Msg.SotsbCurseLifted] = "IS FREE OF THE CURSE.",
+        [Msg.SotsbStoneCured] = "IS FLESH AGAIN.",
+        [Msg.SotsbBuys] = " TAKES ",
+        [Msg.SotsbBuysA] = " TAKES A ",
+        [Msg.SotsbNotBlind] = "IS NOT BLIND.",
+        [Msg.SotsbNotDiseased] = "IS NOT SICK.",
+        [Msg.SotsbNotDead] = "IS NOT DEAD.",
+        [Msg.SotsbNotPoisoned] = "IS NOT POISONED.",
+        [Msg.SotsbNotCursed] = "IS NOT CURSED.",
+        [Msg.SotsbNotStoned] = "IS NOT STONE.",
+        [Msg.SotsbIsCured] = "IS HEALED.",
         [Msg.LostDuel] = "THE DUEL IS LOST.",
         [Msg.RiverBlocks] = "THE RIVER BLOCKS THE WAY.",
         [Msg.NoAreaMapHere] = "NO AREA MAP HERE.",
@@ -197,6 +260,7 @@ public sealed class GameText
         [Msg.InMemory] = "ready",
         [Msg.InSpellBook] = "in the book",
         [Msg.OnScroll] = "on scroll",
+        [Msg.SotsbInBundle] = "in bundle",
         [Msg.OnScrolls] = "on scrolls",
         [Msg.ToBeMemorised] = "to learn",
         [Msg.ToBeScribed] = "to copy",

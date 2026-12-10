@@ -59,6 +59,10 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// (<c>tpov_0039:0632</c> ends with root:56e2; DOSBox-X s120: rows 0–23 black).</summary>
     public bool BlankScreen { get; init; }
 
+    /// <summary>Lines drawn on the <see cref="BlankScreen"/> (SotSB's title lines on rows 22 / 23 of the title menu,
+    /// root:008b: root:575d(text, background, foreground, row, column)): row, column, text, foreground, background.</summary>
+    public IReadOnlyList<(int Row, int Column, string Text, byte Foreground, byte Background)>? BlankLines { get; init; }
+
     /// <summary>The question stands in the party menu's empty frame: no menu entries or party list behind it (Curse's
     /// Add source question; DOSBox-X s122).</summary>
     public bool EmptyFrame { get; init; }
@@ -82,6 +86,21 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// selection").
     /// </summary>
     public bool ExtendedKeysPickFirst { get; init; }
+
+    /// <summary>
+    /// Secret of the Silver Blades' member pick <c>tpov_0100:39ae</c> (<see cref="GoldBox.Core.Game.PartySelection.SelectSotsb"/>):
+    /// the program's member keys are the extended Up / Down (0x48 / 0x50), so with <see cref="ExtendedKeysPickFirst"/>
+    /// every other code, keypad 7 / 1's 0x47 / 0x4F too, answers <see cref="FirstMember"/>. Set by
+    /// <see cref="SotsbMembers(bool)"/> with <see cref="UpAnswer"/> / <see cref="DownAnswer"/>; the Client's Home / End and
+    /// the pad's shoulders still pick the previous / next member.
+    /// </summary>
+    public bool SotsbMemberKeys { get; init; }
+
+    /// <summary>A copy of this menu with SotSB's member keys (Up / Down: the previous / next member) when
+    /// <paramref name="on"/>; itself otherwise.</summary>
+    public ChoiceRequest SotsbMembers(bool on) => on
+        ? this with { UpAnswer = PreviousMember, DownAnswer = NextMember, SotsbMemberKeys = true }
+        : this;
 
     /// <summary>
     /// The menu's own answer for an extended key, by the scan code the program would get (<see cref="Input.DosKeys.ExtendedScan"/>,

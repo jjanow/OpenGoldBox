@@ -392,6 +392,42 @@ public class SotsbVmTests(ITestOutputHelper output)
         Assert.Empty(rig2.Host.Calls);
     }
 
+    private sealed class AllWalls : GoldBox.Core.Game.IWallMap
+    {
+        public int WallType(int x, int y, int face) => 3;
+    }
+
+    /// <summary>The wall accessor tpov_017e:0697 off the map: no wall while DS:A4C2 is 0 or 80 (SotSB's areas' rule, which
+    /// the host's CALL $C018 / $2DCB re-reads take: EncounterHost.NoWrapOffMap), else wrapped (block 10 is PoR's, not
+    /// SotSB's).</summary>
+    [Theory]
+    [InlineData(80, 0)]
+    [InlineData(0, 0)]
+    [InlineData(10, 3)]
+    [InlineData(16, 3)]
+    public void The_wall_accessor_off_the_map_follows_sotsbs_blocks(int block, int want)
+    {
+        Func<int, bool> sotsb = b => GoldBox.Data.Module.Sotsb.SotsbImporter.NoWrapScripts.Contains(b);
+        Assert.Equal(want, GoldBox.Core.Game.EncounterRules.WallAt(new AllWalls(), -1, 3, 0, block, sotsb));
+    }
+
+    /// <summary>LOADFILES' re-read (tpov_0050:0c9f, read s156): the map loader tpov_017e:130a copies the four planes and
+    /// sets the map id; neither reads the wall ahead DS:89DA ($C04E) or the event byte DS:89DB ($C04F) again (the
+    /// tail after both ran in game mode 3, root:1c69, tpov_0151:07c4 and the position line tpov_0151:316a, calls neither
+    /// accessor tpov_017e:0697 / :079a, one call level deep). Pinned on the VM (the scripted host). They keep the old map's values until a step, a turn or
+    /// CALL $C018 / $2DCB.</summary>
+    [Fact]
+    public void Loadfiles_does_not_reread_the_wall_ahead_or_the_event()
+    {
+        var rig = Rig(Asm().Op(EclOpcodes.LoadFiles, Imm8(49), Imm8(0), Imm8(1)).Op(EclOpcodes.Exit));
+        rig.Memory.Write(0x4BE6, 1);
+        rig.Memory.Position.WallAhead = 7;  // $C04E
+        rig.Memory.Position.EventByte = 9;  // $C04F
+        rig.Run();
+        Assert.Equal(["LoadMap 49"], rig.Host.Calls);
+        Assert.Equal((7, 9), (rig.Memory.Position.WallAhead, rig.Memory.Position.EventByte));
+    }
+
     [Theory]
     [InlineData(0, 0, 0, 10, 20, 30, "LoadWallSet 1 10|LoadWallSet 2 20|LoadWallSet 3 30")]
     [InlineData(0, 0, 0, 255, 127, 30, "LoadWallSet 1 empty|LoadWallSet 2 empty|LoadWallSet 3 30")]
@@ -487,6 +523,35 @@ public class SotsbVmTests(ITestOutputHelper output)
         Assert.Single(b.Items);
         Assert.Equal(1, p.CurrentIndex); // restored
         Assert.Contains(rig.AllDiagnostics, d => d.Contains("0x28D70"));
+    }
+
+    /// <summary>tpov_0050:36c8: a readied item goes through Ready / unready tpov_0100:1c0f first (the member current):
+    /// unreadied, and a cursed one keeps +0x34 with "It's Cursed" (the item is removed either way); a handler kind
+    /// (+0x3E above 0x7F) reports the unported tpov_0100:1a23.</summary>
+    [Fact]
+    public void Destroyitems_unreadies_a_readied_item_first()
+    {
+        static byte[] Item(byte type, byte cursed, byte kind = 0)
+        {
+            var it = new byte[EclCharacter.ItemRecordSize];
+            it[0x2E] = type;
+            it[0x34] = 1;
+            it[0x36] = cursed;
+            it[0x3E] = kind;
+            return it;
+        }
+        var plain = Item(5, 0, 0x89);
+        var cursed = Item(5, 1);
+        var a = Member("A");
+        a.Items.AddRange([plain, cursed]);
+        var p = Party(a);
+        var rig = Rig(Asm().Op(EclOpcodes.DestroyItems, Imm8(5)).Op(EclOpcodes.Exit), m => m.Party = p);
+        new GoldBox.Core.Game.SotsbRecalc(new byte[0x10000]).Attach(rig.Vm);
+        rig.Run();
+        Assert.Empty(a.Items);
+        Assert.Equal((0, 1), (plain[0x34], cursed[0x34]));
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("1a23") && d.Contains("kind 9"));
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("0x28D70"));
     }
 
     [Fact]

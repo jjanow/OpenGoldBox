@@ -10,10 +10,13 @@ namespace GoldBox.Client.Play;
 /// program's (docs/re/shop-format.md, combat-format.md "After combat"); the screens keep the explore layout (party
 /// list on the right, text window, menu on the bottom line), lists and the character view are full-screen pages.
 /// </summary>
-public static class VenueScreens
+public static partial class VenueScreens
 {
     /// <summary>The shop and loot menus compare the key with G / O for the party selection (0x7415, 0x66E4).</summary>
     private const string MemberLetters = "GO";
+
+    /// <summary>The letters G / O as Home / End where PoR's loops test them; SotSB's member keys are extended only.</summary>
+    private static string? Letters(TradeContext t) => t.Sotsb ? null : MemberLetters;
 
     /// <summary>Answers past a shop or temple line: Take and Share, which the loop runs whatever the line shows.</summary>
     private const int VenueOffLine = 200;
@@ -27,10 +30,14 @@ public static class VenueScreens
     /// Share whether or not the word is on the line, F7 (0x41) Appraise, keypad 7 / 1 (Home / End, 0x47 / 0x4F) the
     /// party selection. Keys with a Client meaning keep it (<c>ExploreScreen.MenuExtendedAnswer</c>).
     /// </summary>
-    private static Func<byte, int?> VenueKeys(string[] menu, string letters) => scan => (char)scan switch
+    /// SotSB (<paramref name="sotsb"/>; the temple <c>tpov_006c:0c89</c>, the shop <c>tpov_0079:0804</c>): the same rule
+    /// with its member pick <c>tpov_0100:39ae</c> on H / P (0x48 / 0x50, Up / Down and keypad 8 / 2) where PoR has G / O.
+    private static Func<byte, int?> VenueKeys(string[] menu, string letters, bool sotsb = false) => scan => (char)scan switch
     {
-        'G' => ChoiceRequest.PreviousMember,
-        'O' => ChoiceRequest.NextMember,
+        'G' when !sotsb => ChoiceRequest.PreviousMember,
+        'O' when !sotsb => ChoiceRequest.NextMember,
+        'H' when sotsb => ChoiceRequest.PreviousMember,
+        'P' when sotsb => ChoiceRequest.NextMember,
         var k when letters.Contains(k) => Array.FindIndex(menu, w => w[0] == k) is var i and >= 0 ? i
             : k == 'T' ? VenueOffLine : k == 'S' ? VenueOffLine + 1 : k == 'B' ? VenueOffLine + 2 : null,
         _ => null,
@@ -64,8 +71,8 @@ public static class VenueScreens
             string[] menu = money
                 ? ["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"]
                 : ["BUY", "VIEW", "POOL", "APPRAISE", "EXIT"];
-            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: MemberLetters,
-                extendedKeys: VenueKeys(menu, "BVTSAE"));
+            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: Letters(t),
+                extendedKeys: VenueKeys(menu, "BVTSAE", t.Sotsb), sotsbMembers: t.Sotsb);
             if (t.SelectMember(i))
                 continue;
             switch (VenueWord(menu, i))
@@ -96,6 +103,11 @@ public static class VenueScreens
     /// </summary>
     public static void Buy(TradeContext t)
     {
+        if (t.Sotsb)
+        {
+            SotsbBuy(t);
+            return;
+        }
         if (t.Cotab)
         {
             CotabBuy(t);
@@ -123,6 +135,40 @@ public static class VenueScreens
                     RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]); // the copy step's refusal, 0x6F39
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// SotSB's Buy (<c>tpov_0079:0469</c>, <see cref="SotsbShop"/>): Curse's with 38-column rows, the class 16, the gold
+    /// truncated and the purchase line on row 24 ("NAME buys a ITEM"). A shop of a class Buy does not know charges the
+    /// price shown (the program: its stack's residue, an original bug).
+    /// </summary>
+    private static void SotsbBuy(TradeContext t)
+    {
+        int position = 0, cls = t.CotabPriceClass;
+        while (t.Current is { } c && t.Treasure.Count > 0)
+        {
+            ShopRules.PriceStock(t.Treasure);
+            var rows = t.Treasure.Select(it => SotsbShop.ListRow(t.StoredItemName(it),
+                SotsbShop.Price(SotsbShop.Value(it), cls))).ToList();
+            var page = ItemPage(t, t.Text[Msg.ShopTitle], "BUY", rows, position);
+            var a = t.Dialog.Page(page);
+            if (a.Action != 0 || a.Row < 0 || a.Row >= t.Treasure.Count)
+                return;
+            position = a.Row;
+            var item = t.Treasure[a.Row];
+            var r = SotsbShop.Buy(c, t.Pool, item, SotsbShop.Price(SotsbShop.Value(item), cls),
+                (m, it) =>
+                {
+                    t.Recalculate(m);
+                    return ShopRules.CanCarry(m, it, Carrying.StrengthAllowance(m));
+                }, t.Recalculate);
+            if (r == SotsbShop.BuyResult.NotEnoughMoney)
+                RowMessageOver(t, page, t.Text[Msg.ShopNoMoney]);
+            else if (r == SotsbShop.BuyResult.CannotCarry)
+                RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]);
+            else
+                RowMessageOver(t, page, AmigaView.Case(c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)));
         }
     }
 
@@ -173,12 +219,12 @@ public static class VenueScreens
     /// </summary>
     public static ListRequest ItemPage(TradeContext t, string title, string word, IReadOnlyList<string> rows, int position,
         string? prompt = null) =>
-        new([], rows, [word, "EXIT"], 1, FirstRow: t.Cotab ? CotabItemPageFirstRow : ItemPageFirstRow)
+        new([], rows, [word, "EXIT"], 1, FirstRow: t.Cotab || t.Sotsb ? CotabItemPageFirstRow : ItemPageFirstRow)
         {
             Selected = position,
             RowActions = new HashSet<int> { 0 },
-            Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, t.Cotab ? CotabItemPageRows : ItemPageRows, 1),
-            Spell = new SpellPageLayout("", 15, t.Cotab ? "" : AmigaView.Case(title.Trim()))
+            Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, t.Cotab || t.Sotsb ? CotabItemPageRows : ItemPageRows, 1),
+            Spell = new SpellPageLayout("", 15, t.Cotab || t.Sotsb ? "" : AmigaView.Case(title.Trim()))
             {
                 CentredTitle = true,
                 AmigaTitlePen = AmigaView.On ? WindowTitlePen : null,
@@ -283,8 +329,8 @@ public static class VenueScreens
             string[] menu = money
                 ? ["HEAL", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"]
                 : ["HEAL", "VIEW", "POOL", "APPRAISE", "EXIT"];
-            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: MemberLetters,
-                extendedKeys: VenueKeys(menu, "BVTSAE"));
+            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: Letters(t),
+                extendedKeys: VenueKeys(menu, "BVTSAE", t.Sotsb), sotsbMembers: t.Sotsb);
             if (t.SelectMember(i))
                 continue;
             switch (VenueWord(menu, i))
@@ -427,6 +473,11 @@ public static class VenueScreens
     /// </summary>
     public static void HealList(TradeContext t)
     {
+        if (t.Sotsb)
+        {
+            SotsbHealList(t); // tpov_006c:09c5: free, eleven rows
+            return;
+        }
         var names = (t.TempleNames ?? (t.Cotab ? CotabCures : OurCures)).Select(n => AmigaView.Case(n)).ToList();
         int position = 0; // [bp−0xC]: 0 on entry (see above), then the row the list returns
         int entries = t.Cotab ? CotabVenues.HealRows : 9; // Curse (tpov_0042:0b11): ten cures, no Leave row
@@ -582,7 +633,9 @@ public static class VenueScreens
             t.ShowWindow(null);
         }
         Summary(t, outcome, duel);
-        LootMenu(t);
+        // SotSB's step runs its loot menu tpov_0072:0fb0 only with money or items left (DS:59C2 / 59C3)
+        if (!t.Sotsb || t.PoolHasMoney || t.Treasure.Count > 0)
+            LootMenu(t);
     }
 
     /// <summary>
@@ -599,6 +652,11 @@ public static class VenueScreens
     {
         var d = t.Dialog;
         d.Text.Clear();
+        if (outcome.SotsbSummary)
+        {
+            SotsbSummary(t, outcome);
+            return;
+        }
         Msg result = outcome.HostileFound || duel
             ? duel ? (outcome.Won ? Msg.WonDuel : Msg.LostDuel) : Msg.PartyWon
             : outcome.PartyFled ? Msg.PartyFled : Msg.FoundTreasure;
@@ -654,8 +712,10 @@ public static class VenueScreens
                 ? menu.IndexOf(w) is var k and >= 0 ? k : LootOffLine + Array.IndexOf(LootOffLineWords, w)
                 : null;
             // 0x659D passes the animate flag 1: the loot picture (PIC 1) animates while the menu waits.
-            int i = t.Dialog.Menu(menu, cancel: menu.Count - 1, partySelect: true, memberLetters: MemberLetters, animates: true,
-                extendedKeys: Extended);
+            // SotSB's loot menu tpov_0072:0fb0 tests its letters only for a plain key: every extended key goes to its
+            // member pick tpov_0100:39ae (Up / Down the previous / next member, any other the head).
+            int i = t.Dialog.Menu(menu, cancel: menu.Count - 1, partySelect: true, memberLetters: Letters(t), animates: true,
+                extendedKeys: t.Sotsb ? null : Extended, sotsbMembers: t.Sotsb, pickFirst: t.Sotsb);
             if (t.SelectMember(i))
                 continue;
             switch (i >= LootOffLine ? LootOffLineWords[i - LootOffLine] : menu[Math.Clamp(i, 0, menu.Count - 1)])
@@ -695,7 +755,7 @@ public static class VenueScreens
     /// Home / End pick the member, 0x23819) with the party list drawn after every key, until Exit or until either the
     /// money or the items are gone: then back to the loot menu.
     /// </summary>
-    public static void LootTake(TradeContext t)
+    public static void LootTake(TradeContext t, int sotsbCoinWord = 0)
     {
         LootRules.Take(new LootRules.TakeSteps
         {
@@ -706,8 +766,11 @@ public static class VenueScreens
                 // (0x6315–0x6354) compares the byte with M / I / E / G / O whatever the extended flag (s53 rule): PgUp
                 // and keypad 9 (0x49) take items, keypad 7 / 1 pick the member; Right (0x4D = M) keeps moving the lit word.
                 string[] words = ["MONEY", "ITEMS", "EXIT"];
+                // SotSB's Take tpov_0072:0dee: M / I / E by scan code as here, Escape leaves, every other extended
+                // key goes to its member pick tpov_0100:39ae (Up / Down, any other the head).
                 int i = t.Dialog.Menu(words, t.Text[Msg.TakePrompt], cancel: 2, partySelect: true,
-                    memberLetters: MemberLetters, animates: true, extendedKeys: VenueKeys(words, "MIE"));
+                    memberLetters: Letters(t), animates: true, extendedKeys: VenueKeys(words, "MIE", t.Sotsb),
+                    sotsbMembers: t.Sotsb, pickFirst: t.Sotsb);
                 return i switch
                 {
                     0 => (byte)'M',
@@ -718,9 +781,16 @@ public static class VenueScreens
                     _ => (byte)'E',
                 };
             },
-            Coins = () => MoneyScreens.Take(t),
+            Coins = () => MoneyScreens.Take(t, t.Sotsb ? sotsbCoinWord : null),
             Items = () => TakeItems(t),
-            Select = key => PartySelection.Select(t.Party, key),
+            // LootRules.Take passes G / O (Home / End); SotSB's pick takes Up / Down for the same walk.
+            Select = key =>
+            {
+                if (t.Sotsb)
+                    PartySelection.SelectSotsb(t.Party, key == PartySelection.Home ? PartySelection.SotsbUp : PartySelection.SotsbDown);
+                else
+                    PartySelection.Select(t.Party, key);
+            },
             Redraw = t.VenueRedrawn,
             PartyList = t.RosterDrawn,
         });

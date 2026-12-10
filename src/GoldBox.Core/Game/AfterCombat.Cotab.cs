@@ -18,7 +18,18 @@ public sealed partial class AfterCombat
     public static readonly byte[] CotabEndedEffects =
         [0x03, 0x0B, 0x0D, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x33, 0x34, 0x35, 0x3A, 0x5B, 0x88, 0x89, 0x8B, 0x8E, 0x90, 0x1F];
 
-    private bool IsCotab => _memory.Profile.Name == EclProfiles.Cotab13Name;
+    /// <summary>
+    /// SotSB's list (DS:1B42–1B4C, eleven ids, removed by <c>tpov_0145:002a</c> in its results <c>tpov_0072:0518</c>, the
+    /// loop 1..11 where Curse's runs 1..19; docs/re/sotsb-town.md §3).
+    /// </summary>
+    public static readonly byte[] SotsbEndedEffects = [0x03, 0x0B, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x1F, 0x33, 0x34, 0x35];
+
+    /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
+    /// §11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); not compared under emulation `[?]`
+    /// (sotsb-town.md §3).</summary>
+    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name;
+
+    private byte[] EndedEffects => _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
 
     /// <summary>Curse DS:4FD5, the demo flag: the step then only removes the monsters (<c>:17a2</c>).</summary>
     public bool Demo { get; init; }
@@ -101,13 +112,16 @@ public sealed partial class AfterCombat
                 }
                 if (c[CombatRules.InPlay] == 0 || s == CreatureStatus.Animated)
                     notInPlay++;
-                foreach (var id in CotabEndedEffects)
+                foreach (var id in EndedEffects)
                     RemoveEndedEffect(c, id);
             }
             if (won)
             {
-                _state.CotabLastShare = ShareCotab((byte)notInPlay);
-                AwardCotab(list, _state.CotabLastShare);
+                _state.CotabLastShare = IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
+                if (IsSotsb)
+                    AwardSotsb(list, _state.CotabLastShare);
+                else
+                    AwardCotab(list, _state.CotabLastShare);
             }
             if (!defeated)
             {
@@ -166,8 +180,11 @@ public sealed partial class AfterCombat
                 if (c[CombatRules.InPlay] == 1 && StatusOf(c) == CreatureStatus.Okay && c[CombatRules.Hostile] != 1)
                 {
                     won = true;
-                    _state.CotabLastShare = ShareCotab((byte)notInPlay);
-                    AwardCotab(list, _state.CotabLastShare);
+                    _state.CotabLastShare = IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
+                    if (IsSotsb)
+                        AwardSotsb(list, _state.CotabLastShare);
+                    else
+                        AwardCotab(list, _state.CotabLastShare);
                 }
             }
             foreach (var c in list)
@@ -302,6 +319,7 @@ public sealed partial class AfterCombat
     {
         var list = List;
         int count = 0;
+        bool first = true; // SotSB tpov_0072:12b7, [bp-9]: only the first creature removed
         Set(MonstersDefeated, 0);
         for (int i = 0; i < list.Count;)
         {
@@ -311,7 +329,14 @@ public sealed partial class AfterCombat
             {
                 _hostileFound = true;
                 if (c[CombatRules.InPlay] != 1)
+                {
                     count++;
+                    if (IsSotsb && first)
+                        _memory.Cells4900[SotsbFirstOutCell - 0x4B00] = 1; // tpov_0072:1319 `[?]` what reads $4CF8
+                }
+                if (IsSotsb && StatusOf(c) == CreatureStatus.Fled && Get(CombatResult) == 0)
+                    Set(CombatResult, 1); // tpov_0072:1324: a fled creature leaves $7EC7 = 1 `[?]` what reads it
+                first = false;
                 RemoveCotab(i, decrementPartySize: !notParty);
             }
             else

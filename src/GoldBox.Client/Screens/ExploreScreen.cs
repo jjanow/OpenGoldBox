@@ -70,9 +70,9 @@ public sealed class ExploreScreen : IScreen
 
     /// <summary>What the picture window shows: the camp's picture while camping, else the encounter picture (or null).</summary>
     private ViewPicture? ShownPicture =>
-        _player.Camping ? new ViewPicture(ViewPictureKind.Picture, CampPicture, null, 0, _game.Memory.Disk)
+        _player.Camping ? new ViewPicture(ViewPictureKind.Picture, CampPictureOf(_game.Memory), null, 0, PicDisk(_game.Memory, CampPictureOf(_game.Memory)))
         : _player.Interface == Venue.Loot && _player.LootDrawn
-            ? new ViewPicture(ViewPictureKind.Picture, LootPicture, null, 0, _game.Memory.Disk)
+            ? new ViewPicture(ViewPictureKind.Picture, LootPictureOf(_game.Memory), null, 0, PicDisk(_game.Memory, LootPictureOf(_game.Memory)))
         : _player.ViewPicture;
 
     /// <summary>
@@ -96,6 +96,15 @@ public sealed class ExploreScreen : IScreen
     /// treasure chest).
     /// </summary>
     public const int LootPicture = 1;
+
+    /// <summary>The camp's PIC: SotSB's 0x3B (<c>tpov_0151:3031</c> mode 2), else 0x1D.</summary>
+    public static int CampPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.CampPicture : CampPicture;
+
+    /// <summary>The loot's PIC: SotSB's 0x3C (<c>tpov_0151:3031</c> mode 6; DOSBox-X s156: the treasure page), else 1.</summary>
+    public static int LootPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.LootPicture : LootPicture;
+
+    /// <summary>The PIC file's disk for <paramref name="id"/>: SotSB's loader's fixed files (<see cref="SotsbPictures.PicDisk"/>), else the disk byte.</summary>
+    public static int PicDisk(GoldBox.Core.Ecl.EclMemory m, int id) => SotsbPictures.Applies(m) ? SotsbPictures.PicDisk(id, m.Disk) : m.Disk;
 
     /// <summary>The combat screen this screen hands over to during a fight.</summary>
     public CombatScreen Combat => _combat;
@@ -151,6 +160,7 @@ public sealed class ExploreScreen : IScreen
             player.Resources.ItemWord)
         {
             CotabItemNames = player.Resources.CotabItemNames,
+            SotsbItemNames = player.Resources.SotsbItemNames,
             StatusName = s => player.Resources.StatusName(s),
             Report = Report,
             Highlight = _highlight,
@@ -168,10 +178,23 @@ public sealed class ExploreScreen : IScreen
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
             kit.AltXEnabled = () => !AmigaView.On && AltXAllowed(program, player.ProgramWord);
         }
-        _commands = game.Art.Program.ExploreCommands is { Count: > 0 } c
-            ? [.. c.Select(w => w.ToUpperInvariant())]
-            : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
+        _commands = ExploreLine(game.Art.Program.ExploreCommands);
     }
+
+    /// <summary>SotSB's walk-mode word on its 3D command line (<see cref="ExploreLine"/>).</summary>
+    internal const string WalkModeWord = "MOVE";
+
+    /// <summary>
+    /// The 3D command line's words: the program's line in upper case (PoR's default when it has none), without SotSB's
+    /// <see cref="WalkModeWord"/>. One scheme for every module (user, s156: "Do whatever the last Gold Box game does"):
+    /// FRUA 1993 walks and turns on the arrows at the command line, picks the member with Home / End and shows no MOVE
+    /// (DOSBox-X s156; sotsb-party.md §4a), as PoR and Curse. SotSB 1990 lit the next member on the arrows and walked
+    /// only in a walk mode its MOVE opened; the Client drops that word and walks on the arrows there too.
+    /// </summary>
+    internal static string[] ExploreLine(IReadOnlyList<string>? words) =>
+        words is { Count: > 0 }
+            ? [.. words.Select(w => w.ToUpperInvariant()).Where(w => w != WalkModeWord)]
+            : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
 
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
     /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>).</summary>
@@ -290,7 +313,7 @@ public sealed class ExploreScreen : IScreen
             return;
         _promptSeen = false;
         _player.Notice = null;
-        if (_player.ViewBlanked && !OverlandUi.Shown(_game) && !CotabPictures.Applies(_game.Memory)) // Curse's CLEARBOX draws the box
+        if (_player.ViewBlanked && !OverlandUi.Shown(_game) && !CotabPictures.Applies(_game.Memory) && !SotsbPictures.Applies(_game.Memory)) // Curse's and SotSB's CLEARBOX draw the box
             _player.ViewBoxBlank = true; // the command's redraw draws the view alone (ClientPlayer.ViewBoxBlank)
         _player.ViewBlanked = false; // CLEARBOX's blank lasts until the next command's redraw (or a script switch's, SwitchRedrawn)
         char? letter = command switch
@@ -303,6 +326,8 @@ public sealed class ExploreScreen : IScreen
         };
         if (letter is { } l)
             Took(l);
+        if (command == AreaCommand.Encamp && SotsbPictures.Applies(_game.Memory))
+            _player.SotsbEncampCell = true; // tpov_0050:3db9: DS:8A61 := 1 around the camp
         // The position line as the program leaves it: A loops inside the command routine with no redraw; every other
         // command redraws it (a turn, the step 0x17438, the camp) unless its script switches (see StaleStatusLine).
         if (command != AreaCommand.AreaMap)
@@ -501,10 +526,11 @@ public sealed class ExploreScreen : IScreen
     /// Load comes back to the start menu and the game starts with Begin; the start menu's read leaves the cell on the
     /// first entry (the Client's start menu: <c>MenuHighlight.Start(0)</c>), so the first command line has AREA lit and
     /// a fight's first menu MOVE, whatever slot was loaded (DOSBox-X s121 with slots A–D and s122 with A and D, slot D
-    /// each time: AREA / MOVE lit).
+    /// each time: AREA / MOVE lit). SotSB the same (Load back to its start menu, then Begin; DOSBox-X s156, slot C:
+    /// MOVE, its line's first word, lit; the Client's line has no MOVE, <see cref="ExploreLine"/>, so AREA is lit).
     /// </summary>
     public static int SaveStartIndex(PorGame game, char slot) =>
-        CotabPictures.Applies(game.Memory) ? 0 : LoadMenuIndex(game.Content.SaveFolder, char.ToUpperInvariant(slot));
+        CotabPictures.Applies(game.Memory) || SotsbPictures.Applies(game.Memory) ? 0 : LoadMenuIndex(game.Content.SaveFolder, char.ToUpperInvariant(slot));
 
     private GameAction? NotYet(string command)
     {
@@ -988,11 +1014,13 @@ public sealed class ExploreScreen : IScreen
     /// counts), and the command read runs it as the typed letter (DOSBox-X s121: Return on AREA shows the map, a
     /// second one the view; after '.' '.' it opens View). PoR's routine 0x2CC8C answers 0x0D itself there, which its
     /// command read 0x17254 matches with no word: nothing runs (read s121). The pad's Confirm goes the same way.
+    /// SotSB's command read <c>tpov_00d6:08c3</c> calls the same menu routine <c>tpov_016b:03c9</c> with colours 15 / 10:
+    /// Return runs the lit word as Curse's (DOSBox-X s157, save A at 3,3: Return on AREA shows the map, a second the view).
     /// </summary>
     private GameAction? LitCommand(ActionInput input)
     {
-        if (!input.Pressed(GameAction.Confirm) || !AtCommandPrompt || _runner.Busy || !CotabPictures.Applies(_game.Memory)
-            || OverlandUi.Commands(_game))
+        if (!input.Pressed(GameAction.Confirm) || !AtCommandPrompt || _runner.Busy
+            || !(CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)) || OverlandUi.Commands(_game))
             return null;
         string[] words = Commands;
         return words.Length == 0 ? null : CommandAction(words[_highlight.Start(words.Length)]);
@@ -1026,7 +1054,7 @@ public sealed class ExploreScreen : IScreen
             return;
         if (input.Pressed(GameAction.PreviousMember) || input.Pressed(GameAction.NextMember))
             GoldBox.Core.Game.PartyMenu.Select(party, input.Pressed(GameAction.NextMember) ? 1 : -1);
-        else if (ExtendedMemberAnswer(input) is { } a)
+        else if (ExtendedMemberAnswer(input, SotsbPictures.Applies(_game.Memory)) is { } a)
             // 0x17254 / 0x173C3 pass any other extended key to 0x23819 too (user s50: the keys the Client leaves free)
             GoldBox.Core.Game.PartySelection.Select(party, a switch
             {
@@ -1043,9 +1071,11 @@ public sealed class ExploreScreen : IScreen
     /// The s50 rule (user; shop-format.md "Party selection"): a keyboard key the Client gives no meaning to here (no
     /// menu or member action pressed with it) that the program passes to 0x23819 as an extended key
     /// (<see cref="DosKeys.MemberPick"/>): <see cref="ChoiceRequest.PreviousMember"/> / <see cref="ChoiceRequest.NextMember"/>
-    /// for Home's / End's codes (keypad 7 / 1), else <see cref="ChoiceRequest.FirstMember"/>. Null otherwise.
+    /// for Home's / End's codes (keypad 7 / 1), else <see cref="ChoiceRequest.FirstMember"/>. Null otherwise. SotSB
+    /// (<paramref name="sotsb"/>, <c>tpov_0100:39ae</c>): the program's member codes are Up / Down's, which the Client
+    /// keeps (the arrows, or a menu's <see cref="ChoiceRequest.UpAnswer"/>), so every code here is the head.
     /// </summary>
-    private static int? ExtendedMemberAnswer(ActionInput input)
+    private static int? ExtendedMemberAnswer(ActionInput input, bool sotsb = false)
     {
         if (input.NewInput is not (InputDevice.Keyboard, var name) || DosKeys.MemberPick(name) is not { } code)
             return null;
@@ -1057,6 +1087,8 @@ public sealed class ExploreScreen : IScreen
         foreach (var a in ClientMeaning)
             if (input.Pressed(a))
                 return null;
+        if (sotsb)
+            return ChoiceRequest.FirstMember;
         return code switch
         {
             GoldBox.Core.Game.PartySelection.Home => ChoiceRequest.PreviousMember,
@@ -1286,7 +1318,7 @@ public sealed class ExploreScreen : IScreen
                         }
                 if (MenuExtendedAnswer(c, input) is { } ea)
                     return new Reply(ea);
-                if (c.ExtendedKeysPickFirst && ExtendedMemberAnswer(input) is { } em)
+                if (c.ExtendedKeysPickFirst && ExtendedMemberAnswer(input, c.SotsbMemberKeys) is { } em)
                     return new Reply(em);
                 return null;
             }
@@ -1569,7 +1601,7 @@ public sealed class ExploreScreen : IScreen
     /// camp and the venues draw their own layouts over it (Curse's redraw <c>tpov_00ed:2a29</c> modes 2 and 6).
     /// </summary>
     private BigPictureDraw? CotabBigPicture() =>
-        CotabPictures.Applies(_game.Memory) && _player.Interface is null && !_player.Camping && _player.Scene is null
+        (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)) && _player.Interface is null && !_player.Camping && _player.Scene is null
             ? _game.Memory.BigPictureShown : null;
 
     /// <summary>When the horizontal menu the overland marker blinks in came up (<c>tpov_0104:03d8</c>'s start time).</summary>
@@ -1687,7 +1719,8 @@ public sealed class ExploreScreen : IScreen
         DrawView(f, font);
         DrawRoster(f, font);
 
-        if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory)) && !_player.PositionLineErased)
+        if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory))
+            && !_player.PositionLineErased)
             Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
         if (pending is ChoiceRequest choice && KeyHints.Shown(input)) // the Client's lines (option KEY HINTS, s135)
         {
@@ -1701,7 +1734,8 @@ public sealed class ExploreScreen : IScreen
     /// Whether the interface's redraw draws the position line. PoR (START 0x3379): cases 1 (shop, temple) and 6 (loot)
     /// draw none. Curse (<c>tpov_00ed:2a29</c>): mode 1 ends in the party list and the position line <c>:2b66</c>, so
     /// the shop's and the temple's menu keep the line on row 15, on entry and after Buy / Heal and View (DOSBox-X s127:
-    /// "5,2 N 00:01" under the party list); mode 6 (loot) draws the list only.
+    /// "5,2 N 00:01" under the party list); mode 6 (loot) draws the list only. SotSB's <c>tpov_0151:3031</c> mode 1 the
+    /// same (DOSBox-X s156: "14,6 S 00:01" under the shop's menu).
     /// </summary>
     public static bool PositionLineShown(Venue? venue, bool cotab) => venue switch
     {
@@ -2106,7 +2140,10 @@ public sealed class ExploreScreen : IScreen
             _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
             KeepView(f);
         }
-        if (ShownPicture is null || _player.ViewBlanked || _player.Interface == Venue.Shop)
+        // SotSB's shop and temple (tpov_0151:3031 mode 1) draw the loaded PIC set's first frame at (3, 3) again, not a
+        // blank box (DOSBox-X s156: the shopkeeper's picture under the shop's menu).
+        bool venueBlank = _player.Interface == Venue.Shop && !SotsbPictures.Applies(_game.Memory);
+        if (ShownPicture is null || _player.ViewBlanked || venueBlank)
             _pictureOnScreen = null;
         if (_player.ViewBlanked && OverlandUi.Shown(_game))
         {
@@ -2115,12 +2152,12 @@ public sealed class ExploreScreen : IScreen
         // Shop/temple (START 0x3379 case 1): the view box blanked, a PICTURE's PIC not shown, also before CLRMON
         // (DOSBox-X s22) and with the picture still armed (no CLRMON; DOSBox-X s24: empty on entry and after View →
         // Exit, the 3D view back on leaving); only the loader's last head + body (ClientPlayer.VenuePortrait).
-        else if (_player.Interface == Venue.Shop && _player.VenuePictureOver && ShownPicture is { } venuePicture
+        else if (venueBlank && _player.VenuePictureOver && ShownPicture is { } venuePicture
             && _art.Pictures.Draw(f, ViewX, ViewY, venuePicture, _anim.Frame))
         {
             // The first menu after a Save or a Load drew the loaded frames in the box ($4AFF; ClientPlayer.VenuePictureOver).
         }
-        else if (_player.Interface == Venue.Shop)
+        else if (venueBlank)
         {
             for (int y = 0; y < 88; y++)
                 for (int x = 0; x < 88; x++)
@@ -2129,9 +2166,10 @@ public sealed class ExploreScreen : IScreen
             var (head, body) = _player.VenuePortrait;
             _art.Pictures.DrawVenuePortrait(f, ViewX, ViewY, head, body, _game.Memory.Disk);
         }
-        else if (_player.ViewBlanked && CotabPictures.Applies(_game.Memory))
+        else if (_player.ViewBlanked && (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)))
         {
-            // Curse's CLEARBOX (tpov_003c:2d38): the layout root:1466 with its gold box, the inside blank.
+            // Curse's CLEARBOX (tpov_003c:2d38): the layout root:1466 with its gold box, the inside blank (SotSB's
+            // tpov_0050:318c: its layout root:1c69, the same box).
             for (int y = 0; y < 88; y++)
                 for (int x = 0; x < 88; x++)
                     f[ViewX + x, ViewY + y] = 0;

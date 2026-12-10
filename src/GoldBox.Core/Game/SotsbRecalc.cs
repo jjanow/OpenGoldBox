@@ -20,6 +20,15 @@ public sealed class SotsbRecalc
         ClericGain = 0x50A1, PaladinGain = 0x52D2, RangerGain = 0x538D, MageGain = 0x5448, Saves = 0x5592,
         SavesSecond = 0x57AE, Spells = 0x449D, SpellCount = 0x75, ItemTable = 0x7524, ItemTableSize = 0x800;
 
+    /// <summary>
+    /// The DS window <see cref="Class"/> can read with any record (the item table aside): from the spell table's id 1
+    /// (DS:449D + 16) to the saves' last reach (DS:5592 + 6·0x5A + 127·5 + 4, and the second-class thief row DS:57AE +
+    /// 127·5 + 4, the same cell). In between, the signed levels, races and the unsigned Dexterity reach past each table
+    /// into its neighbours (THAC0 −128..+0xF1, thief base and race ±0x400, Dexterity up to +0x500, the slot gains up to
+    /// level 127); an imported module carries the program's bytes there that no rules file owns (<c>rules/recalc.json</c>).
+    /// </summary>
+    public const int ReachStart = Spells + 16, ReachEnd = Saves + 6 * 0x5A + 127 * 5 + 4 + 1;
+
     /// <summary>SotSB's arrow and bolt types (the equipment slots 11 and 12, record 0x191 / 0x195), Curse's 0x49 / 0x1C.</summary>
     public const byte ArrowType = 0x1E, BoltType = 0x0C;
 
@@ -30,7 +39,7 @@ public sealed class SotsbRecalc
     public SotsbRecalc(ReadOnlySpan<byte> ds)
     {
         ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
-        Items = new BaseItemTable(_ds.AsSpan(ItemTable, ItemTableSize).ToArray());
+        Items = new BaseItemTable(_ds.AsSpan(ItemTable, ItemTableSize).ToArray()).WithSotsbTypes();
     }
 
     /// <summary>The segment the recalculations read: the program's DS (<paramref name="programDs"/>, START.EXE's
@@ -49,7 +58,7 @@ public sealed class SotsbRecalc
     /// <summary>Wires both routines into <paramref name="vm"/>: <see cref="EclVm.SotsbStatRecalc"/> (the party movement
     /// modifier from $7F72, [DS:67CA] + 0x6E4, at the time of the call) and <see cref="EclVm.SotsbClassRecalc"/>. The VM
     /// runs them where the program does: LoadChar and the join (<c>SotsbSaveGame</c>), ADDNPC, DESTROY ITEMS.
-    /// A record that is not SotSB's 439 bytes (the host's NPC loader is still PoR's `[?]`) is left as it is, with a
+    /// A record that is not SotSB's 439 bytes (a host without SotSB's monster loader `SotsbNpcLoader`) is left as it is, with a
     /// diagnostic. LoadChar runs <see cref="Load"/> (<see cref="EclVm.SotsbLoadRecalc"/>): with
     /// <paramref name="faithful"/> false the original bug "Stats of an unreadied item" is fixed
     /// (docs/re/original-bugs.md).</summary>
@@ -72,6 +81,19 @@ public sealed class SotsbRecalc
             if (Sotsb(c, "tpov_0164:0366"))
                 Class(c);
         };
+        // tpov_0100:1c0f for DESTROY ITEMS and ROB (outside a fight: context 0), with its item handler tpov_0100:1a23
+        // (SotsbItemHandler, kinds 0, 1, 3, 5, 9) as the host set it (EclVm.SotsbItemHandler); without one reported.
+        Func<EclCharacter, byte[], ReadyResult> ready = (c, item) => Sotsb(c, "tpov_0100:1c0f")
+            ? Ready(c, item, 0, (m, it, removed) =>
+            {
+                if (vm.SotsbItemHandler is { } handler)
+                    handler(m, it, removed);
+                else
+                    vm.Diagnostics.Add($"tpov_0100:1a23 (item handler kind {it[0x3E] & 0x7F}, {(removed ? "unready" : "ready")}) on {m.Name}: no SotSB spell kit, not run");
+            })
+            : new ReadyResult(ReadyRefusal.None, null, false);
+        vm.SotsbReady = ready;
+        vm.PartyRules.SotsbReady = ready;
         vm.SotsbLoadRecalc = c =>
         {
             if (Sotsb(c, "LoadChar's tpov_0151:2141 / tpov_0164:0366"))
@@ -111,6 +133,22 @@ public sealed class SotsbRecalc
     /// <summary>The equipment pointers (record 0x165 + 4k, k = 0..12) the last <see cref="Stat"/> on
     /// <paramref name="c"/> set (all null before one ran: a record read from a file has them zeroed).</summary>
     public byte[]?[] Equipment(EclCharacter c) => _equipment.TryGetValue(c, out var eq) ? eq : new byte[]?[13];
+
+    /// <summary>Sets <paramref name="c"/>'s equipment pointers (as a test or a host that holds them otherwise does).</summary>
+    public void SetEquipment(EclCharacter c, byte[]?[] equipment) => _equipment.AddOrUpdate(c, equipment);
+
+    /// <summary>
+    /// <c>tpov_0100:1c0f</c>, Ready / unready on the current character (DS:7D38): PoR's 0x2250A
+    /// (<see cref="ItemCommands.Ready"/>) on SotSB's record (hands 0x199, class mask 0x130, computer-controlled 0x1A9,
+    /// the fight context DS:67E7 = 5) with the equipment pointers 0x165 + 4k as the last <see cref="Stat"/> left them
+    /// (<see cref="Equipment"/>; the routine does not rebuild them) and SotSB's arrow / bolt types 0x1E / 0x0C (slots
+    /// 11 / 12). The refusals and their texts are PoR's ("It's Cursed", "Wrong Class", "already using " + the slot's
+    /// item, "Your hands are full!"). An item with +0x3E above 0x7F runs the item handler <c>tpov_0100:1a23</c> with 1
+    /// after a ready and 0 after an unready: <paramref name="handler"/> gets PoR's sense (removed = true on the
+    /// unready). Confirmed under emulation (<c>tools/scripts/sotsb_ready_oracle.py</c>, SotsbReadyTests).
+    /// </summary>
+    public ReadyResult Ready(EclCharacter c, byte[] item, byte context, Action<EclCharacter, byte[], bool>? handler) =>
+        ItemCommands.Ready(Items, c, item, context, handler, ArrowType, BoltType, Equipment(c));
 
     /// <summary>
     /// <c>tpov_0151:2141</c>: the 13 equipment pointers rebuilt (readied items, in list order: item-table slot 0..8 →
@@ -351,6 +389,25 @@ public sealed class SotsbRecalc
     }
 
     /// <summary>
+    /// The class change's recalculations (<c>tpov_0164:0f49</c>, <see cref="SotsbClassChange"/>): <see cref="Class"/>
+    /// (<c>:0366</c>), then the cleric slots <c>:062c</c>, the magic-user's Intelligence limit <c>:07be</c> (Int below 12 /
+    /// 14 clears slot 6 / 7), the saves <c>:07f9</c> and the thief skills <c>:0ac6</c> again, the last whatever the thief
+    /// level.
+    /// </summary>
+    public void AfterClassChange(EclCharacter c)
+    {
+        Class(c);
+        var r = c.Record;
+        ClericSlots(r);
+        if (r[0x13] < 12)
+            r[0x14C] = 0;
+        if (r[0x13] < 14)
+            r[0x14D] = 0;
+        SavesOf(c);
+        ThiefSkills(r);
+    }
+
+    /// <summary>
     /// <c>tpov_0164:0366</c>: THAC0 0x6A = the highest table value over the seven classes' levels 0x111+k (DS:4C0C +
     /// 19k + level), the highest level 0xEE, the attack-count byte 0x121 (paladin and fighter above 6 → 3, above 12 →
     /// 4; ranger above 7 → 3, above 14 → 4); the spell slots <c>:0000</c>, the saves <c>:07f9</c>, the thief skills
@@ -512,7 +569,7 @@ public sealed class SotsbRecalc
     /// in byte arithmetic: 2..7 cleared, 1 = 1, the gains DS:50A1 for levels 2..level, then the Wisdom bonus (Wis above
     /// 12 and 13: slot 1 + 1 each, 14 and 15: slot 2, 16: slot 3, 17: slot 4, each only on a slot already above 0;
     /// Wis below 17 clears slot 6, below 18 slot 7).</summary>
-    private void ClericSlots(byte[] r)
+    internal void ClericSlots(byte[] r)
     {
         sbyte eff = (sbyte)(S(r[0x111]) + S(r[0x118]) * (SecondClassActive(r) ? 1 : 0));
         if (eff <= 0)
@@ -543,7 +600,7 @@ public sealed class SotsbRecalc
     /// `[?]`; the first save gets the Constitution bonus (Con 4..6 +1, 7..10 +2, 11..13 +3, 14..17 +4, 18 +5) when a
     /// readied item has special 0x86 (+0x3E above 0x80, low bits 6; the first such item decides), and +1..+4 for Con
     /// 19..25.</summary>
-    private void SavesOf(EclCharacter c)
+    internal void SavesOf(EclCharacter c)
     {
         var r = c.Record;
         bool found = false;
@@ -600,7 +657,7 @@ public sealed class SotsbRecalc
     /// <summary><c>tpov_0164:0ac6</c>: the eight thief skills 0xF3..0xFA at the level 0x117 + 0x11E × (second class
     /// active) (byte arithmetic): base DS:4CAD + 8 level + skill plus the race's DS:4D3D + 8 race + skill (a negative
     /// race value larger than the base gives 0), skills 1..5 plus the Dexterity's DS:4D48 + 5 Dex + skill.</summary>
-    private void ThiefSkills(byte[] r)
+    internal void ThiefSkills(byte[] r)
     {
         sbyte lvl = (sbyte)(S(r[0x117]) + S(r[0x11E]) * (SecondClassActive(r) ? 1 : 0));
         for (int s = 1; s <= 8; s++)

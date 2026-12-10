@@ -22,7 +22,7 @@ public class RulesTablesTests
     /// after <paramref name="edit"/> changed them (path → JSON).</summary>
     private static string MiniModule(Action<Dictionary<string, JsonNode>>? edit = null, bool decoded = true)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"rules-{Guid.NewGuid():N}");
+        var dir = GoldBox.Core.Tests.Support.TestTemp.Create("rules-");
         Directory.CreateDirectory(Path.Combine(dir, "rules"));
         File.Copy(Rules(ModuleManifest.FileName), Path.Combine(dir, ModuleManifest.FileName));
         File.Copy(Rules(ProgramRulesDocument.RelativePath), Path.Combine(dir, "rules", "program.json"));

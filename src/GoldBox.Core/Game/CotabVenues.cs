@@ -427,9 +427,7 @@ public sealed class CotabVenues
             return BuyResult.NotEnoughMoney;
         if (!canCarry(c, stockItem))
             return BuyResult.CannotCarry;
-        var copy = (byte[])stockItem.Clone();
-        Array.Clear(copy, 0x2A, 4);
-        c.Items.Add(copy);
+        c.Items.Add(SotsbItems.CopyFor(c, stockItem)); // next = nil (SotSB: a 0x43 record)
         recalculate(c);
         if (member)
             Money.SetCharacterGold(c, (ushort)(gold - price));

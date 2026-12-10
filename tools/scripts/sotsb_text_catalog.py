@@ -230,6 +230,49 @@ def main():
         else:
             left[k] = 'title screen reader not found [?]'
 
+    # SotSB's own overlay strings (s156, docs/re/sotsb-start-menu.md): the offsets their routines push, read in Ghidra
+    # (the start menu tpov_00ef:01a1, Add's sources tpov_00ef:3455, the character gate tpov_0100:40c8, the title's
+    # credits page tpov_0047:029c); each checked to be a printable Pascal string here.
+    own = {
+        'PartyMsg.SotsbChooseFunction': 0x1D6B3, 'PartyMsg.SotsbMenuSelect': 0x1D6C6,
+        'PartyMsg.SotsbQuitUnsaved': 0x1D6FB, 'PartyMsg.SotsbAddSources': 0x209F1,
+        'PartyMsg.SotsbPickCharacter': 0x2B1ED, 'PartyMsg.SotsbPickWords': 0x2B1FD,
+    }
+    credits = [0x9b, 0xb7, 0xd5, 0xe1, 0xf1, 0x112, 0x134, 0x155, 0x175, 0x180, 0x192, 0x19c, 0x1bd, 0x1df, 0x1fc,
+               0x20b, 0x216, 0x225, 0x233, 0x23d, 0x256, 0x279]
+    for i, o in enumerate(credits):
+        own[f'PartyMsg.SotsbCredit{i}'] = 0xD2 + o  # tpov_0047:0000 is GAME.OVR 0xD2
+    # the effect handlers' own strings (s156, lane X; EffectHandlers.SotsbEffectTexts): the CS strings tpov_00a4 pushes
+    # (tpov_00a4:0000 is GAME.OVR 0x10CCB) and the DS strings it joins with them ("is " DS:1B4D, "gains " DS:204D)
+    for k, o in (('TurnedToStone', 0x174F), ('ParalyzedByPoison', 0x0000), ('Terrified', 0x2A29),
+                 ('StaresBlankly', 0x22D5), ('Spits', 0x28A2), ('SpitsAndMisses', 0x28AB), ('Weakened', 0x1456),
+                 ('MadeStupid', 0x21A0), ('AnItem', 0x0802)):
+        own[f'EffectMsg.Sotsb{k}'] = 0x10CCB + o
+    # the ageing test at a fight's end tpov_0089:0387 (tpov_0089:0000 is GAME.OVR 0xB3EB; Core SotsbAging)
+    for k, o in (('Warning', 0x21F), ('Strain', 0x233), ('StrainEnd', 0x267), ('He', 0x26B), ('She', 0x26E),
+                 ('Crumples', 0x272), ('Dies', 0x2AD), ('NoWitness', 0x2BB), ('Weeps', 0x2F9), ('Grief', 0x32B),
+                 ('Body', 0x370)):
+        own[f'Msg.SotsbAge{k}'] = 0xB3EB + o
+    for k, o in (('Is', 0x1B4D), ('Gains', 0x204D), ('Poisoned', 0x2A51), ('Healed', 0x1C4D), ('Slowed', 0x2863),
+                 ('GiantStrength', 0x32ED)):
+        img[f'EffectMsg.Sotsb{k}'] = (SOTSB_DS + o, 'effect handler text')
+    # the character page tpov_0100:0041 / :078e (tpov_0100:0000 is GAME.OVR 0x27161; s156 lane P) and the after-combat
+    # summary tpov_0072:09d7 ("no " at CS:09D3; "The party has found " DS:0310, "treasure!" DS:0326)
+    for k, o in (('Status', 0x0), ('Years', 0x8), ('Level', 0x11), ('Experience', 0x17), ('Str', 0x23), ('Int', 0x28),
+                 ('Wis', 0x2D), ('Dex', 0x32), ('Con', 0x37), ('Cha', 0x3C), ('HitPoints', 0x74B),
+                 ('ArmorClass', 0x757), ('Encumbrance', 0x763), ('Thac0', 0x76F), ('Movement', 0x778),
+                 ('Damage', 0x787)):
+        own[f'Msg.SotsbSheet{k}'] = 0x27161 + o
+    own['Msg.SotsbFoundNo'] = 0x744B
+    img['Msg.SotsbFoundTreasure'] = (SOTSB_DS + 0x310, 'after-combat summary, row 10')
+    img['Msg.SotsbFoundEnd'] = (SOTSB_DS + 0x326, 'after-combat summary, row 10 end')
+    img['Msg.SotsbAgeContinue'] = (SOTSB_DS + 0xB54, "root:5e1d's prompt after each ageing page")
+    for k, off in own.items():
+        if printable(so, off):
+            found[k] = (off, 'content')
+        else:
+            left[k] = 'own string not printable [?]'
+
     for k, (off, how) in found.items():
         print(f'        ["{k}"] = 0x{off:X},' + (f' // {how}' if how != 'content' else ''))
     print('    // image')

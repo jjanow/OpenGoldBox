@@ -218,7 +218,7 @@ public static class CampCare
             Animates = true, // tpov_00e1:1de8: the menu routine's first flag 1 (the picture animates), as Alter's
             PartySelect = true, // an extended key: the party selection, the level kept (tpov_00e1:1db0 → tpov_0100:39ae)
             ExtendedKeysPickFirst = true,
-        }) is int a ? a : items.Count;
+        }.SotsbMembers(c.Sotsb)) is int a ? a : items.Count;
         if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
         {
             c.Trade.SelectMember(i);

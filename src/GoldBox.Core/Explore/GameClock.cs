@@ -49,7 +49,9 @@ public static class GameClock
         for (int k = 1; k <= count; k++)
         {
             t[unit & 0xFF]++;
-            Normalise(t, memory.Party, rules.ClockYearLimit, rules.ClockYearWraps);
+            // SotSB tpov_010c:0240: the year carry also sets DS:7D44 (the next fight's end runs the ageing test)
+            if (Normalise(t, memory.Party, rules.ClockYearLimit, rules.ClockYearWraps) && rules.ClockYearWraps)
+                memory.SotsbAgeChanged.Value = 1;
         }
         for (int i = 0; i < Cells; i++)
             memory.Write((ushort)(first + i), t[i]);
@@ -66,8 +68,10 @@ public static class GameClock
     /// <see cref="Normalise(ushort[], EclParty?)"/> with the dialect's year limit; <paramref name="yearWraps"/>: the year
     /// overflow also subtracts the limit (SotSB <c>tpov_010c:0240</c>: limit 100 at DS:4C0A, the members aged, word 0x6E).
     /// </summary>
-    public static void Normalise(ushort[] t, EclParty? party, ushort yearLimit, bool yearWraps)
+    /// <returns>True when the year carried (the members aged).</returns>
+    public static bool Normalise(ushort[] t, EclParty? party, ushort yearLimit, bool yearWraps)
     {
+        bool aged = false;
         for (int i = 0; i < Cells; i++)
         {
             ushort limit = i == Cells - 1 ? yearLimit : Limits[i];
@@ -85,8 +89,10 @@ public static class GameClock
                         c.SetWord(AgeOffset, (ushort)(c.Word(AgeOffset) + 1));
                 if (yearWraps)
                     t[i] -= limit;
+                aged = true;
             }
         }
+        return aged;
     }
 
     /// <summary>Hours and minutes as the position line shows them (START.EXE 0x34AB): "HH:MM", both padded to two digits.</summary>

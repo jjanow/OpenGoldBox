@@ -20,7 +20,7 @@ namespace GoldBox.Client.Audio;
 /// between (a drop the Client does not draw) stays open until its tune ends or the next sound call.</item>
 /// </list>
 /// </summary>
-public sealed class ClientAudio : ISoundSink, IDisposable
+public sealed partial class ClientAudio : ISoundSink, IDisposable
 {
     public const int SampleRate = 44100;
     private const int Chunk = SampleRate / 60;
@@ -490,6 +490,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                     _music?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
                 if (_device == ClientSoundDevice.Amiga)
                     _cotab?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
+                RenderTitleMusic(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // SotSB's title song (ClientAudio.Sotsb)
             }
             for (int i = 0; i < n; i++)
             {

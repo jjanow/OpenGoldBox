@@ -33,8 +33,10 @@ project `~/snap/ghidra/common/sotsb13`).
   | `PartyMsg.CouldntFind`, `…End` | root:6690, root:669F | the one copy in the image |
   | `PartyMsg.StartWord`, `PartyMsg.SotsbTitleLine1–2`, `PartyMsg.TitlePrompt`, `PartyMsg.TitleWords`, `PartyMsg.SotsbDemoPrompt` | root:0000, 0005, 002D, 0055, 0064, 006E | the title screen (s155), below |
 
-  **100 image keys** (86 of Curse's, 14 of SotSB's own). With the item words (§3): `text/en.json` holds 478 catalogue
-  strings + the words.
+  **100 image keys** (86 of Curse's, 14 of SotSB's own). s156 adds 28 overlay keys of SotSB's own (the start menu's
+  prompt, word and second quit question, Add's sources, the character gate's prompt and words, the title's 22 credit
+  lines: `sotsb-start-menu.md`), so 406 overlay keys and 42 own keys. With the item words (§3): `text/en.json` holds
+  506 catalogue strings + the words.
 - **The title screen** (s155): the main program (`root:008b`) uses six constants of START's code segment 0, each keyed
   by its reader (`mov di,imm / push cs / push di`; the script finds them by the code around them): the word ParamStr(1)
   is compared with (root:0000, then `jz`: equal sets DS:67C5 and skips the introduction `tpov_0047:0571`, as Curse's
@@ -130,6 +132,18 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
   the steps above: 4000 of 4000.
 - DS:4C92 (7 bytes, class index) is the class bits the item check uses (`:0366`).
 
+## 4b. DS:4FAB: the alignments by class (read s156)
+
+**DS:4FAB + 10·class**: a count, then up to nine alignment codes (record 0x120): PoR's DS:3FE7 and Curse's DS:41DA
+(`CharacterCreation.AlignmentsFor`, `CotabProgram.AlignmentsByClass`) at SotSB's place. Its six readers (a
+displacement scan of every overlay unit): the character creation `tpov_00ef:07c6` (`:10a4` the count for the
+alignment menu of the record's class 0x6C, `:112b` the entries, `:1202` the pick written to 0x120), and
+`tpov_0164:0d97(frame, new class)` (`:0ea3`, `:0ec0`, `:0ee8`), the class-change test (Curse's
+`CotabClassChange`): not allowed when the race's class list (DS:4DFF + 14·race, at DS:90AB) gives the current class,
+or a minimum of the current class above 8 (DS:4F45 + 6·class) meets an ability below 15, or one of the new class
+above 8 meets an ability of 16 or less; and the record's alignment must be one of the new class's DS:4FAB entries.
+Not carried in a rules file yet (SotSB's creation and class change are not ported).
+
 ## 5. Not located, and what was tried
 
 - **Turn undead: SotSB has none** (s155; a finding, not a gap): the combat menu's line (OVR 0xC0EC) has no Turn word,
@@ -137,7 +151,7 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
   control codes (0x10, 0x1E), no T (Curse's
   `tpov_008d:1228` is called from its menu's Turn). No turn-undead text is in GAME.OVR or START.EXE (Curse's four
   messages have no copy; the only lines of that wording are the petrification ones), and no `× 10` reader takes its row from a DS table
-  (the six `× 10` readers index DS:4FAB, three with the record's class +0x6C and three with a parameter: another table `[?]`). No `rules/turnUndead.json`; the
+  (the six `× 10` readers index DS:4FAB, which is the alignments-by-class table, below). No `rules/turnUndead.json`; the
   `sotsb-1.3` profile does not ask for one.
 - Combat map placement (ring / quadrant / row bands): located s155 (`SotsbProgram.CombatMap`,
   `CombatMapOffsets.Sotsb13`, Curse's offsets + 0x74; sotsb-party.md §4b "The combat map's offsets"), with the

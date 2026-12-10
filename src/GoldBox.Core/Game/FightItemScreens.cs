@@ -423,7 +423,8 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
         w -= amount;
         c[Weight] = (byte)w;
         c[Weight + 1] = (byte)(w >> 8);
-        if (context is 1 or 6 && pool is not null && kind < pool.Length)
+        // SotSB's tpov_013c:0a94 also in mode 8 (the vault)
+        if (context is 1 or 6 or SotsbDepositMode && pool is not null && kind < pool.Length)
             pool[kind] += amount;
     }
 }

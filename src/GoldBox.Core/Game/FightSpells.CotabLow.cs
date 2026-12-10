@@ -140,6 +140,11 @@ public sealed partial class FightSpells
     /// </summary>
     internal void CotabHoldTargets(int spell, sbyte mod)
     {
+        if (Sotsb)
+        {
+            SotsbHoldTargets(spell, mod); // tpov_0113:1cc8 (FightSpells.SotsbRoutines.cs)
+            return;
+        }
         int n = Targets.Count;
         var info = Table[spell];
         bool lastOver = CotabAsProgram || CotabPickOverBudget;
@@ -307,7 +312,10 @@ public sealed partial class FightSpells
             if (any)
                 Event?.Invoke(t, spell, EffectEvent.SpellMagicDispelled);
         }
-        CotabDispelClouds(lvl);
+        if (Effects.Sotsb)
+            SotsbDispelClouds(lvl); // tpov_0113:3337: three lists, SotSB's square types
+        else
+            CotabDispelClouds(lvl);
     }
 
     /// <summary>The chance of Dispel Magic (<c>tpov_00c2:31e4</c>, <c>:3126</c>): 50 + 5 × (caster − level) when the

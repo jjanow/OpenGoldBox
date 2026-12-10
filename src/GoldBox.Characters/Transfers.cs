@@ -19,6 +19,7 @@ public static class Transfers
             [CotabCharacterCodec.FormatId] = PorToCotab,
             [PorAmigaCharacterCodec.FormatId] = ToPorAmiga,
             [PorCharacterCodec.FormatId] = ToPorDos,
+            [SotsbCharacterCodec.FormatId] = CotabToSotsb,
         };
 
     /// <summary>Whether the built-in target takes a character of this native format (null: built here).</summary>
@@ -84,6 +85,25 @@ public static class Transfers
                         Note = "Curse's import",
                     },
                 ],
+            },
+        ],
+    };
+
+    /// <summary>
+    /// Curse → SotSB (the original chain): SotSB's own import, Add > Curse (GAME.OVR LoadChar tpov_00f8:1ceb with
+    /// DS:8DBA = 0, the import tpov_00f8:13c3; docs/re/sotsb-start-menu.md §3): no items, no money, the ranger's and
+    /// paladin's effects, the recalculations when the program is given.
+    /// </summary>
+    public static TransferDocument CotabToSotsb() => new()
+    {
+        Target = SotsbCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = CotabCharacterCodec.FormatId,
+                Source = "Secret of the Silver Blades v1.30, start menu Add > Curse (GAME.OVR tpov_00f8:1ceb, import tpov_00f8:13c3)",
+                Steps = [new() { Op = "sotsbCurseImport", Note = "SotSB's import" }],
             },
         ],
     };

@@ -39,6 +39,16 @@ public sealed class FightKit
     /// <summary>SotSB's fight (<see cref="Fight.Sotsb"/>): Curse's routines (<see cref="Program"/> =
     /// <see cref="FightProgram.Cotab"/>) with SotSB's parts read so far.</summary>
     public bool Sotsb { get; init; }
+    /// <summary>SotSB's spell table bytes (DS:449D + 16·id) for the effect handlers' casting and spell levels
+    /// (<see cref="EffectHandlers.SotsbSpellTable"/>); null = not carried.</summary>
+    public byte[]? SotsbSpellBytes { get; init; }
+
+    /// <summary>SotSB: DS:5448 on, the magic-user slot gains (level × 7 + spell level) its item handler's kind 1 reads
+    /// (<see cref="SotsbItemHandler"/>); null = not carried (kind 1 reported, not run).</summary>
+    public byte[]? SotsbMageGains { get; init; }
+
+    /// <summary>SotSB: DS:4CA9, the ability recalculation's class table (<see cref="SotsbAbilities"/>); null = not carried.</summary>
+    public byte[]? SotsbClassLevels { get; init; }
 
     /// <summary>Curse's magic-user slot rows (DS:44AB on, <see cref="CotabItemHandler.MageSlotRowsLength"/> bytes) for its
     /// item handler's kind 1 (<see cref="CotabItemHandler"/>); null = not carried (a module): kind 1 is reported and not run,
@@ -114,8 +124,10 @@ public sealed class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables);
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, CotabClassLevels = CotabClassLevels };
+        var map = new CombatMap(Tables) { Sotsb = Sotsb };
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        effects.SotsbSpellTable = SotsbSpellBytes;
+        effects.SotsbAgeChanged = memory.SotsbAgeChanged; // SotSB DS:7D44 is the game's (a year carried before the fight)
         effects.ExperienceTable = Experience;
         WireLevels(effects, LevelTables, CotabClassRecalc, CotabThiefSkills);
         // The fight start's key reads (START 0x8AB2 from 0xE402 and 0xDFC6): a waiting key is taken and dropped.
@@ -129,6 +141,8 @@ public sealed class FightKit
         {
             if (Program != FightProgram.Cotab)
                 effects.CallHandler(item[0x3E], c, item, removed);
+            else if (Sotsb) // SotSB's own handler tpov_0100:1a23, called by its Ready tpov_0100:1c0f
+                SotsbItemHandler.Ready(effects, c, item, removed, Spells, SotsbMageGains);
             else
                 CotabItemHandler.Ready(effects, c, item, removed, Spells, CotabMageSlotRows, cotabCalls);
         }
@@ -165,7 +179,7 @@ public sealed class FightKit
     /// </summary>
     public static void WireClock(Fight fight, EffectHandlers effects, CampState time) =>
         fight.MinutePassed = () => CampTime.AdvanceOutsideCamp(fight.Memory, time, Explore.GameClock.Minutes, 1,
-            (c, e) => effects.RemoveEffect(c, e[0], e));
+            (c, e) => effects.RemoveEffect(c, e[0], e), effects.Sotsb); // SotSB: tpov_010c:033b(1, 1) → tpov_010c:0000
 
     /// <summary>A headless controller: every creature acts through the AI (party members as if on Quick).</summary>
     public sealed class AllQuickController(MonsterAi ai) : IFightController

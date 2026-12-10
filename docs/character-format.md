@@ -75,6 +75,7 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
 |---|---|---|---|
 | `por-dos` | Pool of Radiance DOS v1.1–1.3 | 285 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.ITM/.SPC`, party menu `NAME.CHA/.ITM/.SPC` + `CHARLIST.TXT` |
 | `cotab-dos` | Curse of the Azure Bonds DOS v1.3 | 422 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.SWG/.FX`, roster `NAME.GUY/.SWG/.FX` (no list file: Curse's Add scans its save folder); `docs/re/cotab-character-format.md` |
+| `sotsb-dos` | Secret of the Silver Blades DOS v1.30 | 439 bytes, items 67, effects 9 | roster `NAME.WHO/.STF/.SFX`; Curse's fields at SotSB's places (`CreatureLayout.Sotsb`, `docs/re/sotsb-save.md`) |
 | `por-amiga` | Pool of Radiance Amiga v1.0 | 288 bytes, items 65, effects 10 | save `CHRDATxn.sav/.itm/.spc` (+ `savgamX.dat`), roster `NAME.cha/.itm/.spc` + `charlist.txt` on the save disk; `docs/re/save-format.md` "Amiga character record" |
 
 Curse keeps two ability sets (permanent and current): the document's `abilities` are the current values (what the
@@ -187,7 +188,12 @@ are; THAC0, saves, spell slots, thief skills rebuilt by Curse's tables. Two orig
 (`docs/re/original-bugs.md`): the permanent Strength set to the race's exceptional-Strength limit, and +7 on every
 thief skill. Curse's import reads the racial effects from the PoR roster file named after the character; the manager
 takes them from the character itself (the same records for a roster character; a save-game member's effects, which
-Curse never reads, are kept here too when racial).
+Curse never reads, are kept here too when racial). **Curse → SotSB is built in** (target `sotsb-dos`, `--game` = the
+SotSB folder): SotSB v1.30's own import (start menu, Add, Curse; LoadChar `tpov_00f8:1ceb`, `tpov_00f8:13c3`;
+`docs/re/sotsb-start-menu.md` §3), matched under emulation: the fields copied to SotSB's places, the name cleaned of
+spaces, the race recoded (Curse's half-orc becomes code 7), known spells kept for the ids SotSB has, Strength cut to
+the race's and gender's limit; money and items dropped; a ranger gets effect 0x69, a paladin effect 8; then SotSB's
+load recalculations. A name of spaces only hangs SotSB's import (`docs/re/original-bugs.md`): here the name ends empty.
 
 **Hillsfar → Curse** (`docs/re/hillsfar-import.md`): Curse v1.3's own import of a Hillsfar `.HIL` (party menu,
 Add, Hillsfar), ported whole as `CotabHillsfarImport` and matched byte for byte against twelve characters Curse wrote

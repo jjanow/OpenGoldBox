@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 
 namespace GoldBox.Core.Game;
@@ -129,10 +130,11 @@ public static class CampTime
     /// the effect timeout over every creature of the list with the session's flags DS:471E
     /// (<see cref="CampState.EffectFlags"/>), whatever <see cref="CampState.Camping"/> says.
     /// </summary>
-    public static void AdvanceOutsideCamp(EclMemory memory, CampState s, int unit, int count, Action<EclCharacter, byte[]> removeEffect)
+    public static void AdvanceOutsideCamp(EclMemory memory, CampState s, int unit, int count, Action<EclCharacter, byte[]> removeEffect,
+        bool sotsb = false)
     {
         GameClock.Advance(memory, unit, count);
-        TimeOutEffects(memory, s.EffectFlags, false, count, unit, removeEffect);
+        TimeOutEffects(memory, s.EffectFlags, false, count, unit, removeEffect, sotsb);
     }
 
     /// <summary>
@@ -144,7 +146,9 @@ public static class CampTime
     /// than the step loses the step and sets the flag; any other is removed (0x2AF10 through
     /// <paramref name="removeEffect"/>). After a removal the walk goes on at the next record, except when the record
     /// before the removed one was the head: then it starts again at the head, which ages a second time in that step.
-    /// The records after the walk set the flag when they have minutes left.
+    /// The records after the walk set the flag when they have minutes left. SotSB's twin <c>tpov_010c:0000</c> (read
+    /// s157; camp = DS:67E7 = 2, flags DS:5CB4, the same limits DS:4BFE) keeps the next record before a removal and goes
+    /// on there always: no second ageing of the head (<paramref name="sotsb"/> or a SotSB memory profile; camp, explore, fight).
     /// </summary>
     public static void TimeOutEffects(EclMemory memory, CampState s, int count, int unit, Action<EclCharacter, byte[]> removeEffect) =>
         TimeOutEffects(memory, s.EffectFlags, s.Camping, count, unit, removeEffect);
@@ -154,9 +158,11 @@ public static class CampTime
     /// (<paramref name="camping"/>) given; see the other overload. The list is the creature list DS:5D96
     /// (<see cref="EclMemory.Party"/>'s members: in a fight the monsters too).
     /// </summary>
-    public static void TimeOutEffects(EclMemory memory, byte[] flags, bool camping, int count, int unit, Action<EclCharacter, byte[]> removeEffect)
+    public static void TimeOutEffects(EclMemory memory, byte[] flags, bool camping, int count, int unit, Action<EclCharacter, byte[]> removeEffect,
+        bool sotsb = false)
     {
         var party = memory.Party?.Members ?? [];
+        sotsb |= memory.Profile.Name == EclProfiles.Sotsb13Name; // SotSB's tpov_010c:0000 (camp, explore, fight)
         if (!camping)
             Array.Fill(flags, (byte)1);
         else
@@ -184,7 +190,7 @@ public static class CampTime
                 if (flags[pos - 1] == 0)
                     continue;
                 flags[pos - 1] = 0;
-                AgeOne(party[pos - 1], step, () => flags[pos - 1] = 1, removeEffect);
+                AgeOne(party[pos - 1], step, () => flags[pos - 1] = 1, removeEffect, sotsb);
             }
             total = total > 10 ? (ushort)(total - 10) : (ushort)0;
         }
@@ -192,7 +198,7 @@ public static class CampTime
 
     private static ushort MinutesLeft(byte[] e) => (ushort)(e[1] | e[2] << 8);
 
-    private static void AgeOne(EclCharacter c, ushort step, Action flag, Action<EclCharacter, byte[]> removeEffect)
+    private static void AgeOne(EclCharacter c, ushort step, Action flag, Action<EclCharacter, byte[]> removeEffect, bool sotsb)
     {
         var list = c.Effects;
         if (list.Count == 0)
@@ -227,7 +233,7 @@ public static class CampTime
             {
                 var nxt = Next(e);
                 removeEffect(c, e);
-                e = ReferenceEquals(prev, Head()) ? Head() : nxt;
+                e = sotsb || !ReferenceEquals(prev, Head()) ? nxt : Head(); // SotSB tpov_010c:0000: the saved next
             }
             // The record before e (or e itself when it is the head, or the head when e is its successor).
             prev = Head();

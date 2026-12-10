@@ -17,6 +17,9 @@ public enum Venue
     PartyMenu,
     /// <summary>The command line's View (DS:49F3 = 4 in the 3D view, 3 on the overland): Use, no Sell / Id.</summary>
     Explore,
+    /// <summary>SotSB's vault (COMBAT with $4CFC = 1, <c>tpov_0066:0060</c>, DS:67E7 = 8): the loot step's View with the
+    /// money word "Deposit" and the money going to the pool.</summary>
+    Vault,
 }
 
 /// <summary>
@@ -145,10 +148,21 @@ public sealed class TradeContext
     /// ten heal rows with Heal, Buy's price class $7F6D, the Buy list from row 0. Set for a Curse game.
     /// </summary>
     public bool Cotab { get; init; }
+    /// <summary>
+    /// Secret of the Silver Blades: SotSB's Items page (<c>tpov_0100:136a</c>): Ready <c>tpov_0100:1c0f</c> with its arrow
+    /// and bolt types 0x1E / 0x0C (<see cref="GoldBox.Core.Game.SotsbRecalc.ArrowType"/>); its item handler
+    /// <c>tpov_0100:1a23</c> is <see cref="SotsbItemHandler"/> through <see cref="ItemHandler"/> (<see cref="SotsbItemRules"/>). Curse's item pages (the treasure's Take <c>tpov_0072:0cc7</c> is Curse's <c>tpov_0045:0dfc</c>), SotSB's
+    /// shop and temple (docs/re/sotsb-town.md).
+    /// </summary>
+    public bool Sotsb { get; init; }
     /// <summary>Curse's class table DS:3EBB for the fixed Raise Dead (<see cref="CotabVenues"/>); null: max HP kept `[?]`.</summary>
     public byte[]? CotabClassLevels { get; init; }
     /// <summary>Curse's stat recalculation <c>tpov_00ed:0c20</c> (the kit's), used by <see cref="Recalculate"/>.</summary>
     public Action<EclCharacter>? CotabRecalculate { get; init; }
+    /// <summary>SotSB's Ready / unready <c>tpov_0100:1c0f</c> (<see cref="SotsbRecalc.Ready"/>: its arrow / bolt types and
+    /// the record's equipment pointers), used by the Items page's Ready in place of PoR's, with the item handler to run
+    /// (<see cref="ItemHandler"/>, SotSB's <c>tpov_0100:1a23</c>); null for the other games.</summary>
+    public Func<EclCharacter, byte[], byte, Action<EclCharacter, byte[], bool>?, ReadyResult>? SotsbReady { get; init; }
     /// <summary>The shop's price class: VM cell $7F6D (PoR's $6E6D offset in Curse's character view), 16 without a game.</summary>
     public int CotabPriceClass => Memory is { } m ? EncounterHost.ReadCell(m, CotabVenues.PriceClassCell - 0x1100) : 16;
     /// <summary>The temple's heal list names (program table), or null.</summary>
@@ -171,6 +185,11 @@ public sealed class TradeContext
     /// outside a fight as in one; null: not Curse (PoR's 0x2AEEA runs).</summary>
     public (SpellTable Spells, byte[]? MageSlotRows)? CotabItemRules { get; init; }
 
+    /// <summary>SotSB's spell table and magic-user gains DS:5448 (the kit's) for its item handler <c>tpov_0100:1a23</c>
+    /// (<see cref="SotsbItemHandler.Ready"/>), which SotSB's Ready <c>tpov_0100:1c0f</c> runs outside a fight as in one;
+    /// null: no SotSB kit (a magic item's Ready is refused).</summary>
+    public (SpellTable Spells, byte[]? MageGains)? SotsbItemRules { get; init; }
+
     /// <summary>
     /// The item handler 0x2AEEA (kind 0x3E &gt; 0x7F) run by the Items page's Ready outside a fight (0x2250A): the
     /// handler on an <see cref="ItemEffects"/> engine with its messages shown as START 0x16EC / 0x1693 show them outside
@@ -187,6 +206,8 @@ public sealed class TradeContext
         {
             if (CotabItemRules is { } cotab)
                 CotabItemHandler.Ready(fx, c, item, removed, cotab.Spells, cotab.MageSlotRows);
+            else if (SotsbItemRules is { } sotsb)
+                SotsbItemHandler.Ready(fx, c, item, removed, sotsb.Spells, sotsb.MageGains);
             else
                 fx.CallHandler(item[ItemCommands.Kind], c, item, removed);
         }
@@ -280,22 +301,33 @@ public sealed class TradeContext
     /// <summary>Detect magic (effect 5) on any party member: the naming routine marks magical items with "*".</summary>
     public bool Detect => Party.Members.Any(m => m.HasEffect(5));
 
-    public string ItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames).TrimEnd());
+    public string ItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb).TrimEnd());
 
     /// <summary>The name as the naming routine leaves it (START 0x0FE2: ending in a space), which the shop's stock rows
     /// copy whole (0x6D04).</summary>
-    public string StoredItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames));
+    public string StoredItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb));
 
     /// <summary>The pool holds money (0x25C07, first answer).</summary>
     public bool PoolHasMoney => Pool.Any(v => v != 0);
 
     /// <summary>Apply a member answer of a menu (previous / next: the program's 0x23819 with Home / End,
-    /// <see cref="PartySelection.Select"/>; or a clicked name). Returns false for other answers.</summary>
+    /// <see cref="PartySelection.Select"/>; or a clicked name). Returns false for other answers. SotSB: its pick
+    /// <c>tpov_0100:39ae</c> with Up / Down (<see cref="PartySelection.SelectSotsb"/>), the same walk.</summary>
     public bool SelectMember(int answer)
     {
         int n = Party.Members.Count;
         if (n == 0)
             return false;
+        if (Sotsb && answer is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember)
+        {
+            PartySelection.SelectSotsb(Party, answer switch
+            {
+                ChoiceRequest.PreviousMember => PartySelection.SotsbUp,
+                ChoiceRequest.NextMember => PartySelection.SotsbDown,
+                _ => 0,
+            });
+            return true;
+        }
         switch (answer)
         {
             case ChoiceRequest.PreviousMember:
@@ -356,9 +388,10 @@ public static class MoneyScreens
     /// word) on row 24 over the list drawn unlit; overloaded → a message and nothing moves. The Amiga passes the same
     /// window and position (hunk 19 +0x3A60–0x3B84).
     /// </summary>
-    public static void Take(TradeContext t)
+    public static void Take(TradeContext t, int? sotsbLit = null)
     {
         int position = 0;
+        int? lit = sotsbLit; // SotSB: the lit word is the shared cell; a pick leaves it on Select (DOSBox-X s157)
         while (t.Current is { } c)
         {
             // 0x259CF / 0x25BD9: a kind is listed, and the loop goes on, while its pool longint is above 0 (signed).
@@ -366,10 +399,13 @@ public static class MoneyScreens
             if (kinds.Count == 0)
                 return;
             var rows = kinds.Select(k => $"{AmigaView.CoinListName(k) ?? t.Text.Coin(k)} {t.Pool[k].ToString(CultureInfo.InvariantCulture)}").ToList();
-            var page = new ListRequest([], rows, ["EXIT"], 0, FirstRow: CoinKindsFirstRow)
+            // SotSB's list (tpov_0072:0dee, DOSBox-X s157) has the words "Select Exit", lit by the shared cell the menu
+            // before it left (the vault's Take is its word 1: Exit)
+            var page = new ListRequest([], rows, sotsbLit is null ? ["EXIT"] : ["SELECT", "EXIT"], sotsbLit is null ? 0 : 1, FirstRow: CoinKindsFirstRow)
             {
                 Selected = position,
-                EnterPicks = true,
+                SelectedAction = lit ?? 0,
+                EnterPicks = sotsbLit is null, // SotSB: Return takes the lit word (DOSBox-X s157: Exit leaves)
                 Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, CoinKindsRows, 0),
                 Spell = new SpellPageLayout("", 10, "")
                 {
@@ -379,11 +415,13 @@ public static class MoneyScreens
                 },
             };
             var a = t.Dialog.Page(page);
-            if (a.Action != ListRequest.RowPicked || a.Row < 0 || a.Row >= kinds.Count)
+            if ((a.Action != ListRequest.RowPicked && !(sotsbLit is not null && a.Action == 0)) || a.Row < 0 || a.Row >= kinds.Count)
                 return;
             position = a.Row;
+            if (lit is not null)
+                lit = 0;
             int kind = CombatSheet.PickedCoin(null, kinds[a.Row]); // 0x25B45 → 0x2581C (rows from the DS:0FFA names)
-            string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), t.Text[Msg.WillYouTake]));
+            string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsbLit is null ? "" : " ") + t.Text[Msg.WillYouTake])); // SotSB: two spaces before "will" (DOSBox-X s157)
             t.ShowPageAlone(page);
             // The program caps the input at the pool's low word (0x25B89) and lets the coin word and weight wrap:
             // original bugs, fixed (user, s48, s50): the pool up to 65535, less what would wrap the character's coin
@@ -492,7 +530,7 @@ public static class MoneyScreens
         t.Dialog.Show(t.Text[leaving]);
         t.Dialog.Show(t.Text[goBack], clear: false, colour: goBackColour ?? 15);
         int answer;
-        while (t.SelectMember(answer = t.Dialog.MenuHelper(["YES", "NO"])))
+        while (t.SelectMember(answer = t.Dialog.MenuHelper(["YES", "NO"], t.Sotsb)))
             t.RosterDrawn(); // 0x8BD3: START 0x0767 after the selection
         if (answer == 1)
             return false;

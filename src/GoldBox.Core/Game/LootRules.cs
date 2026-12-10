@@ -31,7 +31,8 @@ public static class LootRules
     {
         if (!items || current is null)
             return 0;
-        bool cotab = ReferenceEquals(current.Layout, CreatureLayout.Cotab);
+        // Curse tpov_0045:10c3 and SotSB tpov_0072:0fb0 (75 slots, in play 0x1A7): the same three ids, in play only
+        bool cotab = ReferenceEquals(current.Layout, CreatureLayout.Cotab) || ReferenceEquals(current.Layout, CreatureLayout.Sotsb);
         if (cotab && current[CombatRules.InPlay] == 0)
             return 0;
         int slots = cotab ? current.Layout!.Count(CreatureField.SpellsMemorised) : Slots;

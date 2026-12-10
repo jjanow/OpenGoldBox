@@ -23,6 +23,13 @@ public sealed partial class EclVm
     public bool NewGameAlternate { get; set; }
 
     /// <summary>
+    /// The demo's area-loop entry ran (<see cref="NewGameAlternate"/>): the program's loop returns after vector 4 with no
+    /// command loop (Curse <c>tpov_003c:3758</c>; SotSB <c>tpov_0050:3db9</c>, whose command loop runs only with DS:67E9
+    /// clear, :3e95), so START goes on (the title again). Cleared by every entry.
+    /// </summary>
+    public bool DemoEntryRan { get; private set; }
+
+    /// <summary>
     /// The area loop's entry up to the first command read, for a profile with <see cref="EclAreaLoopRules.NewGameScript"/>
     /// (Curse <c>tpov_003c:3758</c>, OVR 0x4061; cotab-ecl.md §7). Set <see cref="EclVm.LoadingSave"/> (DS:4FDB) first
     /// for a loaded game (<see cref="EclVm.RunLoadedGame"/> does).
@@ -42,6 +49,7 @@ public sealed partial class EclVm
     public EclRunResult RunAreaEntry(int maxSteps = 100_000)
     {
         var rules = Profile.AreaLoop;
+        DemoEntryRan = false;
         if (rules.NewGameScript is not { } newGame)
             throw new InvalidOperationException($"{Profile.Name} has no area-loop entry rule (NewGameScript)");
         if (rules.EntryLeavesWhenPartyOut)
@@ -91,6 +99,7 @@ public sealed partial class EclVm
             // tpov_00a7_3a25(1, 1) until the list DS:6524 is empty: the current member is unlinked and freed, the
             // party size $7F3E is not counted down (p2 = 1); p1 = 1 first frees its icon slot (tpov_012a:0156 on
             // record 0x143, display).
+            DemoEntryRan = true;
             if (Memory.Party is { } party)
             {
                 while (party.Members.Count > 0)

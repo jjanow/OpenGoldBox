@@ -13,6 +13,33 @@ namespace GoldBox.Data.Por;
 /// </summary>
 public sealed partial class PorGame
 {
+    /// <summary>SotSB's difficulty level: the globals word $4CF4 (docs/re/sotsb-difficulty.md §1), set by the camp's
+    /// Alter > Level and read by LOADMON's scaling.</summary>
+    public const int SotsbLevelCell = 0x4CF4;
+
+    /// <summary>On SotSB, LOADMON's level is the game's own word $4CF4 (<c>tpov_0050:046f</c>), not the DIFFICULTY option;
+    /// null for the other games.</summary>
+    private static Func<Core.Game.DifficultyLevel?>? SotsbDifficulty(IGameContent content, EclMemory memory) =>
+        content.Game == GameProfiles.Sotsb ? () => (Core.Game.DifficultyLevel)SotsbSaveGame.Stored(memory, SotsbLevelCell) : null;
+
+    /// <summary>The level word $4CF4 as the camp's Alter > Level reads and writes it (<c>tpov_00e1:1db0</c>).</summary>
+    public Core.Game.DifficultyLevel SotsbLevel
+    {
+        get => (Core.Game.DifficultyLevel)SotsbSaveGame.Stored(Memory, SotsbLevelCell);
+        set => SotsbSaveGame.Store(Memory, SotsbLevelCell, (ushort)value);
+    }
+
+    /// <summary>
+    /// The camp menu's S on SotSB (<c>tpov_00e1:30df</c>) before the writer: the save word $4C3C + 1, back to 0 above 29
+    /// (where the program asks its copy-protection question, left out). Counted on the key, so a slot menu left with
+    /// Escape still counts, as the program's.
+    /// </summary>
+    public void SotsbCampSaveCount()
+    {
+        ushort count = (ushort)(SotsbSaveGame.Stored(Memory, 0x4C3C) + 1);
+        SotsbSaveGame.Store(Memory, 0x4C3C, count > 29 ? (ushort)0 : count);
+    }
+
     /// <summary>What SotSB's loader read after the memory, for a game started by <see cref="LoadSotsbSave"/>; null otherwise.</summary>
     public SotsbLoadResult? SotsbLoad { get; private set; }
 
@@ -103,6 +130,28 @@ public sealed partial class PorGame
         g.Vm.NewGameAlternate = demo;
         g.Memory.Party = party;
         SotsbSaveGame.Store(g.Memory, 0x7F3E, (ushort)party.Members.Count);
+        return g;
+    }
+
+    /// <summary>
+    /// The developer's <c>--area</c> jump on SotSB (no original path): a new game (<see cref="SotsbNewGame"/>) with
+    /// <paramref name="party"/> (none: empty; the area loop's entry then leaves at once, as the program's
+    /// <c>tpov_0050:3d56</c> does with nobody in play, so the Client hands it save A's party) with script <paramref name="script"/> in $4BF2 on the disk that holds its ECL block, the party square and facing
+    /// set; <paramref name="started"/>, then the area loop's entry as a new game (<see cref="RunSotsbBegin"/>: $4BF2 ≠ 0
+    /// starts that script, as Curse's <see cref="EnterCotab"/>).
+    /// </summary>
+    public static PorGame EnterSotsb(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player,
+        uint seed, Action<PorGame>? started = null, EclParty? party = null)
+    {
+        int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
+        var g = SotsbNewGame(content, art, party ?? new EclParty(), player, seed);
+        g.Memory.Disk = (byte)disk;
+        g.Memory.Position.X = (byte)x;
+        g.Memory.Position.Y = (byte)y;
+        g.Memory.Position.Facing = (byte)facing;
+        SotsbSaveGame.Store(g.Memory, 0x4BF2, (ushort)script);
+        started?.Invoke(g);
+        g.RunSotsbBegin();
         return g;
     }
 

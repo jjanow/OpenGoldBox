@@ -130,7 +130,10 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
                 continue;
             fight.GuardAttacking?.Invoke(c); // 0x12E9E–0x12EBC: ScrollView(mover's square, 2, 8)
             g[CombatRecord.Guarding] = 0;
-            fight.Attack(guard, c);
+            if (SotsbAttackSeam is { } seam)
+                seam(guard, c, false); // [test seam] the note and the attack (SotSB tpov_00c9:1638, :16c7)
+            else
+                fight.Attack(guard, c);
         }
     }
 
@@ -239,6 +242,8 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
     /// </summary>
     public bool Flee(Fight fight, EclCharacter c)
     {
+        if (fight.Sotsb)
+            return FleeSotsb(fight, c); // tpov_00c9:0d3b
         bool away = false;
         if (Map.CountTargets(c, 0xFF) == 0)
             away = true;

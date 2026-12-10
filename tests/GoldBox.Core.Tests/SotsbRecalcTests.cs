@@ -17,7 +17,7 @@ namespace GoldBox.Core.Tests;
 public class SotsbRecalcTests
 {
     private const int Rec = 0x1B7;
-    private static readonly string? File_ = Find();
+    internal static readonly string? File_ = Find();
 
     private static string? Find()
     {
@@ -40,7 +40,49 @@ public class SotsbRecalcTests
     }
 
     [OracleFact]
-    public void Recalculations_match_the_program()
+    public void Recalculations_match_the_program() => MatchOracle(null);
+
+    /// <summary>The same cases on the segment an imported module gives (<see cref="SotsbRecalcRules"/>: the rules files
+    /// the import writes and the item types' class bits, decoded from the game folder's program as the import does).</summary>
+    [OracleFact]
+    public void Recalculations_from_the_rules_files_match_the_program()
+    {
+        if (SotsbData.Dir is null)
+            return;
+        Assert.True(MatchOracle(RulesSegment()) >= 900);
+    }
+
+    private static byte[] RulesSegment()
+    {
+        var program = SotsbProgram.Open(new SotsbContent(SotsbData.Dir!))!;
+        var rules = SotsbProgramImport.Decode(program);
+        var bits = SotsbRecalcRules.ClassBits(SotsbItemClassBits.Read(ReadDir("START.EXE")!))!;
+        return SotsbRecalcRules.Segment(rules, bits, SotsbProgramImport.RecalcCells(rules, program.Program.Ds))!;
+    }
+
+    /// <summary>The rules segment holds the program's bytes over every table the recalculations index in range (THAC0
+    /// levels 0..18, saves, thief rows, the slot gains of levels 2..18, the spell table, the class bits).</summary>
+    [SotsbFact]
+    public void The_rules_segment_holds_the_program_tables()
+    {
+        var ds = SotsbProgram.Open(new SotsbContent(SotsbData.Dir!))!.Program.Ds;
+        var rs = RulesSegment();
+        (int At, int Length)[] spans =
+        [
+            (SotsbRecalc.Thac0, 7 * 19), (SotsbRecalc.ClassItemBits, 7), (SotsbRecalc.ThiefBase + 9, 18 * 8),
+            (SotsbRecalc.ThiefRace + 1, 7 * 8 - 1), (SotsbRecalc.ThiefDex + 9 * 5 + 1, 10 * 5 - 1),
+            (SotsbRecalc.Saves + 5, 7 * 0x5A - 5), (SotsbRecalc.ClericGain + 2 * 7 + 1, 17 * 7),
+            (SotsbRecalc.PaladinGain + 9 * 7 + 1, 10 * 7), (SotsbRecalc.RangerGain + 8 * 7 + 1, 11 * 7),
+            (SotsbRecalc.MageGain + 2 * 7 + 1, 17 * 7), (SotsbRecalc.Spells + 16, SotsbRecalc.SpellCount * 16),
+        ];
+        foreach (var (at, n) in spans)
+            for (int i = at; i < at + n; i++)
+                Assert.True(ds[i] == rs[i], $"DS:{i:X4}: rules {rs[i]:X2}, program {ds[i]:X2}");
+    }
+
+    /// <summary>Runs the oracle's cases on <paramref name="segment"/> (null: the dump of the program's DS); returns the
+    /// number of cases.</summary>
+    internal static int MatchOracle(byte[]? segment)
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(File_!));
         var root = doc.RootElement;
@@ -53,7 +95,10 @@ public class SotsbRecalcTests
         {
             n++;
             var ds = new byte[0x10000];
-            dump.CopyTo(ds, dsBase);
+            if (segment is null)
+                dump.CopyTo(ds, dsBase);
+            else
+                segment.CopyTo(ds, 0);
             foreach (var t in k.GetProperty("table").EnumerateObject())
                 Convert.FromHexString(t.Value.GetString()!).CopyTo(ds, SotsbRecalc.ItemTable + 16 * int.Parse(t.Name));
             var recalc = new SotsbRecalc(ds);
@@ -101,6 +146,7 @@ public class SotsbRecalcTests
         Assert.True(counts.GetValueOrDefault("stat") >= 100 && counts.GetValueOrDefault("class") >= 100
                     && counts.GetValueOrDefault("load") >= 100, "too few cases");
         Assert.True(failures.Count == 0, $"{failures.Count} of {n} cases differ:\n" + string.Join("\n", failures.Take(15)));
+        return n;
     }
 
     private static byte[]? ReadDir(string name) =>
@@ -118,9 +164,12 @@ public class SotsbRecalcTests
     /// <summary>The shipped save's members as the game wrote them are what its own recalculations give: LoadChar's
     /// two routines change no record byte (the list and equipment pointers aside, and 0x6D, the loader's own flag).</summary>
     [SotsbFact]
-    public void The_loader_recalculations_keep_the_shipped_records()
+    public void The_loader_recalculations_keep_the_shipped_records() =>
+        KeepsTheShippedRecords(SotsbProgram.RecalcFor(new SotsbContent(SotsbData.Dir!))!);
+
+    /// <summary>LoadChar's pair on the shipped save's members (SAVGAMA) leaves each record as its file holds it.</summary>
+    internal static void KeepsTheShippedRecords(SotsbRecalc recalc)
     {
-        var recalc = SotsbProgram.RecalcFor(new SotsbContent(SotsbData.Dir!))!;
         var vm = new EclVm(new EclMemory(profile: EclProfiles.Sotsb13), new ScriptedEclHost { StopWhenInputMissing = true });
         recalc.Attach(vm);
         var sg = SotsbSaveGame.Open(Path.Combine(SotsbData.Dir!, "SAVGAMA.DAT"));

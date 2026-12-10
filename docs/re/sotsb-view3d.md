@@ -3,8 +3,15 @@
 Status: **read and ported** (s155).
 - The composer runs under unicorn and matches `View3D` on 400 random cases (38,935 symbols).
 - The tables, wall sets, tiles, font and sky pictures load from SotSB's own files.
-- The backdrop and the whole picture are confirmed by reading and one render of save B, not by an oracle or a DOSBox-X
-  screenshot `[?]`.
+- The backdrop and the whole picture: **checked against DOSBox-X (s156)**. Recipe: `sotsb_dosbox_game.py` copy (EGA,
+  10000 cycles) with the fixture saves; `sotsb_test_save.py SAVE B H --script 34 --disk 1 --pos 7,7,0` (set 7 with
+  set 19 in slot 3, a corridor under a blue sky with clouds) and `B I --script 80 --disk 3 --pos 7,7,0 --no-walls`
+  with the save's wall slot 0 set to 13 (bytes 5128–5131 = `0d 00 01 00`: set 13, a wall row under a white sky);
+  boot keys as `tests/fixtures-private/sotsb/dosbox-v1.3/README.md`; the Client on the same files (`--module` of
+  `goldbox-import sotsb`, `--unplayable --save FILE --scale 2`). The view's 88 × 88 pixels at (24, 24), mapped to
+  EGA indices: **0 of 7,744 differ** for both. (A save with no wall set in slot 0 reads no map; the program then
+  draws the backdrop over its old map buffer, the Client draws "NO VIEW": a test-save artifact, no real save
+  has slot 0 empty.) The frame around the view is still Curse's in the Client (not this item).
 
 Notation: as `sotsb-party.md`. "OVR 0xNNNN" is a `GAME.OVR` file offset, `tpov_NNNN:oooo` the `sotsb13` project's
 unit address, "DS:NNNN" the data segment (paragraph 0x0DE2, image offset 0xDE20 + NNNN). Ghidra lists a routine's
@@ -151,7 +158,12 @@ including the masked flag. Byte parameters are pushed as words with AH undefined
 
 **The redraw `tpov_0174:0034`** (Curse `tpov_010d:00ba`):
 - Everything runs only while DS:67F5 = 0 `[?]` (not read).
-- It draws only when area word 0x1CC or 0x270 is ≠ 0. Curse tests 0x1CC and DS:4FE0 `[?]`: what 0x270 is was not read.
+- It draws only when area word 0x1CC or 0x270 is ≠ 0: the area pointer DS:67C6 is the globals area $4B00, so these
+  are **$4BE6 and $4C38** (s156; +0x1FA / 0x1FC are the sky cells $4BFD / $4BFE, +0x1F6 $4BFB, +0x3FA $4CFD).
+  `EclAreaLoopRules.SecondViewFlag` = $4C38 (`AreaLoop.Draws3D`, `SotsbViewRedrawTests`). $4C38 is also the EXIT
+  guard (`ProgramExitGuardCell`) and the start menu's frame test (`sotsb-save.md` §4); what the scripts mean by it is
+  not read `[?]`. With both 0 and DS:8DB6 set, `tpov_0178:0910` runs instead (DS:8DB6 is cleared when DS:8A52 = 9
+  and after each redraw) `[?]`.
 - It stores DS:89DB = the event byte of the party's square and DS:89D2 = the sky colour (§2).
 - CGA (DS:6816 = 0):
   - with DS:A4CB = 0, the ground DS:89D5 = 8;
@@ -201,7 +213,7 @@ those bands in Curse, assumed here.
 - **What a frame needs:**
   - the party square and facing from DS:89D7–89D9 (`EclMemory.Position`);
   - `AreaMap.Bounded` from `NoWrapOffMap` (scripts 0, 80);
-  - the redraw's 0x1CC / 0x270 test.
+  - the redraw's 0x1CC / 0x270 test ($4BE6 / $4C38, done s156).
 - **Still open for the Playable gate (not this lane):**
   - the loader's recalculations (`tpov_0151:2141`, `tpov_0164:0366`);
   - the Client's SotSB path (front end, screens);

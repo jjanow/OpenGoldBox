@@ -10,6 +10,8 @@ namespace GoldBox.Core.Game;
 public sealed class CombatRecord
 {
     public const int Size = 22;
+    /// <summary>SotSB's record: 23 bytes (<c>tpov_0097:09bf</c>: GetMem(0x17)); the 23rd is <see cref="Sotsb16"/>.</summary>
+    public const int SotsbSize = 23;
     /// <summary>Offsets: spell being cast (+0), cast allowed (+1), item use allowed (+2), initiative (+3, signed),
     /// attack phase (+4), sweep budget (+5), movement in half squares (+6), guarding (+7), attacked this round (+8),
     /// facing (+9), creature attacked last (+0x0A, far pointer), rounds dying (+0x0E), attacks from other creatures this
@@ -20,13 +22,26 @@ public sealed class CombatRecord
     /// <summary>+0x10: turned by turn undead (0x13A84; the AI reads it). +0x11: has tried turning undead this fight
     /// (0x139A5; the menu's Turn entry needs 0). docs/re/combat-menu.md.</summary>
     public const int Turned = 0x10, TriedTurning = 0x11;
+    /// <summary>SotSB only, +0x16: may cast (the fight start <c>tpov_0097:09bf</c> sets it to 1 for every creature; the AI's
+    /// cast <c>tpov_0090:0544</c> needs it and clears it when no spell is memorised). sotsb-party.md §8.</summary>
+    public const int SotsbMayCast = 0x16;
 
+    /// <summary>The <see cref="Size"/> bytes PoR's and Curse's record holds (SotSB's +0x16 is <see cref="Sotsb16"/>).</summary>
     public byte[] Bytes { get; } = new byte[Size];
+
+    /// <summary>SotSB's 23rd byte, +0x16 (<see cref="SotsbMayCast"/>), kept apart so <see cref="Bytes"/> stays PoR's 22.</summary>
+    public byte Sotsb16 { get; set; }
 
     public byte this[int offset]
     {
-        get => Bytes[offset];
-        set => Bytes[offset] = value;
+        get => offset == SotsbMayCast ? Sotsb16 : Bytes[offset];
+        set
+        {
+            if (offset == SotsbMayCast)
+                Sotsb16 = value;
+            else
+                Bytes[offset] = value;
+        }
     }
 
     public sbyte InitiativeValue
@@ -74,6 +89,11 @@ public sealed class FightState
             _records[c] = r = new CombatRecord();
         return r;
     }
+
+    /// <summary>SotSB's DS:8E23 (a far pointer): the creature a carrier of effect 0x5B is drawn to (sotsb-party.md §8:
+    /// <c>tpov_0151:2b70</c> puts it first in the enemy list, <c>tpov_00c9:3bf1</c> takes it on its first try). `[?]`
+    /// What sets it: GAME.OVR only compares it (OVR 0x18BFF, 0x3AE27); null = none.</summary>
+    public EclCharacter? SotsbLure { get; set; }
 
     /// <summary>DS:6DE3: rounds ended in this fight (END of round 0xA087 adds 1). Odd rounds round half attacks up
     /// (<see cref="FightRules.AttacksFromRate"/>). [?] Its value at the fight start is not read; taken as 0.</summary>

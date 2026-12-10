@@ -158,3 +158,39 @@ public sealed partial class EffectHandlers
         }
     }
 }
+
+public sealed partial class EffectHandlers
+{
+    /// <summary>
+    /// SotSB's third cloud list DS:8D8D (0x1E-byte nodes as the other two): one cell, the aimed square +0x1A / +0x1B,
+    /// its kept terrain +8 and "clouded" +0x11 (cell 1 of <see cref="CotabCloud"/>), the caster's number +0x1C. Built by
+    /// <c>tpov_0113:5d90</c> (spell 0x73, Delayed Blast Fireball by its shape: a delay asked in tenths of a round
+    /// (<c>tpov_013c:02cc</c>), 0 → the fireball at once (<c>tpov_0113:1046</c>), else effect 0x64 with param
+    /// level + 16 × number and the square typed 0x1A when its terrain is not 0 and its cost not 0xFF); ended by the
+    /// handler of 0x64, <c>tpov_00a4:30b1</c> (<see cref="SotsbBlastGoesOff"/>: the square given back as the other
+    /// lists' handlers do, then the blast on the creatures within 3 squares). Dispel Magic and the redraw read it too.
+    /// </summary>
+    public List<CotabCloud> SotsbClouds3 { get; } = [];
+
+    /// <summary>The third list's one cell: the aimed square (DS:349F + 1 = 8, the centre).</summary>
+    public static readonly int[] SotsbCloud3Cells = [0, 8];
+
+    /// <summary>The third list's square type (<c>tpov_0113:5d90</c>, <c>tpov_00a4:00dd</c>).</summary>
+    public const byte SotsbCloud3Type = 0x1A;
+
+    /// <summary>[Test seam] The body type a SotSB cloud's end puts back as the program decides it: by the status of the
+    /// cloud's caster (the handler's creature), not of the body (<see cref="SotsbCloudBody"/>).</summary>
+    internal bool SotsbCloudBodyAsProgram { get; set; }
+
+    /// <summary>
+    /// The body type a SotSB cloud's end gives back to a clouded square with a body on it (the handlers' writes
+    /// <c>tpov_00a4:1225</c> in the 4-cell list's handler, <c>:2ddd</c> in the 9-cell list's, <c>:33d5</c> in the third
+    /// list's): 0x1C or 0x1E as the body placement
+    /// <c>tpov_018b:0deb</c> chose them (<see cref="CombatMap.SotsbBodyType"/>, petrified or not). <b>Original bug,
+    /// fixed:</b> the handlers test the status of the creature whose effect ended (the cloud's caster) instead of the
+    /// body's, so a petrified body under a cloud came back as 0x1E (and any body as 0x1C while the caster was
+    /// petrified). The engine takes the last body listed on the square (the one the square showed).
+    /// </summary>
+    internal byte SotsbCloudBody(CombatMap.Body body, EclCharacter caster) =>
+        CombatMap.SotsbBodyType(SotsbCloudBodyAsProgram ? caster : body.Creature);
+}

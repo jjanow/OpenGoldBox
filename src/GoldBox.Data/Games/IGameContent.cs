@@ -88,6 +88,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     Module.WindowFrameDocument? WindowFrame() => null;
 
     /// <summary>
+    /// SotSB's window frame symbols (<see cref="Module.LineFrameDocument"/>: a module's <c>rules/lineFrame.json</c>, a
+    /// game folder's START.EXE), or null.
+    /// </summary>
+    Module.LineFrameDocument? LineFrame() => null;
+
+    /// <summary>
     /// Art block <paramref name="id"/> of DAX file <paramref name="file"/> (name without <c>.DAX</c>, e.g. <c>CPIC3</c>,
     /// <c>8X8D1</c>, <c>DUNGCOM</c>) as a picture's frames (one frame unless the block is an animation), or null when
     /// absent or not a picture.

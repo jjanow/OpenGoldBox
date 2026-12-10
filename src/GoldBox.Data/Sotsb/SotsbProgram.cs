@@ -115,11 +115,48 @@ public sealed class SotsbProgram
             ? Core.Game.SotsbRecalc.Segment(Program.Ds, items)
             : null;
 
-    /// <summary>The recalculations for <paramref name="content"/> when it is a SotSB game folder (START.EXE, GAME.OVR
-    /// and ITEMS), else null: an imported module does not carry the data segment `[?]`.</summary>
-    public static Core.Game.SotsbRecalc? RecalcFor(Games.IGameContent content) =>
-        content is DaxGameDirectory dir && content.Game == Games.GameProfiles.Sotsb && content.ItemTypes() is { } items
-        && Open(dir) is { } p ? p.Recalc(items) : null;
+    /// <summary>The recalculations for <paramref name="content"/>: a SotSB game folder's (START.EXE, GAME.OVR and
+    /// ITEMS: the program's data segment), or an imported module's (its rules files and item types:
+    /// <see cref="SotsbRecalcRules"/>); null for another game or when the tables are not there.</summary>
+    public static Core.Game.SotsbRecalc? RecalcFor(Games.IGameContent content)
+    {
+        if (content.Game != Games.GameProfiles.Sotsb || content.ItemTypes() is not { } items)
+            return null;
+        if (content is DaxGameDirectory dir)
+            return Open(dir) is { } p ? p.Recalc(items) : null;
+        return content is Module.GameModule m && content.RulesTables() is { } rules
+            && SotsbRecalcRules.ClassBits(m.ItemTypesDocument()?.ClassBits) is { } bits
+            ? SotsbRecalcRules.From(rules, bits, items, m.Modules.File(Module.Sotsb.RecalcCellsDocument.RelativePath) is { } cellsPath
+                ? Module.ModuleJson.Read<Module.Sotsb.RecalcCellsDocument>(cellsPath) : null) : null;
+    }
+
+    /// <summary>
+    /// The data segment the start menu's routines read (Create, Train, Modify, H, the Curse import): a SotSB game
+    /// folder's program DS (START.EXE), or an imported module's rebuilt one (<see cref="SotsbStartMenuRules"/>: the
+    /// recalculations' files, <c>rules/recalc.json</c> and <c>rules/startMenu.json</c>); null for another game, a folder
+    /// without START.EXE, or a module imported before those files existed (or with one that does not read).
+    /// </summary>
+    public static byte[]? StartMenuSegment(Games.IGameContent content)
+    {
+        if (content.Game != Games.GameProfiles.Sotsb)
+            return null;
+        if (content is DaxGameDirectory dir)
+            return Open(dir)?.Program.Ds.ToArray();
+        if (content is not Module.GameModule m || content.RulesTables() is not { } rules
+            || SotsbRecalcRules.ClassBits(m.ItemTypesDocument()?.ClassBits) is not { } bits
+            || m.Modules.File(Module.Sotsb.RecalcCellsDocument.RelativePath) is not { } cellsPath
+            || m.Modules.File(Module.Sotsb.StartMenuCellsDocument.RelativePath) is not { } startPath)
+            return null;
+        try
+        {
+            return SotsbStartMenuRules.Segment(rules, bits, Module.ModuleJson.Read<Module.Sotsb.RecalcCellsDocument>(cellsPath),
+                Module.ModuleJson.Read<Module.Sotsb.StartMenuCellsDocument>(startPath));
+        }
+        catch (Exception e) when (e is Module.Por.RulesTablesException or System.Text.Json.JsonException or IOException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The program's texts by key (<see cref="SotsbTextCatalog"/>; none unless GAME.OVR is v1.3's), with the
     /// item name words (<see cref="ItemWords"/>) when the catalogue's texts are there.</summary>

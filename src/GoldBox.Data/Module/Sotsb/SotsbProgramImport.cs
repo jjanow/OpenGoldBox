@@ -47,6 +47,12 @@ public static class SotsbProgramImport
         else
             report.Notes.Add("START.EXE: wall-piece table not found in the expanded image: no rules/view.json");
 
+        // The window frame's symbols (root:1a90, root:1c69; sotsb-start-menu.md §6).
+        if (SotsbWindowFrame.Read(program.Program) is { } frame)
+            ModuleJson.Write(im.Out(LineFrameDocument.RelativePath), frame);
+        else
+            report.Notes.Add("START.EXE: the frame symbols were not found: no rules/lineFrame.json (the braid is drawn)");
+
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
         foreach (var (path, doc) in set.Present())
@@ -56,6 +62,13 @@ public static class SotsbProgramImport
                 report.Notes.Add($"{path}: does not rebuild the program's bytes");
         }
         report.RulesTables = set.Present().Count();
+        // The cells the record recalculations can reach outside the files' tables (rules/recalc.json).
+        ModuleJson.Write(im.Out(RecalcCellsDocument.RelativePath), RecalcCells(set, ds));
+        // The start menu's tables outside that window (rules/startMenu.json): Create, Train, Modify, H, the Curse import.
+        if (StartMenuCellsDocument.From(ds) is { } start)
+            ModuleJson.Write(im.Out(StartMenuCellsDocument.RelativePath), start);
+        else
+            report.Notes.Add("START.EXE: the data segment is too short for rules/startMenu.json");
         var missing = PorRulesProfiles.Sotsb13.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
         if (missing.Count > 0)
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
@@ -81,6 +94,8 @@ public static class SotsbProgramImport
                 ? PorRulesTables.DecodeExperience(ds, xp, profile) : null,
             LevelStats = o.LevelTables is { } l
                 ? PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex, profile,
+                    // the ability recalculation's class table DS:4CA9 (7 bytes read; 8 carried, s156)
+                    classLevels: GoldBox.Core.Game.SotsbAbilities.ClassLevelsDs + 8 <= ds.Length ? GoldBox.Core.Game.SotsbAbilities.ClassLevelsDs : null,
                     slotGains: SlotGainTables(l, o.ExperienceStride, ds.Length))
                 : null,
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length ? PorRulesTables.DecodeAiSteps(ds, ai, profile) : null,
@@ -88,6 +103,15 @@ public static class SotsbProgramImport
             CombatMap = CombatMapAt(ds, o.CombatMap) ? PorRulesTables.DecodeCombatMap(ds, profile) : null,
             Creation = Creation(ds, o.ClassesByRace, profile),
         };
+    }
+
+    /// <summary><c>rules/recalc.json</c>: the program's bytes in the recalculations' reach that neither a file of
+    /// <paramref name="set"/> nor the class bits DS:4C92 (<c>records/itemTypes.json</c>) own.</summary>
+    public static RecalcCellsDocument RecalcCells(PorRulesSet set, ReadOnlySpan<byte> ds)
+    {
+        var owned = new HashSet<int>(set.Present().SelectMany(p => PorRulesTables.Encode(p.Doc).Keys));
+        owned.UnionWith(Enumerable.Range(Core.Game.SotsbRecalc.ClassItemBits, SotsbItemClassBits.ClassCount));
+        return RecalcCellsDocument.From(ds, owned);
     }
 
     private static CreationDocument? Creation(byte[] ds, int? classesByRace, string profile)

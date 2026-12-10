@@ -39,7 +39,7 @@ public sealed partial class EffectHandlers
 
     private void CallHandlerOnce(byte id, EclCharacter c, byte[]? node, bool removed)
     {
-        if (Cotab && CotabHandler(id, c, node, removed))
+        if (Cotab && !Sotsb && CotabHandler(id, c, node, removed)) // SotSB runs its own table (a SotSB fight has Cotab set)
             return;
         if (Sotsb)
         {

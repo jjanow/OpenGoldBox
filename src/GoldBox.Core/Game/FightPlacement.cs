@@ -34,7 +34,7 @@ public sealed class FightStartArea
 /// rest, and draws only from <see cref="Fight.Random"/> before the first round (the arena's dice; placement draws
 /// none).
 /// </summary>
-public static class FightPlacement
+public static partial class FightPlacement
 {
     /// <summary>VM cell of the monsters' distance in 3D squares ($6DC1, word at zone 1 + 0x582; Curse $7EC1, the same
     /// word of its area DS:4FB6, read at <c>tpov_005d:184d</c> / <c>:187e</c>): read through
@@ -73,6 +73,8 @@ public static class FightPlacement
             eh.CotabClouds2.Clear();
         }
         map.Arena.ResetHeader();
+        if (fight.Sotsb)
+            fight.State.RoundLimit = Fight.CotabIdleRounds; // tpov_0097:15d5: DS:8DC8 = 15 (whatever Fight.Program says)
         if (fight.Program == FightProgram.Cotab)
         {
             // tpov_005d:1030: the 3D arena while the area word 0x1CC ($4BE6, the view flag) is not 0, else the wilderness.
@@ -85,8 +87,10 @@ public static class FightPlacement
             {
             }
             else if (area.ViewMode == 1)
-                ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? throw new ArgumentException("a 3D fight needs the map", nameof(area)),
-                    area.PartyX, area.PartyY, fight.Random);
+                // SotSB: a host that has loaded no map yet (a save whose script loads none, as save A's script 17) gives
+                // none; the program reads whatever its map buffer DS:89CE holds `[?]`: the unread (open) map stands in.
+                ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? (fight.Sotsb ? NoMap
+                    : throw new ArgumentException("a 3D fight needs the map", nameof(area))), area.PartyX, area.PartyY, fight.Random);
             else
                 ArenaBuilder.BuildWildernessCotab(map.Arena, map.Tables, area.WildKind, fight.Random);
         }
@@ -108,8 +112,10 @@ public static class FightPlacement
         {
             foreach (var c in fight.List.ToList())
             {
+                if (fight.Sotsb)
+                    fight.Record(c)[SotsbStartCleared] = 0; // tpov_0097:1564: combat +0x11 = 0 before trigger 8
                 fight.Effects.Trigger(TriggerFightStart, c, fight.State);
-                if (fight.Program == FightProgram.Cotab)
+                if (fight.Program == FightProgram.Cotab && !fight.Sotsb) // SotSB (tpov_0097:1564): trigger 8 only
                     fight.Effects.Trigger(Fight.CotabTriggerFightStart, c, fight.State); // tpov_005d:1c3b
             }
             FightRules.UpdateHostileHpPercent(fight.List, fight.State);
@@ -136,6 +142,8 @@ public static class FightPlacement
             rec[CombatRecord.Facing] = t.QuadDir[(partyFacing & 0xFF) >> 1 & 3];
             if (c[FightRules.Hostile] == 1)
                 rec[CombatRecord.Facing] = (byte)((rec[CombatRecord.Facing] + 4) % 8);
+            if (fight.Sotsb)
+                rec[CombatRecord.SotsbMayCast] = 1; // tpov_0097:09bf: the 0x17-byte record's +0x16
         }
     }
 
@@ -181,6 +189,8 @@ public static class FightPlacement
         teams[1].Dir = (facing + 4) % 8 >> 1;
         for (int team = 0; team <= 1; team++)
             teams[team].Rows = (fight.State.TeamCount[team] + 1) >> 1;
+        if (fight.Sotsb)
+            (teams[0].Rows, teams[1].Rows) = SotsbTeamRows(fight);
         for (int team = 0; team <= 1; team++)
             for (int g = 0; g <= 3; g++)
             {
@@ -204,11 +214,19 @@ public static class FightPlacement
                 if (c[FightRules.InPlay] == 0)
                 {
                     map.SetSlotSize(slot, 0);
-                    if (!area.Duel && rec[CombatRecord.NotParty] == 0)
+                    // SotSB (tpov_0097:10dc): no duel test, and the body's type by the creature's status
+                    if ((fight.Sotsb || !area.Duel) && rec[CombatRecord.NotParty] == 0)
                     {
                         var (x, y) = map.SlotPosition(slot);
-                        map.Bodies.Add(new CombatMap.Body(c, x, y, map.Arena[x, y]));
-                        map.Arena[x, y] = ArenaBuilder.Body;
+                        // A creature with icon size 0 is placed on any free grid square, which may lie off the arena;
+                        // the program then saves and writes a "cell" past the arena buffer (SotSB, seen under the
+                        // oracle). Not copied: no body off the arena (docs/re/sotsb-party.md §4c).
+                        if (x is >= 0 and < CombatArena.Width && y is >= 0 and < CombatArena.Height)
+                        {
+                            map.Bodies.Add(new CombatMap.Body(c, x, y, map.Arena[x, y]));
+                            // SotSB tpov_0097:142c: 0x1C for a petrified creature, else 0x1E
+                            map.Arena[x, y] = map.Sotsb ? CombatMap.SotsbBodyType(c) : ArenaBuilder.Body;
+                        }
                     }
                 }
                 map.Rebuild();
@@ -365,7 +383,10 @@ public static class FightPlacement
         if (qx < 0 || qy < 0 || qx > 10 || qy > 5 || tg.Free[ring, qy, qx] == 0)
             return false;
         map.SetSlotPosition(slot, (sbyte)(byte)(qx + bqx * 6 + bqy * 5 + 22), (sbyte)(byte)(qy + bqy * 5 + 10));
-        var (cr, terr) = map.Probe(map.SlotCreature(slot)!, CombatTables.Center);
+        var who = map.SlotCreature(slot)!;
+        // SotSB's placement tpov_0097:0b1c reads the scan tpov_018b:0c80 (0x1D / 0x1B squares outside the cost test)
+        var (cr, terr) = map.Sotsb ? (map.ProbeSotsb(who, CombatTables.Center) is var p ? (p.Slot, p.Terrain) : default)
+            : map.Probe(who, CombatTables.Center);
         if (cr == 0 && terr > 0 && map.Tables.Cost(terr) < 255)
         {
             tg.Free[ring, qy, qx] = 0;

@@ -86,16 +86,18 @@ public static class EncounterRules
     /// Indoors: walk from the party's square in the facing direction while the face's wall type is 0, at most two
     /// squares. Any drawn wall (door, open door, passable wall) stops the walk; the barrier plane is not read. Off
     /// the map the coordinate wraps by one step (> 15 → 0, &lt; 0 → 15), except that while the current ECL block is
-    /// 0 or 10 a square off the map has no wall (0x2ED72 / 0x2EC16). A null map counts as no walls.
+    /// 0 or 10 (<paramref name="noWrap"/>: the game's rule when given; SotSB 0 or 80) a square off the map has no
+    /// wall (0x2ED72 / 0x2EC16). A null map counts as no walls.
     /// </summary>
-    public static int ViewDistance(IWallMap? map, bool outdoors, int x, int y, int facing, int block)
+    public static int ViewDistance(IWallMap? map, bool outdoors, int x, int y, int facing, int block,
+        Func<int, bool>? noWrap = null)
     {
         if (outdoors)
             return 2;
         int n = 0;
         while (n < 2)
         {
-            if (WallAt(map, x, y, facing, block) != 0)
+            if (WallAt(map, x, y, facing, block, noWrap) != 0)
                 break;
             n++;
             switch (facing)
@@ -110,12 +112,12 @@ public static class EncounterRules
     }
 
     /// <summary>The wall accessor 0x2ED72 with its edge rules. x and y are signed bytes in the program.</summary>
-    public static int WallAt(IWallMap? map, int x, int y, int face, int block)
+    public static int WallAt(IWallMap? map, int x, int y, int face, int block, Func<int, bool>? noWrap = null)
     {
         x = (sbyte)(byte)x;
         y = (sbyte)(byte)y;
         bool onMap = x is >= 0 and <= 15 && y is >= 0 and <= 15;
-        if (!onMap && (block == 0 || block == 10))
+        if (!onMap && (noWrap?.Invoke(block) ?? block is 0 or 10))
             return 0;
         if (x > 15) x = 0;
         if (x < 0) x = 15;

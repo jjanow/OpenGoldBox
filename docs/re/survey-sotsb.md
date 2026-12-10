@@ -126,9 +126,9 @@ Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A (the same structure 
   `CallRedrawSotsb`; `CombatRulesTests`). A SAVE to $C04B–$C04D raises that position flag (DS:A4CC, writer
   `tpov_007d:0ec7`; $C059 / $C05F raise DS:A4CB, $4BFD / $4BFE DS:A4CE), so the script's case gets both fresh. The
   accessors `tpov_017e:0697` (wall) / `:079a` (event) are PoR's 0x2ED72 / 0x2EE71: on the map the same bytes; off
-  it they wrap unless DS:A4C2 is 0 or 0x50 (PoR: block 0 or 10) `[?]` the host's off-map rule. SotSB's `CALL $C018`
+  it they wrap unless DS:A4C2 is 0 or 0x50 (PoR: block 0 or 10); the host: the areas' `noWrapOffMap` (`SotsbImporter.NoWrapScripts` {0, 80}) → `AreaLoop.NoWrapOffMap` → `AreaMap.Bounded` (s154), and since s156 `EncounterHost.NoWrapOffMap` for the CALL re-reads (`EncounterRules.WallAt` had PoR's 0 / 10). SotSB's `CALL $C018`
   re-reads the wall ahead only while the word $4BE6 ([DS:67C6] + 0x1CC) is 0, not PoR's view-mode test (ported
-  s155). Whether LOADFILES re-reads them `[?]`.
+  s155). LOADFILES (`tpov_0050:0c9f` → the map loader `tpov_017e:130a`, read s156) re-reads neither (its tail root:1c69 / tpov_0151:07c4 / :316a calls neither accessor, one level deep): they keep the old map's values until a step, a turn or a CALL (`SotsbVmTests`).
 - **Unmapped read = stack residue**, as in PoR: the reader's result local is never set for an address with no case
   (OVR 0xA1DD, case $035F, sets nothing).
 - New in region 0: a read of **$4BEA** returns the facing byte DS:89D9 (OVR 0xA10C).
@@ -213,7 +213,7 @@ for 3E–41.
 | 2A | GETTABLE 3 | 3 | 3 | 3 | 0x1B1A | | same | 194 |
 | 2B | HMENU 2+n | 2+n | 2+n | 0 | 0x1D8E | | same, mis-skip kept | 163 |
 | 2C | PARLEY 6 | 6 | 6 | 6 | 0x3819 | | same | 1 |
-| 2D | CALL 1 | 1 | 1 | 1 | 0x3FD1 | **raw ids** compared as `field − 0x7FFF`: $2DCB (view refresh), $B203 (sound, as PoR $BA03), $C018, $C01E (one square forward, as PoR), $6803 `[?]`. No $2C90, $8000, $8001 | same (read), ids changed | 152 |
+| 2D | CALL 1 | 1 | 1 | 1 | 0x3FD1 | **raw ids** compared as `field − 0x7FFF`: $2DCB (view refresh), $B203 (sound, as PoR $BA03), $C018, $C01E (one square forward, as PoR), $6803 (Curse's, §11). No $2C90, $8000, $8001 | same (read), ids changed | 152 |
 | 2E | DAMAGE 5 | 5 | 5 | 5 | 0x398D | | same | 41 |
 | 2F, 30 | AND, OR 3 | 3 | 3 | 3 | 0x1AAB | | same | 701, 584 |
 | 31 | SPRITEOFF 0 | 0 | 0 | 0 | 0x3D11 | PC + 1, sprite flags as PoR | same (read) | 0 |
@@ -513,7 +513,7 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 
 ## Open `[?]`
 
-- CALL $C018 and $6803; DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
+- DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
   $4BFC/$4BFF in the save; the step / "left the map" logic. The record
   handlers, the area loop, the clock, DS:67E9 and 0x3C / 0x1F at run time: `sotsb-party.md` (its own open list).
 - Curse: `cotab-ecl.md` has its own open list.
@@ -527,10 +527,10 @@ or the VM profile). SotSB takes Curse's path where its program is Curse's; the h
 routine on SotSB's records or memory are refused with a `[?]` line. Paths that only draw, and the Curse-keyed paths
 (`IsCotab` in `ClientPlayer`, keyed on Curse's cells), still take the non-Curse branch on SotSB `[?]` (listed below).
 
-- **Start**: only a save starts it (`PorGame.FromSotsbSave`; saves in `saves/sotsb/`, the player's first, then the
-  module's shipped `saves/a.json`). The start menu (START's main program, Create, the roster) and an `--area` jump
-  are refused at start-up. A SotSB game folder is not imported by the module cache (it knows PoR and Curse): import
-  with `goldbox-import sotsb DIR OUT`. The host's Playable gate (`GameModule.Playable`) still refuses SotSB; the
+- **Start** (s156, `sotsb-start-menu.md`): the module cache imports a SotSB folder (`sotsb-`); the title
+  `tpov_0047:0571` with its music, the title menu and the start menu `tpov_00ef:01a1` (Drop, View, Add from SotSB's
+  roster, Remove, Load, Save, Begin, Exit; Create, Modify, Train, H, Initialize and Add from Curse refused `[?]`);
+  `--area` (`PorGame.EnterSotsb`, save A's party); `--save` as before. The host's Playable gate (`GameModule.Playable`) still refuses SotSB; the
   developer switch `--unplayable` opens the module as content (`GameModule.OpenContent`) for smoke tests:
   `client_xvfb.sh start :N --module OUT --unplayable --save A`.
 - **Curse's**: the lit menu entry, the stone frame when the module has one, the info panels' names, the texts by
@@ -539,28 +539,127 @@ routine on SotSB's records or memory are refused with a `[?]` line. Paths that o
 - **Saves**: the camp writer's Save and SAVE ANYWHERE write SotSB's own files (`PorGame.SaveSotsb`,
   `tpov_00f8:2fab`) as an engine save; autosaves take the same build with $4BFC / $4BFF / $7F12 put back (not
   exercised on Xvfb). The room test of SotSB's writer is not read `[?]` (none made). The save list's row: the area of
-  $4BC5 / $4BF2; the game clock cells are not read `[?]` (no time shown). ROSTER DELETES erase the loader's and
+  $4BC5 / $4BF2, the time the clock words $4BC6–$4BCC (SotSB's clock `tpov_010c:033b`, Curse's order, year limit
+  100; `SaveBook.DescribeSotsb`). ROSTER DELETES erase the loader's and
   writer's `.WHO` / `.STF` / `.SFX` files. With the camp refused, a save needs SAVE ANYWHERE (off by default).
 - **Sound**: CALL $B203 = Curse's $B200 (sound.md §9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
-  missile cue by SotSB's item types is `Fight.SotsbMissileCue` (not wired: no SotSB fight).
-- **Refused** (bottom row "… NOT READ YET", the `[?]` line on stderr and in the log): PROGRAM 0 (the training hall),
-  PROGRAM 8 (not among SotSB's PROGRAM ids read so far), the camp (PROGRAM 9 and Encamp), the command line's Cast,
-  the shop, the temple, the treasure page after a COMBAT with no monsters (Take would add PoR's 63-byte item records;
-  SotSB's are 0x43), and a fight (no SotSB fight kit; the host then counts it as won).
-- **Recalculation**: View's and the item actions' recalculation is the VM's `SotsbStatRecalc` (`SotsbRecalc`,
-  `tpov_0151:2141`) when attached (a game folder with START.EXE); from a module it is not, and the record is kept as
-  it is `[?]`. The level-up line (`NextLevelOf`) is off. The character sheet shows the record's 7 class levels.
-- **Still on the non-Curse branch `[?]`**: View's item actions (Ready / Use / Drop: PoR's item handler, no
-  `CotabItemRules`), the camp engine's effect handlers (`EffectHandlers.Cotab` false), CALL $6803 (Curse-only, dropped
-  on SotSB), the picture recolour and holds keyed on `CotabPictures.Applies`, Curse's CLEARBOX box.
+  missile cue by SotSB's item types is `Fight.SotsbMissileCue` (the missile's path since s156, when a SotSB fight runs; the cast cues are the spell
+  table's numbers, 0x2F Fireball / 0x33 Lightning Bolt, as the engine's).
+- **Refused** (bottom row "… NOT READ YET", the `[?]` line on stderr and in the log): the command line's Cast (§11d), View's Use (§11c), the camp's Fix, Icon and spell pages (no spell table), and a
+  fight only when none is built (a module without its rules files; the host then counts it as won). Since s156
+  the host builds SotSB's fight (sotsb-party.md §4c) and the Client runs it (lane Z: its menu routine's keys, Move's
+  " Done" line, Aim with the cursor walk (s156 lane F3), no 0/8 palette swap, View's Heal / Cure, the vault's Deposit, the ageing
+  pages, the missile pictures; sotsb-party.md §8), from a module and from a game folder (Xvfb, the assassins of
+  script 16 at 15,12: row 24 equal to DOSBox-X's pixels; keyboard, mouse and pad).
+- **Ported s156 (lane T, `sotsb-town.md`)**: the camp (PROGRAM 9 and Encamp: Save, View, Rest, Alter), the treasure
+  page and the after-combat step (Curse's path, 0x43 items), the shop's Buy, the temple (free) and the vault
+  (`vault.dat`).
+- **PROGRAM 8** (s156): SotSB's PROGRAM `tpov_0050:3596` acts on 0 and 9 only; any other id (8, the start script's
+  3) loads its operand and does nothing. The Client does nothing for them (no end game).
+- **DELAY and CALL $6803** (s156): DELAY `tpov_0050:2d56` is PC + 1 and `root:5ff7` = Delay(DS:67D6 × 100) ms, Curse's
+  hold (not PoR's message pause). CALL $6803 (`tpov_0050:33c6`) is Curse's on SotSB's cells: the frame DS:89F2 + 8 ×
+  DS:89F5 drawn at (3, 3) with flag 1, DS:89F5 one further (back to 1 above the count DS:89F4), then the same hold.
+  SotSB's scripts never call it.
+- **Recalculation**: View's, the item actions' and Party Tools' recalculation is the VM's `SotsbStatRecalc`
+  (`SotsbRecalc`, `tpov_0151:2141`), from a game folder's program or, since s156, a module's rules files
+  (`SotsbRecalcRules`, `rules/recalc.json`; sotsb-save.md §2b "From a module"). The level-up line (`NextLevelOf`) is
+  off. The character sheet shows the record's 7 class levels.
+- **Still on the non-Curse branch `[?]`**: the camp engine's effect handlers (`EffectHandlers.Cotab` false; the camp
+  is refused, lane T's camp work keys them), the after-combat step (§11e: PoR's `AfterCombat` runs on SotSB's
+  records). Settled s156: pictures and CLEARBOX (§11b), View's Ready (§11c; on the record's equipment pointers via `SotsbRecalc.Ready` when the recalculations are attached, sotsb-save.md §2b), CALL $6803 and DELAY (above). **No
+  recolour on SotSB**: its frame draw `tpov_0178:0000` has no recolour call (Curse's `tpov_0110:000a` recolours while
+  $4CFF ≠ 0), and SotSB's $4CFF (globals 0x3FE) is a facing offset the position line `tpov_0151:316a` adds (doubled
+  while $4BE6 ≠ 0); the Client's recolour stays Curse-only.
 - **Smoke test** (Xvfb, s155, after merging lanes V/R/T: SotSB's own `rules/view.json`, no Curse tables): the opening
   texts and pictures, the script's COMBAT with no monsters (the host's after-combat step; the treasure page refused),
   SotSB's 3D view, the area map, turning, the camp's refusal, SAVE ANYWHERE to slot B and a reload of B (script 16,
   map 16 at 3,3), the save page's SotSB rows (A: area 0, B: area 16).
 
-What Core must add for the rest (not changed here): a SotSB fight kit (`FightProgram` has Por / Cotab only; wire
-`Fight.SotsbMissileCue` there; the cast cues); `CotabPictures.Applies` and the other Curse-keyed engine paths
-(`AfterCombat.Cotab`, `EffectHandlers.Cotab`) on SotSB's cells; SotSB's camp, training hall, start menu, treasure,
-shop, temple and character files; the recalculation data in a module; an `--area` entry (`PorGame.EnterSotsb`); the
-game clock cells; the module cache's SotSB import; then `GameModule.Playable` for `EclHandlerSet.Sotsb`. A SotSB title
-screen (START's title, sound.md §9.5) would play `SotsbMusicPlayer` song 0 there; not built (the start menu is refused).
+### 11b. Pictures (read s156)
+
+VM cell = $4B00 + globals offset / 2 ([DS:67C6] + n: 0x1CC = $4BE6, 0x270 = $4C38, 0x3FE = $4CFF); the character-view
+area [DS:67CA] + n is $7C00 + n / 2 (0x5C2 = $7EE1). SotSB's DS bytes for Curse's: DS:8A52 the loaded PIC (Curse
+72A4), DS:8A58 the big picture (72AA), DS:8DB6 the redraw request (759A), DS:A4C6 / A4C7 / A4C9 / A4AC / A4AD
+(8B7C / 8B7D / 8B7F / 8B62 / 8B63), DS:A4D2 (8B88), DS:67E9 the demo (4FD5), DS:67ED animation on (4FD8), DS:67F5
+left the area (4FE0). Core: `SotsbPictures`, `EncounterHost.PictureCotab` (shared, SotSB's ids), `AreaLoop.DrawInterface`.
+- **PICTURE `tpov_0050:08a8`**: Curse's (`tpov_003c:0873`), except ids from **0x70** go to the big-picture routines
+  (Curse 0x78): the load `tpov_0178:08a2` (the PIC set freed, BIGPIC v read when DS:8A58 ≠ v) and the draw
+  `tpov_0178:0910` (rows 1–22 cleared, the frame, the divider row 16 `root:1d5f`, the picture at cell (1, 1)); then
+  0x79 calls `tpov_00dd:0000`, **an empty routine** (Curse's overland marker is gone), and any other id sets
+  **DS:67EC**; DS:8DB6 := 0. The head branch `tpov_007d:0507` clears DS:A4C7 (as Curse's).
+- **DS:67EC** (new in SotSB, `EclMemory.BigPictureCovers`): set by PICTURE's big pictures but 121; the party list
+  draws `tpov_0151:07c4` / `:0987` return at once while it is set (also in mode 3 with $4C38 = 0). Cleared by CLEARBOX,
+  COMBAT's first store (`tpov_0050:1a66`), the start-up `tpov_00a1:0606` and a new game `:09e0`.
+- **The view redraw `tpov_0174:0034`** (Curse `tpov_010d:00ba`): DS:8DB6 := 0 while PIC **9** is loaded (Curse 80);
+  unless DS:67F5, the big picture again when **$4BE6 and $4C38 are both 0** and DS:8DB6 is set, else the 3D view
+  (`tpov_017e:0815`); DS:8DB6 := 0.
+- **The interface redraw `tpov_0151:3031`** (Curse `tpov_00ed:2a29`): DS:8DB6 := 1; mode 3: the view redraw while
+  PIC ≠ 9 and $4C38 = 0; mode 4: the layout `root:1c69` (column 16, the gold view box), the view redraw while
+  $4C38 = 0 (outdoors the big picture over the layout again), the party list, the position line, DS:A4D2 := 0;
+  mode 2: the layout and the camp's PIC **0x3B**; mode 6: the loot's PIC **0x3C** (Curse 29 / 1); modes 8 and 1:
+  the layout only while DS:A4B8 ≠ 0 `[?]`, the frame, list and line; mode 0: `root:19d0` `[?]`.
+- **CLEARBOX `tpov_0050:318c`**: PC + 1, DS:67EC := 0, the layout `root:1c69`, the party list, the position line,
+  the loaded set's first frame at (3, 3) with flag 1 **only while the demo flag DS:67E9 is clear**, the position
+  line again, DS:A4D2 := 0, DS:A4C4 := 1 `[?]`. The Client draws Curse's CLEARBOX box for it.
+- **CALL $2DCB** (s155's routine): inside its redraw test DS:A4AC / A4AD are zeroed (`root:73b4`), DS:8DB6 := 1, the
+  view redraw above, then the position line.
+- Xvfb (s156, save A): the opening's BIGPIC over the full window, then CLEARBOX's layout with the party list,
+  position line and the PIC at (3, 3).
+
+- The text typing delay (read s156): SotSB's printer `root:57ec` waits Delay(DS:67D6 × 3) ms after each character
+  while DS:67F8 is set, Curse's × 3 (`EclMemory.TypeDelayMs`; DOSBox-X: the opening's second page typed in about 4 s,
+  the Client at PoR's × 10 in 7).
+- Holds and pictures still keyed on Curse alone `[?]` (not read for SotSB): View's row-message hold (`TradeContext.Cotab`:
+  SotSB takes PoR's PauseOnly), the PIC loader's animation-off first frame (`tpov_0178:00ec` keeps a `PIC` set to
+  its first frame while DS:67ED = 0, as Curse's `CotabPictures.FirstFrameOnly`; the Client applies it on Curse only).
+
+### 11c. View's item actions (read s156)
+
+The Items page `tpov_0100:136a` (menu words at `tpov_0100:12d2`): R `tpov_0100:1c0f`, U (+0x34 = 0 → message;
+`tpov_0113:6440` or +0x3D / 3E → `tpov_0100:27b6`), T / D / S after the let-go test `tpov_0100:10c1`, H `:1f28`, J
+`:2230`, I `:303a`; the stat recalculation `tpov_0151:2141` after each command.
+- **Ready `tpov_0100:1c0f`** = PoR's 0x2250A on SotSB's record (hands 0x199, slot pointers 0x165 + 4k, the second
+  ring slot 0x18D, class mask 0x130, computer-controlled 0x1A9; ITEMS at DS:7524: slot +0, hands +1, classes +0xD)
+  with SotSB's **arrow and bolt types 0x1E / 0x0C** (PoR 0x49 / 0x1C). `ItemCommands.Ready(…, arrowType, boltType)`,
+  `TradeContext.Sotsb`.
+- **Its item handler `tpov_0100:1a23`** (kind +0x3E & 0x7F; Curse's `tpov_00af:1b04` cut down): 0 the effect add
+  `tpov_0145:0423` with +0x3D; 1 on ready doubles the first magic-user slot byte 0x14B, on unready rebuilds it from the
+  rows DS:544D and clears memorised spells (0x1E..0x68) of class 3 / level 5 beyond it; 3 and 5 `tpov_0145:16c0`; 9
+  on unready removes effect 0x17. **Not ported** `[?]`: SotSB's effect routines are not. So Ready / unready of a magic
+  item (kind > 0x7F) is refused on the bottom row ("MAGIC ITEMS: NOT READ YET") rather than flipping +0x34 with no
+  handler; plain items ready as the program does.
+- **Use `tpov_0100:27b6`**: not read; refused on the command line's View.
+- **The let-go test `tpov_0100:10c1`** (Trade, Drop, Sell): PoR's 0x21DAA (readied → message; a scroll with an
+  unscribed spell → the warning), plus a type 0x49 branch walking the items chained at +0x3F `[?]` (not modelled).
+  **Drop**: in mode 8 the item goes to the treasure list DS:87C8 `[?]`, else the yes/no and `tpov_0151:151b`.
+
+### 11d. Cast (read s156, not ported)
+
+The Magic menu is `tpov_0113` (words at `tpov_0113:019b`: Cast, Memorize, Scribe, Learn); the castable test
+`tpov_0113:0000(inFight, id, member)` reads the spell's class DS:449D + 16 × (id & 0x7F): 0 cleric (Wisdom 0x15 > 8
+and a level at 0x111 / 0x118, or 0x114 / 0x11B > 8), 1 (0x15 ≥ 9 and 0x115 / 0x11C ≥ 7), 3 magic-user
+(Intelligence 0x13 > 8 and 0x116 / 0x11D > 0, not in a fight with 0x6B = 6 holding 0x16D; or 0x115 / 0x11C > 8; in
+a fight also 0x117 / 0x11E > 10), 4 never; the second class through `tpov_0164:0d6b`. **Ported s156** (lane V,
+`sotsb-spells.md`): the third argument is the scroll flag (0x117 is the thief), the Cast runs on SotSB's table.
+
+### 11e. COMBAT and the after-combat step (read s156, not ported)
+
+COMBAT `tpov_0050:1a60`: DS:67EC := 0; with no monsters and no duel, $4CFC (globals 0x3F8) = 1 → 0 and
+**`tpov_0066:0060`** (a SotSB venue, not in PoR or Curse), else $7F6C → the shop `tpov_0079:0804`, $7EE2 → the
+temple `tpov_006c:0c89`, else the after-combat step; outdoors after the shop / temple no interface redraw. The fight
+branch: `tpov_0089:011d`, the step, BIGPIC 121 loaded outdoors. The end: mode 3 / 4, $7ECA &= 1, DS:A4AC–A4AD and
+DS:A4C6 cleared, the interface redraw `tpov_0151:3031`, outdoors `tpov_00dd:0000` (empty). The step
+`tpov_0072:17b8` is Curse's `tpov_0045:17a2` in shape (results `:0518`, mode 6, removal `:12b1`, `SotsbRecalc` on
+each, share `:13e9`, summary `:152b`, loot `:09d7`, then **`:0fb0` when DS:59C2 / 59C3**; defeat screen; the end
+clears $4CF5 too). The results `:0518` end **11 effects** (DS:1B42–1B4C, the loop 1..0x0B; Curse 19 at DS:02AA; s156 lane T) through
+`tpov_0145:00a6`. Not ported `[?]`: the host still runs PoR's `AfterCombat` on SotSB (only reached by a COMBAT with no
+monsters while the fight is refused); it belongs with the fight kit.
+
+What Core must add for the rest (not changed here): the after-combat step `tpov_0072:17b8` (§11e) and the effect engine
+(`EffectHandlers.Cotab`'s paths, the item handler `tpov_0100:1a23`, Use `tpov_0100:27b6`, Cast §11d) on SotSB's
+cells; SotSB's camp, treasure, shop, temple, the venue `tpov_0066:0060` and
+character files; the recalculation data in a module; then `GameModule.Playable` for `EclHandlerSet.Sotsb`. Done s156:
+the start menu, the title and its music, `--area`, the cache import, Create and Modify, the start menu's tables in
+a module (`sotsb-start-menu.md` §3a, §3b, §5); the training hall
+(PROGRAM 0, Train), H, Initialize and Add's Curse import (lane W: `sotsb-town.md` §8, `sotsb-start-menu.md` §2–§3;
+Train, H and the Curse source need the game folder's program: its data segment holds their tables).

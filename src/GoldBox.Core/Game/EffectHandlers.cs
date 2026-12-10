@@ -336,7 +336,7 @@ public sealed partial class EffectHandlers : IFightEffects
         if (trigger == FightRules.TriggerDefenderAc && !Cotab && !Sotsb)
             RecalculateStats(c);
         if (Sotsb && SotsbResistClasses.Contains(trigger))
-            Diag("[?] SotSB magic resistance tpov_0145:01e1 (classes 6 and 9) not ported");
+            SotsbMagicResistance(c); // tpov_0145:01e1 (EffectHandlers.SotsbMore.cs)
         if (!(Sotsb ? SotsbClasses : Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
             return; // no list for the class: nothing runs (tpov_00e3:0414 returns too)
         foreach (var id in ids)
@@ -358,7 +358,7 @@ public sealed partial class EffectHandlers : IFightEffects
     {
         _fight = fight;
         if (Sotsb)
-            TerrainSotsb(c, false); // SotSB's end of round as Curse's `[?]` (tpov_0089:0f61 not read): tpov_0145:0c52(0, c)
+            TerrainSotsb(c, false); // SotSB's end of round tpov_0089:0f61 (sotsb-party.md): tpov_0145:0c52(0, c)
         else if (Cotab)
             TerrainCotab(c, false); // tpov_0057:09b3: tpov_00e3:0e47(0, c)
         else
@@ -465,9 +465,9 @@ public sealed partial class EffectHandlers : IFightEffects
     /// whose NPC byte is 0xB3 goes to the party side.</summary>
     public void RemoveEffectsHp0(EclCharacter c)
     {
-        foreach (var id in Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
+        foreach (var id in Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
-        if (Cotab && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
+        if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
             c[Hostile] = 0;
     }
 
@@ -499,15 +499,25 @@ public sealed partial class EffectHandlers : IFightEffects
             Emit(c, EffectEvent.Unaffected);
             return false;
         }
-        if (FindEffect(c, id) is { } old)
+        if (Sotsb && FindEffect(c, id) is { } had)
+        {
+            // SotSB tpov_0145:20c8: an existing record is kept, nothing added; its minutes become the new duration
+            // when they are not 0 (permanent) and below it (docs/re/sotsb-spells.md §5)
+            ushort was = (ushort)(had[1] | (had[2] << 8));
+            if (was != 0 && was < minutes)
+                (had[1], had[2]) = ((byte)minutes, (byte)(minutes >> 8));
+        }
+        else if (FindEffect(c, id) is { } old)
         {
             ushort left = (ushort)(old[1] | (old[2] << 8));
             // Curse (tpov_00e3:22e1): the first record with this id leaves whenever it has minutes left, whatever the
             // new duration (docs/re/cotab-spells.md "The effect add")
             if (Cotab ? left > 0 : (left > 0 && minutes > left) || minutes == 0)
                 RemoveEffect(c, id, old);
+            AddEffect(c, id, minutes, param, onRemove);
         }
-        AddEffect(c, id, minutes, param, onRemove);
+        else
+            AddEffect(c, id, minutes, param, onRemove);
         if (text is not null)
         {
             EffectText = text;
@@ -594,6 +604,11 @@ public sealed partial class EffectHandlers : IFightEffects
     /// </summary>
     public void NonWeaponDamage(EclCharacter c, byte damage, byte saveReduction, bool saved)
     {
+        if (Sotsb)
+        {
+            SotsbNonWeaponDamage(c, damage, saveReduction, saved); // tpov_0145:1d84, EffectHandlers.SotsbLate.cs
+            return;
+        }
         F.PendingDamage = damage;
         Trigger(6, c, F);
         if (!saved)
@@ -691,6 +706,8 @@ public sealed partial class EffectHandlers : IFightEffects
     {
         if (Cotab)
             return CotabRestoreHitPoints(c, hp, bypass);
+        if (Sotsb)
+            return SotsbRestoreHitPoints(c, hp, bypass);
         if (!HealableStatus.Contains(c[Status]))
             return false;
         if (!(c[Hp] < c[HpMax] && bypass))

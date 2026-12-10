@@ -83,6 +83,8 @@ public sealed partial class FightSpells : IFightSpells
     public const int MemorisedSlots = 21;
 
     private readonly Func<ushort, ushort> _random;
+    /// <summary>The generator the spells draw from (RandSeed DS:599C).</summary>
+    internal Func<ushort, ushort> Random => _random;
     private Fight? _fight;
 
     public FightSpells(SpellTable table, EffectHandlers effects, Func<ushort, ushort> random)
@@ -98,8 +100,20 @@ public sealed partial class FightSpells : IFightSpells
     public SpellTable Table { get; }
     public EffectHandlers Effects { get; }
 
-    /// <summary>DS:6DBF: an item is being used (casting level 6, no memorised spell removed).</summary>
-    public bool UsingItem { get; set; }
+    /// <summary>DS:6DBF: an item is being used (casting level 6, no memorised spell removed). On SotSB the same cell is
+    /// DS:8D99, which the effect handlers' casting level reads too (<see cref="EffectHandlers.SotsbCell8D99"/>).</summary>
+    public bool UsingItem
+    {
+        get => _usingItem;
+        set
+        {
+            _usingItem = value;
+            if (Effects.Sotsb)
+                Effects.SotsbCell8D99 = (byte)(value ? 1 : 0);
+        }
+    }
+
+    private bool _usingItem;
 
     /// <summary>The spell target list DS:6C94 (count) / DS:6C95 + 4·(i−1); null entries are dropped targets.</summary>
     public List<EclCharacter?> Targets { get; } = [];
@@ -212,6 +226,8 @@ public sealed partial class FightSpells : IFightSpells
     public byte CasterLevel(int spell)
     {
         var cur = Current;
+        if (Sotsb)
+            return SotsbCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Cotab)
             return CotabCasterLevel(cur, Table[spell].CastClass, UsingItem);
         byte lvl = Table[spell].CastClass switch
@@ -232,6 +248,8 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     public byte Range(int spell)
     {
+        if (Sotsb)
+            return SotsbRange(spell);
         var t = Table[spell];
         byte r = !UsingItem ? (byte)(t.RangeFixed + t.RangeVar * CasterLevel(spell)) : (byte)(t.RangeVar * 6 + t.RangeFixed);
         if (r == 0 && t.Area != 0)
@@ -245,7 +263,9 @@ public sealed partial class FightSpells : IFightSpells
     /// 0x277EE: duration in minutes. Spell 40: 1d6 × 10; 57 and 61: 5d4; 59: 1d4 × 10 + 40; 63: in a fight 2d10 × 10,
     /// else (1d10 + 10) × 10; 67: 1440; else fixed + per-level × casting level (16-bit).
     /// </summary>
-    public ushort Duration(int spell) => spell switch
+    public ushort Duration(int spell) => Sotsb ? SotsbDuration(spell) : PorDuration(spell);
+
+    private ushort PorDuration(int spell) => spell switch
     {
         0x28 => (ushort)(Dice(1, 6) * 10),
         0x39 or 0x3D => Dice(5, 4),
@@ -388,7 +408,8 @@ public sealed partial class FightSpells : IFightSpells
         {
             // Curse (tpov_00c2:12e1): a carrier of effect 0x4A miscasts on 1d2 = 1 before the cast message: no pick,
             // no routine, the memorised copy kept.
-            if (Cotab && CotabMiscasts(caster, spell))
+            // SotSB (tpov_0113:1403): a carrier of effect 0x44 casts nothing, with no message, nothing lost.
+            if (Sotsb ? SotsbCannotCast(caster) : Cotab && CotabMiscasts(caster, spell))
             {
                 CastDone?.Invoke(caster);
                 return false;
@@ -564,7 +585,15 @@ public sealed partial class FightSpells : IFightSpells
             if (t is null)
                 continue;
             bool saved = info.Save != 0 && Effects.SavingThrow(t, info.SaveType, 0);
-            if (Table[Effects.Cells.Spell].RangeFixed == 0xFF)
+            if (Table[Effects.Cells.Spell].RangeFixed == 0xFF && Sotsb)
+            {
+                if (!SotsbTouch(t, caster))
+                {
+                    damage = 0;
+                    saved = true;
+                }
+            }
+            else if (Table[Effects.Cells.Spell].RangeFixed == 0xFF)
             {
                 // PoR's class 0x0B dispatcher 0x2B1E4 recalculates the target itself; Curse's tpov_00c2:0f7f calls the
                 // recalculation tpov_00ed:0c20 before its class 0x0B (tpov_00e3:0414 does not)
@@ -632,7 +661,9 @@ public sealed partial class FightSpells : IFightSpells
     /// (<see cref="Cotab"/>) go through its own routine table (<see cref="CotabRoutine"/>).</summary>
     public void Routine(int spell, EclCharacter caster)
     {
-        if (Cotab)
+        if (Sotsb)
+            SotsbRoutine(spell, caster);
+        else if (Cotab)
             CotabRoutine(spell, caster);
         else
             PorRoutine(spell, caster);

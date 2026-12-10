@@ -86,9 +86,7 @@ public class SotsbSoundTests
 
     private static string Scratch(string name)
     {
-        var d = Path.Combine(TestImportCache.Root, $"{name}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(d);
-        return d;
+        return TestTemp.Create(name + "-");
     }
 
     private static string Hash(List<string> w) =>

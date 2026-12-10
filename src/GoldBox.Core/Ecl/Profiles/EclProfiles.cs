@@ -137,7 +137,7 @@ public static class EclProfiles
         CallIds = new Dictionary<ushort, string>
         {
             [0x2DCB] = "view refresh (event byte and wall ahead read again, redraw when a flag is set)",
-            [0x6803] = "next frame of an animation table (DS:89F2 / 89F4 / 89F5) [?]",
+            [0x6803] = "next frame of the loaded PIC set at (3, 3) (DS:89F2 / 89F4 / 89F5), then Delay(DS:67D6 x 100) ms (tpov_0050:33c6, Curse's)",
             [0xB203] = "sound picked by $03DE (8 or 10)",
             [0xC018] = "wall ahead read again, only while $4BE6 = 0 (OVR 0x40C7)",
             [0xC01E] = "one square forward (OVR 0xAD2B)",
@@ -180,10 +180,13 @@ public static class EclProfiles
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
             // The redraw tpov_0174:0034 (read s127, sotsb-party.md §4a): nothing while DS:67F5 is set; its 3D test is
-            // $4BE6 ≠ 0 or $4C38 ≠ 0 (globals words 0x1CC, 0x270), no view-mode byte. [?] $4C38 has no hook here.
+            // $4BE6 ≠ 0 or $4C38 ≠ 0 (globals words 0x1CC, 0x270; the area pointer DS:67C6 is $4B00), no view-mode
+            // byte. Checked against DOSBox-X s156 (sets 7 and 13: the view's 88 × 88 pixels equal).
             ViewModeDraws3D = false,
+            SecondViewFlag = 0x4C38,
             RedrawSkippedOnLeaveArea = true,
-            NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_00d6:08c3's A, the redraw); [?] $4CFD too
+            NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_00d6:08c3's A, the redraw)
+            AreaMapOnCell = 0x4CFD,              // globals word 0x3FA: the redraw keeps the map only at 255 (s157)
             CommandLineGameMode = 4,             // tpov_00d6:08c3 reads keys only with DS:67E7 = 4
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
@@ -193,6 +196,7 @@ public static class EclProfiles
             RunLoopStopsOnLeaveArea = true,      // tpov_0050:3bf2 runs while DS:59B4 = 0 and DS:67F5 = 0
             ViewFlagGameModes = (4, 4),          // writer OVR 0x9F68
             EntryGameModes = (4, 3),             // DS:67E7 := 4, then 3 while $4BE6 = 0
+            CombatEndGameModes = (3, 4),         // COMBAT tpov_0050:1a60's end: DS:67E7 := 3 while $4BE6 = 0, else 4 (s156 Y3)
             InitKeepsLoadingFlag = true,         // DS:67F0: the area loop clears it after vector 4 and the switch
             EdgeStepCell = 0x7ED5,               // view offset 0x5AA, cleared by the switch
             SearchModeCell = 0x7ECA,             // view offset 0x594: S xor 1, L or 2 (tpov_00d6:08c3)

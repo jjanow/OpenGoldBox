@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LineFrameDocument",
+  "type": "object",
+  "properties": {
+    "across": {
+      "type": "integer"
+    },
+    "down": {
+      "type": "integer"
+    },
+    "capTop": {
+      "type": "integer"
+    },
+    "capBottom": {
+      "type": "integer"
+    },
+    "viewAcross": {
+      "type": "integer"
+    },
+    "viewDown": {
+      "type": "integer"
+    },
+    "viewCapTop": {
+      "type": "integer"
+    },
+    "viewCapBottom": {
+      "type": "integer"
+    },
+    "source": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    }
+  },
+  "required": [
+    "across",
+    "down",
+    "capTop",
+    "capBottom",
+    "viewAcross",
+    "viewDown",
+    "viewCapTop",
+    "viewCapBottom"
+  ]
+}

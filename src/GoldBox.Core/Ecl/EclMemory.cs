@@ -232,9 +232,10 @@ public sealed class EclMemory
     /// <summary>
     /// The wait after each typed character while <see cref="TypesText"/> is set: PoR's START 0x777B Delay(DS:49E2 × 10)
     /// ms; Curse's printer root:50ae Delay(DS:4FC2 × 3) ms (its flag is DS:4FE2, which its fight clears for the fight:
-    /// docs/re/cotab-fight.md "The fight, top level").
+    /// docs/re/cotab-fight.md "The fight, top level"); SotSB's root:57ec Delay(DS:67D6 × 3) ms while DS:67F8 (read s156;
+    /// DOSBox-X: the opening's second page typed in about 4 s, the Client at × 10 took 7).
     /// </summary>
-    public int TypeDelayMs => GameSpeed * (Profile.Name == Profiles.EclProfiles.Cotab13Name ? 3 : 10);
+    public int TypeDelayMs => GameSpeed * (Profile.Name is Profiles.EclProfiles.Cotab13Name or Profiles.EclProfiles.Sotsb13Name ? 3 : 10);
 
     /// <summary>
     /// Last value written to each special write address (writer 0x814A): $03DE → DS:84CC (sound picked by CALL
@@ -360,6 +361,13 @@ public sealed class EclMemory
     public bool BigPictureRedraw { get; set; }
 
     /// <summary>
+    /// SotSB DS:67EC: a big picture other than BIGPIC 121 covers the screen (PICTURE <c>tpov_0050:0907</c> sets it); the
+    /// party list draws <c>tpov_0151:07c4</c> / <c>:0987</c> skip while it is set. CLEARBOX, COMBAT (<c>tpov_0050:1a66</c>),
+    /// the start-up and a new game clear it. Curse has no such flag. Not saved.
+    /// </summary>
+    public bool BigPictureCovers { get; set; }
+
+    /// <summary>
     /// Curse DS:8B88: the area loop <c>tpov_003c:3758</c> owes the screen its whole 3D layout. The loop's start sets it
     /// while the area's script word $4BF2 is not 0 (a loaded game) and clears it for a new game; CLEARBOX
     /// (<c>tpov_003c:2d38</c>), the 3D redraw <c>tpov_00ed:2a29</c> (mode 4) and the LOADFILES / LOADPIECES handler's
@@ -390,6 +398,13 @@ public sealed class EclMemory
     /// (GAME.OVR 0x8AC1).
     /// </summary>
     public bool MemberMissing { get; set; }
+
+    /// <summary>
+    /// SotSB DS:7D44 "an age changed": the clock's year carry <c>tpov_010c:0240</c> (<see cref="GoldBox.Core.Explore.GameClock.Advance"/>)
+    /// and Haste <c>tpov_00a4:1002</c> set it, the next fight's end runs the ageing test <c>tpov_0089:0387</c> and clears it
+    /// (<see cref="GoldBox.Core.Game.SotsbAging"/>). Not saved (a program global).
+    /// </summary>
+    public System.Runtime.CompilerServices.StrongBox<byte> SotsbAgeChanged { get; } = new();
 
     /// <summary>Region name of an address in this memory's profile ("4B00", "7C00", "script", … or "special").</summary>
     public string Region(ushort a)
@@ -1045,6 +1060,8 @@ public sealed class EclMemory
     /// </summary>
     public static int CotabSecondClassActive(EclCharacter c)
     {
+        if (ReferenceEquals(c.Layout, CreatureLayout.Sotsb))
+            return SotsbSecondClassActive(c); // SotSB's tpov_0164:0d6b on its own record (Curse's callers in a SotSB fight)
         int level = 0;
         if (c[0x74] == 7)
         {

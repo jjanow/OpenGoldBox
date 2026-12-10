@@ -44,7 +44,13 @@ public sealed partial class FightMoves
     /// with attacks left (at least 1); its +0x0A–0x0D put back after; the mover's panel when still in play. DS:75FF /
     /// DS:7600 = 1 (display).
     /// </summary>
-    public void FreeAttacksCotab(Fight fight, EclCharacter c, int direction) => AttacksOfOpportunity(fight, c, direction);
+    public void FreeAttacksCotab(Fight fight, EclCharacter c, int direction)
+    {
+        if (fight.Sotsb)
+            FreeAttacksSotsb(fight, c, direction); // tpov_00c9:0902
+        else
+            AttacksOfOpportunity(fight, c, direction);
+    }
 
     /// <summary>
     /// <c>tpov_008d:0748</c>, the one-square move (PoR 0x12F0D). <b>The cost is the destination cell's terrain</b> (one

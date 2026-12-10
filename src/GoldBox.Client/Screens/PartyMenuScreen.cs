@@ -179,6 +179,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         }
         if (r is CharacterPageRequest cp)
             _selected = cp.Page.Selected;
+        if (r is PickRequest { Selected: > 0 } pr)
+            _selected = Math.Min(pr.Selected, Math.Max(0, pr.Rows.Count - 1));
         if (r is DelayRequest d)
             _delayEnd = _clock.Elapsed + d.Duration;
         if (r is ChoiceRequest { TimeOut: { } timeOut })
@@ -318,6 +320,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // Trade's member pick (START 0x37E8): Home / End move the lit member, Return selects whatever word is lit.
                 if (c.PartySelect && input.Pressed(GameAction.PreviousMember)) return new Reply(ChoiceRequest.PreviousMember);
                 if (c.PartySelect && input.Pressed(GameAction.NextMember)) return new Reply(ChoiceRequest.NextMember);
+                // A horizontal menu that answers Up / Down itself (SotSB's character gate tpov_0100:40c8: the member).
+                if (!c.Vertical && c.UpAnswer is { } up && input.Pressed(GameAction.MenuUp)) return new Reply(up);
+                if (!c.Vertical && c.DownAnswer is { } down && input.Pressed(GameAction.MenuDown)) return new Reply(down);
                 if (c.ConfirmAnswer is { } confirm && input.Pressed(GameAction.Confirm)) return new Reply(confirm);
                 if (c.TimeOut is { } over && _clock.Elapsed >= _choiceEnd) return new Reply(over.Answer);
                 return Words(c.Items, c.CancelIndex, input, c.Hotkeys);
@@ -419,6 +424,14 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     private Reply? ModifyKeys(ModifyRequest md, ActionInput input)
     {
         int w = md.Actions.Count;
+        if (md.NameCursor is not null)
+        {
+            // SotSB's name field: the keyboard's keys go to the program's routine as the BIOS gives them.
+            if (input.NewInput is (InputDevice.Keyboard, var key))
+                return SotsbNameKey(key, input) is { } nk ? new Reply(nk) : null;
+            if (input.Pressed(GameAction.Confirm))
+                return new Reply(new ModifyNameEdit());
+        }
         if (input.Pressed(GameAction.MenuUp)) return new Reply(ModifyKey.Up);
         if (input.Pressed(GameAction.MenuDown)) return new Reply(ModifyKey.Down);
         if (input.Pressed(GameAction.MenuLeft)) return new Reply(ModifyKey.Left);
@@ -437,18 +450,32 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         if (w > 0 && input.Pressed(GameAction.NextMember)) flow.Highlight.Index = _word = (_word + 1) % w;
         if (input.Pressed(GameAction.Cancel)) return new Reply(ModifyKey.Exit);
         if (input.Pressed(GameAction.Confirm))
-            return input.NewInput is (InputDevice.Keyboard, _) || w == 0 ? new Reply(ModifyKey.Other) : ModifyWord(_word);
+            return input.NewInput is (InputDevice.Keyboard, _) || w == 0 ? new Reply(ModifyKey.Other) : ModifyWord(_word, w);
         if (Key(input, out var k))
             for (int i = 0; i < w; i++)
                 if (md.Actions[i].Length > 0 && md.Actions[i][0] == k)
-                    return ModifyWord(i);
+                    return ModifyWord(i, w);
         return null;
     }
 
-    /// <summary>Modify's words in the program's order: Keep, then Exit.</summary>
-    private Reply ModifyWord(int word)
+    /// <summary>
+    /// A key on SotSB Modify's name field as the BIOS gives it: a printable key its character (a letter lower case
+    /// unless Shift or Caps Lock, as typed), Return, Backspace and Escape theirs, an extended key 0 and its scan code.
+    /// Null for keys the PC keyboard has none for.
+    /// </summary>
+    internal static ModifyNameKey? SotsbNameKey(string key, ActionInput input)
+    {
+        if (DosKeys.Printable(key, input.NewShiftHeld) is { } ch)
+            return new ModifyNameKey((byte)(char.IsAsciiLetter(ch) && !input.NewShifted ? char.ToLowerInvariant(ch) : ch), 0);
+        return DosKeys.Of(key) is { } b ? new ModifyNameKey(b.Ascii, b.Scan) : null;
+    }
+
+    /// <summary>Modify's words in the program's order: Keep, then Exit (SotSB's: Add, Subtract, Keep, Exit).</summary>
+    private Reply ModifyWord(int word, int words = 2)
     {
         flow.Highlight.Chosen(word);
+        if (words == 4)
+            return new Reply(word switch { 0 => ModifyKey.Right, 1 => ModifyKey.Left, 2 => ModifyKey.Keep, _ => ModifyKey.Exit });
         return new Reply(word == 0 ? ModifyKey.Keep : ModifyKey.Exit);
     }
 
@@ -700,6 +727,12 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // A click on a field moves the cursor there; on the cursor's field, left raises and right lowers it.
                 // A right click off the fields is Exit.
                 var field = ModifyFieldAt(col, row);
+                // SotSB: a click on the name (row 1) asks it with the text box.
+                if (flow.Sotsb is not null && row == 1 && col is >= 1 and <= 15 && !click.Right)
+                {
+                    Give(new ModifyNameEdit());
+                    return null;
+                }
                 if (click.Right)
                 {
                     if (field is not { } rf)
@@ -710,8 +743,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     Give(fl == md.Field ? ModifyKey.Right : fl);
                 else if (row == MenuRow && WordAt(md.Actions, col, WordsStart(md.Prompt)) is { } mw)
                 {
-                    flow.Highlight.Chosen(mw);
-                    Give(mw == 0 ? ModifyKey.Keep : ModifyKey.Exit);
+                    Give(ModifyWord(mw, md.Actions.Count).Value);
                 }
                 return null;
             }
@@ -798,7 +830,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     Array.Copy(f.Pixels, _menuPage, _menuPage.Length);
                 break;
             case PickRequest p:
-                DrawPick(f, p, input);
+                DrawPick(f, p, input, lit: pending == p || !p.PartyList);
                 break;
             case SheetRequest s:
                 // The portrait menu draws only the portrait window over the sheet the keep question left, drawn before
@@ -816,10 +848,14 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 break;
             case ModifyRequest md:
                 DrawSheet(f, md.Character, md.Field);
+                if (md.NameCursor is { } cursor)
+                    DrawSotsbModifyName(f, md.Character.Record, cursor);
                 break;
             case null when flow.Hall.Page is not null:
                 break;
-            case null when pending is ChoiceRequest { BlankScreen: true }:
+            case null when pending is ChoiceRequest { BlankScreen: true } blank:
+                foreach (var (row, col, text, fg, bg) in blank.BlankLines ?? [])
+                    font.Draw(f, col * 8, row * 8, text, fg, bg);
                 break;
             default:
                 Chrome.Box(f, 0, 0, 39, 23);
@@ -964,9 +1000,13 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             Chrome.Text(f, font, 1, ItemsRow + Math.Clamp(_selected, 0, m.Items.Count - 1), ">", Chrome.Yellow);
     }
 
-    private void DrawPick(IndexedFrame f, PickRequest p, ActionInput input)
+    /// <param name="lit">False while another request stands over the list (SotSB's start menu: the list routine drew its
+    /// rows again without the highlight when it returned; DOSBox-X s156, Load's slot question).</param>
+    private void DrawPick(IndexedFrame f, PickRequest p, ActionInput input, bool lit = true)
     {
         Chrome.Box(f, 0, 0, 39, 23);
+        if (p.PartyList && flow.Party.Members.Count > 0)
+            Chrome.PartyList(f, font, flow.Party, 1); // SotSB's start menu: tpov_0151:07c4 above the list
         // Under the Amiga the rows keep the program's case (FS-UAE s43: the race, gender, class and alignment lists) and the lit row
         // is the list routine's bar (Chrome.Lit).
         if (p.Title is { } title)
@@ -974,12 +1014,45 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         for (int i = 0; i < p.Rows.Count && p.FirstRow + i < 23; i++)
         {
             string row = Fit(AmigaView.Case(p.Rows[i]), 38 - p.Column);
-            if (i == _selected)
+            if (i == _selected && lit)
                 Chrome.Lit(f, font, p.Column, p.FirstRow + i, row, Chrome.White, listRow: true);
             else
                 Chrome.Text(f, font, p.Column, p.FirstRow + i, row, Chrome.Green);
         }
     }
+
+    /// <summary>SotSB's character page <c>tpov_0100:0041</c> in its frame <c>root:1e40</c> (<see cref="SotsbSheet"/>);
+    /// no portrait window `[?]` (the routine draws none).</summary>
+    private void DrawSotsbSheet(IndexedFrame f, GoldBox.Data.Module.LineFrameDocument line, EclCharacter c, int? field, bool hideName)
+    {
+        SotsbFrame.CharacterPage(f, line);
+        bool detect = flow.Party.Members.Any(m => m.HasEffect(5));
+        var equipment = flow.SotsbEquipment?.Invoke(c) ?? [];
+        foreach (var (col, row, text, colour) in SotsbSheet.Build(resources, c, flow.GameMemory?.GameMode ?? 0, equipment,
+                     it => AmigaView.Case(ItemNames.ComposeSotsb(it, resources.ItemWord, detect).Trim()),
+                     flow.SotsbNameField ? SotsbSheet.NameField : field, flow.SotsbNameVisited))
+            if (!(hideName && row == 1 && col == 1))
+                Chrome.Text(f, font, col, row, Fit(text, 40 - col), colour);
+    }
+
+    /// <summary>
+    /// SotSB Modify's name field (<c>tpov_00ef:24e5</c>, field 6 on): the name in colour 13 at row 1 column 1, the cell
+    /// after it blanked (<c>root:5712</c>), the cursor's character in white, or '%' (the font's block) on a space
+    /// (DOSBox-X s157: "GUY DE VALOIS" with the white block after it).
+    /// </summary>
+    private void DrawSotsbModifyName(IndexedFrame f, byte[] r, int cursor)
+    {
+        string name = SotsbRecordName(r);
+        int len = name.Length;
+        Chrome.Text(f, font, 1, 1, name, PromptColour);
+        Chrome.Clear(f, len + 1, 1, 1);
+        char at = cursor <= len ? name[cursor - 1] : ' ';
+        Chrome.Text(f, font, cursor, 1, at == ' ' ? "%" : at.ToString(), Chrome.White);
+    }
+
+    /// <summary>The record's name string as the program prints it (bytes 1..r[0], at most 15).</summary>
+    private static string SotsbRecordName(byte[] r) =>
+        new([.. r.AsSpan(1, Math.Min((int)r[0], 15)).ToArray().Select(b => (char)b)]);
 
     /// <summary>
     /// The character page (View 0x21084) with the portrait window at columns 27–39, rows 0–12. Modify's field cursor
@@ -988,6 +1061,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// </summary>
     private void DrawSheet(IndexedFrame f, EclCharacter c, int? field = null, bool hideName = false)
     {
+        if (flow.Sotsb is not null && Chrome.LineFrame is { } line)
+        {
+            DrawSotsbSheet(f, line, c, field, hideName);
+            return;
+        }
         Chrome.Box(f, 0, 0, 39, 23);
         byte[]? weapon = null, armour = null;
         if (c.Items.Count > 0 && Items is { } table)
@@ -1000,7 +1078,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         var amiga = new List<(int Col, int Row, string Text, int AmigaColour)>();
         int nameRow = AmigaView.On ? AmigaView.NameRow : 1;
         foreach (var (col, row, text, colour) in AmigaView.Sheet(CombatSheet.Build(resources, c, weapon, armour,
-                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord, cotab: resources.CotabItemNames).Trim()),
+                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord, cotab: resources.CotabItemNames, sotsb: resources.SotsbItemNames).Trim()),
                      WeaponSetQol.Spare(c, weapon, Items)), c, amiga))
             if ((c.Name.Length > 0 && !hideName) || row != nameRow)
                 Chrome.Text(f, font, col, row, Fit(text, 40 - col),

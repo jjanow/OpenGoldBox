@@ -42,9 +42,16 @@ public static class ItemCommands
     /// readied items, as the recalculation leaves them). [?] The program's 0x2AEEA gets the creature DS:5D92; the
     /// Client passes the item's owner, which the page always makes current.
     /// </summary>
+    /// <remarks>SotSB's Ready <c>tpov_0100:1c0f</c> (read s156) is the same routine on its record (hands 0x199, slots
+    /// 0x165 + 4k, the second ring slot 0x18D, class mask 0x130, computer-controlled 0x1A9: the layout's fields) with its
+    /// own arrow and bolt types 0x1E / 0x0C (<paramref name="arrowTypeOr"/> / <paramref name="boltTypeOr"/>, else the table's); its handler is
+    /// <c>tpov_0100:1a23</c>. <paramref name="equipment"/>: the record's pointers as its recalculation left them
+    /// (<see cref="SotsbRecalc.Ready"/>; null: rebuilt from the readied items).</remarks>
     public static ReadyResult Ready(BaseItemTable items, EclCharacter c, byte[] item, byte context,
-        Action<EclCharacter, byte[], bool>? handler)
+        Action<EclCharacter, byte[], bool>? handler, byte? arrowTypeOr = null, byte? boltTypeOr = null,
+        byte[]?[]? equipment = null)
     {
+        byte arrowType = arrowTypeOr ?? items.ArrowType, boltType = boltTypeOr ?? items.BoltType; // the table's (SotSB: WithSotsbTypes)
         bool magic = item[Kind] > 0x7F;
         if (item[Readied] != 0)
         {
@@ -55,7 +62,7 @@ public static class ItemCommands
                 handler?.Invoke(c, item, true);
             return new(ReadyRefusal.None, null, false);
         }
-        var eq = FightRules.Equipment(c, items);
+        var eq = equipment ?? FightRules.Equipment(c, items, arrowType, boltType);
         int t = item[0x2E];
         var refusal = ReadyRefusal.None;
         if (c[HandsUsed] + items[t, 1] > 2)
@@ -68,12 +75,12 @@ public static class ItemCommands
         }
         else if (slot == 9 && eq[10] is not null)
             refusal = ReadyRefusal.SlotTaken;
-        if (t == 0x49 && eq[FightRules.SlotArrows] is not null)
+        if (t == arrowType && eq[FightRules.SlotArrows] is not null)
         {
             refusal = ReadyRefusal.SlotTaken;
             slot = FightRules.SlotArrows;
         }
-        if (t == 0x1C && eq[FightRules.SlotBolts] is not null)
+        if (t == boltType && eq[FightRules.SlotBolts] is not null)
         {
             refusal = ReadyRefusal.SlotTaken;
             slot = FightRules.SlotBolts;

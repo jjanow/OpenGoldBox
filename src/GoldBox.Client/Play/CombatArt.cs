@@ -195,7 +195,9 @@ public sealed class CombatArt
                     break;
                 var s = Single(_dir, $"CPIC{d}", id, _choice, _paletteBase);
                 p = One(s);
-                if (p is not null && s is (_, 0) && !CotabColours)
+                if (p is not null && s is (_, 0) && SotsbColours)
+                    p = SotsbIcon(p);
+                else if (p is not null && s is (_, 0) && !CotabColours)
                     p = p with { Pixels = MonsterColours(p.Pixels) };
             }
             _cpic[key] = p;
@@ -210,6 +212,24 @@ public sealed class CombatArt
     /// shows his 42 pixels of colour 13 as light magenta, where PoR's 13 → 8 drew them black.
     /// </summary>
     private bool CotabColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Cotab;
+
+    /// <summary>
+    /// SotSB's icon load <c>tpov_0195:01cf</c> (read s156, lane Z): a CPIC picture's two poses are recoloured after the
+    /// load (the see-through mask is the load's: colour 0) through <c>root:3fd8</c> from DS:19A4 (identity) to DS:19B4
+    /// (identity but 8 → 0) while DS:6816 is set (the display type, root:23e5 from the start-up letter DS:64E0: 'E' EGA 1, 'T' Tandy 2,
+    /// else 0 CGA; read s157: set on EGA, as here); 13 is kept (no PoR 13 → 8).
+    /// The party build <c>tpov_00f8:09ca</c> does the same to the merged head and body before the colour bytes. With no
+    /// 0 / 8 swap in SotSB's fight (<see cref="Screens.CombatScreen"/>), the art's colour 8 outlines show black (DOSBox-X
+    /// s156, the assassins of script 16).
+    /// </summary>
+    private bool SotsbColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Sotsb;
+
+    /// <summary>SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load.</summary>
+    public static CombatPicture SotsbIcon(CombatPicture p) => p with
+    {
+        Clear = p.Clear ?? [.. p.Pixels.Select(v => v == 0)],
+        Pixels = [.. p.Pixels.Select(v => v == 8 ? (byte)0 : v)],
+    };
 
     /// <summary>The CPIC load remap (DS:0CE2 against the identity DS:0CD2): 13 → 8, every other colour kept.</summary>
     public static byte[] MonsterColours(byte[] px) => [.. px.Select(v => v == 13 ? (byte)8 : v)];
@@ -288,6 +308,10 @@ public sealed class CombatArt
         // The recolour (START 0x649C) changes the pixels only, so a colour byte with a zero nibble turns drawn pixels
         // into colour 0 that stay opaque: the program draws them black (run under emulation s64, IconBuildProgramTests).
         var clear = px.Select(v => v == 0).ToArray();
+        if (SotsbColours) // tpov_00f8:09ca: 8 → 0 (DS:19A4 → DS:19B4) before the colour bytes
+            for (int i = 0; i < px.Length; i++)
+                if (px[i] == 8)
+                    px[i] = 0;
         var map = ColourMap(c);
         for (int i = 0; i < px.Length; i++)
             px[i] = (byte)(b + map[px[i]]);

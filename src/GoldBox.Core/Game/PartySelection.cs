@@ -42,4 +42,28 @@ public static class PartySelection
                 break;
         }
     }
+
+    /// <summary>SotSB's member keys (<see cref="SelectSotsb"/>): the extended scan codes of Up and Down.</summary>
+    public const byte SotsbUp = 0x48, SotsbDown = 0x50;
+
+    /// <summary>
+    /// Secret of the Silver Blades' member selection <c>tpov_0100:39ae</c> (extended key; s157,
+    /// docs/re/sotsb-start-menu.md, <c>sotsb_member_oracle.py</c>): <see cref="Select"/>'s walk on the keys Up (0x48,
+    /// PoR's Home) and Down (0x50, PoR's End); every other key, Home and End included, picks the head. The routine does
+    /// nothing while DS:A602 and DS:A603 are both set: the mouse is on (root:73d0, int 33h found; or the set-up file
+    /// BLADES.CFG's input line M, root:2ae8) and the key came from a mouse button (root:7083 sets A603, the key read root:7133 clears it), whose
+    /// click the menu routine takes itself; the Client's mouse picks a member by its name, never through here.
+    /// <b>Original bug, fixed</b>: Down with no current member reads the link at 0000:019D (the interrupt table, inside
+    /// int 67h's vector at 0x19C) and makes that pointer current when it is not nil; here it picks the head, which is
+    /// what the program does when those bytes are zero (docs/re/original-bugs.md).
+    /// </summary>
+    public static void SelectSotsb(EclParty party, byte key)
+    {
+        if (key == SotsbDown && party.Members.Count > 0 && (party.CurrentIndex < 0 || party.CurrentIndex >= party.Members.Count))
+        {
+            party.CurrentIndex = 0;
+            return;
+        }
+        Select(party, key switch { SotsbUp => Home, SotsbDown => End, _ => 0 });
+    }
 }

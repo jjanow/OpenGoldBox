@@ -686,6 +686,18 @@ public class EncounterHostTests
     }
 
     [Fact]
+    public void Sotsb_has_no_duel_call()
+    {
+        // SotSB's CALL (OVR 0x3FD1) has no $8000 / $8001; its duel flag DS:A4BA is only ever cleared (s157).
+        var sotsb = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13);
+        int members = sotsb.Memory.Party!.Members.Count;
+        sotsb.Host.Call(EncounterHost.CallMirrorDuel);
+        sotsb.Host.Call(EncounterHost.CallSoloFight);
+        Assert.False(sotsb.Host.State.Duel);
+        Assert.Equal(members, sotsb.Memory.Party.Members.Count);
+    }
+
+    [Fact]
     public void Treasure_on_curse_uses_curses_type_roll_and_maker()
     {
         var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13);

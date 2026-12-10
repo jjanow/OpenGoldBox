@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RecalcCellsDocument",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "type": "string"
+    },
+    "reachStart": {
+      "type": "integer"
+    },
+    "reachEnd": {
+      "type": "integer"
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dsOffset": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dsOffset",
+          "bytes"
+        ]
+      }
+    },
+    "source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "container"
+      ]
+    }
+  },
+  "required": [
+    "reachStart",
+    "reachEnd",
+    "runs"
+  ]
+}

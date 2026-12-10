@@ -693,7 +693,8 @@ public sealed class HallLoadException(char slot) : Exception($"load save {slot}"
 /// script ends at this point and the loaded game is entered as the start menu's Begin enters it
 /// (<see cref="Begin"/>); the screen hands over to <see cref="Game"/>.
 /// </summary>
-public sealed class HallBeginLoadedException(PorGame game, byte mode, char slot) : Exception($"begin with loaded save {slot}")
+public sealed class HallBeginLoadedException(PorGame game, byte mode, char slot, bool sotsb = false)
+    : Exception($"begin with loaded save {slot}")
 {
     /// <summary>The game the hall's Load made (<see cref="PorGame.LoadCotabSave"/>), with the menu's party.</summary>
     public PorGame Game { get; } = game;
@@ -708,7 +709,18 @@ public sealed class HallBeginLoadedException(PorGame game, byte mode, char slot)
     {
         var g = Game;
         byte mode = Mode;
-        runner.Start(() => g.RunCotabBegin(mode));
+        runner.Start(() =>
+        {
+            if (!sotsb)
+            {
+                g.RunCotabBegin(mode);
+                return;
+            }
+            // SotSB's start menu Begin (PartyMenuFlow.Sotsb): DS:67E7 back, $7EA8 = 0, the area loop's entry
+            g.Memory.GameMode = mode;
+            g.Memory.Write(SotsbStartMenu.HallCell, 0);
+            g.RunSotsbBegin();
+        });
         return runner.Fault;
     }
 }

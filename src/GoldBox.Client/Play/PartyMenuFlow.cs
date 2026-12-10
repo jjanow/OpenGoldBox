@@ -36,8 +36,17 @@ public sealed record PickRequest(IReadOnlyList<string> Rows, IReadOnlyList<strin
     /// </summary>
     public string? Title { get; init; }
 
+    /// <summary>The party list above the rows (SotSB's start menu, <c>tpov_0151:07c4</c>).</summary>
+    public bool PartyList { get; init; }
+
+    /// <summary>The row lit first (SotSB's start menu keeps its list row between passes).</summary>
+    public int Selected { get; init; }
+
+    /// <summary>The rows' first screen row when the list window starts lower (SotSB's start menu: row 12), else null.</summary>
+    public int? TopRow { get; init; }
+
     /// <summary>The first row's screen row.</summary>
-    public int FirstRow => Title is null ? 2 : 3;
+    public int FirstRow => TopRow ?? (Title is null ? 2 : 3);
 
     /// <summary>
     /// The pick as the list routine's page (<see cref="GoldBox.Client.Screens.ListPage"/>: its window, Next / Prev and the
@@ -113,7 +122,21 @@ public sealed record IconRequest(EclCharacter Character, byte[] OldRecord, IRead
 public sealed record ModifyRequest(EclCharacter Character, int Field, IReadOnlyList<string> Actions) : PlayerRequest
 {
     public string? Prompt { get; init; }
+
+    /// <summary>
+    /// SotSB's name field (<c>tpov_00ef:2653</c> field 6, drawn by <c>tpov_00ef:24e5</c>): the name's cursor (1..15),
+    /// null off the name. The name is drawn in colour 13 at row 1, the cell after it blanked and the cursor's character
+    /// in white ('%', the font's block, on a space); the menu line stays as it was. The keyboard answers a
+    /// <see cref="ModifyNameKey"/> per key; the pad's A and a click on the name a <see cref="ModifyNameEdit"/>.
+    /// </summary>
+    public int? NameCursor { get; init; }
 }
+
+/// <summary>SotSB Modify's name field: a key as the BIOS gives it (character, or 0 and the scan code).</summary>
+public sealed record ModifyNameKey(byte Ascii, byte Scan);
+
+/// <summary>SotSB Modify's name field: ask the whole name with the text box (the pad's A, a click on the name).</summary>
+public sealed record ModifyNameEdit;
 
 /// <summary>
 /// The party menu (GAME.OVR 0x19AE0) and what it runs: Create (0x19EEB), Drop, View, Add, Remove, Load, Begin and Exit,
@@ -128,6 +151,12 @@ public sealed record ModifyRequest(EclCharacter Character, int Field, IReadOnlyL
 public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTexts texts, CreationTables? tables,
     BaseItemTable? items, PorRoster roster, uint seed)
 {
+    /// <summary>SotSB's Modify with the cursor on the name field (the sheet draws the name in colour 13).</summary>
+    public bool SotsbNameField { get; set; }
+
+    /// <summary>The name field was visited in this Modify: its name stays green (the program's field redraw).</summary>
+    public bool SotsbNameVisited { get; set; }
+
     /// <summary>The party the entries work on: the menu's own before a game, the game's in the training hall.</summary>
     public EclParty Party { get; set; } = new();
 
@@ -246,6 +275,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         if (Cotab is not null)
         {
             RunCotab();
+            return;
+        }
+        if (Sotsb is not null)
+        {
+            RunSotsb();
             return;
         }
         DebugFlag = false;
@@ -369,14 +403,15 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         Random = n => Random.Next(n),
         Halt = Halt,
         ProgramWord = ProgramWord,
-        YesNo = q => YesNo(q, 13), // "Do you wish to train?" (0x1C80E: 13)
+        YesNo = q => YesNo(q, 13, keepHighlight: Sotsb is not null), // "Do you wish to train?" (0x1C80E: 13; SotSB's tpov_016b:1885 leaves the shared cell: DOSBox-X s157 opens on Yes after the gate)
     };
 
     /// <summary>The yes/no 0x2D9A0; every party-menu question passes prompt colour 14 (the quit 0x19DF7, Drop's two
     /// 0x1B8F7 / 0x1B91C; the Amiga pen 24, hunk 10 +0xA38, +0x23D6, +0x23F2), the training question 13.</summary>
-    private bool YesNo(string prompt, byte promptColour = 14)
+    private bool YesNo(string prompt, byte promptColour = 14, bool keepHighlight = false)
     {
-        Highlight.Index = 1;
+        if (!keepHighlight)
+            Highlight.Index = 1;
         return ask(new ChoiceRequest(null, texts.YesNo, false, 1) { MenuPrompt = prompt, MenuPromptColour = AmigaView.YesNoPrompt(promptColour) }) is 0;
     }
 
@@ -387,7 +422,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         // The list's entry 0 is the label, the rows 1..n, the position 1 (0x1A09B): the label shows when the list
         // routine's global top is 0 (MenuHighlight.ListTop), on DOS and the Amiga alike.
-        if (Cotab is not null)
+        // SotSB's list menu tpov_016b:13ee (H's class list) is Curse's in shape: its branch, the caller's word `[?]`
+        // (frames not compared)
+        if (Cotab is not null || Sotsb is not null)
         {
             // Curse's list menu tpov_0104:0e9f (rows 2..0x16: 21 rows): a list that fits takes the shared top DS:72AC to
             // 0, so the label always shows; the words are the caller's ("Select") and Exit, and any answer but E,
@@ -501,10 +538,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// </summary>
     public void EditIcon(EclCharacter c)
     {
-        bool curse = Cotab is not null;
+        bool curse = Cotab is not null || Sotsb is not null; // SotSB's tpov_00ef:3dfc: Curse's menu and labels (DOSBox-X s156)
         var ed = new IconEditor(c);
         var old = (byte[])c.Record.Clone();
-        (string, string, string)? labels = curse && CT("IconOld") is { } lo && CT("IconNew") is { } ln && CT("IconFrames") is { } lf
+        (string, string, string)? labels = curse && IconText("IconOld") is { } lo && IconText("IconNew") is { } ln && IconText("IconFrames") is { } lf
             ? (lo, ln, lf) : null;
         while (true)
         {
@@ -515,7 +552,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             if (!ed.Key(i >= 0 && i < keys.Length ? keys[i] : '\0'))
                 continue;
             Highlight.Index = 1;
-            if (ask(new IconRequest(c, old, texts.YesNo) { Prompt = curse ? CT("IconOk") ?? texts.IconOk : texts.IconOk, Labels = labels }) is 0)
+            if (ask(new IconRequest(c, old, texts.YesNo) { Prompt = curse ? IconText("IconOk") ?? texts.IconOk : texts.IconOk, Labels = labels }) is 0)
             {
                 if (!curse)
                     PlaySong?.Invoke(3);
@@ -632,7 +669,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
                 CurrentCharacter = () => Party.Current,
             },
             // Curse: its own item handler tpov_00af:1b04 (CotabItemHandler.Ready), not PoR's 0x2AEEA.
-            CotabItemRules = cotabKit is { Program: FightProgram.Cotab } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
@@ -643,11 +680,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // S (0x21D05: 0x239D6 kind 0, action 0), the call every caller of 0x21AED makes: the memorised list on the
             // list's own screen with Exit; S is in the redraw set, so the page comes back after it.
             ShowMemorised = Resources is { } r && spellTable is { } table
-                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, new CampSpells(table, it => r.ItemSlot(it) is > 10 and < 14)
-                {
-                    // Curse: tpov_00c2:0a74 mode 0 outside a fight (CotabSpellLists).
-                    CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
-                }, t.Current)
+                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, ViewSpells(table, r), t.Current)
                 : null,
             MessagesOnBottomLine = true,
             ItemsPage = (c, entries, row, name) => ItemsPage(c, entries, row, name),
@@ -656,6 +689,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Memory = memory,
             PickMenu = Resources?.TargetMenu,
             Cotab = Cotab is not null, // Curse's View entries (tpov_00af:0b70: Heal, Cure)
+            Sotsb = Sotsb is not null, // SotSB's (tpov_0100:0d0f: Heal, Cure; DOSBox-X s156, the start menu's View)
             // Trade's START 0x3379 with DS:49F3 = 0 (case 0: everything inside the outer frame blanked); the member pick
             // then draws the party list in the party menu's layout with its pick lit (DOSBox-X s42, the hall of slot C).
             InterfaceRedraw = () =>
@@ -668,10 +702,21 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         return t;
     }
 
+    /// <summary>
+    /// View's spell lists (S): Curse's castable test <c>tpov_00c2:0a74</c> mode 0 outside a fight (CotabSpellLists);
+    /// SotSB's own <c>tpov_0113:0b3e</c> with <c>:0000</c> (<see cref="FightSpells.SotsbCanCast"/>, as the camp's), which
+    /// the lists test before Curse's.
+    /// </summary>
+    internal CampSpells ViewSpells(SpellTable table, ClientResources r) => new(table, it => r.ItemSlot(it) is > 10 and < 14)
+    {
+        CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+        SotsbCastable = Sotsb is not null ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
+    };
+
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false).Trim());
+        AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false).Trim());
 
     /// <summary>The Items page's list cells while its frame is not drawn again (<see cref="CombatPage.ListCells"/>).</summary>
     private TextWindow? _itemsCells;
@@ -790,7 +835,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         {
             // Curse's View (tpov_00af:0b70) passes the menu an empty prompt (the string at tpov_00af:0b04 has length 0):
             // its line is the words alone, "TRADE DROP HEAL CURE EXIT".
-            Prompt = Cotab is not null ? "" : texts.ViewPrompt,
+            Prompt = Cotab is not null || Sotsb is not null ? "" : texts.ViewPrompt, // SotSB tpov_0100:0d0f too (DOSBox-X s156)
             // 0x21AED's loop takes I, S, T, D and Exit only: no member selection (no 0x23819 call) in View.
             PartySelect = false,
             CancelAction = entries.Count - 1,
@@ -915,7 +960,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// ("Load Which Game: ", module key PartyMsg.LoadWhich; DOSBox-X s120). The slot, or null (none, Escape).</summary>
     public char? PickSlot()
     {
-        bool loads = LoadGame is not null || Cotab is not null;
+        bool loads = LoadGame is not null || Cotab is not null || Sotsb is not null;
         if (Saves is { PageOn: true } book && loads)
         {
             // QoL save list page (docs/saves-qol.md), in place of the letter menu
@@ -933,7 +978,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return null;
         }
         var words = slots.Select(s => s.ToString()).ToList();
-        if (ask(new ChoiceRequest(null, words, false, words.Count) { MenuPrompt = CT("LoadWhich") ?? texts.LoadWhich }) is not int k
+        if (ask(new ChoiceRequest(null, words, false, words.Count) { MenuPrompt = CT("LoadWhich") ?? ST("LoadWhich") ?? texts.LoadWhich }) is not int k
             || k < 0 || k >= slots.Count)
             return null;
         return slots[k];

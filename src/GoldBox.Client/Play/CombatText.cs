@@ -39,6 +39,8 @@ public enum CombatMsg
     MustBeReadied, Your, GoneForever, DropIt, MustBeUnreadied, ScribeWarning, OkayToLose,
     // Ready (0x2250A), Halve (0x22827), item use (0x22AC4), drop money (0x234E1).
     Cursed, WrongClass, AlreadyUsing, HandsFull, CannotHalve, UsesAnItem, ItemLabel, SelectCoin, HowMuch, WillYouDrop,
+    // SotSB's item use tpov_0100:27b6: a scroll the reader failed to read (CS:27B0).
+    SotsbScrollOops,
     // The AI's messages (0xABC0–0xBC8C).
     FleesInPanic, AiMagicOn, AiMagicOff, ForcedToFlee, Surrenders,
     // The slain helpless defender's words (0x12AF4); the AI's move prompt (0xB396, AiMoveStep).
@@ -71,6 +73,9 @@ public enum CombatMsg
     SpellCurseLifted, SpellItemUncursed, SpellLevelRestored,
     // START 0x2EEA's healed words (HP 0x11B = 0x32 or not): handlers 50, 62 and Cure Light Wounds (s39).
     FullyHealed, PartiallyHealed,
+    // SotSB's own (s156): Move's menu word (tpov_0089:1179), View's Cure on a healthy member (tpov_0100:3ed7), the
+    // vault's money word on View (:0cd8 area) and the Items page, and its how-much question (:35f3).
+    SotsbMoveDone, SotsbViewCuresHealthy, SotsbViewDeposit, SotsbItemsDeposit, SotsbWillYouDeposit, SotsbLeftInVault,
 }
 
 /// <summary>
@@ -183,6 +188,7 @@ public sealed class CombatText
         [CombatMsg.CannotHalve] = "CAN'T SPLIT",
         [CombatMsg.UsesAnItem] = "USES AN ITEM",
         [CombatMsg.ItemLabel] = "ITEM:",
+        [CombatMsg.SotsbScrollOops] = "OOPS!",
         [CombatMsg.SelectCoin] = "WHICH COINS",
         [CombatMsg.HowMuch] = "HOW MANY ",
         [CombatMsg.WillYouDrop] = "TO DROP? ",
@@ -229,6 +235,12 @@ public sealed class CombatText
         [CombatMsg.StatusRevived] = "STANDS AGAIN",
         [CombatMsg.StatusEscapes] = "BECOMES MIST AND FLEES",
         [CombatMsg.FullyHealed] = "IS WHOLE AGAIN",
+        [CombatMsg.SotsbMoveDone] = " DONE",
+        [CombatMsg.SotsbViewCuresHealthy] = " TENDS THE WELL",
+        [CombatMsg.SotsbViewDeposit] = "DEPOSIT ",
+        [CombatMsg.SotsbItemsDeposit] = " DEPOSIT",
+        [CombatMsg.SotsbWillYouDeposit] = "TO DEPOSIT? ",
+        [CombatMsg.SotsbLeftInVault] = "WILL BE LEFT IN THE VAULT",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
         [CombatMsg.HandlerRakes] = "CLAWS AGAIN",
@@ -349,6 +361,44 @@ public sealed class CombatText
         [EffectTexts.CotabDeathRay] = "SHOOTS A DEATH BEAM",
         [EffectTexts.CotabRayKilled] = "DIES",
         [EffectTexts.CotabWoundsYou] = "SHOOTS A SEARING BEAM",
+        [EffectTexts.SotsbSwallowed] = "IS SWALLOWED",
+        [EffectTexts.SotsbBelches] = "LOOKS SATISFIED",
+        [EffectTexts.SotsbDigested] = "IS GONE FOR GOOD",
+        // SotSB's own handler texts (our words; a SotSB module's text/en.json holds the program's)
+        ["EffectMsg.SotsbTurnedToStone"] = "TURNS TO STONE",
+        ["EffectMsg.SotsbParalyzedByPoison"] = "IS FROZEN BY VENOM",
+        ["EffectMsg.SotsbTerrified"] = "IS STRUCK WITH FEAR",
+        ["EffectMsg.SotsbStaresBlankly"] = "LOOKS ON VACANTLY",
+        ["EffectMsg.SotsbSpits"] = "SPITS",
+        ["EffectMsg.SotsbSpitsAndMisses"] = "SPITS WIDE",
+        ["EffectMsg.SotsbWeakened"] = "SAPPED",
+        ["EffectMsg.SotsbMadeStupid"] = "IS DIMWITTED",
+        ["EffectMsg.SotsbAnItem"] = "SOMETHING",
+        ["EffectMsg.SotsbIs"] = "IS ",
+        ["EffectMsg.SotsbGains"] = "RECEIVES ",
+        ["EffectMsg.SotsbPoisoned"] = "VENOMED",
+        ["EffectMsg.SotsbHealed"] = "MENDED",
+        ["EffectMsg.SotsbSlowed"] = "SLUGGISH",
+        ["EffectMsg.SotsbGiantStrength"] = "A GIANT'S MIGHT",
+        // SotSB's ageing test tpov_0089:0387 (SotsbAging; our words, the module's text/en.json holds the program's)
+        [SotsbAging.Warning] = "SHOWS GREAT AGE",
+        [SotsbAging.Strain] = "THE FIGHT HAS TAKEN ITS TOLL ON ",
+        [SotsbAging.StrainEnd] = ".",
+        [SotsbAging.He] = "HE",
+        [SotsbAging.She] = "SHE",
+        [SotsbAging.Crumples] = " FALLS, NEVER TO RISE AGAIN.",
+        [SotsbAging.Dies] = "DIES OF OLD AGE",
+        [SotsbAging.Continue] = "PRESS ENTER TO GO ON",
+        [SotsbAging.NoWitness] = "NO ONE SAW THE OLD HERO FALL.",
+        [SotsbAging.Weeps] = " MOURNS AN OLD FRIEND.",
+        [SotsbAging.Grief] = " THE PARTY GRIEVES, THEN SEARCHES ",
+        [SotsbAging.Body] = " FOR ANYTHING OF VALUE.",
+        ["EffectMsg.SotsbBlastGoesOff"] = "THE FIRE BEAD BURSTS",
+        ["EffectMsg.SotsbBlastDelay"] = "DELAY IN SEGMENTS (0-50)? ",
+        ["EffectMsg.SotsbBlastSet"] = "PLANTS A FIRE BEAD",
+        ["EffectMsg.SotsbBreathes"] = "EXHALES ",
+        ["EffectMsg.SotsbCold"] = "FROST",
+        ["EffectMsg.SotsbFire"] = "FLAME",
     };
 
     private readonly Dictionary<string, string> _effects = [];
@@ -382,10 +432,17 @@ public sealed class CombatText
         foreach (var id in Table.Keys.Concat(StartTable.Keys))
             if (keyed.TryGetValue("CombatMsg." + id, out var s))
                 _texts[id] = s;
-        foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll))
+        foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll).Concat(SotsbEffectTexts.All).Concat(SotsbAgingKeys))
             if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
     }
+
+    /// <summary>The keys of SotSB's ageing test (<see cref="SotsbAging"/>), shown through <see cref="Effect(string)"/>.</summary>
+    public static readonly IReadOnlyList<string> SotsbAgingKeys =
+    [
+        SotsbAging.Warning, SotsbAging.Strain, SotsbAging.StrainEnd, SotsbAging.He, SotsbAging.She, SotsbAging.Crumples,
+        SotsbAging.Dies, SotsbAging.NoWitness, SotsbAging.Weeps, SotsbAging.Grief, SotsbAging.Body, SotsbAging.Continue,
+    ];
 
     /// <summary>How many of the effect messages came from the game files.</summary>
     public int EffectsFromGame => _effects.Count;
@@ -396,13 +453,22 @@ public sealed class CombatText
 
     /// <summary><see cref="Effect(string)"/> for one machine: DOS upper case, the Amiga the program's own case.</summary>
     public string Effect(string key, bool amiga) =>
-        GameText.Cased(_effects.TryGetValue(key, out var s) ? s : EffectTable.TryGetValue(key, out var t) ? t : key, amiga);
+        key.Contains(SotsbEffectTexts.Join) // SotSB's lines built from two strings ("is " + the word)
+            ? string.Concat(key.Split(SotsbEffectTexts.Join).Select(k => Effect(k, amiga)))
+            : GameText.Cased(_effects.TryGetValue(key, out var s) ? s : EffectTable.TryGetValue(key, out var t) ? t : key, amiga);
 
     /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
     public static readonly IReadOnlySet<CombatMsg> CotabOnly = new HashSet<CombatMsg>
     {
         CombatMsg.ViewHeal, CombatMsg.ViewCure, CombatMsg.ViewHealWhom, CombatMsg.ViewHealed, CombatMsg.ViewHealUnaffected,
         CombatMsg.ViewCureWhom, CombatMsg.ViewNotDiseased, CombatMsg.ViewCureAnyway, CombatMsg.ViewCured,
+    };
+
+    /// <summary>Keys only SotSB's program has (<c>SotsbTextCatalog</c>): PoR and Curse find none.</summary>
+    public static readonly IReadOnlySet<CombatMsg> SotsbOnly = new HashSet<CombatMsg>
+    {
+        CombatMsg.SotsbMoveDone, CombatMsg.SotsbViewCuresHealthy, CombatMsg.SotsbViewDeposit, CombatMsg.SotsbItemsDeposit, CombatMsg.SotsbLeftInVault,
+        CombatMsg.SotsbWillYouDeposit, CombatMsg.SotsbScrollOops,
     };
 
     /// <summary>How many of the texts came from the game files.</summary>

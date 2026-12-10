@@ -177,7 +177,7 @@ public class PartyToolsScreenTests
     [Fact]
     public void Keys_pad_and_mouse_edit_a_library_character()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"test-{Guid.NewGuid()}");
+        var dir = GoldBox.Core.Tests.Support.TestTemp.Create("test-", "D");
         var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
         var c = lib.Put(Hero(), "import");
         var host = new Host();

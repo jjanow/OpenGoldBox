@@ -25,7 +25,53 @@ public static class SotsbTextCatalog
         ["Msg.HowCanWeHelp"] = 0x64A1,
         ["Msg.TempleMoneyLeft"] = 0x670C,
         ["Msg.TempleGoBack"] = 0x6757,
+        // the temple's entries (tpov_006c, CS strings; docs/re/sotsb-town.md §5) and Buy's purchase line (tpov_0079)
+        ["Msg.SotsbNotBlind"] = 0x5AFE,
+        ["Msg.SotsbCanSee"] = 0x5B0B,
+        ["Msg.SotsbNotDiseased"] = 0x5B91,
+        ["Msg.SotsbHealed"] = 0x5C86,
+        ["Msg.SotsbMustBeRaised"] = 0x5C90,
+        ["Msg.SotsbStonemason"] = 0x5CA9,
+        ["Msg.SotsbNotHere"] = 0x5CCC,
+        ["Msg.SotsbNoNeed"] = 0x5CD8,
+        ["Msg.SotsbFullyHealed"] = 0x5CEF,
+        ["Msg.SotsbNotDead"] = 0x5F95,
+        ["Msg.SotsbCannotBeRaised"] = 0x5FA5,
+        ["Msg.SotsbResurrected"] = 0x5FB6,
+        ["Msg.SotsbNoLongerPoisoned"] = 0x620A,
+        ["Msg.SotsbNotPoisoned"] = 0x6220,
+        ["Msg.SotsbCurseLifted"] = 0x6310,
+        ["Msg.SotsbNotCursed"] = 0x6336,
+        ["Msg.SotsbNotStoned"] = 0x6405,
+        ["Msg.SotsbStoneCured"] = 0x6416,
+        // the camp's Fix (tpov_00e1:2876–:28f0; docs/re/sotsb-town.md §2)
+        ["Msg.SotsbFixHealed"] = 0x1C8DB,
+        ["Msg.SotsbFixFlesh"] = 0x1C8E5,
+        ["Msg.SotsbFixDetoxified"] = 0x1C8FE,
+        ["Msg.SotsbFixRaised"] = 0x1C90C,
+        ["Msg.SotsbFixCurse"] = 0x1C92A,
+        ["Msg.SotsbFixDisease"] = 0x1C941,
+        ["Msg.SotsbFixSight"] = 0x1C955,
+        ["Msg.SotsbBuys"] = 0x8952,
+        ["Msg.SotsbBuysA"] = 0x8959,
         ["Msg.PartyWon"] = 0x740C,
+        ["Msg.SotsbSheetStatus"] = 0x27161, // tpov_0100:0000, the character page
+        ["Msg.SotsbSheetYears"] = 0x27169, // tpov_0100:0008, the character page
+        ["Msg.SotsbSheetLevel"] = 0x27172, // tpov_0100:0011, the character page
+        ["Msg.SotsbSheetExperience"] = 0x27178, // tpov_0100:0017, the character page
+        ["Msg.SotsbSheetStr"] = 0x27184, // tpov_0100:0023, the character page
+        ["Msg.SotsbSheetInt"] = 0x27189, // tpov_0100:0028, the character page
+        ["Msg.SotsbSheetWis"] = 0x2718E, // tpov_0100:002d, the character page
+        ["Msg.SotsbSheetDex"] = 0x27193, // tpov_0100:0032, the character page
+        ["Msg.SotsbSheetCon"] = 0x27198, // tpov_0100:0037, the character page
+        ["Msg.SotsbSheetCha"] = 0x2719D, // tpov_0100:003c, the character page
+        ["Msg.SotsbSheetHitPoints"] = 0x278AC, // tpov_0100:074b, the character page
+        ["Msg.SotsbSheetArmorClass"] = 0x278B8, // tpov_0100:0757, the character page
+        ["Msg.SotsbSheetEncumbrance"] = 0x278C4, // tpov_0100:0763, the character page
+        ["Msg.SotsbSheetThac0"] = 0x278D0, // tpov_0100:076f, the character page
+        ["Msg.SotsbSheetMovement"] = 0x278D9, // tpov_0100:0778, the character page
+        ["Msg.SotsbSheetDamage"] = 0x278E8, // tpov_0100:0787, the character page
+        ["Msg.SotsbFoundNo"] = 0x744B, // tpov_0072:09d3 "no ", the summary's row 10
         ["Msg.PartyFled"] = 0x73F8,
         ["Msg.EachReceives"] = 0x741F,
         ["Msg.ExperiencePoints"] = 0x7438,
@@ -59,6 +105,9 @@ public static class SotsbTextCatalog
         ["EffectMsg.CotabReflects"] = 0x1240D,
         ["EffectMsg.CotabBitesFire"] = 0x12D51, // 2 copies, the first
         ["EffectMsg.CotabRayKilled"] = 0x12728, // 5 copies, the first
+        ["EffectMsg.SotsbSwallowed"] = 0x128A6, // tpov_00a4:1bdb
+        ["EffectMsg.SotsbBelches"] = 0x128C3, // tpov_00a4:1bf8
+        ["EffectMsg.SotsbDigested"] = 0x128DB, // tpov_00a4:1c10
         ["Msg.PressAnyKey"] = 0x8216,
         ["Msg.PartyKilled"] = 0x3971,
         ["Msg.DamageContinue"] = 0x7F80,
@@ -121,6 +170,7 @@ public static class SotsbTextCatalog
         ["Msg.InMemory"] = 0x2AC5E,
         ["Msg.InSpellBook"] = 0x2AC68,
         ["Msg.OnScroll"] = 0x2AC74,
+        ["Msg.SotsbInBundle"] = 0x2AC7E, // tpov_0100:3b5a kind 7 (a bundle's list)
         ["Msg.OnScrolls"] = 0x2AC88,
         ["Msg.ToBeMemorised"] = 0x2AC9D,
         ["Msg.ToBeScribed"] = 0x2ACA9,
@@ -172,6 +222,7 @@ public static class SotsbTextCatalog
         ["Msg.CoinJewelry"] = 0x345F2,
         ["Msg.SelectCoin"] = 0x2A3B8, // 3 copies, the first
         ["Msg.HowMuch"] = 0x2A3D5, // 3 copies, the first
+        ["Msg.WillYouTake"] = 0x3474A, // the pool Take's question (the shop's and the loot's: Curse's order WillYouTake, then HowMuch); DOSBox-X s157
         ["Msg.NoGems"] = 0x352E1,
         ["Msg.OneGem"] = 0x352F4,
         ["Msg.Gems"] = 0x352F9,
@@ -253,6 +304,12 @@ public static class SotsbTextCatalog
         ["CombatMsg.ViewNotDiseased"] = 0x2B010,
         ["CombatMsg.ViewCureAnyway"] = 0x2B020,
         ["CombatMsg.ViewCured"] = 0x2B02E,
+        ["CombatMsg.SotsbViewCuresHealthy"] = 0x2B038, // tpov_0100:3ed7, the paladin's name + it (no disease)
+        ["CombatMsg.SotsbViewDeposit"] = 0x27E30, // tpov_0100:0d0f's money word in mode 8
+        ["CombatMsg.SotsbItemsDeposit"] = 0x28445, // tpov_0100:136a's Drop word in mode 8
+        ["CombatMsg.SotsbLeftInVault"] = 0x28492, // tpov_0100:136a's item drop in mode 8 (CS:1331)
+        ["CombatMsg.SotsbWillYouDeposit"] = 0x2A754, // tpov_0100:35f3, the money drop's question in mode 8
+        ["CombatMsg.SotsbMoveDone"] = 0xC564, // tpov_0089:1179, Move's menu word
         ["CombatMsg.ViewExit"] = 0x27E4B, // context
         ["CombatMsg.ItemsReady"] = 0x28433,
         ["CombatMsg.ItemsUse"] = 0x28439,
@@ -276,6 +333,7 @@ public static class SotsbTextCatalog
         ["CombatMsg.HandsFull"] = 0x28D5B,
         ["CombatMsg.CannotHalve"] = 0x29078,
         ["CombatMsg.UsesAnItem"] = 0x298FE,
+        ["CombatMsg.SotsbScrollOops"] = 0x29911, // tpov_0100:27b0, the item use's failed scroll read
         ["CombatMsg.ItemLabel"] = 0x2990B,
         ["CombatMsg.SelectCoin"] = 0x2A3B8, // 3 copies, the first
         ["CombatMsg.HowMuch"] = 0x2A3D5, // 3 copies, the first
@@ -371,6 +429,37 @@ public static class SotsbTextCatalog
         ["PartyMsg.ChangeIsNow"] = 0x3CD7D,
         ["PartyMsg.ChangeIsNowEnd"] = 0x3CD92, // context
         ["Hall.QuitToDos"] = 0x1D6EE,
+        // SotSB's own (s156): the start menu tpov_00ef:01a1 (prompt, word, the second quit question), Add's sources
+        // (tpov_00ef:3455), the character gate tpov_0100:40c8 (prompt and words, tpov_0100 CS:408C / 409C)
+        ["PartyMsg.SotsbChooseFunction"] = 0x1D6B3,
+        ["PartyMsg.SotsbMenuSelect"] = 0x1D6C6,
+        ["PartyMsg.SotsbQuitUnsaved"] = 0x1D6FB,
+        ["PartyMsg.SotsbAddSources"] = 0x209F1,
+        ["PartyMsg.SotsbPickCharacter"] = 0x2B1ED,
+        ["PartyMsg.SotsbPickWords"] = 0x2B1FD,
+        ["PartyMsg.SotsbModifyWords"] = 0x1FBD8, // Modify tpov_00ef:2653's menu words (CS:263C)
+        ["PartyMsg.SotsbCredit0"] = 0x16D, // tpov_0047:009b, the title's credits page
+        ["PartyMsg.SotsbCredit1"] = 0x189, // tpov_0047:00b7, the title's credits page
+        ["PartyMsg.SotsbCredit2"] = 0x1A7, // tpov_0047:00d5, the title's credits page
+        ["PartyMsg.SotsbCredit3"] = 0x1B3, // tpov_0047:00e1, the title's credits page
+        ["PartyMsg.SotsbCredit4"] = 0x1C3, // tpov_0047:00f1, the title's credits page
+        ["PartyMsg.SotsbCredit5"] = 0x1E4, // tpov_0047:0112, the title's credits page
+        ["PartyMsg.SotsbCredit6"] = 0x206, // tpov_0047:0134, the title's credits page
+        ["PartyMsg.SotsbCredit7"] = 0x227, // tpov_0047:0155, the title's credits page
+        ["PartyMsg.SotsbCredit8"] = 0x247, // tpov_0047:0175, the title's credits page
+        ["PartyMsg.SotsbCredit9"] = 0x252, // tpov_0047:0180, the title's credits page
+        ["PartyMsg.SotsbCredit10"] = 0x264, // tpov_0047:0192, the title's credits page
+        ["PartyMsg.SotsbCredit11"] = 0x26E, // tpov_0047:019c, the title's credits page
+        ["PartyMsg.SotsbCredit12"] = 0x28F, // tpov_0047:01bd, the title's credits page
+        ["PartyMsg.SotsbCredit13"] = 0x2B1, // tpov_0047:01df, the title's credits page
+        ["PartyMsg.SotsbCredit14"] = 0x2CE, // tpov_0047:01fc, the title's credits page
+        ["PartyMsg.SotsbCredit15"] = 0x2DD, // tpov_0047:020b, the title's credits page
+        ["PartyMsg.SotsbCredit16"] = 0x2E8, // tpov_0047:0216, the title's credits page
+        ["PartyMsg.SotsbCredit17"] = 0x2F7, // tpov_0047:0225, the title's credits page
+        ["PartyMsg.SotsbCredit18"] = 0x305, // tpov_0047:0233, the title's credits page
+        ["PartyMsg.SotsbCredit19"] = 0x30F, // tpov_0047:023d, the title's credits page
+        ["PartyMsg.SotsbCredit20"] = 0x328, // tpov_0047:0256, the title's credits page
+        ["PartyMsg.SotsbCredit21"] = 0x34B, // tpov_0047:0279, the title's credits page
         ["Hall.NotConscious"] = 0x21F82,
         ["Hall.WrongClass"] = 0x21FA1,
         ["Hall.NotEnoughXp"] = 0x21FC0,
@@ -399,6 +488,36 @@ public static class SotsbTextCatalog
         ["CombatMsg.PartiallyHealed"] = 0x3ABB2,
         ["Pick.Select"] = 0x3B7EC, // context
         ["Pick.Exit"] = 0x7998, // 6 copies, the first
+        // the effect handlers' own strings (tpov_00a4, CS strings, read s156: EffectHandlers.SotsbEffectTexts)
+        ["EffectMsg.SotsbTurnedToStone"] = 0x1241A, // tpov_00a4:174f (and :1b66)
+        ["EffectMsg.SotsbBlastGoesOff"] = 0x13D5C, // tpov_00a4:3091 (handler 0x64)
+        // Delayed Blast Fireball tpov_0113:5d90: the delay prompt (tpov_013c:02cc) and the bead's line
+        ["EffectMsg.SotsbBlastDelay"] = 0x3239A, // tpov_0113:5d4f
+        ["EffectMsg.SotsbBlastSet"] = 0x323BC, // tpov_0113:5d71
+        // the monsters' breath tpov_0113:61ae: "breathes " + the word
+        ["EffectMsg.SotsbBreathes"] = 0x327EF, // tpov_0113:61a4
+        ["EffectMsg.SotsbCold"] = 0x327E5, // tpov_0113:619a
+        ["EffectMsg.SotsbFire"] = 0x327EA, // tpov_0113:619f
+        ["EffectMsg.SotsbParalyzedByPoison"] = 0x10CCB, // tpov_00a4:0000
+        ["EffectMsg.SotsbTerrified"] = 0x136F4, // tpov_00a4:2a29
+        ["EffectMsg.SotsbStaresBlankly"] = 0x12FA0, // tpov_00a4:22d5
+        ["EffectMsg.SotsbSpits"] = 0x1356D, // tpov_00a4:28a2
+        ["EffectMsg.SotsbSpitsAndMisses"] = 0x13576, // tpov_00a4:28ab
+        ["EffectMsg.SotsbWeakened"] = 0x12121, // tpov_00a4:1456
+        ["EffectMsg.SotsbMadeStupid"] = 0x12E6B, // tpov_00a4:21a0
+        ["EffectMsg.SotsbAnItem"] = 0x114CD, // tpov_00a4:0802
+        // the ageing test at a fight's end tpov_0089:0387 (CS strings; Core SotsbAging)
+        ["Msg.SotsbAgeWarning"] = 0xB60A, // tpov_0089:021f
+        ["Msg.SotsbAgeStrain"] = 0xB61E, // :0233
+        ["Msg.SotsbAgeStrainEnd"] = 0xB652, // :0267
+        ["Msg.SotsbAgeHe"] = 0xB656, // :026b
+        ["Msg.SotsbAgeShe"] = 0xB659, // :026e
+        ["Msg.SotsbAgeCrumples"] = 0xB65D, // :0272
+        ["Msg.SotsbAgeDies"] = 0xB698, // :02ad
+        ["Msg.SotsbAgeNoWitness"] = 0xB6A6, // :02bb
+        ["Msg.SotsbAgeWeeps"] = 0xB6E4, // :02f9
+        ["Msg.SotsbAgeGrief"] = 0xB716, // :032b
+        ["Msg.SotsbAgeBody"] = 0xB75B, // :0370
     };
 
     /// <summary>
@@ -476,6 +595,11 @@ public static class SotsbTextCatalog
         ["Msg.TempleName7"] = 0xE08B, // DS:026B, reader DS:0123+41*i
         ["Msg.TempleName8"] = 0xE0B4, // DS:0294, reader DS:0123+41*i
         ["Msg.TempleName9"] = 0xE0DD, // DS:02BD, reader DS:0123+41*i
+        ["Msg.SotsbFoundTreasure"] = 0xE130, // DS:0310, the summary tpov_0072:09d7 row 10
+        ["Msg.SotsbFoundEnd"] = 0xE146, // DS:0326, the same row's end
+        ["Msg.SotsbAgeContinue"] = 0xE974, // DS:0B54, root:5e1d's prompt after each ageing page (tpov_0089:0387)
+        ["Msg.TempleName10"] = 0xE106, // DS:02E6, reader DS:0123+41*i: SotSB's eleventh row, Exit
+        ["Msg.SotsbIsCured"] = 0xDF62, // DS:0142, the disease entry and Heal (tpov_006c:00a3, :0201)
         ["PartyMsg.IconMenu1"] = 0xE702, // DS:08E2, reader DS:08B9+41*i
         ["PartyMsg.IconMenu2"] = 0xE72B, // DS:090B, reader DS:08B9+41*i
         ["PartyMsg.IconMenu3"] = 0xE754, // DS:0934, reader DS:08B9+41*i
@@ -512,6 +636,13 @@ public static class SotsbTextCatalog
         ["PartyMsg.TitlePrompt"] = 0x55, // root:0055, title menu prompt
         ["PartyMsg.TitleWords"] = 0x64, // root:0064, title menu words
         ["PartyMsg.SotsbDemoPrompt"] = 0x6E, // root:006e, the demo loop's menu prompt (the same words)
+        // the effect handlers' DS strings (read s156: EffectHandlers.SotsbEffectTexts)
+        ["EffectMsg.SotsbIs"] = 0xF96D, // DS:1B4D
+        ["EffectMsg.SotsbGains"] = 0xFE6D, // DS:204D
+        ["EffectMsg.SotsbPoisoned"] = 0x10871, // DS:2A51
+        ["EffectMsg.SotsbHealed"] = 0xFA6D, // DS:1C4D
+        ["EffectMsg.SotsbSlowed"] = 0x10683, // DS:2863
+        ["EffectMsg.SotsbGiantStrength"] = 0x1110D, // DS:32ED
     };
 
     /// <summary>
@@ -538,7 +669,10 @@ public static class SotsbTextCatalog
 
     /// <summary>SotSB's own keys (no Curse string to pair them with).</summary>
     public static IReadOnlySet<string> OwnKeys { get; } = new HashSet<string>(
-        Image.Keys.Where(k => k.StartsWith("Msg.Sotsb", StringComparison.Ordinal) || k.StartsWith("PartyMsg.Sotsb", StringComparison.Ordinal)),
+        Overlay.Keys.Concat(Image.Keys).Where(k => k.StartsWith("Msg.Sotsb", StringComparison.Ordinal)
+            || k.StartsWith("PartyMsg.Sotsb", StringComparison.Ordinal) || k.StartsWith("EffectMsg.Sotsb", StringComparison.Ordinal)
+            || k.StartsWith("CombatMsg.Sotsb", StringComparison.Ordinal)
+            || k == "Msg.TempleName10" || k == "Msg.WillYouTake" /* SotSB's string has a leading space */),
         StringComparer.Ordinal);
 
     /// <summary>The keys paired with Curse's catalogue.</summary>

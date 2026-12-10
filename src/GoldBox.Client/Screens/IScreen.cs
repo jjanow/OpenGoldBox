@@ -171,6 +171,12 @@ public static class Chrome
     public static GoldBox.Data.Module.WindowFrameDocument? CurseFrame { get; set; }
 
     /// <summary>
+    /// SotSB's frame symbols (<see cref="GoldBox.Data.Module.LineFrameDocument"/>, <see cref="SotsbFrame"/>), or null. Set by
+    /// the Client from the content on SotSB; the Amiga frame, when set, takes precedence.
+    /// </summary>
+    public static GoldBox.Data.Module.LineFrameDocument? LineFrame { get; set; }
+
+    /// <summary>
     /// Curse's menu line lights its current entry inverse (<c>tpov_0104:01e9</c>: each cell of the entry's range through
     /// root:4ebf with colour 0 on the lit colour; PoR's routine 0x2CAA9 draws it in the lit colour on black). Set by the
     /// Client on Curse; the Amiga gadget, when set, takes precedence.
@@ -204,6 +210,11 @@ public static class Chrome
     /// <summary>A frame cell drawn as the program draws it (Put8x8Symbol of <see cref="FrameSymbol"/> + piece, unmasked).</summary>
     public static void FrameCell(IndexedFrame f, int col, int row, FramePiece piece)
     {
+        if (LineFrame is { } line)
+        {
+            SotsbFrame.Piece(f, line, col, row, piece);
+            return;
+        }
         int x0 = col * 8, y0 = row * 8;
         int symbol = CurseFrame is { } curse ? CotabFrame.Symbol(curse, col, row, piece) : FrameSymbol + (int)piece;
         var tile = FrameSymbols is { } s ? s.Tile(symbol) : [];
@@ -226,6 +237,11 @@ public static class Chrome
                 a.Corner(f, col, row);
             else
                 a.HLine(f, row, col, col);
+            return;
+        }
+        if (LineFrame is { } line)
+        {
+            SotsbFrame.Joint(f, line, col, row);
             return;
         }
         FrameCell(f, col, row, corner ? FramePiece.Corner : FramePiece.Horizontal);
@@ -296,6 +312,11 @@ public static class Chrome
             a.HLine(f, row, col0, col1);
             return;
         }
+        if (LineFrame is { } line)
+        {
+            SotsbFrame.Across(f, line, row, col0, col1);
+            return;
+        }
         for (int c = col0; c <= col1; c++)
             FrameCell(f, c, row, FramePiece.Horizontal);
     }
@@ -305,6 +326,11 @@ public static class Chrome
         if (AmigaFrame is { } a)
         {
             a.VLine(f, col, row0, row1);
+            return;
+        }
+        if (LineFrame is { } line)
+        {
+            SotsbFrame.Down(f, line, col, row0, row1);
             return;
         }
         for (int r = row0; r <= row1; r++)
@@ -321,6 +347,11 @@ public static class Chrome
         if (CurseFrame is not null)
         {
             CurseBox(f, col0, row0, col1, row1);
+            return;
+        }
+        if (LineFrame is { } line)
+        {
+            SotsbFrame.Box(f, line, col0, row0, col1, row1);
             return;
         }
         HLine(f, row0, col0, col1);

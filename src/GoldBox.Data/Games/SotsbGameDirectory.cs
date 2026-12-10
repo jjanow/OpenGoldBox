@@ -48,6 +48,20 @@ public sealed class SotsbGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _view;
     }
 
+    private Module.LineFrameDocument? _frame;
+    private bool _frameRead;
+
+    /// <summary>The frame symbols from the program (<see cref="Sotsb.SotsbWindowFrame"/>), or null.</summary>
+    public Module.LineFrameDocument? LineFrame()
+    {
+        if (!_frameRead)
+        {
+            _frameRead = true;
+            _frame = Sotsb.SotsbProgram.Open(this) is { } p ? Sotsb.SotsbWindowFrame.Read(p.Program) : null;
+        }
+        return _frame;
+    }
+
     /// <summary>
     /// Off-map squares read 0 instead of wrapping only while the running script is 0 or 80 (survey-sotsb.md §9 item 5;
     /// PoR's set is 0 and 10).

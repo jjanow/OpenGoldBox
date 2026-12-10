@@ -37,6 +37,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
 
     public EclMemory Memory { get; } = memory;
 
+    /// <summary>SotSB: Ready / unready <c>tpov_0100:1c0f</c> (<see cref="Game.SotsbRecalc.Ready"/>), which ROB runs on a
+    /// readied item before removing it (<see cref="EclVm.SotsbReady"/>, set with it).</summary>
+    public Func<EclCharacter, byte[], Game.ReadyResult>? SotsbReady { get; set; }
+
     /// <summary>Curse's handlers (docs/re/cotab-ecl.md §5), which branch off PoR's where they differ.</summary>
     private bool Cotab => Memory.Profile.Handlers == Profiles.EclHandlerSet.Cotab;
 
@@ -276,9 +280,13 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     {
         var party = Party;
         int p = (byte)percent;
+        // v1 = 0: the current record (PoR's, Curse's; SotSB tpov_0050:23d1 passes DS:7D38, the $7C00 view's record,
+        // read s157). With none current the program robs through a nil pointer (machine bytes): nothing is robbed here.
         IEnumerable<EclCharacter> targets = (byte)who == 0
             ? party.Current is { } c ? [c] : []
             : party.Members.ToList();
+        if ((byte)who == 0 && party.Current is null)
+            Diagnostic?.Invoke("ROB of the current character with none current: the program writes through a nil pointer; nothing robbed");
         foreach (var m in targets)
         {
             for (int k = 0; k < MoneyWords; k++)
@@ -297,10 +305,14 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
                 if (Dice(1, 100) <= chance)
                 {
                     // SotSB (tpov_007d:1e78): a readied item (+0x34 ≠ 0) goes through the unready routine
-                    // tpov_0100:1c0f before tpov_0151:151b removes it. [?] The unready (the record's readied
-                    // pointers and stats) is not ported: the item is removed with a diagnostic.
+                    // tpov_0100:1c0f (SotsbReady) before tpov_0151:151b removes it.
                     if (Sotsb && item.Length > 0x34 && item[0x34] != 0)
-                        Diagnostic?.Invoke($"[?] ROB: {m.Name}'s readied item removed without SotSB's unready tpov_0100:1c0f");
+                    {
+                        if (SotsbReady is { } ready)
+                            ready(m, item);
+                        else
+                            Diagnostic?.Invoke($"[?] ROB: {m.Name}'s readied item removed without SotSB's unready tpov_0100:1c0f");
+                    }
                     m.Items.Remove(item);
                 }
             }

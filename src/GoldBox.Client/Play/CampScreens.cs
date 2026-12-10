@@ -46,6 +46,16 @@ public sealed class CampContext
     /// 4FD8 (<see cref="EclMemory.CotabPicturesOn"/>, <see cref="CampScreens.CotabPictures"/>); false: PoR's.</summary>
     public bool CotabPics { get; init; }
 
+    /// <summary>SotSB's camp (<c>tpov_00e1</c>, docs/re/sotsb-town.md §2): its lines with no prompts, Fix, the save count,
+    /// Alter's Level and the refusals of the screens not read (<see cref="Refuse"/>). False: PoR's or Curse's.</summary>
+    public bool Sotsb { get; init; }
+
+    /// <summary>A refused SotSB sub-screen (<see cref="ClientGame.NotRead"/>); null outside SotSB.</summary>
+    public Action<string>? Refuse { get; init; }
+
+    /// <summary>SotSB's camp S before the writer (<c>tpov_00e1:30df</c>: the save word $4C3C + 1); null elsewhere.</summary>
+    public Action? SaveCount { get; init; }
+
     /// <summary>Curse's Cast sets the shared menu cell to the first entry (DS:72AE := 1); null when nothing keeps it.</summary>
     public Action? MenuCellFirst { get; init; }
 
@@ -61,6 +71,9 @@ public sealed class CampContext
 
     /// <summary>The camp's FIX (Curse, <see cref="GoldBox.Core.Game.CampFix"/>) on this game; null without one.</summary>
     public GoldBox.Core.Game.CampFix? Fix { get; init; }
+
+    /// <summary>The game's Random(n) for SotSB's camp Fix (<see cref="GoldBox.Core.Game.SotsbCampFix"/>); null: no Fix.</summary>
+    public Func<int, int>? SotsbRandom { get; init; }
 
     /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.
     /// Curse's cast (not resting) holds each message DS:4FC2 × 100 ms (<see cref="CotabHold"/>; DOSBox-X s116: Read Magic's
@@ -139,8 +152,11 @@ public static class SpellLists
         CampSpells spells, EclCharacter who, CampSpells.ListKind kind, Msg? action, IReadOnlyList<ListLine>? extra = null,
         ListPlace? place = null, IReadOnlyList<WindowLine>? box = null, byte[]? scroll = null)
     {
+        // SotSB: tpov_0113:0b3e mode 7 for a bundle, 2 for another scroll (tpov_0100:27b6; SotsbScrolls)
         var list = scroll is not null
-            ? CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
+            ? spells.SotsbCastable is not null
+                ? spells.SotsbScrollList(who, SotsbItemHandler.ScrollListKind(scroll), scroll, res.ItemSlot, inFight: false)
+                : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
             : spells.List(who, kind, it => res.ItemSlot(it));
         if (list.Count == 0)
             return null;
@@ -160,7 +176,9 @@ public static class SpellLists
                 + (r.Count > 1 ? " (" + r.Count.ToString(CultureInfo.InvariantCulture) + ")" : ""));
             ids.Add(r.Spell);
         }
-        Msg suffix = scroll is not null ? Msg.OnScroll : kind switch
+        Msg suffix = scroll is not null
+            ? spells.SotsbCastable is not null && SotsbItemHandler.ScrollListKind(scroll) == 7 ? Msg.SotsbInBundle : Msg.OnScroll
+            : kind switch
         {
             CampSpells.ListKind.InMemory => Msg.InMemory,
             CampSpells.ListKind.SpellBook => Msg.InSpellBook,
@@ -329,7 +347,9 @@ public static class CampScreens
                 Animates = true, // the camp unit's menus pass 1 (0x18C73, 0x194D0, 0x19750, …)
                 Columns = columns,
                 Selected = selected,
-            }) is int a ? a : items.Count - 1;
+                // SotSB's camp menus (the camp tpov_00e1:30df, Alter :2054, :1757) pass every extended key to its member
+                // pick tpov_0100:39ae: Up / Down the previous / next member, any other the head.
+            }.SotsbMembers(c.Sotsb && partySelect && selectMember is null && up is null && down is null)) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
                 if (selectMember is null)
@@ -377,7 +397,8 @@ public static class CampScreens
         try
         {
             string line = menuLine ?? "Save View Magic Rest Alter Exit";
-            var (careLine, carePrompt, careColumns) = CampCare.MenuLine(c, line, c.Text[Msg.CampPrompt]);
+            var (careLine, carePrompt, careColumns) = c.Sotsb ? (line, "", null) // tpov_00e1:30df: the prompt CS:30AF is empty
+                : CampCare.MenuLine(c, line, c.Text[Msg.CampPrompt]);
             while (!interrupted)
             {
                 char k = Menu(c, careLine, carePrompt, columns: careColumns);
@@ -388,6 +409,13 @@ public static class CampScreens
                 // TRADE); PoR's camp leaves the cell where the camp menu's hotkey put it (cotab-fix.md).
                 if (c.Trade.Cotab && k is 'V' or 'M' or 'R' or 'A' && c.Highlight is { } hl)
                     hl.Index = 0;
+                if (c.Sotsb)
+                {
+                    interrupted = SotsbCampEntry(c, k);
+                    if (k is 'E' or '\0')
+                        return false;
+                    continue;
+                }
                 switch (k)
                 {
                     case 'S':
@@ -431,6 +459,54 @@ public static class CampScreens
         }
     }
 
+    /// <summary>
+    /// SotSB's camp menu <c>tpov_00e1:30df</c> after a key: S counts ($4C3C) then the writer and the quit question; V
+    /// View (<c>tpov_0100:0d0f</c>, the command line's); M Magic, R Rest, A Alter with the shared menu cell (DS:8A61) set
+    /// to the first entry for the call; F Fix. The cell is put back after every choice, so the camp line comes back with
+    /// the word just used lit. True when a rest (or Fix's) was interrupted.
+    /// </summary>
+    private static bool SotsbCampEntry(CampContext c, char k)
+    {
+        var hl = c.Highlight;
+        int? kept = hl?.Index;
+        if (k is 'M' or 'R' or 'A' && hl is not null)
+            hl.Index = 0;
+        try
+        {
+            switch (k)
+            {
+                case 'S':
+                    c.SaveCount?.Invoke();
+                    Save(c);
+                    if (c.Dialog.YesNo(c.Text[Msg.QuitToDos], 14))
+                        c.Quit?.Invoke();
+                    return false;
+                case 'V':
+                    CharacterView.Run(c.Trade, Venue.Camp);
+                    // View's way out redraws mode 2 (tpov_0151:3031): the layout root:1c69, whose root:1d5f clears
+                    // (1, 1)–(38, 22), so the text window is empty (DOSBox-X s156).
+                    c.Dialog.Text.Clear();
+                    return false;
+                case 'M':
+                    return Magic(c);
+                case 'R':
+                    return Rest(c);
+                case 'F':
+                    return VenueScreens.SotsbFix(c);
+                case 'A':
+                    Alter(c);
+                    return false;
+                default:
+                    return false;
+            }
+        }
+        finally
+        {
+            if (hl is not null && kept is { } i)
+                hl.Index = i;
+        }
+    }
+
     // ---- Save (0x1FD3E) --------------------------------------------------------------------------------------------
 
     /// <summary>The slot menu A..J (Escape gives up); then the save is written (0x1FD3E). True when it was written
@@ -466,7 +542,7 @@ public static class CampScreens
         // disk's time, row 24 cleared again (tpov_0104:07ee); the text window is never written (DOSBox-X s131: "THE
         // PARTY MAKES CAMP..." stays over the quit question after a camp save on the overland).
         bool amiga = AmigaView.On;
-        bool keepsText = amiga || c.Trade.Cotab;
+        bool keepsText = amiga || c.Trade.Cotab || c.Sotsb; // SotSB's writer tpov_00f8:2fab: as Curse's [?]
         if (!keepsText)
             c.Dialog.Show(c.Text[Msg.Saving]);
         bool written = true;
@@ -766,6 +842,14 @@ public static class CampScreens
             {
                 case '<' or '>' or '=':
                     continue;
+                case 'C' when c.Sotsb && c.Cast is null:
+                    c.Refuse?.Invoke("cast");
+                    break;
+                case 'M' or 'S' or 'D' when c.Sotsb && c.Cast is null:
+                    // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
+                    // DS:449D, which the camp does not have without the program [?]
+                    c.Refuse?.Invoke("the spell lists without SotSB's spell table");
+                    break;
                 case 'C':
                     c.MagicEntry?.Invoke("cast");
                     CastMenu(c);
@@ -968,7 +1052,13 @@ public static class CampScreens
             c.Dialog.Text.Clear();
             return;
         }
-        if (!FightSpells.Modelled.Contains(spell))
+        if (cast.Spells.Sotsb && cast.Spells.SotsbCannotCast(who))
+        {
+            // SotSB tpov_0113:1403: a caster with effect 0x44 casts nothing, with no message and nothing lost
+            c.Dialog.Text.Clear();
+            return;
+        }
+        if (cast.Spells.Sotsb ? !cast.Spells.SotsbModelled(spell) : !FightSpells.Modelled.Contains(spell))
         {
             // [?] Core has no routine for this spell yet: nothing is cast, the spell stays memorised.
             c.Dialog.Say(SpellName(c, spell) + ": NOT IN THIS BUILD YET.", colour: 14);
@@ -1074,7 +1164,11 @@ public static class CampScreens
         }
         try
         {
-            WithCastMessages(c, cast, () => cast.UseItem(types, item, ScrollSpell, ItemMessage, hooks));
+            // SotSB tpov_0100:27b6: a scroll not read gives "NAME oops!" (tpov_0151:173f(1, DS:7DD5 + 1, CS:27B0))
+            WithCastMessages(c, cast, () => _ = cast.Spells.Sotsb
+                ? cast.UseItemSotsb(who, item, _ => ScrollSpell(), ItemMessage,
+                    user => PanelMessage(c, user, c.Resources.CombatTexts[CombatMsg.SotsbScrollOops], pause: true), hooks)
+                : cast.UseItem(types, item, ScrollSpell, ItemMessage, hooks));
         }
         finally
         {
@@ -1093,6 +1187,11 @@ public static class CampScreens
     /// </summary>
     internal static void LootDetect(CampContext c, int spell)
     {
+        if (c.Sotsb && c.Cast is null)
+        {
+            c.Refuse?.Invoke("cast"); // the loot's D casts through tpov_0113:1403 (lane U's)
+            return;
+        }
         if (c.Cast is not { } cast)
         {
             c.Dialog.Say("CASTING NEEDS THE SPELL TABLE.", colour: 14);
@@ -1504,10 +1603,20 @@ public static class CampScreens
     /// line also has SotSB's Level before Exit (<see cref="CampCare.AlterLine"/>, <see cref="CampCare.Level"/>); after
     /// it the menu comes back with Level lit, as SotSB's Alter loop (tpov_00e1:2054) restores its lit word.
     /// </summary>
+    /// <summary>SotSB's camp lines (DS:03D7, DS:0400, DS:0429; every prompt empty).</summary>
+    public const string SotsbCampLine = "Save View Magic Rest Alter Fix Exit", SotsbMagicLine = "Cast Memorize Scribe Display Rest Exit",
+        SotsbAlterLine = "Order Drop Speed Icon Level Exit";
+
     public static void Alter(CampContext c)
     {
-        var (line, prompt, columns) = CampCare.AlterLine(c, c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit",
-            c.Text[Msg.AlterPrompt]);
+        var (line, prompt, columns) = c.Sotsb ? (SotsbAlterLine, "", null)
+            : CampCare.AlterLine(c, c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit", c.Text[Msg.AlterPrompt]);
+        if (c.Sotsb)
+        {
+            // tpov_00e1:2054 sets the pictures and animation bytes DS:67EB / 67ED to 1 on entry (sotsb-save.md §4)
+            c.Memory.CotabPicturesOn = 1;
+            c.Memory.CotabAnimationOn = 1;
+        }
         int lit = 0;
         while (true)
         {
@@ -1529,6 +1638,10 @@ public static class CampScreens
                     break;
                 case 'S':
                     Speed(c);
+                    break;
+                case 'I' when c.Sotsb:
+                    // tpov_00e1:2054: the editor tpov_00ef:3dfc with DS:7420 = 2 (the start menu's unit, not read here)
+                    c.Refuse?.Invoke("the icon editor");
                     break;
                 case 'I':
                     // 0x1951F: the icon editor 0x1D1AC (0078:002F) on the current character (DS:5D92), then the screen
@@ -1576,7 +1689,12 @@ public static class CampScreens
                 ExtendedKeysPickFirst = mode == 0, // Select (user s50); Place: extended keys other than Home / End only redraw the list (0x19032–0x1904F, s60)
                 Hotkeys = keys,
                 Animates = true, // 0x19006
-            }) is int a ? a : items.Count - 1;
+                // SotSB's Order tpov_00e1:1ad8 moves the member with Up / Down (0x48 / 0x50) where PoR and Curse test
+                // Home / End (0x47 / 0x4F) (docs/re/sotsb-town.md §2)
+                UpAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.PreviousMember : null,
+                DownAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.NextMember : null,
+                // Select (mode 0): tpov_00e1:1b55 passes every extended key to the member pick tpov_0100:39ae.
+            }.SotsbMembers(c.Sotsb && mode == 0)) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
                 if (mode == 0)
@@ -1633,7 +1751,7 @@ public static class CampScreens
             CampParty.Drop(c.Party, c.Memory);
             c.Trade.RosterDrawn(); // 0x19234: the party list after the member left
         }
-        else
+        else if (!c.Sotsb || CampParty.LeavesWillingly(who)) // SotSB tpov_00e1:1c53: only a member in play (0x1A7) sighs
             Say(c, who, c.Text[Msg.SighOfRelief]);
         c.Dialog.Text.Clear();
     }

@@ -257,12 +257,14 @@ public sealed class SaveBook
 
     /// <summary>
     /// A SotSB save's row (the engine save of <c>ecl-sotsb-1.3</c>): the module area of the map $4BC5 and the current
-    /// block $4BF2 (the cells SotSB's loader reads, sotsb-save.md). SotSB's game clock cells are not read `[?]`: no time.
+    /// block $4BF2 (the cells SotSB's loader reads, sotsb-save.md), and the time the clock words $4BC6–$4BCC (SotSB's
+    /// clock <c>tpov_010c:033b</c>, Curse's order; its year limit 100 does not change the row).
     /// </summary>
     private SaveEntry DescribeSotsb(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
     {
         var sg = new GoldBox.Data.Module.Sotsb.SotsbSaveGame(GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToSavgam(doc));
-        return new SaveEntry(slot, path, AreaName(0, sg.MapId, sg.ScriptId, ModuleArea), "", written, note, number);
+        return new SaveEntry(slot, path, AreaName(0, sg.MapId, sg.ScriptId, ModuleArea),
+            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
     }
 
     // ---- backups ----------------------------------------------------------------------------------------------------

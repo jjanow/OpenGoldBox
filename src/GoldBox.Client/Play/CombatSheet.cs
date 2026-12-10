@@ -153,7 +153,7 @@ public static class CombatSheet
         // Level and experience (row 15).
         Put(1, 15, T(Msg.Level), White);
         var levels = new List<string>();
-        for (int k = 0; k < 8; k++)
+        for (int k = 0; k < (c.Layout?.Count(CreatureField.Levels) ?? 8); k++) // SotSB: seven classes (no monk)
             if ((sbyte)c[CreatureField.Levels + k] > 0)
                 levels.Add(N(c[CreatureField.Levels + k]));
         Put(7, 15, string.Join("/", levels), White);

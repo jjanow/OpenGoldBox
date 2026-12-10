@@ -72,9 +72,13 @@ public readonly record struct MoveInput(int Direction)
     public bool IsDirection => Direction is >= 0 and <= 7;
 }
 
-/// <summary>One aim candidate as the aim menu shows it (0x1529B).</summary>
-public sealed record AimView(EclCharacter Candidate, int Distance, int Range, bool TargetOffered)
+/// <summary>One aim candidate as the aim menu shows it (0x1529B). SotSB (<c>tpov_00c9:2c85</c>): after a cursor walk
+/// the menu shows what the walk left, which may be no creature (<see cref="Candidate"/> null) on <see cref="Square"/>.</summary>
+public sealed record AimView(EclCharacter? Candidate, int Distance, int Range, bool TargetOffered)
 {
+    /// <summary>SotSB: the square the menu is on (the candidate's, or the one the walk left); null: the candidate's.</summary>
+    public (int X, int Y)? Square { get; init; }
+
     /// <summary>Attack mode (the menu's Aim); false for a spell's aim (0x14611), where Target only picks the creature.</summary>
     public bool Attack { get; init; } = true;
 }
@@ -258,7 +262,7 @@ public sealed partial class FightMenu
     }
 
     private bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
-        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab;
+        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab && !Sotsb;
 
     /// <summary>The direction (0 N, clockwise) of a <see cref="FightCommand.StepNorth"/>… command, else null.</summary>
     public static int? StepDirection(FightCommand cmd) =>
@@ -337,7 +341,8 @@ public sealed partial class FightMenu
         // Curse (:0788): the memorised spells over the whole field (0x1E–0x71, 84 slots; DS:4FB2 the zone); Turn when
         // the cleric level 0x109 > 0 or the old cleric level 0x111 > 0 with the second class past the first
         // (tpov_00fe:13d1), and +0x11 = 0.
-        int spellSlots = Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
+        // SotSB (tpov_0089:0d63): slots 0..0x4A (75); no Turn (SotSB has no turning).
+        int spellSlots = Sotsb ? SotsbSpellSlotsLast : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
         if (rec[CombatRecord.Movement] > 0)
             e.Add(FightCommand.Move);
         e.Add(FightCommand.View);
@@ -356,7 +361,7 @@ public sealed partial class FightMenu
             ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
               (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
-        if (turns && rec[CombatRecord.TriedTurning] == 0)
+        if (turns && rec[CombatRecord.TriedTurning] == 0 && !Sotsb)
             e.Add(FightCommand.Turn);
         e.Add(FightCommand.Quick);
         e.Add(FightCommand.Done);
@@ -702,7 +707,9 @@ public sealed partial class FightMenu
         bool done = false;
         var read = new MoveInput(8); // :0b26's key 0x20: read one
         var key = first is int d ? new MoveInput(d) : read;
-        while (rec[CombatRecord.Movement] > 1 && key != MoveInput.Return && key != MoveInput.Escape)
+        // SotSB (tpov_0089:1194): no movement test (the prompt stays until Return, Escape or D, or a step ends the
+        // turn); a step the movement cannot pay is refused with its message as in Curse.
+        while ((Sotsb ? !done : rec[CombatRecord.Movement] > 1) && key != MoveInput.Return && key != MoveInput.Escape)
         {
             if (key == read)
                 key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
@@ -808,6 +815,8 @@ public sealed partial class FightMenu
     /// </summary>
     public bool CanAttack(EclCharacter defender)
     {
+        if (Fight.Sotsb) // tpov_00c9:2b73, also called by the move-attack tpov_0089:1515 (FightMenu.SotsbTarget.cs)
+            return SotsbCanAttack(defender);
         var c = Creature;
         if (FightSearch.EnemySide(defender) == c[FightRules.Hostile] || c[CombatRules.AutoCombat] != 0)
             return true;
@@ -912,7 +921,8 @@ public sealed partial class FightMenu
     /// </summary>
     private bool AimAt(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
-        bool done = AimLoop(range, attack, squareMode, out result, out square);
+        bool done = Sotsb ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
+            : AimLoop(range, attack, squareMode, out result, out square);
         if (attack)
             Fight.AimEnded?.Invoke(Creature); // 0x15D53's end (0x15FC2–0x15FD4): row 23 cleared in attack mode
         return done;
@@ -1169,7 +1179,7 @@ public sealed partial class FightMenu
             {
                 if (slot > 0)
                     who = map.SlotCreature(slot);
-                else if (ground == ArenaBuilder.Body)
+                else if (CombatMap.IsBodyGround(ground, Sotsb)) // SotSB: 0x1E / 0x1C, as its cure test `[?]` its walk
                     foreach (var b in map.Bodies)
                         if (b is not null && (byte)b.X == x && (byte)b.Y == y)
                             who = b.Creature;
@@ -1182,7 +1192,7 @@ public sealed partial class FightMenu
                     offered = false;
                 if (attack)
                 {
-                    if (ReferenceEquals(who, c) || (slot == 0 && ground == ArenaBuilder.Body))
+                    if (ReferenceEquals(who, c) || (slot == 0 && CombatMap.IsBodyGround(ground, Sotsb)))
                         offered = false;
                     else if (FightRules.HasRangedWeapon(c, Fight.Items))
                     {
@@ -1332,6 +1342,8 @@ public sealed partial class FightMenu
     public (bool Picked, List<EclCharacter> Targets, (int X, int Y)? Square) AimSpell(int spell)
     {
         var c = Creature;
+        if (Sotsb && Fight.Spells is FightSpells sfs)
+            return SotsbAimSpell(sfs, spell);
         int mode = Fight.Spells is FightSpells fs ? fs.Table[spell].Area & 0x0F : 0;
         var targets = new List<EclCharacter>();
         if (mode == 0)

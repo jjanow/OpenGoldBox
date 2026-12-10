@@ -1125,9 +1125,13 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   gets 80h | ch << 5 | count & 0Fh, count >> 4 & 3Fh (tone channels), 90h | ch << 5 | (15 − (volume >> 3)); off:
   count 0 at attenuation 15. Neither writes anything between events.
 - E: `tools/scripts/sotsb_music_oracle.py` runs block 1 under unicorn (function 0, counter 1, function 1, then INT 1Ch
-  until function 2 says 0), the detection answered as each card answers (the Innovation probe is not satisfied by the
-  model `[?]`; Covox not modelled). Fixture `sotsb/program-v1.30/title_music.json`: speaker, Tandy, AdLib and CMS
-  runs, 6151 interrupts each.
+  until function 2 says 0), the detection answered as each card answers; for the Innovation and the Covox (s156) the
+  probes' card tests are answered "found" (CS:26A0, the SID test per base 280h..2E0h: base 280h; CS:2790, the Covox
+  register test per port of DS:0266: its first port), the cards' read-backs themselves not being modelled `[?]`.
+  The Innovation then writes the SID registers at 280h–29Ch, the Covox an index / data pair at 220h / 221h (an
+  AY-style chip, registers 7, 0Dh–0Fh at its init: what the card is exactly is not read `[?]`). Fixtures
+  `sotsb/program-v1.30/title_music.json` (hashes per 25 interrupts and the stops) and **`title_music_full.json`**
+  (s156: every interrupt's port writes, `--full`) for all six outputs, 6151 interrupts each.
 - The title `tpov_0047:0571` (called from root:01B6 at the start, root:03AE later): command 255 (the effects' timer
   out), DS:741E = 1 (Ctrl-S ignored); unless mode 5: load both blocks (`tpov_004b:0088`, the DAX loader, ids 1 and
   2), init (`tpov_004b:0246`, saves port 61h) and play song 0 (`tpov_004b:02b9`); then the title pictures with their
@@ -1145,7 +1149,9 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   music's sounding note, was not checked `[?]`.
 - **Ported** (s155) for the speaker and the Tandy (§9.6). **Not ported** `[?]`: the AdLib, CMS, Innovation and Covox
   outputs (their note, instrument and echo routines, within CS:0BE0 – CS:1FFE) and their synthesis (the engine has no
-  OPL2 or SAA1099 synthesis); their port streams are in the fixture for a later port.
+  OPL2, SAA1099, SID or AY synthesis); their port streams, every interrupt, are in `title_music_full.json` for a
+  later port (s156; the lane judged a synthesiser port not cheap). Sorted s157: not play (the title music only, a sound
+  device's output; the game itself plays the same on every setting), so it does not hold up G9.
 
 ### 9.6 Module and engine
 

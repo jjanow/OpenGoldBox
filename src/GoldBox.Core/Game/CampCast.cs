@@ -22,6 +22,9 @@ public sealed class CampCast
         /// <summary>Curse (tpov_00c2:12e1): the caster carries effect 0x4A and 1d2 gave 1: the miscast message, nothing
         /// cast, the spell kept.</summary>
         Miscast,
+        /// <summary>SotSB (tpov_0113:1403): the caster carries effect 0x44 and no item casts: nothing cast, the spell
+        /// kept, no message.</summary>
+        CannotCast,
     }
 
     /// <summary>The display and answers 0x27C38 asks for outside a fight (all optional).</summary>
@@ -120,16 +123,23 @@ public sealed class CampCast
                     else
                         FightSpells.RemoveSpell(caster, spell); // 0x27CD7: START 0x202B
                 }
-                // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1)
-                if (spells.Cotab)
+                // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1); SotSB's
+                // effect-0x44 test draws nothing
+                if (spells.Cotab && !spells.Sotsb)
                     spells.CotabMiscasts(caster, spell);
                 return Outcome.CombatOnly;
             }
-            if (spells.Cotab && spells.CotabMiscasts(caster, spell))
+            if (spells.Sotsb)
+            {
+                if (spells.SotsbCannotCast(caster))
+                    return Outcome.CannotCast;
+            }
+            else if (spells.Cotab && spells.CotabMiscasts(caster, spell))
                 return Outcome.Miscast;
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
-            if (hooks.Routine is null && !(spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
+            if (hooks.Routine is null && !(spells.Sotsb ? spells.SotsbModelled(spell)
+                    : spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
                 return Outcome.NotModelled;
             done = hooks.Pick is { } scripted ? scripted(spell) : PickFor(spells, spell, caster, list, hooks.PickMember);
             if (!done)
@@ -178,7 +188,11 @@ public sealed class CampCast
         var t = spells.Targets;
         t.Clear();
         t.Add(caster);
-        switch (spells.Table[spell].Target)
+        int mode = spells.Table[spell].Target;
+        // SotSB's tpov_0113:1253: mode 3 is the whole list (DS:7D3C along +0x19D, entry 1 on) and mode 4 is not picked
+        if (spells.Sotsb && mode is 3 or 4)
+            mode = mode == 3 ? 4 : 0;
+        switch (mode)
         {
             case 1:
                 return true;
@@ -221,6 +235,8 @@ public sealed class CampCast
     {
         if (_party.Current is not { } user)
             return false;
+        if (Spells.Sotsb)
+            return UseItemSotsb(user, item, _ => scrollSpell(), itemMessage, null, hooks);
         Spells.UsingItem = false;
         bool scroll = FightSpells.IsScroll(items, item);
         int spell = 0;
@@ -254,6 +270,69 @@ public sealed class CampCast
         }
         if (done)
             FightSpells.SpendItem(user, item, scroll, spell);
+        return done;
+    }
+
+    /// <summary>
+    /// SotSB's item use <c>tpov_0100:27b6</c>(item, var done) outside a fight (DS:67E7 ≠ 5), the user being the current
+    /// character DS:7D38. DS:8D99 = 0. Not a scroll (<see cref="SotsbScrolls.Readable"/>, <c>tpov_0113:6440</c>): with
+    /// +0x3D ≠ 0 and +0x3E &lt; 0x80 DS:8D99 = 1 and the spell is +0x3D AND 0x7F. A scroll: DS:8A8A = the item and the
+    /// spell is the one picked from its list (<paramref name="scrollSpell"/>(kind): <c>tpov_0100:3b5a</c> with kind 7
+    /// for a bundle, 2 for the others, <see cref="SotsbItemHandler.ScrollListKind"/>; 0 = none). No spell: not done.
+    /// An item that casts: its message (<paramref name="itemMessage"/>). Then DS:8D99 = 1 and the cast
+    /// <c>tpov_0113:1403</c>(spell, ai = +0x1A9, announce 0, var done) (<see cref="Run"/>); a scroll only when the
+    /// reader can read it (<see cref="SotsbItemHandler.CanReadScroll(EclCharacter, Func{ushort, ushort})"/>: the class
+    /// tests and the thief's 1d100), else the "cannot read" line (<paramref name="readFailed"/>) and not done. DS:8D99 =
+    /// 0. When done: a scroll loses the spell (<see cref="SotsbScrolls.Spend"/>, <c>tpov_0113:647f</c>); another item
+    /// with charges +0x3C ≠ 0 loses one from a single item (none left: it leaves the list) or one of a stack's count.
+    /// The caller's done is 0 on entry (the Items page's loop <c>tpov_0100:136a</c> runs only while it is), so a scroll
+    /// not read spends nothing. <paramref name="cast"/> (spell, ai) → done replaces the cast, for tests.
+    /// </summary>
+    public bool UseItemSotsb(EclCharacter user, byte[] item, Func<int, int> scrollSpell, Action<EclCharacter, byte[]>? itemMessage,
+        Action<EclCharacter>? readFailed, Hooks hooks, Func<int, bool, bool>? cast = null)
+    {
+        Spells.UsingItem = false;
+        bool scroll = SotsbScrolls.Readable(item);
+        int spell = 0;
+        if (!scroll)
+        {
+            if (item[FightSpells.ItemPower] != 0 && item[FightSpells.ItemKind] < 0x80)
+            {
+                Spells.UsingItem = true;
+                spell = item[FightSpells.ItemPower] & 0x7F;
+            }
+        }
+        else
+            spell = scrollSpell(SotsbItemHandler.ScrollListKind(item));
+        if (spell == 0)
+        {
+            Spells.UsingItem = false;
+            return false;
+        }
+        if (Spells.UsingItem)
+            itemMessage?.Invoke(user, item);
+        Spells.UsingItem = true;
+        bool done = false;
+        try
+        {
+            if (scroll && !SotsbItemHandler.CanReadScroll(user, Spells.Random))
+                readFailed?.Invoke(user);
+            else if (cast is not null)
+                done = cast(spell, user[CombatRules.AutoCombat] != 0);
+            else
+                Run(spell, announce: false, hooks, ref done);
+        }
+        finally
+        {
+            Spells.UsingItem = false;
+        }
+        if (done)
+        {
+            if (scroll)
+                SotsbScrolls.Spend(user, item, spell);
+            else
+                FightSpells.SpendItem(user, item, false, spell);
+        }
         return done;
     }
 }

@@ -137,6 +137,82 @@ public sealed class SotsbImporterTests
         Assert.Equal([0x20, 0x80], doc.ClassBits.Unowned);
     }
 
+    /// <summary>An imported module has no data segment: its rules files and item types give the record recalculations
+    /// (<see cref="GoldBox.Data.Sotsb.SotsbRecalcRules"/>), which keep the shipped save's records as the folder's do.</summary>
+    [SotsbFact]
+    public void The_module_gives_the_recalculations()
+    {
+        var (dir, _) = Module.Value;
+        var cells = ModuleJson.Read<RecalcCellsDocument>(Path.Combine(dir, RecalcCellsDocument.RelativePath));
+        Assert.Equal((0x44AD, 0x5A2E), (cells.ReachStart, cells.ReachEnd));
+        Assert.NotEmpty(cells.Runs);
+        var recalc = GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(GameModule.OpenContent(dir));
+        Assert.NotNull(recalc);
+        SotsbRecalcTests.KeepsTheShippedRecords(recalc);
+        // The oracle's 900 cases (private fixture) on the segment the written files give.
+        if (SotsbRecalcTests.File_ is null)
+            return;
+        var module = GameModule.OpenContent(dir);
+        var bits = GoldBox.Data.Sotsb.SotsbRecalcRules.ClassBits(module.ItemTypesDocument()?.ClassBits)!;
+        var segment = GoldBox.Data.Sotsb.SotsbRecalcRules.Segment(module.RulesTables()!, bits, cells)!;
+        Assert.True(SotsbRecalcTests.MatchOracle(segment) >= 900);
+    }
+
+    /// <summary>The start menu's routines (Create, Train, Modify, H, the Curse import) read the data segment: the module
+    /// rebuilds it from its rules files and <c>rules/startMenu.json</c>, equal to the program's on every table they read;
+    /// Create's oracle cases (private fixture) match on it.</summary>
+    [SotsbFact]
+    public void The_module_gives_the_start_menus_segment()
+    {
+        var (dir, _) = Module.Value;
+        var start = ModuleJson.Read<StartMenuCellsDocument>(Path.Combine(dir, StartMenuCellsDocument.RelativePath));
+        Assert.Equal(StartMenuCellsDocument.Tables.Select(t => t.DsOffset), start.Runs.Select(r => r.DsOffset));
+        var segment = GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(GameModule.OpenContent(dir));
+        Assert.NotNull(segment);
+        var ds = GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(new SotsbGameDirectory(SotsbData.Dir!))!;
+        var cells = Enumerable.Range(GoldBox.Core.Game.SotsbRecalc.ReachStart,
+                GoldBox.Core.Game.SotsbRecalc.ReachEnd - GoldBox.Core.Game.SotsbRecalc.ReachStart)
+            .Concat(StartMenuCellsDocument.Tables.SelectMany(t => Enumerable.Range(t.DsOffset, t.Size)));
+        // past the end of the program's initialised segment the cells read 0
+        var differ = cells.Where(i => segment[i] != (i < ds.Length ? ds[i] : 0)).Select(i => $"DS:{i:X4}").ToList();
+        Assert.True(differ.Count == 0, "differ at " + string.Join(", ", differ.Take(12)));
+        if (SotsbCharacterCreationTests.File_ is not null)
+            SotsbCharacterCreationTests.MatchOracle(segment);
+    }
+
+    /// <summary>The monster loader tpov_00f8:22e6 (LOADMON, ADDNPC): a 439-byte record with its pointers zeroed, the
+    /// effects in 9-byte nodes, the items in 0x43-byte nodes (the 0x3F file bytes, the rest zero); the folder and the
+    /// module give the same, from MON1 whatever the disk.</summary>
+    [SotsbFact]
+    public void The_npc_loader_gives_SotSBs_record_from_the_folder_and_the_module()
+    {
+        var (dir, _) = Module.Value;
+        var module = GameModule.OpenContent(dir);
+        var folder = new SotsbGameDirectory(SotsbData.Dir!);
+        int withItems = 0;
+        for (int id = 1; id <= 70; id++)
+        {
+            var a = SotsbNpcLoader.Load(folder.Monster(SotsbNpcLoader.Disk, id));
+            var b = SotsbNpcLoader.Load(module.Monster(SotsbNpcLoader.Disk, id));
+            if (a is null)
+            {
+                Assert.Null(b);
+                continue;
+            }
+            Assert.NotNull(b);
+            Assert.Equal(EclCharacter.SotsbRecordSize, a.Record.Length);
+            Assert.Equal(a.Record, b.Record);
+            Assert.Equal(a.Items, b.Items);
+            Assert.Equal(a.Effects, b.Effects);
+            Assert.All(a.Items, i => Assert.Equal(0x43, i.Length));
+            Assert.All(a.Effects, e => Assert.Equal(9, e.Length));
+            Assert.Equal(0, a.Record[0x161] | a.Record[0x162] | a.Record[0xFB] | a.Record[0x19D] | a.Record[0x1A1]);
+            if (a.Items.Count > 0)
+                withItems++;
+        }
+        Assert.True(withItems > 0);
+    }
+
     [SotsbFact]
     public void The_modules_scripts_decode_clean_under_the_sotsb_profile()
     {

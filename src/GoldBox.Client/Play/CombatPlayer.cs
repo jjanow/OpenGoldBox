@@ -377,6 +377,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
+        fight.SotsbAgingPage = SotsbAgingPage;
         fight.AimCellRedrawn = AimCellRedrawn;
         fight.AimEnded = AimEnded;
         fight.RoundViewRedrawn = RoundViewRedrawn;
@@ -406,12 +407,19 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             spells.Announce = Announce;
             spells.CastDone = CastDone;
             spells.ItemUsed = ItemUsed;
+            // SotSB's item use tpov_0100:27b6: a scroll not read, "NAME oops!" (tpov_0151:173f(1, DS:7DD5 + 1, CS:27B0))
+            if (spells.Sotsb)
+                spells.ScrollFailed = user => PrintCreatureMessage(user, Text[CombatMsg.SotsbScrollOops], CombatView.MessageTop, true);
             spells.Event += SpellEvent;
             spells.Effects.Event += EffectMessage;
             // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1)
             spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, Text,
                 (prompt, words, cancel) => Choose(CombatMode.Question, prompt, words, cancel));
             spells.Miscast = Miscast;
+            // SotSB: Delayed Blast Fireball's delay, tpov_013c:02cc(10, prompt, 50): digits, above 50 → 50, Escape 0
+            spells.SotsbAskDelay = _ => int.TryParse(AmigaView.Number(Ask, new TextRequest(
+                    Text.Effect(SotsbEffectTexts.BlastDelay), true, AmigaView.AmountLength(false)) { Maximum = 50 }),
+                NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
         }
         if (fight.Controller is MenuController { Ai: MonsterAi ai })
         {
@@ -515,10 +523,12 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             spells.Announce = null;
             spells.CastDone = null;
             spells.ItemUsed = null;
+            spells.ScrollFailed = null;
             spells.Event -= SpellEvent;
             spells.Effects.Event -= EffectMessage;
             spells.CotabMenu = null;
             spells.Miscast = null;
+            spells.SotsbAskDelay = null;
         }
         if (fight.Controller is MenuController { Ai: MonsterAi ai })
         {
@@ -595,7 +605,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.PanelNameOnly = false;
             if (w is null)
                 return;
-            foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames)))
+            foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames)))
             {
                 View.WeaponTyped = shown;
                 ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed)) { Chained = true });
@@ -605,7 +615,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         if (w is null || !Typing())
             return;
-        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames));
+        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames));
         for (int i = 1; i <= n; i++)
         {
             View.WeaponTyped = i;
@@ -1496,6 +1506,25 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>
+    /// One page of SotSB's ageing test at the fight's end (<see cref="SotsbAging.AfterFight"/>, <c>tpov_0089:0387</c>):
+    /// the parts in order (a key's text, a creature's name) word-wrapped into the panel's columns 23–38, rows 14–21
+    /// (<c>root:1ee9</c> / <c>root:58b9</c> with left 0x17, top 0x0E, right 0x26, bottom 0x15), white on the first two
+    /// pages and yellow on the witnesses' (<see cref="SotsbAging.PageColour"/>, <see cref="SotsbAging.WitnessColour"/>),
+    /// then <c>root:5e1d</c>: "press &lt;enter&gt;/&lt;return&gt; to continue" on row 24 in colour 13 and a key. The panel's
+    /// other rows stay as they were; the last page stays in the box.
+    /// </summary>
+    private void SotsbAgingPage(IReadOnlyList<object> parts)
+    {
+        string text = string.Concat(parts.Select(p => p is EclCharacter c ? Name(c) : Text.Effect((string)p)));
+        bool witnesses = parts.Any(p => p is SotsbAging.NoWitness or SotsbAging.Weeps or SotsbAging.Grief);
+        View.Page = null;
+        View.Mode = CombatMode.Watch;
+        View.Panel.PrintIn(SotsbAging.BoxLeft, SotsbAging.BoxTop, SotsbAging.BoxRight, SotsbAging.BoxBottom, text, true,
+            witnesses ? SotsbAging.WitnessColour : SotsbAging.PageColour);
+        ask(new KeyRequest(Text.Effect(SotsbAging.Continue)) { Colour = SotsbAging.PromptColour });
+    }
+
+    /// <summary>
     /// Handler 131's message in a fight (0x11C8A–0x11CB6): DS:49F3 = 2 around START 0x16EC(creature, text, row 10, pause
     /// 1), so the text window covers rows 17–22 of the current screen during the pause.
     /// </summary>
@@ -1726,6 +1755,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     public const int AnswerQuickMagic = -10, AnswerAllQuick = -11, AnswerAltX = -12;
 
+    /// <summary>SotSB's turn menu only (<c>tpov_0089:0a05</c>): space, every party member back under the player.</summary>
+    public const int AnswerPartyManual = -13;
+
     /// <summary>Curse's menu only (<c>tpov_0057:03ec</c>): a cursor key steps in direction d (0 N, clockwise), answered as
     /// <c>AnswerStepNorth − d</c> (<see cref="FightMenu.Step"/>).</summary>
     public const int AnswerStepNorth = -20;
@@ -1759,6 +1791,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             case AnswerQuickMagic: return FightCommand.ToggleQuickMagic;
             case AnswerAllQuick: return FightCommand.AllQuick;
             case AnswerAltX: return FightCommand.GodsIntervene;
+            case AnswerPartyManual: return FightCommand.PartyToManual;
             case <= AnswerStepNorth and > AnswerStepNorth - 8: return FightMenu.Step(AnswerStepNorth - i);
         }
         var cmd = entries[Math.Clamp(i, 0, entries.Count - 1)];
@@ -1851,14 +1884,27 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // message first) leaves that page.
         View.Page = null;
         View.Current = menu.Creature;
-        // 0x154xx: 0x319D2(candidate, 3, cursor on), then the panel shows it (START 0x1583).
-        Centered(c, 3, true);
+        // 0x154xx: 0x319D2(candidate, 3, cursor on), then the panel shows it (START 0x1583). SotSB (tpov_00c9:2c85)
+        // after a cursor walk: the square the walk left, the panel only when a creature stands there.
+        if (c is null)
+        {
+            if (aim.Square is { } sq0)
+                View.Scroll(sq0.X, sq0.Y, 3, CombatTables.Center, 1);
+        }
+        else
+            Centered(c, 3, true);
         // DOSBox-X s29: the new range is on row 23 before the panel (its weapon typing) comes. Only in attack mode
         // (0x152CD tests the mode): a spell's aim leaves row 23 alone, so the cast's spell label stays (DOSBox-X s30).
         View.Mode = CombatMode.Aim;
         if (aim.Attack)
             View.StatusLine = Text[CombatMsg.Range] + aim.Distance.ToString(CultureInfo.InvariantCulture);
-        ShowPanel(c);
+        if (c is null)
+        {
+            View.Panel.Clear();
+            View.Shown = null;
+        }
+        else
+            ShowPanel(c);
         while (true)
         {
             var words = new List<string>(Text.Words(CombatMsg.AimNextPrevManual));
@@ -1891,14 +1937,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 case "center":
                     // 0x15D53 / tpov_008d:3b25: the view centred on the candidate, the step byte cleared, then the
                     // loop again (the target check and the menu): Core's AimKey.Center
-                    if (Square(c) is { } sq)
+                    if ((c is null ? aim.Square : Square(c)) is { } sq)
                         View.Center(sq.X, sq.Y);
                     return AimKey.Center;
                 case AimPick ap:
                     // A click on the creature shown targets it (when offered); on another creature, shows that one.
                     if (View.Fight?.Map?.At(ap.X, ap.Y) is { } picked)
                     {
-                        if (!ReferenceEquals(picked, c))
+                        if (c is null || !ReferenceEquals(picked, c))
                             return StepTo(picked);
                         if (aim.TargetOffered)
                             return AimKey.Target;

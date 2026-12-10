@@ -44,11 +44,11 @@ public static class PorFight
             }
             return kit;
         }
-        // SotSB: no kit yet. SotsbFight.Kit builds one from the rules files, but SotSB's stat recalculation is not
-        // ported (PoR's START 0x1758 does not fit its record: a fight start throws), so a host gets none until it is
-        // (sotsb-party.md §4b "Wiring") [?].
+        // SotSB: Curse's kit shape from the rules files (Sotsb.SotsbFight.Kit). The host hands it SotSB's stat
+        // recalculation tpov_0151:2141 (PorGame: the VM's SotsbStatRecalc), which the fight start's records call
+        // (tpov_0097:09bf; docs/re/sotsb-party.md §4c).
         if (content.Game == GameProfiles.Sotsb)
-            return null;
+            return content.RulesTables() is { } sotsbRules ? Sotsb.SotsbFight.Kit(sotsbRules, items) : null;
         return content.Program()?.FightKit(items);
     }
 

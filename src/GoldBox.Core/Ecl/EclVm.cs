@@ -1424,7 +1424,7 @@ public sealed partial class EclVm
     /// <summary>
     /// DESTROY ITEMS (SotSB OVR 0x42D3): for each party member in list order, each carried item whose byte 0x2E equals
     /// the operand's low byte is removed (OVR 0x3966C) with that member made current; a readied one (byte 0x34 ≠ 0) is
-    /// first unreadied by OVR 0x28D70 `[?]` (not read: the item's effects on the record are not undone here). After each
+    /// first unreadied by OVR 0x28D70 (SotSB <c>tpov_0100:1c0f</c>, <see cref="SotsbReady"/>, with its item handler 1a23, <see cref="SotsbItemHandler"/>). After each
     /// member, OVR 0x3A292 runs on it (SotSB <c>tpov_0050:36c8</c>: the stat recalculation <c>tpov_0151:2141</c>,
     /// <see cref="SotsbStatRecalc"/>). Then the old current character is current again.
     /// </summary>
@@ -1452,7 +1452,17 @@ public sealed partial class EclVm
                 }
                 party.SetCurrent(m);
                 if (item.Length > 0x34 && item[0x34] != 0)
-                    Diag("[?] DESTROYITEMS: a readied item is unreadied by OVR 0x28D70 first (not read; record left as it is)");
+                {
+                    // SotSB (tpov_0050:36c8, DS:7D38 := the member): tpov_0100:1c0f (OVR 0x28D70) unreadies it first.
+                    if (SotsbHandlers && SotsbReady is { } ready)
+                    {
+                        var r = ready(m, item);
+                        if (r.Message)
+                            _step?.HostCalls.Add(new EclTraceHostCall("ReadyMessage", [m.Name, r.Refusal.ToString()], null));
+                    }
+                    else
+                        Diag("DESTROYITEMS: a readied item is unreadied by OVR 0x28D70 first (no SotSB recalculations attached; record left as it is)");
+                }
                 m.Items.Remove(item);
                 _step?.HostCalls.Add(new EclTraceHostCall("ItemDestroyed", [m.Name, Num(type)], null));
             }
@@ -1614,6 +1624,16 @@ public sealed partial class EclVm
     /// by ADDNPC on the current record and by DESTROY ITEMS on every member. Null: skipped with a diagnostic.</summary>
     public Action<EclCharacter>? SotsbStatRecalc { get; set; }
 
+    /// <summary>SotSB: <c>tpov_0100:1c0f</c>, Ready / unready (<see cref="Game.SotsbRecalc.Ready"/>) on the member and
+    /// item given, run by DESTROY ITEMS and ROB on a readied item before it is removed; the answer is whether a message
+    /// was shown (a cursed item: "It's Cursed", and the item stays readied). Null: skipped with a diagnostic.</summary>
+    public Func<EclCharacter, byte[], Game.ReadyResult>? SotsbReady { get; set; }
+
+    /// <summary>SotSB: the item handler <c>tpov_0100:1a23</c>(readied, item) that <see cref="SotsbReady"/> runs for a
+    /// magic item (kind 0x3E &gt; 0x7F; <see cref="Game.SotsbItemHandler.Ready"/> on the host's spells), read when it
+    /// runs. Null: the handler is reported, not run (a host without SotSB's spell kit).</summary>
+    public Action<EclCharacter, byte[], bool>? SotsbItemHandler { get; set; }
+
     /// <summary>
     /// Curse: <c>tpov_00ed:0c20</c>, the item and stat recalculation (GoldBox.Characters <c>CotabPorImport.RecalcStats</c>),
     /// run by ADDNPC on the current record. Null: skipped with a diagnostic.
@@ -1687,6 +1707,9 @@ public sealed partial class EclVm
                 }
                 if (CotabHandlers)
                     Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]); // tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC")
+                else if (SotsbHandlers) // tpov_00f8:25c3: tpov_0195:01cf(0x155, id, "CPIC"); the demo's 0x32 / 0x33 / 0x34 show 0x4D / 0x4C / 0x42
+                    Host.LoadNpcIcon((byte)(NewGameAlternate ? monster switch { 0x32 => 0x4D, 0x33 => 0x4C, 0x34 => 0x42, _ => monster } : monster),
+                        npc[CreatureField.IconOrder]);
             }
         }
         int morale = Value(2) & 0xFF;

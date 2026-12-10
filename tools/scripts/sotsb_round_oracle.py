@@ -6,6 +6,38 @@ Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     sotsb_round_oracle.py GAMEDIR --movement [N] > round-movement.json
     sotsb_round_oracle.py GAMEDIR --squares 1000 > round-squares.json
     sotsb_round_oracle.py GAMEDIR --order 600 > round-order.json
+    sotsb_round_oracle.py GAMEDIR --turn 600 > round-turn.json
+    sotsb_round_oracle.py GAMEDIR --endround 600 > round-end.json
+    sotsb_round_oracle.py GAMEDIR --step 1000 > round-step.json
+    sotsb_round_oracle.py GAMEDIR --dispel 600 > round-dispel.json
+    sotsb_round_oracle.py GAMEDIR --free 800 > round-free.json
+    sotsb_round_oracle.py GAMEDIR --guards 600 > round-guards.json
+    sotsb_round_oracle.py GAMEDIR --flee 600 > round-flee.json
+    sotsb_round_oracle.py GAMEDIR --swallow 600 > round-swallow.json
+    sotsb_round_oracle.py GAMEDIR --dispel-pass 600 > round-dispel-pass.json
+    sotsb_round_oracle.py GAMEDIR --dice 1000 > round-dice.json
+    sotsb_round_oracle.py GAMEDIR --attack 1000 > round-attack.json
+    sotsb_round_oracle.py GAMEDIR --aim 1000 > round-aim.json
+    sotsb_round_oracle.py GAMEDIR --acquire 1000 > round-acquire.json
+
+``--free`` / ``--guards`` / ``--flee`` (s156): the free attacks tpov_00c9:0902, the guards :060e and the flee :0d3b on
+a real map (MovesOracle): a mover and 1-7 creatures around it, the grid rebuilt by the program, the target lists, cone,
+helpless test, effect searches and movement run as they are; attack, note, trigger 1 (``block``), out of play, end of
+actions and display trapped and logged.
+
+``--dispel`` (s156): Dispel Magic tpov_0113:3337 with no targets and the three cloud lists (DS:8D95 0x1B, DS:8D8D 0x1A,
+DS:8D91 0x1D) made up around the aimed square, every roll failing (DispelOracle): the tried flags and the generator.
+
+``--step`` (s156): the AI's step test tpov_0090:06bb on a --squares map (its own seed) with the record's highest level
++0xEE, effects +0xFB (0x1E / 0x3F / 0x39 / 0x63 and Curse's ids), the combat record's movement +6, forced flee +0x10 and
+step row +0x15, the attempt and base direction; the saving throw tpov_0145:1137 trapped (answers ``save``, logged).
+
+``--turn`` and ``--endround`` (s156) are two more case sets, their own seeds, for the turn tpov_0089:089e and the end
+of round tpov_0089:0f61: every callee trapped and logged in order (TurnOracle), the traps applying the case's writes
+(an effect at trigger 7 / 0x0F / 0x13 that ends the turn, sets initiative 0x14 or makes a creature dying; a
+recalculation that changes the spell byte; a terrain check that takes a creature out of play), the end of round's
+HP percentage tpov_00c9:2a58, dying check tpov_0151:35cb(0) and team count tpov_0151:2b1c run as they are; the
+yes/no question answers the case's key.
 
 ``--order`` (s155) is a fourth case set, its own seed, for the fight loop's turn order tpov_0089:0741 (OVR 0xBB2C): a
 creature list DS:7D3C of 1-80 made-up records (link +0x19D, combat pointer +0x1A1, the initiative at combat +3: values
@@ -39,6 +71,7 @@ Nothing from the game is stored: the records are random and the output is the pr
 import json
 import os
 import random
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -314,8 +347,1475 @@ def run_order(o, case):
     return out
 
 
+# ---- --turn / --endround (s156): the turn tpov_0089:089e and the end of round tpov_0089:0f61 ----------------------------
+TURN = 0xBC89             # tpov_0089:089e
+T_VISIBLE = 0x41EAD       # tpov_018b:06dd (byte, creature): a cell in view
+T_VIEW = 0x42AD7          # tpov_018b:1307 (1, 2, creature)
+T_RECALC = 0x3A292        # tpov_0151:2141 (creature)
+T_PANEL = 0x38DE0         # tpov_0151:0c8f (creature)
+T_MENU = 0xBDF0           # tpov_0089:0a05 (creature)
+T_AI = 0xCF91             # tpov_0090:000f (creature)
+T_X, T_Y = 0x42380, 0x423A8   # tpov_018b:0bb0 / :0bd8 (creature): its x / y
+T_CELL = 0x41A6D          # tpov_018b:029d (y, x): the cell redrawn
+END_ROUND = 0xC34C        # tpov_0089:0f61
+E_CLOCK = 0x2BA0D         # tpov_010c:033b (1, 1)
+E_TERRAIN = 0x36A3A       # tpov_0145:0c52 (flag, creature)
+E_PRINT = 0x39834         # tpov_0151:16e3 (text)
+E_REDRAW = 0x42129        # tpov_018b:0959 (8, 0xFF, y, x)
+E_ASK = 0x3EA58           # tpov_016b:1885 (2, 15, 10, 13, text): the yes/no question
+
+
+class TurnOracle(RoundOracle):
+    """Every callee of the turn / the end of round trapped and logged; the traps apply the case's writes (an effect
+    that ends the turn, a recalculation that changes the spell byte, a terrain check that kills) so the order of the
+    steps shows in the results. The end of round's own helpers (the HP percentage tpov_00c9:2a58, the dying check
+    tpov_0151:35cb(0), the team count tpov_0151:2b1c) run as they are."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir, trap_scan=True)
+        e = self.e
+        e.trap_ovr(TRIGGER, self._trigger)
+        e.trap_ovr(T_VISIBLE, lambda e: self._log(e, ['visible'], 6, self.case.get('visible', 0)))
+        e.trap_ovr(T_VIEW, lambda e: self._log(e, ['view', e.arg(0) & 0xFF, e.arg(2) & 0xFF], 8))
+        e.trap_ovr(T_RECALC, lambda e: self._log(e, ['recalc'], 4, writes='recalc'))
+        e.trap_ovr(T_PANEL, lambda e: self._log(e, ['panel', e.dsb(0x8E28)], 4))
+        e.trap_ovr(T_MENU, lambda e: self._log(e, ['menu', self._combat(0)], 4))
+        e.trap_ovr(T_AI, lambda e: self._log(e, ['ai', self._combat(0)], 4))
+        e.trap_ovr(T_X, Emu.ret(4, 0x11))
+        e.trap_ovr(T_Y, Emu.ret(4, 0x07))
+        e.trap_ovr(T_CELL, lambda e: self._log(e, ['cell', e.arg(2) & 0xFF, e.arg(0) & 0xFF], 4))
+        e.trap_ovr(E_CLOCK, lambda e: self._log(e, ['clock', e.arg(2) & 0xFF, e.arg(0) & 0xFF], 4))
+        e.trap_ovr(E_TERRAIN, self._terrain)
+        e.trap_ovr(E_PRINT, lambda e: self._log(e, ['print'], 4))
+        e.trap_ovr(E_REDRAW, lambda e: self._log(e, ['redraw'], 8))
+        e.trap_ovr(E_ASK, lambda e: self._log(e, ['ask'], 12, self.case.get('answer', 0x4E)))
+
+    def _log(self, e, entry, nbytes, ax=None, writes=None):
+        self.log.append(entry)
+        if writes:
+            self._apply(self.case.get(writes, []), 0)
+        e.pop_ret(nbytes, ax)
+
+    def _who(self, seg, off):
+        return self.index.get((seg, off), -1)
+
+    def _combat(self, i):
+        seg, off = self.combats[i]
+        return bytes(self.e.rb(seg * 16 + off, 22)).hex()
+
+    def _apply(self, writes, i):
+        """[where, offset, value]: where 'c' the combat record, 'r' the creature record of creature i."""
+        for where, off, v in writes:
+            seg, o = self.combats[i] if where == 'c' else self.recs[i]
+            self.e.wb(seg * 16 + o + off, [v & 0xFF])
+
+    def _trigger(self, e):
+        # (var creature pointer, id): Ghidra's first parameter is the last pushed, arg(0)
+        poff, pseg = e.arg(0), e.arg(2)
+        off, seg = struct.unpack('<HH', e.rb(pseg * 16 + poff, 4))
+        i, tid = self._who(seg, off), e.arg(4) & 0xFF
+        self.log.append(['trig', tid, i])
+        self._apply(self.case.get('trig', {}).get('%d:%d' % (tid, i), []), i)
+        e.pop_ret(6)
+
+    def _terrain(self, e):
+        i = self._who(e.arg(4), e.arg(2))
+        self.log.append(['terrain', e.arg(0) & 0xFF, i])
+        self._apply(self.case.get('terr', {}).get(str(i), []), i)
+        e.pop_ret(6)
+
+    def _build(self, case):
+        e = self.e
+        e.reset_heap()
+        self.case, self.log, self.recs, self.combats, self.index = case, [], [], [], {}
+        for r, c in zip(case['records'], case['combat']):
+            rec, cr = e.alloc(REC), e.alloc(22)
+            data = bytearray(bytes.fromhex(r))
+            data[COMBAT:COMBAT + 4] = cr[1].to_bytes(2, 'little') + cr[0].to_bytes(2, 'little')
+            e.wb(rec[0] * 16, data)
+            e.wb(cr[0] * 16, bytes.fromhex(c))
+            self.index[(rec[0], rec[1])] = len(self.recs)
+            self.recs.append(rec)
+            self.combats.append(cr)
+        for i, rec in enumerate(self.recs):
+            nxt = self.recs[i + 1] if i + 1 < len(self.recs) else (0, 0)
+            e.wb(rec[0] * 16 + 0x19D, nxt[1].to_bytes(2, 'little') + nxt[0].to_bytes(2, 'little'))
+        e.set_dsptr(0x7D3C, self.recs[0])
+        e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+        e.set_dsw(0x599E, case['seed'] >> 16)
+
+    def _after(self, case):
+        e = self.e
+        out = dict(case)
+        out['log'] = self.log
+        out['combat_after'] = [self._combat(i) for i in range(len(self.recs))]
+        out['status_after'] = [e.rb(s * 16 + 0x1A6)[0] for s, _ in self.recs]
+        out['inplay_after'] = [e.rb(s * 16 + 0x1A7)[0] for s, _ in self.recs]
+        return out
+
+    def run_turn(self, case):
+        e = self.e
+        self._build(case)
+        e.set_dsb(0x8E29, 0xEE)
+        e.set_dsb(0x8E28, 0x77)
+        e.set_dsw(0x7D38, 0)
+        e.set_dsw(0x7D3A, 0)
+        e.call(TURN, [self.recs[0][0], self.recs[0][1]])
+        out = self._after(case)
+        out['current'] = self._who(e.dsw(0x7D3A), e.dsw(0x7D38))
+        out['ds8e29'] = e.dsb(0x8E29)
+        out['ds8e28'] = e.dsb(0x8E28)
+        return out
+
+    def run_end(self, case):
+        e = self.e
+        self._build(case)
+        e.set_dsb(0x8DC7, case['round'])
+        e.set_dsb(0x8DC8, case['limit'])
+        e.set_dsb(0x67E9, case['demo'])
+        e.set_dsb(0x8E13, 0xEE)
+        done = e.alloc(2)
+        e.wb(done[0] * 16, [case['done_in']])
+        e.call(END_ROUND, [done[0], done[1]])
+        out = self._after(case)
+        out['done'] = e.rb(done[0] * 16)[0]
+        out['round_after'] = e.dsb(0x8DC7)
+        out['hp_percent'] = e.dsb(0x8E13)
+        out['teams'] = [e.dsb(0x87CC), e.dsb(0x87CD)]
+        return out
+
+
+def turn_cases(n):
+    rng = random.Random(0x5E3D0156)
+    out = []
+    for _ in range(n):
+        rec = bytearray(rng.getrandbits(8) for _ in range(REC))
+        rec[0x1A8] = rng.choice([0, 1])
+        rec[0x1A9] = rng.choice([0, 1])
+        cr = bytearray(rng.getrandbits(8) for _ in range(22))
+        cr[3] = rng.choice([0, 0x80, 0xFF, 0xFD, 1, 2, 0x13, 0x14, 0x14, 0x15, rng.randint(0, 0x30)])
+        cr[0] = rng.choice([0, 0, rng.getrandbits(8)])
+        trig = {}
+        # trigger 7: an effect may end the turn or set the quick initiative; 0x0F: the spell byte or the initiative
+        if rng.random() < 0.25:
+            trig['7:0'] = [['c', 3, rng.choice([0, 0xFF, 0x14, 5])]]
+        if rng.random() < 0.3:
+            trig['15:0'] = [['c', rng.choice([0, 3]), rng.choice([0, 1, 0x14])]]
+        recalc = [['c', 0, rng.choice([0, 7])]] if rng.random() < 0.25 else []
+        out.append({'seed': rng.getrandbits(32), 'records': [rec.hex()], 'combat': [cr.hex()], 'trig': trig,
+                    'recalc': recalc, 'visible': rng.choice([0, 1])})
+    return out
+
+
+def end_cases(n):
+    rng = random.Random(0x5E3D0F61)
+    out = []
+    for _ in range(n):
+        count = rng.randint(1, 8)
+        recs, crs, trig, terr = [], [], {}, {}
+        for i in range(count):
+            rec = bytearray(rng.getrandbits(8) for _ in range(REC))
+            rec[0x1A6] = rng.choice([0, 0, 4, 5, 5, 5, 6, 7, 8])
+            rec[0x1A7] = rng.choice([0, 1, 1])
+            rec[0x1A8] = rng.choice([0, 0, 1, 1])
+            rec[0x1B5] = rng.getrandbits(8) if rng.random() < 0.8 else 0
+            rec[0x70] = rng.choice([rng.getrandbits(8), 0, rec[0x1B5]])
+            cr = bytearray(rng.getrandbits(8) for _ in range(22))
+            cr[0x13] = rng.choice([0, 0, 1])
+            cr[0x0E] = rng.choice([rng.randint(0, 12), 9, 8, 0xFF])
+            recs.append(rec.hex())
+            crs.append(cr.hex())
+            if rng.random() < 0.15:  # trigger 0x13 makes the creature dying, or stands it up
+                trig['19:%d' % i] = [['r', 0x1A6, rng.choice([5, 0])]]
+            if rng.random() < 0.15:  # the terrain check takes it out of play, dead or dying
+                terr[str(i)] = [['r', 0x1A7, 0], ['r', 0x1A6, rng.choice([6, 5])]]
+        if rng.random() < 0.4:  # the enemy side gone (the continue question), or the party side
+            side = rng.choice([1, 1, 0])
+            for i, r in enumerate(recs):
+                rec = bytearray.fromhex(r)
+                if rec[0x1A8] == side:
+                    rec[0x1A7] = 0
+                    recs[i] = rec.hex()
+        rnd = rng.getrandbits(8)
+        out.append({'seed': rng.getrandbits(32), 'records': recs, 'combat': crs, 'trig': trig, 'terr': terr,
+                    'round': rnd, 'limit': rng.choice([(rnd + 1) & 0xFF, (rnd + 2) & 0xFF, (rnd + 9) & 0xFF,
+                                                       rng.getrandbits(8)]),
+                    'demo': rng.choice([0, 0, 1]), 'answer': rng.choice([0x59, 0x4E]), 'done_in': 0})
+    return out
+
+
+# ---- --step (s156): the AI's step test tpov_0090:06bb (OVR 0xD63D) ------------------------------------------------------
+STEP_TEST = 0xD63D        # tpov_0090:06bb (var edge, base direction, attempt, creature)
+SAVE = 0x36F1F            # tpov_0145:1137 (type, modifier, creature): the saving throw
+AI_STEPS = 0x032C         # DS:032C + 5 x combat +0x15 + attempt: the direction offset
+
+
+class StepOracle(RoundOracle):
+    """--step: a --squares map (the scan runs as it is), the creature's effect list +0xFB (the searches
+    tpov_0151:28c8 run as they are) and the saving throw trapped: it answers the case's ``save`` and is logged, so a
+    roll the test short-circuits shows."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir, trap_scan=False)
+        self.e.trap_ovr(SAVE, self._save)
+
+    def _save(self, e):
+        self.saves.append([e.arg(0) & 0xFF, e.arg(2) & 0xFF])
+        e.pop_ret(8, self.case['save'])
+
+    def run_step(self, case):
+        e = self.e
+        self.case, self.saves = case, []
+        e.reset_heap()
+        e.wb(e.ds(TABLES), bytes.fromhex(case['tables']))
+        arena = bytearray([case['base']]) * (ARENA_W * ARENA_H)
+        grid = bytearray(ARENA_W * ARENA_H)
+        for x, y, t, k in case['cells']:
+            arena[y * ARENA_W + x] = t
+            grid[y * ARENA_W + x] = k
+        e.wb(e.ds(GRID), grid)
+        for k in range(1, 16):
+            e.wb(e.ds(SLOTS + 4 * k), bytes(4))
+            e.wb(e.ds(POINTERS + 4 * k), (0x100 + k).to_bytes(2, 'little') + (0x7000 + k).to_bytes(2, 'little'))
+        x0, y0 = case['slot0']
+        e.wb(e.ds(SLOTS), bytes([x0, y0, 0, case['count']]))
+        for k, (x, y, size) in enumerate(case['slots'], 1):
+            e.wb(e.ds(SLOTS + 4 * k), bytes([x, y, 0, size]))
+        self.squares_arena = arena
+        rec, cr = e.alloc(REC), e.alloc(22)
+        data = bytearray(bytes.fromhex(case['record']))
+        data[COMBAT:COMBAT + 4] = cr[1].to_bytes(2, 'little') + cr[0].to_bytes(2, 'little')
+        data[0xFB:0xFF] = self._chain([bytes([x]) for x in case['effects']], 9, 5)
+        e.wb(rec[0] * 16, data)
+        e.wb(cr[0] * 16, bytes.fromhex(case['combat']))
+        self._squares_pointers(case, rec)
+        out_b = e.alloc(2)
+        e.wb(out_b[0] * 16, [0xEE])
+        combat = bytes.fromhex(case['combat'])
+        off = e.dsb(AI_STEPS + combat[0x15] * 5 + case['attempt'])
+        ax, _ = e.call(STEP_TEST, [rec[0], rec[1], case['attempt'], case['basedir'], out_b[0], out_b[1]])
+        out = dict(case)
+        out['dir'] = (case['basedir'] + off) % 8
+        out['result'] = ax & 0xFF
+        out['edge'] = e.rb(out_b[0] * 16)[0]
+        out['saves'] = self.saves
+        return out
+
+
+def step_cases(n, seed=15601):
+    rng = random.Random(seed)
+    out = []
+    for c in squares_cases(n, seed):
+        r = bytearray(bytes.fromhex(c['record']))
+        r[0xEE] = rng.choice([rng.randrange(0, 10), 6, 7, rng.randrange(256)])     # highest level (signed)
+        combat = bytearray(bytes.fromhex(c['combat']))
+        combat[6] = rng.choice([rng.randrange(0, 12), 2, 3, 4, 6, rng.randrange(256)])  # movement left
+        combat[0x10] = rng.choice([0, 0, 0, 1])                                    # forced to flee
+        combat[0x15] = rng.randrange(0, 4)                                         # step row
+        effects = [rng.choice([0x1E, 0x3F, 0x39, 0x63, 0x7D, 0x20, 0x6F, 0x81, 0x85, rng.randrange(256)])
+                   for _ in range(rng.choice([0, 0, 0, 1, 2]))]
+        c.update(record=r.hex(), combat=combat.hex(), effects=effects, basedir=rng.randrange(8),
+                 attempt=rng.randrange(5), save=rng.choice([0, 1]))
+        out.append(c)
+    return out
+
+
+# ---- --dispel (s156): Dispel Magic's square test tpov_0113:3337 (OVR 0x2F982), failing rolls only -----------------------
+DISPEL = 0x2F982          # tpov_0113:3337
+D_LEVEL = 0x3AFD7         # tpov_0151:2e86 (spell): the casting level
+D_REMOVE = 0x35E8E        # tpov_0145:00a6 (record, id, creature): an effect removed (never reached: every roll fails)
+D_REDRAW = 0x42129        # tpov_018b:0959 (8, 3, y, x)
+D_LISTS = ((0x8D95, 0x1B), (0x8D8D, 0x1A), (0x8D91, 0x1D))   # the cloudkill, third and stinking lists
+
+
+class DispelOracle(RoundOracle):
+    """--dispel: no targets (DS:8C66 = 0), the three cloud lists made up around the aimed square with their squares typed
+    on the arena, every cloud's caster of magic-user level (+0x116) the dispeller's level + 25 and no old level
+    (+0x11D = 0), so the roll tpov_0113:3285 (run as it is, the dice on RandSeed) always fails (chance 0): the walk,
+    the terrain-to-list choice, the cell placement DS:349F + i and the order of the rolls show in each node's tried
+    flag +0x1D and the generator after. The map read tpov_018b:0483 runs as it is."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir, trap_scan=True)
+        e = self.e
+        e.trap_ovr(D_LEVEL, lambda e: e.pop_ret(2, self.case['level']))
+        e.trap_ovr(D_REMOVE, self._remove)
+        e.trap_ovr(D_REDRAW, lambda e: (self.log.append(['redraw', e.arg(2) & 0xFF, e.arg(4) & 0xFF]), e.pop_ret(8)))
+
+    def _remove(self, e):
+        self.log.append(['remove'])
+        e.pop_ret(10)
+
+    def run_dispel(self, case):
+        e = self.e
+        self.case, self.log = case, []
+        e.reset_heap()
+        e.set_dsb(0x8C66, 0)
+        e.set_dsb(0x8D8B, case['aim'][0])
+        e.set_dsb(0x8D8C, case['aim'][1])
+        cur = e.alloc(REC)
+        e.set_dsptr(0x7D38, cur)
+        casters = []
+        for ci, lv in enumerate(case['casters']):
+            rec = e.alloc(REC)
+            e.wb(rec[0] * 16 + 0x116, [lv])
+            effs = case.get('effects', {}).get(str(ci), [])
+            e.wb(rec[0] * 16 + 0xFB, self._chain([bytes([i, 0, 0, prm, onr]) for i, prm, onr in effs], 9, 5))
+            casters.append(rec)
+        self.casters = casters
+        arena = bytearray([case['base']]) * (ARENA_W * ARENA_H)
+        for x, y, t in case['cells']:
+            arena[y * ARENA_W + x] = t
+        a = e.alloc(7 + ARENA_W * ARENA_H)
+        e.wb(a[0] * 16 + 7, arena)
+        e.set_dsptr(ARENA_PTR, a)
+        e.wb(e.ds(GRID), bytes(ARENA_W * ARENA_H))
+        nodes = []
+        for (head, _), clouds in zip(D_LISTS, case['lists']):
+            ptr = bytes(4)
+            made = []
+            for k in reversed(clouds):
+                n = e.alloc(0x1E)
+                buf = bytearray(0x1E)
+                c = casters[k['caster']]
+                buf[0:4] = c[1].to_bytes(2, 'little') + c[0].to_bytes(2, 'little')
+                buf[4:8] = ptr
+                buf[0x1A], buf[0x1B], buf[0x1C], buf[0x1D] = k['x'], k['y'], k['index'], k['tried']
+                for i, (u, t) in enumerate(zip(k.get('used', []), k.get('under', [])), 1):
+                    buf[7 + i], buf[0x10 + i] = t, u
+                e.wb(n[0] * 16, buf)
+                ptr = n[1].to_bytes(2, 'little') + n[0].to_bytes(2, 'little')
+                made.append(n)
+            e.wb(e.ds(head), ptr)
+            nodes.append(list(reversed(made)))
+        self.nodes = nodes
+        e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+        e.set_dsw(0x599E, case['seed'] >> 16)
+        e.call(DISPEL)
+        out = dict(case)
+        out['tried_after'] = [[e.rb(n[0] * 16 + 0x1D)[0] for n in lst] for lst in nodes]
+        out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
+        out['log'] = self.log
+        return out
+
+
+def dispel_cases(n, seed=15602):
+    rng = random.Random(seed)
+    cells1 = [8, 2, 3, 4]                        # DS:349F + 1..4 (stinking)
+    cells2 = [8, 0, 1, 2, 3, 4, 5, 6, 7]         # DS:34A3 + 1..9 (cloudkill)
+    dx = [0, 1, 1, 1, 0, -1, -1, -1, 0]
+    dy = [-1, -1, 0, 1, 1, 1, 0, -1, 0]
+    out = []
+    for _ in range(n):
+        level = rng.randrange(1, 30)
+        ax, ay = rng.randrange(3, 47), rng.randrange(3, 22)
+        casters = [level + 25 for _ in range(rng.randint(1, 3))]
+        cells = {}
+        lists = []
+        for li, (cellset, t) in enumerate(((cells2, 0x1B), ([8], 0x1A), (cells1, 0x1D))):
+            clouds = []
+            for _ in range(rng.choice([0, 0, 1, 1, 2, 3])):
+                x, y = ax + rng.randrange(-2, 3), ay + rng.randrange(-2, 3)
+                clouds.append({'caster': rng.randrange(len(casters)), 'x': x, 'y': y, 'index': rng.randrange(4),
+                               'tried': rng.choice([0, 0, 0, 1])})
+                for d in cellset:
+                    if rng.randrange(6):
+                        cells[(x + dx[d], y + dy[d])] = t
+            lists.append(clouds)
+        for _ in range(rng.choice([0, 2, 5])):    # stray squares of the three types and other terrain
+            cells[(ax + rng.randrange(-2, 3), ay + rng.randrange(-2, 3))] = rng.choice([0x1B, 0x1A, 0x1D, 0x17, 0x1C])
+        out.append({'seed': rng.getrandbits(32), 'level': level, 'aim': [ax, ay], 'casters': casters,
+                    'base': rng.choice([0x17, 0x17, 1]), 'cells': [[x, y, t] for (x, y), t in cells.items()],
+                    'lists': lists})
+    return out
+
+
+# ---- --free / --guards / --flee (s156): the step's routines in tpov_00c9 on a real map ------------------------------------
+FREE = 0x157EC            # tpov_00c9:0902 (direction, mover)
+GUARDS = 0x154F8          # tpov_00c9:060e (mover)
+FLEE = 0x15C25            # tpov_00c9:0d3b (mover)
+M_NOTE = 0x16522          # tpov_00c9:1638 (defender, attacker): the defender notes the attack
+M_ATTACK = 0x165B1        # tpov_00c9:16c7 (var done, ammo, from behind, defender, attacker)
+M_OUT = 0x370CD           # tpov_0145:12e5 (text, status, creature): out of play
+M_END = 0x3AF3D           # tpov_0151:2dec (creature): the end of actions
+M_GRID = 0x41B38          # tpov_018b:0368: the slot grid rebuilt
+M_PANEL = 0x38DE0         # tpov_0151:0c8f
+M_PRINT = 0x39834         # tpov_0151:16e3
+M_REDRAW = 0x42129        # tpov_018b:0959
+ITEM_TABLE = 0x7524
+
+
+class MovesOracle(RoundOracle):
+    """A real map: the creatures' slots (DS:7EDF + 4k: x, y, -, size; slot 0's size byte = the count), pointers
+    DS:8571 + 4k, the arena behind DS:86CE (one terrain plus cells), the grid rebuilt by tpov_018b:0368 itself; the
+    image's own terrain and icon tables (dumped into each case for the engine). The target lists tpov_0151:2b70 /
+    tpov_0186:08d1, the helpless test, the cone tpov_0186:0543, the effect searches and the movement tpov_0151:25ea run
+    as they are; the attack, the note, the trigger, the out-of-play routine, the end of actions and the display are
+    trapped and logged (the trigger answers the case's ``block`` list per call; an attack may take the mover out of
+    play, ``kill``)."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir, trap_scan=False)
+        e = self.e
+        e.trap_ovr(TRIGGER, self._trig)
+        e.trap_ovr(M_ATTACK, self._attack)
+        e.trap_ovr(M_NOTE, lambda e: (self.log.append(['note', self._who(e.arg(2), e.arg(0)),
+                                                       self._who(e.arg(6), e.arg(4))]), e.pop_ret(8)))
+        e.trap_ovr(M_OUT, lambda e: (self.log.append(['out', e.arg(4) & 0xFF, self._who(e.arg(8), e.arg(6))]),
+                                     e.pop_ret(10)))
+        e.trap_ovr(M_END, lambda e: (self.log.append(['end', self._who(e.arg(2), e.arg(0))]), e.pop_ret(4, 1)))
+        e.trap_ovr(M_PANEL, lambda e: (self.log.append(['panel']), e.pop_ret(4)))
+        e.trap_ovr(M_PRINT, lambda e: (self.log.append(['print']), e.pop_ret(4)))
+        e.trap_ovr(M_REDRAW, lambda e: e.pop_ret(8))
+
+    def _who(self, seg, off):
+        return self.index.get((seg, off), -1)
+
+    def _trig(self, e):
+        poff, pseg = e.arg(0), e.arg(2)
+        off, seg = struct.unpack('<HH', e.rb(pseg * 16 + poff, 4))
+        tid = e.arg(4) & 0xFF
+        self.log.append(['trig', tid, self._who(seg, off)])
+        if tid == 1:
+            k = self.trig_calls
+            self.trig_calls += 1
+            if k in self.case.get('block', []):
+                e.set_dsb(0x87DB, 1)
+        e.pop_ret(6)
+
+    def _attack(self, e):
+        d, a = self._who(e.arg(12), e.arg(10)), self._who(e.arg(16), e.arg(14))
+        cseg, coff = self.combats[a]
+        self.log.append(['attack', a, d, e.arg(8) & 0xFF, e.rb(cseg * 16 + coff + 4)[0]])
+        self.attacks += 1
+        if self.attacks == self.case.get('kill'):
+            s, _ = self.recs[0]
+            e.wb(s * 16 + 0x1A7, [0])
+        # the attack's own write the caller relies on: +0x0A = the defender (put back by the free attacks)
+        ds, do = self.recs[d]
+        e.wb(cseg * 16 + coff + 0x0A, do.to_bytes(2, 'little') + ds.to_bytes(2, 'little'))
+        e.pop_ret(18)
+
+    def setup(self, case):
+        e = self.e
+        e.reset_heap()
+        self.case, self.log, self.trig_calls, self.attacks = case, [], 0, 0
+        self.recs, self.combats, self.index = [], [], {}
+        view = e.alloc(0x800)
+        e.set_dsptr(0x67CA, view)
+        e.wb(view[0] * 16 + 0x6E4, case.get('party_move', 0).to_bytes(2, 'little'))
+        for t in range(128):
+            e.wb(e.ds(ITEM_TABLE + 16 * t), bytes(16))
+        for t, entry in case.get('item_table', {}).items():
+            e.wb(e.ds(ITEM_TABLE + 16 * int(t)), bytes.fromhex(entry))
+        arena = bytearray([case['base']]) * (ARENA_W * ARENA_H)
+        for x, y, t in case.get('cells', []):
+            arena[y * ARENA_W + x] = t
+        a = e.alloc(7 + ARENA_W * ARENA_H)
+        e.wb(a[0] * 16 + 7, arena)
+        e.set_dsptr(ARENA_PTR, a)
+        for k in range(16):
+            e.wb(e.ds(SLOTS + 4 * k), bytes(4))
+            e.wb(e.ds(POINTERS + 4 * k), bytes(4))
+        for i, cr in enumerate(case['creatures']):
+            rec, cb = e.alloc(REC), e.alloc(22)
+            data = bytearray(bytes.fromhex(cr['record']))
+            data[COMBAT:COMBAT + 4] = cb[1].to_bytes(2, 'little') + cb[0].to_bytes(2, 'little')
+            items = [bytes.fromhex(x) for x in cr.get('items', [])]
+            data[0x161:0x165] = self._chain(items, 0x40, 0x2A)
+            data[0x165:0x169] = data[0x161:0x165] if cr.get('weapon') else bytes(4)
+            data[0xFB:0xFF] = self._chain([bytes([x]) for x in cr.get('effects', [])], 9, 5)
+            e.wb(rec[0] * 16, data)
+            e.wb(cb[0] * 16, bytes.fromhex(cr['combat']))
+            self.index[(rec[0], rec[1])] = i
+            self.recs.append(rec)
+            self.combats.append(cb)
+            x, y, size = cr['at']
+            e.wb(e.ds(SLOTS + 4 * (i + 1)), bytes([x, y, 0, size]))
+            e.wb(e.ds(POINTERS + 4 * (i + 1)), rec[1].to_bytes(2, 'little') + rec[0].to_bytes(2, 'little'))
+        e.wb(e.ds(SLOTS + 3), [len(case['creatures'])])
+        for i, rec in enumerate(self.recs):
+            nxt = self.recs[i + 1] if i + 1 < len(self.recs) else (0, 0)
+            e.wb(rec[0] * 16 + 0x19D, nxt[1].to_bytes(2, 'little') + nxt[0].to_bytes(2, 'little'))
+        e.set_dsptr(0x7D3C, self.recs[0])
+        e.set_dsptr(0x7D38, self.recs[0])
+        e.call(M_GRID)
+        e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+        e.set_dsw(0x599E, case['seed'] >> 16)
+
+    def after(self, case):
+        e = self.e
+        out = dict(case)
+        out['tables'] = bytes(e.rb(e.ds(TABLES), TABLES_LEN)).hex()
+        out['log'] = self.log
+        out['combat_after'] = [bytes(e.rb(s * 16, 22)).hex() for s, _ in self.combats]
+        out['records_after'] = [{'%X' % k: e.rb(s * 16 + k)[0] for k in (0x1A7, 0x1AD, 0x1AE, 0x1B6)}
+                                for s, _ in self.recs]
+        out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
+        return out
+
+    def run_free(self, case):
+        self.setup(case)
+        s, o = self.recs[0]
+        self.e.call(FREE, [s, o, case['dir']])
+        return self.after(case)
+
+    def run_guards(self, case):
+        self.setup(case)
+        s, o = self.recs[0]
+        self.e.call(GUARDS, [s, o])
+        return self.after(case)
+
+    def run_flee(self, case):
+        self.setup(case)
+        s, o = self.recs[0]
+        self.e.call(FLEE, [s, o])
+        return self.after(case)
+
+
+def moves_cases(n, seed, kind):
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        mx, my = rng.randrange(5, 44), rng.randrange(5, 19)
+        count = rng.randint(1, 7)
+        used = {(mx, my)}
+        creatures, item_table = [], {}
+        for i in range(count + 1):
+            r = bytearray(REC)
+            cb = bytearray(rng.getrandbits(8) for _ in range(22))
+            if i == 0:
+                at = [mx, my, 1]
+                r[0x1A8] = rng.choice([0, 1])
+            else:
+                while True:
+                    reach = 1 if kind != 'flee' else rng.choice([1, 2, 4, 9])
+                    x = min(49, max(0, mx + rng.randint(-reach, reach)))
+                    y = min(24, max(0, my + rng.randint(-reach, reach)))
+                    if (x, y) not in used:
+                        break
+                used.add((x, y))
+                at = [x, y, rng.choice([1, 1, 1, 0, 2, 3, 4])]
+                r[0x1A8] = rng.choice([1 - creatures[0]['side'], 1 - creatures[0]['side'], creatures[0]['side']])
+            r[0x1A7] = 1 if i == 0 else rng.choice([1, 1, 1, 0])
+            r[0x121] = rng.choice([0, 1, 2])
+            r[0x1AD], r[0x1AE] = rng.choice([0, 0, 1, 2]), rng.choice([0, 1, 2])
+            r[0xED] = rng.choice([6, 9, 12, 12, 15])
+            r[0x11] = rng.choice([10, 16, 18])
+            r[0x19B:0x19D] = rng.randrange(0x500).to_bytes(2, 'little')
+            cb[3] = rng.choice([0, 0xFF, 1, 5, 0x80])
+            cb[9] = rng.randrange(8)
+            cb[0x0F] = rng.choice([0, 0, 1, 2])
+            cb[0x10] = rng.choice([0, 0, 0, 1])
+            cb[7] = rng.choice([0, 0, 1])
+            effects = [rng.choice([0x1F, 0x33, 0x27, 0x2A, 0x10]) for _ in range(rng.choice([0, 0, 0, 1]))]
+            items, weapon = [], False
+            if i and rng.random() < 0.4:
+                t = rng.randrange(1, 128)
+                it = bytearray(0x3E)
+                it[0x2E] = t
+                it[0x34] = 1
+                items.append(it.hex())
+                weapon = True
+                ent = bytearray(16)
+                ent[0] = 0
+                ent[12] = rng.choice([0, 1, 2, 5])
+                ent[14] = rng.choice([0, 0x14, 0x04, 0x10, 0xFF])
+                item_table[str(t)] = ent.hex()
+            creatures.append({'record': r.hex(), 'combat': cb.hex(), 'at': at, 'effects': effects, 'items': items,
+                              'weapon': weapon, 'side': r[0x1A8]})
+        walls = [[min(49, max(0, mx + rng.randint(-6, 6))), min(24, max(0, my + rng.randint(-6, 6))),
+                  rng.choice([1, 2, 6, 0x10, 5])] for _ in range(rng.choice([0, 0, 3, 8, 20]))]
+        walls = [w for w in walls if (w[0], w[1]) not in used]
+        case = {'seed': rng.getrandbits(32), 'base': 0x17, 'creatures': creatures, 'item_table': item_table,
+                'cells': walls,
+                'dir': rng.randrange(8), 'block': [k for k in range(8) if rng.random() < 0.15],
+                'kill': rng.choice([None, None, 1, 2]), 'party_move': rng.choice([0, 0, 2, 0xFFFE])}
+        out.append(case)
+    return out
+
+
+# ---- --swallow (s156): effect 0x42's handler tpov_00a4:1c26 (OVR 0x128F1) ---------------------------------------------
+SWALLOW = 0x128F1         # tpov_00a4:1c26 (removed, effect record, var creature)
+S_LINE = 0x39890          # tpov_0151:173f (pause, row, text, creature)
+S_DROP = 0x371D1          # tpov_0145:13e9 (creature): the drop list
+S_CELL = 0x41CC2          # tpov_018b:04f2 (slot, 0, 0): a slot's cell redrawn
+S_INVIEW = 0x41E7C        # tpov_018b:06ac (x, y): a square in view (0: no picture drawn)
+S_AFTER = 0x39978         # tpov_0151:1827
+S_VISIBLE = 0x41EAD       # tpov_018b:06dd
+
+
+class FleeOracle(MovesOracle):
+    """--flee: MovesOracle with the out-of-play routine tpov_0145:12e5, the end of actions tpov_0151:2dec and the drop
+    list tpov_0145:13e9 (with the effect removal tpov_0145:00a6) run as they are; their line and view trapped."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        for off in (M_OUT, M_END):
+            del e.traps[e.unit_linear(off)[0]]
+        e.trap_ovr(0x39890, lambda e: (self.log.append(['line', self._who(e.arg(10), e.arg(8))]), e.pop_ret(12)))
+        e.trap_ovr(0x42AD7, lambda e: e.pop_ret(8))      # tpov_018b:1307, the view
+        e.trap_ovr(0x41CC2, lambda e: e.pop_ret(6))      # tpov_018b:04f2, a slot's cell drawn
+        e.trap_start(0, 0xC911, lambda e: e.pop_ret(6))  # FreeMem: the effect record keeps its bytes
+
+    def run_flee(self, case):
+        out = super().run_flee(case)
+        e = self.e
+        s, _ = self.recs[0]
+        out['mover'] = [e.rb(s * 16 + k)[0] for k in (0x1A6, 0x1A7, 0x1B5, 0x1A8)]
+        out['mover_size'] = e.dsb(SLOTS + 4 + 3)
+        ids = []
+        o_, s_ = struct.unpack('<HH', e.rb(s * 16 + 0xFB, 4))
+        while (s_, o_) != (0, 0) and len(ids) < 20:
+            ids.append(e.rb(s_ * 16 + o_)[0])
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 5, 4))
+        out['mover_effects'] = ids
+        return out
+
+
+class SwallowOracle(MovesOracle):
+    """--swallow: MovesOracle's map, creature 0 the carrier with creature ``victim`` as its target (+0x0A), the attack
+    roll DS:87DF and the removal flag from the case; the lines, the drop list and the display trapped and logged; the
+    dice, the grid rebuild and the body list run as they are."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        with open(find(gamedir, 'GAME.OVR'), 'rb') as f:
+            self.ovr = f.read()
+        e = self.e
+        e.trap_ovr(S_LINE, lambda e: (self.log.append(['line', e.arg(0) & 0xFF, self._who(e.arg(10), e.arg(8)),
+                                                       self._text(e.arg(6), e.arg(4))]), e.pop_ret(12)))
+        e.trap_ovr(S_DROP, lambda e: (self.log.append(['drop', self._who(e.arg(2), e.arg(0))]), e.pop_ret(4)))
+        e.trap_ovr(S_CELL, lambda e: e.pop_ret(6))
+        e.trap_ovr(S_INVIEW, lambda e: e.pop_ret(4, 0))
+        e.trap_ovr(S_AFTER, lambda e: e.pop_ret(0))
+        e.trap_ovr(S_VISIBLE, lambda e: e.pop_ret(6, 1))
+
+    # the handler's four lines by their place in GAME.OVR (the oracle logs which one, not the text)
+    LINES = {0x128A6: 'swallowed', 0x128B9: 'killed', 0x128C3: 'belches', 0x128DB: 'digested'}
+
+    def _text(self, seg, off):
+        e = self.e
+        n = e.rb(seg * 16 + off)[0]
+        got = bytes(e.rb(seg * 16 + off, n + 1))
+        for at, name in self.LINES.items():
+            if self.ovr[at:at + n + 1] == got:
+                return name
+        return '?'
+
+    def run_swallow(self, case):
+        e = self.e
+        self.setup(case)
+        e.set_dsb(0x86CD, 0)
+        cs, co = self.combats[0]
+        vs, vo = self.recs[case['victim']]
+        e.wb(cs * 16 + 0x0A, vo.to_bytes(2, 'little') + vs.to_bytes(2, 'little'))
+        e.set_dsb(0x87DF, case['roll'])
+        var = e.alloc(4)
+        os_, oo = self.recs[0]
+        e.wb(var[0] * 16, oo.to_bytes(2, 'little') + os_.to_bytes(2, 'little'))
+        node = e.alloc(16)
+        e.call(SWALLOW, [var[0], var[1], node[0], node[1], case['removed']])
+        out = self.after(case)
+        out['victim_record'] = [e.rb(vs * 16 + k)[0] for k in (0x1A6, 0x1A7, 0x1B5)]
+        out['bodies'] = [list(e.rb(e.ds(0x8692 + 7 * k), 7)) for k in range(1, e.dsb(0x86CD) + 1)]
+        x, y, _ = case['creatures'][0]['at']
+        out['arena_at_carrier'] = e.rb(e.dsptr(ARENA_PTR)[0] * 16 + e.dsptr(ARENA_PTR)[1] + 7 + y * ARENA_W + x)[0]
+        k = case['victim'] + 1
+        out['victim_slot'] = list(e.rb(e.ds(SLOTS + 4 * k), 4))
+        return out
+
+
+def swallow_cases(n, seed=15606):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'free'):
+        c['victim'] = rng.randrange(1, len(c['creatures']))
+        c['roll'] = rng.choice([100, 100, 100, 0x4A, 0x4B, 20, 0x90])
+        c['removed'] = rng.choice([0, 0, 0, 0, 1])
+        v = c['creatures'][c['victim']]
+        cb = bytearray.fromhex(v['combat'])
+        cb[0x13] = rng.choice([0, 0, 1])
+        v['combat'] = cb.hex()
+        if rng.random() < 0.3:
+            x, y, _ = c['creatures'][0]['at']
+            c['cells'] = c['cells'] + [[x, y, rng.choice([0x1D, 0x1B, 0x05])]]
+        out.append(c)
+    return out
+
+
+# ---- --dispel-pass (s156): Dispel Magic's square test with rolls that pass: the clouds end through their handlers ---------
+DISPEL_IDS = (0x5B, 0x64, 0x28)
+
+
+class DispelPassOracle(DispelOracle):
+    """--dispel-pass: as --dispel, but the casters' levels let rolls pass, every cloud's caster carries the cloud's effect
+    (id of its list, param number x 16 + level, removal flag 1) and the clouds' nodes their kept terrain and clouded
+    flags; the effect removal tpov_0145:00a6 and the clouds' handlers run as they are (the handler table built first by
+    tpov_00a4:3969), FreeMem trapped (a freed node keeps its bytes, as the program reads it), the lines and the
+    display trapped. DS:67E7 (the game mode) stays 0, so the third list's handler tpov_00a4:30b1 does nothing."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.call(0x14634)                                # tpov_00a4:3969, the handler table DS:87E6
+        del e.traps[e.unit_linear(D_REMOVE)[0]]
+        e.trap_ovr(0x39890, lambda e: (self.log.append(['line']), e.pop_ret(12)))
+        e.trap_ovr(0x39978, lambda e: e.pop_ret(0))
+        e.trap_start(0, 0xC911, lambda e: (self.log.append(['free']), e.pop_ret(6)))
+        e.trap_start(0, 0x5FF7, Emu.ret(0))
+
+    def run_dispel(self, case):
+        self.e.set_dsb(0x67E7, case.get('mode', 0))
+        out = super().run_dispel(case)
+        e = self.e
+        remaining = []
+        for (head, _), lst in zip(D_LISTS, self.nodes):
+            index = {(s, o): i for i, (s, o) in enumerate(lst)}
+            o_, s_ = struct.unpack('<HH', e.rb(e.ds(head), 4))
+            got = []
+            while (s_, o_) != (0, 0) and len(got) < 20:
+                got.append(index.get((s_, o_), -1))
+                o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 4, 4))
+            remaining.append(got)
+        out['remaining'] = remaining
+        ax, ay = case['aim']
+        a = e.dsptr(ARENA_PTR)
+        out['arena'] = [e.rb(a[0] * 16 + a[1] + 7 + (ay + dy) * ARENA_W + ax + dx)[0]
+                        for dy in range(-3, 4) for dx in range(-3, 4)]
+        out['effects_after'] = []
+        for s, _ in self.casters:
+            ids = []
+            o_, s_ = struct.unpack('<HH', e.rb(s * 16 + 0xFB, 4))
+            while (s_, o_) != (0, 0) and len(ids) < 20:
+                ids.append(e.rb(s_ * 16 + o_)[0])
+                o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 5, 4))
+            out['effects_after'].append(ids)
+        return out
+
+
+def dispel_pass_cases(n, seed=15607):
+    rng = random.Random(seed)
+    cells1 = [8, 2, 3, 4]
+    cells2 = [8, 0, 1, 2, 3, 4, 5, 6, 7]
+    dx = [0, 1, 1, 1, 0, -1, -1, -1, 0]
+    dy = [-1, -1, 0, 1, 1, 1, 0, -1, 0]
+    out = []
+    for c in dispel_cases(n, seed):
+        c['level'] = rng.randrange(8, 20)
+        c['casters'] = [rng.randrange(0, 25) for _ in c['casters']]
+        effs = {}
+        cells = {(x, y): t for x, y, t in c['cells']}
+        for li, (lst, cellset, t) in enumerate(zip(c['lists'], (cells2, [8], cells1), (0x1B, 0x1A, 0x1D))):
+            for k in lst:
+                k['used'] = [rng.choice([0, 1, 1, 1]) for _ in cellset]
+                k['under'] = [rng.choice([0x17, 0x17, 0x05, 0x1C]) for _ in cellset]
+                for i, d in enumerate(cellset):
+                    if k['used'][i]:
+                        cells[(k['x'] + dx[d], k['y'] + dy[d])] = t
+                if rng.random() < 0.9:
+                    effs.setdefault(str(k['caster']), []).append([DISPEL_IDS[li], (k['index'] << 4) | 3, 1])
+        c['cells'] = [[x, y, t] for (x, y), t in cells.items()]
+        c['effects'] = effs
+        c['mode'] = 5 if not c['lists'][1] else 0
+        out.append(c)
+    return out
+
+
+# ---- --dice (s156): tpov_0145:1211 (OVR 0x36FF9) -------------------------------------------------------------------------
+DICE_COUNT = 0x36FF9      # tpov_0145:1211 (sides, count): DS:87D9 = count, then tpov_0145:11c6 (sides, count)
+
+
+def dice_cases(n, seed=15608):
+    rng = random.Random(seed)
+    return [{'seed': rng.getrandbits(32), 'sides': rng.choice([2, 4, 6, 6, 8, 10, 20, 100, rng.randrange(256)]),
+             'count': rng.choice([0, 1, 2, 3, 10, 20, rng.randrange(256)])} for _ in range(n)]
+
+
+def run_dice(o, case):
+    e = o.e
+    e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+    e.set_dsw(0x599E, case['seed'] >> 16)
+    e.set_dsb(0x87D9, 0xEE)
+    ax, _ = e.call(DICE_COUNT, [case['count'], case['sides']])
+    out = dict(case)
+    out['result'] = ax
+    out['ds87d9'] = e.dsb(0x87D9)
+    out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
+    return out
+
+
+# ---- --attack (s156): the attack tpov_00c9:16c7 (OVR 0x165B1) and the note :1638 (OVR 0x16522) -------------------------
+A_NAME = 0x399AD          # tpov_0151:185c (0, 12, 23, creature): a name printed
+A_ICON = 0x43047          # tpov_0195:04d5: an icon drawn
+A_MISSILE = 0x1775C       # tpov_00c9:2872 (item, defender, attacker): the missile's flight
+A_RECALC = 0x3A292        # tpov_0151:2141 (creature)
+
+
+from unicorn.x86_const import UC_X86_REG_DX  # noqa: E402
+
+
+class AttackOracle(MovesOracle):
+    """--attack: MovesOracle's map; creature 0 attacks creature ``defender`` (the note :1638 first when ``note``), with
+    ``ammo`` (an item of the attacker's list) or none, from behind or not. Everything of the game runs as it is: the
+    attack roll tpov_0145:103a, the damage :014c, the hit :02d5 with the damage tpov_0151:2953, the spell loss
+    :149f, the drop list tpov_0145:13e9, the map removal tpov_018b:0deb, the backstab :2783, the range penalty :1a82,
+    the directions tpov_0151:38c8, the target lists, the item leaving its list tpov_0151:151b, the dice. Trapped and logged: the
+    triggers, the stat recalculation tpov_0151:2141, the missile flight; trapped: the lines, names, view, panel,
+    icons and visibility (``visible``), GetMem (the emulator's heap) and FreeMem (no-op)."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        for off in (M_ATTACK, M_NOTE, M_END):
+            del e.traps[e.unit_linear(off)[0]]
+        e.trap_ovr(0x39890, lambda e: e.pop_ret(12))          # tpov_0151:173f, a line
+        e.trap_ovr(A_NAME, lambda e: e.pop_ret(10))
+        e.trap_ovr(0x42AD7, lambda e: e.pop_ret(8))            # tpov_018b:1307, the view
+        e.trap_ovr(0x41CC2, lambda e: e.pop_ret(6))            # tpov_018b:04f2
+        e.trap_ovr(0x41EAD, lambda e: e.pop_ret(6, self.case.get('visible', 0)))  # tpov_018b:06dd
+        e.trap_ovr(0x41E7C, lambda e: e.pop_ret(4, 0))         # tpov_018b:06ac
+        e.trap_ovr(A_ICON, lambda e: e.pop_ret(10))
+        e.trap_ovr(0x39978, lambda e: e.pop_ret(0))            # tpov_0151:1827
+        e.trap_ovr(A_MISSILE, lambda e: (self.log.append(['missile']), e.pop_ret(12)))
+        e.trap_ovr(A_RECALC, lambda e: (self.log.append(['recalc', self._who(e.arg(2), e.arg(0))]), e.pop_ret(4)))
+        e.trap_start(0, 0xC8F9, self._getmem)
+        e.trap_start(0, 0xC911, lambda e: e.pop_ret(6))
+        # the delay root:ba2e(n) (it runs real time: a 1000-case run hung), the pause root:5ff7, the flush root:3cc4
+        e.trap_start(0, 0xBA2E, Emu.ret(2))
+        e.trap_start(0, 0x5FF7, Emu.ret(0))
+        e.trap_start(0, 0x3CC4, Emu.ret(0))
+
+    def _getmem(self, e):
+        p = e.alloc(e.arg(0))
+        e.uc.reg_write(UC_X86_REG_DX, p[0])
+        e.pop_ret(2, p[1])
+
+    def run_attack(self, case):
+        e = self.e
+        self.setup(case)
+        e.set_dsb(0x8DC7, case['round'])
+        e.set_dsb(0x8DC8, 0)
+        e.set_dsb(0x67E7, 5)
+        e.set_dsb(0x67EF, 0)
+        e.set_dsw(0x87C8, 0)
+        e.set_dsw(0x87CA, 0)
+        e.set_dsw(0x7D40, 0)
+        e.set_dsw(0x7D42, 0)
+        e.set_dsb(0x87CC, case['teams'][0])
+        e.set_dsb(0x87CD, case['teams'][1])
+        e.set_dsb(0x86CD, 0)
+        a, d = self.recs[0], self.recs[case['defender']]
+        if case['note']:
+            e.call(M_NOTE, [a[0], a[1], d[0], d[1]])
+        ammo = (0, 0)
+        if case['ammo'] is not None:
+            # the ammunition is the attacker's item number ``ammo`` in its list +0x161 (next +0x2A)
+            o_, s_ = struct.unpack('<HH', e.rb(a[0] * 16 + 0x161, 4))
+            for _ in range(case['ammo']):
+                o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+            ammo = (s_, o_)
+        done = e.alloc(2)
+        e.wb(done[0] * 16, [0xEE])
+        e.call(M_ATTACK, [a[0], a[1], d[0], d[1], case['behind'], ammo[0], ammo[1], done[0], done[1]])
+        out = self.after(case)
+        out['done'] = e.rb(done[0] * 16)[0]
+        out['limit'] = e.dsb(0x8DC8)
+        out['teams_after'] = [e.dsb(0x87CC), e.dsb(0x87CD)]
+        out['records_full'] = [{'%X' % k: e.rb(s * 16 + k)[0] for k in
+                                (0x1A6, 0x1A7, 0x1B5, 0x1AD, 0x1AE, 0x1AF, 0x1B0, 0x1B1, 0x1B2, 0x1B3, 0x1B4, 0x1A9)}
+                               for s, _ in self.recs]
+        ds, _ = d
+        out['def_spells'] = list(e.rb(ds * 16 + 0x1E, 75))
+        out['effects_after'] = []
+        out['items_after'] = []
+        for s, _ in self.recs:
+            ids = []
+            o_, s_ = struct.unpack('<HH', e.rb(s * 16 + 0xFB, 4))
+            while (s_, o_) != (0, 0) and len(ids) < 20:
+                ids.append(e.rb(s_ * 16 + o_)[0])
+                o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 5, 4))
+            out['effects_after'].append(ids)
+            items = []
+            o_, s_ = struct.unpack('<HH', e.rb(s * 16 + 0x161, 4))
+            while (s_, o_) != (0, 0) and len(items) < 20:
+                items.append([e.rb(s_ * 16 + o_ + 0x2E)[0], e.rb(s_ * 16 + o_ + 0x39)[0]])
+                o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+            out['items_after'].append(items)
+        treasure = []
+        o_, s_ = struct.unpack('<HH', e.rb(e.ds(0x87C8), 4))
+        while (s_, o_) != (0, 0) and len(treasure) < 20:
+            treasure.append([e.rb(s_ * 16 + o_ + 0x2E)[0], e.rb(s_ * 16 + o_ + 0x34)[0]])
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+        out['treasure'] = treasure
+        out['bodies'] = [list(e.rb(e.ds(0x8692 + 7 * k), 3)) for k in range(1, e.dsb(0x86CD) + 1)]
+        out['slots'] = [list(e.rb(e.ds(SLOTS + 4 * (i + 1)), 4)) for i in range(len(self.recs))]
+        return out
+
+
+def sotsb_direction(x, y, tx, ty):
+    """tpov_0151:38c8 (CombatMap.DirectionTowardSotsb): the direction 0-7 from (x, y) towards (tx, ty)."""
+    dx, dy = abs(tx - x), abs(ty - y)
+    a, b = dx * 0x26A // 0x100, dx * 0x6A // 0x100
+    diag = b <= dy <= a
+    tests = [ty <= y and dy >= a, ty < y and tx > x and diag, tx >= x and dy <= b, ty > y and tx > x and diag,
+             ty >= y and dy >= a, ty > y and tx < x and diag, tx <= x and dy <= b, ty < y and tx < x and diag]
+    return next((d for d, ok in enumerate(tests) if ok), 0)
+
+
+def attack_cases(n, seed=15609):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):              # 'flee': creatures up to 9 squares out (range penalty)
+        cr = c['creatures']
+        for x in cr:
+            # a big icon near the bottom or right edge: the grid rebuild tpov_018b:0368 has no bounds check and its
+            # cells past row 24 land in the slot pointers DS:8571 (a placement the game never makes): size 1 there
+            if x['at'][2] > 1 and (x['at'][0] > 46 or x['at'][1] > 22):
+                x['at'][2] = 1
+        c['defender'] = rng.randrange(1, len(cr))
+        c['party_move'] = 0
+        c['round'] = rng.randrange(200)
+        c['note'] = rng.choice([0, 1, 1])
+        c['behind'] = rng.choice([0, 0, 0, 1])
+        c['visible'] = rng.choice([0, 1])
+        c['teams'] = [5, 5]
+        for i, x in enumerate(cr):
+            r = bytearray.fromhex(x['record'])
+            cb = bytearray.fromhex(x['combat'])
+            r[0x1A6] = rng.choice([0, 0, 0, 1])
+            r[0x1A7] = 1
+            r[0x1AA] = rng.randrange(40, 70)             # THAC0 (60 - x)
+            r[0x1AB] = rng.randrange(45, 70)
+            r[0x1AC] = rng.randrange(45, 70)
+            r[0x1B5] = rng.choice([rng.randrange(1, 12), rng.randrange(1, 60), 1])
+            r[0x1AF], r[0x1B0] = rng.randint(1, 3), rng.randint(0, 2)
+            r[0x1B1], r[0x1B2] = rng.choice([4, 6, 8]), rng.choice([4, 6])
+            r[0x1B3], r[0x1B4] = rng.choice([0, 1, 2, 0xFF]), 0
+            r[0xE7] = rng.choice([1, 1, 2, 0x81, 3])
+            r[0x117] = rng.choice([0, 0, 3, 9])
+            r[0x11E] = rng.choice([0, 0, 4])
+            r[0x6B] = rng.choice([6, 1])
+            r[0x111:0x117] = bytes(rng.choice([0, 0, 5]) for _ in range(6))
+            r[0xEF] = rng.choice([0, 3])
+            cb[4] = rng.choice([1, 2, 2])
+            cb[0x0F] = rng.choice([0, 1, 2, 3])
+            cb[0x12] = rng.randrange(8)
+            cb[0] = rng.choice([0, 0, 0, 0x11])
+            if cb[0]:
+                r[0x1E + rng.randrange(5)] = cb[0]
+            if rng.random() < 0.3:
+                cb[0x13] = 0                               # a party member: a body on its square when it drops
+            x['record'] = r.hex()
+            x['combat'] = cb.hex()
+        a = cr[0]
+        items, weapon = [], False
+        if rng.random() < 0.6:
+            t = rng.choice([3, 4, 0x11, 0x42, 0x1C, 0x20, 0x43, 0x1E])
+            it = bytearray(0x3E)
+            it[0x2E] = t
+            it[0x34] = 1
+            it[0x39] = rng.choice([0, 1, 2, 5])
+            it[0x3D] = rng.choice([0, 0x17])
+            items.append(it.hex())
+            weapon = True
+            ent = bytearray(16)
+            ent[0] = 0
+            ent[2], ent[3], ent[4] = rng.randint(1, 2), rng.choice([6, 8, 12]), rng.choice([0, 1])
+            ent[9], ent[10], ent[11] = 1, 6, rng.choice([0, 1])
+            ent[12] = rng.choice([0, 1, 2, 7, 12])
+            ent[14] = rng.choice([0, 0x14, 0x04])
+            c['item_table'][str(t)] = ent.hex()
+        a['items'], a['weapon'] = items, weapon
+        c['ammo'] = 0 if items and rng.random() < 0.4 else None
+        if rng.random() < 0.25:
+            # a backstab set-up: a thief attacker, the defender attacked twice already, small, facing away
+            d = cr[c['defender']]
+            r = bytearray.fromhex(a['record'])
+            r[0x117] = rng.choice([1, 5, 9])
+            a['record'] = r.hex()
+            r = bytearray.fromhex(d['record'])
+            r[0xE7] = rng.choice([1, 0x81])
+            d['record'] = r.hex()
+            cb = bytearray.fromhex(d['combat'])
+            cb[0x0F] = 2
+            cb[9] = sotsb_direction(a['at'][0], a['at'][1], d['at'][0], d['at'][1])
+            d['combat'] = cb.hex()
+        c['effects_note'] = None
+        out.append(c)
+    return out
+
+
+# ---- --pick (s156): the target pick DS:8A8E in a fight, tpov_00c9:1fa1, with its aim :1d7c ---------------------------
+PICK = 0x16E8B            # tpov_00c9:1fa1 (spell, ai, var found)
+P_ACQUIRE = 0x18ADB       # tpov_00c9:3bf1 (creature, range, 0, 1): the AI's target search (scripted)
+P_AIM = 0x186C5           # tpov_00c9:37db: Aim (scripted)
+P_LINE = 0x39834          # tpov_0151:16e3 (text): a line
+P_SHOW = 0x41A6D          # tpov_018b:029d (y, x): a square shown
+SPELLS = 0x449D           # the spell table, DS:449D + 16 * id (byte 6 at DS:44A3: the pick mode)
+P_LIST = 0x8C63           # DS:8C63 + 4k, k = 1..DS:8C66: the targets
+
+
+class PickOracle(MovesOracle):
+    """--pick: the fight's target pick tpov_00c9:1fa1 (spell, ai, var found) for creature 0 (DS:7D38) on MovesOracle's
+    map, the spell's table row written (pick mode byte 6, effect byte 10, offensive byte 14). Run as they are: the aim
+    tpov_00c9:1d7c, the area search tpov_0186:08d1, the helpless test tpov_0151:0e75, the cure target :1b5d, the
+    casting level tpov_0151:2e86, the dice, the range tpov_0113:0ee1. Scripted: the AI's search :3bf1 (``acquire``: per
+    call a creature put in the caster's +0x0A, or none) and Aim :37db (``aims``: per call a creature and its square, or
+    not done). Logged: the lines (their text's length), the searches and the aims with their arguments."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.trap_ovr(P_ACQUIRE, self._acquire)
+        e.trap_ovr(P_AIM, self._aim)
+        e.trap_ovr(P_LINE, self._line)
+        e.trap_ovr(P_SHOW, lambda e: e.pop_ret(4))
+        self.refused = list(e.rb(e.ds(0x1B3B), 4))
+        # the image's own rows of the handlers' pick spells 0x3D / 0x44 (``image`` cases)
+        self.image_rows = {sp: bytes(e.rb(e.ds(SPELLS + 16 * sp), 16)) for sp in (0x3D, 0x44)}
+
+    def _line(self, e):
+        o_, s_ = e.arg(0), e.arg(2)
+        self.log.append(['line', e.rb(s_ * 16 + o_)[0]])
+        e.pop_ret(4)
+
+    def _acquire(self, e):
+        k = self.calls
+        self.calls += 1
+        script = self.case['acquire']
+        who = script[k] if k < len(script) else None
+        self.log.append(['acquire', e.arg(4) & 0xFF])
+        if who is not None:
+            cs, co = self.combats[0]
+            ts, to = self.recs[who]
+            e.wb(cs * 16 + co + 0x0A, to.to_bytes(2, 'little') + ts.to_bytes(2, 'little'))
+        e.pop_ret(10, 1 if who is not None else 0)
+
+    def _aim(self, e):
+        k = self.calls
+        self.calls += 1
+        script = self.case['aims']
+        a = script[k] if k < len(script) else None
+        self.log.append(['aim', e.arg(8) & 0xFF, e.arg(10) & 0xFF, e.arg(12) & 0xFF])
+        ro, rs, do_, ds_ = e.arg(0), e.arg(2), e.arg(4), e.arg(6)
+        if a is None:
+            e.wb(rs * 16 + ro, bytes(7))                 # Aim clears its result and done first (tpov_00c9:37db)
+            e.wb(ds_ * 16 + do_, [0])
+        else:
+            who, x, y = a
+            ts, to = self.recs[who] if who is not None else (0, 0)
+            e.wb(rs * 16 + ro, to.to_bytes(2, 'little') + ts.to_bytes(2, 'little') + bytes([x, y, 0]))
+            e.wb(ds_ * 16 + do_, [1])
+        e.pop_ret(20)
+
+    def run_pick(self, case):
+        e = self.e
+        self.setup(case)
+        self.calls = 0
+        e.set_dsb(0x67E7, 5)
+        e.set_dsb(0x8C66, 0x55)
+        e.set_dsb(0x87DD, 0x55)
+        for k in range(1, 12):
+            e.wb(e.ds(P_LIST + 4 * k), bytes(4))
+        if case.get('image'):
+            row = self.image_rows[case['spell']]
+        else:
+            row = bytearray(16)
+            row[6], row[10], row[14] = case['mode'], case['effect'], case['offensive']
+        e.wb(e.ds(SPELLS + 16 * case['spell']), row)
+        cs, co = self.combats[0]
+        other = case['other']
+        ts, to = self.recs[other] if other is not None else (0, 0)
+        e.wb(cs * 16 + co + 0x0A, to.to_bytes(2, 'little') + ts.to_bytes(2, 'little'))
+        found = e.alloc(2)
+        e.wb(found[0] * 16, [0xEE])
+        e.call(PICK, [case['spell'], case['ai'], found[0], found[1]])
+        out = self.after(case)
+        out['found'] = e.rb(found[0] * 16)[0]
+        out['count'] = e.dsb(0x8C66)
+        out['list'] = [self._who(*reversed(struct.unpack('<HH', e.rb(e.ds(P_LIST + 4 * k), 4))))
+                       for k in range(1, min(out['count'], 11) + 1)]
+        out['multi'] = e.dsb(0x87DD)
+        out['aim_square'] = [e.dsb(0x8D8B), e.dsb(0x8D8C)]
+        o_, s_ = struct.unpack('<HH', e.rb(cs * 16 + co + 0x0A, 4))
+        out['other_after'] = self._who(s_, o_) if (s_, o_) != (0, 0) else None
+        out['refused'] = self.refused
+        out['row'] = bytes(row).hex()
+        return out
+
+
+def pick_cases(n, seed=15610):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):
+        cr = c['creatures']
+        for x in cr:
+            if x['at'][2] > 1 and (x['at'][0] > 46 or x['at'][1] > 22):
+                x['at'][2] = 1
+            r = bytearray.fromhex(x['record'])
+            r[0xE7] = rng.choice([0, 1, 2, 3, 4, 5])
+            r[0xEE] = rng.choice([0, 1, 2, 3, 4, 7, 0xFF])
+            r[0x1A6] = rng.choice([0, 0, 0, 1, 2])
+            x['record'] = r.hex()
+        c['spell'] = rng.choice([3, 0x17, 0x31, 0x5E, 0x4F, 0x53, 0x20, 0x44, 0x3D, 0x10])
+        c['mode'] = rng.choice([0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 0x0A, 0x0B, 0x0E, 0x0F, 0x0F, 0x13, 0x22])
+        c['effect'] = rng.choice([0, 0x33, 0x34, 0x35, 0x1F, 0x12, 0x2C])
+        c['offensive'] = rng.choice([0, 1, 1, 1])
+        c['ai'] = rng.choice([1, 1, 1, 0])
+        c['other'] = rng.choice([None, None, rng.randrange(len(cr))])
+        k = len(cr)
+        c['acquire'] = [rng.choice([None] + [rng.randrange(k) for _ in range(4)]) for _ in range(12)]
+        c['aims'] = [rng.choice([None] + [(rng.randrange(k), rng.randrange(50), rng.randrange(25))
+                                          for _ in range(4)]) for _ in range(12)]
+        if rng.random() < 0.2:
+            # the handlers' pick: spell 0x3D or 0x44 with the image's own table row, the AI's (DS:8A8E(found, 1, spell))
+            c['spell'], c['image'], c['ai'] = rng.choice([0x3D, 0x44]), 1, 1
+        out.append(c)
+    return out
+
+
+# ---- --target (s156): Aim's attack tpov_00c9:2e7c (attack mode) with the ally check :2b73 and the sweep :0f46 -----------
+TARGET = 0x17D66          # tpov_00c9:2e7c (creature, target, attack mode, var done, var result)
+T_ASK = 0x3EA58           # tpov_016b:1885: the yes/no question (scripted)
+
+
+class TargetOracle(MovesOracle):
+    """--target: Aim's attack tpov_00c9:2e7c in attack mode for creature 0 against creature ``target``. Run as they
+    are: the ally check :2b73 (the question tpov_016b:1885 answered by ``answer``), the team count tpov_0151:2b1c, the
+    sweep :0f46 with its list tpov_0151:2b70 and distance tpov_0151:2d10, the ranged-weapon tests tpov_0151:3466 /
+    :34a9 and the ammunition :34fd. Trapped and logged (MovesOracle): the note :1638, the attack :16c7 (with its
+    ammunition: the attacker's item number, -1 none), the end of actions, the lines."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.trap_ovr(T_ASK, self._ask)
+        e.trap_ovr(0x39890, lambda e: (self.log.append(['line']), e.pop_ret(12)))   # tpov_0151:173f
+
+    def _ask(self, e):
+        self.log.append(['ask'])
+        e.pop_ret(12, ord('Y') if self.case['answer'] else ord('N'))
+
+    def _attack(self, e):
+        a = self._who(e.arg(16), e.arg(14))
+        ao, as_ = e.arg(4), e.arg(6)
+        k, o_, s_ = -1, *struct.unpack('<HH', e.rb(self.recs[a][0] * 16 + 0x161, 4))
+        i = 0
+        while (s_, o_) != (0, 0) and i < 20:
+            if (s_, o_) == (as_, ao):
+                k = i
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+            i += 1
+        self.log.append(['ammo', k if (as_, ao) != (0, 0) else -1])
+        super()._attack(e)
+
+    def run_target(self, case):
+        e = self.e
+        self.setup(case)
+        e.set_dsb(0x67E7, 5)
+        view = e.dsptr(0x67CA)
+        e.wb(view[0] * 16 + view[1] + 0x666, bytes(2))
+        e.set_dsb(0x87CC, 5)
+        e.set_dsb(0x87CD, 5)
+        c, t = self.recs[0], self.recs[case['target']]
+        # the readied arrows / bolts +0x191 / +0x195 (SotsbRecalc's types 0x1E / 0x0C), as the recalculation sets them
+        o_, s_ = struct.unpack('<HH', e.rb(c[0] * 16 + 0x161, 4))
+        while (s_, o_) != (0, 0):
+            t_ = e.rb(s_ * 16 + o_ + 0x2E)[0]
+            if t_ in (0x1E, 0x0C):
+                e.wb(c[0] * 16 + (0x191 if t_ == 0x1E else 0x195), o_.to_bytes(2, 'little') + s_.to_bytes(2, 'little'))
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+        done, res = e.alloc(2), e.alloc(8)
+        e.wb(done[0] * 16, [0xEE])
+        e.call(TARGET, [c[0], c[1], t[0], t[1], 1, done[0], done[1], res[0], res[1]])
+        out = self.after(case)
+        out['done'] = e.rb(done[0] * 16)[0]
+        o_, s_ = struct.unpack('<HH', e.rb(res[0] * 16, 4))
+        out['result'] = [self._who(s_, o_) if (s_, o_) != (0, 0) else None] + list(e.rb(res[0] * 16 + 4, 2))
+        out['allies_cell'] = e.rb(view[0] * 16 + view[1] + 0x666)[0]
+        out['teams_after'] = [e.dsb(0x87CC), e.dsb(0x87CD)]
+        out['hostile'] = [e.rb(s * 16 + 0x1A8)[0] for s, _ in self.recs]
+        return out
+
+
+def target_cases(n, seed=15611):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):              # targets up to 9 squares out
+        cr = c['creatures']
+        for x in cr:
+            if x['at'][2] > 1 and (x['at'][0] > 46 or x['at'][1] > 22):
+                x['at'][2] = 1                          # the grid rebuild's edge (see attack_cases)
+        c['target'] = rng.randrange(1, len(cr))
+        c['answer'] = rng.choice([0, 1])
+        c['kill'] = None
+        for i, x in enumerate(cr):
+            r = bytearray.fromhex(x['record'])
+            cb = bytearray.fromhex(x['combat'])
+            r[0x1A6] = rng.choice([0, 0, 0, 1])
+            r[0xEE] = rng.choice([0, 0, 1, 3])
+            r[0xFF] = rng.choice([0, 0x80, 0x81, 0xB3, 0xFF])
+            if i == 0:
+                r[0x1A9] = rng.choice([0, 0, 1])
+                r[0x1AD] = rng.choice([0, 1, 2])
+                cb[5] = rng.choice([0, 1, 2, 4])
+            x['record'] = r.hex()
+            x['combat'] = cb.hex()
+        a = cr[0]
+        items, weapon = [], False
+        if rng.random() < 0.6:
+            t = rng.choice([0x20, 0x43, 0x30, 0x31])
+            it = bytearray(0x3E)
+            it[0x2E] = t
+            it[0x34] = 1
+            items.append(it.hex())
+            weapon = True
+            ent = bytearray(16)
+            ent[12] = rng.choice([0, 1, 2, 7])
+            ent[14] = rng.choice([0, 0x14, 0x10, 0x1C, 0x09, 0x88, 0x0A])
+            c['item_table'][str(t)] = ent.hex()
+            for at in (0x1E, 0x0C):
+                if rng.random() < 0.5:
+                    am = bytearray(0x3E)
+                    am[0x2E] = at
+                    am[0x34] = 1
+                    am[0x39] = rng.randint(1, 5)
+                    items.append(am.hex())
+                    ament = bytearray(16)
+                    ament[0] = 11                           # not a hand slot (the engine's equipment reads byte 0)
+                    c['item_table'][str(at)] = ament.hex()
+        a['items'], a['weapon'] = items, weapon
+        out.append(c)
+    return out
+
+
+# ---- --aim (s156): Aim tpov_00c9:37db whole with its cursor walk :302d and the menu routine scripted ------------------
+AIM = 0x186C5             # tpov_00c9:37db (creature, range, attack mode, squares, creatures, var done, var result)
+AIM_MENU = 0x3D59C        # tpov_016b:03c9 (var extended, ..., words, prompt): scripted (the menu routine's answer)
+AIM_TEXT = 0x575D         # root:575d (text, ...): a line ("Range = n" logged)
+AIM_CLEAR = 0x1EE9        # root:1ee9 (4 bytes): a window cleared
+AIM_START = 0x39A36       # tpov_0151:18e5 (4 bytes)
+AIM_CELL = 0x41A6D        # tpov_018b:029d (y, x): a cell redrawn
+AIM_VIEW = 0x42AD7        # tpov_018b:1307 (1, 3, creature)
+AIM_FLIGHT = 0x39BAF      # tpov_0151:1a5e (delay, frames, from, to): the cursor's flight (logged)
+AIM_BODIES = 0x868E       # DS:868E + 7k (k = 1..DS:86CD): a body's creature (far pointer), x, y, terrain
+# the menu routine's answers (byte, extended flag) for the keys a player presses; the walk's menu has one word
+# ("Target" or "Exit"), the aim's "Next Prev Manual [Target] Center Exit"
+AIM_KEYS = {'N': (0x4E, 0), 'P': (0x50, 0), 'M': (0x4D, 0), 'T': (0x54, 0), 'C': (0x43, 0), 'E': (0x45, 0),
+            'Esc': (0, 0), 'Down': (0x50, 1), 'Up': (0x48, 1), 'PgUp': (0x49, 1), 'Right': (0x4D, 1),
+            'PgDn': (0x51, 1), 'End': (0x4F, 1), 'Left': (0x4B, 1), 'Home': (0x47, 1), 'Space': (0x20, 0),
+            'Bs': (0x37, 1), 'Ret': None}
+
+
+def aim_answer(key, walk, offered):
+    """What the menu routine tpov_016b:03c9 returns for ``key`` (None: it reads on). The walk's one word: Return is
+    its hotkey (T or E), a letter only that hotkey; the aim's words: Return is not scripted (the lit entry is the
+    Client's), T only when Target is shown."""
+    if key == 'Ret':
+        return ((0x54, 0) if offered else (0x45, 0)) if walk else None
+    if key == 'T' and not offered:
+        return None
+    if walk and key == 'E' and offered:
+        return None
+    if walk and key in ('N', 'P', 'M', 'C'):
+        return None
+    return AIM_KEYS[key]
+
+
+class AimOracle(MovesOracle):
+    """--aim: Aim tpov_00c9:37db for creature 0 run whole on a MovesOracle map (the list :353b, the step :3610, the
+    menu :2c85, the walk :302d, the target test :1144 with its trigger, the path tpov_0186:03e3, the ranged-weapon,
+    ammunition and enemy tests), the menu routine tpov_016b:03c9 scripted from the case's ``keys`` (aim_answer: keys
+    it would not return are skipped; past the script Escape). Aim's attack :2e7c trapped: logged with its target and
+    answering ``attack_done``. Logged: the menus (the aim's with Target shown or not; the walk's with its cursor
+    DS:8E1F / 8E20), the panels (the creature), the "Range = n" lines, the attacks."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.trap_ovr(AIM_MENU, self._menu)
+        e.trap_ovr(TARGET, self._target)
+        e.trap_ovr(M_PANEL, lambda e: (self.log.append(['panel', self._who(e.arg(2), e.arg(0))]), e.pop_ret(4)))
+        e.trap_ovr(AIM_START, lambda e: e.pop_ret(8))
+        e.trap_ovr(AIM_CELL, lambda e: e.pop_ret(4))
+        e.trap_ovr(AIM_VIEW, lambda e: e.pop_ret(8))
+        e.trap_start(0, AIM_TEXT, self._text)
+        e.trap_start(0, AIM_CLEAR, Emu.ret(8))
+        e.trap_start(0, 0x733F, Emu.ret(0))
+        e.trap_ovr(AIM_FLIGHT, lambda e: (self.log.append(['fly']), e.pop_ret(12)))
+
+    def _text(self, e):
+        o_, s_ = e.arg(0), e.arg(2)              # (…, text): the text pushed last
+        n = e.rb(s_ * 16 + o_)[0]
+        t = e.rb(s_ * 16 + o_ + 1, n).decode('latin-1')
+        self.texts.append(t)
+        if t.startswith('Range'):
+            self.log.append(['range', int(t.split('=')[1])])
+        e.pop_ret(12)
+
+    def _menu(self, e):
+        o_, s_ = e.arg(14), e.arg(16)
+        words = e.rb(s_ * 16 + o_ + 1, e.rb(s_ * 16 + o_)[0]).decode('latin-1')
+        walk = e.dsb(0x8E21) == 1
+        offered = 'Target' in words
+        if walk:
+            self.log.append(['walk', int(offered), e.dsb(0x8E1F), e.dsb(0x8E20)])
+        else:
+            self.log.append(['aim', int(offered)])
+        ans = (0, 0)
+        while self.key < len(self.case['keys']):
+            k = self.case['keys'][self.key]
+            self.key += 1
+            # an extended key with the byte of N, P or T (Down: 0x50) on a menu with no creature makes Aim read the
+            # square of a nil creature (slot 0: a machine artifact, not ported): not sent
+            a = None if (k == "Down" and not walk and self.log[-2][0] != "panel") else aim_answer(k, walk, offered)
+            if a is not None:
+                ans = a
+                break
+        self.menus += 1
+        if self.menus > 200:
+            ans = (0, 0)
+        e.wb(e.arg(2) * 16 + e.arg(0), [ans[1]])
+        e.set_dsb(0x8A62, ans[1])                       # the routine's end: DS:8A62 = the extended flag
+        e.pop_ret(22, ans[0])
+
+    def _target(self, e):
+        self.log.append(['attack', self._who(e.arg(12), e.arg(10))])
+        e.wb(e.arg(6) * 16 + e.arg(4), [self.case['attack_done']])
+        e.pop_ret(18)
+
+    def run_aim(self, case):
+        e = self.e
+        self.setup(case)
+        self.key, self.menus, self.texts = 0, 0, []
+        e.set_dsb(0x67E7, 5)
+        e.set_dsb(0x8E21, 0)
+        e.set_dsb(0x8A61, 1)
+        e.set_dsb(0x8A62, 0)
+        e.set_dsb(0x8E28, 0)
+        bodies = case.get('bodies', [])
+        e.set_dsb(0x86CD, len(bodies))
+        for k, (who, x, y) in enumerate(bodies, 1):
+            s_, o_ = self.recs[who]
+            e.wb(e.ds(AIM_BODIES + 7 * k), o_.to_bytes(2, 'little') + s_.to_bytes(2, 'little') + bytes([x, y, 0]))
+        c = self.recs[0]
+        o_, s_ = struct.unpack('<HH', e.rb(c[0] * 16 + 0x161, 4))
+        while (s_, o_) != (0, 0):
+            t_ = e.rb(s_ * 16 + o_ + 0x2E)[0]
+            if t_ in (0x1E, 0x0C):
+                e.wb(c[0] * 16 + (0x191 if t_ == 0x1E else 0x195), o_.to_bytes(2, 'little') + s_.to_bytes(2, 'little'))
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 0x2A, 4))
+        done, res = e.alloc(2), e.alloc(8)
+        e.wb(done[0] * 16, [0xEE])
+        e.wb(res[0] * 16, bytes([0xEE] * 7))
+        e.call(AIM, [c[0], c[1], case['range'], case['attack'], case['squares'], case['takes'],
+                     done[0], done[1], res[0], res[1]])
+        out = self.after(case)
+        out['done'] = e.rb(done[0] * 16)[0]
+        o_, s_ = struct.unpack('<HH', e.rb(res[0] * 16, 4))
+        out['result'] = [self._who(s_, o_) if (s_, o_) != (0, 0) else None] + list(e.rb(res[0] * 16 + 4, 2))
+        out['lit'] = e.dsb(0x8A61)
+        out['texts'] = self.texts
+        return out
+
+
+def aim_cases(n, seed=15612):
+    rng = random.Random(seed)
+    out = []
+    walk_keys = ['Up', 'PgUp', 'Right', 'PgDn', 'Down', 'End', 'Left', 'Home']
+    for c in target_cases(n, seed):
+        cr = c['creatures']
+        mx, my = cr[0]['at'][0], cr[0]['at'][1]
+        c['range'] = rng.choice([0xFF, 0xFF, 1, 2, 3, 6, 12, 0])
+        c['attack'] = rng.choice([1, 1, 0])
+        c['squares'] = rng.choice([0, 0, 1])
+        c['takes'] = rng.choice([1, 1, 1, 0])
+        c['attack_done'] = rng.choice([0, 1])
+        # bodies on body ground (0x1E / 0x1C) near the aimer, some under a creature's square
+        bodies = []
+        for _ in range(rng.choice([0, 0, 1, 3])):
+            x = min(49, max(0, mx + rng.randint(-4, 4)))
+            y = min(24, max(0, my + rng.randint(-4, 4)))
+            bodies.append([rng.randrange(len(cr)), x, y])
+            c['cells'].append([x, y, rng.choice([0x1E, 0x1C])])
+        c['bodies'] = bodies
+        keys = []
+        for _ in range(rng.randint(1, 12)):
+            r = rng.random()
+            if r < 0.25:
+                keys.append(rng.choice(['N', 'P', 'N', 'C', 'Down', 'Space', 'T']))
+            elif r < 0.45:
+                keys.append('M')
+                for _ in range(rng.randint(0, 10)):
+                    keys.append(rng.choice(walk_keys + walk_keys + ['Space', 'Bs', 'T', 'E']))
+                keys.append(rng.choice(['T', 'Ret', 'Esc', 'E', 'Ret']))
+            else:
+                keys.append(rng.choice(['T', 'N', 'P', 'M']))
+        keys.append(rng.choice(['T', 'E', 'Esc']))
+        c['keys'] = keys
+        out.append(c)
+    return out
+
+
+# ---- --acquire (s156): the AI's target search tpov_00c9:3bf1 ----------------------------------------------------------
+ACQUIRE = 0x18ADB         # tpov_00c9:3bf1 (creature, range, relaxed, force new): found
+
+
+class AcquireOracle(MovesOracle):
+    """--acquire: the AI's target search tpov_00c9:3bf1 for creature 0 run whole on a MovesOracle map: the clearing of
+    its +0x0A (force new, or the remembered one on its side, out of play or refused by :1144), the enemy list
+    tpov_0151:2b70 (the lure DS:8E23 first for a carrier of 0x5B), the 20 tries of 1d(count) (the lure's first try
+    without dice), the second pass with the arena's +6 set, the target test :1144 with its trigger (logged)."""
+
+    def run_acquire(self, case):
+        e = self.e
+        self.setup(case)
+        cs, co = self.combats[0]
+        other = case['other']
+        ts, to = self.recs[other] if other is not None else (0, 0)
+        e.wb(cs * 16 + co + 0x0A, to.to_bytes(2, 'little') + ts.to_bytes(2, 'little'))
+        lure = case['lure']
+        ls, lo = self.recs[lure] if lure is not None else (0, 0)
+        e.set_dsw(0x8E23, lo)
+        e.set_dsw(0x8E25, ls)
+        c = self.recs[0]
+        found = e.call(ACQUIRE, [c[0], c[1], case['range'], case['relaxed'], case['force']])[0] & 0xFF
+        out = self.after(case)
+        out['found'] = found
+        o_, s_ = struct.unpack('<HH', e.rb(cs * 16 + co + 0x0A, 4))
+        out['other_after'] = self._who(s_, o_) if (s_, o_) != (0, 0) else None
+        out['line_mode'] = e.rb(e.dsptr(ARENA_PTR)[0] * 16 + e.dsptr(ARENA_PTR)[1] + 6)[0]
+        return out
+
+
+def acquire_cases(n, seed=15613):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):
+        cr = c['creatures']
+        k = len(cr)
+        c['range'] = rng.choice([1, 2, 4, 9, 0xFF])
+        c['relaxed'] = rng.choice([0, 1])
+        c['force'] = rng.choice([0, 0, 1])
+        c['other'] = rng.choice([None, None, rng.randrange(k)])
+        c['lure'] = rng.choice([None, None, rng.randrange(k)])
+        if rng.random() < 0.4:
+            cr[0]['effects'] = cr[0]['effects'] + [0x5B]
+        out.append(c)
+    return out
+
+
 def main():
     gamedir = sys.argv[1]
+    if '--dice' in sys.argv[2:]:
+        rest = [a for a in sys.argv[2:] if a != '--dice']
+        o = RoundOracle(gamedir)
+        res = [run_dice(o, c) for c in dice_cases(int(rest[0]) if rest else 1000)]
+        json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': 'tpov_0145:1211', 'cases': res},
+                  sys.stdout, separators=(',', ':'))
+        return
     if '--order' in sys.argv[2:]:
         rest = [a for a in sys.argv[2:] if a != '--order']
         o = RoundOracle(gamedir)
@@ -323,6 +1823,33 @@ def main():
         json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': 'tpov_0089:0741', 'cases': res},
                   sys.stdout, separators=(',', ':'))
         return
+    for flag, runner, gen, routine, default in (('--turn', 'run_turn', turn_cases, 'tpov_0089:089e', 600),
+                                                ('--endround', 'run_end', end_cases, 'tpov_0089:0f61', 600),
+                                                ('--step', 'run_step', step_cases, 'tpov_0090:06bb', 1000),
+                                                ('--dispel', 'run_dispel', dispel_cases, 'tpov_0113:3337', 600),
+                                                ('--free', 'run_free', lambda n: moves_cases(n, 15603, 'free'),
+                                                 'tpov_00c9:0902', 800),
+                                                ('--guards', 'run_guards', lambda n: moves_cases(n, 15604, 'guards'),
+                                                 'tpov_00c9:060e', 600),
+                                                ('--flee', 'run_flee', lambda n: moves_cases(n, 15605, 'flee'),
+                                                 'tpov_00c9:0d3b', 600),
+                                                ('--swallow', 'run_swallow', swallow_cases, 'tpov_00a4:1c26', 600),
+                                                ('--dispel-pass', 'run_dispel', dispel_pass_cases, 'tpov_0113:3337', 600),
+                                                ('--attack', 'run_attack', attack_cases, 'tpov_00c9:16c7', 1000),
+                                                ('--pick', 'run_pick', pick_cases, 'tpov_00c9:1fa1', 1200),
+                                                ('--target', 'run_target', target_cases, 'tpov_00c9:2e7c', 1000),
+                                                ('--aim', 'run_aim', aim_cases, 'tpov_00c9:37db', 1000),
+                                                ('--acquire', 'run_acquire', acquire_cases, 'tpov_00c9:3bf1', 1000)):
+        if flag in sys.argv[2:]:
+            rest = [a for a in sys.argv[2:] if a != flag]
+            o = {'--step': StepOracle, '--dispel': DispelOracle, '--free': MovesOracle, '--guards': MovesOracle,
+                 '--flee': FleeOracle, '--swallow': SwallowOracle,
+                 '--dispel-pass': DispelPassOracle, '--attack': AttackOracle,
+                 '--pick': PickOracle, '--target': TargetOracle, '--aim': AimOracle, '--acquire': AcquireOracle}.get(flag, TurnOracle)(gamedir)
+            res = [getattr(o, runner)(c) for c in gen(int(rest[0]) if rest else default)]
+            json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': routine, 'cases': res},
+                      sys.stdout, separators=(',', ':'))
+            return
     movement = '--movement' in sys.argv[2:]
     squares = '--squares' in sys.argv[2:]
     rest = [a for a in sys.argv[2:] if a not in ('--movement', '--squares')]

@@ -45,7 +45,7 @@ public sealed class PartyToolsContext
         GoldBox.Characters.CotabProgram? cotabProgram = null)
     {
         var kit = player.Game()?.Kit;
-        bool cotab = kit?.Program == FightProgram.Cotab;
+        bool cotab = kit is { Program: FightProgram.Cotab, Sotsb: false };
         return new()
         {
             Party = () => player.Game()?.Memory.Party,
@@ -59,7 +59,12 @@ public sealed class PartyToolsContext
             Races = races,
             Cotab = cotab,
             CotabHall = cotab && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
-            Recalculate = cotab ? kit!.Recalculate : null,
+            // SotSB: its stat recalculation tpov_0151:2141 (the VM's, from the folder's program or the module's rules
+            // files); without it the record is kept as it is (PoR's START 0x1758 would write PoR's offsets).
+            Recalculate = cotab ? kit!.Recalculate
+                : player.Game() is { Content.Game: var g } game && g == GoldBox.Data.Games.GameProfiles.Sotsb
+                    ? game.Vm.SotsbStatRecalc ?? (_ => { })
+                    : null,
             ClassRecalc = cotab ? kit!.CotabClassRecalc : null,
             CotabExperienceRows = cotab ? kit!.CotabExperienceRows : null,
         };

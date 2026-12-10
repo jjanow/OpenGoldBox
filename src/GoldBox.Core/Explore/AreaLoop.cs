@@ -188,7 +188,8 @@ public sealed class AreaLoop
     /// (<see cref="EclAreaLoopRules.ViewModeDraws3D"/>); the cell is the profile's view flag.
     /// </summary>
     public static bool Draws3D(EclMemory m) =>
-        (m.Profile.AreaLoop.ViewModeDraws3D && m.ViewMode == 1) || m.Read(m.Profile.Cells.ViewFlag) != 0;
+        (m.Profile.AreaLoop.ViewModeDraws3D && m.ViewMode == 1) || m.Read(m.Profile.Cells.ViewFlag) != 0
+        || (m.Profile.AreaLoop.SecondViewFlag is { } second && m.Read(second) != 0); // SotSB $4C38
 
     /// <summary>
     /// The 3D view is up (<see cref="Draws3D"/>) and a map is in memory. A loaded game always has one: a Load that reads
@@ -347,8 +348,8 @@ public sealed class AreaLoop
             InterfaceMarkerCovered = true;
         Memory.Position.EventByte = EventHere();
         CotabBackdrop.LatchSky(Memory);
-        if (!AreaMapAllowed)
-            ShowAreaMap = false;
+        if (!AreaMapAllowed || (Vm.Profile.AreaLoop.AreaMapOnCell is { } on && Memory.Read(on) != 0xFF))
+            ShowAreaMap = false; // SotSB: also unless $4CFD = 255 (tpov_0174's redraw, sotsb-party.md §4a)
     }
 
     /// <summary>
@@ -357,7 +358,8 @@ public sealed class AreaLoop
     /// </summary>
     private void ViewOverBigPicture()
     {
-        if (CotabPictures.Applies(Memory) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
+        // SotSB's 3D view draw tpov_017e:0815 is taken to draw the same 88 x 88 pixels alone [?] (not read)
+        if ((CotabPictures.Applies(Memory) || SotsbPictures.Applies(Memory)) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
             && Memory.BigPictureShown is { ViewOver: false } big)
             Memory.BigPictureShown = big with { ViewOver = true };
     }
@@ -463,6 +465,8 @@ public sealed class AreaLoop
         // modes draw their own layout over it.
         if (CotabPictures.Applies(Memory))
             CotabPictures.InterfaceRedraw(Memory, Memory.Read(Memory.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea);
+        else if (SotsbPictures.Applies(Memory))
+            SotsbPictures.InterfaceRedraw(Memory, Vm.LeaveArea); // SotSB's tpov_0151:3031
         InterfaceDrawn?.Invoke(state);
         if (state is 3 or 4)
             Redraw();
@@ -740,8 +744,9 @@ public sealed class AreaLoop
     /// The area loop has ended (PoR: the party was destroyed, DS:49FF); no more commands run. Curse: a command ended it by
     /// DS:4FE0 (<see cref="LastVmCommand"/>), or the flag is still set from the entry (vector 4 or its switch ran
     /// PROGRAM 3 or a wipe: the program's loop <c>tpov_003c:3758</c> then reads no command at all).
+    /// The demo's entry ends it too (<see cref="EclVm.DemoEntryRan"/>: SotSB sets no leave flag there).
     /// </summary>
-    public bool Ended => _ended || (VmSteps && Vm.LeaveArea);
+    public bool Ended => _ended || (VmSteps && (Vm.LeaveArea || Vm.DemoEntryRan));
     private bool _ended;
 
     /// <summary>0x4172: the camp or Look path ended; the next command read does not write $49F2.</summary>

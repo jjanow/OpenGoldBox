@@ -49,7 +49,10 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Curse: a former cleric's turn undead | (Curse.) Turn undead adds the old cleric level of a human dual-class to the cleric level to pick the table column, but for a sum of 1–8 it then takes the current cleric level alone: a former cleric (cleric level 0) reads column 0, which is the row before's last column, and a cleric with both levels turns with the current one only (sums of 9 and up use the sum). | The column is the sum, as for 9 and up. | tpov_008d:1228 (s102) | `cotab-fight.md` "Turn undead" |
 | Curse's cloud caster | (Curse.) When a creature that moved into a stinking cloud gets its effect, the program looks up which cloud it stands in to make that cloud's caster the acting creature, but it pairs each cell's "clouded" flag with the next cell's direction. A cloud partly blocked by walls can then be missed (the first creature in the list acts instead) or found on a square it does not cover. | Each flag goes with its own cell. | tpov_00e3:0e47 → :0d03 (s104) | `cotab-fight.md` "The step" |
 | Curse: Mirror Image's images last far too long | (Curse.) Curse's Mirror Image keeps the number of images in the top half of its effect's byte and the caster's level in the bottom half (for Dispel Magic). Each image lost takes 1 off the whole byte, so it eats the level first and an image goes only after about 16 absorbed attacks; the effect ends only when the byte reaches 0. | Each absorbed attack takes one image away; the effect ends with the last image. | tpov_0064:073f (s106) | `cotab-spells.md` §14 |
-| Curse: Dispel Magic misses part of a cloudkill | (Curse.) Dispel Magic tests the clouds on and around the aimed square, but it places the cells of a cloudkill (the 3 × 3 cloud) with the stinking cloud's table read on past its end, so only the centre, north, north-east, east, south-east and south cells count: aimed at the west, south-west or north-west part, the spell never reaches the cloud. | Each cloud's cells are placed with its own table. | tpov_00c2:31e4 (s106) | `cotab-spells.md` §14 |
+| Curse: Dispel Magic misses part of a cloudkill | (Curse; SotSB's Dispel Magic `tpov_0113:3337` reads the same table for its cloudkill list: the same bug, the same fix, s156.) Dispel Magic tests the clouds on and around the aimed square, but it places the cells of a cloudkill (the 3 × 3 cloud) with the stinking cloud's table read on past its end, so only the centre, north, north-east, east, south-east and south cells count: aimed at the west, south-west or north-west part, the spell never reaches the cloud. | Each cloud's cells are placed with its own table. | tpov_00c2:31e4 (s106) | `cotab-spells.md` §14 |
+| SotSB: the Spiritual Hammer is never readied | (SotSB.) Spiritual Hammer gives its target a hammer and is meant to ready it when the target holds no weapon, but the search for the new hammer steps one item past it before it stops, and the hammer is always the last item: nothing is readied, and the hammer stays in the pack. (Curse's version has a different bug with the same result.) | The hammer is readied when the target holds no weapon. | tpov_00a4:080a (s156) | `sotsb-party.md` §6 |
+| SotSB: who mourns a character dead of old age | (SotSB.) When a character dies of old age after a fight, the closing page counts the party members who see it, but the count starts from whatever the memory held, so the page can say nobody saw it, name one mourner, or describe the whole party grieving, whatever the party. | The count starts at 0. | tpov_0089:0387 (s156) | `sotsb-party.md` §6 |
+| SotSB: the body under an ending cloud | (SotSB.) A body on the combat map shows one of two square types, 0x1C for a petrified creature and 0x1E otherwise (`tpov_018b:0deb`). When a cloud ends over a body, the cloud handlers give the square back its body type, but they test the status of the creature whose cloud ended (the caster) instead of the body's: a petrified body comes back as an ordinary one, and every body under the cloud comes back as a petrified one while the caster is petrified. The two types cost differently to cross. | The square gets the body's own type (the last body listed on it). | tpov_00a4:1225, :33d5 (s156) | `sotsb-party.md` |
 
 ## Stale pointers and values
 
@@ -268,3 +271,90 @@ The SotSB engine's class-12 effect handlers (`sotsb-party.md` §6; unit `tpov_00
 
 Test: `SotsbEffectHandlerTests.Class_12_handlers_match_the_program` (the oracle sets DS:7523 = DS:87E8, so both agree;
 the residue cases are skipped).
+
+## Secret of the Silver Blades (fight AI and item handler)
+
+SotSB's AI cast and item handler (`sotsb-party.md` §8; units `tpov_0090` and `tpov_0100` of the DOS v1.30 program).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB: ROB of the whole party unreadies on the current character | (SotSB.) ROB with v1 ≠ 0 walks every member, but its item drop `tpov_007d:1e78` calls the unready `tpov_0100:1c0f` without making the member current, and the unready works on DS:7D38: the current character's hands count and readied-item effects change for another member's stolen item, while the robbed member keeps the item's effect. | The readied item is unreadied on the member it is taken from (`EclPartyRules.Rob` → `SotsbReady(m, item)`), with its item handler (s157). | `tpov_0050:23d1`, `tpov_007d:1e78`, `tpov_0100:1c0f` | `sotsb-party.md` ROB |
+| SotSB AI cast, spells still to be memorised | PoR's and Curse's bug, carried over: the AI's list takes every memorised byte above 0, so a spell still to be memorised (id + 0x80) can be picked and its table bytes are read past the 117 entries. | The list holds 1..0x7F only (as the s50 fix for PoR and Curse). | tpov_0090:0544 (s156) | `sotsb-party.md` §8 |
+| SotSB item handler kind 1, the count | Unreadying an item of kind 1 rebuilds the fifth-level magic-user slots and forgets the spells past them, but its count of those spells starts from an unset local (stack residue): with residue above the slot count none is forgotten, with residue just below, too many. | The count starts at 0. | tpov_0100:1a23 (s156) | `sotsb-party.md` §8 |
+| SotSB item handler kind 1, pending spells | As Curse's kind 1: a spell still to be memorised (id + 0x80) reads its class and level past the spell table. | Pending spells are not counted. | tpov_0100:1a23 (s156) | `sotsb-party.md` §8 |
+
+| SotSB: the body search with an unset index | (SotSB.) When a creature drops, the map removal and the swallow look through the body list to see whether the creature already has a body there, but they read one entry, at an index they never set (a stack byte), eight times, instead of each entry. A creature that already lies there as a body could get a second body entry, or a creature with none could be skipped and keep its icon and turn bytes, depending on memory left over. | Every body entry is searched. | tpov_018b:0deb, tpov_00a4:1c26 (s156) | `sotsb-party.md` §4b |
+| SotSB ability recalculation, Constitution's sum | `tpov_0145:16c0`'s Constitution branch adds each class's hit points to a local it never sets (stack residue), so the maximum HP after a recalculation is off by the residue / class count. | The sum starts at 0. | tpov_0145:16c0 (s156) | `sotsb-party.md` §8 |
+| SotSB ability recalculation, effect 0x3E | At Constitution 20 and up the branch adds effect 0x3E every time it runs (Curse adds it only when missing), so the list grows a record per recalculation. | Added only when missing. | tpov_0145:16c0 (s156) | `sotsb-party.md` §8 |
+
+Test: `SotsbAiProgramTests` (the oracle's cases hold no pending spells; the handler's and the recalculation's stack is zeroed at
+entry, which gives the fixed sums; the recalculation's repeated 0x3E is left out of the comparison).
+
+## Secret of the Silver Blades (start menu)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB Add's Curse NPC test | Add's scan of Curse's `*.guy` files tests the NPC byte at 0x84 (DS:09D0, PoR's `.CHA` offset, a byte of Curse's known-spell list) instead of Curse's 0xF7, so a Curse NPC's file is listed. | Curse's 0xF7 is tested (`SotsbAddSources.NpcByte`). | tpov_00f8:0016 / DS:09D0 (s156) | `sotsb-start-menu.md` §3 |
+| SotSB: a Curse character named with spaces only hangs Add | The import of a Curse character drops leading spaces from its name one at a time and loops until the second byte of the name is not a space; a name of spaces only leaves that byte a space for ever, and the game hangs. | The name ends empty. | tpov_00f8:13c3 (s156) | `sotsb-start-menu.md` §3 |
+| SotSB: free training with no class stops the game | With free training on (the J word) a character with no class level at all gets through the training checks, and the hit-point roll divides by the number of classes held, 0: a run-time error that ends the program. | No hit-point roll. | tpov_00ef:4840 (s156) | `sotsb-town.md` §8 |
+| SotSB training eats experience before the question | Before "Do you wish to train?" the hall cuts the experience to one point below the level after next; the excess is lost even on No, at a hall that doesn't train the class, or with "Not Enough Experience". | The cut is made only when the character trains (Yes) (user, s156). | tpov_00ef:4a8e (s156) | `sotsb-town.md` §8 |
+| SotSB: the player sets a monster's Delayed Blast Fireball delay | The cast asks "delay in segments (0-50)?" for every caster (`tpov_013c:02cc`), monsters and Quick members too, so the player chooses when a monster's bead goes off. | An AI-run caster (the auto-combat byte) takes 0, at once, with no question (user, s156). | tpov_0113:5d90 (s156) | `sotsb-spells.md` §10 |
+
+Test: `SotsbStartMenuFlowTests.The_enabled_entries_follow_the_routines_bytes` (the fixed and the program's offset);
+`SotsbCurseImportTests` and `SotsbTrainingTests` (the oracle's stopped runs are checked against the fixes).
+
+## Secret of the Silver Blades (shop and temple)
+
+The SotSB shop and temple (`sotsb-town.md` §4–§5; units `tpov_0079`, `tpov_006c` of the DOS v1.30 program).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Shops of an unknown price class charge a leftover number | Buy prices the classes 1, 2, 4, 8, 16, 32, 64 and 128 (Curse's bug fixed for 16); a shop of any other class charges whatever its stack holds as a longint, while the list shows the item's value. No shipped script is known to set another class. | The price shown is charged. | tpov_0079:0469 (s156) | `sotsb-town.md` §4 |
+
+| SotSB Heal's amount wraps near full HP | The temple's Heal heals max HP − HP − 1d4 as a byte; within 1d4 of full HP the amount wraps and lowers HP (19 of 20 with a 4 rolled: 16). Curse's same bug. | The amount is never below 0. | tpov_006c:0201 (s156) | `sotsb-town.md` §5 |
+| SotSB Heal's disease removals unlocked | Heal removes the four diseases without the effect lock the disease entry sets (Curse's same bug). | Locked, as the disease entry. | tpov_006c:0201 (s156) | `sotsb-town.md` §5 |
+| SotSB Raise Dead's lost Constitution comes back | Raise Dead lowers only the current Constitution; the permanent score stays (Curse's same bug). | The permanent Constitution drops by one too. | tpov_006c:04c7 (s156) | `sotsb-town.md` §5 |
+| SotSB Raise Dead's max HP | Curse's rule: max HP minus rolled HP divided by a per-class sum (eight level bytes, the eighth an old level). | **Not fixed yet** `[?]`: Curse's fix uses its class table DS:3EBB; SotSB's counterpart is not read. Ported as the program. | tpov_006c:04c7 (s156) | `sotsb-town.md` §5 |
+
+Test: `SotsbShopProgramTests.Buy_matches_the_program` (other classes: the list only);
+`SotsbTempleProgramTests` (the oracle with `AsProgram`, the fixes by hand).
+
+## Secret of the Silver Blades (spells)
+
+The SotSB spell unit `tpov_0113` of the DOS v1.30 program (`sotsb-spells.md`).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB: Strength on a creature with no class | (SotSB; Curse's bug carried over.) The Strength spell (35) rolls its gain by the target's classes (magic-user 1d4, cleric or thief 1d6, fighter 1d8). On a creature with none of them the gain is whatever was left in memory. | The creature gains 1d8, as a fighter (Curse's fix); exceptional Strength above 18 still only for a fighter or ranger, as the program decides it. | tpov_0113:2e2c (s156) | `sotsb-spells.md` §9 |
+| SotSB: Delayed Blast Fireball keeps another bead's terrain | (SotSB.) A delayed fireball bead remembers the ground under its square, to put back when it goes off. When another bead lies on the same square it takes that bead's remembered ground; but the search copies every earlier bead's remembered ground as it goes, so with no bead on that square the new bead remembers the last earlier bead's ground, from another square, and that ground appears when it goes off. | The bead remembers its own square's ground unless an earlier bead lies on the same square. | tpov_0113:5f5d (s156) | `sotsb-spells.md` §10–11 |
+| SotSB: Delayed Blast Fireball at level 16 never goes off | (SotSB.) A delayed fireball bead is tagged with the caster's level plus 16 × the bead's number, and the end of its delay looks the bead up by that tag ÷ 16. At casting level 16 or more the level spills into the number, so the bead is never found: it never goes off and its square stays marked for the rest of the fight. | The tag keeps only the level's low four bits (the end of the delay never reads them), so every bead goes off. | tpov_0113:5d90, tpov_00a4:30b1 (s156) | `sotsb-spells.md` §11 |
+| SotSB: spell 56 kills a creature with few hit points | (SotSB.) Spell 56 is meant to leave its target with 1–4 hit points: it deals the target's hit points minus 1d4. The difference is a byte, so a target with fewer hit points than the roll takes a wrapped number (about 255) and dies. | A target with fewer hit points than the roll takes no damage. | tpov_0113:3f02 (s156) | `sotsb-spells.md` §14 |
+| SotSB: the character page shows experience from 1,000,000,000 on wrongly | (SotSB.) The character page groups the experience with commas through a routine that reads it as a signed number and builds at most three groups: from 1,000,000,000 points the leading digits are lost (2,041,747,655 shows ",041,747,655") and above 2,147,483,647 the number shows as the tail of a negative one. | Every digit is grouped, read unsigned. Below 1,000,000,000 (every real character) both agree. | tpov_0151:0f32, tpov_0100:0041 (s157) | `sotsb-town.md` Y2 |
+| SotSB: Down with no member selected makes a stray pointer the current member | (SotSB.) The member pick moves to the next member on Down by reading the current member's link; with no member current it reads the link at 0000:019D (the interrupt table, one byte into int 67h's vector) and, when those bytes are not zero (an EMS driver is loaded), makes that the current member, a pointer to no character; with zeros it picks the first member. | Down with no member current picks the first member. | tpov_0100:39ae, `PartySelection.SelectSotsb` (s157, `sotsb_member_oracle.py`) | `sotsb-start-menu.md` (character gate) |
+
+Test: `SotsbSpellProgramTests.Routines_match_the_programs_DS_8A8E` (the no-class cases of 35 left out).
+
+## Secret of the Silver Blades (Aim)
+
+Aim `tpov_00c9:37db` and its cursor walk `:302d` of the DOS v1.30 program (`sotsb-party.md` §8).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB: Aim offers Target with no creature after a walk left by Escape | (SotSB.) Leaving the cursor walk (Manual) with Escape or Exit hands Aim no creature and the walk's starting square, but Aim keeps the walk's "allowed" flag of the last square the cursor stood on. When that square could be taken, Aim's menu shows Target with an empty panel; T then makes the attack on no creature (`:2e7c` reads through a nil pointer) or gives a creature spell no creature. | No creature is offered only when the aim allows bare squares (an area spell); otherwise Target is not shown there. | `FightMenu.SotsbTargetOffered` | `sotsb-party.md` §8 "Aim" |
+
+Test: `SotsbMovesProgramTests.Aim_and_its_walk_match_tpov_00c9_37db` (those cases compared up to the menu that differs).
+
+## Secret of the Silver Blades (camp Fix)
+
+The camp's Fix `tpov_00e1:2f86` of the DOS v1.30 program (`sotsb-town.md` §2).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB Fix's capacity | (SotSB; Curse's FIX has the same fault.) The Fix rest is shortened when the party misses less HP than its clerics could cure, but the cure capacity starts from a stack word the program never sets: it holds 14 (the count of the copy just before), so Fix rests shorter than meant. | The capacity starts at 0. | tpov_00e1:23d1 (s157) | `sotsb-town.md` §2 |
+| SotSB Fix's stale slot times | A member who cannot cast after a cleric re-uses that cleric's slot times, so the cleric's capacity is counted twice and the rest gets shorter. | A member who cannot cast counts nothing. | tpov_00e1:23d1 (s157) | `sotsb-town.md` §2 |
+| SotSB Fix's divide error | The rest time is divided by the capacity over the missing HP taken as a byte; a quotient of 256, 512… gives 0 and the program stops with a divide-by-zero error. | The rest time is left undivided. | tpov_00e1:23d1 (s157) | `sotsb-town.md` §2 |
+| SotSB Fix's Cure Disease never runs out | One Cure Disease (memorised, or one slot) cures every diseased member: its count is never lowered. Every other cure counts down. | One per member cured. | tpov_00e1:28fe (s157) | `sotsb-town.md` §2 |
+| SotSB Fix's Cure Blindness cures the wrong member | When a member is blind, Fix removes the blindness of the current (selected) character instead, names that one, and never lowers the count. | The blind member is cured and named, one per cast. | tpov_00e1:28fe (s157) | `sotsb-town.md` §2 |
+| SotSB Fix's Heal and Raise Dead | (As the temple's, `SotsbTemple`.) The memorised Heal removes the diseases without the effect lock; Raise Dead lowers the current Constitution but not the permanent one, so a later recalculation gives the point back. | Locked; both scores drop. | tpov_00e1:28fe (s157) | `sotsb-town.md` §2 |
+
+Tests: `SotsbCampFixProgramTests.Fix_matches_the_program` (600 oracle cases, the program's way), `One_cure_cures_one_member`.

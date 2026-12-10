@@ -67,7 +67,23 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
   (`tpov_0151:151b`), adding its value word +0x3A and its count; +0x30 and the word +0x37 follow the count. Other items
   join with their identical twins (type, name parts, +0x32, +0x33, +0x36) by summing +0x39 up to 255 (the rest stays
   with the twin, re-added by `tpov_0151:0438`). `[?]` the names of types 0x27 / 0x28 / 0x49 (item tables not read
-  here); the split and the other 0x49 tests (`tpov_0066`, `tpov_00e1`, `tpov_00f8:1266` / `:2094`, `tpov_0100`).
+  here) and the other 0x49 tests (`tpov_0066:0060`, the camp's scribing `tpov_00e1:0023` (the preparation time,
+  a bundle's pieces counted) / `:10a7` (Scribe's mark, a bundle's pieces walked +0x39 times; both read s157, not
+  ported: Core's scribe routines walk top-level items only `[?]`), the loader and writer `tpov_00f8:0da0` / `:1ceb`,
+  the clock's learning `tpov_010c:095e`, the list routines `tpov_0151:0438` / `:151b`). `tpov_0113:6440` / `:0a62` /
+  `:09f5` / `:647f`: read and ported s157 (sotsb-spells.md §4).
+  **The split** `tpov_0100:1f28(item)` (read s156; the items menu `tpov_0100:136a` calls it at `:19a2`): half := count
+  +0x39 div 2; 0 → a message, nothing else. A plain item: a copy takes count = half, readied +0x34 := 0, and goes
+  into the list right after the item (+0x2A); the item keeps count − half. A **bundle** (type 0x49, pieces chained
+  at +0x3F): the new item is a copy of the bundle, or, when half = 1, a copy of its first piece; otherwise it keeps
+  the chain from the first piece with count, the word +0x37 and the name part +0x30 := half and the value word +0x3A
+  := the sum of the first half pieces' values (the loop counter is the global DS:90AB). The old item keeps the rest:
+  with one piece left it becomes a copy of that piece (+0x3F := 0); else count, +0x37, +0x30 := rest, its value
+  less each split-off piece's, its chain starting after them. The new bundle's last piece's +0x3F (or a single
+  piece's) := 0; then readied := 0 and the new item goes in after the old. The records a copy replaces are not freed
+  (heap only, nothing visible). Not ported: SotSB's items menu is not (survey §11). The **trade to another member**
+  `tpov_0100:1e57` (`:179e`) adds a copy to the other member's list (`tpov_0151:164e`), then clears a bundle's
+  +0x3F / +0x41 on the original before removing it (`tpov_0151:151b`), so its pieces stay with the copy.
 - **`CHRDATxn.SFX`** (effects): 9-byte records.
 - The writer erases the side file of an empty list and writes none. The roster's record is `NAME.WHO` (`:0c24`).
 
@@ -126,13 +142,69 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   - Thief skills `:0ac6`: skills 1..8 at 0xF3.. from the level 0x117 + 0x11E × active: DS:4CAD + 8 level + skill
     plus the race's DS:4D3D + 8 × 0x6B + skill (a negative race value larger than the base gives 0), skills 1–5
     plus DS:4D48 + 5 Dex + skill.
-- **Callers wired**: LoadChar (`EclVm.SotsbLoadRecalc`, `SotsbRecalc.Load`), the join (0xFF ≥ 0x80: `:0366`),
-  ADDNPC (`SotsbHandlers` in `DoAddNpcCotab`) and DESTROY ITEMS (`tpov_0050:36c8`: `:2141` on every member after its
-  items; the unready `tpov_0100:1c0f` of a readied one is not read `[?]`). The hooks skip a record that is not 439
-  bytes (the host's ADDNPC loader is still PoR's `[?]`). The character-view writer (`tpov_007d`) calls neither
-  routine. Not wired yet: `:2141`'s other callers (items, camp, fight, spells: `tpov_006c`, `0072`, `0079`, `0089`,
-  `0090`, `0097`, `00a4`, `00c9`, `00ef`, `0100`, `0113`, `013c`) and `:0366`'s (`tpov_00ef:4a8e`, `tpov_0164:0f49`):
-  they come with those screens.
+- **From a module** (s156): an imported module has no data segment. `SotsbRecalcRules` rebuilds it from the files
+  the import writes: `rules/levelStats.json` (THAC0, saves with the thief row DS:57AE inside them, thief base / race /
+  Dexterity, the slot gains), `rules/spells.json`, `rules/experience.json` and the other rules files, each at its own
+  offsets (as the fight kit's `SotsbFight.DataSegment`), the class bits DS:4C92 from `records/itemTypes.json`'s
+  `classBits`, the item table at DS:7524 from its types, and `rules/recalc.json` (`RecalcCellsDocument`): the
+  program's bytes in the window the routines can index (DS:44AD..5A2D, `SotsbRecalc.ReachStart` / `ReachEnd`: signed
+  levels, races and the unsigned Dexterity reach past each table) at the cells no other file owns. `[?]` The window
+  also holds run-time variables (e.g. LOADFILES' flags DS:59B7–59B9); the file carries their image values, which is
+  what the oracle's segment held, not what a running game holds there (only out-of-table indices reach them). Without that file
+  172 of the 900 oracle cases differ (a level, race or ability outside a table reads its neighbours); with it all 900
+  match, from the decoded tables and from an imported module's own files (`SotsbRecalcTests`,
+  `SotsbImporterTests.The_module_gives_the_recalculations`). `SotsbProgram.RecalcFor` takes either source;
+  `PorGame.SotsbRecalc` holds the one attached.
+- **Ready / unready `tpov_0100:1c0f`** (OVR 0x28D70, read and ported s156): PoR's 0x2250A on the current character
+  DS:7D38 (`SotsbRecalc.Ready` on `ItemCommands.Ready`): readied → cursed (+0x36 ≠ 0) "It's Cursed", else +0x34 := 0;
+  not readied → refusal 3 when hands 0x199 + the type's hands (+1) > 2, 2 when the type's slot (+0) 0..8 holds an
+  equipment pointer (0x165 + 4 slot), slot 9 with the second ring pointer 0x18D, type **0x1E** with slot 11 (0x191) or
+  **0x0C** with slot 12 (0x195) (the slot named then), 1 when the type's usability (+13) AND 0x130 is 0 (the last test
+  that fails wins); 0 → +0x34 := 1. Messages (PoR's words): "It's Cursed", "Wrong Class", "already using " + the
+  slot's item (`tpov_0151:0438` names the item in that slot; a ring names slot 9 though slot 10 was tested),
+  "Your hands are full!" except in a fight (DS:67E7 = 5) for a computer-controlled record (0x1A9 ≠ 0). The pointers
+  are the record's as the last `:2141` left them (the routine does not rebuild them). An item with +0x3E > 0x7F runs
+  the item handler `tpov_0100:1a23` with **1 after a ready, 0 after an unready**. `sotsb_ready_oracle.py` → 
+  `ready.json`, 1000 / 1000 (`SotsbReadyTests`). Wired: DESTROY ITEMS (`tpov_0050:36c8`, the member made current)
+  and ROB (`tpov_007d:1e78`) unready a readied item before removing it (`EclVm.SotsbReady`,
+  `EclPartyRules.SotsbReady`); the Items page's Ready (`TradeContext.SotsbReady`; a magic item is refused there, survey §11c).
+- **The item handler `tpov_0100:1a23`** (read s156; ported as `SotsbItemHandler`, matched under emulation; run by
+  the Items page, View's Ready, ROB / DESTROY ITEMS' unready (`EclVm.SotsbItemHandler`, s157) and the fight): kind = +0x3E AND 0x7F: 0 → DS:8DB8 = 1 and
+  `tpov_0145:0423(removed, item, …, +0x3D)`; 1 → on a ready 0x14B doubled, on an unready 0x14B rebuilt from the
+  magic-user level (0x116 + 0x11D × second class) as the sum of DS:544D + 7 level for levels 9.. and the memorised
+  level-5 magic-user spells (0x1E..0x68, DS:449D class 3, level 5) past that count cleared; 3 and 5 →
+  `tpov_0145:16c0(0, character)`; 9 on an unready → `tpov_0145:00a6(0, 0x17, character)` (effect 0x17 removed, as
+  Curse's kind 9). The host reports a handler kind instead of running it.
+- **Callers** of `:2141` (25 sites) and `:0366` (4), paired with Curse's `tpov_00ed:0c20` (24) / `tpov_00fe:03c6` (5)
+  by unit order (s156). The "What" column is the Curse twin's (read for Curse), not read in SotSB `[?]` except
+  LoadChar, the join, ADDNPC, DESTROY ITEMS and the Items page:
+
+  | SotSB caller | Curse twin | What | Host |
+  | --- | --- | --- | --- |
+  | `tpov_00f8:1ceb` | `tpov_00a1:22a0` | LoadChar (both routines) | wired (`SotsbLoadRecalc`) |
+  | `tpov_00f8:2676` (`:0366`) | `tpov_00a1:360a` | the join | wired (`SotsbClassRecalc`) |
+  | `tpov_0050:3247` | `tpov_003c:2dca` | ADDNPC | wired |
+  | `tpov_0050:36c8` | `tpov_003c:32f9` | DESTROY ITEMS | wired, with the unready `:1c0f` |
+  | `tpov_0100:136a` (+ `:1c0f`) | `tpov_00af:1583` | the Items page | wired (`Trading.Recalculate` → `SotsbStatRecalc`) |
+  | `tpov_0100:078e`, `:1e57`, `:392a` | `tpov_00af:0697`, `:211c`, `:324b` (the carry test) | the items unit's other routines (`:078e` also runs the movement `tpov_0151:25ea`) `[?]` not read; the carry test | the shop is refused `[?]` |
+  | `tpov_006c:04c7` | `tpov_0045:17a2` | after a fight (defeat branch) | the fight's `Recalculate` (SotSB's fight is wired since s156) |
+  | `tpov_0072:17b8` | `tpov_0048:034c` | the after-combat step (read s157: Curse's shape, each creature through `tpov_0151:2141`, no duel branch) | `AfterCombat.RunCotab` with `SotsbStatRecalc` |
+  | `tpov_0079:0338` | `tpov_0057:0281` | the fight's turn loop | `FightKit.Recalculate` (set for a SotSB kit; no kit yet) |
+  | `tpov_0089:089e` | (none) | SotSB's own turn | the same, once the fight is ported |
+  | `tpov_0090:1544` (4, + `:1c0f` ×6) | `tpov_005a:1673` (4) | the fight's item picks / swaps | the same |
+  | `tpov_0097:09bf` | `tpov_005d:10e0` | the fight start | the same |
+  | `tpov_00a4:080a`, `:0bec` | `tpov_0064:0583`, `:07e8` | Spiritual Hammer and its pair | the effect engine's `Recalculate` (= the fight's) |
+  | `tpov_00c9:11dd`, `:16c7` | `tpov_008d:14eb`, `:19db` | the attack roll, the attack | `Fight.Recalculate` |
+  | `tpov_00ef:2653` (3) | `tpov_00a7:2830` | Modify | `SotsbModify` (ported since; s157 sweep) |
+  | `tpov_00ef:4a8e` (`:0366`) | `tpov_00a7:4d07` | Train (the hall) | `SotsbTraining` with the class recalculation (ported s156, sotsb-town.md §8) |
+  | `tpov_0113:1046` | `tpov_00ba:1928` | a spell effect | the fight's `[?]` |
+  | `tpov_013c:22a6` | `tpov_00c2:0f7f` | the cast rolls | `FightSpells` (the fight's) |
+  | `tpov_0164:0f49` (`:0366`) | `tpov_00fe:0eed` | the class change | the hall's Human Change (`PartyMenuFlow.SotsbHall`, ported since; s157 sweep) |
+  | (none) | `tpov_00c2:3d68` (`:03c6`) | Curse's Restoration | SotSB has no Restoration: its 117 names (DS:348B + 35·id) hold none, id 56 is Harm (`tpov_0113:3f02`); read s157 |
+
+  Party Tools recalculates with `SotsbStatRecalc` on SotSB (it fell to PoR's START 0x1758 on the 439-byte record).
+  The hooks skip a record that is not 439 bytes; the host's monster loader is SotSB's since s156 (`SotsbNpcLoader`,
+  `tpov_00f8:22e6`, sotsb-party.md §3). The character-view writer (`tpov_007d`) calls neither routine.
 - **Original bug fixed**: the class pass unreadies items after the stat pass counted them (as Curse's, "Stats of an
   unreadied item", original-bugs.md): with the fix both run again after an unready; `faithful` keeps the program's.
 
@@ -162,7 +234,7 @@ script 3).
 ## Open `[?]`
 
 - LoadChar's 0x6D test: 0x6D is the paladin's cures left and 0x114 the paladin level (`sotsb-party.md` §1, s155); 0x101 = 3 and the 0xEF / 0x6B test still read as bytes `[?]`.
-- Item type 0x49 (the join's bundle): the names of types 0x27 / 0x28 / 0x49 and the split.
+- Item type 0x49 (the join's bundle): the names of types 0x27 / 0x28 / 0x49 and its other readers (§2); the split is read (s156); the scroll lists and spend (s157).
 - `:04f3` (the gate before and between members) and `:09ca` (the icon of a non-NPC): not read.
 - The roster stem rule (`root:6a4a`) is taken as Curse's; not re-read.
 - An imported module's recalculation tables (DS segment) `[?]`: without a game folder the hooks stay unset (diagnostic

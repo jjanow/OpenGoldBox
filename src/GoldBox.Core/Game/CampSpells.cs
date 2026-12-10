@@ -54,9 +54,11 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>Curse's cell of the same check (<c>tpov_009d:03b1</c>: the word [DS:4FB2]+0x1CA = VM $4BE5).</summary>
     public const ushort CotabAntiMagicCell = 0x4BE5;
 
-    /// <summary>The game's no-magic cell: Curse's $4BE5 under Curse's handlers, else PoR's $49E5.</summary>
+    /// <summary>The game's no-magic cell: Curse's $4BE5 under Curse's and SotSB's handlers (SotSB <c>tpov_00e1:089c</c>:
+    /// the word [DS:67C6]+0x1CA), else PoR's $49E5.</summary>
     public static ushort NoMagicCell(EclMemory memory) =>
-        memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab ? CotabAntiMagicCell : AntiMagicCell;
+        memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
+            ? CotabAntiMagicCell : AntiMagicCell;
 
     public SpellTable Table { get; } = table;
 
@@ -69,6 +71,16 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public Func<EclCharacter, int, bool>? CotabCastable { get; init; }
 
+    /// <summary>
+    /// SotSB (set by the Client on a SotSB game): the castable test <c>tpov_0113:0000</c>(character, id, 0) the lists
+    /// <see cref="SotsbSpellLists"/> use (modes 0, 1, 5); it wins over <see cref="CotabCastable"/>. The learn table
+    /// <see cref="SotsbLearn"/> feeds mode 4.
+    /// </summary>
+    public Func<EclCharacter, int, bool>? SotsbCastable { get; init; }
+
+    /// <summary>SotSB's learn table DS:5851 (<see cref="SotsbSpellLists.LearnDsOffset"/>), null = not carried.</summary>
+    public IReadOnlyList<byte>? SotsbLearn { get; init; }
+
     private int Level(int spell) => Table[spell & 0x7F].Level;
 
     /// <summary>
@@ -79,6 +91,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     /// <summary>Curse's record: five slot bytes per class (cleric 0x12D, druid 0x132, magic-user 0x137).</summary>
     public static bool CotabSlots(EclCharacter c) => c.Layout?.Count(CreatureField.ClericSlots) >= 5;
+
+    /// <summary>SotSB's record (<see cref="CreatureLayout.Sotsb"/>): seven spell levels per class, 7 bytes apart from
+    /// +0x132 (docs/re/sotsb-spells.md §8).</summary>
+    public static bool SotsbSlots(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Sotsb);
 
     // ---- Checks (0x17B9D) -----------------------------------------------------------------------------------------
 
@@ -105,6 +121,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// 0x17831: minutes this character needs: base hours (0; 4 when any memorising or scribing is pending; 6 when a
     /// pending spell's level is above 2) × 60 + 15 × the sum of the pending levels (byte sums; memorised slots with
     /// bit 7, then bytes of readable items above 0x7F). The base hours go to record 0x2C.
+    /// SotSB (<c>tpov_00e1:0023</c>, record 0x69): a memorised level 0 counts 1, and a bundle (type 0x49) is read through
+    /// its pieces (the whole +0x3F chain), not its own bytes (<c>sotsb_scribe_oracle.py</c>).
     /// </summary>
     public ushort PrepMinutes(EclCharacter c)
     {
@@ -114,18 +132,21 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             if (c[Memorised + i] > 0x7F)
             {
                 byte l = (byte)Level(c[Memorised + i]);
+                if (l == 0 && SotsbSlots(c))
+                    l = 1; // SotSB tpov_00e1:0023: a memorised spell of level 0 counts 1 (its scroll bytes do not)
                 if (l > maxMem) maxMem = l;
                 sumMem += l;
             }
         foreach (var it in c.Items)
             if (Readable(it))
-                for (int k = 0; k < 3; k++)
-                    if (it[ScrollBytes + k] > 0x7F)
-                    {
-                        byte l = (byte)Level(it[ScrollBytes + k]);
-                        if (l > maxScr) maxScr = l;
-                        sumScr += l;
-                    }
+                foreach (int at in ScrollRecords(c, it, chain: true))
+                    for (int k = 0; k < 3; k++)
+                        if (it[at + ScrollBytes + k] > 0x7F)
+                        {
+                            byte l = (byte)Level(it[at + ScrollBytes + k]);
+                            if (l > maxScr) maxScr = l;
+                            sumScr += l;
+                        }
         byte hours = 0;
         if (sumMem > 0 || sumScr > 0)
             hours = 4;
@@ -133,6 +154,27 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             hours = 6;
         c[PrepHours] = hours;
         return (ushort)(hours * 60 + sumMem * 15 + sumScr * 15);
+    }
+
+    /// <summary>
+    /// The records of an item whose scroll bytes SotSB's camp reads, as offsets into the engine's item (a bundle's pieces
+    /// are appended after its own record, <see cref="SotsbScrolls"/>): a SotSB bundle (type 0x49) gives its pieces, not
+    /// itself; <paramref name="chain"/> walks the whole chain (<c>tpov_00e1:0023</c>), else the bundle's count +0x39
+    /// pieces (<c>:10a7</c>, <c>tpov_010c:095e</c>; a count past the chain would read a nil pointer `[?]`: the walk stops
+    /// there). Any other item (and every PoR / Curse item): itself.
+    /// </summary>
+    public static IEnumerable<int> ScrollRecords(EclCharacter c, byte[] item, bool chain)
+    {
+        if (!SotsbSlots(c) || item.Length <= SotsbScrolls.Type || item[SotsbScrolls.Type] != SotsbItems.BundleType)
+        {
+            yield return 0;
+            yield break;
+        }
+        int n = SotsbScrolls.Pieces(item);
+        if (!chain)
+            n = Math.Min(n, item[SotsbScrolls.Count]);
+        for (int p = 1; p <= n; p++)
+            yield return p * SotsbScrolls.Rec;
     }
 
     /// <summary>0x1798A: pending memorised slots (bit 7) become empty; record 0x2C := 0.</summary>
@@ -145,13 +187,16 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
         c[PrepHours] = 0;
     }
 
-    /// <summary>0x179CD: bit 7 cleared on every scroll byte of the character's readable items.</summary>
+    /// <summary>0x179CD: bit 7 cleared on every scroll byte of the character's readable items. SotSB's
+    /// <c>tpov_00e1:060c</c> (Scribe's No, the camp's party reset <c>:0700</c>): a bundle's count +0x39 pieces, not its
+    /// own bytes (<see cref="ScrollRecords"/>; <c>sotsb_scribe_oracle.py</c> "reset").</summary>
     public void ResetScribe(EclCharacter c)
     {
         foreach (var it in c.Items)
             if (Readable(it))
-                for (int k = 0; k < 3; k++)
-                    it[ScrollBytes + k] &= 0x7F;
+                foreach (int at in ScrollRecords(c, it, chain: false))
+                    for (int k = 0; k < 3; k++)
+                        it[at + ScrollBytes + k] &= 0x7F;
     }
 
     /// <summary>0x17A45: both resets for every party member (camp entry and exit, 0x196A0).</summary>
@@ -171,6 +216,13 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// keeps the magic-user list at 0x137); any other pair reads on from the cleric list as PoR's arithmetic does.</summary>
     public static byte SlotsFor(EclCharacter c, int cls, int level)
     {
+        if (SotsbSlots(c))
+        {
+            // SotSB tpov_00e1:0744: record[0x131 + 7·class + level] (class 0 cleric, 1 druid, 3 magic-user; signed
+            // bytes, unchecked like the program)
+            int so = 0x131 + 7 * (sbyte)cls + (sbyte)level;
+            return so >= 0 && so < c.Record.Length ? c[so] : (byte)0;
+        }
         if (CotabSlots(c))
         {
             // tpov_009d:0307 / :028e: record[0x12C + 5·class + level] (class 0 cleric, 1 druid, 2 magic-user; signed
@@ -209,7 +261,11 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             if (s > 0 && Table[s & 0x7F].Level == level && Table[s & 0x7F].CastClass == cls)
                 n++;
         }
-        return SlotsFor(c, cls, level) - n;
+        byte slots = SlotsFor(c, cls, level);
+        // SotSB tpov_00e1:0744 caps the count at the slot byte (never below 0)
+        if (SotsbSlots(c) && n > slots)
+            n = slots;
+        return slots - n;
     }
 
     /// <summary>
@@ -218,6 +274,15 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public static bool HasSlots(EclCharacter c)
     {
+        if (SotsbSlots(c))
+        {
+            // SotSB tpov_00e1:0ac3: classes 0..3 (2 has no slots in play), levels 1..7
+            for (int sc = 0; sc <= 3; sc++)
+                for (int l = 1; l <= 7; l++)
+                    if (SlotsFor(c, sc, l) != 0)
+                        return true;
+            return false;
+        }
         bool cotab = CotabSlots(c); // tpov_009d:05d4: classes 0..2 (cleric, druid, magic-user), levels 1..5
         for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
             for (int l = 1; l <= (cotab ? 5 : 3); l++)
@@ -263,7 +328,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>
     /// 0x1838C's choice of a scroll spell: known (0x32 + id ≠ 0) → refused; a readable item with that spell pending →
     /// refused; no slot byte for the spell's class and level → refused. Else the first byte equal to the spell (not
-    /// pending) on any item, readable or not, gets bit 7.
+    /// pending) on any item, readable or not, gets bit 7. SotSB (<c>tpov_00e1:10a7</c>): a bundle is read through its
+    /// count +0x39 pieces in both passes (<see cref="ScrollRecords"/>; <c>sotsb_scribe_oracle.py</c>).
     /// </summary>
     public ScribeResult MarkScribe(EclCharacter c, int spell)
     {
@@ -271,19 +337,21 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             return ScribeResult.AlreadyKnown;
         foreach (var it in c.Items)
             if (Readable(it))
-                for (int k = 0; k < 3; k++)
-                    if (it[ScrollBytes + k] > 0x7F && (it[ScrollBytes + k] & 0x7F) == spell)
-                        return ScribeResult.AlreadyScribing;
+                foreach (int at in ScrollRecords(c, it, chain: false))
+                    for (int k = 0; k < 3; k++)
+                        if (it[at + ScrollBytes + k] > 0x7F && (it[at + ScrollBytes + k] & 0x7F) == spell)
+                            return ScribeResult.AlreadyScribing;
         var t = Table[spell];
         if (SlotsFor(c, t.CastClass, t.Level) == 0)
             return ScribeResult.NoSlot;
         foreach (var it in c.Items)
-            for (int k = 0; k < 3; k++)
-                if (it[ScrollBytes + k] == spell)
-                {
-                    it[ScrollBytes + k] |= 0x80;
-                    return ScribeResult.Marked;
-                }
+            foreach (int at in ScrollRecords(c, it, chain: false))
+                for (int k = 0; k < 3; k++)
+                    if (it[at + ScrollBytes + k] == spell)
+                    {
+                        it[at + ScrollBytes + k] |= 0x80;
+                        return ScribeResult.Marked;
+                    }
         return ScribeResult.Marked;
     }
 
@@ -299,6 +367,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public List<CampSpellRow> List(EclCharacter c, ListKind kind, Func<byte[], int>? itemSlot = null)
     {
+        // SotSB: tpov_0113:0b3e modes 0, 1, 5 (:05d3); its scroll modes 3 / 6 below (SotsbScrolls).
+        if (SotsbCastable is { } sc && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
+            return SotsbSpellLists.Build((int)kind, c, Table, id => sc(c, id), SotsbLearn);
         // Curse: tpov_00c2:0a74 modes 0, 1, 5 (:05b9); the scroll modes 3 / 6 below with Curse's identification.
         if (CotabCastable is { } castable && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
             return CotabSpellLists.Build((int)kind, c, Table, id => castable(c, id));
@@ -323,6 +394,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             case ListKind.OnScrolls:
             case ListKind.ToScribe:
                 bool forScribe = kind == ListKind.ToScribe;
+                if (SotsbCastable is not null)
+                    return SotsbScrollList(c, forScribe ? 6 : 3, null, itemSlot, inFight: false);
                 foreach (var it in c.Items)
                 {
                     if (!Readable(it))
@@ -344,6 +417,21 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
         }
         return WithHeadings(rows, Level);
     }
+
+    /// <summary>
+    /// SotSB's scroll lists, <c>tpov_0113:0b3e</c> modes 2 (the item <paramref name="item"/>), 7 (its pieces, a bundle),
+    /// 3 and 6 (every readable item; 6 only the bytes above 0x80) through <see cref="SotsbScrolls.List"/>: the reader's
+    /// castable test from a scroll <c>tpov_0113:0000</c>(c, byte, 1) (<paramref name="inFight"/>: DS:67E7 = 5), the item
+    /// class byte of the identification from <paramref name="itemSlot"/> (by type).
+    /// </summary>
+    public List<CampSpellRow> SotsbScrollList(EclCharacter c, int mode, byte[]? item, Func<byte[], int>? itemSlot, bool inFight) =>
+        SotsbScrollList(Table, c, mode, item, itemSlot, inFight);
+
+    /// <inheritdoc cref="SotsbScrollList(EclCharacter, int, byte[], Func{byte[], int}, bool)"/>
+    public static List<CampSpellRow> SotsbScrollList(SpellTable table, EclCharacter c, int mode, byte[]? item,
+        Func<byte[], int>? itemSlot, bool inFight) =>
+        SotsbScrolls.List(mode, c, table, item, b => FightSpells.SotsbCanCast(table[b & 0x7F].CastClass, c, true, inFight),
+            t => itemSlot is null ? 0 : itemSlot(SotsbScrolls.OfType(t)));
 
     /// <summary>
     /// List kind 2, a scroll's spells (0x275B4 → 0x27466(0), read s38): the scroll used (DS:6B80) identifies itself
@@ -419,6 +507,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public int FinishScribe(EclCharacter c, ref bool done, Action<EclCharacter, int> finished, bool asProgram = false)
     {
+        if (SotsbSlots(c))
+            return FinishScribeSotsb(c, ref done, finished, asProgram);
         var items = c.Items.ToList();
         bool dropped = false;
         foreach (var it in items)
@@ -447,6 +537,78 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             }
         }
         return 0;
+    }
+
+    /// <summary>
+    /// SotSB's finish <c>tpov_010c:095e</c>(var done, c): Curse's <c>tpov_00b6:0a22</c> on SotSB's items. Each readable
+    /// item in turn, until a level is found: a bundle (type 0x49) through its count +0x39 pieces (each piece's bytes
+    /// +0x3C..+0x3E), another item its own bytes. A byte above 0x80: not done yet, the spell is learnt (book 0x70 + id
+    /// := 1), the scroll spent (<see cref="SotsbScrolls.Spend"/>, <c>tpov_0113:647f</c>), the rest time shown
+    /// (<c>tpov_010c:0553</c>) and the scribed message (<c>tpov_0113:6628</c>) through <paramref name="finished"/>, done;
+    /// once done, its spell's level ends the scan (a level of 0 does not). The walk goes on along the pieces as they
+    /// were linked when it started (a spent piece that left the chain keeps its link; the count read at the start).
+    /// Another item dropped by the spend ends the scan in the program, as Curse's (<paramref name="asProgram"/>; the
+    /// engine goes on, <c>original-bugs.md</c> "Scribing finish after a used-up scroll").
+    /// </summary>
+    private int FinishScribeSotsb(EclCharacter c, ref bool done, Action<EclCharacter, int> finished, bool asProgram)
+    {
+        foreach (var it in c.Items.ToList())
+        {
+            if (!Readable(it))
+                continue;
+            bool bundle = it[SotsbScrolls.Type] == SotsbItems.BundleType;
+            // the records the walk reads: copies of the pieces (a bundle) or the item itself, kept up to date with the
+            // spends below as the program's memory would be
+            var recs = bundle
+                ? ScrollRecords(c, it, chain: false).Select(at => it.AsSpan(at, SotsbScrolls.Rec).ToArray()).ToList()
+                : [it];
+            byte[] live = it;
+            bool cut = false;
+            foreach (var r in recs)
+                for (int k = 0; k < 3; k++)
+                {
+                    byte b = r[ScrollBytes + k];
+                    if (b <= 0x80)
+                        continue;
+                    if (done)
+                    {
+                        if (Level(b) is var l and not 0)
+                            return l;
+                        continue;
+                    }
+                    int sp = b & 0x7F;
+                    c[Known + sp] = 1;
+                    if (bundle)
+                    {
+                        // :647f spends the first piece holding the spell, its last such byte
+                        foreach (var q in recs)
+                            if (LastWith(q, sp) is var at and >= 0)
+                            {
+                                q[ScrollBytes + at] = 0;
+                                break;
+                            }
+                    }
+                    int j = c.Items.IndexOf(live);
+                    SotsbScrolls.Spend(c, live, sp);
+                    if (j >= 0 && j < c.Items.Count && !c.Items.Contains(live))
+                        live = c.Items[j];
+                    finished(c, sp);
+                    done = true;
+                    cut = !bundle && asProgram && !c.Items.Contains(it); // the program: the removed item's link is nil
+                }
+            if (cut)
+                return 0;
+        }
+        return 0;
+    }
+
+    private static int LastWith(byte[] rec, int spell)
+    {
+        int found = -1;
+        for (int k = 0; k < 3; k++)
+            if ((rec[ScrollBytes + k] & 0x7F) == spell)
+                found = k;
+        return found;
     }
 
     /// <summary>

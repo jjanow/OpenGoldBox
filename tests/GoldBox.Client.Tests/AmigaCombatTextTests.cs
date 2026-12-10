@@ -44,7 +44,7 @@ public class AmigaCombatTextTests
         // Curse's own texts (CombatText.CotabOnly, s115) are in neither PoR program.
         foreach (var m in CombatText.CotabOnly)
             Assert.Null(program.Text("CombatMsg." + m));
-        var keys = Enum.GetValues<CombatMsg>().Where(m => !CombatText.CotabOnly.Contains(m)).Select(m => "CombatMsg." + m)
+        var keys = Enum.GetValues<CombatMsg>().Where(m => !CombatText.CotabOnly.Contains(m) && !CombatText.SotsbOnly.Contains(m)).Select(m => "CombatMsg." + m)
             .Concat(EffectTexts.All).ToList();
         var missing = new List<string>();
         int found = 0;
@@ -60,8 +60,8 @@ public class AmigaCombatTextTests
         }
         Assert.Equal(NotOnAmiga.Order(), missing.Order());
         Assert.Equal(keys.Count - NotOnAmiga.Length, found);
-        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count, text.FromGame);
-        foreach (var m in Enum.GetValues<CombatMsg>().Where(m => !CombatText.CotabOnly.Contains(m)))
+        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count, text.FromGame);
+        foreach (var m in Enum.GetValues<CombatMsg>().Where(m => !CombatText.CotabOnly.Contains(m) && !CombatText.SotsbOnly.Contains(m)))
         {
             Assert.Equal(program.Text("CombatMsg." + m), text.Show(m, amiga: true));
             Assert.Equal(program.Text("CombatMsg." + m)!.ToUpperInvariant(), text.Show(m, amiga: false));

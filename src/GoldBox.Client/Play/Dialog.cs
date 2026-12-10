@@ -13,9 +13,12 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
 
     public object? Ask(PlayerRequest request) => ask(request);
 
-    /// <summary>A menu on the bottom line; the answer is the item index, or a <see cref="ChoiceRequest"/> member answer.</summary>
+    /// <summary>A menu on the bottom line; the answer is the item index, or a <see cref="ChoiceRequest"/> member answer.
+    /// <paramref name="sotsbMembers"/>: SotSB's member keys (<see cref="ChoiceRequest.SotsbMembers"/>, Up / Down);
+    /// <paramref name="pickFirst"/>: <see cref="ChoiceRequest.ExtendedKeysPickFirst"/>.</summary>
     public int Menu(IReadOnlyList<string> items, string? prompt = null, int? cancel = null, bool partySelect = false,
-        string? memberLetters = null, bool animates = false, Func<byte, int?>? extendedKeys = null) =>
+        string? memberLetters = null, bool animates = false, Func<byte, int?>? extendedKeys = null,
+        bool sotsbMembers = false, bool pickFirst = false) =>
         ask(new ChoiceRequest(null, items, false, cancel)
         {
             MenuPrompt = prompt?.TrimEnd(), // the program's prompts carry a trailing space; the screen adds one
@@ -23,7 +26,8 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
             MemberLetters = memberLetters,
             Animates = animates, // the menu routine's flag [bp+0xA]: the picture window's animation runs while it waits
             ExtendedKeys = extendedKeys,
-        }) is int i ? i : cancel ?? 0;
+            ExtendedKeysPickFirst = pickFirst,
+        }.SotsbMembers(sotsbMembers)) is int i ? i : cancel ?? 0;
 
     /// <summary>
     /// The menu helper GAME.OVR 0x8B57 (002B:0061) as the venue exit questions call it (Return flag [bp+8] = 0): the
@@ -36,8 +40,10 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
     /// s48)</b>: the keyboard's Return answers the lit word, as the pad's Confirm and a click do; Escape still does
     /// nothing (shop-format.md "Exit").
     /// </summary>
-    public int MenuHelper(IReadOnlyList<string> items) =>
-        ask(new ChoiceRequest(null, items, false) { PartySelect = true, ExtendedKeysPickFirst = true }) is int i ? i : 0;
+    /// SotSB's helper <c>tpov_007d:193e</c> is the same loop on its member pick <c>tpov_0100:39ae</c>
+    /// (<paramref name="sotsb"/>: Up / Down the previous / next member, every other extended key the head).
+    public int MenuHelper(IReadOnlyList<string> items, bool sotsb = false) =>
+        ask(new ChoiceRequest(null, items, false) { PartySelect = true, ExtendedKeysPickFirst = true }.SotsbMembers(sotsb)) is int i ? i : 0;
 
     /// <summary>A vertical list in the text window under <paramref name="prompt"/>; the answer is the index.</summary>
     public int List(string? prompt, IReadOnlyList<string> items, int? cancel = null) =>

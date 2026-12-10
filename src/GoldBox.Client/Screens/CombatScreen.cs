@@ -31,6 +31,9 @@ public sealed class CombatScreen
 
     /// <summary>Curse's item name routine (<c>ItemNames.Compose</c>'s <c>cotab</c>).</summary>
     public bool CotabItemNames { get; init; }
+
+    /// <summary>SotSB's item names (<c>tpov_0151:0438</c>, <see cref="ItemNames.Compose"/>).</summary>
+    public bool SotsbItemNames { get; init; }
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly ListPage _list = new();
 
@@ -125,6 +128,8 @@ public sealed class CombatScreen
             {
                 if (click.Right)
                     return GameAction.Cancel;
+                if (Sotsb && row == MenuRow)
+                    return GameAction.Confirm; // SotSB: its line's one word, " Done"
                 if (SquareAt(click.X, click.Y) is { } sq && Position(_view.Current) is { } me)
                 {
                     if (sq == me)
@@ -282,6 +287,8 @@ public sealed class CombatScreen
                     if (_view.Page is { } entered)
                         Highlight.ListEntered(entered.Selected, entered.Rows.Count);
                 }
+                if (pr.StartEntry is { } startEntry)
+                    Highlight.Index = startEntry; // SotSB: DS:8A61 as the program left it (PageRequest.StartEntry)
                 _selected = Highlight.Start(pr.Entries.Count);
                 break;
             case KeyRequest { AsMenu: true } km:
@@ -338,6 +345,47 @@ public sealed class CombatScreen
     /// a diagonal) and the four diagonal actions (keypad Home / PgUp / End / PgDn, the right stick).</summary>
     /// <summary>The fight runs Curse's program (its menu keys, <see cref="FightMenu.CotabMenuKey"/>).</summary>
     private bool Curse => _view.Fight?.Program == FightProgram.Cotab;
+
+    /// <summary>The fight runs SotSB's program (<see cref="Fight.Sotsb"/>: Curse's kit shape with SotSB's own menu, Aim
+    /// and Move).</summary>
+    private bool Sotsb => _view.Fight?.Sotsb == true;
+
+    /// <summary>
+    /// SotSB's keys at a fight menu line before the shared ones (<see cref="DecideChoice"/>): the menu routine
+    /// <c>tpov_016b:03c9</c> moves the lit entry with '4' / '6' as with Left / Right (two or more entries); at the turn
+    /// menu (<c>tpov_0089:0a05</c>) space is "party back to manual" (<see cref="FightCommand.PartyToManual"/>) and Alt-A
+    /// is Alt-Q (everyone quick; its set CS:0x0D23). Null: the key is left to the shared handling.
+    /// </summary>
+    private object? SotsbMenuKey(ChoiceRequest c, ActionInput input, int n)
+    {
+        if (input.NewInput is not (InputDevice.Keyboard, var name))
+            return null;
+        if (n >= 2 && name is "D4" or "NumPad4")
+        {
+            _selected = (_selected + n - 1) % n;
+            return null;
+        }
+        if (n >= 2 && name is "D6" or "NumPad6")
+        {
+            _selected = (_selected + 1) % n;
+            return null;
+        }
+        // Aim's menu (tpov_00c9:2c85) allows extended keys, and Aim (:37db) drops every key the routine returns as
+        // extended (DS:8A62 set, the CMP at :390e; s156 lane F3, under the oracle): the cursor keys and the digits
+        // through DS:33ED do nothing (Left / Right and '4' / '6' move the lit entry inside the routine, above).
+        if (_view.Mode == CombatMode.Aim && c.MenuPrompt is not null)
+            return name is "Down" or "Up" or "Home" or "End" or "PageUp" or "PageDown" or "D1" or "D2" or "D3" or "D5" or "D7"
+                or "D8" or "D9" or "NumPad1" or "NumPad2" or "NumPad3" or "NumPad5" or "NumPad7" or "NumPad8" or "NumPad9"
+                or "Add" ? AimKey.Other : null;
+        if (!IsMainMenu(c))
+            return null;
+        return name switch
+        {
+            "Space" => CombatChooser.AnswerPartyManual,
+            "Alt+A" => CombatChooser.AnswerAllQuick,
+            _ => null,
+        };
+    }
 
     /// <summary>Space at the Aim menu of either program (PoR 0x15D53, Curse <c>tpov_008d:3b25</c>): the menu routine
     /// returns it and Aim has no use for it, so its last step is made again (<see cref="AimKey.Other"/>).</summary>
@@ -430,7 +478,9 @@ public sealed class CombatScreen
                     answer = new MoveInput(d);
                     return true;
                 }
-                if (input.Pressed(GameAction.Confirm))
+                // SotSB's Move tpov_0089:1194 is a menu line with one word, " Done": D (or Return, the lit word's
+                // letter) ends it as Return does.
+                if (input.Pressed(GameAction.Confirm) || (Sotsb && input.NewInput is (InputDevice.Keyboard, "D")))
                 {
                     answer = MoveInput.Return;
                     return true;
@@ -467,7 +517,7 @@ public sealed class CombatScreen
         // entry, as its menu routine tpov_0104:03d8 does (the arrows are no menu keys there). The pad keeps its D-pad on
         // the lit entry and steps with the right stick's diagonals; the mouse and the pad also reach every step
         // through MOVE (the same routine, reading the key itself).
-        if (IsMainMenu(c) && Curse)
+        if (IsMainMenu(c) && Curse && !Sotsb)
         {
             if (CotabStep(input) is int d)
             {
@@ -479,10 +529,19 @@ public sealed class CombatScreen
             if (input.NewInput is (InputDevice.Keyboard, "OemPeriod"))
                 _selected = (_selected + 1) % n;
         }
+        // SotSB's menu routine tpov_016b:03c9 (every menu line of its fight): Left / Right (the arrows, MenuLeft /
+        // MenuRight below) and the digits '4' / '6' move the lit entry when the line has two or more; ',' and '.' do
+        // nothing; any other cursor key is read again by its callers (the turn menu tpov_0089:0a05: no stepping from
+        // the line; Aim tpov_00c9:37db: no cursor walk). Space at the turn menu puts the party back under the player.
+        if (Sotsb && SotsbMenuKey(c, input, n) is { } sotsbAnswer)
+        {
+            answer = sotsbAnswer;
+            return true;
+        }
         // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the
         // cursor walk, Manual (FightMenu.CotabAimKey). Another extended key ('5', the backslash, a function key) is
         // one the program's Aim does nothing with, which there makes the last Next / Prev again (AimKey.Other).
-        if (Curse && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
+        if (Curse && !Sotsb && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
         {
             answer = aimAnswer;
             return true;
@@ -603,6 +662,11 @@ public sealed class CombatScreen
     /// <summary>The entries after the prompt: Target (when Core offers it on the cursor's square), Center, Exit.</summary>
     private List<(string Word, int Item)> CursorItems(CombatCursorRequest cr)
     {
+        // SotSB's walk (tpov_00c9:302d): one word, "Target" (CS:300E) where a target can be taken, else "Exit" (CS:3015)
+        if (Sotsb)
+            return cr.View.TargetOffered
+                ? [(_text[CombatMsg.Target].Trim(), 0)]
+                : [(_text.Words(CombatMsg.AimCenterExit).ElementAtOrDefault(1) ?? "EXIT", 2)];
         var l = new List<(string, int)>();
         if (cr.View.TargetOffered)
             l.Add((_text[CombatMsg.Target].Trim(), 0));
@@ -654,6 +718,8 @@ public sealed class CombatScreen
     {
         answer = null;
         _cursorReturn = false;
+        if (Sotsb)
+            return DecideCursorSotsb(cr, input, out answer);
         if (Direction(input) is { } d)
         {
             answer = new ManualInput(d);
@@ -690,6 +756,35 @@ public sealed class CombatScreen
                     return true;
                 }
         return false;
+    }
+
+    /// <summary>
+    /// SotSB's walk <c>tpov_00c9:302d</c> through the menu routine <c>tpov_016b:03c9</c> with extended keys and one
+    /// word: the cursor keys (Left / Right too: one entry) and the digits step; space and '5' (0x20 through DS:33ED)
+    /// re-centre the view on the cursor (no step); Return is the word's hotkey (Target where offered, else Exit); T
+    /// only where Target is shown, E only where Exit is; Escape always leaves (docs/re/sotsb-party.md §8).
+    /// </summary>
+    private bool DecideCursorSotsb(CombatCursorRequest cr, ActionInput input, out object? answer)
+    {
+        answer = null;
+        bool offered = cr.View.TargetOffered;
+        if (Direction(input) is { } d)
+            answer = new ManualInput(d);
+        else if (input.Pressed(GameAction.Confirm))
+        {
+            _cursorReturn = true;
+            answer = offered ? ManualInput.Target : ManualInput.Exit;
+        }
+        else if (input.Pressed(GameAction.Cancel))
+            answer = ManualInput.Exit;
+        else if (input.NewInput is (InputDevice.Keyboard, "Space" or "D5" or "NumPad5")
+                 || input.Pressed(GameAction.NextMember) || input.Pressed(GameAction.PreviousMember)) // the pad's shoulders
+            answer = CursorEntry(cr, 1);
+        else if (input.NewInput is (InputDevice.Keyboard, "T") && offered)
+            answer = ManualInput.Target;
+        else if (input.NewInput is (InputDevice.Keyboard, "E") && !offered)
+            answer = ManualInput.Exit;
+        return answer is not null;
     }
 
     // ---- Character pages (View, Items, drop money) -------------------------------------------------------------------
@@ -1077,7 +1172,10 @@ public sealed class CombatScreen
     {
         if (_art.AmigaGround is not { } g)
         {
-            SwapGrey(f);
+            // SotSB keeps the EGA palette in its fight (DOSBox-X s156, the fight start of script 16: the ground shows
+            // colour 8 dark grey, the panel and row 24 colour 0 black), where PoR and Curse swap 0 and 8.
+            if (!Sotsb)
+                SwapGrey(f);
             return;
         }
         int frameZero = Chrome.AmigaFrame?.Zero ?? -1;
@@ -1311,7 +1409,7 @@ public sealed class CombatScreen
             if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
-                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames), true, Chrome.Green);
+                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames), true, Chrome.Green);
                 cursorRow = box.Row;
                 int left = _view.WeaponTyped ?? int.MaxValue; // typed while DS:4A00 is set (CombatChooser.ShowPanel)
                 for (int row = 7; row <= 9; row++)
@@ -1375,6 +1473,13 @@ public sealed class CombatScreen
                 && !AmigaView.On:
                 DrawCursorMenu(f, sc, lit);
                 break;
+            case CombatMoveRequest m when Sotsb:
+                // SotSB's Move tpov_0089:1194: the menu routine tpov_016b:03c9 with the prompt "Move/Attack, Move Left
+                // = n" in the prompt colour and the one word " Done", lit (DOSBox-X s156).
+                DrawMenu(f, SotsbMoveMenu(m.MovementLeft), 0);
+                if (input.LastDevice != InputDevice.Keyboard)
+                    Text(f, 0, StatusRow, Fit(MoveHint(input), 40), Chrome.Grey);
+                break;
             case CombatMoveRequest m:
                 // DOSBox-X: Move's prompt (0xA1BB) and the moves left in green on the menu row.
                 Text(f, 0, MenuRow, Fit(_text[CombatMsg.MoveLeft] + m.MovementLeft.ToString(CultureInfo.InvariantCulture), 40), Chrome.Green);
@@ -1395,6 +1500,13 @@ public sealed class CombatScreen
                     Text(f, 0, StatusRow, Fit(AltHint(input), 40), Chrome.Grey);
                 break;
             }
+            case KeyRequest { Prompt: { Length: > 0 } keyPrompt } kr:
+                // The program's own prompt (SotSB's ageing pages: root:5e1d, row 24 column 0, colour 13); the pad's
+                // hint under it.
+                Text(f, 0, MenuRow, Fit(keyPrompt, 40), kr.Colour ?? PromptColour);
+                if (input.LastDevice == InputDevice.Gamepad)
+                    Text(f, 0, StatusRow, "PRESS A", Chrome.Grey);
+                break;
             case KeyRequest:
                 Text(f, 0, MenuRow, input.LastDevice == InputDevice.Gamepad ? "PRESS A" : "PRESS A KEY", PromptColour);
                 break;
@@ -1462,6 +1574,14 @@ public sealed class CombatScreen
         }
         CurseLit(f, c.Items, start, selected);
     }
+
+    /// <summary>SotSB's Move line as a menu (prompt and the word " Done"; <see cref="DrawLines"/>).</summary>
+    private ChoiceRequest SotsbMoveMenu(int movementLeft) =>
+        new(null, [_text[CombatMsg.SotsbMoveDone].Trim()], false)
+        {
+            // the word's own leading space goes to the prompt, so the lit box starts at its hotkey
+            MenuPrompt = _text[CombatMsg.MoveLeft] + movementLeft.ToString(CultureInfo.InvariantCulture) + " ",
+        };
 
     private bool IsMainMenu(ChoiceRequest c) => _view.Mode == CombatMode.Menu && c.MenuPrompt is null;
 

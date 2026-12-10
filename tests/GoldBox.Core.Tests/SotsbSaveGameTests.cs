@@ -266,6 +266,26 @@ public sealed class SotsbSaveGameTests
         Assert.Equal(2, g.Memory.Disk);
     }
 
+    /// <summary>A host on an imported module (no data segment): the recalculations come from its rules files
+    /// (PorGame.SotsbRecalc, the VM's hooks), and LOADMON's record from SotSB's loader (439 bytes, 0x43-byte items).</summary>
+    [SotsbHostFact]
+    public void A_host_on_the_module_recalculates_and_loads_sotsb_monsters()
+    {
+        var (dir, _) = TestImportCache.Import("sotsb-module", Dir, importer: (gd, o) => SotsbImporter.Import(gd, o));
+        var content = GameModule.OpenContent(dir);
+        var g = PorGame.FromSotsbSave(content, StandInArt(), Path.Combine(dir, "saves", "a.json"), Player(), 1);
+        Assert.NotNull(g.SotsbRecalc);
+        Assert.NotNull(g.Vm.SotsbStatRecalc);
+        Assert.NotNull(g.Vm.SotsbReady);
+        Assert.NotNull(g.Vm.SotsbItemHandler);
+        Assert.DoesNotContain(g.Vm.Diagnostics, d => d.Contains("2141") || d.Contains("0366"));
+        g.Encounter.ClearMonsters();
+        g.Encounter.LoadMonster(1, 1, 1);
+        var m = Assert.Single(g.Encounter.State.Monsters);
+        Assert.Equal(EclCharacter.SotsbRecordSize, m.Record.Length);
+        Assert.All(m.Items, i => Assert.Equal(0x43, i.Length));
+    }
+
     /// <summary>A SotSB fight on the kit from the folder's rules (sotsb-party.md §4b "Wiring"): save A's party against
     /// monsters on the 3D arena (fight start and placement on SotSB's tables), the round start with the square scan on
     /// the fight's map and SotSB's turn order.</summary>
@@ -274,7 +294,7 @@ public sealed class SotsbSaveGameTests
     {
         var content = new GoldBox.Data.Games.SotsbGameDirectory(Dir);
         var g = PorGame.FromSotsbSave(content, StandInArt(), SaveA, Player(), 1);
-        Assert.Null(PorFight.Kit(content)); // not given to hosts until SotSB's stat recalculation is ported
+        Assert.True(PorFight.Kit(content) is { Sotsb: true }); // the host gets the kit (s156)
         var kit = GoldBox.Data.Sotsb.SotsbFight.Kit(content.RulesTables()!, content.ItemTypes()!)!;
         Assert.True(kit.Sotsb);
         kit.Recalculate = _ => { }; // stand-in: SotSB's recalculation is not ported (PoR's does not fit the record)
@@ -288,6 +308,8 @@ public sealed class SotsbSaveGameTests
         var fight = kit.Create(g.Memory, g.Encounter.State, g.Rng.Next, area);
         Assert.True(fight.Sotsb);
         Assert.True(fight.List.Count > 6);
+        Assert.Equal(Fight.CotabIdleRounds, fight.State.RoundLimit); // tpov_0097:15d5: DS:8DC8 = 15
+        Assert.True(((CombatMap)fight.Geometry).Sotsb); // SotSB's probe, body types and placement
         // The round's own steps (Fight.Round with Sotsb); the turns are left out: they run Curse's AI, which does not
         // fit SotSB's record yet (its memorised-spell slots) [?].
         var map = Assert.IsType<CombatMap>(fight.Geometry);
@@ -323,6 +345,23 @@ public sealed class SotsbSaveGameTests
         demo.RunSotsbBegin();
         Assert.NotEqual(EclStopReason.Fault, demo.EntryRun.Reason);
         Assert.Equal((3, 1), (demo.Vm.CurrentScript, (int)demo.Memory.Disk));
+    }
+
+    [SotsbHostFact]
+    public void The_area_jump_enters_the_script_on_its_disk_at_the_square()
+    {
+        var content = new SotsbContent(Dir);
+        // nobody in play: the entry leaves at once (tpov_0050:3d56); with save A's party it enters the script's map
+        var empty = PorGame.EnterSotsb(content, StandInArt(), 16, 3, 3, 0, Player(), 1);
+        Assert.Null(empty.Loop.Map);
+        var party = PorGame.LoadSotsbSave(content, StandInArt(), SaveA, Player(), 1).Memory.Party;
+        var g = PorGame.EnterSotsb(content, StandInArt(), 16, 3, 3, 0, Player(), 1, party: party);
+        Assert.NotEqual(EclStopReason.Fault, g.EntryRun.Reason);
+        Assert.NotNull(g.Loop.Map);
+        Assert.Equal(6, g.Memory.Party!.Members.Count);
+        Assert.Equal(16, g.Vm.CurrentScript);
+        Assert.Equal(content.ScriptDisk(16), g.Memory.Disk);
+        Assert.Throws<ArgumentException>(() => PorGame.EnterSotsb(content, StandInArt(), 250, 0, 0, 0, Player(), 1));
     }
 
     [SotsbHostFact]

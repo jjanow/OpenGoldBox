@@ -19,8 +19,10 @@ public static class ItemNames
     /// <paramref name="cotab"/>: Curse's routine (<c>tpov_00ed:0466</c>, docs/re/cotab-items.md "Item names"), whose one
     /// new branch keeps the two ammunition types' plural off for word 0x87 as well as 0xB1.
     /// </summary>
-    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false)
+    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false, bool sotsb = false)
     {
+        if (sotsb)
+            return ComposeSotsb(item, word, detect);
         var s = new StringBuilder();
         if (detect && ((sbyte)item[Plus] > 0 || (sbyte)item[SaveBonus] > 0 || item[Cursed] != 0))
             s.Append("* ");
@@ -45,6 +47,59 @@ public static class ItemNames
                 || (k == 2 && (vis & 1) == 0)
                 || (k == 3 && type == 0x56)
                 || (type is 0x49 or 0x1C && item[0x31] != 0xB1 && !(cotab && item[0x31] == 0x87)));
+            if (plural)
+            {
+                s.Append("s ");
+                done = true;
+            }
+            else
+                s.Append(' ');
+        }
+        return s.Length > 40 ? s.ToString(0, 40) : s.ToString();
+    }
+
+    /// <summary>SotSB's item type 0x49: no count before the name; its second word is the count (<see cref="ComposeSotsb"/>).</summary>
+    public const byte SotsbCountedType = 0x49;
+
+    /// <summary>
+    /// SotSB's name routine <c>tpov_0151:0438</c> (read s156; DOSBox-X s156: "30 ARROWS +1" on the treasure's Take list):
+    /// "* " under detect magic for a magical item, the count and a space unless the type is 0x49, then the visible words
+    /// from the third down (type 0x49's second word is the count itself), each followed by "s " for the plural or " ".
+    /// The plural (count ≥ 2, once): the only visible word; the first word when more than the first two are visible or
+    /// the type is 0x49; the second word when the first is hidden; the third word of types 0x1E (arrows), 0x05 and 0x0C
+    /// (bolts) unless byte 0x31 is 0x5D. PoR's 0x56 and 0x49 / 0x1C cases are gone. `[?]` The routine's second argument
+    /// (a start from one of two program strings by byte 0x34) is not read: its callers for the lists pass 0.
+    /// </summary>
+    public static string ComposeSotsb(byte[] item, Func<int, string?> word, bool detect = false)
+    {
+        var s = new StringBuilder();
+        if (detect && ((sbyte)item[Plus] > 0 || (sbyte)item[SaveBonus] > 0 || item[Cursed] != 0))
+            s.Append("* ");
+        int count = item[Count];
+        byte type = item[Type];
+        if (count != 0 && type != SotsbCountedType)
+            s.Append(count.ToString(CultureInfo.InvariantCulture)).Append(' ');
+        int vis = 0;
+        for (int k = 1; k <= 3; k++)
+            if (item[Type + k] != 0 && (item[Hidden] >> (3 - k) & 1) == 0)
+                vis |= 1 << (k - 1);
+        bool done = false;
+        for (int k = 3; k >= 1; k--)
+        {
+            if ((vis >> (k - 1) & 1) == 0)
+                continue;
+            if (type == SotsbCountedType && k == 2)
+                s.Append(count.ToString(CultureInfo.InvariantCulture));
+            else
+            {
+                int w = item[Type + k];
+                s.Append(word(w) ?? "#" + w.ToString(CultureInfo.InvariantCulture));
+            }
+            bool plural = count >= 2 && !done && (
+                1 << (k - 1) == vis
+                || (k == 1 && (vis > 4 || type == SotsbCountedType))
+                || (k == 2 && (vis & 1) == 0)
+                || (k == 3 && type is 0x1E or 0x05 or 0x0C && item[0x31] != 0x5D));
             if (plural)
             {
                 s.Append("s ");
