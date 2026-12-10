@@ -3,7 +3,7 @@ using GoldBox.Data.Module.Por;
 
 namespace GoldBox.Data.Module.Cotab;
 
-/// <summary>What the Curse Amiga art import wrote and left out.</summary>
+/// <summary>What the Curse (or Secret of the Silver Blades) Amiga art import wrote and left out.</summary>
 public sealed class CotabAmigaArtReport
 {
     /// <summary>Documents written (one per container, bank and id).</summary>
@@ -35,6 +35,12 @@ public sealed class CotabAmigaArtReport
 /// the interface library <c>ALWAYS.TLB</c> (no DOS asset; the Client draws Curse's DOS frame). The palettes: the program
 /// sets only <c>ALWAYS.TLB</c> 0 (every picture's) and 87 (fights), <see cref="Palettes"/>.
 /// </para>
+/// <para>
+/// Secret of the Silver Blades Amiga v1.0 (s160, docs/re/sotsb-amiga-art.md) goes through the same code with its
+/// <see cref="Profile"/> (<see cref="Sotsb"/>): fewer libraries, the sprite draw at text column 8 for every distance,
+/// the sky tiles cropped (placed by their offsets), each PIC / BIGPIC picture's own palette entry setting pens 3, 10,
+/// 11, 12 and 14 of the game palette (the document's palette), and no fight palette.
+/// </para>
 /// </summary>
 public static class CotabAmigaArtImport
 {
@@ -42,7 +48,7 @@ public static class CotabAmigaArtImport
     public const string DosLayout = "dos";
 
     /// <summary>How a library's pictures become DOS blocks.</summary>
-    private enum Shape
+    internal enum Shape
     {
         /// <summary>Each index id is a DOS block; its tiles are the block's frames (or one frame's items).</summary>
         ById,
@@ -57,8 +63,76 @@ public static class CotabAmigaArtImport
         Sprite,
     }
 
-    /// <summary>The libraries read: file, DOS container, art category, the DOS see-through index (-1: none), shape.</summary>
-    private static readonly (string File, string Container, string Category, int Hole, Shape Shape)[] Libraries =
+    /// <summary>
+    /// The game an Amiga art folder belongs to and what its program does differently: the libraries read (file, DOS
+    /// container, art category, the DOS see-through index (-1: none), shape), the sprite draw's text column per distance,
+    /// the pens a picture's own palette entry sets (null: pictures take the game palette) and <c>ALWAYS.TLB</c>'s fight
+    /// palette entry (null: none).
+    /// </summary>
+    public sealed class Profile
+    {
+        public required string Name { get; init; }
+        internal (string File, string Container, string Category, int Hole, Shape Shape)[] Libraries { get; init; } = [];
+        public required Func<int, int> SpriteColumn { get; init; }
+        public int[]? PicturePens { get; init; }
+        public int? FightPaletteEntry { get; init; }
+        /// <summary>Categories "Best" keeps on DOS though the import writes them (SotSB's sprites, s160).</summary>
+        public string[] BestDos { get; init; } = [];
+        /// <summary>A sprite frame grows down to hold the Amiga's rows below DOS's frame (SotSB, s160).</summary>
+        public bool SpritesGrowDown { get; init; }
+        /// <summary>
+        /// The sprite placement's row term: a tile row y is frame row y − row offset − 8 (Y − this). Curse's s142 reading
+        /// is 1; SotSB's is 0 (s160, FS-UAE: the demo's dragon at screen row 24 − row offset + y, the view's top at row 24,
+        /// and the Client draws a frame at the view's row 8 Y).
+        /// </summary>
+        public int SpriteRowCells { get; init; } = 1;
+    }
+
+    /// <summary>Curse of the Azure Bonds Amiga v1.0 (docs/re/cotab-amiga-art.md).</summary>
+    public static readonly Profile Cotab = new()
+    {
+        Name = "Curse Amiga",
+        Libraries = CotabLibraries,
+        SpriteColumn = d => 5 + d + (d == 1 ? 1 : 0),
+        FightPaletteEntry = 87,
+    };
+
+    /// <summary>
+    /// Secret of the Silver Blades Amiga v1.0 (docs/re/sotsb-amiga-art.md): no HEAD / BODY / TILES / WILDCOM / RANDCOM;
+    /// the sprite draw <c>h0:2fb06</c> puts every distance at text column 8, row 3 (through <c>h0:1c860</c>, Curse's
+    /// cell code); a PIC / BIGPIC picture's entry 0 is its palette, of which <c>h0:1c954</c> takes pens 3, 10, 11, 12, 14
+    /// over the game palette; the only palette <c>h0:401b2</c> is called with is <c>ALWAYS.TLB</c> 0 (no fight palette).
+    /// </summary>
+    public static readonly Profile Sotsb = new()
+    {
+        Name = "SotSB Amiga",
+        Libraries = SotsbLibraries,
+        SpriteColumn = _ => 8,
+        PicturePens = CotabAmigaArt.SotsbPicturePens,
+        // The sprites as the program draws them (FS-UAE s160, docs/re/sotsb-amiga-art.md §4); a frame grows down when
+        // a tile reaches one row below DOS's (6 frames: SPRIT 20, 28, 35, 45, 46, 66); Best takes them as Curse's (s142).
+        SpritesGrowDown = true,
+        SpriteRowCells = 0,
+    };
+
+    /// <summary>The profile of the disks in <paramref name="amigaDir"/> (SotSB's by its <c>SECRET.*</c> files, else Curse's).</summary>
+    public static Profile For(string amigaDir) => CotabAmigaArt.IsSotsb(amigaDir) ? Sotsb : Cotab;
+
+    private static (string File, string Container, string Category, int Hole, Shape Shape)[] SotsbLibraries =>
+    [
+        ("8X8D.TLB", "8x8d", "wall", 13, Shape.ById),
+        ("SKY.TLB", "sky", "wall", 13, Shape.ByPosition),
+        ("PIC.TLB", "pic", "picture", -1, Shape.ById),
+        ("BIGPIC.TLB", "bigpic", "picture", -1, Shape.ById),
+        ("CPIC.TLB", "cpic", "icon", 0, Shape.ById),
+        ("CHEAD.TLB", "chead", "icon", 0, Shape.ById),
+        ("CBODY.TLB", "cbody", "icon", 0, Shape.ById),
+        ("COMSPR.TLB", "comspr", "icon", 0, Shape.ById),
+        ("SPRIT.TLB", "sprit", "sprite", 0, Shape.Sprite),
+        ("DUNGCOM.TLB", "dungcom", "combatGround", -1, Shape.AllInBlock1),
+    ];
+
+    private static (string File, string Container, string Category, int Hole, Shape Shape)[] CotabLibraries =>
     [
         ("8X8D.TLB", "8x8d", "wall", 13, Shape.ById),
         ("SKY.TLB", "sky", "wall", 13, Shape.ByPosition),
@@ -79,20 +153,21 @@ public static class CotabAmigaArtImport
 
     private const int SkyFirst = 250;
 
-    /// <summary>The art category of a Curse container (DAX name without disk digit, any case), or null.</summary>
-    public static string? Category(string container) =>
-        Libraries.FirstOrDefault(l => l.Container.Equals(container, StringComparison.OrdinalIgnoreCase)).Category;
+    /// <summary>The art category of a container (DAX name without disk digit, any case) of the game, or null.</summary>
+    public static string? Category(string container, Profile? profile = null) =>
+        (profile ?? Cotab).Libraries.FirstOrDefault(l => l.Container.Equals(container, StringComparison.OrdinalIgnoreCase)).Category;
 
     /// <summary>
     /// The variant "Best" uses per category (reference.md §4.3, s141: Amiga for every category the import writes; the
     /// pictures are the DOS drawings, nearly all pixel for pixel, in the Amiga's warmer palette; DOS fills the gaps).
     /// </summary>
-    public static Dictionary<string, string> BestDefaults() =>
-        Libraries.Select(l => l.Category).Distinct().Order(StringComparer.Ordinal).ToDictionary(c => c, _ => Variant);
+    public static Dictionary<string, string> BestDefaults(Profile? profile = null) =>
+        (profile ?? Cotab).Libraries.Select(l => l.Category).Distinct().Order(StringComparer.Ordinal)
+            .ToDictionary(c => c, c => (profile ?? Cotab).BestDos.Contains(c) ? "dos" : Variant);
 
     /// <summary>The <c>*.TLB</c> files the import reads under <paramref name="amigaDir"/> (sorted): the cache key's inputs.</summary>
     public static IReadOnlyList<string> InputFiles(string amigaDir) =>
-        [.. CotabAmigaArt.Files(amigaDir).Where(p => Libraries.Any(l => l.File.Equals(Path.GetFileName(p), StringComparison.OrdinalIgnoreCase))
+        [.. CotabAmigaArt.Files(amigaDir).Where(p => For(amigaDir).Libraries.Any(l => l.File.Equals(Path.GetFileName(p), StringComparison.OrdinalIgnoreCase))
                                                      || Path.GetFileName(p).Equals("ALWAYS.TLB", StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal)];
 
@@ -134,8 +209,12 @@ public static class CotabAmigaArtImport
         return o;
     }
 
-    /// <summary>One block the import writes: where, and its frames in DOS layout.</summary>
-    public sealed record Block(string Container, int Bank, int Id, string Source, int AmigaId, bool Animation, IReadOnlyList<DaxPicture> Frames);
+    /// <summary>
+    /// One block the import writes: where, and its frames in DOS layout; <paramref name="Palette"/> its own palette in EGA
+    /// order (a SotSB picture's), null for the game palette.
+    /// </summary>
+    public sealed record Block(string Container, int Bank, int Id, string Source, int AmigaId, bool Animation, IReadOnlyList<DaxPicture> Frames,
+        byte[]? Palette = null);
 
     /// <summary>
     /// The blocks the import writes for the module at <paramref name="moduleRoot"/> (its DOS art is the template), and
@@ -148,18 +227,19 @@ public static class CotabAmigaArtImport
         List<string> clipped)
     {
         var files = CotabAmigaArt.Files(amigaDir);
+        var profile = For(amigaDir);
         var always = files.FirstOrDefault(p => Path.GetFileName(p).Equals("ALWAYS.TLB", StringComparison.OrdinalIgnoreCase))
-            ?? throw new FileNotFoundException($"Curse Amiga: ALWAYS.TLB (disk 1) not found in {amigaDir}");
+            ?? throw new FileNotFoundException($"{profile.Name}: ALWAYS.TLB (disk 1) not found in {amigaDir}");
         var gameRgb = CotabAmigaTile.Parse(CotabAmigaLibrary.Read(File.ReadAllBytes(always)).Entries[0].Data).PaletteRgb();
         if (gameRgb.Length < 48)
-            throw new FormatException("Curse Amiga: ALWAYS.TLB entry 0 is not the 16-colour game palette");
+            throw new FormatException($"{profile.Name}: ALWAYS.TLB entry 0 is not the 16-colour game palette");
         var order = EgaOrder(gameRgb);
         var palette = EgaOrderedPalette(gameRgb, order);
         var blocks = new List<Block>();
         var skipped = new List<string>();
         var read = new List<string> { always };
         var dos = new DosArt(moduleRoot);
-        foreach (var lib in Libraries)
+        foreach (var lib in profile.Libraries)
             foreach (var path in files.Where(p => Path.GetFileName(p).Equals(lib.File, StringComparison.OrdinalIgnoreCase)))
             {
                 read.Add(path);
@@ -167,30 +247,43 @@ public static class CotabAmigaArtImport
                 var groups = Pictures(library, lib.Shape);
                 for (int g = 0; g < groups.Count; g++)
                 {
-                    var (amigaId, tiles) = groups[g];
+                    var (amigaId, tiles, ownRgb) = groups[g];
+                    // A SotSB picture's own palette: its pens over the game palette, put in the game palette's EGA order.
+                    byte[]? own = null;
+                    if (profile.PicturePens is { } pens && ownRgb is { Length: >= 48 })
+                    {
+                        var merged = (byte[])gameRgb.Clone();
+                        foreach (int k in pens)
+                            ownRgb.AsSpan(3 * k, 3).CopyTo(merged.AsSpan(3 * k));
+                        own = EgaOrderedPalette(merged, order);
+                    }
                     if (lib.Shape == Shape.Sprite)
                     {
                         var spx = tiles.Select(t => SpritePixels(t.Decode(), order)).ToList();
                         Place(blocks, skipped, dos, lib.Container, amigaId, lib.File, amigaId, spx, tiles,
-                            (d, _) => FitSprite(d, spx, tiles, amigaId, clipped));
+                            (d, _) => FitSprite(d, spx, tiles, amigaId, clipped, profile.SpriteColumn, profile.SpritesGrowDown, profile.SpriteRowCells));
                         continue;
                     }
                     var px = tiles.Select(t => Remap(t.Decode(), order, lib.Hole)).ToList();
                     if (lib.Shape == Shape.ByPosition)
-                        Place(blocks, skipped, dos, lib.Container, SkyFirst + g, lib.File, g, [px[0]], [tiles[0]]);
+                        Place(blocks, skipped, dos, lib.Container, SkyFirst + g, lib.File, g, [px[0]], [tiles[0]],
+                            (d, _) => FitPlaced(d, px[0], tiles[0], lib.Hole));
                     else if (lib.Shape == Shape.AllInBlock1)
                         Place(blocks, skipped, dos, lib.Container, 1, lib.File, 1, px, tiles);
                     else
-                        Place(blocks, skipped, dos, lib.Container, amigaId, lib.File, amigaId, px, tiles);
+                        Place(blocks, skipped, dos, lib.Container, amigaId, lib.File, amigaId, px, tiles, palette: own);
                 }
             }
         return (blocks, palette, skipped, read);
     }
 
-    /// <summary>The library's pictures (palettes left out), grouped as the shape reads them: (id, tiles).</summary>
-    private static List<(int Id, List<CotabAmigaTile> Tiles)> Pictures(CotabAmigaLibrary lib, Shape shape)
+    /// <summary>
+    /// The library's pictures (palettes left out), grouped as the shape reads them: (id, tiles, the colours of the
+    /// group's first palette entry or null).
+    /// </summary>
+    private static List<(int Id, List<CotabAmigaTile> Tiles, byte[]? Palette)> Pictures(CotabAmigaLibrary lib, Shape shape)
     {
-        var o = new List<(int, List<CotabAmigaTile>)>();
+        var o = new List<(int, List<CotabAmigaTile>, byte[]?)>();
         if (shape is Shape.ById or Shape.Sprite)
         {
             // Each id of the index, once (an id listed twice keeps its first entry, as the reader's ById); an entry
@@ -198,15 +291,48 @@ public static class CotabAmigaArtImport
             var seen = new HashSet<int>();
             foreach (var (id, entry) in lib.Index)
                 if (seen.Add(id) && entry < lib.Entries.Count && Tiles(lib.Entries[entry], lib.Type) is { Count: > 0 } tiles)
-                    o.Add((id, tiles));
+                    o.Add((id, tiles, OwnPalette(lib.Entries[entry], lib.Type)));
             return o;
         }
         var all = lib.Items.SelectMany(e => Tiles(e, lib.Type)).ToList();
         if (shape == Shape.ByPosition)
-            o.AddRange(all.Select((t, k) => (k, new List<CotabAmigaTile> { t })));
+            o.AddRange(all.Select((t, k) => (k, new List<CotabAmigaTile> { t }, (byte[]?)null)));
         else if (all.Count > 0)
-            o.Add((1, all));
+            o.Add((1, all, null));
         return o;
+    }
+
+    /// <summary>The colours of an entry's first palette tile (a nested library's, depth first), or null.</summary>
+    private static byte[]? OwnPalette(CotabAmigaLibraryEntry e, string type)
+    {
+        if (e.Library is { } child)
+            return child.Items.Select(x => OwnPalette(x, child.Type)).FirstOrDefault(p => p is not null);
+        if (type != "TILE")
+            return null;
+        var t = CotabAmigaTile.Parse(e.Data);
+        return t.Kind == CotabAmigaTileKind.Palette && t.PaletteRgb() is { Length: >= 48 } rgb ? rgb : null;
+    }
+
+    /// <summary>
+    /// A single tile in the DOS block's one frame: as it is when the sizes agree (Curse's sky), else placed where the
+    /// program draws it, at minus its row and column offsets (SotSB's sky tiles are cropped: 24×15 at row 5 of DOS's
+    /// 24×24, 88×45 at row 3 of 88×48), the rest the see-through <paramref name="hole"/>. Null when it does not fit.
+    /// </summary>
+    private static List<DaxPicture>? FitPlaced(IReadOnlyList<DaxPicture> dos, byte[] px, CotabAmigaTile t, int hole)
+    {
+        if (dos.Count != 1 || dos[0].Items.Count != 1)
+            return null;
+        var d = dos[0];
+        if (t.Width == d.Width && t.Height == d.Height)
+            return [DaxPicture.Create(d.Width, d.Height, d.X, d.Y, [px])];
+        int ox = -t.ColumnOffset, oy = -t.RowOffset;
+        if (ox < 0 || oy < 0 || ox + t.Width > d.Width || oy + t.Height > d.Height)
+            return null;
+        var frame = new byte[d.Width * d.Height];
+        Array.Fill(frame, (byte)Math.Max(hole, 0));
+        for (int y = 0; y < t.Height; y++)
+            Array.Copy(px, y * t.Width, frame, (y + oy) * d.Width + ox, t.Width);
+        return [DaxPicture.Create(d.Width, d.Height, d.X, d.Y, [frame])];
     }
 
     /// <summary>An entry's pictures in order: the tile itself, or a nested library's, depth first; palettes left out.</summary>
@@ -249,19 +375,27 @@ public static class CotabAmigaArtImport
     /// tile's row and column offsets; DOS draws the frame at its cells (X, Y) of the view box. So a tile pixel (x, y) is
     /// DOS frame pixel (x + column × 8 − ColumnOffset − 24 − 8X, y − RowOffset − 8 (Y − 1)).
     /// </summary>
-    public static (int Dx, int Dy) SpriteOffset(int distance, int columnOffset, int rowOffset, int frameX, int frameY)
-    {
-        int column = 5 + distance + (distance == 1 ? 1 : 0);
-        return (column * 8 - columnOffset - 24 - 8 * frameX, -rowOffset - 8 * (frameY - 1));
-    }
+    public static (int Dx, int Dy) SpriteOffset(int distance, int columnOffset, int rowOffset, int frameX, int frameY) =>
+        SpriteOffset(Cotab.SpriteColumn(distance), columnOffset, rowOffset, frameX, frameY, column: true);
+
+    /// <summary>
+    /// <see cref="SpriteOffset(int, int, int, int, int)"/> with the sprite draw's text column given (SotSB: 8 at every
+    /// distance, <see cref="Sotsb"/>).
+    /// </summary>
+    public static (int Dx, int Dy) SpriteOffset(int textColumn, int columnOffset, int rowOffset, int frameX, int frameY, bool column,
+        int rowCells = 1) =>
+        (textColumn * 8 - columnOffset - 24 - 8 * frameX, -rowOffset - 8 * (frameY - rowCells));
 
     /// <summary>
     /// The Amiga sprite tiles in the DOS block's frames (sizes, cells, delays), each at <see cref="SpriteOffset"/>; pixels
     /// that fall outside DOS's frame are left out and counted in <paramref name="clipped"/>. Null when the Amiga has fewer
     /// tiles than DOS has frames.
     /// </summary>
+    /// <summary>The 3D view's rows (the Client clips a sprite frame to them).</summary>
+    private const int ViewRows = 88;
+
     private static List<DaxPicture>? FitSprite(IReadOnlyList<DaxPicture> dos, List<byte[]> px, List<CotabAmigaTile> tiles,
-        int amigaId, List<string> clipped)
+        int amigaId, List<string> clipped, Func<int, int> spriteColumn, bool growDown = false, int rowCells = 1)
     {
         if (tiles.Count < dos.Count || dos.Any(d => d.Items.Count != 1))
             return null;
@@ -271,7 +405,17 @@ public static class CotabAmigaArtImport
         {
             var d = dos[k];
             var t = tiles[k];
-            var (dx, dy) = SpriteOffset(k + 1, t.ColumnOffset, t.RowOffset, d.X, d.Y);
+            var (dx, dy) = SpriteOffset(spriteColumn(k + 1), t.ColumnOffset, t.RowOffset, d.X, d.Y, column: true, rowCells);
+            // SotSB (s160): the Amiga draws most sprites lower than DOS's frame reaches (FS-UAE: the demo's dragon, set 6,
+            // at distances 2 and 3 exactly where h0:2fb06 puts it); the frame grows down to the view's bottom (88 rows
+            // from the view's top, the frame drawn at row 8 Y) so those rows are kept.
+            int height = d.Height;
+            if (growDown)
+                for (int y = 0; y < t.Height; y++)
+                    for (int x = 0; x < t.Width; x++)
+                        if (px[k][y * t.Width + x] != 0 && y + dy >= height && y + dy < ViewRows - 8 * d.Y)
+                            height = y + dy + 1;
+            d = DaxPicture.Create(d.Width, height, d.X, d.Y, [new byte[d.Width * height]], delay: d.Delay);
             var frame = new byte[d.Width * d.Height];
             for (int y = 0; y < t.Height; y++)
                 for (int x = 0; x < t.Width; x++)
@@ -300,7 +444,7 @@ public static class CotabAmigaArtImport
     /// </summary>
     private static void Place(List<Block> blocks, List<string> skipped, DosArt dos, string container, int id, string file,
         int amigaId, List<byte[]> px, List<CotabAmigaTile> tiles,
-        Func<IReadOnlyList<DaxPicture>, bool, List<DaxPicture>?>? fit = null)
+        Func<IReadOnlyList<DaxPicture>, bool, List<DaxPicture>?>? fit = null, byte[]? palette = null)
     {
         var banks = dos.Banks(container, id);
         if (banks.Count == 0 && id >= 100 && dos.Banks(container, id % 100).Contains(id / 100))
@@ -327,13 +471,13 @@ public static class CotabAmigaArtImport
         string source = file + (amigaId != id ? $" {amigaId}" : "");
         if (distinct.Count == 1 && !(id != amigaId && amigaId >= 100))
         {
-            blocks.Add(new Block(container, 0, id, file, amigaId, anim, fitted));
+            blocks.Add(new Block(container, 0, id, file, amigaId, anim, fitted, palette));
             return;
         }
         var scored = distinct.Select(gr => (Banks: gr.ToList(), Score: Match(fitted[0], dos.Frames(container, gr.First(), id)!.Value.Frames[0])))
             .OrderByDescending(s => s.Score).ToList();
         foreach (int b in scored[0].Banks)
-            blocks.Add(new Block(container, b, id, file, amigaId, anim, fitted));
+            blocks.Add(new Block(container, b, id, file, amigaId, anim, fitted, palette));
         foreach (var s in scored.Skip(1))
             skipped.Add($"{source}: DOS {container} {id} of bank(s) {string.Join(", ", s.Banks)} is another picture (match {s.Score:0.000} vs {scored[0].Score:0.000}); DOS stays there");
     }
@@ -427,7 +571,7 @@ public static class CotabAmigaArtImport
                 Frames(c, bank, id)!.Value.Frames.SelectMany(f => f.Items.SelectMany(x => x)).ToArray()));
     }
 
-    /// <summary><c>ALWAYS.TLB</c>'s palette entry the program sets for a fight (<c>h0:35476</c>: entry 87).</summary>
+    /// <summary><c>ALWAYS.TLB</c>'s palette entry Curse's program sets for a fight (<c>h0:35476</c>: entry 87).</summary>
     public const int FightPaletteEntry = 87;
 
     /// <summary>
@@ -465,9 +609,12 @@ public static class CotabAmigaArtImport
             });
         foreach (var b in blocks)
         {
-            Write(moduleRoot, b, palette);
+            Write(moduleRoot, b, b.Palette ?? palette);
             report.Pictures++;
         }
+        // SotSB's program sets no fight palette (h0:401b2 is only called with ALWAYS.TLB 0): no palettes document.
+        if (For(amigaDir).FightPaletteEntry is null)
+            return report;
         var palettesPath = Path.Combine(moduleRoot, CotabAmigaPalettesDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(palettesPath)!);
         ModuleJson.Write(palettesPath, Palettes(amigaDir));
@@ -527,15 +674,18 @@ public static class CotabAmigaArtImport
                                                       && p.First.Items.Count == p.Second.Items.Count
                                                       && p.First.Items.Zip(p.Second.Items).All(q => q.First.AsSpan().SequenceEqual(q.Second)));
             var png = Path.Combine(root, PorArtCodec.FramePath(rel[..^5], doc.Animation, 0).Replace('/', Path.DirectorySeparatorChar));
-            if (!same || IndexedPng.Palette(File.ReadAllBytes(png)) is not { } pal || !pal.AsSpan(0, 48).SequenceEqual(palette))
+            if (!same || IndexedPng.Palette(File.ReadAllBytes(png)) is not { } pal || !pal.AsSpan(0, 48).SequenceEqual(b.Palette ?? palette))
                 r.Mismatches.Add($"amiga {b.Container} {b.Bank} {b.Id}: frames or palette differ from the Amiga library");
         }
-        expected.Add(CotabAmigaPalettesDocument.RelativePath);
-        var palettesPath = Path.Combine(root, CotabAmigaPalettesDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-        var want = Palettes(amigaDir);
-        if (!File.Exists(palettesPath) || ModuleJson.Read<CotabAmigaPalettesDocument>(palettesPath) is not { } gotPal
-            || !gotPal.Game.SequenceEqual(want.Game) || !gotPal.Fight.SequenceEqual(want.Fight))
-            r.Mismatches.Add($"{CotabAmigaPalettesDocument.RelativePath}: missing or not ALWAYS.TLB's entries 0 and 87");
+        if (For(amigaDir).FightPaletteEntry is not null)
+        {
+            expected.Add(CotabAmigaPalettesDocument.RelativePath);
+            var palettesPath = Path.Combine(root, CotabAmigaPalettesDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            var want = Palettes(amigaDir);
+            if (!File.Exists(palettesPath) || ModuleJson.Read<CotabAmigaPalettesDocument>(palettesPath) is not { } gotPal
+                || !gotPal.Game.SequenceEqual(want.Game) || !gotPal.Fight.SequenceEqual(want.Fight))
+                r.Mismatches.Add($"{CotabAmigaPalettesDocument.RelativePath}: missing or not ALWAYS.TLB's entries 0 and 87");
+        }
         var amigaRoot = Path.Combine(root, "art", Variant);
         if (Directory.Exists(amigaRoot))
             foreach (var f in Directory.EnumerateFiles(amigaRoot, "*.json", SearchOption.AllDirectories))

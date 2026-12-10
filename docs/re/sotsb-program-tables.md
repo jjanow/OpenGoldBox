@@ -46,12 +46,12 @@ project `~/snap/ghidra/common/sotsb13`).
   same menu is shown with another prompt (root:006E, `PartyMsg.SotsbDemoPrompt`) and the same words. Curse's
   `TitlePrompt` / `TitleWords` keys are kept for the prompt and words; Curse's bytes differ (the script's content match
   was for the words only).
-- Left out (179 of Curse's keys, `[?]`): no copy of Curse's bytes in SotSB's overlay, so other wording or no such text
+- Left out (179 of Curse's keys; text only, G9 s160): no copy of Curse's bytes in SotSB's overlay, so other wording or no such text
   (166): `Msg` 43 (the temple's cure lines, the duel summary, the memorise / scribe lists, the character page labels,
   the Alter Pics menu, the identify offer), `EffectMsg` 49 (Curse's effect and monster-special lines), `CombatMsg` 21,
   `EffectLabel` 19 (the camp Display labels), `CotabIntro` 27 (Curse's credits), `PartyMsg` 4, `Hall` 2,
   `Duel.CopyName`; the spell level headings (9, above); the image's `DebugWord`, `MenuHotkeys` (no copy of Curse's
-  bytes `[?]`). Pairing these by routine needs a SotSB routine ledger (Curse had
+  bytes; text only, G9 s160). Pairing these by routine needs a SotSB routine ledger (Curse had
   `cotab-routine-ledger.md`); left for the port of each screen.
 - Dropped: strings with Curse's bytes found only in START.EXE's data (e.g. a label that is also an item word or a spell
   name) are not paired: they sit inside another table, not on a reader of their own.
@@ -64,19 +64,19 @@ project `~/snap/ghidra/common/sotsb13`).
   add di,imm` (five in GAME.OVR) whose array ends where spell 1's entry starts (DS:348B + 35·118 = DS:44AD = DS:449D +
   16): 117 names. Unused ids hold placeholder names in the program (kept as read).
 - Against Curse (ids 1..100): 84 ids have the same name. Of those, the cast-class byte (field 0) differs in 45 and the AI
-  priority in 28 (and a few other fields): the cast-class byte's codes are SotSB's own `[?]` (the slot routine reads 0
+  priority in 28 (and a few other fields): the cast-class byte's codes are SotSB's own (read with the spells s156, `FightSpells.SotsbCanCast`; the slot routine reads 0
   for clerics and 1 / 3 for the ranger's spells). The bytes are kept; their meaning is for the spell port.
 
 ## 3. Other tables found
 
 | Table | DS | Found by | Decoded |
 |---|---|---|---|
-| Item name words | **0F0D** + 21·w, w = 1..125 | the one `mov dx,21 / … / add di,imm / push ds / push di` reader; 125 = the run of string[20]s before other data (the declared bound is not read `[?]`) | `text/en.json` `Item.WordN` (empty words left out) |
-| Random items | **0A28** | PoR's locator (`mov di,ax / shl di,1 / mov dl,[di+imm]`, two readers agree) | `rules/randomItems.json` with PoR's 19 entries: SotSB's count is not read `[?]` (the generator at OVR 0x35242 indexes from a local starting at 0x29); differs from Curse's |
+| Item name words | **0F0D** + 21·w, w = 1..125 | the one `mov dx,21 / … / add di,imm / push ds / push di` reader; 125 = the run of string[20]s before other data (the declared bound is not read `[?]`: names, display) | `text/en.json` `Item.WordN` (empty words left out) |
+| Random items | **0A28** | PoR's locator (`mov di,ax / shl di,1 / mov dl,[di+imm]`, two readers agree) | `rules/randomItems.json` with PoR's 19 entries: SotSB's maker reaches seven (rows 1..0x31, read s160, `sotsb-town.md` §3 "Random treasure"; the rest are other data, never read) (the generator at OVR 0x35242 indexes from a local starting at 0x29); differs from Curse's |
 | Experience | **5064**, 0xBB per class | Curse's locator (`mov dx,stride / mul dx / … / cmp word [di+imm],0`, OVR 0x222E4, 0x2231D): stride read from the code | `rules/experience.json`, classes 0..6, levels 2..18 |
 | Race / class list | **4DFF**, race × 14 | readers `mov al,es:[di+6Bh] / cbw / mov dx,0Eh / mul dx / mov di,ax [/ add di,cx] / mov al,[di+imm]` (OVR 0x1E1B8, 0x1E23F, 0x1E330, 0x3CC16, 0x3CDF8) | `rules/creation.json`, **races 1..6 in SotSB's codes** (Elf, Half-Elf, Dwarf, Gnome, Halfling, Human; profile `CreationLastRace` 6); row 7 is not a race row (count 0x8A), row 0 other data. Each row is Curse's row of the same race, class ids and padding alike (SotSB 1..6 = Curse 2, 4, 1, 3, 5, 7: no Half-Orc row) |
 | AI steps | **032C** | readers `les di,es:[di+1A1h] / mov al,es:[di+15h] / xor ah,ah / mov dx,5 / mul dx / mov di,ax / add di,cx / mov al,[di+imm]` (OVR 0xD663, 0xDA93; PoR's index with a `mul` for PoR's shifts) | `rules/aiSteps.json`, rows 1..6 × attempts 1..5: PoR's and Curse's cell for cell |
-| Combat map (not the placement) | directions **1A90** (y at + 9), terrain **1A9E** (× 4), icon cells **1B12** (× 8, dx / dy), feature steps **03C0** (index 1..4; readers at 03BF / 03C3) | Curse's reader forms (`SotsbProgram.CombatMapTables`): directions `mov al,[imm] / xor ah,ah / mov di,ax / mov al,[di+imm]` (OVR 0xFC04, 0x1957F …, 4 readers each of x and y); terrain `… shl di,1 / shl di,1 / mov al,[di+imm]`, bytes 0..3 (8, 2, 1, 4 readers); icon cells `… mov cl,3 / shl di,cl / add di,dx / mov al,[di+imm]` (one reader each); feature steps `mov al,[bp-7] / … / mov al,[di+imm]` (OVR 0xECBF, 0xECD6, `tpov_0097:01fa`) | located, **not written**: `rules/combatMap.json` also needs the placement tables (another lane). Directions, feature steps and terrain entries 0..25 hold Curse's values; entries 26..28 are SotSB's own. The icon cells' base is terrain + 4·29, so icon size 0's row (never read) holds two more terrain-shaped entries, 29 and 30 (as Curse's 64 and 65, which Curse counts as terrain: 66); icon sizes 1..4 (bytes 8..39) are Curse's. The terrain count is 29 or 31 `[?]` (the program's bound is not read). **No wilderness class table**: no reader of Curse's DS:0354 form (`mov al,[VM $4CA1] / … / mov al,[di+imm]`), and DS:03C8 on is text |
+| Combat map (not the placement) | directions **1A90** (y at + 9), terrain **1A9E** (× 4), icon cells **1B12** (× 8, dx / dy), feature steps **03C0** (index 1..4; readers at 03BF / 03C3) | Curse's reader forms (`SotsbProgram.CombatMapTables`): directions `mov al,[imm] / xor ah,ah / mov di,ax / mov al,[di+imm]` (OVR 0xFC04, 0x1957F …, 4 readers each of x and y); terrain `… shl di,1 / shl di,1 / mov al,[di+imm]`, bytes 0..3 (8, 2, 1, 4 readers); icon cells `… mov cl,3 / shl di,cl / add di,dx / mov al,[di+imm]` (one reader each); feature steps `mov al,[bp-7] / … / mov al,[di+imm]` (OVR 0xECBF, 0xECD6, `tpov_0097:01fa`) | located, **not written**: `rules/combatMap.json` also needs the placement tables (another lane). Directions, feature steps and terrain entries 0..25 hold Curse's values; entries 26..28 are SotSB's own. The icon cells' base is terrain + 4·29, so icon size 0's row (never read) holds two more terrain-shaped entries, 29 and 30 (as Curse's 64 and 65, which Curse counts as terrain: 66); icon sizes 1..4 (bytes 8..39) are Curse's. The terrain count is 29 or 31 `[?]` (the program's bound is not read: the combat map, Part A of the G9 gate). **No wilderness class table**: no reader of Curse's DS:0354 form (`mov al,[VM $4CA1] / … / mov al,[di+imm]`), and DS:03C8 on is text |
 
 Experience rows: levels 0..18 as longints (76 bytes), then the slot gain tail (§4). The thief row runs to level 18,
 the others end at level 15 with −1 after. Classes 0..6 only: the routines loop classes 0..6 (`tpov_0164:0366`,
@@ -101,12 +101,13 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
   18's row is the race table's unused row 0, as Curse's level 12); **thief races 1..6** (race 7's row would be the Dexterity table's
   first cells). These come from the multipliers and the tables' extents, none from Curse.
 - `:07f9` also reads DS:57AE (record +0x11E × 5 + save): class 6's save row read with the record's other level byte
-  (the dual-class level) `[?]`.
+  (the dual-class level; ported as computed, G9 s160).
 - Against Curse: THAC0 (levels 0..12) and saves (1..12) of classes 0..6 and the Dexterity table agree cell for cell;
   two of the thief levels 1..12 differ. The thief race rows 1..5 hold Curse's rows of the same race (SotSB 1..5 =
   Curse 2, 4, 1, 3, 5 by the name tables): the codes differ, the values do not. **Row 6** (Human by SotSB's name
-  table) holds Curse's row 6, the Half-Orc's adjustments, not Curse's Human row (all 0) `[?]`: an original bug or
-  another meaning of code 6 in this table; to settle when the thief skills are ported (DOSBox-X: a human thief's
+  table) holds Curse's row 6, the Half-Orc's adjustments, not Curse's Human row (all 0): an original bug or
+  another meaning of code 6 in this table. The thief skills are ported from the program's table (`SotsbRecalc`, its
+  900 oracle cases), so the port matches; whether to fix it is a play question (G9 s160 report); to check (DOSBox-X: a human thief's
   skills on the character page).
 - The level-stats routine itself is ported (`SotsbRecalc.Class`, sotsb-save.md §2b, s155): it reads these tables
   from the program's DS, the rules files below carry the same values.
@@ -166,5 +167,6 @@ Not carried in a rules file yet (SotSB's creation and class change are not porte
 - `rules/creation.json` is in SotSB's race codes (§3): a port of Create or the training hall reads it with record
   +0x6B as is. `CreationDocument.LastRace` (7) is Curse's; the profile's `CreationLastRace` gives each game's.
 - `rules/combatMap.json` for SotSB: join `SotsbProgram.CombatMapTables` (§3) with the placement offsets into a
-  `CombatMapOffsets` for the profile (terrain count 29 or 31 `[?]`, §3; `Wild` null).
+  `CombatMapOffsets` for the profile (terrain count 31, settled s160: the arena's highest terrain is 0x1E, and entries 0x1D / 0x1E are the bytes the
+  program reads there, icon size 0's row: cost 1 like the other cloud and body types; `Wild` null).
 - Lane A's importer calls `SotsbProgramImport.Run(game, im)` (game: the folder's `DaxGameDirectory`) after the records.

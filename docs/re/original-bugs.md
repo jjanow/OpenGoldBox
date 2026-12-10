@@ -268,6 +268,8 @@ The SotSB engine's class-12 effect handlers (`sotsb-party.md` §6; unit `tpov_00
 |---|---|---|---|---|
 | SotSB effect 0x36 | Curse's effect 54 bug, carried over: cold damage doubles on a carrier when DS:7523 (the game-saved flag) is 0, not when the saving throw (DS:87E8) failed, as its twin 0x32 tests. | Cold damage doubles when the save failed. | tpov_00a4:1678 (s155) | `sotsb-party.md` §6 |
 | SotSB effect 0x5E | The Constitution save bonus adds an unset local (stack residue) when the carrier's current Constitution is below 4 or above 20, with save types 0, 2 and 4. | Nothing is added (and a diagnostic is logged). | tpov_00a4:2eef (s155) | `sotsb-party.md` §6 |
+| SotSB effect 0x61 | The same Constitution save bonus with save types 2 and 4: below 4 (a Constitution of 3 is a legal score) or above 20 it adds an unset local. | Nothing is added (and a diagnostic is logged). | tpov_00a4:2fc4 (s156, logged s160; `SotsbEffectHandlerTests.The_constitution_save_bonus_adds_nothing_at_constitution_3`) | `sotsb-party.md` §6 |
+| SotSB: DAMAGE outside a fight reads the last fight's cells | The script opcode DAMAGE runs the saving-throw effects (class 12) without setting the pending effect, damage, element mask, rate, spell and dice cells (DS:87D3–87D9), so an effect that tests them (the element mask, the spell) sees whatever the last fight or cast left there. | The effects run on fresh fight cells (DS:87D4–87D9 as 0). | tpov_0050 / tpov_007d DAMAGE (s156, logged s160; `SotsbEffectHandlerTests.Damage_outside_a_fight_runs_the_save_effects_on_fresh_cells`) | `sotsb-party.md` §6 |
 
 Test: `SotsbEffectHandlerTests.Class_12_handlers_match_the_program` (the oracle sets DS:7523 = DS:87E8, so both agree;
 the residue cases are skipped).

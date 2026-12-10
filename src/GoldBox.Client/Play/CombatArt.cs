@@ -195,8 +195,10 @@ public sealed class CombatArt
                     break;
                 var s = Single(_dir, $"CPIC{d}", id, _choice, _paletteBase);
                 p = One(s);
-                if (p is not null && s is (_, 0) && SotsbColours)
-                    p = SotsbIcon(p);
+                // SotSB: DOS's load recolour, also on its Amiga art (laid out as DOS's, drawn the DOS way as the party
+                // icons' build is; s160, sotsb-amiga-art.md §6), in the picture's palette run.
+                if (p is not null && s is (_, var sb) && SotsbColours)
+                    p = SotsbIcon(p, sb);
                 else if (p is not null && s is (_, 0) && !CotabColours)
                     p = p with { Pixels = MonsterColours(p.Pixels) };
             }
@@ -224,11 +226,14 @@ public sealed class CombatArt
     /// </summary>
     private bool SotsbColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Sotsb;
 
-    /// <summary>SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load.</summary>
-    public static CombatPicture SotsbIcon(CombatPicture p) => p with
+    /// <summary>
+    /// SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load; <paramref name="b"/> is the picture's palette
+    /// run (0 for DOS art: colour 8 is b + 8 and becomes b + 0, drawn).
+    /// </summary>
+    public static CombatPicture SotsbIcon(CombatPicture p, int b = 0) => p with
     {
         Clear = p.Clear ?? [.. p.Pixels.Select(v => v == 0)],
-        Pixels = [.. p.Pixels.Select(v => v == 8 ? (byte)0 : v)],
+        Pixels = [.. p.Pixels.Select(v => v == b + 8 ? (byte)b : v)],
     };
 
     /// <summary>The CPIC load remap (DS:0CE2 against the identity DS:0CD2): 13 → 8, every other colour kept.</summary>

@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Data.Dax;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module.Por;
 
@@ -26,9 +27,10 @@ public static class SotsbImporter
 
     /// <summary>
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
-    /// folder that is not SotSB's (<see cref="WrongGameFolderException"/>).
+    /// folder that is not SotSB's (<see cref="WrongGameFolderException"/>). With <paramref name="amigaDir"/> (the unpacked
+    /// Amiga v1.0 disks) its art is added as the Amiga overlay (docs/module-format.md §10, docs/re/sotsb-amiga-art.md).
     /// </summary>
-    public static PorImportReport Import(string gameDir, string outDir)
+    public static PorImportReport Import(string gameDir, string outDir, string? amigaDir = null)
     {
         var detected = GameDetector.Require(gameDir, GameProfiles.Sotsb);
         var game = new SotsbGameDirectory(gameDir);
@@ -57,6 +59,23 @@ public static class SotsbImporter
             report.Notes.Add(musicNote);
         else
             im.Read.Add(Path.GetFileName(game.Find("SOUND.DAX")!).ToUpperInvariant());
+        Cotab.CotabAmigaArtReport? amigaArt = null;
+        if (amigaDir is not null)
+        {
+            if (!CotabAmigaArt.IsSotsb(amigaDir))
+                throw new FormatException($"{amigaDir}: not Secret of the Silver Blades' Amiga disks (no SECRET.SLB / SECRET.FON)");
+            // The Amiga sound (docs/re/sound.md §10): Curse's samples and song player, the MX tracks.
+            var (amigaSamples, amigaMusic) = SotsbAmigaSoundImport.Read(amigaDir);
+            ModuleJson.Write(im.Out(SotsbAmigaSoundDocument.RelativePath), SotsbAmigaSoundDocument.From(amigaSamples, amigaMusic));
+            report.Notes.Add($"Amiga sound: {SotsbAmigaSoundDocument.RelativePath} from {amigaDir}");
+            // The Amiga art, laid out on the DOS art just written (the Curse import's code with SotSB's profile).
+            amigaArt = Cotab.CotabAmigaArtImport.Import(amigaDir, outDir);
+            report.Notes.Add($"Amiga art: {amigaArt.Pictures} pictures under art/amiga; {amigaArt.Skipped.Count} left to DOS");
+            foreach (var s in amigaArt.Skipped)
+                report.Notes.Add("  amiga art left to DOS: " + s);
+            foreach (var s in amigaArt.Clipped)
+                report.Notes.Add("  amiga sprite clipped to DOS's frame: " + s);
+        }
 
         // The shipped save's files are inputs only, as Curse's: the engine save written after the manifest rebuilds them.
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
@@ -69,6 +88,8 @@ public static class SotsbImporter
             report.Saves++;
         }
         im.Inputs();
+        if (amigaArt is not null)
+            report.Inputs.AddRange(amigaArt.Inputs);
         new ModuleManifest
         {
             FormatVersion = ModuleManifest.CurrentFormatVersion,
@@ -78,7 +99,8 @@ public static class SotsbImporter
             Game = GameProfiles.Sotsb.Id,
             Rules = GameProfiles.Sotsb.Rules,
             Vm = Vm.Name,
-            Art = new ModuleArt { Variants = ["dos"] },
+            Art = amigaArt is null ? new ModuleArt { Variants = ["dos"] }
+                : new ModuleArt { Variants = ["dos", Cotab.CotabAmigaArtImport.Variant], Defaults = Cotab.CotabAmigaArtImport.BestDefaults(Cotab.CotabAmigaArtImport.Sotsb) },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,

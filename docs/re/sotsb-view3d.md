@@ -76,7 +76,7 @@ another overlay it gives null.
   tile)`. The tile is `set` for a one-block record, and `set·10 + f` for block f of a k-block record.
 - Last, the first slot's cache words DS:89DC + 4·slot become (set, slot): the set as is, not 10 → 0
   (`StoresTenAsZero = false`, as Curse).
-- `[?]` PoR counts set 0 as 10 for the tile number. SotSB's code multiplies the set as it is, so set 0 would read
+- (Unreachable, G9 s160.) PoR counts set 0 as 10 for the tile number. SotSB's code multiplies the set as it is, so set 0 would read
   tiles f. SotSB has no WALLDEF block 0 and no LOADPIECES 127 in slot 1, so this is never reached;
   `PorViewArt.LoadWallSet` keeps PoR's rule.
 
@@ -101,7 +101,7 @@ symbol block 0, as PoR does.
 | 8X8D5 | 201 only |
 
 - Every wall-tile block is 2,257 bytes (70 tiles). Block 203 holds 45 tiles, as in PoR and Curse.
-- Block 202 is larger than Curse's (3,249 bytes against 1,297) `[?]` (only the first 20 symbols, the arrows and
+- Block 202 is larger than Curse's (3,249 bytes against 1,297 `[?]`; display, G9 s160) (only the first 20 symbols, the arrows and
   squares, are drawn).
 - No block 1 exists, because set 1 is a two-block record. `PorViewArt.Load` therefore sizes the wall slots from the
   lowest one-picture 8X8D block under 201: block 6 here, block 1 in PoR and Curse.
@@ -114,9 +114,9 @@ twelve symbols, the same number of times each; their bytes differ. Those symbols
 - Script 32 (7, 8, 127) and the disk-3 scripts (13, 14, 127) name sets that do not exist (8, 14, 16 and 2 for 1,
   2, 127; 11 for 10, 11, 19). The program would stop on them. The two-flag rule of `DoLoadPiecesSotsb` ($4BE7 /
   $4BE8 set, $4BE9 = 0) skips slot 2 and empties slot 3 on 127. That those flags are set there is inferred, not
-  checked in the scripts `[?]`.
+  checked in the scripts `[?]` (wall art: display, G9 s160).
 - An emptied slot keeps its tiles, so those walls draw whatever tiles slot 3 last received. For set 13 this is set
-  3's third block (8X8D3 33) when coming from scripts 80 / 82 `[?]` (not checked in DOSBox-X).
+  3's third block (8X8D3 33) when coming from scripts 80 / 82 (not checked in DOSBox-X `[?]`: display, G9 s160).
 - `PorViewArt` behaves the same way: an emptied slot keeps its tiles.
 
 **The font.** Block 201 is opened by name from `8X8D5` (START image 0x557A; survey §1), and `PorViewArt.FontFile`
@@ -157,20 +157,20 @@ including the masked flag. Byte parameters are pushed as words with AH undefined
 ## 5. The redraw and the backdrop
 
 **The redraw `tpov_0174:0034`** (Curse `tpov_010d:00ba`):
-- Everything runs only while DS:67F5 = 0 `[?]` (not read).
+- Everything runs only while DS:67F5 = 0 (the leave flag: `EclAreaLoopRules.RedrawSkippedOnLeaveArea`, `sotsb-party.md` §4a; G9 s160).
 - It draws only when area word 0x1CC or 0x270 is ≠ 0: the area pointer DS:67C6 is the globals area $4B00, so these
   are **$4BE6 and $4C38** (s156; +0x1FA / 0x1FC are the sky cells $4BFD / $4BFE, +0x1F6 $4BFB, +0x3FA $4CFD).
   `EclAreaLoopRules.SecondViewFlag` = $4C38 (`AreaLoop.Draws3D`, `SotsbViewRedrawTests`). $4C38 is also the EXIT
   guard (`ProgramExitGuardCell`) and the start menu's frame test (`sotsb-save.md` §4); what the scripts mean by it is
-  not read `[?]`. With both 0 and DS:8DB6 set, `tpov_0178:0910` runs instead (DS:8DB6 is cleared when DS:8A52 = 9
-  and after each redraw) `[?]`.
+  not read (a name only: the engine tests it as the program does, G9 s160). With both 0 and DS:8DB6 set, `tpov_0178:0910` runs instead (DS:8DB6 is cleared when DS:8A52 = 9
+  and after each redraw; the big picture: display, G9 s160).
 - It stores DS:89DB = the event byte of the party's square and DS:89D2 = the sky colour (§2).
 - CGA (DS:6816 = 0):
   - with DS:A4CB = 0, the ground DS:89D5 = 8;
   - otherwise horizon 1 DS:89D3 comes from `tpov_0174:0000(DS:8F4D)`, DS:89D4 = DS:89D5 = 3, and they are stored
     through `tpov_017e:015a`.
-  - `[?]` This branch differs from Curse's (DS:8B81, two maps) and is not ported. The Client has no CGA mode.
-- It clears DS:89D6 (back from the area map) when area word 0x1F6 ≠ 0 or word 0x3FA ≠ 0xFF `[?]`.
+  - This branch differs from Curse's (DS:8B81, two maps) and is not ported. The Client has no CGA mode (not play, G9 s160).
+- It clears DS:89D6 (back from the area map) when area word 0x1F6 ≠ 0 or word 0x3FA ≠ 0xFF (ported: `AreaLoop.AreaMapKept`, G9 s160).
 - Last, it calls Draw3DView.
 
 **The backdrop `tpov_017e:017b`.** In EGA / Tandy (DS:6816 ≠ 0):
@@ -189,7 +189,7 @@ the root picture loader with see-through colour 13:
 | DS:89EC | 251 | sun |
 | DS:89F0 | 252 | ground |
 
-This matches Curse's DS:723A / 723E / 7242. `[?]` On EGA the redraw does not set DS:89D4 / 89D5; SKY 252 covers
+This matches Curse's DS:723A / 723E / 7242. `[?]` (display, G9 s160) On EGA the redraw does not set DS:89D4 / 89D5; SKY 252 covers
 those bands in Curse, assumed here.
 
 ## 6. What the Client needs (module keys)
@@ -209,7 +209,7 @@ those bands in Curse, assumed here.
   - the sky index comes from `EclMemory.SkyCell` ($4BFD / $4BFE: the globals start $4B00 + 0xFD) and the map's
     event byte;
   - the pictures are `CotabBackdrop.Pictures(video 1, sky, event, facing, hour $4BC9)`;
-  - Curse's sky latch (`LatchSky`) is not applied to SotSB `[?]`.
+  - Curse's sky latch (`LatchSky`) is not applied to SotSB `[?]` (display, G9 s160).
 - **What a frame needs:**
   - the party square and facing from DS:89D7–89D9 (`EclMemory.Position`);
   - `AreaMap.Bounded` from `NoWrapOffMap` (scripts 0, 80);

@@ -70,8 +70,8 @@ OnScrolls / ToScribe) are 3 and 6. Bytes 0x80 and 118..127 would read the spell 
 compared). The spend `:647f`(c, item, spell) after a scroll is read: a bundle's pieces in order until one holds the
 spell (byte AND 0x7F; the last such byte of the piece): byte := 0, the piece's +0x2F − 1, below 100 the piece leaves
 the chain and the bundle's count +0x39 − 1; at a count of 1 the bundle becomes a copy of its first piece (`Move` 0x43
-bytes, +0x3F := nil, its list link +0x2A kept; a count out of step with the chain would copy from nil `[?]`, not
-modelled). Another scroll: the last byte holding the spell := 0, +0x2F − 1, below 100 the item leaves the list
+bytes, +0x3F := nil, its list link +0x2A kept; a count out of step with the chain would copy from nil, not
+modelled: a damaged record only). Another scroll: the last byte holding the spell := 0, +0x2F − 1, below 100 the item leaves the list
 (`tpov_0151:151b`). Confirmed under `tools/scripts/sotsb_scroll_oracle.py` (`SotsbSpellProgramTests.Scrolls`): 200
 readable cases, 800 list cases (modes 2, 7, 3, 6: ids, stars, headings, the row records DS:64D2, the items after), 400
 spends. The camp's scribing on a bundle's pieces (s157, `CampSpells.ScrollRecords`): the
@@ -79,8 +79,9 @@ preparation time `tpov_00e1:0023` reads a bundle's whole +0x3F chain (a memorise
 counts 0; hours to +0x69), Scribe's mark `:10a7` and the finish `tpov_010c:095e` its count +0x39 pieces (the bundle's
 own bytes never); the mark's second pass reads every item, readable or not, as PoR's; the finish spends through
 `:647f` and walks on along the pieces as they were linked. Confirmed under `tools/scripts/sotsb_scribe_oracle.py`
-(`SotsbSpellProgramTests.Scribe`): 200 preparation, 300 finish, 300 mark cases. Not read `[?]`: SotSB's scroll-byte
-reset at the camp's entry and exit (the engine clears bit 7 on top-level items only). Confirmed (modes 0, 1, 4, 5): 240 cases.
+(`SotsbSpellProgramTests.Scribe`): 200 preparation, 300 finish, 300 mark cases. The scroll-byte
+reset at the camp's entry and exit walks a bundle's pieces too (`tpov_00e1:060c` / `:0700`, `CampSpells.ResetScribe`,
+the oracle's "reset" cases; the old marker was stale, G9 s160). Confirmed (modes 0, 1, 4, 5): 240 cases.
 
 **On screen (s158, DOSBox-X against the Client).** Rig: `sotsb_dosbox_game.py` copy (EGA, 10000 cycles) with the
 fixture saves (`tests/fixtures-private/sotsb/dosbox-v1.3/README.md`), test saves from B by `sotsb_test_save.py SAVE B
@@ -101,19 +102,19 @@ and "is Protected"; Read Magic's "is Affected" over the list; then the hidden sc
 know that spell" (row 24 green over the list, the list back), marks ("*"), the pending list (mode 6) and "Scribe these
 spells?" (Yes lit), the Magic menu again on Scribe; a thief 8's empty list (Use does nothing), a ranger 9's mage scroll that
 cannot be readied (mask: magic-user, thief). A thief 11 read the scroll twice in both (the 1d100 < 76): the "oops!" line
-was not seen on screen `[?]`. Partial frames of a redraw (one 40 ms grab) are machine timing, not compared.
+was not seen on screen (display only: the roll and the line are ported, `CombatPlayer` / `CampCast.UseItemSotsb`; G9 s160). Partial frames of a redraw (one 40 ms grab) are machine timing, not compared.
 Fixed in the Client by this check: View's Items used the Client's own list for SotSB (now the program's page, no rule
 under the title, root:1ec1); the Items menu and the camp Magic menu set the shared cell DS:8A61 back to their word after
 each command (`tpov_0100:136a`, `tpov_00e1:1757`); the spell lists' headings (ordinal + word), frame (root:1ec1; the
-third argument 2's root:1d8e not read `[?]`, Memorize keeps the rule) and menu start (the shared cell); the combat-only
+third argument 2's root:1d8e not read `[?]`, Memorize keeps the rule: display only, G9 s160) and menu start (the shared cell); the combat-only
 question's colours; the row and effect messages outside a fight (`tpov_0151:16e3` / `:173f`: no frame, the box
 blanked, hold root:5ff7 = Curse's); Scribe's refusals (Curse's); the camp question's words (DS:0666 "Scribe" / DS:065C
 "memorize" + DS:03C8 " these spells?", `tpov_016b:1885`(1, …): Yes lit, no space before the words); the spell
 routines' texts: each routine `tpov_0113:xxxx` pushes "is " (DS:1B4D) or "gains " (DS:204D) and an effect word of
 the DS table (`SotsbEffectTexts.BySpell`, 36 routines with one such pair; those with several lines or a bare "is "
-keep Curse's keys `[?]`). Not matched `[?]`: the holds: DOSBox-X showed the row message and the effect line about
-0.15 s where root:5ff7 at the save's speed 4 ($4BFC) gives 0.4 s (the Client's); whether DS:67D6 is the saved
-speed after a Load is not read. Seen, not this item: after a Load the Client's command bar has no MOVE word and the
+keep Curse's keys: text only, G9 s160). The holds (machine time, rule s126 (b), G9 s160): DOSBox-X showed the row message and the effect line about
+0.15 s where root:5ff7 at the save's speed 4 ($4BFC) gives 0.4 s (the Client's); the Loader `tpov_00f8:2813` sets DS:67D6 := $4BFC's low byte (`sotsb-save.md` §1), so a Load
+restores the speed and the Client's 0.4 s is the program's; DOSBox-X's shorter hold is its Delay calibration. Seen, not this item: after a Load the Client's command bar has no MOVE word and the
 party walks at once (DOSBox-X: "MOVE AREA CAST …", M for walking).
 
 API for the camp and training (lane T): `SotsbSpellLists.Build(mode, c, table, canCast, learn)`, `CastList(c, table,
@@ -150,9 +151,9 @@ instruction by instruction (operands, message strings, frame size and the epilog
 those Core runs Curse's port (`SotsbAsCotab`) where the cast oracle agrees: 1F14 Bless, 1F47 Curse, 1F7E / 3FEF / 4536 the
 cures, 1FBC, 1FF2, 202B, 2064, 2389 Friends, 243B, 2667, 26A0, 28A4, 28E9, 2916, 2974, 31C5, 323B, 324C, 3881, 38AE, 3B00,
 3EC7, 3FA2, 4111, 4290, 4579, 462C, 4805, 4831, 4EB0, 4EE6, 57E8; 1F0D is empty. 4BC9 (Fire Shield, its letter menu) matches
-but is not mapped `[?]`.
+but is not mapped `[?]` (text keys only, G9 s160).
 
-## 7. Open `[?]` (s155; most closed s156: §11–14)
+## 7. Open (s155; closed s156: §11–14; every id 1..117 modelled, `SotsbSpellProgramTests.PinnedModelled`)
 
 The routines that differ from Curse's or have no Curse twin (10, 12, 13, 15, 21, 23, 26–28, 34–36, 38, 41–43, 46, 47, 49,
 51, 56, 59, 60, 62–65, 67, 68, 70, 73, 75, 76, 78, 81–86, 89–96, 98–100, 110–117: Heal / Barkskin `:304e`, Raise Dead
@@ -179,7 +180,7 @@ and the target's class 0x10 effects; the side modifier [DS:67CA] + 0x6E2 for a c
 +0x6E0 (signed byte; $7F71 / $7F70); the display `tpov_019a:0939`; a hit when the roll is not negative and AC ≤ roll +
 caster +0x1AA + modifier (Curse's `tpov_00e3:1245`, the same as `Fight.AttackRollCotab`). A miss: damage 0 and saved
 for this and every later target. Core: `FightSpells.SotsbTouch` (in and out of a fight; the modifier from the fight's
-memory or `SotsbMemory`). The touch twins 4, 38, 40, 44, 72, 80 are modelled; 20 (`:2475`) has no twin `[?]`.
+memory or `SotsbMemory`). The touch twins 4, 38, 40, 44, 72, 80 are modelled; 20 (`:2475`) has no twin: its own routine, ported (`SotsbRoutines`) and oracle-clean (G9 s160).
 
 **Own routines** (`FightSpells.SotsbRoutines.cs`): 26 `:26d9` (with 0x37: HP 0 → 1, status 0, in play 1, the
 resolution strength 255 removal on, 0x0F for 10 minutes; no animated test, no handler 0x4E); 35 Strength `:2e2c`
@@ -189,8 +190,8 @@ the raise test `tpov_0145:1514` = Curse's `tpov_00e3:1728`; 59 `:402f` (Curse's 
 (the caster's word +0x6E − (1d4 + 1), unsigned below 18 → 18); 98 `:5815` (count ≠ 0: heal 1d8, `21bf`(0), the healed
 line `tpov_0151:2a75`); 113 `:5ad5` (status 7: status 0, in play 1, HP 1; in a fight its body entry DS:868E + 7·k,
 count DS:86CD, puts its terrain back and leaves the list, the creature placed again `tpov_018b:10fa` moving; in mode
-DS:67E7 = 2 a yes/no whose 'y' shows "Unaffected"; then the plain resolution). 113's fight branch is read, not
-oracle-checked `[?]`.
+DS:67E7 = 2 a yes/no whose 'y' shows "Unaffected"; then the plain resolution). 113's fight branch is read and ported, not
+oracle-checked (no fight cases made; G9 s160).
 
 Oracle: routine cases get an area block at DS:67CA (+0x6E0 / +0x6E2 / +0x6E4 = the case's `mods`, $7F70..$7F72),
 the display `tpov_019a:0939` trapped, item types below 0x80 (a type past the item table DS:7524 reads the program's
@@ -268,7 +269,7 @@ and missile (display), each target `tpov_0145:1137`(0, type 3) and `:1d84`(saved
 (`CotabCone`): the same path walk, aim extension inside 1..48 × 1..23, sight walk (`tpov_0186:03e3`, its range word
 never set, as Curse's), main-line listing with the never-cleared "listed" flag, side tables (SotSB's DS:0A0A / 0A12 /
 0A1A / 0A22 = Curse's values) and the current creature DS:7D38 left out. Width 0xFF lists the area search radius 3
-around the end instead (no caller found; not ported `[?]`). Curse's original-bug fixes apply (the sticky flag, the
+around the end instead (no caller found: unreachable, not ported, G9 s160). Curse's original-bug fixes apply (the sticky flag, the
 unset range, the unset side direction).
 
 **Oracle kind `breath`** (the fight cases with 2 or more creatures): the fight kind's map, the carrier's 'S' / 'h'
@@ -334,7 +335,7 @@ minutes, id, target).
   (removal on).
 - 92 `:5499`: Curse's Cone of Cold (n = (level + 1) ÷ 2, at least 1; cone (n, 2); level + level d4, element 10).
 - 93 `:5549`: +0xEC kept, adjusted by +0x6C / level / race, the resolution, handler 0x44 (nil record) or the line, +0xEC
-  put back. `[?]` For +0x6C 0 / 8 / 12 the program's flag is an unset local (oracle: not 0 → the resolution runs).
+  put back. Stack residue (G9 s160): for +0x6C 0 / 8 / 12 the program's flag is an unset local (oracle: not 0 → the resolution runs).
 - 110 `:58e5`: budget 4d20 × 2 (a byte); cost by level (0 → 1, 1 → 2, 2–3 → 8, 4–5 → 16, 6 → 16 or 20 by +0x70 < 0x34,
   7–8 → 20, else 0xA2); bit 3 of +0x15E clear and within budget → status 6, else the slot nil.
 - 111 `:5a11` / 114 `:5cd8`: DS:87D4 = 0xFF, class 9; not 0 and a failed save (type 4) → status 6 / 7.
@@ -365,7 +366,7 @@ with mode 2 / 7 (DS:67E7 = 5) and spends through `:647f`.
 "Flame type: " (CS:4B93) and the words "Hot Cold" (CS:4BA0); an AI-run one takes 1d10 (≤ 5 C, else H). H: effect 0x32,
 C: 0x36, then 0x70, each for the duration of 0x55 through `tpov_0145:20c8`; any other letter asks "Abort spell? "
 (CS:4BB4) "Yes No" (CS:4BC2): Y ends the cast with no shield, anything else asks the first question again. H's first
-add carries the text DS:1B4D + "protected" (CS:4BA9), C's an empty one (CS:4BB3) `[?]` (display; the engine gives both
+add carries the text DS:1B4D + "protected" (CS:4BA9), C's an empty one (CS:4BB3) (display; the engine gives both
 the spell's line). **Oracle:** `sotsb_cast_oracle.py` traps `:03c9` for cases with `letters` (24 routine cases of 85,
 the caster's +0x1A9 = 0, letter runs H / C / other then Y or N, mixed cases with lower-case and space; three of four with no magic resistance and no effects, since `tpov_0145:20c8` runs the class-9 handlers first (`:0466`) and a DS:87D3 cleared there gives "unaffected": 7 casters take the hot shield, 6 the cold one, `Fire_shield_menu_cases_reach_both_shields`), logging
 `["menu", question, letter]`; `Routines_match_the_programs_DS_8A8E` feeds `CotabMenu` and compares the questions asked
@@ -378,7 +379,8 @@ minutes each flagged creature of DS:7D3C walks its effect list up to the record 
 minutes skipped, more than the step loses it and sets the flag, else the record is removed (`tpov_0145:00a6`, the
 handler with "removed" when its byte 4 is set) and **the walk goes on at the record that followed it** (PoR's 0x23DCC
 restarts at the head after removing the head's successor, so that record aged twice; SotSB does not:
-`CampTime.TimeOutEffects` takes it for any SotSB memory profile: the fight's minute, the explore clock and the camp's rest; the camp branch's flag count `[DS:67CA]` + 0x67C is taken as the party size `[?]`). A
+`CampTime.TimeOutEffects` takes it for any SotSB memory profile: the fight's minute, the explore clock and the camp's rest; the camp branch's flag count `[DS:67CA]` + 0x67C is $7F3E, the party size (`sotsb-party.md` §3, read again s160 in
+`tpov_010c:0000`: flags 1..$7F3E tested, none set → nothing). A
 bead (0x64, minutes = (delay + 5) ÷ 10) with one minute left is removed at that round's end and its handler
 `tpov_00a4:30b1` sets it off. **Oracle kind `clock`** (40 cases, own generators): the blast kind's fights and casts
 (delays 5–50), then `:033b(1, 1)` once per round (longest bead + 1 rounds), the beads left on DS:8D8D after each;
@@ -406,6 +408,6 @@ what DOSBox-X's one grab of about 60 ms at 3000 cycles caught in s157 (§ "An ai
 and Curse) redraws the caster's cell without the attack picture and the flight's `View.Scroll(…, 255)` rebuilds the
 view before the first flight frame's wait, so no wait ever falls on the pose (test
 `CotabFightViewTests.A_casters_pose_holds_no_wait_before_the_flights_rebuild`, also aimed at the own square). Not
-measured on DOSBox-X at lower cycles (the s157 save C and its key driver were not kept): `[?]` that the grab's ~60 ms
+measured on DOSBox-X at lower cycles (the s157 save C and its key driver were not kept): machine time (G9 s160), that the grab's ~60 ms
 grows as the cycles drop; the static read finds no Delay, no key wait and no tick wait between `:1647` and the
 flight's first copy.

@@ -250,8 +250,8 @@ public sealed partial class Fight
     }
 
     /// <summary>
-    /// SotSB's round (the loop body of <c>tpov_0089:011d</c>): <c>tpov_0151:2b1c</c> (the team count `[?]` read as
-    /// Curse's <c>tpov_00ed:2588</c>), the round start <c>tpov_00c9:0000</c> for every creature in list order (DS:7D3C,
+    /// SotSB's round (the loop body of <c>tpov_0089:011d</c>): <c>tpov_0151:2b1c</c> (the team count, Curse's
+    /// <c>tpov_00ed:2588</c>, run whole under the end-of-round oracle), the round start <c>tpov_00c9:0000</c> for every creature in list order (DS:7D3C,
     /// link +0x19D) with the square scan on the combat map, the surprise cell [DS:67CA] + 0x596 ($7ECB) cleared, the turn
     /// order <c>tpov_0089:0741</c> (<see cref="FightRules.TurnOrderSotsb"/>), then <c>tpov_0089:089e</c> per slot of
     /// that order (<see cref="TurnsSotsb"/>, <see cref="TurnSotsb"/>), then the end of round <c>tpov_0089:0f61</c>
@@ -394,6 +394,10 @@ public sealed partial class Fight
     /// </summary>
     public Action<EclCharacter>? GuardAttacking { get; set; }
 
+    /// <summary>Set while SotSB's AI step <c>tpov_0090:08ce</c> runs the step (<see cref="FightMoves.StepCotab"/>): its
+    /// out-of-play / helpless end comes before the terrain check.</summary>
+    public bool SotsbAiStepping { get; set; }
+
     /// <summary>Done menu, Delay: initiative 1 (acts again after everyone else this round).</summary>
     public void Delay(EclCharacter c)
     {
@@ -411,6 +415,8 @@ public sealed partial class Fight
     {
         Record(c).InitiativeValue = initiative;
         _delayed = true;
+        if (Sotsb)
+            PostponeSotsb(c); // tpov_00c9:2558: back into the turn order by its new initiative
     }
 
     private bool _delayed;

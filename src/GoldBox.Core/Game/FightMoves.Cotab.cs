@@ -29,7 +29,10 @@ public sealed partial class FightMoves
         }
         if (rec[CombatRecord.Movement] != 0)
             MoveOneCotab(fight, c, direction);
-        if (c[FightRules.InPlay] == 0)
+        // SotSB's AI step tpov_0090:08ce ends the actions of a creature out of play or helpless (tpov_0151:0e75) here,
+        // before the terrain tpov_0145:0c52(1, c), and not after it (read s160); its menu Move tpov_0089:1194 tests the
+        // helpless status after the terrain, as Curse's callers do.
+        if (c[FightRules.InPlay] == 0 || (fight.Sotsb && fight.SotsbAiStepping && FightRules.IsHelpless(c)))
             FightRules.EndActions(rec);
         fight.Effects.TerrainCotab(c, fight.State, true);
     }

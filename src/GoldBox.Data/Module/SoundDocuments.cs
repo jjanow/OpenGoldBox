@@ -199,6 +199,97 @@ public sealed record CotabAmigaSampleDocument
 }
 
 /// <summary>
+/// <c>audio/amiga/sotsb-sound.json</c> (docs/module-format.md §10a, docs/re/sound.md §10): Secret of the Silver Blades
+/// Amiga v1.0's sound data, read from the player's disks by <c>goldbox-import sotsb … --amiga DIR</c>: Curse's player's
+/// data as SotSB carries it (<see cref="Samples"/>: <c>sounds.glb</c>, <c>SECRET.SLB</c>, the program's note tables) and
+/// the MX player's (<c>SECRET.MX</c>'s header, tracks and instruments; the program's pitch table). Bytes are base64.
+/// </summary>
+public sealed record SotsbAmigaSoundDocument
+{
+    public const string RelativePath = "audio/amiga/sotsb-sound.json";
+    public const string DriverSotsb10 = "amiga-sotsb-1.0";
+
+    /// <summary>The player the engine runs (<c>amiga-sotsb-1.0</c>: <see cref="SotsbAmigaSound"/>).</summary>
+    public required string Driver { get; init; }
+
+    /// <summary>The samples, the song library and the note tables (Curse's player, <see cref="CotabAmigaSound"/>).</summary>
+    public required CotabAmigaSoundDocument Samples { get; init; }
+
+    /// <summary><c>SECRET.MX</c>'s tempo word.</summary>
+    public int Tempo { get; init; }
+
+    /// <summary><c>SECRET.MX</c>'s flags word (bit 0 the filter during a track, bit 1 velocity).</summary>
+    public int Flags { get; init; }
+
+    /// <summary>The tracks' 6-byte events.</summary>
+    public required byte[][] Tracks { get; init; }
+
+    public required SotsbMxInstrumentDocument[] Instruments { get; init; }
+
+    /// <summary>The pitch routine's 257 words (<c>h0:4aa08</c>).</summary>
+    public required int[] ExpTable { get; init; }
+
+    public SourceRef? Source { get; init; }
+
+    public static SotsbAmigaSoundDocument From(CotabAmigaSoundImage samples, SotsbMxImage music) => new()
+    {
+        Driver = DriverSotsb10,
+        Samples = CotabAmigaSoundDocument.From(samples) with { Source = null },
+        Tempo = music.Tempo,
+        Flags = music.Flags,
+        Tracks = music.Tracks,
+        Instruments = [.. music.Instruments.Select(i => new SotsbMxInstrumentDocument
+        {
+            Slot = i.Slot,
+            Fine = i.Fine,
+            Level = i.Level,
+            Attack = [.. i.Attack.Select(w => (int)w)],
+            Release = [.. i.Release.Select(w => (int)w)],
+            Blocks = [.. i.Blocks.Select(b => new SotsbMxBlockDocument
+            {
+                LengthA = b.LengthA,
+                LengthB = b.LengthB,
+                Data = (byte[])(Array)b.Data.Clone(),
+            })],
+        })],
+        ExpTable = [.. music.ExpTable.Select(w => (int)w)],
+        Source = new SourceRef { Container = "sounds.glb, SECRET.SLB, SECRET.MX, Secret" },
+    };
+
+    public (CotabAmigaSoundImage Samples, SotsbMxImage Music) ToImages()
+    {
+        if (Driver != DriverSotsb10)
+            throw new FormatException($"{RelativePath}: unknown sound driver '{Driver}'");
+        var music = new SotsbMxImage(Tempo, Flags, Tracks,
+            [.. Instruments.Select(i => new SotsbMxInstrument(i.Slot, (short)i.Fine, (ushort)i.Level,
+                [.. i.Attack.Select(w => (ushort)w)], [.. i.Release.Select(w => (ushort)w)],
+                [.. i.Blocks.Select(b => new SotsbMxBlock(b.LengthA, b.LengthB, (sbyte[])(Array)b.Data.Clone()))]))],
+            [.. ExpTable.Select(w => (ushort)w)]);
+        music.Validate();
+        return (Samples.ToImage(), music);
+    }
+}
+
+/// <summary>One <c>SECRET.MX</c> instrument: slot, fine tune, level, the envelopes (time, level pairs), the blocks.</summary>
+public sealed record SotsbMxInstrumentDocument
+{
+    public int Slot { get; init; }
+    public int Fine { get; init; }
+    public int Level { get; init; }
+    public required int[] Attack { get; init; }
+    public required int[] Release { get; init; }
+    public required SotsbMxBlockDocument[] Blocks { get; init; }
+}
+
+/// <summary>One instrument block: the once-part and loop lengths and the signed samples (base64).</summary>
+public sealed record SotsbMxBlockDocument
+{
+    public int LengthA { get; init; }
+    public int LengthB { get; init; }
+    public required byte[] Data { get; init; }
+}
+
+/// <summary>
 /// <c>audio/dos/music.json</c> (docs/module-format.md §10a, docs/re/sound.md §9.5): Secret of the Silver Blades' title
 /// music, read from <c>SOUND.DAX</c>: the song file (block 2, base64) and the numbers of the music driver's code
 /// (block 1) the engine's port of it reads (<see cref="SotsbMusicImage"/>).

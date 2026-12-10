@@ -219,7 +219,7 @@ public class SotsbClientRoutingTests
         var book = new SaveBook(new ClientSettings(), folder) { ModuleArea = content.AreaDocument };
         var row = book.Describe('A', save);
         Assert.NotEqual("UNREADABLE", row.Area);
-        Assert.Equal(SaveBook.AreaName(0, sg.MapId, sg.ScriptId, content.AreaDocument), row.Area);
+        Assert.Equal(SaveBook.AreaName(0, sg.MapId, sg.ScriptId == 0 ? SaveBook.NewGameScript : sg.ScriptId, content.AreaDocument), row.Area); // a new game names script 17's area (s160)
         int Clock(int i) => sg.Cell(0x4BC6 + i) & 0xFF;
         Assert.Equal($"{Clock(6)}.{Clock(5):00}.{Clock(4):00} {Clock(3):00}:{Clock(2)}{Clock(1)}", row.Time);
     }

@@ -19,7 +19,7 @@ public enum EclScriptSwitchShape
 
 /// <summary>
 /// The area loop facts of one dialect the VM and a game host use (cotab-ecl.md §7, §10). Null or false: the dialect has
-/// no such rule, or it was not read (`[?]`, SotSB).
+/// no such rule (SotSB's rules are read: sotsb-party.md §4, G9 s160).
 /// </summary>
 public sealed class EclAreaLoopRules
 {
@@ -85,14 +85,15 @@ public sealed class EclAreaLoopRules
 
     /// <summary>
     /// The area loop redraws after a loaded game's vector 4: Curse <c>tpov_003c:3852</c> (DS:8B88, DS:4FDB, DS:4FD3 ≠ 3;
-    /// <c>EclVm.EntryRedraw</c>). PoR's first pass has its own rule (<c>EclVm.EntryDrawArmed</c>); SotSB `[?]` (not read).
+    /// <c>EclVm.EntryRedraw</c>). PoR's first pass has its own rule (<c>EclVm.EntryDrawArmed</c>); SotSB's switch <c>tpov_0050:3c5c</c> redraws when
+    /// DS:59B7 is set and not (DS:67E8 = 4 and DS:67E7 ≠ 4), or when both are 4 (read s160: display, not ported).
     /// </summary>
     public bool EntryRedraw { get; init; }
 
     /// <summary>
     /// The game mode COMBAT's handler stores last, straight into the byte (no writer, the kept mode untouched): Curse
     /// DS:4FD3 := 3 while $4BE6 = 0, else 4 (<c>tpov_003c:17e4</c>). PoR: none (its handler sets DS:49F3 by the view
-    /// mode instead). SotSB `[?]` (not read).
+    /// mode instead). SotSB: (3, 4), <c>tpov_0050:1a60</c> (s156).
     /// </summary>
     public (byte ViewFlagClear, byte ViewFlagSet)? CombatEndGameModes { get; init; }
 
@@ -100,7 +101,7 @@ public sealed class EclAreaLoopRules
     /// The view redraw draws the 3D view in view mode 1 whatever the view flag holds (PoR 0x2DCFA–0x2DD15: DS:49FA = 1
     /// or $49E6 ≠ 0). False: the view flag alone decides (Curse <c>tpov_010d:00ba</c>: area word 0x1CC, the cell
     /// $4BE6, ≠ 0; read s125). The cell is the profile's <c>Cells.ViewFlag</c> (<c>AreaLoop.Draws3D</c>).
-    /// SotSB `[?]` (its redraw was not read; PoR's shape with its own cell).
+    /// SotSB: false (its redraw <c>tpov_0174:0034</c>, read s127).
     /// </summary>
     public bool ViewModeDraws3D { get; init; }
 
@@ -114,7 +115,7 @@ public sealed class EclAreaLoopRules
     /// <summary>
     /// The view redraw does nothing while the leave-area flag is set (Curse <c>tpov_010d:00ba</c>: DS:4FE0 ≠ 0 skips
     /// the event byte, the sky store DS:7224, the area-map switch-off, the view and the DS:759A clear; read s125).
-    /// PoR's 0x2DCF4 does not test DS:49FF; SotSB `[?]` (not read).
+    /// PoR's 0x2DCF4 does not test DS:49FF; SotSB's DS:67F5 does (read s127).
     /// </summary>
     public bool RedrawSkippedOnLeaveArea { get; init; }
 
@@ -176,8 +177,8 @@ public sealed class EclAreaLoopRules
     /// the redraw, vector 1, the switch after a NEWECL) again and again with no key: the overland script 80 lives in
     /// that loop (its vector 1 is the travel menu). DOSBox-X s125: a test script in mode 3 whose vector 0 prints a
     /// page and waits showed the page again after each key. The key byte the read returns there is an uninitialised
-    /// local (`[?]` what the loop's E test sees; taken as not E). Null: the read always waits (PoR), or was not read
-    /// (SotSB `[?]`).
+    /// local (`[?]` what the loop's E test sees; taken as not E). Null: the read always waits (PoR). SotSB: 4
+    /// (<c>tpov_00d6:08c3</c>).
     /// </summary>
     public byte? CommandLineGameMode { get; init; }
 
@@ -186,7 +187,7 @@ public sealed class EclAreaLoopRules
 
     /// <summary>
     /// Where DIV stores its remainder before the quotient, straight into the area: Curse $7F3F (OVR 0xAA3, area offset
-    /// 0x67E). Null: no remainder store (PoR's VM; `[?]` not checked in the PoR program; SotSB not read).
+    /// 0x67E). Null: no remainder store (PoR's VM; `[?]` not checked in the PoR program). SotSB: $7F3F (<c>tpov_0050:0149</c>, s160).
     /// </summary>
     public ushort? DivRemainderCell { get; init; }
 

@@ -87,6 +87,71 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// PARLEY <c>tpov_0050:2c0e</c> (and ENCMENU <c>:2511</c>) call the menu helper <c>tpov_007d:193e</c>, whose
+    /// extended keys go to the member pick <c>tpov_0100:39ae</c>: Up the previous member (the head wraps to the last).
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void Parleys_menu_picks_a_member_with_up()
+    {
+        var r = Start(output);
+        try
+        {
+            var party = r.Game.Memory.Party!;
+            Assert.True(party.Members.Count > 1);
+            party.CurrentIndex = 0;
+            int? attitude = null;
+            r.Runner.Start(() => attitude = r.Player.ChooseParleyAttitude());
+            for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
+                Thread.Sleep(5);
+            var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+            Assert.True(menu.PartySelect);
+            Assert.True(menu.SotsbMemberKeys);
+            Key(r, Keys.Up);
+            for (int k = 0; k < 400 && (party.CurrentIndex == 0 || r.Runner.Pending is not ChoiceRequest); k++)
+                Thread.Sleep(5);
+            Assert.Equal(party.Members.Count - 1, party.CurrentIndex);
+            Assert.Null(attitude);
+            Press(r, GameAction.Confirm);
+            for (int k = 0; k < 400 && attitude is null; k++)
+                Thread.Sleep(5);
+            Assert.Equal(0, attitude);
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>The camp menu <c>tpov_00e1:30df</c> runs with DS:67E7 = 2 (<c>:30ec</c>), so its save holds mode 2.</summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void A_camp_save_holds_the_camps_game_mode()
+    {
+        var r = Start(output);
+        string folder = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(GoldBox.Core.Tests.Support.TestImportCache.Root,
+            "sotsb-campmode-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            r.Player.SaveFolder = folder;
+            Assert.Equal(4, r.Game.Memory.GameMode);
+            Assert.Null(r.Player.SaveSotsb('C', r.Game, "camp"));
+            Assert.Equal(4, r.Game.Memory.GameMode);
+            Assert.Null(r.Player.SaveSotsb('D', r.Game, "menu"));
+            byte Mode(string name)
+            {
+                var doc = GoldBox.Data.Module.Por.PorEngineSave.Read(Directory.GetFiles(folder, name + ".json", SearchOption.AllDirectories).Single());
+                return new GoldBox.Data.Module.Sotsb.SotsbSaveGame(GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToSavgam(doc)).Mode;
+            }
+            Assert.Equal(2, Mode("c"));
+            Assert.Equal(4, Mode("d"));
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
     [SotsbHallFlowTests.SotsbDataFact]
     public void After_save_a_s_opening_and_the_loot_the_command_line_takes_keys()
     {

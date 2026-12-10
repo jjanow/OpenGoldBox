@@ -127,7 +127,11 @@ public sealed partial class PartyMenuFlow
             }
         }
 
-        public void Congratulated() => HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+        public void Congratulated()
+        {
+            HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+            flow.Sotsb!.AmigaWord?.Invoke(17); // the Amiga port's track 3 after the message (h0:e5b0)
+        }
 
         public (int Spell, bool More) Learn(EclCharacter c)
         {

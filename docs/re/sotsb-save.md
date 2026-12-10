@@ -29,8 +29,8 @@ Curse's file without the 7,680-byte script area (survey-sotsb.md §6):
 
 The mode order is DS:67E8 then DS:67E7 in both the writer and the loader (Curse's DS:4FD4 / 4FD3 in the same places).
 
-**Writer** `tpov_00f8:2fab`: the slot menu ("Save Which Game: ", A..J), DS:8DBA = 1, `:04f3` once (a gate `[?]`
-not read; returns when false), the room test (0x1408 when the file is new, plus `:2de3`: 0x1B7 a member, 0x43 an
+**Writer** `tpov_00f8:2fab`: the slot menu ("Save Which Game: ", A..J), DS:8DBA = 1, `:04f3` once (read s160: the disk gate, the save path's file test with its insert-disk prompt and DOS error
+lines, machine side (b), not ported; returns when false), the room test (0x1408 when the file is new, plus `:2de3`: 0x1B7 a member, 0x43 an
 item, 9 an effect; DiskFree as Curse's), then $4BFC := DS:67D6, $4BFF := DS:67EB × 2 + DS:67ED, $7F12 := DS:7420
 (stored straight into the cell: an ECL write of $7F12 would set the disk from it, OVR 0x9EC6), the file as above,
 then per member `:0da0(stem, record)` and the roster erase `:0c33`, then DS:7523 := 1.
@@ -66,10 +66,10 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
   in the list (a bundle only while the two counts sum to 10 or less) is copied onto the chain's tail and removed
   (`tpov_0151:151b`), adding its value word +0x3A and its count; +0x30 and the word +0x37 follow the count. Other items
   join with their identical twins (type, name parts, +0x32, +0x33, +0x36) by summing +0x39 up to 255 (the rest stays
-  with the twin, re-added by `tpov_0151:0438`). `[?]` the names of types 0x27 / 0x28 / 0x49 (item tables not read
-  here) and the other 0x49 tests (`tpov_0066:0060`, the camp's scribing `tpov_00e1:0023` (the preparation time,
-  a bundle's pieces counted) / `:10a7` (Scribe's mark, a bundle's pieces walked +0x39 times; both read s157, not
-  ported: Core's scribe routines walk top-level items only `[?]`), the loader and writer `tpov_00f8:0da0` / `:1ceb`,
+  with the twin, re-added by `tpov_0151:0438`). The names of types 0x27 / 0x28 / 0x49 (the two scroll types of `tpov_0113:6440` and the bundle; their
+  names come from the item words: display) and the other 0x49 tests (`tpov_0066:0060`, the camp's scribing `tpov_00e1:0023` (the preparation time,
+  a bundle's pieces counted) / `:10a7` (Scribe's mark, a bundle's pieces walked +0x39 times; both read s157, ported
+  s157: `CampSpells.ScrollRecords`, sotsb-spells.md §4; the vault `tpov_0066` since s156), the loader and writer `tpov_00f8:0da0` / `:1ceb`,
   the clock's learning `tpov_010c:095e`, the list routines `tpov_0151:0438` / `:151b`). `tpov_0113:6440` / `:0a62` /
   `:09f5` / `:647f`: read and ported s157 (sotsb-spells.md §4).
   **The split** `tpov_0100:1f28(item)` (read s156; the items menu `tpov_0100:136a` calls it at `:19a2`): half := count
@@ -89,7 +89,7 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
 
 **LoadChar** `tpov_00f8:1ceb` with DS:8DBA = 1: the record read; 0x6D := 1 when 0x114 ≥ 1 (signed), or when 0x101 = 3
 and `tpov_0164:0d6b` (0xEF, signed, below `tpov_0164:0cf9`: with 0x6B = 6 the first non-zero of 0x111–0x116, 0x117
-when all are 0; else 0); the pointers 0x161 (items), 0xFB (effects), 0x1A1 `[?]`, 0x19D (next) zeroed; `.STF` read
+when all are 0; else 0); the pointers 0x161 (items), 0xFB (effects), 0x1A1 (a list pointer, unnamed), 0x19D (next) zeroed; `.STF` read
 (each item's +0x2A zeroed; a container's +0x3F chain ends zeroed), `.SFX` read (+5 zeroed); then `tpov_0151:2141`
 and `tpov_0164:0366` (§2b; the VM's `SotsbStatRecalc` / `SotsbClassRecalc`). DS:8DBA = 0 is the import
 of a 0x1A6-byte Curse record (other steps, `:13c3`): not ported.
@@ -104,13 +104,13 @@ records each for 2141 alone, 0366 alone and both in LoadChar's order; private fi
 `sotsb/program-v1.30/recalc.json`; `SotsbRecalcTests`), and on the shipped save A: LoadChar's two routines leave
 every record byte of the six members as the game wrote it (pointers and the loader's 0x6D aside). The tables are
 read from START.EXE's data segment with the `ITEMS` table at DS:7524 (`SotsbProgram.RecalcFor`, a game folder only:
-an imported module does not carry the segment `[?]`). They are Curse's `tpov_00ed:0c20` / `tpov_00fe:03c6`
+an imported module carries the cells in `rules/recalc.json`, below). They are Curse's `tpov_00ed:0c20` / `tpov_00fe:03c6`
 (cotab-por-import.md) on SotSB's record:
 
 - **Stat `tpov_0151:2141`**: the 13 equipment pointers 0x165 + 4k (readied items in list order: table slot 0..8, two
   ring slots, type **0x1E** arrows → k 11, **0x0C** bolts → k 12); 0x160 item count; 0x199 the readied items' table
   byte 1; word 0x19B = the item weights (+0x37, × +0x39 when not 0) + the seven words 0x103..0x110; **DS:64DA** the
-  readied weight `[?]` (its readers not read); 0x1AF..0x1B4 from 0x123..0x128; THAC0 0x1AA from 0x6A, AC 0x1AB from
+  readied weight (no reader: its only references are `:2141`'s own write and add, retrore xrefs s160); 0x1AF..0x1B4 from 0x123..0x128; THAC0 0x1AA from 0x6A, AC 0x1AB from
   0x129. No weapon: the Strength to-hit `:1296` and damage `:1339` (strength code `:11fe`; both 0 unless 0x12A ≠ 0)
   on 0x1AA / 0x1B3. The weapon `:0000`: 0x1AA = 0x6A (+ Dex missile `:117c` for table flag 2), 0x1B3 = table +0x0B (+
   Strength for flag 4), the plus (+ the bolt's for flag 0x80, the arrow's for flag 1) on both, + 1 THAC0 for types
@@ -119,7 +119,7 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   0x1AB = the five parts, 0x1AC = armour + other + ring − 2. **0xE6** (the attack level) = 1 when the fighter,
   paladin and ranger levels 0x113–0x115 are all below 1 and (0x11A is below 1 or the second class is not active
   `:0d6b`), or the race 0x6B is 0 or 7; else the highest of 0x113, 0x115, 0x114. The program tests 0x11A three times
-  (not 0x11A–0x11C) `[?]` a slip in the source, kept: it decides only between 1 and the current levels.
+  (not 0x11A–0x11C), a slip in the source ported as the program (G9 s160): it decides only between 1 and the current levels.
 - **Class `tpov_0164:0366`**: THAC0 0x6A = the highest of DS:4C0C + 19k + level 0x111+k (k = 0..6), 0xEE the
   highest level, 0x121 (paladin / fighter above 6 → 3, above 12 → 4; ranger above 7 → 3, above 14 → 4); slots
   `:0000`, saves `:07f9`, thief skills `:0ac6` (when 0x117 > 0); the usability mask **0x130** = Σ DS:4C92[k] over
@@ -134,9 +134,9 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
     The **druid gets no slots here**. After the cleric, paladin and ranger, the known-spell bytes 0x70 + id (1..0x75)
     of their class (DS:449D + 16 id: class byte 0 cleric, 1 druid, 3 magic-user; +1 the level) with a slot at the
     spell's level are set to 1. A readied item with special +0x3E = 0x81 doubles 0x14B per item. (This decodes the
-    slot gains `[?]` of sotsb-program-tables.md §4 as the routine reads them; `rules/levelStats.json` still has none.)
+    slot gains of sotsb-program-tables.md §4 as the routine reads them; `rules/levelStats.json` carries them, below.)
   - Saves `:07f9`: 0xE8..0xEC = the lowest of 20 and DS:5592 + 0x5A k + 5 level + save over the classes with a
-    level, and DS:57AE + 5 × 0x11E + save when 0x11E < 0x117 (signed) `[?]` what 0x11E is; the first save + the
+    level, and DS:57AE + 5 × 0x11E + save when 0x11E < 0x117 (signed; 0x11E's name not read, ported as computed: G9 s160); the first save + the
     Constitution bonus (Con 4–6 +1, 7–10 +2, 11–13 +3, 14–17 +4, 18 +5) when the first readied item with special
     above 0x80 has low bits 6, and + 1..4 for Con 19–25.
   - Thief skills `:0ac6`: skills 1..8 at 0xF3.. from the level 0x117 + 0x11E × active: DS:4CAD + 8 level + skill
@@ -148,7 +148,7 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   offsets (as the fight kit's `SotsbFight.DataSegment`), the class bits DS:4C92 from `records/itemTypes.json`'s
   `classBits`, the item table at DS:7524 from its types, and `rules/recalc.json` (`RecalcCellsDocument`): the
   program's bytes in the window the routines can index (DS:44AD..5A2D, `SotsbRecalc.ReachStart` / `ReachEnd`: signed
-  levels, races and the unsigned Dexterity reach past each table) at the cells no other file owns. `[?]` The window
+  levels, races and the unsigned Dexterity reach past each table) at the cells no other file owns. The window
   also holds run-time variables (e.g. LOADFILES' flags DS:59B7–59B9); the file carries their image values, which is
   what the oracle's segment held, not what a running game holds there (only out-of-table indices reach them). Without that file
   172 of the 900 oracle cases differ (a level, race or ability outside a table reads its neighbours); with it all 900
@@ -176,7 +176,7 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   `tpov_0145:16c0(0, character)`; 9 on an unready → `tpov_0145:00a6(0, 0x17, character)` (effect 0x17 removed, as
   Curse's kind 9). The host reports a handler kind instead of running it.
 - **Callers** of `:2141` (25 sites) and `:0366` (4), paired with Curse's `tpov_00ed:0c20` (24) / `tpov_00fe:03c6` (5)
-  by unit order (s156). The "What" column is the Curse twin's (read for Curse), not read in SotSB `[?]` except
+  by unit order (s156). The "What" column is the Curse twin's (read for Curse), a label only in SotSB (every SotSB caller below is wired; G9 s160) except
   LoadChar, the join, ADDNPC, DESTROY ITEMS and the Items page:
 
   | SotSB caller | Curse twin | What | Host |
@@ -186,7 +186,7 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   | `tpov_0050:3247` | `tpov_003c:2dca` | ADDNPC | wired |
   | `tpov_0050:36c8` | `tpov_003c:32f9` | DESTROY ITEMS | wired, with the unready `:1c0f` |
   | `tpov_0100:136a` (+ `:1c0f`) | `tpov_00af:1583` | the Items page | wired (`Trading.Recalculate` → `SotsbStatRecalc`) |
-  | `tpov_0100:078e`, `:1e57`, `:392a` | `tpov_00af:0697`, `:211c`, `:324b` (the carry test) | the items unit's other routines (`:078e` also runs the movement `tpov_0151:25ea`) `[?]` not read; the carry test | the shop is refused `[?]` |
+  | `tpov_0100:078e`, `:1e57`, `:392a` | `tpov_00af:0697`, `:211c`, `:324b` (the carry test) | `:078e` the character page of Create / Modify (callers `tpov_00ef:07c6`, `:2653`; also runs the movement `tpov_0151:25ea`), `:1e57` Trade, `:392a` the carry test (the shop's copy step, Trade) | `SotsbModify`, `Trading`, the shop (`sotsb-town.md` §5), all ported s156–s157 (G9 s160) |
   | `tpov_006c:04c7` | `tpov_0045:17a2` | after a fight (defeat branch) | the fight's `Recalculate` (SotSB's fight is wired since s156) |
   | `tpov_0072:17b8` | `tpov_0048:034c` | the after-combat step (read s157: Curse's shape, each creature through `tpov_0151:2141`, no duel branch) | `AfterCombat.RunCotab` with `SotsbStatRecalc` |
   | `tpov_0079:0338` | `tpov_0057:0281` | the fight's turn loop | `FightKit.Recalculate` (set for a SotSB kit; no kit yet) |
@@ -197,7 +197,7 @@ an imported module does not carry the segment `[?]`). They are Curse's `tpov_00e
   | `tpov_00c9:11dd`, `:16c7` | `tpov_008d:14eb`, `:19db` | the attack roll, the attack | `Fight.Recalculate` |
   | `tpov_00ef:2653` (3) | `tpov_00a7:2830` | Modify | `SotsbModify` (ported since; s157 sweep) |
   | `tpov_00ef:4a8e` (`:0366`) | `tpov_00a7:4d07` | Train (the hall) | `SotsbTraining` with the class recalculation (ported s156, sotsb-town.md §8) |
-  | `tpov_0113:1046` | `tpov_00ba:1928` | a spell effect | the fight's `[?]` |
+  | `tpov_0113:1046` | `tpov_00ba:1928` | a spell effect | the fight's (`Effects.Recalculate`) |
   | `tpov_013c:22a6` | `tpov_00c2:0f7f` | the cast rolls | `FightSpells` (the fight's) |
   | `tpov_0164:0f49` (`:0366`) | `tpov_00fe:0eed` | the class change | the hall's Human Change (`PartyMenuFlow.SotsbHall`, ported since; s157 sweep) |
   | (none) | `tpov_00c2:3d68` (`:03c6`) | Curse's Restoration | SotSB has no Restoration: its 117 names (DS:348B + 35·id) hold none, id 56 is Harm (`tpov_0113:3f02`); read s157 |
@@ -222,7 +222,11 @@ script 3).
   $4BFF and the writer packs them there. **Camp Alter** (`tpov_00e1:2054`, menu Order / Drop / Speed / Icon / Level /
   Exit, no Pics choice) sets both to 1 on entry; nothing else writes them, so a game only ever holds 1, 1 unless a save
   says otherwise. Readers: DS:67EB only the writer; DS:67ED the PIC loader `tpov_0178:00ec` (`:0129`, `:0308`, `:05cf`:
-  0 and an animated set → the first frame only; non-zero → `root:5712(0x28, 0, 0x18, 0)` around the load `[?]` display).
+  0 and a set named `PIC` or `FINAL` (CS:00C3 / CS:00C7, tested at `:0192`–`:01a9`) → its count byte 1, the first frame
+  only, Curse's `tpov_0110:0103` rule; non-zero → row 24 cleared (`root:5712(0x28, 0, 0x18, 0)`) and "Loading...Please
+  Wait" (CS:00AD) shown at (0, 24) during the read, cleared again at `:05e2`: Curse's disk-time message, not copied,
+  s126 (b); read s160). The Client's explore view keeps a SotSB PIC set to its first frame as on Curse
+  (`ExploreScreen.ShownDelays`).
   Engine: `EclMemory.CotabPicturesOn` / `CotabAnimationOn` (the loader sets them, `PorGame.SaveSotsb` writes them;
   before s155 a new game's save wrote $4BFF = 0, now 3 as the program).
 - **DS:67F0, a saved game was just loaded**: set by the loader (`tpov_00f8:2a0b`), cleared at start-up and by the new
@@ -231,11 +235,11 @@ script 3).
   := 0; `sotsb-party.md` §4) and the start menu `tpov_00ef:01a1` (`:05ca`: after a load the mode's screen frame is
   drawn only when $4BF2 = 0 or $4C38 ≠ 0, unless DS:8A52 = 9; display).
 
-## Open `[?]`
+## Open (sorted G9 s160)
 
-- LoadChar's 0x6D test: 0x6D is the paladin's cures left and 0x114 the paladin level (`sotsb-party.md` §1, s155); 0x101 = 3 and the 0xEF / 0x6B test still read as bytes `[?]`.
+- LoadChar's 0x6D test: 0x6D is the paladin's cures left and 0x114 the paladin level (`sotsb-party.md` §1, s155); 0x101 = 3 and the 0xEF / 0x6B test still read as bytes (ported as computed, `SotsbSaveGame.LevelTest`; names only, G9 s160).
 - Item type 0x49 (the join's bundle): the names of types 0x27 / 0x28 / 0x49 and its other readers (§2); the split is read (s156); the scroll lists and spend (s157).
-- `:04f3` (the gate before and between members) and `:09ca` (the icon of a non-NPC): not read.
-- The roster stem rule (`root:6a4a`) is taken as Curse's; not re-read.
-- An imported module's recalculation tables (DS segment) `[?]`: without a game folder the hooks stay unset (diagnostic
-  on load). DS:64DA's readers; record 0x11E (the second level the saves and thief skills read).
+- `:04f3` read s160 (the disk gate, machine side); `:09ca` (the icon of a non-NPC): not read `[?]`, display.
+- The roster stem rule (`root:6a4a`): re-read s160, Curse's (the ten characters DS:0B36 " .*,?/\:;|" removed, `Copy(1, 8)`, UpCase).
+- An imported module's recalculation tables: carried (`rules/recalc.json`, above); DS:64DA has no reader; record
+  0x11E's name (the routines that read it are ported as computed). Settled G9 s160.

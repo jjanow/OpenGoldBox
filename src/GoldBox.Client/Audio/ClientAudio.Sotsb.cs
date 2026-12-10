@@ -27,6 +27,14 @@ public sealed partial class ClientAudio
         lock (_lock)
         {
             _title = null;
+            // The Amiga port's title (h0:21c18) sends word 14: track 0 of SECRET.MX, which the next sound word stops, not
+            // the title's end (docs/re/sound.md §10.1). False: the title's waits keep their own clock.
+            if (_device == ClientSoundDevice.Amiga && _cotab is SotsbAmigaSound amiga)
+            {
+                Log("amiga sotsb 14");
+                amiga.Command(14);
+                return false;
+            }
             if (image is null || TitleMusicDevice(_device) is not { } dev)
                 return false;
             var chip = _device == ClientSoundDevice.TandyEarly ? TandyChip.Sn76496 : TandyChip.Ncr8496;

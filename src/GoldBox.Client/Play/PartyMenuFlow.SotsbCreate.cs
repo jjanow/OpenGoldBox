@@ -19,7 +19,7 @@ public sealed partial class PartyMenuFlow
     /// character): race (1..6), gender, class (DS:4DFF), alignment (DS:4FAB); the roll with Train to the experience's
     /// levels, the page and "Reroll stats?" until N; the name (asked again while empty), the icon defaults
     /// <c>:39e7</c>, the icon editor <c>:3dfc</c> (Curse's words and labels on DOSBox-X; its code not diffed against
-    /// Curse's `[?]`), then "Save
+    /// Curse's: the icon, display), then "Save
     /// NAME?": anything but N writes the roster (<c>tpov_00f8:0da0</c>). The character never joins the party.
     /// </summary>
     private void SotsbCreate()

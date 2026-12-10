@@ -204,9 +204,23 @@ public sealed partial class MonsterAi
             faced(c, before); // tpov_005a:0d03 (DS:7600), tpov_0121:0b3f(0, 0, newDir, c)
         else
             f.State.Posed?.Invoke(c);
+        if (f.Sotsb)
+        {
+            // tpov_0090:08ce: the out-of-play / helpless end comes before the terrain check, inside the step
+            // (FightMoves.StepCotab with SotsbAiStepping); nothing is tested after the terrain.
+            f.SotsbAiStepping = true;
+            try
+            {
+                f.Moves.StepCotab(f, c, newDir);
+            }
+            finally
+            {
+                f.SotsbAiStepping = false;
+            }
+            return;
+        }
         f.Moves.StepCotab(f, c, newDir);
-        // SotSB (tpov_0090:08ce) also ends the actions of a creature the step left helpless (tpov_0151:0e75).
-        if (c[FightRules.InPlay] == 0 || (f.Sotsb && FightRules.IsHelpless(c)))
+        if (c[FightRules.InPlay] == 0)
             f.EndActions(c);
     }
 

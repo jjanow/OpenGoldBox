@@ -79,7 +79,16 @@ else
 {
     // The overlay is optional: a folder that is not the unpacked Amiga disks (no program or pic.dax; for Curse no
     // Amiga program "Curse" or ALWAYS.TLB) leaves DOS art.
-    if (gameFolderIsCotab)
+    if (gameFolderIsSotsb)
+    {
+        // SotSB's Amiga disks (s160): the art overlay (docs/re/sotsb-amiga-art.md); no Amiga sound yet.
+        if (SettingToggle.LooksLikeSotsbAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art only");
+            amigaDir = null;
+        }
+    }
+    else if (gameFolderIsCotab)
     {
         if (SettingToggle.LooksLikeCotabAmiga(amigaDir) is { } why)
         {
@@ -168,7 +177,7 @@ else
         // first, so every run plays through a module.
         string ImportGame()
         {
-            if (amigaDir is null || gameFolderIsSotsb) // SotSB: no Amiga import
+            if (amigaDir is null)
                 return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder);
             try
             {
@@ -202,7 +211,9 @@ else
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
         Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's by Curse's program [?] (not read)
-        if (curse)
+        if (sotsb)
+            EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
+        else if (curse)
             EffectLabels.UseCotab(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // the info panels' names
         else
             EffectLabels.UsePor();
@@ -249,7 +260,8 @@ else
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
-        audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound());
+        audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
+            content.SotsbAmigaSound());
         Console.Error.WriteLine($"sound: {audio?.Device?.ToString().ToLowerInvariant() ?? "off"}");
         if (audio is not null)
         {
@@ -259,6 +271,8 @@ else
                 player.CotabAmigaCommand = audio.CotabCommand;
                 TextRequest.Refused = audio.CotabBeep; // the Amiga's key beep on a refused key (sound.md §8.4)
             }
+            else if (content.SotsbAmigaSound() is not null)
+                player.CotabAmigaCommand = audio.CotabCommand; // SotSB's Amiga words (sound.md §10.1; its key beep not read)
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }
@@ -483,6 +497,7 @@ else
                 ChangeClass = sotsbDs is not null ? new GoldBox.Core.Game.SotsbClassChange(sotsbDs) : null,
                 Recalc = sotsbMenuRecalc,
                 ProgramDs = sotsbDs,
+                AmigaWord = w => player.CotabAmigaCommand?.Invoke(w),
             };
             makeFlow = () => new PartyMenuFlow(runner.Ask, sotsbTexts, null, null, roster, seed)
             {

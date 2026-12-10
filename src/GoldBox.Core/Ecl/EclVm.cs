@@ -223,6 +223,7 @@ public sealed partial class EclVm
         {
             Cotab = Profile.Handlers == Profiles.EclHandlerSet.Cotab,
             Sotsb = Profile.Handlers == Profiles.EclHandlerSet.Sotsb,
+            SotsbAgeChanged = Memory.SotsbAgeChanged, // SotSB DS:7D44: one program global (Haste, the year carry)
         };
         Effects.AttachTo(PartyRules);
         PartyRules.Damaged += d => HostCall("DamageReport", [d.Target.Name, Num(d.Damage), d.Dies ? "dies" : "hit"], null,
@@ -537,8 +538,8 @@ public sealed partial class EclVm
             }
             if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Unread)
             {
-                // [?] SotSB's area loop (OVR 0x4A50 …) was not read: vectors 4, 0 and 1 run as in PoR, without PoR's
-                // event re-reads, edge cell and view-mode rules.
+                // A profile whose area loop was not read (none ships: PoR's, Curse's and SotSB's are read): vectors 4,
+                // 0 and 1 run as in PoR, without PoR's event re-reads, edge cell and view-mode rules.
                 last = RunVector(Profile.InitVector, maxStepsPerRun);
                 if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
                     return last;
@@ -968,7 +969,7 @@ public sealed partial class EclVm
             case EclOpcodes.FindItem:
             {
                 // P (0x33B0): all flags cleared and "≠" set; "=" (and "≠" cleared) if any party member carries an
-                // item whose byte 0x2E equals the low byte of v ([?] byte 0x2E presumably the item type). SotSB's
+                // item whose byte 0x2E equals the low byte of v (byte 0x2E is the item type: the ITEMS index and SotSB's name routine tpov_0151:0438). SotSB's
                 // handler (OVR 0x38B8) is the same: item list at record 0x161, next item +0x2A, byte +0x2E.
                 int item = Value(1) & 0xFF;
                 bool found = false;

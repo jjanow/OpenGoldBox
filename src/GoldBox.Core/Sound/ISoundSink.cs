@@ -46,6 +46,12 @@ public interface ISoundSink
 
     /// <summary>The bracket's install CS:00D4: the timer in, tune 0 on the speaker then the Tandy.</summary>
     void OverlayLoadEnd() { }
+
+    /// <summary>
+    /// An Amiga port's own sound word where its DOS program has no call (SotSB's big pictures 117 / 118, words 19 / 20,
+    /// docs/re/sound.md §10.1); only the Amiga device plays it.
+    /// </summary>
+    void AmigaWord(int word) { }
 }
 
 /// <summary>No sound (headless runs, tests).</summary>

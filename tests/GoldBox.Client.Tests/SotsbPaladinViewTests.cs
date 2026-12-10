@@ -119,5 +119,9 @@ public class SotsbPaladinViewTests
         var p = CombatArt.SotsbIcon(new CombatPicture(2, 2, [0, 8, 13, 4]));
         Assert.Equal(new byte[] { 0, 0, 13, 4 }, p.Pixels);
         Assert.Equal(new[] { true, false, false, false }, p.Clear);
+        // The Amiga art (s160) in its palette run at 32: 32 + 8 becomes 32 + 0, drawn; 0 stays see-through.
+        var a = CombatArt.SotsbIcon(new CombatPicture(2, 2, [0, 40, 45, 36]), 32);
+        Assert.Equal(new byte[] { 0, 32, 45, 36 }, a.Pixels);
+        Assert.Equal(new[] { true, false, false, false }, a.Clear);
     }
 }

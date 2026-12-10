@@ -122,8 +122,8 @@ public sealed class SotsbRecalc
     /// <summary>The item table at DS:7524 (the movement's view of it).</summary>
     public BaseItemTable Items { get; }
 
-    /// <summary>DS:64DA as the last <see cref="Stat"/> left it: the summed weight of the readied items `[?]` (its
-    /// readers not read).</summary>
+    /// <summary>DS:64DA as the last <see cref="Stat"/> left it: the summed weight of the readied items. No reader: its
+    /// only accesses are this routine's stores (<c>tpov_0151:21a2</c>, <c>:21f7</c>; byte scan s160).</summary>
     public ushort ReadiedWeight { get; private set; }
 
     private byte D(int off) => _ds[off & 0xFFFF];

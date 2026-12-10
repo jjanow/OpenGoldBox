@@ -25,7 +25,7 @@ public sealed class SotsbSaveGame
     public const string RecordExtension = ".SAV", ItemExtension = ".STF", EffectExtension = ".SFX", RosterExtension = ".WHO";
 
     /// <summary>The item record's type byte that marks a container (<c>tpov_00f8:1ceb</c>, <c>:0da0</c>: +0x2E = 0x49):
-    /// its +0x39 records follow it in the file, chained at +0x3F in memory `[?]` (what the type is: not read).</summary>
+    /// its +0x39 records follow it in the file, chained at +0x3F in memory: the bundle of scrolls (<c>tpov_0113:6440</c>, s157).</summary>
     public const byte ContainerType = 0x49;
 
     /// <summary>
@@ -216,7 +216,7 @@ public sealed class SotsbSaveGame
     /// import of a Curse record, <see cref="LoadCurseChar"/>): the 439-byte record, then:
     /// <list type="bullet">
     /// <item>0x6D := 1 when 0x114 ≥ 1 (signed), or when 0x101 = 3 and <see cref="LevelTest"/> holds (<c>:1dd9</c>–<c>:1dfd</c>);</item>
-    /// <item>the record's list pointers zeroed: 0x161 items, 0xFB effects, 0x1A1 `[?]`, 0x19D next;</item>
+    /// <item>the record's list pointers zeroed: 0x161 items, 0xFB effects, 0x1A1 (an unnamed list pointer), 0x19D next;</item>
     /// <item>the items from <c>.STF</c> (67-byte records; each one's +0x2A next pointer zeroed; a container,
     /// +0x2E = <see cref="ContainerType"/>, takes the +0x39 records after it as its contents, their +0x3F chain ending
     /// zeroed): here each container's contents stay appended to its record, as the file holds them;</item>
@@ -289,7 +289,7 @@ public sealed class SotsbSaveGame
     /// <summary>
     /// The <c>.STF</c> list as LoadChar reads it: 67-byte records while a whole one is left; a container's
     /// (+0x2E = 0x49) +0x39 contents are read right after it without a length test (a short read leaves them as the
-    /// buffer was `[?]`; here: what is left). Each top-level item keeps its contents appended; +0x2A of each top-level
+    /// buffer was, a damaged file only; here: what is left). Each top-level item keeps its contents appended; +0x2A of each top-level
     /// item and +0x3F of a container and its contents are zeroed (the in-memory chains).
     /// </summary>
     public static List<byte[]> ReadItems(byte[] file)
@@ -356,7 +356,7 @@ public sealed class SotsbSaveGame
     }
 
     /// <summary>The roster file stem of a name (root:6a4a, as Curse's root:61ea: space and <c>. * , ? / \ : ; |</c>
-    /// removed, eight characters kept, upper case) `[?]` SotSB's routine not re-read; Curse's rule assumed.</summary>
+    /// removed, eight characters kept, upper case); SotSB's re-read s160: the same (DS:0B36).</summary>
     public static string RosterStem(string name) => Cotab.CotabSaveGame.RosterStem(name);
 
     /// <summary>

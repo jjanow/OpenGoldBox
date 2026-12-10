@@ -29,10 +29,10 @@ public sealed partial class FightMenu
     /// line</b> (Curse's cursor keys step). The loop ends on a key of the set CS:0x0D43 (those five, space and A C D M Q T U
     /// V Y). Not extended: space puts every party member (0xFF &lt; 0x80) back under the player (0x1A9 = 0); an entry's
     /// hotkey runs it (Q makes the creature quick and runs its AI turn; M Move with 0x20; V View; A Aim; U Use; C Cast;
-    /// D Done). Y ends the actions (<c>tpov_0151:2dec</c>) and T does nothing, but no entry has those letters `[?]`
-    /// (left out: the menu routine returns the shown entries' hotkeys). Extended: Alt-M toggles quick magic (DS:8E14,
+    /// D Done). Y ends the actions (<c>tpov_0151:2dec</c>) and T does nothing, but no entry has those letters
+    /// (left out, dead branches: the menu routine returns only the shown entries' hotkeys). Extended: Alt-M toggles quick magic (DS:8E14,
     /// "Magic On" / "Magic Off"), Alt-Q and <b>Alt-A</b> make everyone quick (initiative 0x14, every creature
-    /// <c>:19c1</c>; also DS:8F4A − 1 `[?]`), Alt-X <c>tpov_00c9:3e2d</c> ("That doesn't work" when it fails), Alt-R
+    /// <c>:19c1</c>; also DS:8F4A − 1, so the same slot runs again), Alt-X <c>tpov_00c9:3e2d</c> ("That doesn't work" when it fails), Alt-R
     /// nothing.
     /// </summary>
     public static FightCommand? SotsbMenuKey(byte key, bool extended, IReadOnlyList<FightCommand> entries)

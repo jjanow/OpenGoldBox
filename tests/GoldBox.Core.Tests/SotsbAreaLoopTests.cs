@@ -28,6 +28,16 @@ public class SotsbAreaLoopTests
         }
     }
 
+    /// <summary>DIV <c>tpov_0050:0149</c> (OVR 0xD54) stores the remainder v1 mod v2 in the view area at 0x67E, $7F3F,
+    /// before the quotient, as Curse's (G9 s160).</summary>
+    [Fact]
+    public void Div_stores_the_remainder_in_7F3F()
+    {
+        var rig = VmRig.Of(Asm().Op(EclOpcodes.Div, Imm8(17), Imm8(5), Mem(F)).Op(EclOpcodes.Exit), null, null, S);
+        rig.Run();
+        Assert.Equal((3, 2), (rig[F], rig[0x7F3F]));
+    }
+
     /// <summary>Vector 4 stores 16 in F, vector 0 adds 1, vector 1 adds 4.</summary>
     private static EclAsm Block() =>
         Asm().Vector(4, "v4").Vector(0, "v0").Vector(1, "v1")
@@ -193,6 +203,18 @@ public class SotsbAreaLoopTests
         Assert.Equal(1, fx.SotsbCell7D44);
         fx.SotsbCell7D44 = 0; // the fight's end clears it
         Assert.Equal(0, m.SotsbAgeChanged.Value);
+    }
+
+    /// <summary>DS:7D44 is one program global (s160): the VM's own effect engine (DAMAGE's class-12 run and the other
+    /// handler calls outside a fight) shares the game's cell, so Haste <c>tpov_00a4:1002</c> run there is seen by the
+    /// next fight's end.</summary>
+    [Fact]
+    public void The_vms_effect_engine_shares_the_age_changed_cell()
+    {
+        var m = new EclMemory(profile: EclProfiles.Sotsb13);
+        var vm = new EclVm(m, new ScriptedEclHost());
+        vm.Effects.SotsbCell7D44 = 1;
+        Assert.Equal(1, m.SotsbAgeChanged.Value);
     }
 
     /// <summary>

@@ -105,6 +105,8 @@ public sealed partial class PorGame
             Sotsb = content.Game == Games.GameProfiles.Sotsb, // SotSB's handler table and heal (the temple's removals, the camp)
             // SotSB's ability recalculation tpov_0145:16c0 reads its class table DS:4CA9 (the temple, the item handler).
             SotsbClassLevels = SotsbSpellKit?.SotsbClassLevels,
+            // SotSB DS:7D44 is one program global (Haste tpov_00a4:1002, the year carry): every engine shares the game's cell
+            SotsbAgeChanged = memory.SotsbAgeChanged,
         };
         // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
         Action<EclCharacter>? cotabClassRecalc = null, cotabThiefSkills = null;

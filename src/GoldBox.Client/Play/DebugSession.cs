@@ -152,7 +152,7 @@ public sealed class DebugSession
         _settings.DebugWatch is { } list
             ? [.. list.Select(s => ushort.TryParse(s, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var a) ? (ushort?)a : null)
                 .Where(a => a is not null).Select(a => a!.Value)]
-            : EclMonitor.DefaultWatch;
+            : EclMonitor.DefaultWatchFor(_game()?.Memory.Profile);
 
     /// <summary>Watches <paramref name="address"/>, or stops watching it when it is watched already; saved.</summary>
     public void ToggleWatch(ushort address)

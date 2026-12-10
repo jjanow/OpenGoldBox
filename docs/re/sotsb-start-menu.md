@@ -4,7 +4,7 @@ Status: read s156 (`sotsb13`, the expanded START.EXE; addresses `root:off` / `tp
 0xDE20 + xxxx). Texts are named by catalogue key (`SotsbTextCatalog`), never quoted. Checked against DOSBox-X on Xvfb
 (EGA, 3000 cycles, `sotsb_dosbox_game.py` folder): the title menu, the start menu with and without a party, Down,
 Add's source question; the Client's frames equal on rows 1–22 and row 24 by a dark / light mask of each pixel (not by colour) (the window frame's art
-differs: the Client draws PoR's braid, SotSB has its own frame symbols `[?]`, not imported).
+differs: the Client draws PoR's braid, SotSB has its own frame symbols, not imported `[?]`: display, G9 s160).
 
 Code: Core `SotsbStartMenu`, `SotsbAddSources`, `SotsbTitle`; Data `PorModuleCache` (`sotsb-`), `PorGame.EnterSotsb`;
 Client `PartyMenuFlow.Sotsb` (`SotsbMenuHooks`, `SotsbRosterFiles`), `SotsbTitleScreen`, `ClientAudio.Sotsb`
@@ -47,7 +47,7 @@ D, then a shot every 5 s (`dosbox_xvfb.sh shot` / `client_xvfb.sh shot`), each r
 frame equal on both sides (0 differing pixels each; the start-up title menu too); the menu stood one to two shots
 (5–10 s) and the demo then started again on both. Client: P pressed during the post-demo title ended the title and
 the menu still came up and timed out into the demo (the drain). The title's page waits differ by the sound mode only
-(silent n, music n / 4, §1a). `[?]` the menu's 10 s with the music on (the title's end stops the driver, function 3,
+(silent n, music n / 4, §1a). Not timed `[?]` (timing, rule s126 (b), G9 s160): the menu's 10 s with the music on (the title's end stops the driver, function 3,
 so the DOS clock is taken to run at its normal rate again; not measured with `P`). View's S lists on the start menu take SotSB's
 castable test (`PartyMenuFlow.ViewSpells`, s157).
 
@@ -118,7 +118,7 @@ on, set by the mouse reset root:73d0 when int 33h answers -1 and by the set-up f
 joystick, N neither; DS:64E0, root:2ae8 in the start-up root:23e5); A603 = the
 key came from a mouse button, set by the mouse reader root:7083 (left = Return, right = Escape), cleared by every key
 read root:7133; the menu routine `tpov_016b:03c9` and the party list `tpov_0151:36a2` read A603 and take the click
-themselves `[?]` not read further; the Client's mouse picks a member by its name). Down with no current member reads the
+themselves (not read further `[?]`: input device, G9 s160; the Client's mouse picks a member by its name). Down with no current member reads the
 link at 0000:019D (one byte into int 67h's vector) and makes that pointer current when it is not nil (the oracle: a
 pointer outside the list; nil leaves the head): an original bug, fixed (the head; original-bugs.md). The loop ends on a key in CS:40A8 = {0, E, S}; true on S.
 Client: `PartySelection.SelectSotsb`; Up / Down as the program, Home / End and the pad's shoulders the same move (the
@@ -133,7 +133,7 @@ Client's member keys).
 | `tpov_0079:096d` / `:0aa1` | shop | extended P / H (0x50 / 0x48; plain P Pool) | `Shop`, `VenueKeys(sotsb)` |
 | `tpov_0072:128e` | loot menu `:0fb0` | every extended key (letters only for a plain key) | `Loot`, `pickFirst` |
 | `tpov_0072:0edb` | loot Take `:0dee` | every key but M / I (0x49 too) / E / 0, as scan codes | `LootTake` |
-| `tpov_007d:19c5` | menu helper `:193e` (exit questions; also called by `tpov_0050:1183` / `:2511` / `:2c0e`, not named `[?]`: the Client takes HMENU for one of them) | every extended key | `MenuHelper(sotsb)`, `HorizontalMenu` |
+| `tpov_007d:19c5` | menu helper `:193e` (exit questions; also called by HMENU `tpov_0050:1183`, ENCMENU `:2511` and PARLEY `:2c0e`, s160; Curse's ENCMENU / PARLEY call its helper too: the Client's encounter and parley menus pick members since s160) | every extended key | `MenuHelper(sotsb)`, `HorizontalMenu` |
 | `tpov_00e1:17d0`, `:1b55`, `:1e15`, `:20cb`, `:31d6` | camp: Magic `:1757` (Cast Memorize Scribe Display Rest), Order's Select `:1ad8`, Level `:1db0`, Alter `:2054`, the camp menu `:30df` | every extended key (Order's Place takes Up / Down as its move) | `CampScreens.Menu`, `Order`, `CampCare.Level` |
 | `tpov_00d6:0a77` | command read `:08c3` | extended keys the menu routine does not take itself (DOSBox-X s157 on the "Move Area …" line: Left / Right move the lit word, Up picked the previous member; the walk is under M) | `ExploreScreen.PickMember` (the Client walks on the arrows: one FRUA scheme, s156) |
 | `tpov_0100:4143` | the character gate `:40c8` | every extended key | `SotsbPickCharacter` |
@@ -214,7 +214,7 @@ levels), 0x11F ← 0x119, 0x120 ← 0x11B, 0x121 ← 0x11C (8), 0x129 ← 0x124 
 (2), the slots 0x132 / 0x139 / 0x147 ← 0x12D / 0x132 / 0x137 (5 each), 0x14E ← 0x13C (7), 0x156 ← 0x144, 0x157 ←
 0x145 (6), 0x165 ← 0x151 (52: Curse's equipment pointers; the stat recalculation sets them again), 0x199 ← 0x185 (2),
 0x1A6 ← 0x195 (3), 0x1AA ← 0x199, 0x1AB ← 0x19A (10), 0x1B5 ← 0x1A4 (2). The race 0x74 recoded (1 → 3, 2 → 1, 3 → 4,
-4 → 2, 5 → 5, 7 → 6; the half-orc 6 and 0 → 7, a code SotSB has no class list for `[?]`; others 0); the known
+4 → 2, 5 → 5, 7 → 6; the half-orc 6 and 0 → 7, a code SotSB has no class list for, as the program maps it (SotSB has no half-orc: G9 s160); others 0); the known
 spells 0x70 + id ← 0x78 + id only for ids 1–0x23, 0x25–0x37, 0x39–0x3E, 0x40–0x59, 0x5B–0x5F, 0x61, 0x63, the rest
 0; Strength 0x10 cut to DS:4D9F + 16·race + gender 0x11F. Then LoadChar: effect 0x69 for a ranger (0x115 ≥ 1, or
 0x101 = 4 and `:0d6b`), 0x6D := 1 and effect 8 for a paladin (0x114 ≥ 1, or 0x101 = 3 and the test), the `.SFX`
@@ -229,7 +229,8 @@ The scan's 0x84 for Curse's files is PoR's `.CHA` NPC offset (a byte of Curse's 
 would be listed: an original bug, fixed to Curse's 0xF7 (`SotsbAddSources.NpcByte`, original-bugs.md).
 
 Roster files: `NAME.WHO` (the record), `NAME.STF`, `NAME.SFX` (`SotsbRosterFiles`; the Client's folder
-`saves/sotsb/characters/`). The writer's overwrite question and its free-space test are Curse's, not re-read `[?]`.
+`saves/sotsb/characters/`). The writer's overwrite question is Curse's (s160: `tpov_00f8:0da0` calls the menu, the exists test root:6931 and the
+yes/no `tpov_016b:1885`; Curse's callees not pulled, so "Curse's order" and 6931 as the exists test are by shape `[?]`); its disk test is `:04f3` (machine side, not ported).
 
 ## 3a. Create `tpov_00ef:07c6` (OVR 0x1DD62)
 
@@ -252,8 +253,9 @@ Curse's `tpov_00a7:0752` in shape on SotSB's 439-byte record (GetMem'd 0x1B7, ze
   multi-class takes base + count × sides of its cleric (8–11), magic-user (13, 15, 16) or fighter (14) entry; code 12
   (cleric/thief) is in none of the lists (age 0), but no race offers it (DS:4DFF). The page `tpov_0100:0041` (its
   `tpov_0100:078e` runs the stat recalculation `tpov_0151:2141`).
-- The roll (again after anything but N to `PartyMsg.Reroll`, Yes lit; what Escape returns from `tpov_016b:1885` is not
-  read `[?]`: the Client takes it as No, here and at the save question): levels back to 1, 0x1C := 0; each ability
+- The roll (again after anything but N to `PartyMsg.Reroll`, Yes lit; Escape at `tpov_016b:1885`: read s160, the loop
+  ends only on Y or N (its set CS:1865), so Escape does nothing; the Client's Cancel = No is its own, as PoR's
+  (`combat-menu.md`), here and at the save question): levels back to 1, 0x1C := 0; each ability
   0x11 + 2i the best of six 3d6 + 1, Curse's age steps (DS:4EFF + 10·race), race limits (DS:4D9D + 16·race, Strength
   by gender), class minimums (DS:4F45 + 6·class), Wisdom 13 for the set CS:077B = {8..12}, exceptional Strength
   Random(100) + 1 (capped at DS:4DA1 + 16·race + gender) for a fighter, paladin or ranger with 18; the race adjustments
@@ -267,7 +269,7 @@ Curse's `tpov_00a7:0752` in shape on SotSB's 439-byte record (GetMem'd 0x1B7, ze
 - N: the name (root:5b48, `PartyMsg.CharacterName`, 15 characters, asked again while empty); the icon defaults
   `:39e7` (head 0x153: female 9 large / 7 small, male 5 / 0; body 0x154: cleric 0x17, ranger 1, paladin or fighter
   0x18, magic-user 0x1D, else 5); the icon editor `:3dfc` (DOSBox-X: Curse's words and labels; its code not diffed
-  against Curse's `[?]`); the permanent abilities again; `PartyMsg.SaveCharacter` + name + `SaveCharacterEnd` (Yes
+  against Curse's `[?]`: the icon, display); the permanent abilities again; `PartyMsg.SaveCharacter` + name + `SaveCharacterEnd` (Yes
   lit, colour 13): anything but N writes the roster (`tpov_00f8:0da0`). The character never joins.
 
 Oracle `tools/scripts/sotsb_create_oracle.py` (the routine whole, the lists, questions, name, icon editor and
@@ -275,8 +277,8 @@ roster writer trapped; the page and its stat recalculation run) → `create.json
 alignment and 300 random picks, 818 cases with rerolls and save answers, equal record, effects and RandSeed
 (`SotsbCharacterCreationTests`). DOSBox-X s156 (EGA, Xvfb): the four lists equal the Client's by the dark / light mask
 on rows 1–22 and 24; the page's bottom line equal; the save line equal but for the background (the Client's icon page
-leaves it grey, SotSB's is black `[?]`); the rolled page is the View page's layout in SotSB, the Client shows its
-character sheet `[?]` (the View page's art).
+leaves it grey, SotSB's is black); the rolled page is the View page's layout in SotSB, the Client shows its
+character sheet (the View page's art). Both display (G9 s160).
 
 ## 3b. Modify `tpov_00ef:2653` (OVR 0x1FBEF)
 
@@ -295,12 +297,12 @@ class below its name level DS:4CA9 (adjustment `:22cf` + sides 8 / 8 / 10 / 10 /
 magic-user over + 0x2D, thief (over + 1)·2 + 0x3C; div the classes; minimum: Σ levels (ranger + 1) and Σ
 `:44fd`). After each key the stat recalculation (twice: again by the page). Keep: `tpov_0164:062c`, 0x100 := 1,
 rolled HP 0x131 := 0x70 − (Σ `:22cf` × level, ranger level + 1, at name level name − 1; a byte) div classes,
-permanents := current, 0x1D := 0x1C. `:22cf` for a Con outside 3..19 returns an unset byte `[?]` (0 here; Create's
-limits keep it inside).
+permanents := current, 0x1D := 0x1C. `:22cf` for a Con outside 3..19 returns an unset byte (0 here; Create's
+limits keep it inside: unreachable, G9 s160).
 
 Oracle `sotsb_create_oracle.py GAMEDIR modify` → `modify.json`: 900 key sequences on Create's records (116 refused),
 equal record, keys read (menu or raw) and refusal (`SotsbModifyTests`); 171 of them with a class at or past its name level
-(the HP bounds' and Keep's name-level branches). Home with the mouse (DS:A603 / 8A87) never ran under the oracle `[?]`;
+(the HP bounds' and Keep's name-level branches). Home with the mouse (DS:A603 / 8A87) never ran under the oracle (input device, G9 s160);
 Modify's page: compared with DOSBox-X s157 (below; lane A's frames and lane I's name field).
 
 **The page's field cursor** `tpov_00ef:24e5(field, on)`, called before each key with 0 and after it with 1: an

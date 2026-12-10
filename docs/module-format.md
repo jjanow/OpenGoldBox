@@ -88,6 +88,7 @@ audio/dos/pcsound.json         the program's PC-speaker / Tandy sound driver dat
 audio/dos/music.json           SotSB's title music: song file and music-driver data (section 10a; optional)
 audio/amiga/sound.json         the Amiga version's music and effect players' data (section 10a; with the Amiga overlay)
 audio/amiga/cotab-sound.json   Curse's Amiga sound: samples, song library, waveforms, periods (section 10a; cotab --amiga)
+audio/amiga/sotsb-sound.json   SotSB's Amiga sound: Curse's player's data, SECRET.MX's tracks and instruments (section 10a; sotsb --amiga)
 transfer.json                  what characters bring in and take out (section 14)
 saves/                         shipped saves / premade characters (optional; section 15; PoR: engine saves a.json, j.json)
 ```
@@ -496,6 +497,14 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   CBODY). The combat ground keeps colour 0 on screen colour 0, which the combat screen shows as its ground colour as
   for DOS. The 3D backdrop's bands take the Amiga run (the Amiga's pens are DOS's colours). The Amiga program's own
   frame (`ALWAYS.TLB`) is not used on Curse.
+- **SotSB Amiga art (s160):** `goldbox-import sotsb GAMEDIR OUTDIR --amiga DIR` writes SotSB's Amiga art the same way
+  (`CotabAmigaArtImport` with its `Sotsb` profile; docs/re/sotsb-amiga-art.md): containers `8x8d`, `sky` (cropped tiles
+  placed by their offsets in DOS's frames, the rest 13), `pic`, `bigpic`, `cpic`, `chead`, `cbody`, `comspr`, `sprit`
+  (text column 8 at every distance, row term 8Y: FS-UAE s160; a frame grows down a row where needed), `dungcom`. A `pic` / `bigpic` document's PNG palette is the game palette with the
+  picture's own five pens (3, 10, 11, 12, 14 of its palette entry) in EGA order; every other the game palette. No
+  `cotab-palettes.json` (the program sets no fight palette). Categories `wall`, `picture`, `icon`, `sprite`,
+  `combatGround`, Amiga in the manifest for each. Left to DOS and named: 8X8D 202, PIC
+  ids with another frame count.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN §9,
@@ -524,7 +533,12 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   (`CotabAmigaSoundDocument`): `driver` `amiga-cotab-1.0` (docs/re/sound.md §8), `samples` (each `rate` and `data`,
   base64: `SOUNDS.GLB`'s eleven entries), `songCount` and `songs` (`CURSE.SLB` from its offset table), `waves` (the
   program's three waveforms) and `periods` (its 12 note periods). Engine side: `IGameContent.CotabAmigaSound()`,
-  `CotabAmigaSound`. The
+  `CotabAmigaSound`. SotSB (s160): `goldbox-import sotsb … --amiga DIR` writes `audio/amiga/sotsb-sound.json`
+  (`SotsbAmigaSoundDocument`): `driver` `amiga-sotsb-1.0` (docs/re/sound.md §10), `samples` (a whole
+  `cotab-sound.json` document: `sounds.glb`, `SECRET.SLB`, the program's note tables), `tempo` and `flags`
+  (`SECRET.MX`'s header words), `tracks` (each track's 6-byte events, base64), `instruments` (`slot`, `fine`, `level`,
+  `attack` / `release` as time, level pairs, `blocks` with `lengthA`, `lengthB`, `data`) and `expTable` (the MX
+  player's 257 pitch words). Engine side: `IGameContent.SotsbAmigaSound()`, `SotsbAmigaSound`. The
   Client plays Amiga music under Best / Amiga presentation or Amiga sound. Selecting Amiga sound enables the
   imported sampled effects. The other sound choices use the DOS effect driver.
 - **Curse DOS** (`re/sound.md` §6): the same driver and data as PoR (moved; every tune writes PoR's

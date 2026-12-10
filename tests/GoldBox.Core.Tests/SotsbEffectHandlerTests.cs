@@ -496,4 +496,39 @@ public class SotsbEffectHandlerTests
         Assert.Equal(8, vm.PartyRules.SotsbEffectTrigger!(c, 12, 7));
         Assert.Equal(7, vm.PartyRules.SotsbEffectTrigger!(new EclCharacter(new byte[Rec], Rec), 12, 7));
     }
+
+    /// <summary>Original bugs (original-bugs.md "SotSB effect 0x5E" / "0x61"): below Constitution 4 (3 is a legal score)
+    /// the Constitution save bonus adds an unset local in the program; the engine adds nothing and says so. At 4 the
+    /// first band's +1.</summary>
+    [Theory]
+    [InlineData(0x5E, 0)]
+    [InlineData(0x61, 2)]
+    public void The_constitution_save_bonus_adds_nothing_at_constitution_3(byte id, byte saveType)
+    {
+        foreach (var (con, want) in new[] { (3, 10), (4, 11) })
+        {
+            var c = new EclCharacter(new byte[Rec], Rec);
+            c[0x19] = (byte)con;
+            var fx = new EffectHandlers(_ => 0) { Sotsb = true, CurrentCharacter = () => c, List = () => [c] };
+            fx.Trigger(0, c, new FightState()); // attaches the cells
+            fx.Cells.SaveRoll = 10;
+            fx.Cells.SaveType = saveType;
+            fx.CallHandler(id, c, [id, 0, 0, 0, 0, 0, 0, 0, 0], false);
+            Assert.Equal(want, fx.Cells.SaveRoll);
+            Assert.Equal(con == 3, fx.Diagnostics.Any(d => d.Contains("stack residue")));
+        }
+    }
+
+    /// <summary>Original bug (original-bugs.md "SotSB: DAMAGE outside a fight reads the last fight's cells"): DAMAGE's
+    /// class-12 run (<see cref="EffectHandlers.EclTrigger"/>) sees fresh fight cells, not the element mask a fight left:
+    /// effect 0x0D (save + 1 unless element bit 3) gives its +1 although the last fight's mask had bit 3.</summary>
+    [Fact]
+    public void Damage_outside_a_fight_runs_the_save_effects_on_fresh_cells()
+    {
+        var c = new EclCharacter(new byte[Rec], Rec);
+        c.Effects.Add([0x0D, 0, 0, 0, 0, 0, 0, 0, 0]);
+        var fx = new EffectHandlers(_ => 0) { Sotsb = true, CurrentCharacter = () => c, List = () => [c] };
+        fx.Trigger(0, c, new FightState { DamageFlags = 8 }); // a fight's leftover element mask (DS:87D5)
+        Assert.Equal(11, fx.EclTrigger(c, 12, 10));
+    }
 }

@@ -73,6 +73,33 @@ public sealed partial class Fight
     }
 
     /// <summary>
+    /// SotSB's casting time (<c>tpov_00c9:2558</c>, the menu's and the AI's cast, read s160): a spell begun with a casting
+    /// time (table byte DS:44A9 + 16 × id div 3 above 0) leaves the creature at its new initiative (set by the caller)
+    /// and puts it back into the turn order from its own slot k = DS:8F4A: while slot k + 1 holds a creature whose
+    /// initiative (combat +3, signed) is above the caster's, or equal and 1d2 (<c>tpov_0145:11c6(2, 1)</c>) comes up 1,
+    /// that creature moves up into slot k and k + 1; the caster goes into slot k; DS:8F4A − 1, so slot DS:8F4A runs
+    /// again (the creature that moved up, or the caster itself when none did, which then completes its spell). The dice
+    /// is rolled only on equal initiatives. Curse re-picks the creature instead (<see cref="Postpone"/>).
+    /// </summary>
+    private void PostponeSotsb(EclCharacter c)
+    {
+        int k = _sotsbOrder.IndexOf(c);
+        if (k < 0 || k != _sotsbSlot)
+            return; // outside the turn loop (a test calling the cast alone): initiative only
+        sbyte own = Record(c).InitiativeValue;
+        _sotsbOrder.RemoveAt(k);
+        while (k < _sotsbOrder.Count)
+        {
+            sbyte next = Record(_sotsbOrder[k]).InitiativeValue;
+            if (next < own || (next == own && FightRules.Dice(Random, 1, 2) != 1))
+                break;
+            k++;
+        }
+        _sotsbOrder.Insert(k, c);
+        _sotsbDelayed = true;
+    }
+
+    /// <summary>
     /// <c>tpov_0089:089e</c>, one creature's turn: combat +0x0F, +0x12 and +7 cleared; trigger 7 (<c>tpov_0145:0466</c>);
     /// with initiative (combat +3, signed) above 0: 0x14 → 0x13, the creature current (DS:7D38), the map flag DS:8E29
     /// (1 unless hostile and no cell in view, <c>tpov_018b:06dd</c>) and the view on it (<c>tpov_018b:1307(1, 2, c)</c>):

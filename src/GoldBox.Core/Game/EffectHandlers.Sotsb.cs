@@ -7,10 +7,10 @@ namespace GoldBox.Core.Game;
 // null), the class dispatcher tpov_0145:0466, the per-id trigger tpov_0145:0287 (PoR's 0x2B04A with the same aura set
 // and ranges) and the caller tpov_0145:0423 (DS:89C6 = tpov_00a4:3908, the item-effect routine, while DS:8DB8 is set).
 // Read under emulation: tools/scripts/sotsb_handler_oracle.py, SotsbEffectHandlerTests. The DS cells are PoR's with one
-// byte inserted at DS:87D7 [?]: 87D2 save roll, 87D3 pending effect, 87D4 damage, 87D5 element mask, 87D6 rate,
+// byte inserted at DS:87D7 (the movement): 87D2 save roll, 87D3 pending effect, 87D4 damage, 87D5 element mask, 87D6 rate,
 // 87D8 spell, 87D9 damage dice, 87DF attack roll, 87E2 morale, 87E7 save type, 87E8 the last save (1 saved).
-// Only the class-12 handlers (the saving throw's, which the ECL DAMAGE opcode runs) are ported; every other id is
-// reported in Diagnostics and does nothing [?] (SotSB's fight is not wired yet).
+// Every id of SotSB's table is ported or empty (sotsb-party.md §6's table, s156); an id outside it is reported in
+// Diagnostics and does nothing (unreachable with SotSB's table: G9 s160).
 public sealed partial class EffectHandlers
 {
     /// <summary>SotSB: run SotSB's effect lists and handlers (<see cref="SotsbClasses"/>, <see cref="SotsbHandler"/>);

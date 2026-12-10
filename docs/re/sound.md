@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8; Secret of the Silver Blades §9)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8; Secret of the Silver Blades §9, its Amiga version §10)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -829,6 +829,13 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 - SotSB (§9): the title music in `SOUND.DAX` (its driver, the `GLBR` song format, the outputs' synthesis, the Tandy
   detection) is not read and not played; the 42h writes in Tandy runs; the rows of §9.4 placed by position; the
   missile cue's place against the flight; the two `tpov_00a4` cue callers.
+- SotSB Amiga (§10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events, tempo
+  ramps, portamento, the API's sample voices; the importer refuses such a file); the no-MX fallback's tracks 1–6
+  (h0:47018 pairs) and the key beep (Curse's h0:39d72 not found by its bytes) not read; Ctrl-T (§10.1) not ported;
+  h0:fc12 as the view redraw by shape; the four other 255 callers
+  (h0:176a6, 17746, 1f564, 30992) not placed; where the title's track 0 ends on the Amiga (the Client lets the next
+  word stop it); the audio.device timing model (a write's start and end against the hardware's double buffer) is a
+  model, not read; above 6 kHz the FS-UAE capture is 7 dB lower than the render (§10.4).
 - Curse (§6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
   overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, §6.3; the DAX loader's command 0 settled by
   rule (b), no script sound right before a read (scan), §6.2 "Disk loads"; the broken restart fixed, §6.3). The drawn steps'
@@ -1170,3 +1177,168 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   [--tandy]` renders it. **The Client does not play it**: the Client has no SotSB title (the SotSB host is not
   ported), so no hook was placed; which device the title should use (the program's detection would pick an AdLib if
   present, which the engine cannot play) is open.
+
+## 10. Secret of the Silver Blades Amiga v1.0 (P, E)
+
+Read s160 from disk 1's program `Secret` (3 hunks, A4 = h1 + 0x7FFE set at h0:49502; calls `jsr d16(a4)` through
+`jmp abs.l` stubs in h1, as Curse's §8). Ghidra: `~/snap/ghidra/common/sotsbamiga10` (`h0:XXXX` = hunk 0 offset,
+flat = + 0x10000); the routines were read with capstone over its export and a script that resolves the stubs. Two
+players: **Curse's** (§8: the same `sounds.glb` byte for byte, the sample player h0:471b4 = Curse's h0:42056 but for
+its copy limit 0x7FF8, the SLB sequencer h0:3ed96, PlaySong h0:3ed4e, stop h0:3ea18, the note tables at A4 −0x45F8 /
+−0x45E6 / −0x45B0 / −0x4612, Curse's bytes), and the **MX player** (h0:4A202 … h0:4C38E, hand-written assembler with
+absolute addresses, its data at $5FE92 … $60764 in h1) for `DISK1/SECRET.MX`. `SECRET.SLB` (Curse's format, one
+4-voice song) plays only when `SECRET.MX` failed to load.
+
+### 10.1 The dispatcher (h0:31c2c)
+
+`Sound(word)`: words 0..20 and 255, anything else returns. **Every word but 2 first calls the stop h0:31b84**: when
+`SECRET.MX` loaded (A4 −0x34CF) and a track was started (A4 −0x34D0), the MX player's pause h0:4b90a and close
+h0:4af00, the sample player's audio.device opened again (h0:46bac), its sound flag put back (A4 −0x34D1, h0:46df8),
+the track flag cleared. So a sample word ends a playing track.
+
+| Word | What |
+|---|---|
+| 0, 1 | the sample player's sound flag A4 −0x2ECA off when on / on when off (h0:31c62 / 31c72 through h0:31e3e), as Curse's 0, 1 |
+| 2 | with a track playing: wait while `$6067A` bit 0 (the track still reads events) is set, then the stop h0:31b84; without one: Curse's word 18 (h0:3ea44 / 3ea9a); then the four channels silenced (h0:46dcc) |
+| 3–13 | sample word − 3 of `sounds.glb` (h0:411f0 then h0:471b4(1, entry); Curse: words 2–12) |
+| 14–20 | track word − 14 (h0:31bb0) |
+| 255 | Curse's song stop h0:3ea18 |
+
+**h0:31bb0(n)** with `SECRET.MX` loaded: the sample flag kept in A4 −0x34D1, the channels silenced (h0:46dcc), the
+flag cleared (h0:46df8(0)), the sample player's audio.device closed (h0:46d28); then the MX select h0:4b950(n) ("Song
+not found %d" h0:31e94 when n is past the count) and start h0:4b852(0); A4 −0x34D0 := 1. Without `SECRET.MX`: track 0
+is Curse's PlaySong(0) of `SECRET.SLB` (h0:3ed4e), tracks 1–6 two calls of h0:47018 around a 6-tick delay (h0:3ddfa)
+`[?]` (not read: a tone routine; unreachable where the MX file loads).
+
+**The words by caller** (a scan of every `jsr -$7a0a(a4)` with its pushed word; 40 sites): the DOS words + 1 for the
+samples (cast h0:33958 / 3394c / 33940 = 3 / 9 / 12 for any spell / Lightning Bolt / Fireball, DOS 2 / 8 / 11; the step
+11 = DOS 10, Curse's sample 8). The Amiga-only words:
+
+| Word | Track | Caller | Curse's |
+|---|---|---|---|
+| 14 | 0 the title | h0:21c18, the title sequence (credits, `title` pictures) | 13 |
+| 255, 15, … 2 | 1 the fight | h0:6262 / 626a at the fight start (h0:625a), then "A battle begins..." at (0, 24) (h0:62a0) and word 2 at h0:62e6: the fight waits for the track's end | 255, 14 (the fanfare), 18 |
+| 16 | 2 the loot | h0:30706, first thing in the loot routine h0:306f0 | 16 |
+| 17 | 3 training | h0:e5b0, after "Congratulations..." (the hall's Yes to "Do you wish to train?") | none |
+| 18, then 255 | 4 the party destroyed | h0:30de4, then h0:30dfa after the key | 17, 255 |
+| 19, 20 | 5, 6 | h0:2fbfe / 2fc12 in the big-picture draw h0:2fbba when the loaded BIGPIC (A4 −0x236C) is 0x75 / 0x76 (117 / 118); the draw's callers h0:1e48e (after the load h0:2fb66: PICTURE) and h0:fc12 (taken as the view redraw by its shape `[?]`) | none |
+
+**Ctrl-T** (key 0x14; h0:3c4c, h0:17a92 / 17ab8, h0:212e2; Ctrl-S 0x13 is the sound toggle h0:31e3e) calls
+h0:31e56: A4 −0x34D2 (music on) flipped; with `SECRET.MX` the MX master volume request `$60678` := 0x40 or 0 and its
+flag `$6067B` set (the tick h0:4b3b4 applies it to every voice), else Curse's music flag (h0:3ea72). Not ported: the
+Client's own mute covers it (as Ctrl-S, §9.3); the port keeps the master volume at 0x40.
+
+Other 255 callers: h0:176a6, h0:17746, h0:1f564, h0:30992 (not placed `[?]`; Curse's 255 calls were not ported
+either beyond the fight and the defeat). Word 6 at h0:15540 / h0:39e82 / 39ee8 and 4 at h0:16612 / 1a9b0 are the DOS
+cues 5 and 3 (§9.4 rows by position).
+
+### 10.2 `SECRET.MX` (the load h0:4c094)
+
+"MXTX"; a word **tempo** ($606DC, 0x56); a word **flags** (bit 0 the filter during a track $606DA, bit 1 velocity on
+$606EB bit 3, bit 15: 0x100 bytes skipped; 0 here); a word track count (7); per track a long event count and that many
+**6-byte events** (the AllocMem'd table at $60636, 8 bytes a track); a word instrument count (5); per instrument a 20-byte
+header: slot, fine tune (+0x12, signed), level (+0x10, 0x8000), block count, length A, length B, attack pairs n1,
+release pairs n2; then n1 and n2 envelope pairs (word time in ms, word level 0 … 0x8000), then the blocks (h0:4bf2c: a
+16-byte record next / data / A / B, the data in chip memory), each A + B bytes, the lengths doubled for the next block
+(an octave lower). Instrument records at $5FE92 + 0x16 × slot, the first block at $60764 + 4 × slot. Ours: one block
+each; slots 0–4 (A / B: 1968 / 32, 18 / 18, 0 / 2512, 2872 / 128, 6492 / 0 bytes).
+
+Event: byte 0 a note (0–127) or a status; byte 1 for a note: high nibble the velocity (× 8; 0 = no note), low nibble
+the channel; word 2 the delta in ticks from the previous event (192 a beat); word 4 a note's length in ticks. Statuses
+the player knows: 0x80 tempo (byte 1 × 16; word 4 a ramp length), 0xFF the end, 0xE0 bend, 0xB0 controller (5, 6, 7,
+10, 0x25, 0x40, 0x41, 0x51, 0x64, 0x65, 0x79, 0x7B, 0x7E, 0x7F), 0xC0 program, 0xA0 meta (1 signal a task, 2 / 3 a
+repeat). **`SECRET.MX` holds notes, one tempo event at each track's start (82, 101, 104, 92, 52, 86, 86) and the
+end**; the rest is not ported (the importer refuses a file that has them) `[?]`. Track lengths to the end event: 20544,
+1152, 1152, 1152, 2304, 1920, 1152 ticks (track 0 about 79 s); track 0 has notes with velocity nibble 0 (silent).
+
+### 10.3 The player (P, E)
+
+- **Init** h0:4ac0a (start-up): 0x440 bytes of requests (AllocMem chip), the VERTB server (h0:4c364, Cause of the soft
+  interrupt h0:4c376 = the tick h0:4b3ae, so **one tick a vertical blank**), $6068C = 256000 / VBlankFrequency (5120:
+  ms × 256 a tick), master volume 0x40. **Open** h0:4ad88 (each start; closed by h0:4af00): the LED state kept
+  ($606EC, h0:4b39c), audio.device opened with the key 0x0F0F (all four channels), 12 CMD_WRITE requests replied to
+  the free port $60758, the flush request (CMD_FLUSH 8) and the PERVOL one (ADCMD_PERVOL 12); the 16 channel records
+  ($604E2 + 0x14 c) get instrument c and h0:4a712's defaults (bend 0x2000, range 0x18, volume 0x80, bit 0 = c's bit 0,
+  changed); the 4 voices ($60412 + 0x34 v) free on audio channel v.
+- **Start** h0:4b852: open; every voice released, channels reset (h0:4b2e0); the track's first event; note-offs
+  cleared; tempo = header × 16 (h0:4b342: per tick (t / 16) × 0xC000 / (50 × 60) ticks × 256; 0x560 → 1409); the LED
+  from flags bit 0 (h0:4b384: **0 = LED off, the A500 filter off** during every SotSB track); clock, last event time
+  and ramp 0; playing (bit 0 of $606EB and of the public $6067A).
+- **Tick** h0:4b3ae: clock += the step; per voice its pending note-off (one slot a voice, $606BC: note, channel,
+  remaining × 256) when due (h0:4b254: the voice's note on that channel goes to state 3, or held with sustain); every
+  event due (delta + the last event's time ≤ clock / 256): a note → note-on (h0:4af6c) and, if it started, the voice's
+  note-off slot = its length; 0x80 → the tempo now when (step / 256) ≥ word 4, else a linear ramp over word 4 ticks
+  (h0:4b56c / 4b72a, not reached `[?]`); 0xFF → stop reading. Then each voice's update (h0:4a45e), the channels'
+  "changed" bits cleared, and $6067A = bit 0 reading, bit 2 all voices free.
+- **Note-on** h0:4af6c: velocity nibble 0 or an instrument without blocks: nothing. A voice from **h0:4a248**: the
+  side by the channel's bit 0 (0 → channels 0 / 3, left; 1 → 1 / 2, right), the other side when both voices of this
+  side sound (state > 3) and one of the other's does not; of the pair (h0:4a330) the lower state, on a tie the one
+  whose bit 1 differs from the pair's tie byte (h0:4a246 / 4a247 in the code, written at h0:4a326 with bit 1 of each
+  voice taken: the pairs alternate). A voice in use is released (CMD_FLUSH) first. Its pitch (below), state 6,
+  velocity 0x80 (flags bit 1 clear), level 0; then CMD_WRITE (IOF_QUICK | ADIOF_PERVOL, period, volume 0, one cycle)
+  of part A when A ≠ 0, and CMD_WRITE of part B (cycles 0: until flushed; with ADIOF_PERVOL when A = 0).
+- **Pitch** h0:4a36c: x = 0x9FD77 − ((note × 256 + bend offset + fine × 256 / 24 − 0x2D00) × 4 / 3) × 16, a 16.16
+  log2 of the period (note 45 → period ≈ 1023, 12 notes an octave); the first pitch of a note walks the blocks down
+  while x > 0x8FD77 (one octave, 0x10000, each); x < 0x6F73D leaves period 0 (sent as 1000 / volume 0). Period =
+  h0:4a9c2(x): the 257-word table h0:4aa08 (2^(i/256) fractions) interpolated, (0x80000000 | m << 15) >> (31 − e),
+  rounded by the last bit out.
+- **Update** h0:4a45e (each voice in use, dt = 5120): state 6 → the attack table (none: state 4 at the instrument's
+  level); 3 (note off) → the release table (none: state 1); each segment a linear step per tick, h0:4a42c: Δlevel ×
+  1000 / (ms × 50), at most Δ; a segment ends when dt ≥ its time left (level := its target); the attack's last → 4
+  (sustain), the release's last → 1, freed (CMD_FLUSH) the next tick. Volume h0:4a202: 0x40 × velocity / 128 ×
+  (level >> 8) / 128 × channel volume / 128, each factor only below 0x80, at most 0x40. Then ADCMD_PERVOL (quick)
+  with the period and volume (period 0: 1000, 0); a sustaining voice sends nothing unless its channel changed.
+- **Release** h0:4a6e0: the channel's count down, the voice free, CMD_FLUSH on its channel (h0:4a694), then on
+  audio.device below version 37 the player's own AUDxPER = 1, AUDxVOL = 0 (one long write at $DFF0A6 + 16 c).
+- On exec ≥ 36 the player also pokes DMACON after a write (h0:4b20c); Kickstart 1.3 is below, so never on an A500
+  with 1.3. Machine: VBlankFrequency 50 (PAL), the PAL clock read only for the API's sample function `[?]` (not
+  used by the game).
+- **E (s160):** `tools/scripts/sotsb_amiga_music_oracle.py` runs the program's init, load, select, start and 4200
+  ticks of each track under unicorn (exec, dos and audio.device stubbed, a PAL A500 with Kickstart 1.3) and records
+  every audio.device request and custom-chip write per tick (fixture `sotsb/amiga-v1.0/mx_player.json`);
+  `SotsbMxPlayer` asks the same, request for request, on all seven tracks (`SotsbAmigaSoundTests`). The run's
+  coverage: the controller, bend, program, meta and ramp paths, portamento and the API's sample voices never run.
+
+### 10.4 Engine, module and Client (s160)
+
+- Import: `goldbox-import sotsb GAMEDIR OUTDIR --amiga DIR` (the unpacked disks) writes `audio/amiga/sotsb-sound.json`
+  (`SotsbAmigaSoundImport`: Curse's samples / SLB / note tables with the program checked at the A4 load h0:49502 and
+  the table reads h0:46c42 / 46c64 / 46c8a / 46f92 (`CotabAmigaSoundImport.Sotsb`); `SECRET.MX` and the pitch table,
+  the routine h0:4a9c2 checked).
+- `SotsbAmigaSound` (Core): the dispatcher of §10.1 over `CotabAmigaSound` (the samples) and `SotsbMxPlayer`, ticked
+  at the PAL frame (49.92 Hz). `AudioDeviceSynth` plays the requests on a `PaulaSynth` (a model of audio.device, not
+  read: a write starts at once on a silent channel, else at the end of the queued one's last cycle; a one-cycle write
+  with nothing after it switches the channel's DMA off at its end; CMD_FLUSH empties the queue and stops the channel;
+  the LED is the filter). `goldbox-tools sotsb-amiga-sound AMIGADIR OUT.wav --word W@SECONDS …` renders words.
+- Client: SOUND AMIGA on a SotSB module with this file plays it (`IAmigaGameSound`, Curse's and SotSB's dispatchers
+  behind one `ClientAudio` path): the DOS cues by their words + 1 (`SotsbAmigaSound.CueWord`; the gate words and DOS
+  tunes 13 / 14 dropped), the title screen word 14 (`StartTitleMusic`; the title's end does not stop it, the next
+  word does), the fight start 255, 15, and after "A battle begins..." 2 (the logic thread waits for the track's end,
+  capped at 20 s), the loot 16,
+  the hall's "Congratulations..." 17, the party destroyed 18 then 255 after the key, and the SotSB big-picture draws
+  (PICTURE and the view redraw, `SotsbPictures.AmigaWord`) 19 / 20 for BIGPIC 117 / 118. Checked on Xvfb (s160): the
+  Client's title on the Amiga device against the render, waveform correlation 0.98 / 0.99, envelope 0.991.
+- **D (FS-UAE 3.2.35, A500 PAL, Kickstart 1.3, 512 K chip + 512 K slow, disks 1 and 2, no input; s160):** the program
+  loads `SECRET.MX` on this machine (the title is the MX track, not `SECRET.SLB`'s song), plays word 14 at the title,
+  then runs its demo, whose fight opens with word 15 and whose actions sound samples. Recorded 10 minutes from the
+  emulator's own null sink with `parec` (48 kHz stereo; `floppy_drive_volume = 0`, `uae_sound_stereo_separation = 10`)
+  and compared with `sotsb-amiga-sound --rate 47923` (FS-UAE plays the PAL frame at 50 Hz, §5.6), aligned by envelope
+  cross-correlation:
+  - the title (track 0, 79 s): semitone-band spectrogram correlation per 50 ms frame median 0.993, envelope 0.87, the
+    alignment at lag 0 in every 10 s piece (no tempo drift over 70 s), waveform correlation in 20 ms windows (±1 ms)
+    median 0.71 left / 0.59 right, levels 0.21 / 0.19 rms;
+  - the demo fight's track 1: envelope 0.956, spectrogram 0.990; with word 2 after it (`--word 15@0.5 --word 2@0.6`)
+    the render sounds 3.55 s, the capture's burst 3.57 s (249.36–252.93 s): the program cuts the release tail at the
+    track's end, as word 2's stop does (the render without word 2 rings 4.17 s);
+  - band levels of the title against the render: within 1 dB to 6 kHz with **the LED off** (with it on, 3–6 kHz would
+    be 5.7 dB low), so the header's flag bit 0 = 0 holds; above 6 kHz the capture is 7 dB lower (FS-UAE's resampling,
+    as §5.6 left above 6 kHz);
+  - the demo's samples, each onset against the 11 renders: words 8, 3 and 6 (DOS 7, 2, 5) at correlation 0.84–0.998,
+    every other sample below 0.41; one onset (286.9 s) matched nothing (a sample cut by the next one).
+  - Method (scripts in the lane's scratch, recipe here): FS-UAE through phantasie-remaster's `fsuae_run.sh` with
+    `PULSE_SINK` = an own `module-null-sink`, `parec -d SINK.monitor --rate=48000 --channels=2`; the render's 10 ms
+    RMS envelope slid over the capture's for the best normalised correlation; then per 50 ms frame (4096-point Hann
+    FFT, hop 2400) the energy in semitone bands from 55 Hz to 3.5 kHz (log10), correlated frame by frame; waveform
+    correlation per 20 ms window with a local shift of ±1 ms; drift as the envelope lag of each 10 s piece within
+    ±200 ms; sample onsets (5 ms RMS from below 0.002 to above 0.01) matched against each word's render over its
+    first 200 ms with a shift of ±10 ms.

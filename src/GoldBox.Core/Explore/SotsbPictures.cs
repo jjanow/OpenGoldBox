@@ -62,7 +62,8 @@ public static class SotsbPictures
     /// the 3D view (<paramref name="draw3D"/>); last DS:8DB6 := 0.
     /// </summary>
     /// <returns>True when something was drawn (the big picture or the 3D view).</returns>
-    public static bool ViewRedraw(EclMemory m, bool leftArea, Action? draw3D)
+    /// <param name="bigDrawn">Called after the big picture is drawn (the Amiga port's track words, <see cref="AmigaWord"/>).</param>
+    public static bool ViewRedraw(EclMemory m, bool leftArea, Action? draw3D, Action? bigDrawn = null)
     {
         if (m.LoadedPicture == KeepsScreen)
             m.BigPictureRedraw = false;
@@ -74,6 +75,7 @@ public static class SotsbPictures
             if (m.BigPictureRedraw)
             {
                 CotabPictures.Draw(m);
+                bigDrawn?.Invoke();
                 drawn = true;
             }
         }
@@ -123,6 +125,12 @@ public static class SotsbPictures
                 return;
         }
     }
+
+    /// <summary>
+    /// The Amiga port's big-picture draw <c>h0:2fbba</c> sends word 19 when the loaded BIGPIC is 117 (0x75) and 20 when
+    /// it is 118 (0x76): tracks 5 and 6 of <c>SECRET.MX</c> (docs/re/sound.md §10.1); null for any other.
+    /// </summary>
+    public static int? AmigaWord(EclMemory m) => m.BigPicture switch { 0x75 => 19, 0x76 => 20, _ => null };
 
     /// <summary>
     /// The big-picture part of PICTURE <c>tpov_0050:08a8</c> for v ≥ 0x70 with no head: the load <c>tpov_0178:08a2</c>

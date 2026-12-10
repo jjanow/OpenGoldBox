@@ -60,8 +60,30 @@ public sealed class CotabAmigaSoundImage(IReadOnlyList<CotabAmigaSample> samples
 /// music task every 10 ms on a 200 Hz clock, and the note routine <c>h0:424b8</c> that writes Paula directly. Rendered
 /// through a <see cref="PaulaSynth"/> (PAL clock). Not thread-safe.
 /// </summary>
-public sealed class CotabAmigaSound
+public sealed class CotabAmigaSound : IAmigaGameSound
 {
+    /// <summary>
+    /// The DOS cue's word: the same words (Cast 2 … missile 12, the title 13, Stop 255). The gate words 0 / 1 come only from
+    /// the DOS program's disk loads and Ctrl-S (the Client's own mute), which the Amiga port does not send: null.
+    /// </summary>
+    public int? CueWord(SoundCue cue) => Word(cue);
+
+    /// <inheritdoc cref="CueWord"/>
+    public static int? Word(SoundCue cue) => cue switch
+    {
+        SoundCue.Stop => 255,
+        SoundCue.GateOff or SoundCue.GateOn => null,
+        _ => (int)cue - 1,
+    };
+
+    /// <summary>Command 18 (<c>h0:2ef54</c>) waits while a song voice is active (capped well past song 1's 3.88 s); 14
+    /// waits until the fanfare's last hold ends (<c>h0:39d3c</c>).</summary>
+    public double WaitSeconds(int word) => word switch { 18 => 10, 14 => 3, _ => 0 };
+
+    public bool Waiting(int word) => word switch { 18 => SongPlaying, 14 => FanfareBusy, _ => false };
+
+    public void StopAll() => StopSongs();
+
     private readonly CotabAmigaSoundImage _image;
     private readonly PaulaSynth _paula;
     private readonly double _sampleRate;

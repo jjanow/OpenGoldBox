@@ -37,7 +37,8 @@ public sealed record SotsbProgramOffsets
 /// DS offsets of SotSB's combat map tables other than the placement ones (docs/re/sotsb-program-tables.md §3; the
 /// placement offsets are found elsewhere): the direction steps (x at <see cref="Directions"/> + d, y at + 9 + d, as
 /// Curse's; v1.3: DS:1A90), the terrain table (4 bytes per entry; v1.3: DS:1A9E; <see cref="IconCells"/> = terrain + 4·29,
-/// so icon size 0's row holds terrain entries 29 and 30: the count is 29 or 31 `[?]`), the icon cells (8 bytes per size,
+/// so icon size 0's row holds terrain entries 29 and 30: the count is 31, s160: the program reads those bytes as the
+/// stinking cloud's and the body's terrain, 0x1D / 0x1E, cost 1), the icon cells (8 bytes per size,
 /// dx and dy; v1.3: DS:1B12; sizes 1..4 are Curse's) and the dungeon
 /// arena's feature steps (dx at <see cref="FeatureSteps"/> + k − 1, dy at + 3 + k, k = 1..4, as Curse's DS:034C; v1.3:
 /// DS:03C0). No wilderness class table (Curse's DS:0354): SotSB's overlay has no reader of one.

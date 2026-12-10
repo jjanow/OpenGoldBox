@@ -2,6 +2,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
 using GoldBox.Data.Por;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -675,6 +676,49 @@ public class ExploreScreenTests
         for (int k = 0; k < 400 && picked is null; k++)
             Thread.Sleep(5);
         Assert.Equal((ushort)0, picked);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>
+    /// ENCMENU's and PARLEY's menus are the menu helper too (Curse <c>tpov_003c:20bd</c> / <c>:27b7</c>, SotSB
+    /// <c>tpov_0050:2511</c> / <c>:2c0e</c>, read s160): an extended key picks a member and the menu runs again.
+    /// </summary>
+    [PorFact]
+    public void Encounter_and_parley_menus_pass_extended_keys_to_the_party_selection()
+    {
+        var r = Start();
+        Settle(r);
+        var party = r.Game.Memory.Party!;
+        party.CurrentIndex = 0;
+        int? action = null, attitude = null;
+        r.Runner.Start(() =>
+        {
+            action = r.Player.ChooseEncounterAction(EncounterMenuKind.CombatWaitFleeAdvance, null, 1, EncounterMenuLook.Por);
+            attitude = r.Player.ChooseParleyAttitude();
+        });
+        void Wait(int index)
+        {
+            for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
+                Thread.Sleep(5);
+            Assert.Equal(index, party.CurrentIndex);
+        }
+        Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+        Key(r, Keys.End);
+        Wait(1);
+        Assert.Null(action);
+        Press(r, GameAction.Confirm);
+        Wait(1);
+        Assert.Equal(0, action);
+        Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+        Key(r, Keys.End);
+        Wait(2);
+        Key(r, Keys.F5);
+        Wait(0);
+        Assert.Null(attitude);
+        Press(r, GameAction.Confirm);
+        for (int k = 0; k < 400 && attitude is null; k++)
+            Thread.Sleep(5);
+        Assert.Equal(0, attitude);
         r.Runner.Dispose();
     }
 

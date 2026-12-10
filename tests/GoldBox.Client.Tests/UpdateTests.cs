@@ -473,6 +473,26 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void AmigaFolder_TakesSilverBladesDisks()
+    {
+        // docs/re/sotsb-amiga-art.md: the program Secret, DISK1's SECRET.SLB and ALWAYS.TLB, DISK2's PIC.TLB.
+        var amiga = Path.Combine(_dir, "sotsb-amiga");
+        Directory.CreateDirectory(Path.Combine(amiga, "a", "DISK1"));
+        Directory.CreateDirectory(Path.Combine(amiga, "b", "DISK2"));
+        Assert.Equal("NO SECRET HERE", SettingToggle.LooksLikeSotsbAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "a", "Secret"), "");
+        Assert.Equal("NO SECRET.SLB HERE", SettingToggle.LooksLikeSotsbAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "a", "DISK1", "SECRET.SLB"), "");
+        File.WriteAllText(Path.Combine(amiga, "a", "DISK1", "ALWAYS.TLB"), "");
+        Assert.Equal("NO PIC.TLB HERE", SettingToggle.LooksLikeSotsbAmiga(amiga));
+        Assert.NotNull(SettingToggle.LooksLikeAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "b", "DISK2", "PIC.TLB"), "");
+        Assert.Null(SettingToggle.LooksLikeSotsbAmiga(amiga));
+        Assert.Null(SettingToggle.LooksLikeAmiga(amiga));
+        Assert.NotNull(SettingToggle.LooksLikeCotabAmiga(amiga));
+    }
+
+    [Fact]
     public void AmigaFolder_RefusesAFolderWithoutTheDisks_AndSaysNextStartOnceChanged()
     {
         var amiga = Path.Combine(_dir, "amiga");

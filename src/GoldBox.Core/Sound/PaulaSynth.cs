@@ -50,6 +50,13 @@ public sealed class PaulaSynth : IPaulaRegisters
     /// <summary>Channels left out of the output (bit c = channel c; for comparisons with captures).</summary>
     public int Mute { get; set; }
 
+    /// <summary>
+    /// Called with the channel's number when its current pass has played, before it reloads from LC and LEN (audio.device's
+    /// view of the audio interrupt, for <see cref="AudioDeviceSynth"/>): the handler may write LC / LEN for the next pass or
+    /// switch the channel's DMA off. Null: the hardware alone.
+    /// </summary>
+    public Action<int>? PassEnded { get; set; }
+
     public void Word(int register, int value)
     {
         if (register == 0x96)
@@ -114,7 +121,9 @@ public sealed class PaulaSynth : IPaulaRegisters
         r.Clear();
         for (int c = 0; c < 4; c++)
             if ((Mute & 1 << c) == 0)
-                RenderChannel(_ch[c], c is 0 or 3 ? l : r);
+                RenderChannel(c, c is 0 or 3 ? l : r);
+            else if (PassEnded is not null)
+                RenderChannel(c, new float[n]); // a muted channel still runs its requests
         if (Filter)
         {
             _left.Run(l);
@@ -127,8 +136,9 @@ public sealed class PaulaSynth : IPaulaRegisters
         }
     }
 
-    private void RenderChannel(Channel ch, Span<float> side)
+    private void RenderChannel(int c, Span<float> side)
     {
+        var ch = _ch[c];
         float gain = ch.Vol / 64f / 128f / 2f;
         if (!ch.On || ch.Per == 0)
         {
@@ -149,7 +159,22 @@ public sealed class PaulaSynth : IPaulaRegisters
                 ch.Phase -= 1;
                 ch.Ptr++;
                 if (--ch.Bytes <= 0)
+                {
+                    PassEnded?.Invoke(c);
+                    if (!ch.On)
+                    {
+                        // switched off at the pass's end: the rest of the buffer holds the last sample
+                        for (int k = i + 1; k < side.Length; k++)
+                            side[k] += ch.Sample * gain;
+                        return;
+                    }
                     Load(ch);
+                    if (PassEnded is not null)
+                    {
+                        gain = ch.Vol / 64f / 128f / 2f;
+                        step = ch.Per == 0 ? 0 : PalClock / ch.Per / _sampleRate;
+                    }
+                }
                 ch.Sample = _memory(ch.Ptr);
             }
         }

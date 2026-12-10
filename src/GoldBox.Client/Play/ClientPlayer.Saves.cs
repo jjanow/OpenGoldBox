@@ -52,7 +52,7 @@ public sealed partial class ClientPlayer
         // The camp's E is a command read, which writes $49F2 = the current block (0x40DB): without it a save at the
         // first prompt of a new area would hold the old block, and its Load would take that as the current one (0x4070).
         // (Curse's command read writes $4BF2 itself: no PoR cell is written on its memory.)
-        // (SotSB: Curse's command read by its program [?]; PoR's cell is not written on its memory either.)
+        // (SotSB: its command read tpov_00d6:08c3 writes no PoR cell either; PoR's cell is not written on its memory.)
         if (Game() is { } g && !ClientGame.CurseProgram(ClientGame.Of(g.Content.Game)))
             g.Memory.Write(GoldBox.Core.Explore.AreaLoop.PreviousScript, g.Loop.PreviousScriptAtRead);
         Saves!.Anywhere = true;

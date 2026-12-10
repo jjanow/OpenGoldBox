@@ -191,8 +191,11 @@ public sealed partial class EffectHandlers
 
         /// <summary>DS:8A8E(var found, 1, spell): in a fight <c>tpov_00c9:1fa1</c> with ai = 1
         /// (<see cref="FightSpells.SotsbPick"/>) for the current creature DS:7D38 (the fight's current; the handler's
-        /// creature when none is set `[?]`); the target is the list's first (DS:8C67; with none listed the program
-        /// reads what the last pick left there: none here). Outside a fight (<c>tpov_0113:1253</c>) not ported.</summary>
+        /// creature when none is set: never in a fight); the target is the list's first (DS:8C67; with none listed the
+        /// program reads what the last pick left there: none here). Outside a fight (<c>tpov_0113:1253</c>) unreachable
+        /// (s160): the handlers that pick (0x3A, 0x46, 0x50, 0x51, the breaths 0x53 / 0x68) are trigger class 14, which only
+        /// the AI's move / attack <c>tpov_0090:0cd6</c> dispatches; the four return on a removal, and only monsters carry
+        /// them (MON1SPC, 0 minutes), freed with the fight.</summary>
         public IReadOnlyList<EclCharacter> Cone(EclCharacter c, int length, int width)
         {
             if (fx._attached is not { Spells: FightSpells s } f)
@@ -208,7 +211,7 @@ public sealed partial class EffectHandlers
             target = null;
             if (fx._attached is not { Spells: FightSpells s } f)
             {
-                fx.Diag("[?] SotSB handler: the target pick DS:8A8E outside a fight (tpov_0113:1253) is not ported");
+                fx.Diag("[?] SotSB handler: the target pick DS:8A8E outside a fight (tpov_0113:1253) is unreachable in a game (no fight attached)");
                 return false;
             }
             bool found = s.SotsbPick(f, f.State.Current ?? c, spell, ai: true);

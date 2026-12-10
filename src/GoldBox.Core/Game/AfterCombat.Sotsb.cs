@@ -11,7 +11,8 @@ public sealed partial class AfterCombat
     public const ushort SotsbNoExperienceCell = 0x4CF5;
 
     /// <summary>SotSB's $4CF8 (globals +0x3F0): set by the removal <c>tpov_0072:12b1</c> when the first creature it removes
-    /// is out of play `[?]` (what reads it is not found).</summary>
+    /// is out of play. Nothing reads it: that store is its only access in the program and no shipped script names it
+    /// (s160, docs/re/sotsb-town.md §3).</summary>
     public const ushort SotsbFirstOutCell = 0x4CF8;
 
     private bool IsSotsb => _memory.Profile.Name == EclProfiles.Sotsb13Name;
@@ -91,7 +92,7 @@ public sealed partial class AfterCombat
 
     /// <summary>
     /// <c>tpov_0072:13e9</c>, run before the NPC share on the loot path: every item of type 0x37, 0x38 or 0x39 leaves the
-    /// treasure list `[?]` (which items those types are is not read here).
+    /// treasure list: the giants' boulders (ITEMS rows 0x37–0x39, item word "Boulder"; read s160).
     /// </summary>
     public void SotsbSweepAmmunition() =>
         _state.TreasureItems.RemoveAll(it => it.Length > 0x2E && it[0x2E] is 0x37 or 0x38 or 0x39);

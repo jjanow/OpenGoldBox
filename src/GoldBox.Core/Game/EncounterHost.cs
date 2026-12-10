@@ -732,7 +732,7 @@ public sealed class EncounterHost : IEclHost
                 {
                     Memory.ClearEncounterDraw();
                     Memory.BigPictureRedraw = true;
-                    if (Explore.SotsbPictures.ViewRedraw(Memory, Vm?.LeaveArea ?? false, null))
+                    if (Explore.SotsbPictures.ViewRedraw(Memory, Vm?.LeaveArea ?? false, null, () => AmigaBigPicture(Memory)))
                         Ui.RestoreView();
                     Ui.ViewRedrawn();
                     Memory.ViewRedrawFlags = ViewRedraw.None;
@@ -867,6 +867,20 @@ public sealed class EncounterHost : IEclHost
             // The type variable ([bp-0x65] of the handler, GAME.OVR 0x26F7) is written only by the type roll, so a
             // second roll of 48/49 keeps the previous item's type; for the first item of a TREASURE it holds whatever
             // an earlier routine left in that stack cell (path-dependent). FirstItemTypeResidue stands in for it.
+            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
+            {
+                // SotSB (tpov_0050:1e3d): its own type roll and maker tpov_013c:10f2 (SotsbTreasureMaker, read s160).
+                SotsbItemMaker ??= new SotsbTreasureMaker(Data?.RandomItemTable);
+                for (int k = 1; k <= id - 128; k++)
+                {
+                    byte t = SotsbTreasureMaker.RollType(n => Random((ushort)n));
+                    State.TreasureItems.Insert(0, SotsbItemMaker.Make(t, n => Random((ushort)n)));
+                }
+                foreach (var d in SotsbItemMaker.Diagnostics)
+                    Diagnostics.Add(d);
+                SotsbItemMaker.Diagnostics.Clear();
+                return;
+            }
             byte type = FirstItemTypeResidue;
             // Curse (tpov_003c:1b9d) rolls its own types and calls its own maker (tpov_00ba:1007).
             bool cotab = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
@@ -886,6 +900,9 @@ public sealed class EncounterHost : IEclHost
     /// <see cref="IEncounterData.RandomItemTable"/>.
     /// </summary>
     public TreasureMaker? ItemMaker { get; set; }
+
+    /// <summary>SotSB's random item maker (<c>tpov_013c:10f2</c>), built at the first random TREASURE on SotSB.</summary>
+    public SotsbTreasureMaker? SotsbItemMaker { get; set; }
 
     /// <summary>
     /// The type a random TREASURE's first item gets when its second roll is 48 or 49: stack residue in the program,
@@ -953,7 +970,7 @@ public sealed class EncounterHost : IEclHost
             {
                 m.BigPictureRedraw = true;
                 bool redrawn = sotsb
-                    ? Explore.SotsbPictures.ViewRedraw(m, Vm?.LeaveArea ?? false, null) // tpov_0174:0034
+                    ? Explore.SotsbPictures.ViewRedraw(m, Vm?.LeaveArea ?? false, null, () => AmigaBigPicture(m)) // tpov_0174:0034
                     : Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null);
                 if (redrawn)
                     Ui.RestoreView(); // the big picture or the 3D view drawn again over the PIC
@@ -983,6 +1000,7 @@ public sealed class EncounterHost : IEclHost
         if (sotsb)
         {
             Explore.SotsbPictures.ShowBig(m, v); // tpov_0178:08a2, :0910, DS:67EC, DS:8DB6 := 0
+            AmigaBigPicture(m);
             Ui.RestoreView();
             return;
         }
@@ -990,6 +1008,13 @@ public sealed class EncounterHost : IEclHost
         Explore.CotabPictures.Draw(m);    // tpov_0110:087a
         Ui.RestoreView();                 // no PIC over it
         m.BigPictureRedraw = false;       // DS:759A
+    }
+
+    /// <summary>The Amiga port's word after a SotSB big-picture draw (<see cref="Explore.SotsbPictures.AmigaWord"/>).</summary>
+    private void AmigaBigPicture(EclMemory m)
+    {
+        if (Explore.SotsbPictures.AmigaWord(m) is { } word)
+            Sound.AmigaWord(word);
     }
 
     public void SpriteOff()

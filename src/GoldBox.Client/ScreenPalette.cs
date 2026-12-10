@@ -17,6 +17,10 @@ public sealed class ScreenPalette
     private readonly Dictionary<string, int> _runs = new(StringComparer.Ordinal);
     private readonly object _sync = new();
     private int _next = RunLength;
+    private bool _overflow;
+
+    /// <summary>The run palettes share once the others are taken (<see cref="Base"/>).</summary>
+    public const int OverflowRun = Size - RunLength;
 
     public ScreenPalette()
     {
@@ -30,7 +34,11 @@ public sealed class ScreenPalette
 
     /// <summary>
     /// The first index of the run holding <paramref name="rgb"/> (16 RGB triplets): 0 for the EGA colours themselves,
-    /// else the run given to that palette the first time it was asked for. Throws when all 15 runs are taken.
+    /// else the run given to that palette the first time it was asked for. When 14 runs are taken, every further palette
+    /// shares the last run (240–255), which takes the asked palette's colours at each call: SotSB's Amiga pictures carry
+    /// some 40 palettes of their own (docs/re/sotsb-amiga-art.md §2), and the picture drawers ask for their palette at
+    /// every draw, so the one picture on screen shows its colours (as the Amiga loads the picture's pens into the screen
+    /// palette). Throws only when the last run was reserved.
     /// </summary>
     public int Base(byte[] rgb)
     {
@@ -43,8 +51,17 @@ public sealed class ScreenPalette
                 return 0;
             if (_runs.TryGetValue(key, out int b))
                 return b;
-            if (_next + RunLength > Size)
-                throw new InvalidOperationException("screen palette full: more than 15 distinct 16-colour palettes");
+            if (_overflow || _next + RunLength >= Size)
+            {
+                if (!_overflow && _next + RunLength > Size)
+                    throw new InvalidOperationException("screen palette full: more than 15 distinct 16-colour palettes");
+                // The shared last run, rewritten for this palette.
+                _overflow = true;
+                _next = Size;
+                for (int i = 0; i < RunLength; i++)
+                    _colours[OverflowRun + i] = new Color(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
+                return OverflowRun;
+            }
             b = _next;
             _next += RunLength;
             for (int i = 0; i < RunLength; i++)

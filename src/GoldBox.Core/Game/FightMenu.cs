@@ -1179,7 +1179,7 @@ public sealed partial class FightMenu
             {
                 if (slot > 0)
                     who = map.SlotCreature(slot);
-                else if (CombatMap.IsBodyGround(ground, Sotsb)) // SotSB: 0x1E / 0x1C, as its cure test `[?]` its walk
+                else if (CombatMap.IsBodyGround(ground, Sotsb)) // SotSB: 0x1E / 0x1C (the walk tpov_00c9:302d, read s160)
                     foreach (var b in map.Bodies)
                         if (b is not null && (byte)b.X == x && (byte)b.Y == y)
                             who = b.Creature;

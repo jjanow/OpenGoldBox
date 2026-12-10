@@ -6,10 +6,14 @@ namespace GoldBox.Client.Play;
 // Client (docs/re/sotsb-town.md).
 public sealed partial class ClientPlayer
 {
-    /// <summary>SotSB's camp-care answers: Alter > Level on the game's own level word $4CF4 (<c>tpov_00e1:1db0</c>), no
-    /// QoL words (SotSB's Fix is its own camp entry).</summary>
+    /// <summary>SotSB's camp-care answers: Alter > Level on the game's own level word $4CF4 (<c>tpov_00e1:1db0</c>);
+    /// SPELL SETS and REST MEMORIZES as on the other games (s160: they were left off here, so seTs never showed and the
+    /// camp's entry dropped the pending spells REST MEMORIZES keeps); no CAMP FIX (SotSB's Fix is its own camp entry).</summary>
     private CampCareOptions SotsbCampCare() => new()
     {
+        SpellSets = CampCare.SpellSets,
+        RestRememorise = CampCare.RestRememorise,
+        Sets = CampCare.Sets,
         Level = () => Game() is { } g ? g.SotsbLevel : null,
         SetLevel = l =>
         {

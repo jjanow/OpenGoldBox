@@ -28,8 +28,8 @@ public sealed class SotsbGameDirectory(string root) : DaxGameDirectory(root, Gam
     }
 
     // ItemClassBits: left to IGameContent's null, as GameModule.ItemClassBits answers null for SotSB's seven classes
-    // (it wants eight). The module's records/itemTypes.json carries the seven (Module.Sotsb.SotsbItemClassBits) [?]
-    // until the engine takes a seven-class list.
+    // (it wants eight). The module's records/itemTypes.json carries the seven (Module.Sotsb.SotsbItemClassBits);
+    // SotSB's usability tests read them through its recalculation (DS:4C92), not this hook (Curse's kit only).
 
     private PorViewTables? _view;
     private bool _viewRead;

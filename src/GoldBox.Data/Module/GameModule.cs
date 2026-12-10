@@ -380,6 +380,21 @@ public sealed class GameModule : IGameContent
         return _cotabAmigaSound;
     }
 
+    private (GoldBox.Core.Sound.CotabAmigaSoundImage, GoldBox.Core.Sound.SotsbMxImage)? _sotsbAmigaSound;
+    private bool _sotsbAmigaSoundRead;
+
+    /// <summary><c>audio/amiga/sotsb-sound.json</c> (SotSB's Amiga sound, docs/re/sound.md §10), or null.</summary>
+    public (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? SotsbAmigaSound()
+    {
+        if (!_sotsbAmigaSoundRead)
+        {
+            _sotsbAmigaSoundRead = true;
+            if (Modules.File(SotsbAmigaSoundDocument.RelativePath) is { } p)
+                _sotsbAmigaSound = ModuleJson.Read<SotsbAmigaSoundDocument>(p).ToImages();
+        }
+        return _sotsbAmigaSound;
+    }
+
     // ---- art -------------------------------------------------------------------------------------------------------
 
     private GoldBox.Core.Explore.AmigaOverlandRecoveryTables? _amigaRecovery;
@@ -532,7 +547,9 @@ public sealed class GameModule : IGameContent
 
     /// <summary>The art category of a container in this game (<c>art.defaults</c>' keys), or null.</summary>
     private string? ArtCategory(string container) =>
-        Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container) : PorAmigaArt.Category(container);
+        Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container)
+        : Game == GameProfiles.Sotsb ? Cotab.CotabAmigaArtImport.Category(container, Cotab.CotabAmigaArtImport.Sotsb)
+        : PorAmigaArt.Category(container);
 
     /// <summary>
     /// The Amiga document of <paramref name="container"/> bank <paramref name="bank"/> block <paramref name="id"/>: PoR's

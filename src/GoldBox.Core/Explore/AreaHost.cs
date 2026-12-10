@@ -37,7 +37,8 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
     /// <summary>
     /// Curse CLOCK (OVR 0x35E3 → <c>tpov_00b6:03fa(unit, count)</c>): cell unit of the clock counted up
     /// <paramref name="amount"/> times with the carry, then the effect timeout (<see cref="AreaLoop.AdvanceClock"/>
-    /// on the profile's clock words). SotSB's routine is not read (its profile has no clock cells: nothing moves).
+    /// on the profile's clock words). SotSB's <c>tpov_010c:033b</c>(unit, count) is the same on its
+    /// profile's clock words (unit = the second operand, count the first: <c>tpov_0050:312c</c>, s160).
     /// </summary>
     public void AdvanceClock(byte amount, byte unit)
     {

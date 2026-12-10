@@ -635,14 +635,25 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public ushort HorizontalMenu(IReadOnlyList<string> choices)
     {
         string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
+        return (ushort)MenuHelperLoop(sotsb => Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens,
+            partySelect: true, sotsbMembers: sotsb));
+    }
+
+    /// <summary>
+    /// The menu helper's loop (PoR 0x8B57, Curse <c>tpov_004c:17aa</c>, SotSB <c>tpov_007d:193e</c>): an extended key
+    /// runs the party selection and the menu again. Its ECL callers are HMENU, ENCMENU and PARLEY (SotSB
+    /// <c>tpov_0050:1183</c> / <c>:2511</c> / <c>:2c0e</c>, Curse <c>tpov_003c:10b4</c> / <c>:20bd</c> / <c>:27b7</c>;
+    /// read s160). SotSB's pick <c>tpov_0100:39ae</c>: Up / Down the previous / next member, any other extended key the
+    /// head.
+    /// </summary>
+    private int MenuHelperLoop(Func<bool, int> choose)
+    {
         while (true)
         {
-            // SotSB: the helper tpov_007d:193e (the ECL unit's callers tpov_0050:1183 / :2511 / :2c0e) on its member
-            // pick tpov_0100:39ae: Up / Down the previous / next member, any other extended key the head.
             bool sotsb = IsSotsb();
-            int a = Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens, partySelect: true, sotsbMembers: sotsb);
+            int a = choose(sotsb);
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
-                return (ushort)a;
+                return a;
             if (memory().Party is { Members.Count: > 0 } sp && sotsb)
                 PartySelection.SelectSotsb(sp, a switch
                 {
@@ -1347,7 +1358,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // The program's two menu lines (GAME.OVR 0x2BE1 / 0x2BFD; v1.3 spells the fourth word differently from our old stand-in).
         var items = Resources.Texts.Words(kind == EncounterMenuKind.CombatWaitFleeAdvance
             ? Msg.EncounterMenuAdvance : Msg.EncounterMenuParley);
-        return Choose(null, items, animates: look.MayAnimate && CloseUpAnimates);
+        // The menu helper (ENCMENU's call: Curse tpov_003c:23c3, SotSB tpov_0050:281a): an extended key picks a member and
+        // the menu runs again (s160). PoR: Curse's ENCMENU is PoR's with the same helper (cotab-ecl.md row 29). Not under
+        // the Amiga art: its ENCMENU / PARLEY menus are not read.
+        return MenuHelperLoop(sotsb => Choose(null, items, animates: look.MayAnimate && CloseUpAnimates, partySelect: !AmigaView.On,
+            sotsbMembers: sotsb));
     }
 
     public void ShowEncounterMessage(EncounterMessage message)
@@ -1376,7 +1391,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
     }
 
-    public int ChooseParleyAttitude() => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes)); // GAME.OVR 0x32EE
+    // GAME.OVR 0x32EE; the menu helper as ENCMENU's (Curse tpov_003c:281f, SotSB tpov_0050:2c0e): an extended key picks a member.
+    public int ChooseParleyAttitude() => MenuHelperLoop(sotsb => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes),
+        partySelect: !AmigaView.On, sotsbMembers: sotsb));
 
     /// <summary>LoadCombatIcon: the combat screen draws the monsters of icon slot <paramref name="slot"/> (record 0xBF) with this CPIC
     /// of the disk now in DS:5376 (0x31C34 reads CPIC&lt;disk&gt;): the picture in the low byte, the disk above it.</summary>
@@ -1441,7 +1458,16 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             CotabAmigaCommand?.Invoke(255);
             CotabAmigaCommand?.Invoke(14);
         }
+        // SotSB's (h0:625a): stop, track 1 (word 15); then "A battle begins..." at (0, 24) (h0:62a0) and word 2 (h0:62e6),
+        // which waits for the track's end (docs/re/sound.md §10.1).
+        else if (IsSotsb())
+        {
+            CotabAmigaCommand?.Invoke(255);
+            CotabAmigaCommand?.Invoke(15);
+        }
         Chooser.BattleBegins(fight.Program);
+        if (IsSotsb())
+            CotabAmigaCommand?.Invoke(2);
         Chooser.Attach(fight);
         fight.State.Sound = Sound;
         try
@@ -1470,7 +1496,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             CotabAmigaCommand?.Invoke(16); // the Amiga port's loot routine starts song 1 (h0:2d8e4)
         }
         else if (IsSotsb())
+        {
             GoldBox.Core.Explore.CotabPictures.PicLoaded(memory(), GoldBox.Core.Explore.SotsbPictures.LootPicture); // tpov_0151:3031 mode 6
+            CotabAmigaCommand?.Invoke(16); // the Amiga port's loot routine h0:306f0 starts track 2 (h0:30706)
+        }
         PartyMenuUnder = false; // the window 03F1:02E8 (1, 1, 38, 22) over the whole page, then START 0x3379 case 6
         LootDrawn = false;
         var camp = CampContextFor(t);
@@ -1500,8 +1529,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         PlaySong?.Invoke(5);
         // Curse's Amiga port (h0:2dec0): song 2 under the message, stopped after the key (h0:2ded6, word 255).
-        if (IsCotab())
-            CotabAmigaCommand?.Invoke(17);
+        // SotSB's (h0:30de4): track 4, stopped after the key (h0:30dfa). The game is asked only with an Amiga device.
+        int amigaWord = CotabAmigaCommand is null ? 0 : IsCotab() ? 17 : IsSotsb() ? 18 : 0;
+        if (amigaWord != 0)
+            CotabAmigaCommand!.Invoke(amigaWord);
         var t = Resources.Texts;
         var box = new TextWindow(1, 1, 38, 22);
         // Curse (tpov_0045:17a2, the defeat branch): the window root:1330 has no title; the text box (2, 5)–(37, 22) in
@@ -1520,7 +1551,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             box.PrintIn(2, 5, 37, 22, t[Msg.MonstersRejoice], clear: true, colour: 10);
             Window = box.WindowLines();
             runner.Ask(new KeyRequest(t[Msg.PressAnyKey]) { Original = t.Raw(Msg.PressAnyKey) });
-            if (IsCotab())
+            if (amigaWord != 0)
                 CotabAmigaCommand?.Invoke(255);
         }
         finally
@@ -1532,7 +1563,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     }
 
     /// <summary>
-    /// Curse's Amiga sound words with no DOS cue (<see cref="GoldBox.Client.Audio.ClientAudio.CotabCommand"/>,
+    /// Curse's (and SotSB's, §10.1) Amiga sound words with no DOS cue (<see cref="GoldBox.Client.Audio.ClientAudio.CotabCommand"/>,
     /// docs/re/sound.md §8.1); null without Curse's Amiga sound.
     /// </summary>
     public Action<int>? CotabAmigaCommand { get; set; }
@@ -2201,7 +2232,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // Curse: the lists of tpov_00c2:0a74 with the castable test :001e outside a fight (CotabSpellLists); SotSB:
         // tpov_0113:0b3e with :0000 (SotsbSpellLists).
         // SotSB: the readable test tpov_0113:6440 goes by type (0x27, 0x28, 0x49). The camp's scribe routines below walk
-        // top-level items only; SotSB's tpov_00e1:0023 / :10a7 also walk a bundle's pieces [?] (sotsb-save.md §2)
+        // top-level items; SotSB's tpov_00e1:0023 / :10a7 also walk a bundle's pieces (CampSpells.ScrollRecords, s157)
         var spells = new CampSpells(table, effects.Sotsb ? SotsbScrolls.Readable : it => Resources.ItemSlot(it) is > 10 and < 14)
         {
             CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
@@ -2273,7 +2304,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // Curse: its own writer (tpov_00a1:3f5e); the camp (and SAVE ANYWHERE) with DS:4FD3 = 2 as tpov_009d:242b sets it.
         if (Game() is { Content.Game: var gp } cg && gp == GoldBox.Data.Games.GameProfiles.Cotab)
             return SaveCotab(letter, cg, interfaceState == 0 ? "hall" : "camp", interfaceState == 0 ? null : (byte)2);
-        // SotSB: its own writer (tpov_00f8:2fab); the game mode the camp writes first is not read [?] (DS:67E7 as it is).
+        // SotSB: its own writer (tpov_00f8:2fab) with the camp's mode 2 (SaveSotsb).
         if (Game() is { Content.Game: var sp } sg && sp == GoldBox.Data.Games.GameProfiles.Sotsb)
             return SaveSotsb(letter, sg, interfaceState == 0 ? "hall" : "camp");
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
@@ -2346,7 +2377,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// SotSB's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveSotsb"/>, <c>tpov_00f8:2fab</c>) on
     /// <paramref name="g"/>, kept as an engine save <c>x.json</c> in <see cref="SaveFolder"/>
     /// (<see cref="GoldBox.Data.Module.Sotsb.SotsbEngineSave"/>), then the writer's roster erase (<see cref="SotsbSaved"/>).
-    /// The writer's room test is not read `[?]`: none is made.
+    /// The writer's room test (DiskFree as Curse's, `tpov_00f8:2fab` + `:2de3`) is machine side: none is made.
     /// </summary>
     public string? SaveSotsb(char letter, GoldBox.Data.Por.PorGame g, string kind)
     {
@@ -2354,7 +2385,20 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "NO SAVE FOLDER.";
         try
         {
-            var files = g.SaveSotsb(SaveBook.BuildLetter(letter));
+            // The camp menu tpov_00e1:30df sets DS:67E7 := 2 for its run (:30ec, put back at :3302), so a camp save holds
+            // mode 2 (read s160); the loader hands it on as DS:67E8 (the entry redraw, PICTURE, LOADFILES).
+            byte mode = g.Memory.GameMode;
+            if (kind == "camp")
+                g.Memory.GameMode = 2;
+            GoldBox.Data.Module.Sotsb.SotsbSaveFiles files;
+            try
+            {
+                files = g.SaveSotsb(SaveBook.BuildLetter(letter));
+            }
+            finally
+            {
+                g.Memory.GameMode = mode;
+            }
             var save = SaveBook.Finish(GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam, files.Read,
                 GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
                 letter);

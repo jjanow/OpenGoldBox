@@ -53,6 +53,10 @@ SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the firs
 - **Curse** (s140): an engine save of `ecl-cotab-1.3` is read on its own (`SaveBook.DescribeCotab`; PoR's layout does not
   hold its cells): the area of the current block $4BF2, the clock $4BC6–$4BCC (PoR's cells 0x200 higher, the same
   order). Curse's areas have only a name. The shipped save A shows `AREA 0` (its block is 0 until the first area loads).
+- **SotSB** (s157, checked s160): an engine save of `ecl-sotsb-1.3` (`SaveBook.DescribeSotsb`): the map $4BC5 and the
+  script $4BF2, the clock $4BC6–$4BCC (Curse's order). $4BF2 = 0 is a new game (the shipped save A), which the area
+  loop starts at script 17, so the row names script 17's area (`SaveBook.NewGameScript`; was `AREA 0`). SotSB's areas
+  carry no names yet, so rows read `AREA n`. Saves, backups (with their note) and the qol sections as on PoR.
 
 ## Slots K–Z (MORE SLOTS)
 

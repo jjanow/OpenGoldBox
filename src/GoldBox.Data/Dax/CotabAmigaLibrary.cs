@@ -60,8 +60,16 @@ public sealed class CotabAmigaLibrary
             d[..HeaderSize].CopyTo(lib);
             Lzw.Unpack(d[(HeaderSize + 2)..], lib.AsSpan(HeaderSize));
         }
+        else if (comp == 5)
+        {
+            if (d.Length < HeaderSize + 3)
+                throw new DaxFormatException("Amiga library: compressed body missing");
+            lib = new byte[size];
+            d[..HeaderSize].CopyTo(lib);
+            Lz.Unpack(d[(HeaderSize + 2)..], lib.AsSpan(HeaderSize));
+        }
         else
-            throw new DaxFormatException($"Curse Amiga library: compression {comp} not on the disks");
+            throw new DaxFormatException($"Amiga library: compression {comp} not on the disks");
         if (lib.Length < HeaderSize + 4 * (n + 1))
             throw new DaxFormatException("Curse Amiga library: offsets past the end");
         var offs = new int[n + 1];
@@ -95,6 +103,69 @@ public sealed class CotabAmigaLibrary
             entries.Add(new CotabAmigaLibraryEntry(i, id, raw[i], child));
         }
         return new CotabAmigaLibrary { Type = type, Compression = comp, HasIndex = hasIndex, Entries = entries, Index = index };
+    }
+
+    /// <summary>
+    /// Secret of the Silver Blades Amiga's library LZ77 (compression 5; docs/re/sotsb-amiga-art.md §1; the program's
+    /// unpacker <c>h0:417a4</c> calls <c>h0:454f2</c> once per 0x2000-byte output chunk, the source carrying on).
+    /// Tokens: <c>0ooooooo LLLmmlll</c> (m literals, then a copy of l + 3 bytes from distance (L:o) + 1);
+    /// <c>10oooooo LLLlllll hhhhhhmm</c> (m literals, then l + 3 bytes from distance (h:L:o) + 1); <c>1100nnnn</c>
+    /// (4 (n + 1) literals) / <c>1101nnnn</c> (n literals); <c>111xxxxx</c> ends the chunk. A chunk's last copy may run
+    /// past the chunk; the next chunk overwrites it, as in the program.
+    /// </summary>
+    public static class Lz
+    {
+        public static void Unpack(ReadOnlySpan<byte> src, Span<byte> dst)
+        {
+            var buf = new byte[dst.Length + 0x10000];
+            int si = 0;
+            for (int pos = 0; pos < dst.Length; pos += 0x2000)
+            {
+                int o = pos;
+                while (true)
+                {
+                    if (si >= src.Length)
+                        throw new DaxFormatException("Amiga library LZ: stream ends early");
+                    int t = src[si++];
+                    int lits, dist, len;
+                    if ((t & 0x80) == 0)
+                    {
+                        int b = src[si++];
+                        lits = (b >> 3) & 3;
+                        dist = (((b >> 5) << 7) | t) + 1;
+                        len = (b & 7) + 3;
+                    }
+                    else if ((t & 0x40) == 0)
+                    {
+                        int b1 = src[si++], b2 = src[si++];
+                        lits = b2 & 3;
+                        dist = (((b2 >> 2) << 9) | ((b1 >> 5) << 6) | (t & 0x3F)) + 1;
+                        len = (b1 & 0x1F) + 3;
+                    }
+                    else if ((t & 0x20) == 0)
+                    {
+                        int n = (t & 0x10) != 0 ? t & 0x0F : ((t & 0x0F) + 1) * 4;
+                        if (n == 0 || o + n > buf.Length || si + n > src.Length)
+                            throw new DaxFormatException("Amiga library LZ: bad literal run");
+                        src.Slice(si, n).CopyTo(buf.AsSpan(o));
+                        si += n;
+                        o += n;
+                        continue;
+                    }
+                    else
+                        break;
+                    if (o + lits + len > buf.Length || si + lits > src.Length)
+                        throw new DaxFormatException("Amiga library LZ: output past the end");
+                    for (int k = 0; k < lits; k++)
+                        buf[o++] = src[si++];
+                    if (dist > o)
+                        throw new DaxFormatException("Amiga library LZ: distance before the start");
+                    for (int k = 0; k < len; k++, o++)
+                        buf[o] = buf[o - dist];
+                }
+            }
+            buf.AsSpan(0, dst.Length).CopyTo(dst);
+        }
     }
 
     /// <summary>

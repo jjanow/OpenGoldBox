@@ -411,7 +411,7 @@ public static class CampScreens
         try
         {
             string line = menuLine ?? "Save View Magic Rest Alter Exit";
-            var (careLine, carePrompt, careColumns) = c.Sotsb ? (line, "", null) // tpov_00e1:30df: the prompt CS:30AF is empty
+            var (careLine, carePrompt, careColumns) = c.Sotsb ? (CampCare.SotsbMenuLine(c, line), "", null) // tpov_00e1:30df: the prompt CS:30AF is empty
                 : CampCare.MenuLine(c, line, c.Text[Msg.CampPrompt]);
             while (!interrupted)
             {
@@ -510,6 +510,9 @@ public static class CampScreens
                 case 'A':
                     Alter(c);
                     return false;
+                case 'T' when c.Care.SpellSets(): // SPELL SETS (ours)
+                    CampCare.Sets(c);
+                    return false;
                 default:
                     return false;
             }
@@ -556,7 +559,7 @@ public static class CampScreens
         // disk's time, row 24 cleared again (tpov_0104:07ee); the text window is never written (DOSBox-X s131: "THE
         // PARTY MAKES CAMP..." stays over the quit question after a camp save on the overland).
         bool amiga = AmigaView.On;
-        bool keepsText = amiga || c.Trade.Cotab || c.Sotsb; // SotSB's writer tpov_00f8:2fab: as Curse's [?]
+        bool keepsText = amiga || c.Trade.Cotab || c.Sotsb; // SotSB's writer tpov_00f8:2fab: as Curse's (display; not compared on a frame)
         if (!keepsText)
             c.Dialog.Show(c.Text[Msg.Saving]);
         bool written = true;

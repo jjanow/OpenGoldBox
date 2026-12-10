@@ -31,8 +31,9 @@ public static class ArtCommands
         var game = Data.Dax.CotabAmigaArt.GamePalette(dir) ?? IndexedPng.EgaPalette;
         string gameSrc = Data.Dax.CotabAmigaArt.GamePalette(dir) is null ? "ega" : "ALWAYS.TLB/0";
         Directory.CreateDirectory(outDir);
+        bool sotsb = Data.Dax.CotabAmigaArt.IsSotsb(dir);
         var rows = new List<Dictionary<string, object?>>();
-        var md = new StringBuilder("# Curse Amiga v1.0 art inventory\n\n");
+        var md = new StringBuilder(sotsb ? "# Secret of the Silver Blades Amiga v1.0 art inventory\n\n" : "# Curse Amiga v1.0 art inventory\n\n");
         int pngs = 0, failed = 0;
         foreach (var f in files)
         {
@@ -40,7 +41,7 @@ public static class ArtCommands
             string disk = Path.GetFileName(Path.GetDirectoryName(f)) ?? "";
             string key = $"{disk}/{name}";
             var lib = CotabAmigaLibrary.Read(File.ReadAllBytes(f));
-            var items = Data.Dax.CotabAmigaArt.Walk(name, lib, game, gameSrc).ToList();
+            var items = Data.Dax.CotabAmigaArt.Walk(name, lib, game, gameSrc, sotsb ? Data.Dax.CotabAmigaArt.SotsbPicturePens : null).ToList();
             md.Append(CultureInfo.InvariantCulture, $"## {key}\n\ntype {lib.Type}, {lib.Entries.Count} entries{(lib.HasIndex ? " (index first)" : "")}, {items.Count} tiles\n\n");
             md.Append("| path | ids | size | offset | mode | palette |\n|---|---|---|---|---|---|\n");
             string libOut = Path.Combine(outDir, disk, Path.GetFileNameWithoutExtension(name));

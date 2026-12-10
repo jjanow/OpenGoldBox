@@ -83,7 +83,7 @@ public sealed class ExploreScreen : IScreen
     {
         var delays = _art.Pictures.Delays(shown);
         var m = _game.Memory;
-        if (!CotabPictures.Applies(m))
+        if (!CotabPictures.Applies(m) && !SotsbPictures.Applies(m)) // SotSB's loader tpov_0178:00ec keeps Curse's rule (:0308)
             return delays;
         bool firstOnly = shown.Kind == ViewPictureKind.Picture && m.LoadedPictureName == CotabPictures.PicFile
             && m.LoadedPicture == shown.Id ? m.LoadedPictureFirstFrameOnly : CotabPictures.FirstFrameOnly(m, CotabPictures.PicFile);

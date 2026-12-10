@@ -220,16 +220,134 @@ public static class EffectLabels
             [0x91] = G("DISPEL EVIL"),            // PoR's 87 routine changed
             [0x92] = G("STRENGTH"),               // empty: the recalculation applies it
         };
+        NameBySpell(t, spells, names);
+        return t;
+    }
+
+    /// <summary>Ids <paramref name="t"/> leaves unnamed take the name of the spell that adds them (spell table +0x0A;
+    /// upper case, cut to 14; offensive spells bad); a placeholder name (<c>spell nn</c>, a slot the game leaves
+    /// unnamed) names nothing.</summary>
+    private static void NameBySpell(Dictionary<byte, (string, EffectKind, bool)> t,
+        IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
+    {
         foreach (var s in spells ?? [])
         {
             if (s.Effect is <= 0 or > 255 || t.ContainsKey((byte)s.Effect))
                 continue;
-            if (names is not null && s.Id >= 1 && s.Id <= names.Count && names[s.Id - 1] is { Length: > 0 } n)
+            if (names is not null && s.Id >= 1 && s.Id <= names.Count && names[s.Id - 1] is { Length: > 0 } n
+                && !n.StartsWith("spell ", StringComparison.Ordinal))
             {
                 string label = n.ToUpperInvariant();
                 t[(byte)s.Effect] = (label.Length > 14 ? label[..14] : label, s.Offensive != 0 ? EffectKind.Bad : EffectKind.Good, false);
             }
         }
+    }
+
+    /// <summary>SotSB's labels (<see cref="SotsbTable"/>) while a SotSB game runs.</summary>
+    public static void UseSotsb(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
+        _labels = SotsbTable(spells, names);
+
+    /// <summary>
+    /// SotSB's labels by the routine each id runs: its handler table DS:87E6 + 4·id (ids 1..113 and 120,
+    /// docs/re/sotsb-party.md §6), every routine read and matched under emulation (<c>EffectHandlers.Sotsb*.cs</c>).
+    /// SotSB numbers its effects its own way (from about 0x3E on, and at 0x0D, an id's routine is not Curse's of that
+    /// number). Where SotSB runs PoR's (or Curse's) routine of the same id, that id's label; otherwise a label of what
+    /// the routine does. Empty routines (<c>EffectHandlers.SotsbEmptyHandlers</c>: Enlarge, Friends, Strength, the
+    /// detections …) and routines whose meaning is not plain (0x59, 0x5A, 0x71) are not named here: they take the name
+    /// of the SotSB spell that adds them (spell table +0x0A), else <c>EFFECT nn</c>. "Type n" is the creature-type flag
+    /// value the routine tests (record 0x15D / 0x15E). Routine addresses are in unit <c>tpov_00a4</c>.
+    /// </summary>
+    public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> SotsbTable(
+        IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
+    {
+        (string, EffectKind, bool) Por(byte id) => Table[id];
+        (string, EffectKind, bool) G(string n, bool resist = false) => (n, EffectKind.Good, resist);
+        (string, EffectKind, bool) B(string n) => (n, EffectKind.Bad, false);
+        (string, EffectKind, bool) N(string n) => (n, EffectKind.Neutral, false);
+        var t = new Dictionary<byte, (string, EffectKind, bool)>
+        {
+            [0x01] = Por(1), [0x02] = Por(2),     // :02a9 / :02c1, PoR's 1 and 2
+            [0x03] = B("STICKS>SNAKES"),          // :02ff: counts down by the attacks, the actions end (Curse's 3)
+            [0x04] = G("TYPE 1 HIT -7"),          // :0394: an attacker with type flag 1: attack - 7
+            [0x06] = G("NO SHOCK", true),         // :03b7: electricity does nothing
+            [0x07] = G("+1 VS TYPE 4"),           // :03d6
+            [0x08] = Por(8), [0x09] = Por(9),     // :0413 / :0450, PoR's 8 / 9
+            [0x0A] = Por(10), [0x0B] = Por(11),   // :048d resist cold; :04b8 Charm (PoR's 11)
+            [0x0D] = G("SAVE+1 HIT-1"),           // :05ac (new): save + 1 unless magic, attack - 1
+            [0x0F] = B("POISON 1 HP"),            // :05d5: 1 point of damage every 10 minutes
+            [0x11] = Por(17),                     // :0665 Shield
+            [0x12] = Por(124),                    // :069e: Charm and Sleep fail 30 in 100
+            [0x14] = Por(20), [0x15] = Por(21),   // :06ca resist fire; :06f5 Silence
+            [0x16] = G("SLOW POISON"),            // :077a (PoR's 22)
+            [0x17] = Por(23),                     // Spiritual Hammer
+            [0x19] = Por(25),                     // :0a03: unseen without Detect Invisibility (0x18)
+            [0x1A] = G("+1 VS TYPE 128"),         // :0a38
+            [0x1B] = B("FUMBLING"),               // :0274: the combat record cleared, the actions end
+            [0x1C] = Por(28), [0x1D] = Por(29),   // :0a83 mirror images; :0b5d damage - 1/4
+            [0x1E] = Por(30),                     // :0b8f: Stinking Cloud's coughing
+            [0x1F] = Por(31),                     // :0274: the combat record cleared
+            [0x20] = G("DISPEL EVIL"),            // :0c8b: a creature of type 1 failing its save is gone
+            [0x21] = Por(33), [0x22] = Por(34),   // :0d51 blind; :0d82 disease (0x2B and 0x2C)
+            [0x23] = B("CONFUSED"),               // :0ded (Curse's 0x23)
+            [0x24] = Por(36), [0x25] = Por(37),   // :0fb9 attack and save - 4; :0fd2 blink
+            [0x27] = Por(39),                     // :1002 Haste
+            [0x28] = Por(40),                     // :1096: the cloud of DS:8D91 ends
+            [0x29] = Por(41),                     // :13e5: missiles of plus 0 dodged
+            [0x2A] = Por(42), [0x2B] = Por(43), [0x2C] = Por(44), // :1429 slowed; :145f Strength loss; :14f4 HP loss
+            [0x2D] = Por(45), [0x2E] = Por(46),   // :0413 / :0450 again (the auras)
+            [0x2F] = G("TYPE 4 HIT -4"), [0x30] = G("TYPE 32 HIT -4"), // :159e / :15c3
+            [0x31] = Por(49),                     // :15e8 Prayer
+            [0x32] = G("FIRE SHIELD", true),      // :163d (Curse's 50)
+            [0x33] = Por(51), [0x34] = Por(52), [0x35] = Por(53), // :0274: the combat record cleared
+            [0x36] = G("FIRE SHIELD", true),      // :1678 (Curse's 54)
+            [0x37] = Por(55),                     // empty; 0x16 and the gazes :1a67 read it as poisoned
+            [0x38] = G("INVISIBLE"),              // :16bc: invisibility for a minute
+            [0x39] = G("NO SPELLS < 5", true),    // :1708
+            [0x3A] = N("STONE GAZE"),             // :1762
+            [0x3C] = G("NEEDS +3 WEAP.", true),   // :1930: below +3 no damage
+            [0x3D] = Por(61),                     // :1974 (PoR's 61)
+            [0x3E] = Por(59),                     // :19d7: 1 HP every hour
+            [0x3F] = G("MINOR GLOBE", true),      // :1a2c (Curse's)
+            [0x40] = Por(64),                     // :1b49 → :1a67: "is poisoned" (0x37), then killed
+            [0x41] = N("STONING"),                // :1b79: the other creature failing its save is stone
+            [0x42] = N("SWALLOWS"),               // :1c26
+            [0x43] = N("FIRE BREATH"),            // :2094: fire, 8 points
+            [0x44] = B("FEEBLEMINDED"),           // :21bc
+            [0x45] = G("INVIS. ANIMALS"),         // :2284
+            [0x46] = N("CONFUSE GAZE"),           // :22e4
+            [0x47] = B("AC -2"), [0x4A] = G("AC +2"), // :240f / :2465
+            [0x49] = G("NO ELEMENT 32", true),    // :2444: element 0x20 does nothing
+            [0x4B] = N("6D6 VS TYPE 1"),          // :2497
+            [0x4D] = B("BERSERK"),                // :250d
+            [0x4E] = G("SAVE +1"),                // :2674 (new)
+            [0x4F] = G("HEALED BY FIRE", true),   // :2689: fire and magic heal, electricity slows
+            [0x50] = N("FIRE BREATH"),            // :278c
+            [0x51] = N("SPITS ACID"),             // :28bc
+            [0x52] = N("HOLDS LOW LVL"),          // :2a36: the other side's highest level below 5 held
+            [0x53] = N("COLD BREATH"),            // tpov_0113:61ae 'S'
+            [0x56] = Por(64),                     // :2b56 → :1a67 (as 0x40)
+            [0x58] = N("PARALYZE HIT"),           // :2b73
+            [0x5B] = N("CLOUDKILL"),              // :2c4e: the cloud of DS:8D95 ends
+            [0x5C] = G("NO HOLD", true),          // :2eb6: 0x6F does not take
+            [0x5D] = G("NO FIRE", true),          // :2ece
+            [0x5E] = G("SAVE +CON", true),        // :2eef (new): save + 1..5 by Constitution
+            [0x5F] = Por(107), [0x60] = Por(108), // :2f77 / :2fa5
+            [0x61] = Por(97),                     // :2fc4 (Curse's 0x61)
+            [0x62] = G("NO COLD", true),          // :3045
+            [0x63] = Por(111),                    // :3066: 0x37 (poisoned) and 0x34 (held) do not take
+            [0x64] = N("DELAYED BLAST"),          // :30b1
+            [0x67] = G("NEEDS +1 WEAP.", true),   // :3553
+            [0x68] = N("FIRE BREATH"),            // tpov_0113:61ae 'h'
+            [0x69] = N("+LVL VS TYPE 8"),         // :35b2
+            [0x6A] = B("STUNNED"),                // :3619: the combat record cleared (Power Word Stun)
+            [0x6B] = B("BERSERK"),                // :3637
+            [0x6C] = G("INVISIBLE"),              // :3757
+            [0x6E] = N("PALADIN CURES"),          // :3784: its removal sets the day's cures
+            [0x6F] = Por(52),                     // :37d5: the hold of 0x52 / 0x23
+            [0x70] = G("FIRE SHIELD"),            // :3826: who hits takes twice the damage
+            [0x78] = N("ITEM EFFECT"),            // :3908
+        };
+        NameBySpell(t, spells, names);
         return t;
     }
 
@@ -312,7 +430,8 @@ public static class CreatureFacts
 
     /// <summary>The class levels above 0 joined by "/" (as the sheet's level line), or "" for none.</summary>
     public static string LevelsText(EclCharacter c) =>
-        string.Join('/', Enumerable.Range(0, 8).Select(k => (sbyte)c[Levels + k]).Where(l => l > 0));
+        // the layout's class count: PoR and Curse 8, SotSB 7 (0x111..0x117; the page crashed on SotSB before s160)
+        string.Join('/', Enumerable.Range(0, c.Layout?.Count(CreatureField.Levels) ?? 8).Select(k => (sbyte)c[Levels + k]).Where(l => l > 0));
 
     public static int Experience(EclCharacter c) => c[Xp] | c[Xp + 1] << 8 | c[Xp + 2] << 16 | c[Xp + 3] << 24;
 }
@@ -397,6 +516,49 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int? limit = null;
         for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
             if (GoldBox.Characters.CotabTraining.AtRaceLimit(r, shown, l))
+                limit = l;
+        return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
+    }
+
+    /// <summary>
+    /// SotSB's next level, by its hall's own test (<see cref="GoldBox.Core.Game.SotsbTraining.Check"/>,
+    /// <c>tpov_00ef:4a8e</c>): a held class (0..6, levels 0x111) not at its race limit
+    /// (<see cref="GoldBox.Core.Game.SotsbTraining.AtRaceLimit"/>, exact level tests as the program) whose next level's
+    /// experience (DS:5064 + 0xBB·class, <see cref="GoldBox.Core.Game.SotsbTraining.ExperienceFor"/>) is above 0, against
+    /// the record's experience 0x12C. The limit shown is the lowest level from the current one up at which SotSB's limits
+    /// stop the class. Read only (the hall's experience cut is not made).
+    /// </summary>
+    public static NextLevel OfSotsb(EclCharacter c, GoldBox.Core.Game.SotsbTraining t)
+    {
+        var r = c.Record;
+        long xp = r[0x12C] | r[0x12D] << 8 | r[0x12E] << 16 | r[0x12F] << 24;
+        long? best = null;
+        int bestClass = -1, firstClass = -1;
+        for (int cls = 0; cls < 7; cls++)
+        {
+            int l = (sbyte)r[0x111 + cls];
+            if (l <= 0)
+                continue;
+            if (firstClass < 0)
+                firstClass = cls;
+            if (GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, cls, (byte)l))
+                continue;
+            long next = t.ExperienceFor(cls, (sbyte)(byte)(l + 1));
+            if (next <= 0)
+                continue;
+            if (best is null || next - xp < best)
+            {
+                best = next - xp;
+                bestClass = cls;
+            }
+        }
+        int shown = bestClass >= 0 ? bestClass : firstClass;
+        if (shown < 0)
+            return new(null, -1, 0, null);
+        int level = (sbyte)r[0x111 + shown];
+        int? limit = null;
+        for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
+            if (GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, shown, (byte)l))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }

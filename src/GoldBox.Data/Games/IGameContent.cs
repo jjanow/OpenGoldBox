@@ -185,6 +185,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// imported with <c>--amiga</c>; null otherwise.</summary>
     GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound() => null;
 
+    /// <summary>SotSB's Amiga v1.0 sound data (docs/re/sound.md §10): <c>audio/amiga/sotsb-sound.json</c> of a module
+    /// imported with <c>--amiga</c>; null otherwise.</summary>
+    (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? SotsbAmigaSound() => null;
+
     /// <summary>The folder holding the shipped saves, or null: a game folder's originals (<c>SAVGAM?.DAT</c>, <c>CHRDAT*</c>), a module's engine saves (<c>x.json</c>; <see cref="PorShippedSave"/> reads either).</summary>
     string? SaveFolder { get; }
 

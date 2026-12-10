@@ -175,6 +175,20 @@ public static class CampCare
         return (joined, null, null);
     }
 
+    /// <summary>
+    /// SotSB's camp line (DS:03D7, Fix its own) with SPELL SETS on: "seTs" before Exit, 40 columns with SotSB's empty
+    /// prompt, so the line fills row 24. Off: the program's line.
+    /// </summary>
+    public static string SotsbMenuLine(CampContext c, string line)
+    {
+        if (!c.Care.SpellSets())
+            return line;
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        int exit = words.FindLastIndex(w => w.Length > 0 && char.ToUpperInvariant(w[0]) == 'E');
+        words.Insert(exit < 0 ? words.Count : exit, "seTs");
+        return string.Join(' ', words);
+    }
+
     /// <summary>SotSB's Alter > Level words (DS:0452), in its order: the level's value is the index.</summary>
     public const string LevelMenu = "Novice Squire Veteran Adept Champion";
 

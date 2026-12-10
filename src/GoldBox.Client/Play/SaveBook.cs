@@ -255,6 +255,9 @@ public sealed class SaveBook
             Time(i => Cell(0x4BC6 + i)), written, note, number);
     }
 
+    /// <summary>SotSB's new-game script: the area loop's start when $4BF2 = 0 (script 17 on disk 2).</summary>
+    public const int NewGameScript = 17;
+
     /// <summary>
     /// A SotSB save's row (the engine save of <c>ecl-sotsb-1.3</c>): the module area of the map $4BC5 and the current
     /// block $4BF2 (the cells SotSB's loader reads, sotsb-save.md), and the time the clock words $4BC6–$4BCC (SotSB's
@@ -263,7 +266,10 @@ public sealed class SaveBook
     private SaveEntry DescribeSotsb(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
     {
         var sg = new GoldBox.Data.Module.Sotsb.SotsbSaveGame(GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToSavgam(doc));
-        return new SaveEntry(slot, path, AreaName(0, sg.MapId, sg.ScriptId, ModuleArea),
+        // $4BF2 = 0 is a new game (the shipped save A): the area loop starts script 17 (SotsbSaveGame.ScriptId), so the
+        // row names that area, not "AREA 0" (s160).
+        int block = sg.ScriptId == 0 ? NewGameScript : sg.ScriptId;
+        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
             Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
     }
 

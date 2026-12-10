@@ -46,8 +46,8 @@ Home / End and the other extended keys pick a member and keep the level, as SotS
 Alter again with Level lit. With the option at ORIGINAL there is no Level word and Alter is PoR's. A Load of a
 save with no level (no `difficulty` section, or a word the Client does not know) keeps the current setting (decided
 s77): PoR saves have no level at all, so this is the Client's rule, not SotSB's (SotSB's load always restores the
-word with the rest of the globals). Not settled `[?]`: SotSB's Space answer (leaves the menu keeping the level) has
-no own meaning in the Client (Space is not bound to the menu there).
+word with the rest of the globals). SotSB's Space answer (leaves the menu keeping the level) has no own key in the Client (Space is not bound to the
+menu there); Escape / pad B do the same: input only (G9 s160).
 
 ## 2. What the program does with it: LOADMON scales monster HP
 

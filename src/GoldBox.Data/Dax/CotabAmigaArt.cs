@@ -33,22 +33,39 @@ public static class CotabAmigaArt
         return CotabAmigaTile.Parse(lib.Entries[0].Data).PaletteRgb();
     }
 
-    /// <summary>Every picture and palette entry of <paramref name="lib"/>, depth first.</summary>
-    public static IEnumerable<CotabAmigaArtItem> Walk(string name, CotabAmigaLibrary lib, byte[] palette, string paletteSource)
+    /// <summary>
+    /// The pens a Secret of the Silver Blades Amiga picture's own palette entry sets (docs/re/sotsb-amiga-art.md §2):
+    /// <c>h0:1c954</c> copies the game palette and takes only colours 3, 10, 11, 12 and 14 from the picture's entry 0.
+    /// </summary>
+    public static readonly int[] SotsbPicturePens = [3, 10, 11, 12, 14];
+
+    /// <summary>
+    /// True when <paramref name="dir"/> holds Secret of the Silver Blades Amiga's disks (its <c>SECRET.SLB</c> or
+    /// <c>SECRET.FON</c>), not Curse's.
+    /// </summary>
+    public static bool IsSotsb(string dir) =>
+        Directory.Exists(dir) && Directory.EnumerateFiles(dir, "SECRET.*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, MatchCasing = MatchCasing.CaseInsensitive })
+            .Any(p => Path.GetExtension(p).Equals(".SLB", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(p).Equals(".FON", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Every picture and palette entry of <paramref name="lib"/>, depth first. A palette entry colours the pictures after
+    /// it: all its colours, or with <paramref name="pens"/> only those (SotSB's pictures, <see cref="SotsbPicturePens"/>).
+    /// </summary>
+    public static IEnumerable<CotabAmigaArtItem> Walk(string name, CotabAmigaLibrary lib, byte[] palette, string paletteSource, IReadOnlyList<int>? pens = null)
     {
         var items = new List<CotabAmigaArtItem>();
-        Walk(name, name, name, lib, palette, paletteSource, items);
+        Walk(name, name, name, lib, palette, paletteSource, pens, items);
         return items;
     }
 
-    private static void Walk(string file, string path, string ids, CotabAmigaLibrary lib, byte[] pal, string palSrc, List<CotabAmigaArtItem> items)
+    private static void Walk(string file, string path, string ids, CotabAmigaLibrary lib, byte[] pal, string palSrc, IReadOnlyList<int>? pens, List<CotabAmigaArtItem> items)
     {
         foreach (var e in lib.Items)
         {
             string p = $"{path}/{e.Position}", i = $"{ids}/{(e.Id is { } id ? id.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-")}";
             if (e.Library is { } child)
             {
-                Walk(file, p, i, child, pal, palSrc, items);
+                Walk(file, p, i, child, pal, palSrc, pens, items);
                 continue;
             }
             if (lib.Type != "TILE")
@@ -60,7 +77,12 @@ public static class CotabAmigaArt
                 if (colours.Length > 0)
                 {
                     pal = (byte[])pal.Clone();
-                    colours.CopyTo(pal, 0);
+                    if (pens is null)
+                        colours.CopyTo(pal, 0);
+                    else
+                        foreach (int k in pens)
+                            if (3 * k + 3 <= colours.Length)
+                                colours.AsSpan(3 * k, 3).CopyTo(pal.AsSpan(3 * k));
                     palSrc = p;
                 }
             }

@@ -120,7 +120,9 @@ is up. Back: Esc / B / right click, or the monitor key again.
   shows that instruction's address (`EclVm.InstructionPc`, new: the trace step's PC, read-only), because the PC may
   already be past its operands. Between commands it shows the PC where the last run stopped.
 - **Watched cells.** Default: $C04B–$C04F (position, wall ahead, event byte), $6DC9 (step cancel), $6DCA (search
-  mode), $6DD5 (left the map), $49F0–$49F2 (previous square and script), $49FB (no area map), $49E6 (3D view). WATCH
+  mode), $6DD5 (left the map), $49F0–$49F2 (previous square and script), $49FB (no area map), $49E6 (3D view); on
+  Curse and SotSB, whose cells sit elsewhere, the position, $7EC9 (map loaded), $4BF2 (script), $4BC5 (map) and $4BE6 (3D
+  view) (`EclMonitor.DefaultWatchFor`, the profile's cells; s160). WATCH
   asks for a hex address and adds it, or takes it off when it is watched already. The list is kept in `client.json`
   (`DebugWatch`, hex strings; null = the default). A cell is read without side effects: the stored value of a cell
   area (no character-view redirection), or the read of a special address with a defined read (the position cells).

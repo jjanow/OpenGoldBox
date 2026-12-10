@@ -202,6 +202,7 @@ public static class EclProfiles
             SearchModeCell = 0x7ECA,             // view offset 0x594: S xor 1, L or 2 (tpov_00d6:08c3)
             StepCancelCell = 0x7EC9,             // view offset 0x592: cleared by each command read, >= 255 cancels
             StepGameMode = 4,                    // tpov_00d6:0c3b steps only with DS:67E7 = 4
+            DivRemainderCell = 0x7F3F,           // DIV tpov_0050:0149 (OVR 0xD54): byte offset 0x67E of the view area, as Curse (s160)
             Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_00d6: Curse's door routines on SotSB's cells (sotsb-party.md §7)
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2, (int)(char) of the position bytes
             StepFromSignExtended = true,

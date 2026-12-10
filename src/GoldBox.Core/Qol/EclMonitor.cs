@@ -163,4 +163,14 @@ public sealed class EclMonitor
     /// $6DD5 edge), the square before the step and the previous script ($49F0–$49F2), no area map ($49FB), 3D view ($49E6).</summary>
     public static readonly ushort[] DefaultWatch =
         [0xC04B, 0xC04C, 0xC04D, 0xC04E, 0xC04F, 0x6DC9, 0x6DCA, 0x6DD5, 0x49F0, 0x49F1, 0x49F2, 0x49FB, 0x49E6];
+
+    /// <summary>
+    /// The default for a game's profile: PoR's <see cref="DefaultWatch"/>; on the later games (whose cells sit
+    /// elsewhere, so PoR's list showed <c>----</c> there) the position and the profile's own cells: the map-loaded
+    /// clear (SotSB $7EC9), the script ($4BF2), the map ($4BC5) and the 3D view ($4BE6) (<see cref="EclCells"/>).
+    /// </summary>
+    public static IReadOnlyList<ushort> DefaultWatchFor(EclProfile? p) =>
+        p is null || p.Name == EclProfiles.Por13Name || p.Cells.OldScriptId == 0x49F2
+            ? DefaultWatch
+            : [0xC04B, 0xC04C, 0xC04D, 0xC04E, 0xC04F, p.Cells.MapLoadedClear, p.Cells.OldScriptId, p.Cells.MapId, p.Cells.ViewFlag];
 }

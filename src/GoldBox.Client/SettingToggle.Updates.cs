@@ -55,7 +55,7 @@ public sealed partial class SettingToggle
                 refuse: LooksLikeAmiga),
             ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
         {
-            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE OR CURSE), FOR THE " +
+            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE OR SILVER BLADES), FOR THE " +
                 "AMIGA ART. CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
                 "NONE: DOS ART ONLY. IMPORTED ON THE NEXT START. THE SAME AS --AMIGA.",
         };
@@ -70,8 +70,35 @@ public sealed partial class SettingToggle
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            // Curse of the Azure Bonds' Amiga disks have no PIC.DAX: their program and art libraries.
-            return LooksLikeCotabAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+            // Curse of the Azure Bonds' and Secret of the Silver Blades' Amiga disks have no PIC.DAX: their program and
+            // art libraries.
+            return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+        }
+    }
+
+    /// <summary>
+    /// Null when <paramref name="dir"/> holds Secret of the Silver Blades' unpacked Amiga disks (the program
+    /// <c>Secret</c>, <c>SECRET.SLB</c> or <c>SECRET.FON</c>, and the art libraries with <c>ALWAYS.TLB</c> and
+    /// <c>PIC.TLB</c>, as the SotSB import reads them; docs/re/sotsb-amiga-art.md); else why not.
+    /// </summary>
+    public static string? LooksLikeSotsbAmiga(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir) || !Directory.EnumerateFiles(dir, "Secret", new EnumerationOptions
+                    { RecurseSubdirectories = true, MaxRecursionDepth = 3, MatchCasing = MatchCasing.CaseInsensitive }).Any())
+                return "NO SECRET HERE";
+            if (!Data.Dax.CotabAmigaArt.IsSotsb(dir))
+                return "NO SECRET.SLB HERE";
+            var tlb = Data.Dax.CotabAmigaArt.Files(dir).Select(Path.GetFileName).ToList();
+            foreach (var name in new[] { "ALWAYS.TLB", "PIC.TLB" })
+                if (!tlb.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    return "NO " + name + " HERE";
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
         }
     }
 

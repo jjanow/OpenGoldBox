@@ -89,7 +89,7 @@ public sealed partial class MonsterAi
         return p;
     }
 
-    /// <summary>The effect that draws its carrier's attacks to <see cref="FightState.SotsbLure"/> (DS:8E23). `[?]` Its spell.</summary>
+    /// <summary>The effect that draws its carrier's attacks to <see cref="FightState.SotsbLure"/> (DS:8E23). Nothing writes DS:8E23 (its two accesses compare it: s160), so the lure never acts.</summary>
     public const byte SotsbLureEffect = 0x5B;
 
     /// <summary><c>tpov_0151:2b70</c>'s end: for a carrier of 0x5B the first list entry that is the lure (DS:8E23)

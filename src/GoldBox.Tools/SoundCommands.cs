@@ -92,15 +92,17 @@ public static class SoundCommands
     /// <code>
     ///   cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
     /// </code>
+    /// With <paramref name="sotsb"/> (<c>sotsb-amiga-sound</c>): Secret of the Silver Blades Amiga's (§10: 3–13 a sample,
+    /// 14–20 a track, 2 the wait for the track's end, 255 stop); prints when a track stops reading.
     /// </summary>
-    public static int CotabAmigaRender(string[] a)
+    public static int CotabAmigaRender(string[] a, bool sotsb = false)
     {
+        string name = sotsb ? "sotsb-amiga-sound" : "cotab-amiga-sound";
         if (a.Length < 2)
         {
-            Console.Error.WriteLine("usage: cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]");
+            Console.Error.WriteLine($"usage: {name} AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]");
             return 2;
         }
-        var image = GoldBox.Data.Module.Cotab.CotabAmigaSoundImport.Read(a[0]);
         int rate = 48000;
         bool filter = true;
         double seconds = 10;
@@ -119,7 +121,20 @@ public static class SoundCommands
                 default: throw new ArgumentException("unknown option " + a[i]);
             }
         }
-        var sound = new CotabAmigaSound(image, rate) { Filter = filter };
+        Action<int> command;
+        Func<bool> playingNow;
+        Action<float[], float[], int> render;
+        if (sotsb)
+        {
+            var (samples, music) = GoldBox.Data.Module.Sotsb.SotsbAmigaSoundImport.Read(a[0]);
+            var s = new SotsbAmigaSound(samples, music, rate) { Filter = filter };
+            (command, playingNow, render) = (s.Command, () => s.TrackPlaying, (l, r, n) => s.Render(l.AsSpan(0, n), r.AsSpan(0, n)));
+        }
+        else
+        {
+            var c = new CotabAmigaSound(GoldBox.Data.Module.Cotab.CotabAmigaSoundImport.Read(a[0]), rate) { Filter = filter };
+            (command, playingNow, render) = (c.Command, () => c.SongPlaying, (l, r, n) => c.Render(l.AsSpan(0, n), r.AsSpan(0, n)));
+        }
         int total = (int)(seconds * rate), block = rate / 100;
         var left = new float[block];
         var right = new float[block];
@@ -143,14 +158,15 @@ public static class SoundCommands
         for (int done = 0; done < total; done += block)
         {
             while (next < words.Count && words[next].At * rate <= done)
-                sound.Command(words[next++].Word);
-            if (playing && !sound.SongPlaying)
+                command(words[next++].Word);
+            bool now = playingNow();
+            if (playing && !now)
                 Console.WriteLine($"song ended at {done / (double)rate:F2} s");
-            playing = sound.SongPlaying;
+            playing = now;
             int n = Math.Min(block, total - done);
             Array.Clear(left);
             Array.Clear(right);
-            sound.Render(left.AsSpan(0, n), right.AsSpan(0, n));
+            render(left, right, n);
             for (int k = 0; k < n; k++)
             {
                 w.Write((short)Math.Round(Math.Clamp(left[k], -1f, 1f) * 32767));

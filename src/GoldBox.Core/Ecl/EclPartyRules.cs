@@ -116,8 +116,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// <summary>
     /// Removes the current character from the list (PoR 0x1CC10; SotSB OVR 0x20E40, called with (0, 1) by LOADCHAR
     /// and DUMP): the predecessor becomes current; when the head went, the new head (or none); the party size cell
-    /// ($6E3E / $7F3E) − 1. A current record that is not listed stays. Returns the removed record, if any. [?] SotSB
-    /// also passes record 0x155 to OVR 0x42CC0 first (not read; presumably frees the combat icon).
+    /// ($6E3E / $7F3E) − 1. A current record that is not listed stays. Returns the removed record, if any. SotSB
+    /// also frees the icon slot 0x155 first (<c>tpov_0195:014e</c>, sotsb-party.md §4: display memory only).
     /// </summary>
     /// <param name="countDown">False for Curse's <c>tpov_00a7:3a25</c> with p2 = 1 (the demo's removal): the party size
     /// cell is left as it is.</param>

@@ -10,7 +10,7 @@ namespace GoldBox.Core.Game;
 public static partial class FightPlacement
 {
     /// <summary>SotSB: the combat record byte the fight start clears before each creature's trigger 8 (+0x11,
-    /// <c>tpov_0097:1564</c>); its readers are not read `[?]` (SotSB has no turn undead, Curse's use of +0x11).</summary>
+    /// <c>tpov_0097:1564</c>); not play: SotSB has no turn undead (Curse's use of +0x11), and the fight start oracle matches the byte.</summary>
     public const int SotsbStartCleared = 0x11;
 
     /// <summary>

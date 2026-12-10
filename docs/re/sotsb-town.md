@@ -55,8 +55,8 @@ run SotSB's handlers, of which only class 12's are ported (`sotsb-party.md` §6)
 **Magic** `:1757`: the line DS:0400 "Cast Memorize Scribe Display Rest Exit", empty prompt, DS:8A61 kept around each
 entry; C `:09d1` (the cast menu, the command line's C), M `:0e3d`, S `:10a7`, D `:158d`, R the camp's Rest. Memorize
 and Scribe are Curse's `:0955` / `:0bab` in their flow (the listing differences are the prompts' string building and
-the spell table DS:449D for Curse's DS:37DC); Display `:158d` is shorter than Curse's `:103a` (not compared `[?]`).
-The Client refuses Cast (lane U) and the spell pages while the camp has no SotSB spell table (no program: `[?]`).
+the spell table DS:449D for Curse's DS:37DC); Display `:158d` is shorter than Curse's `:103a` (not compared `[?]`: display only, G9 s160).
+The Client refuses Cast (lane U) and the spell pages while the camp has no SotSB spell table (no program and no module table: a degenerate setup, G9 s160).
 
 **Alter** `:2054`: the line DS:0429 "Order Drop Speed Icon Level Exit", empty prompt (DS:07E5); DS:67EB and DS:67ED
 := 1 on entry; DS:8A61 kept and put back around each entry. L the level menu `:1db0` (`sotsb-difficulty.md`; the
@@ -65,9 +65,9 @@ option), O Order `:1ad8`, D Drop `:1c53`, S Speed `:1ed8` (= Curse's `:1b7b`), I
 with DS:7420 = 2 for the call, then the redraw `tpov_0151:3031`.
 - **Order** `:1ad8` (Curse `:1864`): Place moves the member with **Up / Down** (0x48 / 0x50) where Curse and PoR test
   Home / End (0x47 / 0x4F). The Client answers Up / Down in Place mode; Home / End still move there too (the Client's
-  member keys) `[?]`.
+  member keys: extra keys, input only, G9 s160).
 - **Drop** `:1c53`: a party of one (no next member, the current one the head) asks "quit TO DOS: " (CS:1BE5); Y runs
-  `tpov_00ef:38a4(1, 0)` `[?]` and halts. Otherwise "will be gone" (CS:1BF3) under the name, "Drop from party? "; Y:
+  `tpov_00ef:38a4(1, 0)` (the member removal, `sotsb-party.md` §4) and halts: the program ends. Otherwise "will be gone" (CS:1BF3) under the name, "Drop from party? "; Y:
   "bids you farewell" when in play (0x1A7), else "is dumped in a ditch", then `tpov_00ef:38a4(1, 0)` (the member
   leaves) and the party list; N: "Breathes A sigh of relief" **only when in play** (PoR's camp says it always).
 - Icon: refused in the Client (the editor is in the start menu's unit, lane S).
@@ -120,14 +120,19 @@ TO FLESH" typed in the text box, every grabbed frame equal to the pixel (7 of 7)
 (status 0, HP); the clock 00:14 against 00:24: the program also counts Dominic's times again for the stoned Morgaine
 after him (capacity 14 + 61 + 61 = 136, div 2 = 68: 615 div 68 = 9 → 10 min; the port 61 div 2 = 30: 20 min). So in
 SotSB too the capacity starts at the Move's 14 and a non-okay member re-uses the times before; both stay fixed as
-Curse's (`original-bugs.md`, the port rests longer). Not reached in DOSBox-X `[?]`: the second rest and cures (steps 8–9; no need was left in these runs).
+Curse's (`original-bugs.md`, the port rests longer). Not reached in DOSBox-X: the second rest and cures (steps 8–9;
+no need was left in these runs); settled under the oracle instead: `sotsb_fix_oracle.py` answers both rests per case
+(`rests`, interrupted 1 in 4) and runs steps 8–9 in the program's own code: of the 600 cases (all equal) 349 reach
+the second rest, 248 go on past it and 120 run cures after it.
 
 ## 3. After combat and the treasure page (`tpov_0072`)
 
 The step `:17b8` is Curse's `tpov_0045:17a2` in shape (survey §11e): results `:0518`, the removal `:12b1`, the stat
 recalculation `tpov_0151:2141` on each creature left, the NPC share `:152b`, the summary `:09d7`, then the loot menu
 `:0fb0` **only while the pool holds money or the list items** (DS:59C2 / 59C3; Curse's runs it always), the defeat
-screen; the end also clears $4CF5 `[?]` (what reads it). The results end **eleven** effects on each party member, the
+screen; the end also clears $4CF5 (s160: [DS:67C6] + 0x3EA; its readers are the award `:0338` and the summary
+`:0af2`, both ported; a scan for every `+0x3EA` operand finds only these and the clear `:1990`; ECL1 block 16 sets and
+clears it with SAVE). The results end **eleven** effects on each party member, the
 ids DS:1B42–1B4C (0x03, 0x0B, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x1F, 0x33, 0x34, 0x35; the loop runs 1..0x0B where Curse's
 runs 1..0x13 over DS:02AA) through `tpov_0145:002a`. Engine: `AfterCombat` takes Curse's path on SotSB
 (`AfterCombat.SotsbEndedEffects`), `EncounterHost.AfterCombatStepCotab` with `SotsbStatRecalc`.
@@ -141,9 +146,17 @@ Curse's; SotSB's own parts, ported (`AfterCombat.Sotsb.cs`; without them 2,285 d
   DS:7D40) as Curse's; ÷ ($7F3E − DS:A4BB).
 - The award `:032b`: **nothing while $4CF5 is set**; a cleric needs Wisdom above **14** (Curse 15), the rest Curse's.
 - The removal `:12b1`: as Curse's, plus $7EC7 := 1 when a removed creature had fled (status 3) and $7EC7 was 0, and
-  $4CF8 := 1 when the **first** creature it removes is out of play `[?]` (what reads $4CF8 is not found).
+  $4CF8 := 1 when the **first** creature it removes is out of play. Readers (s160): none. $4CF8 is [DS:67C6] + 0x3F0;
+  the only access in START and GAME.OVR is this store (`tpov_0072:1320`; a byte scan for every `[reg + 0x3F0]`
+  operand finds no other), and no shipped ECL block names $4CF8 (`ecl.py dis --vm sotsb` over all 22 blocks). $7EC7 ([DS:67CA] +
+  0x58E) is written only in `tpov_0072` (0x81 at `:07f9`, 0x80 at `:18f2`, 0 at `:17c7`, 1 here); the scripts only
+  COMPARE it with 128 (party destroyed, 127 places; the same scan finds no other `+0x58E` access), so the removal's 1 for a fled monster reads as "not destroyed",
+  as 0 would. Both ported as written (`AfterCombat.SotsbSummary`); neither changes play.
 - `:13e9` (not in Curse), on the loot path before the NPC share: every item of type 0x37, 0x38 or 0x39 leaves the
-  treasure list (`AfterCombat.SotsbSweepAmmunition`; which items those types are `[?]`).
+  treasure list (`AfterCombat.SotsbSweepAmmunition`). Read s160: the types are the giants' **boulders** (ITEMS rows
+  0x37–0x39: slot 0, two hands, 2d12 / 2d8 / 2d10, ranges 25 / 21 / 21, class mask 0x08, flags 0x1A; every
+  MON1ITM item of those types, blocks 12–15 and 98, has the words 0, 0 / 111, 56 = "Boulder"); the routine frees the matching head entries, then every later match,
+  as the port's one pass.
 - The summary's number is Str into a string[10]: a share below −999,999,999 (a wrapped pool) loses its last digit on
   screen (machine limit, the Client shows the whole number).
 DOSBox-X (s157, save J = `sotsb_test_save.py` from B, script 16, 15,11 S; M, Down, Up into Marcus's trap; every member
@@ -169,10 +182,12 @@ on every member, the stoned included (6,000 at +0x10B, TREASURE's 80 and 20, rem
 loot menu and its lines equal (but the HP column). The giants' type-0x39 items leave the list on both sides (the
 ammunition sweep `:13e9`, after their XP counted); the quarrels (type 0x0C) stay. The rolled items differ by the dice,
 so the item list is compared for its frame only; the Client's rolled records carry no name string at +0 (DOSBox-X's
-"Shield", "Bracers"…) `[?]` (whether the program reads that string back or rebuilds the name on display was not read).
+"Shield", "Bracers"…). Not play (s160): the name routine `tpov_0151:0438` (item, …) clears the item's own +0 string
+first and rebuilds it from the type and the three words +0x2F..+0x31 (into the item itself, 0x28 bytes) every time
+it names an item, so the saved text is never read back for play; the Client names from the words too.
 Not a difference: DOSBox-X comes back to the move line "EXIT" (the walk
 mode DS:A4D4 stays set from the M before the trap, `sotsb-party.md` §7), the Client to its command line (one scheme
-for every module, decided s156). `[?]` With a member's 0x70 / 0x1B5 patched to 150 the program drew the 150 in
+for every module, decided s156). Display only (G9 s160): with a member's 0x70 / 0x1B5 patched to 150 the program drew the 150 in
 yellow (current below maximum, `tpov_0151:0ba6` compares 0x1B5 with 0x70 unsigned) while the saved 0x70 stayed 150:
 what raises the loaded maximum above a patched value was not read (unpatched saves draw alike on both sides). The fight
 panel's "HITPOINTS" disagrees the other way: DOSBox-X drew Dominic's 130 (of 150) green, the Client Paine's 121 (of
@@ -186,10 +201,34 @@ records (the free size) and the list's window call one argument longer (display)
 placed treasure from `ITEM*.DAX`) to 0x43 with the piece pointer +0x3F nil; `LootRules.DetectSpell` on SotSB's layout;
 the Client's item page is Curse's (22 rows from row 1, no title).
 
+**Random treasure** (read s160; G9 Part A). TREASURE `tpov_0050:1e3d` (OVR 0x2A48): the seven coin words into the pool
+DS:87AC; an item byte below 0x80 loads that `ITEM*.DAX` block (63-byte records into 0x43 nodes); 0xFF nothing; 0x80 + n
+makes n items, each the treasure list's new head, then names the list (`tpov_0151:0438`, display). **SotSB's own
+type roll** (not PoR's; every 1d100 lands on a type, so no leftover type as in PoR): 1d100 1–31 → 1d100: 1–20 → 1d10
+(1–2 type 6, 3–6 8, 7–8 0x46, 9 0x0F, 10 0x1D); 21–44 → 1d3 (5, 0x0C, 0x1E); 45–60 → 1d20 (1–3 7, 4–6 0x18, 7–9 0x16,
+10–12 0x19, 13–14 0x17, 15–17 0x1C, 18–20 0x0F); 61–100 → 1d4 < 4: 1d20 (1–8 0x12, 9–13 0x11, 14 0x0D, 15 0x10,
+16–18 0x13, 19–20 0x14), else 1d8 (1 → 1, 2–3 4, 4–5 9, 6 0x0A, 7 0x0E, 8 0x47); 32–62 → 0x27; 63–70 → 0x28; 71–80 →
+0x25; 81–85 → 0x3B; 86–95 → 1d20 (1–3 0x1F, 4–11 0x23, 12–16 0x24, 17 0x20, 18 0x21, 19–20 0x22); 96–100 → 1d6 (1–2
+0x32, 3–4 0x2F, 5 0x34, 6 0x35). **The maker `tpov_013c:10f2`**(type, var item) (Ghidra splits it at `:1133`, `:160a`,
+`:1802`, `:1873`, the 64 KB call artifact of `sotsb-save.md`): a zeroed 0x43 record, +0x35 = 6, +0x2E the type. Types
+1–0x25, 0x32, 0x46, 0x47, 0x3B: the plus `tpov_013c:10b0` (1d10: 1–6 → 1, 7–9 → 2, 10 → 3), the name words by type
+(the plus word 0x6E + plus), a weight word +0x37 by type (5 and the others not listed: count +0x39 = 20), a value
++0x3A = plus × a price by type (1000 by default); type 7 with 1d5 = 5 becomes row 0x31. Types 0x27 / 0x28 (magic-user /
+cleric scrolls): 1d3 spells, each by 1d7 / 1d6 for its level and a die into that level's row of DS:585C / DS:580C
+(`SotsbTreasureMaker.ScrollTables`), value + 150 × level, words "n Spell(s)", "Scroll", "Mage" / "Cler". 0x2F (1d8:
+rows 1, 0x11, 0x19, 0x29), 0x34 (row 0x21), 0x35 (row 9): the random item array DS:0A28's row copied (three words,
+plus 1, the weight, the value, three property bytes; PoR's layout, **seven rows**, 1..0x31); any other type stays
+bare. Engine: `SotsbTreasureMaker`, `EncounterHost.Treasure` on the SotSB profile (before s160 SotSB ran PoR's roll
+and maker on 63-byte records, and the SotSB folder gave no random item array: `PorEncounterData` now rebuilds it from
+`rules/randomItems.json`). Checked: `tools/scripts/sotsb_treasure_oracle.py` (600 cases, 0–12 items each, the dice
+run as they are), `SotsbTreasureProgramTests`: every record and RandSeed equal.
+
 ## 4. The shop (`tpov_0079`)
 
 The loop `:0804` is Curse's `:06e7` with display differences (the menu "Buy View Take Pool Share Appraise Exit" /
-"Buy View Pool Appraise Exit" is Curse's; Up / Down pick the member) `[?]` beyond Buy. **Buy** `:0469` (Curse
+"Buy View Pool Appraise Exit" is Curse's; Up / Down pick the member). Beyond Buy (G9 s160): View is the command line's `tpov_0100:0d0f`, Take `tpov_013c:0da4`,
+Pool `:0581` and Share `:06a1` are the loot's and the vault's routines (compared there, §3, §6); Appraise
+`tpov_013c:19f2` is not read `[?]` (no Ghidra function there): a known gap, the Client runs PoR's / Curse's Appraise. **Buy** `:0469` (Curse
 `:0474`): DS:59C4 := 1, the position word 0, the entry the stock head DS:87C8; each pass the stock page `:0033` then:
 - **The page** `:0033`: each stock item's value word +0x3A 0 becomes 1; its name field becomes the row: **38**
   spaces (Curse 30), the price's digits ending at column 38, the item's name over the start, the length 0x26; the list
@@ -209,8 +248,8 @@ The loop `:0804` is Curse's `:06e7` with display differences (the menu "Buy View
 
 Engine: `SotsbShop` (Core), `VenueScreens.SotsbBuy`. Checked under emulation: `tools/scripts/sotsb_shop_oracle.py`
 (Buy run whole with the list and the carry test scripted), 600 cases in `sotsb/program-v1.30/shop.json` (60 of a
-class Buy does not know: the list only), all matched by `SotsbShopProgramTests`. Not compared `[?]`: View, Take,
-Pool, Share and Appraise from the shop's menu (the Client's PoR / Curse screens).
+class Buy does not know: the list only), all matched by `SotsbShopProgramTests`. From the shop's menu: View, Take,
+Pool and Share are the routines compared at the loot and the vault; Appraise not read `[?]` (above).
 
 ## 5. The temple (`tpov_006c`): free
 
@@ -237,7 +276,7 @@ message `tpov_0151:173f(1, row 0, text)`):
   Constitution above 13 the max HP above the rolled HP is divided by the level sum (classes 2–4 (Con − 14) × level,
   the others level or 2 × level; the loop reads **eight** bytes 0x111–0x118, the eighth the first old level) and taken
   off max HP unless Con > 16 with the class-2 level ≤ 0 and not above 0xEF; the stat recalculation. "is ressurected".
-  `[?]` the rule's meaning; ported as computed.
+  The rule's meaning is not named; ported as computed (G9 s160).
 - Remove Curse `:0846`: a cursed item (+0x36) or effect 0x24: Remove Curse's routine `tpov_0113:376b` (= Curse's
   `tpov_00c2:3605` on SotSB's offsets) with DS:8C67 = the member: the lifted-curse line; else "is
   not cursed". (The item walk's test is `next ≠ nil or (seg ≠ 0 and not found)`: it walks the whole list; harmless.)
@@ -263,9 +302,11 @@ prompt): "View", " Take" while the pool has money or the list items, " Pool Exit
 `tpov_0072:0dee`, P the member's money to the pool `tpov_013c:0581`, E leaves; Up / Down pick the member. On the way
 out the room test (0x1C + 0x43 per top-level item, bundles' pieces not counted; "Can't save.  No room on this disk." /
 "Please insert another disk.": machine, not copied), then the file written whole (pool, every record) and the list
-freed; the pool stays in DS:87AC `[?]` (whether a later step clears it is not read). The vault is shared by every
+freed; the pool stays in DS:87AC (whether a later step clears it is not read `[?]`; the Client keeps the program's state, so the
+port matches either way: a known gap for the G9 gate, a possible double count of the vault's money in a later loot). The vault is shared by every
 game in the save folder. Putting items in: View's Drop in mode 8 moves the item onto the treasure list (survey §11c);
-the Client's Drop is the ordinary one, so items cannot be stored yet `[?]` (money can, through Pool). Engine: `EncounterHost` (`SotsbVaultCell`, `ICombatRunner.SotsbVault`),
+the Client's View in the vault does the same since s157 (`CharacterView`, Deposit, "will be left in the vault";
+`SotsbTownScreenTests`), so items are stored too (the old marker was stale, G9 s160). Engine: `EncounterHost` (`SotsbVaultCell`, `ICombatRunner.SotsbVault`),
 `GoldBox.Data.Module.Sotsb.SotsbVault` (the file), `ClientPlayer.SotsbVault` (`saves/sotsb/vault.dat`),
 `VenueScreens.SotsbVault`; `SotsbVaultTests`.
 **DOSBox-X s157 (lane A, save E on map 16, 7,10 N)**: the money deposit ran. Door text, the question, the menu
@@ -278,7 +319,7 @@ Client's `vault.dat`. After E the script's own menu "What do you wish to do? Dep
 Client runs the same script). Fixed: `MoneyScreens.Take(t, sotsbLit)` (Select / Exit, lit word, Return = lit word), the
 question's text and the catalogue key. Test: `SotsbTownScreenTests.The_vault_take_lists_coins_with_select_and_exit`.
 
-## 7. Not done `[?]`
+## 7. Not done (s157 state; G9 s160: the Fix, Cast and spell pages run since, refused only without a spell table)
 
 - The training hall: ported s156 (lane W), §8.
 - Camp Fix `:2f86`: ported s157 (§2). The icon editor: refused. Magic's Memorize / Scribe / Display run Curse's path only with a SotSB
@@ -343,7 +384,8 @@ Oracle: `tools/scripts/sotsb_train_oracle.py` (hall and Create modes, the UI tra
 dice real; SotSB's RandSeed DS:599C) → `train.json`: 1200 runs (2 stop at the division) and 300 learn lists equal
 (`SotsbTrainingTests`). The Client: `PartyMenuFlow.SotsbTrain` on Curse's hall screens with SotSB's `Hall.*` texts;
 it reads the data segment: the game folder's program or a module's rebuilt one (`sotsb-start-menu.md` §5; a module imported before s156 refuses Train). DOSBox-X frames
-of the hall: compared s157 (save H = A with $7EA8 = 255; the start menu with Train and H, the gate, "We don't train that class here", the "will become" page and its question, the class list of H) equal after one fix: SotSB's question `tpov_016b:1885` leaves the shared highlight (lit Yes after the gate; Curse's sets No). Hit points differ only by the dice (seed). The Congratulations page and the learn list were not caught on a frame `[?]`.
+of the hall: compared s157 (save H = A with $7EA8 = 255; the start menu with Train and H, the gate, "We don't train that class here", the "will become" page and its question, the class list of H) equal after one fix: SotSB's question `tpov_016b:1885` leaves the shared highlight (lit Yes after the gate; Curse's sets No). Hit points differ only by the dice (seed). The Congratulations page and the learn list were not caught on a frame `[?]` (display only: the learn list's logic is
+oracle-checked above, G9 s160).
 
 
 ## 9. DOSBox-X frame checks (s156)

@@ -103,6 +103,22 @@ changed routine a label of what §10 says it does (`STICKS>SNAKES`, `CONFUSED`, 
 (`ENLARGED`, `FRIENDS`, `STRENGTH`). An id still unnamed takes the name of the Curse spell that adds it (spell table
 +0x0A, upper case, cut to 14; offensive spells bad), else `EFFECT nn`, as PoR's unnamed ids.
 
+**On SotSB** (`EffectLabels.SotsbTable`, set by `UseSotsb` when a SotSB game loads; s160): SotSB numbers its effects
+its own way too (its handler table DS:87E6 + 4·id, ids 1..113 and 120, `re/sotsb-party.md` §6; from about 0x3E on,
+and at 0x0D, an id's routine is not Curse's of that number). Every routine is read and matched under emulation
+(`EffectHandlers.Sotsb*.cs`), so each id is labelled by the routine it runs: PoR's label where SotSB runs PoR's
+routine of the same id (Bless, Charm, Shield, Silence, Haste, Prayer, the protections …), Curse's where it runs
+Curse's (`CONFUSED`, `MINOR GLOBE`, the two `FIRE SHIELD`s, `MAGIC SV +CON`), else a label of what the routine does
+(0x0D `SAVE+1 HIT-1`, 0x47 / 0x4A `AC -2` / `AC +2`, 0x52 `HOLDS LOW LVL`, 0x5D / 0x62 `NO FIRE` / `NO COLD`; 0x37
+`POISONED`, empty but read so by 0x16 and the gazes 0x40 / 0x56 `POISON ATTACK`, which print "is poisoned", and 0x63
+`NO POISON/PARA`; 0x6A
+`STUNNED`, 0x6F `HELD` …). "TYPE n" names the creature-type flag value a routine tests (record 0x15D / 0x15E, whose
+meanings are not read): 0x04 `TYPE 1 HIT -7`, 0x07 `+1 VS TYPE 4`, 0x1A `+1 VS TYPE 128`, 0x2F / 0x30 `TYPE 4 HIT -4` /
+`TYPE 32 HIT -4`, 0x4B `6D6 VS TYPE 1`, 0x69 `+LVL VS TYPE 8` (save B on Xvfb: Faine carries 0x69, Malachite 0x2F
+and 0x1A). The empty routines (`EffectHandlers.SotsbEmptyHandlers`: Detect Magic, Enlarge, Friends, Strength …) and the
+routines whose meaning is not plain (0x59, 0x5A, 0x71) take the name of the SotSB spell that adds them; a placeholder
+name (`spell nn`, a slot SotSB leaves unnamed) names nothing, so those show `EFFECT nn`.
+
 ## PARTY HUD
 
 **The strip.** A panel 128 × 200 pixels (16 text columns) the window draws beside the frame (`GoldBoxGame.SidePanels`): "PARTY", then per member (up to 8, the fight's monsters left out) three rows:
@@ -121,6 +137,13 @@ limit is shown. The hall's own check (`TrainingHall.Check`) is not used: it caps
 On Curse (s140; before, the row was empty there) the same reading by Curse's hall test (`NextLevel.OfCotab`):
 `CotabTraining.Trainable`'s rule (`tpov_00a7:4d07`: the race limits `AtRaceLimit` by race, Strength and Intelligence,
 the experience DS:4293 `XpFor`) from the kit the module carries (`CotabProgram.FromContent`, `ClientResources.NextLevelOf`).
+On SotSB (s160; before, the row was empty there) by SotSB's hall test (`NextLevel.OfSotsb`): `tpov_00ef:4a8e`'s rule
+(`SotsbTraining.AtRaceLimit`: exact level tests by race 0x6B, Strength and Intelligence; the experience DS:5064 +
+0xBB·class + 4·level, `SotsbTraining.ExperienceFor`) over the seven classes 0x111–0x117 against the experience
+0x12C, from the start menu's data segment (`SotsbProgram.StartMenuSegment`: the folder's START.EXE or the module's
+rebuilt one); read only (the hall's experience cut is not made). Xvfb s160, save B: the paladin at 8 with 202,750
+EP shows `NEXT 147251` (350,001 for 9). The page's level line reads the layout's class count (it threw on SotSB's
+seven-class record).
 
 **Placement.** The strip is the first of the window's side panels (`GoldBoxGame.SidePanels`), the
 automap panel the second. Every panel that gives a picture is drawn to the right of the frame, side by side in that

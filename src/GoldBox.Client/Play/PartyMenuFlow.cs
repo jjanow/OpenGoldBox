@@ -422,8 +422,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         // The list's entry 0 is the label, the rows 1..n, the position 1 (0x1A09B): the label shows when the list
         // routine's global top is 0 (MenuHighlight.ListTop), on DOS and the Amiga alike.
-        // SotSB's list menu tpov_016b:13ee (H's class list) is Curse's in shape: its branch, the caller's word `[?]`
-        // (frames not compared)
+        // SotSB's list menu tpov_016b:13ee (H's class list) is Curse's in shape: its branch, the caller's word
+        // (frames not compared: display)
         if (Cotab is not null || Sotsb is not null)
         {
             // Curse's list menu tpov_0104:0e9f (rows 2..0x16: 21 rows): a list that fits takes the shared top DS:72AC to

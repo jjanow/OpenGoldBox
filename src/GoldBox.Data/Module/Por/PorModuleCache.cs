@@ -31,8 +31,9 @@ namespace GoldBox.Data.Module.Por;
 /// </para>
 /// <para>
 /// A Secret of the Silver Blades folder is imported by <see cref="Sotsb.SotsbImporter"/> into
-/// <c>sotsb-&lt;source&gt;-&lt;build&gt;</c>, keyed by every file of the folder as Curse's (no Amiga overlay: SotSB has
-/// no Amiga import); its prune touches only <c>sotsb-</c> folders (PLAN step 2 G6).
+/// <c>sotsb-&lt;source&gt;-&lt;build&gt;</c>, keyed by every file of the folder as Curse's and, with SotSB's Amiga folder,
+/// the art libraries its import reads (s160, docs/re/sotsb-amiga-art.md); its prune touches only <c>sotsb-</c> folders
+/// (PLAN step 2 G6).
 /// </para>
 /// </summary>
 public static class PorModuleCache
@@ -73,7 +74,7 @@ public static class PorModuleCache
     {
         bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir);
         var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
-            : sotsb ? (SotsbSourceKey(gameDir), null)
+            : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
             : SourceKeys(gameDir, amigaDir);
         var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : Prefix;
         var target = Path.Combine(cacheRoot, prefix + source + "-" + BuildKey);
@@ -97,7 +98,7 @@ public static class PorModuleCache
             if (cotab)
                 Cotab.CotabImporter.Import(gameDir, temp, amigaDir);
             else if (sotsb)
-                Sotsb.SotsbImporter.Import(gameDir, temp);
+                Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir);
             else
                 PorImporter.Import(gameDir, temp, amigaDir);
             try
@@ -120,8 +121,11 @@ public static class PorModuleCache
     /// <summary>True when <paramref name="gameDir"/> is Secret of the Silver Blades' DOS folder (<see cref="Games.GameDetector"/>).</summary>
     public static bool IsSotsb(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Sotsb;
 
-    /// <summary>A SotSB folder's source key (16 hex digits): every file of the folder (name and bytes), as Curse's.</summary>
-    public static string SotsbSourceKey(string gameDir)
+    /// <summary>
+    /// A SotSB folder's source key (16 hex digits): every file of the folder (name and bytes), as Curse's, then with an
+    /// Amiga folder the art libraries the import reads.
+    /// </summary>
+    public static string SotsbSourceKey(string gameDir, string? amigaDir = null)
     {
         using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         h.AppendData("sotsb\n"u8);
@@ -129,6 +133,17 @@ public static class PorModuleCache
         {
             h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
             h.AppendData(File.ReadAllBytes(f));
+        }
+        if (amigaDir is not null)
+        {
+            h.AppendData("--amiga\n"u8);
+            var files = Cotab.CotabAmigaArtImport.InputFiles(amigaDir)
+                .Concat(Sotsb.SotsbAmigaSoundImport.InputFiles.Select(n => Cotab.CotabAmigaSoundImport.Find(amigaDir, n)).OfType<string>());
+            foreach (var f in files)
+            {
+                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                h.AppendData(File.ReadAllBytes(f));
+            }
         }
         return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
     }

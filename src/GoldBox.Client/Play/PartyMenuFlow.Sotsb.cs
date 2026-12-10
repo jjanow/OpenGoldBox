@@ -49,6 +49,10 @@ public sealed class SotsbMenuHooks
     /// refused).</summary>
     public byte[]? ProgramDs { get; init; }
 
+    /// <summary>The Amiga port's own sound words (docs/re/sound.md §10.1: 17 after the training's "Congratulations...");
+    /// null without SotSB's Amiga sound.</summary>
+    public Action<int>? AmigaWord { get; init; }
+
     /// <summary>PROGRAM 0's menu (<c>tpov_0050:3596</c>): the running game the menu works on, or null at start-up.</summary>
     public PorGame? Hall { get; set; }
 }
@@ -349,7 +353,8 @@ public sealed partial class PartyMenuFlow
     /// <summary>
     /// The roster writer <c>tpov_00f8:0da0</c> with no stem (Remove): the cleaned name + <c>.WHO</c> (the 439-byte
     /// record), <c>.STF</c> (items) and <c>.SFX</c> (effects), as Curse's writer (the overwrite question when the file
-    /// exists, then a new file name) `[?]` SotSB's question and its free-space test not re-read: Curse's assumed.
+    /// exists, then a new file name): SotSB's calls the menu, root:6931 and the yes/no <c>tpov_016b:1885</c> before the three
+    /// files (s160; Curse's shape, 6931 not decompiled `[?]`); its disk test is <c>tpov_00f8:04f3</c> (machine side).
     /// </summary>
     private bool SotsbWriteRoster(EclCharacter c)
     {

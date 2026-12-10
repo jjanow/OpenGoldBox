@@ -117,7 +117,10 @@ public class ArtSettingTests
         Assert.Equal(FrameTexture.Ega[9], p.Colours[9]);
         for (int k = 3; k < 16; k++)
             p.Base(Fill(48, i => (byte)(k * 7 + i)));
-        Assert.Throws<InvalidOperationException>(() => p.Base(Fill(48, i => (byte)(i + 200))));
+        // Past the 15 runs (SotSB brings ~40 palettes, s160) the palettes share the last run, rewritten each time.
+        int shared = p.Base(Fill(48, i => (byte)(i + 200)));
+        Assert.Equal(shared, p.Base(Fill(48, i => (byte)(i + 100))));
+        Assert.Equal(new Color(100, 101, 102), p.Colours[shared]);
     }
 
     // ---- the 3D view's tiles ----

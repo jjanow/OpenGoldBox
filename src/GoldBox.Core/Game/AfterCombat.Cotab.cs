@@ -25,8 +25,8 @@ public sealed partial class AfterCombat
     public static readonly byte[] SotsbEndedEffects = [0x03, 0x0B, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x1F, 0x33, 0x34, 0x35];
 
     /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
-    /// §11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); not compared under emulation `[?]`
-    /// (sotsb-town.md §3).</summary>
+    /// §11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
+    /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md §3).</summary>
     private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name;
 
     private byte[] EndedEffects => _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
@@ -332,10 +332,10 @@ public sealed partial class AfterCombat
                 {
                     count++;
                     if (IsSotsb && first)
-                        _memory.Cells4900[SotsbFirstOutCell - 0x4B00] = 1; // tpov_0072:1319 `[?]` what reads $4CF8
+                        _memory.Cells4900[SotsbFirstOutCell - 0x4B00] = 1; // tpov_0072:1319 (no reader: s160)
                 }
                 if (IsSotsb && StatusOf(c) == CreatureStatus.Fled && Get(CombatResult) == 0)
-                    Set(CombatResult, 1); // tpov_0072:1324: a fled creature leaves $7EC7 = 1 `[?]` what reads it
+                    Set(CombatResult, 1); // tpov_0072:1324: a fled creature leaves $7EC7 = 1 (scripts only test 128: s160)
                 first = false;
                 RemoveCotab(i, decrementPartySize: !notParty);
             }
