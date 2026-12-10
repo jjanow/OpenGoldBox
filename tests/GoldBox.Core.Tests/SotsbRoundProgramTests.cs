@@ -17,11 +17,13 @@ public class SotsbRoundProgramTests
     private const int Rec = 0x1B7;
     private static readonly string? File_ = Find();
 
-    private static string? Find()
+    private static readonly string? Movement_ = Find("round-movement.json");
+
+    private static string? Find(string name = "round.json")
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "program-v1.30", "round.json");
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "program-v1.30", name);
             if (File.Exists(p))
                 return p;
         }
@@ -34,6 +36,15 @@ public class SotsbRoundProgramTests
         {
             if (File_ is null)
                 Skip = "needs the private fixture sotsb/program-v1.30/round.json";
+        }
+    }
+
+    public sealed class MovementFactAttribute : FactAttribute
+    {
+        public MovementFactAttribute()
+        {
+            if (File_ is null || Movement_ is null)
+                Skip = "needs the private fixtures sotsb/program-v1.30/round.json and round-movement.json";
         }
     }
 
@@ -146,5 +157,84 @@ public class SotsbRoundProgramTests
             Assert.Equal(0, none.Draws);
         }
         Assert.Equal(6, n);
+    }
+
+    /// <summary>The whole round start (<see cref="FightRules.BeginRoundSotsb"/>) against the program on both case sets:
+    /// the 400 plain ones and the 600 movement ones (<c>sotsb_round_oracle.py --movement</c>: items with the table's
+    /// class byte, the effects 0x27 / 0x2A / 0x4A, Str in the table). Every combat-record byte the routine writes (+0–6,
+    /// +8), the record bytes it changes (0x1AD, 0x1AE, 0x1B6), the movement DS:87D7 and the generator. Cases whose
+    /// strength code is undefined (the program reads a stray stack byte, <see cref="Carrying.StrengthCode"/>) are left
+    /// out of the movement and counted.</summary>
+    [MovementFact]
+    public void The_whole_round_start_matches_tpov_00c9_0000()
+    {
+        var fails = new List<string>();
+        int n = 0, undefinedStr = 0, armour = 0, effects = 0, capped = 0, blocked = 0;
+        foreach (var path in new[] { File_!, Movement_! })
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+            {
+                n++;
+                var bytes = Convert.FromHexString(k.GetProperty("record").GetString()!);
+                var c = new EclCharacter(bytes, Rec, CreatureLayout.Sotsb);
+                var table = new byte[BaseItemTable.EntrySize * BaseItemTable.Count];
+                if (k.TryGetProperty("classes", out var cls))
+                    foreach (var t in cls.EnumerateObject())
+                        table[int.Parse(t.Name) * BaseItemTable.EntrySize] = (byte)t.Value.GetInt32();
+                var items = new BaseItemTable(table);
+                if (k.TryGetProperty("items", out var its))
+                    foreach (var it in its.EnumerateArray())
+                    {
+                        var b = Convert.FromHexString(it.GetString()!);
+                        c.Items.Add(b);
+                        if (b[0x34] != 0 && items[b[0x2E], BaseItemTable.Slot] == 2)
+                            armour++;
+                    }
+                if (k.TryGetProperty("effects", out var efs))
+                    foreach (var e in efs.EnumerateArray())
+                    {
+                        c.Effects.Add([(byte)e.GetInt32(), 0, 0, 0, 0, 0, 0, 0, 0]);
+                        if (e.GetInt32() is 0x27 or 0x2A or 0x4A)
+                            effects++;
+                    }
+                var memory = Memory((ushort)k.GetProperty("mask").GetInt32());
+                memory.Write(FightRules.CotabPartyMoveCell, (ushort)k.GetProperty("party_move").GetInt32());
+                var fight = new FightState { RoundCounter = (byte)k.GetProperty("round").GetInt32() };
+                var rec = new CombatRecord();
+                Convert.FromHexString(k.GetProperty("combat").GetString()!).CopyTo(rec.Bytes, 0);
+                var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
+                bool castBlocked = k.GetProperty("square").GetInt32() != 0;
+                if (castBlocked)
+                    blocked++;
+                FightRules.BeginRoundSotsb(c, rec, fight, items, memory, rng.Next, NoFightEffects.Instance, castBlocked);
+
+                var after = Convert.FromHexString(k.GetProperty("combat_after").GetString()!);
+                bool strDefined = Carrying.StrengthCode(c) is not null;
+                if (!strDefined)
+                    undefinedStr++;
+                foreach (int off in new[] { 0, 1, 2, 3, 4, 5, 8 })
+                    if (rec[off] != after[off])
+                        fails.Add($"{Path.GetFileName(path)} case {n}: combat +{off} = {rec[off]}, program {after[off]}");
+                if (rng.Seed != k.GetProperty("seed_after").GetUInt32())
+                    fails.Add($"{Path.GetFileName(path)} case {n}: seed");
+                var changed = k.GetProperty("record_changed");
+                byte Prog(int off) => changed.TryGetProperty(off.ToString("X"), out var v) ? (byte)v.GetInt32() : bytes[off];
+                foreach (int off in new[] { 0x1AD, 0x1AE })
+                    if (c.Record[off] != Prog(off))
+                        fails.Add($"{Path.GetFileName(path)} case {n}: record 0x{off:X} = {c.Record[off]}, program {Prog(off)}");
+                if (!strDefined)
+                    continue;
+                if (c.Word(CreatureField.Encumbrance) > 0x200 + Carrying.StrengthAllowance(c) && (short)c.Word(CreatureField.Encumbrance) > 0)
+                    capped++;
+                if (c.Record[0x1B6] != Prog(0x1B6))
+                    fails.Add($"{Path.GetFileName(path)} case {n}: movement 0x1B6 = {c.Record[0x1B6]}, program {Prog(0x1B6)}");
+                if (rec[CombatRecord.Movement] != after[CombatRecord.Movement] || rec[CombatRecord.Movement] != k.GetProperty("ds87d7").GetInt32())
+                    fails.Add($"{Path.GetFileName(path)} case {n}: +6 = {rec[CombatRecord.Movement]}, program {after[CombatRecord.Movement]}");
+            }
+        }
+        Assert.True(n >= 1000 && undefinedStr < 450 && armour > 150 && effects > 150 && capped > 100 && blocked > 100,
+            $"{n} cases, {undefinedStr} undefined Str, {armour} armour, {effects} movement effects, {capped} capped, {blocked} cast blocked");
+        Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
     }
 }

@@ -3,6 +3,13 @@
 
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     sotsb_round_oracle.py GAMEDIR [N] > round.json
+    sotsb_round_oracle.py GAMEDIR --movement [N] > round-movement.json
+
+``--movement`` (s153) is a second case set, its own seed, for the movement tpov_0151:25ea: Str 0x11 in 0-25 and
+exceptional Str 0x1C in 0-100 (the strength code tpov_0151:11fe defined), an item list at +0x161 (0-4 items: next
++0x2A, type +0x2E, plus +0x32, readied +0x34, weight word +0x37) with the item table's class byte DS:7524 + 16 x type
+poked per case (the table is loaded at run time: zero in the image), and an effect list at +0xFB (id +0, next +5) drawn
+from 0x27 / 0x2A / 0x4A and others. The readied pointers +0x165.. stay null, so the attacks keep the proven path.
 
 The routine runs whole on a 439-byte record with no items (item list +0x161 and readied +0x165.. null) and no effects
 (+0xFB null): the attacks-left recalculation tpov_00c9:0df9, whole attacks tpov_00c9:0f12, the Dexterity adjustment
@@ -61,6 +68,19 @@ class RoundOracle:
         put(12, 0)
         e.pop_ret(22)
 
+    def _chain(self, nodes, size, nxt):
+        """A far-pointer list of nodes (each padded to size, link at +nxt); returns the head pointer's 4 bytes."""
+        e = self.e
+        head = bytes(4)
+        for node in reversed(nodes):
+            seg, off = e.alloc(size)
+            buf = bytearray(size)
+            buf[:len(node)] = node
+            buf[nxt:nxt + 4] = head
+            e.wb(seg * 16 + off, buf)
+            head = off.to_bytes(2, 'little') + seg.to_bytes(2, 'little')
+        return head
+
     def run(self, case):
         e = self.e
         e.reset_heap()
@@ -74,6 +94,12 @@ class RoundOracle:
         cr = e.alloc(22)
         data = bytearray(bytes.fromhex(case['record']))
         data[COMBAT:COMBAT + 4] = cr[1].to_bytes(2, 'little') + cr[0].to_bytes(2, 'little')
+        for t in range(128):
+            e.set_dsb(0x7524 + 16 * t, 0)
+        for t, cls in case.get('classes', {}).items():
+            e.set_dsb(0x7524 + 16 * int(t), cls)
+        data[0x161:0x165] = self._chain([bytes.fromhex(x) for x in case.get('items', [])], 0x40, 0x2A)
+        data[0xFB:0xFF] = self._chain([bytes([x]) for x in case.get('effects', [])], 9, 5)
         e.wb(rec[0] * 16, data)
         e.wb(cr[0] * 16, bytes.fromhex(case['combat']))
         self.square = case['square']
@@ -112,11 +138,42 @@ def cases(n, seed=13201):
     return out
 
 
+def movement_cases(n, seed=15301):
+    rng = random.Random(seed)
+    out = []
+    for c in cases(n, seed):
+        r = bytearray(bytes.fromhex(c['record']))
+        r[0x11] = rng.choice([rng.randrange(0, 26), 18, 18, rng.randrange(3, 19)])     # Str
+        r[0x1C] = rng.choice([0, rng.randrange(0, 101), 100])                       # exceptional Str
+        r[0xED] = rng.choice([12, 9, 6, 15, rng.randrange(256)])                   # base movement
+        r[0x19B:0x19D] = rng.choice([rng.randrange(0x600), rng.randrange(0x4000), rng.randrange(0x10000)]
+                                    ).to_bytes(2, 'little')
+        if rng.randrange(3) == 0:
+            r[0x1A8] = 0                                                           # party side (the modifier)
+        items, classes = [], {}
+        for _ in range(rng.choice([0, 1, 1, 2, 3, 4])):
+            it = bytearray(0x3E)
+            t = rng.randrange(128)
+            it[0x2E] = t
+            it[0x32] = rng.choice([0, 0, 1, 2, rng.randrange(256)])
+            it[0x34] = rng.choice([0, 1, 1, rng.randrange(256)])
+            it[0x37:0x39] = rng.choice([rng.randrange(0x97), rng.randrange(0x97, 400), rng.randrange(400, 0x10000),
+                                        0x96, 0x97, 399, 400]).to_bytes(2, 'little')
+            classes[str(t)] = rng.choice([2, 2, 2, 0, 1, 9])
+            items.append(it.hex())
+        effects = [rng.choice([0x27, 0x2A, 0x4A, rng.randrange(256)]) for _ in range(rng.choice([0, 0, 1, 2, 3]))]
+        c.update(record=r.hex(), items=items, classes=classes, effects=effects)
+        out.append(c)
+    return out
+
+
 def main():
     gamedir = sys.argv[1]
-    n = int(sys.argv[2]) if len(sys.argv) > 2 else 400
+    movement = '--movement' in sys.argv[2:]
+    rest = [a for a in sys.argv[2:] if a != '--movement']
+    n = int(rest[0]) if rest else 400
     o = RoundOracle(gamedir)
-    res = [o.run(c) for c in cases(n)]
+    res = [o.run(c) for c in (movement_cases(n) if movement else cases(n))]
     json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': 'tpov_00c9:0000', 'cases': res},
               sys.stdout, separators=(',', ':'))
 

@@ -394,6 +394,7 @@ public sealed class CreatureLayout
     public static CreatureLayout Sotsb { get; } = new("SotSB", 0x1B7, new Dictionary<CreatureField, CreatureSlot>
     {
         [CreatureField.Name] = S(0x000, 16),          // view $7C00 text (OVR 0xA628)
+        [CreatureField.StrengthExceptional] = S(0x01C), // the strength code tpov_0151:11fe (Str 18)
         [CreatureField.Abilities] = S(0x011, 6, 2),   // current bytes: INT 0x13 (view 0x15), CON 0x19 (0x18), CHA 0x1B (0x19, 0x2CF; CHKPARTY)
         [CreatureField.SpellsMemorised] = S(0x01E, 75), // writer 0x1B–0x65 → 0x1E–0x68; SPELL tpov_0050:32ba i = 0..0x4A
         [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human)

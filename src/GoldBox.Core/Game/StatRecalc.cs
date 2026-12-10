@@ -175,8 +175,9 @@ public static class StatRecalc
     }
 
     /// <summary>0x0F40: weight over the allowance (0x1F4B; below 0 → 0): ≤ 512 keeps the movement, ≤ 768 caps it at
-    /// 9, ≤ 1024 at 6, more at 3 (signed 16-bit compares).</summary>
-    private static void Encumbrance(EclCharacter c, ushort weight)
+    /// 9, ≤ 1024 at 6, more at 3 (signed 16-bit compares). SotSB's <c>tpov_0151:0396</c> is the same on its record
+    /// (the word 0x19B less the allowance <c>tpov_0151:13bf</c>; <see cref="FightRules.SotsbMovement"/>).</summary>
+    internal static void Encumbrance(EclCharacter c, ushort weight)
     {
         short over = unchecked((short)(weight - Carrying.StrengthAllowance(c)));
         if (over < 0)

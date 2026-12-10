@@ -292,6 +292,74 @@ public static class FightRules
     }
 
     /// <summary>
+    /// SotSB's round start <c>tpov_00c9:0000</c> (docs/re/sotsb-party.md §4b), Curse's steps with SotSB's own parts:
+    /// cast allowed (+1) = 0 when <paramref name="castBlocked"/> (the second out byte of the square scan
+    /// <c>tpov_018b:0c80(creature, 8, …)</c>: a square of type 0x1D under the creature; the scan is not ported, its
+    /// meaning <c>[?]</c>), else 1; attacks left as Curse's <c>tpov_00c9:0df9</c> (the program itself keeps
+    /// min(new, old) once the creature has attacked, PoR's fix); phase 2's attacks from 0x122; the sweep budget is the
+    /// record's byte 0xE6 as it is (no converted-paladin branch); the initiative; the movement
+    /// (<see cref="SotsbMovement"/>) into +6.
+    /// </summary>
+    public static void BeginRoundSotsb(EclCharacter c, CombatRecord rec, FightState fight, BaseItemTable items, EclMemory memory,
+        Func<ushort, ushort> random, IFightEffects effects, bool castBlocked)
+    {
+        rec[CombatRecord.SpellCast] = 0;
+        rec[CombatRecord.CastAllowed] = castBlocked ? (byte)0 : (byte)1;
+        rec[CombatRecord.ItemUseAllowed] = 1;
+        rec[CombatRecord.MadeAttack] = 0;
+        rec[CombatRecord.AttackPhase] = 2;
+        RecalcAttacksLeft(c, rec, items, fight, effects, cotab: true);
+        fight.RateX2 = c[BaseAttacksSecondary];
+        fight.CalculatingMovement = false;
+        effects.Trigger(TriggerRate, c, fight);
+        c[CreatureField.Attacks + 1] = AttacksFromRate(fight.RateX2, fight.RoundCounter);
+        rec[CombatRecord.SweepBudget] = c[SweepLevel];
+        rec.InitiativeValue = Initiative(c, memory, random);
+        rec[CombatRecord.Movement] = SotsbMovement(c, memory.Read(CotabPartyMoveCell), items);
+    }
+
+    /// <summary>SotSB's movement effects (<c>tpov_0151:25ea</c> through the effect search <c>:28c8</c>): 0x27 and
+    /// 0x4A double it, 0x2A halves it. [?] Which spells they are.</summary>
+    public const byte SotsbMoveDoubled = 0x27, SotsbMoveHalved = 0x2A, SotsbMoveDoubled2 = 0x4A;
+
+    /// <summary>
+    /// SotSB's movement <c>tpov_0151:25ea</c> (its callers: the round start, <c>tpov_007d:2056</c>, <c>tpov_0090:12ac</c>,
+    /// <c>tpov_00c9:0d3b</c>, <c>:2ae2</c>, <c>tpov_0100:078e</c>, <c>tpov_0151:2141</c>), in byte arithmetic: the record's
+    /// movement 0x1B6 = the base 0xED; each readied item (+0x34 ≠ 0) of class 2 in the item table (byte 0, DS:7524; body
+    /// armour), in list order, sets it again by its weight (word +0x37): below 0x97 the base, up to 399 → 9, more → 6,
+    /// then + 3 when the item's plus (+0x32) is not 0 and the value is below 10 (<c>:01ee</c>); the encumbrance cap
+    /// (<c>:0396</c> = PoR's, <see cref="StatRecalc"/>: the word 0x19B less the strength allowance <c>:13bf</c> =
+    /// <see cref="Carrying.StrengthAllowance"/>); doubled for effect 0x27, halved for 0x2A, doubled for 0x4A. The
+    /// result (DS:87D7) is that plus the low byte of <paramref name="partyMoveModifier"/> (VM $7F72, [DS:67CA] + 0x6E4)
+    /// on the party side (hostile 0), times 2. No 1–96 clamp and no trigger-0x12 pass (Curse's and PoR's
+    /// <see cref="CreatureMovement"/>).
+    /// </summary>
+    public static byte SotsbMovement(EclCharacter c, ushort partyMoveModifier, BaseItemTable items)
+    {
+        c[Movement] = c[CreatureField.MovementBase];
+        foreach (var it in c.Items)
+        {
+            if (it[CombatRules.ItemEquipped] == 0 || items[it[0x2E], BaseItemTable.Slot] != SlotBodyArmour)
+                continue;
+            ushort weight = (ushort)(it[0x37] | it[0x38] << 8);
+            c[Movement] = weight < 0x97 ? c[CreatureField.MovementBase] : weight <= 399 ? (byte)9 : (byte)6;
+            if (it[CombatRules.ItemPlus] != 0 && c[Movement] < 10)
+                c[Movement] = (byte)(c[Movement] + 3);
+        }
+        StatRecalc.Encumbrance(c, c.Word(CreatureField.Encumbrance));
+        if (c.HasEffect(SotsbMoveDoubled))
+            c[Movement] = (byte)(c[Movement] << 1);
+        if (c.HasEffect(SotsbMoveHalved))
+            c[Movement] = (byte)(c[Movement] >> 1);
+        if (c.HasEffect(SotsbMoveDoubled2))
+            c[Movement] = (byte)(c[Movement] << 1);
+        byte m = c[Movement];
+        if (c[Hostile] == 0)
+            m = (byte)(m + (byte)partyMoveModifier);
+        return (byte)(m << 1);
+    }
+
+    /// <summary>
     /// The initiative step of the round start (PoR 0x127FB, Curse <c>tpov_008d:0000</c>, SotSB <c>tpov_00c9:0000</c>: the
     /// same code on each game's record). In play: 1d6 + <see cref="DexAdjust"/> (signed byte), at least 1; − 6 when
     /// (hostile + 1) AND the low byte of the surprise mask has a bit set; outside 0–20 it becomes 0. Out of play: 0 and

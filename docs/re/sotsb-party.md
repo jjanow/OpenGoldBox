@@ -16,6 +16,7 @@ engine (no offset guessed). The pattern is Curse's (`cotab-character-format.md`)
 |---|---|---|
 | name | 0x00, 16 | the $7C00 text read (OVR 0xA628) |
 | abilities (current byte of each pair) | 0x11 + 2i | view 0x15 → 0x13 (INT), 0x18 → 0x19 (CON); CHA 0x1B (view 0x2CF, CHKPARTY 0x19) |
+| exceptional strength | 0x1C | the strength code `tpov_0151:11fe` (Str 18; s153) |
 | memorised spells | 0x1E, 75 | the view writer (k 0x1B–0x65 → 0x1E–0x68); SPELL's search (i = 0..0x4A) |
 | race / class | 0x6B / 0x6C | view 0x72 / 0x73; CHKPARTY 0x72; PSURPRISE; `tpov_0164:0cf9` (6 = human) |
 | age (word) | 0x6E | the clock's year carry `tpov_010c:0240` |
@@ -250,6 +251,8 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 
 - CHKPARTY's residue average (0x72) and 0xCD / 0xCE; the unready in ROB; SotSB's effect handlers (class 12); the
   combat-mode branch of the hit; ADDNPC's two recalculations and a host-side SotSB NPC loader.
+- The round start's square scan `tpov_018b:0c80` (type 0x1D blocks casting: what that square is in play) and the
+  wiring of `BeginRoundSotsb` into a SotSB fight (§4b).
 - The layout's other fields (portraits, icons, slots, spell book, item usability, base dice / sides / bonus, base AC,
   hands used, HP max, …): read with the routines that use them. The record's pattern puts base dice at 0x123, AC base
   0x129, hands used 0x199 (Curse + 5 / + 0x14), but no read routine pins them yet `[?]`, so they stay absent.
@@ -283,7 +286,13 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
   every initiative byte, the generator state after, the sweep budget (+5 = 0xE6) and the attacks 0x1AD / 0x1AE
   (`AttacksFromRate` of 0x121 / 0x122 with the round counter DS:8DC7). The pregenerated `CHRDATA1–6.SAV` (439 bytes,
   in play, party side, Dex 17–18) roll through the layout (`GOLDBOX_SOTSB_DIR`).
-- **Where SotSB's round start is not Curse's** (read, not ported; the G6 fight port):
+- **Where SotSB's round start is not Curse's** (read s131; **ported s153**: `FightRules.BeginRoundSotsb` and
+  `FightRules.SotsbMovement`, checked whole by `SotsbRoundProgramTests.The_whole_round_start_matches_tpov_00c9_0000`
+  on the 400 plain cases and 600 movement cases, `sotsb_round_oracle.py --movement`, private fixture
+  `sotsb/program-v1.30/round-movement.json`: items with the table's class byte poked per case (DS:7524 is zero in the
+  image, loaded at run time), the effects 0x27 / 0x2A / 0x4A, Str in the table; every combat byte the routine writes,
+  0x1AD / 0x1AE / 0x1B6, DS:87D7 and the generator match. The fight loop does not call it yet: SotSB has no fight
+  program in the engine, and the square scan below is an input, `castBlocked`):
   - Cast allowed (+1) = **not** the second out byte of `tpov_018b:0c80(creature, 8, …)`, a scan of the squares under
     the creature (tables DS:7EDF / 7EE0 / 7EE2 per icon, DS:1A90 / 1A99 per direction, the map read `tpov_018b:0483`):
     a square of type 0x1D sets it (0x1B sets the first out byte, unused here). Curse and PoR set +1 = 1. What square
@@ -297,6 +306,13 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     DS:7524: weight +0x37 < 0x97 → base, ≤ 399 → 9, else 6; + 3 when the item's +0x32 ≠ 0 and below 10), caps it by
     encumbrance (`:0396`: 0x19B − `:13bf` → ≤ 0x200 none, ≤ 0x300 9, ≤ 0x400 6, else 3), doubles it for effects 0x27
     and 0x4A and halves it for 0x2A (`:28c8`), adds the party modifier [DS:67CA] + 0x6E4 ($7F72) on the party side,
-    and returns twice that (DS:87D7). No 1–96 clamp and no trigger-0x12 pass (Curse's `CreatureMovement`). `:13bf`
-    and the meaning of the item bytes `[?]`.
+    and returns twice that (DS:87D7). No 1–96 clamp and no trigger-0x12 pass (Curse's `CreatureMovement`).
+    Settled s153: `:13bf` is the strength allowance (`:11fe` = the strength code from Str 0x11 and exceptional Str
+    0x1C, PoR's START 0x1D8A, so `Carrying.StrengthCode` / `AllowanceForCode`; the same stray stack byte for Str above
+    25 or exceptional Str above 100); `:0396` is PoR's cap (`StatRecalc.Encumbrance`, signed 16-bit). The item's class
+    byte is the item table's byte 0 (`BaseItemTable.Slot`, DS:7524 + 16 × type, rate of fire +5 = DS:7529 in `:0df9`),
+    2 = body armour; +0x32 is the item's plus (`CombatRules.ItemPlus`), so magic body armour adds 3; +0x37 its weight.
+    The steps write record 0x1B6 and run in byte arithmetic. Order of the effects: 0x27 ×2, 0x2A ÷2, 0x4A ×2 (`[?]`
+    which spells). `:25ea`'s other callers (`tpov_007d:2056`, `tpov_0090:12ac`, `tpov_00c9:0d3b`, `:2ae2`,
+    `tpov_0100:078e`, `tpov_0151:2141`) are not ported: SotSB's moves, AI and recalculations come with the G6 fight.
 
