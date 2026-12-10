@@ -684,7 +684,7 @@ public sealed partial class PorGame
                 CotabBackdrop.SkyPicture.Sun => 251,
                 _ => 252,
             };
-            if (Content.Picture("SKY", id) is not [var pic, ..] || pic.Items.Count == 0)
+            if (Art.ViewPicture("SKY", id) is not var (pic, b) || pic.Items.Count == 0)
                 continue;
             int ox = x + (pl.Column - 2) * 8, oy = y + (pl.Row - 2) * 8;
             var px = pic.Items[0];
@@ -692,7 +692,7 @@ public sealed partial class PorGame
                 for (int col = 0; col < pic.Width; col++)
                     if (ox + col >= x && ox + col < x + ViewRaster.ViewPixels && oy + r >= y && oy + r < y + ViewRaster.ViewPixels
                         && ox + col < f.Width && oy + r < f.Height && px[r * pic.Width + col] != IndexedFrame.MaskColour)
-                        f[ox + col, oy + r] = px[r * pic.Width + col];
+                        f[ox + col, oy + r] = (byte)(b + px[r * pic.Width + col]);
         }
     }
 

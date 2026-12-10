@@ -133,7 +133,7 @@ public sealed class ViewPictures
                     return false;
                 int b = Base(img);
                 f.FillRect(x, y, Window, Window, (byte)b);
-                var rc = recolour is { } r && r.Id == v.Id && img.Variant == "dos" ? r : null;
+                var rc = recolour is { } r && r.Id == v.Id && img.LaidOutAsDos ? r : null;
                 frame = rc?.PassFrame(img.Frames.Count) ?? frame; // the menu wait under $4CFF: a frame a pass
                 if (frame > 0 && frame < img.Frames.Count)
                     p = Composed(p, img.Frames[frame]);
@@ -155,7 +155,7 @@ public sealed class ViewPictures
                     return false;
                 int b = Base(head);
                 f.FillRect(x, y, Window, Window, (byte)b);
-                int hx = head.Variant == "dos" ? h.X * 8 : AmigaHeadX;
+                int hx = head.LaidOutAsDos ? h.X * 8 : AmigaHeadX;
                 Blit(f, x, y, hx, 0, h, b, transparent: false, clipRows: HeadRows);
                 Blit(f, x, y, bd.X * 8, HeadRows, bd, Base(body), transparent: false);
                 return true;
@@ -185,7 +185,7 @@ public sealed class ViewPictures
             return false;
         f.FillRect(x, y, Window, Window, (byte)Base(h ?? bd!));
         if (h is { Frames: [var hf, ..] })
-            Blit(f, x, y, h.Variant == "dos" ? hf.X * 8 : AmigaHeadX, 0, hf, Base(h), transparent: false, clipRows: HeadRows);
+            Blit(f, x, y, h.LaidOutAsDos ? hf.X * 8 : AmigaHeadX, 0, hf, Base(h), transparent: false, clipRows: HeadRows);
         if (bd is { Frames: [var bf, ..] })
             Blit(f, x, y, bf.X * 8, HeadRows, bf, Base(bd), transparent: false);
         return true;
@@ -203,11 +203,11 @@ public sealed class ViewPictures
                 // frees and zeroes the table before a new block (0x2E55D), so an entry past a DOS block's frames is nil
                 // and nothing is drawn (SPRIT6 10, 67, 74, 119 and SPRIT8 113, 116 have two frames: no sprite at
                 // distance 2). An entry outside 1..3 stops the program with an error line (not modelled).
-                if (img.Variant == "dos" && (v.OnOverland ? 1 : v.Distance) >= img.Frames.Count)
+                if (img.LaidOutAsDos && (v.OnOverland ? 1 : v.Distance) >= img.Frames.Count)
                     return true;
                 var p = img.Frames[SpriteFrame(v.Distance, img.Frames.Count, v.OnOverland)];
                 Blit(f, x, y, p.X * 8, p.Y * 8, p, Base(img), transparent: true,
-                    blackenMagenta: img.Variant == "dos");
+                    blackenMagenta: img.LaidOutAsDos);
                 return true;
             }
             case ViewPictureKind.SpriteSetFrame:
@@ -218,7 +218,7 @@ public sealed class ViewPictures
                 // a menu, CLEARBOX, a menu; 0 pixels apart; before, the outline showed as colour 13: 267 pixels).
                 if (Find("SPRIT", v.Id, v.Disk) is not { Frames: [var first, ..] } img)
                     return false;
-                Blit(f, x, y, 0, 0, first, Base(img), transparent: false, blackenMagenta: img.Variant == "dos");
+                Blit(f, x, y, 0, 0, first, Base(img), transparent: false, blackenMagenta: img.LaidOutAsDos);
                 return true;
             }
         }

@@ -470,6 +470,27 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   each), `source`), read from the player's `program` after checking the routine hunk 13 +0x2872, its recolour hunk 27
   +0x7160 and generator +0x72C8 (`PorAmigaOverlandRecovery`). Engine side: `IGameContent.AmigaOverlandRecovery()`; the
   Client recolours Amiga tile sheets with it in step with the DOS pass (docs/re/geo-format.md "The land recovers").
+- **Curse Amiga art (s141):** `goldbox-import cotab GAMEDIR OUTDIR --amiga DIR` (both Amiga v1.0 disks unpacked)
+  also writes Curse's Amiga art (`CotabAmigaArtImport`; the libraries: docs/re/cotab-amiga-art.md). Unlike PoR's
+  overlay each document is **laid out as the DOS block** of the same container and id, and its sidecar says so with
+  `"layout": "dos"`: the same frames, sizes, item counts, positions and delays; the pixels in EGA colour order (Amiga
+  index i becomes the EGA colour the game palette's colour i stands for, by nearest colour; the importer refuses a
+  palette that does not map one to one); a hole becomes DOS's see-through index there (13 on 8x8d and sky, 0 on
+  cpic/chead/cbody/comspr); a PIC animation's later frames (overlays on the first on the Amiga) become DOS's XOR deltas.
+  Each PNG's palette is the game palette (`ALWAYS.TLB` entry 0) in that order, no `paletteTable`. Containers: `8x8d`,
+  `sky` (250–252 by position), `tiles`, `pic`, `bigpic` (122's extra parts left out), `head`, `body`, `cpic`, `chead`,
+  `cbody`, `comspr`, `dungcom`/`wildcom`/`randcom` (all tiles as block 1's items). **Banks:** bank 0 serves every
+  bank, except where the DOS files hold different pictures under one id: then the document goes into the banks whose
+  DOS picture it matches best (`head`/`body` 4 and 5 for Amiga 449 and 549; `cpic` 2 for 8 and 136; `cpic` 1 keeps
+  DOS). The engine looks in the requested bank, then bank 0. A picture whose shape is not DOS's is left out and named
+  in the report (8X8D 202: 20 tiles to DOS's 40). Not written `[?]`: SPRIT (redrawn and cropped, placement in the DOS
+  frame unread), TITLE, `ALWAYS.TLB`'s interface art, `CURSE.FON`. Categories: `wall` (8x8d, sky, tiles), `picture`
+  (pic, bigpic), `portrait`, `icon`, `combatGround`; the manifest sets Amiga for each. The source inputs list the
+  libraries as `amiga/<disk folder>/<file>`. Round trip: `CotabAmigaArtImport.Check` (the importer's verify).
+  Client: `PorArtImage.DosLayout`; such art is drawn through the DOS paths with its own 16-colour run (walls and sky
+  masked on 13, the head at DOS's x, sprites' magenta rule, the DOS party-icon build and recolour on the Amiga CHEAD /
+  CBODY). The combat ground keeps colour 0 on screen colour 0, which the combat screen shows as its ground colour as
+  for DOS. The Amiga program's own backdrop pens, frame and fonts are not used on Curse.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN §9,

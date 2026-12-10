@@ -46,6 +46,7 @@ public sealed class CombatArt
     private readonly Dictionary<int, CombatPicture?> _cpic = [];
     private readonly Dictionary<int, CombatPicture?> _head = [], _body = [], _sprites = [];
     private readonly Dictionary<int, (DaxPicture P, int Base)?> _amigaHead = [], _amigaBody = [];
+    private readonly Dictionary<int, (CombatPicture, int)?> _layoutHead = [], _layoutBody = [];
     private PorArtChoice _choice = PorArtChoice.Dos;
     private Func<byte[], int>? _paletteBase;
 
@@ -79,15 +80,21 @@ public sealed class CombatArt
         _sprites.Clear();
         _amigaHead.Clear();
         _amigaBody.Clear();
+        _layoutHead.Clear();
+        _layoutBody.Clear();
         if (_dir is null)
             return;
         var dosDungeon = Items(Single(_dir, "DUNGCOM", 1, PorArtChoice.Dos, null), opaque: true);
         var dosWild = Items(Single(_dir, "WILDCOM", 1, PorArtChoice.Dos, null), opaque: true);
-        Dungeon = SameOrDos(Items(Single(_dir, "DUNGCOM", 1, choice, paletteBase), opaque: true), dosDungeon);
-        Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), opaque: true), dosWild);
+        // Ground laid out as DOS's (Curse's Amiga set) keeps colour 0 on screen colour 0, which the combat screen shows
+        // as its ground colour as it does DOS's (the DOS tiles' colour 0 is that ground).
+        bool Opaque(string file) => !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
+        Dungeon = SameOrDos(Items(Single(_dir, "DUNGCOM", 1, choice, paletteBase), Opaque("DUNGCOM")), dosDungeon);
+        Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), Opaque("WILDCOM")), dosWild);
         var dosRare = Items(Single(_dir, "RANDCOM", 1, PorArtChoice.Dos, null), opaque: true);
-        Rare = SameOrDos(Items(Single(_dir, "RANDCOM", 1, choice, paletteBase), opaque: true), dosRare);
-        AmigaGround = choice == PorArtChoice.Amiga && Single(_dir, "DUNGCOM", 1, choice, paletteBase) is (_, var b and > 0)
+        Rare = SameOrDos(Items(Single(_dir, "RANDCOM", 1, choice, paletteBase), Opaque("RANDCOM")), dosRare);
+        AmigaGround = choice == PorArtChoice.Amiga && _dir.Art("DUNGCOM", 1, choice) is { DosLayout: false }
+            && Single(_dir, "DUNGCOM", 1, choice, paletteBase) is (_, var b and > 0)
             ? (byte)b : null;
     }
 
@@ -235,8 +242,37 @@ public sealed class CombatArt
         if (AmigaParty(c, attack) is { } amiga)
             return amiga;
         int extra = (c[IconSize] == 2 ? 64 : 0) + (attack ? 128 : 0);
+        // Art laid out as DOS's (Curse's Amiga CHEAD / CBODY): the DOS build and recolour on its pixels, drawn with its
+        // palette; DOS when either part is not there.
+        if ((Layout(_layoutBody, "CBODY", (c[IconBody] & 0x3F) + extra) ?? Layout(_layoutBody, "CBODY", c[IconBody] & 0x3F)) is var (lb, bb)
+            && (Layout(_layoutHead, "CHEAD", (c[IconHead] & 0x3F) + extra) ?? Layout(_layoutHead, "CHEAD", c[IconHead] & 0x3F)) is var (lh, _))
+            return Build(c, lb, lh, bb);
         var body = Cached(_body, "CBODY", (c[IconBody] & 0x3F) + extra) ?? Cached(_body, "CBODY", c[IconBody] & 0x3F);
         var head = Cached(_head, "CHEAD", (c[IconHead] & 0x3F) + extra) ?? Cached(_head, "CHEAD", c[IconHead] & 0x3F);
+        return Build(c, body, head, 0);
+    }
+
+    /// <summary>A party icon part in art laid out as DOS's (not DOS itself) under the setting, with its palette start, or null.</summary>
+    private (CombatPicture P, int Base)? Layout(Dictionary<int, (CombatPicture, int)?> cache, string file, int id)
+    {
+        if (!cache.TryGetValue(id, out var v))
+        {
+            v = null;
+            if (_choice != PorArtChoice.Dos && _paletteBase is not null
+                && _dir?.Art(file, id, _choice) is { Variant: not "dos", DosLayout: true, Frames: [{ Delay: null } p] } img
+                && One((p, 0)) is { } pic)
+                v = (pic, _paletteBase(img.PaletteRgb));
+            cache[id] = v;
+        }
+        return v;
+    }
+
+    /// <summary>
+    /// The DOS icon build (below) from <paramref name="body"/> and <paramref name="head"/> (DOS colour order), its
+    /// colours moved to the palette run at <paramref name="b"/> (0 for DOS art).
+    /// </summary>
+    private CombatPicture? Build(EclCharacter c, CombatPicture? body, CombatPicture? head, int b)
+    {
         if (body is null && head is null)
             return null;
         int w = 24, h = 24;
@@ -251,7 +287,7 @@ public sealed class CombatArt
         var clear = px.Select(v => v == 0).ToArray();
         var map = ColourMap(c);
         for (int i = 0; i < px.Length; i++)
-            px[i] = map[px[i]];
+            px[i] = (byte)(b + map[px[i]]);
         return new CombatPicture(w, h, px, clear);
     }
 

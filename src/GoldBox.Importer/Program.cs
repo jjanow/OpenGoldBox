@@ -115,7 +115,10 @@ if (args.Length >= 3 && args[0] == "cotab")
     PrintReport(cotab, args[2]);
     if (!cotabVerify)
         return 0;
-    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.CotabGameDirectory(args[1]), GameModule.OpenContent(args[2])));
+    var cotabCheck = PorRoundTrip.Check(new GoldBox.Data.Games.CotabGameDirectory(args[1]), GameModule.OpenContent(args[2]));
+    if (cotabAmiga is not null)
+        cotabCheck.Add(GoldBox.Data.Module.Cotab.CotabAmigaArtImport.Check(cotabAmiga, GameModule.OpenContent(args[2])));
+    return PrintRoundTrip(cotabCheck);
 }
 if (args is ["schemas", var schemaDir])
 {

@@ -100,13 +100,30 @@ public sealed class PorViewArt
             || p.Width != 8 || p.Height != 8 || p.Items.Count * SymbolSet.TilePixels < dos.Length)
             return dos;
         int b = paletteBase(img.PaletteRgb);
+        // Laid out as DOS's (Curse's Amiga walls): 13 is the see-through colour there too.
+        byte clear = img.DosLayout ? IndexedFrame.MaskColour : (byte)0;
         var o = new byte[dos.Length];
         for (int i = 0; i < o.Length; i++)
         {
             byte v = p.Items[i / SymbolSet.TilePixels][i % SymbolSet.TilePixels];
-            o[i] = v == 0 ? IndexedFrame.MaskColour : (byte)(b + v);
+            o[i] = v == clear ? IndexedFrame.MaskColour : (byte)(b + v);
         }
         return o;
+    }
+
+    /// <summary>
+    /// A one-frame picture of the view (Curse's SKY) in the chosen art: a variant's laid out as DOS's (Curse's Amiga
+    /// art) with the screen-palette index its colour 0 lands on, else DOS's with 0; null when the content lacks it.
+    /// </summary>
+    public (DaxPicture P, int Base)? ViewPicture(string file, int id)
+    {
+        lock (_sync)
+        {
+            if (Choice != PorArtChoice.Dos && _paletteBase is { } pb
+                && _dir.Art(file, id, Choice) is { Variant: not "dos", DosLayout: true, Frames: [var p] } img)
+                return (p, pb(img.PaletteRgb));
+        }
+        return _dir.Picture(file, id) is [var d, ..] ? (d, 0) : null;
     }
 
     /// <summary>
@@ -120,7 +137,7 @@ public sealed class PorViewArt
             Choice = choice;
             _paletteBase = paletteBase;
             BackdropBase = choice != PorArtChoice.Dos && paletteBase is not null
-                && _dir.Art("8X8D1", CommonBlock, choice) is { Variant: Module.Por.PorAmigaArt.Variant } img
+                && _dir.Art("8X8D1", CommonBlock, choice) is { Variant: Module.Por.PorAmigaArt.Variant, DosLayout: false } img
                 ? paletteBase(img.PaletteRgb)
                 : null;
             for (int b = 0; b < SymbolSet.Blocks; b++)

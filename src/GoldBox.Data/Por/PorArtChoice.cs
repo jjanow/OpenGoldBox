@@ -20,4 +20,12 @@ public enum PorArtChoice
 /// art). An Amiga asset keeps its own shape: frame sizes and counts can differ from the DOS asset
 /// (docs/re/por-art-formats.md §3, §6).
 /// </summary>
-public sealed record PorArtImage(string Variant, IReadOnlyList<DaxPicture> Frames, byte[] PaletteRgb);
+/// <param name="DosLayout">
+/// The frames are laid out as the DOS block (<see cref="Module.ArtDocument.Layout"/> <c>dos</c>: Curse's Amiga art), so
+/// they are drawn as DOS art is, with <see cref="PaletteRgb"/>; always true for DOS art.
+/// </param>
+public sealed record PorArtImage(string Variant, IReadOnlyList<DaxPicture> Frames, byte[] PaletteRgb, bool DosLayout = false)
+{
+    /// <summary>Whether the frames are drawn the DOS way (DOS art, or a variant laid out as DOS's).</summary>
+    public bool LaidOutAsDos => DosLayout || Variant == "dos";
+}

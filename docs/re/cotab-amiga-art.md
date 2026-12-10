@@ -138,3 +138,15 @@ after the first are XOR deltas over the first; Amiga frames are overlays on the 
 
 Below 1.0 means a redrawn picture, not a decode error (the decoders are exact on 1500+ pictures). The low ones:
 CHEAD 6, 66, 194; CPIC (53 not exact); COMSPR 139; TILES; PIC 7 frames; BODY 51.
+
+## 6. Into the module (s141)
+
+`CotabAmigaArtImport` (docs/module-format.md §10 "Curse Amiga art") writes 478 documents from these libraries, laid
+out as the DOS blocks (EGA order as in §5, holes as DOS's see-through: 13 on walls and sky, 0 on the combat icons,
+measured: every hole of CBODY/CHEAD/COMSPR and 99.6 % of CPIC's sits on DOS 0, every wall and sky hole on DOS 13).
+Left to DOS: 8X8D 202 (20 tiles, DOS 40), CPIC1 8 and 136 (DOS file 1 holds another picture there; the Amiga's
+matches file 2 exactly, file 1 at 0.753). DOS HEAD/BODY 49 of files 4 and 5 are Amiga 449 and 549. Not imported `[?]`:
+SPRIT (each frame cropped to its drawn rows; placed by its row offset or by best match the pixels agree only 0.39–0.6
+of the time, so where the program puts them in the DOS frame is unread), TITLE, ALWAYS.TLB, CURSE.FON. The palette
+the program sets per library stays `[?]`: the import uses the game palette, as the dump does.
+

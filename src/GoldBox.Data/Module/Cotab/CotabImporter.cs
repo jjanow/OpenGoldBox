@@ -44,11 +44,17 @@ public static class CotabImporter
         ItemTypes(im, game);
         CotabProgramImport.Run(game, im);
         Sound(game, im, report);
+        CotabAmigaArtReport? amigaArt = null;
         if (amigaDir is not null)
         {
             ModuleJson.Write(im.Out(CotabAmigaSoundDocument.RelativePath),
                 CotabAmigaSoundDocument.From(CotabAmigaSoundImport.Read(amigaDir)));
             report.Notes.Add($"Amiga sound: {CotabAmigaSoundDocument.RelativePath} from {amigaDir}");
+            // The Amiga art (docs/module-format.md §10 "Curse Amiga art"), laid out on the DOS art just written.
+            amigaArt = CotabAmigaArtImport.Import(amigaDir, outDir);
+            report.Notes.Add($"Amiga art: {amigaArt.Pictures} pictures under art/amiga; {amigaArt.Skipped.Count} left to DOS");
+            foreach (var s in amigaArt.Skipped)
+                report.Notes.Add("  amiga art left to DOS: " + s);
         }
         // The shipped save's files are inputs only, as PoR's: the engine save written after the manifest rebuilds them.
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
@@ -61,6 +67,8 @@ public static class CotabImporter
             report.Saves++;
         }
         im.Inputs();
+        if (amigaArt is not null)
+            report.Inputs.AddRange(amigaArt.Inputs);
         new ModuleManifest
         {
             FormatVersion = ModuleManifest.CurrentFormatVersion,
@@ -70,7 +78,8 @@ public static class CotabImporter
             Game = GameProfiles.Cotab.Id,
             Rules = GameProfiles.Cotab.Rules,
             Vm = Vm.Name,
-            Art = new ModuleArt { Variants = ["dos"] },
+            Art = amigaArt is null ? new ModuleArt { Variants = ["dos"] }
+                : new ModuleArt { Variants = ["dos", CotabAmigaArtImport.Variant], Defaults = CotabAmigaArtImport.BestDefaults() },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,

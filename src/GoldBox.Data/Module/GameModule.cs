@@ -456,7 +456,7 @@ public sealed class GameModule : IGameContent
 
     public byte[]? ArtData(string file, int id) => Art(file, id) is { } a ? PorArtCodec.Block(a.Doc, a.Path) : null;
 
-    private readonly Dictionary<(string, int), PorArtImage?> _amiga = [];
+    private readonly Dictionary<(string, int, int), PorArtImage?> _amiga = [];
 
     /// <summary>
     /// The asset in the variant <paramref name="choice"/> picks (Best: <c>module.json</c> <c>art.defaults</c> per
@@ -465,25 +465,33 @@ public sealed class GameModule : IGameContent
     public PorArtImage? Art(string file, int id, PorArtChoice choice)
     {
         file = file.ToUpperInvariant();
-        var (container, _) = ArtDocument.SplitName(file);
+        var (container, bank) = ArtDocument.SplitName(file);
         bool amiga = choice switch
         {
             PorArtChoice.Amiga => true,
-            PorArtChoice.Best => PorAmigaArt.Category(container) is { } c
+            PorArtChoice.Best => ArtCategory(container) is { } c
                 && Modules.Main.Manifest.Art?.Defaults.GetValueOrDefault(c) == PorAmigaArt.Variant,
             _ => false,
         };
-        if (amiga && AmigaArt(container, id) is { } a)
+        if (amiga && (AmigaArt(container, bank, id) ?? (bank != 0 ? AmigaArt(container, 0, id) : null)) is { } a)
             return a;
         return Picture(file, id) is { } f ? new PorArtImage("dos", f, IndexedPng.EgaPalette) : null;
     }
 
-    private PorArtImage? AmigaArt(string container, int id)
+    /// <summary>The art category of a container in this game (<c>art.defaults</c>' keys), or null.</summary>
+    private string? ArtCategory(string container) =>
+        Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container) : PorAmigaArt.Category(container);
+
+    /// <summary>
+    /// The Amiga document of <paramref name="container"/> bank <paramref name="bank"/> block <paramref name="id"/>: PoR's
+    /// overlay is all bank 0 (it serves every DOS bank); Curse's has a bank where the DOS files differ (§10).
+    /// </summary>
+    private PorArtImage? AmigaArt(string container, int bank, int id)
     {
-        if (!_amiga.TryGetValue((container, id), out var img))
+        if (!_amiga.TryGetValue((container, bank, id), out var img))
         {
             img = null;
-            if (Modules.File(ArtDocument.PathOf(PorAmigaArt.Variant, container, 0, id) + ".json") is { } p
+            if (Modules.File(ArtDocument.PathOf(PorAmigaArt.Variant, container, bank, id) + ".json") is { } p
                 && ModuleJson.Read<ArtDocument>(p) is { Frames: { Count: > 0 } } doc
                 && PorArtCodec.ReadFrames(doc, p) is { } frames)
             {
@@ -491,9 +499,10 @@ public sealed class GameModule : IGameContent
                 int first = Enumerable.Range(0, doc.Frames.Count).FirstOrDefault(i => doc.Frames[i].Items > 0);
                 var png = PorArtCodec.FramePath(rel, doc.Animation, first);
                 var palette = File.Exists(png) ? IndexedPng.Palette(File.ReadAllBytes(png)) : null;
-                img = new PorArtImage(PorAmigaArt.Variant, frames, palette ?? IndexedPng.EgaPalette);
+                img = new PorArtImage(PorAmigaArt.Variant, frames, palette ?? IndexedPng.EgaPalette,
+                    doc.Layout == Cotab.CotabAmigaArtImport.DosLayout);
             }
-            _amiga[(container, id)] = img;
+            _amiga[(container, bank, id)] = img;
         }
         return img;
     }

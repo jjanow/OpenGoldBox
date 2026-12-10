@@ -305,6 +305,12 @@ public sealed record ArtDocument
     public int? PackedTiles { get; init; }
     /// <summary>Amiga art: which of the program's five 16-colour tables the PNG palette was taken from (§10).</summary>
     public int? PaletteTable { get; init; }
+    /// <summary>
+    /// <c>dos</c>: a variant's picture laid out as the DOS block of the same id (frames, sizes, items, positions, XOR
+    /// deltas, the EGA colour order and DOS's see-through index), only its palette and pixels its own (Curse's Amiga
+    /// art, §10). Null: the variant's own layout (PoR's Amiga art).
+    /// </summary>
+    public string? Layout { get; init; }
     public SourceRef? Source { get; init; }
 
     /// <summary>The module-relative path of an art resource without extension (<c>art/dos/cpic/3/12</c>).</summary>
