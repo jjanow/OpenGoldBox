@@ -693,5 +693,6 @@ and leave the same done, result, records, combat records, arena, items, effects,
   (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
   Curse runs the same code; the eight ids `tpov_0064:2ad8` leaves alone are the monsters' specials that
   `tpov_00c2:658f` sets, ported with the rays 0x57 (s110, §10 "The specials").
-- What fills the cloud lists: Curse's area spells (`tpov_00c2`). Until they are ported a stinking cloud is PoR's
-  spell 34 in PoR's list (`EffectHandlers.Clouds`), and handler 40 ends it as PoR's when Curse's list has no match.
+- (Settled since.) What fills the cloud lists: Curse's own Stinking Cloud and Cloud Kill, ported (`cotab-spells.md`
+  §14, §15; `EffectHandlers.CotabClouds` / `CotabClouds2`). Handler 40 still ends a cloud as PoR's when Curse's list
+  has no match.

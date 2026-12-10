@@ -161,9 +161,10 @@ end (`tpov_00ed:2a29`, mode 3) draws it (`cotab-ecl.md` §5b, `CotabPictures`). 
   Quick for every member): the summary's three lines and key line, the defeat window's text and key line, the loot
   screen's PIC 1 in the box and the overland map after the loot match cell for cell once the Client takes the module's
   `Msg.*` texts (it showed its own wordings) and drops PoR's "THE END" title (Curse's `:17a2` window `root:1330` has
-  none). Left: every Curse window frame is PoR's braid in the Client (Curse draws its own stone frame from the tables
+  none). Left at s112, settled since (the stone frame and the lit entry: `cotab-frame.md`, s114–s116; the outdoor
+  arena: `cotab-fight.md`, WILDCOM): every Curse window frame is PoR's braid in the Client (Curse draws its own stone frame from the tables
   DS:0B50 / 0B78 / 0BA0 / 0BE2 / 0C0B over symbols 0x11E +; the 3D layout's inner view box is not drawn by Curse), the
   lit menu entry (Curse: inverse, black on white; the Client: white text), and the fight's arena outdoors (DOSBox-X:
-  the wilderness arena; the Client: a dungeon arena) `[?]`.
+  the wilderness arena; the Client: a dungeon arena).
 - The effect handlers run on removal are Curse's when the fight's effect engine is Curse's (`RemoveEffect` hook);
   the oracle traps `tpov_00e3:00c7`.
