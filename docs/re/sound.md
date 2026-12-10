@@ -794,7 +794,8 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   change, frames grabbed at ~2000/s on both sides): a turn 148–150 ms in DOSBox-X against 23–29 ms in the Client (the
   same 4391 / 1346 changed pixels), the step west into 6,13 165 ms to the view against 87 ms. The Client is the faster
   one on these keys (a walk after a camp itself was not measured). Whether the exploring view's drawing time should be
-  held at 3000 cycles, as the fight's steps now are, is a question for the user (s151), not decided here.
+  held at 3000 cycles, as the fight's steps now are: no, the user kept the Client's faster pace (s152,
+  `docs/decisions-log.md`).
 
 ### 6.4 Module and engine
 
