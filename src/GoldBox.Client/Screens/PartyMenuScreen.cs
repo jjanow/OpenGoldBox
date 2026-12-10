@@ -490,6 +490,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         }
         if (_typed.Length < t.MaxLength && t.Takes(ch))
             _typed += ch;
+        else
+            TextRequest.Refused?.Invoke();
     }
 
     private void Erase()

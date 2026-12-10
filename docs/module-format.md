@@ -483,14 +483,18 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   bank, except where the DOS files hold different pictures under one id: then the document goes into the banks whose
   DOS picture it matches best (`head`/`body` 4 and 5 for Amiga 449 and 549; `cpic` 2 for 8 and 136; `cpic` 1 keeps
   DOS). The engine looks in the requested bank, then bank 0. A picture whose shape is not DOS's is left out and named
-  in the report (8X8D 202: 20 tiles to DOS's 40). Not written `[?]`: SPRIT (redrawn and cropped, placement in the DOS
-  frame unread), TITLE, `ALWAYS.TLB`'s interface art, `CURSE.FON`. Categories: `wall` (8x8d, sky, tiles), `picture`
-  (pic, bigpic), `portrait`, `icon`, `combatGround`; the manifest sets Amiga for each. The source inputs list the
+  in the report (8X8D 202: 20 tiles to DOS's 40). `sprit` (s142): each cropped tile placed in DOS's frame where the
+  Amiga draws it (docs/re/cotab-amiga-art.md §6), holes 0, black 13, pixels outside DOS's frame left out and named in
+  the report. Not written: TITLE (other sizes), `ALWAYS.TLB`'s interface art, `CURSE.FON` (DOS's glyphs).
+  `art/amiga/cotab-palettes.json` (s142): `game` and `fight`, 48 bytes each, `ALWAYS.TLB` entries 0 and 87 in EGA order
+  (the only palettes the program sets; the Client's combat art uses `fight`). Categories: `wall` (8x8d, sky, tiles),
+  `picture` (pic, bigpic), `portrait`, `icon`, `sprite`, `combatGround`; the manifest sets Amiga for each. The source inputs list the
   libraries as `amiga/<disk folder>/<file>`. Round trip: `CotabAmigaArtImport.Check` (the importer's verify).
   Client: `PorArtImage.DosLayout`; such art is drawn through the DOS paths with its own 16-colour run (walls and sky
   masked on 13, the head at DOS's x, sprites' magenta rule, the DOS party-icon build and recolour on the Amiga CHEAD /
   CBODY). The combat ground keeps colour 0 on screen colour 0, which the combat screen shows as its ground colour as
-  for DOS. The Amiga program's own backdrop pens, frame and fonts are not used on Curse.
+  for DOS. The 3D backdrop's bands take the Amiga run (the Amiga's pens are DOS's colours). The Amiga program's own
+  frame (`ALWAYS.TLB`) is not used on Curse.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN §9,

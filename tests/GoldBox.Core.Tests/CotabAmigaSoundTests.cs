@@ -116,4 +116,22 @@ public class CotabAmigaSoundTests
         Render(s, 0.1);
         Assert.False(s.FanfareBusy);
     }
+
+    [CotabAmigaFact]
+    public void The_key_beep_sounds_channel_two_for_five_ticks_with_the_music_flag_off()
+    {
+        var s = new CotabAmigaSound(Image.Value, 44100) { Filter = false };
+        s.Beep();
+        Assert.False(s.MusicOn);
+        Assert.False(s.FanfareBusy); // the beep is not the fanfare: command 14's wait does not see it
+        var (_, r) = Render(s, 5 / 72.0 - 0.005);
+        Assert.Contains(r, x => x != 0); // channel 2 is on the right
+        Render(s, 1.0 / 72.0);
+        Assert.False(s.MusicOn); // silent for one more tick
+        Render(s, 1.0 / 72.0);
+        Assert.True(s.MusicOn);
+        var (l2, r2) = Render(s, 0.05);
+        Assert.DoesNotContain(l2, x => Math.Abs(x) > 1e-3);
+        Assert.DoesNotContain(r2, x => Math.Abs(x) > 1e-3);
+    }
 }

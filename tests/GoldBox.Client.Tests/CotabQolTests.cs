@@ -95,7 +95,7 @@ public class CotabQolTests
     }
 
     [Fact]
-    public void Curses_effect_labels_name_only_what_is_read()
+    public void Curses_effect_labels_follow_the_routine_each_id_runs()
     {
         SpellEntry S(int id, int effect, int offensive = 0) => new() { Id = id, Effect = effect, Offensive = offensive };
         var names = Enumerable.Repeat("", 100).ToList();
@@ -104,15 +104,20 @@ public class CotabQolTests
         names[81] = "Confusion";
         names[87] = "Minor Globe Of Invulnerability";
         names[92] = "Feeblemind";
-        var t = EffectLabels.CotabTable([S(1, 1), S(70, 3, 1), S(82, 35, 1), S(88, 63), S(93, 68, 1)], names);
-        Assert.Equal("BLESSED", t[1].Name);                       // PoR's label: the same spell in both
-        Assert.Equal(("STICKS TO SNAK", EffectKind.Bad), (t[3].Name, t[3].Kind)); // PoR's 3 is not Curse's
-        Assert.Equal(("CONFUSION", EffectKind.Bad), (t[35].Name, t[35].Kind));
-        Assert.Equal(("MINOR GLOBE OF", EffectKind.Good), (t[63].Name, t[63].Kind));
-        Assert.Equal("FEEBLEMIND", t[68].Name);                   // PoR: a paralysing hit
+        names[40] = "Made Up Spell";
+        var t = EffectLabels.CotabTable([S(1, 1), S(70, 3, 1), S(82, 35, 1), S(88, 63), S(93, 68, 1), S(41, 0x10, 1)], names);
+        Assert.Equal("BLESSED", t[1].Name);                       // PoR's routine, PoR's label
+        Assert.Equal(("STICKS>SNAKES", EffectKind.Bad), (t[3].Name, t[3].Kind)); // a new routine: PoR's 3 is not Curse's
+        Assert.Equal(("CONFUSED", EffectKind.Bad), (t[35].Name, t[35].Kind));
+        Assert.Equal(("MINOR GLOBE", EffectKind.Good), (t[63].Name, t[63].Kind));
+        Assert.True(EffectLabels.IsResistanceIn(t, 63));
+        Assert.Equal("FEEBLEMINDED", t[68].Name);                 // PoR: a paralysing hit
+        Assert.Equal("INVIS. ANIMALS", t[69].Name);               // PoR's 68 routine
         Assert.Equal("FIRE SHIELD", t[0x32].Name);                // PoR: rot
         Assert.Equal("MAGIC SV +CON", t[97].Name);                // the racial ids keep PoR's numbers
-        Assert.False(t.ContainsKey(57));                          // Curse's engulf special, unread: EFFECT 57
-        Assert.False(t.ContainsKey(69));
+        Assert.Equal("ENGULFS", t[57].Name);                      // the engulf special
+        Assert.Equal("HOLDING", t[0x90].Name);                    // PoR's 74 routine
+        Assert.Equal(("MADE UP SPELL", EffectKind.Bad), (t[0x10].Name, t[0x10].Kind)); // empty routine: the spell's name
+        Assert.All(t.Values, v => Assert.True(v.Name.Length <= 14, v.Name));
     }
 }

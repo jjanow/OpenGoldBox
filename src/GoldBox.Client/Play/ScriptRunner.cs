@@ -382,6 +382,12 @@ public sealed record TextRequest(string Prompt, bool Numeric, int MaxLength) : P
     /// INPUTSTR, INPUTNUM) 0x20–0x7A (<see cref="DosLineInput.Types"/>; INPUTNUM's Val then refuses what is not a
     /// number). The pad / mouse grid types only its own characters, all of them taken.
     /// </summary>
+    /// <summary>
+    /// Called when a typed key is refused (not taken, or the line is full): Curse's Amiga key beep <c>h0:39d72</c> on
+    /// the Amiga device (docs/re/sound.md §8.4, <see cref="GoldBox.Client.Audio.ClientAudio.CotabBeep"/>); null: silent.
+    /// </summary>
+    public static Action? Refused { get; set; }
+
     public bool Takes(char c) =>
         Maximum is not null || (Numeric && AmigaView.On) ? c is >= '0' and <= '9'
         : KeepsCase ? c is >= ' ' and <= '~'

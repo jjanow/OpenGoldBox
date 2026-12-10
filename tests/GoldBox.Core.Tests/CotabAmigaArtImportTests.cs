@@ -40,16 +40,16 @@ public class CotabAmigaArtImportTests
     public void The_import_writes_the_Amiga_pictures_in_DOS_shape_and_the_round_trip_holds()
     {
         var (dir, report) = Module();
-        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 478 pictures under art/amiga; 3 left to DOS", StringComparison.Ordinal));
+        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 521 pictures under art/amiga; 3 left to DOS", StringComparison.Ordinal));
         Assert.Contains(report.Notes, n => n.Contains("8X8D.TLB 202: its shape (20 × 8×8) is not DOS 8x8d 202's", StringComparison.Ordinal));
         var module = GameModule.Open(dir);
         var check = CotabAmigaArtImport.Check(CotabAmigaArtFactAttribute.Dir!, module);
         Assert.Empty(check.Mismatches);
-        Assert.Equal(478, check.Checked["AMIGA ART"]);
+        Assert.Equal(521, check.Checked["AMIGA ART"]);
 
         var art = module.Modules.Main.Manifest.Art!;
         Assert.Equal(["dos", "amiga"], art.Variants);
-        Assert.Equal(["combatGround", "icon", "picture", "portrait", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["combatGround", "icon", "picture", "portrait", "sprite", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
         Assert.All(art.Defaults.Values, v => Assert.Equal("amiga", v));
         Assert.Contains(report.Inputs, i => i.File == "amiga/DISKB/PIC.TLB");
 
@@ -59,8 +59,56 @@ public class CotabAmigaArtImportTests
         Assert.Equal(132, Count("cpic"));
         Assert.Equal(128, Count("cbody"));
         Assert.Equal(3, Count("sky"));
-        Assert.False(Directory.Exists(Path.Combine(dir, "art", "amiga", "sprit")));
+        Assert.Equal(43, Count("sprit"));
+        Assert.Contains(report.Notes, n => n.StartsWith("  amiga sprite clipped to DOS's frame: SPRIT.TLB", StringComparison.Ordinal));
         Assert.False(Directory.Exists(Path.Combine(dir, "art", "amiga", "title")));
+    }
+
+    [CotabAmigaArtFact(dos: true)]
+    public void The_fight_palette_is_the_game_palette_with_EGA_0_and_8_traded_and_a_lighter_brown()
+    {
+        var (dir, _) = Module();
+        var (game, fight) = GameModule.Open(dir).CotabAmigaPalettes()!.Value;
+        byte[] Rgb(byte[] p, int c) => p[(3 * c)..(3 * c + 3)];
+        Assert.Equal(Rgb(game, 8), Rgb(fight, 0)); // ALWAYS.TLB 87: the grey ground, as DOS's EGA registers 0 and 8
+        Assert.Equal(Rgb(game, 0), Rgb(fight, 8));
+        Assert.Equal(new byte[] { 204, 102, 0 }, Rgb(game, 6)); // (197, 101, 0) at the OCS levels (v + 8) / 17
+        Assert.Equal(new byte[] { 204, 119, 51 }, Rgb(fight, 6)); // (197, 127, 53)
+        for (int c = 0; c < 16; c++)
+            if (c is not (0 or 6 or 8))
+                Assert.Equal(Rgb(game, c), Rgb(fight, c));
+    }
+
+    [Fact]
+    public void A_sprite_tile_lands_where_the_Amiga_draws_it_in_the_DOS_frame()
+    {
+        // Distance 1: text column 7, the tile's column offset 0, row offset −39; DOS frame at cells (4, 1): (0, 39).
+        Assert.Equal((0, 39), CotabAmigaArtImport.SpriteOffset(1, 0, -39, 4, 1));
+        // Distance 3: column 8; offset 8, row −36; DOS frame at (5, 1): 64 − 8 − 24 − 40 = −8.
+        Assert.Equal((-8, 36), CotabAmigaArtImport.SpriteOffset(3, 8, -36, 5, 1));
+        Assert.Equal((8, 38), CotabAmigaArtImport.SpriteOffset(2, 0, -38, 3, 1));
+    }
+
+    [CotabAmigaArtFact(dos: true)]
+    public void A_sprite_keeps_DOS_frames_and_matches_DOS_where_both_draw()
+    {
+        var (dir, _) = Module();
+        var module = GameModule.Open(dir);
+        // SPRIT 1 (DOS SPRIT2 block 1): DOS's three frames, sizes and cells; Amiga pixels where DOS draws.
+        var dos = module.Picture("SPRIT2", 1)!;
+        var amiga = module.Art("SPRIT2", 1, GoldBox.Data.Por.PorArtChoice.Amiga)!;
+        Assert.True(amiga.DosLayout);
+        Assert.Equal(dos.Select(f => (f.Width, f.Height, f.X, f.Y)), amiga.Frames.Select(f => (f.Width, f.Height, f.X, f.Y)));
+        long both = 0, same = 0;
+        for (int k = 0; k < dos.Count; k++)
+            for (int i = 0; i < dos[k].Items[0].Length; i++)
+                if (dos[k].Items[0][i] != 0 && amiga.Frames[k].Items[0][i] != 0)
+                {
+                    both++;
+                    if (dos[k].Items[0][i] == amiga.Frames[k].Items[0][i])
+                        same++;
+                }
+        Assert.True(both > 300 && same >= 0.95 * both, $"{same} of {both}");
     }
 
     [CotabAmigaArtFact(dos: true)]

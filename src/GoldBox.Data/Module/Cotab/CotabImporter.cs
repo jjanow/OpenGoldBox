@@ -55,6 +55,8 @@ public static class CotabImporter
             report.Notes.Add($"Amiga art: {amigaArt.Pictures} pictures under art/amiga; {amigaArt.Skipped.Count} left to DOS");
             foreach (var s in amigaArt.Skipped)
                 report.Notes.Add("  amiga art left to DOS: " + s);
+            foreach (var s in amigaArt.Clipped)
+                report.Notes.Add("  amiga sprite clipped to DOS's frame: " + s);
         }
         // The shipped save's files are inputs only, as PoR's: the engine save written after the manifest rebuilds them.
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))

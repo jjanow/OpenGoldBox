@@ -751,8 +751,14 @@ the word the DOS call site pushes (cast 2, Lightning Bolt 8, Fireball 11 at h0:3
 | 15 | nothing (DOS: the exit countdown, copy protection) |
 
 Callers of the Amiga-only words: 14 at h0:5622 (the fight start, before the battle-begins line); 16 at h0:2d8e8 (the
-loot routine h0:2d8d2, first thing after its set-up, before it builds the loot menu line) and at h0:2ca6c (a scene
-shown once per a flag A4−0x62CE, a picture drawn, a 300-unit delay and a palette fade, then word 18: which scene `[?]`);
+loot routine h0:2d8d2, first thing after its set-up, before it builds the loot menu line) and at h0:2ca6c, the end game's
+spirit (s142): the animated-picture routine h0:2ca1c(row, column, flag, picture, frames) plays word 16 when the game
+state word +0x99FE is set, which the end game sets around picture 0x4D (h0:134d2, after the page telling the party the curse is
+gone; DOS's area word 0x3FE, `CotabEndAnimation`), and the flag A4−0x62CE (shown once) is clear:
+word 16, the last frame drawn at (3, 3), a delay of 300 (h0:2c972: 300 × 72 / 1000 ticks of the 72 Hz clock, the
+fraction rounded up with Random(1000)), the picture's cells (3, 3)–(14, 14) filled with pen 3 (EGA 12, light red;
+h0:3ee0e, cell coordinates 0x1F40 + 4 × cell) on drawing buffer 0, then word 18. The Amiga draws no recolour passes.
+The Client sends word 16 as the spirit's page opens and word 18 after its passes (the DOS recolour stays the picture's);
 17 at h0:2dec0 under the party-destroyed message, then 255 after the key (h0:2ded6);
 18 also at h0:56ac (fight start; no song is playing by then). The DOS words 0 / 1 around disk loads are not sent by
 the Amiga port (its loader has no sound call).
@@ -809,9 +815,15 @@ the Amiga port (its loader has no sound call).
 Silence, then five chords on channels 0–2 through h0:424b8 at velocity 0x7F (volume 18): (0x2F8, 0x7EC, 0xBE0),
 (0x1FB, 0x5F0, 0x7EC), (0x17C, 0x3F6, 0x5F0), (0xFD, 0x2F8, 0x3F6), (0xBE, 0x1FB, 0x2F8), each held 2 × 7 ticks of the
 72 Hz clock (h0:39d3c; h0:3f83a = seconds × 72 + µs / 13 888), the last 8 × 7, then silence: 1.56 s, which the program
-waits out (running the sequencer and flushing keys at the end). The beep h0:39d72 (called by input routines
-h0:3a266 …, `[?]` which keys): music flag off, channel 2 period 0x12D velocity 0x7F for 5 ticks of that clock, silent for
-1 more, music flag on; not ported.
+waits out (running the sequencer and flushing keys at the end). The beep h0:39d72: music flag off (h0:3a8f2(0)),
+channel 2 period 0x12D velocity 0x7F until the clock is 5 past its reading at the call, off until 6 past, music flag on.
+Callers (s142): the text prompt h0:3a1xx (a mouse click h0:3a266; Return on an empty field h0:3a2b0; a key outside
+0x20–0x7E or past the field's length h0:3a354), the number prompt h0:3a41a (a value out of range, h0:3a4bc), the yes/no
+prompt h0:3a712 (when it opens h0:3a738, a key other than Y / N h0:3a77c; h0:3a6dc after a message with the flag
+A4−0x56E0), and the insert-disk requester h0:3b256 / h0:3b07c (h0:3b1dc, h0:3b294; a machine artifact, not the
+Client's). Ported (`CotabAmigaSound.Beep`): the Client beeps on the Amiga device when its text prompt refuses a key
+(`TextRequest.Refused`); the Client's prompts are DOS's, so the Amiga-only refusals (an empty Return, the yes/no
+prompt's) have no place to sound.
 
 ### 8.5 Engine, module and Client (s139)
 
@@ -823,7 +835,7 @@ h0:3a266 …, `[?]` which keys): music flag off, channel 2 period 0x12D velocity
   `CotabAmigaSoundTests` (`GOLDBOX_COTAB_AMIGA_DIR`); `goldbox-tools cotab-amiga-sound` renders words to a WAV.
 - Client: SOUND AMIGA on a Curse module with this file plays it: the DOS cues by their words (the gate words 0 / 1
   dropped), PoR's Amiga song hooks ignored, and the Amiga-only words at the fight start (255, 14, waited out), the loot
-  routine (16) and the party destroyed (17, then 255 after the key).
+  routine (16), the party destroyed (17, then 255 after the key), the end game's spirit (16, then 18) and the key beep.
 - **D (FS-UAE 3.2.35, A500 PAL, Kickstart 1.3, disk 1 + 2, no input; s139):** the program boots into the title and
   plays word 13, then runs its demo. The recording's title song against the engine's render of word 13: the same notes
   frame for frame (semitone spectrogram, alignment correlation 0.92), the same pitch (a long note 779–780 Hz in both),
@@ -831,5 +843,5 @@ h0:3a266 …, `[?]` which keys): music flag off, channel 2 period 0x12D velocity
   demo's ambush fight opens with the fanfare (correlation 0.978 against the render of word 14, chords and holds); its
   short sounds are words 10 (the step, sample 8) and 12 (sample 10), the same on both sides. The Client plays as a PAL
   A500, as the capture.
-- `[?]`: the scene of h0:2ca6c; the beep's callers.
+- Word 16's second caller (the end game's spirit) and the beep's callers read s142 (§8.1, §8.4).
 

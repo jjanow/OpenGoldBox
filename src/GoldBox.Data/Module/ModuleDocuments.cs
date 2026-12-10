@@ -22,6 +22,21 @@ public sealed record AmigaIconColoursDocument
 }
 
 /// <summary>
+/// <c>art/amiga/cotab-palettes.json</c> (docs/module-format.md §10 "Curse Amiga art", docs/re/cotab-amiga-art.md §3;
+/// s142): Curse's Amiga palettes in EGA colour order, 16 × (R, G, B). <see cref="Game"/> is <c>ALWAYS.TLB</c> entry 0,
+/// which the program sets at start-up and after a fight (<c>h0:1d50c</c>, <c>h0:35498</c>), the palette of every art
+/// document; <see cref="Fight"/> is entry 87, which it sets for a fight (<c>h0:35476</c>, from the fight set-up h0:15f02 and two game-mode-5 paths):
+/// colours 0 and 8 traded (as DOS's EGA registers) and EGA 6 lighter.
+/// </summary>
+public sealed record CotabAmigaPalettesDocument
+{
+    public const string RelativePath = "art/amiga/cotab-palettes.json";
+
+    public required int[] Game { get; init; }
+    public required int[] Fight { get; init; }
+}
+
+/// <summary>
 /// <c>art/amiga/overland-recovery.json</c> (docs/module-format.md §10, docs/re/geo-format.md "The land recovers",
 /// Amiga; importer 0.7.42): the Amiga program's land's-recovery tables (hunk 13 +0x2872, recolour hunk 27 +0x7160,
 /// generator +0x72C8), read from the player's <c>program</c> at import (<see cref="Por.PorAmigaOverlandRecovery"/>):

@@ -825,6 +825,8 @@ public sealed class ExploreScreen : IScreen
         }
         if (_typed.Length < t.MaxLength && t.Takes(ch))
             _typed += ch;
+        else
+            TextRequest.Refused?.Invoke();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

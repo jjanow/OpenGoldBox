@@ -74,6 +74,9 @@ public sealed class CombatArt
     /// <summary>Takes the pictures from <paramref name="choice"/>'s art from now on (the caches are emptied).</summary>
     public void UseArt(PorArtChoice choice, Func<byte[], int>? paletteBase)
     {
+        // Curse's Amiga art: the program sets ALWAYS.TLB's fight palette (entry 87, h0:35476) for the fight, so the pictures drawn here take it in place of the game palette they carry (docs/re/cotab-amiga-art.md §3).
+        if (paletteBase is { } pb && _dir?.CotabAmigaPalettes() is { } cp)
+            paletteBase = rgb => pb(rgb.AsSpan(0, Math.Min(48, rgb.Length)).SequenceEqual(cp.Game) ? cp.Fight : rgb);
         _choice = choice;
         _paletteBase = paletteBase;
         _cpic.Clear();

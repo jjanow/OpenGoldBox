@@ -132,37 +132,102 @@ public static class EffectLabels
         _labels = CotabTable(spells, names);
 
     /// <summary>
-    /// Curse's labels (QoL CHECK s140). Curse keeps PoR's numbers for PoR's spells, but not for everything: 3 is Sticks to
-    /// Snakes, 35 Confusion, 0x32 the hot Fire Shield (PoR's rot; docs/re/cotab-spells.md, Cure Disease), 0x39 the
-    /// engulf special, and its monster abilities above 53 are numbered anew (68 Feeblemind, 69 Invisibility to Animals,
-    /// PoR's paralysing hits). So only what is read is named: an id one of Curse's spells adds (its spell table +0x0A)
-    /// keeps PoR's label when it is below 54 and not 3, 35 or 0x32 (the same spell in both), else takes that spell's
-    /// name (upper case, cut to 14; offensive spells bad, the rest good); the racial resistances 97 and 107 are PoR's
-    /// (cotab-character-format.md "Effect ids"); the Fire Shield's 0x32 (hot), 0x36 (cold) and 0x8F. Every other id
-    /// shows as <c>EFFECT nn</c> until Curse's handler table (DS:6FC4) is read <c>[?]</c>.
+    /// Curse's labels by the routine each id runs (its handler table DS:6FC4, read whole s106 and matched under emulation:
+    /// docs/re/cotab-spells.md §10 "The whole table"; labels s142). Curse does not number its effects as PoR does: where
+    /// Curse runs PoR's handler of the same id (SAME or changed layout, constants or a detail) the id keeps PoR's label;
+    /// where it runs PoR's routine of another id, that id's label; a new or changed routine gets a label of what it does
+    /// (§10's descriptions); an empty routine whose ability the recalculation sets (Enlarge, Friends, Strength) keeps the
+    /// spell's word. Ids nothing names here take the name of the Curse spell that adds them (spell table +0x0A; upper
+    /// case, cut to 14; offensive spells bad), else <c>EFFECT nn</c>, as PoR's unnamed ids.
     /// </summary>
     public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> CotabTable(
         IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
     {
+        (string, EffectKind, bool) Por(byte id) => Table[id];
+        (string, EffectKind, bool) G(string n, bool resist = false) => (n, EffectKind.Good, resist);
+        (string, EffectKind, bool) B(string n) => (n, EffectKind.Bad, false);
+        (string, EffectKind, bool) N(string n) => (n, EffectKind.Neutral, false);
         var t = new Dictionary<byte, (string, EffectKind, bool)>
         {
-            [97] = Table[97],
-            [107] = Table[107],
-            [0x32] = ("FIRE SHIELD", EffectKind.Good, true),
-            [0x36] = ("FIRE SHIELD", EffectKind.Good, true),
-            [0x8F] = ("FIRE SHIELD", EffectKind.Good, false),
+            [0x01] = Por(1), [0x02] = Por(2),
+            [0x03] = B("STICKS>SNAKES"),          // new: the snakes take the carrier's attacks and end its actions
+            [0x07] = B("FAERIE FIRE"),            // new: AC + 2
+            [0x08] = Por(8), [0x09] = Por(9), [0x0A] = Por(10), [0x0B] = Por(11),
+            [0x0C] = G("ENLARGED"),               // empty: the recalculation applies it
+            [0x0D] = B("SUFFOCATING"),            // new: dies when its count runs out
+            [0x0E] = G("FRIENDS"),                // empty: the recalculation applies it
+            [0x11] = Por(17),
+            [0x14] = Por(20), [0x15] = Por(21), [0x17] = Por(23), [0x19] = Por(25),
+            [0x1B] = B("FUMBLING"),               // PoR's routine of 31: the actions end
+            [0x1C] = Por(28), [0x1D] = Por(29), [0x1E] = Por(30), [0x1F] = Por(31), [0x20] = Por(32),
+            [0x21] = Por(33), [0x22] = Por(34),
+            [0x23] = B("CONFUSED"),               // new
+            [0x24] = Por(36), [0x25] = Por(37),
+            [0x26] = G("STRENGTH"),               // empty: the recalculation applies it
+            [0x27] = Por(39), [0x28] = Por(40), [0x29] = Por(41), [0x2A] = Por(42), [0x2B] = Por(43),
+            [0x2C] = Por(44), [0x2D] = Por(45), [0x2E] = Por(46), [0x31] = Por(49),
+            [0x32] = G("FIRE SHIELD", true),     // new: the hot shield
+            [0x33] = Por(31),                     // PoR's 0xFF9A, which ends the actions (PoR's 51 by its spell)
+            [0x34] = Por(52), [0x35] = Por(53),
+            [0x36] = G("FIRE SHIELD", true),     // new: the cold shield
+            [0x38] = Por(56),
+            [0x39] = N("ENGULFS"),                // new
+            [0x3A] = Por(58), [0x3B] = Por(59),
+            [0x3C] = G("NEEDS +3 WEAP.", true), // PoR's 123 routine: +0 or none no damage, below +3 halved
+            [0x3D] = Por(61), [0x3E] = Por(62),
+            [0x3F] = G("MINOR GLOBE", true),     // new: spells below level 4 stop
+            [0x40] = Por(64), [0x41] = Por(65), [0x42] = Por(66), [0x43] = Por(67),
+            [0x44] = B("FEEBLEMINDED"),           // new
+            [0x45] = G("INVIS. ANIMALS"),         // PoR's 68 routine (Invisibility to Animals)
+            [0x46] = Por(70), [0x47] = Por(71), [0x48] = Por(72),
+            [0x49] = Por(91),                     // PoR's 91 routine
+            [0x4B] = G("+2 VS TYPE 3"),           // new: attack + 2, 3d12 + 4 damage against type 3
+            [0x4C] = G("+3 VS TYPE 8"),           // PoR's 3 routine: attack and damage + 3 against type 8
+            [0x4D] = B("BERSERK"),                // new
+            [0x4E] = Por(78),
+            [0x51] = G("DAMAGE 1/2", true),       // new
+            [0x52] = G("FIRE/COLD SAVE", true),   // new: a save halves or voids
+            [0x53] = Por(83),
+            [0x54] = G("SHOCK HEALS", true),      // PoR's 86 routine changed: electricity heals
+            [0x55] = G("WEAPON DMG 1", true),  // PoR's 96 routine changed: one weapon kind does 1
+            [0x56] = N("ACID SPIT"), [0x57] = N("RAYS"), [0x58] = Por(88), [0x5A] = N("ACID BREATH"),
+            [0x5B] = N("CLOUDKILL"),              // new: ends the caster's cloud
+            [0x5D] = Por(93), [0x5E] = Por(94),
+            [0x60] = N("HUGS"),                   // PoR's 76 routine
+            [0x61] = Por(97), [0x62] = Por(98), [0x63] = Por(99), [0x66] = Por(102),
+            [0x67] = N("FIRE +1D6"),              // new: damage + 1d6 unless fire-proof
+            [0x68] = Por(104), [0x69] = Por(105), [0x6A] = Por(106), [0x6B] = Por(107), [0x6C] = Por(108),
+            [0x6D] = Por(109), [0x6E] = Por(110), [0x6F] = Por(111), [0x70] = Por(112), [0x71] = Por(113),
+            [0x72] = Por(114), [0x73] = Por(115), [0x74] = Por(116), [0x75] = Por(117), [0x76] = Por(118),
+            [0x77] = Por(119), [0x78] = Por(120), [0x79] = Por(121),
+            [0x7A] = N("PARALYZE HIT"),           // new: a failed save holds the other
+            [0x7B] = N("2D8 DRAIN"),              // PoR's 85 routine changed: 2d8 damage, no save
+            [0x7C] = Por(124), [0x7D] = Por(125),
+            [0x7E] = N("PARALYZE GAZE"), [0x80] = N("FIRE BREATH"),
+            [0x81] = G("NO MAGIC", true),         // new: effects and magic damage do not take
+            [0x82] = B("SLAIN BY ARROW"),         // new: one kind of ammunition kills
+            [0x83] = N("FIRE BITE"), [0x84] = N("THROWS LIGHTNG"),
+            [0x85] = G("NO FEAR/FEEBLE", true),   // new
+            [0x86] = G("DAMAGE BONUS"),           // new
+            [0x87] = G("NO SHOCK", true),         // new
+            [0x88] = B("ENTANGLED"),              // new
+            [0x89] = B("BERSERK"),                // new (Confusion's)
+            [0x8A] = G("INVISIBLE"),              // PoR's 137 routine changed: adds Invisibility
+            [0x8B] = N("CRUSHING"),               // PoR's 75 routine changed: two 2d8 attacks on the held
+            [0x8E] = B("FRIGHTENED"),             // new
+            [0x8F] = G("FIRE SHIELD"),            // new: burns who hits
+            [0x90] = Por(74),                     // PoR's 74 routine
+            [0x91] = G("DISPEL EVIL"),            // PoR's 87 routine changed
+            [0x92] = G("STRENGTH"),               // empty: the recalculation applies it
         };
         foreach (var s in spells ?? [])
         {
             if (s.Effect is <= 0 or > 255 || t.ContainsKey((byte)s.Effect))
                 continue;
-            byte id = (byte)s.Effect;
-            if (id < 54 && id is not 3 and not 35 && Table.TryGetValue(id, out var por))
-                t[id] = por;
-            else if (names is not null && s.Id >= 1 && s.Id <= names.Count && names[s.Id - 1] is { Length: > 0 } n)
+            if (names is not null && s.Id >= 1 && s.Id <= names.Count && names[s.Id - 1] is { Length: > 0 } n)
             {
                 string label = n.ToUpperInvariant();
-                t[id] = (label.Length > 14 ? label[..14] : label, s.Offensive != 0 ? EffectKind.Bad : EffectKind.Good, false);
+                t[(byte)s.Effect] = (label.Length > 14 ? label[..14] : label, s.Offensive != 0 ? EffectKind.Bad : EffectKind.Good, false);
             }
         }
         return t;
@@ -171,6 +236,10 @@ public static class EffectLabels
     /// <summary>The label (at most 14 characters) and kind of an effect id; unknown ids: <c>EFFECT nn</c>, neutral.</summary>
     public static (string Name, EffectKind Kind) Of(byte id) =>
         _labels.TryGetValue(id, out var e) ? (e.Name, e.Kind) : ($"EFFECT {id}", EffectKind.Neutral);
+
+    /// <summary>Whether <paramref name="id"/> is a resistance in the label table <paramref name="t"/> (tests).</summary>
+    public static bool IsResistanceIn(IReadOnlyDictionary<byte, (string Name, EffectKind Kind, bool Resist)> t, byte id) =>
+        t.TryGetValue(id, out var e) && e.Resist;
 
     /// <summary>The id is a resistance or immunity (its handler halves, cuts or voids damage, or keeps effects off).</summary>
     public static bool IsResistance(byte id) => _labels.TryGetValue(id, out var e) && e.Resist;

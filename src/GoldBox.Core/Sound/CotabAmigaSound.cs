@@ -135,7 +135,9 @@ public sealed class CotabAmigaSound
     public bool SongPlaying => _voices.Any(v => v.Time != 0);
 
     /// <summary>The fanfare's chords are still to come (the program waits in command 14 until its last hold ends).</summary>
-    public bool FanfareBusy => _scheduled.Count > 0;
+    public bool FanfareBusy => _rendered < _fanfareEnd;
+
+    private double _fanfareEnd;
 
     /// <summary>The A500 output filter (<see cref="PaulaSynth.Filter"/>).</summary>
     public bool Filter
@@ -461,6 +463,24 @@ public sealed class CotabAmigaSound
             tick += 7 * holds[i];
         }
         Schedule(tick, Silence);
+        _fanfareEnd = Math.Max(_rendered, tick / (double)WaitClockHz * _sampleRate);
+    }
+
+    /// <summary>
+    /// The key beep <c>h0:39d72</c> (docs/re/sound.md §8.4): the music flag off (<c>h0:3a8f2(0)</c>), channel 2 at period
+    /// 0x12D, velocity 0x7F, until the 72 Hz clock is 5 past its reading at the call, then the channel off until 6 past,
+    /// then the music flag on. The program waits in it (about 83 ms); here it is timed from the call. Its callers: the
+    /// text prompt (a mouse click, Return on an empty field, a key that is not printable or past the field's length),
+    /// the number prompt (a value out of range), the yes/no prompt (when it opens, and a key other than Y / N), and the
+    /// insert-disk requester (not the Client's: no disks).
+    /// </summary>
+    public void Beep()
+    {
+        int tick = (int)Math.Floor(Seconds * WaitClockHz);
+        MusicOn = false;
+        Tone(2, 0x12D, 0x7F);
+        Schedule(tick + 5, () => Tone(2, 0, 0));
+        Schedule(tick + 6, () => MusicOn = true);
     }
 
     private void Schedule(int waitTick, Action action)

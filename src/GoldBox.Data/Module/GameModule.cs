@@ -378,6 +378,23 @@ public sealed class GameModule : IGameContent
         return _iconPairs;
     }
 
+    private (byte[] Game, byte[] Fight)? _cotabPalettes;
+    private bool _cotabPalettesRead;
+
+    /// <summary><c>art/amiga/cotab-palettes.json</c> (Curse's Amiga game and fight palettes, EGA order), or null.</summary>
+    public (byte[] Game, byte[] Fight)? CotabAmigaPalettes()
+    {
+        if (!_cotabPalettesRead)
+        {
+            _cotabPalettesRead = true;
+            if (Modules.File(CotabAmigaPalettesDocument.RelativePath) is { } p
+                && ModuleJson.Read<CotabAmigaPalettesDocument>(p) is { Game.Length: 48, Fight.Length: 48 } d
+                && d.Game.Concat(d.Fight).All(b => b is >= 0 and <= 255))
+                _cotabPalettes = ([.. d.Game.Select(b => (byte)b)], [.. d.Fight.Select(b => (byte)b)]);
+        }
+        return _cotabPalettes;
+    }
+
     private int[]? _textPens, _textHighlight, _row24;
     private Dictionary<string, int>? _callPens;
     private Dictionary<string, string>? _amigaStrings;

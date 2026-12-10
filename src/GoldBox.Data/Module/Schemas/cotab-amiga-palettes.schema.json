@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CotabAmigaPalettesDocument",
+  "type": "object",
+  "properties": {
+    "game": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "fight": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    }
+  },
+  "required": [
+    "game",
+    "fight"
+  ]
+}

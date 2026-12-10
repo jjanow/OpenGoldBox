@@ -91,14 +91,17 @@ a cure holds the lock DS:681F, adds 0x32 again for 14400 minutes and heals 1 HP 
 missiles only) halves the damage of any weapon or missile whose ITEMS byte 7 AND 0x81 is set, bashing or piercing
 (GBC: "half damage from blunt/piercing weapons"). The others agree with their handlers.
 
-**On Curse** (`EffectLabels.CotabTable`, set by `UseCotab` when a Curse game loads; s140): Curse keeps PoR's numbers
-for PoR's spells, but not for everything: its spell table gives 3 to Sticks to Snakes and 35 to Confusion, 0x32 is the
-hot Fire Shield (PoR's rot; `re/cotab-spells.md`, Cure Disease), 0x39 the engulf special, and the monster abilities
-above 53 are numbered anew (68 Feeblemind, 69 Invisibility to Animals). So on Curse only what is read is named: an id
-one of Curse's spells adds (spell table +0x0A, `rules/spells.json`) keeps PoR's label below 54 when it is not 3, 35 or
-0x32 (the same spell in both games), else takes the spell's name from the module (upper case, cut to 14; offensive
-spells bad, the rest good); the racial 97 and 107 keep PoR's (`cotab-character-format.md`); 0x32, 0x36 (cold) and 0x8F
-are `FIRE SHIELD`. Every other id shows as `EFFECT nn` until Curse's handler table (DS:6FC4) is read `[?]`.
+**On Curse** (`EffectLabels.CotabTable`, set by `UseCotab` when a Curse game loads; s140, by routine s142): Curse
+does not number its effects as PoR does (3 is Sticks to Snakes, 35 Confusion, 0x32 the hot Fire Shield, 0x39 the
+engulf special, 68 Feeblemind, 69 Invisibility to Animals …). Its handler table DS:6FC4 is read whole
+(`re/cotab-spells.md` §10 "The whole table"), so each id is labelled by the routine it runs: PoR's label where Curse
+runs PoR's handler of the same id (the same code, or changed only in layout, constants or a detail), the label of the
+PoR id whose routine it runs otherwise (0x45 PoR's 68: `INVIS. ANIMALS`; 0x90 PoR's 74: `HOLDING`), and for a new or
+changed routine a label of what §10 says it does (`STICKS>SNAKES`, `CONFUSED`, `FEEBLEMINDED`, `MINOR GLOBE`,
+`BERSERK`, `CLOUDKILL`, the specials' `ACID SPIT`, `RAYS`, `FIRE BREATH` …; resistances such as `NO MAGIC` and
+`SHOCK HEALS` under their heading). An empty routine whose ability the recalculation sets keeps the spell's word
+(`ENLARGED`, `FRIENDS`, `STRENGTH`). An id still unnamed takes the name of the Curse spell that adds it (spell table
++0x0A, upper case, cut to 14; offensive spells bad), else `EFFECT nn`, as PoR's unnamed ids.
 
 ## PARTY HUD
 

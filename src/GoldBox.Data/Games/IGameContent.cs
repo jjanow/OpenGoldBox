@@ -113,6 +113,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     byte[]? AmigaIconPairs() => null;
 
     /// <summary>
+    /// Curse's Amiga game and fight palettes in EGA order (48 bytes each; <see cref="Module.CotabAmigaPalettesDocument"/>),
+    /// or null without Curse's Amiga art.
+    /// </summary>
+    (byte[] Game, byte[] Fight)? CotabAmigaPalettes() => null;
+
+    /// <summary>
     /// The Amiga program's land's-recovery tables (its own colour map and generator; taken from the player's
     /// <c>program</c> at import, <see cref="Module.AmigaOverlandRecoveryDocument"/>), or null without the Amiga overlay:
     /// then Amiga tile sheets are not recoloured.

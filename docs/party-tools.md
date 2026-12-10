@@ -135,7 +135,7 @@ repeats Curse's program where PoR's repeats PoR's. Code: `CotabPartyTools` (Gold
 | Fix drain | Curse's Restoration `tpov_00c2:3d68` once per drained level (0xE7), with its two original bugs fixed as in the spell (`original-bugs.md`); needs the experience table (a module imported since s116 carries it) |
 | Race hack | the race byte 0x74 (Curse's races are PoR's numbers); Curse's level limits (`CotabTraining.AtRaceLimit`) then let a former demi-human rise |
 | Class conversion | not listed: GBC's conversion is a PoR hack for paladins and rangers, which Curse has |
-| Inventory copy | as on PoR (the 63-byte items are the same); the 16-item stop is PoR's, Curse's own carry limit not read `[?]` |
+| Inventory copy | as on PoR (the 63-byte items are the same), and so is the 16-item stop: Curse's carry test `tpov_00af:324b` refuses an item past an item count of 15 (`re/cotab-shops.md`; its weight test is not the tool's, as on PoR; s142) |
 
 After each tool the member is recalculated by Curse's item recalculation `tpov_00ed:0c20` (the kit's), not PoR's START
 0x1758; AUTO-AMMO's top-up uses it too. AUTO-IDENTIFY, QUICK OFF AFTER FIGHTS (Quick 0x198, NPC 0xF7) and SORT ITEMS

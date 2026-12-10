@@ -219,7 +219,10 @@ else
         {
             player.Sound = audio;
             if (content.CotabAmigaSound() is not null)
+            {
                 player.CotabAmigaCommand = audio.CotabCommand;
+                TextRequest.Refused = audio.CotabBeep; // the Amiga's key beep on a refused key (sound.md §8.4)
+            }
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }

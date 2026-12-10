@@ -144,8 +144,8 @@ public sealed class ClientAudio : ISoundSink, IDisposable
 
     /// <summary>
     /// Curse's Amiga sound command (<c>h0:2ed98</c>, docs/re/sound.md §8.1) for the Amiga port's own calls the DOS
-    /// program has no cue for: 14 the start-up fanfare, 16 / 17 songs 1 / 2 (the loot screen, the party destroyed), 255
-    /// stop. Only on the Amiga device with Curse's Amiga data.
+    /// program has no cue for: 14 the start-up fanfare, 16 / 17 songs 1 / 2 (the loot screen and the end game's spirit, the
+    /// party destroyed), 18 the wait for the song's end, 255 stop. Only on the Amiga device with Curse's Amiga data.
     /// </summary>
     public void CotabCommand(int word)
     {
@@ -157,6 +157,15 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                 return;
             Log($"amiga cotab {word}");
             _cotab.Command(word);
+        }
+        // Command 18 (h0:2ef54) waits while a song voice is active: the logic thread does too (the end game's spirit,
+        // h0:2cac0; capped well past song 1's 3.88 s).
+        if (word == 18 && Environment.CurrentManagedThreadId != _uiThread)
+        {
+            var started = Clock.Elapsed;
+            while (Clock.Elapsed - started < TimeSpan.FromSeconds(10) && CotabSongPlaying)
+                Thread.Sleep(5);
+            return;
         }
         // Command 14 waits on its own clock until the last chord's hold ends (h0:39d3c): the logic thread does too.
         if (word == 14 && Environment.CurrentManagedThreadId != _uiThread)
@@ -170,6 +179,16 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                 Thread.Sleep(5);
             }
         }
+    }
+
+    /// <summary>Curse's Amiga key beep (<c>h0:39d72</c>, <see cref="CotabAmigaSound.Beep"/>): only on the Amiga device.</summary>
+    public void CotabBeep()
+    {
+        if (_cotab is null)
+            return;
+        lock (_lock)
+            if (_device == ClientSoundDevice.Amiga)
+                _cotab.Beep();
     }
 
     /// <summary>Curse's Amiga song still playing (command 18 waits on it; <see cref="CotabAmigaSound.SongPlaying"/>).</summary>

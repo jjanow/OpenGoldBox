@@ -673,9 +673,12 @@ public sealed partial class PorGame
         var d = Backdrop();
         int ev = BackdropEvent();
         int hour = GameClock.First(Memory) is { } c ? Memory.Read((ushort)(c + GameClock.Hours)) : 0;
-        // The Client draws the EGA branch (DS:5000 = 1).
+        // The Client draws the EGA branch (DS:5000 = 1). The Amiga's backdrop (h0:375ba, s142) fills the same three bands
+        // with the same colours as Amiga pens (its sky table h1:0E48 is DS:0A8A through the game palette's EGA order,
+        // the ground pen 8), so under the Amiga art the fills take the SKY pictures' run: DOS's colours in the Amiga's RGB.
+        int run = Art.ViewPicture("SKY", 252) is (_, var sb) ? sb : 0;
         foreach (var fill in CotabBackdrop.Fills(1, CotabBackdrop.Bands(d.Sky, d.Horizon2)))
-            f.FillRect(x, y + fill.Y - CotabBackdrop.ViewTop, ViewRaster.ViewPixels, fill.Rows, fill.Colour);
+            f.FillRect(x, y + fill.Y - CotabBackdrop.ViewTop, ViewRaster.ViewPixels, fill.Rows, (byte)(run + fill.Colour));
         foreach (var pl in CotabBackdrop.Pictures(1, d.Sky, ev, facing, hour))
         {
             int id = pl.Picture switch
