@@ -279,6 +279,19 @@ public class CampTests
         Assert.Equal([new CampEffectLine(1, 1, false), new CampEffectLine(0, 9, true), new CampEffectLine(0, 55, false)], lines);
     }
 
+    [Fact]
+    public void Display_on_Curse_labels_five_more_effects_and_leaves_out_effect_13()
+    {
+        // tpov_009d:103a (read s151): PoR's spell-effect ids without 13, PoR's labelled ids and 63, 68, 69, 73, 77.
+        var sp = new CampSpells(Table((1, 0, 1, 1)), _ => false);
+        var c = Member();
+        foreach (byte id in new byte[] { 13, 63, 68, 69, 73, 77, 4, 3 })
+            c.Effects.Add(Effect(id, 0));
+        Assert.Equal([63, 68, 69, 73, 77, 4], sp.Display(c, cotab: true).Select(l => (int)l.EffectId));
+        Assert.Equal([13], sp.Display(c).Select(l => (int)l.EffectId).Take(1)); // PoR's list: 13 is a Funky effect
+        Assert.Equal([4], sp.Display(c).Where(l => !l.Funky).Select(l => (int)l.EffectId));
+    }
+
     // ---- Party order and drop -------------------------------------------------------------------------------------
 
     [Fact]

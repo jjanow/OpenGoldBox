@@ -43,6 +43,9 @@ public class CotabTraceCompareTests(ITestOutputHelper output)
     [InlineData("mapless_35", 1)]      // tavern, back to 32 by NEWECL; the map is not in memory after this Load
     [InlineData("mapless_48", 0)]      // LOADCHAR, FINDITEM, DESTROY ITEMS, then disk 1 / script 80
     [InlineData("combat", 0)]          // CLRMON, LOADMON, COMBAT (host), the step and vector 1 after the fight
+    [InlineData("encmenu", 1)]         // ENCMENU in 3D: Advance, Advance, Combat at distance 0 (s151)
+    [InlineData("encmenu_overland", 0)] // ENCMENU on the overland at the Load (s151)
+    [InlineData("camp_newecl", 0)]     // interrupted rest: vector 3's NEWECL, followed at the next key (s151)
     public void Trace_matches(string name, int rolls)
     {
         var s = CotabGoldenTraces.Find(name)!;

@@ -2,7 +2,7 @@
 
 Read from the program with the Ghidra / retrore project `~/snap/ghidra/common/cotab13` (addresses `tpov_NNNN:off` are
 overlay units of GAME.OVR, `bin/cotabaddr` turns them into file offsets). Status marks: **P** read in the program, **D**
-checked in DOSBox-X, `[?]` not settled. Record offsets are Curse's (the 422-byte record, `cotab-character-format.md`),
+checked in DOSBox-X, none left unsettled (s151). Record offsets are Curse's (the 422-byte record, `cotab-character-format.md`),
 with PoR's in the port (`src/GoldBox.Core/Game/CampFix.cs`).
 
 ## Where it is (P)

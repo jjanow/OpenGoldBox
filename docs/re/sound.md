@@ -650,15 +650,41 @@ file offset. Routine pairs: cotab-routine-ledger.md, "START segment 0699".
   (PoR stalls 59–110 ms on every auto-stop sound, §2.4) and every tune plays to its end (§6.1 lengths) or until the
   next command restarts the voices. There are no resident brackets (no set auto-stop routine).
 - **Ctrl-S** (root:6812, key 13h): sound on → DS:5C05 = mode, command 0, mode = 2; sound off → if DS:5C05 is in the
-  set at 0x083F:00E2 `[?]` (not read; 0 or 1 expected), mode = DS:5C05 and command 1. The timer keeps running.
+  set CS:00E2 of root:6812's segment 0x0670 (root:67E2, 32 bytes `03 00 …`: **{0, 1}**, read s151; the System set
+  test root:9CE7), mode = DS:5C05 and command 1. So Ctrl-S never turns sound on when the configuration chose none
+  (mode 2 from the start). The timer keeps running.
   The stop command root:6700 (PoR START 0x8990; called from root:6812 and the DAX loader's error path) sets mode =
   DS:5C05 and sends command 255 (uninstall) before the program ends.
 - **Disk loads.** The DAX block loader root:64A8 (PoR START 0x8736) sends command 0 before it reads and command 1
-  after: a DAX load cuts the running tune. Ten places load overlay units by calling a unit head (the unit's
+  after: a DAX load cuts the running tune. Not followed, settled by rule (b) (s151): the Client reads no blocks, and
+  whether a tune still sounds when one is read is the machine's time from the cue to the read (the drawing in
+  between, the disk), which the Client does not keep (s40); the readers also skip a block already loaded (the
+  picture reader `tpov_0110:0103` by DS:72A4), so the cut falls where a machine's pace puts it (the skip read for the picture reader
+  only). The seed-0 demo fight in DOSBox-X (§6.3 "D, the demo fight") cut no tune. A script's sound right before a
+  read (s151, `tools/scripts/cotab_sound_before_load_scan.cs`, every ECL block, every jump after the call followed
+  for 40 instructions; a RETURN to a caller is not followed): none.
+  The 19 `CALL $B200` (9 blocks of ECL2–ECL6, the scripted walks) all play the step ($03DE never 10: tune 9, 33.8 ms),
+  and each is followed by `CALL $2E10` (`tpov_003c:2f23`'s view redraw: `tpov_0116:07a5`, `tpov_010d:00ba`,
+  `tpov_00ed:2b66`, `tpov_0116:06a2`, none reaching root:64A8, retrore callgraph) and DELAY (`root:57f9`, game speed ×
+  100 ms) before any read (each path starts with them); within the 40 instructions two paths reach a read, after the walk's loop
+  ends (ECL3 block 16 $996B: SETUPMON,
+  then PICTURE after an HMENU; ECL4 block 34 $8133: PICTURE). So the step is over before the read at any speed above
+  0, and at 0 the redraw's machine time decides: the same rule (b). Ten places load overlay units by calling a unit head (the unit's
   routine 0, which far-calls other unit heads: tpov_0060, 00A7, 0116, 003C, 0048, 0109, 0042, 0045, 0057, 011C)
   inside a bracket "if DS:5C06: command 255; call; if not DS:5C06: CS:00D4" (START 0x12D–0x2B3 in the main
   program, OVR 0x2125–0x2391 in tpov_003C:17E4): the timer is off while GAME.OVR is read, the tune is cut, and the
-  install puts tune 0 on both devices. Why the unit heads are called there (preloading) is `[?]`.
+  install puts tune 0 on both devices. Why the unit heads are called there (read s151): a unit head does nothing but
+  make the overlay manager read units: `tpov_0109:0000` is `push bp; mov bp,sp; pop bp; retf`, `tpov_0048:0000`
+  only far-calls the heads of tpov_00BA, 00AF, 0104, 00ED, 004C and 0130. So the brackets read those units from
+  GAME.OVR while the timer is out, and the work itself (`tpov_0048:06e7`, `tpov_0042:0dd9`, `tpov_0045:17a2`) runs
+  after the install. In COMBAT (`tpov_003C:17E4`, ECL opcode 0x24, its one caller the ECL dispatch `:33a2`) the
+  brackets come before the shop, temple, after-combat step or fight and after it; in the fight branch the second
+  bracket encloses the after-combat step itself (`tpov_0045:0000` then `:17a2`, then the install: a cue there, e.g. a
+  cast from `tpov_00c2:12e1` in its call tree, programs the driver with the timer out and the install's tune 0
+  replaces it unheard) and a third follows. Whatever still sounds at a bracket is cut. The Client:
+  `ISoundSink.OverlayLoad` / `OverlayLoadBegin` / `OverlayLoadEnd` (`EncounterHost.Combat`, `ClientAudio`: command
+  255, then the install; test `EncounterHostTests.Curses_combat_cuts_the_sound_around_its_unit_loads`). The start-up's brackets (START
+  0x12D–0x2B3) come before any sound: nothing to cut.
 - E: `por_sound_oracle.py --commands` on Curse's files (fixture `cotab/program-v1.3/sound_commands.json`: 300 cases,
   2174 operations, 137,606 ticks; modes 0 / 1 / 2, every word 0..22, 255, 300, the bracket, installs, long ticks;
   INT 21h 2Ch is not served, and no run asked for it). `PcSoundPlayer` with `PcSoundCommandUnit.Cotab13` matches
@@ -677,7 +703,7 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 | 25AC | 255 | stop | main program START 0x136–0x2A2 and tpov_003C:17E4 (overlay-load brackets, §6.2); stop command root:6700 | new: the brackets |
 | 25AE | 0 | silence | START 0x155 / 0x34D (main program), DAX loader 0x64DA, Ctrl-S off 0x6858 | PoR: no caller |
 | 25B0 | 1 | gate on | DAX loader 0x651C / 0x6637 / 0x66D1, Ctrl-S on 0x687E, code wheel OVR 0x4AD9 | PoR: no caller |
-| 25B2 | 2 | 1 | cast OVR 0x2F4EF (tpov_00C2:12E1, spell not 47 / 51); 0x2FB42 (tpov_00C2:1B24, paired with PoR 0x28799, which is not PoR's Hold Person bracket; role `[?]`) | `[?]` |
+| 25B2 | 2 | 1 | cast OVR 0x2F4EF (tpov_00C2:12E1, spell not 47 / 51); 0x2FB42 (tpov_00C2:1B8D in `:1b24`, the per-target loop of the hold-type spells (PoR's 0x28670 loop): each further target, from the last to the first, gets cue 25B2 and the flight `tpov_00ed:1aa4`(30 ms, 4 frames, cell 0x12) from the caster DS:6520; read s151; `FightSpells.CotabHoldTargets`) | the further targets, as PoR's |
 | 25B4 | 3 | 2 | effect message OVR 0x398B9 (tpov_00ED:218A; PoR START 0x2B8B) | same |
 | 25B6 | 4 | 3 | effect message OVR 0x398AE | same |
 | 25B8 | 5 | 4 | body routine OVR 0x40EBC / 0x40F5B (tpov_0121:0E6F; PoR 0x3154B); code wheel failed OVR 0x4AE2 | new: code wheel |
@@ -691,15 +717,84 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 | 25C8 | 13 | **12** | the introduction OVR 0x809 (tpov_0039:0632; PoR 0x6FB), after the `title` picture is drawn | **new**: PoR never plays tune 12 |
 | 25CA | 14 | 13 | nothing | as PoR |
 
-- **Missile routine** (tpov_008D:2BF1, OVR 0x15F59): tune 11 plays at its entry (PoR: tune 5 when the missile
-  leaves, tune 11 when it arrives). After the flight a switch on the byte [bp−3] (from the near call OVR 0x15D24)
-  picks the second cue: 2 / 7 / 14h → cue 25C0 (tune 8), 55h / 56h → 25BA (tune 5), 65h / 2Fh / 62h → 25BA, the
-  last case 25C0; one path plays 25C6 again (0x16032). What the byte is (a missile kind or icon) `[?]`.
+- **Missile routine** (tpov_008D:2BF1, OVR 0x15F59; read again s151): tune 11 (25C6) plays at its entry (PoR: tune
+  5 when the missile leaves, tune 11 when it arrives). The second cue comes **before** the flight `tpov_00ed:1aa4`,
+  picked by the **item's type** (+0x2E of the record passed in: the ammunition, or the weapon of type 0x2F / 0x65;
+  the near call OVR 0x15D24 is the direction `:29bc`, which only picks the arrow's picture): the arrow types 9, 15h,
+  1Ch, 1Fh, 49h, 64h → 25C6 again (0x16032), 2 / 7 / 14h → 25C0 (tune 8), 55h / 56h and 2Fh / 62h / 65h → 25BA
+  (tune 5), any other → 25C0. Nothing is cued after the flight: the second tune restarts the voices at once and is
+  the one heard through the flight. The Client did PoR's order (tune 5, the flight, tune 11) until s151:
+  `Fight.MissileFlightCotab` / `CotabMissileCue` (test `SoundHookTests.A_curse_missile_cues_twice_before_its_flight`).
 - **Curse adds** tune 12 (the title) and plays tunes 0 / 1 commands (silence, gate on) and the stop around loads.
   **Curse drops** the bump's impact and every auto-stop cut. Tunes 13–20 are still never played; the cue table
   still ends at tune 13.
-- Not checked in DOSBox-X yet `[?]`: the title's tune, a full-length tune in exploring (step: 9 / 17 ticks), the
-  Ctrl-S path.
+- **D, the demo fight (s151; DOSBox-X EGA 3000 cycles, `CURSE.CFG` sound letter P, `[mixer] nosound=false`,
+  `[speaker] pcspeaker=true` through `CONF_EXTRA`, recorded from its own null sink with `parec`; the Client
+  `--sound speaker`, `client_xvfb.sh audio` (stereo 44.1 kHz); both seeded as in `cotab-start-menu.md` "The demo fight
+  with one seed": `cotab_dosbox_game.py --seed0`, `--seed 0 --combat-seed 0`, `d` at the first title; edges compared
+  by script, a level above half the peak).** The same sounds in the same order on both sides (DOSBox-X / Client):
+  step one 27.46 ms pulse / 27.46; Grendel's sling: tune 5 (25BA) heard from the missile's start, 633.6 ms in
+  DOSBox-X, where the flight lasted until the miss 0.97 s later, cut at 435 ms by the miss in the Client (its flight
+  is shorter: machine time, §2.4); miss (tune 8) 37.5 ms at 1225 Hz / 38.0; impact (tune 6) 274.5 ms, 290 edges,
+  ~596 Hz / 273.4, 290; body (tune 4) 743.5 ms, ~98 Hz / 743.6; damage (tune 2) 147.3 / 147.9 ms; after the fight
+  the introduction's tune 12 (25C8) 452.0 / 452.0 ms, 86 edges each. Edge for edge the tunes agree to 0.02–0.4 ms
+  except where a divisor changes: there one half period stands on one side of the change in DOSBox-X and the other
+  in the Client (1–3 places a tune, a 1–2 ms shift), the phase of PIT channel 2 against the timer tick, which the
+  program never resets (the timer stays installed): machine state, settled by rule (b) as §2.4's onset phase. The
+  steps of a creature's walk on the combat map came 97–283 ms apart in DOSBox-X (drawing time: no Delay (`root:868c`,
+  `:57f9`) in `tpov_008d:0748`, the AI step `tpov_005a:09d1` or the party's move `tpov_0057:0b26`) and one frame
+  (17 ms) apart in the Client, where the restarted step tune sounds as a short buzz instead of separate clicks. The
+  Client had waited for each Curse tune's end (up to 0.5 s) since s150, PoR's auto-stop wait, which Curse's command
+  does not have: removed s151 in `ClientAudio.Cue` (and the QoL Instant skip, which dropped the missile's second
+  cue). The walk is held at the program's pace (s151, the s119 / s123 rule, not s40's: Curse's sound command never waits,
+  so there is no other pace to play): `CombatChooser.CotabAiStepInstructions` = 120,000 instructions per AI step,
+  40 ms at 3000 cycles, before each step's sound, seen or unseen, kept on a due-time clock so whole-frame pauses
+  average out (an overrun carries, never more than one step's time). Derived from DOSBox-X, not counted (the step's drawing runs through the picture buffer with the
+  creatures' own icons; the AI's target search `tpov_005a:0db1` and step `:09d1` have no delay: `:1269`'s and
+  `tpov_00e3:0e47`'s holds come only with a key or an effect message): an unseen dragon's steps 38–42 ms apart, Rustle's
+  plain steps 34–38 ms. **Drawn steps (s151):** a step drawn mirrored (facing 4–7, START 0x464:0x15C7's
+  mirrored copy; that the copy is what costs is inferred from the times, not read in the drawing routine), one that
+  scrolls the view, or the dragon's 2 × 2 icon takes longer, and that is the drawing's machine time too (no wait on
+  the path): `CombatChooser.CotabAiDrawnStepMs` = the plain step's 120,000
+  instructions + 54,000 for each cell past the first + 138,000 per cell drawn mirrored + 360,000 for a scroll with the
+  mirrored cells once more, at 3000 cycles. Fitted to DOSBox-X EGA at 3000 cycles (this demo fight, step sound to step
+  sound; three walks, Rustle's 9 steps, Cynthia's 6 and the dragon's 18, paired with the Client's by count; not
+  counted instruction by instruction), measured / model ms:
+  one-cell icons plain 34.2–38.0 (×6) / 40, mirrored 84.5 (×3) / 86, scrolled 151.7 / 169.0 / 160, mirrored and
+  scrolled 245.0 / 245.1 / 252; the dragon plain 84.5–97.2 (×5) / 94, mirrored (stepping south) 270.4–283.1 (×6) /
+  278, mirrored and scrolled 629.5 / 582. Settled s151 (rule s126 (b), drawing time is machine time; the fitted holds above are the 3000-cycle pace): an eastward dragon step at 211.2 ms (model 94), the dragon's first
+  step back in view at 426.7 ms (the facing's own scroll `tpov_0121:0b3f` before the step, a kind not held; the
+  Client holds 278), and the kinds never measured (the dragon scrolled unmirrored, other icon sizes: the same terms
+  are applied). The Client after the change (sound log, placed samples): every paired step within
+  a frame of DOSBox-X but those two (e.g. Rustle 40 / 40 / 86 / 160 / 40 / 40 / 167 / 40 against 34.2 / 37.6 / 84.5 /
+  169.0 / 38.0 / 34.2 / 151.7 / 38.0). **The broken restart (s151, fixed):** the step tune turns the speaker's gate
+  off on its 8th tick (33.8 ms); a restart before that tick leaves the gate on, and the PIT's running half-cycle
+  carries the old tune's later counts (5.1 ms high, 5.2 low, 6.7 high, the s151 capture's fragments; restarts 16–28 ms
+  after the last always break, at 33.3 ms it depends on the tick's phase, from 34.2 ms, DOSBox-X's shortest, never:
+  `SoundCallTimelineTests`). The cause: the pace's pauses end on frames, so the steps' sounds came 33 / 50 ms
+  apart around the 40 ms due time; the fix confirmed by the capture: the step's sound is placed in the audio at its
+  due time (`ClientAudio.NextCallLate`). With it a second hazard is removed, not seen alone in a capture: a cue was
+  applied at the render cursor, two or three 60 Hz buffers ahead by a varying amount, so a gap could shrink by a
+  buffer (16.7 ms); `SoundCallTimeline` places Curse's calls keeping their time gaps (never before the cursor, at
+  most the output's 3-buffer lead later, a call 0.25 s after the last at the cursor as before). A first run with the
+  timeline alone still broke 6 of 53 steps, all placed 33.3 ms after the last. Rerun (same seed,
+  Client audio, 53 steps in the capture): every step one whole 27.46 ms pulse; the shortest placed gap 40.0 ms. The other cues land as before (a call after a pause at the
+  cursor). **D, exploring (s151; the same DOSBox-X set-up, save A: title
+  Return, any wheel answer, L, A, B, Return, Return; party at 7,13 in the closed opening room):** a refused step (Up
+  into the walls, ten times) sounds nothing (no bump tune in Curse, §6.3); each turn is one 27.46 ms pulse; Ctrl-S
+  off, two turns silent, Ctrl-S on, two turns heard again (as root:6812 reads). The Client (save A, the same keys
+  through `client_xvfb.sh`): no sound on the refused steps, the turn pulse 27.46 ms. Its Ctrl-S, settled s151: xdotool
+  lets Control_L go 12 ms before `s` (xev on Xvfb), so a frame saw `S` alone with the key still down and the Client
+  took it as a new S press (Search) after the Ctrl-S had muted; a key held through a modifier change is no press
+  (`ActionInput.HeldThrough`, as the BIOS types a key only when it goes down; test). Rerun with a shot after each key
+  (L, R, R, Ctrl-S, L, L, Ctrl-S, R, L, L): all ten keys taken (E → N … W as the keys say), Search never on, six
+  turn sounds logged: the three before the first Ctrl-S and the three after the second; the two between are muted,
+  as in DOSBox-X. The earlier run's missing cues were those muted turns plus one Right it never took (its facing
+  ended N, not E), not a sound fault. Exploring pace at 3000 cycles (s151, save A, the same keys, key down to the screen's
+  change, frames grabbed at ~2000/s on both sides): a turn 148–150 ms in DOSBox-X against 23–29 ms in the Client (the
+  same 4391 / 1346 changed pixels), the step west into 6,13 165 ms to the view against 87 ms. The Client is the faster
+  one on these keys (a walk after a camp itself was not measured). Whether the exploring view's drawing time should be
+  held at 3000 cycles, as the fight's steps now are, is a question for the user (s151), not decided here.
 
 ### 6.4 Module and engine
 
@@ -712,8 +807,12 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   `StartUp()` whenever it makes a player (`ClientAudio.SetDevice`: the program's start-up, START 0x126 on Curse,
   0x45B2 on PoR). Until s150 it never did, and since Curse's command never installs the timer, Curse's PC speaker and
   Tandy were silent (Xvfb s150: a step from save A peaked at 0 before, 10,875 after). Ctrl-S is the Client's mute:
-  turning sound back on makes a new player, which runs the start-up again. Not modelled: the install after each
-  overlay load (CS:00D4) also programs tune 0 on both devices, cutting whatever sounds (§7).
+  turning sound back on makes a new player, which runs the start-up again. The install after each overlay load in
+  COMBAT (CS:00D4, after command 255) cuts whatever sounds: `ISoundSink.OverlayLoad` (s151, §6.2). Not followed:
+  the DAX loader's command 0 before each block read (root:64A8, its ledger row N), settled by rule (b) where work comes
+  between the cue and the read (§6.2 "Disk loads"; no script sounds right before a read: the s151 scan there).
+  `Cue` for Curse's unit goes through `SoundCallTimeline` (s151, §6.3 "D, the demo fight"): placed in the rendered
+  stream at its time, so restarts keep their gaps.
 - Amiga Curse's sound: §8 (another port, its own players).
 
 ## 7. Open `[?]`
@@ -725,9 +824,12 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 - Amiga (§5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
   tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
 - Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6).
-- Curse (§6): what selects the missile routine's second cue; why the overlay-load brackets call the unit heads; the
-  Ctrl-S set at 0x083F:00E2; the overlay-load install's tune-0 cut (the Client has no overlay loads; which loads
-  come during a sound); no DOSBox-X check yet.
+- Curse (§6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
+  overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, §6.3; the DAX loader's command 0 settled by
+  rule (b), no script sound right before a read (scan), §6.2 "Disk loads"; the broken restart fixed, §6.3). The drawn steps'
+  two outlying times (211 ms, and 427 ms after the facing's own scroll), the kinds never measured (the dragon scrolled
+  unmirrored, other icon sizes) and the mirrored copy as the cost (inferred from the times) are settled s151 by rule
+  (b): drawing time is machine time, played by the fitted holds at the 3000-cycle pace (§6.3 "D, the demo fight").
 
 ## 8. Curse of the Azure Bonds Amiga v1.0 (P)
 

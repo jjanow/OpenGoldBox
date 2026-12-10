@@ -64,6 +64,26 @@ public static class CotabGoldenTraces
         new("combat", "Load I, Up (fight: Q×6, N, Return, E, N)", "SAVGAMI.DAT",
             [new LoadSaveAction("SAVGAMI.DAT"), new CotabStepAction(1, 3, 4)],
             ["trace_combat/trace.txt"]),
+        // K (s151): script 16 at 10,3 S, vector 0 = $90BC (block 16's own SAVE #18 → $7EE1; ENCMENU #18, #2, #18 …;
+        // SAVE #255 → $7EE1), its ONGOTO at $915B replaced by COMPARE [$7F79], #1; EXIT. Up: the menu at distance 2,
+        // Advance (reaction 1: close in), Advance, then Combat at distance 0 (the parley menu; reaction 2 → 1); then
+        // the step to 10,4 and vector 1. The encounter opcodes run in the EncounterHost (Curse's ENCMENU rules).
+        new("encmenu", "Load K, Up (ENCMENU: A, A, C)", "SAVGAMK.DAT",
+            [new AnswersAction(3, 3, 0), new LoadSaveAction("SAVGAMK.DAT"), new CotabStepAction(10, 4, 4)],
+            ["trace_encmenu/trace.txt"], Encounters: true),
+        // L (s151): the overland script 80 with vector 4 = $9D5A (test code: script 80's own SAVE #0 → $4BE6,
+        // LOADFILES and PICTURE 121; PRINTCLR of ECL2 block 1's $8050; ENCMENU #18, #2, #18, [$7F79], reactions 0, 2,
+        // 1, 1, 4, texts "", "", block 16's distance-2 text; COMPARE [$7F79], #1; GOTO $8024): the menu at the Load,
+        // Combat, then script 80's init on to its menu.
+        new("encmenu_overland", "Load L (ENCMENU on the overland: C)", "SAVGAML.DAT",
+            [new AnswersAction(0), new LoadSaveAction("SAVGAML.DAT")],
+            ["trace_encmenu_overland/trace.txt"], Encounters: true),
+        // M (s151): script 1 at 7,13 E, vector 2 = $9DD0 (SAVE #1 → $7ED2, SAVE #100 → $7ED3: every rest tick is
+        // interrupted), vector 3 = $9DE0 (NEWECL 2). E, R, H, A, R (the rest is interrupted: vector 3, NEWECL 2), then
+        // Up: block 2's vector 0, the switch (vectors 4, 0, 1) and no step (tpov_003c:3758); waits at block 2's menu.
+        new("camp_newecl", "Load M, E, R, H, A, R (interrupted), Up", "SAVGAMM.DAT",
+            [new LoadSaveAction("SAVGAMM.DAT"), new CotabCampAction(true), new CotabStepAction(8, 13, 2)],
+            ["trace_camp_newecl/trace.txt"], Encounters: true), // CALL $2E10 reads the event byte at 9,3 again
     ];
 
     public static CotabTraceScenario? Find(string name) => All.FirstOrDefault(s => s.Name == name);

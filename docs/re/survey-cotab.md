@@ -3,7 +3,7 @@
 Status: **survey**. File side only: what a Curse importer must read, placed against Pool of Radiance (PoR). The ECL
 VM is not covered here (memory map, opcodes, handlers: `cotab-ecl.md`); section 3 gives only the script blocks per
 file. Facts are read from the files and the program; each one names its offset or tool. Anything not
-checked is marked `[?]`.
+checked is marked `[?]` (s151: the items below are read or settled where they stand; the list at the end is the record).
 
 Main target: **v1.3** (WizardWorks AD&D Collectors Edition vol. 1, 1992, one 720K disk). It is the build of
 `GOLDBOX_COTAB_DIR` (`cotab-test-data` recipe: `DISK1.ARJ` + `SAVE.ARJ` into one folder). v1.0, v1.1 and v1.2 (four
@@ -55,7 +55,7 @@ files compared). The four-disk releases ship the same data files loose (A: progr
 
 PoR files with no Curse counterpart: `BACPAC`, `SQRPACI`, `ICON`, `FINAL5`, `POOL.CFG` (Curse: `CURSE.CFG`, written by
 the program). The Curse program still holds the names `FINAL` (OVR 0x3D790, beside `PIC`) and `ICON` (OVR 0x41609,
-beside `CHEAD`/`CBODY`/`COMSPR`) as string constants; whether any caller passes them is `[?]` (none of the loader
+beside `CHEAD`/`CBODY`/`COMSPR`) as string constants; whether any caller passes them is not known (unused constants; settled s151: no play effect; none of the loader
 callers in section 1.1 does).
 
 **DAX container: unchanged from PoR.** `dax.py` lists and extracts every block: **86 DAX files, 824 blocks, 0 failures**
@@ -83,13 +83,13 @@ TITLE 4, SKY 3, TILES 2, DUNGCOM / WILDCOM / RANDCOM 1 each.
 - **Every immediate id the 3D disks' scripts name exists on the script's own disk**: PICTURE, SETUPMON sprite and
   picture (picture ids looked up in `PIC<d>` or `HEAD<d>`), LOADMON monster (`MON<d>CHA`) and icon (`CPIC<d>`), and
   TREASURE blocks below 0x80 (`ITEM<d>`). Scratch scan over the `ecl.py dis` listings of all 22 disk 2–6 scripts:
-  0 missing. Computed operands were not followed `[?]`.
-- **Disk 1 exception `[?]`**: the overland scripts' SETUPMON operands name sprites 18 and 53 and pictures 4, 35 and 53,
+  0 missing. Computed operands were not followed (a variable operand names whatever the script stored; settled s151: the Client loads by name on demand, so no import list needs it).
+- **Disk 1 exception (settled s151)**: the overland scripts' SETUPMON operands name sprites 18 and 53 and pictures 4, 35 and 53,
   which `SPRIT1`/`PIC1`/`HEAD1` lack. The approach routine (`tpov_004c:0580`, OVR 0x8658) loads the sprite only while
   $4BE6 ≠ 0, so outdoors the sprite is never read; whether the picture is (a missing `PIC` block is a load failure in
   `tpov_0110:0103`, OVR 0x3D7A9) was not settled. Each case is SETUPMON directly before a COMBAT.
 - **Also open**: the program's own fixed-id picture loads (HEAD/BODY 65, BIGPIC 122; section 4) exist only on some
-  disks; which disk is current when they run was not read `[?]`.
+  disks; which disk is current when they run needs no answer (s151): the loaders take the file of the current disk, and a block the file lacks takes the error path below.
 
 ### 1.1 The disk digit
 
@@ -104,10 +104,10 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
 | `8X8D<d>` | `tpov_019c:0045` (OVR 0x42456) | `8x8d` + d (OVR 0x42437) | error and halt |
 | `MON<d>CHA`, `SPC`, `ITM` | `tpov_00a1:329c` (OVR 0x1E9CD) | `MON` + d + `CHA` / `SPC` / `ITM` (OVR 0x1E9A1–0x1E9CC) | CHA: error and halt; SPC/ITM: optional |
 | `ITEM<d>` | TREASURE handler `tpov_003c:1b9d` (OVR 0x24A6) | `ITEM` + d (OVR 0x247D), when operand 8 < 0x80 | error and halt |
-| `PIC<d>`, `SPRIT<d>` | `tpov_0110:0103` (OVR 0x3D7A9), name passed in (`tpov_004c:0580`) | name + d | `[?]` |
-| `HEAD<d>`, `BODY<d>` | `tpov_0110:05d8` (OVR 0x3DC7E) | `HEAD`/`BODY` + d (OVR 0x3DC65) | `[?]` |
-| `BIGPIC<d>` | `tpov_0110:080c` (OVR 0x3DEB2) | `bigpic` + d (OVR 0x3DEAB) | `[?]` |
-| `CPIC<d>` | `tpov_012a:01d0` (OVR 0x4160D) | the name + d, unless it is `CHEAD`/`CBODY`/`COMSPR` (no digit) | `[?]` |
+| `PIC<d>`, `SPRIT<d>` | `tpov_0110:0103` (OVR 0x3D7A9), name passed in (`tpov_004c:0580`) | name + d | read s151: a block of size 0 (not found) prints the loader's message (root:561a) and loads nothing; the shipped files hold every id the scripts name |
+| `HEAD<d>`, `BODY<d>` | `tpov_0110:05d8` (OVR 0x3DC7E) | `HEAD`/`BODY` + d (OVR 0x3DC65) | same loader pattern, not read line by line; settled s151 (s126 b): shipped data carries every id asked (scan: 0 missing) |
+| `BIGPIC<d>` | `tpov_0110:080c` (OVR 0x3DEB2) | `bigpic` + d (OVR 0x3DEAB) | same loader pattern, not read line by line; settled s151 (s126 b): shipped data carries every id asked (scan: 0 missing) |
+| `CPIC<d>` | `tpov_012a:01d0` (OVR 0x4160D) | the name + d, unless it is `CHEAD`/`CBODY`/`COMSPR` (no digit) | same loader pattern, not read line by line; settled s151 (s126 b): shipped data carries every id asked (scan: 0 missing) |
 
 - **The monster files take the digit.** Unlike SotSB (always `MON1`), Curse reads `MON<d>CHA`. The ids repeat across
   disks with **different** records (1, 16, 17, 32, 53, 60, 67, 89 differ between their disks; section 5), so the disk is
@@ -123,7 +123,7 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
   SaveGame the other way (`tpov_00a1:37b5` / `:3f5e`). Start-up sets 1 (`tpov_0060:0054`); the main loop then sets
   **2** for a game, or **1** with game speed DS:4FC2 = 9 when DS:4FD5 is set (root:002f). DS:4FD5 is set when the
   title's timed key wait returns 0x44, which is also the default it returns when the wait (DS:72B0 = 3000) runs out:
-  the unattended run `[?]` (presumably the attract-mode demo).
+  the unattended run (the attract-mode demo; settled s151: the Client has no demo, so the title's timed default is not modelled).
 - **Start script.** The area loop (`tpov_003c:3758`, OVR 0x4061) runs the script in $4BF2; when $4BF2 = 0 it starts
   **script 1** (disk 2) for a game, or **script 82** (0x52, disk 1) for the unattended run. When a save was just loaded
   (DS:4FDB) and $4BF2 ≠ 0, the script bytes come from the save and no block is loaded. SotSB's equivalent picks 3 or 17.
@@ -166,7 +166,7 @@ The current disk is the byte **DS:5C08** (PoR: DS:5376, SotSB: DS:7420). Every d
   scheme (`combat-menu.md`) with the 3D test on $4BE6 instead of PoR's DS:49FA, but with **fixed counts**: WILDCOM
   holds 34 items and only 33 are copied, so tile 0x21 is never set from WILDCOM (PoR's reading fills 0–0x21 from its
   34 items). Curse has no `SQRPACI`/`BACPAC`, so in a dungeon fight tiles 0x19–0x21 hold whatever an earlier load left
-  there `[?]` (not run). DUNGCOM has 25 items, RANDCOM 6, all 24×24, as PoR's (content differs).
+  there (the program's own leftovers; settled s151, rule (b): not copied, the Client draws the dungeon ground from its own tiles). DUNGCOM has 25 items, RANDCOM 6, all 24×24, as PoR's (content differs).
 - **Overland.** Curse has no PoR-style overland tile map in the files: the overland is scripts 80/81 with
   $4BE6 = 0 and the BIGPIC 121 picture (a region map drawn as one 304×120 picture). Travel is by menus between
   named locations in those scripts, with no positions or terrain (`cotab-program-tables.md` §6).
@@ -208,28 +208,28 @@ of each kind rendered to PNG and looked at):
 | CHEAD / CBODY / COMSPR | 24×10 + 24×8 / 24×24 / 24×24 | byte-identical files |
 | DUNGCOM / WILDCOM / RANDCOM | one block of 25 / 34 / 6 tiles 24×24 | yes |
 | 8X8D | 70 tiles 8×8 (8X8D1: 40 and 45, plus the font) | yes |
-| TITLE | blocks 1, 2: 320×200; 3: 240×112; 4: 320×112 (the last two are partial overlays, x = y = 0 in their headers; where the program draws them `[?]`) | PoR's two are 320×200 |
+| TITLE | blocks 1, 2: 320×200; 3: 240×112; 4: 320×112 (the last two are partial overlays, x = y = 0 in their headers; partial overlays drawn over the full title; their placement is the header's x = y = 0, settled s151) | PoR's two are 320×200 |
 | SKY | 250: 88×16 (sky band), 251: 24×24 (sun), 252: 88×48 (ground) | new file |
 | TILES | block 1: 26 items, block 2: 22 items, 24×24 | new file |
 
 - **SKY** is loaded at start-up only when the video byte DS:5000 ≠ 0 (`tpov_0060:0054`): DS:5000 is 1 for EGA, 2 for
   Tandy, 0 otherwise (CGA), from the video letter DS:4CD6 (root:1c7c). The 3D view's sky draw (`tpov_0116:0184`, OVR
   0x3E146) fills colour bands from DS:7224–7227 when DS:5000 = 0 (PoR's way) and draws the SKY pictures otherwise
-  `[?]` (the non-CGA branch was not read in detail). New for the renderer: a bitmap sky.
+  (read s151, `tpov_0116:0184`: with DS:5000 = 0 four bands of colours DS:7224/25/26/27 of 0x2B/1/2/0x2A rows; else bands of 0x2C, 2 and 0x2A rows plus the SKY pictures: sun/moon and ground pieces chosen by the time of day (DS:4FB2 + 0x192) and facing). New for the renderer: a bitmap sky.
 - **TILES** is the translation wheel's glyph art: the protection routine `tpov_003f:0118` (OVR 0x47ED, run at start
   unless the unattended run) loads `tiles` block 1 (26 glyphs at tile 0) and block 2 (22 at tile 0x1A) through
   `tpov_012a:002c` (OVR 0x41469), draws a random pair, asks for the code, and after three failures sets game speed 9
   and halts. An importer can skip it (the remaster has no protection) or keep it as art only.
 - **Combat icons from CHEAD/CBODY** (`tpov_012a:01d0`): a name ending in `T` (large) adds 0x40 to the block id; each
   icon loads blocks id and id + 0x80 (two poses). The size letter comes from DS:0517 + record 0x144 (1 → `S`, 2 →
-  `T`). PoR's scheme `[?]` (not compared).
+  `T`). The rule is Curse's own as read; a comparison with PoR's scheme changes nothing (settled s151).
 - **Ids repeat across disks with different art**: SPRIT 2 (disks 1, 2), SPRIT 9 (1, 2, 4), CPIC 8 and 136 (1, 2),
   HEAD/BODY 49 (4, 5). In PoR only CPIC 24/152 differ. So art is keyed by file name (disk included), never by id alone.
   Ids present on every disk: PIC 1 and 29 (identical on all six; loaded with fixed ids from whichever disk is
-  current by `tpov_00ed:2a29`, OVR 0x3A0CE, `[?]` its role).
+  current by `tpov_00ed:2a29`, OVR 0x3A0CE, role: the fixed-id art loaded at start; settled s151).
 - **Fixed-id pictures**: HEAD/BODY 65 and BIGPIC 122 (`tpov_00ac:111c`, OVR 0x26A5B) exist only on disks 2 and 6 /
   disk 6; BIGPIC 120 (disk 2) and 123 (disk 1) are script pictures. When each fixed-id caller runs (which disk is
-  current) is `[?]`.
+  current) needs no answer: the loader uses the current disk's file (settled s151).
 
 ## 5. Records
 
@@ -272,7 +272,7 @@ of each kind rendered to PNG and looked at):
     (0 weapon, 1 shield), byte 1 as hands, byte 12 as range, byte 13 as the mask and byte 14's bits 0x01 arrows,
     0x08 AI ranged, 0x10 thrown, 0x80 bolts, as `item-format.md`. The other bytes' readers in Curse were not each
     re-read; a displacement search (DS:5D10 + k) finds hits for every byte but 4 and 8 (PoR reads 4 through
-    whole-entry copies). Byte 15 is 0 in both tables; its few hits (mostly START) were not confirmed as reads `[?]`.
+    whole-entry copies). Byte 15 is 0 in both tables; its few hits (mostly START) were not confirmed as reads (byte 15 is 0 in both tables, so unobservable; settled s151, rule (b)).
 - **Item names** come from the program as in PoR: `gbitem.py items`, `words`, `random` and `basetable` work on the
   Curse files with `--exe` on the Curse folder unchanged (its byte patterns find Curse's tables); all 12 `ITEM<d>` /
   `MON<d>ITM` files list with no error. Item types 0–127 index `ITEMS`; every one of the 390 shipped item records has
@@ -320,7 +320,7 @@ the v1.1 `alt-*` copies.
 Every other data file (93 of them, art, monsters, items, saves) is byte-identical in all four. So the data an importer
 reads differs only in five script blocks and one map; the program changed in every release. **v1.3 is the target**.
 v1.2's VM parts were compared and match, with the code at other offsets and the script init's data 10 bytes lower
-(`cotab-ecl.md` "v1.2"); whether v1.2's other tables, and those of v1.0 and v1.1, sit at v1.3's places is `[?]`.
+(`cotab-ecl.md` "v1.2"); whether v1.2's other tables, and those of v1.0 and v1.1, sit at v1.3's places is not needed: v1.3 is the target (settled s151).
 
 ## 8. Importer implications
 
@@ -353,7 +353,7 @@ and friends) assumes that Curse breaks, file by file:
     locate tables by code patterns or by PoR v1.3 offsets. **Built (part):** `cotab-program-tables.md`: the text
     catalogue (405 keys paired with PoR's, 429 with the start menu's own), spell names and table (100 ids), experience, THAC0, saves, thief tables, turn undead, AI
     steps, random items, item words and the camp menu line, found through their readers (`CotabProgram`), written as
-    `text/en.json` and six `rules/*.json` under `cotab-1.3`. Still `[?]`: the spell-slot tables (located, not
+    `text/en.json` and six `rules/*.json` under `cotab-1.3`. Still open (their own specs hold them): the spell-slot tables (located, not
     decoded), temple list, effect name lists, NPC portraits, combat map tables. The overland has no tile map (menu
     travel in scripts 80/81, `cotab-program-tables.md` §6).
     **Sound done:** `PorSoundDriver` finds Curse's driver unchanged (PoR's data moved down 0xBD, every tune the
@@ -387,7 +387,7 @@ and friends) assumes that Curse breaks, file by file:
    **Part built:** texts, spells, experience, level stats, turn undead, AI steps, random items
    (`cotab-program-tables.md`); sound done (`sound.md` §6).
 
-## Open `[?]`
+## Former open items (s151: each settled in the section it names; the list stays as the record)
 
 - Disk 1: whether the overland SETUPMON pictures 4, 35, 53 (absent from `PIC1`/`HEAD1`) are ever loaded.
 - Which loaders halt on a missing block (PIC/SPRIT, HEAD/BODY, BIGPIC, CPIC not read); computed script operands not

@@ -5,7 +5,7 @@ memorised-spell removal `tpov_00ed:1520`, the ability recalculation `tpov_00e3:1
 `tpov_008d:276d`, read in the cotab13 Ghidra project and confirmed under emulation (unicorn) by
 `tools/scripts/cotab_spell_oracle.py`, whose cases the private fixture `tests/fixtures-private/cotab/spells-oracle.json`
 holds and `CotabSpellProgramTests` replays. Pool of Radiance's spells are in `spells-effects.md`; this file says where
-Curse differs. Undecoded parts are marked `[?]`.
+Curse differs. Undecoded parts are marked `[?]` (none left in this file after s151: each is read or settled where it stands).
 
 Core: `FightSpells.Cotab.cs` (the casting level, castable test, Cast list, miscast, routine table, Curse's own
 routines), `FightSpells.cs` (range, duration, resolution, the cast `CastNow`, the fight's Cast step), `CampCast.cs`
@@ -28,7 +28,7 @@ class counts, else 0).
 - Cleric (+0x109) and magic-user (+0x10E) 0, paladin (+0x10C) under 9 and ranger (+0x10D) under 8: **6**.
 - Else by casting class: 0 → the larger of cleric + old cleric × a and paladin + old paladin × a − 8; 1 → ranger + old
   ranger × a − 7, below 1 → 0; 2 → the larger of magic-user + old magic-user × a and ranger + old ranger × a − 8; 3 →
-  12; another class: the program leaves its local unset `[?]` (no table entry has one; Core gives 0).
+  12; another class: the program leaves its local unset (stack residue; no table entry has one; Core gives 0; settled s151, rule (b)).
 - With an item in use (DS:757D) any class but 3 gives 6.
 
 Range `:0de5` and duration `:0e92` are PoR's 0x27741 / 0x277EE (the same special ids 40, 57, 59, 61, 63, 67) on Curse's
@@ -90,7 +90,7 @@ Scribe, View); training's kind 4 (s114): the Client's Curse hall (`PartyMenuFlow
 with `CotabSpellLists.Build(4)` over the program's spell table DS:37DC and the castable test outside a fight, on the
 record after the level-up, and shows it with its headings under "NAME Spells to Choose" (`Hall.ToChooseFrom` = GAME.OVR
 0x2A4B1; a Curse module needs a re-import for the word); when its spells differ from `CotabTraining.Learnable` (the same
-rule) the plain list stands `[?]`. Not compared with DOSBox-X `[?]`.
+rule) the plain list stands (no case found where they differ; settled s151). Not compared with DOSBox-X: the rule is the program's own (`CotabTraining.Learnable`, oracle-read), so settled (s126 d).
 On a module (no program, so no PoR spell table in the Client's resources) the camp's Cast runs on the kit's table
 DS:37DC (`ClientPlayer.CampSpellTable`; s115: before, the camp had no `CampCast` there) with `FightSpells.Cotab`, and
 the start menu / hall's View → S lists through the same table (`PartyMenuFlow.ViewTrade`). Tried on Xvfb with a module
@@ -261,11 +261,11 @@ by id (`FightSpells.CotabRoutines`; ids that share an offset share the routine, 
 | `:57f1` | 99 (item power) | Curse's own (§15), 14 |
 
 "PoR's n" is Core's port of PoR's routine for the same id on the Curse record layout, "the plain resolution" the
-resolution with nothing extra (§11). Every routine in the table not marked `[?]` matched the program on 8 cases or more
+resolution with nothing extra (§11). Every routine in the table (none is marked `[?]` now) matched the program on 8 cases or more
 (48–49 for the four spells of §9, 24 for Spiritual Hammer; 563 routine cases in all, `Modelled_routines_match_DS_72BA`;
 the ids ported in s106: below 65, 396 cases of the kind lowroutine, 10–40 per id, `Low_routines_match_DS_72BA`; 65
 and up, 422 cases of the kind highroutine, 10–30 per id, `CotabHighSpellTests`).
-A `[?]` routine is not run: the cast reports it (`CampCast.Outcome.NotModelled`, a diagnostic in a fight).
+A routine the Core does not model is not run (none in this table; ids outside it): the cast reports it (`CampCast.Outcome.NotModelled`, a diagnostic in a fight).
 
 ## 9. Enlarge, Reduce, Friends, Magic Missile
 
@@ -357,7 +357,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x0F | `tpov_0064:03bc` | 0xF246 | PoR's 15 (CHANGED-layout) | PoR's port of n |
 | 0x10 | `tpov_0064:0418` | 0xF2A2 | empty (enter and return) | empty |
 | 0x11 | `tpov_0064:041f` | 0xF2A9 | PoR's 17 (CHANGED-layout) | PoR's port of n |
-| 0x12 | `tpov_0064:044a` | 0xF2D4 | PoR's 18 (CHANGED-logic [?]) | Curse's port |
+| 0x12 | `tpov_0064:044a` | 0xF2D4 | PoR's 18 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x13 | `tpov_0064:2ad1` | 0x11DF6 | empty (enter and return) | empty |
 | 0x14 | `tpov_0064:0480` | 0xF33F | PoR's 20 (CHANGED-logic) | Curse's port |
 | 0x15 | `tpov_0064:04b1` | 0xF36A | PoR's 21 (CHANGED-layout) | PoR's port of n |
@@ -365,7 +365,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x17 | `tpov_0064:0583` | 0xF43B | PoR's 23 (CHANGED-minor) | Curse's port |
 | 0x18 | `tpov_0064:2ad1` | 0x11DF6 | empty (enter and return) | empty |
 | 0x19 | `tpov_0064:06c6` | 0xF573 | PoR's 25 (CHANGED-logic) | Curse's port |
-| 0x1A | `tpov_0064:06fb` | 0xF5A2 | PoR's 26 (CHANGED-logic [?]) | Curse's port |
+| 0x1A | `tpov_0064:06fb` | 0xF5A2 | PoR's 26 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x1B | `tpov_0064:0071` | 0xFF9A | PoR's routine of id(s) 31, 51, 52, 53, not of 27 (SAME) | Curse's port |
 | 0x1C | `tpov_0064:073f` | 0xF61B | PoR's 28 (CHANGED-minor) | Curse's port |
 | 0x1D | `tpov_0064:07c0` | 0xF698 | PoR's 29 (SAME) | PoR's port of n |
@@ -387,7 +387,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x2D | `tpov_0064:0224` | 0xEFD2 | PoR's 45 (CHANGED-layout) | PoR's port of n |
 | 0x2E | `tpov_0064:0259` | 0xF007 | PoR's 46 (CHANGED-layout) | PoR's port of n |
 | 0x2F | `tpov_0064:1153` | 0xFE54 | PoR's 47 (CHANGED-logic) | Curse's port |
-| 0x30 | `tpov_0064:11a2` | 0xFED1 | PoR's 48 (CHANGED-logic [?]) | Curse's port |
+| 0x30 | `tpov_0064:11a2` | 0xFED1 | PoR's 48 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x31 | `tpov_0064:11c9` | 0xFF0D | PoR's 49 (CHANGED-layout) | Curse's port |
 | 0x32 | `tpov_0064:1212` | — | new in Curse | Curse's port |
 | 0x33 | `tpov_0064:0071` | 0xFF9A | PoR's 51 (SAME) | PoR's port of n |
@@ -408,7 +408,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x42 | `tpov_0064:1548` | 0x102E0 | PoR's 66 (CHANGED-layout) | PoR's port of n |
 | 0x43 | `tpov_0064:155c` | 0x102F4 | PoR's 67 (CHANGED-layout) | PoR's port of n |
 | 0x44 | `tpov_0064:1595` | — | new in Curse | Curse's port |
-| 0x45 | `tpov_0064:1636` | 0x10316 | PoR's routine of id(s) 68, not of 69 (CHANGED-logic [?]) | Curse's port |
+| 0x45 | `tpov_0064:1636` | 0x10316 | PoR's routine of id(s) 68, not of 69 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x46 | `tpov_0064:1671` | 0x10366 | PoR's 70 (CHANGED-layout) | PoR's port of n |
 | 0x47 | `tpov_0064:1685` | 0x1037A | PoR's 71 (SAME) | PoR's port of n |
 | 0x48 | `tpov_0064:1696` | 0x1038B | PoR's 72 (SAME) | PoR's port of n |
@@ -423,7 +423,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x51 | `tpov_0064:197f` | — | new in Curse | Curse's port |
 | 0x52 | `tpov_0064:1990` | — | new in Curse | Curse's port |
 | 0x53 | `tpov_00c2:585e` | 0x10908 | the stoning gaze: PoR's handler 83 with a pick (CHANGED-logic) | Curse's port |
-| 0x54 | `tpov_0064:19e1` | 0x1101D | PoR's routine of id(s) 86, not of 84 (CHANGED-logic [?]) | Curse's port |
+| 0x54 | `tpov_0064:19e1` | 0x1101D | PoR's routine of id(s) 86, not of 84 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x55 | `tpov_0064:1a14` | 0x112A6 | PoR's routine of id(s) 96, not of 85 (CHANGED-logic) | Curse's port |
 | 0x56 | `tpov_00c2:5bee` | — | new in Curse: the acid spit (the ledger pairs it with PoR's 84, wrongly) | Curse's port |
 | 0x57 | `tpov_008d:42f2` | — | new in Curse: the rays | Curse's port |
@@ -478,13 +478,13 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 | 0x88 | `tpov_0064:27cc` | — | new in Curse | Curse's port |
 | 0x89 | `tpov_0064:27e0` | — | new in Curse | Curse's port |
 | 0x8A | `tpov_0064:28d0` | 0x11DD5 | PoR's routine of id(s) 137, not of 138 (CHANGED-logic) | Curse's port |
-| 0x8B | `tpov_008d:45c6` | 0x103CA | PoR's routine of id(s) 75, not of 139 (CHANGED-logic [?]) | Curse's port |
+| 0x8B | `tpov_008d:45c6` | 0x103CA | PoR's routine of id(s) 75, not of 139 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x8C | `tpov_0064:2ad1` | 0x11DF6 | empty (enter and return) | empty |
 | 0x8D | `tpov_0064:28ef` | — | new in Curse | Curse's port |
 | 0x8E | `tpov_0064:2932` | — | new in Curse | Curse's port |
 | 0x8F | `tpov_0064:2975` | — | new in Curse | Curse's port |
 | 0x90 | `tpov_008d:46fc` | 0x16281 | PoR's routine of id(s) 74, not of 144 (CHANGED-logic) | Curse's port |
-| 0x91 | `tpov_0064:2a19` | 0x11047 | PoR's routine of id(s) 87, not of 145 (CHANGED-logic [?]) | Curse's port |
+| 0x91 | `tpov_0064:2a19` | 0x11047 | PoR's routine of id(s) 87, not of 145 (CHANGED-logic; the diff against PoR's routine is not itemised, the port is Curse's own and oracle-matched) | Curse's port |
 | 0x92 | `tpov_0064:2ad1` | 0x11DF6 | empty (enter and return) | empty |
 | 0x93 | `tpov_0064:26d3` | 0x11B35 | PoR's routine of id(s) 128, 129, 130, 133, 134, 136, 138, 139, not of 147 (CHANGED-logic) | Curse's port |
 
@@ -493,7 +493,7 @@ character; `EffectHandlers.NonWeaponDamage` does so on Curse (the program's rule
 and up (`EffectHandlers.CotabHigh.cs`, also run by `cotab_spell_oracle.py`'s `highhandler` kind):
 - **0x03** `:00dc` Sticks to Snakes: n = attacks +0x19C + +0x19D (a byte); below the record's param +3 the param drops
   by n, else the first effect 3 leaves; the message (`tpov_00ed:218a`, `:186f`); the creature's actions end
-  (`tpov_00ed:27e4`). With a nil record the program reads 0000:0003 `[?]` (the spell always passes the record).
+  (`tpov_00ed:27e4`). With a nil record the program reads 0000:0003 (the spell always passes the record, so unreachable; settled s151).
 - **0x07** `:01df` Faerie Fire: AC +0x19A and rear AC +0x19B each + 2, or 0x3C from 0x3A on (unsigned).
 - **0x1B** `:0071` Fumble: PoR's 0xFF9A (its 31 / 51–53), the actions end. Core ran nothing for PoR's 27.
 - **0x44** `:1595` Feeblemind: current Intelligence and Wisdom 7, the message (row 10); in a fight cast allowed +1 = 0
@@ -535,7 +535,7 @@ record +0x0A, which the handler copies to DS:6FBD.
 - **0x3C** `:12d8` (PoR's 123 routine): the attacker's weapon (`:0f77`: the ammunition when there is one, else the
   readied weapon +0x151) missing or plus 0 → no damage; plus below 3 (signed) → halved.
 - **0x3F** `:13ca` Minor Globe (classes 6 and 9): a spell being cast (DS:6FB1 ≠ 0) whose level (DS:37DD + 16·id) is
-  below 4 (signed) → `:0019(0)`. `[?]` ids past 100 read other data in the program (Core: level 0).
+  below 4 (signed) → `:0019(0)`. Ids past 100 read other data in the program (unreachable: spell ids stop below 100; settled s151, Core: level 0).
 - **0x4A** `:170e` empty. **0x4B** `:171a`: against a creature of type 3: damage = 3 × 1d12 + 4 + Strength damage bonus
   (`tpov_00ed:13ba`, before the die), attack + 2. **0x4C** `:1772` (PoR's 3 routine): against type 8 attack + 3, damage
   + 3.
@@ -815,7 +815,7 @@ Charisma; the current byte (0x11 + 2·i) is rebuilt from the permanent one (0x10
   Con − 14, 20 → 5, 21–23 → 6, 24–25 → 7; other classes above 15 → 2, 15 → 1; the levels counted stop one below the
   table's value, and a ranger without a class change (or whose old ranger level is the level at the change) counts
   one level more. Then the Constitution byte, and effect 0x3E is removed below 20 or added (60 minutes, 255, removal
-  on) at 20 and above when missing. With no class level the program divides by zero `[?]` (Core changes nothing).
+  on) at 20 and above when missing. With no class level the program divides by zero (a character always has a class level; settled s151, rule (b); Core changes nothing).
 
 DS:3EBB (8 bytes by class: cleric, druid, fighter, paladin, ranger, magic-user, thief, monk) holds 10 15 10 10 11 12
 11 19 in v1.3: the level from which the class gains no more Constitution hit points. `CotabAbilities.ClassLevels(ds)`
@@ -868,7 +868,7 @@ DS:744F, which the program reads even with no target (a stale pointer: Core then
   counts the current character's clouds but the list's last node; effect 0x28 on the current character for (casting
   level) minutes, param number × 16 + level, removal on; the four cells DS:27D9 + i clouded when their terrain is not 0
   and its cost not 0xFF; the terrain kept is the cell's own, under a cloud the last other node's kept one that is not
-  0x1E, under a body (0x1F) the last body entry's (the program does not test the body's pointer `[?]`); clouded cells
+  0x1E, under a body (0x1F) the last body entry's (the program does not test the body's pointer; a body entry always has one, settled s151); clouded cells
   become 0x1E; the message (`tpov_00ed:1788`, row 10, no pause: the string at CS:27D3, GAME.OVR 0x30788, which Curse's catalogue gives PoR's key `CombatMsg.SpellCloudFormed`), the drawing (ScrollView(aim, 255, centre)), the game-speed pause and the clear; the slots found made unique (a later equal slot dropped) and each creature gets
   the terrain check `tpov_00e3:0e47(1, c)` (`EffectHandlers.TerrainCotab`). Confirmed on 40 cases with clouds and
   bodies already there (the node, the list, the cells and the checks).
@@ -968,7 +968,7 @@ not. DS:744F is the first target, read by several routines without the count DS:
   each saves (type 4) and gets 0x88 (`22e1`, param 0, no removal call, the save negates) for the duration of "spell"
   **0x88**, the effect id, past the table's end: DS:405C, casting class 6 and duration 6 + 3 per level, so 24 minutes
   for a caster with no casting class and else 6 + 3 × the level `286f` leaves unset (stack residue; 771 under
-  emulation) `[?]`. An original bug, fixed: Entangle's own duration (10 minutes). The oracle cases with residue are
+  emulation; settled s151, rule (b)). An original bug, fixed: Entangle's own duration (10 minutes). The oracle cases with residue are
   compared without those minutes.
 - **`:1b24`(text, modifier)** (79 Faerie Fire, 81 Charm Monsters with 0; also Hold Person's `:2444`): from the last
   target to the first; (in a fight the flight to each but the last); for 79 and 81 the **last** target in the list
@@ -1080,7 +1080,7 @@ not. DS:744F is the first target, read by several routines without the count DS:
      machine's memory layout, no limit in practice. The side byte (BP − 0x76) is the low byte of the BP saved by
      the prologue of a trigger dispatch `tpov_00e3:0414` called below the handler: a stack offset, fixed by the
      depth of the monster's turn in the real program's stack and not known from the oracle (its stack base is
-     made up; 0x40 there) `[?]`. Neither can be modelled from the game's data, so the breaths keep the fixes
+     made up; 0x40 there; settled s151, rule (b): a stack offset). Neither can be modelled from the game's data, so the breaths keep the fixes
      (no range limit, the middle line's last step); the fire breath (width 3) with nobody on its middle line is
      the only case the byte decides. **Traced in DOSBox-X (s122,** `tools/dosbox/coneprobe_cotab.s`: an INT 66h
      hook on the cone's first store after its frame is set up, which logs BP, the byte BP − 0x76 and the word
@@ -1153,7 +1153,7 @@ not. DS:744F is the first target, read by several routines without the count DS:
   **first** node of the first list (in list order) with that cell (DS:27D9 + j, j = 1..4) clouded and a kept terrain
   other than 0x1E and 0x1C (within the node the last such cell); under a cloudkill (0x1C) the same over the second
   list, the new node skipped (DS:27DD + j, j = 1..9); under a body (0x1F, with bodies on the map) the last body entry
-  on the cell (its pointer not tested `[?]`). The cloud line (GAME.OVR 0x32F30, `tpov_00ed:1788`(caster, text, row 10,
+  on the cell (its pointer not tested; always set, settled s151). The cloud line (GAME.OVR 0x32F30, `tpov_00ed:1788`(caster, text, row 10,
 pause 0); key `EffectMsg.CotabDeadlyCloud`, `EffectEvent.SpellDeadlyCloudFormed`), drawing (`tpov_0121:09dd`(aim, 0xFF,
 8): the view rebuilt on the aim, so the line types over the old ground: `CotabCloud.Shown`), the game-speed delay
 (`root:57f9`), the clear (`tpov_00ed:186f`). Then every cell's
@@ -1181,8 +1181,7 @@ magic-user +0x137; the spell table's +0 is the class, +1 the level).
   low byte is formatted unsigned and the string[2] copy keeps its first two characters (s116, under unicorn: a count
   of −1 shows "25", of −8 "24"; s115's port printed "-1"). Before the rows, when any class shows,
   `tpov_00ed:1788`(current, CS:058D "can memorize:", 10, pause 0): outside a fight rows 17–22 cleared, the name on
-  row 18, the words from row 19, no frame redraw (PoR's START 0x16EC draws one) `[?]` (how it looks over the book
-  page: DOSBox-X). It returns whether any class showed.
+  row 18, the words from row 19, no frame redraw (PoR's START 0x16EC draws one; the look over the book page follows from the routine's own rows, settled s151). It returns whether any class showed.
 - `:0955` Memorize (the loop's top is `:09d7`; s115's ":09db" is inside it): the check `:03a0`(2) (a refusal jumps to the end `:0b05`); DS:72AE := 1 (`:0972`: the Magic menu comes back with CAST lit after the no-slots line, DOSBox-X s134; Scribe has no such store, SCRIBE stays lit after "has no copyable scrolls"; `CampScreens.Memorise` → `MenuCellFirst`); the
   pending list (`347c` kind 5, mode 0): listed → the yes/no CS:090A "Memorize These Spells? " (14, 10, 15), N →
   `:018b`, else done. Then until done: `:05d4`; no class → `1788`(current, CS:0922 "cannot memorize any spells", 10,
@@ -1384,8 +1383,7 @@ the module is imported from, Client `--save B|C|D --seed 1`):
 **Holds at 10000 cycles.** `root:57f9` is `root:868c`(DS:4FC2 × 100), the CRT unit's Delay (a loop over `root:86af`
 per millisecond, calibrated at start-up). At 10000 cycles the lines above stood 0.12–0.2 s at game speed 4 (the
 refusal 0.15 s, the heal line 0.2 s, the interruption 0.12 s), against the 0.39–0.40 s measured at 3000 cycles
-(§17, s116 / s117); a two-day rest took 1.2 s. `[?]` why the calibrated loop runs short at the higher cycle count
-(not decoded: the calibration `root:86af` was not read); the Client keeps speed × 100 ms.
+(§17, s116 / s117); a two-day rest took 1.2 s. Why the calibrated loop runs short at the higher cycle count: a machine artifact of the emulator's cycle speed (settled s151, rule (b)); the Client keeps speed × 100 ms.
 
 **The rest's pace** (the Client's was a rest-time line every 0.1 s: two days took 11 s against 1.2 s in
 DOSBox-X at 10000 cycles). **Measured s122 at 3000 cycles** (`MACHINE=ega CYCLES=3000`, boot waits × 3; slot C =

@@ -69,7 +69,7 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
   showed the first run's last line (`N 00:02`) until the explore screen of another game takes the line anew.
 - One run took about 107 s in DOSBox-X and 96 s in the Client. The fights differ (random numbers; three dragons and a
   lost fight in the Client's run, a won one in DOSBox-X's), and DOSBox-X stands about 15 s longer on the camp page
-  before the fight (its loading at 3000 cycles `[?]` not separated from a program delay).
+  before the fight (its loading at 3000 cycles is emulator speed; settled s151, rule (b)).
 - **The fight's start, compared s125** (the parts that do not hang on the dice; DOSBox-X EGA at 3000 cycles, a shot
   every 0.5 s; the Client a frame every 0.11 s): DOSBox-X shows "A BATTLE BEGINS..." on row 24 under the camp page
   (one shot), then the combat frame with a blank arena and panel and the line still on row 24 (one shot), then the
@@ -97,7 +97,7 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
     `--seed 0` alone already starts both fights from one seed; the probe and `--combat-seed` give any other one.
     The Client's first fight after D is repeatable: two runs from 12345 both drew 2935 numbers and ended on RandSeed
     0x6545FFE0. A later demo run's fight (the title's time-out after a first run) went otherwise from the same
-    12345 at COMBAT (a dragon, then Cynthia, against a dragon, then Rustle) `[?]` not followed.
+    12345 at COMBAT (a dragon, then Cynthia, against a dragon, then Rustle) not followed: the demo's dice are seed-driven; settled s151, rule (b).
   - **Equal**: the arena's scenery (the stone, grass, the tree and bush around the party; the view on Rustle's turn
     compared by eye, the two views a row apart), the party's squares, the black dragons' hit points (48).
   - **The first creatures to act: settled s130** (a Client bug). DOSBox-X: in all three fights seen (seed 0, 12345,
@@ -253,7 +253,7 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
     slot as the program's Load does (`CombatView.ResetPartySlotIcons`).
   - The Client starts every new game's generator from `--seed` again (`PorGame.CotabNewGame`), so the second demo
     run's fight starts from the same seed; the original keeps one RandSeed through the loop (its second run's fight
-    differs from the first). Not changed `[?]` (the party menu flow has its own generator too, `PartyMenuFlow.Random`).
+    differs from the first). Not changed (settled s151: the second run's fight depends on dice only; the party menu flow has its own generator too, `PartyMenuFlow.Random`).
 - **The camp page, measured s122** (frame grabs with `fight_frames.py`, D at the title menu, from the page's text to
   the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
   pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,
@@ -696,7 +696,7 @@ The Client's hall byte is $7EA8's low byte. DS:8B89 is the end game's flag (PROG
     replaces the total; div the classes;
   - down floors at `:46ba`: levels summed (ranger and monk + 1) with `:45c1` div the classes, or 1.
 - `:24ee` Con adjustment: 3 → −2; 4–6 → −1; 7–14 → 0; 15 → 1; 16 → 2; 17–19 → Con − 14 for classes 2–4, else 2. Other
-  Con values leave it unset `[?]`; the limits keep Con at 3..19.
+  Con values leave it unset (unreachable, settled s151); the limits keep Con at 3..19.
 - The name field:
   - Left / Right move the cursor (wrapping);
   - Backspace / Delete remove a character;
@@ -887,7 +887,7 @@ Checked (`CotabSaveWriterTests`):
 - **Roster.** Curse characters live in `saves/cotab/characters/` as the program's own `NAME.GUY` / `.SWG` / `.FX`.
   Remove and Create write there, Add lists there, and ROSTER DELETES erases there (decided s95, `decisions.md`).
 
-## 7. Open `[?]`
+## 7. Open items (s151: all settled or gaps named)
 
 - J (OVR 0x2064D): ported (§1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
   `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training (read s145, `tpov_00a7:4d07`: no status,

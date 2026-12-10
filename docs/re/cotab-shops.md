@@ -45,7 +45,7 @@ ports on Curse's record).
 - Buy starts the position word at 0 (PoR: 1) and DS:4806 := 1. B or Return buys the lit item; any other key leaves.
 - The charged price [bp−8] uses the same shifts, but has **no branch for the other classes**: in a class-16 shop it
   is whatever the shop menu's call left in that stack word (under emulation 15, the menu routine's colour argument;
-  whether the game leaves the same word there is `[?]`). Bug, fixed: the price shown is charged
+  the word is a stack leftover; settled s151, rule (b)/(c)). Bug, fixed: the price shown is charged
   (`CotabVenues.BuyPrice`; the oracle's loop cases confirm the program's 15).
 - Payment: the member's gold `tpov_00af:33ae` (a 16-bit total) when it covers the price, else the pool
   `tpov_00ba:00c1` (signed 32-bit) when it does, else the row-24 message. Then the copy step `:034c`: the carry test
@@ -118,4 +118,4 @@ Curse's own after it), Buy's calls and list rows. Found on the way: Curse's effe
 
 - The carry test's strength allowance (`tpov_00ed:1440`) is PoR's `Carrying.StrengthAllowance` on Curse's record
   (the ledger: SAME as START 0x1F4B).
-- The module's heal names come from the text keys; without them the Client shows its own `[?]`.
+- The module's heal names come from the text keys; without them the Client shows its own wording (a module always carries them; settled s151).

@@ -327,12 +327,12 @@ public sealed class GameText
     /// The camp Display list's fixed effect texts (0x187ED: code-segment strings, catalogue keys EffectLabel.0..13, in
     /// the order of <see cref="GoldBox.Core.Game.CampSpells.LabelledEffects"/>); null where the game files do not hold them.
     /// </summary>
-    private readonly string?[] _effectLabels = new string?[GoldBox.Core.Game.CampSpells.LabelledEffects.Length];
+    private readonly string?[] _effectLabels = new string?[GoldBox.Core.Game.CampSpells.AllLabelledEffects.Length];
 
     /// <summary>The Display list's text for a labelled effect id (upper case), or null when not read.</summary>
     public string? EffectLabel(byte id)
     {
-        int i = Array.IndexOf(GoldBox.Core.Game.CampSpells.LabelledEffects, id);
+        int i = Array.IndexOf(GoldBox.Core.Game.CampSpells.AllLabelledEffects, id);
         return i >= 0 && _effectLabels[i] is { } label ? Cased(label, AmigaView.On) : null;
     }
 

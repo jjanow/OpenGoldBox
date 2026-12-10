@@ -1446,7 +1446,7 @@ public static class CampScreens
         {
             labels.Add(rows.Count);
             rows.Add(AmigaView.Case(m.Name));
-            var lines = c.Spells.Display(m);
+            var lines = c.Spells.Display(m, c.Trade.Cotab);
             foreach (var l in lines)
                 rows.Add(sp + AmigaView.Case(l.Spell > 0 ? SpellName(c, l.Spell)
                     : l.Funky ? c.Text[Msg.Funky] + l.EffectId.ToString(CultureInfo.InvariantCulture)

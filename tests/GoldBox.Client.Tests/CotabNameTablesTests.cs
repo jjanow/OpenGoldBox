@@ -112,4 +112,26 @@ public class CotabNameTablesTests
         Assert.Equal("Heal", texts["CombatMsg.ViewHeal"].Trim());
         Assert.Equal("Cure", texts["CombatMsg.ViewCure"].Trim());
     }
+
+    [CotabDataFact]
+    public void Curse_camp_display_labels_reach_the_page()
+    {
+        // tpov_009d:103a: 19 labelled effect ids, each with Curse's own text (s151).
+        var r = ClientResources.Load(new TextsOnly(CotabProgram.Open(new CotabGameDirectory(Dir()!))!.Texts()));
+        string[] want = ["Dispel Evil", "Faerie Fire", "Fumbling", "Helpless", "Confused", "Cause Disease", "Hot Fire Shield",
+            "Cold Fire Shield", "Poisoned", "Regenerating", "Fire Resistance", "Minor Globe of Invulnerability", "enfeebled",
+            "invisible to animals", "Invisible", "Camouflaged", "protected from dragon breath", "berserk", "Displaced"];
+        byte[] ids = [4, 7, 27, 31, 35, 44, 50, 54, 55, 59, 61, 63, 68, 69, 71, 72, 73, 77, 89];
+        Assert.Equal(want.Select(w => w.ToUpperInvariant()), ids.Select(id => r.Texts.EffectLabel(id)));
+    }
+
+    [CotabDataFact]
+    public void Curse_own_wording_of_the_sell_deal_the_camp_cast_and_the_blocked_step()
+    {
+        // Keys PoR's bytes could not pair (docs/re/cotab-program-tables.md §1, s151): Curse's strings by position.
+        var texts = CotabProgram.Open(new CotabGameDirectory(Dir()!))!.Texts();
+        Assert.Equal("Is It a Deal? ", texts["Msg.IsItADeal"]);
+        Assert.Equal("can't be cast here...", texts["Msg.CombatOnly"]);
+        Assert.Equal("can't go there", texts["CombatMsg.Blocked"]);
+    }
 }

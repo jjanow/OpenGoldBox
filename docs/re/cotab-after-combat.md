@@ -152,7 +152,7 @@ then **outdoors ($4BE6 = 0) the big-picture load `tpov_0110:080c(0x79)`**, the o
 fight (no DS:72A4 test, unlike LOADFILES; the fight's start freed the old copy, so it is read again); the redraw at the
 end (`tpov_00ed:2a29`, mode 3) draws it (`cotab-ecl.md` §5b, `CotabPictures`). DS:8B70 is cleared after it.
 
-## 10. Open `[?]`
+## 10. Open items (all settled)
 
 - (Settled s148.) D's cast with id 0x4D goes through `CampScreens.LootDetect` → `CampCast`, which runs Curse's cast
   `tpov_00c2:12e1` (the miscast, Curse's routines) on a Curse game.

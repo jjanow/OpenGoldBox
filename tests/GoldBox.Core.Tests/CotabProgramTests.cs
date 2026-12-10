@@ -67,9 +67,13 @@ public sealed class CotabProgramTests
             // s117, paired by their neighbours in the routine: a space more, and the temple's other wording
             "Msg.TradeSelectCoin", "Msg.SelectCoin", "CombatMsg.SpellItemUncursed",
             // s121, seen in DOSBox-X: the camp prompt with no trailing space
-            "Msg.CampPrompt"];
+            "Msg.CampPrompt",
+            // s151, Curse's own strings (cotab-program-tables.md §1): the camp's combat-only cast message
+            "Msg.CombatOnly", "CombatMsg.Blocked"];
         foreach (var (k, s) in curse)
-            if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k) && !k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal))
+            if (!other.Contains(k) && !CotabTextCatalog.OwnKeys.Contains(k) && !k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)
+                // s151: Curse's camp Display has its own effect list (tpov_009d:103a), so its labels are its own
+                && !k.StartsWith("EffectLabel.", StringComparison.Ordinal))
                 Assert.Equal(por[k], s);
         Assert.All(other, k => Assert.NotEqual(por[k], curse[k]));
     }

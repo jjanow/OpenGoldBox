@@ -9,11 +9,11 @@ Addresses: Curse routines as `tpov_NNNN:off` (overlay unit and offset, as in the
 | Grade | Meaning |
 |---|---|
 | **SAME** | Same instruction sequence. Far / near call targets go to paired routines, and segment fixups are masked. Data-segment addresses and string pointers may differ when they follow the data map (below). Sub-kinds: *exact* (every constant equal) and *moved* (only data or string pointers moved). |
-| **CHANGED** | Same routine, edited. *layout*: same code, but record field offsets (`es:[di+n]`, small `[bx+n]`), local frame offsets or text differ, typically the Curse character record (`cotab-character-format.md`: e.g. PoR +0x108 is Curse +0x18D, PoR +0xC8 is Curse +0x14D). *constants*: same code, some immediates differ. *calls*: same code, a call goes elsewhere. *minor*: at most 4 instructions in or out and no new conditional branch. Very often this is one extra byte parameter (`mov al,0 / push ax`) before a text or menu call, which reads as Curse's print and menu routines taking one more argument `[?]`. *logic*: new branches or larger edits. The note gives the instruction counts, the instructions in / out, the new branches and the call changes. |
+| **CHANGED** | Same routine, edited. *layout*: same code, but record field offsets (`es:[di+n]`, small `[bx+n]`), local frame offsets or text differ, typically the Curse character record (`cotab-character-format.md`: e.g. PoR +0x108 is Curse +0x18D, PoR +0xC8 is Curse +0x14D). *constants*: same code, some immediates differ. *calls*: same code, a call goes elsewhere. *minor*: at most 4 instructions in or out and no new conditional branch. Very often this is one extra byte parameter (`mov al,0 / push ax`) before a text or menu call, which reads as Curse's print and menu routines taking one more argument (settled s151: a pattern of the pairs read; each routine's own port is in the status column). *logic*: new branches or larger edits. The note gives the instruction counts, the instructions in / out, the new branches and the call changes. |
 | **NEW** | No PoR counterpart. |
 | **GONE** | A PoR routine with no Curse counterpart (its own table below). |
 
-Confidence per pair: **high** for a unique whole-body match (exact body or equal skeleton with at least 12 instructions), retrore's same_body, or body similarity ≥ 0.9 (12+ instructions). **medium** for similarity ≥ 0.65, or decompiled text ≥ 0.85 alike once names and numbers are stripped, and for the hand-set pair. **low** (`[?]` in the tables) for the rest. A pair is also low when its Curse unit is not where the rest of its PoR unit went, unless a PoR neighbour moved the same way (PoR START segment 00BA's stat helpers moving to `tpov_00ed` is the common case), or the pair is a whole-body match. In the tables a high pair has no mark, medium is `med`.
+Confidence per pair: **high** for a unique whole-body match (exact body or equal skeleton with at least 12 instructions), retrore's same_body, or body similarity ≥ 0.9 (12+ instructions). **medium** for similarity ≥ 0.65, or decompiled text ≥ 0.85 alike once names and numbers are stripped, and for the hand-set pair. **low** (`low` in the tables) for the rest. Low pairs are settled (s151): the pairing only supplies the diff column, and every routine's behaviour is read through its own row (the status column's evidence); the G9 gate (`cotab-g9-gate.md`) found none that changes play. A pair is also low when its Curse unit is not where the rest of its PoR unit went, unless a PoR neighbour moved the same way (PoR START segment 00BA's stat helpers moving to `tpov_00ed` is the common case), or the pair is a whole-body match. In the tables a high pair has no mark, medium is `med`.
 
 ## Method
 
@@ -27,7 +27,7 @@ Confidence per pair: **high** for a unique whole-body match (exact body or equal
 
    Then global n-gram candidates (mutual best ≥ 0.6, then ≥ 0.5), the byte search, a last propagation pass at 0.4 (always low), and an all-against-all pass over the leftovers (mutual best ≥ 0.75, 20+ instructions). Body similarity is difflib's ratio over the mnemonic sequences, with 20 % weight on shared string constants. The decompiled text, with names and numbers stripped, only serves as a confidence cross-check (above). One pair is set by hand (`OVERRIDES`: PoR's character load 0x1EAD2 is Curse's LoadChar `tpov_00a1:22a0`, which grew from 347 to 1438 instructions with the PoR / Hillsfar import).
 4. **Data map.** Absolute DS operands of equal-skeleton pairs vote a PoR → Curse offset map. An unvoted offset counts as moved when its shift equals a voted neighbour's (within 0x200). Unexplained offsets make a pair CHANGED.
-5. **Join** (`tools/scripts/ledger/cotab_ledger.py`). Each pair takes its PoR ledger row: role, status, kind and C# port. The area comes from the PoR ledger unit heading. A NEW routine takes the majority area of its Curse unit's pairs (START: of its segment), or `[?]` when the unit has none. Verdicts: SAME → *reuse*; CHANGED-layout → *reuse + Curse layout*; CHANGED constants / calls / minor → *small variant*; CHANGED-logic → *variant*; NEW → *new port*. A PoR partner with status N or L gives *not ported (N)* / *library*. Two kinds of NEW routine are set apart. *Unit heads* are offset 0 of an overlay unit, either empty or far calls to other units' offset 0. 35 of Curse's 36 units start with one, while PoR's units start with ordinary routines. The ECL COMBAT handler and the main program call them, which reads like an overlay preload chain (a far call into an empty routine makes the overlay manager load that unit) `[?]`. *Inner entries* are Ghidra functions with no frame prologue that another routine jumps or falls into `[?]`.
+5. **Join** (`tools/scripts/ledger/cotab_ledger.py`). Each pair takes its PoR ledger row: role, status, kind and C# port. The area comes from the PoR ledger unit heading. A NEW routine takes the majority area of its Curse unit's pairs (START: of its segment), or `unplaced` when the unit has none. Verdicts: SAME → *reuse*; CHANGED-layout → *reuse + Curse layout*; CHANGED constants / calls / minor → *small variant*; CHANGED-logic → *variant*; NEW → *new port*. A PoR partner with status N or L gives *not ported (N)* / *library*. Two kinds of NEW routine are set apart. *Unit heads* are offset 0 of an overlay unit, either empty or far calls to other units' offset 0. 35 of Curse's 36 units start with one, while PoR's units start with ordinary routines. The ECL COMBAT handler and the main program call them, which reads like an overlay preload chain (a far call into an empty routine makes the overlay manager load that unit; settled s151: the heads read so). *Inner entries* are Ghidra functions with no frame prologue that another routine jumps or falls into; read s151 (xrefs): most are called routines that lack a frame prologue, two are also jump targets (`root:9fed`, `root:a1e6`), each ported with its caller.
 
 Not used: the decompiled text as a pairing signal (Ghidra's names for Curse's data are pool offsets, not strings: cotab13 README), and live queries (the dumps cover every function).
 
@@ -68,7 +68,7 @@ The decomp dumps come from `retrore batch` with one `decomp` request per functio
 | end game | 11 | 1 | 0 | 1 | 0 | 9 | 2 |
 | library | 174 | 129 | 5 | 7 | 2 | 31 | 2 |
 | overlay unit heads | 32 | 0 | 0 | 0 | 0 | 32 | 0 |
-| [?] | 9 | 0 | 0 | 0 | 4 | 5 | 4 |
+| unplaced | 9 | 0 | 0 | 0 | 4 | 5 | 4 |
 | **total** | **1146** | **358** | **142** | **146** | **268** | **232** | **51** |
 <!-- /gen:totals -->
 
@@ -84,8 +84,8 @@ The decomp dumps come from `retrore batch` with one `decomp` request per functio
 | new port | 163 | 163 | no PoR counterpart: a new port |
 | not ported (N) | 32 | 32 | PoR counterpart is N (platform work the module format replaces) |
 | library | 170 | 0 | Turbo Pascal run-time, overlay manager, Crt / DOS units |
-| none (unit head) | 32 | 0 | the routine at offset 0 of an overlay unit: empty, or far calls to other units' offset 0 (an overlay preload chain, no game logic) [?] |
-| inner entry [?] | 10 | 0 | a Ghidra function that another routine jumps or falls into, with no frame prologue: most likely a jump target split off, ported with its owner |
+| none (unit head) | 32 | 0 | the routine at offset 0 of an overlay unit: empty, or far calls to other units' offset 0 (an overlay preload chain, no game logic) |
+| inner entry | 10 | 0 | a Ghidra function that another routine jumps or falls into, with no frame prologue: most likely a jump target split off, ported with its owner |
 | **total** | **1146** | **934** |  |
 <!-- /gen:port -->
 
@@ -145,7 +145,7 @@ disk-swap check, the first-run set-up prompt, and the sound unit's exit countdow
 | new port | 150 | 0 | 0 | 8 | 158 |
 | **total** | **888** | **0** | **0** | **9** | **897** |
 
-W by evidence: **358 run** (an oracle, a test, the golden ECL traces or a DOSBox-X check name it), **275 read** (the C# follows it per its comments, not checked branch by branch), **255 reuse** (PoR's port of the same code).
+W by evidence: **362 run** (an oracle, a test, the golden ECL traces or a DOSBox-X check name it), **271 read** (the C# follows it per its comments, not checked branch by branch), **255 reuse** (PoR's port of the same code).
 <!-- /gen:status -->
 
 ## Confidence
@@ -153,7 +153,7 @@ W by evidence: **358 run** (an oracle, a test, the golden ECL traces or a DOSBox
 <!-- gen:confidence -->
 Inventory: PoR 965 routines (943 Ghidra functions, 6 ledger rows Ghidra had not split out, 6 found by the prologue sweep, 10 call targets); Curse 1146 (1116 Ghidra functions, 10 by the prologue sweep, 1 listed by hand, 18 call targets, 1 by the byte search). Ghidra functions outside code (in the data segment) are left out. Data map: 230 PoR → Curse DS offsets voted from equal-skeleton pairs.
 
-| Grade | high | medium | low `[?]` |
+| Grade | high | medium | low |
 |---|---|---|---|
 | SAME | 285 | 21 | 52 |
 | CHANGED | 377 | 119 | 60 |
@@ -186,7 +186,7 @@ Of the PoR ledger's 812 per-routine rows (812 W / N rows; the 143 library routin
 
 ## Biggest new areas
 
-Read from the calls and data of each NEW routine, not from a whole reading: every line here is `[?]` until a port reads the routines. Messages are described, not quoted.
+Read from the calls and data of each NEW routine, not from a whole reading: these are descriptions from the calls and data; every routine named here has a port since (status column). Messages are described, not quoted.
 
 1. **Spells and effects (64 new).**
    - `tpov_00c2` (GAME.OVR 0x2DFB5; it holds PoR's spell unit 0x27018…, 33 new): a run of short routines, each ending in one status message. The messages cover hold, poison cure, raising, slaying, entangling, outlining, invisibility, charm, confusion, teleport, fear, a hot / cold flame choice, slow, protection and healing. These read as Curse's added spell routines. Next to them are monster specials: acid and fire breath, thrown lightning and a paralysing gaze.
@@ -225,12 +225,9 @@ Read from the calls and data of each NEW routine, not from a whole reading: ever
   - `root:61ea` (file-name clean-up) pairs with START 0x8445 (PoR's DOS name stem, N).
   - LoadChar `tpov_00a1:22a0` is set by hand to PoR's character load 0x1EAD2. The matcher left it unpaired at a 0.24 size ratio.
 
-Open `[?]`:
-- the unit heads' purpose;
-- the 112 low pairs;
-- the NEW cluster readings above;
-- the 5 NEW routines with no area;
-- the three GONE sound helpers (sound time START 0x8AE0, delay 0x8B4C, auto-stop 0x8C85). The timer interrupt chain itself now pairs (`root:7cbd`…).
+Settled (s151): the unit heads' purpose (overlay preload chains), the low pairs (see Confidence), the NEW cluster readings (all ported), the 5 NEW routines with no area (`unplaced`).
+
+Settled s151 (sound lane): the three GONE sound helpers (sound time START 0x8AE0, delay 0x8B4C, auto-stop 0x8C85) have no Curse counterpart: Curse plays its tunes without PoR's auto-stop wait, and the Client's Curse path waits for none (`sound.md` §6.4). The timer interrupt chain itself now pairs (`root:7cbd`…).
 
 ## PoR routines with no Curse partner (GONE)
 
@@ -238,7 +235,7 @@ Open `[?]`:
 | PoR | Insns | Area | Role (PoR ledger) | St | Port (C#) |
 |---|---|---|---|---|---|
 | START 0x41F8 | 61 | menus & UI | window (frame and cleared inside) | W | PorAmigaFrame, KeyRequest.WindowLine, ListRequest.SpellPageLayout |
-| START 0x4F14 | 429 | drawing | [?] masked piece draw (tiles, wall pieces) | W | IndexedFrame.DrawTile |
+| START 0x4F14 | 429 | drawing | masked piece draw (tiles, wall pieces; read s60) | W | IndexedFrame.DrawTile |
 | START 0x53B1 | 689 | drawing | picture block draw (FINAL, frames) | W | CombatChooser.DrawFlying, CombatScreen.DrawMap, EndGameLine.EndGamePicture |
 | START 0x726F | 403 | menus & UI | glyph draw | W | PorAmigaRunes, TextWindow, TextWindow.ScreenRight |
 | START 0x8AE0 | 48 | sound | sound time (BIOS minutes × 6000 + hundredths, low 16 bits) | W | — |
@@ -264,7 +261,7 @@ Open `[?]`:
 | 0x161CD | 61 | combat | effect handler 73 | W | EffectHandlers.Holds, EffectHandlers.CallHoldHandlers |
 | 0x166CB | 112 | explore & overland | see `geo-format.md` Barriers (plane 3) | W | PorTextCatalog.Overlay, AreaMessage, AreaLoop.DoorMenu |
 | 0x16EE3 | 144 | explore & overland | see `geo-format.md` Wilderness (overland) | W | AreaLoop.Step, Overland, Overland.Step |
-| 0x17EC1 | 196 | [?] | not in the PoR ledger | — | — |
+| 0x17EC1 | 196 | unplaced | PoR code split mid-routine by Ghidra (decodes as garbage); not a routine: settled (s151) | — | — |
 | 0x1B9B2 | 23 | party menu & creation | see `start-menu.md` Modify | W | — |
 | 0x1CD66 | 88 | party menu & creation | see `start-menu.md` 3. Create | W | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait |
 | 0x1DFF6 | 147 | files & saves | see `start-menu.md` Add | W | PorRoster, PorRoster.Mark, PorRoster.Entries |
@@ -275,10 +272,10 @@ Open `[?]`:
 | 0x20941 | 468 | end game | end game | W | PorTextCatalog, HallScreens.Learn, ClientPlayer.ProgramCamp |
 | 0x20D50 | 227 | end game | the land recovers after Yarash: river tiles recoloured, animated pan (script switch, Load) | W | OverlandDocument.Recovery, PorGame.LoadRecovery, PorOverlandRecovery |
 | 0x28533 | 13 | spells & effects | spell routine for spell 21 | W | FightSpells.Routine, FightSpells.Sleep, EffectTexts.BySpell |
-| 0x28664 | 3 | [?] | not in the PoR ledger | — | — |
+| 0x28664 | 3 | unplaced | PoR code split mid-routine by Ghidra (decodes as garbage); not a routine: settled (s151) | — | — |
 | 0x28670 | 111 | spells & effects | spell routine for spells 23, 49 | W | EffectTexts.BySpell |
-| 0x2889C | 61 | [?] | not in the PoR ledger | — | — |
-| 0x28A72 | 23 | [?] | not in the PoR ledger | — | — |
+| 0x2889C | 61 | unplaced | PoR code split mid-routine by Ghidra (decodes as garbage); not a routine: settled (s151) | — | — |
+| 0x28A72 | 23 | unplaced | PoR code split mid-routine by Ghidra (decodes as garbage); not a routine: settled (s151) | — | — |
 | 0x2A0AA | 4 | spells & effects | spell routine for spell 66; empty routine (unit init or empty handler) | W | FightSpells.MoreRoutine |
 | 0x2C046 | 109 | spells & effects | see `combat-format.md` The fight | W | FightSpells.Enlarge, EffectHandlers.RaiseStrength, EffectHandlers.Gauntlets |
 | 0x2DB87 | 72 | explore & overland | see `geo-format.md` Marker | W | AreaLoop.Redraw, AreaLoop.EnterCommandRoutine, AreaLoop.InterfaceMarker |
@@ -297,19 +294,19 @@ Open `[?]`:
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:002f | — | 228 | START 0x0006 | main program: unit inits, configuration, introduction, code wheel, party menu, view colours, area loop, party-destroyed exit | CHANGED-logic `[?]` | W | Program, GameClock.BackdropRule | variant | 105 → 228 instructions (+151 / −28), 19 new branches, calls +33 (11 to Curse-only routines) −6 | W | Program.cs (CotabIntroScreen, PartyMenuFlow.CotabTitleMenu, demo, AreaLoop, reset; code wheel dropped) + CotabStartMenuProgramTests — main program: inits, intro, title menu, demo, code wheel, start menu, area loop |
+| root:002f | — | 228 | START 0x0006 | main program: unit inits, configuration, introduction, code wheel, party menu, view colours, area loop, party-destroyed exit | CHANGED-logic `low` | W | Program, GameClock.BackdropRule | variant | 105 → 228 instructions (+151 / −28), 19 new branches, calls +33 (11 to Curse-only routines) −6 | W | Program.cs (CotabIntroScreen, PartyMenuFlow.CotabTitleMenu, demo, AreaLoop, reset; code wheel dropped) + CotabStartMenuProgramTests — main program: inits, intro, title menu, demo, code wheel, start menu, area loop |
 
 #### START segment 011B (root:11b0…): library (1 routines: SAME 1, CHANGED 0, NEW 0)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:11b0 | — | 4 | START 0x3DA0 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| root:11b0 | — | 4 | START 0x3DA0 | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 
 #### START segment 012F (root:12f0…): library (1 routines: SAME 1, CHANGED 0, NEW 0)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:12f0 | — | 4 | START 0x3ED0 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| root:12f0 | — | 4 | START 0x3ED0 | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 
 #### START segment 0133 (root:1330…): menus & UI, core helpers (9 routines: SAME 1, CHANGED 3, NEW 5)
 
@@ -317,37 +314,37 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | root:1330 | — | 95 | — |  | NEW |  |  | new port |  | W | CampScreens, ClientPlayer, ClientPlayer.ClearBoxCotab; oracle + test |
 | root:1403 | — | 45 | — |  | NEW |  |  | new port |  | W | CotabFrame, CotabIntroScreen.DrawCredits, CotabIntro.CreditDividers |
-| root:1466 | — | 124 | START 0x32CA | 3D layout frame (inner boxes) | CHANGED-logic `[?]` | W | ClientPlayer.DrawInterface, ClientPlayer.WindowsDrawn, Draw | variant | 88 → 124 instructions (+79 / −43), 4 new branches, calls +7 (1 to Curse-only routines) −8 | W | CotabFrame, ExploreScreen, Chrome.CurseBox; oracle + test |
+| root:1466 | — | 124 | START 0x32CA | 3D layout frame (inner boxes) | CHANGED-logic `low` | W | ClientPlayer.DrawInterface, ClientPlayer.WindowsDrawn, Draw | variant | 88 → 124 instructions (+79 / −43), 4 new branches, calls +7 (1 to Curse-only routines) −8 | W | CotabFrame, ExploreScreen, Chrome.CurseBox; oracle + test |
 | root:1582 | — | 29 | — |  | NEW |  |  | new port |  | W | ExploreScreen.DrawBigPictureLayout, CotabPictures.Draw |
 | root:15c2 | — | 116 | — |  | NEW |  |  | new port |  | W | SpellLists, SpellPageLayout.NoTitleRule |
-| root:16c7 | — | 111 | START 0x3F10 | window frame draw | CHANGED-logic `[?]` | W | OutsideEffectMessages.Message, TradeContext.FrameTextBox, RestUi.CastMenu | variant | 145 → 111 instructions (+53 / −87), 2 new branches, calls +1 −3 | W | CombatScreen, CotabFrame.Symbol, CotabFrame |
+| root:16c7 | — | 111 | START 0x3F10 | window frame draw | CHANGED-logic `low` | W | OutsideEffectMessages.Message, TradeContext.FrameTextBox, RestUi.CastMenu | variant | 145 → 111 instructions (+53 / −87), 2 new branches, calls +1 −3 | W | CombatScreen, CotabFrame.Symbol, CotabFrame |
 | root:17bd | — | 29 | — |  | NEW |  |  | new port |  | W | SpellPageLayout.NoTitleRule |
 | root:17fd | — | 188 | START 0x4047 | window inside blank | CHANGED-constants | W | PartyMenuFlow.Add, CharacterView.ProgramItems, CharacterView.DropOnPage | small variant | same code, 1 constant, 18 local variable offsets | W | CampContext.CotabCast, RestUi.SpellMessage, CampScreens; oracle + test |
-| root:19ae | — | 4 | START 0x4277 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| root:19ae | — | 4 | START 0x4277 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### START segment 01A0 (root:1a00…): start-up & core (2 routines: SAME 0, CHANGED 1, NEW 1)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | root:1a20 | — | 44 | — |  | NEW |  |  | new port |  | N | first-run set-up prompt that writes CURSE.CFG (video/sound choice by digit, under root:1c7c); the Client takes these from its options — read a digit key 1..n for a configuration question, echo it, return n |
-| root:1c7c | — | 601 | START 0x4354 | start-up configuration: command line, video mode, sound device, installer flags (only the `F` line read) | CHANGED-logic `[?]` | W | Program, PcSoundDevice.PcSoundConfig, PcSoundConfig.FromLetter | variant | 280 → 601 instructions (+376 / −55), 17 new branches, calls +62 (9 to Curse-only routines) −6 | W | Program / PcSoundConfig as PoR's 0x4354: CURSE.CFG choices are Client options (EGA, sound device, intro); installer prompts are N — start-up config: command line, CURSE.CFG letters, video byte, sound mode |
+| root:1c7c | — | 601 | START 0x4354 | start-up configuration: command line, video mode, sound device, installer flags (only the `F` line read) | CHANGED-logic `low` | W | Program, PcSoundDevice.PcSoundConfig, PcSoundConfig.FromLetter | variant | 280 → 601 instructions (+376 / −55), 17 new branches, calls +62 (9 to Curse-only routines) −6 | W | Program / PcSoundConfig as PoR's 0x4354: CURSE.CFG choices are Client options (EGA, sound device, intro); installer prompts are N — start-up config: command line, CURSE.CFG letters, video byte, sound mode |
 
 #### START segment 0226 (root:2260…): drawing (33 routines: SAME 12, CHANGED 6, NEW 15)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:2260 | — | 47 | START 0x4640 | [?] picture decode helper | SAME | W | CombatArt.Draw | reuse |  | W | PoR port (same code) |
+| root:2260 | — | 47 | START 0x4640 | picture decode helper (read s60, `por-art-formats.md` "The program's picture routines") | SAME | W | CombatArt.Draw | reuse |  | W | PoR port (same code) |
 | root:22db | — | 37 | START 0x46BB | picture decode helper, CGA mode only | SAME | W | OverlandRecovery.Recolour | reuse |  | W | CotabRecolour |
 | root:232f | — | 19 | START 0x470F | BIOS video mode set | SAME | N | — | not ported (N) | data / strings moved (6) | — |  |
 | root:235f | — | 8 | START 0x473F | BIOS video mode restore (also on a fatal halt) | SAME med | N | — | not ported (N) | data / strings moved (1) | — |  |
 | root:2371 | — | 154 | START 0x4751 | picture block read (DAX block → buffer) | SAME | W | CombatArt.Draw, IndexedFrame.DrawTile | reuse |  | W | CotabBackdrop.SkyPicture, PorGame.DrawCotabBackdrop |
-| root:2505 | — | 606 | START 0x48E5 | [?] picture decode (block unpack into the off-screen buffer) | CHANGED-logic | W | IndexedFrame.DrawTile | variant | 604 → 606 instructions (+10 / −8), calls +1 | W | only the EGA branch differs, in the mask layout: one mask byte per plane byte (root:2260's byte FillChar'd 4x), pixels equal to PoR's 0x48E5; the engine's per-pixel see-through (IndexedFrame.DrawTile) draws the same (read s150, cotab-program-tables.md 4b) — picture decode by video mode into the picture record |
+| root:2505 | — | 606 | START 0x48E5 | picture decode (block unpack into the off-screen buffer) | CHANGED-logic | W | IndexedFrame.DrawTile | variant | 604 → 606 instructions (+10 / −8), calls +1 | W | only the EGA branch differs, in the mask layout: one mask byte per plane byte (root:2260's byte FillChar'd 4x), pixels equal to PoR's 0x48E5; the engine's per-pixel see-through (IndexedFrame.DrawTile) draws the same (read s150, cotab-program-tables.md 4b); D s151: the seed-0 demo fight in DOSBox-X EGA against the Client, 44 of 45 settled frames equal pixel for pixel, masked icons included — picture decode by video mode into the picture record |
 | root:2b37 | — | 90 | — |  | NEW |  |  | new port |  | W | ViewPictures.Draw / IndexedFrame.DrawTile(masked): wall pieces and SKY with colour 13 see-through (CotabBackdrop, s116) — masked-or-plain picture draw: picks the CGA / EGA / Tandy blit by DS:5000 |
 | root:2c23 | — | 54 | — |  | NEW |  |  | new port |  | W | CotabEndScreens, ViewPictures, CombatScreen; oracle + test |
 | root:2cb1 | — | 54 | START 0x5AC4 | mirror primitive of 0x5C07, EGA | SAME | W | — | reuse |  | W | PoR port (same code) |
 | root:2d36 | — | 49 | START 0x5B49 | mirror primitive of 0x5C07, CGA | SAME | W | — | reuse | data / strings moved (8) | W | PoR port (same code) |
 | root:2dc3 | — | 20 | START 0x5BD6 | mirror primitive of 0x5C07, Tandy | SAME | W | — | reuse |  | W | PoR port (same code) |
-| root:2df4 | — | 316 | START 0x5C07 | [?] picture draw variant (with 0x5AC4 / 0x5B49 / 0x5BD6) | CHANGED-logic | W | CombatScreen.Mirrored | variant | 340 → 316 instructions (+20 / −44), 5 new branches | W | only the EGA branch differs: each of the 4 mask bytes bit-reversed inside the plane loop (root:2cb1 = PoR 0x5AC4) instead of PoR 0x5C07's separate pass; same mirrored mask per pixel (CombatScreen.Mirrored, read s150, cotab-program-tables.md 4b) — mirrored picture draw, per video mode |
+| root:2df4 | — | 316 | START 0x5C07 | picture draw variant (with 0x5AC4 / 0x5B49 / 0x5BD6) | CHANGED-logic | W | CombatScreen.Mirrored | variant | 340 → 316 instructions (+20 / −44), 5 new branches | W | only the EGA branch differs: each of the 4 mask bytes bit-reversed inside the plane loop (root:2cb1 = PoR 0x5AC4) instead of PoR 0x5C07's separate pass; same mirrored mask per pixel (CombatScreen.Mirrored, read s150, cotab-program-tables.md 4b); D s151: Rustle mirrored (facing SW, attacking the dragon) in two settled demo-fight frames, equal pixel for pixel with DOSBox-X EGA — mirrored picture draw, per video mode |
 | root:313b | — | 207 | — |  | NEW |  |  | new port |  | W | ExploreScreen overland marker (CotabPictures.MarkerBlinks / MarkerOn): the Client redraws per frame, so the kept cell is not needed — copy a screen area into a picture (keeps the cell under the overland marker) |
 | root:3347 | — | 201 | START 0x5F91 | picture block draw at a screen cell | SAME | W | — | reuse | data / strings moved (5) | W | ViewPictures.DrawBig, CotabIntroScreen.Blit, FramePiece; oracle + test |
 | root:3548 | — | 305 | START 0x6192 | off-screen buffer to EGA memory | CHANGED-constants | W | DrawIconPair, OverlandRecovery, EffectHandlers.PutOutOfPlay | small variant | same code, 25 array base not in the data maps, 1 constant | W | CombatChooser, FrameDrawCall; oracle + test |
@@ -357,7 +354,7 @@ Open `[?]`:
 | root:3fc7 | — | 392 | START 0x6C72 | rectangle fill in a picture buffer | CHANGED-constants | W | DrawIconPair | small variant | same code, 12 array base not in the data maps | W | CotabBackdrop.ViewTop; oracle |
 | root:43a2 | — | 23 | START 0x704D | palette register flash (INT 10h) | SAME | W | Intro.FlashRegister | reuse | data / strings moved (6) | W | CotabFireworks.Flash |
 | root:43df | — | 16 | — |  | NEW |  |  | new port |  | W | CotabFireworks.Flash |
-| root:4409 | — | 4 | START 0x708A | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| root:4409 | — | 4 | START 0x708A | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 | root:440e | — | 49 | — |  | NEW |  |  | new port |  | W | runs only in CGA mode; the engine draws EGA (as PoR's CGA-only START 0x5B49, W) — CGA (DS:5000 = 0) plain blit (cotab-program-tables.md: CotabBackdrop.Fills(0) matched, not drawn) — CGA plain picture blit (enters the shared copy loop root:4be4) |
 | root:4495 | — | 52 | — |  | NEW |  |  | new port |  | W | runs only in CGA mode; the engine draws EGA (as PoR's CGA-only START 0x5B49, W) — CGA masked blit — CGA masked picture blit (enters root:4c43) |
 | root:4529 | — | 131 | — |  | NEW |  |  | new port |  | W | runs only in CGA mode; the engine draws EGA (as PoR's CGA-only START 0x5B49, W) — CGA variant of the sun/sky draw root:47ba (cotab-program-tables.md) — CGA picture draw at (row, column) in text cells |
@@ -374,11 +371,11 @@ Open `[?]`:
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:4ce0 | — | 58 | START 0x7090 | [?] text cell helper (under 0x7147) | SAME | N | — | not ported (N) |  | — |  |
-| root:4d51 | — | 19 | START 0x7101 | [?] text set-up at start-up | SAME | N | — | not ported (N) | data / strings moved (4) | — |  |
-| root:4d80 | — | 10 | START 0x7130 | [?] text set-up helper | SAME med | N | — | not ported (N) | data / strings moved (1) | — |  |
-| root:4d97 | — | 89 | START 0x7147 | [?] window / box fill helper | SAME | N | — | not ported (N) | data / strings moved (4) | — |  |
-| root:4e5c | — | 44 | START 0x720C | [?] palette / colour set-up (start-up) | SAME | N | — | not ported (N) | data / strings moved (1) | — |  |
+| root:4ce0 | — | 58 | START 0x7090 | EGA text helper under 0x7147: resets the graphics controller and the sequencer map mask (`view3d.md` "Text helpers", read s60; machine level) | SAME | N | — | not ported (N) |  | — |  |
+| root:4d51 | — | 19 | START 0x7101 | shows a video page (INT 10h AH 5) and sets DS:4A16 (`view3d.md` "Text helpers", read s60; machine level) | SAME | N | — | not ported (N) | data / strings moved (4) | — |  |
+| root:4d80 | — | 10 | START 0x7130 | sets the draw page DS:4A18 (`view3d.md` "Text helpers", read s60; machine level) | SAME med | N | — | not ported (N) | data / strings moved (1) | — |  |
+| root:4d97 | — | 89 | START 0x7147 | fills a rectangle of text cells in EGA write mode 2 (`view3d.md` "Text helpers", read s60; machine level) | SAME | N | — | not ported (N) | data / strings moved (4) | — |  |
+| root:4e5c | — | 44 | START 0x720C | loads the font (8X8D1.DAX block 201 into DS:5E20; `view3d.md` "Text helpers", read s60; the importer's job) | SAME | N | — | not ported (N) | data / strings moved (1) | — |  |
 | root:4ebf | — | 126 | — |  | NEW |  |  | new port |  | W | Chrome.InverseLit |
 | root:4fea | — | 29 | START 0x767B | see `combat-map.md` Start messages | CHANGED-minor | W | CombatChooser.BattleBegins, ClientPlayer.Flash | small variant | 27 → 29 instructions (+2 / −0), calls +1 (1 to Curse-only routines) −1 | W | CombatChooser.BattleBegins / ClientPlayer.Flash (row blank); Curse calls glyph draw root:4ebf with space (cotab-fight.md) — fill n cells of a text row with spaces in a colour |
 | root:5029 | — | 53 | START 0x76B6 | string draw (column, row, colour) | CHANGED-minor | W | CombatChooser.BattleBegins, SpellPageLayout.WholeTitle, TradeContext.ShowPageBare | small variant | 51 → 53 instructions (+2 / −0), calls +1 (1 to Curse-only routines) −1 | W | CombatChooser, CotabIntroScreen.DrawCredits, Chrome; oracle |
@@ -389,11 +386,11 @@ Open `[?]`:
 | root:5587 | — | 62 | START 0x7BF6 | number input (INPUTNUM) | CHANGED-minor | W | AmigaView.Number, ClientPlayer.InputNumber, DosLineInput | small variant | 60 → 62 instructions (+2 / −0) | W | ClientPlayer.InputNumber (EclVm INPUTNUM); the +2 instructions are an extra argument to the line input — number input: read a line, retry until a valid number up to 65536 |
 | root:561a | — | 40 | START 0x7C85 | row-24 key prompt | CHANGED-minor | W | PorAmigaText, Setup.PenSites, Calls.KeyPagePen | small variant | 38 → 40 instructions (+2 / −0) | W | CotabEndKey, CotabSaveGame.HasRoom |
 | root:5668 | — | 56 | START 0x7CCF | GetTime (hundredths) | CHANGED-logic med | W | PictureAnimation, EndGamePicture.EndGameAnimation, DosClock | variant | 48 → 56 instructions (+18 / −10), calls +2 | W | oracle |
-| root:56e2 | — | 95 | START 0x7D3B | [?] text / box helper (Items page, View) | SAME | N | — | not ported (N) | data / strings moved (1) | — |  |
+| root:56e2 | — | 95 | START 0x7D3B | clears the whole screen (`view3d.md` "Text helpers", read s60; machine level) | SAME | N | — | not ported (N) | data / strings moved (1) | — |  |
 | root:579f | — | 50 | START 0x7DF8 | bottom-line message for game speed × 225 ms | CHANGED-minor | W | Calls.TimedWarnPen, HallPicture.HallState, HallScreens.Message | small variant | 48 → 50 instructions (+2 / −0) | W | CotabClassChange, CotabClassChange.Change, CotabTraining; oracle |
 | root:57f9 | — | 10 | START 0x7E4E | game-speed delay | CHANGED-constants med | W | CombatChooser.MessageMs, AmigaView.MessagePause, CharacterView.PauseOnly | small variant | same code, 1 constant | W | CampScreens, CampScreens.ScribeMessage, RestUi; oracle + test |
 | root:580e | — | 190 | START 0x7E63 | box blank after a pick | SAME | W | TextWindow.Clear, TextWindow.ClearRect, TextWindow.PrintDos | reuse | data / strings moved (1) | W | PoR port (same code) |
-| root:59bd | — | 4 | START 0x8012 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| root:59bd | — | 4 | START 0x8012 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 | root:59c2 | — | 76 | — |  | NEW |  |  | new port |  | W | runs only in CGA mode; the engine draws EGA (as PoR's CGA-only START 0x5B49, W) — CGA glyph draw (2 bits a pixel, 0x140 stride) — CGA 8x8 glyph draw in fg/bg colours |
 | root:5a61 | — | 46 | — |  | NEW |  |  | new port |  | W | TextWindow glyph drawing with the imported font (Chrome.InverseLit colours; DOSBox-X compares, cotab-frame.md) — EGA 8x8 glyph draw in fg/bg colours |
 | root:5ac1 | — | 127 | — |  | NEW |  |  | new port |  | W | runs only in Tandy mode; the engine draws EGA (as PoR's CGA-only START 0x5B49, W) — Tandy glyph draw — Tandy 8x8 glyph draw in fg/bg colours |
@@ -402,26 +399,26 @@ Open `[?]`:
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| root:5bd0 | — | 12 | START 0x8020 | [?] not read; called by START 0x8736 | SAME | N | — | not ported (N) |  | — |  |
-| root:5bf0 | — | 12 | START 0x8040 | [?] not read; called by START 0x8736 | SAME | N | — | not ported (N) |  | — |  |
-| root:5c10 | — | 39 | START 0x8060 | [?] not read; called by START 0x8125, START 0x8195 | CHANGED-logic med | N | — | not ported (N) | 72 → 39 instructions (+2 / −35), calls −2 | — |  |
-| root:5c7c | — | 44 | START 0x8125 | [?] not read; called by START 0x81B3 | SAME | N | — | not ported (N) |  | — |  |
-| root:5cec | — | 16 | START 0x8195 | [?] not read; called by START 0x81B3 | CHANGED-layout | N | — | not ported (N) | same code, 1 text | — |  |
-| root:5d0a | — | 48 | START 0x81B3 | [?] not read; called by START 0x827D, START 0x8736 | SAME | N | — | not ported (N) |  | — |  |
+| root:5bd0 | — | 12 | START 0x8020 | frees a picture buffer (FreeMem, size rounded up to a multiple of 8; read s151) | SAME | N | — | not ported (N) |  | — |  |
+| root:5bf0 | — | 12 | START 0x8040 | allocates a picture buffer (GetMem, size rounded up to a multiple of 8; read s151) | SAME | N | — | not ported (N) |  | — |  |
+| root:5c10 | — | 39 | START 0x8060 | puts one character at a text cell with a colour (writes the 16-byte call block DS:4FE4 and calls 0x813B; in mode DS:5000 = 0 the colour goes through the table DS:256F; read s151; machine level) | CHANGED-logic med | N | — | not ported (N) | 72 → 39 instructions (+2 / −35), calls −2 | — |  |
+| root:5c7c | — | 44 | START 0x8125 | writes a string at a text cell, one 0x5C10 call per character, column + 1 each (read s151) | SAME | N | — | not ported (N) |  | — |  |
+| root:5cec | — | 16 | START 0x8195 | draws the block character 0xDB at a text cell through 0x5C10 (read s151) | CHANGED-layout | N | — | not ported (N) | same code, 1 text | — |  |
+| root:5d0a | — | 48 | START 0x81B3 | one-line message on the bottom text row (0x18): 40-character string, wait for a key (0x6812), then the row blanked with block characters (read s151; machine-level text) | SAME | N | — | not ported (N) |  | — |  |
 | root:5d64 | — | 37 | — |  | NEW |  |  | new port |  | W | CotabRosterFiles.Erase with CotabSaveGame ErasedFiles (Program.cs, Load and Save; tpov_00a1:0c90 / :0dfc) — erase a file if it exists (Assign, Close, Erase) |
-| root:5dd8 | — | 32 | START 0x8232 | [?] not read; called by START 0x4354 | SAME | N | — | not ported (N) | data / strings moved (3) | — |  |
-| root:5e29 | — | 49 | START 0x827D | [?] not read; called by 0x1EAD2, 0x1F5E8 | CHANGED-logic `[?]` | N | — | not ported (N) | 63 → 49 instructions (+15 / −29), calls +4 (1 to Curse-only routines) −4 | — |  |
+| root:5dd8 | — | 32 | START 0x8232 | the disk check at start-up (`start-menu.md` 1, N) | SAME | N | — | not ported (N) | data / strings moved (3) | — |  |
+| root:5e29 | — | 49 | START 0x827D | file-name builder: a 2-character string plus a suffix, copied to a 40-character name through 0x8242 (read s151; called by the character loads 0x1EAD2 / 0x1F5E8; file naming is N) | CHANGED-logic `low` | N | — | not ported (N) | 63 → 49 instructions (+15 / −29), calls +4 (1 to Curse-only routines) −4 | — |  |
 | root:5eb7 | — | 219 | — |  | NEW |  |  | new port |  | W | PartyMenuFlow, CotabTextCatalog; test |
 | root:60d1 | — | 33 | START 0x830B | see `ecl-format.md` Other handlers read in the program (2026-11-17) | CHANGED-logic med | N | — | not ported (N) | 43 → 33 instructions (+2 / −12), calls +1 (1 to Curse-only routines) −4 | — |  |
-| root:611b | — | 82 | START 0x8376 | [?] not read; called by 0x1E684, 0x1F5E8 | SAME | N | PorRoster.DosStem | not ported (N) |  | — |  |
-| root:61ea | — | 91 | START 0x8445 | see `start-menu.md` 7. Open `[?]` | CHANGED-constants | N | PorRoster, PorRoster.DosStem | not ported (N) | file-name clean-up (cotab13 README); same code, 1 constant | — |  |
-| root:62d4 | — | 83 | START 0x852F | [?] not read; called by START 0x8736 | SAME | N | — | not ported (N) |  | — |  |
-| root:6390 | — | 109 | START 0x85ED | [?] not read; called by START 0x8736 | CHANGED-logic med | N | — | not ported (N) | 118 → 109 instructions (+15 / −24), 1 new branch, calls +2 (2 to Curse-only routines) −10 | — |  |
-| root:6483 | — | 12 | START 0x8707 | [?] not read; called by START 0x8736 | CHANGED-minor | N | — | not ported (N) | 14 → 12 instructions (+0 / −2), calls −2 | — |  |
-| root:64a8 | — | 235 | START 0x8736 | [?] not read; called by 0x1EEAA, 0x26F6 | CHANGED-logic | N | — | not ported (N) | 242 → 235 instructions (+7 / −14), calls +4 −9 | — |  |
+| root:611b | — | 82 | START 0x8376 | the program's file name (`start-menu.md` 5, `PorRoster.DosStem`; PoR 0x8376) | SAME | N | PorRoster.DosStem | not ported (N) |  | — |  |
+| root:61ea | — | 91 | START 0x8445 | see `start-menu.md` 7. Open `low` | CHANGED-constants | N | PorRoster, PorRoster.DosStem | not ported (N) | file-name clean-up (cotab13 README); same code, 1 constant | — |  |
+| root:62d4 | — | 83 | START 0x852F | run-length unpack of a DAX block (count byte 0..0x7E: copy count + 1 literal bytes; negative: repeat the next byte -count times; read s151) | SAME | N | — | not ported (N) |  | — |  |
+| root:6390 | — | 109 | START 0x85ED | DAX file set-up: joins two 20-character names, tests each with 0x5EB7 against the table DS:25B0 (by the drive DS:5C08), reads a 2-byte length; returns found / not found (read s151; called by 0x8736 only) | CHANGED-logic med | N | — | not ported (N) | 118 → 109 instructions (+15 / −24), 1 new branch, calls +2 (2 to Curse-only routines) −10 | — |  |
+| root:6483 | — | 12 | START 0x8707 | closes two files (0xA82B twice; read s151; called by 0x8736 only) | CHANGED-minor | N | — | not ported (N) | 14 → 12 instructions (+0 / −2), calls −2 | — |  |
+| root:64a8 | — | 235 | START 0x8736 | DAX block read: finds the block id in the file's directory, allocates (0x5BF0), reads and run-length unpacks it (0x62D4); clears the pointer and size when not found; a block over 36000 bytes shows a message (read s151; `por-art-formats.md` DOS block, N; its sound cut, command 0 before the read and 1 after, settled by rule (b) s151 where work comes between the cue and the read; no script sound right before a read: `cotab_sound_before_load_scan.cs`, every CALL $B200 followed by the $2E10 redraw and DELAY, sound.md 6.2) | CHANGED-logic | N | — | not ported (N) | 242 → 235 instructions (+7 / −14), calls +4 −9 | — |  |
 | root:66dc | — | 8 | START 0x896A | disk number set (DS:5376 / 5377) | SAME med | N | — | not ported (N) | data / strings moved (3) | — |  |
-| root:66ef | — | 6 | START 0x897D | [?] disk helper | SAME med | N | — | not ported (N) | data / strings moved (2) | — |  |
-| root:66fa | — | 4 | START 0x8988 | empty routine (unit init or empty handler) | SAME `[?]` | N | — | not ported (N) |  | — |  |
+| root:66ef | — | 6 | START 0x897D | disk helper: current drive DS:5C08 := DS:5C09 (default drive; read s151; disk swap is platform, N) | SAME med | N | — | not ported (N) | data / strings moved (2) | — |  |
+| root:66fa | — | 4 | START 0x8988 | empty routine (unit init or empty handler) | SAME `low` | N | — | not ported (N) |  | — |  |
 
 #### START segment 0670 (root:6700…): files & saves (6 routines: SAME 2, CHANGED 3, NEW 1)
 
@@ -429,18 +426,18 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | root:6700 | — | 31 | START 0x8990 | sound stop command | CHANGED-logic med | W | Program, HallScreens.Run, PartyMenuFlow.Run | variant | 19 → 31 instructions (+12 / −0), 1 new branch, calls +1 | W | oracle |
 | root:6763 | — | 51 | — |  | NEW |  |  | new port |  | N | debug only: Ctrl-Z dump when DS:4FDA is on, which Ctrl-D toggles only with a developer word as ParamStr(1) (root:6887-68a8) — debug: write a member's effect list (id bytes) to the debug log file |
-| root:6812 | — | 115 | START 0x89E9 | keys while busy (toggles) | CHANGED-logic `[?]` | W | Waiting.ReadingKeys, MoneyInput | variant | 61 → 115 instructions (+57 / −3), 7 new branches, calls +7 (1 to Curse-only routines) −1 | W | PartyMenuScreen; oracle + test |
+| root:6812 | — | 115 | START 0x89E9 | keys while busy (toggles) | CHANGED-logic `low` | W | Waiting.ReadingKeys, MoneyInput | variant | 61 → 115 instructions (+57 / −3), 7 new branches, calls +7 (1 to Curse-only routines) −1 | W | PartyMenuScreen; oracle + test |
 | root:6952 | — | 13 | START 0x8A94 | key flush | CHANGED-logic med | W | TextWindow.PrintDos, IntroLine.Intro, Intro.Key | variant | 7 → 13 instructions (+6 / −0), 1 new branch, calls +2 | W | CotabIntro; oracle + test |
 | root:696e | — | 12 | START 0x8AB2 | key poll (no action) | SAME | W | Waiting.Discard, FightKit.AiKey, FightKit.Create | reuse |  | W | PoR port (same code) |
-| root:6988 | — | 4 | START 0x8ACC | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| root:6988 | — | 4 | START 0x8ACC | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### START segment 0699 (root:6990…): sound (13 routines: SAME 6, CHANGED 7, NEW 0)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | root:69b0 | — | 78 | START 0x8BBC | sound command (tune start / stop through the driver) | CHANGED-logic med | W | ISoundPorts.PcSoundDevice | variant | 77 → 78 instructions (+26 / −25), 7 new branches, calls +1 −5 | W | FightMoves.MoveOneCotab, FightMoves; oracle |
-| root:6a64 | — | 20 | START 0x8C5B | sound suspend / resume (timer uninstall and reinstall) | CHANGED-minor | W | — | small variant | 21 → 20 instructions (+1 / −2), calls −1 | W | ClientAudio.SetDevice runs PcSoundPlayer.StartUp (Cotab13: install stays) + CotabSoundTests oracle; Xvfb s150: Curse speaker silent before, step heard after — sound install (PoR's suspend): save mode, timer install, tune 0 both devices |
-| root:6a8f | — | 11 | START 0x8CB2 | empty routine (unit init or empty handler) | CHANGED-logic `[?]` | W | — | variant | 4 → 11 instructions (+7 / −0) | N | sound unit init only points DS:4FAC at the exit countdown CS:011E, which only copy protection uses (cmd 15, no caller; sound.md 6.1) — sound unit init: exit-countdown pointer, cleared |
+| root:6a64 | — | 20 | START 0x8C5B | sound suspend / resume (timer uninstall and reinstall) | CHANGED-minor | W | — | small variant | 21 → 20 instructions (+1 / −2), calls −1 | W | ClientAudio.SetDevice runs PcSoundPlayer.StartUp (Cotab13: install stays) + CotabSoundTests oracle; Xvfb s150: Curse speaker silent before, step heard after; D s151 (sound.md 6.4): the demo fight's PC-speaker tunes against DOSBox-X, equal lengths and pitches — sound install (PoR's suspend): save mode, timer install, tune 0 both devices |
+| root:6a8f | — | 11 | START 0x8CB2 | empty routine (unit init or empty handler) | CHANGED-logic `low` | W | — | variant | 4 → 11 instructions (+7 / −0) | N | sound unit init only points DS:4FAC at the exit countdown CS:011E, which only copy protection uses (cmd 15, no caller; sound.md 6.1) — sound unit init: exit-countdown pointer, cleared |
 | root:7c4f | — | 24 | START 0x9E5C | sound: timer install | CHANGED-constants | W | — | small variant | same code, 2 record field offsets, 1 constant | W | PcSoundPlayer.Install through StartUp, which ClientAudio.SetDevice runs (s150, sound.md 6.4) — sound: timer install (INT 8, divisor 5041) |
 | root:7c84 | — | 27 | START 0x9E91 | sound timer uninstall (CS:13B1) | CHANGED-layout | W | — | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
 | root:7cbd | — | 63 | START 0x9ECA | sound: timer interrupt (tick) | CHANGED-layout | W | — | reuse + Curse layout | same code, 1 record field offset | W | PoR port (same code) |
@@ -488,7 +485,7 @@ Open `[?]`:
 | root:8533 | — | 23 | START 0xA543 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (4) | — |  |
 | root:85b0 | — | 8 | — |  | NEW |  |  | library |  | — |  |
 | root:868c | — | 14 | START 0xA69C | Turbo Pascal run-time / library | CHANGED-minor med | L | — | library | 13 → 14 instructions (+2 / −1) | — |  |
-| root:86af | — | 4 | START 0xA6BD | Turbo Pascal run-time / library | CHANGED-logic `[?]` | L | — | library | 6 → 4 instructions (+2 / −4), 1 new branch | — |  |
+| root:86af | — | 4 | START 0xA6BD | Turbo Pascal run-time / library | CHANGED-logic `low` | L | — | library | 6 → 4 instructions (+2 / −4), 1 new branch | — |  |
 | root:86eb | — | 8 | START 0xA6FD | Turbo Pascal run-time / library | SAME med | L | — | library | data / strings moved (1) | — |  |
 | root:86fd | — | 14 | START 0xA70F | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (3) | — |  |
 | root:871f | — | 13 | START 0xA731 | Turbo Pascal run-time / library | CHANGED-constants | L | — | library | same code, 1 constant | — |  |
@@ -511,7 +508,7 @@ Open `[?]`:
 | root:8b40 | — | 48 | START 0xAB50 | Turbo Pascal run-time / library | CHANGED-layout | L | — | library | same code, 2 text | — |  |
 | root:8b98 | — | 14 | START 0xABA8 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:8bb3 | — | 28 | START 0xABC3 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (12) | — |  |
-| root:8c02 | — | 4 | START 0xAC12 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library | data / strings moved (2) | — |  |
+| root:8c02 | — | 4 | START 0xAC12 | Turbo Pascal run-time / library | SAME `low` | L | — | library | data / strings moved (2) | — |  |
 | root:8c25 | — | 22 | START 0xAC35 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (6) | — |  |
 | root:8c5e | — | 6 | START 0xAC6E | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:8c6b | — | 6 | START 0xAC7B | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
@@ -543,17 +540,17 @@ Open `[?]`:
 | root:9157 | — | 4 | START 0xB167 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:91af | — | 9 | START 0xB1BF | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:91c4 | — | 11 | START 0xB1D4 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
-| root:920c | — | 2 | START 0xB21C | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
-| root:9228 | — | 2 | START 0xB238 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| root:920c | — | 2 | START 0xB21C | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
+| root:9228 | — | 2 | START 0xB238 | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 | root:9248 | — | 18 | START 0xB258 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (6) | — |  |
 | root:9278 | — | 88 | START 0xB288 | Turbo Pascal run-time / library | CHANGED-logic | L | — | library | 88 → 88 instructions (+3 / −3) | — |  |
 | root:9343 | — | 42 | START 0xB353 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (5) | — |  |
 | root:93a2 | — | 45 | START 0xB3B2 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (4) | — |  |
 | root:9401 | — | 8 | START 0xB411 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
-| root:9412 | — | 3 | START 0xB422 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library | data / strings moved (1) | — |  |
+| root:9412 | — | 3 | START 0xB422 | Turbo Pascal run-time / library | SAME `low` | L | — | library | data / strings moved (1) | — |  |
 | root:9465 | — | 37 | START 0xB477 | Turbo Pascal run-time / library | CHANGED-constants | L | — | library | same code, 1 constant | — |  |
-| root:94d5 | — | 2 | START 0xB4E7 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
-| root:94da | — | 2 | START 0xB4EC | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| root:94d5 | — | 2 | START 0xB4E7 | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
+| root:94da | — | 2 | START 0xB4EC | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 | root:94e2 | — | 28 | START 0xB4F4 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (1) | — |  |
 | root:952f | — | 21 | START 0xB541 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (1) | — |  |
 | root:956b | — | 11 | START 0xB57D | Turbo Pascal run-time / library | SAME med | L | — | library | data / strings moved (1) | — |  |
@@ -590,16 +587,16 @@ Open `[?]`:
 | root:9c93 | — | 21 | — |  | NEW |  |  | library |  | — |  |
 | root:9ce7 | — | 13 | START 0xBD40 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:9d93 | — | 1 | — |  | NEW |  |  | library |  | — |  |
-| root:9d97 | — | 101 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| root:9d97 | — | 101 | — |  | NEW |  |  | inner entry | called from root:a0e7, a1d3, a1e6, a50b (xrefs s151): a called routine without a frame prologue | — |  |
 | root:9e5a | — | 123 | START 0xBEB3 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:9f5f | — | 75 | START 0xBFB8 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:9fd6 | — | 15 | — |  | NEW |  |  | library |  | — |  |
-| root:9fed | — | 10 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| root:9fed | — | 10 | — |  | NEW |  |  | inner entry | jumped to and called from root:9fd6 (xrefs s151): an inner entry of that routine | — |  |
 | root:a000 | — | 30 | START 0xC059 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a03f | — | 44 | START 0xC098 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a0ad | — | 5 | START 0xC106 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a0b3 | — | 9 | START 0xC10C | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
-| root:a0c1 | — | 2 | START 0xC11A | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| root:a0c1 | — | 2 | START 0xC11A | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 | root:a0c5 | — | 6 | START 0xC11E | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a0e7 | — | 8 | — |  | NEW |  |  | library |  | — |  |
 | root:a0f1 | — | 8 | — |  | NEW |  |  | library |  | — |  |
@@ -609,15 +606,15 @@ Open `[?]`:
 | root:a160 | — | 13 | — |  | NEW |  |  | library |  | — |  |
 | root:a174 | — | 44 | — |  | NEW |  |  | library |  | — |  |
 | root:a1d3 | — | 7 | — |  | NEW |  |  | library |  | — |  |
-| root:a1e6 | — | 45 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| root:a1e6 | — | 45 | — |  | NEW |  |  | inner entry | jumped to from root:a1d3, called from tpov_00ac:00b8 (xrefs s151) | — |  |
 | root:a3bd | — | 98 | — |  | NEW |  |  | library |  | — |  |
 | root:a4ec | — | 2 | — |  | NEW |  |  | library |  | — |  |
-| root:a4f2 | — | 16 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| root:a4f2 | — | 16 | — |  | NEW |  |  | inner entry | called from root:a1e6 (xrefs s151) | — |  |
 | root:a50b | — | 33 | — |  | NEW |  |  | library |  | — |  |
 | root:a55a | — | 10 | START 0xC140 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a570 | — | 13 | — |  | NEW |  |  | library |  | — |  |
 | root:a5a9 | — | 22 | START 0xC18F | Turbo Pascal run-time / library | CHANGED-layout | L | — | library | same code, 1 record field offset | — |  |
-| root:a5e1 | — | 5 | START 0xC1C7 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library | data / strings moved (2) | — |  |
+| root:a5e1 | — | 5 | START 0xC1C7 | Turbo Pascal run-time / library | SAME `low` | L | — | library | data / strings moved (2) | — |  |
 | root:a5ee | — | 37 | START 0xC1D4 | Turbo Pascal run-time / library | CHANGED-constants | L | — | library | same code, 1 constant | — |  |
 | root:a668 | — | 74 | START 0xC24E | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
 | root:a700 | — | 39 | START 0xC2E6 | Turbo Pascal run-time / library | SAME | L | — | library |  | — |  |
@@ -626,7 +623,7 @@ Open `[?]`:
 | root:a7aa | — | 40 | START 0xC390 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (3) | — |  |
 | root:a7b3 | — | 38 | START 0xC399 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (2) | — |  |
 | root:a82b | — | 13 | START 0xC411 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (1) | — |  |
-| root:a850 | — | 4 | START 0xC436 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library | data / strings moved (1) | — |  |
+| root:a850 | — | 4 | START 0xC436 | Turbo Pascal run-time / library | SAME `low` | L | — | library | data / strings moved (1) | — |  |
 | root:a86b | — | 20 | START 0xC451 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (1) | — |  |
 | root:a895 | — | 43 | START 0xC47B | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (2) | — |  |
 | root:a89c | — | 42 | START 0xC482 | Turbo Pascal run-time / library | SAME | L | — | library | data / strings moved (2) | — |  |
@@ -662,8 +659,8 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_0039:0000 | 0xDA | 27 | 0xD4 | introduction wait (time or key, key flush) | CHANGED-logic med | W | — | variant | 26 → 27 instructions (+5 / −4), 2 new branches, calls +1 | W | CotabIntro, CotabIntro.Length |
 | tpov_0039:01dd | 0x2B7 | 551 | 0x2DA | introduction credits page | CHANGED-logic med | W | PorTextCatalog, IntroScreen.DrawCredits, IntroStep | variant | 512 → 551 instructions (+63 / −24), calls +2 (1 to Curse-only routines) −4 | W | CotabIntroScreen.DrawCredits, CotabIntroStep, CotabTextCatalog |
-| tpov_0039:0632 | 0x70C | 142 | 0x6FB | the introduction: logo, title, credits | CHANGED-logic `[?]` | W | Program, IntroScreen, IntroLine.Intro | variant | 197 → 142 instructions (+52 / −107), calls +14 −20 | W | ClientArt.CotabIntroBlocks, ChoiceRequest.BlankScreen, Program.cs; test |
-| tpov_0039:0772 | 0x84C | 4 | 0x8DD | empty routine (unit init or empty handler) | SAME `[?]` | W | PorProgram | reuse |  | W | PoR port (same code) |
+| tpov_0039:0632 | 0x70C | 142 | 0x6FB | the introduction: logo, title, credits | CHANGED-logic `low` | W | Program, IntroScreen, IntroLine.Intro | variant | 197 → 142 instructions (+52 / −107), calls +14 −20 | W | ClientArt.CotabIntroBlocks, ChoiceRequest.BlankScreen, Program.cs; test |
+| tpov_0039:0772 | 0x84C | 4 | 0x8DD | empty routine (unit init or empty handler) | SAME `low` | W | PorProgram | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_003c, segment 1835, GAME.OVR 0x909–0x4312: ECL VM (60 routines: SAME 20, CHANGED 36, NEW 4)
 
@@ -688,7 +685,7 @@ Open `[?]`:
 | tpov_003c:0ab8 | 0x13C1 | 28 | 0x17E5 | ECL RETURN handler | CHANGED-minor | W | — | small variant | 25 → 28 instructions (+3 / −0), calls +1 | W | EclVm.Execute Return, profile ReturnOnEmptyStack.Exits (EclProfiles, RETURN OVR 0x13C1 -> EXIT) — ECL RETURN: pop GOSUB; empty stack runs EXIT |
 | tpov_003c:0b0c | 0x1415 | 40 | 0x1833 | ECL CMPAND handler | SAME | W | EclVm.Execute | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_003c:0b71 | 0x147A | 41 | 0x1898 | ECL IFEQ/IFNE/IFLT/IFGT/IFLE/IFGE handler | SAME | W | Carrying, EclVm | reuse | data / strings moved (8) | W | PoR port (same code) |
-| tpov_003c:0be7 | 0x14F0 | 33 | 0x1917 | ECL NEWECL handler | CHANGED-logic `[?]` | W | EclVm.Execute | variant | 59 → 33 instructions (+8 / −34), calls +1 −6 | W | EclVm.Execute NewEcl ($4BF2 = running id before the fetch, EclVm.cs:800) + golden traces — ECL NEWECL: $4BF2 = running id, new id = low byte, load and init |
+| tpov_003c:0be7 | 0x14F0 | 33 | 0x1917 | ECL NEWECL handler | CHANGED-logic `low` | W | EclVm.Execute | variant | 59 → 33 instructions (+8 / −34), calls +1 −6 | W | EclVm.Execute NewEcl ($4BF2 = running id before the fetch, EclVm.cs:800) + golden traces — ECL NEWECL: $4BF2 = running id, new id = low byte, load and init |
 | tpov_003c:0c41 | 0x154A | 131 | 0x19BA | ECL LOADFILES/LOADPIECES handler | CHANGED-logic | W | WallSetCache, WallSetCache.Emptied, EclVm.DoLoadFiles | variant | 129 → 131 instructions (+11 / −9), 5 new branches, calls +3 (1 to Curse-only routines) −3 | W | EclMemory.EntryLayoutDue, EclMemory.PiecesLoadedInLoop, EclVm.DoLoadFilesCotab; test |
 | tpov_003c:0dd0 | 0x16D9 | 43 | 0x1B35 | ECL AND/OR handler | SAME | W | EclVm.Execute | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_003c:0e3f | 0x1748 | 35 | 0x1BA4 | ECL GETTABLE handler | SAME | W | EclVm.Execute | reuse | data / strings moved (4) | W | PoR port (same code) |
@@ -701,41 +698,41 @@ Open `[?]`:
 | tpov_003c:1454 | 0x1D5D | 199 | 0x217B | ECL CHKPARTY handler | CHANGED-logic med | W | EclVm, EclPartyRules, EclPartyRules.CheckParty | variant | 177 → 199 instructions (+36 / −14), 2 new branches, calls +1 | W | EclPartyRules.CotabCheckOffset, EclVm |
 | tpov_003c:167e | 0x1F87 | 55 | 0x236F | ECL PSURPRISE handler | CHANGED-layout | W | OutsideEffectMessages.Cut40 | reuse + Curse layout | same code, 4 record field offsets | W | EclVm |
 | tpov_003c:171e | 0x2027 | 84 | 0x240F | ECL SURPRISE handler | CHANGED-constants | W | EclVm.Execute | small variant | same code, 1 constant | W | EclVm.Execute Surprise (result written to $02CB and lost, EclVm.cs:963) — ECL SURPRISE: two 1d6 rolls, result lost |
-| tpov_003c:17e4 | 0x20ED | 203 | 0x24E1 | ECL COMBAT handler | CHANGED-logic `[?]` | W | EncounterHost.Combat, IEncounterUi.ICombatRunner | variant | 121 → 203 instructions (+130 / −48), 32 new branches, calls +45 (19 to Curse-only routines) −8 | W | EclAreaLoopRules.CombatEndGameModes, EclProfiles, EncounterHost; test |
+| tpov_003c:17e4 | 0x20ED | 203 | 0x24E1 | ECL COMBAT handler | CHANGED-logic `low` | W | EncounterHost.Combat, IEncounterUi.ICombatRunner | variant | 121 → 203 instructions (+130 / −48), 32 new branches, calls +45 (19 to Curse-only routines) −8 | W | ClientAudio.OverlayLoadBegin, EclAreaLoopRules.CombatEndGameModes, EclProfiles; test |
 | tpov_003c:1ae5 | 0x23EE | 57 | 0x263E | ECL ONGOTO/ONGOSUB handler | SAME | W | CombatChooser.Flight, EclVm.Execute, EclVm.LoadVariadic | reuse | data / strings moved (5) | W | PoR port (same code) |
 | tpov_003c:1b9d | 0x24A6 | 389 | 0x26F6 | ECL TREASURE handler | CHANGED-logic | W | CombatChooser.Flight | variant | 405 → 389 instructions (+6 / −22), 2 new branches | W | EncounterHost.Treasure -> EncounterRules.RandomItemTypeCotab (48/49 -> 59, 61-85 -> 61, 86-92 -> 62, 93-98 d15 71/84/79, 99-100 -> 59) + EncounterHostTests (s150) — ECL TREASURE: 7 coin values set, ITEM<d> block list or n random items |
 | tpov_003c:1f76 | 0x287F | 78 | 0x2AF7 | ECL ROB handler | CHANGED-constants | W | CombatChooser.Flight, EclVm, EclPartyRules | small variant | same code, 4 record field offsets, 1 constant | W | EclPartyRules.Rob, EclVm |
-| tpov_003c:20bd | 0x29C6 | 642 | 0x2C3E | ECL ENCMENU handler | CHANGED-logic | W | EclVm, IEclHost | variant | 628 → 642 instructions (+23 / −9), 3 new branches, calls +1 −1 | W | EncounterHost.EncounterMenu -> EncounterRules.CotabMenuLook (close-up animation only in 3D and not over PIC 80; the distance text not cleared outdoors) + CotabEncounterMenuTests, ecl-compare 0 diverged (s150, cotab-ecl.md ENCMENU) — ECL ENCMENU: the encounter menu by distance, reaction per choice, result stored |
+| tpov_003c:20bd | 0x29C6 | 642 | 0x2C3E | ECL ENCMENU handler | CHANGED-logic | W | EclVm, IEclHost | variant | 628 → 642 instructions (+23 / −9), 3 new branches, calls +1 −1 | W | EncounterHost.EncounterMenu -> EncounterRules.CotabMenuLook (close-up animation only in 3D and not over PIC 80; the distance text not cleared outdoors) + CotabEncounterMenuTests, ecl-compare 0 diverged (s150, cotab-ecl.md ENCMENU); seen in DOSBox-X s151: golden traces encmenu (3D) and encmenu_overland (the text over the window, ClientPlayer.EncounterText + CotabEncounterTextTests cell for cell) — ECL ENCMENU: the encounter menu by distance, reaction per choice, result stored |
 | tpov_003c:27b7 | 0x30C0 | 66 | 0x3311 | ECL PARLEY handler | SAME | W | — | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_003c:2856 | 0x315F | 61 | 0x33B0 | ECL FINDITEM handler | CHANGED-layout | W | EclVm.Execute | reuse + Curse layout | same code, 4 record field offsets | W | PoR port (same code) |
 | tpov_003c:290b | 0x3214 | 6 | 0x3465 | ECL DELAY handler | SAME med | W | — | reuse | data / strings moved (1) | W | ClientPlayer |
 | tpov_003c:2958 | 0x3261 | 305 | 0x34BB | ECL DAMAGE handler | CHANGED-logic med | W | Calls.KeyDamagePen, ClientPlayer.PartyDestroyed, EclVm | variant | 296 → 305 instructions (+28 / −19), 3 new branches, calls +4 (1 to Curse-only routines) −2 | W | EclPartyRules |
-| tpov_003c:2cb6 | 0x35BF | 11 | 0x37E8 | ECL SPRITEOFF handler | CHANGED-minor med | W | PorTextCatalog.Image, MemberPick, RestUi.PickTarget | small variant | 10 → 11 instructions (+1 / −0) | W | EncounterHost.SpriteOff (sprite shown: redraw, SpriteShown / PictureShown cleared); RestoreView for tpov_010d:00ba [?] — ECL SPRITEOFF handler |
+| tpov_003c:2cb6 | 0x35BF | 11 | 0x37E8 | ECL SPRITEOFF handler | CHANGED-minor med | W | PorTextCatalog.Image, MemberPick, RestUi.PickTarget | small variant | 10 → 11 instructions (+1 / −0) | W | EncounterHost.SpriteOff (sprite shown: redraw, SpriteShown / PictureShown cleared); RestoreView for tpov_010d:00ba (the view redraw: sky / ground colours via tpov_0116:07a5, then tpov_0116:0820; read s151) — ECL SPRITEOFF handler |
 | tpov_003c:2cda | 0x35E3 | 22 | 0x3807 | ECL CLOCK handler | CHANGED-logic med | W | EclVm | variant | 18 → 22 instructions (+6 / −2), calls +1 | W | IEclHost, AreaHost.AdvanceClock; test |
 | tpov_003c:2d0f | 0x3618 | 13 | 0x3831 | ECL PRINTRET handler | SAME | W | TextWindow.NewLine, IEclHost | reuse | data / strings moved (7) | W | PoR port (same code) |
-| tpov_003c:2d38 | 0x3641 | 22 | 0x385A | ECL CLEARBOX handler | CHANGED-logic `[?]` | W | ClientPlayer.ClearBox, IEclHost | variant | 15 → 22 instructions (+12 / −5), calls +5 −1 | W | ClientPlayer.ClearBoxCotab, ClientPlayer, ExploreScreen; test |
+| tpov_003c:2d38 | 0x3641 | 22 | 0x385A | ECL CLEARBOX handler | CHANGED-logic `low` | W | ClientPlayer.ClearBox, IEclHost | variant | 15 → 22 instructions (+12 / −5), calls +5 −1 | W | ClientPlayer.ClearBoxCotab, ClientPlayer, ExploreScreen; test |
 | tpov_003c:2d7f | 0x3688 | 36 | 0x3879 | ECL WHO handler | SAME | W | ClientPlayer.PickCharacter, EclVm, IEclHost.NoCharacter | reuse | data / strings moved (2) | W | PoR port (same code) |
 | tpov_003c:2dca | 0x36D3 | 36 | 0x38C4 | ECL ADDNPC handler | CHANGED-logic | W | EclVm.DoAddNpc | variant | 43 → 36 instructions (+0 / −7), calls +1 (1 to Curse-only routines) −1 | W | EclVm.DoAddNpcCotab |
 | tpov_003c:2e33 | 0x373C | 83 | 0x3949 | ECL SPELL handler | CHANGED-logic med | W | EclVm, EclPartyRules, EclPartyRules.Spell | variant | 74 → 83 instructions (+18 / −9), 4 new branches | W | EclPartyRules.CotabSpell, EclVm |
 | tpov_003c:2f23 | 0x382C | 124 | 0x3A15 | ECL CALL handler | CHANGED-logic med | W | EncounterHost.AfterCombatStep, EclProfiles.Por13 | variant | 88 → 124 instructions (+37 / −1), 2 new branches, calls +4 | W | ClientPlayer, PictureAnimation.CallStep; test |
 | tpov_003c:3094 | 0x399D | 24 | 0x3B19 | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | CHANGED-minor | W | AreaCommand, AreaLoop.Encamp, EclVm.ProgramCamp | small variant | 22 → 24 instructions (+2 / −0), calls +1 (1 to Curse-only routines) | W | ClientPlayer, EclVm.RunCampCommand, EclVm; test |
-| tpov_003c:30fe | 0x3A07 | 103 | 0x3B56 | ECL PROGRAM handler | CHANGED-logic `[?]` | W | ClientPlayer.ProgramCamp, EclVm, IEclHost | variant | 40 → 103 instructions (+63 / −0), 5 new branches, calls +9 (3 to Curse-only routines) −1 | W | EclVm, EclVm.LeaveArea, EclVm.GameEnded; test |
-| tpov_003c:323f | 0x3B48 | 20 | 0x3BC3 | ECL PROTECT handler | CHANGED-logic `[?]` | W | ClientPlayer.DrawGlyphs, EclVm, IEclHost | variant | 64 → 20 instructions (+0 / −44), calls +2 (1 to Curse-only routines) −3 | W | EclVm, IEclHost |
-| tpov_003c:3271 | 0x3B7A | 19 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler [?] | W | EclVm.DoDump (opcode 3E DUMP, cotab-ecl.md table) + CotabProfileTests — ECL DUMP: current member leaves the party, new current selected, list redrawn |
-| tpov_003c:32a5 | 0x3BAE | 34 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler [?] | W | EclVm.Execute FindSpecial (opcode 3F, EclCharacter.HasEffect) + CotabProfileTests — ECL FIND SPECIAL: flags cleared; equal if current member has effect v |
-| tpov_003c:32f9 | 0x3C02 | 56 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler [?] | W | EclVm; test |
+| tpov_003c:30fe | 0x3A07 | 103 | 0x3B56 | ECL PROGRAM handler | CHANGED-logic `low` | W | ClientPlayer.ProgramCamp, EclVm, IEclHost | variant | 40 → 103 instructions (+63 / −0), 5 new branches, calls +9 (3 to Curse-only routines) −1 | W | EclVm, EclVm.LeaveArea, EclVm.GameEnded; test |
+| tpov_003c:323f | 0x3B48 | 20 | 0x3BC3 | ECL PROTECT handler | CHANGED-logic `low` | W | ClientPlayer.DrawGlyphs, EclVm, IEclHost | variant | 64 → 20 instructions (+0 / −44), calls +2 (1 to Curse-only routines) −3 | W | EclVm, IEclHost |
+| tpov_003c:3271 | 0x3B7A | 19 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler | W | EclVm.DoDump (opcode 3E DUMP, cotab-ecl.md table) + CotabProfileTests — ECL DUMP: current member leaves the party, new current selected, list redrawn |
+| tpov_003c:32a5 | 0x3BAE | 34 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler | W | EclVm.Execute FindSpecial (opcode 3F, EclCharacter.HasEffect) + CotabProfileTests — ECL FIND SPECIAL: flags cleared; equal if current member has effect v |
+| tpov_003c:32f9 | 0x3C02 | 56 | — |  | NEW |  |  | new port | called by the ECL dispatcher: a Curse-only opcode handler | W | EclVm; test |
 | tpov_003c:33a2 | 0x3CAB | 288 | 0x3C73 | ECL opcode dispatcher (compare chain on DS:6F7F) | CHANGED-logic | W | EffectHandlers.Holds, PorOverland | variant | 273 → 288 instructions (+15 / −0), 3 new branches, calls +3 (3 to Curse-only routines) | W | test |
 | tpov_003c:3607 | 0x3F10 | 39 | 0x3EB7 | ECL run loop | CHANGED-logic med | W | AreaLoop.Encamp, EncounterHost.Vm, EclVm.RunVector | variant | 22 → 39 instructions (+17 / −0), 1 new branch, calls +3 (1 to Curse-only routines) | W | EclVm.RunCampCommand, EclVm.LeaveArea; test |
-| tpov_003c:3677 | 0x3F80 | 69 | 0x3EFA | after a script switch: vector 4, then 0 and 1 | CHANGED-logic `[?]` | W | AreaLoop.Run, AreaLoop.Execute, AreaLoop.Encamp | variant | 107 → 69 instructions (+19 / −57), 2 new branches, calls +1 −3 | W | ClientPlayer.ViewHeld, EclVm, EclVm.RunCampCommand; test |
+| tpov_003c:3677 | 0x3F80 | 69 | 0x3EFA | after a script switch: vector 4, then 0 and 1 | CHANGED-logic `low` | W | AreaLoop.Run, AreaLoop.Execute, AreaLoop.Encamp | variant | 107 → 69 instructions (+19 / −57), 2 new branches, calls +1 −3 | W | ClientPlayer.ViewHeld, EclVm, EclVm.RunCampCommand; test |
 | tpov_003c:3758 | 0x4061 | 206 | 0x403E | area loop (vectors 0/1, steps, party-defeated exit) | CHANGED-logic med | W | PorGame.LoadInHall, PorGame.RunLoadedEntry, PorGame.NewGameScript | variant | 164 → 206 instructions (+55 / −13), 10 new branches, calls +4 (1 to Curse-only routines) | W | EclMemory.EntryLayoutDue, EclMemory.PiecesLoadedInLoop, EclVm.RunAreaEntry; test |
-| tpov_003c:3a05 | 0x430E | 4 | 0x424E | empty routine (unit init or empty handler) | SAME `[?]` | W | EclVm, EclOpcodes | reuse |  | W | PoR port (same code) |
+| tpov_003c:3a05 | 0x430E | 4 | 0x424E | empty routine (unit init or empty handler) | SAME `low` | W | EclVm, EclOpcodes | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_003f, segment 1bd6, GAME.OVR 0x46D5–0x4B1C: Curse only (3 routines: SAME 0, CHANGED 0, NEW 3)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_003f:0000 | 0x46D5 | 5 | — |  | NEW |  |  | none (unit head) |  | — |  |
-| tpov_003f:0118 | 0x47ED | 360 | — |  | NEW |  |  | new port | called by the ECL PROTECT handler and the main program: copy protection [?] | W | EclOpcodes, EclVm.NewGameAlternate, EclVm |
+| tpov_003f:0118 | 0x47ED | 360 | — |  | NEW |  |  | new port | called by the ECL PROTECT handler and the main program: copy protection | W | EclOpcodes, EclVm.NewGameAlternate, EclVm |
 | tpov_003f:0443 | 0x4B18 | 4 | — |  | NEW |  |  | new port |  | N | empty routine (unit init of the code-wheel unit, copy protection; called at root:010b) — empty unit init |
 
 #### Unit tpov_0042, segment 1c1b, GAME.OVR 0x4B73–0x5B96: shops, temple, training (13 routines: SAME 2, CHANGED 10, NEW 1)
@@ -754,7 +751,7 @@ Open `[?]`:
 | tpov_0042:0a62 | 0x55D5 | 46 | 0x4E9F | temple stone to flesh | CHANGED-layout | W | TempleRules.Apply | reuse + Curse layout | same code, 5 record field offsets, 1 text; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | PoR port (same code) |
 | tpov_0042:0b11 | 0x5684 | 220 | 0x4F4E | temple heal list | CHANGED-logic med | W | PorProgram.TempleNames, SpellPageLayout.WholeTitle, VenueScreens.Temple | variant | 278 → 220 instructions (+9 / −67), 2 new branches, calls +2 (1 to Curse-only routines) −7; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | VenueScreens, CotabVenues, CotabTextCatalog.TempleKey; oracle |
 | tpov_0042:0dd9 | 0x594C | 250 | 0x5280 | temple | CHANGED-logic | W | VenueScreens, VenueScreens.PriceField, EncounterHost.Combat, MoneyScreens.StayForMoney (s48: the go-back question no longer clears the priest's message) | variant | 239 → 250 instructions (+11 / −0), 1 new branch; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | oracle |
-| tpov_0042:101f | 0x5B92 | 4 | 0x54A9 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0042:101f | 0x5B92 | 4 | 0x54A9 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0045, segment 1d1e, GAME.OVR 0x5C7D–0x75F4: combat (13 routines: SAME 3, CHANGED 9, NEW 1)
 
@@ -772,7 +769,7 @@ Open `[?]`:
 | tpov_0045:13c7 | 0x7044 | 78 | 0x672A | after combat: removal of the monsters | CHANGED-minor | W | ClientPlayer.KeepsCombatRow24, ClientPlayer.Trade, EncounterState.Monsters | small variant | 77 → 78 instructions (+1 / −0) | W | AfterCombat.CleanupCotab |
 | tpov_0045:150e | 0x718B | 223 | 0x6866 | see `combat-format.md` After combat | CHANGED-logic med | W | VenueScreens.MemberMessage, ClientPlayer.Trade, OverlandRecovery.Recolour | variant | 188 → 223 instructions (+52 / −17), 5 new branches, calls +7 (1 to Curse-only routines) −1 | W | Msg, VenueScreens, CotabTextCatalog; oracle + test |
 | tpov_0045:17a2 | 0x741F | 159 | 0x6AA5 | after combat | CHANGED-logic med | W | ClientPlayer.KeepsCombatRow24, Draw, EncounterHost.Combat | variant | 123 → 159 instructions (+57 / −21), 6 new branches, calls +3 (1 to Curse-only routines) −2 | W | ClientPlayer, AfterCombat.FinishCotab, CotabFlags.RunCotab; oracle + test |
-| tpov_0045:1973 | 0x75F0 | 4 | 0x6BEF | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0045:1973 | 0x75F0 | 4 | 0x6BEF | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0048, segment 1eb6, GAME.OVR 0x76FB–0x805D: shops, temple, training (6 routines: SAME 1, CHANGED 4, NEW 1)
 
@@ -783,7 +780,7 @@ Open `[?]`:
 | tpov_0048:034c | 0x7A47 | 94 | 0x6F0D | see `combat-format.md` After combat | CHANGED-layout | W | VenueScreens.Buy, VenueScreens.TakeItems, TakeSteps.TakeItems | reuse + Curse layout | same code, 4 record field offsets; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | PoR port (same code) |
 | tpov_0048:0474 | 0x7B6F | 161 | 0x7035 | see `combat-format.md` Shop | CHANGED-logic med | W | TradeContext.SubRoutine, VenueScreens.Buy, ShopRules.GiveCopy | variant | 106 → 161 instructions (+56 / −1), 7 new branches, calls +1 (1 to Curse-only routines); s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | VenueScreens.CotabBuy, CotabVenues.BuyPrice, BuyResult.Buy; oracle |
 | tpov_0048:06e7 | 0x7DE2 | 269 | 0x7212 | shop | CHANGED-logic | W | VenueScreens, VenueScreens.VenueWord, EncounterHost.Combat | variant | 258 → 269 instructions (+11 / −0), 1 new branch; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | oracle |
-| tpov_0048:095e | 0x8059 | 4 | 0x746C | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0048:095e | 0x8059 | 4 | 0x746C | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_004c, segment 1f4d, GAME.OVR 0x80D8–0xA42B: ECL VM (34 routines: SAME 12, CHANGED 21, NEW 1)
 
@@ -794,14 +791,14 @@ Open `[?]`:
 | tpov_004c:0168 | 0x8240 | 57 | 0x7609 | see `ecl-format.md` Operand encoding | SAME | W | EclVm.NormaliseInput | reuse | data / strings moved (3) | W | EclProfiles; oracle |
 | tpov_004c:01e8 | 0x82C0 | 133 | 0x7689 | script init | CHANGED-minor | W | GameClock.BackdropRule, EclVm.InitScript, EclCells.InitWrites | small variant | 135 → 133 instructions (+0 / −2) | W | EclVm, EclAreaLoopRules.InitStoresViewFlagRaw, EclProfiles; test |
 | tpov_004c:036c | 0x8444 | 92 | 0x7814 | script file loader (ECL<d>) | CHANGED-logic | W | PorGame.RunNewGameEntry, TextWindow.PrintDos, ClientPlayer.ScriptChanging | variant | 89 → 92 instructions (+4 / −1), 1 new branch | W | EclProfiles, CotabSaveGame.ScriptAreaMismatches |
-| tpov_004c:0442 | 0x851A | 36 | 0x78E4 | [?] not read; called by 0x1196 | CHANGED-constants | W | — | small variant | same code, 4 record field offsets, 1 constant | W | EncounterHost.LoadMonster |
+| tpov_004c:0442 | 0x851A | 36 | 0x78E4 | loads a character record by number (GetMem 0x1A6, LoadChar tpov_00a1:329c) and returns two 4-byte fields of it (+0x14D, +0xF2; read s151) | CHANGED-constants | W | — | small variant | same code, 4 record field offsets, 1 constant | W | EncounterHost.LoadMonster |
 | tpov_004c:04b4 | 0x858C | 52 | 0x7955 | see `ecl-format.md` View distance | SAME | W | EncounterHost.ViewDistance, EncounterHost.Combat, EncounterRules.ViewDistance | reuse | data / strings moved (2) | W | test |
 | tpov_004c:0543 | 0x861B | 21 | 0x79E4 | see `combat-format.md` Shop | SAME | W | ViewPictures.DrawVenuePortrait, ClientPlayer.ShowEncounter, ClientPlayer.ShowPicture | reuse | data / strings moved (3) | W | EncounterHost.DrawCotab, EncounterHost, EncounterHost.PictureCotab |
 | tpov_004c:0580 | 0x8658 | 117 | 0x7A21 | encounter draw | CHANGED-logic | W | EncounterHost.Draw, IEncounterUi, EclMemory.EncounterSpriteUp | variant | 124 → 117 instructions (+7 / −14), 1 new branch, calls −1 | W | EncounterHost.DrawCotab; test |
 | tpov_004c:06d7 | 0x87AF | 16 | 0x7B82 | lo/hi → word | SAME | W | DosLineInput.Ends | reuse |  | W | EclVm; oracle |
 | tpov_004c:06fb | 0x87D3 | 16 | 0x7BA6 | see `ecl-format.md` Operand encoding | SAME | W | DosLineInput.Finish | reuse |  | W | PoR port (same code) |
 | tpov_004c:0723 | 0x87FB | 28 | 0x7BCE | see `ecl-format.md` VM memory map | CHANGED-constants | W | DosLineInput.Finish | small variant | same code, 8 constants | W | EclProfiles |
-| tpov_004c:077e | 0x8856 | 35 | 0x7C29 | [?] not read; called by 0x7C8F | CHANGED-layout | W | — | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
+| tpov_004c:077e | 0x8856 | 35 | 0x7C29 | position of a character record in the party list (linked list, next pointer at +0x189), 0 when not in it (read s151) | CHANGED-layout | W | — | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
 | tpov_004c:07e4 | 0x88BC | 292 | 0x7C8F | see `ecl-format.md` Where the scripts live | CHANGED-logic med | W | EclPartyPosition.EclMemory, EclMemory.StoreCell, EclCharacterView | variant | 233 → 292 instructions (+59 / −0), 7 new branches, calls +1 (1 to Curse-only routines) | W | EclMemory.TryRedirectReadCotab, EclCharacterView |
 | tpov_004c:0b4f | 0x8C27 | 163 | 0x7F47 | see `ecl-format.md` Where the scripts live | CHANGED-constants | W | EclPartyPosition.EclMemory, EclMemory.StoreCell, EclCharacterView | small variant | same code, 17 record field offsets, 1 constant | W | EclMemory.WriteSideEffectsCotab, EclMemory.TryRedirectReadCotab, EclCharacterView |
 | tpov_004c:0d52 | 0x8E2A | 157 | 0x814A | see `ecl-format.md` Other handlers read in the program (2026-11-17) | CHANGED-logic | W | IEclHost, EclMemory.SpecialWrites, EclMemory.SpecialNoOpWrites | variant | 141 → 157 instructions (+21 / −5), 5 new branches | W | EclMemory.GameMode, EclMemory, EclAreaLoopRules.ViewFlagGameModes; oracle + test |
@@ -817,12 +814,12 @@ Open `[?]`:
 | tpov_004c:1a77 | 0x9B4F | 47 | 0x8E24 | GOSUB push | SAME | W | — | reuse | data / strings moved (19) | W | PoR port (same code) |
 | tpov_004c:1b01 | 0x9BD9 | 51 | 0x8EAE | see `combat-format.md` CALL ids (handler | CHANGED-minor | W | EncounterHost.StepForward | small variant | 50 → 51 instructions (+1 / −0) | W | EclProfiles, EncounterHost; test |
 | tpov_004c:1b9a | 0x9C72 | 191 | 0x8F42 | 1 / 0) | CHANGED-constants | W | EncounterState.Duel, EncounterHost.SetUpDuel | small variant | same code, 36 record field offsets, 2 constants | W | EclProfiles, EncounterHost.SetUpDuel |
-| tpov_004c:1def | 0x9EC7 | 81 | 0x9196 | [?] not read; called by 0x2AF7 | CHANGED-layout | W | EclVm, EclProfiles | reuse + Curse layout | same code, 14 record field offsets | W | EclPartyRules.Rob, EclPartyRules.RobMoney |
+| tpov_004c:1def | 0x9EC7 | 81 | 0x9196 | the robbery: each of the seven coin / valuables words at +0xFB…+0x107 recomputed through the Turbo Pascal real-number helpers (read s151; `EclPartyRules.RobMoney`) | CHANGED-layout | W | EclVm, EclProfiles | reuse + Curse layout | same code, 14 record field offsets | W | EclPartyRules.Rob, EclPartyRules.RobMoney |
 | tpov_004c:1f1c | 0x9FF4 | 62 | 0x92C3 | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | CHANGED-layout | W | EclPartyRules.Rob | reuse + Curse layout | same code, 2 record field offsets | W | EclPartyRules.Rob |
 | tpov_004c:1fd2 | 0xA0AA | 137 | 0x9379 | see `ecl-format.md` Instructions and control flow | CHANGED-logic | W | EclVm.SkipNextInstruction, EclOpcodes.Por13, EclOpcodes.SkipCount | variant | 133 → 137 instructions (+6 / −2), 3 new branches | W | test |
 | tpov_004c:20e5 | 0xA1BD | 74 | 0x9484 | see `ecl-format.md` Encounters (program read 2026-11-17) | CHANGED-layout | W | EncounterRules.EffectDoubleMove, EncounterRules.PartySpeed, EclCharacter.Effects | reuse + Curse layout | same code, 5 record field offsets | W | PoR port (same code) |
 | tpov_004c:2200 | 0xA2D8 | 134 | 0x959F | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | CHANGED-minor | W | Calls.KeyDamagePen, Calls.DamageLinePen, PorTextCatalog.Overlay | small variant | 130 → 134 instructions (+4 / −0) | W | oracle |
-| tpov_004c:234f | 0xA427 | 4 | 0x96E8 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_004c:234f | 0xA427 | 4 | 0x96E8 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0057, segment 2183, GAME.OVR 0xA558–0xB8DA: combat (14 routines: SAME 2, CHANGED 11, NEW 1)
 
@@ -841,7 +838,7 @@ Open `[?]`:
 | tpov_0057:1003 | 0xB55B | 173 | 0xA64C | see `combat-format.md` Program units of the fight | CHANGED-minor | W | CombatMsg, FightCommand.DoneCommand, IFightMenuChooser | small variant | 175 → 173 instructions (+0 / −2) | W | FightMenu Done/Guard/Delay/Bandage/Speed on Curse offsets (cotab-fight.md "Done, Speed, Quick"); cotab_menu_oracle.py 400 cases of :1003 — turn menu Done submenu: Guard, Delay, Quit, Bandage, Speed, Exit |
 | tpov_0057:11fa | 0xB752 | 133 | 0xA8FD | see `combat-format.md` Program units of the fight | SAME | W | CombatMsg, DoneCommand.SpeedCommand, IFightMenuChooser | reuse | data / strings moved (13) | W | CotabLoadResult.Ds4FD7 |
 | tpov_0057:132f | 0xB887 | 23 | 0xAA32 | see `combat-format.md` Program units of the fight | CHANGED-layout | W | FightMenu.MakeQuick | reuse + Curse layout | same code, 6 record field offsets | W | PoR port (same code) |
-| tpov_0057:137e | 0xB8D6 | 4 | 0xAA81 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0057:137e | 0xB8D6 | 4 | 0xAA81 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_005a, segment 22bc, GAME.OVR 0xBA3B–0xD60A: combat (16 routines: SAME 1, CHANGED 14, NEW 1)
 
@@ -854,15 +851,15 @@ Open `[?]`:
 | tpov_005a:03b1 | 0xBDEC | 97 | 0xAEAB | see `combat-format.md` The fight | CHANGED-constants | W | CombatMsg, CombatChooser.AiSays, FightSpells.FindCureTarget | small variant | same code, 3 array base not in the data maps | W | MonsterAi.DecideCast (cotab-fight.md AI table: no difference but table bases DS:37E9-37EB); trapped in cotab_ai_oracle cast cases — AI should-cast test for a spell and priority |
 | tpov_005a:04aa | 0xBEE5 | 122 | 0xAFA4 | see `combat-format.md` The fight | CHANGED-constants | W | CombatMsg, CombatChooser.AiSays, FightSpells.UseItem | small variant | same code, 1 array base not in the data map, 3 record field offsets | W | MonsterAi.NoItemUseCellCotab |
 | tpov_005a:060b | 0xC046 | 111 | 0xB105 | see `combat-format.md` The fight | CHANGED-constants | W | CombatMsg, CombatChooser.AiSays, FightSpells.CastAuto | small variant | same code, 4 record field offsets, 3 constants, 37 local variable offsets | W | CotabCharacterCodec.SortSlots, MonsterAi.CotabSpellsEnd, MonsterAi; oracle |
-| tpov_005a:073b | 0xC176 | 249 | 0xB235 | see `combat-format.md` The fight | CHANGED-logic `[?]` | W | PorProgram.AiStepOffsetsBase, CombatMsg, CombatChooser.AiSays | variant | 137 → 249 instructions (+132 / −20), 14 new branches, calls +7 | W | MonsterAi.CotabCross1E, MonsterAi.CotabCross1C, MonsterAi.CanStepCotab; oracle |
+| tpov_005a:073b | 0xC176 | 249 | 0xB235 | see `combat-format.md` The fight | CHANGED-logic `low` | W | PorProgram.AiStepOffsetsBase, CombatMsg, CombatChooser.AiSays | variant | 137 → 249 instructions (+132 / −20), 14 new branches, calls +7 | W | MonsterAi.CotabCross1E, MonsterAi.CotabCross1C, MonsterAi.CanStepCotab; oracle |
 | tpov_005a:09d1 | 0xC40C | 349 | 0xB3B2 | see `combat-format.md` The fight | CHANGED-logic | W | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi | variant | 296 → 349 instructions (+58 / −5), 9 new branches, calls +3 (1 to Curse-only routines) −1 | W | CombatChooser.CotabStepFaced, CombatChooser, CombatMap.DirectionTowardCotab; oracle |
-| tpov_005a:0db1 | 0xC7EC | 366 | 0xB6FC | see `combat-format.md` The fight | CHANGED-logic | W | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi | variant | 353 → 366 instructions (+20 / −7), 2 new branches, calls +2 (1 to Curse-only routines) −1 | W | CombatChooser, FightState.CotabAttacking, MonsterAi.BandageCotab; test |
+| tpov_005a:0db1 | 0xC7EC | 366 | 0xB6FC | see `combat-format.md` The fight | CHANGED-logic | W | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi | variant | 353 → 366 instructions (+20 / −7), 2 new branches, calls +2 (1 to Curse-only routines) −1 | W | CombatChooser.CotabAiStepInstructions, CombatChooser, FightState.CotabAttacking; test |
 | tpov_005a:11f7 | 0xCC32 | 31 | 0xBB0F | see `combat-format.md` The fight | CHANGED-layout | W | CombatMsg, CombatChooser.AiSays, AiMessage.MonsterAi | reuse + Curse layout | same code, 1 record field offset | W | PoR port (same code) |
 | tpov_005a:1269 | 0xCCA4 | 83 | 0xBB81 | see `combat-format.md` The fight | CHANGED-layout | W | Waiting.TakeAiKey, GameAction, CombatMsg | reuse + Curse layout | same code, 7 record field offsets | W | PoR port (same code) |
 | tpov_005a:137f | 0xCDBA | 154 | 0xBC97 | see `combat-format.md` The fight | CHANGED-minor | W | AiMessage.MonsterAi, MonsterAi.FinishRound, MonsterAi.CheckMorale | small variant | 154 → 154 instructions (+1 / −1) | W | MonsterAi, MonsterAi.MoraleEffectsCotab; test |
 | tpov_005a:1535 | 0xCF70 | 115 | 0xBE4D | see `combat-format.md` The fight | CHANGED-constants | W | AiMessage.MonsterAi, MonsterAi.WeaponPriority | small variant | same code, 5 record field offsets, 1 constant | W | MonsterAi.WeaponPriority (MonsterAi.Cotab.cs cites :1535), PoR code on the Curse record — AI weapon worth/priority for the readying |
 | tpov_005a:1673 | 0xD0AE | 449 | 0xBF8A | see `combat-format.md` The fight | CHANGED-constants | W | CombatChooser.Attach, AiMessage.MonsterAi, MonsterAi.PanelRedrawn | small variant | same code, 13 array base not in the data maps, 53 record field offsets | W | PartyMenuFlow, FightState.CotabPanelPending, MonsterAi.EquipWeaponCotab; test |
-| tpov_005a:1bcb | 0xD606 | 4 | 0xC4E2 | empty routine (unit init or empty handler) | SAME `[?]` | W | AiMessage.MonsterAi | reuse |  | W | PoR port (same code) |
+| tpov_005a:1bcb | 0xD606 | 4 | 0xC4E2 | empty routine (unit init or empty handler) | SAME `low` | W | AiMessage.MonsterAi | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_005d, segment 2479, GAME.OVR 0xD721–0xF4D7: combat (25 routines: SAME 3, CHANGED 19, NEW 3)
 
@@ -870,7 +867,7 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_005d:0000 | 0xD721 | 17 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_005d:0046 | 0xD767 | 61 | 0xC7F2 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic | W | — | variant | 64 → 61 instructions (+3 / −6) | W | ArenaBuilder.BuildDungeonCotab cell writes; cotab_arena_oracle.py 450 cases (CotabArenaProgramTests), every cell equal — set one 3D-arena cell (bounds-checked) from square + offset |
-| tpov_005d:00d3 | 0xD7F4 | 214 | 0xC5D1 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic `[?]` | W | CombatArena.ArenaBuilder, ArenaBuilder.SprinkleRareFeatures, ArenaBuilder.BuildWilderness | variant | 123 → 214 instructions (+130 / −39), 28 new branches, calls −1 | W | ArenaBuilder.CotabSquareFeatures, CombatMapDocument.FeatureSteps |
+| tpov_005d:00d3 | 0xD7F4 | 214 | 0xC5D1 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic `low` | W | CombatArena.ArenaBuilder, ArenaBuilder.SprinkleRareFeatures, ArenaBuilder.BuildWilderness | variant | 123 → 214 instructions (+130 / −39), 28 new branches, calls −1 | W | ArenaBuilder.CotabSquareFeatures, CombatMapDocument.FeatureSteps |
 | tpov_005d:0306 | 0xDA27 | 49 | 0xC6FC | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | SAME | W | ArenaBuilder.WallBetween | reuse | data / strings moved (1) | W | PoR port (same code) |
 | tpov_005d:0388 | 0xDAA9 | 54 | 0xC77E | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-minor | W | ArenaBuilder.WallBetween | small variant | 54 → 54 instructions (+1 / −1) | W | ArenaBuilder.WallBetween in BuildDungeonCotab (adds south wall DS:4A29); cotab_arena_oracle.py 450 cases — wall test between a square and its neighbour (N/E/S/W) |
 | tpov_005d:03fc | 0xDB1D | 78 | 0xC88B | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic | W | ArenaBuilder.BuildDungeon | variant | 86 → 78 instructions (+2 / −10) | W | ArenaBuilder.BuildDungeonCotab (cites :03fc floor and west wall); cotab_arena_oracle.py 450 cases — 3D arena square: floor and west wall |
@@ -879,7 +876,7 @@ Open `[?]`:
 | tpov_005d:06f6 | 0xDE17 | 185 | 0xCBE6 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic | W | ArenaBuilder.BuildDungeon, ArenaBuilder.CornerNorthEast | variant | 196 → 185 instructions (+11 / −22) | W | ArenaBuilder.CornerNorthEast |
 | tpov_005d:08cd | 0xDFEE | 89 | 0xCDE1 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic med | W | CombatArena, CombatArena.ArenaBuilder, ArenaBuilder.BuildDungeon | variant | 71 → 89 instructions (+31 / −13), 2 new branches, calls +2 | W | ArenaBuilder.BuildDungeonCotab; oracle + test |
 | tpov_005d:0991 | 0xE0B2 | 12 | — |  | NEW |  |  | new port |  | W | CombatTables.WildClassOf, CombatMapDocument.WildernessClasses |
-| tpov_005d:09ac | 0xE0CD | 35 | 0xD168 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic `[?]` | W | — | variant | 29 → 35 instructions (+19 / −13), 3 new branches | W | ArenaBuilder.CotabRiver ford (0x40 / 0x41, CombatArena.Cotab.cs cites :09ac); cotab_arena_oracle.py — wilderness river ford: two cells |
+| tpov_005d:09ac | 0xE0CD | 35 | 0xD168 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic `low` | W | — | variant | 29 → 35 instructions (+19 / −13), 3 new branches | W | ArenaBuilder.CotabRiver ford (0x40 / 0x41, CombatArena.Cotab.cs cites :09ac); cotab_arena_oracle.py — wilderness river ford: two cells |
 | tpov_005d:0a00 | 0xE121 | 116 | 0xD1AF | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic med | W | ArenaBuilder.BuildWilderness, ArenaBuilder.PlaceRiver | variant | 138 → 116 instructions (+25 / −47), 4 new branches, calls +3 (2 to Curse-only routines) −4 | W | ArenaBuilder.CotabRiver (cites :0a00); cotab_arena_oracle.py 450 cases — wilderness river by class bits, 1d20 fords |
 | tpov_005d:0b0b | 0xE22C | 171 | 0xD2E4 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic med | W | ArenaBuilder.BuildWilderness, ArenaBuilder.PlaceTrees | variant | 163 → 171 instructions (+49 / −41), 4 new branches, calls +6 (5 to Curse-only routines) −6 | W | ArenaBuilder.CotabTrees (cites :0b0b); cotab_arena_oracle.py 450 cases — wilderness trees by class density |
 | tpov_005d:0ca2 | 0xE3C3 | 182 | 0xD46F | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic med | W | ArenaBuilder.BuildWilderness, ArenaBuilder.ScatterFeatures | variant | 323 → 182 instructions (+2 / −143), 1 new branch, calls −6 | W | ArenaBuilder.CotabFeature (cites :0ca2); cotab_arena_oracle.py 450 cases — one wilderness cell: feature kind by 1d100 odds |
@@ -892,7 +889,7 @@ Open `[?]`:
 | tpov_005d:1380 | 0xEAA1 | 470 | 0xDB48 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-logic | W | FightPlacement.InitRecords, TeamGrid.FindPlacement | variant | 470 → 470 instructions (+8 / −8), 2 new branches | W | FightPlacement |
 | tpov_005d:17fe | 0xEF1F | 392 | 0xDFC6 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-minor | W | Waiting.Discard, FightKit.Create, FightStartArea.FightPlacement | small variant | 392 → 392 instructions (+1 / −1) | W | test |
 | tpov_005d:1c3b | 0xF35C | 130 | 0xE402 | see `combat-format.md` The fight | CHANGED-logic | W | PorTextCatalog, Waiting.Discard, CombatChooser.BattleBegins | variant | 118 → 130 instructions (+17 / −5), calls +2 | W | CombatChooser.MessageUnit, CombatChooser, CotabPictures.FreeForFight; test |
-| tpov_005d:1db2 | 0xF4D3 | 4 | 0xE55E | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_005d:1db2 | 0xF4D3 | 4 | 0xE55E | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0060, segment 2655, GAME.OVR 0xF568–0xFE58: start-up & core (4 routines: SAME 1, CHANGED 1, NEW 2)
 
@@ -901,7 +898,7 @@ Open `[?]`:
 | tpov_0060:0000 | 0xF568 | 12 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_0060:0054 | 0xF5BC | 644 | 0xE600 | game start-up: VM zones, start values, tables | CHANGED-logic med | W | PorGame.NewGameScript, PorGame.NewGameState, PorViewArt.Load | variant | 585 → 644 instructions (+133 / −74), 2 new branches, calls +5 (1 to Curse-only routines) −8 | W | CotabProgram.BaseItems, Program.cs, EclMemory.CotabPicturesOn; test |
 | tpov_0060:06e5 | 0xFC4D | 164 | — |  | NEW |  |  | new port |  | W | Program.cs, ExploreScreen.CotabMenu, AreaLoop.LastVmCommand |
-| tpov_0060:08ec | 0xFE54 | 4 | 0xEBE8 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0060:08ec | 0xFE54 | 4 | 0xEBE8 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0064, segment 26e5, GAME.OVR 0xFEE7–0x130D7: spells & effects (132 routines: SAME 28, CHANGED 76, NEW 28)
 
@@ -926,15 +923,15 @@ Open `[?]`:
 | tpov_0064:0379 | 0x10260 | 24 | — |  | NEW |  |  | new port |  | W | EffectHandlers; oracle |
 | tpov_0064:03b5 | 0x1029C | 4 | 0xFFB0 | effect handler 54; empty routine (unit init or empty handler) | SAME | W | — | reuse |  | W | PoR port (same code) |
 | tpov_0064:03bc | 0x102A3 | 35 | 0xF246 | effect handler 15 | CHANGED-layout | W | EffectHandlers.CallHandler, EffectEvent, Cure.CurePoison | reuse + Curse layout | same code, 1 record field offset, 1 text | W | PoR port (same code) |
-| tpov_0064:0418 | 0x102FF | 4 | 0xF2A2 | effect handler 16; empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0064:0418 | 0x102FF | 4 | 0xF2A2 | effect handler 16; empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 | tpov_0064:041f | 0x10306 | 13 | 0xF2A9 | effect handler 17 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
-| tpov_0064:044a | 0x10331 | 18 | 0xF2D4 | effect handler 18 | CHANGED-logic `[?]` | W | EffectHandlers.CallHandler | variant | 37 → 18 instructions (+4 / −23), 1 new branch, calls −1 | W | EffectHandlers.CotabOtherFlagAttack, EffectHandlers |
+| tpov_0064:044a | 0x10331 | 18 | 0xF2D4 | effect handler 18 | CHANGED-logic `low` | W | EffectHandlers.CallHandler | variant | 37 → 18 instructions (+4 / −23), 1 new branch, calls −1 | W | EffectHandlers.CotabOtherFlagAttack, EffectHandlers |
 | tpov_0064:0480 | 0x10367 | 15 | 0xF33F | effect handler 20 | CHANGED-logic | W | EffectHandlers.CallHandler | variant | 13 → 15 instructions (+2 / −0), 1 new branch | W | EffectHandlers |
 | tpov_0064:04b1 | 0x10398 | 30 | 0xF36A | effect handler 21 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 3 record field offsets | W | PoR port (same code) |
 | tpov_0064:0517 | 0x103FE | 39 | 0xF3D0 | effect handler 22 | CHANGED-minor | W | EffectHandlers.CallHandler, Cure.CurePoison | small variant | 40 → 39 instructions (+0 / −1) | W | EffectHandlers.CallHandler / Cure.CurePoison via CotabTable id 0x16; cotab_handler_oracle.py — effect handler 0x16 (PoR 22) |
 | tpov_0064:0583 | 0x1046A | 106 | 0xF43B | effect handler 23 | CHANGED-minor | W | EffectHandlers.CallHandler, EffectHandlers.SpiritualHammer | small variant | 103 → 106 instructions (+3 / −0), calls +1 | W | EffectHandlers, EffectHandlers.CotabHammerAsProgram |
 | tpov_0064:06c6 | 0x105AD | 20 | 0xF573 | effect handler 25 | CHANGED-logic | W | EffectHandlers.CallHandler | variant | 18 → 20 instructions (+2 / −0), 1 new branch | W | EffectHandlers |
-| tpov_0064:06fb | 0x105E2 | 18 | 0xF5A2 | effect handler 26 | CHANGED-logic `[?]` | W | EffectHandlers.CallHandler | variant | 37 → 18 instructions (+4 / −23), 1 new branch, calls −1 | W | EffectHandlers |
+| tpov_0064:06fb | 0x105E2 | 18 | 0xF5A2 | effect handler 26 | CHANGED-logic `low` | W | EffectHandlers.CallHandler | variant | 37 → 18 instructions (+4 / −23), 1 new branch, calls −1 | W | EffectHandlers |
 | tpov_0064:073f | 0x10626 | 54 | 0xF61B | effect handler 28 | CHANGED-minor | W | EffectHandlers.CallHandler | small variant | 52 → 54 instructions (+2 / −0) | W | EffectHandlers.CotabMirrorImage, EffectHandlers; oracle + test |
 | tpov_0064:07c0 | 0x106A7 | 13 | 0xF698 | effect handler 29 | SAME | W | EffectHandlers.CallHandler | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_0064:07e8 | 0x106CF | 54 | 0xF6C0 | effect handler 30 | CHANGED-layout | W | EffectHandlers.CallHandler, EffectHandlers.TerrainCheck | reuse + Curse layout | same code, 8 record field offsets | W | PoR port (same code) |
@@ -953,11 +950,11 @@ Open `[?]`:
 | tpov_0064:1038 | 0x10F1F | 60 | 0xFD39 | effect handler 43 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 2 record field offsets, 1 text | W | PoR port (same code) |
 | tpov_0064:10c2 | 0x10FA9 | 59 | 0xFDC3 | effect handler 44 | CHANGED-layout | W | EffectHandlers.CallHandler, EffectEvent | reuse + Curse layout | same code, 1 record field offset, 1 text | W | PoR port (same code) |
 | tpov_0064:1153 | 0x1103A | 24 | 0xFE54 | effect handler 47 | CHANGED-logic med | W | EffectHandlers.CallHandler | variant | 39 → 24 instructions (+3 / −18), 1 new branch, calls −1 | W | EffectHandlers |
-| tpov_0064:11a2 | 0x11089 | 13 | 0xFED1 | effect handler 48 | CHANGED-logic `[?]` | W | EffectHandlers.CallHandler | variant | 24 → 13 instructions (+3 / −14), calls −2 | W | EffectHandlers |
+| tpov_0064:11a2 | 0x11089 | 13 | 0xFED1 | effect handler 48 | CHANGED-logic `low` | W | EffectHandlers.CallHandler | variant | 24 → 13 instructions (+3 / −14), calls −2 | W | EffectHandlers |
 | tpov_0064:11c9 | 0x110B0 | 28 | 0xFF0D | effect handler 49 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 record field offset | W | EffectHandlers |
 | tpov_0064:1212 | 0x110F9 | 20 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
 | tpov_0064:1243 | 0x1112A | 20 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
-| tpov_0064:1274 | 0x1115B | 4 | 0xFFB7 | effect handler 55; empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0064:1274 | 0x1115B | 4 | 0xFFB7 | effect handler 55; empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 | tpov_0064:127b | 0x11162 | 15 | 0xFFBE | effect handler 56 | SAME | W | EffectHandlers.CallHandler | reuse |  | W | PoR port (same code) |
 | tpov_0064:129a | 0x11181 | 10 | 0x100AD | effect handler 58 | CHANGED-layout med | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 record field offset; s104: Curse table id 0x39 (not PoR 58), `EffectHandlers.Cotab` (`cotab-shops.md` §5) | W | EffectHandlers |
 | tpov_0064:12ba | 0x111A1 | 15 | 0x100CD | effect handler 59 | SAME | W | EffectHandlers.CallHandler | reuse |  | W | PoR port (same code) |
@@ -965,14 +962,14 @@ Open `[?]`:
 | tpov_0064:132b | 0x11212 | 36 | 0x100EB | effect handler 61 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:1386 | 0x1126D | 29 | 0x10146 | effect handler 62 | CHANGED-layout | W | EffectHandlers.CallHandler | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:13ca | 0x112B1 | 17 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabSpellLevel, EffectHandlers; test |
-| tpov_0064:1407 | 0x112EE | 59 | 0x101A0 | see `spells-effects.md` Handlers 1–72 | CHANGED-minor | W | PorTextCatalog, EffectHandlers.PoisonAttack, EffectEvent | small variant | 60 → 59 instructions (+0 / −1) | W | EffectHandlers.PoisonAttack; called by handlers :1520/:1534/:1548/:1671 run by cotab_handler_oracle.py — poison attack: save or die (status 7?), message [?] |
+| tpov_0064:1407 | 0x112EE | 59 | 0x101A0 | see `spells-effects.md` Handlers 1–72 | CHANGED-minor | W | PorTextCatalog, EffectHandlers.PoisonAttack, EffectEvent | small variant | 60 → 59 instructions (+0 / −1) | W | EffectHandlers.PoisonAttack; called by handlers :1520/:1534/:1548/:1671 run by cotab_handler_oracle.py — poison attack: save or die (status 6, effect 0x37, text CS:153B; read s151) |
 | tpov_0064:14ae | 0x11395 | 43 | 0x10246 | see `spells-effects.md` Handlers 1–72 | CHANGED-layout | W | EffectHandlers, EffectHandlers.ParalysingHit | reuse + Curse layout | same code, 1 record field offset | W | PoR port (same code) |
 | tpov_0064:1520 | 0x11407 | 10 | 0x102B8 | effect handler 64 | CHANGED-layout | W | EffectHandlers | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:1534 | 0x1141B | 10 | 0x102CC | effect handler 65 | CHANGED-layout | W | EffectHandlers | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:1548 | 0x1142F | 10 | 0x102E0 | effect handler 66 | CHANGED-layout | W | EffectHandlers | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:155c | 0x11443 | 17 | 0x102F4 | effect handler 67 | CHANGED-layout | W | EffectHandlers | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:1595 | 0x1147C | 57 | — |  | NEW |  |  | new port |  | W | EffectHandlers, EffectHandlers.CotabFeebleminded; oracle |
-| tpov_0064:1636 | 0x1151D | 21 | 0x10316 | effect handler 68 | CHANGED-logic `[?]` | W | EffectHandlers | variant | 17 → 21 instructions (+13 / −9), 2 new branches, calls +1 −1 | W | EffectHandlers |
+| tpov_0064:1636 | 0x1151D | 21 | 0x10316 | effect handler 68 | CHANGED-logic `low` | W | EffectHandlers | variant | 17 → 21 instructions (+13 / −9), 2 new branches, calls +1 −1 | W | EffectHandlers |
 | tpov_0064:1671 | 0x11558 | 10 | 0x10366 | effect handler 70 | CHANGED-layout | W | EffectHandlers | reuse + Curse layout | same code, 1 text | W | PoR port (same code) |
 | tpov_0064:1685 | 0x1156C | 6 | 0x1037A | effect handler 71 | SAME med | W | EffectHandlers | reuse | data / strings moved (2) | W | PoR port (same code) |
 | tpov_0064:1696 | 0x1157D | 22 | 0x1038B | effect handler 72 | SAME | W | EffectHandlers | reuse |  | W | PoR port (same code) |
@@ -986,7 +983,7 @@ Open `[?]`:
 | tpov_0064:194c | 0x11833 | 20 | 0x106A7 | effect handler 80 | CHANGED-layout | W | EffectHandlers.CallMoreHandlers | reuse + Curse layout | same code, 1 record field offset | W | PoR port (same code) |
 | tpov_0064:197f | 0x11866 | 8 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
 | tpov_0064:1990 | 0x11877 | 34 | — |  | NEW |  |  | new port |  | W | EffectHandlers, EffectHandlers.CotabSpellSave |
-| tpov_0064:19e1 | 0x118C8 | 22 | 0x1101D | effect handler 86 | CHANGED-logic `[?]` | W | EffectHandlers.CallHoldHandlers | variant | 12 → 22 instructions (+14 / −4), 1 new branch, calls +2 −1 | W | EffectHandlers |
+| tpov_0064:19e1 | 0x118C8 | 22 | 0x1101D | effect handler 86 | CHANGED-logic `low` | W | EffectHandlers.CallHoldHandlers | variant | 12 → 22 instructions (+14 / −4), 1 new branch, calls +2 −1 | W | EffectHandlers |
 | tpov_0064:1a14 | 0x118FB | 24 | 0x112A6 | effect handler 96 | CHANGED-logic med | W | EffectHandlers.CallMoreHandlers | variant | 22 → 24 instructions (+6 / −4) | W | EffectHandlers |
 | tpov_0064:1a55 | 0x1193C | 25 | 0x110EB | effect handler 89 | SAME | W | EffectHandlers.CallMoreHandlers | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_0064:1ab9 | 0x119A0 | 266 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabCloudGone, CotabCloud, EffectHandlers; oracle |
@@ -1035,10 +1032,10 @@ Open `[?]`:
 | tpov_0064:28ef | 0x127D6 | 27 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
 | tpov_0064:2932 | 0x12819 | 16 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
 | tpov_0064:2975 | 0x1285C | 49 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabFireShield, EffectHandlers; oracle + test |
-| tpov_0064:2a19 | 0x12900 | 71 | 0x11047 | effect handler 87 | CHANGED-logic `[?]` | W | EffectHandlers.CallMoreHandlers | variant | 66 → 71 instructions (+25 / −20), 2 new branches, calls +5 −4 | W | EffectHandlers.CotabDispelEvil, EffectHandlers; oracle + test |
-| tpov_0064:2ad1 | 0x129B8 | 4 | 0x11DF6 | effect handlers 5, 13, 19, 24, 27, 60, 63, 92, 127; empty routine (unit init or empty handler) | SAME `[?]` | W | EffectHandlers.EmptyHandlers | reuse |  | W | PoR port (same code) |
+| tpov_0064:2a19 | 0x12900 | 71 | 0x11047 | effect handler 87 | CHANGED-logic `low` | W | EffectHandlers.CallMoreHandlers | variant | 66 → 71 instructions (+25 / −20), 2 new branches, calls +5 −4 | W | EffectHandlers.CotabDispelEvil, EffectHandlers; oracle + test |
+| tpov_0064:2ad1 | 0x129B8 | 4 | 0x11DF6 | effect handlers 5, 13, 19, 24, 27, 60, 63, 92, 127; empty routine (unit init or empty handler) | SAME `low` | W | EffectHandlers.EmptyHandlers | reuse |  | W | PoR port (same code) |
 | tpov_0064:2ad8 | 0x129BF | 560 | 0x11DFD | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | CHANGED-minor | W | EffectHandlers.Holds, EffectHandlers.LightningBreath, EffectHandlers | small variant | 556 → 560 instructions (+4 / −0) | W | EffectHandlers; oracle + test |
-| tpov_0064:31ec | 0x130D3 | 4 | 0x12504 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0064:31ec | 0x130D3 | 4 | 0x12504 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_008d, segment 2a05, GAME.OVR 0x13368–0x17D1F: combat, spells & effects (45 routines: SAME 5, CHANGED 34, NEW 6)
 
@@ -1049,9 +1046,9 @@ Open `[?]`:
 | tpov_008d:0192 | 0x134FA | 73 | 0x1298C | see `combat-format.md` Damage | CHANGED-logic | W | FightRules.WeaponDamage | variant | 61 → 73 instructions (+12 / −0), calls +1 (1 to Curse-only routines) | W | Fight.WeaponDamageCotab; oracle |
 | tpov_008d:0318 | 0x13680 | 333 | 0x12AF4 | see `combat-format.md` What a hit does | CHANGED-logic | W | CombatChooser.Say, CombatChooser.AttackMessage, CombatChooser.AttackEnd | variant | 324 → 333 instructions (+9 / −0), 1 new branch | W | CombatChooser.MessageUnit, Fight.HitCotab |
 | tpov_008d:065d | 0x139C5 | 87 | 0x12E22 | see `combat-format.md` Attacks | CHANGED-layout | W | CombatChooser.GuardAttacking, FightSeams, Fight.GuardAttacking | reuse + Curse layout | same code, 3 record field offsets | W | oracle |
-| tpov_008d:0748 | 0x13AB0 | 194 | 0x12F0D | one-square move (cost, step) | CHANGED-logic med | W | CombatChooser.Stepped, FightMoves.MoveOne, FightSeams | variant | 150 → 194 instructions (+63 / −19), 5 new branches | W | ShownMoves.StepCotab, CombatChooser, FightMoves.MoveOneCotab; oracle + test |
-| tpov_008d:0954 | 0x13CBC | 334 | 0x130AD | see `combat-format.md` Open `[?]` | CHANGED-logic | W | FightMenu.Move, FightSeams, IFightMoves.IFightMap | variant | 331 → 334 instructions (+4 / −1) | W | FightMenu.MoveCotab, FightMoves.FreeAttacksCotab, IFightMoves; oracle + test |
-| tpov_008d:0d1b | 0x14083 | 72 | 0x13465 | see `combat-format.md` Open `[?]` | SAME | W | CombatChooser.FleeMessage, CombatMsg, MonsterAi.MoveStep | reuse | data / strings moved (2) | W | FightMenu.MoveCotab, FightMenu; oracle + test |
+| tpov_008d:0748 | 0x13AB0 | 194 | 0x12F0D | one-square move (cost, step) | CHANGED-logic med | W | CombatChooser.Stepped, FightMoves.MoveOne, FightSeams | variant | 150 → 194 instructions (+63 / −19), 5 new branches | W | ShownMoves.StepCotab, CombatChooser, CombatChooser.CotabAiStepInstructions; oracle + test |
+| tpov_008d:0954 | 0x13CBC | 334 | 0x130AD | see `combat-format.md` Open `low` | CHANGED-logic | W | FightMenu.Move, FightSeams, IFightMoves.IFightMap | variant | 331 → 334 instructions (+4 / −1) | W | FightMenu.MoveCotab, FightMoves.FreeAttacksCotab, IFightMoves; oracle + test |
+| tpov_008d:0d1b | 0x14083 | 72 | 0x13465 | see `combat-format.md` Open `low` | SAME | W | CombatChooser.FleeMessage, CombatMsg, MonsterAi.MoveStep | reuse | data / strings moved (2) | W | FightMenu.MoveCotab, FightMenu; oracle + test |
 | tpov_008d:0dd4 | 0x1413C | 105 | 0x1351E | see `combat-format.md` Start of round | CHANGED-logic | W | FightRules.RecalcAttacksLeft | variant | 102 → 105 instructions (+3 / −0), 1 new branch | W | FightRules.RecalcAttacksLeft, MonsterAi.EquipWeaponCotab; oracle |
 | tpov_008d:0f0d | 0x14275 | 17 | 0x1364D | see `combat-format.md` Start of round | SAME | W | FightRules.AttacksFromRate | reuse | data / strings moved (1) | W | PoR port (same code) |
 | tpov_008d:0f3d | 0x142A5 | 184 | 0x1367D | see `combat-menu.md` The player's combat menu, sweep attacks and turn undead (Pool of Radiance, DOS v1.3) | CHANGED-layout | W | CombatMsg, MonsterAi.MoveAttack, IFightMoves.IFightMap | reuse + Curse layout | same code, 9 record field offsets | W | SweepAttack; oracle + test |
@@ -1069,7 +1066,7 @@ Open `[?]`:
 | tpov_008d:276d | 0x15AD5 | 132 | 0x14C0F | AI: spell choice and cast | CHANGED-minor | W | FightSpells.CombatCastStep, FightMenu.Cast, FightSpells.CastAuto, FightSpells.Castable, CombatChooser.ChooseSpell | small variant | 130 → 132 instructions (+2 / −0) | W | CombatChooser, EffectHandlers; oracle + test |
 | tpov_008d:28d7 | 0x15C3F | 73 | 0x14D6F | see `combat-format.md` Backstab | CHANGED-logic med | W | FightRules.IsBackstab | variant | 64 → 73 instructions (+14 / −5), 3 new branches, calls +2 (2 to Curse-only routines) −1 | W | Fight.IsBackstabCotab; oracle |
 | tpov_008d:29bc | 0x15D24 | 226 | — |  | NEW |  |  | new port |  | W | CombatMap.DirectionTowardCotab, Fight.CotabDirection, MonsterAi; oracle |
-| tpov_008d:2bf1 | 0x15F59 | 212 | 0x14EAB | see `combat-menu.md` A missile | CHANGED-logic med | W | FlightAnimation.Missile, Fight.MissileFlight, Fight.MakeAttack | variant | 182 → 212 instructions (+45 / −15), 3 new branches, calls +7 (1 to Curse-only routines) −3 | W | CombatChooser.FlightCotab, Fight, FlightAnimation.MissileCotab; oracle + test |
+| tpov_008d:2bf1 | 0x15F59 | 212 | 0x14EAB | see `combat-menu.md` A missile | CHANGED-logic med | W | FlightAnimation.Missile, Fight.MissileFlight, Fight.MakeAttack | variant | 182 → 212 instructions (+45 / −15), 3 new branches, calls +7 (1 to Curse-only routines) −3 | W | CombatChooser.FlightCotab, Fight.MissileFlightCotab, Fight; oracle + test |
 | tpov_008d:2e00 | 0x16168 | 50 | 0x15074 | see `combat-format.md` Enemy hit points | CHANGED-layout | W | UpdateHostileHpPercent, Fight.EndOfRound, FightState.HostileHpPercent | reuse + Curse layout | same code, 6 record field offsets | W | PoR port (same code) |
 | tpov_008d:2e8f | 0x161F7 | 44 | 0x15103 | see `combat-map.md` Moves (stub | CHANGED-layout | W | MonsterAi.HighestEnemyMovement, FightMoves.Flee, FightMoves.HighestEnemyMovement | reuse + Curse layout | same code, 4 record field offsets | W | oracle |
 | tpov_008d:2f1f | 0x16287 | 67 | 0x15193 | see `combat-menu.md` Move | CHANGED-layout | W | CombatMsg, IFightMenuChooser, FightMenu.CanAttack | reuse + Curse layout | same code, 8 record field offsets | W | FightMenu.CotabNoMagicCell |
@@ -1080,15 +1077,15 @@ Open `[?]`:
 | tpov_008d:3932 | 0x16C9A | 147 | 0x15B84 | see `combat-menu.md` Aim | CHANGED-minor | W | FightMenu.Aim, FightMenu.AimAt, FightMenu.AimFlight | small variant | 143 → 147 instructions (+4 / −0) | W | FightMenu.AimStepIndex |
 | tpov_008d:3b25 | 0x16E8D | 315 | 0x15D53 | see `combat-format.md` Attacks | CHANGED-logic med | W | CombatChooser.AimItem, FightSpells.UseItemNow, FightMenu.SubRoutine | variant | 249 → 315 instructions (+66 / −0), 10 new branches, calls +4 | W | CombatChooser, CombatScreen.AimMenuRepeatKey, CombatScreen.CotabAimMenuKey; oracle + test |
 | tpov_008d:3e44 | 0x171AC | 159 | 0x15FDF | see `combat-format.md` Attacks | CHANGED-layout | W | FightSpells.AimAuto, MonsterAi.AcquireTarget, FightState.IgnoreObstacles | reuse + Curse layout | same code, 7 record field offsets | W | EffectHandlers.CotabArenaNil; oracle + test |
-| tpov_008d:4032 | 0x1739A | 117 | — |  | NEW |  |  | new port | monster special: engulfing [?] | W | EffectHandlers.CotabGrab, EffectHandlers; oracle |
+| tpov_008d:4032 | 0x1739A | 117 | — |  | NEW |  |  | new port | monster special: engulfing | W | EffectHandlers.CotabGrab, EffectHandlers; oracle |
 | tpov_008d:4159 | 0x174C1 | 38 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabRay |
 | tpov_008d:41c1 | 0x17529 | 63 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabSpecials rays 0x57 search (cites :41c1(0/1)); cotab_handler_oracle.py — rays' target search: keep or pick a new enemy |
-| tpov_008d:42f2 | 0x1765A | 312 | — |  | NEW |  |  | new port | monster special: disintegration ray [?] | W | EffectHandlers.CotabRays, EffectHandlers, EffectTexts.CotabGazes; oracle |
-| tpov_008d:45c6 | 0x1792E | 111 | 0x103CA | effect handler 75 | CHANGED-logic `[?]` | W | EffectHandlers.CallHoldHandlers, EffectHandlers.BloodDrain | variant | 114 → 111 instructions (+46 / −49), 1 new branch, calls +4 −4 | W | EffectHandlers, EffectHandlers.CotabHoldAttack |
+| tpov_008d:42f2 | 0x1765A | 312 | — |  | NEW |  |  | new port | monster special: disintegration ray | W | EffectHandlers.CotabRays, EffectHandlers, EffectTexts.CotabGazes; oracle |
+| tpov_008d:45c6 | 0x1792E | 111 | 0x103CA | effect handler 75 | CHANGED-logic `low` | W | EffectHandlers.CallHoldHandlers, EffectHandlers.BloodDrain | variant | 114 → 111 instructions (+46 / −49), 1 new branch, calls +4 −4 | W | EffectHandlers, EffectHandlers.CotabHoldAttack |
 | tpov_008d:46fc | 0x17A64 | 93 | 0x16281 | effect handler 74 | CHANGED-logic | W | EffectHandlers.CallHoldHandlers, EffectHandlers.Hold | variant | 82 → 93 instructions (+13 / −2), calls +1 | W | EffectHandlers; oracle |
 | tpov_008d:480c | 0x17B74 | 70 | 0x10510 | effect handler 76 | CHANGED-logic med | W | EffectHandlers.CallHoldHandlers | variant | 45 → 70 instructions (+32 / −7), 1 new branch, calls +4 | W | EffectHandlers; oracle |
-| tpov_008d:48d9 | 0x17C41 | 76 | 0x1638E | Alt-X debugging switch | CHANGED-minor med | W | PorTextCatalog.Overlay, GameAction, CombatChooser.Notice, CombatMap.ClearIconSize (s51 decision: original bug fixed, a hostile with no slot is skipped instead of zeroing the slot count DS:5F2A) | small variant | 76 → 76 instructions (+1 / −1) | W | FightMenu; oracle |
-| tpov_008d:49b3 | 0x17D1B | 4 | 0x16468 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_008d:48d9 | 0x17C41 | 76 | 0x1638E | Alt-X debugging switch | CHANGED-minor med | W | PorTextCatalog.Overlay, GameAction, CombatChooser.Notice, CombatMap.ClearIconSize (s51 decision: original bug fixed, a hostile with no slot is skipped instead of zeroing the slot count DS:5F2A) | small variant | 76 → 76 instructions (+1 / −1) | W | ExploreScreen, ExploreScreen.AltXAllowed, FightMenu; oracle + test |
+| tpov_008d:49b3 | 0x17D1B | 4 | 0x16468 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0099, segment 2ea1, GAME.OVR 0x1802C–0x18EB7: explore & overland (14 routines: SAME 2, CHANGED 10, NEW 2)
 
@@ -1107,7 +1104,7 @@ Open `[?]`:
 | tpov_0099:0813 | 0x1883F | 69 | 0x16E06 | see `ecl-format.md` Steps, doors and script switches (program read s11) | CHANGED-minor | W | GameClock, IAreaUi.AreaLoop, AreaLoop.Move | small variant | 66 → 69 instructions (+3 / −0), calls +1 | W | EclVm.RunStepCommand, IAreaUi, AreaLoop; test |
 | tpov_0099:08df | 0x1890B | 248 | 0x17054 | explore command routine (menu keys) | CHANGED-logic med | W | ExploreScreen.RunMenu, AreaLoop, IAreaUi.AreaLoop | variant | 374 → 248 instructions (+19 / −145), 1 new branch, calls +2 −15 | W | ExploreScreen.Took, ExploreScreen.LitCommand, EclVm; test |
 | tpov_0099:0b80 | 0x18BAC | 333 | 0x17438 | party step / door menu / turn | CHANGED-logic | W | RunVectorAction.StepAction, Attempt.PorEncounterData, ExploreScreen.Run | variant | 350 → 333 instructions (+2 / −19), calls +3 (2 to Curse-only routines) −6 | W | DoorRuleSet, EclVm, EclAreaLoopRules.StepGameMode; test |
-| tpov_0099:0e87 | 0x18EB3 | 4 | 0x17772 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0099:0e87 | 0x18EB3 | 4 | 0x17772 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_009d, segment 2f8a, GAME.OVR 0x18F6E–0x1B582: camp (39 routines: SAME 2, CHANGED 21, NEW 16)
 
@@ -1119,7 +1116,7 @@ Open `[?]`:
 | tpov_009d:01ce | 0x1913C | 42 | 0x179CD | see `camp.md` Magic menu | CHANGED-layout | W | CampSpells, CampSpells.Check, CampSpells.ResetScribe | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
 | tpov_009d:0246 | 0x191B4 | 27 | 0x17A45 | see `camp.md` Camp menu | CHANGED-layout | W | CampSpells, CampSpells.Check, CampSpells.ResetParty | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
 | tpov_009d:028e | 0x191FC | 45 | 0x17A8D | see `camp.md` Magic menu | CHANGED-logic med | W | SpellLists.SlotBox, CampSpells, CampSpells.ResetParty | variant | 64 → 45 instructions (+0 / −19) | W | CampSpells.SlotsLeftWord; oracle |
-| tpov_009d:0307 | 0x19275 | 20 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| tpov_009d:0307 | 0x19275 | 20 | — |  | NEW |  |  | inner entry | called from tpov_004c:1a77 (xrefs s151): a called routine without a frame prologue | — |  |
 | tpov_009d:0353 | 0x192C1 | 159 | — |  | NEW |  |  | new port |  | — | not a routine: the Cast / Memorize / Scribe refusal strings before the check :03a0 (CampSpells.Check, CotabMemorizeProgramTests) — strings |
 | tpov_009d:03a0 | 0x1930E | 114 | 0x17B9D | see `camp.md` Check | CHANGED-layout | W | CampContext.CastCheck, RestUi.Allowed, RestUi.CastMenu | reuse + Curse layout | same code, 2 record field offsets | W | CampScreens.Allowed, CampSpells.Check; oracle + test |
 | tpov_009d:04d5 | 0x19443 | 77 | 0x17CD2 | see `camp.md` View from the camp, shop, temple and loot menu | CHANGED-logic | W | GameAction, CampContext.CastCheck, SpellLists.CampScreens | variant | 89 → 77 instructions (+2 / −14), 1 new branch, calls −1; read whole s116 (`cotab-spells.md` §17: DS:72AE := 1, no frame, speed × 100 ms hold; CampContext.CotabCast), DOSBox-X compared | W | CampContext.CotabCast, CampScreens.CastMenu, CampScreens; test |
@@ -1130,12 +1127,12 @@ Open `[?]`:
 | tpov_009d:09db | 0x19949 | 126 | 0x1813B | see `camp.md` Memorize | CHANGED-logic med | W | SpellLists.CampScreens, RestUi.Memorise, CampSpells | variant | 178 → 126 instructions (+0 / −52), calls −5 | W | inside Memorize :0955 (loop top :09d7): CampScreens.Memorise/CampSpells marks; CotabMemorizeProgramTests memorize case — Memorize loop body: slot box, book pick, mark pending, sort |
 | tpov_009d:0b3e | 0x19AAC | 295 | — |  | NEW |  |  | new port |  | — | not a routine: Scribe's message strings before :0bab (CampSpells.MarkScribe, CotabMemorizeProgramTests) — strings |
 | tpov_009d:0bab | 0x19B19 | 229 | 0x1838C | see `camp.md` Scribe | CHANGED-logic med | W | SpellLists.CampScreens, RestUi.Scribe, CampSpells | variant | 277 → 229 instructions (+3 / −51), calls +2 (2 to Curse-only routines) −7 | W | CampScreens.ScribeMessage; oracle + test |
-| tpov_009d:0de5 | 0x19D53 | 175 | — |  | NEW |  |  | inner entry [?] |  | — |  |
-| tpov_009d:0e0d | 0x19D7B | 182 | — |  | NEW |  |  | inner entry [?] |  | — |  |
-| tpov_009d:0e24 | 0x19D92 | 43 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| tpov_009d:0de5 | 0x19D53 | 175 | — |  | NEW |  |  | inner entry | called from tpov_00af:0b70 (xrefs s151): a called routine without a frame prologue | — |  |
+| tpov_009d:0e0d | 0x19D7B | 182 | — |  | NEW |  |  | inner entry | called from tpov_009d:0bab (xrefs s151): a called routine without a frame prologue | — |  |
+| tpov_009d:0e24 | 0x19D92 | 43 | — |  | NEW |  |  | inner entry | called from tpov_009d:0bab (xrefs s151): a called routine without a frame prologue | — |  |
 | tpov_009d:0e89 | 0x19DF7 | 48 | 0x18668 | Display list (0x187ED): append an entry (the text's first 40 bytes, flag +0x29) at the tail | SAME | W | RestUi.Display, CampSpells | reuse |  | W | PoR port (same code) |
 | tpov_009d:0f7c | 0x19EEA | 609 | — |  | NEW |  |  | new port |  | — | not a routine: the effect-name strings before Display :103a (EffectLabel.* in CotabTextCatalog, CampScreens Display) — strings |
-| tpov_009d:103a | 0x19FA8 | 502 | 0x187ED | see `camp.md` Display | CHANGED-logic med | W | SpellPageLayout.CentredTitle, GameText._effectLabels, SpellLists.CampScreens | variant | 459 → 502 instructions (+62 / −19), 6 new branches, calls +6 (1 to Curse-only routines) −2 | W | CampScreens |
+| tpov_009d:103a | 0x19FA8 | 502 | 0x187ED | see `camp.md` Display | CHANGED-logic med | W | SpellPageLayout.CentredTitle, GameText._effectLabels, SpellLists.CampScreens | variant | 459 → 502 instructions (+62 / −19), 6 new branches, calls +6 (1 to Curse-only routines) −2 | W | CampScreens, CampSpells.CotabExtraLabelledEffects, CampSpells; oracle + test |
 | tpov_009d:14d5 | 0x1A443 | 82 | 0x18C22 | see `camp.md` Camp menu | CHANGED-calls | W | SpellLists.CampScreens, RestUi.ClearMessages, RestUi.Magic | small variant | same code, calls +1 (1 to Curse-only routines) −1 | W | CampScreens.Magic (Cast/Memorize/Scribe/Display/Rest); same body, Curse's Display :103a in CampScreens (s131) — camp Magic menu dispatch |
 | tpov_009d:158d | 0x1A4FB | 104 | 0x18CDA | see `camp.md` Alter | CHANGED-layout | W | RestUi.Order, CampParty, CampParty.MoveUp | reuse + Curse layout | same code, 20 record field offsets | W | PoR port (same code) |
 | tpov_009d:16e5 | 0x1A653 | 84 | 0x18E32 | see `camp.md` Alter | CHANGED-layout | W | RestUi.Order, CampParty, CampParty.MoveDown | reuse + Curse layout | same code, 18 record field offsets | W | PoR port (same code) |
@@ -1151,7 +1148,7 @@ Open `[?]`:
 | tpov_009d:2280 | 0x1B1EE | 63 | — |  | NEW |  |  | new port |  | W | CampFix.HandOut |
 | tpov_009d:2338 | 0x1B2A6 | 68 | — |  | NEW |  |  | new port | camp FIX (`cotab-fix.md`) | W | CampCare.Fix, CampCare, CampFix.Run |
 | tpov_009d:242b | 0x1B399 | 206 | 0x196A0 | camp menu | CHANGED-logic med | W | PorProgram.CampMenu, VenueScreens, VenueScreens.TakeItems | variant | 154 → 206 instructions (+52 / −0), 2 new branches, calls +5 (1 to Curse-only routines) | W | CampScreens, ClientPlayer, EclVm.RunCampCommand; test |
-| tpov_009d:2610 | 0x1B57E | 4 | 0x1980A | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_009d:2610 | 0x1B57E | 4 | 0x1980A | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00a1, segment 31ec, GAME.OVR 0x1B731–0x1FBC0: files & saves (20 routines: SAME 1, CHANGED 8, NEW 11)
 
@@ -1162,10 +1159,10 @@ Open `[?]`:
 | tpov_00a1:008b | 0x1B7BC | 377 | — |  | NEW |  |  | new port | character list scan for Add (save and character files) | W | CotabAddSources.List, CotabTextCatalog, CotabRosterFiles.List |
 | tpov_00a1:0465 | 0x1BB96 | 169 | — |  | NEW |  |  | new port |  | W | CotabAddSources, PartyMenuFlow, CotabRosterFiles.List |
 | tpov_00a1:0655 | 0x1BD86 | 381 | — |  | NEW |  |  | new port |  | N | DOS save-path/drive check with floppy disk-swap prompts and IOResult retries; the host's save folder replaces it — save path check: drive letter, insert-disk question, DOS error retry |
-| tpov_00a1:09fd | 0x1C12E | 50 | 0x1E315 | icon picture build: head ORed into the body (EGA OR / AND) | CHANGED-logic `[?]` | W | CombatArt.Party, CombatArt.Or | variant | 121 → 50 instructions (+0 / −71) | W | CombatArt.Party/CombatArt.Or (EGA path: head pixels ORed into body); Curse keeps only the EGA OR/AND branch — icon build: OR head picture bytes, AND masks (EGA only) |
+| tpov_00a1:09fd | 0x1C12E | 50 | 0x1E315 | icon picture build: head ORed into the body (EGA OR / AND) | CHANGED-logic `low` | W | CombatArt.Party, CombatArt.Or | variant | 121 → 50 instructions (+0 / −71) | W | CombatArt.Party/CombatArt.Or (EGA path: head pixels ORed into body); Curse keeps only the EGA OR/AND branch — icon build: OR head picture bytes, AND masks (EGA only) |
 | tpov_00a1:0a90 | 0x1C1C1 | 183 | 0x1E468 | combat icon: builds the record's icon in slot 0xBF through scratch slot 11 | CHANGED-constants | W | CombatArt.Party, CombatScreen.Icon | small variant | same code, 4 array base not in the data maps, 11 record field offsets, 1 constant | W | CotabSaveGame; oracle |
 | tpov_00a1:0c90 | 0x1C3C1 | 63 | — |  | NEW |  |  | new port |  | W | ClientPlayer.CotabSaved, PartyMenuFlow.CotabDrop, CotabMenuHooks.RosterDeletes; test |
-| tpov_00a1:0dfc | 0x1C52D | 546 | 0x1E684 | character save (roster file) | CHANGED-logic `[?]` | W | PorRoster, PorRoster.Save, HallTrainer.HallHooks | variant | 396 → 546 instructions (+256 / −106), 16 new branches, calls +28 (4 to Curse-only routines) −11 | W | PartyMenuFlow.CotabRemove, PartyMenuFlow.CotabWriteRoster, PartyMenuFlow.CotabCreate; oracle |
+| tpov_00a1:0dfc | 0x1C52D | 546 | 0x1E684 | character save (roster file) | CHANGED-logic `low` | W | PorRoster, PorRoster.Save, HallTrainer.HallHooks | variant | 396 → 546 instructions (+256 / −106), 16 new branches, calls +28 (4 to Curse-only routines) −11 | W | PartyMenuFlow.CotabRemove, PartyMenuFlow.CotabWriteRoster, PartyMenuFlow.CotabCreate; oracle |
 | tpov_00a1:13ae | 0x1CADF | 108 | — |  | NEW |  |  | new port |  | W | CotabHillsfarImport.FromFolder |
 | tpov_00a1:14b3 | 0x1CBE4 | 901 | — |  | NEW |  |  | new port | PoR record conversion (nested in LoadChar; `cotab-por-import.md`) | W | CotabAddSources.LoadPool, CotabPorImport, Transfers |
 | tpov_00a1:1f35 | 0x1D666 | 230 | — |  | NEW |  |  | new port | Hillsfar merge (`cotab-por-import.md`) | W | CotabHillsfarImport, CotabHillsfarImport.MergeRecord, PartyMenuFlow; test |
@@ -1176,7 +1173,7 @@ Open `[?]`:
 | tpov_00a1:37b5 | 0x1EEE6 | 577 | 0x1F5E8 | game load (from the party menu) | CHANGED-logic med | W | PorTextCatalog, PorGame.LoadAtPartyMenu, PorGame.Loaded, PorGame.ReloadSavedMap (s48: a hall Load reloads the marker slots) | variant | 658 → 577 instructions (+98 / −179), 10 new branches, calls +8 (5 to Curse-only routines) −29 | W | HallBeginLoadedException, EclVm.CotabLoadRecalc, CotabSaveGame; test |
 | tpov_00a1:3dab | 0x1F4DC | 64 | — |  | NEW |  |  | new port |  | W | CotabSaveGame.RoomNeeded (0x1A6 a member, 0x3F an item, 9 an effect), asked by ClientPlayer.SaveCotab — save size: bytes for members, items, effects |
 | tpov_00a1:3f5e | 0x1F68F | 531 | 0x1FD3E | game save | CHANGED-logic med | W | PorSaveGame.Build, PorParty.Save, PorGame.UnstartedSave | variant | 539 → 531 instructions (+156 / −164), 8 new branches, calls +15 (4 to Curse-only routines) −21 | W | CampScreens, ClientPlayer, ClientPlayer.SaveCotab; test |
-| tpov_00a1:448b | 0x1FBBC | 4 | 0x203C6 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00a1:448b | 0x1FBBC | 4 | 0x203C6 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00a7, segment 3635, GAME.OVR 0x1FFE7–0x256A0: party menu & creation, spells & effects (20 routines: SAME 2, CHANGED 16, NEW 2)
 
@@ -1186,22 +1183,22 @@ Open `[?]`:
 | tpov_00a7:003c | 0x20023 | 76 | 0x1997F | free a creature record | CHANGED-logic | N | PorTextCatalog | not ported (N) | 73 → 76 instructions (+7 / −4) | — |  |
 | tpov_00a7:01cc | 0x201B3 | 449 | 0x19AE0 | party menu / hall menu | CHANGED-logic med | W | PorTextCatalog, PorGame.LoadInMenu, PorGame.LoadInHall | variant | 334 → 449 instructions (+149 / −34), 29 new branches, calls +16 (9 to Curse-only routines) −1 | W | ClientPlayer, HallBeginLoadedException, PartyMenuFlow.RunCotab; oracle + test |
 | tpov_00a7:0752 | 0x20739 | 2873 | 0x19EEB | Create: character creation | CHANGED-logic med | W | HallTrainer.HallHooks, ModifyRequest.PartyMenuFlow, PartyMenuFlow.Create | variant | 2498 → 2873 instructions (+430 / −55), 18 new branches, calls +25 (1 to Curse-only routines) −1 | W | CotabCharacterCreation, PartyMenuFlow.CotabCreate, CotabTextCatalog; oracle + test |
-| tpov_00a7:24ee | 0x224D5 | 52 | 0x11134 | effect handler 90 | CHANGED-logic `[?]` | W | EffectHandlers.CallMoreHandlers, EffectHandlers.ConSaveBonus | variant | 46 → 52 instructions (+20 / −14), 6 new branches | W | CotabModify.ConAdjust |
+| tpov_00a7:24ee | 0x224D5 | 52 | 0x11134 | effect handler 90 | CHANGED-logic `low` | W | EffectHandlers.CallMoreHandlers, EffectHandlers.ConSaveBonus | variant | 46 → 52 instructions (+20 / −14), 6 new branches | W | CotabModify.ConAdjust |
 | tpov_00a7:25da | 0x225C1 | 111 | 0x1B8B6 | see `start-menu.md` Drop | CHANGED-logic | W | HallTrainer.HallHooks, PartyMenuFlow.Drop, PartyMenuItem.PartyMenu | variant | 105 → 111 instructions (+6 / −0), calls +2 (1 to Curse-only routines) | W | PartyMenuFlow.CotabDrop |
 | tpov_00a7:26f2 | 0x226D9 | 120 | — |  | NEW |  |  | new port |  | W | CotabModify field redraw via PartyMenuFlow.CotabModifyEntry; CotabCharacterCreationProgramTests modify oracle — Modify field redraw: ability line (0-5), HP (6), name (7) |
-| tpov_00a7:2830 | 0x22817 | 1290 | 0x1BA1E | Modify | CHANGED-logic `[?]` | W | HallTrainer.HallHooks, IconRequest.ModifyRequest, ModifyRequest.PartyMenuFlow | variant | 801 → 1290 instructions (+616 / −127), 57 new branches, calls +16 (6 to Curse-only routines) −8 | W | CotabModify, CotabRulesCheck, PartyMenuFlow.CotabModifyEntry; oracle + test |
-| tpov_00a7:3648 | 0x2362F | 376 | 0x1C9EC | see `start-menu.md` Add | CHANGED-logic `[?]` | W | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu | variant | 205 → 376 instructions (+176 / −5), 22 new branches, calls +16 (1 to Curse-only routines) −2 | W | CotabAddSources, PartyMenuFlow.CotabAdd, CotabStartMenu.AddTest |
+| tpov_00a7:2830 | 0x22817 | 1290 | 0x1BA1E | Modify | CHANGED-logic `low` | W | HallTrainer.HallHooks, IconRequest.ModifyRequest, ModifyRequest.PartyMenuFlow | variant | 801 → 1290 instructions (+616 / −127), 57 new branches, calls +16 (6 to Curse-only routines) −8 | W | CotabModify, CotabRulesCheck, PartyMenuFlow.CotabModifyEntry; oracle + test |
+| tpov_00a7:3648 | 0x2362F | 376 | 0x1C9EC | see `start-menu.md` Add | CHANGED-logic `low` | W | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu | variant | 205 → 376 instructions (+176 / −5), 22 new branches, calls +16 (1 to Curse-only routines) −2 | W | CotabAddSources, PartyMenuFlow.CotabAdd, CotabStartMenu.AddTest |
 | tpov_00a7:3a25 | 0x23A0C | 104 | 0x1CC10 | see `start-menu.md` Remove | CHANGED-logic | W | HallScreens.Run, HallTrainer.HallHooks, PartyMenuFlow.Remove | variant | 95 → 104 instructions (+13 / −4), 1 new branch | W | PartyMenuFlow.CotabDrop, PartyMenuFlow.CotabRemove, EclOpcodes; oracle + test |
 | tpov_00a7:3b7c | 0x23B63 | 102 | 0x1CE5E | icon editor: preview draw (recoloured icon) | SAME | W | DrawIconPair | reuse | data / strings moved (7) | W | PoR port (same code) |
 | tpov_00a7:3c5b | 0x23C42 | 200 | 0x1CF3D | icon recolour into slot 12 from the record | CHANGED-logic | W | CombatArt | variant | 206 → 200 instructions (+0 / −6) | W | oracle |
 | tpov_00a7:3ec6 | 0x23EAD | 706 | 0x1D1AC | icon editor | CHANGED-logic | W | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon | variant | 713 → 706 instructions (+40 / −47), 2 new branches, calls +3 (1 to Curse-only routines) −4; s118: Curse port in `PartyMenuFlow.Cotab` (`cotab-start-menu.md`) | W | ClientPlayer, PartyMenuFlow.CotabCreate, PartyMenuFlow.CotabIconMenu; oracle + test |
-| tpov_00a7:45c1 | 0x245A8 | 92 | 0x1D8B0 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | CharacterModify.HpMinimum, CharacterCreation.Roll, CharacterCreation.ConHpBonus | variant | 44 → 92 instructions (+55 / −7), 14 new branches | W | CotabHillsfarImport.ConHpBonus, CotabModify.MinHp, CotabTraining.ConBonus |
+| tpov_00a7:45c1 | 0x245A8 | 92 | 0x1D8B0 | see `start-menu.md` 3. Create | CHANGED-logic `low` | W | CharacterModify.HpMinimum, CharacterCreation.Roll, CharacterCreation.ConHpBonus | variant | 44 → 92 instructions (+55 / −7), 14 new branches | W | CotabHillsfarImport.ConHpBonus, CotabModify.MinHp, CotabTraining.ConBonus |
 | tpov_00a7:46ba | 0x246A1 | 88 | 0x1D932 | see `start-menu.md` Modify | CHANGED-layout | W | CharacterModify.HpMinimum | reuse + Curse layout | same code, 2 record field offsets | W | CotabModify.MinHp |
-| tpov_00a7:4793 | 0x2477A | 243 | 0x1DA0B | see `start-menu.md` Modify | CHANGED-logic `[?]` | W | CharacterModify.HpMaximum | variant | 176 → 243 instructions (+141 / −74), 11 new branches, calls +1 −1 | W | CotabModify.MaxHp |
-| tpov_00a7:49e0 | 0x249C7 | 98 | 0x1DBB4 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | CharacterCreation.Roll, CharacterCreation.RollFirstLevelHp, Entry.HitDice | variant | 73 → 98 instructions (+49 / −24), 11 new branches, calls +1 | W | CotabCharacterCreation.Roll, CotabTraining.HitDice |
+| tpov_00a7:4793 | 0x2477A | 243 | 0x1DA0B | see `start-menu.md` Modify | CHANGED-logic `low` | W | CharacterModify.HpMaximum | variant | 176 → 243 instructions (+141 / −74), 11 new branches, calls +1 −1 | W | CotabModify.MaxHp |
+| tpov_00a7:49e0 | 0x249C7 | 98 | 0x1DBB4 | see `start-menu.md` 3. Create | CHANGED-logic `low` | W | CharacterCreation.Roll, CharacterCreation.RollFirstLevelHp, Entry.HitDice | variant | 73 → 98 instructions (+49 / −24), 11 new branches, calls +1 | W | CotabCharacterCreation.Roll, CotabTraining.HitDice |
 | tpov_00a7:4ae0 | 0x24AC7 | 127 | 0x1DC6C | see `training.md` Train Character | CHANGED-layout | W | Entry.Train, Entry.Pay | reuse + Curse layout | same code, 4 record field offsets | W | CotabTraining.Pay |
 | tpov_00a7:4d07 | 0x24CEE | 900 | 0x1C32D | Train Character (level up) | CHANGED-logic med | W | PorTextCatalog, HallText.HallScreens, HallScreens.Train | variant | 623 → 900 instructions (+287 / −10), 55 new branches, calls +1 (1 to Curse-only routines) −1 | W | CotabHillsfarImport, CotabHillsfarImport.DemiHumanLimit, CotabHillsfarImport.TrainSilently; oracle + test |
-| tpov_00a7:56b5 | 0x2569C | 4 | 0x1DDD3 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00a7:56b5 | 0x2569C | 4 | 0x1DDD3 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00ac, segment 3ba1, GAME.OVR 0x2593F–0x26F50: end game (11 routines: SAME 1, CHANGED 1, NEW 9)
 
@@ -1216,8 +1213,8 @@ Open `[?]`:
 | tpov_00ac:085e | 0x2619D | 151 | — |  | NEW |  |  | new port |  | W | CotabFireworks.Path; CotabFireworksProgramTests path case (cotab_endgame_oracle) — fireworks rocket path (draw flag, steps, x/y/vx/vy) |
 | tpov_00ac:09f4 | 0x26333 | 148 | — |  | NEW |  |  | new port |  | W | CotabEndScreens.Fireworks, CotabEndBursts, CotabFireworks |
 | tpov_00ac:0b79 | 0x264B8 | 109 | 0x206A3 | end-game animation | CHANGED-calls | W | DelayRequest.Chained, EndGamePicture.EndGameAnimation, EndGame.FrameTime | small variant | same code, 1 constant, 1 local variable offset, 1 text; calls +1 (1 to Curse-only routines) −1 | W | ClientPlayer.HeldPictureFrame, ClientPlayer, CotabEndScreens; test |
-| tpov_00ac:111c | 0x26A5B | 649 | — |  | NEW |  |  | new port | called by the ECL PROGRAM handler: the end-game sequence (its 28 messages) [?] | W | ClientPlayer, CotabEndScreens, Program.cs; test |
-| tpov_00ac:160d | 0x26F4C | 4 | 0x20F93 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00ac:111c | 0x26A5B | 649 | — |  | NEW |  |  | new port | called by the ECL PROGRAM handler: the end-game sequence (its 28 messages) | W | ClientPlayer, CotabEndScreens, Program.cs; test |
+| tpov_00ac:160d | 0x26F4C | 4 | 0x20F93 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00af, segment 3d03, GAME.OVR 0x2705D–0x2A9C5: items & treasure (32 routines: SAME 3, CHANGED 18, NEW 11)
 
@@ -1238,11 +1235,11 @@ Open `[?]`:
 | tpov_00af:21d5 | 0x29232 | 63 | 0x22827 | see `camp.md` Halve | SAME | W | CharacterView, CharacterView.Halve, CombatMsg | reuse | data / strings moved (1) | W | PoR port (same code) |
 | tpov_00af:2285 | 0x292E2 | 154 | 0x228D7 | see `camp.md` Halve | CHANGED-layout | W | CharacterView, CharacterView.ProgramItems, FightItemScreens.Use | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
 | tpov_00af:2478 | 0x294D5 | 263 | 0x22AC4 | see `camp.md` Magic menu | CHANGED-logic med | W | CombatMsg, TradeContext.UseItem, CombatChooser.ChooseScrollSpell | variant | 180 → 263 instructions (+86 / −3), 9 new branches, calls +10 (4 to Curse-only routines) | W | CombatChooser, CotabSpellLists, FightItemScreens.Use; oracle |
-| tpov_00af:27c2 | 0x2981F | 89 | 0x22D28 | see `camp.md` Sell and Id over the Items page | CHANGED-logic `[?]` | W | CharacterView.SellOnPage, TradeContext.TalkOverItemsPage, Draw | variant | 179 → 89 instructions (+2 / −92), calls −9 | W | ShopRules.SellPrice / Sell via CharacterView.SellOnPage: same price, the deal question, pp / gp split, pool on overload (the ledger's -92 instructions come from the split) — shop Sell: price offer, deal question, pay or put in the pool |
-| tpov_00af:28a2 | 0x298FF | 92 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| tpov_00af:27c2 | 0x2981F | 89 | 0x22D28 | see `camp.md` Sell and Id over the Items page | CHANGED-logic `low` | W | CharacterView.SellOnPage, TradeContext.TalkOverItemsPage, Draw | variant | 179 → 89 instructions (+2 / −92), calls −9 | W | ShopRules.SellPrice / Sell via CharacterView.SellOnPage: same price, the deal question, pp / gp split, pool on overload (the ledger's -92 instructions come from the split) — shop Sell: price offer, deal question, pay or put in the pool |
+| tpov_00af:28a2 | 0x298FF | 92 | — |  | NEW |  |  | inner entry | called from tpov_009d:07c2 (xrefs s151): a called routine without a frame prologue | — |  |
 | tpov_00af:29fb | 0x29A58 | 227 | — |  | NEW |  |  | new port |  | — | not a routine: the Id box's message strings before :2a29 (used by CharacterView.IdentifyOnPage) — strings |
 | tpov_00af:2a29 | 0x29A86 | 193 | 0x22F8C | shop Id box | CHANGED-logic | W | CharacterView.IdentifyOnPage, CharacterView.Identify, TradeContext.TalkOverItemsPage | variant | 187 → 193 instructions (+6 / −0) | W | CharacterView.IdentifyOnPage/Identify; Curse change is only extra 0 display arguments — shop Id box: price, deal, reveal item |
-| tpov_00af:2c10 | 0x29C6D | 228 | — |  | NEW |  |  | new port | coin type pick for a trade [?] | — | not a routine: the coin trade's prompt strings before :2c3e (PartyMenuFlow.Coins) — strings |
+| tpov_00af:2c10 | 0x29C6D | 228 | — |  | NEW |  |  | new port | coin type pick for a trade | — | not a routine: the coin trade's prompt strings before :2c3e (PartyMenuFlow.Coins) — strings |
 | tpov_00af:2c3e | 0x29C9B | 205 | — |  | NEW |  |  | new port |  | W | is PoR 0x23190 (TradeMoney) on Curse offsets (+0xFB coins); PartyMenuFlow.Coins / CharacterView.TradeMoney — trade coins to another member: pick target, coin kind, amount |
 | tpov_00af:2e44 | 0x29EA1 | 302 | 0x23190 | see `start-menu.md` 4. Add, Remove, Drop, View | CHANGED-minor med | W | PorTextCatalog.Overlay, PartyMenuFlow.Coins, CharacterView | small variant | 305 → 302 instructions (+0 / −3) | W | tail of :2c3e (PoR 0x23190); PartyMenuFlow.Coins on Curse's money offsets — coin trade tail: amount, weight check, transfer |
 | tpov_00af:2f97 | 0x29FF4 | 267 | 0x234E1 | see `start-menu.md` 4. Add, Remove, Drop, View | CHANGED-constants | W | Program, SheetRequest.CharacterPageRequest, CharacterPageRequest.PickRows | small variant | same code, 1 array base not in the data map, 4 record field offsets, 1 constant, 2 local variable offsets, 2 text | W | FightItemScreens.DropMoney / CharacterPageRequest.PickRows; diff only Curse money offsets (+0xFB) — drop coins: coin kind list and amount |
@@ -1252,9 +1249,9 @@ Open `[?]`:
 | tpov_00af:347c | 0x2A4D9 | 157 | 0x239D6 | spell list window (type, action) | CHANGED-logic med | W | PorTextCatalog, HallScreens.Learn, CombatChooser.ChooseSpell | variant | 164 → 157 instructions (+12 / −19), 4 new branches, calls +3 (3 to Curse-only routines) −2 | W | SpellLists, CampScreens, CombatChooser.CotabCastRows; oracle + test |
 | tpov_00af:35f0 | 0x2A64D | 37 | — |  | NEW |  |  | new port |  | W | FightItemScreens.HealShownCotab, FightItemScreens |
 | tpov_00af:3655 | 0x2A6B2 | 30 | — |  | NEW |  |  | new port |  | W | FightItemScreens.CureShownCotab |
-| tpov_00af:36d7 | 0x2A734 | 91 | — |  | NEW |  |  | new port | View menu: a heal ability (whom-to-heal prompt) [?] | W | CharacterView.PaladinHeal, CotabPaladin, CotabPaladin.Heal; oracle + test |
-| tpov_00af:37ec | 0x2A849 | 145 | — |  | NEW |  |  | new port | View menu: a cure ability (whom-to-cure prompt) [?] | W | CharacterView.PaladinCure, CotabPaladin, CotabPaladin.Cure |
-| tpov_00af:3964 | 0x2A9C1 | 4 | 0x23B47 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00af:36d7 | 0x2A734 | 91 | — |  | NEW |  |  | new port | View menu: a heal ability (whom-to-heal prompt) | W | CharacterView.PaladinHeal, CotabPaladin, CotabPaladin.Heal; oracle + test |
+| tpov_00af:37ec | 0x2A849 | 145 | — |  | NEW |  |  | new port | View menu: a cure ability (whom-to-cure prompt) | W | CharacterView.PaladinCure, CotabPaladin, CotabPaladin.Cure |
+| tpov_00af:3964 | 0x2A9C1 | 4 | 0x23B47 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00b6, segment 409a, GAME.OVR 0x2AD56–0x2BC36: camp (16 routines: SAME 4, CHANGED 11, NEW 1)
 
@@ -1275,7 +1272,7 @@ Open `[?]`:
 | tpov_00b6:0b4d | 0x2B8A3 | 68 | 0x248D6 | see `camp.md` Rest → | CHANGED-logic | W | CampState.PrepTimers, CampRest.Run, CampRest.PrepTick | variant | 63 → 68 instructions (+5 / −0), 1 new branch | W | CampRest.PrepTick (Cotab: timer lowered only above 0) + CampTests (s150) — rest tick: per-member prep timer, finish scribing then memorising |
 | tpov_00b6:0c03 | 0x2B959 | 66 | 0x2497E | see `camp.md` Rest → | CHANGED-layout | W | CampRest.Run, CampRest.PrepBaseTick, CampSpells | reuse + Curse layout | same code, 5 record field offsets | W | PoR port (same code) |
 | tpov_00b6:0cef | 0x2BA45 | 195 | 0x24A66 | rest loop | CHANGED-logic med | W | TradeContext.HoldPositionLine, SpellLists.CampScreens, CampScreens.Save | variant | 181 → 195 instructions (+15 / −1), 4 new branches | W | CampCare, RestUi, CampRest.CotabSafeTicksCell; test |
-| tpov_00b6:0edc | 0x2BC32 | 4 | 0x24C2C | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00b6:0edc | 0x2BC32 | 4 | 0x24C2C | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00ba, segment 4189, GAME.OVR 0x2BC99–0x2DE78: items & treasure (23 routines: SAME 6, CHANGED 16, NEW 1)
 
@@ -1303,9 +1300,9 @@ Open `[?]`:
 | tpov_00ba:0fcf | 0x2CC68 | 25 | 0x25C5B | see `item-format.md` Types 1–59, 73, 77, 93 | CHANGED-minor | W | TreasureMaker.PlusRoll | small variant | 27 → 25 instructions (+0 / −2) | W | TreasureMaker.PlusRollCotab (1-14 -> 1, 15-20 -> 2) + TreasureMakerTests (s150) — magic item plus roll |
 | tpov_00ba:1007 | 0x2CCA0 | 781 | 0x25C99 | see `ecl-format.md` Encounters (program read 2026-11-17) | CHANGED-logic | W | EncounterHost.ItemMaker, TreasureMaker | variant | 826 → 781 instructions (+49 / −94), 7 new branches, calls +1 | W | TreasureMaker.MakeCotab (type branches, scroll levels 1d5, table entries, plus/save 1) + TreasureMakerTests (s150, cotab-program-tables.md 3) — random treasure item maker by type |
 | tpov_00ba:1928 | 0x2D5C1 | 819 | 0x2663B | see `combat-format.md` Shop | CHANGED-logic | W | TradeContext.SubRoutine, CoinTexts.MoneyScreens, MoneyScreens.Appraise | variant | 809 → 819 instructions (+10 / −0) | W | MoneyScreens.Appraise; diff only gem/jewel offsets (+0x105/+0x107 via Money) and extra 0 display args — Appraise gems and jewels |
-| tpov_00ba:21db | 0x2DE74 | 4 | 0x26EDF | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00ba:21db | 0x2DE74 | 4 | 0x26EDF | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
-#### Unit tpov_00c2, segment 43a7, GAME.OVR 0x2DFB5–0x34AED: spells & effects, [?], explore & overland (117 routines: SAME 29, CHANGED 54, NEW 34)
+#### Unit tpov_00c2, segment 43a7, GAME.OVR 0x2DFB5–0x34AED: spells & effects, unplaced, explore & overland (117 routines: SAME 29, CHANGED 54, NEW 34)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1316,7 +1313,7 @@ Open `[?]`:
 | tpov_00c2:05b9 | 0x2E56E | 317 | — |  | NEW |  |  | new port |  | W | CotabSpellLists.Build modes 0/1/4/5 + FightSpells.CotabListHeadings; CotabSpellListProgramTests (420 cases) — spell list row builder: name, count, star; ordered by level |
 | tpov_00c2:0912 | 0x2E8C7 | 76 | 0x27466 | scroll spell list (readable items) | CHANGED-logic | W | CampSpells.ScrollList, CampSpells.List | variant | 71 → 76 instructions (+5 / −0), 1 new branch | W | CotabSpellLists.Build mode 2 / Identifies (dual-class cleric test); CombatItemScreens scroll use; CotabSpellListProgramTests — scroll's spell list: identifies the scroll for the reader, rows through :03ed |
 | tpov_00c2:09f4 | 0x2E9A9 | 44 | 0x27534 | scroll lists of modes 3 / 6: clears DS:477F / DS:4843, 0x27466 per readable item | CHANGED-layout | W | CampSpells.List | reuse + Curse layout | same code, 2 record field offsets | W | PoR port (same code) |
-| tpov_00c2:0a74 | 0x2EA29 | 325 | 0x275B4 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `[?]` | W | FightSpells.Castable, FightSpells.MemorisedList, MonsterAi.CastSpell | variant | 154 → 325 instructions (+171 / −0), 8 new branches, calls +12 (8 to Curse-only routines) −4 | W | CotabTraining.Learnable, ClientPlayer, CombatChooser.CotabCastRows; oracle + test |
+| tpov_00c2:0a74 | 0x2EA29 | 325 | 0x275B4 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `low` | W | FightSpells.Castable, FightSpells.MemorisedList, MonsterAi.CastSpell | variant | 154 → 325 instructions (+171 / −0), 8 new branches, calls +12 (8 to Curse-only routines) −4 | W | CotabTraining.Learnable, ClientPlayer, CombatChooser.CotabCastRows; oracle + test |
 | tpov_00c2:0de5 | 0x2ED9A | 69 | 0x27741 | see `combat-menu.md` Cast , from the menu with no spell) | CHANGED-constants | W | FightSpells.AimAuto, FightSpells, FightSpells.Range | small variant | same code, 5 array base not in the data maps | W | oracle |
 | tpov_00c2:0e92 | 0x2EE47 | 99 | 0x277EE | see `spells-effects.md` Duration | CHANGED-constants | W | FightSpells, FightSpells.Duration | small variant | same code, 2 array base not in the data maps | W | FightSpells.Duration (PoR's 0x277EE on Curse's spell table, FightSpells.Cotab.cs header); spell oracle cases — spell duration from the spell table (special ids 40/57/59/61/63) |
 | tpov_00c2:0f7f | 0x2EF34 | 168 | 0x278DB | see `combat-menu.md` The combat screen (Client) | CHANGED-constants | W | PorTextCatalog, FightSpells, FightSpells.Around | small variant | same code, 7 array base not in the data maps, 1 record field offset | W | FightSpells |
@@ -1363,7 +1360,7 @@ Open `[?]`:
 | tpov_00c2:30dc | 0x31091 | 9 | 0x29347 | spell routine for spell 39 | SAME | W | FightSpells.MoreRoutine | reuse |  | W | test |
 | tpov_00c2:30f9 | 0x310AE | 25 | 0x29364 | spell routine for spell 40 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (2) | W | PoR port (same code) |
 | tpov_00c2:3126 | 0x310DB | 68 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabDispelCloudRoll |
-| tpov_00c2:31e4 | 0x31199 | 349 | 0x2939D | spell routine for spells 41, 46 | CHANGED-logic `[?]` | W | FightSpells.MoreRoutine, FightSpells.DispelMagic | variant | 118 → 349 instructions (+231 / −0), 29 new branches, calls +4 (1 to Curse-only routines) | W | CotabCloud.DispelTried, CotabCloud.Cells1Extended, FightSpells.CotabDispelMagic |
+| tpov_00c2:31e4 | 0x31199 | 349 | 0x2939D | spell routine for spells 41, 46 | CHANGED-logic `low` | W | FightSpells.MoreRoutine, FightSpells.DispelMagic | variant | 118 → 349 instructions (+231 / −0), 29 new branches, calls +4 (1 to Curse-only routines) | W | CotabCloud.DispelTried, CotabCloud.Cells1Extended, FightSpells.CotabDispelMagic |
 | tpov_00c2:359a | 0x3154F | 35 | 0x294EE | spell routine for spell 42 | CHANGED-layout | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse + Curse layout | same code, 1 record field offset | W | PoR port (same code) |
 | tpov_00c2:3605 | 0x315BA | 88 | 0x29558 | spell routine for spell 43 | CHANGED-logic med | W | VenueScreens.Heal, FightSpells.MoreRoutine, FightSpells.RemoveCurse | variant | 63 → 88 instructions (+26 / −1), 3 new branches, calls +2 (1 to Curse-only routines); s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | CotabVenues, CotabVenues.RemoveCurse, FightSpells.CotabVenuesFor; oracle |
 | tpov_00c2:371b | 0x316D0 | 25 | 0x2961C | spell routine for spell 44 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (2) | W | PoR port (same code) |
@@ -1377,7 +1374,7 @@ Open `[?]`:
 | tpov_00c2:3d2e | 0x31CE3 | 21 | 0x29C21 | spell routine for spell 55 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (3) | W | PoR port (same code) |
 | tpov_00c2:3d68 | 0x31D1D | 158 | 0x29C5B | spell routine for spell 56 | CHANGED-minor | W | FightSpells.MoreRoutine, FightSpells.RestorationResidueIndex | small variant | 158 → 158 instructions (+1 / −1), calls +1 (1 to Curse-only routines) −1 | W | FightSpells.CotabRestoration, FightSpells.CotabRestore, PartyTools.CotabFixDrain; test |
 | tpov_00c2:3f2c | 0x31EE1 | 32 | 0x29E1A | spell routine for spell 57 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (4) | W | PoR port (same code) |
-| tpov_00c2:3f6d | 0x31F22 | 25 | 0x29E65 | spell routine for spell 58 | CHANGED-logic `[?]` | W | FightSpells.MoreRoutine, FightSpells.Spell58 | variant | 56 → 25 instructions (+3 / −34), 1 new branch, calls +1 −5 | W | FightSpells.CotabLowRoutine 0x3F6D (2d8+1 through heal tpov_00e3:23d5); Low_routines_match_DS_72BA — spell 58: heal 2d8+1 on the target |
+| tpov_00c2:3f6d | 0x31F22 | 25 | 0x29E65 | spell routine for spell 58 | CHANGED-logic `low` | W | FightSpells.MoreRoutine, FightSpells.Spell58 | variant | 56 → 25 instructions (+3 / −34), 1 new branch, calls +1 −5 | W | FightSpells.CotabLowRoutine 0x3F6D (2d8+1 through heal tpov_00e3:23d5); Low_routines_match_DS_72BA — spell 58: heal 2d8+1 on the target |
 | tpov_00c2:3fb7 | 0x31F6C | 56 | 0x29EFD | spell routine for spell 59 | CHANGED-logic med | W | FightSpells.MoreRoutine | variant | 46 → 56 instructions (+12 / −2), calls +3 (2 to Curse-only routines) −2 | W | FightSpells.CotabStrength21 |
 | tpov_00c2:403c | 0x31FF1 | 37 | 0x29F65 | spell routine for spell 60 | CHANGED-minor | W | FightSpells.MoreRoutine | small variant | 35 → 37 instructions (+2 / −0) | W | FightSpells.CotabLowRoutine 0x403C (1d6+20 then bolt, length 7); Low_routines_match_DS_72BA — spell 60: 1d6+20 bolt |
 | tpov_00c2:408b | 0x32040 | 25 | 0x29FB1 | spell routine for spell 61 | SAME | W | EffectTexts.BySpell, FightSpells.MoreRoutine | reuse | data / strings moved (2) | W | PoR port (same code) |
@@ -1386,12 +1383,12 @@ Open `[?]`:
 | tpov_00c2:414a | 0x320FF | 32 | 0x2A070 | spell routine for spell 65 | SAME | W | FightSpells.MoreRoutine | reuse | data / strings moved (2) | W | FightSpells |
 | tpov_00c2:4185 | 0x3213A | 31 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabHighRoutine case 0x4185 (CotabDamage 2d8+1); High_routines_match_DS_72BA (highroutine cases) — spell 66 Cause Serious Wounds |
 | tpov_00c2:41da | 0x3218F | 95 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabNeutralizePoison; test |
-| tpov_00c2:42d0 | 0x32285 | 48 | 0xEDDA | effect handler 4 | CHANGED-logic `[?]` | W | EffectHandlers.CallMoreHandlers | variant | 31 → 48 instructions (+27 / −10), 1 new branch, calls +3 −2 | W | FightSpells.CotabPoison |
+| tpov_00c2:42d0 | 0x32285 | 48 | 0xEDDA | effect handler 4 | CHANGED-logic `low` | W | EffectHandlers.CallMoreHandlers | variant | 31 → 48 instructions (+27 / −10), 1 new branch, calls +3 −2 | W | FightSpells.CotabPoison |
 | tpov_00c2:435a | 0x3230F | 64 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabSticksToSnakes |
-| tpov_00c2:43f0 | 0x323A5 | 25 | 0xFF56 | effect handler 50 | CHANGED-logic `[?]` | W | EffectHandlers.CallHandler | variant | 29 → 25 instructions (+11 / −15), 1 new branch, calls +1 −1 | W | FightSpells.CotabHighRoutine case 0x43F0; High_routines_match_DS_72BA — spell 71 Cure Critical Wounds (ledger "handler 50" label wrong) |
-| tpov_00c2:4431 | 0x323E6 | 31 | 0x10341 | effect handler 69 | CHANGED-logic `[?]` | W | EffectHandlers | variant | 18 → 31 instructions (+16 / −3), calls +3 −2 | W | FightSpells.CotabHighRoutine case 0x4431; High_routines_match_DS_72BA — spell 72 Cause Critical Wounds (ledger "handler 69" label wrong) |
-| tpov_00c2:4479 | 0x3242E | 50 | 0x2E03F | see `geo-format.md` Overland view, move and entry (program read s19; Core `Overland`, Data `PorOverlandArt`) | CHANGED-logic `[?]` | W | Draw, AreaLoop.OverlandLayout | variant | 66 → 50 instructions (+6 / −22), calls +3 −4 | W | FightSpells.CotabDispelEvil |
-| tpov_00c2:44da | 0x3248F | 29 | 0x10590 | effect handler 77 | CHANGED-logic `[?]` | W | EffectHandlers.CallHoldHandlers | variant | 64 → 29 instructions (+3 / −38), calls +2 −5 | W | FightSpells.CotabHighRoutine case 0x44DA; High_routines_match_DS_72BA — spell 74 Flame Strike (ledger "handler 77" label wrong) |
+| tpov_00c2:43f0 | 0x323A5 | 25 | 0xFF56 | effect handler 50 | CHANGED-logic `low` | W | EffectHandlers.CallHandler | variant | 29 → 25 instructions (+11 / −15), 1 new branch, calls +1 −1 | W | FightSpells.CotabHighRoutine case 0x43F0; High_routines_match_DS_72BA — spell 71 Cure Critical Wounds (ledger "handler 50" label wrong) |
+| tpov_00c2:4431 | 0x323E6 | 31 | 0x10341 | effect handler 69 | CHANGED-logic `low` | W | EffectHandlers | variant | 18 → 31 instructions (+16 / −3), calls +3 −2 | W | FightSpells.CotabHighRoutine case 0x4431; High_routines_match_DS_72BA — spell 72 Cause Critical Wounds (ledger "handler 69" label wrong) |
+| tpov_00c2:4479 | 0x3242E | 50 | 0x2E03F | see `geo-format.md` Overland view, move and entry (program read s19; Core `Overland`, Data `PorOverlandArt`) | CHANGED-logic `low` | W | Draw, AreaLoop.OverlandLayout | variant | 66 → 50 instructions (+6 / −22), calls +3 −4 | W | FightSpells.CotabDispelEvil |
+| tpov_00c2:44da | 0x3248F | 29 | 0x10590 | effect handler 77 | CHANGED-logic `low` | W | EffectHandlers.CallHoldHandlers | variant | 64 → 29 instructions (+3 / −38), calls +2 −5 | W | FightSpells.CotabHighRoutine case 0x44DA; High_routines_match_DS_72BA — spell 74 Flame Strike (ledger "handler 77" label wrong) |
 | tpov_00c2:451a | 0x324CF | 72 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabRaiseDead; test |
 | tpov_00c2:45fd | 0x325B2 | 72 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabSlayLiving |
 | tpov_00c2:46bb | 0x32670 | 72 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabOutdoorCell, FightSpells.CotabEntangle; test |
@@ -1405,9 +1402,9 @@ Open `[?]`:
 | tpov_00c2:4df6 | 0x32DAB | 132 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabFumble |
 | tpov_00c2:4f0b | 0x32EC0 | 29 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabHighRoutine case 0x4F0B; High_routines_match_DS_72BA — spell 87 Ice Storm |
 | tpov_00c2:4f4e | 0x32F03 | 25 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabHighRoutine case 0x4F4E (plain resolution); High_routines_match_DS_72BA — spell 88 Minor Globe of Invulnerability |
-| tpov_00c2:4f95 | 0x32F4A | 557 | 0x28B1C | not in the PoR ledger | CHANGED-logic `[?]` | — | — | variant | 385 → 557 instructions (+182 / −10), 12 new branches, calls +2 | W | CombatChooser, EffectEvent, EffectTexts.CotabTeleports; oracle + test |
+| tpov_00c2:4f95 | 0x32F4A | 557 | 0x28B1C | not in the PoR ledger | CHANGED-logic `low` | — | — | variant | 385 → 557 instructions (+182 / −10), 12 new branches, calls +2 | W | CombatChooser, EffectEvent, EffectTexts.CotabTeleports; oracle + test |
 | tpov_00c2:5550 | 0x33505 | 70 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabConeOfCold |
-| tpov_00c2:55f2 | 0x335A7 | 70 | 0x10705 | effect handler 81 | CHANGED-logic `[?]` | W | EffectHandlers.CallHoldHandlers, EffectHandlers.FearAura | variant | 94 → 70 instructions (+29 / −53), 3 new branches, calls +3 −5 | W | FightSpells.CotabFeeblemind |
+| tpov_00c2:55f2 | 0x335A7 | 70 | 0x10705 | effect handler 81 | CHANGED-logic `low` | W | EffectHandlers.CallHoldHandlers, EffectHandlers.FearAura | variant | 94 → 70 instructions (+29 / −53), 3 new branches, calls +3 −5 | W | FightSpells.CotabFeeblemind |
 | tpov_00c2:569e | 0x33653 | 25 | 0x2A0BA | spell routine for spell 67 | CHANGED-constants | W | EffectTexts.BySpell, FightSpells.MoreRoutine | small variant | same code, 3 constants, 1 local variable offset, 1 text | W | FightSpells.CotabHighRoutine case 0x569E (plain resolution); High_routines_match_DS_72BA — spell 95 item power (ledger "spell 67" label wrong) |
 | tpov_00c2:56cc | 0x33681 | 25 | 0x2850C | not in the PoR ledger | CHANGED-logic med | — | — | variant | 14 → 25 instructions (+11 / −0) | W | FightSpells.CotabHighRoutine case 0x56CC (plain resolution); High_routines_match_DS_72BA — spell 96 item power |
 | tpov_00c2:56fa | 0x336AF | 25 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabHighRoutine case 0x56FA (plain resolution); High_routines_match_DS_72BA — spell 97 item power |
@@ -1415,7 +1412,7 @@ Open `[?]`:
 | tpov_00c2:57f1 | 0x337A6 | 34 | — |  | NEW |  |  | new port |  | W | FightSpells.CotabHighRoutine case 0x57F1; High_routines_match_DS_72BA — spell 99 item power |
 | tpov_00c2:585e | 0x33813 | 181 | 0x10908 | effect handler 83 | CHANGED-logic | W | CombatMsg, EffectHandlers.CallHoldHandlers, EffectHandlers.Gaze | variant | 155 → 181 instructions (+27 / −1), 1 new branch | W | EffectHandlers.CotabStoningGaze, EffectHandlers, EffectTexts.CotabGazes; oracle |
 | tpov_00c2:5a5d | 0x33A12 | 158 | 0x2A0F1 | effect handler 88 | CHANGED-logic med | W | PorTextCatalog, CombatMsg, EffectHandlers.CallHoldHandlers | variant | 151 → 158 instructions (+7 / −0) | W | EffectHandlers.CotabLightningBreath, EffectHandlers |
-| tpov_00c2:5bee | 0x33BA3 | 114 | 0x10AD2 | effect handler 84 | CHANGED-logic `[?]` | W | CombatMsg, EffectHandlers.CallHoldHandlers, EffectHandlers.CharmGaze | variant | 144 → 114 instructions (+29 / −59), 2 new branches, calls +4 −9 | W | EffectHandlers.CotabSpit, EffectHandlers |
+| tpov_00c2:5bee | 0x33BA3 | 114 | 0x10AD2 | effect handler 84 | CHANGED-logic `low` | W | CombatMsg, EffectHandlers.CallHoldHandlers, EffectHandlers.CharmGaze | variant | 144 → 114 instructions (+29 / −59), 2 new branches, calls +4 −9 | W | EffectHandlers.CotabSpit, EffectHandlers |
 | tpov_00c2:5d24 | 0x33CD9 | 173 | — |  | NEW |  |  | new port |  | W | EffectHandlers.CotabConeBreath, EffectHandlers |
 | tpov_00c2:5f04 | 0x33EB9 | 145 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
 | tpov_00c2:6091 | 0x34046 | 102 | — |  | NEW |  |  | new port |  | W | EffectHandlers |
@@ -1425,20 +1422,20 @@ Open `[?]`:
 | tpov_00c2:63ff | 0x343B4 | 42 | 0x2A2A2 | see `camp.md` Rest → | CHANGED-minor | W | FightSpells.UseItemNow, FightSpells.SpendItem, FightSpells.RemoveScrollSpell | small variant | 43 → 42 instructions (+0 / −1) | W | oracle |
 | tpov_00c2:648d | 0x34442 | 119 | 0x2A332 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic | W | CombatMsg, CombatChooser.SayCast, RestUi.CastOne | variant | 113 → 119 instructions (+6 / −0) | W | RestUi.SpellMessage; oracle + test |
 | tpov_00c2:658f | 0x34544 | 446 | 0x2A42B | see `camp.md` View from the camp, shop, temple and loot menu | CHANGED-logic med | W | RestUi.UseItem, FightSpells, SpellGlobals.Ds6DB5 | variant | 286 → 446 instructions (+160 / −0) | W | EffectHandlers, FightSpells.CotabRoutines, FightSpells; oracle + test |
-| tpov_00c2:6b34 | 0x34AE9 | 4 | 0x2A7C8 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00c2:6b34 | 0x34AE9 | 4 | 0x2A7C8 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00e3, segment 4a5b, GAME.OVR 0x35022–0x375B6: spells & effects (30 routines: SAME 7, CHANGED 18, NEW 5)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_00e3:0000 | 0x35022 | 7 | — |  | NEW |  |  | none (unit head) |  | — |  |
-| tpov_00e3:0014 | 0x35036 | 64 | 0xECB3 | see `combat-menu.md` The combat screen (Client) | CHANGED-minor `[?]` | W | PorTextCatalog, CombatChooser.AttackEnd, CombatChooser.EffectMessage | small variant | 62 → 64 instructions (+2 / −0) | W | ICotabTerrainCalls, EffectHandlers.CotabStoningGaze, EffectHandlers.CotabRays; oracle |
+| tpov_00e3:0014 | 0x35036 | 64 | 0xECB3 | see `combat-menu.md` The combat screen (Client) | CHANGED-minor `low` | W | PorTextCatalog, CombatChooser.AttackEnd, CombatChooser.EffectMessage | small variant | 62 → 64 instructions (+2 / −0) | W | ICotabTerrainCalls, EffectHandlers.CotabStoningGaze, EffectHandlers.CotabRays; oracle |
 | tpov_00e3:00c7 | 0x350E9 | 26 | 0x2AEEA | see `camp.md` View from the camp, shop, temple and loot menu | CHANGED-logic med | W | PorTextCatalog, PartyMenuFlow.View, PartyMenuFlow.TextOverPageFramed | variant | 16 → 26 instructions (+10 / −0), 1 new branch | W | ICotabItemCalls, CotabItemHandler.Run, CotabVenues.RemoveCurse; oracle + test |
 | tpov_00e3:010a | 0x3512C | 114 | 0x2AF10 | see `camp.md` Rest → | CHANGED-logic | W | PorGame.OutsideEffects, CampScreens.Rest, IFightEffects | variant | 94 → 114 instructions (+20 / −0), 4 new branches, calls +2 (2 to Curse-only routines) | W | AfterCombat.CotabEndedEffects, AfterCombat.RemoveEffect, CotabAbilities; oracle |
 | tpov_00e3:027a | 0x3529C | 140 | 0x2B04A | see `combat-format.md` The fight | CHANGED-layout | W | InAuraRange, EffectHandlers.CharmGazeRangeResidue, EffectHandlers | reuse + Curse layout | same code, 2 record field offsets, 1 text | W | EffectHandlers.CotabClasses; oracle |
 | tpov_00e3:0414 | 0x35436 | 1050 | 0x2B1E4 | see `combat-format.md` The fight | CHANGED-logic med | W | BaseItemTable.IFightEffects, IFightEffects, FightRules.TriggerDamageAttacker | variant | 911 → 1050 instructions (+248 / −109), 9 new branches, calls +21 | W | EclPartyRules.CotabSaveTriggerEffects, EclPartyRules.CotabEffectTrigger, EclPartyRules; oracle + test |
-| tpov_00e3:0d03 | 0x35D25 | 97 | 0x11A92 | effect handler 126 | CHANGED-logic `[?]` | W | EffectHandlers.CallMoreHandlers | variant | 52 → 97 instructions (+65 / −20), 5 new branches | W | EffectHandlers.CotabCloudCaster, CotabCloud.SearchCells; oracle |
-| tpov_00e3:0e47 | 0x35E69 | 399 | 0x2B9D1 | terrain effects (stinking cloud) after a step and at the end of round | CHANGED-logic `[?]` | W | IFightEffects, EndOfRoundCreature, FightMenu.Move | variant | 164 → 399 instructions (+246 / −11), 13 new branches, calls +27 | W | EffectHandlers.CotabLevelByte, ICotabTerrainCalls, EffectHandlers.TerrainCotab; oracle + test |
+| tpov_00e3:0d03 | 0x35D25 | 97 | 0x11A92 | effect handler 126 | CHANGED-logic `low` | W | EffectHandlers.CallMoreHandlers | variant | 52 → 97 instructions (+65 / −20), 5 new branches | W | EffectHandlers.CotabCloudCaster, CotabCloud.SearchCells; oracle |
+| tpov_00e3:0e47 | 0x35E69 | 399 | 0x2B9D1 | terrain effects (stinking cloud) after a step and at the end of round | CHANGED-logic `low` | W | IFightEffects, EndOfRoundCreature, FightMenu.Move | variant | 164 → 399 instructions (+246 / −11), 13 new branches, calls +27 | W | EffectHandlers.CotabLevelByte, ICotabTerrainCalls, EffectHandlers.TerrainCotab; oracle + test |
 | tpov_00e3:11dd | 0x361FF | 41 | 0x2BB39 | see `combat-format.md` The fight | CHANGED-layout | W | EclPartyRules.Hits | reuse + Curse layout | same code, 1 record field offset, 1 text | W | PoR port (same code) |
 | tpov_00e3:1245 | 0x36267 | 65 | 0x2BBA1 | see `combat-format.md` The fight | CHANGED-layout | W | FightRules.AttackRoll, FightSpells.Resolve | reuse + Curse layout | same code, 2 record field offsets, 1 text | W | Fight.AttackRollCotab, Fight.CotabPartyThac0Cell, FightSpells; oracle |
 | tpov_00e3:12f1 | 0x36313 | 56 | 0x2BC4D | see `combat-format.md` The fight | CHANGED-logic med | W | EffectHandlers, EffectCells.SaveRoll, EffectHandlers.SavingThrow | variant | 53 → 56 instructions (+7 / −4) | W | ICotabTerrainCalls, EffectCells.SaveSucceeded, EffectHandlers; oracle |
@@ -1460,7 +1457,7 @@ Open `[?]`:
 | tpov_00e3:22e1 | 0x37303 | 87 | 0x2C540 | see `camp.md` Magic menu | CHANGED-logic | W | PorTextCatalog, CombatChooser.AttackMade, CombatChooser.EffectMessage | variant | 93 → 87 instructions (+0 / −6) | W | ICotabTerrainCalls, EffectHandlers, FightSpells.CotabDispelEvil; oracle |
 | tpov_00e3:23d5 | 0x373F7 | 71 | 0x2C647 | see `camp.md` Heal | CHANGED-logic | W | CampScreens.Rest, FightSpells.Routine, EffectHandlers.CallHandler | variant | 82 → 71 instructions (+0 / −11), calls −1; s104: Curse port `CotabVenues` (`cotab-shops.md`) | W | CharacterView.PaladinHeal, CotabVenues, EffectHandlers.CotabRestoreHitPoints; oracle + test |
 | tpov_00e3:24c7 | 0x374E9 | 75 | 0x2C753 | see `combat-format.md` The fight | CHANGED-layout | W | PorTextCatalog, OutsideEffectMessages.Show, CombatMsg | reuse + Curse layout | same code, 4 record field offsets | W | PoR port (same code) |
-| tpov_00e3:2590 | 0x375B2 | 4 | 0x2C81C | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00e3:2590 | 0x375B2 | 4 | 0x2C81C | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_00ed, segment 4cb5, GAME.OVR 0x376A5–0x3AAB7: core helpers, combat, library (53 routines: SAME 7, CHANGED 44, NEW 2)
 
@@ -1496,7 +1493,7 @@ Open `[?]`:
 | tpov_00ed:18a2 | 0x38F47 | 53 | START 0x23B6 | character name in its colour (in play, hostile) | CHANGED-minor | W | PorAmigaText, CombatChooser.NameColour, CharacterView.LetGoOnPage | small variant | 49 → 53 instructions (+4 / −0) | W | RestUi.SpellMessage, CharacterView.PanelLine; oracle |
 | tpov_00ed:1924 | 0x38FC9 | 123 | START 0x2432 | draw an icon at a cell (picture, slot, mirror) | CHANGED-logic | W | FlightAnimation, FlightAnimation.SpellBlock, FlightAnimation.AimCursor | variant | 131 → 123 instructions (+0 / −8) | W | FlightAnimation.MissileCotab; oracle |
 | tpov_00ed:1a59 | 0x390FE | 44 | START 0x257E | hit / effect icon flash with delays | CHANGED-layout | W | CombatChooser.ShowHit, FightSpells.CastNow, FightSpells.HoldPerson | reuse + Curse layout | same code, 4 text | W | EffectHandlers.CotabFly, FlightAnimation.Ray; oracle |
-| tpov_00ed:1aa4 | 0x39149 | 596 | START 0x25C9 | moving icon (flight path) | CHANGED-logic `[?]` | W | CombatView.Flying, CombatChooser.FlightPathMax, CombatChooser.Flight | variant | 547 → 596 instructions (+275 / −226), 17 new branches, calls +6 (4 to Curse-only routines) −4 | W | CombatChooser.FlightCotab, FightSpells.CotabConeResidue, FlightAnimation.MissileCotab; oracle + test |
+| tpov_00ed:1aa4 | 0x39149 | 596 | START 0x25C9 | moving icon (flight path) | CHANGED-logic `low` | W | CombatView.Flying, CombatChooser.FlightPathMax, CombatChooser.Flight | variant | 547 → 596 instructions (+275 / −226), 17 new branches, calls +6 (4 to Curse-only routines) −4 | W | CombatChooser.FlightCotab, FightSpells.CotabConeResidue, FlightAnimation.MissileCotab; oracle + test |
 | tpov_00ed:218a | 0x3982F | 160 | START 0x2B8B | effect message (text and pause) | CHANGED-logic | W | PorTextCatalog, CombatChooser.EffectMessage, CombatChooser.EffectTextMessage | variant | 165 → 160 instructions (+2 / −7), 1 new branch, calls +2 (2 to Curse-only routines) −4 | W | CombatChooser, ICotabTempleCalls, EffectHandlers.CotabSnakes; oracle |
 | tpov_00ed:2345 | 0x399EA | 37 | START 0x2D39 | find a creature's effect record by id | CHANGED-layout | W | MonsterAi.CrossingEffects, EffectHandlers.CharmGaze, EffectHandlers.TriggerEffect | reuse + Curse layout | same code, 2 record field offsets | W | EclOpcodes, FightItemScreens.HealShownCotab, FightSpells.CotabMiscasts; oracle |
 | tpov_00ed:23d5 | 0x39A7A | 80 | START 0x2DC8 | what a hit does (HP, status) | CHANGED-layout | W | ClientPlayer.DamageApplied, FightRules.InflictDamage, EffectHandlers.NonWeaponDamage | reuse + Curse layout | same code, 14 record field offsets | W | Fight.HitCotab |
@@ -1507,30 +1504,30 @@ Open `[?]`:
 | tpov_00ed:2708 | 0x39DAD | 81 | START 0x30FB | distance between two creatures | SAME | W | NoFightEffects.IFightGeometry, IFightGeometry, FightRules.RangePenalty | reuse | data / strings moved (11) | W | EffectHandlers.CotabSpit, EffectHandlers.CotabRays, EffectHandlers.CotabArenaNil; oracle |
 | tpov_00ed:27e4 | 0x39E89 | 20 | START 0x31D7 | end a creature's actions | CHANGED-layout | W | FightRules.EndActions, FightSpells.ContinueCastingAuto, FightSpells.UseItemNow | reuse + Curse layout | same code, 4 record field offsets | W | EffectHandlers, EffectHandlers.CotabSnakes; oracle + test |
 | tpov_00ed:2833 | 0x39ED8 | 24 | START 0x3226 | Guard | CHANGED-layout | W | PorTextCatalog.Image, CombatChooser.Attach, MonsterAi.FinishRound | reuse + Curse layout | same code, 1 record field offset | W | test |
-| tpov_00ed:286f | 0x39F14 | 149 | START 0x3262 | spell table entry (DS:31FA + 16·id) | CHANGED-logic `[?]` | W | PorSpellData.Spells, FightSpells, FightSpells.CasterLevel | variant | 38 → 149 instructions (+111 / −0), 8 new branches, calls +5 (5 to Curse-only routines) | W | FightSpells.CotabCasterLevel, FightSpells, CotabProgram.SpellTableBase; oracle + test |
+| tpov_00ed:286f | 0x39F14 | 149 | START 0x3262 | spell table entry (DS:31FA + 16·id) | CHANGED-logic `low` | W | PorSpellData.Spells, FightSpells, FightSpells.CasterLevel | variant | 38 → 149 instructions (+111 / −0), 8 new branches, calls +5 (5 to Curse-only routines) | W | FightSpells.CotabCasterLevel, FightSpells, CotabProgram.SpellTableBase; oracle + test |
 | tpov_00ed:2a29 | 0x3A0CE | 113 | START 0x3379 | screen redraw by case (hall, camp, loot, shop pictures and boxes) | CHANGED-logic med | W | ClientPlayer, ExploreScreen | variant | 130 → 113 instructions (+22 / −39), 3 new branches, calls +2 (1 to Curse-only routines) −3 | W | CampScreens, CharacterView.PaladinHeal, CharacterView; oracle + test |
 | tpov_00ed:2b66 | 0x3A20B | 248 | START 0x34AB | position line | CHANGED-logic | W | ClientPlayer.DrawInterface, PositionLineDrawn, ShownStatusLine | variant | 238 → 248 instructions (+24 / −14), 2 new branches, calls +3 | W | ClientPlayer, EclAreaLoopRules.NoAreaMapCell, EclProfiles; test |
-| tpov_00ed:2dc0 | 0x3A465 | 21 | START 0x3728 | screen clear | CHANGED-logic `[?]` | W | CombatChooser.Notice, FightSpells.CombatCastStep, FightMenu.Cast | variant | 71 → 21 instructions (+0 / −50), calls +1 −5 | W | display: Client redraws its combat screen (FightMenu.Cast, CombatChooser.Notice) [?] Curse map+cursor redraw — fight redraw: map (0121:00f2) and cursor; no frame boxes |
+| tpov_00ed:2dc0 | 0x3A465 | 21 | START 0x3728 | screen clear | CHANGED-logic `low` | W | CombatChooser.Notice, FightSpells.CombatCastStep, FightMenu.Cast | variant | 71 → 21 instructions (+0 / −50), calls +1 −5 | W | display: Client redraws its combat screen (FightMenu.Cast, CombatChooser.Notice; settled s151 (b): the Client redraws every frame): Curse map+cursor redraw — fight redraw: map (0121:00f2) and cursor; no frame boxes |
 | tpov_00ed:2e23 | 0x3A4C8 | 163 | START 0x37E8 | ask whom (member pick prompt) | CHANGED-logic | W | PorTextCatalog.Image, MemberPick, MemberPick.Run | variant | 161 → 163 instructions (+2 / −0), 1 new branch | W | CharacterView.PaladinHeal, MemberPick, ChoiceRequest.PromptAsIs; oracle |
 | tpov_00ed:2fe4 | 0x3A689 | 23 | START 0x39A3 | has a ranged weapon | CHANGED-constants | W | FightRules.HasRangedWeapon | small variant | same code, 1 array base not in the data map, 3 record field offsets | W | FightRules.HasRangedWeapon (layout only); cotab_attack_oracle.py — has a ranged weapon readied |
 | tpov_00ed:3027 | 0x3A6CC | 27 | START 0x39E6 | has a throwable weapon | CHANGED-constants | W | FightRules.HasThrowableWeapon, DropSpentWeapon | small variant | same code, 1 array base not in the data map, 1 record field offset | W | FightRules.HasThrowableWeapon / DropSpentWeapon (layout only); cotab_attack_oracle.py — has a throwable weapon readied |
 | tpov_00ed:306c | 0x3A711 | 69 | START 0x3A2B | find ranged ammunition | CHANGED-constants | W | FightRules.FindRangedAmmo, FightRules.RecalcAttacksLeft, FightMenu.TargetOffered | small variant | same code, 1 array base not in the data map, 6 record field offsets | W | FightState.CotabAttacking, MonsterAi |
 | tpov_00ed:3138 | 0x3A7DD | 110 | START 0x3AF7 | race level limit | CHANGED-layout | W | FightKit.WireLevels, EffectHandlers.RaceLevelLimit, LevelStatsTables.LevelStats | reuse + Curse layout | same code, 11 record field offsets | W | CotabLevels.RaceLimitStops, FightKit, FightSpells.CotabRestoration; oracle + test |
 | tpov_00ed:327f | 0x3A924 | 70 | — |  | NEW |  |  | new port |  | W | CotabHillsfarImport.HillsfarItems |
-| tpov_00ed:335f | 0x3AA04 | 58 | 0xA806 | see `combat-format.md` Program units of the fight | CHANGED-minor `[?]` | W | CombatMsg, FightMenu.Bandage, Fight.PartyMemberDying | small variant | 57 → 58 instructions (+1 / −0) | W | CombatChooser, MonsterAi.BandageCotab, AiMessage; oracle + test |
-| tpov_00ed:340e | 0x3AAB3 | 4 | START 0xA310 | Turbo Pascal run-time / library | SAME `[?]` | L | — | library |  | — |  |
+| tpov_00ed:335f | 0x3AA04 | 58 | 0xA806 | see `combat-format.md` Program units of the fight | CHANGED-minor `low` | W | CombatMsg, FightMenu.Bandage, Fight.PartyMemberDying | small variant | 57 → 58 instructions (+1 / −0) | W | CombatChooser, MonsterAi.BandageCotab, AiMessage; oracle + test |
+| tpov_00ed:340e | 0x3AAB3 | 4 | START 0xA310 | Turbo Pascal run-time / library | SAME `low` | L | — | library |  | — |  |
 
 #### Unit tpov_00fe, segment 4ff7, GAME.OVR 0x3AC60–0x3C05E: shops, temple, training (15 routines: SAME 1, CHANGED 4, NEW 10)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_00fe:0000 | 0x3AC60 | 6 | — |  | NEW |  |  | none (unit head) |  | — |  |
-| tpov_00fe:000f | 0x3AC6F | 347 | 0x2AA87 | level stats (hit dice, saves, slots) | CHANGED-logic `[?]` | W | ExperienceClass.LevelStatsDocument, PorParty.RefreshOnLoad, PorGame | variant | spell slots rebuilt from class levels (`cotab-por-import.md`); 159 → 347 instructions (+244 / −56), 27 new branches, calls +2 (1 to Curse-only routines) −2 | W | CotabPorImport.RecalcSpellSlots, CotabFight, CotabProgram.LevelTables |
-| tpov_00fe:005e | 0x3ACBE | 336 | — |  | NEW |  |  | inner entry [?] |  | — |  |
+| tpov_00fe:000f | 0x3AC6F | 347 | 0x2AA87 | level stats (hit dice, saves, slots) | CHANGED-logic `low` | W | ExperienceClass.LevelStatsDocument, PorParty.RefreshOnLoad, PorGame | variant | spell slots rebuilt from class levels (`cotab-por-import.md`); 159 → 347 instructions (+244 / −56), 27 new branches, calls +2 (1 to Curse-only routines) −2 | W | CotabPorImport.RecalcSpellSlots, CotabFight, CotabProgram.LevelTables |
+| tpov_00fe:005e | 0x3ACBE | 336 | — |  | NEW |  |  | inner entry | called from tpov_00af:2f97 (xrefs s151): a called routine without a frame prologue | — |  |
 | tpov_00fe:03c6 | 0x3B026 | 247 | — |  | NEW |  |  | new port | class-derived recalculation: THAC0 base, highest level, attacks, slots, saves, thief skills, usability mask (`cotab-por-import.md`) | W | CotabClassChange.Change, CotabPorImport.StrengthCode, CotabPorImport.RecalcClassStats; oracle + test |
-| tpov_00fe:0686 | 0x3B2E6 | 123 | 0x2AC36 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | CharacterModify.Lower, CharacterCreation.Roll, LevelStats.Apply | variant | Wisdom spell bonus (`cotab-por-import.md`); 49 → 123 instructions (+74 / −0), 8 new branches, calls +1 (1 to Curse-only routines) | W | CotabCharacterCreation.Roll, CotabModify.Keep, CotabPorImport.RecalcClericBonus; oracle |
-| tpov_00fe:07fb | 0x3B45B | 289 | 0x2ACDC | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | saving throws rebuilt (`cotab-por-import.md`); 86 → 289 instructions (+203 / −0), 28 new branches | W | CotabCharacterCreation.PickClass, CotabPorImport.RecalcSaves |
-| tpov_00fe:0aea | 0x3B74A | 224 | 0x2ADB0 | see `start-menu.md` 3. Create | CHANGED-logic `[?]` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | thief skills rebuilt (`cotab-por-import.md`); 125 → 224 instructions (+112 / −13), 16 new branches, calls +1 (1 to Curse-only routines) | W | CotabCharacterCreation.PickClass, CotabPorImport.RecalcThiefSkills, CotabVmHooks.ThiefSkillsAsProgram; oracle + test |
+| tpov_00fe:0686 | 0x3B2E6 | 123 | 0x2AC36 | see `start-menu.md` 3. Create | CHANGED-logic `low` | W | CharacterModify.Lower, CharacterCreation.Roll, LevelStats.Apply | variant | Wisdom spell bonus (`cotab-por-import.md`); 49 → 123 instructions (+74 / −0), 8 new branches, calls +1 (1 to Curse-only routines) | W | CotabCharacterCreation.Roll, CotabModify.Keep, CotabPorImport.RecalcClericBonus; oracle |
+| tpov_00fe:07fb | 0x3B45B | 289 | 0x2ACDC | see `start-menu.md` 3. Create | CHANGED-logic `low` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | saving throws rebuilt (`cotab-por-import.md`); 86 → 289 instructions (+203 / −0), 28 new branches | W | CotabCharacterCreation.PickClass, CotabPorImport.RecalcSaves |
+| tpov_00fe:0aea | 0x3B74A | 224 | 0x2ADB0 | see `start-menu.md` 3. Create | CHANGED-logic `low` | W | PorSpellData.LevelTables, CharacterCreation.PickClass, LevelStats.Apply | variant | thief skills rebuilt (`cotab-por-import.md`); 125 → 224 instructions (+112 / −13), 16 new branches, calls +1 (1 to Curse-only routines) | W | CotabCharacterCreation.PickClass, CotabPorImport.RecalcThiefSkills, CotabVmHooks.ThiefSkillsAsProgram; oracle + test |
 | tpov_00fe:0d3e | 0x3B99E | 144 | — |  | NEW |  |  | new port | class change helper (called by the class change); s118: Curse port `CotabClassChange` (`cotab-start-menu.md`) | W | CotabClassChange.Qualifies, CotabClassChange; oracle |
 | tpov_00fe:0eed | 0x3BB4D | 358 | — |  | NEW |  |  | new port | class change: new class pick and qualification check (dual class); s118: Curse port `CotabClassChange` (`cotab-start-menu.md`) | W | CotabClassChange, PartyMenuFlow.CotabChangeClass, CotabTextCatalog; oracle + test |
 | tpov_00fe:12aa | 0x3BF0A | 33 | — |  | NEW |  |  | new port |  | W | CotabStartMenu.HumanChangeOffered, FightSpells.CanReadScrollCotab; oracle + test |
@@ -1538,7 +1535,7 @@ Open `[?]`:
 | tpov_00fe:1362 | 0x3BFC2 | 29 | — |  | NEW |  |  | new port |  | W | CotabClassChange.CurrentLevel, CotabPorImport.EarlierClassActive, EclMemory.CotabSecondClassActive |
 | tpov_00fe:13b2 | 0x3C012 | 13 | — |  | NEW |  |  | new port |  | W | CotabStartMenu.HumanChangeOffered; oracle |
 | tpov_00fe:13d1 | 0x3C031 | 17 | — |  | NEW |  |  | new port | reads the level at class change (`cotab-character-format.md`) | W | CotabPorImport.EarlierClassActive, DoorMember, EclMemory.CotabSecondClassActive; oracle + test |
-| tpov_00fe:13fa | 0x3C05A | 4 | 0x2AEE5 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_00fe:13fa | 0x3C05A | 4 | 0x2AEE5 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0104, segment 5137, GAME.OVR 0x3C08D–0x3D3E9: menus & UI (21 routines: SAME 14, CHANGED 6, NEW 1)
 
@@ -1562,9 +1559,9 @@ Open `[?]`:
 | tpov_0104:0dca | 0x3CE57 | 68 | 0x2D594 | see `combat-menu.md` The combat screen (Client) | SAME | W | SpellPageLayout.ListPaging, ListWindowRoutine, ExploreScreen.ListAnswer | reuse | data / strings moved (5) | W | PoR port (same code) |
 | tpov_0104:0e9f | 0x3CF2C | 317 | 0x2D669 | vertical list / item list window | CHANGED-logic | W | PartyMenuRequest.PickRequest, SheetRequest.CharacterPageRequest, PartyMenuFlow.Pick | variant | 312 → 317 instructions (+5 / −0), 1 new branch | W | CotabClassChange, MenuHighlight.ListEnteredCotab, PartyMenuFlow; oracle + test |
 | tpov_0104:11e4 | 0x3D271 | 52 | 0x2D9A0 | yes / no question | SAME | W | Calls.YesNoWarnPen, HallTrainer.YesNo, CombatChooser.YesNo | reuse | data / strings moved (3) | W | CharacterView.PaladinHeal, CharacterView, PartyMenuFlow.CotabEndSaveQuestion; oracle |
-| tpov_0104:1253 | 0x3D2E0 | 58 | 0x2DA0F | [?] not read; called by 0x19EEB, 0x1C4E | SAME | W | — | reuse |  | W | oracle |
+| tpov_0104:1253 | 0x3D2E0 | 58 | 0x2DA0F | builds a linked list of N records of 0x2E bytes (GetMem each, next pointer at +0x2A; read s151) | SAME | W | — | reuse |  | W | oracle |
 | tpov_0104:1306 | 0x3D393 | 29 | 0x2DAC2 | see `camp.md` Magic menu | SAME | W | — | reuse |  | W | oracle |
-| tpov_0104:1358 | 0x3D3E5 | 4 | 0x2DB14 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0104:1358 | 0x3D3E5 | 4 | 0x2DB14 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0109, segment 526d, GAME.OVR 0x3D46C–0x3D4E7: core helpers (5 routines: SAME 1, CHANGED 1, NEW 3)
 
@@ -1572,9 +1569,9 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_0109:0000 | 0x3D46C | 4 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_0109:0005 | 0x3D471 | 14 | — |  | NEW |  |  | new port |  | W | CotabPictures.MarkerCell, CotabProgram.OverlandMarkerTables; test |
-| tpov_0109:002e | 0x3D49A | 14 | START 0x36FE | overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own) | CHANGED-logic `[?]` | W | PorGame.RunLoadedEntry, ClientPlayer.OtherLayout, AreaLoop.OverlandInterfacePending | variant | 14 → 14 instructions (+6 / −6), calls +2 (1 to Curse-only routines) −5 | W | CotabPictures.MarkerBlinks/MarkerCell/MarkerOn drawn by ExploreScreen (cotab-ecl.md "The overland marker"); ledger PoR partner wrong — overland marker on: keeps the 8x8 cell under it (DS:65E4), draws the marker |
+| tpov_0109:002e | 0x3D49A | 14 | START 0x36FE | overland interface redraw (sets DS:49F3 := 3, then five drawing rows of their own) | CHANGED-logic `low` | W | PorGame.RunLoadedEntry, ClientPlayer.OtherLayout, AreaLoop.OverlandInterfacePending | variant | 14 → 14 instructions (+6 / −6), calls +2 (1 to Curse-only routines) −5 | W | CotabPictures.MarkerBlinks/MarkerCell/MarkerOn drawn by ExploreScreen (cotab-ecl.md "The overland marker"); ledger PoR partner wrong — overland marker on: keeps the 8x8 cell under it (DS:65E4), draws the marker |
 | tpov_0109:005d | 0x3D4C9 | 9 | — |  | NEW |  |  | new port |  | W | CotabPictures.MarkerOn (blink off = Client redraw without the marker); cotab-ecl.md "The overland marker" — overland marker off: puts the kept 8x8 cell back |
-| tpov_0109:0077 | 0x3D4E3 | 4 | START 0x3C3E | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0109:0077 | 0x3D4E3 | 4 | START 0x3C3E | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_010d, segment 5275, GAME.OVR 0x3D4EE–0x3D697: explore & overland (6 routines: SAME 4, CHANGED 1, NEW 1)
 
@@ -1585,7 +1582,7 @@ Open `[?]`:
 | tpov_010d:0048 | 0x3D536 | 21 | 0x2DC82 | see `view3d.md` Backdrop | SAME | W | BackdropRule.Horizon2 | reuse |  | W | PoR port (same code) |
 | tpov_010d:007c | 0x3D56A | 25 | 0x2DCB6 | see `view3d.md` Backdrop | SAME | W | BackdropRule.Ground | reuse |  | W | PoR port (same code) |
 | tpov_010d:00ba | 0x3D5A8 | 82 | 0x2DCF4 | 3D view / overland redraw (window, backdrop, marker) | CHANGED-logic med | W | ClientPlayer.ViewBoxBlank, ClientPlayer.DrawInterface, ClientPlayer.SwitchRedrawn | variant | 114 → 82 instructions (+14 / −46), 5 new branches, calls +1 (1 to Curse-only routines) −2 | W | EclMemory.SkyLatched, EclMemory.BigPictureRedraw, EclVm.EntryRedraw; oracle + test |
-| tpov_010d:01a5 | 0x3D693 | 4 | 0x2DE27 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_010d:01a5 | 0x3D693 | 4 | 0x2DE27 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0110, segment 5290, GAME.OVR 0x3D6A6–0x3DF43: drawing (12 routines: SAME 5, CHANGED 4, NEW 3)
 
@@ -1593,8 +1590,8 @@ Open `[?]`:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_0110:0000 | 0x3D6A6 | 5 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_0110:000a | 0x3D6B0 | 50 | 0x2E0CE | picture frame draw | CHANGED-logic med | W | — | variant | 31 → 50 instructions (+19 / −0), 2 new branches, calls +2 (1 to Curse-only routines) −1 | W | ClientPlayer, CotabEndScreens, CotabRecolouredPicture; oracle + test |
-| tpov_0110:008d | 0x3D733 | 16 | 0x2E11E | [?] not read; called by 0x2E765 | SAME | W | — | reuse |  | W | PoR port (same code) |
-| tpov_0110:00ad | 0x3D753 | 17 | 0x2E13E | [?] not read; called by 0x2E765 | SAME | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0110:008d | 0x3D733 | 16 | 0x2E11E | wrapper over tpov_0110:000a (picture number as given, first argument 0; read s151) | SAME | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0110:00ad | 0x3D753 | 17 | 0x2E13E | wrapper over tpov_0110:000a (picture number + 5, first argument 0; read s151) | SAME | W | — | reuse |  | W | PoR port (same code) |
 | tpov_0110:0103 | 0x3D7A9 | 450 | 0x2E170 | picture / sprite loader (frame table DS:6ABE) | CHANGED-logic med | W | PictureAnimation, ViewPicture.ViewPictures, ViewPictures.Find | variant | 404 → 450 instructions (+61 / −15), 5 new branches, calls +6 −1 | W | CampScreens.CotabPictures, ClientPlayer, CotabEndScreens |
 | tpov_0110:0556 | 0x3DBFC | 41 | 0x2E55D | picture free (frame table) | SAME | W | ViewPictures.DrawSprite | reuse | data / strings moved (6) | W | ClientPlayer, EclMemory.LoadedPicture, EclMemory.LoadedPictureName; test |
 | tpov_0110:05d8 | 0x3DC7E | 110 | 0x2E6A7 | see `combat-format.md` Shop | CHANGED-logic med | W | — | variant | 80 → 110 instructions (+30 / −0), 2 new branches, calls +4 | W | CotabEndScreens, CotabEndHeadBody |
@@ -1602,7 +1599,7 @@ Open `[?]`:
 | tpov_0110:074d | 0x3DDF3 | 74 | 0x2E7D6 | sprite renderer (encounter close-up frame) | CHANGED-calls | W | ViewPictures.DrawSprite | small variant | same code, calls +1 (1 to Curse-only routines) −1 | W | EncounterHost.DrawCotab, EncounterHost; test |
 | tpov_0110:080c | 0x3DEB2 | 51 | — |  | NEW |  |  | new port |  | W | EclVm.DoLoadFilesCotab, EclVm, CotabPictures.Load; test |
 | tpov_0110:087a | 0x3DF20 | 12 | — |  | NEW |  |  | new port |  | W | ClientPlayer.PictureCovered, CotabEndScreens, ExploreScreen.DrawBigPictureLayout; oracle + test |
-| tpov_0110:0899 | 0x3DF3F | 4 | 0x2E88E | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0110:0899 | 0x3DF3F | 4 | 0x2E88E | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0116, segment 531a, GAME.OVR 0x3DFC2–0x3F412: drawing (13 routines: SAME 4, CHANGED 8, NEW 1)
 
@@ -1611,16 +1608,16 @@ Open `[?]`:
 | tpov_0116:0000 | 0x3DFC2 | 6 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_0116:000f | 0x3DFD1 | 148 | 0x2E8F7 | area map draw | CHANGED-minor | W | — | small variant | 149 → 148 instructions (+0 / −1), calls +1 −1 | W | AreaMap (view3d.md DrawAreaMap, PoR 0x2E8F7) (PoR 0x2E8F7 logic); Curse area maps 0 px vs DOSBox-X (cotab-program-tables.md saves B, F, J) — area map: 11x11 squares of wall symbols around the party, then the arrow |
 | tpov_0116:0165 | 0x3E127 | 12 | 0x2EA4C | view colours: backdrop bytes DS:6A60–6A63 | SAME | W | Program, GameClock.BackdropRule | reuse | data / strings moved (4) | W | CotabBackdrop.Redraw |
-| tpov_0116:0184 | 0x3E146 | 271 | 0x2EA6B | 3D view: backdrop (sky / ground colours DS:6A60–6A63) | CHANGED-logic `[?]` | W | — | variant | 68 → 271 instructions (+203 / −0), 14 new branches, calls +10 (6 to Curse-only routines) | W | EclMemory.SkyLatched, CotabBackdrop, CotabBackdrop.Fills; oracle + test |
+| tpov_0116:0184 | 0x3E146 | 271 | 0x2EA6B | 3D view: backdrop (sky / ground colours DS:6A60–6A63) | CHANGED-logic `low` | W | — | variant | 68 → 271 instructions (+203 / −0), 14 new branches, calls +10 (6 to Curse-only routines) | W | EclMemory.SkyLatched, CotabBackdrop, CotabBackdrop.Fills; oracle + test |
 | tpov_0116:0434 | 0x3E3F6 | 108 | 0x2EB08 | 3D view: DrawWallPiece | CHANGED-constants | W | — | small variant | same code, 3 array base not in the data maps | W | View3D.DrawWallPiece (PoR 0x2EB08 on Curse wall-set data); Curse 3D views 0 px vs DOSBox-X (cotab-program-tables.md) — 3D view: draws one wall piece |
-| tpov_0116:0542 | 0x3E504 | 18 | 0x2EC16 | [?] not read; called by 0x2EC47, 0x2ED72 | SAME | W | EncounterRules.ViewDistance | reuse |  | W | PoR port (same code) |
+| tpov_0116:0542 | 0x3E504 | 18 | 0x2EC16 | range test: both arguments in 0..15, the view grid (read s151; `EncounterRules.ViewDistance`) | SAME | W | EncounterRules.ViewDistance | reuse |  | W | PoR port (same code) |
 | tpov_0116:0573 | 0x3E535 | 122 | 0x2EC47 | see `combat-map.md` The wall between two squares | CHANGED-minor | W | AreaMap, ArenaBuilder.WallBetween, DoorMap.FaceBarrier | small variant | 120 → 122 instructions (+2 / −0) | W | EclVm.RunStepCommand, EclVm.ForwardKey, AreaLoop.VmStep; oracle + test |
 | tpov_0116:06a2 | 0x3E664 | 105 | 0x2ED72 | see `combat-format.md` CALL ids (handler | CHANGED-minor | W | AreaLoop.ViewDrawn, AreaMap, EncounterHost.Call | small variant | 103 → 105 instructions (+2 / −0) | W | DoorMap wall type (0x2ED72) + noWrapOffMap (CotabImporter.NoWrapScripts); EncounterHost.Call; cotab-ecl.md "No-wrap scripts" — map accessor: wall of a square's face, off-map wraps except scripts 0/10 |
 | tpov_0116:07a5 | 0x3E767 | 46 | 0x2EE71 | see `combat-format.md` CALL ids (handler | CHANGED-minor | W | AreaLoop.EventHere, AreaMap, EncounterHost.StepForward | small variant | 45 → 46 instructions (+1 / −0) | W | ArenaBuilder.BuildDungeonCotab, EncounterHost; oracle |
 | tpov_0116:0820 | 0x3E7E2 | 826 | 0x2EEF4 | 3D view draw (Draw3DView) | CHANGED-logic | W | ExploreScreen, AmigaMenuPens.DrawRoster, AreaLoop.ViewDrawn | variant | 827 → 826 instructions (+3 / −4), calls +1 −1 | W | ExploreScreen, AreaLoop.ViewOverBigPicture, CotabBackdrop.Redraw; oracle + test |
 | tpov_0116:1025 | 0x3EFE7 | 278 | 0x2F6FF | wall-set loader (WALLDEF<d>) | CHANGED-logic med | W | WallSetCache, WallSetCache.Loaded, EclMemory.WallSetRequested | variant | 258 → 278 instructions (+26 / −6), calls +5 | W | EclVm.DoLoadPiecesCotab, EclProfiles, WallSetCache.StoresTenAsZero |
 | tpov_0116:130d | 0x3F2CF | 124 | 0x2F9BE | see `ecl-format.md` Where the scripts live | SAME | W | Attempt.PorEncounterData, AreaLoop.LoadMap | reuse | data / strings moved (10) | W | EclVm.DoLoadFilesCotab |
-| tpov_0116:144c | 0x3F40E | 4 | 0x2FAFD | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0116:144c | 0x3F40E | 4 | 0x2FAFD | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_011c, segment 5460, GAME.OVR 0x3F485–0x40031: combat (9 routines: SAME 3, CHANGED 5, NEW 1)
 
@@ -1629,12 +1626,12 @@ Open `[?]`:
 | tpov_011c:0000 | 0x3F485 | 4 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_011c:0005 | 0x3F48A | 17 | 0x2FB52 | see `spells-effects.md` Handlers 73–139 | SAME | W | CombatMap, FightSpells.LightningBreath | reuse |  | W | PoR port (same code) |
 | tpov_011c:0033 | 0x3F4B8 | 158 | 0x2FB80 | see `combat-map.md` Combat map: arena, placement, lines, moves (Pool of Radiance, DOS v1.3) | CHANGED-minor | W | BuildTargetList, SortTargets | small variant | 158 → 158 instructions (+2 / −2) | W | SortTargets (same sort, list base moved DS:6EAE); targets oracle 300 cases (cotab-fight.md "Targets") — sort target list by distance then slot parity |
-| tpov_011c:01a5 | 0x3F62A | 58 | 0x2FCF2 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `[?]` | W | CombatChooser.Flight, Body.LineWalk, LineWalk.Start | variant | 99 → 58 instructions (+10 / −51) | W | FightSpells |
-| tpov_011c:024c | 0x3F6D1 | 133 | 0x2FE1E | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `[?]` | W | CombatChooser.Flight, Body.LineWalk, LineWalk.Next | variant | 111 → 133 instructions (+66 / −44), 5 new branches | W | CotabLine.Step |
+| tpov_011c:01a5 | 0x3F62A | 58 | 0x2FCF2 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `low` | W | CombatChooser.Flight, Body.LineWalk, LineWalk.Start | variant | 99 → 58 instructions (+10 / −51) | W | FightSpells |
+| tpov_011c:024c | 0x3F6D1 | 133 | 0x2FE1E | see `combat-menu.md` The combat screen (Client) | CHANGED-logic `low` | W | CombatChooser.Flight, Body.LineWalk, LineWalk.Next | variant | 111 → 133 instructions (+66 / −44), 5 new branches | W | CotabLine.Step |
 | tpov_011c:03f1 | 0x3F876 | 141 | 0x2FF74 | see `combat-menu.md` Aim | CHANGED-constants | W | ManualView, ManualView.LineReached, FightMenu.Manual | small variant | same code, 3 array base not in the data maps, 1 constant, 28 local variable offsets | W | EffectHandlers.CotabRays, FightSpells, FightSpells.SightWalk; oracle |
 | tpov_011c:054a | 0x3F9CF | 410 | 0x300CD | see `combat-menu.md` Cast , from the menu with no spell) | CHANGED-constants | W | FightSpells.CastNow, Body.IsDirToward | small variant | same code, 2 array base not in the data maps | W | FightMoves.FreeAttacksCotab; oracle |
 | tpov_011c:08d8 | 0x3FD5D | 297 | 0x3045B | see `combat-menu.md` Candidates | SAME | W | FightSpells.AimAuto, CombatCastOutcome.IFightTargetList, MonsterAi.AreaAround | reuse | data / strings moved (13) | W | CombatMap.SecondListed, EffectHandlers, EffectHandlers.CotabBerserk; oracle + test |
-| tpov_011c:0ba8 | 0x4002D | 4 | 0x3072B | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_011c:0ba8 | 0x4002D | 4 | 0x3072B | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0121, segment 551b, GAME.OVR 0x4003C–0x41400: combat (24 routines: SAME 10, CHANGED 13, NEW 1)
 
@@ -1663,7 +1660,7 @@ Open `[?]`:
 | tpov_0121:0e6f | 0x40EAB | 295 | 0x3154B | see `combat-format.md` Attacks | CHANGED-logic med | W | CombatView.HitMarker, CombatChooser.AttackMessage, CombatChooser.AttackEnd | variant | 257 → 295 instructions (+51 / −13), 3 new branches, calls +3 (1 to Curse-only routines) −3 | W | CombatChooser, CombatChooser.MessageUnit, CombatView.HitMarkerAlt; oracle + test |
 | tpov_0121:115a | 0x41196 | 197 | 0x317E1 | see `combat-menu.md` Move | CHANGED-logic | W | FightMenu.Move, EffectHandlers.PutBackOnSquare, EffectHandlers.Revive | variant | 191 → 197 instructions (+6 / −0) | W | CombatMap.PlaceCotab, FightMenu, FightSpells.CotabDimensionDoor; oracle |
 | tpov_0121:1356 | 0x41392 | 40 | 0x319D2 | see `combat-format.md` The fight | CHANGED-logic | W | CombatView.CursorSize, CombatChooser.Centered, CombatChooser.TurnStarted | variant | 38 → 40 instructions (+2 / −0), 1 new branch | W | CombatChooser; oracle |
-| tpov_0121:13c0 | 0x413FC | 4 | 0x31A35 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_0121:13c0 | 0x413FC | 4 | 0x31A35 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_012a, segment 5658, GAME.OVR 0x4143D–0x41A5D: drawing (7 routines: SAME 3, CHANGED 3, NEW 1)
 
@@ -1675,14 +1672,14 @@ Open `[?]`:
 | tpov_012a:0156 | 0x41593 | 40 | 0x31BBA | see `combat-menu.md` The combat screen (Client) | SAME | W | CombatArt.Party | reuse | data / strings moved (6) | W | EclVm; oracle |
 | tpov_012a:01d0 | 0x4160D | 353 | 0x31C34 | see `start-menu.md` 3. Create | SAME | W | CombatArt.Monster, CombatArt.Party, CombatArt.Draw | reuse | data / strings moved (28) | W | CombatArt.CotabColours, CombatView.ResetPartySlotIcons, CombatScreen; test |
 | tpov_012a:0504 | 0x41941 | 113 | 0x31F68 | see `combat-menu.md` The combat screen (Client) | CHANGED-logic | W | CombatScreen.Mirrored, DrawIconPair | variant | 130 → 113 instructions (+0 / −17), calls +1 (1 to Curse-only routines) −2 | W | CombatArt.Draw with CombatScreen.Mirrored (facing ≥ 4 mirrored); Curse drops PoR's DS:4A1E video-mode branch only — combat icon draw: the creature's icon, mirrored by facing, at x·3/y·3 |
-| tpov_012a:061c | 0x41A59 | 4 | 0x320AC | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_012a:061c | 0x41A59 | 4 | 0x320AC | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 
 #### Unit tpov_0130, segment 56bb, GAME.OVR 0x41ACC–0x42390: Curse only (3 routines: SAME 0, CHANGED 0, NEW 3)
 
 | Curse | GAME.OVR | Insns | PoR | Role (PoR ledger) | Grade | PoR St | PoR port (C#) | Verdict | Note | Curse St | Curse evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | tpov_0130:0000 | 0x41ACC | 4 | — |  | NEW |  |  | none (unit head) |  | — |  |
-| tpov_0130:023e | 0x41D0A | 772 | — |  | NEW |  |  | new port | ECL trace with the opcode names (debug mode) [?] | N | debug only: called by the ECL run loop tpov_003c:3654 only when DS:4FDA (developer word + Ctrl-D); the Client has no debug mode — ECL trace: writes the opcode name to the debug log [?] |
+| tpov_0130:023e | 0x41D0A | 772 | — |  | NEW |  |  | new port | ECL trace with the opcode names (debug mode) | N | debug only: called by the ECL run loop tpov_003c:3654 only when DS:4FDA (developer word + Ctrl-D); the Client has no debug mode — ECL trace: writes the opcode name to the debug log (settled s151 (b): debug only) |
 | tpov_0130:08c0 | 0x4238C | 4 | — |  | NEW |  |  | new port |  | N | empty routine (unit init of the debug-trace unit; called at root:0066) — empty unit init |
 
 #### Unit tpov_019c, segment 5748, GAME.OVR 0x42411–0x426D6: drawing (4 routines: SAME 1, CHANGED 2, NEW 1)
@@ -1692,5 +1689,5 @@ Open `[?]`:
 | tpov_019c:0000 | 0x42411 | 4 | — |  | NEW |  |  | none (unit head) |  | — |  |
 | tpov_019c:0045 | 0x42456 | 112 | 0x32270 | 8X8D tile-block loader into symbol blocks 0–4 (start-up, wall sets); fatal when missing | CHANGED-logic med | W | PorViewArt.Load, PorViewArt.LoadWallSet, IndexedFrame.DrawTile | variant | 106 → 112 instructions (+10 / −4), calls +2 −2 | W | importer carries 8X8D blocks 202/203; Client Chrome.CurseFrame / CotabFrame.Symbol and wall pieces (cotab-frame.md, s114/116) — 8X8D tile-block loader into symbol blocks 0-4; fatal when missing |
 | tpov_019c:0171 | 0x42582 | 127 | 0x32392 | wall / tile piece draw | CHANGED-calls | W | — | small variant | same code, 1 array base not in the data map, 2 constants; calls +1 (1 to Curse-only routines) −1 | W | FramePiece, WindowFrameDocument |
-| tpov_019c:02c1 | 0x426D2 | 4 | 0x324E2 | empty routine (unit init or empty handler) | SAME `[?]` | W | — | reuse |  | W | PoR port (same code) |
+| tpov_019c:02c1 | 0x426D2 | 4 | 0x324E2 | empty routine (unit init or empty handler) | SAME `low` | W | — | reuse |  | W | PoR port (same code) |
 <!-- /gen:units -->

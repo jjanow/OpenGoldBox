@@ -22,6 +22,13 @@ public sealed record CotabStepAction(byte X, byte Y, byte Facing, bool LeavesMap
 /// <summary>A turn: the program changes the facing only (no vector runs).</summary>
 public sealed record CotabTurnAction(byte Facing) : CaptureAction;
 
+/// <summary>
+/// The camp key (Encamp) through the engine's command loop (<see cref="EclVm.RunCampCommand"/>): vector 2, the camp
+/// (program code: <see cref="Interrupted"/> says whether a rest was interrupted), then vector 3 when it was. A NEWECL
+/// there is followed as <c>tpov_003c:3758</c> does: at the next key (cotab-ecl.md §7).
+/// </summary>
+public sealed record CotabCampAction(bool Interrupted) : CaptureAction;
+
 /// <summary>A Curse golden trace: the save it starts from, the player's inputs and the E9 trace files.</summary>
 /// <param name="Name">Scenario name (the fixture folder).</param>
 /// <param name="Input">What the player did, for the report.</param>
@@ -31,6 +38,8 @@ public sealed record CotabTurnAction(byte Facing) : CaptureAction;
 /// <param name="ExpectedMatch">Lines the VM is known to follow (a host-owned opcode ends the replay there, G6), or
 /// null when the whole trace must match.</param>
 /// <param name="Why">Why the replay stops early, when it does.</param>
+/// <param name="Encounters">Run the encounter opcodes (ENCMENU …) in the game-side <see cref="EncounterHost"/>, its
+/// menu answers taken from the scenario's <see cref="AnswersAction"/> queue (menu indices), as the PoR replay does.</param>
 public sealed record CotabTraceScenario(
     string Name,
     string Input,
@@ -38,7 +47,8 @@ public sealed record CotabTraceScenario(
     IReadOnlyList<CaptureAction> Actions,
     IReadOnlyList<string> TraceFiles,
     int? ExpectedMatch = null,
-    string? Why = null);
+    string? Why = null,
+    bool Encounters = false);
 
 /// <summary>
 /// Replays Curse v1.3 port-E9 traces (<c>tools/dosbox/ecltrace_cotab.s</c>, lines <c>E pppp oo ff ss dd</c>) in the
@@ -131,13 +141,29 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
         var sink = new ListTraceSink();
         var disks = new DiskSink(memory);
         IEclTraceSink all = new Tee(sink, disks);
-        var vm = new EclVm(memory, host) { Scripts = new AnyDisk(Game), Trace = extraSink is null ? all : new Tee(all, extraSink) };
+        IEclHost vmHost = host;
+        Core.Game.EncounterHost? encounter = null;
+        if (s.Encounters)
+            vmHost = encounter = new Core.Game.EncounterHost(memory, host,
+                new Core.Game.ScriptedEncounterUi(host.MenuChoices) { StopWhenInputMissing = true },
+                new Core.Game.RecordingCombatRunner());
+        var vm = new EclVm(memory, vmHost) { Scripts = new AnyDisk(Game), Trace = extraSink is null ? all : new Tee(all, extraSink) };
+        if (encounter is not null)
+        {
+            encounter.Vm = vm;
+            encounter.CurrentBlock = () => vm.CurrentScript;
+        }
         host.NpcFactory = id => Module.Cotab.CotabNpcLoader.Load(
             name => Game.Find(name) is { } f ? File.ReadAllBytes(f) : null, memory.Disk, (byte)id);
         ConfigureVm?.Invoke(vm);
         var at = new Attempt { Sink = sink, Disks = disks };
         Core.Explore.AreaMap? map = null;
-        host.MapLoaded = _ => map = Map(memory) ?? map;
+        host.MapLoaded = _ =>
+        {
+            map = Map(memory) ?? map;
+            if (encounter is not null && map is not null)
+                encounter.Map = new Core.Game.MapPlanes(map.PlanesArray);
+        };
         vm.ScriptSwitchEventByte = afterInit =>
         {
             if (afterInit)
@@ -167,6 +193,9 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
         {
             foreach (var a in s.Actions)
             {
+                // The game-side host's map (the view distance, CALL $2E10's event byte): the one the replay holds.
+                if (encounter is not null && map is not null)
+                    encounter.Map = new Core.Game.MapPlanes(map.PlanesArray);
                 switch (a)
                 {
                     case LoadSaveAction l:
@@ -181,6 +210,10 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
                         if (rv.Vector is 0 or 1)
                             vm.CommandRead();
                         at.Stop = Follow(vm.RunVector(rv.Vector));
+                        break;
+                    case CotabCampAction c:
+                        host.CampInterrupted.Enqueue(c.Interrupted);
+                        at.Stop = vm.RunCampCommand().Last.Reason;
                         break;
                     case CotabTurnAction t:
                         memory.Position.Facing = t.Facing;

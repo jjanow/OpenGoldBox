@@ -817,6 +817,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void StepDrawing(EclCharacter c, (int X, int Y) to)
     {
         View.HitMarker = null;
+        _stepView = (View.ViewX, View.ViewY);
         if (Square(c) is not { } old || !MapShown)
             return;
         bool ai = c[CombatRules.AutoCombat] != 0;
@@ -834,12 +835,112 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void Stepped(EclCharacter c, (int X, int Y) from)
     {
         Remember();
-        if (Square(c) is not { } p || !MapShown)
-            return;
         bool ai = c[CombatRules.AutoCombat] != 0;
+        bool cotab = View.Fight is { Program: FightProgram.Cotab };
+        if (Square(c) is not { } p || !MapShown)
+        {
+            _stepView = null;
+            if (ai && cotab)
+            {
+                GoldBox.Client.Audio.ClientAudio.LogLine($"ai step {c.Name} unseen");
+                CotabAiStepHold(CotabAiStepMs); // an unseen creature's step: the same work, nothing drawn
+            }
+            return;
+        }
+        var viewBefore = _stepView ?? (View.ViewX, View.ViewY);
+        _stepView = null;
         View.Scroll(p.X, p.Y, ai ? 3 : 1);
-        if (ai)
+        if (ai && cotab)
+        {
+            bool scrolled = viewBefore != (View.ViewX, View.ViewY);
+            bool mirrored = View.Fight is { } fight && fight.Record(c)[CombatRecord.Facing] is >= 4 and <= 7;
+            int cells = Footprint(c).Count, ms = CotabAiDrawnStepMs(cells, mirrored, scrolled);
+            GoldBox.Client.Audio.ClientAudio.LogLine(
+                $"ai step {c.Name} {from}->{p} cells {cells} mirrored {mirrored} scroll {scrolled}: {ms} ms");
+            CotabAiStepHold(ms);
+        }
+        else if (ai)
             Frame();
+    }
+
+    private (int X, int Y)? _stepView; // the view at the step's first half (StepDrawing), for its scroll
+
+    private static readonly System.Diagnostics.Stopwatch StepClock = System.Diagnostics.Stopwatch.StartNew();
+    private TimeSpan _stepDue;
+
+    /// <summary>
+    /// The step's machine time (<see cref="CotabAiStepMs"/>, <see cref="CotabAiDrawnStepMs"/>) from the last step's due time, not from now: a pause ends on a whole frame (40 ms
+    /// would be 50 at 60 Hz), so what one step overran comes off the next and a walk keeps the 40 ms pace on average.
+    /// A step more than a step's time after the last one starts the count again; a step never waits more than one
+    /// step's time (no credit builds up when the animation speed shortens or skips the pause).
+    /// </summary>
+    private void CotabAiStepHold(int ms)
+    {
+        var now = StepClock.Elapsed;
+        var step = TimeSpan.FromMilliseconds(ms);
+        _stepDue = now - _stepDue > step ? now + step : _stepDue + step;
+        if (_stepDue > now + step)
+            _stepDue = now + step; // only an overrun carries, never time a faster setting or a skipped pause saved
+        var wait = _stepDue - now;
+        if (Pauses)
+        {
+            ask(new DelayRequest(wait > TimeSpan.Zero ? wait : TimeSpan.Zero) { Animation = true });
+            // The pause ends on a frame, up to 16.7 ms after the due time: the step's sound, which follows at once, is
+            // placed in the audio at its due time (steps 40 ms apart, not 33 / 50: a restart under the tune's 8 ticks,
+            // 33.8 ms, falls before its gate-off and breaks into fragments, sound.md 6.3).
+            var late = StepClock.Elapsed - _stepDue;
+            GoldBox.Client.Audio.ClientAudio.NextCallLate(late > TimeSpan.Zero ? late : TimeSpan.Zero);
+        }
+    }
+
+    /// <summary>
+    /// Instructions of one Curse AI step from one step sound to the next at the least: the pass's target search
+    /// (<c>tpov_005a:0db1</c>), the step <c>:09d1</c> with its prompt, step test, facing and free attacks, the move
+    /// <c>tpov_008d:0748</c> and its guards. The program has no wait there (no <c>root:868c</c> / <c>:57f9</c>
+    /// on the path; the key check's and the effects' holds come only with a key or an effect message) and its sound
+    /// command does not wait either (sound.md 6.2), so the walk goes at the machine's pace, played at DOSBox-X's 3000
+    /// cycles as the fireworks and the rest are (s119, s123; not s40's rule, which kept PoR's auto-stop wait). Derived
+    /// from DOSBox-X, not counted (the step's drawing goes through the picture buffer with the creatures' own icons):
+    /// the seed-0 demo fight (s151, PC speaker, pulse onsets) gave 38–42 ms between an unseen dragon's steps and 34–38 ms
+    /// between Rustle's plain steps. Steps drawn mirrored, scrolled or with a bigger icon take longer:
+    /// <see cref="CotabAiDrawnStepMs"/> (s151).
+    /// </summary>
+    public const long CotabAiStepInstructions = 120_000;
+
+    /// <summary><see cref="CotabAiStepInstructions"/> at 3000 cycles (40 ms).</summary>
+    public static int CotabAiStepMs =>
+        (int)Math.Round(CotabFireworks.MachineTime(CotabAiStepInstructions).TotalMilliseconds);
+
+    /// <summary>Instructions each further cell of a bigger icon adds to a drawn step (the dragon's 2 × 2: 4 cells).</summary>
+    public const long CotabAiStepCellInstructions = 54_000;
+
+    /// <summary>Instructions each cell of a mirrored icon (facing 4–7, copied mirrored by START 0x464:0x15C7) adds.</summary>
+    public const long CotabAiStepMirroredCellInstructions = 138_000;
+
+    /// <summary>Instructions a step that scrolls the view adds (the view rebuilt), the mirrored cells drawn again on top.</summary>
+    public const long CotabAiStepScrollInstructions = 360_000;
+
+    /// <summary>
+    /// The machine time of an AI step drawn in view (s151; sound.md 6.3 "D, the demo fight"): the plain step's
+    /// <see cref="CotabAiStepInstructions"/>, plus <see cref="CotabAiStepCellInstructions"/> for each cell past the
+    /// first, <see cref="CotabAiStepMirroredCellInstructions"/> per cell when the icon is drawn mirrored, and a scroll's
+    /// <see cref="CotabAiStepScrollInstructions"/> with the mirrored cells once more. Fitted to DOSBox-X at 3000 cycles
+    /// (the seed-0 demo fight, step sound to step sound, three walks paired with the Client's by count; the program has
+    /// no wait on the path, so this is the drawing's time, played as the plain step's is; not counted instruction by
+    /// instruction): one-cell icons 34–38 ms ×6 (model 40), mirrored 84.5 ×3 (86), scrolled 152 / 169 (160),
+    /// mirrored and scrolled 245 ×2 (252); the dragon's 2 × 2 icon 84.5–97.2 ×5 (94), mirrored (stepping south)
+    /// 270–283 ×6 (278), mirrored and scrolled 630 ×1 (582). That the mirrored copy is what costs is inferred from
+    /// these times (facings 4–7 are the slow ones), not read in the drawing routine. Not measured `[?]`: the dragon
+    /// scrolled unmirrored, other icon sizes (the same terms are used); left: an eastward dragon step at 211 ms and a
+    /// step whose facing scroll (<c>tpov_0121:0b3f</c>) moved the view first (427 ms; held as a plain step here).
+    /// </summary>
+    public static int CotabAiDrawnStepMs(int cells, bool mirrored, bool scrolled)
+    {
+        int mirroredCells = mirrored ? cells : 0;
+        long n = CotabAiStepInstructions + CotabAiStepCellInstructions * Math.Max(0, cells - 1)
+                 + CotabAiStepMirroredCellInstructions * mirroredCells
+                 + (scrolled ? CotabAiStepScrollInstructions + CotabAiStepMirroredCellInstructions * mirroredCells : 0);
+        return (int)Math.Round(CotabFireworks.MachineTime(n).TotalMilliseconds);
     }
 
     /// <summary>0x12E22 before a guard's attack on a creature that stepped next to it: ScrollView(its square, 2).</summary>

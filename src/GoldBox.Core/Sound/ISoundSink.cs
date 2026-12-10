@@ -30,6 +30,22 @@ public interface ISoundSink
         Cue(cue);
         EndResident();
     }
+    /// <summary>
+    /// Curse's overlay-load bracket around the unit loads of COMBAT (<c>tpov_003c:17e4</c>): command 255, the units
+    /// read from GAME.OVR, then the install CS:00D4, which programs tune 0 on both devices: what still sounds is cut
+    /// (docs/re/sound.md §6.2). PoR has none.
+    /// </summary>
+    void OverlayLoad()
+    {
+        OverlayLoadBegin();
+        OverlayLoadEnd();
+    }
+
+    /// <summary>The bracket's command 255: the timer out (what is cued until <see cref="OverlayLoadEnd"/> never ticks).</summary>
+    void OverlayLoadBegin() { }
+
+    /// <summary>The bracket's install CS:00D4: the timer in, tune 0 on the speaker then the Tandy.</summary>
+    void OverlayLoadEnd() { }
 }
 
 /// <summary>No sound (headless runs, tests).</summary>
@@ -48,4 +64,6 @@ public sealed class SoundLog : ISoundSink
     public void Cue(SoundCue cue) => Calls.Add(cue.ToString());
     public void BeginResident() => Calls.Add("(");
     public void EndResident() => Calls.Add(")");
+    public void OverlayLoadBegin() => Calls.Add("load(");
+    public void OverlayLoadEnd() => Calls.Add("load)");
 }

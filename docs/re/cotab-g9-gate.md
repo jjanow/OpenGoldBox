@@ -1,6 +1,6 @@
-# Curse G9 gate: the open `[?]` that change play (s145–s148, sorted)
+# Curse G9 gate: the open unknowns that change play (s145–s148, sorted)
 
-PLAN step 1 item (c): every `[?]` in the Curse specs and code is sorted as **play** (changes rules, outcomes or what
+PLAN step 1 item (c): every unknown marker in the Curse specs and code is sorted as **play** (changes rules, outcomes or what
 a key does: settle it or list it as a known gap) or **not play** (display, emulator artifacts, unreachable or
 degenerate states, survey notes). Spec markers at the start: 119 lines (`grep -n '\[?\]' docs/re/cotab-*.md docs/re/survey-cotab.md`, ledger and
 audit left out); code: about 120 in Curse files.
@@ -56,13 +56,13 @@ audit left out); code: about 120 in Curse files.
   - "Still PoR's under the Curse menu": each branch matched (Aim s124 / s125, the item screens s146, the cast with
     `cotab-spells.md`, the step s104); "Not ported": the AI's and the terrain's callees are confirmed under emulation
     (`cotab-fight.md` "The monster AI", s102–s117). `MonsterAi.Cotab`'s marker was stale.
-  - The spell routines: `cotab-spells.md` §8 (the routine table, lines ~99–263) has no `[?]` row; every id runs a
-    matched routine. The seven "CHANGED-logic `[?]`" rows of §10 (handlers 0x12, 0x1A, 0x30, 0x45, 0x54, 0x8B, 0x91) are
+  - The spell routines: `cotab-spells.md` §8 (the routine table, lines ~99–263) has no marker row; every id runs a
+    matched routine. The seven "CHANGED-logic" rows (marker closed s151) of §10 (handlers 0x12, 0x1A, 0x30, 0x45, 0x54, 0x8B, 0x91) are
     the survey's label only: each runs Curse's port (Core column), matched under `cotab_handler_oracle.py`.
 
 ## Not play (the rest, sorted s148)
 
-Every other `[?]` left in the Curse specs and code is one of these; none changes rules, outcomes or what a key does
+Every other marker left in the Curse specs and code is one of these; none changes rules, outcomes or what a key does
 in a shipped game:
 
 - **Display and timing**: the Amiga art notes (`cotab-amiga-art.md`), palette choices, the frame lines not drawn by the
@@ -101,5 +101,5 @@ recalculations run Curse's ports (`CotabPorImport`, `CotabProgram.LevelTables`),
 `:4ae0` is `CotabTraining` and Restoration reads Curse's experience rows (`CotabExperienceRows`); the fight's callees
 outside its units are each graded. What is left is the ledger's P list (`cotab-routine-ledger.md` "Curse status").
 
-**Result (s148): no `[?]` that changes play is left in the Curse specs.** The G9 gate itself is checked; v2.0.0 still
+**Result (s148): no marker that changes play is left in the Curse specs.** The G9 gate itself is checked; v2.0.0 still
 waits for G6 (Curse declared Playable, PLAN Next items 1–2) and the user's yes (decisions s87, s144).

@@ -19,6 +19,23 @@ public class InputBindingsTests
     }
 
     [Fact]
+    public void Letting_go_of_Ctrl_before_the_letter_is_no_key_press()
+    {
+        // xev on Xvfb (s151): xdotool's ctrl+s releases Control_L 12 ms before s, so a frame often sees S alone. The
+        // BIOS types a key only when it goes down: Ctrl-S, then nothing; the Client turned Search on there.
+        var input = new ActionInput(InputBindings.Defaults());
+        void Frame(params Keys[] k) => input.Update(new KeyboardState(k), default, default, TimeSpan.Zero, _ => null);
+        Frame(Keys.LeftControl);
+        Frame(Keys.LeftControl, Keys.S);
+        Assert.False(input.Pressed(GameAction.Search));
+        Frame(Keys.S);
+        Assert.False(input.Pressed(GameAction.Search));
+        Frame();
+        Frame(Keys.S);
+        Assert.True(input.Pressed(GameAction.Search));
+    }
+
+    [Fact]
     public void Binding_names_are_real_monogame_keys_and_buttons()
     {
         var b = InputBindings.Defaults();

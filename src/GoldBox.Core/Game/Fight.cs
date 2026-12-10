@@ -429,6 +429,11 @@ public sealed partial class Fight
     /// </summary>
     private void MissileFlight(EclCharacter attacker, EclCharacter defender, byte[] item)
     {
+        if (Program == FightProgram.Cotab)
+        {
+            MissileFlightCotab(attacker, defender, item);
+            return;
+        }
         State.Sound.BeginResident();
         State.Sound.Cue(Sound.SoundCue.MissileOut);
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
@@ -436,13 +441,40 @@ public sealed partial class Fight
             var (ax, ay) = fm.Position(attacker);
             var (dx, dy) = fm.Position(defender);
             byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
-            fly(Program == FightProgram.Cotab
-                ? FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)) // tpov_008d:2bf1
-                : FlightAnimation.Missile(ax, ay, dx, dy, type, Geometry.DirectionToward(attacker, defender)));
+            fly(FlightAnimation.Missile(ax, ay, dx, dy, type, Geometry.DirectionToward(attacker, defender)));
         }
         State.Sound.Cue(Sound.SoundCue.MissileIn);
         State.Sound.EndResident();
     }
+
+    /// <summary>
+    /// Curse's missile <c>tpov_008d:2bf1</c> (read s151): both cues come before the flight and none after it (no
+    /// resident bracket: Curse's timer stays installed). DS:25C6 (tune 11) at the entry, then by the item's type
+    /// (+0x2E): the arrow types 9, 0x15, 0x1C, 0x1F, 0x49, 0x64 DS:25C6 again; 2, 7, 0x14 DS:25C0 (tune 8); 0x55, 0x56,
+    /// 0x2F, 0x62, 0x65 DS:25BA (tune 5); any other DS:25C0. The second cue restarts the voices, so it is the one heard
+    /// through the flight (docs/re/sound.md §6.3).
+    /// </summary>
+    private void MissileFlightCotab(EclCharacter attacker, EclCharacter defender, byte[] item)
+    {
+        byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
+        State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
+        State.Sound.Cue(CotabMissileCue(type));
+        if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
+        {
+            var (ax, ay) = fm.Position(attacker);
+            var (dx, dy) = fm.Position(defender);
+            fly(FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
+        }
+    }
+
+    /// <summary>The second cue of Curse's missile <c>tpov_008d:2bf1</c> by the item's type (+0x2E).</summary>
+    public static Sound.SoundCue CotabMissileCue(byte itemType) => itemType switch
+    {
+        9 or 0x15 or 0x1C or 0x1F or 0x49 or 0x64 => Sound.SoundCue.MissileIn, // DS:25C6
+        2 or 7 or 0x14 => Sound.SoundCue.Miss, // DS:25C0
+        0x55 or 0x56 or 0x2F or 0x62 or 0x65 => Sound.SoundCue.MissileOut, // DS:25BA
+        _ => Sound.SoundCue.Miss, // DS:25C0
+    };
 
     /// <summary>
     /// MakeAttack (0x1407F) alone, without <see cref="NoteAttackDirection"/>: the free attacks of a move (0x130AD) call

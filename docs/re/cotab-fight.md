@@ -423,7 +423,7 @@ leaves (0 for an ordinary key):
   (PoR's menu drops these keys). 0x32 (Alt-M) toggles DS:75F4 (quick magic) with its message; 0x10 (Alt-Q) is PoR's
   all-quick (+3 = 20, `:132f` for every creature, done); 0x2D (Alt-X) is `tpov_008d:48d9` (PoR's 0x1638E with Curse's
   offsets; the word it compares ParamStr(1) with is the Pascal string DS:8C94, not PoR's GAME.OVR 0x16374, and no
-  Curse module carries it yet, so the Client's Alt-X is off on Curse `[?]`), then the redraw, done; on failure the
+  Curse module carries it yet, so the Client's Alt-X is off on Curse until a module carries it; settled s151), then the redraw, done; on failure the
   refusal; 0x13 (Alt-R) is taken and does nothing.
 - So PoR's '2' (an ordinary '2' toggled quick magic there) and '-' (Alt-X's) have no meaning in Curse's menu.
 
@@ -598,7 +598,7 @@ and leave the same done, result, records, combat records, arena, items, effects,
   **Target in attack mode stores the creature's own square** (`:31d8` writes `tpov_0121:0c32` / `:0c5a` over the
   cursor's square), which for a large creature under the cursor's other squares is its corner; Core kept the
   cursor's (`FightMenu.Manual`, PoR's path too: nothing reads the square in attack mode, and PoR's 0x154F2 was
-  not run for it `[?]`). In spell mode the square stays the cursor's.
+  not run for it; nothing reads the square, settled s151). In spell mode the square stays the cursor's.
 - **aim** (400; 3059 menus, 1647 of the Aim menu): `:3b25` whole with (range, attack, square, creature target) as
   the turn menu (0xFF, 1, 0, 1) and the cast pass them. Differences, fixed:
   - **A key Aim has no use for makes the last step again.** The step byte ([bp-0xDD]: Next 1, Prev 0xFF; Target,

@@ -478,18 +478,27 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>Effect ids 0x187ED names with a fixed text of its own (code-segment strings, in this order).</summary>
     public static readonly byte[] LabelledEffects = [4, 7, 27, 31, 35, 44, 50, 54, 55, 59, 61, 71, 72, 89];
 
+    /// <summary>Curse's Display (<c>tpov_009d:103a</c>) labels five more effects, after PoR's fourteen in the label
+    /// keys <c>EffectLabel.14</c>…<c>18</c>: 0x3F Minor Globe of Invulnerability, 0x44 enfeebled, 0x45 invisible to
+    /// animals, 0x49 protected from dragon breath, 0x4D berserk (s151).</summary>
+    public static readonly byte[] CotabExtraLabelledEffects = [63, 68, 69, 73, 77];
+
+    /// <summary>The label ids in the order of the label keys <c>EffectLabel.n</c>: PoR's, then Curse's five more.</summary>
+    public static readonly byte[] AllLabelledEffects = [.. LabelledEffects, .. CotabExtraLabelledEffects];
+
     /// <summary>
     /// 0x187ED: a character's effects in list order: ids of <see cref="SpellEffects"/> named by the first spell 1..56
     /// whose effect byte equals the id (the fallback text and the id when none), ids of <see cref="LabelledEffects"/> by their text;
     /// every other effect is left out.
     /// </summary>
-    public IReadOnlyList<CampEffectLine> Display(EclCharacter c)
+    public IReadOnlyList<CampEffectLine> Display(EclCharacter c, bool cotab = false)
     {
         var lines = new List<CampEffectLine>();
         foreach (var e in c.Effects)
         {
             byte id = e[0];
-            if (SpellEffects.Contains(id))
+            // Curse (tpov_009d:103a, read s151): PoR's id list without 13, the labelled ids plus the five more.
+            if (cotab ? SpellEffects.Contains(id) && id != 13 : SpellEffects.Contains(id))
             {
                 int spell = 0;
                 for (int s = 1; s <= 56 && spell == 0; s++)
@@ -497,7 +506,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                         spell = s;
                 lines.Add(new CampEffectLine(spell, id, spell == 0));
             }
-            else if (LabelledEffects.Contains(id))
+            else if (LabelledEffects.Contains(id) || cotab && CotabExtraLabelledEffects.Contains(id))
                 lines.Add(new CampEffectLine(0, id, false));
         }
         return lines;

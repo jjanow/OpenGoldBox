@@ -30,6 +30,17 @@ HAND = {
     'Msg.ToBeScribed': (0x2A4C7, 'list title kind 6, "to Scribe"'),
     'Msg.CampPrompt': (0x1B382, 'the camp menu\'s prompt, no trailing space: the items start at column 5 (DOSBox-X s121)'),
     'Msg.RestMenu': (0x2B460, 'the rest-time menu tpov_00b6:0751 (CS:070A): Days / Hours / Mins / Add / Subtract (s117)'),
+    # s151: the unpaired keys whose Curse string sits at the same place in the partner routine
+    'Msg.IsItADeal': (0x297E2, 'the sell routine\'s copy (tpov_00af:27c2), between GoldPiecesForYour and Sold; 0x29A24 is IdentifyDeal'),
+    'Msg.CombatOnly': (0x2F21F, '"can\'t be cast here...", first string of the camp cast tpov_00c2:12e1'),
+    'CombatMsg.Blocked': (0xB06F, '"can\'t go there", tpov_0057:0b26'),
+    # the camp Display's labels (tpov_009d:103a), key n = CampSpells.AllLabelledEffects[n]; 14-18 are Curse's own (OwnKeys)
+    'EffectLabel.0': (0x19E88, 'id 4 Dispel Evil'), 'EffectLabel.1': (0x19E94, 'id 7 Faerie Fire'),
+    'EffectLabel.2': (0x19EA0, 'id 27 Fumbling'), 'EffectLabel.4': (0x19EB2, 'id 35 Confused'),
+    'EffectLabel.6': (0x19EC9, 'id 50 Hot Fire Shield'), 'EffectLabel.7': (0x19ED9, 'id 54 Cold Fire Shield'),
+    'EffectLabel.14': (0x19F10, 'id 63 Minor Globe of Invulnerability'), 'EffectLabel.15': (0x19F2F, 'id 68 enfeebled'),
+    'EffectLabel.16': (0x19F39, 'id 69 invisible to animals'), 'EffectLabel.17': (0x19F64, 'id 73 protected from dragon breath'),
+    'EffectLabel.18': (0x19F81, 'id 77 berserk'),
     # Curse's own keys (CotabTextCatalog.OwnKeys): the NPC share line tpov_0045:150e in four parts, his / her by sex
     'Msg.NpcHidesShare': (0x7145, 'NPC share line, its verb (tpov_0045:150e, CS:14C8; s104)'),
     'Msg.NpcHis': (0x7157, 'NPC share line, sex 0 (CS:14DA)'),

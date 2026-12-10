@@ -35,6 +35,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     private readonly float[] _right = new float[Chunk];
     private readonly byte[] _bytes = new byte[Chunk * 4];
     private readonly int _uiThread;
+    private readonly SoundCallTimeline _timeline = new(SampleRate, 3 * Chunk);
     private bool _resident, _closing;
     private TimeSpan _openedAt;
 
@@ -47,6 +48,8 @@ public sealed class ClientAudio : ISoundSink, IDisposable
         _sound = sound;
         _music = music;
         _cotab = cotab;
+        if (LogCalls)
+            _timeline.Applied = (sample, at) => Log($"  at sample {sample} ({sample * 1000.0 / SampleRate:F1} ms; call {at:F3})");
         SetDevice(device);
         _out = output;
         _uiThread = uiThread;
@@ -127,6 +130,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                 _cotab?.StopSongs();
             }
             _device = device;
+            _timeline.Clear(); // calls still waiting were for the old player
             _player = device switch
             {
                 ClientSoundDevice.Speaker => _sound!.Player(PcSoundDevice.Speaker, SampleRate),
@@ -238,6 +242,24 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     private static readonly bool LogCalls = Environment.GetEnvironmentVariable("GOLDBOX_SOUND_LOG") == "1";
     private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
 
+    [ThreadStatic] private static double t_late;
+
+    /// <summary>
+    /// The next sound call on this thread was due <paramref name="late"/> before it is made (a pause that ended on a
+    /// frame): Curse's calls are placed in the stream at their due time (<see cref="SoundCallTimeline"/>).
+    /// </summary>
+    public static void NextCallLate(TimeSpan late) => t_late = late.TotalSeconds;
+
+    private static double CallTime()
+    {
+        double at = Clock.Elapsed.TotalSeconds - t_late;
+        t_late = 0;
+        return at;
+    }
+
+    /// <summary>A line in the sound log (GOLDBOX_SOUND_LOG=1) from elsewhere in the Client, on the same clock.</summary>
+    public static void LogLine(string what) => Log(what);
+
     private static void Log(string what)
     {
         if (LogCalls)
@@ -263,6 +285,7 @@ public sealed class ClientAudio : ISoundSink, IDisposable
     {
         PcSoundPlayer player;
         bool wait;
+        double at = CallTime();
         lock (_lock)
         {
             if (_device == ClientSoundDevice.Amiga && _cotab is not null)
@@ -284,17 +307,25 @@ public sealed class ClientAudio : ISoundSink, IDisposable
             if (_player is not { } active)
                 return;
             player = active;
-            if (_instant && !_resident && player.Busy)
+            if (_instant && !_resident && player.Busy && player.Unit == PcSoundCommandUnit.Por13)
             {
                 Log($"{cue} skipped (instant)");
-                return; // QoL Instant: an auto-stop sound still running is not queued behind (no pile-up)
+                return; // QoL Instant: an auto-stop sound still running is not queued behind (no pile-up); Curse has none
             }
             Log(cue.ToString());
+            if (player.Unit == PcSoundCommandUnit.Cotab13)
+            {
+                // Curse's command only programs the driver (sound.md §6.2): placed in the stream at its time, so a
+                // restart keeps its gap to the last call however far ahead the output has rendered (sound.md §6.3).
+                _timeline.Add(at, () => player.Cue(cue));
+                return;
+            }
             if (_resident && _closing)
                 CloseBracket();
             _held = false; // a cue right after a waited one starts where that one ended (FillBuffers)
             player.Cue(cue);
-            wait = !_resident && !_instant;
+            // Curse's command (sound.md §6.2) only programs the driver: the program never waits in it.
+            wait = !_resident && !_instant && player.Unit == PcSoundCommandUnit.Por13;
             _awaited = wait;
         }
         // The program busy-waits in the sound command until an auto-stop sound is cut; the logic thread does too.
@@ -364,11 +395,45 @@ public sealed class ClientAudio : ISoundSink, IDisposable
             }
             if (_player is not { } player)
                 return;
+            if (player.Unit == PcSoundCommandUnit.Cotab13)
+            {
+                _timeline.Add(Clock.Elapsed.TotalSeconds, () => player.Cue(cue)); // no brackets in Curse (§6.2)
+                return;
+            }
             if (_resident)
                 CloseBracket();
             player.BeginResident();
             player.Cue(cue);
             player.EndResident();
+        }
+    }
+
+    /// <summary>
+    /// Curse's overlay-load bracket (<c>tpov_003c:17e4</c>, COMBAT; sound.md §6.2): command 255 (tune 0 on both devices,
+    /// the timer out) before the units are read, the install CS:00D4 (the timer in, tune 0 on the speaker then the
+    /// Tandy) after, so whatever still sounds is cut. PoR has no such bracket; the Amiga port has its own players.
+    /// </summary>
+    public void OverlayLoadBegin()
+    {
+        lock (_lock)
+        {
+            if (_device == ClientSoundDevice.Amiga || _player is not { Unit: PcSoundCommandUnit.Cotab13 } player)
+                return;
+            Log("overlay load (");
+            _timeline.Add(Clock.Elapsed.TotalSeconds, () => player.Command(255)); // after the cues before it
+            _held = false;
+        }
+    }
+
+    public void OverlayLoadEnd()
+    {
+        lock (_lock)
+        {
+            if (_device == ClientSoundDevice.Amiga || _player is not { Unit: PcSoundCommandUnit.Cotab13 } player)
+                return;
+            Log("overlay load )");
+            _timeline.Add(Clock.Elapsed.TotalSeconds, player.Suspend);
+            _held = false;
         }
     }
 
@@ -404,7 +469,10 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                     // until the next sound call (or HoldFor), so a cue that follows at once starts on that sample as
                     // in the program (DOS: the second of two back-to-back cues 109.85 ms after the first's rise, the
                     // step's 26 driver ticks; the Client was 116.67 ms, the 60 Hz buffer after the stop).
-                    n = player.Render(_samples, _awaited);
+                    if (player.Unit == PcSoundCommandUnit.Cotab13)
+                        _timeline.Render(_samples, s => player.Render(s));
+                    else
+                        n = player.Render(_samples, _awaited);
                     if (n < Chunk)
                     {
                         Array.Clear(_samples, n, Chunk - n);

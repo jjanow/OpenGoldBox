@@ -304,6 +304,7 @@ else
         PorGame WithSound(PorGame g)
         {
             g.Loop.Sound = player.Sound;
+            g.Encounter.Sound = player.Sound;
             player.ShowOutsideEffects(g);
             // Curse ADDNPC's slot pictures belong to the game that loaded them; a Curse Load loads its NPC members' own
             player.FightView.ResetPartySlotIcons(g.CotabLoaded ? g.Memory.Party?.Members : null, g.Memory.Disk);

@@ -275,7 +275,7 @@ public sealed class ActionInput(InputBindings bindings)
             // Controls' pad buttons go through the tap / hold rule (above), not the press edge.
             bool padToo = a != GameAction.Controls;
             bool down = IsDown(a, keys, pad, padToo), was = IsDown(a, _prevKeys, _prevPad, padToo);
-            if (down && !was)
+            if (down && !was && !HeldThrough(a, keys, pad, padToo))
             {
                 _pressed.Add(a);
                 _heldSince[a] = now;
@@ -376,6 +376,31 @@ public sealed class ActionInput(InputBindings bindings)
                 if (Enum.TryParse<Buttons>(name, out var b) && pad.IsButtonDown(b))
                     return true;
         return false;
+    }
+
+    /// <summary>
+    /// The action is down only because a modifier changed while its key stayed held: Ctrl let go a frame before S
+    /// (xdotool and many hands release Ctrl first) makes the bare "S" binding true, which is no key press. The BIOS
+    /// types a key only when it goes down (Ctrl-S, then nothing on the release), so neither does the Client: every key
+    /// binding down now had its key already down last frame, and no pad button is new.
+    /// </summary>
+    private bool HeldThrough(GameAction a, KeyboardState keys, GamePadState pad, bool padToo)
+    {
+        bool any = false;
+        foreach (var name in KeysOf(a))
+        {
+            if (!KeyDown(keys, name))
+                continue;
+            var bare = name[(name.LastIndexOf('+') + 1)..];
+            if (!Enum.TryParse<Keys>(bare, out var k) || IsModifier(k) || _prevKeys.IsKeyUp(k))
+                return false;
+            any = true;
+        }
+        if (padToo && pad.IsConnected)
+            foreach (var name in Bindings.Buttons(a))
+                if (Enum.TryParse<Buttons>(name, out var b) && pad.IsButtonDown(b))
+                    return false;
+        return any;
     }
 
     /// <summary>Forget held keys (after a screen change, so a held key does not act on the new screen at once).</summary>

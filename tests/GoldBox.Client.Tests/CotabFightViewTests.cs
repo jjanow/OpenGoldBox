@@ -113,6 +113,51 @@ public class CotabFightViewTests
     }
 
     [Fact]
+    public void A_curse_ai_step_is_held_for_its_machine_time_seen_or_not()
+    {
+        // No wait in the program and none in its sound command: each step of an AI creature takes the step's
+        // instructions at 3000 cycles (40 ms) before its sound, in view or not (DOSBox-X s151: 34-42 ms between plain
+        // steps); PoR keeps its one-frame display point (its auto-stop wait paces the walk).
+        var r = new Rig();
+        var pauses = new List<DelayRequest>();
+        var chooser = new CombatChooser(q => { if (q is DelayRequest d) pauses.Add(d); return null; }, r.View);
+        r.Dragon[CombatRules.AutoCombat] = 1;
+        r.PutDragon(5, 5);
+        chooser.Attach(r.Fight);
+        r.View.ViewX = 2;
+        r.View.ViewY = 2;
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.True(chooser.MapShown);
+        r.Fight.StepDrawn!(r.Dragon, (4, 5));
+        Assert.Equal(40, CombatChooser.CotabAiStepMs);
+        var seen = Assert.Single(pauses);
+        // The rig's dragon is the 2 x 2 icon, facing 0 (not mirrored), the view not scrolled: 94 ms from the step's due time.
+        Assert.InRange(seen.Duration.TotalMilliseconds, 84, 94);
+        Assert.True(seen.Animation);
+        pauses.Clear();
+        r.PutDragon(30, 5);
+        r.Fight.State.CotabStepFaced!(r.Dragon, 2);
+        Assert.False(chooser.MapShown);
+        r.Fight.StepDrawn!(r.Dragon, (29, 5));
+        Assert.InRange(Assert.Single(pauses).Duration.TotalMilliseconds, 30, 40); // no credit: at most one step's time
+    }
+
+    [Fact]
+    public void A_curse_ai_step_drawn_mirrored_scrolled_or_big_is_held_for_its_drawing()
+    {
+        // DOSBox-X at 3000 cycles (s151, the seed-0 demo fight, step sound to step sound): one-cell icons 34-38 ms,
+        // mirrored 84.5, scrolled 152 / 169, mirrored and scrolled 245; the dragon's 2 x 2 icon 85-97, mirrored 270-283,
+        // mirrored and scrolled 630.
+        Assert.Equal(40, CombatChooser.CotabAiDrawnStepMs(1, false, false));
+        Assert.Equal(86, CombatChooser.CotabAiDrawnStepMs(1, true, false));
+        Assert.Equal(160, CombatChooser.CotabAiDrawnStepMs(1, false, true));
+        Assert.Equal(252, CombatChooser.CotabAiDrawnStepMs(1, true, true));
+        Assert.Equal(94, CombatChooser.CotabAiDrawnStepMs(4, false, false));
+        Assert.Equal(278, CombatChooser.CotabAiDrawnStepMs(4, true, false));
+        Assert.Equal(582, CombatChooser.CotabAiDrawnStepMs(4, true, true));
+    }
+
+    [Fact]
     public void An_ai_step_with_DS_75FE_set_shows_the_map_even_off_view()
     {
         // tpov_005a:0cd4–0cf6: DS:7600 := 0 only when DS:75FE = 0, no cell in view and hostile.

@@ -41,7 +41,7 @@ and the menu `tpov_0104:03d8` gets the empty string at `tpov_00af:0b04` as its p
 paladin with no items or spells: "TRADE DROP HEAL CURE EXIT", Trade lit first). The loop's leave set is CS:0B03
 {#0, 'E'}. The money lines (`:0596`, the immediate 0x0F95 at `:05dc`) name the coins from DS:0F95 + 11·kind
 ("Copper" .. "Platinum", "Gems", "Jewelry"; module keys `PartyMsg.Coin0..6`), where PoR's page has "PP". Whether the
-menu's highlight (`[bp-0x2E]`, never set in `:0b70`) starts on the first word each time is `[?]` (the Client opens on
+menu's highlight (`[bp-0x2E]`, never set in `:0b70`) starts on the first word each time is an uninitialised stack local (settled s151, rule (b): the Client opens on
 it). The View highlight: the shared cell DS:72AE (the hall's V leaves it on 6, its word in the hotkey line DS:052A; the camp sets 1 before View; DOSBox-X s116; the command line `tpov_0099:08df` sets 1 for V and E, and for C when the member's status 0x195 is 0, so View from the area menu opens on ITEMS; DOSBox-X s120, `ExploreScreen.Took`). Heal's and Cure's own lines: see "Heal and Cure" below (s116).
 
 ## The Items screen (`:1583`, PoR 0x21F32)
@@ -102,7 +102,7 @@ Core `FightSpells.UseItemNow` with the Curse branch. DS:757D (PoR's DS:6DBF, "us
    is not rewritten.
 
 The cases keep the power within the table (as the shipped items do; past id 100 the program reads the bytes after
-the table, which Core's `SpellTable` answers as empty `[?]`).
+the table, which Core's `SpellTable` answers as empty; unreachable, settled s151).
 
 ## The item handler (`:1b04`, new in Curse)
 
@@ -117,7 +117,7 @@ menu / training hall `tpov_00a7:01cc` calls the same View (`:04ca` → `tpov_00a
 Ready at `:191d`), so its Ready runs `:1b04` too (s115: `PartyMenuFlow.ViewTrade` carries `CotabItemRules` from the
 menu's game kit, the hall's or the one the menu makes; before, it ran PoR's 0x2AEEA; tests
 `CotabStartMenuFlowTests.The_halls_ready_runs_curses_item_handler`, `The_start_menus_ready_…`). Not tried on Xvfb or
-against DOSBox-X `[?]`. The kind's low 7 bits:
+against DOSBox-X: the flow is the program's own routine, oracle-read; settled s151. The kind's low 7 bits:
 
 | Kind | What |
 |---|---|

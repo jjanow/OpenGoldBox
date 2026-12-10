@@ -742,6 +742,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void Clock(ushort minutes) { }
     /// <summary>Curse's CALL id of the picture's next frame and hold (see <see cref="Call"/>).</summary>
     public const ushort CallPictureFrame = 0x6803;
+    /// <summary>Curse's CALL id of the sound picked by $03DE (see <see cref="Call"/>).</summary>
+    public const ushort CallCotabSound = 0xB200;
 
     private int _pictureFrameSteps;
 
@@ -775,6 +777,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 Sound.Cue(GoldBox.Core.Sound.SoundCue.Step);
             else if (which == 10)
                 Sound.Cue(GoldBox.Core.Sound.SoundCue.Fireball);
+        }
+        // Curse's CALL $B200 (tpov_003c:2feb, read s151): DS:8B66 ($03DE) = 10 → DS:25C4 (tune 10), any other value → the
+        // step DS:25C2 (tune 9); script 33's walk calls it twice per square.
+        if (routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        {
+            memory().SpecialWriteValues.TryGetValue(0x03DE, out var value);
+            Sound.Cue(value == 10 ? GoldBox.Core.Sound.SoundCue.Fireball : GoldBox.Core.Sound.SoundCue.Step);
         }
     }
 
@@ -1286,17 +1295,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance, EncounterMenuLook look)
     {
-        if (text is not null)
-        {
-            if (look.ClearsText)
-                Text.Print(text, clear: true);
-            else
-            {
-                // Curse on the overland (tpov_003c:223b): the cursor to (1, 17) (:224f), the text over the window
-                Text.Home();
-                Text.Print(text);
-            }
-        }
+        EncounterText(text, look);
         // The program's two menu lines (GAME.OVR 0x2BE1 / 0x2BFD; v1.3 spells the fourth word differently from our old stand-in).
         var items = Resources.Texts.Words(kind == EncounterMenuKind.CombatWaitFleeAdvance
             ? Msg.EncounterMenuAdvance : Msg.EncounterMenuParley);
@@ -1308,6 +1307,25 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // The program's two fixed lines (GAME.OVR 0x2C1A / 0x2C2B).
         Text.Print(Resources.Texts[message == EncounterMessage.BothSidesWait ? Msg.BothSidesWait : Msg.MonstersFlee], clear: true);
         runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(900)));
+    }
+
+    /// <summary>
+    /// ENCMENU's distance text at each menu pass (Curse <c>tpov_003c:223b</c>): the window cleared first, or, for
+    /// Curse on the overland (<see cref="EncounterMenuLook.ClearsText"/> off), the cursor to the window's corner (1, 17)
+    /// (<c>:224f</c>) and the text over what the window holds, without blanking it (DOSBox-X s151,
+    /// <c>trace_encmenu_overland</c>: the cells past the shorter text keep the earlier PRINTCLR's).
+    /// </summary>
+    public void EncounterText(string? text, EncounterMenuLook look)
+    {
+        if (text is null)
+            return;
+        if (look.ClearsText)
+            Text.Print(text, clear: true);
+        else
+        {
+            Text.Home();
+            Text.Print(text);
+        }
     }
 
     public int ChooseParleyAttitude() => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes)); // GAME.OVR 0x32EE

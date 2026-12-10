@@ -217,6 +217,9 @@ The same per-opcode trace for Curse (`cotab-ecl.md`):
   (untraced) copy at 3000 cycles on `MACHINE=ega`: keys sent before the wheel's prompt is drawn are dropped, the
   prompt ignored `a` and took `l`, and Return on an empty field does nothing; one run with P sent 26 s after start
   went into the demo instead (wait for the title menu, check with a shot before P).
+  s151, traced copy at `CYCLES=10000`: Return × 6, 3–4 s apart (logo, title, credits, the PLAY / DEMO line, PLAY,
+  an empty answer at the patched wheel), then L, the slot letter, B. The Load offers slots A–J only (a K typed there
+  is ignored).
 - **Test saves.** `tools/scripts/cotab_test_save.py` writes a slot that starts in any script: the script bytes of
   block N, $4BF2 = N, the disk byte and $7F12, a position, cells, script bytes and vectors. A vector pointed at a
   script's own NEWECL (or at `SAVE → $7F12; NEWECL`) enters map-less scripts and changes disks by the real code.
@@ -224,7 +227,10 @@ The same per-opcode trace for Curse (`cotab-ecl.md`):
 - **Compare.** `goldbox-tools ecl-compare GAMEDIR [FIXTURES] --vm ecl-cotab-1.3 [--capture NAME] [--trace-out DIR]`
   (`src/GoldBox.Data/Cotab/Dosbox/`; scenarios in `CotabGoldenTraces.cs`) replays each trace from its save: Load
   (`RunLoadedGame`), the menu answers, steps (vector 0, $4BF0 / $4BF1, the square seen on screen, vector 1; no step
-  after a NEWECL in vector 0), the camp's vector 2. Rolls are searched as for PoR. The disk byte is compared before
+  after a NEWECL in vector 0), the camp's vector 2, the camp key through `EclVm.RunCampCommand` (`CotabCampAction`,
+  an interrupted rest), and for scenarios marked `Encounters` the encounter opcodes in `EncounterHost` with the menu
+  answers as indices (s151: `encmenu`, `encmenu_overland`, `camp_newecl`, whose CALL $2E10 reads the event byte
+  again). Rolls are searched as for PoR. The disk byte is compared before
   each instruction. Fixtures and keys: `tests/fixtures-private/cotab/dosbox-v1.3/README.md`; results in
   `cotab-ecl.md` §8.
 

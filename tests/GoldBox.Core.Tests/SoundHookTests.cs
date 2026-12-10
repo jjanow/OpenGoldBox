@@ -64,7 +64,8 @@ public class SoundHookTests
         Assert.Fail("no wall around the start square");
     }
 
-    private static (Fight Fight, EclCharacter A, EclCharacter D) Duel(SoundLog log, byte defAc, Func<ushort, ushort>? random = null)
+    private static (Fight Fight, EclCharacter A, EclCharacter D) Duel(SoundLog log, byte defAc, Func<ushort, ushort>? random = null,
+        FightProgram program = FightProgram.Por)
     {
         var m = new EclMemory();
         var a = new EclCharacter();
@@ -81,7 +82,7 @@ public class SoundHookTests
         var geo = new GridGeometry();
         geo.Place(a, 0, 0);
         geo.Place(d, 1, 0);
-        var f = new Fight(m, new EncounterState(), new BaseItemTable(new byte[128 * 16]), random ?? (_ => 0), new EndActionsController(), geo);
+        var f = new Fight(m, new EncounterState(), new BaseItemTable(new byte[128 * 16]), random ?? (_ => 0), new EndActionsController(), geo) { Program = program };
         f.State.Sound = log;
         f.Record(a)[CombatRecord.AttackPhase] = 1;
         return (f, a, d);
@@ -125,5 +126,25 @@ public class SoundHookTests
         var (f, a, d) = Duel(log, 0x3C);
         f.Attack(a, d, ammo: new byte[63]);
         Assert.Equal(["(", "MissileOut", "MissileIn", ")"], log.Calls.Take(4));
+    }
+
+    [Theory]
+    [InlineData(0x09, "MissileIn")] // an arrow type: DS:25C6 twice
+    [InlineData(0x07, "Miss")]      // 2, 7, 0x14: DS:25C0
+    [InlineData(0x55, "MissileOut")] // 0x55, 0x56: DS:25BA
+    [InlineData(0x65, "MissileOut")] // 0x2F, 0x62, 0x65: DS:25BA
+    [InlineData(0x30, "Miss")]      // any other: DS:25C0
+    public void A_curse_missile_cues_twice_before_its_flight(byte type, string second)
+    {
+        // tpov_008d:2bf1 (s151): DS:25C6 at the entry, the type's cue, then the flight; no bracket, nothing after.
+        var log = new SoundLog();
+        var (f, a, d) = Duel(log, 0x3C, program: FightProgram.Cotab);
+        a[CreatureField.Attacks] = 0; // no attack roll after the flight (the cues come first either way)
+        a[CreatureField.Attacks + 1] = 0;
+        var ammo = new byte[63];
+        ammo[0x2E] = type;
+        f.Attack(a, d, ammo: ammo);
+        Assert.Equal(["MissileIn", second], log.Calls.Take(2));
+        Assert.DoesNotContain("(", log.Calls);
     }
 }

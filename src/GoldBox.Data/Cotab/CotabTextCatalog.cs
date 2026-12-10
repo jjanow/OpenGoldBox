@@ -180,6 +180,7 @@ public static class CotabTextCatalog
         ["Msg.MemoriseAction"] = 0x2E141,
         ["Msg.ScribeAction"] = 0x2E14A,
         ["Msg.CastOnWhom"] = 0x2F0EF,
+        ["Msg.CombatOnly"] = 0x2F21F, // "can't be cast here..." (tpov_00c2:12e1, the first string, then Lose it?; s151)
         ["Msg.LoseIt"] = 0x2F235,
         ["Msg.ThatItem"] = 0x2F23F,
         ["Msg.CombatOnlyItem"] = 0x2F249,
@@ -209,6 +210,7 @@ public static class CotabTextCatalog
         ["Msg.OkayToLose"] = 0x27F06,
         ["Msg.IllGiveYou"] = 0x297BC,
         ["Msg.GoldPiecesForYour"] = 0x297CB,
+        ["Msg.IsItADeal"] = 0x297E2, // the sell routine's own copy (tpov_00af:27c2), between GoldPiecesForYour and Sold; the 0x29A24 copy is IdentifyDeal (s151)
         ["Msg.Sold"] = 0x297F1, // content
         ["Msg.SoldOverloaded"] = 0x297F7, // content
         ["Msg.IdentifyOffer"] = 0x299FC,
@@ -246,6 +248,7 @@ public static class CotabTextCatalog
         ["Msg.GemValued"] = 0x2D574,
         ["Msg.YouCan"] = 0x2D59E,
         ["Msg.JewelValued"] = 0x2D5A9,
+        ["CombatMsg.Blocked"] = 0xB06F, // "can't go there" (tpov_0057:0b26, Move: a step over +6); PoR's word is "Blocked" (s151)
         ["CombatMsg.MenuMove"] = 0xAC73,
         ["CombatMsg.MenuViewAim"] = 0xAC79,
         ["CombatMsg.MenuUse"] = 0xAC83,
@@ -514,7 +517,20 @@ public static class CotabTextCatalog
         ["PartyMsg.ChangeSelect"] = 0x3BB2F,
         ["PartyMsg.ChangeIsNow"] = 0x3BB36,
         ["PartyMsg.ChangeIsNowEnd"] = 0x3BB4B,
+        // The camp Display's labels (tpov_009d:103a, strings CS:0F1A..): key n is the label of the id at index n of
+        // CampSpells.AllLabelledEffects (4, 7, 27, 31, 35, 44, 50, 54, 55, 59, 61, 71, 72, 89, then Curse's 63, 68, 69, 73, 77).
+        ["EffectLabel.0"] = 0x19E88, // id 4 Dispel Evil
+        ["EffectLabel.1"] = 0x19E94, // 7 Faerie Fire
+        ["EffectLabel.2"] = 0x19EA0, // 27 Fumbling
         ["EffectLabel.3"] = 0x19EA9,
+        ["EffectLabel.4"] = 0x19EB2, // 35 Confused
+        ["EffectLabel.6"] = 0x19EC9, // 50 Hot Fire Shield
+        ["EffectLabel.7"] = 0x19ED9, // 54 Cold Fire Shield
+        ["EffectLabel.14"] = 0x19F10, // 63 Minor Globe of Invulnerability
+        ["EffectLabel.15"] = 0x19F2F, // 68 enfeebled
+        ["EffectLabel.16"] = 0x19F39, // 69 invisible to animals
+        ["EffectLabel.17"] = 0x19F64, // 73 protected from dragon breath
+        ["EffectLabel.18"] = 0x19F81, // 77 berserk
         ["EffectLabel.5"] = 0x19EBB,
         ["EffectLabel.8"] = 0x19EEA,
         ["EffectLabel.9"] = 0x19EF3,
@@ -573,7 +589,8 @@ public static class CotabTextCatalog
             or "Msg.NpcHidesShare" or "Msg.NpcHis" or "Msg.NpcHer" or "Msg.NpcShareEnd" or "Msg.DruidSpells" || k.StartsWith("Msg.Cotab", StringComparison.Ordinal) || k.StartsWith("PartyMsg.Add", StringComparison.Ordinal) && k != "PartyMsg.AddPrompt"
             || k is "CombatMsg.ViewHeal" or "CombatMsg.ViewCure" || k.StartsWith("CombatMsg.ViewHeal", StringComparison.Ordinal)
             || k.StartsWith("CombatMsg.ViewCure", StringComparison.Ordinal) || k is "CombatMsg.ViewNotDiseased" or "CombatMsg.ViewCured" || k.StartsWith("EffectMsg.Cotab", StringComparison.Ordinal)
-            || k.StartsWith(IntroKey, StringComparison.Ordinal) || k is "PartyMsg.FreeTrainingOn" or "PartyMsg.FreeTrainingOff")
+            || k.StartsWith(IntroKey, StringComparison.Ordinal) || k is "PartyMsg.FreeTrainingOn" or "PartyMsg.FreeTrainingOff"
+            || k is "EffectLabel.14" or "EffectLabel.15" or "EffectLabel.16" or "EffectLabel.17" or "EffectLabel.18")
             .Concat(Image.Keys), StringComparer.Ordinal);
 
     private static HashSet<string>? _own;

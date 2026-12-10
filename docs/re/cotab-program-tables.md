@@ -37,13 +37,44 @@ DOSBox-X: the items start at column 5, `cotab-spells.md` §18). The file held 83
 (`CotabTextCatalog.OwnKeys`: the start menu, the icon editor, the class change, the temple names, the spell-level
 headings and others, each in its screen's spec) and the 252 item words (§3). `tools/scripts/cotab_text_keys.py
 [--por DIR --cotab DIR] [--text]` lists the PoR keys Curse's catalogue lacks and, with the two folders, how often
-PoR's bytes occur in Curse's GAME.OVR. Left out (92):
+PoR's bytes occur in Curse's GAME.OVR.
 
-| Why | Keys |
-|---|---|
-| PoR only (46) | `End.0`–`End.12` and `End.File` (PoR's end sequence), `Intro.0`–`Intro.28` (PoR's credits), `Hall.Password`, `Fight.Password`, `Hall.Understood` |
-| Several copies of PoR's bytes, reader not paired `[?]` (4) | `Msg.IsItADeal` (2), `CombatMsg.HandlerStronger` (2), `CombatMsg.StatusDrainKilled` (5), `EffectMsg.CharmGaze` (3) |
-| No string with PoR's bytes in Curse's GAME.OVR (42) | `Msg.` (12): `MonstersOn/Off`, `PortraitsOn/Off` (Curse's Display options at those places are other switches: 26 string references there against PoR's 22), `DisplayTitle` (read s131: Curse's camp Display has no title, `tpov_009d:103a`), `CombatOnly`, `ViewPrompt`, `LootTitle`, `TakesShare`, `EndTitle`, `ShopTitle`, `RiverBlocks`. `CombatMsg.` (17): `Blocked`, `ViewPrompt`, `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusEscapes`, `HandlerCharmGazes`, `HandlerHeldFast`, `HandlerStartsTraining`, `HandlerDiseased`, `HandlerRakes`, `HandlerSucksBlood`, `HandlerNeedsGiantStrength`, `HandlerHardier`. `EffectLabel.0/1/2/4/6/7`. `EffectMsg.` (4): `Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis`. `PartyMsg.` (3): `KeepCharacter`, `AddExit`, `PortraitMenu`. Each is either other wording at Curse's place or a text Curse does not print: read per screen as it is ported `[?]` |
+**Left out: 92 at s121, 83 since s151.** s151 went through all 92 (for each key: the PoR routine that prints it, its
+Curse partner in `cotab-routine-ledger.md`, the partner's string references read against the catalogue, the Client's
+use of the key on a Curse module) and **none is shown in play with the wrong text now**. Nine were paired
+(`CotabTextCatalog`), five Curse labels added, one Client gate fixed:
+
+- **Paired (9).** `Msg.IsItADeal` 0x297E2 (the sell routine's own copy of "Is It a Deal? ", between GoldPiecesForYour
+  and Sold as PoR's; the second copy 0x29A24 is `IdentifyDeal`; before, a Curse sell asked PoR's fall-back
+  "AGREED?"). `Msg.CombatOnly` 0x2F21F ("can't be cast here...", the first string of the camp cast `tpov_00c2:12e1`,
+  then "Lose it? "; before, the fall-back "is a combat-only spell..." showed). `CombatMsg.Blocked` 0xB06F ("can't go
+  there", the Move step over +6; the fall-back had the same words). `EffectLabel.0/1/2/4/6/7` (ids 4 Dispel Evil, 7
+  Faerie Fire, 27 Fumbling, 35 Confused, 50 Hot Fire Shield, 54 Cold Fire Shield: PoR's labels for those ids are other
+  texts; before, a Curse effect with one of these ids showed "EFFECT n" on the camp Display).
+- **Added, Curse's own (5).** `EffectLabel.14`–`18`: ids 63 Minor Globe of Invulnerability, 68 enfeebled, 69 invisible
+  to animals, 73 protected from dragon breath, 77 berserk (`CampSpells.CotabExtraLabelledEffects`). The Display
+  `tpov_009d:103a` also differs in its spell-effect id list (PoR's without 13; `CampSpells.Display(c, cotab: true)`).
+  Tests: `CampTests.Display_on_Curse_labels_five_more_effects_and_leaves_out_effect_13`,
+  `CotabNameTablesTests.Curse_camp_display_labels_reach_the_page`.
+  `ExploreScreen.AltXAllowed` (Client): Curse's fight Alt-X (`tpov_008d:48d9`, `MOV AX,2` before the ParamStr call)
+  compares **ParamStr(2)** with the debug word DS:8C94 (`PartyMsg.DebugWord`), not PoR's ParamStr(1) with a GAME.OVR
+  string (`CotabAltXWordTests`); before, it was off on a Curse module.
+
+The 83 that stay out, by group (a re-import of a module made before s151 is needed for the 14 new strings):
+
+| Why | Keys | Result (s151) |
+|---|---|---|
+| PoR only (46) | `End.0`–`End.12`, `End.File` | Curse's ending is `tpov_00ac:111c` (28 messages, `CotabEndScreens`, W in the ledger), no PoR text |
+| | `Intro.0`–`Intro.28` | Curse's credits are its own page, `CotabIntro.0`–`29` (GAME.OVR 0x129–0x2C6) |
+| | `Hall.Password`, `Fight.Password` | Curse's words: `PartyMsg.StartWord` (ParamStr(1), root:0000) and `PartyMsg.DebugWord` (ParamStr(2), DS:8C94; the start menu's J and the fight's Alt-X) |
+| | `Hall.Understood` | PoR's training-hall password reply; Curse has no such screen |
+| Window titles and prompts Curse does not print (6) | `Msg.DisplayTitle`, `LootTitle`, `ShopTitle`, `EndTitle`, `Msg.ViewPrompt`, `CombatMsg.ViewPrompt` | Curse's windows open with `root:1330` and no title, and its View menu has no prompt; the Client passes "" on Curse (`CampScreens.Display`, `VenueScreens.ItemPage`, `ClientPlayer` defeat box, `PartyMenuFlow` / `CombatItemScreens` View) |
+| Display switches (4) | `Msg.MonstersOn/Off`, `PortraitsOn/Off` | Curse's Alter line has Pics / Animation switches, own keys `Msg.CotabPicsOn/Off`, `CotabAnimationOn/Off` |
+| NPC share (1) | `Msg.TakesShare` | own keys `Msg.NpcHidesShare`, `NpcHis`, `NpcHer`, `NpcShareEnd` |
+| Overland (1) | `Msg.RiverBlocks` | PoR's overland tile map step 0x16EE3 (GONE); Curse has no tile map (§6), so `AreaLoop` never raises it |
+| Party menu (3) | `PartyMsg.KeepCharacter`, `AddExit`, `PortraitMenu` | Curse's create asks `PartyMsg.SaveCharacter`, its Add has its own source words (`PartyMsg.Add*`), the portrait menu is the icon editor (`PartyMsg.IconMenu1`–`5`) |
+| PoR effect handlers with no Curse routine that prints the text (22) | `CombatMsg.` `Rots`, `StatusRotsAway`, `Drained`, `DrainedLevels`, `DrainedOneLevel`, `StatusDeadForever`, `StatusDrainKilled` (5 copies), `StatusEscapes`, `HandlerRakes`, `HandlerStronger` (2 copies), `HandlerNeedsGiantStrength`, `HandlerHardier` | the PoR routines (0xFFF4, 0x10D7D, 0x1151A, 0x161CD, 0x11BB2, 0x11D8F, 0xEE8E) are GONE in the ledger: Curse has no handler with them |
+| | `CombatMsg.HandlerCharmGazes`, `EffectMsg.CharmGaze` (3 copies), `HandlerDiseased`, `HandlerHeldFast`, `HandlerSucksBlood`, `HandlerStartsTraining`, `EffectMsg.Reading`, `FearParalysis`, `FearWeakened`, `AuraParalysis` | the Curse partners exist (`tpov_00c2:5bee` for both Charm Gaze keys, `tpov_0064:2a19`, `tpov_00c2:44da`, `tpov_008d:45c6`, `tpov_00c2:42d0`, `:569e`, `:55f2`) but print nothing of PoR's (read: no string, or Curse's own texts, which have `EffectMsg.Cotab*` keys); the extra copies of PoR's bytes in Curse's GAME.OVR belong to Curse's own handlers |
 
 Curse-only strings (its own Display switches, training-hall switches, new menus) have no keys yet; they come with the
 Curse screens that print them.
@@ -237,6 +268,13 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
     → `:471d`), which needs a mask byte for every picture byte. The engine keeps a per-pixel see-through flag
     (`IndexedFrame.DrawTile`, `CombatArt.Draw(mirror)`), so the layout change draws the same and needs no port;
     the two ledger rows count W on this reading.
+  - **D (s151)**: the seed-0 demo fight in DOSBox-X EGA (3000 cycles, `MACHINE=ega`, video E) against the Client
+    (`fight_frames.py grab` on both, `d` at the first title, as `cotab-start-menu.md` "The demo fight with one seed"):
+    44 of the Client's 45 frames held 0.3 s or more are found pixel for pixel among DOSBox-X's (the one left is the
+    logged off-screen facing bug, the struck dragon, 1547 pixels). Two of the equal frames (Rustle attacking the black
+    dragon, DOSBox-X frames 685 / 688) hold a **mirrored masked icon**: Rustle (facing south-west toward the dragon,
+    so mirrored by `root:2df4`; icons face right in the art) at (104, 56) over the grey ground beside grass and a tree;
+    his see-through pixels show the ground in both. The dragon (facing east, as stored) is equal in eight frames.
 - **Under unicorn** (s116, `tools/scripts/cotab_backdrop_oracle.py`, fixture `cotab/backdrop-oracle.json`,
   `CotabBackdropProgramTests`): the three CGA maps on every byte (768 cases), the draw `tpov_0116:0184` on 750 made-up
   states (video byte 0 / 1 / 2, the band bytes, facing incl. odd values, hour 0–23 and any word, event byte; the fills
@@ -262,7 +300,8 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   Not comparable: save J (`--script 16 --pos 10,3,4 --map 16 --cell 0x4BC9=14`, a dungeon on disk 3). These test
   saves carry save A's wall-set words (DS:722E = 0), so the Load reads no map; DOSBox-X draws the backdrop (sky 0,
   SKY 252) over the empty map buffer, the Client has no map and prints NO VIEW. A real save in a 3D area always has
-  its wall sets, so play never meets this `[?]` (a dungeon comparison needs a save with the dungeon's wall sets).
+  its wall sets, so play never meets this (settled s151 by rule (b): a test-save artifact, not program behaviour; the
+  program loads the area's wall sets at entry, and a dungeon comparison would need a save that holds them).
 
   The afternoon sun (hours 14–18) is not seen in DOSBox-X: script 1 shows sky 0 at those hours. Its choice (read
   s117): the init $8014 stores $4BFE := 9 (colour 15, the white of event squares) and calls $9D7E, as does vector 0
@@ -476,8 +515,8 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
       space at its length, none at length 2; `Chrome.CurseLitSpan`); the Cast list keeps its row through the loop
       (`tpov_009d:04d5` sets its position word to −1 once), so after a cast it opens on the row picked (Cause Light
       Wounds lit in Cure's place; Find Traps, the last row, cast: the list back with its new last row lit, equal).
-      The lit span's count is zero-extended (`:0af4` `xor ah,ah`) into Copy. `[?]` not compared: Scribe with a scroll
-      (no scroll in these saves), a magic-user's Memorize. Rest and Magic were run from 80-prompt only; script 81 and
+      The lit span's count is zero-extended (`:0af4` `xor ah,ah`) into Copy. Scribe with a scroll and a magic-user's
+      Memorize (no scroll or magic-user in these saves) were compared afterwards, s132 below. Rest and Magic were run from 80-prompt only; script 81 and
       the inn camps run the same PROGRAM 9 (read, not run).
   - **Script 81 and the inn camps run, Scribe and a magic-user's Memorize (s132)**, against a fresh DOSBox-X boot
     (`--seed0 --trace`, SEEDPRB, EGA, 10000 cycles) and the Client with `--seed 870078620`, both sides' screens
@@ -540,7 +579,7 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   252; the Amiga-art backdrop is unchanged). The SKY sizes are checked on real data
   (`The_sky_pictures_have_the_sizes_the_backdrop_draw_places`).
 
-## 5. Not located yet `[?]`
+## 5. Not located, and what each turned out to be
 
 - **Temple heal list**: PoR's locator (a stride-41 array of exactly ten names) finds none; Curse's temple
   (`tpov_0042:0b11`, partner of 0x4F4E) is CHANGED-logic. Located since (`cotab-shops.md` §3): ten string[40]s at
@@ -595,10 +634,16 @@ in the program holds positions or terrain, so no `rules/overland.json` is writte
   some), a refusal, or a region: each region branch sets $4BE6 = 1 and the disk in $7F12, then `NEWECL` (80: 3, 37,
   49, 53, 64; 81: 16, 17, 21, 32, 69).
 - **Encounters on the road**: `GETTABLE` over script tables at $9D4B / $9D52 (monster and count by a d6 roll), and
-  $9C02, $9CE2, $9D02 for other per-location data `[?]` (not decoded).
+  $9C02 (the route table, below), $9CE2 and $9D02 (read s151 with `ecl.py --vm cotab dis`): **$9CE2** is 32 bytes of
+  tavern-tale numbers, read at four places (`GETTABLE [$9CE2], i, [$7F79]` then `GOSUB $8BBB`, which prints "YOU
+  OVERHEAR TAVERN TALE " + the number): index $4C91 (0–3, $88FD), 4 + $4C92 ($8A99), 8 + $4C93 ($89CE) and 24 + $4C97
+  ($8B08); the other entries are not read by script 80. **$9D02** is the shop price class by location (14 bytes:
+  0x10 ×2, 0x20, 0x10 ×2, 0x20, 0x40, 0x10 ×3, 0x08, 0x10 ×3; `GETTABLE [$9D02], [$4C9B], [$7F6D]` at $87B8, the cell
+  `cotab-shops.md` reads as the price class 8 / 16 / 32 / 64). The road encounters' tables $9D4B (monster ids
+  0x50 0x51 0x52 0x52 0x52 0x35 0x35) and $9D52 (counts 7 7 5 6 7 1 2) are indexed by the d6 roll in $7F79.
 
 With index 0 first, names and entries agree where they can be checked: 0 Tilverton (entry: refused), 9 Hap (entry:
-script 49, and coming back from 48 sets 9), 13 Myth Drannor (entry: script 64, and coming back from 64 sets 13). `[?]`
+script 49, and coming back from 48 sets 9), 13 Myth Drannor (entry: script 64, and coming back from 64 sets 13); the entries that disagree (4, 10, 12) are settled by the runs below (s117, s122).
 Index 4 (the Standing Stones' name) has the sewers branch (script 3) in the entry table, as do 10 and 12.
 
 Run headless (s117, `goldbox-tools ecl-run GAME 80 --vm ecl-cotab-1.3 --cell 0x4C9C=N`, the init vector; no trace
@@ -632,9 +677,9 @@ into an empty data segment and read at their own offsets; cells no file owns rea
 past its tables are owned (s101, `cotab-fight.md` "The arena"): terrain 64 and 65 are Curse's fords (DS:27A4–27AB, real
 entries), carried in `combatMap.json`'s terrain (0..65 under `cotab-1.3`), and attempt 6 of the AI step pattern's row
 6 (DS:02B8 + 36 = DS:02DC) is the ring-direction table's first byte, which `combatMap.json` owns. Row 0 of the step pattern and of the turn-undead table are not indexed. The spell table holds Curse's 100 ids
-(`SpellTable.Size`). Left out, each `[?]`, because Core's readers have PoR's shapes and Curse's routines differ:
+(`SpellTable.Size`). Left out of the kit (settled s151: each has a Curse reader of its own, below), because Core's readers have PoR's shapes and Curse's routines differ:
 
-- the experience table as PoR's `Experience` (Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63
+- the experience table as PoR's `Experience` (Curse's rows come from `rules/experience.json`; Core: PoR's flat class × 14 + level longints; Curse's rows are 0x63
   bytes, §4); Curse's Restoration gets its rows rebuilt from `rules/experience.json` (`CotabExperienceRows`, §4);
 - the level-stats tables (Core: PoR's 0x2AA87, THAC0 × 11, saves × 0x2D; Curse's `tpov_00fe:000f` is CHANGED-logic);
   the record recalculations read them another way, below;

@@ -164,13 +164,22 @@ public sealed class ExploreScreen : IScreen
             // Alt-X (0x1638E) works when the start word equals the program's copy of the debugging word (0x16374). The
             // Amiga program has no Alt-X (CombatScreen.AltKeys): under the Amiga art the AI's key check ignores it too.
             var program = game.Content.Program();
-            kit.AltXEnabled = () => !AmigaView.On && program?.Text("Fight.Password") is { Length: > 0 } word
-                && HallScreens.ParamStr1(player.ProgramWord) == word;
+            // Curse's Alt-X (tpov_008d:48d9) compares ParamStr(2) with the word DS:8C94 (the start menu's debug word,
+            // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
+            kit.AltXEnabled = () => !AmigaView.On && AltXAllowed(program, player.ProgramWord);
         }
         _commands = game.Art.Program.ExploreCommands is { Count: > 0 } c
             ? [.. c.Select(w => w.ToUpperInvariant())]
             : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
     }
+
+    /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
+    /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>).</summary>
+    internal static bool AltXAllowed(PorProgramData? program, string? tail) =>
+        program?.Text("Fight.Password") is { Length: > 0 } word
+            ? HallScreens.ParamStr1(tail) == word
+            : program?.Text("PartyMsg.DebugWord") is { Length: > 0 } debugWord
+                && CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), debugWord);
 
     public PorGame Game => _game;
 

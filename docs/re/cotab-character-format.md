@@ -4,7 +4,7 @@ Status: **layout verified** on every creature record shipped with CotAB DOS v1.3
 in `MON1CHA.DAX`..`MON6CHA.DAX`, the 6 characters of the shipped save `SAVE\CHRDATA1-6.SAV`), on files the program
 wrote in DOSBox-X (six PoR imports, a save with items), and by reading the program's own copy routines (the PoR
 import copies the 285-byte PoR record into this one field by field, so most offsets below are pinned by code, see
-`cotab-por-import.md`). Anything that only one source claims is `[?]`.
+`cotab-por-import.md`). Anything that only one source claims was once flagged unknown; none are left (s151).
 
 Tool: `tools/scripts/gbchar_cotab.py` (`char`, `items`, `effects`, `savegame`, `monsters`, `check`, `convert-por`,
 `verify-import`). PoR counterpart: `character-format.md`, `save-format.md`, `item-format.md`.
@@ -109,7 +109,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x122 | 2 | `attacks.*.bonus` | Natural damage bonus (s8) | Conv 0xA7 |
 | 0x124 | 1 | `ac_base` | Base AC, 60−x | Conv 0xA9 |
 | 0x125 | 1 | `attacks.str_bonus_allowed` | Strength adjusts hit/damage | Conv 0xAA; read by `tpov_00ed` 1317 / 13BA |
-| 0x126 | 1 | `random_id` | Creation random byte; duplicate check with the name. NPCs: CPIC picture `[?]` | Conv 0xAB; the Add menu compares name and this byte |
+| 0x126 | 1 | `random_id` | Creation random byte; duplicate check with the name. NPCs: CPIC picture (the NPC loader keeps the byte as stored; settled s151) | Conv 0xAB; the Add menu compares name and this byte |
 | 0x127 | 4 | `xp` | Experience | Conv 0xAC |
 | 0x12B | 1 | `item_usability_mask` | Sum of DS:3EA2[class] for classes held | Conv 0xB0; derived (`:03c6`) |
 | 0x12C | 1 | `hp.rolled` | HP without Constitution bonus | Conv 0xB1 |
@@ -192,7 +192,7 @@ split, the old-class levels 0x111, 0x14B, 0x191..0x194, 0x198.
   bytes unchanged and the recalculations index the same tables by them; class enum 0..17 as `character-format.md`).
   Races and classes a new CotAB character may take: "CotAB legality" in `cotab-por-import.md`.
 - status (0x195): 0 okay, 1 animated, 3 fled, 4 unconscious, 5 dying, 6 dead, 7 petrified, 8 gone (talonius
-  `C_Status`; 2 has no name there `[?]`).
+  `C_Status`; 2 has no name there; no code reaches it, settled s151).
 - **Spell ids**: 1..100. Ids 1..56 are PoR's spells in PoR's order: the 56 name strings of both programs are equal id
   for id (PoR DS:2912, CotAB DS:27E8, 41 bytes each; compared). The table at DS:37DC (16 bytes per id: +0 caster
   list 0 cleric / 1 druid / 2 magic-user / 3 special, +1 spell level) gives: 1-8 cleric 1, 9-21 magic-user 1, 22-28
@@ -363,7 +363,7 @@ PoR's other ability writers in Core are not reached on a Curse record: the Stren
 manual (PoR's handler 7), the giant-strength item routine (PoR's 128–139; Curse's 0x93 is its own) and PoR's spell
 routines 12 / 14 / 38 (Curse has its own routine table). Nothing differed: no port change.
 
-## Open `[?]`
+## Open items (s151: all settled)
 
 The clock cells $4BC6–$4BCC: CLOCK copies the seven words, the order of the fields in them is not read (the engine
-save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found); status 2; the NPC use of 0x126; 
+save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found: unused, settled s151); status 2 (unreachable); the NPC use of 0x126 (kept as stored); 

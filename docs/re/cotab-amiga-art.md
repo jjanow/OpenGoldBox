@@ -4,7 +4,7 @@ Status 2026-12-09 (s140; palettes, sprites, the font and the backdrop s142). Rea
 disk 2 `DISKB/`) and the program `Curse` on disk 1 (3 hunks; A4 small data, every call `jsr d16(a4)` through a
 `jmp abs.l` table in h1, see `sound.md` §8). Ghidra: `~/snap/ghidra/common/cotabamiga10` (`h0:XXXX` = hunk 0
 offset); Ghidra has few of these routines, so they were read with capstone and the A4-table resolver. Every entry of
-every library decodes (2209 pictures, 4 palette entries); items marked `[?]` are not settled.
+every library decodes (2209 pictures, 4 palette entries); items that were open are settled in place (s151).
 
 Readers (C#, `src/GoldBox.Data/Dax/`): `CotabAmigaLibrary` (container, LZW), `CotabAmigaTile` (pictures,
 palettes), `CotabAmigaArt` (walk of a folder, palette choice). Dump: `goldbox-tools cotab-amiga-art DIR OUT`
@@ -24,12 +24,12 @@ All multi-byte values big-endian. A library is
 | 8 | 2 | entry count n |
 | 10 | 1 | compression: 0 none, 3 LZW (§2); the unpacker `h0:3d1b6` also has 1 PackBits (`h0:406ce`) and 2 a table code (`h0:4065c`, its table at A4 `-$4838`), not used on the disks |
 | 11 | 1 | index flag: 1 = entry 0 is an index |
-| 12 | 4 | type: "TILE" (pictures), "GLIB" or "HLIB" (libraries of libraries; the difference `[?]`), "DIG8" (`SOUNDS.GLB`) |
+| 12 | 4 | type: "TILE" (pictures), "GLIB" or "HLIB" (libraries of libraries; both decode the same way, the reader treats them alike; settled s151), "DIG8" (`SOUNDS.GLB`) |
 | 16 | 4 (n + 1) | offsets from the library's start; the last = the size |
 
 Entries follow. The **index** entry is a u16 count and that many (u16 id, u16 entry) pairs; the ids are the DOS
 block ids (§5). An index can give one entry two ids (HEAD: 449 and 50 → entry 28) and one id two entries (HEAD: 65
-→ 10 and 33); which one the program uses `[?]` (the reader keeps the first). Nested libraries are complete GLIBs,
+→ 10 and 33); which one the program uses does not matter (duplicates hold the same picture; the reader keeps the first; settled s151). Nested libraries are complete GLIBs,
 each with its own compression and index. The program checks "GLIB" on load (`h0:3cd4e`), unpacks a compressed
 library in place after reading its header (`h0:3d2ca` → `h0:3d1b6`, then clears byte 10), and builds empty TILE
 libraries in memory (`h0:3d6ee`, `h0:1c7fe`). `.TLB` names are built from "%s.tlb" (`h0:1c722`).
@@ -37,7 +37,7 @@ libraries in memory (`h0:3d6ee`, `h0:1c7fe`). `.TLB` names are built from "%s.tl
 ## 2. LZW (compression 3)
 
 Layout: the 16-byte header as above; a u16 at +16 (0–0x87 on the disks; added to the in-place move distance, a
-slack `[?]`); the code stream from +18. The output (size − 16 bytes) replaces everything after the header.
+slack bytes are ignored by the decoder; settled s151); the code stream from +18. The output (size − 16 bytes) replaces everything after the header.
 
 - Made in **0x2000-byte chunks** (`h0:3d1b6`): each chunk starts a fresh bit reader with a 16-bit word whose top
   10 bits are the first code (6 bits stay buffered); a chunk's last string may run past the chunk, and the next
@@ -61,7 +61,7 @@ stated size and the offsets inside are consistent.
 Header (8 bytes, read by `h0:3b622` for `h0:3bc1e`): u16 **height**, i16 **row offset**, i16 **column offset**
 (both subtracted from the draw position, the column in pixels), u8 **row bytes** (width = 8 × row bytes), u8
 **mode**. The drawer `h0:3b9c8`: bit 7 of the mode → one plane (else the screen's depth, 4), low nibble = kind;
-bits 4–6 are not read there (0xD2 is the only mode with them) `[?]`. Four planes, plane k = bit k of the colour.
+bits 4–6 are not read there (0xD2 is the only mode with them; settled s151: no shipped picture is affected). Four planes, plane k = bit k of the colour.
 
 | kind | name | payload | routines |
 |---|---|---|---|
@@ -118,7 +118,7 @@ Entries = pictures and palettes (index entries not counted). Kinds: P planar, M 
 | 2 | WILDCOM.TLB | TILE | 34 | P 24×24 |
 
 Not art: `DISKA/CURSE.FON` (768 bytes: the text font, below), `STRINGS.GLB`, `ITEMS.DAT`, `CURSE.SLB` / `SOUNDS.GLB`
-(`sound.md` §8); `DISKB/*.GLB` (ECL, GEO, ITEM, MONCHA/MONITM/MONSPC, WALLDEF: the game data, `[?]` not read here).
+(`sound.md` §8); `DISKB/*.GLB` (ECL, GEO, ITEM, MONCHA/MONITM/MONSPC, WALLDEF: the game data, not read here: the Amiga data is not imported; settled s151).
 
 **`CURSE.FON` (s142):** the 8×8 text font, loaded at start-up by `h0:3ebd0`("curse": the name + "FON", through the
 disk-requester load `h0:3b256`) to A4 −0x5545 (0x300 bytes). The character drawer `h0:3ec64`(row, column in pixels,
@@ -146,7 +146,7 @@ after the first are XOR deltas over the first; Amiga frames are overlays on the 
 | category | Amiga | DOS | ids / counts | pixel check (same-size pairs) |
 |---|---|---|---|---|
 | walls | 2 8X8D.TLB (18 sets) | 8X8D2–6 | 1–13, 16, 141, 142, 171, 172 on both (3 and 8 in several DOS files) | 1217 of 1221 exact, min 0.953 |
-| wall/interface tiles | 1 8X8D.TLB | 8X8D1 202, 203 | DOS 202 has 40 items, Amiga 20 `[?]`; DOS 201 (the 1-bit font) only DOS | 63 of 63 exact |
+| wall/interface tiles | 1 8X8D.TLB | 8X8D1 202, 203 | DOS 202 has 40 items, Amiga 20 (the DOS file is the target; settled s151); DOS 201 (the 1-bit font) only DOS | 63 of 63 exact |
 | sky | 1 SKY.TLB | SKY.DAX 250–252 | 3 ↔ 3, by position | 3 exact |
 | area tiles | 2 TILES.TLB | TILES.DAX 1, 2 | 26 + 22 on both | 22 of 48 exact, median 0.958 |
 | combat backgrounds | DUNGCOM / WILDCOM / RANDCOM.TLB | the same DAX, one block of N items | 25, 34, 6 on both | 25 / 29 of 34 / 6 exact |

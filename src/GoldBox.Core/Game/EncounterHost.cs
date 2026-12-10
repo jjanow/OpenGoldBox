@@ -65,6 +65,21 @@ public sealed class EncounterHost : IEclHost
     public IEncounterData? Data { get; set; }
     public EncounterState State { get; } = new();
 
+    /// <summary>Where the program's sound calls go (Curse's overlay-load brackets in COMBAT).</summary>
+    public Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;
+
+    /// <summary>
+    /// Curse's bracket "if DS:5C06: command 255; unit head; if not DS:5C06: install CS:00D4" around each unit read in
+    /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md §6.2). PoR's COMBAT has none.
+    /// </summary>
+    private void OverlayLoad()
+    {
+        if (CotabSound)
+            Sound.OverlayLoad();
+    }
+
+    private bool CotabSound => Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+
     /// <summary>Walls of the current map, for the view distance. Null = no walls.</summary>
     public IWallMap? Map { get; set; }
     /// <summary>The current ECL block (DS:84DC), for the wall accessor's edge rule. Default: none (-1).</summary>
@@ -214,10 +229,12 @@ public sealed class EncounterHost : IEclHost
             spriteDrawn = m.GameMode == 4; // tpov_0110:074d(DS:7246, distance + 1)
         }
         ushort head = ReadHeadPicture(m);
-        // tpov_004c:0641: DS:8B85 (ENCMENU's flag) = 0 or DS:4FD9 ≠ 0. DS:4FD9 has no direct store in v1.3 (its one
-        // xref is this read; record-writes finds no overlapping store; an indirect one is not ruled out [?]; s150), so
-        // it stays 0 (Turbo Pascal zeroes the data segment's variables) and no close-up comes during the menu. PoR's
-        // monster-pictures cell $49FF is not Curse's (Curse's Pics flag DS:4FD7 is read only by its menu and the save).
+        // tpov_004c:0641: DS:8B85 (ENCMENU's flag) = 0 or DS:4FD9 ≠ 0. Nothing in v1.3 stores DS:4FD9 (s151: its bytes
+        // occur once, in this read; no address constant near it reaches a block move, var parameter or file read; no
+        // indexed store nearby; record-writes: no overlap). It is uninitialised data the System init does not clear,
+        // and DOSBox-X reads 0 there inside ENCMENU (golden trace encmenu's states): no close-up comes during the menu
+        // (cotab-ecl.md "The encounter draw"). PoR's monster-pictures cell $49FF is not Curse's (Curse's Pics flag
+        // DS:4FD7 is read only by its menu and the save).
         bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head) && distance == 0 && m.GameMode == 4
                        && !State.InEncounterMenu;
         if (closeUp)
@@ -392,6 +409,10 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public void Combat()
     {
+        // Curse tpov_003c:17e4 reads its units in overlay-load brackets (sound.md §6.2): one before the shop, temple,
+        // after-combat step or fight, one after it; in the fight branch the after-combat step itself runs inside the
+        // second bracket (timer out: a cue there never ticks, the install's tune 0 replaces it) and the third follows it.
+        OverlayLoad();
         if (!State.MonstersLoaded && !State.Duel)
         {
             if (Get(ShopFlag) == 1)
@@ -408,6 +429,7 @@ public sealed class EncounterHost : IEclHost
             {
                 AfterCombatStep();
             }
+            OverlayLoad();
         }
         else
         {
@@ -422,7 +444,12 @@ public sealed class EncounterHost : IEclHost
             // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3)
             if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
                 Memory.TypesText = true;
+            if (CotabSound)
+                Sound.OverlayLoadBegin(); // tpov_003c:17e4: the bracket encloses tpov_0045:17a2
             AfterCombatStep();
+            if (CotabSound)
+                Sound.OverlayLoadEnd();
+            OverlayLoad();
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
             if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && Outdoors)
