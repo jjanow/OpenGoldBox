@@ -22,11 +22,12 @@ the ECL handlers run in the `ecl-cotab-1.3` VM (11 golden traces match), and the
 58, 60 and 67 are ported in `cotab-spells.md`'s table, which cites them by DS:72BA index rather than by address.
 The 210 *reuse* and 136 *reuse + Curse layout* rows were not searched: they run PoR's port, on Curse's offsets.
 
-## Next
+## Done s149
 
-Give the ledger a Curse status column (W / P / U, as PoR's `routine-ledger.md`), filled for every row: W with the C#
-that ports it, P / U with what is missing. The 144 rows below come first. When no game routine is P or U, G6 is
-Playable; the specs' open `[?]` markers then decide G9.
+The ledger has its Curse status column (`cotab-routine-ledger.md` "Curse status", filled by
+`tools/scripts/ledger/cotab_status.py`): every game row is W, P, U or N with its evidence. The 144 rows below, and
+every other row the automatic pass left open, were checked by hand (`cotab_status_hand.py`); 11 game routines are
+P, none U. The list below is kept as the s144 record.
 
 ## The 144 routines cited nowhere
 

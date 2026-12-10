@@ -80,7 +80,8 @@ public sealed partial class PorGame
         Qol = player.Qol;
         var memory = new EclMemory(profile: content.VmProfile);
         // Curse: CotabFight's kit runs the fight as Curse's (FightProgram.Cotab: its start, arena, loop, menu and AI,
-        // docs/re/cotab-fight.md); the routines those call outside their units are still PoR's ports [?].
+        // docs/re/cotab-fight.md); the routines those call outside their units run PoR's ports where the code is the
+        // same, each graded in docs/re/cotab-routine-ledger.md (Curse St).
         var kit = Kit = PorFight.Kit(content);
         OutsideEffects = new EffectHandlers(Rng.Next, kit?.Names)
         {

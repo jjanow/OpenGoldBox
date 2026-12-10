@@ -74,7 +74,7 @@ public sealed class GameModule : IGameContent
 
     /// <summary>
     /// The handler sets the game host plays: PoR's, and Curse's since its host loads a save into play
-    /// (<c>PorGame.FromCotabSave</c>; G6, the rest of its screens still PoR's). SotSB's runs in the headless VM only.
+    /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St). SotSB's runs in the headless VM only.
     /// </summary>
     public static bool Playable(EclProfile profile) => profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab;
 

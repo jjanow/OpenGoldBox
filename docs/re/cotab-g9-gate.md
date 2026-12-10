@@ -95,7 +95,11 @@ in a shipped game:
 **Known gaps handed to G6** (not markers of a read routine, so not G9's): the Core readers in PoR's shapes that get no
 Curse data (PoR's experience table, the level-stats tables; `cotab-program-tables.md` "Left out") and "the parts not
 yet ported from Curse's program stay PoR's" (`FightKit`, `PorGame`): which PoR ports still run on Curse and differ is
-the routine ledger's status column (PLAN Next items 1–2, `cotab-port-audit.md`'s 144 routines).
+the routine ledger's status column (PLAN Next items 1–2, `cotab-port-audit.md`'s 144 routines). **Graded s149**: the
+ledger's Curse St column covers both, row by row. The level-stats reader `tpov_00fe:000f` and the record
+recalculations run Curse's ports (`CotabPorImport`, `CotabProgram.LevelTables`), training `tpov_00a7:4d07` /
+`:4ae0` is `CotabTraining` and Restoration reads Curse's experience rows (`CotabExperienceRows`); the fight's callees
+outside its units are each graded. What is left is the ledger's P list (`cotab-routine-ledger.md` "Curse status").
 
 **Result (s148): no `[?]` that changes play is left in the Curse specs.** The G9 gate itself is checked; v2.0.0 still
 waits for G6 (Curse declared Playable, PLAN Next items 1–2) and the user's yes (decisions s87, s144).

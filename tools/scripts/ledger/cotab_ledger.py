@@ -55,7 +55,8 @@ CURSE_NOTES = {
     'tpov_00fe:0eed': 'class change: new class pick and qualification check (dual class)',
     'tpov_00fe:13d1': 'reads the level at class change (`cotab-character-format.md`)',
     'tpov_0130:023e': 'ECL trace with the opcode names (debug mode) [?]',
-    'tpov_00af:10a6': 'item record debug display [?]',
+    'tpov_00af:10a6': 'item record debug display: unreachable (V is no hotkey; the list loops on extended keys; '
+                      'DOSBox-X s148, cotab-items.md)',
     'root:61ea': 'file-name clean-up (cotab13 README)',
     # s83, from calls and data only (not read whole): [?] until a port reads them
     'tpov_009d:2338': 'camp FIX (`cotab-fix.md`)',

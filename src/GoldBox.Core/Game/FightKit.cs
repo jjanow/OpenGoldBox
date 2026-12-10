@@ -4,8 +4,8 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// Whose fight routines a <see cref="Fight"/> follows where the programs differ (docs/re/cotab-fight.md): Pool of
-/// Radiance v1.3, or Curse of the Azure Bonds v1.3 (its fight loop <c>tpov_0057</c> and start <c>tpov_005d</c>). Parts
-/// not yet ported from Curse's program stay PoR's `[?]`.
+/// Radiance v1.3, or Curse of the Azure Bonds v1.3 (its fight loop <c>tpov_0057</c> and start <c>tpov_005d</c>). Where
+/// Curse's code is PoR's, PoR's port runs; docs/re/cotab-routine-ledger.md grades each Curse routine (Curse St).
 /// </summary>
 public enum FightProgram { Por, Cotab }
 
