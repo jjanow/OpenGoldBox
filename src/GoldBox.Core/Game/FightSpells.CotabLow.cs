@@ -181,7 +181,7 @@ public sealed partial class FightSpells
                 saved = true;
             ushort minutes = Duration(spell);
             Effects.AddEffectWithMessage(t, info.Effect, minutes, CasterLevel(spell), false, saveByte, saved,
-                EffectEvent.EffectGained, EffectTexts.ForSpell(spell));
+                EffectEvent.EffectGained, SpellText(spell));
         }
     }
 

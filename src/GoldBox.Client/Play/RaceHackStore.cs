@@ -53,7 +53,7 @@ public sealed class RaceHackStore
             int i = _members.FindIndex(m => m.Name == c.Name);
             if (i < 0)
                 continue;
-            if (c[PartyTools.Race] == PartyTools.Human)
+            if (c[PartyTools.Race] == PartyTools.HumanOf(c))
             {
                 PartyTools.RestoreRace(c, _members[i].Race);
                 n++;

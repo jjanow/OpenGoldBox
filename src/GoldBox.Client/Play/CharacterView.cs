@@ -641,9 +641,10 @@ public static class CharacterView
     }
 
     /// <summary>The game-speed pause of the venue's game: PoR's PauseOnly (× 225 ms; the Amiga's × 100), Curse's only
-    /// one <c>root:57f9</c> (× 100 ms, <see cref="CampContext.CotabHold"/>).</summary>
+    /// one <c>root:57f9</c> (× 100 ms, <see cref="CampContext.CotabHold"/>); SotSB's row message <c>tpov_0151:16e3</c>
+    /// waits <c>root:5ff7</c>, Delay(DS:67D6 × 100) ms, Curse's (read s158).</summary>
     private static TimeSpan Hold(TradeContext t) =>
-        t.Cotab ? CampContext.CotabHold(t.GameSpeed) : AmigaView.MessagePause(t.GameSpeed);
+        t.Cotab || t.Sotsb ? CampContext.CotabHold(t.GameSpeed) : AmigaView.MessagePause(t.GameSpeed);
 
     /// <summary>PauseOnly (START 0x7E4E): DS:49E2 × 225 ms, no key (the Amiga's Sell / Id: hunk 10 +0x6096 / +0x64A0,
     /// speed · 100 ms).</summary>

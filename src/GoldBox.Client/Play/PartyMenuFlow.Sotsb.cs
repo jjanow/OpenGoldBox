@@ -28,6 +28,11 @@ public sealed class SotsbMenuHooks
     /// <summary>The title menu's time-out at start-up (DS:8A63 = 3000 hundredths), or null: no title menu.</summary>
     public TimeSpan? TitleTimeOut { get; set; }
 
+    /// <summary>The title menu comes after a demo run (root:008b's loop, after the title <c>tpov_0047:0571</c> and the
+    /// key drain root:733f): its prompt is root:006E (<c>PartyMsg.SotsbDemoPrompt</c>) and the two title lines are not
+    /// written.</summary>
+    public bool TitleAfterDemo { get; set; }
+
     /// <summary>The training routine on the program's data segment (<see cref="SotsbTraining"/>), or null without it
     /// (Train refused).</summary>
     public SotsbTraining? Training { get; init; }
@@ -101,12 +106,13 @@ public sealed partial class PartyMenuFlow
     /// <summary>
     /// The title menu (root:008b): <c>tpov_016b:03c9</c> with the prompt root:0055 (blanks) and the words root:0064
     /// (<c>PartyMsg.TitleWords</c>), colours 13 / 10 / 15, under the time-out DS:8A63 that answers D (DS:8A67); the two title lines
-    /// root:0005 / root:002D at (0, 22) / (0, 23) in colour 0 on 10. True: D, the demo (DS:67E9 = 1).
+    /// root:0005 / root:002D at (0, 22) / (0, 23) in colour 0 on 10. True: D, the demo (DS:67E9 = 1). After a demo run
+    /// (<paramref name="afterDemo"/>, root:008b's loop) the prompt is root:006E and no title line is written.
     /// </summary>
-    private bool SotsbTitleMenu(TimeSpan timeOut)
+    private bool SotsbTitleMenu(TimeSpan timeOut, bool afterDemo = false)
     {
-        var line1 = ST("SotsbTitleLine1");
-        var line2 = ST("SotsbTitleLine2");
+        var line1 = afterDemo ? null : ST("SotsbTitleLine1");
+        var line2 = afterDemo ? null : ST("SotsbTitleLine2");
         var words = (ST("TitleWords") ?? "PLAY DEMO").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length != 2)
             return false;
@@ -118,7 +124,7 @@ public sealed partial class PartyMenuFlow
             lines.Add((23, 0, line2, 0, 10));
         var answer = ask(new ChoiceRequest(null, words, false, CotabTitle.Play)
         {
-            MenuPrompt = ST("TitlePrompt") ?? "", MenuPromptColour = 13, PromptAsIs = true, TimeOut = (timeOut, CotabTitle.Demo),
+            MenuPrompt = (afterDemo ? ST("SotsbDemoPrompt") : ST("TitlePrompt")) ?? "", MenuPromptColour = 13, PromptAsIs = true, TimeOut = (timeOut, CotabTitle.Demo),
             BlankScreen = true, BlankLines = lines,
         });
         return answer is int i && CotabTitle.StartsDemo(i);
@@ -144,7 +150,9 @@ public sealed partial class PartyMenuFlow
         if (hooks.Hall is null && hooks.TitleTimeOut is { } timeOut)
         {
             hooks.TitleTimeOut = null;
-            if (SotsbTitleMenu(timeOut))
+            bool afterDemo = hooks.TitleAfterDemo;
+            hooks.TitleAfterDemo = false;
+            if (SotsbTitleMenu(timeOut, afterDemo))
             {
                 // The demo (root:0262…): disk 2, game speed 9, no start menu; the area loop starts script 3.
                 var demo = hooks.NewGame(new EclParty(), true);

@@ -170,8 +170,11 @@ public sealed class ClientResources
             SpellName = names is { Count: > 0 }
                 ? id => id >= 1 && id <= names.Count && names[id - 1] is { Length: > 0 } n ? n : null
                 : id => id is >= 1 and <= 56 ? Ds(SpellNamesDs + 41 * (id - 1)) : null,
+            // SotSB's heading (tpov_0113:03ff): the ordinal DS:09E1 + 4·level and the word DS:09DA ("1st Level").
             LevelName = keyed is not null
-                ? l => keyed.TryGetValue(CotabTextCatalog.SpellLevelKey + l, out var w) ? w : null
+                ? l => keyed.TryGetValue("Msg.SotsbSpellOrdinal" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), out var o)
+                    && keyed.TryGetValue("Msg.SotsbSpellLevelWord", out var lw) ? o + lw
+                    : keyed.TryGetValue(CotabTextCatalog.SpellLevelKey + l, out var w) ? w : null
                 : l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
             Gender = Named(GenderDs, 7, CotabTextCatalog.GenderKey),
             Race = Named(RaceDs, 10, CotabTextCatalog.RaceKey),

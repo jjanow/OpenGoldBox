@@ -31,7 +31,24 @@ asks the title menu first (`PartyMenuFlow.SotsbTitleMenu`: `ChoiceRequest.BlankL
 demo starts `SotsbNewGame(demo: true)` (script 3). The area loop `tpov_0050:3db9` runs only the script's entry with
 DS:67E9 set (the command loop at :3e95 runs with it clear) and returns; START then shows the title again and the title
 menu with 10 s (s157: `EclVm.DemoEntryRan` ends the Client's loop, `Program.SotsbMenuAfter` shows `SotsbTitleScreen`;
-`SotsbStartMenuFlowTests.The_demo_ends_the_area_loop_after_its_entry`). View's S lists on the start menu take SotSB's
+`SotsbStartMenuFlowTests.The_demo_ends_the_area_loop_after_its_entry`).
+
+**After the demo (read and DOSBox-X s158, lane C).** root:008b's loop after `tpov_00a1:07c2`, with DS:67E9 set:
+root:7e60(DS:19C4), the title `tpov_0047:0571` (all five pages; its end clears the screen), root:7f0b, the key drain
+root:733f (keys pressed during the title are thrown away), then `tpov_016b:03c9` with DS:8A63 = 1000, DS:8A67 = 'D',
+the prompt **root:006E "Secret of the Silver Blades "** (not the start-up blanks root:0055) and the words root:0064,
+colours 13 / 10 / 15, and **no title lines** (root:575d is called only at start-up). DS:67E9 := answer = 'D': the time-out
+runs the demo again (no start menu), P clears it and the start menu follows. The Client had the start-up prompt and
+the two green lines; fixed (`SotsbMenuHooks.TitleAfterDemo`, set by `Program.SotsbMenuAfter`; test
+`SotsbStartMenuFlowTests.The_title_menu_after_a_demo_has_the_demo_prompt_and_no_title_lines`).
+Compared: DOSBox-X (EGA, 3000 cycles, BLADES.CFG silent) and the Client, each on Xvfb, the title skipped with Space,
+D, then a shot every 5 s (`dosbox_xvfb.sh shot` / `client_xvfb.sh shot`), each reduced to 320 × 200 EGA indices as
+`sotsb_frame_cells.py` does: the five title pages after the demo (logo, castle, name, names, credits) and the menu
+frame equal on both sides (0 differing pixels each; the start-up title menu too); the menu stood one to two shots
+(5–10 s) and the demo then started again on both. Client: P pressed during the post-demo title ended the title and
+the menu still came up and timed out into the demo (the drain). The title's page waits differ by the sound mode only
+(silent n, music n / 4, §1a). `[?]` the menu's 10 s with the music on (the title's end stops the driver, function 3,
+so the DOS clock is taken to run at its normal rate again; not measured with `P`). View's S lists on the start menu take SotSB's
 castable test (`PartyMenuFlow.ViewSpells`, s157).
 
 ## 1a. The title `tpov_0047:0571`

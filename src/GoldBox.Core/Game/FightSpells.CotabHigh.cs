@@ -295,7 +295,7 @@ public sealed partial class FightSpells
                 ? (ushort)(6 + 3 * CotabCasterLevel(Current, 6, UsingItem))
                 : Duration(spell);
             Effects.AddEffectWithMessage(t, 0x88, minutes, 0, false, 1, saved, EffectEvent.EffectGained,
-                EffectTexts.ForSpell(spell));
+                SpellText(spell));
         }
     }
 
@@ -322,7 +322,7 @@ public sealed partial class FightSpells
                 continue;
             bool saved = Effects.SavingThrow(t, 4, 0);
             Effects.AddEffectWithMessage(t, 0x23, Duration(0x52), 0, false, 1, saved, EffectEvent.EffectGained,
-                EffectTexts.ForSpell(spell));
+                SpellText(spell));
         }
     }
 
@@ -342,7 +342,7 @@ public sealed partial class FightSpells
             if (k is 'H' or 'C')
             {
                 Effects.AddEffectWithMessage(c, k == 'H' ? (byte)0x32 : (byte)0x36, Duration(0x55), 0, false, 0, false,
-                    EffectEvent.EffectGained, EffectTexts.ForSpell(spell));
+                    EffectEvent.EffectGained, SpellText(spell));
                 Effects.AddEffectWithMessage(c, Sotsb ? (byte)0x70 : (byte)0x8F, Duration(0x55), 0, false, 0, false); // SotSB tpov_0113:4bc9: 0x70
                 return;
             }
@@ -363,7 +363,7 @@ public sealed partial class FightSpells
         F.DamageFlags = 0x40;
         byte id = Effects.SavingThrow(t, 4, 0) ? (byte)0x2A : (byte)0x1B;
         Effects.AddEffectWithMessage(t, id, Duration(0x56), 0, false, 0, false, EffectEvent.EffectGained,
-            EffectTexts.ForSpell(spell));
+            SpellText(spell));
         if (EffectHandlers.FindEffect(t, id) is not null)
             Effects.CallHandler(id, t, null, false);
         Resolve(spell, 0, true, 0, 0, caster);

@@ -1111,7 +1111,9 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   rebuild in ScrollView 0x310D0 (0x3111B–0x311B8: every creature in play with an icon in view, frame 0 pushed at
   0x3119F) and the cell redraw 0x30A0F that ScrollView always makes for its (x, y) (the creature on that cell, frame 0
   at 0x30AB7). So between the pose and the end 0x142C5 the attacker stands again only when a ScrollView rebuilds the
-  view or names its cell:
+  view or names its cell. A cast's pose has no Delay at all (PoR 0x27E00, Curse `0b3f`, SotSB `tpov_0113:1647`): the
+  flight's first ScrollView(…, 255) rebuilds at once, so it shows only for the machine's drawing time and the Client
+  holds it 0 ms (SotSB read s158: `sotsb-spells.md` §16):
   - **A missile** (0x14EAB at 0x14152 / 0x1417E, after the Delay(100)): the moving icon's first ScrollView(…, 255)
     always rebuilds, so the thrower stands for the whole flight and the messages after it (**D**: the darts of
     Darkstar and Phineas under Quick, ~30 frames per throw). A sling's flight the same.

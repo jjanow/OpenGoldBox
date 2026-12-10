@@ -4,6 +4,9 @@
 Run with ``python3 -I``; needs python3-xlib, numpy and Pillow. Only ever point it at a private Xvfb display.
 
     sotsb_frame_cells.py grab :N dosbox|client OUT.npz SECONDS   frames reduced to 320 x 200 EGA indices, kept when changed
+    sotsb_frame_cells.py seq DOSBOX.npz CLIENT.npz               the distinct frames of two grabs in order, each DOSBox-X
+                                                                  frame matched to its closest Client frame (pixels that
+                                                                  differ; 0 = equal); Client frames with no twin listed
     sotsb_frame_cells.py lookup DOSBOX.npz CLIENT.npz            every 24 x 24 cell of the 7 x 7 map window of each
                                                                   DOSBox-X fight frame looked up among the Client's fight
                                                                   cells and their mirrors (facing); misses per frame
@@ -85,9 +88,31 @@ def lookup(dfile, cfile):
     print(n, 'DOSBox-X fight frames')
 
 
+def seq(dfile, cfile):
+    def distinct(path):
+        z = np.load(path)
+        out = []
+        for f, t in zip(z['frames'], z['times']):
+            if not out or (out[-1][0] != f).any():
+                out.append((f, t))
+        return out
+    d, c = distinct(dfile), distinct(cfile)
+    print('dosbox', len(d), 'client', len(c))
+    for i, (f, t) in enumerate(d):
+        j = min(range(len(c)), key=lambda k: int((c[k][0] != f).sum()))
+        n = (c[j][0] != f)
+        rows = f' rows {n.nonzero()[0].min()}-{n.nonzero()[0].max()}' if n.any() else ''
+        print(f'd{i} t={t:.2f} -> c{j} t={c[j][1]:.2f} differ {int(n.sum())}{rows}')
+    for j, (f, t) in enumerate(c):
+        if all((f != g).any() for g, _ in d):
+            print(f'c{j} t={t:.2f} has no DOSBox-X twin')
+
+
 if __name__ == '__main__':
     if len(sys.argv) == 6 and sys.argv[1] == 'grab':
         grab(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]))
+    elif len(sys.argv) == 4 and sys.argv[1] == 'seq':
+        seq(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 4 and sys.argv[1] == 'lookup':
         lookup(sys.argv[2], sys.argv[3])
     else:

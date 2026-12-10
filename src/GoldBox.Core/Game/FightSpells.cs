@@ -612,7 +612,7 @@ public sealed partial class FightSpells : IFightSpells
                 Effects.NonWeaponDamage(t, damage, info.Save, saved);
             if (info.Effect > 0)
                 Effects.AddEffectWithMessage(t, info.Effect, Duration(spell), level, onRemove, info.Save, saved,
-                    EffectEvent.EffectGained, EffectTexts.ForSpell(spell));
+                    EffectEvent.EffectGained, SpellText(spell));
         }
         F.DamageFlags = 0;
     }
@@ -883,7 +883,7 @@ public sealed partial class FightSpells : IFightSpells
             if (t[EffectHandlers.CreatureType] > 1 || t[EffectHandlers.Size] > 1)
                 saved = true;
             Effects.AddEffectWithMessage(t, info.Effect, Duration(spell), CasterLevel(spell), false, info.Save, saved,
-                EffectEvent.EffectGained, EffectTexts.ForSpell(spell)); // text 0x287DD
+                EffectEvent.EffectGained, SpellText(spell)); // text 0x287DD
         }
     }
 

@@ -121,8 +121,8 @@ public sealed class PartyWatch
     public int ToppedUp { get; private set; }
     public int QuickCleared { get; private set; }
 
-    /// <param name="recalculate">Curse's record recalculation (<c>tpov_00ed:0c20</c>) after an ammunition top-up; null =
-    /// PoR's weight word as START 0x1758 rebuilds it.</param>
+    /// <param name="recalculate">Curse's record recalculation (<c>tpov_00ed:0c20</c>) or SotSB's (<c>tpov_0151:2141</c>)
+    /// after an ammunition top-up; null = PoR's weight word as START 0x1758 rebuilds it.</param>
     public void Tick(EclParty? party, bool inCombat, ClientSettings? s, Action<EclCharacter>? recalculate = null)
     {
         Identified = ToppedUp = QuickCleared = 0;
@@ -148,11 +148,11 @@ public sealed class PartyWatch
             _counts.Clear();
         if (s.AutoAmmoAmount > 0 && !inCombat)
             foreach (var c in party.Members)
-                if (PartyTools.TopUpAmmo(c, s.AutoAmmoAmount, s.AutoAmmoMaxPlus) is var n and > 0)
+                if (PartyTools.TopUpAmmo(c, s.AutoAmmoAmount, PartyTools.IsSotsb(c) ? s.AutoAmmoMaxPlusSotsb : s.AutoAmmoMaxPlus) is var n and > 0)
                 {
                     ToppedUp += n;
                     if (recalculate is not null)
-                        recalculate(c); // Curse: its own recalculation (weight 0x187 and the rest)
+                        recalculate(c); // Curse, SotSB: its own recalculation (the weight word and the rest)
                     else
                         Carrying.RecalculateWeight(c); // the weight word 0x102, as START 0x1758 would rebuild it
                 }

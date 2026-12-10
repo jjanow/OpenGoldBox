@@ -196,6 +196,9 @@ def main():
             for lv in range(1, 10):
                 img[f'Msg.SotsbSpellOrdinal{lv}'] = (SOTSB_DS + org + 4 * lv, f'spell list heading, ordinal (DS:{org:04X}+4*level)')
             img['Msg.SotsbSpellLevelWord'] = (SOTSB_DS + word, 'spell list heading, the word after the ordinal')
+    # the camp's Memorize / Scribe question tpov_00e1:10a7 / :0e92: the verb, then " these spells?" (s158)
+    for k, o in (('MemorizeWord', 0x065C), ('ScribeWord', 0x0666), ('TheseSpells', 0x03C8)):
+        img[f'Msg.Sotsb{k}'] = (SOTSB_DS + o, 'camp Memorize / Scribe question')
     for k in (f'Msg.SpellLevel{lv}' for lv in range(1, 10)):
         left[k] = 'SotSB builds the heading from two strings (Msg.SotsbSpellOrdinalN + Msg.SotsbSpellLevelWord)'
     for k, o in COTAB_SINGLE.items():
@@ -254,7 +257,30 @@ def main():
                  ('Body', 0x370)):
         own[f'Msg.SotsbAge{k}'] = 0xB3EB + o
     for k, o in (('Is', 0x1B4D), ('Gains', 0x204D), ('Poisoned', 0x2A51), ('Healed', 0x1C4D), ('Slowed', 0x2863),
-                 ('GiantStrength', 0x32ED)):
+                 ('GiantStrength', 0x32ED),
+                 # the spell routines' words after "is " (s158, SotsbEffectTexts.BySpell)
+                 ('Blessed', 0x224D),
+                 ('Cursed', 0x2273),
+                 ('Affected', 0x1D4D),
+                 ('Protected', 0x1F4D),
+                 ('ResistCold', 0x23A3),
+                 ('Friendly', 0x243B),
+                 ('Shielded', 0x24AD),
+                 ('Held', 0x29DF),
+                 ('ResistFire', 0x251F),
+                 ('Silenced', 0x2545),
+                 ('Charmed', 0x23C9),
+                 ('Duplicated', 0x264F),
+                 ('WeakenedSpell', 0x2675),
+                 ('Blind', 0x270D),
+                 ('Diseased', 0x2733),
+                 ('Prayer', 0x296D),
+                 ('Blinking', 0x27A5),
+                 ('Hastened', 0x27F1),
+                 ('Highlighted', 0x2CB1),
+                 ('Invisible', 0x25DD),
+                 ('Confused', 0x2759),
+                 ('Stunned', 0x31E3)):
         img[f'EffectMsg.Sotsb{k}'] = (SOTSB_DS + o, 'effect handler text')
     # the character page tpov_0100:0041 / :078e (tpov_0100:0000 is GAME.OVR 0x27161; s156 lane P) and the after-combat
     # summary tpov_0072:09d7 ("no " at CS:09D3; "The party has found " DS:0310, "treasure!" DS:0326)

@@ -68,6 +68,10 @@ public sealed class SotsbTraining
         D(Experience + cls * ExperienceStride + index * 4) | D(Experience + cls * ExperienceStride + index * 4 + 1) << 8
         | D(Experience + cls * ExperienceStride + index * 4 + 2) << 16 | D(Experience + cls * ExperienceStride + index * 4 + 3) << 24;
 
+    /// <summary>The experience table's cell of class <paramref name="cls"/> at <paramref name="level"/> (DS:5064 +
+    /// 0xBB·class + 4·level, a long): the threshold of that level; −1 after the class's last level (other data further on).</summary>
+    public int ExperienceFor(int cls, int level) => Xp(cls, level);
+
     private static sbyte S(byte b) => unchecked((sbyte)b);
 
     private static int RecordXp(byte[] r) => r[0x12C] | r[0x12D] << 8 | r[0x12E] << 16 | r[0x12F] << 24;

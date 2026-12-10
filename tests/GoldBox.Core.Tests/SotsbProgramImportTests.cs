@@ -115,6 +115,15 @@ public sealed class SotsbProgramImportTests
         Assert.Equal("is coughing", texts["CombatMsg.HandlerCoughing"]);
         Assert.Equal("paralyzed by poison", texts["EffectMsg.SotsbParalyzedByPoison"]);
         Assert.Equal("Giant Strength", texts["EffectMsg.SotsbGiantStrength"]);
+        // the spell routines' words (s158, SotsbEffectTexts.BySpell; DOSBox-X: Protection From Good "is Protected")
+        Assert.Equal("Protected", texts["EffectMsg.SotsbProtected"]);
+        Assert.Equal("Affected", texts["EffectMsg.SotsbAffected"]);
+        Assert.Equal("Resistant to Cold", texts["EffectMsg.SotsbResistCold"]);
+        Assert.Equal("STUNNED", texts["EffectMsg.SotsbStunned"]);
+        // the camp's Memorize / Scribe question (tpov_00e1:10a7)
+        Assert.Equal("Scribe", texts["Msg.SotsbScribeWord"]);
+        Assert.Equal("memorize", texts["Msg.SotsbMemorizeWord"]);
+        Assert.Equal(" these spells?", texts["Msg.SotsbTheseSpells"]);
         Assert.Equal("is looking very old", texts[GoldBox.Core.Game.SotsbAging.Warning]);
         Assert.Equal("dies from age", texts[GoldBox.Core.Game.SotsbAging.Dies]);
         Assert.Equal("'s body for valuables.", texts[GoldBox.Core.Game.SotsbAging.Body]);
@@ -128,9 +137,9 @@ public sealed class SotsbProgramImportTests
         var words = p.ItemWords();
         Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count + words.Count, texts.Count);
         Assert.Equal(489, SotsbTextCatalog.Overlay.Count); // 378 + the start menu's 6, the title's 22 credits, the temple's and Buy's 20, the swallow's 3, the effect handlers' 9, the ageing's 11, the fight's own 5, Modify's words, Delayed Blast Fireball's 3, the breath's 3 (s156) the item use's oops, the bundle's list title, the pool Take's question and the camp Fix's 7 (s157)
-        Assert.Equal(111, SotsbTextCatalog.Image.Count); // + the effect handlers' 6 DS strings (s156), the ageing prompt DS:0B54 (s157)
-        Assert.Equal(136, SotsbTextCatalog.OwnKeys.Count); // + CombatMsg.SotsbLeftInVault (s156 lane F3), CombatMsg.SotsbScrollOops, Msg.SotsbInBundle, Msg.SotsbAgeContinue, Msg.WillYouTake (a leading space Curse's lacks), the camp Fix's 7 Msg.SotsbFix* (s157)
-        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 135, SotsbTextCatalog.PairedWithCotab);
+        Assert.Equal(136, SotsbTextCatalog.Image.Count); // + the effect handlers' 6 DS strings (s156), the ageing prompt DS:0B54 (s157), the spell routines' 22 words and the camp question's 3 (s158)
+        Assert.Equal(161, SotsbTextCatalog.OwnKeys.Count); // + the spell routines' 22 words and the camp question's 3 (s158); + CombatMsg.SotsbLeftInVault (s156 lane F3), CombatMsg.SotsbScrollOops, Msg.SotsbInBundle, Msg.SotsbAgeContinue, Msg.WillYouTake (a leading space Curse's lacks), the camp Fix's 7 Msg.SotsbFix* (s157)
+        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 160, SotsbTextCatalog.PairedWithCotab);
         // The title screen (root:008b): start word, two lines, the menu's prompt and words, the demo loop's prompt, in
         // the code segment's order.
         Assert.Equal([0x0, 0x5, 0x2D, 0x55, 0x64, 0x6E], new[] { "PartyMsg.StartWord", SotsbTextCatalog.TitleLineKey + 1,

@@ -80,8 +80,19 @@ public sealed class CampContext
     /// "is affected" 0.39 s at speed 4), resting or not: <c>tpov_00ed:1788</c>'s pause is <c>root:57f9</c> whatever
     /// DS:7598 holds (s117).</summary>
     public OutsideEffectMessages OutsideMessages(bool resting) =>
-        new(Dialog.Text, Dialog.Ask, () => Memory.GameSpeed, Resources.CombatTexts, () => resting, Cue, () => Trade.FrameTextBox(true),
-            Trade.HoldRosterName, Trade.RosterDrawn, CotabCast ? CotabHold : null);
+        new(Dialog.Text, Dialog.Ask, () => Memory.GameSpeed, Resources.CombatTexts, () => resting, Cue, BoxBeforeMessage,
+            Trade.HoldRosterName, Trade.RosterDrawn, CotabCast || Sotsb ? CotabHold : null);
+
+    /// <summary>The box before a message: START 0x16EC's frame; SotSB's line routine <c>tpov_0151:173f</c> outside a
+    /// fight blanks (1, 17)–(38, 22) and draws no frame, so a spell list stays under it (DOSBox-X s158: Read Magic from a
+    /// scroll), and holds <c>root:5ff7</c> (Curse's).</summary>
+    internal void BoxBeforeMessage()
+    {
+        if (!Sotsb)
+            Trade.FrameTextBox(true);
+        else if (LastPage is { } page)
+            Trade.ShowPageCleared(page);
+    }
 
     /// <summary>Curse's message hold <c>root:57f9</c>: Delay(DS:4FC2 × 100) ms (PoR's PauseOnly is × 225; the Amiga's
     /// timed pause is the same 100, <see cref="AmigaView.TimedPause"/>).</summary>
@@ -202,7 +213,10 @@ public static class SpellLists
             // Curse: Memorize's book (mode 2) gets root:15c2's frame, no rule under the title (tpov_00af:347c)
             Spell = Layout(who, text, suffix, action is not null, box) with
             {
-                NoTitleRule = spells.CotabCastable is not null && action == Msg.MemoriseAction,
+                // SotSB tpov_0100:3b5a: root:1ec1, the whole-screen frame (no rule; DOSBox-X s158), or root:1d8e for its
+                // third argument 2 [?] (which list passes 2 not read: Memorize keeps the rule)
+                NoTitleRule = spells.CotabCastable is not null && action == Msg.MemoriseAction
+                    || spells.SotsbCastable is not null && action != Msg.MemoriseAction,
             },
         };
         return (request, ids, labels);
@@ -838,41 +852,52 @@ public static class CampScreens
         while (true)
         {
             char k = Menu(c, line, null);
-            switch (k)
+            // SotSB tpov_00e1:1757 keeps DS:8A61 after its menu and sets it back after the command (a list or yes/no in
+            // between moved it): the menu opens again on that word (DOSBox-X s158: Scribe lit after Scribe's question).
+            int? word = c.Sotsb ? c.Highlight?.Index : null;
+            try
             {
-                case '<' or '>' or '=':
-                    continue;
-                case 'C' when c.Sotsb && c.Cast is null:
-                    c.Refuse?.Invoke("cast");
-                    break;
-                case 'M' or 'S' or 'D' when c.Sotsb && c.Cast is null:
-                    // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
-                    // DS:449D, which the camp does not have without the program [?]
-                    c.Refuse?.Invoke("the spell lists without SotSB's spell table");
-                    break;
-                case 'C':
-                    c.MagicEntry?.Invoke("cast");
-                    CastMenu(c);
-                    break;
-                case 'M':
-                    c.MagicEntry?.Invoke("memorize");
-                    Memorise(c);
-                    break;
-                case 'S':
-                    c.MagicEntry?.Invoke("scribe");
-                    Scribe(c);
-                    break;
-                case 'D':
-                    c.MagicEntry?.Invoke("display");
-                    Display(c);
-                    break;
-                case 'R':
-                    c.MagicEntry?.Invoke("rest");
-                    if (Rest(c))
-                        return true;
-                    break;
-                default:
-                    return false;
+                switch (k)
+                {
+                    case '<' or '>' or '=':
+                        continue;
+                    case 'C' when c.Sotsb && c.Cast is null:
+                        c.Refuse?.Invoke("cast");
+                        break;
+                    case 'M' or 'S' or 'D' when c.Sotsb && c.Cast is null:
+                        // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
+                        // DS:449D, which the camp does not have without the program [?]
+                        c.Refuse?.Invoke("the spell lists without SotSB's spell table");
+                        break;
+                    case 'C':
+                        c.MagicEntry?.Invoke("cast");
+                        CastMenu(c);
+                        break;
+                    case 'M':
+                        c.MagicEntry?.Invoke("memorize");
+                        Memorise(c);
+                        break;
+                    case 'S':
+                        c.MagicEntry?.Invoke("scribe");
+                        Scribe(c);
+                        break;
+                    case 'D':
+                        c.MagicEntry?.Invoke("display");
+                        Display(c);
+                        break;
+                    case 'R':
+                        c.MagicEntry?.Invoke("rest");
+                        if (Rest(c))
+                            return true;
+                        break;
+                    default:
+                        return false;
+                }
+            }
+            finally
+            {
+                if (word is int w && c.Highlight is { } hl)
+                    hl.Index = w;
             }
         }
     }
@@ -918,8 +943,15 @@ public static class CampScreens
             return (0, false);
         if (SpellLists.Page(c.Text, c.Resources, c.Spells, who, kind, action, extra, place, box, scroll) is not var (request, ids, labels))
             return (0, false);
+        // SotSB's list menu (tpov_0113:0225, the menu routine tpov_016b:13ee) opens on the shared cell DS:8A61 and
+        // leaves it on the word picked (DOSBox-X s158: Items' Use, entry 2, opens a scroll's list on Exit).
+        var shared = c.Trade.Sotsb ? c.Highlight : null;
+        if (shared is not null)
+            request = request with { SelectedAction = shared.Start(request.Actions.Count) };
         c.LastPage = request;
         var a = c.Dialog.Page(request);
+        if (shared is not null && a.Action >= 0 && a.Action < request.Actions.Count)
+            shared.Index = a.Action;
         if (place is not null)
             (place.Row, place.Top) = (Math.Max(0, a.Row), a.Top);
         if (action is null || a.Action != 0 || a.Row < 0 || a.Row >= ids.Count || labels.Contains(a.Row))
@@ -1098,7 +1130,9 @@ public static class CampScreens
             w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
             w.Put(19, 1, fromItem ? c.Text[Msg.ThatItem] : SpellName(c, spell), 10);
             w.Put(20, 1, c.Text[fromItem ? Msg.CombatOnlyItem : Msg.CombatOnly], 10);
-            bool yes = c.Dialog.YesNo(c.Text[fromItem ? Msg.UseIt : Msg.LoseIt], colours: VenueScreens.PayColours); // 0x27D30 / 0x27CCA: 13, 15, 10
+            // 0x27D30 / 0x27CCA: 13, 15, 10; SotSB's (tpov_0113:1403) the menu routine's usual colours (DOSBox-X s158:
+            // words green, hotkeys white, the lit word inverse)
+            bool yes = c.Dialog.YesNo(c.Text[fromItem ? Msg.UseIt : Msg.LoseIt], colours: c.Sotsb ? null : VenueScreens.PayColours);
             return yes;
         }
         return new CampCast.Hooks
@@ -1294,7 +1328,7 @@ public static class CampScreens
     /// message).</param>
     private static void PanelMessage(CampContext c, EclCharacter who, string text, bool pause, bool keepRow24 = false)
     {
-        c.Trade.FrameTextBox(true);
+        c.BoxBeforeMessage(); // SotSB tpov_0151:173f: no frame
         var w = c.Dialog.Text;
         w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
         w.Put(TextWindow.Top + 1, TextWindow.Left, AmigaView.Case(who.Name), CombatChooser.NameColour(who));
@@ -1303,7 +1337,8 @@ public static class CampScreens
             return;
         // The Amiga's creature message routine (hunk 13 +0x4A7C): speed · 100 ms (AmigaView.MessagePause). Curse's
         // tpov_00ed:1788 mode 1 holds root:57f9, DS:4FC2 × 100 ms, not PoR's 225 (DOSBox-X s116: 0.4 s at speed 4).
-        var hold = c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed);
+        // SotSB's tpov_0151:173f holds root:5ff7, the same Delay(DS:67D6 × 100) ms.
+        var hold = c.CotabCast || c.Sotsb ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed);
         if (hold is { Ticks: > 0 } wait)
             c.Dialog.Ask(new DelayRequest(wait) { KeepCommandLine = keepRow24 });
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
@@ -1328,7 +1363,7 @@ public static class CampScreens
         bool drawn = pending; // [bp−3] (0x18170 / 0x181AF / 0x18212): a list page was drawn
         if (pending)
         {
-            if (!PageQuestion(c, c.Text[Msg.MemoriseThese]))
+            if (!PageQuestion(c, Msg.MemoriseThese))
                 CampSpells.ResetMemorise(who);
             else
                 done = true;
@@ -1350,7 +1385,7 @@ public static class CampScreens
                 break;
             c.Spells.MarkMemorise(who, spell);
         }
-        if (shown && SpellPage(c, CampSpells.ListKind.ToMemorise, null).NotEmpty && !PageQuestion(c, c.Text[Msg.MemoriseTheseAgain]))
+        if (shown && SpellPage(c, CampSpells.ListKind.ToMemorise, null).NotEmpty && !PageQuestion(c, Msg.MemoriseTheseAgain))
             CampSpells.ResetMemorise(who);
         if (drawn)
             Redrawn(c);
@@ -1391,12 +1426,18 @@ public static class CampScreens
     /// A keep question asked over the list page it follows (0x3C5:0x39 after 0x239D6; D s33: the page stays, the
     /// question on row 24).
     /// </summary>
-    private static bool PageQuestion(CampContext c, string question)
+    private static bool PageQuestion(CampContext c, Msg question)
     {
         c.Trade.ShowPageAlone(c.LastPage);
         try
         {
-            return c.Dialog.YesNo(question, 14); // 0x3C5:0x39 with 14, 10, 15 (0x18189, 0x182B8, Scribe's alike)
+            // SotSB tpov_00e1:10a7 / :0e92: the verb (DS:0666 "Scribe", DS:065C "memorize") and " these spells?" (DS:03C8),
+            // both questions the same; tpov_016b:1885(1, 15, 10, 14): Yes lit, the words straight after the prompt
+            // (DOSBox-X s158)
+            if (c.Sotsb)
+                return c.Dialog.YesNo(c.Text[question is Msg.ScribeThese or Msg.ScribeTheseAgain ? Msg.SotsbScribeWord : Msg.SotsbMemorizeWord]
+                    + c.Text[Msg.SotsbTheseSpells], 14, selected: 0, promptAsIs: true);
+            return c.Dialog.YesNo(c.Text[question], 14); // 0x3C5:0x39 with 14, 10, 15 (0x18189, 0x182B8, Scribe's alike)
         }
         finally
         {
@@ -1457,7 +1498,7 @@ public static class CampScreens
         bool drawn = pending;
         if (pending)
         {
-            if (!PageQuestion(c, c.Text[Msg.ScribeThese]))
+            if (!PageQuestion(c, Msg.ScribeThese))
                 c.Spells.ResetScribe(who);
             else
                 done = true;
@@ -1490,7 +1531,7 @@ public static class CampScreens
                     break;
             }
         }
-        if (shown && SpellPage(c, CampSpells.ListKind.ToScribe, null).NotEmpty && !PageQuestion(c, c.Text[Msg.ScribeTheseAgain]))
+        if (shown && SpellPage(c, CampSpells.ListKind.ToScribe, null).NotEmpty && !PageQuestion(c, Msg.ScribeTheseAgain))
             c.Spells.ResetScribe(who);
         if (drawn)
             Redrawn(c);
@@ -1500,11 +1541,12 @@ public static class CampScreens
     /// Scribe's refusals on the bottom line. PoR (0x18318, 0x18334, 0x18357): the text and a key. Curse
     /// (<c>tpov_009d:0bab</c> → <c>tpov_00ed:172c</c>): row 24 cleared, the text at column 0 in colour 10, the game-speed
     /// hold <c>root:57f9</c> (DS:4FC2 × 100 ms), row 24 cleared again; no key, the scroll list stays on screen and comes
-    /// back (DOSBox-X s132: a magic-user's scroll of a spell already known, the list back after a flash).
+    /// back (DOSBox-X s132: a magic-user's scroll of a spell already known, the list back after a flash). SotSB the same
+    /// (DOSBox-X s158: Enlarge on a scroll, known: row 24 green over the list, about 0.15 s, the list back).
     /// </summary>
     private static void ScribeMessage(CampContext c, string text)
     {
-        if (!c.CotabCast)
+        if (!c.CotabCast && !c.Sotsb)
         {
             c.Dialog.WaitKey(text);
             return;

@@ -57,13 +57,18 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
     /// the Amiga's pen 24 there, read s46). <paramref name="colours"/>: the words' and lit word's colours when the caller
     /// passes them otherwise (<see cref="ChoiceRequest.MenuColours"/>); the Amiga's copies of those callers pass words 16,
     /// capitals 28 (hunk 25 +0x3A72, hunk 22 +0x29CE, +0x2A28; read s46).
-    public bool YesNo(string? prompt = null, byte? promptColour = null, (byte Words, byte Lit)? colours = null) =>
+    /// <paramref name="selected"/>: the entry lit first (SotSB's <c>tpov_016b:1885</c> takes it as its first argument);
+    /// <paramref name="promptAsIs"/>: the words straight after the prompt, no space added.
+    public bool YesNo(string? prompt = null, byte? promptColour = null, (byte Words, byte Lit)? colours = null,
+        int selected = 1, bool promptAsIs = false) =>
         ask(new ChoiceRequest(null, ["YES", "NO"], false, 1)
         {
-            MenuPrompt = prompt?.TrimEnd(),
+            MenuPrompt = promptAsIs ? prompt : prompt?.TrimEnd(),
+            PromptAsIs = promptAsIs,
             MenuPromptColour = promptColour is byte pc ? AmigaView.YesNoPrompt(pc) : null,
             MenuColours = colours,
-            Selected = 1,
+            Selected = selected,
+            SelectedAlways = selected != 1,
             AmigaPens = colours is not null ? AmigaView.YesNoSwappedPens : null,
         }) is int i ? i == 0 : false;
 

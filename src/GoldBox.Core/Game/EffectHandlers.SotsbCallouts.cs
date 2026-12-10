@@ -42,11 +42,79 @@ public static class SotsbEffectTexts
         BlastDelay = "EffectMsg.SotsbBlastDelay", BlastSet = "EffectMsg.SotsbBlastSet", // tpov_0113:5d4f, :5d71
         Breathes = "EffectMsg.SotsbBreathes", Cold53 = "EffectMsg.SotsbCold", Fire68 = "EffectMsg.SotsbFire"; // :61a4, :619a, :619f
 
+    /// <summary>
+    /// The text a SotSB spell routine (<c>FightSpells.SotsbRoutines</c>) passes to the resolution <c>tpov_0113:1046</c>,
+    /// by spell id: "is " (DS:1B4D) or "gains " (DS:204D) and an effect word from the DS table (read s158 from each
+    /// routine's <c>mov di,imm / push ds / push di</c>; DOSBox-X s158: Protection From Good from a scroll, "is
+    /// Protected"). Only routines that push one such pair; routines with several lines (Charm Person's and Enlarge's
+    /// "is Unaffected", Cure's, Mass Charm's, …) or a bare "is " keep Curse's keys `[?]`.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<int, string> BySpell = new Dictionary<int, string>
+    {
+        [1] = Is + "EffectMsg.SotsbBlessed", // tpov_0113:1f14
+        [2] = Is + "EffectMsg.SotsbCursed", // tpov_0113:1f47
+        [5] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [11] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [18] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [22] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [29] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [77] = Is + "EffectMsg.SotsbAffected", // tpov_0113:1ff2
+        [6] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [7] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [16] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [17] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [52] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [53] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [54] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [69] = Is + "EffectMsg.SotsbProtected", // tpov_0113:202b
+        [8] = Is + "EffectMsg.SotsbResistCold", // tpov_0113:2064
+        [14] = Is + "EffectMsg.SotsbFriendly", // tpov_0113:2389
+        [19] = Is + "EffectMsg.SotsbShielded", // tpov_0113:243b
+        [23] = Is + "EffectMsg.SotsbHeld", // tpov_0113:260a
+        [49] = Is + "EffectMsg.SotsbHeld", // tpov_0113:260a
+        [94] = Is + "EffectMsg.SotsbHeld", // tpov_0113:260a
+        [24] = Is + "EffectMsg.SotsbResistFire", // tpov_0113:2667
+        [25] = Is + "EffectMsg.SotsbSilenced", // tpov_0113:26a0
+        [26] = Is + "EffectMsg.SotsbAffected", // tpov_0113:26d9
+        [27] = Is + "EffectMsg.SotsbCharmed", // tpov_0113:2773
+        [32] = Is + "EffectMsg.SotsbDuplicated", // tpov_0113:2916
+        [33] = Is + "EffectMsg.SotsbWeakenedSpell", // tpov_0113:2974
+        [38] = Is + "EffectMsg.SotsbBlind", // tpov_0113:3202
+        [40] = Is + "EffectMsg.SotsbDiseased", // tpov_0113:324c
+        [41] = Is + "EffectMsg.SotsbAffected", // tpov_0113:3337
+        [46] = Is + "EffectMsg.SotsbAffected", // tpov_0113:3337
+        [42] = Is + "EffectMsg.SotsbPrayer", // tpov_0113:36f6
+        [45] = Is + "EffectMsg.SotsbBlinking", // tpov_0113:38ae
+        [48] = Is + "EffectMsg.SotsbHastened", // tpov_0113:3b00
+        [55] = Is + "EffectMsg.SotsbSlowed", // tpov_0113:3ec7
+        [56] = Is + "EffectMsg.SotsbDiseased", // tpov_0113:3f02
+        [57] = Is + "EffectMsg.SotsbHastened", // tpov_0113:3fa2
+        [59] = Gains + "EffectMsg.SotsbGiantStrength", // tpov_0113:402f
+        [62] = Is + "EffectMsg.SotsbHealed", // tpov_0113:414a
+        [73] = Is + "EffectMsg.SotsbAffected", // tpov_0113:45b5
+        [79] = Is + "EffectMsg.SotsbHighlighted", // tpov_0113:4805
+        [80] = Is + "EffectMsg.SotsbInvisible", // tpov_0113:4831
+        [81] = Is + "EffectMsg.SotsbCharmed", // tpov_0113:486a
+        [82] = Is + "EffectMsg.SotsbConfused", // tpov_0113:48f9
+        [88] = Is + "EffectMsg.SotsbProtected", // tpov_0113:4ee6
+        [95] = Is + "EffectMsg.SotsbProtected", // tpov_0113:56c1
+        [99] = Is + "EffectMsg.SotsbHealed", // tpov_0113:5852
+        [112] = Is + "EffectMsg.SotsbProtected", // tpov_0113:5a7c
+        [116] = Is + "EffectMsg.SotsbInvisible", // tpov_0113:6038
+        [117] = Is + "EffectMsg.SotsbStunned", // tpov_0113:60ed
+    };
+
+    /// <summary>SotSB's line for <paramref name="spell"/> (<see cref="BySpell"/>), else Curse's / PoR's
+    /// (<see cref="EffectTexts.ForSpell"/>).</summary>
+    public static string? ForSpell(int spell) => BySpell.TryGetValue(spell, out var k) ? k : EffectTexts.ForSpell(spell);
+
     /// <summary>Every key the lines above use, each part once (the Client loads these from the module's texts).</summary>
     public static readonly IReadOnlyList<string> All = typeof(SotsbEffectTexts)
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
         .Where(f => f.IsLiteral && f.FieldType == typeof(string))
-        .SelectMany(f => ((string)f.GetRawConstantValue()!).Split(Join))
+        .Select(f => (string)f.GetRawConstantValue()!)
+        .Concat(BySpell.Values)
+        .SelectMany(k => k.Split(Join))
         .Distinct().ToArray();
 }
 

@@ -281,6 +281,63 @@ public class SotsbStartMenuFlowTests
     }
 
     /// <summary>
+    /// root:008b's title menu: at start-up the two title lines (rows 22, 23) and the blank prompt root:0055 under 30 s;
+    /// after a demo run (the loop's end, after the title and the key drain root:733f) the prompt root:006E and no title
+    /// line, under 10 s. Both time out to D (DOSBox-X s158: the demo again).
+    /// </summary>
+    [SotsbDataFact]
+    public void The_title_menu_after_a_demo_has_the_demo_prompt_and_no_title_lines()
+    {
+        ChoiceRequest Ask(TimeSpan timeOut, bool afterDemo)
+        {
+            var content = new SotsbGameDirectory(Dir()!);
+            var resources = ClientResources.Load(content);
+            ChoiceRequest? asked = null;
+            var flow = new PartyMenuFlow(q =>
+            {
+                if (asked is not null)
+                    throw new OperationCanceledException(); // the start menu: stop here
+                asked = Assert.IsType<ChoiceRequest>(q);
+                return CotabTitle.Play;
+            }, new PartyMenuTexts(null, resources), null, null, new PorRoster(Path.GetTempPath()), 1)
+            {
+                Sotsb = new SotsbMenuHooks
+                {
+                    NewGame = (_, _) => throw new InvalidOperationException(),
+                    Load = _ => throw new InvalidOperationException(),
+                    Save = (_, _) => null,
+                    RosterFolder = Path.GetTempPath(),
+                    Texts = new Dictionary<string, string>
+                    {
+                        ["PartyMsg.TitlePrompt"] = "              ",
+                        ["PartyMsg.TitleWords"] = "Play Demo",
+                        ["PartyMsg.SotsbTitleLine1"] = "line 1",
+                        ["PartyMsg.SotsbTitleLine2"] = "line 2",
+                        ["PartyMsg.SotsbDemoPrompt"] = "Secret of the Silver Blades ",
+                    },
+                    TitleTimeOut = timeOut,
+                    TitleAfterDemo = afterDemo,
+                },
+                Resources = resources,
+            };
+            Assert.Throws<OperationCanceledException>(flow.Run);
+            return asked!;
+        }
+
+        var start = Ask(CotabTitle.StartTimeOut, false);
+        Assert.Equal("              ", start.MenuPrompt);
+        Assert.Equal([22, 23], start.BlankLines!.Select(l => l.Item1));
+        Assert.Equal((TimeSpan.FromSeconds(30), CotabTitle.Demo), start.TimeOut);
+
+        var after = Ask(CotabTitle.AfterDemoTimeOut, true);
+        Assert.Equal("Secret of the Silver Blades ", after.MenuPrompt);
+        Assert.Empty(after.BlankLines!);
+        Assert.True(after.BlankScreen);
+        Assert.Equal((byte)13, after.MenuPromptColour);
+        Assert.Equal((TimeSpan.FromSeconds(10), CotabTitle.Demo), after.TimeOut);
+    }
+
+    /// <summary>
     /// The demo (<c>tpov_0050:3db9</c> with DS:67E9 set): script 3's entry runs, then no command loop (:3e95) and the area
     /// loop returns, so START shows the title again (<c>root:008b</c>); the Client's loop counts as ended there
     /// (<see cref="EclVm.DemoEntryRan"/>), which takes the explore screen back to the title (<c>Program.SotsbMenuAfter</c>).

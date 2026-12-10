@@ -19,6 +19,8 @@ public class CotabFightViewTests
     {
         public readonly CombatView View = new() { Speed = 1 };
         public readonly List<(int Ms, int Cx, int ViewX)> Draws = [];
+        /// <summary>Every wait: its length, whether a flight frame is up, whether the dragon is in its attack pose.</summary>
+        public readonly List<(int Ms, bool Flying, bool DragonPosed)> Waits = [];
         public readonly CombatChooser Chooser;
         public readonly CombatMap Map;
         public readonly Fight Fight;
@@ -30,6 +32,8 @@ public class CotabFightViewTests
             {
                 if (q is DelayRequest d && View.Flying is { } f)
                     Draws.Add(((int)d.Duration.TotalMilliseconds, f.Cx, View.ViewX));
+                if (q is DelayRequest w)
+                    Waits.Add(((int)w.Duration.TotalMilliseconds, View.Flying is not null, View.Attacking.Contains(Dragon)));
                 return null;
             }, View);
             var icon = new byte[64];
@@ -216,5 +220,34 @@ public class CotabFightViewTests
         Assert.False(r.Chooser.MapShown);
         r.Fight.State.Posed!(r.Dragon);
         Assert.True(r.Chooser.MapShown);
+    }
+
+    /// <summary>
+    /// The caster's pose on a cast (SotSB <c>tpov_0113:1647</c>, <c>tpov_018b:0ab9</c> with frame 1; Curse's
+    /// <c>0b3f(0, 1, dir, caster)</c>) has no wait of its own: the sound start (root:7e60) follows, then the flight
+    /// <c>tpov_0151:1a5e</c> opens with <c>tpov_018b:0959(8, 0xFF, …)</c>, whose <c>:0797</c> always rebuilds the view
+    /// with every creature at frame 0 and copies it before the first flight frame's Delay(30). The pose shows only
+    /// for the machine's drawing time (DOSBox-X s157: one grab of ~60 ms; machine time, rule s126 (b)), so the Client
+    /// waits nothing on it and the caster is never in its pose at a wait.
+    /// </summary>
+    [Fact]
+    public void A_casters_pose_holds_no_wait_before_the_flights_rebuild()
+    {
+        var r = new Rig();
+        r.PutDragon(2, 2);
+        r.Chooser.Attach(r.Fight);
+        r.Fight.State.Posed!(r.Dragon);
+        Assert.Empty(r.Waits);
+        r.Fight.State.Flight!(FlightAnimation.Spell(2, 2, 5, 2));
+        Assert.NotEmpty(r.Waits);
+        Assert.True(r.Waits[0].Flying);                 // the first wait is the first flight frame's
+        Assert.All(r.Waits, w => Assert.False(w.DragonPosed));
+        // Aimed at its own square the flight draws nothing (1a5e returns before 0959): still no wait on the pose.
+        var own = new Rig();
+        own.PutDragon(2, 2);
+        own.Chooser.Attach(own.Fight);
+        own.Fight.State.Posed!(own.Dragon);
+        Assert.True(FlightAnimation.Spell(2, 2, 2, 2).DrawsNothing);
+        Assert.Empty(own.Waits);
     }
 }

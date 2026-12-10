@@ -628,6 +628,10 @@ public static class SotsbTextCatalog
         ["Msg.SotsbSpellOrdinal8"] = 0xE821, // DS:0A01, spell list heading, ordinal (DS:09E1+4*level)
         ["Msg.SotsbSpellOrdinal9"] = 0xE825, // DS:0A05, spell list heading, ordinal (DS:09E1+4*level)
         ["Msg.SotsbSpellLevelWord"] = 0xE7FA, // DS:09DA, spell list heading, the word after the ordinal
+        // the camp's Memorize / Scribe question (tpov_00e1:10a7, :0e92): verb + " these spells?" (s158)
+        ["Msg.SotsbMemorizeWord"] = 0xE47C, // DS:065C
+        ["Msg.SotsbScribeWord"] = 0xE486, // DS:0666
+        ["Msg.SotsbTheseSpells"] = 0xE1E8, // DS:03C8
         ["PartyMsg.CouldntFind"] = 0x6690, // root:6690, content
         ["PartyMsg.CouldntFindEnd"] = 0x669F, // root:669f, content
         ["PartyMsg.StartWord"] = 0x0, // root:0000, compared with ParamStr(1)
@@ -643,6 +647,28 @@ public static class SotsbTextCatalog
         ["EffectMsg.SotsbHealed"] = 0xFA6D, // DS:1C4D
         ["EffectMsg.SotsbSlowed"] = 0x10683, // DS:2863
         ["EffectMsg.SotsbGiantStrength"] = 0x1110D, // DS:32ED
+        ["EffectMsg.SotsbBlessed"] = 0x1006D, // DS:224D, spell routine text (s158)
+        ["EffectMsg.SotsbCursed"] = 0x10093, // DS:2273, spell routine text (s158)
+        ["EffectMsg.SotsbAffected"] = 0xFB6D, // DS:1D4D, spell routine text (s158)
+        ["EffectMsg.SotsbProtected"] = 0xFD6D, // DS:1F4D, spell routine text (s158)
+        ["EffectMsg.SotsbResistCold"] = 0x101C3, // DS:23A3, spell routine text (s158)
+        ["EffectMsg.SotsbFriendly"] = 0x1025B, // DS:243B, spell routine text (s158)
+        ["EffectMsg.SotsbShielded"] = 0x102CD, // DS:24AD, spell routine text (s158)
+        ["EffectMsg.SotsbHeld"] = 0x107FF, // DS:29DF, spell routine text (s158)
+        ["EffectMsg.SotsbResistFire"] = 0x1033F, // DS:251F, spell routine text (s158)
+        ["EffectMsg.SotsbSilenced"] = 0x10365, // DS:2545, spell routine text (s158)
+        ["EffectMsg.SotsbCharmed"] = 0x101E9, // DS:23C9, spell routine text (s158)
+        ["EffectMsg.SotsbDuplicated"] = 0x1046F, // DS:264F, spell routine text (s158)
+        ["EffectMsg.SotsbWeakenedSpell"] = 0x10495, // DS:2675, spell routine text (s158)
+        ["EffectMsg.SotsbBlind"] = 0x1052D, // DS:270D, spell routine text (s158)
+        ["EffectMsg.SotsbDiseased"] = 0x10553, // DS:2733, spell routine text (s158)
+        ["EffectMsg.SotsbPrayer"] = 0x1078D, // DS:296D, spell routine text (s158)
+        ["EffectMsg.SotsbBlinking"] = 0x105C5, // DS:27A5, spell routine text (s158)
+        ["EffectMsg.SotsbHastened"] = 0x10611, // DS:27F1, spell routine text (s158)
+        ["EffectMsg.SotsbHighlighted"] = 0x10AD1, // DS:2CB1, spell routine text (s158)
+        ["EffectMsg.SotsbInvisible"] = 0x103FD, // DS:25DD, spell routine text (s158)
+        ["EffectMsg.SotsbConfused"] = 0x10579, // DS:2759, spell routine text (s158)
+        ["EffectMsg.SotsbStunned"] = 0x11003, // DS:31E3, spell routine text (s158)
     };
 
     /// <summary>

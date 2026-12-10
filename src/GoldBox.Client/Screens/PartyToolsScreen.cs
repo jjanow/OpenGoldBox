@@ -39,35 +39,57 @@ public sealed class PartyToolsContext
     /// <summary>Curse's experience table DS:4293 (its Restoration, FIX DRAIN on Curse); null = no fix drain on Curse.</summary>
     public byte[]? CotabExperienceRows { get; init; }
 
+    /// <summary>A Secret of the Silver Blades game (docs/party-tools.md "On SotSB"): the tools run SotSB's routines (its
+    /// training, class recalculation <see cref="ClassRecalc"/>, stat recalculation <see cref="Recalculate"/>, heal); no
+    /// FIX DRAIN (SotSB has no Restoration) and no class conversion.</summary>
+    public bool Sotsb { get; init; }
+    /// <summary>SotSB's training routine <c>tpov_00ef:4a8e</c> on the program's data segment (the start menu's, from the
+    /// game folder's START.EXE or a module's rebuilt one): LEVEL UP on SotSB. Null = no level up on SotSB.</summary>
+    public SotsbTraining? SotsbHall { get; init; }
+
     /// <summary>The context of the running game of <paramref name="player"/> (its party, tables, generator, camp effects).
-    /// <paramref name="cotabProgram"/>: Curse's program (<c>--cotab DIR</c>), for LEVEL UP on a Curse game.</summary>
+    /// <paramref name="cotabProgram"/>: Curse's program (<c>--cotab DIR</c>), for LEVEL UP on a Curse game;
+    /// <paramref name="sotsbTraining"/>: SotSB's training (the start menu's hooks), for LEVEL UP on a SotSB game.</summary>
     public static PartyToolsContext For(ClientPlayer player, ClientSettings settings, RaceHackStore races,
-        GoldBox.Characters.CotabProgram? cotabProgram = null)
+        GoldBox.Characters.CotabProgram? cotabProgram = null, SotsbTraining? sotsbTraining = null)
     {
         var kit = player.Game()?.Kit;
         bool cotab = kit is { Program: FightProgram.Cotab, Sotsb: false };
+        var running = player.Game();
+        bool sotsb = running is { Content.Game: var gp } && gp == GoldBox.Data.Games.GameProfiles.Sotsb;
         return new()
         {
             Party = () => player.Game()?.Memory.Party,
             Settings = settings,
-            Training = cotab ? null : player.Resources.Training,
+            Training = cotab || sotsb ? null : player.Resources.Training, // PoR's hall tables: never on a Curse or SotSB record
             ItemTypes = player.Resources.ItemTypes,
             Random = n => player.Game() is { } g ? g.Rng.Next(n) : (ushort)0,
             Effects = player.CampEffects,
-            Spells = cotab ? kit!.Spells : player.Resources.Spells,
-            SpellName = player.Resources.SpellName,
+            Spells = cotab ? kit!.Spells : sotsb ? null : player.Resources.Spells, // SotSB: no Restoration, no FIX DRAIN
+            SpellName = sotsb ? SotsbSpellNames(running!.Content) ?? player.Resources.SpellName : player.Resources.SpellName,
             Races = races,
             Cotab = cotab,
             CotabHall = cotab && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
             // SotSB: its stat recalculation tpov_0151:2141 (the VM's, from the folder's program or the module's rules
             // files); without it the record is kept as it is (PoR's START 0x1758 would write PoR's offsets).
             Recalculate = cotab ? kit!.Recalculate
-                : player.Game() is { Content.Game: var g } game && g == GoldBox.Data.Games.GameProfiles.Sotsb
-                    ? game.Vm.SotsbStatRecalc ?? (_ => { })
-                    : null,
-            ClassRecalc = cotab ? kit!.CotabClassRecalc : null,
+                : sotsb ? running!.Vm.SotsbStatRecalc ?? (_ => { })
+                : null,
+            // SotSB: its class recalculation tpov_0164:0366 (the VM's: it reads the equipment table the stat pass filled)
+            ClassRecalc = cotab ? kit!.CotabClassRecalc : sotsb ? running!.Vm.SotsbClassRecalc : null,
             CotabExperienceRows = cotab ? kit!.CotabExperienceRows : null,
+            Sotsb = sotsb,
+            SotsbHall = sotsb && running!.Vm.SotsbClassRecalc is not null ? sotsbTraining : null,
         };
+    }
+
+    /// <summary>SotSB's spell names (DS:348B + 35·id, 117 spells) for the learn page: a module's, else the game folder's
+    /// program; null when neither has them (PoR's 56 names would be wrong).</summary>
+    private static Func<int, string?>? SotsbSpellNames(GoldBox.Data.Games.IGameContent content)
+    {
+        var names = content.ModuleSpellNames()
+            ?? (content is GoldBox.Data.Por.DaxGameDirectory d ? GoldBox.Data.Sotsb.SotsbProgram.Open(d)?.SpellNames() : null);
+        return names is { Count: > 0 } n ? id => id >= 1 && id <= n.Count && n[id - 1] is { Length: > 0 } s ? s : null : null;
     }
 }
 
@@ -118,19 +140,19 @@ public sealed class PartyToolsScreen : IScreen
     {
         var s = _x.Settings;
         var rows = new List<(string, Action)>();
-        if (s.ToolLevelUp && (_x.Training is not null || _x.CotabHall is not null))
+        if (s.ToolLevelUp && (_x.Training is not null || _x.CotabHall is not null || (_x.SotsbHall is not null && _x.ClassRecalc is not null)))
             rows.Add(("LEVEL UP", () => Open(PickMember("LEVEL UP WHOM?", LevelUp))));
-        if (s.ToolFixStats && (_x.Cotab ? _x.ClassRecalc is not null : _x.Training is not null))
+        if (s.ToolFixStats && (_x.Cotab || _x.Sotsb ? _x.ClassRecalc is not null : _x.Training is not null))
             rows.Add(("FIX STATS (THE PARTY)", FixStats));
         if (s.ToolEncampFix && _x.Effects is not null)
-            rows.Add((s.ToolFixDrain ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
+            rows.Add((FixDrainOn ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
         if (s.ToolRaceHack)
         {
             rows.Add(("RACE HACK (THE PARTY)", RaceHack));
             if (_x.Races.Any)
                 rows.Add(("RESTORE RACES", RestoreRaces));
         }
-        if (s.ToolClassConversion && _x.Training is not null && !_x.Cotab) // PoR's (GBC 2.31): Curse has paladins and rangers
+        if (s.ToolClassConversion && _x.Training is not null && !_x.Cotab && !_x.Sotsb) // PoR's (GBC 2.31): Curse and SotSB have paladins and rangers
             rows.Add(("CLASS CONVERSION", () => Open(PickMember("CONVERT WHOM?", c => Open(ConvertPage(c))))));
         if (s.ToolInventoryCopy)
             rows.Add(("INVENTORY COPY", () => Open(PickMember("COPY WHOSE ITEMS?", from =>
@@ -138,6 +160,10 @@ public sealed class PartyToolsScreen : IScreen
         rows.Add(("BACK", Back));
         return new Page("PARTY TOOLS (CHEATS)", rows.Count == 1 ? ["NO TOOL IS ON: OPTIONS > CHEATS."] : [], rows);
     }
+
+    /// <summary>FIX DRAIN runs with ENCAMP-FIX: on, with a Restoration to run (not on SotSB, which has none: a drained
+    /// level comes back by training, as in the program; docs/party-tools.md "On SotSB").</summary>
+    private bool FixDrainOn => _x.Settings.ToolFixDrain && !_x.Sotsb;
 
     private Page PickMember(string title, Action<EclCharacter> then, EclCharacter? except = null)
     {
@@ -155,7 +181,8 @@ public sealed class PartyToolsScreen : IScreen
     private static string MemberRow(EclCharacter c)
     {
         var lv = new List<string>();
-        for (int k = 0; k < 8; k++)
+        int classes = c.Layout?.Slot(CreatureField.Levels)?.Count ?? 8; // SotSB: seven (no monk), the old levels after them
+        for (int k = 0; k < classes; k++)
             if ((sbyte)c[PartyTools.Levels + k] > 0)
                 lv.Add(N((sbyte)c[PartyTools.Levels + k]));
         return $"{Fit(c.Name.ToUpperInvariant(), 13),-14}{Fit("L" + string.Join("/", lv), 9),-10}HP {N(c[PartyTools.Hp])}/{N(c[PartyTools.HpMax])}";
@@ -186,7 +213,9 @@ public sealed class PartyToolsScreen : IScreen
         }
         int n = _x.CotabHall is { } ds
             ? GoldBox.Characters.CotabPartyTools.LevelUp(c, ds, _x.Random, Learn, GoldBox.Characters.CotabTraining.Fixes.Fixed)
-            : PartyTools.LevelUp(c, _x.Training!, _x.Random, Learn);
+            : _x.SotsbHall is { } tr
+                ? SotsbPartyTools.LevelUp(c, tr, _x.ClassRecalc!, m => _x.Random((ushort)m), Learn)
+                : PartyTools.LevelUp(c, _x.Training!, _x.Random, Learn);
         Recalc(c);
         Back();
         _note = n == 0
@@ -221,8 +250,8 @@ public sealed class PartyToolsScreen : IScreen
     {
         foreach (var c in Members)
         {
-            if (_x.Cotab)
-                _x.ClassRecalc!(c); // Curse's tpov_00fe:03c6, as after its level changes
+            if (_x.Cotab || _x.Sotsb)
+                _x.ClassRecalc!(c); // Curse's tpov_00fe:03c6 / SotSB's tpov_0164:0366, as after their level changes
             else
                 PartyTools.FixStats(c, _x.Training!.Levels);
             Recalc(c);
@@ -235,7 +264,7 @@ public sealed class PartyToolsScreen : IScreen
         if (_x.Party() is not { } party || _x.Effects is not { } make)
             return;
         var effects = make(party);
-        FightSpells? spells = _x.Settings.ToolFixDrain && _x.Spells is { } table && (!_x.Cotab || _x.CotabExperienceRows is not null)
+        FightSpells? spells = FixDrainOn && _x.Spells is { } table && (!_x.Cotab || _x.CotabExperienceRows is not null)
             ? new FightSpells(table, effects, _x.Random) { Cotab = _x.Cotab, CotabExperienceRows = _x.CotabExperienceRows }
             : null;
         int healed = 0, restored = 0;

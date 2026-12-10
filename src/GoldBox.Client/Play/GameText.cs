@@ -14,6 +14,8 @@ public enum Msg
     SotsbNotBlind, SotsbNotDiseased, SotsbNotDead, SotsbNotPoisoned, SotsbNotCursed, SotsbNotStoned, SotsbIsCured,
     // SotSB's camp Fix (tpov_00e1:2876–:28f0)
     SotsbFixHealed, SotsbFixFlesh, SotsbFixDetoxified, SotsbFixRaised, SotsbFixCurse, SotsbFixDisease, SotsbFixSight,
+    // SotSB's camp Memorize / Scribe question (tpov_00e1:10a7): the verb DS:065C / DS:0666, then DS:03C8
+    SotsbMemorizeWord, SotsbScribeWord, SotsbTheseSpells,
     // SotSB's after-combat summary tpov_0072:09d7, row 10: DS:0310, CS:09D3 (when nothing was found), DS:0326
     SotsbFoundTreasure, SotsbFoundNo, SotsbFoundEnd,
     // SotSB's character page tpov_0100:0041 / :078e labels (CS strings of tpov_0100)
@@ -128,6 +130,9 @@ public sealed class GameText
         [Msg.SotsbFoundEnd] = "LOOT!",
         [Msg.SotsbCanSee] = "SEES AGAIN.",
         [Msg.SotsbFixHealed] = "IS MADE WHOLE.",
+        [Msg.SotsbMemorizeWord] = "Learn",
+        [Msg.SotsbScribeWord] = "Copy",
+        [Msg.SotsbTheseSpells] = " the marked spells?",
         [Msg.SotsbFixFlesh] = "IS FLESH ONCE MORE.",
         [Msg.SotsbFixDetoxified] = "IS RID OF POISON.",
         [Msg.SotsbFixRaised] = "RETURNS TO LIFE.",

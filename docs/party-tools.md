@@ -97,8 +97,9 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 - Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
   defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
-  Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`). The later games' ammunition types and their plus
-  come with each game (phase 5).
+  Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`) for PoR and Curse and GBC's 1 for SotSB
+  (`AutoAmmoMaxPlusSotsb`, settings file, default 1; §6b). The later games' ammunition types and their plus come with
+  each game (phase 5).
 - Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
 
 ## 4. Item options (Items page)
@@ -140,6 +141,31 @@ repeats Curse's program where PoR's repeats PoR's. Code: `CotabPartyTools` (Gold
 After each tool the member is recalculated by Curse's item recalculation `tpov_00ed:0c20` (the kit's), not PoR's START
 0x1758; AUTO-AMMO's top-up uses it too. AUTO-IDENTIFY, QUICK OFF AFTER FIGHTS (Quick 0x198, NPC 0xF7) and SORT ITEMS
 work on the layout's fields as on PoR; Curse's ammunition types are PoR's (0x49, 0x1C: `re/cotab-items.md`).
+
+## 6b. On SotSB
+
+On a Secret of the Silver Blades game (PLAN step 2 G7) the page and options run SotSB's routines. GBC has no SotSB rule
+of its own either (no SotSB level-up fix in GBC 2.65's list, `re/gbc-features.md` section 2), so each tool repeats
+SotSB's program. Code: `SotsbPartyTools` (GoldBox.Core), the SotSB branches of `PartyToolsScreen` / `PartyToolsContext`,
+`PartyTools.IsSotsb` / `HumanOf` / `SotsbAmmoTypes`. Tests: `SotsbPartyToolsTests`.
+
+| Tool | On SotSB |
+|---|---|
+| Level up | SotSB's training `tpov_00ef:4a8e` (`SotsbTraining.Train`, `re/sotsb-town.md` §8) in the hall's mode with every class's hall (mask 0xFF), not free (DS:8DBC 0: the program's own free training raises the experience, the tool does not), its question answered yes: the level-up, a pending drain paid one step per class raised, the class recalculation `tpov_0164:0366`, the learn list when the magic-user level rose or the ranger is above 8 (`SotsbTraining.Learnable`, chosen on the LEARN WHICH SPELL? page with SotSB's spell names), a dual class's paladin / ranger effects, the hit points. SotSB's hall has no fee. The experience cut the hall makes on Yes (one below the level after next) is undone, so several levels come at once and nothing is lost. Its tables are the start menu's data segment (the game folder's START.EXE or a module's rebuilt one), so a module is enough. SotSB's experience table (DS:5064, 0xBB bytes a class) ends at level 15 for cleric, fighter, paladin, ranger and magic-user and 18 for thief (printed by the test), then −1 (the training's own `next > 0` test stops there); the bytes further on are other data, some above 0, so a class at its last level or above is not offered (`SotsbPartyTools.LastLevel`). The druid has no table (no druid in SotSB) |
+| Fix stats | SotSB's class recalculation `tpov_0164:0366` (`SotsbRecalc.Class`: THAC0, attacks, spell slots, saves, thief skills, usability; the VM's, after its stat pass) |
+| Encamp-fix | SotSB's heal `tpov_0145:21bf` (`EffectHandlers.SotsbRestoreHitPoints`) one point at a time, as the camp Fix hands out its pool (`re/sotsb-town.md` §2): statuses the heal takes only; no time passes and none of the Fix's cures (memorised spells) run |
+| Fix drain | not offered: the row reads ENCAMP-FIX (THE PARTY) with FIX DRAIN on. SotSB has no Restoration (its 117 spells hold none, `re/sotsb-save.md`); its only way back from a drain is the training, which pays the drained levels (0xF0 / 0xF1) as LEVEL UP does. Giving the levels or experience back would be a formula the program does not have (s126 rule) |
+| Race hack | SotSB's race byte 0x6B: elf, half-elf, dwarf, gnome, halfling (1–5) become human (6), so the training's limits (`SotsbTraining.AtRaceLimit`) no longer stop it; RESTORE RACES compares with 6. The limits are exact-level tests (the program's), so a restored race past its limit keeps rising |
+| Class conversion | not listed: SotSB has paladins and rangers (and no monk) |
+| Inventory copy | as on PoR: SotSB's 67-byte items (PoR's 63 and a contents pointer; a container keeps its contents with it) copied unreadied up to 16 items, SotSB's own full count (0x160 = 16, `tpov_0100:150a`) |
+
+After each tool the member is recalculated by SotSB's stat recalculation `tpov_0151:2141` (the VM's `SotsbStatRecalc`),
+never PoR's START 0x1758; AUTO-AMMO's top-up uses it too. AUTO-AMMO tops up SotSB's ammunition types: arrows 0x1E and
+bolts 0x0C (the recalculation's ammunition slots, `re/sotsb-save.md`) and darts 5 (the item word of type 5 is the dart, as
+0x1E's is the arrow and 0x0C's the quarrel; its ITEMS row has PoR's dart's damage, hands and rate), up to GBC's highest plus for SotSB, 1.
+AUTO-IDENTIFY (hide mask +0x35), QUICK OFF AFTER FIGHTS (Quick 0x1A9, NPC 0xFF, status 0x1A6) and SORT ITEMS work on
+`CreatureLayout.Sotsb`'s fields as on PoR; the member rows show SotSB's seven class levels. DIFFICULTY is SotSB's own
+(`re/sotsb-difficulty.md`).
 
 ## 7. Later games
 

@@ -736,13 +736,21 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         _itemsCells = page.ListCells;
         if (PartyQol.ItemDetails) // ours (option ITEM DETAILS): the mark a click opens the details page with
             page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
-        Highlight.ItemList();
+        // SotSB's menu tpov_016b:13ee keeps the shared cell DS:8A61 (no reset): the page opens on the entry View's menu
+        // left lit and, after a command, on that command (DOSBox-X s158: Use on an unreadied item leaves USE lit).
+        if (Sotsb is null)
+            Highlight.ItemList();
+        else if (_sotsbItemsWord is int word)
+            Highlight.Index = word;
         // 0x2D766 with the position word (0 on entry, 0x21F5F; then the row, kept through 0x21F32's loop): the list
         // routine's global top goes to the row at most, so after View's Items a Create shows its list labels.
         Highlight.ListEntered(page.Selected, page.Rows.Count);
         int exit = entries.Count - 1;
-        return ask(new CharacterPageRequest(page, [.. entries.Select(e => ItemsPages.Word(text, e))], null, exit) { ItemsPage = true })
+        var answer = ask(new CharacterPageRequest(page, [.. entries.Select(e => ItemsPages.Word(text, e))], null, exit) { ItemsPage = true })
             as ListAnswer ?? new ListAnswer(exit, row);
+        if (Sotsb is not null && answer.Action >= 0 && answer.Action < entries.Count)
+            _sotsbItemsWord = answer.Action;
+        return answer;
     }
 
     /// <summary>
@@ -830,7 +838,17 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// (0x65B4) call the same 0x21AED (stub 0085:0039), so their View asks this page too
     /// (<see cref="TradeContext.ViewPage"/>).
     /// </summary>
-    public int ViewPage(EclCharacter c, IReadOnlyList<ViewEntry> entries) =>
+    public int ViewPage(EclCharacter c, IReadOnlyList<ViewEntry> entries)
+    {
+        _sotsbItemsWord = null;
+        return ViewSheet(c, entries);
+    }
+
+    /// <summary>SotSB's Items page <c>tpov_0100:136a</c> sets DS:8A61 back to the word its menu returned after each
+    /// command (a yes/no in between moved the cell): the word, until View's page is shown again.</summary>
+    private int? _sotsbItemsWord;
+
+    private int ViewSheet(EclCharacter c, IReadOnlyList<ViewEntry> entries) =>
         ask(new SheetRequest(c, [.. entries.Select(texts.ViewWord)])
         {
             // Curse's View (tpov_00af:0b70) passes the menu an empty prompt (the string at tpov_00af:0b04 has length 0):

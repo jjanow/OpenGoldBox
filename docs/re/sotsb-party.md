@@ -1453,8 +1453,9 @@ panel's name row against Morgaine's), then C, Return (the list's one row "Magic 
 Valois, the nearest, on both sides) and T, both grabbed as 320 × 200 EGA frames. Rows 23–24 ("SPELL:MAGIC MISSILE",
 Aim's words with Target lit) equal in every matched frame (0 differing). The caster's and target's cells, frame by
 frame: the cursor box on the target, then (DOSBox-X only, one grab of ~60 ms) the caster in its attack pose
-(`tpov_018b:0ab9(0, 1, direction, caster)` at `tpov_0113:163a`, the Core's `FightState.Posed`; the Client draws it
-but the flight's redraw follows at once, so no grab caught it: timing only), the flight `tpov_0151:1a5e(30 ms, 4
+(`tpov_018b:0ab9(0, 1, direction, caster)` at `tpov_0113:163a`, the Core's `FightState.Posed`; no wait in the program,
+the flight's view rebuild draws frame 0 next, so the ~60 ms is machine time and the Client holds it 0 ms: s158,
+`sotsb-spells.md` §16), the flight `tpov_0151:1a5e(30 ms, 4
 frames)` (`:1690`): its first position equal to the pixel (63 of 63 sparkle pixels; a second cast, below, shows
 the whole flight); the panel line "GUY DE VALOIS TAKES n POINTS OF
 DAMAGE FROM MAGIC" (only the rolled digits differ: 20 / 22) with the two hit-mark frames on the target (31 of 31

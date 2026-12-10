@@ -432,7 +432,7 @@ public sealed partial class FightSpells
                 continue;
             }
             Effects.AddEffectWithMessage(t, 0x8E, Duration(0x54), 0, true, 1, saved, EffectEvent.EffectGained,
-                EffectTexts.ForSpell(spell));
+                SpellText(spell));
             var rec = F.Record(t);
             rec[CombatRecord.Turned] = 1;
             t[CreatureField.AutoCombat] = 1;

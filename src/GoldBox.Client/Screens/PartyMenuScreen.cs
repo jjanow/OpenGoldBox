@@ -200,12 +200,13 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             // with Drop lit, V again: Items lit).
             PartyMenuRequest => flow.Highlight.Start(0),
             SheetRequest s => flow.Highlight.Start(s.Actions.Count),
-            // The list routine 0x2D669 stores 1 in the cell on entry (0x2D6B9; the flow did): its first word.
-            CharacterPageRequest => flow.Highlight.Start(0),
+            // The list routine 0x2D669 stores 1 in the cell on entry (0x2D6B9; the flow did): its first word. SotSB's
+            // tpov_016b:13ee keeps the cell (the flow leaves it): the entry it names (s158).
+            CharacterPageRequest cpr => flow.Highlight.Start(cpr.Entries.Count),
             IconRequest ic => flow.Highlight.Start(ic.Actions.Count),
             ModifyRequest md => flow.Highlight.Start(md.Actions.Count),
             // The yes/no routine 0x2D9A0 first sets the cell to No (0x2D9B9), as ExploreScreen does.
-            ChoiceRequest { Selected: > 0 } c => flow.Highlight.Index = c.Selected,
+            ChoiceRequest { Selected: > 0 } or ChoiceRequest { SelectedAlways: true } => flow.Highlight.Index = ((ChoiceRequest)r).Selected,
             ChoiceRequest c => flow.Highlight.Start(c.Items.Count),
             _ => 0,
         };

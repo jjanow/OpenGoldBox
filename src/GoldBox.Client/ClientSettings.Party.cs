@@ -24,6 +24,10 @@ public sealed partial class ClientSettings
     /// (GBC 2.65 Data/Configuration.txt, docs/party-tools.md §3).</summary>
     public int AutoAmmoMaxPlus { get; set; }
 
+    /// <summary>The highest plus auto-ammo tops up on a Secret of the Silver Blades game: 1, GBC's own default for SotSB
+    /// (GBC 2.65 Data/Configuration.txt, docs/party-tools.md §3 and "On SotSB").</summary>
+    public int AutoAmmoMaxPlusSotsb { get; set; } = 1;
+
     /// <summary>CHEATS (GBC): Quick off for the party after each fight.</summary>
     public bool QuickOffAfterFight { get; set; }
 

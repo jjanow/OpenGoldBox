@@ -32,6 +32,23 @@ public static class PartyTools
     /// </summary>
     public static readonly byte[] AmmoTypes = [0x49, 0x1C, 0x09];
 
+    /// <summary>
+    /// SotSB's ammunition types: arrows 0x1E and bolts 0x0C (its stat recalculation <c>tpov_0151:2141</c>'s ammunition
+    /// slots, docs/re/sotsb-save.md; <see cref="SotsbRecalc.ArrowType"/>) and darts 5 (the item word of type 5, as 0x1E's
+    /// is the arrow and 0x0C's the quarrel; its ITEMS row has PoR's dart's damage 1d2 / 1d3, hands and rate).
+    /// </summary>
+    public static readonly byte[] SotsbAmmoTypes = [SotsbRecalc.ArrowType, SotsbRecalc.BoltType, 0x05];
+
+    /// <summary>A Secret of the Silver Blades record (<see cref="CreatureLayout.Sotsb"/>).</summary>
+    public static bool IsSotsb(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Sotsb);
+
+    /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers).</summary>
+    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) ? SotsbAmmoTypes : AmmoTypes;
+
+    /// <summary>The human race code of <paramref name="c"/>'s game: 7 (PoR, Curse), 6 on SotSB (its races 1 elf, 2
+    /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md).</summary>
+    public static byte HumanOf(EclCharacter c) => IsSotsb(c) ? (byte)6 : (byte)Human;
+
     // ---- Level up without a training hall --------------------------------------------------------------------------
 
     /// <summary>
@@ -129,15 +146,16 @@ public static class PartyTools
 
     /// <summary>
     /// GBC's "race hack": a demi-human (race 1..6) becomes human (7), so the race level limits (START 0x3AF7) no longer
-    /// stop the training. Returns the race it had, or null when there was nothing to change. Only the race byte
+    /// stop the training. On SotSB (<see cref="HumanOf"/>): races 1..5 become human 6, so its training's limits
+    /// (<see cref="SotsbTraining.AtRaceLimit"/>) no longer stop it. Returns the race it had, or null when there was nothing to change. Only the race byte
     /// changes; racial effects (infravision…) stay. <see cref="RestoreRace"/> puts it back.
     /// </summary>
     public static byte? RaceHack(EclCharacter c)
     {
-        byte race = c[Race];
-        if (race is < 1 or > 6)
+        byte race = c[Race], human = HumanOf(c);
+        if (race < 1 || race >= human)
             return null;
-        c[Race] = Human;
+        c[Race] = human;
         return race;
     }
 
@@ -267,7 +285,7 @@ public static class PartyTools
         int n = 0;
         amount = Math.Clamp(amount, 1, 255);
         foreach (var it in c.Items)
-            if (AmmoTypes.Contains(it[ItemType]) && it[ItemCount] >= 1 && it[ItemCount] < amount && (sbyte)it[ItemPlus] <= maxPlus)
+            if (AmmoTypesOf(c).Contains(it[ItemType]) && it[ItemCount] >= 1 && it[ItemCount] < amount && (sbyte)it[ItemPlus] <= maxPlus)
             {
                 it[ItemCount] = (byte)amount;
                 n++;

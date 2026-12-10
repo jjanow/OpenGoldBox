@@ -78,7 +78,8 @@ public static class ItemsPages
     /// green at column (name length + 4) (0x2220B); row 3 the heading (CS:0EB8) white; the list window (1,5)–(38,22)
     /// (0x2229B): per item the readied word at column 2 and the item's name at column 7, the selected row white, the
     /// others green. [?] The readied column's words are taken from the yes/no menu's; the "'S" comes from the name
-    /// routine START 0x1816 (not read).
+    /// routine START 0x1816 (not read). SotSB (a 439-byte record): braid on rows 0 and 23 only (its page's frame
+    /// FUN_0000_1ec1, the whole-screen one; DOSBox-X s158).
     /// </summary>
     /// <param name="listCells">The list window of the Items page before (<see cref="CombatPage.ListCells"/>) when the
     /// loop draws only the rows again: hunk 10 +0x5660 draws the frame on entry, after Trade and after a Use of a usable
@@ -95,7 +96,8 @@ public static class ItemsPages
         var rows = items.Select(i => " " + (i[CombatRules.ItemEquipped] != 0 ? yes : no).PadRight(5) + itemName(i) + Mark(i)).ToList();
         var page = new CombatPage
         {
-            FrameRows = [0, 2, 23],
+            // SotSB's page tpov_0100:136a draws the whole-screen frame FUN_0000_1ec1: no braid on row 2 (DOSBox-X s158)
+            FrameRows = c.Record.Length == EclCharacter.SotsbRecordSize ? [0, 23] : [0, 2, 23],
             Grey = grey,
             Rows = rows,
             RowCol = 1,

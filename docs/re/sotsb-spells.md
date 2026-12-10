@@ -82,6 +82,40 @@ own bytes never); the mark's second pass reads every item, readable or not, as P
 (`SotsbSpellProgramTests.Scribe`): 200 preparation, 300 finish, 300 mark cases. Not read `[?]`: SotSB's scroll-byte
 reset at the camp's entry and exit (the engine clears bit 7 on top-level items only). Confirmed (modes 0, 1, 4, 5): 240 cases.
 
+**On screen (s158, DOSBox-X against the Client).** Rig: `sotsb_dosbox_game.py` copy (EGA, 10000 cycles) with the
+fixture saves (`tests/fixtures-private/sotsb/dosbox-v1.3/README.md`), test saves from B by `sotsb_test_save.py SAVE B
+LETTER --script 16 --disk 1` plus `--item` / `--set` (slots stop at J): **I** = `--item 6=scroll:0x27:18,17,11
+--item 6=bundle:0x27:11,0,0/19,0,0 --item 6=scroll:0x27:12,0,0:4 --item 2=scroll:0x27:11,0,0 --item
+3=scroll:0x27:11,0,0 --item 5=scroll:0x28:3,0,0:4 --set 2=0x115:9`; **J** = `--item 6=scroll:0x27:81,84,86 --item
+6=scroll:0x27:11,0,0` (a second run: `--item 4=scroll:0x27:11,0,0`); **H** = `--item 4=scroll:0x27:11,15,20 --set
+4=0x117:11`. (Ids: 11 Detect Magic, 12 Enlarge, 17 Protection From Good, 18 Read Magic, 19 Shield, 81 Charm Monsters,
+84 Fear, 86 Fumble; the module's name list is `spellNames[id − 1]`.) Boot keys as the README's (4 s apart; Down × n in
+the command bar picks member n + 1), then V, I. Client: `client_xvfb.sh start :N --module IMPORT --save SAVGAMx.DAT
+--seed 1 --sound off`, End × n, V, I. Keys went to both; `sotsb_frame_cells.py grab` on both displays and
+`sotsb_frame_cells.py seq` (frames reduced to EGA indices; 0 = equal). Matched (0 pixels, final frames): the Items
+page; Use on an unreadied scroll ("must be readied", USE stays lit); Ready; Use → mode 2 list ("Spells on Scroll",
+headings "1st Level", the last row lit, EXIT lit); a combat-only spell's two lines and "Use it?" (No lit), Yes spends
+the spell ("Mage Scroll 2 Spells"); the bundle's mode 7 list ("Spells in Bundle"), Protection From Good's member pick
+and "is Protected"; Read Magic's "is Affected" over the list; then the hidden scroll identified in its list (effect
+0x10); the camp's Scribe list (mode 3: bundle pieces, no sorting, a heading per level change), the refusal "You already
+know that spell" (row 24 green over the list, the list back), marks ("*"), the pending list (mode 6) and "Scribe these
+spells?" (Yes lit), the Magic menu again on Scribe; a thief 8's empty list (Use does nothing), a ranger 9's mage scroll that
+cannot be readied (mask: magic-user, thief). A thief 11 read the scroll twice in both (the 1d100 < 76): the "oops!" line
+was not seen on screen `[?]`. Partial frames of a redraw (one 40 ms grab) are machine timing, not compared.
+Fixed in the Client by this check: View's Items used the Client's own list for SotSB (now the program's page, no rule
+under the title, root:1ec1); the Items menu and the camp Magic menu set the shared cell DS:8A61 back to their word after
+each command (`tpov_0100:136a`, `tpov_00e1:1757`); the spell lists' headings (ordinal + word), frame (root:1ec1; the
+third argument 2's root:1d8e not read `[?]`, Memorize keeps the rule) and menu start (the shared cell); the combat-only
+question's colours; the row and effect messages outside a fight (`tpov_0151:16e3` / `:173f`: no frame, the box
+blanked, hold root:5ff7 = Curse's); Scribe's refusals (Curse's); the camp question's words (DS:0666 "Scribe" / DS:065C
+"memorize" + DS:03C8 " these spells?", `tpov_016b:1885`(1, …): Yes lit, no space before the words); the spell
+routines' texts: each routine `tpov_0113:xxxx` pushes "is " (DS:1B4D) or "gains " (DS:204D) and an effect word of
+the DS table (`SotsbEffectTexts.BySpell`, 36 routines with one such pair; those with several lines or a bare "is "
+keep Curse's keys `[?]`). Not matched `[?]`: the holds: DOSBox-X showed the row message and the effect line about
+0.15 s where root:5ff7 at the save's speed 4 ($4BFC) gives 0.4 s (the Client's); whether DS:67D6 is the saved
+speed after a Load is not read. Seen, not this item: after a Load the Client's command bar has no MOVE word and the
+party walks at once (DOSBox-X: "MOVE AREA CAST …", M for walking).
+
 API for the camp and training (lane T): `SotsbSpellLists.Build(mode, c, table, canCast, learn)`, `CastList(c, table,
 inFight)`; `CampSpells.SotsbCastable` / `SotsbLearn`; the castable test `FightSpells.SotsbCanCast(class, c, scroll,
 inFight)`.
@@ -352,3 +386,26 @@ bead (0x64, minutes = (delay + 5) ÷ 10) with one minute left is removed at that
 it (the first step of `Fight.EndOfRoundSotsb`): beads per round, records, effects, RandSeed, arena and cloud lists
 match on all 40 (about 40 beads going off). Before the SotSB walk, 4 of 40 differed (an effect aged twice; two beads off in
 one round).
+
+## 16. The caster's pose on a cast (s158, lane C)
+
+Read in `tpov_0113:1403` (sotsb13 Ghidra project): after the pick, DS:8E29 = 1 (`:1632`), then
+`tpov_018b:0ab9(caster, direction, frame 1, 0)` (`:1647`): the cell's ground redrawn, the caster's icon drawn with
+frame 1 (the attack picture, + 128) and copied to the screen (root:3cc4). Next only the sound start root:7e60 (0x2F
+Fireball, 0x33 Lightning Bolt, else the cast sound: it queues the sound in the driver's table, root:b654, and
+returns) and the flight `tpov_0151:1a5e(caster, target, 4 frames, 30)` (`:1690`). The flight opens with the line walk
+(`tpov_0186:0196` / `:023f`, no wait) and then `tpov_018b:0959(8, 0xFF, …)`, whose `:0797` with 0xFF always rebuilds
+the 7 × 7 view (ground) and redraws every creature in view with frame 0 (`tpov_0195:04d5(…, 0, …)`), then copies
+(root:3cc4), all before the first flight frame's Delay(30) (root:ba2e). After the flight, `:16a3` (caster in view):
+`0ab9(…, 1, 1)` (ground) and `0ab9(…, 0, 0)` (frame 0, copied). A flight aimed at the caster's own square returns
+before `0959` (fewer than 2 path entries) and the frame-0 redraw follows at once.
+
+So the pose has **no wait of its own**: it stays up only for the machine's drawing time (the view rebuild), which is
+what DOSBox-X's one grab of about 60 ms at 3000 cycles caught in s157 (§ "An aimed spell to its effect",
+`sotsb-party.md`). Machine time, rule s126 (b): the Client holds it 0 ms. Its `CombatChooser.Posed` (shared with PoR
+and Curse) redraws the caster's cell without the attack picture and the flight's `View.Scroll(…, 255)` rebuilds the
+view before the first flight frame's wait, so no wait ever falls on the pose (test
+`CotabFightViewTests.A_casters_pose_holds_no_wait_before_the_flights_rebuild`, also aimed at the own square). Not
+measured on DOSBox-X at lower cycles (the s157 save C and its key driver were not kept): `[?]` that the grab's ~60 ms
+grows as the cycles drop; the static read finds no Delay, no key wait and no tick wait between `:1647` and the
+flight's first copy.

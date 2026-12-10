@@ -55,7 +55,7 @@ public sealed partial class FightSpells
                 continue;
             ushort minutes = Duration(spell);
             Effects.AddEffectWithMessage(t, info.Effect, minutes, CasterLevel(spell), spell == 0x51, saveByte, false,
-                EffectEvent.EffectGained, EffectTexts.ForSpell(spell));
+                EffectEvent.EffectGained, SpellText(spell));
         }
     }
 

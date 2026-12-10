@@ -506,6 +506,15 @@ else
                         sotsbHall.GameMemory = g.Memory;
                     return sotsbHall.ViewPage(c, entries);
                 };
+            // Its Items page tpov_0100:136a (Curse's page, ItemsPages) on the same overlay; without it View's Items fell
+            // back to the Client's own list (s158 B: DOSBox-X draws the framed page).
+            if (menuContent is not null)
+            {
+                player.ItemsPage = (c, entries, row, name) => sotsbHall.ItemsPage(c, entries, row, name);
+                player.ItemsFrame = sotsbHall.ItemsFrameDrawn;
+                player.ItemsTalk = w => sotsbHall.TextOverPage = w;
+                player.ItemsTalkFramed = on => sotsbHall.TextOverPageFramed = on;
+            }
             player.SotsbHall = () =>
             {
                 if (game is null)
@@ -843,7 +852,10 @@ IScreen? SotsbMenuAfter(PorGame ended, IScreenHost host)
 {
     bool afterDemo = ended.Vm.NewGameAlternate;
     if (sotsbMenu is not null)
+    {
         sotsbMenu.TitleTimeOut = afterDemo ? GoldBox.Core.Game.CotabTitle.AfterDemoTimeOut : null;
+        sotsbMenu.TitleAfterDemo = afterDemo;
+    }
     if (NewMenu(host) is not { } menu)
         return null;
     return afterDemo && SotsbTitleScreen(host, () => host.Replace(menu)) is { } title ? title : menu;
@@ -983,8 +995,9 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     DebugMonitorOn = () => debug.On,
     OptionGroups = optionGroups,
     Sound = soundSetting,
-    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null)) : null,
-    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate : null),
+    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null, sotsbMenu?.Training)) : null,
+    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate
+        : gameKind == ClientGameKind.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
     Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.CombatInfo, () => settings.PartyHud)
     {
         Fight = player.FightView,
