@@ -518,7 +518,7 @@ The handler subtracts 0x7FFF from the raw operand address and compares:
 | Address | Routine | What |
 |---|---|---|
 | $2C90 | 0x3A44 | event byte DS:6AB1 read again (0x2EE71; modelled); with DS:4431 set and any redraw flag (84E0/84E3/84E5/84E6/84E8) set, redraw the view and clear the flags |
-| $8000 / $8001 | 0x8F42(1 / 0) | duel set-up (`character-format.md` "XP award"); with 1 the copy also gets in play = 1, 0x10F = 1, 0xBF = DS:6F83, a fixed program name, no effect list, and combat icon `CPIC` 11 is loaded into slot DS:6F83 (DS:6F83 not advanced) |
+| $8000 / $8001 | 0x8F42(1 / 0) | duel set-up (`character-format.md` "XP award"); with 1 the copy also gets in play = 1, 0x10F = 1, 0xBF = DS:6F83, the name from the program's Pascal string at GAME.OVR 0x8F3D (text key `Duel.CopyName`, s148), no effect list, and combat icon `CPIC` 11 is loaded into slot DS:6F83 (DS:6F83 not advanced) |
 | $BA03 | 0x3AC6 | sound by DS:84CC (8 or 10) |
 | **$C01E** | **0x8EAE** | **one square forward**: facing 0: y − 1 (0 → 15), 2: x + 1 (15 → 0), 4: y + 1 (15 → 0), 6: x − 1 (0 → 15), other facings no move; then the event byte DS:6AB1 (0x2EE71) and the wall type ahead DS:6AB0 (0x2ED72) are read again. Nothing is drawn: the window keeps the old square's view (and the position line its old square) until the next redraw (DOSBox-X s130, `cotab-ecl.md` §7 row $C01E) |
 | $C018 | 0x3AFA | in the 3D view (DS:49FA = 1) the wall type ahead DS:6AB0 is read again |

@@ -244,8 +244,8 @@ public static class EclProfiles
         {
             [0x2E10] = "view refresh (event byte read again; redraw and wall ahead read again when DS:47FB and a redraw flag are set)",
             [0x6803] = "the PIC set's current frame drawn at (3, 3), the index DS:7247 one further, then root:57f9 (speed × 100 ms)",
-            [0x8000] = "tpov_004c:1b9a(1) (PoR's $8000 mirror duel shape [?])",
-            [0x8001] = "tpov_004c:1b9a(0) (PoR's $8001 solo fight shape [?])",
+            [0x8000] = "tpov_004c:1b9a(1) (PoR's $8000 mirror duel on Curse's record)",
+            [0x8001] = "tpov_004c:1b9a(0) (PoR's $8001 solo fight on Curse's record)",
             [0xB200] = "sound picked by $03DE (10: DS:25C4, else DS:25C2)",
             [0xC018] = "wall ahead read again, only while $4BE6 = 0",
             [0xC01E] = "one square forward (tpov_004c:1b01)",

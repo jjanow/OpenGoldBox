@@ -371,8 +371,9 @@ entry runs when its byte is set:
   - Its N runs the save writer and leaves the menu up. Its Y quits (root:6700: a sound, the interrupt vector back, Halt).
   - Without a party, or saved since, the first Y quits.
   - This is not PoR's loop of saves until one succeeds (`CotabStartMenu.Exit`).
-- **J**: a command-line string (`root:aa56(2)`) compared with DS:8C94 (`root:9b37`) `[?]`; when equal, DS:75A1 is toggled and one of two messages shown through
-  `tpov_00ed:172c`. `[?]` Not ported. The Client's J only clears DS:5D0B.
+- **J**: a command-line string (`root:aa56(2)`) compared with DS:8C94 (`root:9b37`, the developer word); when equal,
+  DS:75A1 is toggled and one of two messages shown through `tpov_00ed:172c`. The menu side is ported (§7); what DS:75A1
+  then changes in training is a debug-mode gap only (`cotab-g9-gate.md`, s145).
 
 The routine is also PROGRAM 0's menu (`tpov_00a7:0000`, then `:01cc`; `cotab-ecl.md` §6): the same loop on the
 running game, where Begin returns to the script. Client: `ClientPlayer.CotabHall` runs the Curse flow on the game
@@ -830,7 +831,8 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
 ## 5. The save writer `tpov_00a1:3f5e` (OVR 0x1F68F)
 
 1. **Slot.** The slot menu: `tpov_0104:03d8` with the slot letters; with DS:4FD3 = 2 (camp) one byte argument is 1
-   instead of 0 (`[?]` its meaning is not read). Escape leaves.
+   instead of 0: the menu routine's picture flag, which steps the loaded `PIC` set's frames while the menu waits
+   (`tpov_0104:03d8`, read s148; display only). Escape leaves.
 2. **Disk space.** DS:759E = 0, the save path checked (`FUN_31ec:0655`). The bytes needed: 0x3208 when `SAVGAMx.DAT` is
    not there yet (root:60d1), plus `FUN_31ec:3dab` over the party list: 0x1A6 a member, 0x3F an item, 9 an effect.
    The free bytes are DiskFree of the save path's drive (root:820e with UpCase(DS:5C0B) − 0x40). The save goes on when
@@ -888,8 +890,8 @@ Checked (`CotabSaveWriterTests`):
 ## 7. Open `[?]`
 
 - J (OVR 0x2064D): ported (§1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
-  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes beyond the menu's entries (Train and H offered
-  outside a hall) is not read `[?]`.
+  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training (read s145, `tpov_00a7:4d07`: no status,
+  fee, hall or experience test) is not ported: reachable only with the developer word, a debug-mode gap.
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
 - The icon editor and H: settled s122 (§4a "Against DOSBox-X").
 - Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop run in DOSBox-X s125 (§4 Add).

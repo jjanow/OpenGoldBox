@@ -46,8 +46,8 @@ Tool: `tools/scripts/gbchar_cotab.py` (`char`, `items`, `effects`, `savegame`, `
   drive's `SAVE` folder). `CURSE.CFG` lines: video letter, sound letter, save path, intro letter (talonius
   `gameboot.pas`; seen when the test copy's file was read by the program).
 - **Roster deletes**: LoadGame (`tpov_00a1:37b5`, call at 0x3C72) and SaveGame (`:3f5e`, call at 0x4461) call
-  `:0c90`, which deletes `NAME.guy`, `.swg`, `.fx` of every party member (as PoR's `.cha/.itm/.spc`); a third caller
-  is `tpov_00a7:25da` `[?]` (not read).
+  `:0c90`, which deletes `NAME.guy`, `.swg`, `.fx` of every party member (as PoR's `.cha/.itm/.spc`); the third caller
+  is the start menu's Drop `tpov_00a7:25da` (read: `cotab-start-menu.md` "Drop").
 - **Load** (mode Curse) of a `.SAV`/`.GUY` file: the record is read, its item and effect pointers cleared, then
   `STEM.swg` and `STEM.fx` read until the end (63 / 9 bytes per record), then the item recalculation and the class
   recalculation run (`tpov_00ed:0c20`, `tpov_00fe:03c6`). So unlike PoR's Load the derived bytes are always rebuilt
@@ -123,7 +123,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x143 | 1 | `icon.order` | Icon-animation slot, given at the party join (first free 0..7) | not written by Conv (PoR 0xBF skipped); DOSBox-X: 0..5 in party order after Add |
 | 0x144 | 1 | `icon.size` | 1 small, 2 large | Conv 0xC0 |
 | 0x145 | 6 | `icon.colors` | Six colour pairs | Conv 0xC1 |
-| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | talonius `[?]`; not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters. Bit 0 also gives an attacker − 7 to hit a carrier of effect 4 (`tpov_0064:015f`, `cotab-ecl.md` §5a). s117 sweep: read only, one bit each: bit 0 also `tpov_0064:2a19` (handler 87); bit 1 `tpov_0064:044a` (handler 18) and bit 2 `:06fb` (handler 26), attack + 1 against such a creature (`cotab-program-tables.md` §5); bit 3 `tpov_0064:277c` (effect handler 0x86, ported s107 in `EffectHandlers.CotabTable`: against a creature with this bit the attacker's damage DS:6FAE gains the signed byte +0x10D, the ranger level; `cotab-spells.md` §10) |
+| 0x14B | 1 | `creature_type_flags` | Bits tested by spells (bit 0: subject to Dispel Evil) | the name after talonius; every reader is ported (s148: bits 0–3 below); not in PoR; 0 in PCs, 1/8/12/14 in 8 monsters. Bit 0 also gives an attacker − 7 to hit a carrier of effect 4 (`tpov_0064:015f`, `cotab-ecl.md` §5a). s117 sweep: read only, one bit each: bit 0 also `tpov_0064:2a19` (handler 87); bit 1 `tpov_0064:044a` (handler 18) and bit 2 `:06fb` (handler 26), attack + 1 against such a creature (`cotab-program-tables.md` §5); bit 3 `tpov_0064:277c` (effect handler 0x86, ported s107 in `EffectHandlers.CotabTable`: against a creature with this bit the attacker's damage DS:6FAE gains the signed byte +0x10D, the ranger level; `cotab-spells.md` §10) |
 | 0x14C | 1 | `item_count` | Items in the list | Conv 0xC7; derived (`tpov_00ed:0c20` counts) |
 | 0x14D | 4 | – | Far pointer to the item list | **stale** |
 | 0x151 | 52 | – | 13 far pointers to readied items (weapon … bolts, PoR order) | **stale/derived** (`tpov_00ed:0c20` rebuilds from the readied flag; the monster loader `tpov_00a1:329c` zeroes 0xF2, 0x14D and 0x189–0x190 but keeps these, 0 in all 81 shipped MON records) |
@@ -133,7 +133,7 @@ from that PoR offset (`cotab-por-import.md`).
 | 0x189 | 4 | – | Far pointer: next creature | **stale** |
 | 0x18D | 4 | – | Far pointer: combat record | **stale** |
 | 0x191 | 1 | `cure_disease_uses` | Paladin's cure-disease uses left | talonius; 1 in both shipped paladins, 0 elsewhere. Holds (s117 sweep): set to 1 at creation `tpov_00a7:0dfe` (beside +0x10C = 1, the paladin), tested by View's Cure entry `tpov_00af:3694`, tested and decremented by Cure `tpov_00af:38fc` / `:3907`, written by `tpov_0064:28ef` (effect handler 0x8D, ported s107: on removal +0x191 = (paladin level +0x10C + old level +0x114 × second class active `tpov_00fe:13d1` − 1) / 5 + 1, the refill; `cotab-spells.md` §10) |
-| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, checked in DOSBox-X, `hillsfar-import.md`); what the scripts do with it `[?]`; 0 in the shipped files. s121: the s117 sweep's two word readers (the position line `tpov_00ed:2b66`, the 3D backdrop `tpov_0116:0184`) read the area block's word 0x192 = $4BC9, the hour (0xC9 × 2), not this record: the only readers of the field are the ECL unit `tpov_004c:07e4` (bit 0, view 0xE4) and the Hillsfar import; 0x193 and 0x194 have no access in GAME.OVR (START.EXE not swept) |
+| 0x192 | 3 | `script_flags` | Flags read by the scripts (bit 0 of the first) | the Hillsfar import sets the first to 1 when the `.HIL` byte 0x26 is set (`tpov_00a1:1f35`, checked in DOSBox-X, `hillsfar-import.md`); the scripts read bit 0 through the VM's view 0xE4 (`EclMemory`, ported), so whatever a script does with it runs as the program's; 0 in the shipped files. s121: the s117 sweep's two word readers (the position line `tpov_00ed:2b66`, the 3D backdrop `tpov_0116:0184`) read the area block's word 0x192 = $4BC9, the hour (0xC9 × 2), not this record: the only readers of the field are the ECL unit `tpov_004c:07e4` (bit 0, view 0xE4) and the Hillsfar import; 0x193 and 0x194 have no access in GAME.OVR (START.EXE not swept) |
 | 0x195 | 1 | `combat.status` | enum | Conv 0x10C |
 | 0x196 | 1 | `combat.in_play` | In play | Conv 0x10D |
 | 0x197 | 1 | `combat.hostile` | 0 party, 1 enemy (s8) | Conv 0x10E |
@@ -366,4 +366,4 @@ routines 12 / 14 / 38 (Curse has its own routine table). Nothing differed: no po
 ## Open `[?]`
 
 The clock cells $4BC6–$4BCC: CLOCK copies the seven words, the order of the fields in them is not read (the engine
-save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found); status 2; the NPC use of 0x126; the third caller of the roster delete (`tpov_00a7:25da`).
+save has no clock view for Curse). Meaning of the two mode bytes' values (DS:4FD3 / 4FD4: cotab-ecl.md). 0x194 (no access found); status 2; the NPC use of 0x126; 

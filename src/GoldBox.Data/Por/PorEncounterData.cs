@@ -35,4 +35,7 @@ public sealed class PorEncounterData(IGameContent content) : IEncounterData
 
     /// <summary>ADDNPC's portrait table bytes (<see cref="PorProgramData.NpcPortraitByte"/>), or null.</summary>
     public byte? NpcPortraitByte(int dsOffset) => content.Program()?.NpcPortraitByte(dsOffset);
+
+    /// <summary>A program text from the content's texts (<see cref="IGameContent.ModuleTexts"/>), or null.</summary>
+    public string? ProgramText(string key) => content.ModuleTexts()?.GetValueOrDefault(key);
 }

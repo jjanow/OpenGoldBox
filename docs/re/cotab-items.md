@@ -60,7 +60,11 @@ choice the recalculation `tpov_00ed:0c20`. A count above 0 with no list loops fo
 - No Exit word: Escape leaves (Core's `ItemsEntry.Exit` stands for it).
 
 The keys: R → Ready (`:1ed6`), U → Use, T → Trade, D → Drop (with the yes/no question), H → Halve, J → Join, S →
-Sell, I → Id, and V → `:10a6` (not on the line `[?]`, not read). Use: an item that is not readied (+0x34 = 0) gives a
+Sell, I → Id, and V → `:10a6` (not on the line; read s148: a developer page that prints fifteen of the item's raw fields under their field names
+and waits for a key; it changes nothing). No key reaches it: V is no hotkey of the line, and
+the list routine `tpov_0104:0e9f` loops on every extended key but Home / End / PgUp / PgDn, so Shift-F3 (scan code
+0x56) does not come back as V (DOSBox-X s148, save A with the `swg` fixture's items: Shift-F3 and Ins changed
+nothing, End moved the row). Not ported. Use: an item that is not readied (+0x34 = 0) gives a
 message; else a scroll (`tpov_00c2:63b2`: the base item's slot byte DS:5D10 + 16 × type is 11..13) or power +0x3D > 0
 with kind +0x3E < 0x80 runs the item use; out of a fight done is cleared after it.
 
@@ -144,8 +148,8 @@ are not counted (`original-bugs.md`).
 The thief skills `tpov_00fe:0aea` (`ThiefSkills`, kinds 2 and 11) run GoldBox.Characters'
 `CotabPorImport.RecalcThiefSkills` (the routine as the import and load use it, `cotab-por-import.md`) through
 `EclVm.CotabThiefSkills` (set by `CotabVmHooks` with `--cotab DIR`) → `FightKit.CotabThiefSkills` →
-`EffectHandlers.CotabThiefSkills`; without Curse's program (a module alone) the call is reported in the diagnostics and
-skipped `[?]`. Read again s114 (decompiled and disassembled): the scan of the item list stops at the first readied item
+`EffectHandlers.CotabThiefSkills`; without Curse's tables the call is reported in the diagnostics and skipped (a developer run only: the
+Client takes the program from the game folder, or the tables from the module, `CotabProgram.FromContent`, s117). Read again s114 (decompiled and disassembled): the scan of the item list stops at the first readied item
 (+0x34 ≠ 0) with 0x3E above 0x80 whose low 7 bits are 0xB or 2; level = +0x10F + +0x117 × `tpov_00fe:13d1` (a byte);
 2 with level < 4: level 4 and no +10; per skill i = 1..8 the level is restored after 0xB's raise; the bonus local
 [bp-2] is written only by 0xB's skills 1 and 2. **At this call site the bonus local is no rule value** (traced s117

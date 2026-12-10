@@ -116,7 +116,7 @@ public sealed partial class EffectHandlers
             case 91: // tpov_0064:1ab9 (PoR's 91 is Magic Missile's): the second cloud list's cloud ends
                 CotabCloudGone(CotabClouds2, c, node);
                 return true;
-            case 4: // tpov_0064:015f (new): the current character's 0x14B bit 0 [?] → attack − 7
+            case 4: // tpov_0064:015f (new): the current character's 0x14B bit 0 → attack − 7
                 if (Current is { } c4 && (c4[CreatureField.CreatureTypeFlags] & 1) != 0)
                     F.AttackRoll -= 7;
                 return true;

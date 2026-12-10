@@ -154,8 +154,8 @@ end (`tpov_00ed:2a29`, mode 3) draws it (`cotab-ecl.md` §5b, `CotabPictures`). 
 
 ## 10. Open `[?]`
 
-- D's cast with id 0x4D goes through the Client's PoR cast (`CampScreens.LootDetect`); Curse's cast `tpov_00c2:12e1`
-  is lane C's port.
+- (Settled s148.) D's cast with id 0x4D goes through `CampScreens.LootDetect` → `CampCast`, which runs Curse's cast
+  `tpov_00c2:12e1` (the miscast, Curse's routines) on a Curse game.
 - **Compared s112** (DOSBox-X vs Client on Xvfb, an overland fight planted in script 80 by `cotab_test_save.py`
   (vector 4 → `SAVE 0 → $4BE6; LOADMON 83, 1, 83; COMBAT; GOTO $8014`, slot C; LOADMON 60, 6, 60 for the defeat, slot D),
   Quick for every member): the summary's three lines and key line, the defeat window's text and key line, the loot

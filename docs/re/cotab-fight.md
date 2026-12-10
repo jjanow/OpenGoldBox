@@ -4,7 +4,8 @@ Curse's fight loop (`tpov_0057`) and fight start with the arena (`tpov_005d`) ag
 0x9807–0xAA81 and 0xC5D1–0xE55E; `combat-format.md`, `combat-map.md`). Read in the `cotab13` and `por13` Ghidra
 projects (session 101); the arena builders and the turn menu confirmed under emulation. Core runs a fight as Curse's with
 `FightProgram.Cotab` (`Fight.Program`, set by Curse's kit `CotabFight.Kit`); everything not listed here as Curse's
-still runs PoR's routines on the Curse record `[?]` (see "Not ported").
+runs PoR's routines on the Curse record (see "Not ported"; which of those differ in Curse is the routine ledger's
+work, PLAN step 1 G6).
 
 Both the turn menu ("The turn menu") and the monster AI ("The monster AI") are ported; what each still calls as
 PoR's port is listed under it. The game host builds Curse's fight since s101 (see "In the host").
@@ -130,7 +131,8 @@ rolls 1d10 < 10 → 0x1B (the cell bytes themselves, no + 1). **No rare features
 
 **Wilderness** (`:0fc8`, Core `ArenaBuilder.BuildWildernessCotab`): every cell 23, then the class = DS:0354[kind] with
 kind = the byte at offset 0x342 of the area DS:4FB2 points to (VM $4CA1, low byte; the overland scripts 80 / 81 set it
-by GETTABLE to 4..31 or 255 `[?]` for 255), and three builders in this order:
+by GETTABLE to 8..31 or 255; 255 never reaches a fight: each location whose kind is 255 jumps back to the vector,
+which sets $4CA1 := $4C9B, 0–13, before any COMBAT, s148), and three builders in this order:
 
 - river (`:0a00`): 1d100 ≤ 35 with class bit 0x20, ≤ 75 with 0x10; start column 34 − 5d4 moved left to
   (column + 2) mod 7 = 0; each row 0..24 while the column is under 50: 0x3B + 1d2, the next column 0x3D + 1d2 (under
@@ -261,12 +263,13 @@ attacks and terrain).
     effect (`tpov_00e3:0d03` over the first list), then put back. Failed: nausea 0x1F for 1d4 + 1 minutes (param 0xFF,
     no removal call, save does not negate), then its handler with the record a search for 0x1F finds. Saved:
     coughing 0x1E for 1 minute, its handler with a nil record (the out pointer of the last 0x7D search).
-  - then on 0x1C (the cloudkill) and still in play, by the byte +0xE5 (signed; `[?]` which level byte): 0–4 die; 5 a
+  - then on 0x1C (the cloudkill) and still in play, by the byte +0xE5 (signed; read as the program reads it, the byte's name aside): 0–4 die; 5 a
     saving throw (type 0, modifier −4), 6 (type 0, modifier 0), failed die; others nothing. To die: the poisoned
     message (row 10, pause), effect 0x37 (0 minutes, param 0xFF), status 6 with the killed message.
   - The caster search `0d03` pairs cell i's flag with the direction DS:27DA + i, one on from the clouds' own
-    DS:27D9 + i: an original bug, fixed (`original-bugs.md` "Curse's cloud caster"). `[?]` What reads the current
-    creature during the effect add (the immunity triggers, class 9, may).
+    DS:27D9 + i: an original bug, fixed (`original-bugs.md` "Curse's cloud caster"). What reads the current
+    creature during the effect add (the immunity triggers, class 9, may): the port sets the same current creature, and the oracle's 99
+    terrain cases with a cloud effect or a death match (s117), so nothing is left to play.
 - **Trigger lists** `tpov_00e3:0414` (`EffectHandlers.CotabClasses`): classes 1–0x17 (class 0 and above 0x17 run
   nothing; PoR's class 0 runs 0x7E). New classes 0x14 (0x32, 0x36), 0x15 (0x23: the turn's no-spell-yet trigger),
   0x16 (0x8A: the fight start's), 0x17 (0x4A). The routine does not recalculate the creature for class 0x0B (PoR's
@@ -479,14 +482,14 @@ diagonals; the pad and the mouse reach every step through MOVE, which is the sam
 itself, so the state after "Move, then a direction" equals the direct step. Alt-M / Alt-Q keep their bindings (Alt+M,
 Alt+Q, the triggers). Seen in the Client on Xvfb in s101 (the brawl: Curse's five-entry menu line, Alt-Q).
 
-**Still PoR's under the Curse menu `[?]`** (each called as Core's PoR port on the Curse record):
+**PoR's ports under the Curse menu** (each called as Core's PoR port on the Curse record; all matched, s146):
 
 - Aim `tpov_008d:3b25`: see "Aim" (its differences are ported; Aim, its walk `:3395` and Target `:31d8` run under the oracle s124, s125).
 - View / Use: Curse's item screens `tpov_00af:0b70` / `:1583` run on `FightItemScreens` with Curse's entries, item use
   `:2478` and item handler `:1b04` (`cotab-items.md`, matched); their Trade / Drop / Spells / Halve / Join branches are
   PoR's ports on the Curse record.
 - Cast `tpov_008d:276d`: PoR's 0x14C0F on Curse's table, the cast `tpov_00c2:12e1` and the spell routines in
-  `cotab-spells.md` (matched; the routines marked `[?]` there are not run).
+  `cotab-spells.md` (matched; every routine id 1–100 runs, s148).
 - The probe `tpov_0121:0d04` and the put-back `tpov_0121:115a` through `IFightMap`. The step (`:0954`, `:0748`,
   `tpov_00e3:0e47`), the helpless test `tpov_00ed:0bdb` and the attacks left `:0dd4` are Curse's and matched: see
   "The step".
@@ -671,7 +674,7 @@ and leave the same done, result, records, combat records, arena, items, effects,
   0x15438 was read for the square: it stores the creature's own square (0x31321 / 0x31349) as Curse's `:31d8`
   does, so the s124 fix in the shared `FightMenu.Manual` is PoR's behaviour too (read, not run).
 
-## Not ported (each `[?]`)
+## Not ported
 
 - The calls out of the AI and the menu listed under "The monster AI" and "The turn menu".
 - The calls out of the terrain `tpov_00e3:0e47`, compared s112 by reading (cotab13 against por13) and **run s117

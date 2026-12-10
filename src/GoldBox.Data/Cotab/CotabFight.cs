@@ -16,13 +16,13 @@ namespace GoldBox.Data.Cotab;
 /// table's first byte. Rows 0 of the step pattern and of the turn-undead table are not indexed.
 /// </summary>
 /// <remarks>
-/// Left out, each `[?]` until Curse's routine is ported (the Core readers are PoR's shapes): the experience table as
+/// Not put into Core's PoR-shaped readers (Curse's own routines read their own copies, listed with each): the experience table as
 /// PoR's (Core reads PoR's flat class × 14 + level longints; Curse's rows are 0x63 bytes, §4; Restoration gets its rows
 /// from <see cref="ExperienceRows"/>), the level-stats tables (PoR's
 /// 0x2AA87 indexes THAC0 × 11 and saves × 0x2D; Curse's <c>tpov_00fe:000f</c> is CHANGED-logic, × 13 and × 0x3C; its
 /// slot tables are <c>rules/levelStats.json</c>'s <c>slotGains</c>, read by the record recalculations) and the effect
 /// handlers' name lists (Curse has none, §5). The spell table keeps all 100 ids;
-/// its casting-class byte is numbered anew in Curse (§2) `[?]`.
+/// its casting-class byte is numbered anew in Curse (§2: 0 cleric, 1 druid, 2 magic-user, 3 item power).
 /// </remarks>
 public static class CotabFight
 {
@@ -61,7 +61,7 @@ public static class CotabFight
                 && profile.ExperienceStride == FightSpells.CotabExperienceStride
                 ? ds.AsSpan(xp.DsOffset, 8 * FightSpells.CotabExperienceStride).ToArray() : null,
             // DS:3EBB from rules/levelStats.json (s116; a module imported before carries none: null, the Constitution
-            // branch of the recalculation and the fixed Raise Dead then do nothing [?]).
+            // branch of the recalculation and the fixed Raise Dead then do nothing; the import cache re-imports).
             CotabClassLevels = ClassLevels(rules.LevelStats, profile),
             // DS:44AB from rules/levelStats.json (s117; a module imported before carries none: the item handler's
             // kind 1 is then reported and not run).

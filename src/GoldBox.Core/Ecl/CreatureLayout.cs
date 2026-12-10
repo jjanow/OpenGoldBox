@@ -123,9 +123,9 @@ public sealed class CreatureField
     public static readonly CreatureField LevelAtChange = new("level_at_change");   // Curse 0xE6
     public static readonly CreatureField LevelsOld = new("levels_old");            // Curse 0x111, 8
     public static readonly CreatureField DruidSlots = new("spells.slots.druid");   // Curse 0x132, 5
-    public static readonly CreatureField CreatureTypeFlags = new("creature_type_flags"); // Curse 0x14B: bits 0..3, one per effect handler (cotab-character-format.md); bit 3 [?]
+    public static readonly CreatureField CreatureTypeFlags = new("creature_type_flags"); // Curse 0x14B: bits 0..3, one per effect handler (cotab-character-format.md), all ported
     public static readonly CreatureField CureDiseaseUses = new("cure_disease_uses"); // Curse 0x191: the paladin's cures left (creation 1, Cure decrements)
-    public static readonly CreatureField ScriptFlags = new("script_flags");        // Curse 0x192, 3: bit 0 read by the ECL unit (view 0xE4), set by the Hillsfar import; what the scripts use it for [?]
+    public static readonly CreatureField ScriptFlags = new("script_flags");        // Curse 0x192, 3: bit 0 read by the ECL unit (view 0xE4), set by the Hillsfar import
 }
 
 /// <summary>Element <see cref="Index"/> of a creature field (0 for a scalar field). <c>CreatureField</c> converts to it.</summary>

@@ -574,6 +574,9 @@ public sealed class EncounterHost : IEclHost
     /// <summary>Combat icon (<c>CPIC</c> block) the mirror duel loads for the copy (GAME.OVR 0x8FC3).</summary>
     public const byte MirrorIcon = 11;
 
+    /// <summary>The text key of the mirror duel copy's name (a Pascal string in the program; PoR and Curse catalogues).</summary>
+    public const string DuelCopyNameKey = "Duel.CopyName";
+
     public void Call(ushort routine)
     {
         switch (routine)
@@ -697,8 +700,11 @@ public sealed class EncounterHost : IEclHost
     /// fights even without LOADMON), $6DE6 = 1 for $8000 / 0 for $8001, and every party member whose name differs from
     /// the current character's is taken out of the fight (0x10D = 0). With $8000 combat icon <c>CPIC</c> 11 is loaded
     /// into icon slot DS:6F83 and a copy of the current character is appended as the enemy: in play, computer
-    /// controlled, hostile, 0x84 = 0xB2, icon slot DS:6F83, items copied, no effects. [?] The program also renames the
-    /// copy (a fixed program string, not reproduced here); DS:6F83 is not advanced.
+    /// controlled, hostile, 0x84 = 0xB2, icon slot DS:6F83, items copied, no effects, and named by the program's
+    /// string at GAME.OVR 0x8F3D (<see cref="DuelCopyNameKey"/>; the original's name stays when the texts lack it).
+    /// DS:6F83 is not advanced. Curse's <c>tpov_004c:1b9a</c> is the same routine on its record (s148: link +0x189,
+    /// in play +0x196, +0x197 / +0x198, +0xF7 = 0xB2, icon +0x143 from DS:761D, items +0x14D, effects +0xF2 cleared,
+    /// the name at GAME.OVR 0x9C6D), but no Curse script calls $8000 or $8001.
     /// </summary>
     private void SetUpDuel(bool mirror)
     {
@@ -724,6 +730,10 @@ public sealed class EncounterHost : IEclHost
             copy[CombatRules.Hostile] = 1;
             copy[CombatRules.Npc] = 0xB2;
             copy[CreatureField.IconOrder] = (byte)State.IconSlot;
+            if (Data?.ProgramText(DuelCopyNameKey) is { Length: > 0 } name)
+                copy.Name = name; // GAME.OVR 0x8F42's string assign (PoR 0x8F3D, Curse 0x9C6D)
+            else
+                Diagnostics.Add("CALL $8000: no program name for the copy; it keeps the original's");
             party.Members.Add(copy);
         }
     }

@@ -466,6 +466,29 @@ public class CombatRulesTests
         Assert.Equal(2, list.Count);
     }
 
+    private sealed class NamedData : IEncounterData
+    {
+        public MonsterData? Monster(int disk, int id) => null;
+        public IReadOnlyList<byte[]>? ItemList(int disk, int id) => null;
+        public string? ProgramText(string key) => key == EncounterHost.DuelCopyNameKey ? "COPY" : null;
+    }
+
+    /// <summary>The routine's string assign names the copy (PoR GAME.OVR 0x8F3D, Curse 0x9C6D); without texts it keeps the name.</summary>
+    [Fact]
+    public void Call_8000_names_the_copy_with_the_programs_string()
+    {
+        var (host, memory, _) = Host();
+        host.Data = new NamedData();
+        host.Call(EncounterHost.CallMirrorDuel);
+        Assert.Equal("COPY", memory.Party!.Members[2].Name);
+        Assert.Equal("A", memory.Party.Members[0].Name);
+
+        var (bare, m2, _) = Host();
+        bare.Call(EncounterHost.CallMirrorDuel);
+        Assert.Equal("A", m2.Party!.Members[2].Name);
+        Assert.Contains(bare.Diagnostics, d => d.Contains("no program name"));
+    }
+
     [Fact]
     public void Call_8001_is_a_solo_fight_without_a_copy()
     {

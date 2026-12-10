@@ -22,6 +22,11 @@ public interface IEncounterData
     /// ADDNPC, GAME.OVR 0x1F248), or null when not available.
     /// </summary>
     byte? NpcPortraitByte(int dsOffset) => null;
+    /// <summary>
+    /// A program text by its catalogue key (<c>text/en.json</c>, e.g. <see cref="EncounterHost.DuelCopyNameKey"/>), or
+    /// null when not available.
+    /// </summary>
+    string? ProgramText(string key) => null;
 }
 
 /// <summary>

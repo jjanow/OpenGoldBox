@@ -34,6 +34,7 @@ public static class CotabTextCatalog
         ["Msg.TempleMoneyLeft"] = 0x58D1,
         ["Msg.TempleGoBack"] = 0x591C,
         ["Msg.LostDuel"] = 0x6673, // hand: the summary tpov_0045:0abc's lost line, also outside a duel
+        ["Duel.CopyName"] = 0x9C6D, // CALL $8000's copy (the mirror duel routine's string assign)
         ["Msg.WonDuel"] = 0x668C,
         ["Msg.PartyWon"] = 0x66A3,
         ["Msg.PartyFled"] = 0x665F,

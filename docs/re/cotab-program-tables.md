@@ -55,7 +55,7 @@ Curse screens that print them.
   partner of PoR START 0x3262, which reads DS:31FA) and at OVR 0x2DFF2; 66 `mov cl,4 / shl di,cl` reads in GAME.OVR
   index fields 0–15 the same way. Entries 101 on are other data.
 - Against PoR's ids 1–56: field 0 (casting class) is 0, 1 (ids 77–80), 2 (PoR's 1) or 3 (ids 36, 57, 59–65, 90,
-  95–99), so Curse numbers the casting classes anew `[?]` (which value is which class is not read); field 13 (AI priority) differs in 17 spells; the other
+  95–99), so Curse numbers the casting classes anew: 0 cleric, 1 druid, 2 magic-user, 3 item power (read from the casting level `tpov_00ed:286f` and the castable test `tpov_00c2:001e`; `FightSpells.CotabCasterLevel`); field 13 (AI priority) differs in 17 spells; the other
   fields differ in 8 cells. Ids 57–100 are Curse's new spells and item powers.
 - **Spell names DS:27BF**: string[40], id × 41, ids 1–100; readers `mov dx,41 / mul dx / mov di,ax / add di,27BF` at OVR
   0x1A0D8, 0x2E524, 0x2E7D3, 0x2F2E4 (PoR: DS:28E9 at four places). The array ends where spell 1's entry starts
@@ -90,8 +90,8 @@ of a table's other bytes agree (`CotabProgram.CombatMap`, which reads only the 2
 | Wilderness classes | DS:0354 | — | `tpov_005d:099e` (`:0991`), area kinds 0..31 | Curse's own; `combatMap.json` `wildernessClasses` |
 | Arena feature steps | DS:034C | — | `tpov_005d:0259` / `:0270` (bases 034B / 034F, index 1..4: N, E, S, W) | Curse's own; `combatMap.json` `featureSteps` |
 
-`tpov_005d:1449`'s DS:0300 also has writers (`mov [di+0300],bl` at OVR 0x180AB …, another unit) `[?]`: another array
-whose index reaches the same base, not read.
+The `mov es:[di+0300],bl` at OVR 0x180AB (`tpov_0099:007f`) is no writer of DS:0300: it writes plane 3 of the map
+buffer through the far pointer DS:7220 (read s148).
 
 Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.json`, `rules/combatMap.json` (PoR's
 shapes, profile `cotab-1.3`, which names the combat map's offsets: `CombatMapOffsets.Cotab13`); each rebuilds its bytes

@@ -6,9 +6,9 @@ namespace GoldBox.Core.Game;
 /// Curse of the Azure Bonds v1.3's monster AI (overlay unit <c>tpov_005a</c>, docs/re/cotab-fight.md "The monster AI"):
 /// the routines whose logic differs from PoR's unit 0x38, run when <see cref="Fight.Program"/> is
 /// <see cref="FightProgram.Cotab"/>. The routines that only moved record fields or table bases are PoR's code on the
-/// Curse layout (<see cref="CreatureLayout.Cotab"/>, the kit's tables). Calls out of the unit that are not ported
-/// for Curse (the target search, the cast and the item use, the free attacks and the move, the
-/// effect search) are PoR's ports on the Curse record `[?]`.
+/// Curse layout (<see cref="CreatureLayout.Cotab"/>, the kit's tables). Its calls out of the unit are confirmed under
+/// emulation (cotab-fight.md "The monster AI": the target search and attack s102, turning and the item use s103, the
+/// cast with cotab-spells.md, the step's free attacks, move and terrain s104 / s117).
 /// </summary>
 public sealed partial class MonsterAi
 {

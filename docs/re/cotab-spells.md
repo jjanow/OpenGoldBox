@@ -94,8 +94,8 @@ rule) the plain list stands `[?]`. Not compared with DOSBox-X `[?]`.
 On a module (no program, so no PoR spell table in the Client's resources) the camp's Cast runs on the kit's table
 DS:37DC (`ClientPlayer.CampSpellTable`; s115: before, the camp had no `CampCast` there) with `FightSpells.Cotab`, and
 the start menu / hall's View → S lists through the same table (`PartyMenuFlow.ViewTrade`). Tried on Xvfb with a module
-from save A (Ledera current): C and the camp's Magic → Cast lit the entry and then showed nothing (no list, no "no
-spells" message) `[?]`; next: a module save with a memorised spell.
+from save A (Ledera current): C and the camp's Magic → Cast lit the entry and then showed nothing: save A has no memorised spell and
+the "no spells" line stands 0.4 s without a key, as in the original (§17 "Why C shows nothing", DOSBox-X s116).
 
 ## 5. Removal `tpov_00ed:1520`(creature, spell)
 
@@ -820,7 +820,8 @@ Charisma; the current byte (0x11 + 2·i) is rebuilt from the permanent one (0x10
 DS:3EBB (8 bytes by class: cleric, druid, fighter, paladin, ranger, magic-user, thief, monk) holds 10 15 10 10 11 12
 11 19 in v1.3: the level from which the class gains no more Constitution hit points. `CotabAbilities.ClassLevels(ds)`
 reads it from the data segment; `PorFight.Kit` carries it in the fight kit (`FightKit.CotabClassLevels`); a module
-carries none `[?]` and the Constitution branch then does nothing.
+imported since s116 carries it (`rules/levelStats.json`); only without the table does the Constitution branch do
+nothing (a developer run without the program or a current module).
 
 Callers: Enlarge, Reduce, Friends (§9), the effect removal `tpov_00e3:010a` (0x0E → Charisma; 0x0C, 0x26, 0x92 →
 Strength), the item handler `tpov_00af:1b04` (`CotabItemCalls.Recalc18d9`, `cotab-items.md`), the temple and shop

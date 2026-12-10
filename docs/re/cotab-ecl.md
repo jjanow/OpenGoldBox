@@ -87,8 +87,9 @@ The handler bodies beyond their first call were not compared `[?]`. The survey's
   - Region 1 calls the character view (OVR 0x88BC, §4) and reads the cell when the view has no case.
   - Region 3 reads the byte.
   - Special reads are:
-    - $00B1 / $00FB / $00FC give the DS words 7608 / 7604 / 7606. `[?]` Their writers were not searched, so the VM
-      reads 0, as for PoR.
+    - $00B1 / $00FB / $00FC give the DS words 7608 / 7604 / 7606. s148: no direct write found in START.EXE or
+      GAME.OVR (an indexed store or a block move from a lower base was not ruled out), and no shipped script reads
+      $00B1, $00FB or $00FC (all 25 blocks disassembled), so their value never reaches play; the VM reads 0, as for PoR.
     - $033D gives the facing DS:722B.
     - $C04B / $C04C give x / y, sign-extended (DS:7229 / 722A).
     - **$C04D gives facing >> 1 always**, PoR's rule; SotSB gives the raw facing while $4BE6 = 0.
@@ -142,8 +143,9 @@ a few added. SotSB has its own set.
   - It is 1 when L > record 0xE6 (signed bytes), else 0.
   - L is `tpov_00fe:1362`: when record 0x74 (race) is 7, the first non-zero of record 0x109–0x10F (record 0x110
     when all seven are 0); otherwise 0.
-  - Record 0xE6 is the highest level at a human's class change. `[?]` Presumably f means "the new class has passed
-    the old one", as SotSB's twin does. SotSB has six such pairs; Curse has only 0xC9.
+  - Record 0xE6 is the highest level at a human's class change. f means "the new class has passed the old one", as
+    SotSB's twin does: every Curse reader uses it that way (`EclMemory.CotabSecondClassActive`: the casting level,
+    turning, doors, the paladin's Heal and Cure). SotSB has six such pairs; Curse has only 0xC9.
 - **No case** for 0x19, 0x76, 0xC5, 0xCA–0xD0 or 0x119 (SotSB's), nor for 0x20 (a PoR write case).
 
 The writer is OVR 0x8C27. Each case runs after the cell is stored:
@@ -224,8 +226,8 @@ the 25 blocks.
 
 **Removal** `tpov_00a7:3a25(a, b)` (LOADCHAR and DUMP pass (1, 0)): the current record is unlinked (next pointer
 +0x189) and freed. When it was the head, the new head becomes current; otherwise its predecessor does. When it was
-not listed, nothing happens. With a ≠ 0, `tpov_012a:0156(record 0x143)` runs first `[?]` (presumably it frees the icon
-slot). With b = 0, $7F3E − 1. This is PoR's rule (`EclPartyRules.RemoveCurrent`); SotSB's twin takes its two flags the
+not listed, nothing happens. With a ≠ 0, `tpov_012a:0156(record 0x143)` runs first: it frees the slot's two combat icon
+pictures (the far pointers DS:65F0 / 65F4 + 8 × slot, each only when set; read s148), memory only. With b = 0, $7F3E − 1. This is PoR's rule (`EclPartyRules.RemoveCurrent`); SotSB's twin takes its two flags the
 other way round.
 
 The party opcodes run on the attached party in the VM (`EclPartyRules`); §5a lists where Curse differs from PoR.
@@ -317,7 +319,6 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
     +6), the fight's Cast `tpov_008d:276d` takes the casting delay from it, the round's start rolls it. So Curse's
     blinker cannot be chosen once its actions are over for the round (PoR's test is the other way round: before it
     has acted).
-    `[?]` whether byte 3 is still the initiative in Curse's combat record.
   - 47 (`:1153`): other creature from combat record +0x0A; the current character of type 2 or 10 and size (AND 0x7F)
     2 → − 4 (PoR: type 1 and the giant names). 48 (`:11a2`): type 1 and size 2 → − 4 (PoR: two names).
   - 50 (`:1212`, new): element bit 1 → save + 2; else bit 0 and DS:6FC2 = 0 → damage × 2. 54 (`:1243`, new; PoR's
@@ -617,7 +618,7 @@ while the marker is up would be put back in its place at the erase; no menu was 
 | Raw id | Effect |
 |---|---|
 | $2E10 | `tpov_003c:2f3e` (read whole s117): event byte read again (DS:722D, `tpov_0116:07a5`); when DS:47FB and a redraw flag (DS:8B7C, 8B7F, 8B81, 8B82, 8B84) are set: DS:759A := 1, the view redraw `tpov_010d:00ba`, the position line `tpov_00ed:2b66`, the five flags cleared (DS:8B7D, DS:8B62 / 8B63 untouched), wall ahead read again (`tpov_0116:06a2`). PoR's $2C90 in shape. **This is what takes a script's picture down**: save A's opening (script 1 $8014: LOADFILES, LOADPIECES, CALL $2E10, page 1, PICTURE 10, page 2, GOTO $9CB0 → PRINTCLR, CALL $2E10, EXIT) ends with the corridor in DOSBox-X; the Client left the arm up (the call was PoR's $2C90 only): `EncounterHost.Call` (`CallRedrawCotab`), s117 |
-| $8000 / $8001 | `tpov_004c:1b9a(1)` / `(0)`: PoR's $8000 / $8001 shape (PoR `tpov_002b:1a6f(1/0)`, mirror duel / solo fight) `[?]` (body not compared) |
+| $8000 / $8001 | `tpov_004c:1b9a(1)` / `(0)`: PoR's routine on Curse's record (PoR `tpov_002b:1a6f(1/0)`, mirror duel / solo fight; compared s148: the same code with Curse's offsets, link +0x189, in play +0x196, +0x197 / +0x198 = 1, +0xF7 = 0xB2, icon +0x143 from DS:761D, items +0x14D, effects +0xF2 cleared, DS:8B70 := 1, area word 0x5CC := the argument, the copy named by the string at GAME.OVR 0x9C6D, `Duel.CopyName`). No Curse script calls either (§8); `EncounterHost.SetUpDuel` |
 | $B200 | sound by $03DE: 10 → DS:25C4, anything else (8 included) → DS:25C2 (PoR's $BA03 plays nothing for other values) |
 | $C01E | one square forward (`tpov_004c:1b01`), as PoR's, then **DS:8B82 := 1** (s122; PoR's sets no redraw flag), so the next $2E10 redraws the view and the position line (script 67's walk in DOSBox-X). The step itself draws nothing: the window shows the old square until that redraw. **Script 33's walk paced, s127** (`$8113`, per square: on a new facing CALL $2E10 and DELAY; then CALL $C01E, CALL $B200, DELAY, CALL $B200, CALL $2E10, DELAY; DOSBox-X EGA at 3000 cycles against the Client, save G of the s125 walks, `fight_frames.py grab` from Begin with one key list `Up, Return, Return, Return` on sleeps, the view box's changes timed from the Return that starts the walk): DOSBox-X +0.52, +0.91, +0.49, +0.92, +0.92, +0.91 s, the page's menu line +0.82 (5.49 s in all); the Client +0.43, +0.42, +0.83, +0.42, +0.83, +0.84, +1.25 (5.02 s): the same six views, but each step's view came at the CALL $C01E, one DELAY (0.4 s at speed 4) before the program's. Now the Client keeps the window's view from CALL $C01E to the next routine that draws it (`IEncounterServices.ViewKept`, `ClientPlayer.ViewKept` / `ViewHeld`): +0.44, +0.83, +0.42, +0.83, +0.83, +0.84, +0.83 (5.02 s). The DELAYs are equal on both sides; the 0.07–0.09 s more per view in DOSBox-X is its redraw (machine time). Test `CotabViewRedrawTests.The_view_stays_after_a_scripts_step_until_its_redraw`. PoR's $C01E waits too (s130, DOSBox-X EGA 10000 cycles, `por_test_saves.py GAME C=step-call`: save A at 15,4 W, the step's vector 0 is CALL $C01E, PRINTCLR, a one-word HMENU; Load C, Up): under the menu the view box is the old square's (0 pixels changed) and the position line still reads 15,4; after the key the area loop's redraw draws 14,4 (1936 pixels; the step from there is refused by the wall). PoR's call sets no redraw flag, so its next CALL $2C90 does not redraw either; the area loop's redraw, a turn, the switch's redraw or an interface does. The Client now keeps the view in both games (`EncounterHost.Call`; `PorScriptSwitchViewTests.The_view_stays_after_a_scripts_step_until_the_area_loops_redraw`) |
 | $C018 | wall ahead read again, **only while $4BE6 = 0** (PoR: while the view mode is 1), as SotSB |
@@ -630,7 +631,7 @@ The scripts use $2E10, $6803, $B200 and $C01E (decoder, §8).
 
 | Id | Effect |
 |---|---|
-| 0 | `tpov_00a7:0000` and `:01cc` (the training hall, as PoR's 0 `[?]`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
+| 0 | `tpov_00a7:0000` and `:01cc` (the start menu on the running game, read s120 / s122: `cotab-start-menu.md` §3 and §7; `ClientPlayer.CotabHall`); then, when DS:72A4 ≠ 0x50 and $4BE6 = 0, a redraw |
 | 3 | **DS:4FE0 = 1, then EXIT**. While DS:4FE0 is set the run loop dispatches nothing, so every later vector run in the switch, the camp or the area loop does nothing; the area loop (OVR 0x4061, below) then ends and clears it; the main program then starts a new game at its start menu (§7 "After the area loop"). VM: `EclVm.LeaveArea` |
 | 8 | end game: the end sequence `tpov_00ac:111c` (§5b "The end game"), DS:8B89 := 1 (read only by the hall's training `tpov_00a7:4d07` at `:4d65` / `:5486`: no gold check, no 1,000 fee, as the debug flag DS:75A1; cleared by the inits `tpov_0060:0566` / `:08e5`; `EclMemory.EndGameTrainFree`), $4CFD = 255 and $7EA8 = 255; for each member record 0x1A4 = record 0x78 (HP to max), 0x195 = 0, 0x196 = 1; the start menu's `tpov_00a7:01cc`, a question (`tpov_0104:11e4`) and, on Y, the save (`tpov_00a1:3f5e`) (the question is the constant `tpov_003c:30db`, GAME.OVR 0x39E4, through `tpov_0104:11e4(0xF, 10, 0xD, …)`; the Client runs `CotabEndGame.Finish`, the hall, the question and the slot menu after the pages, and the VM's own `Finish` is then skipped); then **the program ends**: START 0x6700 plays a sound, restores the interrupt vector the copy protection hooked and halts (START 0x9059, the run-time library's exit). VM: the run ends, `EclVm.GameEnded` |
 | 9 | camp: PC saved, `tpov_003c:3094` (vector 2, the camp menu `tpov_009d:242b`, vector 3 when a rest was interrupted, redraw), PC restored, **then EXIT, always** (no guard cell like SotSB's $4C38) |
@@ -1030,12 +1031,9 @@ These are the points where the PoR host (`GameModule`, `EncounterHost`, the Clie
 
 - (Closed s116.) No fight routine reads PoR's cells on Curse memory any more: `MonsterAi`'s morale test reads $6DC6 through `EncounterHost.ReadCell`, which is Curse's $7EC6 (the morale routine `tpov_005a:137f` reads word [DS:4FB6] + 0x58C, the $7C00 area's 0x2C6); its item-use cell is $4BE5 and the party's movement $7F72 (`Fight.PartyMoveCell`); `FightMenu` takes $7F33 / $4BE5 (`cotab-fight.md`); `AfterCombat` reads and writes $7EC7 / $7EC8 / $7EE3 / $7F3E and the duel's $7EE6 since s104 (`cotab-after-combat.md`; CALL $8000 / $8001 write $7EE6 through the host's cell mapping). The fight start `tpov_005d:1c3b` clears $7F33 and has no $7EC6 ≤ 100 clamp: the host follows it since s101 (`cotab-fight.md`).
 - (Settled s145.) PROTECT's failure path: the copy protection is left out, as PoR's code wheel (`start-menu.md`).
-- The removal's `tpov_012a:0156(record 0x143)` call.
-- CALL $8000 / $8001 bodies (`tpov_004c:1b9a`) against PoR's, and CALL $6803's table.
-- PROGRAM 0's details and PROGRAM 8's end-game sequence.
-- Whether PoR's DIV also stores a remainder (PoR's VM does not; not checked in the PoR program).
-- The writers of DS:7604 / 7606 / 7608 ($00FB / $00FC / $00B1 reads).
-- f's meaning.
+- (Settled s148.) CALL $8000 / $8001 against PoR's (§6; same code on Curse's record); CALL $6803 read s124 / s127;
+  PROGRAM 0 (s120 / s122) and PROGRAM 8 (§6, §5b) read; PoR's DIV keeps the quotient only (`ecl-format.md`, handler
+  0xEE9, read 2026-11-17); no script reads DS:7604 / 7606 / 7608 (§4); f is "the second class has passed the first".
 - The `8X8D` name builder.
 - The map buffer's content before any GEO read (the AND at $8252 of block 32 in `mapless_35` reads an event byte
   with bit 7 clear there; the replay uses 0).

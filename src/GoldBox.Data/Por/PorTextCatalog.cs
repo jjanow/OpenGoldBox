@@ -35,6 +35,7 @@ public static class PorTextCatalog
         ["Msg.TempleMoneyLeft"] = 0x5205,
         ["Msg.TempleGoBack"] = 0x5250,
         ["Msg.LostDuel"] = 0x5DBB,
+        ["Duel.CopyName"] = 0x8F3D, // CALL $8000's copy (the mirror duel routine's string assign)
         ["Msg.WonDuel"] = 0x5DD3,
         ["Msg.PartyWon"] = 0x5DEA,
         ["Msg.PartyFled"] = 0x5DFD,

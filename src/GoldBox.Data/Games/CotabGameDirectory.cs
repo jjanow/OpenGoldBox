@@ -133,6 +133,6 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _sound;
     }
 
-    /// <summary>[?] Curse's no-wrap script set is not read (survey-cotab.md §2; PoR's is 0 and 10, SotSB's 0 and 80): every script wraps.</summary>
+    /// <summary>Curse has no no-wrap script set (survey-cotab.md §2, read; PoR's is 0 and 10, SotSB's 0 and 80): every script wraps.</summary>
     public override bool NoWrapOffMap(int script) => false;
 }

@@ -188,7 +188,7 @@ both non-zero. What sets them (read in the program, not tried in DOSBox-X):
 - ECL **CALL $8000** and **CALL $8001** (handler 0x3A15: $8000 → routine 0x8F42 with 1, $8001 → with 0). 0x8F42 sets
   DS:84D4 = 1 and $6DE6 = its argument, and takes out of the fight (+10Dh = 0) every party member whose name differs
   from the current character's (string compare at 0x8F86; a member with the same name stays in). With 1 it also appends
-  a copy of the current character to the party list as the enemy (hostile, +84h = 0xB2, items copied, effects cleared).
+  a copy of the current character to the party list as the enemy (hostile, +84h = 0xB2, items copied, effects cleared, renamed by the program's string at GAME.OVR 0x8F3D, text key `Duel.CopyName`, ported s148).
   So $8000 is a one-on-one duel against the character's own copy (Lee: "mirror duel"), and $8001 is the current
   character fighting the loaded monsters alone.
 - DS:84D4 is cleared by COMBAT after the fight (0x25F2) and at start-up (0xE9E0). $6DE6 is cleared at 0x6BE6

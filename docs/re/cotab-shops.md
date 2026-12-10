@@ -117,5 +117,5 @@ Curse's own after it), Buy's calls and list rows. Found on the way: Curse's effe
 ## 6. Open
 
 - The carry test's strength allowance (`tpov_00ed:1440`) is PoR's `Carrying.StrengthAllowance` on Curse's record
-  `[?]` (not compared: the oracle scripts the test).
+  (the ledger: SAME as START 0x1F4B).
 - The module's heal names come from the text keys; without them the Client shows its own `[?]`.

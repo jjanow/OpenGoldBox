@@ -230,7 +230,7 @@ public sealed partial class FightSpells
         spell is >= 1 and <= 100 && (CotabAsPor.Contains(CotabRoutines[spell]) || CotabPlain.Contains(CotabRoutines[spell]) ||
                                      CotabOwn(CotabRoutines[spell]) || CotabLowOwn(CotabRoutines[spell]) ||
                                      CotabHigh(CotabRoutines[spell]))
-        // Restoration needs Curse's experience table (a module carries none `[?]`)
+        // Restoration needs Curse's experience table (carried by modules since s116; null only without it)
         && !(CotabRoutines[spell] == 0x3D68 && CotabExperienceRows is null);
 
     private static bool CotabOwn(ushort r) => r is 0x2005 or 0x213A or 0x21DA or 0x2221;
