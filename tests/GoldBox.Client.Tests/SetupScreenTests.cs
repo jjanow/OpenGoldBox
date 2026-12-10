@@ -83,7 +83,7 @@ public class SetupScreenTests : IDisposable
     }
 
     [Fact]
-    public void Another_gold_box_games_folder_is_named_not_used()
+    public void A_curse_folder_is_taken()
     {
         var curse = Path.Combine(_root, "curse");
         Directory.CreateDirectory(curse);
@@ -98,8 +98,28 @@ public class SetupScreenTests : IDisposable
         var picker = Assert.IsType<FolderPickerScreen>(Assert.Single(host.Pushed));
         picker.Browser.Open(curse);
         Press(picker, input, GameAction.Confirm);
+        Assert.Equal(curse, used);
+        Assert.Equal("", setup.Note);
+    }
+
+    [Fact]
+    public void Another_gold_box_games_folder_is_named_not_used()
+    {
+        var blades = Path.Combine(_root, "blades");
+        Directory.CreateDirectory(blades);
+        File.WriteAllText(Path.Combine(blades, "START.EXE"), "... blades.cfg ...");
+        File.WriteAllText(Path.Combine(blades, "GAME.OVR"), "");
+        File.WriteAllText(Path.Combine(blades, "ECL1.DAX"), "");
+        var host = new Host();
+        string? used = null;
+        var setup = new SetupScreen(host, "x", _root, d => used = d);
+        var input = new ActionInput(InputBindings.Defaults());
+        Press(setup, input, GameAction.Confirm);
+        var picker = Assert.IsType<FolderPickerScreen>(Assert.Single(host.Pushed));
+        picker.Browser.Open(blades);
+        Press(picker, input, GameAction.Confirm);
         Assert.Null(used);
-        Assert.Equal("THAT IS CURSE OF THE AZURE BONDS, NOT POOL OF RADIANCE", setup.Note);
+        Assert.Equal("THAT IS SECRET OF THE SILVER BLADES, NOT PLAYABLE YET", setup.Note);
     }
 
     [Fact]

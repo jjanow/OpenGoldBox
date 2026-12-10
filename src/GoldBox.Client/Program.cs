@@ -59,6 +59,9 @@ if (options.GameDirectory is not null || options.Stretch43 is not null || option
     settings.Save();
 }
 var gameDir = settings.GameDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
+// Curse of the Azure Bonds' DOS folder is taken as Pool of Radiance's is: imported into the cache (PorModuleCache).
+bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && PorModuleCache.IsCotab(gameDir);
 var startAmigaSetting = settings.AmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = settings.AmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
@@ -69,17 +72,33 @@ if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
 }
 else
 {
-    // The overlay is optional: a folder that is not the unpacked Amiga disks (no program or pic.dax) leaves DOS art.
-    try
+    // The overlay is optional: a folder that is not the unpacked Amiga disks (no program or pic.dax; for Curse no
+    // Amiga program "Curse" or ALWAYS.TLB) leaves DOS art.
+    if (gameFolderIsCotab)
     {
-        PorAmigaArt.Locate(amigaDir);
+        if (SettingToggle.LooksLikeCotabAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art only");
+            amigaDir = null;
+        }
     }
-    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    else
     {
-        Console.Error.WriteLine($"{e.Message}: DOS art only");
-        amigaDir = null;
+        try
+        {
+            PorAmigaArt.Locate(amigaDir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{e.Message}: DOS art only");
+            amigaDir = null;
+        }
     }
 }
+// A Curse folder given as the game folder (PLAN step 1 G9) is also the program data --cotab names (the character
+// manager, Create / Modify / Train, the end game's pages), unless --cotab names another.
+if (gameFolderIsCotab && options.ModuleDirectory is null && options.CotabDirectory is null)
+    options = options with { CotabDirectory = gameDir };
 var palette = new ScreenPalette();
 var updates = GoldBox.Client.Updates.UpdateService.ForThisBuild();
 // An update left the old files as *.update-old (a running program's files can be renamed, not deleted): remove them.
@@ -130,7 +149,7 @@ PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
-    problem = string.IsNullOrWhiteSpace(gameDir) ? "Pool of Radiance folder not set" : $"Pool of Radiance folder {gameDir} not found";
+    problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
 else
 {
     try

@@ -23,10 +23,17 @@ namespace GoldBox.Data.Module.Por;
 /// anything else in the cache root are left alone. Nothing the player writes lives here: saves, settings and automap
 /// exports go to the saves and settings folders (the module's <c>saves/</c> holds the game's shipped saves, only read).
 /// </para>
+/// <para>
+/// A Curse of the Azure Bonds folder (<see cref="Games.GameDetector"/>) is imported the same way by
+/// <see cref="Cotab.CotabImporter"/> into <c>cotab-&lt;source&gt;-&lt;build&gt;</c>; with an Amiga folder the source part
+/// hashes the Amiga files that import reads (<see cref="Cotab.CotabAmigaArtImport.InputFiles"/> and the sound's
+/// <see cref="Cotab.CotabAmigaSoundImport.InputFiles"/>). Its prune touches only <c>cotab-</c> folders (PLAN step 1 G9).
+/// </para>
 /// </summary>
 public static class PorModuleCache
 {
     private const string Prefix = "por-";
+    private const string CotabPrefix = "cotab-";
     private const string TempPrefix = ".import-";
     private const string TombstonePrefix = ".old-";
 
@@ -58,8 +65,10 @@ public static class PorModuleCache
     /// <summary>The cached module for <paramref name="gameDir"/> (plus the Amiga overlay from <paramref name="amigaDir"/>), importing it first when needed; returns its folder.</summary>
     public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null)
     {
-        var (source, legacy) = SourceKeys(gameDir, amigaDir);
-        var target = Path.Combine(cacheRoot, Prefix + source + "-" + BuildKey);
+        bool cotab = IsCotab(gameDir);
+        var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null) : SourceKeys(gameDir, amigaDir);
+        var prefix = cotab ? CotabPrefix : Prefix;
+        var target = Path.Combine(cacheRoot, prefix + source + "-" + BuildKey);
         if (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
         {
             try
@@ -77,7 +86,10 @@ public static class PorModuleCache
         {
             Directory.CreateDirectory(cacheRoot);
             var temp = Path.Combine(cacheRoot, $"{TempPrefix}{Guid.NewGuid():N}");
-            PorImporter.Import(gameDir, temp, amigaDir);
+            if (cotab)
+                Cotab.CotabImporter.Import(gameDir, temp, amigaDir);
+            else
+                PorImporter.Import(gameDir, temp, amigaDir);
             try
             {
                 Directory.Move(temp, target);
@@ -88,8 +100,38 @@ public static class PorModuleCache
                 // later prune removes it).
             }
         }
-        Prune(cacheRoot, source, legacy, Path.GetFileName(target), DateTime.UtcNow, PruneAfter);
+        Prune(cacheRoot, source, legacy, Path.GetFileName(target), DateTime.UtcNow, PruneAfter, prefix);
         return target;
+    }
+
+    /// <summary>True when <paramref name="gameDir"/> is Curse of the Azure Bonds' DOS folder (<see cref="Games.GameDetector"/>).</summary>
+    public static bool IsCotab(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Cotab;
+
+    /// <summary>
+    /// A Curse folder's source key (16 hex digits): every file of the folder (name and bytes), then with an Amiga folder
+    /// the art libraries and sound files the Curse import reads.
+    /// </summary>
+    public static string CotabSourceKey(string gameDir, string? amigaDir = null)
+    {
+        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        h.AppendData("cotab\n"u8);
+        foreach (var f in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
+        {
+            h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
+            h.AppendData(File.ReadAllBytes(f));
+        }
+        if (amigaDir is not null)
+        {
+            h.AppendData("--amiga\n"u8);
+            var files = Cotab.CotabAmigaArtImport.InputFiles(amigaDir)
+                .Concat(Cotab.CotabAmigaSoundImport.InputFiles.Select(n => Cotab.CotabAmigaSoundImport.Find(amigaDir, n)).OfType<string>());
+            foreach (var f in files)
+            {
+                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                h.AppendData(File.ReadAllBytes(f));
+            }
+        }
+        return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
     }
 
     /// <summary>The cache key of a game folder, and of the Amiga files when an Amiga folder is given: source and build parts.</summary>
@@ -143,12 +185,15 @@ public static class PorModuleCache
     /// to a tombstone, then deleted without following links. Errors are ignored (another run may be pruning, a file may
     /// be in use). Returns the number of entries removed.
     /// </summary>
-    public static int Prune(string cacheRoot, string sourceKey, string? legacyKey, string keepName, DateTime nowUtc, TimeSpan keepFor)
+    public static int Prune(string cacheRoot, string sourceKey, string? legacyKey, string keepName, DateTime nowUtc, TimeSpan keepFor,
+        string prefix = Prefix)
     {
         if (!Hex16.IsMatch(sourceKey) || (legacyKey is not null && !Hex16.IsMatch(legacyKey)))
             throw new ArgumentException("source and legacy keys are 16 lower-case hex digits");
-        var otherBuild = new Regex($"^{Prefix}{sourceKey}-[0-9a-f]{{12}}$");
-        var legacyName = legacyKey is null ? null : Prefix + legacyKey;
+        if (prefix is not (Prefix or CotabPrefix))
+            throw new ArgumentException("prefix is por- or cotab-");
+        var otherBuild = new Regex($"^{prefix}{sourceKey}-[0-9a-f]{{12}}$");
+        var legacyName = legacyKey is null ? null : prefix + legacyKey;
         var cutoff = nowUtc - keepFor;
         var removed = 0;
         try

@@ -51,13 +51,13 @@ public sealed partial class SettingToggle
                     settings.AmigaDirectory = chosen is null ? null : Path.GetFullPath(chosen);
                     (saved ?? settings.Save)();
                 },
-                title: "AMIGA POOL OF RADIANCE FOLDER", defaultLabel: "NONE (DOS ART ONLY)", writable: false, newFolder: false,
+                title: "AMIGA GAME FOLDER", defaultLabel: "NONE (DOS ART ONLY)", writable: false, newFolder: false,
                 refuse: LooksLikeAmiga),
             ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
         {
-            Explanation = "THE FOLDER WITH THE UNPACKED AMIGA POOL OF RADIANCE DISKS, FOR THE AMIGA ART. CONFIRM " +
-                "OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND PIC.DAX. NONE: DOS ART " +
-                "ONLY. THE ART IS IMPORTED ON THE NEXT START. THE SAME AS THE --AMIGA COMMAND-LINE OPTION.",
+            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE OR CURSE), FOR THE " +
+                "AMIGA ART. CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
+                "NONE: DOS ART ONLY. IMPORTED ON THE NEXT START. THE SAME AS --AMIGA.",
         };
 
     /// <summary>Null when <paramref name="dir"/> holds the unpacked Amiga disks; else the picker's note.</summary>
@@ -70,7 +70,28 @@ public sealed partial class SettingToggle
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return "NO AMIGA PROGRAM AND PIC.DAX HERE";
+            // Curse of the Azure Bonds' Amiga disks have no PIC.DAX: their program and art libraries.
+            return LooksLikeCotabAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+        }
+    }
+
+    /// <summary>
+    /// Null when <paramref name="dir"/> holds Curse of the Azure Bonds' unpacked Amiga disks (the program <c>Curse</c>,
+    /// its sound files and <c>ALWAYS.TLB</c>, as <see cref="Data.Module.Cotab.CotabImporter"/> reads them); else why not.
+    /// </summary>
+    public static string? LooksLikeCotabAmiga(string dir)
+    {
+        try
+        {
+            foreach (var name in Data.Module.Cotab.CotabAmigaSoundImport.InputFiles)
+                if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
+                    return "NO " + name.ToUpperInvariant() + " HERE";
+            return Data.Dax.CotabAmigaArt.Files(dir).Any(p => Path.GetFileName(p).Equals("ALWAYS.TLB", StringComparison.OrdinalIgnoreCase))
+                ? null : "NO ALWAYS.TLB HERE";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
         }
     }
 }

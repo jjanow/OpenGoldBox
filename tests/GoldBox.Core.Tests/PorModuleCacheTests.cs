@@ -63,6 +63,60 @@ public class PorModuleCacheTests
         }
     }
 
+    [Fact]
+    public void A_curse_folder_has_its_own_key_and_prune()
+    {
+        var root = NewRoot();
+        try
+        {
+            var game = FakeGame(root, "one");
+            Assert.False(PorModuleCache.IsCotab(game));
+            File.WriteAllText(Path.Combine(game, "START.EXE"), "... CURSE.CFG ...");
+            Assert.True(PorModuleCache.IsCotab(game));
+            var key = PorModuleCache.CotabSourceKey(game);
+            Assert.Matches("^[0-9a-f]{16}$", key);
+            Assert.NotEqual(PorModuleCache.SourceKeys(game).Source, key);
+            File.WriteAllText(Path.Combine(game, "ECL1.DAX"), "two");
+            Assert.NotEqual(key, PorModuleCache.CotabSourceKey(game));
+
+            // A Curse prune removes only cotab- folders of its source; PoR's of the same key stay.
+            var cache = Path.Combine(root, "cache");
+            Directory.CreateDirectory(cache);
+            var old = DateTime.UtcNow - TimeSpan.FromDays(3);
+            var src = new string('c', 16);
+            var cotabOld = Module(cache, $"cotab-{src}-{new string('1', 12)}", old);
+            var porOld = Module(cache, $"por-{src}-{new string('1', 12)}", old);
+            var keep = $"cotab-{src}-{new string('2', 12)}";
+            Module(cache, keep, old);
+            Assert.Equal(1, PorModuleCache.Prune(cache, src, null, keep, DateTime.UtcNow, TimeSpan.FromDays(1), "cotab-"));
+            Assert.False(Directory.Exists(cotabOld));
+            Assert.True(Directory.Exists(porOld));
+            Assert.True(Directory.Exists(Path.Combine(cache, keep)));
+            Assert.Throws<ArgumentException>(() => PorModuleCache.Prune(cache, src, null, keep, DateTime.UtcNow, TimeSpan.FromDays(1), "x-"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [CotabFact]
+    public void A_curse_folder_is_imported_into_the_cache()
+    {
+        var root = NewRoot();
+        try
+        {
+            var dir = PorModuleCache.Ensure(CotabData.Dir!, root);
+            Assert.StartsWith("cotab-" + PorModuleCache.CotabSourceKey(CotabData.Dir!) + "-", Path.GetFileName(dir));
+            Assert.Equal(GoldBox.Data.Games.GameProfiles.Cotab, GameModule.Open(dir).Game);
+            Assert.Equal(dir, PorModuleCache.Ensure(CotabData.Dir!, root)); // reused, not imported again
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string Module(string root, string name, DateTime written, bool manifest = true)
     {
         var dir = Path.Combine(root, name);

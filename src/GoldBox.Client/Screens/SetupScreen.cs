@@ -5,7 +5,7 @@ namespace GoldBox.Client.Screens;
 
 /// <summary>
 /// The first start (no game folder set, or the set one cannot be played): not a screen of the original. It says what
-/// is wrong (<paramref name="problem"/>) and lets the player pick their Pool of Radiance (DOS) folder with the folder
+/// is wrong (<paramref name="problem"/>) and lets the player pick their Pool of Radiance or Curse of the Azure Bonds (DOS) folder with the folder
 /// picker (<see cref="FolderPickerScreen"/>) by keyboard, mouse or pad. A folder without START.EXE and GAME.OVR is
 /// refused here; one with them goes to <paramref name="use"/> (the Client saves it and starts again, which imports it).
 /// Cancel or QUIT closes the window. There is no game font yet, so it draws with the readable font
@@ -58,10 +58,12 @@ public sealed class SetupScreen(IScreenHost host, string problem, string start, 
             _note = "NO START.EXE AND GAME.OVR IN " + FolderBrowser.Shorten(dir, 14);
             return;
         }
-        // Another Gold Box game's folder (Curse, Silver Blades) has the same two files: name it instead of failing later.
-        if (GoldBox.Data.Games.GameDetector.Detect(dir).Game is { } other && other != GoldBox.Data.Games.GameProfiles.Por)
+        // Pool of Radiance and Curse of the Azure Bonds play from their folders (PLAN step 1 G9); another Gold Box game's
+        // folder (Silver Blades) has the same two files: name it instead of failing later.
+        if (GoldBox.Data.Games.GameDetector.Detect(dir).Game is { } other && other != GoldBox.Data.Games.GameProfiles.Por
+            && other != GoldBox.Data.Games.GameProfiles.Cotab)
         {
-            _note = "THAT IS " + other.Title.ToUpperInvariant() + ", NOT POOL OF RADIANCE";
+            _note = "THAT IS " + other.Title.ToUpperInvariant() + ", NOT PLAYABLE YET";
             return;
         }
         _note = "";
@@ -71,7 +73,7 @@ public sealed class SetupScreen(IScreenHost host, string problem, string start, 
     private void Do()
     {
         if (_selected == 0)
-            host.Push(new FolderPickerScreen(Font, host, start, Pick, "POOL OF RADIANCE (DOS) FOLDER", defaultLabel: null,
+            host.Push(new FolderPickerScreen(Font, host, start, Pick, "GAME (DOS) FOLDER", defaultLabel: null,
                 writable: false, newFolder: false));
         else
             host.Quit();
@@ -152,7 +154,7 @@ public sealed class SetupScreen(IScreenHost host, string problem, string start, 
         foreach (var l in Wrap(problem, 36).Take(5))
             Chrome.Text(f, Font, 2, row++, l, Chrome.LightRed);
         row++;
-        foreach (var l in Wrap("Choose the folder of your Pool of Radiance for DOS (v1.3): the one that holds START.EXE "
+        foreach (var l in Wrap("Choose the folder of your Pool of Radiance (v1.3) or Curse of the Azure Bonds for DOS: the one that holds START.EXE "
                      + "and GAME.OVR. It is imported once on the next start; nothing in it is changed.", 36))
             Chrome.Text(f, Font, 2, row++, l, Chrome.Green);
         for (int i = 0; i < Choices.Length; i++)
