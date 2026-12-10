@@ -70,7 +70,8 @@ public sealed class EncounterHost : IEclHost
 
     /// <summary>
     /// Curse's bracket "if DS:5C06: command 255; unit head; if not DS:5C06: install CS:00D4" around each unit read in
-    /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md §6.2). PoR's COMBAT has none.
+    /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md §6.2). PoR's COMBAT has none. SotSB's
+    /// COMBAT (<c>tpov_0050:1a60</c>, sound.md §9.3) has the same brackets around its units (DS:741C, install CS:00CB).
     /// </summary>
     private void OverlayLoad()
     {
@@ -78,7 +79,8 @@ public sealed class EncounterHost : IEclHost
             Sound.OverlayLoad();
     }
 
-    private bool CotabSound => Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+    private bool CotabSound => Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+        or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
 
     /// <summary>Walls of the current map, for the view distance. Null = no walls.</summary>
     public IWallMap? Map { get; set; }

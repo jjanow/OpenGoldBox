@@ -5,6 +5,7 @@ using GoldBox.Data.Por;
 const string usage = """
     usage: goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import cotab GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import sotsb GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR or Curse)
@@ -17,6 +18,8 @@ const string usage = """
              lists, the DOS art and the shipped save (no item table or program tables yet; the report's notes name them).
              AMIGADIR holds the unpacked Amiga v1.0 disks ('Curse' and DISKA's SOUNDS.GLB / CURSE.SLB): their sound
              is added (audio/amiga/cotab-sound.json).
+      sotsb  Secret of the Silver Blades (DOS), core part: scripts, maps, areas, monsters, item / effect / treasure
+             lists, the DOS art and the item table (no engine save, program tables or sound yet; the notes say so).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -119,6 +122,33 @@ if (args.Length >= 3 && args[0] == "cotab")
     if (cotabAmiga is not null)
         cotabCheck.Add(GoldBox.Data.Module.Cotab.CotabAmigaArtImport.Check(cotabAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(cotabCheck);
+}
+if (args.Length >= 3 && args[0] == "sotsb")
+{
+    bool sotsbVerify = true;
+    foreach (var a in args.Skip(3))
+    {
+        if (a != "--no-verify")
+        {
+            Console.Error.WriteLine(usage);
+            return 2;
+        }
+        sotsbVerify = false;
+    }
+    PorImportReport sotsb;
+    try
+    {
+        sotsb = GoldBox.Data.Module.Sotsb.SotsbImporter.Import(args[1], args[2]);
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
+    PrintReport(sotsb, args[2]);
+    if (!sotsbVerify)
+        return 0;
+    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.SotsbGameDirectory(args[1]), GameModule.OpenContent(args[2])));
 }
 if (args is ["schemas", var schemaDir])
 {

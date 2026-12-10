@@ -739,6 +739,14 @@ module; `a.json` … `j.json` in the Client's save folder).
   `re/cotab-character-format.md` "Save game". `save-import` takes a Curse file by its size (13,149 bytes) and opens
   the module as content; `save-export` picks the layout by `vm`. `PorEngineSave.Check` and the game host are PoR's
   only: a Curse engine save is not loaded by any game yet.
+- **SotSB** (`vm: ecl-sotsb-1.3`, `SotsbEngineSave`): the same document with the regions 4B00, 7A00, 7C00 and **no
+  script region** (the game saves no script bytes: the area loop reloads `script.key` = $4BF2 by id, from the disk
+  in $7F12, which `script.disk` holds; `matchesModule` is always null), no `clock`, members from `.SAV` (439 bytes,
+  raw: no field set yet), `.STF` (items, 67-byte records kept raw; a container's contents follow it) and `.SFX`
+  (effects), and the rest of the file in `sotsb`: `slot`, `disk` (byte 0, DS:7420), `previousMode` / `mode` (bytes
+  5126 / 5127, DS:67E8 / 67E7), `wallSets`, `partySize`, `nameSlots`. Layout: `re/sotsb-save.md`. The importer
+  writes them with `SotsbEngineSave.WriteShipped`; the game host loads one with `PorGame.FromSotsbSave` (tests only:
+  the module still refuses play, §5.1).
 - The importer writes `saves/a.json` and `saves/j.json` after the manifest. It does not copy the original files into
   `saves/` (from importer 0.7.8): they are manifest inputs only, and the engine saves rebuild them exactly
   (`PorRoundTrip` kind `ENGINE SAVE`). DOSBox-X checks and `gbchar.py` take the originals from the game folder.

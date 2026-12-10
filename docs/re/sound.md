@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8; Secret of the Silver Blades §9)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -824,7 +824,11 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   s40).
 - Amiga (§5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
   tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
-- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6).
+- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6; SotSB: the same
+  driver, 13 tunes, tune 12 new, §9.2).
+- SotSB (§9): the title music in `SOUND.DAX` (its driver, the `GLBR` song format, the outputs' synthesis, the Tandy
+  detection) is not read and not played; the 42h writes in Tandy runs; the rows of §9.4 placed by position; the
+  missile cue's place against the flight; the two `tpov_00a4` cue callers.
 - Curse (§6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
   overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, §6.3; the DAX loader's command 0 settled by
   rule (b), no script sound right before a read (scan), §6.2 "Disk loads"; the broken restart fixed, §6.3). The drawn steps'
@@ -953,3 +957,139 @@ prompt's) have no place to sound.
   A500, as the capture.
 - Word 16's second caller (the end game's spirit) and the beep's callers read s142 (§8.1, §8.4).
 
+
+## 9. Secret of the Silver Blades DOS v1.3 (P, E)
+
+Addresses: `root:xxxx` = offset in SotSB's EXEPACK-expanded `START.EXE` (sotsb13 Ghidra project); the sound unit and
+driver are segment **0x07E4** (image 0x7E40), so CS:xxxx = root:(0x7E40 + xxxx); DS = DGROUP 0x0DE2; OVR = SotSB's
+`GAME.OVR` file offset (`bin/sotsbaddr` converts). Read s154.
+
+### 9.1 What SotSB plays
+
+- **Configuration** (`BLADES.CFG`, read in root:23e5; the installer's menu "SOUND TYPE: [1] AdLib [2] Tandy 1000
+  [3] PC speaker"): the sound letter `A` → mode **2** (AdLib), `T` → **3** (Tandy), `P` → **4** (speaker), else **5**
+  (off); mode DS:741A, saved mode DS:741B, timer-wanted flag DS:741C.
+- **Sound effects**: PoR's PC-speaker / Tandy driver in START.EXE with SotSB's tunes (§9.2) behind Curse's sound unit
+  (§9.3). The AdLib mode has no AdLib effects: the command routine sends every tune to the Tandy programmer in mode 3
+  and to the **speaker** programmer in any other mode but 5, so `A` plays the effects on the PC speaker.
+- **Title music**: `SOUND.DAX` (§9.5), a separate music driver and song, played only during the title sequence.
+
+### 9.2 The driver and its data (P, E)
+
+- PoR's driver (found by `PorSoundDriver`'s code signatures; every tune checked port for port, below): timer install **CS:344E**
+  (root:B28E), uninstall CS:3483 (root:B2C3), interrupt CS:34BC, speaker programmer CS:3814 (root:B654), Tandy
+  programmer CS:3880 (root:B6C0), gate CS:38EC (root:B72C, byte CS:014E). Divisor 5041, BIOS chain every 13 ticks,
+  voice records 0x30 bytes, current tune CS:0140, chain count CS:0118.
+- Data **CS:0118 – CS:344D** (0x3336 bytes; Curse 0x11A5). Song table A CS:04A0, B CS:0508: **13 tunes** (0–12;
+  PoR and Curse 21). Speaker voices CS:016E, Tandy voices CS:0308.
+- Against Curse (E, `por_sound_oracle.py` on both games, 600 and 3000 ticks): speaker tunes 0–11 write exactly
+  Curse's ports; speaker tune 12 differs (2787 ticks audible, 11.8 s; Curse's 107; no caller, §9.4). On the Tandy,
+  tunes 0–11 write Curse's Tandy (C0h) values tick for tick; SotSB's ticks also write PIT channel 2 (42h, a rising
+  count) while the speaker gate stays closed (61h = 0), so nothing more is heard (why the speaker's tick writes there in
+  a Tandy run was not read `[?]`). Tandy tune 12 never sounds. So **SotSB's effects sound as Curse's**; the larger data
+  is speaker tune 12.
+- E: fixture `sotsb/program-v1.30/sound_driver.json` (every tune on both devices, three tune-over-tune cases);
+  `SotsbSoundTests` runs the importer's data through `PcSoundDriver` against it.
+
+### 9.3 The sound unit: Curse's (P, E)
+
+| Entry | What |
+|---|---|
+| CS:0000 | the 32-byte set constant (bits 0–15 and 255), as Curse's |
+| CS:0020 (root:7E60) | **Sound command(cmd)**: the set test refuses cmd outside 0..15 / 255. 0: tune 0 on the Tandy then the speaker; 1: gate on; 255: tune 0 on both, timer uninstall (CS:3483), DS:741C = 0; 15: the exit countdown (DS:67B6's word = 5000, CS:011C); 2..14: tune cmd − 1 on the Tandy in mode 3, on the speaker otherwise. 0, 1, 255 and 2..14 do nothing in mode 5 |
+| CS:00CB (root:7F0B) | **Install**: DS:741B = mode, DS:741C = 1; unless mode 5: timer install, tune 0 on the speaker then the Tandy. The timer stays |
+| CS:00FB (root:7F3B) | unit init: DS:67B6 → CS:011C (the exit countdown word), cleared |
+
+- Curse's unit with SotSB's mode numbers: no auto-stop, the timer resident from the start-up (install at root:0196),
+  every tune plays to its end or until the next command. E: fixture `sound_commands.json` (`por_sound_oracle.py
+  --commands`, 300 cases, 2174 operations, 137,606 ticks; modes 4 / 2 / 3 / 5, every word 0..21, 255, 300, the
+  bracket, installs, long ticks; command 14 is replaced by another tune, below): `PcSoundPlayer` with
+  `PcSoundCommandUnit.Cotab13` matches port for port, ticks, gate, tune, timer and DS:741C (`SotsbSoundTests`). So
+  the module's `commands` is `cotab-1.3`; no new unit.
+- **Command 14** (tune 13) points past the 13-tune song table; it has **no caller** (no push of DS:19E2 in START or
+  GAME.OVR, §9.4), so the oracle cases leave it out.
+- **Ctrl-S** (root:7133, key 13h; ignored while DS:741E is set, i.e. during the title, §9.5): sound on → DS:741B =
+  mode, command 0, mode = 5; sound off → if DS:741B is in the set CS:0214 of root:7133's segment 0x06EF (`18 00 …`:
+  **{3, 4}**), mode = DS:741B and command 1. So after Ctrl-S in the **AdLib** mode (2) sound stays off for the rest of
+  the session (2 is not in the set); Tandy and speaker toggle as in Curse. The Client has no AdLib setting and its
+  Ctrl-S is its mute: nothing to follow. The stop command root:6EF0 restores mode = DS:741B and sends command 255.
+- **Disk loads**: the DAX block loader root:6D00 sends command 0 before a read and 1 after (root:6D32 / :6D74 /
+  :6E46 / :6EA5), as Curse's root:64A8; settled by the same rule (b) as Curse (§6.2 "Disk loads").
+- **Overlay-load brackets**: "if DS:741C: command 255; …; if not DS:741C: install CS:00CB" in the start-up (root:028E
+  – root:03B3) and in COMBAT `tpov_0050:1a60` (OVR 0x26BF – 0x2906, 14 pairs): one bracket before the branch (a
+  branch on the party record's +0x3F8 has none after it, `tpov_0066:0060`; the +0x6D8 / +0x5C4 branches and the
+  after-combat step have one before and one after); in the fight branch the second bracket encloses the after-combat
+  step `tpov_0072:17b8`, then a third follows, as Curse's `tpov_003c:17e4`. The engine: `EncounterHost.Combat` brackets
+  for SotSB as for Curse (s154; `EncounterHostTests.Sotsbs_combat_cuts_the_sound_around_its_unit_loads_as_curses_does`).
+  Which of SotSB's COMBAT branches the engine follows (the +0x3F8 one) belongs to the COMBAT port, not read here.
+
+### 9.4 Cues and callers (P)
+
+Cue table **DS:19C4**, the same 16 words as PoR's and Curse's (255, 0, 1, 2 … 14), found by the same shape. Every far
+call to CS:0020 pushes a cue word (scan of START and GAME.OVR for `push [19xx]; call 07E4:0020`), except the title's
+command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
+
+| Cue (DS) | Word | Tune | SotSB callers | Against Curse |
+|---|---|---|---|---|
+| 19C4 | 255 | stop | start-up brackets root:028E–03A9; COMBAT brackets `tpov_0050:1ab4`–`:1cef`; stop command root:6F0A | same |
+| 19C6 | 0 | silence | root:0429; DAX loader root:6D32; Ctrl-S off root:71B9 | same |
+| 19C8 | 1 | gate on | DAX loader root:6D74 / 6E46 / 6EA5; Ctrl-S on root:71DF | same (no code-wheel caller found) |
+| 19CA | 2 | 1 | cast `tpov_0113:1671` (OVR 0x2DCBC, spell not Fireball / Lightning); the hold-type per-target loop `tpov_0113:1d2f` (OVR 0x2E37A) | same |
+| 19CC | 3 | 2 | effect message `tpov_0151:2799` (OVR 0x3A8EA); `tpov_00a4:325a` (OVR 0x13F25) `[?]` | effect message same |
+| 19CE | 4 | 3 | effect message `tpov_0151:278e` (OVR 0x3A8DF) | same |
+| 19D0 | 5 | 4 | `tpov_018b:0deb` (`:0dfc` / `:0e99`, OVR 0x425CC / 0x42669; Curse's body routine by position `[?]`); `tpov_00a4:1d49` (OVR 0x12A14) `[?]` | by position |
+| 19D2 | 6 | 5 | missile `tpov_00c9:29cb` (OVR 0x178B5), item types 1Ch / 1Dh | the item types differ (below) |
+| 19D4 | 7 | 6 | attacks `tpov_00c9:1234` / `:14d7` (OVR 0x1611E / 0x163C1) `[?]` (by position, the impact) | no other caller: no bump, as Curse |
+| 19D6 | 8 | 7 | Lightning Bolt cast `tpov_0113:1666` (OVR 0x2DCB1) | same |
+| 19D8 | 9 | 8 | attack with no hit `tpov_00c9:15a8` (OVR 0x16492) `[?]` (by position); missile `:297e` (item types 2, 3, 6) / `:2a0c` (any other) | the item types differ (below) |
+| 19DA | 10 | 9 | step: ECL CALL $B203 with $A4B0 = 8 or any value but 10 (`tpov_0050:3489` / `:34a4`); area loop `tpov_0050:4084`; a creature's step `tpov_00c9:08c6` `[?]` (by position); the move `tpov_00d6:07c9` (`:07d0`, then `root:ba2e(50)`), the turn left (`:0b65`, key 4Bh) and `:0bb4` | same |
+| 19DC | 11 | 10 | Fireball cast `tpov_0113:1657` (OVR 0x2DCA2); ECL CALL $B203 with $A4B0 = 10 (`tpov_0050:3499`) | same |
+| 19DE | 12 | 11 | missile `tpov_00c9:2872`: at its entry (`:287c`) and again for item types 5, 7, 0Ch, 1Eh, 42h (`:2950`) | the item types differ (below) |
+| 19E0 | 13 | 12 | nothing | Curse: the introduction's tune 12; SotSB's title plays `SOUND.DAX` instead |
+| 19E2 | 14 | 13 | nothing (past the song table, §9.3) | as Curse |
+
+- Read s154: the cast (`tpov_0113:1403`: spell 2Fh Fireball → 19DC, 33h Lightning Bolt → 19D6, any other → 19CA),
+  the CALL $B203 pick, the effect message pair, the move and the turn, the missile routine. The other rows are placed
+  by their position against Curse's routines `[?]`. The two `tpov_00a4` callers (tune 4 after `tpov_018b:04f2`, tune
+  2 before a loop in `:30b1`) were not read further `[?]`. So the game cues follow Curse's, without the introduction's
+  tune 12.
+- **The missile's second cue** (`tpov_00c9:2872`, read s154): tune 11 at the entry, then by the item's type (+0x2E):
+  42h, 5, 7, 0Ch, 1Eh → tune 11 again; 2, 3, 6 → tune 8; 1Ch, 1Dh → tune 5; any other → tune 8. Curse's sets
+  (`Fight.CotabMissileCue`, §6.3) are other numbers: SotSB's item types are its own (`ITEMS` differs). The SotSB
+  fight port needs its own mapping; whether the cue comes before the flight (Curse) was not read here `[?]`.
+- **Engine paths keyed on Curse** that a SotSB port meets (not changed s154; the SotSB fight and Client host are not
+  ported): `Fight.MissileFlight` / `CotabMissileCue` (`FightProgram.Cotab`, the item types above), the cast's cues
+  (`FightSpells`, game-neutral spell numbers 47 / 51), `ClientPlayer`'s CALL sound (Curse's $B200 only; SotSB's
+  CALL id is $B203, the same pick as Curse's: 10 → Fireball, any other → the step), Curse's introduction tune
+  (`CurseIntroScreen`, `SoundCue.Title`: SotSB never plays tune 12).
+
+### 9.5 `SOUND.DAX`: the title music (P)
+
+- Two DOS DAX blocks: **block 1** (11,964 bytes) a music driver, code and data, loaded paragraph-aligned and entered
+  at +0x100 as a far call (`push bp; … mov ax,cs; add ax,2B0h; mov ds,ax`: DS = CS + 0x2B0) with (word, word,
+  function); **block 2** (2,684 bytes) its song, a "parts file" with the magic `GLBR` (block 2's first four bytes;
+  the driver's "Invalid Parts File" message).
+- Functions (dispatch at +0x349): 0 init with the song (the option list is empty: output and port detected), 1 play
+  song N, 2 busy, 3 stop. Outputs (the option names it parses): 0 `psnd` PC speaker, 1 `tsnd` Tandy, 2 `adlib`,
+  3 `cms` (Game Blaster), 4 `innov` (SSI-2001), 5 `covox`. With no option the driver **detects** (+0x285D): AdLib,
+  then CMS, Innovation, Covox, then Tandy (two checks, +0x2CC / +0x2E6, not read `[?]`), else the PC speaker. The
+  program passes no option, so the music plays on the best device found, **whatever the configured letter**, unless
+  sound is off (mode 5). The driver reprograms PIT channel 0 itself (+0x30F / +0x324).
+- The title `tpov_0047:0571` (called from root:01B6 at the start, root:03AE later): command 255 (the effects' timer
+  out), DS:741E = 1 (Ctrl-S ignored); unless mode 5: load both blocks (`tpov_004b:0088`, the DAX loader, ids 1 and
+  2), init (`tpov_004b:0246`, saves port 61h) and play song 0 (`tpov_004b:02b9`); then the title pictures with their
+  waits (`tpov_0047:0000`, 15 / 50 / 50 / 60 / 80; a key ends them early `[?]`); `tpov_0047:006f`: unless mode 5,
+  stop (function 3, port 61h restored) and free; DS:741E = 0. The install CS:00CB comes before the first title
+  (root:0196) and after the second (root:03B3).
+- **Not in the module or the engine** (s154): the song format (`GLBR` parts, instruments, events), the driver's
+  sequencer and every output's synthesis are not read `[?]`. `audio/dos/pcsound.json` has no place for it and no
+  schema was made; the Client's title is silent where the program plays this music. Whether the song loops until the
+  title ends, and its tempo, `[?]`.
+
+### 9.6 Module and engine
+
+- `SotsbSound.Write(gameDir, moduleDir)` (the importer's step) writes `audio/dos/pcsound.json` with PoR's reader:
+  `driver` `por-1.3`, `commands` `cotab-1.3`, `cueTable` 0x19C4 and the 16 `cueWords`. `GameModule.Sound()` reads it
+  as for Curse (the unit from `commands`, the words from the file), so the Client plays SotSB's effects as Curse's
+  (start-up install, no auto-stop wait, `SoundCallTimeline`). No Client change.
+- `EncounterHost`: Curse's COMBAT brackets also for the SotSB profile (§9.3).

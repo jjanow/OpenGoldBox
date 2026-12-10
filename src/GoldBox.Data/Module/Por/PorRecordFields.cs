@@ -84,8 +84,13 @@ public sealed class RecordFieldCodec(int recordSize, IReadOnlyList<FieldSpec> fi
                 {
                     var s = Encoding.Latin1.GetBytes(node.GetValue<string>());
                     int n = Math.Min(s.Length, span.Length - 1);
-                    // Only rewrite when the text changed: the padding after the text is kept from raw.
-                    if (span[0] != n || !span.Slice(1, n).SequenceEqual(s.AsSpan(0, n)))
+                    // Only rewrite when the text changed: the padding after the text is kept from raw. A length byte
+                    // past the capacity (SotSB's MON1ITM holds unused records with leftover bytes) decodes clamped;
+                    // the same text back keeps the raw bytes.
+                    int held = Math.Min(span[0], span.Length - 1);
+                    bool same = span[0] == n && span.Slice(1, n).SequenceEqual(s.AsSpan(0, n))
+                                || held == s.Length && span.Slice(1, held).SequenceEqual(s);
+                    if (!same)
                     {
                         span.Clear();
                         span[0] = (byte)n;
@@ -301,6 +306,83 @@ public static class PorRecordFields
         S8("derived.attacks.primary.bonus", 0x1A2), S8("derived.attacks.secondary.bonus", 0x1A3),
         U8("hp.current", 0x1A4),
         U8("derived.movement", 0x1A5),
+    ]);
+
+    /// <summary>
+    /// Secret of the Silver Blades' 439-byte creature record (docs/re/sotsb-party.md §1), with Curse's keys
+    /// (<see cref="CotabCreature"/>) wherever the program's import of a Curse character (<c>tpov_00f8:13c3</c>) or a read
+    /// routine places the field. Seven class levels (no monk). Left out (raw only): the stale far pointers 0xFB, 0x161,
+    /// 0x165–0x198, 0x19D, 0x1A1, and the bytes no routine pins yet `[?]`: 0x69, 0x6D, 0xD5–0xE5 (known spells past id
+    /// 100), 0xF2, 0x137–0x138, 0x13E–0x146, 0x14C–0x14D, 0x15D–0x160, 0x1A5.
+    /// </summary>
+    public static RecordFieldCodec SotsbCreature { get; } = new(0x1B7,
+    [
+        new("name", 0x00, FieldType.PString, 16),
+        U8("abilities.base.str", 0x10), U8("abilities.str", 0x11), U8("abilities.base.int", 0x12), U8("abilities.int", 0x13),
+        U8("abilities.base.wis", 0x14), U8("abilities.wis", 0x15), U8("abilities.base.dex", 0x16), U8("abilities.dex", 0x17),
+        U8("abilities.base.con", 0x18), U8("abilities.con", 0x19), U8("abilities.base.cha", 0x1A), U8("abilities.cha", 0x1B),
+        U8("abilities.str_exc", 0x1C), U8("abilities.base.str_exc", 0x1D),
+        new("spells.memorized", 0x1E, FieldType.Bytes, 75),
+        new("thac0_base", 0x6A, FieldType.Sixty),
+        U8("race", 0x6B), U8("class", 0x6C),
+        new("age", 0x6E, FieldType.U16),
+        U8("hp.max", 0x70),
+        new("spells.known", 0x71, FieldType.Bytes, 100),
+        U8("derived.sweep_level", 0xE6),
+        U8("size", 0xE7),
+        U8("saves.paralyzation_poison_death", 0xE8), U8("saves.petrification_polymorph", 0xE9),
+        U8("saves.rod_staff_wand", 0xEA), U8("saves.breath_weapon", 0xEB), U8("saves.spell", 0xEC),
+        U8("movement_base", 0xED),
+        U8("level_highest", 0xEE),
+        U8("level_at_change", 0xEF),
+        U8("drain.levels", 0xF0), U8("drain.hp", 0xF1),
+        U8("thief_skills.pick_pockets", 0xF3), U8("thief_skills.open_locks", 0xF4),
+        U8("thief_skills.find_remove_traps", 0xF5), U8("thief_skills.move_silently", 0xF6),
+        U8("thief_skills.hide_in_shadows", 0xF7), U8("thief_skills.hear_noise", 0xF8),
+        U8("thief_skills.climb_walls", 0xF9), U8("thief_skills.read_languages", 0xFA),
+        U8("npc.raw", 0xFF),
+        U8("npc.share_raw", 0x100),
+        new("reserved", 0x101, FieldType.Bytes, 2),
+        new("money.copper", 0x103, FieldType.U16), new("money.silver", 0x105, FieldType.U16),
+        new("money.electrum", 0x107, FieldType.U16), new("money.gold", 0x109, FieldType.U16),
+        new("money.platinum", 0x10B, FieldType.U16), new("money.gems", 0x10D, FieldType.U16),
+        new("money.jewelry", 0x10F, FieldType.U16),
+        S8("levels.cleric", 0x111), S8("levels.druid", 0x112), S8("levels.fighter", 0x113), S8("levels.paladin", 0x114),
+        S8("levels.ranger", 0x115), S8("levels.magic-user", 0x116), S8("levels.thief", 0x117),
+        S8("levels_old.cleric", 0x118), S8("levels_old.druid", 0x119), S8("levels_old.fighter", 0x11A),
+        S8("levels_old.paladin", 0x11B), S8("levels_old.ranger", 0x11C), S8("levels_old.magic-user", 0x11D),
+        S8("levels_old.thief", 0x11E),
+        U8("gender", 0x11F),
+        U8("alignment", 0x120),
+        U8("attacks.primary.attacks_x2", 0x121), U8("attacks.secondary.attacks_x2", 0x122),
+        U8("attacks.primary.dice", 0x123), U8("attacks.secondary.dice", 0x124),
+        U8("attacks.primary.sides", 0x125), U8("attacks.secondary.sides", 0x126),
+        S8("attacks.primary.bonus", 0x127), S8("attacks.secondary.bonus", 0x128),
+        new("ac_base", 0x129, FieldType.Sixty),
+        U8("attacks.str_bonus_allowed", 0x12A),
+        U8("byte_0xAB", 0x12B),
+        new("xp", 0x12C, FieldType.U32),
+        U8("item_usability_mask", 0x130),
+        U8("hp.rolled", 0x131),
+        new("spells.slots.cleric", 0x132, FieldType.Bytes, 5), new("spells.slots.druid", 0x139, FieldType.Bytes, 5),
+        new("spells.slots.magic-user", 0x147, FieldType.Bytes, 5),
+        new("monster.xp_base", 0x14E, FieldType.U16),
+        U8("monster.xp_per_rolled_hp", 0x150),
+        U8("portrait.head", 0x151), U8("portrait.body", 0x152),
+        U8("icon.head", 0x153), U8("icon.body", 0x154), U8("icon.order", 0x155), U8("icon.size", 0x156),
+        new("icon.colors", 0x157, FieldType.Bytes, 6),
+        U8("derived.hands_used", 0x199), S8("derived.save_bonus", 0x19A),
+        new("derived.encumbrance", 0x19B, FieldType.U16),
+        U8("combat.status", 0x1A6), U8("combat.in_play", 0x1A7), S8("combat.hostile", 0x1A8),
+        U8("combat.autocombat", 0x1A9),
+        new("derived.thac0", 0x1AA, FieldType.Sixty), new("derived.ac", 0x1AB, FieldType.Sixty),
+        new("derived.ac_rear", 0x1AC, FieldType.Sixty),
+        U8("derived.attacks.primary.attacks_x2", 0x1AD), U8("derived.attacks.secondary.attacks_x2", 0x1AE),
+        U8("derived.attacks.primary.dice", 0x1AF), U8("derived.attacks.secondary.dice", 0x1B0),
+        U8("derived.attacks.primary.sides", 0x1B1), U8("derived.attacks.secondary.sides", 0x1B2),
+        S8("derived.attacks.primary.bonus", 0x1B3), S8("derived.attacks.secondary.bonus", 0x1B4),
+        U8("hp.current", 0x1B5),
+        U8("derived.movement", 0x1B6),
     ]);
 
     /// <summary>The 63-byte item record (item-format.md "Item record"); the stale <c>next</c> pointer is raw only.</summary>

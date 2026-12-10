@@ -176,7 +176,79 @@ public sealed class CombatMap : IFightMap, IFightAuraRange, IFightTerrain, IFigh
         return new CotabProbe(crIdx, terr, has1E, has1C);
     }
 
-    // ---- Bodies (DS:66D6, count DS:6715) --------------------------------------------------------------------------
+    /// <summary>SotSB's square types the scan <see cref="ScanSotsb"/> flags (docs/re/sotsb-party.md §4b): a Stinking
+    /// Cloud square (Curse's 0x1E) and a Cloudkill square (Curse's 0x1C), read from how the program's callers use them.</summary>
+    public const byte SotsbStinkingCloud = 0x1D, SotsbCloudkill = 0x1B;
+
+    /// <summary>
+    /// SotSB's square scan <c>tpov_018b:0c80</c>(creature, <paramref name="dir"/>, var slot, var terrain, var
+    /// stinking, var cloudkill): Curse's probe <see cref="ProbeCotab"/> with SotSB's square types. The four out bytes
+    /// are set first (slot 0, terrain 23, both flags 0; the best cost starts at 1); the creature's slot is looked up as
+    /// <c>tpov_018b:0c28</c> does (0 when it has none: then slot 0's position, and as its size slot 0's size byte, which
+    /// in the program is the slot count DS:7EE2); for each of the icon's four cells (<c>tpov_018b:0000</c>, DS:1B12)
+    /// one step in direction <paramref name="dir"/> (DS:1A90 / DS:1A99; 8 = the creature's own cells), the cell's slot
+    /// and terrain (<c>tpov_018b:0483</c>, both 0 off the arena): a slot other than the creature's own is stored in
+    /// <paramref name="slot"/>; then terrain 0, or <paramref name="terrain"/> already 0, sets <paramref name="terrain"/>
+    /// to 0; else 0x1D sets <paramref name="stinking"/>, 0x1B <paramref name="cloudkill"/>; else a cost (DS:1A9E + 4t)
+    /// at least the best so far makes it the best and the terrain. [?] A creature with no slot while the count is above
+    /// 7: its icon size is then the count, and the program reads the DS data past the icon cells, which
+    /// <see cref="CombatTables.IconCell"/> does not hold (it gives no cell).
+    /// The out bytes are <c>ref</c> so a caller may pass one variable twice, as the round start does
+    /// (<see cref="CastBlockedSotsb"/>): then a slot stored reads back as the terrain in the next cell's test.
+    /// </summary>
+    public void ScanSotsb(EclCharacter c, int dir, ref byte slot, ref byte terrain, ref byte stinking, ref byte cloudkill)
+    {
+        slot = 0;
+        terrain = ArenaBuilder.Floor;
+        byte best = 1;
+        stinking = 0;
+        cloudkill = 0;
+        int me = Slot(c);
+        byte x = _x[me], y = _y[me], size = me == 0 ? (byte)SlotCount : _size[me];
+        for (int i = 0; i <= 3; i++)
+        {
+            if (!Tables.IconCell(size, i, out int dx, out int dy))
+                continue;
+            var (s, t) = Contents((byte)(x + dx + CombatTables.DirDx[dir]), (byte)(y + dy + CombatTables.DirDy[dir]));
+            if (s == me)
+                s = 0;
+            if (s != 0)
+                slot = (byte)s;
+            if (t == 0 || terrain == 0)
+                terrain = 0;
+            else if (t == SotsbStinkingCloud)
+                stinking = 1;
+            else if (t == SotsbCloudkill)
+                cloudkill = 1;
+            else if (best <= Tables.Cost(t))
+            {
+                best = Tables.Cost(t);
+                terrain = (byte)t;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The round start's call <c>tpov_00c9:0038</c>: <see cref="ScanSotsb"/>(creature, 8, …) with one byte for both the
+    /// slot and the terrain (the program passes <c>[bp−2]</c> twice); true when a Stinking Cloud square (0x1D) is under
+    /// the creature, which makes the round start clear cast allowed (+1).
+    /// </summary>
+    public bool CastBlockedSotsb(EclCharacter c)
+    {
+        byte shared = 0, stinking = 0, cloudkill = 0;
+        ScanSotsb(c, CombatTables.Center, ref shared, ref shared, ref stinking, ref cloudkill);
+        return stinking != 0;
+    }
+
+    /// <summary>Sets the slot grid's cell (<c>x</c>, <c>y</c>) directly (a test or a loader that has the grid as it is;
+    /// <see cref="Rebuild"/> builds it from the slots).</summary>
+    public void SetSlotAt(int x, int y, int k)
+    {
+        if (CombatArena.InArena(x, y))
+            _cells[y * CombatArena.Width + x] = (byte)k;
+    }
+
+    // ---- Bodies (DS:66D6, count DS:6715)--------------------------------------------------------------------------
 
     /// <summary>A party member's body on the map: the creature, its cell and the terrain the body covers.</summary>
     public sealed record Body(EclCharacter Creature, int X, int Y, byte Terrain);

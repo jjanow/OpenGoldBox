@@ -31,7 +31,7 @@ public sealed class EclCharacter
     /// <param name="record">Initial bytes (cut or zero-padded to <paramref name="recordSize"/>).</param>
     /// <param name="recordSize">The dialect's record size (<see cref="Profiles.EclProfile.RecordSize"/>).</param>
     /// <param name="layout">Where the game keeps each field; by default the layout for <paramref name="recordSize"/>
-    /// (<see cref="CreatureLayout.ForSize"/>; SotSB's is partial: fields no read routine pins are absent).</param>
+    /// (<see cref="CreatureLayout.ForSize"/>; SotSB's leaves out the bytes no routine pins).</param>
     public EclCharacter(byte[]? record = null, int recordSize = RecordSize, CreatureLayout? layout = null)
     {
         Record = new byte[recordSize];

@@ -293,13 +293,19 @@ public static class FightRules
 
     /// <summary>
     /// SotSB's round start <c>tpov_00c9:0000</c> (docs/re/sotsb-party.md §4b), Curse's steps with SotSB's own parts:
-    /// cast allowed (+1) = 0 when <paramref name="castBlocked"/> (the second out byte of the square scan
-    /// <c>tpov_018b:0c80(creature, 8, …)</c>: a square of type 0x1D under the creature; the scan is not ported, its
-    /// meaning <c>[?]</c>), else 1; attacks left as Curse's <c>tpov_00c9:0df9</c> (the program itself keeps
+    /// cast allowed (+1) = 0 when a Stinking Cloud square (0x1D) is under the creature (the square scan
+    /// <c>tpov_018b:0c80(creature, 8, …)</c>, <see cref="CombatMap.CastBlockedSotsb"/>), else 1; attacks left as Curse's <c>tpov_00c9:0df9</c> (the program itself keeps
     /// min(new, old) once the creature has attacked, PoR's fix); phase 2's attacks from 0x122; the sweep budget is the
     /// record's byte 0xE6 as it is (no converted-paladin branch); the initiative; the movement
     /// (<see cref="SotsbMovement"/>) into +6.
     /// </summary>
+    public static void BeginRoundSotsb(EclCharacter c, CombatRecord rec, FightState fight, BaseItemTable items, EclMemory memory,
+        Func<ushort, ushort> random, IFightEffects effects, CombatMap map) =>
+        BeginRoundSotsb(c, rec, fight, items, memory, random, effects, map.CastBlockedSotsb(c));
+
+    /// <summary><see cref="BeginRoundSotsb(EclCharacter, CombatRecord, FightState, BaseItemTable, EclMemory, Func{ushort, ushort}, IFightEffects, CombatMap)"/>
+    /// with the square scan's answer given (<paramref name="castBlocked"/>: a Stinking Cloud square under the creature,
+    /// <see cref="CombatMap.CastBlockedSotsb"/>).</summary>
     public static void BeginRoundSotsb(EclCharacter c, CombatRecord rec, FightState fight, BaseItemTable items, EclMemory memory,
         Func<ushort, ushort> random, IFightEffects effects, bool castBlocked)
     {

@@ -33,6 +33,11 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     public int ThiefLastLevel { get; init; } = ThiefLevelTable.LastLevel;
     /// <summary>Where the program reads the combat map's tables (<c>rules/combatMap.json</c> must name these offsets).</summary>
     public CombatMapOffsets CombatMap { get; init; } = CombatMapOffsets.Por13;
+    /// <summary>Classes in the experience, THAC0 and saving-throw tables (PoR and Curse 8, SotSB 7: its routines loop
+    /// over classes 0..6 and the next table follows class 6's row).</summary>
+    public int Classes { get; init; } = 8;
+    /// <summary>The last race of the thief race table (PoR and Curse 7, SotSB 6: its Dexterity table follows race 6's row).</summary>
+    public int ThiefLastRace { get; init; } = ThiefRaceTable.LastRace;
 }
 
 public static class PorRulesProfiles
@@ -60,7 +65,21 @@ public static class PorRulesProfiles
         ThiefLastLevel = 12, CombatMap = CombatMapOffsets.Cotab13,
     };
 
-    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13];
+    /// <summary>
+    /// Secret of the Silver Blades DOS v1.3: the tables located so far (docs/re/sotsb-program-tables.md): 117 spell ids,
+    /// classes 0..6, levels to 18 (experience rows of 0xBB bytes, THAC0 19 bytes per class, saves 0x5A), thief races 1..6.
+    /// </summary>
+    public static PorRulesProfile Sotsb13 { get; } = new("sotsb-1.3",
+    [
+        SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
+        RandomItemsDocument.RelativePath,
+    ], SpellCount: 117)
+    {
+        ExperienceStride = 0xBB, ExperienceLastLevel = 18, Thac0Levels = 19, SaveStride = 0x5A, SaveLastLevel = 18,
+        ThiefLastLevel = 18, Classes = 7, ThiefLastRace = 6,
+    };
+
+    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13];
 
     /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> `[?]` (as a module with no <c>vm</c>).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>
@@ -187,7 +206,7 @@ public static class PorRulesTables
     {
         Profile = shape.Name,
         DsOffset = b,
-        Classes = [.. Enumerable.Range(0, 8).Select(c => new ExperienceClass
+        Classes = [.. Enumerable.Range(0, shape.Classes).Select(c => new ExperienceClass
         {
             Class = c,
             Levels = [.. Span(ExperienceDocument.FirstLevel, shape.ExperienceLastLevel)
@@ -234,7 +253,7 @@ public static class PorRulesTables
         Thac0 = new Thac0Table
         {
             DsOffset = o.Thac0,
-            Classes = [.. Enumerable.Range(0, 8).Select(c => new Thac0Class
+            Classes = [.. Enumerable.Range(0, shape.Classes).Select(c => new Thac0Class
                 { Class = c, Levels = U8s(ds, o.Thac0 + shape.Thac0Levels * c, shape.Thac0Levels) })],
         },
         ClericSlots = clericSlots is { } cs ? Slots(ds, cs) : null,
@@ -242,7 +261,7 @@ public static class PorRulesTables
         Saves = new SaveTable
         {
             DsOffset = o.Saves,
-            Classes = [.. Enumerable.Range(0, 8).Select(c => new SaveClass
+            Classes = [.. Enumerable.Range(0, shape.Classes).Select(c => new SaveClass
             {
                 Class = c,
                 Levels = [.. Span(SaveTable.FirstLevel, shape.SaveLastLevel).Select(l =>
@@ -262,7 +281,7 @@ public static class PorRulesTables
         ThiefRace = new ThiefRaceTable
         {
             DsOffset = o.ThiefRace,
-            Races = [.. Span(ThiefRaceTable.FirstRace, ThiefRaceTable.LastRace)
+            Races = [.. Span(ThiefRaceTable.FirstRace, shape.ThiefLastRace)
                 .Select(r => new ThiefRace { Race = r, Skills = Skills(S8s(ds, o.ThiefRace + 8 * r + 1, 8)) })],
         },
         ThiefDex = new ThiefDexTable
@@ -447,10 +466,10 @@ public static class PorRulesTables
                 break;
             case ExperienceDocument x:
                 var xs = PorRulesProfiles.ForRules(x.Profile);
-                w.Count("classes", x.Classes.Count, 8);
+                w.Count("classes", x.Classes.Count, xs.Classes);
                 foreach (var c in x.Classes)
                 {
-                    w.Range("class", c.Class, 0, 7);
+                    w.Range("class", c.Class, 0, xs.Classes - 1);
                     w.Count($"class {c.Class} levels", c.Levels.Length, xs.ExperienceLastLevel - ExperienceDocument.FirstLevel + 1);
                     for (int i = 0; i < c.Levels.Length; i++)
                         w.I32(x.DsOffset + xs.ExperienceStride * c.Class + 4 * (ExperienceDocument.FirstLevel + i), c.Levels[i]);
@@ -533,10 +552,10 @@ public static class PorRulesTables
     private static void EncodeLevelStats(Cells w, LevelStatsDocument l)
     {
         var shape = PorRulesProfiles.ForRules(l.Profile);
-        w.Count("thac0 classes", l.Thac0.Classes.Count, 8);
+        w.Count("thac0 classes", l.Thac0.Classes.Count, shape.Classes);
         foreach (var c in l.Thac0.Classes)
         {
-            w.Range("thac0 class", c.Class, 0, 7);
+            w.Range("thac0 class", c.Class, 0, shape.Classes - 1);
             w.Count($"thac0 class {c.Class} levels", c.Levels.Length, shape.Thac0Levels);
             w.U8s(l.Thac0.DsOffset + shape.Thac0Levels * c.Class, c.Levels, $"thac0 class {c.Class}");
         }
@@ -552,10 +571,10 @@ public static class PorRulesTables
                 w.U8s(t.DsOffset + 3 * s.Level + 1, s.Slots, $"{name} level {s.Level}");
             }
         }
-        w.Count("save classes", l.Saves.Classes.Count, 8);
+        w.Count("save classes", l.Saves.Classes.Count, shape.Classes);
         foreach (var c in l.Saves.Classes)
         {
-            w.Range("save class", c.Class, 0, 7);
+            w.Range("save class", c.Class, 0, shape.Classes - 1);
             w.Count($"save class {c.Class} levels", c.Levels.Count, shape.SaveLastLevel - SaveTable.FirstLevel + 1);
             foreach (var s in c.Levels)
             {
@@ -570,10 +589,10 @@ public static class PorRulesTables
             w.Range("thief level", t.Level, ThiefLevelTable.FirstLevel, shape.ThiefLastLevel);
             w.U8s(l.ThiefBase.DsOffset + 8 * t.Level + 1, Skills(t.Skills), $"thief level {t.Level}");
         }
-        w.Count("thief races", l.ThiefRace.Races.Count, ThiefRaceTable.LastRace - ThiefRaceTable.FirstRace + 1);
+        w.Count("thief races", l.ThiefRace.Races.Count, shape.ThiefLastRace - ThiefRaceTable.FirstRace + 1);
         foreach (var r in l.ThiefRace.Races)
         {
-            w.Range("thief race", r.Race, ThiefRaceTable.FirstRace, ThiefRaceTable.LastRace);
+            w.Range("thief race", r.Race, ThiefRaceTable.FirstRace, shape.ThiefLastRace);
             w.S8s(l.ThiefRace.DsOffset + 8 * r.Race + 1, Skills(r.Skills), $"thief race {r.Race}");
         }
         w.Count("thief dexterity", l.ThiefDex.Dexterity.Count, ThiefDexTable.LastDexterity - ThiefDexTable.FirstDexterity + 1);

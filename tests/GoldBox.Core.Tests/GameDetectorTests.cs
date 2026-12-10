@@ -72,6 +72,6 @@ public sealed class GameDetectorTests : IDisposable
         var d = GameDetector.Detect(SotsbData.Dir!);
         Assert.Equal(GameProfiles.Sotsb, d.Game);
         var e = Assert.Throws<WrongGameFolderException>(() => PorImporter.Import(SotsbData.Dir!, Path.Combine(_root, "out")));
-        Assert.Contains("not importable yet", e.Message);
+        Assert.Contains("goldbox-import sotsb", e.Message);
     }
 }

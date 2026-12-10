@@ -674,6 +674,18 @@ public class EncounterHostTests
     }
 
     [Fact]
+    public void Sotsbs_combat_cuts_the_sound_around_its_unit_loads_as_curses_does()
+    {
+        // tpov_0050:1a60 (s154, sound.md §9.3): the same command 255 / install CS:00CB brackets as Curse's COMBAT.
+        var sotsb = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13);
+        var log = new GoldBox.Core.Sound.SoundLog();
+        sotsb.Host.Sound = log;
+        sotsb.Memory.Write(EncounterHost.ShopFlag, 1);
+        sotsb.Host.Combat();
+        Assert.Equal(["load(", "load)", "load(", "load)"], log.Calls);
+    }
+
+    [Fact]
     public void Treasure_on_curse_uses_curses_type_roll_and_maker()
     {
         var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13);

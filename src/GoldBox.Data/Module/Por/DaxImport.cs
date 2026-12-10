@@ -97,6 +97,8 @@ internal sealed class DaxImport
     public void Records(RecordFieldCodec? creature)
     {
         int rawOnly = 0;
+        // A kind the VM profile does not bank (SotSB's monsters: always MON1) is keyed under bank 0, as GameModule reads it.
+        int Bank(string kind, int d) => Game.VmProfile.BankedKinds.Contains(kind) ? d : 0;
         for (int d = 1; d <= Game.Game.Disks; d++)
         {
             var cha = Dax($"MON{d}CHA.DAX");
@@ -109,14 +111,14 @@ internal sealed class DaxImport
             if (itm is not null)
                 foreach (var e in itm.Entries)
                 {
-                    ModuleJson.Write(Out(ResourceKey.ItemList(d, e.Id).RelativePath(".json")),
+                    ModuleJson.Write(Out(ResourceKey.ItemList(Bank("itemList", d), e.Id).RelativePath(".json")),
                         PorModuleCodec.RecordList(itm.Decode(e), PorRecordFields.Item, new SourceRef { Container = $"MON{d}ITM.DAX", Block = e.Id }));
                     Report.ItemLists++;
                 }
             if (spc is not null)
                 foreach (var e in spc.Entries)
                 {
-                    ModuleJson.Write(Out(ResourceKey.EffectList(d, e.Id).RelativePath(".json")),
+                    ModuleJson.Write(Out(ResourceKey.EffectList(Bank("effectList", d), e.Id).RelativePath(".json")),
                         PorModuleCodec.RecordList(spc.Decode(e), PorRecordFields.Effect, new SourceRef { Container = $"MON{d}SPC.DAX", Block = e.Id }));
                     Report.EffectLists++;
                 }
@@ -128,15 +130,15 @@ internal sealed class DaxImport
                     {
                         Fields = creature is not null && raw.Length == creature.RecordSize ? creature.Decode(raw) : null,
                         Raw = raw,
-                        Items = itmIds.Contains(e.Id) ? KeyRef.Of(ResourceKey.ItemList(d, e.Id)) : null,
-                        Effects = spcIds.Contains(e.Id) ? KeyRef.Of(ResourceKey.EffectList(d, e.Id)) : null,
+                        Items = itmIds.Contains(e.Id) ? KeyRef.Of(ResourceKey.ItemList(Bank("itemList", d), e.Id)) : null,
+                        Effects = spcIds.Contains(e.Id) ? KeyRef.Of(ResourceKey.EffectList(Bank("effectList", d), e.Id)) : null,
                         Source = new SourceRef { Container = $"MON{d}CHA.DAX", Block = e.Id },
                     };
                     if (doc.Fields is null && creature is not null)
                         Report.Notes.Add($"MON{d}CHA block {e.Id} is {raw.Length} bytes, not a {creature.RecordSize}-byte record: raw only");
                     else if (doc.Fields is null)
                         rawOnly++;
-                    ModuleJson.Write(Out(ResourceKey.Monster(d, e.Id).RelativePath(".json")), doc);
+                    ModuleJson.Write(Out(ResourceKey.Monster(Bank("monster", d), e.Id).RelativePath(".json")), doc);
                     Report.Monsters++;
                 }
             if (treasure is not null)
@@ -144,7 +146,7 @@ internal sealed class DaxImport
                 foreach (var e in treasure.Entries)
                 {
                     var block = treasure.Decode(e);
-                    ModuleJson.Write(Out(ResourceKey.TreasureList(d, e.Id).RelativePath(".json")),
+                    ModuleJson.Write(Out(ResourceKey.TreasureList(Bank("treasureList", d), e.Id).RelativePath(".json")),
                         PorModuleCodec.RecordList(block, PorRecordFields.Item, new SourceRef { Container = $"ITEM{d}.DAX", Block = e.Id }));
                     Report.TreasureLists++;
                     if (itmIds.Contains(e.Id))

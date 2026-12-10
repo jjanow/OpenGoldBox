@@ -1,0 +1,160 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module.Sotsb;
+
+namespace GoldBox.Data.Por;
+
+/// <summary>
+/// Secret of the Silver Blades on the game host (PLAN step 2): a save loaded with SotSB's own loader
+/// (<see cref="SotsbSaveGame"/>, <c>tpov_00f8:2813</c>) and the new game's start (<c>tpov_00a1:07c2</c>), then the area
+/// loop's entry on the VM's SotSB handlers (<c>tpov_0050:3db9</c>; script $4BF2 reloaded by id, no script bytes are
+/// saved). The chain is PoR's (VM → encounter host → area host → the player's host), as for Curse; what SotSB's screens
+/// draw (the entry's redraws, the pictures) is not wired here `[?]`, and no SotSB NPC loader exists on the host side yet.
+/// </summary>
+public sealed partial class PorGame
+{
+    /// <summary>What SotSB's loader read after the memory, for a game started by <see cref="LoadSotsbSave"/>; null otherwise.</summary>
+    public SotsbLoadResult? SotsbLoad { get; private set; }
+
+    /// <summary>A SotSB game loaded by <see cref="LoadSotsbSave"/>: Begin enters the area loop as a load
+    /// (<see cref="EclVm.RunLoadedGame"/>), not as a new game.</summary>
+    public bool SotsbLoaded { get; private set; }
+
+    /// <summary>True when <paramref name="savePath"/> is a SotSB save: a 5,469-byte <c>SAVGAMx.DAT</c>, or an engine
+    /// save for <c>ecl-sotsb-1.3</c>.</summary>
+    public static bool IsSotsbSave(string savePath)
+    {
+        if (Module.Por.PorEngineSave.IsEngineSave(savePath))
+            return SotsbEngineSave.IsSotsb(Module.Por.PorEngineSave.Read(savePath));
+        return new FileInfo(savePath).Length == SotsbSaveGame.Size;
+    }
+
+    /// <summary>
+    /// SotSB's main-menu Load of <paramref name="savePath"/> (an original <c>SAVGAMx.DAT</c>, its member files looked up
+    /// beside it, then in the content's save folder; or an engine save, its original files rebuilt by
+    /// <see cref="SotsbEngineSave.ToOriginalFiles"/>), <paramref name="started"/>, then the area loop's entry
+    /// (<see cref="RunSotsbBegin"/>).
+    /// </summary>
+    /// <exception cref="FormatException">The save is not a SotSB save.</exception>
+    public static PorGame FromSotsbSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
+        Action<PorGame>? started = null)
+    {
+        var g = LoadSotsbSave(content, art, savePath, player, seed);
+        started?.Invoke(g);
+        g.RunSotsbBegin();
+        return g;
+    }
+
+    /// <summary>
+    /// The loader <c>tpov_00f8:2813</c> up to the area loop: the memory, the party (LoadChar and the join per member),
+    /// the wall-set slots as saved, then the map and wall sets it reads (<see cref="SotsbSaveGame.Load"/>; BIGPIC 121 for
+    /// $4BE6 = 0 is display and not loaded here `[?]`). The roster files it erases are in <see cref="SotsbLoad"/> (the
+    /// caller's, under ROSTER DELETES). Nothing runs.
+    /// </summary>
+    public static PorGame LoadSotsbSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed)
+    {
+        var (savgam, read, problem) = ReadSotsbSave(content, savePath);
+        var sg = new SotsbSaveGame(savgam);
+        var g = new PorGame(content, art, player, seed);
+        player.Qol?.Reset(); // no QoL sections in a SotSB save
+        if (problem is not null)
+            g.Vm.Diagnostics.Add(problem);
+        var load = g.SotsbLoad = sg.ApplyTo(g.Vm, read);
+        g.SotsbLoaded = true;
+        if (g.Memory.Party?.Members.Count is var n && n < sg.PartyFileStems.Count)
+            g.Vm.Diagnostics.Add($"load: {sg.PartyFileStems.Count - n} of the save's {sg.PartyFileStems.Count} members not found " +
+                                 "(their .SAV files are not beside the save or in the content's save folder)");
+        art.WallCache.StoresTenAsZero = false;
+        art.WallCache.Restore([.. sg.WallSets]);
+        if (load.ReadsMap)
+            g.Loop.LoadMap(sg.MapId); // tpov_017e:130a: GEO<disk> block $4BC5
+        foreach (var (id, slot) in load.WallSetLoads)
+            g.AreaHost.LoadWallSet(slot, id); // tpov_017e:101b(id, slot), slot order
+        return g;
+    }
+
+    /// <summary>
+    /// The new game's state on SotSB (<c>tpov_00a1:07c2</c>): fresh VM memory with $4CF4 = 2 (the difficulty, VETERAN),
+    /// $4BE6 = 1 and $4BF2 = 0 (so the area loop starts script 17 on disk 2, or the demo's script 3 on disk 1), the party
+    /// square DS:89D7 = 7, 13 facing 2, the wall-set slots (0, 1), (−1, −1), (−1, −1), the game speed DS:67D6 = 4, the
+    /// disk DS:7420 = 1, DS:67E7 = 4, DS:67E8 = 0; then the menu's party with $7F3E. <paramref name="demo"/> sets the demo
+    /// flag DS:67E9 (<see cref="EclVm.NewGameAlternate"/>; START also sets the speed 9 then, sotsb-party.md §4). The
+    /// other globals the routine clears are the program's screens and lists `[?]` (not modelled). Nothing runs:
+    /// <see cref="RunSotsbBegin"/>.
+    /// </summary>
+    public static PorGame SotsbNewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed,
+        bool demo = false)
+    {
+        var g = new PorGame(content, art, player, seed);
+        player.Qol?.Reset();
+        var m = g.Memory;
+        SotsbSaveGame.Store(m, 0x4CF4, 2); // raw stores, as tpov_00a1:07c2 makes them
+        SotsbSaveGame.Store(m, 0x4BE6, 1);
+        SotsbSaveGame.Store(m, 0x4BF2, 0);
+        m.Position.X = 7;
+        m.Position.Y = 13;
+        m.Position.Facing = 2;
+        m.GameSpeed = demo ? (byte)9 : (byte)4;
+        m.Disk = 1;
+        m.GameMode = 4;
+        m.PreviousGameMode = 0;
+        art.WallCache.StoresTenAsZero = false;
+        art.WallCache.Restore([((short)0, (short)1), ((short)-1, (short)-1), ((short)-1, (short)-1)]);
+        g.Vm.NewGameAlternate = demo;
+        g.Memory.Party = party;
+        SotsbSaveGame.Store(g.Memory, 0x7F3E, (ushort)party.Members.Count);
+        return g;
+    }
+
+    /// <summary>
+    /// START's main loop into the area loop <c>tpov_0050:3db9</c>: after a Load as a load (<see cref="EclVm.RunLoadedGame"/>),
+    /// else as a new game (<see cref="EclVm.RunAreaEntry"/>: $4BF2 = 0 starts script 17, or 3 in the demo). The entry's
+    /// redraws are SotSB's screens, not wired `[?]`.
+    /// </summary>
+    public void RunSotsbBegin()
+    {
+        EntryRun = SotsbLoaded ? Vm.RunLoadedGame() : Vm.RunAreaEntry();
+        if (Loop.Map is { } m)
+        {
+            m.Bounded = Content.NoWrapOffMap(Vm.CurrentScript);
+            var p = Memory.Position;
+            p.WallAhead = (byte)m.Wall(p.X, p.Y, p.Facing);
+        }
+    }
+
+    /// <summary>SotSB's save writer (<see cref="SotsbSaveGame.Build"/>) on this game: slot <paramref name="letter"/>,
+    /// DS:67EB / 67ED as the load left them (<see cref="SotsbLoad"/>; 0 without one `[?]` the start-up's values are not
+    /// read) and the wall-set slots as they are.</summary>
+    public SotsbSaveFiles SaveSotsb(char letter) =>
+        SotsbSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, SotsbLoad?.Ds67EB ?? 0, SotsbLoad?.Ds67ED ?? 0,
+            Art.WallCache.Slots);
+
+    /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>
+    private static (byte[] Savgam, Func<string, byte[]?> Read, string? Problem) ReadSotsbSave(IGameContent content, string savePath)
+    {
+        if (Module.Por.PorEngineSave.IsEngineSave(savePath))
+        {
+            var doc = Module.Por.PorEngineSave.Read(savePath);
+            if (!SotsbEngineSave.IsSotsb(doc))
+                throw new FormatException($"{Path.GetFileName(savePath)} is a save for {doc.Vm}, not Secret of the Silver Blades");
+            var problem = doc.Module?.Id is { } id && id != Module.Por.PorEngineSave.Identity(content).Id
+                ? $"save made with module {id}, playing {Module.Por.PorEngineSave.Identity(content).Id}" : null;
+            var files = SotsbEngineSave.ToOriginalFiles(doc, letter: doc.Sotsb?.Slot is { Length: 1 } ? null : 'A')
+                .ToDictionary(f => f.Name.ToUpperInvariant(), f => f.Bytes);
+            var savgam = files.First(f => f.Key.StartsWith("SAVGAM", StringComparison.Ordinal)).Value;
+            return (savgam, name => files.TryGetValue(name.ToUpperInvariant(), out var b) ? b : null, problem);
+        }
+        var bytes = File.ReadAllBytes(savePath);
+        if (bytes.Length != SotsbSaveGame.Size)
+            throw new FormatException($"{Path.GetFileName(savePath)} is {bytes.Length} bytes, not a SotSB save ({SotsbSaveGame.Size})");
+        string dir = Path.GetDirectoryName(Path.GetFullPath(savePath))!;
+        var folders = new[] { dir, content.SaveFolder }.OfType<string>().Where(Directory.Exists)
+            .Select(d => Directory.EnumerateFiles(d).GroupBy(f => Path.GetFileName(f).ToUpperInvariant())
+                .ToDictionary(x => x.Key, x => x.First()))
+            .ToList();
+        byte[]? Read(string name) =>
+            folders.Select(m => m.TryGetValue(name.ToUpperInvariant(), out var p) ? p : null).FirstOrDefault(p => p is not null)
+                is { } path ? File.ReadAllBytes(path) : null;
+        return (bytes, Read, null);
+    }
+}

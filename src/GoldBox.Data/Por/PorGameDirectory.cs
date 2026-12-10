@@ -99,6 +99,9 @@ public abstract class DaxGameDirectory : IGameContent
 
     public MonsterData? Monster(int disk, int id)
     {
+        // A profile that does not bank monsters reads MON1 whatever the disk (SotSB, OVR 0x25BDA).
+        if (!VmProfile.BankedKinds.Contains("monster"))
+            disk = 1;
         var cha = Dax($"MON{disk}CHA.DAX")?.Block(id);
         if (cha is null)
             return null;

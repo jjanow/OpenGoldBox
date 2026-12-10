@@ -43,7 +43,7 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
 | `MON1CHA.DAX`, `MON1ITM.DAX`, `MON1SPC.DAX` | 70 monster records of **439** bytes; item lists (63-byte records); effect lists (9-byte records) | DAX |
 | `ITEM1–3.DAX` | Placed treasure (63-byte item records) | DAX |
 | `ITEMS` | Base item table, 2,050 bytes (PoR's size; content differs) | raw |
-| `SOUND.DAX` | Sound data `[?]` | DAX |
+| `SOUND.DAX` | Title music: block 1 a music driver (AdLib, CMS, SSI-2001, Covox, Tandy, speaker; detected), block 2 its `GLBR` song (sound.md §9.5; format `[?]`) | DAX |
 | `SAVGAMA.DAT`, `CHRDATA1–6.SAV`, `CHRDATA1/2/4.SFX` | Shipped party in slot A (section 6) | raw |
 
 **DAX container: unchanged from PoR.** `dax.py` reads every file; all 665 blocks of the 37 DAX files extract
@@ -118,6 +118,9 @@ Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A (the same structure 
   $C04D, $C04E/$C04F, and on write $00B8/$00B9, $03DE (sound), $C059/$C05F (view colours), $D022 (reader OVR 0xA19D,
   writer OVR 0x9FF9). One change: **$C04D reads the raw facing when $4BE6 = 0 and facing / 2 otherwise** (OVR 0xA20C);
   PoR always halves it. PoD's $0011 has the same rule.
+- **$C04E / $C04F are DS:89DA (the wall ahead) and DS:89DB (the event byte)** (s154, DOSBox-X traces
+  `tests/fixtures-private/sotsb/dosbox-v1.3/`). A script that moves the party by SAVE to $C04B–$C04D leaves both
+  stale; `CALL $2DCB` re-reads them from the map (the host must do the same). Whether LOADFILES re-reads them `[?]`.
 - **Unmapped read = stack residue**, as in PoR: the reader's result local is never set for an address with no case
   (OVR 0xA1DD, case $035F, sets nothing).
 - New in region 0: a read of **$4BEA** returns the facing byte DS:89D9 (OVR 0xA10C).
@@ -246,9 +249,11 @@ importer's art path should take SotSB as it is. Per-asset palette work starts wi
 | Effect | 9 | 9 (`.FX`) | 9 (`.SFX`) | 9 (`.EFX`) | file sizes 9 and 27 |
 
 - ADD EP (0x41) and the character view (3.3) touch record 0x111–0x117 (class levels), 0x12C (experience, dword),
-  0x1A7 and the next-pointer at 0x19D (party walk, OVR 0x44D1). The full layout is GBC's `[?]` (not re-read).
-- The member files are `CHRDATxn.SAV` + `.SFX` (effects); no item file is shipped (the party carries nothing) `[?]`
-  the item file's extension.
+  0x1A7 and the next-pointer at 0x19D (party walk, OVR 0x44D1). The full layout: `sotsb-party.md` §1 (s154, from the Curse import `tpov_00f8:13c3`).
+- The member files are `CHRDATxn.SAV` + `.STF` (items) + `.SFX` (effects); no item file is shipped (the party
+  carries nothing). **Correction (s154, `sotsb-save.md` §2):** the item records in `.STF` and in memory are **67 bytes
+  (0x43)**, not 63 (LoadChar `tpov_00f8:1ceb`, the room count `:2de3`); the DAX blocks (`MON1ITM`, `ITEM1–3`) stay
+  63-byte records (every block round-trips at 63, s154 import).
 
 ## 6. Save game
 
@@ -276,8 +281,10 @@ loader seeks to in a SotSB save (`survey-pod.md` §5), which confirms the layout
   running id after each run (OVR 0x48D3, 0x4AEE). On entry the area loop loads script $4BF2 (OVR 0x4A50). If $4BF2 = 0
   (a new game), it starts **script 3 on disk 1 or script 17 on disk 2**, chosen by DS:67E9 (OVR 0x4A1C): the
   demo flag, set by the title menu's D (`sotsb-party.md` §4); script 17 is the real game's start.
-- Before writing, the program also copies DS:67D6 to $4BFC and a view value to $4BFF (OVR 0x26AE0); the loader
-  reverses it (OVR 0x2647D) `[?]` meanings.
+- Before writing, the program also copies DS:67D6 (the game speed) to $4BFC and DS:67EB × 2 + DS:67ED to $4BFF
+  (OVR 0x26AE0); the loader reverses it (OVR 0x2647D) `[?]` what DS:67EB / 67ED are.
+- The writer and loader read whole (s154): **`sotsb-save.md`** (the mode bytes are DS:67E8 then DS:67E7; the loader
+  reloads map and wall sets without Curse's mode test; LoadChar, the join, the member files, the new game).
 
 ## 7. The program
 
@@ -364,8 +371,9 @@ PROGRAM 0 and 3. The IF-skip chain, the CALL compares and the PROGRAM cases were
 5. **The no-wrap rule is per running script.** PoR {0, 10}, SotSB {0, 80}; the accessors test the running script id,
    not the map. The module already keys it that way (`noWrapOffMap` in `areas/<id>.json`, one area per script), so a
    SotSB importer only needs its own id set.
-6. **Character transfer:** Curse 422 → SotSB 439 → PoD 510. SotSB's import of Curse characters and the field mapping
-   were not read `[?]`.
+6. **Character transfer:** Curse 422 → SotSB 439 → PoD 510. SotSB's import of a Curse character is `tpov_00f8:13c3`
+   (read s154: the field mapping, the race renumbering and what it leaves out, `sotsb-party.md` §1); its caller and the
+   file handling around it were not read `[?]`.
 
 ## 10. Handlers in the headless VM
 

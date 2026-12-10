@@ -135,6 +135,28 @@ public sealed record CotabSaveLayout
 }
 
 /// <summary>
+/// What Secret of the Silver Blades' <c>SAVGAMx.DAT</c> holds besides the VM regions and the position (docs/re/sotsb-save.md):
+/// Curse's layout without the script area, kept so the original file can be written again byte for byte.
+/// </summary>
+public sealed record SotsbSaveLayout
+{
+    /// <summary>The save slot letter A..J the files were (or would be) named after.</summary>
+    public string? Slot { get; init; }
+    /// <summary>Byte 0: DS:7420, the disk digit, kept apart from cell $7F12 (the disk the loader makes current).</summary>
+    public int Disk { get; init; }
+    /// <summary>Byte 5126: DS:67E8, the previous game mode.</summary>
+    public int PreviousMode { get; init; }
+    /// <summary>Byte 5127: DS:67E7, the game mode when saved.</summary>
+    public int Mode { get; init; }
+    /// <summary>Bytes 5128–5139: the three wall-set slots in order (DS:89DC + 4(k−1)).</summary>
+    public required List<CotabWallSetSlot> WallSets { get; init; }
+    /// <summary>Byte 5140: the party size as written.</summary>
+    public int PartySize { get; init; }
+    /// <summary>Bytes 5141–5468: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
+    public byte[]? NameSlots { get; init; }
+}
+
+/// <summary>
 /// An engine save (docs/module-format.md §15): the module it belongs to, the VM profile, the saved VM regions, the
 /// position, the current script and the party. <see cref="Por"/> holds the rest of PoR's original layout, <see cref="Cotab"/> Curse's.
 /// </summary>
@@ -156,6 +178,8 @@ public sealed record EngineSaveDocument
     public PorSaveLayout? Por { get; init; }
     /// <summary>The rest of Curse's original layout (VM profile <c>ecl-cotab-1.3</c>); null for other games.</summary>
     public CotabSaveLayout? Cotab { get; init; }
+    /// <summary>The rest of SotSB's original layout (VM profile <c>ecl-sotsb-1.3</c>); null for other games.</summary>
+    public SotsbSaveLayout? Sotsb { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

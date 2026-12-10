@@ -1,49 +1,77 @@
 # Secret of the Silver Blades (DOS v1.30): the 439-byte record, the party opcodes and the area loop
 
-Status: **read and ported** (step 2 of the roadmap, recipe G6 for SotSB). Read with retrore on the `sotsb13` project
+Status: **read and ported**; the layout completed s154 from the Curse import (step 2 of the roadmap, recipe G6 for SotSB). Read with retrore on the `sotsb13` project
 (`~/snap/ghidra/common/sotsb13/`); the party handlers are confirmed under unicorn. Offsets: "OVR 0xNNNN" is a SotSB
 v1.30 `GAME.OVR` file offset, `tpov_NNNN:oooo` the project's unit address (`bin/sotsbaddr` converts), "DS:NNNN" the
 data segment (paragraph 0x0DE2). Ghidra lists a routine's parameters in the reverse of Turbo Pascal's push order;
 the calls below give them in Ghidra's order. Anything undecoded is `[?]`. The survey is `survey-sotsb.md`; Curse's
 twins are in `cotab-ecl.md` §5a and §7.
 
-## 1. The record layout (partial)
+## 1. The record layout
 
-`CreatureLayout.Sotsb` places only fields a read routine pins; every other field is absent and throws in the
-engine (no offset guessed). The pattern is Curse's (`cotab-character-format.md`) moved down and up in places.
+`CreatureLayout.Sotsb` and `PorRecordFields.SotsbCreature` place every field a read routine pins; the bytes no
+routine places stay raw only and absent from the layout (they throw in the engine) `[?]`. The pattern is Curse's
+(`cotab-character-format.md`) moved down and up in places.
+
+**The key routine (s154): SotSB's import of a Curse character, `tpov_00f8:13c3`** (Ghidra splits
+its tail off as `FUN_3e98_1680`, the same code; its caller is not resolved by the analysis `[?]`; `tpov_013c:19e0` has a call to `:1680`). It zero-fills the 439-byte record (`0000:73b4`), trims
+the name, then copies Curse's 422-byte record field by field, which pins most of the layout below by Curse's
+meaning. It renumbers the race (Curse 1→3, 2→1, 3→4, 4→2, 5→5, 7→6, 6 or 0→7: `race` holds SotSB's own numbering),
+copies the known spells by id (Curse 0x78 + i → 0x70 + i for i = 1..100, only the ids 1–35, 37–55, 57–62, 64–89,
+91–95, 97 and 99; the rest 0), copies five of each spell-slot row, and caps the permanent Str by the race / gender
+table DS:4D9F (`[race·16 + gender]`). It does **not** copy: the memorised spells, the camp hours (Curse 0x72), the
+undead-turn row (0xE9), the effect pointer, money, the creature type (0x11A), the icon slot (0x143), the type flags
+(0x14B), the item count and pointer, the encumbrance, the cure-disease count and script flags (0x191–0x194), the
+autocombat byte. So those fields' SotSB places stay where another routine pins them, or `[?]`.
 
 | Field | Offset | Pinned by |
 |---|---|---|
-| name | 0x00, 16 | the $7C00 text read (OVR 0xA628) |
-| abilities (current byte of each pair) | 0x11 + 2i | view 0x15 → 0x13 (INT), 0x18 → 0x19 (CON); CHA 0x1B (view 0x2CF, CHKPARTY 0x19) |
-| exceptional strength | 0x1C | the strength code `tpov_0151:11fe` (Str 18; s153) |
+| name | 0x00, 16 | the $7C00 text read (OVR 0xA628); import |
+| abilities (permanent, current pairs) | 0x10 + 2i / 0x11 + 2i | import (12 bytes); view 0x15 → 0x13 (INT), 0x18 → 0x19 (CON); CHA 0x1B (view 0x2CF, CHKPARTY 0x19) |
+| exceptional strength (current / permanent) | 0x1C / 0x1D | the strength code `tpov_0151:11fe` (Str 18; s153); import |
 | memorised spells | 0x1E, 75 | the view writer (k 0x1B–0x65 → 0x1E–0x68); SPELL's search (i = 0..0x4A) |
-| race / class | 0x6B / 0x6C | view 0x72 / 0x73; CHKPARTY 0x72; PSURPRISE; `tpov_0164:0cf9` (6 = human) |
-| age (word) | 0x6E | the clock's year carry `tpov_010c:0240` |
-| sweep level / size | 0xE6 / 0xE7 | the round start `tpov_00c9:0000` (+0xE6 → combat record +5); the attacks `tpov_00c9:11dd` (size > 0x80 or (size AND 7) > 1) |
-| saves | 0xE8, 5 | the saving throw `tpov_0145:1137` (0xE8 + type); view 0x9B → 0xE9 |
-| highest level / level at the class change | 0xEE / 0xEF | view 0xA0; `tpov_0164:0d6b` |
-| movement base | 0xED | the movement `tpov_0151:25ea` / `:01ee` (Curse 0xE4) |
-| thief skills | 0xF3, 8 | view 0xA5–0xAC; CHKPARTY |
+| base THAC0 (60 − x) | 0x6A | import (Curse 0x73) |
+| race / class | 0x6B / 0x6C | view 0x72 / 0x73; CHKPARTY 0x72; PSURPRISE; `tpov_0164:0cf9` (6 = human); import |
+| age (word) | 0x6E | the clock's year carry `tpov_010c:0240`; import (Curse 0x76) |
+| HP max | 0x70 | view 0x76; import (Curse 0x78) |
+| known spells (spell i at 0x70 + i) | 0x71–0xD4 | import, i = 1..100 |
+| sweep level / size | 0xE6 / 0xE7 | the round start `tpov_00c9:0000` (+0xE6 → combat record +5); the attacks `tpov_00c9:11dd`; import |
+| saves | 0xE8, 5 | the saving throw `tpov_0145:1137` (0xE8 + type); view 0x9B → 0xE9; import |
+| movement base | 0xED | the movement `tpov_0151:25ea` / `:01ee`; import (Curse 0xE4) |
+| highest level / level at the class change | 0xEE / 0xEF | view 0xA0; `tpov_0164:0d6b`; import |
+| drained levels / drained HP | 0xF0 / 0xF1 | import (Curse 0xE7 / 0xE8) |
+| thief skills | 0xF3, 8 | view 0xA5–0xAC; CHKPARTY; import |
 | effect list pointer | 0xFB, 4 | `tpov_0151:28c8`; zeroed by the loader |
-| NPC / morale byte | 0xFF | ADDNPC; view 0xB8 |
+| NPC / morale byte, treasure share, reserved | 0xFF, 0x100, 0x101–0x102 | ADDNPC; view 0xB8; import (Curse 0xF7–0xFA) |
 | money (7 words) | 0x103, 14 | view 0xBB–0xC5; ROB `tpov_007d:1d49` |
-| levels / old levels | 0x111, 7 / 0x118, 7 | ADD EP; the level pairs (view 0xC9–0xD0); PARTYSTR. Seven classes: no monk |
-| gender / alignment | 0x11F / 0x120 | view 0xD6 / 0xD8 (Curse's cases) |
-| base attacks ×2 (two phases) | 0x121, 2 | attacks left `tpov_00c9:0df9` (0x121), the round start (0x122); `:0902` |
-| monster id | 0x12B | ADDNPC (`tpov_00f8:25c3`; Curse 0x126) |
-| experience (dword) | 0x12C | ADD EP |
-| monster XP / XP per HP | 0x14E (word) / 0x150 | view 0xF7 / 0xF9 |
+| levels / old levels | 0x111, 7 / 0x118, 7 | ADD EP; the level pairs (view 0xC9–0xD0); PARTYSTR; import (Curse 0x109 / 0x111, 7 each). Seven classes: no monk |
+| gender / alignment | 0x11F / 0x120 | view 0xD6 / 0xD8; import (Curse 0x119 / 0x11B; Curse's creature type 0x11A between them is not carried) |
+| base attacks ×2 / dice / sides / bonus (two phases each) | 0x121 / 0x123 / 0x125 / 0x127, 2 each | attacks left `tpov_00c9:0df9` (0x121), the round start (0x122); import (Curse 0x11C–0x123) |
+| base AC (60 − x) / Str bonus allowed | 0x129 / 0x12A | import (Curse 0x124 / 0x125) |
+| monster id | 0x12B | ADDNPC (`tpov_00f8:25c3`); import (Curse 0x126) |
+| experience (dword) | 0x12C | ADD EP; import |
+| item usability mask | 0x130 | `tpov_0164:0366` (sum of DS:4C92[class]: cleric 2, druid 0x10, fighter 8, paladin 0x40, ranger 0x40, magic-user 1, thief 4); import |
+| rolled HP | 0x131 | import (Curse 0x12C) |
+| spell slots: cleric / druid / magic-user, levels 1–5 | 0x132 / 0x139 / 0x147, 5 each | import (Curse 0x12D / 0x132 / 0x137); the shipped party agrees (cleric 8: 5 5 4 3; ranger 8: druid 1; magic-user 9: 4 3 3 2 1) |
+| monster XP / XP per HP | 0x14E (word) / 0x150 | view 0xF7 / 0xF9; import |
+| portrait head / body, icon head / body | 0x151 / 0x152 / 0x153 / 0x154 | import (Curse 0x13F–0x142) |
 | icon slot | 0x155 | `tpov_00f8:2676`; the removal `tpov_00ef:38a4` |
+| icon size / colours | 0x156 / 0x157, 6 | import (Curse 0x144 / 0x145) |
 | item list pointer | 0x161, 4 | ROB `tpov_007d:1e78`; FINDITEM |
-| readied items (13 far pointers) | 0x165, 52 | weapon 0x165 (`tpov_0151:3466`), ammunition 0x191 / 0x195 (`:34fd`) |
-| save bonus | 0x19A | `tpov_0145:1137` |
+| readied items (13 far pointers) | 0x165, 52 | weapon 0x165 (`tpov_0151:3466`), ammunition 0x191 / 0x195 (`:34fd`); import |
+| hands used / save bonus | 0x199 / 0x19A | import (Curse 0x185 / 0x186); `tpov_0145:1137` |
 | encumbrance (word) | 0x19B | the movement cap `tpov_0151:0396` |
 | next pointer / combat record pointer | 0x19D / 0x1A1 | every list walk / `tpov_0151:2953` |
-| status, in play, hostile, autocombat | 0x1A6–0x1A9 | `tpov_0151:2953`; view 0x100, 0x10C; LOADMON's difficulty test |
-| THAC0 / AC / rear AC | 0x1AA / 0x1AB / 0x1AC | PARTYSTR; to-hit `tpov_0145:0fcd`; the attacks `tpov_00c9:11dd` (0x1AB + flanked, backstab 0x1AC − 4) |
-| attacks / dice / sides / damage bonus (per phase) | 0x1AD / 0x1AF / 0x1B1 / 0x1B3, 2 each | attacks left `:0df9`, the round start (0x1AE); the damage `tpov_00c9:014c` (0x1AE / 0x1B0 / 0x1B2 + phase); the weapon's dice in `:11dd` |
-| HP / movement | 0x1B5 / 0x1B6 | PARTYSTR, the hit; view 0x119 / 0x11B; CHKPARTY 0x9F |
+| status, in play, hostile, autocombat | 0x1A6–0x1A9 | `tpov_0151:2953`; view 0x100, 0x10C; LOADMON's difficulty test; import (0x1A6–0x1A8) |
+| THAC0 / AC / rear AC | 0x1AA / 0x1AB / 0x1AC | PARTYSTR; to-hit `tpov_0145:0fcd`; the attacks `tpov_00c9:11dd`; import |
+| attacks / dice / sides / damage bonus (per phase) | 0x1AD / 0x1AF / 0x1B1 / 0x1B3, 2 each | attacks left `:0df9`, the round start (0x1AE); the damage `tpov_00c9:014c`; import |
+| HP / movement | 0x1B5 / 0x1B6 | PARTYSTR, the hit; view 0x119 / 0x11B; CHKPARTY 0x9F; import |
+
+Not placed `[?]` (raw bytes in the module): 0x69 (by the pattern Curse's camp hours), 0x6D (1 in one shipped
+character only), 0xD5–0xE5 (known spells past id 100?), 0xF2 (by the pattern the undead-turn row), 0x137–0x138,
+0x13E–0x146 and 0x14C–0x14D (the slot rows' tails: levels 6–7?), 0x15D–0x160 (Curse's type flags and item count sit
+here by the pattern), 0x1A5. The record round-trips byte for byte through the fields plus the raw copy: all 70
+`MON1CHA` blocks and `CHRDATA1–6.SAV` (`SotsbImporterTests`).
 
 So 0x1A7 (ADD EP's test in the survey, `[?]` there) is the **in-play** byte.
 
@@ -251,11 +279,10 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 
 - CHKPARTY's residue average (0x72) and 0xCD / 0xCE; the unready in ROB; SotSB's effect handlers (class 12); the
   combat-mode branch of the hit; ADDNPC's two recalculations and a host-side SotSB NPC loader.
-- The round start's square scan `tpov_018b:0c80` (type 0x1D blocks casting: what that square is in play) and the
-  wiring of `BeginRoundSotsb` into a SotSB fight (§4b).
-- The layout's other fields (portraits, icons, slots, spell book, item usability, base dice / sides / bonus, base AC,
-  hands used, HP max, …): read with the routines that use them. The record's pattern puts base dice at 0x123, AC base
-  0x129, hands used 0x199 (Curse + 5 / + 0x14), but no read routine pins them yet `[?]`, so they stay absent.
+- The wiring of `BeginRoundSotsb` into a SotSB fight (§4b "Wiring"); the scan's no-slot case past icon size 7 (§4b
+  "The square scan").
+- The layout's bytes no routine places yet (§1 "Not placed"): 0x69, 0x6D, 0xD5–0xE5, 0xF2, the slot rows' tails,
+  0x15D–0x160, 0x1A5 `[?]`.
 - The door routines, the camp menu, the effect timeout, DS:7D44.
 - §4a: $4C38 (the redraw's second 3D test), $4CFD (area map off unless 255), A's string test against DS:A5E6, the
   backdrop routine `tpov_0174:0000`; the two-menu command line is not built.
@@ -292,11 +319,9 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
   `sotsb/program-v1.30/round-movement.json`: items with the table's class byte poked per case (DS:7524 is zero in the
   image, loaded at run time), the effects 0x27 / 0x2A / 0x4A, Str in the table; every combat byte the routine writes,
   0x1AD / 0x1AE / 0x1B6, DS:87D7 and the generator match. The fight loop does not call it yet: SotSB has no fight
-  program in the engine, and the square scan below is an input, `castBlocked`):
-  - Cast allowed (+1) = **not** the second out byte of `tpov_018b:0c80(creature, 8, …)`, a scan of the squares under
-    the creature (tables DS:7EDF / 7EE0 / 7EE2 per icon, DS:1A90 / 1A99 per direction, the map read `tpov_018b:0483`):
-    a square of type 0x1D sets it (0x1B sets the first out byte, unused here). Curse and PoR set +1 = 1. What square
-    0x1D is in play (an anti-magic floor?) `[?]`.
+  program in the engine; the square scan, ported s154, is below):
+  - Cast allowed (+1) = **not** the stinking-cloud byte of the square scan `tpov_018b:0c80(creature, 8, …)` (below):
+    a Stinking Cloud square under the creature takes away casting for the round. Curse and PoR set +1 = 1.
   - The attacks-left recalculation `tpov_00c9:0df9` keeps the smaller of the new count and the old once the creature
     has attacked (+8 ≠ 0): PoR's bug (`docs/re/original-bugs.md` "Attacks gained by a View / Items visit") is not in
     SotSB, which does what the engine's fix does. Ammunition cap as Curse's (only when +0x39 ≠ 0). The round start
@@ -315,4 +340,65 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     The steps write record 0x1B6 and run in byte arithmetic. Order of the effects: 0x27 ×2, 0x2A ÷2, 0x4A ×2 (`[?]`
     which spells). `:25ea`'s other callers (`tpov_007d:2056`, `tpov_0090:12ac`, `tpov_00c9:0d3b`, `:2ae2`,
     `tpov_0100:078e`, `tpov_0151:2141`) are not ported: SotSB's moves, AI and recalculations come with the G6 fight.
+- **The square scan** `tpov_018b:0c80` (OVR 0x42450; read and ported s154, lane F): Curse's probe `tpov_0121:0d04`
+  (cotab-fight.md "The probe", `CombatMap.ProbeCotab`) with SotSB's square types; in the engine
+  `CombatMap.ScanSotsb(c, dir, ref slot, ref terrain, ref stinking, ref cloudkill)` and, for the round start,
+  `CombatMap.CastBlockedSotsb`, which `BeginRoundSotsb(…, CombatMap map)` calls (the overload with `bool castBlocked`
+  stays for a caller that has the answer). Pascal signature (creature, dir, var slot, var terrain, var stinking,
+  var cloudkill):
+  - Out bytes first: slot 0, terrain 23, stinking 0, cloudkill 0; the best cost starts at 1.
+  - The creature's slot through `tpov_018b:0c28` (the pointers DS:8571 + 4k, a repeat loop up to the count DS:7EE2,
+    PoR's 0x31399); 0 when it has none. Its x, y and icon size from DS:7EDF / 7EE0 / 7EE2 + 4 × slot: for slot 0 the
+    size byte **is the count** DS:7EE2 (the engine's PoR / Curse probes read their own slot-0 size instead `[?]`).
+  - Four icon cells (`tpov_018b:0000`: DS:1B12 + size × 8 + cell × 2, dx then dy; no cell for size 0 or dx < 0),
+    each moved one step by DS:1A90 / DS:1A99 + dir (8 = the creature's own cells); the map read `tpov_018b:0483` gives
+    the cell's terrain ([DS:86CE] + 7 + y × 50 + x) and slot (DS:8093 + y × 50 + x), both 0 when x is outside 0–49 or
+    y outside 0–24 (signed bytes).
+  - A slot other than the creature's own is stored (the last one wins). Then: terrain 0, or the terrain out byte
+    already 0, makes it 0 (and it stays 0 unless a later slot overwrites the shared byte, below); else **0x1D sets
+    stinking**; else **0x1B sets cloudkill**; else a move cost (DS:1A9E + 4t, byte 0) at least the best so far makes
+    that terrain the result and its cost the best (ties: the later cell).
+  - The cost table's entry 0 is the direction table's dy 5–8 (DS:1A99 + 9 runs into DS:1A9E) and its entries past
+    0x1C run into the icon cells DS:1B12: as the program reads them; terrain 0 never reaches the cost test.
+  - **The round start passes one byte (`[bp−2]`) for both slot and terrain.** A slot stored there is then read as the
+    terrain in the next cell's "already 0" test: a creature cell after an off-arena cell can bring the stinking and
+    cloudkill tests back. `ScanSotsb` takes `ref` bytes, so `CastBlockedSotsb` passes one variable twice as the
+    program does. The other callers pass four bytes.
+  - **What 0x1D and 0x1B are (settled s154)**: the scan's callers treat them as Curse treats 0x1E and 0x1C. The step
+    test `tpov_0090:06bb` (Curse `:073b`, `CanStepCotab`) costs one more than the movement left for a 0x1D cell unless
+    the creature has effect 0x1E, 0x3F, 0x39 or 0x63, is forced to flee (+0x10) or saves (`tpov_0145:1137(0, 0)`), and
+    for a 0x1B cell when the highest level (+0xEE, signed) is under 7, no effect 0x63 and not fleeing. The terrain
+    check `tpov_0145:0c52` (Curse `TerrainCotab`): on 0x1D after a move, when +0xF2 is 0, neither effect 0x1F nor
+    0x63 and bit 3 of +0x15E clear, a failed save (`tpov_0145:1137(0, 0)`) gives effect 0x1F for 1d4 + 1 (nausea), a
+    made one effect 0x1E for 1 (coughing), the same numbers as Curse's; on 0x1B (in play) the highest level +0xEE:
+    0–4 dies without a save, 5 unless the save `:1137(0xFC, 0)` succeeds (arguments as Ghidra lists them), 6 unless
+    `:1137(0, 0)` does, 7 and up
+    nothing (the death: a message, `tpov_0145:1235(0, 0xFF, 0, 0x37)`, then `tpov_0145:0000(…, 6, …)`), Curse's
+    Cloudkill. The routine's own messages say so: `:0c10` a coughing line (the save made), `:0c20` a nausea line
+    (failed), `:0c3c` a poisoned line and `:0c48` a death line (the 0x1B branch), Curse's cloud texts; +0xEE is
+    `CreatureField.LevelHighest` in `CreatureLayout.Sotsb`. So **0x1D is a Stinking Cloud square and 0x1B a Cloudkill
+    square**
+    (`CombatMap.SotsbStinkingCloud` / `SotsbCloudkill`). New in SotSB: a creature standing in a Stinking Cloud at its
+    round start cannot cast that round (Curse and PoR never clear +1 there).
+  - Checked: `sotsb_round_oracle.py --squares` (1000 cases, its own seed; private fixture
+    `sotsb/program-v1.30/round-squares.json`) runs the round start whole with the scan not trapped on a made-up map per
+    case (cost entries 1–44 and icon cells poked over DS:1AA2–1B51, 1–12 slots with sizes 0–7 near and past the
+    edges, the creature in one of them or in none, a 50 × 25 arena of one terrain with up to 20 cells around the
+    creature of 0x1D / 0x1B / 0 / other terrain and other slots), then calls the scan once more with four separate out
+    bytes and a direction 0–8. `SotsbRoundProgramTests.The_square_scan_matches_tpov_018b_0c80` matches every out byte
+    (185 stinking, 159 cloudkill, 411 terrain 0, 84 another slot); `The_whole_round_start_matches_tpov_00c9_0000` now runs the
+    1000 cases too through `CastBlockedSotsb` (190 cast blocked, 5 where the shared byte changes the answer; the plain
+    and movement sets regenerate byte-identical after the oracle change) and
+    matches every byte. Left out: a creature with no slot when the count is above 7 (its icon size is then the count,
+    and the program reads the DS data after the icon cells, which the engine's 64-byte table does not hold) `[?]`.
+  - Ledger grade: CHANGED-minor against Curse's `tpov_0121:0d04` (the same code, types 0x1D / 0x1B for 0x1E / 0x1C).
+    A deviation from plan rule 4 (shared code with a profile switch): it is a separate method, because the round start
+    aliases two `ref` out bytes (`ProbeCotab` returns a record) and slot 0's size is the count here; folding Curse's
+    probe into it waits for a Curse check of the slot-0 case.
+- **Wiring** (not done; needs lane B's SotSB fight host): the SotSB fight loop `tpov_0089:011d` calls `tpov_00c9:0000`
+  per creature, so the host needs a `CombatMap` built from SotSB's tables (DS:1A90 directions, DS:1A9E terrain, DS:1B12
+  icon cells: a `CombatMapOffsets` for SotSB, with its ring / quadrant / row-band offsets still to be read), the slots
+  and grid (DS:7EDF, DS:8571, DS:8093) kept by its placement and moves, the arena with the Stinking Cloud / Cloudkill
+  squares SotSB's cloud spells write, the item table (DS:7524), `IFightEffects` for SotSB, and the fight loop's own
+  steps (the surprise cell cleared after the last creature, §4b above).
 

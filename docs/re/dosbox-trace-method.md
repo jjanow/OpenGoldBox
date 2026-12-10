@@ -234,6 +234,26 @@ The same per-opcode trace for Curse (`cotab-ecl.md`):
   each instruction. Fixtures and keys: `tests/fixtures-private/cotab/dosbox-v1.3/README.md`; results in
   `cotab-ecl.md` §8.
 
+## Secret of the Silver Blades (v1.3)
+
+The same trace for SotSB (s154; `survey-sotsb.md` §3, §6, §10):
+
+- **Hook.** The run loop `tpov_0050:3bf2` (GAME.OVR 0x47FD) starts its body at **0x4822** with the copy of the
+  opcode DS:8F63 into DS:8F62 (`A0 63 8F A2 62 8F`). `tools/scripts/sotsb_dosbox_game.py IMAGE OUTDIR --trace`
+  replaces it with `INT 66h` + 4 NOPs; the same script unpacks SECRET1/2.EXE, writes BLADES.CFG (else the program
+  asks the set-up questions), copies the shipped party into `SAVE\` and patches the journal-word question
+  (`tpov_0069:0112`: the match `je` becomes `jmp`, the final `jne` two NOPs).
+- **Handler.** `tools/dosbox/ecltrace_sotsb.s` writes Curse's `E pppp oo ff ss dd` from SotSB's cells (PC DS:67E1,
+  buffer DS:67D2, flags DS:8F5C–8F61, script DS:A4C2, disk DS:7420). New: before the boot's first instruction it
+  dumps the VM state once (DS bytes, the three word areas through DS:67C6 / 67CA / 67CE, the party list from DS:7D3C
+  with effects and items), and it writes `P:` + DS:89D7–89DB whenever the position, wall ahead or event byte
+  changed. Dump and `P:` lines hold no spaces, so no `E ` occurs in them.
+- **Replay.** `SotsbTraceReplayTests` starts the VM from the dump (no save loader needed), runs the area entry, the
+  menu answers, steps (the square from the `P:` lines, which also give the wall and event bytes the program's map
+  reads set when the square agrees with the VM's), turns and the camp; rolls searched. Keys, saves and results:
+  `tests/fixtures-private/sotsb/dosbox-v1.3/README.md`. Test saves: `tools/scripts/sotsb_test_save.py` ($4BF2, the
+  disk, the map, the position, cells; SotSB saves no script bytes, so a save cannot point a vector at test code).
+
 ## Stack residue probe
 
 Three routines read a local byte before writing it: TREASURE's item type ([bp−0x65], a second roll of 48/49),

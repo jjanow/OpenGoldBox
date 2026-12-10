@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Build Secret of the Silver Blades' text catalogue (SotsbTextCatalog.cs) from Curse's (CotabTextCatalog.cs).
+
+Curse's keys are PoR's plus Curse's own (cotab_text_catalog.py). For each key of Curse's overlay list, the Pascal
+string Curse's GAME.OVR holds at the key's offset (length byte included) is searched in SotSB's GAME.OVR:
+  - only copies that code references count: a `mov di,imm / push cs / push di` in the copy's overlay unit with
+    imm = the copy's offset in the unit (as cotab_text_catalog.py; the unit map is the Ghidra export's map.json);
+  - "content": one referenced copy;
+  - "context": several, and exactly one has the same string right before or right after it in its pool as Curse's
+    copy has (the routine's neighbouring constant); "N copies, the first": several with the same bytes, no single
+    context (any copy gives the key's text);
+  - otherwise the key is left out: "other wording / not found [?]" (no copy) or "not referenced [?]".
+Curse's START.EXE tables (the image keys: start menu entries, the name tables, temple names, spell level headings,
+icon menu lines; CotabTextCatalog.Image) are found through their readers (mov dx,size / mul dx / mov di,ax / add
+di,imm / push ds / push di, SotSB's own size): the origin whose entries are all printable and at least half hold one of
+Curse's entries ("N of M reworded" otherwise); the start menu's entries are keyed by Curse's text; SotSB's spell list
+heading parts get own keys.
+
+Prints the C# entries (offsets only, no text) and a summary of the keys left out on stderr. With --text the left-out
+keys' Curse strings are printed too (for checking by hand; never paste them into docs).
+
+usage: sotsb_text_catalog.py --cotab DIR --sotsb DIR [--map map.json] [--repo DIR] [--text]
+"""
+import argparse, json, os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gbitem import unexepack  # noqa: E402
+
+COTAB_DS = 0xABE0  # Curse's data segment in the unpacked image (CotabTextCatalog.DataSegmentImage)
+SOTSB_DS = 0xDE20  # SotSB's (DGROUP 0x0DE2, ~/snap/ghidra/common/sotsb13/README.md)
+
+# Curse's image tables (CotabTextCatalog.Image): key prefix, Curse's origin (index 0) image offset, Curse's stride,
+# SotSB's stride, first index, last index, key of index i = prefix + (i - keyshift).
+COTAB_TABLES = [
+    ('PartyMsg.Race', COTAB_DS + 0xE9E, 10, 9, 0, 7, 0),  # SotSB: string[8], another order (docs §1)
+    ('PartyMsg.Class', COTAB_DS + 0xCB8, 27, 27, 0, 17, 0),
+    ('PartyMsg.Gender', COTAB_DS + 0xF87, 7, 7, 0, 1, 0),
+    ('PartyMsg.Alignment', COTAB_DS + 0xEEE, 17, 17, 0, 8, 0),
+    ('PartyMsg.Status', COTAB_DS + 0xFE2, 13, 13, 0, 9, 0),
+    ('PartyMsg.Coin', COTAB_DS + 0xF95, 11, 11, 0, 6, 0),
+    ('Msg.TempleName', COTAB_DS + 0xBD, 41, 41, 1, 10, 1),
+    ('PartyMsg.IconMenu', COTAB_DS + 0x723, 41, 41, 1, 5, 0),
+]
+# The start menu (string[40]s, 42 bytes each): SotSB's has 13 entries (one more than Curse's 12); each entry takes the
+# key of Curse's entry with its bytes, the new one SotSB's own key.
+MENU = ('PartyMsg.MenuEntry', COTAB_DS + 0x553, 42, 12, 13, 'PartyMsg.SotsbMenuEntryInput')
+# Curse's single image strings (CotabTextCatalog.Image): key -> image offset.
+COTAB_SINGLE = {
+    'PartyMsg.CouldntFind': 0x5E97, 'PartyMsg.CouldntFindEnd': 0x5EA6,
+    'PartyMsg.StartWord': 0x0, 'PartyMsg.TitlePrompt': 0x6, 'PartyMsg.TitleWords': 0x25,
+    'PartyMsg.DebugWord': COTAB_DS + 0x24EE, 'PartyMsg.MenuHotkeys': COTAB_DS + 0x52A,
+}
+
+
+def find(folder, name):
+    for f in os.listdir(folder):
+        if f.lower() == name.lower():
+            return os.path.join(folder, f)
+    raise SystemExit(f'{name} not in {folder}')
+
+
+def pstr(b, o):
+    return bytes(b[o:o + 1 + b[o]])
+
+
+def printable(b, o):
+    n = b[o]
+    return n > 0 and o + 1 + n <= len(b) and all(0x20 <= c <= 0x7E for c in b[o + 1:o + 1 + n])
+
+
+def hits(hay, s):
+    out, i = [], hay.find(s)
+    while i >= 0:
+        out.append(i)
+        i = hay.find(s, i + 1)
+    return out
+
+
+def before(b, o, limit=64):
+    """The printable Pascal string ending right before offset o (its start), or None."""
+    for st in range(max(0, o - limit), o):
+        if st + 1 + b[st] == o and printable(b, st):
+            return st
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--cotab', required=True)
+    ap.add_argument('--sotsb', required=True)
+    ap.add_argument('--repo', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+    ap.add_argument('--text', action='store_true')
+    ap.add_argument('--map', default=os.path.expanduser('~/snap/ghidra/common/sotsb13/sotsb13.export/map.json'))
+    a = ap.parse_args()
+    co = open(find(a.cotab, 'GAME.OVR'), 'rb').read()
+    so = open(find(a.sotsb, 'GAME.OVR'), 'rb').read()
+    ci = unexepack(open(find(a.cotab, 'START.EXE'), 'rb').read())[0]
+    si = unexepack(open(find(a.sotsb, 'START.EXE'), 'rb').read())[0]
+
+    src = open(os.path.join(a.repo, 'src/GoldBox.Data/Cotab/CotabTextCatalog.cs'), encoding='utf-8').read()
+    ov = src.split('IReadOnlyDictionary<string, int> Overlay = new')[1].split('\n    };')[0]
+    keys = [(k, int(o, 16)) for k, o in re.findall(r'\["([^"]+)"\] = (0x[0-9A-Fa-f]+)', ov)]
+
+    units = [u for u in json.load(open(a.map))['units'] if u.get('source') == 'GAME.OVR']
+    referenced = set()
+    for u in units:
+        lo, hi = u['file_offset'], u['file_offset'] + u['size']
+        for i in range(lo, hi - 4):
+            if so[i] == 0xBF and so[i + 3] == 0x0E and so[i + 4] == 0x57:
+                referenced.add(lo + (so[i + 1] | so[i + 2] << 8))
+    found, left, img_keys = {}, {}, {}
+    for k, o in keys:
+        s = pstr(co, o)
+        allh = hits(so, s)
+        hs = [h for h in allh if h in referenced]
+        pick = None
+        if len(hs) == 1:
+            pick = (hs[0], 'content')
+        elif hs:
+            nxt = pstr(co, o + len(s)) if o + len(s) < len(co) and printable(co, o + len(s)) else None
+            pb = before(co, o)
+            prv = pstr(co, pb) if pb is not None else None
+            ctx = []
+            for h in hs:
+                n_ok = nxt is not None and so[h + len(s):h + len(s) + len(nxt)] == nxt
+                pbs = before(so, h)
+                p_ok = prv is not None and pbs is not None and pstr(so, pbs) == prv
+                if n_ok or p_ok:
+                    ctx.append(h)
+            # every copy has the same bytes, so any copy gives the key's text; the context only picks the reader's
+            pick = (ctx[0], 'context') if len(ctx) == 1 else (hs[0], f'{len(hs)} copies, the first')
+        else:
+            left[k] = 'not referenced [?]' if allh else 'other wording / not found [?]'
+        if pick:
+            found[k] = pick
+
+    img = dict(img_keys)
+    def readers(stride):
+        """Origins of string arrays read as mov dx,stride / mul dx / mov di,ax / add di,imm / push ds / push di."""
+        pat = bytes([0xBA, stride, 0, 0xF7, 0xE2, 0x8B, 0xF8, 0x81, 0xC7])
+        out = set()
+        for b in (si, so):
+            for i in hits(b, pat):
+                if b[i + 11:i + 13] == bytes([0x1E, 0x57]):
+                    out.add(b[i + 9] | b[i + 10] << 8)
+        return out
+
+    for prefix, cbase, cstride, sstride, lo, hi, shift in COTAB_TABLES:
+        want = {pstr(ci, cbase + cstride * i) for i in range(lo, hi + 1)}
+        best = None
+        for org in readers(sstride):
+            at = [SOTSB_DS + org + sstride * i for i in range(lo, hi + 1)]
+            if not all(x < len(si) and printable(si, x) for x in at):
+                continue
+            score = sum(pstr(si, x) in want for x in at)
+            if 2 * score >= len(at) and (best is None or score > best[1]):
+                best = (org, score)
+        if best is None:
+            for i in range(lo, hi + 1):
+                left[f'{prefix}{i - shift}'] = 'image table not found [?]'
+            continue
+        org, score = best
+        n = hi - lo + 1
+        for i in range(lo, hi + 1):
+            img[f'{prefix}{i - shift}'] = (SOTSB_DS + org + sstride * i,
+                                           f'reader DS:{org:04X}+{sstride}*i' + (f', {n - score} of {n} reworded' if score < n else ''))
+    prefix, cbase, stride, ccount, scount, own = MENU
+    orgs = [o for o in readers(stride) if printable(si, SOTSB_DS + o)
+            and pstr(si, SOTSB_DS + o) == pstr(ci, cbase)]
+    if len(orgs) == 1:
+        cw = {pstr(ci, cbase + stride * i).lower(): i for i in range(ccount)}
+        for j in range(scount):
+            x = SOTSB_DS + orgs[0] + stride * j
+            k = cw.get(pstr(si, x).lower())  # one entry differs in case only
+            img[f'{prefix}{k}' if k is not None else own] = (x, f'start menu entry {j}')
+    else:
+        for i in range(ccount):
+            left[f'{prefix}{i}'] = 'start menu not found [?]'
+    # SotSB's spell lists build the level heading from two parts (Curse: one string[40] per level, Msg.SpellLevelN):
+    # the ordinal string[3] DS:org + 4·level, then the word DS:w (mov di,ax / shl di,1 / shl di,1 / add di,org /
+    # push ds / push di / call, then mov di,w / push ds / push di, at OVR 0x2CB3B and two more). Own keys.
+    pat = bytes([0x8B, 0xF8, 0xD1, 0xE7, 0xD1, 0xE7, 0x81, 0xC7])
+    heads = set()
+    for i in hits(so, pat):
+        j = i + len(pat)
+        if so[j + 2:j + 4] == bytes([0x1E, 0x57]) and so[j + 9] == 0xBF and so[j + 12:j + 14] == bytes([0x1E, 0x57]):
+            heads.add((so[j] | so[j + 1] << 8, so[j + 10] | so[j + 11] << 8))
+    if len(heads) == 1:
+        org, word = heads.pop()
+        if all(printable(si, SOTSB_DS + org + 4 * lv) for lv in range(1, 10)) and printable(si, SOTSB_DS + word):
+            for lv in range(1, 10):
+                img[f'Msg.SotsbSpellOrdinal{lv}'] = (SOTSB_DS + org + 4 * lv, f'spell list heading, ordinal (DS:{org:04X}+4*level)')
+            img['Msg.SotsbSpellLevelWord'] = (SOTSB_DS + word, 'spell list heading, the word after the ordinal')
+    for k in (f'Msg.SpellLevel{lv}' for lv in range(1, 10)):
+        left[k] = 'SotSB builds the heading from two strings (Msg.SotsbSpellOrdinalN + Msg.SotsbSpellLevelWord)'
+    for k, o in COTAB_SINGLE.items():
+        hs = hits(si, pstr(ci, o))
+        if len(hs) == 1:
+            img[k] = (hs[0], 'content')
+        else:
+            left[k] = f'image: {len(hs)} copies [?]'
+
+    for k, (off, how) in found.items():
+        print(f'        ["{k}"] = 0x{off:X},' + (f' // {how}' if how != 'content' else ''))
+    print('    // image')
+    for k, (off, how) in img.items():
+        ds = f'DS:{off - SOTSB_DS:04X}' if off >= SOTSB_DS else f'root:{off:04x}'
+        print(f'        ["{k}"] = 0x{off:X}, // {ds}, {how}')
+    kinds = {}
+    for k, why in left.items():
+        kinds.setdefault(why, []).append(k)
+    print(f'overlay {len(found)} of {len(keys)}, image {len(img)}, left out {len(left)}', file=sys.stderr)
+    for why, ks in kinds.items():
+        print(f'  {why}: {len(ks)}: {" ".join(ks)}', file=sys.stderr)
+        if a.text:
+            for k in ks:
+                if k in dict(keys):
+                    print(f'    {k}: {pstr(co, dict(keys)[k])[1:].decode("latin1")!r}', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

@@ -95,13 +95,13 @@ public static class GameProfiles
         Importable = true,
     };
 
-    /// <summary>Secret of the Silver Blades (DOS v1.3; docs/re/survey-sotsb.md): recognised, not importable yet.</summary>
+    /// <summary>Secret of the Silver Blades (DOS v1.3; docs/re/survey-sotsb.md): importable (<see cref="Module.Sotsb.SotsbImporter"/>); its rules id is not set yet.</summary>
     public static GameProfile Sotsb { get; } = new()
     {
         Id = "sotsb",
         Title = "Secret of the Silver Blades",
         Vm = EclProfiles.Sotsb13.Name,
-        Rules = null,
+        Rules = "sotsb-1.3", // the tables located so far (PorRulesProfiles.Sotsb13; re/sotsb-program-tables.md)
         Disks = 3,
         ConfigFile = "BLADES.CFG",
         MarkerFiles = ["SOUND.DAX", "BLADES.CFG"],
@@ -112,7 +112,7 @@ public static class GameProfiles
         {
             ["b6c08c3b0a6e0a6ebac76406f2d9abba7d7a3c8d62d4b0ac121778b9c9136036"] = "1.3",
         },
-        Importable = false,
+        Importable = true,
     };
 
     public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb];

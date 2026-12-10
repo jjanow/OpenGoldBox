@@ -66,7 +66,7 @@ follows the same seam instead of inventing its own. Inputs:
    layout for monsters and party.
    As built: `GoldBox.Core.Ecl.CreatureLayout`: a `CreatureField` per meaning (character-format.md's names),
    placed per game as offset, count and step (`CreatureLayout.Por`, 285 bytes; `CreatureLayout.Cotab`, 422 bytes;
-   none for SotSB's 439 yet). An `EclCharacter` takes the layout of its record size; `c[field]`, `c[field + i]`,
+   `CreatureLayout.Sotsb`, 439 bytes, completed s154 from SotSB's Curse import, sotsb-party.md §1). An `EclCharacter` takes the layout of its record size; `c[field]`, `c[field + i]`,
    `Word`, `SetWord` and `DWord` go through it, and an index past the field's end or a field the game lacks throws.
    Where the program's own arithmetic runs past a field (a spell id into the spell book, a class and level into the
    slot bytes, the 0x17 + i spell search, the Restoration residue index), the code says so (`field.PastEnd`, or the

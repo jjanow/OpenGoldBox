@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Sound-driver fixtures from the program itself: runs Pool of Radiance v1.3's PC-speaker / Tandy driver (START.EXE,
 docs/re/sound.md) under unicorn (por_emu.py) and records what it writes to the sound ports on every timer tick. The
-same driver sits in Curse of the Azure Bonds v1.3's START.EXE (sound.md section 6); the game is told apart by the
-driver's layout (GAMES below) and the same runs work on its files.
+same driver sits in Curse of the Azure Bonds v1.3's START.EXE (sound.md section 6) and in Secret of the Silver Blades
+v1.3's (section 9: 13 tunes); the game is told apart by the driver's layout (GAMES below) and the same runs work on its
+files.
 
-Usage: python3 -I por_sound_oracle.py GAMEDIR OUT.json [TICKS] [--full]   (GAMEDIR: PoR or Curse v1.3; unicorn 2.x)
+Usage: python3 -I por_sound_oracle.py GAMEDIR OUT.json [TICKS] [--full]   (GAMEDIR: PoR, Curse or SotSB v1.3; unicorn 2.x)
        python3 -I por_sound_oracle.py GAMEDIR OUT.json --commands [CASES]   (the game-side entries, below)
 
 For each device (speaker, tandy) and each tune id 0..20 the oracle runs the driver's own routines: the timer install
@@ -26,7 +27,8 @@ read of a delay but its first, one timer interrupt runs, so the delay ends at th
 on the machine. Per operation the JSON holds the number and a hash of the port writes (install and uninstall
 included), the timer ticks run and the driver state (mode, saved mode, auto-stop, gate, tune, timer installed).
 
-For Curse, --commands runs Curse's own sound unit instead (sound.md section 6.2: no sound delay, no auto-stop, the
+For Curse and SotSB, --commands runs Curse's own sound unit instead (SotSB's is the same unit with its own mode
+numbers: 4 speaker, 2 AdLib (effects on the speaker), 3 Tandy, 5 off; each case names its device) (sound.md section 6.2: no sound delay, no auto-stop, the
 timer resident from the start-up): the start-up (the unit init CS:00FF, then the install CS:00D4 as START 0x126 does),
 sound commands (CS:0020, every word 0..21, 255 and a few outside the accepted set), the overlay-load bracket the
 program puts around loading overlay units (command 255, then CS:00D4 when the flag DS:5C06 is clear), CS:00D4 when the
@@ -61,7 +63,15 @@ GAMES = {
     0x137C: {'game': 'por'},
     0x12BF: {'game': 'cotab', 'init': 0x00FF, 'command': 0x0020, 'suspend': 0x00D4, 'mode': 0x5C04, 'saved': 0x5C05,
              'flag': 0x5C06, 'gate': 0x0150, 'tune': 0x0142},
+    # SotSB v1.3 (sound.md section 9): Curse's unit with SotSB's mode numbers (DS:741A: 2 AdLib and 4 speaker play the
+    # effects on the speaker, 3 Tandy, 5 off) and 13 tunes.
+    0x344E: {'game': 'sotsb', 'init': 0x00FB, 'command': 0x0020, 'suspend': 0x00CB, 'mode': 0x741A, 'saved': 0x741B,
+             'flag': 0x741C, 'gate': 0x014E, 'tune': 0x0140, 'tunes': 13,
+             'modes': {'speaker': 4, 'tandy': 3, 'off': 5, 'adlib': 2}},
 }
+# Curse's mode numbers (DS:5C04); PoR's are in CommandOracle.
+COTAB_MODES = {'speaker': 0, 'tandy': 1, 'off': 2}
+DEVICE_ORDER = ('speaker', 'tandy', 'off')
 
 
 def find_driver(img):
@@ -162,14 +172,16 @@ class SoundOracle(Emu):
 
 def run(gamedir, ticks):
     out = {'ticks': ticks, 'tunes': {}, 'cases': {}}
+    game = GAMES[SoundOracle(gamedir).drv['install']]
     for dev in ('speaker', 'tandy'):
-        for tune in range(21):
+        for tune in range(game.get('tunes', 21)):
             o = SoundOracle(gamedir)
             o.far(o.drv['install'])
             o.far(o.drv[dev], [tune])
             out['tunes']['%s/%d' % (dev, tune)] = [o.tick() for _ in range(ticks)]
     # a tune started while another runs (no reset of the driver between them)
-    for dev, a, b in (('speaker', 1, 9), ('tandy', 1, 2), ('tandy', 13, 6)):
+    last = game.get('tunes', 21) - 1
+    for dev, a, b in (('speaker', 1, 9), ('tandy', 1, 2), ('tandy', min(13, last), 6)):
         o = SoundOracle(gamedir)
         o.far(o.drv['install'])
         o.far(o.drv[dev], [a])
@@ -389,20 +401,22 @@ class CotabCommandOracle(SoundOracle):
         return r
 
 
-def cotab_command_cases(n, seed=6402):
+def cotab_command_cases(n, seed=6402, tunes=21):
     import random
     rnd = random.Random(seed)
     cases = []
     for k in range(n):
-        mode = k % 3 if k % 10 else 2 - (k // 10) % 2
+        mode = k % 3 if k % 10 else 2 - (k // 10) % 2  # 0 speaker, 1 Tandy, 2 off (DEVICE_ORDER)
         ops = [('startup', 0)]
         installed = mode != 2
         for _ in range(rnd.randint(2, 9)):
             r = rnd.random()
             if r < 0.55:
                 c = rnd.choice([0, 1, 255, 15, 16, 22, 300] + list(range(2, 15)) * 3 + list(range(15, 22)))
-                if mode == 1 and c == 19:
+                if mode == 1 and c == 19 and tunes == 21:
                     c = 18  # Tandy tune 18 reads driver code the module does not hold (SoundDriverProgramTests)
+                if c - 1 >= tunes and 2 <= c <= 14:
+                    c = 2 + (c - 2) % (tunes - 1)  # past the song table (SotSB: command 14, no caller; sound.md 9)
                 ops.append(('cmd', c))
                 if c == 255 and mode != 2:
                     installed = False
@@ -420,12 +434,18 @@ def cotab_command_cases(n, seed=6402):
 
 
 def run_cotab_commands(gamedir, n):
+    """Curse's unit, or SotSB's (the same unit, its own mode numbers: each case also names its device; a tenth of
+    SotSB's speaker cases use the AdLib mode 2, which plays the effects on the speaker)."""
     out = []
-    for c in cotab_command_cases(n):
+    game = GAMES[SoundOracle(gamedir).drv['install']]
+    modes = game.get('modes', COTAB_MODES)
+    for k, c in enumerate(cotab_command_cases(n, tunes=game.get('tunes', 21))):
         o = CotabCommandOracle(gamedir)
-        o.set_dsb(o.game['mode'], c['mode'])
-        out.append({'mode': c['mode'], 'ops': [o.op(op) for op in c['ops']]})
-    return {'game': 'cotab', 'commands': out}
+        dev = DEVICE_ORDER[c['mode']]
+        mode = modes['adlib'] if dev == 'speaker' and 'adlib' in modes and k % 7 == 3 else modes[dev]
+        o.set_dsb(o.game['mode'], mode)
+        out.append({'mode': mode, 'device': dev, 'ops': [o.op(op) for op in c['ops']]})
+    return {'game': game['game'], 'commands': out}
 
 
 def command_cases(n, seed=6401):
@@ -481,7 +501,7 @@ def main(argv):
     if '--commands' in argv:
         argv = [a for a in argv if a != '--commands']
         n = int(argv[3]) if len(argv) > 3 else 300
-        cotab = SoundOracle(argv[1]).drv['game'] == 'cotab'
+        cotab = SoundOracle(argv[1]).drv['game'] in ('cotab', 'sotsb')
         res = run_cotab_commands(argv[1], n) if cotab else run_commands(argv[1], n)
         with open(argv[2], 'w') as f:
             json.dump(res, f, indent=0, sort_keys=True)

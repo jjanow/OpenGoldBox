@@ -4,6 +4,13 @@
 Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     sotsb_round_oracle.py GAMEDIR [N] > round.json
     sotsb_round_oracle.py GAMEDIR --movement [N] > round-movement.json
+    sotsb_round_oracle.py GAMEDIR --squares 1000 > round-squares.json
+
+``--squares`` (s154) is a third case set, its own seed, for the square scan tpov_018b:0c80: the scan is not trapped;
+each case pokes a made-up map (see TABLES below) and the round start runs whole, then the scan is called once more on
+its own with four separate out bytes and the case's direction 0-8 (``scan``: slot, terrain, stinking 0x1D, cloudkill
+0x1B). A creature with no slot gets a count of at most 7 (its icon size is the count; past 7 the program reads the DS
+data after the icon cells).
 
 ``--movement`` (s153) is a second case set, its own seed, for the movement tpov_0151:25ea: Str 0x11 in 0-25 and
 exceptional Str 0x1C in 0-100 (the strength code tpov_0151:11fe defined), an item list at +0x161 (0-4 items: next
@@ -36,6 +43,14 @@ ROUND_START = 0x14EEA     # tpov_00c9:0000
 SQUARE_SCAN = 0x42450     # tpov_018b:0c80
 TRIGGER = 0x3624E         # tpov_0145:0466
 COMBAT = 0x1A1
+# --squares: the scan's tables (made-up per case, poked over the image's): the terrain entries DS:1A9E + 4t (the move
+# cost first) from t = 1 (entry 0 is the direction table's dy 5-8, DS:1A99 + 9 overlaps it; terrain 0 never reaches the
+# cost test) running on into the icon cells DS:1B12 (size x 8 + cell x 2: dx, dy), as in the program; the
+# slots DS:7EDF + 4k (x, y, -, size; slot 0's size byte DS:7EE2 is the count), the creature pointers DS:8571 + 4k,
+# the slot grid DS:8093 (50 x 25) and the arena behind the far pointer DS:86CE (+7, 50 x 25).
+TABLES, TABLES_LEN = 0x1AA2, 0x70 + 64
+SLOTS, POINTERS, GRID, ARENA_PTR = 0x7EDF, 0x8571, 0x8093, 0x86CE
+ARENA_W, ARENA_H = 50, 25
 NULLED = [(0xFB, 4), (0x161, 4), (0x165, 52), (0x19D, 4)]
 
 
@@ -47,14 +62,15 @@ def find(gamedir, name):
 
 
 class RoundOracle:
-    def __init__(self, gamedir):
+    def __init__(self, gamedir, trap_scan=True):
         with open(find(gamedir, 'START.EXE'), 'rb') as f:
             start = f.read()
         with open(find(gamedir, 'GAME.OVR'), 'rb') as f:
             ovr = f.read()
         self.e = e = Emu(start, ovr)
         e.trap_ovr(TRIGGER, Emu.ret(6))
-        e.trap_ovr(SQUARE_SCAN, self._scan)
+        if trap_scan:
+            e.trap_ovr(SQUARE_SCAN, self._scan)
         self.square = 0
 
     def _scan(self, e):
@@ -81,7 +97,7 @@ class RoundOracle:
             head = off.to_bytes(2, 'little') + seg.to_bytes(2, 'little')
         return head
 
-    def run(self, case):
+    def run(self, case, before_call=None):
         e = self.e
         e.reset_heap()
         view = e.alloc(0x800)
@@ -105,6 +121,9 @@ class RoundOracle:
         self.square = case['square']
         e.set_dsw(0x599C, case['seed'] & 0xFFFF)
         e.set_dsw(0x599E, case['seed'] >> 16)
+        self.rec = rec
+        if before_call:
+            before_call(case, rec)
         e.call(ROUND_START, [rec[0], rec[1]])
         out = dict(case)
         out['combat_after'] = e.rb(cr[0] * 16, 22).hex()
@@ -114,6 +133,42 @@ class RoundOracle:
         out['ds87d7'] = e.dsb(0x87D7)
         out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
         return out
+
+    def run_squares(self, case):
+        """--squares: the map the scan reads set up from the case, then the round start whole (the scan not trapped)
+        and the scan itself called once more with four separate out bytes and the case's direction."""
+        e = self.e
+        e.wb(e.ds(TABLES), bytes.fromhex(case['tables']))
+        arena = bytearray([case['base']]) * (ARENA_W * ARENA_H)
+        grid = bytearray(ARENA_W * ARENA_H)
+        for x, y, t, k in case['cells']:
+            arena[y * ARENA_W + x] = t
+            grid[y * ARENA_W + x] = k
+        e.wb(e.ds(GRID), grid)
+        for k in range(1, 16):
+            e.wb(e.ds(SLOTS + 4 * k), bytes(4))
+            e.wb(e.ds(POINTERS + 4 * k), (0x100 + k).to_bytes(2, 'little') + (0x7000 + k).to_bytes(2, 'little'))
+        x0, y0 = case['slot0']
+        e.wb(e.ds(SLOTS), bytes([x0, y0, 0, case['count']]))   # slot 0's size byte is the count DS:7EE2
+        for k, (x, y, size) in enumerate(case['slots'], 1):
+            e.wb(e.ds(SLOTS + 4 * k), bytes([x, y, 0, size]))
+        self.squares_arena = arena
+        out = self.run(case, before_call=self._squares_pointers)
+        # the scan on its own: (creature, dir, &slot, &terrain, &type 0x1D, &type 0x1B)
+        outs = e.alloc(16)
+        e.wb(outs[0] * 16, b'\xee' * 4)
+        rec = self.rec
+        e.call(SQUARE_SCAN, [rec[0], rec[1], case['dir'], outs[0], 0, outs[0], 1, outs[0], 2, outs[0], 3])
+        out['scan'] = list(e.rb(outs[0] * 16, 4))
+        return out
+
+    def _squares_pointers(self, case, rec):
+        e = self.e
+        if case['me']:
+            e.wb(e.ds(POINTERS + 4 * case['me']), rec[1].to_bytes(2, 'little') + rec[0].to_bytes(2, 'little'))
+        a = e.alloc(7 + ARENA_W * ARENA_H)
+        e.wb(a[0] * 16 + 7, self.squares_arena)
+        e.set_dsptr(ARENA_PTR, a)
 
 
 def cases(n, seed=13201):
@@ -167,13 +222,56 @@ def movement_cases(n, seed=15301):
     return out
 
 
+def squares_cases(n, seed=15401):
+    rng = random.Random(seed)
+    out = []
+    for c in cases(n, seed):
+        tables = bytearray(rng.randrange(256) for _ in range(TABLES_LEN))
+        for t in range(TABLES_LEN // 4):   # terrain t + 1
+            tables[4 * t] = rng.choice([0, 1, 1, 2, 3, 5, 0xFF, rng.randrange(256)])
+        for size in range(1, 8):
+            for i in range(4):
+                o = 0x70 + size * 8 + i * 2
+                odd = rng.randrange(10) == 0
+                tables[o] = rng.choice([0xFF, 2, rng.randrange(256)]) if odd and i else rng.choice([0, 1, 1, 0xFF] if i else [0])
+                tables[o + 1] = rng.choice([0xFF, 2, rng.randrange(256)]) if odd else rng.choice([0, 1])
+        count = rng.choice([1, 2, 3, 4, 6, 9, 12])
+        me = rng.choice([0] + [rng.randrange(1, count + 1)] * 6)
+        if me == 0:
+            # no slot: the icon size is the count, and past 7 the program reads the DS data after the icon cells
+            # (the engine's table stops there, [?]): kept within 1-7
+            count = min(count, rng.randrange(1, 8))
+        slots = []
+        for k in range(1, count + 1):
+            x = rng.randrange(1, 48) if rng.randrange(5) else rng.choice([0, 48, 49, 50, 0xFF, rng.randrange(256)])
+            y = rng.randrange(1, 23) if rng.randrange(5) else rng.choice([0, 23, 24, 25, 0xFF, rng.randrange(256)])
+            slots.append([x, y, rng.choice([0, 1, 1, 2, 3, 4, 4, 4, 4, 5, 6, 7])])
+        slot0 = [rng.choice([0, rng.randrange(50)]), rng.choice([0, rng.randrange(25)])]
+        cx, cy = slots[me - 1][:2] if me else slot0
+        terrains = [0, 0x17, 0x1B, 0x1B, 0x1D, 0x1D, 0x1D, 0x1C, 0x1E]
+        cells = {}
+        for _ in range(rng.choice([0, 2, 6, 12, 20])):
+            x, y = (cx + rng.randrange(-2, 4)) & 0xFF, (cy + rng.randrange(-2, 4)) & 0xFF
+            if x < ARENA_W and y < ARENA_H:
+                k = rng.choice([0, 0, 0, me, me, rng.randrange(1, count + 1), rng.randrange(256)])
+                cells[(x, y)] = [x, y, rng.choice(terrains + [rng.randrange(1, TABLES_LEN // 4 + 1)]), k]
+        c.update(tables=tables.hex(), base=rng.choice([0x17, 0x17, 0x1D, 0x1B, 0, rng.randrange(1, TABLES_LEN // 4 + 1)]),
+                 cells=list(cells.values()), count=count, me=me, slots=slots, slot0=slot0, dir=rng.randrange(9))
+        out.append(c)
+    return out
+
+
 def main():
     gamedir = sys.argv[1]
     movement = '--movement' in sys.argv[2:]
-    rest = [a for a in sys.argv[2:] if a != '--movement']
+    squares = '--squares' in sys.argv[2:]
+    rest = [a for a in sys.argv[2:] if a not in ('--movement', '--squares')]
     n = int(rest[0]) if rest else 400
-    o = RoundOracle(gamedir)
-    res = [o.run(c) for c in (movement_cases(n) if movement else cases(n))]
+    o = RoundOracle(gamedir, trap_scan=not squares)
+    if squares:
+        res = [o.run_squares(c) for c in squares_cases(n)]
+    else:
+        res = [o.run(c) for c in (movement_cases(n) if movement else cases(n))]
     json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': 'tpov_00c9:0000', 'cases': res},
               sys.stdout, separators=(',', ':'))
 

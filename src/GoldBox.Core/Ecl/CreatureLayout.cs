@@ -381,63 +381,89 @@ public sealed class CreatureLayout
     });
 
     /// <summary>
-    /// Secret of the Silver Blades v1.30, 439 bytes (docs/re/sotsb-party.md §1). <b>Partial</b>: only the fields a
-    /// read SotSB routine touches are placed, each pinned by the program (the $7C00 view reader / writer OVR 0x9830 /
-    /// 0x9D20, the party handlers in <c>tpov_0050</c>, the saving throw <c>tpov_0145:1137</c>, the to-hit
-    /// <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader <c>tpov_00f8:22e6</c> / <c>:2676</c>); every
-    /// other field is absent and throws <see cref="CreatureFieldException"/> `[?]` until a routine pins it. The fight's
-    /// fields (sweep level, size, base and current attacks, damage dice, rear AC, encumbrance, readied items) are pinned
-    /// by the round start <c>tpov_00c9:0000</c> and its callees, the damage <c>:014c</c> and the attacks <c>:11dd</c>
-    /// (sotsb-party.md §4b). Seven class
-    /// levels (no monk: ADD EP and the level-pair reads stop at 0x117) and seven old levels after them.
+    /// Secret of the Silver Blades v1.30, 439 bytes (docs/re/sotsb-party.md §1). Each field is pinned by the program:
+    /// most by SotSB's import of a Curse character <c>tpov_00f8:13c3</c> (Curse offset → SotSB offset, field by field),
+    /// the rest by the $7C00 view reader / writer (OVR 0x9830 / 0x9D20), the party handlers in <c>tpov_0050</c>, the
+    /// saving throw <c>tpov_0145:1137</c>, the to-hit <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader
+    /// <c>tpov_00f8:22e6</c> / <c>:2676</c>, the round start <c>tpov_00c9:0000</c>, the damage <c>:014c</c> and the attacks
+    /// <c>:11dd</c>. Fields no read routine places (Curse's camp hours, undead-turn row, creature type, type flags, item
+    /// count, cure-disease count and script flags; bytes 0x69, 0x6D, 0xF2, 0x15D–0x160, 0x1A5) are absent and throw
+    /// <see cref="CreatureFieldException"/> `[?]`. Seven class levels (no monk) and seven old levels after them. The
+    /// race byte is SotSB's own numbering (the import renumbers Curse's).
     /// </summary>
     public static CreatureLayout Sotsb { get; } = new("SotSB", 0x1B7, new Dictionary<CreatureField, CreatureSlot>
     {
-        [CreatureField.Name] = S(0x000, 16),          // view $7C00 text (OVR 0xA628)
-        [CreatureField.StrengthExceptional] = S(0x01C), // the strength code tpov_0151:11fe (Str 18)
+        [CreatureField.Name] = S(0x000, 16),          // view $7C00 text (OVR 0xA628); import 0x00
+        [CreatureField.AbilitiesPermanent] = S(0x010, 6, 2), // import: Curse 0x10–0x1B → 0x10–0x1B (12 bytes)
         [CreatureField.Abilities] = S(0x011, 6, 2),   // current bytes: INT 0x13 (view 0x15), CON 0x19 (0x18), CHA 0x1B (0x19, 0x2CF; CHKPARTY)
+        [CreatureField.StrengthExceptional] = S(0x01C), // the strength code tpov_0151:11fe (Str 18); import 0x1C
+        [CreatureField.StrengthExceptionalPermanent] = S(0x01D), // import: Curse 0x1D → 0x1D
         [CreatureField.SpellsMemorised] = S(0x01E, 75), // writer 0x1B–0x65 → 0x1E–0x68; SPELL tpov_0050:32ba i = 0..0x4A
-        [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human)
-        [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10)
-        [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240
-        [CreatureField.SweepLevel] = S(0x0E6),        // round start tpov_00c9:0000 → combat record +5 (Curse 0xDD)
-        [CreatureField.Size] = S(0x0E7),              // the attacks tpov_00c9:11dd (> 0x80 or (x & 7) > 1)
-        [CreatureField.Saves] = S(0x0E8, 5),          // tpov_0145:1137 reads 0xE8 + type; view 0x9B → 0xE9
-        [CreatureField.LevelHighest] = S(0x0EE),      // view 0xA0
-        [CreatureField.LevelAtChange] = S(0x0EF),     // tpov_0164:0d6b
-        [CreatureField.MovementBase] = S(0x0ED),      // the movement tpov_0151:25ea / :01ee (Curse 0xE4)
-        [CreatureField.ThiefSkills] = S(0x0F3, 8),    // view 0xA5–0xAC; CHKPARTY
+        [CreatureField.Thac0Base] = S(0x06A),         // import: Curse 0x73 → 0x6A
+        [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human); import renumbers Curse's 0x74
+        [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10); import: Curse 0x75
+        [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240; import: Curse 0x76
+        [CreatureField.HpMax] = S(0x070),             // view 0x76; import: Curse 0x78
+        [CreatureField.SpellsKnown] = S(0x070, 101),  // spell i at 0x70 + i; import: Curse 0x78 + i, i = 1..100 (0xD5–0xE5 [?])
+        [CreatureField.SweepLevel] = S(0x0E6),        // round start tpov_00c9:0000 → combat record +5; import: Curse 0xDD
+        [CreatureField.Size] = S(0x0E7),              // the attacks tpov_00c9:11dd (> 0x80 or (x & 7) > 1); import: Curse 0xDE
+        [CreatureField.Saves] = S(0x0E8, 5),          // tpov_0145:1137 reads 0xE8 + type; view 0x9B → 0xE9; import: Curse 0xDF
+        [CreatureField.MovementBase] = S(0x0ED),      // the movement tpov_0151:25ea / :01ee; import: Curse 0xE4
+        [CreatureField.LevelHighest] = S(0x0EE),      // view 0xA0; import: Curse 0xE5
+        [CreatureField.LevelAtChange] = S(0x0EF),     // tpov_0164:0d6b; import: Curse 0xE6
+        [CreatureField.DrainLevels] = S(0x0F0),       // import: Curse 0xE7
+        [CreatureField.DrainHp] = S(0x0F1),           // import: Curse 0xE8
+        [CreatureField.ThiefSkills] = S(0x0F3, 8),    // view 0xA5–0xAC; CHKPARTY; import: Curse 0xEA
         [CreatureField.EffectListPointer] = S(0x0FB, 4), // tpov_0151:28c8; zeroed by the loader
-        [CreatureField.Npc] = S(0x0FF),               // ADDNPC morale; view 0xB8
-        [CreatureField.Money] = S(0x103, 14),         // view 0xBB–0xC5; ROB tpov_007d:1d49
-        [CreatureField.Levels] = S(0x111, 7),         // ADD EP 0x111–0x117; tpov_0164:0cf9
-        [CreatureField.LevelsOld] = S(0x118, 7),      // view 0xC9–0xD0 pairs; CHKPARTY; PARTYSTR
-        [CreatureField.Gender] = S(0x11F),            // view 0xD6 (Curse's gender case)
-        [CreatureField.Alignment] = S(0x120),         // view 0xD8 (Curse's alignment case)
-        [CreatureField.BaseAttacks] = S(0x121, 2),    // attacks left tpov_00c9:0df9 (0x121); round start (0x122)
-        [CreatureField.RandomByte] = S(0x12B),        // ADDNPC: the monster id (tpov_00f8:25c3; Curse 0x126)
-        [CreatureField.Experience] = S(0x12C, 4),     // ADD EP
-        [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7
-        [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9
+        [CreatureField.Npc] = S(0x0FF),               // ADDNPC morale; view 0xB8; import: Curse 0xF7
+        [CreatureField.TreasureShare] = S(0x100),     // import: Curse 0xF8
+        [CreatureField.Reserved86] = S(0x101, 2),     // import: Curse 0xF9–0xFA
+        [CreatureField.Money] = S(0x103, 14),         // view 0xBB–0xC5; ROB tpov_007d:1d49 (the import does not copy money)
+        [CreatureField.Levels] = S(0x111, 7),         // ADD EP 0x111–0x117; tpov_0164:0cf9; import: Curse 0x109, 7
+        [CreatureField.LevelsOld] = S(0x118, 7),      // view 0xC9–0xD0 pairs; CHKPARTY; PARTYSTR; import: Curse 0x111, 7
+        [CreatureField.Gender] = S(0x11F),            // view 0xD6; import: Curse 0x119
+        [CreatureField.Alignment] = S(0x120),         // view 0xD8; import: Curse 0x11B
+        [CreatureField.BaseAttacks] = S(0x121, 2),    // attacks left tpov_00c9:0df9 (0x121); round start (0x122); import: Curse 0x11C
+        [CreatureField.BaseDice] = S(0x123, 2),       // import: Curse 0x11E
+        [CreatureField.BaseSides] = S(0x125, 2),      // import: Curse 0x120
+        [CreatureField.BaseBonus] = S(0x127, 2),      // import: Curse 0x122
+        [CreatureField.AcBase] = S(0x129),            // import: Curse 0x124
+        [CreatureField.StrBonusAllowed] = S(0x12A),   // import: Curse 0x125
+        [CreatureField.RandomByte] = S(0x12B),        // ADDNPC: the monster id (tpov_00f8:25c3); import: Curse 0x126
+        [CreatureField.Experience] = S(0x12C, 4),     // ADD EP; import: Curse 0x127
+        [CreatureField.ItemUsability] = S(0x130),     // import: Curse 0x12B
+        [CreatureField.HpRolled] = S(0x131),          // import: Curse 0x12C
+        [CreatureField.ClericSlots] = S(0x132, 5),    // import: Curse 0x12D, 5 (0x137–0x138 [?])
+        [CreatureField.DruidSlots] = S(0x139, 5),     // import: Curse 0x132, 5 (0x13E–0x146 [?])
+        [CreatureField.MageSlots] = S(0x147, 5),      // import: Curse 0x137, 5 (0x14C–0x14D [?])
+        [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7; import: Curse 0x13C
+        [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9; import: Curse 0x13E
+        [CreatureField.PortraitHead] = S(0x151),      // import: Curse 0x13F
+        [CreatureField.PortraitBody] = S(0x152),      // import: Curse 0x140
+        [CreatureField.IconHead] = S(0x153),          // import: Curse 0x141
+        [CreatureField.IconBody] = S(0x154),          // import: Curse 0x142
         [CreatureField.IconOrder] = S(0x155),         // tpov_00f8:2676 icon slot
+        [CreatureField.IconSize] = S(0x156),          // import: Curse 0x144
+        [CreatureField.IconColours] = S(0x157, 6),    // import: Curse 0x145, 6
         [CreatureField.ItemListPointer] = S(0x161, 4), // ROB tpov_007d:1e78; FINDITEM
-        [CreatureField.ReadiedPointers] = S(0x165, 52), // weapon 0x165 (tpov_0151:3466), ammunition 0x191 / 0x195 (:34fd)
-        [CreatureField.SaveBonus] = S(0x19A),         // tpov_0145:1137
+        [CreatureField.ReadiedPointers] = S(0x165, 52), // weapon 0x165 (tpov_0151:3466), ammunition 0x191 / 0x195 (:34fd); import: Curse 0x151
+        [CreatureField.HandsUsed] = S(0x199),         // import: Curse 0x185
+        [CreatureField.SaveBonus] = S(0x19A),         // tpov_0145:1137; import: Curse 0x186
         [CreatureField.Encumbrance] = S(0x19B, 2),    // the movement cap tpov_0151:0396 (word)
         [CreatureField.NextPointer] = S(0x19D, 4),    // every list walk
         [CreatureField.CombatPointer] = S(0x1A1, 4),  // tpov_0151:2953 (combat mode)
-        [CreatureField.Status] = S(0x1A6),            // tpov_0151:2953; view 0x100
-        [CreatureField.InPlay] = S(0x1A7),            // tpov_0151:2953; DAMAGE's end test; view 0x100
-        [CreatureField.Hostile] = S(0x1A8),           // view 0x10C; LOADMON's difficulty test
+        [CreatureField.Status] = S(0x1A6),            // tpov_0151:2953; view 0x100; import: Curse 0x195
+        [CreatureField.InPlay] = S(0x1A7),            // tpov_0151:2953; DAMAGE's end test; view 0x100; import: Curse 0x196
+        [CreatureField.Hostile] = S(0x1A8),           // view 0x10C; LOADMON's difficulty test; import: Curse 0x197
         [CreatureField.AutoCombat] = S(0x1A9),        // view 0x10C
-        [CreatureField.Thac0] = S(0x1AA),             // PARTYSTR
-        [CreatureField.Ac] = S(0x1AB),                // PARTYSTR; tpov_0145:0fcd
-        [CreatureField.AcRear] = S(0x1AC),            // the attacks tpov_00c9:11dd (0x1AB + flanked; backstab 0x1AC − 4)
-        [CreatureField.Attacks] = S(0x1AD, 2),        // attacks left tpov_00c9:0df9; round start 0x1AE
-        [CreatureField.Dice] = S(0x1AF, 2),           // the damage tpov_00c9:014c (0x1AE + phase); the weapon's in :11dd
-        [CreatureField.Sides] = S(0x1B1, 2),          // :014c (0x1B0 + phase)
-        [CreatureField.DamageBonus] = S(0x1B3, 2),    // :014c (0x1B2 + phase)
-        [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119
-        [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B
+        [CreatureField.Thac0] = S(0x1AA),             // PARTYSTR; import: Curse 0x199
+        [CreatureField.Ac] = S(0x1AB),                // PARTYSTR; tpov_0145:0fcd; import: Curse 0x19A
+        [CreatureField.AcRear] = S(0x1AC),            // the attacks tpov_00c9:11dd (0x1AB + flanked; backstab 0x1AC − 4); import: Curse 0x19B
+        [CreatureField.Attacks] = S(0x1AD, 2),        // attacks left tpov_00c9:0df9; round start 0x1AE; import: Curse 0x19C
+        [CreatureField.Dice] = S(0x1AF, 2),           // the damage tpov_00c9:014c (0x1AE + phase); import: Curse 0x19E
+        [CreatureField.Sides] = S(0x1B1, 2),          // :014c (0x1B0 + phase); import: Curse 0x1A0
+        [CreatureField.DamageBonus] = S(0x1B3, 2),    // :014c (0x1B2 + phase); import: Curse 0x1A2
+        [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119; import: Curse 0x1A4
+        [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B; import: Curse 0x1A5
     });
 }

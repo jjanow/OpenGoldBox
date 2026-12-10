@@ -43,6 +43,8 @@ public static class PorRoundTrip
         bool por = game.Game == GameProfiles.Por;
         var r = new RoundTripReport();
         var m = module.Modules.Main;
+        // The module's bank of a kind: the disk when the VM profile banks it, else 0 (SotSB's monsters, always MON1).
+        int Bank(string kind, int d) => game.VmProfile.BankedKinds.Contains(kind) ? d : 0;
 
         void Each(string pattern, Action<int, DaxFile, DaxEntry, byte[]> check)
         {
@@ -95,15 +97,16 @@ public static class PorRoundTrip
         });
         Each("MON{0}CHA.DAX", (d, _, e, b) =>
         {
-            var doc = Read<MonsterDocument>(ResourceKey.Monster(d, e.Id));
+            var doc = Read<MonsterDocument>(ResourceKey.Monster(Bank("monster", d), e.Id));
             Compare($"MON{d}CHA block {e.Id}", doc?.Raw, b, "MONCHA");
             if (doc is not null)
-                Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
+                Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature
+                    : game.Game == GameProfiles.Sotsb ? PorRecordFields.SotsbCreature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
             Compare($"MON{d}CHA block {e.Id} via GameModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
         Each("MON{0}ITM.DAX", (d, _, e, b) =>
         {
-            var doc = Read<RecordListDocument>(ResourceKey.ItemList(d, e.Id));
+            var doc = Read<RecordListDocument>(ResourceKey.ItemList(Bank("itemList", d), e.Id));
             Compare($"MON{d}ITM block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "MONITM");
             List($"MON{d}ITM block {e.Id}", doc, PorRecordFields.Item);
             var mon = module.Monster(d, e.Id);
@@ -111,7 +114,7 @@ public static class PorRoundTrip
         });
         Each("MON{0}SPC.DAX", (d, _, e, b) =>
         {
-            var doc = Read<RecordListDocument>(ResourceKey.EffectList(d, e.Id));
+            var doc = Read<RecordListDocument>(ResourceKey.EffectList(Bank("effectList", d), e.Id));
             Compare($"MON{d}SPC block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "MONSPC");
             List($"MON{d}SPC block {e.Id}", doc, PorRecordFields.Effect);
             var mon = module.Monster(d, e.Id);
@@ -119,13 +122,13 @@ public static class PorRoundTrip
         });
         Each("ITEM{0}.DAX", (d, _, e, b) =>
         {
-            var doc = Read<RecordListDocument>(ResourceKey.TreasureList(d, e.Id));
+            var doc = Read<RecordListDocument>(ResourceKey.TreasureList(Bank("treasureList", d), e.Id));
             Compare($"ITEM{d} block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "ITEM");
             List($"ITEM{d} block {e.Id}", doc, PorRecordFields.Item);
             var list = module.TreasureList(d, e.Id);
             Compare($"ITEM{d} block {e.Id} via GameModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
         });
-        if ((por || game.Game == GameProfiles.Cotab) && game.Find("ITEMS") is { } items)
+        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -259,15 +262,18 @@ public static class PorRoundTrip
                 continue;
             }
             var save = PorEngineSave.Read(json);
-            bool cotab = Cotab.CotabEngineSave.IsCotab(save);
-            var rebuilt = cotab ? Cotab.CotabEngineSave.ToOriginalFiles(save) : PorEngineSave.ToOriginalFiles(save);
+            bool cotab = Cotab.CotabEngineSave.IsCotab(save), sotsb = Sotsb.SotsbEngineSave.IsSotsb(save);
+            var rebuilt = sotsb ? Sotsb.SotsbEngineSave.ToOriginalFiles(save)
+                        : cotab ? Cotab.CotabEngineSave.ToOriginalFiles(save) : PorEngineSave.ToOriginalFiles(save);
             foreach (var (name, bytes) in rebuilt)
                 Compare($"engine save {Path.GetFileName(json)} → {name}", bytes,
                     gameFiles.TryGetValue(name, out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
             // The party files the original names (stems of its name slots) that the engine save did not write back.
-            var stems = cotab ? new Cotab.CotabSaveGame(File.ReadAllBytes(path)).PartyFileStems
+            var stems = sotsb ? new Sotsb.SotsbSaveGame(File.ReadAllBytes(path)).PartyFileStems
+                      : cotab ? new Cotab.CotabSaveGame(File.ReadAllBytes(path)).PartyFileStems
                               : new PorSaveGame(File.ReadAllBytes(path)).PartyFileStems;
-            string[] exts = cotab ? [".SAV", Cotab.CotabEngineSave.ItemExtension, Cotab.CotabEngineSave.EffectExtension] : [".SAV", ".ITM", ".SPC"];
+            string[] exts = sotsb ? [Sotsb.SotsbSaveGame.RecordExtension, Sotsb.SotsbSaveGame.ItemExtension, Sotsb.SotsbSaveGame.EffectExtension]
+                          : cotab ? [".SAV", Cotab.CotabEngineSave.ItemExtension, Cotab.CotabEngineSave.EffectExtension] : [".SAV", ".ITM", ".SPC"];
             foreach (var stem in stems)
                 foreach (var ext in exts)
                     if (gameFiles.ContainsKey(stem + ext) && !rebuilt.Any(f => f.Name == stem + ext))

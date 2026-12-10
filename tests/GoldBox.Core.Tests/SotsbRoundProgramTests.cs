@@ -19,6 +19,8 @@ public class SotsbRoundProgramTests
 
     private static readonly string? Movement_ = Find("round-movement.json");
 
+    private static readonly string? Squares_ = Find("round-squares.json");
+
     private static string? Find(string name = "round.json")
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -46,6 +48,82 @@ public class SotsbRoundProgramTests
             if (File_ is null || Movement_ is null)
                 Skip = "needs the private fixtures sotsb/program-v1.30/round.json and round-movement.json";
         }
+    }
+
+    public sealed class SquaresFactAttribute : FactAttribute
+    {
+        public SquaresFactAttribute()
+        {
+            if (Squares_ is null)
+                Skip = "needs the private fixture sotsb/program-v1.30/round-squares.json";
+        }
+    }
+
+    /// <summary>A <c>--squares</c> case's map as the oracle set it up: the made-up terrain entries from terrain 1
+    /// (DS:1AA2) running on into the icon cells (DS:1B12), the slots (slot 0's size byte = the count), the slot grid
+    /// and the arena; the creature in slot <c>me</c> (0 = none).</summary>
+    private static CombatMap SquaresMap(JsonElement k, EclCharacter c)
+    {
+        var poked = Convert.FromHexString(k.GetProperty("tables").GetString()!);
+        var terrain = new byte[PorTerrainEntries * CombatTables.TerrainEntrySize];
+        poked.AsSpan(0, Math.Min(poked.Length, terrain.Length - 4)).CopyTo(terrain.AsSpan(4));
+        var tables = new CombatTables(terrain, poked.AsSpan(0x70, 64).ToArray(), new byte[16], new byte[16], new byte[4],
+            new byte[8], new byte[8], new byte[60]);
+        var map = new CombatMap(tables);
+        int count = k.GetProperty("count").GetInt32();
+        map.SlotCount = count;
+        var slot0 = k.GetProperty("slot0");
+        map.SetSlotPosition(0, slot0[0].GetInt32(), slot0[1].GetInt32());
+        int i = 1;
+        foreach (var sl in k.GetProperty("slots").EnumerateArray())
+        {
+            map.SetSlotPosition(i, sl[0].GetInt32(), sl[1].GetInt32());
+            map.SetSlotSize(i, sl[2].GetInt32());
+            i++;
+        }
+        if (k.GetProperty("me").GetInt32() is > 0 and var me)
+            map.SetSlotCreature(me, c);
+        byte b = (byte)k.GetProperty("base").GetInt32();
+        for (int y = 0; y < CombatArena.Height; y++)
+            for (int x = 0; x < CombatArena.Width; x++)
+                map.Arena[x, y] = b;
+        foreach (var cell in k.GetProperty("cells").EnumerateArray())
+        {
+            map.Arena[cell[0].GetInt32(), cell[1].GetInt32()] = (byte)cell[2].GetInt32();
+            map.SetSlotAt(cell[0].GetInt32(), cell[1].GetInt32(), cell[3].GetInt32());
+        }
+        return map;
+    }
+
+    private const int PorTerrainEntries = 66;
+
+    /// <summary>The square scan <c>tpov_018b:0c80</c> called on its own by the oracle with four separate out bytes and
+    /// a direction 0–8 (<c>sotsb_round_oracle.py --squares</c>): <see cref="CombatMap.ScanSotsb"/> gives the same slot,
+    /// terrain and both flags on every case.</summary>
+    [SquaresFact]
+    public void The_square_scan_matches_tpov_018b_0c80()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Squares_!));
+        var fails = new List<string>();
+        int n = 0, stinking = 0, cloudkill = 0, slots = 0, off = 0;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            n++;
+            var c = new EclCharacter(Convert.FromHexString(k.GetProperty("record").GetString()!), Rec, CreatureLayout.Sotsb);
+            var map = SquaresMap(k, c);
+            byte slot = 0xEE, terrain = 0xEE, st = 0xEE, ck = 0xEE;
+            map.ScanSotsb(c, k.GetProperty("dir").GetInt32(), ref slot, ref terrain, ref st, ref ck);
+            var prog = k.GetProperty("scan").EnumerateArray().Select(v => (byte)v.GetInt32()).ToArray();
+            stinking += prog[2];
+            cloudkill += prog[3];
+            slots += prog[0] != 0 ? 1 : 0;
+            off += prog[1] == 0 ? 1 : 0;
+            if (slot != prog[0] || terrain != prog[1] || st != prog[2] || ck != prog[3])
+                fails.Add($"case {n}: {slot} {terrain} {st} {ck}, program {string.Join(" ", prog)}");
+        }
+        Assert.True(n >= 1000 && stinking > 100 && cloudkill > 100 && slots > 50 && off > 100,
+            $"{n} cases, {stinking} stinking, {cloudkill} cloudkill, {slots} slots, {off} terrain 0");
+        Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
     }
 
     private static EclMemory Memory(ushort mask)
@@ -159,9 +237,11 @@ public class SotsbRoundProgramTests
         Assert.Equal(6, n);
     }
 
-    /// <summary>The whole round start (<see cref="FightRules.BeginRoundSotsb"/>) against the program on both case sets:
+    /// <summary>The whole round start (<see cref="FightRules.BeginRoundSotsb"/>) against the program on the case sets:
     /// the 400 plain ones and the 600 movement ones (<c>sotsb_round_oracle.py --movement</c>: items with the table's
-    /// class byte, the effects 0x27 / 0x2A / 0x4A, Str in the table). Every combat-record byte the routine writes (+0–6,
+    /// class byte, the effects 0x27 / 0x2A / 0x4A, Str in the table), the square scan's answer given; and, when the
+    /// fixture is there, the 1000 <c>--squares</c> ones, where the program runs the scan <c>tpov_018b:0c80</c> on a
+    /// made-up map and the engine runs <see cref="CombatMap.CastBlockedSotsb"/> on the same map. Every combat-record byte the routine writes (+0–6,
     /// +8), the record bytes it changes (0x1AD, 0x1AE, 0x1B6), the movement DS:87D7 and the generator. Cases whose
     /// strength code is undefined (the program reads a stray stack byte, <see cref="Carrying.StrengthCode"/>) are left
     /// out of the movement and counted.</summary>
@@ -169,8 +249,8 @@ public class SotsbRoundProgramTests
     public void The_whole_round_start_matches_tpov_00c9_0000()
     {
         var fails = new List<string>();
-        int n = 0, undefinedStr = 0, armour = 0, effects = 0, capped = 0, blocked = 0;
-        foreach (var path in new[] { File_!, Movement_! })
+        int n = 0, undefinedStr = 0, armour = 0, effects = 0, capped = 0, blocked = 0, squaresBlocked = 0, aliased = 0;
+        foreach (var path in new[] { File_!, Movement_!, Squares_ }.OfType<string>())
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
@@ -204,14 +284,29 @@ public class SotsbRoundProgramTests
                 var rec = new CombatRecord();
                 Convert.FromHexString(k.GetProperty("combat").GetString()!).CopyTo(rec.Bytes, 0);
                 var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
-                bool castBlocked = k.GetProperty("square").GetInt32() != 0;
-                if (castBlocked)
-                    blocked++;
-                FightRules.BeginRoundSotsb(c, rec, fight, items, memory, rng.Next, NoFightEffects.Instance, castBlocked);
+                if (k.TryGetProperty("tables", out _))
+                {
+                    // --squares: the scan runs in the program; the engine runs it on the same map
+                    var map = SquaresMap(k, c);
+                    if (map.CastBlockedSotsb(c))
+                        squaresBlocked++;
+                    byte sl = 0, te = 0, st = 0, ck = 0;
+                    map.ScanSotsb(c, CombatTables.Center, ref sl, ref te, ref st, ref ck);
+                    if ((st != 0) != map.CastBlockedSotsb(c))
+                        aliased++; // the shared slot / terrain byte changed the answer
+                    FightRules.BeginRoundSotsb(c, rec, fight, items, memory, rng.Next, NoFightEffects.Instance, map);
+                }
+                else
+                {
+                    bool castBlocked = k.GetProperty("square").GetInt32() != 0;
+                    if (castBlocked)
+                        blocked++;
+                    FightRules.BeginRoundSotsb(c, rec, fight, items, memory, rng.Next, NoFightEffects.Instance, castBlocked);
+                }
 
                 var after = Convert.FromHexString(k.GetProperty("combat_after").GetString()!);
                 bool strDefined = Carrying.StrengthCode(c) is not null;
-                if (!strDefined)
+                if (!strDefined && path != Squares_)
                     undefinedStr++;
                 foreach (int off in new[] { 0, 1, 2, 3, 4, 5, 8 })
                     if (rec[off] != after[off])
@@ -233,6 +328,8 @@ public class SotsbRoundProgramTests
                     fails.Add($"{Path.GetFileName(path)} case {n}: +6 = {rec[CombatRecord.Movement]}, program {after[CombatRecord.Movement]}");
             }
         }
+        Assert.True(Squares_ is null || squaresBlocked > 100 && aliased > 0,
+            $"{squaresBlocked} --squares cases cast blocked, {aliased} where the shared out byte matters");
         Assert.True(n >= 1000 && undefinedStr < 450 && armour > 150 && effects > 150 && capped > 100 && blocked > 100,
             $"{n} cases, {undefinedStr} undefined Str, {armour} armour, {effects} movement effects, {capped} capped, {blocked} cast blocked");
         Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
