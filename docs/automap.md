@@ -67,6 +67,9 @@ line). The automap follows it:
   save section).
 - The overland follows the same cell. In PoR the wilderness entry writes `$49FB` = 0 (checked on Xvfb: a save
   with `$49FB` = 1 on block 26's overland was cleared by the entry), so the overland map is normally shown.
+- **Curse and SotSB** read their own cell, `$4BFB` (`EclAreaLoopRules.NoAreaMapCell`). **SotSB's redraw also drops
+  the map unless `$4CFD` = 255** (`AreaMapOnCell`, `sotsb-party.md` §4a); the automap follows both
+  (`AreaLoop.AreaMapKept`, s159). The A command itself tests `$4BFB` only (`AreaMapAllowed`).
 - MAP EVERYWHERE lifts the limit.
 
 Seen in the Client on Xvfb (`--area 13 --at 14,14,N`: the Kobold Caves, whose entry sets `$49FB`): the docked
@@ -74,6 +77,46 @@ panel says NO MAP HERE from the first frame; the screen opened by M, pad L3 and 
 title AUTOMAP, NO MAP HERE on the left and on the notice line, NEXT / PREVIOUS MAP, EXPORT PNG and EDIT NOTE grey,
 the help in the device used last. Enter does nothing, V and End say MAPS ONLY; Esc, pad B and a click on BACK close
 it.
+
+## Stitched areas (SotSB; read s159, not built)
+
+Players report GBC's automap useless in SotSB's big dungeons (backlog step 2, "Automap on SotSB"): the engine still
+holds 16 × 16 maps, and the scripts lay a big area (about 80 × 60 squares) over one map by moving the party
+silently between its rooms. Read in the v1.3 scripts (`ecl.py --vm sotsb dis`):
+
+- **The moves are position writes, not steps.** An event square's handler (vector 1, on the event byte `$C04F` & 63)
+  writes `$C04B` / `$C04C` (x, y), sometimes `$C04D` (facing), from constants or from two GETTABLE tables indexed by
+  the event, then `CALL $2DCB` re-reads the square (`survey-sotsb.md` §3: the write raises the redraw flag DS:A4CC).
+  Nothing about the move reaches the 16 × 16 map: the automap sees an ordinary redraw at a new square.
+- **The scripts keep the big-map position themselves: `$4CFD` = x, `$4CFE` = y.** Their step vector (vector 0) adds
+  one square by facing (0 y − 1, 1 x + 1, 2 y + 1, 3 x − 1) whenever the square ahead is open or a door (wall ahead
+  `$C04E` 0 / 6 / 8 / 10, a smashed door; ECL3 block 81 `L9CDC`), keeping the old pair in `$4C6C` / `$4C6D` (put
+  back with the old square `$4BF0` / `$4BF1` when the party leaves or runs from an encounter, block 81 `L9AA0`). Each silent move writes the arrival's big-map pair as
+  well (constants, or a table beside the `$C04B` / `$C04C` tables), so one room serving several places still gets
+  the right pair. Outside these areas `$4CFD` = 255: that is the redraw's "map allowed" test above.
+- **Where:** ECL1 block 32 (map 32; pairs up to 83 × 56,
+  tables at `$9DB8` / `$9DC7`), ECL2 blocks 48–51 (maps 48 / 49, shared by scripts 49–51: the mines; all start at
+  50, 50) and ECL3 blocks 80–82 (maps 80–82; pairs 0–99). All of them write `$4BFB` = 1 on entry: the program's Area map is off there anyway. Blocks
+  64–66 and 96–98 also move the party silently but keep no pair (`$4CFD` 255 or untouched).
+- **Rotated rooms (block 32 only):** `$4CFF` (0–3) is the current room's turn against the big map. A silent move
+  turns the party's facing by the change (`$C04D` += new − old, mod 4), and the step adds `$C04D` + `$4CFF` (mod 4)
+  as the big-map facing; the position line adds `$4CFF` too (`tpov_0151:316a`), so the compass shown stays the big
+  map's. This is the "compass reversed" of the reports.
+- `[?]` The mines' levels: scripts 49–51 share map 49 and all start at 50, 50, so the pair alone does not tell the
+  levels apart (no level cell found yet). `[?]` Pairs 0 and 99 in blocks 80 / 82 (edge or "outside" markers).
+
+**Decided (s159):** the automap draws these areas as **one stitched map built from the scripts' own pair**, not from
+the 16 × 16 map, and only where the player has asked for a map the program refuses (MAP EVERYWHERE, or REVEAL MAP for
+what the scripts have shown). With MAP EVERYWHERE off nothing changes: NO MAP HERE, as the program. How, when built:
+
+- Key: the script block's area (32; 48–51 with the level once found; 80–82 each) instead of the GEO map id, a second
+  map kind in the save section; size up to 100 × 100.
+- At each record: the offset is (`$4CFD` − x, `$4CFE` − y), the rotation `$4CFF`; the seen squares and their walls
+  are copied from the 16 × 16 map, turned by the rotation about the party and moved by the offset.
+- REVEAL MAP cannot draw what was never visited here (the big map exists only as the scripts' moves): it draws the
+  visited rooms whole.
+- Check against DOSBox-X: walk a few silent moves in blocks 32 and 81, log `$4CFD` / `$4CFE` / `$4CFF` per step
+  (that the step vector runs before the redraw the tracker hears), and compare the stitched picture with a fan map.
 
 ## The screen (`Screens/AutomapScreen.cs`)
 

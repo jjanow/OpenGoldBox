@@ -127,6 +127,35 @@ public class AutomapStateTests
         Assert.False(state.Map(20)!.Visited(9, 5));
     }
 
+    /// <summary>
+    /// SotSB: the redraw keeps the area map only while $4BFB = 0 and $4CFD = 255; in the stitched areas $4CFD holds the
+    /// big map's x (docs/automap.md "Stitched areas"), so the automap records the square as not allowed there.
+    /// </summary>
+    [Fact]
+    public void Tracker_on_sotsb_follows_the_4cfd_cell_as_the_redraw_does()
+    {
+        var vm = new EclVm(new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13), new ScriptedEclHost());
+        vm.LoadScriptBlock(new EclAsm().Op(EclOpcodes.Exit).Build(), 20, 2);
+        var loop = new AreaLoop(vm, new TurboPascalRandom(1), new NullUi());
+        loop.SetMap(Corridor());
+        var state = new AutomapState();
+        var tracker = new AutomapTracker(state, () => true);
+        tracker.Attach(loop);
+        vm.Memory.Position.X = 5;
+        vm.Memory.Position.Y = 5;
+        vm.Memory.Write(vm.Profile.Cells.ViewFlag, 1);    // the 3D view is up
+        vm.Memory.Write(0x4BFB, 0);
+        vm.Memory.Write(0x4CFD, 50);                     // the mines' big-map x
+        loop.Redraw();
+        Assert.False(loop.AreaMapKept);
+        Assert.True(loop.AreaMapAllowed);                // A's own test reads $4BFB only
+        Assert.False(state.Map(20)!.AreaMapAllowed);
+        vm.Memory.Write(0x4CFD, 255);
+        loop.Redraw();
+        Assert.True(loop.AreaMapKept);
+        Assert.True(state.Map(20)!.AreaMapAllowed);
+    }
+
     private sealed class NullUi : IAreaUi
     {
         public void Message(AreaMessage message) { }

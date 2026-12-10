@@ -64,8 +64,8 @@ public sealed class AutomapSession
         Tracker.Attach(g.Loop);
     }
 
-    /// <summary>The program allows the area map where the party is ($49FB = 0), or MAP EVERYWHERE is on.</summary>
-    public bool AllowedHere(PorGame g) => _settings.AutomapEverywhere || g.Loop.AreaMapAllowed;
+    /// <summary>The program keeps the area map where the party is (<see cref="AreaLoop.AreaMapKept"/>), or MAP EVERYWHERE is on.</summary>
+    public bool AllowedHere(PorGame g) => _settings.AutomapEverywhere || g.Loop.AreaMapKept;
 
     /// <summary>A recorded map is shown: it was seen where the area map is allowed, or MAP EVERYWHERE is on.</summary>
     public bool Shows(int id) => _settings.AutomapEverywhere || State.Map(id)?.AreaMapAllowed == true;

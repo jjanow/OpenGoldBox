@@ -250,6 +250,14 @@ public sealed class AreaLoop
     /// <summary>The area map and the position line's "x,y " are allowed here (the cell is 0).</summary>
     public bool AreaMapAllowed => Memory.Read(NoAreaMapCell) == 0;
 
+    /// <summary>
+    /// The redraw keeps the area map here: <see cref="AreaMapAllowed"/> and, on SotSB, $4CFD = 255
+    /// (<see cref="EclAreaLoopRules.AreaMapOnCell"/>; the cell holds the big-map x in the stitched areas,
+    /// docs/automap.md "Stitched areas"). The automap follows this; the A command tests only the first.
+    /// </summary>
+    public bool AreaMapKept =>
+        AreaMapAllowed && !(Vm.Profile.AreaLoop.AreaMapOnCell is { } on && Memory.Read(on) != 0xFF);
+
     private ushort SearchCell => VmSteps ? Vm.Profile.AreaLoop.SearchModeCell ?? SearchMode : SearchMode;
 
     private ushort ReadCell(ushort cell) =>
@@ -348,7 +356,7 @@ public sealed class AreaLoop
             InterfaceMarkerCovered = true;
         Memory.Position.EventByte = EventHere();
         CotabBackdrop.LatchSky(Memory);
-        if (!AreaMapAllowed || (Vm.Profile.AreaLoop.AreaMapOnCell is { } on && Memory.Read(on) != 0xFF))
+        if (!AreaMapKept)
             ShowAreaMap = false; // SotSB: also unless $4CFD = 255 (tpov_0174's redraw, sotsb-party.md §4a)
     }
 
