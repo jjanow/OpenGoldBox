@@ -214,8 +214,10 @@ public sealed class SaveBook
         var written = File.GetLastWriteTime(path);
         try
         {
-            var sg = PorEngineSave.IsEngineSave(path) ? PorEngineSave.ToSaveGame(PorEngineSave.Read(path))
-                : new PorSaveGame(File.ReadAllBytes(path));
+            var doc = PorEngineSave.IsEngineSave(path) ? PorEngineSave.Read(path) : null;
+            if (doc is not null && GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(doc))
+                return DescribeCotab(slot, path, doc, written, note, number);
+            var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
             return new SaveEntry(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
                 Time(sg), written, note, number);
         }
@@ -230,11 +232,25 @@ public sealed class SaveBook
     /// The game clock of a save ($49C6–$49CC) as <c>Y.MM.DD HH:MM</c>: years elapsed, month, day, hour and minutes as
     /// the cells hold them (month and day count from 0, as the clock's carry does; the program shows no date).
     /// </summary>
-    public static string Time(PorSaveGame sg)
+    public static string Time(PorSaveGame sg) =>
+        Time(i => sg.Area4900[GoldBox.Core.Explore.GameClock.FirstCell - 0x4900 + i] & 0xFF);
+
+    private static string Time(Func<int, int> cell) => string.Create(CultureInfo.InvariantCulture,
+        $"{cell(6)}.{cell(5):00}.{cell(4):00} {cell(3):00}:{cell(2)}{cell(1)}");
+
+    /// <summary>
+    /// A Curse save's row (the engine save of <c>ecl-cotab-1.3</c>, whose cells PoR's layout does not hold): Curse keeps
+    /// PoR's cells 0x200 higher, so the area is the module area of the current block $4BF2 (the script the loader
+    /// enters) and the time the clock words $4BC6–$4BCC (<see cref="GoldBox.Core.Explore.GameClock"/>, PoR's order).
+    /// Curse's areas have no map names nor an overland name (the location type is not used).
+    /// </summary>
+    private SaveEntry DescribeCotab(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
     {
-        int Cell(int i) => sg.Area4900[GoldBox.Core.Explore.GameClock.FirstCell - 0x4900 + i] & 0xFF;
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{Cell(6)}.{Cell(5):00}.{Cell(4):00} {Cell(3):00}:{Cell(2)}{Cell(1)}");
+        var sg = new GoldBox.Data.Module.Cotab.CotabSaveGame(GoldBox.Data.Module.Cotab.CotabEngineSave.ToSavgam(doc));
+        var cells = sg.Region("4B00");
+        int Cell(int at) => cells[2 * (at - 0x4B00)] & 0xFF;
+        return new SaveEntry(slot, path, AreaName(0, Cell(0x4BC5), Cell(0x4BF2), ModuleArea),
+            Time(i => Cell(0x4BC6 + i)), written, note, number);
     }
 
     // ---- backups ----------------------------------------------------------------------------------------------------

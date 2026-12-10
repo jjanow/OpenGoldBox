@@ -1,0 +1,140 @@
+# Curse of the Azure Bonds Amiga v1.0: art libraries (`*.TLB`)
+
+Status 2026-12-09 (s140). Read from the two disks of Curse Amiga v1.0 (SPS 0982, derived ADFs; disk 1 `DISKA/`,
+disk 2 `DISKB/`) and the program `Curse` on disk 1 (3 hunks; A4 small data, every call `jsr d16(a4)` through a
+`jmp abs.l` table in h1, see `sound.md` §8). Ghidra: `~/snap/ghidra/common/cotabamiga10` (`h0:XXXX` = hunk 0
+offset); Ghidra has few of these routines, so they were read with capstone and the A4-table resolver. Every entry of
+every library decodes (2209 pictures, 4 palette entries); items marked `[?]` are not settled.
+
+Readers (C#, `src/GoldBox.Data/Dax/`): `CotabAmigaLibrary` (container, LZW), `CotabAmigaTile` (pictures,
+palettes), `CotabAmigaArt` (walk of a folder, palette choice). Dump: `goldbox-tools cotab-amiga-art DIR OUT`
+(every picture as an indexed PNG, holes clear, plus `inventory.json` / `inventory.md`). Comparison with DOS:
+`tools/scripts/cotab_amiga_art_compare.py` (§5). Tests: `tests/GoldBox.Core.Tests/CotabAmigaArtTests.cs`.
+The art is the DOS art redrawn into Amiga containers, not PoR Amiga's formats (`por-art-formats.md`): no DAX, no
+ByteKiller, no 12-byte picture blocks.
+
+## 1. Container: GLIB
+
+All multi-byte values big-endian. A library is
+
+| offset | size | field |
+|---|---|---|
+| 0 | 4 | "GLIB" |
+| 4 | 4 | size of the whole library, unpacked |
+| 8 | 2 | entry count n |
+| 10 | 1 | compression: 0 none, 3 LZW (§2); the unpacker `h0:3d1b6` also has 1 PackBits (`h0:406ce`) and 2 a table code (`h0:4065c`, its table at A4 `-$4838`), not used on the disks |
+| 11 | 1 | index flag: 1 = entry 0 is an index |
+| 12 | 4 | type: "TILE" (pictures), "GLIB" or "HLIB" (libraries of libraries; the difference `[?]`), "DIG8" (`SOUNDS.GLB`) |
+| 16 | 4 (n + 1) | offsets from the library's start; the last = the size |
+
+Entries follow. The **index** entry is a u16 count and that many (u16 id, u16 entry) pairs; the ids are the DOS
+block ids (§5). An index can give one entry two ids (HEAD: 449 and 50 → entry 28) and one id two entries (HEAD: 65
+→ 10 and 33); which one the program uses `[?]` (the reader keeps the first). Nested libraries are complete GLIBs,
+each with its own compression and index. The program checks "GLIB" on load (`h0:3cd4e`), unpacks a compressed
+library in place after reading its header (`h0:3d2ca` → `h0:3d1b6`, then clears byte 10), and builds empty TILE
+libraries in memory (`h0:3d6ee`, `h0:1c7fe`). `.TLB` names are built from "%s.tlb" (`h0:1c722`).
+
+## 2. LZW (compression 3)
+
+Layout: the 16-byte header as above; a u16 at +16 (0–0x87 on the disks; added to the in-place move distance, a
+slack `[?]`); the code stream from +18. The output (size − 16 bytes) replaces everything after the header.
+
+- Made in **0x2000-byte chunks** (`h0:3d1b6`): each chunk starts a fresh bit reader with a 16-bit word whose top
+  10 bits are the first code (6 bits stay buffered); a chunk's last string may run past the chunk, and the next
+  chunk overwrites the overrun. The dictionary carries over between chunks; it is built once per library
+  (`h0:3d4f0`).
+- **Codes** are 10 bits, MSB first (`h0:3dae2`): with b bits buffered, b ≠ 0 shifts in one byte (b − 2 left), b = 0
+  reads two bytes (6 left). Codes < 0x100 are bytes; others are prefix + suffix (`h0:3da8c`, recursive, returns the
+  string's first byte).
+- After each code (not the chunk's first): the previous code is marked used (flag 1), a new entry (previous code,
+  first byte of this string) goes into the next free slot (flag 0xFF), and the next free slot is the next one with
+  flag 0. No special case for a code not yet defined: the program outputs whatever the slot holds.
+- **Full** (next free = 0x400, `h0:3d472`): every entry ≥ 0x100 not marked used and not the previous code is freed,
+  used marks are reset to 0xFF, then the prefixes of the surviving entries are marked used; repeated until at least
+  85 entries were freed; the lowest freed slot is next.
+
+102 nested libraries are compressed (disk 2's 8X8D 18, PIC 44, SPRIT 40; no top-level file is); every unpack ends at its
+stated size and the offsets inside are consistent.
+
+## 3. Pictures ("TILE" entries)
+
+Header (8 bytes, read by `h0:3b622` for `h0:3bc1e`): u16 **height**, i16 **row offset**, i16 **column offset**
+(both subtracted from the draw position, the column in pixels), u8 **row bytes** (width = 8 × row bytes), u8
+**mode**. The drawer `h0:3b9c8`: bit 7 of the mode → one plane (else the screen's depth, 4), low nibble = kind;
+bits 4–6 are not read there (0xD2 is the only mode with them) `[?]`. Four planes, plane k = bit k of the colour.
+
+| kind | name | payload | routines |
+|---|---|---|---|
+| 0 | planar | 4 planes of height × row bytes, one after another | `h0:3b772` |
+| 1 | masked | a mask plane (stored 1 = hole; inverted after load, `h0:3b6aa`), then 4 planes | `h0:3b772`, blits `h0:3f51a` / `h0:3f9a8` |
+| 2 | PackBits | per row, PackBits (`h0:406ce`: c ≥ 0 copies c + 1, c < 0 repeats −c + 1, 0x80 = 129 times) to 4 × row bytes: 4-bit chunky pixels, high nibble first (`h0:405a0` turns them into planes); with bit 7 the four plane rows in turn | `h0:3b89c` |
+| 3 | sparse | u16 control length, u16 plane length, the control bytes, 4 planes of that length (see below) | `h0:3b65e`, `h0:3f57e` |
+| 8 | palette | 16 × (R, G, B) bytes; each becomes the OCS level (v + 8) / 17 (`h0:3f2d6`, loaded with LoadRGB4 `h0:3f24a`) | |
+| 9 | composite | 6-byte records (entry, count, row, column) drawing other entries of the library; not on the disks `[?]` | `h0:3bc1e` |
+| 10 | split | a two-part draw around a screen row (A4 `-$496c`); not on the disks `[?]` | `h0:3ba2e` |
+
+**Sparse** control stream, read again for each plane (each plane has its own data pointer), row by row over byte
+columns: `00` ends the row (the rest is clear); `00nnnnnn` skips n bytes; `01nnnnnn` draws n plane bytes through the
+next n control bytes as masks (1 = drawn); `10nnnnnn` repeats one plane byte n times; `11nnnnnn` copies n plane
+bytes. Rows are padded so the stream length is even. Animation frames after a PackBits base are sparse overlays of
+the changed pixels (PIC); monster sprites are sparse and cropped to their drawn rows (the row offset places them).
+
+Palette entries on the disks: ALWAYS.TLB 0 (the game palette; the dump's default), ALWAYS.TLB 87 (the same with
+colour 0 grey and a few others changed), TITLE.TLB 0, and an empty one (8 bytes) in BIGPIC.TLB 122. Which palette
+the program sets for each library (PIC, BIGPIC, HEAD/BODY, the title) `[?]`: the dump uses the library's own palette
+entry when it has one, else ALWAYS.TLB 0. The game palette's order is not EGA's: Amiga index i shows EGA colour
+`0 15 4 12 14 10 9 1 8 7 13 6 2 3 5 11` (nearest colour).
+
+## 4. The libraries
+
+Entries = pictures and palettes (index entries not counted). Kinds: P planar, M masked, B PackBits, S sparse, Pal.
+
+| disk | file | layout | entries | kinds, sizes |
+|---|---|---|---|---|
+| 1 | 8X8D.TLB | HLIB, index; 2 TILE (ids 202, 203) | 65 | P 20 + M 45, 8×8 |
+| 1 | ALWAYS.TLB | TILE | 109 | M 59, S 20, P 15, B (0xD2) 13, Pal 2: interface (frames, bars, buttons, compass and menu icons, 320-wide strips) |
+| 1 | COMSPR.TLB | TILE, index | 26 | M, 24×24 |
+| 1 | SKY.TLB | TILE | 3 | S: 88×16, 24×24, 88×48 |
+| 2 | 8X8D.TLB | GLIB, index; 18 LZW TILE of 70 | 1260 | M, 8×8 (walls) |
+| 2 | BIGPIC.TLB | GLIB, index; 4 TILE (120–123) | 15 | B 304×120 each; 122 adds 10 M (10–27 rows) and an empty palette |
+| 2 | BODY.TLB | TILE, index | 26 | B 88×48 |
+| 2 | CBODY.TLB | TILE, index | 128 | M 24×24 |
+| 2 | CHEAD.TLB | TILE, index | 56 | M 24×10 (28), 24×8 (28) |
+| 2 | CPIC.TLB | TILE, index | 132 | M 24×24, 48×24, 24×48, 48×48 |
+| 2 | DUNGCOM.TLB | TILE | 25 | P 24×24 |
+| 2 | HEAD.TLB | TILE, index | 35 | B 88×40 |
+| 2 | PIC.TLB | GLIB, index; 44 LZW TILE (1–8 frames) | 119 | B 88×88 base + S overlays (one P, one M base) |
+| 2 | RANDCOM.TLB | TILE | 6 | P 24×24 |
+| 2 | SPRIT.TLB | GLIB, index; 40 LZW TILE of 3 | 120 | S, three distances, cropped |
+| 2 | TILES.TLB | HLIB, index; 2 TILE (ids 1, 2) | 48 | P 24×24 (26 + 22) |
+| 2 | TITLE.TLB | TILE | 6 | Pal, B (0xD2) 320×200 × 3, S 240×105, S 320×95 |
+| 2 | WILDCOM.TLB | TILE | 34 | P 24×24 |
+
+Not art: `DISKA/CURSE.FON` (768 bytes, a font `[?]`), `STRINGS.GLB`, `ITEMS.DAT`, `CURSE.SLB` / `SOUNDS.GLB`
+(`sound.md` §8); `DISKB/*.GLB` (ECL, GEO, ITEM, MONCHA/MONITM/MONSPC, WALLDEF: the game data, `[?]` not read here).
+
+## 5. DOS ↔ Amiga
+
+Matched by DOS block id (the Amiga index ids; DOS files numbered 1–6 merged, the first copy of an id compared).
+"Exact" = every drawn Amiga pixel, through its palette to the nearest EGA colour, equals DOS. DOS animation frames
+after the first are XOR deltas over the first; Amiga frames are overlays on the base: both compared composed.
+
+| category | Amiga | DOS | ids / counts | pixel check (same-size pairs) |
+|---|---|---|---|---|
+| walls | 2 8X8D.TLB (18 sets) | 8X8D2–6 | 1–13, 16, 141, 142, 171, 172 on both (3 and 8 in several DOS files) | 1217 of 1221 exact, min 0.953 |
+| wall/interface tiles | 1 8X8D.TLB | 8X8D1 202, 203 | DOS 202 has 40 items, Amiga 20 `[?]`; DOS 201 (the 1-bit font) only DOS | 63 of 63 exact |
+| sky | 1 SKY.TLB | SKY.DAX 250–252 | 3 ↔ 3, by position | 3 exact |
+| area tiles | 2 TILES.TLB | TILES.DAX 1, 2 | 26 + 22 on both | 22 of 48 exact, median 0.958 |
+| combat backgrounds | DUNGCOM / WILDCOM / RANDCOM.TLB | the same DAX, one block of N items | 25, 34, 6 on both | 25 / 29 of 34 / 6 exact |
+| big pictures | 2 PIC.TLB | PIC1–6 | 44 ids on both (1 and 29 in all six DOS files); 119 tiles ↔ 119 items | 107 of 118 exact, min 0.854 |
+| large pictures | 2 BIGPIC.TLB | BIGPIC1, 2, 6 | 120–123; Amiga 122 has 10 extra masked parts (only Amiga) | 4 exact |
+| portraits | 2 HEAD.TLB, BODY.TLB | HEAD2–6, BODY2–6 | DOS 49 differs between files 4 and 5 → Amiga 449, 549; DOS HEAD 50 shares Amiga entry 28 with 449 | HEAD 24 of 32, BODY 22 of 24 exact, min 0.957 / 0.888 |
+| character combat icons | 2 CBODY.TLB, CHEAD.TLB | CBODY, CHEAD | 128, 56 on both | CBODY all exact; CHEAD 48 of 56 |
+| monster combat icons | 2 CPIC.TLB | CPIC1–6 | 132 on both | 79 of 132 exact, median 1.0, min 0.647 |
+| monster sprites (3D view) | 2 SPRIT.TLB | SPRIT1–6 | 40 ids each side; DOS 2 (files 1, 2) → Amiga 102, 202; DOS 9 → Amiga 209; DOS 35 has no Amiga id `[?]` | none: Amiga crops rows (DOS 80/65/57 rows) `[?]` |
+| combat sprites | 1 COMSPR.TLB | COMSPR.DAX | 26 on both | 24 of 26 exact (139: 0.45) |
+| title | 2 TITLE.TLB | TITLE.DAX 1–4 | Amiga 1, 2 = DOS 1, 2; Amiga 3 (320×200 logo screen) only Amiga; Amiga 4, 5 (240×105, 320×95) vs DOS 3, 4 (240×112, 320×112) | 2 exact; the rest not the same size |
+| interface, frames, fonts | 1 ALWAYS.TLB, CURSE.FON | none (DOS draws these from the program and 8X8D1 201) | only Amiga | — |
+
+Below 1.0 means a redrawn picture, not a decode error (the decoders are exact on 1500+ pictures). The low ones:
+CHEAD 6, 66, 194; CPIC (53 not exact); COMSPR 139; TILES; PIC 7 frames; BODY 51.

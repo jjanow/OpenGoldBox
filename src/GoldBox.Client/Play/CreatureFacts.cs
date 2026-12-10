@@ -121,12 +121,59 @@ public static class EffectLabels
         [125] = ("NO CHARM ETC.", EffectKind.Good, true),
     };
 
+    /// <summary>The game's labels: PoR's <see cref="Table"/>, or Curse's (<see cref="UseCotab"/>).</summary>
+    private static IReadOnlyDictionary<byte, (string Name, EffectKind Kind, bool Resist)> _labels = Table;
+
+    /// <summary>Back to PoR's labels (a PoR game).</summary>
+    public static void UsePor() => _labels = Table;
+
+    /// <summary>Curse's labels (<see cref="CotabTable"/>) while a Curse game runs.</summary>
+    public static void UseCotab(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
+        _labels = CotabTable(spells, names);
+
+    /// <summary>
+    /// Curse's labels (QoL CHECK s140). Curse keeps PoR's numbers for PoR's spells, but not for everything: 3 is Sticks to
+    /// Snakes, 35 Confusion, 0x32 the hot Fire Shield (PoR's rot; docs/re/cotab-spells.md, Cure Disease), 0x39 the
+    /// engulf special, and its monster abilities above 53 are numbered anew (68 Feeblemind, 69 Invisibility to Animals,
+    /// PoR's paralysing hits). So only what is read is named: an id one of Curse's spells adds (its spell table +0x0A)
+    /// keeps PoR's label when it is below 54 and not 3, 35 or 0x32 (the same spell in both), else takes that spell's
+    /// name (upper case, cut to 14; offensive spells bad, the rest good); the racial resistances 97 and 107 are PoR's
+    /// (cotab-character-format.md "Effect ids"); the Fire Shield's 0x32 (hot), 0x36 (cold) and 0x8F. Every other id
+    /// shows as <c>EFFECT nn</c> until Curse's handler table (DS:6FC4) is read <c>[?]</c>.
+    /// </summary>
+    public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> CotabTable(
+        IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
+    {
+        var t = new Dictionary<byte, (string, EffectKind, bool)>
+        {
+            [97] = Table[97],
+            [107] = Table[107],
+            [0x32] = ("FIRE SHIELD", EffectKind.Good, true),
+            [0x36] = ("FIRE SHIELD", EffectKind.Good, true),
+            [0x8F] = ("FIRE SHIELD", EffectKind.Good, false),
+        };
+        foreach (var s in spells ?? [])
+        {
+            if (s.Effect is <= 0 or > 255 || t.ContainsKey((byte)s.Effect))
+                continue;
+            byte id = (byte)s.Effect;
+            if (id < 54 && id is not 3 and not 35 && Table.TryGetValue(id, out var por))
+                t[id] = por;
+            else if (names is not null && s.Id >= 1 && s.Id <= names.Count && names[s.Id - 1] is { Length: > 0 } n)
+            {
+                string label = n.ToUpperInvariant();
+                t[id] = (label.Length > 14 ? label[..14] : label, s.Offensive != 0 ? EffectKind.Bad : EffectKind.Good, false);
+            }
+        }
+        return t;
+    }
+
     /// <summary>The label (at most 14 characters) and kind of an effect id; unknown ids: <c>EFFECT nn</c>, neutral.</summary>
     public static (string Name, EffectKind Kind) Of(byte id) =>
-        Table.TryGetValue(id, out var e) ? (e.Name, e.Kind) : ($"EFFECT {id}", EffectKind.Neutral);
+        _labels.TryGetValue(id, out var e) ? (e.Name, e.Kind) : ($"EFFECT {id}", EffectKind.Neutral);
 
     /// <summary>The id is a resistance or immunity (its handler halves, cuts or voids damage, or keeps effects off).</summary>
-    public static bool IsResistance(byte id) => Table.TryGetValue(id, out var e) && e.Resist;
+    public static bool IsResistance(byte id) => _labels.TryGetValue(id, out var e) && e.Resist;
 
     /// <summary>
     /// The good and bad effects a creature carries, for the HUD's counts: neutral ones and resistances (the race's and a
@@ -242,6 +289,47 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
             return new(null, -1, 0, null);
         int level = (sbyte)c[CreatureFacts.Levels + shown];
         return new(best, shown, level, LimitOf(c, shown));
+    }
+
+    /// <summary>
+    /// Curse's next level, by the hall's own test (<see cref="GoldBox.Characters.CotabTraining.Trainable"/>,
+    /// <c>tpov_00a7:4d07</c>): a held class not at its race limit (<see cref="GoldBox.Characters.CotabTraining.AtRaceLimit"/>)
+    /// whose next level's experience (DS:4293, <see cref="GoldBox.Characters.CotabTraining.XpFor"/>) is above 0. The
+    /// limit shown is the lowest level from the current one up at which Curse's limits stop the class. Read only.
+    /// </summary>
+    public static NextLevel OfCotab(EclCharacter c, GoldBox.Characters.CotabProgram ds)
+    {
+        var r = c.Record;
+        long xp = GoldBox.Characters.CotabTraining.Xp(r);
+        long? best = null;
+        int bestClass = -1, firstClass = -1;
+        for (int cls = 0; cls < 8; cls++)
+        {
+            int l = (sbyte)c[CreatureFacts.Levels + cls];
+            if (l <= 0)
+                continue;
+            if (firstClass < 0)
+                firstClass = cls;
+            if (GoldBox.Characters.CotabTraining.AtRaceLimit(r, cls, l))
+                continue;
+            long next = GoldBox.Characters.CotabTraining.XpFor(ds, cls, l + 1);
+            if (next <= 0)
+                continue;
+            if (best is null || next - xp < best)
+            {
+                best = next - xp;
+                bestClass = cls;
+            }
+        }
+        int shown = bestClass >= 0 ? bestClass : firstClass;
+        if (shown < 0)
+            return new(null, -1, 0, null);
+        int level = (sbyte)c[CreatureFacts.Levels + shown];
+        int? limit = null;
+        for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
+            if (GoldBox.Characters.CotabTraining.AtRaceLimit(r, shown, l))
+                limit = l;
+        return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }
 
     /// <summary>The lowest level from the current one up at which the race limit stops the class (on a copy), or null.</summary>

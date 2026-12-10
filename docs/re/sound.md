@@ -760,7 +760,8 @@ the Amiga port (its loader has no sound call).
 ### 8.2 Samples (`SOUNDS.GLB`, the player h0:42056)
 
 - **File**: "GLIB", a long (file size), a word count (11) at 8, the type "DIG8" at 12, count + 1 long offsets at 16
-  (the last = the size). Entry: a word **rate** (7418 for all eleven), a long length, the signed 8-bit samples
+  (the last = the size); byte 10 = compression, byte 11 = index flag, the art libraries' container
+  (`cotab-amiga-art.md` §1). Entry: a word **rate** (7418 for all eleven), a long length, the signed 8-bit samples
   (lengths 6760, 7120, 10560, 5824, 8960, 2240, 4032, 2272, 185, 7264, 460; entry 8's odd length pads its slot to 192).
 - **Load**: word 2..12 reads entry word − 2 from the open file into a 0xE000-byte buffer (h0:3cd4e, GLIB checked).
 - **Play** `h0:42056(1, entry)`: only with the sound flag set. Period = (3 579 545 + rate / 2) / rate = **483** (the NTSC

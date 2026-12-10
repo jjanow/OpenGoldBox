@@ -1,3 +1,4 @@
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Data.Cotab;
 using GoldBox.Data.Por;
@@ -80,6 +81,10 @@ public sealed class ClientResources
     public TrainingTables? Training { get; init; }
     public bool[]? HallDefaults { get; init; }
 
+    /// <summary>A member's next level for the party HUD and its page (<see cref="NextLevel"/>): PoR's tables
+    /// (<see cref="Training"/>), else Curse's kit from the content (<see cref="NextLevel.OfCotab"/>); null without either.</summary>
+    public Func<EclCharacter, NextLevel>? NextLevelOf { get; init; }
+
     /// <summary>The base item slot of an item record (ITEMS table, field 0 of the item's type), or −1.</summary>
     public Func<byte[], int> ItemSlot { get; init; } = _ => -1;
 
@@ -117,6 +122,7 @@ public sealed class ClientResources
     public static ClientResources Load(IGameContent dir)
     {
         var program = dir.Program();
+        var training = PorTrainingTables.From(program);
         var items = dir.ItemTypes();
         string? camp = program?.CampMenu();
         bool v13 = camp is not null && program!.PascalString(CampMenuDs, 40) == camp;
@@ -169,7 +175,9 @@ public sealed class ClientResources
             SheetCoin = Named(SheetCoinDs, 11, CotabTextCatalog.CoinKey), // Curse: DS:0F95 ("Platinum"; PoR "PP")
             Spells = program?.Spells(),
             HallTexts = new HallText(program),
-            Training = PorTrainingTables.From(program),
+            Training = training,
+            NextLevelOf = training is not null ? c => NextLevel.Of(c, training)
+                : GoldBox.Characters.CotabProgram.FromContent(dir) is { } kit ? c => NextLevel.OfCotab(c, kit) : null,
             HallDefaults = program is null ? null
                 : [.. Enum.GetValues<TrainingHall.Entry>().Select(e => PorTrainingTables.MenuDefault(program, e) ?? true)],
             ItemSlot = items is null ? _ => -1 : it => items[it[0x2E], BaseItemTable.Slot],

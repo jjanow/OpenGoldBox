@@ -29,6 +29,9 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// <summary>Shown in the window title when there is nothing to play (no game folder): the reason.</summary>
     public string? Problem { get; init; }
 
+    /// <summary>The game's name in the window title (the module's game: Pool of Radiance, Curse of the Azure Bonds).</summary>
+    public string GameTitle { get; init; } = "Pool of Radiance";
+
     /// <summary>The colours of the frame's indices (EGA 0–15 plus the art's own palettes); null = EGA only.</summary>
     public ScreenPalette? Palette { get; init; }
 
@@ -118,8 +121,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
         if (_firstScreen(this) is { } s)
             _screens.Push(s);
 
-        if (Problem is not null)
-            Window.Title = "Gold Box: " + Problem;
+        Window.Title = "Gold Box: " + (Problem ?? GameTitle);
     }
 
     public void Push(IScreen screen)

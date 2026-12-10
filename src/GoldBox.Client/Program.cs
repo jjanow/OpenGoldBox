@@ -167,6 +167,10 @@ else
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
         Chrome.InverseLit = cotab; // Curse's lit menu entry (tpov_0104:01e9)
+        if (cotab)
+            EffectLabels.UseCotab(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // the info panels' names
+        else
+            EffectLabels.UsePor();
         Chrome.CurseFrame = cotab ? content.WindowFrame() : null; // Curse's stone frame (root:1330), else the braid
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
@@ -906,6 +910,7 @@ using var window = new GoldBoxGame(
     ClientSettings.LoadBindings(), options.Scale)
 {
     Problem = problem,
+    GameTitle = isCotab ? GoldBox.Data.Games.GameProfiles.Cotab.Title : GoldBox.Data.Games.GameProfiles.Por.Title,
     Stretch43 = settings.Stretch43,
     Scaling = settings.ScalingChoice,
     ShrinkToFit = settings.ShrinkToFit,

@@ -54,7 +54,7 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
         if (font() is not { } tf)
             return;
         var list = members();
-        var t = resources()?.Training;
+        var t = resources()?.NextLevelOf;
         Chrome.Text(f, tf, 0, 0, "PARTY", Chrome.Grey);
         for (int i = 0; i < list.Count && i < MaxMembers; i++)
             DrawMember(f, tf, list[i], 1 + i * RowsPerMember, t, ReferenceEquals(list[i], current?.Invoke()));
@@ -67,24 +67,24 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
         max <= 0 || hp * 2 >= max ? Chrome.Green : hp * 4 >= max ? Chrome.Yellow : Chrome.LightRed;
 
     /// <summary>The XP line: "NEXT 1234" (experience still needed), "TRAIN", "MAX", or "" without the program's table.</summary>
-    public static string XpText(EclCharacter c, TrainingTables? t)
+    public static string XpText(EclCharacter c, Func<EclCharacter, NextLevel>? next)
     {
-        if (t is null)
+        if (next is null)
             return "";
-        var n = NextLevel.Of(c, t);
+        var n = next(c);
         return n.Needed switch { null => "MAX", <= 0 => "TRAIN", var v => "NEXT " + N(v.Value) };
     }
 
     /// <summary>The level text: "L5/7" (level / the race's limit), "L5", or "".</summary>
-    public static string LevelText(EclCharacter c, TrainingTables? t)
+    public static string LevelText(EclCharacter c, Func<EclCharacter, NextLevel>? next)
     {
-        if (t is null)
+        if (next is null)
             return "";
-        var n = NextLevel.Of(c, t);
+        var n = next(c);
         return n.Class < 0 ? "" : n.Limit is { } lim ? $"L{N(n.Level)}/{N(lim)}" : $"L{N(n.Level)}";
     }
 
-    private static void DrawMember(IndexedFrame f, TextFont tf, EclCharacter c, int row, TrainingTables? t, bool isCurrent)
+    private static void DrawMember(IndexedFrame f, TextFont tf, EclCharacter c, int row, Func<EclCharacter, NextLevel>? t, bool isCurrent)
     {
         byte nameColour = c[CreatureFacts.InPlay] == 0 ? Chrome.LightRed : isCurrent ? Chrome.White : Chrome.Cyan;
         Chrome.Text(f, tf, 0, row, Fit(c.Name, 11), nameColour);
@@ -134,7 +134,7 @@ public sealed class PartyHudScreen(TextFont font, IScreenHost host, IReadOnlyLis
     {
         f.Clear(0);
         Chrome.Text(f, font, 1, 0, "PARTY", Chrome.Grey);
-        var t = resources.Training;
+        var t = resources.NextLevelOf;
         for (int i = 0; i < members.Count && i < PartyHud.MaxMembers; i++)
         {
             var c = members[i];

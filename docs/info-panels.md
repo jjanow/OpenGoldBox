@@ -91,6 +91,15 @@ a cure holds the lock DS:681F, adds 0x32 again for 14400 minutes and heals 1 HP 
 missiles only) halves the damage of any weapon or missile whose ITEMS byte 7 AND 0x81 is set, bashing or piercing
 (GBC: "half damage from blunt/piercing weapons"). The others agree with their handlers.
 
+**On Curse** (`EffectLabels.CotabTable`, set by `UseCotab` when a Curse game loads; s140): Curse keeps PoR's numbers
+for PoR's spells, but not for everything: its spell table gives 3 to Sticks to Snakes and 35 to Confusion, 0x32 is the
+hot Fire Shield (PoR's rot; `re/cotab-spells.md`, Cure Disease), 0x39 the engulf special, and the monster abilities
+above 53 are numbered anew (68 Feeblemind, 69 Invisibility to Animals). So on Curse only what is read is named: an id
+one of Curse's spells adds (spell table +0x0A, `rules/spells.json`) keeps PoR's label below 54 when it is not 3, 35 or
+0x32 (the same spell in both games), else takes the spell's name from the module (upper case, cut to 14; offensive
+spells bad, the rest good); the racial 97 and 107 keep PoR's (`cotab-character-format.md`); 0x32, 0x36 (cold) and 0x8F
+are `FIRE SHIELD`. Every other id shows as `EFFECT nn` until Curse's handler table (DS:6FC4) is read `[?]`.
+
 ## PARTY HUD
 
 **The strip.** A panel 128 × 200 pixels (16 text columns) the window draws beside the frame (`GoldBoxGame.SidePanels`): "PARTY", then per member (up to 8, the fight's monsters left out) three rows:
@@ -106,6 +115,9 @@ The next level is read from the program's experience table (DS:409B, `TrainingTa
 above 0 (past the table). The limit shown is the lowest level from the current one up at which START 0x3AF7 stops the
 class with the member's Strength, tried on a copy of the record. Unlike GBC's meter (which ignores race limits) the
 limit is shown. The hall's own check (`TrainingHall.Check`) is not used: it caps the experience it finds, a write.
+On Curse (s140; before, the row was empty there) the same reading by Curse's hall test (`NextLevel.OfCotab`):
+`CotabTraining.Trainable`'s rule (`tpov_00a7:4d07`: the race limits `AtRaceLimit` by race, Strength and Intelligence,
+the experience DS:4293 `XpFor`) from the kit the module carries (`CotabProgram.FromContent`, `ClientResources.NextLevelOf`).
 
 **Placement.** The strip is the first of the window's side panels (`GoldBoxGame.SidePanels`), the
 automap panel the second. Every panel that gives a picture is drawn to the right of the frame, side by side in that

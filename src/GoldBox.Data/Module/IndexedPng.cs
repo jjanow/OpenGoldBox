@@ -21,7 +21,10 @@ public static class IndexedPng
         0xFF, 0x55, 0x55, 0xFF, 0x55, 0xFF, 0xFF, 0xFF, 0x55, 0xFF, 0xFF, 0xFF,
     ];
 
-    public static byte[] Encode(int width, int height, ReadOnlySpan<byte> pixels, byte[] paletteRgb)
+    /// <summary>
+    /// An 8-bit indexed PNG; with <paramref name="transparent"/> ≥ 0 a tRNS chunk makes that palette entry clear.
+    /// </summary>
+    public static byte[] Encode(int width, int height, ReadOnlySpan<byte> pixels, byte[] paletteRgb, int transparent = -1)
     {
         if (pixels.Length != width * height)
             throw new ArgumentException("pixel count does not match the size");
@@ -34,6 +37,13 @@ public static class IndexedPng
         ihdr[9] = 3;
         Chunk(ms, "IHDR", ihdr);
         Chunk(ms, "PLTE", paletteRgb);
+        if (transparent >= 0)
+        {
+            var trns = new byte[transparent + 1];
+            Array.Fill(trns, (byte)0xFF);
+            trns[transparent] = 0;
+            Chunk(ms, "tRNS", trns);
+        }
         using (var z = new MemoryStream())
         {
             using (var zs = new ZLibStream(z, CompressionLevel.SmallestSize, leaveOpen: true))

@@ -50,6 +50,10 @@ Seen in the Client on Xvfb: the training hall's Load (save C of `por_test_saves.
 pad D-pad down and A loads J (the camp at 14,6 S, J's party on the screen and the party HUD); a mouse click on LOAD
 SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the first action, LOAD).
 
+- **Curse** (s140): an engine save of `ecl-cotab-1.3` is read on its own (`SaveBook.DescribeCotab`; PoR's layout does not
+  hold its cells): the area of the current block $4BF2, the clock $4BC6–$4BCC (PoR's cells 0x200 higher, the same
+  order). Curse's areas have only a name. The shipped save A shows `AREA 0` (its block is 0 until the first area loads).
+
 ## Slots K–Z (MORE SLOTS)
 
 Engine saves only, in `more/k.json` … `more/z.json`. The program's save routine only takes A–J (its stems are

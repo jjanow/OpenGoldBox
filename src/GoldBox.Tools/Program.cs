@@ -39,6 +39,7 @@ public static class Program
                 "overland-compare" => OverlandCommands.Compare(args[1..]),
                 "amiga-sound" => SoundCommands.AmigaRender(args[1..]),
                 "cotab-amiga-sound" => SoundCommands.CotabAmigaRender(args[1..]),
+                "cotab-amiga-art" => ArtCommands.CotabAmigaArt(args[1..]),
                 _ => Usage(),
             };
         }
@@ -64,6 +65,7 @@ public static class Program
               goldbox-tools overland-compare GAMEDIR SAVGAMx.DAT REF.bin [--keys NESWK] [--counter N] [--dump]
               goldbox-tools amiga-sound PROGRAM OUT.wav [--song N] [--effect CUE@SECONDS …] [--seconds S] [--rate HZ] [--no-filter] [--mute MASK]
               goldbox-tools cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
+              goldbox-tools cotab-amiga-art DIR OUT   (every .TLB picture as PNG, inventory.json / .md)
             """);
         return 2;
     }
