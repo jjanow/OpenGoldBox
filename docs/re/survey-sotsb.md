@@ -43,7 +43,7 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
 | `MON1CHA.DAX`, `MON1ITM.DAX`, `MON1SPC.DAX` | 70 monster records of **439** bytes; item lists (63-byte records); effect lists (9-byte records) | DAX |
 | `ITEM1–3.DAX` | Placed treasure (63-byte item records) | DAX |
 | `ITEMS` | Base item table, 2,050 bytes (PoR's size; content differs) | raw |
-| `SOUND.DAX` | Title music: block 1 a music driver (AdLib, CMS, SSI-2001, Covox, Tandy, speaker; detected), block 2 its `GLBR` song (sound.md §9.5; format `[?]`) | DAX |
+| `SOUND.DAX` | Title music: block 1 a music driver (AdLib, CMS, SSI-2001, Covox, Tandy, speaker; detected), block 2 its song file (`GLBR` instruments, `SLBR` songs; decoded, speaker and Tandy ported s155: sound.md §9.5; the other outputs `[?]`) | DAX |
 | `SAVGAMA.DAT`, `CHRDATA1–6.SAV`, `CHRDATA1/2/4.SFX` | Shipped party in slot A (section 6) | raw |
 
 **DAX container: unchanged from PoR.** `dax.py` reads every file; all 665 blocks of the 37 DAX files extract
@@ -68,8 +68,8 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
   `BACPAC` file. `geo.py refs` lists every script's LOADFILES/LOADPIECES. Script-to-map: the same id in most areas,
   plus block 48 loading maps 49 and 48, block 52 loading map 50 and block 99 loading map 98; scripts 17, 49, 50 load
   no map.
-- **Edges.** The three map accessors (barrier OVR 0x3FCCB, then two more at OVR 0x3FDFC and 0x3FF00 `[?]` which is
-  wall and which is event) wrap a coordinate outside 0..15, except while the **running script** (DS:A4C2) is 0 or
+- **Edges.** The three map accessors (barrier OVR 0x3FCCB, wall OVR 0x3FDFC in `tpov_017e:0697`, event OVR 0x3FF00 in
+  `tpov_017e:079a`; s155, `sotsb-view3d.md` §4) wrap a coordinate outside 0..15, except while the **running script** (DS:A4C2) is 0 or
   **80**, when they return 0 off the map. PoR's rule has the same shape with scripts 0 and 10 (`geo-format.md`
   "Edges"). SotSB has no script 0, so only script 80 is affected. The step and `$7ED5` "left the map" logic was not
   re-read `[?]`.
@@ -120,7 +120,15 @@ Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A (the same structure 
   PoR always halves it. PoD's $0011 has the same rule.
 - **$C04E / $C04F are DS:89DA (the wall ahead) and DS:89DB (the event byte)** (s154, DOSBox-X traces
   `tests/fixtures-private/sotsb/dosbox-v1.3/`). A script that moves the party by SAVE to $C04B–$C04D leaves both
-  stale; `CALL $2DCB` re-reads them from the map (the host must do the same). Whether LOADFILES re-reads them `[?]`.
+  stale; `CALL $2DCB` (`tpov_0050:33c6`, read s155) re-reads the event byte from the map always and the wall ahead
+  only with a redraw flag up (DS:A4C6 / A4C9 / A4CB / A4CC / A4CE: Curse's five, without its DS:47FB test; then the
+  view and the position line are drawn and the flags cleared). The host does the same (`EncounterHost`
+  `CallRedrawSotsb`; `CombatRulesTests`). A SAVE to $C04B–$C04D raises that position flag (DS:A4CC, writer
+  `tpov_007d:0ec7`; $C059 / $C05F raise DS:A4CB, $4BFD / $4BFE DS:A4CE), so the script's case gets both fresh. The
+  accessors `tpov_017e:0697` (wall) / `:079a` (event) are PoR's 0x2ED72 / 0x2EE71: on the map the same bytes; off
+  it they wrap unless DS:A4C2 is 0 or 0x50 (PoR: block 0 or 10) `[?]` the host's off-map rule. SotSB's `CALL $C018`
+  re-reads the wall ahead only while the word $4BE6 ([DS:67C6] + 0x1CC) is 0, not PoR's view-mode test (ported
+  s155). Whether LOADFILES re-reads them `[?]`.
 - **Unmapped read = stack residue**, as in PoR: the reader's result local is never set for an address with no case
   (OVR 0xA1DD, case $035F, sets nothing).
 - New in region 0: a read of **$4BEA** returns the facing byte DS:89D9 (OVR 0xA10C).
@@ -239,6 +247,10 @@ All picture families are **PoR's DOS EGA formats**: `gbpic.py` decodes every blo
 failure. The only block it skips is `8X8D5` block 201, the 1-bit font, as in PoR. Encounter pictures are 88×88 with
 1–8 frames, big pictures 304×120, title 320×200. `dos-graphics-survey.md` already lists SotSB as EGA 16 only. The PoR
 importer's art path should take SotSB as it is. Per-asset palette work starts with the VGA games (PoD, DQK).
+
+**The 3D view** (s155): `sotsb-view3d.md`. Curse's view and backdrop with moved tables. The piece table is at DS:0AD8
+in the expanded image (EXEPACK hides it in the file), the sky list at DS:0AA8 and the font in `8X8D5`. SotSB has no
+8X8D block 1. The importer writes `rules/view.json`, and the composer matches the program under unicorn.
 
 ## 5. Records
 
@@ -502,8 +514,53 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 ## Open `[?]`
 
 - CALL $C018 and $6803; DESTROY ITEMS' unready (OVR 0x28D70) and per-member routine (OVR 0x3A292); PROGRAM 0 details;
-  $4BFC/$4BFF in the save; which accessor is wall and which event; the step / "left the map" logic. The record
+  $4BFC/$4BFF in the save; the step / "left the map" logic. The record
   handlers, the area loop, the clock, DS:67E9 and 0x3C / 0x1F at run time: `sotsb-party.md` (its own open list).
 - Curse: `cotab-ecl.md` has its own open list.
 - The rest of the SotSB record layout (`sotsb-party.md` §1 has the fields read so far) and the Curse → SotSB
-  character import; the item file extension; `SOUND.DAX`.
+  character import; the item file extension; `SOUND.DAX`'s AdLib, CMS, Innovation and Covox outputs (sound.md §9.5).
+
+## 11. The Client's SotSB path (s155, G6)
+
+The Client tells the games apart with `ClientGame` (`ClientGameKind` Por / Cotab / Sotsb, from the content's game id
+or the VM profile). SotSB takes Curse's path where its program is Curse's; the host entry points that would run PoR's
+routine on SotSB's records or memory are refused with a `[?]` line. Paths that only draw, and the Curse-keyed paths
+(`IsCotab` in `ClientPlayer`, keyed on Curse's cells), still take the non-Curse branch on SotSB `[?]` (listed below).
+
+- **Start**: only a save starts it (`PorGame.FromSotsbSave`; saves in `saves/sotsb/`, the player's first, then the
+  module's shipped `saves/a.json`). The start menu (START's main program, Create, the roster) and an `--area` jump
+  are refused at start-up. A SotSB game folder is not imported by the module cache (it knows PoR and Curse): import
+  with `goldbox-import sotsb DIR OUT`. The host's Playable gate (`GameModule.Playable`) still refuses SotSB; the
+  developer switch `--unplayable` opens the module as content (`GameModule.OpenContent`) for smoke tests:
+  `client_xvfb.sh start :N --module OUT --unplayable --save A`.
+- **Curse's**: the lit menu entry, the stone frame when the module has one, the info panels' names, the texts by
+  catalogue key (`SotsbTextCatalog`), the ITEMS table from the content. Whether SotSB's lit entry is Curse's is by
+  the shared program `[?]`.
+- **Saves**: the camp writer's Save and SAVE ANYWHERE write SotSB's own files (`PorGame.SaveSotsb`,
+  `tpov_00f8:2fab`) as an engine save; autosaves take the same build with $4BFC / $4BFF / $7F12 put back (not
+  exercised on Xvfb). The room test of SotSB's writer is not read `[?]` (none made). The save list's row: the area of
+  $4BC5 / $4BF2; the game clock cells are not read `[?]` (no time shown). ROSTER DELETES erase the loader's and
+  writer's `.WHO` / `.STF` / `.SFX` files. With the camp refused, a save needs SAVE ANYWHERE (off by default).
+- **Sound**: CALL $B203 = Curse's $B200 (sound.md §9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
+  missile cue by SotSB's item types is `Fight.SotsbMissileCue` (not wired: no SotSB fight).
+- **Refused** (bottom row "… NOT READ YET", the `[?]` line on stderr and in the log): PROGRAM 0 (the training hall),
+  PROGRAM 8 (not among SotSB's PROGRAM ids read so far), the camp (PROGRAM 9 and Encamp), the command line's Cast,
+  the shop, the temple, the treasure page after a COMBAT with no monsters (Take would add PoR's 63-byte item records;
+  SotSB's are 0x43), and a fight (no SotSB fight kit; the host then counts it as won).
+- **Recalculation**: View's and the item actions' recalculation is the VM's `SotsbStatRecalc` (`SotsbRecalc`,
+  `tpov_0151:2141`) when attached (a game folder with START.EXE); from a module it is not, and the record is kept as
+  it is `[?]`. The level-up line (`NextLevelOf`) is off. The character sheet shows the record's 7 class levels.
+- **Still on the non-Curse branch `[?]`**: View's item actions (Ready / Use / Drop: PoR's item handler, no
+  `CotabItemRules`), the camp engine's effect handlers (`EffectHandlers.Cotab` false), CALL $6803 (Curse-only, dropped
+  on SotSB), the picture recolour and holds keyed on `CotabPictures.Applies`, Curse's CLEARBOX box.
+- **Smoke test** (Xvfb, s155, after merging lanes V/R/T: SotSB's own `rules/view.json`, no Curse tables): the opening
+  texts and pictures, the script's COMBAT with no monsters (the host's after-combat step; the treasure page refused),
+  SotSB's 3D view, the area map, turning, the camp's refusal, SAVE ANYWHERE to slot B and a reload of B (script 16,
+  map 16 at 3,3), the save page's SotSB rows (A: area 0, B: area 16).
+
+What Core must add for the rest (not changed here): a SotSB fight kit (`FightProgram` has Por / Cotab only; wire
+`Fight.SotsbMissileCue` there; the cast cues); `CotabPictures.Applies` and the other Curse-keyed engine paths
+(`AfterCombat.Cotab`, `EffectHandlers.Cotab`) on SotSB's cells; SotSB's camp, training hall, start menu, treasure,
+shop, temple and character files; the recalculation data in a module; an `--area` entry (`PorGame.EnterSotsb`); the
+game clock cells; the module cache's SotSB import; then `GameModule.Playable` for `EclHandlerSet.Sotsb`. A SotSB title
+screen (START's title, sound.md §9.5) would play `SotsbMusicPlayer` song 0 there; not built (the start menu is refused).

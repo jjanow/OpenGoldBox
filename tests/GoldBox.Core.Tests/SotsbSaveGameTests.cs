@@ -232,7 +232,7 @@ public sealed class SotsbSaveGameTests
         Assert.Equal((0, 1), (a[0x155], b[0x155]));
         Assert.Equal(2, vm.Memory.Read(0x7F3E));
         Assert.Equal(1, party.CurrentIndex);
-        Assert.True(missing); // 0xFF ≥ 0x80: tpov_0164:0366, not ported
+        Assert.True(missing); // 0xFF ≥ 0x80: tpov_0164:0366, not wired on this VM
     }
 
     // --- The game host ---
@@ -246,9 +246,8 @@ public sealed class SotsbSaveGameTests
         public bool Camp() => false;
     }
 
-    /// <summary>The view art: SotSB's 3D view tables and wall tiles are not read yet, so PoR's art stands in (display only:
-    /// what the area host draws; nothing the VM reads).</summary>
-    private static PorViewArt StandInArt() => PorViewArt.Load(new PorGameDirectory(PorData.Dir!));
+    /// <summary>SotSB's own view art (sotsb-view3d.md): its 3D view tables, wall sets and tiles.</summary>
+    private static PorViewArt StandInArt() => PorViewArt.Load(new SotsbContent(Dir));
 
     private static PorPlayer Player() => new(new ScriptedEclHost { StopWhenInputMissing = true },
         new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new NoUi());
@@ -265,6 +264,49 @@ public sealed class SotsbSaveGameTests
         Assert.Equal((17, 2), (g.Vm.CurrentScript, g.Vm.CurrentDisk));
         Assert.Equal(EclStopReason.AwaitingInput, g.EntryRun.Reason);
         Assert.Equal(2, g.Memory.Disk);
+    }
+
+    /// <summary>A SotSB fight on the kit from the folder's rules (sotsb-party.md §4b "Wiring"): save A's party against
+    /// monsters on the 3D arena (fight start and placement on SotSB's tables), the round start with the square scan on
+    /// the fight's map and SotSB's turn order.</summary>
+    [SotsbHostFact]
+    public void A_fight_runs_on_the_sotsb_kit()
+    {
+        var content = new GoldBox.Data.Games.SotsbGameDirectory(Dir);
+        var g = PorGame.FromSotsbSave(content, StandInArt(), SaveA, Player(), 1);
+        Assert.Null(PorFight.Kit(content)); // not given to hosts until SotSB's stat recalculation is ported
+        var kit = GoldBox.Data.Sotsb.SotsbFight.Kit(content.RulesTables()!, content.ItemTypes()!)!;
+        Assert.True(kit.Sotsb);
+        kit.Recalculate = _ => { }; // stand-in: SotSB's recalculation is not ported (PoR's does not fit the record)
+        g.Encounter.ClearMonsters();
+        g.Encounter.LoadMonster(1, 4, 1);
+        var area = PorFight.Area(g.Memory, (g.Encounter.Map as MapPlanes)?.Planes, g.Vm.CurrentScript);
+        Assert.Equal(1, area.ViewMode); // $4BE6 set
+        // The SotSB host loads no area map yet: an open one (no walls) stands in.
+        area = new FightStartArea { ViewMode = 1, PartyX = area.PartyX, PartyY = area.PartyY, PartyFacing = area.PartyFacing,
+            Map = new AreaMap(new byte[AreaMap.PlanesLength]) };
+        var fight = kit.Create(g.Memory, g.Encounter.State, g.Rng.Next, area);
+        Assert.True(fight.Sotsb);
+        Assert.True(fight.List.Count > 6);
+        // The round's own steps (Fight.Round with Sotsb); the turns are left out: they run Curse's AI, which does not
+        // fit SotSB's record yet (its memorised-spell slots) [?].
+        var map = Assert.IsType<CombatMap>(fight.Geometry);
+        foreach (var c in fight.List)
+            FightRules.BeginRoundSotsb(c, fight.Record(c), fight.State, fight.Items, g.Memory, g.Rng.Next, fight.Effects, map);
+        var order = FightRules.TurnOrderSotsb(fight.List, c => fight.Record(c).InitiativeValue, g.Rng.Next);
+        Assert.Equal(fight.List.Count, order.Count);
+        for (int i = 1; i < order.Count; i++)
+            Assert.True(fight.Record(order[i - 1]).InitiativeValue >= fight.Record(order[i]).InitiativeValue);
+        Assert.Contains(fight.List, c => map.OnMap(c));
+    }
+
+    [SotsbHostFact]
+    public void The_host_wires_LoadChars_recalculations_for_a_game_folder()
+    {
+        var g = PorGame.FromSotsbSave(new SotsbContent(Dir), StandInArt(), SaveA, Player(), 1);
+        Assert.NotNull(g.Vm.SotsbStatRecalc); // SotsbProgram.RecalcFor: START.EXE's data segment and ITEMS
+        Assert.NotNull(g.Vm.SotsbClassRecalc);
+        Assert.DoesNotContain(g.Vm.Diagnostics, d => d.Contains("tpov_0151:2141"));
     }
 
     [SotsbHostFact]
@@ -296,6 +338,36 @@ public sealed class SotsbSaveGameTests
         b.LoadGame(vm, w.Read);
         Assert.Equal((17, 2), (vm.CurrentScript, vm.CurrentDisk));
         Assert.Equal(6, vm.Memory.Party!.Members.Count);
+    }
+
+    [SotsbHostFact]
+    public void Pictures_and_animation_come_from_start_up_or_the_load()
+    {
+        // DS:67EB / 67ED: 1 at start-up (tpov_00a1:0513), kept by the new game: a new game's save holds $4BFF = 3.
+        var content = new SotsbContent(Dir);
+        var g = PorGame.SotsbNewGame(content, StandInArt(), new EclParty(), Player(), 1);
+        g.RunSotsbBegin();
+        Assert.Equal(3, new SotsbSaveGame(g.SaveSotsb('C').Savgam).Cell(0x4BFF));
+        // a load puts $4BFF back into both (tpov_00f8:2b6e–:2b89); the next save writes them again
+        var l = PorGame.FromSotsbSave(content, StandInArt(), SaveA, Player(), 1);
+        l.Memory.CotabAnimationOn = 0;
+        var w = l.SaveSotsb('B');
+        Assert.Equal(2, new SotsbSaveGame(w.Savgam).Cell(0x4BFF));
+        var vm = Vm(content);
+        new SotsbSaveGame(w.Savgam).LoadGame(vm, w.Read);
+        Assert.Equal((1, 0), (vm.Memory.CotabPicturesOn, vm.Memory.CotabAnimationOn));
+    }
+
+    [SotsbHostFact]
+    public void The_camp_save_counts_saves_in_4C3C_and_wraps_after_29()
+    {
+        // tpov_00e1:30df key S: $4C3C + 1, past 29 back to 0 (after the protection question, left out), then the writer
+        var content = new SotsbContent(Dir);
+        var g = PorGame.FromSotsbSave(content, StandInArt(), SaveA, Player(), 1);
+        SotsbSaveGame.Store(g.Memory, 0x4C3C, 28);
+        Assert.Equal(29, new SotsbSaveGame(g.CampSaveSotsb('B').Savgam).Cell(0x4C3C));
+        Assert.Equal(0, new SotsbSaveGame(g.CampSaveSotsb('B').Savgam).Cell(0x4C3C));
+        Assert.Equal(0, new SotsbSaveGame(g.SaveSotsb('B').Savgam).Cell(0x4C3C)); // the writer alone does not count
     }
 
     [SotsbHostFact]

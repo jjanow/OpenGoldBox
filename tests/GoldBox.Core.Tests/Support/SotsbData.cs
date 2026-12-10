@@ -40,3 +40,13 @@ public sealed class SotsbFactAttribute : FactAttribute
             Skip = SotsbData.SkipReason;
     }
 }
+
+/// <summary>A theory that needs the SotSB files (<see cref="SotsbData"/>); skipped without them.</summary>
+public sealed class SotsbTheoryAttribute : TheoryAttribute
+{
+    public SotsbTheoryAttribute()
+    {
+        if (!SotsbData.Present)
+            Skip = SotsbData.SkipReason;
+    }
+}

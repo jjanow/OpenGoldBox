@@ -1,3 +1,4 @@
+using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Cotab;
 using GoldBox.Data.Games;
@@ -34,6 +35,8 @@ public sealed class SotsbProgramImportTests
         Assert.Equal(0x5064, o.Experience);
         Assert.Equal(0xBB, o.ExperienceStride);
         Assert.Equal(0x4DFF, o.ClassesByRace);
+        Assert.Equal(0x032C, o.AiSteps);
+        Assert.Equal(new SotsbCombatMapTables(0x1A90, 0x1A9E, 0x1B12, 0x03C0), o.CombatMapTables);
         var l = Assert.IsType<SotsbLevelTables>(o.LevelTables);
         Assert.Equal((0x4C0C, 0x5592, 0x4CAD, 0x4D3D, 0x4D48), (l.Thac0, l.Saves, l.ThiefBase, l.ThiefRace, l.ThiefDex));
         Assert.Equal([0x50A1, 0x52D2, 0x538D, 0x5448], l.SlotTables);
@@ -47,6 +50,60 @@ public sealed class SotsbProgramImportTests
     }
 
     [SotsbFact]
+    public void The_combat_map_tables_sit_where_their_readers_say()
+    {
+        Assert.Equal(CombatMapOffsets.Sotsb13, Blades.Value.Offsets.CombatMap);
+        Assert.Equal(CombatMapOffsets.Sotsb13, PorRulesProfiles.Sotsb13.CombatMap);
+        var s = Blades.Value.Program.Ds;
+        var t = PorCombatTables.Load(s, null, CombatMapOffsets.Sotsb13); // the direction table checks
+        Assert.Null(t.WildMap);
+        Assert.Null(t.WildClass);
+        // The terrain table holds 29 entries: the icon cells follow it.
+        Assert.Equal(CombatMapOffsets.Sotsb13.IconDelta, CombatMapOffsets.Sotsb13.Terrain + 29 * CombatTables.TerrainEntrySize);
+        // Cloudkill (0x1B) is an entry of the table; Stinking Cloud (0x1D) is past it: its move cost is the icon cells'
+        // first byte (size 0, cell 0), as the program reads it.
+        Assert.True(CombatMap.SotsbCloudkill < 29);
+        Assert.Equal(CombatMapOffsets.Sotsb13.IconDelta, CombatMapOffsets.Sotsb13.Terrain + CombatMap.SotsbStinkingCloud * CombatTables.TerrainEntrySize);
+    }
+
+    [SotsbFact]
+    public void The_fight_kit_builds_from_the_folders_rules()
+    {
+        var dir = new SotsbGameDirectory(SotsbData.Dir!);
+        Assert.Null(PorFight.Kit(dir)); // hosts get none until SotSB's stat recalculation is ported
+        var kit = SotsbFight.Kit(dir.RulesTables()!, dir.ItemTypes()!);
+        Assert.NotNull(kit);
+        Assert.True(kit.Sotsb);
+        Assert.Equal(FightProgram.Cotab, kit.Program);
+        Assert.Null(kit.TurnUndead); // SotSB has no turning
+        Assert.Equal(117, kit.Spells.Size);
+        // The tables rebuilt from the rules files read as the program's (the direction table is Core's).
+        var fromProgram = SotsbFight.Tables(Blades.Value.Program.Ds, fromProgram: true);
+        for (int t = 0; t < 31; t++)
+            Assert.Equal(fromProgram.Cost(t), kit.Tables.Cost(t));
+        Assert.Equal(fromProgram.Cost(CombatMap.SotsbStinkingCloud), kit.Tables.Cost(CombatMap.SotsbStinkingCloud));
+        Assert.Equal(Blades.Value.Offsets.CombatMapTables!.FeatureSteps, CombatMapOffsets.Sotsb13.FeatureSteps);
+    }
+
+    [SotsbAndCotabFact]
+    public void The_placement_tables_are_Curses_moved_by_0x74()
+    {
+        var s = Blades.Value.Program.Ds;
+        var c = Curse.Value!.Program.Ds;
+        var (so, co) = (CombatMapOffsets.Sotsb13, CombatMapOffsets.Cotab13);
+        foreach (var (a, b) in new[] { (so.RingDir, co.RingDir), (so.RingStart, co.RingStart), (so.QuadDir, co.QuadDir),
+                     (so.StartQuadX, co.StartQuadX), (so.StartQuadY, co.StartQuadY), (so.RowBand, co.RowBand),
+                     (so.FeatureSteps!.Value, co.FeatureSteps!.Value) })
+            Assert.Equal(0x74, a - b);
+        // Ring direction to the feature steps: 0x78 bytes, the same; Curse's wilderness classes (DS:0354) have no copy.
+        Assert.Equal(c.Slice(co.RingDir, 0x78).ToArray(), s.Slice(so.RingDir, 0x78).ToArray());
+        Assert.NotEqual(c.Slice(co.WildClass!.Value, 4).ToArray(), s.Slice(so.RingDir + 0x78, 4).ToArray());
+        // The direction table is the same; the terrain entries 0–0x18 too, 0x19–0x1C SotSB's own; the icon cells differ.
+        Assert.Equal(c.Slice(co.DirDx, 18).ToArray(), s.Slice(so.DirDx, 18).ToArray());
+        Assert.Equal(c.Slice(co.Terrain, 0x19 * 4).ToArray(), s.Slice(so.Terrain, 0x19 * 4).ToArray());
+    }
+
+    [SotsbFact]
     public void The_catalogue_reads_every_key()
     {
         var p = Blades.Value;
@@ -54,9 +111,16 @@ public sealed class SotsbProgramImportTests
         var words = p.ItemWords();
         Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count + words.Count, texts.Count);
         Assert.Equal(378, SotsbTextCatalog.Overlay.Count);
-        Assert.Equal(95, SotsbTextCatalog.Image.Count);
-        Assert.Equal(11, SotsbTextCatalog.OwnKeys.Count);
-        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 11, SotsbTextCatalog.PairedWithCotab);
+        Assert.Equal(100, SotsbTextCatalog.Image.Count);
+        Assert.Equal(14, SotsbTextCatalog.OwnKeys.Count);
+        Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 14, SotsbTextCatalog.PairedWithCotab);
+        // The title screen (root:008b): start word, two lines, the menu's prompt and words, the demo loop's prompt, in
+        // the code segment's order.
+        Assert.Equal([0x0, 0x5, 0x2D, 0x55, 0x64, 0x6E], new[] { "PartyMsg.StartWord", SotsbTextCatalog.TitleLineKey + 1,
+            SotsbTextCatalog.TitleLineKey + 2, "PartyMsg.TitlePrompt", "PartyMsg.TitleWords", SotsbTextCatalog.DemoPromptKey }
+            .Select(k => SotsbTextCatalog.Image[k]));
+        Assert.Equal(2, texts["PartyMsg.TitleWords"].Split(' ').Length);
+        Assert.Contains("Silver Blades", texts[SotsbTextCatalog.TitleLineKey + 1], StringComparison.Ordinal);
         Assert.All(texts.Values, s => Assert.False(string.IsNullOrEmpty(s)));
         Assert.InRange(words.Count, 115, 125);
         Assert.All(words.Values, w => Assert.InRange(w.Length, 1, 20));
@@ -111,7 +175,16 @@ public sealed class SotsbProgramImportTests
         Assert.Equal(18, set.LevelStats.Saves.Classes[0].Levels.Count);
         Assert.Equal(18, set.LevelStats.ThiefBase.Levels.Count);
         Assert.Equal(6, set.LevelStats.ThiefRace.Races.Count);
-        Assert.Null(set.LevelStats.SlotGains);
+        // Slot gains: classes 0, 3, 4, 5, levels 2..18 × 7 spell levels: 17 × 7 = 119 bytes, the 187-byte row's bytes
+        // that are not the levels 2..18 longints (68), so the experience file and this one share no byte.
+        var gains = set.LevelStats.SlotGains!;
+        Assert.Equal([0, 3, 4, 5], gains.Select(g => g.Class));
+        Assert.All(gains, g => Assert.Equal(Enumerable.Range(2, 17), g.Levels.Select(v => v.Level)));
+        Assert.All(gains, g => Assert.All(g.Levels, v => Assert.Equal(7, v.Gains.Length)));
+        Assert.Equal(17 * 7 + 17 * 4, 0xBB);
+        Assert.Equal(6, set.Creation!.ClassesByRace.Races.Count);
+        Assert.Equal(6, set.AiSteps!.Rows.Count);
+        Assert.Null(set.TurnUndead);
         Assert.Equal("sotsb-1.3", GameProfiles.Sotsb.Rules);
     }
 
@@ -145,6 +218,27 @@ public sealed class SotsbProgramImportTests
         int[] curseRace = [0, 2, 4, 1, 3, 5, 6];
         for (int r = 1; r <= 6; r++)
             Assert.Equal(cl2.ThiefRace.Races.Single(x => x.Race == curseRace[r]).Skills, l.ThiefRace.Races.Single(x => x.Race == r).Skills);
+        // The race / class list: SotSB's rows 1..6 are Curse's rows of the same race (Elf, Half-Elf, Dwarf, Gnome,
+        // Halfling, Human = Curse 2, 4, 1, 3, 5, 7: no Half-Orc), class ids and padding alike.
+        int[] curseByName = [0, 2, 4, 1, 3, 5, 7];
+        for (int r = 1; r <= 6; r++)
+        {
+            var (a, b) = (mine.Creation!.ClassesByRace.Races.Single(x => x.Race == r), theirs.Creation!.ClassesByRace.Races.Single(x => x.Race == curseByName[r]));
+            Assert.Equal(b.Classes, a.Classes);
+            Assert.Equal(b.Padding, a.Padding);
+        }
+        // The combat map's tables against Curse's (DS:2696, 26A4, 27A4, 034C): directions and feature steps the same;
+        // terrain entries 0..25 the same, then SotSB's own; the icon cells' base is terrain entry 29 (size 0's row holds
+        // terrain-shaped entries 29 and 30, as Curse's 64 and 65), sizes 1..4 Curse's.
+        var (cm, cds, sds) = (Blades.Value.Offsets.CombatMapTables!, c.Program.Ds.ToArray(), Blades.Value.Program.Ds.ToArray());
+        var cco = c.Offsets.CombatMap!;
+        Assert.Equal(cds.AsSpan(cco.DirDx, 18).ToArray(), sds.AsSpan(cm.Directions, 18).ToArray());
+        Assert.Equal(cds.AsSpan(cco.FeatureSteps!.Value, 8).ToArray(), sds.AsSpan(cm.FeatureSteps, 8).ToArray());
+        Assert.Equal(cds.AsSpan(cco.Terrain, 4 * 26).ToArray(), sds.AsSpan(cm.Terrain, 4 * 26).ToArray());
+        Assert.Equal(cm.Terrain + 4 * 29, cm.IconCells);
+        Assert.Equal(cds.AsSpan(cco.IconDelta + 8, 32).ToArray(), sds.AsSpan(cm.IconCells + 8, 32).ToArray());
+        // The AI's step table: Curse's (and PoR's) cell for cell.
+        Assert.Equal(theirs.AiSteps!.Rows, mine.AiSteps!.Rows, (x, y) => x.Row == y.Row && x.Attempts.SequenceEqual(y.Attempts));
     }
 }
 

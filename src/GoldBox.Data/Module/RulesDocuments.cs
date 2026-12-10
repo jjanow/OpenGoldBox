@@ -128,9 +128,10 @@ public sealed record LevelStatsDocument : IRulesDocument
 }
 
 /// <summary>
-/// One class's slot gains (Curse): <see cref="DsOffset"/> is the immediate the routine indexes with level × 5 + spell
-/// level; levels <see cref="FirstLevel"/>..<see cref="LastLevel"/> in order. The cells lie in the tail of the class's
-/// experience row and the first eight bytes of the next row (levels 11 and 12).
+/// One class's slot gains (Curse, SotSB): <see cref="DsOffset"/> is the immediate the routine indexes with level ×
+/// spell levels + spell level; levels <see cref="FirstLevel"/>..the profile's last in order (Curse: 5 spell levels,
+/// levels 2..<see cref="LastLevel"/>; SotSB: 7, levels 2..18, <c>PorRulesProfile.SlotGainLastLevel</c>). The cells lie
+/// in the tail of the class's experience row and the first eight bytes of the next row (its levels 0 and 1 longints).
 /// </summary>
 public sealed record SlotGainTable
 {
@@ -144,7 +145,7 @@ public sealed record SlotGainTable
 public sealed record SlotGainLevel
 {
     public required int Level { get; init; }
-    /// <summary>Slots gained at this level for spell levels 1..5.</summary>
+    /// <summary>Slots gained at this level for spell levels 1..5 (SotSB 1..7).</summary>
     public required int[] Gains { get; init; }
 }
 
@@ -348,9 +349,11 @@ public sealed record RandomItemEntry
 }
 
 /// <summary>
-/// <c>rules/creation.json</c> (Curse): the race / class list the character creation and the training hall index with
-/// the record's race (base + race × 14: a count, then that many class-combination ids; docs/re/cotab-program-tables.md
-/// §4). Races <see cref="FirstRace"/>..<see cref="LastRace"/>; race 0's row is the race limits' last bytes.
+/// <c>rules/creation.json</c> (Curse, SotSB): the race / class list the character creation and the training hall index
+/// with the record's race (base + race × 14: a count, then that many class-combination ids; docs/re/cotab-program-tables.md
+/// §4, sotsb-program-tables.md §3). Races <see cref="FirstRace"/>..<see cref="LastRace"/> (Curse) or the profile's
+/// <c>CreationLastRace</c> (SotSB 6), in the game's own race codes (SotSB 1 = Elf, Curse 1 = Dwarf); race 0's row is
+/// other data.
 /// </summary>
 public sealed record CreationDocument : IRulesDocument
 {

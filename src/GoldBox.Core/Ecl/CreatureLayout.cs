@@ -402,6 +402,7 @@ public sealed class CreatureLayout
         [CreatureField.Thac0Base] = S(0x06A),         // import: Curse 0x73 → 0x6A
         [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human); import renumbers Curse's 0x74
         [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10); import: Curse 0x75
+        [CreatureField.CureDiseaseUses] = S(0x06D),   // the paladin's cures left (Curse 0x191): creation 1 (tpov_00ef:0df0), LoadChar 1, effect 0x6E's routine (level − 1) / 5 + 1, the cure tpov_0100:3eea − 1
         [CreatureField.Age] = S(0x06E, 2),            // the clock's year carry tpov_010c:0240; import: Curse 0x76
         [CreatureField.HpMax] = S(0x070),             // view 0x76; import: Curse 0x78
         [CreatureField.SpellsKnown] = S(0x070, 101),  // spell i at 0x70 + i; import: Curse 0x78 + i, i = 1..100 (0xD5–0xE5 [?])
@@ -433,9 +434,9 @@ public sealed class CreatureLayout
         [CreatureField.Experience] = S(0x12C, 4),     // ADD EP; import: Curse 0x127
         [CreatureField.ItemUsability] = S(0x130),     // import: Curse 0x12B
         [CreatureField.HpRolled] = S(0x131),          // import: Curse 0x12C
-        [CreatureField.ClericSlots] = S(0x132, 5),    // import: Curse 0x12D, 5 (0x137–0x138 [?])
+        [CreatureField.ClericSlots] = S(0x132, 5),    // import: Curse 0x12D, 5 (0x137–0x138: levels 6 / 7, cleared by tpov_0164:062c below Wis 17 / 18)
         [CreatureField.DruidSlots] = S(0x139, 5),     // import: Curse 0x132, 5 (0x13E–0x146 [?])
-        [CreatureField.MageSlots] = S(0x147, 5),      // import: Curse 0x137, 5 (0x14C–0x14D [?])
+        [CreatureField.MageSlots] = S(0x147, 5),      // import: Curse 0x137, 5 (0x14C–0x14D: levels 6 / 7, cleared by tpov_0164:07be below Int 12 / 14)
         [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7; import: Curse 0x13C
         [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9; import: Curse 0x13E
         [CreatureField.PortraitHead] = S(0x151),      // import: Curse 0x13F
@@ -445,6 +446,7 @@ public sealed class CreatureLayout
         [CreatureField.IconOrder] = S(0x155),         // tpov_00f8:2676 icon slot
         [CreatureField.IconSize] = S(0x156),          // import: Curse 0x144
         [CreatureField.IconColours] = S(0x157, 6),    // import: Curse 0x145, 6
+        [CreatureField.ItemCount] = S(0x160),         // tpov_0151:2141 counts the list (0, + 1 per item); 16 is full (tpov_0100:150a, tpov_013c:1dc8)
         [CreatureField.ItemListPointer] = S(0x161, 4), // ROB tpov_007d:1e78; FINDITEM
         [CreatureField.ReadiedPointers] = S(0x165, 52), // weapon 0x165 (tpov_0151:3466), ammunition 0x191 / 0x195 (:34fd); import: Curse 0x151
         [CreatureField.HandsUsed] = S(0x199),         // import: Curse 0x185

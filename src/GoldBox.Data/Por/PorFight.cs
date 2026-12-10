@@ -44,6 +44,11 @@ public static class PorFight
             }
             return kit;
         }
+        // SotSB: no kit yet. SotsbFight.Kit builds one from the rules files, but SotSB's stat recalculation is not
+        // ported (PoR's START 0x1758 does not fit its record: a fight start throws), so a host gets none until it is
+        // (sotsb-party.md §4b "Wiring") [?].
+        if (content.Game == GameProfiles.Sotsb)
+            return null;
         return content.Program()?.FightKit(items);
     }
 
@@ -64,8 +69,10 @@ public static class PorFight
     /// WILDCOM). PoR (0xD815 / 0xD81B): DS:49FA = 1. Curse (<c>tpov_005d:1030</c>): the area word 0x1CC (VM $4BE6,
     /// the view flag) not 0, for both the tile file (DUNGCOM 0x19 tiles, else WILDCOM 0x21) and the builder.
     /// </summary>
+    /// <remarks>SotSB (<c>tpov_0097:094b</c>): the same test on the area word 0x1CC; its outdoor builder
+    /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight has no arena `[?]`.</remarks>
     public static bool DungeonArena(EclMemory memory) =>
-        memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+        memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             ? memory.Read(memory.Profile.Cells.ViewFlag) != 0
             : memory.ViewMode == 1;
 
@@ -73,9 +80,10 @@ public static class PorFight
     {
         var p = memory.Position;
         bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+        bool flagArena = cotab || memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
         return new FightStartArea
         {
-            ViewMode = cotab ? (DungeonArena(memory) ? 1 : 0) : memory.ViewMode,
+            ViewMode = flagArena ? (DungeonArena(memory) ? 1 : 0) : memory.ViewMode,
             WildKind = cotab ? memory.Read(CotabWildKindCell) & 0xFF : 0,
             PartyX = p.X,
             PartyY = p.Y,

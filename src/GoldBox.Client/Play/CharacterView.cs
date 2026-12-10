@@ -259,7 +259,9 @@ public static class CharacterView
         foreach (var (m, v) in abilities)
             lines.Add(new($"{L(m)} {v}", 10, 1));
         var levels = new List<string>();
-        for (int k = 0; k < 8; k++)
+        // The record's class levels: 8 in PoR and Curse, 7 in SotSB (CreatureLayout).
+        int levelCount = Math.Min(8, c.Layout?.Slot(CreatureField.Levels)?.Count ?? 8);
+        for (int k = 0; k < levelCount; k++)
             if ((sbyte)c[CreatureField.Levels + k] > 0)
                 levels.Add($"{Classes[k]} {I((sbyte)c[CreatureField.Levels + k])}");
         lines.Add(new($"{L(Msg.Level)} {string.Join("/", levels)}", 10, 1));

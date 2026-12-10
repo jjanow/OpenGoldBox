@@ -53,6 +53,14 @@ public sealed partial class Fight
     /// <summary>Whose fight routines this follows where the programs differ (PoR by default).</summary>
     public FightProgram Program { get; init; } = FightProgram.Por;
     private bool Cotab => Program == FightProgram.Cotab;
+    /// <summary>
+    /// SotSB's fight (docs/re/sotsb-party.md §4b "Wiring"): Curse's routines (<see cref="Program"/> stays
+    /// <see cref="FightProgram.Cotab"/>) with SotSB's own parts where they were read: the round start
+    /// <see cref="FightRules.BeginRoundSotsb(EclCharacter, CombatRecord, FightState, BaseItemTable, EclMemory, Func{ushort, ushort}, IFightEffects, CombatMap)"/>
+    /// and the turn order <see cref="FightRules.TurnOrderSotsb"/> of the loop <c>tpov_0089:011d</c>. Every other step
+    /// runs Curse's port unread against SotSB `[?]`.
+    /// </summary>
+    public bool Sotsb { get; init; }
 
     /// <summary>The VM cell of the party's movement modifier: PoR's $6E72 (<see cref="FightRules.PartyMoveCell"/>), Curse's
     /// $7F72 (<see cref="FightRules.CotabPartyMoveCell"/>).</summary>
@@ -225,11 +233,39 @@ public sealed partial class Fight
     /// <summary>One round: start of round, turns in initiative order, end of round.</summary>
     public void Round(out bool done)
     {
+        if (Sotsb)
+        {
+            RoundSotsb(out done);
+            return;
+        }
         FightRules.CountTeams(List, State);
         foreach (var c in List)
             FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // Curse tpov_0057:0100: [DS:4FB6] + 0x596 := 0
         while (NextCreature() is { } c)
+            Turn(c);
+        EndOfRound(out done);
+    }
+
+    /// <summary>
+    /// SotSB's round (the loop body of <c>tpov_0089:011d</c>): <c>tpov_0151:2b1c</c> (the team count `[?]` read as
+    /// Curse's <c>tpov_00ed:2588</c>), the round start <c>tpov_00c9:0000</c> for every creature in list order (DS:7D3C,
+    /// link +0x19D) with the square scan on the combat map, the surprise cell [DS:67CA] + 0x596 ($7ECB) cleared, the turn
+    /// order <c>tpov_0089:0741</c> (<see cref="FightRules.TurnOrderSotsb"/>), then <c>tpov_0089:089e</c> per creature in
+    /// that order (ported as Curse's turn <see cref="Turn"/> `[?]`), then the end of round <c>tpov_0089:0f61</c> (as
+    /// Curse's `[?]`). Without a combat map the scan answers "not blocked".
+    /// </summary>
+    private void RoundSotsb(out bool done)
+    {
+        FightRules.CountTeams(List, State);
+        var map = Geometry as CombatMap;
+        foreach (var c in List)
+            if (map is not null)
+                FightRules.BeginRoundSotsb(c, Record(c), State, Items, Memory, Random, Effects, map);
+            else
+                FightRules.BeginRoundSotsb(c, Record(c), State, Items, Memory, Random, Effects, castBlocked: false);
+        EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // tpov_0089:011d: [DS:67CA] + 0x596 := 0
+        foreach (var c in FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random))
             Turn(c);
         EndOfRound(out done);
     }
@@ -458,7 +494,7 @@ public sealed partial class Fight
     {
         byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
         State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
-        State.Sound.Cue(CotabMissileCue(type));
+        State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : CotabMissileCue(type));
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
         {
             var (ax, ay) = fm.Position(attacker);
@@ -474,6 +510,17 @@ public sealed partial class Fight
         2 or 7 or 0x14 => Sound.SoundCue.Miss, // DS:25C0
         0x55 or 0x56 or 0x2F or 0x62 or 0x65 => Sound.SoundCue.MissileOut, // DS:25BA
         _ => Sound.SoundCue.Miss, // DS:25C0
+    };
+
+    /// <summary>The second cue of SotSB's missile <c>tpov_00c9:2872</c> (docs/re/sound.md §9, read s154; the cue comes
+    /// before the flight's call, as Curse's, read s155) by the item's type (+0x2E, SotSB's own numbers): DS:19DE (tune 11)
+    /// for 0x42, 5, 7, 0x0C, 0x1E; DS:19D8 (tune 8) for 2, 3, 6; DS:19D2 (tune 5) for 0x1C, 0x1D; any other DS:19D8.</summary>
+    public static Sound.SoundCue SotsbMissileCue(byte itemType) => itemType switch
+    {
+        0x42 or 5 or 7 or 0x0C or 0x1E => Sound.SoundCue.MissileIn, // DS:19DE
+        2 or 3 or 6 => Sound.SoundCue.Miss, // DS:19D8
+        0x1C or 0x1D => Sound.SoundCue.MissileOut, // DS:19D2
+        _ => Sound.SoundCue.Miss, // DS:19D8
     };
 
     /// <summary>

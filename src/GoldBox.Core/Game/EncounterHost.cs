@@ -606,7 +606,7 @@ public sealed class EncounterHost : IEclHost
 
     /// <summary>CALL ids handled here; others go to the inner host.</summary>
     public const ushort CallStepForward = 0xC01E, CallMirrorDuel = 0x8000, CallSoloFight = 0x8001, CallRedraw = 0x2C90,
-        CallWallAhead = 0xC018, CallRedrawCotab = 0x2E10;
+        CallWallAhead = 0xC018, CallRedrawCotab = 0x2E10, CallRedrawSotsb = 0x2DCB;
 
     /// <summary>Combat icon (<c>CPIC</c> block) the mirror duel loads for the copy (GAME.OVR 0x8FC3).</summary>
     public const byte MirrorIcon = 11;
@@ -630,6 +630,19 @@ public sealed class EncounterHost : IEclHost
                 // the position line (DOSBox-X: script 67's walk shows each square; "6,13", then "0,13").
                 if (Explore.CotabPictures.Applies(Memory))
                     Memory.ViewRedrawFlags |= ViewRedraw.Position;
+                break;
+            case CallWallAhead when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
+                // SotSB tpov_0050:33c6 (read s155): the wall ahead DS:89DA read again (tpov_017e:0697) when the word
+                // $4BE6 ([DS:67C6] + 0x1CC) is 0, not PoR's view-mode test.
+                if (Memory.Read(0x4BE6) != 0)
+                    break;
+                if (Map is null)
+                    Diagnostics.Add("CALL $C018: no map; wall ahead left as it is");
+                else
+                {
+                    var p = Memory.Position;
+                    p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                }
                 break;
             case CallWallAhead:
                 // 0x3AFA: in the 3D view (DS:49FA = 1) the wall type ahead DS:6AB0 is read again (0x2ED72).
@@ -663,6 +676,33 @@ public sealed class EncounterHost : IEclHost
                         Ui.RestoreView();
                     if (!(Vm?.LeaveArea ?? false)) // tpov_010d:00ba stores nothing with DS:4FE0 set
                         Explore.CotabBackdrop.LatchSky(Memory);
+                    Ui.ViewRedrawn();
+                    Memory.ViewRedrawFlags = ViewRedraw.None;
+                    Memory.PictureShown = false;
+                    State.SpriteShown = false;
+                    if (Map is not null)
+                    {
+                        var p = Memory.Position;
+                        p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock());
+                    }
+                }
+                Inner.Call(routine);
+                break;
+            case CallRedrawSotsb when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
+                // SotSB tpov_0050:33c6 (read s155): the event byte DS:89DB ($C04F) read again (tpov_017e:079a), always;
+                // with a redraw flag up (DS:A4C6 picture, A4C9 sprite, A4CB / A4CC / A4CE: Curse's five, without
+                // Curse's DS:47FB test) the view tpov_0174:0034 and the position line tpov_0151:316a are drawn, the
+                // flags cleared and the wall ahead DS:89DA ($C04E) read again (tpov_017e:0697). A SAVE to $C04B-$C04D
+                // raises the position flag (DS:A4CC, tpov_007d:0ec7; EclMemory.Write), so a script that moved the party
+                // sees both fresh after it (survey-sotsb.md §3.3). The accessors :0697 / :079a are PoR's 0x2ED72 /
+                // 0x2EE71 on the map (on the map: the same bytes); off the map they wrap unless DS:A4C2 is 0 or 0x50
+                // (PoR: block 0 or 10) [?] off-map squares as the host's accessors give them. [?] DS:A4AC (2 bytes
+                // zeroed) and DS:8DB6 := 1: not modelled.
+                Memory.Position.EventByte = EventByteHere();
+                if (Memory.PictureShown || State.SpriteShown || Memory.ViewRedrawFlags != ViewRedraw.None)
+                {
+                    if (Memory.PictureShown || State.SpriteShown)
+                        Ui.RestoreView();
                     Ui.ViewRedrawn();
                     Memory.ViewRedrawFlags = ViewRedraw.None;
                     Memory.PictureShown = false;

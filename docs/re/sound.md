@@ -1056,7 +1056,8 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
 - **The missile's second cue** (`tpov_00c9:2872`, read s154): tune 11 at the entry, then by the item's type (+0x2E):
   42h, 5, 7, 0Ch, 1Eh → tune 11 again; 2, 3, 6 → tune 8; 1Ch, 1Dh → tune 5; any other → tune 8. Curse's sets
   (`Fight.CotabMissileCue`, §6.3) are other numbers: SotSB's item types are its own (`ITEMS` differs). The SotSB
-  fight port needs its own mapping; whether the cue comes before the flight (Curse) was not read here `[?]`.
+  fight uses its own mapping (`Fight.SotsbMissileCue`, s155); the second cue comes before the flight's call, as Curse's
+  (read s155: the code after the cue pushes the flight's arguments).
 - **Engine paths keyed on Curse** that a SotSB port meets (not changed s154; the SotSB fight and Client host are not
   ported): `Fight.MissileFlight` / `CotabMissileCue` (`FightProgram.Cotab`, the item types above), the cast's cues
   (`FightSpells`, game-neutral spell numbers 47 / 51), `ClientPlayer`'s CALL sound (Curse's $B200 only; SotSB's
@@ -1072,19 +1073,79 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
 - Functions (dispatch at +0x349): 0 init with the song (the option list is empty: output and port detected), 1 play
   song N, 2 busy, 3 stop. Outputs (the option names it parses): 0 `psnd` PC speaker, 1 `tsnd` Tandy, 2 `adlib`,
   3 `cms` (Game Blaster), 4 `innov` (SSI-2001), 5 `covox`. With no option the driver **detects** (+0x285D): AdLib,
-  then CMS, Innovation, Covox, then Tandy (two checks, +0x2CC / +0x2E6, not read `[?]`), else the PC speaker. The
+  then CMS, Innovation, Covox, then Tandy (two checks, +0x2CC / +0x2E6, read s155 below), else the PC speaker. The
   program passes no option, so the music plays on the best device found, **whatever the configured letter**, unless
   sound is off (mode 5). The driver reprograms PIT channel 0 itself (+0x30F / +0x324).
+
+Read s155 (addresses: CS offsets, block 1 offset = CS − 0x100; DS = block offset 0x2A00; Ghidra project of block 1
+made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outside the repo; E: `sotsb_music_oracle.py`):
+
+- **Detection** (CS:285D, the output number in DS:022E): AdLib (CS:2584 / 2550: port 388h read 200 times, each read
+  must be 0, 2, 4 or 6, an idle OPL2 status), CMS (CS:2616 at 220h..260h: a byte written to base+6 reads back at
+  base+0Ah), Innovation (CS:273F at 280h..2E0h: the SID's +1Bh read 3000 times, counted `[?]`), Covox (CS:280F,
+  not read `[?]`), the Tandy (CS:02CC: the model byte F000:FFFE = FDh, a PCjr; CS:02E6: FC00:0000 = 21h, a Tandy
+  1000), else the speaker. Only the speaker sets the mono flag DS:0260. The probes write to the other cards' ports
+  before the output's init. A machine with an AdLib plays the AdLib (DOSBox-X's default machine has one, so it
+  would; not run `[?]`).
+- **Init** (function 0): the output's init (CS:1FFF: everything off, the gate DS:04BA = 1; Tandy: port 61h |= 60h),
+  the voices untimed, no repeat (DS:0276 = −1), PIT channel 0 mode 3 with divisor **4000h** (72.8 interrupts a second,
+  the BIOS clock runs 4× fast meanwhile) and INT 1Ch hooked (CS:2941, its 32-bit counter CS:293D cleared); the
+  output's 8 instrument parts read from the `GLBR` library (outputs 2..5 only, CS:2109); the `SLBR` song library at
+  file offset **1B2h** (a constant of the init; the `GLBR` size field holds the same), the tick routine set.
+- **INT 1Ch** (CS:2993): the counter + 1; on an even count the sequencer (CS:098A) with the counter; chains the old
+  vector. So the sequencer runs at 36.4 Hz on a clock of 72.8 Hz.
+- **Play** (function 1): song 0..2 picks an AdLib set-up (DS:0000's byte, CS:2141, AdLib only), then **song 0** of
+  the library starts (CS:0948: stop everything, start, the repeat word restored to −1): the start time is the counter,
+  read until it is not 0 (the first interrupt). **No repeat**: when every voice has ended the output is silenced; the
+  song lasts **6151 interrupts (84.5 s)**. Busy (function 2): any of voices 0..4 timed. Stop (function 3): PIT
+  channel 0 back to 65536 and INT 1Ch restored, every voice untimed, everything off (Tandy: port 61h &= 9Fh).
+- **The song file** (block 2): `GLBR` library (magic, u32 size 1B2h, word −1, part count 31, the parts' sizes as
+  big-endian words, the parts): parts 8·(output − 2) .. +7 are one output's instruments (0–7 AdLib, 12 bytes: two
+  bytes then the OPL2 operator registers; 8–15 CMS, 18 bytes; 16–23 Innovation and 24–30 Covox, 8 bytes; Covox's 8th
+  part is missing: its read fails silently, the error routine CS:0230 being empty, and what the Covox then plays is `[?]`). Then `SLBR` library (magic,
+  u32 size, song count byte, a byte, then count + 1 big-endian offsets from the table's end): one song.
+- **A song**: +0 tempo word (big-endian; ignored: CS:0621 returns the constant **76h** as every voice's divisor), +2
+  volume (7Fh), +3 part count (4), +4 the parts' big-endian offsets from +0Eh. The speaker (mono) plays part 0 on
+  voice 0; every other output plays parts 1..count−1 on voices 0.. (3 here). AdLib can add echo voices (DS:0303,
+  set by CS:0F2C, voices 3..5 delayed) `[?]`.
+- **Events**: byte pairs. First byte 0..7Fh a note (semitone n % 12 of octave n / 12; octave 5 is the tables'),
+  80h a rest, FFh the part's end; above 80h a control read until the next note: **81h** silences the voice and gives
+  it its instrument (CS:229E: the voice's own, voice 1 for voices 4..; outputs 2..5 only), **84h** volume 7Fh
+  (whatever its second byte), any other (82h, 83h, 87h, 88h in the song) is skipped. The second byte of a note or
+  rest is its **duration** (CS:0629): 6900h >> (d & 7), bit 3 dotted (half, × 3), bits 4–5 k = 2, 4, 6: × k / (k + 1)
+  (each step in 16 bits), in 1/76h interrupts: the voice's time grows by the quotient, a remainder accumulates and
+  carries one interrupt. Bit 6: tied (the next note does not sound again). A note equal to the next event's first byte
+  (not tied) is released one interrupt early (time − 1, then a release tick).
+- **Sequencer** (CS:098A, 6 voice records of 14 bytes at DS:02AF: time u32, stream far pointer, divisor, remainder,
+  volume, state 0 release due / 1 sounding / 2 tied / 3 silent): for each timed voice whose time ≤ the counter, as
+  above; a note sounds unless the voice is tied (a sounding one is silenced first) at the voice's volume.
+- **Speaker** (output 0, voice 0 only): PIT count = DS:0230's table (12 words) shifted by the octave − 5 (left at most
+  4), written as 43h = B6h, 42h low, 42h high, 61h = (61h & FCh) | 3; off: 61h & FCh. **Tandy** (output 1, channels
+  0..2 from DS:0248's table, channel 3 from the speaker's): the count shifted likewise, then halved while ≥ 400h; C0h
+  gets 80h | ch << 5 | count & 0Fh, count >> 4 & 3Fh (tone channels), 90h | ch << 5 | (15 − (volume >> 3)); off:
+  count 0 at attenuation 15. Neither writes anything between events.
+- E: `tools/scripts/sotsb_music_oracle.py` runs block 1 under unicorn (function 0, counter 1, function 1, then INT 1Ch
+  until function 2 says 0), the detection answered as each card answers (the Innovation probe is not satisfied by the
+  model `[?]`; Covox not modelled). Fixture `sotsb/program-v1.30/title_music.json`: speaker, Tandy, AdLib and CMS
+  runs, 6151 interrupts each.
 - The title `tpov_0047:0571` (called from root:01B6 at the start, root:03AE later): command 255 (the effects' timer
   out), DS:741E = 1 (Ctrl-S ignored); unless mode 5: load both blocks (`tpov_004b:0088`, the DAX loader, ids 1 and
   2), init (`tpov_004b:0246`, saves port 61h) and play song 0 (`tpov_004b:02b9`); then the title pictures with their
   waits (`tpov_0047:0000`, 15 / 50 / 50 / 60 / 80; a key ends them early `[?]`); `tpov_0047:006f`: unless mode 5,
   stop (function 3, port 61h restored) and free; DS:741E = 0. The install CS:00CB comes before the first title
   (root:0196) and after the second (root:03B3).
-- **Not in the module or the engine** (s154): the song format (`GLBR` parts, instruments, events), the driver's
-  sequencer and every output's synthesis are not read `[?]`. `audio/dos/pcsound.json` has no place for it and no
-  schema was made; the Client's title is silent where the program plays this music. Whether the song loops until the
-  title ends, and its tempo, `[?]`.
+- Read s155: the init (`tpov_004b:0246`) calls function 0 with the song's far address and the play
+  (`tpov_004b:02b9`) function 1 with 0, right after it (nothing between: the play starts at counter 1, as the
+  oracle runs it). The waits (`tpov_0047:0000`) poll a key (root:7299) until DOS time (root:5E6B: hundredths from
+  Get Time) passes n × 100: n **DOS** seconds, and DOS time runs 4× fast while the music's PIT rate is set, so the
+  five waits are 3.75 / 12.5 / 12.5 / 15 / 20 s, **63.75 s** plus the picture loads (root:2CD8) and `tpov_0047:029c`:
+  the title (with no key) most likely stops the 84.5 s song at about 64 s through function 3 `[?]` (not measured).
+  The picture loads go through the DAX loader root:6D00, which sends effect commands 0 and 1 (§9.3) with the
+  effects' timer out: whether command 0's tune-0 programming writes 61h / C0h outside a tick, and so cuts the
+  music's sounding note, was not checked `[?]`.
+- **Ported** (s155) for the speaker and the Tandy (§9.6). **Not ported** `[?]`: the AdLib, CMS, Innovation and Covox
+  outputs (their note, instrument and echo routines, within CS:0BE0 – CS:1FFE) and their synthesis (the engine has no
+  OPL2 or SAA1099 synthesis); their port streams are in the fixture for a later port.
 
 ### 9.6 Module and engine
 
@@ -1093,3 +1154,13 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
   as for Curse (the unit from `commands`, the words from the file), so the Client plays SotSB's effects as Curse's
   (start-up install, no auto-stop wait, `SoundCallTimeline`). No Client change.
 - `EncounterHost`: Curse's COMBAT brackets also for the SotSB profile (§9.3).
+- **Title music** (s155): `SotsbSound.WriteMusic` (the importer's step) writes `audio/dos/music.json`
+  (`MusicDocument`, `driver` `sotsb-1.3`): block 2 whole (`song`) and what the driver's code holds, found by its code
+  in block 1 (`SotsbSound.MusicFrom`): `songLibrary` 1B2h, the two pitch tables, `wholeNote` 6900h, `tempoDivisor`
+  76h, `timerDivisor` 4000h. `GameModule.Music()` reads it. `SotsbMusicDriver` (GoldBox.Core `Sound/SotsbMusic.cs`)
+  is functions 0–3 and the INT 1Ch handler for the speaker and the Tandy; `SotsbMusicPlayer` renders it through
+  `PcSpeakerSynth` / `Sn76489Synth`. E: `SotsbMusicTests` (the init's output writes, the play's, then every
+  interrupt to the song's end, against the fixture: both devices match). `goldbox-tools sotsb-music GAMEDIR OUT.wav
+  [--tandy]` renders it. **The Client does not play it**: the Client has no SotSB title (the SotSB host is not
+  ported), so no hook was placed; which device the title should use (the program's detection would pick an AdLib if
+  present, which the engine cannot play) is open.

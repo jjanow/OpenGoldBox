@@ -41,6 +41,11 @@ public sealed partial class EffectHandlers
     {
         if (Cotab && CotabHandler(id, c, node, removed))
             return;
+        if (Sotsb)
+        {
+            SotsbHandler(id, c, node, removed);
+            return;
+        }
         if (EmptyHandlers.Contains(id))
             return;
         var rec = F.Record(c);

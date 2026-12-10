@@ -52,6 +52,11 @@ COTAB_SINGLE = {
 }
 
 
+# The title screen's strings (main program, root:008b), found by their readers, not by Curse's bytes.
+TITLE_KEYS = ['PartyMsg.StartWord', 'PartyMsg.SotsbTitleLine1', 'PartyMsg.SotsbTitleLine2', 'PartyMsg.TitlePrompt',
+              'PartyMsg.TitleWords', 'PartyMsg.SotsbDemoPrompt']
+
+
 def find(folder, name):
     for f in os.listdir(folder):
         if f.lower() == name.lower():
@@ -197,8 +202,33 @@ def main():
         hs = hits(si, pstr(ci, o))
         if len(hs) == 1:
             img[k] = (hs[0], 'content')
-        else:
+        elif k not in TITLE_KEYS:
             left[k] = f'image: {len(hs)} copies [?]'
+    # The main program's title screen (root:008b, s155): its own words, found by their readers in the code segment
+    # (mov di,imm / push cs / push di): the start word ParamStr(1) is compared with (then jz/jnz), the two title lines
+    # (string copy, then the write at column 10, rows 0x16 / 0x17), the title menu's prompt and words (copied, then the
+    # menu's colours 13, 10, 15; the first such menu is the title's, the second the demo loop's prompt with the same words).
+    def rx(pat):
+        return [m for m in re.finditer(pat, si[:0x1000], re.S)]
+    title = {}
+    sw = rx(rb'\xbf(..)\x0e\x57\x9a....[\x74\x75]')
+    lines = rx(rb'\xb0\x00\x50\xb0([\x16\x17])\x50\xb0\x00\x50\xb0\x0a\x50\x8d\x7e.\x16\x57\xbf(..)\x0e\x57')
+    menus = rx(rb'\xbf(..)\x0e\x57\x9a....\x8d\x7e.\x16\x57\xbf(..)\x0e\x57\x9a....\xb0\x0d\x50\xb0\x0a\x50\xb0\x0f\x50')
+    w = lambda b: b[0] | b[1] << 8
+    if len(sw) == 1:
+        title['PartyMsg.StartWord'] = (w(sw[0].group(1)), 'compared with ParamStr(1)')
+    if [m.group(1) for m in lines] == [b'\x16', b'\x17']:
+        title['PartyMsg.SotsbTitleLine1'] = (w(lines[0].group(2)), 'title screen, row 0x16')
+        title['PartyMsg.SotsbTitleLine2'] = (w(lines[1].group(2)), 'title screen, row 0x17')
+    if len(menus) == 2 and menus[0].group(2) == menus[1].group(2):
+        title['PartyMsg.TitlePrompt'] = (w(menus[0].group(1)), 'title menu prompt')
+        title['PartyMsg.TitleWords'] = (w(menus[0].group(2)), 'title menu words')
+        title['PartyMsg.SotsbDemoPrompt'] = (w(menus[1].group(1)), 'the demo loop\'s menu prompt (the same words)')
+    for k in TITLE_KEYS:
+        if k in title and printable(si, title[k][0]):
+            img[k] = title[k]
+        else:
+            left[k] = 'title screen reader not found [?]'
 
     for k, (off, how) in found.items():
         print(f'        ["{k}"] = 0x{off:X},' + (f' // {how}' if how != 'content' else ''))

@@ -197,3 +197,49 @@ public sealed record CotabAmigaSampleDocument
     public int Rate { get; init; }
     public required byte[] Data { get; init; }
 }
+
+/// <summary>
+/// <c>audio/dos/music.json</c> (docs/module-format.md §10a, docs/re/sound.md §9.5): Secret of the Silver Blades' title
+/// music, read from <c>SOUND.DAX</c>: the song file (block 2, base64) and the numbers of the music driver's code
+/// (block 1) the engine's port of it reads (<see cref="SotsbMusicImage"/>).
+/// </summary>
+public sealed record MusicDocument
+{
+    public const string RelativePath = "audio/dos/music.json";
+
+    /// <summary>The driver the engine runs (<c>sotsb-1.3</c>: <see cref="SotsbMusicDriver"/>).</summary>
+    public required string Driver { get; init; }
+    public required byte[] Song { get; init; }
+    public int SongLibrary { get; init; }
+    public required int[] SpeakerPitches { get; init; }
+    public required int[] TandyPitches { get; init; }
+    public int WholeNote { get; init; }
+    public int TempoDivisor { get; init; }
+    public int TimerDivisor { get; init; }
+    public SourceRef? Source { get; init; }
+
+    public const string DriverSotsb13 = "sotsb-1.3";
+
+    public static MusicDocument From(SotsbMusicImage d) => new()
+    {
+        Driver = DriverSotsb13,
+        Song = d.Song,
+        SongLibrary = d.SongLibrary,
+        SpeakerPitches = d.SpeakerPitches,
+        TandyPitches = d.TandyPitches,
+        WholeNote = d.WholeNote,
+        TempoDivisor = d.TempoDivisor,
+        TimerDivisor = d.TimerDivisor,
+        Source = new SourceRef { Container = "SOUND.DAX" },
+    };
+
+    /// <summary>The driver's data; an unknown driver or a song outside the file fails.</summary>
+    public SotsbMusicImage ToImage()
+    {
+        if (Driver != DriverSotsb13)
+            throw new FormatException($"{RelativePath}: unknown music driver '{Driver}'");
+        var d = new SotsbMusicImage(Song, SongLibrary, SpeakerPitches, TandyPitches, WholeNote, TempoDivisor, TimerDivisor);
+        d.Validate();
+        return d;
+    }
+}

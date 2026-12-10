@@ -176,7 +176,9 @@ public sealed class ClientResources
             Spells = program?.Spells(),
             HallTexts = new HallText(program),
             Training = training,
+            // SotSB: its level tables are not read [?] (sotsb-program-tables.md): none, rather than Curse's.
             NextLevelOf = training is not null ? c => NextLevel.Of(c, training)
+                : dir.Game == GoldBox.Data.Games.GameProfiles.Sotsb ? null
                 : GoldBox.Characters.CotabProgram.FromContent(dir) is { } kit ? c => NextLevel.OfCotab(c, kit) : null,
             HallDefaults = program is null ? null
                 : [.. Enum.GetValues<TrainingHall.Entry>().Select(e => PorTrainingTables.MenuDefault(program, e) ?? true)],

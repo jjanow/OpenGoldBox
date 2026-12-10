@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MusicDocument",
+  "type": "object",
+  "properties": {
+    "driver": {
+      "type": "string"
+    },
+    "song": {
+      "type": "string"
+    },
+    "songLibrary": {
+      "type": "integer"
+    },
+    "speakerPitches": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "tandyPitches": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "wholeNote": {
+      "type": "integer"
+    },
+    "tempoDivisor": {
+      "type": "integer"
+    },
+    "timerDivisor": {
+      "type": "integer"
+    },
+    "source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "container"
+      ]
+    }
+  },
+  "required": [
+    "driver",
+    "song",
+    "speakerPitches",
+    "tandyPitches"
+  ]
+}

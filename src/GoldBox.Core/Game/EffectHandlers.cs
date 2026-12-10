@@ -333,9 +333,11 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Trigger(int trigger, EclCharacter c, FightState fight)
     {
         _fight = fight;
-        if (trigger == FightRules.TriggerDefenderAc && !Cotab)
+        if (trigger == FightRules.TriggerDefenderAc && !Cotab && !Sotsb)
             RecalculateStats(c);
-        if (!(Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
+        if (Sotsb && SotsbResistClasses.Contains(trigger))
+            Diag("[?] SotSB magic resistance tpov_0145:01e1 (classes 6 and 9) not ported");
+        if (!(Sotsb ? SotsbClasses : Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
             return; // no list for the class: nothing runs (tpov_00e3:0414 returns too)
         foreach (var id in ids)
             TriggerEffect(c, id);
@@ -355,17 +357,23 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Terrain(EclCharacter c, FightState fight)
     {
         _fight = fight;
-        if (Cotab)
+        if (Sotsb)
+            TerrainSotsb(c, false); // SotSB's end of round as Curse's `[?]` (tpov_0089:0f61 not read): tpov_0145:0c52(0, c)
+        else if (Cotab)
             TerrainCotab(c, false); // tpov_0057:09b3: tpov_00e3:0e47(0, c)
         else
             TerrainCheck(c);
     }
 
-    /// <summary>Curse's <c>tpov_00e3:0e47(moved, c)</c> (<see cref="TerrainCotab(EclCharacter, bool)"/>).</summary>
+    /// <summary>Curse's <c>tpov_00e3:0e47(moved, c)</c> (<see cref="TerrainCotab(EclCharacter, bool)"/>); SotSB's
+    /// <c>tpov_0145:0c52</c> (<see cref="TerrainSotsb"/>) when <see cref="Sotsb"/>.</summary>
     public void TerrainCotab(EclCharacter c, FightState fight, bool moved)
     {
         _fight = fight;
-        TerrainCotab(c, moved);
+        if (Sotsb)
+            TerrainSotsb(c, moved);
+        else
+            TerrainCotab(c, moved);
     }
 
     // ---- The trigger of one effect (0x2B04A) -------------------------------------------------------------------------
@@ -832,6 +840,8 @@ public sealed partial class EffectHandlers : IFightEffects
         CurrentCharacter = () => rules.Memory.Party?.Current;
         if (Cotab)
             rules.CotabEffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
+        else if (Sotsb)
+            rules.SotsbEffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
         else
             rules.EffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
     }

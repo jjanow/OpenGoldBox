@@ -38,6 +38,13 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     public int Classes { get; init; } = 8;
     /// <summary>The last race of the thief race table (PoR and Curse 7, SotSB 6: its Dexterity table follows race 6's row).</summary>
     public int ThiefLastRace { get; init; } = ThiefRaceTable.LastRace;
+    /// <summary>The last race of the race / class list (<c>rules/creation.json</c>; Curse 7, SotSB 6: its row 7 is
+    /// other data). In the game's own race codes.</summary>
+    public int CreationLastRace { get; init; } = CreationDocument.LastRace;
+    /// <summary>The slot-gain tables' last level and spell levels per level (Curse 12 and 5, SotSB 18 and 7: in both the
+    /// tables are the experience rows' bytes that are not levels 2.. longints).</summary>
+    public int SlotGainLastLevel { get; init; } = SlotGainTable.LastLevel;
+    public int SlotGainSpellLevels { get; init; } = SlotGainTable.SpellLevels;
 }
 
 public static class PorRulesProfiles
@@ -67,16 +74,20 @@ public static class PorRulesProfiles
 
     /// <summary>
     /// Secret of the Silver Blades DOS v1.3: the tables located so far (docs/re/sotsb-program-tables.md): 117 spell ids,
-    /// classes 0..6, levels to 18 (experience rows of 0xBB bytes, THAC0 19 bytes per class, saves 0x5A), thief races 1..6.
+    /// classes 0..6, levels to 18 (experience rows of 0xBB bytes, THAC0 19 bytes per class, saves 0x5A, slot gains 7
+    /// spell levels for levels 2..18), thief races 1..6, the race / class list races 1..6 (SotSB's race codes). No
+    /// turn-undead table (the game has no turning: §5).
     /// </summary>
     public static PorRulesProfile Sotsb13 { get; } = new("sotsb-1.3",
     [
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
-        RandomItemsDocument.RelativePath,
+        AiStepsDocument.RelativePath, RandomItemsDocument.RelativePath, CreationDocument.RelativePath,
+        CombatMapDocument.RelativePath,
     ], SpellCount: 117)
     {
         ExperienceStride = 0xBB, ExperienceLastLevel = 18, Thac0Levels = 19, SaveStride = 0x5A, SaveLastLevel = 18,
-        ThiefLastLevel = 18, Classes = 7, ThiefLastRace = 6,
+        ThiefLastLevel = 18, Classes = 7, ThiefLastRace = 6, CreationLastRace = 6, SlotGainLastLevel = 18,
+        SlotGainSpellLevels = 7, CombatMap = CombatMapOffsets.Sotsb13,
     };
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13];
@@ -300,8 +311,8 @@ public static class PorRulesTables
         {
             Class = t.Class,
             DsOffset = t.DsOffset,
-            Levels = [.. Span(SlotGainTable.FirstLevel, SlotGainTable.LastLevel).Select(l => new SlotGainLevel
-                { Level = l, Gains = U8s(ds, t.DsOffset + SlotGainTable.SpellLevels * l + 1, SlotGainTable.SpellLevels) })],
+            Levels = [.. Span(SlotGainTable.FirstLevel, shape.SlotGainLastLevel).Select(l => new SlotGainLevel
+                { Level = l, Gains = U8s(ds, t.DsOffset + shape.SlotGainSpellLevels * l + 1, shape.SlotGainSpellLevels) })],
         }).ToList(),
         MageSlotRows = mageSlotRows is { } mr
             ? new SlotRowsTable { DsOffset = mr.Offset, Bytes = U8s(ds, mr.Offset, mr.Length) } : null,
@@ -309,7 +320,8 @@ public static class PorRulesTables
         };
     }
 
-    /// <summary>Curse's race / class list at <paramref name="b"/> (race × 14: count, ids), races 1..7.</summary>
+    /// <summary>The race / class list at <paramref name="b"/> (race × 14: count, ids), races 1..the profile's last
+    /// (Curse 7, SotSB 6), in the game's race codes.</summary>
     /// <exception cref="FormatException">A row's count is over 13.</exception>
     public static CreationDocument DecodeCreation(byte[] ds, int b, string profile) => new()
     {
@@ -317,7 +329,7 @@ public static class PorRulesTables
         ClassesByRace = new ClassesByRaceTable
         {
             DsOffset = b,
-            Races = [.. Span(CreationDocument.FirstRace, CreationDocument.LastRace).Select(r =>
+            Races = [.. Span(CreationDocument.FirstRace, PorRulesProfiles.ForRules(profile).CreationLastRace).Select(r =>
             {
                 int at = b + CreationDocument.RowSize * r, n = ds[at];
                 if (n >= CreationDocument.RowSize)
@@ -509,10 +521,11 @@ public static class PorRulesTables
                 }
                 break;
             case CreationDocument cr:
-                w.Count("races", cr.ClassesByRace.Races.Count, CreationDocument.LastRace - CreationDocument.FirstRace + 1);
+                int lastRace = PorRulesProfiles.ForRules(cr.Profile).CreationLastRace;
+                w.Count("races", cr.ClassesByRace.Races.Count, lastRace - CreationDocument.FirstRace + 1);
                 foreach (var r in cr.ClassesByRace.Races)
                 {
-                    w.Range("race", r.Race, CreationDocument.FirstRace, CreationDocument.LastRace);
+                    w.Range("race", r.Race, CreationDocument.FirstRace, lastRace);
                     int room = CreationDocument.RowSize - 1 - r.Classes.Length;
                     if (room < 0 || r.Padding is { } rp && rp.Length != room)
                         throw w.Error($"race {r.Race}: {r.Classes.Length} classes and {r.Padding?.Length ?? 0} padding bytes do not fill {CreationDocument.RowSize - 1}");
@@ -607,15 +620,16 @@ public static class PorRulesTables
             w.Count("classLevels", cl.Levels.Length, ClassLevelTable.Classes);
             w.U8s(cl.DsOffset, cl.Levels, "classLevels");
         }
+        var gainShape = PorRulesProfiles.ForRules(l.Profile);
         foreach (var t in l.SlotGains ?? [])
         {
             w.Range("slotGains class", t.Class, 0, 7);
-            w.Count($"slotGains class {t.Class} levels", t.Levels.Count, SlotGainTable.LastLevel - SlotGainTable.FirstLevel + 1);
+            w.Count($"slotGains class {t.Class} levels", t.Levels.Count, gainShape.SlotGainLastLevel - SlotGainTable.FirstLevel + 1);
             foreach (var g in t.Levels)
             {
-                w.Range($"slotGains class {t.Class} level", g.Level, SlotGainTable.FirstLevel, SlotGainTable.LastLevel);
-                w.Count($"slotGains class {t.Class} level {g.Level}", g.Gains.Length, SlotGainTable.SpellLevels);
-                w.U8s(t.DsOffset + SlotGainTable.SpellLevels * g.Level + 1, g.Gains, $"slotGains class {t.Class} level {g.Level}");
+                w.Range($"slotGains class {t.Class} level", g.Level, SlotGainTable.FirstLevel, gainShape.SlotGainLastLevel);
+                w.Count($"slotGains class {t.Class} level {g.Level}", g.Gains.Length, gainShape.SlotGainSpellLevels);
+                w.U8s(t.DsOffset + gainShape.SlotGainSpellLevels * g.Level + 1, g.Gains, $"slotGains class {t.Class} level {g.Level}");
             }
         }
         // The raw rows run on into the tables after them (the saves DS:45BE among them): a byte another table of this

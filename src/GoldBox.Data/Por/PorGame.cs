@@ -88,12 +88,13 @@ public sealed partial class PorGame
             List = () => memory.Party?.Members ?? [],
             CurrentCharacter = () => memory.Party?.Current,
             ExperienceTable = kit?.Experience,
-            Cotab = kit?.Program == FightProgram.Cotab,
+            // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them nothing of Curse's is read for it [?].
+            Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
             CotabClassLevels = kit?.CotabClassLevels,
         };
         // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
         Action<EclCharacter>? cotabClassRecalc = null, cotabThiefSkills = null;
-        if (kit is { Program: FightProgram.Cotab })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
             kit.CotabThiefSkills = cotabThiefSkills = c =>
             {
                 if (Vm.CotabThiefSkills is { } t)
@@ -101,7 +102,7 @@ public sealed partial class PorGame
                 else
                     Vm.Diagnostics.Add("[?] Curse's thief skills tpov_00fe:0aea need its program (--cotab DIR)");
             };
-        if (kit is { Program: FightProgram.Cotab })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
             kit.CotabClassRecalc = cotabClassRecalc = c =>
             {
                 if (Vm.CotabClassRecalc is { } r)
@@ -126,7 +127,7 @@ public sealed partial class PorGame
         FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
         // Curse's program PoR's START 0x1758 stands in [?].
-        if (kit is { Program: FightProgram.Cotab })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
             kit.Recalculate = c =>
             {
                 if (Vm.CotabStatRecalc is { } r)
@@ -179,6 +180,10 @@ public sealed partial class PorGame
         front.Target = Encounter;
         if (content.Game == GameProfiles.Cotab)
             WireCotab();
+        // SotSB's LoadChar / ADDNPC / DESTROY ITEMS recalculations read the program's data segment: a game folder's
+        // START.EXE (an imported module does not carry it: the hooks stay unset, with a diagnostic where they run).
+        if (content.Game == GameProfiles.Sotsb)
+            Sotsb.SotsbProgram.RecalcFor(content)?.Attach(Vm);
         player.ConfigureVm?.Invoke(Vm);
     }
 
@@ -644,6 +649,14 @@ public sealed partial class PorGame
         return new Backdrop(P(d.Sky), P(d.Horizon1), P(d.Horizon2), P(d.Ground));
     }
 
+    /// <summary>
+    /// Curse's EGA backdrop with the SKY pictures: Curse, and SotSB, whose backdrop <c>tpov_017e:017b</c> is Curse's draw
+    /// with its cells moved (sky list DS:0AA8, SKY 250–252 in DS:89E8 / 89EC / 89F0; sotsb-view3d.md §5). SotSB's redraw
+    /// <c>tpov_0174:0034</c> reads the sky cell and the square's event byte at each redraw: no latch is modelled `[?]`.
+    /// </summary>
+    private bool UsesSkyPictures =>
+        GoldBox.Core.Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+
     /// <summary>Draws the 88×88 view (3D or area map) with its top-left pixel at (x, y). Nothing without a 3D map.</summary>
     public void DrawView(IndexedFrame f, int x, int y, bool areaMap)
     {
@@ -652,7 +665,7 @@ public sealed partial class PorGame
         var p = Memory.Position;
         if (areaMap)
             ViewRaster.DrawAreaMap(f, x, y, View3D.ComposeAreaMap(map, p.X, p.Y, p.Facing, Art.Symbols.Bases[4]), Art.Symbols);
-        else if (GoldBox.Core.Explore.CotabPictures.Applies(Memory) && Art.BackdropBase is null && Content.Picture("SKY", 252) is not null)
+        else if (UsesSkyPictures && Art.BackdropBase is null && Content.Picture("SKY", 252) is not null)
         {
             DrawCotabBackdrop(f, x, y, p.Facing);
             ViewRaster.DrawSymbols(f, x, y, View3D.Compose(map, p.X, p.Y, p.Facing, Art.Layout, Art.Walls), Art.Symbols, masked: true);

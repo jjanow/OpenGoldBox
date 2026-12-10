@@ -78,7 +78,13 @@ public static class FightPlacement
             // tpov_005d:1030: the 3D arena while the area word 0x1CC ($4BE6, the view flag) is not 0, else the wilderness.
             // DS:75A7 (round) = 0 and DS:75A8 = 15 (tpov_005d:1c3b).
             fight.State.RoundLimit = Fight.CotabIdleRounds;
-            if (area.ViewMode == 1)
+            // SotSB (tpov_0097:094b): the same test, but its outdoor builder tpov_0097:0939 is empty: the arena keeps
+            // what GetMem gave (header bytes 4–6 only) `[?]`; here it stays as reset. Its 3D builder tpov_0097:0875 is
+            // Curse's tpov_005d:08cd with its DS cells moved (read s155).
+            if (fight.Sotsb && area.ViewMode != 1)
+            {
+            }
+            else if (area.ViewMode == 1)
                 ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? throw new ArgumentException("a 3D fight needs the map", nameof(area)),
                     area.PartyX, area.PartyY, fight.Random);
             else

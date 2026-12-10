@@ -1,0 +1,160 @@
+using GoldBox.Core.Ecl;
+
+namespace GoldBox.Core.Game;
+
+/// <summary>
+/// The square types the cloud spells write and read (docs/re/sotsb-party.md §4b "The cloud spells"): Curse's stinking
+/// cloud 0x1E, cloudkill 0x1C and body 0x1F; SotSB's 0x1D, 0x1B and two body types 0x1C / 0x1E (its spells
+/// <c>tpov_0113:29c5</c> / <c>:4f39</c> test both where Curse's test 0x1F).
+/// </summary>
+public sealed record CloudTerrains(byte Stinking, byte Cloudkill, byte BodyA, byte BodyB)
+{
+    public static CloudTerrains Cotab { get; } = new(0x1E, 0x1C, 0x1F, 0x1F);
+    public static CloudTerrains Sotsb { get; } = new(CombatMap.SotsbStinkingCloud, CombatMap.SotsbCloudkill, 0x1C, 0x1E);
+
+    public bool IsBody(int t) => t == BodyA || t == BodyB;
+}
+
+public sealed partial class EffectHandlers
+{
+    /// <summary>
+    /// The cells of a new cloud (Curse's <c>tpov_00c2:27eb</c> / <c>:4f95</c>, SotSB's <c>tpov_0113:29c5</c> /
+    /// <c>:4f39</c>: the same loop with <paramref name="types"/>): for cell i = 1..count (<paramref name="cells"/>) the
+    /// slot there is kept; a cell whose terrain is not 0 and whose move cost is not 0xFF is clouded. The terrain kept
+    /// under it is its own, except:
+    /// <list type="bullet">
+    /// <item>Stinking Cloud (<paramref name="kill"/> false): under a stinking cloud, the kept terrain of the last cell
+    /// of any other node of <paramref name="own"/> on the square that is clouded and is not itself a stinking cloud;</item>
+    /// <item>Cloud Kill: under a stinking cloud, from the first node of <paramref name="first"/> (in list order) with
+    /// such a cell whose kept terrain is neither cloud, the last such cell; under a cloudkill the same over
+    /// <paramref name="own"/> (the new node skipped);</item>
+    /// <item>under a body (with bodies on the map): the terrain of the last body entry on the cell (the entry's pointer
+    /// not tested `[?]`).</item>
+    /// </list>
+    /// Clouded cells on the arena get the cloud's type (stinking or cloudkill). Returns the slots (index 1..count).
+    /// </summary>
+    public static int[] LayCloud(CombatMap map, CotabCloud cloud, int[] cells, IReadOnlyList<CotabCloud> own,
+        IReadOnlyList<CotabCloud> first, CloudTerrains types, bool kill)
+    {
+        int count = cells.Length - 1;
+        var slots = new int[count + 1];
+        for (int i = 1; i <= count; i++)
+        {
+            var (x, y) = cloud.Cell(cells, i);
+            var (slot, terrain) = map.Contents(x, y);
+            slots[i] = slot;
+            cloud.Used[i] = terrain != 0 && map.Tables.Cost(terrain) != 0xFF;
+            if (!kill && terrain == types.Stinking)
+            {
+                foreach (var other in own)
+                {
+                    if (ReferenceEquals(other, cloud))
+                        continue;
+                    for (int j = 1; j <= count; j++)
+                        if (other.Used[j] && other.Cell(cells, j) == (x, y) && other.Under[j] != types.Stinking)
+                            terrain = other.Under[j];
+                }
+            }
+            else if (kill && (terrain == types.Stinking || terrain == types.Cloudkill))
+            {
+                bool inFirst = terrain == types.Stinking;
+                var cellsOf = inFirst ? CotabCloud.Cells1 : CotabCloud.Cells2;
+                foreach (var other in inFirst ? first : own)
+                {
+                    if (ReferenceEquals(other, cloud))
+                        continue;
+                    bool found = false;
+                    for (int j = 1; j < cellsOf.Length; j++)
+                        if (other.Used[j] && other.Cell(cellsOf, j) == (x, y)
+                            && other.Under[j] != types.Stinking && other.Under[j] != types.Cloudkill)
+                        {
+                            terrain = other.Under[j];
+                            found = true;
+                        }
+                    if (found)
+                        break;
+                }
+            }
+            else if (types.IsBody(terrain))
+            {
+                foreach (var b in map.Bodies)
+                    if (b is not null && b.X == x && b.Y == y)
+                        terrain = b.Terrain;
+            }
+            cloud.Under[i] = (byte)terrain;
+            if (cloud.Used[i] && CombatArena.InArena(x, y))
+            {
+                cloud.Shown[i] = map.Arena[x, y];
+                map.Arena[x, y] = kill ? types.Cloudkill : types.Stinking;
+            }
+        }
+        return slots;
+    }
+
+    /// <summary>SotSB's record bytes the terrain check reads (CreatureLayout.Sotsb raw offsets): +0xF2 (stinking cloud
+    /// passes when not 0 `[?]` what it is) and +0x15E (bit 3: the same).</summary>
+    public const int SotsbTerrainSkip = 0xF2, SotsbTerrainFlags = 0x15E;
+
+    /// <summary>
+    /// SotSB's terrain check <c>tpov_0145:0c52(moved, c)</c> (docs/re/sotsb-party.md §4b "What 0x1D and 0x1B are"),
+    /// Curse's <see cref="TerrainCotab"/> with SotSB's scan (<see cref="CombatMap.ScanSotsb"/>, direction 8, four out
+    /// bytes) and tests: on a Stinking Cloud square (0x1D) after a move, with +0xF2 = 0, neither effect 0x1F nor 0x63
+    /// and bit 3 of +0x15E clear, a saving throw (type 0, modifier 0): failed, nausea 0x1F for 1d4 + 1; made, coughing
+    /// 0x1E for 1 (the cloud's caster made current for the call as Curse's `[?]` not read for SotSB). On a Cloudkill
+    /// square (0x1B), in play: by the highest level +0xEE (signed) 0–4 dies, 5 unless a save with modifier −4, 6 unless
+    /// a save, 7 and up nothing; the death: the poisoned message, effect 0x37, status 6.
+    /// </summary>
+    public void TerrainSotsb(EclCharacter c, bool moved)
+    {
+        if (c[InPlay] == 0)
+            return;
+        var calls = CotabTerrainCalls ?? this;
+        if (Map is not { } map)
+        {
+            if (InCombat)
+                Diag("[?] SotSB terrain check needs the combat map");
+            return;
+        }
+        byte slot = 0, terrain = 0, stinking = 0, cloudkill = 0;
+        map.ScanSotsb(c, CombatTables.Center, ref slot, ref terrain, ref stinking, ref cloudkill);
+        if (stinking != 0 && moved && c.Record[SotsbTerrainSkip] == 0 && FindEffect(c, 0x1F) is null
+            && FindEffect(c, 0x63) is null && (c.Record[SotsbTerrainFlags] & 0x08) == 0)
+        {
+            bool saved = calls.Save(c, 0, 0);
+            var current = F.Current;
+            var (x, y) = map.Position(c);
+            F.Current = CotabCloudCaster(x, y);
+            if (!saved)
+            {
+                ushort minutes = (ushort)(Dice(1, 4) + 1);
+                calls.AddWithMessage(c, 0x1F, minutes, 0xFF, false, 0, saved, EffectEvent.EffectGained, EffectTexts.Nausea);
+                if (FindEffect(c, 0x1F) is { } node)
+                    calls.Handler(0x1F, c, node);
+            }
+            else
+            {
+                calls.AddWithMessage(c, 0x1E, 1, 0xFF, false, 0, saved, EffectEvent.Coughing, EffectTexts.Coughs);
+                if (FindEffect(c, 0x1E) is not null)
+                    calls.Handler(0x1E, c, null);
+            }
+            F.Current = current;
+        }
+        if (cloudkill != 0 && c[InPlay] != 0)
+        {
+            sbyte level = (sbyte)c[CreatureField.LevelHighest];
+            bool dies = level switch
+            {
+                >= 0 and <= 4 => true,
+                5 => !calls.Save(c, 0, -4),
+                6 => !calls.Save(c, 0, 0),
+                _ => false,
+            };
+            if (dies)
+            {
+                calls.Poisoned(c);
+                calls.AddEffect(c, 0x37, 0, 0xFF, false);
+                calls.Dies(c, 6);
+            }
+        }
+    }
+}

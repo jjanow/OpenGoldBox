@@ -36,6 +36,9 @@ public sealed class FightKit
     public LevelStatsTables? LevelTables { get; init; }
     /// <summary>Whose fight routines the fights follow (<see cref="Fight.Program"/>).</summary>
     public FightProgram Program { get; init; } = FightProgram.Por;
+    /// <summary>SotSB's fight (<see cref="Fight.Sotsb"/>): Curse's routines (<see cref="Program"/> =
+    /// <see cref="FightProgram.Cotab"/>) with SotSB's parts read so far.</summary>
+    public bool Sotsb { get; init; }
 
     /// <summary>Curse's magic-user slot rows (DS:44AB on, <see cref="CotabItemHandler.MageSlotRowsLength"/> bytes) for its
     /// item handler's kind 1 (<see cref="CotabItemHandler"/>); null = not carried (a module): kind 1 is reported and not run,
@@ -112,7 +115,7 @@ public sealed class FightKit
         bool deferStartEffects = false)
     {
         var map = new CombatMap(Tables);
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, CotabClassLevels = CotabClassLevels };
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, CotabClassLevels = CotabClassLevels };
         effects.ExperienceTable = Experience;
         WireLevels(effects, LevelTables, CotabClassRecalc, CotabThiefSkills);
         // The fight start's key reads (START 0x8AB2 from 0xE402 and 0xDFC6): a waiting key is taken and dropped.
@@ -139,6 +142,7 @@ public sealed class FightKit
         {
             Moves = new FightMoves(map),
             Program = Program,
+            Sotsb = Sotsb,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));

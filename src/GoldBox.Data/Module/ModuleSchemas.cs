@@ -43,6 +43,7 @@ public static class ModuleSchemas
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),
         ("cotab-amiga-sound.schema.json", typeof(CotabAmigaSoundDocument)),
+        ("music.schema.json", typeof(MusicDocument)),
         ("amiga-icon-colours.schema.json", typeof(AmigaIconColoursDocument)),
         ("cotab-amiga-palettes.schema.json", typeof(CotabAmigaPalettesDocument)),
         ("amiga-text-pens.schema.json", typeof(AmigaTextPensDocument)),

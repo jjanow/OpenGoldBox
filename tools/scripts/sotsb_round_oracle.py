@@ -5,6 +5,12 @@ Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     sotsb_round_oracle.py GAMEDIR [N] > round.json
     sotsb_round_oracle.py GAMEDIR --movement [N] > round-movement.json
     sotsb_round_oracle.py GAMEDIR --squares 1000 > round-squares.json
+    sotsb_round_oracle.py GAMEDIR --order 600 > round-order.json
+
+``--order`` (s155) is a fourth case set, its own seed, for the fight loop's turn order tpov_0089:0741 (OVR 0xBB2C): a
+creature list DS:7D3C of 1-80 made-up records (link +0x19D, combat pointer +0x1A1, the initiative at combat +3: values
+drawn from a few, so ties are common, sometimes negative), the 72 slots DS:8E2A - 4 + 4k read back after as list
+indices (-1 empty), with RandSeed before and after (the 1d2 of a tie draws).
 
 ``--squares`` (s154) is a third case set, its own seed, for the square scan tpov_018b:0c80: the scan is not trapped;
 each case pokes a made-up map (see TABLES below) and the round start runs whole, then the scan is called once more on
@@ -261,8 +267,62 @@ def squares_cases(n, seed=15401):
     return out
 
 
+ORDER = 0xBB2C            # tpov_0089:0741
+ORDER_SLOTS = 0x8E2A        # DS:8E2A - 4 + 4k, k = 1..0x48 (far pointers)
+
+
+def order_cases(n):
+    rng = random.Random(0x5E3D0141)
+    out = []
+    for _ in range(n):
+        count = rng.choice([1, 2, 3, rng.randint(4, 12), rng.randint(10, 40), rng.randint(60, 80)])
+        pool = rng.sample(range(-3, 21), rng.choice([1, 2, 3, 6]))
+        inits = [rng.choice(pool) for _ in range(count)]
+        out.append({'seed': rng.getrandbits(32), 'initiatives': inits})
+    return out
+
+
+def run_order(o, case):
+    e = o.e
+    e.reset_heap()
+    ptrs = []
+    for v in case['initiatives']:
+        rec = e.alloc(REC)
+        cr = e.alloc(22)
+        e.wb(cr[0] * 16 + cr[1], bytes(22))
+        e.wb(cr[0] * 16 + cr[1] + 3, [v & 0xFF])
+        ptrs.append(rec)
+        e.wb(rec[0] * 16 + rec[1] + COMBAT, cr[1].to_bytes(2, 'little') + cr[0].to_bytes(2, 'little'))
+    for i, rec in enumerate(ptrs):
+        nxt = ptrs[i + 1] if i + 1 < len(ptrs) else (0, 0)
+        e.wb(rec[0] * 16 + rec[1] + 0x19D, nxt[1].to_bytes(2, 'little') + nxt[0].to_bytes(2, 'little'))
+    e.set_dsptr(0x7D3C, ptrs[0])
+    for k in range(0x48):  # garbage the routine must clear
+        e.set_dsw(ORDER_SLOTS + 4 * k, 0x1234)
+        e.set_dsw(ORDER_SLOTS + 4 * k + 2, 0x5678)
+    e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+    e.set_dsw(0x599E, case['seed'] >> 16)
+    e.call(ORDER)
+    index = {(seg, off): i for i, (seg, off) in enumerate(ptrs)}
+    slots = []
+    for k in range(0x48):
+        off, seg = e.dsw(ORDER_SLOTS + 4 * k), e.dsw(ORDER_SLOTS + 4 * k + 2)
+        slots.append(-1 if (off, seg) == (0, 0) else index.get((seg, off), -2))
+    out = dict(case)
+    out['slots'] = slots
+    out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
+    return out
+
+
 def main():
     gamedir = sys.argv[1]
+    if '--order' in sys.argv[2:]:
+        rest = [a for a in sys.argv[2:] if a != '--order']
+        o = RoundOracle(gamedir)
+        res = [run_order(o, c) for c in order_cases(int(rest[0]) if rest else 600)]
+        json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': 'tpov_0089:0741', 'cases': res},
+                  sys.stdout, separators=(',', ':'))
+        return
     movement = '--movement' in sys.argv[2:]
     squares = '--squares' in sys.argv[2:]
     rest = [a for a in sys.argv[2:] if a not in ('--movement', '--squares')]

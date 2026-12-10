@@ -33,6 +33,20 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
     {
         TerrainCount = 66, FeatureSteps = 0x034C, WildClass = 0x0354,
     };
+
+    /// <summary>
+    /// Secret of the Silver Blades DOS v1.3, as <see cref="Sotsb.SotsbProgram.CombatMap"/> reads them from the code
+    /// (docs/re/sotsb-party.md §4b): Curse's placement tables moved by 0x74 with the same bytes, its own direction,
+    /// terrain and icon-cell tables. The terrain table holds 29 entries (0–0x1C: the icon cells follow at
+    /// DS:1B12); the count is 31: entries 0x1D (Stinking Cloud) and 0x1E (a body) are icon size 0's row, which the
+    /// program reads as their terrain bytes (as Curse's 64 and 65), and no other file carries size 0. No wilderness map and no wilderness
+    /// classes (the outdoor arena builder <c>tpov_0097:0939</c> is empty).
+    /// </summary>
+    public static CombatMapOffsets Sotsb13 { get; } = new(0x1A90, 0x1A9E, 0x1B12, 0x0350, 0x0360, 0x0370, 0x0374, 0x037C,
+        0x0384, null)
+    {
+        TerrainCount = 31, FeatureSteps = 0x03C0,
+    };
 }
 
 /// <summary>

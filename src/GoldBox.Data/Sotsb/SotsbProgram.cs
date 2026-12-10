@@ -21,16 +21,34 @@ public sealed record SotsbProgramOffsets
     public int ExperienceStride { get; init; }
     /// <summary>The level-stats tables (<see cref="SotsbProgram.LevelTables"/>), or null.</summary>
     public SotsbLevelTables? LevelTables { get; init; }
-    /// <summary>The race / class list (race × 14: count, class ids; v1.3: DS:4DFF), located, not decoded (its races
-    /// are SotSB's codes 1..6: docs/re/sotsb-program-tables.md §3).</summary>
+    /// <summary>The race / class list (race × 14: count, class ids; v1.3: DS:4DFF), races 1..6 in SotSB's codes
+    /// (docs/re/sotsb-program-tables.md §3).</summary>
     public int? ClassesByRace { get; init; }
+    /// <summary>The combat map's tables (<see cref="SotsbProgram.CombatMap"/>), or null.</summary>
+    public CombatMapOffsets? CombatMap { get; init; }
+    /// <summary>The AI's step pattern table (5 × row + attempt, as PoR's and Curse's; v1.3: DS:032C).</summary>
+    public int? AiSteps { get; init; }
+    /// <summary>The combat map's tables other than the placement ones (<see cref="SotsbProgram.CombatMapTables"/>), or
+    /// null.</summary>
+    public SotsbCombatMapTables? CombatMapTables { get; init; }
 }
+
+/// <summary>
+/// DS offsets of SotSB's combat map tables other than the placement ones (docs/re/sotsb-program-tables.md §3; the
+/// placement offsets are found elsewhere): the direction steps (x at <see cref="Directions"/> + d, y at + 9 + d, as
+/// Curse's; v1.3: DS:1A90), the terrain table (4 bytes per entry; v1.3: DS:1A9E; <see cref="IconCells"/> = terrain + 4·29,
+/// so icon size 0's row holds terrain entries 29 and 30: the count is 29 or 31 `[?]`), the icon cells (8 bytes per size,
+/// dx and dy; v1.3: DS:1B12; sizes 1..4 are Curse's) and the dungeon
+/// arena's feature steps (dx at <see cref="FeatureSteps"/> + k − 1, dy at + 3 + k, k = 1..4, as Curse's DS:034C; v1.3:
+/// DS:03C0). No wilderness class table (Curse's DS:0354): SotSB's overlay has no reader of one.
+/// </summary>
+public sealed record SotsbCombatMapTables(int Directions, int Terrain, int IconCells, int FeatureSteps);
 
 /// <summary>
 /// DS offsets of the tables SotSB's level-stats unit <c>tpov_0164</c> reads (docs/re/sotsb-program-tables.md §4): THAC0
 /// (class × 19 + level), saves (class × 0x5A + level × 5 + save), thief base (level × 8 + skill), thief race (race ×
-/// 8 + skill), thief Dexterity (Dexterity × 5 + skill), and the spell-slot gain tables of classes 0, 3, 4, 5 (level ×
-/// 7 + spell level; the tails of the experience rows, as Curse's, located, not decoded).
+/// 8 + skill), thief Dexterity (Dexterity × 5 + skill), and the spell-slot gain tables of classes 0, 3, 4, 5 in the
+/// routine's order (level × 7 + spell level, levels 2..18; the tails of the experience rows, as Curse's).
 /// </summary>
 public sealed record SotsbLevelTables(int Thac0, int Saves, int ThiefBase, int ThiefRace, int ThiefDex, int[] SlotTables);
 
@@ -54,6 +72,7 @@ public sealed class SotsbProgram
         var (names, count) = spells is { } s ? SpellNamesBase(program, s) : (null, 0);
         var words = ItemWordsBase(program);
         var exp = CotabProgram.ExperienceBase(program);
+        var tables = CombatMapTables(program);
         Offsets = new SotsbProgramOffsets
         {
             Spells = spells,
@@ -66,6 +85,12 @@ public sealed class SotsbProgram
             ExperienceStride = exp?.Stride ?? 0,
             LevelTables = LevelTables(program),
             ClassesByRace = ClassesByRaceBase(program),
+            AiSteps = AiStepsBase(program),
+            CombatMapTables = tables,
+            // The placement offsets with the other tables; both locators must agree.
+            CombatMap = CombatMap(program) is { } cm && (tables is null || (tables.Directions == cm.DirDx
+                && tables.Terrain == cm.Terrain && tables.IconCells == cm.IconDelta && tables.FeatureSteps == cm.FeatureSteps))
+                ? cm : null,
         };
     }
 
@@ -74,6 +99,27 @@ public sealed class SotsbProgram
         dir.Find("START.EXE") is { } exe
             ? new SotsbProgram(new PorProgram(File.ReadAllBytes(exe), dir.Find("GAME.OVR") is { } o ? File.ReadAllBytes(o) : null))
             : null;
+
+    /// <summary>
+    /// LoadChar's recalculations (<see cref="Core.Game.SotsbRecalc"/>, <c>tpov_0151:2141</c> / <c>tpov_0164:0366</c>) on
+    /// this program's data segment with <paramref name="items"/> (the <c>ITEMS</c> table) at DS:7524, or null when the
+    /// level tables are not at v1.30's offsets (the port reads them there).
+    /// </summary>
+    public Core.Game.SotsbRecalc? Recalc(Core.Game.BaseItemTable items) =>
+        Offsets.LevelTables is { Thac0: Core.Game.SotsbRecalc.Thac0, Saves: Core.Game.SotsbRecalc.Saves,
+            ThiefBase: Core.Game.SotsbRecalc.ThiefBase, ThiefRace: Core.Game.SotsbRecalc.ThiefRace,
+            ThiefDex: Core.Game.SotsbRecalc.ThiefDex } t
+        && t.SlotTables.SequenceEqual([Core.Game.SotsbRecalc.ClericGain, Core.Game.SotsbRecalc.PaladinGain,
+            Core.Game.SotsbRecalc.RangerGain, Core.Game.SotsbRecalc.MageGain])
+        && Offsets.Spells == Core.Game.SotsbRecalc.Spells
+            ? Core.Game.SotsbRecalc.Segment(Program.Ds, items)
+            : null;
+
+    /// <summary>The recalculations for <paramref name="content"/> when it is a SotSB game folder (START.EXE, GAME.OVR
+    /// and ITEMS), else null: an imported module does not carry the data segment `[?]`.</summary>
+    public static Core.Game.SotsbRecalc? RecalcFor(Games.IGameContent content) =>
+        content is DaxGameDirectory dir && content.Game == Games.GameProfiles.Sotsb && content.ItemTypes() is { } items
+        && Open(dir) is { } p ? p.Recalc(items) : null;
 
     /// <summary>The program's texts by key (<see cref="SotsbTextCatalog"/>; none unless GAME.OVR is v1.3's), with the
     /// item name words (<see cref="ItemWords"/>) when the catalogue's texts are there.</summary>
@@ -110,6 +156,48 @@ public sealed class SotsbProgram
 
     /// <summary>The text window's page prompt (<see cref="PorProgram.PagePrompt"/>), or null.</summary>
     public string? PagePrompt() => Program.PagePrompt();
+
+    /// <summary>
+    /// Bytes from the piece table back to the sky list: DS:0AD8 − DS:0AA8 (sotsb-view3d.md §2; the redraw
+    /// <c>tpov_0174:0034</c> reads DS:0AA8[area word 0x1FA or 0x1FC]). PoR's list sits 102 bytes before, Curse's 80.
+    /// </summary>
+    public const int SkyListBefore = 0x0AD8 - 0x0AA8;
+
+    /// <summary>
+    /// GAME.OVR offset of the 3D area's command line (a Pascal string in <c>tpov_00d6</c>'s code segment, at
+    /// <c>tpov_00d6:088e</c>; the explore loop <c>tpov_00d6:08c3</c> pushes it at OVR 0x1995E, <c>mov di,088e / push cs /
+    /// push di</c>). PoR's structure search finds no such line in SotSB's image (its overland line does not follow), and
+    /// on the image it would take an item name. v1.3's overlay only (<see cref="SotsbTextCatalog.V13OverlaySize"/>).
+    /// </summary>
+    public const int ExploreCommandLine = 0x198E2;
+
+    /// <summary>
+    /// The 3D view's tables (sotsb-view3d.md §2): the wall-piece table found by PoR's structure in the <b>expanded</b>
+    /// image (the file is EXEPACKed over it; DS:0AD8, read by the drawers <c>tpov_017e:0429</c> / <c>:0815</c>), the sky
+    /// list <see cref="SkyListBefore"/> bytes before it, the explore command line at <see cref="ExploreCommandLine"/>
+    /// (null on another overlay). Null when the table is missing or the sky list is not 16 EGA colours.
+    /// </summary>
+    public PorViewTables? ViewTables()
+    {
+        try
+        {
+            var (layout, at) = PorStartExe.FindLayout(Program.Image);
+            if (at < SkyListBefore)
+                return null;
+            var sky = Program.Image.AsSpan(at - SkyListBefore, 16).ToArray();
+            if (sky.Any(c => c > 15))
+                return null;
+            var line = Program.Overlay?.Length == SotsbTextCatalog.V13OverlaySize ? Program.OverlayString(ExploreCommandLine, 60) : null;
+            var words = line?.Split(' ');
+            if (words is not null && (words.Length < 3 || words.Any(w => w.Length == 0 || !char.IsUpper(w[0]))))
+                words = null;
+            return new PorViewTables(layout, sky, words);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 
     // ---- locators ----------------------------------------------------------------------------------------------------
 
@@ -177,6 +265,37 @@ public sealed class SotsbProgram
     }
 
     /// <summary>
+    /// The combat map's tables (docs/re/sotsb-party.md §4b "The combat map's offsets"), Curse's reader
+    /// (<see cref="CotabProgram.CombatMap"/>) at SotSB's places: each DS offset is the immediate of a <c>mov al,[di+imm]</c>
+    /// at its place in v1.3's GAME.OVR (only that overlay, by its size), opcode checked, the readers of a table's other
+    /// bytes agreeing. Directions <c>tpov_0097:0363</c> (x) and <c>:0378</c> (y = x + 9); terrain <c>tpov_0089:13b5</c>
+    /// (byte 0), <c>tpov_0186:0447</c> / <c>:04c8</c> (bytes 1, 2), <c>tpov_018b:01c6</c> (byte 3); icon cells
+    /// <c>tpov_018b:0028</c> / <c>:0048</c> (dx, dy); placement in the fight start's unit <c>tpov_0097</c> (Curse's
+    /// <c>tpov_005d</c>): ring direction <c>:0f6e</c>, ring start <c>:0cae</c>, arena direction <c>:0a41</c>, start x / y
+    /// <c>:0d32</c> / <c>:0d67</c>, row bands <c>:1256</c>, the arena's feature steps <c>:0201</c> / <c>:0218</c> (x base
+    /// 03BF, y base 03C3, index 1..4). No wilderness map and no wilderness classes: the outdoor arena builder
+    /// <c>tpov_0097:0939</c> is empty (Curse's <c>tpov_005d:0991</c>–<c>:0e4a</c> are not in SotSB). Null when an opcode
+    /// or an agreement fails.
+    /// </summary>
+    public static CombatMapOffsets? CombatMap(PorProgram p)
+    {
+        if (p.Overlay is not { Length: SotsbTextCatalog.V13OverlaySize } o)
+            return null;
+        int? Imm(int at) => o[at] == 0x8A && o[at + 1] == 0x85 ? BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(at + 2)) : null;
+        if (Imm(0xEE28) is not { } dir || Imm(0xEE3D) != dir + 9
+            || Imm(0xC7A0) is not { } terrain || Imm(0x41068) != terrain + 1 || Imm(0x410E9) != terrain + 2 || Imm(0x41996) != terrain + 3
+            || Imm(0x417F8) is not { } icon || Imm(0x41818) != icon + 1
+            || Imm(0xFA33) is not { } ringDir || Imm(0xF773) is not { } ringStart || Imm(0xF506) is not { } quad
+            || Imm(0xF7F7) is not { } sx || Imm(0xF82C) is not { } sy || Imm(0xFD1B) is not { } band
+            || Imm(0xECC6) is not { } steps || Imm(0xECDD) != steps + 4)
+            return null;
+        return new CombatMapOffsets(dir, terrain, icon, ringDir, ringStart, quad, sx, sy, band, null)
+        {
+            TerrainCount = CombatMapOffsets.Sotsb13.TerrainCount, FeatureSteps = steps + 1,
+        };
+    }
+
+    /// <summary>
     /// The race / class list: the immediate of <c>mov al,[di+imm]</c> after <c>mov al,es:[di+6Bh] / cbw / mov dx,0Eh /
     /// mul dx / mov di,ax</c> (with <c>add di,cx</c> for an id; Curse's reader with SotSB's race byte), at least two
     /// readers, all agreeing (v1.3: DS:4DFF, OVR 0x1E1B8, 0x1E23F …).
@@ -196,6 +315,52 @@ public sealed class SotsbProgram
                 found.Add(BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + 2)));
         }
         return found.Count >= 2 && found.Distinct().Count() == 1 ? found[0] : null;
+    }
+
+    /// <summary>
+    /// The AI's step pattern table: the immediate of <c>les di,es:[di+1A1h] / mov al,es:[di+15h] / xor ah,ah / mov dx,5
+    /// / mul dx / mov di,ax / add di,cx / mov al,[di+imm]</c> (5 × combat record +0x15 + attempt: PoR's index with a
+    /// <c>mul</c> for PoR's shifts), at least two readers, all agreeing (v1.3: DS:032C, OVR 0xD663 and 0xDA93).
+    /// </summary>
+    public static int? AiStepsBase(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        byte[] pat = [0x26, 0xC4, 0xBD, 0xA1, 0x01, 0x26, 0x8A, 0x45, 0x15, 0x30, 0xE4, 0xBA, 0x05, 0x00, 0xF7, 0xE2, 0x8B, 0xF8,
+            0x03, 0xF9, 0x8A, 0x85];
+        return All(o, pat).Count() >= 2 ? Agreed(p, pat) : null;
+    }
+
+    /// <summary>
+    /// The combat map's tables other than the placement ones, each from its readers' immediates in GAME.OVR (Curse's
+    /// readers with SotSB's offsets): directions <c>mov al,[imm] / xor ah,ah / mov di,ax / mov al,[di+imm]</c> (and with
+    /// <c>mov al,[bp+6]</c>), the one x with x + 9 read too (v1.3: DS:1A90, 1A99; OVR 0xFC04 …); terrain <c>xor ah,ah /
+    /// mov di,ax / shl di,1 / shl di,1 / mov al,[di+imm]</c>, the one base whose bytes 0..3 are all read (DS:1A9E …
+    /// 1AA1); icon cells <c>mov di,ax / mov cl,3 / shl di,cl / add di,dx / mov al,[di+imm]</c>, the one pair imm, imm + 1
+    /// (DS:1B12, 1B13; the thief tables have the same form, one immediate each); feature steps <c>mov al,[bp-7] / xor
+    /// ah,ah / mov di,ax / mov al,[di+imm]</c>, the one x with x + 4 (DS:03BF, 03C3; OVR 0xECBF, 0xECD6 in
+    /// <c>tpov_0097:01fa</c>), kept as x + 1 (index 1..4, as Curse's). Null unless each is found once.
+    /// </summary>
+    public static SotsbCombatMapTables? CombatMapTables(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        HashSet<int> Imms(byte[] pat, int prefix = 0, Func<int, bool>? at = null) =>
+            [.. All(o, pat).Where(i => i >= prefix && i + pat.Length + 2 <= o.Length && (at is null || at(i)))
+                .Select(i => (int)BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + pat.Length)))];
+        static int? One(IEnumerable<int> xs) => xs.Distinct().ToList() is [var x] ? x : null;
+        byte[] index = [0x30, 0xE4, 0x8B, 0xF8, 0x8A, 0x85];
+        var dirs = Imms(index, 3, i => o[i - 3] == 0xA0);
+        dirs.UnionWith(Imms(index, 3, i => o[i - 3] == 0x8A && o[i - 2] == 0x46 && o[i - 1] == 0x06));
+        var terrain = Imms([0x30, 0xE4, 0x8B, 0xF8, 0xD1, 0xE7, 0xD1, 0xE7, 0x8A, 0x85]);
+        var icon = Imms([0x8B, 0xF8, 0xB1, 0x03, 0xD3, 0xE7, 0x03, 0xFA, 0x8A, 0x85]);
+        var steps = Imms(index, 3, i => o[i - 3] == 0x8A && o[i - 2] == 0x46 && o[i - 1] == 0xF9);
+        if (One(dirs.Where(x => dirs.Contains(x + 9))) is not { } dir
+            || One(terrain.Where(x => terrain.Contains(x + 1) && terrain.Contains(x + 2) && terrain.Contains(x + 3))) is not { } terr
+            || One(icon.Where(x => icon.Contains(x + 1))) is not { } cells
+            || One(steps.Where(x => steps.Contains(x + 4))) is not { } st)
+            return null;
+        return new SotsbCombatMapTables(dir, terr, cells, st + 1);
     }
 
     /// <summary>

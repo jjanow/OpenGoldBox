@@ -744,6 +744,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public const ushort CallPictureFrame = 0x6803;
     /// <summary>Curse's CALL id of the sound picked by $03DE (see <see cref="Call"/>).</summary>
     public const ushort CallCotabSound = 0xB200;
+    /// <summary>SotSB's CALL id of the sound picked by $03DE (Curse's $B200 under SotSB's numbering; see <see cref="Call"/>).</summary>
+    public const ushort CallSotsbSound = 0xB203;
 
     private int _pictureFrameSteps;
 
@@ -780,7 +782,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
         // Curse's CALL $B200 (tpov_003c:2feb, read s151): DS:8B66 ($03DE) = 10 → DS:25C4 (tune 10), any other value → the
         // step DS:25C2 (tune 9); script 33's walk calls it twice per square.
-        if (routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        // SotSB's CALL $B203 (tpov_0050:3489 / :3499 / :34a4, read s154; sound.md §9.4): the same pick on $03DE (DS:A4B0):
+        // 10 → DS:19DC (tune 10), any other value → the step DS:19DA (tune 9).
+        if ((routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+            || (routine == CallSotsbSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name))
         {
             memory().SpecialWriteValues.TryGetValue(0x03DE, out var value);
             Sound.Cue(value == 10 ? GoldBox.Core.Sound.SoundCue.Fireball : GoldBox.Core.Sound.SoundCue.Step);
@@ -881,6 +886,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         switch (program)
         {
+            // SotSB's PROGRAM 0 (OVR 0x1D73D via 0x41EA) and 8 are not read (survey-sotsb.md §10.4): refused, not PoR's.
+            case 0 when IsSotsb(): Refuse("the training hall"); break;
+            case 8 when IsSotsb(): Refuse("PROGRAM 8"); break; // not in SotSB's PROGRAM ids read so far (0, 9)
             case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
@@ -913,6 +921,20 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public Action? CotabEndSave { get; set; }
 
     private bool IsCotab() => Game()?.Memory is { } gm && GoldBox.Core.Explore.CotabPictures.Applies(gm);
+
+    /// <summary>The running game is Secret of the Silver Blades (<see cref="ClientGame"/>). Curse-only paths stay keyed on
+    /// <see cref="IsCotab"/>: their Core state (CotabPictures and the like) reads Curse's cells.</summary>
+    private bool IsSotsb() => ClientGame.Of(Game()?.Memory ?? memory()) == ClientGameKind.Sotsb;
+
+    /// <summary>A refused SotSB feature (<see cref="ClientGame.NotRead"/>): logged, on stderr, and shown on the bottom row
+    /// (<see cref="ClientGame.RefusalLine"/>) until a key.</summary>
+    private void Refuse(string what)
+    {
+        var why = ClientGame.NotRead(what);
+        Log.Add(why);
+        Console.Error.WriteLine(why);
+        runner.Ask(new KeyRequest(ClientGame.RefusalLine(what)));
+    }
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
@@ -1339,7 +1361,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// No fight was built (game files without the fight tables): a notice, then the creatures keep their status as
     /// loaded, so the after-combat step treats the fight as won. A stand-in, not the game's outcome.
     /// </summary>
-    public void Fight(EncounterState state) =>
+    public void Fight(EncounterState state)
+    {
+        if (IsSotsb())
+            Refuse("the fight"); // no SotSB fight kit (FightProgram is Por / Cotab); the host counts it as won
+        else
+            AcknowledgeFight(state);
+    }
+
+    private void AcknowledgeFight(EncounterState state) =>
         Acknowledge($"A FIGHT WITH {state.Monsters.Count} CREATURES. THE FIGHT IS NOT IN THIS BUILD YET: IT COUNTS AS WON.");
 
     /// <summary>The members of the party now (the weapon sets' save section reads them at a Save).</summary>
@@ -1402,6 +1432,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The NPC share window, the summary and the loot menu (<see cref="VenueScreens.Loot"/>), DS:49F3 = 6.</summary>
     public void Loot(EncounterState state, AfterCombatOutcome outcome)
     {
+        // SotSB's treasure page is not read: Take would add PoR's 63-byte item records to SotSB's (0x43) members.
+        if (IsSotsb())
+        {
+            Refuse("the treasure");
+            return;
+        }
         if (Trade(state) is not { } t)
             return;
         OtherLayout();
@@ -1563,8 +1599,22 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
     }
 
-    public void Shop(EncounterState state) => InVenue(state, VenueScreens.Shop);
-    public void Temple(EncounterState state) => InVenue(state, VenueScreens.Temple);
+    // SotSB's shop and temple are not read: PoR's would trade with PoR's prices and item records (63 bytes; SotSB's 0x43).
+    public void Shop(EncounterState state)
+    {
+        if (IsSotsb())
+            Refuse("the shop");
+        else
+            InVenue(state, VenueScreens.Shop);
+    }
+
+    public void Temple(EncounterState state)
+    {
+        if (IsSotsb())
+            Refuse("the temple");
+        else
+            InVenue(state, VenueScreens.Temple);
+    }
 
     /// <summary>Shop and temple: DS:49F3 = 1 while the menu runs.</summary>
     private void InVenue(EncounterState state, Action<TradeContext> screen)
@@ -1713,7 +1763,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Effects = game?.OutsideEffects,
             Cotab = game?.Kit is { Program: FightProgram.Cotab },
             CotabClassLevels = game?.Kit?.CotabClassLevels,
-            CotabRecalculate = game?.Kit is { Program: FightProgram.Cotab } ck ? ck.Recalculate : null,
+            // SotSB: its stat recalculation tpov_0151:2141 (SotsbRecalc, attached to the VM when the program's data
+            // segment is there: a game folder); without it the record stays as it is (PoR's would write PoR's offsets) [?].
+            CotabRecalculate = game?.Kit is { Program: FightProgram.Cotab } ck ? ck.Recalculate
+                : IsSotsb() ? game?.Vm.SotsbStatRecalc
+                    ?? (c => Log.Add(ClientGame.NotRead("the stat recalculation without the program's data segment") + $": {c.Name} kept as it is"))
+                : null,
             // Curse: the camp's engine with its spells and answers (CampContextFor: EffectHandlers.CampSpells /
             // CampHooks), which a handler the item handler runs outside a fight picks or casts with (the rays 0x57's
             // combat-only yes/no).
@@ -1995,6 +2050,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public bool Camp()
     {
+        // SotSB's camp (PROGRAM 9, the command line's Encamp) is not read: PoR's would reset spells and recalculate at
+        // PoR's record offsets. A save is still written by SAVE ANYWHERE (SaveAnywhere → SaveSotsb).
+        if (IsSotsb())
+        {
+            Refuse("the camp");
+            return false;
+        }
         if (Trade(Game()?.Encounter.State) is not { } t)
             return false;
         var before = Interface;
@@ -2058,6 +2120,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void Cast()
     {
+        // SotSB's Cast outside the camp is not read: the camp's engine would run PoR's spell handlers on its records.
+        if (IsSotsb())
+        {
+            Refuse("cast");
+            return;
+        }
         if (Trade(Game()?.Encounter.State) is not { } t)
             return;
         CampScreens.CastMenu(CampContextFor(t, DrawInterface));
@@ -2146,6 +2214,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // Curse: its own writer (tpov_00a1:3f5e); the camp (and SAVE ANYWHERE) with DS:4FD3 = 2 as tpov_009d:242b sets it.
         if (Game() is { Content.Game: var gp } cg && gp == GoldBox.Data.Games.GameProfiles.Cotab)
             return SaveCotab(letter, cg, interfaceState == 0 ? "hall" : "camp", interfaceState == 0 ? null : (byte)2);
+        // SotSB: its own writer (tpov_00f8:2fab); the game mode the camp writes first is not read [?] (DS:67E7 as it is).
+        if (Game() is { Content.Game: var sp } sg && sp == GoldBox.Data.Games.GameProfiles.Sotsb)
+            return SaveSotsb(letter, sg, interfaceState == 0 ? "hall" : "camp");
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();
@@ -2200,6 +2271,40 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} ({kind}) to {path}");
             CotabSaved?.Invoke(files);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "SAVE FAILED: " + e.Message;
+        }
+    }
+
+    /// <summary>SotSB's writer's roster erase (<see cref="GoldBox.Data.Module.Sotsb.SotsbSaveFiles.ErasedFiles"/>), under
+    /// ROSTER DELETES (the host's).</summary>
+    public Action<GoldBox.Data.Module.Sotsb.SotsbSaveFiles>? SotsbSaved { get; set; }
+
+    /// <summary>
+    /// SotSB's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveSotsb"/>, <c>tpov_00f8:2fab</c>) on
+    /// <paramref name="g"/>, kept as an engine save <c>x.json</c> in <see cref="SaveFolder"/>
+    /// (<see cref="GoldBox.Data.Module.Sotsb.SotsbEngineSave"/>), then the writer's roster erase (<see cref="SotsbSaved"/>).
+    /// The writer's room test is not read `[?]`: none is made.
+    /// </summary>
+    public string? SaveSotsb(char letter, GoldBox.Data.Por.PorGame g, string kind)
+    {
+        if (SaveFolder is null)
+            return "NO SAVE FOLDER.";
+        try
+        {
+            var files = g.SaveSotsb(SaveBook.BuildLetter(letter));
+            var save = SaveBook.Finish(GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam, files.Read,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
+                letter);
+            BeginSave(letter, kind);
+            if (Qol is { } qol)
+                save = qol.Attach(save);
+            var path = WriteSave(letter, save);
+            Log.Add($"saved slot {letter} ({kind}) to {path}");
+            SotsbSaved?.Invoke(files);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -96,46 +96,9 @@ public sealed partial class FightSpells
             Diag("[?] Curse's Cloud Kill needs the combat map");
             return;
         }
-        var slots = new int[10];
-        for (int i = 1; i <= 9; i++)
-        {
-            var (x, y) = cloud.Cell(CotabCloud.Cells2, i);
-            var (slot, terrain) = map.Contents(x, y);
-            slots[i] = slot;
-            cloud.Used[i] = terrain != 0 && map.Tables.Cost(terrain) != 0xFF;
-            if (terrain is 0x1E or 0x1C)
-            {
-                bool first = terrain == 0x1E;
-                var cells = first ? CotabCloud.Cells1 : CotabCloud.Cells2;
-                foreach (var other in first ? Effects.CotabClouds : list)
-                {
-                    if (ReferenceEquals(other, cloud))
-                        continue;
-                    bool found = false;
-                    for (int j = 1; j < cells.Length; j++)
-                        if (other.Used[j] && other.Cell(cells, j) == (x, y) && other.Under[j] is not (0x1E or 0x1C))
-                        {
-                            terrain = other.Under[j];
-                            found = true;
-                        }
-                    if (found)
-                        break;
-                }
-            }
-            else if (terrain == 0x1F)
-            {
-                // [?] the program does not test the body's pointer: a cleared entry (0, 0, terrain 0) also counts
-                foreach (var b in map.Bodies)
-                    if (b is not null && b.X == x && b.Y == y)
-                        terrain = b.Terrain;
-            }
-            cloud.Under[i] = (byte)terrain;
-            if (cloud.Used[i] && CombatArena.InArena(x, y))
-            {
-                cloud.Shown[i] = map.Arena[x, y];
-                map.Arena[x, y] = 0x1C;
-            }
-        }
+        // SotSB's tpov_0113:4f39 is this routine with its own square types (EffectHandlers.LayCloud); Curse's last
+        // cell is written twice (the loop's last pass unrolled), SotSB's once: the same bytes.
+        var slots = EffectHandlers.LayCloud(map, cloud, CotabCloud.Cells2, list, Effects.CotabClouds, CloudTypes, kill: true);
         Event?.Invoke(cur, spell, EffectEvent.SpellDeadlyCloudFormed);
         if (!CotabAsProgram) // original bug, fixed: one check per creature
             for (int i = 2; i <= 9; i++)
@@ -147,6 +110,8 @@ public sealed partial class FightSpells
             {
                 if (CotabCloudTerrain is { } hook)
                     hook(c);
+                else if (Effects.Sotsb)
+                    Effects.TerrainSotsb(c, true);
                 else
                     Effects.TerrainCotab(c, true);
             }

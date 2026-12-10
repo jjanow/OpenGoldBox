@@ -490,6 +490,24 @@ public class SotsbVmTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Destroyitems_runs_the_stat_recalculation_on_every_member()
+    {
+        var a = Member("A");
+        a.Items.Add(new byte[EclCharacter.ItemRecordSize]);
+        var b = Member("B");
+        var p = Party(a, b);
+        p.CurrentIndex = 1;
+        var rig = Rig(Asm().Op(EclOpcodes.DestroyItems, Imm8(0)).Op(EclOpcodes.Exit), m => m.Party = p);
+        var seen = new List<string>();
+        rig.Vm.SotsbStatRecalc = c => seen.Add($"{c.Name} {c.Items.Count}");
+        rig.Run();
+        // tpov_0050:36c8: tpov_0151:2141 on each member after its own items are gone, in list order
+        Assert.Equal(["A 0", "B 0"], seen);
+        Assert.Equal(1, p.CurrentIndex);
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("2141") || d.Contains("0x3A292"));
+    }
+
+    [Fact]
     public void Addep_splits_over_classes_and_needs_record_1A7()
     {
         EclCharacter Mk(string n, byte flag, params int[] levels) => Member(n, r =>
@@ -598,6 +616,39 @@ public class SotsbVmTests(ITestOutputHelper output)
         Assert.Equal(100 / 2 | 0x80, npc[0xFF]);
         Assert.Equal(3, rig[0x7F3E]);
         Assert.Contains(rig.AllDiagnostics, d => d.Contains("tpov_0151:2141"));
+    }
+
+    /// <summary>
+    /// ADDNPC's recalculations in the program's order (tpov_0050:3247, s155): the join tpov_00f8:2676 runs
+    /// tpov_0164:0366 on the new record when its loaded 0xFF is ≥ 0x80 (before ADDNPC's morale), then ADDNPC writes the
+    /// morale and runs tpov_0151:2141 on the current record. The loader tpov_00f8:22e6 runs neither. With a full party
+    /// ($7F3E = 8) nothing is added, and the morale and tpov_0151:2141 still go to the current member.
+    /// </summary>
+    [Fact]
+    public void Addnpc_runs_the_class_recalc_in_the_join_then_the_stat_recalc_after_the_morale()
+    {
+        var asm = Asm().Op(EclOpcodes.AddNpc, Imm8(77), Imm8(100)).Op(EclOpcodes.Exit);
+        foreach (byte loaded in (byte[])[0x80, 0x10])
+        {
+            var rig = Rig(asm, m => m.Party = Party(Member("A", r => r[0x155] = 0)));
+            rig.Memory.Write(0x7F3E, 1);
+            rig.Host.NpcFactory = id => Member("NPC", r => r[0xFF] = loaded);
+            var log = new List<string>();
+            rig.Vm.SotsbClassRecalc = c => log.Add($"class {c.Name} {c[0xFF]:X2} {rig[0x7F3E]}");
+            rig.Vm.SotsbStatRecalc = c => log.Add($"stat {c.Name} {c[0xFF]:X2}");
+            rig.Run();
+            string[] want = loaded >= 0x80 ? ["class NPC 80 2", "stat NPC B2"] : ["stat NPC B2"];
+            Assert.Equal(want, log);
+        }
+        var full = Rig(asm, m => m.Party = Party(Member("A", r => r[0x155] = 0)));
+        full.Memory.Write(0x7F3E, 8);
+        full.Host.NpcFactory = id => throw new InvalidOperationException("no record is built with a full party");
+        var calls = new List<string>();
+        full.Vm.SotsbClassRecalc = c => calls.Add("class");
+        full.Vm.SotsbStatRecalc = c => calls.Add($"stat {c.Name} {c[0xFF]:X2}");
+        full.Run();
+        Assert.Equal(["stat A B2"], calls);
+        Assert.Single(full.Memory.Party!.Members);
     }
 
     // ---- Every block, every vector, headless -------------------------------------------------------------------------

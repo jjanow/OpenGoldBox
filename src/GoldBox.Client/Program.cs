@@ -62,6 +62,10 @@ var gameDir = settings.GameDirectory ?? Environment.GetEnvironmentVariable("GOLD
 // Curse of the Azure Bonds' DOS folder is taken as Pool of Radiance's is: imported into the cache (PorModuleCache).
 bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && PorModuleCache.IsCotab(gameDir);
+// Secret of the Silver Blades' folder: not imported by the cache yet (PorModuleCache knows PoR and Curse); it plays only
+// from a module (goldbox-import sotsb) with the developer switch --unplayable (PLAN step 2 G6).
+bool gameFolderIsSotsb = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GoldBox.Data.Games.GameProfiles.Sotsb;
 var startAmigaSetting = settings.AmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = settings.AmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
@@ -130,6 +134,8 @@ PartyMenuFlow? partyMenu = null;
 var sharedHighlight = new MenuHighlight();
 bool startAtMenu = options.Area is null && options.Save is null;
 bool isCotab = false;
+// The game this run plays (ClientGame): PoR, Curse, or SotSB on Curse's path where its program is Curse's.
+var gameKind = ClientGameKind.Por;
 // The next Curse new game's start (tpov_0060:0054 at start-up; tpov_0060:06e5 after an area loop).
 var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
 // The title menu (Play / Demo) before the next Curse start menu: START's main program shows it at start-up and after a
@@ -150,6 +156,9 @@ PartyMenuFlow? menuFlow = null;
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
+else if (gameFolderIsSotsb)
+    problem = ClientGame.NotRead("importing its folder in the Client")
+              + ": import it (goldbox-import sotsb DIR OUT) and start with --module OUT --unplayable --save A";
 else
 {
     try
@@ -172,25 +181,33 @@ else
             }
         }
         var moduleDir = options.ModuleDirectory ?? ImportGame();
-        IGameContent content = GameModule.Open(moduleDir);
+        // --unplayable (developer): a module the host does not play yet (SotSB) opened as content, for smoke tests.
+        IGameContent content = options.Unplayable ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
         // Curse of the Azure Bonds (PLAN step 1, G6): its start menu tpov_00a7:01cc (PartyMenuFlow.Cotab), a save into
         // play on the game host (PorGame.FromCotabSave), an --area jump (PorGame.EnterCotab); its screens are PoR's
         // until G8.
         bool cotab = content.Game == GoldBox.Data.Games.GameProfiles.Cotab;
         isCotab = cotab;
-        // The player's own saves: Curse's in a folder of their own, so a PoR save never loads into Curse.
-        string ownSaves = cotab ? Path.Combine(ClientSettings.SavesFolder, "cotab") : ClientSettings.SavesFolder;
+        gameKind = ClientGame.Of(content.Game);
+        // Secret of the Silver Blades (PLAN step 2 G6): Curse's path where its program is Curse's (curse below), its own
+        // saves (PorGame.FromSotsbSave / SaveSotsb); only a save starts it (ClientGame.SotsbStartRefusal).
+        bool sotsb = gameKind == ClientGameKind.Sotsb;
+        bool curse = ClientGame.CurseProgram(gameKind);
+        if (sotsb && ClientGame.SotsbStartRefusal(startAtMenu, options.Area is not null) is { } sotsbRefused)
+            throw new InvalidOperationException(sotsbRefused);
+        // The player's own saves: each game's in a folder of its own, so a PoR save never loads into Curse or SotSB.
+        string ownSaves = ClientGame.SavesFolder(gameKind, ClientSettings.SavesFolder);
         var art = PorViewArt.Load(content);
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
-        Chrome.InverseLit = cotab; // Curse's lit menu entry (tpov_0104:01e9)
-        if (cotab)
+        Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's by Curse's program [?] (not read)
+        if (curse)
             EffectLabels.UseCotab(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // the info panels' names
         else
             EffectLabels.UsePor();
-        Chrome.CurseFrame = cotab ? content.WindowFrame() : null; // Curse's stone frame (root:1330), else the braid
+        Chrome.CurseFrame = curse ? content.WindowFrame() : null; // Curse's stone frame (root:1330), else the braid
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
         Chrome.AmigaFrame = clientArt.Frame;
@@ -296,10 +313,10 @@ else
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
         var tables = program?.CreationTables();
         // Curse: the menu pages take the content's ITEMS table (PoR's codec, records/itemTypes.json).
-        var items = cotab ? content.ItemTypes() : PorFight.Kit(content)?.Items;
-        if (startAtMenu && tables is null && !cotab)
+        var items = curse ? content.ItemTypes() : PorFight.Kit(content)?.Items;
+        if (startAtMenu && tables is null && !curse)
             throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");
-        if (startAtMenu && items is null && !cotab)
+        if (startAtMenu && items is null && !curse)
             throw new InvalidOperationException("no item types");
         PorGame WithSound(PorGame g)
         {
@@ -332,6 +349,8 @@ else
         {
             if (settings.RosterDeletes && g.CotabLoad is { } cl)
                 GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, cl.ErasedFiles); // Curse's tpov_00a1:0c90
+            else if (settings.RosterDeletes && g.SotsbLoad is { } sl)
+                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, sl.ErasedFiles); // SotSB's tpov_00f8:0c33
             else if (settings.RosterDeletes && g.Memory.Party is { } party)
                 roster.RemoveLoaded(party.Members);
         }
@@ -414,6 +433,22 @@ else
                 player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
             }
             loadSlot = (slot, started) => game = WithSound(PorGame.FromCotabSave(content, art, SlotPath(slot), who, seed, g =>
+            {
+                game = WithSound(g);
+                RosterLoaded(g);
+                started(g);
+            }));
+        }
+        else if (sotsb)
+        {
+            // SotSB: no start menu nor training hall (not read: ClientGame.SotsbStartRefusal, ClientPlayer.Program); a
+            // Load in the game is SotSB's loader (tpov_00f8:2813) into the area loop.
+            player.SotsbSaved = files =>
+            {
+                if (settings.RosterDeletes)
+                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles); // the writer's tpov_00f8:0c33
+            };
+            loadSlot = (slot, started) => game = WithSound(PorGame.FromSotsbSave(content, art, SlotPath(slot), who, seed, g =>
             {
                 game = WithSound(g);
                 RosterLoaded(g);
@@ -578,6 +613,12 @@ else
                     {
                         game = WithSound(g);
                         RosterLoaded(g); // the loader's roster erase, before the entry (ROSTER DELETES, decided s61)
+                    })
+                : sotsb
+                    ? PorGame.FromSotsbSave(content, art, savePath!, who, seed, g =>
+                    {
+                        game = WithSound(g);
+                        RosterLoaded(g);
                     })
                     : PorGame.FromSave(content, art, savePath!, who, seed, started: g => game = WithSound(g));
         });
@@ -933,7 +974,7 @@ using var window = new GoldBoxGame(
     ClientSettings.LoadBindings(), options.Scale)
 {
     Problem = problem,
-    GameTitle = isCotab ? GoldBox.Data.Games.GameProfiles.Cotab.Title : GoldBox.Data.Games.GameProfiles.Por.Title,
+    GameTitle = ClientGame.Title(gameKind),
     Stretch43 = settings.Stretch43,
     Scaling = settings.ScalingChoice,
     ShrinkToFit = settings.ShrinkToFit,

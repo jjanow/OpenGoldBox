@@ -563,38 +563,8 @@ public sealed partial class FightSpells
             Diag("[?] Curse's Stinking Cloud needs the combat map");
             return;
         }
-        var slots = new int[5];
-        for (int i = 1; i <= 4; i++)
-        {
-            var (x, y) = cloud.Cell(CotabCloud.Cells1, i);
-            var (slot, terrain) = map.Contents(x, y);
-            slots[i] = slot;
-            cloud.Used[i] = terrain != 0 && map.Tables.Cost(terrain) != 0xFF;
-            if (terrain == 0x1E)
-            {
-                foreach (var other in list)
-                {
-                    if (ReferenceEquals(other, cloud))
-                        continue;
-                    for (int j = 1; j <= 4; j++)
-                        if (other.Used[j] && other.Cell(CotabCloud.Cells1, j) == (x, y) && other.Under[j] != 0x1E)
-                            terrain = other.Under[j];
-                }
-            }
-            else if (terrain == 0x1F)
-            {
-                // [?] the program does not test the body's pointer: a cleared entry (0, 0, terrain 0) also counts
-                foreach (var b in map.Bodies)
-                    if (b is not null && b.X == x && b.Y == y)
-                        terrain = b.Terrain;
-            }
-            cloud.Under[i] = (byte)terrain;
-            if (cloud.Used[i] && CombatArena.InArena(x, y))
-            {
-                cloud.Shown[i] = map.Arena[x, y];
-                map.Arena[x, y] = 0x1E;
-            }
-        }
+        // SotSB's tpov_0113:29c5 is this routine with its own square types (EffectHandlers.LayCloud).
+        var slots = EffectHandlers.LayCloud(map, cloud, CotabCloud.Cells1, list, list, CloudTypes, kill: false);
         Event?.Invoke(cur, spell, EffectEvent.SpellCloudFormed);
         for (int i = 2; i <= 4; i++)
             for (int j = 1; j <= 4; j++)
@@ -605,10 +575,16 @@ public sealed partial class FightSpells
             {
                 if (CotabCloudTerrain is { } hook)
                     hook(c);
+                else if (Effects.Sotsb)
+                    Effects.TerrainSotsb(c, true);
                 else
                     Effects.TerrainCotab(c, true);
             }
     }
+
+    /// <summary>The cloud spells' square types: Curse's, or SotSB's when the effects are SotSB's
+    /// (<see cref="EffectHandlers.Sotsb"/>).</summary>
+    private CloudTerrains CloudTypes => Effects.Sotsb ? CloudTerrains.Sotsb : CloudTerrains.Cotab;
 
     /// <summary>
     /// Curse's line walk (<c>tpov_011c:01a5</c> start, <c>:024c</c> step; PoR's 0x2FCF2 / 0x2FE1E are another algorithm):

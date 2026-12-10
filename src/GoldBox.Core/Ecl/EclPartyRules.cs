@@ -56,6 +56,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// <summary>Curse's class 12 / 16 hook (tpov_00e3:0414 with Curse's handlers); unset = the roll unchanged.</summary>
     public Func<EclCharacter, int, int, int>? CotabEffectTrigger { get; set; }
 
+    /// <summary>SotSB's class 12 hook (tpov_0145:0466 with SotSB's handlers, <c>EffectHandlers.Sotsb</c>); unset = the
+    /// roll unchanged, with a diagnostic when the creature carries a listed effect.</summary>
+    public Func<EclCharacter, int, int, int>? SotsbEffectTrigger { get; set; }
+
     /// <summary>DS:682A: the save type of the saving throw being rolled (read by class-12 handlers).</summary>
     public int LastSaveType { get; private set; }
 
@@ -655,9 +659,12 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         if (Sotsb)
         {
             // tpov_0145:0466: class 12 runs SotSB's list through tpov_0145:0287; class 16 has no case (nothing runs).
-            // [?] SotSB's effect handlers are not ported: the roll is left as it is, with a diagnostic.
-            if (cls == 12 && m.Effects.Any(e => e.Length > 0 && SotsbSaveTriggerEffects.Contains(e[0])))
-                Diagnostic?.Invoke($"[?] SotSB effect handlers of trigger class 12 not ported ({m.Name})");
+            if (cls != 12)
+                return roll;
+            if (SotsbEffectTrigger is { } sotsbHook)
+                return sotsbHook(m, cls, roll);
+            if (m.Effects.Any(e => e.Length > 0 && SotsbSaveTriggerEffects.Contains(e[0])))
+                Diagnostic?.Invoke($"[?] SotSB effect handlers of trigger class 12 not wired ({m.Name})");
             return roll;
         }
         if (Cotab)

@@ -54,6 +54,21 @@ public sealed class SotsbImporterTests
         Assert.True(File.Exists(Path.Combine(dir, TextDocument.RelativePath)));
         Assert.True(report.Sound);
         var module = GameModule.OpenContent(dir);
+        // The 3D view's tables (docs/re/sotsb-view3d.md): rules/view.json equals the folder's.
+        Assert.DoesNotContain(report.Notes, n => n.Contains("no rules/view.json"));
+        var view = Assert.IsType<GoldBox.Data.Por.PorViewTables>(module.ViewTables());
+        var folderView = new SotsbGameDirectory(SotsbData.Dir!).ViewTables()!;
+        Assert.Equal(folderView.Layout.Column, view.Layout.Column);
+        Assert.Equal(folderView.SkyColours, view.SkyColours);
+        Assert.Equal(folderView.ExploreCommands, view.ExploreCommands);
+        // The view art from the module: the font (8X8D5 201), the common and area-map tiles, a three-block wall set.
+        var art = GoldBox.Data.Por.PorViewArt.Load(module);
+        art.LoadWallSet(1, 1, 21);
+        Assert.Empty(art.Diagnostics);
+        Assert.Equal([21, 21, 21], art.Walls.SetIds);
+        // The title music (docs/re/sound.md §9.5): SOUND.DAX's song and driver data.
+        Assert.DoesNotContain(report.Notes, n => n.Contains("music.json"));
+        Assert.Equal(2684, module.Music()!.Song.Length);
         var rt = PorRoundTrip.Check(new SotsbGameDirectory(SotsbData.Dir!), module);
         Assert.Empty(rt.Mismatches);
         Assert.Equal(1, report.EngineSaves);

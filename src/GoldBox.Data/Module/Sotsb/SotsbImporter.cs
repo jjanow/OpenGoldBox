@@ -52,6 +52,11 @@ public static class SotsbImporter
             report.Notes.Add(soundNote);
         else
             report.Sound = true;
+        // The title music (docs/re/sound.md §9.5): audio/dos/music.json from SOUND.DAX.
+        if (SotsbSound.WriteMusic(gameDir, outDir) is { } musicNote)
+            report.Notes.Add(musicNote);
+        else
+            im.Read.Add(Path.GetFileName(game.Find("SOUND.DAX")!).ToUpperInvariant());
 
         // The shipped save's files are inputs only, as Curse's: the engine save written after the manifest rebuilds them.
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))

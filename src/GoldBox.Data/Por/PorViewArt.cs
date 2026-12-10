@@ -66,19 +66,37 @@ public sealed class PorViewArt
                 : throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)"));
         var common = Tiles(dir, "8X8D1", CommonBlock);
         var map = Tiles(dir, "8X8D1", AreaMapBlock);
-        // A wall set's tile count fixes the size of each wall slot's symbol block (70 in PoR and Curse); 8X8D block 1 is
-        // the first one-block wall set: on disk 1 in PoR, on disk 2 in Curse (its 8X8D1 holds only 201–203; every Curse
-        // wall block is 70 tiles too, survey-cotab.md §2).
-        var firstWall = Enumerable.Range(1, 8).Select(d => dir.Picture($"8X8D{d}", 1)).FirstOrDefault(p => p is [_]) is [var w]
-            ? w.AsTiles() : Tiles(dir, "8X8D1", 1);
+        // A wall set's tile count fixes the size of each wall slot's symbol block (70 in PoR, Curse and SotSB); the
+        // lowest wall-tile block id is a one-block wall set's: 8X8D block 1, on disk 1 in PoR, on disk 2 in Curse (its
+        // 8X8D1 holds only 201–203; every Curse wall block is 70 tiles too, survey-cotab.md §2). SotSB has no block 1
+        // (its set 1 is a two-block record, tiles 11 and 12): its lowest is block 6 on disk 2; every SotSB wall block is
+        // 70 tiles, and the program's symbol bases DS:1A7C are PoR's 1, 46, 116, 186, 256 (sotsb-view3d.md §3).
+        var firstWall = FirstWallTiles(dir) ?? Tiles(dir, "8X8D1", 1);
         var symbols = SymbolSet.FromCounts(common.Length / SymbolSet.TilePixels, firstWall.Length / SymbolSet.TilePixels);
         symbols.SetBlock(0, common);
         symbols.SetBlock(4, map);
-        var font = new TextFont(dir.ArtData("8X8D1", FontBlock) ?? throw new FormatException($"8X8D1.DAX has no font block 201 in {dir.Origin}"));
+        var fontFile = FontFile(dir.Game);
+        var font = new TextFont(dir.ArtData(fontFile, FontBlock) ?? throw new FormatException($"{fontFile}.DAX has no font block 201 in {dir.Origin}"));
         var art = new PorViewArt(dir, exe, symbols, font);
         art._blockSource[0] = ("8X8D1", CommonBlock);
         art._blockSource[4] = ("8X8D1", AreaMapBlock);
         return art;
+    }
+
+    /// <summary>
+    /// The DAX file of the 1-bit font block 201: <c>8X8D1</c> in PoR and Curse; SotSB's start-up opens <c>8X8D5</c> by
+    /// name (START.EXE image 0x557A, survey-sotsb.md §1), the only block that file holds.
+    /// </summary>
+    public static string FontFile(Games.GameProfile game) => game == Games.GameProfiles.Sotsb ? "8X8D5" : "8X8D1";
+
+    /// <summary>The tiles of the lowest-numbered one-picture 8X8D block below the start-up blocks 201–203 (any disk), or null.</summary>
+    private static byte[]? FirstWallTiles(IGameContent dir)
+    {
+        for (int id = 1; id < FontBlock; id++)
+            for (int d = 1; d <= 8; d++)
+                if (dir.Picture($"8X8D{d}", id) is [var w])
+                    return w.AsTiles();
+        return null;
     }
 
     private static byte[] Tiles(IGameContent dir, string file, int id) =>

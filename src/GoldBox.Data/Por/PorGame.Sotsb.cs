@@ -123,11 +123,27 @@ public sealed partial class PorGame
     }
 
     /// <summary>SotSB's save writer (<see cref="SotsbSaveGame.Build"/>) on this game: slot <paramref name="letter"/>,
-    /// DS:67EB / 67ED as the load left them (<see cref="SotsbLoad"/>; 0 without one `[?]` the start-up's values are not
-    /// read) and the wall-set slots as they are.</summary>
+    /// DS:67EB / 67ED, pictures and animation on (<see cref="EclMemory.CotabPicturesOn"/> / <see
+    /// cref="EclMemory.CotabAnimationOn"/>: 1 from start-up, the load's $4BFF after one) and the wall-set slots as they
+    /// are.</summary>
     public SotsbSaveFiles SaveSotsb(char letter) =>
-        SotsbSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, SotsbLoad?.Ds67EB ?? 0, SotsbLoad?.Ds67ED ?? 0,
+        SotsbSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, Memory.CotabPicturesOn, Memory.CotabAnimationOn,
             Art.WallCache.Slots);
+
+    /// <summary>
+    /// The camp menu's Save (<c>tpov_00e1:30df</c>, key S): the save count $4C3C + 1; past 29 the program asks its
+    /// copy-protection question (<c>tpov_00e1:039d</c>, left out as PoR's code wheel and Curse's PROTECT) and sets
+    /// $4C3C back to 0; then the writer (<see cref="SaveSotsb"/>), so the file holds the new count. The other callers
+    /// of the writer (the start menu <c>tpov_00ef:01a1</c>, <c>tpov_0044:0042</c>) do not count.
+    /// </summary>
+    public SotsbSaveFiles CampSaveSotsb(char letter)
+    {
+        ushort count = (ushort)(Memory.Cells4900[0x4C3C - 0x4B00] + 1); // straight into the array, not the ECL writer
+        if (count > 29)
+            count = 0;
+        SotsbSaveGame.Store(Memory, 0x4C3C, count);
+        return SaveSotsb(letter);
+    }
 
     /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>
     private static (byte[] Savgam, Func<string, byte[]?> Read, string? Problem) ReadSotsbSave(IGameContent content, string savePath)

@@ -1,0 +1,135 @@
+using System.Text.Json;
+using GoldBox.Core.Sound;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Dax;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Sotsb;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// SotSB's title music (docs/re/sound.md §9.5) against its own driver: <c>tools/scripts/sotsb_music_oracle.py</c> runs
+/// <c>SOUND.DAX</c>'s driver under unicorn with its song (private fixture <c>sotsb/program-v1.30/title_music.json</c>).
+/// <see cref="SotsbMusicDriver"/>, on the data <see cref="SotsbSound.MusicFrom"/> reads, must write what the driver
+/// writes on the speaker and the Tandy, interrupt for interrupt, until the song ends.
+/// </summary>
+public class SotsbMusicTests
+{
+    private static readonly Lazy<SotsbMusicImage> Image = new(() =>
+    {
+        var dax = DaxFile.Open(SotsbData.Open().Find("SOUND.DAX")!);
+        return SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!) ?? throw new InvalidOperationException("not read");
+    });
+
+    private static JsonElement Fixture()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "program-v1.30", "title_music.json");
+            if (File.Exists(p))
+                return JsonDocument.Parse(File.ReadAllText(p)).RootElement;
+        }
+        throw new InvalidOperationException("tests/fixtures-private/sotsb/program-v1.30/title_music.json not found");
+    }
+
+    private sealed class Log : ISoundPorts
+    {
+        public List<string> Writes { get; } = [];
+        public void Out(int port, byte value) => Writes.Add($"{port:x}:{value:x2}");
+
+        public string Take()
+        {
+            var s = string.Join(' ', Writes);
+            Writes.Clear();
+            return s;
+        }
+    }
+
+    // The probes of the driver's detection write to the other cards' ports; the output's own init writes these.
+    private static readonly HashSet<string> OutputPorts = ["40", "42", "43", "61", "c0"];
+
+    private static string OutputOnly(string writes) =>
+        string.Join(' ', writes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => OutputPorts.Contains(w.Split(':')[0])));
+
+    [SotsbFact]
+    public void The_driver_data_is_found_by_its_code()
+    {
+        var m = Image.Value;
+        Assert.Equal(0x1B2, m.SongLibrary);
+        Assert.Equal(0x6900, m.WholeNote);
+        Assert.Equal(0x76, m.TempoDivisor);
+        Assert.Equal(0x4000, m.TimerDivisor);
+        Assert.Equal(72.8, m.TickHz, 1);
+        Assert.Equal(1, m.SongCount);
+        Assert.Equal(2684, m.Song.Length);
+        var doc = MusicDocument.From(m).ToImage();
+        Assert.Equal(m.SpeakerPitches, doc.SpeakerPitches);
+        Assert.Equal(m.TandyPitches, doc.TandyPitches);
+    }
+
+    [SotsbTheory]
+    [InlineData("psnd", SotsbMusicDevice.Speaker)]
+    [InlineData("tsnd", SotsbMusicDevice.Tandy)]
+    public void The_song_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
+    {
+        var root = Fixture();
+        int block = root.GetProperty("block").GetInt32();
+        var run = root.GetProperty("runs").EnumerateArray().Single(r => r.GetProperty("device").GetString() == name);
+        var log = new Log();
+        var d = new SotsbMusicDriver(Image.Value, device, log);
+        d.Init();
+        Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!), log.Take());
+        d.Play(0);
+        Assert.Equal(run.GetProperty("play_writes").GetString(), log.Take());
+        Assert.Equal(1u, d.Counter);
+        var ticks = new List<string>();
+        int max = run.GetProperty("interrupts").GetInt32() + 10;
+        while (ticks.Count < max)
+        {
+            d.Interrupt();
+            ticks.Add(log.Take());
+            if (d.Counter % 2 == 0 && !d.Busy)
+                break;
+        }
+        Assert.Equal(run.GetProperty("interrupts").GetInt32(), ticks.Count);
+        SoundDriverProgramTests.Check(name, ticks, run.GetProperty("hashes"), block);
+    }
+
+    /// <summary>Function 3 (the title's end) mid-song and after the song, as the driver writes it.</summary>
+    [SotsbTheory]
+    [InlineData("psnd", SotsbMusicDevice.Speaker)]
+    [InlineData("tsnd", SotsbMusicDevice.Tandy)]
+    public void Stopping_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
+    {
+        var run = Fixture().GetProperty("runs").EnumerateArray().Single(r => r.GetProperty("device").GetString() == name);
+        foreach (var stop in run.GetProperty("stops").EnumerateArray())
+        {
+            var log = new Log();
+            var d = new SotsbMusicDriver(Image.Value, device, log);
+            d.Init();
+            d.Play(0);
+            for (int i = stop.GetProperty("after").GetInt32(); i > 0; i--)
+                d.Interrupt();
+            log.Take();
+            d.Stop();
+            Assert.Equal(stop.GetProperty("writes").GetString(), log.Take());
+            Assert.Equal(stop.GetProperty("hooked").GetBoolean(), d.Installed);
+        }
+    }
+
+    [SotsbTheory]
+    [InlineData(SotsbMusicDevice.Speaker)]
+    [InlineData(SotsbMusicDevice.Tandy)]
+    public void The_player_renders_the_song_and_stops(SotsbMusicDevice device)
+    {
+        var p = new SotsbMusicPlayer(Image.Value, device);
+        p.Start();
+        Assert.True(p.Playing);
+        var buf = new float[44100];
+        p.Render(buf);
+        Assert.Contains(buf, s => s != 0);
+        p.Stop();
+        Assert.False(p.Playing);
+        Assert.False(p.Driver.Installed);
+    }
+}

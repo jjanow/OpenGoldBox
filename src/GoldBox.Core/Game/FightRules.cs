@@ -390,6 +390,50 @@ public static class FightRules
         return init;
     }
 
+    /// <summary>Slots of SotSB's turn order (DS:8E2A − 4 + 4k, k = 1..0x48): the insertion search stops at 0x40, the
+    /// push-down at 0x48.</summary>
+    public const int SotsbOrderSlots = 0x48, SotsbOrderSearch = 0x41;
+
+    /// <summary>
+    /// SotSB's turn order <c>tpov_0089:0741</c> (docs/re/sotsb-party.md §4b "Wiring"): the 72 slots (DS:8E2A − 4 + 4k)
+    /// cleared, then each creature of the list in order is inserted by its initiative (combat record +3, signed): the
+    /// search runs k = 1..0x40 and stops at the first slot whose creature has a lower initiative (an empty slot counts
+    /// −1), or an equal one when 1d2 (<c>tpov_0145:11c6</c>) comes up 1; the slot's creature and those after it move
+    /// down one slot up to slot 0x48 (the one pushed past it is dropped); a search that does not stop puts the creature
+    /// in slot 0x41. The turns then run k = 1, 2, … up to the first empty slot (k below 0x49). Not Curse's: Curse picks
+    /// each turn by weighted 1d100 draws (<see cref="CombatRules.NextCreature"/>, <c>tpov_0057:01bc</c>).
+    /// </summary>
+    public static List<EclCharacter> TurnOrderSotsb(IReadOnlyList<EclCharacter> list, Func<EclCharacter, sbyte> initiative,
+        Func<ushort, ushort> random)
+    {
+        var slot = new EclCharacter?[SotsbOrderSlots + 1];
+        foreach (var c in list)
+        {
+            sbyte v = initiative(c);
+            int k = 1;
+            bool searching = true;
+            while (k < SotsbOrderSearch && searching)
+            {
+                sbyte o = slot[k] is { } s ? initiative(s) : (sbyte)-1;
+                if (o < v || (o == v && Dice(random, 1, 2) == 1))
+                    searching = false;
+                else
+                    k++;
+            }
+            var moved = slot[k];
+            slot[k] = c;
+            for (int j = k; moved is not null && j < SotsbOrderSlots;)
+            {
+                j++;
+                (slot[j], moved) = (moved, slot[j]);
+            }
+        }
+        var order = new List<EclCharacter>();
+        for (int k = 1; k <= SotsbOrderSlots && slot[k] is { } c; k++)
+            order.Add(c);
+        return order;
+    }
+
     /// <summary>The dice routine 0x2BCCD: a byte sum of <paramref name="count"/> × (Random(sides) + 1).</summary>
     public static byte Dice(Func<ushort, ushort> random, byte count, byte sides)
     {

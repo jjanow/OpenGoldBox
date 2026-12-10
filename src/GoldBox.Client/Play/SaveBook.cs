@@ -217,6 +217,8 @@ public sealed class SaveBook
             var doc = PorEngineSave.IsEngineSave(path) ? PorEngineSave.Read(path) : null;
             if (doc is not null && GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(doc))
                 return DescribeCotab(slot, path, doc, written, note, number);
+            if (doc is not null && GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc))
+                return DescribeSotsb(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
             return new SaveEntry(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
                 Time(sg), written, note, number);
@@ -251,6 +253,16 @@ public sealed class SaveBook
         int Cell(int at) => cells[2 * (at - 0x4B00)] & 0xFF;
         return new SaveEntry(slot, path, AreaName(0, Cell(0x4BC5), Cell(0x4BF2), ModuleArea),
             Time(i => Cell(0x4BC6 + i)), written, note, number);
+    }
+
+    /// <summary>
+    /// A SotSB save's row (the engine save of <c>ecl-sotsb-1.3</c>): the module area of the map $4BC5 and the current
+    /// block $4BF2 (the cells SotSB's loader reads, sotsb-save.md). SotSB's game clock cells are not read `[?]`: no time.
+    /// </summary>
+    private SaveEntry DescribeSotsb(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
+    {
+        var sg = new GoldBox.Data.Module.Sotsb.SotsbSaveGame(GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToSavgam(doc));
+        return new SaveEntry(slot, path, AreaName(0, sg.MapId, sg.ScriptId, ModuleArea), "", written, note, number);
     }
 
     // ---- backups ----------------------------------------------------------------------------------------------------

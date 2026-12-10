@@ -193,12 +193,15 @@ public sealed class SotsbSaveGame
             Join(vm, party, c, ref missingRecalc);
         }
         if (missingRecalc)
-            vm.Diagnostics.Add("load: LoadChar's recalculations (tpov_0151:2141, tpov_0164:0366) not ported; the records keep their file bytes");
+            vm.Diagnostics.Add("load: LoadChar's recalculations (tpov_0151:2141, tpov_0164:0366) not wired (SotSB's program needed); the records keep their file bytes");
         party.CurrentIndex = party.Members.Count > 0 ? 0 : -1; // DS:7D38 := the list head (:2d39)
         m.Party = party;
         vm.SetCurrentScript(ScriptId, m.Disk);
         var erased = party.Members.SelectMany(c => (string[])[RosterExtension, ItemExtension, EffectExtension],
             (c, ext) => RosterStem(c.Name) + ext).ToList();
+        // DS:67EB / 67ED: Curse's pictures-on / animation-on bytes (DS:4FD7 / 4FD8), kept in the same memory cells
+        m.CotabPicturesOn = (byte)(Cell(0x4BFF) >> 1);
+        m.CotabAnimationOn = (byte)(Cell(0x4BFF) & 1);
         return Load(Cell(0x4BE6)) with
         {
             ErasedFiles = erased,
@@ -218,9 +221,9 @@ public sealed class SotsbSaveGame
     /// +0x2E = <see cref="ContainerType"/>, takes the +0x39 records after it as its contents, their +0x3F chain ending
     /// zeroed): here each container's contents stay appended to its record, as the file holds them;</item>
     /// <item>the effects from <c>.SFX</c> (9-byte records, +5 next pointer zeroed);</item>
-    /// <item><c>tpov_0151:2141</c> then <c>tpov_0164:0366</c> (<see cref="EclVm.SotsbStatRecalc"/>,
-    /// <see cref="EclVm.SotsbClassRecalc"/>; without them the record keeps its file bytes and
-    /// <paramref name="recalcMissing"/> is set).</item>
+    /// <item><c>tpov_0151:2141</c> then <c>tpov_0164:0366</c> (<see cref="EclVm.SotsbLoadRecalc"/>, else
+    /// <see cref="EclVm.SotsbStatRecalc"/> and <see cref="EclVm.SotsbClassRecalc"/>; without them the record keeps its
+    /// file bytes and <paramref name="recalcMissing"/> is set).</item>
     /// </list>
     /// </summary>
     public static EclCharacter LoadChar(EclVm vm, byte[] record, byte[]? items, byte[]? effects, ref bool recalcMissing)
@@ -239,6 +242,11 @@ public sealed class SotsbSaveGame
                 e.AsSpan(5, 4).Clear();
                 c.Effects.Add(e);
             }
+        if (vm.SotsbLoadRecalc is { } load)
+        {
+            load(c);
+            return c;
+        }
         if (vm.SotsbStatRecalc is { } stat)
             stat(c);
         else
@@ -348,7 +356,7 @@ public sealed class SotsbSaveGame
     /// <summary>
     /// The save writer <c>tpov_00f8:2fab</c> after its slot menu and room test: first $4BFC = DS:67D6
     /// (<see cref="EclMemory.GameSpeed"/>), $4BFF = DS:67EB × 2 + DS:67ED (<paramref name="ds67EB"/>,
-    /// <paramref name="ds67ED"/> `[?]` their meaning) and $7F12 = the disk byte DS:7420, written into
+    /// <paramref name="ds67ED"/>: pictures and animation on) and $7F12 = the disk byte DS:7420, written into
     /// <paramref name="m"/>; then the file: the disk byte, $4B00, $7C00, $7A00, the position DS:89D7, DS:67E8
     /// (<see cref="EclMemory.PreviousGameMode"/>), DS:67E7 (<see cref="EclMemory.GameMode"/>), the three wall-set slots
     /// (<paramref name="wallSets"/>), the member count and one string[40] per member, "CHRDAT" + letter + Str(n) (the
@@ -444,9 +452,12 @@ public sealed record SotsbLoadResult(bool ReadsMap, IReadOnlyList<(short Id, sho
     /// <c>.STF</c>, <c>.SFX</c>, in party order); the host deletes them.</summary>
     public IReadOnlyList<string> ErasedFiles { get; init; } = [];
 
-    /// <summary>DS:67EB = $4BFF shr 1, DS:67ED = $4BFF and 1 (<c>tpov_00f8:2b6e</c>–<c>:2b89</c>) `[?]` what they are
-    /// (Curse's pictures / animation flags sit in the same place; not read for SotSB). DS:67D6 = $4BFC's low byte, the
-    /// game speed (also put in <see cref="EclMemory.GameSpeed"/>).</summary>
+    /// <summary>DS:67EB = $4BFF shr 1, pictures on, and DS:67ED = $4BFF and 1, animation on (<c>tpov_00f8:2b6e</c>–
+    /// <c>:2b89</c>; also put in <see cref="EclMemory.CotabPicturesOn"/> / <see cref="EclMemory.CotabAnimationOn"/>):
+    /// Curse's DS:4FD7 / 4FD8. 1 at start-up (<c>tpov_00a1:0513</c>), kept by the new game, both set to 1 by camp Alter
+    /// (<c>tpov_00e1:2054</c>, which has no Pics choice); only the save reads DS:67EB, the PIC loader
+    /// <c>tpov_0178:00ec</c> reads DS:67ED (0: the first frame only). DS:67D6 = $4BFC's low byte, the game speed (also
+    /// put in <see cref="EclMemory.GameSpeed"/>).</summary>
     public byte Ds67EB { get; init; }
     public byte Ds67ED { get; init; }
     public byte Ds67D6 { get; init; }

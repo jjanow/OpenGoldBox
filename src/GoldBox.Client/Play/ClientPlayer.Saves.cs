@@ -52,7 +52,8 @@ public sealed partial class ClientPlayer
         // The camp's E is a command read, which writes $49F2 = the current block (0x40DB): without it a save at the
         // first prompt of a new area would hold the old block, and its Load would take that as the current one (0x4070).
         // (Curse's command read writes $4BF2 itself: no PoR cell is written on its memory.)
-        if (Game() is { } g && g.Content.Game != GoldBox.Data.Games.GameProfiles.Cotab)
+        // (SotSB: Curse's command read by its program [?]; PoR's cell is not written on its memory either.)
+        if (Game() is { } g && !ClientGame.CurseProgram(ClientGame.Of(g.Content.Game)))
             g.Memory.Write(GoldBox.Core.Explore.AreaLoop.PreviousScript, g.Loop.PreviousScriptAtRead);
         Saves!.Anywhere = true;
         try
@@ -76,8 +77,8 @@ public sealed partial class ClientPlayer
     {
         if (Game() is not { } g || g.Memory is not { Party: { } party } mem)
             return null;
-        if (g.Content.Game == GoldBox.Data.Games.GameProfiles.Cotab)
-            return null; // Curse: CotabSnapshot
+        if (ClientGame.CurseProgram(ClientGame.Of(g.Content.Game)))
+            return null; // Curse: CotabSnapshot; SotSB: SotsbSnapshot
         var c4900 = mem.Cells4900.ToArray();
         var c6b00 = mem.Cells6B00.ToArray();
         byte disk = mem.Disk, previous = mem.PreviousDisk;
@@ -139,7 +140,35 @@ public sealed partial class ClientPlayer
         }
     }
 
-    /// <summary>Writes a Curse snapshot (<see cref="CotabSnapshot"/>) into autosave slot <paramref name="slot"/>.</summary>
+    /// <summary>
+    /// The engine save a camp Save would write now on SotSB (<see cref="SaveSotsb"/>'s build), for an autosave: the cells
+    /// the writer stores ($4BFC, $4BFF, $7F12, raw) put back afterwards. Null with no SotSB game or party.
+    /// </summary>
+    public GoldBox.Data.Module.EngineSaveDocument? SotsbSnapshot(char slot)
+    {
+        if (Game() is not { } g || g.Content.Game != GoldBox.Data.Games.GameProfiles.Sotsb || g.Memory.Party is null)
+            return null;
+        var mem = g.Memory;
+        const int Speed = 0x4BFC, Flags = 0x4BFF, Disk = 0x7F12;
+        ushort speed = GoldBox.Data.Module.Sotsb.SotsbSaveGame.Stored(mem, Speed),
+            flags = GoldBox.Data.Module.Sotsb.SotsbSaveGame.Stored(mem, Flags),
+            disk = GoldBox.Data.Module.Sotsb.SotsbSaveGame.Stored(mem, Disk);
+        try
+        {
+            var files = g.SaveSotsb(SaveBook.BuildLetter(slot));
+            return GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam, files.Read,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName });
+        }
+        finally
+        {
+            GoldBox.Data.Module.Sotsb.SotsbSaveGame.Store(mem, Speed, speed);
+            GoldBox.Data.Module.Sotsb.SotsbSaveGame.Store(mem, Flags, flags);
+            GoldBox.Data.Module.Sotsb.SotsbSaveGame.Store(mem, Disk, disk);
+        }
+    }
+
+    /// <summary>Writes a Curse or SotSB snapshot (<see cref="CotabSnapshot"/>, <see cref="SotsbSnapshot"/>) into autosave
+    /// slot <paramref name="slot"/>.</summary>
     public string? WriteAutosave(GoldBox.Data.Module.EngineSaveDocument snapshot, char slot, string kind)
     {
         if (Saves is not { } book || Game() is not { } g)

@@ -159,4 +159,67 @@ public static class SoundCommands
         }
         return 0;
     }
+
+    /// <summary>
+    /// sotsb-music: renders Secret of the Silver Blades' title music (docs/re/sound.md §9.5, <c>SOUND.DAX</c>) to a
+    /// 16-bit mono WAV on the speaker or the Tandy, from the start (function 0, then 1) until the song ends or
+    /// <c>--seconds</c>. Prints when it ends.
+    /// <code>
+    ///   sotsb-music GAMEDIR OUT.wav [--tandy] [--seconds S] [--rate HZ]
+    /// </code>
+    /// </summary>
+    public static int SotsbMusicRender(string[] a)
+    {
+        if (a.Length < 2)
+        {
+            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy] [--seconds S] [--rate HZ]");
+            return 2;
+        }
+        int rate = 44100;
+        double seconds = 120;
+        var device = SotsbMusicDevice.Speaker;
+        for (int i = 2; i < a.Length; i++)
+        {
+            switch (a[i])
+            {
+                case "--tandy": device = SotsbMusicDevice.Tandy; break;
+                case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                default: throw new ArgumentException("unknown option " + a[i]);
+            }
+        }
+        var dax = GoldBox.Data.Dax.DaxFile.Open(Directory.EnumerateFiles(a[0])
+            .First(f => Path.GetFileName(f).Equals("SOUND.DAX", StringComparison.OrdinalIgnoreCase)));
+        var image = GoldBox.Data.Module.Sotsb.SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!)
+            ?? throw new InvalidDataException("SOUND.DAX: the music driver or song was not read");
+        var player = new SotsbMusicPlayer(image, device, rate);
+        player.Start();
+        var buf = new float[rate / 100];
+        var samples = new List<short>();
+        while (samples.Count < seconds * rate && player.Playing)
+        {
+            player.Render(buf);
+            foreach (var f in buf)
+                samples.Add((short)Math.Round(Math.Clamp(f, -1f, 1f) * 32767));
+        }
+        Console.WriteLine($"{(player.Playing ? "still playing" : "ended")} at {samples.Count / (double)rate:F2} s");
+        player.Stop();
+        using var outFile = File.Create(a[1]);
+        using var w = new BinaryWriter(outFile);
+        w.Write("RIFF"u8);
+        w.Write(36 + samples.Count * 2);
+        w.Write("WAVEfmt "u8);
+        w.Write(16);
+        w.Write((short)1);
+        w.Write((short)1);
+        w.Write(rate);
+        w.Write(rate * 2);
+        w.Write((short)2);
+        w.Write((short)16);
+        w.Write("data"u8);
+        w.Write(samples.Count * 2);
+        foreach (var v in samples)
+            w.Write(v);
+        return 0;
+    }
 }

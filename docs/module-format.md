@@ -85,6 +85,7 @@ rules/program.json             the program's data segment and table offsets (sec
 rules/overland.json            the overland tile map and special locations (sections 6, 12)
 text/<lang>.json               program and module text by key (section 13)
 audio/dos/pcsound.json         the program's PC-speaker / Tandy sound driver data (section 10a; optional)
+audio/dos/music.json           SotSB's title music: song file and music-driver data (section 10a; optional)
 audio/amiga/sound.json         the Amiga version's music and effect players' data (section 10a; with the Amiga overlay)
 audio/amiga/cotab-sound.json   Curse's Amiga sound: samples, song library, waveforms, periods (section 10a; cotab --amiga)
 transfer.json                  what characters bring in and take out (section 14)
@@ -530,6 +531,12 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   ports), so `driver` stays `por-1.3`. Two optional members: `commands` (`cotab-1.3`: Curse's sound unit, timer
   resident, no auto-stop; absent = `por-1.3`) and `cueWords` (the 16 cue words, for a module with no
   `rules/program.json`; preferred over `cueTable`). Engine side: `PcSoundCommandUnit`, `PorSound.Unit`.
+- **SotSB DOS** (`re/sound.md` §9): `pcsound.json` as Curse's, plus the title music in `audio/dos/music.json`
+  (`MusicDocument`, s155): `driver` `sotsb-1.3` (the music driver of `SOUND.DAX` block 1, ported for the speaker and
+  the Tandy), `song` (base64: block 2 whole, the `GLBR` instrument library and the `SLBR` song library),
+  `songLibrary` (the `SLBR` offset the driver uses), `speakerPitches` and `tandyPitches` (12 counts each),
+  `wholeNote`, `tempoDivisor` and `timerDivisor` (constants of the driver's code). Found through the driver's code
+  (`SotsbSound.MusicFrom`). Engine side: `GameModule.Music()`, `SotsbMusicDriver` / `SotsbMusicPlayer`.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
   (PCM WAV for sampled sound is the plan `[?]`).
 

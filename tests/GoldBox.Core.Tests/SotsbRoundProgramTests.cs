@@ -21,6 +21,8 @@ public class SotsbRoundProgramTests
 
     private static readonly string? Squares_ = Find("round-squares.json");
 
+    private static readonly string? Order_ = Find("round-order.json");
+
     private static string? Find(string name = "round.json")
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -47,6 +49,15 @@ public class SotsbRoundProgramTests
         {
             if (File_ is null || Movement_ is null)
                 Skip = "needs the private fixtures sotsb/program-v1.30/round.json and round-movement.json";
+        }
+    }
+
+    public sealed class OrderFactAttribute : FactAttribute
+    {
+        public OrderFactAttribute()
+        {
+            if (Order_ is null)
+                Skip = "needs the private fixture sotsb/program-v1.30/round-order.json";
         }
     }
 
@@ -333,5 +344,52 @@ public class SotsbRoundProgramTests
         Assert.True(n >= 1000 && undefinedStr < 450 && armour > 150 && effects > 150 && capped > 100 && blocked > 100,
             $"{n} cases, {undefinedStr} undefined Str, {armour} armour, {effects} movement effects, {capped} capped, {blocked} cast blocked");
         Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
+    }
+
+    /// <summary>The fight loop's turn order <c>tpov_0089:0741</c> (<see cref="FightRules.TurnOrderSotsb"/>) against the
+    /// program (<c>sotsb_round_oracle.py --order</c>): the creatures in each of the 72 slots and the generator after.</summary>
+    [OrderFact]
+    public void The_turn_order_matches_tpov_0089_0741()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Order_!));
+        var fails = new List<string>();
+        int n = 0, dropped = 0, ties = 0;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            n++;
+            var inits = k.GetProperty("initiatives").EnumerateArray().Select(v => (sbyte)v.GetInt32()).ToList();
+            var list = inits.Select(_ => new EclCharacter(new byte[Rec], Rec, CreatureLayout.Sotsb)).ToList();
+            var init = new Dictionary<EclCharacter, sbyte>(ReferenceEqualityComparer.Instance);
+            for (int i = 0; i < list.Count; i++)
+                init[list[i]] = inits[i];
+            var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
+            var order = FightRules.TurnOrderSotsb(list, c => init[c], rng.Next);
+            var slots = k.GetProperty("slots").EnumerateArray().Select(v => v.GetInt32()).ToList();
+            // The turns run up to the first empty slot.
+            var want = slots.TakeWhile(v => v >= 0).ToList();
+            var got = order.Select(c => list.FindIndex(x => ReferenceEquals(x, c))).ToList();
+            if (!want.SequenceEqual(got))
+                fails.Add($"case {n}: order {string.Join(",", got)} != {string.Join(",", want)}");
+            if (rng.Seed != k.GetProperty("seed_after").GetUInt32())
+                fails.Add($"case {n}: seed");
+            if (slots.Count(v => v >= 0) < inits.Count)
+                dropped++;
+            if (k.GetProperty("seed").GetUInt32() != k.GetProperty("seed_after").GetUInt32())
+                ties++;
+        }
+        Assert.True(n >= 600 && dropped > 30 && ties > 300, $"{n} cases, {dropped} with creatures dropped, {ties} with draws");
+        Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
+    }
+
+    /// <summary>SotSB's missile cue <c>tpov_00c9:2872</c> by its own item types (docs/re/sound.md §9).</summary>
+    [Fact]
+    public void The_missile_cue_follows_SotSBs_item_types()
+    {
+        foreach (byte t in new byte[] { 0x42, 5, 7, 0x0C, 0x1E })
+            Assert.Equal(Sound.SoundCue.MissileIn, Fight.SotsbMissileCue(t));
+        foreach (byte t in new byte[] { 2, 3, 6, 0, 9, 0x49 })
+            Assert.Equal(Sound.SoundCue.Miss, Fight.SotsbMissileCue(t));
+        foreach (byte t in new byte[] { 0x1C, 0x1D })
+            Assert.Equal(Sound.SoundCue.MissileOut, Fight.SotsbMissileCue(t));
     }
 }

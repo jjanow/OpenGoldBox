@@ -222,6 +222,7 @@ public sealed partial class EclVm
         Effects = new Game.EffectHandlers(n => (ushort)PartyRules.Random(n))
         {
             Cotab = Profile.Handlers == Profiles.EclHandlerSet.Cotab,
+            Sotsb = Profile.Handlers == Profiles.EclHandlerSet.Sotsb,
         };
         Effects.AttachTo(PartyRules);
         PartyRules.Damaged += d => HostCall("DamageReport", [d.Target.Name, Num(d.Damage), d.Dies ? "dies" : "hit"], null,
@@ -1424,8 +1425,8 @@ public sealed partial class EclVm
     /// DESTROY ITEMS (SotSB OVR 0x42D3): for each party member in list order, each carried item whose byte 0x2E equals
     /// the operand's low byte is removed (OVR 0x3966C) with that member made current; a readied one (byte 0x34 ≠ 0) is
     /// first unreadied by OVR 0x28D70 `[?]` (not read: the item's effects on the record are not undone here). After each
-    /// member, OVR 0x3A292 runs on it `[?]` (not read; presumably the stat recalculation). Then the old current
-    /// character is current again.
+    /// member, OVR 0x3A292 runs on it (SotSB <c>tpov_0050:36c8</c>: the stat recalculation <c>tpov_0151:2141</c>,
+    /// <see cref="SotsbStatRecalc"/>). Then the old current character is current again.
     /// </summary>
     private void DoDestroyItems()
     {
@@ -1464,10 +1465,19 @@ public sealed partial class EclVm
                 else
                     Diag("DESTROYITEMS: Curse's recalculation tpov_00ed:0c20 not wired (Curse's program needed)");
             }
+            else if (SotsbHandlers)
+            {
+                // SotSB (tpov_0050:36c8, read s155): tpov_0151:2141 on every member after its own items.
+                if (SotsbStatRecalc is { } recalc)
+                    recalc(m);
+                else
+                    Diag("DESTROYITEMS: SotSB's recalculation tpov_0151:2141 not wired (SotSB's program needed)");
+            }
         }
         if (CotabHandlers)
             return;
-        Diag("[?] DESTROYITEMS: OVR 0x3A292 runs on every member (not read)");
+        if (!SotsbHandlers)
+            Diag("[?] DESTROYITEMS: OVR 0x3A292 runs on every member (not read)");
         party.SetCurrent(saved);
     }
 
@@ -1595,12 +1605,13 @@ public sealed partial class EclVm
     /// </summary>
     public Action<EclCharacter>? CotabThiefSkills { get; set; }
 
-    /// <summary>SotSB: <c>tpov_0164:0366</c>, run by ADDNPC on a loaded record whose 0xFF is ≥ 0x80 `[?]` (not read). Null:
-    /// skipped with a diagnostic.</summary>
+    /// <summary>SotSB: <c>tpov_0164:0366</c>, the class recalculation (<see cref="Game.SotsbRecalc.Class"/>, wired by
+    /// <see cref="Game.SotsbRecalc.Attach"/>), run by LoadChar, and by the join (the loader's and ADDNPC's) on a record whose
+    /// 0xFF is ≥ 0x80. Null: skipped with a diagnostic.</summary>
     public Action<EclCharacter>? SotsbClassRecalc { get; set; }
 
-    /// <summary>SotSB: <c>tpov_0151:2141</c>, run by ADDNPC on the current record `[?]` (not read). Null: skipped with a
-    /// diagnostic.</summary>
+    /// <summary>SotSB: <c>tpov_0151:2141</c>, the stat recalculation (<see cref="Game.SotsbRecalc.Stat"/>), run by LoadChar,
+    /// by ADDNPC on the current record and by DESTROY ITEMS on every member. Null: skipped with a diagnostic.</summary>
     public Action<EclCharacter>? SotsbStatRecalc { get; set; }
 
     /// <summary>
@@ -1617,6 +1628,11 @@ public sealed partial class EclVm
     /// with a diagnostic.
     /// </summary>
     public Action<EclCharacter>? CotabLoadRecalc { get; set; }
+
+    /// <summary>SotSB: LoadChar's pair (<c>tpov_00f8:1ceb</c>: <c>tpov_0151:2141</c> then <c>tpov_0164:0366</c>,
+    /// <see cref="Game.SotsbRecalc.Load"/>, with the fix of "Stats of an unreadied item" unless attached faithful).
+    /// Null: the loader runs <see cref="SotsbStatRecalc"/> and <see cref="SotsbClassRecalc"/> one after the other.</summary>
+    public Action<EclCharacter>? SotsbLoadRecalc { get; set; }
 
     /// <summary>
     /// Curse ADDNPC (tpov_003c:2dca, OVR 0x36D3). tpov_00a1:357d(v1): with the party size cell $7F3E (a word) &lt; 8 the
@@ -1666,7 +1682,7 @@ public sealed partial class EclVm
                         classRecalc(npc);
                     else
                         Diag(SotsbHandlers
-                            ? "[?] ADDNPC: tpov_0164:0366 (class recalculation) not ported; the record keeps its loaded bytes"
+                            ? "[?] ADDNPC: tpov_0164:0366 (class recalculation) not wired; the record keeps its loaded bytes"
                             : "[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
                 }
                 if (CotabHandlers)
@@ -1681,7 +1697,7 @@ public sealed partial class EclVm
                 statRecalc(cur);
             else
                 Diag(SotsbHandlers
-                    ? "[?] ADDNPC: tpov_0151:2141 (stat recalculation) not ported; the record keeps its bytes"
+                    ? "[?] ADDNPC: tpov_0151:2141 (stat recalculation) not wired; the record keeps its bytes"
                     : "[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
             Host.ShowPartyList(cur); // tpov_00ed:0798, display only
         }

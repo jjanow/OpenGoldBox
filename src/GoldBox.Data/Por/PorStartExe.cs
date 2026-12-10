@@ -28,10 +28,26 @@ public sealed class PorStartExe
 
     public PorStartExe(ReadOnlySpan<byte> exe)
     {
+        (Layout, int found) = FindLayout(exe, SkyListBefore);
+        LayoutOffset = found;
+        var sky = exe.Slice(found - SkyListBefore, 16).ToArray();
+        if (sky.Any(c => c > 15))
+            throw new FormatException("START.EXE: sky colour list holds a non-EGA value");
+        SkyColours = sky;
+        ExploreCommands = FindCommandLine(exe);
+    }
+
+    /// <summary>
+    /// The wall-piece table found by structure (once, at or after <paramref name="from"/>) and its offset in
+    /// <paramref name="bytes"/>; <see cref="FormatException"/> when it is missing or found twice. SotSB runs it on the
+    /// expanded image (its START.EXE is EXEPACKed over this part: sotsb-view3d.md §2).
+    /// </summary>
+    public static (ViewLayout Layout, int Offset) FindLayout(ReadOnlySpan<byte> bytes, int from = 0)
+    {
         int found = -1;
-        for (int p = SkyListBefore; p + LayoutBytes <= exe.Length; p++)
+        for (int p = from; p + LayoutBytes <= bytes.Length; p++)
         {
-            if (TryLayout(exe, p) is null)
+            if (TryLayout(bytes, p) is null)
                 continue;
             if (found >= 0)
                 throw new FormatException($"START.EXE: wall-piece table found twice ({found}, {p})");
@@ -39,13 +55,7 @@ public sealed class PorStartExe
         }
         if (found < 0)
             throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)");
-        LayoutOffset = found;
-        Layout = TryLayout(exe, found)!;
-        var sky = exe.Slice(found - SkyListBefore, 16).ToArray();
-        if (sky.Any(c => c > 15))
-            throw new FormatException("START.EXE: sky colour list holds a non-EGA value");
-        SkyColours = sky;
-        ExploreCommands = FindCommandLine(exe);
+        return (TryLayout(bytes, found)!, found);
     }
 
     public static PorStartExe Open(string path) => new(File.ReadAllBytes(path));

@@ -44,6 +44,8 @@ public sealed class Autosave(ClientSettings settings)
             snap = (slot, kind) => player.WriteAutosave(por, slot, kind);
         else if (player.CotabSnapshot('1') is { } cotab)
             snap = (slot, kind) => player.WriteAutosave(cotab, slot, kind);
+        else if (player.SotsbSnapshot('1') is { } sotsb)
+            snap = (slot, kind) => player.WriteAutosave(sotsb, slot, kind);
         if (snap is null)
             return;
         bool changed = ReferenceEquals(game, _game) && script != _script;        _player = player;

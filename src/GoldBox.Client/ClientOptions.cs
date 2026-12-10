@@ -31,6 +31,8 @@ namespace GoldBox.Client;
 /// <c>--key-hints</c> / <c>--no-key-hints</c> switch the Client's keyboard hints (remembered; off by default;
 /// <see cref="ClientSettings.KeyHints"/>).
 /// <c>--debug</c> / <c>--no-debug</c> switch the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).
+/// <c>--unplayable</c> (developer, not remembered) opens a module the game host does not play yet (Secret of the Silver
+/// Blades: <c>GameModule.Playable</c>) as content, to smoke-test its menus and screens from a save.
 /// </summary>
 public sealed record ClientOptions
 {
@@ -75,8 +77,11 @@ public sealed record ClientOptions
     public bool? KeyHints { get; init; }
     /// <summary>--debug / --no-debug: the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).</summary>
     public bool? DebugTools { get; init; }
+    /// <summary>--unplayable: a developer switch (not remembered) that opens a module whose VM profile the game host does
+    /// not play yet (SotSB) as content (<c>GameModule.OpenContent</c>), so its menus and screens can be smoke-tested.</summary>
+    public bool Unplayable { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--seed N] [--combat-seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--seed N] [--combat-seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -112,6 +117,7 @@ public sealed record ClientOptions
                 "--no-key-hints" => o with { KeyHints = false },
                 "--debug" => o with { DebugTools = true },
                 "--no-debug" => o with { DebugTools = false },
+                "--unplayable" => o with { Unplayable = true },
                 "--sound" => Next() is var sw && (Audio.ClientAudio.Parse(sw) is not null || sw.Equals("off", StringComparison.OrdinalIgnoreCase))
                     ? o with { Sound = Audio.ClientAudio.Word(Audio.ClientAudio.Parse(sw)) }
                     : throw new ArgumentException($"--sound {sw}: use speaker, tandy, tandy-early, amiga or off"),

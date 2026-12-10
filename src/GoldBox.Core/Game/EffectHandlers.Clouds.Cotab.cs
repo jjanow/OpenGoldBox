@@ -196,9 +196,25 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
                 continue;
             var (x, y) = cloud.Cell(cells, i);
             bool body = map.Bodies.Any(b => b is not null && b.X == x && b.Y == y);
-            SetCell(map, x, y, body ? (byte)0x1F : cloud.Under[i]);
+            // SotSB (tpov_00a4, read in part s155): a body type goes back, 0x1C or 0x1E; which one `[?]`: 0x1C here.
+            SetCell(map, x, y, body ? (Sotsb ? CloudTerrains.Sotsb.BodyA : (byte)0x1F) : cloud.Under[i]);
         }
         clouds.Remove(cloud);
+        if (Sotsb)
+        {
+            // SotSB's tpov_00a4:00dd draws every cloud of every list again: DS:8D95 as 0x1B, then DS:8D91 as 0x1D (then
+            // the third list DS:8D8D as 0x1A, not modelled `[?]`).
+            foreach (var (list, cellsOf, t) in new[] { (CotabClouds2, CotabCloud.Cells2, CloudTerrains.Sotsb.Cloudkill),
+                         (CotabClouds, CotabCloud.Cells1, CloudTerrains.Sotsb.Stinking) })
+                foreach (var k in list)
+                    for (int i = 1; i < cellsOf.Length && map is not null; i++)
+                        if (k.Used[i])
+                        {
+                            var (x, y) = k.Cell(cellsOf, i);
+                            SetCell(map, x, y, t);
+                        }
+            return true;
+        }
         foreach (var k in clouds)
             for (int i = 1; i <= count && map is not null; i++)
                 if (k.Used[i])

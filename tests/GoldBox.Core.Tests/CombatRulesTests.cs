@@ -432,6 +432,89 @@ public class CombatRulesTests
         Assert.Contains("Call 2C90", inner.Calls);
     }
 
+    /// <summary>
+    /// SotSB's CALL $2DCB (<c>tpov_0050:33c6</c>, survey-sotsb.md §3.3): after a script moved the party (SAVE to
+    /// $C04B-$C04D), the event byte $C04F (DS:89DB) is read again from the map always, the wall ahead $C04E (DS:89DA)
+    /// only with a redraw flag up (then the view is redrawn and the flags cleared).
+    /// </summary>
+    [Fact]
+    public void Call_2DCB_reads_the_event_byte_and_with_a_redraw_flag_the_wall_ahead_on_SotSB()
+    {
+        var planes = new byte[MapPlanes.Size];
+        planes[512 + 5 * 16 + 3] = 0x44;  // event at (3, 5)
+        planes[5 * 16 + 3] = 0x03;        // N face 0, E face 3 of (3, 5)
+        var memory = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13) { Party = new EclParty() };
+        var inner = new ScriptedEclHost();
+        var host = new EncounterHost(memory, inner, new ScriptedEncounterUi(), new RecordingCombatRunner())
+        {
+            Map = new MapPlanes(planes),
+            CurrentBlock = () => 16,
+        };
+        memory.Position.WallAhead = 9;    // stale
+        memory.Position.EventByte = 9;
+        memory.Position.X = 3;
+        memory.Position.Y = 5;
+        memory.Position.Facing = 2;
+        host.Call(EncounterHost.CallRedrawSotsb);
+        Assert.Equal(0x44, memory.Read(0xC04F));
+        Assert.Equal(9, memory.Read(0xC04E)); // no redraw flag: the wall ahead stays
+        Assert.Contains("Call 2DCB", inner.Calls);
+
+        memory.ViewRedrawFlags = ViewRedraw.Position;
+        host.Call(EncounterHost.CallRedrawSotsb);
+        Assert.Equal(3, memory.Read(0xC04E));
+        Assert.Equal(ViewRedraw.None, memory.ViewRedrawFlags);
+    }
+
+    /// <summary>The case of survey-sotsb.md §3.3: a script's SAVE to $C04B / $C04C / $C04D (the writer raises the
+    /// position flag, DS:A4CC in tpov_007d:0ec7), then CALL $2DCB: $C04E and $C04F are the new square's.</summary>
+    [Fact]
+    public void A_script_move_then_CALL_2DCB_gives_the_new_squares_wall_and_event_on_SotSB()
+    {
+        var planes = new byte[MapPlanes.Size];
+        planes[512 + 8 * 16 + 6] = 0x17;  // event at (6, 8)
+        planes[256 + 8 * 16 + 6] = 0x02;  // S face 0, W face 2 of (6, 8)
+        var memory = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13) { Party = new EclParty() };
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), new RecordingCombatRunner())
+        {
+            Map = new MapPlanes(planes),
+            CurrentBlock = () => 16,
+        };
+        memory.Position.WallAhead = 9;
+        memory.Position.EventByte = 9;
+        memory.Write(0xC04B, 6); // SAVE's stores (the VM's writer)
+        memory.Write(0xC04C, 8);
+        memory.Write(0xC04D, 3);
+        host.Call(EncounterHost.CallRedrawSotsb);
+        Assert.Equal((6, 8, 6), (memory.Position.X, memory.Position.Y, memory.Position.Facing));
+        Assert.Equal(0x17, memory.Read(0xC04F));
+        Assert.Equal(2, memory.Read(0xC04E));
+    }
+
+    /// <summary>SotSB's CALL $C018 reads the wall ahead again only while the word $4BE6 is 0 (tpov_0050:33c6).</summary>
+    [Fact]
+    public void Call_C018_on_SotSB_reads_the_wall_ahead_while_4BE6_is_0()
+    {
+        var planes = new byte[MapPlanes.Size];
+        planes[2 * 16 + 2] = 0x50;        // N face 5 of (2, 2)
+        var memory = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13) { Party = new EclParty() };
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), new RecordingCombatRunner())
+        {
+            Map = new MapPlanes(planes),
+            CurrentBlock = () => 16,
+        };
+        memory.Position.X = 2;
+        memory.Position.Y = 2;
+        memory.Position.Facing = 0;
+        memory.Position.WallAhead = 9;
+        memory.Write(0x4BE6, 1);
+        host.Call(EncounterHost.CallWallAhead);
+        Assert.Equal(9, memory.Position.WallAhead);
+        memory.Write(0x4BE6, 0);
+        host.Call(EncounterHost.CallWallAhead);
+        Assert.Equal(5, memory.Position.WallAhead);
+    }
+
     [Fact]
     public void Call_8000_sets_up_the_mirror_duel_and_its_share_is_100_per_level()
     {

@@ -63,13 +63,15 @@ public sealed record DoorMember(
         if (l.Has(CreatureField.LevelsOld) && l.Has(CreatureField.LevelAtChange))
         {
             // tpov_0099:0275(6): the current level < 1, the old level > 0 and tpov_00fe:13d1 (the first non-zero current
-            // level of a human, race 7, above record 0xE6; slot 7 when the first seven are 0).
+            // level of a human, race 7, above record 0xE6; slot 7 when the first seven are 0). SotSB's tpov_00d6:023d
+            // with tpov_0164:0d6b: human is race 6, seven classes (the first non-zero of six, else the seventh), 0xEF.
+            bool sotsb = ReferenceEquals(l, CreatureLayout.Sotsb);
             int lv = l.Offset(CreatureField.Levels);
             int level = 0;
-            if (r[l.Offset(CreatureField.Race)] == 7)
+            if (r[l.Offset(CreatureField.Race)] == (sotsb ? 6 : 7))
             {
-                int i = 0;
-                while (i < 7 && r[lv + i] == 0)
+                int i = 0, last = sotsb ? 6 : 7;
+                while (i < last && r[lv + i] == 0)
                     i++;
                 level = (sbyte)r[lv + i];
             }

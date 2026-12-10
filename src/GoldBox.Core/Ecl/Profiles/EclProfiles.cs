@@ -198,7 +198,7 @@ public static class EclProfiles
             SearchModeCell = 0x7ECA,             // view offset 0x594: S xor 1, L or 2 (tpov_00d6:08c3)
             StepCancelCell = 0x7EC9,             // view offset 0x592: cleared by each command read, >= 255 cancels
             StepGameMode = 4,                    // tpov_00d6:0c3b steps only with DS:67E7 = 4
-            // [?] Doors: the step's Bash / Pick / Knock routines (tpov_00d6:02b7, :0576, :06d6) were not read: PoR's rules.
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_00d6: Curse's door routines on SotSB's cells (sotsb-party.md §7)
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2, (int)(char) of the position bytes
             StepFromSignExtended = true,
             CommandReadWritesScriptId = true,    // $4BF2 := DS:A4C2 at each top-of-loop read while DS:59B5 = 0

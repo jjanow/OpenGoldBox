@@ -408,7 +408,7 @@ public static class SotsbTextCatalog
     /// at OVR 0x272D4 indexes it with record +0x6B), classes DS:0B8B + 27·code, genders DS:0E52 + 7·g, alignments
     /// DS:0DB9 + 17·a, status DS:0EAD + 13·s, coins DS:0E60 + 11·k; the temple's heal names DS:0123 + 41·k (k = 1..10);
     /// the icon editor's menu lines DS:08B9 + 41·state; the spell lists' heading parts (<see cref="SpellOrdinalKey"/>,
-    /// <see cref="SpellLevelWordKey"/>); the main program's title words and the open's message.
+    /// <see cref="SpellLevelWordKey"/>); the main program's title screen (<see cref="TitleLineKey"/>) and the open's message.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> Image = new Dictionary<string, int>
     {
@@ -506,8 +506,23 @@ public static class SotsbTextCatalog
         ["Msg.SotsbSpellLevelWord"] = 0xE7FA, // DS:09DA, spell list heading, the word after the ordinal
         ["PartyMsg.CouldntFind"] = 0x6690, // root:6690, content
         ["PartyMsg.CouldntFindEnd"] = 0x669F, // root:669f, content
-        ["PartyMsg.TitleWords"] = 0x64, // root:0064, content
+        ["PartyMsg.StartWord"] = 0x0, // root:0000, compared with ParamStr(1)
+        ["PartyMsg.SotsbTitleLine1"] = 0x5, // root:0005, title screen, row 0x16
+        ["PartyMsg.SotsbTitleLine2"] = 0x2D, // root:002d, title screen, row 0x17
+        ["PartyMsg.TitlePrompt"] = 0x55, // root:0055, title menu prompt
+        ["PartyMsg.TitleWords"] = 0x64, // root:0064, title menu words
+        ["PartyMsg.SotsbDemoPrompt"] = 0x6E, // root:006e, the demo loop's menu prompt (the same words)
     };
+
+    /// <summary>
+    /// The main program's title screen (root:008b, s155; the strings are constants of START's code segment 0, each found
+    /// by its reader): the word ParamStr(1) is compared with (root:0000, Curse's <c>PartyMsg.StartWord</c>: equal skips
+    /// the introduction), two title lines written at column 10, rows 0x16 and 0x17 (root:0005, root:002D: SotSB's own,
+    /// <see cref="TitleLineKey"/> + 1, 2), the title menu's prompt and words (root:0055, root:0064: Curse's
+    /// <c>PartyMsg.TitlePrompt</c>, <c>PartyMsg.TitleWords</c>; colours 13, 10, 15) and the demo loop's menu prompt with
+    /// the same words (root:006E, <see cref="DemoPromptKey"/>).
+    /// </summary>
+    public const string TitleLineKey = "PartyMsg.SotsbTitleLine", DemoPromptKey = "PartyMsg.SotsbDemoPrompt";
 
     /// <summary>The start menu's entry Curse has no key for (DS:088E, entry 11 of 13; the mouse / joystick set-up).</summary>
     public const string MenuInputKey = "PartyMsg.SotsbMenuEntryInput";
@@ -523,7 +538,8 @@ public static class SotsbTextCatalog
 
     /// <summary>SotSB's own keys (no Curse string to pair them with).</summary>
     public static IReadOnlySet<string> OwnKeys { get; } = new HashSet<string>(
-        Image.Keys.Where(k => k.StartsWith("Msg.Sotsb", StringComparison.Ordinal) || k == MenuInputKey), StringComparer.Ordinal);
+        Image.Keys.Where(k => k.StartsWith("Msg.Sotsb", StringComparison.Ordinal) || k.StartsWith("PartyMsg.Sotsb", StringComparison.Ordinal)),
+        StringComparer.Ordinal);
 
     /// <summary>The keys paired with Curse's catalogue.</summary>
     public static int PairedWithCotab =>
