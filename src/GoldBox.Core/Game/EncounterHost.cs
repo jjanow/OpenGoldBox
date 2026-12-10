@@ -214,8 +214,12 @@ public sealed class EncounterHost : IEclHost
             spriteDrawn = m.GameMode == 4; // tpov_0110:074d(DS:7246, distance + 1)
         }
         ushort head = ReadHeadPicture(m);
+        // tpov_004c:0641: DS:8B85 (ENCMENU's flag) = 0 or DS:4FD9 ≠ 0. DS:4FD9 has no direct store in v1.3 (its one
+        // xref is this read; record-writes finds no overlapping store; an indirect one is not ruled out [?]; s150), so
+        // it stays 0 (Turbo Pascal zeroes the data segment's variables) and no close-up comes during the menu. PoR's
+        // monster-pictures cell $49FF is not Curse's (Curse's Pics flag DS:4FD7 is read only by its menu and the save).
         bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head) && distance == 0 && m.GameMode == 4
-                       && !(State.InEncounterMenu && !CampSettings.MonsterPictures(m));
+                       && !State.InEncounterMenu;
         if (closeUp)
         {
             m.CloseUpHead = (byte)head; // DS:8B86
@@ -346,7 +350,11 @@ public sealed class EncounterHost : IEclHost
             {
                 int d = Get(Distance);
                 var kind = EncounterRules.MenuKind(d, Outdoors);
-                int index = Ui.ChooseEncounterAction(kind, EncounterRules.PickText(menu.DistanceTexts, d), d);
+                // Curse tpov_003c:220c–:2240: the animate and clear flags also test $4BE6 and DS:72A4
+                var look = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+                    ? EncounterRules.CotabMenuLook(Outdoors, Memory.LoadedPicture)
+                    : EncounterMenuLook.Por;
+                int index = Ui.ChooseEncounterAction(kind, EncounterRules.PickText(menu.DistanceTexts, d), d, look);
                 var choice = EncounterRules.Choice(index, kind);
                 int reaction = (byte)menu.Reactions[(int)choice];
                 var step = EncounterRules.Resolve(reaction, choice, d, fastest, slowest, move1, move2);
@@ -760,10 +768,12 @@ public sealed class EncounterHost : IEclHost
             // second roll of 48/49 keeps the previous item's type; for the first item of a TREASURE it holds whatever
             // an earlier routine left in that stack cell (path-dependent). FirstItemTypeResidue stands in for it.
             byte type = FirstItemTypeResidue;
-            ItemMaker ??= new TreasureMaker(Data?.RandomItemTable);
+            // Curse (tpov_003c:1b9d) rolls its own types and calls its own maker (tpov_00ba:1007).
+            bool cotab = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+            ItemMaker ??= new TreasureMaker(Data?.RandomItemTable, cotab);
             for (int k = 1; k <= id - 128; k++)
             {
-                type = EncounterRules.RandomItemType(n => Random((ushort)n), type);
+                type = EncounterRules.RandomItemType(n => Random((ushort)n), type, cotab);
                 State.TreasureItems.Insert(0, ItemMaker.Make(type, n => Random((ushort)n)));
             }
             // Then the naming routine (START 0x0FE2) runs over the whole treasure list with the current character

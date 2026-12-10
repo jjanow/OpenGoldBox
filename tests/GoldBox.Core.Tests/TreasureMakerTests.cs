@@ -203,6 +203,121 @@ public class TreasureMakerTests
         Assert.Single(m.Diagnostics);
     }
 
+    // ---- Curse (tpov_00ba:1007, plus roll tpov_00ba:0fcf) ----------------------------------------------------------
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(14, 1)]
+    [InlineData(15, 2)]
+    [InlineData(19, 2)]
+    [InlineData(20, 2)]
+    public void Curse_plus_roll_never_gives_three(int d20, int plus) => Assert.Equal(plus, TreasureMaker.PlusRollCotab(d20));
+
+    [Fact]
+    public void Curse_weapon_tops_out_at_plus_two()
+    {
+        var r = new TreasureMaker(null, cotab: true).Make(18, new Dice(20).Roll);
+        Assert.Equal(2, r[0x32]);
+        Assert.Equal(0xA3, r[0x30]);
+        Assert.Equal(175, U16(r, 0x37));
+        Assert.Equal(4000, U16(r, 0x3A));
+        // PoR's maker is unchanged: 20 gives +3
+        Assert.Equal(3, new TreasureMaker(null).Make(18, new Dice(20).Roll)[0x32]);
+    }
+
+    [Fact]
+    public void Curse_bracers_are_ac_4_or_6()
+    {
+        var r = new TreasureMaker(null, cotab: true).Make(77, new Dice(20).Roll);
+        Assert.Equal(6, r[0x32]);
+        Assert.Equal(0xDE, r[0x2F]);
+        Assert.Equal(18000, U16(r, 0x3A));
+        Assert.Equal(0xDD, new TreasureMaker(null, cotab: true).Make(77, new Dice(1).Roll)[0x2F]);
+    }
+
+    [Fact]
+    public void Curse_javelin_on_a_five_copies_entry_0x31()
+    {
+        var d = new Dice(1, 5);
+        var r = new TreasureMaker(Table(), cotab: true).Make(21, d.Roll);
+        Assert.Equal([20, 5], d.Sides);
+        Assert.Equal(unchecked((byte)(1000 + 0x31)), r[0x2F]);
+        Assert.Equal(unchecked((byte)(1000 + 0x33)), r[0x31]);
+        Assert.Equal(1000 + 0x34, U16(r, 0x37));
+        Assert.Equal(1000 + 0x35, U16(r, 0x3A));
+        Assert.Equal([unchecked((byte)(1000 + 0x36)), unchecked((byte)(1000 + 0x37)), unchecked((byte)(1000 + 0x38))], r[0x3C..0x3F]);
+        Assert.Equal(1, r[0x32]);
+        Assert.Equal(1, r[0x33]);
+    }
+
+    [Fact]
+    public void Curse_scroll_rolls_a_d5_level()
+    {
+        // 3 spells: level 4 (1d9 = 9 → 89), level 5 (1d4 = 4 → 94), level 3 (1d11 = 1 → 45)
+        var d = new Dice(3, 4, 9, 5, 4, 3, 1);
+        var r = new TreasureMaker(null, cotab: true).Make(61, d.Roll);
+        Assert.True(d.AllUsed);
+        Assert.Equal([3, 5, 9, 5, 4, 5, 11], d.Sides);
+        Assert.Equal(0xD1, r[0x31]);
+        Assert.Equal(0xD4, r[0x30]);
+        Assert.Equal([89, 94, 45], r[0x3C..0x3F]);
+        Assert.Equal(3600, U16(r, 0x3A));
+
+        // cleric: level 1 (1d8), 2 (1d7 + 21), 3 (1d8 + 36), 4 (1d5 + 65), 5 (1d6 + 70)
+        static int Cleric(int level, int face)
+        {
+            var c = new TreasureMaker(null, cotab: true).Make(62, new Dice(1, level, face).Roll);
+            Assert.Equal(0xD0, c[0x31]);
+            Assert.Equal(level * 300, U16(c, 0x3A));
+            return c[0x3C];
+        }
+        Assert.Equal(8, Cleric(1, 8));
+        Assert.Equal(28, Cleric(2, 7));
+        Assert.Equal(44, Cleric(3, 8));
+        Assert.Equal(70, Cleric(4, 5));
+        Assert.Equal(76, Cleric(5, 6));
+    }
+
+    [Theory]
+    [InlineData(63, new int[0], 0x29)]
+    [InlineData(67, new int[0], 0x29)]
+    [InlineData(78, new int[0], 0x21)]
+    [InlineData(79, new int[0], 0x21)]
+    [InlineData(84, new int[0], 0x09)]
+    [InlineData(92, new int[0], 0x09)]
+    [InlineData(71, new[] { 1 }, 0x11)]
+    [InlineData(71, new[] { 5 }, 0x11)]
+    [InlineData(71, new[] { 6 }, 0x01)]
+    [InlineData(71, new[] { 8 }, 0x01)]
+    public void Curse_other_types_copy_an_array_entry(byte type, int[] dice, int magic)
+    {
+        var d = new Dice(dice);
+        var r = new TreasureMaker(Table(), cotab: true).Make(type, d.Roll);
+        Assert.True(d.AllUsed);
+        Assert.Equal(type, r[0x2E]);
+        Assert.Equal((byte)(1000 + magic), r[0x2F]);
+        Assert.Equal((byte)(1000 + magic + 2), r[0x31]);
+        Assert.Equal(1000 + magic + 3, U16(r, 0x37));
+        Assert.Equal(1000 + magic + 4, U16(r, 0x3A));
+        Assert.Equal(1, r[0x32]);
+        Assert.Equal(1, r[0x33]);
+        Assert.Equal(6, r[0x35]);
+    }
+
+    [Theory]
+    [InlineData(69)]
+    [InlineData(70)]
+    [InlineData(0)]
+    [InlineData(60)]
+    public void Curse_types_without_a_branch_draw_nothing(byte type)
+    {
+        var r = new TreasureMaker(Table(), cotab: true).Make(type, _ => throw new InvalidOperationException("no roll expected"));
+        var blank = new byte[EclCharacter.ItemRecordSize];
+        blank[0x2E] = type;
+        blank[0x35] = 6;
+        Assert.Equal(blank, r);
+    }
+
     [PorFact]
     public void Player_program_holds_the_random_item_array()
     {

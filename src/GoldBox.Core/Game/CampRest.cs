@@ -125,6 +125,10 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     public const int HealTicks = 288;
 
     public EclMemory Memory { get; } = memory;
+
+    /// <summary>Curse's handlers: the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
+    private bool Cotab => Memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab;
+
     public CampState State { get; } = state;
     public CampSpells Spells { get; } = spells;
 
@@ -243,14 +247,16 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// <summary>
     /// 0x248D6: each member's timer DS:6DD0 − 1 (a byte: 0 wraps to 255). At 0 with record 0x2C = 0 a pending spell is
     /// finished, scribing first (0x247B3), else memorising (0x246F1), and the timer is reloaded with 3 × the level of
-    /// the next pending one (0 when none).
+    /// the next pending one (0 when none). Curse (<c>tpov_00b6:0b4d</c>, read s150) lowers a timer only while it is
+    /// above 0 (DS:758D + member, no wrap), so a member with nothing pending is tested every tick.
     /// </summary>
     private void PrepTick(ICampRestUi ui, bool prepare = true)
     {
         for (int i = 0; i < Party.Count && i < State.PrepTimers.Length; i++)
         {
             var c = Party[i];
-            State.PrepTimers[i]--;
+            if (!Cotab || State.PrepTimers[i] != 0)
+                State.PrepTimers[i]--;
             if (State.PrepTimers[i] != 0 || c[CampSpells.PrepHours] != 0)
                 continue;
             bool done = false;

@@ -110,13 +110,16 @@ public class MonsterAiTests
         return c;
     }
 
-    private static (Fight, TestFightMap) Setup(Script rng, params EclCharacter[] list)
+    private static (Fight, TestFightMap) Setup(Script rng, params EclCharacter[] list) =>
+        Setup(FightProgram.Por, rng, list);
+
+    private static (Fight, TestFightMap) Setup(FightProgram program, Script rng, params EclCharacter[] list)
     {
         var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
         memory.Party.Members.AddRange(list);
         var map = new TestFightMap();
         var fight = new Fight(memory, new EncounterState(), new BaseItemTable([]), rng.Next, new EndActionsController(), map)
-            { Moves = map };
+            { Moves = map, Program = program };
         FightRules.CountTeams(list, fight.State);
         foreach (var c in list)
         {
@@ -342,6 +345,20 @@ public class MonsterAiTests
         bool done = new MonsterAi(Steps).CheckMorale(fight, gob);
         Assert.False(done);
         Assert.Equal(1, fight.Record(gob)[MonsterAi.Fleeing]);
+    }
+
+    [Theory]
+    [InlineData(false, new byte[] { 0x0D, 0x3A, 0x8B, 0x90 })] // PoR (0x2BF2B): 0x4A, 0x4B go first
+    [InlineData(true, new byte[] { 0x4A, 0x4B })]              // Curse (tpov_00e3:160d): DS:0A46–0A49 go first
+    public void The_morale_check_first_removes_the_programs_own_effect_list(bool cotab, byte[] kept)
+    {
+        var gob = Creature(1);
+        var (fight, _) = Setup(cotab ? FightProgram.Cotab : FightProgram.Por, new Script(), Creature(0), gob);
+        foreach (byte id in new byte[] { 0x0D, 0x3A, 0x4A, 0x4B, 0x8B, 0x90 })
+            gob.Effects.Add([id, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        fight.Record(gob)[MonsterAi.ForcedFlee] = 1; // forced to flee: nothing else removes an effect
+        Assert.False(new MonsterAi(Steps).CheckMorale(fight, gob));
+        Assert.Equal(kept, gob.Effects.Select(e => e[0]).ToArray());
     }
 
     [Fact]

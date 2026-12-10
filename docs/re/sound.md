@@ -708,8 +708,12 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   themselves (Curse's module has no `rules/program.json` to read them from).
 - Engine: `PcSoundPlayer(…, unit: PcSoundCommandUnit.Cotab13)` (`PorSound.Unit`, `GameModule.Sound()`,
   `CotabGameDirectory.Sound()`): `StartUp()` installs and leaves the timer, `Cue`/`Command` program at once,
-  `BeginResident`/`EndResident` do nothing, 255 uninstalls, 15 and refused words are ignored. Not wired yet: Curse's
-  callers (cue points, the DAX and overlay-load cuts, Ctrl-S's command 0 / 1) belong to the Curse engine port.
+  `BeginResident`/`EndResident` do nothing, 255 uninstalls, 15 and refused words are ignored. The Client runs
+  `StartUp()` whenever it makes a player (`ClientAudio.SetDevice`: the program's start-up, START 0x126 on Curse,
+  0x45B2 on PoR). Until s150 it never did, and since Curse's command never installs the timer, Curse's PC speaker and
+  Tandy were silent (Xvfb s150: a step from save A peaked at 0 before, 10,875 after). Ctrl-S is the Client's mute:
+  turning sound back on makes a new player, which runs the start-up again. Not modelled: the install after each
+  overlay load (CS:00D4) also programs tune 0 on both devices, cutting whatever sounds (§7).
 - Amiga Curse's sound: §8 (another port, its own players).
 
 ## 7. Open `[?]`
@@ -722,7 +726,8 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
 - Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6).
 - Curse (§6): what selects the missile routine's second cue; why the overlay-load brackets call the unit heads; the
-  Ctrl-S set at 0x083F:00E2; no DOSBox-X check yet.
+  Ctrl-S set at 0x083F:00E2; the overlay-load install's tune-0 cut (the Client has no overlay loads; which loads
+  come during a sound); no DOSBox-X check yet.
 
 ## 8. Curse of the Azure Bonds Amiga v1.0 (P)
 

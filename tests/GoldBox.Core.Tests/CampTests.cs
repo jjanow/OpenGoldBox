@@ -23,9 +23,11 @@ public class CampTests
         return c;
     }
 
-    private static EclMemory Memory(params EclCharacter[] members)
+    private static EclMemory Memory(params EclCharacter[] members) => Memory(null, members);
+
+    private static EclMemory Memory(GoldBox.Core.Ecl.Profiles.EclProfile? profile, params EclCharacter[] members)
     {
-        var m = new EclMemory();
+        var m = profile is null ? new EclMemory() : new EclMemory(profile: profile);
         var p = new EclParty();
         p.Members.AddRange(members);
         p.CurrentIndex = members.Length > 0 ? 0 : -1;
@@ -195,6 +197,21 @@ public class CampTests
         Assert.Equal(3, c[0x2A]);
         Assert.Equal(5, c[0x2B]);
         Assert.Equal("04:30", GameClock.Format(m));
+    }
+
+    [Theory]
+    [InlineData(false, 254)] // PoR (0x248D6): 0 wraps to 255, then 254
+    [InlineData(true, 0)]    // Curse (tpov_00b6:0b4d): lowered only while above 0
+    public void A_members_prep_timer_wraps_on_por_and_stays_at_0_on_curse(bool cotab, int timer)
+    {
+        var c = Member();
+        var m = Memory(cotab ? GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13 : null, c);
+        var state = new CampState { Camping = true };
+        state.RestTime[CampTime.TenMinutes] = 1; // two 5-minute ticks, nothing pending
+        var rest = new CampRest(m, state, new CampSpells(Table(), _ => false), _ => 0, (x, e) => x.Effects.Remove(e),
+            _ => false);
+        rest.Run(new ScriptUi(), quiet: true);
+        Assert.Equal(timer, state.PrepTimers[0]);
     }
 
     private sealed class ScriptUi : ICampRestUi

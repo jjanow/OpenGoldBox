@@ -42,9 +42,10 @@ public class EncounterHostTests
         public EclVm Vm { get; }
         public TestMap Map { get; } = new();
 
-        public Rig(EclAsm asm, bool outdoors = false, int partyMovement = 9, ICombatRunner? combat = null)
+        public Rig(EclAsm asm, bool outdoors = false, int partyMovement = 9, ICombatRunner? combat = null,
+            GoldBox.Core.Ecl.Profiles.EclProfile? profile = null)
         {
-            Memory = new EclMemory();
+            Memory = profile is null ? new EclMemory() : new EclMemory(profile: profile);
             var party = new EclParty();
             for (int i = 0; i < 2; i++)
             {
@@ -621,6 +622,53 @@ public class EncounterHostTests
         Assert.Equal(62, Type(90));
         Assert.Equal(67, Type(95, 16));
         Assert.Equal(69, Type(100));
+    }
+
+    /// <summary>Curse's type roll (tpov_003c:1b9d).</summary>
+    [Fact]
+    public void Random_item_type_table_curse()
+    {
+        static byte Type(params int[] dice)
+        {
+            int k = 0;
+            byte t = EncounterRules.RandomItemType(_ => dice[k++] - 1, 99, cotab: true);
+            Assert.Equal(dice.Length, k);
+            return t;
+        }
+        Assert.Equal(20, Type(5, 20));
+        Assert.Equal(59, Type(5, 45));
+        Assert.Equal(59, Type(5, 48)); // set by the program, not the previous type
+        Assert.Equal(59, Type(5, 49));
+        Assert.Equal(36, Type(5, 70, 4));
+        Assert.Equal(38, Type(5, 70, 10));
+        Assert.Equal(73, Type(5, 91));
+        Assert.Equal(93, Type(5, 97));
+        Assert.Equal(77, Type(5, 100));
+        Assert.Equal(61, Type(61));
+        Assert.Equal(62, Type(92));
+        Assert.Equal(71, Type(93, 1));
+        Assert.Equal(71, Type(98, 9));
+        Assert.Equal(84, Type(95, 10));
+        Assert.Equal(79, Type(95, 11));
+        Assert.Equal(79, Type(95, 15));
+        Assert.Equal(59, Type(99));
+        Assert.Equal(59, Type(100));
+    }
+
+    [Fact]
+    public void Treasure_on_curse_uses_curses_type_roll_and_maker()
+    {
+        var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13);
+        // item 1: 1d100 = 10, 1d100 = 48 → 59, plus 1d20 = 20 (+2 on Curse); item 2: 1d100 = 95, 1d15 = 10 → 84 (no roll)
+        foreach (var v in new ushort[] { 9, 47, 19, 94, 9 })
+            rig.Inner.RandomValues.Enqueue(v);
+        rig.Host.Treasure([0, 0, 0, 0, 0, 0, 0, 130]);
+        Assert.Empty(rig.Inner.RandomValues);
+        Assert.True(rig.Host.ItemMaker!.Cotab);
+        var items = rig.Host.State.TreasureItems; // head first
+        Assert.Equal([84, 59], items.Select(i => (int)i[0x2E]));
+        Assert.Equal(2, items[1][0x32]);
+        Assert.Equal(5000, items[1][0x3A] | items[1][0x3B] << 8);
     }
 
     [Fact]

@@ -18,13 +18,18 @@ public sealed class TreasureMaker
 
     private readonly ushort[]? _table;
 
-    /// <param name="table">The words at DS:0970 onward (at least <see cref="TableWords"/>), or null.</param>
-    public TreasureMaker(IReadOnlyList<ushort>? table)
+    /// <param name="table">The words at DS:0970 onward (Curse: DS:082E; at least <see cref="TableWords"/>), or null.</param>
+    /// <param name="cotab">Curse's maker (tpov_00ba:1007, <see cref="MakeCotab"/>).</param>
+    public TreasureMaker(IReadOnlyList<ushort>? table, bool cotab = false)
     {
         if (table is not null && table.Count < TableWords)
             throw new ArgumentException($"random item array: {table.Count} words, need {TableWords}", nameof(table));
         _table = table?.Take(TableWords).ToArray();
+        Cotab = cotab;
     }
+
+    /// <summary>Curse's maker: <see cref="Make"/> runs <see cref="MakeCotab"/>.</summary>
+    public bool Cotab { get; }
 
     /// <summary>Problems met (no random item array).</summary>
     public List<string> Diagnostics { get; } = [];
@@ -39,6 +44,8 @@ public sealed class TreasureMaker
     /// </summary>
     public byte[] Make(byte type, Func<int, int> random)
     {
+        if (Cotab)
+            return MakeCotab(type, random);
         int D(int sides) => random(sides) + 1;
         var r = new byte[EclCharacter.ItemRecordSize]; // zeroed (0x25CAB), next = nil
         r[Hidden] = 6;                                  // words 2 and 3 hidden (0x25CEA)
@@ -129,6 +136,128 @@ public sealed class TreasureMaker
     /// <summary>The plus roll (0x25C5B): 1d20 1–14 → 1, 15–19 → 2, 20 → 3.</summary>
     public static byte PlusRoll(int d20) => d20 switch { >= 1 and <= 14 => 1, >= 15 and <= 19 => 2, _ => 3 };
 
+    /// <summary>
+    /// Curse's plus roll (tpov_00ba:0fcf): 1d20 1–14 → 1, 15–20 → 2, never 3. The program leaves its result unset
+    /// outside 1–20, which a d20 never gives.
+    /// </summary>
+    public static byte PlusRollCotab(int d20) => d20 <= 14 ? (byte)1 : (byte)2;
+
+    /// <summary>
+    /// Curse's random item maker (tpov_00ba:1007, docs/re/cotab-program-tables.md "Random treasure"). PoR's shape
+    /// (record zeroed, words 2 and 3 hidden, the same plussed types 1–59, 73, 77, 93 with PoR's weights and value
+    /// multipliers), with Curse's differences: the plus is <see cref="PlusRollCotab"/>; the javelin's 1d5 = 5 copies
+    /// entry 0x31 (a whole entry, not PoR's stray 0x90); bracers only get words for AC 4 and 6 (no +3, so no AC 8);
+    /// scrolls roll 1d5 levels with Curse's dice; the table types are 63/67 → 0x29, 78/79 → 0x21, 84/92 → 0x09 and
+    /// 71 → 1d8 (1–5 → 0x11, 6–8 → 0x01); 69 and 70 make nothing; the copied entry's plus and save bonus are always 1.
+    /// </summary>
+    public byte[] MakeCotab(byte type, Func<int, int> random)
+    {
+        int D(int sides) => random(sides) + 1;
+        var r = new byte[EclCharacter.ItemRecordSize]; // zeroed, next = nil
+        r[Hidden] = 6;
+        r[Type] = type;
+        byte magic = 0; // [bp-4]
+
+        if (type is >= 1 and <= 59 or 73 or 77 or 93)
+        {
+            r[Plus] = PlusRollCotab(D(20));
+            sbyte plus = (sbyte)r[Plus];
+            byte plusWord = (byte)(plus + 0xA1);
+            switch (type)
+            {
+                case 21: // javelin: 1d5 after the plus roll; a 5 copies entry 0x31
+                    if (D(5) == 5)
+                        magic = 0x31;
+                    r[Word1] = 21;
+                    r[Word2] = plusWord;
+                    break;
+                case 28:
+                    r[Word1] = 28;
+                    r[Word2] = plusWord;
+                    break;
+                case 50 or 51:
+                    ArmourWords(r, 0x31, plusWord);
+                    break;
+                case 52:
+                    ArmourWords(r, 0x32, plusWord);
+                    break;
+                case >= 53 and <= 58:
+                    ArmourWords(r, 0x30, plusWord);
+                    break;
+                case 73:
+                    r[Word1] = 0x3D;
+                    r[Word2] = plusWord;
+                    break;
+                case 77: // bracers: 2·plus + 2 (AC 4 or 6)
+                    r[Word1] = 0x4F;
+                    r[Word2] = 0xA7;
+                    r[Plus] = (byte)(plus * 2 + 2);
+                    r[Word3] = r[Plus] switch { 4 => 0xDD, 6 => 0xDE, _ => 0 };
+                    break;
+                case 93:
+                    r[Word1] = 0x42;
+                    r[Word2] = 0xE0;
+                    r[Word3] = plusWord;
+                    break;
+                default:
+                    r[Word1] = type;
+                    r[Word2] = plusWord;
+                    break;
+            }
+            r[SaveBonus] = 0;
+            r[Count] = 0;
+            var (weight, count) = WeaponWeight(type); // the same lists in the same order
+            Put16(r, Weight, weight);
+            if (count != 0)
+                r[Count] = count;
+            Put16(r, Value, (ushort)((sbyte)r[Plus] * ValueMultiplier(type)));
+        }
+        else if (type is 61 or 62)
+        {
+            ScrollCotab(r, type, D);
+        }
+        else
+        {
+            magic = type switch
+            {
+                63 or 67 => 0x29,
+                78 or 79 => 0x21,
+                84 or 92 => 0x09,
+                71 => D(8) <= 5 ? (byte)0x11 : (byte)0x01,
+                _ => 0, // any other type: the record keeps only its type
+            };
+        }
+
+        if (magic != 0)
+            CopyFromTable(r, magic);
+        return r;
+    }
+
+    /// <summary>
+    /// Curse's scrolls (tpov_00ba:1007): 1d3 spells; per spell 1d5 for the level, then the id die. Type 61: 1d13+8,
+    /// 1d7+28, 1d11+44, 1d9+80, 1d4+90; type 62: 1d8, 1d7+21, 1d8+36, 1d5+65, 1d6+70. Value += 300 × level.
+    /// </summary>
+    private static void ScrollCotab(byte[] r, byte type, Func<int, int> d)
+    {
+        int n = d(3);
+        r[Word1] = (byte)(type == 61 ? 0xD1 : 0xD0);
+        r[Word2] = (byte)(0xD1 + n);
+        r[Word3] = 0;
+        r[Plus] = 1;
+        Put16(r, Weight, 25);
+        r[Count] = 0;
+        Put16(r, Value, 0);
+        for (int k = 1; k <= n; k++)
+        {
+            int level = d(5);
+            int id = type == 61
+                ? level switch { 1 => d(13) + 8, 2 => d(7) + 28, 3 => d(11) + 44, 4 => d(9) + 80, _ => d(4) + 90 }
+                : level switch { 1 => d(8), 2 => d(7) + 21, 3 => d(8) + 36, 4 => d(5) + 65, _ => d(6) + 70 };
+            r[Props + k - 1] = (byte)id;
+            Put16(r, Value, (ushort)(Get16(r, Value) + level * 300));
+        }
+    }
+
     private static void ArmourWords(byte[] r, byte suffix, byte plusWord)
     {
         r[Word1] = r[Type];
@@ -212,7 +341,7 @@ public sealed class TreasureMaker
     {
         r[Plus] = 1;
         r[SaveBonus] = 1;
-        if (magic == 0x61)
+        if (magic == 0x61 && !Cotab) // Curse sets 1 and 1 for every entry (tpov_00ba:1007)
         {
             r[Plus] = 2;
             r[SaveBonus] = 2;

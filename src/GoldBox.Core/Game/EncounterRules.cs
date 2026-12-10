@@ -55,6 +55,17 @@ public enum EncounterMenuKind
 /// <summary>The two fixed one-line messages ENCMENU prints (GAME.OVR unit offsets 0x1ED4 / 0x1EE5).</summary>
 public enum EncounterMessage { BothSidesWait, MonstersFlee }
 
+/// <summary>
+/// How one ENCMENU pass draws: whether the distance text clears the text window first (the text routine's clear flag)
+/// and whether the menu may animate the close-up (the menu helper's flag, ANDed with the picture flags the Ui reads).
+/// PoR: always clear (1 unless the text is empty), always allowed (DS:84E0 and DS:84E1 alone, 0x2D8D).
+/// </summary>
+public readonly record struct EncounterMenuLook(bool ClearsText, bool MayAnimate)
+{
+    /// <summary>PoR's look on every pass.</summary>
+    public static readonly EncounterMenuLook Por = new(true, true);
+}
+
 /// <summary>One pass of the ENCMENU loop: what to write, whether the monsters close in and whether the menu repeats.</summary>
 public readonly record struct EncounterStep(EncounterResult? Result, bool Repeat, bool Approach, EncounterMessage? Message);
 
@@ -160,6 +171,16 @@ public static class EncounterRules
     public static EncounterMenuKind MenuKind(int distance, bool outdoors) =>
         distance != 0 && !outdoors ? EncounterMenuKind.CombatWaitFleeAdvance : EncounterMenuKind.CombatWaitFleeParley;
 
+    /// <summary>
+    /// Curse's ENCMENU <c>tpov_003c:20bd</c>, the loop head's tests PoR does not have (its reactions, texts, menu
+    /// kinds and VM writes are PoR's): the menu helper's animate flag (:220c–:2232) is DS:8B7C and DS:8B7D (the Ui's
+    /// picture flags) and, new, the 3D flag $4BE6 ≠ 0 (area +0x1CC, :221e) and the loaded PIC set DS:72A4 ≠ 0x50
+    /// (PIC 80, :2226); the distance text's clear flag (:223b) is $4BE6 ≠ 0 instead of PoR's constant 1, so on the
+    /// overland the text is printed from the window's corner (1, 17) over what the window holds, without blanking it.
+    /// </summary>
+    public static EncounterMenuLook CotabMenuLook(bool outdoors, byte loadedPicture) =>
+        new(ClearsText: !outdoors, MayAnimate: !outdoors && loadedPicture != 0x50);
+
     /// <summary>Menu index (0–3) to choice: the 4th item is Parley in the parley menu (GAME.OVR 0x2F40).</summary>
     public static EncounterChoice Choice(int menuIndex, EncounterMenuKind kind) =>
         menuIndex == 3 && kind == EncounterMenuKind.CombatWaitFleeParley ? EncounterChoice.Parley : (EncounterChoice)menuIndex;
@@ -224,8 +245,11 @@ public static class EncounterRules
     /// <summary>Item type for one random treasure item (TREASURE, GAME.OVR 0x28A9–0x2A13), from the program's dice.</summary>
     /// <param name="roll">Answers Random(n) (0..n−1); the program's dice are 1 + Random(n).</param>
     /// <param name="previous">The type of the item before (the program leaves its variable unchanged for a second roll of 48 or 49).</param>
-    public static byte RandomItemType(Func<int, int> roll, byte previous)
+    /// <param name="cotab">Curse's roll (<see cref="RandomItemTypeCotab"/>).</param>
+    public static byte RandomItemType(Func<int, int> roll, byte previous, bool cotab = false)
     {
+        if (cotab)
+            return RandomItemTypeCotab(roll);
         int D(int sides) => roll(sides) + 1;
         int r1 = D(100);
         if (r1 <= 60)
@@ -251,5 +275,37 @@ public static class EncounterRules
             return r4 switch { <= 7 => 71, <= 9 => 70, 10 => 84, <= 12 => 78, <= 14 => 79, 15 => 92, _ => 67 };
         }
         return 69;
+    }
+
+    /// <summary>
+    /// Curse's item type for one random treasure item (ECL TREASURE, tpov_003c:1b9d; dice tpov_00e3:1381). PoR's
+    /// first-roll 1–60 table, except that a second roll of 48 or 49 gives 59 (the program sets it, so no earlier type
+    /// leaks through); first roll 61–85 → 61, 86–92 → 62, 93–98 → 1d15 (1–9 → 71, 10 → 84, 11–15 → 79), 99–100 → 59.
+    /// The program tests 91–98 for the 1d15, but 91 and 92 are taken by the 86–92 test first.
+    /// </summary>
+    public static byte RandomItemTypeCotab(Func<int, int> roll)
+    {
+        int D(int sides) => roll(sides) + 1;
+        int r1 = D(100);
+        if (r1 <= 60)
+        {
+            int r2 = D(100);
+            if (r2 is >= 1 and <= 47 or >= 50 and <= 59)
+                return (byte)(r2 == 45 ? 59 : r2);
+            if (r2 is >= 60 and <= 90)
+            {
+                int r3 = D(10);
+                return r3 switch { <= 4 => 36, <= 7 => 35, 8 => 34, 9 => 37, _ => 38 };
+            }
+            if (r2 is >= 91 and <= 94) return 73;
+            if (r2 is >= 95 and <= 97) return 93;
+            if (r2 >= 98) return 77;
+            return 59; // 48, 49
+        }
+        if (r1 <= 85) return 61;
+        if (r1 <= 92) return 62;
+        if (r1 <= 98)
+            return D(15) switch { <= 9 => 71, 10 => 84, _ => 79 };
+        return 59;
     }
 }

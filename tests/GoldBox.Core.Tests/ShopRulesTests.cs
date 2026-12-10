@@ -181,6 +181,22 @@ public class ShopRulesTests
         Assert.All(pool, v => Assert.Equal(0u, v));
     }
 
+    [Theory]
+    [InlineData(false, 10, 11, 11)] // PoR (0x25450): the whole remainder (2) would overload the first member
+    [InlineData(true, 11, 11, 10)]  // Curse (tpov_00ba:0659): one coin fits, so the first member gets it
+    public void Share_remainder_coin_tests_the_whole_remainder_on_por_and_one_coin_on_curse(bool cotab, int a1, int b1, int c1)
+    {
+        var a = Char(weight: 1489); // after its share of 10: room for one more coin under the limit 1500
+        var b = Char();
+        var c = Char();
+        var party = new List<EclCharacter> { a, b, c };
+        var pool = new uint[] { 0, 0, 0, 32, 0, 0, 0 }; // 32 gold: 10 each, remainder 2
+        Assert.False(ShopRules.Share(party, pool, _ => Allowance, cotab));
+        Assert.Equal(a1, a.Word(Money.Gold));
+        Assert.Equal(b1, b.Word(Money.Gold));
+        Assert.Equal(c1, c.Word(Money.Gold));
+    }
+
     [Fact]
     public void Share_with_no_eligible_member_halts_like_the_program()
     {

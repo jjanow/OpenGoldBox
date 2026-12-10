@@ -97,6 +97,22 @@ Written as `rules/turnUndead.json`, `rules/aiSteps.json`, `rules/randomItems.jso
 shapes, profile `cotab-1.3`, which names the combat map's offsets: `CombatMapOffsets.Cotab13`); each rebuilds its bytes
 (`CotabProgramTests`, `CotabFightKitTests`, and the importer notes a file that does not).
 
+**Random treasure** (s150, decompiled; `EncounterRules.RandomItemTypeCotab`, `TreasureMaker.MakeCotab`). ECL
+TREASURE with an id 129–254 (`tpov_003c:1b9d`) makes id − 128 items, each a type roll then the maker `tpov_00ba:1007`
+(dice `tpov_00e3:1381` = n × 1dN):
+- Type: 1d100 1–60 → PoR's second 1d100 table (1–47, 50–59 as rolled, 45 → 59; 60–90 → 1d10 36/35/34/37/38;
+  91–94 → 73; 95–97 → 93; 98–100 → 77), but **48–49 → 59** (PoR leaves the type unset); 61–85 → 61; 86–92 → 62;
+  **93–98 → 1d15: 1–9 → 71, 10 → 84, 11–15 → 79** (the program tests 91–98; 91–92 are taken first); **99–100 → 59**
+  (PoR: 69).
+- Plus (`tpov_00ba:0fcf`): 1d20 1–14 → +1, 15–20 → +2; **never +3** (the result is unset outside 1–20).
+- Maker: PoR's plussed branch (1–59, 73, 77, 93) with PoR's words, weights and value multipliers, except the
+  javelin's 1d5 = 5 copies entry **0x31** (PoR: the stray 0x90) and bracers name only AC 4 (0xDD) and 6 (0xDE).
+  Scrolls 61/62: 1d3 spells, each **1d5 levels**: 61 → 1d13+8, 1d7+28, 1d11+44, 1d9+80, 1d4+90; 62 → 1d8, 1d7+21,
+  **1d8+36** (PoR 1d9+35), 1d5+65, 1d6+70; value 300 × level. Array entries: 63/67 → 0x29, 78/79 → 0x21, 84/92 →
+  0x09, 71 → 1d8 (1–5 → 0x11, 6–8 → 0x01); 69, 70 and every other type make a blank item. The copy sets plus and
+  save bonus 1 for every entry (no 0x61 case). The random type roll reaches 59, 61, 62, 71, 79, 84 and the plussed
+  types; the maker's only caller is TREASURE (`tpov_003c:1e9b`), so its 63, 67, 78 and 92 branches are dead in v1.3.
+
 ## 4. Experience and level stats
 
 **Experience DS:4293**: readers `mov dx,63h / mul dx / mov di,ax / add di,cx / cmp word [di+4295h],0` at OVR 0x24FB2
@@ -206,6 +222,21 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
   through at view rows 40–42), row 3 black, rows 4–5 colour 7 over the horizon-2 band, rows 6–47 the cobblestones
   over the whole ground band: on EGA the ground fill and DS:7226 never show. The Client drew the pictures opaque
   (colour 13 as magenta under the clouds, around the sun and over view rows 40–42): fixed s116.
+- **Decode `root:2505` and mirror `root:2df4` against PoR's START 0x48E5 / 0x5C07** (s150, decompiled side by side):
+  the CGA (DS:5000 = 0) and Tandy (2) branches of both are PoR's, unchanged. The only change is in the **EGA (1)**
+  branch, and it is one change of the see-through mask's layout, not of the pixels:
+  - PoR keeps **one mask byte per 8-pixel block** (0x48E5 stores 0x4640's byte at mask[n++] and ANDs the four plane
+    bytes with ~mask[n − 1]). Curse keeps **one mask byte per plane byte**: `root:2505` gets the same byte from
+    `root:2260` (PoR's 0x4640) and FillChars it 4 times (`root:aa42(mask + i, 4, byte)`, i the plane-byte index, +4 a
+    block), then ANDs each plane byte with ~mask[i]. The four copies are equal, so every pixel's see-through bit is
+    PoR's. The plane bytes themselves are decoded as in PoR (masks DS:2590 = PoR's DS:25F6).
+  - `root:2df4` follows the new layout: PoR mirrors the mask in a separate pass after the planes (0x5AC4 bit
+    reverse, byte k of a row to byte width − 1 − k); Curse bit-reverses each of the four mask bytes in the plane loop
+    (`root:2cb1` = 0x5AC4), from the mirrored block's plane offset to the target's. Same mirrored mask per pixel.
+  - Why: Curse's EGA blits are the shared byte copy `root:4c43` (`(screen & mask) | picture`, picked by `root:2b37`
+    → `:471d`), which needs a mask byte for every picture byte. The engine keeps a per-pixel see-through flag
+    (`IndexedFrame.DrawTile`, `CombatArt.Draw(mirror)`), so the layout change draws the same and needs no port;
+    the two ledger rows count W on this reading.
 - **Under unicorn** (s116, `tools/scripts/cotab_backdrop_oracle.py`, fixture `cotab/backdrop-oracle.json`,
   `CotabBackdropProgramTests`): the three CGA maps on every byte (768 cases), the draw `tpov_0116:0184` on 750 made-up
   states (video byte 0 / 1 / 2, the band bytes, facing incl. odd values, hour 0–23 and any word, event byte; the fills

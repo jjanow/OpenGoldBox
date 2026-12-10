@@ -217,6 +217,33 @@ public class CotabAreaLoopTests
     }
 
     [Fact]
+    public void A_newecl_in_the_camps_vector_3_switches_after_the_next_keys_vector_0_without_a_step()
+    {
+        // tpov_003c:3758: the camp key (:3094) does not run the switch :3677; its flag DS:47F9 stays set, the next key
+        // runs vector 0 (:3607(DS:4FC3)) of the block NEWECL already loaded, then, the flag set, :3677 instead of the
+        // step. ECL2 block 1, ECL3 block 17
+        // and ECL4 block 32 reach a NEWECL from vector 3 (s150 scan).
+        var target = Block().Build();
+        var asm = Block(a => a.Op(EclOpcodes.Save, Imm8(7), Mem(G))).Vector(2, "v2").Vector(3, "v3")
+            .Label("v2").Op(EclOpcodes.Exit)
+            .Label("v3").Op(EclOpcodes.NewEcl, Imm8(17)).Op(EclOpcodes.Exit);
+        var rig = VmRig.Of(asm, profile: C);
+        rig.Vm.Scripts = new Scripts(new() { [17] = target });
+        rig.Vm.SetCurrentScript(9, 1);
+        rig.Host.CampInterrupted.Enqueue(true);
+        rig.Vm.RunCampCommand();
+        Assert.True(rig.Vm.ScriptChanged);
+        Assert.Equal(0, rig[F]); // not switched yet
+        bool stepped = false;
+        var res = rig.Vm.RunStepCommand(_ => stepped = true);
+        Assert.False(stepped);
+        Assert.False(res.Stepped);
+        Assert.Equal(0, rig[G]);  // the old block's vector 0 is gone: NEWECL loaded block 17 at once
+        Assert.Equal(21, rig[F]); // block 17's vector 0 (F + 1, overwritten), then the switch: vectors 4, 0 and 1
+        Assert.False(rig.Vm.ScriptChanged);
+    }
+
+    [Fact]
     public void The_forward_key_sets_7ED5_only_off_the_grid_through_a_passable_face()
     {
         var rig = VmRig.Of(Block(), profile: C);

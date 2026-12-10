@@ -58,9 +58,10 @@ public interface IEncounterUi
     void ViewKept() { }
     /// <summary>
     /// The encounter menu: show <paramref name="text"/> (null = none) and return the item picked, 0–3. Throw
-    /// <see cref="EclAwaitingInput"/> to end the run where the game waits.
+    /// <see cref="EclAwaitingInput"/> to end the run where the game waits. <paramref name="look"/>: whether the text
+    /// blanks the window first and whether the menu may animate the close-up (<see cref="EncounterMenuLook"/>).
     /// </summary>
-    int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance);
+    int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance, EncounterMenuLook look);
     /// <summary>One of the two fixed encounter messages.</summary>
     void ShowEncounterMessage(EncounterMessage message);
     /// <summary>PARLEY: the attitude picked, 0–4 (haughty, sly, nice, meek, abusive).</summary>
@@ -119,9 +120,10 @@ public sealed class ScriptedEncounterUi(Queue<ushort>? choices = null) : IEncoun
     public void ShowPicture(byte picture, byte? head) => Calls.Add($"ShowPicture {picture} {head?.ToString() ?? "-"}");
     public void RestoreView() => Calls.Add("RestoreView");
     public void ViewRedrawn() => Calls.Add("ViewRedrawn");
-    public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance)
+    public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance, EncounterMenuLook look)
     {
-        Calls.Add($"EncounterMenu {kind} {distance}");
+        Calls.Add(look == EncounterMenuLook.Por ? $"EncounterMenu {kind} {distance}"
+            : $"EncounterMenu {kind} {distance} clear={look.ClearsText} animate={look.MayAnimate}");
         if (Choices.TryDequeue(out var c))
             return c;
         if (StopWhenInputMissing)

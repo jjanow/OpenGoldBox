@@ -283,7 +283,9 @@ public sealed partial class EclVm
     /// through <c>tpov_003c:3607</c>, the camp menu (<see cref="IEclHost.ProgramCamp"/>; <c>tpov_009d:242b</c>), and when
     /// a rest was interrupted the redraw <c>tpov_00ed:2a29</c> and vector 3 (DS:4FC9); then DS:759A = 1, the view redraw
     /// <c>tpov_010d:00ba</c>, DS:5D0B = 0 (drawing). A NEWECL in either vector is not followed here (no
-    /// <c>tpov_003c:3677</c>; its flag stays set). Skipped while DS:4FE0 is set. The next key read is not a top-of-loop
+    /// <c>tpov_003c:3677</c>; its flag stays set, and the next key's vector 0 or Look's vector 1, run in the block
+    /// NEWECL already loaded, is followed by the switch with no step, as <see cref="RunStepAfterRead"/> does; ECL2 block
+    /// 1, ECL3 block 17 and ECL4 block 32 reach a NEWECL from vector 3; s150). Skipped while DS:4FE0 is set. The next key read is not a top-of-loop
     /// read (pass <c>topOfLoopRead: false</c> to <see cref="RunStepCommand"/>).
     /// </summary>
     public EclCommandResult RunCampCommand()

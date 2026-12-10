@@ -30,7 +30,7 @@ public class LoadmonCaptureTests
         public void ShowEncounter(byte sprite, byte picture, int distance) { }
         public void ShowPicture(byte picture, byte? head) { }
         public void RestoreView() { }
-        public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance)
+        public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance, EncounterMenuLook look)
         {
             SeedAtMenu.Add(rng.Seed);
             return choices.TryDequeue(out var c) ? c : throw new EclAwaitingInput("menu");

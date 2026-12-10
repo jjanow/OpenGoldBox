@@ -35,6 +35,9 @@ public sealed partial class MonsterAi : IFightController
     public const int ForcedFlee = CombatRecord.Turned, NoTurning = CombatRecord.TriedTurning, Fleeing = 0x14, StepRow = 0x15;
     /// <summary>Effects the morale check removes first (DS:0C24, DS:0C25; 0x2BF2B) and again on fleeing.</summary>
     public static readonly byte[] MoraleEffects = [0x4A, 0x4B];
+    /// <summary>Curse's first removal (<c>tpov_00e3:160d</c>, its table DS:0A46–0A49, read s150): four ids. On fleeing
+    /// Curse's <c>tpov_005a:137f</c> still removes 0x4A and 0x4B, as literals (<see cref="MoraleEffects"/>).</summary>
+    public static readonly byte[] MoraleEffectsCotab = [0x0D, 0x3A, 0x8B, 0x90];
     /// <summary>Effects that let a creature enter ground type 0x1E (START 0x2D39 calls in 0xB30A–0xB364).</summary>
     public static readonly byte[] CrossingEffects = [0x20, 0x1E, 0x6F, 0x7D];
     /// <summary>Trigger classes of the AI's 0x2B1E4 calls.</summary>
@@ -260,7 +263,7 @@ public sealed partial class MonsterAi : IFightController
     {
         var rec = f.Record(c);
         rec[Fleeing] = 0;
-        foreach (var id in MoraleEffects)
+        foreach (var id in f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
             FightRules.RemoveFirstEffect(c, id, f.Effects);
         if (rec[ForcedFlee] != 0)
         {

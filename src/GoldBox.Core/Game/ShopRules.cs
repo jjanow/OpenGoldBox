@@ -258,8 +258,11 @@ public static class ShopRules
     /// first positive kind reaches the longint division (START 0xB9F6) with a zero divisor: run-time error 200
     /// (0xBA5D → 0xB062), the program quits to DOS. That is raised as <see cref="ProgramHaltException"/>; nothing
     /// has changed by then.
+    /// Curse (<c>tpov_00ba:0659</c>, read s150) is the same routine but for the coin of the remainder: its carry test
+    /// is for that one coin (<c>tpov_00ba:006d</c>(room, 1, c)), not for the whole remainder (<paramref name="cotab"/>).
     /// </summary>
-    public static bool Share(IReadOnlyList<EclCharacter> party, uint[] pool, Func<EclCharacter, int> strengthAllowance)
+    public static bool Share(IReadOnlyList<EclCharacter> party, uint[] pool, Func<EclCharacter, int> strengthAllowance,
+        bool cotab = false)
     {
         int n = party.Count(c => c[CreatureField.Npc] is 0 or 0xB3);
         var per = new ushort[7];
@@ -286,8 +289,8 @@ public static class ShopRules
                 if (!Money.Overloaded(c, per[k], sa, out var room))
                 {
                     AddCoins(c, at, per[k]);
-                    // the program tests the whole remainder, then adds one coin (0x25450)
-                    if (rem[k] > 0 && !Money.Overloaded(c, rem[k], sa, out _))
+                    // PoR tests the whole remainder, then adds one coin (0x25450); Curse tests the one coin
+                    if (rem[k] > 0 && !Money.Overloaded(c, cotab ? (ushort)1 : rem[k], sa, out _))
                     {
                         AddCoins(c, at, 1);
                         rem[k]--;

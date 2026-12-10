@@ -134,6 +134,9 @@ public sealed class ClientAudio : ISoundSink, IDisposable
                 ClientSoundDevice.TandyEarly => _sound!.Player(PcSoundDevice.Tandy, SampleRate, TandyChip.Sn76496),
                 _ => null,
             };
+            // The program's start-up (PoR START 0x45B2, Curse START 0x126: PcSoundPlayer.StartUp). PoR ends with the
+            // timer out (each command installs it again); Curse's install stays, and its command never installs.
+            _player?.StartUp();
             _resident = false;
             _closing = false;
         }

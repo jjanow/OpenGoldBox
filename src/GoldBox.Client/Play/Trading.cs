@@ -337,7 +337,7 @@ public static class MoneyScreens
     {
         try
         {
-            ShopRules.Share(t.Party.Members, t.Pool, Carrying.StrengthAllowance);
+            ShopRules.Share(t.Party.Members, t.Pool, Carrying.StrengthAllowance, t.Cotab);
         }
         catch (ProgramHaltException e)
         {

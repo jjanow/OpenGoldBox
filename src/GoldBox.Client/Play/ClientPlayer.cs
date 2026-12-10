@@ -1284,14 +1284,23 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         ViewOverlay = null;
     }
 
-    public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance)
+    public int ChooseEncounterAction(EncounterMenuKind kind, string? text, int distance, EncounterMenuLook look)
     {
         if (text is not null)
-            Text.Print(text, clear: true);
+        {
+            if (look.ClearsText)
+                Text.Print(text, clear: true);
+            else
+            {
+                // Curse on the overland (tpov_003c:223b): the cursor to (1, 17) (:224f), the text over the window
+                Text.Home();
+                Text.Print(text);
+            }
+        }
         // The program's two menu lines (GAME.OVR 0x2BE1 / 0x2BFD; v1.3 spells the fourth word differently from our old stand-in).
         var items = Resources.Texts.Words(kind == EncounterMenuKind.CombatWaitFleeAdvance
             ? Msg.EncounterMenuAdvance : Msg.EncounterMenuParley);
-        return Choose(null, items, animates: CloseUpAnimates);
+        return Choose(null, items, animates: look.MayAnimate && CloseUpAnimates);
     }
 
     public void ShowEncounterMessage(EncounterMessage message)
