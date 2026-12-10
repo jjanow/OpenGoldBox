@@ -1455,13 +1455,18 @@ public sealed partial class EclVm
                 m.Items.Remove(item);
                 _step?.HostCalls.Add(new EclTraceHostCall("ItemDestroyed", [m.Name, Num(type)], null));
             }
+            if (CotabHandlers)
+            {
+                // Curse (tpov_003c:32f9, read s145): tpov_00ed:0c20 on every member after its own items, whether or
+                // not one was removed; the current character is not changed.
+                if (CotabStatRecalc is { } recalc)
+                    recalc(m);
+                else
+                    Diag("DESTROYITEMS: Curse's recalculation tpov_00ed:0c20 not wired (Curse's program needed)");
+            }
         }
         if (CotabHandlers)
-        {
-            // Curse: tpov_00ed:0c20 (the item and stat recalculation) runs on every member; not run here.
-            Diag("[?] DESTROYITEMS: tpov_00ed:0c20 recalculates every member (not modelled)");
             return;
-        }
         Diag("[?] DESTROYITEMS: OVR 0x3A292 runs on every member (not read)");
         party.SetCurrent(saved);
     }

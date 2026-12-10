@@ -403,5 +403,8 @@ and friends) assumes that Curse breaks, file by file:
   to 79 Curse item types and matches no class. As read, a Curse ranger passes the test exactly where a paladin
   does (mask bit 0x40), never through bit 0x80. Intended or an original bug is not settled (no shipped character is a
   ranger, so `verify-load` never covered it); for the rules work.
+  **Settled s145:** of the 128 item types, 91 carry 0x80 and 93 carry 0x40; only types 0 (mask 0x48) and 127 (0x7F)
+  have 0x40 without 0x80, both usable by every fighter-type class. Mapping the ranger to 0x40 lets it use exactly
+  the types a paladin can, so it plays as intended and the port keeps it (no original bug).
 - Combat ground: WILDCOM's 34th item never copied (count 0x21); what tile 0x21 shows outdoors.
 - Whether the v1.0–v1.2 programs keep v1.3's table offsets outside the VM (v1.2's VM code sits elsewhere, section 7).

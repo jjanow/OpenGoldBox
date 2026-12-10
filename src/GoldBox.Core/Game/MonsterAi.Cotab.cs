@@ -7,7 +7,7 @@ namespace GoldBox.Core.Game;
 /// the routines whose logic differs from PoR's unit 0x38, run when <see cref="Fight.Program"/> is
 /// <see cref="FightProgram.Cotab"/>. The routines that only moved record fields or table bases are PoR's code on the
 /// Curse layout (<see cref="CreatureLayout.Cotab"/>, the kit's tables). Calls out of the unit that are not ported
-/// for Curse (the target search, turn undead's run, the cast and the item use, the free attacks and the move, the
+/// for Curse (the target search, the cast and the item use, the free attacks and the move, the
 /// effect search) are PoR's ports on the Curse record `[?]`.
 /// </summary>
 public sealed partial class MonsterAi
@@ -23,8 +23,8 @@ public sealed partial class MonsterAi
     /// <summary>
     /// <c>tpov_005a:024b</c> (PoR 0xADC3)'s cleric test: a cleric level (+0x109, signed) above 0, <b>or</b> a level at
     /// the class change (+0xE6) below the old cleric level (+0x111, both signed): a dual-classed former cleric whose new
-    /// class has passed the old level. [?] Turning itself (<c>tpov_008d:1228</c>) and the target test
-    /// (<c>tpov_008d:1433</c>) are PoR's ports, which read the current cleric level.
+    /// class has passed the old level. Turning itself is Curse's (<c>tpov_008d:1228</c>: <see cref="TurnUndead.ColumnCotab"/>);
+    /// the target test <c>tpov_008d:1433</c> is PoR's 0x13B4C on the Curse record (ledger: same code, offsets only).
     /// </summary>
     public static bool IsClericCotab(EclCharacter c) =>
         (sbyte)c[ClericLevel] > 0 || (sbyte)c[CreatureField.LevelAtChange] < (sbyte)c[CreatureField.LevelsOld];

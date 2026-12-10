@@ -495,8 +495,31 @@ public class CotabVmTests(ITestOutputHelper output)
         Assert.Equal([6], a.Items.Select(i => (int)i[0x2E]));
         Assert.Empty(b.Items);
         Assert.Equal(0, p.CurrentIndex);
-        Assert.Contains(rig.AllDiagnostics, d => d.Contains("tpov_00ed:0c20"));
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("tpov_00ed:0c20")); // no recalculation wired
         Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("0x28D70"));
+    }
+
+    [Fact]
+    public void Destroyitems_recalculates_every_member_after_its_items()
+    {
+        // tpov_003c:32f9 (s145): tpov_00ed:0c20 on each member in list order, also on one that lost nothing.
+        static byte[] Item(byte type)
+        {
+            var it = new byte[EclCharacter.ItemRecordSize];
+            it[0x2E] = type;
+            return it;
+        }
+        var a = Member("A");
+        a.Items.Add(Item(5));
+        var b = Member("B");
+        b.Items.Add(Item(6));
+        var p = Party(a, b);
+        var rig = Rig(Asm().Op(EclOpcodes.DestroyItems, Imm8(5)).Op(EclOpcodes.Exit), m => m.Party = p);
+        var seen = new List<string>();
+        rig.Vm.CotabStatRecalc = c => seen.Add($"{c.Name} {c.Items.Count}");
+        rig.Run();
+        Assert.Equal(["A 0", "B 1"], seen);
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("0c20"));
     }
 
     [Fact]

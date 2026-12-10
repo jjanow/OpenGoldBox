@@ -32,8 +32,8 @@ fight (DS:4FD3 = 5) `tpov_0121:0130` runs first and `:00f2` after (display). The
 
 The keys: I → the Items screen, S → the memorised list (`:347c`), T → Trade, D → Drop, H → Heal, C → Cure; the page is
 drawn again after the keys of the set at CS:0B50. Escape or Exit leaves. At the end `tpov_00ed:2a29` redraws the
-screen of the game mode (display). The Trade / Drop / Spells branches are PoR's ports on the Curse record `[?]` (not
-run under emulation).
+screen of the game mode (display). The Trade / Drop / Spells branches are PoR's ports on the Curse record (not run under
+emulation; their routines are SAME, layout-only or ported in the ledger, s146: `cotab-g9-gate.md`).
 
 The menu line (s115): the words come from the unit's pool `tpov_00af:0b23`..`:0b4b` ("Items ", "Spells ", "Trade ",
 "Drop ", "Heal ", "Cure ", "Exit"; GAME.OVR 0x27B80..0x27BA8, keys `CombatMsg.ViewHeal` 0x27B9C / `ViewCure` 0x27BA2)

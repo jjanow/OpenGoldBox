@@ -13,8 +13,9 @@ namespace GoldBox.Data.Cotab.Dosbox;
 /// (<see cref="X"/>, <see cref="Y"/>, <see cref="Facing"/>) (the square seen on screen after the key; the step itself
 /// is program code), then vector 1. A refused step gives the square the party stood on. The wall ahead and the event
 /// byte come from the current map (<c>GEO&lt;disk&gt;</c> block $4BC5). <see cref="LeavesMap"/> sets the edge cell
-/// $7ED5 before vector 0. The command loop is the engine's (<see cref="EclVm.RunStepCommand"/>). `[?]` Curse's step
-/// code (<c>tpov_0099:0b80</c>) and its edge rule were not read: the scenario gives the square and the edge.
+/// $7ED5 before vector 0. The command loop is the engine's (<see cref="EclVm.RunStepCommand"/>). Curse's step
+/// (<c>tpov_0099:0b80</c>) and edge rule (<c>:0765</c>, <see cref="EclVm.ForwardKey"/>) are read (cotab-ecl.md §7); the
+/// scenario still gives the square and the edge, as the trace shows them.
 /// </summary>
 public sealed record CotabStepAction(byte X, byte Y, byte Facing, bool LeavesMap = false) : CaptureAction;
 
