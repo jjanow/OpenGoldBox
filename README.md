@@ -38,16 +38,19 @@ An optional side panel (the party HUD) next to the original screen
 
 ## Status
 
-**1.0: Pool of Radiance**, playable from the introduction to the ending, with the character manager and the
-quality-of-life options. Later Gold Box games follow one at a time, each in its own release (Curse of the Azure
-Bonds next).
+**3.0: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
+introduction to the ending, with the character manager and the quality-of-life options. Later Gold Box games follow
+one at a time, each in its own release (Pools of Darkness next).
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
   treasure, the camp, saving and the ending. The original program was ported routine by routine
   ([docs/re/routine-ledger.md](docs/re/routine-ledger.md)), and screens were compared pixel for pixel and frame by
   frame against the original running in DOSBox-X.
-- **Amiga art and sound** for Pool of Radiance when you also have the Amiga v1.0 version (`--art amiga` or
+- **Curse of the Azure Bonds (DOS v1.3)** (2.0) and **Secret of the Silver Blades (DOS v1.3)** (3.0) play the same
+  way, each ported from its own program and checked against it in DOSBox-X; each brings in the previous game's
+  characters as the original does.
+- **Amiga art and sound** for all three games when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
@@ -62,13 +65,14 @@ Bonds next).
   tools and debug tools. Specs: [docs/automap.md](docs/automap.md), [docs/saves-qol.md](docs/saves-qol.md),
   [docs/info-panels.md](docs/info-panels.md), [docs/party-tools.md](docs/party-tools.md),
   [docs/journal.md](docs/journal.md), [docs/debug-tools.md](docs/debug-tools.md).
-- **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga) and Curse of the Azure Bonds
-  import and export, Curse's own Pool of Radiance and Hillsfar imports, a roster library with undo, rules checks
+- **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga), Curse of the Azure Bonds and
+  Secret of the Silver Blades import and export, Curse's own Pool of Radiance and Hillsfar imports and Silver Blades'
+  own Curse import, a roster library with undo, rules checks
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.
-- **Not yet**: the other games (the scripts of Curse of the Azure Bonds and Secret of the Silver Blades already
-  decode and run headless), the module editor and community module import.
+- **Not yet**: the later games (Pools of Darkness, the Krynn and Savage Frontier games, Buck Rogers), the module
+  editor and community module import.
 
 ## Download and play
 
@@ -80,16 +84,16 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | Linux (x64) | `OpenGoldBox-<version>-linux-x64.tar.gz` | unpack, run `OpenGoldBox/GoldBox.Client` |
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
-You need your own copy of **Pool of Radiance for DOS, v1.3** (for example the 1992 WizardWorks release; other
-versions are refused with a message). On the first start the Client asks for its folder (the one
-holding `START.EXE` and `GAME.OVR`), with keyboard, mouse or pad, imports it once into its cache and opens the
-game. Nothing in your game folder is changed.
+You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
+v1.3** (other versions are refused with a message). On the first start the Client asks for the game's folder (the
+one holding `START.EXE` and `GAME.OVR`), with keyboard, mouse or pad, imports it once into its cache and opens the
+game. Nothing in your game folder is changed. To play another of the games later, start with `--game FOLDER`.
 
-For the Amiga art and sound, pick the folder holding the unpacked Amiga v1.0 disks (`program`, `intro` and `fonts`
-from disk A, the `.dax` files from disk B) under F1 → OPTIONS → GENERAL → AMIGA FOLDER; it is imported on the next
-start. The ART row of the controls screen then picks Best (Amiga art, DOS filling the gaps), Amiga or Original DOS.
-From a terminal, `--amiga DIR --art best` does the same. `--help` lists the other options (`--save`, `--scale`,
-`--sound`, `--seed`, …).
+For the Amiga art and sound, pick the folder holding the game's unpacked Amiga v1.0 disks (for Pool of Radiance,
+`program`, `intro` and `fonts` from disk A and the `.dax` files from disk B) under F1 → OPTIONS → GENERAL → AMIGA
+FOLDER; it is imported on the next start. The ART row of the controls screen then picks Best (Amiga art, DOS filling
+the gaps), Amiga or Original DOS. From a terminal, `--amiga DIR --art best` does the same. `--help` lists the other
+options (`--save`, `--scale`, `--sound`, `--seed`, …).
 
 ### Updates
 
