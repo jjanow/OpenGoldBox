@@ -108,6 +108,58 @@ public sealed class CombatScreen
     private (int X, int Y)? Position(EclCharacter? c) =>
         c is not null && _view.Fight?.Map is CombatMap m && m.OnMap(c) ? m.Position(c) : null;
 
+    /// <summary>
+    /// The Amiga SotSB fight's map areas (<c>h0:2a1c4</c>, s164; docs/re/sotsb-g9-gate.md): eight type-5 gadgets round
+    /// the mover's cell (column <paramref name="col"/>, row <paramref name="row"/> of the map window), tried in the
+    /// program's order, first match wins, each answering the cursor key of its direction (0 north, clockwise). Frame
+    /// pixels; the program's uneven edges kept (Up 4 px short, Right on the mover's last 4 px, Down 4 px low and 4 px
+    /// left). Null: no area (most of the mover's own cell, outside 0..184 / 0..188).
+    /// </summary>
+    public static int? AmigaSotsbArea(int px, int py, int col, int row)
+    {
+        int x = 24 * col, y = 24 * row;
+        ReadOnlySpan<(int X0, int X1, int Y0, int Y1, int Dir)> areas =
+        [
+            (0, x + 8, y + 8, y + 32, 6),         // its row, left (0x86)
+            (x + 8, x + 32, 0, y + 4, 0),         // its column, up (0x88)
+            (x + 28, 184, y + 8, y + 32, 2),      // its row, right (0x82)
+            (x + 4, x + 28, y + 36, 188, 4),      // its column, down (0x84)
+            (0, x + 8, 0, y + 8, 7),              // up-left (0x87, keypad 7)
+            (x + 32, 184, 0, y + 8, 1),           // up-right (0x81, keypad 9)
+            (x + 32, 184, y + 32, 184, 3),        // down-right (0x83, keypad 3)
+            (0, x + 8, y + 32, 184, 5),           // down-left (0x85, keypad 1)
+        ];
+        foreach (var a in areas)
+            if (px >= a.X0 && px < a.X1 && py >= a.Y0 && py < a.Y1)
+                return a.Dir;
+        return null;
+    }
+
+    /// <summary>The Amiga map area under a click for the current creature (<see cref="AmigaSotsbArea"/>), or null.</summary>
+    private int? AmigaSotsbAreaAt(ScreenClick click) =>
+        Position(_view.Current) is { } me && me.X - _view.ViewX is >= 0 and < Squares && me.Y - _view.ViewY is >= 0 and < Squares
+            ? AmigaSotsbArea(click.X, click.Y, me.X - _view.ViewX, me.Y - _view.ViewY)
+            : null;
+
+    /// <summary>
+    /// The Amiga SotSB turn menu's step keys (<c>h0:4080</c> keeps a flagged 0x81–0x88, its caller <c>h0:3f58</c> starts
+    /// Move with it; s164): the arrows (CSI A / B / C / D → 0x108 / 0x104 / 0x102 / 0x106) and keypad 1–4 / 6–9 (0x105 …
+    /// 0x101), as directions (0 north, clockwise). Keypad 5 / 0 (0x100 / 0x109) the filter refuses; the digits' row is
+    /// unflagged (the menu's). Null otherwise.
+    /// </summary>
+    public static int? AmigaSotsbStepKey(ActionInput input) => input.NewInput switch
+    {
+        (InputDevice.Keyboard, "Up" or "NumPad8") => 0,
+        (InputDevice.Keyboard, "NumPad9") => 1,
+        (InputDevice.Keyboard, "Right" or "NumPad6") => 2,
+        (InputDevice.Keyboard, "NumPad3") => 3,
+        (InputDevice.Keyboard, "Down" or "NumPad2") => 4,
+        (InputDevice.Keyboard, "NumPad1") => 5,
+        (InputDevice.Keyboard, "Left" or "NumPad4") => 6,
+        (InputDevice.Keyboard, "NumPad7") => 7,
+        _ => null,
+    };
+
     // ---------------------------------------------------------------------------------------------------------------
     // Mouse
     // ---------------------------------------------------------------------------------------------------------------
@@ -129,7 +181,22 @@ public sealed class CombatScreen
                 if (click.Right)
                     return GameAction.Cancel;
                 if (Sotsb && row == MenuRow)
+                {
+                    // the Amiga's "Undo Done" (h0:4c44, s164): a click on Undo undoes; elsewhere on the row, Done
+                    if (AmigaView.On && _runner.Pending is CombatMoveRequest mr && SotsbMoveMenu(mr.MovementLeft) is var mm
+                        && WordAt(mm.Items, col - MenuStart(mm)) == 0)
+                    {
+                        Answer(MoveInput.Undo);
+                        return null;
+                    }
                     return GameAction.Confirm; // SotSB: its line's one word, " Done"
+                }
+                // The Amiga's map areas round the mover (h0:2a1c4, s164): a click there is that direction's key.
+                if (Sotsb && AmigaView.On && AmigaSotsbAreaAt(click) is int area)
+                {
+                    Answer(new MoveInput(area));
+                    return null;
+                }
                 if (SquareAt(click.X, click.Y) is { } sq && Position(_view.Current) is { } me)
                 {
                     if (sq == me)
@@ -181,6 +248,13 @@ public sealed class CombatScreen
                 if (row == StatusRow && IsMainMenu(c) && WordAt(AltWords, col - AltWordsStart) is { } alt)
                 {
                     Answer(AltAnswers[alt]);
+                    return null;
+                }
+                // The Amiga SotSB turn menu's map areas (h0:2a1c4 / h0:4080, s164): a click round the mover starts Move
+                // with that step, as its cursor key does.
+                if (Sotsb && AmigaView.On && IsMainMenu(c) && AmigaSotsbAreaAt(click) is int menuArea)
+                {
+                    Answer(CombatChooser.AnswerStepNorth - menuArea);
                     return null;
                 }
                 if (_view.Mode == CombatMode.Aim && SquareAt(click.X, click.Y) is { } at && _view.Fight?.Map?.At(at.X, at.Y) is not null)
@@ -480,6 +554,11 @@ public sealed class CombatScreen
                 }
                 // SotSB's Move tpov_0089:1194 is a menu line with one word, " Done": D (or Return, the lit word's
                 // letter) ends it as Return does.
+                if (Sotsb && input.UsesAmigaKeys && input.NewInput is (InputDevice.Keyboard, "U"))
+                {
+                    answer = MoveInput.Undo; // the Amiga's "Undo" (h0:4564, s164)
+                    return true;
+                }
                 if (input.Pressed(GameAction.Confirm) || (Sotsb && input.NewInput is (InputDevice.Keyboard, "D")))
                 {
                     answer = MoveInput.Return;
@@ -533,6 +612,12 @@ public sealed class CombatScreen
         // MenuRight below) and the digits '4' / '6' move the lit entry when the line has two or more; ',' and '.' do
         // nothing; any other cursor key is read again by its callers (the turn menu tpov_0089:0a05: no stepping from
         // the line; Aim tpov_00c9:37db: no cursor walk). Space at the turn menu puts the party back under the player.
+        // The Amiga SotSB turn menu (h0:4080, s164): the cursor keys and keypad 1–4 / 6–9 start Move with that step.
+        if (Sotsb && input.UsesAmigaKeys && IsMainMenu(c) && AmigaSotsbStepKey(input) is int amigaStep)
+        {
+            answer = CombatChooser.AnswerStepNorth - amigaStep;
+            return true;
+        }
         if (Sotsb && SotsbMenuKey(c, input, n) is { } sotsbAnswer)
         {
             answer = sotsbAnswer;
@@ -1476,7 +1561,7 @@ public sealed class CombatScreen
             case CombatMoveRequest m when Sotsb:
                 // SotSB's Move tpov_0089:1194: the menu routine tpov_016b:03c9 with the prompt "Move/Attack, Move Left
                 // = n" in the prompt colour and the one word " Done", lit (DOSBox-X s156).
-                DrawMenu(f, SotsbMoveMenu(m.MovementLeft), 0);
+                DrawMenu(f, SotsbMoveMenu(m.MovementLeft), AmigaView.On ? 1 : 0); // the Amiga's line: Undo, Done
                 if (input.LastDevice != InputDevice.Keyboard)
                     Text(f, 0, StatusRow, Fit(MoveHint(input), 40), Chrome.Grey);
                 break;
@@ -1575,9 +1660,12 @@ public sealed class CombatScreen
         CurseLit(f, c.Items, start, selected);
     }
 
+    /// <summary>The Amiga SotSB Move line's first word (h0:4c44 "Undo Done", s164); the module carries DOS's words only.</summary>
+    public const string AmigaUndoWord = "UNDO";
+
     /// <summary>SotSB's Move line as a menu (prompt and the word " Done"; <see cref="DrawLines"/>).</summary>
     private ChoiceRequest SotsbMoveMenu(int movementLeft) =>
-        new(null, [_text[CombatMsg.SotsbMoveDone].Trim()], false)
+        new(null, AmigaView.On ? [AmigaUndoWord, _text[CombatMsg.SotsbMoveDone].Trim()] : [_text[CombatMsg.SotsbMoveDone].Trim()], false)
         {
             // the word's own leading space goes to the prompt, so the lit box starts at its hotkey
             MenuPrompt = _text[CombatMsg.MoveLeft] + movementLeft.ToString(CultureInfo.InvariantCulture) + " ",

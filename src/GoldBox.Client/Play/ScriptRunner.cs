@@ -103,6 +103,20 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public bool CotabOverlandHelper { get; init; }
 
+    /// <summary>
+    /// Curse's Order in Place mode (h0:1020, read s164, docs/re/cotab-amiga-art.md §7.2): with the place flag
+    /// <c>-0x5002(a4)</c> set the flagged 0x85 / 0x87 move the member down / up (h0:fb2 / h0:f2e), any other flagged
+    /// code nothing. Under the Amiga keys keypad 1 / 7 answer <see cref="NextMember"/> / <see cref="PreviousMember"/>.
+    /// </summary>
+    public bool CotabAmigaPlaceKeys { get; init; }
+
+    /// <summary>
+    /// A menu whose loop leaves on the menu routine's 0 (the loot menu, its "Take:" menu, Appraise): on Curse's Amiga
+    /// the routine <c>h0:289c8</c> turns backtick into 0 as it does Escape (read s164, docs/re/cotab-amiga-art.md §7.3),
+    /// so under the Amiga keys backtick answers <see cref="CancelIndex"/> there. Not the shop or temple (no 0 case).
+    /// </summary>
+    public bool ZeroLeaves { get; init; }
+
     /// <summary>A copy of this menu with SotSB's member keys (Up / Down: the previous / next member) when
     /// <paramref name="on"/>; itself otherwise.</summary>
     public ChoiceRequest SotsbMembers(bool on) => on
@@ -407,6 +421,12 @@ public sealed record TextRequest(string Prompt, bool Numeric, int MaxLength) : P
     /// prompts keep what it gives (creation's name, Rename). The pad / mouse letter grid stays upper case.
     /// </summary>
     public bool KeepsCase { get; init; }
+
+    /// <summary>
+    /// Escape gives the input up (answered null): SotSB Amiga's roster writer's "New file name:" (<c>h0:1d39a</c> through
+    /// the line input <c>h0:3e136</c>, which returns 0 on Escape; the writer then writes nothing, s164).
+    /// </summary>
+    public bool EscapeGivesUp { get; init; }
 
     /// <summary>
     /// The characters the input takes from the keyboard: the money input 0x24F1D (<see cref="Maximum"/>) and the

@@ -56,6 +56,20 @@ public sealed class CampContext
     /// <summary>SotSB's camp S before the writer (<c>tpov_00e1:30df</c>: the save word $4C3C + 1); null elsewhere.</summary>
     public Action? SaveCount { get; init; }
 
+    /// <summary>
+    /// SotSB Amiga v1.0's camp Load (<c>h0:2516</c>, docs/re/sotsb-g9-gate.md): the question's words ("Game not saved.
+    /// Load anyway?", <c>h0:2949</c>); null: no Load (DOS's camp, or no start menu to load into).
+    /// </summary>
+    public Func<string>? SotsbLoadQuestion { get; init; }
+
+    /// <summary>The Amiga camp's saved flag A4 −0x2d93 as the Client keeps it: a save written in this camp
+    /// (<c>h0:27e30</c> sets it); clear at the camp's entry.</summary>
+    public bool SotsbSaved { get; set; }
+
+    /// <summary>The Amiga camp's Load was taken (the load flag A4 −0x3606 and DS:67F5 set, <c>h0:2546</c>–<c>254e</c>):
+    /// the camp has ended and the host runs the removal, the load and the start-up menu.</summary>
+    public bool SotsbLoadTaken { get; set; }
+
     /// <summary>Curse's Cast sets the shared menu cell to the first entry (DS:72AE := 1); null when nothing keeps it.</summary>
     public Action? MenuCellFirst { get; init; }
 
@@ -402,6 +416,8 @@ public static class CampScreens
         c.State.HealTicks = 0;
         Array.Clear(c.State.RestTime);
         c.State.Camping = true;
+        c.SotsbSaved = false;
+        c.SotsbLoadTaken = false;
         c.Dialog.Text.Clear();
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
         c.Trade.RosterDrawn(); // its case 2 draws the party list (00BA:286A; D s39: a held name shows cyan again)
@@ -426,7 +442,7 @@ public static class CampScreens
                 if (c.Sotsb)
                 {
                     interrupted = SotsbCampEntry(c, k);
-                    if (k is 'E' or '\0')
+                    if (k is 'E' or '\0' || c.SotsbLoadTaken)
                         return false;
                     continue;
                 }
@@ -491,9 +507,19 @@ public static class CampScreens
             {
                 case 'S':
                     c.SaveCount?.Invoke();
-                    Save(c);
+                    if (Save(c))
+                        c.SotsbSaved = true; // the Amiga's save h0:27e30 sets A4 −0x2d93 (h0:27ee8)
                     if (c.Dialog.YesNo(c.Text[Msg.QuitToDos], 14))
                         c.Quit?.Invoke();
+                    return false;
+                case 'L' when c.SotsbLoadQuestion is { } question:
+                    // The Amiga's camp Load h0:2516: with a party and the saved flag clear "Game not saved.  Load
+                    // anyway?" (h0:2949; any answer but Y: the camp menu again); then the load flag A4 −0x3606
+                    // (h0:1dd1c(1)) and DS:67F5 (A4 −0x2d92) set and the camp left (h0:254e). The area loop then removes
+                    // every member and loads (h0:21718–2174a), and the start-up menu follows (h0:1773c): the host's part.
+                    if (c.Party.Current is not null && !c.SotsbSaved && !c.Dialog.YesNo(AmigaView.Case(question()), 14))
+                        return false;
+                    c.SotsbLoadTaken = true;
                     return false;
                 case 'V':
                     CharacterView.Run(c.Trade, Venue.Camp);
@@ -1652,6 +1678,9 @@ public static class CampScreens
     public const string SotsbCampLine = "Save View Magic Rest Alter Fix Exit", SotsbMagicLine = "Cast Memorize Scribe Display Rest Exit",
         SotsbAlterLine = "Order Drop Speed Icon Level Exit";
 
+    /// <summary>SotSB Amiga v1.0's camp line (<c>h0:23fe</c>, A4 −0x7429): Load before Exit (<c>h0:2516</c>).</summary>
+    public const string SotsbAmigaCampLine = "Save View Magic Rest Alt Fix Load Exit";
+
     public static void Alter(CampContext c)
     {
         var (line, prompt, columns) = c.Sotsb ? (SotsbAlterLine, "", null)
@@ -1731,6 +1760,7 @@ public static class CampScreens
             {
                 MenuPrompt = c.Text[Msg.PartyOrder].TrimEnd(),
                 PartySelect = true,
+                CotabAmigaPlaceKeys = c.CotabPics && !c.Sotsb && mode == 1,
                 ExtendedKeysPickFirst = mode == 0, // Select (user s50); Place: extended keys other than Home / End only redraw the list (0x19032–0x1904F, s60)
                 Hotkeys = keys,
                 Animates = true, // 0x19006
@@ -1748,6 +1778,13 @@ public static class CampScreens
                     CampParty.MoveUp(c.Party);
                 else if (i == ChoiceRequest.NextMember)
                     CampParty.MoveDown(c.Party);
+                else if (TradeContext.MemberPick - i is var cm && cm != c.Party.CurrentIndex && c.CotabPics && !c.Sotsb && AmigaView.On)
+                {
+                    // Curse's Amiga party-list click h0:284ac in Place mode (h0:e set): h0:fb2 (down one, the last to the
+                    // head) until the clicked row is current, so the member lands on the clicked row (s164, §7.2).
+                    for (int n = 0; n < c.Party.Members.Count && c.Party.CurrentIndex != cm; n++)
+                        CampParty.MoveDown(c.Party);
+                }
                 else if (TradeContext.MemberPick - i is var m && m != c.Party.CurrentIndex)
                 {
                     // The mouse (ours): a click on a name above the current member moves it up one, below down one.

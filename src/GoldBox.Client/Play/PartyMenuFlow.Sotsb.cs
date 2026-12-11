@@ -60,6 +60,13 @@ public sealed class SotsbMenuHooks
     /// </summary>
     public Func<bool> AmigaKeys { get; init; } = () => AmigaView.On;
 
+    /// <summary>
+    /// The next run (with <see cref="Hall"/>, the running game) comes from the Amiga camp's Load (<c>h0:2516</c>, its
+    /// question already answered): the area loop's removal and load (<c>h0:21718</c>–<c>2174a</c>), then the start-up
+    /// menu <c>h0:17e7e(1)</c> (<c>h0:1773c</c>). Cleared when the run takes it.
+    /// </summary>
+    public bool CampLoad { get; set; }
+
     /// <summary>PROGRAM 0's menu (<c>tpov_0050:3596</c>): the running game the menu works on, or null at start-up.</summary>
     public PorGame? Hall { get; set; }
 }
@@ -179,6 +186,8 @@ public sealed partial class PartyMenuFlow
                 return;
             }
         }
+        bool campLoad = hooks.CampLoad && hooks.Hall is not null;
+        hooks.CampLoad = false;
         byte modeAtEntry = _sotsbGame?.Memory.GameMode ?? 4; // DS:67E7 at start-up: 4
         if (_sotsbGame is not null)
             _sotsbGame.Memory.GameMode = 0;
@@ -189,6 +198,20 @@ public sealed partial class PartyMenuFlow
         // The Amiga's h0:17e7e argument: 1 at start-up (h0:176ae / 1774e), 0 from PROGRAM 0 (h0:20db6); a Load from
         // PROGRAM 0 ends in the start-up menu (h0:1773c), so the flow's later passes run as that one.
         bool startUp = hooks.Hall is null;
+        if (campLoad)
+        {
+            // The Amiga camp's Load (h0:2516, the question asked in the camp): the area loop removes every member and
+            // runs the load routine (h0:21718–2174a), then the start-up menu h0:17e7e(1) (h0:1773c). Its slot list
+            // given up with the load flag set quits the program (h0:27aac → h0:38f6e): the original bug fixed as the
+            // hall's (docs/re/original-bugs.md): the menu goes on with nobody on the running game, DS:67F5 set.
+            if (SotsbAmigaLoad(saved: true, startUp: false) == true)
+            {
+                saved = true; // h0:27bde: a load sets the saved flag
+                startUp = true;
+            }
+            else
+                SotsbGame().Vm.LeaveArea = true;
+        }
         while (true)
         {
             bool hall = (_sotsbGame?.Memory.Read(SotsbStartMenu.HallCell) ?? 0) != 0;
@@ -446,21 +469,43 @@ public sealed partial class PartyMenuFlow
     /// <summary>
     /// The roster writer <c>tpov_00f8:0da0</c> with no stem (Remove): the cleaned name + <c>.WHO</c> (the 439-byte
     /// record), <c>.STF</c> (items) and <c>.SFX</c> (effects), as Curse's writer (the overwrite question when the file
-    /// exists, then a new file name): SotSB's calls the menu, root:6931 and the yes/no <c>tpov_016b:1885</c> before the three
-    /// files (s160; Curse's shape, 6931 not decompiled `[?]`); its disk test is <c>tpov_00f8:04f3</c> (machine side).
+    /// exists, then a new file name): read s164: the exists test root:6931 (FindFirst, attribute 0: DosError 0 and a
+    /// name), the yes/no <c>tpov_016b:1885</c>; on N a new file name (8 characters, until one is given) that also becomes
+    /// the record's name (<c>:1135</c>), tested again; then the three files. Its disk test is <c>tpov_00f8:04f3</c>
+    /// (machine side). Under the Amiga keys the Amiga's writer <c>h0:272ce</c> (read s164): "Update NAME?" with the
+    /// character's name (h0:2861c), the new file name up to 15 characters (h0:1d39a, cut to the stem's 8 by h0:1714a)
+    /// and never copied over the record's name; Escape there (the line input h0:3e136 returns 0) writes nothing: false.
     /// </summary>
     private bool SotsbWriteRoster(EclCharacter c)
     {
         var hooks = Sotsb!;
+        bool amiga = hooks.AmigaKeys();
         string stem = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(c.Name);
         while (stem.Length > 0 && File.Exists(Path.Combine(hooks.RosterFolder, stem + ".WHO")))
         {
-            if (YesNo((ST("Overwrite") ?? "OVERWRITE ") + stem + (ST("OverwriteEnd") ?? "? ")))
+            string question = amiga
+                ? AmigaView.Case((ST("Overwrite")?.Replace("Overwrite", "Update", StringComparison.OrdinalIgnoreCase) ?? "UPDATE ")
+                    + c.Name + (ST("OverwriteEnd") ?? "? "))
+                : (ST("Overwrite") ?? "OVERWRITE ") + stem + (ST("OverwriteEnd") ?? "? ");
+            if (YesNo(question))
                 break;
+            string typed = "";
             stem = "";
             while (stem.Length == 0)
-                stem = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(
-                    ask(new TextRequest(ST("NewFileName") ?? "NEW FILE NAME: ", false, 8)) as string ?? "");
+            {
+                object? answer = ask(new TextRequest(ST("NewFileName") ?? "NEW FILE NAME: ", false, amiga ? 15 : 8)
+                    { EscapeGivesUp = amiga });
+                if (amiga && answer is null)
+                    return false; // h0:273d6: the input given up, nothing written
+                typed = answer as string ?? "";
+                stem = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(typed);
+            }
+            // tpov_00f8:1135–:1144: the new file name is copied over the record's name (at most 15), so the character
+            // is written, and comes back from Add, under the name typed (s164); the input root:5b48 trims trailing
+            // spaces and makes every character upper case (root:de0c). The Amiga's h0:273b2–:273c0 copies it to its
+            // local file name only: the character keeps its name.
+            if (!amiga)
+                c.Name = typed.TrimEnd().ToUpperInvariant();
         }
         try
         {
@@ -583,15 +628,20 @@ public sealed partial class PartyMenuFlow
     /// the slot list given up quits the Amiga program (<c>h0:27aac</c>, an original bug, fixed: the menu goes on).
     /// True: a save was loaded.
     /// </summary>
+    /// <summary>The Amiga's Load question ("Game not saved.  Load anyway?", <c>h0:188e8</c> / the camp's <c>h0:2949</c>);
+    /// the module has DOS's words only: its quit question with Load for Quit.</summary>
+    public string SotsbAmigaLoadQuestion()
+    {
+        string? quit = ST("SotsbQuitUnsaved");
+        string? load = quit?.Replace("Quit anyway", "Load anyway", StringComparison.OrdinalIgnoreCase);
+        return ST("SotsbLoadUnsaved") ?? (load != quit ? load : null) ?? "LOAD UNSAVED? ";
+    }
+
     private bool? SotsbAmigaLoad(bool saved, bool startUp)
     {
         if (SotsbStartMenu.AmigaLoadAsks(Party.Current is not null, saved))
         {
-            // The Amiga's own question; the module has DOS's words only: its quit question with Load for Quit
-            string? quit = ST("SotsbQuitUnsaved");
-            string? load = quit?.Replace("Quit anyway", "Load anyway", StringComparison.OrdinalIgnoreCase);
-            string ask = ST("SotsbLoadUnsaved") ?? (load != quit ? load : null) ?? "LOAD UNSAVED? ";
-            if (!YesNo(AmigaView.Case(ask)))
+            if (!YesNo(AmigaView.Case(SotsbAmigaLoadQuestion())))
                 return null;
         }
         if (Party.Members.Count > 0)

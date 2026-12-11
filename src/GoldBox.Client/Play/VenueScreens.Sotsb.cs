@@ -187,7 +187,9 @@ public static partial class VenueScreens
         {
             if (t.Effects is not { } fx)
             {
-                c.Effects.RemoveAll(e => e.Length > 0 && e[0] == id); // no engine: the record goes, no handler `[?]`
+                // No engine (tests only: in play the temple's TradeContext comes from ClientPlayer.Trade, whose Effects is
+                // the game's OutsideEffects, never null): the record goes, no handler
+                c.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
                 return;
             }
             byte kept = fx.Cells.Lock;

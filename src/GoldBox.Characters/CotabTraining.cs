@@ -293,12 +293,17 @@ public static class CotabTraining
     /// class held (a value left from the first loop), and its own two-levels-up cap. A cap above 0 is written into the
     /// XP now, before the hall's own test. Returns the refusal, or the trained mask (the class bits AND the hall's
     /// byte <paramref name="hallByte"/>). <paramref name="free"/>: DS:8B89, no gold check (and no fee).
+    /// <paramref name="amigaFree"/>: the Amiga's free training (A4 −0x2484, set by the start menu's J; h0:168e8, read
+    /// s164, docs/re/cotab-amiga-art.md §7.2): no status refusal (h0:168fa), no gold check (h0:1692a), a class whose XP
+    /// is short of the next level is trainable and its XP raised to that level's (h0:16b6c, h0:16b94–16bfa, before the
+    /// two-levels-up cap), and no hall test: the mask is the trained class whatever the hall (h0:16d26 / 16d86). DOS's
+    /// debug flag DS:75A1 has the same tests in its Train, not read `[?]`; the Client gives it only the menu entry.
     /// </summary>
-    public static (Refusal Refusal, int Mask) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false)
+    public static (Refusal Refusal, int Mask) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false, bool amigaFree = false)
     {
-        if (r[0x195] != 0)
+        if (r[0x195] != 0 && !amigaFree)
             return (Refusal.Status, 0);
-        if (Gold(r, ds) < Fee && !free)
+        if (Gold(r, ds) < Fee && !free && !amigaFree)
             return (Refusal.Money, 0);
         int can = 0, all = 0, last = 0;
         long cap = 0, xp = Xp(r);
@@ -311,8 +316,13 @@ public static class CotabTraining
             if (AtRaceLimit(r, i, last))
                 continue;
             long next = XpFor(ds, i, last + 1);
-            if (next > xp || next <= 0)
+            if ((next > xp && !amigaFree) || next <= 0)
                 continue;
+            if (next > xp)
+            {
+                xp = next; // h0:16bfa: the record's XP := the next level's
+                WriteXp(r, xp);
+            }
             can = (can + ds.At(ClassBits + i)) & 0xFF;
             long two = XpFor(ds, i, last + 2);
             if (two > 0 && two <= xp && cap < two)
@@ -346,11 +356,22 @@ public static class CotabTraining
             r[0x129] = (byte)(c >> 16);
             r[0x12A] = (byte)(c >> 24);
         }
+        if (amigaFree)
+            return (Refusal.None, can);
         if ((all & hallByte) == 0)
             return (Refusal.WrongHall, 0);
         if ((can & hallByte) == 0)
             return (Refusal.NotEnoughXp, 0);
         return (Refusal.None, can & hallByte);
+    }
+
+    private static void WriteXp(byte[] r, long xp)
+    {
+        uint c = (uint)xp;
+        r[0x127] = (byte)c;
+        r[0x128] = (byte)(c >> 8);
+        r[0x129] = (byte)(c >> 16);
+        r[0x12A] = (byte)(c >> 24);
     }
 
     /// <summary>The classes the page lists (held, their bits meeting the mask), with the level each becomes.</summary>

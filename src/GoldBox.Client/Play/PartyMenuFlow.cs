@@ -248,6 +248,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// are not returned.</summary>
     public static readonly object OtherKey = new();
 
+    /// <summary>An answer to Curse's start menu under the Amiga keys: J / j, which its key hook <c>h0:17230</c> takes with
+    /// no command-word test (read s164, docs/re/cotab-amiga-art.md §7.2): free training on / off.</summary>
+    public static readonly object CotabAmigaFreeTraining = new();
+
     /// <summary>The hotkeys of the menu routine's line DS:05F0 (v1.3): the eleven entries' letters and J.</summary>
     public const string MenuHotkeys = "CDMTVARLSBEJ";
 

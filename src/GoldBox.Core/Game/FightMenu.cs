@@ -69,6 +69,9 @@ public enum FightNotice
 public readonly record struct MoveInput(int Direction)
 {
     public static readonly MoveInput Return = new(-1), Escape = new(-2);
+    /// <summary>The Amiga SotSB Move's "Undo" (U, <c>h0:4564</c> → <c>h0:44c2</c>, s164): the move undone as by Escape,
+    /// then the prompt again (only SotSB's Move takes it).</summary>
+    public static readonly MoveInput Undo = new(-3);
     public bool IsDirection => Direction is >= 0 and <= 7;
 }
 
@@ -261,8 +264,12 @@ public sealed partial class FightMenu
         return true;
     }
 
-    private bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
-        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab && !Sotsb;
+    /// <summary>A step command is taken in Curse's program and in SotSB's: DOS SotSB's menu never returns one (the
+    /// cursor keys are read again, <see cref="SotsbMenuKey"/>), but the Amiga's turn menu <c>h0:4080</c> does (the cursor
+    /// keys, keypad 1–4 / 6–9 and a click on the map round the mover, <c>h0:3f58</c> → Move <c>h0:43d4</c> with the key;
+    /// docs/re/sotsb-g9-gate.md, s164); the front end sends one only under the Amiga keys.</summary>
+    internal bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
+        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab;
 
     /// <summary>The direction (0 N, clockwise) of a <see cref="FightCommand.StepNorth"/>… command, else null.</summary>
     public static int? StepDirection(FightCommand cmd) =>
@@ -713,11 +720,13 @@ public sealed partial class FightMenu
         {
             if (key == read)
                 key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
-            if (key == MoveInput.Escape)
+            if (key == MoveInput.Escape || (key == MoveInput.Undo && Sotsb))
             {
                 rec[CombatRecord.Movement] = savedMove;
                 done = map is not null && start is { } s && !map.Place(c, s.X, s.Y); // tpov_0121:115a
                 rec[CombatRecord.Facing] = savedFacing;
+                if (key == MoveInput.Undo)
+                    key = read; // the Amiga's U: undone, the prompt again (h0:4724: any key but 0 / Return / D reads)
                 continue;
             }
             if (key.IsDirection)

@@ -100,6 +100,142 @@ public class SotsbStartMenuFlowTests
         Assert.Equal(SotsbTitle.CreditTexts, SotsbTitle.CreditLines.Count);
     }
 
+    /// <summary>
+    /// The roster writer <c>tpov_00f8:0da0</c> (Remove) when the file exists: the overwrite question (the exists test
+    /// root:6931); N asks a new file name, which also becomes the record's name (<c>:1135</c>–<c>:1144</c>), and the
+    /// character is written under it; the old file is left alone.
+    /// </summary>
+    [SotsbDataFact]
+    public void Remove_with_a_new_file_name_renames_the_character()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var art = PorViewArt.Load(content);
+        var temp = Directory.CreateTempSubdirectory("goldbox-sotsb-menu-");
+        try
+        {
+            using var runner = new ScriptRunner();
+            PorGame? game = null;
+            var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
+            player.SaveFolder = temp.FullName;
+            var who = new PorPlayer(player, player, player, player, QuickFight: true);
+            var answers = new Queue<object?>();
+            var asked = new List<PlayerRequest>();
+            object? Ask(PlayerRequest q)
+            {
+                asked.Add(q);
+                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+            }
+            string first = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, "SAVGAMA.DAT"), who, 1).Memory.Party!.Members[0].Name;
+            string roster = Path.Combine(temp.FullName, "characters");
+            Directory.CreateDirectory(roster);
+            string old = Path.Combine(roster, GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(first) + ".WHO");
+            File.WriteAllBytes(old, [1, 2, 3]);
+            var flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
+            {
+                Sotsb = new SotsbMenuHooks
+                {
+                    NewGame = (party, demo) => game = PorGame.SotsbNewGame(content, art, party, who, 1, demo),
+                    Load = l => game = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, $"SAVGAM{l}.DAT"), who, 1),
+                    Save = (l, g) => null,
+                    RosterFolder = roster,
+                    AmigaKeys = () => false,
+                },
+                SaveSlots = () => ['A'],
+                Quit = () => { },
+                Resources = player.Resources,
+            };
+            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(0); // slot A
+            answers.Enqueue(new ListAnswer(0, 5)); // S on Remove (C D M V A R S B E)
+            answers.Enqueue(0); // Pick Character: Select
+            answers.Enqueue(1); // overwrite? N
+            answers.Enqueue("Newbie"); // new file name (the input makes it upper case)
+            try
+            {
+                flow.Run();
+            }
+            catch (InvalidOperationException)
+            {
+                // the scripted answers ran out on the menu
+            }
+            Assert.Contains(asked, q => q is TextRequest);
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(old));
+            var record = File.ReadAllBytes(Path.Combine(roster, "NEWBIE.WHO"));
+            Assert.Equal("NEWBIE", System.Text.Encoding.Latin1.GetString(record, 1, record[0]));
+            Assert.DoesNotContain(flow.Party.Members, m => m.Name == first);
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// The Amiga's roster writer <c>h0:272ce</c> (Remove under the Amiga keys, s164) when the file exists: "Update
+    /// NAME?" (the character's name); N asks a new file name (up to 15, the stem cut to 8), which is the file's name only:
+    /// the record keeps the character's name (no copy, unlike DOS's <c>:1135</c>). Escape at the new name writes nothing
+    /// and the member stays (the Amiga removes it unsaved, h0:1813c: an original bug, fixed).
+    /// </summary>
+    [SotsbDataFact]
+    public void Amiga_remove_with_a_new_file_name_keeps_the_name()
+    {
+        var temp = Directory.CreateTempSubdirectory("goldbox-sotsb-amiga-menu-");
+        try
+        {
+            var content = new SotsbGameDirectory(Dir()!);
+            using (var r0 = new ScriptRunner())
+            {
+                PorGame? g0 = null;
+                var p0 = new ClientPlayer(r0, () => g0!.Memory) { Resources = ClientResources.Load(content), Game = () => g0 };
+                var w0 = new PorPlayer(p0, p0, p0, p0, QuickFight: true);
+                g0 = PorGame.LoadSotsbSave(content, PorViewArt.Load(content), Path.Combine(Dir()!, "SAVGAMA.DAT"), w0, 1);
+                var names = g0.Memory.Party!.Members.Select(m => m.Name).ToList();
+                string roster = Path.Combine(temp.FullName, "characters");
+                Directory.CreateDirectory(roster);
+                foreach (var name in names.Take(2))
+                    File.WriteAllBytes(Path.Combine(roster, GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(name) + ".WHO"), [1, 2, 3]);
+                var answers = new Queue<object?>();
+                var asked = new List<PlayerRequest>();
+                var menus = new List<(int Current, IReadOnlyList<string> Rows, string? Prompt, bool Amiga)>();
+                using var runner = new ScriptRunner();
+                var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => { });
+                answers.Enqueue(new Entry(SotsbMenuEntry.Load)); // nobody: no question
+                answers.Enqueue(0);                              // slot A
+                answers.Enqueue(new Entry(SotsbMenuEntry.Remove)); // the head, no gate
+                answers.Enqueue(1);                              // Update NAME? N
+                answers.Enqueue("Newbie");                       // the new file name
+                answers.Enqueue(new Entry(SotsbMenuEntry.Remove)); // the next head
+                answers.Enqueue(1);                              // Update NAME? N
+                answers.Enqueue(null);                           // Escape at the new file name
+                try
+                {
+                    flow.Run();
+                }
+                catch (InvalidOperationException)
+                {
+                    // the scripted answers ran out on the menu
+                }
+                var texts = asked.OfType<TextRequest>().ToList();
+                Assert.Equal(2, texts.Count);
+                Assert.All(texts, t => Assert.True(t.MaxLength == 15 && t.EscapeGivesUp));
+                Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(roster, GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(names[0]) + ".WHO")));
+                var record = File.ReadAllBytes(Path.Combine(roster, "NEWBIE.WHO"));
+                Assert.Equal(names[0], System.Text.Encoding.Latin1.GetString(record, 1, record[0]));
+                // Escape: nothing written, the second member kept
+                Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(roster, GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(names[1]) + ".WHO")));
+                var stems = new[] { "NEWBIE" }.Concat(names.Take(2).Select(GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem)).ToList();
+                Assert.All(Directory.GetFiles(roster), f => Assert.Contains(Path.GetFileNameWithoutExtension(f), stems));
+                Assert.Equal(2, Directory.GetFiles(roster, "*.WHO").Length - 1); // the two old records and NEWBIE's
+                Assert.DoesNotContain(flow.Party.Members, m => m.Name == names[0]);
+                Assert.Contains(flow.Party.Members, m => m.Name == names[1]);
+            }
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
     [SotsbDataFact]
     public void Load_remove_to_the_roster_add_back_and_exit()
     {

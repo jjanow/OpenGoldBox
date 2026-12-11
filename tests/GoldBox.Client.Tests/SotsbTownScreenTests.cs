@@ -108,6 +108,48 @@ public class SotsbTownScreenTests
         Assert.All(s.Asked.OfType<ChoiceRequest>().Where(r => r.Items.Contains("FIX")), r => Assert.True(string.IsNullOrEmpty(r.MenuPrompt)));
     }
 
+    /// <summary>
+    /// SotSB Amiga v1.0's camp Load (<c>h0:2516</c>, the line "Save View Magic Rest Alt Fix Load Exit"): with a member and
+    /// no save written in this camp "Game not saved.  Load anyway?"; N: the camp goes on; Y: the camp ends with the load
+    /// taken (the host's removal, load and start-up menu). After a save in the camp (<c>h0:27e30</c> sets the flag) no
+    /// question. DOS's line has no Load.
+    /// </summary>
+    [Fact]
+    public void The_amiga_camp_load_asks_when_unsaved_and_ends_the_camp()
+    {
+        Assert.DoesNotContain("Load", CampScreens.SotsbCampLine);
+        foreach (var (answers, taken, questions) in new (object?[], bool, int)[]
+                 {
+                     ([6, 1, 7], false, 1),   // Load, load anyway? N, Exit
+                     ([6, 0], true, 1),       // Load, Y: the camp ends
+                     ([0, 0, 1, 6], true, 0), // Save, slot A, quit? N; Load: no question
+                 })
+        {
+            var m = new EclMemory(profile: EclProfiles.Sotsb13);
+            var s = new Script(answers);
+            var t = Trade(s, m, Member("ANNA"), Member("BRAN"));
+            var state = new CampState();
+            var spells = new CampSpells(new SpellTable(new Dictionary<int, SpellInfo>()), _ => false);
+            var camp = new CampContext
+            {
+                Trade = t,
+                State = state,
+                Spells = spells,
+                Rest = new CampRest(m, state, spells, _ => 0, (c, e) => c.Effects.Remove(e), _ => false),
+                Memory = m,
+                Sotsb = true,
+                SaveCount = () => { },
+                Save = _ => null,
+                SotsbLoadQuestion = () => "Game not saved.  Load anyway? ",
+            };
+            Assert.False(VenueScreens.Camp(camp, CampScreens.SotsbAmigaCampLine));
+            Assert.Equal(0, s.Left);
+            Assert.Equal(taken, camp.SotsbLoadTaken);
+            Assert.Equal(2, t.Party.Members.Count); // the camp removes nobody: the host does
+            Assert.Equal(questions, s.Asked.OfType<ChoiceRequest>().Count(r => (r.MenuPrompt ?? "").Contains("load anyway", StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
     [Fact]
     public void The_camp_fix_rests_and_heals_with_the_clerics_cures()
     {

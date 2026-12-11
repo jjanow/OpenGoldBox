@@ -480,6 +480,56 @@ public class FightMenuTests
         Assert.Equal(2, s.Fight.Record(hero)[CombatRecord.Facing]);
     }
 
+    /// <summary>The Amiga SotSB turn menu (h0:4080, s164): a step command (its cursor keys, keypad digits, a click on
+    /// the map round the mover) is taken and runs Move with that first step (h0:3f58 → h0:43d4), as Curse's does.</summary>
+    [Fact]
+    public void A_sotsb_turn_menu_step_runs_move_with_that_step()
+    {
+        var hero = Creature("H");
+        var s = Make([(hero, 4, 4)]);
+        var fight = new Fight(s.Fight.Memory, s.Fight.Encounter, s.Fight.Items, s.Rng.Next, new EndActionsController(), s.Map)
+        {
+            Moves = s.Moves, Program = FightProgram.Cotab, Sotsb = true,
+        };
+        fight.Record(hero)[CombatRecord.Movement] = 12;
+        var menu = new FightMenu(fight, hero, s.Script, null, null, null);
+        Assert.True(menu.Accepted(FightMenu.Step(4), [FightCommand.View, FightCommand.Done])); // Move offered or not
+        s.Script.Moves.Enqueue(MoveInput.Return);           // after the step, Move's own prompt: Return
+        Assert.False(menu.Perform(FightMenu.Step(4)));      // south, from the menu line
+        Assert.Equal([4], s.Moves.Steps);
+        Assert.Equal((4, 5), s.Map.Position(hero));
+    }
+
+    /// <summary>The Amiga SotSB Move's Undo (U, h0:4564 → h0:44c2, s164): the whole move back to its start, the
+    /// movement left and the facing restored (saved once at Move's entry), then the prompt again; Escape the same and
+    /// leaves.</summary>
+    [Fact]
+    public void Sotsb_undo_puts_the_whole_move_back_and_asks_again()
+    {
+        var hero = Creature("H");
+        var s = Make([(hero, 4, 4)]);
+        var fight = new Fight(s.Fight.Memory, s.Fight.Encounter, s.Fight.Items, s.Rng.Next, new EndActionsController(), s.Map)
+        {
+            Moves = s.Moves, Program = FightProgram.Cotab, Sotsb = true,
+        };
+        var rec = fight.Record(hero);
+        rec[CombatRecord.Movement] = 12;
+        rec[CombatRecord.Facing] = 7;
+        foreach (var k in new[] { new MoveInput(4), new MoveInput(4), MoveInput.Undo, new MoveInput(2), MoveInput.Return })
+            s.Script.Moves.Enqueue(k);
+        var menu = new FightMenu(fight, hero, s.Script, null, null, null);
+        Assert.False(menu.Move());
+        Assert.Equal((5, 4), s.Map.Position(hero));         // back to (4, 4), then one step east
+        Assert.Equal(10, rec[CombatRecord.Movement]);        // 12 restored, one step paid
+        Assert.Equal(2, rec[CombatRecord.Facing]);
+        Assert.Empty(s.Script.Moves);
+    }
+
+    /// <summary>The Amiga's turn menu offers "Turn" with no case for it in its dispatch (h0:3f1c, s164): an original
+    /// bug, fixed by offering SotSB's words only (DOS's, no Turn) under both programs.</summary>
+    [Fact]
+    public void Sotsb_turn_menu_offers_no_turn() => Assert.DoesNotContain("Turn", FightMenu.SotsbWords);
+
     [Fact]
     public void Escape_undoes_the_whole_move()
     {

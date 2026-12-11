@@ -377,6 +377,15 @@ creation, training, class change) run with `FaithfulHumanThiefRow`.
 
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
-| SotSB Amiga: giving up a hall Load quits the game | In the training hall's start menu (PROGRAM 0), Load with Yes to "load anyway?" leaves the menu with the load flag set; the area loop removes every member and shows the slot list; giving that list up then quits the program to Workbench, since the load routine calls the exit when its flag is set and no save was picked. | Under the Amiga keys the menu goes on with nobody (the members removed, as the Amiga did, DS:67F5 set). | h0:27aa4–27aac → h0:38f6e (s163) | `sotsb-start-menu.md` §2 |
+| SotSB Amiga: giving up a hall Load quits the game | In the training hall's start menu (PROGRAM 0), or in the camp (its Load, h0:2516, s164), Load with Yes to "load anyway?" leaves the menu with the load flag set; the area loop removes every member and shows the slot list; giving that list up then quits the program to Workbench, since the load routine calls the exit when its flag is set and no save was picked. | Under the Amiga keys the menu goes on with nobody (the members removed, as the Amiga did, DS:67F5 set); from the camp the same (the menu on the running game). | h0:27aa4–27aac → h0:38f6e (s163) | `sotsb-start-menu.md` §2 |
 
 Test: `SotsbHallFlowTests.The_amiga_hall_load_asks_and_leaves_the_area_when_given_up`.
+
+## Secret of the Silver Blades Amiga (fight)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB Amiga: Turn on the fight menu does nothing | The Amiga program still offers Curse's "Turn" on the fight's turn menu to some characters (on two class-level tests), and the menu accepts T or a click on it, but the turn's dispatch has no case for it: the menu just comes back. SotSB has no turning (the DOS program never offers the word). | The word is not offered, as in DOS. | h0:4122–4144 (offered), h0:4238 (accepted), h0:3f1c (no T case) (s164) | `sotsb-g9-gate.md` (the map areas) |
+| SotSB Amiga: Escape at the new file name drops the character | Remove on the start menu writes the character to the roster; when its file exists and "Update NAME?" is answered No, Escape at "New file name:" gives the write up, but Remove takes the member out of the party anyway: the character is gone, its progress since the last roster write lost. | The write is given up and the member stays in the party. | h0:273d6 (no write), h0:1813c–18146 (the removal h0:1bd0a regardless) (s164) | `sotsb-start-menu.md` (roster files) |
+
+Test: `FightMenuTests.Sotsb_turn_menu_offers_no_turn`.

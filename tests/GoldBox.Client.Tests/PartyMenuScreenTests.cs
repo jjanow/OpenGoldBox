@@ -65,7 +65,7 @@ public class PartyMenuScreenTests
     }
 
     private static Rig Start(uint seed, Action<PartyMenuFlow, CreationTables, BaseItemTable>? setup = null, string? saves = null,
-        string? word = null, Action<PartyMenuFlow, ScriptRunner>? script = null)
+        string? word = null, Action<PartyMenuFlow, ScriptRunner>? script = null, bool cotab = false)
     {
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
@@ -92,6 +92,11 @@ public class PartyMenuScreenTests
             }),
             Resources = player.Resources,
             ProgramWord = () => word,
+            Cotab = cotab ? new CotabMenuHooks
+            {
+                NewGame = (_, _) => throw new NotSupportedException(), Load = _ => throw new NotSupportedException(),
+                Save = (_, _) => null, RosterFolder = roster.FullName,
+            } : null,
         };
         var host = new Host();
         var screen = new PartyMenuScreen(flow, runner, host, art.Font, player.Resources, new ClientArt(dir, art, new ScreenPalette(), PorArtChoice.Dos),
@@ -1467,6 +1472,41 @@ public class PartyMenuScreenTests
         var last = Assert.Single(answers);
         Assert.Equal(PickRequest.RowChosen, last.Action);
         Assert.NotEqual(0, last.Row);
+    }
+
+    /// <summary>
+    /// Curse's start menu under the Amiga keys (its key hook h0:17230, s164, cotab-amiga-art.md §7.2): keypad 7 / 1
+    /// (0x107 / 0x105) answer the previous / next member, the digits' row nothing, J free training with no word; the
+    /// Client's member keys stay. Under DOS's keys the digits' row 7 / 1 pick as before (0x19C77's keypad flag, s60).
+    /// </summary>
+    [PorFact]
+    public void Cotab_amiga_start_menu_picks_with_the_keypad_only()
+    {
+        var answers = new List<object?>();
+        using var r = Start(1, cotab: true, script: (flow, runner) =>
+        {
+            for (int i = 0; i < 9; i++)
+                answers.Add(runner.Ask(new PartyMenuRequest([("CREATE", PartyMenuItem.Create)])));
+        });
+        r.Input.AmigaKeys = true;
+        r.Key(Keys.NumPad7);                     // no current member: the hook does nothing (h0:17266)
+        Assert.Empty(answers);
+        r.Flow.Party.Members.Add(new GoldBox.Core.Ecl.EclCharacter(null, 0x1A6, GoldBox.Core.Ecl.CreatureLayout.Cotab) { Name = "ANNA" });
+        r.Flow.Party.CurrentIndex = 0;
+        r.Key(Keys.NumPad7);
+        r.Key(Keys.NumPad1);
+        r.Key(Keys.D7);                          // a plain digit: no entry, no answer
+        r.Key(Keys.D1);
+        r.Act(GameAction.PreviousMember);        // Home stays
+        r.Act(GameAction.NextMember);
+        r.Key(Keys.J);                           // the hook's J: free training, no word asked
+        r.Input.AmigaKeys = false;
+        r.Key(Keys.D7);                          // DOS's keys: the digits' row picks
+        r.Key(Keys.D1);
+        r.Key(Keys.J);                           // DOS's J: the password test
+        Assert.Equal(new object?[] { ChoiceRequest.PreviousMember, ChoiceRequest.NextMember, ChoiceRequest.PreviousMember,
+            ChoiceRequest.NextMember, PartyMenuFlow.CotabAmigaFreeTraining, ChoiceRequest.PreviousMember,
+            ChoiceRequest.NextMember, PartyMenuFlow.PasswordAnswer }, answers);
     }
 
     /// <summary>

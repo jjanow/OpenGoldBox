@@ -12,6 +12,7 @@ namespace GoldBox.Client.Tests;
 /// scripted answers: Train (a refusal, the page, Yes, the level), H (the class change and its effects), Initialize's
 /// notice, Begin back into the running script; Add from Curse (the import <c>tpov_00f8:13c3</c>).
 /// </summary>
+[Collection(AmigaViewStatic.Name)]
 public class SotsbHallFlowTests
 {
     private static string? Dir()
@@ -40,6 +41,7 @@ public class SotsbHallFlowTests
         public readonly List<PlayerRequest> Asked = [];
         public readonly DirectoryInfo Temp = Directory.CreateTempSubdirectory("goldbox-sotsb-hall-");
         public readonly PorGame Game;
+        public readonly ClientPlayer Player;
         public readonly PartyMenuFlow Flow;
         public readonly SotsbMenuHooks Hooks;
 
@@ -53,6 +55,7 @@ public class SotsbHallFlowTests
             var art = PorViewArt.Load(content);
             PorGame? game = null;
             var player = new ClientPlayer(Runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
+            Player = player;
             player.SaveFolder = Temp.FullName;
             var who = new PorPlayer(player, player, player, player, QuickFight: true);
             game = Game = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, "SAVGAMA.DAT"), who, 1);
@@ -332,6 +335,102 @@ public class SotsbHallFlowTests
             Assert.Equal('A', begin.Slot);
             Assert.Equal(3, rig.Asked.OfType<ChoiceRequest>().Count());    // the question once, two slot lists
             Assert.False(rig.Game.Vm.LeaveArea);
+        }
+    }
+
+    /// <summary>
+    /// The Amiga camp's Load (<c>h0:2516</c>, its question asked in the camp): the menu on the running game opens with
+    /// the area loop's removal and load (<c>h0:21718</c>–<c>2174a</c>), no question, then runs as the start-up menu
+    /// <c>h0:17e7e(1)</c> (<c>h0:1773c</c>): Begin enters the loaded game; the slot list given up (the Amiga's program
+    /// exit, fixed as the hall's) leaves the menu with nobody on the running game, DS:67F5 set.
+    /// </summary>
+    [SotsbDataFact]
+    public void The_amiga_camp_load_removes_loads_and_runs_the_start_up_menu()
+    {
+        {
+            using var rig = new Rig(amiga: true, loads: true);
+            rig.Game.Memory.Party!.CurrentIndex = 0;
+            rig.Hooks.CampLoad = true;
+            rig.Answers.Enqueue(0);                                        // slot A
+            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 7)); // Begin (C D M V R L S B E)
+            var begin = Assert.Throws<HallBeginLoadedException>(rig.Flow.Run);
+            Assert.NotSame(rig.Game, begin.Game);
+            Assert.Equal('A', begin.Slot);
+            Assert.IsType<ChoiceRequest>(rig.Asked[0]);                    // the slot list first: no question
+            Assert.Single(rig.Asked.OfType<ChoiceRequest>());
+            Assert.False(rig.Hooks.CampLoad);
+            Assert.False(Directory.Exists(rig.Hooks.RosterFolder));        // the removal writes no roster
+        }
+        {
+            using var rig = new Rig(amiga: true);
+            var party = rig.Game.Memory.Party!;
+            party.CurrentIndex = 0;
+            rig.Hooks.CampLoad = true;
+            rig.Answers.Enqueue(null); // the slot list given up
+            try
+            {
+                rig.Flow.Run();
+            }
+            catch (InvalidOperationException)
+            {
+                // the scripted answers ran out on the menu
+            }
+            Assert.Empty(party.Members);
+            var menu = Assert.IsType<PickRequest>(rig.Asked[1]);
+            Assert.True(menu.Rows.Count < 9); // nobody: the entries with no member (h0:17f80)
+            Assert.True(rig.Game.Vm.LeaveArea); // as the hall's: the running game kept, DS:67F5 set
+        }
+    }
+
+    /// <summary>
+    /// The camp's wiring (<c>ClientPlayer.Camp</c>): under the Amiga art the line has Load (<c>h0:23fe</c>) and L, Y runs
+    /// the host's camp Load once, after the camp has ended; under DOS's the line has no Load and nothing runs.
+    /// </summary>
+    [SotsbDataFact]
+    public void The_camp_runs_the_amiga_load_after_it_ends_and_dos_has_none()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            foreach (bool amiga in new[] { true, false })
+            {
+                AmigaView.On = amiga;
+                using var rig = new Rig(amiga: amiga);
+                rig.Game.Memory.Party!.CurrentIndex = 0;
+                var p = rig.Player;
+                int calls = 0;
+                bool campOver = false;
+                p.SotsbLoadQuestion = () => "Game not saved.  Load anyway? ";
+                p.SotsbCampLoad = () =>
+                {
+                    calls++;
+                    campOver = p.Interface != Venue.Camp;
+                };
+                var menus = new List<ChoiceRequest>();
+                rig.Runner.Start(() => p.Camp());
+                for (int guard = 0; rig.Runner.Pending is { } q && guard < 50; guard++)
+                {
+                    object? answer = null;
+                    if (q is ChoiceRequest c && c.Items.Any(i => i.Equals("FIX", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        menus.Add(c);
+                        answer = c.Items.Count - (amiga ? 2 : 1); // Load (before Exit), or DOS's Exit
+                    }
+                    else if (q is ChoiceRequest)
+                        answer = 0; // load anyway? Y
+                    rig.Runner.Answer(answer);
+                }
+                Assert.Null(rig.Runner.Fault);
+                Assert.False(rig.Runner.Busy);
+                Assert.Single(menus);
+                Assert.Equal(amiga, menus[0].Items.Any(i => i.Equals("LOAD", StringComparison.OrdinalIgnoreCase)));
+                Assert.Equal(amiga ? 1 : 0, calls);
+                Assert.Equal(amiga, campOver);
+            }
+        }
+        finally
+        {
+            AmigaView.On = was;
         }
     }
 }

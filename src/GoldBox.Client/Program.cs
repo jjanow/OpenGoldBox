@@ -545,6 +545,21 @@ else
                     sotsbHooks.Hall = null;
                 }
             };
+            // The Amiga camp's Load (h0:2516): the same menu on the running game, opening with the removal and the load
+            // (SotsbMenuHooks.CampLoad), then the start-up menu's passes; its Begin hands the loaded game over.
+            player.SotsbLoadQuestion = sotsbHall.SotsbAmigaLoadQuestion;
+            player.SotsbCampLoad = () =>
+            {
+                sotsbHooks.CampLoad = true;
+                try
+                {
+                    player.SotsbHall?.Invoke();
+                }
+                finally
+                {
+                    sotsbHooks.CampLoad = false;
+                }
+            };
             loadSlot = (slot, started) => game = WithSound(PorGame.FromSotsbSave(content, art, SlotPath(slot), who, seed, g =>
             {
                 game = WithSound(g);

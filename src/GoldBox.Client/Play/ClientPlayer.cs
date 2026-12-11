@@ -1998,7 +1998,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SotsbSpellTable = game?.SotsbSpellKit?.SotsbSpellBytes, // SotSB's casting level (docs/re/sotsb-spells.md)
             SotsbClassLevels = game?.SotsbSpellKit?.SotsbClassLevels, // tpov_0145:16c0's table (Raise Dead, Remove Curse)
             CotabClassLevels = kit?.CotabClassLevels,
-            Sotsb = IsSotsb(), // SotSB's handlers and heal tpov_0145:21bf (only class 12's handlers are ported [?])
+            // SotSB's handlers and heal tpov_0145:21bf: class 12's (EffectHandlers.Sotsb) and the rest (EffectHandlers.SotsbMore,
+            // the callouts, clouds, breath, swallow, blast; sotsb-party.md §6, s156 / s157; settled s164)
+            Sotsb = IsSotsb(),
             // SotSB: the touch spells' recalculation tpov_0151:2141 (FightSpells.SotsbTouch)
             Recalculate = IsSotsb() ? game?.Vm.SotsbStatRecalc : null,
         };
@@ -2156,18 +2158,20 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         (string, byte)? keptPicture = IsCotab() ? GoldBox.Core.Explore.CotabPictures.CampEnter(mem) : null;
         bool interrupted;
         (MenuHighlight, int)? keptCell = null;
+        CampContext? camp = null;
         try
         {
             if (!IsSotsb()) // SotSB's camp starts no song (tpov_00e1:30df)
                 PlaySong?.Invoke(1);
-            var camp = CampContextFor(t);
+            camp = CampContextFor(t);
             t.UseItem = (who, item) => CampScreens.UseItem(camp, who, item);
             if (encampCell && IsSotsb() && camp.Highlight is { } hl)
             {
                 keptCell = (hl, hl.Index);
                 hl.Index = 0;
             }
-            interrupted = VenueScreens.Camp(camp, IsSotsb() ? CampScreens.SotsbCampLine : Resources.CampMenu);
+            interrupted = VenueScreens.Camp(camp, !IsSotsb() ? Resources.CampMenu
+                : camp.SotsbLoadQuestion is not null ? CampScreens.SotsbAmigaCampLine : CampScreens.SotsbCampLine);
         }
         finally
         {
@@ -2193,8 +2197,22 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             DrawInterface();
             Interlocked.Increment(ref _bottomRowClears);
         }
+        // SotSB Amiga: the camp's Load left the camp with the load flag A4 −0x3606 and DS:67F5 set (h0:2546–254e); the
+        // area loop (from the command line's Encamp, h0:21662, or the script runner h0:21296 after PROGRAM 9) then
+        // removes every member and runs the load routine (h0:21718–2174a), and the start-up loop runs the start menu
+        // h0:17e7e(1) (h0:1773c). Here the start menu on the running game, which does the removal and load first
+        // (PartyMenuFlow.Sotsb, SotsbMenuHooks.CampLoad); its Begin hands the loaded game over (HallBeginLoadedException).
+        if (camp is { SotsbLoadTaken: true } && SotsbCampLoad is { } campLoad)
+            campLoad();
         return interrupted;
     }
+
+    /// <summary>SotSB Amiga: the camp's Load (<c>h0:2516</c>): the start-up menu on the running game, opening with the
+    /// removal and the load (<see cref="PartyMenuFlow"/>'s <c>SotsbMenuHooks.CampLoad</c>); null: no Load in the camp.</summary>
+    public Action? SotsbCampLoad { get; set; }
+
+    /// <summary>SotSB Amiga: the camp Load's question words (<c>h0:2949</c>, the start menu's own wording); null: no Load.</summary>
+    public Func<string>? SotsbLoadQuestion { get; set; }
 
     /// <summary>
     /// The command line's V (0x1710F / 0x17327 → 0x21AED): the View page and menu on the current member, as the camp's,
@@ -2281,6 +2299,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Save = SaveGame,
             Saves = Saves,
             Quit = Quit,
+            // SotSB Amiga v1.0's camp Load (h0:2516); DOS's camp has none
+            SotsbLoadQuestion = IsSotsb() && AmigaView.On && SotsbCampLoad is not null ? SotsbLoadQuestion : null,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
             // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130); what its scratch slots
             // leave for Curse's overland marker is [?].

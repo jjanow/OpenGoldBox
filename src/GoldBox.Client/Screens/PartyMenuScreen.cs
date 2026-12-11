@@ -243,7 +243,16 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (input.Pressed(GameAction.NextMember)) return new Reply(ChoiceRequest.NextMember);
                 // 0x19C77 runs the menu with the keypad flag and takes Home / End's codes to 0x23819 (its set CS:00F6 =
                 // {G, O}; other extended codes do nothing): the digits 7 / 1 of either row pick the member too (s60).
-                if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
+                // Curse's Amiga start menu: its key hook h0:17230 (registered h0:17614, read s164, cotab-amiga-art.md §7.2)
+                // takes only the keypad's 0x107 / 0x105 (h0:17312: pick 0x87 / 0x85); the digits' row is a plain digit.
+                if (flow.Cotab is not null && input.UsesAmigaKeys)
+                {
+                    // h0:17266: the hook does nothing without a current member
+                    if (input.NewInput is (InputDevice.Keyboard, "NumPad7" or "NumPad1") && !input.Pressed(GameAction.MenuUp) && !input.Pressed(GameAction.MenuDown)
+                        && flow.Party.Current is not null)
+                        return new Reply(input.NewInput is (_, "NumPad7") ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
+                }
+                else if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
                 // The party menu calls the menu routine with no words (both word colours 0: PoR 0x19C8D -> 0x2CC8C,
                 // read s122 in por13: Return ends the routine only when a word colour is set; Curse tpov_00a7:01cc ->
@@ -254,7 +263,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // Escape: the menu routine returns 0, which runs nothing but clears DS:557D (0x19CB3)
                 if (input.Pressed(GameAction.Cancel)) return new Reply(PartyMenuFlow.OtherKey);
                 // The hidden J (0x19E2C), from its binding (the pad's left stick) as from the J key.
-                if (input.Pressed(GameAction.HallJ)) return new Reply(PartyMenuFlow.PasswordAnswer);
+                if (input.Pressed(GameAction.HallJ))
+                    return new Reply(flow.Cotab is not null && input.UsesAmigaKeys ? PartyMenuFlow.CotabAmigaFreeTraining : PartyMenuFlow.PasswordAnswer);
                 if (Key(input, out var k))
                 {
                     for (int i = 0; i < n; i++)
@@ -552,6 +562,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 return new Reply(_typed);
             if (name == "Escape" && t.Maximum is not null)
                 return new Reply(""); // 0x24F1D answers 0 to Escape
+            if (name == "Escape" && t.EscapeGivesUp)
+                return new Reply(null);
             if (name == "Escape" && !AmigaView.On)
                 return new Reply(_typed); // creation's name (0x1B7BE → START 0x7A73): Escape ends the line as Return does
             if (name == "Back")

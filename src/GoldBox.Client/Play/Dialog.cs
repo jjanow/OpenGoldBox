@@ -15,12 +15,14 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
 
     /// <summary>A menu on the bottom line; the answer is the item index, or a <see cref="ChoiceRequest"/> member answer.
     /// <paramref name="sotsbMembers"/>: SotSB's member keys (<see cref="ChoiceRequest.SotsbMembers"/>, Up / Down);
-    /// <paramref name="pickFirst"/>: <see cref="ChoiceRequest.ExtendedKeysPickFirst"/>.</summary>
+    /// <paramref name="pickFirst"/>: <see cref="ChoiceRequest.ExtendedKeysPickFirst"/>; <paramref name="zeroLeaves"/>:
+    /// <see cref="ChoiceRequest.ZeroLeaves"/>.</summary>
     public int Menu(IReadOnlyList<string> items, string? prompt = null, int? cancel = null, bool partySelect = false,
         string? memberLetters = null, bool animates = false, Func<byte, int?>? extendedKeys = null,
-        bool sotsbMembers = false, bool pickFirst = false) =>
+        bool sotsbMembers = false, bool pickFirst = false, bool zeroLeaves = false) =>
         ask(new ChoiceRequest(null, items, false, cancel)
         {
+            ZeroLeaves = zeroLeaves,
             MenuPrompt = prompt?.TrimEnd(), // the program's prompts carry a trailing space; the screen adds one
             PartySelect = partySelect,
             MemberLetters = memberLetters,

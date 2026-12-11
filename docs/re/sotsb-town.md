@@ -42,6 +42,12 @@ DS:8A88 (display). S: the save count $4C3C + 1 (above 29 the copy-protection que
 command line's View. M `:1757`, R `:0ce7`, F `:2f86`, A `:2054`. An extended key: the party selection
 `tpov_0100:39ae`. Engine: `CampContext.Sotsb`, `CampScreens.SotsbCampEntry`, `PorGame.SotsbCampSaveCount`.
 
+**The Amiga's camp** h0:235a (SotSB Amiga v1.0, read s164 with capstone; `sotsb-g9-gate.md`, the saved flag's
+paragraph): the line "Save View Magic Rest Alt Fix Load Exit" (A4 −0x7429). S: the count +0x9878 + 1 (from 30 the
+rule-book word question h0:278, the count back to 0; left out as DOS's), the save h0:27e30, then "Exit Game:"
+(h0:27f3, Y: the program's exit), the Amiga's words for DOS's quit question (the Client keeps the module's). L: the
+Load (h0:2516), ported s164 under the Amiga keys (`CampScreens.SotsbAmigaCampLine`, `ClientPlayer.SotsbCampLoad`).
+
 **Rest** `:0ce7` = Curse's `tpov_009d:07c2`; the rest loop `tpov_010c:0d25` = Curse's `tpov_00b6:0cef` (one more
 argument 1 to a display call); the preparation ticks `tpov_010c:0b8e` / `:0c3f` = Curse's `:0b4d` / `:0c03` on the
 record byte **0x69** (Curse's camp hours 0x72; `CreatureField.SpellPrepHours`) and the per-member timers DS:8DA9

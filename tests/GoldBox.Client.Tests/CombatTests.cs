@@ -66,6 +66,60 @@ public class CombatScreenUnitTests
         Assert.Equal(FightCommand.StepSouth, FightMenu.Step(CombatChooser.AnswerStepNorth - (CombatChooser.AnswerStepNorth - 4)));
     }
 
+    private static int? AmigaSotsbStepFor(KeyboardState k)
+    {
+        var i = Input();
+        i.Update(k, default, default, TimeSpan.Zero, _ => null);
+        return CombatScreen.AmigaSotsbStepKey(i);
+    }
+
+    /// <summary>The Amiga SotSB turn menu (h0:4080, s164): the arrows and keypad 1–4 / 6–9 step (0x88 north … 0x87
+    /// north-west); keypad 5 / 0, the digits' row and the letters do not.</summary>
+    [Fact]
+    public void Amiga_sotsb_turn_menu_steps_on_the_arrows_and_the_keypad()
+    {
+        Assert.Equal(0, AmigaSotsbStepFor(new KeyboardState(Keys.Up)));
+        Assert.Equal(2, AmigaSotsbStepFor(new KeyboardState(Keys.Right)));
+        Assert.Equal(4, AmigaSotsbStepFor(new KeyboardState(Keys.Down)));
+        Assert.Equal(6, AmigaSotsbStepFor(new KeyboardState(Keys.Left)));
+        Assert.Equal(1, AmigaSotsbStepFor(new KeyboardState(Keys.NumPad9)));
+        Assert.Equal(3, AmigaSotsbStepFor(new KeyboardState(Keys.NumPad3)));
+        Assert.Equal(5, AmigaSotsbStepFor(new KeyboardState(Keys.NumPad1)));
+        Assert.Equal(7, AmigaSotsbStepFor(new KeyboardState(Keys.NumPad7)));
+        Assert.Equal(6, AmigaSotsbStepFor(new KeyboardState(Keys.NumPad4)));
+        Assert.Null(AmigaSotsbStepFor(new KeyboardState(Keys.NumPad5)));
+        Assert.Null(AmigaSotsbStepFor(new KeyboardState(Keys.NumPad0)));
+        Assert.Null(AmigaSotsbStepFor(new KeyboardState(Keys.D8)));
+        Assert.Null(AmigaSotsbStepFor(new KeyboardState(Keys.M)));
+    }
+
+    /// <summary>The Amiga SotSB fight's map areas (h0:2a1c4, s164), the mover at column 3, row 2 of the window (its
+    /// cell x 80..104, y 56..80): each area answers its direction, first match in the program's order, its uneven edges
+    /// kept.</summary>
+    [Fact]
+    public void Amiga_sotsb_map_areas_round_the_mover_give_its_directions()
+    {
+        int? At(int x, int y) => CombatScreen.AmigaSotsbArea(x, y, 3, 2);
+        Assert.Equal(0, At(90, 10));     // its column, above
+        Assert.Equal(4, At(90, 150));    // below
+        Assert.Equal(6, At(20, 60));     // its row, left
+        Assert.Equal(2, At(150, 60));    // right
+        Assert.Equal(7, At(20, 20));     // the quadrants
+        Assert.Equal(1, At(150, 20));
+        Assert.Equal(3, At(150, 150));
+        Assert.Equal(5, At(20, 150));
+        Assert.Null(At(90, 60));         // the mover's own cell
+        Assert.Equal(2, At(101, 60));    // ... but for its last 4 px: Right starts at 24c + 28
+        Assert.Null(At(90, 54));         // Up stops at 24r + 4
+        Assert.Null(At(90, 82));         // Down starts at 24r + 36
+        Assert.Equal(4, At(77, 120));    // Down sits 4 px left, over the down-left quadrant, and wins
+        Assert.Null(At(102, 120));       // ... so its right 4 px column answers nothing
+        Assert.Equal(1, At(183, 0));     // the margin round the window, to 184
+        Assert.Null(At(184, 0));
+        Assert.Equal(4, At(90, 187));    // Down reaches 188
+        Assert.Null(At(20, 184));
+    }
+
     private static AimKey? CotabAimKeyFor(KeyboardState k)
     {
         var i = Input();

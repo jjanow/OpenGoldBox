@@ -196,9 +196,14 @@ and music items.
   insert-disk prompt, DOS error lines; machine side (b)); the camp save's game mode: the camp menu sets DS:67E7 = 2
   (`tpov_00e1:30ec`), the Client wrote the explore mode: ported (`ClientPlayer.SaveSotsb`, test
   `A_camp_save_holds_the_camps_game_mode`; the fixture save B, made in camp on DOSBox-X, holds mode 2 and
-  previous mode 4); the start menu's own DS:67E7 writes (`tpov_00ef:01b3`, `:05c7`) are left as they are `[?]`; the roster stem `root:6a4a` re-read (Curse's ten characters, DS:0B36);
-  the roster writer `tpov_00f8:0da0` calls the menu, root:6931 and the yes/no `tpov_016b:1885` (Curse's shape;
-  Curse's callees not pulled, 6931 not decompiled `[?]`); DS:64DA has no reader (xrefs); the
+  previous mode 4); the start menu's own DS:67E7 writes, **settled s164** (retrore): `tpov_00ef:01ad`–`:01b3` keeps
+  the mode in a local and sets 0, `:05c4`–`:05c7` (Begin) puts it back; the Client does the same
+  (`PartyMenuFlow.RunSotsb`: `GameMode = 0` at entry, `modeAtEntry` at Begin), so a save written from the menu holds 0 as DOS's; the roster stem `root:6a4a` re-read (Curse's ten characters, DS:0B36);
+  the roster writer `tpov_00f8:0da0`, **settled s164** (retrore + capstone): root:6931 is the exists test (FindFirst,
+  attribute 0: DosError 0 and a name); when the file exists "Overwrite NAME?" (yes / no `tpov_016b:1885`); N asks
+  "New file name:" (8 characters, `root:5b48`, until one is given) and **copies it over the record's name** (`:1135`–`:1144`,
+  max 15; Curse's writer `tpov_00a1:0dfc` has no such copy), then tests again. The Client kept the old name: ported
+  (`PartyMenuFlow.SotsbWriteRoster`, test `SotsbStartMenuFlowTests.Remove_with_a_new_file_name_renames_the_character`); the Amiga's writer h0:272ce does not rename ("Update NAME?", 15 characters, Escape writes nothing; read and ported s164 under the Amiga keys, `sotsb-start-menu.md` roster files); DS:64DA has no reader (xrefs); the
   recalculation cells are carried by a module (`rules/recalc.json`) and the slot gains by `rules/levelStats.json`
   (stale markers); bundles' pieces in the camp's scribing and its scroll-byte reset ported s157 (stale markers); the
   items unit's other `:2141` callers are Create / Modify's page, Trade and the carry test, all ported. Names only
@@ -310,7 +315,9 @@ class bits, `CotabItemHandler`'s SotSB note, the HUD's next level. The rest left
 Each stays `[?]` because it is not read; every one is in a class above: display (view3d 5, start menu 3, town 2,
 save 1, spells 1, survey 1), timing or input (start menu 2), text (spells 1, tables 1), Part A's (town 5, tables 3,
 spells 1), the known gaps below (town 3, settled s161: marker lines now 33), survey notes (5: the legend, the later games' columns, `ITM` / `SPC`,
-block contents, DS:8F67 / 90AA, a level-test name).
+block contents, DS:8F67 / 90AA, a level-test name). s164: the roster writer's exists-test line (`sotsb-start-menu.md`) settled; the code
+markers `ClientPlayer.CampEffects` (the handlers: ported s156 / s157, `sotsb-party.md` §6) and the temple's no-engine
+removal (`VenueScreens.Sotsb`: tests only, in play `TradeContext.Effects` is the game's `OutsideEffects`) cleared.
 
 ### Known gaps and play questions (Part B)
 
@@ -379,10 +386,66 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    (via h0:46a60) reads the mouse-button cells A4 − 0x305C / − 0x305D. So in v1.0 the stick and its button do nothing, at the menus and in the 3D view (a library left unwired). The
    Client's pad layer stays as it is (nothing to port). The menu routine's own eight direction codes (h0:29e82: in menu
    kinds 1 / 4, A4 − 0x5C86, gadgets d4 + 1..8 → 0x86 0x88 0x82 0x84 0x87 0x81 0x83 0x85, flagged) come from gadget
-   indices, not the stick; kind 4 is set at h0:41a0, h0:447e and h0:2a42a; the last one's menu adds a grid of type-5 screen-area gadgets
-   (h0:2a380–2a40c); which areas give which index, and whether a key reaches them, is not read `[?]` (the helper's
-   menus are kind 2, so the pick never sees these). Client:
-   `PartySelection.SelectSotsbAmiga` in the helper loop under the Amiga art; on every SotSB menu with the member keys
+   indices, not the stick (the helper's menus are kind 2, so the pick never sees these). **The map areas, settled
+   s164** (capstone): kind 4 is set at h0:41a0 / h0:447e by the two callers of the fight's menu routine h0:2a1c4 and
+   again by h0:2a1c4 itself at h0:2a42a, after its build (so the 0xb at h0:41ac never reaches the read; h0:29fd4 puts
+   kind 2 back after each read). The callers are the fight's turn menu h0:4080 (h0:41e0; no prompt, the words Move,
+   View Aim, Use, Cast, Turn, Quick Done as offered) and Move h0:43d4 (h0:44b0; "Move/Attack, Move Left = n", the
+   words Undo Done): one routine, two screens. Its byte arguments $1f / $21 are the mover's row and column in the map
+   window (h0:39c52 − view +4, h0:39c26 − view +2). Each time the gadget list is rebuilt (A4 −0x3546 is A4 −0x5c80,
+   set by h0:29bc4 when the prompt or the words changed and by h0:29bbc when the mover's cell changed, A4 −0x35df /
+   −0x35e0) it adds, after the words, eight type-5 areas (h0:2a21c–2a40c, h0:482e2) and the key hook h0:2a1a0 (type
+   7: space → A4 −0x5c81 → the read answers 0x20, h0:2a448). A type-5 gadget's words are top, left, height, width
+   (h0:4838a–4839a; the word gadgets h0:296f2 put their row 0x1f9e first and step the second word along the line, and
+   all eight areas below give the code of the direction they lie in, which holds only in this order), 0x1f40 + n
+   meaning 2n pixels from the screen's corner (h0:42d3a), hit by message 2 (h0:47fde: 0 ≤ (pointer − top) / 2 <
+   height, the same across). The answer is the gadget's place in the list (d3 − d4, d4 = the word count set through
+   h0:29cc0); the tag 0x29 values (9, 11, 5, 7, 10, 4, 6, 8) go to +0x14, which the read never uses. In list order,
+   in pixels, with the mover's cell at x 24c + 8 .. 24c + 32, y 24r + 8 .. 24r + 32 (c, r its column and row in the
+   map window), first match wins: 1 x 0 .. 24c + 8 on its row (0x86, as Left); 2 y 0 .. 24r + 4 on its column (0x88,
+   Up); 3 x 24c + 28 .. 184 on its row (0x82, Right); 4 x 24c + 4 .. 24c + 28, y 24r + 36 .. 188 (0x84, Down); 5 x 0 ..
+   24c + 8, y 0 .. 24r + 8 (0x87, keypad 7); 6 x 24c + 32 .. 184, y 0 .. 24r + 8 (0x81, keypad 9); 7 x and y from 24c
+   + 32 / 24r + 32 to 184 (0x83, keypad 3); 8 x 0 .. 24c + 8, y 24r + 32 .. 184 (0x85, keypad 1). So the strips are a
+   cell wide and the quadrants meet them, over the map window (8 .. 176) and an 8-pixel margin round it; three strips
+   are a little off: Up stops 4 px short of the mover (y 24r + 4 .. 24r + 8 answers nothing), Right starts on the
+   mover's own last 4 px, Down starts 4 px into the cell below and sits 4 px to the left (its x 24c + 4 .. 24c + 8
+   over the down-left quadrant wins, being earlier); the rest of the mover's cell answers nothing. No key reaches
+   them: a type-5 gadget's key message goes to h0:4742a → h0:47500, which matches the key against its bytes +0x1d /
+   +0x1e (tags 0x20 / 0x21), 0 here, and h0:4727c takes nothing for 0. The keys of the same codes come through the
+   filter h0:295aa (2a1c4's argument $17 = 1 at both callers). So a click on the map round the mover is the cursor
+   key of that direction. What the screens do with the codes: Move h0:43d4 steps with them (0x88 → 0 north, 0x81 → 1,
+   … 0x87 → 7, h0:453a–4590; a first key given by the caller is used before any read, h0:4414 / h0:44ba). The turn
+   menu keeps a flagged 0x81–0x88 (h0:41fc, h0:4238) and its caller starts Move with that key (h0:4010–4038 →
+   h0:3f58 → h0:43d4(key)): **on the Amiga the cursor keys, keypad 1–4 / 6–9 and a click on the map step from the
+   turn menu**, with or without movement left (the areas and the keys are there whether Move is offered or not),
+   where DOS's `tpov_0089:0a05` reads them again (`FightMenu.SotsbMenuKey`, "no stepping from the menu line"). **Ported
+   s164**, under the Amiga keys / art only: the turn menu takes the arrows and keypad 1–4 / 6–9 as steps
+   (`CombatScreen.AmigaSotsbStepKey` → `CombatChooser.AnswerStepNorth`, Move with that first step through
+   `FightMenu.MoveCotab(first)`, whose SotSB shape is the Amiga's: a first key used before any read, no movement test
+   at the top, Escape undoes and leaves, Return / D end; `FightMenu.Accepted` takes a step in SotSB's program), and
+   a click in the eight areas (`CombatScreen.AmigaSotsbArea`, the program's rectangles and order) steps at the turn
+   menu (not Aim) and at Move's prompt; the Client's own mouse layer stays after the areas (a right click Undo /
+   cancel, a click on the mover's square Done, the word on the menu row). DOS keys and clicks unchanged; the pad
+   unchanged (it reaches every step through Move). Tests `FightMenuTests.A_sotsb_turn_menu_step_runs_move_with_that_step`,
+   `CombatTests.Amiga_sotsb_turn_menu_steps_on_the_arrows_and_the_keypad`,
+   `CombatTests.Amiga_sotsb_map_areas_round_the_mover_give_its_directions`. Read, not run in FS-UAE. **Turn, settled
+   s164** (capstone): the Amiga's turn menu adds "Turn " (h0:4122–4144: when +0xac > 0, or +0xb3 > 0 and h0:3d59e,
+   and the record's +0x13 = 0; +0x13 is only cleared, h0:634c, and tested here, never set) and accepts T (h0:4238,
+   unflagged); its caller's dispatch (h0:3f1c: space, A, C, D, M, Q, U, V) has no T case, so T or a click on the word
+   falls to h0:4042 (the redraw) and the menu again: no turning routine is reached, and no other path takes the word
+   (the answer is the entry's letter, h0:29f9a). Dead: an original bug (`original-bugs.md`), fixed by not offering
+   the word, as DOS SotSB never does (`FightMenu.Entries`, `SotsbWords`; test
+   `FightMenuTests.Sotsb_turn_menu_offers_no_turn`). **Undo, settled s164**: Move's line is always "Undo Done"
+   (h0:44a8, the fixed string; DOS: Done only). Move saves the movement left (+8), the facing (+0xb) and the square
+   once at its entry (h0:43e4–4406); U (the word's letter, or a click on it) goes to h0:44c2: the movement and the
+   facing restored, the mover put back on the saved square (h0:3a12e; when that fails, the "done" flag set, as
+   Escape's), so the whole move is undone, not the last step; then, U not being 0, Return or D, the prompt again
+   (h0:4724 → h0:4414). Free attacks already taken during the steps are not undone (nothing restores the record's hit
+   points). Escape does the same and leaves (key 0 at h0:455e). **Ported s164**, under the Amiga keys / art:
+   `MoveInput.Undo` in `FightMenu.MoveCotab` (SotSB only: Escape's restore, then read again), U at Move's prompt
+   (`CombatScreen`), the line drawn "Undo Done" with a click on Undo undoing (`CombatScreen.AmigaUndoWord`; the
+   module carries DOS's words only). Test `FightMenuTests.Sotsb_undo_puts_the_whole_move_back_and_asks_again`.
+   The pick, client: `PartySelection.SelectSotsbAmiga` in the helper loop under the Amiga art; on every SotSB menu with the member keys
    (`ChoiceRequest.SotsbMemberKeys`) under the Amiga keys, Up / Down (`UpAnswer` / `DownAnswer`) and keypad 7 / 8, 1 / 2
    (`ExploreScreen.AmigaSotsbMemberAnswer`) pick, no key gives the head and the digits' row picks nothing; Home / End and
    the pad's shoulders stay the Client's previous / next member (rebindable), and PoR's left Shift / left Alt
@@ -455,8 +518,44 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    given up (answer 0, h0:27aa0) with the load flag set, calls the program's exit h0:38f6e (h0:27aac): an original bug,
    fixed (`original-bugs.md`, s126 (c)); at start-up (flag 0) it returns (h0:27ab2 → h0:279ac). A load sets the saved
    flag on its success path (h0:27bcc–27bde, with the mode stash); the save h0:27e30 sets it too (h0:27ee8); it is
-   otherwise cleared at a new game (h0:1d97a, h0:1dc80) and in h0:20d2c (h0:20d72; called for PROGRAM 9 at h0:20df8,
-   the routine not identified `[?]`), not at the menu's entry.
+   otherwise cleared at a new game (h0:1d97a, h0:1dc80) and in h0:20d2c (h0:20d72), not at the menu's entry.
+   **h0:20d2c, settled s164** (capstone): the camp. It runs the script vector A4 −0xcd8 (h0:21274), the camp menu
+   h0:235a ("The party makes camp...", its only caller, through the stub A4 −0x7fe0), then, when the camp returns its
+   flag, h0:1b1f6 and the vector A4 −0xcd6; A4 −0x16ba = 1; h0:fb38 when the word +0x9870 is 0; last the saved flag
+   cleared. Its two callers are PROGRAM 9 (h0:20df8) and a key test for 'E' (h0:215f4, through h0:2f09a, then the
+   call at h0:21606; by its key the command line's Encamp, the containing routine not read); h0:235a has no other
+   caller, so every camp clears the flag on the way out: a save made in the camp (h0:27e30 sets it) is forgotten
+   when the camp is left. The camp's own Load (h0:2516, "Game not saved.  Load anyway?" with a party and the flag
+   clear) calls h0:1dd1c(1) on its way (h0:2546); **settled s164** below. Readers: the start menu's Load (h0:18180)
+   and Exit (h0:182ee, "Game not saved.  Exit anyway?"), the camp's Load (h0:251c), and effect 0x36's carried-over
+   bug (h0:15024, fixed, `original-bugs.md`). The Client keeps the flag as a local of the start menu
+   (`PartyMenuFlow.RunSotsb`), clear at every entry, so after any camp it asks just as the Amiga does: nothing to
+   port at the clear. The one case that differs: a game loaded and played with no camp since reaches a training hall
+   (PROGRAM 0) with the Amiga's flag still set, and there Load and Exit ask nothing, where the Client asks. Matching
+   would drop a warning about unsaved progress; left as a question for the user, not ported.
+   **The camp's Load, settled s164** (capstone; not run in FS-UAE). The camp line is "Save View Magic Rest Alt Fix
+   Load Exit" (A4 −0x7429, h0:23fe); the switch h0:255e: A Alter, F Fix, L Load, M Magic, R Rest, S Save, V View, E
+   leaves; Escape (answer 0) has no case (the menu again; the Client's Escape keeps the s50 rule). Load (h0:2516):
+   with a party (A4 −0x2e9e) and the saved flag clear "Game not saved.  Load anyway?" (h0:2949, yes / no h0:29404);
+   any answer but Y: the camp menu again. Then h0:1dd1c(1) (it only sets the load flag A4 −0x3606; h0:1dd24 reads
+   it), DS:67F5 (A4 −0x2d92) = 1 and the camp returns at once (h0:2556: not through the exit block h0:2596–25e2, so
+   the mode byte A4 −0x2dae stays 2 and nothing is redrawn; display, the load sets the mode). The camp's caller
+   h0:20d2c clears the saved flag; from the command line's Encamp the area loop sees DS:67F5 (h0:21662 → 215e2 →
+   21678 → 21696), from PROGRAM 9 the script runner h0:21274 stops on it (h0:21296); either way h0:21718: every
+   member removed (h0:1bd0a(0, 1), no roster write), the load routine h0:27966 (h0:2174a), the area loop returns
+   (h0:2154a) and the start-up loop, the load flag still set, clears it and runs the start menu h0:17e7e(1)
+   (h0:1773c): the same path as the hall's Load above. The slot list given up there quits the program (h0:27aac,
+   the hall's original bug: fixed the same way, the menu going on with nobody on the running game, DS:67F5 set). **Ported s164** under the Amiga keys
+   (s126 (a)): the camp's line and L (`CampScreens.SotsbAmigaCampLine`, `SotsbCampEntry`), the question with the
+   start menu's words, then `ClientPlayer.Camp` runs the menu on the running game with `SotsbMenuHooks.CampLoad`
+   (removal and load first, then the start-up menu's passes; Begin hands the loaded game over,
+   `HallBeginLoadedException`). The Client's camp flag is set by a save written in this camp only, so after a load
+   with no camp left since the Client asks where the Amiga would not (the flag survives until a camp's exit): kept,
+   a question for the user (as the hall's case above). Tests
+   `SotsbTownScreenTests.The_amiga_camp_load_asks_when_unsaved_and_ends_the_camp`,
+   `SotsbHallFlowTests.The_amiga_camp_load_removes_loads_and_runs_the_start_up_menu`. (DOS's DS:7523 has the
+   same shape, global, not cleared at the menu's entry; it is cleared by the start menu's keys, the rest loop
+   `tpov_010c:0d83`, `tpov_0113:01c1` and `tpov_0151:0bb5`, and set by the save `tpov_018b:0681`; not read further.)
    **Ported s163** (`PartyMenuFlow.SotsbAmigaLoad`): the question (the module has DOS's words only: its quit question
    with Load), the removal, the load, the saved flag set by a load, the reset (a new game at the next use) at
    start-up; from PROGRAM 0 the Client removes and loads inside the menu, a load entered by Begin as before
@@ -464,8 +563,10 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    exit, fixed) leaves the menu going on with nobody and DS:67F5 set as the Amiga left it. Tests
    `SotsbStartMenuFlowTests.The_amiga_load_asks_when_unsaved_and_removes_the_party_first` (with View by a click and an
    NPC's Remove: Drop's two questions once, no WHO?), `SotsbHallFlowTests.The_amiga_hall_load_asks_and_leaves_the_area_when_given_up`,
-   `PartyMenuScreenTests.Sotsb_amiga_start_menu_click_on_the_party_list_answers_the_member`. A4 −0x684 (set by the hook at h0:17bbc, h0:299c2, h0:17e9a) has no reader by d16(a4) `[?]`
-   (s126 (b), a redraw flag by its shape). **Appraise, settled s163:** the Amiga's h0:2dae8 (menu h0:2a81a,
+   `PartyMenuScreenTests.Sotsb_amiga_start_menu_click_on_the_party_list_answers_the_member`. A4 −0x684 (set by the hook at h0:17bbc, h0:299c2, h0:17e9a), **settled s164**: no reader by any
+   addressing (d16(a4) for −0x683..−0x686 gives only those writes and −0x685 / −0x686's own; no absolute long to its
+   linear 0x63D0A; no lea / pea base below it within 0x400 but h0:1d812's −0x690, a 4-byte resource handle
+   (h0:1c6fa), and the far tables −0x892 / −0x9f2): a write-only byte, no play (s126 (b)). **Appraise, settled s163:** the Amiga's h0:2dae8 (menu h0:2a81a,
    "Appraise:") switches on its byte at h0:2e0b0 (0 / E leave, G a gem, J a jewel, else again) and never tests the
    flag: no flagged key answers there and no member pick, as assumed; the Client's Home / keypad 7 = Gems is off under
    the Amiga keys already (test `Appraise_takes_keypad_7_as_gems_on_dos_only`), nothing else to port. Curse's Amiga pick
@@ -475,7 +576,8 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    codes the head, keypad 5 / 0 nothing (filter h0:2819c), the digits' row no pick; the camp, Alter and Magic menus
    the same; in game mode 3 (the overland) the helper reads through h0:29300 with no pick. Ported
    (`ExploreScreen.CotabAmigaMemberAnswer`, `ChoiceRequest.CotabOverlandHelper`, `CotabAmigaMemberKeysTests`; s126 (a));
-   the filter's "no gadget" link, Return's path and the pick's command-line and fixed-code callers not read `[?]`.
+   the filter's "no gadget" link, Return's path and the pick's command-line and fixed-code callers: settled s164 in
+   `cotab-amiga-art.md` §7.2 (every caller of h0:237a2, 16 sites) and §7.3 (the filter link, Return).
    **The helper's game-mode-3 branch, settled s163** (capstone, stubs at A4 + d16): h0:11510 tests
    `-0x2dae(a4)` = 3 at h0:1156c; then h0:29fe2(2) and the menu through h0:2a81a (stub −0x7b4e), the answer test
    h0:1160a, no flag test and no pick; else h0:2a632 (stub −0x7b54), the flag → h0:19196 / pick h0:24b6a / h0:19196.

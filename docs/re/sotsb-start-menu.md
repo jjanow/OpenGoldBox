@@ -291,8 +291,19 @@ The scan's 0x84 for Curse's files is PoR's `.CHA` NPC offset (a byte of Curse's 
 would be listed: an original bug, fixed to Curse's 0xF7 (`SotsbAddSources.NpcByte`, original-bugs.md).
 
 Roster files: `NAME.WHO` (the record), `NAME.STF`, `NAME.SFX` (`SotsbRosterFiles`; the Client's folder
-`saves/sotsb/characters/`). The writer's overwrite question is Curse's (s160: `tpov_00f8:0da0` calls the menu, the exists test root:6931 and the
-yes/no `tpov_016b:1885`; Curse's callees not pulled, so "Curse's order" and 6931 as the exists test are by shape `[?]`); its disk test is `:04f3` (machine side, not ported).
+`saves/sotsb/characters/`). The writer's overwrite question (`tpov_00f8:0da0`, read s164): the exists test root:6931 (FindFirst, attribute 0),
+"Overwrite NAME?" (yes / no `tpov_016b:1885`); N asks a new file name (8 characters) and copies it over the record's
+name (`:1135`–`:1144`, SotSB's own: Curse's `tpov_00a1:0dfc` does not), tested again (`sotsb-g9-gate.md` line on
+the writer; ported s164); its disk test is `:04f3` (machine side, not ported).
+**The Amiga's writer h0:272ce** (read s164, capstone; callers the start menu's Remove h0:1813c and h0:f848, both
+with an empty stem) differs (ported under the Amiga keys, `PartyMenuFlow.SotsbWriteRoster`, test
+`SotsbStartMenuFlowTests.Amiga_remove_with_a_new_file_name_keeps_the_name`): the question is "Update NAME?" (h0:2861c,
+formatted with the character's name, not the stem; the file test h0:3f200 mode 's'); N asks "New file name:" up to
+15 characters (h0:1d39a, min(0x23, 15)), cut to an 8-character stem by h0:1714a, and copies it only into its local
+file name (h0:273b2–273c0): **the character keeps its name** (DOS renames it). Return on an empty line only beeps (the
+input h0:3e136); Escape returns 0 and the writer ends with nothing written (h0:273d6); Remove then removes the member
+anyway (h0:1bd0a): an original bug, fixed (the member stays; `original-bugs.md`). The stem filter h0:1714a drops 17
+characters (DOS's ten and `= + < > " [ ]`, A4 −0x7034): file-name legality on the Amiga, read, not ported (b).
 
 ## 3a. Create `tpov_00ef:07c6` (OVR 0x1DD62)
 

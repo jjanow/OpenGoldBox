@@ -219,11 +219,10 @@ Not art, but kept with Curse's other Amiga program notes. Read with capstone (CS
   1–8 give 0x86 0x88 0x82 0x84 0x87 0x81 0x83 0x85 with the flag.) The menu builder h0:28370 registers the key filter
   h0:2819c (as an event element, h0:43576 kind 7) when argument 4 is set (the helper's case): it takes 0x101–0x108,
   Escape, backtick and 1–0x1A (else h0:281fe: Escape and backtick only). Gadget words take their first letter
-  (h0:282a8). The event wait h0:437f8 returns the hit element's word +0x14; that the filter's element answers 0 there
-  ("no gadget", so the core reads the key word) is inferred from the registration's last argument 0, not traced
-  through h0:43576's argument parser `[?]` (SotSB's h0:29cce link is open the same way). Return (0x0D) is inside the
-  filter's range; whether it reaches the key word or a gadget takes it first is not read `[?]`; the routine's own
-  path returns 0x0D unflagged only for the one string at h0:29663.
+  (h0:282a8). The event wait h0:437f8 offers a key to the elements in order, the filter (element 0) first, and
+  answers the taker's index, so a key the filter takes reads as "no gadget" and the core reads the key word (traced
+  s164, §7.3). Return (0x0D) is taken by the filter and comes back flagged (§7.3); the routine's own path returns
+  0x0D unflagged only for the string at h0:29663, "press <enter>/<return> to continue".
 - **The key reader** h0:3e178 (as SotSB's h0:42992): 0x7F → 0x10A; CSI A / B / C / D → 0x108 / 0x104 / 0x102 /
   0x106, CSI T / S (Shift-Up / Down) → 0x108 / 0x104, CSI " @" / " A" (Shift-Right / Left) → 0x102 / 0x106; a byte
   with bit 7 over a digit → 0 0x109, 1 0x105, 2 0x104, 3 0x103, 4 0x106, 5 0x100, 6 0x102, 7 0x107, 8 0x108, 9 0x101.
@@ -233,9 +232,8 @@ Not art, but kept with Curse's other Amiga program notes. Read with capstone (CS
 
 - **Other menus**: the camp menu (h0:ebc, "Cast Memorize Scribe Display Rest Exit"), Alter (h0:138a, "Order Drop Speed
   Icon Exit") and Magic (h0:1818, "Save View Magic Rest Alter Fix Exit") call h0:29122 with argument 4 = 1 and send a
-  flagged answer to the pick (h0:ed2 / 13a0 / 182e): the same keys. Not read: the pick's callers on the command line
-  (h0:2d864 / 2db0e / 2ebf4 / 37162 and others), the fixed codes at h0:17312 (0x87 / 0x85) and h0:28526 (0x85, after
-  an action) and the shop / temple / loot menus `[?]`.
+  flagged answer to the pick (h0:ed2 / 13a0 / 182e): the same keys. The pick's other callers and the fixed codes:
+  §7.2 (s164). The shop / temple / loot / "Take:" / Appraise menus: §7.3.
 
 **So** (under the filter link above): keypad 7 the previous member, keypad 1 the next (both wrap); the cursor keys
 (Shift with them too), keypad 2 / 3 / 4 / 6 / 8 / 9, Escape, backtick and the control codes (Tab, Backspace,
@@ -248,6 +246,137 @@ keypad 3 / 9, Tab, Backspace and backtick the head, nothing else, none on the ov
 with a Client meaning: the arrows and keypad 8 / 2 / 4 / 6 (bound to Forward and the turns; on these horizontal menus
 they do nothing), Return and Escape; Ctrl-letters are read as letters `[?]`. The Client's Home / End, the pad's
 shoulders and PoR's left Shift / left Alt (`ActionInput.AmigaMemberKeys`; a bare qualifier gives Curse nothing) stay
-Client keys, on the overland too (SotSB's rule, s162). The 3D / overland command line keeps PoR's Amiga keys (its
-callers not read). Test: `CotabAmigaMemberKeysTests`. Game mode = `-0x42a8(a4)` (writers h0:1782, 191c, 2a42, 5644,
+Client keys, on the overland too (SotSB's rule, s162). The 3D command line: §7.2 (s164). Test: `CotabAmigaMemberKeysTests`. Game mode = `-0x42a8(a4)` (writers h0:1782, 191c, 2a42, 5644,
 ced4 …; 3 the overland per Lane C s163).
+
+### 7.2 The command line (s164)
+
+Read with capstone over the same image (the scan for callers took `jsr d16(a4)` through the stubs, `jsr` / `bsr.w`
+pc-relative and `pea` / `lea` pc-relative; the relocation list in `map.json` has no absolute call into h0:237a2). The
+retrore project has no function at h0:2bcc4 (`no_function`), so the reading is capstone's only. Not run in FS-UAE.
+
+**Every caller of the pick h0:237a2** (stub `-0x7bc6`, 16 sites, all `jsr -0x7bc6(a4)`):
+
+| Site | Routine | What reaches it |
+|---|---|---|
+| h0:ed2, 13a0, 182e | camp, Alter, Magic menus | any flagged answer (§7) |
+| h0:10a0 | Order h0:1020 ("Party Order:", h0:29122 arg 4 = 1) | Select mode: any flagged answer; Place mode (h0:e = `-0x5002(a4)` set) 0x85 → h0:fb2 (down one), 0x87 → h0:f2e (up one), other flagged nothing |
+| h0:d826 | the helper h0:d74c | any flagged answer, not in game mode 3 (§7) |
+| h0:17312 | the start menu's key hook h0:17230 | keypad 7 / 1 (0x107 / 0x105 → 0x87 / 0x85) |
+| h0:28526 | the party-list click h0:284ac | 0x85, stepped until the clicked row is current |
+| h0:2bf30 | the 3D command line h0:2bcc4 | every flagged code but 0x82 / 0x84 / 0x86 / 0x88 |
+| h0:2d864 / 2d872 | the loot's "Take:" (Money Items Exit, h0:29122) | 0x87 / 0x85 only (a flagged 0 exits) |
+| h0:2db0e / 2db24, 2ebf4 / 2ec02, 37162 / 37170 | the loot, the shop and the temple menus (h0:29122) | 0x87 / 0x85 only (§7.3) |
+
+The venue menus call h0:29122 themselves (§7.3); the helper calls near them (h0:2dad8, 2ebbe, 3712c) are their exit
+questions.
+
+- **The 3D command line** h0:2bcc4 (called from the area loop h0:20b80 / 20c44): game mode `-0x42a8(a4)` 4 runs the
+  loop, 3 (the overland) leaves at once (h0:2bf70), so the overland has no command line here and no member keys. The
+  menu is h0:291fe (its only caller h0:2bd02), which sets the input mode word to 1 (h0:28be2; the arrow gadgets, offsets
+  1–8 → 0x86 0x88 0x82 0x84 0x87 0x81 0x83 0x85) and passes argument 4 = 1 (its `$17(a5)`, through h0:28756 to the
+  builder h0:28370's `$19(a5)`), so the key filter h0:2819c is registered as on the helper's menus: 0x101–0x108,
+  Escape, backtick and 1–0x1A reach the key word, others nothing. A plain letter runs A / C / E / L / S / V (h0:2be0e);
+  any other plain key nothing. A flagged answer goes to the switch h0:2bf4e (table h0:2bf40, base h0:2bf60): 0x82 turn
+  right (+2), 0x84 turn around (+4), 0x86 turn left (+6), 0x88 a step (h0:2bb3c); every other code (0x81, 0x83, 0x85,
+  0x87, Escape's and backtick's 0, the control codes) goes to the pick with its code, then the current member is drawn
+  (h0:1a02c) and the line runs again. **So**: keypad 7 the previous member, keypad 1 the next, keypad 3 / 9, Tab,
+  Backspace, backtick, Escape and the Ctrl-letters the head; keypad 5 / 0, Del and the digits' row nothing; keypad 8 /
+  2 / 4 / 6 and the arrows step and turn. Unlike SotSB's line (h0:2ea50, no head) Curse's gives the head (its pick is
+  DOS's). PoR's Amiga rule, which the Client used before, picked with the digits' row and gave keypad 5 the head.
+- **The start menu's hook** h0:17230 (registered at h0:17614 as an event element, kind 7; the menu is a gadget screen
+  of 12 entries, table `-0x7172(a4)`, 6 bytes each, enable byte +4): nothing without a current member (h0:17266). J / j
+  toggles `-0x2484(a4)` (DOS's DS:75A1) and shows "training on" / "training off" with **no command-word test** (DOS asks
+  for ParamStr(2) = DS:8C94), then with the hall word (`+0xfd50`) 0 clears Train's byte; keypad 7 / 1 give the pick
+  0x87 / 0x85, the member is drawn and `-0x247f(a4)` set when Human Change Class's test (h0:39826 and h0:39732 = 0x11,
+  as h0:17748) changed and the hall word is set (the menu drawn again). `-0x2484` is cleared at each entry (h0:176d6),
+  offers Train (h0:17728) and Human Change Class (h0:17742) without the hall, and Train's tests skip on it: the status
+  refusal (h0:168fa), the 1000 gp fee (h0:1692a), the class / experience tests (h0:16b6c, 16b94, 16d26, 16d86,
+  16f18). The digits' row is a plain digit (no entry's letter): nothing.
+- **The party-list click** h0:284ac (the menu core's gadget): the clicked row from h0:3e562, the current member's
+  index counted from the head; a click on the current member sets `-0x63d6(a4)` (answered as 0x53 in input modes 7 /
+  0xd, h0:28b2e) and signals 0x14; else 0x85 to the pick (or, in Order's Place mode, h0:fb2: the member down one, the
+  last to the head) until the clicked row is current, then the same redraw flag as the hook. Not after an action: §7's
+  "after an action" was wrong. Select mode: the Client's click picks by name (same result). **Place mode, settled
+  s164**: the member is stepped down (wrapping) until it stands on the clicked row, so one click puts it there (the
+  others keep their order); the Client's own click moved it one place towards the row. Ported under the Amiga art
+  (`CampScreens.Order`).
+
+**Ported (s126 (a))**, under the Amiga keys whatever the art: `ExploreScreen.CotabAmigaCommandPick` from `PickMember`
+(keypad 7 / 1 previous / next, keypad 3 / 9, Tab, Backspace, backtick the head, nothing else; keys with a Client
+meaning keep it, the s50 rule: Escape, Return, the arrows and keypad 8 / 2 / 4 / 6); `ChoiceRequest.CotabAmigaPlaceKeys`
+(Order in Place mode, `CampScreens.Order`, `ExploreScreen.CotabAmigaPlaceAnswer`: keypad 7 / 1 move the member up /
+down); the start menu (`PartyMenuScreen`, Curse under the Amiga keys): keypad 7 / 1 only, not the digits' row. Home /
+End, the pad's shoulders and PoR's left Shift / left Alt stay Client keys. Tests: `CotabAmigaCommandLineTests`,
+`PartyMenuScreenTests.Cotab_amiga_start_menu_picks_with_the_keypad_only`.
+- **Return on the command line, settled s164** (with §7.3's filter link): the filter takes 0x0D first and the core
+  hands it back flagged, so the switch h0:2bf4e sends it to the pick: on the Amiga, Return on the 3D line makes the
+  first member current and runs no command. The Client keeps Return's own meaning (the s50 rule: the lit word).
+- **No current member, settled s164**: the hook tests the current member first (h0:17266), so with members but none
+  current keypad 7 / 1 and J do nothing; the Client's start menu does the same under the Amiga keys (whether the
+  program can reach that state is not read; the guard costs nothing).
+- **J, ported s164** (the s163 rule, as SotSB's): under the Amiga keys J / j toggles free training with no word, with
+  a current member only (`PartyMenuFlow.CotabAmigaFreeTraining`, `RunCotab`); it offers Train and Human Change Class
+  without the hall and is cleared at each entry. Train with it (`CotabTraining.Check(amigaFree)` / `Train`, h0:168e8):
+  no status refusal, no gold check and no fee, a held class short of its next level trained with its XP raised to that
+  level's (h0:16bfa, then the two-levels-up cap as before), no hall test (the trained class whatever the hall, the
+  second pass still keeps one class). **Difference**: the Client's DOS `debug` (DS:75A1, J with the word) only offers
+  Train; DOS's Train has the same flag tests (the oracle runs with DS:4FE1 = 0, "not in debug") but they are not read
+  `[?]`, so DOS's debug Train stays the hall's rules in the Client. Tests: `CotabAmigaFreeTrainingTests`,
+  `PartyMenuScreenTests.Cotab_amiga_start_menu_picks_with_the_keypad_only`,
+  `CotabAmigaCommandLineTests.Place_click_moves_the_member_to_the_clicked_row_on_the_amiga`.
+
+### 7.3 Shop, temple, loot, Return and the filter link (s164)
+
+Read with capstone over the same image; not run in FS-UAE.
+
+- **The filter link** (settles §7's `[?]`). h0:28756 resets the element list (h0:4355e: count `-0x4608(a4)` = 0) and
+  calls the builder h0:28370, which registers the filter first: h0:43576(7, filter, 0x14, 0). h0:43576 reads a tag
+  list (table h0:436dc, tags below 0x2B): tags 1–8 open a new 0x20-byte element of that kind (handler from the table
+  at `-0x502c(a4)`; kind 7 takes one long, the filter, into +4), 0x10–0x16 set bit (tag − 0x10) of +0x1C, 0x18–0x1E
+  clear it, 0 ends. So the filter is element 0 with bit 4 set; the words follow (h0:282a8). The event wait h0:437f8
+  reads a waiting key (h0:41ef0 / 41ef8) and sends it (message 5) to each element in index order; the kind-7 handler
+  h0:434f0 calls the filter(index, key) when the element is not off (+0x1C bits 0–1 clear); the first taker gets
+  messages 0x13 / 1 / 4 / 0x1B and, with bit 4, its index is the answer. A key no element takes beeps (h0:426a2:
+  channel 0, period 0x2F8, volume 0x7F, 8 ticks) and the wait goes on (h0:28806 loops while the answer is below 0,
+  running the menu's animation meanwhile). A key the filter takes therefore answers 0, h0:289c8 reads the key word
+  `-0x4c8a(a4)` the filter stored, as SotSB's h0:29cce → h0:4856e (settled there s163).
+- **The menu routine's arguments** h0:29122(prompt, words, b3, b4, b5, b6, b7, &flag): b3–b6 go to the builder by
+  reference, b6 (the "argument 4" of §7) picks the filter h0:2819c (non-zero) or h0:281fe; b7 goes to h0:289c8 →
+  h0:28806 as the animation flag (the loot 1, the shop 0). h0:29300 (Appraise, the overland helper) builds the same way.
+- **Return** (0x0D, 1–0x1A): the filter is offered the key before any word, and takes it; the words take their own
+  first letter, so none would. The core reads 0x0D, sets the flag (below 0x20). The helper h0:d74c then hands it to
+  the pick (the head, §7); the venue loops below have no 0x0D case: Return does nothing in any of them, as Escape in
+  the shop and temple (DOS's "a pass that runs nothing", `shop-format.md`). Client: Return keeps its s48 / s50 meaning
+  (the lit word), on the exit questions too.
+- **The venue menus** all call h0:29122 with (3, 5, 1, 1), so the filter is in force, and switch on the byte without
+  testing the flag (P, and the temple's H, test the variable the flag pointer names, as DOS's plain-key test):
+
+  | Menu | Call | b7 | Cases |
+  |---|---|---|---|
+  | Shop h0:2ea60 | h0:2eaee | 0 | A B E P S T V, 0x85 / 0x87 → pick (h0:2ec02 / 2ebf4) |
+  | Temple h0:37004 | h0:37054 | 0 | A E H P S T V, 0x85 / 0x87 → pick (h0:37170 / 37162) |
+  | Loot h0:2d8d2 | h0:2d9ea | 1 | 0 and E Exit, D P S T V, 0x85 / 0x87 → pick, party list after (h0:2db24 / 2db0e) |
+  | "Take:" h0:2d7fc | h0:2d83a | 1 | 0 and E leave, I M, 0x85 / 0x87 → pick (h0:2d872 / 2d864) |
+  | Appraise (gems / jewels) | h0:2ad94 (h0:29300) | 0 | 0 and E leave, G J; no pick |
+
+  A flagged byte is 0x80 + the low bits (or 0 for Escape / backtick, or a control code), never a letter, so no
+  extended key answers as a letter (DOS's s51 / s53 rules are off), and the keys are: keypad 7 (0x87) the previous
+  member, keypad 1 (0x85) the next (both wrap, h0:237a2); every other direction, Tab, Backspace and the Ctrl-letters
+  nothing (no head, unlike the helper); Escape and backtick (0) leave the loot, "Take:" and Appraise (the loot's
+  question first when treasure is left), nothing in the shop and temple; plain G / O and the digits' row are no
+  element's key (the beep). The exit questions ("~Yes ~No": shop h0:2ebbe, temple h0:3712c, loot h0:2dad8) go through
+  the helper h0:d74c, so §7's keys hold there.
+- **The Select / Exit pick** h0:1be70(prompt, b, &pick) (callers: Heal Whom h0:23a94, Cure Whom h0:23b5e, Trade
+  h0:22b4e / "Trade to?" h0:232d6, "Cast Spell on whom" h0:3039a, all b = 1; "Who will try to disarm?" h0:20214,
+  b = 0): the words "Select Exit" through h0:29090 (as h0:29122, input mode 7, (3, 5, 1, 1), the filter; animation
+  in game mode 2 or 6). A flagged answer: 0x85 the lit member's link, else the head; 0x87 from the head the last,
+  else the member whose link is the lit one (both wrap, as h0:237a2); every other flagged code nothing. A plain E
+  (b = 1) clears the pick. The loop ends on E, S or Return (0x0D, flagged, after its pass changed nothing: the pick
+  kept); the 0x1B / 0x60 tests are dead (the routine gives 0), so Escape and backtick (0) do nothing: no clearing,
+  unlike DOS's Escape (00BA:2DD6). With b = 0 E ends with the pick kept (the disarm question, not in the Client).
+- **Client** (under the Amiga keys, Curse): `ExploreScreen.CotabAmigaVenueAnswer` on these six menus (keypad 7 / 1
+  on the five that pick, backtick the cancel entry where `ChoiceRequest.ZeroLeaves`: the loot, "Take:", Appraise),
+  and their DOS extended-key letters, G / O and the digits' row off. The s50 rule keeps the Client's Return, Escape,
+  arrows and Home / End: in the Select / Exit pick Escape still clears the pick (`MemberPick`, DOS's meaning; the
+  Amiga's does nothing). Tests: `CotabAmigaShopKeysTests`. DOS unchanged.

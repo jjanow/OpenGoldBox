@@ -719,7 +719,7 @@ public static partial class VenueScreens
             // SotSB's loot menu tpov_0072:0fb0 tests its letters only for a plain key: every extended key goes to its
             // member pick tpov_0100:39ae (Up / Down the previous / next member, any other the head).
             int i = t.Dialog.Menu(menu, cancel: menu.Count - 1, partySelect: true, memberLetters: Letters(t), animates: true,
-                extendedKeys: t.Sotsb ? null : Extended, sotsbMembers: t.Sotsb, pickFirst: t.Sotsb);
+                extendedKeys: t.Sotsb ? null : Extended, sotsbMembers: t.Sotsb, pickFirst: t.Sotsb, zeroLeaves: true);
             if (t.SelectMember(i))
                 continue;
             switch (i >= LootOffLine ? LootOffLineWords[i - LootOffLine] : menu[Math.Clamp(i, 0, menu.Count - 1)])
@@ -774,7 +774,7 @@ public static partial class VenueScreens
                 // key goes to its member pick tpov_0100:39ae (Up / Down, any other the head).
                 int i = t.Dialog.Menu(words, t.Text[Msg.TakePrompt], cancel: 2, partySelect: true,
                     memberLetters: Letters(t), animates: true, extendedKeys: VenueKeys(words, "MIE", t.Sotsb),
-                    sotsbMembers: t.Sotsb, pickFirst: t.Sotsb);
+                    sotsbMembers: t.Sotsb, pickFirst: t.Sotsb, zeroLeaves: true);
                 return i switch
                 {
                     0 => (byte)'M',
