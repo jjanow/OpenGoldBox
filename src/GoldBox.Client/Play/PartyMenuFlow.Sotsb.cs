@@ -53,6 +53,13 @@ public sealed class SotsbMenuHooks
     /// null without SotSB's Amiga sound.</summary>
     public Action<int>? AmigaWord { get; init; }
 
+    /// <summary>
+    /// The Amiga program's keys are in force (the same switch as <c>ActionInput.UsesAmigaKeys</c>: the Amiga art): the
+    /// start menu follows SotSB Amiga v1.0's <c>h0:17e7e</c> (docs/re/sotsb-start-menu.md §2, s163): no WHO? gate,
+    /// the next member after Modify / Train / Human Change Class, keypad 7 / 1 and J on the menu itself.
+    /// </summary>
+    public Func<bool> AmigaKeys { get; init; } = () => AmigaView.On;
+
     /// <summary>PROGRAM 0's menu (<c>tpov_0050:3596</c>): the running game the menu works on, or null at start-up.</summary>
     public PorGame? Hall { get; set; }
 }
@@ -140,6 +147,11 @@ public sealed partial class PartyMenuFlow
     /// the list routine <c>tpov_016b:13ee</c> (rows 12..22, column 9, <c>PartyMsg.SotsbChooseFunction</c>, the word <c>PartyMsg.SotsbMenuSelect</c>); the
     /// chosen entry's first letter is the key. Escape and E give no entry (the routine reads a null node: nothing runs).
     /// Every key but E and S clears the saved flag DS:7523. B with a party (or the demo) returns into the area loop.
+    /// Under the Amiga keys (<see cref="SotsbMenuHooks.AmigaKeys"/>) the Amiga's <c>h0:17e7e</c> (read s163): no gate
+    /// (<see cref="SotsbPickCharacter"/>), the next member after Modify / Train / H (<c>h0:1800a</c> / <c>18026</c> /
+    /// <c>180ea</c>, code 0x85), the key hook <c>h0:17a70</c> (with a current member: keypad 7 / 1 the previous / next
+    /// member, J free training on / off) and the saved flag A4 −0x2d93 cleared only after Drop, Modify, Train, H, Add,
+    /// Remove and Begin (<see cref="SotsbStartMenu.AmigaClearsSaved"/>).
     /// </summary>
     private void RunSotsb()
     {
@@ -174,10 +186,17 @@ public sealed partial class PartyMenuFlow
         bool freeTraining = false; // DS:8DBC
         bool[]? enabled = null;
         int row = 0; // the list's row (the routine's local, kept between passes)
+        // The Amiga's h0:17e7e argument: 1 at start-up (h0:176ae / 1774e), 0 from PROGRAM 0 (h0:20db6); a Load from
+        // PROGRAM 0 ends in the start-up menu (h0:1773c), so the flow's later passes run as that one.
+        bool startUp = hooks.Hall is null;
         while (true)
         {
             bool hall = (_sotsbGame?.Memory.Read(SotsbStartMenu.HallCell) ?? 0) != 0;
-            enabled = SotsbStartMenu.Enabled(Party.Current is not null, hall || freeTraining, enabled);
+            bool amiga = hooks.AmigaKeys();
+            enabled = amiga
+                ? SotsbStartMenu.AmigaEnabled(Party.Current is not null, hall || freeTraining,
+                    Party.Members.Count(c => !SotsbStartMenu.RemoveDrops(c)))
+                : SotsbStartMenu.Enabled(Party.Current is not null, hall || freeTraining, enabled);
             var entries = Enumerable.Range(0, SotsbStartMenu.Count).Where(i => enabled[i]).Select(i => (SotsbMenuEntry)i).ToList();
             var rows = entries.Select(e => AmigaView.Case(SotsbEntry(e))).ToList();
             row = Math.Clamp(row, 0, rows.Count - 1);
@@ -187,20 +206,65 @@ public sealed partial class PartyMenuFlow
             var a = ask(new PickRequest(rows, [ST("SotsbMenuSelect") ?? "SELECT "], 1)
             {
                 Prompt = _notice ?? ST("SotsbChooseFunction") ?? texts.ChooseFunction, Column = SotsbStartMenu.Column,
-                TopRow = SotsbStartMenu.FirstRow, Selected = row, PartyList = true,
+                TopRow = SotsbStartMenu.FirstRow, Selected = row, PartyList = true, SotsbAmigaKeys = amiga,
             }) as ListAnswer;
             _notice = null;
+            if (amiga && a is { Action: PickRequest.MemberClicked } click)
+            {
+                // The party-list gadget h0:298c6: a click on the current member on this menu (kind 9, h0:29920) sets
+                // A4 −0x5c82, which the wait's caller h0:17e5a turns into View (answer 5, View's byte on with a member);
+                // a click on another member steps the pick 0x85 until it is current (h0:29954), no entry.
+                if (click.Row == Party.CurrentIndex && Party.Current is not null)
+                {
+                    SotsbGame();
+                    View();
+                    continue;
+                }
+                for (int n = 0; n < Party.Members.Count && Party.CurrentIndex != click.Row; n++)
+                    PartySelection.SelectSotsbAmiga(Party, PartySelection.AmigaNextKeypad);
+                continue;
+            }
+            if (amiga && a is { Action: ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or PickRequest.FreeTrainingKey })
+            {
+                // The Amiga's key hook h0:17a70: nothing without a current member (h0:17ac0). J / j toggles A4 −0x16cd
+                // (DOS's DS:8DBC: the same Train tests h0:df28 / e186 / e1ae / e3ac) with "training on" / "training off";
+                // keypad 7 / 1 (0x107 / 0x105) give the pick h0:24b6a 0x87 / 0x85 (h0:17b6c). Neither clears the saved flag.
+                // The hook is gadget 12 (type 7, bit 4 set at its registration h0:17de2): its 1 ("key taken", h0:481fa)
+                // makes the wait h0:48518 answer 12, no entry (h0:18344), and the next pass writes every gadget byte
+                // again (h0:17f0c), so J's clear of Train's byte with the hall word 0 (h0:17b0e) changes nothing.
+                row = Math.Clamp(a.Row, 0, rows.Count - 1);
+                if (Party.Current is null)
+                    continue;
+                if (a.Action == PickRequest.FreeTrainingKey)
+                {
+                    freeTraining = !freeTraining;
+                    _notice = ST(freeTraining ? "FreeTrainingOn" : "FreeTrainingOff") ?? (freeTraining ? "TRAINING ON" : "TRAINING OFF");
+                }
+                else
+                    PartySelection.SelectSotsbAmiga(Party, a.Action == ChoiceRequest.PreviousMember
+                        ? PartySelection.AmigaPrevKeypad : PartySelection.AmigaNextKeypad);
+                continue;
+            }
             if (a is null || a.Action is not (PickRequest.RowChosen or 0))
             {
-                // Escape / E: the routine returns no node; its key is no entry's letter (nothing runs), and not E or S
-                saved = false;
+                // Escape / E: the routine returns no node; its key is no entry's letter (nothing runs), and not E or S.
+                // The Amiga: no gadget takes Escape (the entries' keys are their letters, h0:4727c; the hook takes J and
+                // keypad 7 / 1; the party list none), so the wait beeps (h0:47018, not copied) and goes on: nothing.
+                if (!amiga)
+                    saved = false;
                 continue;
             }
             row = Math.Clamp(a.Row, 0, rows.Count - 1);
             var entry = entries[row];
             char key = SotsbStartMenu.Letters[(int)entry];
-            if (SotsbStartMenu.ClearsSaved(key))
+            if (amiga ? SotsbStartMenu.AmigaClearsSaved(entry) : SotsbStartMenu.ClearsSaved(key))
                 saved = false;
+            // The Amiga steps to the next member after Modify, Train and H whatever they did (h0:1800a / 18026 / 180ea)
+            void AmigaNext(bool ran)
+            {
+                if (amiga && ran && Party.Current is not null)
+                    PartySelection.SelectSotsbAmiga(Party, PartySelection.AmigaNextKeypad);
+            }
             switch (entry)
             {
                 case SotsbMenuEntry.Drop:
@@ -217,10 +281,10 @@ public sealed partial class PartyMenuFlow
                     SotsbAdd();
                     break;
                 case SotsbMenuEntry.Train:
-                    SotsbTrain(freeTraining);
+                    AmigaNext(SotsbTrain(freeTraining));
                     break;
                 case SotsbMenuEntry.HumanChange:
-                    SotsbChangeClass();
+                    AmigaNext(SotsbChangeClass());
                     break;
                 case SotsbMenuEntry.InitializeMouse:
                     // tpov_00ef:5508: the mouse / joystick drivers' set-up and BLADES.CFG (a machine setting, not
@@ -244,7 +308,31 @@ public sealed partial class PartyMenuFlow
                     }
                     break;
                 case SotsbMenuEntry.Load:
-                    SotsbLoad();
+                    if (!amiga)
+                    {
+                        SotsbLoad();
+                        break;
+                    }
+                    switch (SotsbAmigaLoad(saved, startUp))
+                    {
+                        case true:
+                            saved = true; // h0:27bde: a load sets the saved flag
+                            if (!startUp)
+                            {
+                                // PROGRAM 0's Load ends in the start-up menu (h0:1773c): its entry clears free training
+                                startUp = true;
+                                freeTraining = false;
+                            }
+                            break;
+                        case false when startUp:
+                            break;
+                        case false:
+                            // PROGRAM 0: the Amiga set A4 −0x2d92 (DS:67F5) before it left the menu (h0:181ea); its
+                            // load routine, the slot list given up with the load flag set, quits the program (h0:27aac →
+                            // h0:38f6e): an original bug, fixed (docs/re/original-bugs.md): the menu goes on with nobody.
+                            SotsbGame().Vm.LeaveArea = true;
+                            break;
+                    }
                     break;
                 case SotsbMenuEntry.Save:
                     if (Party.Members.Count > 0)
@@ -287,7 +375,7 @@ public sealed partial class PartyMenuFlow
                     SotsbCreate();
                     break;
                 case SotsbMenuEntry.Modify:
-                    SotsbModifyEntry();
+                    AmigaNext(SotsbModifyEntry());
                     break;
             }
         }
@@ -299,11 +387,16 @@ public sealed partial class PartyMenuFlow
     /// (<c>tpov_0100:39ae</c>, <see cref="PartySelection.SelectSotsb"/>, both wrapping; the Client's Home / End and the
     /// pad's shoulders do the same)
     /// and the party list is drawn again; the loop ends on S, E or Escape (the set CS:40A8 = {0, E, S}). True on S.
+    /// Under the Amiga keys no gate: the Amiga's copy <c>h0:25030</c> has no caller (no stub, no pc-relative or absolute
+    /// reference; read s163) and Drop <c>h0:18742</c>, View <c>h0:22a7e</c>, Remove <c>h0:1811a</c>, Modify
+    /// <c>h0:2c050</c>, Train <c>h0:df16</c> and H <c>h0:3d0e8</c> take the current member A4 −0x2e9e.
     /// </summary>
     private bool SotsbPickCharacter()
     {
         if (Party.Current is null)
             return false;
+        if (Sotsb!.AmigaKeys())
+            return true;
         var words = (ST("SotsbPickWords") ?? "SELECT EXIT").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         while (true)
         {
@@ -452,10 +545,10 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>Load <c>tpov_00f8:2813</c>: the slot, the loaded game's party in the menu; Begin enters it as a load.</summary>
-    private void SotsbLoad()
+    private bool SotsbLoad()
     {
         if (PickSlot() is not { } slot)
-            return;
+            return false;
         _sotsbLoadedSlot = slot;
         PorGame g;
         try
@@ -466,7 +559,7 @@ public sealed partial class PartyMenuFlow
         {
             Console.Error.WriteLine($"load {slot}: {e.Message}");
             _notice = texts.CouldNotLoad(slot);
-            return;
+            return false;
         }
         _sotsbGame = g;
         Party.Members.Clear();
@@ -475,6 +568,43 @@ public sealed partial class PartyMenuFlow
         Party.CurrentIndex = Party.Members.Count > 0 ? 0 : -1;
         g.Memory.Party = Party;
         GameMemory = g.Memory;
+        return true;
+    }
+
+    /// <summary>
+    /// SotSB Amiga v1.0's Load <c>h0:18172</c> (read s163; Load is on with a party, <see cref="SotsbStartMenu.AmigaEnabled"/>):
+    /// with a current member and the saved flag clear "Game not saved.  Load anyway?" (<c>h0:188e8</c>); any answer but
+    /// Y: null, nothing done. Then on the routine's argument (<c>h0:181b0</c>): at start-up (1) every member is removed
+    /// (<c>h0:1bd0a(0, 1)</c>, Remove's removal, no roster write) before the load routine <c>h0:27966</c>, so a load given
+    /// up leaves nobody, and with nobody after it the game state is reset (<c>h0:1dafc</c>, the new-game clear: a new game
+    /// at the next use). From PROGRAM 0 (0) the Amiga sets the load flag A4 −0x3606 (<c>h0:1dd1c(1)</c>) and DS:67F5, and
+    /// leaves; the area loop removes every member and runs <c>h0:27966</c> (<c>h0:21718</c>–<c>2174a</c>) and the start-up
+    /// menu follows (<c>h0:1773c</c>); the Client does the same removal and load here, without leaving the menu. There
+    /// the slot list given up quits the Amiga program (<c>h0:27aac</c>, an original bug, fixed: the menu goes on).
+    /// True: a save was loaded.
+    /// </summary>
+    private bool? SotsbAmigaLoad(bool saved, bool startUp)
+    {
+        if (SotsbStartMenu.AmigaLoadAsks(Party.Current is not null, saved))
+        {
+            // The Amiga's own question; the module has DOS's words only: its quit question with Load for Quit
+            string? quit = ST("SotsbQuitUnsaved");
+            string? load = quit?.Replace("Quit anyway", "Load anyway", StringComparison.OrdinalIgnoreCase);
+            string ask = ST("SotsbLoadUnsaved") ?? (load != quit ? load : null) ?? "LOAD UNSAVED? ";
+            if (!YesNo(AmigaView.Case(ask)))
+                return null;
+        }
+        if (Party.Members.Count > 0)
+        {
+            var g = SotsbGame();
+            while (Party.Current is not null)
+                g.Vm.PartyRules.RemoveCurrent(countDown: true);
+        }
+        if (SotsbLoad())
+            return true;
+        if (startUp && Party.Current is null)
+            _sotsbGame = null; // h0:1dafc: the next use makes a new game
+        return false;
     }
 }
 

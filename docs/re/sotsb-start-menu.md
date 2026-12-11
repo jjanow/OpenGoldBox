@@ -142,6 +142,67 @@ Client (`ChoiceRequest.SotsbMembers`): on each of these menus Up / Down (and key
 member, where a menu passes every extended key any other one picks the head (keypad 7 / 1 too: Home / End's codes are
 no member keys in SotSB); the Client's Home / End and the pad's shoulders still step; G / O are no member letters.
 
+**Every caller of the Amiga pick h0:24b6a** (SotSB Amiga v1.0 `Secret`, read s163: capstone over
+`sotsbamiga10.export/image.bin`, `jsr -0x7c50(a4)` through its h1 stub and one `jsr h0:24b6a(pc)`; the pick itself:
+`sotsb-g9-gate.md` "Result" 1). The menu routines h0:2a632 / h0:2a70e / h0:2a81a read the key through h0:29e38 (a key
+above 0xFF as 0x80 + its low 7 bits, with the flag); "helper" = flag → member line unlit h0:19196 → pick → lit.
+
+| Call | Routine (DOS) | Code passed | Amiga vs DOS / Client |
+| --- | --- | --- | --- |
+| h0:10e8 | camp Magic h0:1084 (`tpov_00e1:1757`), menu h0:2a632 | flagged key (helper) | Up / Down / keypad 7 8 1 2 pick, rest nothing; Client since s162 |
+| h0:12b4 | Order's Select / Drop h0:1240 (`:1ad8`), h0:2a632; in place mode (h0:10, A4 −0x3af9) h0:11d2 swaps instead | flagged key | same |
+| h0:14d4 | Level h0:1476 (`:1db0`), h0:2a81a | flagged key | same |
+| h0:16aa | Alter h0:1642 (`:2054`), h0:2a632 | flagged key | same |
+| h0:242a | camp menu h0:235a (`:30df`), h0:2a632 | flagged key | same |
+| h0:115f4 | menu helper h0:11510 (`tpov_007d:193e`; ENCMENU, PARLEY, exit questions) | flagged key | same (s162) |
+| h0:25094 (pc) | the Pick Character gate h0:25030 ("Select Exit"; `tpov_0100:40c8`), h0:2a81a | flagged key | same; but nothing calls h0:25030 (no stub, pc-relative or absolute reference, s163): never runs in v1.0 |
+| h0:306a8 | loot Take: h0:3059e (`tpov_0072:0dee`), h0:2a632 | every key but 0 / E / I / M | plain keys and other flagged codes nothing (DOS: the head) |
+| h0:3096a | loot menu h0:306f0 (`:0fb0`), h0:2a632 / h0:11510 | flagged key | same |
+| h0:318d8 | shop h0:317b8 (`tpov_0079:0804`): flagged P | 0x50 | unreachable (P is never flagged): DOS's Down test carried over |
+| h0:319d6 | shop: 0x84 / 0x85 / 0x87 / 0x88 | key | the shop's picks |
+| h0:3ad06 / 3ad38 | temple h0:3ac58 (`tpov_006c:0c89`): flagged H / P | 0x48 / 0x50 | unreachable, as the shop's |
+| h0:3ae16 | temple: 0x84 / 0x85 / 0x87 / 0x88 | key | the temple's picks |
+| h0:3d9e6 | vault h0:3d8aa (`tpov_0066:0060`), h0:2a632: flagged 0x84 / 0x88 / 0x87 / 0x85 (h0:3d9be) | key | the vault's picks |
+| h0:2ebcc | 3D command line h0:2ea50 (`tpov_00d6:08c3`), h0:2a70e: a plain key no command takes | < 0x80 | nothing (DOS: no pick for a plain key) |
+| h0:2ed50 | 3D command line: flagged codes but 0x82 / 0x84 / 0x86 / 0x88 (turns, step; table h0:2ed60) | key | keypad 7 previous, keypad 1 next, nothing else (DOS: the head); ported s163 (keypad 8 / 2 / 4 / 6 are the Client's step and turns, as 0x88 / 0x84 / 0x86 / 0x82 here) |
+| h0:29954 | party-list mouse gadget h0:298c6 (id 0x22, h0:29b50) | 0x85 until the clicked row | the Client picks by name |
+| h0:17b6c | start menu's key hook h0:17a70 (h0:17de2): keypad 7 / 1 | 0x87 / 0x85 | DOS: no pick on the start menu; ported s163 under the Amiga keys (`PickRequest.SotsbAmigaKeys`) |
+| h0:1800a / 18026 / 180ea | start menu h0:17e7e after Modify h0:2c050, Train h0:df16, Human Change Class h0:3d0e8 | 0x85 | DOS: the WHO? gate first, no step; ported s163 under the Amiga keys (no gate, the step) |
+
+On every menu above no flagged key answers as a letter: its byte is 0x80 + the low bits (the reader h0:42992 gives CSI
+n ~ as 0xE0 + the first digit's byte, h0:429c4: F1 0x110 … F10 0x119, Shift-F1's CSI 1 0 ~ F2's 0x111; Del 0x7F →
+0x10A). DOS's s53 rule (an extended key answers as its scan code's letter: Delete S, PgUp I, Shift-F1 T, Home G at
+Appraise) is off in the Client under the Amiga keys on SotSB (s163), member answers kept. The Amiga's Appraise
+h0:2dae8 (read s163; menu h0:2a81a under "Appraise:", its words "Gems Jewelry Exit" built at h0:2da90–2daca) switches
+on the byte at h0:2e0b0: 0 or E leave, G a gem (h0:2dafe), J a jewel (h0:2dda8), anything else redraws and asks again;
+its flag is never tested (no member pick there). So no flagged key answers there either (keypad 7 is 0x87, not G):
+the Client's Home / keypad 7 = Gems is off under the Amiga keys (test
+`SotsbCommandLineTests.Appraise_takes_keypad_7_as_gems_on_dos_only`).
+
+**The Amiga start menu h0:17e7e** (read s163, ported under the Amiga keys, s126 (a); `sotsb-g9-gate.md` "Result" 1
+holds the addresses): a gadget screen of twelve entries (Create, Drop, Modify, Train, Human Change Class, View, Add,
+Remove, Load, Save, Begin, Exit: no Initialize) with no WHO? gate (h0:25030 is never called). Drop, Modify, Train, H,
+View and Remove take the current member; Modify, Train and H then step to the next one (pick 0x85) whatever they did;
+Remove of an NPC asks Drop's questions once. Its key hook h0:17a70, with a current member only: keypad 7 / 1 the
+previous / next member, J / j free training on / off ("training on" / "training off", A4 −0x16cd = DS:8DBC, cleared
+at each entry) with no command-line test. The saved flag is cleared only after Drop, Modify, Train, H, Add, Remove
+and Begin. A click on the party list steps the pick 0x85 until that member is current (gadget 0x22, h0:298c6); a
+click on the member already current opens View (A4 −0x5c82 → answer 5, h0:2991c / h0:17e5a). The hook's 1 makes the
+wait answer 12, no entry, and the next pass rewrites every gadget byte; Escape is taken by no gadget: a beep
+(h0:47018, not copied) and nothing else (settled s163). Gadgets (h0:17ed4–17fa8): Create and Exit always; with a
+current member Drop, Modify, View, Remove, Load, Save, Begin, Train and H on the hall word or the flag, Add while at
+most five members are player characters (NPCs not counted); with nobody Add and Load. Load (h0:18172, s163): with a
+current member and the game not saved "Game not saved.  Load anyway?" (h0:188e8), only Y goes on; at start-up every
+member is removed first (h0:1bd0a, no roster write), then the load h0:27966, and with nobody after it the new-game
+clear h0:1dafc (a load given up leaves no party); from PROGRAM 0 (argument 0) the menu is left with the load flag
+and DS:67F5 set, the area loop removes and loads, and the start-up menu follows; there the slot list given up quits
+the program (h0:27aac → h0:38f6e, an original bug, fixed: `original-bugs.md`). A load sets the saved flag (h0:27bde).
+Client (`SotsbMenuHooks.AmigaKeys`): under the Amiga keys no gate, the step, keypad 7 / 1 (and Home / End, the pad's
+shoulders), J (or its binding) and the party-list click on the list (`PickRequest.SotsbAmigaKeys`; on the current
+member View), `SotsbStartMenu.AmigaClearsSaved`, the gadgets (`SotsbStartMenu.AmigaEnabled`: no Initialize, Add's
+limit, Load with a party) and Load (`PartyMenuFlow.SotsbAmigaLoad`; from PROGRAM 0 the removal and load run inside the
+menu; a load given up there leaves nobody and DS:67F5 set, the menu going on); DOS's keys unchanged (s163).
+
 **Entries:**
 - C Create `tpov_00ef:07c6` (6921 bytes): **read and ported s156** (§3a, `SotsbCharacterCreation`).
 - D Drop `tpov_00ef:23bb`: the gate, then Curse's questions and messages (`PartyMsg.Drop` … `SighOfRelief`), the
@@ -151,7 +212,7 @@ no member keys in SotSB); the Client's Home / End and the pad's shoulders still 
 - T Train `:4a8e`: the hall's training (`sotsb-town.md` §8, `SotsbTraining`), ported s156.
 - I Initialize Mouse/Joystick `:5508`: a three-row menu (the mouse, the joystick, both off) that toggles DS:A602 /
   DS:A64A, sets up the drivers (the joystick's calibration `:5bd6`) and writes `BLADES.CFG`. A machine setting
-  (decisions.md (b)): not copied; the entry stays in the list and shows the Client's line "MOUSE AND PADS: SET ON
+  (decisions.md (b)): not copied; the entry stays in the list (DOS; the Amiga has none, s163) and shows the Client's line "MOUSE AND PADS: SET ON
   THE CONTROLS SCREEN" (the Client's input is set there).
 - H: the gate, then `tpov_0164:0f49` (the class change, answer 0x11 = none); on a change the effects 8 and 0x69 are
   removed when carried (`tpov_0151:28c8` / `tpov_0145:00a6`) and for class 3 effect 8, class 4 effect 0x69 added
@@ -166,7 +227,8 @@ no member keys in SotSB); the Client's Home / End and the pad's shoulders still 
 - E: `PartyMsg.QuitToDos` (Y / N, colours 15 / 10 / 14); on Y with a party and DS:7523 = 0, `SotsbQuitUnsaved`: its N
   runs the save writer, its Y quits (root:6ef0). Curse's rule (`CotabStartMenu.Exit`).
 - J: a command-line word compared with DS:A5E6 toggles DS:8DBC with `PartyMsg.FreeTrainingOn` / `Off`
-  (`tpov_0151:16e3`): not wired (a debug toggle, as Curse's).
+  (`tpov_0151:16e3`): not wired under DOS's keys (a debug toggle, as Curse's); under the Amiga keys J toggles it with
+  no word, as the Amiga's h0:17a70 (s163, above).
 
 At the end: DS:67E7 restored; the redraw (`root:1d5f` / `root:1c69` by DS:67F0, DS:8A52, $7C00 + 0x1E4 / 0x270),
 `tpov_0151:07c4`, `tpov_016b:0d08`, $7EA8 = 0.

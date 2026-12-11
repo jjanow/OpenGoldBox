@@ -39,6 +39,24 @@ public sealed record PickRequest(IReadOnlyList<string> Rows, IReadOnlyList<strin
     /// <summary>The party list above the rows (SotSB's start menu, <c>tpov_0151:07c4</c>).</summary>
     public bool PartyList { get; init; }
 
+    /// <summary>
+    /// SotSB's start menu under the Amiga keys: its key hook <c>h0:17a70</c> (read s163). Keypad 7 / 1 answer
+    /// <see cref="ChoiceRequest.PreviousMember"/> / <see cref="ChoiceRequest.NextMember"/> instead of moving the row (the
+    /// digits' row is no keypad key on the Amiga), as do the Client's member keys (Home / End, the pad's shoulders); J
+    /// answers <see cref="FreeTrainingKey"/>. The answer's row is the lit one.
+    /// </summary>
+    public bool SotsbAmigaKeys { get; init; }
+
+    /// <summary>The J of <see cref="SotsbAmigaKeys"/> (and its binding <c>GameAction.HallJ</c>).</summary>
+    public const int FreeTrainingKey = -5;
+
+    /// <summary>
+    /// A click on a member of the party list under <see cref="SotsbAmigaKeys"/>: the answer's row is the member's index.
+    /// The Amiga's start menu (menu kind 9, h0:17dfa) registers the party-list gadget 0x22 (h0:29aac → h0:29b50), whose
+    /// handler h0:298c6 steps the pick 0x85 until the clicked member is current (h0:29954).
+    /// </summary>
+    public const int MemberClicked = -6;
+
     /// <summary>The row lit first (SotSB's start menu keeps its list row between passes).</summary>
     public int Selected { get; init; }
 

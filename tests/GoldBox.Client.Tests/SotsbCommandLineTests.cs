@@ -200,6 +200,150 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// The Amiga command line h0:2ea50 (s163): keypad 7 / 1 (0x87 / 0x85 at h0:2ed50) pick the previous / next member,
+    /// wrapping; the digits' row and keypad 3 / 9 / 5 reach the pick with codes it ignores (h0:2ebcc, h0:2ed50): no
+    /// head, unlike DOS's command read (every other extended key the head).
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void The_amiga_command_line_picks_with_keypad_7_and_1_and_never_the_head()
+    {
+        bool was = AmigaView.On;
+        var r = Start(output);
+        try
+        {
+            AmigaView.On = true;
+            var party = r.Game.Memory.Party!;
+            Assert.True(party.Members.Count > 1);
+            int last = party.Members.Count - 1;
+            party.CurrentIndex = 1;
+            Key(r, Keys.NumPad1);
+            Assert.Equal(Math.Min(2, last + 1) % (last + 1), party.CurrentIndex);
+            party.CurrentIndex = 1;
+            Key(r, Keys.NumPad7);
+            Assert.Equal(0, party.CurrentIndex);
+            Key(r, Keys.NumPad7);                         // the previous from the head: the last
+            Assert.Equal(last, party.CurrentIndex);
+            Key(r, Keys.NumPad1);                         // the next from the last: the head
+            Assert.Equal(0, party.CurrentIndex);
+            party.CurrentIndex = 1;
+            foreach (var k in new[] { Keys.D3, Keys.D7, Keys.NumPad3, Keys.NumPad9, Keys.NumPad5 })
+            {
+                Key(r, k);
+                Assert.Equal(1, party.CurrentIndex);
+            }
+            Assert.Null(r.Runner.Pending);
+        }
+        finally
+        {
+            AmigaView.On = was;
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The s53 rule (an extended key answers as the letter of its scan code: Delete's 0x53 is S) holds for DOS's SotSB
+    /// menus; the Amiga ones (s163: temple h0:3ac58, shop h0:317b8, loot h0:306f0 / 3059e, vault h0:3d8aa) switch on the
+    /// menu routine's byte, which for a flagged key is 0x80 + its low bits (h0:29e38), never a letter.
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void Extended_keys_answer_as_letters_on_dos_menus_only()
+    {
+        bool was = AmigaView.On;
+        var r = Start(output);
+        try
+        {
+            var answers = new List<int>();
+            void Run()
+            {
+                r.Runner.Start(() =>
+                {
+                    while (r.Runner.Ask(new ChoiceRequest(null, ["VIEW", "SHARE", "EXIT"], false, 2)
+                           {
+                               ExtendedKeys = scan => scan == 0x53 ? 1 : scan == 0x47 ? ChoiceRequest.PreviousMember : null,
+                           }) is int a and not 2)
+                        answers.Add(a);
+                });
+                for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
+                    Thread.Sleep(5);
+            }
+            AmigaView.On = false;
+            Run();
+            Key(r, Keys.Delete);
+            Assert.Equal([1], answers);
+            Key(r, Keys.E);
+            Assert.Null(r.Runner.Pending);
+
+            answers.Clear();
+            AmigaView.On = true;
+            Run();
+            Key(r, Keys.Delete);
+            Assert.Empty(answers);
+            Key(r, Keys.S);                               // the letter itself still answers
+            Assert.Equal([1], answers);
+            Key(r, Keys.NumPad7);                         // a member answer stays (flagged keys go to the pick)
+            Assert.Equal([1, ChoiceRequest.PreviousMember], answers);
+            Key(r, Keys.E);
+            Assert.Null(r.Runner.Pending);
+        }
+        finally
+        {
+            AmigaView.On = was;
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Appraise (<c>Trading.Appraise</c>'s menu: 0x47 = G, Gems): DOS's keypad 7 appraises a gem (s53 rule); the Amiga's
+    /// Appraise h0:2dae8 (menu h0:2a81a) switches on its byte with 0 / E leave, G a gem, J a jewel, nothing else
+    /// (h0:2e0b0), and ignores the flag (no member pick there): a flagged key's byte 0x80 + its low bits is no G (s163).
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void Appraise_takes_keypad_7_as_gems_on_dos_only()
+    {
+        bool was = AmigaView.On;
+        var r = Start(output);
+        try
+        {
+            var answers = new List<int>();
+            void Run()
+            {
+                r.Runner.Start(() =>
+                {
+                    while (r.Runner.Ask(new ChoiceRequest(null, ["GEMS", "EXIT"], false, 1)
+                           {
+                               ExtendedKeys = scan => scan == 0x47 ? 0 : null,
+                           }) is int a and not 1)
+                        answers.Add(a);
+                });
+                for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
+                    Thread.Sleep(5);
+            }
+            AmigaView.On = false;
+            Run();
+            Key(r, Keys.NumPad7);
+            Assert.Equal([0], answers);
+            Key(r, Keys.E);
+            Assert.Null(r.Runner.Pending);
+
+            answers.Clear();
+            AmigaView.On = true;
+            Run();
+            Key(r, Keys.NumPad7);
+            Key(r, Keys.Home);
+            Assert.Empty(answers);
+            Key(r, Keys.G);                               // the letter itself still answers
+            Assert.Equal([0], answers);
+            Key(r, Keys.E);
+            Assert.Null(r.Runner.Pending);
+        }
+        finally
+        {
+            AmigaView.On = was;
+            r.Runner.Dispose();
+        }
+    }
+
     /// <summary>The camp menu <c>tpov_00e1:30df</c> runs with DS:67E7 = 2 (<c>:30ec</c>), so its save holds mode 2.</summary>
     [SotsbHallFlowTests.SotsbDataFact]
     public void A_camp_save_holds_the_camps_game_mode()

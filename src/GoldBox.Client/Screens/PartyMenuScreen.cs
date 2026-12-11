@@ -284,6 +284,17 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PickRequest p:
             {
                 int n = p.Rows.Count, w = p.Actions.Count;
+                // SotSB's Amiga start menu: its key hook h0:17a70 takes keypad 7 / 1 (0x107 / 0x105) for the pick and J
+                // for free training (PickRequest.SotsbAmigaKeys); the Client's member keys step there too.
+                if (p.SotsbAmigaKeys)
+                {
+                    if (input.NewInput is (InputDevice.Keyboard, "NumPad7") || input.Pressed(GameAction.PreviousMember))
+                        return new Reply(new ListAnswer(ChoiceRequest.PreviousMember, _selected));
+                    if (input.NewInput is (InputDevice.Keyboard, "NumPad1") || input.Pressed(GameAction.NextMember))
+                        return new Reply(new ListAnswer(ChoiceRequest.NextMember, _selected));
+                    if (input.Pressed(GameAction.HallJ) || input.NewInput is (InputDevice.Keyboard, "J"))
+                        return new Reply(new ListAnswer(PickRequest.FreeTrainingKey, _selected));
+                }
                 // The creation lists are 0x2D669 windows: Home / End, the keypad's and the digits' row 7 / 1 move the
                 // highlight as Up / Down (s60; wrapping inside the window, which holds the whole list).
                 bool keys = input.LastDevice == InputDevice.Keyboard;
@@ -677,7 +688,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PickRequest p:
                 if (click.Right)
                     return GameAction.Cancel;
-                if (row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23)
+                if (p.SotsbAmigaKeys && p.PartyList && row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < p.FirstRow)
+                    Give(new ListAnswer(PickRequest.MemberClicked, row - RosterRow)); // the party-list gadget h0:298c6
+                else if (row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23)
                     Give(new ListAnswer(PickRequest.RowChosen, row - p.FirstRow));
                 else if (row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, p.Actions.Count == 1)) is { } w)
                     Give(new ListAnswer(w, _selected));

@@ -51,6 +51,41 @@ public static class SotsbStartMenu
         return e;
     }
 
+    /// <summary>Add is off on the Amiga above this many player characters (NPCs not counted; <c>h0:17f5c</c>).</summary>
+    public const int AmigaAddLimit = 5;
+
+    /// <summary>
+    /// SotSB Amiga v1.0's gadget bytes A4 −0x4cde.. −0x4cd3 as <c>h0:17e7e</c> writes them before each wait
+    /// (<c>h0:17ed4</c>–<c>17fa8</c>, read s163). Twelve gadgets, no Initialize (its entry stays off here). Create and Exit
+    /// are never written (the image's 1). With a current member: Drop, Modify, View, Remove, Load, Save, Begin on; Train
+    /// and H on the hall word or the free-training flag; Add on while at most <see cref="AmigaAddLimit"/> members are
+    /// player characters (the count skips members with the NPC bit, <c>+0x9a</c> bit 7 = DOS's record 0xFF). With nobody:
+    /// Add and Load on, the rest off. Unlike DOS, Load stays on with a party (<see cref="AmigaLoadAsks"/>).
+    /// </summary>
+    public static bool[] AmigaEnabled(bool current, bool hallOrFreeTraining, int playerCharacters)
+    {
+        var e = new bool[Count];
+        e[(int)SotsbMenuEntry.Create] = e[(int)SotsbMenuEntry.Exit] = true;
+        e[(int)SotsbMenuEntry.Load] = true;
+        if (!current)
+        {
+            e[(int)SotsbMenuEntry.Add] = true;
+            return e;
+        }
+        e[(int)SotsbMenuEntry.Drop] = e[(int)SotsbMenuEntry.Modify] = true;
+        e[(int)SotsbMenuEntry.Train] = e[(int)SotsbMenuEntry.HumanChange] = hallOrFreeTraining;
+        e[(int)SotsbMenuEntry.View] = e[(int)SotsbMenuEntry.Remove] = true;
+        e[(int)SotsbMenuEntry.Add] = playerCharacters <= AmigaAddLimit;
+        e[(int)SotsbMenuEntry.Save] = e[(int)SotsbMenuEntry.Begin] = true;
+        return e;
+    }
+
+    /// <summary>
+    /// The Amiga's Load (<c>h0:18172</c>) asks "Game not saved.  Load anyway?" (<c>h0:188e8</c>, the yes / no <c>h0:29404</c>)
+    /// only with a current member and the saved flag A4 −0x2d93 clear; any answer but Y leaves the menu as it was.
+    /// </summary>
+    public static bool AmigaLoadAsks(bool current, bool saved) => current && !saved;
+
     /// <summary>The routine's key is the chosen entry's first letter (<c>*(entry + 1)</c>): C D M T H V A R L S B I E.</summary>
     public const string Letters = "CDMTHVARLSBIE";
 
@@ -63,6 +98,15 @@ public static class SotsbStartMenu
 
     /// <summary>Every key but E and S clears the "saved" flag DS:7523 (the set CS:0132 = {E, S}).</summary>
     public static bool ClearsSaved(char key) => char.ToUpperInvariant(key) is not ('E' or 'S');
+
+    /// <summary>
+    /// SotSB Amiga v1.0's start menu <c>h0:17e7e</c> (read s163) clears its saved flag A4 −0x2d93 only after Drop
+    /// (<c>h0:17ff0</c>), Modify (<c>:18002</c>), Train (<c>:1801e</c>), Human Change Class (<c>:180e2</c>), Add
+    /// (<c>:18112</c>), Remove (<c>:1816a</c>) and Begin (<c>:182ae</c>); Create, View, Load, Save and Exit keep it.
+    /// </summary>
+    public static bool AmigaClearsSaved(SotsbMenuEntry e) => e is SotsbMenuEntry.Drop or SotsbMenuEntry.Modify
+        or SotsbMenuEntry.Train or SotsbMenuEntry.HumanChange or SotsbMenuEntry.Add or SotsbMenuEntry.Remove
+        or SotsbMenuEntry.Begin;
 
     /// <summary>
     /// B: the routine leaves its loop on B (the entry's own byte tested: only an enabled Begin is in the list) and returns

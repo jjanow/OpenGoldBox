@@ -1429,4 +1429,95 @@ public class PartyMenuScreenTests
             Assert.Null(r.Game);
         }
     }
+
+    /// <summary>
+    /// SotSB's start menu under the Amiga keys (<see cref="PickRequest.SotsbAmigaKeys"/>, the key hook h0:17a70, s163):
+    /// keypad 7 / 1, the Client's member keys (the pad's shoulders) and J answer the member and free-training codes
+    /// with the lit row; without the flag keypad 1 moves the row as before.
+    /// </summary>
+    [PorFact]
+    public void Sotsb_amiga_start_menu_keys_answer_the_hook()
+    {
+        var answers = new List<ListAnswer>();
+        using var r = Start(1, script: (flow, runner) =>
+        {
+            int row = 0; // the flow asks again with the answer's row lit (PartyMenuFlow.RunSotsb)
+            foreach (bool amiga in new[] { true, false })
+                while (runner.Ask(new PickRequest(["CREATE", "DROP", "MODIFY"], ["SELECT "], 1) { SotsbAmigaKeys = amiga, Selected = row }) is ListAnswer a)
+                {
+                    answers.Add(a);
+                    row = a.Row;
+                    if (a.Action == PickRequest.RowChosen)
+                        break;
+                }
+        });
+        r.Key(Keys.Down);
+        r.Key(Keys.NumPad7);
+        r.Key(Keys.NumPad1);
+        r.Act(GameAction.PreviousMember);
+        r.Act(GameAction.NextMember);
+        r.Key(Keys.J);
+        r.Key(Keys.Enter);
+        Assert.Equal([(ChoiceRequest.PreviousMember, 1), (ChoiceRequest.NextMember, 1), (ChoiceRequest.PreviousMember, 1),
+            (ChoiceRequest.NextMember, 1), (PickRequest.FreeTrainingKey, 1), (PickRequest.RowChosen, 1)],
+            answers.Select(a => (a.Action, a.Row)));
+        answers.Clear();
+        r.Key(Keys.NumPad1);                     // DOS keys: the row moves, no answer
+        r.Key(Keys.Enter);
+        var last = Assert.Single(answers);
+        Assert.Equal(PickRequest.RowChosen, last.Action);
+        Assert.NotEqual(0, last.Row);
+    }
+
+    /// <summary>
+    /// SotSB's start menu under the Amiga keys (s163): a click on a member of the party list (rows 4..) answers
+    /// <see cref="PickRequest.MemberClicked"/> with the member's index, the current one's included (the flow opens View
+    /// there, the party-list gadget <c>h0:298c6</c>); a click on an entry chooses it. Under DOS's keys a click on the
+    /// party list answers nothing.
+    /// </summary>
+    [PorFact]
+    public void Sotsb_amiga_start_menu_click_on_the_party_list_answers_the_member()
+    {
+        var answers = new List<(bool Amiga, ListAnswer Answer)>();
+        using var r = Start(5, (flow, t, items) =>
+        {
+            foreach (string name in new[] { "ONE", "TWO", "THREE" })
+            {
+                var cc = new CharacterCreation(t, new TurboPascalRandom(31).Next);
+                cc.PickRace(7);
+                cc.PickGender(0);
+                cc.PickClass(2);
+                cc.PickAlignment(cc.AlignmentChoices()[0]);
+                cc.Roll(items);
+                cc.SetName(name);
+                PartyMenu.Join(flow.Party, cc.Character, c => LevelStats.Apply(c, t.Levels));
+            }
+            flow.Party.CurrentIndex = 0;
+        }, script: (flow, runner) =>
+        {
+            foreach (bool amiga in new[] { true, false })
+                while (runner.Ask(new PickRequest(["CREATE", "DROP", "MODIFY"], ["SELECT "], 1)
+                    { SotsbAmigaKeys = amiga, PartyList = true, TopRow = 12 }) is ListAnswer a)
+                {
+                    answers.Add((amiga, a));
+                    if (a.Action == PickRequest.RowChosen)
+                        break;
+                }
+        });
+        void Click(int col, int row)
+        {
+            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            if (r.Screen.MapClick(new ScreenClick(col * 8 + 3, row * 8 + 3, false)) is { } a)
+                r.Input.Inject(a);
+            r.Screen.Update(r.Input);
+        }
+        Assert.Equal(3, r.Flow.Party.Members.Count);
+        Click(3, 4 + 2);                         // the third member
+        Click(3, 4);                             // the first (the current one)
+        Click(3, 12 + 1);                        // DROP
+        Click(3, 4 + 1);                         // DOS keys: the party list answers nothing
+        Click(3, 12 + 2);                        // MODIFY
+        Assert.Equal([(true, PickRequest.MemberClicked, 2), (true, PickRequest.MemberClicked, 0), (true, PickRequest.RowChosen, 1),
+            (false, PickRequest.RowChosen, 2)], answers.Select(a => (a.Amiga, a.Answer.Action, a.Answer.Row)));
+    }
 }

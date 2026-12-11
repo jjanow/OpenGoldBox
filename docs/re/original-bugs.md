@@ -372,3 +372,11 @@ Tests: `SotsbCampFixProgramTests.Fix_matches_the_program` (600 oracle cases, the
 
 Test: `SotsbRecalcTests.A_human_thief_gets_no_race_adjustment_unless_faithful`; the program oracles (recalculation,
 creation, training, class change) run with `FaithfulHumanThiefRow`.
+
+## Secret of the Silver Blades Amiga (start menu Load)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB Amiga: giving up a hall Load quits the game | In the training hall's start menu (PROGRAM 0), Load with Yes to "load anyway?" leaves the menu with the load flag set; the area loop removes every member and shows the slot list; giving that list up then quits the program to Workbench, since the load routine calls the exit when its flag is set and no save was picked. | Under the Amiga keys the menu goes on with nobody (the members removed, as the Amiga did, DS:67F5 set). | h0:27aa4–27aac → h0:38f6e (s163) | `sotsb-start-menu.md` §2 |
+
+Test: `SotsbHallFlowTests.The_amiga_hall_load_asks_and_leaves_the_area_when_given_up`.

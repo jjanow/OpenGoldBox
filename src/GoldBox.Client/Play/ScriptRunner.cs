@@ -96,6 +96,13 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public bool SotsbMemberKeys { get; init; }
 
+    /// <summary>
+    /// Curse's menu helper in game mode 3 (the overland): the Amiga helper <c>h0:d74c</c> reads the menu through
+    /// <c>h0:29300</c> there and has no member pick (read s163, docs/re/cotab-amiga-art.md §7), so under the Amiga keys
+    /// no program key picks a member; the Client's Home / End and the pad's shoulders keep their meaning.
+    /// </summary>
+    public bool CotabOverlandHelper { get; init; }
+
     /// <summary>A copy of this menu with SotSB's member keys (Up / Down: the previous / next member) when
     /// <paramref name="on"/>; itself otherwise.</summary>
     public ChoiceRequest SotsbMembers(bool on) => on

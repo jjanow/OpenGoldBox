@@ -199,3 +199,55 @@ DOS's frames (sizes, cells, delays), a hole as 0 (DOS's see-through) and black a
 loader draws black; no Amiga sprite uses EGA 13), and leaves out the 432 pixels that fall outside DOS's frame (seven
 sets, named in the report). 43 documents (521 in all with the rest).
 
+
+## 7. The menu helper's member keys (s163)
+
+Not art, but kept with Curse's other Amiga program notes. Read with capstone (CS_MODE_M68K_000) over
+`~/snap/ghidra/common/cotabamiga10/cotabamiga10.export/image.bin` (flat = h0 + 0x10000; calls are `jsr d16(a4)` to
+`jmp abs.l` stubs, read at h1 + 0x7FFE + d16). Not run in FS-UAE.
+
+- **The helper** h0:d74c (HMENU / ENCMENU / PARLEY; ENCMENU and PARLEY call it at h0:1f8f8 / h0:1fd98): in game mode 3
+  (`-0x42a8(a4)`, the overland) it reads the menu through h0:29300 and goes straight to the answer test (letters,
+  digits, Return): no flag test, no pick. Otherwise the menu routine h0:29122 (stub `-0x7ac4`, its argument 4 = 1),
+  and a flagged answer goes to the pick h0:237a2 (stub `-0x7bc6`, at h0:d826), the party list is drawn again and the
+  menu runs again.
+- **The pick** h0:237a2: empty list nothing; 0x85 the current member's link, or the head from the last; 0x87 from the
+  head the last, else the member whose link is the current one; any other code the head (DOS's shape).
+- **The menu routine** h0:29122 → h0:289c8: with no gadget the key word `-0x4c8a(a4)`; above 0xFF it gives
+  0x80 + its low 7 bits, else its low byte; Escape and backtick give 0; the flag is set for a code above 0x7F or below
+  0x20. (With the menu's input-mode word `-0x63da(a4)` = 1 or 4, set by h0:28be2, not the game mode, gadget offsets
+  1–8 give 0x86 0x88 0x82 0x84 0x87 0x81 0x83 0x85 with the flag.) The menu builder h0:28370 registers the key filter
+  h0:2819c (as an event element, h0:43576 kind 7) when argument 4 is set (the helper's case): it takes 0x101–0x108,
+  Escape, backtick and 1–0x1A (else h0:281fe: Escape and backtick only). Gadget words take their first letter
+  (h0:282a8). The event wait h0:437f8 returns the hit element's word +0x14; that the filter's element answers 0 there
+  ("no gadget", so the core reads the key word) is inferred from the registration's last argument 0, not traced
+  through h0:43576's argument parser `[?]` (SotSB's h0:29cce link is open the same way). Return (0x0D) is inside the
+  filter's range; whether it reaches the key word or a gadget takes it first is not read `[?]`; the routine's own
+  path returns 0x0D unflagged only for the one string at h0:29663.
+- **The key reader** h0:3e178 (as SotSB's h0:42992): 0x7F → 0x10A; CSI A / B / C / D → 0x108 / 0x104 / 0x102 /
+  0x106, CSI T / S (Shift-Up / Down) → 0x108 / 0x104, CSI " @" / " A" (Shift-Right / Left) → 0x102 / 0x106; a byte
+  with bit 7 over a digit → 0 0x109, 1 0x105, 2 0x104, 3 0x103, 4 0x106, 5 0x100, 6 0x102, 7 0x107, 8 0x108, 9 0x101.
+- **The keymap** h0:3e320: CD_ASKKEYMAP (command 9), then for the raw keys at `-0x568a(a4)` (0x0F 0x1D 0x1E 0x1F
+  0x2D 0x2E 0x2F 0x3D 0x3E 0x3F, keypad 0–9) both low bytes of the entry set to 0xB0–0xB9, CD_SETKEYMAP (10). The
+  rest is the system's keymap: bare qualifiers give nothing.
+
+- **Other menus**: the camp menu (h0:ebc, "Cast Memorize Scribe Display Rest Exit"), Alter (h0:138a, "Order Drop Speed
+  Icon Exit") and Magic (h0:1818, "Save View Magic Rest Alter Fix Exit") call h0:29122 with argument 4 = 1 and send a
+  flagged answer to the pick (h0:ed2 / 13a0 / 182e): the same keys. Not read: the pick's callers on the command line
+  (h0:2d864 / 2db0e / 2ebf4 / 37162 and others), the fixed codes at h0:17312 (0x87 / 0x85) and h0:28526 (0x85, after
+  an action) and the shop / temple / loot menus `[?]`.
+
+**So** (under the filter link above): keypad 7 the previous member, keypad 1 the next (both wrap); the cursor keys
+(Shift with them too), keypad 2 / 3 / 4 / 6 / 8 / 9, Escape, backtick and the control codes (Tab, Backspace,
+Ctrl-letters) the head; keypad 5 and 0 nothing (the filter); the digits' row a plain digit (it answers the menu, no
+pick); on the overland nothing at all. PoR's Amiga mapping, which the Client used before s163, picked with the digits'
+row too (1 next, 7 previous, the others the head) and keypad 5 gave the head. Client (`ExploreScreen.
+CotabAmigaMemberAnswer` on every Curse menu that passes keys to the pick, under the Amiga keys whatever the art;
+`ChoiceRequest.CotabOverlandHelper` from `ClientPlayer.MenuHelperLoop` in game mode 3): keypad 7 / 1 previous / next,
+keypad 3 / 9, Tab, Backspace and backtick the head, nothing else, none on the overland. The s50 rule keeps the keys
+with a Client meaning: the arrows and keypad 8 / 2 / 4 / 6 (bound to Forward and the turns; on these horizontal menus
+they do nothing), Return and Escape; Ctrl-letters are read as letters `[?]`. The Client's Home / End, the pad's
+shoulders and PoR's left Shift / left Alt (`ActionInput.AmigaMemberKeys`; a bare qualifier gives Curse nothing) stay
+Client keys, on the overland too (SotSB's rule, s162). The 3D / overland command line keeps PoR's Amiga keys (its
+callers not read). Test: `CotabAmigaMemberKeysTests`. Game mode = `-0x42a8(a4)` (writers h0:1782, 191c, 2a42, 5644,
+ced4 …; 3 the overland per Lane C s163).

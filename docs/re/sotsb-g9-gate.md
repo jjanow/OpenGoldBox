@@ -158,15 +158,16 @@ and music items.
   "~HAUGHTY ~SLY …"): PoR's ENCMENU and PARLEY call stub hunk 16 +0x56B2 (→ hunk 4 +0x1910) at +0x3DBA and +0x4318
   (HMENU at +0x2DD6); Curse's (h0:1f8f8 ENCMENU, h0:1fd98 PARLEY) the helper h0:d74c; SotSB's (h0:200f0 in ENCMENU
   h0:1fdf8, h0:20590 in PARLEY h0:20532) the helper h0:11510, which is PoR's loop: the menu routine (h0:2a632, h0:2a81a
-  in combat mode 3) with the digit flag, a flagged key → party list redraw h0:19196, the pick h0:24b6a, redraw, menu
+  in game mode 3) with the digit flag, a flagged key → party list redraw h0:19196, the pick h0:24b6a, redraw, menu
   again; a capital, digit or (Return flag) Return answers its index. So the pick is on under the Amiga art
   (`partySelect: true`; test `CampPlayTests.Encounter_and_parley_menus_take_the_amiga_member_keys`). The SotSB Amiga
   pick h0:24b6a itself (read whole s162, Result item 1): 0x84 / 0x85 the next member (the head after the last),
   0x87 / 0x88 the previous (the last before the head), every other code no change. (s161 read "none past the last"
   and "0x86 the same": the nil link leaves A3 on the head, which is stored; 0x86's jump-table entry would pick the
   head but the guard at h0:24b7c lets only 0x84 / 0x85 / 0x87 / 0x88 in.) In game mode 3 (`-0x2dae(a4)` = 3) the
-  helper reads the menu through h0:2a81a and goes straight to the answer test h0:1160a: no flag test, no pick there
-  (not ported: the Client's fight menus are not this helper `[?]`).
+  helper reads the menu through h0:2a81a and goes straight to the answer test h0:1160a: no flag test, no pick there.
+  **Settled s163:** mode 3 is not combat (fights are mode 5) but DOS's mode 3, the area loop with $4BE6 = 0, and it never
+  holds in SotSB, so the branch is dead code; nothing to port (see Result item 1).
 - **A's string test against DS:A5E6** (`tpov_00d6:08c3`, A with $4BFB ≠ 0): `root:dc9e` is Turbo Pascal's ParamStr (decompiled: index 0 the program
   path from the environment, else the command-line word), compared with
   DS:A5E6, the developer word that also skips the copy-protection question and arms J (`sotsb-start-menu.md` §1, §2).
@@ -342,12 +343,45 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    (0 → 0x109, 1 → 0x105, 2 → 0x104, 3 → 0x103, 4 → 0x106, 5 → 0x100, 6 → 0x102, 7 → 0x107, 8 → 0x108, 9 → 0x101);
    the program's keymap (CD_ASKKEYMAP, h0:42bde, CD_SETKEYMAP) sets the keypad keys (raw 0x0F 0x1D 0x1E 0x1F 0x2D 0x2E
    0x2F 0x3D 0x3E 0x3F, keypad 0–9) to 0xB0–0xB9. The menu routine h0:29e38 gives a key above 0xFF as 0x80 + its low
-   7 bits with the flag (also any byte with bit 7 or below 0x20), the helper h0:11510 sends flagged keys to the pick. Not read: that such a key comes back from
-   the event wait h0:29cce as "no gadget" (d3 = 0; h0:4856e's tail) and which key filter is in force there (h0:295aa
-   takes 0x101–0x108, h0:29622 only Escape and backtick) `[?]`.
+   7 bits with the flag (also any byte with bit 7 or below 0x20), the helper h0:11510 sends flagged keys to the pick. **Settled s163** (the event-wait link): the menu
+   build h0:2978e puts a key-filter gadget first in the list (type 7, h0:482e2(7, filter, 0x14 = bit 4 "answers with
+   its index", 0); entries 1..n are type-1 word gadgets, h0:296f2), so gadget 0 is the filter. The event wait h0:29cce
+   loops on h0:4856e, which reads a waiting key (h0:46a70 → h0:42992) and offers it (message 5) to each gadget in turn
+   (type 7: h0:481fa calls the filter; type 1: h0:47500 → h0:4727c matches the word's first letter, either case, or
+   '#' Escape / backtick, '@' Return / LF, '*' any, a first char below 0x20 the code 0x100 + it); the first taker's
+   index comes back, so a key the filter takes gives d3 = 0 and the menu routine reads it from A4 − 0x3544. A key no
+   gadget takes beeps (h0:47018: Paula channel 0, period 0x2F8, volume 0x7F, 8 ticks, if sound is on) and the wait goes
+   on. Filter: h0:2978e's argument byte $19 picks h0:295aa (non-zero) or h0:29622; the helper h0:11510 passes a
+   constant 1 down (h0:2a632 → h0:29bc4's seventh argument → h0:2978e), so at all six of its callers (h0:1ee42 200f0
+   20590 308fa 31996 3add6; game mode 3 goes through h0:2a81a instead, not read here) h0:295aa is in force when the menu
+   is built (the gadgets are rebuilt only when the menu's strings change, h0:29bc4 → h0:482cc). h0:295aa takes
+   0x101–0x108, Escape, backtick and 1–0x1A; it first drains the waiting keys and keeps the last (type-ahead collapses
+   to the last key; Ctrl-S / Ctrl-T 0x13 / 0x14 also call h0:31e3e / h0:31e56). So the chain holds for every key the
+   Client ports: Up 0x108, Down 0x104, keypad 8 / 7 / 2 / 1 (0x108 / 0x107 / 0x104 / 0x105) reach the pick as 0x88 /
+   0x84 / 0x88 / 0x87 / 0x84 / 0x85. Keypad 5 (0x100) and keypad 0 (0x109) are refused (the beep, no code); Left /
+   Right and keypad 9 / 3 / 4 / 6 reach the pick as 0x81 / 0x82 / 0x83 / 0x86 and change nothing. Return (0x0D) and Escape (→ 0) come
+   back flagged, so the helper hands them to the pick (no change) and waits on: neither answers these menus. The
+   Client's Confirm / Cancel answer there (the lit word, the menu's cancel entry): left as Client meanings under the
+   standing rule "keys the Client gives no meaning to act as the program" (`decisions.md`, s50 / s51 / s53), noted for
+   the main thread to confirm. No Client change for the pick keys. The
+   beep and the type-ahead collapse are input feedback / machine timing, not ported (b).
    So: Up / Shift-Up / keypad 8 / keypad 7 the previous member, Down / Shift-Down / keypad 2 / keypad 1 the next, no
-   key the head; the digits' row is unflagged (it answers the menu). The joystick's 3×3 table (A4 − 0x4655: 7 8 1 /
-   6 0 2 / 5 4 3) gives the same direction numbers; where they enter the key stream is not read `[?]`. Client:
+   key the head; the digits' row is unflagged (it answers the menu). The joystick (**settled s163**): it never enters
+   the key stream. Its code is one block, h0:44b6e–44e10: the opener h0:44c62 opens `gameport.device` unit 1 (port 2),
+   GPD_SETCTYPE 3 (absolute joystick) and GPD_SETTRIGGER (press and release, 1-step x / y), and sets A4 − 0x4656; the
+   event reader h0:44b9c takes ie_Code 0x68 / 0xE8 as the button down / up (A4 − 0x301C / − 0x301B) and ie_X / ie_Y
+   through the 3×3 table A4 − 0x4655 (7 8 1 / 6 0 2 / 5 4 3) into A4 − 0x301A. No caller of h0:44c62 or of the
+   direction readers h0:44db0 (dx / dy, tables A4 − 0x464C / − 0x4643) and h0:44dfc was found (absolute, `jmp` stub,
+   pc-relative and short-branch scans of h0); A4 − 0x4656 starts 0 in h1 and only h0:44c62 sets it. The one live entry,
+   the button test h0:44d88 (via h0:46a76 in the input-pending tests h0:3dd56 / h0:3dd78), returns 0 while that flag is
+   0. No other stick path either: h0 holds no JOY0DAT / JOY1DAT / POTGO / POTINP address (0xDFF00A / 0C / 16), its only
+   CIA-A PRA access (0xBFE001, h0:4b388–4b3a4) is bit 1, the LED / filter, and the middle input-pending test h0:427d2
+   (via h0:46a60) reads the mouse-button cells A4 − 0x305C / − 0x305D. So in v1.0 the stick and its button do nothing, at the menus and in the 3D view (a library left unwired). The
+   Client's pad layer stays as it is (nothing to port). The menu routine's own eight direction codes (h0:29e82: in menu
+   kinds 1 / 4, A4 − 0x5C86, gadgets d4 + 1..8 → 0x86 0x88 0x82 0x84 0x87 0x81 0x83 0x85, flagged) come from gadget
+   indices, not the stick; kind 4 is set at h0:41a0, h0:447e and h0:2a42a; the last one's menu adds a grid of type-5 screen-area gadgets
+   (h0:2a380–2a40c); which areas give which index, and whether a key reaches them, is not read `[?]` (the helper's
+   menus are kind 2, so the pick never sees these). Client:
    `PartySelection.SelectSotsbAmiga` in the helper loop under the Amiga art; on every SotSB menu with the member keys
    (`ChoiceRequest.SotsbMemberKeys`) under the Amiga keys, Up / Down (`UpAnswer` / `DownAnswer`) and keypad 7 / 8, 1 / 2
    (`ExploreScreen.AmigaSotsbMemberAnswer`) pick, no key gives the head and the digits' row picks nothing; Home / End and
@@ -355,14 +389,107 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    (`ActionInput.AmigaMemberKeys`, every game's Amiga art) too: SotSB's console stream gives no code for a bare
    qualifier, so there they are Client keys. Tests: `SotsbMemberSelectionProgramTests.The_amiga_pick_*`,
    `SotsbCommandLineTests.Encounter_and_parley_menus_pick_a_member_under_the_amiga_art`. Read, not run in FS-UAE.
-   The pick has 21 callers (`jsr -0x7c50(a4)`); 13 have the helper's shape (flag → member line unlit h0:19196 → pick →
-   lit): h0:10e8 12b4 14d4 16aa 242a 115f4 2ebcc 306a8 3096a 318d8 319d6 3ae16 3d9e6 (0x85 only); whether each
-   reads its key through h0:29e38 is not checked `[?]`. Others pass fixed codes: h0:17b6c (0x107 → 0x87, else 0x85),
-   h0:1800a / 18026 / 180ea / 29954 (0x85, the next member after an action), h0:3ad06 / 3ad38 (key or a routine), h0:2ed50
-   (its key after other calls); which screens these are is not read, not ported `[?]` (the Client's 3D / overland
-   command line under the Amiga art is unchanged: a digit picks the head). Curse's Amiga pick
+   **Settled s163 (the callers):** the pick has 22 call sites, 21 `jsr -0x7c50(a4)` and one `jsr h0:24b6a(pc)` at
+   h0:25094 (capstone over `image.bin`, stubs and pc-relative calls scanned; table in `sotsb-start-menu.md` "Every
+   caller of the Amiga pick"). Every menu caller reads its key through h0:29e38 (via the menu routines h0:2a632, h0:2a70e,
+   h0:2a81a or the helper h0:11510): the camp's Magic h0:1084, Order / Drop h0:1240, Level h0:1476, Alter h0:1642, the
+   camp menu h0:235a, the helper h0:115f4, the loot's Take: h0:3059e and menu h0:306f0, the shop h0:317b8, the temple
+   h0:3ac58, the vault h0:3d8aa, the Pick Character gate h0:25030 ("Select Exit", 25094; s163: nothing calls it, so in
+   v1.0 it never runs). A flagged key's byte is 0x80 + its low bits,
+   never a letter (the reader h0:42992 gives CSI n ~ as 0xE0 + the first digit's byte, h0:42a1c → h0:429c4 → h0:42b2c:
+   F1 0x110 … F10 0x119, Shift-F1's CSI 1 0 ~ F2's 0x111, not DOS's 0x54 = T; Del 0x7F → 0x10A, h0:42b18), so **no extended key answers as its letter** there
+   (DOS's s53 rule and s162's Shift-F1 Take do not hold; ported: the
+   Client skips it under the Amiga keys on SotSB, test `Extended_keys_answer_as_letters_on_dos_menus_only`); the
+   flagged-H / P branches h0:3ad06 / 3ad38 (temple) and h0:318d8 (shop) are DOS's Up / Down tests carried over and
+   cannot be reached (s126 (b), nothing to port). **The 3D command line h0:2ea50** (menu h0:2a70e): flagged 0x82 / 0x84
+   / 0x86 / 0x88 turn right / around / left and step (table h0:2ed60), every other flagged code reaches the pick
+   (h0:2ed50), a plain key no command takes too (h0:2ebcc): keypad 7 the previous member, keypad 1 the next, the
+   digits' row and every other key nothing; the head never. Ported (s126 (a), the gate's "a digit picks the head" was
+   DOS's rule leaking into the Amiga keys): `ExploreScreen.AmigaSotsbCommandPick`, test
+   `The_amiga_command_line_picks_with_keypad_7_and_1_and_never_the_head`. **The mouse** h0:298c6 (gadget 0x22 over
+   the party list, h0:29b50): steps the pick 0x85 (h0:29954) until the clicked row is current, in Order's place mode
+   (A4 −0x3af9) the member swap h0:11d2 instead; the Client's click picks by name (same result, nothing to port).
+   **The start menu, settled s163** h0:17e7e (the Amiga's gadget screen, no WHO? gate; capstone pass, Lane A's
+   reading confirmed): its key hook h0:17a70 (registered at h0:17de2) does nothing without a current member
+   (h0:17ac0), else takes keypad 7 / 1 (0x107 → pick 0x87, 0x105 → 0x85, h0:17b6c) and J / j (the free-training toggle
+   A4 −0x16cd, "training on" / "training off", with no command-line test, unlike DOS's `tpov_00ef` J). A4 −0x16cd is
+   DOS's DS:8DBC: cleared at each entry (h0:17ea0), Train offered on the hall word or it (h0:17f00), and Train's tests
+   are DOS's (h0:df28 the status refusal "we only train conscious people" unless free, h0:e186 / e1ae the experience
+   raised, h0:e3ac the hall's mask skipped; the routine around h0:da52, Create's by its shape, saves, clears and
+   restores it around its h0:df16 calls, h0:da46–da5c; its entry not identified). Modify (table entry 2, h0:2c050), Train (3, h0:df16) and Human Change Class (4, h0:3d0e8) act on
+   the current member A4 −0x2e9e and then pick the next (h0:1800a / 18026 / 180ea) whatever they did ("%s can't be
+   modified.", the refusals, class answer 0x11 included). Drop h0:18742, View h0:22a7e and Remove h0:1811a take the
+   current member with no gate either (the gate h0:25030 has no caller); Remove of an NPC runs Drop's two questions
+   once (DOS asks WHO? twice). The menu runs as kind 9 (h0:17dfa) with the party-list gadget 0x22 (h0:29aac →
+   h0:29b50): a click on a member steps the pick 0x85 until it is current (h0:298c6 / h0:29954). An empty party: those entries are off (h0:17f80) and the hook ignores its keys. The
+   saved flag A4 −0x2d93 is cleared only after Drop, Modify, Train, H, Add, Remove and Begin (DOS: every key but E / S).
+   **Ported, s126 (a)**, under the Amiga keys only (`SotsbMenuHooks.AmigaKeys`, the Amiga art): no gate, the next
+   member after the three, keypad 7 / 1, the Client's member keys, J and a click on the party list on the menu
+   (`PickRequest.SotsbAmigaKeys`, `MemberClicked`), the saved-flag rule (`SotsbStartMenu.AmigaClearsSaved`); DOS's
+   keys unchanged. **The menu wait, settled s163** (capstone): h0:17bd2 builds twelve type-1 gadgets (one key each,
+   their letter, code 0x20 → +0x1d), the hook as gadget 12 (type 7, h0:482e2(7, h0:17a70, 0x14 = bit 4 "answers with
+   its index", 0)) and the party list (type 5, h0:29b4a, its click callback h0:298c6, bit 4 too), then waits with no
+   wait hook (h0:48518(0)). A key goes to each gadget as message 5 (h0:4856e → h0:486a4); the hook's handler h0:481fa
+   calls h0:17a70(index, key), whose 1 means "taken": the wait answers 12, which is no entry (h0:18344 `cmpi #$c`),
+   and the next pass writes every gadget byte again (h0:17f0c), so J's clear of Train's byte with the hall word 0
+   (h0:17b0e) changes nothing. Escape: no gadget takes it (the entries' keys are their letters, h0:47500 → h0:4727c;
+   the hook takes J / j and keypad 7 / 1; the party list has no key), so the wait beeps (h0:47018) and goes on: Escape
+   does nothing and clears nothing (the beep not copied, s126 (b)). A click on the party list (h0:298c6, kind 9 at
+   h0:29920) on the member already current sets A4 −0x5c82, which h0:17e5a turns into answer 5, View; on another
+   member it steps the pick 0x85 to it, no entry. **Ported s163**: that View (`PartyMenuFlow.RunSotsb`). Tests
+   `SotsbStartMenuFlowTests.The_amiga_keys_act_on_the_current_member_and_step_after_modify`,
+   `SotsbHallFlowTests.The_amiga_hall_trains_the_current_member_and_steps_on`,
+   `PartyMenuScreenTests.Sotsb_amiga_start_menu_keys_answer_the_hook`. **The gadgets, settled s163** (s126 (a), ported
+   under the Amiga keys, `SotsbStartMenu.AmigaEnabled`): bytes A4 −0x4cde.. −0x4cd3 for Create .. Exit (the switch
+   h0:1832c, answers 0–11); Create and Exit are never written (the image's 1); no Initialize entry. With a current
+   member (h0:17ed4) Drop, Modify, View, Remove, Load, Save, Begin on, Train and H on the hall word or the flag, Add on
+   unless more than five members lack the NPC bit (+0x9a bit 7, h0:17f40–17f62); with nobody (h0:17f80) only Add and
+   Load. **Load, settled s163** (h0:18172): with a current member and the saved flag clear "Game not saved.  Load
+   anyway?" (h0:188e8, yes / no h0:29404); any answer but Y: back to the menu. Then on the routine's byte argument
+   (h0:17e86; 1 from the start-up loop h0:176ae / 1774e, 0 from PROGRAM 0 h0:20db6): at start-up every member is
+   removed (h0:1bd0a(0, 1), Remove's removal, no roster write) before the load routine h0:27966, and with nobody after
+   it the new-game clear h0:1dafc runs (the start-up loop's own after a party is gone, h0:177dc) and the mode byte is
+   stashed as at entry; so giving the slot list up after Y leaves no party. From PROGRAM 0 the load flag A4 −0x3606 is
+   set (h0:1dd1c(1)), DS:67F5 (A4 −0x2d92) set and the menu left; the area loop then removes every member and loads
+   (h0:21718–2174a) and the start-up loop runs h0:17e7e(1) again (h0:1773c); but the load routine, its slot list
+   given up (answer 0, h0:27aa0) with the load flag set, calls the program's exit h0:38f6e (h0:27aac): an original bug,
+   fixed (`original-bugs.md`, s126 (c)); at start-up (flag 0) it returns (h0:27ab2 → h0:279ac). A load sets the saved
+   flag on its success path (h0:27bcc–27bde, with the mode stash); the save h0:27e30 sets it too (h0:27ee8); it is
+   otherwise cleared at a new game (h0:1d97a, h0:1dc80) and in h0:20d2c (h0:20d72; called for PROGRAM 9 at h0:20df8,
+   the routine not identified `[?]`), not at the menu's entry.
+   **Ported s163** (`PartyMenuFlow.SotsbAmigaLoad`): the question (the module has DOS's words only: its quit question
+   with Load), the removal, the load, the saved flag set by a load, the reset (a new game at the next use) at
+   start-up; from PROGRAM 0 the Client removes and loads inside the menu, a load entered by Begin as before
+   (`HallBeginLoadedException`), the later passes run as the start-up menu's; a slot list given up there (the Amiga's
+   exit, fixed) leaves the menu going on with nobody and DS:67F5 set as the Amiga left it. Tests
+   `SotsbStartMenuFlowTests.The_amiga_load_asks_when_unsaved_and_removes_the_party_first` (with View by a click and an
+   NPC's Remove: Drop's two questions once, no WHO?), `SotsbHallFlowTests.The_amiga_hall_load_asks_and_leaves_the_area_when_given_up`,
+   `PartyMenuScreenTests.Sotsb_amiga_start_menu_click_on_the_party_list_answers_the_member`. A4 −0x684 (set by the hook at h0:17bbc, h0:299c2, h0:17e9a) has no reader by d16(a4) `[?]`
+   (s126 (b), a redraw flag by its shape). **Appraise, settled s163:** the Amiga's h0:2dae8 (menu h0:2a81a,
+   "Appraise:") switches on its byte at h0:2e0b0 (0 / E leave, G a gem, J a jewel, else again) and never tests the
+   flag: no flagged key answers there and no member pick, as assumed; the Client's Home / keypad 7 = Gems is off under
+   the Amiga keys already (test `Appraise_takes_keypad_7_as_gems_on_dos_only`), nothing else to port. Curse's Amiga pick
    (h0:237a2, called by its helper h0:d74c at h0:d826) is the DOS shape: 0x85 next, 0x87 previous, any other code the
-   head; its key reader is not read, so the Client keeps PoR's Amiga digit keys there `[?]`.
+   head; **settled s163** (`cotab-amiga-art.md` §7): the key reader h0:3e178 and keymap h0:3e320 are SotSB's, so keypad
+   7 / 1 the previous / next member, the other keypad directions, the cursor keys, Escape, backtick and the control
+   codes the head, keypad 5 / 0 nothing (filter h0:2819c), the digits' row no pick; the camp, Alter and Magic menus
+   the same; in game mode 3 (the overland) the helper reads through h0:29300 with no pick. Ported
+   (`ExploreScreen.CotabAmigaMemberAnswer`, `ChoiceRequest.CotabOverlandHelper`, `CotabAmigaMemberKeysTests`; s126 (a));
+   the filter's "no gadget" link, Return's path and the pick's command-line and fixed-code callers not read `[?]`.
+   **The helper's game-mode-3 branch, settled s163** (capstone, stubs at A4 + d16): h0:11510 tests
+   `-0x2dae(a4)` = 3 at h0:1156c; then h0:29fe2(2) and the menu through h0:2a81a (stub −0x7b4e), the answer test
+   h0:1160a, no flag test and no pick; else h0:2a632 (stub −0x7b54), the flag → h0:19196 / pick h0:24b6a / h0:19196.
+   h0:2a81a is the short form of h0:2a632: an empty menu answers Return at once (h0:294de), else the menu built
+   (h0:29bc4) and read (h0:29e38), without h0:2a632's h0:29fe2 / h0:2945e / h0:29cc0 / h0:29aac calls. The cell is
+   DOS's game mode DS:67E7 (its stores: 2 camp h0:236a, 5 fight h0:3b90 / 628a / 6376, 6 after-combat h0:30d14, 1
+   shop / temple h0:317c0 / 3ac60, 8 vault h0:3d8b2, 4 elsewhere; the VM's $4BE6 writer h0:10c78 sets 4). It is 3 only
+   at h0:1f658 (the area loop's entry) and h0:214f4 (COMBAT's end), both when the area word +0x97cc ($4BE6) is 0; the
+   only stores to +0x97cc are 1 (h0:1d7bc start-up, h0:1db2a new game) and the VM writer, and no SotSB script writes
+   $4BE6 (`sotsb-party.md` "Outdoor fights do not happen"). So mode 3 never holds in SotSB: no menu reaches the
+   branch, ENCMENU / PARLEY always pick (as the Client does under both arts), and fight menus are other routines.
+   DOS's helper `tpov_007d:193e` (decompiled) has no mode test. The branch is Curse's: its Amiga helper h0:d74c tests
+   `-0x42a8(a4)` = 3 at h0:d7a8 (Curse's overland, reachable there); Curse's overland menus take no
+   member keys there (settled s163, above). Class (d), read; nothing ported.
 2. ~~The Take's lit words left from s161~~ **settled s162** (Part B, "The shop's and temple's Take"): the "Take:"
    menu opens on Items after the loot's / vault's Take (the Client's already did); Shift-F1's coin list lights the
    menu's lit word 1 / 2 (Select / Exit), ported (an extended key leaves the shared cell on SotSB's menus). Run in

@@ -210,3 +210,12 @@ are read in `sound.md` §10, which supersedes the "not read" marker below.
   each sample (DOS `sound.md` §9) against words 3–13. So SOUND AMIGA on a SotSB module is not offered yet (no
   `audio/amiga` document is written). Next: port the sample cues (the samples are Curse's, `CotabAmigaSound`'s DIG8
   path), read the MX player, then compare with an FS-UAE recording as Curse's was.
+
+## 8. Keys and the joystick (s163)
+
+Details and addresses: `sotsb-g9-gate.md` "Result" item 1. Menus are gadget lists (h0:482e2; gadget 0 a key filter,
+then the words); the event wait h0:29cce loops on h0:4856e, which offers each waiting key to the gadgets in order
+and beeps on a key none takes. The member-pick helper h0:11510 always builds its menus with the filter h0:295aa (0x101–0x108, Escape,
+backtick, 1–0x1A), so the cursor keys and keypad 7 / 8 / 1 / 2 reach the pick h0:24b6a; keypad 5 / 0 (0x100 / 0x109)
+are refused. The joystick block h0:44b6e–44e10 (`gameport.device` unit 1, the 3×3 direction table A4 − 0x4655) has no
+caller for its opener h0:44c62 and h0 reads no joystick register, so in v1.0 the stick does nothing; the Client's pad layer is its own.

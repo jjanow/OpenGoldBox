@@ -278,7 +278,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     private int Choose(string? prompt, IReadOnlyList<string> items, bool vertical = false, int? cancel = null,
         bool animates = false, int? listRow = null, bool scriptText = false, (int Words, int Capitals)? amigaPens = null,
-        ListPaging? paging = null, bool partySelect = false, bool sotsbMembers = false)
+        ListPaging? paging = null, bool partySelect = false, bool sotsbMembers = false, bool cotabOverland = false)
     {
         // The menu routine 0x2CC8C also animates while VM $4AFF is not 0, and clears it at its end (AreaLoop.MenuAnimateCell).
         var mem = memory();
@@ -289,7 +289,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return runner.Ask(new ChoiceRequest(prompt, items, vertical, cancel)
                 {
                     Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText, AmigaPens = amigaPens,
-                    PartySelect = partySelect, ExtendedKeysPickFirst = partySelect,
+                    PartySelect = partySelect, ExtendedKeysPickFirst = partySelect, CotabOverlandHelper = cotabOverland,
                 }.SotsbMembers(sotsbMembers))
                 is int i ? i : 0;
         }
@@ -635,8 +635,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public ushort HorizontalMenu(IReadOnlyList<string> choices)
     {
         string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
-        return (ushort)MenuHelperLoop(sotsb => Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens,
-            partySelect: true, sotsbMembers: sotsb));
+        return (ushort)MenuHelperLoop(keys => Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens,
+            partySelect: true, sotsbMembers: keys.Sotsb, cotabOverland: keys.CotabOverland));
     }
 
     /// <summary>
@@ -646,14 +646,18 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// read s160). SotSB's pick <c>tpov_0100:39ae</c>: Up / Down the previous / next member, any other extended key the
     /// head. Under the Amiga art SotSB's helper <c>h0:11510</c> goes to the pick <c>h0:24b6a</c> (read s162,
     /// <see cref="PartySelection.SelectSotsbAmiga"/>): Up / keypad 8 / 7 the previous member, Down / keypad 2 / 1 the next
-    /// (both wrap, as DOS's), no key the head (<c>ExploreScreen.AmigaSotsbMemberAnswer</c>).
+    /// (both wrap, as DOS's), no key the head (<c>ExploreScreen.AmigaSotsbMemberAnswer</c>). Curse's Amiga helper
+    /// <c>h0:d74c</c> (read s163, docs/re/cotab-amiga-art.md §7) sends flagged keys to the pick <c>h0:237a2</c>, DOS's
+    /// shape (0x85 next, 0x87 previous, any other code the head), and only the keypad gives them
+    /// (<c>ExploreScreen.CotabAmigaMemberAnswer</c>); in game mode 3 (the overland) it reads the menu through
+    /// <c>h0:29300</c> and has no pick at all (<see cref="ChoiceRequest.CotabOverlandHelper"/>).
     /// </summary>
-    private int MenuHelperLoop(Func<bool, int> choose)
+    private int MenuHelperLoop(Func<HelperKeys, int> choose)
     {
         while (true)
         {
             bool sotsb = IsSotsb();
-            int a = choose(sotsb);
+            int a = choose(new HelperKeys(sotsb, !sotsb && IsCotab() && memory().GameMode == 3));
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return a;
             if (memory().Party is { Members.Count: > 0 } ap && sotsb && AmigaView.On)
@@ -679,6 +683,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 });
         }
     }
+
+    /// <summary>The member keys a menu helper's menu takes (<see cref="MenuHelperLoop"/>): SotSB's, or Curse's in game
+    /// mode 3 (<see cref="ChoiceRequest.CotabOverlandHelper"/>, applied under the Amiga keys).</summary>
+    private readonly record struct HelperKeys(bool Sotsb, bool CotabOverland);
 
     /// <summary>
     /// HMENU (GAME.OVR 0x1E17, read s21): a menu of one word that equals the code string at 0x1DCB (exact compare,
@@ -1372,8 +1380,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // programs' ENCMENU / PARLEY call their menu helper too (s161, through the A4 / hunk stubs Ghidra's xrefs miss: PoR
         // hunk 16 +0x3DBA / +0x4318 -> stub +0x56B2 -> hunk 4 +0x1910; Curse h0:1f8f8 / h0:1fd98 -> h0:d74c; SotSB
         // h0:200f0 / h0:20590 -> h0:11510), so the pick is on under the Amiga art as well.
-        return MenuHelperLoop(sotsb => Choose(null, items, animates: look.MayAnimate && CloseUpAnimates, partySelect: true,
-            sotsbMembers: sotsb));
+        return MenuHelperLoop(keys => Choose(null, items, animates: look.MayAnimate && CloseUpAnimates, partySelect: true,
+            sotsbMembers: keys.Sotsb, cotabOverland: keys.CotabOverland));
     }
 
     public void ShowEncounterMessage(EncounterMessage message)
@@ -1404,8 +1412,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     // GAME.OVR 0x32EE; the menu helper as ENCMENU's (Curse tpov_003c:281f, SotSB tpov_0050:2c0e; the Amiga programs' too,
     // s161, see ChooseEncounterAction): an extended key picks a member.
-    public int ChooseParleyAttitude() => MenuHelperLoop(sotsb => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes),
-        partySelect: true, sotsbMembers: sotsb));
+    public int ChooseParleyAttitude() => MenuHelperLoop(keys => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes),
+        partySelect: true, sotsbMembers: keys.Sotsb, cotabOverland: keys.CotabOverland));
 
     /// <summary>LoadCombatIcon: the combat screen draws the monsters of icon slot <paramref name="slot"/> (record 0xBF) with this CPIC
     /// of the disk now in DS:5376 (0x31C34 reads CPIC&lt;disk&gt;): the picture in the low byte, the disk above it.</summary>

@@ -1052,9 +1052,20 @@ public sealed class ExploreScreen : IScreen
     {
         if (_game.Memory.Party is not { } party)
             return;
+        bool sotsb = SotsbPictures.Applies(_game.Memory);
         if (input.Pressed(GameAction.PreviousMember) || input.Pressed(GameAction.NextMember))
             GoldBox.Core.Game.PartyMenu.Select(party, input.Pressed(GameAction.NextMember) ? 1 : -1);
-        else if (ExtendedMemberAnswer(input, SotsbPictures.Applies(_game.Memory)) is { } a)
+        else if (sotsb && input.UsesAmigaKeys)
+        {
+            // The Amiga SotSB command line h0:2ea50 (s163, docs/re/sotsb-g9-gate.md "Result" 1): a flagged key goes to
+            // its switch h0:2ed6e, where 0x82 / 0x84 / 0x86 / 0x88 turn and step and every other code reaches the pick
+            // h0:24b6a (h0:2ed50), which moves only on 0x85 (keypad 1: the next) and 0x87 (keypad 7: the previous); a
+            // plain key no command takes reaches it too (h0:2ebcc) and moves nothing. So no key gives the head here.
+            if (AmigaSotsbCommandPick(input) is not { } code)
+                return;
+            GoldBox.Core.Game.PartySelection.SelectSotsbAmiga(party, code);
+        }
+        else if (ExtendedMemberAnswer(input, sotsb) is { } a)
             // 0x17254 / 0x173C3 pass any other extended key to 0x23819 too (user s50: the keys the Client leaves free)
             GoldBox.Core.Game.PartySelection.Select(party, a switch
             {
@@ -1075,9 +1086,13 @@ public sealed class ExploreScreen : IScreen
     /// (<paramref name="sotsb"/>, <c>tpov_0100:39ae</c>): the program's member codes are Up / Down's, which the Client
     /// keeps (the arrows, or a menu's <see cref="ChoiceRequest.UpAnswer"/>), so every code here is the head.
     /// </summary>
-    private static int? ExtendedMemberAnswer(ActionInput input, bool sotsb = false)
+    private static int? ExtendedMemberAnswer(ActionInput input, bool sotsb = false, bool cotab = false, bool cotabOverland = false)
     {
-        if (input.NewInput is not (InputDevice.Keyboard, var name) || DosKeys.MemberPick(name) is not { } code)
+        if (input.NewInput is not (InputDevice.Keyboard, var name))
+            return null;
+        if (cotab && input.UsesAmigaKeys)
+            return cotabOverland ? null : CotabAmigaMemberAnswer(input, name);
+        if (DosKeys.MemberPick(name) is not { } code)
             return null;
         // The Amiga's menu routine (hunk 19 +0x4DD6 → +0x57D0, read s131) flags only the digits 1-9 (either row, and the
         // keys its table turns into them) for the party selection; the Amiga has no PgUp / PgDn / Ins, F1-F5 give 0xFF
@@ -1098,6 +1113,34 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>
+    /// Curse's Amiga member keys (read s163, docs/re/cotab-amiga-art.md §7): the program's keymap gives only the keypad
+    /// flagged codes (0xB0–0xB9, which the key reader <c>h0:3e178</c> turns into the directions 0x100–0x109), the key
+    /// filter <c>h0:2819c</c> takes 0x101–0x108, Escape, backtick and the control codes, and the menu routine flags every
+    /// code above 0x7F or below 0x20 (Escape and backtick as 0); the pick <c>h0:237a2</c> takes 0x87 (keypad 7) as the
+    /// previous member, 0x85 (keypad 1) as the next and any other as the head. So keypad 3 / 9, Tab, Backspace and
+    /// backtick give the head, keypad 5 / 0 nothing, the digits' row no member (a plain digit). Keys with a Client
+    /// meaning keep it (the s50 rule: the arrows, keypad 8 / 2 / 4 / 6 (Forward and the turns), Return, Escape). Ctrl
+    /// with a letter (codes 1–0x1A) is not given: the Client reads it as the letter `[?]`.
+    /// </summary>
+    private static int? CotabAmigaMemberAnswer(ActionInput input, string name)
+    {
+        int? answer = name switch
+        {
+            "NumPad7" => ChoiceRequest.PreviousMember,
+            "NumPad1" => ChoiceRequest.NextMember,
+            "NumPad2" or "NumPad3" or "NumPad4" or "NumPad6" or "NumPad8" or "NumPad9" or "Tab" or "Back" or "OemTilde"
+                => ChoiceRequest.FirstMember,
+            _ => null,
+        };
+        if (answer is null)
+            return null;
+        foreach (var a in ClientMeaning)
+            if (input.Pressed(a))
+                return null;
+        return answer;
+    }
+
+    /// <summary>
     /// The Amiga SotSB pick's keys (s162, docs/re/sotsb-g9-gate.md "Result" 1): the key reader <c>h0:42992</c> gives the
     /// cursor keys CSI A / B (Shift: CSI T / S) the codes 0x108 / 0x104, and the keypad, whose keys the program's keymap
     /// sets to 0xB0–0xB9 (<c>h0:42bde</c>, raw 0x0F 0x1D 0x1E 0x1F 0x2D 0x2E 0x2F 0x3D 0x3E 0x3F), the eight directions
@@ -1110,6 +1153,18 @@ public sealed class ExploreScreen : IScreen
     {
         (InputDevice.Keyboard, "NumPad7" or "NumPad8") => ChoiceRequest.PreviousMember,
         (InputDevice.Keyboard, "NumPad1" or "NumPad2") => ChoiceRequest.NextMember,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The Amiga SotSB command line's member keys (h0:2ea50, s163): keypad 7 (0x107 → 0x87, the previous member) and
+    /// keypad 1 (0x105 → 0x85, the next). Up / Down and keypad 8 / 2 (0x88 / 0x84) step and turn there, so unlike the
+    /// menus (<see cref="AmigaSotsbMemberAnswer"/>) they pick nothing. Null for any other key.
+    /// </summary>
+    private static byte? AmigaSotsbCommandPick(ActionInput input) => input.NewInput switch
+    {
+        (InputDevice.Keyboard, "NumPad7") => GoldBox.Core.Game.PartySelection.AmigaPrevKeypad,
+        (InputDevice.Keyboard, "NumPad1") => GoldBox.Core.Game.PartySelection.AmigaNextKeypad,
         _ => null,
     };
 
@@ -1340,9 +1395,16 @@ public sealed class ExploreScreen : IScreen
                                 _keptSelected = i; // the hotkey lights its entry (0x2CF48) and the row stays so
                             return new Reply(i);
                         }
-                if (MenuExtendedAnswer(c, input) is { } ea)
+                // The Amiga SotSB menus (s163: the temple h0:3ac58, shop h0:317b8, loot h0:306f0, its Take: h0:3059e,
+                // the vault h0:3d8aa) switch on the menu routine's key byte, and a flagged key's byte is 0x80 + its low
+                // bits (h0:29e38), never a letter: no extended key answers as its letter there (their flagged-H / P
+                // branches h0:3ad06 / 3ad38 / 318bc cannot be reached). A member answer stays: their flagged keys go to
+                // the pick h0:24b6a.
+                bool amigaSotsbMenu = input.UsesAmigaKeys && SotsbPictures.Applies(_game.Memory);
+                if (MenuExtendedAnswer(c, input) is { } ea
+                    && (!amigaSotsbMenu || ea is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember))
                     return new Reply(ea, KeepsCell: c.SotsbMemberKeys);
-                if (c.ExtendedKeysPickFirst && !amigaSotsbPick && ExtendedMemberAnswer(input, c.SotsbMemberKeys) is { } em)
+                if (c.ExtendedKeysPickFirst && !amigaSotsbPick && ExtendedMemberAnswer(input, c.SotsbMemberKeys, CotabPictures.Applies(_game.Memory), c.CotabOverlandHelper) is { } em)
                     return new Reply(em);
                 return null;
             }

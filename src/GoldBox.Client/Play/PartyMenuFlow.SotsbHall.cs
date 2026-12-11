@@ -15,23 +15,24 @@ public sealed partial class PartyMenuFlow
 
     /// <summary>
     /// Train: the gate <c>tpov_0100:40c8</c> (DS:67F7 = 0), then <see cref="SotsbTraining.Train"/> in the hall's mode with
-    /// the hall's byte (the low byte of $7EA8, [DS:67CA] + 0x550) and DS:8DBC (free training, off: the J toggle is not
-    /// wired); the refusals on the bottom line in colour 14, the page "NAME will become:", the question in colour 13,
+    /// the hall's byte (the low byte of $7EA8, [DS:67CA] + 0x550) and DS:8DBC (free training: the J toggle under the Amiga
+    /// keys, A4 −0x16cd);the refusals on the bottom line in colour 14, the page "NAME will become:", the question in colour 13,
     /// "Congratulations...", the learn list (<see cref="SotsbTraining.Learnable"/>) until a spell is picked.
     /// </summary>
-    private void SotsbTrain(bool freeTraining)
+    private bool SotsbTrain(bool freeTraining)
     {
         var hooks = Sotsb!;
         if (hooks.Training is not { } tr || hooks.Recalc is not { } recalc || Trainer() is not { } h)
         {
             _notice = SotsbEntry(SotsbMenuEntry.Train).Split(' ')[0] + " " + SotsbNeedsProgram;
-            return;
+            return false;
         }
         if (!SotsbPickCharacter() || Party.Current is not { } c)
-            return;
+            return false;
         var g = SotsbGame();
         byte hall = (byte)(g.Memory.Read(SotsbStartMenu.HallCell) & 0xFF);
         tr.Train(c, hall, freeTraining, creating: false, n => Random.Next((ushort)n), recalc.Class, new SotsbHallCalls(this, h, tr));
+        return true; // the Amiga's h0:df16 ran (a refusal included): its menu steps to the next member (h0:18026)
     }
 
     /// <summary>
@@ -42,16 +43,18 @@ public sealed partial class PartyMenuFlow
     /// menu removes the effects 8 and 0x69 (<c>tpov_0151:28c8</c> / <c>tpov_0145:00a6</c>) and gives a paladin effect
     /// 8, a ranger 0x69 (<c>tpov_0145:1235</c>, permanent).
     /// </summary>
-    private void SotsbChangeClass()
+    private bool SotsbChangeClass()
     {
+        // True when the program's routine ran (a refusal or no pick included): the Amiga's h0:3d0e8, then its menu steps
+        // to the next member (h0:180ea).
         var hooks = Sotsb!;
         if (hooks.ChangeClass is not { } change || hooks.Recalc is not { } recalc)
         {
             _notice = SotsbEntry(SotsbMenuEntry.HumanChange).Split(' ')[0] + " " + SotsbNeedsProgram;
-            return;
+            return false;
         }
         if (!SotsbPickCharacter() || Party.Current is not { } c)
-            return;
+            return false;
         void Say(string text, byte colour, byte ground = 0)
         {
             if (Trainer() is { } h)
@@ -63,11 +66,11 @@ public sealed partial class PartyMenuFlow
         if (choices.Count == 0)
         {
             Say(c.Name + (ST("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
-            return;
+            return true;
         }
         string ClassName(int k) => ST($"Class{k}") ?? $"CLASS {k}";
         if (Pick([.. choices.Select(ClassName)], "ChangeHeading", ST("ChangeHeading"), ST("ChangeSelect"), column: 1) is not { } row)
-            return;
+            return true;
         int cls = choices[row];
         var g = SotsbGame();
         SotsbClassChange.Change(c, cls, recalc.AfterClassChange, t => recalc.Items[t, 13]);
@@ -85,6 +88,7 @@ public sealed partial class PartyMenuFlow
             EffectHandlers.AddEffect(c, 8, 0, 0xFF, false);
         else if (cls == 4)
             EffectHandlers.AddEffect(c, 0x69, 0, 0xFF, false);
+        return true;
     }
 
     /// <summary>The hall's screens for <see cref="SotsbTraining"/>: Curse's hall screens (<see cref="HallScreens"/>) with

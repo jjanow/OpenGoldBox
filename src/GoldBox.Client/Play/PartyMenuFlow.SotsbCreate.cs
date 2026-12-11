@@ -84,22 +84,23 @@ public sealed partial class PartyMenuFlow
     /// the page with "Modify: Add Subtract Keep Exit": Up / Down the field (the six abilities, the name, the hit points),
     /// Add / Subtract (Right / Left) the value, Keep, Exit. On the name field (<see cref="SotsbModifyName"/>) the
     /// keyboard edits the name in place as the program does; the pad and the mouse get the text box. Nothing is
-    /// written to the roster: the party's record changes.
+    /// written to the roster: the party's record changes. True when the program's routine ran (its refusal included):
+    /// the Amiga start menu then steps to the next member (h0:1800a).
     /// </summary>
-    private void SotsbModifyEntry()
+    private bool SotsbModifyEntry()
     {
         if (!SotsbPickCharacter() || Party.Current is not { } c)
-            return;
+            return false;
         var hooks = Sotsb!;
         if (hooks.ProgramDs is not { } ds || hooks.Recalc is not { } recalc)
         {
             _notice = SotsbEntry(SotsbMenuEntry.Modify).Split(' ')[0] + " " + SotsbNeedsTables;
-            return;
+            return false;
         }
         if (!SotsbModify.Allowed(c.Record))
         {
             _notice = c.Name + (ST("CantModify") ?? texts.CantModify(""));
-            return;
+            return true;
         }
         var m = new SotsbModify(c, ds, recalc, SotsbPartyMove());
         SotsbNameVisited = false;
@@ -152,6 +153,7 @@ public sealed partial class PartyMenuFlow
                     break;
             }
         }
+        return true;
     }
 
     /// <summary>
