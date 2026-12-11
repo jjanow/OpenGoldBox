@@ -19,6 +19,9 @@ Usage (run with ``python3 -I``; needs unicorn 2.x; inputs are untrusted data):
     sotsb_round_oracle.py GAMEDIR --attack 1000 > round-attack.json
     sotsb_round_oracle.py GAMEDIR --aim 1000 > round-aim.json
     sotsb_round_oracle.py GAMEDIR --acquire 1000 > round-acquire.json
+    sotsb_round_oracle.py GAMEDIR --postpone 1000 > round-postpone.json
+    sotsb_round_oracle.py GAMEDIR --terrain 1000 > round-terrain.json
+    sotsb_round_oracle.py GAMEDIR --aistep 1000 > round-aistep.json
 
 ``--free`` / ``--guards`` / ``--flee`` (s156): the free attacks tpov_00c9:0902, the guards :060e and the flee :0d3b on
 a real map (MovesOracle): a mover and 1-7 creatures around it, the grid rebuilt by the program, the target lists, cone,
@@ -1806,6 +1809,352 @@ def acquire_cases(n, seed=15613):
         out.append(c)
     return out
 
+# ---- --postpone (s161): the casting time tpov_00c9:2558 (OVR 0x17442) ---------------------------------------------------
+POSTPONE = 0x17442        # tpov_00c9:2558 (spell, flag, var result)
+P_ASK = 0x2ACBB           # tpov_0100:3b5a: the spell list (spell 0 only)
+P_PRINT = 0x39834         # tpov_0151:16e3 (text): the camp-only message
+P_CLEAR = 0x3B581         # tpov_0151:3430
+P_VIEW = 0x42AD7          # tpov_018b:1307 (1, 3, creature)
+P_PANEL = 0x38DE0         # tpov_0151:0c8f (creature)
+P_CAST_NOW = 0x2DA4E      # tpov_0113:1403 (spell, flag, 1, var result)
+P_LINE = 0x39890          # tpov_0151:173f (1, 10, text, creature): "begins casting"
+SPELLS_DS = 0x449D        # the spell table, 16 bytes per id: +11 usable in a fight (DS:44A8), +12 the casting time
+
+
+class PostponeOracle(RoundOracle):
+    """--postpone: the casting time tpov_00c9:2558 run whole on a turn order of made-up creatures: slot k (1-based) at
+    DS:8E26 + 4k, DS:8F4A the slot being played (the caster's, DS:7D38), the spell table's two bytes poked per case;
+    the end of actions tpov_0151:2dec and the dice tpov_0145:11c6 run as they are; the spell list, the messages, the
+    display and the cast now tpov_0113:1403 trapped and logged."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.trap_ovr(P_ASK, lambda e: (self.log.append(['ask']), e.pop_ret(12, 0)))
+        e.trap_ovr(P_PRINT, lambda e: (self.log.append(['print']), e.pop_ret(4)))
+        e.trap_ovr(P_CLEAR, lambda e: (self.log.append(['clear']), e.pop_ret(0)))
+        e.trap_ovr(P_VIEW, lambda e: (self.log.append(['view']), e.pop_ret(8)))
+        e.trap_ovr(P_PANEL, lambda e: (self.log.append(['panel']), e.pop_ret(4)))
+        e.trap_ovr(P_CAST_NOW, lambda e: (self.log.append(['castnow', e.arg(8) & 0xFF, e.arg(6) & 0xFF,
+                                                           e.arg(4) & 0xFF]), e.pop_ret(10)))
+        e.trap_ovr(P_LINE, lambda e: (self.log.append(['line']), e.pop_ret(12)))
+
+    def run_postpone(self, case):
+        e = self.e
+        e.reset_heap()
+        self.log = []
+        recs, combats = [], []
+        for v in case['initiatives']:
+            rec, cr = e.alloc(REC), e.alloc(22)
+            c = bytearray(22)
+            c[3] = v & 0xFF
+            c[0] = 0xEE
+            e.wb(cr[0] * 16, c)
+            e.wb(rec[0] * 16 + COMBAT, cr[1].to_bytes(2, 'little') + cr[0].to_bytes(2, 'little'))
+            recs.append(rec)
+            combats.append(cr)
+        for k in range(1, 0x49):
+            p = recs[k - 1] if k <= len(recs) else (0, 0)
+            e.wb(e.ds(0x8E26 + 4 * k), p[1].to_bytes(2, 'little') + p[0].to_bytes(2, 'little'))
+        slot = case['slot']
+        e.set_dsb(0x8F4A, slot)
+        e.set_dsptr(0x7D38, recs[slot - 1])
+        spell = case['spell']
+        e.set_dsb(SPELLS_DS + 16 * spell + 11, case['usable'])
+        e.set_dsb(SPELLS_DS + 16 * spell + 12, case['time'])
+        e.set_dsw(0x599C, case['seed'] & 0xFFFF)
+        e.set_dsw(0x599E, case['seed'] >> 16)
+        res = e.alloc(2)
+        e.wb(res[0] * 16, [0xEE])
+        e.call(POSTPONE, [spell, case['flag'], res[0], res[1]])
+        index = {(s, o): i for i, (s, o) in enumerate(recs)}
+        slots = []
+        for k in range(1, 0x49):
+            off, seg = e.dsw(0x8E26 + 4 * k), e.dsw(0x8E28 + 4 * k)
+            slots.append(-1 if (off, seg) == (0, 0) else index.get((seg, off), -2))
+        out = dict(case)
+        out['log'] = self.log
+        out['result'] = e.rb(res[0] * 16)[0]
+        out['slots_after'] = slots
+        out['ds8f4a_after'] = e.dsb(0x8F4A)
+        out['combat_after'] = [bytes(e.rb(s * 16, 22)).hex() for s, _ in combats]
+        out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
+        return out
+
+
+# ---- --terrain (s161): the terrain check tpov_0145:0c52 (OVR 0x36A3A) --------------------------------------------------
+TERRAIN_CHECK = 0x36A3A   # tpov_0145:0c52 (flag, creature)
+TC_SAVE = 0x36F1F         # tpov_0145:1137 (creature, type, modifier): the saving throw
+TC_ADD_MSG = 0x37EB0      # tpov_0145:20c8 (creature, id, minutes, param, on-remove, save negates, saved, text)
+TC_HANDLER = 0x3620B      # tpov_0145:0423 (id, var creature, record, removed): the effect's handler
+TC_ADD = 0x3701D          # tpov_0145:1235 (creature, id, minutes, param, on-remove)
+TC_DIES = 0x35DE8         # tpov_0145:0000 (creature, status, text)
+TC_LINE = 0x39890         # tpov_0151:173f (creature, text, row 10, pause 0): "is poisoned"
+TC_PAUSE = 0x5FF7         # root:5ff7
+STINKING_LIST = 0x8D91    # the stinking cloud's list (0x1E-byte nodes: caster +0, next +4, kept terrain +8 + i,
+                          # clouded +0x10 + i, square +0x1A / +0x1B, number +0x1C)
+
+
+class TerrainOracle(MovesOracle):
+    """--terrain: the terrain check tpov_0145:0c52 run whole on MovesOracle's map: the square scan tpov_018b:0c80, the
+    effect searches tpov_0151:28c8, the slot's x / y tpov_018b:0bb0 / :0bd8, the cloud's caster tpov_0145:0b15 (on the
+    stinking list DS:8D91 built per case) and the dice as they are; the saving throw (scripted, logged), the effect with
+    its message (logged with the current creature DS:7D38; it appends the node so the later search finds it), the
+    handler call (logged: whether its record is nil), the line, the pause, the effect add and the death trapped and
+    logged."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+
+        def save(em):
+            self.log.append(['save', self._who(em.arg(6), em.arg(4)), em.arg(2) & 0xFF, em.arg(0) & 0xFF])
+            saves = self.case.get('saves', [])
+            r = saves[self.saves] if self.saves < len(saves) else 0
+            self.saves += 1
+            em.pop_ret(8, r)
+        e.trap_ovr(TC_SAVE, save)
+
+        def add_msg(em):
+            c = self._who(em.arg(18), em.arg(16))
+            eid, minutes = em.arg(14) & 0xFF, em.arg(12)
+            self.log.append(['add', c, eid, minutes, em.arg(10) & 0xFF, em.arg(8) & 0xFF, em.arg(6) & 0xFF,
+                             em.arg(4) & 0xFF, self._who(em.dsw(0x7D3A), em.dsw(0x7D38))])
+            self._append(c, [eid, minutes & 0xFF, minutes >> 8, em.arg(10) & 0xFF, 0])
+            em.pop_ret(20)
+        e.trap_ovr(TC_ADD_MSG, add_msg)
+
+        def handler(em):
+            vs, vo = em.arg(8), em.arg(6)
+            off, seg = struct.unpack('<HH', em.rb(vs * 16 + vo, 4))
+            self.log.append(['handler', self._who(seg, off), em.arg(10) & 0xFF,
+                             0 if (em.arg(4), em.arg(2)) == (0, 0) else 1])
+            em.pop_ret(12)
+        e.trap_ovr(TC_HANDLER, handler)
+        e.trap_ovr(TC_LINE, lambda em: (self.log.append(['say', self._who(em.arg(10), em.arg(8))]), em.pop_ret(12)))
+        e.trap_start(0, TC_PAUSE, lambda em: em.pop_ret(0))
+        e.trap_ovr(TC_ADD, lambda em: (self.log.append(['addEffect', self._who(em.arg(10), em.arg(8)), em.arg(6) & 0xFF,
+                                                         em.arg(4) & 0xFF, em.arg(2) & 0xFF, em.arg(0) & 0xFF]),
+                                       em.pop_ret(12)))
+        e.trap_ovr(TC_DIES, lambda em: (self.log.append(['dies', self._who(em.arg(8), em.arg(6)), em.arg(4) & 0xFF]),
+                                        em.pop_ret(10)))
+
+    def _append(self, i, node):
+        e = self.e
+        seg, off = self.recs[i]
+        at = seg * 16 + off + 0xFB
+        while True:
+            o, s = struct.unpack('<HH', e.rb(at, 4))
+            if (o, s) == (0, 0):
+                break
+            at = s * 16 + o + 5
+        p = e.alloc(9)
+        e.wb(p[0] * 16, bytes(node) + bytes(4))
+        e.wb(at, p[1].to_bytes(2, 'little') + p[0].to_bytes(2, 'little'))
+
+    def run_terrain(self, case):
+        e = self.e
+        self.setup(case)
+        self.saves = 0
+        head = (0, 0)
+        for caster, node in reversed(list(zip(case['clouds_casters'], case['clouds']))):
+            p = e.alloc(0x1E)
+            b = bytearray(bytes.fromhex(node))
+            s, o = self.recs[caster]
+            b[0:4] = o.to_bytes(2, 'little') + s.to_bytes(2, 'little')
+            b[4:8] = head[1].to_bytes(2, 'little') + head[0].to_bytes(2, 'little')
+            e.wb(p[0] * 16, b)
+            head = p
+        e.set_dsptr(STINKING_LIST, head)
+        e.set_dsptr(0x7D38, self.recs[case['current']])
+        s, o = self.recs[0]
+        e.call(TERRAIN_CHECK, [s, o, case['flag']])
+        out = self.after(case)
+        out['current_after'] = self._who(e.dsw(0x7D3A), e.dsw(0x7D38))
+        out['mover_effects'] = []
+        o_, s_ = struct.unpack('<HH', e.rb(s * 16 + 0xFB, 4))
+        while (s_, o_) != (0, 0) and len(out['mover_effects']) < 20:
+            out['mover_effects'].append(e.rb(s_ * 16 + o_)[0])
+            o_, s_ = struct.unpack('<HH', e.rb(s_ * 16 + o_ + 5, 4))
+        return out
+
+
+def terrain_cases(n, seed=16102):
+    """MovesOracle's creatures (the mover 0 with an icon of 1-4 cells), the squares around it typed 0x1D (stinking
+    cloud), 0x1B (cloudkill), 0x1A (the third list's / the arena feature centre) or plain; 0-3 stinking clouds on the
+    list near it, each with some cells clouded; the mover's +0xF2, +0x15E bit 3, highest level +0xEE (signed) and the
+    effects 0x1F / 0x63 / 0x1E drawn per case; the flag 0 / 1; the two saving throws scripted."""
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):
+        cr = c['creatures']
+        me = cr[0]
+        mx, my, _ = me['at']
+        me['at'] = [mx, my, rng.choice([1, 1, 1, 2, 3, 4])]
+        r = bytearray(bytes.fromhex(me['record']))
+        r[0x1A7] = rng.choice([1, 1, 1, 1, 1, 0])
+        r[0xF2] = rng.choice([0, 0, 0, 0, 1, rng.randrange(256)])
+        r[0x15E] = rng.choice([0, 0, 0, 8, rng.randrange(256)])
+        r[0xEE] = rng.choice([0, 1, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 8, 12, 0xFF, 0x80, rng.randrange(256)])
+        me['record'] = r.hex()
+        me['effects'] = [rng.choice([0x1F, 0x63, 0x1E, 0x10, 0x27]) for _ in range(rng.choice([0, 0, 0, 0, 1, 2]))]
+        mix = rng.choice([[0x1D], [0x1B], [0x1A], [0x1D, 0x1B], [0x1D, 0x1B, 0x1A, 0x17], [0x1B, 0x1A, 0x17]])
+        cells = [w for w in c['cells'] if abs(w[0] - mx) > 3 or abs(w[1] - my) > 3]
+        for yy in range(my - 1, my + 3):
+            for xx in range(mx - 1, mx + 3):
+                if 0 <= xx < ARENA_W and 0 <= yy < ARENA_H and rng.random() < (0.85 if mx <= xx <= mx + 1 and my <= yy <= my + 1 else 0.4):
+                    cells.append([xx, yy, rng.choice(mix)])
+        c['cells'] = cells
+        clouds, casters = [], []
+        for _ in range(rng.choice([0, 1, 1, 2, 3])):
+            node = bytearray(0x1E)
+            node[0x1A] = (mx + rng.randint(-2, 1)) & 0xFF
+            node[0x1B] = (my + rng.randint(-2, 1)) & 0xFF
+            node[0x1C] = rng.randrange(4)
+            for i in range(1, 5):
+                node[0x10 + i] = rng.choice([0, 1, 1])
+                node[8 + i] = rng.choice([0x17, 0x1D, 0x1B, 0x1E])
+            clouds.append(node.hex())
+            casters.append(rng.randrange(len(cr)))
+        c.update(clouds=clouds, clouds_casters=casters, current=rng.randrange(len(cr)), flag=rng.choice([0, 1, 1]),
+                 saves=[rng.choice([0, 1]) for _ in range(2)])
+        out.append(c)
+    return out
+
+
+# ---- --aistep (s161): one AI step tpov_0090:08ce (OVR 0xD850) -----------------------------------------------------------
+AI_STEP = 0xD850          # tpov_0090:08ce (creature)
+AS_KEY = 0xE119           # tpov_0090:1197 (creature): the key check (no key)
+AS_TERRAIN = 0x36A3A      # tpov_0145:0c52 (flag, creature)
+AS_CLEAR = 0x39978        # tpov_0151:1827
+AS_VISIBLE = 0x41EAD      # tpov_018b:06dd (byte, creature)
+AS_INVIEW = 0x41E7C       # tpov_018b:06ac (x, y)
+AS_ICON = 0x43047         # tpov_0195:04d5 (5 bytes): the icon drawn
+AI_STEPS_DS = 0x32C       # DS:032C + 5 x row + attempt: the step offsets
+
+
+class AiStepOracle(FleeOracle):
+    """--aistep: one AI step tpov_0090:08ce run whole for creature 0 on FleeOracle's map: the finish :1125 (with the
+    helpless test, the ranged test tpov_0151:3466, the guard tpov_0151:2e3b and the end of actions), the second-class
+    test tpov_0164:0d6b, the direction tpov_0151:38c8, the step test :06bb, the flee tpov_00c9:0d3b, the target search
+    tpov_00c9:3bf1, the facing tpov_018b:0ab9, the free attacks tpov_00c9:0902, the move tpov_00c9:06f7 (with the guards
+    :060e), the helpless test tpov_0151:0e75 and the dice as they are; the key check (no key), the display, the attack
+    (MovesOracle: an attack may take the mover out of play, ``kill``) and the terrain check tpov_0145:0c52 trapped and
+    logged (with the mover's initiative, movement and in-play byte at the call; ``terr_out`` takes it out of play
+    there). DS:59C6 / 59C7 (last direction, blocks), DS:87E2 (morale), DS:8E13 (enemy-side HP %), DS:89D9 (the party's
+    facing) per case; DS:8E27 = 0."""
+
+    def __init__(self, gamedir):
+        super().__init__(gamedir)
+        e = self.e
+        e.trap_start(0, 0x575D, Emu.ret(12))
+        e.trap_start(0, 0x3CC4, Emu.ret(0))
+        e.trap_start(0, 0x7E60, Emu.ret(2))
+        e.trap_ovr(AS_KEY, Emu.ret(4, 0))
+        e.trap_ovr(AS_CLEAR, Emu.ret(0))
+        e.trap_ovr(AS_VISIBLE, lambda em: em.pop_ret(6, self.case.get('visible', 0)))
+        e.trap_ovr(AS_INVIEW, Emu.ret(4, 0))
+        e.trap_ovr(AS_ICON, Emu.ret(10))
+
+        def terrain(em):
+            i = self._who(em.arg(4), em.arg(2))
+            cs, co = self.combats[i]
+            rs, ro = self.recs[i]
+            self.log.append(['terrain', em.arg(0) & 0xFF, i, em.rb(cs * 16 + co + 3)[0], em.rb(cs * 16 + co + 6)[0],
+                             em.rb(rs * 16 + ro + 0x1A7)[0]])
+            if self.case.get('terr_out'):
+                em.wb(rs * 16 + ro + 0x1A7, [0])
+            em.pop_ret(6)
+        e.trap_ovr(AS_TERRAIN, terrain)
+
+    def run_aistep(self, case):
+        e = self.e
+        self.setup(case)
+        cs, co = self.combats[0]
+        other = case['other']
+        ts, to = self.recs[other] if other is not None else (0, 0)
+        e.wb(cs * 16 + co + 0x0A, to.to_bytes(2, 'little') + ts.to_bytes(2, 'little'))
+        e.set_dsb(0x59C6, case['last'])
+        e.set_dsb(0x59C7, case['blocks'])
+        e.set_dsb(0x87E2, case['morale'])
+        e.set_dsb(0x8E13, case['hp_pct'])
+        e.set_dsb(0x89D9, case['facing'])
+        e.set_dsb(0x8E27, 0)
+        e.set_dsptr(0x7D38, self.recs[0])
+        s, o = self.recs[0]
+        e.call(AI_STEP, [s, o])
+        out = self.after(case)
+        out['steps'] = bytes(e.rb(e.ds(AI_STEPS_DS), 40)).hex()
+        out['last_after'] = e.dsb(0x59C6)
+        out['blocks_after'] = e.dsb(0x59C7)
+        o_, s_ = struct.unpack('<HH', e.rb(cs * 16 + co + 0x0A, 4))
+        out['other_after'] = self._who(s_, o_) if (s_, o_) != (0, 0) else None
+        out['slots_after'] = [list(e.rb(e.ds(SLOTS + 4 * (i + 1)), 4)) for i in range(len(self.recs))]
+        out['status_after'] = [e.rb(rs * 16 + 0x1A6)[0] for rs, _ in self.recs]
+        return out
+
+
+def aistep_cases(n, seed=16103):
+    rng = random.Random(seed)
+    out = []
+    for c in moves_cases(n, seed, 'flee'):
+        cr = c['creatures']
+        me = cr[0]
+        r = bytearray(bytes.fromhex(me['record']))
+        cb = bytearray(bytes.fromhex(me['combat']))
+        r[0xFF] = rng.choice([0, 0, 0x10, 0x80, 0x80 + rng.randrange(0x80)])
+        r[0x6C] = rng.choice([5, 5, 0, 2, rng.randrange(8)])
+        cb[3] = rng.choice([0, 1, 5, 5, 12, 0x13, 0x80, 0xFF])
+        cb[6] = rng.choice([0, 1, 2, 3, 4, 6, 8, 12, 12, 24, rng.randrange(256)])
+        cb[0x14] = rng.choice([0, 0, 0, 1])
+        cb[0x15] = rng.choice([0, 1, 2, 3, 4, 5, 6])
+        me['record'] = r.hex()
+        me['combat'] = cb.hex()
+        if rng.random() < 0.15:
+            me['effects'] = me['effects'] + [0x33]   # helpless (tpov_0151:0e75)
+        if rng.random() < 0.3:
+            # fleeing at the arena's edge: the step test's edge flag sends it to the flee tpov_00c9:0d3b
+            used = {(x, y) for x, y, _ in (o['at'] for o in cr[1:])}
+            for _ in range(20):
+                at = rng.choice([[0, rng.randrange(25)], [49, rng.randrange(25)], [rng.randrange(50), 0],
+                                 [rng.randrange(50), 24], [1, rng.randrange(25)], [rng.randrange(50), 1]])
+                if tuple(at) not in used:
+                    me['at'] = at + [1]
+                    break
+            cb[0x14] = 1
+            cb[3] = rng.choice([1, 5, 12])
+            cb[6] = rng.choice([2, 4, 6, 12])
+            me['combat'] = cb.hex()
+            c['cells'] = [w for w in c['cells'] if (w[0], w[1]) != tuple(me['at'][:2])]
+        c.update(other=rng.choice([None] + list(range(1, len(cr))) * 3), last=rng.choice([0, 1, 4, 7, rng.randrange(8)]),
+                 blocks=rng.choice([0, 0, 1, 2]), morale=rng.choice([0, 10, 50, rng.randrange(101)]),
+                 hp_pct=rng.choice([0, 50, 100, rng.randrange(101)]), facing=rng.randrange(8),
+                 visible=rng.choice([0, 1]), terr_out=rng.choice([0, 0, 0, 1]))
+        out.append(c)
+    return out
+
+
+def postpone_cases(n, seed=16101):
+    """Orders of 1-0x47 creatures (slot 0x49 is DS:8F4A itself: a full order of 0x48 reads it as the slot after the
+    last, not made here); initiatives drawn from a few values so ties are common, some negative."""
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        count = rng.choice([1, 2, 3, rng.randint(4, 10), rng.randint(4, 10), rng.randint(10, 0x47)])
+        pool = rng.sample(range(-3, 21), rng.choice([1, 2, 3, 5]))
+        inits = [rng.choice(pool) for _ in range(count)]
+        slot = rng.randint(1, count)
+        if rng.random() < 0.8:
+            inits[slot - 1] = rng.choice([v for v in pool if v > 0] or [rng.randint(1, 19)])
+        time = rng.choice([0, 1, 2, 3, 3, 6, 9, 12, 15, 30, 60, rng.randrange(256)])
+        if rng.random() < 0.5 and time // 3 and slot < count:
+            # the new initiative (initiative - time div 3) equal to a later creature's: the 1d2 of a tie
+            inits[slot - 1] = max(1, min(127, inits[rng.randint(slot, count - 1)] + time // 3))
+        out.append({'seed': rng.getrandbits(32), 'initiatives': inits, 'slot': slot, 'flag': rng.choice([0, 1]),
+                    'spell': rng.randint(1, 100), 'usable': rng.choice([0, 1, 1, 1, 1, rng.randrange(256)]),
+                    'time': time})
+    return out
+
 
 def main():
     gamedir = sys.argv[1]
@@ -1839,13 +2188,17 @@ def main():
                                                 ('--pick', 'run_pick', pick_cases, 'tpov_00c9:1fa1', 1200),
                                                 ('--target', 'run_target', target_cases, 'tpov_00c9:2e7c', 1000),
                                                 ('--aim', 'run_aim', aim_cases, 'tpov_00c9:37db', 1000),
-                                                ('--acquire', 'run_acquire', acquire_cases, 'tpov_00c9:3bf1', 1000)):
+                                                ('--acquire', 'run_acquire', acquire_cases, 'tpov_00c9:3bf1', 1000),
+                                                ('--postpone', 'run_postpone', postpone_cases, 'tpov_00c9:2558', 1000),
+                                                ('--terrain', 'run_terrain', terrain_cases, 'tpov_0145:0c52', 1000),
+                                                ('--aistep', 'run_aistep', aistep_cases, 'tpov_0090:08ce', 1000)):
         if flag in sys.argv[2:]:
             rest = [a for a in sys.argv[2:] if a != flag]
             o = {'--step': StepOracle, '--dispel': DispelOracle, '--free': MovesOracle, '--guards': MovesOracle,
                  '--flee': FleeOracle, '--swallow': SwallowOracle,
                  '--dispel-pass': DispelPassOracle, '--attack': AttackOracle,
-                 '--pick': PickOracle, '--target': TargetOracle, '--aim': AimOracle, '--acquire': AcquireOracle}.get(flag, TurnOracle)(gamedir)
+                 '--pick': PickOracle, '--target': TargetOracle, '--aim': AimOracle, '--acquire': AcquireOracle,
+                 '--postpone': PostponeOracle, '--terrain': TerrainOracle, '--aistep': AiStepOracle}.get(flag, TurnOracle)(gamedir)
             res = [getattr(o, runner)(c) for c in gen(int(rest[0]) if rest else default)]
             json.dump({'game': 'sotsb', 'program': 'SotSB v1.30 GAME.OVR', 'routine': routine, 'cases': res},
                       sys.stdout, separators=(',', ':'))

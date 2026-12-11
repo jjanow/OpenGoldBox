@@ -80,12 +80,6 @@ public static class CotabAmigaArtImport
         public string[] BestDos { get; init; } = [];
         /// <summary>A sprite frame grows down to hold the Amiga's rows below DOS's frame (SotSB, s160).</summary>
         public bool SpritesGrowDown { get; init; }
-        /// <summary>
-        /// The sprite placement's row term: a tile row y is frame row y − row offset − 8 (Y − this). Curse's s142 reading
-        /// is 1; SotSB's is 0 (s160, FS-UAE: the demo's dragon at screen row 24 − row offset + y, the view's top at row 24,
-        /// and the Client draws a frame at the view's row 8 Y).
-        /// </summary>
-        public int SpriteRowCells { get; init; } = 1;
     }
 
     /// <summary>Curse of the Azure Bonds Amiga v1.0 (docs/re/cotab-amiga-art.md).</summary>
@@ -112,7 +106,6 @@ public static class CotabAmigaArtImport
         // The sprites as the program draws them (FS-UAE s160, docs/re/sotsb-amiga-art.md §4); a frame grows down when
         // a tile reaches one row below DOS's (6 frames: SPRIT 20, 28, 35, 45, 46, 66); Best takes them as Curse's (s142).
         SpritesGrowDown = true,
-        SpriteRowCells = 0,
     };
 
     /// <summary>The profile of the disks in <paramref name="amigaDir"/> (SotSB's by its <c>SECRET.*</c> files, else Curse's).</summary>
@@ -261,7 +254,7 @@ public static class CotabAmigaArtImport
                     {
                         var spx = tiles.Select(t => SpritePixels(t.Decode(), order)).ToList();
                         Place(blocks, skipped, dos, lib.Container, amigaId, lib.File, amigaId, spx, tiles,
-                            (d, _) => FitSprite(d, spx, tiles, amigaId, clipped, profile.SpriteColumn, profile.SpritesGrowDown, profile.SpriteRowCells));
+                            (d, _) => FitSprite(d, spx, tiles, amigaId, clipped, profile.SpriteColumn, profile.SpritesGrowDown));
                         continue;
                     }
                     var px = tiles.Select(t => Remap(t.Decode(), order, lib.Hole)).ToList();
@@ -372,8 +365,11 @@ public static class CotabAmigaArtImport
     /// Where the Amiga puts a sprite tile's top-left in the DOS frame of the same distance (docs/re/cotab-amiga-art.md
     /// §6, s142): the sprite draw <c>h0:2cdc0(distance, set)</c> draws tile distance − 1 through <c>h0:1c968</c> at text
     /// row 3 and column 5 + distance (+1 at distance 1: 7, 7, 8), and the picture drawer <c>h0:3bc1e</c> subtracts the
-    /// tile's row and column offsets; DOS draws the frame at its cells (X, Y) of the view box. So a tile pixel (x, y) is
-    /// DOS frame pixel (x + column × 8 − ColumnOffset − 24 − 8X, y − RowOffset − 8 (Y − 1)).
+    /// tile's row and column offsets; DOS draws the frame at its cells (X, Y) of the view box, whose top-left is the
+    /// Amiga screen's (24, 24) (FS-UAE s161, the demo's camp picture at rows and columns 24–111). So a tile pixel (x, y)
+    /// is DOS frame pixel (x + column × 8 − ColumnOffset − 24 − 8X, y − RowOffset − 8Y): text row 3 is the view's top.
+    /// SotSB's identical draw proved it on the demo's dragon (FS-UAE s160, docs/re/sotsb-amiga-art.md §4); s142's
+    /// 8 (Y − 1) put Curse's sprites 8 rows lower than its Amiga draws them (fixed s161).
     /// </summary>
     public static (int Dx, int Dy) SpriteOffset(int distance, int columnOffset, int rowOffset, int frameX, int frameY) =>
         SpriteOffset(Cotab.SpriteColumn(distance), columnOffset, rowOffset, frameX, frameY, column: true);
@@ -382,9 +378,8 @@ public static class CotabAmigaArtImport
     /// <see cref="SpriteOffset(int, int, int, int, int)"/> with the sprite draw's text column given (SotSB: 8 at every
     /// distance, <see cref="Sotsb"/>).
     /// </summary>
-    public static (int Dx, int Dy) SpriteOffset(int textColumn, int columnOffset, int rowOffset, int frameX, int frameY, bool column,
-        int rowCells = 1) =>
-        (textColumn * 8 - columnOffset - 24 - 8 * frameX, -rowOffset - 8 * (frameY - rowCells));
+    public static (int Dx, int Dy) SpriteOffset(int textColumn, int columnOffset, int rowOffset, int frameX, int frameY, bool column) =>
+        (textColumn * 8 - columnOffset - 24 - 8 * frameX, -rowOffset - 8 * frameY);
 
     /// <summary>
     /// The Amiga sprite tiles in the DOS block's frames (sizes, cells, delays), each at <see cref="SpriteOffset"/>; pixels
@@ -395,7 +390,7 @@ public static class CotabAmigaArtImport
     private const int ViewRows = 88;
 
     private static List<DaxPicture>? FitSprite(IReadOnlyList<DaxPicture> dos, List<byte[]> px, List<CotabAmigaTile> tiles,
-        int amigaId, List<string> clipped, Func<int, int> spriteColumn, bool growDown = false, int rowCells = 1)
+        int amigaId, List<string> clipped, Func<int, int> spriteColumn, bool growDown = false)
     {
         if (tiles.Count < dos.Count || dos.Any(d => d.Items.Count != 1))
             return null;
@@ -405,7 +400,7 @@ public static class CotabAmigaArtImport
         {
             var d = dos[k];
             var t = tiles[k];
-            var (dx, dy) = SpriteOffset(spriteColumn(k + 1), t.ColumnOffset, t.RowOffset, d.X, d.Y, column: true, rowCells);
+            var (dx, dy) = SpriteOffset(spriteColumn(k + 1), t.ColumnOffset, t.RowOffset, d.X, d.Y, column: true);
             // SotSB (s160): the Amiga draws most sprites lower than DOS's frame reaches (FS-UAE: the demo's dragon, set 6,
             // at distances 2 and 3 exactly where h0:2fb06 puts it); the frame grows down to the view's bottom (88 rows
             // from the view's top, the frame drawn at row 8 Y) so those rows are kept.

@@ -94,6 +94,7 @@ public partial class SotsbMovesProgramTests
         public required List<EclCharacter> All;
         public required List<string> Log;
         public HashSet<int> Block = [];
+        public Action<EclCharacter, bool>? Terrain;
         private int _calls;
 
         public void Trigger(int trigger, EclCharacter c, FightState fight)
@@ -178,6 +179,7 @@ public partial class SotsbMovesProgramTests
     private sealed class LazyEffects(Func<Rig> rig) : IFightEffects
     {
         public void Trigger(int trigger, EclCharacter c, FightState fight) => rig().Trigger(trigger, c, fight);
+        public void TerrainCotab(EclCharacter c, FightState fight, bool moved) => rig().Terrain?.Invoke(c, moved);
         public void Removed(EclCharacter c, byte[] effect) { }
     }
 

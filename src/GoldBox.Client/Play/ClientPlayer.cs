@@ -644,7 +644,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// runs the party selection and the menu again. Its ECL callers are HMENU, ENCMENU and PARLEY (SotSB
     /// <c>tpov_0050:1183</c> / <c>:2511</c> / <c>:2c0e</c>, Curse <c>tpov_003c:10b4</c> / <c>:20bd</c> / <c>:27b7</c>;
     /// read s160). SotSB's pick <c>tpov_0100:39ae</c>: Up / Down the previous / next member, any other extended key the
-    /// head.
+    /// head. Under the Amiga art SotSB's helper <c>h0:11510</c> goes to the pick <c>h0:24b6a</c> (s161): codes 0x84 / 0x85
+    /// the next member (none past the last), 0x87 / 0x88 the previous (the head wraps), anything else no change; which
+    /// keys give those codes is not read, so DOS's pick runs there [?].
     /// </summary>
     private int MenuHelperLoop(Func<bool, int> choose)
     {
@@ -1359,9 +1361,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var items = Resources.Texts.Words(kind == EncounterMenuKind.CombatWaitFleeAdvance
             ? Msg.EncounterMenuAdvance : Msg.EncounterMenuParley);
         // The menu helper (ENCMENU's call: Curse tpov_003c:23c3, SotSB tpov_0050:281a): an extended key picks a member and
-        // the menu runs again (s160). PoR: Curse's ENCMENU is PoR's with the same helper (cotab-ecl.md row 29). Not under
-        // the Amiga art: its ENCMENU / PARLEY menus are not read.
-        return MenuHelperLoop(sotsb => Choose(null, items, animates: look.MayAnimate && CloseUpAnimates, partySelect: !AmigaView.On,
+        // the menu runs again (s160). PoR: Curse's ENCMENU is PoR's with the same helper (cotab-ecl.md row 29). The Amiga
+        // programs' ENCMENU / PARLEY call their menu helper too (s161, through the A4 / hunk stubs Ghidra's xrefs miss: PoR
+        // hunk 16 +0x3DBA / +0x4318 -> stub +0x56B2 -> hunk 4 +0x1910; Curse h0:1f8f8 / h0:1fd98 -> h0:d74c; SotSB
+        // h0:200f0 / h0:20590 -> h0:11510), so the pick is on under the Amiga art as well.
+        return MenuHelperLoop(sotsb => Choose(null, items, animates: look.MayAnimate && CloseUpAnimates, partySelect: true,
             sotsbMembers: sotsb));
     }
 
@@ -1391,9 +1395,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
     }
 
-    // GAME.OVR 0x32EE; the menu helper as ENCMENU's (Curse tpov_003c:281f, SotSB tpov_0050:2c0e): an extended key picks a member.
+    // GAME.OVR 0x32EE; the menu helper as ENCMENU's (Curse tpov_003c:281f, SotSB tpov_0050:2c0e; the Amiga programs' too,
+    // s161, see ChooseEncounterAction): an extended key picks a member.
     public int ChooseParleyAttitude() => MenuHelperLoop(sotsb => Choose(null, Resources.Texts.Words(Msg.ParleyAttitudes),
-        partySelect: !AmigaView.On, sotsbMembers: sotsb));
+        partySelect: true, sotsbMembers: sotsb));
 
     /// <summary>LoadCombatIcon: the combat screen draws the monsters of icon slot <paramref name="slot"/> (record 0xBF) with this CPIC
     /// of the disk now in DS:5376 (0x31C34 reads CPIC&lt;disk&gt;): the picture in the low byte, the disk above it.</summary>

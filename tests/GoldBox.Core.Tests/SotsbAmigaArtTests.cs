@@ -78,11 +78,8 @@ public class SotsbAmigaArtTests
         // h0:2fb06 draws tile distance - 1 at text column 8, row 3 (Curse's h0:2cdc0: 7, 7, 8).
         Assert.Equal([8, 8, 8], new[] { 1, 2, 3 }.Select(CotabAmigaArtImport.Sotsb.SpriteColumn));
         Assert.Equal([7, 7, 8], new[] { 1, 2, 3 }.Select(CotabAmigaArtImport.Cotab.SpriteColumn));
-        Assert.Equal((0, 44), CotabAmigaArtImport.SpriteOffset(8, 24, -44, 2, 1, column: true));
-        // SotSB's row term (FS-UAE s160): frame row = tile row − row offset − 8 Y.
-        Assert.Equal((0, 36), CotabAmigaArtImport.SpriteOffset(8, 24, -44, 2, 1, column: true, rowCells: 0));
-        Assert.Equal(0, CotabAmigaArtImport.Sotsb.SpriteRowCells);
-        Assert.Equal(1, CotabAmigaArtImport.Cotab.SpriteRowCells);
+        // The row term (FS-UAE s160, Curse's the same s161): frame row = tile row − row offset − 8 Y.
+        Assert.Equal((0, 36), CotabAmigaArtImport.SpriteOffset(8, 24, -44, 2, 1, column: true));
     }
 
     [SotsbAmigaFact(dos: true)]

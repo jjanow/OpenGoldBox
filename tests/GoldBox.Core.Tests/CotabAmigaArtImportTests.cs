@@ -82,11 +82,12 @@ public class CotabAmigaArtImportTests
     [Fact]
     public void A_sprite_tile_lands_where_the_Amiga_draws_it_in_the_DOS_frame()
     {
-        // Distance 1: text column 7, the tile's column offset 0, row offset −39; DOS frame at cells (4, 1): (0, 39).
-        Assert.Equal((0, 39), CotabAmigaArtImport.SpriteOffset(1, 0, -39, 4, 1));
+        // Distance 1: text column 7, the tile's column offset 0, row offset −39; DOS frame at cells (4, 1): (0, 39 − 8).
+        // Text row 3 is the view's top (FS-UAE s161: the view at the Amiga screen's (24, 24)), so the row term is 8 Y.
+        Assert.Equal((0, 31), CotabAmigaArtImport.SpriteOffset(1, 0, -39, 4, 1));
         // Distance 3: column 8; offset 8, row −36; DOS frame at (5, 1): 64 − 8 − 24 − 40 = −8.
-        Assert.Equal((-8, 36), CotabAmigaArtImport.SpriteOffset(3, 8, -36, 5, 1));
-        Assert.Equal((8, 38), CotabAmigaArtImport.SpriteOffset(2, 0, -38, 3, 1));
+        Assert.Equal((-8, 28), CotabAmigaArtImport.SpriteOffset(3, 8, -36, 5, 1));
+        Assert.Equal((8, 30), CotabAmigaArtImport.SpriteOffset(2, 0, -38, 3, 1));
     }
 
     [CotabAmigaArtFact(dos: true)]
@@ -94,21 +95,31 @@ public class CotabAmigaArtImportTests
     {
         var (dir, _) = Module();
         var module = GameModule.Open(dir);
-        // SPRIT 1 (DOS SPRIT2 block 1): DOS's three frames, sizes and cells; Amiga pixels where DOS draws.
+        // SPRIT 1 (DOS SPRIT2 block 1): DOS's three frames, sizes and cells; the Amiga draws DOS's picture 8 rows higher
+        // (s161: text row 3 is the view's top), so its pixel (x, y) is DOS's (x, y + 8).
         var dos = module.Picture("SPRIT2", 1)!;
         var amiga = module.Art("SPRIT2", 1, GoldBox.Data.Por.PorArtChoice.Amiga)!;
         Assert.True(amiga.DosLayout);
         Assert.Equal(dos.Select(f => (f.Width, f.Height, f.X, f.Y)), amiga.Frames.Select(f => (f.Width, f.Height, f.X, f.Y)));
-        long both = 0, same = 0;
+        long both = 0, same = 0, inPlace = 0;
         for (int k = 0; k < dos.Count; k++)
-            for (int i = 0; i < dos[k].Items[0].Length; i++)
-                if (dos[k].Items[0][i] != 0 && amiga.Frames[k].Items[0][i] != 0)
+        {
+            int w = dos[k].Width;
+            var d = dos[k].Items[0];
+            var a = amiga.Frames[k].Items[0];
+            for (int i = 0; i + 8 * w < d.Length; i++)
+                if (d[i + 8 * w] != 0 && a[i] != 0)
                 {
                     both++;
-                    if (dos[k].Items[0][i] == amiga.Frames[k].Items[0][i])
+                    if (d[i + 8 * w] == a[i])
                         same++;
                 }
+            for (int i = 0; i < d.Length; i++)
+                if (d[i] != 0 && d[i] == a[i])
+                    inPlace++;
+        }
         Assert.True(both > 300 && same >= 0.95 * both, $"{same} of {both}");
+        Assert.True(inPlace < same / 2, $"{inPlace} in place");
     }
 
     [CotabAmigaArtFact(dos: true)]

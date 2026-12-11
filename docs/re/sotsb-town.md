@@ -227,8 +227,17 @@ run as they are), `SotsbTreasureProgramTests`: every record and RandSeed equal.
 
 The loop `:0804` is Curse's `:06e7` with display differences (the menu "Buy View Take Pool Share Appraise Exit" /
 "Buy View Pool Appraise Exit" is Curse's; Up / Down pick the member). Beyond Buy (G9 s160): View is the command line's `tpov_0100:0d0f`, Take `tpov_013c:0da4`,
-Pool `:0581` and Share `:06a1` are the loot's and the vault's routines (compared there, §3, §6); Appraise
-`tpov_013c:19f2` is not read `[?]` (no Ghidra function there): a known gap, the Client runs PoR's / Curse's Appraise. **Buy** `:0469` (Curse
+Pool `:0581` and Share `:06a1` are the loot's and the vault's routines (compared there, §3, §6); **Appraise**
+`tpov_013c:19f2` (OVR 0x353B3, no Ghidra function: read s161 by an instruction compare with Curse's `tpov_00ba:1928`)
+is Curse's routine (menu, G / J / E, K Keep only under the carry test `:0062` and 16 items, Sell = value div 5
+platinum `:0237`, the empty-pack Keep slip `:1edf` / `:2247`, `original-bugs.md`) with three changes: the value is a
+longint at **half** Curse's (gems 1d100 1–25 5, 26–50 25, 51–70 50, 71–90 250, 91–99 500, 100 2500; jewellery
+50 + R(450), 100 + R(500), 150 + R(750), 250 + R(1250), 500 + R(2500), 1000 + R(3000), 1000 + R(5000) over the same
+bands), and the kept record is 0x43 bytes, type +0x2E = 0x2F, word +0x31 = 0x7A "Gem" / 0x7B "Jewelry" (Curse's
+0x65 / 0xD6 are "2 Spells" and "" in SotSB's word table). Ported: `ShopRules.Appraise(…, sotsb)`;
+`ShopRulesTests.Sotsb_*`, `SotsbTownScreenTests.The_shop_appraises_a_gem_at_sotsbs_value`. Take's coin list: Select
+lit (s161, `sotsb-g9-gate.md` Part B: the shared cell DS:8A61 is Take's word 3, past the list's two words,
+so `tpov_016b:0426` sets it to 1; the temple's Take likewise). **Buy** `:0469` (Curse
 `:0474`): DS:59C4 := 1, the position word 0, the entry the stock head DS:87C8; each pass the stock page `:0033` then:
 - **The page** `:0033`: each stock item's value word +0x3A 0 becomes 1; its name field becomes the row: **38**
   spaces (Curse 30), the price's digits ending at column 38, the item's name over the start, the length 0x26; the list
@@ -249,7 +258,7 @@ Pool `:0581` and Share `:06a1` are the loot's and the vault's routines (compared
 Engine: `SotsbShop` (Core), `VenueScreens.SotsbBuy`. Checked under emulation: `tools/scripts/sotsb_shop_oracle.py`
 (Buy run whole with the list and the carry test scripted), 600 cases in `sotsb/program-v1.30/shop.json` (60 of a
 class Buy does not know: the list only), all matched by `SotsbShopProgramTests`. From the shop's menu: View, Take,
-Pool and Share are the routines compared at the loot and the vault; Appraise not read `[?]` (above).
+Pool and Share are the routines compared at the loot and the vault; Appraise read s161 (above).
 
 ## 5. The temple (`tpov_006c`): free
 
@@ -302,8 +311,16 @@ prompt): "View", " Take" while the pool has money or the list items, " Pool Exit
 `tpov_0072:0dee`, P the member's money to the pool `tpov_013c:0581`, E leaves; Up / Down pick the member. On the way
 out the room test (0x1C + 0x43 per top-level item, bundles' pieces not counted; "Can't save.  No room on this disk." /
 "Please insert another disk.": machine, not copied), then the file written whole (pool, every record) and the list
-freed; the pool stays in DS:87AC (whether a later step clears it is not read `[?]`; the Client keeps the program's state, so the
-port matches either way: a known gap for the G9 gate, a possible double count of the vault's money in a later loot). The vault is shared by every
+freed; the pool stays in DS:87AC (read s161: its writers, found by the address 0x87AC and the indexed forms, are
+the vault's load, CLRMON `tpov_0050:1314` (ECL 0x1C, OVR 0x1F1F: cleared with the treasure list), TREASURE
+`:1e3d` (the seven dwords set), the shop `tpov_0079:0804` and the temple `tpov_006c:0c89` (cleared on entry), the
+after-combat summary `tpov_0072:0a7a` (cleared after a flight), the money moves (Pool, Share, Take, Sell, Appraise)
+and the fight's coins `tpov_0072:00c4` (added). The loot is reached only through COMBAT (`tpov_0072:17b8` from
+`tpov_0050:1a60`), and a scan of the 258 COMBATs in `ECL1`–`ECL3.DAX` (straight-line paths back, through GOSUB
+bodies and GOTO labels) finds a CLRMON or a TREASURE before each (the
+vault's own script, ECL1 block 16 `8D74`, runs CLRMON before its COMBAT), so no later loot shows the vault's money
+again: not a bug in play. The Client keeps the same state (the pool is `EncounterState.Money`, cleared by CLRMON):
+`EncounterHostTests.The_vaults_pool_stays_until_clrmon`). The vault is shared by every
 game in the save folder. Putting items in: View's Drop in mode 8 moves the item onto the treasure list (survey §11c);
 the Client's View in the vault does the same since s157 (`CharacterView`, Deposit, "will be left in the vault";
 `SotsbTownScreenTests`), so items are stored too (the old marker was stale, G9 s160). Engine: `EncounterHost` (`SotsbVaultCell`, `ICombatRunner.SotsbVault`),
@@ -318,6 +335,9 @@ E: all frames equal after the fixes; `VAULT.DAT` (28 bytes, pool[3] = 3 after 4 
 Client's `vault.dat`. After E the script's own menu "What do you wish to do? Deposit Withdraw Trade Exit" follows (the
 Client runs the same script). Fixed: `MoneyScreens.Take(t, sotsbLit)` (Select / Exit, lit word, Return = lit word), the
 question's text and the catalogue key. Test: `SotsbTownScreenTests.The_vault_take_lists_coins_with_select_and_exit`.
+(s161: the lit word is the menu routine's shared cell DS:8A61, reset to 1 past the line's two words; money only
+gives the menu's Take, word 2: Exit; from the "Take:" menu its Money, Select. The Client's vault had lit Exit on
+both paths and the loot Select on both: corrected, `sotsb-g9-gate.md` Part B.)
 
 ## 7. Not done (s157 state; G9 s160: the Fix, Cast and spell pages run since, refused only without a spell table)
 

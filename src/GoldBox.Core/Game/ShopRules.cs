@@ -157,23 +157,33 @@ public static class ShopRules
         return IdentifyResult.Identified;
     }
 
-    /// <summary>Gem value from the appraiser's 1d100 (0x268FB): 10, 50, 100, 500, 1000 or 5000 gold.</summary>
-    public static ushort GemValue(int d100) => d100 switch
+    /// <summary>
+    /// Gem value from the appraiser's 1d100 (0x268FB): 10, 50, 100, 500, 1000 or 5000 gold. SotSB
+    /// (<paramref name="sotsb"/>, <c>tpov_013c:1cc4</c>, read s161): the same bands at half the value, 5, 25, 50, 250,
+    /// 500 or 2500 (a longint).
+    /// </summary>
+    public static ushort GemValue(int d100, bool sotsb = false)
     {
-        <= 25 => 10,
-        <= 50 => 50,
-        <= 70 => 100,
-        <= 90 => 500,
-        <= 99 => 1000,
-        _ => 5000,
-    };
+        ushort v = d100 switch
+        {
+            <= 25 => 10,
+            <= 50 => 50,
+            <= 70 => 100,
+            <= 90 => 500,
+            <= 99 => 1000,
+            _ => 5000,
+        };
+        return sotsb ? (ushort)(v / 2) : v;
+    }
 
     /// <summary>
     /// Jewellery value (0x26B88): a 1d100 picks a band, then Random(n) + base: 1–10 → 100 + R(900), 11–20 → 200 +
     /// R(1000), 21–40 → 300 + R(1500), 41–50 → 500 + R(2500), 51–70 → 1000 + R(5000), 71–90 → 2000 + R(6000),
-    /// 91–100 → 2000 + R(10000). <paramref name="random"/> answers Random(n) (0..n−1).
+    /// 91–100 → 2000 + R(10000). <paramref name="random"/> answers Random(n) (0..n−1). SotSB (<paramref name="sotsb"/>,
+    /// <c>tpov_013c:1f6d</c>, read s161): the same bands with every n and base halved (50 + R(450), 100 + R(500),
+    /// 150 + R(750), 250 + R(1250), 500 + R(2500), 1000 + R(3000), 1000 + R(5000)), a longint.
     /// </summary>
-    public static ushort JewelleryValue(Func<int, int> random)
+    public static ushort JewelleryValue(Func<int, int> random, bool sotsb = false)
     {
         int d = random(100) + 1;
         var (n, b) = d switch
@@ -186,6 +196,8 @@ public static class ShopRules
             <= 90 => (6000, 2000),
             _ => (10000, 2000),
         };
+        if (sotsb)
+            (n, b) = (n / 2, b / 2);
         return (ushort)(random(n) + b);
     }
 
@@ -197,24 +209,28 @@ public static class ShopRules
     /// (<see cref="Money.AddPlatinum"/>). Returns the value, or null when the character has none of that kind. The
     /// Keep test reads the stored weight and item count; the caller recalculates (START 0x1758, 0x26EC2) after each
     /// pass of the menu, Exit included.
+    /// SotSB (<paramref name="sotsb"/>, <c>tpov_013c:19f2</c>, read s161 by an instruction compare with Curse's
+    /// <c>tpov_00ba:1928</c>): Curse's routine (the same menu, keys, Keep test and sale) but for the halved values
+    /// (<see cref="GemValue"/>, <see cref="JewelleryValue"/>) and the kept record: 0x43 bytes, type 0x2F, word 0x7A
+    /// (gem) or 0x7B (jewellery).
     /// </summary>
     public static ushort? Appraise(EclCharacter c, uint[] pool, bool jewellery, Func<int, int> random,
-        Func<ushort, bool, bool> keep, int strengthAllowance)
+        Func<ushort, bool, bool> keep, int strengthAllowance, bool sotsb = false)
     {
         var at = jewellery ? Money.Jewellery : Money.Gems;
         if (c.Word(at) == 0)
             return null;
         c.SetWord(at, (ushort)(c.Word(at) - 1));
-        ushort value = jewellery ? JewelleryValue(random) : GemValue(random(100) + 1);
+        ushort value = jewellery ? JewelleryValue(random, sotsb) : GemValue(random(100) + 1, sotsb);
         bool canKeep = !Money.Overloaded(c, 1, strengthAllowance, out _) && c[ItemCount] < MaxItems;
         if (keep(value, canKeep) && canKeep)
         {
             // 0x26AFB / 0x26E4E: with no items the program puts the new record into a local, never into the item
             // list head 0xC8, so the kept gem or jewellery is lost (count down, no item, no platinum). Original bug,
-            // fixed (user, s53): it is added as the first item.
-            var it = new byte[EclCharacter.ItemRecordSize];
-            it[0x31] = (byte)(jewellery ? 0xD6 : 0x65);
-            it[ItemType] = 70;
+            // fixed (user, s53): it is added as the first item. SotSB has the same slip (tpov_013c:1edf / :2247).
+            var it = new byte[sotsb ? SotsbItems.RecordSize : EclCharacter.ItemRecordSize];
+            it[0x31] = (byte)(sotsb ? (jewellery ? 0x7B : 0x7A) : jewellery ? 0xD6 : 0x65);
+            it[ItemType] = (byte)(sotsb ? 0x2F : 70);
             it[ItemValue] = (byte)value;
             it[ItemValue + 1] = (byte)(value >> 8);
             it[ItemWeight] = 1;

@@ -79,7 +79,9 @@ public static partial class VenueScreens
             {
                 case "BUY": if (!Seam(t, "BUY")) Buy(t); t.VenueRedrawn(); break; // 0x743C
                 case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x743C
+                // SotSB: the coin list tpov_013c:0da4 opens on the shared cell DS:8A61, here Take's word 3, past its two words
+                // ("Select Exit"), so tpov_016b:0426 puts it back to 1: Select lit (G9 s161).
+                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t, t.Sotsb ? 0 : null); t.VenueRedrawn(); break; // 0x743C
                 case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
                 case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
                 case "APPRAISE": Appraise(t); break;
@@ -337,7 +339,9 @@ public static partial class VenueScreens
             {
                 case "HEAL": HealList(t); t.VenueRedrawn(); break; // the heal list's end (0x51A0)
                 case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t); t.VenueRedrawn(); break; // 0x5479
+                // SotSB: the coin list tpov_013c:0da4 opens on the shared cell DS:8A61, here Take's word 3, past its two words
+                // ("Select Exit"), so tpov_016b:0426 puts it back to 1: Select lit (G9 s161).
+                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t, t.Sotsb ? 0 : null); t.VenueRedrawn(); break; // 0x5479
                 case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
                 case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
                 case "APPRAISE": Appraise(t); break;
@@ -721,7 +725,7 @@ public static partial class VenueScreens
             switch (i >= LootOffLine ? LootOffLineWords[i - LootOffLine] : menu[Math.Clamp(i, 0, menu.Count - 1)])
             {
                 case "VIEW": CharacterView.Run(t, Venue.Loot); break;
-                case "TAKE": LootTake(t); break;
+                case "TAKE": LootTake(t, 1); break; // SotSB, money only: the coin list lights the menu cell, Take's word 2 (Exit)
                 case "POOL": MoneyScreens.Pool(t); break;
                 case "SHARE": MoneyScreens.Share(t); break;
                 case "DETECT":
@@ -781,7 +785,9 @@ public static partial class VenueScreens
                     _ => (byte)'E',
                 };
             },
-            Coins = () => MoneyScreens.Take(t, t.Sotsb ? sotsbCoinWord : null),
+            // SotSB tpov_0072:0dee: with money only the coin list tpov_013c:0da4 opens on the caller's menu cell (the loot's
+            // and the vault's Take: their word 2, Exit); from the "Take:" menu its Money word 1 leaves Select lit (G9 s161).
+            Coins = () => MoneyScreens.Take(t, t.Sotsb ? (t.Treasure.Count == 0 ? sotsbCoinWord : 0) : null),
             Items = () => TakeItems(t),
             // LootRules.Take passes G / O (Home / End); SotSB's pick takes Up / Down for the same walk.
             Select = key =>

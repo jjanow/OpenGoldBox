@@ -127,7 +127,7 @@ SPRIT 6's distance-3 and distance-2 tiles match the screen on every drawn pixel 
 1,210 pixels; no other tile or shift comes close), and the view's sky starts at screen row 24, the view's top. The
 Client draws a DOS frame at the view's (8X, 8Y) (`ViewPictures.Blit`), so a tile pixel is DOS frame pixel
 (x + 40 − column offset − 8X, **y − row offset − 8Y**): the row term is 8Y, not Curse's s142 reading 8(Y − 1)
-(`Profile.SpriteRowCells` 0 for SotSB; `SpriteOffset(…, rowCells)`). With it the import's documents, drawn the
+(`CotabAmigaArtImport.SpriteOffset`; Curse's the same since s161). With it the import's documents, drawn the
 Client's way, equal the FS-UAE frames on all 1,644 pixels, only 2 Amiga pixels fall outside DOS's frames (SPRIT 38;
 was 3,180 with the 8(Y − 1) term), and 6 frames grow one row down to hold the Amiga's lowest row (SPRIT 20, 28, 35,
 45, 46, 66; `Profile.SpritesGrowDown`, never past the view). The 19 empty 8×1 tiles sit where DOS's frame is an 88×88
@@ -135,9 +135,10 @@ block of see-through 0 (no sprite at distance 1): the import writes the same emp
 drawn pixels equal DOS's in place: the Amiga draws its sprites a few rows off DOS's (most 8 rows higher), as seen.
 **Sprites join Best** (s142's rule).
 
-Curse (not changed here): its program is the same code and the Client draws its frames the same way, so its s142
-term 8(Y − 1) puts Curse's Amiga sprites 8 rows lower than its Amiga draws them **[?]** (an FS-UAE frame of Curse's
-demo dragon would confirm; `cotab-amiga-art.md` §6).
+Curse: its program is the same code and the Client draws its frames the same way, so its s142 term 8(Y − 1) put
+Curse's Amiga sprites 8 rows lower than its Amiga draws them; fixed s161 to 8Y (one row term for both games, the
+`SpriteRowCells` knob dropped). Curse's demo has no 3D-view sprite; its FS-UAE frames put the view at the Amiga
+screen's (24, 24) as here (`cotab-amiga-art.md` §6).
 
 ## 5. Into the module (s160)
 

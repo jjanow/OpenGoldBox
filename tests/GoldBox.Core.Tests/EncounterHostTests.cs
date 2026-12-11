@@ -417,6 +417,32 @@ public class EncounterHostTests
         Assert.Equal(4, s.Monsters.Count); // CLRMON does not remove them
     }
 
+    /// <summary>A vault that leaves money in the pool (<c>vault.dat</c> loaded into DS:87AC).</summary>
+    private sealed class VaultRunner : ICombatRunner
+    {
+        public void Fight(EncounterState state) { }
+        public void Loot(EncounterState state, AfterCombatOutcome outcome) { }
+        public void PartyDestroyed(EncounterState state) { }
+        public void Shop(EncounterState state) { }
+        public void Temple(EncounterState state) { }
+        public void SotsbVault(EncounterState state) => state.Money[3] = 7;
+    }
+
+    /// <summary>SotSB's vault leaves its pool in DS:87AC on Exit (<c>tpov_0066:0060</c>, G9 s161): COMBAT keeps it, and
+    /// CLRMON (<c>tpov_0050:1314</c>) clears it; every COMBAT in the game's scripts follows a CLRMON or a TREASURE (which
+    /// sets the pool), so no later loot shows the vault's money again.</summary>
+    [Fact]
+    public void The_vaults_pool_stays_until_clrmon()
+    {
+        var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit), combat: new VaultRunner(), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13);
+        rig.Memory.Cells4900[EncounterHost.SotsbVaultCell - 0x4B00] = 1;
+        rig.Host.Combat();
+        Assert.Equal(0, rig.Memory.Cells4900[EncounterHost.SotsbVaultCell - 0x4B00]);
+        Assert.Equal(7u, rig.Host.State.Money[3]);
+        rig.Host.ClearMonsters();
+        Assert.Equal(new uint[7], rig.Host.State.Money);
+    }
+
     [Fact]
     public void Loadmon_stops_at_63_monsters()
     {

@@ -213,6 +213,69 @@ public class SotsbTownScreenTests
         Assert.Equal(0, s.Left);
     }
 
+    /// <summary>The shop's and the temple's Take (tpov_013c:0da4 after the menu's Take, word 3 of the line: the shared
+    /// cell DS:8A61 is past the list's two words, so tpov_016b:0426 lights Select, G9 s161): the coin list has the
+    /// words "Select Exit", Return takes the lit word, and Select is lit from the start.</summary>
+    [Fact]
+    public void The_shop_and_temple_take_lists_coins_with_select_lit()
+    {
+        foreach (var venue in new Action<TradeContext>[] { VenueScreens.Shop, VenueScreens.Temple })
+        {
+            var m = new EclMemory(profile: EclProfiles.Sotsb13);
+            // Pool (no money yet: word 2), Take (word 2 with money), Select gold, Exit the list, Exit, No (leave)
+            var s = new Script(2, 2, new ListAnswer(0, 0), new ListAnswer(1, 0), 6, 1);
+            var c = Member("ANNA");
+            c.SetWord(CreatureField.Money + 6, 4); // 4 gold
+            var t = Trade(s, m, c);
+            venue(t);
+            var lists = s.Asked.OfType<ListRequest>().ToList();
+            Assert.Equal(2, lists.Count);
+            Assert.Equal(["SELECT", "EXIT"], lists[0].Actions);
+            Assert.False(lists[0].EnterPicks);
+            Assert.Equal(0, lists[0].SelectedAction);
+            Assert.Equal(0, lists[1].SelectedAction);
+            Assert.Equal(0, s.Left);
+        }
+    }
+
+    /// <summary>tpov_0072:0dee (G9 s161): with money only the coin list opens on the menu's cell (the loot's Take, word 2:
+    /// Exit lit); with items too the "Take:" menu's Money (word 1) leaves Select lit.</summary>
+    [Fact]
+    public void The_loot_and_vault_take_light_the_word_their_menu_left()
+    {
+        var m = new EclMemory(profile: EclProfiles.Sotsb13);
+        var s = new Script(1, new ListAnswer(1, 0)); // Take; Exit the list; then no answer left
+        var t = Trade(s, m, Member("ANNA"));
+        t.Pool[3] = 4;
+        try { VenueScreens.LootMenu(t); } catch (InvalidOperationException) { }
+        Assert.Equal(1, s.Asked.OfType<ListRequest>().Single().SelectedAction);
+
+        s = new Script(1, 0, new ListAnswer(1, 0), 2, 3); // Take; Money; Exit the list; Exit the "Take:" menu; Exit
+        t = Trade(s, m, Member("ANNA"));
+        t.Pool[3] = 4;
+        t.Treasure.Add(new byte[SotsbItems.RecordSize]);
+        VenueScreens.SotsbVault(t);
+        Assert.Equal(0, s.Asked.OfType<ListRequest>().Single().SelectedAction);
+        Assert.Equal(0, s.Left);
+    }
+
+    /// <summary>SotSB's Appraise from the shop (tpov_013c:19f2, G9 s161): a gem at half Curse's value (1d100 = 1: 5
+    /// gold), sold for value div 5 platinum.</summary>
+    [Fact]
+    public void The_shop_appraises_a_gem_at_sotsbs_value()
+    {
+        var m = new EclMemory(profile: EclProfiles.Sotsb13);
+        var s = new Script(0, 0); // Gems, Sell
+        var c = Member("ANNA");
+        c.SetWord(CreatureField.Money + 10, 1); // one gem
+        var t = Trade(s, m, c);
+        MoneyScreens.Appraise(t);
+        Assert.Equal(0, c.Word(CreatureField.Money + 10));
+        Assert.Equal(1, c.Word(CreatureField.Money + 8)); // 5 div 5 platinum
+        Assert.Empty(c.Items);
+        Assert.Equal(0, s.Left);
+    }
+
     /// <summary>tpov_0100:136a in mode 8 (the vault): the Items page's drop word is Deposit; a readied item is refused
     /// (the let-go test); another goes onto the vault's list with "will be left in the vault" and no question.</summary>
     [Fact]

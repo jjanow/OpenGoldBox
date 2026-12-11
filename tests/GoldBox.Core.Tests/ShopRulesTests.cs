@@ -160,6 +160,40 @@ public class ShopRulesTests
         Assert.Null(ShopRules.Appraise(c, pool, true, _ => 0, (_, _) => true, Allowance));
     }
 
+    /// <summary>SotSB's Appraise (tpov_013c:19f2, read s161): Curse's bands at half the value, and a kept gem or
+    /// jewellery is a 0x43-byte record of type 0x2F with word 0x7A / 0x7B.</summary>
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(25, 5)]
+    [InlineData(26, 25)]
+    [InlineData(70, 50)]
+    [InlineData(90, 250)]
+    [InlineData(99, 500)]
+    [InlineData(100, 2500)]
+    public void Sotsb_gem_values(int d100, int value) => Assert.Equal(value, ShopRules.GemValue(d100, sotsb: true));
+
+    [Fact]
+    public void Sotsb_appraise_halves_the_values_and_keeps_its_own_record()
+    {
+        var c = new EclCharacter(null, EclCharacter.SotsbRecordSize);
+        c.SetWord(Money.Gems, 2);
+        c.SetWord(Money.Jewellery, 2);
+        var pool = new uint[7];
+        Assert.Equal((ushort)250, ShopRules.Appraise(c, pool, false, _ => 79, (_, _) => false, Allowance, sotsb: true));
+        Assert.Equal(50, c.Word(Money.Platinum)); // sold: value div 5
+        Assert.Equal((ushort)5, ShopRules.Appraise(c, pool, false, _ => 0, (_, can) => can, Allowance, sotsb: true));
+        var gem = Assert.Single(c.Items);
+        Assert.Equal(SotsbItems.RecordSize, gem.Length);
+        Assert.Equal(0x2F, gem[0x2E]);
+        Assert.Equal(0x7A, gem[0x31]);
+        Assert.Equal(5, gem[0x3A] | gem[0x3B] << 8);
+        var rolls = new Queue<int>([94, 4999]); // 1d100 = 95 → 1000 + Random(5000)
+        Assert.Equal((ushort)5999, ShopRules.Appraise(c, pool, true, _ => rolls.Dequeue(), (_, can) => can, Allowance, sotsb: true));
+        Assert.Equal(0x7B, c.Items[1][0x31]);
+        rolls = new Queue<int>([0, 449]); // 1d100 = 1 → 50 + Random(450)
+        Assert.Equal((ushort)499, ShopRules.Appraise(c, pool, true, _ => rolls.Dequeue(), (_, _) => false, Allowance, sotsb: true));
+    }
+
     [Fact]
     public void Pool_and_share_split_with_remainders_first_come()
     {

@@ -155,7 +155,7 @@ after the first are XOR deltas over the first; Amiga frames are overlays on the 
 | portraits | 2 HEAD.TLB, BODY.TLB | HEAD2–6, BODY2–6 | DOS 49 differs between files 4 and 5 → Amiga 449, 549; DOS HEAD 50 shares Amiga entry 28 with 449 | HEAD 24 of 32, BODY 22 of 24 exact, min 0.957 / 0.888 |
 | character combat icons | 2 CBODY.TLB, CHEAD.TLB | CBODY, CHEAD | 128, 56 on both | CBODY all exact; CHEAD 48 of 56 |
 | monster combat icons | 2 CPIC.TLB | CPIC1–6 | 132 on both | 79 of 132 exact, median 1.0, min 0.647 |
-| monster sprites (3D view) | 2 SPRIT.TLB | SPRIT1–6 | 40 ids each side; DOS 2 (files 1, 2) → Amiga 102, 202; DOS 9 → Amiga 209; DOS 35 has no Amiga id (DOS draws it) | cropped tiles; placed as the program draws them (§6): 83 % of the pixels both draw agree, most frames exactly |
+| monster sprites (3D view) | 2 SPRIT.TLB | SPRIT1–6 | 40 ids each side; DOS 2 (files 1, 2) → Amiga 102, 202; DOS 9 → Amiga 209; DOS 35 has no Amiga id (DOS draws it) | cropped tiles; placed as the program draws them (§6, row term fixed s161): DOS's pictures drawn 8 rows higher (86 % of the Amiga's pixels equal DOS's 8 rows lower) |
 | combat sprites | 1 COMSPR.TLB | COMSPR.DAX | 26 on both | 24 of 26 exact (139: 0.45) |
 | title | 2 TITLE.TLB | TITLE.DAX 1–4 | Amiga 1, 2 = DOS 1, 2; Amiga 3 (320×200 logo screen) only Amiga; Amiga 4, 5 (240×105, 320×95) vs DOS 3, 4 (240×112, 320×112) | 2 exact; the rest not the same size |
 | interface, frames, fonts | 1 ALWAYS.TLB, CURSE.FON | none (DOS draws these from the program and 8X8D1 201) | only Amiga | — |
@@ -179,10 +179,22 @@ ALWAYS.TLB 87 for the fight.
 **SPRIT (s142).** The sprite draw `h0:2cdc0`(distance 1–3, set) draws tile distance − 1 through `h0:1c968` at text
 row 3 and text column 5 + distance (+1 at distance 1: 7, 7, 8); the drawer `h0:3bc1e` takes the position in its
 cell code (`h0:3e520`: a value above 0x1770 is 0x1F40 + 4 × cell, 2 pixels a unit) and subtracts the tile's row and
-column offsets. DOS draws the frame at its cells (X, Y) of the view box. So a tile pixel (x, y) is DOS frame pixel
-(x + 8 × column − column offset − 24 − 8X, y − row offset − 8(Y − 1)) (`CotabAmigaArtImport.SpriteOffset`). Checked
-against the DOS frames (every tile fitted to its DOS frame, s142): 21,676 of 26,008 pixels drawn by both agree, most
-frames exactly; the rest are redrawn pictures (8 0, 25 0, 41, 52, 65, 70, 71, 202, 209). The import writes each set in
+column offsets. DOS draws the frame at its cells (X, Y) of the view box, whose top-left is the Amiga screen's (24, 24).
+So a tile pixel (x, y) is DOS frame pixel (x + 8 × column − column offset − 24 − 8X, **y − row offset − 8Y**)
+(`CotabAmigaArtImport.SpriteOffset`). s142 read the row term as 8(Y − 1), which put the sprites 8 rows lower than the
+Amiga draws them; fixed s161: text row 3 is the view's top. Evidence: SotSB's sprite draw is this code (s161,
+normalised disassembly, addresses and A4 offsets masked: `h0:2cdc0` / SotSB `h0:2fb06` differ only in the column, both
+push row 3; the cell code `h0:1c968` / `h0:1c860`, its call `h0:3bcf8` / `h0:3ff36`, the drawer `h0:3bc1e` /
+`h0:3fe5c`, the cell conversion `h0:3e520` / `h0:42d3a`, `h0:3b622` / `h0:3f818` and the tile drawer `h0:3b9c8` /
+`h0:3fbec` equal up to their first return), and FS-UAE proved it on SotSB's demo dragon (s160); Curse's own demo shows no 3D-view sprite (FS-UAE s161, A500 PAL, Kickstart
+1.3, both disks, D at the title menu: the town picture, the black view at 7,13 N, the camp picture, the dragons' fight),
+but its camp picture fills Amiga screen rows and columns 24–111, the view where the Client puts DOS's frames (the
+Client draws a frame at the view's (8X, 8Y)). Fitting each tile to its DOS frame (s142) found Amiga = DOS's picture:
+so the Amiga draws Curse's sprites 8 rows higher than DOS, as SotSB's (most 8 rows higher, FS-UAE s160). Re-checked
+s161 by script on the import (all 43 sets' frames against DOS's): 44,836 of 52,090 Amiga-drawn pixels equal DOS's 8
+rows lower, 9,405 in place; no tile reaches above DOS's frame (the clipped pixels stay the 432 of s142, all at the sides).
+s142's fit: 21,676 of 26,008 pixels drawn by both agree, most frames exactly; the rest are redrawn pictures (8 0,
+25 0, 41, 52, 65, 70, 71, 202, 209). The import writes each set in
 DOS's frames (sizes, cells, delays), a hole as 0 (DOS's see-through) and black as 13 (DOS's outline colour, which its
 loader draws black; no Amiga sprite uses EGA 13), and leaves out the 432 pixels that fall outside DOS's frame (seven
 sets, named in the report). 43 documents (521 in all with the rest).

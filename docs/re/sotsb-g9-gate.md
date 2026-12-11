@@ -73,21 +73,24 @@ and party-tools items. `EclAreaLoopRules`' and the PROGRAM opcode's SotSB marker
     four return at once on a removal; only monsters carry them (MON1SPC blocks 0, 4–8, 20, 33, 42, 46, 93, all with 0
     minutes), freed with the fight. The camp cast's own pick `:1253` is ported (s157).
 
-### Read and ported, not run against the program (listed checks, no known difference)
+### Run against the program s161 (were read and ported only)
 
-- The casting-time reinsertion `Fight.PostponeSotsb` (`tpov_00c9:2558`) and the AI step's order (`tpov_0090:08ce`):
-  unit tests from the decompilation.
-- The terrain check `tpov_0145:0c52` (`EffectHandlers.TerrainSotsb`): read s154 / s155; every oracle that reaches it
-  traps it. It decides Stinking Cloud and Cloudkill squares, including the dungeon arena's feature cells (0x1A centre,
-  0x1B neighbours, which act as Cloudkill: death at highest level 0–4): those are reachable, map 48 (GEO2) has six
-  squares with the event bit 0x40 the arena builder `tpov_0097:0084` reads, and the arena itself is matched under
-  `sotsb_fightstart_oracle.py` (marked squares included). A `sotsb_round_oracle.py` kind running `:0c52` whole would
-  close it.
+All three run whole under `sotsb_round_oracle.py` (private fixtures `sotsb/program-v1.30/round-*.json`):
+- The casting time `tpov_00c9:2558` (`FightSpells.CombatCastStep`, `Fight.PostponeSotsb`): `--postpone`, 1000 cases
+  (orders of 1–0x47, ties, camp-only / cast now / begun), `SotsbPostponeProgramTests`: equal.
+- The terrain check `tpov_0145:0c52` (`EffectHandlers.TerrainSotsb`): `--terrain`, 1000 cases on a real map (0x1D,
+  0x1B and the arena feature cells 0x1A / 0x1B; the scan and the caster search `:0b15` as they are),
+  `SotsbMovesProgramTests.The_terrain_check_matches_tpov_0145_0c52`: equal. `:0b15` has Curse's off-by-one cell
+  pairing (fixed as Curse's, `original-bugs.md` "Curse's cloud caster").
+- The AI step `tpov_0090:08ce` (`MonsterAi.MoveStep`, the tail in `FightMoves.StepCotab`): `--aistep`, 1000 cases on a
+  real map, the move `:06f7`, free attacks, flee and target search as they are, the terrain trapped and logged,
+  `SotsbMovesProgramTests.The_AI_step_matches_tpov_0090_08ce`: equal after one fix: SotSB's Guard `tpov_0151:2e3b`
+  (the AI's finish and the Done menu) sets +7 and its line only with combat +0x10 = 0 (`Fight.Guard`).
 
 ### Known gaps (play)
 
-No unread behaviour left in Part A; the two routines above are ported from their reading but not yet confirmed under
-emulation.
+No unread behaviour left in Part A; the routines that were ported from their reading only are run under emulation
+(s161, above).
 
 ### Handed to Part B (markers in `sotsb-party.md`, menus / screens / view)
 
@@ -144,8 +147,18 @@ and music items.
   encounter unit among 0x8B57's callers; por13's project is not on disk, not re-read). The Client's encounter and
   parley menus did not pick members in any game: ported for the DOS art (`ClientPlayer.MenuHelperLoop`; tests
   `Encounter_and_parley_menus_pass_extended_keys_to_the_party_selection` (PoR), `Parleys_menu_picks_a_member_with_up`
-  (SotSB)). Not under the Amiga art: the Amiga's ENCMENU / PARLEY menus are not read (no callers of hunk 4 +0x1910
-  found by xrefs), so they keep the plain menu `[?]` (G8 / Amiga lanes).
+  (SotSB)). Under the Amiga art too (s161): the Amiga programs call their helpers through stubs Ghidra's xrefs do not
+  follow (`jsr d16(a4)` into h1's `jmp abs.l` table in Curse and SotSB, a `jsr d16(pc)` stub in PoR's hunk 16), which
+  is why s160 found no callers of PoR's hunk 4 +0x1910. Found from the menus' own strings ("Both sides wait.",
+  "~HAUGHTY ~SLY …"): PoR's ENCMENU and PARLEY call stub hunk 16 +0x56B2 (→ hunk 4 +0x1910) at +0x3DBA and +0x4318
+  (HMENU at +0x2DD6); Curse's (h0:1f8f8 ENCMENU, h0:1fd98 PARLEY) the helper h0:d74c; SotSB's (h0:200f0 in ENCMENU
+  h0:1fdf8, h0:20590 in PARLEY h0:20532) the helper h0:11510, which is PoR's loop: the menu routine (h0:2a632, h0:2a81a
+  in combat mode 3) with the digit flag, a flagged key → party list redraw h0:19196, the pick h0:24b6a, redraw, menu
+  again; a capital, digit or (Return flag) Return answers its index. So the pick is on under the Amiga art
+  (`partySelect: true`; test `CampPlayTests.Encounter_and_parley_menus_take_the_amiga_member_keys`). The SotSB Amiga
+  pick h0:24b6a itself differs from PoR's: codes 0x84 / 0x85 the next member (none past the last), 0x87 / 0x88 the
+  previous (the head wraps to the last), 0x86 and anything else no change; which keys give 0x84–0x88 is not read,
+  and the Client runs DOS SotSB's pick there, as for HMENU `[?]`.
 - **A's string test against DS:A5E6** (`tpov_00d6:08c3`, A with $4BFB ≠ 0): `root:dc9e` is Turbo Pascal's ParamStr (decompiled: index 0 the program
   path from the environment, else the command-line word), compared with
   DS:A5E6, the developer word that also skips the copy-protection question and arms J (`sotsb-start-menu.md` §1, §2).
@@ -224,6 +237,33 @@ and music items.
   Recolour: SotSB's frame draw has none (read s156): Curse's `tpov_012a:01d0` has no SotSB use. Left: the legend
   line and the later games' columns of the comparison tables (not SotSB).
 
+### Settled s161 (Part B, lane A)
+
+- **The shop's Appraise** `tpov_013c:19f2` (OVR 0x353B3): read by an instruction compare with Curse's
+  `tpov_00ba:1928`: the same menu, keys (G / J / E, K), Keep test, sale and empty-pack slip; SotSB's values are
+  **half** Curse's (gems 5 / 25 / 50 / 250 / 500 / 2500, jewellery bases and ranges halved, a longint) and the kept
+  record is 0x43 bytes, type 0x2F, word 0x7A "Gem" / 0x7B "Jewelry" (the Client had kept a 63-byte PoR record with
+  words that are "2 Spells" / "" in SotSB's table). Ported (`ShopRules.Appraise(…, sotsb)`; `ShopRulesTests`,
+  `SotsbTownScreenTests`); `sotsb-town.md` §4.
+- **The vault's pool after Exit** (DS:87AC): not a bug in play. Its writers (by address and indexed form): the vault's
+  load, CLRMON `tpov_0050:1314` (ECL 0x1C), TREASURE `:1e3d` (sets it), the shop's and temple's entry, the summary
+  after a flight `tpov_0072:0a7a`, the money moves and the fight's coins (added, `tpov_0072:00c4`). The loot comes only
+  through COMBAT, and a scan of the 258 COMBATs in `ECL1`–`ECL3.DAX` (straight-line paths back, through GOSUB bodies
+  and GOTO labels) finds a CLRMON or a TREASURE before each, so a later loot never shows the vault's money. The Client
+  keeps the same state (`EncounterHostTests.The_vaults_pool_stays_until_clrmon`); `sotsb-town.md` §6.
+- **The shop's and temple's Take**: the coin list `tpov_013c:0da4` → `tpov_016b:13ee` → the menu `tpov_016b:03c9`,
+  which lights the shared cell DS:8A61 (1-based) and resets it to 1 when it is 0 or past the line's word count
+  (`:0426`–`:0436`, `ja`). After the shop's / temple's Take (word 3) the list "Select Exit" opens with **Select** lit;
+  Return takes the lit word, S picks, a pick leaves Select lit. Ported: both venues pass the SotSB form
+  (`SotsbTownScreenTests.The_shop_and_temple_take_lists_coins_with_select_lit`). The same rule corrected the loot's and
+  the vault's Take (`tpov_0072:0dee`): money only → the menu's cell (their Take, word 2: Exit lit; the loot had lit
+  Select); from the "Take:" menu → its Money word 1, Select (the vault had lit Exit)
+  (`The_loot_and_vault_take_light_the_word_their_menu_left`).
+  Left (display and keys, small): Shift-F1 in the shop / temple reaches Take without moving the cell, so the list
+  then lights the menu's lit word when it is 1 or 2 (Select / Exit); the Client lights Select. The "Take:" menu
+  (Money Items Exit) itself opens on the cell the loot's menu left (2: Items lit, Return takes Items) `[?]` not
+  checked against the Client's menu.
+
 ### Code markers (Part B's split)
 
 Split rule: a code marker is Part B's when its file or its spec is a menu, screen, save, spell, town, view, table or
@@ -250,22 +290,14 @@ class bits, `CotabItemHandler`'s SotSB note, the HUD's next level. The rest left
 
 Each stays `[?]` because it is not read; every one is in a class above: display (view3d 5, start menu 3, town 2,
 save 1, spells 1, survey 1), timing or input (start menu 2), text (spells 1, tables 1), Part A's (town 5, tables 3,
-spells 1), the known gaps below (town 3), survey notes (5: the legend, the later games' columns, `ITM` / `SPC`,
+spells 1), the known gaps below (town 3, settled s161: marker lines now 33), survey notes (5: the legend, the later games' columns, `ITM` / `SPC`,
 block contents, DS:8F67 / 90AA, a level-test name).
 
 ### Known gaps and play questions (Part B)
 
-- **The shop's Appraise** (`tpov_013c:19f2`, no Ghidra function there): not read; the Client runs PoR's / Curse's
-  Appraise. Play (gem and jewel values): a gap to read with a function made there (or a byte compare with Curse's
-  `tpov_00ba:1928`, 2,227 bytes).
-- **The vault's pool after Exit** (DS:87AC stays): whether a later step clears it is not read; the Client keeps the
-  program's state, so it matches either way; if nothing clears it, a later loot could show the vault's money again
-  (a possible original bug, unconfirmed; the after-combat pool is Part A's).
-- **The shop's and temple's Take in the Client** (`VenueScreens` "TAKE"): the plain `MoneyScreens.Take`, not the
-  SotSB form the loot and the vault pass (Select / Exit lit by the shared cell, Return takes the lit word); the
-  original runs the same `tpov_013c:0da4`, but with the shared cell at 2 over a two-word list, which is not read
-  `[?]`. Keys and display only (the coins taken are the same).
-- **ENCMENU / PARLEY under the Amiga art**: the member pick stays off (the Amiga's menus not read).
+- The shop's Appraise, the vault's pool after Exit and the shop's and temple's Take: settled s161 (above).
+- **ENCMENU / PARLEY under the Amiga art**: settled s161 (above): all three Amiga programs call the menu helper, the
+  pick is on; the SotSB Amiga pick's keys (h0:24b6a, codes 0x84–0x88) stay `[?]`.
 - **Handed to Part A** and settled there (s160): the random items, the terrain count, $4CF5, the handlers' pick
   outside a fight; $4CF8 / types 0x37–0x39 / a rolled item's name and the camp timeout's flag count were on Part A's
   list already. Delayed Blast's delay hook is wired by the Client
@@ -278,12 +310,14 @@ block contents, DS:8F67 / 90AA, a level-test name).
 
 **s160:** every marker and backlog item is sorted (Part A, Part B). Spec marker lines left: `sotsb-party.md` 12,
 `survey-sotsb.md` 8, the other `sotsb-*` specs 20 (display, timing, survey and diagnostic notes, each classed above).
-**The gate is not closed yet.** Play items left before a SotSB release:
-1. The shop's Appraise (`tpov_013c:19f2`), unread.
-2. The vault's pool after Exit (DS:87AC): whether anything later clears it.
-3. The shop's and temple's Take form in the Client (keys).
-4. ENCMENU / PARLEY's member pick under the Amiga art.
-5. Two routines ported from the decompilation, not yet run against the program: the casting-time re-entry
-   (`tpov_00c9:2558`) and the AI step order (`tpov_0090:08ce`), plus the terrain check `tpov_0145:0c52`
-   (a terrain-check kind in `sotsb_round_oracle.py`).
+**The gate is not closed yet.** Play items left before a SotSB release (s161: the shop's Appraise, the vault's
+pool and the shop's and temple's Take settled, Part B above; the casting-time re-entry `tpov_00c9:2558`, the AI step
+order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `sotsb_round_oracle.py --postpone /
+--aistep / --terrain`, 1000 cases each, equal after the Guard fix, Part A above):
+1. The SotSB Amiga member pick's own keys (h0:24b6a, codes 0x84–0x88; no "first member", next stops at the last):
+   the Client runs DOS's pick under the Amiga art `[?]` (ENCMENU / PARLEY's pick itself settled s161, Part B).
+2. The Take's lit words left from s161 (keys): the "Take:" menu opens on the cell the loot's / vault's menu left
+   (Items lit, Return takes Items) `[?]` against the Client's menu, and Shift-F1's Take in the shop / temple (the
+   list lights Select / Exit by the menu's lit word; the Client Select). The s161 Take changes are read, not run
+   (only the vault's money-only path was seen in DOSBox-X s157).
 The human thief row (the user's question) was fixed as an original bug (user s160, `original-bugs.md`).

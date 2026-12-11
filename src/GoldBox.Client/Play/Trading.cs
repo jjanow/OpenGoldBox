@@ -499,7 +499,7 @@ public static class MoneyScreens
                 string[] choices = canKeep ? ["SELL", "KEEP"] : ["SELL"];
                 // K only when offered; any other key sells (0x2663B), so backing out sells too.
                 return d.Menu(choices, t.Text[Msg.YouCan], cancel: 0) == 1;
-            }, Carrying.StrengthAllowance(c));
+            }, Carrying.StrengthAllowance(c), t.Sotsb); // SotSB tpov_013c:19f2: halved values, its own record
             t.Recalculate(c); // START 0x1758 after each appraisal (0x26EC2)
         }
     }

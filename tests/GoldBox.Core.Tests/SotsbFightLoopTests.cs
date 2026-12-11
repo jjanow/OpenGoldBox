@@ -97,6 +97,22 @@ public class SotsbFightLoopTests
         Assert.Equal([all[0], all[1], all[0], all[2]], controller.Acted);
     }
 
+    // tpov_0151:2e3b (s161, --aistep): Guard ends the actions; +7 and the message only with combat +0x10 = 0.
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(1, 0, 0)]
+    public void Guard_marks_the_creature_only_when_it_is_not_forced_to_flee(int forced, int guarding, int messages)
+    {
+        var (fight, all) = Build(new Scripted((f, c, n) => f.EndActions(c)), 1);
+        int shown = 0;
+        fight.Guarded = _ => shown++;
+        fight.Record(all[0])[MonsterAi.ForcedFlee] = (byte)forced;
+        fight.Guard(all[0]);
+        Assert.Equal(guarding, fight.Record(all[0])[CombatRecord.Guarding]);
+        Assert.Equal(0, fight.Record(all[0]).InitiativeValue);
+        Assert.Equal(messages, shown);
+    }
+
     [Fact]
     public void The_quick_keys_run_the_same_slot_again_with_initiative_0x13()
     {

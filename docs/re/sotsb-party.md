@@ -450,6 +450,16 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     square**
     (`CombatMap.SotsbStinkingCloud` / `SotsbCloudkill`). New in SotSB: a creature standing in a Stinking Cloud at its
     round start cannot cast that round (Curse and PoR never clear +1 there).
+  - **The terrain check run whole (s161)**: `sotsb_round_oracle.py --terrain` (1000 cases, private fixture
+    `round-terrain.json`) runs `tpov_0145:0c52` on a real map (the scan, the effect searches, the slot's x / y and the
+    cloud's caster `tpov_0145:0b15` on the stinking list DS:8D91 as they are; the save, the effects, the handler, the
+    line and the death trapped and logged): icons of 1-4 cells over 0x1D / 0x1B / 0x1A / plain squares, flag 0 / 1,
+    +0xF2, +0x15E bit 3, effects 0x1F / 0x63 / 0x1E, +0xEE around 4-7 and signed, a creature out of play.
+    `SotsbMovesProgramTests.The_terrain_check_matches_tpov_0145_0c52`: every case equal (the logged calls with their
+    arguments and the current creature, the effect list, RandSeed). 0x1A does nothing here (only 0x1D and 0x1B flag).
+    The caster search `:0b15` reads its cells from DS:34A0 + i (2, 3, 4, 8) against the clouds' own DS:349F + i
+    (8, 2, 3, 4): Curse's off-by-one pairing again, fixed as Curse's (original-bugs.md "Curse's cloud caster"; the
+    test runs it as the program with `CotabCloudSearchAsOriginal`). Not found: the head of the creature list DS:7D3C.
   - Checked: `sotsb_round_oracle.py --squares` (1000 cases, its own seed; private fixture
     `sotsb/program-v1.30/round-squares.json`) runs the round start whole with the scan not trapped on a made-up map per
     case (cost entries 1–44 and icon cells poked over DS:1AA2–1B51, 1–12 slots with sizes 0–7 near and past the
@@ -1219,7 +1229,7 @@ on `BaseItemTable` (`WithSotsbTypes`); every branch is taken on `Fight.Sotsb` (t
 | `:08ce` step | `:09d1` | 1032 / 992 | **yes** (read s156 lane F3, decompiled whole again s160, the list below "The AI step"): SotSB's direction, the second-class stay test, the out-of-play / helpless end **before** the terrain check `tpov_0145:0c52(1, c)` and none after it (s160: the port tested after; the menu's Move `tpov_0089:1194` tests after the terrain, as ported) |
 | `:0cd6` move / attack | `:0db1` | 1103 / 1094 | no: the bandage `tpov_0151:35cb` = Curse's `tpov_00ed:335f`; the missile / melee choice as Curse's |
 | target list `tpov_0151:2b70`, search `tpov_00c9:3bf1` | `tpov_00ed:25e0`, `tpov_008d:3e44` | 416 / 296, 552 / 485 | **the lure** (below) |
-| cast `tpov_00c9:2558` (AI and menu) | `tpov_008d:276d` | 555 / 362 | **yes** (read s160): the list pick `tpov_0100:3b5a` when no spell is given, the camp-only refusal (DS:44A8 + 16 × id = 0), with ai = 0 the redraws; casting time DS:44A9 + 16 × id div 3: 0 → `tpov_0113:1403(&done, 1, ai, spell)` and the actions end (`tpov_0151:2dec`); else the begins-casting line, combat +0 = spell, +3 − time (1 when not above it), and **the caster back into the turn order** from its slot DS:8F4A: each next slot whose creature has a higher initiative, or an equal one and 1d2 = 1 (rolled only then), moves up one; the caster takes the slot reached; DS:8F4A − 1 (`Fight.PostponeSotsb`, `SotsbFightLoopTests`; read and unit-tested, not run against the program). Curse re-picks the creature instead |
+| cast `tpov_00c9:2558` (AI and menu) | `tpov_008d:276d` | 555 / 362 | **yes** (read s160): the list pick `tpov_0100:3b5a` when no spell is given, the camp-only refusal (DS:44A8 + 16 × id = 0), with ai = 0 the redraws; casting time DS:44A9 + 16 × id div 3: 0 → `tpov_0113:1403(&done, 1, ai, spell)` and the actions end (`tpov_0151:2dec`); else the begins-casting line, combat +0 = spell, +3 − time (1 when not above it), and **the caster back into the turn order** from its slot DS:8F4A: each next slot whose creature has a higher initiative, or an equal one and 1d2 = 1 (rolled only then), moves up one; the caster takes the slot reached; DS:8F4A − 1 (`Fight.PostponeSotsb`, `SotsbFightLoopTests`; run whole s161: `sotsb_round_oracle.py --postpone`, 1000 cases, private fixture `round-postpone.json`, orders of 1–0x47 with frequent ties, all three outcomes, `SotsbPostponeProgramTests` equal: the order from the caster's slot, DS:8F4A, every combat record, RandSeed; a full order of 0x48 would read DS:8F4A itself as slot 0x49 `[?]` not made). Curse re-picks the creature instead |
 | `:1125` finish, `:1197` keys | `:11f7`, `:1269` | 95, 248 | no (keys: 2 quick magic DS:8E14, space, `-` Alt-X `tpov_00c9:3e2d`) |
 | `:12ac` morale | `:137f` | 397 / 438 | **yes** (below) |
 | `:1439` weapon worth | `:1535` | 267 / 318 | **yes** (below) |
@@ -1315,7 +1325,15 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   actions ended, **then** the terrain check runs and nothing is tested after it (s160; `Fight.SotsbAiStepping`,
   `SotsbAiStepOrderTests`). The rest is Curse's `:09d1` on SotSB's cells (stay test, flee facing DS:89D9, the five
   tries through `:06bb`, the flee `tpov_00c9:0d3b`, the row table DS:032C, the block counters DS:59C6 / 59C7, the
-  free attacks `:0902` and the move `:06f7` only while +6 ≠ 0). Not under the oracle (its callees are lane B's moves). Its direction is SotSB's `tpov_0151:38c8` (call at `:0a07`; s156 lane F3:
+  free attacks `:0902` and the move `:06f7` only while +6 ≠ 0). Run whole s161: `sotsb_round_oracle.py --aistep`
+  (1000 cases, private fixture `round-aistep.json`) on a real map with the finish, direction, step test, flee, target
+  search, facing `tpov_018b:0ab9`, free attacks, move `:06f7` (with its guards) and helpless test as they are, the
+  attack and the terrain check trapped (logged with the mover's initiative, movement and in-play byte):
+  `SotsbMovesProgramTests.The_AI_step_matches_tpov_0090_08ce` equal (log, combat records, positions, status,
+  counters, target, RandSeed), helpless before the terrain, out of play from a free attack or a guard, fled and not
+  fled at the edge (the flee's result ends the step either way, as the port's `done`). One difference fixed: the
+  finish's guard `tpov_0151:2e3b` (also the Done menu's Guard) sets +7 and prints its line only when combat +0x10 is
+  0 (`Fight.Guard`). Its direction is SotSB's `tpov_0151:38c8` (call at `:0a07`; s156 lane F3:
   `MonsterAi.MoveStepCotab` took Curse's, now `CombatMap.DirectionTowardSotsb`).
 - **Move** `tpov_0089:1194` (Curse `tpov_0057:0b26`): no movement test in the loop (the prompt stays until Return,
   Escape or D, or the turn ends; Curse leaves at movement 1); DS:8E22 = 1 while it runs; Escape undoes as Curse's
@@ -1323,7 +1341,8 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   keys, the prompt "Move/Attack, Move Left = " (CS:115F) + movement / 2 in the prompt colour and the one word " Done"
   (CS:1179) lit: D or Return (its hotkey) end the move; the cursor keys and digits step; "Flee:" (CS:117F) and "can't go
   there" (CS:1185) as Curse's.
-- **Done** `tpov_0089:1614`: Curse's menu (Guard, Delay, Quit, Bandage, Speed) except Delay, which moves the creature to
+- **Done** `tpov_0089:1614`: Curse's menu (Guard, Delay, Quit, Bandage, Speed; Guard is `tpov_0151:2e3b`: the actions
+  end, +7 = 1 and the line only with combat +0x10 = 0, s161) except Delay, which moves the creature to
   the end of the turn list DS:8E2A and lowers its count **DS:8F4A** (lane B's `Fight.Delay`); Alt-Q / Alt-A lower
   DS:8F4A too.
 - **Aim** `tpov_00c9:37db` (Curse `tpov_008d:3b25`), **ported s156 lane X** (`FightMenu.SotsbAim`,

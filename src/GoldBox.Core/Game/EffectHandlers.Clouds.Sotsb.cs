@@ -100,9 +100,11 @@ public sealed partial class EffectHandlers
     /// Curse's <see cref="TerrainCotab"/> with SotSB's scan (<see cref="CombatMap.ScanSotsb"/>, direction 8, four out
     /// bytes) and tests: on a Stinking Cloud square (0x1D) after a move, with +0xF2 = 0, neither effect 0x1F nor 0x63
     /// and bit 3 of +0x15E clear, a saving throw (type 0, modifier 0): failed, nausea 0x1F for 1d4 + 1; made, coughing
-    /// 0x1E for 1 (the cloud's caster made current for the call as Curse's `[?]` not read for SotSB). On a Cloudkill
-    /// square (0x1B), in play: by the highest level +0xEE (signed) 0–4 dies, 5 unless a save with modifier −4, 6 unless
-    /// a save, 7 and up nothing; the death: the poisoned message, effect 0x37, status 6.
+    /// 0x1E for 1 (the cloud's caster made current for the call: <c>tpov_0145:0b15</c> on the stinking list DS:8D91,
+    /// Curse's search with Curse's off-by-one cell pairing, fixed as Curse's: <see cref="CotabCloudCaster"/>). On a
+    /// Cloudkill square (0x1B), in play: by the highest level +0xEE (signed) 0–4 dies, 5 unless a save with modifier
+    /// −4, 6 unless a save, 7 and up nothing; the death: the poisoned message, effect 0x37, status 6. Run whole under
+    /// emulation s161 (<c>sotsb_round_oracle.py --terrain</c>, <c>SotsbMovesProgramTests</c>).
     /// </summary>
     public void TerrainSotsb(EclCharacter c, bool moved)
     {

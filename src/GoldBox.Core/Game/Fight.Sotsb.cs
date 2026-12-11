@@ -18,6 +18,18 @@ public sealed partial class Fight
     /// <summary>The round's turn order as it stands (Delay moves a creature to its end).</summary>
     public IReadOnlyList<EclCharacter> SotsbOrder => _sotsbOrder;
 
+    /// <summary>[Test seam] The turn order and the slot being played (0-based, DS:8F4A − 1) as <see cref="TurnsSotsb"/>
+    /// holds them during a turn, for a routine run on its own (the casting time's oracle cases).</summary>
+    internal void SetSotsbTurn(List<EclCharacter> order, int slot)
+    {
+        _sotsbOrder = order;
+        _sotsbSlot = slot;
+        _sotsbDelayed = false;
+    }
+
+    /// <summary>[Test seam] Whether the turn just played runs its slot again (DS:8F4A − 1).</summary>
+    internal bool SotsbSlotAgain => _sotsbDelayed;
+
     /// <summary>
     /// The turns of <c>tpov_0089:011d</c>: DS:8F4A = 1, then <c>tpov_0089:089e</c> on slot DS:8F4A while it holds a
     /// creature (DS:8F4A + 1 after each turn, none past 0x48). The order is the program's slot array, read again after
@@ -79,7 +91,8 @@ public sealed partial class Fight
     /// initiative (combat +3, signed) is above the caster's, or equal and 1d2 (<c>tpov_0145:11c6(2, 1)</c>) comes up 1,
     /// that creature moves up into slot k and k + 1; the caster goes into slot k; DS:8F4A − 1, so slot DS:8F4A runs
     /// again (the creature that moved up, or the caster itself when none did, which then completes its spell). The dice
-    /// is rolled only on equal initiatives. Curse re-picks the creature instead (<see cref="Postpone"/>).
+    /// is rolled only on equal initiatives. Curse re-picks the creature instead (<see cref="Postpone"/>). Run whole under
+    /// emulation s161 (<c>sotsb_round_oracle.py --postpone</c>, <c>SotsbPostponeProgramTests</c>).
     /// </summary>
     private void PostponeSotsb(EclCharacter c)
     {

@@ -1,6 +1,7 @@
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
+using GoldBox.Core.Game;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 using GoldBox.Data.Sotsb;
@@ -16,7 +17,9 @@ namespace GoldBox.Client.Tests;
 /// No to "go back", the last pages; COMBAT's end <c>tpov_0050:1a60</c> puts DS:67E7 back to 4 ($4BE6 = 1), so the
 /// command read <c>tpov_00d6:08c3</c> takes keys. Then the line's keys (decision s156, FRUA's): Up steps, Left / Right
 /// turn, Down turns around, Home / End move the lit member; the pad's actions are the same actions.
+/// In the <see cref="AmigaViewStatic"/> collection: one test sets <see cref="AmigaView.On"/>.
 /// </summary>
+[Collection(AmigaViewStatic.Name)]
 public class SotsbCommandLineTests(ITestOutputHelper output)
 {
     private sealed class NoHost : IScreenHost
@@ -119,6 +122,62 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
         }
         finally
         {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The same under the Amiga art (s161): the Amiga's ENCMENU <c>h0:1fdf8</c> and PARLEY <c>h0:20532</c> call the menu
+    /// helper <c>h0:11510</c> (at <c>h0:200f0</c> / <c>h0:20590</c>), whose flagged keys go to the pick <c>h0:24b6a</c>.
+    /// Its keys are not read [?]: the Client keeps DOS's Up / Down there, as for HMENU.
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void Encounter_and_parley_menus_pick_a_member_under_the_amiga_art()
+    {
+        bool was = AmigaView.On;
+        var r = Start(output);
+        try
+        {
+            AmigaView.On = true;
+            var party = r.Game.Memory.Party!;
+            Assert.True(party.Members.Count > 1);
+            party.CurrentIndex = 0;
+            int? action = null, attitude = null;
+            r.Runner.Start(() =>
+            {
+                action = r.Player.ChooseEncounterAction(EncounterMenuKind.CombatWaitFleeAdvance, null, 1, EncounterMenuLook.Por);
+                attitude = r.Player.ChooseParleyAttitude();
+            });
+            void Wait(int index)
+            {
+                for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
+                    Thread.Sleep(5);
+                Assert.Equal(index, party.CurrentIndex);
+            }
+            for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
+                Thread.Sleep(5);
+            var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+            Assert.True(menu.PartySelect);
+            Assert.True(menu.SotsbMemberKeys);
+            Key(r, Keys.Up);
+            Wait(party.Members.Count - 1);
+            Assert.Null(action);
+            Press(r, GameAction.Confirm);
+            for (int k = 0; k < 400 && (action is null || r.Runner.Pending is not ChoiceRequest); k++)
+                Thread.Sleep(5);
+            Assert.Equal(0, action);
+            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+            Key(r, Keys.Up);
+            Wait(party.Members.Count - 2);
+            Assert.Null(attitude);
+            Press(r, GameAction.Confirm);
+            for (int k = 0; k < 400 && attitude is null; k++)
+                Thread.Sleep(5);
+            Assert.Equal(0, attitude);
+        }
+        finally
+        {
+            AmigaView.On = was;
             r.Runner.Dispose();
         }
     }

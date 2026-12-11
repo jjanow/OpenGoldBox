@@ -641,6 +641,57 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
+    /// <summary>
+    /// ENCMENU's and PARLEY's menus under the Amiga art (s161): the Amiga program calls its menu helper there too (PoR
+    /// hunk 16 +0x3DBA / +0x4318 -> hunk 4 +0x1910, the same as HMENU's), so the Amiga's member keys pick a member and
+    /// the menu runs again: left Alt its '1' (the next member), left Shift its '7' (the previous).
+    /// </summary>
+    [PorFact]
+    public void Encounter_and_parley_menus_take_the_amiga_member_keys()
+    {
+        bool was = AmigaView.On;
+        try
+        {
+            AmigaView.On = true;
+            var r = Start();
+            r.Input.AmigaKeys = true;
+            var party = r.Game.Memory.Party!;
+            party.CurrentIndex = 0;
+            int? action = null, attitude = null;
+            r.Runner.Start(() =>
+            {
+                action = r.Player.ChooseEncounterAction(EncounterMenuKind.CombatWaitFleeAdvance, null, 1, EncounterMenuLook.Por);
+                attitude = r.Player.ChooseParleyAttitude();
+            });
+            void Wait(int index)
+            {
+                for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
+                    Thread.Sleep(5);
+                Assert.Equal(index, party.CurrentIndex);
+            }
+            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+            Key(r, Keys.LeftAlt);
+            Wait(1);
+            Assert.Null(action);
+            Press(r, GameAction.Confirm);
+            Wait(1);
+            Assert.Equal(0, action);
+            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
+            Key(r, Keys.LeftShift);
+            Wait(0);
+            Assert.Null(attitude);
+            Press(r, GameAction.Confirm);
+            for (int k = 0; k < 400 && attitude is null; k++)
+                Thread.Sleep(5);
+            Assert.Equal(0, attitude);
+            r.Runner.Dispose();
+        }
+        finally
+        {
+            AmigaView.On = was;
+        }
+    }
+
     [PorTheory]
     [InlineData(false)]
     [InlineData(true)]
