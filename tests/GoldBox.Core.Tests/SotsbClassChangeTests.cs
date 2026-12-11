@@ -43,7 +43,7 @@ public class SotsbClassChangeTests
         string ClassName(int k) => System.Text.Encoding.Latin1.GetString(ds, SotsbTraining.ClassNames + 27 * k + 1,
             ds[SotsbTraining.ClassNames + 27 * k]);
         var change = new SotsbClassChange(ds);
-        var recalc = new SotsbRecalc(ds);
+        var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true }; // the program's row 6 (oracle)
         var fails = new List<string>();
         int n = 0, changed = 0;
         foreach (var k in root.GetProperty("cases").EnumerateArray())

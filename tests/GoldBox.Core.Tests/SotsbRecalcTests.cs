@@ -101,7 +101,7 @@ public class SotsbRecalcTests
                 segment.CopyTo(ds, 0);
             foreach (var t in k.GetProperty("table").EnumerateObject())
                 Convert.FromHexString(t.Value.GetString()!).CopyTo(ds, SotsbRecalc.ItemTable + 16 * int.Parse(t.Name));
-            var recalc = new SotsbRecalc(ds);
+            var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true }; // the program's row 6
             var before = Convert.FromHexString(k.GetProperty("record").GetString()!);
             var c = new EclCharacter(before, Rec);
             foreach (var it in k.GetProperty("items").EnumerateArray())
@@ -152,6 +152,37 @@ public class SotsbRecalcTests
     private static byte[]? ReadDir(string name) =>
         Directory.EnumerateFiles(SotsbData.Dir!).FirstOrDefault(f => string.Equals(Path.GetFileName(f), name,
             StringComparison.OrdinalIgnoreCase)) is { } p ? File.ReadAllBytes(p) : null;
+
+    /// <summary>Original bug (user s160): the race table's row 6 (Human) holds Curse's Half-Orc row; the port gives a
+    /// human no race adjustment unless FaithfulHumanThiefRow, which reads the row as the program does.</summary>
+    [Fact]
+    public void A_human_thief_gets_no_race_adjustment_unless_faithful()
+    {
+        var ds = new byte[0x10000];
+        for (int s = 1; s <= 8; s++)
+        {
+            ds[SotsbRecalc.ThiefBase + 8 * 1 + s] = 30;                                    // level 1
+            ds[SotsbRecalc.ThiefRace + 8 * SotsbRecalc.HumanRace + s] = (byte)(s % 2 == 0 ? 5 : 0xFB); // +5 / -5
+            ds[SotsbRecalc.ThiefRace + 8 * 3 + s] = 2;                                    // another race keeps its row
+        }
+        byte[] Record(byte race)
+        {
+            var r = new byte[Rec];
+            r[0x6B] = race;
+            r[0x117] = 1;
+            return r;
+        }
+        var human = Record(SotsbRecalc.HumanRace);
+        new SotsbRecalc(ds).ThiefSkills(human);
+        Assert.All(Enumerable.Range(1, 8), s => Assert.Equal(30, human[0xF2 + s]));
+        var faithful = Record(SotsbRecalc.HumanRace);
+        new SotsbRecalc(ds) { FaithfulHumanThiefRow = true }.ThiefSkills(faithful);
+        Assert.Equal(25, faithful[0xF3]);
+        Assert.Equal(35, faithful[0xF4]);
+        var other = Record(3);
+        new SotsbRecalc(ds).ThiefSkills(other);
+        Assert.Equal(32, other[0xF3]);
+    }
 
     [SotsbFact]
     public void The_program_folder_gives_the_recalculations()

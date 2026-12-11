@@ -113,7 +113,7 @@ public class SotsbTrainingTests
         Assert.Equal(0, root.GetProperty("ds_base").GetInt32());
         var ds = Convert.FromHexString(root.GetProperty("ds").GetString()!);
         var training = new SotsbTraining(ds) { CutBeforeQuestion = true }; // the program's order
-        var recalc = new SotsbRecalc(ds);
+        var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true }; // the program's row 6 (oracle)
         var fails = new List<string>();
         int n = 0, errors = 0;
         foreach (var k in root.GetProperty("cases").EnumerateArray())

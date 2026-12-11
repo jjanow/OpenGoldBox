@@ -105,10 +105,10 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
 - Against Curse: THAC0 (levels 0..12) and saves (1..12) of classes 0..6 and the Dexterity table agree cell for cell;
   two of the thief levels 1..12 differ. The thief race rows 1..5 hold Curse's rows of the same race (SotSB 1..5 =
   Curse 2, 4, 1, 3, 5 by the name tables): the codes differ, the values do not. **Row 6** (Human by SotSB's name
-  table) holds Curse's row 6, the Half-Orc's adjustments, not Curse's Human row (all 0): an original bug or
-  another meaning of code 6 in this table. The thief skills are ported from the program's table (`SotsbRecalc`, its
-  900 oracle cases), so the port matches; whether to fix it is a play question (G9 s160 report); to check (DOSBox-X: a human thief's
-  skills on the character page).
+  table) holds Curse's row 6, the Half-Orc's adjustments, not Curse's Human row (all 0). **Fixed (user s160):** an
+  original bug (`original-bugs.md`): a human gets no race adjustment (`SotsbRecalc.ThiefSkills`); the program's row
+  is read only with `FaithfulHumanThiefRow`, which the oracles (`SotsbRecalc` 900 cases, creation, training, class
+  change) use.
 - The level-stats routine itself is ported (`SotsbRecalc.Class`, sotsb-save.md §2b, s155): it reads these tables
   from the program's DS, the rules files below carry the same values.
 - **Slot gains** (s155): as Curse's, the four tables are the bytes of the experience rows of classes 0, 3, 4, 5 that

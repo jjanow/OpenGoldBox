@@ -32,6 +32,15 @@ public sealed class SotsbRecalc
     /// <summary>SotSB's arrow and bolt types (the equipment slots 11 and 12, record 0x191 / 0x195), Curse's 0x49 / 0x1C.</summary>
     public const byte ArrowType = 0x1E, BoltType = 0x0C;
 
+    /// <summary>SotSB's race code of a human (its name table: 1..5 are Curse's 2, 4, 1, 3, 5; 6 is Human).</summary>
+    public const byte HumanRace = 6;
+
+    /// <summary>True: <see cref="ThiefSkills"/> reads the race table's row 6 as the program does, Curse's Half-Orc row
+    /// left in SotSB's human slot. False (the default): a human gets no race adjustment, as Curse's own Human row (all
+    /// 0); original bug "SotSB human thieves get the Half-Orc's skills" (docs/re/original-bugs.md, user s160). The
+    /// program oracle runs with true.</summary>
+    public bool FaithfulHumanThiefRow { get; init; }
+
     private readonly byte[] _ds = new byte[0x10000];
     private readonly ConditionalWeakTable<EclCharacter, byte[]?[]> _equipment = new();
 
@@ -656,13 +665,15 @@ public sealed class SotsbRecalc
 
     /// <summary><c>tpov_0164:0ac6</c>: the eight thief skills 0xF3..0xFA at the level 0x117 + 0x11E × (second class
     /// active) (byte arithmetic): base DS:4CAD + 8 level + skill plus the race's DS:4D3D + 8 race + skill (a negative
-    /// race value larger than the base gives 0), skills 1..5 plus the Dexterity's DS:4D48 + 5 Dex + skill.</summary>
+    /// race value larger than the base gives 0), skills 1..5 plus the Dexterity's DS:4D48 + 5 Dex + skill. A human's race
+    /// values are 0 unless <see cref="FaithfulHumanThiefRow"/>.</summary>
     internal void ThiefSkills(byte[] r)
     {
         sbyte lvl = (sbyte)(S(r[0x117]) + S(r[0x11E]) * (SecondClassActive(r) ? 1 : 0));
         for (int s = 1; s <= 8; s++)
         {
-            sbyte race = S(D(ThiefRace + S(r[0x6B]) * 8 + s));
+            // Row 6 (Human) holds Curse's Half-Orc row: an original bug, fixed unless FaithfulHumanThiefRow.
+            sbyte race = !FaithfulHumanThiefRow && r[0x6B] == HumanRace ? (sbyte)0 : S(D(ThiefRace + S(r[0x6B]) * 8 + s));
             byte b = D(ThiefBase + lvl * 8 + s);
             if (race < 0 && Math.Abs((int)race) > b)
             {

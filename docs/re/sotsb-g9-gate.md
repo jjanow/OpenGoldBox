@@ -210,8 +210,7 @@ and music items.
   damaged record. Text only: Fire Shield's mapping, the keys left out of the program-text tables.
 - **Tables** (`sotsb-program-tables.md`): the cast-class codes are read with the spells; the item-word bound and
   the 0x11E save row are names / ported as computed. **The thief race row 6** (SotSB's Human) holds Curse's
-  Half-Orc adjustments: the port reads the program's table (parity, `SotsbRecalc`); whether to fix it as an original
-  bug is a play question (report). The random-items count and the combat map's terrain count: settled in Part A.
+  Half-Orc adjustments: fixed as an original bug (user s160, `original-bugs.md`). The random-items count and the combat map's terrain count: settled in Part A.
 - **Screens (backlog)**: the save list's clock rows (`SaveBook.DescribeSotsb`: SotSB's clock words in Curse's
   order, year limit 100; tested on the shipped save) and Fire Shield's cold line (the engine gives both letters the
   spell's line: `sotsb-spells.md` §15): display. The coin kinds' two spaces and the HP colours: in the Town line.
@@ -272,8 +271,8 @@ block contents, DS:8F67 / 90AA, a level-test name).
   list already. Delayed Blast's delay hook is wired by the Client
   (`CombatPlayer`); its "no delay entry" diagnostic is a headless fallback. The remaining "NOT IN THIS BUILD YET"
   paths are fallbacks with a hook missing (no program page, no coins, no hall).
-- **Play question** (for the report): SotSB's thief table row 6 (Human by its name table) holds the Half-Orc's
-  adjustments, so human thieves get them in the original; the port matches the program.
+- **The human thief row** (SotSB's thief table row 6 holds the Half-Orc's adjustments): fixed as an original bug at
+  the user's word (s160); humans get no race adjustment.
 
 ## Result
 
@@ -287,4 +286,4 @@ block contents, DS:8F67 / 90AA, a level-test name).
 5. Two routines ported from the decompilation, not yet run against the program: the casting-time re-entry
    (`tpov_00c9:2558`) and the AI step order (`tpov_0090:08ce`), plus the terrain check `tpov_0145:0c52`
    (a terrain-check kind in `sotsb_round_oracle.py`).
-6. The user's question: human thieves carry the Half-Orc's thief-skill row (PLAN section 11).
+The human thief row (the user's question) was fixed as an original bug (user s160, `original-bugs.md`).

@@ -48,7 +48,7 @@ public class SotsbCharacterCreationTests
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var root = doc.RootElement;
-        var recalc = new SotsbRecalc(ds);
+        var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true }; // the program's row 6 (oracle)
         var fails = new List<string>();
         int n = 0, kept = 0;
         foreach (var k in root.GetProperty("cases").EnumerateArray())

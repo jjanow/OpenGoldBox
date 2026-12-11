@@ -360,3 +360,12 @@ The camp's Fix `tpov_00e1:2f86` of the DOS v1.30 program (`sotsb-town.md` §2).
 | SotSB Fix's Heal and Raise Dead | (As the temple's, `SotsbTemple`.) The memorised Heal removes the diseases without the effect lock; Raise Dead lowers the current Constitution but not the permanent one, so a later recalculation gives the point back. | Locked; both scores drop. | tpov_00e1:28fe (s157) | `sotsb-town.md` §2 |
 
 Tests: `SotsbCampFixProgramTests.Fix_matches_the_program` (600 oracle cases, the program's way), `One_cure_cures_one_member`.
+
+## Secret of the Silver Blades (thief skills)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB human thieves get the Half-Orc's skills | SotSB reorders the races of Curse's thief race table (its rows 1..5 hold Curse's rows of the same race), but row 6, SotSB's Human, still holds Curse's Half-Orc row instead of Curse's Human row (all 0). A human thief's skills are raised and lowered by the Half-Orc's adjustments. | A human gets no race adjustment, as in Curse. | tpov_0164:0ac6, the table DS:4D3D (s160) | `sotsb-program-tables.md` |
+
+Test: `SotsbRecalcTests.A_human_thief_gets_no_race_adjustment_unless_faithful`; the program oracles (recalculation,
+creation, training, class change) run with `FaithfulHumanThiefRow`.
