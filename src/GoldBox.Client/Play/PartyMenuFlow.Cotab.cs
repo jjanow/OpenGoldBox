@@ -156,7 +156,7 @@ public sealed partial class PartyMenuFlow
         bool saved = false; // DS:5D0B
         bool debug = false; // DS:75A1
         // Curse's Amiga free training (A4 -0x2484, DOS's DS:75A1; cleared at each entry, h0:176d6): set by J with no word
-        // (h0:17230). Its Train (h0:168e8) skips more than the Client models for DOS's debug flag (CotabTraining.Check).
+        // (h0:17230). Its Train (h0:168e8) skips the same tests as DOS's Train with DS:75A1 (CotabTraining.Check).
         bool amigaFree = false;
         bool[]? enabled = null;
         while (true)
@@ -220,7 +220,7 @@ public sealed partial class PartyMenuFlow
                     CotabCreate();
                     break;
                 case CotabMenuEntry.Train:
-                    CotabTrain(amigaFree);
+                    CotabTrain(debug || amigaFree); // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
                     break;
                 case CotabMenuEntry.Modify:
                     CotabModifyEntry();
@@ -537,7 +537,7 @@ public sealed partial class PartyMenuFlow
     /// message, the fee, the level and, for a magic-user level, the learn list (asked until a spell is picked). The hall's
     /// byte is the low byte of $7EA8.
     /// </summary>
-    private void CotabTrain(bool amigaFree = false)
+    private void CotabTrain(bool freeTraining = false)
     {
         var hooks = Cotab!;
         if (Party.Current is not { } c)
@@ -550,7 +550,7 @@ public sealed partial class PartyMenuFlow
         string HT(string key) => hooks.Texts.TryGetValue(key, out var s) ? s : h.Text[key];
         int hallByte = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) & 0xFF;
         bool free = _cotabGame?.Memory.EndGameTrainFree ?? false; // DS:8B89, set after the end game
-        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte, free, amigaFree);
+        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte, free, freeTraining);
         if (refusal != GoldBox.Characters.CotabTraining.Refusal.None)
         {
             string key = refusal switch
@@ -592,7 +592,7 @@ public sealed partial class PartyMenuFlow
         // headings over the program's spell table, on the record after the level-up; titled "Spells to Choose"
         GoldBox.Characters.CotabTraining.Train(c.Record, ds, Random.Next, mask, hooks.Fixes,
             list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1),
-                CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free || amigaFree);
+                CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free || freeTraining);
     }
 
     /// <summary>

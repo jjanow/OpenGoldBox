@@ -106,8 +106,27 @@ public class CotabCharacterCreationProgramTests
     {
         if (TrainFile is null || !File.Exists(TrainFile))
             return;
+        TrainOracle(TrainFile, debug: false);
+    }
+
+    private static readonly string? TrainDebugFile = CotabData.Fixtures is { } d4 ? Path.Combine(d4, "train-debug-oracle.json") : null;
+
+    /// <summary>
+    /// The same with the debug flag DS:75A1 = 1 (the start menu's J with the developer word; s165):
+    /// <c>cotab/train-debug-oracle.json</c>. No status, gold or hall refusal, no fee, a short XP raised to the next
+    /// level's; the Client runs it as the Amiga's free training (<see cref="CotabTraining.Check"/>'s freeTraining).
+    /// </summary>
+    [CotabFact]
+    public void Debug_train_matches_tpov_00a7_4d07_under_emulation()
+    {
+        Assert.True(TrainDebugFile is not null && File.Exists(TrainDebugFile), "train-debug-oracle.json missing");
+        TrainOracle(TrainDebugFile!, debug: true);
+    }
+
+    private static void TrainOracle(string file, bool debug)
+    {
         var ds = CotabProgram.Open(CotabData.Dir!);
-        using var doc = JsonDocument.Parse(File.ReadAllText(TrainFile));
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
         var fails = new List<string>();
         int n = 0, trained = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
@@ -121,7 +140,7 @@ public class CotabCharacterCreationProgramTests
             var lists = k.GetProperty("lists").EnumerateArray()
                 .Select(l => l.EnumerateArray().Select(x => x.GetInt32()).ToList()).ToList();
             var choices = new Queue<int>(k.GetProperty("choices").EnumerateArray().Select(x => x.GetInt32()));
-            var (refusal, mask) = CotabTraining.Check(r, ds, hall, free);
+            var (refusal, mask) = CotabTraining.Check(r, ds, hall, free, debug);
             int questions = 0;
             var shown = new List<List<int>>();
             if (refusal == CotabTraining.Refusal.None)
@@ -140,7 +159,7 @@ public class CotabCharacterCreationProgramTests
                             if (c != 0)
                                 return c;
                         }
-                    }, free);
+                    }, free || debug);
                 }
             }
             if (refusal != want)

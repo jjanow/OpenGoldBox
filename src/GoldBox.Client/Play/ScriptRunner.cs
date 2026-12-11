@@ -117,6 +117,13 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public bool ZeroLeaves { get; init; }
 
+    /// <summary>
+    /// ECL WHO's pick: on Curse's Amiga WHO (<c>h0:201bc</c>) runs the Select / Exit pick <c>h0:1be70</c> with b = 0, where
+    /// E ends the pick with the member kept (read s165, docs/re/cotab-amiga-art.md §7.3), so under the Amiga keys E answers
+    /// Select there. DOS's WHO line is "Select" alone and E does nothing.
+    /// </summary>
+    public bool EndsOnE { get; init; }
+
     /// <summary>A copy of this menu with SotSB's member keys (Up / Down: the previous / next member) when
     /// <paramref name="on"/>; itself otherwise.</summary>
     public ChoiceRequest SotsbMembers(bool on) => on

@@ -27,7 +27,7 @@ public class CotabAmigaFreeTrainingTests
             var (dosRefusal, _) = CotabTraining.Check(plain, ds, hall);
             var r = (byte[])before.Clone();
             r[0x195] = 1; // a status the hall refuses
-            var (refusal, mask) = CotabTraining.Check(r, ds, hall, amigaFree: true);
+            var (refusal, mask) = CotabTraining.Check(r, ds, hall, freeTraining: true);
             Assert.Equal(CotabTraining.Refusal.None, refusal);
             if (dosRefusal != CotabTraining.Refusal.None)
                 refusedBefore++;

@@ -1154,7 +1154,8 @@ public sealed class ExploreScreen : IScreen
     /// 0x85 (keypad 1: the next member) and 0x87 (keypad 7: the previous) reach the pick <c>h0:237a2</c> (not in
     /// Appraise, whose loop has no pick), every other flagged code does nothing (no head, unlike the helper's
     /// <see cref="CotabAmigaMemberAnswer"/>), and backtick, which the routine turns into 0 as Escape, leaves where the
-    /// loop takes 0 (<see cref="ChoiceRequest.ZeroLeaves"/>). Keys with a Client meaning keep it (the s50 rule).
+    /// loop takes 0 (<see cref="ChoiceRequest.ZeroLeaves"/>), and E in WHO's pick answers Select
+    /// (<see cref="ChoiceRequest.EndsOnE"/>). Keys with a Client meaning keep it (the s50 rule).
     /// Null for a key that is not one of these (it then does what a plain key does).
     /// </summary>
     private static int? CotabAmigaVenueAnswer(ChoiceRequest c, ActionInput input)
@@ -1168,6 +1169,10 @@ public sealed class ExploreScreen : IScreen
             "OemTilde" when c.ZeroLeaves => c.CancelIndex,
             _ => null,
         };
+        // WHO's pick h0:1be70 with b = 0: E ends with the member kept (s165). A letter in a menu is its key there, so
+        // E's Client binding (Encamp) does not stop it.
+        if (name == "E" && c.EndsOnE)
+            return 0;
         if (answer is null)
             return null;
         foreach (var a in ClientMeaning)
@@ -2432,8 +2437,16 @@ public sealed class ExploreScreen : IScreen
             var w = items[i];
             if (columns is not null && i < columns.Count)
                 col = start + columns[i];
-            if (col + w.Length > 40)
+            if (col >= 40)
                 break;
+            if (col + w.Length > 40)
+            {
+                // Curse cuts a word at the screen's edge (DOSBox-X s165: a WHO with a 36-character prompt (ECL4 block 33)
+                // then Select, lit, shows "SEL" in columns 37–39). Elsewhere the word is dropped `[?]`.
+                if (placed is null)
+                    break;
+                w = w[..(40 - col)];
+            }
             placed?.Add((col, col + (hotkey is null ? 0 : Math.Max(0, w.IndexOf(hotkey(i)))), w));
             if (amiga)
             {

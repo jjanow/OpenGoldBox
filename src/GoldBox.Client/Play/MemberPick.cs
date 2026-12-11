@@ -18,9 +18,11 @@ public static class MemberPick
 
     /// <summary>
     /// The pick on <paramref name="t"/>'s party, starting on <paramref name="start"/>; <paramref name="menu"/> is the
-    /// program's item line (Select Exit) or null for ours. Returns the member picked, or null.
+    /// program's item line (Select Exit) or null for ours; <paramref name="who"/> marks ECL WHO's pick
+    /// (<see cref="ChoiceRequest.EndsOnE"/>). Returns the member picked, or null.
     /// </summary>
-    public static EclCharacter? Run(TradeContext t, string prompt, EclCharacter? start, string? menu, bool cotabPrompt = false)
+    public static EclCharacter? Run(TradeContext t, string prompt, EclCharacter? start, string? menu, bool cotabPrompt = false,
+        bool who = false)
     {
         // Curse's tpov_00ed:2e23 prints its prompt + CS:2E1A (" ") before the menu, the prompt's own spaces kept: "Heal
         // whom? " puts Select at column 12 (DOSBox-X s116).
@@ -35,6 +37,7 @@ public static class MemberPick
                 MenuPrompt = cotabPrompt ? prompt + " " : prompt.TrimEnd(),
                 PromptAsIs = cotabPrompt,
                 PartySelect = true,
+                EndsOnE = who,
                 Hotkeys = keys,
                 // Return gives 13, which ends the loop with the pick whatever word is lit (DOSBox-X s42: Exit lit from
                 // the shared cell, Return traded); the pad's A is Return. A click on a word or its hotkey is that word.

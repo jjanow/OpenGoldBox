@@ -372,8 +372,12 @@ entry runs when its byte is set:
   - Without a party, or saved since, the first Y quits.
   - This is not PoR's loop of saves until one succeeds (`CotabStartMenu.Exit`).
 - **J**: a command-line string (`root:aa56(2)`) compared with DS:8C94 (`root:9b37`, the developer word); when equal,
-  DS:75A1 is toggled and one of two messages shown through `tpov_00ed:172c`. The menu side is ported (§7); what DS:75A1
-  then changes in training is a debug-mode gap only (`cotab-g9-gate.md`, s145).
+  DS:75A1 is toggled and one of two messages shown through `tpov_00ed:172c`. Train with it (read s165,
+  `tpov_00a7:4d07`): no status refusal, no 1,000 test, a held class whose XP is short of its next level counts and the
+  XP is raised to that level's (before the two-levels-up cap), no hall messages, the mask without the hall byte, no
+  fee; exactly the Amiga's free training (`cotab-amiga-art.md` §7.2). Ported (`PartyMenuFlow.RunCotab` →
+  `CotabTraining.Check` / `Train` with freeTraining); `cotab/train-debug-oracle.json` (`cotab_chargen_oracle.py …
+  train-debug`, 900 cases), `CotabCharacterCreationProgramTests.Debug_train_matches_tpov_00a7_4d07_under_emulation`.
 
 The routine is also PROGRAM 0's menu (`tpov_00a7:0000`, then `:01cc`; `cotab-ecl.md` §6): the same loop on the
 running game, where Begin returns to the script. Client: `ClientPlayer.CotabHall` runs the Curse flow on the game
@@ -823,7 +827,7 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
     (`goldbox-import cotab L/game2 L/mod2`). Keys: Play, the wheel, `l a`, `h` (MATHEW's list), `e`, End × 4, `h`
     (the refusal; frames with `fight_frames.py grab … --rule '.*=h' --presses 1 --tail 1.5`), End, `h`, End, `s`;
     then `b`, Return × 2, `e a i`.
-- **Not built.** J's debug flag, which offers Train and H everywhere.
+- J's debug flag offers Train and H everywhere; its Train is ported (s165, §3 J).
 - **Tried on Xvfb** (s95, `--module` of a fresh import, `--cotab`): Create through the four lists, roll again, the name,
   Save, then Add listing the new roster file. **The roll page shows wrong values** (AC 60, HP 0, Str 0): the character
   page still reads PoR's record offsets (PLAN step 1, G8).
@@ -890,8 +894,7 @@ Checked (`CotabSaveWriterTests`):
 ## 7. Open items (s151: all settled or gaps named)
 
 - J (OVR 0x2064D): ported (§1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
-  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training (read s145, `tpov_00a7:4d07`: no status,
-  fee, hall or experience test) is not ported: reachable only with the developer word, a debug-mode gap.
+  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training: ported s165 (§3 J).
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
 - The icon editor and H: settled s122 (§4a "Against DOSBox-X").
 - Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop run in DOSBox-X s125 (§4 Add).

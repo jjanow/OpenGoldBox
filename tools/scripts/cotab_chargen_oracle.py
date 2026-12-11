@@ -6,6 +6,7 @@ CotabCharacterCreation (CotabCharacterCreationProgramTests; docs/re/cotab-start-
 Usage (run with ``python3 -I``; needs unicorn 2.x and capstone; inputs are untrusted data):
     cotab_chargen_oracle.py GAMEDIR OUT.json            Create
     cotab_chargen_oracle.py GAMEDIR OUT.json train      the hall's Train
+    cotab_chargen_oracle.py GAMEDIR OUT.json train-debug  the same with the debug flag DS:75A1 = 1 (J with the word)
     cotab_chargen_oracle.py GAMEDIR OUT.json modify     Modify
 
 Modify (tpov_00a7:2830): records made by Create here (now and then given other XP, or a class-change level 0xE6, so
@@ -185,7 +186,7 @@ class Oracle:
         self.saved = {'record': rec.hex(), 'effects': effects}
         e.pop_ret(8)
 
-    def train(self, rec, seed, hall, free, answer, choices):
+    def train(self, rec, seed, hall, free, answer, choices, debug=0):
         e = self.e
         e.reset_heap()
         view = e.alloc(0x800)
@@ -194,7 +195,7 @@ class Oracle:
         r = e.alloc(REC)
         e.wb(r[0] * 16, rec)
         e.set_dsptr(0x6520, r)
-        e.set_dsb(0x75A1, 0)
+        e.set_dsb(0x75A1, debug)
         e.set_dsb(0x4FE1, 0)
         e.set_dsb(0x75A0, 0)
         e.set_dsb(0x8B89, free)
@@ -249,8 +250,8 @@ def main(argv):
 
     if len(argv) > 3 and argv[3] == 'modify':
         return main_modify(o, out, rng, classes, alignments)
-    if len(argv) > 3 and argv[3] == 'train':
-        return main_train(o, out, rng, classes, alignments)
+    if len(argv) > 3 and argv[3] in ('train', 'train-debug'):
+        return main_train(o, out, rng, classes, alignments, 1 if argv[3] == 'train-debug' else 0)
     plan = []
     for race in range(1, 7):
         for gender in (1, 2):
@@ -314,7 +315,7 @@ def main_modify(o, out, rng, classes, alignments):
     print('%d cases' % len(cases))
 
 
-def main_train(o, out, rng, classes, alignments):
+def main_train(o, out, rng, classes, alignments, debug=0):
     halls = [113, 114, 116, 120, 0xFF]
     cases = []
     while len(cases) < 900:
@@ -344,15 +345,15 @@ def main_train(o, out, rng, classes, alignments):
         seed = rng.randrange(1 << 32)
         # a choice is a position in the list the routine logs: map it to a spell id there
         o.choices = []
-        r = o.train(bytes(rec), seed, hall, free, answer, [])
+        r = o.train(bytes(rec), seed, hall, free, answer, [], debug)
         if r['lists'] and r['lists'][0]:
             lst = r['lists'][0]
             picks = [0 if ch == 0 else lst[ch % len(lst)] for ch in choices]
-            r = o.train(bytes(rec), seed, hall, free, answer, picks)
+            r = o.train(bytes(rec), seed, hall, free, answer, picks, debug)
         else:
             picks = []
         r.update({'before': bytes(rec).hex(), 'seed': seed, 'hall': hall, 'free': free, 'answer': answer,
-                  'choices': picks})
+                  'choices': picks, 'debug': debug})
         cases.append(r)
     with open(out, 'w') as f:
         json.dump({'cases': cases}, f, indent=0)

@@ -293,17 +293,19 @@ public static class CotabTraining
     /// class held (a value left from the first loop), and its own two-levels-up cap. A cap above 0 is written into the
     /// XP now, before the hall's own test. Returns the refusal, or the trained mask (the class bits AND the hall's
     /// byte <paramref name="hallByte"/>). <paramref name="free"/>: DS:8B89, no gold check (and no fee).
-    /// <paramref name="amigaFree"/>: the Amiga's free training (A4 −0x2484, set by the start menu's J; h0:168e8, read
+    /// <paramref name="freeTraining"/>: the Amiga's free training (A4 −0x2484, set by the start menu's J; h0:168e8, read
     /// s164, docs/re/cotab-amiga-art.md §7.2): no status refusal (h0:168fa), no gold check (h0:1692a), a class whose XP
     /// is short of the next level is trainable and its XP raised to that level's (h0:16b6c, h0:16b94–16bfa, before the
     /// two-levels-up cap), and no hall test: the mask is the trained class whatever the hall (h0:16d26 / 16d86). DOS's
-    /// debug flag DS:75A1 has the same tests in its Train, not read `[?]`; the Client gives it only the menu entry.
+    /// debug flag DS:75A1 (J with the developer word) is the same in tpov_00a7:4d07 (read s165: the status test, the
+    /// 1,000 test, the XP raise before the cap, no hall messages and the mask without the hall byte; the fee skipped in
+    /// <see cref="Train"/>'s free); <c>cotab/train-debug-oracle.json</c> holds the program's answers.
     /// </summary>
-    public static (Refusal Refusal, int Mask) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false, bool amigaFree = false)
+    public static (Refusal Refusal, int Mask) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false, bool freeTraining = false)
     {
-        if (r[0x195] != 0 && !amigaFree)
+        if (r[0x195] != 0 && !freeTraining)
             return (Refusal.Status, 0);
-        if (Gold(r, ds) < Fee && !free && !amigaFree)
+        if (Gold(r, ds) < Fee && !free && !freeTraining)
             return (Refusal.Money, 0);
         int can = 0, all = 0, last = 0;
         long cap = 0, xp = Xp(r);
@@ -316,7 +318,7 @@ public static class CotabTraining
             if (AtRaceLimit(r, i, last))
                 continue;
             long next = XpFor(ds, i, last + 1);
-            if ((next > xp && !amigaFree) || next <= 0)
+            if ((next > xp && !freeTraining) || next <= 0)
                 continue;
             if (next > xp)
             {
@@ -356,7 +358,7 @@ public static class CotabTraining
             r[0x129] = (byte)(c >> 16);
             r[0x12A] = (byte)(c >> 24);
         }
-        if (amigaFree)
+        if (freeTraining)
             return (Refusal.None, can);
         if ((all & hallByte) == 0)
             return (Refusal.WrongHall, 0);

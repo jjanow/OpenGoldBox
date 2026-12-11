@@ -149,4 +149,53 @@ public class CotabAmigaShopKeysTests
             r.Runner.Dispose();
         }
     }
+
+    /// <summary>
+    /// ECL WHO (s165): the Amiga's WHO <c>h0:201bc</c> runs the same pick with b = 0, where E ends it with the member
+    /// kept; DOS's WHO line is "Select" alone and E does nothing there.
+    /// </summary>
+    [CotabStartMenuFlowTests.CotabDataFact]
+    public void Who_ends_on_e_with_the_pick_kept_under_the_amiga_keys_only()
+    {
+        bool was = AmigaView.On;
+        var r = Start();
+        try
+        {
+            var party = r.Game.Memory.Party!;
+            Assert.True(party.Members.Count > 1);
+            int last = party.Members.Count - 1;
+            foreach (bool amiga in new[] { true, false })
+            {
+                AmigaView.On = amiga;
+                r.Input.AmigaKeys = amiga;
+                party.CurrentIndex = 0;
+                int? picked = null;
+                bool done = false;
+                r.Runner.Start(() =>
+                {
+                    picked = r.Player.PickCharacter("WHO GOES?");
+                    done = true;
+                });
+                Settle(r);
+                Key(r, amiga ? Keys.NumPad7 : Keys.Home);           // the last member lit
+                Key(r, Keys.E);
+                for (int guard = 0; !done && guard < 100; guard++)
+                    Thread.Sleep(5);
+                Assert.Equal(amiga, done);                          // the Amiga: E ends; DOS: nothing
+                if (!amiga)
+                {
+                    Key(r, Keys.Enter);
+                    for (int guard = 0; !done && guard < 400; guard++)
+                        Thread.Sleep(5);
+                    Assert.True(done);
+                }
+                Assert.Equal(last, picked);
+            }
+        }
+        finally
+        {
+            AmigaView.On = was;
+            r.Runner.Dispose();
+        }
+    }
 }

@@ -320,9 +320,8 @@ End, the pad's shoulders and PoR's left Shift / left Alt stay Client keys. Tests
   without the hall and is cleared at each entry. Train with it (`CotabTraining.Check(amigaFree)` / `Train`, h0:168e8):
   no status refusal, no gold check and no fee, a held class short of its next level trained with its XP raised to that
   level's (h0:16bfa, then the two-levels-up cap as before), no hall test (the trained class whatever the hall, the
-  second pass still keeps one class). **Difference**: the Client's DOS `debug` (DS:75A1, J with the word) only offers
-  Train; DOS's Train has the same flag tests (the oracle runs with DS:4FE1 = 0, "not in debug") but they are not read
-  `[?]`, so DOS's debug Train stays the hall's rules in the Client. Tests: `CotabAmigaFreeTrainingTests`,
+  second pass still keeps one class). DOS's debug flag (DS:75A1, J with the word) does the same in `tpov_00a7:4d07`
+  (read s165, `cotab-start-menu.md` §3 J) and the Client trains with it the same way. Tests: `CotabAmigaFreeTrainingTests`,
   `PartyMenuScreenTests.Cotab_amiga_start_menu_picks_with_the_keypad_only`,
   `CotabAmigaCommandLineTests.Place_click_moves_the_member_to_the_clicked_row_on_the_amiga`.
 
@@ -374,7 +373,18 @@ Read with capstone over the same image; not run in FS-UAE.
   else the member whose link is the lit one (both wrap, as h0:237a2); every other flagged code nothing. A plain E
   (b = 1) clears the pick. The loop ends on E, S or Return (0x0D, flagged, after its pass changed nothing: the pick
   kept); the 0x1B / 0x60 tests are dead (the routine gives 0), so Escape and backtick (0) do nothing: no clearing,
-  unlike DOS's Escape (00BA:2DD6). With b = 0 E ends with the pick kept (the disarm question, not in the Client).
+  unlike DOS's Escape (00BA:2DD6). With b = 0 E ends with the pick kept: the only b = 0 caller is ECL WHO.
+- **WHO, read s165** (h0:201bc, capstone): the ECL handler. The text box cleared ((1, 17)–(38, 22) via A4 −0x7c32);
+  the script's string, compared (A4 −0x74ee) with the trap script's 36-character disarm question (h0:20e49), is
+  swapped for the program's own 23-character one (h0:20e6e) when equal; then the pick h0:1be70(prompt, 0, &current)
+  and the party list. So the disarm question is the script's (ECL4 block 33 $8EC7, its WHO), which DOS asks too:
+  there the 36 characters, a space and the lit SELECT cut at the screen's edge ("SEL" in columns
+  37–39, DOSBox-X s165, test save `cotab_test_save.py GAME GAME/SAVE B --script 33 --pos 0,0,0 --vector 4=0x8EC7`, Load
+  B, Begin); the Amiga shortened it so "Select Exit" fits. **Client**: the WHO is the DOS one (`ClientPlayer.PickCharacter`);
+  Curse's menu line now cuts a word at column 40 as DOS (`ExploreScreen.DrawLine`; it dropped it), the same screen as
+  DOSBox-X on that save; under the Amiga keys E ends the pick with the member kept (`ChoiceRequest.EndsOnE`,
+  `CotabAmigaShopKeysTests.Who_ends_on_e_with_the_pick_kept_under_the_amiga_keys_only`). The Amiga's wording is not
+  imported (Curse's Amiga import reads no program text: every Curse text is DOS's).
 - **Client** (under the Amiga keys, Curse): `ExploreScreen.CotabAmigaVenueAnswer` on these six menus (keypad 7 / 1
   on the five that pick, backtick the cancel entry where `ChoiceRequest.ZeroLeaves`: the loot, "Take:", Appraise),
   and their DOS extended-key letters, G / O and the digits' row off. The s50 rule keeps the Client's Return, Escape,

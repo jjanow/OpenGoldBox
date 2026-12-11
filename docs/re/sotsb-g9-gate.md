@@ -532,7 +532,8 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    (`PartyMenuFlow.RunSotsb`), clear at every entry, so after any camp it asks just as the Amiga does: nothing to
    port at the clear. The one case that differs: a game loaded and played with no camp since reaches a training hall
    (PROGRAM 0) with the Amiga's flag still set, and there Load and Exit ask nothing, where the Client asks. Matching
-   would drop a warning about unsaved progress; left as a question for the user, not ported.
+   would drop a warning about unsaved progress. **Decided s165 (user): keep the warning**, not ported
+   (`decisions-log.md` s165).
    **The camp's Load, settled s164** (capstone; not run in FS-UAE). The camp line is "Save View Magic Rest Alt Fix
    Load Exit" (A4 −0x7429, h0:23fe); the switch h0:255e: A Alter, F Fix, L Load, M Magic, R Rest, S Save, V View, E
    leaves; Escape (answer 0) has no case (the menu again; the Client's Escape keeps the s50 rule). Load (h0:2516):

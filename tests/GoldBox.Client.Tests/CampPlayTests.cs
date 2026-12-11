@@ -418,6 +418,29 @@ public class CampPlayTests
             string.Concat(Enumerable.Range(0, 31).Select(c => CellColour(f, c, 24) is var k && k == 0 ? "." : k.ToString("x")));
     }
 
+    [Fact]
+    public void Curse_cuts_a_word_at_the_screens_edge()
+    {
+        // DOSBox-X s165: Curse's WHO with a 36-character prompt (ECL4 block 33) then Select shows "SEL" in columns
+        // 37-39; elsewhere the Client drops a word that does not fit [?].
+        var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
+        bool was = Chrome.InverseLit;
+        try
+        {
+            foreach (bool curse in new[] { true, false })
+            {
+                Chrome.InverseLit = curse;
+                var f = new IndexedFrame(320, 200);
+                ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
+                Assert.Equal(curse ? [15, 10, 10] : [0, 0, 0], new[] { 37, 38, 39 }.Select(c => CellColour(f, c, 24)));
+            }
+        }
+        finally
+        {
+            Chrome.InverseLit = was;
+        }
+    }
+
     [PorFact]
     public void A_held_name_stays_through_steps_and_turns_until_the_camp_draws_the_list()
     {

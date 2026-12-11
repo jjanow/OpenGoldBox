@@ -13,8 +13,7 @@ audit left out); code: about 120 in Curse files.
 - **Ranger usability bit**: settled in `survey-cotab.md` (intended; no item differs in play).
 - **DS:75A1** (start menu J, only with the developer's command-line word, `PartyMenuFlow.Cotab`): read in
   `tpov_00a7:4d07`: training then ignores status, the 1,000 fee, the class hall and the experience (raised to the
-  level's threshold). The Client ports the menu side only. Reachable only through the developer word: not play,
-  a known gap for a debug mode.
+  level's threshold). Ported s165, checked on 900 oracle cases (`cotab-start-menu.md` §3 J).
 - **Handler ids 0x80–0x93**: every id Curse's table sets is ported (`EffectHandlers.CotabTable`, `.CotabHigh`); the
   `>= 128` fallback diagnostic is unreachable with Curse's table.
 - **Turning and the AI target test**: `tpov_008d:1228` is Curse's own port (`TurnUndead.Run` with `ColumnCotab`,

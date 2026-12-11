@@ -751,7 +751,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (party is null || party.Members.Count == 0 || Trade(null) is not { } t)
             return null;
         Text.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
-        var pick = MemberPick.Run(t, AmigaView.Case(prompt), party.Current, Resources.SelectMenu ?? "Select");
+        var pick = MemberPick.Run(t, AmigaView.Case(prompt), party.Current, Resources.SelectMenu ?? "Select", who: true);
         return pick is null ? IEclHost.NoCharacter : party.Members.IndexOf(pick);
     }
 
