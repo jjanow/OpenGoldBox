@@ -235,9 +235,12 @@ longint at **half** Curse's (gems 1d100 1–25 5, 26–50 25, 51–70 50, 71–9
 50 + R(450), 100 + R(500), 150 + R(750), 250 + R(1250), 500 + R(2500), 1000 + R(3000), 1000 + R(5000) over the same
 bands), and the kept record is 0x43 bytes, type +0x2E = 0x2F, word +0x31 = 0x7A "Gem" / 0x7B "Jewelry" (Curse's
 0x65 / 0xD6 are "2 Spells" and "" in SotSB's word table). Ported: `ShopRules.Appraise(…, sotsb)`;
-`ShopRulesTests.Sotsb_*`, `SotsbTownScreenTests.The_shop_appraises_a_gem_at_sotsbs_value`. Take's coin list: Select
-lit (s161, `sotsb-g9-gate.md` Part B: the shared cell DS:8A61 is Take's word 3, past the list's two words,
-so `tpov_016b:0426` sets it to 1; the temple's Take likewise). **Buy** `:0469` (Curse
+`ShopRulesTests.Sotsb_*`, `SotsbTownScreenTests.The_shop_appraises_a_gem_at_sotsbs_value`. Take's coin list opens on
+the shared cell DS:8A61 (s161 / s162, `sotsb-g9-gate.md` Part B): T or Return on Take (word 3, past the list's two
+words, `tpov_016b:0426` sets 1) lights Select; Shift-F1 leaves the cell where the menu had it (`:03c9` moves it only
+for a letter, Left / Right and the mouse), so on word 1 / 2 it lights Select / Exit, on word 3+ Select; the temple's
+Take likewise. DOSBox-X s162 (save C, 14,5 S): P, T (Select), E, Shift-F1 on View (Exit), Return, Left, Shift-F1 on
+Buy (Select), Escape: row 24 equal to the Client's in every frame. **Buy** `:0469` (Curse
 `:0474`): DS:59C4 := 1, the position word 0, the entry the stock head DS:87C8; each pass the stock page `:0033` then:
 - **The page** `:0033`: each stock item's value word +0x3A 0 becomes 1; its name field becomes the row: **38**
   spaces (Curse 30), the price's digits ending at column 38, the item's name over the start, the length 0x26; the list
@@ -333,11 +336,14 @@ when Take (word 1) was the last choice, Select after a pick; S picks), "HOW MUCH
 coin name has its own trailing space; `Msg.WillYouTake` = OVR 0x3474A " will you take? "), the amount, the list again,
 E: all frames equal after the fixes; `VAULT.DAT` (28 bytes, pool[3] = 3 after 4 in and 1 out) is byte-identical to the
 Client's `vault.dat`. After E the script's own menu "What do you wish to do? Deposit Withdraw Trade Exit" follows (the
-Client runs the same script). Fixed: `MoneyScreens.Take(t, sotsbLit)` (Select / Exit, lit word, Return = lit word), the
+Client runs the same script). Fixed: `MoneyScreens.Take(t, sotsb)` (Select / Exit, lit word, Return = lit word), the
 question's text and the catalogue key. Test: `SotsbTownScreenTests.The_vault_take_lists_coins_with_select_and_exit`.
 (s161: the lit word is the menu routine's shared cell DS:8A61, reset to 1 past the line's two words; money only
 gives the menu's Take, word 2: Exit; from the "Take:" menu its Money, Select. The Client's vault had lit Exit on
-both paths and the loot Select on both: corrected, `sotsb-g9-gate.md` Part B.)
+both paths and the loot Select on both: corrected, `sotsb-g9-gate.md` Part B. s162: the "Take:" menu opens on the
+same cell, so after the vault's / loot's Take (word 2) on Items, Return takes Items; the list then opens on the cell
+`ListRequest.ActionFromCell`. DOSBox-X s162 against the Client, row 24 equal: save E's vault P, T (the list on Exit),
+Return; save A's opening loot T ("Take:" on Items), M (Select), E (Items again), Return (the item list on Take).)
 
 ## 7. Not done (s157 state; G9 s160: the Fix, Cast and spell pages run since, refused only without a spell table)
 

@@ -827,6 +827,8 @@ class MovesOracle(RoundOracle):
             items = [bytes.fromhex(x) for x in cr.get('items', [])]
             data[0x161:0x165] = self._chain(items, 0x40, 0x2A)
             data[0x165:0x169] = data[0x161:0x165] if cr.get('weapon') else bytes(4)
+            if cr.get('armour'):    # readied slot 2 (body armour, +0x16D): the list's first item
+                data[0x16D:0x171] = data[0x161:0x165]
             data[0xFB:0xFF] = self._chain([bytes([x]) for x in cr.get('effects', [])], 9, 5)
             e.wb(rec[0] * 16, data)
             e.wb(cb[0] * 16, bytes.fromhex(cr['combat']))
@@ -1858,6 +1860,18 @@ class PostponeOracle(RoundOracle):
             e.wb(e.ds(0x8E26 + 4 * k), p[1].to_bytes(2, 'little') + p[0].to_bytes(2, 'little'))
         slot = case['slot']
         e.set_dsb(0x8F4A, slot)
+        # slot 0x49 (s162) is DS:8F4A-8F4D: offset DS:8F4A / 8F4B, segment DS:8F4C / 8F4D (two game bytes, 0x41 / 0x09
+        # at a new game); slot 0x4A is DS:8F4E-8F51. Set every case: an order of 0x48 reads slot 0x49 and may write it.
+        e.wb(e.ds(0x8F4B), bytes(7))
+        if 'stray' in case:
+            # a made-up creature where DS:8F4C:8F4A points (offset = the slot, DS:8F4B = 0), its combat +3 = stray
+            seg = e.alloc(REC + 0x50)[0]
+            scr = e.alloc(22)
+            c = bytearray(22)
+            c[3] = case['stray'] & 0xFF
+            e.wb(scr[0] * 16, c)
+            e.wb(seg * 16 + slot + COMBAT, scr[1].to_bytes(2, 'little') + scr[0].to_bytes(2, 'little'))
+            e.wb(e.ds(0x8F4C), seg.to_bytes(2, 'little'))
         e.set_dsptr(0x7D38, recs[slot - 1])
         spell = case['spell']
         e.set_dsb(SPELLS_DS + 16 * spell + 11, case['usable'])
@@ -1877,6 +1891,7 @@ class PostponeOracle(RoundOracle):
         out['result'] = e.rb(res[0] * 16)[0]
         out['slots_after'] = slots
         out['ds8f4a_after'] = e.dsb(0x8F4A)
+        out['ds8f46_after'] = bytes(e.rb(e.ds(0x8F46), 12)).hex()   # slot 0x48, DS:8F4A-8F4D, slot 0x4A
         out['combat_after'] = [bytes(e.rb(s * 16, 22)).hex() for s, _ in combats]
         out['seed_after'] = e.dsw(0x599C) | e.dsw(0x599E) << 16
         return out
@@ -2096,6 +2111,7 @@ class AiStepOracle(FleeOracle):
 
 def aistep_cases(n, seed=16103):
     rng = random.Random(seed)
+    arm = random.Random(seed + 1)
     out = []
     for c in moves_cases(n, seed, 'flee'):
         cr = c['creatures']
@@ -2130,13 +2146,63 @@ def aistep_cases(n, seed=16103):
                  blocks=rng.choice([0, 0, 1, 2]), morale=rng.choice([0, 10, 50, rng.randrange(101)]),
                  hp_pct=rng.choice([0, 50, 100, rng.randrange(101)]), facing=rng.randrange(8),
                  visible=rng.choice([0, 1]), terr_out=rng.choice([0, 0, 0, 1]))
+        # s162: a magic-user (+0x6C = 5) not fleeing, with body armour readied (+0x16D, the program's test) or carried
+        # unreadied (the port reads the item list): the stay test's armour branch. Its own generator, so the cases
+        # above keep their draws.
+        if arm.random() < 0.4:
+            r = bytearray(bytes.fromhex(me['record']))
+            cb = bytearray(bytes.fromhex(me['combat']))
+            r[0x6C] = 5
+            if arm.random() < 0.8:
+                cb[0x14] = 0
+            t = arm.choice([t for t in range(1, 128) if str(t) not in c['item_table']])
+            ent = bytearray(16)
+            ent[0] = 2
+            c['item_table'][str(t)] = ent.hex()
+            it = bytearray(0x3E)
+            it[0x2E] = t
+            readied = arm.random() < 0.5
+            it[0x34] = 1 if readied else 0
+            me['items'] = [it.hex()]
+            me['armour'] = readied
+            me['record'] = r.hex()
+            me['combat'] = cb.hex()
         out.append(c)
     return out
 
 
 def postpone_cases(n, seed=16101):
-    """Orders of 1-0x47 creatures (slot 0x49 is DS:8F4A itself: a full order of 0x48 reads it as the slot after the
-    last, not made here); initiatives drawn from a few values so ties are common, some negative."""
+    """Orders of 1-0x47 creatures; initiatives drawn from a few values so ties are common, some negative. Then (s162)
+    n * 3 / 10 full orders of 0x48 (full_postpone_cases)."""
+    return postpone_short_cases(n, seed) + full_postpone_cases(n * 3 // 10, seed + 1)
+
+
+def full_postpone_cases(n, seed):
+    """Full orders of 0x48: past slot 0x48 the walk reads slot 0x49, which is DS:8F4A-8F4D (the slot counter, a zero
+    byte and two game bytes), as a creature pointer. The case puts a made-up creature there (``stray``: its
+    initiative) below, equal to or above the caster's new one; most orders let the caster walk to slot 0x48."""
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        slot = rng.choice([1, 2, rng.randint(1, 0x48), rng.randint(0x40, 0x48), 0x48])
+        init = rng.randint(1, 20)
+        time = rng.choice([3, 6, 9, 15, 30, 60, rng.randrange(3, 256)])
+        new = init - time // 3 if time // 3 < init else 1
+        if rng.random() < 0.8:
+            # every later creature above the caster's new initiative, or equal (the 1d2 then)
+            later = [min(127, new + rng.choice([0, 1, 1, 2, 5])) for _ in range(0x48 - slot)]
+        else:
+            pool = rng.sample(range(-3, 21), rng.choice([1, 2, 3, 5]))
+            later = [rng.choice(pool) for _ in range(0x48 - slot)]
+        inits = [rng.randint(-3, 20) for _ in range(slot - 1)] + [init] + later
+        kind = rng.choice(['below', 'below', 'below', 'equal', 'above'])
+        stray = max(-128, min(127, new + {'below': -rng.randint(1, 5), 'equal': 0, 'above': rng.randint(1, 5)}[kind]))
+        out.append({'seed': rng.getrandbits(32), 'initiatives': inits, 'slot': slot, 'flag': rng.choice([0, 1]),
+                    'spell': rng.randint(1, 100), 'usable': 1, 'time': time, 'stray': stray, 'stray_kind': kind})
+    return out
+
+
+def postpone_short_cases(n, seed):
     rng = random.Random(seed)
     out = []
     for _ in range(n):

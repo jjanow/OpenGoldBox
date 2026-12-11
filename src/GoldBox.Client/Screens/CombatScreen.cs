@@ -299,7 +299,7 @@ public sealed class CombatScreen
                 break;
             case ListRequest l:
                 _list.Sync(l);
-                if (l.SharedHighlight)
+                if (l.SharedHighlight || l.ActionFromCell)
                     _list.SetAction(l, Highlight.Start(l.Actions.Count));
                 else
                     Highlight.Index = _list.SelectedAction;

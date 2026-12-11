@@ -99,4 +99,60 @@ public class SotsbMemberSelectionProgramTests
         PartySelection.SelectSotsb(party, PartySelection.SotsbDown);
         Assert.Equal(0, party.CurrentIndex);
     }
+
+    private static EclParty Party(int count, int current)
+    {
+        var party = new EclParty { CurrentIndex = current };
+        for (int i = 0; i < count; i++)
+            party.Members.Add(new EclCharacter(new byte[EclCharacter.RecordSize]));
+        return party;
+    }
+
+    /// <summary>
+    /// The Amiga pick <c>h0:24b6a</c> (s162): 0x84 / 0x85 the next member (the head from the last), 0x87 / 0x88 the
+    /// previous (the last from the head); 0x86 and every other code change nothing (DOS's pick: the head).
+    /// </summary>
+    [Theory]
+    [InlineData(PartySelection.AmigaNext, 0, 1)]
+    [InlineData(PartySelection.AmigaNext, 3, 0)]
+    [InlineData(PartySelection.AmigaNextKeypad, 1, 2)]
+    [InlineData(PartySelection.AmigaNextKeypad, 3, 0)]
+    [InlineData(PartySelection.AmigaPrev, 2, 1)]
+    [InlineData(PartySelection.AmigaPrev, 0, 3)]
+    [InlineData(PartySelection.AmigaPrevKeypad, 3, 2)]
+    [InlineData(PartySelection.AmigaPrevKeypad, 0, 3)]
+    [InlineData(PartySelection.AmigaHead, 2, 2)]
+    [InlineData(0x81, 2, 2)]
+    [InlineData(0x82, 3, 3)]
+    [InlineData(0x83, 1, 1)]
+    [InlineData(0x89, 1, 1)]
+    [InlineData(PartySelection.SotsbUp, 2, 2)]
+    public void The_amiga_pick_takes_only_its_four_codes(byte code, int current, int after)
+    {
+        var party = Party(4, current);
+        PartySelection.SelectSotsbAmiga(party, code);
+        Assert.Equal(after, party.CurrentIndex);
+    }
+
+    [Fact]
+    public void The_amiga_pick_with_no_current_member_one_member_or_none()
+    {
+        var party = Party(3, -1);
+        PartySelection.SelectSotsbAmiga(party, PartySelection.AmigaPrev);
+        Assert.Equal(2, party.CurrentIndex); // the walk ends on the member whose link is nil
+        party.CurrentIndex = -1;
+        PartySelection.SelectSotsbAmiga(party, PartySelection.AmigaNext);
+        Assert.Equal(0, party.CurrentIndex); // DOS's fix: the head
+        party.CurrentIndex = -1;
+        PartySelection.SelectSotsbAmiga(party, PartySelection.AmigaHead);
+        Assert.Equal(-1, party.CurrentIndex);
+        var one = Party(1, 0);
+        PartySelection.SelectSotsbAmiga(one, PartySelection.AmigaNext);
+        Assert.Equal(0, one.CurrentIndex);
+        PartySelection.SelectSotsbAmiga(one, PartySelection.AmigaPrev);
+        Assert.Equal(0, one.CurrentIndex);
+        var none = Party(0, -1);
+        PartySelection.SelectSotsbAmiga(none, PartySelection.AmigaNext);
+        Assert.Equal(-1, none.CurrentIndex);
+    }
 }

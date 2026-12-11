@@ -1,6 +1,7 @@
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
@@ -128,8 +129,9 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
 
     /// <summary>
     /// The same under the Amiga art (s161): the Amiga's ENCMENU <c>h0:1fdf8</c> and PARLEY <c>h0:20532</c> call the menu
-    /// helper <c>h0:11510</c> (at <c>h0:200f0</c> / <c>h0:20590</c>), whose flagged keys go to the pick <c>h0:24b6a</c>.
-    /// Its keys are not read [?]: the Client keeps DOS's Up / Down there, as for HMENU.
+    /// helper <c>h0:11510</c> (at <c>h0:200f0</c> / <c>h0:20590</c>), whose flagged keys go to the pick <c>h0:24b6a</c>
+    /// (read s162): Up / keypad 8 / 7 the previous member, Down / keypad 2 / 1 the next, both wrapping; no key the head
+    /// and the digits' row picks no member.
     /// </summary>
     [SotsbHallFlowTests.SotsbDataFact]
     public void Encounter_and_parley_menus_pick_a_member_under_the_amiga_art()
@@ -159,8 +161,24 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
             var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
             Assert.True(menu.PartySelect);
             Assert.True(menu.SotsbMemberKeys);
+            int last = party.Members.Count - 1;
             Key(r, Keys.Up);
-            Wait(party.Members.Count - 1);
+            Wait(last);
+            Key(r, Keys.Down); // next from the last: the head (no stop at the last)
+            Wait(0);
+            Key(r, Keys.NumPad7);
+            Wait(last);
+            Key(r, Keys.NumPad2);
+            Wait(0);
+            Key(r, Keys.NumPad1);
+            Wait(1);
+            Key(r, Keys.D7); // DOS: the head (the keypad flag's code); the Amiga: the digits' row picks no member
+            Thread.Sleep(50);
+            Assert.Equal(1, party.CurrentIndex);
+            Key(r, Keys.NumPad8);
+            Wait(0);
+            Key(r, Keys.Up);
+            Wait(last);
             Assert.Null(action);
             Press(r, GameAction.Confirm);
             for (int k = 0; k < 400 && (action is null || r.Runner.Pending is not ChoiceRequest); k++)
@@ -280,6 +298,106 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
             m.Write(0x4CFD, 0);
             r.Game.Loop.Redraw();                         // ... and clears it otherwise
             Assert.False(r.Game.Loop.ShowAreaMap);
+        }
+        finally
+        {
+            r.Runner.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The Take lists on the screen's shared cell (DS:8A61, G9 s162). SotSB's menu <c>tpov_016b:03c9</c> opens on the
+    /// cell (back to word 1 when it is 0 or past the line, <c>:0426</c>) and moves it for a letter, Left / Right and the
+    /// mouse, never for an extended key the caller acts on; the coin list <c>tpov_013c:0da4</c> → <c>tpov_016b:13ee</c>
+    /// and the vault's / loot's "Take:" menu (<c>tpov_0072:0dee</c>) take the cell as it is. Shop: T (word 3) lights
+    /// Select; Shift-F1 on word 2 (View) Exit, on word 1 (Buy) Select. Vault: T (word 2) opens "Take:" on Items, M the
+    /// coin list on Select, its Exit "Take:" again on Items; with money only T opens the coin list on Exit.
+    /// </summary>
+    [SotsbHallFlowTests.SotsbDataFact]
+    public void The_take_lists_light_the_shared_cell()
+    {
+        var r = Start(output);
+        try
+        {
+            void Keys2(params Keys[] keys)
+            {
+                r.Input.Update(new KeyboardState(keys), default, default, TimeSpan.Zero, _ => null);
+                r.Screen.Update(r.Input);
+                r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                for (int guard = 0; r.Runner.Pending is DelayRequest && guard < 2000; guard++)
+                {
+                    Thread.Sleep(2);
+                    Idle(r);
+                }
+                Idle(r); // a frame on the new request: the screen opens it on the cell
+            }
+            string[] Words() => r.Runner.Pending switch
+            {
+                ChoiceRequest c => [.. c.Items],
+                ListRequest l => [.. l.Actions],
+                var p => [p?.GetType().Name ?? "none"],
+            };
+            var c = r.Game.Memory.Party!.Current!;
+            var t = r.Player.Trade(null)!;
+            Assert.True(t.Sotsb);
+
+            // The shop: Pool (P, word 3 of the short line), then the long line lit on its word 3, Take.
+            c.SetWord(CreatureField.Money + 6, 4);
+            r.Runner.Start(() => VenueScreens.Shop(t));
+            Keys2(Keys.P);
+            Assert.Equal(["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"], Words());
+            Assert.Equal(2, r.Screen.MenuHighlight);
+            Keys2(Keys.T);
+            Assert.Equal(["SELECT", "EXIT"], Words());
+            Assert.Equal(0, r.Screen.MenuHighlight);              // past the list's two words: Select
+            Keys2(Keys.E);                                        // Exit (word 2): the cell on 2
+            Assert.Equal(1, r.Screen.MenuHighlight);              // the shop's View
+            Keys2(Keys.LeftShift, Keys.F1);                       // Take, the cell left on View
+            Assert.Equal(["SELECT", "EXIT"], Words());
+            Assert.Equal(1, r.Screen.MenuHighlight);              // Exit lit
+            Keys2(Keys.Enter);                                    // Return takes Exit
+            Assert.Equal(7, Words().Length);
+            Press(r, GameAction.MenuLeft);                        // Buy
+            Assert.Equal(0, r.Screen.MenuHighlight);
+            Keys2(Keys.LeftShift, Keys.F1);
+            Assert.Equal(["SELECT", "EXIT"], Words());
+            Assert.Equal(0, r.Screen.MenuHighlight);              // Select lit
+            Keys2(Keys.Escape);
+            Keys2(Keys.S);                                        // Share: the pool back to the party, the short line
+            Keys2(Keys.E);
+            for (int guard = 0; r.Runner.Pending is ChoiceRequest q && guard < 5; guard++)
+                Keys2(q.Items[0] == "YES" ? Keys.N : Keys.E);     // leave without the money question's Yes
+            Assert.False(r.Runner.Busy);
+
+            // The vault with money and an item: T, the "Take:" menu on Items; M, the coin list on Select; E, Items.
+            t = r.Player.Trade(null)!;
+            t.Pool[3] = 4;
+            t.Treasure.Add(new byte[SotsbItems.RecordSize]);
+            r.Runner.Start(() => VenueScreens.SotsbVault(t));
+            Assert.Equal(["VIEW", "TAKE", "POOL", "EXIT"], Words());
+            Keys2(Keys.T);
+            Assert.Equal(["MONEY", "ITEMS", "EXIT"], Words());
+            Assert.Equal(1, r.Screen.MenuHighlight);              // Items
+            Keys2(Keys.M);
+            Assert.Equal(["SELECT", "EXIT"], Words());
+            Assert.Equal(0, r.Screen.MenuHighlight);              // Select
+            Keys2(Keys.E);
+            Assert.Equal(["MONEY", "ITEMS", "EXIT"], Words());
+            Assert.Equal(1, r.Screen.MenuHighlight);              // Items again
+            Keys2(Keys.E);
+            Keys2(Keys.E);
+            Assert.False(r.Runner.Busy);
+
+            // The vault with money only: T opens the coin list on Exit (Take's word 2).
+            t = r.Player.Trade(null)!;
+            t.Pool[3] = 4;
+            r.Runner.Start(() => VenueScreens.SotsbVault(t));
+            Keys2(Keys.T);
+            Assert.Equal(["SELECT", "EXIT"], Words());
+            Assert.Equal(1, r.Screen.MenuHighlight);              // Exit
+            Keys2(Keys.Enter);
+            Keys2(Keys.E);
+            Assert.False(r.Runner.Busy);
         }
         finally
         {

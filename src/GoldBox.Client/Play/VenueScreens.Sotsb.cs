@@ -103,7 +103,7 @@ public static partial class VenueScreens
             switch (i >= 0 && i < menu.Length ? menu[i] : "")
             {
                 case "VIEW": CharacterView.Run(t, Venue.Vault); break; // DS:67E7 = 8
-                case "TAKE": LootTake(t, 1); break; // the coin list lights word 1 (the menu cell)
+                case "TAKE": LootTake(t); break; // money only: the coin list lights the menu cell, Take's word 2 (Exit)
                 case "POOL": MoneyScreens.Pool(t); break;
                 case "EXIT": return;
                 default: break; // Escape (0) is no word here: the loop goes on

@@ -357,7 +357,8 @@ public sealed partial class Fight
     /// message (the word at START CS:0x321D through the nested 0x2233; DOSBox-X s30: on row 24 at once, cleared after
     /// the game-speed pause), shown through <see cref="Guarded"/>. SotSB's (<c>tpov_0151:2e3b</c>, the Done menu
     /// <c>tpov_0089:1614</c> and the AI's finish <c>tpov_0090:1125</c>; run under emulation s161, <c>--aistep</c>): the
-    /// actions end, and only a creature not forced to flee (combat +0x10 = 0) gets +7 = 1 and the message.
+    /// actions end, and only a creature not forced to flee (combat +0x10 = 0) gets +7 = 1 and the message. Curse's
+    /// (<c>tpov_00ed:2833</c>, run with +0x10 = 1 in <c>cotab_menu_oracle.py</c>) and PoR's have no such test.
     /// </summary>
     public void Guard(EclCharacter c)
     {

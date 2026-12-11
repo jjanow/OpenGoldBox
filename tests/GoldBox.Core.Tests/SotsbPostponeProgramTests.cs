@@ -55,7 +55,8 @@ public class SotsbPostponeProgramTests
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Fixture!));
         var fails = new List<string>();
-        int n = 0, begun = 0, now = 0, camp = 0, again = 0, moved = 0, ties = 0;
+        int n = 0, begun = 0, now = 0, camp = 0, again = 0, moved = 0, ties = 0, fulls = 0, strayRead = 0, strayMoved = 0,
+            strayEqual = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
             n++;
@@ -108,6 +109,39 @@ public class SotsbPostponeProgramTests
             }
             if (k.GetProperty("result").GetInt32() != (outcome == CombatCastOutcome.CampOnly ? 0 : 1))
                 fails.Add($"case {n}: result {k.GetProperty("result").GetInt32()}");
+            // A full order of 0x48 whose caster walks to slot 0x48: the program reads slot 0x49, which is DS:8F4A-8F4D
+            // (original-bugs.md). Read as a creature below the caster it stops there as the port does; equal or above
+            // it rolls an extra 1d2 or moves the stray pointer in and the caster onto DS:8F4A-8F4D. The port stops at
+            // slot 0x48 (the fix): checked against the program's order up to slot 0x47 and its dice.
+            string stray = k.TryGetProperty("stray_kind", out var sk) ? sk.GetString()! : "";
+            bool reached = outcome == CombatCastOutcome.Begun && all.Count == 0x48 && fight.SotsbOrder[0x47] == caster;
+            fulls += stray != "" ? 1 : 0;
+            if (reached && stray is "equal" or "above")
+            {
+                strayRead++;
+                var wantAll = k.GetProperty("slots_after").EnumerateArray().Select(v => v.GetInt32()).ToList();
+                var gotAll = fight.SotsbOrder.Select(c => all.IndexOf(c)).ToList();
+                if (!gotAll.Take(0x47).Skip(slot - 1).SequenceEqual(wantAll.Take(0x47).Skip(slot - 1)))
+                    fails.Add($"case {n}: full order before slot 0x48 differs");
+                bool strayIn = wantAll[0x47] == -2;
+                strayMoved += strayIn ? 1 : 0;
+                if (!strayIn && wantAll[0x47] != slot - 1)
+                    fails.Add($"case {n}: slot 0x48 {wantAll[0x47]}");
+                if (strayIn == (k.GetProperty("ds8f4a_after").GetInt32() == slot - 1))
+                    fails.Add($"case {n}: DS:8F4A after {k.GetProperty("ds8f4a_after").GetInt32()} (stray in: {strayIn})");
+                if (!fight.SotsbSlotAgain)
+                    fails.Add($"case {n}: the port's slot is not run again");
+                if (stray == "equal")
+                    FightRules.Dice(rng.Next, 1, 2); // the program's extra 1d2 on the stray's equal initiative
+                if (rng.Seed != k.GetProperty("seed_after").GetUInt32())
+                    fails.Add($"case {n}: seed (stray {stray})");
+                var cafter2 = k.GetProperty("combat_after").EnumerateArray().Select(v => v.GetString()!).ToList();
+                for (int i = 0; i < all.Count; i++)
+                    if (Convert.ToHexString(fight.Record(all[i]).Bytes.AsSpan(0, 22)).ToLowerInvariant() != cafter2[i])
+                        fails.Add($"case {n}: creature {i} combat");
+                continue;
+            }
+            strayEqual += reached && stray == "below" ? 1 : 0;
             // the order from the caster's slot on (the slots before it are not read)
             var wantOrder = k.GetProperty("slots_after").EnumerateArray().Select(v => v.GetInt32()).Skip(slot - 1)
                 .TakeWhile(v => v != -1).ToList();
@@ -132,8 +166,10 @@ public class SotsbPostponeProgramTests
                     fails.Add($"case {n}: creature {i} combat {got} != {cafter[i]}");
             }
         }
-        Assert.True(n >= 1000 && begun > 300 && now > 100 && camp > 50 && moved > 100 && ties > 50 && again > 300,
-            $"{n} cases: begun {begun}, now {now}, camp only {camp}, moved {moved}, dice rolled {ties}, slot again {again}");
+        Assert.True(n >= 1300 && begun > 300 && now > 100 && camp > 50 && moved > 100 && ties > 50 && again > 300
+            && fulls >= 300 && strayRead > 30 && strayMoved > 20 && strayEqual > 50,
+            $"{n} cases: begun {begun}, now {now}, camp only {camp}, moved {moved}, dice rolled {ties}, slot again {again}; "
+            + $"full orders {fulls}: slot 0x49 read below {strayEqual}, equal / above {strayRead} (moved in {strayMoved})");
         Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(25)));
     }
 }

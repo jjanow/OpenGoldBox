@@ -188,7 +188,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         if (AsList(r) is { } l)
         {
             _list.Sync(l);
-            if (l.SharedHighlight)
+            if (l.SharedHighlight || l.ActionFromCell)
                 _list.SetAction(l, flow.Highlight.Start(l.Actions.Count));
             else
                 flow.Highlight.Index = _list.SelectedAction;

@@ -388,10 +388,16 @@ public static class MoneyScreens
     /// word) on row 24 over the list drawn unlit; overloaded → a message and nothing moves. The Amiga passes the same
     /// window and position (hunk 19 +0x3A60–0x3B84).
     /// </summary>
-    public static void Take(TradeContext t, int? sotsbLit = null)
+    /// SotSB (<paramref name="sotsb"/>, <c>tpov_013c:0da4</c> → <c>tpov_016b:13ee</c> → the menu <c>tpov_016b:03c9</c>):
+    /// the words "Select Exit", Return takes the lit word; the list opens on the shared cell DS:8A61 as its caller's menu
+    /// left it (<see cref="ListRequest.ActionFromCell"/>: past the two words or 0 it goes back to Select, <c>:0426</c>).
+    /// The shop's and temple's Take (word 3) and Shift-F1 on word 3 or later: Select; Shift-F1 on word 1 / 2 (an
+    /// extended key leaves the cell): Select / Exit; the loot's and the vault's money-only Take (word 2): Exit; the
+    /// "Take:" menu's Money (word 1): Select. After a pick the list comes back on Select (DOSBox-X s157).
+    public static void Take(TradeContext t, bool sotsb = false)
     {
         int position = 0;
-        int? lit = sotsbLit; // SotSB: the lit word is the shared cell; a pick leaves it on Select (DOSBox-X s157)
+        bool picked = false;
         while (t.Current is { } c)
         {
             // 0x259CF / 0x25BD9: a kind is listed, and the loop goes on, while its pool longint is above 0 (signed).
@@ -399,13 +405,12 @@ public static class MoneyScreens
             if (kinds.Count == 0)
                 return;
             var rows = kinds.Select(k => $"{AmigaView.CoinListName(k) ?? t.Text.Coin(k)} {t.Pool[k].ToString(CultureInfo.InvariantCulture)}").ToList();
-            // SotSB's list (tpov_0072:0dee, DOSBox-X s157) has the words "Select Exit", lit by the shared cell the menu
-            // before it left (the vault's Take is its word 1: Exit)
-            var page = new ListRequest([], rows, sotsbLit is null ? ["EXIT"] : ["SELECT", "EXIT"], sotsbLit is null ? 0 : 1, FirstRow: CoinKindsFirstRow)
+            // SotSB's list (DOSBox-X s157) has the words "Select Exit", first lit by the shared cell the menu before it left
+            var page = new ListRequest([], rows, sotsb ? ["SELECT", "EXIT"] : ["EXIT"], sotsb ? 1 : 0, FirstRow: CoinKindsFirstRow)
             {
                 Selected = position,
-                SelectedAction = lit ?? 0,
-                EnterPicks = sotsbLit is null, // SotSB: Return takes the lit word (DOSBox-X s157: Exit leaves)
+                ActionFromCell = sotsb && !picked,
+                EnterPicks = !sotsb, // SotSB: Return takes the lit word (DOSBox-X s157: Exit leaves)
                 Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, CoinKindsRows, 0),
                 Spell = new SpellPageLayout("", 10, "")
                 {
@@ -415,13 +420,12 @@ public static class MoneyScreens
                 },
             };
             var a = t.Dialog.Page(page);
-            if ((a.Action != ListRequest.RowPicked && !(sotsbLit is not null && a.Action == 0)) || a.Row < 0 || a.Row >= kinds.Count)
+            if ((a.Action != ListRequest.RowPicked && !(sotsb && a.Action == 0)) || a.Row < 0 || a.Row >= kinds.Count)
                 return;
             position = a.Row;
-            if (lit is not null)
-                lit = 0;
+            picked = sotsb; // then the list's own start, Select (SelectedAction 0)
             int kind = CombatSheet.PickedCoin(null, kinds[a.Row]); // 0x25B45 → 0x2581C (rows from the DS:0FFA names)
-            string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsbLit is null ? "" : " ") + t.Text[Msg.WillYouTake])); // SotSB: two spaces before "will" (DOSBox-X s157)
+            string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsb ? " " : "") + t.Text[Msg.WillYouTake])); // SotSB: two spaces before "will" (DOSBox-X s157)
             t.ShowPageAlone(page);
             // The program caps the input at the pool's low word (0x25B89) and lets the coin word and weight wrap:
             // original bugs, fixed (user, s48, s50): the pool up to 65535, less what would wrap the character's coin

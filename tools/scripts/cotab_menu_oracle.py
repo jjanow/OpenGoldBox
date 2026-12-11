@@ -21,6 +21,9 @@ records through +0x18D, no items or effects):
   put-back tpov_0121:115a (result), the attack by moving :0f03 (done, or left alone), the free attacks
   tpov_008d:0954 and the move tpov_008d:0748 (in play, movement after). tpov_0121:0b3f writes the facing +9 (the
   rest of it draws); tpov_00e3:0e47 logged; tpov_00ed:0bdb (helpless) runs for real (no effects: never).
+- done: Done :1003 with :11fa, Guard tpov_00ed:2833, the end of actions, the bandage and the weapon tests run for
+  real, the menu routine scripted; the mover forced to flee (combat +0x10 = 1) in about 30% (s162: Guard has no such
+  test, SotSB's tpov_0151:2e3b has).
 Out: the logs, the records and combat records after, DS:75F4, done. The output goes in tests/fixtures-private/cotab.
 """
 import json
@@ -417,12 +420,15 @@ def done_cases(o, rnd, n):
     e.trap_ovr(MENU_READ, menu)
     e.trap_ovr(BANDAGED, bandaged)
     out = []
+    flee = random.Random(0x2833)    # s162: its own draws, so the cases keep theirs
     for _ in range(n):
         k = rnd.randint(1, 5)
         recs = [random_record(rnd, j == 0) for j in range(k)]
         cbs = [random_combat(rnd) for _ in range(k)]
         for cb in cbs:
             cb[0x13] = rnd.choice([0, 0, 1])
+        # the mover forced to flee (+0x10): Guard tpov_00ed:2833 does not test it (SotSB's tpov_0151:2e3b does)
+        cbs[0][0x10] = 1 if flee.random() < 0.3 else 0
         o.build(recs, cbs)
         speed = rnd.choice([0, 1, 4, 8, 9])
         e.set_dsb(SPEED, speed)

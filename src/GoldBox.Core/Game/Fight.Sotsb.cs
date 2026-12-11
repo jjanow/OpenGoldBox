@@ -92,7 +92,9 @@ public sealed partial class Fight
     /// that creature moves up into slot k and k + 1; the caster goes into slot k; DS:8F4A − 1, so slot DS:8F4A runs
     /// again (the creature that moved up, or the caster itself when none did, which then completes its spell). The dice
     /// is rolled only on equal initiatives. Curse re-picks the creature instead (<see cref="Postpone"/>). Run whole under
-    /// emulation s161 (<c>sotsb_round_oracle.py --postpone</c>, <c>SotsbPostponeProgramTests</c>).
+    /// emulation s161 (<c>sotsb_round_oracle.py --postpone</c>, <c>SotsbPostponeProgramTests</c>). The walk stops at
+    /// slot 0x48: with a full order of 0x48 the program reads DS:8F4A–8F4D as slot 0x49 (an original bug, s162,
+    /// original-bugs.md "SotSB casting time past a full turn order").
     /// </summary>
     private void PostponeSotsb(EclCharacter c)
     {

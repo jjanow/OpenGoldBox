@@ -66,4 +66,31 @@ public static class PartySelection
         }
         Select(party, key switch { SotsbUp => Home, SotsbDown => End, _ => 0 });
     }
+
+    /// <summary>The Amiga SotSB pick's codes (<see cref="SelectSotsbAmiga"/>): the key reader's directions + 0x80.</summary>
+    public const byte AmigaNext = 0x84, AmigaNextKeypad = 0x85, AmigaHead = 0x86, AmigaPrevKeypad = 0x87, AmigaPrev = 0x88;
+
+    /// <summary>
+    /// The Amiga SotSB member pick <c>h0:24b6a</c> (read whole s162, docs/re/sotsb-g9-gate.md "Result" 1): only the codes
+    /// 0x84 / 0x85 (next: the current member's link, or the head from the last) and 0x87 / 0x88 (previous: from the head
+    /// the last, otherwise the member whose link is the current one) do anything. 0x86 has a jump-table entry that would
+    /// pick the head, but the guard before the switch lets only 0x84 / 0x85 / 0x87 / 0x88 in, so it and every other code
+    /// change nothing (DOS's pick makes every other key the head). An empty list (head nil) changes nothing. The same
+    /// walk as <see cref="Select"/>; with no current member the previous is the last, and next takes DOS's fix (the
+    /// original reads the link at 0000:013A; here the head, docs/re/original-bugs.md).
+    /// </summary>
+    public static void SelectSotsbAmiga(EclParty party, byte code)
+    {
+        if (party.Members.Count == 0)
+            return;
+        switch (code)
+        {
+            case AmigaNext or AmigaNextKeypad:
+                SelectSotsb(party, SotsbDown);
+                break;
+            case AmigaPrev or AmigaPrevKeypad:
+                Select(party, Home);
+                break;
+        }
+    }
 }

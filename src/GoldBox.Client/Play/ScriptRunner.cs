@@ -258,6 +258,13 @@ public sealed record ListRequest(IReadOnlyList<ListLine> Lines, IReadOnlyList<st
     /// </summary>
     public bool SharedHighlight { get; init; }
 
+    /// <summary>
+    /// An item list whose menu opens on the shared highlight (<see cref="MenuHighlight.Start"/>: back to the first word
+    /// past the last) instead of <see cref="SelectedAction"/>, its window top kept as an item list's: SotSB's list menu
+    /// <c>tpov_016b:13ee</c> leaves DS:8A61 where its caller's menu left it (the coin list <c>tpov_013c:0da4</c>, G9 s162).
+    /// </summary>
+    public bool ActionFromCell { get; init; }
+
     /// <summary>The list routine 0x2D669's window and its Next / Prev words (null: the Client's scrolling list).</summary>
     public ListPaging? Paging { get; init; }
 

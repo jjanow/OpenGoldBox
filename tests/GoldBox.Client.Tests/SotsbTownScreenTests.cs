@@ -208,14 +208,15 @@ public class SotsbTownScreenTests
         Assert.Equal(2, lists.Count);
         Assert.Equal(["SELECT", "EXIT"], lists[0].Actions);
         Assert.False(lists[0].EnterPicks);
-        Assert.Equal(1, lists[0].SelectedAction);
+        Assert.True(lists[0].ActionFromCell);             // the menu's cell (Take, word 2): Exit on the screen
+        Assert.False(lists[1].ActionFromCell);            // after a pick: Select
         Assert.Equal(0, lists[1].SelectedAction);
         Assert.Equal(0, s.Left);
     }
 
-    /// <summary>The shop's and the temple's Take (tpov_013c:0da4 after the menu's Take, word 3 of the line: the shared
-    /// cell DS:8A61 is past the list's two words, so tpov_016b:0426 lights Select, G9 s161): the coin list has the
-    /// words "Select Exit", Return takes the lit word, and Select is lit from the start.</summary>
+    /// <summary>The shop's and the temple's Take (tpov_013c:0da4 → tpov_016b:13ee): the coin list has the words "Select
+    /// Exit", Return takes the lit word, the list opens on the shared cell DS:8A61 (the lit words on the screen:
+    /// <c>SotsbCommandLineTests.The_take_lists_light_the_shared_cell</c>) and after a pick on Select.</summary>
     [Fact]
     public void The_shop_and_temple_take_lists_coins_with_select_lit()
     {
@@ -232,14 +233,14 @@ public class SotsbTownScreenTests
             Assert.Equal(2, lists.Count);
             Assert.Equal(["SELECT", "EXIT"], lists[0].Actions);
             Assert.False(lists[0].EnterPicks);
-            Assert.Equal(0, lists[0].SelectedAction);
-            Assert.Equal(0, lists[1].SelectedAction);
+            Assert.True(lists[0].ActionFromCell);         // the shared cell (the screen: SotsbCommandLineTests)
+            Assert.Equal(0, lists[1].SelectedAction);     // after a pick: Select
             Assert.Equal(0, s.Left);
         }
     }
 
-    /// <summary>tpov_0072:0dee (G9 s161): with money only the coin list opens on the menu's cell (the loot's Take, word 2:
-    /// Exit lit); with items too the "Take:" menu's Money (word 1) leaves Select lit.</summary>
+    /// <summary>tpov_0072:0dee (G9 s161): the coin list opens on the shared cell, with money only as the loot's / vault's
+    /// menu left it (Take, word 2: Exit lit), from the "Take:" menu as its Money (word 1) left it (Select).</summary>
     [Fact]
     public void The_loot_and_vault_take_light_the_word_their_menu_left()
     {
@@ -248,14 +249,14 @@ public class SotsbTownScreenTests
         var t = Trade(s, m, Member("ANNA"));
         t.Pool[3] = 4;
         try { VenueScreens.LootMenu(t); } catch (InvalidOperationException) { }
-        Assert.Equal(1, s.Asked.OfType<ListRequest>().Single().SelectedAction);
+        Assert.True(s.Asked.OfType<ListRequest>().Single().ActionFromCell);
 
         s = new Script(1, 0, new ListAnswer(1, 0), 2, 3); // Take; Money; Exit the list; Exit the "Take:" menu; Exit
         t = Trade(s, m, Member("ANNA"));
         t.Pool[3] = 4;
         t.Treasure.Add(new byte[SotsbItems.RecordSize]);
         VenueScreens.SotsbVault(t);
-        Assert.Equal(0, s.Asked.OfType<ListRequest>().Single().SelectedAction);
+        Assert.True(s.Asked.OfType<ListRequest>().Single().ActionFromCell);
         Assert.Equal(0, s.Left);
     }
 

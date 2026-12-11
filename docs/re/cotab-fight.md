@@ -405,7 +405,8 @@ trapped (the menu lines, the keys, the order of the calls, the records, the comb
 cases of Move `:0b26` with its key, the cost table DS:26A4 read from the program and the probe, the flee, the
 put-back, the attack by moving and the step's routines scripted (the calls in order, done, records, combat records);
 "done", 400 cases of `:1003` with `:11fa`, Guard `tpov_00ed:2833`, `:27e4`, the bandage `tpov_00ed:335f` and the
-weapon tests `:2fe4` / `:3027` run for real (no items: Guard always shown); "keys", the menu routine
+weapon tests `:2fe4` / `:3027` run for real (no items: Guard always shown; the mover forced to flee, +0x10 = 1, in
+about 30%, s162); "keys", the menu routine
 `tpov_0104:03d8` itself on 34 single BIOS keys. Every case matched.
 
 **The menu turn** (`:03ec`, PoR 0x9B21). As PoR's with the record offsets (in play +0x196, combat record +0x18D, the
@@ -470,7 +471,9 @@ with these differences:
 (+0x197 = 1) and forget their targets, the teams are counted (`tpov_00ed:2588`).
 
 **Done, Speed, Quick** (`:1003`, `:11fa`, `:132f`): PoR's with Curse's offsets and cells (game speed DS:4FC2): Guard
-(shown without a ranged weapon or with a throwable one) `tpov_00ed:2833` (end of actions, +7 = 1, message), Delay +3 =
+(shown without a ranged weapon or with a throwable one) `tpov_00ed:2833` (end of actions, +7 = 1, message, with no
+test of combat +0x10 as SotSB's `tpov_0151:2e3b` has; PoR's 0x3226 neither; s162: run with +0x10 = 1 in the Done
+cases, `cotab_menu_oracle.py`), Delay +3 =
 1, Quit, Bandage (`tpov_00ed:335f(1)`: the first dying party member in list order, status 4, combat +0x0E = 0, its
 message), Speed (Slower while < 9, Faster while > 0), Exit. Quick: +0x198 = 1, a remembered target (+0x0A) of the
 creature's own side forgotten.

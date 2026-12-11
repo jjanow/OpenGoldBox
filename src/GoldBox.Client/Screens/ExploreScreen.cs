@@ -1098,6 +1098,22 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>
+    /// The Amiga SotSB pick's keys (s162, docs/re/sotsb-g9-gate.md "Result" 1): the key reader <c>h0:42992</c> gives the
+    /// cursor keys CSI A / B (Shift: CSI T / S) the codes 0x108 / 0x104, and the keypad, whose keys the program's keymap
+    /// sets to 0xB0–0xB9 (<c>h0:42bde</c>, raw 0x0F 0x1D 0x1E 0x1F 0x2D 0x2E 0x2F 0x3D 0x3E 0x3F), the eight directions
+    /// 0x101–0x108 (8 → 0x108, 7 → 0x107, 2 → 0x104, 1 → 0x105); the menu routine <c>h0:29e38</c> hands them on as
+    /// 0x80 + the low bits with the flag, and the pick <c>h0:24b6a</c> takes 0x87 / 0x88 as the previous member and
+    /// 0x84 / 0x85 as the next. Up / Down are the menu's <see cref="ChoiceRequest.UpAnswer"/> / <see cref="ChoiceRequest.DownAnswer"/>;
+    /// here the keypad's 7 / 8 and 1 / 2. Null for any other key (the digits' row answers the menu, as the program's).
+    /// </summary>
+    private static int? AmigaSotsbMemberAnswer(ActionInput input) => input.NewInput switch
+    {
+        (InputDevice.Keyboard, "NumPad7" or "NumPad8") => ChoiceRequest.PreviousMember,
+        (InputDevice.Keyboard, "NumPad1" or "NumPad2") => ChoiceRequest.NextMember,
+        _ => null,
+    };
+
+    /// <summary>
     /// The menu's own answer for this frame's extended key (<see cref="ChoiceRequest.ExtendedKeys"/>: the loot menu's
     /// s51 rule, the Take:, shop, temple and Appraise menus' s53 rule), or null. The menus run with the keypad flag, so
     /// a digit gives its cursor-pad code (<see cref="DosKeys.KeypadMenuScan"/>). A key with a Client meaning keeps it
@@ -1183,7 +1199,7 @@ public sealed class ExploreScreen : IScreen
                 break;
             case ListRequest l:
                 _list.Sync(l);
-                if (l.SharedHighlight)
+                if (l.SharedHighlight || l.ActionFromCell)
                     _list.SetAction(l, _highlight.Start(l.Actions.Count));
                 else
                     _highlight.Index = _list.SelectedAction; // _list.Sync entered the list routine's global top (ListPage.Shared)
@@ -1200,11 +1216,14 @@ public sealed class ExploreScreen : IScreen
         }
     }
 
-    private readonly record struct Reply(object? Value);
+    /// <summary><paramref name="KeepsCell"/>: the answer leaves the shared cell on the lit word (SotSB's menu
+    /// <c>tpov_016b:03c9</c> moves DS:8A61 only for a letter, Left / Right and the mouse: an extended key the caller
+    /// acts on, as the shop's Shift-F1 Take, returns with the cell where it was; G9 s162).</summary>
+    private readonly record struct Reply(object? Value, bool KeepsCell = false);
 
     /// <summary>
     /// The shared cell follows a menu's highlight while it is up (',' / '.' move the cell itself in 0x2CC8C) and takes
-    /// the chosen entry (a hotkey moves it there, 0x2CF48); Escape leaves it.
+    /// the chosen entry (a hotkey moves it there, 0x2CF48); Escape leaves it, and so does SotSB's extended key.
     /// </summary>
     private void FollowHighlight(PlayerRequest request, Reply? reply, bool cancelled)
     {
@@ -1214,7 +1233,7 @@ public sealed class ExploreScreen : IScreen
                 _highlight.Index = ListWord(list); // 0x2D669 leaves the cell where its menu left it
                 break;
             case ChoiceRequest { Vertical: false } h:
-                _highlight.Index = !cancelled && reply is { Value: int i } && i >= 0 && i < h.Items.Count ? i : _selected;
+                _highlight.Index = !cancelled && reply is { KeepsCell: false, Value: int i } && i >= 0 && i < h.Items.Count ? i : _selected;
                 break;
             case ListRequest l:
                 _highlight.Index = !cancelled && l.Paging is null && reply is { Value: ListAnswer { Action: var a } } && a >= 0 && a < l.Actions.Count
@@ -1293,7 +1312,12 @@ public sealed class ExploreScreen : IScreen
                     return new Reply(down);
                 // The menus that answer the arrows (Speed 0x193BD, the rest time 0x24535) run with the keypad flag: the
                 // digits 8 / 2 / 4 / 6 of either row are Up / Down / Left / Right there (DS:288C; s60).
-                if (!c.Vertical && DosKeys.KeypadFlagCode(input) is { } pad
+                // The Amiga SotSB pick takes the keypad's own codes (AmigaSotsbMemberAnswer), not the digits' row, and makes
+                // no key the head (h0:24b6a, s162).
+                bool amigaSotsbPick = c.SotsbMemberKeys && input.UsesAmigaKeys;
+                if (!c.Vertical && amigaSotsbPick && AmigaSotsbMemberAnswer(input) is { } amigaPick)
+                    return new Reply(amigaPick);
+                if (!c.Vertical && !amigaSotsbPick && DosKeys.KeypadFlagCode(input) is { } pad
                     && (pad switch { 0x48 => c.UpAnswer, 0x50 => c.DownAnswer, 0x4B => c.LeftAnswer, 0x4D => c.RightAnswer, _ => null }) is { } padAnswer)
                     return new Reply(padAnswer);
                 if (c.PartySelect && input.Pressed(GameAction.PreviousMember))
@@ -1317,8 +1341,8 @@ public sealed class ExploreScreen : IScreen
                             return new Reply(i);
                         }
                 if (MenuExtendedAnswer(c, input) is { } ea)
-                    return new Reply(ea);
-                if (c.ExtendedKeysPickFirst && ExtendedMemberAnswer(input, c.SotsbMemberKeys) is { } em)
+                    return new Reply(ea, KeepsCell: c.SotsbMemberKeys);
+                if (c.ExtendedKeysPickFirst && !amigaSotsbPick && ExtendedMemberAnswer(input, c.SotsbMemberKeys) is { } em)
                     return new Reply(em);
                 return null;
             }

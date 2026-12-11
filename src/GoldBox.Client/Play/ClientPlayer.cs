@@ -644,9 +644,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// runs the party selection and the menu again. Its ECL callers are HMENU, ENCMENU and PARLEY (SotSB
     /// <c>tpov_0050:1183</c> / <c>:2511</c> / <c>:2c0e</c>, Curse <c>tpov_003c:10b4</c> / <c>:20bd</c> / <c>:27b7</c>;
     /// read s160). SotSB's pick <c>tpov_0100:39ae</c>: Up / Down the previous / next member, any other extended key the
-    /// head. Under the Amiga art SotSB's helper <c>h0:11510</c> goes to the pick <c>h0:24b6a</c> (s161): codes 0x84 / 0x85
-    /// the next member (none past the last), 0x87 / 0x88 the previous (the head wraps), anything else no change; which
-    /// keys give those codes is not read, so DOS's pick runs there [?].
+    /// head. Under the Amiga art SotSB's helper <c>h0:11510</c> goes to the pick <c>h0:24b6a</c> (read s162,
+    /// <see cref="PartySelection.SelectSotsbAmiga"/>): Up / keypad 8 / 7 the previous member, Down / keypad 2 / 1 the next
+    /// (both wrap, as DOS's), no key the head (<c>ExploreScreen.AmigaSotsbMemberAnswer</c>).
     /// </summary>
     private int MenuHelperLoop(Func<bool, int> choose)
     {
@@ -656,7 +656,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             int a = choose(sotsb);
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return a;
-            if (memory().Party is { Members.Count: > 0 } sp && sotsb)
+            if (memory().Party is { Members.Count: > 0 } ap && sotsb && AmigaView.On)
+                PartySelection.SelectSotsbAmiga(ap, a switch
+                {
+                    ChoiceRequest.PreviousMember => PartySelection.AmigaPrev,
+                    ChoiceRequest.NextMember => PartySelection.AmigaNext,
+                    _ => PartySelection.AmigaHead, // no change on the Amiga
+                });
+            else if (memory().Party is { Members.Count: > 0 } sp && sotsb)
                 PartySelection.SelectSotsb(sp, a switch
                 {
                     ChoiceRequest.PreviousMember => PartySelection.SotsbUp,

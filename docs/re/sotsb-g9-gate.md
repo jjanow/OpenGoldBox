@@ -77,7 +77,9 @@ and party-tools items. `EclAreaLoopRules`' and the PROGRAM opcode's SotSB marker
 
 All three run whole under `sotsb_round_oracle.py` (private fixtures `sotsb/program-v1.30/round-*.json`):
 - The casting time `tpov_00c9:2558` (`FightSpells.CombatCastStep`, `Fight.PostponeSotsb`): `--postpone`, 1000 cases
-  (orders of 1–0x47, ties, camp-only / cast now / begun), `SotsbPostponeProgramTests`: equal.
+  (orders of 1–0x47, ties, camp-only / cast now / begun), `SotsbPostponeProgramTests`: equal. s162: + 300 full
+  orders of 0x48: past slot 0x48 the walk reads DS:8F4A–8F4D as slot 0x49 (a stray pointer: an original bug, fixed,
+  the walk stops at slot 0x48; `original-bugs.md` "SotSB casting time past a full turn order").
 - The terrain check `tpov_0145:0c52` (`EffectHandlers.TerrainSotsb`): `--terrain`, 1000 cases on a real map (0x1D,
   0x1B and the arena feature cells 0x1A / 0x1B; the scan and the caster search `:0b15` as they are),
   `SotsbMovesProgramTests.The_terrain_check_matches_tpov_0145_0c52`: equal. `:0b15` has Curse's off-by-one cell
@@ -85,7 +87,10 @@ All three run whole under `sotsb_round_oracle.py` (private fixtures `sotsb/progr
 - The AI step `tpov_0090:08ce` (`MonsterAi.MoveStep`, the tail in `FightMoves.StepCotab`): `--aistep`, 1000 cases on a
   real map, the move `:06f7`, free attacks, flee and target search as they are, the terrain trapped and logged,
   `SotsbMovesProgramTests.The_AI_step_matches_tpov_0090_08ce`: equal after one fix: SotSB's Guard `tpov_0151:2e3b`
-  (the AI's finish and the Done menu) sets +7 and its line only with combat +0x10 = 0 (`Fight.Guard`).
+  (the AI's finish and the Done menu) sets +7 and its line only with combat +0x10 = 0 (`Fight.Guard`). Curse's
+  Guard `tpov_00ed:2833` and PoR's START 0x3226 have no such test (s162: read, and Curse's run with +0x10 = 1 in
+  `cotab_menu_oracle.py`'s Done cases: +7 = 1 and the line). s162: + 394 cases of a magic-user (+0x6C = 5) with body
+  armour readied (+0x16D) or carried unreadied: the stay test's armour branch, equal.
 
 ### Known gaps (play)
 
@@ -156,9 +161,12 @@ and music items.
   in combat mode 3) with the digit flag, a flagged key → party list redraw h0:19196, the pick h0:24b6a, redraw, menu
   again; a capital, digit or (Return flag) Return answers its index. So the pick is on under the Amiga art
   (`partySelect: true`; test `CampPlayTests.Encounter_and_parley_menus_take_the_amiga_member_keys`). The SotSB Amiga
-  pick h0:24b6a itself differs from PoR's: codes 0x84 / 0x85 the next member (none past the last), 0x87 / 0x88 the
-  previous (the head wraps to the last), 0x86 and anything else no change; which keys give 0x84–0x88 is not read,
-  and the Client runs DOS SotSB's pick there, as for HMENU `[?]`.
+  pick h0:24b6a itself (read whole s162, Result item 1): 0x84 / 0x85 the next member (the head after the last),
+  0x87 / 0x88 the previous (the last before the head), every other code no change. (s161 read "none past the last"
+  and "0x86 the same": the nil link leaves A3 on the head, which is stored; 0x86's jump-table entry would pick the
+  head but the guard at h0:24b7c lets only 0x84 / 0x85 / 0x87 / 0x88 in.) In game mode 3 (`-0x2dae(a4)` = 3) the
+  helper reads the menu through h0:2a81a and goes straight to the answer test h0:1160a: no flag test, no pick there
+  (not ported: the Client's fight menus are not this helper `[?]`).
 - **A's string test against DS:A5E6** (`tpov_00d6:08c3`, A with $4BFB ≠ 0): `root:dc9e` is Turbo Pascal's ParamStr (decompiled: index 0 the program
   path from the environment, else the command-line word), compared with
   DS:A5E6, the developer word that also skips the copy-protection question and arms J (`sotsb-start-menu.md` §1, §2).
@@ -259,10 +267,20 @@ and music items.
   the vault's Take (`tpov_0072:0dee`): money only → the menu's cell (their Take, word 2: Exit lit; the loot had lit
   Select); from the "Take:" menu → its Money word 1, Select (the vault had lit Exit)
   (`The_loot_and_vault_take_light_the_word_their_menu_left`).
-  Left (display and keys, small): Shift-F1 in the shop / temple reaches Take without moving the cell, so the list
-  then lights the menu's lit word when it is 1 or 2 (Select / Exit); the Client lights Select. The "Take:" menu
-  (Money Items Exit) itself opens on the cell the loot's menu left (2: Items lit, Return takes Items) `[?]` not
-  checked against the Client's menu.
+  **s162, settled:** `:03c9` moves DS:8A61 only for a letter, Left / Right (and keypad 4 / 6) and the mouse; an
+  extended key the caller acts on (the shop's `tpov_0079:0804` and temple's `tpov_006c:0c89` test 0x54 with no cell
+  write before `0da4`) returns with the cell where it was. So Shift-F1 lights Select / Exit when the menu's lit word
+  is 1 / 2, Select from word 3 on. Ported: the Client's screen keeps the shared cell on a SotSB menu's extended answer
+  (`ExploreScreen` `Reply.KeepsCell`), and the coin list opens on the cell (`ListRequest.ActionFromCell`, back to
+  Select after a pick) instead of a lit word passed by the caller. The "Take:" menu (Money Items Exit) opens on the
+  same cell: Items after the loot's / vault's Take (word 2), Return takes Items; the Client's menu already did (shared
+  highlight). Screen test: `SotsbCommandLineTests.The_take_lists_light_the_shared_cell`. **DOSBox-X s162** (EGA,
+  10000 cycles; saves C 14,5 S and E 7,10 N from B, shipped A's opening loot), row 24 reduced to EGA indices and
+  equal to the Client's in all 17 frames compared: shop (after P, Take lit) T (Select), E (View), Shift-F1 (Exit), Return (View),
+  Left, Shift-F1 (Select), Escape (Buy); vault P, T (money only: Exit), Return (Take); loot T ("Take:" on Items), M
+  (Select), E (Items), Return (the item list "Items: Take Exit" on Take). Key note: `dosbox_xvfb.sh key shift+F1` / `F8`
+  did not reach the program; xdotool keydown / keyup by keycode (50 Shift_L, 67 F1) did. The loot's money-only list
+  (the same `0dee` branch as the vault's) was not run.
 
 ### Code markers (Part B's split)
 
@@ -297,7 +315,7 @@ block contents, DS:8F67 / 90AA, a level-test name).
 
 - The shop's Appraise, the vault's pool after Exit and the shop's and temple's Take: settled s161 (above).
 - **ENCMENU / PARLEY under the Amiga art**: settled s161 (above): all three Amiga programs call the menu helper, the
-  pick is on; the SotSB Amiga pick's keys (h0:24b6a, codes 0x84–0x88) stay `[?]`.
+  pick is on; the SotSB Amiga pick's keys (h0:24b6a, codes 0x84–0x88) settled s162 (Result item 1).
 - **Handed to Part A** and settled there (s160): the random items, the terrain count, $4CF5, the handlers' pick
   outside a fight; $4CF8 / types 0x37–0x39 / a rolled item's name and the camp timeout's flag count were on Part A's
   list already. Delayed Blast's delay hook is wired by the Client
@@ -314,10 +332,42 @@ block contents, DS:8F67 / 90AA, a level-test name).
 pool and the shop's and temple's Take settled, Part B above; the casting-time re-entry `tpov_00c9:2558`, the AI step
 order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `sotsb_round_oracle.py --postpone /
 --aistep / --terrain`, 1000 cases each, equal after the Guard fix, Part A above):
-1. The SotSB Amiga member pick's own keys (h0:24b6a, codes 0x84–0x88; no "first member", next stops at the last):
-   the Client runs DOS's pick under the Amiga art `[?]` (ENCMENU / PARLEY's pick itself settled s161, Part B).
-2. The Take's lit words left from s161 (keys): the "Take:" menu opens on the cell the loot's / vault's menu left
-   (Items lit, Return takes Items) `[?]` against the Client's menu, and Shift-F1's Take in the shop / temple (the
-   list lights Select / Exit by the menu's lit word; the Client Select). The s161 Take changes are read, not run
-   (only the vault's money-only path was seen in DOSBox-X s157).
+1. **Settled s162**: the SotSB Amiga member pick h0:24b6a, read whole with its key chain (capstone over
+   `sotsbamiga10.export/image.bin`, stubs resolved at A4 + d16). The pick: empty list nothing; 0x84 / 0x85 the next
+   member, the head after the last (s161's "stops at the last" was a misread: A3 starts on the head and a nil link
+   leaves it there); 0x87 / 0x88 the previous, the last before the head; every other code no change (0x86's table
+   entry is the head, unreachable behind the guard h0:24b7c). DOS's pick makes every other extended key the head. The
+   keys: the reader h0:42992 turns CSI A / B (Up / Down; Shift: CSI T / S) into 0x108 / 0x104, CSI C / D (Right /
+   Left; Shift: CSI " @" / " A") into 0x102 / 0x106, and a byte with bit 7 and a digit below into the eight directions
+   (0 → 0x109, 1 → 0x105, 2 → 0x104, 3 → 0x103, 4 → 0x106, 5 → 0x100, 6 → 0x102, 7 → 0x107, 8 → 0x108, 9 → 0x101);
+   the program's keymap (CD_ASKKEYMAP, h0:42bde, CD_SETKEYMAP) sets the keypad keys (raw 0x0F 0x1D 0x1E 0x1F 0x2D 0x2E
+   0x2F 0x3D 0x3E 0x3F, keypad 0–9) to 0xB0–0xB9. The menu routine h0:29e38 gives a key above 0xFF as 0x80 + its low
+   7 bits with the flag (also any byte with bit 7 or below 0x20), the helper h0:11510 sends flagged keys to the pick. Not read: that such a key comes back from
+   the event wait h0:29cce as "no gadget" (d3 = 0; h0:4856e's tail) and which key filter is in force there (h0:295aa
+   takes 0x101–0x108, h0:29622 only Escape and backtick) `[?]`.
+   So: Up / Shift-Up / keypad 8 / keypad 7 the previous member, Down / Shift-Down / keypad 2 / keypad 1 the next, no
+   key the head; the digits' row is unflagged (it answers the menu). The joystick's 3×3 table (A4 − 0x4655: 7 8 1 /
+   6 0 2 / 5 4 3) gives the same direction numbers; where they enter the key stream is not read `[?]`. Client:
+   `PartySelection.SelectSotsbAmiga` in the helper loop under the Amiga art; on every SotSB menu with the member keys
+   (`ChoiceRequest.SotsbMemberKeys`) under the Amiga keys, Up / Down (`UpAnswer` / `DownAnswer`) and keypad 7 / 8, 1 / 2
+   (`ExploreScreen.AmigaSotsbMemberAnswer`) pick, no key gives the head and the digits' row picks nothing; Home / End and
+   the pad's shoulders stay the Client's previous / next member (rebindable), and PoR's left Shift / left Alt
+   (`ActionInput.AmigaMemberKeys`, every game's Amiga art) too: SotSB's console stream gives no code for a bare
+   qualifier, so there they are Client keys. Tests: `SotsbMemberSelectionProgramTests.The_amiga_pick_*`,
+   `SotsbCommandLineTests.Encounter_and_parley_menus_pick_a_member_under_the_amiga_art`. Read, not run in FS-UAE.
+   The pick has 21 callers (`jsr -0x7c50(a4)`); 13 have the helper's shape (flag → member line unlit h0:19196 → pick →
+   lit): h0:10e8 12b4 14d4 16aa 242a 115f4 2ebcc 306a8 3096a 318d8 319d6 3ae16 3d9e6 (0x85 only); whether each
+   reads its key through h0:29e38 is not checked `[?]`. Others pass fixed codes: h0:17b6c (0x107 → 0x87, else 0x85),
+   h0:1800a / 18026 / 180ea / 29954 (0x85, the next member after an action), h0:3ad06 / 3ad38 (key or a routine), h0:2ed50
+   (its key after other calls); which screens these are is not read, not ported `[?]` (the Client's 3D / overland
+   command line under the Amiga art is unchanged: a digit picks the head). Curse's Amiga pick
+   (h0:237a2, called by its helper h0:d74c at h0:d826) is the DOS shape: 0x85 next, 0x87 previous, any other code the
+   head; its key reader is not read, so the Client keeps PoR's Amiga digit keys there `[?]`.
+2. ~~The Take's lit words left from s161~~ **settled s162** (Part B, "The shop's and temple's Take"): the "Take:"
+   menu opens on Items after the loot's / vault's Take (the Client's already did); Shift-F1's coin list lights the
+   menu's lit word 1 / 2 (Select / Exit), ported (an extended key leaves the shared cell on SotSB's menus). Run in
+   DOSBox-X s162 beside the Client, row 24 equal in all 17 frames: the shop's Take and Shift-F1, the vault's
+   money-only Take, the opening loot's "Take:" → Money / Items. Read only, not run: the temple (the shop's code
+   path), the vault's "Take:" (no items in the test party; the loot's run is the same `0dee`) and the loot's
+   money-only list (the vault's branch of the same code).
 The human thief row (the user's question) was fixed as an original bug (user s160, `original-bugs.md`).
