@@ -299,6 +299,16 @@ public sealed record MusicAdLibDocument
     public bool Melodic { get; init; }
 }
 
+/// <summary>The title-music driver's CMS, Innovation (SID) and Covox tables (<see cref="SotsbCmsTables"/>,
+/// <see cref="SotsbSidTables"/>, <see cref="SotsbCovoxTables"/>; s170).</summary>
+public sealed record MusicCardsDocument
+{
+    public int[]? CmsFreqs { get; init; }
+    public int[]? CmsSteps { get; init; }
+    public int[]? SidFreqs { get; init; }
+    public int[]? CovoxPeriods { get; init; }
+}
+
 /// <summary>
 /// <c>audio/dos/music.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 9.5): Secret of the Silver Blades' title
 /// music, read from <c>SOUND.DAX</c>: the song file (block 2, base64) and the numbers of the music driver's code
@@ -319,6 +329,9 @@ public sealed record MusicDocument
     public int TimerDivisor { get; init; }
     /// <summary>The AdLib output's tables (absent in a module imported before s169: no AdLib then).</summary>
     public MusicAdLibDocument? AdLib { get; init; }
+    /// <summary>The CMS, Innovation and Covox outputs' tables (absent in a module imported before s170: those outputs
+    /// play the speaker then).</summary>
+    public MusicCardsDocument? Cards { get; init; }
     public SourceRef? Source { get; init; }
 
     public const string DriverSotsb13 = "sotsb-1.3";
@@ -337,6 +350,10 @@ public sealed record MusicDocument
             ? new MusicAdLibDocument { Fnums = a.Fnums, FnumSteps = a.FnumSteps, Slots = [.. a.Slots.Select(b => (int)b)],
                 Operators = a.Operators, Melodic = a.Melodic }
             : null,
+        Cards = d.Cms is null && d.Sid is null && d.Covox is null
+            ? null
+            : new MusicCardsDocument { CmsFreqs = d.Cms?.Freqs, CmsSteps = d.Cms?.Steps, SidFreqs = d.Sid?.Freqs,
+                CovoxPeriods = d.Covox?.Periods },
         Source = new SourceRef { Container = "SOUND.DAX" },
     };
 
@@ -348,8 +365,11 @@ public sealed record MusicDocument
         var adlib = AdLib is { } a
             ? new SotsbAdLibTables(a.Fnums, a.FnumSteps, [.. a.Slots.Select(b => (byte)b)], a.Operators, a.Melodic)
             : null;
+        var c = Cards;
         var d = new SotsbMusicImage(Song, SongLibrary, SpeakerPitches, TandyPitches, WholeNote, TempoDivisor, TimerDivisor,
-            adlib);
+            adlib, c is { CmsFreqs: { } cf, CmsSteps: { } cs } ? new SotsbCmsTables(cf, cs) : null,
+            c?.SidFreqs is { } sf ? new SotsbSidTables(sf) : null,
+            c?.CovoxPeriods is { } cp ? new SotsbCovoxTables(cp) : null);
         d.Validate();
         return d;
     }

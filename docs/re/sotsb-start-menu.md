@@ -306,10 +306,23 @@ anyway (h0:1bd0a): an original bug, fixed (the member stays; `original-bugs.md`)
 and ported s169, `SotsbSaveGame.AmigaRosterStem`, used by the writer under the Amiga keys) removes, one table entry
 at a time (h0:17122), the 17 characters of A4 −0x7034: space and `= + < > " [ ] . * , ? / \ : ; |` (DOS's ten and
 seven more), cuts the string to 8 and upper-cases a–z (h0:458fe through the stub A4 −0x75de). The writer runs it on
-the character's name (h0:272f0) and on the typed new file name (h0:273c0); two more callers are
-outside the writer and not read: h0:d65e (in h0:d626, a loop that builds a string from text A4 −0x7cce(0xf8ff), runs
-the filter and asks again while it is empty) and h0:2686a (code Ghidra has not analysed). So the load's roster erase
-list (`SotsbSaveGame`, only with ROSTER DELETES on) keeps DOS's stem under the Amiga keys `[?]`. So `NEW<BIE>` is a DOS stem but `NEWBIE` on the Amiga (`SotsbStartMenuFlowTests`).
+the character's name (h0:272f0) and on the typed new file name (h0:273c0). So `NEW<BIE>` is a DOS stem but `NEWBIE`
+on the Amiga (`SotsbStartMenuFlowTests`). **Its two other callers, read s170** (capstone; every `jsr`/`jmp`/`pea`/`lea`
+of its stub, `jsr`/`bsr` pc-relative and the relocations searched: these four and the stub only):
+- h0:d65e in **creation's name prompt** h0:d626 (called once, h0:f7fc): "Character name:" (h0:f8ff) through the line
+  input h0:1d39a (15 characters, upper-cased), the text copied **as typed** into the record, a copy filtered; while
+  the stem is empty and the input was not given up (h0:1ce04, A4 −0x3630) it asks again. So a name of only spaces or
+  filter characters ("...", "[?]") is refused where DOS (root:5b48) refuses only an empty one. Escape returns 0 and
+  the creation ends with nothing made (h0:f7fc → h0:f84e: the old current member back). Ported under the Amiga keys
+  (`PartyMenuFlow.SotsbCreate`).
+- h0:2686a in h0:26856, **Drop's erase** (its one caller h0:187d6, in Drop h0:18742 after the two Y answers, before
+  the removal h0:1bd0a): the name's stem, the extension "who" (h0:462d8 sets ".who"), then h0:3f200('S', file, 3):
+  mode 3 opens, closes and deletes (h0:45696, the program's only DeleteFile, reached from mode 3 alone). Ported:
+  `SotsbDrop` erases the Amiga stem's files under the Amiga keys (still only with ROSTER DELETES on; the Amiga's one
+  roster file `.who` holds what the Client's three files hold, so the three go).
+- So **the Amiga's load and save delete no roster file** (every other h0:3f200 call passes mode 0 or 1, directly or
+  through h0:3f40c): under the Amiga view the Client's save and load erase nothing, ROSTER DELETES or not
+  (`Program.cs`, the SotSB save and load hooks); DOS's erase (`tpov_00f8:0c33`) unchanged.
 
 ## 3a. Create `tpov_00ef:07c6` (OVR 0x1DD62)
 

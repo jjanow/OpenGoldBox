@@ -3,7 +3,7 @@
 1, docs/re/sound.md section 9.5) under unicorn with its song (block 2) and records what it writes to the sound ports on
 every timer interrupt.
 
-Usage: python3 sotsb_music_oracle.py GAMEDIR OUT.json [--device D] [--full] [--max N]
+Usage: python3 sotsb_music_oracle.py GAMEDIR OUT.json [--device D] [--full] [--max N] [--fixed-parts]
        (D: psnd, tsnd, adlib, cms, innov, covox or all (default); unicorn 2.x; tools/scripts/dax.py reads the file)
 
 The driver is a far-called blob: it is loaded at a paragraph (block offset 0 = CS:0100, DS = CS + 2B0h), called as
@@ -27,6 +27,11 @@ interrupts the first 16 hex digits of the SHA-1 of those lines joined by newline
 same), or the lines themselves with --full. The init's writes are kept whole. Each run also holds "stops": function 3
 called after 1, 20, 777, 3000 and 6160 interrupts (the title's end, mid-song or after it), its writes whole. The output holds port writes only; it
 goes in tests/fixtures-private all the same.
+
+--fixed-parts (s170, test rig): block 1's part reader CS:0124 patched in memory to read its size words through SS, as
+the engine plays (docs/re/original-bugs.md): CS:018E `xor ax,ax; mov [bp-24h],ax; mov [bp-26h],ax; mov [bp-22h],ax;
+mov si,10h; push ds; push ss; pop ds; nop` and CS:0201 the sum's `xor dx,dx; adc [bp-24h],dx` made `adc word
+[bp-24h],0` to free a byte for `pop ds` at CS:0220. Gives title_music_parts_fixed.json (with the stops dropped).
 """
 import hashlib
 import json
@@ -159,6 +164,24 @@ class MusicDriver:
         return struct.unpack('<I', self.uc.mem_read(CS * 16 + COUNTER, 4))[0]
 
 
+FIXED_PARTS = [
+    (0x018E, 'c746dc0000c746da0000be1000c746de0000', '31c08946dc8946da8946debe10001e161f90'),
+    (0x0201, '8b46d4d1e0050c0033d20146da1156dc8bded1e38d46e003d88b078b5e0a8907',
+     '8b46d4d1e0050c000146da8356dc008bded1e38d46e003d88b078b5e0a89071f'),
+]
+
+
+def fixed_parts(drv):
+    d = bytearray(drv)
+    for cs, old, new in FIXED_PARTS:
+        at = cs - 0x100
+        old, new = bytes.fromhex(old), bytes.fromhex(new)
+        if d[at:at + len(old)] != old:
+            raise RuntimeError('part reader not as expected at CS:%04X' % cs)
+        d[at:at + len(new)] = new
+    return bytes(d)
+
+
 def blocks(sound_dax):
     data = open(sound_dax, 'rb').read()
     entries = dax._parse_index(data, False)
@@ -228,6 +251,8 @@ def main(argv):
     game, out = args[0], args[1]
     path = next(os.path.join(game, f) for f in os.listdir(game) if f.upper() == 'SOUND.DAX')
     b = blocks(path)
+    if '--fixed-parts' in argv:
+        b[1] = fixed_parts(b[1])
     res = {'block': BLOCK, 'runs': []}
     for dev in (DEVICES if device == 'all' else [device]):
         r = run(b[1], b[2], dev, max_ints)

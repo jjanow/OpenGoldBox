@@ -7,7 +7,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Curse of the Azure Bonds Amiga v1.0's art in a module (<see cref="CotabAmigaArtImport"/>, docs/module-format.md §10
+/// Curse of the Azure Bonds Amiga v1.0's art in a module (<see cref="CotabAmigaArtImport"/>, docs/module-format.md section 10
 /// "Curse Amiga art"): laid out as the DOS blocks, EGA colour order, banks where the DOS files differ.
 /// </summary>
 public class CotabAmigaArtImportTests
@@ -40,16 +40,16 @@ public class CotabAmigaArtImportTests
     public void The_import_writes_the_Amiga_pictures_in_DOS_shape_and_the_round_trip_holds()
     {
         var (dir, report) = Module();
-        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 521 pictures under art/amiga; 3 left to DOS", StringComparison.Ordinal));
+        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 526 pictures under art/amiga; 3 left to DOS", StringComparison.Ordinal));
         Assert.Contains(report.Notes, n => n.Contains("8X8D.TLB 202: its shape (20 × 8×8) is not DOS 8x8d 202's", StringComparison.Ordinal));
         var module = GameModule.Open(dir);
         var check = CotabAmigaArtImport.Check(CotabAmigaArtFactAttribute.Dir!, module);
         Assert.Empty(check.Mismatches);
-        Assert.Equal(521, check.Checked["AMIGA ART"]);
+        Assert.Equal(526, check.Checked["AMIGA ART"]);
 
         var art = module.Modules.Main.Manifest.Art!;
         Assert.Equal(["dos", "amiga"], art.Variants);
-        Assert.Equal(["combatGround", "icon", "picture", "portrait", "sprite", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["combatGround", "icon", "picture", "portrait", "sprite", "title", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
         Assert.All(art.Defaults.Values, v => Assert.Equal("amiga", v));
         Assert.Contains(report.Inputs, i => i.File == "amiga/DISKB/PIC.TLB");
 
@@ -61,7 +61,28 @@ public class CotabAmigaArtImportTests
         Assert.Equal(3, Count("sky"));
         Assert.Equal(43, Count("sprit"));
         Assert.Contains(report.Notes, n => n.StartsWith("  amiga sprite clipped to DOS's frame: SPRIT.TLB", StringComparison.Ordinal));
-        Assert.False(Directory.Exists(Path.Combine(dir, "art", "amiga", "title")));
+        Assert.Equal(5, Count("title"));
+        Assert.Contains(report.Inputs, i => i.File == "amiga/DISKB/TITLE.TLB");
+    }
+
+    /// <summary>
+    /// The title pictures (TITLE.TLB, s170): each page of the Amiga introduction h0:21242 composed from the module's
+    /// blocks the Client's way (block 3 at cell (6, 11) and block 4 at (0, 11) over block 2) equals the FS-UAE frame of
+    /// that page colour for colour (tests/fixtures-private/cotab/amiga-v1.0-title, A500 PAL, Kickstart 1.3, no input).
+    /// </summary>
+    [CotabAmigaArtFact(dos: true)]
+    public void The_title_pages_equal_the_FS_UAE_frames()
+    {
+        var module = GameModule.Open(Module().Dir);
+        var dos3 = module.Picture("TITLE", 3)![0];
+        var a3 = module.Art("TITLE", 3, PorArtChoice.Amiga)!;
+        Assert.Equal("amiga", a3.Variant);
+        Assert.True(a3.DosLayout);
+        Assert.Equal((dos3.Width, dos3.Height), (a3.Frames[0].Width, a3.Frames[0].Height)); // 240×112, the tile 240×105 inside
+        Assert.Null(module.Picture("TITLE", 5)); // the Amiga's own page has no DOS block: Original DOS has none
+        Assert.Null(module.Art("TITLE", 5, PorArtChoice.Dos));
+        Assert.Equal((320, 200), (module.Art("TITLE", 5, PorArtChoice.Best)!.Frames[0].Width, module.Art("TITLE", 5, PorArtChoice.Best)!.Frames[0].Height));
+        AmigaTitleFrames.AssertPages(module, "cotab/amiga-v1.0-title", (6, 11), (0, 11), exactColours: true);
     }
 
     [CotabAmigaArtFact(dos: true)]
@@ -155,13 +176,14 @@ public class CotabAmigaArtImportTests
                     if (wa.Items[k][i] == 13)
                         same++;
                 }
-        // Set 3's tiles are DOS's drawings but for a few redrawn pixels (re/cotab-amiga-art.md §5: 1217 of 1221 exact).
+        // Set 3's tiles are DOS's drawings but for a few redrawn pixels (re/cotab-amiga-art.md section 5: 1217 of 1221 exact).
         Assert.True(holes > 0);
         Assert.InRange(same, holes * 99 / 100, holes);
 
-        // Sprites and the title stay DOS under every setting.
-        Assert.Equal("dos", module.Art("SPRIT1", 3, PorArtChoice.Amiga)?.Variant ?? "dos");
-        Assert.Equal("dos", module.Art("TITLE", 1, PorArtChoice.Amiga)!.Variant);
+        // The title is the Amiga's under Best and Amiga (s170), DOS's under Original DOS.
+        Assert.Equal("amiga", module.Art("TITLE", 1, PorArtChoice.Amiga)!.Variant);
+        Assert.Equal("amiga", module.Art("TITLE", 2, PorArtChoice.Best)!.Variant);
+        Assert.Equal("dos", module.Art("TITLE", 1, PorArtChoice.Dos)!.Variant);
     }
 
     [CotabAmigaArtFact(dos: true)]

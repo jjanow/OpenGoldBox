@@ -22,7 +22,8 @@ public sealed class SotsbTitleScreen : IScreen
     private readonly Func<TimeSpan> _clock;
     private bool _clicked, _left;
 
-    /// <param name="blocks">TITLE blocks 1–4 (index 0–3), null where missing.</param>
+    /// <param name="blocks">TITLE blocks 1–4 (index 0–3), null where missing; a fifth, the Amiga's own page, when given
+    /// and not null, is shown after the credits (<see cref="SotsbTitleStep.AmigaCredits"/>).</param>
     /// <param name="bases">Each block's palette run.</param>
     /// <param name="text">The credits' texts by number (<c>PartyMsg.SotsbCredit</c>n).</param>
     /// <param name="music">The music plays: the waits run on the fast DOS clock (<see cref="SotsbTitle"/>).</param>
@@ -41,14 +42,14 @@ public sealed class SotsbTitleScreen : IScreen
             clock = () => sw.Elapsed;
         }
         _clock = clock;
-        _title = new SotsbTitle(music);
+        _title = new SotsbTitle(music, _blocks.Length > 4 && _blocks[4] is not null);
         _title.Advance(_clock());
     }
 
     public SotsbTitleStep Step => _title.Step;
 
     /// <summary>True when the module lacks the pictures or the credits' texts: the caller opens the menu directly.</summary>
-    public bool Empty => _blocks.Any(b => b is null) || _font is null
+    public bool Empty => _blocks.Take(4).Any(b => b is null) || _blocks.Length < 4 || _font is null
         || Enumerable.Range(0, SotsbTitle.CreditTexts).Any(i => _text(i) is null);
 
     public GameAction? MapClick(ScreenClick click)
@@ -97,6 +98,10 @@ public sealed class SotsbTitleScreen : IScreen
                 break;
             case SotsbTitleStep.Credits when font is not null:
                 DrawCredits(f, font, text);
+                break;
+            case SotsbTitleStep.AmigaCredits when blocks.Count > 4:
+                // h0:21daa: the page over the Amiga's credits screen (its stone frame, not imported: cleared here)
+                Blit(f, blocks[4], bases[4], 0, 0);
                 break;
         }
     }

@@ -136,7 +136,8 @@ public class SotsbQolTests
         Assert.Equal("ENLARGE", t[0x0C].Name);
         Assert.Equal("GIANT STRENGTH", t[0x71].Name);              // :38bd, spell 59 (a placeholder name): read s169
         Assert.Equal(("NO EFFECT", EffectKind.Neutral), (t[0x59].Name, t[0x59].Kind)); // :2b94: a dead write (s169)
-        Assert.True(EffectLabels.IsResistanceIn(t, 0x5A));         // IMMUNE WPN 128
+        Assert.True(EffectLabels.IsResistanceIn(t, 0x5A));         // the giant slug's (MON1SPC block 42)
+        Assert.Equal("IMMUNE BLUNT", t[0x5A].Name);                // ITEMS byte 7 bit 7: the blunt weapons (s170)
         // The type-flag bits by the creatures carrying them and the Rule Book (s169): no "TYPE n" left.
         Assert.Equal("SUMMONED HIT-7", t[0x04].Name);              // Dispel Evil's AC 7 vs summoned (0x15D bit 0)
         Assert.Equal("GIANTS HIT -4", t[0x2F].Name);               // the dwarf's dodge (0x15D bit 2)

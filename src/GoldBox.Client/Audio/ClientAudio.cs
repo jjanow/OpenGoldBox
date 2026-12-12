@@ -68,6 +68,9 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
         "tandy-early" or "pcjr" => ClientSoundDevice.TandyEarly,
         "amiga" => ClientSoundDevice.Amiga,
         "adlib" or "a" => ClientSoundDevice.AdLib,
+        "cms" or "gameblaster" or "game-blaster" => ClientSoundDevice.Cms,
+        "innovation" or "innov" or "sid" => ClientSoundDevice.Innovation,
+        "covox" => ClientSoundDevice.Covox,
         _ => null,
     };
 
@@ -79,6 +82,9 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
         ClientSoundDevice.TandyEarly => "tandy-early",
         ClientSoundDevice.Amiga => "amiga",
         ClientSoundDevice.AdLib => "adlib",
+        ClientSoundDevice.Cms => "cms",
+        ClientSoundDevice.Innovation => "innovation",
+        ClientSoundDevice.Covox => "covox",
         _ => "off",
     };
 
@@ -139,8 +145,10 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
             _player = device switch
             {
                 // AdLib: the effects on the speaker, as SotSB's mode 2 sends them (docs/re/sound.md section 9.1); the
-                // AdLib plays SotSB's title music only (ClientAudio.Sotsb)
-                ClientSoundDevice.Speaker or ClientSoundDevice.AdLib => _sound!.Player(PcSoundDevice.Speaker, SampleRate),
+                // AdLib plays SotSB's title music only (ClientAudio.Sotsb). CMS, Innovation, Covox: likewise (SotSB's
+                // set-up has no effects for them; the speaker's)
+                ClientSoundDevice.Speaker or ClientSoundDevice.AdLib or ClientSoundDevice.Cms or ClientSoundDevice.Innovation
+                    or ClientSoundDevice.Covox => _sound!.Player(PcSoundDevice.Speaker, SampleRate),
                 ClientSoundDevice.Tandy => _sound!.Player(PcSoundDevice.Tandy, SampleRate),
                 ClientSoundDevice.TandyEarly => _sound!.Player(PcSoundDevice.Tandy, SampleRate, TandyChip.Sn76496),
                 _ => null,

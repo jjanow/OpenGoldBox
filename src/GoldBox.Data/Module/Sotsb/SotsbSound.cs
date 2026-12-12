@@ -113,6 +113,39 @@ public static class SotsbSound
         return tables;
     }
 
+    // The CMS, Innovation and Covox outputs' tables (s170), each optional: a driver without one has no such output.
+    // 1D2E: mov bx,0Ch; cwd; idiv bx; mov bx,dx; shl bx,1; mov ax,[bx+FREQS]; mov [bp-8],ax; mov ax,[bp+4]; mov dx,6;
+    // mul dx; mov bx,ax; mov al,[bx+...]; cbw; mov bx,[bp+4]; shl bx,1; mul word [bx+STEPS]
+    private static readonly int[] CmsCode = [0xBB, 0x0C, 0x00, 0x99, 0xF7, 0xFB, 0x8B, 0xDA, 0xD1, 0xE3, 0x8B, 0x87, X, X,
+        0x89, 0x46, 0xF8, 0x8B, 0x46, 0x04, 0xBA, 0x06, 0x00, 0xF7, 0xE2, 0x8B, 0xD8, 0x8A, 0x87, X, X, 0x98, 0x8B, 0x5E,
+        0x04, 0xD1, 0xE3, 0xF7, 0xA7, X, X];
+    // 17EA: mov bx,[bp-8]; shl bx,1; mov ax,[bx+FREQS]; mov cl,[bp-0Ah]; shl ax,cl
+    private static readonly int[] SidCode = [0x8B, 0x5E, 0xF8, 0xD1, 0xE3, 0x8B, 0x87, X, X, 0x8A, 0x4E, 0xF6, 0xD3, 0xE0];
+    // 0D80: mov bx,dx; shl bx,1; mov ax,[bx+PERIODS]; push ax; mov ax,[bp+6]; mov bx,0Ch; cwd; idiv bx; mov cl,al;
+    // add cl,0FEh
+    private static readonly int[] CovoxCode = [0x8B, 0xDA, 0xD1, 0xE3, 0x8B, 0x87, X, X, 0x50, 0x8B, 0x46, 0x06, 0xBB, 0x0C,
+        0x00, 0x99, 0xF7, 0xFB, 0x8A, 0xC8, 0x80, 0xC1, 0xFE];
+
+    private static int[]? TableAt(byte[] driver, int ds, int[] code, int operand)
+    {
+        int at = Find(driver, code);
+        if (at < 0)
+            return null;
+        int offset = driver[at + operand] | driver[at + operand + 1] << 8;
+        if (ds + offset < 0 || ds + offset + 24 > driver.Length)
+            return null;
+        return [.. Enumerable.Range(0, 12).Select(k => driver[ds + offset + 2 * k] | driver[ds + offset + 2 * k + 1] << 8)];
+    }
+
+    private static SotsbCmsTables? CmsFrom(byte[] driver, int ds) =>
+        TableAt(driver, ds, CmsCode, 12) is { } f && TableAt(driver, ds, CmsCode, 39) is { } s ? new SotsbCmsTables(f, s) : null;
+
+    private static SotsbSidTables? SidFrom(byte[] driver, int ds) =>
+        TableAt(driver, ds, SidCode, 7) is { } f ? new SotsbSidTables(f) : null;
+
+    private static SotsbCovoxTables? CovoxFrom(byte[] driver, int ds) =>
+        TableAt(driver, ds, CovoxCode, 6) is { } p ? new SotsbCovoxTables(p) : null;
+
     private static int Find(byte[] code, int[] pattern)
     {
         for (int i = 0; i + pattern.Length <= code.Length; i++)
@@ -152,7 +185,7 @@ public static class SotsbSound
             || !song.AsSpan(library, 4).SequenceEqual("SLBR"u8))
             return null;
         var image = new SotsbMusicImage(song, library, speaker, tandy, Word(3), Word(4), driver[t] | driver[t + 4] << 8,
-            AdLibFrom(driver, ds));
+            AdLibFrom(driver, ds), CmsFrom(driver, ds), SidFrom(driver, ds), CovoxFrom(driver, ds));
         try
         {
             image.Validate();

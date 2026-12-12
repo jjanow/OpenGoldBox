@@ -80,6 +80,21 @@ public class SotsbStartMenuFlowTests
     }
 
     [Fact]
+    public void Under_the_Amiga_art_the_Amiga_page_follows_the_credits_on_the_Amigas_clock()
+    {
+        // h0:21be4: after the credits, TITLE.TLB tile 5 and h0:218fa(10): ten seconds, not the fast DOS clock
+        var t = new SotsbTitle(music: true, amigaPage: true);
+        t.Advance(TimeSpan.Zero);
+        t.Advance(TimeSpan.FromSeconds(3.75 + 12.5 + 12.5 + 15 + 20 + 0.01));
+        Assert.Equal(SotsbTitleStep.AmigaCredits, t.Step);
+        t.Advance(TimeSpan.FromSeconds(63.75 + 9.9));
+        Assert.Equal(SotsbTitleStep.AmigaCredits, t.Step);
+        t.Advance(TimeSpan.FromSeconds(63.75 + 10.01));
+        Assert.Equal(SotsbTitleStep.Done, t.Step);
+        Assert.False(t.EndedByKey);
+    }
+
+    [Fact]
     public void The_title_waits_run_four_times_fast_with_the_music_and_a_key_ends_it()
     {
         var t = new SotsbTitle(music: true);
@@ -228,6 +243,77 @@ public class SotsbStartMenuFlowTests
                 Assert.Equal(2, Directory.GetFiles(roster, "*.WHO").Length - 1); // the two old records and NEWBIE's
                 Assert.DoesNotContain(flow.Party.Members, m => m.Name == names[0]);
                 Assert.Contains(flow.Party.Members, m => m.Name == names[1]);
+            }
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// The Amiga's other two users of the stem filter h0:1714a (read s170): creation's name prompt h0:d626 asks again
+    /// while the typed name's stem is empty (the name itself kept as typed) and ends the creation on Escape; Drop's
+    /// erase h0:26856 deletes the Amiga stem's file (DOS's stem keeps the "+": "A+B").
+    /// </summary>
+    [SotsbDataFact]
+    public void Amiga_create_refuses_an_empty_stem_and_drop_erases_the_amiga_stem()
+    {
+        var temp = Directory.CreateTempSubdirectory("goldbox-sotsb-amiga-stem-");
+        try
+        {
+            var answers = new Queue<object?>();
+            var asked = new List<PlayerRequest>();
+            var menus = new List<(int Current, IReadOnlyList<string> Rows, string? Prompt, bool Amiga)>();
+            string roster = Path.Combine(temp.FullName, "characters");
+            using (var runner = new ScriptRunner())
+            {
+                var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => { });
+                answers.Enqueue(new Entry(SotsbMenuEntry.Create));
+                answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // human
+                answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // male
+                answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // fighter
+                answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the first alignment
+                answers.Enqueue(1);                                        // reroll: no
+                answers.Enqueue("...");                                    // stem empty: asked again
+                answers.Enqueue("[?]");                                    // again
+                answers.Enqueue(null);                                     // Escape: the creation ends
+                try
+                {
+                    flow.Run();
+                }
+                catch (InvalidOperationException)
+                {
+                    // the scripted answers ran out on the menu
+                }
+                var names = asked.OfType<TextRequest>().ToList();
+                Assert.Equal(3, names.Count);
+                Assert.All(names, t => Assert.True(t.MaxLength == 15 && t.EscapeGivesUp));
+                Assert.Empty(flow.Party.Members);
+                Assert.False(Directory.Exists(roster) && Directory.EnumerateFiles(roster).Any());
+            }
+            answers.Clear();
+            asked.Clear();
+            Directory.CreateDirectory(roster);
+            foreach (var stem in new[] { "AB", "A+B" })
+                File.WriteAllBytes(Path.Combine(roster, stem + ".WHO"), [1]);
+            using (var runner = new ScriptRunner())
+            {
+                var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => { }, rosterDeletes: true);
+                answers.Enqueue(new Entry(SotsbMenuEntry.Load));
+                answers.Enqueue(0);                                        // slot A
+                answers.Enqueue(new Entry(SotsbMenuEntry.Drop, Rename: "A+B"));
+                answers.Enqueue(0);                                        // Drop A+B forever? yes
+                answers.Enqueue(0);                                        // Are you sure? yes
+                try
+                {
+                    flow.Run();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                Assert.DoesNotContain(flow.Party.Members, m => m.Name == "A+B");
+                Assert.Equal(["A+B.WHO"], Directory.GetFiles(roster).Select(Path.GetFileName));
             }
         }
         finally
@@ -419,7 +505,7 @@ public class SotsbStartMenuFlowTests
 
     /// <summary>An answer to the start menu by entry: the row is found among the Amiga's enabled entries; with
     /// <paramref name="MakeNpc"/> the current member is made an NPC first (record 0xFF bit 7, the Amiga's +0x9a).</summary>
-    private sealed record Entry(SotsbMenuEntry E, bool MakeNpc = false);
+    private sealed record Entry(SotsbMenuEntry E, bool MakeNpc = false, string? Rename = null);
 
     /// <summary>
     /// A SotSB flow under the Amiga keys on the real game (slot A is the game folder's SAVGAM A), its questions answered
@@ -428,7 +514,7 @@ public class SotsbStartMenuFlowTests
     /// </summary>
     private static PartyMenuFlow AmigaFlow(ScriptRunner runner, string saves, Queue<object?> answers, List<PlayerRequest> asked,
         List<(int Current, IReadOnlyList<string> Rows, string? Prompt, bool Amiga)> menus, Action quit, List<PorGame?>? gameAtMenu = null,
-        IReadOnlyDictionary<string, string>? texts = null)
+        IReadOnlyDictionary<string, string>? texts = null, bool rosterDeletes = false)
     {
         var content = new SotsbGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -457,6 +543,8 @@ public class SotsbStartMenuFlowTests
                 int pcs = party.Members.Count(c => !SotsbStartMenu.RemoveDrops(c)); // as the menu counted them
                 if (e.MakeNpc)
                     party.Current!.Record[0xFF] |= 0x80;
+                if (e.Rename is { } rename)
+                    party.Current!.Name = rename;
                 var on = new[] { false, true }.Select(t => SotsbStartMenu.AmigaEnabled(party.Current is not null, t, pcs))
                     .First(en => en.Count(b => b) == pick.Rows.Count);
                 int row = Enumerable.Range(0, SotsbStartMenu.Count).Where(i => on[i]).ToList().IndexOf((int)e.E);
@@ -479,6 +567,7 @@ public class SotsbStartMenuFlowTests
                 ProgramDs = ds,
                 Recalc = recalc,
                 AmigaKeys = () => true,
+                RosterDeletes = () => rosterDeletes,
                 Texts = texts ?? new Dictionary<string, string>(),
             },
             SaveSlots = () => ['A'],

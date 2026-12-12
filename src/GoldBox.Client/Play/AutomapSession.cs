@@ -208,7 +208,7 @@ public sealed class AutomapSession
     /// and beside it the title and the notes (ID, square, text), in EGA colours and the small font.
     /// </summary>
     public static IndexedFrame ExportFrame(int id, AreaMap map, AutomapMapRecord? record, bool reveal, (int X, int Y, int Facing)? party,
-        AutomapOverlay overlay)
+        AutomapOverlay overlay, GoldBox.Core.Ecl.Profiles.EclAreaLoopRules? rules = null)
     {
         var lines = new List<(string Text, byte Colour)> { ($"MAP {id}", AutomapRender.White), ("", 0) };
         const int wrap = 29;
@@ -231,7 +231,7 @@ public sealed class AutomapSession
     /// 8 pixels, the party's arrow when it is there, and the title and notes below.
     /// </summary>
     public static IndexedFrame ExportStitchedFrame(int area, AutomapStitchedRecord record, bool reveal, (int X, int Y, int Facing)? party,
-        AutomapOverlay overlay)
+        AutomapOverlay overlay, GoldBox.Core.Ecl.Profiles.EclAreaLoopRules? rules = null)
     {
         const int cell = 8, n = AutomapStitchedRecord.Size;
         int x0 = n, y0 = n, x1 = -1, y1 = -1;
@@ -242,7 +242,7 @@ public sealed class AutomapSession
         if (x1 < 0)
             (x0, y0, x1, y1) = (0, 0, 0, 0);
         int w = x1 - x0 + 1, h = y1 - y0 + 1;
-        var lines = new List<(string Text, byte Colour)> { ($"{AutomapTracker.AreaName(area)}  SQUARES {x0},{y0} TO {x1},{y1}", AutomapRender.White) };
+        var lines = new List<(string Text, byte Colour)> { ($"{AutomapTracker.AreaName(area, rules)}  SQUARES {x0},{y0} TO {x1},{y1}", AutomapRender.White) };
         foreach (var (x, y, note) in record.Notes)
             lines.Add(($"{(note.Id.Length > 0 ? note.Id : "*")} {x},{y} {note.Text}", AutomapRender.LightMagenta));
         int width = Math.Max(320, 8 + w * cell), height = 8 + h * cell + 6 + lines.Count * 7 + 4;
@@ -258,7 +258,7 @@ public sealed class AutomapSession
     {
         var here = StitchedHere(g);
         (int, int, int)? party = here is var (a, x, y, f) && a == area ? (x, y, f) : null;
-        var frame = State.Read(s => s.Stitched(area) is { } r ? ExportStitchedFrame(area, r, _settings.AutomapReveal, party, Overlay) : null)
+        var frame = State.Read(s => s.Stitched(area) is { } r ? ExportStitchedFrame(area, r, _settings.AutomapReveal, party, Overlay, g.Vm.Profile.AreaLoop) : null)
             ?? throw new IOException($"area {area} not recorded");
         Directory.CreateDirectory(ExportFolder);
         var path = Path.Combine(ExportFolder, string.Create(CultureInfo.InvariantCulture,

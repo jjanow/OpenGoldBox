@@ -9,9 +9,9 @@ namespace GoldBox.Client.Screens;
 /// The main menu's title pictures (backlog step 17): each game's own title, read from the module the player's Client
 /// already imported into the cache (<see cref="PorModuleCache.Find"/>: nothing is imported here, so a game not played
 /// yet with this build shows none). Pool of Radiance under Best / Amiga with its Amiga folder: the Amiga intro's
-/// painting (<c>art/amiga/intro/0/1</c>, as <see cref="Play.ClientArt.Title"/>); otherwise DOS TITLE block 2, the title
-/// screen of every game (Curse's and SotSB's Amiga TITLE.TLB is not imported, docs/re/cotab-amiga-art.md and
-/// sotsb-amiga-art.md).
+/// painting (<c>art/amiga/intro/0/1</c>, as <see cref="Play.ClientArt.Title"/>); Curse and SotSB under Best / Amiga
+/// with their Amiga folder: TITLE block 2 from the Amiga's TITLE.TLB (docs/re/cotab-amiga-art.md section 6a,
+/// sotsb-amiga-art.md section 5a); otherwise DOS TITLE block 2, the title screen of every game.
 /// </summary>
 public static class MenuTitles
 {
@@ -58,13 +58,17 @@ public static class MenuTitles
     }
 
     /// <summary>The title picture in <paramref name="content"/>: the Amiga painting (any setting but Original DOS) when
-    /// the module has it, else DOS TITLE block 2.</summary>
+    /// the module has it, else TITLE block 2 in the variant <paramref name="choice"/> picks (Curse's and SotSB's Amiga
+    /// block when imported), else DOS TITLE block 2.</summary>
     public static PorArtImage? Pick(IGameContent content, PorArtChoice choice)
     {
         if (choice != PorArtChoice.Dos
             && content.Art(PorAmigaArt.IntroContainer.ToUpperInvariant(), PorAmigaArt.TitleId, PorArtChoice.Amiga)
                 is { Variant: not "dos", Frames: [{ Items.Count: > 0 }, ..] } amiga)
             return amiga;
+        if (choice != PorArtChoice.Dos
+            && content.Art(Play.ClientArt.IntroContainer, DosTitleBlock, choice) is { Variant: not "dos", Frames: [{ Items.Count: > 0 }, ..] } title)
+            return title;
         return content.Art(Play.ClientArt.IntroContainer, DosTitleBlock, PorArtChoice.Dos)
             is { Frames: [{ Items.Count: > 0 }, ..] } dos ? dos : null;
     }

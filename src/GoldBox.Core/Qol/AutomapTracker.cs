@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 
 namespace GoldBox.Core.Qol;
@@ -59,9 +60,14 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         var p = loop.Memory.Position;
         if (StitchedPlace(loop) is var (area, place))
         {
-            state.RecordStitched(area, map, p.X, p.Y, p.Facing, place);
+            int pass = loop.Vm.Profile.AreaLoop.StitchedPassWalls?.GetValueOrDefault(loop.Vm.CurrentScript) ?? 0;
+            state.RecordStitched(area, map, p.X, p.Y, p.Facing, place, pass);
             return;
         }
+        // Curse: in a stitched script nothing goes onto the 16 × 16 map's record (a pair off the big map, or a step
+        // command whose pair is not counted yet).
+        if (InStitchedScript(loop) && loop.Vm.Profile.AreaLoop.StitchedPair is { Outside: null })
+            return;
         state.Record(map, p.X, p.Y, p.Facing, loop.AreaMapKept);
     }
 
@@ -79,16 +85,20 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     public (int Area, StitchPlacement Place)? StitchedPlace(AreaLoop loop)
     {
         var rules = loop.Vm.Profile.AreaLoop;
-        if (rules.StitchedScripts is not { } scripts || rules.AreaMapOnCell is not { } cell
+        if (rules.StitchedScripts is not { } scripts || rules.StitchedPair is not { } pair
             || !scripts.TryGetValue(loop.Vm.CurrentScript, out bool turns))
             return null;
-        int bx = loop.Memory.Read(cell), by = loop.Memory.Read((ushort)(cell + 1));
-        if (bx == 0xFF || by == 0xFF || bx >= AutomapStitchedRecord.Size || by >= AutomapStitchedRecord.Size)
+        // Curse counts the step into the pair in vector 1, after the step's redraw: wait for the command's end.
+        if (pair.CountedAfterStep && loop.StepCommandRunning)
             return null;
-        int area = AreaKey(loop), rot = turns ? loop.Memory.Read((ushort)(cell + 2)) & 3 : 0;
+        if (PairHere(loop, pair) is not var (bx, by))
+            return null;
+        int area = AreaKey(loop), rot = turns && pair.Turn is { } t ? loop.Memory.Read(t) & 3 : 0;
         var p = loop.Memory.Position;
         int x = p.X, y = p.Y;
-        var place = StitchPlacement.Through(x, y, bx, by, rot);
+        var place = rules.StitchedOffsets?.TryGetValue(loop.Vm.CurrentScript, out var fixedAt) == true
+            ? new StitchPlacement(fixedAt.X, fixedAt.Y, 0) // the map's own place: block 81's escorts write a pair a row off (s170)
+            : StitchPlacement.Through(x, y, bx, by, rot);
         if (_last is { } l && l.Area == area && l.Rotation == rot)
         {
             int dx = x - l.X, dy = y - l.Y;
@@ -101,17 +111,37 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         return (area, place);
     }
 
-    /// <summary>The stitched map's key: the script, or for a script of several levels script × 1000 + the level.</summary>
+    /// <summary>The pair, or null when it is off the big map (SotSB's 255: outside it; Curse: walked off its edge).</summary>
+    private static (int X, int Y)? PairHere(AreaLoop loop, StitchedPairCells pair)
+    {
+        int bx = loop.Memory.Read(pair.X), by = loop.Memory.Read(pair.Y);
+        if (bx == pair.Outside || by == pair.Outside || bx >= AutomapStitchedRecord.Size || by >= AutomapStitchedRecord.Size)
+            return null;
+        return (bx, by);
+    }
+
+    private static bool InStitchedScript(AreaLoop loop) =>
+        loop.Vm.Profile.AreaLoop.StitchedScripts?.ContainsKey(loop.Vm.CurrentScript) == true;
+
+    /// <summary>The stitched map's key: the script, or for a script of several big maps script × 1000 + its cell
+    /// (<see cref="EclAreaLoopRules.StitchedLevels"/>).</summary>
     private static int AreaKey(AreaLoop loop)
     {
         int script = loop.Vm.CurrentScript;
-        return loop.Vm.Profile.AreaLoop.StitchedLevels is var (scripts, cell) && scripts.Contains(script)
-            ? script * 1000 + (loop.Memory.Read(cell) & 0xFF)
+        return loop.Vm.Profile.AreaLoop.StitchedLevels?.GetValueOrDefault(script) is { Word: not null } level
+            ? script * 1000 + (loop.Memory.Read(level.Cell) & 0xFF)
             : script;
     }
 
-    /// <summary>The name of a stitched map's key: "AREA 32", "AREA 49 LEVEL 3".</summary>
-    public static string AreaName(int area) => area >= 1000 ? $"AREA {area / 1000} LEVEL {area % 1000}" : $"AREA {area}";
+    /// <summary>The name of a stitched map's key: "AREA 32", "AREA 49 LEVEL 3" (SotSB), "AREA 21 PART 1" (Curse; the
+    /// cell's <see cref="StitchedLevelCell"/> word and shown number).</summary>
+    public static string AreaName(int area, EclAreaLoopRules? rules = null)
+    {
+        if (area < 1000)
+            return $"AREA {area}";
+        var level = rules?.StitchedLevels?.GetValueOrDefault(area / 1000) ?? new StitchedLevelCell(0, "LEVEL");
+        return $"AREA {area / 1000} {level.Word ?? "LEVEL"} {area % 1000 + level.Shown}";
+    }
 
     /// <summary>The party on its stitched area's big map (square and facing), or null outside one; the placement of
     /// the last record (<see cref="RecordNow"/> runs first when the screen opens).</summary>
@@ -122,8 +152,8 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
             if (_loop is not { } loop || _last is not { } l || !loop.InView3D)
                 return null;
             var rules = loop.Vm.Profile.AreaLoop;
-            if (rules.StitchedScripts is not { } scripts || !scripts.ContainsKey(loop.Vm.CurrentScript)
-                || l.Area != AreaKey(loop) || rules.AreaMapOnCell is not { } cell || loop.Memory.Read(cell) == 0xFF)
+            if (!InStitchedScript(loop) || l.Area != AreaKey(loop) || rules.StitchedPair is not { } pair
+                || PairHere(loop, pair) is null)
                 return null;
             var p = loop.Memory.Position;
             var (x, y) = l.Place.Big(p.X, p.Y);

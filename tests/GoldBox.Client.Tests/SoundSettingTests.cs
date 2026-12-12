@@ -22,7 +22,10 @@ public class SoundSettingTests
         Assert.Equal("off", ClientOptions.Parse(["--sound", "off"]).Sound);
         Assert.Null(ClientOptions.Parse([]).Sound);
         Assert.Equal("adlib", ClientOptions.Parse(["--sound", "AdLib"]).Sound);
-        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--sound", "cms"]));
+        Assert.Equal("cms", ClientOptions.Parse(["--sound", "CMS"]).Sound);
+        Assert.Equal("innovation", ClientOptions.Parse(["--sound", "innov"]).Sound);
+        Assert.Equal("covox", ClientOptions.Parse(["--sound", "Covox"]).Sound);
+        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--sound", "gus"]));
     }
 
     [Fact]
@@ -31,6 +34,9 @@ public class SoundSettingTests
         Assert.Equal(SotsbMusicDevice.Speaker, ClientAudio.TitleMusicDevice(ClientSoundDevice.Speaker));
         Assert.Equal(SotsbMusicDevice.Tandy, ClientAudio.TitleMusicDevice(ClientSoundDevice.TandyEarly));
         Assert.Equal(SotsbMusicDevice.AdLib, ClientAudio.TitleMusicDevice(ClientSoundDevice.AdLib));
+        Assert.Equal(SotsbMusicDevice.Cms, ClientAudio.TitleMusicDevice(ClientSoundDevice.Cms));
+        Assert.Equal(SotsbMusicDevice.Innovation, ClientAudio.TitleMusicDevice(ClientSoundDevice.Innovation));
+        Assert.Equal(SotsbMusicDevice.Covox, ClientAudio.TitleMusicDevice(ClientSoundDevice.Covox));
         Assert.Null(ClientAudio.TitleMusicDevice(ClientSoundDevice.Amiga));
         Assert.Null(ClientAudio.TitleMusicDevice(null));
     }
@@ -78,19 +84,32 @@ public class SoundSettingTests
         Assert.Equal("SOUND: ADLIB", sound.Row);
         Assert.Equal(("SILVER BLADES' TITLE MUSIC ON THE", "ADLIB, EFFECTS ON THE PC SPEAKER."), sound.Explanation);
         sound.Step(forward: true);
+        Assert.Equal("cms", settings.Sound);
+        Assert.Equal("SOUND: CMS (GAME BLASTER)", sound.Row);
+        sound.Step(forward: true);
+        Assert.Equal("innovation", settings.Sound);
+        sound.Step(forward: true);
+        Assert.Equal("covox", settings.Sound);
+        Assert.Equal("SOUND: COVOX SOUND MASTER", sound.Row);
+        sound.Step(forward: true);
         Assert.Equal("off", settings.Sound);
         sound.ToggleMute();
         Assert.Equal("SOUND: OFF", sound.Row);
+        sound.Step(forward: false);
+        Assert.Equal("covox", settings.Sound);
+        sound.Step(forward: false);
+        sound.Step(forward: false);
         sound.Step(forward: false);
         Assert.Equal("adlib", settings.Sound);
         sound.Step(forward: false);
         Assert.Equal("tandy-early", settings.Sound);
         sound.Step(forward: false);
         Assert.Equal("tandy", settings.Sound);
-        Assert.Equal(7, saves);
+        Assert.Equal(13, saves);
         Assert.Equal([ClientSoundDevice.Tandy, null, ClientSoundDevice.Tandy, ClientSoundDevice.TandyEarly,
-            ClientSoundDevice.AdLib, null, ClientSoundDevice.AdLib, ClientSoundDevice.TandyEarly, ClientSoundDevice.Tandy],
-            modes);
+            ClientSoundDevice.AdLib, ClientSoundDevice.Cms, ClientSoundDevice.Innovation, ClientSoundDevice.Covox, null,
+            ClientSoundDevice.Covox, ClientSoundDevice.Innovation, ClientSoundDevice.Cms, ClientSoundDevice.AdLib,
+            ClientSoundDevice.TandyEarly, ClientSoundDevice.Tandy], modes);
         foreach (var d in Enum.GetValues<ClientSoundDevice>())
         {
             settings.Sound = ClientAudio.Word(d);

@@ -90,7 +90,7 @@ public sealed record ClientOptions
     /// MANAGER row starts the Client again this way).</summary>
     public bool Characters { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|adlib|cms|innovation|covox|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -131,7 +131,7 @@ public sealed record ClientOptions
                 "--characters" => o with { Characters = true },
                 "--sound" => Next() is var sw && (Audio.ClientAudio.Parse(sw) is not null || sw.Equals("off", StringComparison.OrdinalIgnoreCase))
                     ? o with { Sound = Audio.ClientAudio.Word(Audio.ClientAudio.Parse(sw)) }
-                    : throw new ArgumentException($"--sound {sw}: use speaker, adlib, tandy, tandy-early, amiga or off"),
+                    : throw new ArgumentException($"--sound {sw}: use speaker, adlib, cms, innovation, covox, tandy, tandy-early, amiga or off"),
                 "--anim-speed" => Next() is var aw && Play.AnimationTiming.Parse(aw) is { } anim
                     ? o with { AnimationSpeed = anim }
                     : throw new ArgumentException($"--anim-speed {aw}: use slowest, slower, original, faster, fastest or instant"),

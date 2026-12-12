@@ -7,10 +7,11 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Screens;
 
 /// <summary>
-/// Curse's introduction (<c>tpov_0039:0632</c>, docs/re/cotab-start-menu.md §1a; Core <see cref="CotabIntro"/>) before
+/// Curse's introduction (<c>tpov_0039:0632</c>, docs/re/cotab-start-menu.md section 1a; Core <see cref="CotabIntro"/>) before
 /// the title menu: TITLE block 1; block 2 with block 3 over its lower part; block 4 there, with tune 12; the credits
-/// page from the program's texts. A key, pad button or click ends the page shown. When the last page ends the screen
-/// runs <c>done</c> (the screen the title menu is on).
+/// page from the program's texts; under the Amiga art the Amiga's own page after it (<c>h0:21242</c>,
+/// <see cref="CotabIntroStep.AmigaCredits"/>). A key, pad button or click ends the page shown. When the last page ends
+/// the screen runs <c>done</c> (the screen the title menu is on).
 /// </summary>
 public sealed class CotabIntroScreen : IScreen
 {
@@ -23,7 +24,8 @@ public sealed class CotabIntroScreen : IScreen
     private readonly Func<TimeSpan> _clock;
     private bool _clicked, _left;
 
-    /// <param name="blocks">TITLE blocks 1–4 (index 0–3), null where missing.</param>
+    /// <param name="blocks">TITLE blocks 1–4 (index 0–3), null where missing; a fifth, the Amiga's own page, when given
+    /// and not null, is shown after the credits.</param>
     /// <param name="bases">Each block's palette run.</param>
     /// <param name="text">The credits' texts by number (<c>CotabIntro.n</c>).</param>
     /// <param name="tune">Plays the introduction's tune (cue <see cref="CotabIntro.TuneCue"/>).</param>
@@ -41,7 +43,7 @@ public sealed class CotabIntroScreen : IScreen
             clock = () => sw.Elapsed;
         }
         _clock = clock;
-        _intro = new CotabIntro { Tune = tune };
+        _intro = new CotabIntro(amigaPage: _blocks.Length > 4 && _blocks[4] is not null) { Tune = tune };
         _intro.Advance(_clock());
     }
 
@@ -49,7 +51,7 @@ public sealed class CotabIntroScreen : IScreen
 
     /// <summary>True when the module lacks the pictures or the credits' texts (an older import): the caller opens the
     /// menu directly.</summary>
-    public bool Empty => _blocks.Any(b => b is null) || _font is null
+    public bool Empty => _blocks.Take(4).Any(b => b is null) || _blocks.Length < 4 || _font is null
         || Enumerable.Range(0, CotabIntro.CreditTexts).Any(i => _text(i) is null);
 
     public GameAction? MapClick(ScreenClick click)
@@ -95,6 +97,9 @@ public sealed class CotabIntroScreen : IScreen
                 break;
             case CotabIntroStep.Credits when font is not null:
                 DrawCredits(f, font, text);
+                break;
+            case CotabIntroStep.AmigaCredits when blocks.Count > 4:
+                Blit(f, blocks[4], bases[4], 0, 0);
                 break;
         }
     }

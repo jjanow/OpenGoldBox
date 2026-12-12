@@ -2,8 +2,7 @@ namespace GoldBox.Core.Sound;
 
 /// <summary>
 /// The outputs of Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md section 9.5), by
-/// the driver's own numbers (DS:022E). The speaker, the Tandy and the AdLib are ported; the driver's CMS (3),
-/// Innovation SSI-2001 (4) and Covox (5) outputs drive hardware the engine has no synthesis for `[?]`.
+/// the driver's own numbers (DS:022E). All six are ported (CMS, Innovation and Covox s170).
 /// </summary>
 public enum SotsbMusicDevice
 {
@@ -13,6 +12,48 @@ public enum SotsbMusicDevice
     Tandy = 1,
     /// <summary><c>adlib</c>: the AdLib's YM3812 (OPL2) at 388h, the song's other parts on FM channels, in rhythm mode.</summary>
     AdLib = 2,
+    /// <summary><c>cms</c>: the Creative Music System / Game Blaster, two Philips SAA1099 at 220h (12 square-wave
+    /// channels): each voice plays three channels from its 18-byte instrument (GLBR parts 8..15).</summary>
+    Cms = 3,
+    /// <summary><c>innov</c>: the Innovation SSI-2001, a MOS 6581 SID at 280h (3 voices, ADSR, filter; GLBR parts
+    /// 16..23).</summary>
+    Innovation = 4,
+    /// <summary><c>covox</c>: the Covox Sound Master's AY-3-8930 at 220h (index / data), in its expanded mode: 3 square
+    /// tones at a fixed level (the driver reads no instrument parts).</summary>
+    Covox = 5,
+}
+
+/// <summary>The CMS output's tables (docs/re/sound.md section 9.5): the SAA1099 frequency byte of each semitone
+/// (DS:01EC) and the detune step of each of the 12 channels (DS:0204, multiplied by an instrument's detune).</summary>
+public sealed record SotsbCmsTables(int[] Freqs, int[] Steps)
+{
+    public void Validate()
+    {
+        if (Freqs.Length != 12 || Steps.Length != 12)
+            throw new FormatException("bad CMS tables");
+    }
+}
+
+/// <summary>The Innovation output's table: the SID frequency word of each semitone (DS:019C), shifted left by the
+/// octave.</summary>
+public sealed record SotsbSidTables(int[] Freqs)
+{
+    public void Validate()
+    {
+        if (Freqs.Length != 12)
+            throw new FormatException("bad SID table");
+    }
+}
+
+/// <summary>The Covox output's table: the AY-3-8930 tone period of each semitone in octave 2 (DS:0083), shifted right
+/// by the octave − 2.</summary>
+public sealed record SotsbCovoxTables(int[] Periods)
+{
+    public void Validate()
+    {
+        if (Periods.Length != 12)
+            throw new FormatException("bad Covox table");
+    }
 }
 
 /// <summary>
@@ -50,9 +91,23 @@ public sealed record SotsbAdLibTables(int[] Fnums, int[] FnumSteps, byte[] Slots
 /// <param name="TempoDivisor">The tempo routine's constant (76h): every voice's divisor, whatever the song says.</param>
 /// <param name="TimerDivisor">PIT channel 0's divisor while the music runs (4000h: 72.8 interrupts a second).</param>
 /// <param name="AdLib">The AdLib output's tables (null: not read, the AdLib output is not available).</param>
+/// <param name="Cms">The CMS output's tables (null: not read, s170).</param>
+/// <param name="Sid">The Innovation output's table (null: not read, s170).</param>
+/// <param name="Covox">The Covox output's table (null: not read, s170).</param>
 public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] SpeakerPitches, int[] TandyPitches,
-    int WholeNote, int TempoDivisor, int TimerDivisor, SotsbAdLibTables? AdLib = null)
+    int WholeNote, int TempoDivisor, int TimerDivisor, SotsbAdLibTables? AdLib = null, SotsbCmsTables? Cms = null,
+    SotsbSidTables? Sid = null, SotsbCovoxTables? Covox = null)
 {
+    /// <summary>Whether <paramref name="device"/>'s tables were read (the speaker and the Tandy need none).</summary>
+    public bool Has(SotsbMusicDevice device) => device switch
+    {
+        SotsbMusicDevice.AdLib => AdLib is not null,
+        SotsbMusicDevice.Cms => Cms is not null,
+        SotsbMusicDevice.Innovation => Sid is not null,
+        SotsbMusicDevice.Covox => Covox is not null,
+        _ => true,
+    };
+
     /// <summary>INT 1Ch rate while the music runs.</summary>
     public double TickHz => PcSoundDriverImage.PitHz / (TimerDivisor == 0 ? 65536 : TimerDivisor);
 
@@ -67,6 +122,9 @@ public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] Speaker
         if (TempoDivisor <= 0 || WholeNote is <= 0 or > 0xFFFF)
             throw new FormatException("bad title-music tempo constants");
         AdLib?.Validate();
+        Cms?.Validate();
+        Sid?.Validate();
+        Covox?.Validate();
         if (SongLibrary < 0 || SongLibrary + 10 > Song.Length)
             throw new FormatException("the title music's song library is outside the song file");
         int count = SongCount, table = SongLibrary + 10;
@@ -84,14 +142,14 @@ public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] Speaker
 
 /// <summary>
 /// Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md section 9.5), ported for its
-/// speaker, Tandy and AdLib outputs: function 0 (init: the output's set-up, the voices cleared, PIT channel 0 at
+/// six outputs (speaker, Tandy, AdLib, CMS, Innovation, Covox): function 0 (init: the output's set-up, the voices cleared, PIT channel 0 at
 /// <see cref="SotsbMusicImage.TimerDivisor"/>, the song library read), function 1 (play song 0), function 2 (busy),
 /// function 3 (stop), and its INT 1Ch handler (<see cref="Interrupt"/>: the 32-bit interrupt counter, the sequencer on
 /// every second interrupt). Every port write goes to <c>ports</c> in the driver's order. The driver's own detection
 /// (AdLib, CMS, Innovation, Covox, Tandy, else the speaker) is the caller's choice of <see cref="Device"/> here.
 /// Port 61h is read back from what the driver last wrote (<c>port61</c> at the start).
 /// </summary>
-public sealed class SotsbMusicDriver
+public sealed partial class SotsbMusicDriver
 {
     private const int Voices = 6;
 
@@ -124,10 +182,11 @@ public sealed class SotsbMusicDriver
     private readonly int[] _channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // DS:00BD: each voice's FM channel
     private readonly int[] _instrument = new int[12]; // DS:00C9: each voice's instrument
 
-    /// <param name="partsAsOracle">The AdLib instruments as the driver's part reader leaves them under the oracle
-    /// (tests only): its size words are read through DS instead of SS (CS:01CB), so every part's offset sums the words
-    /// at DS:FF7C.. instead of the sizes; with that memory zero (the oracle) every instrument is part 0. False (play):
-    /// the bug fixed, instrument i is part i (docs/re/original-bugs.md).</param>
+    /// <param name="partsAsOracle">The instruments (AdLib, CMS, Innovation) as the driver's part reader leaves them
+    /// under the oracle (tests and comparisons): its size words are read through DS instead of SS (CS:01CB), so every
+    /// part's offset sums the words at DS:FF7C.. instead of the sizes; with that memory zero (the oracle) every
+    /// instrument is read from part 0's offset. False (play): the bug fixed, instrument i is the output's part i
+    /// (docs/re/original-bugs.md).</param>
     public SotsbMusicDriver(SotsbMusicImage image, SotsbMusicDevice device, ISoundPorts ports, byte port61 = 0,
         bool partsAsOracle = false)
     {
@@ -166,6 +225,12 @@ public sealed class SotsbMusicDriver
             Out(0x61, (byte)(_port61 | 0x60));
         else if (Device == SotsbMusicDevice.AdLib)
             AdLibInit();
+        else if (Device == SotsbMusicDevice.Cms)
+            CmsInit();
+        else if (Device == SotsbMusicDevice.Innovation)
+            SidInit();
+        else if (Device == SotsbMusicDevice.Covox)
+            AyInit();
         for (int i = 0; i < 5; i++)
             _voices[i].Time = 0; // (the AdLib echo delays, DS:0303, cleared too: only songs 1 and 2 set them `[?]`)
         _repeat = -1;
@@ -178,9 +243,17 @@ public sealed class SotsbMusicDriver
         Installed = true;
         Counter = 0;
         // 2009 reads the GLBR instrument parts for outputs 2..5 only; 05F5 reads the SLBR library and sets the tick
-        if (Device == SotsbMusicDevice.AdLib)
-            for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 8; i++)
+        {
+            if (Device == SotsbMusicDevice.AdLib)
                 LoadInstrument(i);
+            else if (Device == SotsbMusicDevice.Cms)
+                CmsLoad(i);
+            else if (Device == SotsbMusicDevice.Innovation)
+                SidLoad(i);
+            else if (Device == SotsbMusicDevice.Covox)
+                AyLoad(i);
+        }
         int lib = _image.SongLibrary;
         _songs = lib + 10 + (_image.SongCount + 1) * 2;
         _sequencer = true;
@@ -228,11 +301,16 @@ public sealed class SotsbMusicDriver
         Out(0x40, 0);
         Installed = false;
         Stop0();
-        // 1F3E: the output's shutdown (the AdLib's, 1273: its key offs without port 61h)
-        if (Device == SotsbMusicDevice.AdLib)
-            AdLibOff();
-        else
-            AllOff();
+        // 1F3E: the output's shutdown (the AdLib's 1273, the CMS's 1D2A, the Innovation's 16FB, the Covox's 0CD7: their
+        // all-offs without port 61h; the speaker's and the Tandy's 21EA)
+        switch (Device)
+        {
+            case SotsbMusicDevice.AdLib: AdLibOff(); break;
+            case SotsbMusicDevice.Cms: CmsOff(); break;
+            case SotsbMusicDevice.Innovation: SidOff(); break;
+            case SotsbMusicDevice.Covox: AyOff(); break;
+            default: AllOff(); break;
+        }
         if (Device == SotsbMusicDevice.Tandy)
             Out(0x61, (byte)(_port61 & 0x9F));
     }
@@ -271,6 +349,12 @@ public sealed class SotsbMusicDriver
         }
         else if (Device == SotsbMusicDevice.AdLib)
             AdLibOff();
+        else if (Device == SotsbMusicDevice.Cms)
+            CmsOff();
+        else if (Device == SotsbMusicDevice.Innovation)
+            SidOff();
+        else if (Device == SotsbMusicDevice.Covox)
+            AyOff();
     }
 
     private int Word(int at) => _image.Song[at] << 8 | _image.Song[at + 1]; // big-endian (28D2)
@@ -346,8 +430,14 @@ public sealed class SotsbMusicDriver
                         Note(n, 0, -1);
                     v.State = 3;
                     // 219E: the voice's instrument (voice 1's for voices 4..), outputs 2..5 only
-                    if (Device == SotsbMusicDevice.AdLib)
-                        SetInstrument(n, n < 4 ? n : 1);
+                    int inst = n < 4 ? n : 1;
+                    switch (Device)
+                    {
+                        case SotsbMusicDevice.AdLib: SetInstrument(n, inst); break;
+                        case SotsbMusicDevice.Cms: CmsSetInstrument(n, inst); break;
+                        case SotsbMusicDevice.Innovation: SidSetInstrument(n, inst); break;
+                        case SotsbMusicDevice.Covox: AySetInstrument(n, inst); break;
+                    }
                 }
                 else if (song[at] == 0x84)
                     v.Volume = 0x7F;
@@ -420,6 +510,12 @@ public sealed class SotsbMusicDriver
                 AdLibNote(n, note, volume * 100 >> 7, 0);
             return;
         }
+        switch (Device)
+        {
+            case SotsbMusicDevice.Cms: CmsNote(n, note, volume); return;
+            case SotsbMusicDevice.Innovation: SidNote(n, note, volume); return;
+            case SotsbMusicDevice.Covox: AyNote(n, note, volume); return;
+        }
         if (Device == SotsbMusicDevice.Speaker)
         {
             if (n > 0)
@@ -490,20 +586,23 @@ public sealed class SotsbMusicDriver
         }
     }
 
-    // 2109 / 207F / 1277 / 0124: instrument i = GLBR part i, its first 12 bytes (a missing part: nothing copied `[?]`,
-    // the driver then copies from 0000:0000). The driver sums the part sizes through DS, not SS (an original bug: the
-    // sizes it adds are whatever DS:FF7C.. holds); fixed here unless the oracle's zero memory is asked for.
-    private void LoadInstrument(int i)
+    // 2109 / 207F / 1277 / 0124: instrument i = GLBR part i, its first 12 bytes.
+    private void LoadInstrument(int i) => ReadPart(i, _instruments, i * 12, 12);
+
+    // 0124 then 2A9D: SIZE bytes from GLBR part P into DEST (a missing part: nothing copied `[?]`, the driver then copies
+    // from 0000:0000). The driver sums the part sizes through DS, not SS (an original bug: the sizes it adds are
+    // whatever DS:FF7C.. holds); fixed here unless the oracle's zero memory is asked for (every part at part 0's offset).
+    private void ReadPart(int p, byte[] dest, int destAt, int size)
     {
         var song = _image.Song;
         int count = Word(10);
-        if (i >= count)
+        if (p >= count)
             return;
         int at = 12 + 2 * count;
-        for (int k = 0; k < i && !_partsAsOracle; k++)
+        for (int k = 0; k < p && !_partsAsOracle; k++)
             at += Word(12 + 2 * k);
-        if (at + 12 <= song.Length)
-            Array.Copy(song, at, _instruments, i * 12, 12);
+        if (at + size <= song.Length)
+            Array.Copy(song, at, dest, destAt, size);
     }
 
     // 1034: the slot number (1..18) of channel ch
@@ -657,8 +756,9 @@ public sealed class SotsbMusicDriver
 
 /// <summary>
 /// Plays the title music (<see cref="SotsbMusicDriver"/>) as audio: the driver's port writes into the PC-speaker or
-/// SN76489 synthesis the effects use, or into the OPL2 (<see cref="Opl2Synth"/>) on the AdLib, its handler run at
-/// <see cref="SotsbMusicImage.TickHz"/>.
+/// SN76489 synthesis the effects use, or into the OPL2 (<see cref="Opl2Synth"/>) on the AdLib, the two SAA1099
+/// (<see cref="CmsSynth"/>) on the CMS, the SID (<see cref="SidSynth"/>) on the Innovation, the AY-3-8930
+/// (<see cref="CovoxSynth"/>) on the Covox, its handler run at <see cref="SotsbMusicImage.TickHz"/>.
 /// </summary>
 public sealed class SotsbMusicPlayer : ISoundPorts
 {
@@ -666,6 +766,9 @@ public sealed class SotsbMusicPlayer : ISoundPorts
     private readonly PcSpeakerSynth _speaker;
     private readonly Sn76489Synth _tandy;
     private readonly Opl2Synth? _opl;
+    private readonly CmsSynth? _cms;
+    private readonly SidSynth? _sid;
+    private readonly CovoxSynth? _covox;
     private readonly double _samplesPerTick;
     private double _sampleDebt;
 
@@ -679,6 +782,12 @@ public sealed class SotsbMusicPlayer : ISoundPorts
         _tandy = new Sn76489Synth(sampleRate, chip);
         if (device == SotsbMusicDevice.AdLib)
             _opl = new Opl2Synth(sampleRate) { Gain = AdLibGain };
+        else if (device == SotsbMusicDevice.Cms)
+            _cms = new CmsSynth(sampleRate) { Gain = CmsGain };
+        else if (device == SotsbMusicDevice.Innovation)
+            _sid = new SidSynth(sampleRate) { Gain = SidGain };
+        else if (device == SotsbMusicDevice.Covox)
+            _covox = new CovoxSynth(sampleRate) { Gain = CovoxGain };
         _driver = new SotsbMusicDriver(image, device, this, 0, partsAsProgram);
         _samplesPerTick = sampleRate / image.TickHz;
     }
@@ -689,6 +798,9 @@ public sealed class SotsbMusicPlayer : ISoundPorts
     /// <summary>The OPL2's level against a full-scale chip sample (its three voices peak near a quarter of full
     /// scale; set near the speaker's and the Tandy's loudness).</summary>
     public const float AdLibGain = 1.5f;
+
+    /// <summary>The CMS's, the SID's and the AY-3-8930's levels, set near the AdLib's loudness on the title song.</summary>
+    public const float CmsGain = 1.9f, SidGain = 0.75f, CovoxGain = 0.55f;
 
     /// <summary>Sees every port write (tests).</summary>
     public ISoundPorts? Tap { get; set; }
@@ -709,7 +821,13 @@ public sealed class SotsbMusicPlayer : ISoundPorts
     void ISoundPorts.Out(int port, byte value)
     {
         Tap?.Out(port, value);
-        if (port is 0x388 or 0x389)
+        if (_cms is not null && port is >= 0x220 and <= 0x223)
+            _cms.Out(port, value);
+        else if (_covox is not null && port is 0x220 or 0x221)
+            _covox.Out(port, value);
+        else if (_sid is not null && port is >= 0x280 and < 0x2A0)
+            _sid.Out(port, value);
+        else if (port is 0x388 or 0x389)
             _opl?.Out(port, value);
         else if (port == 0xC0)
             _tandy.Out(value);
@@ -721,6 +839,9 @@ public sealed class SotsbMusicPlayer : ISoundPorts
         else if (port != 0x40)
             _speaker.Out(port, value);
     }
+
+    // The Covox's register read-backs (the driver writes each register until it reads back): the chip's registers.
+    byte ISoundPorts.In(int port) => _covox?.In(port) ?? 0xFF;
 
     /// <summary>Renders <paramref name="buffer"/>.Length samples of mono audio, running the handler in time.</summary>
     public void Render(Span<float> buffer)
@@ -742,6 +863,9 @@ public sealed class SotsbMusicPlayer : ISoundPorts
             if (_driver.Device == SotsbMusicDevice.Tandy)
                 _tandy.Render(slice, n);
             _opl?.Render(slice, n);
+            _cms?.Render(slice, n);
+            _sid?.Render(slice, n);
+            _covox?.Render(slice, n);
             done += n;
             _sampleDebt = _driver.Installed ? _sampleDebt - n : 0;
         }

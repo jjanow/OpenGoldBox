@@ -45,11 +45,21 @@ public class SotsbMusicTests
         }
     }
 
-    // The probes of the driver's detection write to the other cards' ports; the output's own init writes these.
+    // The probes of the driver's detection write to the other cards' ports (and the CMS probe to the CMS's base+6); the
+    // output's own init writes these.
     private static readonly HashSet<string> OutputPorts = ["40", "42", "43", "61", "c0", "388", "389"];
 
-    private static string OutputOnly(string writes) =>
-        string.Join(' ', writes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => OutputPorts.Contains(w.Split(':')[0])));
+    private static bool OwnPort(SotsbMusicDevice device, int port) => port is 0x40 or 0x42 or 0x43 or 0x61 || device switch
+    {
+        SotsbMusicDevice.Cms => port is >= 0x220 and <= 0x223,
+        SotsbMusicDevice.Innovation => port is >= 0x280 and <= 0x29F,
+        SotsbMusicDevice.Covox => port is 0x220 or 0x221,
+        _ => OutputPorts.Contains($"{port:x}"),
+    };
+
+    private static string OutputOnly(string writes, SotsbMusicDevice device = SotsbMusicDevice.Speaker) =>
+        string.Join(' ', writes.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => OwnPort(device, Convert.ToInt32(w.Split(':')[0], 16))));
 
     [SotsbFact]
     public void The_driver_data_is_found_by_its_code()
@@ -73,12 +83,27 @@ public class SotsbMusicTests
         Assert.False(a.Melodic);
         Assert.Equal(a.Fnums, doc.AdLib!.Fnums);
         Assert.Equal(a.Slots, doc.AdLib.Slots);
+        // s170: the CMS's, the Innovation's and the Covox's tables (DS:01EC / 0204, DS:019C, DS:0083)
+        Assert.Equal(3, m.Cms!.Freqs[0]);
+        Assert.Equal(242, m.Cms.Freqs[11]);
+        Assert.Equal([3, 3, 3, 3, 2, 2, 3, 1, 1, 1, 1, 1], m.Cms.Steps);
+        Assert.Equal(274, m.Sid!.Freqs[0]);
+        Assert.Equal(518, m.Sid.Freqs[11]);
+        Assert.Equal(6832, m.Covox!.Periods[0]);
+        Assert.Equal(3616, m.Covox.Periods[11]);
+        Assert.Equal(m.Cms.Steps, doc.Cms!.Steps);
+        Assert.Equal(m.Sid.Freqs, doc.Sid!.Freqs);
+        Assert.Equal(m.Covox.Periods, doc.Covox!.Periods);
+        Assert.All(Enum.GetValues<SotsbMusicDevice>(), d => Assert.True(m.Has(d)));
     }
 
     [SotsbTheory]
     [InlineData("psnd", SotsbMusicDevice.Speaker)]
     [InlineData("tsnd", SotsbMusicDevice.Tandy)]
     [InlineData("adlib", SotsbMusicDevice.AdLib)]
+    [InlineData("cms", SotsbMusicDevice.Cms)]
+    [InlineData("innov", SotsbMusicDevice.Innovation)]
+    [InlineData("covox", SotsbMusicDevice.Covox)]
     public void The_song_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
     {
         var root = Fixture();
@@ -87,7 +112,7 @@ public class SotsbMusicTests
         var log = new Log();
         var d = new SotsbMusicDriver(Image.Value, device, log, partsAsOracle: true);
         d.Init();
-        Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!), log.Take());
+        Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!, device), log.Take());
         d.Play(0);
         Assert.Equal(run.GetProperty("play_writes").GetString(), log.Take());
         Assert.Equal(1u, d.Counter);
@@ -104,17 +129,48 @@ public class SotsbMusicTests
         SoundDriverProgramTests.Check(name, ticks, run.GetProperty("hashes"), block);
     }
 
-    /// <summary>The AdLib output tick by tick against the full fixture (<c>title_music_full.json</c>), naming the first
-    /// interrupt that differs.</summary>
-    [SotsbFact]
-    public void The_adlib_writes_every_interrupt_as_the_driver_does()
+    /// <summary>The AdLib, CMS, Innovation and Covox outputs tick by tick against the full fixture
+    /// (<c>title_music_full.json</c>), naming the first interrupt that differs.</summary>
+    [SotsbTheory]
+    [InlineData("adlib", SotsbMusicDevice.AdLib)]
+    [InlineData("cms", SotsbMusicDevice.Cms)]
+    [InlineData("innov", SotsbMusicDevice.Innovation)]
+    [InlineData("covox", SotsbMusicDevice.Covox)]
+    public void The_card_writes_every_interrupt_as_the_driver_does(string name, SotsbMusicDevice device)
     {
         var run = Fixture("title_music_full.json").GetProperty("runs").EnumerateArray()
-            .Single(r => r.GetProperty("device").GetString() == "adlib");
+            .Single(r => r.GetProperty("device").GetString() == name);
         var log = new Log();
-        var d = new SotsbMusicDriver(Image.Value, SotsbMusicDevice.AdLib, log, partsAsOracle: true);
+        var d = new SotsbMusicDriver(Image.Value, device, log, partsAsOracle: true);
         d.Init();
+        Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!, device), log.Take());
+        d.Play(0);
         log.Take();
+        int i = 0;
+        foreach (var tick in run.GetProperty("ticks").EnumerateArray())
+        {
+            d.Interrupt();
+            Assert.Equal($"{i}: {tick.GetString()}", $"{i}: {log.Take()}");
+            i++;
+        }
+        Assert.False(d.Busy);
+    }
+
+    /// <summary>Played (the part reader's bug fixed), the AdLib, CMS and Innovation instruments against the driver with
+    /// its part reader patched to read the sizes through SS (<c>title_music_parts_fixed.json</c>, the oracle on a test-rig
+    /// copy of <c>SOUND.DAX</c>), every interrupt.</summary>
+    [SotsbTheory]
+    [InlineData("adlib", SotsbMusicDevice.AdLib)]
+    [InlineData("cms", SotsbMusicDevice.Cms)]
+    [InlineData("innov", SotsbMusicDevice.Innovation)]
+    public void The_cards_play_their_own_parts_as_the_fixed_reader_reads_them(string name, SotsbMusicDevice device)
+    {
+        var run = Fixture("title_music_parts_fixed.json").GetProperty("runs").EnumerateArray()
+            .Single(r => r.GetProperty("device").GetString() == name);
+        var log = new Log();
+        var d = new SotsbMusicDriver(Image.Value, device, log);
+        d.Init();
+        Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!, device), log.Take());
         d.Play(0);
         log.Take();
         int i = 0;
@@ -149,6 +205,9 @@ public class SotsbMusicTests
     [InlineData("psnd", SotsbMusicDevice.Speaker)]
     [InlineData("tsnd", SotsbMusicDevice.Tandy)]
     [InlineData("adlib", SotsbMusicDevice.AdLib)]
+    [InlineData("cms", SotsbMusicDevice.Cms)]
+    [InlineData("innov", SotsbMusicDevice.Innovation)]
+    [InlineData("covox", SotsbMusicDevice.Covox)]
     public void Stopping_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
     {
         var run = Fixture().GetProperty("runs").EnumerateArray().Single(r => r.GetProperty("device").GetString() == name);
@@ -171,14 +230,20 @@ public class SotsbMusicTests
     [InlineData(SotsbMusicDevice.Speaker)]
     [InlineData(SotsbMusicDevice.Tandy)]
     [InlineData(SotsbMusicDevice.AdLib)]
+    [InlineData(SotsbMusicDevice.Cms)]
+    [InlineData(SotsbMusicDevice.Innovation)]
+    [InlineData(SotsbMusicDevice.Covox)]
     public void The_player_renders_the_song_and_stops(SotsbMusicDevice device)
     {
         var p = new SotsbMusicPlayer(Image.Value, device);
         p.Start();
         Assert.True(p.Playing);
-        var buf = new float[44100];
+        var buf = new float[44100 * 3];
         p.Render(buf);
         Assert.Contains(buf, s => s != 0);
+        Assert.All(buf, s => Assert.InRange(s, -1f, 1f));
+        double rms = Math.Sqrt(buf.Average(s => (double)s * s));
+        Assert.InRange(rms, 0.01, 0.5); // near the other devices' loudness
         p.Stop();
         Assert.False(p.Playing);
         Assert.False(p.Driver.Installed);

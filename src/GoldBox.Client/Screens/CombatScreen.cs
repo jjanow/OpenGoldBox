@@ -1176,8 +1176,8 @@ public sealed class CombatScreen
             var w = words[i];
             if (w.Length == 0 || col >= 40)
                 break;
-            if (col + w.Length > 40 && AmigaView.On)
-                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + w.Length > 40 && AmigaView.On && !AmigaView.MenuEdgeCut)
+                break; // PoR's Amiga drawing not read: dropped [?]; Curse's and SotSB's cut (ExploreScreen.DrawLine)
             if (col + w.Length > 40)
                 w = w[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);
@@ -1629,8 +1629,8 @@ public sealed class CombatScreen
             var word = items[i].Word;
             if (word.Length == 0 || col >= 40)
                 break;
-            if (col + word.Length > 40 && AmigaView.On)
-                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + word.Length > 40 && AmigaView.On && !AmigaView.MenuEdgeCut)
+                break; // PoR's Amiga drawing not read: dropped [?]; Curse's and SotSB's cut (ExploreScreen.DrawLine)
             if (col + word.Length > 40)
                 word = word[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, word[..1], Chrome.White);
@@ -1659,8 +1659,8 @@ public sealed class CombatScreen
             var w = c.Items[i];
             if (w.Length == 0 || col >= 40)
                 break;
-            if (col + w.Length > 40 && AmigaView.On)
-                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + w.Length > 40 && AmigaView.On && !AmigaView.MenuEdgeCut)
+                break; // PoR's Amiga drawing not read: dropped [?]; Curse's and SotSB's cut (ExploreScreen.DrawLine)
             if (col + w.Length > 40)
                 w = w[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);

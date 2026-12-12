@@ -447,6 +447,39 @@ public class CampPlayTests
         }
     }
 
+    [Fact]
+    public void Curses_and_sotsbs_amiga_menu_lines_cut_a_word_at_the_edge_pors_drops_it()
+    {
+        // Read s170: Curse's (h0:3ec64) and SotSB's (h0:43568) one character routine skips x > 312, so a menu word (a text
+        // gadget) is cut at column 40 as on DOS; PoR's Amiga menu drawing is not read: the word is dropped [?].
+        var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
+        bool on = AmigaView.On, cut = AmigaView.MenuEdgeCut;
+        static int Lit(IndexedFrame f, int col)
+        {
+            int n = 0;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                    n += f[col * 8 + x, 24 * 8 + y] != 0 ? 1 : 0;
+            return n;
+        }
+        try
+        {
+            AmigaView.On = true;
+            foreach (bool curse in new[] { true, false })
+            {
+                AmigaView.MenuEdgeCut = curse;
+                var f = new IndexedFrame(320, 200);
+                ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
+                Assert.All(new[] { 37, 38, 39 }, c => Assert.Equal(curse, Lit(f, c) > 0));
+            }
+        }
+        finally
+        {
+            AmigaView.On = on;
+            AmigaView.MenuEdgeCut = cut;
+        }
+    }
+
     [PorFact]
     public void A_held_name_stays_through_steps_and_turns_until_the_camp_draws_the_list()
     {

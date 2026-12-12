@@ -178,18 +178,19 @@ public static class SoundCommands
 
     /// <summary>
     /// sotsb-music: renders Secret of the Silver Blades' title music (docs/re/sound.md section 9.5, <c>SOUND.DAX</c>) to a
-    /// 16-bit mono WAV on the speaker, the Tandy or the AdLib, from the start (function 0, then 1) until the song ends or
-    /// <c>--seconds</c>. Prints when it ends. <c>--as-program</c>: the AdLib instruments as the program leaves them
-    /// (every one GLBR part 0, as DOSBox-X plays it; docs/re/original-bugs.md), for comparisons.
+    /// 16-bit mono WAV on the speaker, the Tandy, the AdLib, the CMS, the Innovation (SID) or the Covox (AY-3-8930), from
+    /// the start (function 0, then 1) until the song ends or <c>--seconds</c>. Prints when it ends. <c>--as-program</c>:
+    /// the instruments as the program leaves them (every one read at GLBR part 0's offset, as DOSBox-X plays it;
+    /// docs/re/original-bugs.md), for comparisons.
     /// <code>
-    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]] [--seconds S] [--rate HZ]
+    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ]
     /// </code>
     /// </summary>
     public static int SotsbMusicRender(string[] a)
     {
         if (a.Length < 2)
         {
-            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]] [--seconds S] [--rate HZ]");
+            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ]");
             return 2;
         }
         int rate = 44100;
@@ -202,6 +203,9 @@ public static class SoundCommands
             {
                 case "--tandy": device = SotsbMusicDevice.Tandy; break;
                 case "--adlib": device = SotsbMusicDevice.AdLib; break;
+                case "--cms": device = SotsbMusicDevice.Cms; break;
+                case "--innov": device = SotsbMusicDevice.Innovation; break;
+                case "--covox": device = SotsbMusicDevice.Covox; break;
                 case "--as-program": asProgram = true; break;
                 case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;

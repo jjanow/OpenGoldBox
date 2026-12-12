@@ -78,7 +78,7 @@ title AUTOMAP, NO MAP HERE on the left and on the notice line, NEXT / PREVIOUS M
 the help in the device used last. Enter does nothing, V and End say MAPS ONLY; Esc, pad B and a click on BACK close
 it.
 
-## Stitched areas (SotSB; read s159, built s169)
+## Stitched areas (SotSB read s159, built s169; Curse built s170)
 
 Players report GBC's automap useless in SotSB's big dungeons (backlog step 2, "Automap on SotSB"): the engine still
 holds 16 × 16 maps, and the scripts lay a big area (about 80 × 60 squares) over one map by moving the party
@@ -112,9 +112,28 @@ silently between its rooms. Read in the v1.3 scripts (`ecl.py --vm sotsb dis`):
   whatever `$4BFB` says; the facing letter is the facing plus `$4CFF` (doubled in the 3D view, `$4BE6` ≠ 0), mod 8.
   DOSBox-X: "49,87 E" on entering block 81 and "0,15 E" at block 32's first entry. The Client's line does the same
   (`ExploreScreen.StatusLine`).
-- `[?]` Block 81's three escort moves (`$8F4E`, `$9481`, `$9633`) write pairs one row below the rest of the block
-  (offset 49, 80 against 49, 79 for both entries and block 82's entry pair): after one, the village is drawn one row
-  lower until the party leaves. The scripts' own data; nothing on screen depends on it in the original.
+- **Block 81's pair drifts a row (read s170, original slips):** both entries, block 82's entry pair and every step
+  counted from them place map 81 at offset 49, 79 (by script over map 81, walls 0 / 4 / 6 / 8 / 10 counted: every square
+  reached that way), continuous with block 80's arrival 48,87 and block 82's 65,85. Two things leave 49, 80 instead:
+  the three escort moves (`$8F4E`, `$9481`, `$9633`) write pairs one row lower (2,15 → 51,95), and the king's bedroom
+  door (0,11's north face, wall 7, barrier 1) is not counted by the step routine (`L8131` counts walls 0, 4, 6, 8, 10),
+  so after the bedroom (0,10, event 41) the pair stays one row low until the party leaves. Block 81 reads the pair back
+  only to restore it (`L9AA0`), so the drift shows on the position line alone (e.g. 51,95 on 2,15, where a walk from an
+  entry gives 51,94 by script; not walked in DOSBox-X). The position line keeps the program's value; the automap places
+  block 81 by its map's offset (`EclAreaLoopRules.StitchedOffsets`, 81 → 49, 79), so the village stays put
+  (`docs/re/original-bugs.md`).
+- **Table moves (blocks 80, 82, the mines; read s170):** a step into a face of one wall type (blocks 80 and 82: wall 5,
+  `L8461` / `L82FF`; the mines 49–51: wall 1, block 49 `L80FF`) is a table move: the pair steps by facing, the square
+  comes from tables indexed by the square's event byte (and, in 80 and the mines, `$4C05` and `$4C6B`), then `CALL $2DCB`
+  and `$7EC9` = 255. Map 80 has 43 such faces, one per event square 1–43, all barrier 0 (impassable to the step):
+  sight and the room fill stop there, so nothing past them is copied from the wrong place. The automap draws these
+  faces as walked through (`StitchedPassWalls`). Block 80's and 82's step routines skip the count while `$4C01` /
+  `$4C02` is set (by the init); the search vector clears it at the arrival (DOSBox-X s170: Q line `$4C01` 1 → 0 before
+  the first key), so it only covers the entry.
+- **The big maps by script (s170, `tools/scripts/sotsb_stitch_check.py cover` over the maps and tables from the entries):** block 80 819
+  squares (x 0–99 wrapping, y 24–97), 8 of them reached from two different small squares (the scripts' own tables);
+  block 82 416 squares, 20 such; each mine level 489–499 squares, none. A square reached twice keeps the faces of the
+  last record.
 
 **Built (s169, decided s159):** the automap draws these areas as **one stitched map built from the scripts' pair**, not
 from the 16 × 16 map, and only with **MAP EVERYWHERE** or **REVEAL MAP** on (none of them allows the program's map).
@@ -131,8 +150,11 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
   Recording runs with AUTOMAP on whatever MAP EVERYWHERE and REVEAL MAP say, as for the 16 × 16 maps; only the showing needs it.
 - **Placement:** fresh from the pair at every record, except that an ordinary step (the square and the pair one square
   the same way, same area and turn) keeps the one before. The step routine counts a step before it is taken and
-  nothing takes it back if the step is refused; in maps 32 and 81 every face it counts has barrier 1 (passable), so
-  that cannot happen there. Elsewhere a refused step would leave the map one square off, as the scripts' own pair is.
+  nothing takes it back if the step is refused; in every stitched map every face it counts has barrier 1 (passable),
+  so that cannot happen (maps 32 and 81 read s169; s170 by script: maps 80 and 82 count wall 6, 50 faces each, all
+  barrier 1; the mines' maps 48 and 49 count walls 2, 3, 4 and 10, all barrier 1). Block 81 is placed by its map's
+  offset instead (`StitchedOffsets`, below). Table-move faces (barrier 0) are drawn as walked through, the rubble
+  entries (table value ≥ 128, the move refused) as well.
 - **When it records:** the loop's redraws and turns as before, plus the end of a step command (`AreaLoop.StepEnded`,
   ours), since block 32's door moves cancel the step and so have no redraw after them. `CALL $2DCB` is not a record
   point: in block 32 it runs before the step routine counts the move (DOSBox-X below), so it would see the new square
@@ -153,8 +175,8 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
   Up: the line read 0,15 N / 0,14 / 0,13 / 0,13 E / 1,13 E / 1,13 N / **1,13 N** (the door move at 12,0 N, event 28:
   `$85E3` writes 1,14, `CALL $2DCB` at `$862A` redraws, then `$87D8` counts y − 1: the line drawn keeps the old pair)
   / 1,11 N / 1,10 N / 1,10 E / 1,10 E. The Client from the same save `J` (`--game DIR --save SAVGAMJ.DAT`, MAP
-  EVERYWHERE on) on Xvfb: the same lines except the seventh, where it shows 1,12 N (the line redrawn after the run;
-  the program leaves the stale one up until the next draw) `[?]` not followed; the AREA 32 screen shows the entry
+  EVERYWHERE on) on Xvfb: the same lines (s170: the seventh too, "1,13 N", since a step cancelled by vector 0 keeps the
+  line as last drawn, `AreaLoop.StepSkipped`; s169 had shown 1,12 N); the AREA 32 screen shows the entry
   corridor 0,13–0,15 with the door square 1,13 and, straight north of it, the arrival 1,12 and the corridor to 1,10,
   the party's arrow at 1,10 E.
 - **Rotation, checked against DOSBox-X (s169):** save J's cells with `$4CFF` = 1 (`--cell 4CFF=1`), keys Left Up Up
@@ -163,18 +185,82 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
   (2,15 west to 0,15, then 2,16 south) with the arrow S. A door move that changes `$4CFF` was not walked.
 - **The position line outside the pair**: DOSBox-X with save B's square in script 16 and `--cell 4BFB=1 --cell
   4CFD=255`: "5,5 E", so x,y shows with `$4BFB` = 1 as the decompilation says.
-- **What was walked:** blocks 81 and 32 (above). Blocks 80, 82 and the mines are built from the reading alone (the
-  mines' step routine is block 81's, `$985B`–`$9899` in block 49; no `$4CFF` write in 48–51). Sight and the room fill
-  stop only at wall pictures: where a script moves the party on an open square (block 80's glacier, `L85B0` in vector
-  0 on any event square) the squares seen past that square may belong to another place `[?]`.
+- **What was walked:** blocks 81 and 32 (above, s169); blocks 80, 82 and mine levels 2, 5 and 9 (scripts 49, 50, 51; s170). The trace hook prints a
+  `Q:` line with `$4CFD $4CFE $4CFF $4C69 $4C05 $4C6B $4C01 $4C02` whenever they change (`tools/dosbox/ecltrace_sotsb.s`),
+  so the program's pair is read by script, next to the `P:` square. Test saves (fixtures `saves-stitch`, from B):
+  C `--script 81 --disk 3 --pos 0,8,6 --no-walls --cell 4CFD=49 --cell 4CFE=87 --cell 4BFB=1 --cell 4C09=0 --cell
+  4BE9=0 --cell 4C71=129 --cell 4CDE=1 --cell 4CDF=1 --cell 4CE0=1` plus wall slot 0 = set 13 (bytes 5128–5131 `0d 00
+  01 00`: without a set in slot 0 the Load reads no map); G `--script 82 --disk 3 --pos 1,11,2 --no-walls --cell
+  4CFD=65 --cell 4CFE=85 --cell 4BFB=1 --cell 4BE9=0 --cell 4C02=0 --cell 4C07=200 --cell 4C6B=0 --cell 4C62=0` plus set
+  13; F `--script 48 --disk 2 --pos 3,3,2 --no-walls --cell 4BE9=0 --cell 4C6A=1 --cell 4C69=0 --cell 4C6E=1 --cell
+  4CFD=50 --cell 4CFE=50 --cell 4C6B=0 --cell 4C02=0` (the lift's menu at the Load: 2, Return). Walks: C: Up (the west
+  edge, NEWECL 80: 3,5 W, pair 48,87), Return, Up × 2 (47 and 46,87), Up (wall 5 at 1,5: 12,6, pair 45,87, `$4C6B` 1),
+  Left × 2, Up (back to 1,5, 46,87); G: Up, Up, Left, Up, Right, Up, Left, Up, Right, Up (5,9 E, 69,83), Up (wall 5:
+  1,7, 70,83); F: Up × 2 (4,3 and 5,3: 51 and 52,50), Up (wall 1: 5,12, 53,50), Left × 2, Up (5,3, 52,50), Right × 2,
+  Up (5,12, 53,50); in the program one step command before these ran vector 0 on the lift without moving (51,50, then
+  the lift's vector 1 put 50,50 back): the script switch's own vector 0 / vector 1 pass after block 49's init (the
+  trace runs `$80A0` and `$8260` straight after the init's EXIT, with no key; the same pass clears block 80's `$4C01`). Every pair is the one-square step by facing before the square changes, and each matches the static
+  search. `SotsbStitchedWalkTests` runs the same saves and keys on the host: after each step the host's square, facing
+  and pair are the program's next state, the automap's party stands on the pair and no big square stood on changes its
+  faces. Saves D and E are F with `--cell 4C70=1` (level 9 needs it, block 48 `$81AB`): D, 5 at the lift (NEWECL 50,
+  map 48), Up × 2, Up (wall 1: 2,15, 53,50), Left × 2, Up (5,3, 52,50), Right × 2, Up; E, 9 (NEWECL 51, map 49), Up × 3
+  (4,3 to 6,3: 51–53,50), Up (wall 1: 7,6, 54,50). Not walked: the other levels, the temple and block 51's computed
+  entries (`$80D6`, `$8122`, from blocks 52 / 64); by script no level of 49, 50 or 51 has a big square reached from two
+  small squares. Block 80's 0 / 99 wrap was not walked either (its entry 0,38 from block 32 is the exit face 1,11 W,
+  wall 10); the static search crosses it (x 0–99).
 - **Fan map:** not compared: a short search by curl (DuckDuckGo, Bing, GameBanshee, the CRPG Addict's blog) returned
   nothing usable, likely blocked pages rather than proof that none exists.
-- **Curse (read s169, not built):** Curse's ECL3 block 21 (Shadowdale's ruined city) keeps a big-map pair too:
-  `$4C04` = x, `$4C03` = y (entries 1, 20 and 17, 15), stepped by facing in the **search vector** (vector 1, `L82C8`)
-  when the square changed since the last run (`$4C00` / `$4C01`); its table moves (`$81F3`) write only the square and
-  pick the destination by `$4C03`. ECL5 block 53 and ECL6 block 69 have the same routine. Open: the pair changes after
-  the step's redraw, so the guard above would place the first record after each step one square off; it needs
-  records at the step's end only (`StepEnded`) and its own test before it is stitched.
+### Curse's stitched areas (read s169, built s170)
+
+Curse's ECL3 block 21 (a ruined city, war-torn and unconquered parts) and ECL6 block 69
+(ruins by the river pirates) lay a big area over one 16 × 16 map of loose room pieces joined by doors, and keep a
+big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `StitchedScripts`, `StitchedLevels`):
+
+- **Entry:** the init sets `$4BFB` = 1 (the A command draws nothing: DOSBox-X, save B), then, unless `$4BF2` is the
+  script already (a loaded save), picks the part `$4C08` from `$4C9B` and writes the square and the pair: block 21
+  part 1 (`$4C08` = 0) at 8,12 E with pair 1,20, part 2 at 4,13 W with 17,15; block 69 part 1 at 6,10 E with 2,14,
+  part 2 at 11,14 E with 3,9 (parts are numbered from 1 here, as the automap names them). The init's clear of `$4C00`–`$4C1F` zeroes the rest.
+- **Doors (vector 0):** the move vector stores the square in `$4C00` / `$4C01`; when the wall ahead is a door picture
+  (block 21: 1, 8, 10, 12, 15; block 69: 1, 3, 10, 13, 15) the square's event (`$C04F` AND 63) picks a destination
+  from the part's table, or its second table unless `$4C03` equals the third (`$81A3`); below 64 the party is put on
+  that event's square (tables of x and y by event number; every event square holds its own number), `CALL $2E10`,
+  and the step is cancelled; 100 asks to leave; 128 and up is a false door; 64–127 would change `$4C07` (no table
+  entry does).
+- **The count (vector 1, block 21 `L82C8`, block 69 `L82B1`):** unless `$4C02` = 1 (cleared there), when the square
+  differs from `$4C00` / `$4C01` the pair steps one square by facing (0 y − 1, 1 x + 1, 2 y + 1, 3 x − 1). Vector 1
+  runs after a cancelled step too, so a door move counts as one step through the door; a refused step leaves the
+  square, so nothing counts; a door that leads back to its own square counts nothing either (DOSBox-X, block 69).
+- **No wrap, no outside value:** the pair can leave 0–99 only in block 69's loop below; then nothing is recorded.
+- **Map key:** script × 1000 + `$4C08` (`AREA 21 PART 1` = 21000, `PART 2` = 21001; `StitchedLevelCell` gives the word
+  and the shown number, the part plus 1).
+- **When it records:** the pair is counted after the step's redraw, so in these scripts nothing is recorded while a
+  step command runs (`StitchedPairCells.CountedAfterStep`, `AreaLoop.StepCommandRunning`); `StepEnded` records the
+  square with its counted pair. Turns and the other redraws record as for SotSB. Nothing goes onto the 16 × 16 map's
+  own record in these scripts (`StitchedPairCells.Outside` is null for Curse).
+- **The layout (an offline walk of every door and step from each entry, s170):** block 21's two parts and block 69's
+  part 2 are consistent maps (block 21: 187 and 181 squares, x 0–13 / y 0–40 and x 0–18 / y 0–21; block 69 part 2:
+  115 squares): no big square holds two squares. Block 69 part 1 has four big squares (11–13,10 and 11,9) under two
+  room pieces (5–7,2 and 8–10,2), and its table sends the doors it does not use (4,2 W; 7,2 E; 1,2 S; 0,0 N) to
+  destination 0, square 0,0, whose piece leads only back into itself: walking around it moves the pair without end.
+  The stitched map draws what the pair says there (the scripts' own data; a "PATH OUT" found by searching leaves).
+- **Block 53 is not stitched:** ECL5 block 53 (the caverns; parts by `$4C08`, levels by `$4C07`, stairs on wall 14
+  that set the pair, `$4C05` and the level from tables and set `$4C02`) keeps the same pair, but it does not lay the
+  caves out. DOSBox-X: from the entry (2,8 W, pair 13,15) a 22-step loop with three door moves comes back to 2,8
+  with the pair 5,17, so each round lays the same rooms 8 squares further west; 1,5 is reached with 6,15 one way and
+  1,12 another. The offline walk finds thousands of big squares under several squares in parts 1 and 3 (the pair
+  unbounded); part 2 is nearly a map (five big squares under two). Block 53 keeps its 16 × 16 record.
+- **Checked against DOSBox-X (s170)**, traced copy, saves and keys in `tests/fixtures-private/cotab/stitched/README.md`;
+  each walk ended in the program's own save, at the square and pair the offline walk predicted:
+  - block 21 part 1 from its entry, 31 keys (26 steps, four door moves): 11,2 S, pair 8,39; the trace counts each
+    step and each door move in vector 1 (`$830B` / `$8325`, after `$81F3` for the doors);
+  - block 21 part 2 from its entry, 25 keys, four door moves: 9,9 N, pair 12,4;
+  - block 69 part 1 from its entry, 19 keys, three door moves: 6,14 E, pair 6,3; from 8,2 W, Up Up Right Up: 0,0 N,
+    pair 9,10 (the door to destination 0; the door back onto 0,0 counted nothing, `$82D1`);
+  - block 69 part 2 from its entry, 15 keys, three door moves: 6,5 E, pair 7,2.
+  The engine reaches the same squares and pairs from the same saves and keys, and the automap's party is the pair
+  after each key, with the 16 × 16 square's faces under every pair stood on (`CotabStitchedAutomapTests`); the
+  Client's screen and panel follow (`CotabAutomapTests`: NO MAP HERE with the options off, AREA 21's big map with
+  MAP EVERYWHERE, the position line without x,y as DOSBox-X's "E 00:00").
 
 ## The screen (`Screens/AutomapScreen.cs`)
 

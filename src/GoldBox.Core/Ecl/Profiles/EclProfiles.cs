@@ -189,7 +189,13 @@ public static class EclProfiles
             AreaMapOnCell = 0x4CFD,              // globals word 0x3FA: the redraw keeps the map only at 255 (s157)
             // The big-map pair $4CFD / $4CFE (and block 32's turn $4CFF) of the stitched areas (automap.md, s159/s169).
             StitchedScripts = new Dictionary<int, bool> { [32] = true, [49] = false, [50] = false, [51] = false, [80] = false, [81] = false, [82] = false },
-            StitchedLevels = (new HashSet<int> { 49, 50, 51 }, 0x4C69), // the mines' level (block 48's lift, s169)
+            StitchedPair = new StitchedPairCells(0x4CFD, 0x4CFE) { Turn = 0x4CFF, Outside = 0xFF },
+            StitchedLevels = new Dictionary<int, StitchedLevelCell> // the mines' level (block 48's lift, s169)
+            {
+                [49] = new(0x4C69, "LEVEL"), [50] = new(0x4C69, "LEVEL"), [51] = new(0x4C69, "LEVEL"),
+            },
+            StitchedOffsets = new Dictionary<int, (int, int)> { [81] = (49, 79) }, // block 81 placed by its map (s170)
+            StitchedPassWalls = new Dictionary<int, int> { [49] = 1, [50] = 1, [51] = 1, [80] = 5, [82] = 5 }, // table moves (s170)
             CommandLineGameMode = 4,             // tpov_00d6:08c3 reads keys only with DS:67E7 = 4
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
@@ -318,6 +324,13 @@ public static class EclProfiles
             StepFromSignExtended = true,
             CommandReadWritesScriptId = true,    // $4BF2 := DS:8B78 at each top-of-loop read while DS:47F9 = 0
             ClockFirstCell = 0x4BC6,             // tpov_00b6:03fa: $4BC6–$4BCC, PoR's order and limits (DS:3E2C)
+            // The stitched areas (automap.md "Stitched areas", s170): ECL3 block 21 and ECL6 block 69 keep a big-map pair
+            // $4C04 (x) / $4C03 (y), counted in vector 1 after the step; $4C08 picks the part (the init's entry and the
+            // door tables). ECL5 block 53 keeps the same pair but it is not a map (DOSBox-X: a loop back to its entry square
+            // moves it 8 squares).
+            StitchedScripts = new Dictionary<int, bool> { [21] = false, [69] = false },
+            StitchedPair = new StitchedPairCells(0x4C04, 0x4C03) { CountedAfterStep = true },
+            StitchedLevels = new Dictionary<int, StitchedLevelCell> { [21] = new(0x4C08, "PART", 1), [69] = new(0x4C08, "PART", 1) },
         },
     };
 

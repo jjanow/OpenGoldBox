@@ -68,7 +68,7 @@ public static class Program
               goldbox-tools amiga-sound PROGRAM OUT.wav [--song N] [--effect CUE@SECONDS …] [--seconds S] [--rate HZ] [--no-filter] [--mute MASK]
               goldbox-tools cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
               goldbox-tools sotsb-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
-              goldbox-tools sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]] [--seconds S] [--rate HZ]
+              goldbox-tools sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ]
               goldbox-tools cotab-amiga-art DIR OUT   (every .TLB picture as PNG, inventory.json / .md)
             """);
         return 2;

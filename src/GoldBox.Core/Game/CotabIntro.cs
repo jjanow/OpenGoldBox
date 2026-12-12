@@ -11,12 +11,15 @@ public enum CotabIntroStep
     TitleNames,
     /// <summary>The credits page (<c>tpov_0039:01dd</c>).</summary>
     Credits,
+    /// <summary>The Amiga's own page ("Amiga version by", TITLE.TLB tile 5, module title block 5), only under the Amiga
+    /// art when the module has it: the Amiga introduction <c>h0:21242</c> shows it after the credits, wait 10 s.</summary>
+    AmigaCredits,
     Done,
 }
 
 /// <summary>
 /// Curse of the Azure Bonds DOS v1.3: the introduction <c>tpov_0039:0632</c> (GAME.OVR 0x70C; program read s117,
-/// docs/re/cotab-start-menu.md §1a), called by START's main program before the title menu unless ParamStr(1) is the
+/// docs/re/cotab-start-menu.md section 1a), called by START's main program before the title menu unless ParamStr(1) is the
 /// program's start word, and again after every demo run. TITLE block 1 at (0, 0), wait 5 s; then, only with
 /// CURSE.CFG's intro letter F (DS:4FB1): block 2 at (0, 0) and block 3 at cell (6, 11) over it, wait 10 s; tune 12
 /// (the cue word DS:25C8) and block 4 at cell (0, 11), wait 10 s; the screen cleared (<c>root:56e2</c>), the credits
@@ -31,6 +34,11 @@ public sealed class CotabIntro
     public static readonly TimeSpan TitleTime = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan NamesTime = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan CreditsTime = TimeSpan.FromSeconds(10);
+    /// <summary>The Amiga page's wait (<c>h0:213c0</c>: <c>h0:20e88(10)</c>, ten seconds or a key).</summary>
+    public static readonly TimeSpan AmigaPageTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>The module's block of the Amiga's own page (TITLE.TLB tile 5; DOS has no such block).</summary>
+    public const int AmigaPageBlock = 5;
 
     /// <summary>TITLE's blocks: the logo, the title, and the two pictures drawn over the title's lower part.</summary>
     public const int LogoBlock = 1, TitleBlock = 2, OverlayBlock = 3, NamesBlock = 4;
@@ -62,13 +70,15 @@ public sealed class CotabIntro
     /// <summary>The number of distinct credit texts (<c>Intro.0</c> … <c>Intro.29</c>).</summary>
     public const int CreditTexts = 30;
 
-    private readonly bool _full;
+    private readonly bool _full, _amigaPage;
     private TimeSpan? _stepStart;
 
     /// <param name="full">CURSE.CFG's intro letter is F (DS:4FB1 = 1): every page; else the logo only.</param>
-    public CotabIntro(bool full = true)
+    /// <param name="amigaPage">The Amiga's own page follows the credits (<see cref="CotabIntroStep.AmigaCredits"/>).</param>
+    public CotabIntro(bool full = true, bool amigaPage = false)
     {
         _full = full;
+        _amigaPage = amigaPage;
         Step = CotabIntroStep.Logo;
     }
 
@@ -84,6 +94,7 @@ public sealed class CotabIntro
         CotabIntroStep.Title => TitleTime,
         CotabIntroStep.TitleNames => NamesTime,
         CotabIntroStep.Credits => CreditsTime,
+        CotabIntroStep.AmigaCredits => AmigaPageTime,
         _ => TimeSpan.Zero,
     };
 
@@ -112,7 +123,9 @@ public sealed class CotabIntro
     private void Next(TimeSpan at)
     {
         // DS:4FB1 = 0: the routine returns after the logo's wait, the logo left on the screen.
-        Step = Step == CotabIntroStep.Logo && !_full ? CotabIntroStep.Done : Step + 1;
+        Step = Step == CotabIntroStep.Logo && !_full ? CotabIntroStep.Done
+            : Step == CotabIntroStep.Credits && !_amigaPage ? CotabIntroStep.Done
+            : Step + 1;
         _stepStart = at;
         if (Step == CotabIntroStep.TitleNames)
             Tune?.Invoke();
@@ -121,7 +134,7 @@ public sealed class CotabIntro
 
 /// <summary>
 /// Curse of the Azure Bonds DOS v1.3: START's main program around the start menu (<c>root:0130</c>–<c>0352</c>;
-/// docs/re/cotab-start-menu.md §1). The introduction unless ParamStr(1) is the start word (root:0000); the title menu
+/// docs/re/cotab-start-menu.md section 1). The introduction unless ParamStr(1) is the start word (root:0000); the title menu
 /// (<c>tpov_0104:03d8</c> with the prompt root:0006 and the words root:0025, Play / Demo) under a time-out that answers
 /// D; D sets the demo flag DS:4FD5. Then the loop: the start menu (not in the demo), the area loop, the reset; after a
 /// demo run the introduction again, the key buffer emptied, and the title menu with the shorter time-out, whose answer

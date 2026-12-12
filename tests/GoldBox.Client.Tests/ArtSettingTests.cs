@@ -13,7 +13,7 @@ using GoldBox.Data.Games;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The art setting (Original DOS / Best / Amiga, PLAN §4.3): parsing and remembering it, the screen palette runs, which
+/// The art setting (Original DOS / Best / Amiga, PLAN section 4.3): parsing and remembering it, the screen palette runs, which
 /// variant each drawn picture comes from and how its indices are moved, and the controls screen's ART row.
 /// </summary>
 public class ArtSettingTests
@@ -432,6 +432,34 @@ public class ArtSettingTests
             input.Inject(back);
         screen.Update(input);
         Assert.Equal(1, host.Pops);
+    }
+
+    [Fact]
+    public void Curse_and_SotSB_take_the_Amiga_title_pictures_and_page_under_Best_and_Amiga()
+    {
+        // s170: the module's TITLE blocks 1-5 from TITLE.TLB (5 the Amiga's own page, no DOS block).
+        var content = new FakeContent();
+        for (int b = 1; b <= 4; b++)
+            content.Dos[("TITLE", b)] = [Pic(8, 8, Fill(64, _ => (byte)b))];
+        for (int b = 1; b <= 5; b++)
+            content.Amiga[("TITLE", b)] = [Pic(b == 5 ? 320 : 8, b == 5 ? 200 : 8, Fill(b == 5 ? 64000 : 64, _ => (byte)(8 + b)))];
+        var dos = new ClientArt(content, null, new ScreenPalette(), PorArtChoice.Dos).CotabIntroBlocks();
+        Assert.Equal(["dos", "dos", "dos", "dos"], dos.Take(4).Select(b => b!.Variant));
+        Assert.Null(dos[4]);
+        var best = new ClientArt(content, null, new ScreenPalette(), PorArtChoice.Best).CotabIntroBlocks();
+        Assert.All(best, b => Assert.Equal("amiga", b!.Variant));
+        Assert.Equal("amiga", MenuTitles.Pick(content, PorArtChoice.Amiga)!.Variant);
+        Assert.Equal(10, MenuTitles.Pick(content, PorArtChoice.Best)!.Frames[0].Items[0][0]); // block 2
+        Assert.Equal("dos", MenuTitles.Pick(content, PorArtChoice.Dos)!.Variant);
+
+        // The page after the credits: both screens draw block 5 over the whole screen; without it they end there.
+        int[] bases = [0, 0, 0, 0, 16];
+        var f = new IndexedFrame(320, 200);
+        CotabIntroScreen.Draw(f, CotabIntroStep.AmigaCredits, best, bases, null, _ => null);
+        Assert.Equal(16 + 13, f[319, 199]);
+        f = new IndexedFrame(320, 200);
+        SotsbTitleScreen.Draw(f, SotsbTitleStep.AmigaCredits, best, bases, null, _ => null);
+        Assert.Equal(16 + 13, f[0, 0]);
     }
 
     [Fact]

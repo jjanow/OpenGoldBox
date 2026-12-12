@@ -75,11 +75,11 @@ Kinds: P planar, M masked, B PackBits, S sparse, Pal palette. DOS is SotSB v1.3.
 | 2 | DUNGCOM.TLB | TILE | 30 | P 24×24 |
 | 2 | PIC.TLB | GLIB, index; 38 LZ TILE (1–8 pictures) | 94 + 38 Pal | Pal + B 88×88 base + S overlays |
 | 2 | SPRIT.TLB | GLIB, index; 34 LZ TILE of 3 | 102 | M, three distances, cropped; 19 sets have an empty 8×1 tile at distance 1 |
-| 2 | TITLE.TLB | TILE, index, LZ | 5 | B (0xD2) 320×200 × 2, 256×161, 288×88, 248×88 |
+| 2 | TITLE.TLB | TILE, index, LZ | 5 | B (0xD2): ids 1, 2 320×200, 3 288×88, 4 248×88, 5 256×161 at offsets (−14 rows, −32 columns) |
 
 No HEAD / BODY (SotSB DOS has no portraits either), TILES, WILDCOM or RANDCOM. Not art: `DISK1/SECRET.FON`
 (768 bytes, the text font, as Curse's `CURSE.FON` [?] not compared glyph by glyph), `SECRET.SLB`, `SECRET.MX`,
-`sounds.glb` (§5), `ITEMS.DAT`; `DISK2/*.GLB` (game data, type "DATA"; not imported, as Curse's).
+`sounds.glb` (section 5), `ITEMS.DAT`; `DISK2/*.GLB` (game data, type "DATA"; not imported, as Curse's).
 
 **DOS ↔ Amiga** (`tools/scripts/cotab_amiga_art_compare.py --sotsb DOSDIR ARTDIR`, s160): matched by DOS block id;
 each Amiga index goes through the game palette's EGA order (not the PNG's palette); "exact" = every drawn pixel equals
@@ -95,8 +95,8 @@ DOS. "Fixed / picture pens" = the share of drawn pixels that agree on the 11 gam
 | combat icons | CBODY, CHEAD, CPIC, COMSPR | the same DAX | 128, 56, 106, 26 | CBODY all exact; CHEAD 46, CPIC 69, COMSPR 22 exact (COMSPR 153 redrawn, 0.118) |
 | pictures | 2 PIC.TLB | PIC1–5 | 38 ids, 81 frames of the same size | 11 frames exact (ids 1, 8, 27, 77, 88 whole); fixed pens 0.795, picture pens 0.482: most pictures recoloured with the five pens, several redrawn (86, 90–95 are other pictures) |
 | big pictures | 2 BIGPIC.TLB | BIGPIC1–3 | 8 (112–119) | none exact; fixed pens 0.941, picture pens 0.304 (recoloured; 115 and 119 redrawn, 119 in snow) |
-| monster sprites (3D view) | 2 SPRIT.TLB | SPRIT1 | 34 ids | cropped tiles (§4) |
-| title | 2 TITLE.TLB | TITLE.DAX 1–4 | 4 same size + Amiga 5 | 0.967–1.0 (Amiga 3 exact) |
+| monster sprites (3D view) | 2 SPRIT.TLB | SPRIT1 | 34 ids | cropped tiles (section 4) |
+| title | 2 TITLE.TLB | TITLE.DAX 1–4 | 4 same size + Amiga 5 ("Amiga version by", only Amiga) | 0.967–1.0 (Amiga 3 exact); imported s170 (section 5a) |
 | interface, font | 1 ALWAYS.TLB, SECRET.FON | none | only Amiga | — |
 
 **PIC frames:** ten ids have another frame count than DOS: 86, 90, 92, 94, 95, 91 (Amiga 3 tiles, DOS 2), 40, 41
@@ -138,21 +138,61 @@ drawn pixels equal DOS's in place: the Amiga draws its sprites a few rows off DO
 Curse: its program is the same code and the Client draws its frames the same way, so its s142 term 8(Y − 1) put
 Curse's Amiga sprites 8 rows lower than its Amiga draws them; fixed s161 to 8Y (one row term for both games, the
 `SpriteRowCells` knob dropped). Curse's demo has no 3D-view sprite; its FS-UAE frames put the view at the Amiga
-screen's (24, 24) as here (`cotab-amiga-art.md` §6).
+screen's (24, 24) as here (`cotab-amiga-art.md` section 6).
 
 ## 5. Into the module (s160)
 
 `goldbox-import sotsb GAMEDIR OUTDIR --amiga DIR` (`SotsbImporter.Import`, `CotabAmigaArtImport` with `Sotsb`):
 410 documents laid out as the DOS block of the same id (`"layout": "dos"`, the game palette's EGA order, holes on
 DOS's see-through: 13 walls / sky, 0 icons and sprites), PIC overlays as DOS's XOR deltas; each PIC / BIGPIC document
-carries its own palette (§2: the game palette with the picture's five pens), every other the game palette. Left to
-DOS (11, named in the report): 8X8D 202 and the ten PIC ids of §3. No palettes document (no fight palette). Round
-trip in the importer's verify: `CotabAmigaArtImport.Check`, 410 identical. Not imported: TITLE (as Curse's: the
-title screen draws DOS's), ALWAYS.TLB's interface, SECRET.FON.
+carries its own palette (section 2: the game palette with the picture's five pens), every other the game palette. Left to
+DOS (11, named in the report): 8X8D 202 and the ten PIC ids of section 3. No palettes document (no fight palette). Round
+trip in the importer's verify: `CotabAmigaArtImport.Check`, 410 identical. TITLE is imported since s170
+(section 5a). Not imported: ALWAYS.TLB's interface, SECRET.FON.
 
 **Best defaults** (decisions-log s141's rule, by rule, s160): Amiga for every category the import writes: wall,
-picture, icon, combatGround, sprite (FS-UAE s160, §4); DOS fills the gaps. The pictures are the most changed: recoloured with five pens
+picture, icon, combatGround, sprite (FS-UAE s160, section 4); DOS fills the gaps. The pictures are the most changed: recoloured with five pens
 of their own and some redrawn, which is the Amiga's art, not an error.
+
+## 5a. The title pictures (s170)
+
+**The title `h0:21be4`** (read s170 with capstone over `sotsbamiga10.export/image.bin`; "title" at `h0:22011`; the
+loader `h0:1c594`(name, id, 3, 0, &library) by the index id, the drawer `h0:1c82e`(column, row, library) at a text cell,
+the wait `h0:218fa`(n): n × 100 hundredths of the clock `h0:1d52a`, a key other than Space returns 1 and the title
+ends at once through `h0:2197c`, as DOS's):
+
+1. `h0:3e5ee`(0x1FA0, 0), `h0:172c2`(5), the music `h0:31c2c`(14), the palette `h0:1c8ea`(0) + `h0:1c954`; the fade
+   `h0:1ca7a`(2), id 1 at (0, 0), `h0:1ca7a`(1); wait 5.
+2. `h0:1ca7a`(0), id 2 at (0, 0), `h0:1ca7a`(1); wait 5.
+3. `h0:4345e`(0), `h0:430ec`, id 3 at cell (2, 5), `h0:43300`; wait 5.
+4. Id 2 again, id 4 at cell (5, 5), `h0:43300`; wait 6.
+5. `h0:4345e`(1), the credits page `h0:21990` (the Amiga's own layout over a stone frame); wait 10.
+6. `h0:3da6c`, **id 5** at (0, 0) less its offsets, i.e. at (32, 14) over what the credits page left, `h0:1c954`; wait 10;
+   `h0:2197c`.
+
+So DOS's pages and cells (`SotsbTitle`), the Amiga's waits 5 / 5 / 5 / 6 / 10 s (DOS 15 / 50 / 50 / 60 / 80 on its
+fast clock, not taken), plus the Amiga's own page after the credits.
+
+**FS-UAE (s170, `:174`, A500 PAL, Kickstart 1.3, both disks, no input):** pages 1–4 equal the module's blocks composed
+the Client's way on all 64,000 pixels, page 5 on all 41,216 pixels of the tile's rectangle; around it the screen keeps
+the credits page's stone frame (`ALWAYS.TLB` interface art, not imported: the Client clears it to colour 0). Frames:
+`tests/fixtures-private/sotsb/amiga-v1.0/title/page1–5.png`. **Two pens show one OCS level lower than `ALWAYS.TLB` 0
+gives at (v + 8) / 17**: EGA 6 (Amiga pen 11, raw (197, 117, 53)) shows (187, 119, 51), the import (204, 119, 51); EGA 9
+(pen 6, raw (112, 80, 240)) shows (102, 85, 238), the import (119, 85, 238); every other pen equal. They stay so on the
+start menu. **Why (read s170): the fade stops one step short when the machine runs late.** The converter is Curse's
+(`h0:43cca`: (v + 8) / 17, as `h0:3f2d6`); the title's fade `h0:1ca7a`(1) runs `h0:3e91c`(from, to, 72 steps): step d
+sets from + (to − from) × d / 72, and when the clock (`h0:44264`) is already past the next tick it adds 2 to d, so d can
+jump from 71 to 73 and the loop (`d ≤ 72`) ends without setting the last step. At 71/72 of the target exactly these two
+pens fall a level (112 → 110 → 6, 197 → 194 → 11; 117 → 115 still 7), and the palette stays so until the next load.
+FS-UAE ran slowly under `nice`, so it missed the last step; a full-speed A500 may not. A machine artifact (s126 (b)):
+the import keeps `ALWAYS.TLB` 0 (the fade's target).
+
+**Into the module** (`CotabAmigaArtImport`, shape `Title`, category `title`, Amiga under Best): ids 1–4 as DOS's blocks
+(same sizes, opaque PackBits tiles; 3 and 4 cut from the screen at their cells, which is the tile itself); id 5 (no
+DOS block) the whole screen, the tile at (32, 14) on colour 0. The Client (`ClientArt.CotabIntroBlocks`,
+`SotsbTitleScreen`) draws them under Best / Amiga and adds the page after the credits (`SotsbTitleStep.AmigaCredits`,
+10 s on the Amiga's clock; a key ends the title); the main menu's title picture is block 2. Test:
+`SotsbAmigaArtTests.The_title_pages_equal_the_FS_UAE_frames`.
 
 ## 6. In the Client (s160)
 
@@ -185,16 +225,16 @@ bands in the SKY pictures' run) is used. **The pens (s160):** `h0:fb40` sets the
 square's event byte has bit 7, and the ground pen 8: Curse's h1:0E48 and rule exactly, so the bands are DOS's DS
 table's colours through the game palette's EGA order, as the Client draws them.
 
-## 7. Amiga sound (s160: read here; ported, `sound.md` §10)
+## 7. Amiga sound (s160: read here; ported, `sound.md` section 10)
 
 Ported in s160 (`SotsbMxPlayer`, `SotsbAmigaSound`, `audio/amiga/sotsb-sound.json`): `SECRET.MX`'s format and player
-are read in `sound.md` §10, which supersedes the "not read" marker below.
+are read in `sound.md` section 10, which supersedes the "not read" marker below.
 
 
 - `DISK1/sounds.glb` is **byte for byte Curse's `SOUNDS.GLB`** (GLIB "DIG8", the same 11 samples).
 - `DISK1/SECRET.SLB` is Curse's song library format ("SLBR", the size, the song count byte at 8 = **1**; Curse's has
   3); its loader `h0:3eb36` matches Curse's `h0:3a9b6`.
-- `DISK1/SECRET.MX` (20,164 bytes, "MXTX") has no Curse counterpart: a new music format (read in `sound.md` §10).
+- `DISK1/SECRET.MX` (20,164 bytes, "MXTX") has no Curse counterpart: a new music format (read in `sound.md` section 10).
 - The dispatcher `h0:31c2c` (its start matches Curse's `h0:2ed98`) takes words 0–0x14 and 0xFF (Curse 0–0x12); its
   switch `h0:31ce4`: words **3–13 play sample word − 3** of `sounds.glb` (the library at A4 −0x34CE, entry through
   A4 −0x7704, played by A4 −0x7518 with 1; Curse: words 2–12, word − 2), **words 14–20 call `h0:31bb0`(word − 14)**:
@@ -207,7 +247,7 @@ are read in `sound.md` §10, which supersedes the "not read" marker below.
   move registers); the tracks words 14–20 load are likely `SECRET.MX`'s **[?]**.
 - **Left `[?]`:** the track loader / player behind A4 −0x745e / −0x746a and the `SECRET.MX` format; A4 −0x7788 (the
   no-music path, perhaps `SECRET.SLB`'s song through Curse's sequencer); the DOS cue words SotSB's DOS program sends for
-  each sample (DOS `sound.md` §9) against words 3–13. So SOUND AMIGA on a SotSB module is not offered yet (no
+  each sample (DOS `sound.md` section 9) against words 3–13. So SOUND AMIGA on a SotSB module is not offered yet (no
   `audio/amiga` document is written). Next: port the sample cues (the samples are Curse's, `CotabAmigaSound`'s DIG8
   path), read the MX player, then compare with an FS-UAE recording as Curse's was.
 

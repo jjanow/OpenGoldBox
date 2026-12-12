@@ -826,8 +826,9 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   tick is the 68000's run time (section 5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
 - Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, section 6; SotSB: the same
   driver, 13 tunes, tune 12 new, section 9.2).
-- SotSB (section 9): the title music's CMS, Innovation and Covox outputs (not ported, no synthesis) and the AdLib echo
-  set-ups of songs 1 and 2 (never played; section 9.5); the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
+- SotSB (section 9): the title music's card models (section 9.6 "Card synthesis": the Covox Sound Master's clock and
+  duty, the SID's filter curve and combined waveforms); the CMS's stereo (the instruments place layers left or right
+  through the side byte; the engine sums them to mono, as the Client's title music is mono); the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
   missile cue's place against the flight; the two `tpov_00a4` cue callers.
 - SotSB Amiga (section 10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events,
   tempo ramps, portamento, the API's sample voices) are unused by the game (s169); the no-MX fallback (read s169) is a
@@ -1089,8 +1090,13 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
 
 - **Detection** (CS:285D, the output number in DS:022E): AdLib (CS:2584 / 2550: port 388h read 200 times, each read
   must be 0, 2, 4 or 6, an idle OPL2 status), CMS (CS:2616 at 220h..260h: a byte written to base+6 reads back at
-  base+0Ah), Innovation (CS:273F at 280h..2E0h: the SID's +1Bh read 3000 times, counted `[?]`), Covox (CS:280F,
-  not read `[?]`), the Tandy (CS:02CC: the model byte F000:FFFE = FDh, a PCjr; CS:02E6: FC00:0000 = 21h, a Tandy
+  base+0Ah), Innovation (CS:273F at 280h..2E0h, CS:26A0: voice 3 at frequency FFFFh, control 18h (test bit) then
+  20h (sawtooth), its oscillator byte +1Bh read 3000 times each (CS:265E: the reads not FFh and the zeros counted);
+  found when, under the test bit, the zeros are at least twice the non-zero reads and, with the sawtooth running,
+  the non-zero reads at least ten times the zeros; DOSBox-X 2026.01.02's `innova` fails it at 3000 and 1000 cycles (silent runs, rechecked on a display of its own),
+  its SID being clocked only in mixer blocks, so its reads stay at one value for a block), Covox (CS:280F, CS:2790 at the ports of DS:0266, 220h / 240h / 280h / 2C0h: AY registers 7 = FFh, 0Dh = AEh,
+  0Eh = 44h, 0Fh = F0h, then 2..4 from DS:0262, each written through CS:2A19, which reads the data port back and
+  tries 10 times; found when registers 2..4 read back: the Covox **Sound Master**'s AY-3-8930, read s170), the Tandy (CS:02CC: the model byte F000:FFFE = FDh, a PCjr; CS:02E6: FC00:0000 = 21h, a Tandy
   1000), else the speaker. Only the speaker sets the mono flag DS:0260. The probes write to the other cards' ports
   before the output's init. A machine with an AdLib plays the AdLib (DOSBox-X's default machine has one, so it
   would; not run `[?]`).
@@ -1109,12 +1115,14 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
 - **The song file** (block 2): `GLBR` library (magic, u32 size 1B2h, word −1, part count 31, the parts' sizes as
   big-endian words, the parts): parts 8·(output − 2) .. +7 are one output's instruments (0–7 AdLib, 12 bytes: two
   bytes then the OPL2 operator registers; 8–15 CMS, 18 bytes; 16–23 Innovation and 24–30 Covox, 8 bytes; Covox's 8th
-  part is missing: its read fails silently, the error routine CS:0230 being empty, and what the Covox then plays is `[?]`). Then `SLBR` library (magic,
+  part is missing, but the Covox reads **no** part: its loader CS:0CDB ignores its arguments and fills its 8 records
+  with `00 1F 0E 00`, read s170). Then `SLBR` library (magic,
   u32 size, song count byte, a byte, then count + 1 big-endian offsets from the table's end): one song.
 - **A song**: +0 tempo word (big-endian; ignored: CS:0621 returns the constant **76h** as every voice's divisor), +2
   volume (7Fh), +3 part count (4), +4 the parts' big-endian offsets from +0Eh. The speaker (mono) plays part 0 on
   voice 0; every other output plays parts 1..count−1 on voices 0.. (3 here). AdLib can add echo voices (DS:0303,
-  set by CS:0F2C, voices 3..5 delayed) `[?]`.
+  set by CS:0F2C, voices 3..5 delayed) for songs 1 and 2 only, which nothing plays (s170: the program's one play call,
+  `tpov_0047:05b3` → `tpov_004b:02b9`, passes 0, and the library holds one song; "AdLib output" below).
 - **Events**: byte pairs. First byte 0..7Fh a note (semitone n % 12 of octave n / 12; octave 5 is the tables'),
   80h a rest, FFh the part's end; above 80h a control read until the next note: **81h** silences the voice and gives
   it its instrument (CS:229E: the voice's own, voice 1 for voices 4..; outputs 2..5 only), **84h** volume 7Fh
@@ -1151,15 +1159,56 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   Get Time) passes n × 100: n **DOS** seconds, and DOS time runs 4× fast while the music's PIT rate is set, so the
   five waits are 3.75 / 12.5 / 12.5 / 15 / 20 s, **63.75 s** plus the picture loads (root:2CD8) and `tpov_0047:029c`:
   the title (with no key) stops the 84.5 s song through function 3: measured s169 in DOSBox-X (3000 cycles, EGA) 75.9 s
-  after the first note, the waits plus the picture loads ("AdLib check" below).
+  after the first note, the waits plus the picture loads ("AdLib check" below). **Settled s170:** each wait starts its
+  own clock after its picture is drawn, and nothing between them waits on a clock: the loader root:2CD8 (DAX read,
+  root:6D00, decompression) and the draw root:3ABE (→ root:DC67) call no time routine (root:5E6B's only callers are
+  the waits and the menu's timeout `tpov_016b:03c9`), and `tpov_0047:029c` only prints the credits (root:575D). So the
+  12.2 s over 63.75 s in DOSBox-X are its run time for five picture loads and draws at 3000 cycles: machine time, not
+  copied (decisions: machine artifacts); the Client's 63.7 s is the program's own timing.
   The picture loads go through the DAX loader root:6D00, which sends effect commands 0 and 1 (section 9.3) with the
   effects' timer out: whether command 0's tune-0 programming writes 61h / C0h outside a tick, and so cuts the
   music's sounding note, was not checked `[?]`.
-- **Ported** (s155) for the speaker and the Tandy, (s169) for the AdLib (section 9.6). **Not ported** `[?]`: the
-  CMS, Innovation and Covox outputs (their note and instrument routines: Covox CS:0C86–0F04, Innovation CS:164F–1BF0,
-  CMS CS:1BF1–1FFE) and their synthesis (the engine has no SAA1099, SID or AY synthesis); their port streams, every
-  interrupt, are in `title_music_full.json` for a later port. Sorted s157: not play (the title music only, a sound
-  device's output; the game itself plays the same on every setting), so it does not hold up G9.
+- **Ported** (s155) for the speaker and the Tandy, (s169) for the AdLib, (s170) for the CMS, the Innovation and the
+  Covox (section 9.6). The outputs' routines by the driver's dispatch tables (init CS:2019, shutdown CS:204F, part
+  loader CS:2099, instrument CS:22BC, all-off CS:2302, note CS:23F4): CMS 1CF7 / 1D2A / 1BF1 / 1FCF / 1B02 / 1F86,
+  Innovation 164F / 16FB / 16FF / 1912 / 1625 / 17EA, Covox 0C9D / 0CD7 / 0CDB / 0EB9 / 0C86 / 0D80 (the routines
+  interleave: the CMS's helpers sit in CS:1998–1B75 and CS:1BF1–1FFE, the Innovation's in CS:1561–1998). Sorted s157:
+  not play (the title music only, a sound device's output; the game itself plays the same on every setting).
+- **CMS output** (read s170; E: `SotsbMusicTests` against `title_music_full.json` and `title_music_parts_fixed.json`,
+  every interrupt): two SAA1099 at the base DS:03E0 (220h): chip 1 (channels 0..5) register at base+1, data at base;
+  chip 0 (channels 6..11) at base+3 / base+2 (CS:1ACF). Init CS:1CF7: CS:1B75 (chip 1 then chip 0: registers 00h..1Fh
+  = 0, 1Ch = 2, 1Ch = 1), 16h = 33h on both, the tone and noise bits DS:01DC / DS:01DE cleared. All-off (and shutdown)
+  CS:1B02: 14h and 15h = 0 on both. Instrument slot i = 18 bytes of part 8 + i (CS:1BF1, DS:042A), three 6-byte
+  channel records: +0 noise, +1 level (signed; negative: no tone), +2 side (−1: the amplitude in the high nibble, 0:
+  both, 1: the low nibble), +3 detune (× DS:0204's step of the **channel**, 12 words), +4 semitones added, +5 level
+  lost per octave above 3. Event 81h (CS:1FCF): the voice's group of three channels (DS:01E6) freed, the lowest free
+  of 0..3 taken (DS:01DA), its channels given the instrument's records (CS:1C31, DS:03E2). Note (CS:1F86, voices 0..3)
+  on each of the group's channels (CS:1D2E): n = note + 3 + record +4; frequency byte DS:01EC[n % 12] + detune;
+  octave n / 12 − 2 kept in 1..7 (nibble pairs DS:01E0, registers 10h..12h); level = record +1 × (volume − record +5 ×
+  (octave − 3), kept in 0..7Fh) >> 7, placed by +2; the tone bit when +1 ≥ 0 (register 14h: chip 1 the bits & FFh,
+  chip 0 the bits >> 6), the noise bit when +0 ≠ 0 (15h). Off: both bits cleared, 14h and 15h written. A side byte
+  other than −1, 0, 1 writes 1D2E's unset local (`[bp-4]`; 1 under the oracle): only the part reader's bug gives such
+  records (the AdLib's part 0 read as CMS), `[?]` on a real machine.
+- **Innovation output** (read s170; E as the CMS): a SID at DS:039E (280h), voice v's registers at 7v (CS:15F6). Init
+  CS:164F: each voice's frequency 0, pulse width 800h, control 10h (DS:0198), envelope 0; 15h = 7, 16h = BFh, 17h = 0,
+  18h = 1Fh. All-off (and shutdown) CS:1625: each control without its gate. Instrument records of 7 bytes at DS:03A0
+  (CS:16FF copies 8 bytes of part 16 + i, so record 7's eighth byte lands in DS:03D8, the voices-taken bits): +0 / +1
+  attack / decay, +2 / +3 sustain / release, +4 waveform, +5 level lost per octave above 4, +6 filtered. Event 81h
+  (CS:1912): the voice's SID voice freed, the lowest free of 0..2 taken (CS:1594), control = +4 << 4, AD, SR written
+  (CS:173F), its filter bit in DS:019B (register 17h). Note (CS:17EA): the control without gate first; then (voices on
+  SID voices 0..2, volume ≥ 0) n = note + 3: frequency DS:019C[n % 12] << (n / 12 − 1, kept in 1..8); the sustain
+  nibble = (+2 × (volume − +5 × (octave − 4), kept in 0..7Fh) >> 7) + 1, SR rewritten; gate on. With the clock below
+  the Innovation plays a semitone above the other outputs (the program's tables; DOSBox-X plays the same pitches).
+- **Covox output** (read s170; E as the CMS, the read-backs answered FFh as the oracle answers them, so each register
+  write repeats 10 times there): the Covox Sound Master's AY-3-8930 at DS:030E (220h index, 221h data; CS:0C4D →
+  CS:2A19). Init CS:0C9D: 7 = FFh, 0Dh = AEh (expanded mode, bank A), 0Eh = 44h, 0Fh = F0h (its I/O ports: what they
+  drive on the card is not read `[?]`). All-off (and shutdown) CS:0C86: 7 = FFh. Records (CS:0CDB): `00 1F 0E 00`
+  for all 8 (+0 noise, +1 level with bit 5 the envelope, +2 envelope shape). Event 81h (CS:0EB9): the lowest free
+  channel of 0..2, its level register 8 + ch = +1, its shape (channel 0: in 0Dh; channels 1, 2: bank B's 4 / 5 between
+  0Dh = B0h | shape 0 and 0Dh = A0h | shape 0). Note (CS:0D80, voices 0..2): tone and noise off (7), the period
+  DS:0083[note % 12] >> (note / 12 − 2) (16 bits: the expanded mode's), then (volume ≥ 0) tone on, level ((+1 & 1Fh) ×
+  volume >> 7) + 1 | the envelope bit, 7 again. Tone at 31 levels, no envelope, no noise: the records allow nothing
+  else.
 - **AdLib output** (read s169, CS:0F05–CS:1560; E: `SotsbMusicTests` against `title_music_full.json`, every one of
   the 6151 interrupts, the init, the play and the five stops, register for register):
   - Registers go out as index at 388h, data at 389h (CS:2A47, through CS:0F18 with the base DS:033A). Data: DS:00BC
@@ -1173,8 +1222,10 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
     drum bits and the channel bits cleared. Then (CS:2109) instruments 0..7 from `GLBR` parts 0..7 (CS:207F →
     CS:1277: the part reader CS:0124, its first 12 bytes; part = slot here).
   - Play: song 0's set-up (CS:2141 with DS:0000's byte for the song, 0) turns the echo voices off (DS:00D5..D7 = 0).
-    Songs 1 and 2 (set-ups 2 and 3) would delay echo voices 3..5 (DS:0303, DS:00D8..) behind voices 0..2: not
-    ported `[?]`, the program plays song 0 only.
+    Songs 1 and 2 (set-ups 2 and 3) would delay echo voices 3..5 (DS:0303, DS:00D8..) behind voices 0..2. Settled
+    s170: never played, so not ported: the program's only play call (`tpov_0047:05b3` → `tpov_004b:02b9`, through the
+    far-call wrapper `tpov_004b:0000`, whose other callers are the init and the stop) passes song 0, and the song
+    library holds one song (function 1 starts library song 0 whatever the number; the number only picks the set-up).
   - Event 81h (CS:0A15): the voice's note off, then CS:229E → CS:1527: voice n takes instrument n (voice 1's for voices
     4..; the event's second byte is ignored): its old channel's bit cleared, a channel allocated (CS:0F55: the
     instrument's own channel, byte +1, when not 0, else the lowest free of 0..6, 7 when all are taken) and programmed
@@ -1203,7 +1254,12 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   adlib`, `client_xvfb.sh audio`) against the tool's render: band correlation 0.994, 0.3 / 0.5 dB, onset lag 0–30 ms
   over 60 s (cause not examined); the Client's title stopped the song at 63.7 s (its waits, section 9.5 above, with no
   picture-load time). In DOSBox-X (3000 cycles, EGA) the title stopped the music
-  75.9 s after its first note (the song lasts 84.5 s): the title's waits plus its picture loads.
+  75.9 s after its first note (the song lasts 84.5 s): the title's waits plus its picture loads (settled s170 above:
+  machine time). The Client capture's sound after the title (s169: 110–128 s) is not music: re-run s170 (CMS
+  setting), the title music ends at the title's end and then, after the menu's timeout, the attract demo runs
+  (root:03A5 loop, `tpov_016b:03c9` with 1000 hundredths, answer `D`) and its effects go to the PC speaker as under
+  the AdLib setting; what the capture holds there is the speaker synthesis's level held high (constant samples,
+  a DC offset with steps), not a tone.
 
 ### 9.6 Module and engine
 
@@ -1222,18 +1278,56 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   match). `goldbox-tools sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]]` renders it. The AdLib tables
   (`SotsbAdLibTables`: F-numbers, steps, slots, operator offsets, the rhythm flag) are found by the code that reads
   them (CS:1034, CS:12B7, CS:11DB); a module without them (imported before s169) plays the speaker under ADLIB.
+  s170: the CMS, Innovation and Covox outputs in `SotsbMusicDriver` too (`Sound/SotsbMusicCards.cs`), their tables
+  (`SotsbCmsTables` DS:01EC / DS:0204, `SotsbSidTables` DS:019C, `SotsbCovoxTables` DS:0083) found by the code that
+  reads them (CS:1D73, CS:1866, CS:0DA7) into `music.json`'s optional `cards`; a module without them plays the speaker
+  under those settings. `ISoundPorts.In` answers the Covox's read-backs (the player: the chip's register; tests: FFh,
+  as the oracle). `sotsb-music … --cms|--innov|--covox [--as-program]` renders them.
 - **OPL2** (s169): `Opl2Chip` (GoldBox.Core `Sound/Opl2.cs`) is a port of ymfm's YM3812 (BSD-3, notice in the file
   and in `THIRD-PARTY-NOTICES.md`): 9 two-operator channels, rhythm mode, LFOs, the four waveforms, the YM3014 DAC's
   truncation; a sample at clock / 72 = 49716 Hz, resampled linearly by `Opl2Synth`. E: `Opl2Tests` (a register
   script over every path gives ymfm's own samples, hash pinned; ymfm built from its sources with a ten-line harness
   fed the same script: identical for 22,000 samples and for the whole title stream, 1,024,500 samples).
+- **Card synthesis** (s170): `CmsSynth` (`Sound/Saa1099.cs`): two `Saa1099Chip`, a C# port of MAME's SAA1099
+  (BSD-3, notice in the file and in `THIRD-PARTY-NOTICES.md`; the core DOSBox-X's Game Blaster uses), clocked at
+  7.15909 MHz (DOSBox-X's `gameblaster.cpp`), a sample at clock / 256, left and right summed. `SidSynth`
+  (`Sound/Sid6581.cs`): the project's own 6581 from the data sheet (no third-party code; reSID, DOSBox-X's core, is
+  GPL): oscillators, waveforms, ADSR with the chip's rate periods and exponential decay, a state-variable filter
+  with the data sheet's 30 Hz – 12 kHz cutoff range `[?]`, combined waveforms as an AND `[?]` (noise with another
+  waveform empties the shift register), clocked at 894,886 Hz (DOSBox-X's `innova.cpp`), 8 cycles a step.
+  `CovoxSynth` (`Sound/Ay8930.cs`): the AY-3-8930 expanded-mode tone and level parts ported from MAME's AY-3-8910
+  device (BSD-3): 16-bit periods, the 32-step duty cycles (the driver never writes the duty registers, which entering
+  the expanded mode clears: 3.125 % pulses, MAME's reading of the data sheet `[?]`), the 5-bit level through MAME's
+  YM2149 table; noise and envelopes left out (the records never enable them). Clocked at 3.579545 MHz `[?]`: the
+  card's clock was not found in a document; it is the clock at which the driver's period table plays the speaker's
+  pitches (f = clock / (16 × period)). Each output's DC blocked at 10 Hz (a card's output capacitor). Gains
+  (`SotsbMusicPlayer.CmsGain` 1.9, `SidGain` 0.75, `CovoxGain` 0.55) put each near the AdLib's level (RMS 0.12 / 0.12
+  / 0.10 against 0.12).
+- **Card check** (s170): DOSBox-X 2026.01.02 on Xvfb as in "AdLib check", `BLADES.CFG` sound `P`, the AdLib off
+  (`oplmode=none`). CMS: `sbtype=gb`, `sbbase=220`; the program's own run against `sotsb-music --cms --as-program`
+  (the part reader's bug: every instrument read at part 0's offset): semitone-band correlation 0.970 (rerun 0.971), 3.3 dB from it
+  against 18.8 dB from the fixed render in the bands where the two differ. Innovation: `[innova] innova=true
+  sidbase=280`; the program's probe fails under DOSBox-X ("Detection" above), so a test-rig copy of `SOUND.DAX` has
+  CS:26A0 return 1 (as the oracle answers it): against `--innov --as-program` 0.985 (rerun 0.989), 0.4 / 4.4 dB. With the part
+  reader also patched in the copy (CS:018E: `push ds; push ss; pop ds` around the loop, CS:0220 `pop ds`; block 1
+  re-encoded with runs of at most 126 / 127 bytes, as the game's encoder writes them, or the loader hangs), DOSBox-X
+  plays the fixed instruments: CMS against `--cms` 0.994, 0.5 / 0.3 dB, tempo 1.0000, onset curves 0.61; Innovation
+  against `--innov` 0.991, 0.5 / 0.5 dB, the same five strongest bands. The patched copy under the oracle gives
+  `title_music_parts_fixed.json`, which the engine's played instruments match every interrupt. The Covox: no
+  emulator found with a Sound Master (DOSBox-X has the LPT Covox DAC only); its stream matches the oracle, its
+  synthesis is unchecked `[?]`. The cores carry no hash pins (unlike the OPL2): the SAA1099 and the SID are checked by
+  these spectra only. The Client (`--sound cms|innovation|covox`, `client_xvfb.sh audio`) against the tool's renders:
+  band correlation 0.994 / 0.994 / 0.990, 0.2–0.5 dB; the title music stops at the title's end. DOSBox-X's fixed
+  Innovation run holds a steady level for about 5 s after the title's stop (a release tail; not examined).
 - **Client** (s169): the SOUND choice **ADLIB** (`--sound adlib`, settings word `adlib`): SotSB's title music on the
   OPL2, every effect on the PC speaker (SotSB's mode 2 sends the effects to the speaker, section 9.1; PoR and Curse
-  have no AdLib sound, so ADLIB is the speaker there). The default stays PC SPEAKER: no rule picks a default device
+  have no AdLib sound, so ADLIB is the speaker there); s170: **CMS (GAME BLASTER)**, **INNOVATION (SID)**, **COVOX
+  SOUND MASTER** (`--sound cms|innovation|covox`), the title music on the card, the effects on the PC speaker (SotSB's
+  set-up offers AdLib, Tandy and speaker effects only). The default stays PC SPEAKER: no rule picks a default device
   (the original's driver plays the AdLib whenever one is present, whatever `BLADES.CFG` says; the Client follows the
-  setting). **The Client does not play it**: the Client has no SotSB title (the SotSB host is not
-  ported), so no hook was placed; which device the title should use (the program's detection would pick an AdLib if
-  present, which the engine cannot play) is open.
+  setting). The Client's SotSB title plays it (`ClientAudio.Sotsb`: function 0 and 1 at the title's start, 3 at its end) on
+  the setting's device; the program's own detection (the best card present) is the player's choice of setting here
+  (s170: every card it can pick is playable).
 
 ## 10. Secret of the Silver Blades Amiga v1.0 (P, E)
 

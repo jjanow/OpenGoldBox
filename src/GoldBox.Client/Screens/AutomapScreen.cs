@@ -148,7 +148,7 @@ public sealed partial class AutomapScreen : IScreen
         ? _session.State.Stitched(area)?.Note(_cx, _cy)
         : _session.State.Map(Shown!.Value)?.Note(_cx, _cy);
 
-    private string ViewName => Stitched is { } area ? AutomapTracker.AreaName(area) : $"MAP {Shown}";
+    private string ViewName => Stitched is { } area ? AutomapTracker.AreaName(area, _game.Vm.Profile.AreaLoop) : $"MAP {Shown}";
 
     // ---------------------------------------------------------------------------------------------------------------
     // Input

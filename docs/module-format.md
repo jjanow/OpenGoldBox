@@ -487,10 +487,14 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   DOS). The engine looks in the requested bank, then bank 0. A picture whose shape is not DOS's is left out and named
   in the report (8X8D 202: 20 tiles to DOS's 40). `sprit` (s142): each cropped tile placed in DOS's frame where the
   Amiga draws it (docs/re/cotab-amiga-art.md section 6), holes 0, black 13, pixels outside DOS's frame left out and named in
-  the report. Not written: TITLE (other sizes), `ALWAYS.TLB`'s interface art, `CURSE.FON` (DOS's glyphs).
+  the report. `title` (s170): `TITLE.TLB`'s pictures (tile k = block k, no index) as the introduction leaves them on the
+  screen: blocks 1 and 2 whole (320×200); blocks 3 and 4 cut to DOS's rectangle (240×112 at cell (6, 11), 320×112 at
+  (0, 11)) from block 2 with the sparse tile drawn over it at its offsets (holes keep block 2); block 5, the Amiga's own
+  "Amiga version by" page, has no DOS block and is written whole (320×200; docs/re/cotab-amiga-art.md section 6a).
+  Not written: `ALWAYS.TLB`'s interface art, `CURSE.FON` (DOS's glyphs).
   `art/amiga/cotab-palettes.json` (s142): `game` and `fight`, 48 bytes each, `ALWAYS.TLB` entries 0 and 87 in EGA order
   (the only palettes the program sets; the Client's combat art uses `fight`). Categories: `wall` (8x8d, sky, tiles),
-  `picture` (pic, bigpic), `portrait`, `icon`, `sprite`, `combatGround`; the manifest sets Amiga for each. The source inputs list the
+  `picture` (pic, bigpic), `portrait`, `icon`, `sprite`, `combatGround`, `title` (s170); the manifest sets Amiga for each. The source inputs list the
   libraries as `amiga/<disk folder>/<file>`. Round trip: `CotabAmigaArtImport.Check` (the importer's verify).
   Client: `PorArtImage.DosLayout`; such art is drawn through the DOS paths with its own 16-colour run (walls and sky
   masked on 13, the head at DOS's x, sprites' magenta rule, the DOS party-icon build and recolour on the Amiga CHEAD /
@@ -500,10 +504,12 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 - **SotSB Amiga art (s160):** `goldbox-import sotsb GAMEDIR OUTDIR --amiga DIR` writes SotSB's Amiga art the same way
   (`CotabAmigaArtImport` with its `Sotsb` profile; docs/re/sotsb-amiga-art.md): containers `8x8d`, `sky` (cropped tiles
   placed by their offsets in DOS's frames, the rest 13), `pic`, `bigpic`, `cpic`, `chead`, `cbody`, `comspr`, `sprit`
-  (text column 8 at every distance, row term 8Y: FS-UAE s160; a frame grows down a row where needed), `dungcom`. A `pic` / `bigpic` document's PNG palette is the game palette with the
+  (text column 8 at every distance, row term 8Y: FS-UAE s160; a frame grows down a row where needed), `dungcom`, `title`
+  (s170: `TITLE.TLB` by its index, blocks 1–4 DOS's sizes, block 5 the Amiga's own page written as the whole screen with
+  the 256×161 tile at (32, 14), the rest colour 0; docs/re/sotsb-amiga-art.md section 5a). A `pic` / `bigpic` document's PNG palette is the game palette with the
   picture's own five pens (3, 10, 11, 12, 14 of its palette entry) in EGA order; every other the game palette. No
   `cotab-palettes.json` (the program sets no fight palette). Categories `wall`, `picture`, `icon`, `sprite`,
-  `combatGround`, Amiga in the manifest for each. Left to DOS and named: 8X8D 202, PIC
+  `combatGround`, `title`, Amiga in the manifest for each. Left to DOS and named: 8X8D 202, PIC
   ids with another frame count.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
@@ -552,7 +558,10 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `wholeNote`, `tempoDivisor` and `timerDivisor` (constants of the driver's code), and (s169, optional) `adLib`: the
   AdLib output's tables (`fnums`, `fnumSteps`: 12 each; `slots`: 18 slot numbers by channel, rhythm off then on;
   `operators`: 18 operator-register offsets; `melodic`: the rhythm-mode-off flag), absent in modules imported
-  before s169 (the AdLib then plays as the speaker). Found through the driver's code (`SotsbSound.MusicFrom`). Engine side: `GameModule.Music()`, `SotsbMusicDriver` / `SotsbMusicPlayer`.
+  before s169 (the AdLib then plays as the speaker), and (s170, optional) `cards`: `cmsFreqs`, `cmsSteps` (the
+  CMS's 12 frequency bytes and 12 per-channel detune steps), `sidFreqs` (the Innovation's 12 SID frequency words),
+  `covoxPeriods` (the Covox Sound Master's 12 AY-3-8930 periods), absent before s170 (those settings then play as
+  the speaker). Found through the driver's code (`SotsbSound.MusicFrom`). Engine side: `GameModule.Music()`, `SotsbMusicDriver` / `SotsbMusicPlayer`.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
   (PCM WAV for sampled sound is the plan `[?]`).
 

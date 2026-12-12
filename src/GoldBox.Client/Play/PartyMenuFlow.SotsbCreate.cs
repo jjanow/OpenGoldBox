@@ -60,10 +60,22 @@ public sealed partial class PartyMenuFlow
             if (ask(new SheetRequest(cc.Character, texts.YesNo) { Prompt = ST("Reroll") ?? "REROLL STATS? " }) is not 0)
                 break;
         }
-        string name = "";
-        while (name.Length == 0)
-            name = AmigaView.CreationName(ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false,
-                EclCharacter.MaxNameLength)) as string ?? "", false);
+        // DOS (root:5b48) asks again while the name is empty. The Amiga's prompt h0:d626 (read s170) keeps the name as
+        // typed but asks again while its roster stem (h0:1714a) is empty, so a name of only spaces or the filter's
+        // characters ("...", "?") is refused; Escape there (h0:1ce04 = 0) ends the creation with nothing made (h0:f7fc
+        // → h0:f84e).
+        bool amigaName = Sotsb!.AmigaKeys();
+        string name;
+        while (true)
+        {
+            object? typed = ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)
+                { EscapeGivesUp = amigaName });
+            if (amigaName && typed is null)
+                return;
+            name = AmigaView.CreationName(typed as string ?? "", false);
+            if (amigaName ? GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem(name).Length > 0 : name.Length > 0)
+                break;
+        }
         cc.Name(name);
         EditIcon(cc.Character);
         cc.Keep();

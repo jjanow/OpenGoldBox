@@ -125,10 +125,14 @@ Bits read by no labelled routine: 0x15D bit 1 (mastodon, worg), bit 4 (giant sna
 `:2b94` `NO EFFECT`: in class 8 (the fight set-up `tpov_0097:1564`, per combatant at :16b0, right after DS:87DF and the round
 counter DS:8DC7 are zeroed) it clears its param's high nibble; in class 15 (the turn start `tpov_0089:089e`, before
 the menu or the AI) the first time it stores 0xFF in the to-hit cell DS:87DF, which every reader (the two roll routines `tpov_0145:0fcd` / `:103a` and the
-attack-class handlers) reads only after a fresh 1d20, so it changes nothing; **0x5A** `:2be7` `IMMUNE WPN 128`: a
-weapon whose ITEMS byte 7 (the weapon kind) has bit 7 does no damage; 17 v1.30 types have 0x80 there (among them the
-dagger, javelin, military pick and arrow), so which kind it is (Lee's PoR reading, 128 bashing, does not fit) stays
-`[?]`; **0x71** `:38bd` `GIANT
+attack-class handlers) reads only after a fresh 1d20, so it changes nothing; **0x5A** `:2be7` `IMMUNE BLUNT`: a
+weapon whose ITEMS byte 7 (the weapon kind) has bit 7 does no damage. Read s170: the hand weapons with bit 7, each type
+named by its own item word (word n = type n up to 30, the item records agreeing), are the blunt ones (Club, Hammer, Mace,
+Morning Star, Quarter Staff, Sling, Sling Staff; 0 the edged, Dagger among them, 1 the pointed, Javelin, Military Pick,
+Arrow), the boulders (types 55–57) and the flails (70); types 60, 67, 87, 88, 94 and 101 (no item record names them)
+carry it too. s169's "dagger, javelin, military pick, arrow" read the names one word off. The one creature with 0x5A is
+the giant slug (MON1SPC block 42), which the SotSB manual's "Damage" (Mac edition p. 15) says takes "no damage from blunt
+weapons (maces, etc)"; **0x71** `:38bd` `GIANT
 STRENGTH`: spell 59's (Strength 21, Curse's 59), its line "gains" + the giant-strength text. The empty routines
 (`EffectHandlers.SotsbEmptyHandlers`: Detect Magic, Enlarge, Friends, Strength …) take the name of the SotSB spell
 that adds them; a placeholder name (`spell nn`, a slot SotSB leaves unnamed) names nothing, so those show `EFFECT nn`.

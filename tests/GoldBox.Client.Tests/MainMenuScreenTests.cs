@@ -385,7 +385,15 @@ public class MainMenuScreenTests : IDisposable
         menu.Draw(f, input);
         Assert.Null(menu.TitleShown);
         Assert.Equal(0, f[100, 120]);
-        Assert.Equal(["cotab", "por"], asked.Order());           // only ready games are asked for
+        for (int i = 0; i < 500; i++)                            // the reads run off the UI thread: wait for both
+        {
+            lock (asked)
+                if (asked.Count >= 2)
+                    break;
+            Thread.Sleep(10);
+        }
+        lock (asked)
+            Assert.Equal(["cotab", "por"], asked.Order());       // only ready games are asked for
     }
 
     [Fact]
@@ -405,8 +413,8 @@ public class MainMenuScreenTests : IDisposable
         Assert.Null(PorModuleCache.Find(pool, cache, amigaDir: _root)); // not Amiga disks: their files cannot be read
     }
 
-    /// <summary>The real modules: PoR's DOS title (TITLE block 2), its Amiga painting under Best / Amiga, and the
-    /// DOS title of Curse and SotSB (their Amiga TITLE is not imported).</summary>
+    /// <summary>The real modules: PoR's DOS title (TITLE block 2), its Amiga painting under Best / Amiga; Curse's and
+    /// SotSB's DOS title without their Amiga folder, the Amiga's TITLE block 2 with it (s170).</summary>
     [AllGamesFact]
     public void The_title_pictures_of_the_real_modules()
     {
@@ -424,6 +432,15 @@ public class MainMenuScreenTests : IDisposable
                 ? (g, o) => CotabImporter.Import(g, o)
                 : (g, o) => Data.Module.Sotsb.SotsbImporter.Import(g, o));
             Assert.Equal("dos", MenuTitles.Pick(GameModule.OpenContent(dir), PorArtChoice.Amiga)?.Variant);
+            string amigaDir = Env(name == "cotab" ? "GOLDBOX_COTAB_AMIGA_DIR" : "GOLDBOX_SOTSB_AMIGA_DIR");
+            var (withAmiga, _) = Core.Tests.Support.TestImportCache.Import(name + "-amiga-art", Env(v), null, name == "cotab"
+                ? (g, o) => CotabImporter.Import(g, o, amigaDir)
+                : (g, o) => Data.Module.Sotsb.SotsbImporter.Import(g, o, amigaDir));
+            var content = GameModule.OpenContent(withAmiga);
+            var best = MenuTitles.Pick(content, PorArtChoice.Best);
+            Assert.Equal(PorAmigaArt.Variant, best?.Variant);
+            Assert.Equal((320, 200), (best!.Frames[0].Width, best.Frames[0].Height));
+            Assert.Equal("dos", MenuTitles.Pick(content, PorArtChoice.Dos)?.Variant);
         }
     }
 

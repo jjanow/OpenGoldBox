@@ -1,0 +1,116 @@
+using GoldBox.Client.Input;
+using GoldBox.Client.Play;
+using GoldBox.Client.Screens;
+using GoldBox.Core.Game;
+using GoldBox.Data.Games;
+using GoldBox.Data.Por;
+using Xunit;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// SotSB's position line after a step that vector 0 cancels (docs/automap.md "Stitched areas"): block 32's door move at
+/// 12,0 N writes the square, redraws (CALL $2DCB, the old pair) and cancels the step; the pair is counted after that and
+/// nothing draws the line again (tpov_00d6:0c3b draws it only when $7EC9 &lt; 255). DOSBox-X s169 from save J: "1,13 N"
+/// after the door move, "1,11 N" after the next step. Needs GOLDBOX_SOTSB_DIR and the private saves-stitch fixtures.
+/// </summary>
+public class SotsbStepLineTests
+{
+    private static string? Saves()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "dosbox-v1.3", "saves-stitch");
+            if (File.Exists(Path.Combine(p, "SAVGAMJ.DAT")))
+                return p;
+        }
+        return null;
+    }
+
+    private static string? Dir()
+    {
+        var d = Environment.GetEnvironmentVariable("GOLDBOX_SOTSB_DIR");
+        return string.IsNullOrWhiteSpace(d) || !Directory.Exists(d) ? null : d;
+    }
+
+    public sealed class DataFactAttribute : FactAttribute
+    {
+        public DataFactAttribute()
+        {
+            if (Dir() is null || Saves() is null)
+                Skip = "needs GOLDBOX_SOTSB_DIR and tests/fixtures-private/sotsb/dosbox-v1.3/saves-stitch";
+        }
+    }
+
+    private sealed class NoHost : IScreenHost
+    {
+        public void Push(IScreen screen) { }
+        public void Pop() { }
+        public void Quit() { }
+        public void SaveBindings() { }
+    }
+
+    [DataFact]
+    public void A_door_move_keeps_the_line_drawn_before_the_pair_is_counted()
+    {
+        var content = new SotsbGameDirectory(Dir()!);
+        var art = PorViewArt.Load(content);
+        var runner = new ScriptRunner();
+        try
+        {
+            PorGame? game = null;
+            var player = new ClientPlayer(runner, () => game!.Memory)
+                { Resources = ClientResources.Load(content), Game = () => game, TypesText = false };
+            var who = new PorPlayer(player, player, player, player, QuickFight: true);
+            runner.Start(() => game = PorGame.FromSotsbSave(content, art, Path.Combine(Saves()!, "SAVGAMJ.DAT"), who, 1,
+                g => game = g));
+            var input = new ActionInput(InputBindings.Defaults());
+            ExploreScreen? shown = null;
+            void Wait()
+            {
+                for (int guard = 0; (runner.Busy || runner.Pending is not null) && guard < 2000; guard++)
+                {
+                    Thread.Sleep(2);
+                    input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                    shown?.Update(input); // the step's delays are the screen's to finish
+                }
+            }
+            Wait();
+            Assert.Null(runner.Fault);
+            var screen = shown = new ExploreScreen(game!, player, runner, new NoHost());
+            void Press(GameAction a)
+            {
+                input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                input.Inject(a);
+                screen.Update(input);
+                Wait();
+                input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                screen.Update(input);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                screen.Update(input);
+            }
+            Assert.StartsWith("0,15 E ", screen.ShownStatusLine());
+            var seen = new List<string>();
+            foreach (var a in new[] { GameAction.TurnLeft, GameAction.Forward, GameAction.Forward, GameAction.TurnRight,
+                         GameAction.Forward, GameAction.TurnLeft })
+            {
+                Press(a);
+                seen.Add(screen.ShownStatusLine());
+            }
+            Assert.True(seen[^1].StartsWith("1,13 N ", StringComparison.Ordinal), string.Join(" | ", seen));
+            Press(GameAction.Forward);                                     // the door move (event 28 at 12,0 N)
+            Assert.True(game!.Loop.StepSkipped);
+            Assert.Equal((1, 12), (game.Memory.Read(0x4CFD) & 0xFF, game.Memory.Read(0x4CFE) & 0xFF)); // counted after
+            Assert.StartsWith("1,13 N ", screen.ShownStatusLine());     // the program's line: drawn before the count
+            Press(GameAction.Forward);
+            Assert.StartsWith("1,11 N ", screen.ShownStatusLine());
+        }
+        finally
+        {
+            runner.Dispose();
+        }
+    }
+}

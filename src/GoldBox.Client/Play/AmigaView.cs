@@ -6,7 +6,7 @@ namespace GoldBox.Client.Play;
 
 /// <summary>
 /// The Amiga program's own View page (hunk 10 +0x48E0, the copy of DOS 0x21084) and View menu (hunk 10 +0x52E8, the copy
-/// of 0x21AED), used under the Amiga art only (read s41; docs/re/por-art-formats.md §4 "View page"). Best and Original
+/// of 0x21AED), used under the Amiga art only (read s41; docs/re/por-art-formats.md section 4 "View page"). Best and Original
 /// DOS keep the DOS page. What differs from DOS:
 /// <list type="bullet">
 /// <item>the name at row 2 (hunk 13 +0x4AD4 called with column 1, row 2, hunk 10 +0x4918–0x4928); the NPC tag stays at
@@ -35,6 +35,17 @@ public static class AmigaView
     /// text window.
     /// </summary>
     public static bool GridOffText { get; set; }
+
+    /// <summary>
+    /// Whether a menu word that runs past the screen's edge is cut there under the Amiga pages, as on DOS: Curse's and
+    /// SotSB's Amiga programs draw a menu word as a text gadget whose characters go through one routine that skips
+    /// x &gt; 312, column 40 on (read s170: SotSB h0:296f2 → class h0:4772e → h0:3e042 → h0:3e00e → h0:43568, the fight
+    /// menu's builder the same h0:29bc4; Curse h0:28348 → class h0:42b8a → h0:39f7a → h0:39f2a → h0:3ec64). Set for the
+    /// Curse program. The lit gadget's box over a cut word (drawn per cell through h0:3ff36) is not read: the Client
+    /// complements the cut word only `[?]`. PoR's Amiga menu drawing is not read (its string routine clamps to
+    /// 39 − column, hunk 19 +0xCD8): there the word is dropped `[?]`.
+    /// </summary>
+    public static bool MenuEdgeCut { get; set; }
 
     public const int NameRow = 2, NpcTagRow = 1;
     /// <summary>The requester's MaxChars for Rename (hunk 10 +0x551A: 16, the end mark included).</summary>

@@ -192,6 +192,9 @@ IReadOnlyDictionary<string, string> cotabTexts = new Dictionary<string, string>(
 // SotSB's title music (SOUND.DAX song 0, sound.md section 9.5), from the module; null: none.
 GoldBox.Core.Sound.SotsbMusicImage? sotsbMusic = null;
 SotsbMenuHooks? sotsbMenu = null; // SotSB's start menu hooks (its title time-out is set again after an area loop)
+// The Amiga keys as SotSB's start menu takes them (its writer and Drop): the roster deletes of its save and load follow
+// the same switch (the Amiga program's load and save delete no roster file, s170).
+bool SotsbAmigaKeys() => sotsbMenu?.AmigaKeys() ?? AmigaView.On;
 PorViewArt? menuContent = null;
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
@@ -252,6 +255,7 @@ else
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
         Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's by Curse's program [?] (not read)
+        AmigaView.MenuEdgeCut = curse; // Curse's and SotSB's Amiga character routine skips column 40 on (s170)
         if (sotsb)
             EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
         else if (curse)
@@ -413,8 +417,13 @@ else
         {
             if (settings.RosterDeletes && g.CotabLoad is { } cl)
                 GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, cl.ErasedFiles); // Curse's tpov_00a1:0c90
-            else if (settings.RosterDeletes && g.SotsbLoad is { } sl)
-                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, sl.ErasedFiles); // SotSB's tpov_00f8:0c33
+            else if (g.SotsbLoad is { } sl)
+            {
+                // SotSB's tpov_00f8:0c33; the Amiga's load and save delete no roster file (its one delete is Drop's,
+                // h0:26856, read s170), so under the Amiga keys nothing goes.
+                if (settings.RosterDeletes && !SotsbAmigaKeys())
+                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, sl.ErasedFiles);
+            }
             else if (settings.RosterDeletes && g.Memory.Party is { } party)
                 roster.RemoveLoaded(party.Members);
         }
@@ -515,8 +524,8 @@ else
             var sotsbMenuRecalc = sotsbFolderRecalc;
             player.SotsbSaved = files =>
             {
-                if (settings.RosterDeletes)
-                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles); // the writer's tpov_00f8:0c33
+                if (settings.RosterDeletes && !SotsbAmigaKeys()) // the writer's tpov_00f8:0c33; the Amiga's save deletes none (s170)
+                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles);
             };
             var sotsbTexts = new PartyMenuTexts(program, player.Resources);
             var sotsbModuleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();

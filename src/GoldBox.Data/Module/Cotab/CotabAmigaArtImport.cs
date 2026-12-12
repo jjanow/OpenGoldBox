@@ -16,11 +16,11 @@ public sealed class CotabAmigaArtReport
 }
 
 /// <summary>
-/// Curse of the Azure Bonds Amiga v1.0's art into a module (docs/module-format.md §10 "Curse Amiga art";
+/// Curse of the Azure Bonds Amiga v1.0's art into a module (docs/module-format.md section 10 "Curse Amiga art";
 /// docs/re/cotab-amiga-art.md): the pictures of the <c>*.TLB</c> libraries the DOS art has, written as
 /// <c>art/amiga/&lt;container&gt;/&lt;bank&gt;/&lt;id&gt;</c> in the shape of the DOS document of the same block
 /// (<see cref="ArtDocument.Layout"/> <c>dos</c>): the same frames, sizes, item counts and positions, the pixels in EGA
-/// colour order (Amiga index i becomes the EGA colour the game palette's colour i stands for, §5), a hole becomes the
+/// colour order (Amiga index i becomes the EGA colour the game palette's colour i stands for, section 5), a hole becomes the
 /// index the DOS art leaves see-through there (13 on walls and the sky, 0 on combat icons), and a PIC animation's later
 /// frames, overlays on the first on the Amiga, become DOS's XOR deltas. Each PNG's palette is the game palette
 /// (<c>ALWAYS.TLB</c> entry 0) put in that order. A picture whose shape differs from DOS's is left out (DOS draws it).
@@ -61,6 +61,12 @@ public static class CotabAmigaArtImport
         /// Amiga draws it (<see cref="SpriteOffset"/>; s142).
         /// </summary>
         Sprite,
+        /// <summary>
+        /// The title pictures (<c>TITLE.TLB</c>; by index id, else tile k = block k): composed as the introduction leaves
+        /// them on the screen (<see cref="Profile.TitleCells"/>) and cut to the DOS block's rectangle; a tile with no
+        /// DOS block (the Amiga's own page) is written as the whole screen.
+        /// </summary>
+        Title,
     }
 
     /// <summary>
@@ -80,7 +86,15 @@ public static class CotabAmigaArtImport
         public string[] BestDos { get; init; } = [];
         /// <summary>A sprite frame grows down to hold the Amiga's rows below DOS's frame (SotSB, s160).</summary>
         public bool SpritesGrowDown { get; init; }
+        /// <summary>
+        /// The title blocks the introduction draws over block <see cref="TitleBase"/> and the text cell (column, row) it
+        /// draws them at: the DOS block's rectangle there is cut from the Amiga screen (the base, then the tile).
+        /// </summary>
+        public IReadOnlyDictionary<int, (int Column, int Row)> TitleCells { get; init; } = new Dictionary<int, (int, int)>();
     }
+
+    /// <summary>The title block the others are drawn over (both games' block 2).</summary>
+    public const int TitleBase = 2;
 
     /// <summary>Curse of the Azure Bonds Amiga v1.0 (docs/re/cotab-amiga-art.md).</summary>
     public static readonly Profile Cotab = new()
@@ -89,6 +103,9 @@ public static class CotabAmigaArtImport
         Libraries = CotabLibraries,
         SpriteColumn = d => 5 + d + (d == 1 ? 1 : 0),
         FightPaletteEntry = 87,
+        // The introduction h0:21242 (cotab-amiga-art.md section 6a): tile 3 at cell (6, 11) over tile 2, tile 2 again and
+        // tile 4 at (0, 11); DOS's cells (CotabIntro.OverlayCell / NamesCell).
+        TitleCells = new Dictionary<int, (int, int)> { [3] = (6, 11), [4] = (0, 11) },
     };
 
     /// <summary>
@@ -103,9 +120,12 @@ public static class CotabAmigaArtImport
         Libraries = SotsbLibraries,
         SpriteColumn = _ => 8,
         PicturePens = CotabAmigaArt.SotsbPicturePens,
-        // The sprites as the program draws them (FS-UAE s160, docs/re/sotsb-amiga-art.md §4); a frame grows down when
+        // The sprites as the program draws them (FS-UAE s160, docs/re/sotsb-amiga-art.md section 4); a frame grows down when
         // a tile reaches one row below DOS's (6 frames: SPRIT 20, 28, 35, 45, 46, 66); Best takes them as Curse's (s142).
         SpritesGrowDown = true,
+        // The title h0:21be4 (sotsb-amiga-art.md section 5a): tile 3 at cell (2, 5) over tile 2, tile 2 again and tile 4 at
+        // (5, 5); DOS's cells (SotsbTitle.NameCell / NamesCell).
+        TitleCells = new Dictionary<int, (int, int)> { [3] = (2, 5), [4] = (5, 5) },
     };
 
     /// <summary>The profile of the disks in <paramref name="amigaDir"/> (SotSB's by its <c>SECRET.*</c> files, else Curse's).</summary>
@@ -123,6 +143,7 @@ public static class CotabAmigaArtImport
         ("COMSPR.TLB", "comspr", "icon", 0, Shape.ById),
         ("SPRIT.TLB", "sprit", "sprite", 0, Shape.Sprite),
         ("DUNGCOM.TLB", "dungcom", "combatGround", -1, Shape.AllInBlock1),
+        ("TITLE.TLB", "title", "title", -1, Shape.Title),
     ];
 
     private static (string File, string Container, string Category, int Hole, Shape Shape)[] CotabLibraries =>
@@ -142,6 +163,7 @@ public static class CotabAmigaArtImport
         ("DUNGCOM.TLB", "dungcom", "combatGround", -1, Shape.AllInBlock1),
         ("WILDCOM.TLB", "wildcom", "combatGround", -1, Shape.AllInBlock1),
         ("RANDCOM.TLB", "randcom", "combatGround", -1, Shape.AllInBlock1),
+        ("TITLE.TLB", "title", "title", -1, Shape.Title),
     ];
 
     private const int SkyFirst = 250;
@@ -151,7 +173,7 @@ public static class CotabAmigaArtImport
         (profile ?? Cotab).Libraries.FirstOrDefault(l => l.Container.Equals(container, StringComparison.OrdinalIgnoreCase)).Category;
 
     /// <summary>
-    /// The variant "Best" uses per category (reference.md §4.3, s141: Amiga for every category the import writes; the
+    /// The variant "Best" uses per category (reference.md section 4.3, s141: Amiga for every category the import writes; the
     /// pictures are the DOS drawings, nearly all pixel for pixel, in the Amiga's warmer palette; DOS fills the gaps).
     /// </summary>
     public static Dictionary<string, string> BestDefaults(Profile? profile = null) =>
@@ -166,7 +188,7 @@ public static class CotabAmigaArtImport
 
     /// <summary>
     /// Amiga game-palette index → the EGA colour it stands for, by nearest colour; must be a permutation
-    /// (cotab-amiga-art.md §5: <c>0 15 4 12 14 10 9 1 8 7 13 6 2 3 5 11</c>).
+    /// (cotab-amiga-art.md section 5: <c>0 15 4 12 14 10 9 1 8 7 13 6 2 3 5 11</c>).
     /// </summary>
     public static int[] EgaOrder(ReadOnlySpan<byte> rgb)
     {
@@ -237,6 +259,11 @@ public static class CotabAmigaArtImport
             {
                 read.Add(path);
                 var library = CotabAmigaLibrary.Read(File.ReadAllBytes(path));
+                if (lib.Shape == Shape.Title)
+                {
+                    Title(blocks, skipped, dos, lib.Container, lib.File, library, order, profile);
+                    continue;
+                }
                 var groups = Pictures(library, lib.Shape);
                 for (int g = 0; g < groups.Count; g++)
                 {
@@ -328,6 +355,96 @@ public static class CotabAmigaArtImport
         return [DaxPicture.Create(d.Width, d.Height, d.X, d.Y, [frame])];
     }
 
+    /// <summary>The Amiga screen's size (low resolution, PAL rows unused beyond the game's 200).</summary>
+    public const int ScreenWidth = 320, ScreenHeight = 200;
+
+    /// <summary>
+    /// The title library's pictures as DOS blocks (<see cref="Shape.Title"/>). The introduction draws every tile through
+    /// the cell code at a text cell, less its row and column offsets (<c>h0:3bc1e</c>); a sparse tile (Curse's 3 and 4)
+    /// draws only its pixels, so the screen under its holes is the title picture (block <see cref="TitleBase"/>), drawn
+    /// first. Each DOS block gets the screen's rectangle where DOS draws that block (its cell from
+    /// <see cref="Profile.TitleCells"/>, else (0, 0); its size from DOS's frame); a tile with no DOS block gets the whole
+    /// screen, drawn at (0, 0) over a cleared screen (colour 0).
+    /// </summary>
+    private static void Title(List<Block> blocks, List<string> skipped, DosArt dos, string container, string file,
+        CotabAmigaLibrary library, int[] order, Profile profile)
+    {
+        var tiles = new SortedDictionary<int, CotabAmigaTile>();
+        if (library.HasIndex)
+        {
+            foreach (var (id, entry) in library.Index)
+                if (!tiles.ContainsKey(id) && entry < library.Entries.Count && Tiles(library.Entries[entry], library.Type) is [var t])
+                    tiles[id] = t;
+        }
+        else
+        {
+            int k = 1;
+            foreach (var t in library.Items.SelectMany(e => Tiles(e, library.Type)))
+                tiles[k++] = t;
+        }
+        if (!tiles.TryGetValue(TitleBase, out var baseTile))
+        {
+            skipped.Add($"{file}: no tile {TitleBase} (the title picture)");
+            return;
+        }
+        var under = Screen(null, baseTile, 0, 0);
+        foreach (var (id, tile) in tiles)
+        {
+            if (dos.Banks(container, id).Count == 0)
+            {
+                // The Amiga's own page (both games' tile 5: "Amiga version by"): the whole screen.
+                var page = Screen(null, tile, 0, 0);
+                blocks.Add(new Block(container, 0, id, file, id, false,
+                    [DaxPicture.Create(ScreenWidth, ScreenHeight, 0, 0, [Remap(page, order, 0)])]));
+                continue;
+            }
+            var (col, row) = profile.TitleCells.TryGetValue(id, out var c) ? c : (0, 0);
+            var screen = Screen(profile.TitleCells.ContainsKey(id) ? under : null, tile, 8 * col, 8 * row);
+            Place(blocks, skipped, dos, container, id, file, id, [Remap(screen, order, 0)], [tile],
+                (d, _) => TitleRect(d, screen, order, tile, 8 * col, 8 * row));
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="tile"/> drawn on a copy of <paramref name="under"/> (null: a cleared screen) at (x, y) less its
+    /// offsets, holes leaving the screen as it was; Amiga colour indices, clipped to the screen.
+    /// </summary>
+    internal static byte[] Screen(byte[]? under, CotabAmigaTile tile, int x, int y)
+    {
+        var s = under is null ? new byte[ScreenWidth * ScreenHeight] : (byte[])under.Clone();
+        var px = tile.Decode();
+        int ox = x - tile.ColumnOffset, oy = y - tile.RowOffset;
+        for (int ty = 0; ty < tile.Height; ty++)
+            for (int tx = 0; tx < tile.Width; tx++)
+            {
+                byte v = px[ty * tile.Width + tx];
+                int sx = ox + tx, sy = oy + ty;
+                if (v != CotabAmigaTile.Transparent && sx is >= 0 and < ScreenWidth && sy is >= 0 and < ScreenHeight)
+                    s[sy * ScreenWidth + sx] = v;
+            }
+        return s;
+    }
+
+    /// <summary>
+    /// The DOS block's one frame cut from <paramref name="screen"/> at (x, y), in EGA order; null when DOS's block is not
+    /// one picture, the rectangle leaves the screen or the tile draws outside it.
+    /// </summary>
+    private static List<DaxPicture>? TitleRect(IReadOnlyList<DaxPicture> dos, byte[] screen, int[] order, CotabAmigaTile tile, int x, int y)
+    {
+        if (dos.Count != 1 || dos[0].Items.Count != 1)
+            return null;
+        var d = dos[0];
+        int tx = x - tile.ColumnOffset, ty = y - tile.RowOffset;
+        if (x + d.Width > ScreenWidth || y + d.Height > ScreenHeight
+            || tx < x || ty < y || tx + tile.Width > x + d.Width || ty + tile.Height > y + d.Height)
+            return null;
+        var frame = new byte[d.Width * d.Height];
+        for (int r = 0; r < d.Height; r++)
+            for (int c = 0; c < d.Width; c++)
+                frame[r * d.Width + c] = (byte)order[screen[(y + r) * ScreenWidth + x + c]];
+        return [DaxPicture.Create(d.Width, d.Height, d.X, d.Y, [frame])];
+    }
+
     /// <summary>An entry's pictures in order: the tile itself, or a nested library's, depth first; palettes left out.</summary>
     private static List<CotabAmigaTile> Tiles(CotabAmigaLibraryEntry e, string type)
     {
@@ -363,12 +480,12 @@ public static class CotabAmigaArtImport
 
     /// <summary>
     /// Where the Amiga puts a sprite tile's top-left in the DOS frame of the same distance (docs/re/cotab-amiga-art.md
-    /// §6, s142): the sprite draw <c>h0:2cdc0(distance, set)</c> draws tile distance − 1 through <c>h0:1c968</c> at text
+    /// section 6, s142): the sprite draw <c>h0:2cdc0(distance, set)</c> draws tile distance − 1 through <c>h0:1c968</c> at text
     /// row 3 and column 5 + distance (+1 at distance 1: 7, 7, 8), and the picture drawer <c>h0:3bc1e</c> subtracts the
     /// tile's row and column offsets; DOS draws the frame at its cells (X, Y) of the view box, whose top-left is the
     /// Amiga screen's (24, 24) (FS-UAE s161, the demo's camp picture at rows and columns 24–111). So a tile pixel (x, y)
     /// is DOS frame pixel (x + column × 8 − ColumnOffset − 24 − 8X, y − RowOffset − 8Y): text row 3 is the view's top.
-    /// SotSB's identical draw proved it on the demo's dragon (FS-UAE s160, docs/re/sotsb-amiga-art.md §4); s142's
+    /// SotSB's identical draw proved it on the demo's dragon (FS-UAE s160, docs/re/sotsb-amiga-art.md section 4); s142's
     /// 8 (Y − 1) put Curse's sprites 8 rows lower than its Amiga draws them (fixed s161).
     /// </summary>
     public static (int Dx, int Dy) SpriteOffset(int distance, int columnOffset, int rowOffset, int frameX, int frameY) =>

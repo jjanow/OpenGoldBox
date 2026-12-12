@@ -602,8 +602,22 @@ row is then blanked from the line's end to column 39. **Past column 39** (read s
 root:726f, which draws nothing for a column of 0x28 or more (or a row of 0x19 or more), so a word that runs past the
 screen's edge is cut there, its first characters drawn; Curse's routine does the same (DOSBox-X s165) and SotSB's
 (`tpov_016b:01d0` → root:55e7, the same test). The Client cuts the word on every DOS menu line
-(`ExploreScreen.DrawLine`, `CombatScreen`'s lines; a hotkey past the edge is not drawn); the Amiga menu routines'
-drawing is not read (there the word is still dropped `[?]`). So a lit entry runs from its capital to two cells before the
+(`ExploreScreen.DrawLine`, `CombatScreen`'s lines; a hotkey past the edge is not drawn). **The Amiga** (read s170,
+capstone): SotSB's menu routines (h0:2a632 → the builder h0:29bc4) split the line into words at each capital or digit
+(h0:2968a), draw the prompt from column 1 and register each word as a text gadget (h0:296f2, class h0:4772e) at
+column 1 + the prompt's length, then each word's length + 1 on, with no test of the edge; the gadget's text goes
+through the one text routine h0:3e042, whose characters all pass h0:43568 (its only caller the put-character
+h0:3e00e), which draws nothing at y > 192 or x > 312: a column of 40 or more. The program draws text by no other path
+(no graphics `Text()` call). Every SotSB menu routine (h0:2a632, h0:2a70e, h0:2a81a, the fight's h0:2a1c4 …: the
+builder's seven callers) builds its line so. Curse's Amiga program draws its menu words the same way (the word gadget
+registered at h0:28348, class h0:42b8a, its text through h0:39f7a → h0:39f54 → put-character h0:39f2a → h0:3ec64, the
+same x > 312 test, its only caller). So on both a word past the edge is cut as on DOS (the lit gadget's box over the
+cut word, drawn per cell through h0:3ff36, not read: the Client complements the cut part `[?]`); the Client does so under the Amiga pages for the Curse program
+(`AmigaView.MenuEdgeCut`, test `CampPlayTests.Curses_and_sotsbs_amiga_menu_lines_cut_a_word_at_the_edge_pors_drops_it`).
+PoR's Amiga menu drawing (hunk 19 +0x4DD6, through the string routine that clamps to 39 − column) is not read: there
+the word is still dropped `[?]`. Not compared in FS-UAE: no SotSB script menu reaches the edge (178 HMENU and WHO lines of the 22 scripts checked
+with `ecl.py --vm sotsb dis`: the widest, "PICK LOCKS BASH TOSS AN OBJECT LEAVE", ends at column 36 from column 1; a WHO
+prompt is at most 25 characters, + " SELECT EXIT" ends at column 37), so the cut is not seen in play there. So a lit entry runs from its capital to two cells before the
 next capital; where every word starts with its capital and one space separates the words, that is the whole word. Only
 two lines in PoR v1.3 have a hotkey that is not the first character of its word (every length-prefixed string in
 START.EXE and GAME.OVR scanned, the DS lines and the ECL HMENU words too): the rest-time menu "Rest   daYs …" (camp.md

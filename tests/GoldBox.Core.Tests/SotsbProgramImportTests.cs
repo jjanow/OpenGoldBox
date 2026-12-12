@@ -50,6 +50,21 @@ public sealed class SotsbProgramImportTests
     }
 
     [SotsbFact]
+    public void Items_byte_7_bit_7_marks_the_blunt_weapons()
+    {
+        // Effect 0x5A (tpov_00a4:2be7, the giant slug's, MON1SPC block 42) zeroes the damage of a weapon whose ITEMS byte 7
+        // has bit 7: among the hand weapons (types 1–30, each named by its own item word) exactly the blunt ones (s170).
+        var items = File.ReadAllBytes(Directory.EnumerateFiles(SotsbData.Dir!)
+            .First(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase)));
+        var words = Blades.Value.ItemWords();
+        var marked = Enumerable.Range(1, 30).Where(t => (items[2 + 16 * t + 7] & 0x80) != 0)
+            .Select(t => words[SotsbTextCatalog.ItemWordKey + t]).ToArray();
+        Assert.Equal(["Club", "Hammer", "Mace", "Morning Star", "Quarter Staff", "Sling", "Staff"], marked);
+        Assert.Equal(0, items[2 + 16 * 4 + 7]);    // Dagger: 0 (slashing)
+        Assert.Equal(1, items[2 + 16 * 7 + 7]);    // Javelin: 1 (piercing)
+    }
+
+    [SotsbFact]
     public void The_combat_map_tables_sit_where_their_readers_say()
     {
         Assert.Equal(CombatMapOffsets.Sotsb13, Blades.Value.Offsets.CombatMap);
@@ -179,7 +194,7 @@ public sealed class SotsbProgramImportTests
     }
 
     /// <summary>The after-combat results tpov_0072:0518 end the effects DS:1B42 + i (i = 0..10), and the temple's
-    /// disease entry reads DS:1B3E..1B41 (docs/re/sotsb-town.md §3, §5).</summary>
+    /// disease entry reads DS:1B3E..1B41 (docs/re/sotsb-town.md sections 3, 5).</summary>
     [SotsbFact]
     public void The_after_combat_and_temple_tables_are_the_programs()
     {
@@ -237,7 +252,7 @@ public sealed class SotsbProgramImportTests
                 if (theirs.Experience.Classes[cl].Levels[i] != -1)
                     Assert.Equal(theirs.Experience.Classes[cl].Levels[i], mine.Experience!.Classes[cl].Levels[i]);
         // Spells: ids 1..100 are Curse's ids (84 names the same; the cast-class byte and the AI priority differ in many:
-        // sotsb-program-tables.md §2).
+        // sotsb-program-tables.md section 2).
         var (sn, cn) = (Blades.Value.SpellNames()!, c.SpellNames()!);
         Assert.Equal(84, Enumerable.Range(0, 100).Count(i => sn[i] == cn[i]));
         // THAC0 (levels 0..12), saves (1..12) and the Dexterity table: every cell Curse has agrees; two thief levels differ.
@@ -251,7 +266,7 @@ public sealed class SotsbProgramImportTests
         Assert.Equal(10, Enumerable.Range(0, 12).Count(v => l.ThiefBase.Levels[v].Skills.Equals(cl2.ThiefBase.Levels[v].Skills)));
         // The thief race rows 1..5 in SotSB's race codes hold Curse's rows of the same race (by the two name tables:
         // SotSB 1..5 = Curse 2, 4, 1, 3, 5); SotSB's row 6 (Human by its name table) holds Curse's row 6 (Half-Orc), not
-        // Curse's Human row 7 (sotsb-program-tables.md §4 [?]).
+        // Curse's Human row 7 (sotsb-program-tables.md section 4 [?]).
         int[] curseRace = [0, 2, 4, 1, 3, 5, 6];
         for (int r = 1; r <= 6; r++)
             Assert.Equal(cl2.ThiefRace.Races.Single(x => x.Race == curseRace[r]).Skills, l.ThiefRace.Races.Single(x => x.Race == r).Skills);

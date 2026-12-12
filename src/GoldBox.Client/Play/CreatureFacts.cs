@@ -329,7 +329,7 @@ public static class EffectLabels
             [0x56] = Por(64),                     // :2b56 → :1a67 (as 0x40)
             [0x58] = N("PARALYZE HIT"),           // :2b73
             [0x59] = N("NO EFFECT"),              // :2b94: 0xFF into the to-hit cell DS:87DF at the first action, rolled again before any read
-            [0x5A] = G("IMMUNE WPN 128", true),   // :2be7: a weapon whose ITEMS byte 7 (weapon kind) has bit 7 does no damage [?] which kind
+            [0x5A] = G("IMMUNE BLUNT", true),     // :2be7: a weapon whose ITEMS byte 7 (weapon kind) has bit 7, the blunt ones, does no damage (the giant slug; s170)
             [0x5B] = N("CLOUDKILL"),              // :2c4e: the cloud of DS:8D95 ends
             [0x5C] = G("NO HOLD", true),          // :2eb6: 0x6F does not take
             [0x5D] = G("NO FIRE", true),          // :2ece

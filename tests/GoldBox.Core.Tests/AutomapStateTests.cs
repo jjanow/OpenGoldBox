@@ -244,23 +244,23 @@ public class AutomapStateTests
     [Fact]
     public void Tracker_in_a_stitched_area_records_on_the_scripts_pair()
     {
-        var (vm, loop, state, tracker) = SotsbRig(81, Room(81));
+        var (vm, loop, state, tracker) = SotsbRig(80, Room(80));
         vm.Memory.Position.X = 5;
         vm.Memory.Position.Y = 5;
         vm.Memory.Position.Facing = Facing.East;
         vm.Memory.Write(0x4CFD, 60);
         vm.Memory.Write(0x4CFE, 70);
-        vm.Memory.Write(0x4CFF, 2);                          // block 81 does not turn: $4CFF ignored
+        vm.Memory.Write(0x4CFF, 2);                          // block 80 does not turn: $4CFF ignored
         loop.Redraw();
-        var r = state.Stitched(81)!;
+        var r = state.Stitched(80)!;
         Assert.True(r.Visited(60, 70) && r.Seen(62, 70));
-        Assert.Equal((81, 60, 70, Facing.East), tracker.StitchedParty);
+        Assert.Equal((80, 60, 70, Facing.East), tracker.StitchedParty);
         // A step east: pair and square both move one.
         vm.Memory.Write(0x4CFD, 61);
         vm.Memory.Position.X = 6;
         loop.Redraw();
         Assert.True(r.Visited(61, 70));
-        Assert.Equal((81, 61, 70, Facing.East), tracker.StitchedParty);
+        Assert.Equal((80, 61, 70, Facing.East), tracker.StitchedParty);
         // A silent move: the party lands elsewhere on the small map with a new pair.
         vm.Memory.Position.X = 1;
         vm.Memory.Position.Y = 1;
@@ -272,7 +272,48 @@ public class AutomapStateTests
         vm.Memory.Write(0x4CFD, 255);
         loop.Redraw();
         Assert.Null(tracker.StitchedParty);
-        Assert.True(state.Map(81)!.Visited(1, 1));
+        Assert.True(state.Map(80)!.Visited(1, 1));
+    }
+
+    [Fact]
+    public void Block_81_lies_at_its_maps_own_place_whatever_an_escort_writes()
+    {
+        // Block 81's map sits once on the big map at offset 49, 79 (entries, block 82's pair, every counted step; s170);
+        // its escorts write pairs a row lower (2,15 -> 51,95): the automap keeps the village where it is.
+        var (vm, loop, state, tracker) = SotsbRig(81, Room(81));
+        vm.Memory.Position.X = 5;
+        vm.Memory.Position.Y = 5;
+        vm.Memory.Position.Facing = Facing.East;
+        vm.Memory.Write(0x4CFD, 54);
+        vm.Memory.Write(0x4CFE, 85);                     // 54,85 = 5,5 + (49, 80): an escort's pair
+        loop.Redraw();
+        Assert.True(state.Stitched(81)!.Visited(54, 84));
+        Assert.Equal((81, 54, 84, Facing.East), tracker.StitchedParty);
+    }
+
+    [Fact]
+    public void A_table_move_face_is_drawn_as_walked_through()
+    {
+        // The mines' step vector turns wall 1 into a table move (block 49 L80FF; s170): the room's wall-1 faces are walked
+        // through on the big map, so they are copied as passable; block 32 has no such wall and keeps them as walls.
+        var (vm, loop, state, _) = SotsbRig(49, Room(49));
+        vm.Memory.Position.X = 6;
+        vm.Memory.Position.Y = 5;
+        vm.Memory.Position.Facing = Facing.East;
+        vm.Memory.Write(0x4CFD, 50);
+        vm.Memory.Write(0x4CFE, 50);
+        vm.Memory.Write(0x4C69, 2);
+        loop.Redraw();
+        Assert.Equal(FaceCode.Passable, state.Stitched(49002)!.Face(51, 50, Facing.East)); // 7,5's east face
+        var (vm32, loop32, state32, _) = SotsbRig(32, Room(32));
+        vm32.Memory.Position.X = 6;
+        vm32.Memory.Position.Y = 5;
+        vm32.Memory.Position.Facing = Facing.East;
+        vm32.Memory.Write(0x4CFD, 50);
+        vm32.Memory.Write(0x4CFE, 50);
+        vm32.Memory.Write(0x4CFF, 0);
+        loop32.Redraw();
+        Assert.Equal(FaceCode.Wall, state32.Stitched(32)!.Face(51, 50, Facing.East));
     }
 
     [Fact]

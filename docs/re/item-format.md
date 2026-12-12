@@ -12,7 +12,7 @@ Tool: `tools/scripts/gbitem.py` (reads everything from the player's own files; n
 - Stephen S. Lee, *Pool of Radiance – Exhaustive Game Information* v2.00, sections 9.2–9.4 (item lists, random
   magic items), 12.2.3 (effect format), 12.2.4 (item, base item, random item array formats), 12.6.4 (data
   segment map). CC BY-NC 4.0. Archived copy: see `dax-format.md`.
-- DrEvil / TitaniumHelix, *pool-of-radiance-remake*, `decode/data/ITEM.md`, `ITEMS.md`, `SAVES.md` §4–6,
+- DrEvil / TitaniumHelix, *pool-of-radiance-remake*, `decode/data/ITEM.md`, `ITEMS.md`, `SAVES.md` sections 4–6,
   `decode/tools/items.py`, `unexepack.py` (no licence in tree: read for reference only, no code taken).
   https://github.com/DrEvil-TitaniumHelix/pool-of-radiance-remake
 - Simeon Pilgrim, coab, `Classes/Item.cs` (Curse of the Azure Bonds; same 63-byte layout family).
@@ -239,7 +239,7 @@ are never used. Lookups are `DS:5582 + 16·type + j`.
 | 2–4 | `dmg_large` | dice count, sides, signed bonus vs. large | verified vs Lee 9.2 |
 | 5 | `rof_x2` | missile rate of fire in half-attacks per round | verified vs Lee 9.2 |
 | 6 | `ac_code` | ≥ 178: body armour/bracers, AC = 10 − (code − 178); 128..177: other AC bonus = code − 128; < 128: none | verified vs Lee 9.2.2 |
-| 7 | `weapon_kind` | 0 slashing, 1 piercing, 128 bashing (Lee notes several types look swapped) | Lee |
+| 7 | `weapon_kind` | 0 slashing, 1 piercing, 128 bashing (Lee notes several types look swapped) | Lee; SotSB v1.30's table holds 128 on exactly its blunt hand weapons (club, hammer, mace, morning star, quarter staff, sling, sling staff), which SotSB's effect 0x5A (the giant slug) reads as "blunt" (s170, `info-panels.md`); PoR's own reader not looked for |
 | 8 | `byte8` | 0x80 on most weapons, else 0. **No reader in the program** (v1.3, settled by an exhaustive search). Every access to the table uses a displacement 0x5582–0x5591; a byte search of START.EXE (unpacked) and GAME.OVR for all of them finds no 0x558A. The 0x5582 sites are the loader (OVR 0xEBA0), ten reads of byte 0 with index `type shl 4` and nothing added (OVR 0xB05B, 0xC09E, 0xC157, 0x225C4, 0x274A1, 0x2A272, 0x2A288; START 0xDAD, 0xE5E, 0x1822), and two copies of a whole entry to the stack (OVR 0xBE62 AI weapon scoring, 0x13D33 damage vs large) whose copy of byte 8 is never read | unused by v1.3 |
 | 9–11 | `dmg_small_medium` | dice count, sides, signed bonus vs. small/medium | verified vs Lee 9.2 |
 | 12 | `range` | missile/throw range, exclusive (Lee's long range + 1) | verified vs Lee 9.2 |

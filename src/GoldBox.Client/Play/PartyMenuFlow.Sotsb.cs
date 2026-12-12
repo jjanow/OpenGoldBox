@@ -441,7 +441,8 @@ public sealed partial class PartyMenuFlow
     /// <summary>
     /// Drop <c>tpov_00ef:23bb</c>: the gate (<see cref="SotsbPickCharacter"/>), then Curse's two questions ("Drop " +
     /// Drop / Forever, AreYouSure); on two Y the message (record 0x1A7 = 0: YouDump / OutBack, else BidsFarewell), the roster erase <c>tpov_00f8:0c33</c> (ROSTER DELETES) and the removal
-    /// <c>tpov_00ef:38a4(1, 0)</c>; else the relief message. Remove's NPC branch calls it after its own gate, which
+    /// <c>tpov_00ef:38a4(1, 0)</c>; else the relief message. Under the Amiga keys the erase takes the Amiga's stem
+    /// (h0:18742 → h0:26856, the only roster delete the Amiga program makes). Remove's NPC branch calls it after its own gate, which
     /// asks once more here (<paramref name="picked"/> skips nothing: the program asks twice).
     /// </summary>
     private void SotsbDrop(bool picked = false)
@@ -457,9 +458,12 @@ public sealed partial class PartyMenuFlow
             _notice = c.Record[0x1A7] == 0
                 ? ST("YouDump") is { } yd && ST("OutBack") is { } ob ? yd + c.Name + ob : texts.DumpOutBack(c.Name)
                 : ST("BidsFarewell") is { } bf ? c.Name + bf : texts.BidsFarewell(c.Name);
-            if (Sotsb!.RosterDeletes())
-                CotabRosterFiles.Erase(Sotsb.RosterFolder,
-                    ((string[])[".WHO", ".STF", ".SFX"]).Select(e => GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(c.Name) + e));
+            // The Amiga's Drop erases through h0:26856 (read s170): the name's stem by h0:1714a, ".who", the delete
+            // (h0:3f200 mode 3); its one roster file holds what DOS splits into three, so the three go.
+            Func<string, string> stemOf = Sotsb!.AmigaKeys() ? GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem
+                : GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem;
+            if (Sotsb.RosterDeletes())
+                CotabRosterFiles.Erase(Sotsb.RosterFolder, ((string[])[".WHO", ".STF", ".SFX"]).Select(e => stemOf(c.Name) + e));
             SotsbGame().Vm.PartyRules.RemoveCurrent(countDown: true);
         }
         else

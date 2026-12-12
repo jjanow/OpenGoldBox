@@ -394,9 +394,17 @@ Test: `FightMenuTests.Sotsb_turn_menu_offers_no_turn`.
 
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
-| SotSB: the AdLib title music's instruments all come from part 0 | The music driver in `SOUND.DAX` reads each AdLib instrument from its library by adding up the sizes of the parts before it, but it reads those sizes from the wrong segment (its own data segment instead of the stack), so it adds whatever memory holds there. DOSBox-X plays the music as if every instrument were the library's first (as the program does with that memory zero): the third voice plays the first voice's sound instead of its own (an octave-up instrument with tremolo). | Each instrument is its own part: the third voice plays its own sound. | `SOUND.DAX` block 1, CS:01CB / CS:01DA (the part reader CS:0124) (s169) | `sound.md` section 9.5 "AdLib output" |
+| SotSB: the AdLib, CMS and Innovation title music's instruments all come from part 0 | The music driver in `SOUND.DAX` reads each AdLib (and, s170, CMS and Innovation) instrument from its library by adding up the sizes of the parts before it, but it reads those sizes from the wrong segment (its own data segment instead of the stack), so it adds whatever memory holds there. DOSBox-X plays the music as if every instrument were the library's first (as the program does with that memory zero): the third voice plays the first voice's sound instead of its own (an octave-up instrument with tremolo); on the CMS and the Innovation the AdLib's bytes are read as their instruments (mostly noise, near silence on the SID). | Each instrument is its own part: the third voice plays its own sound; the CMS plays its chord layers and the SID its sawtooth envelopes (checked s170 against DOSBox-X running a copy with the reader patched). | `SOUND.DAX` block 1, CS:01CB / CS:01DA (the part reader CS:0124) (s169) | `sound.md` section 9.5 "AdLib output" |
 
 Test: `SotsbMusicTests.The_adlib_instruments_are_their_own_parts_when_played` (the oracle runs, with zero memory, are
 matched by `partsAsOracle`). DOSBox-X check (s169): a capture against the engine's render with all parts 0 and with
 the fix: in the ten semitone bands where the two renders differ most, DOSBox-X is 0.4 dB from the all-part-0 render
 and 2.7 dB from the fixed one.
+
+## Secret of the Silver Blades (stitched automap)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| SotSB: block 81's big-map pair drifts a row | The frost giant village (ECL3 block 81) keeps the party's square on the crevasse's big map in `$4CFD` / `$4CFE`. Both entries, block 82's entry and every step counted from them place the village's map at offset 49, 79, but its three escort moves write pairs at offset 49, 80 (2,15 → 51,95, where a walk from an entry gives 51,94), and the step routine does not count the king's bedroom door (wall 7 at 0,11 north), which leaves the same one-row offset. The pair is only shown on the position line, which then reads one row too far south until the party leaves. | The position line keeps the program's value; the automap (MAP EVERYWHERE / REVEAL MAP) places block 81 by its map's own offset, so the village is not drawn a row lower. | ECL3 block 81 `$8F4E`, `$9481`, `$9633`, `L8131` (s170) | `automap.md` "Stitched areas" |
+
+Test: `AutomapStateTests.Block_81_lies_at_its_maps_own_place_whatever_an_escort_writes`.

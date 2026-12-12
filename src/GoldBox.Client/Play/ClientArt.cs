@@ -5,7 +5,7 @@ using GoldBox.Data.Games;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// The player's art setting (PLAN §4.3: Original DOS / Best / Amiga) and everything drawn through it: the 3D view's
+/// The player's art setting (PLAN section 4.3: Original DOS / Best / Amiga) and everything drawn through it: the 3D view's
 /// tiles (<see cref="PorViewArt.UseArt"/>), the combat pictures (<see cref="CombatArt"/>), the encounter pictures
 /// (<see cref="ViewPictures"/>) and the title painting. Original DOS draws the DOS art exactly as before; Best takes
 /// each category from the variant the module's <c>art.defaults</c> names (PoR: Amiga, DOS filling the gaps); Amiga takes
@@ -118,9 +118,21 @@ public sealed class ClientArt
     /// </summary>
     public PorArtImage? IntroTitle() => Title() ?? _content?.Art(IntroContainer, 2, PorArtChoice.Dos);
 
-    /// <summary>Curse's introduction pictures: DOS TITLE blocks 1–4 (<c>tpov_0039:0632</c>), null where missing.</summary>
+    /// <summary>
+    /// Curse's and SotSB's introduction pictures: TITLE blocks 1–4 (<c>tpov_0039:0632</c> / <c>tpov_0047:0571</c>) in the
+    /// variant this setting picks (the Amiga's TITLE.TLB under Best / Amiga when the module has it, DOS filling gaps),
+    /// null where missing; then the Amiga's own page (block 5, <see cref="AmigaTitlePage"/>), null under Original DOS or
+    /// when the module lacks it.
+    /// </summary>
     public IReadOnlyList<PorArtImage?> CotabIntroBlocks() =>
-        [.. Enumerable.Range(1, 4).Select(b => _content?.Art(IntroContainer, b, PorArtChoice.Dos))];
+        [.. Enumerable.Range(1, 4).Select(b => _content?.Art(IntroContainer, b, Choice)), AmigaTitlePage()];
+
+    /// <summary>The Amiga's "Amiga version by" page (Curse's and SotSB's TITLE.TLB tile 5, module title block 5) under
+    /// Best / Amiga, or null.</summary>
+    public PorArtImage? AmigaTitlePage() =>
+        Choice != PorArtChoice.Dos
+        && _content?.Art(IntroContainer, GoldBox.Core.Game.CotabIntro.AmigaPageBlock, Choice) is { Variant: not "dos", Frames: [{ Items.Count: > 0 }, ..] } p
+            ? p : null;
 
     /// <summary>The DOS pictures of the introduction (TITLE.DAX, GAME.OVR 0x6F5 names the file).</summary>
     public const string IntroContainer = "TITLE";

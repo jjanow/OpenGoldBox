@@ -158,19 +158,38 @@ public sealed class EclAreaLoopRules
     public ushort? AreaMapOnCell { get; init; }
 
     /// <summary>
-    /// SotSB's stitched areas (docs/automap.md "Stitched areas"): the scripts that lay a big area over one 16 × 16 map
-    /// and keep the party's big-map square in <see cref="AreaMapOnCell"/> (x) and the cell after it (y), with whether
-    /// their rooms turn against the big map by the cell after that ($4CFF, block 32 only). Script → turns. Null: none.
+    /// The stitched areas (docs/automap.md "Stitched areas"): the scripts that lay a big area over one 16 × 16 map and
+    /// keep the party's big-map square in <see cref="StitchedPair"/>, with whether their rooms turn against the big map
+    /// by its turn cell (SotSB $4CFF, block 32 only). Script → turns. Null: none.
     /// </summary>
     public IReadOnlyDictionary<int, bool>? StitchedScripts { get; init; }
 
+    /// <summary>The stitched scripts' big-map pair (<see cref="StitchedScripts"/>): SotSB $4CFD / $4CFE, Curse $4C04 / $4C03.</summary>
+    public StitchedPairCells? StitchedPair { get; init; }
+
     /// <summary>
-    /// The stitched scripts that hold several levels on one big map's coordinates (SotSB's mines, scripts 49–51: all
-    /// start at pair 50, 50 off the wheel lift) and the cell that tells the levels apart (SotSB $4C69, the level the
-    /// lift's block 48 stores and "YOU HAVE REACHED LEVEL" prints). Their stitched maps are keyed by script and level
-    /// (<c>script × 1000 + level</c>). Null: none.
+    /// The stitched scripts whose big maps are told apart by a cell (SotSB's mines, scripts 49–51: $4C69, the level the
+    /// lift's block 48 stores; Curse's part $4C08). Their stitched maps are keyed by <c>script × 1000 + the cell</c>
+    /// (SotSB 49003 = "AREA 49 LEVEL 3"). Script → cell. Null: none.
     /// </summary>
-    public (IReadOnlySet<int> Scripts, ushort Cell)? StitchedLevels { get; init; }
+    public IReadOnlyDictionary<int, StitchedLevelCell>? StitchedLevels { get; init; }
+
+    /// <summary>
+    /// The stitched scripts whose whole 16 × 16 map lies once on the big map, at a fixed offset (big = small + offset):
+    /// the automap places them by it, not by the pair. SotSB block 81 (the frost giant village, offset 49, 79: both entries,
+    /// block 82's entry pair and every step counted from them, read s170): its three escort moves and the uncounted
+    /// door into the king's bedroom leave the pair one row lower (offset 49, 80), the scripts' own slips
+    /// (docs/re/original-bugs.md), which would draw the village a row low.
+    /// Null: none.
+    /// </summary>
+    public IReadOnlyDictionary<int, (int X, int Y)>? StitchedOffsets { get; init; }
+
+    /// <summary>
+    /// Per stitched script the wall type its step vector turns into a table move (the party is moved to another square
+    /// through that face, which has barrier 0): the automap draws such faces as walked through. SotSB (read s170):
+    /// blocks 80 and 82 wall 5 (<c>L8461</c> / <c>L82FF</c>), the mines 49–51 wall 1 (block 49 <c>L80FF</c>). Null: none.
+    /// </summary>
+    public IReadOnlyDictionary<int, int>? StitchedPassWalls { get; init; }
 
     /// <summary>
     /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's
@@ -242,3 +261,30 @@ public sealed class EclAreaLoopRules
     /// </summary>
     public bool CommandReadWritesScriptId { get; init; }
 }
+
+/// <summary>
+/// The big-map pair of a dialect's stitched areas (docs/automap.md "Stitched areas"): x and y cells, SotSB's turn cell,
+/// the x value that means "outside the big map" and when the scripts count a step into the pair.
+/// </summary>
+public sealed record StitchedPairCells(ushort X, ushort Y)
+{
+    /// <summary>The rooms' turn against the big map, 0–3 (SotSB $4CFF), for the scripts flagged in <see cref="EclAreaLoopRules.StitchedScripts"/>.</summary>
+    public ushort? Turn { get; init; }
+
+    /// <summary>
+    /// SotSB 255: x or y holding it means the party is outside the big map (the 16 × 16 map is recorded as usual).
+    /// Null (Curse): in a stitched script everything recorded goes onto the big map; a pair off it records nothing.
+    /// </summary>
+    public byte? Outside { get; init; }
+
+    /// <summary>
+    /// The scripts count a step into the pair after the step's redraw (Curse: vector 1, block 21 <c>L82C8</c>), so
+    /// nothing is recorded on the big map while a step command runs; its end records (<c>AreaLoop.StepEnded</c>).
+    /// SotSB counts it in vector 0, before the step.
+    /// </summary>
+    public bool CountedAfterStep { get; init; }
+}
+
+/// <summary>The cell of a stitched map's key (<see cref="EclAreaLoopRules.StitchedLevels"/>): the name shows <c>Word</c> and
+/// the value plus <c>Shown</c> (SotSB "LEVEL" + 0, the program's level; Curse "PART" + 1).</summary>
+public readonly record struct StitchedLevelCell(ushort Cell, string Word, int Shown = 0);

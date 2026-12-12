@@ -6,8 +6,8 @@ namespace GoldBox.Client.Audio;
 /// Secret of the Silver Blades' title music (docs/re/sound.md section 9.5): the title <c>tpov_0047:0571</c> starts song 0 of
 /// <c>SOUND.DAX</c>'s driver (function 0, then 1) unless the sound mode is 5 (none), and its end <c>tpov_0047:006f</c>
 /// stops it (function 3). On the speaker setting the speaker part, on the Tandy settings the Tandy parts, on the AdLib
-/// setting the AdLib parts on the OPL2; CMS, Innovation and Covox are not ported `[?]`, and the Amiga setting has no
-/// SotSB DOS music (the Amiga title plays its own).
+/// setting the AdLib parts on the OPL2, on the CMS, Innovation and Covox settings those cards' parts (s170); the Amiga
+/// setting has no SotSB DOS music (the Amiga title plays its own).
 /// </summary>
 public sealed partial class ClientAudio
 {
@@ -20,6 +20,9 @@ public sealed partial class ClientAudio
         ClientSoundDevice.Speaker => SotsbMusicDevice.Speaker,
         ClientSoundDevice.Tandy or ClientSoundDevice.TandyEarly => SotsbMusicDevice.Tandy,
         ClientSoundDevice.AdLib => SotsbMusicDevice.AdLib,
+        ClientSoundDevice.Cms => SotsbMusicDevice.Cms,
+        ClientSoundDevice.Innovation => SotsbMusicDevice.Innovation,
+        ClientSoundDevice.Covox => SotsbMusicDevice.Covox,
         _ => null,
     };
 
@@ -39,8 +42,8 @@ public sealed partial class ClientAudio
             }
             if (image is null || TitleMusicDevice(_device) is not { } dev)
                 return false;
-            if (dev == SotsbMusicDevice.AdLib && image.AdLib is null)
-                dev = SotsbMusicDevice.Speaker; // a module imported before the AdLib tables were read
+            if (!image.Has(dev))
+                dev = SotsbMusicDevice.Speaker; // a module imported before the card's tables were read (s169 / s170)
             var chip = _device == ClientSoundDevice.TandyEarly ? TandyChip.Sn76496 : TandyChip.Ncr8496;
             var p = new SotsbMusicPlayer(image, dev, SampleRate, chip);
             p.Start();

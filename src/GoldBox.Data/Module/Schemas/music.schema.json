@@ -74,6 +74,50 @@
         "operators"
       ]
     },
+    "cards": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "cmsFreqs": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          }
+        },
+        "cmsSteps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          }
+        },
+        "sidFreqs": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          }
+        },
+        "covoxPeriods": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
     "source": {
       "type": [
         "object",

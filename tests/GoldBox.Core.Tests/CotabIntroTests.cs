@@ -6,7 +6,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// Curse's introduction <c>tpov_0039:0632</c> and START's title menu rules (Core <see cref="CotabIntro"/>,
-/// <see cref="CotabTitle"/>; docs/re/cotab-start-menu.md §1, §1a). The pages' times are DOSBox-X's (s117: 5, 10, 10 and
+/// <see cref="CotabTitle"/>; docs/re/cotab-start-menu.md section 1, section 1a). The pages' times are DOSBox-X's (s117: 5, 10, 10 and
 /// 10 seconds, the menu's time-out 30 and 10 seconds).
 /// </summary>
 public class CotabIntroTests
@@ -68,6 +68,26 @@ public class CotabIntroTests
         Assert.Equal(CotabIntroStep.Done, intro.Step);
         intro.Key(S(13));
         Assert.Equal(CotabIntroStep.Done, intro.Step);
+    }
+
+    [Fact]
+    public void Under_the_Amiga_art_the_Amiga_page_follows_the_credits_for_ten_seconds()
+    {
+        // h0:21242: after the credits' wait, TITLE.TLB tile 5 and h0:20e88(10)
+        var intro = new CotabIntro(amigaPage: true);
+        intro.Advance(S(0));
+        intro.Advance(S(35));
+        Assert.Equal(CotabIntroStep.AmigaCredits, intro.Step);
+        intro.Advance(S(44.99));
+        Assert.Equal(CotabIntroStep.AmigaCredits, intro.Step);
+        intro.Advance(S(45));
+        Assert.Equal(CotabIntroStep.Done, intro.Step);
+        var key = new CotabIntro(amigaPage: true);
+        key.Advance(S(0));
+        key.Advance(S(36));
+        key.Key(S(37)); // a key ends the page
+        Assert.Equal(CotabIntroStep.Done, key.Step);
+        Assert.Equal(TimeSpan.FromSeconds(10), CotabIntro.Length(CotabIntroStep.AmigaCredits));
     }
 
     [Fact]

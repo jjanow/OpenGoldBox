@@ -5,6 +5,10 @@ namespace GoldBox.Core.Sound;
 public interface ISoundPorts
 {
     void Out(int port, byte value);
+
+    /// <summary>A port read (SotSB's title-music driver reads back the Covox Sound Master's registers, docs/re/sound.md
+    /// section 9.5); FFh by default, what a port with no card answers.</summary>
+    byte In(int port) => 0xFF;
 }
 
 /// <summary>Which device the driver's tunes play on (POOL.CFG's sound letter, START 0x8AE:0x00DC).</summary>

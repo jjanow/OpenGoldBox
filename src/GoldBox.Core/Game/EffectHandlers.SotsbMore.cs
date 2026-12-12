@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // Secret of the Silver Blades v1.30: the effect handlers outside class 12 that touch only the DS cells, the creatures'
-// records and their combat records (docs/re/sotsb-party.md §6, read s156). Each is its tpov_00a4 routine read whole and
+// records and their combat records (docs/re/sotsb-party.md section 6, read s156). Each is its tpov_00a4 routine read whole and
 // matched under emulation (tools/scripts/sotsb_handler_oracle.py "more" cases, SotsbEffectHandlerTests). The cells are
 // PoR's with DS:87D7 inserted after the rate: 87D2 save roll, 87D3 pending effect, 87D4 damage, 87D5 element mask, 87D6
 // rate (attacks), 87D7 the movement in half squares (tpov_0151:25ea), 87D8 spell, 87D9
@@ -205,7 +205,7 @@ public sealed partial class EffectHandlers
                     node[3] |= 0x10;
                 }
                 return true;
-            case 0x5A: // tpov_00a4:2be7: the current character's missile or weapon with ITEMS byte 7 bit 7 → no damage
+            case 0x5A: // tpov_00a4:2be7: the current character's missile or weapon with ITEMS byte 7 bit 7 (a blunt weapon) → no damage
                 if (Current is { } a5a && MissileOf(a5a) is { } w5a && Items is { } it5a &&
                     (it5a[w5a[0x2E], 7] & 0x80) != 0)
                     F.PendingDamage = 0;

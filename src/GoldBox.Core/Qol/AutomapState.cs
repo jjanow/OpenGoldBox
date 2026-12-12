@@ -199,7 +199,10 @@ public sealed class AutomapState
     /// REVEAL MAP. A square stood on keeps the faces copied while standing on it: a square only seen, or only in a
     /// room, never overwrites them, nor does a room square overwrite a seen one's.
     /// </summary>
-    public void RecordStitched(int area, AreaMap map, int x, int y, int facing, StitchPlacement place)
+    /// <param name="passWall">A wall type the area's scripts move the party through (SotSB's table moves: block 80 / 82
+    /// wall 5, the mines' wall 1; <c>EclAreaLoopRules.StitchedPassWalls</c>): copied as <see cref="FaceCode.Passable"/>.
+    /// 0: none.</param>
+    public void RecordStitched(int area, AreaMap map, int x, int y, int facing, StitchPlacement place, int passWall = 0)
     {
         if (!AreaMap.InMap(x, y) || !Facing.IsCardinal(facing))
             return;
@@ -207,14 +210,14 @@ public sealed class AutomapState
         {
             var r = GetStitched(area);
             var (px, py) = place.Big(x, y);
-            CopyFaces(r, map, x, y, place);
+            CopyFaces(r, map, x, y, place, passWall);
             r.VisitedBits[py * AutomapStitchedRecord.Size + px] = true;
             foreach (var (sx, sy) in Sight(map, x, y, facing))
             {
                 var (bx, by) = place.Big(sx, sy);
                 int k = by * AutomapStitchedRecord.Size + bx;
                 if (!r.VisitedBits[k])
-                    CopyFaces(r, map, sx, sy, place);
+                    CopyFaces(r, map, sx, sy, place, passWall);
                 r.SeenBits[k] = true;
             }
             foreach (var (sx, sy) in Room(map, x, y))
@@ -222,19 +225,20 @@ public sealed class AutomapState
                 var (bx, by) = place.Big(sx, sy);
                 int k = by * AutomapStitchedRecord.Size + bx;
                 if (!r.SeenBits[k] && !r.VisitedBits[k])
-                    CopyFaces(r, map, sx, sy, place);
+                    CopyFaces(r, map, sx, sy, place, passWall);
                 r.RoomBits[k] = true;
             }
             Revision++;
         }
     }
 
-    private static void CopyFaces(AutomapStitchedRecord r, AreaMap map, int x, int y, StitchPlacement place)
+    private static void CopyFaces(AutomapStitchedRecord r, AreaMap map, int x, int y, StitchPlacement place, int passWall)
     {
         var (bx, by) = place.Big(x, y);
         int faces = 0;
         foreach (int f in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
-            faces |= (int)StitchPlacement.CodeOf(map, x, y, f) << (place.BigFacing(f) / 2 * 2);
+            faces |= (int)(passWall != 0 && map.Wall(x, y, f) == passWall ? FaceCode.Passable : StitchPlacement.CodeOf(map, x, y, f))
+                     << (place.BigFacing(f) / 2 * 2);
         r.FaceBits[by * AutomapStitchedRecord.Size + bx] = (byte)faces;
     }
 

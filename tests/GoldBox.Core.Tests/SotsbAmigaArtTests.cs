@@ -86,17 +86,17 @@ public class SotsbAmigaArtTests
     public void The_import_writes_the_Amiga_pictures_in_DOS_shape_and_the_round_trip_holds()
     {
         var (dir, report) = Module();
-        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 410 pictures under art/amiga; 11 left to DOS", StringComparison.Ordinal));
+        Assert.Contains(report.Notes, n => n.StartsWith("Amiga art: 415 pictures under art/amiga; 11 left to DOS", StringComparison.Ordinal));
         Assert.Contains(report.Notes, n => n.Contains("PIC.TLB 59: its shape (4 × 88×88) is not DOS pic 59's", StringComparison.Ordinal));
         var module = GameModule.Open(dir);
         var check = CotabAmigaArtImport.Check(SotsbAmigaData.Dir!, module);
         Assert.Empty(check.Mismatches);
-        Assert.Equal(410, check.Checked["AMIGA ART"]);
+        Assert.Equal(415, check.Checked["AMIGA ART"]);
 
         var art = module.Modules.Main.Manifest.Art!;
         Assert.Equal(["dos", "amiga"], art.Variants);
-        Assert.Equal(["combatGround", "icon", "picture", "sprite", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
-        Assert.All(art.Defaults.Values, v => Assert.Equal("amiga", v)); // sprites too (§4, FS-UAE s160)
+        Assert.Equal(["combatGround", "icon", "picture", "sprite", "title", "wall"], art.Defaults.Keys.Order(StringComparer.Ordinal));
+        Assert.All(art.Defaults.Values, v => Assert.Equal("amiga", v)); // sprites too (section 4, FS-UAE s160)
         Assert.Contains(report.Inputs, i => i.File == "amiga/DISK2/PIC.TLB");
         // No fight palette on SotSB's Amiga: no palettes document.
         Assert.False(File.Exists(Path.Combine(dir, CotabAmigaPalettesDocument.RelativePath)));
@@ -111,6 +111,20 @@ public class SotsbAmigaArtTests
         Assert.Equal(34, Count("sprit"));
         // Placed as the Amiga draws them, 2 pixels fall outside DOS's frames (SPRIT 38).
         Assert.Single(report.Notes, n => n.Contains("amiga sprite clipped", StringComparison.Ordinal));
+        Assert.Equal(5, Count("title"));
+    }
+
+    /// <summary>
+    /// The title pictures (TITLE.TLB, s170): each page of the Amiga title h0:21be4 composed from the module's blocks the
+    /// Client's way (block 3 at cell (2, 5), block 4 at (5, 5) over block 2) equals the FS-UAE frame of that page colour
+    /// for colour (tests/fixtures-private/sotsb/amiga-v1.0/title); page 5 inside the tile's rectangle only (around it
+    /// the Amiga keeps its credits page's stone frame, which is not imported).
+    /// </summary>
+    [SotsbAmigaFact(dos: true)]
+    public void The_title_pages_equal_the_FS_UAE_frames()
+    {
+        var module = GameModule.Open(Module().Dir);
+        AmigaTitleFrames.AssertPages(module, "sotsb/amiga-v1.0/title", (2, 5), (5, 5), page5: (32, 14, 256, 161));
     }
 
     [SotsbAmigaFact(dos: true)]
@@ -121,7 +135,7 @@ public class SotsbAmigaArtTests
         Assert.NotEqual(plain, amiga);
         Assert.Equal(amiga, PorModuleCache.SotsbSourceKey(SotsbData.Dir!, SotsbAmigaData.Dir));
         Assert.Contains(CotabAmigaArtImport.InputFiles(SotsbAmigaData.Dir!), p => Path.GetFileName(p) == "ALWAYS.TLB");
-        Assert.DoesNotContain(CotabAmigaArtImport.InputFiles(SotsbAmigaData.Dir!), p => Path.GetFileName(p) == "TITLE.TLB");
+        Assert.Contains(CotabAmigaArtImport.InputFiles(SotsbAmigaData.Dir!), p => Path.GetFileName(p) == "TITLE.TLB"); // s170
     }
 
     [SotsbAmigaFact(dos: true)]

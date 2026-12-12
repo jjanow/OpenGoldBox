@@ -327,6 +327,21 @@ public sealed class AreaLoop
     public event Action? StepEnded;
 
     /// <summary>
+    /// The last step command reached the step but did not take it (Curse / SotSB: a script set $7EC9 ≥ 255 in vector 0,
+    /// or the game mode allowed no step), so the step's view redraw, and with it the position line, did not run. The
+    /// Client keeps the line as last drawn then: SotSB's block 32 door move (DOSBox-X s169: "1,13 N" stays up after the
+    /// move until the next draw; docs/automap.md "Stitched areas").
+    /// </summary>
+    public bool StepSkipped { get; private set; }
+
+    /// <summary>
+    /// A step command's vectors are running (Curse / SotSB: from vector 0 to the end of vector 1). Curse's stitched
+    /// scripts count the step into their big-map pair in vector 1, after the step's redraw: the automap records them
+    /// at <see cref="StepEnded"/> only (docs/automap.md "Stitched areas").
+    /// </summary>
+    public bool StepCommandRunning { get; private set; }
+
+    /// <summary>
     /// Raised when a turn (0x2ED72, then 0x2EEF4) or the area map toggle (0x2EEF4) draws the 88 × 88 view (or the area
     /// map) into the window: whatever picture was there is gone, as at a redraw, but nothing else of 0x2DCF4 runs (no
     /// event byte, no area-map switch-off). DOSBox-X (s42): after a hall Load of a camp save, View and Escape left the
@@ -574,6 +589,7 @@ public sealed class AreaLoop
     /// <summary>One command, as the area loop runs it after the command routine returns (or inside it, for turns).</summary>
     public void Execute(AreaCommand command)
     {
+        StepSkipped = false;
         if (command is AreaCommand.View or AreaCommand.Cast)
         {
             MenuCommand(command); // no vector, no step: the routine reads the next key
@@ -710,7 +726,12 @@ public sealed class AreaLoop
             {
                 // Curse OVR 0x41AF–0x4302: vector 0, the step tpov_0099:0b80 (the VM's mode and cancel rules, then the
                 // host's face, door menu and move), the step sound, vector 1 and the switches (EclVm.RunStepAfterRead).
-                var cmd = LastVmCommand = Vm.RunStepAfterRead(_ => VmStep());
+                EclCommandResult cmd;
+                bool stepped = false;
+                StepCommandRunning = true;
+                try { cmd = LastVmCommand = Vm.RunStepAfterRead(_ => { stepped = true; VmStep(); }); }
+                finally { StepCommandRunning = false; }
+                StepSkipped = cmd.Stepped && !stepped;
                 Runs.Add(cmd.Last);
                 UpdateBounded();
                 StepEnded?.Invoke();
