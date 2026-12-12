@@ -4,21 +4,14 @@ using GoldBox.Client.Input;
 namespace GoldBox.Client;
 
 /// <summary>
-/// The player's settings: where their Pool of Radiance folder is, and the input bindings. Stored as JSON in
+/// The player's settings: their game library (<see cref="Games"/>, ClientSettings.Library.cs) and the options; the input
+/// bindings beside them. Stored as JSON in
 /// <c>$XDG_CONFIG_HOME/goldbox/</c> (default <c>~/.config/goldbox/</c>); nothing from the game is ever copied there.
 /// </summary>
 public sealed partial class ClientSettings
 {
-    public string? GameDirectory { get; set; }
-
     /// <summary>
-    /// The unpacked Amiga Pool of Radiance disks (optional; <c>--amiga DIR</c>, remembered): their art is imported with
-    /// the game folder as the module's Amiga overlay (docs/module-format.md §10).
-    /// </summary>
-    public string? AmigaDirectory { get; set; }
-
-    /// <summary>
-    /// The art setting (PLAN §4.3), key <c>"Art"</c>: <c>"dos"</c> (Original DOS), <c>"best"</c> (default: the module's
+    /// The art setting (PLAN section 4.3), key <c>"Art"</c>: <c>"dos"</c> (Original DOS), <c>"best"</c> (default: the module's
     /// per-category mix, PoR: Amiga with DOS filling the gaps) or <c>"amiga"</c>. Changed with <c>--art</c> or the
     /// controls screen's ART row; an unknown word reads as Best.
     /// </summary>
@@ -93,7 +86,7 @@ public sealed partial class ClientSettings
 
     /// <summary>
     /// QoL, off = original: after the party is destroyed, open the party menu again (a new menu, empty party, as at
-    /// start-up). The original's game loop then returns and the program quits to DOS (docs/re/start-menu.md §8).
+    /// start-up). The original's game loop then returns and the program quits to DOS (docs/re/start-menu.md section 8).
     /// Changed on the controls screen's AFTER DEFEAT row (QUIT / PARTY MENU, <see cref="SettingToggle.AfterDefeat"/>).
     /// </summary>
     public bool AfterDefeatMenu { get; set; }
@@ -137,7 +130,7 @@ public sealed partial class ClientSettings
     /// <summary>
     /// Where the camp's Save writes and <c>--save X</c> looks first: <c>$XDG_DATA_HOME/goldbox/por-saves/</c> (default
     /// <c>~/.local/share/goldbox/por-saves/</c>). The camp writes engine saves (<c>a.json</c> … <c>j.json</c>,
-    /// docs/module-format.md §15); <c>goldbox-import save-export</c> turns one into the original files for the DOS game.
+    /// docs/module-format.md section 15); <c>goldbox-import save-export</c> turns one into the original files for the DOS game.
     /// Original <c>SAVGAMx.DAT</c> files there (from earlier Clients) still load. The game folder is never written.
     /// </summary>
     public static string SavesFolder

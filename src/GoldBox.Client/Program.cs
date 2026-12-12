@@ -1,4 +1,4 @@
-// The Client's start follows the program's main program (START 0x0006, read whole s51; docs/re/start-menu.md §1):
+// The Client's start follows the program's main program (START 0x0006, read whole s51; docs/re/start-menu.md section 1):
 // - the unit inits (START 0x0006–0x00F1): devices, memory and the configuration START 0x4354 (START 0x2E): the settings
 //   and the controls screen here; the HeapError set-up 0x00B4 (START 0xF1) is not ported (no fixed heap);
 // - the start-up 0xE600 (PorGame.NewGame / the module's start values);
@@ -32,7 +32,10 @@ catch (Exception e) when (e is ArgumentException or FormatException)
 }
 
 var settings = ClientSettings.Load();
-if (options.GameDirectory is not null || options.Stretch43 is not null || options.AmigaDirectory is not null
+// Settings from before s168 held one game folder and one Amiga folder: into the game library (backlog step 17).
+if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
+    settings.Save();
+if (options.Stretch43 is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
     || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null
     || options.DebugTools is not null || options.EndingPagesWait is not null || options.KeyHints is not null)
@@ -49,16 +52,50 @@ if (options.GameDirectory is not null || options.Stretch43 is not null || option
         settings.ProgramWord = options.ProgramWord.Length > 0 ? options.ProgramWord : null;
     if (options.Sound is not null)
         settings.Sound = options.Sound;
-    if (options.GameDirectory is not null)
-        settings.GameDirectory = Path.GetFullPath(options.GameDirectory);
-    if (options.AmigaDirectory is not null)
-        settings.AmigaDirectory = Path.GetFullPath(options.AmigaDirectory);
     if (options.Art is { } choice)
         settings.ArtChoice = choice;
     settings.Stretch43 = options.Stretch43 ?? settings.Stretch43;
     settings.Save();
 }
-var gameDir = settings.GameDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
+// The game this run plays (backlog step 17): --game DIR (put in the library under the game it holds; the main menu
+// starts the Client again this way), or the last game played for --last, --save, --area and --characters (the
+// environment variable GOLDBOX_POR_DIR when the library has none). --module plays a module. Anything else: the main menu.
+string? gameDir = null;
+if (options.ModuleDirectory is null)
+{
+    string? playId = null;
+    if (options.GameDirectory is { } given)
+    {
+        gameDir = Path.GetFullPath(given);
+        playId = Directory.Exists(gameDir) ? GameDetector.Detect(gameDir).Game?.Id : null;
+        if (playId is not null)
+            settings.Entry(playId).Folder = gameDir;
+    }
+    else if (options.Last || options.Save is not null || options.Area is not null || options.Characters)
+    {
+        playId = settings.LastGame is { } l && settings.Games.TryGetValue(l, out var le) && le.Folder is not null ? l
+            : GameProfiles.All.FirstOrDefault(g => settings.ReadyFolder(g.Id) is not null)?.Id;
+        gameDir = playId is not null ? settings.Games[playId].Folder : Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
+        if (playId is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir))
+            playId = GameDetector.Detect(gameDir).Game?.Id;
+    }
+    if (options.AmigaDirectory is { } amigaGiven)
+    {
+        var full = Path.GetFullPath(amigaGiven);
+        if ((playId ?? GameLibraryScan.AmigaGame(full)) is { } aid)
+            settings.Entry(aid).AmigaFolder = full;
+    }
+    if (playId is not null && gameDir is not null)
+    {
+        settings.CurrentGame = playId;
+        settings.LastGame = playId;
+        settings.Entry(playId).LastPlayed = DateTime.UtcNow;
+    }
+    if (options.GameDirectory is not null || options.AmigaDirectory is not null || playId is not null)
+        settings.Save();
+}
+// No game named: the main menu (MainMenuScreen); nothing is loaded.
+bool showMainMenu = options.ModuleDirectory is null && gameDir is null;
 // Curse of the Azure Bonds' DOS folder is taken as Pool of Radiance's is: imported into the cache (PorModuleCache).
 bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && PorModuleCache.IsCotab(gameDir);
@@ -67,8 +104,8 @@ bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhit
 // recalculations their data segment (SotsbProgram.RecalcFor: a module does not carry it).
 bool gameFolderIsSotsb = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GoldBox.Data.Games.GameProfiles.Sotsb;
-var startAmigaSetting = settings.AmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
-var amigaDir = settings.AmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
+var startAmigaSetting = settings.CurrentAmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
+var amigaDir = showMainMenu ? null : settings.CurrentAmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
 {
     if (!string.IsNullOrWhiteSpace(amigaDir))
@@ -152,7 +189,7 @@ var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
 // demo run (root:017f, root:02d1), by its time-out; null: none.
 TimeSpan? cotabTitle = GoldBox.Core.Game.CotabTitle.TimeOut(startUp: true, afterDemo: false);
 IReadOnlyDictionary<string, string> cotabTexts = new Dictionary<string, string>();
-// SotSB's title music (SOUND.DAX song 0, sound.md §9.5), from the module; null: none.
+// SotSB's title music (SOUND.DAX song 0, sound.md section 9.5), from the module; null: none.
 GoldBox.Core.Sound.SotsbMusicImage? sotsbMusic = null;
 SotsbMenuHooks? sotsbMenu = null; // SotSB's start menu hooks (its title time-out is set again after an area loop)
 PorViewArt? menuContent = null;
@@ -167,7 +204,11 @@ PartyMenuFlow? hallFlow = null;
 PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
-if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
+if (showMainMenu)
+{
+    // The main menu: no game loaded.
+}
+else if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
 else
 {
@@ -269,10 +310,10 @@ else
             if (content.CotabAmigaSound() is not null)
             {
                 player.CotabAmigaCommand = audio.CotabCommand;
-                TextRequest.Refused = audio.CotabBeep; // the Amiga's key beep on a refused key (sound.md §8.4)
+                TextRequest.Refused = audio.CotabBeep; // the Amiga's key beep on a refused key (sound.md section 8.4)
             }
             else if (content.SotsbAmigaSound() is not null)
-                player.CotabAmigaCommand = audio.CotabCommand; // SotSB's Amiga words (sound.md §10.1; its key beep not read)
+                player.CotabAmigaCommand = audio.CotabCommand; // SotSB's Amiga words (sound.md section 10.1; its key beep not read)
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }
@@ -820,30 +861,38 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         OptionGroups = optionGroups,
         Sound = soundSetting,
         StartWord = player.ProgramWordSetting,
-        Characters = () => new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
-            Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
-        {
-            Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs },
-            SpellName = player!.Resources.SpellName,
-            ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames).Trim(),
-            CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
-            GameFolders = GameFolders(),
-        },
+        Characters = () => CharactersFor(host),
     };
+IScreen CharactersFor(IScreenHost host) =>
+    new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
+        Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
+    {
+        Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs },
+        SpellName = player!.Resources.SpellName,
+        ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames).Trim(),
+        CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
+        GameFolders = GameFolders(),
+    };
+// The game folders the character manager reads and writes original character files in: each game's library folder
+// (backlog step 17), this run's folder for its own game.
 Dictionary<string, string> GameFolders()
 {
     var d = new Dictionary<string, string>();
-    if (!string.IsNullOrWhiteSpace(gameDir))
-        d[GoldBox.Characters.PorCharacterCodec.FormatId] = gameDir;
-    if (options.CotabDirectory is { } cotab)
+    string? por = gameKind == ClientGameKind.Por && options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) ? gameDir
+        : settings.ReadyFolder(GameProfiles.Por.Id);
+    if (por is not null)
+        d[GoldBox.Characters.PorCharacterCodec.FormatId] = por;
+    if (CotabFolder() is { } cotab)
         d[GoldBox.Characters.CotabCharacterCodec.FormatId] = cotab;
     return d;
 }
+// Curse's program for the character manager: --cotab DIR, this run's folder when it is Curse's, else the library's.
+string? CotabFolder() => options.CotabDirectory ?? settings.ReadyFolder(GameProfiles.Cotab.Id);
 GoldBox.Characters.CotabProgram? CotabProgram()
 {
     try
     {
-        return options.CotabDirectory is { } d ? GoldBox.Characters.CotabProgram.Open(d) : null;
+        return CotabFolder() is { } d ? GoldBox.Characters.CotabProgram.Open(d) : null;
     }
     catch (Exception e) when (e is IOException or FormatException)
     {
@@ -1035,22 +1084,26 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     },
 };
 
-// The first start (no game folder, or one that cannot be played): the setup screen picks the folder, saves it and
-// starts the Client again, which imports it (a fresh process rather than a second window in this one).
-string? setupProblem = problem is not null && options.ModuleDirectory is null ? problem : null;
-string SetupStart() =>
-    settings.GameDirectory is { } g && Directory.GetParent(g)?.FullName is { } parent && Directory.Exists(parent)
-        ? parent : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-void Restart()
+// The main menu (backlog step 17): with no game named, and when the game named cannot be played (its problem shown).
+// A pick starts the Client again into that game (a fresh process rather than a second game in this one).
+string? menuProblem = problem is not null && options.ModuleDirectory is null ? problem : null;
+// The update screen's restart: the same command line.
+void Restart() => StartAgain(args);
+// The main menu's picks: the command line without the arguments that name a game or a start, plus the pick's.
+void RestartInto(params string[] extra)
 {
     var again = new List<string>();
     for (int i = 0; i < args.Length; i++)
     {
-        if (args[i] is "--game" or "--module")
+        if (args[i] is "--game" or "--module" or "--amiga" or "--save" or "--area" or "--at")
             i++;
-        else
+        else if (args[i] is not ("--last" or "--characters"))
             again.Add(args[i]);
     }
+    StartAgain([.. again, .. extra]);
+}
+void StartAgain(IReadOnlyList<string> again)
+{
     var self = Environment.ProcessPath;
     if (self is null)
         return;
@@ -1069,21 +1122,37 @@ void Restart()
         Console.Error.WriteLine($"could not start again ({e.Message}): start the Client by hand");
     }
 }
+IScreen MainMenu(IScreenHost host) => new MainMenuScreen(host, settings,
+    play: id =>
+    {
+        RestartInto("--game", settings.Games[id].Folder!);
+        host.Quit();
+    },
+    characters: id =>
+    {
+        RestartInto("--game", settings.Games[id].Folder!, "--characters");
+        host.Quit();
+    },
+    options: () => new ControlsScreen(MainMenuScreen.Font, host)
+    {
+        Options = optionGroups is { Count: > 0 } groups ? () => new OptionsScreen(MainMenuScreen.Font, host, groups) : null,
+    },
+    problem: menuProblem);
 
 using var window = new GoldBoxGame(
     host =>
     {
-        if (setupProblem is not null)
-            return new SetupScreen(host, setupProblem, SetupStart(), dir =>
-            {
-                settings.GameDirectory = Path.GetFullPath(dir);
-                settings.Save();
-                Restart();
-                host.Quit();
-            });
+        if (showMainMenu || menuProblem is not null)
+            return MainMenu(host);
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
+            // The main menu's CHARACTER MANAGER: this game's party menu with the manager over it (no introduction).
+            if (options.Characters)
+            {
+                host.Push(menu);
+                return CharactersFor(host);
+            }
             // Curse: the introduction tpov_0039:0632 unless ParamStr(1) is the program's start word (root:0169), then
             // the title menu (the flow's first request, PartyMenuFlow.CotabTitleMenu) on the menu's screen.
             if (isCotab)
@@ -1116,7 +1185,7 @@ using var window = new GoldBoxGame(
             if (clientArt.AmigaIntroPages() is { } pages)
             {
                 host.Push(menu);
-                // Song 1 plays while the intro runs and stops after it (hunk 10 +0x580 / +0x59A, docs/re/sound.md §5.3).
+                // Song 1 plays while the intro runs and stops after it (hunk 10 +0x580 / +0x59A, docs/re/sound.md section 5.3).
                 audio?.PlaySong(1);
                 return new AmigaIntroScreen(pages, palette, host) { Done = () => audio?.PlaySong(0) };
             }
@@ -1143,7 +1212,7 @@ using var window = new GoldBoxGame(
     ClientSettings.LoadBindings(), options.Scale)
 {
     Problem = problem,
-    GameTitle = ClientGame.Title(gameKind),
+    GameTitle = showMainMenu ? "OpenGoldBox" : ClientGame.Title(gameKind),
     Stretch43 = settings.Stretch43,
     Scaling = settings.ScalingChoice,
     ShrinkToFit = settings.ShrinkToFit,
@@ -1169,7 +1238,7 @@ window.Hotkeys.Add((top, input) =>
     launchCheck = null;
     if (!done.IsCompletedSuccessfully || done.Result.Outcome != GoldBox.Client.Updates.UpdateCheckOutcome.Available)
         return false;
-    window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? SetupScreen.Font, window, done.Result));
+    window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? MainMenuScreen.Font, window, done.Result));
     return true;
 });
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;

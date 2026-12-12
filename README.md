@@ -32,9 +32,9 @@ it, `--art best`). None of the game's pictures or text ship with OpenGoldBox.
 | ![A fight: the party against orcs](docs/images/combat.png) | ![The OPTIONS page: every option's first value is the original](docs/images/options.png) |
 | Tactical combat | The OPTIONS page: every option starts on its first value, the original |
 
-![The party HUD beside the game screen](docs/images/party-hud.png)
+![The main menu: the three games, each ready with its Amiga art, then ADD A GAME, the character manager and the options](docs/images/main-menu.png)
 
-An optional side panel (the party HUD) next to the original screen
+The main menu, the Client's first screen: pick a game, add games, move characters between them
 
 ## Status
 
@@ -85,15 +85,18 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
-v1.3** (other versions are refused with a message). On the first start the Client asks for the game's folder (the
-one holding `START.EXE` and `GAME.OVR`), with keyboard, mouse or pad, imports it once into its cache and opens the
-game. Nothing in your game folder is changed. To play another of the games later, start with `--game FOLDER`.
+v1.3** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
+first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
+under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`), so one folder holding all your
+games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game
+folders is changed. Each game keeps its own saves. `--game FOLDER` starts a game straight away (and adds it to the
+menu), `--last` the game you played last.
 
-For the Amiga art and sound, pick the folder holding the game's unpacked Amiga v1.0 disks (for Pool of Radiance,
-`program`, `intro` and `fonts` from disk A and the `.dax` files from disk B) under F1 → OPTIONS → GENERAL → AMIGA
-FOLDER; it is imported on the next start. The ART row of the controls screen then picks Best (Amiga art, DOS filling
-the gaps), Amiga or Original DOS. From a terminal, `--amiga DIR --art best` does the same. `--help` lists the other
-options (`--save`, `--scale`, `--sound`, `--seed`, …).
+For the Amiga art and sound, the same search finds the game's unpacked Amiga v1.0 disks (for Pool of Radiance,
+`program`, `intro` and `fonts` from disk A and the `.dax` files from disk B), or pick them in a game under F1 → OPTIONS →
+GENERAL → AMIGA FOLDER; they are imported on the next start. The ART row of the controls screen then picks Best
+(Amiga art, DOS filling the gaps), Amiga or Original DOS. From a terminal, `--amiga DIR --art best` does the same.
+`--help` lists the other options (`--save`, `--scale`, `--sound`, `--seed`, …).
 
 ### Updates
 
@@ -111,8 +114,9 @@ and imported games in `~/.cache/goldbox/` (`XDG_*` variables move them; on Windo
 You need the .NET 10 SDK.
 
 ```
-./play.sh                              # builds, then starts the Client (the first start asks for the game folder)
-./play.sh --game ~/games/POOLRAD       # or name the folder; it is remembered
+./play.sh                              # builds, then starts the Client on its main menu (ADD A GAME finds your games)
+./play.sh --game ~/games/POOLRAD       # or start a game straight away; it is added to the menu
+./play.sh --last                       # the game played last
 ./play.sh --game ~/games/POOLRAD --amiga ~/games/POOLRAD-AMIGA --art best
 ./play.sh --help                       # more options (--module, --save, --scale, --sound, --seed, ...)
 ```

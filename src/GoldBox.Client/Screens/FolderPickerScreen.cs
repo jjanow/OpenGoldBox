@@ -15,8 +15,8 @@ namespace GoldBox.Client.Screens;
 /// FOLDER makes <c>maps</c> (or <c>maps-2</c>…) and opens it. A folder that cannot be listed says so.
 /// <para>The character manager's export and import use it too: <paramref name="title"/>, the DEFAULT row's label
 /// (<paramref name="defaultLabel"/>, null: no such row), the new folder's name and whether USE THIS FOLDER needs a
-/// folder it can write to (an import only reads) and whether NEW FOLDER is offered (<paramref name="newFolder"/>; the
-/// first start's game folder: no) are the caller's; the defaults are the automap's. <paramref name="refuse"/> may turn
+/// folder it can write to (an import only reads) and whether NEW FOLDER is offered (<paramref name="newFolder"/>; the main
+/// menu's ADD A GAME: no) are the caller's; the defaults are the automap's. <paramref name="refuse"/> may turn
 /// a folder down with the note it shows (the Amiga folder: not the unpacked disks); null takes it.</para>
 /// </summary>
 public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick,

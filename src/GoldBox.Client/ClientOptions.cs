@@ -8,8 +8,11 @@ namespace GoldBox.Client;
 /// <code>
 ///   GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--seed N] [--combat-seed N]
 /// </code>
-/// <c>--game</c> is the player's Pool of Radiance (DOS) folder; it is remembered in the settings, so it is needed once
-/// (the environment variable <c>GOLDBOX_POR_DIR</c> also works). The folder is imported into a module in the cache
+/// With no game named, the Client opens on the main menu (<see cref="Screens.MainMenuScreen"/>: the game library,
+/// ADD A GAME, the character manager, the options). <c>--game DIR</c> is a game's DOS folder (Pool of Radiance, Curse of
+/// the Azure Bonds or Secret of the Silver Blades): it is put in the library under the game it holds and played at once.
+/// <c>--last</c> plays the game last played; so do <c>--save</c>, <c>--area</c> and <c>--characters</c> without
+/// <c>--game</c> (the environment variable <c>GOLDBOX_POR_DIR</c> when the library is empty). The folder is imported into a module in the cache
 /// folder first (<see cref="ClientSettings.ModuleCacheFolder"/>, again only when the folder or the build changes) and the game runs
 /// from that module. <c>--module DIR</c> plays a module made by <c>goldbox-import por</c> (docs/module-format.md)
 /// instead, with no game folder. Without <c>--save</c> or <c>--area</c> the Client
@@ -17,7 +20,8 @@ namespace GoldBox.Client;
 /// new game; docs/re/start-menu.md). <c>--save A</c> loads save A (<see cref="ResolveSave"/>: the player's
 /// <c>a.json</c>, else the module's shipped save A). <c>--area N --at X,Y,F</c> enters area script N at square X,Y facing F (N, E, S,
 /// W) with no save. <c>--scale</c> sets the window size (default 3 × 320×200). <c>--stretch</c> switches on the QoL 4:3
-/// display (remembered; <c>--no-stretch</c> switches it off). <c>--amiga DIR</c> names the unpacked Amiga disks (remembered;
+/// display (remembered; <c>--no-stretch</c> switches it off). <c>--amiga DIR</c> names the unpacked Amiga disks (remembered in the library, under the game played or else the game
+/// the disks hold;
 /// the environment variable <c>GOLDBOX_POR_AMIGA_DIR</c> also works): their art is imported with the game folder as the
 /// module's Amiga overlay (the cache key covers the Amiga files). <c>--art dos|best|amiga</c> sets the art (remembered;
 /// also on the controls screen): Original DOS, Best (default: the module's mix, PoR: Amiga with DOS filling the gaps) or
@@ -80,8 +84,13 @@ public sealed record ClientOptions
     /// <summary>--unplayable: a developer switch (not remembered) that opens a module whose VM profile the game host does
     /// not play yet as content (<c>GameModule.OpenContent</c>), so its menus and screens can be smoke-tested.</summary>
     public bool Unplayable { get; init; }
+    /// <summary>--last: start the game last played (the main menu's cursor game) without the menu.</summary>
+    public bool Last { get; init; }
+    /// <summary>--characters: the game's party menu with the character manager open over it (the main menu's CHARACTER
+    /// MANAGER row starts the Client again this way).</summary>
+    public bool Characters { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--seed N] [--combat-seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--roster-deletes|--no-roster-deletes] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -118,6 +127,8 @@ public sealed record ClientOptions
                 "--debug" => o with { DebugTools = true },
                 "--no-debug" => o with { DebugTools = false },
                 "--unplayable" => o with { Unplayable = true },
+                "--last" => o with { Last = true },
+                "--characters" => o with { Characters = true },
                 "--sound" => Next() is var sw && (Audio.ClientAudio.Parse(sw) is not null || sw.Equals("off", StringComparison.OrdinalIgnoreCase))
                     ? o with { Sound = Audio.ClientAudio.Word(Audio.ClientAudio.Parse(sw)) }
                     : throw new ArgumentException($"--sound {sw}: use speaker, tandy, tandy-early, amiga or off"),

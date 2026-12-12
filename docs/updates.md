@@ -38,7 +38,7 @@ it, and it never touches game files, saves or settings. Ported from OpenPhantasi
   `.tar.gz` keeps the program's executable bit.
 - At each start a release build deletes the `*.update-old` files and the `.update` folder a finished update left.
 - `Screens/UpdateScreen.cs`: the screen (keyboard, mouse, pad). After the install it starts the program again
-  (`Program.cs` `Restart`, the same as the first start's) and closes this one.
+  (`Program.cs` `Restart`: the same command line; the main menu's picks use `RestartInto`) and closes this one.
 
 ## Testing
 

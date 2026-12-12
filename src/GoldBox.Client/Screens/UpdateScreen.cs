@@ -103,7 +103,7 @@ public sealed class UpdateScreen : IScreen
                     lines.Add("");
                 continue;
             }
-            lines.AddRange(SetupScreen.Wrap(line, width));
+            lines.AddRange(ScreenText.Wrap(line, width));
         }
         while (lines.Count > 0 && lines[^1].Length == 0)
             lines.RemoveAt(lines.Count - 1);
@@ -229,7 +229,7 @@ public sealed class UpdateScreen : IScreen
 
     private int Message(IndexedFrame f, int row, string text, byte colour, int maxLines = 12)
     {
-        foreach (var l in SetupScreen.Wrap(text, Width).Take(maxLines))
+        foreach (var l in ScreenText.Wrap(text, Width).Take(maxLines))
             Chrome.Text(f, _font, 2, row++, l, colour);
         return row;
     }

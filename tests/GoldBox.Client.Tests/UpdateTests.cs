@@ -503,10 +503,10 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllText(Path.Combine(amiga, "disk2", "PIC.DAX"), "");
         Assert.Null(SettingToggle.LooksLikeAmiga(amiga));
 
-        var settings = new ClientSettings();
+        var settings = new ClientSettings { CurrentGame = "por" };
         var t = SettingToggle.AmigaFolder(settings, running: null, () => { });
         Assert.Equal("AMIGA FOLDER: NONE", t.Row);
-        settings.AmigaDirectory = amiga;
+        settings.CurrentAmigaDirectory = amiga; // the running game's library entry
         Assert.EndsWith("(NEXT START)", t.Row);
         Assert.Equal("AMIGA FOLDER: NONE", SettingToggle.AmigaFolder(new ClientSettings(), running: null, () => { }).Row);
     }

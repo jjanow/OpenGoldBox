@@ -28,7 +28,8 @@ public sealed partial class SettingToggle
         };
 
     /// <summary>
-    /// AMIGA FOLDER: the unpacked Amiga Pool of Radiance disks (<see cref="ClientSettings.AmigaDirectory"/>, as
+    /// AMIGA FOLDER: the running game's unpacked Amiga disks (<see cref="ClientSettings.CurrentAmigaDirectory"/>, its
+    /// library entry's; as
     /// <c>--amiga DIR</c>), NONE for DOS art only. Confirm opens the folder picker, which refuses a folder without the
     /// Amiga <c>program</c> and <c>pic.dax</c>. The art is imported on the next start; until then the row says so.
     /// </summary>
@@ -36,19 +37,19 @@ public sealed partial class SettingToggle
         new("AMIGA FOLDER",
             w =>
             {
-                var shown = settings.AmigaDirectory is { Length: > 0 } d ? d : null;
+                var shown = settings.CurrentAmigaDirectory is { Length: > 0 } d ? d : null;
                 bool changed = !string.Equals(shown, running, StringComparison.Ordinal);
                 var tail = changed ? " (NEXT START)" : "";
                 int room = Math.Max(4, w - tail.Length);
                 return (shown is null ? "NONE" : FolderBrowser.Shorten(shown, room)) + tail;
             },
             (font, host) => new Screens.FolderPickerScreen(font, host,
-                settings.AmigaDirectory is { Length: > 0 } f && Directory.Exists(f) ? f
-                    : settings.GameDirectory is { Length: > 0 } g && Directory.GetParent(g) is { } p ? p.FullName
+                settings.CurrentAmigaDirectory is { Length: > 0 } f && Directory.Exists(f) ? f
+                    : settings.CurrentGameDirectory is { Length: > 0 } g && Directory.GetParent(g) is { } p ? p.FullName
                     : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 chosen =>
                 {
-                    settings.AmigaDirectory = chosen is null ? null : Path.GetFullPath(chosen);
+                    settings.CurrentAmigaDirectory = chosen is null ? null : Path.GetFullPath(chosen);
                     (saved ?? settings.Save)();
                 },
                 title: "AMIGA GAME FOLDER", defaultLabel: "NONE (DOS ART ONLY)", writable: false, newFolder: false,
