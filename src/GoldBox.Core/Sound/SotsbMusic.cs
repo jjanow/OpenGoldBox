@@ -208,6 +208,14 @@ public sealed partial class SotsbMusicDriver
     /// <summary>Whether the handler is hooked (function 0 until function 3).</summary>
     public bool Installed { get; private set; }
 
+    /// <summary>
+    /// How many times a branch the shipped song never takes was run: a table read past its end, a missing GLBR part,
+    /// a card's fourth voice or channel, a negative Covox octave. Each such branch is ported as read and settled by
+    /// rule (b) as unreachable with the shipped data; <c>SotsbMusicTests</c> runs the title song on every output and
+    /// expects 0.
+    /// </summary>
+    internal int UnreachedBranches { get; private set; }
+
     private void Out(int port, byte value)
     {
         if (port == 0x61)
@@ -232,7 +240,8 @@ public sealed partial class SotsbMusicDriver
         else if (Device == SotsbMusicDevice.Covox)
             AyInit();
         for (int i = 0; i < 5; i++)
-            _voices[i].Time = 0; // (the AdLib echo delays, DS:0303, cleared too: only songs 1 and 2 set them `[?]`)
+            _voices[i].Time = 0; // (the AdLib echo delays, DS:0303, cleared too: only songs 1 and 2 set them, and the
+                                 // program plays song 0 alone: rule (b), unreachable)
         _repeat = -1;
         _enabled = true;
         _sequencer = false;
@@ -262,7 +271,7 @@ public sealed partial class SotsbMusicDriver
     /// <summary>
     /// Function 1: song <paramref name="song"/> (0..2) selects an AdLib set-up (CS:2141 with DS:0000's byte for the
     /// song: 0 for song 0, which turns the echo voices off; the set-ups 2 and 3 of songs 1 and 2, the AdLib echo voices,
-    /// are not ported `[?]`: the program only plays song 0) and song 0 of the library starts whatever the number (block 0848). Its start time is the counter,
+    /// are not ported: the program only plays song 0, settled by rule (b) as unreachable) and song 0 of the library starts whatever the number (block 0848). Its start time is the counter,
     /// read until it is not 0: called before the first interrupt, the call ends at the first one (counter 1).
     /// </summary>
     public void Play(int song = 0)
@@ -361,7 +370,8 @@ public sealed partial class SotsbMusicDriver
 
     // 0639: song n's voices at time t. Header: +0 tempo (unused: 0521 returns the constant), +2 volume, +3 part
     // count, +4 the parts' offsets from +0E. The speaker plays part 0 on voice 0; the others play parts 1.. on
-    // voices 0.. (the AdLib echo voices, DS:0303, are set only by songs 1 and 2's set-ups, not ported `[?]`).
+    // voices 0.. (the AdLib echo voices, DS:0303, are set only by songs 1 and 2's set-ups, which the program never
+    // plays: not ported, rule (b)).
     private void Start(int n, uint t)
     {
         int song = _songs + Word(_image.SongLibrary + 10 + 2 * n);
@@ -589,15 +599,18 @@ public sealed partial class SotsbMusicDriver
     // 2109 / 207F / 1277 / 0124: instrument i = GLBR part i, its first 12 bytes.
     private void LoadInstrument(int i) => ReadPart(i, _instruments, i * 12, 12);
 
-    // 0124 then 2A9D: SIZE bytes from GLBR part P into DEST (a missing part: nothing copied `[?]`, the driver then copies
-    // from 0000:0000). The driver sums the part sizes through DS, not SS (an original bug: the sizes it adds are
+    // 0124 then 2A9D: SIZE bytes from GLBR part P into DEST (a missing part: the driver copies from 0000:0000, the
+    // engine copies nothing; SOUND.DAX's song has a part for every instrument read, so rule (b): unreachable). The driver sums the part sizes through DS, not SS (an original bug: the sizes it adds are
     // whatever DS:FF7C.. holds); fixed here unless the oracle's zero memory is asked for (every part at part 0's offset).
     private void ReadPart(int p, byte[] dest, int destAt, int size)
     {
         var song = _image.Song;
         int count = Word(10);
         if (p >= count)
+        {
+            UnreachedBranches++;
             return;
+        }
         int at = 12 + 2 * count;
         for (int k = 0; k < p && !_partsAsOracle; k++)
             at += Word(12 + 2 * k);
@@ -610,11 +623,19 @@ public sealed partial class SotsbMusicDriver
     {
         var t = AdLibTables;
         int i = t.Melodic ? ch : 9 + ch;
-        return i is >= 0 and < 18 ? t.Slots[i] : 1; // past the table: what the driver reads there `[?]`
+        if (i is >= 0 and < 18)
+            return t.Slots[i];
+        UnreachedBranches++; // past the table (the driver reads the next data bytes): no channel of the song gets
+        return 1;            // there, rule (b)
     }
 
-    private int Operator(int index) =>
-        index is >= 0 and < 18 ? AdLibTables.Operators[index] : 0; // past the table `[?]`
+    private int Operator(int index)
+    {
+        if (index is >= 0 and < 18)
+            return AdLibTables.Operators[index];
+        UnreachedBranches++; // past the table: no slot of the song's channels gets there, rule (b)
+        return 0;
+    }
 
     private byte Instr(int i, int field) => _instruments[(i & 7) * 12 + field];
 

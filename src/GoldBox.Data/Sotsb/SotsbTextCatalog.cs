@@ -9,7 +9,7 @@ namespace GoldBox.Data.Sotsb;
 /// string (same bytes) that SotSB's code references (<c>mov di,imm / push cs / push di</c> in the copy's overlay unit);
 /// "context" = several copies, the one with Curse's neighbouring string; the START.EXE tables are found through their
 /// readers (<c>mov dx,size / mul dx / mov di,ax / add di,imm / push ds / push di</c>). Keys left out (other wording, not
-/// found: docs/re/sotsb-program-tables.md §1) are absent. Only offsets, no text.
+/// found: docs/re/sotsb-program-tables.md section 1) are absent. Only offsets, no text.
 /// </summary>
 public static class SotsbTextCatalog
 {
@@ -25,7 +25,7 @@ public static class SotsbTextCatalog
         ["Msg.HowCanWeHelp"] = 0x64A1,
         ["Msg.TempleMoneyLeft"] = 0x670C,
         ["Msg.TempleGoBack"] = 0x6757,
-        // the temple's entries (tpov_006c, CS strings; docs/re/sotsb-town.md §5) and Buy's purchase line (tpov_0079)
+        // the temple's entries (tpov_006c, CS strings; docs/re/sotsb-town.md section 5) and Buy's purchase line (tpov_0079)
         ["Msg.SotsbNotBlind"] = 0x5AFE,
         ["Msg.SotsbCanSee"] = 0x5B0B,
         ["Msg.SotsbNotDiseased"] = 0x5B91,
@@ -44,7 +44,7 @@ public static class SotsbTextCatalog
         ["Msg.SotsbNotCursed"] = 0x6336,
         ["Msg.SotsbNotStoned"] = 0x6405,
         ["Msg.SotsbStoneCured"] = 0x6416,
-        // the camp's Fix (tpov_00e1:2876–:28f0; docs/re/sotsb-town.md §2)
+        // the camp's Fix (tpov_00e1:2876–:28f0; docs/re/sotsb-town.md section 2)
         ["Msg.SotsbFixHealed"] = 0x1C8DB,
         ["Msg.SotsbFixFlesh"] = 0x1C8E5,
         ["Msg.SotsbFixDetoxified"] = 0x1C8FE,
@@ -288,7 +288,8 @@ public static class SotsbTextCatalog
         ["CombatMsg.CastsASpell"] = 0x32C5E,
         ["CombatMsg.SpellLabel"] = 0x32C6C,
         ["CombatMsg.YesNo"] = 0x3120D, // 2 copies, the first
-        ["CombatMsg.AlreadyTargeted"] = 0x16E5E,
+        ["CombatMsg.AlreadyTargeted"] = 0x16E5E, // tpov_00c9 CS:1F74, the pick's "another" line
+        ["CombatMsg.SotsbCannotTargetSelf"] = 0x16E74, // tpov_00c9 CS:1F8A, the pick's caster line (s173)
         ["CombatMsg.AbortSpell"] = 0x2DA32,
         ["CombatMsg.SpellAborted"] = 0x2DA40,
         ["CombatMsg.ViewItems"] = 0x27E1A,
@@ -498,6 +499,34 @@ public static class SotsbTextCatalog
         ["EffectMsg.SotsbBreathes"] = 0x327EF, // tpov_0113:61a4
         ["EffectMsg.SotsbCold"] = 0x327E5, // tpov_0113:619a
         ["EffectMsg.SotsbFire"] = 0x327EA, // tpov_0113:619f
+        // the spell routines' own CS strings (s173, sotsb13): the resolution texts (call :1046) of 21, 30 / 50, 31, 44, 61
+        ["EffectMsg.SotsbFalls"] = 0x2EB0C, // tpov_0113:24c1 (21: + DS:2A05)
+        ["EffectMsg.SotsbInvisibleWord"] = 0x2EEE5, // tpov_0113:289a (30, 50: DS:1B4D + it)
+        ["EffectMsg.SotsbKnockKnock"] = 0x2EF28, // tpov_0113:28dd (31)
+        ["EffectMsg.SotsbHasBeenCursed"] = 0x2FEBB, // tpov_0113:3870 (44)
+        ["EffectMsg.SotsbParalyzedWord"] = 0x30752, // tpov_0113:4107 (61: DS:1B4D + it)
+        ["EffectMsg.SotsbProtectedWord"] = 0x311F4, // tpov_0113:4ba9 (85 Fire Shield: DS:1B4D + it)
+        // ... and their tpov_0151:173f / :270f messages
+        ["EffectMsg.SotsbReduced"] = 0x2E930, // tpov_0113:22e5 (13)
+        ["EffectMsg.SotsbCured"] = 0x2F671, // tpov_0113:3026 (36, 90: DS:1B4D + it)
+        ["EffectMsg.SotsbNoLongerBlind"] = 0x2F677, // tpov_0113:302c (36, 90: DS:1B4D + it)
+        ["EffectMsg.SotsbRegainsIntellect"] = 0x2F687, // tpov_0113:303c (36, 90)
+        ["EffectMsg.SotsbUncursed"] = 0x2FD96, // tpov_0113:374b (43, 89: DS:1B4D + it)
+        ["EffectMsg.SotsbItemUncursed"] = 0x2FDA0, // tpov_0113:3755 (43, 89)
+        ["EffectMsg.SotsbNow18"] = 0x307EF, // tpov_0113:41a4 (63)
+        ["EffectMsg.SotsbYounger"] = 0x30803, // tpov_0113:41b8 (63)
+        ["EffectMsg.SotsbUnpoisoned"] = 0x30914, // tpov_0113:42c9 (67: DS:1B4D + it)
+        ["EffectMsg.SotsbRaised"] = 0x30CAD, // tpov_0113:4662 (75: DS:1B4D + it)
+        ["EffectMsg.SotsbSticksToSnakes"] = 0x30A9D, // tpov_0113:4452 (70)
+        ["EffectMsg.SotsbNoLongerStatue"] = 0x32100, // tpov_0113:5ab5 (113: DS:1B4D + it)
+        ["EffectMsg.SotsbUnaffectedWord"] = 0x3091F, // tpov_0113:42d4 (67 without poison: DS:1B4D + it)
+        ["EffectMsg.SotsbSmashesFlat"] = 0x30AB7, // tpov_0113:446c (70, a big target)
+        // ADD EP's message (tpov_0050:37f4, s173)
+        ["EffectMsg.SotsbXpParty"] = 0x43AF, // tpov_0050:37a4
+        ["EffectMsg.SotsbXpMember"] = 0x43DB, // tpov_0050:37d0 (+ the name)
+        ["EffectMsg.SotsbXpMemberEnd"] = 0x43EC, // tpov_0050:37e1
+        // the camp Display tpov_00e1:158d's none line (its own wording; s173)
+        ["Msg.SotsbNoMagicalEffects"] = 0x1B5DB, // tpov_00e1:1576
         ["EffectMsg.SotsbParalyzedByPoison"] = 0x10CCB, // tpov_00a4:0000
         ["EffectMsg.SotsbTerrified"] = 0x136F4, // tpov_00a4:2a29
         ["EffectMsg.SotsbStaresBlankly"] = 0x12FA0, // tpov_00a4:22d5
@@ -669,6 +698,7 @@ public static class SotsbTextCatalog
         ["EffectMsg.SotsbInvisible"] = 0x103FD, // DS:25DD, spell routine text (s158)
         ["EffectMsg.SotsbConfused"] = 0x10579, // DS:2759, spell routine text (s158)
         ["EffectMsg.SotsbStunned"] = 0x11003, // DS:31E3, spell routine text (s158)
+        ["EffectMsg.SotsbAsleep"] = 0x10825, // DS:2A05, spell 21's resolution text after tpov_0113:24c1 (s173)
     };
 
     /// <summary>
@@ -688,6 +718,15 @@ public static class SotsbTextCatalog
     /// ordinal string[3] DS:09E1 + 4·level (keys <c>Msg.SotsbSpellOrdinal1</c> … <c>9</c>), then the word DS:09DA
     /// (OVR 0x2CB3B: the ordinal is copied first, the word appended).</summary>
     public const string SpellOrdinalKey = "Msg.SotsbSpellOrdinal", SpellLevelWordKey = "Msg.SotsbSpellLevelWord";
+
+    /// <summary>
+    /// The camp Display's effect names (s173, <c>tpov_00e1:158d</c>): string[37]s at DS:2227 + 38·id, by effect id, read
+    /// while the entries are strings (v1.3: ids 0..0x79), keys <c>EffectLabel.Sotsb0</c> … (empty names left out).
+    /// </summary>
+    public const string EffectNameKey = "EffectLabel.Sotsb";
+
+    /// <summary>The effect-name table's DS offset (<see cref="EffectNameKey"/>) and entry size.</summary>
+    public const int EffectNamesDs = 0x2227, EffectNameSize = 38;
 
     /// <summary>The item name words (string[20]s at DS:0F0D + 21·w, read through the located array:
     /// <see cref="SotsbProgram.ItemWords"/>), keys <c>Item.Word1</c> … (Curse's key).</summary>

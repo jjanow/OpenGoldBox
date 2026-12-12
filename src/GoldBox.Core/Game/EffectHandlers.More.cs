@@ -11,12 +11,14 @@ public sealed partial class EffectHandlers
     /// at 0x2A7B9, was read).</summary>
     public static readonly byte[] UnmodelledHandlers = [];
 
-    /// <summary>DS:6821: set by the item handlers 131 and 132 (read elsewhere [?]).</summary>
+    /// <summary>DS:6821: set by the item handlers 131 and 132 (the spell table builder 0x2A42B, tpov_0096:3413, initialises it); read only by the Items page
+    /// 0x21F32 (0x221D4: the page drawn again whole; reset at tpov_0085:1242; xrefs read s173).</summary>
     public byte ItemFlag { get; set; }
 
     /// <summary>
     /// START 0x3262: the casting level of a spell for the current character, read by the magic-resistance handlers
-    /// (0x11570). [?] Not modelled here; without it the level is taken as 0 and a diagnostic is noted.
+    /// (0x11570). FightSpells sets it when the fight builds its spells; unset (tests) the level is taken as 0 with a
+    /// diagnostic.
     /// </summary>
     public Func<byte, byte>? CasterLevel { get; set; }
 
@@ -43,7 +45,7 @@ public sealed partial class EffectHandlers
             var (x, y) = m.SlotPosition(m.Slot(c));
             return m.TryPlace(c, x, y, true, F);
         }
-        Diag("[?] 0x317E1 needs the combat map; taken as free");
+        Diag("0x317E1 without a combat map (tests, or outside a fight): taken as free");
         return true;
     }
 
@@ -332,7 +334,7 @@ public sealed partial class EffectHandlers
                 Gauntlets(c, removed);
                 return;
             case 132: // 0x11D00: readied by a creature whose alignment 0xA0 is not 0x3D AND 0x0F: unreadied, element 8,
-                      // (0x3728 in a fight [?]) non-weapon damage 0x3D shr 4, DS:6821 = 1
+                      // (START 0x3728 when DS:49F3 = 5, a fight; read s173) non-weapon damage 0x3D shr 4, DS:6821 = 1
                 if (!removed && (node![0x3D] & 0x0F) != c[Alignment])
                 {
                     node[0x34] = 0;
@@ -404,7 +406,7 @@ public sealed partial class EffectHandlers
             level = cl(Cells.Spell);
         else
         {
-            Diag("[?] magic resistance needs the casting level (START 0x3262)");
+            Diag("magic resistance without the casting level (tests: FightSpells sets START 0x3262): level 0");
             level = 0;
         }
         // Curse (tpov_0064:20ee, run by its handlers 0x69 / 0x6A): pct + 5 × (11 − level), the other sign

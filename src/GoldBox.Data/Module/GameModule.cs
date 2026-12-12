@@ -10,7 +10,7 @@ namespace GoldBox.Data.Module;
 
 /// <summary>
 /// A module opened as Pool of Radiance content names no VM profile (<c>vm</c>), itself or through a dependency. A
-/// module without <c>vm</c> runs no ECL (docs/module-format.md §4: event-only modules); PoR's areas are ECL scripts.
+/// module without <c>vm</c> runs no ECL (docs/module-format.md section 4: event-only modules); PoR's areas are ECL scripts.
 /// </summary>
 public sealed class ModuleHasNoVmException(string moduleId)
     : Exception($"module \"{moduleId}\" names no VM profile (\"vm\" in module.json, or in a module it depends on): " +
@@ -24,7 +24,7 @@ public sealed class ModuleHasNoVmException(string moduleId)
 /// (its <see cref="Game"/> and VM profile say which; named <c>PorModule</c> until s139).
 /// Lookups bank by disk the kinds the VM profile names (<see cref="EclProfile.BankedKinds"/>; <c>ecl-por-1.3</c>:
 /// monsters and placed treasure; a monster's item and effect lists are reached through its document's keys, which
-/// carry their bank), and bank 0 the rest (docs/module-format.md §2, §16).
+/// carry their bank), and bank 0 the rest (docs/module-format.md section 2, section 16).
 /// <para>
 /// For the kinds in the profile's <see cref="EclProfile.DiskCheckedKinds"/> (<c>ecl-por-1.3</c>: scripts and maps), the
 /// disk a resource was imported from (<c>meta.disk</c>) is checked against the disk the program would read, and a
@@ -91,7 +91,7 @@ public sealed class GameModule : IGameContent
 
     /// <summary>
     /// The bank a lookup of <paramref name="kind"/> uses on disk <paramref name="disk"/>: the disk when the VM profile
-    /// banks the kind (<see cref="EclProfile.BankedKinds"/>), else 0 (docs/module-format.md §2, §5.1).
+    /// banks the kind (<see cref="EclProfile.BankedKinds"/>), else 0 (docs/module-format.md section 2, section 5.1).
     /// </summary>
     private int Bank(ResourceKind kind, int disk) => VmProfile.BankedKinds.Contains(ResourceKey.KindName(kind)) ? disk : 0;
 
@@ -338,7 +338,7 @@ public sealed class GameModule : IGameContent
     private GoldBox.Core.Sound.SotsbMusicImage? _music;
     private bool _musicRead;
 
-    /// <summary><c>audio/dos/music.json</c> (SotSB's title music, docs/re/sound.md §9.5), or null.</summary>
+    /// <summary><c>audio/dos/music.json</c> (SotSB's title music, docs/re/sound.md section 9.5), or null.</summary>
     public GoldBox.Core.Sound.SotsbMusicImage? Music()
     {
         if (!_musicRead)
@@ -368,7 +368,7 @@ public sealed class GameModule : IGameContent
     private GoldBox.Core.Sound.CotabAmigaSoundImage? _cotabAmigaSound;
     private bool _cotabAmigaSoundRead;
 
-    /// <summary><c>audio/amiga/cotab-sound.json</c> (Curse's Amiga sound, docs/re/sound.md §8), or null.</summary>
+    /// <summary><c>audio/amiga/cotab-sound.json</c> (Curse's Amiga sound, docs/re/sound.md section 8), or null.</summary>
     public GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound()
     {
         if (!_cotabAmigaSoundRead)
@@ -383,7 +383,7 @@ public sealed class GameModule : IGameContent
     private (GoldBox.Core.Sound.CotabAmigaSoundImage, GoldBox.Core.Sound.SotsbMxImage)? _sotsbAmigaSound;
     private bool _sotsbAmigaSoundRead;
 
-    /// <summary><c>audio/amiga/sotsb-sound.json</c> (SotSB's Amiga sound, docs/re/sound.md §10), or null.</summary>
+    /// <summary><c>audio/amiga/sotsb-sound.json</c> (SotSB's Amiga sound, docs/re/sound.md section 10), or null.</summary>
     public (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? SotsbAmigaSound()
     {
         if (!_sotsbAmigaSoundRead)
@@ -478,6 +478,23 @@ public sealed class GameModule : IGameContent
         return _textHighlight;
     }
 
+    private byte[]? _sotsbAmigaFont;
+    private bool _sotsbAmigaFontRead;
+
+    /// <summary><c>art/amiga/sotsb-font.json</c>'s 768 bytes (SotSB Amiga's <c>SECRET.FON</c>), or null.</summary>
+    public byte[]? SotsbAmigaFont()
+    {
+        if (!_sotsbAmigaFontRead)
+        {
+            _sotsbAmigaFontRead = true;
+            if (Modules.File(SotsbAmigaFontDocument.RelativePath) is { } p
+                && ModuleJson.Read<SotsbAmigaFontDocument>(p) is { Rows: { Length: SotsbAmigaFontDocument.Size } rows }
+                && rows.All(v => v is >= 0 and <= 255))
+                _sotsbAmigaFont = [.. rows.Select(v => (byte)v)];
+        }
+        return _sotsbAmigaFont;
+    }
+
     /// <summary><c>art/amiga/text-pens.json</c>'s 16 pens (registers 16–30, even), or null (no Amiga text font).</summary>
     public int[]? AmigaTextPens()
     {
@@ -527,7 +544,7 @@ public sealed class GameModule : IGameContent
 
     /// <summary>
     /// The asset in the variant <paramref name="choice"/> picks (Best: <c>module.json</c> <c>art.defaults</c> per
-    /// category), falling back to DOS. Amiga art has no disk digit: bank 0 serves every DOS bank (§10).
+    /// category), falling back to DOS. Amiga art has no disk digit: bank 0 serves every DOS bank (section 10).
     /// </summary>
     public PorArtImage? Art(string file, int id, PorArtChoice choice)
     {
@@ -553,7 +570,7 @@ public sealed class GameModule : IGameContent
 
     /// <summary>
     /// The Amiga document of <paramref name="container"/> bank <paramref name="bank"/> block <paramref name="id"/>: PoR's
-    /// overlay is all bank 0 (it serves every DOS bank); Curse's has a bank where the DOS files differ (§10).
+    /// overlay is all bank 0 (it serves every DOS bank); Curse's has a bank where the DOS files differ (section 10).
     /// </summary>
     private PorArtImage? AmigaArt(string container, int bank, int id)
     {
@@ -598,7 +615,7 @@ public sealed class GameModule : IGameContent
 
     // ---- saves -----------------------------------------------------------------------------------------------------
 
-    /// <summary>The module's <c>saves/</c> folder (the shipped saves as engine saves <c>x.json</c>, §15), or null.</summary>
+    /// <summary>The module's <c>saves/</c> folder (the shipped saves as engine saves <c>x.json</c>, section 15), or null.</summary>
     public string? SaveFolder =>
         Path.Combine(Modules.Main.Root, "saves") is var d && Directory.Exists(d) ? d : null;
 }

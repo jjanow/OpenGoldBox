@@ -316,7 +316,7 @@ public sealed class CotabModify
     /// <summary>
     /// tpov_00a7:24ee: the Constitution HP adjustment by the current Con 0x19: 3 → −2; 4–6 → −1; 7–14 → 0; 15 → 1;
     /// 16 → 2; 17–19 → Con − 14 for a fighter, paladin or ranger (<paramref name="cls"/> 2, 3, 4), else 2. Other values
-    /// leave the routine's result unset `[?]` (0 here; Modify's limits keep Con at 3..19).
+    /// leave the routine's result unset: (b) an uninitialised local, 0 here (Modify's limits keep Con at 3..19).
     /// </summary>
     public static int ConAdjust(byte[] r, int cls) => r[0x19] switch
     {

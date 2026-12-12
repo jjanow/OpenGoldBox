@@ -78,7 +78,11 @@ Kinds: P planar, M masked, B PackBits, S sparse, Pal palette. DOS is SotSB v1.3.
 | 2 | TITLE.TLB | TILE, index, LZ | 5 | B (0xD2): ids 1, 2 320×200, 3 288×88, 4 248×88, 5 256×161 at offsets (−14 rows, −32 columns) |
 
 No HEAD / BODY (SotSB DOS has no portraits either), TILES, WILDCOM or RANDCOM. Not art: `DISK1/SECRET.FON`
-(768 bytes, the text font, as Curse's `CURSE.FON` [?] not compared glyph by glyph), `SECRET.SLB`, `SECRET.MX`,
+(768 bytes, the text font, as Curse's `CURSE.FON`; compared glyph by glyph s173: unlike `CURSE.FON`, whose
+96 glyphs are all DOS's 8X8D1 201, `SECRET.FON` has its own glyphs for 0x24, 0x25, 0x34, 0x3A, 0x3B and 0x40–0x7E (a
+slanted face; SotSB's DOS 8X8D5 201 is byte for byte Curse's), imported s173 into
+`art/amiga/sotsb-font.json` (`CotabAmigaArtImport.SotsbFont`), and the Client draws SotSB's text with these glyphs
+under the Amiga art (`TextFont.AmigaOwnGlyphs`; tests `SotsbAmigaFontTests`, `The_import_carries_secret_fons_own_glyphs`)), `SECRET.SLB`, `SECRET.MX`,
 `sounds.glb` (section 5), `ITEMS.DAT`; `DISK2/*.GLB` (game data, type "DATA"; not imported, as Curse's).
 
 **DOS ↔ Amiga** (`tools/scripts/cotab_amiga_art_compare.py --sotsb DOSDIR ARTDIR`, s160): matched by DOS block id;
@@ -148,7 +152,7 @@ DOS's see-through: 13 walls / sky, 0 icons and sprites), PIC overlays as DOS's X
 carries its own palette (section 2: the game palette with the picture's five pens), every other the game palette. Left to
 DOS (11, named in the report): 8X8D 202 and the ten PIC ids of section 3. No palettes document (no fight palette). Round
 trip in the importer's verify: `CotabAmigaArtImport.Check`, 410 identical. TITLE is imported since s170
-(section 5a). Not imported: ALWAYS.TLB's interface, SECRET.FON.
+(section 5a). Not imported: ALWAYS.TLB's interface. `SECRET.FON`: `art/amiga/sotsb-font.json` (s173, section 1).
 
 **Best defaults** (decisions-log s141's rule, by rule, s160): Amiga for every category the import writes: wall,
 picture, icon, combatGround, sprite (FS-UAE s160, section 4); DOS fills the gaps. The pictures are the most changed: recoloured with five pens
@@ -244,12 +248,11 @@ are read in `sound.md` section 10, which supersedes the "not read" marker below.
   and 2 (`h0:31c62` / `31c72` / `31c82`, 2 also `h0:31b84`: stop the tune) and 0xFF (`h0:31c5a`) are the stop /
   restart cases. Curse's 3-voice sequencer (`h0:3a266`, `h0:3a2b0`, `h0:3a354`, `h0:3a6dc` …) and its waveform /
   period reads (`h0:422c6` …) were **not found by byte prefix** in `Secret` (a prefix miss is not proof: routines can
-  move registers); the tracks words 14–20 load are likely `SECRET.MX`'s **[?]**.
-- **Left `[?]`:** the track loader / player behind A4 −0x745e / −0x746a and the `SECRET.MX` format; A4 −0x7788 (the
-  no-music path, perhaps `SECRET.SLB`'s song through Curse's sequencer); the DOS cue words SotSB's DOS program sends for
-  each sample (DOS `sound.md` section 9) against words 3–13. So SOUND AMIGA on a SotSB module is not offered yet (no
-  `audio/amiga` document is written). Next: port the sample cues (the samples are Curse's, `CotabAmigaSound`'s DIG8
-  path), read the MX player, then compare with an FS-UAE recording as Curse's was.
+  move registers); the tracks words 14–20 load are `SECRET.MX`'s (settled s163 onward).
+- **Settled since (sound.md section 10):** the track loader / player behind A4 −0x745e / −0x746a and the `SECRET.MX`
+  format are read and ported (`SotsbAmigaMusic`); A4 −0x7788 is the no-music path, `SECRET.SLB`'s one song through
+  Curse's sequencer, played only when `SECRET.MX` failed to load; the sample cues are ported (`SotsbAmigaSound`). SOUND
+  AMIGA is offered for SotSB modules.
 
 ## 8. Keys and the joystick (s163)
 
@@ -257,5 +260,11 @@ Details and addresses: `sotsb-g9-gate.md` "Result" item 1. Menus are gadget list
 then the words); the event wait h0:29cce loops on h0:4856e, which offers each waiting key to the gadgets in order
 and beeps on a key none takes. The member-pick helper h0:11510 always builds its menus with the filter h0:295aa (0x101–0x108, Escape,
 backtick, 1–0x1A), so the cursor keys and keypad 7 / 8 / 1 / 2 reach the pick h0:24b6a; keypad 5 / 0 (0x100 / 0x109)
-are refused. The joystick block h0:44b6e–44e10 (`gameport.device` unit 1, the 3×3 direction table A4 − 0x4655) has no
+are refused. **Menu words are buttons** (read s173, seen in FS-UAE on the title's "Play Demo Quit"): start-up
+(h0:1d75c → h0:292f4) puts the class h0:290f4 over gadget type 1; the word gadgets set flag bit 5, so each word draws as
+`ALWAYS.TLB` 25 (left cap, the cell before the word), 26 / 27 per letter, 28 (right cap, the cell after it), 29–32 when
+lit, with the text at the word's own column (pens 0x17, first letter 0x12, lit 0x19). Pieces past the screen's edge are
+clipped, so a word ending at column 39 loses its right cap and a word past it keeps an open box to the edge and loses
+its letters past x 312. Details: `shop-format.md` "Past column 39".
+Not built in the Client (`ALWAYS.TLB`'s interface is not imported). The joystick block h0:44b6e–44e10 (`gameport.device` unit 1, the 3×3 direction table A4 − 0x4655) has no
 caller for its opener h0:44c62 and h0 reads no joystick register, so in v1.0 the stick does nothing; the Client's pad layer is its own.

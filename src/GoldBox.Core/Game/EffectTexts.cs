@@ -23,10 +23,13 @@ public static class EffectTexts
         Paralyzed = "EffectMsg.Paralyzed", InvisibleItem = "EffectMsg.InvisibleItem", Reading = "EffectMsg.Reading",
         FearParalysis = "EffectMsg.FearParalysis", FearWeakened = "EffectMsg.FearWeakened",
         AuraParalysis = "EffectMsg.AuraParalysis", CharmGaze = "EffectMsg.CharmGaze",
-        Coughs = "EffectMsg.Coughs", Nausea = "EffectMsg.Nausea";
+        Coughs = "EffectMsg.Coughs", Nausea = "EffectMsg.Nausea",
+        // Spells 58 (0x29E65) and 62 (0x29FE8) heal and pass their own copy of the healed words to START 0x2B8B
+        // directly (GAME.OVR 0x29E5B, 0x29FDE; read s173), not through 0x2C540.
+        HealedBy58 = "EffectMsg.HealedBy58", HealedBy62 = "EffectMsg.HealedBy62";
 
     /// <summary>
-    /// Curse's handler texts (table DS:6FC4, docs/re/cotab-spells.md §10): keys of Curse's catalog only
+    /// Curse's handler texts (table DS:6FC4, docs/re/cotab-spells.md section 10): keys of Curse's catalog only
     /// (<c>GoldBox.Data.Cotab.CotabTextCatalog</c>), each a Pascal string in the handler unit <c>tpov_0064</c>.
     /// </summary>
     public const string CotabSnakes = "EffectMsg.CotabSnakes", CotabStupid = "EffectMsg.CotabStupid",
@@ -38,7 +41,7 @@ public static class EffectTexts
         CotabGoesBerzerk = "EffectMsg.CotabGoesBerzerk", CotabParalyzed = "EffectMsg.CotabParalyzed",
         CotabEngulfs = "EffectMsg.CotabEngulfs", CotabHugs = "EffectMsg.CotabHugs";
 
-    /// <summary>Curse's monster specials and rays (<c>tpov_00c2:585e</c>–<c>:62a4</c>, <c>tpov_008d:42f2</c>; §10), keys
+    /// <summary>Curse's monster specials and rays (<c>tpov_00c2:585e</c>–<c>:62a4</c>, <c>tpov_008d:42f2</c>; section 10), keys
     /// of Curse's catalog as <see cref="CotabSnakes"/>.</summary>
     public const string CotabGazes = "EffectMsg.CotabGazes",
         CotabReflects = "EffectMsg.CotabReflects",
@@ -70,7 +73,7 @@ public static class EffectTexts
         CotabAbortSpell = "EffectMsg.CotabAbortSpell", CotabAbortYesNo = "EffectMsg.CotabAbortYesNo",
         CotabMiscasts = "EffectMsg.CotabMiscasts";
 
-    /// <summary>Curse's two map spells' lines (docs/re/cotab-spells.md §15), keys of Curse's catalog as
+    /// <summary>Curse's two map spells' lines (docs/re/cotab-spells.md section 15), keys of Curse's catalog as
     /// <see cref="CotabSnakes"/>: Dimension Door's (<c>tpov_00c2:4931</c>, CS:4927) and Cloud Kill's
     /// (<c>tpov_00c2:4f95</c>, CS:4F7B), each shown under the caster's name.</summary>
     public const string CotabTeleports = "EffectMsg.CotabTeleports", CotabDeadlyCloud = "EffectMsg.CotabDeadlyCloud";
@@ -93,7 +96,7 @@ public static class EffectTexts
         Blessed, Cursed, Affected, Protected, ColdResistant, Charmed, Friendly, Shielded, Asleep, Held, FireResistant,
         Silenced, SlowPoison, SnakeCharm, Invisible, Knock, Duplicated, Weakened, Animated, Blind, Diseased, Praying,
         BestowCurse, Blinking, Hasted, Slowed, Speedy, Paralyzed, InvisibleItem, Reading, FearParalysis, FearWeakened,
-        AuraParalysis, CharmGaze, Coughs, Nausea,
+        AuraParalysis, CharmGaze, Coughs, Nausea, HealedBy58, HealedBy62,
     ];
 
     /// <summary>

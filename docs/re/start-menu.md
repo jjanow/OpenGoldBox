@@ -57,7 +57,7 @@ the compare run; `MainProgramProgramTests`, against `HallScreens.IsProgramWord`)
   DS:49F8 = 0 it loads `ECL<DS:5376>` block id (0x7814), so a new game runs **ECL3 block 0**, then the script init
   0x7689 and the entry vector. Checked in DOSBox-X: after Create, Add, Begin the screen shows "15,1 W 00:00" and the
   area's first text and close-up portrait. `PorGame.NewGame` + `RunNewGameEntry` do this: fresh VM memory, the party
-  and $6E3E, the square, disk 3, script 0 (init, then vector 4). This settles module-format section 18's start-up `[?]` for
+  and $6E3E, the square, disk 3, script 0 (init, then vector 4). This settles module-format section 18's start-up open point for
   PoR: the manifest's `start` is not used by the PoR VM profile.
 - Load from the party menu runs the program's Load (0x1F5E8), which reads the interface state DS:49F3 back from the
   save (0x1F87B); the menu goes on to the game loop only when it is not 0 (0x19D8A, then DS:49F8 := 1). A save made at
@@ -109,7 +109,8 @@ logo, title and credits pages equal DOSBox-X's pixel for pixel. A sound capture 
      loaded, and TITLE block 1 read (START 0x4751) and drawn at screen (0, 0) (START 0x5F91; the block's own x / y are
      not used: TITLE's header says x = 1). Wait 0xD4(**5**).
   2. **DS:49D1 = 0**: DS:547C is restored and the routine returns (logo only). DS:49D1 is 1 when POOL.CFG's fifth
-     line starts with `F` (START 0x461F; the test copy's does); what the installer's `F` means is `[?]`.
+     line starts with `F` (START 0x461F; the test copy's does); what the installer's `F` means is settled by rule (b) as installer configuration: the Client always runs the `F` case
+     (the title shown).
   3. Otherwise TITLE block 2 is read (still from the emptied path), DS:547C restored, the block drawn at (0, 0) and
      freed (START 0x6BD5). end := GetTime + 500. **Loop 0x7E2:** in EGA (DS:4A1E = 1) the 32-bit counter [bp-8] +=
      Random(4) (START 0xC140, the game's generator); when it is above 50000 (0x808): counter := 0, n := Random(3) + 1
@@ -163,8 +164,19 @@ still playing and nothing read. What shows is the program's screen as the code w
 answer the wheel (hunk 25 +0x47B0) does SetAPen(0) and RectFill(0, 0, 320, 204), so the screen is all pen 0, and
 pen 0 is black (the screen's start-up colours, hunk 2 +0, copied by hunk 1 +0x200; no palette setter runs on the
 way: the only one hunk 25 reaches is table 3's, from the 3D view module, and table 0, the one whose colour 0 is not
-black, is set only at hunk 10 +0x5566 and hunk 13 +0x5F0E, later menus). The Intuition pointer over it is not read
-`[?]`. Hunk 4 +0: a 320×200 4-plane screen with its own copper list (one palette, all black at first), then nine pages,
+black, is set only at hunk 10 +0x5566 and hunk 13 +0x5F0E, later menus). **The pointer** (read s173, poramiga10 and the decrunched `intro` with capstone): the program's only
+SetPointer (intuition −0x10E, library stub hunk 39 +0xD8, reached through the program's hunk 4 stub +0x5A8A) is called by
+program hunk 4 +0x18E2 at the end of the start-up, program hunk 1 +0x156 (just after OpenWindow): SetPointer(window, hunk 30 +0, height 40,
+width 16, 0, 0), the program's own pointer image. The menu routine (hunk 19 +0x4DD6) calls program hunk 4 +0x18E2 again, or
+with 0x775AA = 4, 5 or 3 one of the other images in hunk 30 (hunk 19 +0x22AA, +0x23F8, +0x2528, chosen by the
+mouse's cell; which screens set those modes not read here). There is no ClearPointer: the two `jsr −0x3C(a6)` are dos.library Output() (start-up
+hunk 0 +0x20AA) and graphics.library Text() (stub hunk 38 +0, the text routines), and the intro calls neither
+SetPointer nor ClearPointer. The code wheel does not run the menu routine, so the program's screen before and after the
+pages (and the 3 s close) shows the start-up pointer, hunk 30 +0, wherever the mouse is. During the pages the intro's hunk 4
+copper list (set up at +0x2A0, the sprite part +0x366–0x4B2) points all eight sprites at empty sprites (intro hunk 5 +0x1F56E
++ 8k: SPRxPOS $3745, SPRxCTL $3700, start = stop line, then the end words), so the credits and the title painting show
+no pointer. The Client draws no Amiga pointer on any screen (MonoGame's system cursor is shown, `GoldBoxGame`
+IsMouseVisible; display only). Hunk 4 +0: a 320×200 4-plane screen with its own copper list (one palette, all black at first), then nine pages,
 each: a black wait (+0xB14), the screen cleared (+0x7EE), the page blitted, a fade in, a hold (+0xAE4), a fade out
 (+0x8EC). Pages: eight credits panels from the 320×600 sheet (sheet row, screen row, rows): SSI logo (93, 30, 48), a
 joining word (455, 60, 16), Ubi Soft (398, 30, 56), the presenting word (474, 60, 19), the AD&D logo and copyright (141,
@@ -225,9 +237,10 @@ of returns during that one line each frame. The poll loop is 42 cycles (`move.w 
   frames (the title 20.25 + 3 + 32 + 250.25) ≈ 6.7 s, all nine ≈ 60 s plus the 3 s close. NTSC (7.16 MHz,
   455-cycle lines, 16.72 ms frames): the measured set-ups and hold above (a 263-line frame leaves 151 lines from line
   240 to the next line 128; the hold of 253 frames ≈ 4.2 s). The 3 s close is real time on both.
-- `[?]` A faster CPU (68020+, accelerator) gives more passes a frame and so shorter gaps and holds (a fade step stays
-  two frames only while 5–8 passes fit a line); an interrupt landing on line 128 (keyboard, CIA timers; the music is
-  a vertical-blank server, at the frame's top) would remove passes. The intro's own copper list only sets pointers
+- (b) machine artifact (CPU speed, s173): a faster CPU (68020+, accelerator) gives more passes a frame and so shorter
+  gaps and holds (a fade step stays two frames only while 5–8 passes fit a line); an interrupt landing on line 128
+  (keyboard, CIA timers; the music is a vertical-blank server, at the frame's top) would remove passes. The Client
+  plays the stock A500's passes (four a frame, a fade step two frames) and no interrupt losses. The intro's own copper list only sets pointers
   and colours at the top; 4 low-resolution planes take no CPU cycles. **Engine:** the importer writes each panel as a whole
 320×200 screen with its colours (`art/amiga/intro/0/2`–`/9`, rows and places read from the code by
 `AmigaIntro.Panels`); Core `AmigaIntroSequence` (phases incl. the set-up and the 3 s closing black, divisor, the
@@ -261,7 +274,8 @@ prefix `poolgame:` (hunk 31 +0x18EA) is saved, emptied for the loads and put bac
   under 16 would become pen 16 + c − c mod 2 and the next one). Pens 24 and 25 are interface colours (registers
   16–31, loaded once from hunk 2 +0, section 4 of por-art-formats.md), not black, so the message shows on the black screen
   the code wheel left. After the loads row 24 is cleared again (+0x16BE), then the routine returns and the music
-  stops. How long the message stays up is the floppy's load time `[?]` (no code timing). DOS draws the same message
+  stops. How long the message stays up is the floppy's load time (no code timing): (b) machine artifact (disk time,
+  s173), the Client's loads take none and it draws no message (below). DOS draws the same message
   through 0x709:0x626 at column 0, row 24, colour 10 (0xEA5E–0xEA76; that routine's arguments as in combat-map.md
   "Start messages") at start-up, before the intro, and calls 0x3C5:0x2F again after its loads (0xEBD0).
 - **Input:** the loaders flush the window's IDCMP queue (hunk 25 +0xA08: GetMsg/ReplyMsg until empty; called by
@@ -666,7 +680,8 @@ a key wait (START 0x7C85), and again. Not ported by design (disks and paths): th
 | 286F / 287D | portrait head / body pictures 1..14 / 1..12 |
 
 These lie in `rules/program.json`'s data segment; the engine checks the level-stats tables sit at their v1.3 places
-before it uses them (`PorProgramData.CreationTables`). `[?]` Not decoded into a `rules/*.json` file yet.
+before it uses them (`PorProgramData.CreationTables`). They are read from there, not decoded into a `rules/*.json`
+file of their own (a module format choice, not an open question).
 
 ## 7. Open `[?]`
 

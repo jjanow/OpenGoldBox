@@ -23,7 +23,7 @@ public sealed class CombatRecord
     /// (0x139A5; the menu's Turn entry needs 0). docs/re/combat-menu.md.</summary>
     public const int Turned = 0x10, TriedTurning = 0x11;
     /// <summary>SotSB only, +0x16: may cast (the fight start <c>tpov_0097:09bf</c> sets it to 1 for every creature; the AI's
-    /// cast <c>tpov_0090:0544</c> needs it and clears it when no spell is memorised). sotsb-party.md §8.</summary>
+    /// cast <c>tpov_0090:0544</c> needs it and clears it when no spell is memorised). sotsb-party.md section 8.</summary>
     public const int SotsbMayCast = 0x16;
 
     /// <summary>The <see cref="Size"/> bytes PoR's and Curse's record holds (SotSB's +0x16 is <see cref="Sotsb16"/>).</summary>
@@ -72,7 +72,7 @@ public sealed class FightState
 {
     private readonly Dictionary<EclCharacter, CombatRecord> _records = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>The program's sound calls in a fight (docs/re/sound.md §2.4); none by default.</summary>
+    /// <summary>The program's sound calls in a fight (docs/re/sound.md section 2.4); none by default.</summary>
     public Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;
 
     /// <summary>
@@ -90,13 +90,13 @@ public sealed class FightState
         return r;
     }
 
-    /// <summary>SotSB's DS:8E23 (a far pointer): the creature a carrier of effect 0x5B is drawn to (sotsb-party.md §8:
-    /// <c>tpov_0151:2b70</c> puts it first in the enemy list, <c>tpov_00c9:3bf1</c> takes it on its first try). `[?]`
-    /// What sets it: GAME.OVR only compares it (OVR 0x18BFF, 0x3AE27); null = none.</summary>
+    /// <summary>SotSB's DS:8E23 (a far pointer): the creature a carrier of effect 0x5B is drawn to (sotsb-party.md section 8:
+    /// <c>tpov_0151:2b70</c> puts it first in the enemy list, <c>tpov_00c9:3bf1</c> takes it on its first try). Nothing
+    /// sets it: GAME.OVR only compares it (OVR 0x18BFF, 0x3AE27; 0 in the image, s160), so it stays null and the lure never acts.</summary>
     public EclCharacter? SotsbLure { get; set; }
 
     /// <summary>DS:6DE3: rounds ended in this fight (END of round 0xA087 adds 1). Odd rounds round half attacks up
-    /// (<see cref="FightRules.AttacksFromRate"/>). [?] Its value at the fight start is not read; taken as 0.</summary>
+    /// (<see cref="FightRules.AttacksFromRate"/>). The fight start sets it to 0 (0xE45C in 0xE402, read s173).</summary>
     public byte RoundCounter { get; set; }
     /// <summary>Curse DS:75A8: the round at which a fight with no attack since ends (<see cref="Fight.CotabIdleRounds"/>).
     /// Not used by PoR's fight.</summary>
@@ -112,7 +112,10 @@ public sealed class FightState
     public bool CalculatingMovement { get; set; }
     /// <summary>DS:6818: damage of the current hit (byte).</summary>
     public byte PendingDamage { get; set; }
-    /// <summary>DS:6819: cleared before the damage effects run (0x12A08). [?] what the effects put there.</summary>
+    /// <summary>DS:6819: the element mask of the current damage (PoR, spells-effects.md: bit 0 fire, 1 cold, 2
+    /// electricity, 3 magic, 4 acid / other; Curse and SotSB add bits of their own). Cleared before the damage effects
+    /// run (0x12A08); PoR's handlers that deal damage of their own set it first (9 at 0xEE78 / 0x10677, 0x10 at 0x106AA,
+    /// 8 at 0x11D45; EffectHandlers.Handlers / .More), the others only test it (read s173).</summary>
     public byte DamageFlags { get; set; }
     /// <summary>DS:681C: dice count of the last damage roll (0x2BD18).</summary>
     public byte DamageDice { get; set; }
@@ -177,6 +180,15 @@ public sealed class FightState
     /// front end without it gets <see cref="Posed"/>.
     /// </summary>
     public Action<EclCharacter, byte>? CotabStepFaced { get; set; }
+
+    /// <summary>
+    /// Display hook (no game state), PoR's AI step 0xB3B2 before it moves: 0x31232(0, 0, new facing, creature) (the
+    /// facing already stored; the argument is the old one). Read s173: a creature not wholly in view gets
+    /// ScrollView(its square, 3, none); its footprint's ground is drawn again (a cursor box there goes) only when the
+    /// icon's side changed (old facing shr 2 ≠ new shr 2); then the icon is drawn in frame 0 over what is there, masked,
+    /// and copied. A front end without it gets <see cref="Posed"/>.
+    /// </summary>
+    public Action<EclCharacter, byte>? StepFaced { get; set; }
 
     /// <summary>
     /// Curse's DS:75FE, the AI move / attack pass's "attacking" byte (<c>tpov_005a:0db1</c>): 0 at each pass's top

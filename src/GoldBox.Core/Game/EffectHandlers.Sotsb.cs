@@ -19,7 +19,8 @@ public sealed partial class EffectHandlers
     public bool Sotsb { get; init; }
 
     /// <summary>SotSB's class table DS:4CA9 for its ability recalculation's Constitution branch
-    /// (<see cref="SotsbAbilities"/>); null: that branch does nothing `[?]`.</summary>
+    /// (<see cref="SotsbAbilities"/>); null (a module imported without the
+    /// table; SotSB's import carries it): that branch does nothing (rule (b)).</summary>
     public byte[]? SotsbClassLevels { get; set; }
 
     /// <summary>
@@ -156,7 +157,7 @@ public sealed partial class EffectHandlers
             case 49: // tpov_00a4:15e8 Prayer: the carrier's side (record param bit 4) gets :0292 (save + 1, attack + 1),
                      // the other side attack − 1, save − 1
                 if (node is not { Length: > 3 })
-                    Diag("[?] SotSB handler 0x31 with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: SotSB handler 0x31 with a nil record reads 0000:0003; nothing done");
                 else if (c[CreatureField.Hostile] == (node[3] & 0x10) >> 4)
                 {
                     Cells.SaveRoll++;
@@ -217,8 +218,8 @@ public sealed partial class EffectHandlers
                 };
                 if (b < 0)
                 {
-                    // [?] Constitution below 4 or above 20: the program adds an unset local (stack residue).
-                    Diag($"[?] SotSB handler 0x5E: Constitution {con} adds stack residue; nothing added");
+                    // (b) stack residue: Constitution below 4 or above 20, the program adds an unset local; Core adds nothing.
+                    Diag($"(b) stack residue: SotSB handler 0x5E: Constitution {con} adds stack residue; nothing added");
                     return;
                 }
                 Cells.SaveRoll = (byte)(Cells.SaveRoll + b);

@@ -16,13 +16,13 @@ namespace GoldBox.Client.Tests;
 /// </summary>
 public class VmenuPagingWhoTests
 {
-    private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player,
+    internal sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player,
         MenuHighlight Highlight);
 
-    private static readonly string[] Nine = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL", "INDIA"];
+    internal static readonly string[] Nine = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL", "INDIA"];
 
     /// <summary>Save A, its script all EXIT; loaded as a --save start.</summary>
-    private static Rig Start(PorGameDirectory dir)
+    internal static Rig Start(PorGameDirectory dir)
     {
         var savePath = dir.Find("SAVGAMA.DAT")!;
         var bytes = File.ReadAllBytes(savePath);
@@ -47,7 +47,7 @@ public class VmenuPagingWhoTests
             player, highlight);
     }
 
-    private static void Key(Rig r, Keys k)
+    internal static void Key(Rig r, Keys k)
     {
         r.Input.Update(new KeyboardState(k), default, default, TimeSpan.Zero, _ => null);
         r.Screen.Update(r.Input);
@@ -80,7 +80,7 @@ public class VmenuPagingWhoTests
         return -1;
     }
 
-    private static PorGameDirectory? Dir() => TestRig.PorDir() is { } d ? new PorGameDirectory(d) : null;
+    internal static PorGameDirectory? Dir() => TestRig.PorDir() is { } d ? new PorGameDirectory(d) : null;
 
     [PorFact]
     public void A_vmenu_longer_than_its_window_pages_with_next_and_prev_and_escape_takes_the_lit_entry()
@@ -225,5 +225,46 @@ public class VmenuPagingWhoTests
         Key(r, Keys.S);
         Assert.Equal(IEclHost.NoCharacter, pick);
         r.Runner.Dispose();
+    }
+}
+
+/// <summary>
+/// The Amiga's list routine (hunk 13 +0x2B76, keys +0x2E88–0x2F44, read s173; ecl-format.md VMENU, FS-UAE): keypad 8 / 2
+/// move the highlight (the top row's 8 / 2 too: the routine compares characters), wrapping in the window; keypad 7 / 1
+/// do nothing. Skipped without GOLDBOX_POR_DIR.
+/// </summary>
+[Collection(AmigaViewStatic.Name)]
+public class AmigaVmenuKeysTests
+{
+    [PorFact]
+    public void The_amiga_vmenu_moves_with_keypad_8_and_2_not_7_and_1()
+    {
+        bool was = AmigaView.On;
+        var r = VmenuPagingWhoTests.Start(VmenuPagingWhoTests.Dir()!);
+        try
+        {
+            AmigaView.On = true;
+            r.Runner.Start(() => r.Player.VerticalMenu("PICK ONE:", VmenuPagingWhoTests.Nine));
+            Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+            VmenuPagingWhoTests.Key(r, Keys.NumPad1);
+            VmenuPagingWhoTests.Key(r, Keys.End);
+            Assert.Equal(0, r.Screen.Selected);            // keypad 1 / End: nothing on the Amiga
+            VmenuPagingWhoTests.Key(r, Keys.NumPad2);
+            Assert.Equal(1, r.Screen.Selected);
+            VmenuPagingWhoTests.Key(r, Keys.NumPad8);
+            VmenuPagingWhoTests.Key(r, Keys.NumPad8);
+            Assert.Equal(4, r.Screen.Selected);            // wrapped to the window's last row (ECHO)
+            VmenuPagingWhoTests.Key(r, Keys.NumPad7);
+            Assert.Equal(4, r.Screen.Selected);
+            VmenuPagingWhoTests.Key(r, Keys.D2);           // the top row's '2' too: wraps to the window's top
+            Assert.Equal(0, r.Screen.Selected);
+            VmenuPagingWhoTests.Key(r, Keys.D8);
+            Assert.Equal(4, r.Screen.Selected);
+        }
+        finally
+        {
+            AmigaView.On = was;
+            r.Runner.Dispose();
+        }
     }
 }

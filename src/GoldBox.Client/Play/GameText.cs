@@ -376,6 +376,10 @@ public sealed class GameText
                 _texts[id] = s;
         for (int i = 0; i < _effectLabels.Length; i++)
             _effectLabels[i] = keyed.TryGetValue("EffectLabel." + i, out var l) ? l : null;
+        for (int id = 0; id < 256; id++)
+            if (keyed.TryGetValue(SotsbEffectNameKey + id, out var n))
+                _sotsbEffectNames[id] = n;
+        _sotsbNoEffects = keyed.TryGetValue(SotsbNoEffectsKey, out var none) ? none : null;
     }
 
     /// <summary>How many of the texts came from the game files.</summary>
@@ -397,6 +401,21 @@ public sealed class GameText
     /// the order of <see cref="GoldBox.Core.Game.CampSpells.LabelledEffects"/>); null where the game files do not hold them.
     /// </summary>
     private readonly string?[] _effectLabels = new string?[GoldBox.Core.Game.CampSpells.AllLabelledEffects.Length];
+
+    /// <summary>SotSB's Display names by effect id (<c>EffectLabel.SotsbN</c>, DS:2227 + 38·id; s173) and its none line.</summary>
+    public const string SotsbEffectNameKey = "EffectLabel.Sotsb", SotsbNoEffectsKey = "Msg.SotsbNoMagicalEffects";
+
+    private readonly Dictionary<int, string> _sotsbEffectNames = [];
+    private string? _sotsbNoEffects;
+
+    /// <summary>Whether the module carries SotSB's Display names (<see cref="SotsbEffectName"/>).</summary>
+    public bool HasSotsbDisplay => _sotsbEffectNames.Count > 0 && _sotsbNoEffects is not null;
+
+    /// <summary>SotSB's Display name of effect <paramref name="id"/> (empty: none), as the screen draws it.</summary>
+    public string? SotsbEffectName(byte id) => _sotsbEffectNames.TryGetValue(id, out var s) ? Cased(s, AmigaView.On) : null;
+
+    /// <summary>SotSB's Display line for a member with no named effect (its own leading space).</summary>
+    public string SotsbNoEffects => Cased(_sotsbNoEffects ?? "", AmigaView.On);
 
     /// <summary>The Display list's text for a labelled effect id (upper case), or null when not read.</summary>
     public string? EffectLabel(byte id)

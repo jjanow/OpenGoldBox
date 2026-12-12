@@ -56,7 +56,8 @@ ready-made level-1 party of six, so a new player can start without creating char
   `CHRDATA1.SPC` = 4 effects (36 bytes).
 - Location: the save directory is a path read from the game's configuration text file at start-up (talonius
   `gameboot.pas`; DrEvil `DS:537A`); the game creates it if missing. v1.1 ships its saves in a `SAVE\`
-  subdirectory; the v1.3 archive has them next to the game files. `[?]` the default path each installer writes.
+  subdirectory; the v1.3 archive has them next to the game files. The default path each installer writes is settled by rule (b) as
+  platform: the importer takes the saves next to the game files (`PorImporter`), the v1.3 layout.
 - **Roster files** (not part of a save game): characters stored outside the party ("add character" / training
   hall) are `<name>.CHA` + `<name>.ITM` + `<name>.SPC` (same formats; name made 8.3-safe) and are listed in
   `CHARLIST.TXT`, one name per line. None are shipped. When a save game is saved or loaded, the game deletes the
@@ -94,7 +95,7 @@ The game writes, in this order (Lee 12.5, talonius `SaveGame`, DrEvil `ov17_1D58
 | +0 | `x` | Map column 0..15 (signed byte in the game) |
 |---|---|---|
 | +1 | `y` | Map row 0..15 |
-| +2 | `facing` | 8-way direction code: 0 N, 2 E, 4 S, 6 W (odd values would be diagonals `[?]`: none in the shipped saves). ECL reads GBVM $C04D as facing / 2 = 0..3 (talonius `ReadGbvm`; Lee lists $C04D as 0..3) |
+| +2 | `facing` | 8-way direction code: 0 N, 2 E, 4 S, 6 W (odd values would be diagonals: rule (b), the program never writes them, the turns step by 2 (view3d.md); none in the shipped saves). ECL reads GBVM $C04D as facing / 2 = 0..3 (talonius `ReadGbvm`; Lee lists $C04D as 0..3) |
 | +3 | `wall` | Wall type in front of the party on its square (GBVM $C04E) |
 | +4 | `event` | Event byte of the party's square (GBVM $C04F; upper bits are flags) |
 
@@ -113,7 +114,7 @@ Cells read by the tool. All in the $4900 or $6B00 areas; addresses from Lee 12.4
 
 | Address | JSON key | Meaning |
 |---|---|---|
-| $49C3, $49C4 | `location.outdoor_x/y` | X, Y coordinate (Lee: outdoors) `[?]`: 0 in both shipped saves although the party is in a 3D map |
+| $49C3, $49C4 | `location.outdoor_x/y` | The party's overland square (x 0–15, y 0–35; `Overland.CellX` / `CellY`, geo-format.md); 0 in both shipped saves, whose party is in a 3D map |
 | $49C5 | `location.map_id` | Current map / ECL script id (the block id in `GEOn.DAX` and `ECLn.DAX`) |
 | $49C6..$49CC | `time.*` | Clock: minute segment (unused), minutes ones digit, minutes tens digit, hour, day, month, years elapsed |
 | $49E6 | `location.view_3d` | Non-zero = a 3D map is up (towns, dungeons, wilderness lairs); 0 on the wilderness overland. The script init sets 1; the wilderness scripts write 0 / 1. Read by LOADFILES (map vs BACPAC picture), the redraw 0x2DCF4, the switch 0x3EFA (view modes 2–4), the encounter distance and Fireball (0 → the smaller outdoor area, `spells-effects.md`). 1 in both shipped saves |
@@ -132,7 +133,8 @@ i = 1..3, base $4AF9) and DrEvil (block offsets 0x3F4..0x3FE) give $4AFA..$4AFF.
 $4AFA..$4AFF: ids 2, 4, 1 at $4AFA..$4AFC and slots 1, 2, 3 at $4AFD..$4AFF, with $4AF9 = 0.
 
 The rest of the $6B00 area (combat setup values such as morale threshold $6DC6 and surprise $6DCB, shop values …)
-and the whole $9700 area are ECL working storage `[?]`. The $9700 area holds text buffers one character per cell in
+and the whole $9700 area are ECL working storage (settled by rule (b): the Client keeps and saves them whole, the
+scripts give them their meaning, ecl-format.md). The $9700 area holds text buffers one character per cell in
 the shipped saves. The tool exposes them only with `--raw`.
 
 ### ECL area
@@ -325,7 +327,8 @@ case, treasure share 0, Create's colours; its View page matches the decoded reco
    map 20 = $49C5); the last 3 bytes of the area are 0. This confirms the area offsets, the disk byte, the map-id
    cell and the 2-byte script prefix together.
 4. Map 20 exists in both `GEO2.DAX` and `ECL2.DAX`; wall sets 2, 4, 1 are block ids of `WALLDEF2.DAX`
-   (which has 1, 2, 4, 9, 19, 23). Not cross-checked against the map's own wall references `[?]`.
+   (which has 1, 2, 4, 9, 19, 23). Cross-checked s173: the map's own script, ECL2 block 20, loads them as
+   `LOADPIECES #2, #4, #1` at $9A92 (`ecl.py dis`), the same sets in the same slots.
 5. Every party name slot 1..6 points to an existing `.SAV` (285 bytes), whose item count (0xC7) equals the number
    of 63-byte records in its `.ITM`; all `.ITM`/`.SPC` sizes are multiples of 63 / 9.
 6. Save A vs save J: 289 bytes differ in `SAVGAM` (position, clock, a few flags, $9700 text buffers, combat

@@ -99,7 +99,7 @@ public sealed partial class PorGame
             List = () => memory.Party?.Members ?? [],
             CurrentCharacter = () => memory.Party?.Current,
             ExperienceTable = kit?.Experience,
-            // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them nothing of Curse's is read for it [?].
+            // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them SotSB's own engine (Sotsb) serves it.
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
             CotabClassLevels = kit?.CotabClassLevels,
             Sotsb = content.Game == Games.GameProfiles.Sotsb, // SotSB's handler table and heal (the temple's removals, the camp)
@@ -116,7 +116,7 @@ public sealed partial class PorGame
                 if (Vm.CotabThiefSkills is { } t)
                     t(c);
                 else
-                    Vm.Diagnostics.Add("[?] Curse's thief skills tpov_00fe:0aea need its program (--cotab DIR)");
+                    Vm.Diagnostics.Add("(b) a host without that part (a module run): Curse's thief skills tpov_00fe:0aea need its program (--cotab DIR); skipped");
             };
         if (kit is { Program: FightProgram.Cotab, Sotsb: false })
             kit.CotabClassRecalc = cotabClassRecalc = c =>
@@ -124,7 +124,7 @@ public sealed partial class PorGame
                 if (Vm.CotabClassRecalc is { } r)
                     r(c);
                 else
-                    Vm.Diagnostics.Add("[?] Curse's class recalculation tpov_00fe:03c6 needs its program (--cotab DIR)");
+                    Vm.Diagnostics.Add("(b) a host without that part (a module run): Curse's class recalculation tpov_00fe:03c6 needs its program (--cotab DIR); skipped");
             };
         FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.
@@ -142,7 +142,7 @@ public sealed partial class PorGame
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
         FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
         // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
-        // Curse's program PoR's START 0x1758 stands in [?].
+        // Curse's program (a module run) PoR's START 0x1758 stands in (rule (b): a game folder attaches Curse's own).
         if (kit is { Program: FightProgram.Cotab, Sotsb: false })
             kit.Recalculate = c =>
             {
@@ -152,14 +152,15 @@ public sealed partial class PorGame
                     StatRecalc.Recalculate(c, kit.Items);
             };
         // SotSB: its stat recalculation tpov_0151:2141 (EclVm.SotsbStatRecalc, attached below for a game folder); never
-        // PoR's START 0x1758, which writes PoR's offsets. Without it (a module) the record stays as it is [?].
+        // PoR's START 0x1758, which writes PoR's offsets. Without it (a module) the record stays as it is (rule (b): a game folder
+        // attaches the program's).
         if (kit is { Sotsb: true })
             kit.Recalculate = c =>
             {
                 if (Vm.SotsbStatRecalc is { } r)
                     r(c);
                 else
-                    Vm.Diagnostics.Add($"[?] SotSB's stat recalculation tpov_0151:2141 needs the program's data segment: {c.Name} kept as it is");
+                    Vm.Diagnostics.Add($"(b) a host without that part (a module run): SotSB's stat recalculation tpov_0151:2141 needs the program's data segment: {c.Name} kept as it is");
             };
         Loop = new AreaLoop(Vm, Rng, player.Area) { MapSource = content.LoadMap, NoWrapOffMap = content.NoWrapOffMap };
         // The overland step (view modes 2–4 → wilderness scripts 25–27): the content's map and columns.
@@ -220,7 +221,7 @@ public sealed partial class PorGame
             if (SotsbSpellKit is { } itemKit)
                 Vm.SotsbItemHandler = (c, item, removed) =>
                     SotsbItemHandler.Ready(OutsideEffects, c, item, removed, itemKit.Spells, itemKit.SotsbMageGains);
-            // The fight's recalculation (FightKit.Recalculate): set above, SotSB's stat pass or a [?] diagnostic.
+            // The fight's recalculation (FightKit.Recalculate): set above, SotSB's stat pass or a (b) diagnostic.
             // The outside effect engine's recalculation: SotSB's stat pass (its stand-in restores PoR's offsets).
             if (SotsbRecalc is not null)
                 OutsideEffects.Recalculate = c => Vm.SotsbStatRecalc?.Invoke(c);
@@ -230,7 +231,7 @@ public sealed partial class PorGame
     }
 
     /// <summary>
-    /// Main menu → Load from a save file: an engine save (<c>.json</c>, docs/module-format.md §15), or an original
+    /// Main menu → Load from a save file: an engine save (<c>.json</c>, docs/module-format.md section 15), or an original
     /// <c>SAVGAMx.DAT</c>, converted first (<see cref="Module.Por.PorEngineSave"/>; its party files are looked up next
     /// to it, then in the content's save folder).
     /// </summary>
@@ -693,8 +694,8 @@ public sealed partial class PorGame
 
     /// <summary>
     /// Curse's EGA backdrop with the SKY pictures: Curse, and SotSB, whose backdrop <c>tpov_017e:017b</c> is Curse's draw
-    /// with its cells moved (sky list DS:0AA8, SKY 250–252 in DS:89E8 / 89EC / 89F0; sotsb-view3d.md §5). SotSB's redraw
-    /// <c>tpov_0174:0034</c> reads the sky cell and the square's event byte at each redraw: no latch is modelled `[?]`.
+    /// with its cells moved (sky list DS:0AA8, SKY 250–252 in DS:89E8 / 89EC / 89F0; sotsb-view3d.md section 5). SotSB's redraw
+    /// <c>tpov_0174:0034</c> stores the sky DS:89D2 at each redraw (sotsb13, read s173): latched as Curse's (<c>SotsbPictures.LatchSky</c>).
     /// </summary>
     private bool UsesSkyPictures =>
         GoldBox.Core.Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
@@ -717,7 +718,7 @@ public sealed partial class PorGame
     }
 
     /// <summary>
-    /// Curse's EGA backdrop (<c>tpov_0116:0184</c>, DS:5000 ≠ 0; cotab-program-tables.md §4b): the sky over 44 rows,
+    /// Curse's EGA backdrop (<c>tpov_0116:0184</c>, DS:5000 ≠ 0; cotab-program-tables.md section 4b): the sky over 44 rows,
     /// horizon 2 over rows 44–45 (PoR's rule kept; SKY 252 covers it), the ground 8, then the SKY pictures at text
     /// cells (the view box starts at (2, 2)), drawn masked: <c>root:2c23(…, 1, 0, row, col)</c> takes the masked copy
     /// <c>root:4c43</c> on flag bit 0 in every video branch, the mask built from colour 13 by the loader
@@ -771,6 +772,7 @@ public sealed partial class PorGame
         public void PrintReturn() => Target.PrintReturn();
         public void ClearBox() => Target.ClearBox();
         public void Delay() => Target.Delay();
+        public void ExperienceMessage(string? memberName) => Target.ExperienceMessage(memberName);
         public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Target.VerticalMenu(prompt, choices);
         public ushort HorizontalMenu(IReadOnlyList<string> choices) => Target.HorizontalMenu(choices);
         public int InputNumber() => Target.InputNumber();

@@ -11,8 +11,8 @@ using Xunit;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Curse's stitched areas (docs/automap.md "Stitched areas", s170): ECL3 block 21 and ECL6 block 69 keep a big-map pair
-/// $4C04 (x) / $4C03 (y) that vector 1 counts after the step. The walks are DOSBox-X's (traced copy, test saves in
+/// Curse's stitched areas (docs/automap.md "Stitched areas", s170): ECL3 block 21, ECL6 block 69 and ECL5 block 53's part 2
+/// (one map per level, s173) keep a big-map pair $4C04 (x) / $4C03 (y) that vector 1 counts after the step. The walks are DOSBox-X's (traced copy, test saves in
 /// tests/fixtures-private/cotab/stitched/README.md): the program's own end state is asserted, then each record's
 /// placement is checked against the pair and the 16 × 16 map's faces.
 /// </summary>
@@ -46,20 +46,24 @@ public class CotabStitchedAutomapTests
 
     /// <summary>Runs the keys; after each one the party's big-map square is the pair. At the end every square stood on
     /// has, on the big map under its pair, the 16 × 16 square's four faces (no record was placed a square off).</summary>
-    private static void Walk(PorGame g, AutomapTracker t, int area, string keys)
+    private static void Walk(PorGame g, AutomapTracker t, int area, string keys) => Walk(g, t, _ => area, keys);
+
+    /// <summary>As above, with the area found after each key (block 53 part 2: its level $4C07 changes on the stairs).</summary>
+    private static void Walk(PorGame g, AutomapTracker t, Func<PorGame, int> areaOf, string keys)
     {
-        var stood = new List<(int Bx, int By, int X, int Y)>();
+        var stood = new List<(int Area, int Bx, int By, int X, int Y)>();
         foreach (var k in keys.Split(' '))
         {
             g.Loop.Execute(k switch { "Up" => AreaCommand.Forward, "Left" => AreaCommand.TurnLeft, _ => AreaCommand.TurnRight });
             var p = g.Memory.Position;
             var (bx, by) = Pair(g);
+            int area = areaOf(g);
             Assert.Equal((area, bx, by, (int)p.Facing), t.StitchedParty);
-            stood.Add((bx, by, p.X, p.Y));
+            stood.Add((area, bx, by, p.X, p.Y));
         }
-        var record = t.State.Stitched(area)!;
-        foreach (var (bx, by, x, y) in stood)
+        foreach (var (area, bx, by, x, y) in stood)
         {
+            var record = t.State.Stitched(area)!;
             Assert.True(record.Visited(bx, by));
             for (int f = 0; f < 8; f += 2)
                 Assert.Equal(StitchPlacement.CodeOf(g.Loop.Map!, x, y, f), record.Face(bx, by, f));
@@ -114,12 +118,59 @@ public class CotabStitchedAutomapTests
     }
 
     [CotabFact]
-    public void Block_53s_pair_is_not_a_map_so_it_is_not_stitched()
+    public void Block_53s_part_2_is_stitched_per_level_as_dosbox_walks_it_down_the_stairs_and_back()
+    {
+        // Save N: block 53 part 2's entry ("A DARK PIT": $4C08 = 1, 2,4 N, pair 3,10, $4C05 = 10, level $4C07 = 0; vector
+        // 1's event chances patched to 0). The keys (cotab_block53_check.py route): four door moves to 2,5, its north
+        // stairs down to level 1 (2,4, pair 2,10), two door moves to 1,9 N (pair 1,7), back through 2,4's south stairs
+        // to level 0 (2,5, pair 10,3, the pair it left), three door moves; DOSBox-X saved 2,6 W with the pair 2,8 on
+        // level 0 (README, save N → O). Each level is its own big map: AREA 53 PART 2 LEVEL 1 and LEVEL 2.
+        var (g, t) = Load("SAVGAMN.DAT");
+        t.RecordNow();
+        Assert.Equal((53010, 3, 10, (int)Facing.North), t.StitchedParty);
+        int levels = 0;
+        Walk(g, t, g2 => { levels |= 1 << g2.Memory.Read(0x4C07); return 53010 + g2.Memory.Read(0x4C07); },
+            "Up Up Up Up Right Up Up Right Up Left Up Left Up Up Right Up Left Up Up Right Up Up Up Left Up Up Up Left Up Right Up "
+            + "Left Left Up Left Up Right Up Up Up Right Up Up Up Left Up Up Up Right Up Left Up Right Up Up Right Up Left Up Left Up Up Right Up");
+        Assert.Equal(3, levels);
+        Assert.Equal((2, 6, Facing.West), (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Position.Facing));
+        Assert.Equal((2, 8), Pair(g));
+        Assert.Equal(0, g.Memory.Read(0x4C07));
+        Assert.Equal([53010, 53011], t.State.StitchedIds.Order());
+        Assert.Null(t.State.Map(g.Loop.Map!.Id));
+        Assert.Equal("AREA 53 PART 2 LEVEL 1", AutomapTracker.AreaName(53010, g.Vm.Profile.AreaLoop));
+        Assert.Equal("AREA 53 PART 2 LEVEL 2", AutomapTracker.AreaName(53011, g.Vm.Profile.AreaLoop));
+        // The program's own save after these keys (save O) holds the same square, facing, pair and level.
+        var (o, _) = Load("SAVGAMO.DAT");
+        Assert.Equal((2, 6, Facing.West), (o.Memory.Position.X, o.Memory.Position.Y, o.Memory.Position.Facing));
+        Assert.Equal((2, 8), Pair(o));
+        Assert.Equal((0, 1, 10), (o.Memory.Read(0x4C07), o.Memory.Read(0x4C08), o.Memory.Read(0x4C05)));
+        // Save P: the program's save after the first 31 keys, on level 1 past the stairs down: 1,9 N, pair 1,7.
+        var (lp, _) = Load("SAVGAMP.DAT");
+        Assert.Equal((1, 9, Facing.North), (lp.Memory.Position.X, lp.Memory.Position.Y, lp.Memory.Position.Facing));
+        Assert.Equal((1, 7), Pair(lp));
+        Assert.Equal((1, 1, 10), (lp.Memory.Read(0x4C07), lp.Memory.Read(0x4C08), lp.Memory.Read(0x4C05)));
+    }
+
+    [CotabFact]
+    public void Block_53s_part_3_keeps_its_16_by_16_record()
+    {
+        // The part filter: save N with $4C08 = 2 (part 3) is not stitched; a step records the 16 × 16 map.
+        var (g, t) = Load("SAVGAMN.DAT");
+        g.Memory.Write(0x4C08, 2);
+        t.RecordNow();
+        Assert.Null(t.StitchedParty);
+        Assert.Empty(t.State.StitchedIds);
+        Assert.True(t.State.Map(g.Loop.Map!.Id)!.Visited(2, 4));
+    }
+
+    [CotabFact]
+    public void Block_53s_part_1_is_not_a_map_so_it_is_not_stitched()
     {
         // Save I: block 53's first entry, 2,8 W with the pair 13,15 (vector 1's event chances patched to 0). DOSBox-X: a
         // 22-step loop (three door moves) comes back to 2,8 with the pair 5,17, and 1,5 is reached with 6,15 one way and
         // 1,12 another. Walked again, the loop lays its rooms 8 squares over: the pair does not lay the caves out, so
-        // block 53 keeps its 16 × 16 record.
+        // block 53's part 1 ($4C08 = 0) keeps its 16 × 16 record (the profile stitches part 2 only).
         foreach (var (keys, square, pair) in new[]
                  {
                      ("Up Right Up Up Up Left Up Up Up Up Up Up Up Up Up Up Left Up Up Up Up Left Up Right Up Left Up Up", (2, 8), (5, 17)),

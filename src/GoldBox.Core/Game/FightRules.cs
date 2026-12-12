@@ -37,7 +37,7 @@ public sealed class BaseItemTable
     /// 11–13); null = PoR's and Curse's slot test (<see cref="FightSpells.IsScroll"/>).</summary>
     public IReadOnlyList<byte>? ScrollTypes { get; private init; }
 
-    /// <summary>SotSB's types: arrows 0x1E, bolts 0x0C, scrolls by type (sotsb-party.md §8).</summary>
+    /// <summary>SotSB's types: arrows 0x1E, bolts 0x0C, scrolls by type (sotsb-party.md section 8).</summary>
     public static readonly byte[] SotsbScrollTypes = [0x27, 0x28, 0x49];
 
     /// <summary>A copy of this table with SotSB's arrow, bolt and scroll types.</summary>
@@ -118,7 +118,9 @@ public static class FightRules
         TriggerDefenderAc = 0x0B, TriggerHpZero = 0x0D, TriggerActionStart = 0x0F, TriggerAttackRollDefender = 0x10,
         TriggerRate = 0x12, TriggerRoundEnd = 0x13;
 
-    /// <summary>Effect ids whose presence makes a creature helpless (DS:286C, START 0x1713). [?] which spells they are.</summary>
+    /// <summary>Effect ids whose presence makes a creature helpless (DS:286C, START 0x1713): 0x33 Snake Charm, 0x34 Hold
+    /// Person / power 61 / the paralysis handlers, 0x35 Sleep, 0x1F the stinking cloud's nausea (spell table byte 10,
+    /// read s173).</summary>
     public static readonly byte[] HelplessEffects = [0x33, 0x34, 0x35, 0x1F];
     /// <summary>Invisibility (0x2BEBC removes every instance when the creature attacks).</summary>
     public const byte InvisibilityEffect = 0x19;
@@ -315,7 +317,7 @@ public static class FightRules
     }
 
     /// <summary>
-    /// SotSB's round start <c>tpov_00c9:0000</c> (docs/re/sotsb-party.md §4b), Curse's steps with SotSB's own parts:
+    /// SotSB's round start <c>tpov_00c9:0000</c> (docs/re/sotsb-party.md section 4b), Curse's steps with SotSB's own parts:
     /// cast allowed (+1) = 0 when a Stinking Cloud square (0x1D) is under the creature (the square scan
     /// <c>tpov_018b:0c80(creature, 8, …)</c>, <see cref="CombatMap.CastBlockedSotsb"/>), else 1; attacks left as Curse's <c>tpov_00c9:0df9</c> (the program itself keeps
     /// min(new, old) once the creature has attacked, PoR's fix); phase 2's attacks from 0x122; the sweep budget is the
@@ -348,7 +350,8 @@ public static class FightRules
     }
 
     /// <summary>SotSB's movement effects (<c>tpov_0151:25ea</c> through the effect search <c>:28c8</c>): 0x27 and
-    /// 0x4A double it, 0x2A halves it. [?] Which spells they are.</summary>
+    /// 0x4A double it, 0x2A halves it. Read s173 from SotSB's spell table (byte 10): 0x27 Haste (48) and power 57,
+    /// 0x2A Slow (55) and entry 131; no entry gives 0x4A (a handler's or an item's), and the rule tests only the id.</summary>
     public const byte SotsbMoveDoubled = 0x27, SotsbMoveHalved = 0x2A, SotsbMoveDoubled2 = 0x4A;
 
     /// <summary>
@@ -404,7 +407,7 @@ public static class FightRules
             init = 1;
         // Curse reads the word [DS:4FB6] + 0x596 (VM $7ECB) straight from the area (tpov_008d:0000): the PoR cell's
         // offset in the game's character-view area (EncounterHost.ReadCell). SotSB's round start (tpov_00c9:0000) is the
-        // same: [DS:67CA] + 0x596 = $7ECB, cleared by its loop tpov_0089:011d (sotsb-party.md §4b).
+        // same: [DS:67CA] + 0x596 = $7ECB, cleared by its loop tpov_0089:011d (sotsb-party.md section 4b).
         int mask = ((sbyte)c[Hostile] + 1) & EncounterHost.ReadCell(memory, SurpriseCell);
         if ((byte)mask != 0)
             init = (sbyte)(init - 6);
@@ -418,7 +421,7 @@ public static class FightRules
     public const int SotsbOrderSlots = 0x48, SotsbOrderSearch = 0x41;
 
     /// <summary>
-    /// SotSB's turn order <c>tpov_0089:0741</c> (docs/re/sotsb-party.md §4b "Wiring"): the 72 slots (DS:8E2A − 4 + 4k)
+    /// SotSB's turn order <c>tpov_0089:0741</c> (docs/re/sotsb-party.md section 4b "Wiring"): the 72 slots (DS:8E2A − 4 + 4k)
     /// cleared, then each creature of the list in order is inserted by its initiative (combat record +3, signed): the
     /// search runs k = 1..0x40 and stops at the first slot whose creature has a lower initiative (an empty slot counts
     /// −1), or an equal one when 1d2 (<c>tpov_0145:11c6</c>) comes up 1; the slot's creature and those after it move
@@ -515,7 +518,7 @@ public static class FightRules
     /// <summary>
     /// 0x14319: the range penalty on the defense byte. Distance d (START 0x30FB); band = (weapon range − 1) div 3 with a
     /// ranged weapon, else d. If d − band &gt; 0: d −= band, defense + 2; again if d − band &gt; 0: defense + 3 (byte adds).
-    /// [?] A ranged weapon with range 0 would divide 0xFFFF:0xFFFF by 3 (a divide overflow); none is in the table.
+    /// A ranged weapon with range 0 would divide 0xFFFF:0xFFFF by 3 (a divide overflow); rule (b): none is in the table.
     /// </summary>
     public static byte RangePenalty(EclCharacter attacker, EclCharacter defender, byte defense, BaseItemTable items, IFightGeometry geometry)
     {
@@ -723,7 +726,8 @@ public static class FightRules
         {
             fight.Sound.Cue(Sound.SoundCue.Impact); // 0x13C54
             while (aRec[CombatRecord.AttackPhase] > 0 && att[AttacksLeft + aRec[CombatRecord.AttackPhase]] == 0)
-                aRec[CombatRecord.AttackPhase]--; // [?] the program has no lower bound here
+                aRec[CombatRecord.AttackPhase]--; // the program has no lower bound here; rule (b): below 0 it would read
+                                                  // past the attack counts, the Client stops at 0
             fight.AttacksMade[Math.Clamp((int)aRec[CombatRecord.AttackPhase], 0, 2)]++;
             attacks++;
             hits++;
@@ -851,7 +855,7 @@ public static class FightRules
     }
 
     /// <summary>
-    /// The per-creature part of the end of round (0xA087): trigger 0x13 effects and the terrain effects (0x2B9D1 [?]),
+    /// The per-creature part of the end of round (0xA087): trigger 0x13 effects and the terrain effects (0x2B9D1, spells-effects.md "Terrain"),
     /// then a dying creature (status 5) adds 1 to combat record +0x0E and is dead (6) when that exceeds 9.
     /// </summary>
     public static void EndOfRoundCreature(EclCharacter c, FightState fight, IFightEffects effects)

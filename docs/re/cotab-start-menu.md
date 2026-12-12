@@ -666,6 +666,13 @@ The race limits are by race, class and level with current Str 0x11 / Int 0x13:
    - when the magic-user level rose or the ranger is above 8, the learn list `tpov_00af:347c` mode 4
      (`tpov_00c2:0a74`): spells 1..100 with a slot at record 0x12C + 5·class + level, castable by `tpov_00c2:001e`, not
      known. It is asked again until a spell is picked. An empty list learns nothing (PoR's max-HP write is gone).
+   DOSBox-X s173 (save H of `tests/fixtures-private/cotab/hall-train`, PHILIPPE magic-user 5 to 6 in Tilverton's
+   hall): "Congratulations..." replaces the question on row 24 **over the "will become" page**; row 24 is then cleared
+   and the list drawn ("PHILIPPE'S SPELLS TO CHOOSE" with the row-2 rule; the last row lit); Next, Learn and the menu
+   after are as the Client's. Frames reduced to EGA cells and compared by script: all equal after one fix. The Client
+   had popped the hall's overlay at the message's pause (PROGRAM 0 in a running game) and shown the area's view with
+   no line: `PartyMenuScreen` keeps the overlay while a hall message is up (the refusals too); test
+   `CotabStartMenuFlowTests.The_halls_congratulations_stay_on_the_page_over_the_running_game`.
 
 `tpov_00c2:001e` outside combat:
 - cleric spells need Wis 9 and a cleric level (or an active earlier one), or paladin 9;

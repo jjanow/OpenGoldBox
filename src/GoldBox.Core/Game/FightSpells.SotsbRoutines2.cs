@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// SotSB's spell routines read in round 4 (s156, lane V3; docs/re/sotsb-spells.md §14), each ported from the program
+// SotSB's spell routines read in round 4 (s156, lane V3; docs/re/sotsb-spells.md section 14), each ported from the program
 // and confirmed by sotsb_cast_oracle.py's routine cases (SotsbSpellProgramTests).
 public sealed partial class FightSpells
 {
@@ -69,7 +69,7 @@ public sealed partial class FightSpells
                 {
                     Effects.RemoveEffect(t, 0x0C);
                     SotsbAbility(0, t);
-                    Event?.Invoke(t, spell, EffectEvent.Other); // tpov_0151:173f(1, 10, CS:22E5)
+                    SotsbSay(t, spell, SotsbEffectTexts.Reduced13); // tpov_0151:173f(1, 10, CS:22E5)
                 }
                 break;
             case 0x23DC: // 15: n = (casting level + 1) ÷ 2; n + n d4, element 8
@@ -141,13 +141,13 @@ public sealed partial class FightSpells
                 {
                     if ((sbyte)t[0xEE] < 6)
                     {
-                        Event?.Invoke(Current ?? caster, spell, EffectEvent.Other); // tpov_0151:173f(1, 10, CS string)
+                        SotsbSay(Current ?? caster, spell, SotsbEffectTexts.SticksToSnakes70); // tpov_0151:173f(1, 10, CS:4452)
                         Resolve(spell, CasterLevel(spell), false, 0, 8, caster);
                         if (EffectHandlers.FindEffect(t, 3) is { } rec3)
                             Effects.CallHandler(3, t, rec3, false);
                     }
                     else
-                        Event?.Invoke(t, spell, EffectEvent.Unaffected);
+                        SotsbSay(t, spell, SotsbEffectTexts.SmashesFlat70); // tpov_0113:4510: tpov_0151:173f(1, 10, CS:446C) for DS:8C67
                 }
                 break;
         }
@@ -192,7 +192,7 @@ public sealed partial class FightSpells
     {
         F.DamageFlags = 8;
         Effects.SotsbAddEffectWithMessage(t, 0x22, 0, 0, false, false, false, null);
-        Event?.Invoke(t, spell, EffectEvent.Other); // tpov_0151:173f(1, 10, DS:1B4D + DS:2733)
+        SotsbSay(t, spell, SotsbEffectTexts.Diseased56); // tpov_0151:173f(1, 10, DS:1B4D + DS:2733)
         byte roll = Dice(1, 4);
         byte hp = t[0x1B5];
         byte d = SotsbHarmAsProgram || hp >= roll ? (byte)(hp - roll) : (byte)0;
@@ -238,7 +238,7 @@ public sealed partial class FightSpells
         var cur = Current ?? caster;
         if (_fight is not { } f)
         {
-            Diag("[?] spell 84's cone needs the fight");
+            Diag("(b) a host without that part (play wires it): spell 84's cone needs the fight; skipped");
             return;
         }
         foreach (var tg in SotsbCone(f, cur, 6, 3))
@@ -299,8 +299,8 @@ public sealed partial class FightSpells
     /// <c>tpov_0113:5549</c> (93) on DS:8C67: its +0xEC is kept; by +0x6C: 0, 8 or 12 → +0xEC − 1; 4 → + 1 at level
     /// +0xEE 8, + 2 above 8; 3 → + 4 above level 8; 5, 13, 15, 16 → + 4 for race +0x6B 6, else + 2; 9, 10, 11 → + 2; any
     /// other: no resolution. Then (the listed cases) the resolution (nothing extra); the target's first 0x44 record runs
-    /// handler 0x44 with a nil record, or without one the line; +0xEC is put back. `[?]` For 0, 8 and 12 the program's
-    /// flag is an unset local (stack residue; under the oracle not 0): the resolution runs.
+    /// handler 0x44 with a nil record, or without one the line; +0xEC is put back. For 0, 8 and 12 the program's
+    /// flag is an unset local (rule (b) stack residue; under the oracle not 0): the resolution runs.
     /// </summary>
     private void SotsbFeeblemind(EclCharacter t, int spell, EclCharacter caster)
     {
@@ -355,7 +355,7 @@ public sealed partial class FightSpells
         for (int i = 0; i < Targets.Count; i++)
         {
             if (Targets[i] is not { } t)
-                continue; // the program reads through a nil pointer `[?]`
+                continue; // (b) degenerate: the program reads through a nil pointer; Core skips the empty slot
             sbyte lv = (sbyte)t[0xEE];
             byte cost = lv switch
             {
@@ -381,7 +381,8 @@ public sealed partial class FightSpells
     /// <c>tpov_0113:43e1</c> (68): the resolution (element 8, nothing extra); then DS:87D3 = 0x40 and class 9 on the
     /// creature in the current creature's combat record +0x0A (<c>tpov_0145:0466</c>); still 0x40 → handler 0x40 on the
     /// current creature (<c>tpov_0145:0423</c>; its record argument is a stack residue the handler does not read).
-    /// `[?]` With no creature there (or outside a fight) the program runs class 9 through a nil pointer; Core skips it.
+    /// With no creature there (or outside a fight) the program runs class 9 through a nil pointer (rule (b) degenerate);
+    /// Core skips it.
     /// </summary>
     private void SotsbGazeBack(int spell, EclCharacter caster)
     {
@@ -419,7 +420,7 @@ public sealed partial class FightSpells
         for (int i = 0; i < Targets.Count; i++)
         {
             if (Targets[i] is not { } t)
-                continue; // the program reads through a nil pointer `[?]`
+                continue; // (b) degenerate: the program reads through a nil pointer; Core skips the empty slot
             if (t[0x1A8] != cur[0x1A8])
                 Targets[i] = null;
             else if (InCombat && _fight?.Geometry is CombatMap map && map.CountTargets(t, 1) != 0)
@@ -517,7 +518,7 @@ public sealed partial class FightSpells
         for (int i = 0; i < Targets.Count; i++)
         {
             if (Targets[i] is not { } t)
-                continue; // the program reads through a nil pointer `[?]`
+                continue; // (b) degenerate: the program reads through a nil pointer; Core skips the empty slot
             sbyte lv = (sbyte)t[0xEE];
             byte cost = lv switch
             {

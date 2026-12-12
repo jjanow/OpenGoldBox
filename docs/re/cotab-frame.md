@@ -44,7 +44,9 @@ another frame line on Curse draws one the program does not (the fallback stays t
 `tpov_0104:01e9` (PoR 0x2CAA9, CHANGED-logic): each cell of the menu line goes through `root:4ebf(1, ch, 1, bg, fg,
 24, col)`; the cells of the current entry's range (from its hotkey capital to two cells before the next entry's, as
 PoR) are drawn with **foreground 0 on the lit colour** ([bp+0x0E], 15), the others in the words' colour or the hotkey
-colour on 0. A lit colour 0 lights nothing. So the lit entry is black on white, the gap between two words included
+colour on 0. A lit colour 0 lights nothing. SotSB's menu line `tpov_016b:01d0` is the same (read s173: the current entry's
+range through `root:55e7(1, ch, 1, lit, 0, 24, col)`, the others in the words' or hotkey colour on 0; a lit colour 0
+lights nothing), so `Chrome.InverseLit` holds for SotSB too. So the lit entry is black on white, the gap between two words included
 when the next word's capital is not its first letter. The Client: `Chrome.InverseLit` (Curse), `Chrome.InverseEntry`
 over `ExploreScreen.DrawLine` and the fight's menus; the list pages' action words inverse the word alone. That is the
 same rule (s116, read): the list page `tpov_0104:0e9f` asks its action line through the menu routine `tpov_0104:03d8`

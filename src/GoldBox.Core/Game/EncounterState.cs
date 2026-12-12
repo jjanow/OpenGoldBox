@@ -21,7 +21,8 @@ public sealed class EncounterState
 
     /// <summary>Monster records added since the last CLRMON (DS:4435).</summary>
     public int MonsterCount { get; set; }
-    /// <summary>Next combat-icon slot (DS:6F83). [?] Its value before the first CLRMON is not read.</summary>
+    /// <summary>Next combat-icon slot (DS:6F83): 8 from the script init (0x76C3, read s173; Curse DS:761D, SotSB DS:8F67)
+    /// and from CLRMON, so every ECL run starts at 8 (<see cref="EclMemory.ScriptInitialised"/>).</summary>
     public int IconSlot { get; set; } = FirstMonsterIconSlot;
     /// <summary>LOADMON ran since the last CLRMON (DS:84E7); COMBAT fights only when set (or for a duel).</summary>
     public bool MonstersLoaded { get; set; }

@@ -283,7 +283,17 @@ public class EclMemoryTests
         m.Diagnostic += diags.Add;
         Assert.Equal(0xBEEF, m.Read(0x1234));
         Assert.Single(diags);
-        Assert.Contains("[?]", diags[0]);
+        Assert.Contains("(b)", diags[0]);
+    }
+
+    [Fact]
+    public void Text_at_a_special_address_is_empty()
+    {
+        // 0x87CE (tpov_002b:12fb) picks the region of the first address; a special one reads nothing.
+        var m = new EclMemory(new EclVmPolicy { UndefinedValue = 0x41 });
+        Assert.Equal("", m.ReadText(0x1234));
+        m.Write(0x9700, 'A');
+        Assert.Equal("A", m.ReadText(0x9700));
     }
 
     [Fact]

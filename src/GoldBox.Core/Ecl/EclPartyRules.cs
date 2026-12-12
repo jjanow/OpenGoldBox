@@ -313,7 +313,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
                         if (SotsbReady is { } ready)
                             ready(m, item);
                         else
-                            Diagnostic?.Invoke($"[?] ROB: {m.Name}'s readied item removed without SotSB's unready tpov_0100:1c0f");
+                            Diagnostic?.Invoke($"ROB: {m.Name}'s readied item removed without SotSB's unready tpov_0100:1c0f (no SotSB program attached; play attaches it, SotsbRecalc.Attach)");
                     }
                     m.Items.Remove(item);
                 }
@@ -391,7 +391,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// SotSB CHKPARTY (<c>tpov_0050:1521</c>, OVR 0x212C): k = selector − 0x7C00, so the $7C00 view cells select the
     /// fields (selector 0 is the effect search). Returns the four bytes written in order (min, max, average, found), or
     /// null when nothing is written. <paramref name="averageResidue"/>: the race test (0x72) never sets the average
-    /// local, so the program writes stack residue there `[?]`; the engine then leaves that destination untouched.
+    /// local, so the program writes stack residue there (rule (b)); the engine then leaves that destination untouched.
     /// <list type="bullet">
     /// <item>selector 0: (0, 0, 0, any member has effect v2) (FillChar of the three bytes; the effect list at 0xFB).</item>
     /// <item>0x19: min, max, sum div count of record 0x1B (CHA, current byte).</item>
@@ -401,8 +401,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// <item>0xC9–0xD0 (level pairs, class index 5, 0, 6, 2, ·, ·, 3, 4): per member the level 0x111 + i, or the old
     /// level 0x118 + i when it is higher and <c>tpov_0164:0d6b</c> (<see cref="EclMemory.SotsbSecondClassActive"/>) holds
     /// (signed bytes); only levels ≥ v2 (signed) count for min and max, all for the sum. min starts at 0xFF, which the
-    /// signed compare reads as −1, so it moves only for a negative level. 0xCD and 0xCE index with an unset local `[?]`:
-    /// null (nothing written), with a diagnostic.</item>
+    /// signed compare reads as −1, so it moves only for a negative level. 0xCD and 0xCE index with an unset local (stack
+    /// residue, rule (b)): null (nothing written), with a diagnostic.</item>
     /// <item>anything else: null.</item>
     /// </list>
     /// An empty list divides by zero in the program (a fault here) on the paths with an average.
@@ -447,7 +447,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             int? index = k switch { 0xC9 => 5, 0xCA => 0, 0xCB => 6, 0xCC => 2, 0xCF => 3, 0xD0 => 4, _ => null };
             if (index is not { } i)
             {
-                Diagnostic?.Invoke($"[?] CHKPARTY ${selector:X4}: the class index is an unset local in the program; nothing written");
+                Diagnostic?.Invoke($"(b) CHKPARTY ${selector:X4}: the class index is an unset local in the program; nothing written");
                 return null;
             }
             if (members.Count == 0)
@@ -619,7 +619,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     }
 
     /// <summary>The r-th member walking from the head (r ≤ 1 = the head); past the list: null (the program reads
-    /// through a nil pointer there `[?]`).</summary>
+    /// through a nil pointer there: rule (b), a machine read).</summary>
     private EclCharacter? MemberAt(int r)
     {
         var members = Party.Members;

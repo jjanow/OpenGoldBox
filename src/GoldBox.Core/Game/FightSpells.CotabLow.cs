@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // Curse of the Azure Bonds v1.3: the spell routines of ids below 65 that are Curse's own or PoR's on Curse's record
-// (unit tpov_00c2, docs/re/cotab-spells.md §8 and §14), each confirmed under emulation (cotab_spell_oracle.py, kind
+// (unit tpov_00c2, docs/re/cotab-spells.md section 8 and section 14), each confirmed under emulation (cotab_spell_oracle.py, kind
 // lowroutine; CotabLowSpellTests).
 public sealed partial class FightSpells
 {
@@ -38,7 +38,7 @@ public sealed partial class FightSpells
             case 0x3CD9: // 51 Lightning Bolt: (casting level)d6 on the aimed square, then a bolt of 7 squares with the bonus
             {
                 byte d = Dice(CasterLevel(spell), 6);
-                bool unused = false; // [?] the program passes an unset local; the flag it gets back is not read
+                bool unused = false; // (b) stack residue: the program passes an unset local; the flag it gets back is not read
                 CotabBoltHit(ref unused, 0, 4, d, Aim.X, Aim.Y);
                 CotabBolt(true, 4, d, 7);
                 return true;
@@ -62,7 +62,7 @@ public sealed partial class FightSpells
             case 0x31E4: // 41, 46 Dispel Magic
                 CotabDispelMagic(spell);
                 return true;
-            case 0x3605: // 43, 89 Remove Curse: the temple's port (CotabVenues.RemoveCurse, cotab-shops.md §4)
+            case 0x3605: // 43, 89 Remove Curse: the temple's port (CotabVenues.RemoveCurse, cotab-shops.md section 4)
                 if (First is { } t)
                     CotabVenuesFor().RemoveCurse(t);
                 return true;
@@ -259,8 +259,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// tpov_00c2:3fb7 (id 59) on the first target: raised to Strength 21 (<c>tpov_00e3:1728</c>, the code 121) → its
     /// message; then, raised or not, effect 0x92 for 1d4 × 10 + 40 minutes with the code, removal on, and the Strength
-    /// recalculated (<c>18d9(0)</c>). `[?]` Not raised (permanent Strength 21 or more), the code is an unset byte
-    /// (1728 writes it only when it raises); Core gives 121.
+    /// recalculated (<c>18d9(0)</c>). Not raised (permanent Strength 21 or more), the code is an unset byte
+    /// (1728 writes it only when it raises): rule (b) stack residue, Core gives 121.
     /// </summary>
     private void CotabStrength21(int spell)
     {
@@ -271,7 +271,7 @@ public sealed partial class FightSpells
             if (CotabRaises(t, 0x15, 0))
                 Event?.Invoke(t, spell, EffectEvent.SpellStrengthened);
             else
-                Diag("[?] spell 59 on Strength 21 or more: the program's effect code is an unset byte; 121 taken");
+                Diag("(b) stack residue: spell 59 on Strength 21 or more: the program's effect code is an unset byte; 121 taken");
         }
         ushort minutes = (ushort)(Dice(1, 4) * 10 + 0x28);
         if (t is null)
@@ -296,7 +296,7 @@ public sealed partial class FightSpells
         {
             if (First is not { } t)
             {
-                Diag("[?] Dispel Magic with a dropped first target reads a nil pointer");
+                Diag("(b) degenerate: Dispel Magic with a dropped first target reads a nil pointer; nothing done");
                 break;
             }
             // PoR's walk (DispelWalk): each record's next read before the test, a record a handler freed skipped (an
@@ -339,7 +339,8 @@ public sealed partial class FightSpells
     /// ends the cloud). The program places the cells of both lists by DS:27D9 + i (the first list's): for the second
     /// list cells 2..9 are the wrong ones, so three squares of a cloudkill (south-west, west, north-west) are never
     /// dispelled: an original bug, fixed (each cell by its own list's table; <see cref="CotabDispelCellsAsProgram"/>).
-    /// `[?]` After a removal the program reads the next cloud from the node it freed.
+    /// After a removal the program reads the next cloud from the node it freed: rule (b), a read of freed heap memory;
+    /// Core walks on to the node that followed (the link taken before the removal).
     /// </summary>
     private void CotabDispelClouds(byte lvl)
     {
@@ -347,7 +348,7 @@ public sealed partial class FightSpells
             return; // no cloud: the probe's squares find nothing to test
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Dispel Magic's cloud test needs the combat map");
+            Diag("(b) a host without that part (play wires it): Dispel Magic's cloud test needs the combat map; skipped");
             return;
         }
         int ax = (sbyte)(byte)Aim.X, ay = (sbyte)(byte)Aim.Y, x = ax, y = ay;
@@ -420,7 +421,8 @@ public sealed partial class FightSpells
     }
 
     /// <summary>Curse's experience table DS:4293 (8 rows of <see cref="CotabExperienceStride"/> bytes, signed dwords
-    /// from level 0; <see cref="FightKit.CotabExperienceRows"/>); null = not carried: Restoration is not run `[?]`.</summary>
+    /// from level 0; <see cref="FightKit.CotabExperienceRows"/>); null = not carried (a module imported
+    /// without the table; Curse's import carries it): Restoration is not run (rule (b)).</summary>
     public byte[]? CotabExperienceRows { get; set; }
 
     /// <summary>The bytes per class of Curse's experience table (v1.3: 0x63).</summary>
@@ -462,7 +464,7 @@ public sealed partial class FightSpells
             return false;
         if (CotabExperienceRows is not { } xp)
         {
-            Diag("[?] Curse's Restoration needs the experience table DS:4293 (FightKit.CotabExperienceRows)");
+            Diag("(b) a host without that part (play wires it): Curse's Restoration needs the experience table DS:4293 (FightKit.CotabExperienceRows); skipped");
             return false;
         }
         byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
@@ -502,7 +504,7 @@ public sealed partial class FightSpells
         if (Effects.LevelStats is { } ls)
             ls(t);
         else
-            Diag("[?] Curse's class recalculation tpov_00fe:03c6 not wired");
+            Diag("(b) a host without that part (play wires it): Curse's class recalculation tpov_00fe:03c6 not wired; the recalculation skipped, the level restored");
         Event?.Invoke(t, spell, EffectEvent.SpellLevelRestored);
         return true;
     }
@@ -532,7 +534,7 @@ public sealed partial class FightSpells
                     Targets.Add(map.SlotCreature(tg.Slot));
             }
             else
-                Diag("[?] Fireball's range-2 target list (tpov_011c:08d8) needs the combat map");
+                Diag("(b) a host without that part (play wires it): Fireball's range-2 target list (tpov_011c:08d8) needs the combat map; the list kept as it is");
         }
         F.DamageDice = dice;
         byte d = Dice(dice, 6);
@@ -568,7 +570,7 @@ public sealed partial class FightSpells
         list.Add(cloud);
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Curse's Stinking Cloud needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's Stinking Cloud needs the combat map; skipped");
             return;
         }
         // SotSB's tpov_0113:29c5 is this routine with its own square types (EffectHandlers.LayCloud).
@@ -654,7 +656,7 @@ public sealed partial class FightSpells
     {
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Curse's Lightning Bolt needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's Lightning Bolt needs the combat map; skipped");
             return;
         }
         var (slot, terrain) = map.Contents(x, y);
@@ -685,7 +687,7 @@ public sealed partial class FightSpells
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {
-            Diag("[?] Curse's Lightning Bolt needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's Lightning Bolt needs the combat map; skipped");
             return;
         }
         bool rebound = false;

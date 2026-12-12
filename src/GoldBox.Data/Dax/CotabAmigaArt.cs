@@ -10,7 +10,9 @@ public sealed record CotabAmigaArtItem(string Library, string Path, string Ids, 
 /// Walks Curse of the Azure Bonds Amiga v1.0's art libraries (docs/re/cotab-amiga-art.md): every <c>*.TLB</c> under
 /// a folder (disk 1's <c>DISKA</c>, disk 2's <c>DISKB</c>), nested libraries unpacked. A palette entry (mode 8)
 /// colours the pictures after it in its library and nested ones; others take the default, <c>ALWAYS.TLB</c>'s first
-/// entry (the game palette; which palette the program sets for each picture is [?] in the spec).
+/// entry (the game palette). This is the dump's choice; the program itself (read s142, cotab-amiga-art.md "Which palette
+/// is set") loads palettes only through h0:3bf62: ALWAYS.TLB 0 at start-up and after a fight, ALWAYS.TLB 87 for a fight,
+/// so every picture shows under the game palette (fights under 87) and the libraries' own palette entries are never set.
 /// </summary>
 public static class CotabAmigaArt
 {

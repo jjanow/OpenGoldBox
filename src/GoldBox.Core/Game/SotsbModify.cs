@@ -362,7 +362,7 @@ public sealed class SotsbModify
     /// <summary>
     /// <c>tpov_00ef:22cf(class)</c>: the Constitution HP adjustment by the current Con 0x19: 3 → −2; 4–6 → −1; 7–14 → 0;
     /// 15 → 1; 16 → 2; 17–19 → Con − 14 for a fighter, paladin or ranger (2, 3, 4), else 2. Other values leave the
-    /// routine's result unset `[?]` (0 here; Modify's limits keep Con at 3..19 for the races Create offers).
+    /// routine's result unset (rule (b) stack residue; 0 here; Modify's limits keep Con at 3..19 for the races Create offers).
     /// </summary>
     public static int ConAdjust(byte[] r, int cls) => r[0x19] switch
     {

@@ -6,7 +6,7 @@ using GoldBox.Data.Games;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// The Amiga window frame (docs/re/por-art-formats.md §4 "Window frame"; <see cref="PorAmigaFrame"/>): the program's
+/// The Amiga window frame (docs/re/por-art-formats.md section 4 "Window frame"; <see cref="PorAmigaFrame"/>): the program's
 /// frame routine (hunk 25 +0x16D4) copies a top and a bottom strip, two sides and a corner, each from its own top-left
 /// corner, around a window's cells. Under the Amiga art only (as the text font, decided s39); Original DOS and Best, or
 /// a module without it, keep the 8X8D frame symbols.
@@ -63,8 +63,9 @@ public sealed class AmigaFrame
     }
 
     /// <summary>
-    /// A divider the Client draws cell by cell (no Amiga window routine call read for it, <c>[?]</c>): a strip from its
-    /// own start, a side from its own top, a corner piece for a joint.
+    /// A divider the Client draws cell by cell (the Amiga draws whole windows only): a strip from its own start, a side
+    /// from its own top, a corner piece for a joint. No PoR screen reaches it under the Amiga frame (s173: every PoR
+    /// caller of Chrome.HLine / VLine / BraidCell is in the branch taken without the Amiga frame).
     /// </summary>
     public void HLine(IndexedFrame f, int row, int col0, int col1) =>
         Blit(f, PorAmigaFrame.Piece.Top, col0 * 8, row * 8, (col1 - col0 + 1) * 8, 8);

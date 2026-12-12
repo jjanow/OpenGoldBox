@@ -10,7 +10,7 @@ namespace GoldBox.Client.Play;
 /// DOS keep the DOS page. What differs from DOS:
 /// <list type="bullet">
 /// <item>the name at row 2 (hunk 13 +0x4AD4 called with column 1, row 2, hunk 10 +0x4918–0x4928); the NPC tag stays at
-/// (name length + 3, 1) (hunk 10 +0x4948–0x4958), one row above the name `[?]` (not seen: no NPC in FS-UAE yet);</item>
+/// (name length + 3, 1) (hunk 10 +0x4948–0x4958), one row above the name (read; not run with an NPC in FS-UAE);</item>
 /// <item>the hit points through the party list's routine (hunk 13 +0x3DD4, called at hunk 10 +0x4F44 with flag 0):
 /// colour 8 below the maximum, else 10 (pens 24 / 26), not DOS's yellow / green;</item>
 /// <item>the portrait window (hunk 19 +0x14C4, called at the page's end, hunk 10 +0x4DA2) whenever the portraits flag
@@ -37,19 +37,21 @@ public static class AmigaView
     public static bool GridOffText { get; set; }
 
     // Menu edge: a menu word that runs past the screen's edge is cut there under the Amiga pages, as on DOS
-    // (ExploreScreen.DrawLine, CombatScreen's lines), in all three programs. PoR (read s171): the menu routine hunk 19
-    // +0x4DD6 (every caller found: its callers in hunk 19 and the stubs of hunks 1, 4, 10, 13, 16, 22 and 25, the HMENU / yes-no
+    // (ExploreScreen.DrawLine, CombatScreen's lines), as PoR and SotSB do (Curse moves the text, below). PoR (read
+    // s171): the menu routine hunk 19 +0x4DD6 (every caller found: its callers in hunk 19 and the stubs of hunks 1, 4, 10, 13, 16, 22 and 25, the HMENU / yes-no
     // wrapper hunk 4 +0x1910 among them) draws the prompt with Text() and each word character by character through hunk
     // 25 +0xA4E, which draws nothing at a column of 0x28 or more or a row of 0x19 or more (+0xA92–0xA9E, unsigned byte
     // compares); each word's gadget box is 8 · length + 2 wide with no edge test, and its complement is clipped by the
     // screen, so it covers the drawn part (AmigaGadget.Entry with the cut word draws the same). Curse and SotSB (read
-    // s170): the word is a text gadget whose characters pass one routine that skips x &gt; 312 (SotSB h0:296f2 → class
-    // h0:4772e → h0:3e042 → h0:3e00e → h0:43568, the fight menu's builder the same h0:29bc4; Curse h0:28348 → class
-    // h0:42b8a → h0:39f7a → h0:39f2a → h0:3ec64). Their lit word's box is not settled `[?]` (read s171, SotSB: the
-    // word gadget sets no tile field, which would mean the class h0:4772e's one-tile branch, but that branch centres the
-    // text in the tile, which does not fit the words' columns; the per-cell loop h0:47806 needs a negative tile field;
-    // docs/re/shop-format.md "Past column 39"). The Client draws no gadget for Curse or SotSB (their modules hold no Amiga
-    // interface art, so On and Chrome.AmigaGadget stay off there).
+    // s170, s173): the word is a text gadget whose characters pass one routine that skips x &gt; 312 (SotSB h0:296f2 →
+    // h0:3e042 → h0:3e00e → h0:43568; Curse h0:28348 → h0:39f7a → h0:39f2a → h0:3ec64). Their boxes (read s173): SotSB's
+    // words are buttons of ALWAYS.TLB pieces 25–28 (29–32 lit) per cell, class h0:290f4, clipped at the screen's edge,
+    // the text at the word's own column (seen in FS-UAE); Curse's are one ALWAYS.TLB button per word (class h0:42b8a,
+    // tile 0x20 + 2 · length) with the text centred in the button clipped to the clip box, so near the edge it moves
+    // left once the button passes x 320 and from column 41 it is not drawn (seen in FS-UAE away from the edge;
+    // docs/re/shop-format.md "Past column 39"). The Client draws no gadget for
+    // Curse or SotSB (their modules hold no Amiga interface art, so On and Chrome.AmigaGadget stay off there and their
+    // menu lines keep DOS's cut).
 
     public const int NameRow = 2, NpcTagRow = 1;
     /// <summary>The requester's MaxChars for Rename (hunk 10 +0x551A: 16, the end mark included).</summary>

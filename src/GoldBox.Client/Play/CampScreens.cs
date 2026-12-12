@@ -46,7 +46,7 @@ public sealed class CampContext
     /// 4FD8 (<see cref="EclMemory.CotabPicturesOn"/>, <see cref="CampScreens.CotabPictures"/>); false: PoR's.</summary>
     public bool CotabPics { get; init; }
 
-    /// <summary>SotSB's camp (<c>tpov_00e1</c>, docs/re/sotsb-town.md §2): its lines with no prompts, Fix, the save count,
+    /// <summary>SotSB's camp (<c>tpov_00e1</c>, docs/re/sotsb-town.md section 2): its lines with no prompts, Fix, the save count,
     /// Alter's Level and the refusals of the screens not read (<see cref="Refuse"/>). False: PoR's or Curse's.</summary>
     public bool Sotsb { get; init; }
 
@@ -225,16 +225,22 @@ public static class SpellLists
             Selected = place?.Row ?? 0,
             Top = place?.Top ?? 0,
             // Curse: Memorize's book (mode 2) gets root:15c2's frame, no rule under the title (tpov_00af:347c)
-            Spell = Layout(who, text, suffix, action is not null, box) with
-            {
-                // SotSB tpov_0100:3b5a: root:1ec1, the whole-screen frame (no rule; DOSBox-X s158), or root:1d8e for its
-                // third argument 2 [?] (which list passes 2 not read: Memorize keeps the rule)
-                NoTitleRule = spells.CotabCastable is not null && action == Msg.MemoriseAction
-                    || spells.SotsbCastable is not null && action != Msg.MemoriseAction,
-            },
+            Spell = Layout(who, text, suffix, action is not null, box) with { NoTitleRule = NoTitleRule(spells, action) },
         };
         return (request, ids, labels);
     }
+
+    /// <summary>
+    /// Whether the list page has no row-2 rule under the title. Curse: Memorize's book only (root:15c2). SotSB: every
+    /// list: tpov_0100:3b5a draws root:1ec1 (the window's frame, no rule; DOSBox-X s158) or, for its third argument 2,
+    /// root:1d8e, the same frame plus the divider on row 16 (root:1a90(0x10)). Only Memorize passes 2 (tpov_00e1:0e3d's
+    /// book list, kind 1, at :0f38, drawn while the kept row is still −1), so its page has the row-16 divider over the
+    /// slot lines' box (Memorize always passes a box) and no row-2 rule either. The 2 also goes to the list
+    /// <c>tpov_0113:0225</c>: mode 2 is Memorize's (its word, the window's last row 15 as <see cref="Paging"/>'s memorize
+    /// rows, the menu start from DS:8DBE, which only Memorize writes, 0) (read s173, sotsb13).
+    /// </summary>
+    internal static bool NoTitleRule(CampSpells spells, Msg? action) =>
+        spells.CotabCastable is not null && action == Msg.MemoriseAction || spells.SotsbCastable is not null;
 
     /// <summary>A spell's name as the lists show it (the program's, else a placeholder).</summary>
     public static string SpellName(ClientResources res, int spell) =>
@@ -297,9 +303,9 @@ public static class SpellLists
 /// 0x18C22 (Cast 0x17CD2, Memorize 0x1813B, Scribe 0x1838C, Display 0x187ED, Rest 0x17FAB), Rest 0x17FAB → 0x24A66,
 /// Alter 0x1948A (Order 0x18FB1, Drop 0x19116, Speed 0x192C8, Icon 0x1D1AC, Pics). The rules are Core's (<see cref="CampRest"/>,
 /// <see cref="CampSpells"/>, <see cref="CampParty"/>, <see cref="CampCast"/>); texts are the program's
-/// (<see cref="GameText"/>). [?] The screen layout keeps the Client's explore frame (text window, bottom-line menus,
-/// full-screen lists); cell positions of the program's messages are followed where read (rest time row 17, messages
-/// rows 19–20).
+/// (<see cref="GameText"/>). The screen layout is the explore frame's (text window, bottom-line menus, full-screen
+/// lists); DOSBox-X s173 (camp.md "Camp screens and messages"): every frame of a walk through Alter, Speed, Pics, Drop,
+/// Magic, Display and Save equals the program's but for the campfire picture's animation phase.
 /// </summary>
 public static class CampScreens
 {
@@ -895,7 +901,7 @@ public static class CampScreens
                         break;
                     case 'M' or 'S' or 'D' when c.Sotsb && c.Cast is null:
                         // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
-                        // DS:449D, which the camp does not have without the program [?]
+                        // DS:449D; without the program's data the Client says so (its own notice, no original counterpart)
                         c.Refuse?.Invoke("the spell lists without SotSB's spell table");
                         break;
                     case 'C':
@@ -1079,7 +1085,8 @@ public static class CampScreens
     /// 0, not 0x1B, so Escape clears the pick and the loop goes on with nobody lit). DS:5D92 (the caster) is not changed.
     /// With no pick, Home walks to the member whose next pointer is nil, the last (00BA:2CBE); End reads the next
     /// pointer of a nil record (0000:0104, the INT 41h vector): no member, so nobody is lit, and a Select then would cast
-    /// on that address `[?]` (the Client keeps no pick, so Select ends there like Exit). D s39: Brother Sean's Cure Light
+    /// on that address (rule (b): a nil read of the vector table; the Client keeps no pick, so Select ends there like
+    /// Exit). D s39: Brother Sean's Cure Light
     /// Wounds, End twice from himself to Phineas, S. D s41: Escape clears the lit name and stays in the menu; End after it
     /// lights nobody; Escape, Home lights Phineas (the last).
     /// </summary>
@@ -1121,7 +1128,7 @@ public static class CampScreens
         }
         if (cast.Spells.Sotsb ? !cast.Spells.SotsbModelled(spell) : !FightSpells.Modelled.Contains(spell))
         {
-            // [?] Core has no routine for this spell yet: nothing is cast, the spell stays memorised.
+            // The Client's own notice for a spell whose routine Core does not have: nothing is cast, the spell stays memorised.
             c.Dialog.Say(SpellName(c, spell) + ": NOT IN THIS BUILD YET.", colour: 14);
             return;
         }
@@ -1180,7 +1187,8 @@ public static class CampScreens
     /// and the item's name through START 0xFE2 at row 22, PauseOnly, START 0x2383); the cast 0x27C38 with DS:6DBF = 1:
     /// a combat-only spell shows the item's two lines and asks "Use it?" (Yes spends the charge or the scroll's spell
     /// with no effect); else the target pick (0x27AA9) and the spell's routine with its messages (no cast message:
-    /// the item use passes announce 0). [?] START 0xFE2's exact placing of the item name (row 22, after the label).
+    /// the item use passes announce 0). START 0xFE2's placing (read s173): PoR DOS outside a fight draws no label, the
+    /// name at row 22, column 1, colour 10; in a fight the label at (23, 0) and the name at (23, 5).
     /// D s49 (save A + a wand of magic missiles and a clerical scroll on Thrender, camp View → Items): the wand's
     /// "Use it?" Yes took a charge (20 → 19, saved to B), the page stayed with the wand lit; the scroll's Snake Charm
     /// gave the item's lines and No kept it; its Bless blessed the party and left the scroll with two spells.
@@ -1207,9 +1215,16 @@ public static class CampScreens
             // the box stays framed there with the item's lines and the combat-only lines after them (DOSBox-X s49; s60).
             c.Trade.FrameOverItemsPage(true);
             PanelMessage(c, user, c.Resources.CombatTexts[CombatMsg.UsesAnItem], pause: false);
-            string label = c.Resources.CombatTexts[CombatMsg.ItemLabel];
-            w.Put(22, 1, label, TextWindow.ScriptColour);
-            w.Put(22, 1 + label.Length, c.Trade.ItemName(used), TextWindow.ScriptColour);
+            if (!AmigaView.On && !c.CotabCast && !c.Sotsb)
+                // PoR DOS 0x22AC4 outside a fight (read s173, 3886:1a8a): no label (the label at GAME.OVR 0x22ABE is
+                // drawn only in a fight, at row 23 with the name from column 5); START 0xFE2(draw, row 22, column 1).
+                w.Put(22, 1, c.Trade.ItemName(used), TextWindow.ScriptColour);
+            else
+            {
+                string label = c.Resources.CombatTexts[CombatMsg.ItemLabel];
+                w.Put(22, 1, label, TextWindow.ScriptColour);
+                w.Put(22, 1 + label.Length, c.Trade.ItemName(used), TextWindow.ScriptColour);
+            }
             if (AmigaView.MessagePause(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
                 c.Dialog.Ask(new DelayRequest(wait));
             w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
@@ -1283,6 +1298,14 @@ public static class CampScreens
                 shown.Message(t, c.Resources.CombatTexts[message.Text], true);
             else if (e == EffectEvent.Healed && s == 3)
                 shown.Healed(t); // Cure Light Wounds 0x28083 → START 0x2EEA (0x280B7)
+            else if (e == EffectEvent.SpellAborted && !c.CotabCast && !c.Sotsb)
+            {
+                // PoR 0x27C38 outside a fight: a pick that finds nobody ends the cast with no message (read s173)
+            }
+            else if (e == EffectEvent.Other && cast.Spells.Sotsb)
+            {
+                // SotSB's routine lines come with their text through SotsbMessage (tpov_0151:173f / :270f, s173).
+            }
             else
                 heard.Add(t.Name.ToUpperInvariant() + ": " + e.ToString().ToUpperInvariant());
         }
@@ -1304,7 +1327,10 @@ public static class CampScreens
             else
                 heard.Add(t.Name.ToUpperInvariant() + ": " + e.ToString().ToUpperInvariant());
         }
+        void OnSotsbMessage(EclCharacter t, int _, string key) =>
+            shown.Message(t, c.Resources.CombatTexts.Effect(key), true);
         cast.Spells.Event += OnSpell;
+        cast.Spells.SotsbMessage += OnSotsbMessage;
         cast.Spells.Effects.Event += OnEffect;
         // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1) outside a fight
         cast.Spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, c.Resources.CombatTexts,
@@ -1317,12 +1343,14 @@ public static class CampScreens
         finally
         {
             cast.Spells.Event -= OnSpell;
+            cast.Spells.SotsbMessage -= OnSotsbMessage;
             cast.Spells.Effects.Event -= OnEffect;
             cast.Spells.CotabMenu = null;
             cast.Spells.Miscast = null;
         }
-        // [?] The other events' messages outside a fight (damage, healing) are not matched: they are
-        // listed in our words.
+        // Events with no text of the program's yet are listed in our words. PoR's spell events have none left (s173:
+        // CLW's START 0x2EEA, spells 58 / 62's START 0x2B8B, the routines' own lines); effect events that
+        // OutsideEffectMessages.Show does not take still land here (not enumerated).
         if (heard.Count > 0)
         {
             c.Dialog.Text.Clear();
@@ -1612,10 +1640,27 @@ public static class CampScreens
         const string sp = " ";
         var rows = new List<string> { sp };
         var labels = new HashSet<int>();
+        // SotSB's Display tpov_00e1:158d (read s173): every effect of the member's list named by the table DS:2227 +
+        // 38·id (an empty name left out), else its own none line; root:19d0's frame and no title.
+        bool sotsb = c.Trade.Sotsb && c.Text.HasSotsbDisplay;
         foreach (var m in c.Party.Members)
         {
             labels.Add(rows.Count);
             rows.Add(AmigaView.Case(m.Name));
+            if (sotsb)
+            {
+                int named = 0;
+                foreach (var e in m.Effects)
+                    if (c.Text.SotsbEffectName(e[0]) is { Length: > 0 } name)
+                    {
+                        rows.Add(sp + name);
+                        named++;
+                    }
+                if (named == 0)
+                    rows.Add(c.Text.SotsbNoEffects);
+                rows.Add(sp);
+                continue;
+            }
             var lines = c.Spells.Display(m, c.Trade.Cotab);
             foreach (var l in lines)
                 rows.Add(sp + AmigaView.Case(l.Spell > 0 ? SpellName(c, l.Spell)
@@ -1632,7 +1677,7 @@ public static class CampScreens
             Paging = paging,
             // The Amiga's window routine with the raw colour 15 (hunk 1 +0x46BA–0x46D4), as Buy's "Shop": pen 30.
             // Curse's Display tpov_009d:103a opens its window with root:1330 and no title (DOSBox-X s131).
-            Spell = new SpellPageLayout("", 15, c.Trade.Cotab ? "" : AmigaView.Case(c.Text[Msg.DisplayTitle]))
+            Spell = new SpellPageLayout("", 15, c.Trade.Cotab || sotsb ? "" : AmigaView.Case(c.Text[Msg.DisplayTitle]))
             {
                 CentredTitle = true,
                 // DOS: the list routine's label colour 11 from Display's call. The Amiga's list routine draws every label
@@ -1687,7 +1732,7 @@ public static class CampScreens
             : CampCare.AlterLine(c, c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit", c.Text[Msg.AlterPrompt]);
         if (c.Sotsb)
         {
-            // tpov_00e1:2054 sets the pictures and animation bytes DS:67EB / 67ED to 1 on entry (sotsb-save.md §4)
+            // tpov_00e1:2054 sets the pictures and animation bytes DS:67EB / 67ED to 1 on entry (sotsb-save.md section 4)
             c.Memory.CotabPicturesOn = 1;
             c.Memory.CotabAnimationOn = 1;
         }
@@ -1765,7 +1810,7 @@ public static class CampScreens
                 Hotkeys = keys,
                 Animates = true, // 0x19006
                 // SotSB's Order tpov_00e1:1ad8 moves the member with Up / Down (0x48 / 0x50) where PoR and Curse test
-                // Home / End (0x47 / 0x4F) (docs/re/sotsb-town.md §2)
+                // Home / End (0x47 / 0x4F) (docs/re/sotsb-town.md section 2)
                 UpAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.PreviousMember : null,
                 DownAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.NextMember : null,
                 // Select (mode 0): tpov_00e1:1b55 passes every extended key to the member pick tpov_0100:39ae.
@@ -1781,7 +1826,7 @@ public static class CampScreens
                 else if (TradeContext.MemberPick - i is var cm && cm != c.Party.CurrentIndex && c.CotabPics && !c.Sotsb && AmigaView.On)
                 {
                     // Curse's Amiga party-list click h0:284ac in Place mode (h0:e set): h0:fb2 (down one, the last to the
-                    // head) until the clicked row is current, so the member lands on the clicked row (s164, §7.2).
+                    // head) until the clicked row is current, so the member lands on the clicked row (s164, section 7.2).
                     for (int n = 0; n < c.Party.Members.Count && c.Party.CurrentIndex != cm; n++)
                         CampParty.MoveDown(c.Party);
                 }

@@ -37,8 +37,8 @@ public static class DoorMap
     /// <summary>
     /// Barrier of one face as the engine sees it (accessor 0x2EC47): 1 (passable) when the face has no wall, else
     /// the stored 2 bits. Only this face is read: the face of the square on the other side never counts, which is
-    /// what makes a one-sided wall one-way. Coordinates must be on the map ([?] the off-map wrap and the
-    /// block-0/10 rule of the accessor are not modelled here).
+    /// what makes a one-sided wall one-way. Coordinates must be on the map: the accessor's off-map wrap and block-0/10
+    /// rule (geo-format.md) never apply here, as the program calls it only with the party's own square.
     /// </summary>
     public static DoorBarrier FaceBarrier(ReadOnlySpan<byte> planes, int x, int y, int facing)
     {

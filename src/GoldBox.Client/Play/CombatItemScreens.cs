@@ -77,8 +77,12 @@ public static class ItemsPages
     /// 2 and 23 and columns 0 and 39; row 1 the name with "'S" in its colour (START 0x23B6) and the title (CS:0EB2)
     /// green at column (name length + 4) (0x2220B); row 3 the heading (CS:0EB8) white; the list window (1,5)–(38,22)
     /// (0x2229B): per item the readied word at column 2 and the item's name at column 7, the selected row white, the
-    /// others green. [?] The readied column's words are taken from the yes/no menu's; the "'S" comes from the name
-    /// routine START 0x1816 (not read). SotSB (a 439-byte record): braid on rows 0 and 23 only (its page's frame
+    /// others green. The readied column is the naming routine's (image 0x0FE2 = root:0fe2 with show-ready, called per
+    /// item at 0x221B6): the code-segment literals " Yes  " / " No   " (root:0fcd / 0fd4, read s173); the Client builds
+    /// them from the yes/no menu's words ("Yes No", GAME.OVR 0x2D979), the same cells (DOS's glyphs upper case, the
+    /// Amiga's as stored). The "'S" is the name routine's (root:23b6, the "START 0x1816" of older notes: START numbers here are
+    /// root − 0xBA0), called with its flag 1 at 0x22206 (read s173), which adds the word just before the routine (CS:0x1813,
+    /// read s52). SotSB (a 439-byte record): braid on rows 0 and 23 only (its page's frame
     /// FUN_0000_1ec1, the whole-screen one; DOSBox-X s158).
     /// </summary>
     /// <param name="listCells">The list window of the Items page before (<see cref="CombatPage.ListCells"/>) when the
@@ -221,7 +225,7 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>
-    /// Curse's Cast list (<c>tpov_00af:347c</c> → <c>tpov_00c2:0a74</c> mode 0, docs/re/cotab-spells.md §4): the rows of
+    /// Curse's Cast list (<c>tpov_00af:347c</c> → <c>tpov_00c2:0a74</c> mode 0, docs/re/cotab-spells.md section 4): the rows of
     /// <see cref="FightSpells.CotabCastList"/> (castable memorised spells by level, each once), each built by the row
     /// routine <c>:05b9</c> as "  " (CS:05B1) + the spell's name (DS:27BF + 41·id) and, for a count above 1, " (" (CS:05B4)
     /// + the count + ")" (CS:05B7); then the heading pass (<see cref="FightSpells.CotabListHeadings(IReadOnlyList{int})"/>,
@@ -286,7 +290,9 @@ public sealed partial class CombatChooser
     /// (0x76B6, 0x0FE2), then the pause (0x7E4E) and the message rows cleared (START 0x2383). The label stays on row 23
     /// through the cast that follows, until the cast's end clears the row (as the spell label; DOSBox-X s69: the AI's
     /// wand, the label drawn after the words and kept through the damage and image messages).
-    /// [?] How START 0x16EC breaks the line is not read: name, then the words.
+    /// START 0x16EC = root:228c (read s173): in a fight the rows (23, row)–(38, 21) blanked, the name alone at (23, row)
+    /// (root:23b6, flag 0), the words word-wrapped by root:77f8 into (23, row + 1)–(38, 21) in colour 10, then with the
+    /// pause flag PauseOnly and the clear; as <c>PrintCreatureMessage</c> does.
     /// </summary>
     private void ItemUsed(EclCharacter user, byte[] item)
     {
@@ -301,6 +307,14 @@ public sealed partial class CombatChooser
     /// <summary>The AI's cast begins, or a spell routine shows a direct or animated creature message.</summary>
     internal void SpellEvent(EclCharacter who, int spell, EffectEvent e)
     {
+        if (e == EffectEvent.SpellAborted)
+        {
+            // PoR DOS 0x27EF2 (read s173): the player's yes and an AI / Quick caster's failed pick both show 0x27C2A
+            // through START 0x2233 (see ConfirmAbortSpell)
+            if (PorDos)
+                PageSay(Text[CombatMsg.SpellAborted].Trim());
+            return;
+        }
         if (e == EffectEvent.BeginsCasting)
         {
             Say(who, Text[CombatMsg.BeginsCasting]);

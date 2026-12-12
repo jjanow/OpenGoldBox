@@ -4,7 +4,9 @@ Status: read s156 (`sotsb13`, the expanded START.EXE; addresses `root:off` / `tp
 0xDE20 + xxxx). Texts are named by catalogue key (`SotsbTextCatalog`), never quoted. Checked against DOSBox-X on Xvfb
 (EGA, 3000 cycles, `sotsb_dosbox_game.py` folder): the title menu, the start menu with and without a party, Down,
 Add's source question; the Client's frames equal on rows 1–22 and row 24 by a dark / light mask of each pixel (not by colour) (the window frame's art
-differs: the Client draws PoR's braid, SotSB has its own frame symbols, not imported `[?]`: display, G9 s160).
+differed then: the Client drew PoR's braid; stale since: SotSB's own frame symbols are imported, `rules/lineFrame.json`
+from `root:19d0` / `root:1a90`, section 6, and drawn by `Chrome.LineFrame`; s173 read `root:19d0`: the rows 0 and 23 of
+symbol 0x137 and the sides 0x134–0x136 of that file).
 
 Code: Core `SotsbStartMenu`, `SotsbAddSources`, `SotsbTitle`; Data `PorModuleCache` (`sotsb-`), `PorGame.EnterSotsb`;
 Client `PartyMenuFlow.Sotsb` (`SotsbMenuHooks`, `SotsbRosterFiles`), `SotsbTitleScreen`, `ClientAudio.Sotsb`
@@ -47,7 +49,7 @@ D, then a shot every 5 s (`dosbox_xvfb.sh shot` / `client_xvfb.sh shot`), each r
 frame equal on both sides (0 differing pixels each; the start-up title menu too); the menu stood one to two shots
 (5–10 s) and the demo then started again on both. Client: P pressed during the post-demo title ended the title and
 the menu still came up and timed out into the demo (the drain). The title's page waits differ by the sound mode only
-(silent n, music n / 4, section 1a). Not timed `[?]` (timing, rule s126 (b), G9 s160): the menu's 10 s with the music on (the title's end stops the driver, function 3,
+(silent n, music n / 4, section 1a). Not timed (timing, settled by rule s126 (b), G9 s160): the menu's 10 s with the music on (the title's end stops the driver, function 3,
 so the DOS clock is taken to run at its normal rate again; not measured with `P`). View's S lists on the start menu take SotSB's
 castable test (`PartyMenuFlow.ViewSpells`, s157).
 
@@ -118,7 +120,8 @@ on, set by the mouse reset root:73d0 when int 33h answers -1 and by the set-up f
 joystick, N neither; DS:64E0, root:2ae8 in the start-up root:23e5); A603 = the
 key came from a mouse button, set by the mouse reader root:7083 (left = Return, right = Escape), cleared by every key
 read root:7133; the menu routine `tpov_016b:03c9` and the party list `tpov_0151:36a2` read A603 and take the click
-themselves (not read further `[?]`: input device, G9 s160; the Client's mouse picks a member by its name). Down with no current member reads the
+themselves (not read further: input device, settled by rule (b) G9 s160: the Client's mouse is its own input and picks a
+member by its name). Down with no current member reads the
 link at 0000:019D (one byte into int 67h's vector) and makes that pointer current when it is not nil (the oracle: a
 pointer outside the list; nil leaves the head): an original bug, fixed (the head; original-bugs.md). The loop ends on a key in CS:40A8 = {0, E, S}; true on S.
 Client: `PartySelection.SelectSotsb`; Up / Down as the program, Home / End and the pad's shoulders the same move (the
@@ -312,7 +315,7 @@ of its stub, `jsr`/`bsr` pc-relative and the relocations searched: these four an
 - h0:d65e in **creation's name prompt** h0:d626 (called once, h0:f7fc): "Character name:" (h0:f8ff) through the line
   input h0:1d39a (15 characters, upper-cased), the text copied **as typed** into the record, a copy filtered; while
   the stem is empty and the input was not given up (h0:1ce04, A4 −0x3630) it asks again. So a name of only spaces or
-  filter characters ("...", "[?]") is refused where DOS (root:5b48) refuses only an empty one. Escape returns 0 and
+  filter characters ("...", or the three characters `[`, `?`, `]`) is refused where DOS (root:5b48) refuses only an empty one. Escape returns 0 and
   the creation ends with nothing made (h0:f7fc → h0:f84e: the old current member back). Ported under the Amiga keys
   (`PartyMenuFlow.SotsbCreate`).
 - h0:2686a in h0:26856, **Drop's erase** (its one caller h0:187d6, in Drop h0:18742 after the two Y answers, before
@@ -362,8 +365,10 @@ Curse's `tpov_00a7:0752` in shape on SotSB's 439-byte record (GetMem'd 0x1B7, ze
   creating), the byte put back as a word, DS:67F7 = 0; the page (`:078e`, the stat recalculation again).
 - N: the name (root:5b48, `PartyMsg.CharacterName`, 15 characters, asked again while empty); the icon defaults
   `:39e7` (head 0x153: female 9 large / 7 small, male 5 / 0; body 0x154: cleric 0x17, ranger 1, paladin or fighter
-  0x18, magic-user 0x1D, else 5); the icon editor `:3dfc` (DOSBox-X: Curse's words and labels; its code not diffed
-  against Curse's `[?]`: the icon, display); the permanent abilities again; `PartyMsg.SaveCharacter` + name + `SaveCharacterEnd` (Yes
+  0x18, magic-user 0x1D, else 5); the icon editor `:3dfc` (DOSBox-X: Curse's words and labels; its code compared
+  s173 by call sequence with Curse's `tpov_00a7:3ec6`: the same 49 calls in the same order, unit for unit, the frame
+  `root:19d0` for Curse's `root:1330` and the icon build `tpov_00f8:09ca` (its 8 → 0 recolour, `CombatArt.SotsbIcon`) for
+  `tpov_00a1:0a90` the only differences, both ported); the permanent abilities again; `PartyMsg.SaveCharacter` + name + `SaveCharacterEnd` (Yes
   lit, colour 13): anything but N writes the roster (`tpov_00f8:0da0`). The character never joins.
 
 Oracle `tools/scripts/sotsb_create_oracle.py` (the routine whole, the lists, questions, name, icon editor and

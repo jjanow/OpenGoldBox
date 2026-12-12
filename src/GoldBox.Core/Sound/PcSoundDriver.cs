@@ -36,7 +36,7 @@ public static class PcSoundConfig
 }
 
 /// <summary>
-/// PoR's PC-speaker / Tandy sequencer (START.EXE segment 0x08AE in v1.3; docs/re/sound.md §2), our own
+/// PoR's PC-speaker / Tandy sequencer (START.EXE segment 0x08AE in v1.3; docs/re/sound.md section 2), our own
 /// implementation of what the v1.3 code does, over the driver's data from the player's program
 /// (<see cref="PcSoundDriverImage"/>). It works on a 64 KB copy of the driver's segment, so stream, envelope and LFO
 /// pointers are used as the program uses them. <see cref="Tick"/> is one timer interrupt (CS:13EA): both devices' four
@@ -46,7 +46,7 @@ public static class PcSoundConfig
 /// </summary>
 public sealed class PcSoundDriver
 {
-    // Voice block fields (word offsets, docs/re/sound.md §2.2).
+    // Voice block fields (word offsets, docs/re/sound.md section 2.2).
     private const int Duration = 0x00, Stream = 0x02, Period = 0x04, PeriodAdd = 0x06, OutPeriod = 0x08, Level = 0x0A,
         LevelAdd = 0x0C, Tempo = 0x0E, Transpose = 0x12, GateLen = 0x14, EnvBase = 0x16, EnvPos = 0x18,
         EnvWait = 0x1A, LfoTable = 0x1C, LfoPhase = 0x1E, LfoRate = 0x20, LfoDepth = 0x22, LfoWrap = 0x24;

@@ -2,8 +2,8 @@ namespace GoldBox.Core.Sound;
 
 /// <summary>
 /// The Amiga's four sampled audio channels (Paula) and the A500's audio output, as far as PoR's players use them
-/// (docs/re/sound.md §5.2, §5.6): AUDxLC / LEN / PER / VOL and DMACON. Hardware model, not read in the program
-/// (compared with FS-UAE, docs §5.6): switching a channel's DMA on loads its sample pointer and length from LC and LEN;
+/// (docs/re/sound.md section 5.2, section 5.6): AUDxLC / LEN / PER / VOL and DMACON. Hardware model, not read in the program
+/// (compared with FS-UAE, docs section 5.6): switching a channel's DMA on loads its sample pointer and length from LC and LEN;
 /// when that length has played the channel reloads from LC and LEN as they are then (so values written after the
 /// start are the repeat part); switching it off stops the fetches at once and the channel's output holds its last
 /// sample (times its volume). The output sample is held between fetches (no interpolation); periods are taken as
@@ -224,7 +224,7 @@ public sealed class PaulaSynth : IPaulaRegisters
 
 /// <summary>
 /// The Amiga audio: the active music or effect player ticks at the vertical blank (a PAL A500's non-interlaced frame,
-/// docs/re/sound.md §5.1, §5.6) into a shared <see cref="PaulaSynth"/>, rendered on demand in stereo. Not thread-safe.
+/// docs/re/sound.md section 5.1, section 5.6) into a shared <see cref="PaulaSynth"/>, rendered on demand in stereo. Not thread-safe.
 /// </summary>
 public sealed class AmigaMusic
 {

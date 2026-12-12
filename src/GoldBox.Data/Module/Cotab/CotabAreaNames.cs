@@ -1,10 +1,10 @@
 namespace GoldBox.Data.Module.Cotab;
 
 /// <summary>
-/// The area names the Curse importer writes into <c>areas/&lt;script&gt;.json</c> (docs/module-format.md §6), as PoR's
+/// The area names the Curse importer writes into <c>areas/&lt;script&gt;.json</c> (docs/module-format.md section 6), as PoR's
 /// <see cref="Por.PorAreaNames"/>: the game files hold no area names, so these are our own short names, after the area
 /// list of GameBanshee's Curse walkthrough, each given only where the script's own text names or plainly shows the place
-/// (docs/re/cotab-program-tables.md §6); since s117 also after the section titles of the game's own Clue Book (1989),
+/// (docs/re/cotab-program-tables.md section 6); since s117 also after the section titles of the game's own Clue Book (1989),
 /// matched to a script by the script's text and by the scripts it comes from and leaves to. A script missing here has
 /// no name in any source (21, 48, 82). At most 19 characters.
 /// </summary>
@@ -36,6 +36,7 @@ public static class CotabAreaNames
         [81] = "WILDERNESS",
     };
 
-    /// <summary>The name of area script <paramref name="script"/>, or null `[?]`.</summary>
+    /// <summary>The name of area script <paramref name="script"/>, or null for a script no source names (21, 48, 82;
+    /// names only, rule (b): the program shows none).</summary>
     public static string? Area(int script) => Scripts.GetValueOrDefault(script);
 }

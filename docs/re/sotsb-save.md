@@ -12,7 +12,7 @@ Note for reading the unit in Ghidra: a near call backwards across the 64 KB boun
 
 ## 1. `SAVGAMx.DAT` (5,469 bytes)
 
-Curse's file without the 7,680-byte script area (survey-sotsb.md §6):
+Curse's file without the 7,680-byte script area (survey-sotsb.md section 6):
 
 | Offset | Size | Content |
 |---|---|---|
@@ -50,13 +50,13 @@ then per member `:0da0(stem, record)` and the roster erase `:0c33`, then DS:7523
    game mode** (Curse's loader has one).
 7. Display (`root:733f`, `tpov_016b:0d08`); DS:67E8 := DS:67E7; DS:67E7 := 0.
 
-The script area is never touched: the area loop (`sotsb-party.md` §4) reloads $4BF2 by id from DS:7420 (17 on disk 2
+The script area is never touched: the area loop (`sotsb-party.md` section 4) reloads $4BF2 by id from DS:7420 (17 on disk 2
 for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, disk 1, $4BE6 = 1, six members).
 
 ## 2. The member files
 
 - **`CHRDATxn.SAV`**: the 439-byte record as in memory.
-- **`CHRDATxn.STF`** (items): **67-byte records (0x43)**, not 63 as survey §5 had it; `:2de3` counts 0x43 too. A
+- **`CHRDATxn.STF`** (items): **67-byte records (0x43)**, not 63 as survey section 5 had it; `:2de3` counts 0x43 too. A
   record whose +0x2E = 0x49 is followed by +0x39 more records, its contents, chained at +0x3F in memory. The writer
   writes each container followed by its contents; the loader reads them the same way. **Type 0x49 is the bundle the
   items menu's join builds** (`tpov_0100:2230`, called from `tpov_0100:136a`; read s155): joining an item of type
@@ -69,9 +69,9 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
   with the twin, re-added by `tpov_0151:0438`). The names of types 0x27 / 0x28 / 0x49 (the two scroll types of `tpov_0113:6440` and the bundle; their
   names come from the item words: display) and the other 0x49 tests (`tpov_0066:0060`, the camp's scribing `tpov_00e1:0023` (the preparation time,
   a bundle's pieces counted) / `:10a7` (Scribe's mark, a bundle's pieces walked +0x39 times; both read s157, ported
-  s157: `CampSpells.ScrollRecords`, sotsb-spells.md §4; the vault `tpov_0066` since s156), the loader and writer `tpov_00f8:0da0` / `:1ceb`,
+  s157: `CampSpells.ScrollRecords`, sotsb-spells.md section 4; the vault `tpov_0066` since s156), the loader and writer `tpov_00f8:0da0` / `:1ceb`,
   the clock's learning `tpov_010c:095e`, the list routines `tpov_0151:0438` / `:151b`). `tpov_0113:6440` / `:0a62` /
-  `:09f5` / `:647f`: read and ported s157 (sotsb-spells.md §4).
+  `:09f5` / `:647f`: read and ported s157 (sotsb-spells.md section 4).
   **The split** `tpov_0100:1f28(item)` (read s156; the items menu `tpov_0100:136a` calls it at `:19a2`): half := count
   +0x39 div 2; 0 → a message, nothing else. A plain item: a copy takes count = half, readied +0x34 := 0, and goes
   into the list right after the item (+0x2A); the item keeps count − half. A **bundle** (type 0x49, pieces chained
@@ -81,7 +81,7 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
   with one piece left it becomes a copy of that piece (+0x3F := 0); else count, +0x37, +0x30 := rest, its value
   less each split-off piece's, its chain starting after them. The new bundle's last piece's +0x3F (or a single
   piece's) := 0; then readied := 0 and the new item goes in after the old. The records a copy replaces are not freed
-  (heap only, nothing visible). Not ported: SotSB's items menu is not (survey §11). The **trade to another member**
+  (heap only, nothing visible). Not ported: SotSB's items menu is not (survey section 11). The **trade to another member**
   `tpov_0100:1e57` (`:179e`) adds a copy to the other member's list (`tpov_0151:164e`), then clears a bundle's
   +0x3F / +0x41 on the original before removing it (`tpov_0151:151b`), so its pieces stay with the copy.
 - **`CHRDATxn.SFX`** (effects): 9-byte records.
@@ -91,7 +91,7 @@ for $4BF2 = 0). The shipped `SAVGAMA.DAT` is such a new-game save ($4BF2 = 0, di
 and `tpov_0164:0d6b` (0xEF, signed, below `tpov_0164:0cf9`: with 0x6B = 6 the first non-zero of 0x111–0x116, 0x117
 when all are 0; else 0); the pointers 0x161 (items), 0xFB (effects), 0x1A1 (a list pointer, unnamed), 0x19D (next) zeroed; `.STF` read
 (each item's +0x2A zeroed; a container's +0x3F chain ends zeroed), `.SFX` read (+5 zeroed); then `tpov_0151:2141`
-and `tpov_0164:0366` (§2b; the VM's `SotsbStatRecalc` / `SotsbClassRecalc`). DS:8DBA = 0 is the import
+and `tpov_0164:0366` (section 2b; the VM's `SotsbStatRecalc` / `SotsbClassRecalc`). DS:8DBA = 0 is the import
 of a 0x1A6-byte Curse record (other steps, `:13c3`): not ported.
 
 **Join** `tpov_00f8:2676`: 0x155 := 0xFF; appended to DS:7D3C, made current; 0x155 := the lowest of 0..7 no member
@@ -134,7 +134,7 @@ an imported module carries the cells in `rules/recalc.json`, below). They are Cu
     The **druid gets no slots here**. After the cleric, paladin and ranger, the known-spell bytes 0x70 + id (1..0x75)
     of their class (DS:449D + 16 id: class byte 0 cleric, 1 druid, 3 magic-user; +1 the level) with a slot at the
     spell's level are set to 1. A readied item with special +0x3E = 0x81 doubles 0x14B per item. (This decodes the
-    slot gains of sotsb-program-tables.md §4 as the routine reads them; `rules/levelStats.json` carries them, below.)
+    slot gains of sotsb-program-tables.md section 4 as the routine reads them; `rules/levelStats.json` carries them, below.)
   - Saves `:07f9`: 0xE8..0xEC = the lowest of 20 and DS:5592 + 0x5A k + 5 level + save over the classes with a
     level, and DS:57AE + 5 × 0x11E + save when 0x11E < 0x117 (signed; 0x11E's name not read, ported as computed: G9 s160); the first save + the
     Constitution bonus (Con 4–6 +1, 7–10 +2, 11–13 +3, 14–17 +4, 18 +5) when the first readied item with special
@@ -167,7 +167,7 @@ an imported module carries the cells in `rules/recalc.json`, below). They are Cu
   the item handler `tpov_0100:1a23` with **1 after a ready, 0 after an unready**. `sotsb_ready_oracle.py` → 
   `ready.json`, 1000 / 1000 (`SotsbReadyTests`). Wired: DESTROY ITEMS (`tpov_0050:36c8`, the member made current)
   and ROB (`tpov_007d:1e78`) unready a readied item before removing it (`EclVm.SotsbReady`,
-  `EclPartyRules.SotsbReady`); the Items page's Ready (`TradeContext.SotsbReady`; a magic item is refused there, survey §11c).
+  `EclPartyRules.SotsbReady`); the Items page's Ready (`TradeContext.SotsbReady`; a magic item is refused there, survey section 11c).
 - **The item handler `tpov_0100:1a23`** (read s156; ported as `SotsbItemHandler`, matched under emulation; run by
   the Items page, View's Ready, ROB / DESTROY ITEMS' unready (`EclVm.SotsbItemHandler`, s157) and the fight): kind = +0x3E AND 0x7F: 0 → DS:8DB8 = 1 and
   `tpov_0145:0423(removed, item, …, +0x3D)`; 1 → on a ready 0x14B doubled, on an unready 0x14B rebuilt from the
@@ -186,7 +186,7 @@ an imported module carries the cells in `rules/recalc.json`, below). They are Cu
   | `tpov_0050:3247` | `tpov_003c:2dca` | ADDNPC | wired |
   | `tpov_0050:36c8` | `tpov_003c:32f9` | DESTROY ITEMS | wired, with the unready `:1c0f` |
   | `tpov_0100:136a` (+ `:1c0f`) | `tpov_00af:1583` | the Items page | wired (`Trading.Recalculate` → `SotsbStatRecalc`) |
-  | `tpov_0100:078e`, `:1e57`, `:392a` | `tpov_00af:0697`, `:211c`, `:324b` (the carry test) | `:078e` the character page of Create / Modify (callers `tpov_00ef:07c6`, `:2653`; also runs the movement `tpov_0151:25ea`), `:1e57` Trade, `:392a` the carry test (the shop's copy step, Trade) | `SotsbModify`, `Trading`, the shop (`sotsb-town.md` §5), all ported s156–s157 (G9 s160) |
+  | `tpov_0100:078e`, `:1e57`, `:392a` | `tpov_00af:0697`, `:211c`, `:324b` (the carry test) | `:078e` the character page of Create / Modify (callers `tpov_00ef:07c6`, `:2653`; also runs the movement `tpov_0151:25ea`), `:1e57` Trade, `:392a` the carry test (the shop's copy step, Trade) | `SotsbModify`, `Trading`, the shop (`sotsb-town.md` section 5), all ported s156–s157 (G9 s160) |
   | `tpov_006c:04c7` | `tpov_0045:17a2` | after a fight (defeat branch) | the fight's `Recalculate` (SotSB's fight is wired since s156) |
   | `tpov_0072:17b8` | `tpov_0048:034c` | the after-combat step (read s157: Curse's shape, each creature through `tpov_0151:2141`, no duel branch) | `AfterCombat.RunCotab` with `SotsbStatRecalc` |
   | `tpov_0079:0338` | `tpov_0057:0281` | the fight's turn loop | `FightKit.Recalculate` (set for a SotSB kit; no kit yet) |
@@ -196,7 +196,7 @@ an imported module carries the cells in `rules/recalc.json`, below). They are Cu
   | `tpov_00a4:080a`, `:0bec` | `tpov_0064:0583`, `:07e8` | Spiritual Hammer and its pair | the effect engine's `Recalculate` (= the fight's) |
   | `tpov_00c9:11dd`, `:16c7` | `tpov_008d:14eb`, `:19db` | the attack roll, the attack | `Fight.Recalculate` |
   | `tpov_00ef:2653` (3) | `tpov_00a7:2830` | Modify | `SotsbModify` (ported since; s157 sweep) |
-  | `tpov_00ef:4a8e` (`:0366`) | `tpov_00a7:4d07` | Train (the hall) | `SotsbTraining` with the class recalculation (ported s156, sotsb-town.md §8) |
+  | `tpov_00ef:4a8e` (`:0366`) | `tpov_00a7:4d07` | Train (the hall) | `SotsbTraining` with the class recalculation (ported s156, sotsb-town.md section 8) |
   | `tpov_0113:1046` | `tpov_00ba:1928` | a spell effect | the fight's (`Effects.Recalculate`) |
   | `tpov_013c:22a6` | `tpov_00c2:0f7f` | the cast rolls | `FightSpells` (the fight's) |
   | `tpov_0164:0f49` (`:0366`) | `tpov_00fe:0eed` | the class change | the hall's Human Change (`PartyMenuFlow.SotsbHall`, ported since; s157 sweep) |
@@ -204,7 +204,7 @@ an imported module carries the cells in `rules/recalc.json`, below). They are Cu
 
   Party Tools recalculates with `SotsbStatRecalc` on SotSB (it fell to PoR's START 0x1758 on the 439-byte record).
   The hooks skip a record that is not 439 bytes; the host's monster loader is SotSB's since s156 (`SotsbNpcLoader`,
-  `tpov_00f8:22e6`, sotsb-party.md §3). The character-view writer (`tpov_007d`) calls neither routine.
+  `tpov_00f8:22e6`, sotsb-party.md section 3). The character-view writer (`tpov_007d`) calls neither routine.
 - **Original bug fixed**: the class pass unreadies items after the stat pass counted them (as Curse's, "Stats of an
   unreadied item", original-bugs.md): with the fix both run again after an unready; `faithful` keeps the program's.
 
@@ -232,14 +232,15 @@ script 3).
 - **DS:67F0, a saved game was just loaded**: set by the loader (`tpov_00f8:2a0b`), cleared at start-up and by the new
   game. Readers: the script init `tpov_007d:01b9` (`:02b8`, keeps $4C00–$4C1F and $7F79–$7F82 while set:
   `EclProfile.InitKeepsLoadingFlag`), the area loop (`tpov_0050:3efe`: with DS:67E7 ≠ 3 the view redraw, then DS:67F0
-  := 0; `sotsb-party.md` §4) and the start menu `tpov_00ef:01a1` (`:05ca`: after a load the mode's screen frame is
+  := 0; `sotsb-party.md` section 4) and the start menu `tpov_00ef:01a1` (`:05ca`: after a load the mode's screen frame is
   drawn only when $4BF2 = 0 or $4C38 ≠ 0, unless DS:8A52 = 9; display).
 
 ## Open (sorted G9 s160)
 
-- LoadChar's 0x6D test: 0x6D is the paladin's cures left and 0x114 the paladin level (`sotsb-party.md` §1, s155); 0x101 = 3 and the 0xEF / 0x6B test still read as bytes (ported as computed, `SotsbSaveGame.LevelTest`; names only, G9 s160).
-- Item type 0x49 (the join's bundle): the names of types 0x27 / 0x28 / 0x49 and its other readers (§2); the split is read (s156); the scroll lists and spend (s157).
-- `:04f3` read s160 (the disk gate, machine side); `:09ca` (the icon of a non-NPC): not read `[?]`, display.
+- LoadChar's 0x6D test: 0x6D is the paladin's cures left and 0x114 the paladin level (`sotsb-party.md` section 1, s155); 0x101 = 3 and the 0xEF / 0x6B test still read as bytes (ported as computed, `SotsbSaveGame.LevelTest`; names only, G9 s160).
+- Item type 0x49 (the join's bundle): the names of types 0x27 / 0x28 / 0x49 and its other readers (section 2); the split is read (s156); the scroll lists and spend (s157).
+- `:04f3` read s160 (the disk gate, machine side); `:09ca` (the icon of a non-NPC): read s157 (`sotsb-party.md` "Icons": the merged head and body recoloured 8 → 0
+  before the colour bytes, `CombatArt.SotsbIcon`); stale marker, closed s173.
 - The roster stem rule (`root:6a4a`): re-read s160, Curse's (the ten characters DS:0B36 " .*,?/\:;|" removed, `Copy(1, 8)`, UpCase).
 - An imported module's recalculation tables: carried (`rules/recalc.json`, above); DS:64DA has no reader; record
   0x11E's name (the routines that read it are ported as computed). Settled G9 s160.

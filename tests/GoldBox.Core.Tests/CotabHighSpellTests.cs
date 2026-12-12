@@ -9,14 +9,14 @@ using GoldBox.Core.Game;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Curse's spell routines of ids 65 and up (docs/re/cotab-spells.md §8, §14) against the program: the oracle kind
+/// Curse's spell routines of ids 65 and up (docs/re/cotab-spells.md section 8, section 14) against the program: the oracle kind
 /// "highroutine" of <c>cotab/spells-oracle.json</c> (<c>tools/scripts/cotab_spell_oracle.py</c>), run the program's way
 /// (<see cref="FightSpells.CotabAsProgram"/>); then the fixes of original bugs, each both ways.
 /// </summary>
 public partial class CotabSpellProgramTests
 {
     /// <summary>The ids whose effect minutes depend on the casting-level routine's unset local (Entangle with a caster
-    /// that has a casting class: cotab-spells.md §14) and are not compared.</summary>
+    /// that has a casting class: cotab-spells.md section 14) and are not compared.</summary>
     private static bool ResidueMinutes(Run r) =>
         r.Spell == 78 && !(r.Current[CreatureField.Levels] == 0 && r.Current[CreatureField.Levels + 5] == 0 &&
                           (sbyte)r.Current[CreatureField.Levels + 3] < 9 && (sbyte)r.Current[CreatureField.Levels + 4] < 8);
@@ -58,7 +58,7 @@ public partial class CotabSpellProgramTests
                 what += " [" + string.Join("; ", r.Spells.Diagnostics) + "]";
             if (r.Spells.Diagnostics.Any(d => d.Contains("direction is a stack byte")))
             {
-                unsetDir++; // the program's side direction is stack residue there (cotab-spells.md §14): not compared
+                unsetDir++; // the program's side direction is stack residue there (cotab-spells.md section 14): not compared
                 n++;
                 continue;
             }
@@ -103,7 +103,7 @@ public partial class CotabSpellProgramTests
         Done(fails, n, 300);
     }
 
-    /// <summary>Curse's effect handlers ported for these spells (docs/re/cotab-spells.md §10), each run through
+    /// <summary>Curse's effect handlers ported for these spells (docs/re/cotab-spells.md section 10), each run through
     /// <c>tpov_00e3:00c7</c>(id, creature, record, removed): the creature, its effects, its combat record and the cells
     /// DS:6FB5 (no target), 6FB9 (attack roll), 6FAD / 6FAE (effect and damage pending), 6FAF (element mask) after.</summary>
     [OracleFact]
@@ -129,7 +129,7 @@ public partial class CotabSpellProgramTests
             int node = k.GetProperty("node").GetInt32();
             if (id == 3 && node < 0)
             {
-                n++; // handler 3 with a nil record reads the param at 0000:0003 [?]; Sticks to Snakes passes the record
+                n++; // handler 3 with a nil record reads the param at 0000:0003 (rule (b) degenerate); Sticks to Snakes passes the record
                 continue;
             }
             r.Effects.CallHandler(id, who, node >= 0 ? who.Effects[node] : null, k.GetProperty("removed").GetInt32() != 0);
@@ -270,7 +270,7 @@ public partial class CotabSpellProgramTests
     }
 
     /// <summary>Raise Dead the spell (tpov_00c2:451a) lowers the permanent Constitution and rebuilds max HP by the
-    /// recalculation: neither of the temple's Raise Dead bugs is in it (cotab-spells.md §14).</summary>
+    /// recalculation: neither of the temple's Raise Dead bugs is in it (cotab-spells.md section 14).</summary>
     [OracleFact]
     public void Raise_dead_spell_lowers_the_permanent_constitution()
     {

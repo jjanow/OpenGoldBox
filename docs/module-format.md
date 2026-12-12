@@ -510,7 +510,9 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   picture's own five pens (3, 10, 11, 12, 14 of its palette entry) in EGA order; every other the game palette. No
   `cotab-palettes.json` (the program sets no fight palette). Categories `wall`, `picture`, `icon`, `sprite`,
   `combatGround`, `title`, Amiga in the manifest for each. Left to DOS and named: 8X8D 202, PIC
-  ids with another frame count.
+  ids with another frame count. `art/amiga/sotsb-font.json` (s173, `SotsbAmigaFontDocument`): `rows`, `DISK1/SECRET.FON`'s
+  768 bytes (96 glyphs × 8 rows for 0x20–0x7F, bit 7 the left pixel), SotSB Amiga's own text glyphs, drawn by the
+  Client under the Amiga art. Schema `sotsb-amiga-font.schema.json`.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN section 9,

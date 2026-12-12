@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// The square types the cloud spells write and read (docs/re/sotsb-party.md §4b "The cloud spells"): Curse's stinking
+/// The square types the cloud spells write and read (docs/re/sotsb-party.md section 4b "The cloud spells"): Curse's stinking
 /// cloud 0x1E, cloudkill 0x1C and body 0x1F; SotSB's 0x1D, 0x1B and two body types 0x1C / 0x1E (its spells
 /// <c>tpov_0113:29c5</c> / <c>:4f39</c> test both where Curse's test 0x1F).
 /// </summary>
@@ -28,8 +28,9 @@ public sealed partial class EffectHandlers
     /// <item>Cloud Kill: under a stinking cloud, from the first node of <paramref name="first"/> (in list order) with
     /// such a cell whose kept terrain is neither cloud, the last such cell; under a cloudkill the same over
     /// <paramref name="own"/> (the new node skipped);</item>
-    /// <item>under a body (with bodies on the map): the terrain of the last body entry on the cell (the entry's pointer
-    /// not tested `[?]`).</item>
+    /// <item>under a body (with bodies on the map): the terrain of the last body entry on the cell; the entry's creature
+    /// pointer is not tested, so an entry the placement <c>tpov_018b:10fa</c> emptied (zero-filled) counts as square (0,
+    /// 0) with terrain 0 (read s173).</item>
     /// </list>
     /// Clouded cells on the arena get the cloud's type (stinking or cloudkill). Returns the slots (index 1..count).
     /// </summary>
@@ -77,9 +78,11 @@ public sealed partial class EffectHandlers
             }
             else if (types.IsBody(terrain))
             {
+                // tpov_0113:29c5 reads every entry 1..DS:86CD without testing its creature pointer: an entry emptied
+                // by the placement tpov_018b:10fa (FillChar 0 over its 7 bytes, null here) is square (0, 0), terrain 0.
                 foreach (var b in map.Bodies)
-                    if (b is not null && b.X == x && b.Y == y)
-                        terrain = b.Terrain;
+                    if (b is null ? x == 0 && y == 0 : b.X == x && b.Y == y)
+                        terrain = b?.Terrain ?? 0;
             }
             cloud.Under[i] = (byte)terrain;
             if (cloud.Used[i] && CombatArena.InArena(x, y))
@@ -92,11 +95,11 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>SotSB's record bytes the terrain check reads (CreatureLayout.Sotsb raw offsets): +0xF2 (stinking cloud
-    /// passes when not 0 `[?]` what it is) and +0x15E (bit 3: the same).</summary>
+    /// passes when not 0; a monster flag known only by its readers, sotsb-party.md section 1) and +0x15E (bit 3: the same).</summary>
     public const int SotsbTerrainSkip = 0xF2, SotsbTerrainFlags = 0x15E;
 
     /// <summary>
-    /// SotSB's terrain check <c>tpov_0145:0c52(moved, c)</c> (docs/re/sotsb-party.md §4b "What 0x1D and 0x1B are"),
+    /// SotSB's terrain check <c>tpov_0145:0c52(moved, c)</c> (docs/re/sotsb-party.md section 4b "What 0x1D and 0x1B are"),
     /// Curse's <see cref="TerrainCotab"/> with SotSB's scan (<see cref="CombatMap.ScanSotsb"/>, direction 8, four out
     /// bytes) and tests: on a Stinking Cloud square (0x1D) after a move, with +0xF2 = 0, neither effect 0x1F nor 0x63
     /// and bit 3 of +0x15E clear, a saving throw (type 0, modifier 0): failed, nausea 0x1F for 1d4 + 1; made, coughing
@@ -114,7 +117,7 @@ public sealed partial class EffectHandlers
         if (Map is not { } map)
         {
             if (InCombat)
-                Diag("[?] SotSB terrain check needs the combat map");
+                Diag("(b) a host without that part (play wires it): SotSB terrain check needs the combat map; skipped");
             return;
         }
         byte slot = 0, terrain = 0, stinking = 0, cloudkill = 0;

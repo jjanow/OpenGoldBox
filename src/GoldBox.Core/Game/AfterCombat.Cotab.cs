@@ -20,13 +20,13 @@ public sealed partial class AfterCombat
 
     /// <summary>
     /// SotSB's list (DS:1B42–1B4C, eleven ids, removed by <c>tpov_0145:002a</c> in its results <c>tpov_0072:0518</c>, the
-    /// loop 1..11 where Curse's runs 1..19; docs/re/sotsb-town.md §3).
+    /// loop 1..11 where Curse's runs 1..19; docs/re/sotsb-town.md section 3).
     /// </summary>
     public static readonly byte[] SotsbEndedEffects = [0x03, 0x0B, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x1F, 0x33, 0x34, 0x35];
 
     /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
-    /// §11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
-    /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md §3).</summary>
+    /// section 11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
+    /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md section 3).</summary>
     private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name;
 
     private byte[] EndedEffects => _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
@@ -216,7 +216,7 @@ public sealed partial class AfterCombat
         if (i < 0)
             return;
         if (c.Effects[i].Length > 4 && c.Effects[i][4] != 0)
-            _diagnostics.Add($"[?] after combat: effect 0x{id:X2}'s removal handler not run (no effect engine)");
+            _diagnostics.Add($"(b) a host without that part (play wires RemoveEffect): after combat, effect 0x{id:X2}'s removal handler not run");
         c.Effects.RemoveAt(i);
     }
 

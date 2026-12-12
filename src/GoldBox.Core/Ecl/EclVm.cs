@@ -341,6 +341,7 @@ public sealed partial class EclVm
         // (OVR 0x4061), so a script switch right after a load keeps the cells too (RunLoadedGame).
         if (!Profile.AreaLoop.InitKeepsLoadingFlag)
             LoadingSave = false;
+        Memory.RaiseScriptInitialised();
     }
 
     /// <summary>
@@ -753,7 +754,8 @@ public sealed partial class EclVm
         }
         if (!PorHandlers && !CotabHandlers && !SotsbHandlers)
         {
-            Diag($"[?] {opcode}: the {Profile.Name} handler was not read for its {Profile.RecordSize}-byte record; host call");
+            // Not reached by a shipped profile: PoR, Curse and SotSB each carry one of the three handler sets.
+            Diag($"{opcode}: the {Profile.Name} profile has no handler set for its {Profile.RecordSize}-byte record; host call");
             return false;
         }
         return true;
@@ -764,8 +766,9 @@ public sealed partial class EclVm
         var info = Profile.Opcodes.Get(op);
         if (info is null)
         {
-            // [?] ecl-format.md: 0x1F and >= 0x3E have no dispatcher case; the PC is not advanced (T item).
-            Diag($"[?] opcode {op:X2} has no handler");
+            // ecl-format.md "Instructions and control flow" (DOSBox-X): 0x1F and >= 0x3E have no dispatcher case; the
+            // PC is not advanced, so the original hangs. EclVmPolicy.UnhandledOpcode picks how the VM reports it.
+            Diag($"opcode {op:X2} has no handler (the original hangs here)");
             if (Policy.UnhandledOpcode == UnhandledOpcodeMode.Hang)
                 return null; // PC stays: the next step executes the same byte (until the budget runs out)
             return new EclRunResult(EclStopReason.UnhandledOpcode, 0, $"opcode {op:X2} at {Pc:X4}");
@@ -890,9 +893,10 @@ public sealed partial class EclVm
                 var dst = DestWord(3);
                 if (v2 == 0)
                 {
-                    // P: an 8086 div by zero (CPU interrupt 0; Turbo Pascal run-time error 200). [?] What the game's
-                    // handler then does is not traced; the VM stops the run as a fault.
-                    throw new EclVmFault("DIV by zero: CPU divide fault (run-time error 200) [?] handler not traced");
+                    // P: an 8086 div by zero (CPU interrupt 0). The only INT 0 vector set in START.EXE / GAME.OVR is
+                    // the Turbo Pascal start-up's (START 0xACD8, the System unit's handler): the game ends with
+                    // "Runtime error 200" (as Curse's divide, cotab-after-combat.md). The VM stops the run as a fault.
+                    throw new EclVmFault("DIV by zero: the original ends with run-time error 200 (Turbo Pascal's INT 0 handler)");
                 }
                 // Curse (OVR 0xAA3): the remainder goes straight into $7F3F (area offset 0x67E) before the quotient.
                 if (Profile.AreaLoop.DivRemainderCell is { } remainder)
@@ -1015,7 +1019,7 @@ public sealed partial class EclVm
                 return null;
             }
 
-            // ---- Menus (shape P; VMENU's result is the highlighted entry's position, s44; HMENU's meaning [?]) ----
+            // ---- Menus (shape P; VMENU's result is the highlighted entry's position, s44; HMENU's the picked word's, s173) ----
             case EclOpcodes.VMenu:
             {
                 // P (0x1C4E): the destination and the prompt (string slot 1) are taken before the tail load; the
@@ -1190,7 +1194,7 @@ public sealed partial class EclVm
                     Memory.Write(dsts[0], c.Min);
                     Memory.Write(dsts[1], c.Max);
                     if (averageResidue)
-                        Diag($"[?] CHKPARTY ${field:X4}: the program writes stack residue to ${dsts[2]:X4}; left as it is");
+                        Diag($"(b) CHKPARTY ${field:X4}: the program writes stack residue to ${dsts[2]:X4}; left as it is");
                     else
                         Memory.Write(dsts[2], c.Average);
                     Memory.Write(dsts[3], c.Any);
@@ -1346,21 +1350,21 @@ public sealed partial class EclVm
                 // 64. So the amount is slot 64's high byte, 0 unless an instruction loaded 64 operands. DOSBox
                 // (2026-11-17): +0 minutes, then +5 after an ON GOTO whose 64th target had high byte 5.
                 if (_previousHandler != EclOpcodes.Gosub)
-                    Diag($"[?] CLOCK after opcode {_previousHandler:X2}, not GOSUB: the operand index is other stack residue; index 0 assumed");
+                    Diag($"(b) CLOCK after opcode {_previousHandler:X2}, not GOSUB: the operand index is other stack residue; index 0 assumed");
                 ushort v = _slotHi[64];
                 HostCall("Clock", [Num(v)], null, () => Host.Clock(v));
                 return null;
             }
             case EclOpcodes.Call:
             {
-                var routine = DestWord(1); // raw address picks the routine (P ids); effects [?]
+                var routine = DestWord(1); // raw address picks the routine (P ids); each id's effect is the host's, read per id
                 HostCall("Call", [JsonlTraceWriter.Hex(routine)], null, () => Host.Call(routine));
                 return null;
             }
             case EclOpcodes.Program:
             {
                 RestoreSelected(); // 0x3B5C (SotSB OVR 0x41B2), before the operand is loaded
-                // ids P; effects [?]. SotSB (OVR 0x41DB) compares the low byte.
+                // ids P; each id's effect is the host's, read per id. SotSB (OVR 0x41DB) compares the low byte.
                 var v = PorHandlers ? Value16(1) : (ushort)(Value(1) & 0xFF);
                 // Curse's 9 (OVR 0x3A07 -> tpov_003c:3094) is PoR's camp routine: vector 2, camp menu, vector 3 when a
                 // rest was interrupted. Curse's 3 sets DS:4FE0, which ends the area loop (OVR 0x4061), then EXIT.
@@ -1420,7 +1424,7 @@ public sealed partial class EclVm
                 if (Memory.Party?.Current is { } c)
                     has = c.HasEffect(effect);
                 else
-                    Diag("[?] FINDSPECIAL with no current character: the program reads through a nil pointer; \"≠\" set");
+                    Diag("(b) FINDSPECIAL with no current character: the program reads through a nil pointer; \"≠\" set");
                 Flags[has ? FlagEq : FlagNe] = true;
                 return null;
             }
@@ -1518,7 +1522,7 @@ public sealed partial class EclVm
         if (CotabHandlers)
             return;
         if (!SotsbHandlers)
-            Diag("[?] DESTROYITEMS: OVR 0x3A292 runs on every member (not read)");
+            Diag("DESTROYITEMS: no per-member routine for this handler set (opcode 0x40 is Curse's and SotSB's only)");
         party.SetCurrent(saved);
     }
 
@@ -1552,7 +1556,7 @@ public sealed partial class EclVm
         }
         else
         {
-            Diag("[?] ADDEP for the current character with none current: the program reads through a nil pointer; nothing added");
+            Diag("(b) ADDEP for the current character with none current: the program reads through a nil pointer; nothing added");
             return;
         }
         foreach (var m in members)
@@ -1562,7 +1566,7 @@ public sealed partial class EclVm
                 if ((sbyte)m[0x111 + k] > 0)
                     classes++;
             if (classes == 0)
-                throw new EclVmFault($"ADDEP: {m.Name} has no record byte 0x111–0x117 above 0: divide by zero (run-time error 200) [?] handler not traced");
+                throw new EclVmFault($"ADDEP: {m.Name} has no record byte 0x111–0x117 above 0: divide by zero (the original ends with run-time error 200)");
             uint share = (uint)(amount / classes);
             if (m[0x1A7] == 0)
                 continue;
@@ -1733,8 +1737,8 @@ public sealed partial class EclVm
                         classRecalc(npc);
                     else
                         Diag(SotsbHandlers
-                            ? "[?] ADDNPC: tpov_0164:0366 (class recalculation) not wired; the record keeps its loaded bytes"
-                            : "[?] ADDNPC: tpov_00fe:03c6 (class recalculation) not wired; the record keeps its loaded bytes");
+                            ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
+                            : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
                 }
                 if (CotabHandlers)
                     Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]); // tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC")
@@ -1751,8 +1755,8 @@ public sealed partial class EclVm
                 statRecalc(cur);
             else
                 Diag(SotsbHandlers
-                    ? "[?] ADDNPC: tpov_0151:2141 (stat recalculation) not wired; the record keeps its bytes"
-                    : "[?] ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired; the record keeps its bytes");
+                    ? "ADDNPC: tpov_0151:2141 (stat recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its bytes"
+                    : "ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its bytes");
             Host.ShowPartyList(cur); // tpov_00ed:0798, display only
         }
         else
@@ -1830,8 +1834,8 @@ public sealed partial class EclVm
 
     /// <summary>
     /// SotSB LOADFILES (OVR 0x18AA, shared with LOADPIECES): all three values fetched (low bytes); if o1 is not 255 or
-    /// 127 and $4BE6 ≠ 0, $4BC5 = o1, GEO block o1 is loaded (OVR 0x40A6D) and $7EC9 = 0. No outdoor branch. [?] The
-    /// redraw after both LOADFILES and LOADPIECES ran with game mode 3 (OVR 0x1A68–0x1AA2) is display only.
+    /// 127 and $4BE6 ≠ 0, $4BC5 = o1, GEO block o1 is loaded (OVR 0x40A6D) and $7EC9 = 0. No outdoor branch. The
+    /// redraw after both LOADFILES and LOADPIECES ran with game mode 3 (OVR 0x1A68–0x1AA2) is display only (no VM cell).
     /// </summary>
     private void DoLoadFilesSotsb()
     {
@@ -1987,7 +1991,8 @@ public sealed partial class EclVm
     /// <summary>
     /// PARTYSTR (P, 0x200C): sum over members of (HP + 5·max(AC − 60, 0) + 5·max(THAC0 − 39, 0) + 8·MU level + 4·cleric
     /// level) / 10, record bytes 0x11B, 0x111, 0x110, 0x9B, 0x96; the low byte of the total is stored.
-    /// [?] Levels are signed bytes in the record; the VM reads them unsigned (party members never hold −1).
+    /// The level bytes are read unsigned, as the program does (tpov_001f:1355–1372: each byte loaded with XOR AH, AH;
+    /// read s173).
     /// </summary>
     private static ushort PartyStrength(EclParty party)
     {
@@ -2111,7 +2116,7 @@ public sealed partial class EclVm
                 default:
                     // Type 0 writes only lo; hi keeps the previous instruction's value (spec, "Jump targets").
                     if (t != 0)
-                        Diag($"[?] operand type {t:X2}: loader takes one byte, value undefined");
+                        Diag($"(b) operand type {t:X2}: loader takes one byte, value undefined");
                     _slotLo[i] = FetchByte(pc++, "operand");
                     break;
             }
@@ -2134,7 +2139,7 @@ public sealed partial class EclVm
         LoadOperands(1, info.FixedCount);
         int count = Value(info.FixedCount) & 0xFF;
         if (_slotType[info.FixedCount] != 0)
-            Diag($"[?] variadic count from operand type {_slotType[info.FixedCount]:X2} (never in v1.3)");
+            Diag($"(b) variadic count from operand type {_slotType[info.FixedCount]:X2} (never in v1.3)");
         if (count >= SlotCount)
             throw new EclVmFault($"variadic count {count} too large");
         beforeTail?.Invoke();
@@ -2153,7 +2158,7 @@ public sealed partial class EclVm
     private ushort DestWord(int i)
     {
         if (!HasHi(_slotType[i]))
-            Diag($"[?] operand {i} of type {_slotType[i]:X2} used as an address: high byte is left over from an earlier instruction");
+            Diag($"(b) operand {i} of type {_slotType[i]:X2} used as an address: high byte is left over from an earlier instruction");
         return RawWord(i);
     }
 
@@ -2161,7 +2166,7 @@ public sealed partial class EclVm
     private ushort TargetWord(int i)
     {
         if (!HasHi(_slotType[i]))
-            Diag($"[?] jump target operand {i} has type {_slotType[i]:X2}: high byte is left over, target undefined");
+            Diag($"(b) jump target operand {i} has type {_slotType[i]:X2}: high byte is left over, target undefined");
         return RawWord(i);
     }
 
@@ -2179,7 +2184,7 @@ public sealed partial class EclVm
                 Diag($"text operand {i} used as a number: VM read at ${RawWord(i):X4} (length | old high byte); never in v1.3");
                 return ReadMem(RawWord(i));
             default:
-                Diag($"[?] value of operand type {_slotType[i]:X2} is undefined, using {Policy.UndefinedValue}");
+                Diag($"(b) value of operand type {_slotType[i]:X2} is undefined, using {Policy.UndefinedValue}");
                 return Policy.UndefinedValue;
         }
     }
@@ -2202,14 +2207,14 @@ public sealed partial class EclVm
     }
 
     /// <summary>
-    /// Text of an operand: its string slot for types 0x80/0x81. Other types: the decimal value, logged ([?] what PRINT
-    /// does with a number is not traced; its string slot would hold an older text).
+    /// Text of an operand: its string slot for types 0x80/0x81. Other types: the decimal value, logged (PRINT itself
+    /// makes Str(value) its text, 0x174F; another handler's string slot would hold an older text: rule (b), stale slot).
     /// </summary>
     private string Text(int i)
     {
         if (_slotString[i] > 0)
             return _strings[_slotString[i]];
-        Diag($"[?] operand {i} of type {_slotType[i]:X2} used as text: printed as its value");
+        Diag($"(b) operand {i} of type {_slotType[i]:X2} used as text: printed as its value");
         return Value(i).ToString(CultureInfo.InvariantCulture);
     }
 
@@ -2239,7 +2244,7 @@ public sealed partial class EclVm
             // The reader leaves an undefined read's value as whatever its stack slot holds. In COMPARE that slot is
             // the one the previous COMPARE operand read used, so an undefined read returns that value (DOSBox,
             // 2026-11-17: COMPARE [$035F] after COMPARE [x], #8 compared as x). Other deep handlers in between may
-            // overwrite the slot `[?]`.
+            // overwrite the slot: stack residue, rule (b) (no v1.3 outcome depends on it).
             int a = CompareOperand(1), b = CompareOperand(2);
             c = a.CompareTo(b);
         }
@@ -2316,7 +2321,8 @@ public sealed partial class EclVm
     /// <summary>
     /// IF false (GAME.OVR 0x9379): skip the next instruction using the separate skip-count table. For 0C, 36 and the
     /// variadic opcodes the count is short, so execution resumes inside the operands (reproduced on purpose).
-    /// [?] Whether the skip routine also fills the operand slots is not traced; the VM only advances the PC.
+    /// The VM only advances the PC. Whether the skip routine also fills the operand slots changes only the leftover high
+    /// bytes an undefined operand read sees (stack residue, rule (b)); the defined reads never use them.
     /// </summary>
     private void SkipNextInstruction()
     {

@@ -144,7 +144,7 @@ public sealed partial class MonsterAi
             // Curse's own direction routine tpov_008d:29bc (by slope), not PoR's cone test 0x14E38.
             // SotSB's step tpov_0090:08ce calls its own tpov_0151:38c8 (:0a07).
             dir = f.Geometry is CombatMap m ? f.Sotsb ? m.DirectionTowardSotsb(c, rec.Other) : m.DirectionTowardCotab(c, rec.Other)
-                : rec.Other is { } t ? f.Geometry.DirectionToward(c, t) & 0xFF : 0; // [?] no combat map: PoR's seam
+                : rec.Other is { } t ? f.Geometry.DirectionToward(c, t) & 0xFF : 0; // (b) a host without the combat map (tests): PoR's seam
         else
         {
             rec[StepRow] = D(f, 2);

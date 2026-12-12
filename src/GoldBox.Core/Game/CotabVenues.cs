@@ -73,8 +73,8 @@ public sealed class CotabVenues
     /// <param name="effects">The game's effect engine outside a fight (<c>Cotab</c> set): removals, handlers, the item
     /// handler, the ability recalculation.</param>
     /// <param name="random">Random(n) from the game's generator (the dice <c>tpov_00e3:1381</c>).</param>
-    /// <param name="classLevels">DS:3EBB (<see cref="CotabAbilities.ClassLevels"/>) for the fixed Raise Dead; null:
-    /// max HP is left as it is `[?]`.</param>
+    /// <param name="classLevels">DS:3EBB (<see cref="CotabAbilities.ClassLevels"/>) for the fixed Raise Dead; null (a
+    /// module imported without it; Curse's import carries it): max HP is left as it is (rule (b)).</param>
     public CotabVenues(EffectHandlers effects, Func<int, int> random, ICotabTempleCalls calls, byte[]? classLevels)
     {
         this.effects = effects;
@@ -292,7 +292,7 @@ public sealed class CotabVenues
     /// 16), bytes; d div s when s ≠ 0; max HP − d unless Con ≥ 17 with no fighter level and 0xE6 ≥ the fighter level.
     /// <b>Original bug, fixed as decided for PoR (user, s61):</b> max HP loses what the lost point gave by Curse's own
     /// Constitution rule (<see cref="CotabAbilities.ConstitutionHitPoints"/> at the old minus at the new Constitution),
-    /// never below 1; without the class table DS:3EBB it is left as it is `[?]`.
+    /// never below 1; without the class table DS:3EBB (a module imported without it) it is left as it is (rule (b)).
     /// </summary>
     private void RaiseDeadMaxHp(EclCharacter c, byte oldCon)
     {

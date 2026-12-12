@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace GoldBox.Core.Sound;
 
-/// <summary>Pool of Radiance Amiga v1.0's sampled effects on channel 0 (docs/re/sound.md §5.4).</summary>
+/// <summary>Pool of Radiance Amiga v1.0's sampled effects on channel 0 (docs/re/sound.md section 5.4).</summary>
 public sealed class AmigaEffectPlayer
 {
     public const int Base = 0x0200_0000;

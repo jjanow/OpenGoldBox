@@ -218,6 +218,9 @@ public class CombatMessageTests
         Assert.NotEqual(t.Effect(EffectTexts.ForSpell(1)!), t.Effect(EffectTexts.ForSpell(2)!));
         Assert.NotEqual(t.Effect(EffectTexts.ForSpell(48)!), t.Effect(EffectTexts.ForSpell(55)!));
         Assert.All(new[] { 4, 9, 15, 20, 28, 47, 64, 65 }, s => Assert.Null(EffectTexts.ForSpell(s)));
+        // Spells 58 and 62 each hold a copy of the same healed words (s173).
+        Assert.Equal(t.Effect(EffectTexts.HealedBy58), t.Effect(EffectTexts.HealedBy62));
+        Assert.Contains("HEALED", t.Effect(EffectTexts.HealedBy58).ToUpperInvariant());
     }
 
     [PorFact]
@@ -451,5 +454,30 @@ public class CombatMessageTests
         }
         Assert.StartsWith("WIGHT", seen[0].Panel.ToUpperInvariant());     // the creature's own panel
         Assert.Equal("", string.Concat(view.Panel.Lines.Skip(9)).Trim()); // the lines cleared at the end
+    }
+
+    [Fact]
+    public void Por_dos_aim_repeat_and_given_up_spell_go_to_row_24_with_the_game_speed_pause()
+    {
+        // por13 s173: 0x148BE's 1–7 mode (0x14B7F) shows GAME.OVR 0x148A8 and 0x27C38's abort (0x27EF2) shows
+        // 0x27C2A after a yes or an AI's failed pick, both through START 0x2233: row 24 in green, Delay(speed × 225), row 24 cleared.
+        var seen = new List<(TimeSpan Wait, string? Line, string Panel)>();
+        var view = new CombatView { Speed = 4 };
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest d)
+                seen.Add((d.Duration, view.PageMessage, string.Concat(view.Panel.Lines)));
+            return q is ChoiceRequest ? 0 : null; // yes to the abort question
+        }, view);
+        chooser.Notice(FightNotice.AlreadyTargeted, Creature("Bakshi", 0));
+        Assert.True(chooser.ConfirmAbortSpell(null!));
+        Assert.Single(seen);                                     // the message comes with the cast's SpellAborted
+        chooser.SpellEvent(Creature("Bakshi", 0), 21, EffectEvent.SpellAborted); // also an AI's failed pick
+        Assert.Equal(2, seen.Count);
+        Assert.Equal(TimeSpan.FromMilliseconds(900), seen[0].Wait);
+        Assert.Equal(chooser.Text[CombatMsg.AlreadyTargeted].Trim(), seen[0].Line);
+        Assert.Equal(chooser.Text[CombatMsg.SpellAborted].Trim(), seen[1].Line);
+        Assert.All(seen, x => Assert.Equal("", x.Panel.Trim())); // nothing in the panel
+        Assert.Null(view.PageMessage);
     }
 }

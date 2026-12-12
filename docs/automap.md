@@ -242,10 +242,10 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
     read it before the step.)
 - **Fan map:** not compared: a short search by curl (DuckDuckGo, Bing, GameBanshee, the CRPG Addict's blog) returned
   nothing usable, likely blocked pages rather than proof that none exists.
-### Curse's stitched areas (read s169, built s170)
+### Curse's stitched areas (read s169, built s170; block 53 part 2 s173)
 
-Curse's ECL3 block 21 (a ruined city, war-torn and unconquered parts) and ECL6 block 69
-(ruins by the river pirates) lay a big area over one 16 × 16 map of loose room pieces joined by doors, and keep a
+Curse's ECL3 block 21 (a ruined city, war-torn and unconquered parts), ECL6 block 69
+(ruins by the river pirates) and ECL5 block 53's part 2 (the caverns' "dark pit", two levels) lay a big area over one 16 × 16 map of loose room pieces joined by doors, and keep a
 big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `StitchedScripts`, `StitchedLevels`):
 
 - **Entry:** the init sets `$4BFB` = 1 (the A command draws nothing: DOSBox-X, save B), then, unless `$4BF2` is the
@@ -264,7 +264,10 @@ big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `
   square, so nothing counts; a door that leads back to its own square counts nothing either (DOSBox-X, block 69).
 - **No wrap, no outside value:** the pair can leave 0–99 only in block 69's loop below; then nothing is recorded.
 - **Map key:** script × 1000 + `$4C08` (`AREA 21 PART 1` = 21000, `PART 2` = 21001; `StitchedLevelCell` gives the word
-  and the shown number, the part plus 1).
+  and the shown number, the part plus 1). Block 53 (s173): script × 1000 + `$4C08` × 10 + `$4C07`
+  (`StitchedLevelCell.SubCell`), named with both: 53010 = `AREA 53 PART 2 LEVEL 1`, 53011 = `LEVEL 2`; only part 2
+  (`$4C08` = 1, `StitchedLevelCell.Only`) is stitched, so in parts 1 and 3 block 53 records its 16 × 16 map as any
+  other script (the tracker's `InStitchedScript` tests the part).
 - **When it records:** the pair is counted after the step's redraw, so in these scripts nothing is recorded while a
   step command runs (`StitchedPairCells.CountedAfterStep`, `AreaLoop.StepCommandRunning`); `StepEnded` records the
   square with its counted pair. Turns and the other redraws record as for SotSB. Nothing goes onto the 16 × 16 map's
@@ -275,24 +278,42 @@ big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `
   room pieces (5–7,2 and 8–10,2), and its table sends the doors it does not use (4,2 W; 7,2 E; 1,2 S; 0,0 N) to
   destination 0, square 0,0, whose piece leads only back into itself: walking around it moves the pair without end.
   The stitched map draws what the pair says there (the scripts' own data; a "PATH OUT" found by searching leaves).
-- **Block 53 is not stitched:** ECL5 block 53 (the caverns; parts by `$4C08`, levels by `$4C07`, stairs on wall 14
-  that set the pair, `$4C05` and the level from tables and set `$4C02`) keeps the same pair, but it does not lay the
-  caves out. DOSBox-X: from the entry (2,8 W, pair 13,15) a 22-step loop with three door moves comes back to 2,8
-  with the pair 5,17, so each round lays the same rooms 8 squares further west; 1,5 is reached with 6,15 one way and
-  1,12 another. The offline walk finds thousands of big squares under several squares in parts 1 and 3 (the pair
-  unbounded); part 2 is nearly a map (five big squares under two). Block 53 keeps its 16 × 16 record.
-- **Block 53's part 2 (s171): a map per level, not built `[?]`.** `tools/scripts/cotab_block53_check.py` models vector
-  0 (doors on walls 15 and up, stairs on walls 9 and 14 with their pair, `$4C05` and level tables, level changes
-  through destinations 64–127) and vector 1; it gives the end square and pair of all three DOSBox-X walks of part 1 (J:
-  1,5 W at 1,12; E: 1,5 S at 6,15; the loop: 2,8 E at 5,17), all on level 0 with no stairs. Part 2 (`$4C08` = 1, "A
-  DARK PIT", entry 2,4 N at 3,10, `$4C05` = 10) has two levels on the same pair: level 0 is a clean map (112 squares,
-  none under two, no door to destination 0); level 1 has 181 squares, five under two, and two doors (1,5 E and 1,7 E)
-  to destination 0, square 0,0, after which the pair runs without bound (4,000 squares and more), the same defects
-  as block 69 part 1, which is stitched; 66 big squares hold squares of both levels. So part 2 can be stitched only
-  with a key of script, `$4C08` and `$4C07` (the mines' key has one cell) and a part filter so that parts 1 and 3
-  keep the 16 × 16 record (Curse has no outside value to fall back on). Not built in s171; before building, one
-  DOSBox-X walk in part 2 through a stair and back should confirm the model's stair tables (not walked yet). Parts 1
-  and 3 are unbounded with or without the destination-0 doors.
+- **Block 53's parts 1 and 3 are not stitched:** ECL5 block 53 (the caverns; parts by `$4C08`, levels by `$4C07`,
+  stairs on wall 14 that set the pair, `$4C05` and the level from tables and set `$4C02`) keeps the same pair, but in
+  parts 1 and 3 it does not lay the caves out. DOSBox-X: from part 1's entry (2,8 W, pair 13,15) a 22-step loop with
+  three door moves comes back to 2,8 with the pair 5,17, so each round lays the same rooms 8 squares further west;
+  1,5 is reached with 6,15 one way and 1,12 another. The offline walk finds thousands of big squares under several
+  squares in parts 1 and 3 (the pair unbounded, with or without the destination-0 doors). They keep the 16 × 16
+  record.
+- **Block 53's part 2 is stitched, one map per level (s171 model, built and walked s173).**
+  `tools/scripts/cotab_block53_check.py` models vector 0 (doors on walls 15 and up, stairs on walls 9 and 14 with
+  their pair, `$4C05` and level tables, level changes through destinations 64–127) and vector 1; it gives the end
+  square and pair of all three DOSBox-X walks of part 1 (J: 1,5 W at 1,12; E: 1,5 S at 6,15; the loop: 2,8 E at
+  5,17), and its `route` mode finds the fewest keys to a square and level. Part 2 (`$4C08` = 1, "A DARK PIT", entry
+  2,4 N at 3,10, `$4C05` = 10) has two levels on the same pair: level 0 is a clean map (112 squares, none under two,
+  no door to destination 0); level 1 has 181 squares, five big squares under two, and two doors (1,5 E and 1,7 E) to
+  destination 0, square 0,0, after which the pair runs without bound (4,000 squares and more), the same defects as
+  block 69 part 1; 66 big squares hold squares of both levels, hence one map per level. The stairs: 2,5 N on level 0
+  goes down to 2,4 on level 1 with the pair 2,10 (`$4C05` was not the pair's y); 2,4 S on level 1 with y = `$4C05`
+  goes back up to 2,5 on level 0 with the pair it left, 10,3; 2,4 S on level 0 (y = `$4C05`) leaves the caves.
+  - **The five doubled squares are the layout, not a slip (by the model; not walked):** level 1's rooms 0,11–0,13
+    with 1,11–1,12 (offset 6,−1 from the pair) and 0,9–1,10 (offset 4,2) are reached through 2,3 S (door 5 to 1,11)
+    from the big piece at offset 5,6; their 0,11–0,13 and 1,9–1,10 lie over that piece's 1,4–1,6 and 0,5–0,6 (big
+    6,10–6,12 and 5,11–5,12). Every door there counts as the program
+    counts it and 1,10 E's third table sends it to 0,13 in that piece and to 2,10 elsewhere, so no one table byte or
+    offset puts them apart: the caves fold over themselves, as block 69 part 1's pieces. The stitched map draws what
+    the pair says there (the square stood on last); the destination-0 doors likewise follow the pair, and nothing is
+    recorded once it leaves 0–99.
+  - **Checked against DOSBox-X (s173):** save N (part 2's entry, the event chances patched to 0), 64 keys: four door
+    moves to 2,5, its stairs down (2,4 on level 1, pair 2,10), two door moves to 1,9 N (1,7), back up 2,4's stairs
+    (2,5 on level 0, 10,3), three door moves; the program saved 2,6 W, pair 2,8, level 0 (save O), as the model and
+    the engine predicted. A second run of the first 31 keys saved 1,9 N, pair 1,7, level 1 (save P): the stairs down
+    as modelled. `CotabStitchedAutomapTests` pins it: after each key the automap's party is the pair on
+    `AREA 53 PART 2 LEVEL 1` or `LEVEL 2` by `$4C07`, every square stood on carries its 16 × 16 faces, and nothing goes
+    onto the 16 × 16 record; parts 1 (save I) and 3 (save N with `$4C08` = 2) still record the 16 × 16 map.
+    `CotabAutomapTests` (Client): after the stairs down, MAP EVERYWHERE opens `AREA 53 PART 2 LEVEL 2` with the cursor
+    on the pair, both levels in the view list; the title wraps onto the panel's row 1 ("AREA 53 PART 2" / "LEVEL 2"),
+    since a name over 15 characters ran off the 40-column screen; part 1 opens the 16 × 16 map. Not seen on Xvfb.
 - **The position line after a cancelled step (read and seen s171):** Curse's step `tpov_0099:0b80` calls the line's
   draw `tpov_00ed:2b66` only inside its `$7EC9 (area 0x592) < 255` branch (after the face test, refused steps
   included), as SotSB's `tpov_00d6:0c3b`. So a door move (which cancels the step) leaves the line as last drawn. In
@@ -322,7 +343,8 @@ big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `
 
 ## The screen (`Screens/AutomapScreen.cs`)
 
-Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (MAP n or OVERLAND), the
+Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (MAP n, OVERLAND or a stitched area's name, wrapped onto a second row when over
+15 characters), the
 party's square and facing, the cursor's square and its note, the commands (clickable rows), then the help in the
 device used last.
 

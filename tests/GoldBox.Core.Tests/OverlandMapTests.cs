@@ -31,6 +31,21 @@ public class OverlandMapTests
         Assert.Equal(255, m.DrawnTile(3, 2, Cells()));
     }
 
+    /// <summary>
+    /// Original bug of the Amiga port, fixed (docs/re/original-bugs.md): its copy of the rules (hunk 25 +0x1AD6) tests
+    /// bit 0 of $4A7C for location 4 and, for 5 and 7, the upper word of a register it has just cleared, so 5 and 7 are
+    /// never drawn. The Client keeps DOS's rules under every art.
+    /// </summary>
+    [Fact]
+    public void The_amiga_ports_broken_site_tests_are_not_copied()
+    {
+        var m = Sample();
+        byte At(int i, Func<ushort, ushort> cells) => m.DrawnTile(i % 4, i / 4, cells);
+        Assert.Equal(9, At(4, Cells((OverlandMap.Cell4A9F, 1), (OverlandMap.Cell4A7C, 1)))); // bit 0: not DOS's flag
+        Assert.Equal(100 + 5 - 1, At(5, Cells()));   // the Amiga never draws 5 or 7
+        Assert.Equal(100 + 7 - 1, At(7, Cells()));
+    }
+
     [Fact]
     public void Each_special_location_follows_its_traced_rule()
     {

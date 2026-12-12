@@ -76,7 +76,7 @@ public sealed partial class FightSpells
     /// (+0x111 = 0), no magic-user level (+0x116 = 0) and a ranger level (+0x115) under 8 → 6. Else by casting class: 0 →
     /// the larger of cleric + old cleric × f and paladin (+0x114) + old paladin × f (no − 8: Curse's has one); 1 → ranger
     /// + old ranger × f − 7, below 1 → 0; 3 → the larger of magic-user + old × f and ranger + old ranger × f − 8; 4 → 12;
-    /// another class: the program's local is unset (stack residue; no id 1..117 has one): 0 `[?]`. With an item in use
+    /// another class: the program's local is unset (rule (b) stack residue; no id 1..117 has one): 0. With an item in use
     /// (DS:8D99) any class but 4 → 6. (<see cref="EffectHandlers"/>' <c>SotsbCastingLevel</c> is the same routine for the
     /// effect handlers.)
     /// </summary>

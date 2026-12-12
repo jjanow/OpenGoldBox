@@ -116,7 +116,7 @@ public sealed class SotsbImporterTests
         Assert.True(A(80).NoWrapOffMap); // survey-sotsb.md section 9 item 5: {0, 80}
         Assert.False(A(16).NoWrapOffMap);
         Assert.Contains("3d", A(16).Views);
-        // Every one of the 17 maps is loaded by some script; 17, 49 and 50 load none (views not derived yet [?]).
+        // Every one of the 17 maps is loaded by some script; 17, 49 and 50 load none (no view derived: an importer summary, rule (b); play runs the scripts).
         var ids = new SotsbGameDirectory(SotsbData.Dir!).EclFiles().SelectMany(f => f.File.Entries.Select(e => (int)e.Id)).ToList();
         var areas = ids.Select(A).ToList();
         Assert.Equal([16, 32, 33, 34, 48, 49, 50, 64, 65, 66, 68, 80, 81, 82, 96, 97, 98],

@@ -78,7 +78,9 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
             // (Not while 0x2C540 shows its own text for the same event: Coughing is also the stinking cloud's added effect.)
             case var _ when fx?.EffectText is null && CombatText.HandlerMessage(e) is { } own: Message(c, t[own], true); return true;
             case EffectEvent.ParalysisFailed: Message(c, Cut40(t[CombatMsg.HandlerParalyzed]), true); return true;
-            // Handler 30's START 0x1583 runs only in a fight (its effect comes from the stinking cloud) [?] outside one.
+            // Handler 30's START 0x1583 (the fight's status panel, no fight test) can run outside a fight: a coughing
+            // member's effect outlives the fight and its time-out runs the handler again (s173 read). Drawing the fight
+            // panel over the area screen is an original bug (original-bugs.md): nothing drawn here.
             case EffectEvent.PanelRedrawn: return true;
             case EffectEvent.Escapes: Message(c, t[CombatMsg.StatusEscapes], true); return true;
             case EffectEvent.AirClears: BottomLine(t[CombatMsg.HandlerAirClears]); return true;

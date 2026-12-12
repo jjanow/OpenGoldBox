@@ -8,7 +8,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The engine save (docs/module-format.md §15) on a made-up PoR save: original files → engine save → JSON → original
+/// The engine save (docs/module-format.md section 15) on a made-up PoR save: original files → engine save → JSON → original
 /// files is byte for byte, leftover bytes included; the checks a load makes. No game files needed.
 /// </summary>
 public class EngineSaveTests
@@ -167,7 +167,7 @@ public class EngineSaveTests
         Assert.Throws<FormatException>(() => PorEngineSave.Check(doc, EclProfiles.Por13, Module with { Version = "1.4.0" }));
         var notes = PorEngineSave.Check(doc, EclProfiles.Por13, Module with { ContentHash = "cd" });
         Assert.Single(notes);
-        Assert.StartsWith("[?]", notes[0]);
+        Assert.StartsWith("save made with other module content", notes[0]);
         // A game folder has no hash: nothing to compare.
         Assert.Empty(PorEngineSave.Check(doc, EclProfiles.Por13, new SaveModuleRef { Id = "por", Version = "1.3.0" }));
     }

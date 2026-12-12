@@ -32,6 +32,10 @@ public sealed class TradeContext
 {
     public required Dialog Dialog { get; init; }
 
+    /// <summary>The sound cues of the item handler's messages outside a fight (CreatureDowned 0x3154B's out-of-fight
+    /// branch 0x31560: the body cue DS:261E, docs/re/sound.md section 2.4), or null for none.</summary>
+    public Action<GoldBox.Core.Sound.SoundCue>? Cue { get; init; }
+
     /// <summary>Shows a full-screen window over the screen (null closes it).</summary>
     public Action<IReadOnlyList<WindowLine>?> ShowWindow { get; init; } = _ => { };
 
@@ -155,7 +159,8 @@ public sealed class TradeContext
     /// shop and temple (docs/re/sotsb-town.md).
     /// </summary>
     public bool Sotsb { get; init; }
-    /// <summary>Curse's class table DS:3EBB for the fixed Raise Dead (<see cref="CotabVenues"/>); null: max HP kept `[?]`.</summary>
+    /// <summary>Curse's class table DS:3EBB for the fixed Raise Dead (<see cref="CotabVenues"/>); null (a module imported
+    /// without it): max HP kept (rule (b)).</summary>
     public byte[]? CotabClassLevels { get; init; }
     /// <summary>Curse's stat recalculation <c>tpov_00ed:0c20</c> (the kit's), used by <see cref="Recalculate"/>.</summary>
     public Action<EclCharacter>? CotabRecalculate { get; init; }
@@ -200,7 +205,7 @@ public sealed class TradeContext
     {
         var fx = make();
         var shown = new OutsideEffectMessages(Dialog.Text, Dialog.Ask, () => GameSpeed, CombatTexts, () => false,
-            null, () => FrameOverItemsPage(true), HoldRosterName, RosterDrawn);
+            Cue, () => FrameOverItemsPage(true), HoldRosterName, RosterDrawn);
         fx.Event += (who, e) => shown.Show(who, e, fx);
         try
         {
@@ -468,8 +473,10 @@ public static class MoneyScreens
             int gems = c.Word(Money.Gems), jewels = c.Word(Money.Jewellery);
             if (gems == 0 && jewels == 0)
             {
+                // The row-24 message with the game's pause, no key (read s173): PoR 0x26661 → root:2233, Curse
+                // tpov_00ba:1928 → tpov_00ed:172c, SotSB tpov_013c:1a28 → tpov_0151:16e3.
                 if (first)
-                    d.Say(t.Text[Msg.NoGems]);
+                    CharacterView.RowMessage(t, t.Text[Msg.NoGems]);
                 return;
             }
             d.Show(t.Text[Msg.FineCollection]);

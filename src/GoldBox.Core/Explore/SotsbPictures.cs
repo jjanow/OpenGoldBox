@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Explore;
 
 /// <summary>
-/// SotSB's picture stores and big-picture routines (docs/re/survey-sotsb.md §11b; read s156): Curse's
+/// SotSB's picture stores and big-picture routines (docs/re/survey-sotsb.md section 11b; read s156): Curse's
 /// (<see cref="CotabPictures"/>) on SotSB's DS bytes, with its own ids and tests. The state is the same
 /// <see cref="EclMemory"/> fields: the PIC set's id DS:8A52 (<see cref="EclMemory.LoadedPicture"/>), the big picture's
 /// id DS:8A58 (<see cref="EclMemory.BigPicture"/>), the redraw request DS:8DB6 (<see cref="EclMemory.BigPictureRedraw"/>),
@@ -53,6 +53,19 @@ public static class SotsbPictures
     /// <summary>True for SotSB's memory (the profile these routines belong to).</summary>
     public static bool Applies(EclMemory m) => m.Profile.Name == Ecl.Profiles.EclProfiles.Sotsb13Name;
 
+    /// <summary>
+    /// The view redraw <c>tpov_0174:0034</c>'s sky store (read s173, sotsb13): with the 3D view up (not
+    /// <see cref="Outdoors"/>), DS:89D2 := the sky list at $4BFD, or $4BFE on an event byte ≥ 0x80, on every redraw;
+    /// the backdrop <c>tpov_017e:017b</c> fills from DS:89D2, so a store into the cells between two redraws shows only
+    /// at the second, as Curse's latch (<see cref="CotabBackdrop.LatchSky"/>; the index is kept in
+    /// <see cref="EclMemory.SkyLatched"/>).
+    /// </summary>
+    public static void LatchSky(EclMemory m)
+    {
+        if (Applies(m) && !Outdoors(m))
+            m.SkyLatched = (byte)m.Read((ushort)(m.SkyCell + (m.Position.EventByte >= 0x80 ? 1 : 0)));
+    }
+
     /// <summary>The view redraw's outdoor test (<c>tpov_0174:005c</c>): $4BE6 (globals 0x1CC) and $4C38 (0x270) both 0.</summary>
     public static bool Outdoors(EclMemory m) => m.Read(m.Profile.Cells.ViewFlag) == 0 && m.Read(GuardCell) == 0;
 
@@ -83,6 +96,7 @@ public static class SotsbPictures
         {
             if (m.BigPictureShown is { } big)
                 m.BigPictureShown = big with { ViewOver = true };
+            LatchSky(m);
             draw3D?.Invoke();
             drawn = true;
         }
@@ -94,7 +108,12 @@ public static class SotsbPictures
     /// The interface redraw <c>tpov_0151:3031</c>: DS:8DB6 := 1, then by the mode DS:67E7: 3, the view redraw while PIC 9
     /// is not loaded and $4C38 = 0; 4, the 3D layout <c>root:1c69</c>, the view redraw while $4C38 = 0 (outdoors the big
     /// picture again), the party list and position line, DS:A4D2 := 0; 2 and 6 the layout and the camp's / loot's PIC;
-    /// 8 and 1 the layout only while DS:A4B8 ≠ 0 `[?]` (not read), the loaded set's first frame; 0 <c>root:19d0</c> `[?]`.
+    /// 8 and 1 the layout only while DS:A4B8 ≠ 0, the loaded set's first frame, the party list and the position line; 0
+    /// <c>root:19d0</c>(1), the full-screen frame (read s173, sotsb13). DS:A4B8 is cleared by the shop
+    /// <c>tpov_0079:0804</c> (mode 1) before its first redraw and set after it, and set by <c>tpov_0066:0060</c> (mode 8)
+    /// and <c>tpov_006c:0c89</c>: only a venue's later redraws draw the layout again. The Client draws those screens
+    /// (the venue's layout and picture, the full-screen frame, <c>Chrome.LineFrame</c>) from their state on every frame,
+    /// so this redraw has nothing to add for them (rule (b) display).
     /// </summary>
     public static void InterfaceRedraw(EclMemory m, bool leftArea)
     {
@@ -120,15 +139,16 @@ public static class SotsbPictures
                 CotabPictures.PicLoaded(m, LootPicture);
                 return;
             default:
-                // 8 and 1: root:1c69 only while DS:A4B8 ≠ 0 [?]; 0: root:19d0 [?]. Neither read: the screen is left as
-                // it is.
+                // 8 and 1: root:1c69 only while DS:A4B8 ≠ 0 (the venues' later redraws), the picture, the party list and
+                // the position line; 0: root:19d0's frame (read s173). The Client's venue and frame screens draw these
+                // from their state every frame: nothing to change here.
                 return;
         }
     }
 
     /// <summary>
     /// The Amiga port's big-picture draw <c>h0:2fbba</c> sends word 19 when the loaded BIGPIC is 117 (0x75) and 20 when
-    /// it is 118 (0x76): tracks 5 and 6 of <c>SECRET.MX</c> (docs/re/sound.md §10.1); null for any other.
+    /// it is 118 (0x76): tracks 5 and 6 of <c>SECRET.MX</c> (docs/re/sound.md section 10.1); null for any other.
     /// </summary>
     public static int? AmigaWord(EclMemory m) => m.BigPicture switch { 0x75 => 19, 0x76 => 20, _ => null };
 
@@ -151,7 +171,9 @@ public static class SotsbPictures
     /// and the gold view box), the party list <c>tpov_0151:07c4</c> (skipped in mode 3 with $4C38 = 0; DS:67EC is now
     /// clear), the position line <c>tpov_0151:316a</c> (skipped in mode 3), the loaded set's first frame at (3, 3)
     /// with flag 1 only while the demo flag DS:67E9 is clear (<c>tpov_0178:0000</c>: no recolour on SotSB), the
-    /// position line again, then DS:A4D2 := 0 and DS:A4C4 := 1 `[?]` (not read). Returns the loaded set whose first
+    /// position line again, then DS:A4D2 := 0 and DS:A4C4 := 1 (read s173: DS:A4D2 is the area
+    /// loop's "redraw the interface" request, tested at <c>tpov_0050:3f05</c> / <c>:0e79</c> and cleared after it; DS:A4C4
+    /// has no reader in the program, so nothing to model). Returns the loaded set whose first
     /// frame is drawn, or null.
     /// </summary>
     public static (string File, byte Id)? ClearBox(EclMemory m, bool demo)

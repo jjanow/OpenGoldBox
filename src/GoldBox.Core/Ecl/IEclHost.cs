@@ -36,7 +36,10 @@ public interface IEclHost
     /// <summary>VMENU (0x15): returns the choice index stored at dst: the 0-based position of the highlighted entry,
     /// for Return, space and Escape alike (0x2D669's position, stored through 002B:0052 at 0x1DA6; DOSBox-X s44).</summary>
     ushort VerticalMenu(string prompt, IReadOnlyList<string> choices);
-    /// <summary>HMENU (0x2B): returns the choice index stored at dst. Shape P; meaning of the index [?].</summary>
+    /// <summary>HMENU (0x2B): returns the choice index stored at dst: the 0-based position of the picked word (the menu
+    /// helper's result: its key's place in the hot-key string, 0 for Return in a one-word menu; PoR 0x8B57, Curse
+    /// <c>tpov_004c:17aa</c>, SotSB <c>tpov_007d:193e</c>, stored by the writer <c>tpov_004c:0d52</c> / <c>tpov_007d:0ec7</c>;
+    /// read s173).</summary>
     ushort HorizontalMenu(IReadOnlyList<string> choices);
     /// <summary>
     /// INPUTNUM (0x0F): the number typed (P: up to 6 characters, asked again until 0..65536; the VM stores the low
@@ -110,13 +113,15 @@ public interface IEclHost
     /// </summary>
     void LoadWallSet(int slot, int? set);
     /// <summary>
-    /// CLOCK (0x34): add minutes to the clock $49C6–$49CC (P). [?] The amount is fetched with an uninitialised operand
-    /// index in the program (stack residue); the VM passes operand 1's value.
+    /// CLOCK (0x34): add minutes to the clock $49C6–$49CC (P). (b) stack residue: the amount is fetched with an
+    /// uninitialised operand index in the program; the VM passes operand 1's value.
     /// </summary>
     void Clock(ushort minutes);
-    /// <summary>CALL (0x2D): built-in routine chosen by the raw address (ids P, effects [?]).</summary>
+    /// <summary>CALL (0x2D): built-in routine chosen by the raw address (ids P; each routine's effect is ported where
+    /// it is handled: <c>EncounterHost.Call</c>, then the Client's <c>ClientPlayer.Call</c>).</summary>
     void Call(ushort routine);
-    /// <summary>PROGRAM (0x38): 0 training hall, 8 end game, 9 camp, else nothing (ids P, effects [?]). After 9 the VM ends the run (P).</summary>
+    /// <summary>PROGRAM (0x38): 0 training hall, 8 end game, 9 camp, else nothing (ids P; the effects in the Client's
+    /// <c>ClientPlayer.Program</c>). After 9 the VM ends the run (P).</summary>
     void Program(ushort program);
     /// <summary>
     /// PROGRAM 9's camp menu (0x3B56 → 0x3B19 → 0x196A0), run by the VM between the script's vectors 2 and 3: true when
@@ -223,16 +228,18 @@ public interface IEclHost
 
     /// <summary>
     /// Curse PROTECT (0x3C, GAME.OVR 0x3B48): the copy-protection check tpov_003f:0118 (the translation-wheel
-    /// question; its operand is loaded but never read), then a redraw (tpov_00ed:2a29). [?] What a wrong answer does
-    /// was not read. Default: passed.
+    /// question; its operand is loaded but never read), then a redraw (tpov_00ed:2a29). A wrong answer shows a line and asks again;
+    /// the third frees two buffers, sets DS:4FC2 = 9, shows a closing line, waits 1000 and halts the program
+    /// (0000:6700; read s173). The Client has no code wheel to ask with. Default: passed.
     /// </summary>
     void CopyProtection() { }
 
     /// <summary>
     /// SotSB ADD EP (0x41, OVR 0x43FF): the message the program shows before it adds the experience, at column 1,
     /// row 17: the whole-party text (OVR 0x43AF) when <paramref name="memberName"/> is null, else the one-member text
-    /// (OVR 0x43DB) with the name; then two START routines (0540:04B9, 0540:0BF7) `[?]` (presumably the press-key
-    /// line and its wait). Display only.
+    /// (OVR 0x43DB, the name, OVR 0x43EC), printed by the window print <c>root:58b9</c> (START 0540:04B9: the box (1, 17)–(38,
+    /// 22) cleared, colour 10, word-wrapped), then <c>root:5ff7</c> (0540:0BF7: Delay(DS:67D6 × 100) ms, the game-speed
+    /// hold; read s173 in sotsb13). No key is asked. Display only.
     /// </summary>
     void ExperienceMessage(string? memberName) { }
 }

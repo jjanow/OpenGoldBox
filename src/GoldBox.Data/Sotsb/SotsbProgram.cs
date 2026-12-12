@@ -22,7 +22,7 @@ public sealed record SotsbProgramOffsets
     /// <summary>The level-stats tables (<see cref="SotsbProgram.LevelTables"/>), or null.</summary>
     public SotsbLevelTables? LevelTables { get; init; }
     /// <summary>The race / class list (race × 14: count, class ids; v1.3: DS:4DFF), races 1..6 in SotSB's codes
-    /// (docs/re/sotsb-program-tables.md §3).</summary>
+    /// (docs/re/sotsb-program-tables.md section 3).</summary>
     public int? ClassesByRace { get; init; }
     /// <summary>The combat map's tables (<see cref="SotsbProgram.CombatMap"/>), or null.</summary>
     public CombatMapOffsets? CombatMap { get; init; }
@@ -34,7 +34,7 @@ public sealed record SotsbProgramOffsets
 }
 
 /// <summary>
-/// DS offsets of SotSB's combat map tables other than the placement ones (docs/re/sotsb-program-tables.md §3; the
+/// DS offsets of SotSB's combat map tables other than the placement ones (docs/re/sotsb-program-tables.md section 3; the
 /// placement offsets are found elsewhere): the direction steps (x at <see cref="Directions"/> + d, y at + 9 + d, as
 /// Curse's; v1.3: DS:1A90), the terrain table (4 bytes per entry; v1.3: DS:1A9E; <see cref="IconCells"/> = terrain + 4·29,
 /// so icon size 0's row holds terrain entries 29 and 30: the count is 31, s160: the program reads those bytes as the
@@ -46,7 +46,7 @@ public sealed record SotsbProgramOffsets
 public sealed record SotsbCombatMapTables(int Directions, int Terrain, int IconCells, int FeatureSteps);
 
 /// <summary>
-/// DS offsets of the tables SotSB's level-stats unit <c>tpov_0164</c> reads (docs/re/sotsb-program-tables.md §4): THAC0
+/// DS offsets of the tables SotSB's level-stats unit <c>tpov_0164</c> reads (docs/re/sotsb-program-tables.md section 4): THAC0
 /// (class × 19 + level), saves (class × 0x5A + level × 5 + save), thief base (level × 8 + skill), thief race (race ×
 /// 8 + skill), thief Dexterity (Dexterity × 5 + skill), and the spell-slot gain tables of classes 0, 3, 4, 5 in the
 /// routine's order (level × 7 + spell level, levels 2..18; the tails of the experience rows, as Curse's).
@@ -165,9 +165,31 @@ public sealed class SotsbProgram
     {
         var texts = SotsbTextCatalog.Sotsb13.Read(Program);
         if (texts.Count > 0)
+        {
             foreach (var (key, word) in ItemWords())
                 texts[key] = word;
+            foreach (var (key, name) in EffectNames())
+                texts[key] = name;
+        }
         return texts;
+    }
+
+    /// <summary>
+    /// The camp Display's effect names (<see cref="SotsbTextCatalog.EffectNameKey"/>: DS:2227 + 38·id, read s173 from
+    /// <c>tpov_00e1:158d</c>) while the entries are string[37]s; empty names left out.
+    /// </summary>
+    public Dictionary<string, string> EffectNames()
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int id = 0; id < 256; id++)
+        {
+            if (Program.PascalString(SotsbTextCatalog.EffectNamesDs + SotsbTextCatalog.EffectNameSize * id,
+                    SotsbTextCatalog.EffectNameSize - 1) is not { } s)
+                break;
+            if (s.Length > 0)
+                names[SotsbTextCatalog.EffectNameKey + id] = s;
+        }
+        return names;
     }
 
     /// <summary>The item name words as text keys <c>Item.Word1</c> … (empty words left out; none when not found).</summary>
@@ -196,7 +218,7 @@ public sealed class SotsbProgram
     public string? PagePrompt() => Program.PagePrompt();
 
     /// <summary>
-    /// Bytes from the piece table back to the sky list: DS:0AD8 − DS:0AA8 (sotsb-view3d.md §2; the redraw
+    /// Bytes from the piece table back to the sky list: DS:0AD8 − DS:0AA8 (sotsb-view3d.md section 2; the redraw
     /// <c>tpov_0174:0034</c> reads DS:0AA8[area word 0x1FA or 0x1FC]). PoR's list sits 102 bytes before, Curse's 80.
     /// </summary>
     public const int SkyListBefore = 0x0AD8 - 0x0AA8;
@@ -210,7 +232,7 @@ public sealed class SotsbProgram
     public const int ExploreCommandLine = 0x198E2;
 
     /// <summary>
-    /// The 3D view's tables (sotsb-view3d.md §2): the wall-piece table found by PoR's structure in the <b>expanded</b>
+    /// The 3D view's tables (sotsb-view3d.md section 2): the wall-piece table found by PoR's structure in the <b>expanded</b>
     /// image (the file is EXEPACKed over it; DS:0AD8, read by the drawers <c>tpov_017e:0429</c> / <c>:0815</c>), the sky
     /// list <see cref="SkyListBefore"/> bytes before it, the explore command line at <see cref="ExploreCommandLine"/>
     /// (null on another overlay). Null when the table is missing or the sky list is not 16 EGA colours.
@@ -303,7 +325,7 @@ public sealed class SotsbProgram
     }
 
     /// <summary>
-    /// The combat map's tables (docs/re/sotsb-party.md §4b "The combat map's offsets"), Curse's reader
+    /// The combat map's tables (docs/re/sotsb-party.md section 4b "The combat map's offsets"), Curse's reader
     /// (<see cref="CotabProgram.CombatMap"/>) at SotSB's places: each DS offset is the immediate of a <c>mov al,[di+imm]</c>
     /// at its place in v1.3's GAME.OVR (only that overlay, by its size), opcode checked, the readers of a table's other
     /// bytes agreeing. Directions <c>tpov_0097:0363</c> (x) and <c>:0378</c> (y = x + 9); terrain <c>tpov_0089:13b5</c>

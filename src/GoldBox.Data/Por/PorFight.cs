@@ -70,7 +70,7 @@ public static class PorFight
     /// the view flag) not 0, for both the tile file (DUNGCOM 0x19 tiles, else WILDCOM 0x21) and the builder.
     /// </summary>
     /// <remarks>SotSB (<c>tpov_0097:094b</c>): the same test on the area word 0x1CC; its outdoor builder
-    /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight has no arena `[?]`.</remarks>
+    /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight would build no arena: (b) unreachable, SotSB has no outdoor fight (sotsb-party.md section 4c).</remarks>
     public static bool DungeonArena(EclMemory memory) =>
         memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             ? memory.Read(memory.Profile.Cells.ViewFlag) != 0

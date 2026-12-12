@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace GoldBox.Data.Dax;
 
 /// <summary>
-/// A DOS picture block ("DaxBlock", docs/re/por-art-formats.md §3): u16 height (px), u16 width (8-px units), i16 x,
+/// A DOS picture block ("DaxBlock", docs/re/por-art-formats.md section 3): u16 height (px), u16 width (8-px units), i16 x,
 /// i16 y, u8 item count, 8-byte CGA map, then the items, each height × width·4 bytes of packed 4-bit EGA indices (high
 /// nibble = left pixel). Items are unpacked to one byte per pixel.
 /// </summary>
@@ -17,7 +17,8 @@ public sealed class DaxPicture
     public int Y { get; }
     /// <summary>The items, each Width × Height EGA indices, row-major.</summary>
     public IReadOnlyList<byte[]> Items { get; }
-    /// <summary>The frame delay from the animation wrapper, when the block had one ([?] unit).</summary>
+    /// <summary>The frame delay from the animation wrapper, in units of 100 ms (por-art-formats.md section 3), when the
+    /// block had one.</summary>
     public uint? Delay { get; init; }
     /// <summary>The 8-byte CGA colour map of the header (kept so the block can be written back).</summary>
     public byte[] Cga { get; init; } = new byte[8];

@@ -67,10 +67,13 @@ public sealed partial class SotsbMusicDriver
         while ((_cmsGroupsUsed & 1 << g) != 0 && g <= 3)
             g++;
         _cmsGroupsUsed |= 1 << g;
+        if (g > 3)
+            UnreachedBranches++; // group 4's records (DS:03E2 + 72..) run into the instruments at DS:042A, which this
+                                 // port keeps apart; three voices take groups 0..2 only: rule (b), unreachable
         for (int k = 0; k < 3; k++)
         {
             int c = g * 3 + k;
-            if (c < 16) // (group 4 would run into the instruments, DS:042A `[?]`: three voices never get there)
+            if (c < 16)
                 Array.Copy(_cmsInstruments, (i & 7) * 18 + k * 6, _cmsChannels, c * 6, 6);
         }
         _cmsGroup[n] = (byte)g;
@@ -233,7 +236,10 @@ public sealed partial class SotsbMusicDriver
         int r = ch * 7, at = i * 7;
         if (ch < 4)
             _sidControl[ch] = (byte)(_sidData[at + 4] << 4);
-        Sid(r + 4, ch < 4 ? _sidControl[ch] : 0); // (a fourth voice: DS:019C.. `[?]`, never reached)
+        if (ch >= 4)
+            UnreachedBranches++; // a fourth voice would read DS:019C.. (the frequency table): the lowest free of 0..2
+                                 // is always found, rule (b)
+        Sid(r + 4, ch < 4 ? _sidControl[ch] : 0);
         Sid(r + 5, ((sbyte)_sidData[at] << 4) + (sbyte)_sidData[at + 1]);
         Sid(r + 6, ((sbyte)_sidData[at + 2] << 4) + (sbyte)_sidData[at + 3]);
     }
@@ -246,7 +252,9 @@ public sealed partial class SotsbMusicDriver
         int ch = (sbyte)_sidChannel[n];
         int inst = (sbyte)_sidInstrument[n];
         int r = ch * 7;
-        Sid(r + 4, ch is >= 0 and < 4 ? _sidControl[ch] : 0); // (past DS:019B: the frequency table `[?]`, never reached)
+        if (ch is < 0 or >= 4)
+            UnreachedBranches++; // past DS:019B (the frequency table): a voice with no SID voice, rule (b) unreachable
+        Sid(r + 4, ch is >= 0 and < 4 ? _sidControl[ch] : 0);
         if (ch < 0 || ch > 2 || volume < 0)
             return;
         int octave = Math.Clamp(note / 12 - 1, 1, 8);
@@ -289,7 +297,8 @@ public sealed partial class SotsbMusicDriver
     }
 
     // 0C9D: mixer all off (7 = FFh, the I/O ports as outputs), 0Dh = AEh (expanded mode, bank A, envelope A shape
-    // 0Eh), the I/O ports 0Eh = 44h and 0Fh = F0h `[?]` (what they drive on the card is not read)
+    // 0Eh), the I/O ports 0Eh = 44h and 0Fh = F0h (the chip's parallel ports, outside its tone, noise, envelope and
+    // mixer paths: written to the chip model, which keeps them and plays nothing from them, rule (b))
     private void AyInit()
     {
         Ay(7, 0xFF);
@@ -326,8 +335,10 @@ public sealed partial class SotsbMusicDriver
         _ayUsed |= 1 << ch;
         int at = (i & 7) * 4;
         Ay(ch + 8, (sbyte)_ayRecords[at + 1]);
-        if (ch < 3) // (a fourth channel: DS:0083, the period table `[?]`, never reached)
+        if (ch < 3)
             _ayShape[ch] = _ayRecords[at + 2];
+        else // a fourth channel would write into DS:0083 (the period table); three voices never get there, rule (b)
+            UnreachedBranches++;
         if (ch != 0)
         {
             Ay(0x0D, (sbyte)_ayShape[0] | 0xB0);
@@ -345,8 +356,12 @@ public sealed partial class SotsbMusicDriver
         if (n > 2)
             return;
         int ch = (sbyte)_ayChannel[n];
-        int shift = (note / 12 - 2) & 0x1F; // `sar ax,cl` (a negative octave: as a 386 masks the count `[?]`; the song's
-                                            // notes are all octave 3 or above)
+        // a negative octave (note < 24) shifts by a count of FEh..: a key-off's note (volume < 0) does, and an 8086
+        // (254 shifts) and a 386 (the count masked to 30) both leave the period's sign fill, 0 for every table entry
+        // (all below 8000h), written to a channel whose tone and noise were just turned off: read, no sound either way
+        if (note / 12 < 2 && volume >= 0)
+            UnreachedBranches++; // a sounding note below octave 2: none in the song, rule (b)
+        int shift = (note / 12 - 2) & 0x1F;
         int period = (short)CovoxTables.Periods[note % 12] >> shift;
         _ayMixer &= (byte)~(1 << ch << 3);
         _ayMixer &= (byte)~(1 << ch);

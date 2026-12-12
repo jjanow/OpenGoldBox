@@ -2,12 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace GoldBox.Data.Module;
 
-// The JSON documents of a module (docs/module-format.md §6–§11). byte[] properties are written as base64.
+// The JSON documents of a module (docs/module-format.md sections 6–11). byte[] properties are written as base64.
 // Raw bytes are authoritative in format 0.x: the engine builds records from `raw`; `fields` is a decoded, read-only
-// view for tools and people (§1.2, §11).
+// view for tools and people (sections 1.2, 11).
 
 /// <summary>
-/// <c>art/amiga/icon-colours.json</c> (docs/module-format.md §10, docs/re/por-art-formats.md §4 "Party icons"): the six
+/// <c>art/amiga/icon-colours.json</c> (docs/module-format.md section 10, docs/re/por-art-formats.md section 4 "Party icons"): the six
 /// bytes the Amiga program's party-icon recolouring reads (hunk 31 +0x210F..+0x2114; byte k: its low nibble is the art
 /// index the low nibble of colour byte k paints, its high nibble the index the high nibble paints), read from the
 /// player's <c>program</c> at import. Written only when they pair the same art indices as the DOS colour pairs moved to
@@ -22,7 +22,7 @@ public sealed record AmigaIconColoursDocument
 }
 
 /// <summary>
-/// <c>art/amiga/cotab-palettes.json</c> (docs/module-format.md §10 "Curse Amiga art", docs/re/cotab-amiga-art.md §3;
+/// <c>art/amiga/cotab-palettes.json</c> (docs/module-format.md section 10 "Curse Amiga art", docs/re/cotab-amiga-art.md section 3;
 /// s142): Curse's Amiga palettes in EGA colour order, 16 × (R, G, B). <see cref="Game"/> is <c>ALWAYS.TLB</c> entry 0,
 /// which the program sets at start-up and after a fight (<c>h0:1d50c</c>, <c>h0:35498</c>), the palette of every art
 /// document; <see cref="Fight"/> is entry 87, which it sets for a fight (<c>h0:35476</c>, from the fight set-up h0:15f02 and two game-mode-5 paths):
@@ -37,7 +37,25 @@ public sealed record CotabAmigaPalettesDocument
 }
 
 /// <summary>
-/// <c>art/amiga/overland-recovery.json</c> (docs/module-format.md §10, docs/re/geo-format.md "The land recovers",
+/// <c>art/amiga/sotsb-font.json</c> (docs/module-format.md section 10, docs/re/sotsb-amiga-art.md section 1; s173): Secret of
+/// the Silver Blades Amiga's text font <c>DISK1/SECRET.FON</c>, 96 glyphs for 0x20–0x7F, 8 rows each (bit 7 the left
+/// pixel), as the character drawer reads it (glyph = (character − 0x20) × 8, Curse's <c>h0:3ec64</c>). Unlike Curse's
+/// <c>CURSE.FON</c>, whose glyphs are all DOS's, it has its own glyphs for 0x24, 0x25, 0x34, 0x3A, 0x3B and 0x40–0x7E;
+/// the Client draws SotSB's text with them under the Amiga art.
+/// </summary>
+public sealed record SotsbAmigaFontDocument
+{
+    public const string RelativePath = "art/amiga/sotsb-font.json";
+
+    /// <summary>The file's size: 96 glyphs × 8 rows.</summary>
+    public const int Size = 768;
+
+    public required int[] Rows { get; init; }
+    public SourceRef? Source { get; init; }
+}
+
+/// <summary>
+/// <c>art/amiga/overland-recovery.json</c> (docs/module-format.md section 10, docs/re/geo-format.md "The land recovers",
 /// Amiga; importer 0.7.42): the Amiga program's land's-recovery tables (hunk 13 +0x2872, recolour hunk 27 +0x7160,
 /// generator +0x72C8), read from the player's <c>program</c> at import (<see cref="Por.PorAmigaOverlandRecovery"/>):
 /// the two tile lists (bit 7: the high sheet), the one colour map (16 Amiga tile pens), the view squares before and
@@ -85,7 +103,7 @@ public sealed record AmigaOverlandRecoveryDocument
 }
 
 /// <summary>
-/// <c>art/amiga/text-pens.json</c> (docs/module-format.md §10, docs/re/por-art-formats.md §4 "Text font"): for each DOS
+/// <c>art/amiga/text-pens.json</c> (docs/module-format.md section 10, docs/re/por-art-formats.md section 4 "Text font"): for each DOS
 /// text colour 0–15, the screen pen the Amiga program draws that text in with its text font (<c>art/amiga/poolrad/0/8</c>);
 /// the second pass, one pixel to the right, takes the next pen. Pens are registers 16–31 (the font PNG's palette).
 /// Read from the player's <c>program</c> at import (<see cref="Por.PorAmigaText"/>).
@@ -127,7 +145,7 @@ public sealed record SourceRef
     public int? Block { get; init; }
 }
 
-/// <summary>Game-specific facts about a resource that are VM state, not part of its key (PoR: the disk, §2).</summary>
+/// <summary>Game-specific facts about a resource that are VM state, not part of its key (PoR: the disk, section 2).</summary>
 public sealed record ResourceMeta
 {
     public int? Disk { get; init; }
@@ -144,7 +162,7 @@ public sealed record KeyRef
     public ResourceKey ToKey() => new(ResourceKey.ParseKind(Kind), Bank, Id);
 }
 
-/// <summary><c>scripts/&lt;bank&gt;/&lt;id&gt;.json</c>, the sidecar of the bytecode file (§8).</summary>
+/// <summary><c>scripts/&lt;bank&gt;/&lt;id&gt;.json</c>, the sidecar of the bytecode file (section 8).</summary>
 public sealed record ScriptSidecar
 {
     /// <summary>The container prefix the loader drops (PoR: 88 13 = 0x1388).</summary>
@@ -159,7 +177,7 @@ public sealed record MapRaw
     public byte[]? Header { get; init; }
 }
 
-/// <summary><c>maps/&lt;bank&gt;/&lt;id&gt;.json</c> (§7).</summary>
+/// <summary><c>maps/&lt;bank&gt;/&lt;id&gt;.json</c> (section 7).</summary>
 public sealed record MapDocument
 {
     public int Width { get; init; }
@@ -180,7 +198,7 @@ public sealed record RecordDocument
     public required byte[] Raw { get; init; }
 }
 
-/// <summary><c>records/itemLists|treasureLists|effectLists/&lt;bank&gt;/&lt;id&gt;.json</c> (§11).</summary>
+/// <summary><c>records/itemLists|treasureLists|effectLists/&lt;bank&gt;/&lt;id&gt;.json</c> (section 11).</summary>
 public sealed record RecordListDocument
 {
     public int RecordSize { get; init; }
@@ -190,7 +208,7 @@ public sealed record RecordListDocument
     public SourceRef? Source { get; init; }
 }
 
-/// <summary><c>records/monsters/&lt;bank&gt;/&lt;id&gt;.json</c> (§11).</summary>
+/// <summary><c>records/monsters/&lt;bank&gt;/&lt;id&gt;.json</c> (section 11).</summary>
 public sealed record MonsterDocument
 {
     public JsonObject? Fields { get; init; }
@@ -209,7 +227,7 @@ public sealed record ItemTypeDocument
     public required byte[] Raw { get; init; }
 }
 
-/// <summary><c>records/itemTypes.json</c> (§11): PoR's <c>ITEMS</c>.</summary>
+/// <summary><c>records/itemTypes.json</c> (section 11): PoR's <c>ITEMS</c>.</summary>
 public sealed record ItemTypesDocument
 {
     public const string RelativePath = "records/itemTypes.json";
@@ -228,7 +246,7 @@ public sealed record ItemTypesDocument
 }
 
 /// <summary>
-/// Labels for the item types' usability mask (byte 13, §11): a class may use a type when the mask ANDed with the sum of
+/// Labels for the item types' usability mask (byte 13, section 11): a class may use a type when the mask ANDed with the sum of
 /// its classes' bits is not 0.
 /// </summary>
 public sealed record ItemClassBitsDocument
@@ -257,7 +275,7 @@ public sealed record ItemClassBitsSource
     public int Names { get; init; }
 }
 
-/// <summary><c>areas/&lt;id&gt;.json</c> (§6).</summary>
+/// <summary><c>areas/&lt;id&gt;.json</c> (section 6).</summary>
 public sealed record AreaDocument
 {
     public int Id { get; init; }
@@ -273,12 +291,12 @@ public sealed record AreaDocument
     public bool NoWrapOffMap { get; init; }
     /// <summary>The overland this area shows in its <c>overland-tiles</c> view, or null.</summary>
     public AreaOverland? Overland { get; init; }
-    /// <summary>Notes on how the fields were derived, with [?] where they are guesses.</summary>
+    /// <summary>Notes on how the fields were derived, saying where a field may be incomplete.</summary>
     public string? Notes { get; init; }
 }
 
 /// <summary>
-/// An area's place on the module's overland (§6; the table is <see cref="OverlandDocument.RelativePath"/>): the column
+/// An area's place on the module's overland (section 6; the table is <see cref="OverlandDocument.RelativePath"/>): the column
 /// where the area's x = 0 sits.
 /// </summary>
 public sealed record AreaOverland
@@ -289,7 +307,7 @@ public sealed record AreaOverland
     public string? Name { get; init; }
 }
 
-/// <summary>One frame of a picture (§10): the PNG holds its items stacked top to bottom.</summary>
+/// <summary>One frame of a picture (section 10): the PNG holds its items stacked top to bottom.</summary>
 public sealed record ArtFrame
 {
     public int Width { get; init; }
@@ -297,14 +315,15 @@ public sealed record ArtFrame
     public int Items { get; init; }
     public int X { get; init; }
     public int Y { get; init; }
-    /// <summary>The animation wrapper's delay ([?] unit), when the block is an animation.</summary>
+    /// <summary>The animation wrapper's delay, in units of 100 ms (PoR's menu routine 0x2CC8C, por-art-formats.md
+    /// section 3), when the block is an animation.</summary>
     public uint? Delay { get; init; }
     /// <summary>The DOS header's CGA colour map (8 bytes), kept for the round trip.</summary>
     public byte[]? Cga { get; init; }
 }
 
 /// <summary>
-/// <c>art/&lt;variant&gt;/&lt;container&gt;/&lt;bank&gt;/&lt;id&gt;.json</c> (§10): a picture (<see cref="Frames"/>, pixels in
+/// <c>art/&lt;variant&gt;/&lt;container&gt;/&lt;bank&gt;/&lt;id&gt;.json</c> (section 10): a picture (<see cref="Frames"/>, pixels in
 /// <c>&lt;id&gt;.png</c>, or <c>&lt;id&gt;/&lt;frame&gt;.png</c> for an animation) or a data block that is not a picture
 /// (<see cref="Raw"/>: the font, WALLDEF wall-set records).
 /// </summary>
@@ -318,12 +337,12 @@ public sealed record ArtDocument
     /// item shape (8X8D: two 8×8 wall tiles per 16×8 item; the 24×24 combat tiles two per 48×24 item).
     /// </summary>
     public int? PackedTiles { get; init; }
-    /// <summary>Amiga art: which of the program's five 16-colour tables the PNG palette was taken from (§10).</summary>
+    /// <summary>Amiga art: which of the program's five 16-colour tables the PNG palette was taken from (section 10).</summary>
     public int? PaletteTable { get; init; }
     /// <summary>
     /// <c>dos</c>: a variant's picture laid out as the DOS block of the same id (frames, sizes, items, positions, XOR
     /// deltas, the EGA colour order and DOS's see-through index), only its palette and pixels its own (Curse's Amiga
-    /// art, §10). Null: the variant's own layout (PoR's Amiga art).
+    /// art, section 10). Null: the variant's own layout (PoR's Amiga art).
     /// </summary>
     public string? Layout { get; init; }
     public SourceRef? Source { get; init; }
@@ -337,7 +356,7 @@ public sealed record ArtDocument
         name.Length > 1 && char.IsAsciiDigit(name[^1]) ? (name[..^1], name[^1] - '0') : (name, 0);
 }
 
-/// <summary><c>rules/program.json</c> (§12): the program's data segment and the DS offsets of its tables.</summary>
+/// <summary><c>rules/program.json</c> (section 12): the program's data segment and the DS offsets of its tables.</summary>
 public sealed record ProgramRulesDocument
 {
     public const string RelativePath = "rules/program.json";
@@ -353,7 +372,7 @@ public sealed record ProgramRulesDocument
 
 /// <summary>
 /// The 3D view's program tables: inside <c>rules/program.json</c> (PoR), or alone as <c>rules/view.json</c> for a game
-/// whose other program tables are not located (Curse, §16.1).
+/// whose other program tables are not located (Curse, section 16.1).
 /// </summary>
 public sealed record ViewTablesDocument
 {
@@ -379,8 +398,8 @@ public sealed record ViewTablesDocument
 }
 
 /// <summary>
-/// <c>rules/overlandPicture.json</c> (Curse, §16.1): the overland marker's places on the big picture BIGPIC 121
-/// (docs/re/cotab-ecl.md §5b): an 8 × 8 cell of colour 15 at column <see cref="Columns"/>[i], row <see cref="Rows"/>[i]
+/// <c>rules/overlandPicture.json</c> (Curse, section 16.1): the overland marker's places on the big picture BIGPIC 121
+/// (docs/re/cotab-ecl.md section 5b): an 8 × 8 cell of colour 15 at column <see cref="Columns"/>[i], row <see cref="Rows"/>[i]
 /// (screen cells) for the location index i in the VM cell <see cref="IndexCell"/>; read from START.EXE's data segment.
 /// </summary>
 public sealed record OverlandPictureDocument
@@ -402,7 +421,7 @@ public sealed record OverlandPictureSource
     public int Rows { get; init; }
 }
 
-/// <summary><c>text/&lt;lang&gt;.json</c> (§13): program strings by key, the spell names and the page prompt.</summary>
+/// <summary><c>text/&lt;lang&gt;.json</c> (section 13): program strings by key, the spell names and the page prompt.</summary>
 public sealed record TextDocument
 {
     public const string RelativePath = "text/en.json";
@@ -412,7 +431,7 @@ public sealed record TextDocument
 }
 
 /// <summary>
-/// <c>rules/overland.json</c> (§6, §12): an overland tile map, row-major, values as stored (PoR: 1-based tile numbers,
+/// <c>rules/overland.json</c> (sections 6, 12): an overland tile map, row-major, values as stored (PoR: 1-based tile numbers,
 /// the program draws value − 1), and its special locations in stored order (the rules key them by 1-based index).
 /// </summary>
 public sealed record OverlandDocument
@@ -428,7 +447,7 @@ public sealed record OverlandDocument
 }
 
 /// <summary>
-/// <c>rules/overland.json</c> "recovery" (§6): two tile lists (sheet item numbers, bit 7 the high sheet) recoloured by
+/// <c>rules/overland.json</c> "recovery" (section 6): two tile lists (sheet item numbers, bit 7 the high sheet) recoloured by
 /// <see cref="From"/> → <see cref="ToA"/> / <see cref="ToB"/> (16 EGA colours each), the view's top-left overland square
 /// before the frames and after them, and one top-left square per animated frame (their count is the frame count).
 /// </summary>

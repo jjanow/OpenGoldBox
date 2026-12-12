@@ -381,14 +381,14 @@ public sealed class CreatureLayout
     });
 
     /// <summary>
-    /// Secret of the Silver Blades v1.30, 439 bytes (docs/re/sotsb-party.md §1). Each field is pinned by the program:
+    /// Secret of the Silver Blades v1.30, 439 bytes (docs/re/sotsb-party.md section 1). Each field is pinned by the program:
     /// most by SotSB's import of a Curse character <c>tpov_00f8:13c3</c> (Curse offset → SotSB offset, field by field),
     /// the rest by the $7C00 view reader / writer (OVR 0x9830 / 0x9D20), the party handlers in <c>tpov_0050</c>, the
     /// saving throw <c>tpov_0145:1137</c>, the to-hit <c>:0fcd</c>, the hit <c>tpov_0151:2953</c>, ADD EP, the NPC loader
     /// <c>tpov_00f8:22e6</c> / <c>:2676</c>, the round start <c>tpov_00c9:0000</c>, the damage <c>:014c</c> and the attacks
     /// <c>:11dd</c>. Fields no read routine places (Curse's undead-turn row, creature type, type flags, item
-    /// count, cure-disease count and script flags; bytes 0x6D, 0xF2, 0x15D–0x160, 0x1A5) are absent and throw
-    /// <see cref="CreatureFieldException"/> `[?]`. Seven class levels (no monk) and seven old levels after them. The
+    /// count, cure-disease count and script flags; bytes 0x6D, 0xF2, 0x15D–0x160, 0x1A5) are absent (no SotSB routine reads them)
+    /// and throw <see cref="CreatureFieldException"/>. Seven class levels (no monk) and seven old levels after them. The
     /// race byte is SotSB's own numbering (the import renumbers Curse's).
     /// </summary>
     public static CreatureLayout Sotsb { get; } = new("SotSB", 0x1B7, new Dictionary<CreatureField, CreatureSlot>
@@ -399,7 +399,7 @@ public sealed class CreatureLayout
         [CreatureField.StrengthExceptional] = S(0x01C), // the strength code tpov_0151:11fe (Str 18); import 0x1C
         [CreatureField.StrengthExceptionalPermanent] = S(0x01D), // import: Curse 0x1D → 0x1D
         [CreatureField.SpellsMemorised] = S(0x01E, 75), // writer 0x1B–0x65 → 0x1E–0x68; SPELL tpov_0050:32ba i = 0..0x4A
-        [CreatureField.SpellPrepHours] = S(0x069),    // Curse's 0x72: set by the camp's memorise tpov_00e1:0023, cleared by :05c9, the rest's prep ticks tpov_010c:0b8e / :0c3f (sotsb-town.md §2)
+        [CreatureField.SpellPrepHours] = S(0x069),    // Curse's 0x72: set by the camp's memorise tpov_00e1:0023, cleared by :05c9, the rest's prep ticks tpov_010c:0b8e / :0c3f (sotsb-town.md section 2)
         [CreatureField.Thac0Base] = S(0x06A),         // import: Curse 0x73 → 0x6A
         [CreatureField.Race] = S(0x06B),              // view 0x72; CHKPARTY 0x72; tpov_0164:0cf9 (6 = human); import renumbers Curse's 0x74
         [CreatureField.Class] = S(0x06C),             // view 0x73; PSURPRISE (4 / 10); import: Curse 0x75
@@ -436,7 +436,7 @@ public sealed class CreatureLayout
         [CreatureField.ItemUsability] = S(0x130),     // import: Curse 0x12B
         [CreatureField.HpRolled] = S(0x131),          // import: Curse 0x12C
         [CreatureField.ClericSlots] = S(0x132, 5),    // import: Curse 0x12D, 5 (0x137–0x138: levels 6 / 7, cleared by tpov_0164:062c below Wis 17 / 18)
-        [CreatureField.DruidSlots] = S(0x139, 5),     // import: Curse 0x132, 5 (0x13E–0x146 [?])
+        [CreatureField.DruidSlots] = S(0x139, 5),     // import: Curse 0x132, 5 (0x13E–0x146: no routine names or writes them; sotsb-party.md section 1)
         [CreatureField.MageSlots] = S(0x147, 5),      // import: Curse 0x137, 5 (0x14C–0x14D: levels 6 / 7, cleared by tpov_0164:07be below Int 12 / 14)
         [CreatureField.XpBase] = S(0x14E, 2),         // view 0xF7; import: Curse 0x13C
         [CreatureField.XpPerRolledHp] = S(0x150),     // view 0xF9; import: Curse 0x13E

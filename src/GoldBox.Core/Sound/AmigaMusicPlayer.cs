@@ -13,13 +13,13 @@ public interface IPaulaRegisters
 }
 
 /// <summary>
-/// Pool of Radiance Amiga v1.0's music player (hunk 27 +0x78A0 … +0x831E, docs/re/sound.md §5.2), run on a copy of its
+/// Pool of Radiance Amiga v1.0's music player (hunk 27 +0x78A0 … +0x831E, docs/re/sound.md section 5.2), run on a copy of its
 /// data hunk (<see cref="AmigaSoundImage.Music"/>) placed at <see cref="Base"/> with its relocations applied, so the
 /// pointers it copies, adds to and indexes behave as in the program (including the one-shot repeat pointer read past
 /// its table for voices 1–3). Each routine below names its program address; voice fields sit at
 /// 0x1750 + field + voice as in the program. <see cref="Tick"/> is the vertical-blank call (+0x78B2) and writes the
 /// same registers in the same order as the program (checked against the program under emulation, AmigaSoundProgramTests).
-/// The arpeggio, portamento and slide paths are not reached by any song of the game (docs §5.2) and are unchecked.
+/// The arpeggio, portamento and slide paths are not reached by any song of the game (docs section 5.2) and are unchecked.
 /// </summary>
 public sealed class AmigaMusicPlayer
 {
@@ -53,7 +53,10 @@ public sealed class AmigaMusicPlayer
     /// <summary>The data hunk as the player has it now (its samples are what AUDxLC points at).</summary>
     public ReadOnlySpan<byte> Memory => _m;
 
-    /// <summary>The sample byte at <paramref name="address"/>: the data hunk's, or 0 for chip memory outside it `[?]`.</summary>
+    /// <summary>The sample byte at <paramref name="address"/>: the data hunk's, or 0 for chip memory outside it. The songs
+    /// point outside only for the one-word repeat loop at chip address 0 or 2 (sound.md section 5, "Output"): two bytes
+    /// of low memory, zeros under Kickstart 1.3 in FS-UAE (D, silence once the one-shot part has played): rule (b),
+    /// played as 0.</summary>
     public sbyte SampleAt(int address)
     {
         int o = address - Base;
@@ -558,7 +561,9 @@ public sealed class AmigaMusicPlayer
         for (int k = _m[Speed]; k >= 0; k--)
             div += _portaLen;
         if (div != 0)
-            W(SlideStep, W(SlideStep) / div); // `[?]` 0 would trap on the 68000; unreachable (length 0 snaps)
+            W(SlideStep, W(SlideStep) / div); // never 0: a length of 0 snaps above, and (speed 0..15 + 1) × length
+                                               // 1..15 is 1..240, so the byte sum does not wrap (the 68000's divide by
+                                               // zero cannot happen; no song reaches this path, section 5.2)
         int b = W(BasePeriod + L(V2));
         b = _m[SlideDir] != 0 ? b - W(SlideStep) : b + W(SlideStep);
         W(BasePeriod + L(V2), b);

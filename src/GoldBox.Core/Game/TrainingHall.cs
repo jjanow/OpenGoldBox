@@ -361,7 +361,7 @@ public static class TrainingHall
         // The coin words by the layout; a k past them reads on through the record as the program does.
         int at = c.OffsetOf(Money.Coins) + 2 * k;
         if (at < 0 || at + 1 >= c.Record.Length)
-            throw new InvalidOperationException($"training payment reads past the record (coin {k}) [?]");
+            throw new InvalidOperationException($"(b) degenerate: training payment reads past the record (coin {k}); the memory after it is not modelled");
         return at;
     }
 }

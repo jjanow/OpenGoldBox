@@ -174,6 +174,8 @@ DS:70C8 + 256·k string slots; index from 1), and leaves the program counter on 
   position. A variadic tail is a second call and starts again at slot 1. A type-0x80 text of length 0 gives an empty
   slot. Type 0x81 reads the text from VM memory (0x87CE): one character per cell (low byte of each word cell, or each
   byte in the script area) until a cell that is 0; the address $6B00 instead gives the current character's name.
+  The region is that of the first address (a special address gives an empty text); the cell count is a byte, so the
+  text is cut at 255 characters and, with no 0 among the 256 cells, the reader never returns (read s173).
 
 ## Instructions and control flow
 
@@ -254,8 +256,10 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
 - **ADD/SUB/DIV/MUL** (one handler, 0xEE9): v1 and v2 are 16-bit values. ADD = v1 + v2, SUB = **v2 − v1**, DIV =
   v1 / v2 (unsigned, quotient only), MUL = low 16 bits of v1 · v2; ADD/SUB wrap at 16 bits. The 16-bit result goes
   through the VM writer, so a destination in the script area keeps the low byte. **DIV by 0** executes an 8086 `div`
-  by zero (CPU interrupt 0; with Turbo Pascal's default handler that is run-time error 200, handler not traced
-  `[?]`). No v1.3 script divides by an immediate 0; computed divisors not checked.
+  by zero (CPU interrupt 0). The only INT 0 vector set in START.EXE and GAME.OVR is the Turbo Pascal start-up's (START
+  0xACD8, read s173; the exit code at 0xADD5 restores it), so the game ends with "Runtime error 200", as Curse's divide
+  does (`cotab-after-combat.md`). The VM stops with a fault. No v1.3 script divides by an immediate 0; computed
+  divisors not checked.
 - **RANDOM** (0xF7A): n = low byte of v; if n < 255 then n = n + 1; result = Random(n) (Turbo Pascal System.Random,
   START.EXE 0xC140), i.e. **0..v inclusive for v < 255, 0..254 for v = 255**; stored as a byte value. Random(n) =
   (high word of the new seed) mod n, seed = seed · 0x08088405 + 1 (32-bit), RandSeed at DS:4428 (low) / DS:442A
@@ -316,7 +320,7 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   - The local is the high byte of the stack word just below the handler's frame, i.e. whatever the previous
     handler left there. GOSUB (0xE57) leaves the word it passed to the GOSUB push: AL = 1 and AH = 0 (the operand
     loader returns with AH = 0 after a type-1 operand). So **after GOSUB the index is 0**. Other handlers leave other
-    values `[?]` (an IF that skips leaves part of a far return address).
+    values (an IF that skips leaves part of a far return address): stack residue, rule (b); the VM takes index 0 and logs it.
   - The fetch reads operand k at type DS:7005+k, low byte DS:7085+k, high byte DS:7045+k. **Index 0** therefore reads
     type DS:7005, which nothing writes (0), and low byte DS:7085, which is the high byte of operand slot 64. That
     slot is written only by an instruction that loads 64 operands (none in v1.3), so the amount is 0.
@@ -388,7 +392,8 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   (hunk 16 +0x2C3E) whatever the key, as DOS. The list routine's keys (hunk 13 +0x2E88–0x2F44): keypad 8 / 2 move the
   highlight (wrapping in the window; DOS keypad 7 / 1), keypad 9 / 3 page while Prev / Next show (DOS PgUp / PgDn),
   N / P page, Escape (and E only as an Exit word's hotkey) returns no entry, a click on a row lights it and a second
-  click picks it. FS-UAE (disk A's save A, a step's VMENU as the DOS tests' menus): nine entries under a one-row prompt
+  click picks it. Client (s173, `ExploreScreen.ListAnswer` under Amiga art): keypad 8 / 2 and the top row's 8 / 2
+  move (the routine compares '8' / '2'), keypad and top-row 7 / 1 and Home / End do nothing; Up / Down still move. FS-UAE (disk A's save A, a step's VMENU as the DOS tests' menus): nine entries under a one-row prompt
   ("PICK ONE:"), rows 18–22, "NEXT" from column 1 (N in pen 16, the rest 28), the lit row the list routine's bar;
   keypad 2 / 8 wrap in the window (keypad 2 × 4 → ECHO, once more back on ALPHA, keypad 8 → ECHO); keypad 3 →
   ECHO–INDIA with INDIA lit, "PREV"; keypad 9 back; A and E nothing; P → ALPHA–ECHO with BRAVO lit; Escape stores the
@@ -487,7 +492,7 @@ list read from the heap): CLRMON + LOADMON 2, 6, 2 gave six identical records af
 8, DS:4435 = 6, DS:6F83 = 9, DS:84E7 = 1, and colour bytes that are exactly the first five 1d6 rolls from the RandSeed
 at the menu, in the order 0xC1, 0xC2, 0xC3, 0xC5, 0xC6 (race 0 keeps 0xC0 = 0).
 
-**CLRMON** (0x1FA3): DS:4435 = 0, DS:84E7 = 0, DS:6F83 = 8 (first monster icon slot), the 28 bytes of money at
+**CLRMON** (0x1FA3): DS:4435 = 0, DS:84E7 = 0, DS:6F83 = 8 (first monster icon slot; the script init sets it to 8 too, 0x76C3, so every ECL run starts there), the 28 bytes of money at
 DS:67F4 zeroed, the treasure item list DS:6810 freed. The monster records stay in the list (Lee says the same).
 
 **ENCMENU** (0x2C3E), operands: sprite, distance, close-up, destination a, five reactions (for combat, wait, flee,
@@ -629,7 +634,7 @@ changes to a character; see WHO). With a full party the morale lands on whoever 
 **SPELL v, a1, a2** (0x3949). Lee: "no-op in practice"; the program shows why. Both destinations are taken as the
 **low byte only** of their raw fields (`mov [bp−9], al`), so the writes go to $00xx, which is outside every VM
 area (ignored, except the special cells $00B1/$00B8/$00B9/$00FB/$00FC). The search: the "found" byte [bp−8] is
-never initialised; the party loop runs only while it is 0 (stack residue `[?]`). When it runs, it scans the
+never initialised; the party loop runs only while it is 0 (stack residue, rule (b); `EclVmPolicy` picks it). When it runs, it scans the
 **first** list member only: index i = 1, 2, … compares record byte 0x17 + i with the low byte of v; a match stops
 the scan, and after i = 0x52 the index becomes 255 and the scan stops too, both by setting "found", which also ends
 the member loop. Then VM write ($00 | low(a1)) = i, VM write ($00 | low(a2)) = member count (1 after one member;
@@ -744,8 +749,9 @@ with one roll per item (RandSeed).
   the frame one cell outside); the text box's clear (0x7E63 on the box) does not reach row 23. Client:
   `ClientPlayer.ScreenGlyphs`, drawn last by `ExploreScreen`, row 24 cleared when a menu, key or text prompt or the
   command line comes (`BottomRowDrawn`), the window's frame cells by EXIT (`TextHome`); tests in `RuneTextTests`.
-  `[?]` When the program draws the other frame cells and the party list again (a full redraw, START 0x3379, or the
-  party list 00BA:0767) is not followed: the Client keeps those glyphs until the next area command.
+  When the program draws the other frame cells and the party list again (a full redraw, START 0x3379, or the party
+  list 00BA:0767) is not followed, since no v1.3 script draws there (above): the Client keeps those glyphs until the
+  next area command.
   **Amiga v1.0** (P; Amiga `program`, hunks numbered from 0 in file order; no emulator run): the runes come from
   a disk font of their own, `protect.font` (disk A, `fonts/protect.font` and `fonts/protect/8`), not from the text
   font (`poolrad.font`, used for everything else). Start-up opens both with OpenDiskFont (hunk 1 +0x1C4 / +0x1D4 from
@@ -770,7 +776,7 @@ with one roll per item (RandSeed).
   (`ExploreScreen`); Original DOS, or a module without the font, keeps the DOS font's glyphs in colour 15. The line
   still ends on 0 or 255 (DOS is the rules reference); the text around it is the Amiga text font under Amiga only
   (docs/re/por-art-formats.md section 4 "Text font"). Tests: `PorAmigaArtTests` (the reading, the font against DOS block 201),
-  `AmigaRuneTests`. `[?]` Not seen in an Amiga emulator.
+  `AmigaRuneTests`. Read only (s173: the reading above is complete), not run in an Amiga emulator.
   **Amiga CLEARBOX and EXIT's redraw** (P): CLEARBOX (0x3D: hunk 16 +0x4FC4 → +0x47AE) adds 1 to the VM's PC (hunk
   32 +0xB4, the opcode's step, as DELAY in the opcode table), blanks (1, 1)–(15, 15) through the box blank (hunk
   25 +0x197A, the copy of START 0x4047: SetAPen(0), SetDrMd(JAM1), RectFill of pixels (8, 8)–(127, 127)) and sets
@@ -1000,7 +1006,7 @@ read). Several are written by the scripts but ignored by the DOS program.
   there.
 - **$C059 in v1.3**: ECL4 block 10 vector 4 saves `[$C059]` into $4A16 when $4A00 = 0, and vector 0 writes $4A16 back
   to $C059 right before NEWECL, whose script init resets DS:6F68. So the residue only ends up in $4A16 (saved with
-  the game); it has no visible effect. That SAVE's residue comes from LOADFILES/LOADPIECES' deeper calls `[?]`.
+  the game); it has no visible effect. That SAVE's residue comes from LOADFILES/LOADPIECES' deeper calls (rule (b)).
 
 **$6B00-area redirection** (program read). "Record" = the current character's record (far pointer
 DS:5D92; offsets as in `character-format.md`). A **read** tries the list in routine 0x7C8F first and falls back to the
@@ -1214,20 +1220,13 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
 ## Open `[?]` (DOSBox trace items marked T)
 
 - The fight's actions and the loot / shop / temple details (`combat-format.md` "Open").
-- TREASURE's item maker 0x25C99; the item type for a second roll of 48/49 (0 at all seven v1.3 sites sampled,
-  `item-format.md`).
-- The icon slot DS:6F83 before the first CLRMON.
+- TREASURE's item maker 0x25C99 is read (`item-format.md`); the item type for a second roll of 48/49 is settled by
+  rule (b) (stack residue, 0 at all seven v1.3 sites sampled and in modules).
 - COMBAT's $6DC1 limit is not discriminated by a capture (the distance was already within the view).
 - Program-side random draws: the rest loop and the door menu follow their read rules (door model
   `GoldBox.Core.Doors`, `geo-format.md`); the comparison harness still searches the door draw counts.
-- PARTYSTR reads the level bytes as signed in the record; whether the routine treats −1 as −1 is not read (the VM
-  reads them unsigned; party members never hold −1).
 - The forward-step key sets $6DD5 only when the face ahead is not impassable (0x16D58, "Steps, doors and script
   switches", `DoorMap.LeavesMap`); the comparison harness applies it from the map planes. Not checked in
   DOSBox (no capture steps into an edge wall); program read only.
 - The meanings of the record bytes in the redirection table that `character-format.md` names differently from Lee.
-- CLOCK when the previous handler is not GOSUB: the operand index is other stack residue `[?]` (never in v1.3).
-- Stack residue outside COMPARE: what an undefined read returns in other handlers (e.g. block 10's `SAVE [$C059]`,
-  after LOADFILES/LOADPIECES) and what an unknown operand type's value fetch returns. The VM uses
-  `EclVmPolicy.UndefinedValue` and logs it; no v1.3 outcome depends on it.
 - Unreferenced data runs (10 single bytes) — padding or dead tables.

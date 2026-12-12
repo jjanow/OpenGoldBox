@@ -277,9 +277,13 @@ byte to the script.
 - `a = 127` loads WALLDEF block **0** into slot 1. Only `WALLDEF3/0`, New Phlan's three-block set, uses this.
 - `255` leaves a slot empty (its cache entry is cleared).
 - When two area flags are both set, only `a` → slot 1 and `c` → slot 3 are loaded. This is how a two-block WALLDEF in
-  slot 1 can fill slots 1–2 (talonius `mapGraphics1/2`; coab `field_1CE/1D0`) `[?]` which areas set the flags.
+  slot 1 can fill slots 1–2 (talonius `mapGraphics1/2`; coab `field_1CE/1D0`). The flags are $49E7 / $49E8
+  (LOADPIECES, ecl-format.md); a scan of every ECL block (`ecl.py dis`, s173) finds two areas that set both: ECL4
+  block 10 (`SAVE #1` to both at $9A72 / $9A78, then `LOADPIECES #21, #22, #20` at $9A85) and ECL5 block 6 ($9C5A /
+  $9C60, then `LOADPIECES #24, #25, #1` at $9C6D); ECL4 10 at $9932 / $9938 and ECL5 6 and 7 clear them.
 - Scripts can also load a set by writing a value > 0x80 to VM words $322/$324/$326, which loads WALLDEF id (value & 0x7F)
-  into slot 1/2/3 (talonius `eclmenu.pas`) `[?]`.
+  into slot 1/2/3 (talonius `eclmenu.pas`): no v1.3 script writes $322 / $324 / $326 (the same s173 scan), so this
+  path is unreachable in PoR (b); the engine does not model it.
 
 The map itself is loaded by **0x21 LOAD FILES m, _, _** (GEO block id `m`; 255/127 = none) when the area is a 3D area.
 One script may load several maps (see the table).
@@ -292,7 +296,8 @@ One script may load several maps (see the table).
   `i*10+1 … i*10+k`, with id 0 counted as 10 (so 101–103). On load, symbol numbers ≥ 45 are shifted to the slot's symbol
   range (the 3D-view spec will cover this).
 - The 156-byte layout of one wall (10 pieces for the near/middle/far rows) belongs to the 3D renderer spec. DrEvil
-  `WALLDEF.md` documents it; we have not verified it `[?]`.
+  `WALLDEF.md` documents it; verified by use: the renderer built on it matches DOSBox-X pixel for pixel (view3d.md,
+  status line: 9 views).
 
 ## Maps and areas (PoR v1.3)
 
@@ -300,8 +305,8 @@ The digit in `GEO<n>.DAX` is the disk number. Block ids are unique across all ei
 unused. In the table:
 
 - "Loaded by" and "LOAD PIECES" come from `geo.py refs`. It is a byte-pattern scan for opcodes 0x21/0x37 with three
-  immediate operands, not a disassembly: it can miss computed operands and could false-match. `[?]` marks blocks where it
-  found nothing.
+  immediate operands, not a disassembly: it can miss computed operands and could false-match. It found every block below (none is marked), and the save
+  A check reads block 20's `LOADPIECES #2, #4, #1` in the disassembly (`ecl.py dis`, save-format.md).
 - "FAQ check" refers to the "Verification" section.
 
 | GEO file | id | Area (Lee's FAQ section) | Loaded by ECL block | LOAD PIECES (slot 1, 2, 3) | FAQ check |
@@ -337,8 +342,8 @@ unused. In the table:
 | GEO8 | 32 | Kuto's Well catacombs | 29 | 18, 17, 1 | yes |
 
 - Every WALLDEF id in the table exists in the same-numbered WALLDEF file, and every 8X8D block the pairing rule asks for
-  exists. ECL 10's middle operand (22) names no block; this fits the two-flag rule above (21 fills slots 1–2, 20 goes to
-  slot 3) `[?]`.
+  exists. ECL 10's middle operand (22) names no block; it is never read: the script sets both flags right before
+  (ECL4 block 10 $9A72 / $9A78, s173 scan), so 21 fills slots 1–2 and 20 goes to slot 3 (the two-flag rule above).
 - ECL blocks 8 and 11 (Lee: the council and the training hall in New Phlan) and 19 (the overland wilderness script) have
   no map of their own.
 - In the ECL/GEO ids, 0–32 identify an area, and most areas use the same number for script and map (DrEvil's
@@ -627,8 +632,8 @@ depend on DS:4A1E:
 - **CGA (0, 0x65F8–0x6768):** 4 pixels a byte, 2 bits each (masks DS:25ED: C0 30 0C 03, the leftmost first). Colour
   x's CGA value is nibble x of the +9 map (0x46BB: byte x >> 1, the high nibble for an even x); its bits at pixel k are
   DS:25FA[v × 4 + k] = v << (6 − 2k). A pixel holding from[c]'s value takes to[c]'s; in the random mode only when
-  Random(4) = 0, drawn per matching pixel. Two colours with one CGA value match each other's pixels. `[?]` a map nibble
-  above 3 would read past the 16-byte table (none in v1.3's 600 picture blocks: 0–3); Core throws.
+  Random(4) = 0, drawn per matching pixel. Two colours with one CGA value match each other's pixels. A map nibble
+  above 3 would read past the 16-byte table (none in v1.3's 600 picture blocks: 0–3); settled by rule (b): Core throws.
 - **EGA (1, 0x6772–0x690D):** 4 plane bytes per 8-pixel group (plane k = colour bit 1 << k, DS:25F6); the random mode
   takes a mask Random(256) AND Random(256) per group (bit 7 the leftmost pixel, both draws always made), ANDed with
   the pixels whose planes equal from[c]'s bits; the copy's plane bytes are ORed with the mask where to[c] has the bit,
@@ -679,7 +684,8 @@ from `program` at import by `PorAmigaOverlandRecovery`, importer 0.7.42):** the 
 $4AB3 = 0xFE as a word, $4AA2 = 0; VM cells are big-endian words at 2 × (cell − $4900) from hunk 32 +0x98) and the
 game Load (hunk 16 +0xFC2, at its end +0x1544 with $4AA2 ≠ 0, still). The lists (hunk 14 +0x22B, +0x236) and the pan
 (+0x258 x words, +0x26A y words) are DOS's; the views go through the Amiga copy of 0x2DE38 (hunk 25 +0x1AD6, site rules,
-no marker), the screen copy hunk 25 +0x896 and the pause hunk 25 +0xD7A (Delay(speed · 5 ticks), 100 ms a step), in
+no marker) (its tables are DOS's byte for byte, s173: the grid hunk 31 +0x1A84, the site records hunk 26 +0x1E8; its
+rules for sites 4, 5 and 7 are broken, an original bug not copied: original-bugs.md), the screen copy hunk 25 +0x896 and the pause hunk 25 +0xD7A (Delay(speed · 5 ticks), 100 ms a step), in
 DOS's order. The differences are in the tiles:
 
 - **One map for both lists** (hunk 14 +0x248: pens 5 → 1, 12 → 2, 13 → 2, 14 → 10; table 3's brown 940 to blue 06b,
@@ -710,9 +716,12 @@ river square and the lake, then the block-26 text. **FS-UAE:** an Amiga save on 
 $49C5 = 27, $49C3 / $49C4 = 3 / 20, $4AB3 = 254, $4AA2 = 0, location type 4; Load put the party at 29,20 W as in the
 Client; keypad 4 twice, a 5-frame-a-second recording) gave the same views in the same order, about 6 s
 from the first to the last (about 0.9 s a random pass, the last view held about 2.4 s: A500 machine time; the Client
-keeps the decided hold). After the text `[?]`: after Return (and an E, which did nothing visible) the Amiga stood at
-20,17 W with the text still shown, the Client went on to 19,16 W and the pyramid's encounter; the runs were not like for
-like (the key after Return, the party) and the DOS side was not checked.
+keeps the decided hold). After the text: the Amiga showed "20,17 W" with the text still up while the Client went on
+to 19,16 W and the pyramid's encounter. Settled by the like-for-like run of "The position line as drawn" above
+(DOSBox-X and FS-UAE, the same save and keys): block 26's vector 0 puts the party on 7,17
+and redraws, then on 6,16 with no redraw flag, so both originals go on to the pyramid's question at 19,16 under the
+stale line "20,17 W"; the Client does the same (`ClientPlayer.DrawnPositionLine`). The earlier run's "20,17 W" is
+that drawn line (s173).
 
 ## Version differences
 

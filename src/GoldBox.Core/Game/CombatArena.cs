@@ -164,7 +164,8 @@ public static partial class ArenaBuilder
     }
 
     /// <summary>0xC9E0. "open" = no wall west of the square to the north and none north of the square to the west.
-    /// [?] Values stay unset (heap or stack residue) for wall kinds the switches don't name; WallBetween only gives 0, 1, 3.</summary>
+    /// Values stay unset (heap or stack residue) for wall kinds the switches don't name; settled by rule (b): WallBetween
+    /// only gives 0, 1, 3, so no named case is missing.</summary>
     private static void CornerNorthWest(AreaMap map, int partyY, int cx, int cy, int wallN, int wallW, Action<int, int, int> plot)
     {
         bool open = WallBetween(map, partyY, cx, cy - 1, Facing.West) == 0 && WallBetween(map, partyY, cx - 1, cy, Facing.North) == 0;
@@ -334,7 +335,7 @@ public static partial class ArenaBuilder
     }
 
     /// <summary>A cell write at +7 + y × 50 + x with no bounds check, as the program does; cells outside the block are
-    /// dropped here [?] (the program would write the heap after it).</summary>
+    /// dropped here (rule (b): the program would write the heap after it).</summary>
     private static void Set(CombatArena a, int x, int y, byte v)
     {
         int i = CombatArena.HeaderSize + y * CombatArena.Width + x;

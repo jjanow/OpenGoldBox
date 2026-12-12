@@ -8,13 +8,13 @@ OV = {
                    why='the controls screen copies the choices; the routine itself read in part (start-menu.md)'),
     'O:6fb': dict(role='the introduction: logo, title, credits', kind='pres'),
     'O:2da': dict(role='introduction credits page', kind='pres'),
-    'O:d4': dict(role='introduction wait (time or key, key flush)', status='W', kind='pres', why='Intro.cs waits read from the program (start-menu.md §1a)'),
+    'O:d4': dict(role='introduction wait (time or key, key flush)', status='W', kind='pres', why='Intro.cs waits read from the program (start-menu.md section 1a)'),
     'O:aa9': dict(role='code wheel (copy protection)', status='N', kind='pres', why='skipped by design (Program.cs: straight to the party menu)'),
     'O:2ea4c': dict(role='view colours: backdrop bytes DS:6A60–6A63', kind='pres'),
     'O:b4': dict(role='unit 0x16 init (START 0xF1): installs 0x004A as Turbo Pascal\'s HeapError (DS:4414 / 4416)', status='N', kind='play',
-                 why='installs the HeapError handler 0x004A (start-menu.md §1, s49)'),
+                 why='installs the HeapError handler 0x004A (start-menu.md section 1, s49)'),
     'O:4a': dict(role='HeapError handler (installed by 0x00B4): out of memory → warning, the game save while DS:49D0 ≠ 0 until it succeeds, then quit', status='N', kind='play',
-                 why='HeapError handler (out of memory), installed by 0x00B4 through DS:4414; .NET has no fixed heap (start-menu.md §1, s49)'),
+                 why='HeapError handler (out of memory), installed by 0x00B4 through DS:4414; .NET has no fixed heap (start-menu.md section 1, s49)'),
     # ---- party menu, roster, creation ----
     'O:19ae0': dict(role='party menu / hall menu', kind='play'),
     'O:19eeb': dict(role='Create: character creation', kind='play'),
@@ -25,7 +25,7 @@ OV = {
     'O:1e468': dict(role='combat icon slot: picks a free slot 0..7 and builds its picture', kind='pres'),
     'O:1e315': dict(role='[?] icon picture build per video mode (DS:4A1E)', kind='pres'),
     'O:1e294': dict(role='save directory check: MkDir of the save path DS:537A, IOResult other than 0 / 5 → the save-disk prompt (drive DS:537B), again', status='N', kind='play',
-                    why='save directory MkDir and save-disk prompt (start-menu.md §5, s49)'),
+                    why='save directory MkDir and save-disk prompt (start-menu.md section 5, s49)'),
     'O:1e684': dict(role='character save (roster file)', kind='play'),
     'O:1ead2': dict(role='character load (roster file)', kind='play'),
     'O:1fd3e': dict(role='game save', kind='play'),
@@ -334,7 +334,7 @@ S52 = {
     'O:b6fc': dict(status='W', why='read whole s52 (combat-ai.md "Move and attack")'),
     'O:bb81': dict(status='W', why='read whole s52 (combat-ai.md "Turn", key check)'),
     'O:bf8a': dict(status='W', why='read whole s52; the nil-pointer unready is skipped (original bug, fixed s53/s54)'),
-    'O:e600': dict(status='W', why='read whole s52 (start-menu.md §1)'),
+    'O:e600': dict(status='W', why='read whole s52 (start-menu.md section 1)'),
     # explore, camp, party menu, roster and saves, end game
     'O:166cb': dict(status='W', why='read whole s52 (DoorMap.Seal)'),
     'O:16d58': dict(status='W', why='read whole s52 (AreaLoop.ForwardKey)'),
@@ -464,10 +464,10 @@ S60 = {
     'S:7d3b': dict(status='N', kind='pres', why='s60 (view3d.md "Text helpers"): machine level (full clear)'),
     'S:720c': dict(status='N', kind='pres', why='s60 (view3d.md "Text helpers"): font load (the importer)'),
     # icons, pictures, 3D internals, sound calls, start-up
-    'O:1e468': dict(status='W', role='combat icon: builds the record\'s icon in slot 0xBF through scratch slot 11', why='read whole s60 (start-menu.md §3 "Pictures"), seen (icon editor, DOSBox-X 0 px); head ORed (CombatArt.Party)'),
-    'O:1e315': dict(status='W', role='icon picture build: head ORed into the body (EGA OR / AND)', why='read whole s60 (start-menu.md §3 "Pictures"), seen (pixel 46,113 = 4 | 2)'),
-    'O:1ce5e': dict(status='W', why='read whole s60 (start-menu.md §3 "Pictures"), seen (editor frames from COMSPR 25 / 153, 0 px)'),
-    'O:1cf3d': dict(status='W', why='read whole s60 (start-menu.md §3 "Pictures"), seen (editor screen 0 px)'),
+    'O:1e468': dict(status='W', role='combat icon: builds the record\'s icon in slot 0xBF through scratch slot 11', why='read whole s60 (start-menu.md section 3 "Pictures"), seen (icon editor, DOSBox-X 0 px); head ORed (CombatArt.Party)'),
+    'O:1e315': dict(status='W', role='icon picture build: head ORed into the body (EGA OR / AND)', why='read whole s60 (start-menu.md section 3 "Pictures"), seen (pixel 46,113 = 4 | 2)'),
+    'O:1ce5e': dict(status='W', why='read whole s60 (start-menu.md section 3 "Pictures"), seen (editor frames from COMSPR 25 / 153, 0 px)'),
+    'O:1cf3d': dict(status='W', why='read whole s60 (start-menu.md section 3 "Pictures"), seen (editor screen 0 px)'),
     'O:2e0ce': dict(status='W', why='read whole s60 (por-art-formats.md "The program\'s picture routines")'),
     'O:2e55d': dict(status='W', why='read whole s60 (por-art-formats.md "The program\'s picture routines")'),
     'O:2e7d6': dict(status='W', why='read whole s60 (por-art-formats.md "The program\'s picture routines"); a nil entry draws nothing (fixed for DOS two-frame sprites)'),
@@ -476,14 +476,14 @@ S60 = {
     'O:2eb08': dict(status='W', role='3D view: DrawWallPiece', why='read s60 (view3d.md "Draw3DView")'),
     'O:2eeea': dict(status='W', role='3D view: flush the screen buffer', why='read s60 (view3d.md "Draw3DView")'),
     'O:32392': dict(status='W', why='read s60 (view3d.md "Draw3DView": symbol sets, error halt, buffer / direct modes)'),
-    'S:4354': dict(status='W', why='read whole s60 (start-menu.md §1 "Configuration": five POOL.CFG lines; the Client: EGA, --sound, full introduction)'),
+    'S:4354': dict(status='W', why='read whole s60 (start-menu.md section 1 "Configuration": five POOL.CFG lines; the Client: EGA, --sound, full introduction)'),
     'S:470f': dict(status='W', why='read s60 (por-art-formats.md "The program\'s picture routines": video mode set / restore)'),
     'S:473f': dict(status='W', why='read s60 (por-art-formats.md "The program\'s picture routines": video mode set / restore)'),
 }
 for _a in ('4640', '46bb', '4751', '48e5', '4f14', '5ac4', '5b49', '5bd6', '5f91', '6ace', '6bd5', '6c72'):
     S60['S:' + _a] = dict(status='W', why='read branch by branch s60 (por-art-formats.md "The program\'s picture routines"); the visible effect matches the importer and renderer')
 for _a in ('8ae0', '8b4c', '8c5b', '8c85', '9e91', 'a2fa'):
-    S60['S:' + _a] = dict(status='W', why='read s60 (sound.md §2.1); Core brackets every auto-stop caller')
+    S60['S:' + _a] = dict(status='W', why='read s60 (sound.md section 2.1); Core brackets every auto-stop caller')
 S60.update({
     # area loop, camp, save
     'O:3b19': dict(status='W', why='read whole s60 (ecl-format.md "Vector roles": the camp after a vector-2 wipe) fixed, seen in DOSBox-X and the Client'),
@@ -538,4 +538,29 @@ S64F = {
                     why='s64 (combat-menu.md, the loader 0x31A8E): DAX reading and a copy into DS:5E52; the importer and the module art replace it'),
 }
 for _k, _v in S64F.items():
+    OV.setdefault(_k, {}).update(_v)
+S173 = {
+    'S:4640': dict(role='the see-through mask byte for 8 pixels (por-art-formats.md, read s60)'),
+    'S:48e5': dict(role='picture decode by video mode into the off-screen buffer (por-art-formats.md, read s60)'),
+    'S:4f14': dict(role='masked piece draw (tiles, wall pieces; por-art-formats.md, read s60)'),
+    'S:5c07': dict(role='mirrored picture draw (with 0x5AC4 / 0x5B49 / 0x5BD6; por-art-formats.md, read s60)'),
+    'S:7090': dict(role='EGA text helper under 0x7147: graphics controller and map mask reset (view3d.md "Text helpers")'),
+    'S:7101': dict(role='video page show (INT 10h AH 5), DS:4A16 (view3d.md "Text helpers")'),
+    'S:7130': dict(role='draw page set, DS:4A18 (view3d.md "Text helpers")'),
+    'S:7147': dict(role='text-cell rectangle fill, EGA write mode 2 (view3d.md "Text helpers")'),
+    'S:720c': dict(role='font load: 8X8D1.DAX block 201 into DS:5E20 (view3d.md "Text helpers"; the importer\'s job)'),
+    'S:7d3b': dict(role='whole-screen clear (view3d.md "Text helpers")'),
+    'S:8020': dict(role='read s173: FreeMem of the size rounded up to 8'),
+    'S:8040': dict(role='read s173: GetMem of the size rounded up to 8'),
+    'S:8060': dict(role='read s173: BIOS cell write (INT 10h AH 2 cursor, AH 9 character × count, colour through DS:25D5 unless DS:4A1E; again on page DS:4A1A when DS:4A1E = 1)'),
+    'S:8125': dict(role='read s173: BIOS string draw (each character through 0x8060)'),
+    'S:8195': dict(role='read s173: BIOS run of block characters 0xDB (row blank)'),
+    'S:81b3': dict(role='read s173: disk prompt on row 24 (blank, text through 0x8125, GetKey 0x89E9, blank)'),
+    'S:827d': dict(role='read s173: file open with disk prompt (retries 0x830B, prompting through 0x81B3 unless the flag is set; Assign, Reset)'),
+    'S:852f': dict(role='read s173: DAX run-length unpack (0x7F / 0x80 never advance: endless loop; the importer rejects them, `DaxFile.Unrle`)'),
+    'S:85ed': dict(role='read s173: DAX file open (name + extension, prompt from DS:2614 by disk DS:5376, 0x827D, header length read)'),
+    'S:8707': dict(role='read s173: close two files (Close, IOResult check each)'),
+    'S:897d': dict(role='read s171: DS:5376 := DS:5377 (back to the previous disk)'),
+}
+for _k, _v in S173.items():
     OV.setdefault(_k, {}).update(_v)

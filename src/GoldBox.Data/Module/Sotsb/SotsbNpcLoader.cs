@@ -4,7 +4,7 @@ using GoldBox.Core.Game;
 namespace GoldBox.Data.Module.Sotsb;
 
 /// <summary>
-/// Secret of the Silver Blades v1.30's monster loader <c>tpov_00f8:22e6(record, id)</c> (docs/re/sotsb-party.md §3), which
+/// Secret of the Silver Blades v1.30's monster loader <c>tpov_00f8:22e6(record, id)</c> (docs/re/sotsb-party.md section 3), which
 /// LOADMON (<c>tpov_007d:040c</c>) and ADDNPC (<c>tpov_00f8:25c3</c>) call: block <c>id</c> of <c>MON1CHA.DAX</c> (the
 /// file name's "1" is a constant: every disk reads <c>MON1</c>), 0x1B7 bytes copied into the record (a missing block
 /// shows a message and halts), the far pointers 0x161 (items), 0xFB (effects), 0x19D and 0x1A1 zeroed; then the same
@@ -28,7 +28,7 @@ public static class SotsbNpcLoader
         if (monster?.Record is not { Length: > 0 } cha)
             return null;
         var record = new byte[EclCharacter.SotsbRecordSize];
-        cha.AsSpan(0, Math.Min(cha.Length, record.Length)).CopyTo(record); // [?] a short block: the program copies heap bytes
+        cha.AsSpan(0, Math.Min(cha.Length, record.Length)).CopyTo(record); // (b) heap residue: a short block makes the program copy heap bytes; zero here
         foreach (int o in (int[])[0x161, 0xFB, 0x19D, 0x1A1])
             record.AsSpan(o, 4).Clear();
         var c = new EclCharacter(record, EclCharacter.SotsbRecordSize);
@@ -40,7 +40,7 @@ public static class SotsbNpcLoader
 
     /// <summary>The loader's chain: a node per <paramref name="fileSize"/> bytes of <paramref name="block"/> below its
     /// end, <paramref name="nodeSize"/> bytes long (the bytes past the file record zero), the link at
-    /// <paramref name="link"/> zeroed. `[?]` A partial last record reads past the block (heap bytes); zero here.</summary>
+    /// <paramref name="link"/> zeroed. A partial last record reads past the block (rule (b) heap residue); zero here.</summary>
     private static IEnumerable<byte[]> Chain(byte[] block, int fileSize, int nodeSize, int link)
     {
         for (int k = 0; k < block.Length; k += fileSize)

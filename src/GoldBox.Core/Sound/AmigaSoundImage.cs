@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// The data of Pool of Radiance Amiga v1.0's two sound players (docs/re/sound.md §5), as the importer reads it from
+/// The data of Pool of Radiance Amiga v1.0's two sound players (docs/re/sound.md section 5), as the importer reads it from
 /// the player's <c>program</c>: the music player's data hunk (hunk 28: its tables, state, songs, patterns and samples)
 /// with the offsets of the longs in it that point into itself, and the effect player's tables (hunk 33 from
 /// <see cref="EffectsOrigin"/>) with the offsets of its sample pointers into <see cref="EffectSamples"/> (hunk 29).

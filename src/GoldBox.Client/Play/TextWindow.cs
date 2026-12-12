@@ -628,8 +628,9 @@ public sealed class TextWindow
         for (; p <= i; p++)
         {
             int r = Row - _top, c = Column - _left;
-            // [?] A cell outside the box (a one-character last word after a full box) is drawn by the program on the
-            // row below the box; we drop it.
+            // The glyph routine (hunk 25 +0xA76, read s173) draws any cell with column < 40 and row < 25, inside the
+            // box or not: the print has no cursor check (a cursor left outside the box, a word wider than the box
+            // spilling past its right edge); such a cell is kept apart, as DOS's (DrawGlyph).
             if (r >= 0 && r < _chars.GetLength(0) && c >= 0 && c < _chars.GetLength(1))
             {
                 _chars[r, c] = Glyph(text[p - 1], AmigaView.On);
@@ -638,7 +639,12 @@ public sealed class TextWindow
                 _whole[r, c] = false;
                 Printed++;
             }
-            Column++;
+            else if (Column is >= 0 and <= ScreenRight && Row is >= 0 and <= ScreenBottom)
+            {
+                _outside[(Row, Column)] = (Glyph(text[p - 1], AmigaView.On), colour, ++_lastDraw, false);
+                Printed++;
+            }
+            Column = (Column + 1) & 0xFF;   // a byte (hunk 25: DAT 0x777BF)
             if (typed)
                 Typed?.Invoke();
         }

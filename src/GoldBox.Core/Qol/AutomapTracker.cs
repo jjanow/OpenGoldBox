@@ -86,7 +86,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     {
         var rules = loop.Vm.Profile.AreaLoop;
         if (rules.StitchedScripts is not { } scripts || rules.StitchedPair is not { } pair
-            || !scripts.TryGetValue(loop.Vm.CurrentScript, out bool turns))
+            || !scripts.TryGetValue(loop.Vm.CurrentScript, out bool turns) || !InStitchedScript(loop))
             return null;
         // Curse counts the step into the pair in vector 1, after the step's redraw: wait for the command's end.
         if (pair.CountedAfterStep && loop.StepCommandRunning)
@@ -120,27 +120,41 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         return (bx, by);
     }
 
-    private static bool InStitchedScript(AreaLoop loop) =>
-        loop.Vm.Profile.AreaLoop.StitchedScripts?.ContainsKey(loop.Vm.CurrentScript) == true;
+    /// <summary>In a stitched script, and in one of its parts that lays out a map (<see cref="StitchedLevelCell.Only"/>).</summary>
+    private static bool InStitchedScript(AreaLoop loop)
+    {
+        var rules = loop.Vm.Profile.AreaLoop;
+        int script = loop.Vm.CurrentScript;
+        if (rules.StitchedScripts?.ContainsKey(script) != true)
+            return false;
+        return rules.StitchedLevels?.GetValueOrDefault(script) is not { Word: not null, Only: { } only } level
+            || only.Contains(loop.Memory.Read(level.Cell) & 0xFF);
+    }
 
     /// <summary>The stitched map's key: the script, or for a script of several big maps script × 1000 + its cell
-    /// (<see cref="EclAreaLoopRules.StitchedLevels"/>).</summary>
+    /// (<see cref="EclAreaLoopRules.StitchedLevels"/>), or script × 1000 + cell × 10 + its second cell.</summary>
     private static int AreaKey(AreaLoop loop)
     {
         int script = loop.Vm.CurrentScript;
-        return loop.Vm.Profile.AreaLoop.StitchedLevels?.GetValueOrDefault(script) is { Word: not null } level
-            ? script * 1000 + (loop.Memory.Read(level.Cell) & 0xFF)
-            : script;
+        if (loop.Vm.Profile.AreaLoop.StitchedLevels?.GetValueOrDefault(script) is not { Word: not null } level)
+            return script;
+        int cell = loop.Memory.Read(level.Cell) & 0xFF;
+        return level.SubCell is { } sub
+            ? script * 1000 + cell * 10 + (loop.Memory.Read(sub) & 0xFF) % 10
+            : script * 1000 + cell;
     }
 
     /// <summary>The name of a stitched map's key: "AREA 32", "AREA 49 LEVEL 3" (SotSB), "AREA 21 PART 1" (Curse; the
-    /// cell's <see cref="StitchedLevelCell"/> word and shown number).</summary>
+    /// cell's <see cref="StitchedLevelCell"/> word and shown number), "AREA 53 PART 2 LEVEL 1" (Curse, part × level).</summary>
     public static string AreaName(int area, EclAreaLoopRules? rules = null)
     {
         if (area < 1000)
             return $"AREA {area}";
         var level = rules?.StitchedLevels?.GetValueOrDefault(area / 1000) ?? new StitchedLevelCell(0, "LEVEL");
-        return $"AREA {area / 1000} {level.Word ?? "LEVEL"} {area % 1000 + level.Shown}";
+        int key = area % 1000;
+        return level.SubCell is null
+            ? $"AREA {area / 1000} {level.Word ?? "LEVEL"} {key + level.Shown}"
+            : $"AREA {area / 1000} {level.Word ?? "LEVEL"} {key / 10 + level.Shown} {level.SubWord} {key % 10 + level.SubShown}";
     }
 
     /// <summary>The party on its stitched area's big map (square and facing), or null outside one; the placement of

@@ -186,8 +186,9 @@ public sealed class PorProgramData
 
 /// <summary>
 /// The spell names in START.EXE: an array of fixed-size Pascal strings found by its shape (the first run of at least
-/// <see cref="MinRun"/> consecutive names with one stride in the unpacked image). [?] The table's address is not read
-/// from the code: the run with the widest entries is taken, starting at spell 1 (Lee's spell numbering).
+/// <see cref="MinRun"/> consecutive names with one stride in the unpacked image). The table's address is not taken
+/// from the code: the run with the widest entries is taken, starting at spell 1 (Lee's spell numbering); the importer
+/// takes v1.3 only, where that run is the table.
 /// </summary>
 public static class PorSpellNames
 {

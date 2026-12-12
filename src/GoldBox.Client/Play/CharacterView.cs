@@ -15,7 +15,8 @@ namespace GoldBox.Client.Play;
 /// (0x2276E; <see cref="TradeRules"/>), Drop (0x21DAA, then 0x22398: the item is freed in every venue), Halve (0x22827),
 /// Join (0x228D7), Sell and Id (s51; checked under emulation, ItemsPageProgramTests). The character page is the program's (0x21084,
 /// <see cref="CombatSheet"/>) through <see cref="TradeContext.ViewPage"/>; our list page (<see cref="Sheet(TradeContext,
-/// EclCharacter)"/>) only when the Client has no party pages. [?] The items page is still ours, not 0x21F32's.
+/// EclCharacter)"/>) only when the Client has no party pages. The items page is the program's 0x21F32 (<c>ProgramItems</c>,
+/// through <see cref="TradeContext.ItemsPage"/>); our own list is the fallback without it.
 /// </summary>
 public static class CharacterView
 {
@@ -360,7 +361,7 @@ public static class CharacterView
         lines.Add(new($"{L(Msg.Level)} {string.Join("/", levels)}", 10, 1));
         uint xp = c.DWord(CreatureField.Experience);
         lines.Add(new($"{L(Msg.Exp)} {xp.ToString(CultureInfo.InvariantCulture)}", 10, 1));
-        // [?] AC as 60 − 0x111 and HP as 0x11B / 0x32, as the explore screen's party list.
+        // Our fallback page (no party pages): AC as 60 − 0x111 and HP as 0x11B / 0x32, as the explore screen's party list.
         lines.Add(new($"HP {I(c[CreatureField.Hp])}/{I(c[CreatureField.HpMax])}  AC {I(60 - c[CreatureField.Ac])}", 10, 1));
         byte st = c[CreatureField.Status];
         lines.Add(new($"{L(Msg.Status)} {(st < Statuses.Length ? Statuses[st] : I(st))}", 10, 1));
@@ -715,9 +716,9 @@ public static class CharacterView
     {
         if (t.Sotsb && item[ItemCommands.Kind] > 0x7F && (t.SotsbItemRules is null || t.ItemHandler is null))
         {
-            // SotSB's handler tpov_0100:1a23 (SotsbItemHandler, sotsb-party.md §8) needs the SotSB kit's spells: without
+            // SotSB's handler tpov_0100:1a23 (SotsbItemHandler, sotsb-party.md section 8) needs the SotSB kit's spells: without
             // one a magic item is neither readied nor unreadied, rather than flipping +0x34 with no handler.
-            Console.Error.WriteLine(ClientGame.NotRead("readying a magic item (its handler tpov_0100:1a23)"));
+            Console.Error.WriteLine("(b) no-engine fallback (no SotSB kit attached): readying a magic item (its handler tpov_0100:1a23) refused");
             RowMessage(t, ClientGame.RefusalLine("magic items"));
             return;
         }
@@ -815,8 +816,8 @@ public static class CharacterView
     /// 0x250D5 (<see cref="TradeRules.GiveCoins"/>; refused: the overloaded message on row 24). With no money left Trade
     /// ends; leaving the coin list after a transfer of this Trade (in this pass or an earlier one) goes back to the
     /// redraw and the pick (0x23468 → 0x2315D: the flag [bp−0x131] the last transfer cleared, kept across passes).
-    /// Leaving a coin list before any transfer reads that flag unwritten `[?]` (stack contents): the Client ends Trade
-    /// there.
+    /// Leaving a coin list before any transfer reads that flag unwritten (rule (b) stack residue): the Client ends
+    /// Trade there.
     /// </summary>
     internal static void TradeMoney(TradeContext t, EclCharacter c,
         Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?> coins)

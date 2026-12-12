@@ -12,7 +12,8 @@ namespace GoldBox.Client.Play;
 /// box, (column · 8, 192) wide 8 · length + 2 and 8 high, is complemented while it is pressed. On the 5-plane screen
 /// (start-up's NewScreen, hunk 2 +0x74) that turns pen p into pen 31 − p, shown in row 24's colours (start-up's copper
 /// list changes registers 1–3, 14, 15 and 31 from line 192, hunk 1 +0x290–0x31A; the others are the interface colours
-/// and palette table 3, which agree with tables 0 and 4 for the pens row 24 holds) `[?]` for pens of other tables.
+/// and palette table 3). A box holds only pens 0, 16 / 17 and 28 / 29 (a word's cells and the 2 pixels after it), whose
+/// complements 31, 15 / 14 and 3 / 2 are all copper-list registers, so the palette table loaded does not matter (s173).
 /// </summary>
 public sealed class AmigaGadget
 {

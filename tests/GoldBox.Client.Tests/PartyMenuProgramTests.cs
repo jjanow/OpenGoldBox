@@ -133,7 +133,7 @@ public class PartyMenuProgramTests
                 var got = new List<string>();
                 string? lastLine = null;
                 PartyMenuFlow? flow = null;
-                bool inEntry = false;
+                bool inEntry = false, dropMessage = false;
                 bool saving = false;
                 object? Ask(PlayerRequest r)
                 {
@@ -197,6 +197,7 @@ public class PartyMenuProgramTests
                         case ChoiceRequest c when inEntry && c.MenuPrompt is { } mp && mp.StartsWith(kit.Texts.DropForever("").TrimEnd()[..4], StringComparison.Ordinal):
                             got.Add("C:drop");
                             inEntry = false;
+                            dropMessage = true; // No: the sigh of relief, START 0x2233 inside the entry (not logged)
                             return 1;
                         case SheetRequest { IsView: true } s:
                             got.Add("C:view");
@@ -204,6 +205,9 @@ public class PartyMenuProgramTests
                         case ModifyRequest:
                             got.Add("C:modify");
                             return ModifyKey.Exit;
+                        case DelayRequest { BottomLine: not null } when dropMessage:
+                            dropMessage = false;
+                            return null;
                         case DelayRequest when !inEntry:
                             got.Add("msg");
                             return null;
@@ -299,6 +303,59 @@ public class PartyMenuProgramTests
         Assert.True(fails.Count == 0, $"{fails.Count} of {n} differ:\n" + string.Join("\n", fails.Take(8)));
     }
 
+    [Fact]
+    public void Drop_shows_its_message_on_row_24_in_green_for_the_game_speed_pause_before_the_member_leaves()
+    {
+        if (Dir() is null)
+            return; // needs GOLDBOX_POR_DIR
+        var kit = Load();
+        foreach (byte speed in new byte[] { 0, 3 })
+        {
+            var a = new EclCharacter(new byte[EclCharacter.RecordSize]) { Name = "ALIAS" };
+            var b = new EclCharacter(new byte[EclCharacter.RecordSize]) { Name = "BRUNO" };
+            a[PartyMenu.InPlay] = 1;
+            var party = new EclParty();
+            party.Members.AddRange([a, b]);
+            party.CurrentIndex = 0;
+            var memory = new EclMemory { GameSpeed = speed };
+            var delays = new List<(DelayRequest Request, int Members)>();
+            object? Ask(PlayerRequest r)
+            {
+                if (r is DelayRequest d)
+                {
+                    delays.Add((d, party.Members.Count));
+                    return null;
+                }
+                return 0; // Yes, Yes
+            }
+            var roster = Directory.CreateTempSubdirectory("goldbox-pm-");
+            try
+            {
+                var flow = new PartyMenuFlow(Ask, kit.Texts, kit.Tables, kit.Items, new PorRoster(roster.FullName), 1)
+                {
+                    Party = party,
+                    GameMemory = memory,
+                };
+                flow.Drop();
+                Assert.Null(flow.TakeNotice()); // not the yellow prompt-line notice
+                Assert.Equal([b], party.Members);
+                if (speed == 0)
+                {
+                    Assert.Empty(delays); // PauseOnly waits nothing: the row is cleared at once
+                    continue;
+                }
+                var (req, members) = Assert.Single(delays);
+                Assert.Equal(TimeSpan.FromMilliseconds(225 * speed), req.Duration);
+                Assert.Equal((kit.Texts.BidsFarewell("ALIAS"), TextWindow.ScriptColour), req.BottomLine);
+                Assert.Equal(2, members); // START 0x2233 runs before tpov_0078:3291 takes the member off
+            }
+            finally
+            {
+                roster.Delete(true);
+            }
+        }
+    }
+
     [OracleFact]
     public void Drop_0x1B8B6_matches_the_program()
     {
@@ -317,9 +374,16 @@ public class PartyMenuProgramTests
             for (int i = 0; i < members.Count; i++)
                 members[i][PartyMenu.InPlay] = inPlay[i];
             var answers = new Queue<int>(k.GetProperty("answers").EnumerateArray().Select(a => a.GetInt32()));
-            int asked = 0;
+            int asked = 0, messages = 0;
             object? Ask(PlayerRequest r)
             {
+                if (r is DelayRequest { BottomLine: { } line })
+                {
+                    // START 0x2233: the row-24 message in colour 10, before the member leaves the list.
+                    Assert.Equal(TextWindow.ScriptColour, line.Colour);
+                    messages++;
+                    return null;
+                }
                 asked++;
                 return answers.Count > 0 && answers.Dequeue() != 0 ? 0 : 1;
             }
@@ -331,10 +395,10 @@ public class PartyMenuProgramTests
                     Party = party,
                 };
                 flow.Drop();
-                var notice = flow.TakeNotice();
+                Assert.Null(flow.TakeNotice());
                 int wantAsked = k.GetProperty("log").EnumerateArray().Count(x => x.TryGetProperty("yesno", out _));
                 int wantMessages = k.GetProperty("log").EnumerateArray().Count(x => x.TryGetProperty("message", out _));
-                string got = StateOf(party, members) + " asked " + asked + " message " + (notice is null ? 0 : 1)
+                string got = StateOf(party, members) + " asked " + asked + " message " + messages
                              + " size " + (members.Count - (members.Count - party.Members.Count)); // the hall's delta (HallScreens.Run)
                 string exp = StateOf(k.GetProperty("end")) + " asked " + wantAsked + " message " + wantMessages
                              + " size " + k.GetProperty("sizeAfter").GetInt32();

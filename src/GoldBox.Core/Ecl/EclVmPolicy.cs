@@ -26,13 +26,13 @@ public sealed class EclVmPolicy
     public static EclVmPolicy Default => new();
 
     /// <summary>
-    /// Opcode 0x1F and ≥ 0x3E: the original hangs (settled, ecl-format.md "Instructions and control flow"). Not a
-    /// [?] item: the switch only picks how the VM reports it.
+    /// Opcode 0x1F and ≥ 0x3E: the original hangs (settled, ecl-format.md "Instructions and control flow"). The
+    /// switch only picks how the VM reports it.
     /// </summary>
     public UnhandledOpcodeMode UnhandledOpcode { get; set; } = UnhandledOpcodeMode.StopWithDiagnostic;
 
     /// <summary>
-    /// [?] Value returned for reads the program leaves undefined. In the program these return stack residue (the
+    /// Value returned for reads the program leaves undefined (rule (b), stack residue). In the program these return stack residue (the
     /// reader's or the value fetch's uninitialised local, ecl-format.md "VM memory map"): reads of $035F, $C059 and
     /// other unlisted special addresses, operand types other than 0/1/2/3/0x80/0x81, $6C0D, $6DCF for out-of-table
     /// values, and record reads with no current character. The one residue the VM models is inside COMPARE (the
@@ -42,7 +42,9 @@ public sealed class EclVmPolicy
 
     /// <summary>
     /// Longest text read from VM memory for a type-0x81 operand. The string slot holds 255 characters (Pascal
-    /// string); what the reader does past that is not read `[?]`.
+    /// string). PoR's reader 0x87CE (tpov_002b:12fb, read s173) counts cells in a byte: the text is cut at 255 and the
+    /// count wraps to the first cell, so with no 0 among the 256 cells the original never returns (a hang); the VM
+    /// stops after this many cells and logs it.
     /// </summary>
     public int MaxMemoryTextLength { get; set; } = 255;
 

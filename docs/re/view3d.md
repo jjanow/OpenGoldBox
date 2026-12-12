@@ -207,7 +207,7 @@ Four full-width bands of the 88-row view:
     measured in DOSBox-X). Writes to $C059/$C05F set the flag (0x82BB/0x82CD); CALL $2C90 clears it after its redraw
     (0x3A8D). The backdrop bytes DS:6A60–6A63 are written only by this redraw (0x2DD63/6F/7B and 0x2EA4C) and by the
     main program's 0x2EA4C(11, 0, 7, 6) after the party menu (START 0x138), which the game loop's script init makes
-    stale before any redraw (start-menu.md §1), so the colours always follow the current bytes. Scripts that write
+    stale before any redraw (start-menu.md section 1), so the colours always follow the current bytes. Scripts that write
     them: ECL4 block 10 (Valhingen Graveyard: $C05F = 8, $C059 = 11 → 0, 8, 8) and ECL8 block 29 (Kuto's Well).
     Code: `BackdropRule`.
 - The program's backdrop routine is GAME.OVR 0x2EA6B (program read): four START 0x6C72 fills of the view buffer, sky 43
@@ -303,7 +303,7 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
     after the vector. The Client follows the same rule (`PorGame.RunLoadedEntry`, `EclVm.EntryInterfaceDue`): its
     window is empty for `--save C` for the same reason. DS:84E4 across a Load: the byte is not saved and a Load does not
     touch it, but the only Loads that enter a loaded game through 0x403E are the party menu's, which runs once, before
-    any script (start-menu.md §8: no way back to it), so the byte is still the start-up's 0 there, as in the Client's
+    any script (start-menu.md section 8: no way back to it), so the byte is still the start-up's 0 there, as in the Client's
     new memory. The hall's Load (PROGRAM 0) keeps the running game's memory in both (`PorGame.LoadInHall`), apart from
     the Client's own entry of a save from another area (user decision s39, a path the program does not take). No
     visible case; nothing to port.
@@ -353,7 +353,8 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   which goes on by one: DS:6DDC 1 after the start-up Load) over the view's top-left corner at the marker's overland
   cell; the position line has the overland x,y and no CAMPING (0x3701 sets DS:49F3 = 3 first); the overland command
   line. A step (12 hours) redraws only the 3D view, which goes over the marker's inner part; the rest stays.
-  `[?]` On a machine whose memory was not zero the start-up buffer would hold whatever DOS left there. Client:
+  On a machine whose memory was not zero the start-up buffer would hold whatever DOS left there (settled by rule (b): the
+  Client starts from the zeroed buffer). Client:
   `PorGame.Loaded` puts the session's map (`Program.cs` hands the running game's to the party menu's Load and to a
   hall Load of another area) or `AreaMap.Unread` (zeros) in memory when the Load reads none; `AreaLoop.OverlandLayout`
   / `InterfaceMarker` / `InterfaceMarkerCovered`, `ExploreScreen` (no box, no joint, the marker under or over the
@@ -387,7 +388,7 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
 - **The same on the Amiga** (P + FS-UAE: `program` read; FS-UAE on the same overland set-up (disk A's save A put on
   block 26's overland at 10,20 N as `save-overland` does, vector 0 the same run-once test code), the Client
   `--art amiga` on the DOS test saves). The
-  Amiga frames the screen as whole windows (por-art-formats.md §4 "Window frame"), so the "joint" is which window is
+  Amiga frames the screen as whole windows (por-art-formats.md section 4 "Window frame"), so the "joint" is which window is
   drawn last over a shared cell. The overland interface (hunk 13 +0x5E80, the copy of START 0x36FE: $ba := 3, then
   hunk 25 +0x1D4E, the copy of 0x2E03F) draws the windows (1, 1)–(15, 15), (17, 1)–(38, 15) and (1, 17)–(38, 22) in
   that order: column 16 is the party window's left side, row 0 over columns 17–38 that window's top, (16, 16) the
@@ -447,8 +448,8 @@ Code: `GoldBox.Core.Explore.AreaLoop` (one command at a time), `GameClock`, `Are
   (PROTECT's runes) in the same font: the font pointer DS:5E20 has one writer, the start-up (0xE650), so the runes
   are 8X8D1 block 201 glyphs (65–139 in v1.3's twelve lines). The Amiga v1.0 draws them from a font of its own,
   `protect.font`, in pen 28, set bits only (ecl-format.md "PROTECT"; the Client does so under Best / Amiga). Client:
-  `TextFont.RawGlyph` (U+E000 + glyph in a text cell); `[?]` a glyph number past 176 reads past the font (none in
-  v1.3; the Client draws it blank). Columns above 39 or rows above 24 are not drawn: the column and row are tested on
+  `TextFont.RawGlyph` (U+E000 + glyph in a text cell); a glyph number past 176 reads past the font (none in
+  v1.3; settled by rule (b): the Client draws it blank). Columns above 39 or rows above 24 are not drawn: the column and row are tested on
   entry only, so a count running past column 39 writes into the next pixel row (no v1.3 caller does; the same for
   the cell blank 0x767B). The cell is opaque, on both pages. In CGA mode (DS:4A1E = 0) the colour goes through a
   16-entry table at DS:25D5; in EGA it is used as is.
@@ -679,7 +680,7 @@ Where a spec section holds the routine in full, the row points there.
 
 | Routine | Rule |
 |---|---|
-| START 0x0006 | the main program: `start-menu.md` §1 |
+| START 0x0006 | the main program: `start-menu.md` section 1 |
 | START 0x1C13 | Str of an unsigned word (`ecl-format.md` "Program references") |
 | START 0x2233 | row-24 message: 40 characters, row 24 blanked, colour 10 at column 0, 0x7E4E, blanked |
 | START 0x228C (00BA:16EC) | creature message: in a fight (DS:49F3 = 5) the box (23, row)–(38, 21); else row 17, or 18 with DS:6DDA (the frame only at 17); the pause flag → 0x7E4E + 0x2383 (`CombatPlayer.PrintCreatureMessage`, `OutsideEffectMessages`) |
@@ -703,8 +704,8 @@ Where a spec section holds the routine in full, the row points there.
 | START 0x7CCF | GetTime: h·360000 + m·6000 + s·100 + hundredths (`start-menu.md` "The waits") |
 | START 0x8990 | quit: sound mode restored, silence, palette, Halt(0) |
 | START 0x89E9 / 0x8A94 / 0x8AB2 | key read (Ctrl-S sound toggle; with the debug word Ctrl-D toggles DS:49F7 and Ctrl-C quits, not ported; a non-zero key drains the buffer and returns the last; `ActionInput.ReadingKeys`), the flush 0x8A94 (does nothing in v1.3: its first jump skips its loop; "Keys while the program is busy"), the poll 0x8AB2 (one 0x89E9 when KeyPressed) |
-| START 0x8BBC, 0x9F57, 0x9FCC, 0xA05A, 0xA0EB | the sound command and the tick helpers: `sound.md` §2 |
-| 0xD4, 0x2DA, 0x6FB | intro wait, credits page, introduction: `start-menu.md` §1a |
+| START 0x8BBC, 0x9F57, 0x9FCC, 0xA05A, 0xA0EB | the sound command and the tick helpers: `sound.md` section 2 |
+| 0xD4, 0x2DA, 0x6FB | intro wait, credits page, introduction: `start-menu.md` section 1a |
 | 0x2CFCA | row-24 clear: 0x767B(0, 24, 0, 40) |
 | 0x2D3D2 / 0x2D594 / 0x2D502 | the list window's moves: `combat-menu.md` (the list routine 0x2D669) |
 | 0x2D9A0 | yes / no: No lit each pass (DS:6B2B := 2), asks until N or Y; the Client's Cancel = No is its own |
@@ -815,7 +816,10 @@ program. **D** (save A's camp: Alter, Drop, No; with a grab that keeps grabbing 
 misses the help lines and the run's first frame.
 Not drawn: a step (0x16D58, the move 0x17438), a turn (0x2ED72 + 0x2EEF4), the area map toggle (0x2EEF4), Search and
 Look (flags and the clock 0x241A1), the view's rebuild 0x2DCF4, PRINT and PICTURE: none of them reaches 0x0767 or
-0x3379 through direct calls (call graph read from each; indirect handler calls are not followed `[?]`). **D** (a
+0x3379 through direct calls (call graph read from each). The indirect path, read s173: 0x3379's callers to depth 4 hold no effect handler, and
+00BA:0767 = START 0x1307's callers in the handler unit are only 0xECB3 (StatusDone), handlers 15 (0xF246) and 44
+(0xFDC3), plus START 0x2EEA, all drawing points listed above and ported; so through the handler table (0x2AEEA, the
+clock's effect timeout) a step draws the list only at those points. **D** (a
 revive in the camp's rest, then Exit, Left, Up, Right, Up, A, A, Encamp): Darkstar's name stays light red
 through the exit, both turns, both steps and the area map on and off, and comes back cyan on Encamp's first frame of
 the list. Client: `ClientPlayer.ReleaseRosterNames` at these points (camp entry and interrupted exit, Order, Drop, Icon,
@@ -825,7 +829,8 @@ remembers the member the list shows); ADDNPC itself is not applied in the Client
 
 **Frames (START 0x3F10 via the window routine 03F1:02E8):** 8 × 8 symbols 0x114 + 3 · style + piece, piece 0 the
 corners, 1 the left / right columns, 2 the top / bottom rows; symbols 276… are 8X8D1 block 202 tiles 20… Every window
-seen uses style 0 (styles 1–3 are tiles 23–30 `[?]` where used).
+seen uses style 0, and so does every call (read s173: the four direct calls of START 0x3F10 and the 34 of 03F1:02E8
+pass style 0); styles 1–3 (tiles 23–30) are never used by v1.3.
 
 **Lairs on disks 6–8.** Save A placed with `save-area` (the 3D maps of the wilderness scripts 25 and 27 with
 $4A9E = 255, as their vector 4 needs), loaded in DOSBox-X: ECL6 block 25 at 2,9 N, ECL8 block 27 at 3,11 W and

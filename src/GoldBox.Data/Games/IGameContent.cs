@@ -137,6 +137,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// </summary>
     int[]? AmigaTextPens() => null;
 
+    /// <summary>
+    /// SotSB Amiga's own text font (<c>SECRET.FON</c>, 96 glyphs × 8 rows for 0x20–0x7F;
+    /// <see cref="Module.SotsbAmigaFontDocument"/>), or null without it.
+    /// </summary>
+    byte[]? SotsbAmigaFont() => null;
+
     /// <summary>The Amiga highlight's pens (bar 16–31, then the text's two pens 0–15), or null.</summary>
     int[]? AmigaTextHighlight() => null;
 
@@ -157,7 +163,7 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     bool NoWrapOffMap(int script);
 
     /// <summary>
-    /// The overland tile map and special locations (docs/module-format.md §6): the program's DS:3648 / DS:0C36 for the
+    /// The overland tile map and special locations (docs/module-format.md section 6): the program's DS:3648 / DS:0C36 for the
     /// folder, <c>rules/overland.json</c> in a module; null when absent.
     /// </summary>
     OverlandMap? Overland() => Program()?.Overland;
@@ -176,16 +182,16 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     PorSound? Sound() => null;
 
     /// <summary>
-    /// The Amiga version's music and effect players' data (docs/re/sound.md §5): <c>audio/amiga/sound.json</c> of a
+    /// The Amiga version's music and effect players' data (docs/re/sound.md section 5): <c>audio/amiga/sound.json</c> of a
     /// module with the Amiga overlay; null otherwise.
     /// </summary>
     GoldBox.Core.Sound.AmigaSoundImage? AmigaSound() => null;
 
-    /// <summary>Curse's Amiga v1.0 sound data (docs/re/sound.md §8): <c>audio/amiga/cotab-sound.json</c> of a module
+    /// <summary>Curse's Amiga v1.0 sound data (docs/re/sound.md section 8): <c>audio/amiga/cotab-sound.json</c> of a module
     /// imported with <c>--amiga</c>; null otherwise.</summary>
     GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound() => null;
 
-    /// <summary>SotSB's Amiga v1.0 sound data (docs/re/sound.md §10): <c>audio/amiga/sotsb-sound.json</c> of a module
+    /// <summary>SotSB's Amiga v1.0 sound data (docs/re/sound.md section 10): <c>audio/amiga/sotsb-sound.json</c> of a module
     /// imported with <c>--amiga</c>; null otherwise.</summary>
     (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? SotsbAmigaSound() => null;
 
@@ -193,8 +199,8 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     string? SaveFolder { get; }
 
     /// <summary>
-    /// The VM profile the scripts run under (docs/module-format.md §5.1): the module's <c>vm</c> (its own or a
-    /// dependency's, §4); a DOS folder is
+    /// The VM profile the scripts run under (docs/module-format.md section 5.1): the module's <c>vm</c> (its own or a
+    /// dependency's, section 4); a DOS folder is
     /// v1.3 (<see cref="EclProfiles.Default"/>).
     /// </summary>
     EclProfile VmProfile => EclProfiles.Default;

@@ -35,7 +35,7 @@ public enum EclReturnOnEmptyStack
     FallsThrough,
     /// <summary>
     /// Curse / SotSB: the run ends as at EXIT (SotSB OVR 0x170A calls the EXIT handler 0x0C0B when the stack is empty;
-    /// docs/re/survey-sotsb.md §3.4).
+    /// docs/re/survey-sotsb.md section 3.4).
     /// </summary>
     Exits,
 }
@@ -50,12 +50,12 @@ public enum EclCharacterView
     Por6B00Redirection,
     /// <summary>
     /// SotSB: PoR's redirection scheme at $7C00 into the 439-byte record (reader OVR 0x9830, writer OVR 0x9D20;
-    /// docs/re/survey-sotsb.md §3.3). The case list is code in <see cref="EclMemory"/>.
+    /// docs/re/survey-sotsb.md section 3.3). The case list is code in <see cref="EclMemory"/>.
     /// </summary>
     Sotsb7C00Redirection,
     /// <summary>
     /// Curse: PoR's case offsets at $7C00 into the 422-byte record (reader GAME.OVR 0x88BC, writer OVR 0x8C27;
-    /// docs/re/cotab-ecl.md §4). The case list is code in <see cref="EclMemory"/>.
+    /// docs/re/cotab-ecl.md section 4). The case list is code in <see cref="EclMemory"/>.
     /// </summary>
     Cotab7C00Redirection,
 }
@@ -66,26 +66,26 @@ public enum EclHandlerSet
     /// <summary>PoR v1.3: <c>EclVm.Execute</c> and the reader/writer of <see cref="EclMemory"/>.</summary>
     Por13,
     /// <summary>
-    /// SotSB v1.00–v1.30 (docs/re/survey-sotsb.md §3.5, §10): PoR's handlers plus RETURN-exits, two-operand CLOCK,
+    /// SotSB v1.00–v1.30 (docs/re/survey-sotsb.md sections 3.5, 10): PoR's handlers plus RETURN-exits, two-operand CLOCK,
     /// the 0x3C stub (no row), opcodes 3E–41, SotSB's NEWECL, LOADFILES/LOADPIECES, LOADCHAR, SURPRISE cell and
-    /// PROGRAM ids, the moved cells (<see cref="EclProfile.Cells"/>) and the $7C00 character view. The opcodes that
-    /// work on PoR record offsets and were not re-read for the 439-byte record (PARTYSTR, PSURPRISE, CHKPARTY, ROB,
-    /// DAMAGE, SPELL, ADDNPC) go to the host `[?]`.
+    /// PROGRAM ids, the moved cells (<see cref="EclProfile.Cells"/>) and the $7C00 character view. The opcodes on the
+    /// record (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) run SotSB's own reads of the 439-byte record
+    /// (EclVm, EclPartyRules: tpov_0050 handlers, read s155–s171); the host hooks are only the no-party fallback.
     /// </summary>
     Sotsb,
     /// <summary>
     /// Curse of the Azure Bonds v1.2–v1.3 (docs/re/cotab-ecl.md): PoR's handlers with RETURN-exits, two-operand CLOCK,
     /// PROTECT as the copy-protection check (host), opcodes 3E–40, Curse's NEWECL, LOADFILES (an extra outdoor call)
     /// and LOADPIECES (PoR's), the $4BE6 mode switch, the cells of <see cref="EclProfile.Cells"/> and the $7C00 view.
-    /// The opcodes that work on PoR record offsets and were not re-read for the 422-byte record (PARTYSTR, PSURPRISE,
-    /// CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) go to the host `[?]`.
+    /// The opcodes on the record (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC) run Curse's own reads of
+    /// the 422-byte record (EclVm, EclPartyRules: tpov_003c handlers); the host hooks are only the no-party fallback.
     /// </summary>
     Cotab,
 }
 
 /// <summary>
 /// The fixed VM cells the handlers and the script init use (they move with the regions from dialect to dialect).
-/// Docs: ecl-format.md (PoR), survey-sotsb.md §10 (SotSB, each with its GAME.OVR offset).
+/// Docs: ecl-format.md (PoR), survey-sotsb.md section 10 (SotSB, each with its GAME.OVR offset).
 /// </summary>
 public sealed class EclCells
 {
@@ -120,7 +120,7 @@ public sealed class EclCells
 }
 
 /// <summary>
-/// A VM profile (docs/module-format.md §5.1): the choices of one ECL dialect, named by a module's <c>vm</c>. Choices
+/// A VM profile (docs/module-format.md section 5.1): the choices of one ECL dialect, named by a module's <c>vm</c>. Choices
 /// that are data are fields here; choices that are code (the opcode handlers, the character view) are named by
 /// <see cref="Handlers"/> and <see cref="CharacterView"/> and live in <see cref="EclVm"/> and <see cref="EclMemory"/>.
 /// The undecided `[?]` switches stay in <see cref="EclVmPolicy"/>, which is per VM instance, not per profile.
@@ -177,7 +177,7 @@ public sealed class EclProfile
 
     /// <summary>The VM cell that holds the current disk, or null for a dialect with no disks.</summary>
     public required ushort? DiskCell { get; init; }
-    /// <summary>Resource kinds (module-format.md §2 names) whose lookups go through the bank = current disk.</summary>
+    /// <summary>Resource kinds (module-format.md section 2 names) whose lookups go through the bank = current disk.</summary>
     public required IReadOnlySet<string> BankedKinds { get; init; }
     /// <summary>
     /// Resource kinds kept in bank 0 whose <c>meta.disk</c> is checked against the current disk (the program opens the
@@ -197,7 +197,7 @@ public sealed class EclProfile
 
     public override string ToString() => Name;
 
-    // Area loop (cotab-ecl.md §7, §10). Kept together at the end of the class.
+    // Area loop (cotab-ecl.md sections 7, 10). Kept together at the end of the class.
 
     /// <summary>The area loop's facts: start script, leave-area flag, mode bytes, switch shape, step cells.</summary>
     public required EclAreaLoopRules AreaLoop { get; init; }

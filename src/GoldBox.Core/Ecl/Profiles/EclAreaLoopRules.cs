@@ -13,7 +13,7 @@ public enum EclScriptSwitchShape
     /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran.
     /// </summary>
     Cotab,
-    /// <summary>A dialect whose area loop was not read `[?]`; the VM runs vectors 4, 0 and 1.</summary>
+    /// <summary>A dialect whose area loop has not been read (no shipped game uses it); the VM runs vectors 4, 0 and 1.</summary>
     Unread,
 }
 
@@ -211,7 +211,7 @@ public sealed class EclAreaLoopRules
     /// the redraw, vector 1, the switch after a NEWECL) again and again with no key: the overland script 80 lives in
     /// that loop (its vector 1 is the travel menu). DOSBox-X s125: a test script in mode 3 whose vector 0 prints a
     /// page and waits showed the page again after each key. The key byte the read returns there is an uninitialised
-    /// local (`[?]` what the loop's E test sees; taken as not E). Null: the read always waits (PoR). SotSB: 4
+    /// local ((b) stack residue: the Client takes it as not E). Null: the read always waits (PoR). SotSB: 4
     /// (<c>tpov_00d6:08c3</c>).
     /// </summary>
     public byte? CommandLineGameMode { get; init; }
@@ -221,7 +221,7 @@ public sealed class EclAreaLoopRules
 
     /// <summary>
     /// Where DIV stores its remainder before the quotient, straight into the area: Curse $7F3F (OVR 0xAA3, area offset
-    /// 0x67E). Null: no remainder store (PoR's VM; `[?]` not checked in the PoR program). SotSB: $7F3F (<c>tpov_0050:0149</c>, s160).
+    /// 0x67E). Null: no remainder store (PoR's VM: its handler 0xEE9 stores the quotient only, read s173). SotSB: $7F3F (<c>tpov_0050:0149</c>, s160).
     /// </summary>
     public ushort? DivRemainderCell { get; init; }
 
@@ -250,7 +250,7 @@ public sealed class EclAreaLoopRules
 
     /// <summary>
     /// A year overflow ages every member and also subtracts the limit (SotSB <c>tpov_010c:0240</c>, which then sets
-    /// DS:7D44 = 1 `[?]`). False: the members age and the year word keeps counting (PoR 0x240BE, Curse).
+    /// DS:7D44 = 1: an age changed, so the next fight's end runs the ageing test, <see cref="Game.SotsbAging"/>). False: the members age and the year word keeps counting (PoR 0x240BE, Curse).
     /// </summary>
     public bool ClockYearWraps { get; init; }
 
@@ -287,4 +287,25 @@ public sealed record StitchedPairCells(ushort X, ushort Y)
 
 /// <summary>The cell of a stitched map's key (<see cref="EclAreaLoopRules.StitchedLevels"/>): the name shows <c>Word</c> and
 /// the value plus <c>Shown</c> (SotSB "LEVEL" + 0, the program's level; Curse "PART" + 1).</summary>
-public readonly record struct StitchedLevelCell(ushort Cell, string Word, int Shown = 0);
+public readonly record struct StitchedLevelCell(ushort Cell, string Word, int Shown = 0)
+{
+    /// <summary>
+    /// A second cell of the key, for a script whose part holds several levels on one pair (Curse block 53: the part
+    /// $4C08 and the level $4C07, s173). The key is then <c>script × 1000 + cell × 10 + this cell</c> (53011 = "AREA 53
+    /// PART 2 LEVEL 2"), named with <see cref="SubWord"/> and the value plus <see cref="SubShown"/>. Null: one cell.
+    /// </summary>
+    public ushort? SubCell { get; init; }
+
+    /// <summary>The name's word for <see cref="SubCell"/>.</summary>
+    public string SubWord { get; init; } = "LEVEL";
+
+    /// <summary>Added to <see cref="SubCell"/>'s value in the name.</summary>
+    public int SubShown { get; init; }
+
+    /// <summary>
+    /// The values of <see cref="Cell"/> that lay out a map: in the others the script is not stitched (its 16 × 16 map is
+    /// recorded as usual). Curse block 53: part 2 only ($4C08 = 1); parts 1 and 3 do not lay the caves out (the
+    /// pair runs without bound, docs/automap.md). Null: every value.
+    /// </summary>
+    public IReadOnlySet<int>? Only { get; init; }
+}

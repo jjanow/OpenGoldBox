@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// Secret of the Silver Blades v1.30's scrolls (docs/re/sotsb-spells.md §4): the readable test <c>tpov_0113:6440</c>,
+/// Secret of the Silver Blades v1.30's scrolls (docs/re/sotsb-spells.md section 4): the readable test <c>tpov_0113:6440</c>,
 /// the scroll lists of <c>tpov_0113:0b3e</c> (mode 2 <c>:08dd</c> on one item DS:8A8A, mode 7 <c>:09f5</c> on the
 /// pieces of a bundle, modes 3 and 6 <c>:0a62</c>(0 / 1) on every item) with their row builder <c>:03ff</c>, and the
 /// spend after a scroll is read, <c>tpov_0113:647f</c>. Items are the engine's byte arrays: a bundle (type 0x49) carries
@@ -120,7 +120,7 @@ public static class SotsbScrolls
     /// piece's +0x2F drops by one and below 100 the piece leaves the chain and the bundle's count +0x39 drops by one; at
     /// a count of 1 the bundle becomes a copy of its first piece (+0x3F cleared, the list link kept; pieces past the
     /// first, if the count was out of step with the chain, are dropped with it). A count of 1 with no piece left would
-    /// copy from a nil pointer `[?]`: the bundle is left as it is. Another item: the last byte holding the spell := 0,
+    /// copy from a nil pointer (rule (b) degenerate): the bundle is left as it is. Another item: the last byte holding the spell := 0,
     /// +0x2F drops by one and below 100 the item leaves the list (<c>tpov_0151:151b</c>).
     /// </summary>
     public static void Spend(EclCharacter c, byte[] item, int spell)
@@ -154,7 +154,7 @@ public static class SotsbScrolls
                 next = pieces[0];
                 next.AsSpan(0x3F, 4).Clear();
             }
-            else // a count of 1 with no piece left: the program's copy from nil `[?]`, the bundle kept as it is
+            else // a count of 1 with no piece left: the program's copy from nil (rule (b) degenerate), the bundle kept as it is
                 next = [.. top, .. pieces.SelectMany(x => x)];
             int i2 = c.Items.IndexOf(item);
             if (i2 >= 0)

@@ -47,7 +47,7 @@ public sealed partial class MonsterAi : IFightController
     /// <summary>Curse's no-item-use cell: $4BE5, the word at 0x1CA of the area DS:4FB2 points to (<c>tpov_005a:04aa</c>).</summary>
     public const ushort NoItemUseCellCotab = 0x4BE5;
     /// <summary>Record bytes: class (0x2F; 5 = magic-user), Int (0x11), cleric level (0x96), hands used (0x100),
-    /// class mask (0xB0), alignment (0xA0, [?] name), natural dice / sides / bonus (0xA3, 0xA5, 0xA7), memorised
+    /// class mask (0xB0), alignment (0xA0, our name), natural dice / sides / bonus (0xA3, 0xA5, 0xA7), memorised
     /// spells (0x17–0x2B).</summary>
     public static readonly CreatureRef Class = CreatureField.Class,
         Int = CreatureField.Abilities + 1,
@@ -89,7 +89,8 @@ public sealed partial class MonsterAi : IFightController
     public Func<bool>? AltX { get; set; }
     /// <summary>Messages for the screen.</summary>
     public Action<EclCharacter, AiMessage>? Message { get; set; }
-    /// <summary>0x2AEEA for items with byte 0x3E &gt; 0x7F when the AI readies (false) or unreadies (true) them [?].</summary>
+    /// <summary>0x2AEEA for items with byte 0x3E &gt; 0x7F when the AI readies (false) or unreadies (true) them
+    /// (through 0x2250A, as the menu's Ready; FightKit wires the program's handler).</summary>
     public Action<EclCharacter, byte[], bool>? ItemHandler { get; set; }
     /// <summary>0xABCF's start, also when the menu's Quick hands the turn over (row 24 and the message area cleared on screen).</summary>
     public Action<EclCharacter>? Starting { get; set; }
@@ -281,7 +282,7 @@ public sealed partial class MonsterAi : IFightController
             m = 0;
         f.State.Morale = m;
         f.Effects.Trigger(TriggerMorale, c, f.State);
-        // [?] max HP 0 would be a divide error in the program.
+        // Max HP 0 would be a divide error in the program (rule (b): a halt in the original); 0 % here.
         int pct = c[FightRules.HpMax] == 0 ? 0 : (short)(c[FightRules.Hp] * 100) / c[FightRules.HpMax];
         if (f.State.Morale >= 100 - pct && f.State.Morale != 0)
             return false;
@@ -656,10 +657,14 @@ public sealed partial class MonsterAi : IFightController
             done = true;
         if (done)
             return;
+        byte before = rec[CombatRecord.Facing];
         rec[CombatRecord.Facing] = newDir; // 0x31232
-        // 0x31232 draws the cell again before the attacks of opportunity (DOSBox-X s30: a fleeing spectre's cursor box
-        // gone before Bakshi's free attack). [?] Its frame argument here is not read; the Client only drops the box.
-        f.State.Posed?.Invoke(c);
+        // 0xB3B2 → 0x31232(0, 0, newDir) before the move (read s173): frame 0; the cell's ground (and a cursor box on
+        // it) is drawn again only when the icon's side changed (DOSBox-X s30: a fleeing spectre's box gone).
+        if (f.State.StepFaced is { } faced)
+            faced(c, before);
+        else
+            f.State.Posed?.Invoke(c);
         f.Moves.Step(f, c, newDir);
         if (c[FightRules.InPlay] == 0)
             f.EndActions(c);
@@ -753,7 +758,7 @@ public sealed partial class MonsterAi : IFightController
             var (x, y) = map.Position(e);
             return tl.Around(x, y, radius);
         }
-        return FightSearch.Nearby(f, e, radius); // [?] no combat map: the search from the creature's footprint
+        return FightSearch.Nearby(f, e, radius); // no combat map (unit-test grids only): the search from the footprint
     }
 
     /// <summary>

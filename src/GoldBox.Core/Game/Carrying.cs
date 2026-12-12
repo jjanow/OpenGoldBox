@@ -14,8 +14,9 @@ public static class Carrying
 
     /// <summary>
     /// The strength code (START 0x1D8A): Str 0..17 → Str; 18 → by exceptional strength 0 → 18, 1–50 → 19, 51–75 → 20,
-    /// 76–90 → 21, 91–99 → 22, 100 → 23; Str 19..25 → Str + 5 (24..30). [?] For Str above 25, or Str 18 with an
-    /// exceptional value above 100, the routine returns an uninitialised stack byte; we answer null.
+    /// 76–90 → 21, 91–99 → 22, 100 → 23; Str 19..25 → Str + 5 (24..30). For Str above 25, or Str 18 with an
+    /// exceptional value above 100, the routine returns an uninitialised stack byte (rule (b): we
+    /// answer null, taken as code 0).
     /// </summary>
     public static int? StrengthCode(EclCharacter c)
     {
@@ -59,8 +60,8 @@ public static class Carrying
     };
 
     /// <summary>
-    /// The character's carrying allowance (START 0x1F4B). [?] When the strength code is undefined
-    /// (<see cref="StrengthCode"/> null) the program reads a stray byte; we take code 0 (allowance 0).
+    /// The character's carrying allowance (START 0x1F4B). When the strength code is undefined
+    /// (<see cref="StrengthCode"/> null) the program reads a stray byte (rule (b)); we take code 0 (allowance 0).
     /// </summary>
     public static int StrengthAllowance(EclCharacter c) => AllowanceForCode(StrengthCode(c) ?? 0);
 
@@ -98,8 +99,8 @@ public static class Carrying
     }
 
     /// <summary>
-    /// The weight part of the stat recalculation (START 0x1758): +0x102 := <see cref="Weight"/>. [?] The rest of the
-    /// recalculation (movement, AC, equipment pointers) is not redone here.
+    /// The weight part of the stat recalculation (START 0x1758): +0x102 := <see cref="Weight"/>. The rest of the
+    /// recalculation (movement, AC, equipment pointers) is <see cref="StatRecalc.Recalculate"/>'s.
     /// </summary>
     public static void RecalculateWeight(EclCharacter c) => c.SetWord(Money.Weight, Weight(c));
 }

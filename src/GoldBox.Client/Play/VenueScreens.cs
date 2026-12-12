@@ -379,7 +379,7 @@ public static partial class VenueScreens
         ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "POISON", "RAISE", "CURSE",
          "STONE", "LEAVE"];
 
-    /// <summary>Our names for Curse's heal list when the module carries no names `[?]` (the program's table is DS:00BD + 41·k).</summary>
+    /// <summary>Our names for Curse's heal list when the module carries no names (the Client's fallback; the program's table is DS:00BD + 41·k).</summary>
     private static readonly string[] CotabCures =
         ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "HEAL", "POISON", "RAISE", "CURSE",
          "STONE"];
@@ -466,8 +466,12 @@ public static partial class VenueScreens
     /// white, the others green, no cursor. H or Return runs the highlighted row whatever word is lit (Return is 13: with
     /// Exit lit it still asked for the row's cure), the 10th row leaves, and so do Escape and E; the entry's texts and
     /// questions come in the text box with the list left above it, every row unlit; at the end the screen is drawn
-    /// again (START 0x27D9: the text box empty) (DOSBox-X s46). `[?]` The Amiga's heal list layout and its pay
-    /// question's pens are not seen in FS-UAE: the Client draws the DOS layout under either art.
+    /// again (START 0x27D9: the text box empty) (DOSBox-X s46). The Amiga's heal list (hunk 25 +0x408E, shop-format.md
+    /// "The Amiga's heal list", FS-UAE s47) has DOS's layout with the name line in pen 28 (<see cref="HealTitlePen"/>);
+    /// its pay question (hunk 25 +0x3A72–0x3A84) calls the cross-hunk stub hunk 25 +0x497C, `jmp` to the yes/no routine
+    /// hunk 19 +0x58C8(prompt, 26, 16, 28), which loops on the menu routine hunk 19 +0x4DD6 with "Yes No" until Y or N
+    /// (read s173): words 16, capitals 28, the swapped pens (<see cref="AmigaView.YesNoSwappedPens"/>, used through
+    /// <see cref="PayColours"/>), as the cast-anyway question's 26 / 28 / 16 the other way round.
     /// The position word [bp−0xC] is not stored before the first call: it is the stack word that the temple menu's call
     /// of the menu routine left there (its 0 argument, 0x5314, pushed as AX whose AH is 0 from `mov ax, 0x28` at 0x52D6 /
     /// 0x52EB through the two string calls), so 0 on every entry (DOSBox-X s46, residue probe: 0 after a fresh start,

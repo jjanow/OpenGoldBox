@@ -52,14 +52,15 @@ public sealed class FightKit
 
     /// <summary>Curse's magic-user slot rows (DS:44AB on, <see cref="CotabItemHandler.MageSlotRowsLength"/> bytes) for its
     /// item handler's kind 1 (<see cref="CotabItemHandler"/>); null = not carried (a module): kind 1 is reported and not run,
-    /// readied or unreadied `[?]`.</summary>
+    /// readied or unreadied (rule (b): Curse's import carries the rows).</summary>
     public byte[]? CotabMageSlotRows { get; set; }
 
-    /// <summary>Curse's class table DS:3EBB (<see cref="EffectHandlers.CotabClassLevels"/>); null = not carried `[?]`.</summary>
+    /// <summary>Curse's class table DS:3EBB (<see cref="EffectHandlers.CotabClassLevels"/>); null = not carried (a
+    /// module imported without it; rule (b)).</summary>
     public byte[]? CotabClassLevels { get; set; }
 
     /// <summary>Curse's experience table DS:4293 (<see cref="FightSpells.CotabExperienceRows"/>, 8 × 0x63 bytes); null =
-    /// not carried (a module) `[?]`.</summary>
+    /// not carried (a module imported without it: Restoration not run; rule (b)).</summary>
     public byte[]? CotabExperienceRows { get; set; }
 
     /// <summary>
@@ -92,7 +93,7 @@ public sealed class FightKit
         // Curse: its thief-skill recalculation tpov_00fe:0aea (GoldBox.Characters), run by the item handler kinds 2 and 11
         if (effects.Cotab && cotabThiefSkills is not null)
             effects.CotabThiefSkills = cotabThiefSkills;
-        // Curse (docs/re/cotab-spells.md §14, Restoration): its race limit tpov_00ed:3138 and, when the host carries
+        // Curse (docs/re/cotab-spells.md section 14, Restoration): its race limit tpov_00ed:3138 and, when the host carries
         // it, its class recalculation tpov_00fe:03c6 (GoldBox.Characters, which this project cannot reference)
         effects.RaceLevelLimit = effects.Cotab ? CotabLevels.RaceLimitStops : LevelStats.RaceLimitStops;
         if (effects.Cotab && cotabClassRecalc is not null)

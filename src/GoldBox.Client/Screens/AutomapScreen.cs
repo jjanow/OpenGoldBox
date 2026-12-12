@@ -148,6 +148,18 @@ public sealed partial class AutomapScreen : IScreen
         ? _session.State.Stitched(area)?.Note(_cx, _cy)
         : _session.State.Map(Shown!.Value)?.Note(_cx, _cy);
 
+    /// <summary>
+    /// The panel's title, rows 0 and 1: AUTOMAP, OVERLAND or the view's name. A long stitched name ("AREA 53 PART 2
+    /// LEVEL 1", s173) is wrapped onto row 1 (free) instead of running off the 40-column screen.
+    /// </summary>
+    public IReadOnlyList<string> TitleLines => Wrap(Shown switch
+    {
+        null => "AUTOMAP",
+        OverlandView => "OVERLAND",
+        _ => ViewName,
+    }, PanelCols).Take(2).ToList();
+
+    /// <summary>The view's name, also the title (<see cref="TitleLines"/>).</summary>
     private string ViewName => Stitched is { } area ? AutomapTracker.AreaName(area, _game.Vm.Profile.AreaLoop) : $"MAP {Shown}";
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -353,13 +365,9 @@ public sealed partial class AutomapScreen : IScreen
             DrawEdit(f, e, input);
             return;
         }
-        string title = Shown switch
-        {
-            null => "AUTOMAP",
-            OverlandView => "OVERLAND",
-            _ => ViewName,
-        };
-        Chrome.Text(f, _font, PanelCol, 0, title, Chrome.White);
+        var titleLines = TitleLines;
+        for (int i = 0; i < titleLines.Count; i++)
+            Chrome.Text(f, _font, PanelCol, i, titleLines[i], Chrome.White);
         var p = _game.Memory.Position;
         if (Shown == OverlandView && AutomapSession.OverlandSquare(_game) is var (ox, oy) && _game.Content.Overland() is { } om)
         {
@@ -449,7 +457,8 @@ public sealed partial class AutomapScreen : IScreen
 
     private void DrawEdit(IndexedFrame f, (int Step, CharGrid Grid, string Id) e, ActionInput input)
     {
-        Chrome.Text(f, _font, 1, 1, $"NOTE: {ViewName} SQUARE {_cx},{_cy}", Chrome.White);
+        string head = $"NOTE: {ViewName} SQUARE {_cx},{_cy}";
+        Chrome.Text(f, _font, 1, 1, head.Length <= 39 ? head : $"NOTE: {ViewName} {_cx},{_cy}", Chrome.White);
         string id = e.Step == 0 ? e.Grid.Typed : e.Id;
         Chrome.Text(f, _font, 1, 3, "ID: " + id + (e.Step == 0 ? "_" : ""), e.Step == 0 ? Chrome.Yellow : Chrome.Green);
         if (e.Step == 1)

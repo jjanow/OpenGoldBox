@@ -284,7 +284,7 @@ public sealed partial class FightSpells
         if (_fight is { } f && f.Memory.Read(CotabOutdoorCell) != 0)
             return;
         if (_fight is null)
-            Diag("[?] Entangle's outdoor test needs the area cell $4BE6");
+            Diag("(b) a host without that part (play wires it): Entangle's outdoor test needs the area cell $4BE6; taken as indoors");
         int n = Targets.Count;
         for (int i = 0; i < n; i++)
         {

@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // Curse of the Azure Bonds v1.3: the two spell routines of DS:72BA that work on the combat map itself, Dimension Door
-// (tpov_00c2:4931) and Cloud Kill (tpov_00c2:4f95); docs/re/cotab-spells.md §15. Each was read in the cotab13 project and
+// (tpov_00c2:4931) and Cloud Kill (tpov_00c2:4f95); docs/re/cotab-spells.md section 15. Each was read in the cotab13 project and
 // confirmed under emulation (cotab_spell_oracle.py, kind "lowroutine" with a map; CotabMapSpellTests).
 public sealed partial class FightSpells
 {
@@ -27,7 +27,7 @@ public sealed partial class FightSpells
         var cur = Current ?? caster;
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Curse's Dimension Door needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's Dimension Door needs the combat map; skipped");
             return;
         }
         if (EffectHandlers.FindEffect(cur, 0x3A) is not null)
@@ -72,7 +72,7 @@ public sealed partial class FightSpells
     /// + j, j = 1..4) clouded and a kept terrain other than 0x1E and 0x1C; within that node the last such cell;</item>
     /// <item>under a cloudkill (0x1C): the same over the second list (the new node skipped, cells DS:27DD + j, j = 1..9);</item>
     /// <item>under a body (0x1F, with bodies on the map): the last body entry on the cell (the entry's pointer not
-    /// tested `[?]`, as Stinking Cloud).</item>
+    /// tested, as Stinking Cloud: rule (b), Core takes the entry as listed).</item>
     /// </list>
     /// Clouded cells become 0x1C. Message (row 10), drawing, pause. Then every cell's slot that is not 0 gets the terrain
     /// check <c>tpov_00e3:0e47(1, c)</c>, in cell order. The program does not make the slots unique (unlike Stinking
@@ -93,7 +93,7 @@ public sealed partial class FightSpells
         EffectHandlers.AddEffect(cur, 0x5B, lvl, (byte)(lvl + n * 16), true);
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Curse's Cloud Kill needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's Cloud Kill needs the combat map; skipped");
             return;
         }
         // SotSB's tpov_0113:4f39 is this routine with its own square types (EffectHandlers.LayCloud); Curse's last

@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// Where the game logic sends the program's sound calls (docs/re/sound.md §2.4): a cue (sound command with a cue
+/// Where the game logic sends the program's sound calls (docs/re/sound.md section 2.4): a cue (sound command with a cue
 /// table word) and the resident brackets (set auto-stop 0 … 10) the program puts around its fight animations. The
 /// logic calls it at the same points as the program; what it sounds like is the front end's business.
 /// </summary>
@@ -21,7 +21,7 @@ public interface ISoundSink
     /// returns at once). The timer is uninstalled long before its first tick (the new rate only reaches PIT channel 0
     /// when the running BIOS period ends), so the cue sounds nothing there and whatever still sounded is cut; the tune
     /// is started in the driver all the same and ticks in the next bracket until that bracket's cue (DOSBox-X s43: a
-    /// self-aimed cast is silent, an aimed one plays its tune through the flight; docs/re/sound.md §2.4). A front end
+    /// self-aimed cast is silent, an aimed one plays its tune through the flight; docs/re/sound.md section 2.4). A front end
     /// must not render the tune between the three calls.
     /// </summary>
     void EmptyResident(SoundCue cue)
@@ -33,7 +33,7 @@ public interface ISoundSink
     /// <summary>
     /// Curse's overlay-load bracket around the unit loads of COMBAT (<c>tpov_003c:17e4</c>): command 255, the units
     /// read from GAME.OVR, then the install CS:00D4, which programs tune 0 on both devices: what still sounds is cut
-    /// (docs/re/sound.md §6.2). PoR has none.
+    /// (docs/re/sound.md section 6.2). PoR has none.
     /// </summary>
     void OverlayLoad()
     {
@@ -49,7 +49,7 @@ public interface ISoundSink
 
     /// <summary>
     /// An Amiga port's own sound word where its DOS program has no call (SotSB's big pictures 117 / 118, words 19 / 20,
-    /// docs/re/sound.md §10.1); only the Amiga device plays it.
+    /// docs/re/sound.md section 10.1); only the Amiga device plays it.
     /// </summary>
     void AmigaWord(int word) { }
 }

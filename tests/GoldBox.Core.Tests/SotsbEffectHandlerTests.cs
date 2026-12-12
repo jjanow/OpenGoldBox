@@ -7,7 +7,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// SotSB's effect engine against the program (<c>tools/scripts/sotsb_handler_oracle.py</c>, private fixture
-/// <c>sotsb/program-v1.30/handlers.json</c>, docs/re/sotsb-party.md §6): the trigger classes of tpov_0145:0466, the aura
+/// <c>sotsb/program-v1.30/handlers.json</c>, docs/re/sotsb-party.md section 6): the trigger classes of tpov_0145:0466, the aura
 /// set of tpov_0145:0287, the empty table entries, and every class-12 handler called directly on made-up creatures.
 /// </summary>
 public class SotsbEffectHandlerTests
@@ -87,7 +87,7 @@ public class SotsbEffectHandlerTests
             var node = Convert.FromHexString(k.GetProperty("record").GetString()!);
             var cells = k.GetProperty("cells").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
             var want = k.GetProperty("cellsAfter").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
-            // Constitution outside 4..20 with save type 0, 2 or 4: handler 0x5E adds stack residue in the program [?]
+            // Constitution outside 4..20 with save type 0, 2 or 4: handler 0x5E adds stack residue in the program (rule (b))
             if (id == 94 && cells[9] is 0 or 2 or 4 && c[0x19] is < 4 or > 20)
             {
                 residue++;
@@ -206,7 +206,7 @@ public class SotsbEffectHandlerTests
             byte[] cb = (byte[])c.Record.Clone(), ub = (byte[])u.Record.Clone(), ob = (byte[])o.Record.Clone();
             fx.CallHandler(id, c, node, k.GetProperty("removed").GetInt32() == 1);
             if (fx.Diagnostics.Any(d => d.Contains("stack residue")))
-                continue; // 0x61 with Constitution outside 4..20: the program adds an unset local [?]
+                continue; // 0x61 with Constitution outside 4..20: the program adds an unset local (rule (b) stack residue)
             var res = k.GetProperty("result");
             var want = res.GetProperty("cells").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
             byte[] got = [fx.Cells.SaveRoll, fx.Cells.PendingEffect, f.PendingDamage, f.DamageFlags, f.RateX2,
@@ -458,7 +458,7 @@ public class SotsbEffectHandlerTests
             fx.Trigger(9, c, f); // class 9: the resistance, then its ids (none on the creature)
             if (fx.Diagnostics.Any(d => d.Contains("stack residue")))
             {
-                residue++; // a spell past 0x75 whose class byte is not 0, 1, 3 or 4: the level is stack residue [?]
+                residue++; // a spell past 0x75 whose class byte is not 0, 1, 3 or 4: the level is stack residue (rule (b))
                 continue;
             }
             var want = k.GetProperty("cellsAfter").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();

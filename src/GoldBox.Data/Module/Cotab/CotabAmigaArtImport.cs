@@ -724,6 +724,18 @@ public static class CotabAmigaArtImport
             Write(moduleRoot, b, b.Palette ?? palette);
             report.Pictures++;
         }
+        // SotSB's own text font (SECRET.FON; Curse's CURSE.FON is DOS's glyphs and stays out).
+        if (SotsbFont(amigaDir) is ({ } fontPath, { } font))
+        {
+            report.Inputs.Add(new ModuleInput
+            {
+                File = "amiga/" + Path.GetFileName(Path.GetDirectoryName(fontPath)) + "/" + Path.GetFileName(fontPath),
+                Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(fontPath))),
+            });
+            var fontOut = Path.Combine(moduleRoot, SotsbAmigaFontDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(fontOut)!);
+            ModuleJson.Write(fontOut, font);
+        }
         // SotSB's program sets no fight palette (h0:401b2 is only called with ALWAYS.TLB 0): no palettes document.
         if (For(amigaDir).FightPaletteEntry is null)
             return report;
@@ -731,6 +743,26 @@ public static class CotabAmigaArtImport
         Directory.CreateDirectory(Path.GetDirectoryName(palettesPath)!);
         ModuleJson.Write(palettesPath, Palettes(amigaDir));
         return report;
+    }
+
+    /// <summary>
+    /// SotSB's text font <c>SECRET.FON</c> under <paramref name="amigaDir"/> as its module document
+    /// (<see cref="SotsbAmigaFontDocument"/>), or null (Curse's disks, or no 768-byte font file).
+    /// </summary>
+    public static (string Path, SotsbAmigaFontDocument Document)? SotsbFont(string amigaDir)
+    {
+        if (!CotabAmigaArt.IsSotsb(amigaDir)
+            || Directory.EnumerateFiles(amigaDir, "SECRET.FON", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, MatchCasing = MatchCasing.CaseInsensitive })
+                .Order(StringComparer.Ordinal).FirstOrDefault() is not { } path)
+            return null;
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length != SotsbAmigaFontDocument.Size)
+            return null;
+        return (path, new SotsbAmigaFontDocument
+        {
+            Rows = [.. bytes.Select(b => (int)b)],
+            Source = new SourceRef { Container = "SECRET.FON" },
+        });
     }
 
     private static void Write(string moduleRoot, Block b, byte[] palette)
@@ -797,6 +829,14 @@ public static class CotabAmigaArtImport
             if (!File.Exists(palettesPath) || ModuleJson.Read<CotabAmigaPalettesDocument>(palettesPath) is not { } gotPal
                 || !gotPal.Game.SequenceEqual(want.Game) || !gotPal.Fight.SequenceEqual(want.Fight))
                 r.Mismatches.Add($"{CotabAmigaPalettesDocument.RelativePath}: missing or not ALWAYS.TLB's entries 0 and 87");
+        }
+        if (SotsbFont(amigaDir) is (_, { } wantFont))
+        {
+            expected.Add(SotsbAmigaFontDocument.RelativePath);
+            var fontPath = Path.Combine(root, SotsbAmigaFontDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(fontPath) || ModuleJson.Read<SotsbAmigaFontDocument>(fontPath) is not { } gotFont
+                || !gotFont.Rows.SequenceEqual(wantFont.Rows))
+                r.Mismatches.Add($"{SotsbAmigaFontDocument.RelativePath}: missing or not SECRET.FON's bytes");
         }
         var amigaRoot = Path.Combine(root, "art", Variant);
         if (Directory.Exists(amigaRoot))

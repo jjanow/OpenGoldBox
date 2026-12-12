@@ -302,6 +302,25 @@ public class ExploreScreenTests
         Assert.True(r.Player.PictureArmed);
     }
 
+    /// <summary>
+    /// DS:84E0 left set under a sprite (PICTURE off the 3D view, PICTURE 255 there clears only DS:84C8–84C9, then the
+    /// encounter draw loads SPRIT frames into the frame table DS:6ABE): the menu routine would draw the table's frames
+    /// at cell (3, 3), one a pass (every SPRIT delay is 0). An original bug (original-bugs.md): the Client's
+    /// menu animates only a PIC picture, so the sprite stays still where the draw put it.
+    /// </summary>
+    [PorFact]
+    public void A_sprite_under_a_set_picture_flag_does_not_animate()
+    {
+        var r = Start();
+        Settle(r);
+        var m = r.Game.Memory;
+        m.PictureShown = true;
+        m.PictureArmed = true;
+        r.Player.ShowEncounterSprite(1, 1, 2);
+        r.Runner.Start(() => r.Player.HorizontalMenu(["WAIT"]));
+        Assert.False(Assert.IsType<ChoiceRequest>(r.Runner.Pending).Animates);
+    }
+
     private static void Pad(Rig r, Buttons b)
     {
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);

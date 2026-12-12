@@ -7,7 +7,7 @@ namespace GoldBox.Data.Module.Cotab;
 
 /// <summary>
 /// Curse of the Azure Bonds (DOS) → module, the first part (docs/multi-game.md "Build order for Curse" 1–2;
-/// docs/re/survey-cotab.md §8): scripts, maps and areas under <c>ecl-cotab-1.3</c>, the monsters with their item and
+/// docs/re/survey-cotab.md section 8): scripts, maps and areas under <c>ecl-cotab-1.3</c>, the monsters with their item and
 /// effect lists, the placed treasure and the DOS art, through the passes PoR's importer uses (<see cref="DaxImport"/>).
 /// The monsters carry the 422-byte creature fields (<see cref="PorRecordFields.CotabCreature"/>). Not yet (build
 /// order 4 and later, each named in the report's notes): the program tables not located yet. <c>ITEMS</c> goes to
@@ -23,7 +23,7 @@ public static class CotabImporter
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
     /// folder that is not Curse's (<see cref="WrongGameFolderException"/>).
     /// </summary>
-    /// <param name="amigaDir">The Amiga v1.0 disks (unpacked), for <c>audio/amiga/cotab-sound.json</c> (docs/re/sound.md §8); null: none.</param>
+    /// <param name="amigaDir">The Amiga v1.0 disks (unpacked), for <c>audio/amiga/cotab-sound.json</c> (docs/re/sound.md section 8); null: none.</param>
     public static PorImportReport Import(string gameDir, string outDir, string? amigaDir = null)
     {
         var detected = GameDetector.Require(gameDir, GameProfiles.Cotab);
@@ -50,7 +50,7 @@ public static class CotabImporter
             ModuleJson.Write(im.Out(CotabAmigaSoundDocument.RelativePath),
                 CotabAmigaSoundDocument.From(CotabAmigaSoundImport.Read(amigaDir)));
             report.Notes.Add($"Amiga sound: {CotabAmigaSoundDocument.RelativePath} from {amigaDir}");
-            // The Amiga art (docs/module-format.md §10 "Curse Amiga art"), laid out on the DOS art just written.
+            // The Amiga art (docs/module-format.md section 10 "Curse Amiga art"), laid out on the DOS art just written.
             amigaArt = CotabAmigaArtImport.Import(amigaDir, outDir);
             report.Notes.Add($"Amiga art: {amigaArt.Pictures} pictures under art/amiga; {amigaArt.Skipped.Count} left to DOS");
             foreach (var s in amigaArt.Skipped)
@@ -92,7 +92,7 @@ public static class CotabImporter
             },
         }.Save(outDir);
 
-        // Engine saves (docs/module-format.md §15): one per SAVGAMx.DAT in the folder, after the manifest (the identity reads it).
+        // Engine saves (docs/module-format.md section 15): one per SAVGAMx.DAT in the folder, after the manifest (the identity reads it).
         var identity = PorEngineSave.Identity(ModuleResolver.Open(outDir));
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
         {
@@ -110,7 +110,7 @@ public static class CotabImporter
         return report;
     }
 
-    /// <summary>The program's sound driver and cue words (docs/re/sound.md §6): <c>audio/dos/pcsound.json</c>.</summary>
+    /// <summary>The program's sound driver and cue words (docs/re/sound.md section 6): <c>audio/dos/pcsound.json</c>.</summary>
     private static void Sound(CotabGameDirectory game, DaxImport im, PorImportReport report)
     {
         if (game.Find("START.EXE") is { } exe && CotabSound.FromProgram(File.ReadAllBytes(exe)) is var (sound, cueTable))
@@ -151,10 +151,10 @@ public static class CotabImporter
     }
 
     /// <summary>
-    /// <c>areas/&lt;id&gt;.json</c> for Curse's ECL block <paramref name="id"/> (docs/module-format.md §6). Maps as PoR's
+    /// <c>areas/&lt;id&gt;.json</c> for Curse's ECL block <paramref name="id"/> (docs/module-format.md section 6). Maps as PoR's
     /// (<see cref="PorImporter.LoadedMaps"/>) with Curse's disk cell $7F12 written as the plain disk number. Views: <c>3d</c>
     /// when the script loads a map; <c>overland-picture</c> for the scripts that switch the view off ($4BE6 = 0) and
-    /// load the LOADFILES picture (BIGPIC 121; survey-cotab.md §1–2: 80, 81, 82); none for a script that keeps its
+    /// load the LOADFILES picture (BIGPIC 121; survey-cotab.md section 1–2: 80, 81, 82); none for a script that keeps its
     /// caller's map (18, 33, 35, 48). <c>noWrapOffMap</c> from the program's set (<see cref="NoWrapScripts"/>, PoR's, so
     /// false for every Curse block). Names: <see cref="CotabAreaNames"/>. No PoR wilderness view modes are carried over.
     /// </summary>
@@ -173,7 +173,7 @@ public static class CotabImporter
         if (unresolved.Count > 0)
             notes.Add("LOADFILES with a computed map operand not fixed by the code before it (" +
                       string.Join(", ", unresolved.Select(i => $"${i.Address:X4} [${i.Operands[0].Word:X4}]")) +
-                      "): maps may miss what it loads [?]");
+                      "): maps may miss what it loads (the script decides at run time)");
         else if (computed)
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
         if (views.Count == 0)

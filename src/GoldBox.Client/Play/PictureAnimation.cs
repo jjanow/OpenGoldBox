@@ -4,13 +4,13 @@ namespace GoldBox.Client.Play;
 /// The animation of the picture window (read s19, GAME.OVR; docs/re/por-art-formats.md §3 "Animation"). The loader
 /// 0x2E170 fills the frame table at DS:6ABE (count; current frame DS:6ABF = 1; per frame a delay dword and a pointer),
 /// each later frame of a PIC or FINAL block XORed with the first, so every frame is a whole picture. Only the menu
-/// routine 0x2CC8C plays it: while it waits for a key, when its animate flag ([bp+0xA]) is set (or VM $4CFE ≠ 0 [?]
-/// not modelled), it draws the current frame at cell (3, 3) on every pass (0x2CD7C) and moves to the next one (the last
+/// routine 0x2CC8C plays it: while it waits for a key, when its animate flag ([bp+0xA]) is set (or VM $4AFF ≠ 0, the word
+/// [DS:49D2]+0x3FE: then a frame on every pass, <c>ChoiceRequest.EveryPass</c>; read s173 in 439c:03bd), it draws the current frame at cell (3, 3) on every pass (0x2CD7C) and moves to the next one (the last
 /// wraps to the first) once the time since the menu opened, or since the last change, reaches the frame's delay × 10
 /// centiseconds (GetTime, 0x709:0xC3F; 0x2CDB1). The current frame stays between menus; a new menu restarts the clock.
 /// GetTime reads the DOS clock, which moves once per BIOS timer tick (65536 / 1193182 s, about 55 ms) in steps of 5 or
-/// 6 centiseconds (DOSBox-X's INT 21h 2Ch: ticks × 100 × 65536 / 1193182, rounded down; [?] real DOS's conversion
-/// not read: only a delay whose tick count sits on a boundary, 5 in the PoR data, can differ by one tick, by the
+/// 6 centiseconds (DOSBox-X's INT 21h 2Ch: ticks × 100 × 65536 / 1193182, rounded down; real DOS's conversion
+/// not modelled, (b) machine: only a delay whose tick count sits on a boundary, 5 in the PoR data, can differ by one tick, by the
 /// clock's phase either way), so a frame holds for the first whole tick count whose centiseconds reach
 /// delay × 10: delay 1 → 2 ticks (0.11 s), 2 → 4 (0.22 s), 3 → 6 (0.33 s), 4 → 8 (0.44 s). DOSBox-X (s24, HMENU with
 /// the slave pen's PIC 42 in ECL6 block 1, delays 4, 3, 1, 2, 3, 2): 0.44, 0.33, 0.11, 0.22, 0.33, 0.22 s, the first

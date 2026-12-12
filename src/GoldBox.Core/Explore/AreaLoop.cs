@@ -379,6 +379,7 @@ public sealed class AreaLoop
             InterfaceMarkerCovered = true;
         Memory.Position.EventByte = EventHere();
         CotabBackdrop.LatchSky(Memory);
+        SotsbPictures.LatchSky(Memory); // tpov_0174:0034's DS:89D2 (read s173)
         if (!AreaMapKept)
             ShowAreaMap = false; // SotSB: also unless $4CFD = 255 (tpov_0174's redraw, sotsb-party.md section 4a)
     }
@@ -389,7 +390,8 @@ public sealed class AreaLoop
     /// </summary>
     private void ViewOverBigPicture()
     {
-        // SotSB's 3D view draw tpov_017e:0815 is taken to draw the same 88 x 88 pixels alone [?] (not read)
+        // SotSB's 3D view draw tpov_017e:0815 (read s173, sotsb13) is Curse's shape: the backdrop :017b, the pieces :0429
+        // at depths 2, 1, 0 and the flush root:3cc4, or the area map :0000; the same 88 x 88 pixels alone.
         if ((CotabPictures.Applies(Memory) || SotsbPictures.Applies(Memory)) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
             && Memory.BigPictureShown is { ViewOver: false } big)
             Memory.BigPictureShown = big with { ViewOver = true };

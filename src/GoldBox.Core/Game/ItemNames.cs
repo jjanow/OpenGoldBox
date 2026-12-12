@@ -67,8 +67,9 @@ public static class ItemNames
     /// from the third down (type 0x49's second word is the count itself), each followed by "s " for the plural or " ".
     /// The plural (count ≥ 2, once): the only visible word; the first word when more than the first two are visible or
     /// the type is 0x49; the second word when the first is hidden; the third word of types 0x1E (arrows), 0x05 and 0x0C
-    /// (bolts) unless byte 0x31 is 0x5D. PoR's 0x56 and 0x49 / 0x1C cases are gone. `[?]` The routine's second argument
-    /// (a start from one of two program strings by byte 0x34) is not read: its callers for the lists pass 0.
+    /// (bolts) unless byte 0x31 is 0x5D. PoR's 0x56 and 0x49 / 0x1C cases are gone. The routine's second argument (read
+    /// s173): when set the name starts with " Yes  " (byte 0x34, readied, not 0) or " No   " (CS:0423 / CS:042A), the
+    /// Ready column; here the item pages draw that column themselves, so it is left out.
     /// </summary>
     public static string ComposeSotsb(byte[] item, Func<int, string?> word, bool detect = false)
     {

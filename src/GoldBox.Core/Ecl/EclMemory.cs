@@ -186,6 +186,13 @@ public sealed class EclMemory
         CloseUpUp = false;
     }
 
+    /// <summary>Raised at the end of the script init (EclVm.InitScript): the encounter state's icon slot goes back to 8
+    /// there (PoR GAME.OVR 0x76C3 DS:6F83, Curse OVR 0x82FA DS:761D, SotSB OVR 0x9263 DS:8F67, the same store as
+    /// CLRMON's; read s173).</summary>
+    public event Action? ScriptInitialised;
+
+    internal void RaiseScriptInitialised() => ScriptInitialised?.Invoke();
+
     /// <summary>
     /// DS:6AAC, the area map is shown instead of the 3D view: the A command toggles it (0x170BF–0x170C9), the start-up
     /// clears it (0xE9B9), the redraw 0x2DCF4 turns it off where $49FB ≠ 0 (0x2DD9F), and the encounter draw turns it
@@ -307,12 +314,24 @@ public sealed class EclMemory
     /// <summary>
     /// SotSB DS:67E7, the game mode, and DS:67E8, the mode before it: a write to $4BE6 that changes its value sets the
     /// mode to 4 and keeps the old one (writer OVR 0x9F68). The start value is 4, with DS:67E8 = 0: the new-game resets
-    /// <c>tpov_00a1:0027</c> / <c>:07c2</c> write them (sotsb13 s171), as <c>PorGame.Sotsb</c>'s new game. The other writers (sotsb13 xrefs, s171) are the screens' own mode sets: <c>tpov_0050:1a60</c>,
-    /// <c>:3db9</c>, <c>tpov_0066:0060</c>, <c>tpov_006c:0c89</c>, <c>tpov_0072:17b8</c>, <c>tpov_0079:0804</c>,
-    /// <c>tpov_007d:0ec7</c>, <c>tpov_0089:011d</c>, <c>tpov_0097:1564</c>, <c>tpov_00a1:0027</c> / <c>:07c2</c>,
-    /// <c>tpov_00e1:30df</c>, <c>tpov_00ef:01a1</c>, <c>tpov_00f8:2813</c> (DS:67E8 written only by <c>tpov_0050:3c5c</c>,
-    /// <c>tpov_007d:0ec7</c>, <c>tpov_00a1</c> and <c>tpov_00f8:2813</c>). The engine keeps the cell where the save and the
-    /// party menu read it; the screens' sets (values not read one by one) are not mirrored. PoR has no such write case. Curse DS:4FD3 / DS:4FD4 (writer GAME.OVR 0x8E2A): the mode
+    /// <c>tpov_00a1:0027</c> / <c>:07c2</c> write them (sotsb13 s171), as <c>PorGame.Sotsb</c>'s new game. Every store
+    /// (sotsb13 xrefs, each value read s173): mirrored here are the new game 4 (<c>tpov_00a1:05f2</c>, <c>:09a9</c>), the
+    /// $4BE6 write 4 (<c>tpov_007d:0f0e</c>), the area loop's entry 4 then 3 with $4BE6 = 0 (<c>tpov_0050:3df6</c>,
+    /// <c>:3e5d</c>; <see cref="Profiles.EclAreaLoopRules.EntryGameModes"/>), COMBAT's end 3 with $4BE6 = 0 else 4
+    /// (<c>tpov_0050:1d18</c> / <c>:1d1f</c>; <see cref="Profiles.EclAreaLoopRules.CombatEndGameModes"/>), the loader 0
+    /// with the old mode to DS:67E8 (<c>tpov_00f8:2dda</c>), the start menu 0 and back (<c>tpov_00ef:01b3</c>,
+    /// <c>:05c7</c>) and the camp's 2 and back (<c>tpov_00e1:30ec</c>, <c>:3302</c>) where a camp save writes it. The
+    /// rest are screen-own sets made inside COMBAT <c>tpov_0050:1a60</c> (its only caller for each): the vault 8
+    /// (<c>tpov_0066:0067</c>), the shop 1 (<c>tpov_0079:080b</c>), the temple 1 (<c>tpov_006c:0c8f</c>), the after-combat
+    /// summary 6 (<c>tpov_0072:17d9</c>), the fight loop 5 (<c>tpov_0089:0123</c>) and its fight start 5
+    /// (<c>tpov_0097:16d6</c>). COMBAT's end overwrites them before the VM runs again, so no VM or script read sees them
+    /// (scripts cannot address DS:67E7; the VM-side tests <c>tpov_0050:0969</c>, <c>:0e72</c>, <c>:3ce4</c>, <c>:3cf9</c>,
+    /// <c>:3ef7</c>, <c>tpov_007d:05d0</c> / <c>:060b</c> and the command read <c>tpov_00d6:08d5</c> / <c>:0c46</c> compare 3 and
+    /// 4 only); their reads inside the screens (1: Sell / Id, <c>tpov_0100:1578</c> / <c>:15a7</c>; 6 / 1 / 8: the pool,
+    /// <c>tpov_013c:0ad1</c>–<c>:0adf</c>; 8: the Deposit words; 5: fight rules; 2 / 6: the member pick's drawing,
+    /// <c>tpov_0151:3724</c>) are the screens' own tests, which Core takes from the screen's context
+    /// (<c>CharacterView.Context</c>, the fight's <c>InFight</c>) instead of the cell. DS:67E8 is written only by
+    /// <c>tpov_0050:3c5c</c>, <c>tpov_007d:0ec7</c>, <c>tpov_00a1</c> and <c>tpov_00f8:2813</c>. PoR has no such write case. Curse DS:4FD3 / DS:4FD4 (writer GAME.OVR 0x8E2A): the mode
     /// becomes 3 for a value of 0, else 4; the area loop sets 4 and then 3 while $4BE6 = 0 (OVR 0x4061).
     /// </summary>
     public byte GameMode { get; set; }
@@ -498,7 +517,7 @@ public sealed class EclMemory
     private ushort UndefinedRead(string what)
     {
         var v = UndefinedReadResidue ?? Policy.UndefinedValue;
-        Diag($"[?] {what}, using {v}{(UndefinedReadResidue is null ? "" : " (previous COMPARE read)")}");
+        Diag($"(b) {what}, using {v}{(UndefinedReadResidue is null ? "" : " (previous COMPARE read)")}");
         return v;
     }
 
@@ -623,7 +642,7 @@ public sealed class EclMemory
     {
         var c = Party?.Current;
         if (c is null)
-            Diag($"[?] ${a:X4} maps to the current character's record, but no character is current: cell used");
+            Diag($"(b) ${a:X4} maps to the current character's record, but no character is current: cell used");
         return c;
     }
 
@@ -644,7 +663,7 @@ public sealed class EclMemory
                 CurrentCharacter(a);
                 return false;
             case 0x6C0D:
-                Diag($"[?] read of $6C0D: undefined in the program (case present, value never set), using {Policy.UndefinedValue}");
+                Diag($"(b) read of $6C0D: undefined in the program (case present, value never set), using {Policy.UndefinedValue}");
                 v = Policy.UndefinedValue;
                 return true;
         }
@@ -689,7 +708,7 @@ public sealed class EclMemory
                     16 => 50, 17 => 55, >= 18 and <= 25 => 60, _ => null,
                 };
                 if (t is null)
-                    Diag($"[?] $6DCF for record 0x15 = {c[0x15]}: undefined, using {Policy.UndefinedValue}");
+                    Diag($"(b) $6DCF for record 0x15 = {c[0x15]}: undefined, using {Policy.UndefinedValue}");
                 v = (ushort)(t ?? Policy.UndefinedValue);
                 return true;
             default:
@@ -882,8 +901,11 @@ public sealed class EclMemory
 
     /// <summary>
     /// OVR 0x3CBB6: 1 when 0x3CB44's level is greater than record 0xEF (signed bytes), else 0. 0x3CB44: when record
-    /// 0x6B is 6, the first non-zero of record 0x111–0x116 (record 0x117 when all six are 0), else 0. [?] Meaning
-    /// (presumably a dual-class human whose new class has passed the old one); the record layout was not read.
+    /// 0x6B is 6, the first non-zero of record 0x111–0x116 (record 0x117 when all six are 0), else 0. Named
+    /// (s173, by the record layout): 0x6B is the race (6 = human, sotsb-party.md), 0x111–0x117 the current class
+    /// levels (a human who changed class has only the new class's), 0xEF the level at the class change (SotSB's Curse
+    /// 0xE6): 1 when a dual-class human's new class has passed the old one (the old class's abilities usable again);
+    /// the same test as the old-class test <c>tpov_0164:0d6b</c>.
     /// </summary>
     public static int SotsbSecondClassActive(EclCharacter c)
     {
@@ -1062,8 +1084,8 @@ public sealed class EclMemory
     /// <summary>
     /// Curse tpov_00fe:13d1 (the view's f): 1 when tpov_00fe:1362's level is greater than record 0xE6 (signed bytes),
     /// else 0. 1362: when record 0x74 (race) is 7, the first non-zero of record 0x109–0x10F (record 0x110 when all
-    /// seven are 0), else 0. Record 0xE6 is the highest level when a human changed class (cotab-character-format.md):
-    /// presumably "the new class has passed the old one" `[?]`.
+    /// seven are 0), else 0. Record 0xE6 is the highest level when a human changed class (cotab-character-format.md),
+    /// 0x109.. the current class levels, race 7 human: 1 when a dual-class human's new class has passed the old one.
     /// </summary>
     public static int CotabSecondClassActive(EclCharacter c)
     {
@@ -1152,7 +1174,11 @@ public sealed class EclMemory
     /// <summary>
     /// Text of a type-0x81 operand (PoR routine 0x87CE, SotSB OVR 0xA628): one character per cell (low byte of a word
     /// cell, or a script byte) until a cell that is 0 (PoR: a 0 low byte; SotSB: a 0 word, OVR 0xA664); the first
-    /// character-view cell ($6B00 / $7C00) gives the current character's name instead.
+    /// character-view cell ($6B00 / $7C00) gives the current character's name instead. The reader picks the region of
+    /// the first address only (PoR 0x87CE = tpov_002b:12fb with its classifier tpov_002b:06fb, SotSB tpov_007d:15b5 /
+    /// :0701, read s173; Curse's reader tpov_004c:1421 has the same four branches): any address outside the four
+    /// regions is class 4, which no branch reads, so a special address there gives an empty text; a text that runs past its region's last cell goes on reading the memory after that region's
+    /// array (a machine read, rule (b): the VM reads the address instead).
     /// </summary>
     public string ReadText(ushort a)
     {
@@ -1161,6 +1187,11 @@ public sealed class EclMemory
             return ch.Name;
         if (a == view)
             CurrentCharacter(a);
+        if (a != view && Cell(a) is null)
+        {
+            Diag($"type-0x81 text at special address ${a:X4}: empty (the reader has no region for it)");
+            return "";
+        }
         var sb = new System.Text.StringBuilder();
         for (int i = 0; i < Policy.MaxMemoryTextLength; i++)
         {
@@ -1178,14 +1209,14 @@ public sealed class EclMemory
             }
             else
             {
-                Diag($"[?] text read from special address ${at:X4}");
+                Diag($"(b) text runs past its region into special address ${at:X4}: the VM reads the address");
                 c = Read(at) & 0xFF;
             }
             if (c == 0)
                 return sb.ToString();
             sb.Append((char)c);
         }
-        Diag($"[?] text at ${a:X4} has no terminator within {Policy.MaxMemoryTextLength} cells");
+        Diag($"text at ${a:X4} has no terminator within {Policy.MaxMemoryTextLength} cells (the original cuts it at 255 and hangs without a 0 in 256)");
         return sb.ToString();
     }
 
@@ -1214,9 +1245,9 @@ public sealed class EclMemory
         // SotSB (OVR 0xA29A) and Curse (tpov_004c:105d) skip the copy loop for a length of 0: only the 0 is stored.
         if (text.Length == 0 && !LateText)
         {
-            // [?] The program fills a+1..a+255 with leftover stack bytes (byte counter underflow) and puts the 0 at
-            // a. The leftover bytes are undefined, so only the 0 is stored. Never done in v1.3.
-            Diag($"[?] empty text stored at ${a:X4}: a+1..a+255 would get leftover bytes; only the 0 is stored");
+            // (b) The program fills a+1..a+255 with leftover stack bytes (byte counter underflow) and puts the 0 at
+            // a. The leftover bytes are stack residue, so only the 0 is stored. Never done in v1.3.
+            Diag($"(b) empty text stored at ${a:X4}: a+1..a+255 would get leftover bytes; only the 0 is stored");
             StoreCell(a, 0);
             return;
         }

@@ -1,11 +1,11 @@
 namespace GoldBox.Core.Sound;
 
-/// <summary>One digitised sound of Curse's Amiga <c>SOUNDS.GLB</c> (docs/re/sound.md §8.2): its rate word and signed
+/// <summary>One digitised sound of Curse's Amiga <c>SOUNDS.GLB</c> (docs/re/sound.md section 8.2): its rate word and signed
 /// 8-bit samples.</summary>
 public sealed record CotabAmigaSample(int Rate, sbyte[] Data);
 
 /// <summary>
-/// The data Curse of the Azure Bonds Amiga v1.0's sound needs (docs/re/sound.md §8): the eleven samples of
+/// The data Curse of the Azure Bonds Amiga v1.0's sound needs (docs/re/sound.md section 8): the eleven samples of
 /// <c>SOUNDS.GLB</c>, the song library <c>CURSE.SLB</c> (its data part: the offset table, the songs), and from the
 /// program's data hunk the three single-cycle waveforms (18, 54 and 108 bytes) and the 12-entry period table.
 /// </summary>
@@ -54,7 +54,7 @@ public sealed class CotabAmigaSoundImage(IReadOnlyList<CotabAmigaSample> samples
 }
 
 /// <summary>
-/// Curse of the Azure Bonds Amiga v1.0's sound (docs/re/sound.md §8): the command dispatcher <c>h0:2ed98</c> on the
+/// Curse of the Azure Bonds Amiga v1.0's sound (docs/re/sound.md section 8): the command dispatcher <c>h0:2ed98</c> on the
 /// program's sound words (the DOS cue words: 2–12 a sample, 13 / 16 / 17 songs 0 / 1 / 2, 14 the fanfare, 255 stop), the
 /// sample player <c>h0:42056</c> (audio.device on channels 0 and 1), the song sequencer <c>h0:3ac12</c> run by the
 /// music task every 10 ms on a 200 Hz clock, and the note routine <c>h0:424b8</c> that writes Paula directly. Rendered
@@ -489,7 +489,7 @@ public sealed class CotabAmigaSound : IAmigaGameSound
     }
 
     /// <summary>
-    /// The key beep <c>h0:39d72</c> (docs/re/sound.md §8.4): the music flag off (<c>h0:3a8f2(0)</c>), channel 2 at period
+    /// The key beep <c>h0:39d72</c> (docs/re/sound.md section 8.4): the music flag off (<c>h0:3a8f2(0)</c>), channel 2 at period
     /// 0x12D, velocity 0x7F, until the 72 Hz clock is 5 past its reading at the call, then the channel off until 6 past,
     /// then the music flag on. The program waits in it (about 83 ms); here it is timed from the call. Its callers: the
     /// text prompt (a mouse click, Return on an empty field, a key that is not printable or past the field's length),

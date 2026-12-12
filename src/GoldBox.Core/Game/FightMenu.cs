@@ -62,6 +62,9 @@ public enum FightNotice
     Destroyed, NothingHappens, CampOnlySpell, BeginsCasting, GodsIntervene,
     /// <summary>A several-target spell aimed at a creature already taken (0x14B79).</summary>
     AlreadyTargeted,
+    /// <summary>SotSB's pick aimed at the caster itself (<c>tpov_0151:16e3</c> with CS:1F8A; another creature gets
+    /// <see cref="AlreadyTargeted"/>, CS:1F74; read s173).</summary>
+    SotsbCannotTargetSelf,
 }
 
 /// <summary>What the move mode (0xA1E6) reads: a direction 0–7 (0 N, clockwise), Return (keep the move) or Escape
@@ -960,7 +963,7 @@ public sealed partial class FightMenu
             if (!Targetable(Fight, c, cand))
             {
                 if (++skipped > list.Count)
-                    return done; // [?] nobody targetable (the program would loop); the creature itself always is
+                    return done; // nobody targetable: not reached (the creature itself always is); the program would loop
                 idx = Wrap(idx + dir, list.Count);
                 continue;
             }

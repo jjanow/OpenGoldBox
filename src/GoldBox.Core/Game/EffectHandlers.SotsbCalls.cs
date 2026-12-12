@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// The routines SotSB's effect handlers call out to (docs/re/sotsb-party.md §6, read s156), one member each, so the
+/// The routines SotSB's effect handlers call out to (docs/re/sotsb-party.md section 6, read s156), one member each, so the
 /// handlers read as the program's and a test can stand in for them (as <c>tools/scripts/sotsb_handler_oracle.py</c> traps
 /// them). <see cref="EffectHandlers.SotsbEngineCalls"/> runs them on the engine.
 /// </summary>
@@ -33,7 +33,8 @@ public interface ISotsbEffectCalls
     int Distance(EclCharacter a, EclCharacter b);
     /// <summary><c>tpov_0151:2141(creature)</c>: the stat recalculation.</summary>
     void Recalculate(EclCharacter c);
-    /// <summary><c>tpov_0151:0c8f(creature)</c>: the current character's panel redrawn `[?]`.</summary>
+    /// <summary><c>tpov_0151:0c8f(creature)</c>: the current character's panel redrawn: nothing to do in Core
+    /// (rule (b) display: the Client draws the panel from the record on every frame).</summary>
     void Redisplay(EclCharacter c);
     /// <summary><c>tpov_0151:2b1c</c>: the creatures in play counted per side (DS:87CC / 87CD).</summary>
     void Teams();
@@ -126,7 +127,7 @@ public sealed partial class EffectHandlers
         {
             if (fx.Geometry is { } g)
                 return g.Distance(a, b);
-            fx.Diag("[?] SotSB handler distance needs the combat map (IFightGeometry)");
+            fx.Diag("(b) a host without that part (play wires it): SotSB handler distance needs the combat map (IFightGeometry); skipped");
             return 0;
         }
 
@@ -145,18 +146,19 @@ public sealed partial class EffectHandlers
         /// <summary>The berserk handlers' call <c>tpov_0186:08d1</c>(x, y, range 0xFF, every direction 0xFF, size, map) is
         /// the area search (<see cref="FightSearch.Nearby"/>: the reachable slots, sorted by <c>tpov_0186:002e</c>, the
         /// creature itself first at distance 0); DS:86D6 is the slot of its second entry: the nearest other creature,
-        /// of either side. With fewer than two entries DS:86D6 is what the last search left `[?]` (none here).</summary>
+        /// of either side. With fewer than two entries DS:86D6 is what the last search left (rule (b), a stale
+        /// cell): none here.</summary>
         public EclCharacter? NearestFoe(EclCharacter c)
         {
             if (fx._attached is not { } f)
             {
-                fx.Diag("[?] SotSB handler: the area search tpov_0186:08d1 needs the fight");
+                fx.Diag("(b) a host without that part (play wires it): SotSB handler: the area search tpov_0186:08d1 needs the fight; skipped");
                 return null;
             }
             var found = FightSearch.Nearby(f, c, 0xFF);
             if (found.Count >= 2)
                 return found[1];
-            fx.Diag("[?] SotSB handler: the area search found no other creature (DS:86D6 left as it was)");
+            fx.Diag("(b) degenerate: SotSB handler: the area search found no other creature (DS:86D6 left as it was)");
             return null;
         }
 
@@ -170,7 +172,7 @@ public sealed partial class EffectHandlers
                 return m.DirectionTowardSotsb(from, to); // tpov_0151:38c8 (matched with the attack, s156)
             if (fx.Geometry is { } g)
                 return g.DirectionToward(from, to);
-            fx.Diag("[?] SotSB handler direction needs the combat map (IFightGeometry)");
+            fx.Diag("(b) a host without that part (play wires it): SotSB handler direction needs the combat map (IFightGeometry); skipped");
             return 0;
         }
 
@@ -200,7 +202,7 @@ public sealed partial class EffectHandlers
         {
             if (fx._attached is not { Spells: FightSpells s } f)
             {
-                fx.Diag("[?] SotSB handler: the cone tpov_0113:1910 needs the fight");
+                fx.Diag("(b) a host without that part (play wires it): SotSB handler: the cone tpov_0113:1910 needs the fight; skipped");
                 return [];
             }
             return s.SotsbCone(f, c, length, width);
@@ -211,7 +213,7 @@ public sealed partial class EffectHandlers
             target = null;
             if (fx._attached is not { Spells: FightSpells s } f)
             {
-                fx.Diag("[?] SotSB handler: the target pick DS:8A8E outside a fight (tpov_0113:1253) is unreachable in a game (no fight attached)");
+                fx.Diag("(b) unreachable: SotSB handler: the target pick DS:8A8E outside a fight (tpov_0113:1253) is unreachable in a game (no fight attached)");
                 return false;
             }
             bool found = s.SotsbPick(f, f.State.Current ?? c, spell, ai: true);

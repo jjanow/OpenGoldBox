@@ -52,7 +52,8 @@ public sealed class WallBuffer
         return blocks;
     }
 
-    /// <summary>LOADPIECES with 255: the slot is emptied. [?] whether the program clears the bytes; here they are zeroed.</summary>
+    /// <summary>LOADPIECES with 255: the slot is emptied. The program (0x19BA) writes only the cache words and keeps the bytes;
+    /// here they are zeroed. Nothing draws an emptied slot, so nothing shows it (view3d.md).</summary>
     public void Clear(int slot)
     {
         if (slot is < 1 or > Slots)

@@ -141,7 +141,8 @@ public static class SotsbImporter
     /// <summary>
     /// <c>areas/&lt;id&gt;.json</c> for SotSB's ECL block <paramref name="id"/> (docs/module-format.md section 6). Maps as PoR's
     /// (<see cref="PorImporter.LoadedMaps"/>) with the disk cell $7F12. Views: <c>3d</c> when the script loads a map; no
-    /// other view is derived yet `[?]` (SotSB's overland / picture scripts not read). <c>noWrapOffMap</c> from
+    /// other view is derived (rule (b): an importer summary only; play runs the scripts in the VM, the automap's
+    /// stitched areas are a QoL item). <c>noWrapOffMap</c> from
     /// <see cref="NoWrapScripts"/>. Names from <see cref="SotsbAreaNames"/>.
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
@@ -155,11 +156,11 @@ public static class SotsbImporter
         if (unresolved.Count > 0)
             notes.Add("LOADFILES with a computed map operand not fixed by the code before it (" +
                       string.Join(", ", unresolved.Select(i => $"${i.Address:X4} [${i.Operands[0].Word:X4}]")) +
-                      "): maps may miss what it loads [?]");
+                      "): maps may miss what it loads (an importer summary; play runs the script)");
         else if (computed)
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
         if (views.Count == 0)
-            notes.Add("loads no map: keeps the map of the script that started it, or a view not derived yet [?]");
+            notes.Add("loads no map: keeps the map of the script that started it, or a view not derived (an importer summary; play runs the script)");
         return new AreaDocument
         {
             Id = id,

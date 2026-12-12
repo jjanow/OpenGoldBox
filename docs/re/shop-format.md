@@ -58,11 +58,14 @@ payments and was recomputed when View opened. **D** for those entries and the pa
   silver (1), 'C' copper (0), 'J' jewellery (6). It returns the kind and copies that kind's label (the overlay
   strings at 0x257E3–0x25813: the coin names with a trailing space, electrum and silver in lower case) into
   the output, which the caller puts between the two halves of its amount question for the amount question. Any
-  other first character returns the uninitialised local [bp-1] and leaves the output as it was `[?]`; no caller can
-  get there, since every row starts with a DS:0FFA name. The Client takes the kind back from the row's DS:0FFA name
+  other first character returns the uninitialised local [bp-1] and leaves the output as it was (settled by rule (b):
+  stack residue no caller can reach, since every row starts with a DS:0FFA name). The Client takes the kind back from the row's DS:0FFA name
   (`CombatSheet.PickedCoin`). Its Drop and Trade questions name the coin by the DS:0FFA name and Take's by the label:
-  under DOS both print the same upper-case word. Under Amiga art, Drop and Trade's "Platinum" matched FS-UAE;
-  electrum and silver, whose labels are lower case, were not compared `[?]`.
+  under DOS both print the same upper-case word. The Amiga's copy of the parser (hunk 19 +0x38C0–0x3A38, read s173)
+  copies the same labels (hunk 20 +0x386–0x3C2: "Gems ", "Gold ", "Platinum ", "electrum ", "silver ", "Copper ",
+  "Jewelry"), and the Amiga keeps their case, so Drop and Trade name electrum and silver in lower case; the money
+  lines use the capitalised names (hunk 31 +0x2D6, 11 bytes each: hunk 10 +0x4E12, +0x659E, +0x6808 …). Client:
+  `CombatSheet.AmountCoinName` under Amiga. FS-UAE: "Platinum" matched and the electrum question's lower-case e (s68).
 
 ## Shop menu (0x7212)
 
@@ -80,8 +83,8 @@ the loot menu tests G / O like the shop, and pools only on a non-extended P.
 `VenueProgramTests`).** It walks the list from the head DS:5D96 (links at +0x104) and writes DS:5D92. Head nil →
 current nil. 0x47: current = head → the last member; else the member whose link is the current one (with no current
 member that is the last; a current record not in the list walks off the end → nil). 0x4F: the current member's link,
-or the head when the link is nil (with no current member it reads the link at 0000:0104, the interrupt table `[?]`;
-the engine leaves the current member as it is). Any other key → the head. Callers and the keys they pass: the shop
+or the head when the link is nil (with no current member it reads the link at 0000:0104, the interrupt table;
+settled by rule (b), a nil read: the engine leaves the current member as it is). Any other key → the head. Callers and the keys they pass: the shop
 (0x741D / 0x742C), temple (0x545A / 0x5469) and loot menu (0x6345 / 0x6354, 0x66ED / 0x670A) only 0x47 / 0x4F (G / O or
 Home / End); the party menu only extended keys in its set {G, O} (0x19C9E); the camp (0x19762), Magic (0x18C85), Alter
 (0x194E2), Order (0x1901E), the menu helper 0x8B57 (0x8BCE) and the 3D / overland command line (0x17254, 0x173C3, any
@@ -295,7 +298,8 @@ A member overloaded before the share gets a wrapped `room` in step 2 as well (16
 
 **Appraise** (0x2663B, **W**: read whole and run under emulation, `por_trade_oracle.py` "appraise", test
 `TradeProgramTests.Appraise_matches_0x2663B_under_emulation`): needs gems or jewellery on the current character (else a
-message). Menu Gems / Jewelry / Exit, repeated until Exit or nothing is left.
+message on row 24 with the game-speed pause: 0x26661 → START 0x2233, read s173; Curse's `tpov_00ba:1928` → `tpov_00ed:172c` and SotSB's `tpov_013c:1a28` →
+`tpov_0151:16e3` the same; Client `CharacterView.RowMessage`). Menu Gems / Jewelry / Exit, repeated until Exit or nothing is left.
 - Each appraisal takes one gem (+0x92) or jewel (+0x94) and rolls its value: gem **1d100**: 1–25 → 10, 26–50 → 50,
   51–70 → 100, 71–90 → 500, 91–99 → 1000, 100 → 5000. Jewel **1d100**, then Random(n) + b: 1–10 → 100 + R(900),
   11–20 → 200 + R(1000), 21–40 → 300 + R(1500), 41–50 → 500 + R(2500), 51–70 → 1000 + R(5000), 71–90 → 2000 +
@@ -405,11 +409,12 @@ box blanked and its frame blitted again), and the list routine (hunk 13 +0x2B76)
 26 / 28 / 16, an empty prompt, the word "Heal Exit" and no Exit flag. The names are the Amiga's own table (hunk 26 +0x3AE
 + 41·k, DOS's words). Return or H runs the row (+0x41FC–0x4206), the tenth or key 0 ends. **The position word**
 (−0xC(a5)) is never stored before the call either: compiled C, its stack slot holds whatever the temple menu's calls left
-(`[?]` not read; in FS-UAE: lit on Cure Blindness on entry, and on Cure Light Wounds again after its price was refused,
+(settled by rule (b), stack residue, the Amiga lights as DOS does; in FS-UAE: lit on Cure Blindness on entry, and on Cure Light Wounds again after its price was refused,
 as DOS). The entries (hunk 25 +0x39A4 absent, +0x39FE pay) are DOS's: the absent text through the creature message
 routine (hunk 13 +0x4970, no pause) and the cast-anyway question with pens 26 / 28 / 16, then +0x4A8C blanks (1, 18)–(38,
 22); the price text through the text window's print in pen 28 with the clear flag, then "pay for cure " with 26 / 16 /
-28 (the swapped pens, `PorAmigaText.YesNoSwappedWordsPen`); no money: the not-enough-money text through hunk 13 +0x4928 (row
+28 (the swapped pens, `PorAmigaText.YesNoSwappedWordsPen`; the call goes through the cross-hunk stub hunk 25
++0x497C, `jmp` hunk 19 +0x58C8, the yes/no loop over the menu routine hunk 19 +0x4DD6 with "Yes No", read s173); no money: the not-enough-money text through hunk 13 +0x4928 (row
 24, pen 28, Delay(speed · 5 ticks), row 24 blanked) with the price text left in the box; paid: +0x4A8C, then the creature
 message (member, "is cured.", 0, pause 1). At the end (+0x42CA) the list is freed, the whole screen blanked (0, 0)–(39,
 24), redrawn (hunk 13 +0x5B16) and the party list (+0x3A96). Checked in FS-UAE against the Client `--art amiga` (DOS save
@@ -609,21 +614,50 @@ column 1 + the prompt's length, then each word's length + 1 on, with no test of 
 through the one text routine h0:3e042, whose characters all pass h0:43568 (its only caller the put-character
 h0:3e00e), which draws nothing at y > 192 or x > 312: a column of 40 or more. The program draws text by no other path
 (no graphics `Text()` call). Every SotSB menu routine (h0:2a632, h0:2a70e, h0:2a81a, the fight's h0:2a1c4 …: the
-builder's seven callers) builds its line so. Curse's Amiga program draws its menu words the same way (the word gadget
-registered at h0:28348, class h0:42b8a, its text through h0:39f7a → h0:39f54 → put-character h0:39f2a → h0:3ec64, the
-same x > 312 test, its only caller). So on both a word past the edge is cut as on DOS. **The lit word** (read s171,
-SotSB, capstone; not settled): the word gadget's tag list (h0:296f2 → the gadget maker h0:482e2: type 1, row code
-0x1f9e, column code, text, tags 0x24 length (+0x18, the per-cell loop's count), 0x20 / 0x21 keys, 0x14 / 0x15 flag bits
-4 and 5) holds no tile tag (0x25 → +0x1A), and no write to +0x1A was found on the path (h0:2978e, h0:29382, the maker's
-entries h0:482cc / h0:484bc), which would put the word in the class h0:4772e's one-tile branch (tile 14 of library 0,
-15 when lit, through h0:3ff36). But that branch places the text from the tile's box (h0:3ff82: half its extent less 2
-per character), not at the gadget's own column (h0:47884, taken only for a negative +0x1A or flag bit 6), which does
-not fit the words' registered columns; the per-cell loop (h0:47806: left piece, alternating middles, right piece, for a
-+0x1A below −1) is the s170 reading. So which branch draws the lit word's box is open `[?]`. Read either way: the word
-is drawn in pen 0x19 when lit (flags bit 0), else 0x10 with its first character again in pen 4 (flag bit 5); the tile
-drawer h0:3fbec clips to the clip box. Curse's class h0:42b8a not read. The Client draws no gadget for Curse or SotSB:
-their modules hold no Amiga interface art (`cotab-amiga-art.md`: ALWAYS.TLB's interface and CURSE.FON not imported), so
-the Amiga pages stay off for them. **PoR's Amiga** (read s171): the menu routine hunk 19 +0x4DD6 (every
+builder's seven callers) builds its line so. Curse's Amiga program registers its menu words the same way (the word gadget
+at h0:28348, class h0:42b8a, its text through h0:39f7a → h0:39f54 → put-character h0:39f2a → h0:3ec64, the same test,
+its only caller, which also skips a negative x or y), but places the text differently (below). **The word's box**
+(read s173, capstone; SotSB also seen in FS-UAE). *SotSB:* start-up (h0:1d75c → h0:292f4 → h0:48294(1, h0:290f4))
+puts the class h0:290f4 over gadget type 1 and keeps the old one (h0:4772e, A4 −0x3542), which still answers every
+other message and draws any type-1 gadget without flag bit 5. The word gadgets (h0:296f2 → the maker h0:482e2: type
+1, row code 0x1f9e, column code, text, tags 0x24 length (+0x18), 0x20 / 0x21 keys, 0x14 / 0x15 flag bits 4 and 5; the
+record zeroed first, h0:45158, so +0x1A stays 0) all set bit 5, so h0:290f4 draws them: a button of `ALWAYS.TLB` pieces
+through h0:3ff36 (library 0, which start-up loads as `always`, h0:1d724): the left cap 25 at the word's column, a
+middle 26 + (i & 1) at column + i for each of its +0x18 cells, the right cap 28 at column + length − 1, each + 4 (29–32,
+pressed) when lit (flags bit 0) or bit 3; the caps' column offsets (+8, −8) put them in the cells just before and after
+the word; then the text at the word's own column (h0:42d3a), one pixel lower when lit,
+in pen 0x19 lit, 0x12 for bit 3, else 0x17, the first letter drawn again in 0x12 unless lit or bit 6 (pens are Amiga
+indices in the low nibble: 7 blue, 2 red, 9 light grey). Its hit box (message 2) runs from 4 pixels left of the word to
+4 past its last cell. Every piece goes through the tile drawer h0:3fbec, which clips to the clip box (never wider than
+the 320-pixel screen), so **a word past column 39 keeps its box up to the screen's edge, open there**: the middles of
+columns 40 on and the right cap (one cell past the word, so already lost for a word ending at column 39) draw nothing,
+and the letters past x 312 are cut as above. FS-UAE
+(s173, the title's "Play Demo Quit", h0:1763c → h0:2a81a): three 36-pixel buttons from 2 pixels left of columns 1, 6
+and 11, blue letters, red first letters, as read. The s171 reading (one-tile branch, pens 0x10 / 4) was the old class's,
+which these words never reach. *Curse:* no class swap (the class table A4 −0x502c has no writer but the maker and
+message 0x2B); the word gadget sets the tile tag 0x25 = 0x20 + 2 · length (length ≤ 18; 0x58 for 19–22, 0x5A above;
+h0:282ca) and pen tag 0x26 = 0xDF, so h0:42b8a draws one `ALWAYS.TLB` button per word, tile + 1 when lit (34/35 for one
+letter … 68/69 for 18: 8 · length + 16 pixels wide; 88/89 200 wide, 90/91 216; row offset 2, column offset 8), at the
+word's column x = 8c: box x from 8c − 8, rows 186–197. The text is **centred in the box clipped to the clip box**
+(h0:3bd44: the tile's box less its offsets, each side clamped to the clip box, all four 0 when it comes out empty; the
+clip box is set by h0:403e8, clamped to 320 × 200, and is the full screen when the words draw: each narrower clip,
+h0:12fc6 / h0:13068 (x to 312), h0:3670c (to 176) and the menu row's h0:27f7e / h0:27fcc, is put back to 320 × 200 by
+h0:40472 before its routine returns): with x0, x1
+the clipped box's sides, text x = x0 + 2 · ⌊(x1 − x0) / 4⌋ − 4 · length (h0:42c34–0x42cf6, through h0:3e562 /
+h0:3e59a), the row the gadget's own (one pixel lower when lit). Unclipped (length ≤ 18) that is x = 8c, DOS's column.
+A word whose box reaches past x 320 (c + length ≥ 40: its last letter at column 39 or later) is centred in what is
+left: x = 156 + 4c − 4 · length, 4 · (c + length) − 156 pixels left of DOS's x = 8c: 4 for a word ending at column 39,
+8 for one a column past the edge, 4 more per further column, the letters past x 312 cut ("EXIT" at column 37 starts at
+x 288 and keeps all four letters, DOS's "EXI"); from column 41 the box is empty, x = −4 · length, and no letter is drawn.
+Pens: 0xDF unlit (read sign-extended), 0xD9 lit, the first letter again in 0xD1 unless lit (flag bit 5). So Curse's
+Amiga does not cut a word at column 40 the way DOS does: near the edge its words move left and may keep more letters,
+and a word at column 41 or later is not drawn at all. FS-UAE (s173, the title's "Play Demo Transfer Quit"): buttons
+from 2 pixels left of columns 1, 6, 11 and 20 (each tile's outer 6 columns are see-through), 4 pixels apart, the
+letters at the words' own columns, as read; no menu line was run to the edge. The Client draws no gadget for Curse or SotSB: their modules hold no Amiga interface art
+(`cotab-amiga-art.md`: ALWAYS.TLB's interface and CURSE.FON not imported), so the Amiga pages stay off for them and
+their menu lines keep DOS's cut under every setting (checked s173: `AmigaView.On` is set only when PoR's Amiga frame
+art loads, `Program.cs`; s170's `AmigaView.MenuEdgeCut` is gone, so Curse's buttons and their shifted text are not
+drawn: only DOS-style text). **PoR's Amiga** (read s171): the menu routine hunk 19 +0x4DD6 (every
 caller found: its hunk-19 callers and the stubs in hunks 1, 4, 10, 13, 16, 22 and 25; the HMENU / yes-no wrapper hunk 4
 +0x1910 calls it) draws the prompt with `Text()` from column 0 and each word, from column = the prompt's length + the
 word's index in the line, character by character through hunk 25 +0xA4E, which draws nothing at a column of 0x28 or

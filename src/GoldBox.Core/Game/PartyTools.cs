@@ -28,7 +28,7 @@ public static class PartyTools
     /// <summary>
     /// The item types auto-ammo tops up: arrows 0x49 and bolts 0x1C (the program's own ammunition types, START
     /// 0x0BA0 / FightRules.Equipment) and darts 9 (PoR's ITEMS data: the stacked thrown weapon). GBC keeps
-    /// "arrows/bolts/darts"; another game's numbers are not known [?].
+    /// "arrows/bolts/darts". Curse's are the same numbers; SotSB's are <see cref="SotsbAmmoTypes"/>.
     /// </summary>
     public static readonly byte[] AmmoTypes = [0x49, 0x1C, 0x09];
 

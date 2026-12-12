@@ -28,7 +28,7 @@ public sealed class TurnUndeadTable
     {
         int i = row * 10 + column;
         if (i < 0 || i >= _bytes.Length)
-            throw new ArgumentOutOfRangeException(nameof(row), $"[?] row {row} column {column} lies outside the bytes read");
+            throw new ArgumentOutOfRangeException(nameof(row), $"(b) degenerate: row {row} column {column} lies outside the table's bytes; the memory after it is not modelled");
         return (sbyte)_bytes[i];
     }
 }

@@ -23,7 +23,7 @@ public sealed class CotabProgram
     /// <summary>
     /// True when the segment holds the character manager's tables (the race limits check; a program read from
     /// <c>START.EXE</c> always does). False for <see cref="FromContent"/>'s segment: Create, Modify, the training hall
-    /// and the transfers read tables a module does not carry `[?]`.
+    /// and the transfers read tables a module does not carry, so they stay off for it (PartyToolsScreen's hall).
     /// </summary>
     public bool HasCreationTables { get; } = true;
 

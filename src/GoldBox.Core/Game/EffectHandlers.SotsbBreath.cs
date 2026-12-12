@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // SotSB's effect handlers 0x53 / 0x68, the monsters' breath (tpov_0113:61ae, set into DS:87E6 by the spell-table builder
-// tpov_0113:67a1; docs/re/sotsb-spells.md §12). Matched under emulation: sotsb_cast_oracle.py kind "breath".
+// tpov_0113:67a1; docs/re/sotsb-spells.md section 12). Matched under emulation: sotsb_cast_oracle.py kind "breath".
 public sealed partial class EffectHandlers
 {
     /// <summary>The breaths' spell for the target pick DS:8A8E(var DS:90AA, ai 1, 0x3D).</summary>
@@ -26,7 +26,7 @@ public sealed partial class EffectHandlers
     {
         if (node is not { Length: > 3 })
         {
-            Diag($"[?] SotSB breath 0x{id:X2} without its record");
+            Diag($"(b) degenerate: SotSB breath 0x{id:X2} without its record; nothing done");
             return;
         }
         if (F.RoundCounter == 0 || node[3] > 3)

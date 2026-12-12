@@ -42,12 +42,36 @@ public static class SotsbEffectTexts
         BlastDelay = "EffectMsg.SotsbBlastDelay", BlastSet = "EffectMsg.SotsbBlastSet", // tpov_0113:5d4f, :5d71
         Breathes = "EffectMsg.SotsbBreathes", Cold53 = "EffectMsg.SotsbCold", Fire68 = "EffectMsg.SotsbFire"; // :61a4, :619a, :619f
 
+    /// <summary>The spell routines' <c>tpov_0151:173f</c> / <c>:270f</c> messages (read s173, sotsb13), raised through
+    /// <see cref="FightSpells.SotsbMessage"/>.</summary>
+    public const string Reduced13 = "EffectMsg.SotsbReduced", // tpov_0113:22f6
+        Cured36 = Is + "EffectMsg.SotsbCured", NoLongerBlind36 = Is + "EffectMsg.SotsbNoLongerBlind", // :304e
+        RegainsIntellect36 = "EffectMsg.SotsbRegainsIntellect", // :304e
+        Uncursed43 = Is + "EffectMsg.SotsbUncursed", ItemUncursed43 = "EffectMsg.SotsbItemUncursed", // :376b (:270f)
+        Now18_63 = "EffectMsg.SotsbNow18", Younger63 = "EffectMsg.SotsbYounger", // :41c8
+        Unpoisoned67 = Is + "EffectMsg.SotsbUnpoisoned", // :42df
+        SticksToSnakes70 = "EffectMsg.SotsbSticksToSnakes", // :447e
+        Raised75 = Is + "EffectMsg.SotsbRaised", // :4669
+        NoLongerStatue113 = Is + "EffectMsg.SotsbNoLongerStatue", // :5ad5
+        Diseased56 = Is + "EffectMsg.SotsbDiseased", // :3f02 (DS:1B4D + DS:2733)
+        Healed36 = Is + "EffectMsg.SotsbHealed", // :304e's last line, after the heal tpov_0145:21bf (DS:1B4D + DS:1C4D)
+        Unaffected67 = Is + "EffectMsg.SotsbUnaffectedWord", // :42df without effect 0x37 (DS:1B4D + CS:42D4)
+        SmashesFlat70 = "EffectMsg.SotsbSmashesFlat"; // :447e, a target of +0xEE 6 or more (CS:446C, said by the target)
+
+    /// <summary>ADD EP's message (<c>tpov_0050:37f4</c>, OVR 0x43FF, read s173): the whole party's line, or the one
+    /// member's two parts around the name.</summary>
+    public const string XpParty = "EffectMsg.SotsbXpParty", XpMember = "EffectMsg.SotsbXpMember",
+        XpMemberEnd = "EffectMsg.SotsbXpMemberEnd"; // OVR 0x43AF, 0x43DB, 0x43EC
+
     /// <summary>
     /// The text a SotSB spell routine (<c>FightSpells.SotsbRoutines</c>) passes to the resolution <c>tpov_0113:1046</c>,
     /// by spell id: "is " (DS:1B4D) or "gains " (DS:204D) and an effect word from the DS table (read s158 from each
     /// routine's <c>mov di,imm / push ds / push di</c>; DOSBox-X s158: Protection From Good from a scroll, "is
     /// Protected"). Only routines that push one such pair; routines with several lines (Charm Person's and Enlarge's
-    /// "is Unaffected", Cure's, Mass Charm's, …) or a bare "is " keep Curse's keys `[?]`.
+    /// "is Unaffected", Cure's, Mass Charm's, …) or a bare "is " keep Curse's keys. s173 (byte scan of
+    /// every routine's pushes before its <c>call :1046</c>): Charm Person :20d1 and :56ff (96) pass "is " + DS:23C9,
+    /// mapped; the other lines are <c>tpov_0151:173f</c> messages. SotSB's own resolution texts in CS strings: 21 :24c8 CS:24C1 + DS:2A05, 30 / 50 :28a4 DS:1B4D + CS:289A, 31
+    /// :28e9 CS:28DD, 44 :3881 CS:3870, 61 :4111 DS:1B4D + CS:4107. All mapped s173 (catalogue keys added).
     /// </summary>
     public static readonly IReadOnlyDictionary<int, string> BySpell = new Dictionary<int, string>
     {
@@ -77,6 +101,15 @@ public static class SotsbEffectTexts
         [25] = Is + "EffectMsg.SotsbSilenced", // tpov_0113:26a0
         [26] = Is + "EffectMsg.SotsbAffected", // tpov_0113:26d9
         [27] = Is + "EffectMsg.SotsbCharmed", // tpov_0113:2773
+        [10] = Is + "EffectMsg.SotsbCharmed", // tpov_0113:20d1 (s173: its other line, DS:1E4D, is a :173f message, not the resolution's)
+        [21] = "EffectMsg.SotsbFalls+EffectMsg.SotsbAsleep", // tpov_0113:24c8 (s173)
+        [30] = Is + "EffectMsg.SotsbInvisibleWord", // tpov_0113:28a4 (s173)
+        [50] = Is + "EffectMsg.SotsbInvisibleWord", // tpov_0113:28a4 (s173)
+        [31] = "EffectMsg.SotsbKnockKnock", // tpov_0113:28e9 (s173)
+        [44] = "EffectMsg.SotsbHasBeenCursed", // tpov_0113:3881 (s173)
+        [61] = Is + "EffectMsg.SotsbParalyzedWord", // tpov_0113:4111 (s173)
+        [85] = Is + "EffectMsg.SotsbProtectedWord", // tpov_0113:4bc9 Fire Shield (s173; its menus keep Curse's keys at SotSB's offsets)
+        [96] = Is + "EffectMsg.SotsbCharmed", // tpov_0113:56ff (s173: its other line is a :173f message)
         [32] = Is + "EffectMsg.SotsbDuplicated", // tpov_0113:2916
         [33] = Is + "EffectMsg.SotsbWeakenedSpell", // tpov_0113:2974
         [38] = Is + "EffectMsg.SotsbBlind", // tpov_0113:3202
@@ -119,7 +152,7 @@ public static class SotsbEffectTexts
 }
 
 // SotSB's effect handlers that call out (saving throws, effect adds and removals, statuses, messages, the distance,
-// the recalculation), read s156 (docs/re/sotsb-party.md §6) and matched under emulation with every call-out trapped
+// the recalculation), read s156 (docs/re/sotsb-party.md section 6) and matched under emulation with every call-out trapped
 // (sotsb_handler_oracle.py "more" cases, SotsbEffectHandlerTests): each goes through SotsbCalls.
 public sealed partial class EffectHandlers
 {
@@ -145,7 +178,7 @@ public sealed partial class EffectHandlers
             {
                 if (node is not { Length: > 3 })
                 {
-                    Diag("[?] SotSB handler 0x03 with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: SotSB handler 0x03 with a nil record reads 0000:0003; nothing done");
                     return true;
                 }
                 byte n = (byte)(c[0x1AD] + c[0x1AE]);
@@ -163,7 +196,7 @@ public sealed partial class EffectHandlers
             {
                 if (node is not { Length: > 3 })
                 {
-                    Diag("[?] SotSB handler 0x1C with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: SotSB handler 0x1C with a nil record reads 0000:0003; nothing done");
                     return true;
                 }
                 byte d = Dice(1, (node[3] >> 4) + 1);
@@ -329,7 +362,7 @@ public sealed partial class EffectHandlers
                     else if (node is { Length: > 3 })
                         c[CreatureField.Hostile] = node[3];
                     else
-                        Diag("[?] SotSB handler 0x6B removed with a nil record reads 0000:0003");
+                        Diag("(b) degenerate: SotSB handler 0x6B removed with a nil record reads 0000:0003; nothing done");
                     return true;
                 }
                 c[CreatureField.AutoCombat] = 1;
@@ -345,7 +378,7 @@ public sealed partial class EffectHandlers
                     if (id == 0x4D)
                         r[CombatRecord.CastAllowed] = 0;
                     if (foe is null)
-                        Diag("[?] SotSB berserk with no foe reads 0000:01A8");
+                        Diag("(b) degenerate: SotSB berserk with no foe reads 0000:01A8; nothing done");
                     else
                         c[CreatureField.Hostile] = (byte)(foe[CreatureField.Hostile] ^ 1);
                     if (id == 0x4D)
@@ -359,7 +392,7 @@ public sealed partial class EffectHandlers
                 bool found = x.Pick(c, 0x3D, out var t);
                 if (t is null)
                 {
-                    Diag("[?] SotSB handler 0x3A with no target reads 0000:01A8");
+                    Diag("(b) degenerate: SotSB handler 0x3A with no target reads 0000:01A8; nothing done");
                     return true;
                 }
                 if ((c[CreatureField.Hostile] == 0 ? 1 : 0) != t[CreatureField.Hostile])
@@ -388,7 +421,7 @@ public sealed partial class EffectHandlers
                     return true;
                 if (t is null)
                 {
-                    Diag("[?] SotSB handler 0x46 picked no target");
+                    Diag("(b) degenerate: SotSB handler 0x46 picked no target; nothing done");
                     return true;
                 }
                 if (x.Distance(t, c) >= 2)
@@ -412,7 +445,7 @@ public sealed partial class EffectHandlers
                 Cells.Other = t;
                 if (t is null)
                 {
-                    Diag("[?] SotSB handler 0x51 with no target reads the distance of 0000:0000");
+                    Diag("(b) degenerate: SotSB handler 0x51 with no target reads the distance of 0000:0000; nothing done");
                     return true;
                 }
                 byte d = (byte)x.Distance(t, c);
@@ -444,7 +477,7 @@ public sealed partial class EffectHandlers
                     return true;
                 if (t is null)
                 {
-                    Diag("[?] SotSB handler 0x50 picked no target");
+                    Diag("(b) degenerate: SotSB handler 0x50 picked no target; nothing done");
                     return true;
                 }
                 byte dir = (byte)x.Direction(c, t);
@@ -539,7 +572,7 @@ public sealed partial class EffectHandlers
                     >= 18 and <= 20 => 5, _ => -1 };
                 if (b < 0)
                 {
-                    Diag($"[?] SotSB handler 0x61: Constitution {con} adds stack residue; nothing added");
+                    Diag($"(b) stack residue: SotSB handler 0x61: Constitution {con} adds stack residue; nothing added");
                     return true;
                 }
                 Cells.SaveRoll = (byte)(Cells.SaveRoll + b);
@@ -573,7 +606,7 @@ public sealed partial class EffectHandlers
                        // removal running the handler), or on removal taken off
                 if (node is not { Length: > 0x3D })
                 {
-                    Diag("[?] SotSB item-effect routine without an item record");
+                    Diag("(b) degenerate: SotSB item-effect routine without an item record; nothing done");
                     return true;
                 }
                 if (!removed)
@@ -624,7 +657,7 @@ public sealed partial class EffectHandlers
     {
         if (node is { Length: > 3 })
             return node[3];
-        Diag("[?] SotSB handler with a nil record reads 0000:0003");
+        Diag("(b) degenerate: SotSB handler with a nil record reads 0000:0003; nothing done");
         return 0;
     }
 

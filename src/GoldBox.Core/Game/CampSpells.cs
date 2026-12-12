@@ -160,7 +160,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// The records of an item whose scroll bytes SotSB's camp reads, as offsets into the engine's item (a bundle's pieces
     /// are appended after its own record, <see cref="SotsbScrolls"/>): a SotSB bundle (type 0x49) gives its pieces, not
     /// itself; <paramref name="chain"/> walks the whole chain (<c>tpov_00e1:0023</c>), else the bundle's count +0x39
-    /// pieces (<c>:10a7</c>, <c>tpov_010c:095e</c>; a count past the chain would read a nil pointer `[?]`: the walk stops
+    /// pieces (<c>:10a7</c>, <c>tpov_010c:095e</c>; a count past the chain would read a nil pointer: (b) degenerate, the walk stops
     /// there). Any other item (and every PoR / Curse item): itself.
     /// </summary>
     public static IEnumerable<int> ScrollRecords(EclCharacter c, byte[] item, bool chain)

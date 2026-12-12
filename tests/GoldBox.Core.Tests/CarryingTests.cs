@@ -29,7 +29,7 @@ public class CarryingTests
     public void Strength_code_follows_the_bands(byte str, byte exc, int code) => Assert.Equal(code, Carrying.StrengthCode(Str(str, exc)));
 
     [Fact]
-    public void Strength_code_is_undefined_past_the_table() // [?] the program reads a stray stack byte
+    public void Strength_code_is_undefined_past_the_table() // (b) stack residue: the program reads a stray stack byte
     {
         Assert.Null(Carrying.StrengthCode(Str(26)));
         Assert.Null(Carrying.StrengthCode(Str(18, 101)));

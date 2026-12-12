@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // Curse of the Azure Bonds v1.3: the cone tpov_00c2:17cf (Fear 84, Cone of Cold 92, item power 98) with Curse's line
-// walk tpov_011c:01a5 / :024c and its sight walk :03f1 (docs/re/cotab-spells.md §14), confirmed under emulation on
+// walk tpov_011c:01a5 / :024c and its sight walk :03f1 (docs/re/cotab-spells.md section 14), confirmed under emulation on
 // made-up combat maps (cotab_spell_oracle.py, kind "highcone").
 public sealed partial class FightSpells
 {
@@ -109,7 +109,7 @@ public sealed partial class FightSpells
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || (origin is null && !map.OnMap(cur)))
         {
-            Diag("[?] Curse's cone (tpov_00c2:17cf) needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's cone (tpov_00c2:17cf) needs the combat map; skipped");
             return false;
         }
         var (cxp, cyp) = origin ?? map.Position(cur);
@@ -186,7 +186,7 @@ public sealed partial class FightSpells
                 if (!found)
                 {
                     if (CotabAsProgram)
-                        Diag("[?] Curse's cone with no creature on its main line: the program's direction is a stack byte not modelled here");
+                        Diag("(b) stack residue: Curse's cone with no creature on its main line: the program's direction is a stack byte not modelled here; Core takes the main line's direction (the fix)");
                     lastDir = mainDir; // the fix
                 }
                 s1x = (sbyte)(ax + ConeSide1X[lastDir]);
@@ -231,7 +231,7 @@ public sealed partial class FightSpells
     internal byte[]? CotabConeDirData { get; set; }
 
     /// <summary>
-    /// The program's way with a cone aimed at the caster's own square (docs/re/cotab-spells.md §15 step 2; oracle kind
+    /// The program's way with a cone aimed at the caster's own square (docs/re/cotab-spells.md section 15 step 2; oracle kind
     /// "selfcone"): the path holds no step, so its last index (the count − 1, a byte) is 255 and the walk reads 256
     /// bytes from the path's start BP − 0x55 in turn, whatever they are: + 2 for 0, 2, 4, 6, + 3 for 1, 3, 5, 7,
     /// nothing for any other value, and the aim moves by DS:2696[byte] / DS:269F[byte], read unchecked. Those bytes
@@ -242,13 +242,14 @@ public sealed partial class FightSpells
     /// |dy|, cell, signs; the distance 0 and the direction 8), a line of no length on the caster's square: its zeros
     /// step the aim north, and the caster's x and y, read as directions, move it by whatever the tables hold there.
     /// Past the line (BP − 4 and up: four unset bytes, the saved BP, the return address; reached with a length of 19
-    /// squares and more) the frame is not modelled `[?]`; neither is a cone with no flight before it (the breaths).
+    /// squares and more) the frame is not modelled; neither is a cone with no flight before it (the breaths): rule (b) stack residue,
+    /// Core reports it and stops the walk.
     /// </summary>
     private void CotabConeOwnSquare(sbyte cx, sbyte cy, ref sbyte ax, ref sbyte ay, byte d, byte len2)
     {
         if (CotabConeDirData is not { Length: >= 0x110 } data || !_cotabCastFlight || !CotabConeFlightResidue)
         {
-            Diag("[?] Curse's cone aimed at the caster's own square: the program walks on with stack bytes not modelled here");
+            Diag("(b) stack residue: Curse's cone aimed at the caster's own square: the program walks on with stack bytes not modelled here; Core stops there");
             return;
         }
         byte ux = (byte)cx, uy = (byte)cy;
@@ -257,7 +258,7 @@ public sealed partial class FightSpells
         {
             if (i >= 55 + own.Length)
             {
-                Diag("[?] Curse's cone aimed at the caster's own square: the walk reads past the cone's line");
+                Diag("(b) stack residue: Curse's cone aimed at the caster's own square: the walk reads past the cone's line; Core stops there");
                 return;
             }
             byte v = i switch { < 50 => 8, 50 => 0xFF, 51 => 51, 52 => d, 53 => 8, 54 => 0, _ => own[i - 55] };
@@ -290,7 +291,7 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// The cone's range word (its local BP − 0x78, which <c>tpov_00c2:17cf</c> passes to the sight walk and never
-    /// writes; docs/re/cotab-spells.md §15 step 3) as the program leaves it on a cast through <c>tpov_00c2:12e1</c> in a
+    /// writes; docs/re/cotab-spells.md section 15 step 3) as the program leaves it on a cast through <c>tpov_00c2:12e1</c> in a
     /// fight: the last routine to use that stack is the cast's flight <c>tpov_00ed:1aa4</c>(caster's square, the aim,
     /// 4 frames, 30 ms), run between the pick and the spell's routine. Its frame holds a line from the caster × 3 to the
     /// aim × 3 (BP − 0xAC, Curse's line <see cref="CotabLine"/>) and the list of that line's step directions (BP − 0x94,
@@ -336,7 +337,7 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// The cone's side direction (its local BP − 0x76, the byte after the range word) as the cast's flight left it,
-    /// which the program reads when no creature stands on the cone's middle line (docs/re/cotab-spells.md §15 step 5):
+    /// which the program reads when no creature stands on the cone's middle line (docs/re/cotab-spells.md section 15 step 5):
     /// Fear (84) finds the flight line's distance byte there (+0x16: 2 per step, 3 per diagonal step on the line
     /// from the caster × 3 to the aim × 3, so 6 and up), Cone of Cold (92) the direction of the flight's step 16 (8
     /// past the line's end). The program indexes its four 8-entry tables DS:0A12.. with it unchecked

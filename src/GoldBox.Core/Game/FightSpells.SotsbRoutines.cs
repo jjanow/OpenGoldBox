@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// SotSB's own spell routines and the unit helpers that differ from Curse's (docs/re/sotsb-spells.md §6–§7), each
+// SotSB's own spell routines and the unit helpers that differ from Curse's (docs/re/sotsb-spells.md sections 6–7), each
 // confirmed by sotsb_cast_oracle.py's routine cases (SotsbSpellProgramTests.Routines_match_the_programs_DS_8A8E).
 public sealed partial class FightSpells
 {
@@ -79,7 +79,7 @@ public sealed partial class FightSpells
         if (Effects.Recalculate is { } recalc)
             recalc(t);
         else
-            Diag("[?] the touch roll's recalculation tpov_0151:2141 not wired");
+            Diag("(b) a host without that part (play wires it): the touch roll's recalculation tpov_0151:2141 not wired; the recalculation skipped, the roll goes on");
         Effects.Trigger(FightRules.TriggerDefenderAc, t, F);
         FightRules.RemoveInvisibility(c, Effects);
         var st = F;
@@ -100,8 +100,8 @@ public sealed partial class FightSpells
         0x41C8, 0x5815, 0x5AD5, 0x5D90, 0x2475, 0x38E8, 0x4805, 0x486A];
 
     /// <summary>SotSB's own routine at <paramref name="r"/>; false when it is not one of <see cref="SotsbOwn"/>. The
-    /// target is DS:8C67 (the list's first). The messages (<c>tpov_0151:173f</c> / <c>:270f</c>) are raised as
-    /// <see cref="EffectEvent.Other"/> `[?]` (their texts not wired).</summary>
+    /// target is DS:8C67 (the list's first). The messages (<c>tpov_0151:173f</c> / <c>:270f</c>, read s173) are raised as
+    /// <see cref="EffectEvent.Other"/> with their text (<see cref="SotsbMessage"/>).</summary>
     private bool SotsbOwnRoutine(ushort r, int spell, EclCharacter caster)
     {
         if (!SotsbOwn.Contains(r))
@@ -245,12 +245,12 @@ public sealed partial class FightSpells
     private void SotsbHeal(EclCharacter t, int spell)
     {
         if (SotsbCureDisease())
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.Cured36);
         if (SotsbRemoveFirst(t, 0x21))
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.NoLongerBlind36);
         if (SotsbRemoveFirst(t, 0x44))
         {
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.RegainsIntellect36);
             SotsbAbility(1, t);
             SotsbAbility(2, t);
         }
@@ -258,7 +258,7 @@ public sealed partial class FightSpells
         int max = t[CreatureField.HpMax], hp = t[CreatureField.Hp];
         d = max < hp + d ? (byte)0 : (byte)(max - hp - d);
         if (Effects.RestoreHitPoints(t, d, false))
-            Event?.Invoke(t, spell, EffectEvent.Healed);
+            SotsbSay(t, spell, SotsbEffectTexts.Healed36); // tpov_0151:173f(0, 10, DS:1B4D + DS:1C4D), not the Healed event's words
     }
 
     /// <summary>
@@ -273,7 +273,7 @@ public sealed partial class FightSpells
     {
         if (SotsbRemoveFirst(t, 0x24))
         {
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.Uncursed43);
             return;
         }
         foreach (var it in t.Items)
@@ -287,7 +287,7 @@ public sealed partial class FightSpells
                 for (int k = 0; k <= 5; k++)
                     SotsbAbility(k, t);
             }
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.ItemUncursed43);
             return;
         }
     }
@@ -306,7 +306,7 @@ public sealed partial class FightSpells
         }
         if (EffectHandlers.FindEffect(t, 0x37) is null)
         {
-            Event?.Invoke(t, spell, EffectEvent.Unaffected);
+            SotsbSay(t, spell, SotsbEffectTexts.Unaffected67); // tpov_0113:43b1: tpov_0151:173f(1, 10, DS:1B4D + CS:42D4)
             return;
         }
         if (t[CreatureField.Hp] == 0)
@@ -314,7 +314,7 @@ public sealed partial class FightSpells
         Effects.RemoveEffect(t, 0x37);
         Effects.RemoveEffect(t, 0x16);
         Effects.RemoveEffect(t, 0x0F);
-        Event?.Invoke(t, spell, EffectEvent.Other);
+        SotsbSay(t, spell, SotsbEffectTexts.Unpoisoned67);
         t[CreatureField.InPlay] = 1;
         t[CreatureField.Status] = 0;
     }
@@ -334,7 +334,7 @@ public sealed partial class FightSpells
         t[0x18] = (byte)(t[0x18] - 1);
         SotsbAbility(4, t);
         t[CreatureField.Hp] = 1;
-        Event?.Invoke(t, spell, EffectEvent.Other);
+        SotsbSay(t, spell, SotsbEffectTexts.Raised75);
     }
 
     /// <summary>
@@ -418,8 +418,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// <c>tpov_0113:402f</c> (59) on the first target: raised to Strength 21 (<see cref="SotsbRaises"/>, the code 121)
     /// → the message; then, raised or not, effect <b>0x71</b> (Curse's twin <c>tpov_00c2:3fb7</c>: 0x92) for 1d4 × 10
-    /// + 40 minutes with the code, removal on, and Strength recalculated (<c>16c0(0)</c>). `[?]` Not raised (permanent
-    /// Strength 21 or more), the code is an unset byte; Core gives 121.
+    /// + 40 minutes with the code, removal on, and Strength recalculated (<c>16c0(0)</c>). Not raised (permanent
+    /// Strength 21 or more), the code is an unset byte (rule (b) stack residue); Core gives 121.
     /// </summary>
     private void SotsbStrength21(EclCharacter t, int spell)
     {
@@ -427,7 +427,7 @@ public sealed partial class FightSpells
         if (SotsbRaises(t, 0x15, 0))
             Event?.Invoke(t, spell, EffectEvent.SpellStrengthened);
         else
-            Diag("[?] spell 59 on Strength 21 or more: the program's effect code is an unset byte; 121 taken");
+            Diag("(b) stack residue: spell 59 on Strength 21 or more: the program's effect code is an unset byte; 121 taken");
         ushort minutes = (ushort)(Dice(1, 4) * 10 + 0x28);
         EffectHandlers.AddEffect(t, 0x71, minutes, code, true);
         SotsbAbility(0, t);
@@ -435,16 +435,17 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// <c>tpov_0113:41c8</c> (63) on the caster (DS:7D38, not the target): the word +0x6E (age) loses 1d4 + 1; below 18
-    /// (unsigned, so an age under the loss wraps and stays) it becomes 18; a message either way
-    /// (<see cref="EffectEvent.Other"/> `[?]`).
+    /// (unsigned, so an age under the loss wraps and stays) it becomes 18 with the line CS:41A4, else the line CS:41B8
+    /// (read s173; <see cref="SotsbMessage"/>).
     /// </summary>
     private void SotsbAge(EclCharacter c, int spell)
     {
         ushort age = (ushort)(c.Word(0x6E) - (Dice(1, 4) + 1));
-        if (age < 0x12)
+        bool floor = age < 0x12;
+        if (floor)
             age = 0x12;
         c.SetWord(0x6E, age);
-        Event?.Invoke(c, spell, EffectEvent.Other);
+        SotsbSay(c, spell, floor ? SotsbEffectTexts.Now18_63 : SotsbEffectTexts.Younger63);
     }
 
     /// <summary>
@@ -453,8 +454,8 @@ public sealed partial class FightSpells
     /// back on its square and leaves the list (the later entries move down), and the creature goes back on the map at
     /// its square (<c>tpov_018b:10fa</c>, moving; then drawn). Another status: in the mode DS:67E7 = 2 a yes/no
     /// (<c>:673d</c>) whose 'y' shows "Unaffected" (display only). Then the resolution with nothing extra.
-    /// `[?]` A creature with status 7 and no body entry in a fight: the program's search runs past the list; Core
-    /// leaves the map alone.
+    /// A creature with status 7 and no body entry in a fight: the program's search runs past the list (rule (b)
+    /// degenerate); Core leaves the map alone.
     /// </summary>
     private void SotsbRaiseStone(EclCharacter t, int spell, EclCharacter caster)
     {
@@ -463,12 +464,12 @@ public sealed partial class FightSpells
             t[0x1A6] = 0;
             t[0x1A7] = 1;
             t[0x1B5] = 1;
-            Event?.Invoke(t, spell, EffectEvent.Other);
+            SotsbSay(t, spell, SotsbEffectTexts.NoLongerStatue113);
             if (InCombat && _fight?.Geometry is CombatMap map)
             {
                 int i = map.Bodies.FindIndex(b => b is not null && ReferenceEquals(b.Creature, t));
                 if (i < 0)
-                    Diag("[?] spell 113: no body entry for the creature (the program reads past the list)");
+                    Diag("(b) degenerate: spell 113: no body entry for the creature (the program reads past the list); nothing done");
                 else
                 {
                     var b = map.Bodies[i]!;

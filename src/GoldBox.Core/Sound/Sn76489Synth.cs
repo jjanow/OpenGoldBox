@@ -1,6 +1,6 @@
 namespace GoldBox.Core.Sound;
 
-/// <summary>Which sound chip the Tandy output models (docs/re/sound.md §3 "SN76496").</summary>
+/// <summary>Which sound chip the Tandy output models (docs/re/sound.md section 3 "SN76496").</summary>
 public enum TandyChip
 {
     /// <summary>The NCR 8496 of the Tandy 1000 EX / HX / TX, as DOSBox-X plays it on every machine but the PCjr (default).</summary>
@@ -10,7 +10,7 @@ public enum TandyChip
 }
 
 /// <summary>
-/// The Tandy 1000's SN76489-type sound chip (docs/re/sound.md §3): three square-wave tone channels and a noise channel,
+/// The Tandy 1000's SN76489-type sound chip (docs/re/sound.md section 3): three square-wave tone channels and a noise channel,
 /// clocked at 3,579,545 Hz (each counter steps at clock / 16; tone = clock / 32 / period), 2 dB per attenuation step,
 /// 15 = off. Port C0h bytes as the chip takes them: a latch byte (bit 7 set: channel in bits 5–6, bit 4 =
 /// attenuation, low 4 bits of data) or a data byte (the period's high 6 bits for the latched tone channel); data bytes
@@ -20,10 +20,12 @@ public enum TandyChip
 /// from bits 1 and 5 with the second tap inverted, the output its bit 0; writing the noise control resets the
 /// register only when the white/periodic bit changes. <see cref="TandyChip.Sn76496"/>: a 17-bit register (feedback
 /// into bit 16, start 0x10000), white noise from bits 2 and 3, and every write of the noise control resets it. The
-/// PoR driver writes the noise control on every tick (sound.md §2.3), so on the SN76496 the noise restarts every
+/// PoR driver writes the noise control on every tick (sound.md section 2.3), so on the SN76496 the noise restarts every
 /// 4.22 ms: a 237 Hz buzz (fast noise rates) or silence (rates too slow to shift the start bit out within a tick)
-/// where the NCR part plays noise (DOSBox-X s39 / s41). `[?]` The period-0 rule (0 counts as 1024 here, as MAME's
-/// non-Sega parts) is not checked.
+/// where the NCR part plays noise (DOSBox-X s39 / s41). A tone period of 0 sounds as 1024 (s173: MAME's sn76496.cpp,
+/// "all the TI-made PSG chips act as if the frequency was set to 0x400 if 0 is written", and DOSBox-X's copy of it for
+/// both its SN76496 and NCR8496; the driver holds a voice at period 0 for single ticks in 9 tunes, TandyPeriodTests);
+/// period 1 toggles every step, as there (the box filter averages it out).
 /// </summary>
 public sealed class Sn76489Synth
 {
@@ -109,7 +111,7 @@ public sealed class Sn76489Synth
                 }
                 double v = 0;
                 for (int ch = 0; ch < 3; ch++)
-                    v += (_period[ch] <= 1 ? 1 : _out[ch] ? 1 : -1) * Volume[_att[ch]];
+                    v += (_out[ch] ? 1 : -1) * Volume[_att[ch]]; // period 0 counts 1024 (P), 1 toggles every step
                 v += (_noiseOut ? 1 : -1) * Volume[_att[3]];
                 acc += v;
             }

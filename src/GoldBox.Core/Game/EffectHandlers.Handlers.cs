@@ -13,7 +13,8 @@ public sealed partial class EffectHandlers
 
     /// <summary>
     /// The far call 0x2AEEA: handler <paramref name="id"/> with the creature, the record and the removal flag. Ids
-    /// whose handler is not modelled are reported in <see cref="Diagnostics"/> and do nothing [?].
+    /// past the program's table (none in v1.3 data; every id in it is modelled) are reported in <see cref="Diagnostics"/>
+    /// and do nothing.
     /// </summary>
     public void CallHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
@@ -21,7 +22,7 @@ public sealed partial class EffectHandlers
         // until the stack runs out, in the program as here: stopped at a depth no real chain reaches.
         if (_handlerDepth >= 32)
         {
-            Diag($"[?] effect handler {id} recurses (its removal removes it again)");
+            Diag($"effect handler {id} recurses (its removal removes it again): stopped at depth 32, rule (b) (the original runs out of stack)");
             return;
         }
         _handlerDepth++;
@@ -370,7 +371,7 @@ public sealed partial class EffectHandlers
         bool handled = false;
         CallMoreHandlers(id, c, node, removed, ref handled);
         if (!handled)
-            Diag($"[?] effect handler {id} not modelled");
+            Diag($"effect handler {id} not modelled: no entry (past the table DS:6828; no v1.3 record carries one)");
     }
 
     /// <summary>Handlers 73 and up, in their own file.</summary>
@@ -467,7 +468,7 @@ public sealed partial class EffectHandlers
             return;
         if (Geometry is null)
         {
-            Diag("[?] missile dodge needs the distance (IFightGeometry)");
+            Diag("missile dodge without the distance (tests: IFightGeometry): skipped");
             return;
         }
         if (Geometry.Distance(a, c) <= 1)

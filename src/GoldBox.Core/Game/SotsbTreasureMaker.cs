@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// Secret of the Silver Blades v1.3's random treasure (read s160, docs/re/sotsb-town.md §3 "Random treasure"): TREASURE
+/// Secret of the Silver Blades v1.3's random treasure (read s160, docs/re/sotsb-town.md section 3 "Random treasure"): TREASURE
 /// with an item id of 0x80 + n (<c>tpov_0050:1e3d</c>) rolls n item types (<see cref="RollType"/>) and makes each with
 /// <c>tpov_013c:10f2</c> (<see cref="Make"/>), each new record the treasure list's new head. Not PoR's maker: its own
 /// type roll (every 1d100 lands on a type, no leftover), 67-byte records, its own plus roll, weights and values, scrolls
@@ -190,7 +190,7 @@ public sealed class SotsbTreasureMaker(IReadOnlyList<ushort>? rows)
     {
         if (rows is null || rows.Count < row + 8)
         {
-            Diagnostics.Add($"[?] SotSB random item row {row}: no random item array (DS:0A28)");
+            Diagnostics.Add($"(b) a host without that part (play wires it): SotSB random item row {row}: no random item array (DS:0A28); skipped");
             return;
         }
         for (int k = 0; k <= 2; k++)

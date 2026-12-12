@@ -19,7 +19,7 @@ public enum AmigaIntroPhase
 
 /// <summary>
 /// The Amiga v1.0 intro (disk A's <c>intro</c>, run by the program after the code wheel; hunk 4 +0 of the decrunched
-/// file, read s24/s27, docs/re/start-menu.md §1a and por-art-formats.md §5): pages shown one after another, the
+/// file, read s24/s27, docs/re/start-menu.md section 1a and por-art-formats.md section 5): pages shown one after another, the
 /// credits panels and last the title painting. Each page: a black wait (+0xB14), the screen cleared and the page
 /// blitted (the blit first waits for beam line 240), a fade in (+0x844 / +0x994: 16 steps, each colour component
 /// divided by 16, 15 … 1), a hold (+0xAE4), then a fade out (+0x8EC / +0xA3C: divided by 1 … 16); the title page has
@@ -35,8 +35,9 @@ public enum AmigaIntroPhase
 /// the minimum 8 of E-clock wait). The first pass on line 128 returns within the 42-cycle period of the beam poll,
 /// so the passes return at t, t + 130, t + 260 and t + 390 (at most 431) of a 454-cycle PAL line (455 NTSC) and the
 /// next at t + 520 is on line 129: exactly four a frame on a 7.09 MHz 68000 (7.16 MHz NTSC). A fade pass (no CIA)
-/// is 90 cycles: five or six on the line, so a step's 9 passes always span two frames. `[?]` A faster CPU gives more
-/// passes a frame (shorter waits); an interrupt that lands on line 128 removes passes.
+/// is 90 cycles: five or six on the line, so a step's 9 passes always span two frames. (b) machine artifact (CPU speed,
+/// s173): a faster CPU gives more passes a frame (shorter waits) and an interrupt that lands on line 128 removes passes;
+/// the Client plays the stock A500's four passes a frame.
 /// </para>
 /// <para>
 /// The frame is PAL's (313 lines of 227 colour clocks at 3,546,895 Hz, 20.03 ms; NTSC would give the same frame
@@ -61,7 +62,7 @@ public sealed class AmigaIntroSequence
     public static readonly TimeSpan FadeStepTime = Frame * 2;
 
     /// <summary>
-    /// The clear and the blit between a panel's wait and its fade in (s28, docs/re/start-menu.md §1a): the clear
+    /// The clear and the blit between a panel's wait and its fade in (s28, docs/re/start-menu.md section 1a): the clear
     /// (+0x7EE, D only, 16,000 words) starts on line 128 and the CPU waits for it (+0x822 polls BBUSY); at the HRM's two
     /// blitter cycles a word it needs 32,000 colour clocks, over 141 lines, so it ends past line 240 of that frame and
     /// long before line 240 of the next. The blit (+0x512) waits for line 240 (+0x528); it must end by about line 103
@@ -70,7 +71,7 @@ public sealed class AmigaIntroSequence
     /// throughout (the colours are still those of the last fade out, or the copper list's black at the start).
     /// Measured s41 in FS-UAE (A500, cycle-exact, PAL; CIA-A TOD at the wait's end and at the fade's first pass): two
     /// frames on every panel, pages 1 (two clears) and 5 (146 rows) too, with sprite DMA on (DMACON 0x3Fx). NTSC
-    /// (not used by the Client) takes three on pages 1, 5, 6, 7 and 8 (docs/re/start-menu.md §1a).
+    /// (not used by the Client) takes three on pages 1, 5, 6, 7 and 8 (docs/re/start-menu.md section 1a).
     /// </summary>
     public static readonly TimeSpan SetupTime = Frame * 2;
 

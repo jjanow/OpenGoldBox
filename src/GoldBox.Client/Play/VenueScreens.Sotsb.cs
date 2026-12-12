@@ -6,7 +6,8 @@ namespace GoldBox.Client.Play;
 // Secret of the Silver Blades' temple on the Client (docs/re/sotsb-town.md section 5).
 public static partial class VenueScreens
 {
-    /// <summary>Our names for SotSB's heal list when the module carries none `[?]` (the program's DS:0123 + 41·k).</summary>
+    /// <summary>Our names for SotSB's heal list when the module carries none (rule (b), a module
+    /// without the table: an imported game carries the program's DS:0123 + 41·k).</summary>
     private static readonly string[] SotsbCures =
         ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "HEAL", "POISON", "RAISE", "CURSE",
          "STONE", "EXIT"];
@@ -208,7 +209,7 @@ public static partial class VenueScreens
             if (t.Effects is { } fx)
                 SotsbAbilities.Recalculate(kind, c, fx.SotsbClassLevels, fx);
             else
-                Console.Error.WriteLine(ClientGame.NotRead($"the ability recalculation tpov_0145:16c0({kind}) without an effect engine"));
+                Console.Error.WriteLine($"(b) no-engine fallback (tests; in play TradeContext.Effects is the game's): the ability recalculation tpov_0145:16c0({kind}) not run");
         }
 
         public void Recalculate(EclCharacter c) => t.Recalculate(c);
@@ -232,7 +233,7 @@ public static partial class VenueScreens
                 return;
             if (t.Effects is not { } fx)
             {
-                Console.Error.WriteLine(ClientGame.NotRead("Remove Curse's item-effect routine without an effect engine"));
+                Console.Error.WriteLine("(b) no-engine fallback (tests; in play TradeContext.Effects is the game's): Remove Curse's item-effect routine not run");
                 return;
             }
             new SotsbItemCalls(fx).ItemEffect(c, item, true);

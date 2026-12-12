@@ -395,6 +395,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.Flight = Flight;
         fight.State.Posed = Posed;
         fight.State.CotabStepFaced = CotabStepFaced;
+        fight.State.StepFaced = StepFaced;
         fight.PartyMemberDying = () => PageSay(Text[CombatMsg.TeammateDying]); // 0xA134 (DOSBox-X s29: row 24, pause)
         fight.PanelShown = c => ShowPanel(c);
         fight.Guarded = _ => PageSay(Text[CombatMsg.Guarding]); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
@@ -411,6 +412,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             if (spells.Sotsb)
                 spells.ScrollFailed = user => PrintCreatureMessage(user, Text[CombatMsg.SotsbScrollOops], CombatView.MessageTop, true);
             spells.Event += SpellEvent;
+            // SotSB's spell-routine lines (tpov_0151:173f / :270f, s173): under the creature's name from row 10
+            spells.SotsbMessage += (who, _, key) => Say(who, Text.Effect(key));
             spells.Effects.Event += EffectMessage;
             // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1)
             spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, Text,
@@ -450,7 +453,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// nothing) with row 24 blank, then the text at column 0, row 24, colour 10 through START 0x76B6 (one glyph call
     /// per character, not typed), and no pause after it: the program goes on to build the arena and draw the combat
     /// screen. Every fight passes here (0x9881's one call to 0xE402, before its "done at once" test). How long the line
-    /// stays up is the time of those loads and builds on the machine `[?]`; the Client's take none, so the line holds
+    /// stays up is the time of those loads and builds on the machine (settled by rule (b): machine and disk time); the Client's take none, so the line holds
     /// one Client update (the runner hands it to the screen before that frame's draw). Call before <see cref="Attach"/>
     /// (the combat screen takes over drawing once attached).
     /// </summary>
@@ -512,6 +515,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.Flight = null;
         fight.State.Posed = null;
         fight.State.CotabStepFaced = null;
+        fight.State.StepFaced = null;
         fight.PartyMemberDying = null;
         fight.Guarded = null;
         fight.StepDrawing = null;
@@ -694,6 +698,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// unseen and stepped half into view brings the view onto itself at its next step (DOSBox-X s131, the demo fight
     /// from seed 0: the black dragon from (20, 5), view x 21 → 17, before its attack on Cynthia).
     /// </summary>
+    /// <summary>PoR's AI step 0xB3B2 → 0x31232(0, 0, new facing) (read s173): the ground and the cursor box go only when
+    /// the icon's side changed; else the icon is drawn over the cell as it is (frame 0).</summary>
+    private void StepFaced(EclCharacter c, byte before)
+    {
+        if (View.Fight is not { } f)
+            return;
+        bool sideChanged = (before >> 2) != (f.Record(c)[CombatRecord.Facing] >> 2);
+        FacingDrawn(c, 0, sideChanged);
+    }
+
     private void CotabStepFaced(EclCharacter c, byte before)
     {
         MapShown = View.Fight?.State.CotabAttacking is > 0 || c[FightRules.Hostile] == 0 || AnyCellInView(c);
@@ -939,9 +953,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// no wait on the path, so this is the drawing's time, played as the plain step's is; not counted instruction by
     /// instruction): one-cell icons 34–38 ms ×6 (model 40), mirrored 84.5 ×3 (86), scrolled 152 / 169 (160),
     /// mirrored and scrolled 245 ×2 (252); the dragon's 2 × 2 icon 84.5–97.2 ×5 (94), mirrored (stepping south)
-    /// 270–283 ×6 (278), mirrored and scrolled 630 ×1 (582). That the mirrored copy is what costs is inferred from
-    /// these times (facings 4–7 are the slow ones), not read in the drawing routine. Not measured `[?]`: the dragon
-    /// scrolled unmirrored, other icon sizes (the same terms are used); left: an eastward dragon step at 211 ms and a
+    /// 270–283 ×6 (278), mirrored and scrolled 630 ×1 (582). That the mirrored copy is what costs is read (cotab13 s173):
+    /// the icon drawer <c>tpov_012a:0504</c> copies the slot's picture with two block moves for facings 0–3 and builds a
+    /// mirrored copy through <c>root:2df4</c> (a bit reversal per plane byte, <c>root:2cb1</c>) for facings 4–7. Not
+    /// measured: the dragon scrolled unmirrored, other icon sizes; settled by rule (b) as machine drawing time, the
+    /// same per-cell terms are used; left: an eastward dragon step at 211 ms and a
     /// step whose facing scroll (<c>tpov_0121:0b3f</c>) moved the view first (427 ms; held as a plain step here).
     /// </summary>
     public static int CotabAiDrawnStepMs(int cells, bool mirrored, bool scrolled)
@@ -1588,7 +1604,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// from row 10 without pause; the picture of icon cell 23 (damage: COMSPR 10) or 22 (effect: COMSPR 9) is drawn on
     /// its square in the four frames 0x257E builds (stored, mirrored, the + 128 picture mirrored, the + 128 picture),
     /// Delay(70) each (START 0x2CCB), once for damage and DS:49E2 + 1 times for an effect; damage then gets the pause.
-    /// Sound (START 0x2BB1–0x2C18, 0x2D07; docs/re/sound.md §2.4): a resident bracket from before the scroll to the end
+    /// Sound (START 0x2BB1–0x2C18, 0x2D07; docs/re/sound.md section 2.4): a resident bracket from before the scroll to the end
     /// of the frames, the cue 261A (damage, tune 2) or 261C (effect, tune 3) just before the text (DOSBox-X s41).
     /// </summary>
     private void ShowHit(EclCharacter c, string text, bool effect = false)
@@ -1878,7 +1894,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             else if (++_goalSteps <= 256)
                 return AimKey.Next;
             else
-                _goal = null; // [?] not a candidate (fails the target check): back to the aim menu
+                _goal = null; // not a candidate (fails the target check): back to the aim menu (the click is the Client's own input)
         }
         // The aim is drawn on the combat screen: an item's aim from the Items page (a scroll, whose use prints no
         // message first) leaves that page.
@@ -1967,7 +1983,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// row 23: "Range = n" in attack mode when the line got through) and answers with a key. Return / T, E / Escape
     /// end Manual whether or not Target is offered, as in the program. A click on another square (our input mapping
     /// for the mouse) walks the cursor there one square per pass, each pass answered here as the arrow key would be,
-    /// so the program's per-square work (the target check) runs on the squares a keyboard player would cross [?].
+    /// so the program's per-square work (the target check) runs on the squares a keyboard player would cross (the mouse
+    /// is the Client's own input; nothing in the program to match beyond the keys it stands for).
     /// </summary>
     public ManualInput ChooseManual(FightMenu menu, ManualView view)
     {
@@ -2185,21 +2202,38 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             FightNotice.CampOnlySpell => t[CombatMsg.CampOnlySpell],
             FightNotice.BeginsCasting => t[CombatMsg.BeginsCasting],
             FightNotice.AlreadyTargeted => t[CombatMsg.AlreadyTargeted],
+            FightNotice.SotsbCannotTargetSelf => t[CombatMsg.SotsbCannotTargetSelf],
             _ => "",
         };
         if (text.Length == 0 && who is null)
             return;
+        if (notice == FightNotice.AlreadyTargeted && PorDos)
+        {
+            // PoR DOS 0x148BE's 1–7 mode (read s173 in por13, 0x14B7F at 2aa0:2384): the player's aim (ai = 0) at a
+            // creature already picked gets GAME.OVR 0x148A8 through START 0x2233 on row 24, not in the panel.
+            PageSay(text.Trim());
+            return;
+        }
         Say(who, text);
     }
 
-    /// <summary>The spell's aim picked nothing (0x27EF2): yes = the spell is lost.</summary>
+    /// <summary>
+    /// The spell's aim picked nothing (0x27EF2): yes = the spell is lost. PoR DOS (read s173 in por13, 0x27C38 at
+    /// 3e45:0eda): the yes/no menu 0x2D979 with the question GAME.OVR 0x27C1C in colour 14; on yes, and at once for an
+    /// AI or Quick caster (0x10F ≠ 0, no question), the message 0x27C2A through START 0x2233 (row 24 in green, the
+    /// game-speed pause, row 24 cleared), not in the panel: shown by <see cref="SpellEvent"/> on
+    /// <see cref="EffectEvent.SpellAborted"/>, which both ways raise. Outside a fight the pick's failure shows nothing.
+    /// </summary>
     public bool ConfirmAbortSpell(FightMenu menu)
     {
         bool abort = YesNo(Text[CombatMsg.AbortSpell], 14); // GAME.OVR 0x27F07: 14 (the Amiga's hunk 22 +0x2C56: pen 24)
-        if (abort)
+        if (abort && !PorDos)
             Say(null, Text[CombatMsg.SpellAborted]);
         return abort;
     }
+
+    /// <summary>The fight runs PoR's DOS program (not Curse's or SotSB's routines, not the Amiga's).</summary>
+    private bool PorDos => !AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
 
     public bool ContinueBattle()
     {

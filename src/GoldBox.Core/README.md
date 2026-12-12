@@ -97,7 +97,7 @@ Every open choice the VM has to make is one named property of `EclVmPolicy`. The
   original hangs either way, so this one is not a `[?]`).
 
 Settled items (SUB order, flag rules, text compare, DIV by zero, the disk byte, the redirection table, $C04B sign,
-SAVE of a 0x81 text, menu count width, …) have no switch. Other `[?]` marks in the code, with no switch: the IF-skip
+SAVE of a 0x81 text, menu count width, …) have no switch. Other program details the code follows with no switch (each described where it is handled): the IF-skip
 filling operand slots, LOADPIECES' 255 rule when $49E7/$49E8 are set, PARTYSTR's level sign, CLOCK after anything
 but GOSUB, DS:84D2/84D3.
 

@@ -7,7 +7,7 @@ using static GoldBox.Client.Tests.CotabCommandLineTests;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// Curse's Amiga 3D command line <c>h0:2bcc4</c> (read s164, docs/re/cotab-amiga-art.md §7.2): the menu routine
+/// Curse's Amiga 3D command line <c>h0:2bcc4</c> (read s164, docs/re/cotab-amiga-art.md section 7.2): the menu routine
 /// <c>h0:291fe</c> registers the key filter <c>h0:2819c</c>; flagged 0x82 / 0x84 / 0x86 / 0x88 turn and step, every
 /// other flagged code goes to the pick <c>h0:237a2</c> (0x87 previous, 0x85 next, else the head). Order's Place mode
 /// (<c>h0:1020</c>): 0x87 / 0x85 move the member up / down. In the <see cref="AmigaViewStatic"/> collection: it sets
@@ -58,6 +58,12 @@ public class CotabAmigaCommandLineTests
                     Key(r, k);                              // 0x83 / 0x81 / 0x09 / 0x08 / backtick's 0: the head
                     Assert.Equal(0, party.CurrentIndex);
                 }
+                party.CurrentIndex = 1;
+                r.Input.Update(new KeyboardState(Keys.LeftControl), default, default, TimeSpan.Zero, _ => null);
+                r.Input.Update(new KeyboardState(Keys.LeftControl, Keys.B), default, default, TimeSpan.Zero, _ => null);
+                r.Screen.Update(r.Input);
+                r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+                Assert.Equal(0, party.CurrentIndex);        // Ctrl-B: code 2 through the filter, flagged: the head (s173)
                 party.CurrentIndex = 1;
                 Press(r, GameAction.PreviousMember);        // the Client's Home stays
                 Assert.Equal(0, party.CurrentIndex);

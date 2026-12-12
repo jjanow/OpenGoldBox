@@ -22,7 +22,7 @@ public sealed class PorImportReport
     public int Pictures { get; set; }
     public int ArtData { get; set; }
     public int Texts { get; set; }
-    /// <summary>Decoded rules files written (rules/spells.json …, §12).</summary>
+    /// <summary>Decoded rules files written (rules/spells.json …, section 12).</summary>
     public int RulesTables { get; set; }
     /// <summary>Original save files read (<c>SAVGAM?.DAT</c>, <c>CHRDAT*</c>): manifest inputs, held as engine saves.</summary>
     public int Saves { get; set; }
@@ -32,7 +32,7 @@ public sealed class PorImportReport
     public bool Overland { get; set; }
     /// <summary><c>audio/dos/pcsound.json</c> was written (the program's sound driver, docs/re/sound.md).</summary>
     public bool Sound { get; set; }
-    /// <summary>Per disk: ids that are both a <c>MON&lt;d&gt;ITM</c> block and an <c>ITEM&lt;d&gt;</c> block (§16).</summary>
+    /// <summary>Per disk: ids that are both a <c>MON&lt;d&gt;ITM</c> block and an <c>ITEM&lt;d&gt;</c> block (section 16).</summary>
     public SortedDictionary<int, List<int>> ItemIdCollisions { get; } = [];
     /// <summary>Colliding ids whose two blocks hold different bytes.</summary>
     public int CollisionsWithDifferentContent { get; set; }
@@ -43,7 +43,7 @@ public sealed class PorImportReport
 }
 
 /// <summary>
-/// Pool of Radiance (DOS) → module (docs/module-format.md §16): scripts, maps, areas, monsters with their item and
+/// Pool of Radiance (DOS) → module (docs/module-format.md section 16): scripts, maps, areas, monsters with their item and
 /// effect lists, placed treasure, the item types, the program's tables (<c>rules/program.json</c>) and texts
 /// (<c>text/en.json</c>), the DOS art and the shipped saves. The engine and the Client then need no game folder.
 /// </summary>
@@ -140,7 +140,7 @@ public static class PorImporter
             }
             else
                 report.Notes.Add("the overland tables were not found in GAME.OVR's code: rules/overland.json not written");
-            // The sound driver's data (docs/re/sound.md §4); the cue table stays in program.json's data segment.
+            // The sound driver's data (docs/re/sound.md section 4); the cue table stays in program.json's data segment.
             var cueTable = PorSoundDriver.CueTable(program.Ds);
             if (game.Find("START.EXE") is { } exePath
                 && PorSoundDriver.Read(PorProgram.LoadImage(File.ReadAllBytes(exePath)).Image) is { } driver && cueTable is not null)
@@ -204,7 +204,7 @@ public static class PorImporter
         };
         manifest.Save(outDir);
 
-        // ---- engine saves (§15): one per shipped SAVGAMx.DAT, converted with its party files ----
+        // ---- engine saves (section 15): one per shipped SAVGAMx.DAT, converted with its party files ----
         var identity = PorEngineSave.Identity(ModuleResolver.Open(outDir));
         foreach (var path in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
         {
@@ -220,8 +220,8 @@ public static class PorImporter
                 report.Notes.Add($"{file}: its script {save.Script.Key.Id} differs from scripts/0/{save.Script.Key.Id}.ecl (the saved copy wins on load)");
         }
         report.Notes.Add(report.Amiga is null
-            ? "no Amiga folder given: DOS art only; manifest start [?]"
-            : "manifest start [?]");
+            ? "no Amiga folder given: DOS art only; manifest start is informational (the engine's PoR start does not read it)"
+            : "manifest start is informational (the engine's PoR start does not read it)");
         return report;
     }
 
@@ -232,7 +232,7 @@ public static class PorImporter
     }
 
     /// <summary>
-    /// The maps a script's LOADFILES load (docs/module-format.md §6 <c>maps</c>): the immediate map operands that name a
+    /// The maps a script's LOADFILES load (docs/module-format.md section 6 <c>maps</c>): the immediate map operands that name a
     /// GEO block on the script's disk, plus the values of computed operands the code before them fixes
     /// (<see cref="EclValueSets"/>), on the script's disk or one an immediate write to <paramref name="diskCell"/> sets on
     /// the way. <c>unresolved</c> lists the computed operands not fixed so.
@@ -269,7 +269,8 @@ public static class PorImporter
     /// <summary>
     /// <c>areas/&lt;id&gt;.json</c> for ECL block <paramref name="id"/>: the maps are the immediate LOADFILES map operands on
     /// code reachable from the vectors (<see cref="EclAnalysis"/>) that name a GEO block on the script's own disk
-    /// (LOADFILES reads GEO&lt;disk&gt;; computed operands are not followed, so an area may load more [?]).
+    /// (LOADFILES reads GEO&lt;disk&gt;; computed operands the code before them does not fix are not followed, so an area may
+    /// load more: the list is for tools and checks, the script decides at run time).
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk, PorProgramData? program)
     {
@@ -289,7 +290,7 @@ public static class PorImporter
         if (unresolved.Count > 0)
             notes.Add("LOADFILES with a computed map operand not fixed by the code before it (" +
                       string.Join(", ", unresolved.Select(i => $"${i.Address:X4} [${i.Operands[0].Word:X4}]")) +
-                      "): maps may miss what it loads [?]");
+                      "): maps may miss what it loads (the script decides at run time)");
         else if (computed)
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
         var name = PorAreaNames.Area(id, maps);

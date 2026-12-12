@@ -101,7 +101,7 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
         if (Map is not { } map)
         {
             if (InCombat)
-                Diag("[?] Curse terrain check needs the combat map");
+                Diag("(b) a host without that part (play wires it): Curse terrain check needs the combat map; skipped");
             return;
         }
         var probe = map.ProbeCotab(c, CombatTables.Center);
@@ -146,8 +146,8 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
         }
     }
 
-    /// <summary>The byte <c>tpov_00e3:0e47</c>'s cloudkill test reads (+0xE5 of the Curse record) `[?]` which level or
-    /// hit-dice byte it is.</summary>
+    /// <summary>The byte <c>tpov_00e3:0e47</c>'s cloudkill test reads: +0xE5 of the Curse record, the highest class level
+    /// (monsters: hit dice; cotab-character-format.md `level_highest`, PoR's 0x73 converted, raised by <c>tpov_00fe:03c6</c>).</summary>
     public const int CotabLevelByte = 0xE5;
 
     /// <summary>
@@ -189,7 +189,7 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
         Emit(c, EffectEvent.AirClears);
         var map = Map;
         if (map is null)
-            Diag("[?] Curse cloud cells need the combat map");
+            Diag("(b) a host without that part (play wires it): Curse cloud cells need the combat map; skipped");
         for (int i = 1; i <= count && map is not null; i++)
         {
             if (!cloud.Used[i])
@@ -232,8 +232,8 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
                     }
     }
 
-    /// <summary>The arena write <c>[DS:6EAC] + 7 + y × 50 + x</c>; outside the arena's bytes nothing `[?]` (the program
-    /// writes whatever lies there; the spells cloud only cells on the arena).</summary>
+    /// <summary>The arena write <c>[DS:6EAC] + 7 + y × 50 + x</c>; outside the arena's bytes nothing (rule (b),
+    /// unreachable: the program would write whatever lies there, but the spells cloud only cells on the arena).</summary>
     private static void SetCell(CombatMap map, int x, int y, byte t)
     {
         int i = CombatArena.HeaderSize + y * CombatArena.Width + x;

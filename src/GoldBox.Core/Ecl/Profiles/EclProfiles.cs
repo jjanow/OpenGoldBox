@@ -145,7 +145,7 @@ public static class EclProfiles
         // PROGRAM OVR 0x41A1.
         ProgramIds = new Dictionary<ushort, string>
         {
-            [0] = "program routine OVR 0x1D73D via 0x41EA (training hall as in PoR [?], not read)",
+            [0] = "the start menu tpov_00ef:01a1 (OVR 0x1D73D, sotsb-start-menu.md section 2) via 0x41EA, as PoR's training hall",
             [9] = "camp",
         }.ToFrozenDictionary(),
         ProgramIdsThatExit = new HashSet<ushort> { 9 }.ToFrozenSet(),
@@ -171,7 +171,8 @@ public static class EclProfiles
         ScriptBytesSaved = false, // reloaded by id from $4BF2
         DiskCell = 0x7F12,        // case 0x312 of the character view (PoR $6E12)
         // ECL, GEO, WALLDEF, 8X8D and ITEM keep the disk digit (DS:7420); monsters are always MON1 (OVR 0x25BDA).
-        // [?] MON1ITM / MON1SPC: their name builders were not read (presumably fixed like MON1CHA).
+        // MON1ITM / MON1SPC: their name builders were not read; settled s173 by the files: the game ships only MON1CHA,
+        // MON1ITM and MON1SPC, so no other digit names a file.
         BankedKinds = new HashSet<string> { "wallset", "tile", "treasureList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
         // sotsb-party.md section 4: the area loop tpov_0050:3db9 (OVR 0x49C4), Curse's with SotSB's cells, and the switch
@@ -267,9 +268,9 @@ public static class EclProfiles
         // PROGRAM OVR 0x3A07 compares the operand's low byte.
         ProgramIds = new Dictionary<ushort, string>
         {
-            [0] = "tpov_00a7:0000 and :01cc (training hall as in PoR [?]), then a redraw while $4BE6 = 0",
+            [0] = "tpov_00a7:0000 and :01cc (the start menu on the running game, as PoR's training hall: cotab-ecl.md, PROGRAM), then a redraw while $4BE6 = 0",
             [3] = "DS:4FE0 = 1 (the area loop OVR 0x4061 ends), then EXIT",
-            [8] = "end game: party fields reset, then a question and the save (tpov_00a1:3f5e) [?]",
+            [8] = "end game: the end sequence tpov_00ac:111c, party fields reset, then a question and the save (tpov_00a1:3f5e) (cotab-ecl.md, PROGRAM; CotabEndGame)",
             [9] = "camp (tpov_009d:0000 with the PC saved), then EXIT",
         }.ToFrozenDictionary(),
         ProgramIdsThatExit = new HashSet<ushort> { 3, 9 }.ToFrozenSet(),
@@ -294,7 +295,8 @@ public static class EclProfiles
         ScriptBytesSaved = true,  // 0x1E00-byte block write in tpov_00a1:3f5e; the area loop does not reload it
         DiskCell = 0x7F12,        // view case 0x312: the disk byte DS:5C08
         // The disk digit DS:5C08 names ECL, GEO, WALLDEF (tpov_0116:1025), ITEM (TREASURE OVR 0x24A6), MON<d>CHA /
-        // ITM / SPC (tpov_00a1:329c) and the pictures (tpov_0110). [?] 8X8D's name builder was not read.
+        // ITM / SPC (tpov_00a1:329c) and the pictures (tpov_0110). 8X8D's name builder was not read; settled s151
+        // (cotab-ecl.md): the only shipped names are 8X8D<disk>, which the scripts' disk number selects.
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
         // cotab-ecl.md section 7: the area loop tpov_003c:3758 (OVR 0x4061) and the switch tpov_003c:3677 (OVR 0x3F80).
@@ -326,11 +328,16 @@ public static class EclProfiles
             ClockFirstCell = 0x4BC6,             // tpov_00b6:03fa: $4BC6–$4BCC, PoR's order and limits (DS:3E2C)
             // The stitched areas (automap.md "Stitched areas", s170): ECL3 block 21 and ECL6 block 69 keep a big-map pair
             // $4C04 (x) / $4C03 (y), counted in vector 1 after the step; $4C08 picks the part (the init's entry and the
-            // door tables). ECL5 block 53 keeps the same pair but it is not a map (DOSBox-X: a loop back to its entry square
-            // moves it 8 squares).
-            StitchedScripts = new Dictionary<int, bool> { [21] = false, [69] = false },
+            // door tables). ECL5 block 53 keeps the same pair: its part 2 ($4C08 = 1) lays one map per level $4C07 (s173);
+            // parts 1 and 3 are not maps (DOSBox-X: a loop back to its entry square moves the pair 8 squares) and keep
+            // the 16 × 16 record.
+            StitchedScripts = new Dictionary<int, bool> { [21] = false, [53] = false, [69] = false },
             StitchedPair = new StitchedPairCells(0x4C04, 0x4C03) { CountedAfterStep = true },
-            StitchedLevels = new Dictionary<int, StitchedLevelCell> { [21] = new(0x4C08, "PART", 1), [69] = new(0x4C08, "PART", 1) },
+            StitchedLevels = new Dictionary<int, StitchedLevelCell>
+            {
+                [21] = new(0x4C08, "PART", 1), [69] = new(0x4C08, "PART", 1),
+                [53] = new(0x4C08, "PART", 1) { SubCell = 0x4C07, SubShown = 1, Only = new HashSet<int> { 1 } },
+            },
         },
     };
 

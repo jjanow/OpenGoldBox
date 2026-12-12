@@ -177,8 +177,8 @@ public static class OverlandRecovery
     /// (byte)(to[c] &lt;&lt; 4); then low: (byte &amp; 0x0F) = from[c] (the whole byte), with its own Random(4) = 0,
     /// sets copy &amp; 0xF0 | to[c] (a plain OR: a value ≥ 16 reaches the high nibble).</item>
     /// </list>
-    /// [?] A CGA map nibble above 3 would index past the 16-byte table DS:25FA (none in the 600 picture blocks of PoR
-    /// v1.3's DAX files: each nibble is a CGA colour 0–3); it throws.
+    /// A CGA map nibble above 3 would index past the 16-byte table DS:25FA (none in the 600 picture blocks of PoR
+    /// v1.3's DAX files: each nibble is a CGA colour 0–3): a machine read, rule (b); it throws.
     /// </summary>
     public static void Recolour(DosVideoMode mode, Span<byte> data, int rows, int groups, int item,
         ReadOnlySpan<byte> cgaMap, IReadOnlyList<byte> from, IReadOnlyList<byte> to, bool randomMode,
@@ -247,11 +247,11 @@ public static class OverlandRecovery
     public static int CgaValue(ReadOnlySpan<byte> cgaMap, byte colour)
     {
         if (colour >= 16)
-            throw new ArgumentOutOfRangeException(nameof(colour), colour, "[?] 0x46BB reads past the 8-byte map");
+            throw new ArgumentOutOfRangeException(nameof(colour), colour, "0x46BB would read past the 8-byte map (a machine read)");
         int b = cgaMap[colour >> 1];
         int v = (colour & 1) != 0 ? b & 0x0F : b >> 4;
         if (v > 3)
-            throw new ArgumentOutOfRangeException(nameof(cgaMap), v, "[?] a CGA value above 3 reads past DS:25FA");
+            throw new ArgumentOutOfRangeException(nameof(cgaMap), v, "a CGA value above 3 would read past DS:25FA (a machine read)");
         return v;
     }
 
@@ -261,7 +261,7 @@ public static class OverlandRecovery
 }
 
 /// <summary>
-/// The land's recovery tables (a module's <c>rules/overland.json</c> "recovery", docs/module-format.md §6; PoR v1.3: read
+/// The land's recovery tables (a module's <c>rules/overland.json</c> "recovery", docs/module-format.md section 6; PoR v1.3: read
 /// by the importer from the player's program): two tile lists (bit 7: the high sheet, item t &amp; 0x7F) with their
 /// colour maps <see cref="From"/> → <see cref="ToA"/> / <see cref="ToB"/> (16 entries each), the view's top-left
 /// overland square before the frames (<see cref="First"/>) and after them (<see cref="Last"/>), and one top-left square

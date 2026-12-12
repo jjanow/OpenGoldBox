@@ -81,14 +81,14 @@ public static partial class FightPlacement
             // DS:75A7 (round) = 0 and DS:75A8 = 15 (tpov_005d:1c3b).
             fight.State.RoundLimit = Fight.CotabIdleRounds;
             // SotSB (tpov_0097:094b): the same test, but its outdoor builder tpov_0097:0939 is empty: the arena keeps
-            // what GetMem gave (header bytes 4–6 only) `[?]`; here it stays as reset. Its 3D builder tpov_0097:0875 is
+            // what GetMem gave (header bytes 4–6 only): heap residue, rule (b); here it stays as reset. Its 3D builder tpov_0097:0875 is
             // Curse's tpov_005d:08cd with its DS cells moved (read s155).
             if (fight.Sotsb && area.ViewMode != 1)
             {
             }
             else if (area.ViewMode == 1)
                 // SotSB: a host that has loaded no map yet (a save whose script loads none, as save A's script 17) gives
-                // none; the program reads whatever its map buffer DS:89CE holds `[?]`: the unread (open) map stands in.
+                // none; the program reads whatever its map buffer DS:89CE holds (residue, rule (b)): the unread (open) map stands in.
                 ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? (fight.Sotsb ? NoMap
                     : throw new ArgumentException("a 3D fight needs the map", nameof(area))), area.PartyX, area.PartyY, fight.Random);
             else
@@ -264,7 +264,7 @@ public static partial class FightPlacement
     /// is one 3D square that way; none left → not placed.
     /// </summary>
     /// <summary>The map Curse's placement reads when the fight has none (outdoors with no map loaded): the unread
-    /// buffer, all zeros [?] (the program reads whatever map buffer it holds).</summary>
+    /// buffer, all zeros (the program reads whatever map buffer it holds: residue, rule (b)).</summary>
     private static readonly AreaMap NoMap = AreaMap.Unread();
 
     private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area, FightProgram program)

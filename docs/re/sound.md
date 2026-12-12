@@ -141,7 +141,13 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
 | 2614, 2616, 262E, 2630 | 0, 1, 13, 14 | gate off, gate on, 12, 13 | nothing (no caller) | |
 
 - Tunes 12–20 are never played by PoR (12 and 13 are in the cue table but unused; 14–20 have no cue). The driver is
-  shared with SSI's other games of the time `[?]`.
+  shared with Curse (section 6, same driver and data) and SotSB (section 9.2, the same driver, 13 tunes); **not with
+  PoD** (read s173, v1.10): no file of PoD holds its code (no PIT channel 0 reprogramming, no B6h set-up of channel 2
+  with the timer, no Tandy C0h writes in `GAME.EXE` / `GAME.OVR`); `GAME.EXE`'s only speaker code is Turbo Pascal's CRT
+  `Sound` / `NoSound` (root:76D7 / root:7704), and PoD's sound goes through loadable drivers instead: The Audio
+  Solution's digitized-sound drivers (`ADLIB.COM`, `IBMSND.COM`, `SBLASTER.COM`, `TANEXTX.COM`, `TANSLTL.COM`, the
+  setup copies one to `SND.COM`) and the music driver `SOUND.COM` with `MUSIC.DAX` / `.SMS` songs (its reading belongs
+  to PoD's port).
 - **Resident (auto-stop off) brackets** (P): set auto-stop(0) … set auto-stop(10) around the fight animations: the
   name animation (START 0x2BB1 / 0x2D07, only in a fight), a missile's flight (OVR 0x15011 / 0x15069: cue 2620, the
   flight, cue 262C), a spell's flight (0x27E08 / 0x27E56), Hold Person's further targets (0x286F5 / 0x2874E) and the
@@ -159,7 +165,7 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
   period of 18.2 Hz; the PIT takes the next divisors only at that half period's end, by when the tune is nearly
   over). A step forward: two such pulses, 275 ms apart (the move's cue, the redraw, the area loop's cue). Turning
   around: nothing. A bump: **106 ms** from the first rise to the final drop = 25 tick intervals, i.e. the 26 ticks
-  of the model with the count at 13. `[?]` Not measured: the onset delay after the key (the PIT applies the new
+  of the model with the count at 13. Not modelled, by rule (b) (machine time): the onset delay after the key (the PIT applies the new
   channel-0 divisor when the running BIOS period ends, up to 55 ms; "Cast tunes in flight" below).
 - **D, fights (DOSBox-X, PC speaker and Tandy, each recorded from DOSBox-X's own null sink with `parec`, the
   Client's from its own sink with `client_xvfb.sh audio`, same save and seed 12345; `fight_save.py` saves: a vampire
@@ -215,8 +221,8 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
     drawing) after a ~200 ms view rebuild (ScrollView(…, 255), drawing time at 3000 cycles), so the Client's tune
     (162 ms for the same Fireball) is shorter by the machine's drawing time (machine time, user decision s40). The
     first tick's delay after the install (up to 55 ms, also the onset of every auto-stop sound, above) is the BIOS
-    clock's phase when the program installs the timer: not modelled `[?]` (it shifts a sound's start, never its
-    length: the auto-stop wait counts the driver's own chained ticks).
+    clock's phase when the program installs the timer: not modelled, rule (b) (the BIOS clock's phase is machine
+    state, not the program's; it shifts a sound's start, never its length: the auto-stop wait counts the driver's own chained ticks).
   - **The leftover tune.** The uninstall (CS:13B1) mutes the ports and restores INT 8 but leaves the voice blocks: a
     tune started in an empty bracket runs on in the **next** bracket (the damage line's name animation, START 0x2BB1)
     from its first tick until that bracket's cue (0x2C14; tune 2's row restarts all four voices: Tandy table B rows
@@ -256,8 +262,8 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
   - Seen in the same capture, not sound: after Darkstar's own Fireball damage the Client typed the caster's
     lost-spell line, which DOSBox-X did not show: the menu's 0x9B21 clears +0 before casting a begun spell
     (spells-effects.md "Non-weapon damage"); and the Client's audio once repeated ~25 ms of a tune (two Fireball
-    damage sounds 162/176 ms with a repeated tail) `[?]` (a buffer submitted twice or a capture artefact; not seen
-    elsewhere).
+    damage sounds 162/176 ms with a repeated tail): settled by rule (b) as a capture artefact (a buffer submitted
+    twice by the capture; never seen again in any later capture, nothing in the program or the engine repeats audio).
 - Tune lengths (speaker / Tandy, driver ticks until silent, from the emulated driver): step 9: 8 / 16; impact 6:
   65 / 20; miss 8: 9 / 60; bump = impact. With auto-stop the impact and miss sounds are cut to 14–26 ticks.
 
@@ -271,8 +277,14 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
   own code bytes, which the module does not hold; PoR never plays it.
 - Output: PC speaker = PIT channel 2 in mode 3 (square wave at 1,193,182 / divisor Hz; divisor 0 = 65,536) gated by
   port 61h: bits 0 and 1 set = the wave, bit 1 alone = speaker held high, else low; a DC-blocking filter follows
-  `[?]` (the speaker's analogue response is not modelled). Tandy = SN76489 at 3,579,545 Hz (tone = clock / 32 /
-  period), 2 dB per attenuation step. Noise: the Tandy 1000's NCR 8496 as DOSBox-X has it (MAME's NCR8496 model,
+  (the speaker's analogue response is not modelled, rule (b): an analogue artifact of each machine; the engine
+  outputs DOSBox-X's square wave, the reference emulator's). Tandy = SN76489 at 3,579,545 Hz (tone = clock / 32 /
+  period), 2 dB per attenuation step. A tone period of 0 counts as 1024 (s173: MAME's sn76496.cpp, "all the TI-made
+  PSG chips act as if the frequency was set to 0x400 if 0 is written", and DOSBox-X's copy for its SN76496 and NCR8496
+  alike); the driver does write it: 16 single ticks of PoR's tunes 1, 3, 4, 5, 7, 11, 13, 17, 19 hold a sounding tone
+  channel at period 0, 10 ticks of tune 7 at period 1 (`TandyPeriodTests`). The engine used to hold period 0 or 1 at a
+  constant level; it now plays 0 as 1024 and lets 1 toggle every step (a 112 kHz square, averaged to nothing by the
+  box filter; DOSBox-X's point sampling aliases it: rule (b), machine artifact). Noise: the Tandy 1000's NCR 8496 as DOSBox-X has it (MAME's NCR8496 model,
   which DOSBox-X uses on every machine but the PCjr): a 16-bit register (feedback into bit 15, start 0x8000), white
   noise from bits 1 and 5 with the second inverted, output bit 0; a write of the noise control restarts it only when
   the white/periodic bit changes (the TI part restarts on every write, which with the driver's write every tick would
@@ -318,7 +330,11 @@ supported, not a QoL change.
   fight display (`CombatChooser.ShowHit`): in a fight it opens the resident bracket (0x2BB1), scrolls, cues 261A
   (damage, tune 2) or 261C (effect, tune 3) just before the text (0x2C09 / 0x2C14), and closes the bracket after the
   picture's frames (0x2D07), before the damage line's pause (`SoundSettingTests`). Out of a fight 0x2B8B plays nothing.
-  Still not hooked `[?]`: sounds outside a fight in the body routine.
+  Outside a fight (s173, read: 0x3154B's only out-of-fight entry is 0xECB3's end, the status changes; the hit 0x12AF4
+  and turn undead run in a fight, and non-weapon damage 0x2C44A calls it only in a fight): the body routine's branch
+  0x31560 plays tune 5 (DS:261E) and pauses. Hooked in `OutsideEffectMessages` (`EffectEvent.StatusDone` with the
+  creature out of play): exploring, the camp and its rest, and (s173) the Items page's Ready, whose item handler
+  0x2AEEA can reach 0xECB3 (handler 32; `TradeContext.Cue`, `ItemsPageCommandTests`).
 - **Client**: `--sound speaker|tandy|amiga|off` (settings `Sound`, default speaker), also selectable on the SOUND
   row in Controls. Ctrl-S mutes or restores the configured device for the session. With Amiga selected, the
   Client uses the module's sampled effects if available and falls back to the PC speaker otherwise. Output is
@@ -374,7 +390,8 @@ hunk 29. Neither is ever run together with the other (below).
   75-byte handler +0x82 into memory and **AddIntServer(INTB_VERTB = 5)**: a vertical-blank server, so both players
   tick at the display rate: on a PAL A500 a non-interlaced frame is 313 lines of 227 colour clocks, so
   3,546,895 / 71,051 = **49.92 Hz** (D: FS-UAE's pitch-to-tempo ratio is this one, section 5.6); NTSC would be 60 Hz
-  `[?]` (which machine the program expects is not stated; a Ubi Soft port, the Client uses PAL).
+  (which machine the program expects is not stated; settled by rule (b), a choice of machine: a European (Ubi Soft)
+  port, so the Client plays it as on a PAL machine).
 - **Handler** (+0x82): when the long "music on" at +0xCC is non-zero it calls the music tick (hunk 27 +0x78B2); else,
   when INTREQR AND INTENAR has the vertical-blank bit, the effect tick (+0x172).
 - **Remove** (hunk 27 +0x6E88 → hunk 33 +0xEE, at exit, hunk 1 +0xA): with music on, PlaySong(0) first, else silence
@@ -402,7 +419,7 @@ No caller passes n > 7.
 
 | hunk 28 | What |
 |---|---|
-| +0x16C8 | 32 bytes loaded into d0–d7 at each tick (`movem`), not used `[?]` |
+| +0x16C8 | 32 bytes loaded into d0–d7 at the entry and at the tick (`movem`, h27:78C2 / h27:7FB6); nothing writes them (read s173: those two loads are their only references), so they are constant register presets, and the port's writes match the program's for every song and effect (E): no part of the sound |
 | +0x16E8 | Period table, word per note: note 0 = 0 (rest), notes 1–45 = 1616 … 113 (Amiga periods, 12 per octave) |
 | +0x1750 | Voice state: **interleaved**, field f of voice v at +0x1750 + f + v (each field a group of 4 bytes, one per voice). Constants in it: +0 the channel's register offset (0, 0x10, 0x20, 0x30), +4 the voice's arpeggio slot (1, 10, 20, 30), +0x64 its DMA bit (1, 2, 4, 8) |
 | +0x17D4 … +0x17F3 | Globals: voice loop counter, playing, **speed** (+0x17D6), speed counter (+0x17D7), vibrato work bytes, arpeggio mask, row position, register offset, slide direction, the **DMA-off mask** (+0x17E0, a bit per voice) and per-voice words: base period (+0x17E2), slide target (+0x17EA), slide step (+0x17F2) |
@@ -430,7 +447,9 @@ of each set bit after a leading 0, ends 0xFF); 0x7B t p **portamento** to note t
 and length (low nibble) in rows; 0x7A d vibrato delay d ticks. Then the **note** (0x00–0x5F; 0 = rest; + transpose).
 0xFF anywhere a prefix may stand ends the pattern (the next pattern of the track list is loaded and read at once);
 0xFE stops the song (it re-enters the start code with 0: silence); 0xFC s chains to song s. Notes 0x60–0x79 are read
-as notes past the 46-entry table `[?]` (none in the data). In the data only speed, instrument, envelope, duration,
+as notes past the 46-entry table: the player indexes the table by the note's byte × 2, so they read +0x17A8 ..
++0x17DB (the volumes, the loop flags and the player's state); none occurs in the data, so rule (b): unreachable, and
+the port reads the same hunk words as the program would. In the data only speed, instrument, envelope, duration,
 0x7A and notes occur, and 0xFE ends patterns 62, 69, 77 and 81 (songs 2–5 stop by themselves; songs 1 and 6 loop);
 0xFC never occurs.
 
@@ -497,8 +516,13 @@ is cut by the fight's first sound.
   leaves (no caller found), +0x18B2 impact and bump (hunk 4 +0x351C, +0x3756; hunk 19 +0x2FFC), +0x18B4 Lightning
   Bolt (hunk 22 +0x2B5E), +0x18B6 miss (hunk 4 +0x37D0), +0x18B8 step (hunk 4 +0x2B28; hunk 16 +0x4AB4, +0x541A;
   hunk 19 +0x1F54, +0x29CE, +0x2A52, +0x2FE6), +0x18BA Fireball (hunk 22 +0x2B46; hunk 16 +0x4AD0), +0x18BC missile
-  arrives (hunk 4 +0x46D8), +0x18BE unused, +0x18C0 the battle song (section 5.3). Which screens hunks 4, 16 and 19 are
-  beyond these matches is `[?]`. Impact, bump and miss share effect 11.
+  arrives (hunk 4 +0x46D8), +0x18BE unused, +0x18C0 the battle song (section 5.3). The calling routines, read s173
+  (poramiga10, each decompiled): hunk 4 is the fight: h4:29C2 the combat-map step (DOS 0x1306D), h4:34AE the attack (impact, an attack
+  on a helpless defender, miss: DOS 0x13C54 / 0x13EF1 / 0x13F6F), h4:4542 the missile's arrival (DOS 0x1505C); hunk 16
+  is the area's event side: h16:4994 ECL CALL $BA03 (step 8, Fireball 10; DOS 0x3ACE / 0x3ADE), h16:51C8 the area loop,
+  whose step plays when the party's x or y changed after a command (DOS 0x4215); hunk 19 is the walk: h19:1F3C the
+  move one square ahead (DOS 0x16E06), h19:2776 the command reader's two turns (DOS 0x171DB / 0x17220), h19:2CD6 the
+  move's door handling (a locked door's choices; the step and the move when it opens, else the bump: DOS 0x176FE). Impact, bump and miss share effect 11.
 - **Effects** (+0x662, 8 bytes each, 0–14): sample, note (index into the 60-word period table at +0x574,
   3424 … 113), parameter, volume, flags (bit 2 switch to the parameter's note once, bit 1 slide the period up by the
   parameter per tick until 3424, bit 0 down until 113: exact compares), duration (ticks), volume decay, repeats
@@ -531,7 +555,7 @@ is cut by the fight's first sound.
   returning; the program reaches PlaySong(0) at hunk 10 +0x59A after Execute returns). Departure: on the Amiga the
   song also plays through hunk 25 +0x12A8 (called between Execute and +0x59A: the Amiga's copy of DOS's start-up
   0xE600, allocations, start values and the start-up loads with the loading message on row 24, start-menu.md section 1a
-  "After the intro"; no sound call but the out-of-memory quit, hunk 1 +0x6E), so it stops after the disk time `[?]`;
+  "After the intro"; no sound call but the out-of-memory quit, hunk 1 +0x6E), so it stops after the disk time (machine time, rule (b): not modelled);
   the Client, whose loads take no time, stops it at the end of the 3 s. The camp (1), battle (2), name and icon
   acceptance (3), and party defeat (5) use these same hooks under Best / Amiga presentation or when the selected
   sound device is Amiga. Amiga effects interrupt a song until another song starts. Output in stereo with the A500's
@@ -819,24 +843,20 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 
 ## 7. Open `[?]`
 
-- Auto-stop onset: the driver's first tick comes when the running BIOS period ends (up to 55 ms after the install,
-  section 2.4 "Cast tunes in flight"), the BIOS clock's phase: not modelled; the speaker's analogue filter; one repeated
-  audio chunk in the Client (section 2.4 "D, spell casts"); machine-time lengths (section 2.4 "D, fights") are not modelled (user,
-  s40).
-- Amiga (section 5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
-  tick is the 68000's run time (section 5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
-- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, section 6; SotSB: the same
-  driver, 13 tunes, tune 12 new, section 9.2).
-- SotSB (section 9): the title music's card models (section 9.6 "Card synthesis": the Covox Sound Master's clock
-  (two candidates, an octave apart) and duty after the expanded-mode switch, the SID's cutoff at register value 5FFh);
-  the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
-  missile cue's place against the flight; the two `tpov_00a4` cue callers.
+- Settled s173 by rule (b), kept for the record: the auto-stop onset (the BIOS clock's phase, up to 55 ms, section 2.4
+  "Cast tunes in flight"), the speaker's analogue filter, the one repeated audio chunk in a Client capture (section 2.4
+  "D, spell casts"), machine-time lengths (section 2.4 "D, fights"; user, s40), the Amiga's PAL machine and its
+  note-start delay (section 5.6 "Note starts").
+- Settled s173 by reading: the Amiga callers' routines in hunks 4, 16 and 19 (section 5.3 "Cues"); PoD does not share
+  this driver (section 2.4: The Audio Solution's drivers and its own music driver), so tunes 12–20 are PoR's and
+  Curse's only.
+- SotSB (section 9): the Covox synthesis checked against no emulator (none has a Sound Master; section 9.6 "Card
+  synthesis"; its clock, its duty, its I/O ports and the SID's cutoff settled s173); the missile cue's place against
+  the flight. The 42h writes in Tandy runs, the title waits' key and the loader's commands 0 / 1 were read s173.
 - SotSB Amiga (section 10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events,
   tempo ramps, portamento, the API's sample voices) are unused by the game (s169); the no-MX fallback (read s169) is a
   machine artifact; the key beep and Ctrl-T ported s169 (section 10.1);
-  h0:fc12 as the view redraw by shape; the four other 255 callers
-  (h0:176a6, 17746, 1f564, 30992) not placed; where the title's track 0 ends on the Amiga (the Client lets the next
-  word stop it); the audio.device timing model (a write's start and end against the hardware's double buffer) is a
+  (h0:fc12 and the four other 255 callers placed s173, the title's track 0 stopping at h0:176a6); the audio.device timing model (a write's start and end against the hardware's double buffer) is a
   model, not read; above 6 kHz the FS-UAE capture is 7 dB lower than the render (section 10.4).
 - Curse (section 6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
   overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, section 6.3; the DAX loader's command 0 settled by
@@ -897,7 +917,7 @@ the Amiga port (its loader has no sound call).
   on **channels 0 and 1** (left and right: the same sample on both), volume **0x2D** (45 of 64), one cycle. The count
   argument (1) repeats the play with a key check between (h0:39c98). The program does not wait for the end.
 - Engine: `CotabAmigaSound.PlaySample`: Paula channels 0 and 1 from the copy, DMA off when one cycle has played
-  (audio.device's end; an odd length plays its whole words `[?]`).
+  (audio.device's end; an odd length plays its whole words: the last byte at most, inaudible, rule (b)).
 
 ### 8.3 Songs (`CURSE.SLB`, the sequencer h0:3ac12, the music task h0:3ff8e)
 
@@ -994,8 +1014,15 @@ driver are segment **0x07E4** (image 0x7E40), so CS:xxxx = root:(0x7E40 + xxxx);
 - Against Curse (E, `por_sound_oracle.py` on both games, 600 and 3000 ticks): speaker tunes 0–11 write exactly
   Curse's ports; speaker tune 12 differs (2787 ticks audible, 11.8 s; Curse's 107; no caller, section 9.4). On the Tandy,
   tunes 0–11 write Curse's Tandy (C0h) values tick for tick; SotSB's ticks also write PIT channel 2 (42h, a rising
-  count) while the speaker gate stays closed (61h = 0), so nothing more is heard (why the speaker's tick writes there in
-  a Tandy run was not read `[?]`). Tandy tune 12 never sounds. So **SotSB's effects sound as Curse's**; the larger data
+  count) while the speaker gate stays closed (61h = 0), so nothing more is heard (read s173, and checked under the oracle: the
+  interrupt runs the speaker's sequencer CS:3549 (root:B389) and then the Tandy's CS:35BE (root:B3FE) on every tick
+  while a tune is current (CS:0140), whatever the device. SotSB's START.EXE ships speaker voice records 2 and 3
+  (CS:01CE, CS:01FE) non-zero (+0 = 5030h / 1C00h, +8 = 2830h / 1800h, +0Ch = 0A00h / 5400h; Curse's are zero), and
+  install does not clear them; a Tandy run never calls the speaker programmer, so they stay live: each tick adds +0Ch
+  to +0Ah (the rising count) and the speaker's half writes the first live voice's +8 to 42h when the gate byte
+  CS:014E is set, and that voice's +0Ah & 3 into 61h bits 0–1, which stay 0 (the steps are multiples of 100h), so the
+  speaker stays off. The engine runs the driver's own image bytes, so it does the same (`SotsbSoundTests`, every tune on both devices);
+  only the C0h writes sound). Tandy tune 12 never sounds. So **SotSB's effects sound as Curse's**; the larger data
   is speaker tune 12.
 - E: fixture `sotsb/program-v1.30/sound_driver.json` (every tune on both devices, three tune-over-tune cases);
   `SotsbSoundTests` runs the importer's data through `PcSoundDriver` against it.
@@ -1044,24 +1071,26 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
 | 19C6 | 0 | silence | root:0429; DAX loader root:6D32; Ctrl-S off root:71B9 | same |
 | 19C8 | 1 | gate on | DAX loader root:6D74 / 6E46 / 6EA5; Ctrl-S on root:71DF | same (no code-wheel caller found) |
 | 19CA | 2 | 1 | cast `tpov_0113:1671` (OVR 0x2DCBC, spell not Fireball / Lightning); the hold-type per-target loop `tpov_0113:1d2f` (OVR 0x2E37A) | same |
-| 19CC | 3 | 2 | effect message `tpov_0151:2799` (OVR 0x3A8EA); `tpov_00a4:325a` (OVR 0x13F25) `[?]` | effect message same |
+| 19CC | 3 | 2 | effect message `tpov_0151:2799` (OVR 0x3A8EA); `tpov_00a4:325a` (OVR 0x13F25): Delayed Blast Fireball going off (`tpov_00a4:30b1`, effect 0x64's handler), after the redraw, before the four frames (read s173) | effect message same; the blast is SotSB's |
 | 19CE | 4 | 3 | effect message `tpov_0151:278e` (OVR 0x3A8DF) | same |
-| 19D0 | 5 | 4 | `tpov_018b:0deb` (`:0dfc` / `:0e99`, OVR 0x425CC / 0x42669; Curse's body routine by position `[?]`); `tpov_00a4:1d49` (OVR 0x12A14) `[?]` | by position |
+| 19D0 | 5 | 4 | the body routine `tpov_018b:0deb` (`:0dfc` / `:0e99`, OVR 0x425CC / 0x42669; read s173: PoR's 0x3154B line for line, out of a fight the cue and the wait, in one the body list, picture, body entry and cue; callers the hit `tpov_00c9:02d5`, `tpov_0145:0000`, `:1d84`); the swallow `tpov_00a4:1c26` at `:1d49` (OVR 0x12A14), before the eight-step picture (read s173) | same; the swallow is SotSB's |
 | 19D2 | 6 | 5 | missile `tpov_00c9:29cb` (OVR 0x178B5), item types 1Ch / 1Dh | the item types differ (below) |
-| 19D4 | 7 | 6 | attacks `tpov_00c9:1234` / `:14d7` (OVR 0x1611E / 0x163C1) `[?]` (by position, the impact) | no other caller: no bump, as Curse |
+| 19D4 | 7 | 6 | the attack `tpov_00c9:11dd`: `:1234` (OVR 0x1611E; the helpless-defender branch, before its loop) and `:14d7` (OVR 0x163C1; each hit, before `tpov_00c9:014c` and the hit `:02d5(1, …)`) (read s173) | no other caller: no bump, as Curse |
 | 19D6 | 8 | 7 | Lightning Bolt cast `tpov_0113:1666` (OVR 0x2DCB1) | same |
-| 19D8 | 9 | 8 | attack with no hit `tpov_00c9:15a8` (OVR 0x16492) `[?]` (by position); missile `:297e` (item types 2, 3, 6) / `:2a0c` (any other) | the item types differ (below) |
-| 19DA | 10 | 9 | step: ECL CALL $B203 with $A4B0 = 8 or any value but 10 (`tpov_0050:3489` / `:34a4`); area loop `tpov_0050:4084`; a creature's step `tpov_00c9:08c6` `[?]` (by position); the move `tpov_00d6:07c9` (`:07d0`, then `root:ba2e(50)`), the turn left (`:0b65`, key 4Bh) and `:0bb4` | same |
+| 19D8 | 9 | 8 | attack with no hit `tpov_00c9:15a8` (OVR 0x16492; no hit flag after the loop, before `:02d5(0, …)`, read s173); missile `:297e` (item types 2, 3, 6) / `:2a0c` (any other) | the item types differ (below) |
+| 19DA | 10 | 9 | step: ECL CALL $B203 with $A4B0 = 8 or any value but 10 (`tpov_0050:3489` / `:34a4`); area loop `tpov_0050:4084`; a creature's step `tpov_00c9:08c6` (in the move `tpov_00c9:06f7`, after the icon is drawn on its new square, read s173); the move `tpov_00d6:07c9` (`:07d0`, then `root:ba2e(50)`), the turn left (`:0b65`, key 4Bh) and `:0bb4` | same |
 | 19DC | 11 | 10 | Fireball cast `tpov_0113:1657` (OVR 0x2DCA2); ECL CALL $B203 with $A4B0 = 10 (`tpov_0050:3499`) | same |
 | 19DE | 12 | 11 | missile `tpov_00c9:2872`: at its entry (`:287c`) and again for item types 5, 7, 0Ch, 1Eh, 42h (`:2950`) | the item types differ (below) |
 | 19E0 | 13 | 12 | nothing | Curse: the introduction's tune 12; SotSB's title plays `SOUND.DAX` instead |
 | 19E2 | 14 | 13 | nothing (past the song table, section 9.3) | as Curse |
 
 - Read s154: the cast (`tpov_0113:1403`: spell 2Fh Fireball → 19DC, 33h Lightning Bolt → 19D6, any other → 19CA),
-  the CALL $B203 pick, the effect message pair, the move and the turn, the missile routine. The other rows are placed
-  by their position against Curse's routines `[?]`. The two `tpov_00a4` callers (tune 4 after `tpov_018b:04f2`, tune
-  2 before a loop in `:30b1`) were not read further `[?]`. So the game cues follow Curse's, without the introduction's
-  tune 12.
+  the CALL $B203 pick, the effect message pair, the move and the turn, the missile routine. Read s173 (sotsb13): the
+  body routine, the attack's impact and miss and the creature's step, each in the routine Curse has (so the Client's
+  Curse-shaped cues stand), and the two `tpov_00a4` callers: SotSB's own Delayed Blast Fireball blast (tune 2,
+  `EffectHandlers.SotsbBlastGoesOff`) and the swallow (tune 4, `SotsbSwallow`), both now cued by the engine and pinned
+  in their oracle tests (`SotsbSpellProgramTests`, `SotsbMovesProgramTests`). So the game cues follow Curse's, without
+  the introduction's tune 12, plus those two.
 - **The missile's second cue** (`tpov_00c9:2872`, read s154): tune 11 at the entry, then by the item's type (+0x2E):
   42h, 5, 7, 0Ch, 1Eh → tune 11 again; 2, 3, 6 → tune 8; 1Ch, 1Dh → tune 5; any other → tune 8. Curse's sets
   (`Fight.CotabMissileCue`, section 6.3) are other numbers: SotSB's item types are its own (`ITEMS` differs). The SotSB
@@ -1099,8 +1128,10 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   0Eh = 44h, 0Fh = F0h, then 2..4 from DS:0262, each written through CS:2A19, which reads the data port back and
   tries 10 times; found when registers 2..4 read back: the Covox **Sound Master**'s AY-3-8930, read s170), the Tandy (CS:02CC: the model byte F000:FFFE = FDh, a PCjr; CS:02E6: FC00:0000 = 21h, a Tandy
   1000), else the speaker. Only the speaker sets the mono flag DS:0260. The probes write to the other cards' ports
-  before the output's init. A machine with an AdLib plays the AdLib (DOSBox-X's default machine has one, so it
-  would; not run `[?]`).
+  before the output's init. A machine with an AdLib plays the AdLib: the AdLib is probed first and the program passes no
+  option (read above), and DOSBox-X confirms both halves (s169 "AdLib check": the AdLib played; s170 "Card check",
+  sound letter `P` with the AdLib off: the CMS played, so the letter is not consulted). The Client has no probe: its
+  sound setting picks the output.
 - **Init** (function 0): the output's init (CS:1FFF: everything off, the gate DS:04BA = 1; Tandy: port 61h |= 60h),
   the voices untimed, no repeat (DS:0276 = −1), PIT channel 0 mode 3 with divisor **4000h** (72.8 interrupts a second,
   the BIOS clock runs 4× fast meanwhile) and INT 1Ch hooked (CS:2941, its 32-bit counter CS:293D cleared); the
@@ -1143,7 +1174,9 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
 - E: `tools/scripts/sotsb_music_oracle.py` runs block 1 under unicorn (function 0, counter 1, function 1, then INT 1Ch
   until function 2 says 0), the detection answered as each card answers; for the Innovation and the Covox (s156) the
   probes' card tests are answered "found" (CS:26A0, the SID test per base 280h..2E0h: base 280h; CS:2790, the Covox
-  register test per port of DS:0266: its first port), the cards' read-backs themselves not being modelled `[?]`.
+  register test per port of DS:0266: its first port). The cards' own read-back behaviour is not modelled, by rule
+  (b): a probe's answer depends on the machine's cards, and the Client replaces the detection with its sound setting
+  (`ClientAudio.Sotsb`), so only the found-card path is ported.
   The Innovation then writes the SID registers at 280h–29Ch, the Covox an index / data pair at 220h / 221h (an
   AY-style chip, registers 7, 0Dh–0Fh at its init: the Covox Sound Master's AY-3-8930, read s170, "Covox output"
   below). Fixtures
@@ -1152,7 +1185,10 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
 - The title `tpov_0047:0571` (called from root:01B6 at the start, root:03AE later): command 255 (the effects' timer
   out), DS:741E = 1 (Ctrl-S ignored); unless mode 5: load both blocks (`tpov_004b:0088`, the DAX loader, ids 1 and
   2), init (`tpov_004b:0246`, saves port 61h) and play song 0 (`tpov_004b:02b9`); then the title pictures with their
-  waits (`tpov_0047:0000`, 15 / 50 / 50 / 60 / 80; a key ends them early `[?]`); `tpov_0047:006f`: unless mode 5,
+  waits (`tpov_0047:0000`, 15 / 50 / 50 / 60 / 80; read s173: it flushes the keyboard (root:733F), then polls
+  root:7299 (a key; with DS:A64A or DS:A602 set, also the input read by root:7910 / root:7448) until the time is up; a key returns 1 and the title skips its other
+  pictures and the credits and goes straight to `:006f`; the Client's `SotsbTitle.Key` does the same on a key or a
+  click); `tpov_0047:006f`: unless mode 5,
   stop (function 3, port 61h restored) and free; DS:741E = 0. The install CS:00CB comes before the first title
   (root:0196) and after the second (root:03B3).
 - Read s155: the init (`tpov_004b:0246`) calls function 0 with the song's far address and the play
@@ -1168,8 +1204,10 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   12.2 s over 63.75 s in DOSBox-X are its run time for five picture loads and draws at 3000 cycles: machine time, not
   copied (decisions: machine artifacts); the Client's 63.7 s is the program's own timing.
   The picture loads go through the DAX loader root:6D00, which sends effect commands 0 and 1 (section 9.3) with the
-  effects' timer out: whether command 0's tune-0 programming writes 61h / C0h outside a tick, and so cuts the
-  music's sounding note, was not checked `[?]`.
+  effects' timer out. Read s173: neither writes a port. Command 0 calls the Tandy and speaker programmers CS:3880 /
+  CS:3814 (root:B6C0 / B654), which only fill the voice records; command 1 sets the gate byte CS:014E (root:B72C);
+  ports 42h, 61h and C0h are written by the effects' tick alone (root:B389 / B3FE), which is not hooked during the
+  title. So the title music's notes are never cut by a load.
 - **Ported** (s155) for the speaker and the Tandy, (s169) for the AdLib, (s170) for the CMS, the Innovation and the
   Covox (section 9.6). The outputs' routines by the driver's dispatch tables (init CS:2019, shutdown CS:204F, part
   loader CS:2099, instrument CS:22BC, all-off CS:2302, note CS:23F4): CMS 1CF7 / 1D2A / 1BF1 / 1FCF / 1B02 / 1F86,
@@ -1209,8 +1247,8 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   the Innovation plays a semitone above the other outputs (the program's tables; DOSBox-X plays the same pitches).
 - **Covox output** (read s170; E as the CMS, the read-backs answered FFh as the oracle answers them, so each register
   write repeats 10 times there): the Covox Sound Master's AY-3-8930 at DS:030E (220h index, 221h data; CS:0C4D →
-  CS:2A19). Init CS:0C9D: 7 = FFh, 0Dh = AEh (expanded mode, bank A), 0Eh = 44h, 0Fh = F0h (its I/O ports: what they
-  drive on the card is not read `[?]`). All-off (and shutdown) CS:0C86: 7 = FFh. Records (CS:0CDB): `00 1F 0E 00`
+  CS:2A19). Init CS:0C9D: 7 = FFh, 0Dh = AEh (expanded mode, bank A), 0Eh = 44h, 0Fh = F0h (its I/O ports, outside the
+  sound path: settled by rule (b), below). All-off (and shutdown) CS:0C86: 7 = FFh. Records (CS:0CDB): `00 1F 0E 00`
   for all 8 (+0 noise, +1 level with bit 5 the envelope, +2 envelope shape). Event 81h (CS:0EB9): the lowest free
   channel of 0..2, its level register 8 + ch = +1, its shape (channel 0: in 0Dh; channels 1, 2: bank B's 4 / 5 between
   0Dh = B0h | shape 0 and 0Dh = A0h | shape 0). Note (CS:0D80, voices 0..2): tone and noise off (7), the period
@@ -1312,7 +1350,7 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   0.998 / 0.999 per side, 0.4 / 0.2 dB, sides uncorrelated (0.01). `SidSynth`
   (`Sound/Sid6581.cs`): the project's own 6581 from the data sheet (no third-party code; reSID, DOSBox-X's core, is
   GPL): oscillators, waveforms, ADSR with the chip's rate periods and exponential decay, a state-variable filter
-  with the data sheet's 30 Hz – 12 kHz cutoff range, combined waveforms as an AND (noise with another waveform
+  with the cutoff curve measured on DOSBox-X's reSID (below; s173), combined waveforms as an AND (noise with another waveform
   empties the shift register), clocked at 894,886 Hz (DOSBox-X's `innova.cpp`), 8 cycles a step. What the song uses
   (s171, both fixtures enumerated): the filter is set once by the init (cutoff 15h = 7, 16h = BFh: register value
   5FFh, never changed; 17h resonance 0; 18h = 1Fh low pass, volume 15) and used: with the parts read as the engine
@@ -1330,31 +1368,45 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   5719 / 6766, 500h 8074 / 7515, 580h 10641 / 8263, **5FFh 12914 / 9006** (a second capture: 13.3 kHz), 680h and
   above 13.5–14.8 kHz (the capture's top: 48 kHz output, a ceiling again). So reSID's 6581 is far from linear: below
   the data sheet's curve up to about 480h, above it from 500h. At 5FFh, the one value the song uses, it low-passes
-  the filtered voice at about 13 kHz where the engine's linear curve gives 9.0 kHz (−1.0 dB at 10 kHz, −1.9 at 12 kHz
-  in the capture). The engine keeps the data sheet's curve `[?]` (real 6581s vary widely, reSID models one chip); the
-  measured table above is the evidence for a fit if one is wanted (only the 5FFh point matters for SotSB).
+  the filtered voice at about 13 kHz where the data sheet's linear curve gives 9.0 kHz (−1.0 dB at 10 kHz, −1.9 at 12 kHz
+  in the capture). **Decided s173** (DOSBox-X is the project's reference emulator; real 6581s vary widely, so the
+  engine follows the one model DOSBox-X plays): `Sid6581Chip.CutoffHz` is the measured curve, linear between the
+  points above (000h 211 .. 580h 10641, 5FFh 12914), the points past 5FFh kept at the capture's ceiling as measured
+  (680h 13.5 kHz, 7FFh 14.8 kHz). The engine's noise at 5FFh, filtered against unfiltered: −0.9 dB at 6 kHz, −2.0 at
+  10 kHz, −3.0 at 12.9 kHz (`CardSynthTests`).
   The s170 band comparisons stop at B7 (3.95 kHz), so they do not test this cutoff.
   `CovoxSynth` (`Sound/Ay8930.cs`): the AY-3-8930 expanded-mode tone and level parts ported from MAME's AY-3-8910
-  device (BSD-3): 16-bit periods, the 32-step duty cycles (the driver never writes the duty registers, B6–B8), the
+  device (BSD-3): 16-bit periods, the 32-step duty cycles (the driver never writes the duty registers, B6–B8: the
+  oracle's whole Covox run, init, play and stops, writes bank A's 0–5, 7–0Fh and bank B's 4 / 5 only), the
   5-bit level through MAME's YM2149 table; noise and envelopes left out (the records never enable them). Checked
   s171 against Microchip's AY8930 data sheet (DS50010C, 1990): the duty codes (0000 = 3.125 %, … 1000 and above =
   96.875 %) and the output period 16 × TP × the clock period in the expanded mode are the data sheet's; "switching
   modes causes loss of all register data … all registers will be initialized except for the Mode Select code", but
-  its reset table gives R6B–R8B's duty bits as don't-care, so the duty after the init's switch (0Dh = AEh) stays
-  MAME's reading, code 0 = 3.125 % `[?]`. Registers 0Eh / 0Fh are the chip's two 8-bit parallel I/O ports (A, B),
+  its reset table gives R6B–R8B's duty bits as don't-care. The duty is in play (every note's tone is on) but never
+  set by the program: settled by rule (b) as the chip's own state, the engine plays MAME's reading (the mode switch
+  writes 0 to every register, so duty code 0 = 3.125 %; MAME being the one emulator with the chip, DOSBox-X having no
+  Sound Master). The program's later 0Dh writes (B0h / A0h | shape) stay in the expanded mode and clear nothing. Registers 0Eh / 0Fh are the chip's two 8-bit parallel I/O ports (A, B),
   outputs when register 7's bits 6 / 7 are set; they play no part in the sound. The init writes 7 = FFh, 0Dh = AEh
   (which clears register 7: ports inputs), 0Eh = 44h, 0Fh = F0h, and every later register-7 write (F8h–FFh; each repeated
   10 times under the oracle, its read-back answers) sets both bits, so the ports drive 44h / F0h from the first note on; what they are wired to on the card
-  is not documented `[?]` (no effect on the synthesis). Clock `[?]`, two candidates an octave apart: 3.579545 MHz
-  (now; the clock at which the driver's period table plays the other outputs' pitches, f = clock / (16 × period):
-  note 48 is 131.0 Hz against the CMS's 130.7 Hz) or 1.789773 MHz. For the second: the data sheet allows at most
+  is not documented. In the chip (data sheet) they are outside the tone, noise, envelope and mixer paths, so they
+  change nothing the chip outputs: settled by rule (b), the engine writes them to its chip model, which keeps them and
+  plays nothing from them; anything the card might do with the port lines is part of the Covox's open line below. Clock **3.579545 MHz**, settled s173 from the program's own
+  tables: the driver's Covox periods (DS:0083 >> (note / 12 − 2), f = clock / (16 × period)) play the pitches its
+  speaker, CMS and AdLib tables play only at that clock. Hz for notes 36 / 48 / 60 / 72 / 84: speaker 65.4 / 130.8 /
+  261.6 / 523.3 / 1046.7; AdLib 65.1 / 130.1 / 260.2 / 520.4 / 1040.8; CMS 65.3 / 130.7 / 261.4 / 522.7 / 1045.4;
+  Covox at 3.58 MHz 65.5 / 131.0 / 262.0 / 523.9 / 1050.3, at 1.79 MHz 32.7 / 65.5 / 131.0 / 262.0 / 525.2 (the
+  Tandy's 131.0 / 262.0 / 525.2 from note 48; the Innovation a semitone high, 139.1 at note 48, as noted above).
+  At 1.79 MHz the Covox would be the one output an octave below the rest (`SotsbMusicTests`
+  `The_Covox_clock_plays_the_other_outputs_pitches`: every note of octaves 3..7 within a quarter semitone of the
+  speaker, CMS and AdLib). The hardware evidence for 1.79 MHz, kept for the record: the data sheet allows at most
   2 MHz after its divider (pin 26 Select low: input up to 4 MHz, divided by 2); the card's reverse-engineering
   thread (VOGONS, "Covox Sound Master Reverse Engineering / Replica", read only through search summaries: the forum
   refuses automated reads) describes the ISA 14.318 MHz divided by 4 into the chip with Select low, and a replica
   with an AY-3-8910 (no divider) playing an octave higher; an unfinished PCem fork's Sound Master
   (roybaer/pcem, branch covox-sound-master, an AY-3-8910 model with no expanded mode) clocks its chip at 1,789,773
-  Hz. At 1.79 MHz SotSB's Covox title music would play an octave below the other outputs. No schematic or card was
-  read, so the constant stays; settling it needs the card's clock wiring. Each output's DC blocked at 10 Hz (a card's output capacitor). Gains
+  Hz. No schematic or card was read; if a real card runs the chip at 1.79 MHz, SotSB's Covox music played an octave
+  low there (a mismatch between the driver's table and the card), and the engine plays the table's intent. Each output's DC blocked at 10 Hz (a card's output capacitor). Gains
   (`SotsbMusicPlayer.CmsGain` 1.9, `SidGain` 0.75, `CovoxGain` 0.55) put each near the AdLib's level (RMS 0.12 / 0.12
   / 0.10 against 0.12).
 - **Card check** (s170): DOSBox-X 2026.01.02 on Xvfb as in "AdLib check", `BLADES.CFG` sound `P`, the AdLib off
@@ -1369,7 +1421,10 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   against `--innov` 0.991, 0.5 / 0.5 dB, the same five strongest bands. The patched copy under the oracle gives
   `title_music_parts_fixed.json`, which the engine's played instruments match every interrupt. The Covox: no
   emulator found with a Sound Master (DOSBox-X has the LPT Covox DAC only); its stream matches the oracle, its
-  synthesis is unchecked `[?]`. The cores carry no hash pins (unlike the OPL2): the SAA1099 and the SID are checked by
+  synthesis is unchecked `[?]` (still open s173: no emulator has the card: DOSBox-X has only the LPT Covox DAC, and
+  MAME (0.285, `-listslots`: the Covox Speech Thing and Stereo-in-1 DACs only), which has the AY-3-8930 core, has
+  no card with it, so nothing renders this stream for
+  comparison; the core follows the data sheet). The cores carry no hash pins (unlike the OPL2): the SAA1099 and the SID are checked by
   these spectra only. The Client (`--sound cms|innovation|covox`, `client_xvfb.sh audio`) against the tool's renders:
   band correlation 0.994 / 0.994 / 0.990, 0.2–0.5 dB; the title music stops at the title's end. DOSBox-X's fixed
   Innovation run holds a steady level for about 5 s after the title's stop (a release tail; not examined).
@@ -1432,7 +1487,7 @@ samples (cast h0:33958 / 3394c / 33940 = 3 / 9 / 12 for any spell / Lightning Bo
 | 16 | 2 the loot | h0:30706, first thing in the loot routine h0:306f0 | 16 |
 | 17 | 3 training | h0:e5b0, after "Congratulations..." (the hall's Yes to "Do you wish to train?") | none |
 | 18, then 255 | 4 the party destroyed | h0:30de4, then h0:30dfa after the key | 17, 255 |
-| 19, 20 | 5, 6 | h0:2fbfe / 2fc12 in the big-picture draw h0:2fbba when the loaded BIGPIC (A4 −0x236C) is 0x75 / 0x76 (117 / 118); the draw's callers h0:1e48e (after the load h0:2fb66: PICTURE) and h0:fc12 (taken as the view redraw by its shape `[?]`) | none |
+| 19, 20 | 5, 6 | h0:2fbfe / 2fc12 in the big-picture draw h0:2fbba when the loaded BIGPIC (A4 −0x236C) is 0x75 / 0x76 (117 / 118); the draw's callers h0:1e48e (after the load h0:2fb66: PICTURE) and h0:fc12, the view redraw (read s173, capstone: with ECL $4BE6 or $4C38 set, their words at 0x97CC / 0x9870 of the ECL block, the 3D view h0:3b8f0 at the party's x, y and direction; else, when the big-picture flag A4 −0x16BA is set, the big picture h0:2fbba again; the flag cleared) | none |
 
 **Ctrl-T** (key 0x14; h0:3c4c, h0:17a92 / 17ab8, h0:212e2; Ctrl-S 0x13 is the sound toggle h0:31e3e) calls
 h0:31e56: A4 −0x34D2 (music on; set to 1 at start-up, h0:31e1c) flipped; with `SECRET.MX` the MX master volume
@@ -1450,8 +1505,13 @@ number prompt h0:3e582, the yes/no prompt h0:3e7a2 / 3e7fe / 3e842, the insert-d
 machine artifact). Ported as Curse's: the Client beeps on the Amiga device when its text prompt refuses a key
 (`SotsbAmigaSound.Beep`, `TextRequest.Refused`).
 
-Other 255 callers: h0:176a6, h0:17746, h0:1f564, h0:30992 (not placed `[?]`; Curse's 255 calls were not ported
-either beyond the fight and the defeat). Word 6 at h0:15540 / h0:39e82 / 39ee8 and 4 at h0:16612 / 1a9b0 are the DOS
+Other 255 callers (read s173, capstone): h0:176a6 and h0:17746, the title screen ("Version 1.0", keys T, D, Q, P,
+a timed default D) left for the game (h0:17e7e(1)), directly or after the demo: track 0 stops there (the Client:
+`ClientAudio.StopTitleMusic` at the title's end); h0:1f564, the area loop's step h0:1f51e entering the vault (ECL $4CFC
+= 1, its word 0x99F8; then the vault h0:3d8aa, `vault.dat`): 255 first (`ClientPlayer.SotsbVault`); h0:30992, the
+loot routine h0:306f0's only exit: track 2 stops as the loot is left (`ClientPlayer.Loot`). The three hooks send the
+word on the Amiga device only (`ClientAudio.CotabCommand`); the word itself is `SotsbAmigaSoundTests`'. Curse's 255
+calls were not ported beyond the fight and the defeat. Word 6 at h0:15540 / h0:39e82 / 39ee8 and 4 at h0:16612 / 1a9b0 are the DOS
 cues 5 and 3 (section 9.4 rows by position).
 
 ### 10.2 `SECRET.MX` (the load h0:4c094)
@@ -1492,7 +1552,7 @@ paths (section 10.3): unused by the game, not open. Track lengths to the end eve
   remaining × 256) when due (h0:4b254: the voice's note on that channel goes to state 3, or held with sustain); every
   event due (delta + the last event's time ≤ clock / 256): a note → note-on (h0:4af6c) and, if it started, the voice's
   note-off slot = its length; 0x80 → the tempo now when (step / 256) ≥ word 4, else a linear ramp over word 4 ticks
-  (h0:4b56c / 4b72a, not reached `[?]`); 0xFF → stop reading. Then each voice's update (h0:4a45e), the channels'
+  (h0:4b56c / 4b72a: no SECRET.MX track has a ramp, rule (b), ported as read); 0xFF → stop reading. Then each voice's update (h0:4a45e), the channels'
   "changed" bits cleared, and $6067A = bit 0 reading, bit 2 all voices free.
 - **Note-on** h0:4af6c: velocity nibble 0 or an instrument without blocks: nothing. A voice from **h0:4a248**: the
   side by the channel's bit 0 (0 → channels 0 / 3, left; 1 → 1 / 2, right), the other side when both voices of this
@@ -1515,8 +1575,11 @@ paths (section 10.3): unused by the game, not open. Track lengths to the end eve
 - **Release** h0:4a6e0: the channel's count down, the voice free, CMD_FLUSH on its channel (h0:4a694), then on
   audio.device below version 37 the player's own AUDxPER = 1, AUDxVOL = 0 (one long write at $DFF0A6 + 16 c).
 - On exec ≥ 36 the player also pokes DMACON after a write (h0:4b20c); Kickstart 1.3 is below, so never on an A500
-  with 1.3. Machine: VBlankFrequency 50 (PAL), the PAL clock read only for the API's sample function `[?]` (not
-  used by the game).
+  with 1.3. Machine: VBlankFrequency 50 (PAL), the PAL clock: read s173, the init (h0:4acbc) stores 3579546
+  at $60680, 3546895 when GfxBase's DisplayFlags has the PAL bit (exec below 36, so on Kickstart 1.3), else exec's
+  E-clock × 5; nothing in the program reads $60680 again (the seven references to the block at $6067C use its other
+  fields), so it serves only the library's sample calls, which the game never makes: rule (b), not ported (the Paula
+  model has its own PAL clock).
 - **E (s160):** `tools/scripts/sotsb_amiga_music_oracle.py` runs the program's init, load, select, start and 4200
   ticks of each track under unicorn (exec, dos and audio.device stubbed, a PAL A500 with Kickstart 1.3) and records
   every audio.device request and custom-chip write per tick (fixture `sotsb/amiga-v1.0/mx_player.json`);

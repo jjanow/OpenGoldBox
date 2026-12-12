@@ -1253,7 +1253,8 @@ public sealed class CombatScreen
     /// <summary>
     /// The combat screen's palette: DOS swaps EGA colours 0 and 8 (<see cref="SwapGrey"/>). Under the Amiga art the
     /// program loads palette table 0 instead (hunk 13 +0x5F0E), whose pen 0 is the dark ground: the blank cells (index 0)
-    /// and the frame's pen 0 take it; EGA 8 (DOS-filled art) still becomes 0 `[?]`.
+    /// and the frame's pen 0 take it; EGA 8 (DOS art the Client fills in where the Amiga has none) still becomes 0, as DOS's
+    /// swap would make it: the Client's own choice, since no Amiga original draws such cells.
     /// </summary>
     private void Palette(IndexedFrame f)
     {
@@ -1334,7 +1335,7 @@ public sealed class CombatScreen
             {
                 int x = _view.ViewX + c, y = _view.ViewY + r;
                 if (!CombatArena.InArena(x, y))
-                    continue; // [?] what the program draws off the arena is not seen
+                    continue; // never off the arena: 0x310D0 keeps the centre in 3..46 / 3..21, the 7 × 7 view inside 50 × 25
                 byte cell = _view.HeldGround is { } held && held.TryGetValue((x, y), out var h) ? h : arena[x, y];
                 if (_art.Ground(map.Tables.Tile(cell), _view.Dungeon) is { } tile)
                     CombatArt.Draw(f, tile, MapX + c * Square, MapY + r * Square, false, clip, opaque: true);
@@ -1361,8 +1362,9 @@ public sealed class CombatScreen
             // Curse's removal tpov_0121:0e6f draws the pictures with root:2c23 mode 5, colour 0 see-through (as its
             // flights' icons), over the ground its cell redraw :0572 put back on the footprint (tiles only, no icon):
             // the skull's colour-0 pixels show the ground's (DOSBox-X s131, the demo's dragons).
-            // [?] A cell outside the view: the program draws at the slot's view position + the cell offset unclipped by
-            // this loop; it is always in view here (0x315CD scrolls first), the Client draws only cells in view.
+            // A cell outside the view: the program draws at the slot's view position + the cell offset unclipped by
+            // this loop, but the cell is always in view here (0x315CD scrolls first, read); the Client draws only cells
+            // in view.
             for (int i = 0; i < 4; i++)
                 if (map.Tables.IconCell(_view.HitMarkerSize, i, out int dx, out int dy) && _view.InView(hm.X + dx, hm.Y + dy))
                 {
@@ -1408,7 +1410,8 @@ public sealed class CombatScreen
     {
         // A charmed member (0xF05B sets the NPC byte to 0xB3, the mark Animate Dead also gives a member) keeps the
         // party icon: DOSBox-X s29, Brother Sean charmed by a vampire's gaze, then casting from his own square.
-        // [?] An animated member's icon is not seen.
+        // An animated member (the same mark) keeps it too: the drawer 0x3E9:0x04FC reads only the slot and Animate Dead
+        // (0x29087) does not write +0xBF (both read s173).
         // Curse: ADDNPC loads the monster's CPIC block into the member's slot (tpov_00a1:357d → tpov_012a:01d0), and the
         // icon drawer only reads the slot, so a joined NPC shows the monster's icon (DOSBox-X s130: the demo party's
         // Rustle, Cynthia and Grendel in their colours). A Load loads the same per NPC member from its record's 0x126
@@ -1447,8 +1450,8 @@ public sealed class CombatScreen
 
     /// <summary>
     /// The creature the status panel shows: under the manual cursor the creature Core found on its square (DOSBox-X: an
-    /// empty square leaves the panel blank; [?] blank too where the line from the aimer does not reach, as the
-    /// program's creature variable is then empty), else the one the fight shows (the current creature, the aim candidate).
+    /// empty square leaves the panel blank; blank too where the line from the aimer does not reach: read s173, 0x155F5
+    /// sets its creature to nil and fills it only when the line got through, then clears the panel for nil), else the one the fight shows (the current creature, the aim candidate).
     /// </summary>
     public EclCharacter? PanelCreature() => _runner.Pending is CombatCursorRequest cr ? cr.View.Creature : _view.Shown;
 

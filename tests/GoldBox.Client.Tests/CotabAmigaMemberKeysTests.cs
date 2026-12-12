@@ -7,7 +7,7 @@ using static GoldBox.Client.Tests.CotabCommandLineTests;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// Curse's Amiga menu helper <c>h0:d74c</c> (read s163, docs/re/cotab-amiga-art.md §7): flagged keys go to the pick
+/// Curse's Amiga menu helper <c>h0:d74c</c> (read s163, docs/re/cotab-amiga-art.md section 7): flagged keys go to the pick
 /// <c>h0:237a2</c> (0x85 next, 0x87 previous, any other code the head). The program's keymap gives the keypad 0xB0–0xB9
 /// and the key reader <c>h0:3e178</c> turns those into the directions, so keypad 7 is the previous member, keypad 1 the
 /// next, keypad 3 (any other direction) the head, keypad 5 nothing (the filter <c>h0:2819c</c> drops 0x100) and the
@@ -75,6 +75,14 @@ public class CotabAmigaMemberKeysTests
             Key(r, Keys.NumPad1);
             Key(r, Keys.Tab); // 0x09, flagged: the head
             Assert.Equal(0, party.CurrentIndex);
+            Key(r, Keys.NumPad1);
+            Assert.Equal(1, party.CurrentIndex);
+            r.Input.Update(new KeyboardState(Keys.LeftControl), default, default, TimeSpan.Zero, _ => null);
+            r.Input.Update(new KeyboardState(Keys.LeftControl, Keys.B), default, default, TimeSpan.Zero, _ => null);
+            r.Screen.Update(r.Input);
+            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            Settle(r);
+            Assert.Equal(0, party.CurrentIndex); // Ctrl-B, code 2 through the filter, flagged: the head (s173)
             Assert.Null(attitude);
             Press(r, GameAction.Confirm);
             Settle(r);

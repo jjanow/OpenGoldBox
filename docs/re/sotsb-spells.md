@@ -31,7 +31,7 @@ The id AND 0x7F; abilities unsigned (Wisdom +0x15, Intelligence +0x13), levels s
   third argument, 1 only from the scroll list `:08dd`) also yes when thief +0x117 > 10 (or f and +0x11E > 10).
 - 4 and others: no. An id 118..127 reads past the table (never listed).
 
-The survey's "in a fight" reading of the third argument (§11d) was wrong: it is the scroll flag.
+The survey's "in a fight" reading of the third argument (section 11d) was wrong: it is the scroll flag.
 
 ## 3. Casting level `tpov_0151:2e86`, range `:0ee1`, duration `:0f97`
 
@@ -106,14 +106,16 @@ was not seen on screen (display only: the roll and the line are ported, `CombatP
 Fixed in the Client by this check: View's Items used the Client's own list for SotSB (now the program's page, no rule
 under the title, root:1ec1); the Items menu and the camp Magic menu set the shared cell DS:8A61 back to their word after
 each command (`tpov_0100:136a`, `tpov_00e1:1757`); the spell lists' headings (ordinal + word), frame (root:1ec1; the
-third argument 2's root:1d8e not read `[?]`, Memorize keeps the rule: display only, G9 s160) and menu start (the shared cell); the combat-only
+third argument 2's root:1d8e: the same frame plus the divider on row 16, root:1a90(0x10); only Memorize's book list
+`tpov_00e1:0e3d` :0f38 passes 2, drawn while its kept row is −1, so Memorize has no row-2 rule either and the row-16
+divider over its slot box: read s173, `SpellLists.NoTitleRule`) and menu start (the shared cell); the combat-only
 question's colours; the row and effect messages outside a fight (`tpov_0151:16e3` / `:173f`: no frame, the box
 blanked, hold root:5ff7 = Curse's); Scribe's refusals (Curse's); the camp question's words (DS:0666 "Scribe" / DS:065C
 "memorize" + DS:03C8 " these spells?", `tpov_016b:1885`(1, …): Yes lit, no space before the words); the spell
 routines' texts: each routine `tpov_0113:xxxx` pushes "is " (DS:1B4D) or "gains " (DS:204D) and an effect word of
 the DS table (`SotsbEffectTexts.BySpell`, 36 routines with one such pair; those with several lines or a bare "is "
 keep Curse's keys: text only, G9 s160). The holds (machine time, rule s126 (b), G9 s160): DOSBox-X showed the row message and the effect line about
-0.15 s where root:5ff7 at the save's speed 4 ($4BFC) gives 0.4 s (the Client's); the Loader `tpov_00f8:2813` sets DS:67D6 := $4BFC's low byte (`sotsb-save.md` §1), so a Load
+0.15 s where root:5ff7 at the save's speed 4 ($4BFC) gives 0.4 s (the Client's); the Loader `tpov_00f8:2813` sets DS:67D6 := $4BFC's low byte (`sotsb-save.md` section 1), so a Load
 restores the speed and the Client's 0.4 s is the program's; DOSBox-X's shorter hold is its Delay calibration. Seen, not this item: after a Load the Client's command bar has no MOVE word and the
 party walks at once (DOSBox-X: "MOVE AREA CAST …", M for walking).
 
@@ -151,15 +153,15 @@ instruction by instruction (operands, message strings, frame size and the epilog
 those Core runs Curse's port (`SotsbAsCotab`) where the cast oracle agrees: 1F14 Bless, 1F47 Curse, 1F7E / 3FEF / 4536 the
 cures, 1FBC, 1FF2, 202B, 2064, 2389 Friends, 243B, 2667, 26A0, 28A4, 28E9, 2916, 2974, 31C5, 323B, 324C, 3881, 38AE, 3B00,
 3EC7, 3FA2, 4111, 4290, 4579, 462C, 4805, 4831, 4EB0, 4EE6, 57E8; 1F0D is empty. 4BC9 (Fire Shield, its letter menu) matches
-but is not mapped `[?]` (text keys only, G9 s160).
+and is mapped s173: its menus' texts are Curse's keys at SotSB's offsets (CS:4B93 / 4BA0 / 4BB4 / 4BC2), its resolution text DS:1B4D + CS:4BA9 (`EffectMsg.SotsbProtectedWord`, `SotsbEffectTexts.BySpell[85]`).
 
-## 7. Open (s155; closed s156: §11–14; every id 1..117 modelled, `SotsbSpellProgramTests.PinnedModelled`)
+## 7. Open (s155; closed s156: section 11–14; every id 1..117 modelled, `SotsbSpellProgramTests.PinnedModelled`)
 
 The routines that differ from Curse's or have no Curse twin (10, 12, 13, 15, 21, 23, 26–28, 34–36, 38, 41–43, 46, 47, 49,
 51, 56, 59, 60, 62–65, 67, 68, 70, 73, 75, 76, 78, 81–86, 89–96, 98–100, 110–117: Heal / Barkskin `:304e`, Raise Dead
 `:4669`, Neutralize Poison `:42df`, Remove Curse `:376b`, Delayed Blast Fireball `:5d90` with the third cloud list
 DS:8D8D and its blast handler `tpov_00a4:30b1`, …); the touch spells' attack roll `tpov_0145:103a`; the scroll lists'
-(the scroll lists and the pick outside a fight: done s157, §4 / §5). The Client refuses each such spell by name ("NOT IN THIS
+(the scroll lists and the pick outside a fight: done s157, section 4 / section 5). The Client refuses each such spell by name ("NOT IN THIS
 BUILD YET"), as Curse's.
 
 ## 8. Round 2 (s156, lane V)
@@ -216,7 +218,7 @@ delay n (0..50 tenths) → (n + 5) ÷ 10 rounds; 0 → the resolution of 0x73 wi
 number = the caster's earlier nodes but the last, the aim), effect 0x64 for the rounds with param level + 16 × number,
 the square used when terrain ≠ 0 and cost ≠ 0xFF, the kept terrain the square's or an earlier used node's on the same
 square (not 0x1D / 0x1B / 0x1A), used → 0x1A; message, redraw. Original bug fixed: the search's kept terrain
-(`:5f5d`–`:5fcd` copies every earlier node's +8). The delay entry and the blast: §11.
+(`:5f5d`–`:5fcd` copies every earlier node's +8). The delay entry and the blast: section 11.
 
 **Stinking Cloud 34 / Cloud Kill 91** run Curse's ports (`:29c5` → `tpov_00c2:27eb`, `:4f39` → `:4f95`) with SotSB's
 square types, matched in the fight cases; so do 51 `:3e77` (Curse `:3cd9`), 60 `:40c0` (`:403c`) and Dimension Door
@@ -354,7 +356,7 @@ least 2 cases (79 and 94 have only 3 outside-a-fight cases the emulation finishe
 handler reads it). The pick's budget mode (`SotsbPick`) now marks a pick that stopped over its budget
 (`CotabPickOverBudget`), so the hold loop drops that last target for 79 / 81 as Curse's fix does. Cone cases with no creature on the main line are not compared (the stale side
 direction, fixed). The scroll lists (`:6440`, the bundles' chains, modes 2 / 7 / 3 / 6), the spend `:647f` and the pick outside a
-fight `:1253`: done s157 (§4, §5). The Client reads scrolls with them: the item use `tpov_0100:27b6` outside a fight
+fight `:1253`: done s157 (section 4, section 5). The Client reads scrolls with them: the item use `tpov_0100:27b6` outside a fight
 (`CampCast.UseItemSotsb`: the power item's spell +0x3D AND 0x7F with no shift, the scroll's read test with its thief
 roll and "oops!" CS:27B0, the spend `:647f`) from View's and the camp's Items, and the fight's Use lists a SotSB scroll
 with mode 2 / 7 (DS:67E7 = 5) and spends through `:647f`.
@@ -379,7 +381,7 @@ minutes each flagged creature of DS:7D3C walks its effect list up to the record 
 minutes skipped, more than the step loses it and sets the flag, else the record is removed (`tpov_0145:00a6`, the
 handler with "removed" when its byte 4 is set) and **the walk goes on at the record that followed it** (PoR's 0x23DCC
 restarts at the head after removing the head's successor, so that record aged twice; SotSB does not:
-`CampTime.TimeOutEffects` takes it for any SotSB memory profile: the fight's minute, the explore clock and the camp's rest; the camp branch's flag count `[DS:67CA]` + 0x67C is $7F3E, the party size (`sotsb-party.md` §3, read again s160 in
+`CampTime.TimeOutEffects` takes it for any SotSB memory profile: the fight's minute, the explore clock and the camp's rest; the camp branch's flag count `[DS:67CA]` + 0x67C is $7F3E, the party size (`sotsb-party.md` section 3, read again s160 in
 `tpov_010c:0000`: flags 1..$7F3E tested, none set → nothing). A
 bead (0x64, minutes = (delay + 5) ÷ 10) with one minute left is removed at that round's end and its handler
 `tpov_00a4:30b1` sets it off. **Oracle kind `clock`** (40 cases, own generators): the blast kind's fights and casts
@@ -403,7 +405,7 @@ the 7 × 7 view (ground) and redraws every creature in view with frame 0 (`tpov_
 before `0959` (fewer than 2 path entries) and the frame-0 redraw follows at once.
 
 So the pose has **no wait of its own**: it stays up only for the machine's drawing time (the view rebuild), which is
-what DOSBox-X's one grab of about 60 ms at 3000 cycles caught in s157 (§ "An aimed spell to its effect",
+what DOSBox-X's one grab of about 60 ms at 3000 cycles caught in s157 (section "An aimed spell to its effect",
 `sotsb-party.md`). Machine time, rule s126 (b): the Client holds it 0 ms. Its `CombatChooser.Posed` (shared with PoR
 and Curse) redraws the caster's cell without the attack picture and the flight's `View.Scroll(…, 255)` rebuilds the
 view before the first flight frame's wait, so no wait ever falls on the pose (test

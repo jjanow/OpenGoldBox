@@ -37,7 +37,7 @@ public sealed partial class FightSpells
     {
         if (fight.Geometry is not CombatMap map)
         {
-            Diag("[?] the cure test 0x143F3 needs the combat map");
+            Diag("(b) a host without that part (play wires it): the cure test 0x143F3 needs the combat map; skipped");
             return null;
         }
         var (cx, cy) = map.Position(caster);

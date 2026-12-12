@@ -4,7 +4,7 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// Secret of the Silver Blades' attack <c>tpov_00c9:16c7</c> and its parts in unit <c>tpov_00c9</c> (docs/re/sotsb-party.md
-/// §4b "The attack"): the note <c>:1638</c>, the attacks <c>:11dd</c>, the damage <c>:014c</c>, the hit <c>:02d5</c>,
+/// section 4b "The attack"): the note <c>:1638</c>, the attacks <c>:11dd</c>, the damage <c>:014c</c>, the hit <c>:02d5</c>,
 /// the backstab test <c>:2783</c>, the range penalty <c>:1a82</c> and the attack roll <c>tpov_0145:103a</c>. Curse's
 /// <c>tpov_008d</c> routines with SotSB's ids and the differences named on each. Taken when <see cref="Sotsb"/> is set.
 /// </summary>
@@ -298,8 +298,8 @@ public sealed partial class Fight
         {
             downed = true;
             SotsbDropEffects(def, Effects);
-            // tpov_018b:0deb runs for any creature not already among the bodies (its search reads an unset index
-            // [?]), on the map or not (an icon of size 0 too): the record's +0, +3, +6, +7 are cleared either way.
+            // tpov_018b:0deb runs for any creature not already among the bodies (its search reads one unset index eight
+            // times: an original bug, original-bugs.md; every entry searched here), on the map or not (an icon of size 0 too): the record's +0, +3, +6, +7 are cleared either way.
             if (def[FightRules.InPlay] == 0 && Geometry is CombatMap map && map.Slot(def) > 0 &&
                 !map.Bodies.Any(b => b is not null && ReferenceEquals(b.Creature, def)))
                 map.Downed(def, State, sound: !State.FrontEndPlaysDowned);

@@ -5,14 +5,15 @@ namespace GoldBox.Core.Game;
 // The effect engine of Pool of Radiance DOS v1.3 (docs/re/spells-effects.md): the trigger dispatcher GAME.OVR 0x2B1E4
 // and the per-effect trigger 0x2B04A, the removal 0x2AF10, the add routines 0x2BD3C / 0x2C540, the saving throw
 // 0x2BC4D, non-weapon damage 0x2C22E, healing 0x2C647, the terrain check 0x2B9D1 and the effect handlers (table
-// DS:6828, built at 0x11DFD; handlers in the overlay unit at 0xEC5B). Every rule cites its address; what is not read
-// is [?]. Messages are events (EffectEvent), never text.
+// DS:6828, built at 0x11DFD; handlers in the overlay unit at 0xEC5B). Every rule cites its address; an open question
+// would be marked [?] (none left). Messages are events (EffectEvent), never text.
 
 /// <summary>
 /// The combat map's aura test of 0x2B04A for the four aura effects (Silence 15', the two Protection 10' and Prayer):
 /// the program builds a target list around the carrier (path code 0x3045B with the carrier's square from 0x31321 /
 /// 0x31349, range 6 for Prayer, else 1, the carrier's icon size 0x31371) and looks for the creature's combat slot
-/// (0x31399) in it. Implemented by the combat-map code. [?] The target-list rule itself is not read here.
+/// (0x31399) in it. Implemented by the combat-map code (<c>CombatMap.InAuraRange</c>, with the target list 0x3045B as
+/// read for the spells); a fight attached to a CombatMap always has it (<see cref="EffectHandlers.Attach"/>).
 /// </summary>
 public interface IFightAuraRange
 {
@@ -291,9 +292,10 @@ public sealed partial class EffectHandlers : IFightEffects
 
     /// <summary>
     /// The stat recalculation (START 0x1758) where the program runs it around effects: before trigger 0x0B (the attack
-    /// routine 0x13C01 and the spell resolution recalculate the defender first) and inside handlers 23 and 30. [?] It is
-    /// not modelled: the default restores the THAC0 and AC bytes (0x110–0x112) the creature had when the handlers first
-    /// saw it, so handlers that lower them (Blind, coughing) do not pile up across attacks.
+    /// routine 0x13C01 and the spell resolution recalculate the defender first) and inside handlers 23 and 30. In play
+    /// <c>FightKit</c> sets it to the fight's recalculation (<c>StatRecalc.Recalculate</c>, START 0x1758, or Curse's and
+    /// SotSB's own). Unset (tests) the fallback restores the THAC0 and AC bytes (0x110–0x112) the creature had when the
+    /// handlers first saw it, so handlers that lower them (Blind, coughing) do not pile up across attacks.
     /// </summary>
     public Action<EclCharacter>? Recalculate { get; set; }
 
@@ -345,7 +347,11 @@ public sealed partial class EffectHandlers : IFightEffects
 
     /// <summary>
     /// After <see cref="FightRules.RemoveFirstEffect"/> unlinked an effect: the program (0x2AF10) runs its handler with
-    /// "removed" only when the record's byte 4 is set, and before unlinking it ([?] order differs here).
+    /// "removed" only when the record's byte 4 is set, and before unlinking it. The order makes no difference for the
+    /// ids that path removes: no handler of theirs reads its own record (audit s173, spells-effects.md "Removal").
+    /// A removal handler that removes its own id again (Curse's 0x58, or 0x23 with the removal flag) recurses into a
+    /// stack overflow in the program (original-bugs.md "Curse's self-removing effect handler"); the shipped games never
+    /// set the flag on such a record (cotab-spells.md "Nested handlers").
     /// </summary>
     public void Removed(EclCharacter c, byte[] effect)
     {
@@ -403,7 +409,7 @@ public sealed partial class EffectHandlers : IFightEffects
                 else if (AuraRange is { } ar)
                     found = ar.InAuraRange(p, c, id == 0x31 ? 6 : 1);
                 else
-                    Diag($"[?] aura effect {id} in a fight needs the combat map's range test");
+                    Diag($"aura effect {id} in a fight without a combat map (tests): no range test, not found");
             }
         }
         if (found)
@@ -502,7 +508,7 @@ public sealed partial class EffectHandlers : IFightEffects
         if (Sotsb && FindEffect(c, id) is { } had)
         {
             // SotSB tpov_0145:20c8: an existing record is kept, nothing added; its minutes become the new duration
-            // when they are not 0 (permanent) and below it (docs/re/sotsb-spells.md §5)
+            // when they are not 0 (permanent) and below it (docs/re/sotsb-spells.md section 5)
             ushort was = (ushort)(had[1] | (had[2] << 8));
             if (was != 0 && was < minutes)
                 (had[1], had[2]) = ((byte)minutes, (byte)(minutes >> 8));
@@ -533,6 +539,21 @@ public sealed partial class EffectHandlers : IFightEffects
         else if (message is { } m)
             Emit(c, m);
         return true;
+    }
+
+    /// <summary>START 0x2B8B(text, 1, creature) called by a spell routine itself: the effect message with its frames in a
+    /// fight, START 0x16EC's camp branch outside one (the front end's <see cref="EffectText"/> path).</summary>
+    public void EffectMessage(EclCharacter c, string key)
+    {
+        EffectText = key;
+        try
+        {
+            Emit(c, EffectEvent.EffectGained);
+        }
+        finally
+        {
+            EffectText = null;
+        }
     }
 
     /// <summary>
@@ -599,7 +620,8 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <summary>
     /// Non-weapon damage 0x2C22E (spells, poison, items): DS:6818 = damage, class-6 effects; when saved, reduction 1
     /// cancels it and 2 halves it; nothing more at 0. Else (message) START 0x2DC8 applies it; in a fight the target's
-    /// cast allowed (+1) = 0 and a spell it was casting is lost (+0; START 0x202B [?]). A target now out of play, in a
+    /// cast allowed (+1) = 0 and a spell it was casting is lost (+0; START 0x202B removes the current character's copy,
+    /// <see cref="SpellLost"/>). A target now out of play, in a
     /// fight: its DS:0C14 effects go (0x2BEF4), class 0x0D runs, and still out of play it leaves the map (0x3154B).
     /// </summary>
     public void NonWeaponDamage(EclCharacter c, byte damage, byte saveReduction, bool saved)
@@ -660,7 +682,8 @@ public sealed partial class EffectHandlers : IFightEffects
         Emit(c, EffectEvent.GoesDownDone); // 0x2C4E5–0x2C527: CreatureDowned's or the pause, then START 0x17E3
     }
 
-    /// <summary>START 0x202B: a spell being cast is lost with its memorised copy [?] (the spell code removes it).</summary>
+    /// <summary>START 0x202B: a spell being cast is lost with its memorised copy: the current character's (DS:5D92) first
+    /// copy of that id, not the target's (spells-effects.md "Non-weapon damage"); FightSpells wires it to RemoveSpell.</summary>
     public Action<EclCharacter, byte>? SpellLost { get; set; }
 
     /// <summary>
@@ -734,7 +757,7 @@ public sealed partial class EffectHandlers : IFightEffects
     /// Curse's heal <c>tpov_00e3:23d5(flag, amount, c)</c>, the one routine of its spells (Cure Light Wounds 3, 58, 62,
     /// 71, 99), its temple and its camp: only for status 0, 1, 4 or 5 (the set constant 0x33); with the flag only below
     /// full HP; HP + amount (a byte), at most max HP. Unlike PoR's 0x2C647 there is no rot test: Curse's 0x32 is the hot
-    /// Fire Shield (cotab-spells.md §10), which does not stop a heal. Then, out of play: dying (5) becomes unconscious
+    /// Fire Shield (cotab-spells.md section 10), which does not stop a heal. Then, out of play: dying (5) becomes unconscious
     /// (4), and an unconscious creature outside a fight (DS:4FD3 ≠ 5) runs handler 0x4E (removed set, no record). True
     /// when healed. <see cref="RestoreHitPoints"/> runs this one when <see cref="Cotab"/>.
     /// </summary>
@@ -774,7 +797,7 @@ public sealed partial class EffectHandlers : IFightEffects
         if (TerrainMap is null)
         {
             if (InCombat)
-                Diag("[?] terrain check needs the combat map (IFightTerrain)");
+                Diag("terrain check in a fight without a combat map (tests): skipped");
             return;
         }
         if (TerrainMap.TerrainUnder(c) != 0x1E)

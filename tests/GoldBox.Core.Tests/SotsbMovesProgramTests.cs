@@ -292,6 +292,8 @@ public partial class SotsbMovesProgramTests
             fight.Record(all[0]).Other = all[victim];
             fight.State.AttackRoll = (sbyte)(byte)k.GetProperty("roll").GetInt32();
             var map = (CombatMap)fight.Geometry;
+            var sound = new GoldBox.Core.Sound.SoundLog();
+            fight.State.Sound = sound;
             effects.CallHandler(0x42, all[0], new byte[9], k.GetProperty("removed").GetInt32() != 0);
             var want = k.GetProperty("log").EnumerateArray()
                 .Select(e => e[0].GetString() == "drop" ? "drop" : $"line {e[1].GetInt32()} {e[2].GetInt32()} {e[3].GetString()}")
@@ -301,6 +303,9 @@ public partial class SotsbMovesProgramTests
                 log.Insert(Math.Min(1, log.Count), "drop");
             if (!want.SequenceEqual(log))
                 fails.Add($"case {n}: log [{string.Join(", ", log)}] != [{string.Join(", ", want)}]");
+            // :1d49: the body cue DS:19D0 once, with the death line (before the eight-step picture)
+            if (string.Join(",", sound.Calls) != (want.Any(w => w.EndsWith(" killed", StringComparison.Ordinal)) ? "Body" : ""))
+                fails.Add($"case {n}: sound [{string.Join(",", sound.Calls)}]");
             var vr = k.GetProperty("victim_record").EnumerateArray().Select(v => v.GetInt32()).ToList();
             var v = all[victim];
             if (v.Record[0x1A6] != vr[0] || v.Record[0x1A7] != vr[1] || v.Record[0x1B5] != vr[2])

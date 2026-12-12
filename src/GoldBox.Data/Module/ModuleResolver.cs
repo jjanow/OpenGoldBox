@@ -2,7 +2,8 @@ using System.Globalization;
 
 namespace GoldBox.Data.Module;
 
-/// <summary>One module on disk: a folder with <c>module.json</c>. [?] the zip form (§3) is not read yet.</summary>
+/// <summary>One module on disk: a folder with <c>module.json</c>. The zip form (module-format.md section 3) comes with
+/// backlog step 16 (packaging and discovery); only folders are read until then.</summary>
 public sealed class ModuleDirectory
 {
     public string Root { get; }
@@ -27,7 +28,7 @@ public sealed class ModuleDirectory
 }
 
 /// <summary>
-/// A module plus its dependencies (docs/module-format.md §1.4, §4): a key is looked up in the module itself first,
+/// A module plus its dependencies (docs/module-format.md sections 1.4, 4): a key is looked up in the module itself first,
 /// then in each <c>dependsOn</c> entry in list order (each dependency with its own dependencies after it, depth
 /// first; a module met twice is searched once). Dependencies are found by id in the search folders: a folder whose
 /// <c>module.json</c> has that id (by default the module's parent folder, so sibling modules depend on each other).
@@ -40,7 +41,7 @@ public sealed class ModuleResolver
     public ModuleDirectory Main => Chain[0];
 
     /// <summary>
-    /// The VM profile name the module runs under (docs/module-format.md §4): the first <c>vm</c> in lookup order (the
+    /// The VM profile name the module runs under (docs/module-format.md section 4): the first <c>vm</c> in lookup order (the
     /// module's own, else its dependencies', so an add-on runs under the game it extends), or null when no module in
     /// the chain names one (no ECL VM: an event-only module).
     /// </summary>

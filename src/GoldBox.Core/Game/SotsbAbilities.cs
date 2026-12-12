@@ -6,7 +6,7 @@ namespace GoldBox.Core.Game;
 /// Secret of the Silver Blades v1.3's ability recalculation <c>tpov_0145:16c0(ability, creature)</c> with its nested
 /// helpers <c>:155d</c> (keep the better Strength), <c>:14c3</c> (a Strength code) and <c>:15ac</c> (Constitution's hit
 /// points per class level): Curse's <c>tpov_00e3:18d9</c> (<see cref="CotabAbilities"/>) on SotSB's record with these
-/// differences (docs/re/sotsb-party.md §8): Strength takes an item of kind 3 as 18/00 and effect 0x71 as 21 (Curse
+/// differences (docs/re/sotsb-party.md section 8): Strength takes an item of kind 3 as 18/00 and effect 0x71 as 21 (Curse
 /// 0x92 by its code); Constitution walks seven classes with the table DS:4CA9; its sum starts from an unset local and
 /// effect 0x3E is added at 20 and above even when one is there (two original bugs, fixed: original-bugs.md). Called by
 /// the item handler <c>tpov_0100:1a23</c> (kinds 3, 5: Strength).
@@ -25,8 +25,8 @@ public static class SotsbAbilities
 
     /// <summary>
     /// tpov_0145:16c0. <paramref name="nameLevels"/> is the program's table DS:4CA9 (by class), which only the
-    /// Constitution branch reads; without it that branch does nothing `[?]`. <paramref name="effects"/> adds and removes
-    /// the Constitution branch's effect 0x3E (null: not touched `[?]`).
+    /// Constitution branch reads; without it (a module imported without the table) that branch does nothing (rule (b)). <paramref name="effects"/> adds and removes
+    /// the Constitution branch's effect 0x3E (null: not touched; only table and test runs pass none, rule (b)).
     /// </summary>
     public static void Recalculate(int ability, EclCharacter c, byte[]? nameLevels = null,
         EffectHandlers? effects = null)
@@ -194,7 +194,8 @@ public static class SotsbAbilities
     /// class (old levels +0x118 whole; current levels +0x111 capped at DS:4CA9, above the level at the class change
     /// +0xEF), divided by the number of classes with a current level; the current HP (0x1B5) follow the change (down to
     /// 0). Then the Constitution byte, and effect 0x3E removed below 20 or added (60 minutes, 255, removal on) at 20 and
-    /// above when missing. With no class level the program divides by zero (a run-time error) `[?]`: nothing changes here.
+    /// above when missing. With no class level the program divides by zero (a run-time error; rule (b), a degenerate record):
+    /// nothing changes here.
     /// </summary>
     private static void RecalculateConstitution(EclCharacter c, byte con, byte[]? nameLevels, EffectHandlers? effects)
     {
@@ -220,7 +221,7 @@ public static class SotsbAbilities
     /// 16c0's Constitution hit points at <paramref name="con"/>: the bonus <c>:15ac</c> adds up over every class (old
     /// levels +0x118 whole; current levels +0x111 capped at DS:4CA9, above the level at the class change +0xEF), a byte,
     /// divided by the number of classes with a current level (the maximum HP is the rolled HP 0x131 plus this). Null
-    /// without the class table or with no class level (the program divides by zero there `[?]`). The temple's fixed Raise
+    /// without the class table or with no class level (the program divides by zero there; rule (b), a degenerate record). The temple's fixed Raise
     /// Dead takes the difference between two Constitutions (<see cref="CotabVenues"/>).
     /// </summary>
     public static byte? ConstitutionHitPoints(EclCharacter c, byte con, byte[]? nameLevels)

@@ -315,7 +315,9 @@ public sealed class SotsbSaveGame
 
     /// <summary>
     /// <c>tpov_0164:0d6b</c>: 0xEF (signed) below <c>tpov_0164:0cf9</c>'s value, which is, when 0x6B = 6, the first
-    /// non-zero of the class levels 0x111–0x116 (0x117 when all six are 0), else 0. What the bytes mean: not read `[?]`.
+    /// non-zero of the class levels 0x111–0x116 (0x117 when all six are 0), else 0. Named (s173): race 6 = human,
+    /// 0x111.. the current class levels, 0xEF the level at the class change: a dual-class human whose new class has passed
+    /// the old one.
     /// </summary>
     public static bool LevelTest(byte[] r)
     {

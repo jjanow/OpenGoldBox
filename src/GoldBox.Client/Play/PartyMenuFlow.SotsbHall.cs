@@ -121,6 +121,7 @@ public sealed partial class PartyMenuFlow
                     + AmigaView.Case(flow.ST($"Class{cls}") ?? $"CLASS {cls}"), 10));
             }
             h.State.Page = page;
+            _page = page;
             try
             {
                 return h.YesNo(AmigaView.Case(HT("Hall.WishToTrain")));
@@ -131,9 +132,21 @@ public sealed partial class PartyMenuFlow
             }
         }
 
+        // The "will become" page: "Congratulations..." replaces the question on row 24 over it (DOSBox-X s173: the
+        // page stays until the learn list's window or the start menu's redraw).
+        private List<(int, int, string, byte)>? _page;
+
         public void Congratulated()
         {
-            HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+            h.State.Page = _page;
+            try
+            {
+                HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+            }
+            finally
+            {
+                h.State.Page = null;
+            }
             flow.Sotsb!.AmigaWord?.Invoke(17); // the Amiga port's track 3 after the message (h0:e5b0)
         }
 
@@ -142,7 +155,8 @@ public sealed partial class PartyMenuFlow
             var list = tr.Learnable(c.Record);
             if (list.Count == 0)
                 return (0, false);
-            int s = HallScreens.Learn(h, c, list, tr.SpellLevel, null, null);
+            // tpov_0100:3b5a(.., 4, 4): the window root:1ec1 (no rule under the title) and kind 4's word "to Choose" (CS:3b32)
+            int s = HallScreens.Learn(h, c, list, tr.SpellLevel, null, null, HT("Hall.ToChooseFrom"), noTitleRule: true);
             return (s, true);
         }
 

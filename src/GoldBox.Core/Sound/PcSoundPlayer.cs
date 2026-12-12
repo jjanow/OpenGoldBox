@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// The program's sound cues: index into the cue table (DS:2612 in v1.3, 16 command words; docs/re/sound.md §2.4).
+/// The program's sound cues: index into the cue table (DS:2612 in v1.3, 16 command words; docs/re/sound.md section 2.4).
 /// A cue's command word is read from the player's program; command − 1 is the tune.
 /// </summary>
 public enum SoundCue
@@ -40,7 +40,7 @@ public enum SoundCue
 
 /// <summary>
 /// Which game's sound unit (the game-side entries around the shared driver) a <see cref="PcSoundPlayer"/> follows
-/// (docs/re/sound.md §2.1 for PoR, §6.2 for Curse).
+/// (docs/re/sound.md section 2.1 for PoR, section 6.2 for Curse).
 /// </summary>
 public enum PcSoundCommandUnit
 {
@@ -56,7 +56,7 @@ public enum PcSoundCommandUnit
 }
 
 /// <summary>
-/// Plays the program's sound commands the way PoR's sound unit does (docs/re/sound.md §2.1, §2.4) and renders them:
+/// Plays the program's sound commands the way PoR's sound unit does (docs/re/sound.md section 2.1, section 2.4) and renders them:
 /// the driver (<see cref="PcSoundDriver"/>) ticks at its timer rate while its timer is installed, and the speaker
 /// (<see cref="PcSpeakerSynth"/>) or Tandy (<see cref="Sn76489Synth"/>) turns the port writes into samples.
 /// <para>Auto-stop (the default): a command installs the timer, starts the tune and stops it at the second BIOS clock
@@ -226,7 +226,7 @@ public sealed class PcSoundPlayer : ISoundPorts
     /// Curse's sound command (START 0x69B0 = CS:0020): words outside 0..15 / 255 are refused by a set test; 0 programs
     /// tune 0 on the Tandy then the speaker (the gate stays as it is), 1 opens the gate, 255 silences and uninstalls the
     /// timer, 2..14 program tune command − 1 on the configured device, 15 arms the timer interrupt's exit countdown
-    /// (the copy protection's delayed quit, sound.md §6.2; no caller in v1.3, not followed). No install, no delay.
+    /// (the copy protection's delayed quit, sound.md section 6.2; no caller in v1.3, not followed). No install, no delay.
     /// </summary>
     private void RunCotab(int command)
     {
@@ -268,7 +268,7 @@ public sealed class PcSoundPlayer : ISoundPorts
         _driver.Program(PcSoundDevice.Speaker, 0);
         _driver.Program(PcSoundDevice.Tandy, 0);
         if (_unit == PcSoundCommandUnit.Por13)
-            Uninstall(); // Curse's CS:00D4 leaves the timer installed (sound.md §6.2)
+            Uninstall(); // Curse's CS:00D4 leaves the timer installed (sound.md section 6.2)
     }
 
     /// <summary>

@@ -259,7 +259,7 @@ public sealed partial class PartyMenuFlow
                         break;
                     // PROGRAM 0's menu after its Load (an empty party's): the program returns into the hall's script
                     // over the loaded script area; here the running script is dropped and the loaded game entered as
-                    // the start menu's Begin enters it (HallBeginLoadedException; cotab-start-menu.md §7).
+                    // the start menu's Begin enters it (HallBeginLoadedException; cotab-start-menu.md section 7).
                     if (hooks.Hall is { } running && g is not null && !ReferenceEquals(g, running))
                         throw new HallBeginLoadedException(g, modeAtEntry, _cotabLoadedSlot);
                     if (hooks.Hall is not null)
@@ -495,8 +495,9 @@ public sealed partial class PartyMenuFlow
     /// classes it qualifies for as a list under <c>PartyMsg.ChangeHeading</c>; none: the name with
     /// <c>PartyMsg.ChangeNotQualified</c> on the bottom line. Exit leaves with nothing changed; a pick changes the
     /// class and shows the name, <c>PartyMsg.ChangeIsNow</c>, the class name and <c>PartyMsg.ChangeIsNowEnd</c>
-    /// (colour 10). The refusal is root:579f(15, 4) in the program: colour 4, the second byte 15 read as the ground
-    /// `[?]`; the Client's bottom line draws colour 4 on the black ground. The thief skills' stale bonus follows
+    /// (colour 10). The refusal is root:579f(15, 4) in the program: it hands both bytes to root:5029, 15 the ground and
+    /// 4 the text (cotab-start-menu.md, DOSBox-X s122: red on white cells, for root:57f9's pause, then the row cleared),
+    /// as the hall's <c>HallScreens.Message</c> draws it. The thief skills' stale bonus follows
     /// the fix set (docs/re/original-bugs.md "Thief skills +7").
     /// </summary>
     private void CotabChangeClass()
@@ -598,7 +599,8 @@ public sealed partial class PartyMenuFlow
     /// <summary>
     /// <c>tpov_00c2:0a74</c> mode 4 for training (<see cref="CotabSpellLists.Build"/>) over the program's spell table
     /// (DS:37DC, id x 16) with the castable test <c>tpov_00c2:001e</c> outside a fight. Null (the plain list) when its
-    /// spells are not those of <paramref name="list"/> (<c>CotabTraining.Learnable</c>, the same rule) `[?]`.
+    /// spells are not those of <paramref name="list"/> (<c>CotabTraining.Learnable</c>, the same rule): a guard only,
+    /// since both follow mode 4; a mismatch would be a port bug, shown as the plain list.
     /// </summary>
     internal static IReadOnlyList<CampSpellRow>? CotabLearnRows(EclCharacter c, GoldBox.Characters.CotabProgram ds, IReadOnlyList<int> list)
     {

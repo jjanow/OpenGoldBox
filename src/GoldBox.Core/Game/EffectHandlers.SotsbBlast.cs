@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// SotSB's handler of effect 0x64, Delayed Blast Fireball going off (tpov_00a4:30b1; docs/re/sotsb-spells.md §11).
+// SotSB's handler of effect 0x64, Delayed Blast Fireball going off (tpov_00a4:30b1; docs/re/sotsb-spells.md section 11).
 // Matched under emulation: sotsb_cast_oracle.py kind "blast", SotsbSpellProgramTests.
 public sealed partial class EffectHandlers
 {
@@ -20,7 +20,7 @@ public sealed partial class EffectHandlers
     /// +0x11D × <c>tpov_0164:0d6b</c> (signed bytes, a byte; not the casting level the cast stored); the aim DS:8D8B /
     /// 8D8C = the bead's square; the targets DS:8C66 = every creature the area search <c>tpov_0186:08d1</c> lists within
     /// <see cref="SotsbBlastRadius"/> of it (both sides, the caster too); the redraw and a four-frame picture with the
-    /// line "goes off" (display); the bead's square, when it was clouded (+0x11), gets back the body type (a body entry
+    /// line "goes off" (display; the cue DS:19CC, tune 2, at <c>:325a</c> before the frames); the bead's square, when it was clouded (+0x11), gets back the body type (a body entry
     /// on it: <see cref="SotsbCloudBody"/>) or its kept terrain (+8); the node leaves the list; every list drawn again
     /// (<c>tpov_00a4:00dd</c>); DS:87D5 = 9; the damage level + level d6 (<c>tpov_0145:1211</c>, a byte), rolled once;
     /// each listed creature saves (<c>tpov_0145:1137</c>, type 4, modifier 0) and takes it through
@@ -43,9 +43,10 @@ public sealed partial class EffectHandlers
             targets = [.. tl.Around(x, y, SotsbBlastRadius)];
         else
         {
-            Diag("[?] Delayed Blast Fireball's blast needs the combat map's target list");
+            Diag("(b) a host without that part (play wires it): Delayed Blast Fireball's blast needs the combat map's target list; skipped");
             targets = [];
         }
+        F.Sound.Cue(Sound.SoundCue.Damage); // :325a, cue DS:19CC (tune 2) after the redraw, before the four frames
         calls.Line(c, SotsbEffectTexts.BlastGoesOff64, 24, false);
         var map = Map;
         if (bead.Used[1] && map is not null)

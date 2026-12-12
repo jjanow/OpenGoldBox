@@ -442,6 +442,77 @@ public class CotabStartMenuFlowTests
         Assert.EndsWith(" ", add.Actions[0]); // the lit word keeps its space: four cells
     }
 
+    /// <summary>
+    /// Curse's hall in a running game (PROGRAM 0 on the overlay; DOSBox-X s173, Tilverton's hall, save H of
+    /// <c>tests/fixtures-private/cotab/hall-train</c>): after Y, "Congratulations..." stays on the start menu's screen
+    /// over the "will become" page (row 4 and row 24 drawn); the overlay had popped at the pause and shown the area's
+    /// view with no line.
+    /// </summary>
+    [CotabDataFact]
+    public void The_halls_congratulations_stay_on_the_page_over_the_running_game()
+    {
+        using var r = Start(screens: true);
+        var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+        var rng = new TurboPascalRandom(7);
+        var cc = new GoldBox.Characters.CotabCharacterCreation(ds, rng.Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+        cc.PickRace(7);
+        cc.PickGender(0);
+        cc.PickClass(2); // fighter
+        cc.PickAlignment(cc.AlignmentChoices()[0]);
+        cc.Roll();
+        cc.Keep("TRAINEE");
+        var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+        BitConverter.GetBytes((int)GoldBox.Characters.CotabTraining.XpFor(ds, 2, c.Record[0x10B] + 1)).CopyTo(c.Record, 0x127);
+        BitConverter.GetBytes((ushort)300).CopyTo(c.Record, 0x103);
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var hall = r.MakeGame(party);
+        hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+        var host = new Screens();
+        var art = new ClientArt(r.Content, r.Art, new GoldBox.Client.ScreenPalette(), PorArtChoice.Dos);
+        host.Push(new GoldBox.Client.Screens.ExploreScreen(hall, r.Player, r.Runner, host)
+        {
+            PartyPages = () => new GoldBox.Client.Screens.PartyMenuScreen(r.Flow, r.Runner, host, r.Art.Font, r.Player.Resources, art, _ => null!)
+                { Overlay = true },
+        });
+        r.Player.CotabHall = () =>
+        {
+            r.Flow.Cotab!.Hall = hall;
+            r.Flow.Run();
+        };
+        r.Runner.Start(() => r.Player.Program(0));
+        var input = new GoldBox.Client.Input.ActionInput(GoldBox.Client.Input.InputBindings.Defaults());
+        void Pass(Microsoft.Xna.Framework.Input.Keys? k = null)
+        {
+            input.Update(k is { } key ? new Microsoft.Xna.Framework.Input.KeyboardState(key) : default, default, default, TimeSpan.Zero, _ => null);
+            host.Top.Update(input);
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        }
+        bool Drawn(int row)
+        {
+            var f = new GoldBox.Core.Explore.IndexedFrame(320, 200);
+            host.Top.Draw(f, input);
+            for (int y = row * 8; y < row * 8 + 8; y++)
+                for (int x = 8; x < 200; x++)
+                    if (f[x, y] != 0)
+                        return true;
+            return false;
+        }
+        Pass();
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Pass(Microsoft.Xna.Framework.Input.Keys.T);
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending); // Do you wish to train?
+        Pass(Microsoft.Xna.Framework.Input.Keys.Y);
+        // the script thread sets the line, then asks for the pause
+        Assert.True(SpinWait.SpinUntil(() => r.Runner.Pending is DelayRequest && r.Flow.Hall.Message is not null, 2000));
+        Pass();
+        Assert.IsType<GoldBox.Client.Screens.PartyMenuScreen>(host.Top);
+        Assert.NotNull(r.Flow.Hall.Message); // Hall.Congratulations
+        Assert.True(Drawn(4));  // the name and "will become:"
+        Assert.True(Drawn(24)); // "Congratulations..."
+    }
+
     [CotabDataFact]
     public void Train_in_the_hall_raises_the_class_and_pays_the_fee()
     {

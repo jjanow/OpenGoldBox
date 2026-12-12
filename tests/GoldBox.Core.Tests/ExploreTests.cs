@@ -410,10 +410,11 @@ public class SymbolAndWallTests
         Assert.Equal((15, 15, 0), (f[16, 0], f[23, 0], f[24, 0]));
         // No highlight in the face: DrawLit draws nothing and says so.
         Assert.False(font.DrawLit(f, 0, 0, "A", listRow: false));
-        // The menu prompt: the pass-2 pen at x + 3 first, then the pen at x + 4.
-        f.Clear(0);
+        // The menu prompt: the pass-2 pen at x + 3 first (JAM2: its cell filled with pen 0), then the pen at x + 4.
+        f.Clear(9);
         font.DrawMenuPrompt(f, 0, 0, "B", 3);
-        Assert.Equal((0, 107, 106), (f[2, 2], f[3, 2], f[4, 2]));
+        Assert.Equal((9, 107, 106), (f[2, 2], f[3, 2], f[4, 2]));
+        Assert.Equal((0, 0, 9), (f[3, 0], f[10, 0], f[11, 0]));
     }
 
     /// <summary>

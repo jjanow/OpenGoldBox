@@ -51,7 +51,7 @@ Same layout on disk (`.ITM`, `MON?ITM`, `ITEM?`) and in memory (a singly linked 
 | Off | Size | Field | Meaning | Status |
 |---|---|---|---|---|
 | 00 | 41 | `name` | Pascal string[40]: **cache** of the composed name (below), written by the naming routine. Never read back for logic. | verified |
-| 29 | 1 | `byte29` | 0 in every record. Lee: list-member flag (shared with the string-list record). | `[?]` |
+| 29 | 1 | `byte29` | 0 in every record. Lee: list-member flag (shared with the string-list record). | settled by rule (b): unset in every record; the importer copies it |
 | 2A | 4 | `next` | far pointer to the next item; stale on disk, cleared on load | verified |
 | 2E | 1 | `type` | index into the base item table (0..127) | verified |
 | 2F | 1 | `word3` | name word id, slot k=1 (written last) | verified |
@@ -330,7 +330,8 @@ the run-loop watch, every change of it between instructions:
 - So it is a path-dependent residue, **0 on every v1.3 path sampled, at all seven sites**. The engine keeps it as
   a setting (`EncounterHost.FirstItemTypeResidue`, default **0**, as sampled); type 0 makes no rolls and gives a blank
   item (type 0, `hidden` 6). A non-zero residue t gives a type-t item made by the generator (12 → a plussed weapon).
-  `[?]` only for modules (a TREASURE after other opcodes than the v1.3 sites run).
+  Settled by rule (b) (s173): stack residue; a module whose TREASURE follows other opcodes than the v1.3 sites also
+  gets 0 (the clean value, the one every v1.3 path gives), never a copied residue.
 
 **Per-type generator** (OVR 0x25C99, arguments: base type, item pointer; run under emulation, `por_trade_oracle.py`
 "treasure": RandSeed set, every type 0..255 and 1744 random ones; `TreasureMaker` matches). Order of work and of the
@@ -441,7 +442,8 @@ Same on disk (`.SPC`, `MON?SPC.DAX` blocks) and in memory (linked list hanging o
 | 5 | 4 | `next` | far pointer, stale on disk | verified |
 
 Data check: 79 records; ids 1–127 except one record with id 0 (`MON4SPC.DAX` block 105, the first of its 10
-records; `[?]` placeholder). Monster effects are all permanent with `param` 255; the save-slot-J characters carry effect 1 with
+records; a placeholder, read s173: inert, since the handler table DS:6828 starts at entry 1 (the builder 0x11DFD
+writes DS:682C first), no trigger list names id 0 and its byte 4 is 0, so nothing ever calls a handler for it). Monster effects are all permanent with `param` 255; the save-slot-J characters carry effect 1 with
 2 minutes left and `param` 1 (consistent with Lee: a level-1 casting).
 
 ## Where the tables are found (how `gbitem.py` does it)
@@ -491,11 +493,11 @@ All found by code patterns, not fixed addresses (works on v1.1, v1.2 and v1.3):
 
 ## Open `[?]`
 
-- `byte29`; `weapon_kind` oddities.
-- Effect id 0 record in `MON4SPC.DAX` block 105.
-- The type of a random TREASURE's first item when its second roll is 48/49 in a module whose TREASURE follows other
-  opcodes than the v1.3 sites (stack residue, path-dependent; 0 at all seven v1.3 sites in DOSBox-X; see
-  "Random treasure").
+- Settled s173: `weapon_kind` (base byte 7): a scan of the program for DS:5589 + 16·type finds only effect handlers 94
+  and 115 (0x11246, 0x11711 / 0x11727), which Core ports reading the raw byte (`EffectHandlers.More`), so Lee's
+  "swapped" types play as the data has them; `byte29` by rule (b) (0 in every record, copied).
+- Settled by rule (b) s173: the type of a random TREASURE's first item when its second roll is 48/49 (stack residue,
+  path-dependent; 0 at all seven v1.3 sites in DOSBox-X, and 0 in modules too; see "Random treasure").
 
 Settled by code read: base `byte8` is never read; consumable vs worn (`3E`) and the handler codes; `save_bonus`; scroll
 self-identification (+96h = cleric level); holy water 1d6 + 1 against effect-117 creatures and 0 against the rest; the Use entry for the

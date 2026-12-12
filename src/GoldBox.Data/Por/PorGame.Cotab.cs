@@ -55,7 +55,7 @@ public sealed partial class PorGame
     /// </list>
     /// The roster files the loader erases are in <see cref="CotabLoad"/>: the caller erases them only when the ROSTER
     /// DELETES option is on (decided s61; <see cref="CotabRosterFiles.Erase"/>). Load's clock words are the saved $4B00
-    /// cells as they are (`[?]` their order is not read for Curse; nothing here reads them).
+    /// cells as they are ((b): their order is not read for Curse, and nothing reads them, so no play depends on it).
     /// </summary>
     /// <exception cref="FormatException">The save is not a Curse save (another game's engine save, another size).</exception>
     public static PorGame FromCotabSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,

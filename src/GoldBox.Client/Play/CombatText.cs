@@ -76,6 +76,8 @@ public enum CombatMsg
     // SotSB's own (s156): Move's menu word (tpov_0089:1179), View's Cure on a healthy member (tpov_0100:3ed7), the
     // vault's money word on View (:0cd8 area) and the Items page, and its how-much question (:35f3).
     SotsbMoveDone, SotsbViewCuresHealthy, SotsbViewDeposit, SotsbItemsDeposit, SotsbWillYouDeposit, SotsbLeftInVault,
+    // SotSB's pick at the caster itself (tpov_00c9 CS:1F8A, s173)
+    SotsbCannotTargetSelf,
 }
 
 /// <summary>
@@ -241,6 +243,7 @@ public sealed class CombatText
         [CombatMsg.SotsbItemsDeposit] = " DEPOSIT",
         [CombatMsg.SotsbWillYouDeposit] = "TO DEPOSIT? ",
         [CombatMsg.SotsbLeftInVault] = "WILL BE LEFT IN THE VAULT",
+        [CombatMsg.SotsbCannotTargetSelf] = "NOT ON YOURSELF",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
         [CombatMsg.HandlerRakes] = "CLAWS AGAIN",
@@ -319,6 +322,8 @@ public sealed class CombatText
         [EffectTexts.CharmGaze] = "FALLS UNDER A CHARM",
         [EffectTexts.Coughs] = "COUGHS",
         [EffectTexts.Nausea] = "RETCHES",
+        [EffectTexts.HealedBy58] = "IS HEALED",
+        [EffectTexts.HealedBy62] = "IS HEALED",
         // Curse's handler texts (our words; a Curse module's text/en.json holds the program's)
         [EffectTexts.CotabSnakes] = "STRUGGLES WITH SNAKES",
         [EffectTexts.CotabStupid] = "IS DIMWITTED",
@@ -416,6 +421,9 @@ public sealed class CombatText
         [SotsbAging.Grief] = " THE PARTY GRIEVES, THEN SEARCHES ",
         [SotsbAging.Body] = " FOR ANYTHING OF VALUE.",
         ["EffectMsg.SotsbBlastGoesOff"] = "THE FIRE BEAD BURSTS",
+        [SotsbEffectTexts.XpParty] = "THE PARTY EARNS EXPERIENCE", // ADD EP (our words; the module holds the program's)
+        [SotsbEffectTexts.XpMember] = "WELL DONE, ",
+        [SotsbEffectTexts.XpMemberEnd] = " EARNS EXPERIENCE",
         ["EffectMsg.SotsbBlastDelay"] = "DELAY IN SEGMENTS (0-50)? ",
         ["EffectMsg.SotsbBlastSet"] = "PLANTS A FIRE BEAD",
         ["EffectMsg.SotsbBreathes"] = "EXHALES ",
@@ -490,6 +498,7 @@ public sealed class CombatText
     public static readonly IReadOnlySet<CombatMsg> SotsbOnly = new HashSet<CombatMsg>
     {
         CombatMsg.SotsbMoveDone, CombatMsg.SotsbViewCuresHealthy, CombatMsg.SotsbViewDeposit, CombatMsg.SotsbItemsDeposit, CombatMsg.SotsbLeftInVault,
+        CombatMsg.SotsbCannotTargetSelf,
         CombatMsg.SotsbWillYouDeposit, CombatMsg.SotsbScrollOops,
     };
 
@@ -507,8 +516,8 @@ public sealed class CombatText
     /// <c>program</c>; the attack lines' at hunk 5 +0x86–0x12A, the AI's and the fight menus' at hunk 2 +0x124–0x286, the
     /// specials' in hunk 8, the spells' in hunk 23), but for three the program holds no text: Alt-M's refusal and
     /// Alt-X's message (its magic toggle, hunk 1 +0x1D5A, has no refusal; no Alt-X text) and handler 77's hold (its
-    /// handler 77, hunk 7 +0x1A6C, only prints hunk 8 +0x210, "not affected"). Those keep DOS's bytes in their stored
-    /// case [?].
+    /// handler 77, hunk 7 +0x1A6C, only prints hunk 8 +0x210, "not affected"). With no Amiga text to follow, those keep
+    /// DOS's bytes in their stored case (the Client's choice; the Amiga never shows them).
     /// </summary>
     public string Show(CombatMsg id, bool amiga) => GameText.Cased(Raw(id), amiga);
 

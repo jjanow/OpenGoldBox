@@ -254,7 +254,7 @@ else
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
-        Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's by Curse's program [?] (not read)
+        Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's tpov_016b:01d0 the same (read s173: the entry's range in 0 on the lit colour)
         if (sotsb)
             EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
         else if (curse)

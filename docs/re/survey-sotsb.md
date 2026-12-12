@@ -2,7 +2,7 @@
 
 Status: **survey**. Formats and the ECL VM only, no rules work. Its job is to place Silver Blades (SotSB)
 between Pool of Radiance (PoR, `ecl-format.md`) and Pools of Darkness (PoD, `survey-pod.md`), so that each ECL change
-in the module format's VM profiles (`docs/module-format.md` §5.1) can be dated. Facts are read from the files and the
+in the module format's VM profiles (`docs/module-format.md` section 5.1) can be dated. Facts are read from the files and the
 program; each one names its offset or tool. Anything not checked is marked `[?]`. Curse of the Azure Bonds (Curse, 1989)
 appears where it dates a change (section 8; its own spec is `cotab-ecl.md`).
 
@@ -43,7 +43,7 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
 | `MON1CHA.DAX`, `MON1ITM.DAX`, `MON1SPC.DAX` | 70 monster records of **439** bytes; item lists (63-byte records); effect lists (9-byte records) | DAX |
 | `ITEM1–3.DAX` | Placed treasure (63-byte item records) | DAX |
 | `ITEMS` | Base item table, 2,050 bytes (PoR's size; content differs) | raw |
-| `SOUND.DAX` | Title music: block 1 a music driver (AdLib, CMS, SSI-2001, Covox, Tandy, speaker; detected), block 2 its song file (`GLBR` instruments, `SLBR` songs; decoded, speaker and Tandy ported s155: sound.md §9.5; the other outputs have no synthesis `[?]`: a known gap, not play, G9 s160) | DAX |
+| `SOUND.DAX` | Title music: block 1 a music driver (AdLib, CMS, SSI-2001, Covox, Tandy, speaker; detected), block 2 its song file (`GLBR` instruments, `SLBR` songs; decoded, speaker and Tandy ported s155: sound.md section 9.5; the other outputs are not synthesized: a known feature gap, not play and not an open question, G9 s160) | DAX |
 | `SAVGAMA.DAT`, `CHRDATA1–6.SAV`, `CHRDATA1/2/4.SFX` | Shipped party in slot A (section 6) | raw |
 
 **DAX container: unchanged from PoR.** `dax.py` reads every file; all 665 blocks of the 37 DAX files extract
@@ -52,7 +52,8 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
   digit from the disk byte DS:7420 (script loader OVR 0x93CF, item names OVR 0x2A9E, map loader OVR 0x40A74, wall-set
   loader OVR 0x40794, wall tiles OVR 0x43D5D; for the tiles disk 5 is read as 1). The font file `8X8D5` is opened by
   name from `START.EXE` (image 0x557A). Monster files are always `MON1…`: the `CHA` name is built from a constant "1"
-  (OVR 0x25BDA); `ITM`/`SPC` presumably the same `[?]` (not read).
+  (OVR 0x25BDA); `ITM`/`SPC` presumably the same (not read; settled s173 by the files: the game ships only `MON1CHA`,
+  `MON1ITM` and `MON1SPC`, so any other digit names no file).
 - **Ids in groups of 16 per region** (1–4, 16–34, 48–68, 80–99), with ids unique over the three disks. Curse v1.2
   already does this (ECL1 80–82, ECL2 1–4, ECL3 16–21, …, ECL6 64–69). PoD keeps the groups and drops the digit.
 
@@ -69,9 +70,9 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
   plus block 48 loading maps 49 and 48, block 52 loading map 50 and block 99 loading map 98; scripts 17, 49, 50 load
   no map.
 - **Edges.** The three map accessors (barrier OVR 0x3FCCB, wall OVR 0x3FDFC in `tpov_017e:0697`, event OVR 0x3FF00 in
-  `tpov_017e:079a`; s155, `sotsb-view3d.md` §4) wrap a coordinate outside 0..15, except while the **running script** (DS:A4C2) is 0 or
+  `tpov_017e:079a`; s155, `sotsb-view3d.md` section 4) wrap a coordinate outside 0..15, except while the **running script** (DS:A4C2) is 0 or
   **80**, when they return 0 off the map. PoR's rule has the same shape with scripts 0 and 10 (`geo-format.md`
-  "Edges"). SotSB has no script 0, so only script 80 is affected. The step and `$7ED5` "left the map" logic: Curse's shape, read s127 (`sotsb-party.md` §4, §7; G9 s160).
+  "Edges"). SotSB has no script 0, so only script 80 is affected. The step and `$7ED5` "left the map" logic: Curse's shape, read s127 (`sotsb-party.md` section 4, section 7; G9 s160).
 - **Script-driven mode switch (new).** A write to $4BE6 that changes its value sets the game mode to 4 and keeps the
   old mode (OVR 0x9F68: DS:67E7 → DS:67E8). PoR's writer has no such case (PoR OVR 0x8174 tests only $49FD/$49FE).
   PoD's $0022 is the same idea in its new memory map.
@@ -88,7 +89,7 @@ no separate launcher: `START.EXE` is the program root and `GAME.OVR` its overlay
 - **Five vectors** `01 01 lo hi` at $8000–$8013 in every block; init (vector 4) is $8014 in all 22. The script init
   (OVR 0x922C) sets PC = $8000 and reads five operands into DS:67D7–67DF. It also sets $7EE1 = 255 and
   $7ED2 = $7ED3 = 0, and, unless DS:67F0 is set, clears $4C00–$4C1F and $7F79–$7F82. These are PoR's cells ($6DE1,
-  $6DD2/$6DD3, $4A00–$4A1F, $6E79–$6E82) moved with their regions (3.3). Vector roles: the area loop read s127 (`sotsb-party.md` §4; G9 s160).
+  $6DD2/$6DD3, $4A00–$4A1F, $6E79–$6E82) moved with their regions (3.3). Vector roles: the area loop read s127 (`sotsb-party.md` section 4; G9 s160).
 - A missing block makes the loader try again (OVR 0x9426 jumps back while the block is shorter than 2 bytes; the
   loader then always returns 1, OVR 0x9472, so NEWECL's failure branch OVR 0x1890 is dead code); there
   is no failure exit; whether the DAX reader asks for a disk meanwhile is machine side (G9 s160).
@@ -144,9 +145,9 @@ Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A (the same structure 
 ### 3.4 Control flow
 
 - **Dispatcher:** OVR 0x458B, a compare chain on DS:8F63, like PoR's. It covers **0x00–0x41 except 0x1F**. 0x1F and
-  ≥ 0x42 fall out of the chain without moving the PC (PoR's hang; the run loop read s157, `sotsb-party.md` §5).
+  ≥ 0x42 fall out of the chain without moving the PC (PoR's hang; the run loop read s157, `sotsb-party.md` section 5).
 - **0x3C is a stub.** Its handler (OVR 0x4248) is an empty frame: it loads no operand and does not move the PC, so it
-  behaves like an unhandled opcode, the same hang (`sotsb-party.md` §5; not run in DOSBox). No SotSB script uses it.
+  behaves like an unhandled opcode, the same hang (`sotsb-party.md` section 5; not run in DOSBox). No SotSB script uses it.
   Curse's 0x3C (PROTECT) loads 1 operand and Curse's ECL1 block 80 uses it once.
 - **RETURN with an empty stack ends the run.** The handler (OVR 0x170A) pops when the stack is non-empty and calls the
   EXIT handler (OVR 0xC0B) otherwise. Curse already does this (Curse OVR 0x133A → 0x8F8). PoR falls through.
@@ -186,7 +187,7 @@ for 3E–41.
 | 03 | COMPARE 2 | 2 | 2 | 2 | 0xCD7 | text compare when either is text | same | 1169 |
 | 04–07 | ADD … MUL 3 | 3 | 3 | 3 | 0xD54 | DIV stores the remainder in $7F3F (view byte 0x67E) before the quotient, as Curse (read s160) | Curse's (read) | 316 |
 | 08, 09 | RANDOM, SAVE 2 | 2 | 2 | 2 | 0xDF7, 0xE55 | | same | 152, 1407 |
-| 0A | LOADCHAR 1 | 1 | 1 | 1 | 0xEA3 | as PoR, plus DS:A4D1 = "no member v" (§10.4) | same (read) | 39 |
+| 0A | LOADCHAR 1 | 1 | 1 | 1 | 0xEA3 | as PoR, plus DS:A4D1 = "no member v" (section 10.4) | same (read) | 39 |
 | 0B | LOADMON 3 | 3 | 3 | 3 | 0x1019 | list cap 63 (OVR 0x1038), as PoR | same (read) | 349 |
 | 0C | SETUPMON 3 | 3 | 3 | **3** | 0xF7D | sprite, $7EC0/$7EC1 (PoR $6DC0/$6DC1), close-up | same (read), skip fixed | 236 |
 | 0D, 0E | APPROACH 0, PICTURE 1 | 0, 1 | 0, 1 | 0, 1 | 0x1473, 0x14B3 | | same | 89, 125 |
@@ -201,9 +202,9 @@ for 3E–41.
 | 1E | CHKPARTY 6 | 6 | 6 | 6 | 0x212C | | same | 13 |
 | 1F | — | — | — | 2 | none | no handler | same | 0 |
 | 20 | NEWECL 1 | 1 | 1 | 1 | 0x1837 | old id → $4BF2 (before the fetch), new id (low byte) → DS:A4C2 (read) | same | 78 |
-| 21, 37 | LOADFILES, LOADPIECES 3 | 3 | 3 | 3 | 0x18AA | section 2; LOADPIECES has a third flag $4BE9 (§10.4) | changed (read) | 20, 19 |
+| 21, 37 | LOADFILES, LOADPIECES 3 | 3 | 3 | 3 | 0x18AA | section 2; LOADPIECES has a third flag $4BE9 (section 10.4) | changed (read) | 20, 19 |
 | 22 | PSURPRISE 2 | 2 | 2 | 2 | 0x2507 | | same | 0 |
-| 23 | SURPRISE 4 | 4 | 4 | 4 | 0x25A3 | PoR's rule; result written to $02CB (lost, §10.4) | same (read) | 0 |
+| 23 | SURPRISE 4 | 4 | 4 | 4 | 0x25A3 | PoR's rule; result written to $02CB (lost, section 10.4) | same (read) | 0 |
 | 24 | COMBAT 0 | 0 | 0 | 0 | 0x266B | | same | 258 |
 | 25, 26 | ONGOTO, ONGOSUB 2+n | 2+n | 2+n | 0 | 0x2990 | | same, mis-skip kept | 186, 4 |
 | 27 | TREASURE 8 | 8 | 8 | 8 | 0x2A48 | | same | 91 |
@@ -212,7 +213,7 @@ for 3E–41.
 | 2A | GETTABLE 3 | 3 | 3 | 3 | 0x1B1A | | same | 194 |
 | 2B | HMENU 2+n | 2+n | 2+n | 0 | 0x1D8E | | same, mis-skip kept | 163 |
 | 2C | PARLEY 6 | 6 | 6 | 6 | 0x3819 | | same | 1 |
-| 2D | CALL 1 | 1 | 1 | 1 | 0x3FD1 | **raw ids** compared as `field − 0x7FFF`: $2DCB (view refresh), $B203 (sound, as PoR $BA03), $C018, $C01E (one square forward, as PoR), $6803 (Curse's, §11). No $2C90, $8000, $8001 | same (read), ids changed | 152 |
+| 2D | CALL 1 | 1 | 1 | 1 | 0x3FD1 | **raw ids** compared as `field − 0x7FFF`: $2DCB (view refresh), $B203 (sound, as PoR $BA03), $C018, $C01E (one square forward, as PoR), $6803 (Curse's, section 11). No $2C90, $8000, $8001 | same (read), ids changed | 152 |
 | 2E | DAMAGE 5 | 5 | 5 | 5 | 0x398D | | same | 41 |
 | 2F, 30 | AND, OR 3 | 3 | 3 | 3 | 0x1AAB | | same | 701, 584 |
 | 31 | SPRITEOFF 0 | 0 | 0 | 0 | 0x3D11 | PC + 1, sprite flags as PoR | same (read) | 0 |
@@ -221,15 +222,15 @@ for 3E–41.
 | 34 | CLOCK 1 | **2** | 2 | **1** | 0x3D37 | amount, unit | changed (Curse), mis-skip | 1 |
 | 35 | SAVETABLE 3 | 3 | 3 | 3 | 0x1B78 | | same | 5 |
 | 36 | ADDNPC 2 | 2 | 2 | 1 | 0x3E52 | | same, mis-skip kept | 5 |
-| 38 | PROGRAM 1 | 1 | 1 | 1 | 0x41A1 | **ids 0 and 9 only**: 0 runs a program routine (OVR 0x41E5; SotSB's start menu as its hall, ported s156: `sotsb-town.md` §8); 9 runs a routine with the PC saved around it (camp, as PoR's 9), then EXIT **only when $4C38 = 0** (OVR 0x422E). Any other id loads its operand and does nothing: the scripts use 0 (block 16) and **3** (block 3, the start script, $82E3), so PROGRAM 3 is a no-op. PoR: 0, 8, 9, and 9 always exits | same (read), ids changed | 2 |
+| 38 | PROGRAM 1 | 1 | 1 | 1 | 0x41A1 | **ids 0 and 9 only**: 0 runs a program routine (OVR 0x41E5; SotSB's start menu as its hall, ported s156: `sotsb-town.md` section 8); 9 runs a routine with the PC saved around it (camp, as PoR's 9), then EXIT **only when $4C38 = 0** (OVR 0x422E). Any other id loads its operand and does nothing: the scripts use 0 (block 16) and **3** (block 3, the start script, $82E3), so PROGRAM 3 is a no-op. PoR: 0, 8, 9, and 9 always exits | same (read), ids changed | 2 |
 | 39 | WHO 1 | 1 | 1 | 1 | 0x3DEC | | same | 15 |
 | 3A | DELAY 0 | 0 | 0 | 0 | 0x3961 | PC + 1, one delay call | same | 267 |
 | 3B | SPELL 3 | 3 | 3 | 3 | 0x3EC5 | | same | 4 |
 | 3C | PROTECT 1 | 1 | **stub** | 1 | 0x4248 | loads nothing, PC not moved (3.4) | changed | 0 |
 | 3D | CLEARBOX 0 | 0 | 0 | 0 | 0x3D97 | | same | 23 |
-| 3E | — | 0 (DUMP) | 0 | 0 | 0x424F | DUMP: removes the current character from the party (§10.4) | new (Curse), read | 2 |
+| 3E | — | 0 (DUMP) | 0 | 0 | 0x424F | DUMP: removes the current character from the party (section 10.4) | new (Curse), read | 2 |
 | 3F | — | 1 (FIND SPECIAL) | 1 | 1 | 0x4282 | "=" if the current character has effect v, else "≠" (OVR 0x42BA) | new (Curse), read | 0 |
-| 40 | — | 1 (DESTROY ITEMS) | 1 | 1 | 0x42D3 | every member's items of type v removed (§10.4) | new (Curse), read | 1 |
+| 40 | — | 1 (DESTROY ITEMS) | 1 | 1 | 0x42D3 | every member's items of type v removed (section 10.4) | new (Curse), read | 1 |
 | 41 | — | — | **2** | 2 | 0x43FF | ADD EP: o1 = 0 current character, else every party member; o2 = 16-bit amount, divided by the member's number of record bytes 0x111–0x117 that are > 0 and added to the dword experience at record 0x12C when record 0x1A7 ≠ 0 | **new in SotSB**, read | 40 |
 
 Summary: SotSB has **65 dispatched opcodes** (0x00–0x41 without 0x1F), one of them a stub (0x3C). Of PoR's 61,
@@ -260,9 +261,9 @@ in the expanded image (EXEPACK hides it in the file), the sky list at DS:0AA8 an
 | Effect | 9 | 9 (`.FX`) | 9 (`.SFX`) | 9 (`.EFX`) | file sizes 9 and 27 |
 
 - ADD EP (0x41) and the character view (3.3) touch record 0x111–0x117 (class levels), 0x12C (experience, dword),
-  0x1A7 and the next-pointer at 0x19D (party walk, OVR 0x44D1). The full layout: `sotsb-party.md` §1 (s154, from the Curse import `tpov_00f8:13c3`).
+  0x1A7 and the next-pointer at 0x19D (party walk, OVR 0x44D1). The full layout: `sotsb-party.md` section 1 (s154, from the Curse import `tpov_00f8:13c3`).
 - The member files are `CHRDATxn.SAV` + `.STF` (items) + `.SFX` (effects); no item file is shipped (the party
-  carries nothing). **Correction (s154, `sotsb-save.md` §2):** the item records in `.STF` and in memory are **67 bytes
+  carries nothing). **Correction (s154, `sotsb-save.md` section 2):** the item records in `.STF` and in memory are **67 bytes
   (0x43)**, not 63 (LoadChar `tpov_00f8:1ceb`, the room count `:2de3`); the DAX blocks (`MON1ITM`, `ITEM1–3`) stay
   63-byte records (every block round-trips at 63, s154 import).
 
@@ -283,7 +284,7 @@ Writer OVR ≈0x26AE0 (the block writes from OVR 0x26B15):
 | 5141 | 328 | 8 × 41-byte names of the member files |
 
 The total is **5,469 bytes = the shipped `SAVGAMA.DAT`**, whose party count (6) sits at 5,140. That is the offset PoD's
-loader seeks to in a SotSB save (`survey-pod.md` §5), which confirms the layout from the other side.
+loader seeks to in a SotSB save (`survey-pod.md` section 5), which confirms the layout from the other side.
 
 - **No script bytes are saved.** PoR saves its 7,680-byte script area (13,137 bytes). Curse v1.2's `SAVGAMA.DAT` is
   13,149 = 5,469 + 7,680, and its writer has a 0x1E00-byte block write (Curse OVR 0x1FD44). So **SotSB is the first
@@ -291,9 +292,9 @@ loader seeks to in a SotSB save (`survey-pod.md` §5), which confirms the layout
 - **The script id is kept in VM word $4BF2.** NEWECL stores the old id there (OVR 0x184E) and the area loop stores the
   running id after each run (OVR 0x48D3, 0x4AEE). On entry the area loop loads script $4BF2 (OVR 0x4A50). If $4BF2 = 0
   (a new game), it starts **script 3 on disk 1 or script 17 on disk 2**, chosen by DS:67E9 (OVR 0x4A1C): the
-  demo flag, set by the title menu's D (`sotsb-party.md` §4); script 17 is the real game's start.
+  demo flag, set by the title menu's D (`sotsb-party.md` section 4); script 17 is the real game's start.
 - Before writing, the program also copies DS:67D6 (the game speed) to $4BFC and DS:67EB × 2 + DS:67ED to $4BFF
-  (OVR 0x26AE0); the loader reverses it (OVR 0x2647D); DS:67EB / 67ED are the pictures and animation flags (`sotsb-save.md` §1).
+  (OVR 0x26AE0); the loader reverses it (OVR 0x2647D); DS:67EB / 67ED are the pictures and animation flags (`sotsb-save.md` section 1).
 - The writer and loader read whole (s154): **`sotsb-save.md`** (the mode bytes are DS:67E8 then DS:67E7; the loader
   reloads map and wall sets without Curse's mode test; LoadChar, the join, the member files, the new game).
 
@@ -319,7 +320,8 @@ loader seeks to in a SotSB save (`survey-pod.md` §5), which confirms the layout
 In every version the dispatcher covers the same opcodes with the same operand counts (scan of each handler), the
 IF-skip table has the same entries (v1.00, v1.10, v1.20 and v1.30 compared), and the decoder check passes with 0
 errors (v1.00/v1.10: 137,912 bytes, 15,321 instructions). So **one VM profile serves every SotSB release**; the script
-changes are content only (blocks 48 and 82 not compared in detail `[?]`: script data the VM runs, G9 s160).
+changes are content only (blocks 48 and 82 not compared in detail: rule (b), script data the VM runs from the player's own files,
+whatever their version, G9 s160).
 
 ## 8. Dating the ECL changes: PoR → Curse → SotSB → PoD → DQK
 
@@ -334,18 +336,18 @@ writer).
 | Memory map | 4 word/byte areas $4900/$6B00/$9700/$9900 | **same areas moved**: $4B00, $7C00, $7A00, $8000 | same as Curse | **byte globals $0001–$0400 + character window $0401–$0800** | as PoD (translated character view) |
 | Operand width | from the region | from the region | from the region | **from the operand type** | from the type |
 | Unmapped read | stack residue | stack residue (reader OVR 0x8FEE; v1.2 0x9117) | stack residue | **0** | 0 |
-| Special cells | $C04B… | PoR's set; $4BE6 mode switch (3 or 4) (`cotab-ecl.md` §3) | PoR's set; $C04D raw outdoors (new), $4BEA facing, $4BE6 mode switch | moved into the globals; same ideas | as PoD |
-| Character view | $6B00 redirections, 285-byte record | $7C00, PoR's case offsets into the 422-byte record (§4 there) | $7C00 redirections, 439-byte record | raw 510-byte window, write whitelist | 58 translated fields |
+| Special cells | $C04B… | PoR's set; $4BE6 mode switch (3 or 4) (`cotab-ecl.md` section 3) | PoR's set; $C04D raw outdoors (new), $4BEA facing, $4BE6 mode switch | moved into the globals; same ideas | as PoD |
+| Character view | $6B00 redirections, 285-byte record | $7C00, PoR's case offsets into the 422-byte record (section 4 there) | $7C00 redirections, 439-byte record | raw 510-byte window, write whitelist | 58 translated fields |
 | Disk files | 8 disks | 6 disks, ids in groups of 16 | 3 disks, groups of 16 | **one file per kind** | HLIB, no disks |
 | Opcodes | 0x00–0x3D w/o 1F (61) | **+3E, 3F, 40**; CLOCK 2 ops | **+41** (ADD EP); **3C stubbed** (65 dispatched) | +1F (journal); 0C, 1D, 21, 22, 23, 27, 29, 2C, 31, 37, 3C changed (66) | as PoD (66) |
 | IF-skip mis-skips | 0C, 15, 25, 26, 2B, 36 | 15, 25, 26, 2B, **34**, 36 (0C fixed) | as Curse | 15, 25, 26, **27**, 2B, **31**, 34, 36 | **none** |
 | RETURN on empty stack | falls through | **EXIT** | EXIT | EXIT | EXIT |
 | CALL ids | raw: $2C90, $8000, $8001, $BA03, $C018, $C01E | raw: $2E10, $8000, $8001, $B200, $C018, $C01E, $6803 | raw: $2DCB, $B203, $C018, $C01E, $6803 | **small ids 1, 2, 3** | 1, 2, 3 |
 | PROGRAM ids | 0, 8, 9 (9 exits) | 0, 3, 8, 9 (3 and 9 exit) | 0, 9 (9 exits only if $4C38 = 0) | 0, 1, 2, 9 | 0–3, 9 (9 exits on a flag) |
-| LOADMON list cap | 63 | 63 | 63 | 48 | `[?]` |
+| LOADMON list cap | 63 | 63 | 63 | 48 | not read (a later game's column, read with its port) |
 | Script saved with the game | yes (13,137) | yes (13,149) | **no: reload by id ($4BF2)** (5,469) | no (1,364) | no |
 | GEO prefix | 0x0400 | 0x0400 | 0x0400 | 0xDDCC etc. (ignored) | 6-byte header |
-| No-wrap scripts | 0, 10 | 0, 10 (no such block) | 0, 80 | `[?]` | `[?]` |
+| No-wrap scripts | 0, 10 | 0, 10 (no such block) | 0, 80 | not read (later game) | not read (later game) |
 | Art | EGA | EGA | EGA | **VGA 256** | VGA |
 
 So the late-engine VM (PoD/DQK) is reached in three steps: **Curse** moved the regions and added the Curse opcodes
@@ -378,12 +380,12 @@ PROGRAM 0 and 3. The IF-skip chain, the CALL compares and the PROGRAM cases were
    script and map ids are unique across disks (as PoR's), so the PoR import rules for banks apply unchanged.
 4. **Saves reload by id from SotSB on.** The engine save must already handle "no script bytes, script id in a VM
    cell" for the second game of the series. The new-game start (script 3 or 17 by a program flag) is the same kind of
-   start-up question as PoR's (`module-format.md` §18).
+   start-up question as PoR's (`module-format.md` section 18).
 5. **The no-wrap rule is per running script.** PoR {0, 10}, SotSB {0, 80}; the accessors test the running script id,
    not the map. The module already keys it that way (`noWrapOffMap` in `areas/<id>.json`, one area per script), so a
    SotSB importer only needs its own id set.
 6. **Character transfer:** Curse 422 → SotSB 439 → PoD 510. SotSB's import of a Curse character is `tpov_00f8:13c3`
-   (read s154: the field mapping, the race renumbering and what it leaves out, `sotsb-party.md` §1); its caller and the
+   (read s154: the field mapping, the race renumbering and what it leaves out, `sotsb-party.md` section 1); its caller and the
    file handling around it: the start menu's Add from Curse, ported s157 (`sotsb-start-menu.md`).
 
 ## 10. Handlers in the headless VM
@@ -435,8 +437,9 @@ case reads the cell; a case that sets no value reads residue.
 | | | 0x33E | the cell $7F3E (party size) |
 
 f (OVR 0x3CBB6): 1 when L > rec 0xEF (signed), else 0; L (OVR 0x3CB44) is 0 unless rec 0x6B = 6, then the first
-non-zero of rec 0x111–0x116 (rec 0x117 when all six are 0). Ported as computed; meaning `[?]`: presumably a dual-class human whose new
-class has passed the old one. 0xCD and 0xCE have no case.
+non-zero of rec 0x111–0x116 (rec 0x117 when all six are 0). Ported as computed; named s173 by the record layout (race 6 = human,
+0x111.. the current class levels, 0xEF the level at the class change, Curse's 0xE6): a dual-class human whose new
+class has passed the old one, the same test as the old-class test `tpov_0164:0d6b` (sotsb-party.md section 7). 0xCD and 0xCE have no case.
 
 Checked against the program: `tools/scripts/sotsb_view_oracle.py` runs OVR 0x9830 and 0x9D20 under unicorn on
 random party records; `SotsbViewProgramTests` compares every handled read (516, all but the two residue cases) and
@@ -455,25 +458,28 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 - **Script init** OVR 0x922C: DS:A4C6, A4C8, A4B6, A4B7 cleared, $C059 / $C05F colours 0x41 / 9 and DS:A4CB set, PC =
   $8000, the GOSUB list and the flags cleared, **$7EE1 = 255, $7ED2 = $7ED3 = 0, $4BE5 = 0**, the five vectors read;
   then, unless DS:67F0 is set, $4C00–$4C1F and $7F79–$7F82 cleared. **No $4BE6 write** (PoR sets $49E6 = 1). These
-  writes go straight into the arrays (no writer cases apply to them). DS:8F67 = 8 and DS:90AA = 0 `[?]` (not VM cells; not modelled).
+  writes go straight into the arrays (no writer cases apply to them). DS:8F67 = 8 and DS:90AA = 0 (not VM cells; named s173 by
+  their readers, sotsb13 xrefs): DS:8F67 is LOADMON's next monster icon slot (`tpov_0050:040e` stores it in +0x155,
+  sotsb-party.md "LOADMON's monsters"), DS:90AA the `var` result of the target pick DS:8A8E (the breath `tpov_0113:61ae`,
+  sotsb-spells.md), which the aim walk `tpov_00c9:302d` and the breath clear to 0; neither is a VM cell.
 - **RETURN** OVR 0x170A: pops when the GOSUB list is non-empty, else calls EXIT (0x0C0B).
 - **EXIT** OVR 0x0C0B: as PoR (restore the selected character when DS:59B6, the GOSUB list freed, stop flag, text
   cursor to column 1 row 17). DS:59B6 / DS:59BB are PoR's DS:4430 / DS:4436.
 - **NEWECL** OVR 0x1837: $4BF2 = the running id (byte DS:A4C2) before the operand's value is fetched; the new id is
   the value's low byte; load, script init, stop flag DS:59B4 and changed flag DS:59B5 set.
 - **0x3C** has no row (empty frame at OVR 0x4248): an unhandled opcode in the VM. At run time it and 0x1F hang the
-  program: the run loop `tpov_0050:3bf2` fetches the same byte forever (`sotsb-party.md` §5).
+  program: the run loop `tpov_0050:3bf2` fetches the same byte forever (`sotsb-party.md` section 5).
 - **PROGRAM** OVR 0x41A1: compares the operand's **low byte**; 9 runs camp with the PC saved around it, then EXIT only
   while $4C38 = 0 (OVR 0x422E). Camp (OVR 0x4136) runs script vectors 2 (DS:67DB) and 3 (DS:67DD) through OVR 0x47FD
   (the VM runs vectors 2 and 3 around the camp, `EclVm` PROGRAM 9). DS:A4D4 (the walk line) is saved and restored
   around the handler: the Client has one command line (s156), not play (G9 s160).
 - The area loop `tpov_0050:3db9` (OVR 0x49C4) and the script switch `tpov_0050:3c5c`: Curse's, read whole
-  (`sotsb-party.md` §4). DS:67E9 is the demo flag (new game: script 17 on disk 2, the demo script 3 on disk 1).
+  (`sotsb-party.md` section 4). DS:67E9 is the demo flag (new game: script 17 on disk 2, the demo script 3 on disk 1).
 
 ### 10.4 Opcodes
 
 - **CLOCK** OVR 0x3D37: two plain value fetches (low bytes) to OVR 0x2BA0D (amount, unit); no residue index as in
-  PoR. `IEclHost.AdvanceClock`; the routine is `tpov_010c:033b`, the clock (`sotsb-party.md` §4, `GameClock`; G9 s160).
+  PoR. `IEclHost.AdvanceClock`; the routine is `tpov_010c:033b`, the clock (`sotsb-party.md` section 4, `GameClock`; G9 s160).
 - **LOADCHAR** OVR 0xEA3: PoR's walk (member v AND 0x7F becomes current when listed), and DS:A4D1 = 0 when it is,
   1 when not (`EclMemory.MemberMissing`, read by $7D00). Removal with bit 0x80 and DS:A4B6 and A4B7 set: OVR 0x20E40
   with (0, 1), then the party list redraw OVR 0x38915.
@@ -497,18 +503,18 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
 - **DESTROY ITEMS (40)** OVR 0x42D3: for each member in list order, each item whose byte +0x2E is the operand's low
   byte is unlinked and freed (OVR 0x3966C) with that member current; a readied one (byte +0x34 ≠ 0) goes through
   OVR 0x28D70 first (the unready `tpov_0100:1c0f`); after each member OVR
-  0x3A292 runs on it (the stat recalculation `tpov_0151:2141`): both wired (`sotsb-save.md` §2b); the old current character is restored.
+  0x3A292 runs on it (the stat recalculation `tpov_0151:2141`): both wired (`sotsb-save.md` section 2b); the old current character is restored.
 - **ADD EP (41)** OVR 0x43FF: amount = operand 2 (16-bit, fetched first), who = operand 1's low byte. Text cursor to
   column 1 row 17, then the whole-party message (OVR 0x43AF) or the one-member message with the name (OVR 0x43DB),
   shown through START 0540:04B9 and 0540:0BF7 (display; `IEclHost.ExperienceMessage`). Per member: share = amount div
   (count of rec 0x111–0x117 above 0 as signed bytes; the loop runs k = 0 … 6), **a divide fault when the count is 0**
   (even with rec 0x1A7 = 0: the div comes first); when rec 0x1A7 ≠ 0 the dword at rec 0x12C gets the share (add
-  with carry). Rec 0x1A7 is "in play" (`sotsb-party.md` §1).
+  with carry). Rec 0x1A7 is "in play" (`sotsb-party.md` section 1).
 - **CALL** OVR 0x3FD1: ids as the profile lists ($2DCB view refresh, $B203 sound by $03DE 8 / 10, $C01E one square
   forward via OVR 0xAD2B, $C018 re-reads the wall ahead only while $4BE6 = 0, $6803 cycles an animation table
   DS:89F2 / 89F4 / 89F5, display); effects are the host's.
 - **The record opcodes** PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL and ADDNPC: read for the 439-byte record
-  and run on the party (`sotsb-party.md` §2–3; matched under unicorn). The scripts use CHKPARTY 13×, ROB 7×, DAMAGE
+  and run on the party (`sotsb-party.md` section 2–3; matched under unicorn). The scripts use CHKPARTY 13×, ROB 7×, DAMAGE
   41×, SPELL 4×, ADDNPC 5×.
 
 ## Open (sorted G9 s160: `sotsb-g9-gate.md` Part B)
@@ -517,8 +523,8 @@ cleared in `GAME.OVR` and absent from `START.EXE` (byte search), so LOADCHAR's r
   $4BFC/$4BFF in the save; the step / "left the map" logic. The record
   handlers, the area loop, the clock, DS:67E9 and 0x3C / 0x1F at run time: `sotsb-party.md` (its own open list).
 - Curse: `cotab-ecl.md` has its own open list.
-- The rest of the SotSB record layout (`sotsb-party.md` §1 has the fields read so far) and the Curse → SotSB
-  character import; the item file extension; `SOUND.DAX`'s AdLib, CMS, Innovation and Covox outputs (sound.md §9.5).
+- The rest of the SotSB record layout (`sotsb-party.md` section 1 has the fields read so far) and the Curse → SotSB
+  character import; the item file extension; `SOUND.DAX`'s AdLib, CMS, Innovation and Covox outputs (sound.md section 9.5).
 
 ## 11. The Client's SotSB path (s155, G6)
 
@@ -545,14 +551,14 @@ Initialize, Add from Curse); the refusals left are fallbacks without a kit or pr
   $4BC5 / $4BF2, the time the clock words $4BC6–$4BCC (SotSB's clock `tpov_010c:033b`, Curse's order, year limit
   100; `SaveBook.DescribeSotsb`). ROSTER DELETES erase the loader's and
   writer's `.WHO` / `.STF` / `.SFX` files. With the camp refused, a save needs SAVE ANYWHERE (off by default).
-- **Sound**: CALL $B203 = Curse's $B200 (sound.md §9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
+- **Sound**: CALL $B203 = Curse's $B200 (sound.md section 9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
   missile cue by SotSB's item types is `Fight.SotsbMissileCue` (the missile's path since s156, when a SotSB fight runs; the cast cues are the spell
   table's numbers, 0x2F Fireball / 0x33 Lightning Bolt, as the engine's).
-- **Refused** (bottom row "… NOT READ YET", the not-read line on stderr and in the log; s156 state, since ported): the command line's Cast (§11d), View's Use (§11c), the camp's Fix, Icon and spell pages (no spell table), and a
+- **Refused** (bottom row "… NOT READ YET", the not-read line on stderr and in the log; s156 state, since ported): the command line's Cast (section 11d), View's Use (section 11c), the camp's Fix, Icon and spell pages (no spell table), and a
   fight only when none is built (a module without its rules files; the host then counts it as won). Since s156
-  the host builds SotSB's fight (sotsb-party.md §4c) and the Client runs it (lane Z: its menu routine's keys, Move's
+  the host builds SotSB's fight (sotsb-party.md section 4c) and the Client runs it (lane Z: its menu routine's keys, Move's
   " Done" line, Aim with the cursor walk (s156 lane F3), no 0/8 palette swap, View's Heal / Cure, the vault's Deposit, the ageing
-  pages, the missile pictures; sotsb-party.md §8), from a module and from a game folder (Xvfb, the assassins of
+  pages, the missile pictures; sotsb-party.md section 8), from a module and from a game folder (Xvfb, the assassins of
   script 16 at 15,12: row 24 equal to DOSBox-X's pixels; keyboard, mouse and pad).
 - **Ported s156 (lane T, `sotsb-town.md`)**: the camp (PROGRAM 9 and Encamp: Save, View, Rest, Alter), the treasure
   page and the after-combat step (Curse's path, 0x43 items), the shop's Buy, the temple (free) and the vault
@@ -565,11 +571,11 @@ Initialize, Add from Curse); the refusals left are fallbacks without a kit or pr
   SotSB's scripts never call it.
 - **Recalculation**: View's, the item actions' and Party Tools' recalculation is the VM's `SotsbStatRecalc`
   (`SotsbRecalc`, `tpov_0151:2141`), from a game folder's program or, since s156, a module's rules files
-  (`SotsbRecalcRules`, `rules/recalc.json`; sotsb-save.md §2b "From a module"). The level-up line (`NextLevelOf`) is
+  (`SotsbRecalcRules`, `rules/recalc.json`; sotsb-save.md section 2b "From a module"). The level-up line (`NextLevelOf`) is
   off. The character sheet shows the record's 7 class levels.
 - **Still on the non-Curse branch (s156; both ported since)**: the camp engine's effect handlers (`EffectHandlers.Cotab` false; the camp
-  is refused, lane T's camp work keys them), the after-combat step (§11e: PoR's `AfterCombat` runs on SotSB's
-  records). Settled s156: pictures and CLEARBOX (§11b), View's Ready (§11c; on the record's equipment pointers via `SotsbRecalc.Ready` when the recalculations are attached, sotsb-save.md §2b), CALL $6803 and DELAY (above). **No
+  is refused, lane T's camp work keys them), the after-combat step (section 11e: PoR's `AfterCombat` runs on SotSB's
+  records). Settled s156: pictures and CLEARBOX (section 11b), View's Ready (section 11c; on the record's equipment pointers via `SotsbRecalc.Ready` when the recalculations are attached, sotsb-save.md section 2b), CALL $6803 and DELAY (above). **No
   recolour on SotSB**: its frame draw `tpov_0178:0000` has no recolour call (Curse's `tpov_0110:000a` recolours while
   $4CFF ≠ 0), and SotSB's $4CFF (globals 0x3FE) is a facing offset the position line `tpov_0151:316a` adds (doubled
   while $4BE6 ≠ 0); the Client's recolour stays Curse-only.
@@ -612,7 +618,7 @@ left the area (4FE0). Core: `SotsbPictures`, `EncounterHost.PictureCotab` (share
 - The text typing delay (read s156): SotSB's printer `root:57ec` waits Delay(DS:67D6 × 3) ms after each character
   while DS:67F8 is set, Curse's × 3 (`EclMemory.TypeDelayMs`; DOSBox-X: the opening's second page typed in about 4 s,
   the Client at PoR's × 10 in 7).
-- Holds and pictures still keyed on Curse alone (display; the row-message hold was matched s158, `sotsb-spells.md` §4): View's row-message hold (`TradeContext.Cotab`:
+- Holds and pictures still keyed on Curse alone (display; the row-message hold was matched s158, `sotsb-spells.md` section 4): View's row-message hold (`TradeContext.Cotab`:
   SotSB takes PoR's PauseOnly), the PIC loader's animation-off first frame (`tpov_0178:00ec` keeps a `PIC` set to
   its first frame while DS:67ED = 0, as Curse's `CotabPictures.FirstFrameOnly`; the Client applies it on Curse only).
 
@@ -656,14 +662,14 @@ DS:A4C6 cleared, the interface redraw `tpov_0151:3031`, outdoors `tpov_00dd:0000
 `tpov_0072:17b8` is Curse's `tpov_0045:17a2` in shape (results `:0518`, mode 6, removal `:12b1`, `SotsbRecalc` on
 each, share `:13e9`, summary `:152b`, loot `:09d7`, then **`:0fb0` when DS:59C2 / 59C3**; defeat screen; the end
 clears $4CF5 too). The results `:0518` end **11 effects** (DS:1B42–1B4C, the loop 1..0x0B; Curse 19 at DS:02AA; s156 lane T) through
-`tpov_0145:00a6`. Not ported then (s156; ported since: `AfterCombat.RunCotab` with SotSB's step, `sotsb-town.md` §3): the host still ran PoR's `AfterCombat` on SotSB (only reached by a COMBAT with no
+`tpov_0145:00a6`. Not ported then (s156; ported since: `AfterCombat.RunCotab` with SotSB's step, `sotsb-town.md` section 3): the host still ran PoR's `AfterCombat` on SotSB (only reached by a COMBAT with no
 monsters while the fight is refused); it belongs with the fight kit.
 
-What Core must add for the rest (not changed here): the after-combat step `tpov_0072:17b8` (§11e) and the effect engine
-(`EffectHandlers.Cotab`'s paths, the item handler `tpov_0100:1a23`, Use `tpov_0100:27b6`, Cast §11d) on SotSB's
+What Core must add for the rest (not changed here): the after-combat step `tpov_0072:17b8` (section 11e) and the effect engine
+(`EffectHandlers.Cotab`'s paths, the item handler `tpov_0100:1a23`, Use `tpov_0100:27b6`, Cast section 11d) on SotSB's
 cells; SotSB's camp, treasure, shop, temple, the venue `tpov_0066:0060` and
 character files; the recalculation data in a module; then `GameModule.Playable` for `EclHandlerSet.Sotsb`. Done s156:
 the start menu, the title and its music, `--area`, the cache import, Create and Modify, the start menu's tables in
-a module (`sotsb-start-menu.md` §3a, §3b, §5); the training hall
-(PROGRAM 0, Train), H, Initialize and Add's Curse import (lane W: `sotsb-town.md` §8, `sotsb-start-menu.md` §2–§3;
+a module (`sotsb-start-menu.md` section 3a, section 3b, section 5); the training hall
+(PROGRAM 0, Train), H, Initialize and Add's Curse import (lane W: `sotsb-town.md` section 8, `sotsb-start-menu.md` sections 2–3;
 Train, H and the Curse source need the game folder's program: its data segment holds their tables).

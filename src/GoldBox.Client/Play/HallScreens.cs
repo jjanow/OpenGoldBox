@@ -363,7 +363,7 @@ public static class HallScreens
     /// orders it, with its headings): the rows and headings come from that list, the title is "NAME Spells " + the
     /// list's words (<c>tpov_00af:347c</c> kind 4, "to Choose", <paramref name="cotabWord"/>) as the camp's lists.</remarks>
     internal static int Learn(HallTrainer h, EclCharacter who, IReadOnlyList<int> spells, Func<int, int>? levelOf = null,
-        IReadOnlyList<CampSpellRow>? cotabRows = null, string? cotabWord = null)
+        IReadOnlyList<CampSpellRow>? cotabRows = null, string? cotabWord = null, string? word = null, bool noTitleRule = false)
     {
         var rows = new List<string>();
         var ids = new List<int>();
@@ -397,7 +397,7 @@ public static class HallScreens
             rows.Add("  " + AmigaView.Case((h.Resources.SpellName(s) ?? $"SPELL {s.ToString(CultureInfo.InvariantCulture)}")));
             ids.Add(s);
         }
-        string word = cotabWord ?? h.Text["Hall.ToChooseFrom"];
+        word = cotabWord ?? word ?? h.Text["Hall.ToChooseFrom"];
         string title = cotabWord is not null
             ? AmigaView.Case(who.Name) + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
             : AmigaView.Case(who.Name) + "'S " + h.Resources.Texts[Msg.SpellsWord] + AmigaView.Case(word);
@@ -420,6 +420,7 @@ public static class HallScreens
                     AmigaView.Case((h.Resources.Texts[Msg.SpellsWord] + word)))
                 {
                     Prompt = AmigaView.Case(h.Resources.Texts[Msg.ChooseSpell].TrimEnd()) + " ",
+                    NoTitleRule = noTitleRule,
                 },
             }) as ListAnswer ?? new ListAnswer(-1, 0);
             (row, top) = (Math.Max(0, a.Row), a.Top);
@@ -661,7 +662,8 @@ public sealed class HallHooks
     /// <summary>View (0x21AED on the program's page: <see cref="PartyMenuFlow.View"/>); null: the camp's View as it is
     /// drawn in the camp.</summary>
     public Action? View { get; set; }
-    /// <summary>A message an entry left for the bottom line (Drop's farewell; [?] its colour), taken after each entry.</summary>
+    /// <summary>A message an entry left for the bottom line, taken after each entry and drawn in yellow (Curse's and
+    /// SotSB's; PoR's Drop shows its own timed message in the entry, <see cref="PartyMenuRequest.Notice"/>).</summary>
     public Func<string?>? Notice { get; set; }
 
     public Action? For(TrainingHall.Entry e) => e switch
@@ -689,7 +691,7 @@ public sealed class HallLoadException(char slot) : Exception($"load save {slot}"
 /// Curse: Begin in the training hall's menu (PROGRAM 0, <c>tpov_00a7:01cc</c>) after its Load (offered only with every
 /// member removed; the loader <c>tpov_00a1:37b5</c> brings the save's memory areas, the script area with them, and
 /// sets DS:4FDB). The program returns into the hall's script at its old code pointer over the loaded script area
-/// (docs/re/cotab-start-menu.md §7, original-bugs.md "A hall's Load runs on in the hall's script"). Here the running
+/// (docs/re/cotab-start-menu.md section 7, original-bugs.md "A hall's Load runs on in the hall's script"). Here the running
 /// script ends at this point and the loaded game is entered as the start menu's Begin enters it
 /// (<see cref="Begin"/>); the screen hands over to <see cref="Game"/>.
 /// </summary>

@@ -44,6 +44,7 @@ public class SotsbHallFlowTests
         public readonly ClientPlayer Player;
         public readonly PartyMenuFlow Flow;
         public readonly SotsbMenuHooks Hooks;
+        public Action<PlayerRequest>? OnAsk;
 
         /// <param name="fromModule">The hooks from an imported module's rebuilt data segment
         /// (<c>SotsbProgram.StartMenuSegment</c>, <c>RecalcFor</c>) in place of the folder's START.EXE.</param>
@@ -90,6 +91,7 @@ public class SotsbHallFlowTests
         private object? Ask(PlayerRequest q)
         {
             Asked.Add(q);
+            OnAsk?.Invoke(q);
             return Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException(
                 "no answer for " + q.GetType().Name + " after " + string.Join(", ", Asked.Select(a => a.GetType().Name)));
         }
@@ -138,6 +140,52 @@ public class SotsbHallFlowTests
         Assert.True(c.Record[0x111 + cls] > before, string.Join(", ", rig.Asked.Select(a => a.GetType().Name)));
         Assert.True(BitConverter.ToInt32(c.Record, 0x12C) < int.MaxValue); // cut to one below the level after next
         Assert.Contains(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.Contains("train", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    /// <summary>
+    /// A magic-user's level-up (DOSBox-X s173, save I: MORGAINE at 260,000 XP, magic-user 9 to 10): "Congratulations..."
+    /// replaces the question over the "will become" page (the page stays), then the learn list <c>tpov_0100:3b5a(.., 4,
+    /// 4)</c> in the window <c>root:1ec1</c> (no rule under the title) titled "NAME'S SPELLS TO CHOOSE" (kind 4's word,
+    /// CS:3b32); Learn takes the lit spell.
+    /// </summary>
+    [SotsbDataFact]
+    public void A_magic_users_level_up_keeps_the_page_and_titles_the_learn_list()
+    {
+        using var rig = new Rig();
+        var g = rig.Game;
+        g.Memory.Write(SotsbStartMenu.HallCell, 0xFF);
+        var c = g.Memory.Party!.Members.First(m => (sbyte)m.Record[0x116] > 0 && m.Record[0x111..0x116].All(b => b == 0));
+        g.Memory.Party.CurrentIndex = g.Memory.Party.Members.IndexOf(c);
+        c.Record[0x1A6] = 0;
+        byte level = c.Record[0x116];
+        BitConverter.GetBytes(rig.Hooks.Training!.ExperienceFor(5, level + 1)).CopyTo(c.Record, 0x12C);
+        bool pageAtCongratulations = false;
+        ListRequest? learn = null;
+        rig.OnAsk = q =>
+        {
+            if (q is DelayRequest && rig.Flow.Hall.Message is { } m && m.Text.StartsWith("CONGRAT", StringComparison.OrdinalIgnoreCase))
+                pageAtCongratulations = rig.Flow.Hall.Page is { Count: > 0 } p && p.Exists(l => l.Text.Contains("WILL BECOME", StringComparison.OrdinalIgnoreCase));
+            if (q is ListRequest { Spell: not null } l)
+                learn ??= l;
+        };
+        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, TrainRow));
+        rig.Answers.Enqueue(0); // the gate: Select
+        rig.Answers.Enqueue(0); // Do you wish to train? Yes
+        rig.Answers.Enqueue(null); // "Congratulations..."'s hold
+        rig.Answers.Enqueue(new ListAnswer(0, 1)); // Learn on the first spell (row 0 is the level heading)
+        try
+        {
+            rig.Flow.Run();
+        }
+        catch (InvalidOperationException)
+        {
+            // the scripted answers ran out: the menu asked again
+        }
+        Assert.Equal(level + 1, c.Record[0x116]);
+        Assert.True(pageAtCongratulations);
+        Assert.NotNull(learn);
+        Assert.True(learn!.Spell!.NoTitleRule);
+        Assert.EndsWith("SPELLS TO CHOOSE", learn.Spell.Title, StringComparison.OrdinalIgnoreCase);
     }
 
     [SotsbDataFact]

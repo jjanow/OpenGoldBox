@@ -11,7 +11,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Curse's fight kit (PLAN step 1 G6; docs/re/cotab-program-tables.md §3 and §7): the combat map's tables located
+/// Curse's fight kit (PLAN step 1 G6; docs/re/cotab-program-tables.md section 3 and section 7): the combat map's tables located
 /// through their readers, carried by the module as <c>rules/combatMap.json</c>, and the kit built from the rules files
 /// of the folder and of the module alike.
 /// </summary>
@@ -118,7 +118,7 @@ public sealed class CotabFightKitTests
         var module = PorFight.Kit(GameModule.Open(dir))!;
         Assert.Equal(Curse.Value.Program.Ds.Slice(0x3EBB, 8).ToArray(), module.CotabClassLevels);
         Assert.Equal(folder.CotabClassLevels, module.CotabClassLevels);
-        // A file without the table (a module imported before s116) gives none: the branch stays a no-op [?].
+        // A file without the table (a module imported before s116) gives none: the branch stays a no-op (rule (b), a module without the table).
         Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = null }, PorRulesProfiles.Cotab13));
         Assert.Null(CotabFight.ClassLevels(stats with { ClassLevels = stats.ClassLevels with { DsOffset = 0x3EBC } },
             PorRulesProfiles.Cotab13));

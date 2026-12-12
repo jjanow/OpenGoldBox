@@ -2,7 +2,7 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// SotSB's Dispel Magic <c>tpov_0113:3337</c>: Curse's <c>tpov_00c2:31e4</c> (the effects of the first target, the
-/// same chances) with SotSB's square test over three cloud lists (docs/re/sotsb-party.md §4b "Dispel Magic").
+/// same chances) with SotSB's square test over three cloud lists (docs/re/sotsb-party.md section 4b "Dispel Magic").
 /// </summary>
 public sealed partial class FightSpells
 {
@@ -14,7 +14,7 @@ public sealed partial class FightSpells
     /// is tested (<c>tpov_0113:3285</c> = Curse's <c>:3126</c>, the second-class test <c>tpov_0164:0d6b</c> of the
     /// current creature DS:7D38): failed → +0x1D = 1; passed → the caster's first effect of the list's id whose param ÷
     /// 16 is the cloud's number is removed (<c>tpov_0145:00a6</c>; its handler ends the cloud; with none found the
-    /// program passes a nil record `[?]`, the engine removes nothing). The cells are placed by DS:349F + i for every
+    /// program passes a nil record: rule (b) degenerate, the engine removes nothing). The cells are placed by DS:349F + i for every
     /// list, the stinking list's table (DS:349F + 1..9 = 8 2 3 4 8 0 1 2 3, Curse's): for the cloudkill list cells 2..9
     /// are the wrong ones, Curse's original bug, fixed the same way (<see cref="CotabDispelCellsAsProgram"/>); the
     /// third list's one cell is the centre in both tables.
@@ -33,7 +33,7 @@ public sealed partial class FightSpells
             return;
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Dispel Magic's cloud test needs the combat map");
+            Diag("(b) a host without that part (play wires it): Dispel Magic's cloud test needs the combat map; skipped");
             return;
         }
         int ax = (sbyte)(byte)Aim.X, ay = (sbyte)(byte)Aim.Y, x = ax, y = ay;

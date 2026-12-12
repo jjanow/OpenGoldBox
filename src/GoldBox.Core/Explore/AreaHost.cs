@@ -45,7 +45,7 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
         if (unit < GameClock.Cells)
             Loop.AdvanceClock(unit, amount);
         else
-            Loop.Vm.Diagnostics.Add($"[?] CLOCK unit {unit}: the routine indexes past the seven clock words (not modelled)");
+            Loop.Vm.Diagnostics.Add($"(b) CLOCK unit {unit}: the routine indexes past the seven clock words (a machine read, no v1.3 script); nothing added");
         Inner.AdvanceClock(amount, unit);
     }
 
@@ -56,6 +56,7 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
     public void PrintReturn() => Inner.PrintReturn();
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
+    public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);
     public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Inner.VerticalMenu(prompt, choices);
     public ushort HorizontalMenu(IReadOnlyList<string> choices) => Inner.HorizontalMenu(choices);
     public int InputNumber() => Inner.InputNumber();

@@ -51,8 +51,9 @@ public static class CotabFrame
         return Fallback(t, col, row, piece);
     }
 
-    // [?] A frame line not drawn by the routines read (a smaller window): the divider's piece across, the left column's
-    // down. Not seen on the screens compared.
+    // A frame line none of the seven routines draws (a smaller window) does not occur in Curse: tpov_019c:0171, the frame
+    // cell draw, has 27 call sites, the seven routines' 24 and the 3D view's 3 wall pieces (s116 byte scan, cotab-frame.md).
+    // Only a Client-own frame reaches this: the divider's piece across, the left column's down (the Client's choice).
     private static int Fallback(WindowFrameDocument t, int col, int row, Chrome.FramePiece piece) =>
         piece == Chrome.FramePiece.Vertical ? At(t.Left, row) : At(t.Divider, col);
 

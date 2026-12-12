@@ -149,3 +149,19 @@ Counts are rows of the tables above (one row is one grouped question; the groupe
 **After s171** (lanes E and F): every (a) and (a?) row is settled (closed, fixed or re-classed) except the effect-removal order (spells-effects.md:81, narrowed) and, in part, SotSB DS:67E7's other writers (listed, values not read one by one); the (c) / (c?) rows are cleared. The counts above are the census before s171. The (b) rows stay: presentation and machine detail.
 
 (a) rows are the ones to settle first; (a?) rows need a first look to decide. (c) and (c?) rows are doc and comment clean-ups the main session can do without new evidence.
+
+## After s173 (the leftovers finished)
+
+The user (s173): finish every leftover. Seven lanes (A sound, B Curse block 53, C Amiga drawing, D removal order and
+DS:67E7, E/F/G the (b) rows by section), then four sweep lanes (H Client and Amiga, K fight and effects, J SotSB /
+Curse / engine, O sound) and two walks (M the halls' level-up pages, N the last four), each line ending as answered,
+settled by rule (b), a convention line, or still open with its reason. Marker lines in this census's scope: 929 →
+about 80, almost all convention lines (status-mark legends, "Open `[?]`" headings, "settled" mentions, the generated
+ledger's quotes). Evidence per item: `docs/plan-done.md` "Done s173" and the specs named there.
+
+- Every (a) / (a?) row is closed: the effect-removal order (spells-effects.md "Removal", read whole; it found the
+  original's Dispel Magic double free, logged), SotSB DS:67E7's writers (each read; the screens' own mode sets).
+- The (b) rows: answered by read or walk where one settles them (with about 30 Client / Core differences ported,
+  each with a test), otherwise settled by rule (b) in place.
+- Still open, unknowable without the card: the Covox Sound Master's synthesis (sound.md section 9.6; DOSBox-X has
+  only the parallel-port DAC, MAME 0.285 the AY-3-8930 but no card with it). The core follows the data sheet.

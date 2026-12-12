@@ -15,13 +15,14 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// Curse's class table DS:3EBB (8 bytes, by class; <see cref="CotabAbilities.ClassLevelsDs"/>): the level from which
     /// a class gains no more Constitution hit points, read by <c>tpov_00e3:18d9</c>'s Constitution branch. Null: not
-    /// carried (a module), that branch does nothing `[?]`.
+    /// carried (a module imported without the table; Curse's own import always carries it), that branch does nothing
+    /// (rule (b), module without the table).
     /// </summary>
     public byte[]? CotabClassLevels { get; set; }
 
     /// <summary>Curse's thief-skill recalculation <c>tpov_00fe:0aea</c> (GoldBox.Characters, reached through
-    /// <see cref="Ecl.EclVm.CotabThiefSkills"/>), which the item handler's kinds 2 and 11 run; null = not carried, reported
-    /// in <see cref="Diagnostics"/> `[?]`.</summary>
+    /// <see cref="Ecl.EclVm.CotabThiefSkills"/>), which the item handler's kinds 2 and 11 run; null = not carried (no Curse
+    /// program attached; play attaches it), reported in <see cref="Diagnostics"/> and skipped (rule (b)).</summary>
     public Action<EclCharacter>? CotabThiefSkills { get; set; }
 
     /// <summary><c>tpov_00e3:18d9(ability, c)</c> with this engine's class table and effect removal

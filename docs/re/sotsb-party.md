@@ -210,7 +210,16 @@ Read whole: **Curse's area loop** (`cotab-ecl.md` section 7) with SotSB's cells 
   the 1 / 5 / 6 / 8 writers puts the mode back: COMBAT's end does, so the command read (keys only in mode 4) comes
   back after a fight, the loot, the shop, the temple and the vault. Pinned after save A's opening (loot Exit, No):
   `SotsbCommandLineTests` (mode 6 without the end's store, the reported "no command line"; s157 Xvfb: Exit / No,
-  Exit / Yes / Exit / No, Take items, View all end at the command line taking keys).
+  Exit / Yes / Exit / No, Take items, View all end at the command line taking keys). **Each store read (s173,
+  sotsb13)**: `tpov_00a1:05f2` / `:09a9` 4; `tpov_00f8:2dda` 0; `tpov_0050:3df6` 4, `:3e5d` 3; `tpov_007d:0f0e` 4;
+  `tpov_0097:16d6` and `tpov_0089:0123` 5; `tpov_0072:17d9` 6; `tpov_0079:080b` and `tpov_006c:0c8f` 1;
+  `tpov_0066:0067` 8; `tpov_00e1:30ec` 2, `:3302` back; `tpov_00ef:01b3` 0, `:05c7` back; `tpov_0050:1d18` 3,
+  `:1d1f` 4. The 1 / 5 / 6 / 8 screens are called only from COMBAT (`tpov_0050:1ac5`, `:1b00`, `:1b85`, `:1bf2`,
+  `:1ca1`, `:1c8c`; the fight start from the fight loop `tpov_0089:0135`), so no VM read sees those values: the VM-side
+  tests (`tpov_0050:0969`, `:0e72`, `:3ce4`, `:3cf9`, `:3ef7`, `tpov_007d:05d0`, `:060b`, the command read
+  `tpov_00d6:08d5`, `:0c46`) compare 3 and 4 only, and scripts cannot address the cell. The screens' own reads (Sell /
+  Id in mode 1, the pool in 1 / 6 / 8, Deposit in 8, the fight's 5, the camp's 2) are the screens' tests: Core takes
+  them from the screen's context, not the cell (`EclMemory.GameMode`). Nothing more to mirror.
 - **The command line's input check (s157, Client on Xvfb, save A from the start menu's Load and Begin, then the
   opening):** keyboard Up steps, Down turns around, Left / Right turn, Home / End move the lit member; the virtual pad's
   d-pad the same, RT / LT the member, RB Look, LB the camp (its LB / RB pick WHO), B back; the mouse: a click on a name
@@ -300,8 +309,10 @@ Against Curse's:
 - The area map is switched off unless **$4CFD = 255** (Curse: only by $4BFB). Engine: `EclAreaLoopRules.AreaMapOnCell`
   in `AreaLoop.Redraw` (s157, read, not confirmed on DOSBox-X: save A's area holds 255); A itself tests only $4BFB.
 - The backdrop: one colour routine `tpov_0174:0000` on DS:8F4D and the constants 3, 3 (Curse: three nested
-  routines on DS:7603 / 7602); the sky table is at DS:0AA8 (Curse DS:0A8A), still with no bound. `[?]` Bodies not
-  read (drawing).
+  routines on DS:7603 / 7602); the sky table is at DS:0AA8 (Curse DS:0A8A), still with no bound. Read s173
+  (sotsb13): `tpov_0174:0000` maps the colour byte (8 or 0x41 → 0, else 15) for the CGA branch only (its one caller,
+  `tpov_0174:00b8`, runs while DS:6816 = 0); the EGA backdrop is `tpov_017e:017b` (sotsb-view3d.md section 5). The
+  Client has no CGA mode: not play.
 - The same: nothing at all while the leave flag DS:67F5 is set, no view-mode byte in the 3D test
   (`EclAreaLoopRules.RedrawSkippedOnLeaveArea`, `ViewModeDraws3D = false`, set s127).
 
@@ -1405,10 +1416,10 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   ("Range = 1", Target) equal the Client's pixels (0 differing at 320 × 200); Down at Aim's menu changed nothing
   (extended keys dropped); Escape from the walk came back with **Target offered and no creature** (the original bug
   above; the Client, fixed, shows no Target there). The Items page from the turn menu's U opens on Use in the Client
-  (DS:8A61 = 2; `tpov_016b:13ee` does not reset the cell) — not checked on DOSBox-X (the DOS party had no items) `[?]` (the lit word only, display, s171).
+  (DS:8A61 = 2; `tpov_016b:13ee` does not reset the cell) — read s173: the page `tpov_0100:136a` reads DS:8A61 (`:16e8`) before its only write (`:19f5`), and none of the cell's writers (xrefs, sotsb13) lies between the turn menu's U and the page; not seen on DOSBox-X (the DOS party had no items).
   Spells and item spells from the menu take SotSB's pick `:1fa1` (`FightMenu.SotsbAimSpell`): a spell with several
-  picks asks for each (Exit ends them), as `:1fa1` does; the "already listed" line is the engine's one notice for the
-  program's two (CS:1F74 another, CS:1F8A the caster) `[?]` (the notice's wording only, display, s171).
+  picks asks for each (Exit ends them), as `:1fa1` does; the program's two lines are ported (s173): CS:1F74 "another" (`CombatMsg.AlreadyTargeted`)
+  and CS:1F8A "the caster" (`CombatMsg.SotsbCannotTargetSelf`, `FightNotice.SotsbCannotTargetSelf`).
 - **View `tpov_0100:0d0f`** (read s156, lane X; `FightItemScreens.ViewEntriesSotsb`): Curse's entries and keys with
   SotSB's tests: Spells over slots 0..0x4A; **Trade without the status-1 clause** ((NPC 0xFF &lt; 0x80 or out of play),
   money, not a fight); the money word "Deposit " in mode 8 (vault), else "Drop " (same key D: DS:8A61 := 1, `:3616`,
@@ -1528,5 +1539,6 @@ any move) have all 24 non-ground cells (the three NPC icons, both dragons, walls
 distinct DOSBox-X cells 46 are found, and every missed one holds a missile, a Lightning Bolt streak, an explosion or
 the cursor box (the two demo fights draw different random spells and moves). Cell by cell in place, the first DOSBox-X fight frame against the Client's first differs only in the two cursor cells (Averoes's box colours, and Capet, who has the box in the Client and the same picture and facing under it). So the NPC icons (CPIC 0x4D / 0x4C /
 0x42 with the 8 → 0 recolour), their poses and mirrors equal the program's. Not compared: Curse's recolour
-`tpov_012a:01d0` (DS:0B20 / 0B30) has no SotSB use seen `[?]`; the demo after its run goes back to the title in
+`tpov_012a:01d0` (DS:0B20 / 0B30), with no SotSB use seen: names only (rule (b)), the frames above already match
+cell by cell without it; the demo after its run goes back to the title in
 DOSBox-X, the Client stays at the command line (`sotsb-start-menu.md`, not wired).

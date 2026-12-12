@@ -178,7 +178,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         return new CotabProbe(crIdx, terr, has1E, has1C);
     }
 
-    /// <summary>SotSB's square types the scan <see cref="ScanSotsb"/> flags (docs/re/sotsb-party.md §4b): a Stinking
+    /// <summary>SotSB's square types the scan <see cref="ScanSotsb"/> flags (docs/re/sotsb-party.md section 4b): a Stinking
     /// Cloud square (Curse's 0x1E) and a Cloudkill square (Curse's 0x1C), read from how the program's callers use them.</summary>
     public const byte SotsbStinkingCloud = 0x1D, SotsbCloudkill = 0x1B;
 
@@ -192,7 +192,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// and terrain (<c>tpov_018b:0483</c>, both 0 off the arena): a slot other than the creature's own is stored in
     /// <paramref name="slot"/>; then terrain 0, or <paramref name="terrain"/> already 0, sets <paramref name="terrain"/>
     /// to 0; else 0x1D sets <paramref name="stinking"/>, 0x1B <paramref name="cloudkill"/>; else a cost (DS:1A9E + 4t)
-    /// at least the best so far makes it the best and the terrain. [?] A creature with no slot while the count is above
+    /// at least the best so far makes it the best and the terrain. Settled by rule (b): a creature with no slot while the count is above
     /// 7: its icon size is then the count, and the program reads the DS data past the icon cells, which
     /// <see cref="CombatTables.IconCell"/> does not hold (it gives no cell).
     /// The out bytes are <c>ref</c> so a caller may pass one variable twice, as the round start does
@@ -256,21 +256,21 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     public sealed record Body(EclCharacter Creature, int X, int Y, byte Terrain);
 
     /// <summary>
-    /// DS:66DD + 7k (k = 1..DS:6715): 7-byte entries, 8 cleared at the fight start. [?] A ninth body would write over
-    /// DS:6715 and the arena pointer; here the list just grows. Entries emptied by a move back (0x317E1) stay as null.
+    /// DS:66DD + 7k (k = 1..DS:6715): 7-byte entries, 8 cleared at the fight start. A ninth body would write over
+    /// DS:6715 and the arena pointer (rule (b): a memory overrun); here the list just grows. Entries emptied by a move back (0x317E1) stay as null.
     /// </summary>
     public List<Body?> Bodies { get; } = [];
 
     /// <summary>
     /// 0x3154B in a fight, the parts that change the map (the rest is drawing and sound): a party member (combat record
     /// +0x13 = 0) leaves a body: its cell's terrain is saved and becomes 0x1F unless it is a cloud (0x1E); then its icon
-    /// leaves the map (size 0) and the grid is rebuilt; combat record initiative, movement, spell and guard = 0. [?]
+    /// leaves the map (size 0) and the grid is rebuilt; combat record initiative, movement, spell and guard = 0.
     /// The routine first tests body entry DS:70C7 (a drawing loop index) instead of each entry, and leaves when that one
-    /// holds this creature; not modelled.
+    /// holds this creature; rule (b), residue of the drawing loop: not modelled, the body is always laid.
     /// </summary>
     public void Downed(EclCharacter c, FightState fight, bool sound = true)
     {
-        // Sound (docs/re/sound.md §2.4): resident bracket 0x31554 … 0x317D6 with the body cue at 0x31744 for every
+        // Sound (docs/re/sound.md section 2.4): resident bracket 0x31554 … 0x317D6 with the body cue at 0x31744 for every
         // creature; the program's drawing and message pause inside the bracket (its length) are the front end's. A
         // front end that draws the downed picture plays the bracket there (FightState.FrontEndPlaysDowned): DOSBox-X
         // s39 starts the body tune with the picture, not after its pause.
@@ -304,7 +304,8 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// (<see cref="Probe"/> with the centre): another creature, terrain 0 or cost 255 → size 0 and false. Else true,
     /// and when <paramref name="moving"/> and the creature is a party member: its own body entries are emptied (the
     /// last one's terrain, unless it was 0x1F, is the terrain to put back) and the cell gets that terrain back unless
-    /// another body lies there; the grid is rebuilt. [?] The terrain put back defaults to the probe's terrain.
+    /// another body lies there; the grid is rebuilt. The terrain put back defaults to the probe's terrain (read s173:
+    /// the probe's terrain local is what the body loop overwrites).
     /// </summary>
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
@@ -385,7 +386,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// 0x300CD: is (tx, ty) in the 90° cone of direction <paramref name="dir"/> seen from (x, y)? False when either cell
     /// is outside the arena. 255 counts as 8 (the centre: always true). True when the cells are equal or (tx, ty) is
     /// the next cell in that direction. Else, with (nx, ny) that next cell, the cone of each direction is two half-planes
-    /// (docs/re/combat-map.md). [?] Directions 9–254 match no arm (stack residue in the program; false here).
+    /// (docs/re/combat-map.md). Directions 9–254 match no arm (stack residue in the program, rule (b): no caller passes them; false here).
     /// </summary>
     public static bool IsDirToward(int x, int y, int tx, int ty, int dir)
     {
@@ -490,7 +491,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// each cell from the start to the end: when the line mode is 0 and the cell's blocking height is above the sight
     /// height, or the walked distance (half squares: 2 straight, 3 diagonal, a byte) exceeds 2 × <paramref name="range"/>
     /// + 1, the walk stops there: (tx, ty) and the distance become that cell's and the result is false. Else true with
-    /// the full distance. [?] Cells off the arena would read the heap past the block; the callers stay inside.
+    /// the full distance. Cells off the arena would read the heap past the block (rule (b)); the callers stay inside.
     /// </summary>
     public bool WalkLine(int x, int y, ref int tx, ref int ty, ref int dist)
     {
@@ -649,7 +650,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// 0x14E38: the direction from one creature to another, the first d = 0, 1, … with the other's cell in the cone of d
     /// (<see cref="IsDirToward"/>, from cell to cell); the same cell gives 0. Both cells come from the slot search
     /// (0x31399, pointers compared, nothing read through them): a nil <paramref name="to"/> (0xB3B2 with no target,
-    /// s68 under emulation: no read of 0000:0000) aims at the first slot holding nil, else slot 0's entry. [?] With a
+    /// s68 under emulation: no read of 0000:0000) aims at the first slot holding nil, else slot 0's entry. Rule (b): with a
     /// cell off the arena no cone holds and the program's loop (the cone test 0x300CD refuses every direction there, 8 included)
     /// never ends; 8 here.
     /// </summary>
@@ -751,7 +752,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// a's cell with the line mode set to 1 (terrain ignored), range 255 and no cone, then b's entry's distance shr 1
     /// (so a diagonal step counts 1.5 squares, rounded down over the line). The target entries are put back afterwards
     /// but not their count (DS:671A keeps the new one). When b is not listed (off the map) the search stops at the last
-    /// entry and that one's distance is used [?] (and an empty list reads the old first entry).
+    /// entry and that one's distance is used (read; an empty list reads the old first entry, residue, rule (b)).
     /// </summary>
     public int Distance(EclCharacter a, EclCharacter b)
     {

@@ -1,11 +1,11 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// The PC speaker as PoR drives it (docs/re/sound.md §3): PIT channel 2 in mode 3 (square wave of
+/// The PC speaker as PoR drives it (docs/re/sound.md section 3): PIT channel 2 in mode 3 (square wave of
 /// 1,193,182 / count Hz; count 0 = 65,536) behind port 61h's gate (bit 0) and speaker-data (bit 1) bits. Bit 0 and 1
 /// set: the wave reaches the speaker; bit 1 alone: the speaker is held high; else low. A count written while the
 /// wave runs takes effect at the end of the current half cycle (8254 mode 3). Rendered by integrating the output over
-/// each sample (box filter), unfiltered and unipolar (0 = speaker low), as DOSBox-X outputs it (a held 27 ms pulse for a period-0 tick). `[?]` A real speaker's analogue response is not modelled.
+/// each sample (box filter), unfiltered and unipolar (0 = speaker low), as DOSBox-X outputs it (a held 27 ms pulse for a period-0 tick). A real speaker's analogue response is not modelled (rule (b): each machine's own; DOSBox-X, the reference, outputs the square).
 /// </summary>
 public sealed class PcSpeakerSynth
 {

@@ -38,7 +38,7 @@ public sealed partial class AfterCombat
 {
     /// <summary>VM cells: combat result ($6DC7: 0 won, 0x80 party destroyed, 0x81 party fled), monsters defeated, party size.
     /// Read and written through <see cref="EncounterHost.ReadCell"/>: on SotSB, whose own step <c>tpov_0072:17b8</c> is
-    /// Curse's <c>tpov_0045:17a2</c> on its cells (read s157: no duel branch; survey-sotsb.md §11e), they land on its area cells ($7EC7, $7F3E, $7F70–$7F72, …), not raw $6Dxx.</summary>
+    /// Curse's <c>tpov_0045:17a2</c> on its cells (read s157: no duel branch; survey-sotsb.md section 11e), they land on its area cells ($7EC7, $7F3E, $7F70–$7F72, …), not raw $6Dxx.</summary>
     public const ushort CombatResult = 0x6DC7, MonstersDefeated = 0x6DC8, PartySize = 0x6E3E, NoCombatItems = 0x6DE3,
         MirrorDuel = 0x6DE6;
     /// <summary>One-fight settings cleared at the end (0x6BAF–0x6BE6): $6E70–$6E72, $6DE3, $6DE6.</summary>
@@ -64,8 +64,8 @@ public sealed partial class AfterCombat
 
     /// <summary>
     /// Combat record byte +0x13 (set at the fight start, GAME.OVR 0xD8B2, for list positions past $6E3E). Without a
-    /// fight the records have no combat record and the program reads byte 0000:0013 instead ([?] machine-dependent;
-    /// taken as "not 1", which makes every member count as party).
+    /// fight the records have no combat record and the program reads byte 0000:0013 instead (rule (b), machine-dependent:
+    /// taken as "not 1", which makes every member count as party, as a zeroed vector table byte would).
     /// </summary>
     private bool NotParty(EclCharacter c) => _state.NotParty.Contains(c);
 
@@ -254,7 +254,7 @@ public sealed partial class AfterCombat
         int divisor = (ushort)(Get(PartySize) - notInPlay);
         if (divisor == 0)
         {
-            _diagnostics.Add("[?] after combat: experience divided by 0 (the program's long division halts it); share 0");
+            _diagnostics.Add("after combat: the experience share divides by 0 (the original halts, run-time error 200); share 0");
             return 0;
         }
         return (int)(total / divisor);

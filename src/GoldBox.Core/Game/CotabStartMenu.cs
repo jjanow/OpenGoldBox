@@ -110,7 +110,8 @@ public static class CotabStartMenu
     /// = 0 member), (0x10D = 0 or fewer than 3 such), ((0x11B + 1) mod 3 ≠ 0 or no 0x10C member). Otherwise the refusal
     /// message is picked in that order (signed tests ≥ 1); none for a full party or a match. Returns whether it joins,
     /// the message, the 0x10C member's name (for <see cref="AddRefusal.Conflict"/>) and the player characters counted
-    /// (the loop goes on while fewer than 6 and $7F3E &lt; 8). `[?]` what the three bytes mean (read as is).
+    /// (the loop goes on while fewer than 6 and $7F3E &lt; 8). The three bytes (cotab-start-menu.md, Add): 0x10C the
+    /// paladin level, 0x10D the ranger level, 0x11B the alignment ((0x11B + 1) mod 3 = 0: an evil one, 2, 5, 8).
     /// </summary>
     public static (bool Joins, AddRefusal? Refusal, string? ConflictName, int PlayerCharacters) AddTest(EclParty party,
         EclCharacter c, int partySize)

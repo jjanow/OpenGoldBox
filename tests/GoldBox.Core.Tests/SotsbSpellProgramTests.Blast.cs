@@ -6,7 +6,7 @@ using GoldBox.Core.Tests.Support;
 namespace GoldBox.Core.Tests;
 
 // Delayed Blast Fireball's bead (tpov_0113:5d90) and its blast, the handler of effect 0x64 (tpov_00a4:30b1), against
-// sotsb_cast_oracle.py's kind "blast" (docs/re/sotsb-spells.md §11).
+// sotsb_cast_oracle.py's kind "blast" (docs/re/sotsb-spells.md section 11).
 public sealed partial class SotsbSpellProgramTests
 {
     /// <summary>The casts of each case run for real (the delay typed from the case), then handler 0x64 on the case's
@@ -47,9 +47,16 @@ public sealed partial class SotsbSpellProgramTests
             var node = h.Effects.Where(e => e[0] == 0x64).Skip(k.GetProperty("node").GetInt32()).FirstOrDefault()
                        ?? [0x64, 1, 0, (byte)k.GetProperty("param").GetInt32(), 1];
             int beads = r.Effects.SotsbClouds3.Count;
+            var sound = new GoldBox.Core.Sound.SoundLog();
+            map.State!.Sound = sound;
             r.Effects.CallHandler(0x64, h, node, k.GetProperty("removed").GetInt32() != 0);
-            if (r.Effects.SotsbClouds3.Count != beads)
+            bool blew = r.Effects.SotsbClouds3.Count != beads;
+            if (blew)
                 blasts++;
+            // tpov_00a4:325a: the damage tune (cue DS:19CC) first, once, only when the bead goes off (then the deaths'
+            // body cues)
+            if (sound.Calls.Count(x => x == "Damage") != (blew ? 1 : 0) || blew && sound.Calls[0] != "Damage")
+                fails.Add($"case {n}: sound {string.Join(",", sound.Calls)}");
             var res = k.GetProperty("result");
             string what = $"case {n}";
             var cs = res.GetProperty("creatures");

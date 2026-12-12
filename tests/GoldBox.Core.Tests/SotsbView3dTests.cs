@@ -73,7 +73,7 @@ public sealed class SotsbView3dTests
     /// The wall sets as the scripts' LOADPIECES fill the slots (geo.py refs; a k-block set fills k slots from its own,
     /// the third operand goes to slot 3): every symbol of the loaded walls has a tile. Set 7 (two blocks) draws some
     /// walls with slot 3's tiles (symbols 186..255): those are set 19's in script 34 (7, 8, 19), so it is checked with
-    /// 19 in slot 3; with the 127 of script 32 (7, 8, 127) they show whatever slot 3 holds `[?]`. Set 13 (script 96:
+    /// 19 in slot 3; with the 127 of script 32 (7, 8, 127) they show whatever slot 3 holds (read; `PorViewArt` keeps an emptied slot's tiles, sotsb-view3d.md). Set 13 (script 96:
     /// 13, 14, 127 with the two-flag rule) likewise: checked after set 3, whose third block stays in slot 3.
     /// </summary>
     [SotsbFact]

@@ -118,4 +118,31 @@ public class VenueRecalcTests
         Assert.Equal(0, c[StatRecalc.ItemCount]);
         Assert.Equal((1, 2), (c[0x115], c[0x117]));
     }
+
+    /// <summary>PoR's Appraise with no gems or jewellery (0x26661 → START 0x2233, read s173): the message on row 24 with
+    /// the game-speed pause, no key wait and no text-window print.</summary>
+    [Fact]
+    public void Appraise_without_gems_shows_the_row_24_message_with_the_pause()
+    {
+        var c = Stale();
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var seen = new List<PlayerRequest>();
+        var w = new TextWindow();
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(r => { seen.Add(r); return null; }, w),
+            Text = new GameText(),
+            Party = party,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            ItemTypes = Weapons(),
+        };
+        MoneyScreens.Appraise(t);
+        var d = Assert.IsType<DelayRequest>(Assert.Single(seen));
+        Assert.Equal(t.Text[Msg.NoGems], d.BottomLine!.Value.Text);
+        Assert.Equal(0, w.Printed);
+    }
 }

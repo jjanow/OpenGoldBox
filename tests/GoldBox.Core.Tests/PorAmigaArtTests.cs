@@ -138,6 +138,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.All(d.Values, v => Assert.Equal("amiga", v));
         Assert.Equal(4, PorAmigaArt.TableFor("final", 2));
         Assert.Equal(3, PorAmigaArt.TableFor("final", 7));
+        Assert.Equal(3, PorAmigaArt.TableFor("icon", 0)); // the overland marker: hunk 7 +0x3B0C loads table 3 before +0x37B6 draws it
         Assert.Null(PorAmigaArt.Category("walldef"));
     }
 

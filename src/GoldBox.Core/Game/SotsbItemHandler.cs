@@ -19,7 +19,7 @@ public interface ISotsbItemCalls
 /// <summary>
 /// Secret of the Silver Blades' item handler <c>tpov_0100:1a23</c>(readied, item) (Curse's <c>tpov_00af:1b04</c>,
 /// <see cref="CotabItemHandler"/>): SotSB's Ready <c>tpov_0100:1c0f</c> runs it for an item with kind byte 0x3E &gt; 0x7F
-/// after readying or unreadying it, on the current creature DS:7D38 (docs/re/sotsb-party.md §8). The low 7 bits of the
+/// after readying or unreadying it, on the current creature DS:7D38 (docs/re/sotsb-party.md section 8). The low 7 bits of the
 /// kind pick the case; SotSB keeps five of Curse's thirteen. Matched under emulation:
 /// <c>tools/scripts/sotsb_ai_oracle.py</c> kind "handler" (SotsbAiProgramTests).
 /// </summary>
@@ -100,7 +100,7 @@ public static class SotsbItemHandler
     {
         if ((item[0x3E] & 0x7F) == 1 && mageGains is null)
         {
-            effects.Diagnostics.Add("[?] SotSB item handler kind 1: the magic-user slot gains DS:5448 are not carried");
+            effects.Diagnostics.Add("(b) a host without that part (play wires it): SotSB item handler kind 1 needs the magic-user slot gains DS:5448; skipped");
             return;
         }
         Run(c, item, !removed, calls ?? new SotsbItemCalls(effects), spells, mageGains ?? []);

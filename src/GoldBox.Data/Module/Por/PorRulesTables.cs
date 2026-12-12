@@ -10,11 +10,11 @@ public sealed class UnknownRulesProfileException(string name)
     public string Name { get; } = name;
 }
 
-/// <summary>A decoded rules file is missing, names another profile, or does not encode (docs/module-format.md §12).</summary>
+/// <summary>A decoded rules file is missing, names another profile, or does not encode (docs/module-format.md section 12).</summary>
 public sealed class RulesTablesException(string message) : FormatException(message);
 
 /// <summary>
-/// A rules profile (docs/module-format.md §5.2): its name and the decoded tables (<c>rules/*.json</c>) it needs. The
+/// A rules profile (docs/module-format.md section 5.2): its name and the decoded tables (<c>rules/*.json</c>) it needs. The
 /// rule code itself is Core's; the profile only fixes which tables a module must bring.
 /// </summary>
 /// <param name="SpellCount">Spell ids in the spell table (PoR 67, Curse 100).</param>
@@ -76,7 +76,7 @@ public static class PorRulesProfiles
     /// Secret of the Silver Blades DOS v1.3: the tables located so far (docs/re/sotsb-program-tables.md): 117 spell ids,
     /// classes 0..6, levels to 18 (experience rows of 0xBB bytes, THAC0 19 bytes per class, saves 0x5A, slot gains 7
     /// spell levels for levels 2..18), thief races 1..6, the race / class list races 1..6 (SotSB's race codes). No
-    /// turn-undead table (the game has no turning: §5).
+    /// turn-undead table (the game has no turning: section 5).
     /// </summary>
     public static PorRulesProfile Sotsb13 { get; } = new("sotsb-1.3",
     [
@@ -92,7 +92,7 @@ public static class PorRulesProfiles
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13];
 
-    /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> `[?]` (as a module with no <c>vm</c>).</summary>
+    /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> (as a module with no <c>vm</c>; whether module format 1.0 requires the name is backlog step 11).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>
     public static PorRulesProfile ForRules(string? name) =>
         name is null ? Por13 : All.FirstOrDefault(p => p.Name == name) ?? throw new UnknownRulesProfileException(name);
@@ -131,7 +131,7 @@ public sealed record PorRulesSet
 }
 
 /// <summary>
-/// The decoded rules tables (docs/module-format.md §12): decode them from the program's data segment (the importer),
+/// The decoded rules tables (docs/module-format.md section 12): decode them from the program's data segment (the importer),
 /// encode them back to their bytes (lossless: a file's fields give the bytes it was decoded from), and lay them over
 /// <c>rules/program.json</c>'s data segment so the engine's readers (<see cref="PorDsTables"/>, Core's table classes)
 /// read the decoded values, including where the program reads past a table's end. Each file owns the cells it names;

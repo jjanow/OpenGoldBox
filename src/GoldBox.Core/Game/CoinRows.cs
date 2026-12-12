@@ -14,7 +14,7 @@ public static class CoinRows
     /// first character as it is (no case change): 'G' is gems when the next character, upper-cased (Turbo Pascal
     /// UpCase, ASCII letters only), is 'E', else gold; 'P' platinum, 'E' electrum, 'S' silver, 'C' copper, 'J'
     /// jewellery. Any other character: -1, where the program returns its uninitialised local [bp-1] and leaves the
-    /// label unset `[?]` (no caller can get there: every row starts with a DS:0FFA name). An empty or all-space row
+    /// label unset: (b) unreachable, no caller can get there (every row starts with a DS:0FFA name). An empty or all-space row
     /// reads past the string in the program (left out here; -1).
     /// </summary>
     public static int KindOf(string row)

@@ -36,7 +36,10 @@ namespace GoldBox.Core.Sound;
 /// above): the register file with its two expanded-mode banks (register 0Dh's 101xb, entering or leaving the mode
 /// clears the registers), three tone generators with 16-bit periods and the 32-step duty cycles, the mixer (a disabled
 /// tone or noise counts as high, as on every AY), and the 5-bit expanded-mode level through MAME's YM2149 resistor
-/// table (normalised as MAME's legacy output). Left out (the driver never enables them `[?]`): the noise generator (its
+/// table (normalised as MAME's legacy output). The duty registers are never written by the driver: the mode switch's
+/// clear leaves code 0 (3.125 %), MAME's reading, kept by rule (b) (the chip's own state; docs/re/sound.md section
+/// 9.6). Left out (the driver never enables them: its 8 records are all `00 1F 0E 00`, no noise, no envelope bit, and
+/// every register-7 write keeps the noise off): the noise generator (its
 /// output taken as high), the envelope generators (a level with bit 5 set plays its 5-bit level), the compatibility
 /// mode's 4-bit levels (the driver enters the expanded mode in its init before any note). One <see cref="Generate"/> is
 /// one sample at clock / 8.
@@ -144,11 +147,10 @@ public sealed class Ay8930Chip
 
 /// <summary>
 /// The Covox Sound Master as SotSB's driver addresses it: its AY-3-8930's index at 220h, data at 221h (read back by
-/// the driver after each write). Clocked at 3.579545 MHz `[?]` (the card's clock is not read: the colour-burst clock
-/// that makes the driver's period table, DS:0083, play the speaker's pitches). The other candidate (s171,
-/// docs/re/sound.md section 9.6 "Card synthesis"): 1.789773 MHz, the ISA clock / 4 halved by the chip's Select pin,
-/// as the card's reverse-engineering notes describe it; it would put the music an octave lower. The DC blocked,
-/// resampled linearly.
+/// the driver after each write). Clocked at 3.579545 MHz, settled s173 from the program's own tables: the only clock
+/// at which the driver's period table (DS:0083) plays the pitches of its speaker, CMS and AdLib tables
+/// (docs/re/sound.md section 9.6 "Card synthesis"; 1.789773 MHz, the card notes' reading, would put the Covox alone
+/// an octave below). The DC blocked, resampled linearly.
 /// </summary>
 public sealed class CovoxSynth
 {

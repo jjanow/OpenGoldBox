@@ -15,11 +15,27 @@ public sealed partial class TextFont
     private byte FaceRow(TwoPassFace face, char ch, int r) =>
         Readable?.Row(ch is >= 'a' and <= 'z' ? (char)(ch - 32) : ch, r) ?? face.Row(ch, r);
 
+    /// <summary>
+    /// SotSB Amiga's own text font (<c>SECRET.FON</c>: 96 glyphs × 8 rows for 0x20–0x7F, bit 7 the left pixel), drawn
+    /// instead of the DOS glyphs under the Amiga art (docs/re/sotsb-amiga-art.md section 1, s173); null = the game
+    /// font's. Only glyphs that stand for a character (0–63) are replaced, never raw glyphs (runes, the box and block
+    /// glyphs drawn by number); the readable font, when on, still wins.
+    /// </summary>
+    public byte[]? AmigaOwnGlyphs { get; set; }
+
     /// <summary>A row of the game font's glyph <paramref name="g"/> for <paramref name="ch"/>, from the readable font where
-    /// it stands for a character that font has (never for a raw glyph).</summary>
-    private byte OwnRow(char ch, int g, int r) =>
-        Readable is { } rf && RawGlyphNumber(ch) is null && ReadableFont.CharacterOfGlyph(g) is { } c && rf.Row(c, r) is { } row
-            ? row : _glyphs[g * 8 + r];
+    /// it stands for a character that font has, else from <see cref="AmigaOwnGlyphs"/> (never for a raw glyph).</summary>
+    private byte OwnRow(char ch, int g, int r)
+    {
+        if (RawGlyphNumber(ch) is null && ReadableFont.CharacterOfGlyph(g) is { } c)
+        {
+            if (Readable?.Row(c, r) is { } row)
+                return row;
+            if (AmigaOwnGlyphs is { Length: >= 768 } own && c is >= ' ' and <= (char)0x7F)
+                return own[(c - 0x20) * 8 + r];
+        }
+        return _glyphs[g * 8 + r];
+    }
 }
 
 /// <summary>

@@ -25,8 +25,8 @@ public static class CotabAbilities
 
     /// <summary>
     /// tpov_00e3:18d9. <paramref name="nameLevels"/> is the program's 8-byte table DS:3EBB (by class), which only the
-    /// Constitution branch reads; without it that branch does nothing `[?]`. <paramref name="effects"/> adds and removes
-    /// the Constitution branch's effect 0x3E (null: not touched `[?]`).
+    /// Constitution branch reads; without it (a module imported without the table) that branch does nothing (rule (b)). <paramref name="effects"/> adds and removes
+    /// the Constitution branch's effect 0x3E (null: not touched; only table and test runs pass none, rule (b)).
     /// </summary>
     public static void Recalculate(int ability, EclCharacter c, byte[]? nameLevels = null,
         EffectHandlers? effects = null)
@@ -185,7 +185,8 @@ public static class CotabAbilities
     /// class (old levels +0x111 whole; current levels +0x109 capped at DS:3EBB, above the level at the class change
     /// +0xE6), divided by the number of classes with a current level; the current HP (0x1A4) follow the change (down to
     /// 0). Then the Constitution byte, and effect 0x3E removed below 20 or added (60 minutes, 255, removal on) at 20 and
-    /// above when missing. With no class level the program divides by zero (a run-time error) `[?]`: nothing changes here.
+    /// above when missing. With no class level the program divides by zero (a run-time error; rule (b), a
+    /// degenerate record): nothing changes here.
     /// </summary>
     private static void RecalculateConstitution(EclCharacter c, byte con, byte[]? nameLevels, EffectHandlers? effects)
     {
@@ -211,7 +212,7 @@ public static class CotabAbilities
     /// 18d9's Constitution hit points at <paramref name="con"/>: the bonus <c>:17be</c> adds up over every class (old
     /// levels +0x111 whole; current levels +0x109 capped at DS:3EBB, above the level at the class change +0xE6), a byte,
     /// divided by the number of classes with a current level (the maximum HP is the rolled HP 0x12C plus this). Null
-    /// without the class table or with no class level (the program divides by zero there `[?]`). The temple's fixed Raise
+    /// without the class table or with no class level (the program divides by zero there; rule (b), a degenerate record). The temple's fixed Raise
     /// Dead takes the difference between two Constitutions (<see cref="CotabVenues"/>).
     /// </summary>
     public static byte? ConstitutionHitPoints(EclCharacter c, byte con, byte[]? nameLevels)

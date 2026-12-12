@@ -130,4 +130,40 @@ public class AfterCombatProgramTests
         Assert.True(n >= 200, $"{n} cases");
         Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(40)));
     }
+
+    /// <summary>
+    /// The original bug (docs/re/original-bugs.md, as in Curse): the party wins with every member animated, so the
+    /// share's divisor $6E3E − DS:84D5 is 0 and the long division in 0x557E halts with run-time error 200. The engine's
+    /// share is 0: no experience, the step goes on.
+    /// </summary>
+    [Fact]
+    public void A_win_with_every_member_out_of_play_gives_share_0_instead_of_halting()
+    {
+        EclCharacter Make(CreatureStatus status, byte hostile)
+        {
+            var c = new EclCharacter(new byte[0x11D]);
+            c[CombatRules.Status] = (byte)status;
+            c[CombatRules.InPlay] = 1;
+            c[CombatRules.Hostile] = hostile;
+            c.SetDWord(CombatRules.Experience, 500);
+            return c;
+        }
+        var a = Make(CreatureStatus.Animated, 0);
+        var b = Make(CreatureStatus.Animated, 0);
+        var monster = Make(CreatureStatus.Dead, 1);
+        monster.SetWord(CombatRules.XpBase, 300);
+        monster[CombatRules.InPlay] = 0;
+        var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
+        memory.Party.Members.AddRange([a, b, monster]);
+        var state = new EncounterState();
+        state.NotParty.Add(monster);
+        EncounterHost.WriteCell(memory, AfterCombat.PartySize, 2);
+        var diag = new List<string>();
+        var outcome = new AfterCombat(memory, state, _ => 0, diag).Run();
+        Assert.True(outcome.Won);
+        Assert.Equal(0, outcome.ExperienceShare);
+        Assert.Equal(500u, a.DWord(CombatRules.Experience));
+        Assert.Equal(500u, b.DWord(CombatRules.Experience));
+        Assert.Contains(diag, d => d.Contains("divides by 0"));
+    }
 }

@@ -5,7 +5,7 @@ namespace GoldBox.Core.Game;
 // Spells of Pool of Radiance DOS v1.3 (docs/re/spells-effects.md "Spells"): the spell table (DS:31FA + 16·id), the
 // combat cast 0x14C0F, the cast 0x27C38, the combat target pick 0x148BE, the resolution 0x278DB, duration 0x277EE,
 // range 0x27741, casting level START 0x3262, the memorised-spell removal START 0x202B, and the spell routines (table
-// DS:6B84 + 4·id, built at 0x2A42B). Rules cite their addresses; what is not read is [?].
+// DS:6B84 + 4·id, built at 0x2A42B). Rules cite their addresses; an open question would be marked [?] (none left).
 
 /// <summary>One spell table entry (16 bytes at DS:31FA + 16·id; field names ours).</summary>
 public readonly record struct SpellInfo(byte CastClass, byte Level, byte RangeFixed, byte RangeVar, byte DurFixed,
@@ -18,7 +18,7 @@ public readonly record struct SpellInfo(byte CastClass, byte Level, byte RangeFi
 
 /// <summary>
 /// The spell table read from the player's program: PoR 67 entries (1..56 spells, 57..67 item powers), Curse 100
-/// (<see cref="Size"/>; docs/re/cotab-program-tables.md §2).
+/// (<see cref="Size"/>; docs/re/cotab-program-tables.md section 2).
 /// </summary>
 public sealed class SpellTable
 {
@@ -58,7 +58,8 @@ public enum CombatCastOutcome { None, CampOnly, CastNow, Begun }
 
 /// <summary>
 /// The combat map's target list (0x3045B: the list DS:6718 built around a square with a radius and an icon size, its
-/// slots mapped to creatures through DS:65B9). Implemented by the combat-map code. [?] Its rule is not read here.
+/// slots mapped to creatures through DS:65B9). Implemented by the combat-map code (`CombatMap`, read there with its
+/// sort 0x2FB80; spells-effects.md "Open").
 /// </summary>
 public interface IFightTargetList
 {
@@ -133,6 +134,20 @@ public sealed partial class FightSpells : IFightSpells
     internal Action<int>? RoutineHook { get; set; }
 
     public event Action<EclCharacter, int, EffectEvent>? Event;
+
+    /// <summary>
+    /// SotSB's spell-routine messages (<c>tpov_0151:173f</c> / <c>:270f</c>, read s173): the creature, the spell and the
+    /// text key (<see cref="SotsbEffectTexts"/>; parts joined by <see cref="SotsbEffectTexts.Join"/>). Raised with
+    /// <see cref="EffectEvent.Other"/>, which shows nothing of its own.
+    /// </summary>
+    public event Action<EclCharacter, int, string>? SotsbMessage;
+
+    /// <summary>A SotSB routine's message line: <see cref="EffectEvent.Other"/>, then <see cref="SotsbMessage"/>.</summary>
+    private void SotsbSay(EclCharacter who, int spell, string key)
+    {
+        Event?.Invoke(who, spell, EffectEvent.Other);
+        SotsbMessage?.Invoke(who, spell, key);
+    }
     /// <summary>[Display hook] 0x27D48: the cast message (caster, spell) shown before the target pick when the spell
     /// is not cast from an item or scroll (DS:6DBF = 0).</summary>
     public Action<EclCharacter, int>? Announce { get; set; }
@@ -221,7 +236,8 @@ public sealed partial class FightSpells : IFightSpells
 
     /// <summary>
     /// START 0x3262: the current character's casting level: class 0 → cleric level 0x96, 1 → magic-user level 0x9B,
-    /// 2 → 12; while an item is used (DS:6DBF) any class but 2 gives 6. [?] Another class byte leaves it unset (0 here).
+    /// 2 → 12; while an item is used (DS:6DBF) any class but 2 gives 6. Another class byte leaves it unset (stack
+    /// residue, rule (b), 0 here): v1.3's table holds only classes 0, 1 and 2 (ids 0..67; read s173).
     /// </summary>
     public byte CasterLevel(int spell)
     {
@@ -374,7 +390,7 @@ public sealed partial class FightSpells : IFightSpells
     /// +0 := spell (set here) and <paramref name="initiative"/> := +3 − delay when +3 (signed) &gt; delay, else 1, for
     /// the caller to store. With ai = 0 the program redraws after the pick and before any of this (START 0x3728, the
     /// map 0x319D2(caster, 3, 1), START 0x1583(caster)): the Client's. Ids above 67 read past the table in the program;
-    /// the table here gives them 0 (camp only) [?] (the list never holds one; the program's AI might draw a pending
+    /// the table here gives them 0 (camp only; not reached: the list never holds one; the program's AI might draw a pending
     /// 0x80 + id byte, which Core's AI never picks: spells-effects.md "Combat cast").
     /// Checked under emulation for ids 0..67 (CombatCastProgramTests).
     /// </summary>
@@ -433,7 +449,7 @@ public sealed partial class FightSpells : IFightSpells
                 fight.Record(caster)[CombatRecord.Facing] = (byte)map.DirectionToward(cx, cy, ax, ay);
                 fight.State.Posed?.Invoke(caster); // 0x27E00: frame 1, so the cell is redrawn in the action pose
                 // 0x27E05–0x27E56: the cast's flight to the aim, resident; Fireball (47) and Lightning Bolt (51) have
-                // their own cue (docs/re/sound.md §2.4).
+                // their own cue (docs/re/sound.md section 2.4).
                 var cue = spell switch { 47 => Sound.SoundCue.Fireball, 51 => Sound.SoundCue.LightningBolt, _ => Sound.SoundCue.Cast };
                 // 0x27E37–0x27E4D: the moving icon (cell 0x12 = COMSPR 5, built by 0x257E at 0x27DA9) from the caster's
                 // square to the aimed one, 4 frames, 30 ms. Aimed at its own square the icon draws nothing and the
@@ -553,11 +569,11 @@ public sealed partial class FightSpells : IFightSpells
             return tl.Around(sq.X, sq.Y, radius);
         if (fight.Map is { } map)
         {
-            Diag("[?] area target list (0x3045B) not available: creatures within the map distance taken instead");
+            Diag("area target list (0x3045B) not available (tests: FightKit's CombatMap gives it): creatures within the map distance taken instead");
             return fight.List.Where(c => map.OnMap(c) &&
                 map.Distance(sq.X, sq.Y, map.Position(c).X, map.Position(c).Y) <= radius).ToList();
         }
-        Diag("[?] area spells need the combat map");
+        Diag("area spells without a combat map (tests): no targets");
         return [];
     }
 
@@ -641,7 +657,7 @@ public sealed partial class FightSpells : IFightSpells
         byte other = c[FightRules.Hostile] == 0 ? (byte)1 : (byte)0;
         if (_fight?.Geometry is IFightTargetList tl)
             return tl.AroundCreature(c, 1).Count(x => x[FightRules.Hostile] == other);
-        Diag("[?] Bless's enemy-beside test (START 0x2FD3) needs the combat map's target list");
+        Diag("Bless's enemy-beside test (START 0x2FD3) without the combat map's target list (tests): 0");
         return 0;
     }
 
@@ -762,7 +778,7 @@ public sealed partial class FightSpells : IFightSpells
         }
         if (MoreRoutine(spell, caster))
             return;
-        Diag($"[?] spell routine {spell} not modelled");
+        Diag($"spell routine {spell} not modelled: past the table's ids 1..67 (never cast in v1.3)");
     }
 
     /// <summary>0x2BF6B: the first record of the effect leaves (with a message) when the creature has one.</summary>
@@ -816,7 +832,7 @@ public sealed partial class FightSpells : IFightSpells
 
     /// <summary>
     /// 0x28533: DS:6820 = 1; budget = 4d4. Each target costs by its hit-dice byte 0x73 (signed): ≤ 1 → 1, 2 → 2,
-    /// 3 → 4, 4 → 6, 5 → 10 for race byte 0 else 20, more → 20 ([?] negative values cost 20 too). A target that is not
+    /// 3 → 4, 4 → 6, 5 → 10 for race byte 0 else 20, more → 20 (negative values cost 20 too: signed tests, read s173). A target that is not
     /// animated (status 1), not already asleep (0x35) and fits in what is left is paid for; the others leave the list.
     /// Then the resolution. Draws: 4d4 first.
     /// </summary>
@@ -830,7 +846,7 @@ public sealed partial class FightSpells : IFightSpells
         {
             var t = Targets[i];
             if (t is null)
-                continue; // [?] the program reads the slot's record through a nil pointer; Core skips it
+                continue; // the program reads the slot's record through a nil pointer (low memory): rule (b), skipped
             sbyte hd = (sbyte)t[HitDice];
             Ds4845 = hd switch
             {
@@ -851,7 +867,8 @@ public sealed partial class FightSpells : IFightSpells
 
     /// <summary>
     /// 0x28670 (spells 23 and 49): save modifier by the number of targets: 1 → −2 for spell 23, else −3; 2 → −1; 3 or 4
-    /// → 0 ([?] other counts leave it unset). From the last target to the first: a save (type +9); a target of type
+    /// → 0 (other counts leave it unset, but both are combat-only (table byte 7 = 0) and the pick gives
+    /// (area AND 3) + 1 = 3 (id 23, area 6) or 4 (id 49, area 7) targets at most: not reached, read s173). From the last target to the first: a save (type +9); a target of type
     /// above 1 or size above 1 counts as saved; the table effect is added (0x2C540) for the duration with the casting
     /// level, no removal call, the save byte deciding. Draws per target: the save.
     /// </summary>
@@ -866,7 +883,7 @@ public sealed partial class FightSpells : IFightSpells
                 continue;
             if (i < n - 1)
             {
-                // 0x286F5–0x2874E: a further target gets the cast's flight from the caster, resident (sound.md §2.4).
+                // 0x286F5–0x2874E: a further target gets the cast's flight from the caster, resident (sound.md section 2.4).
                 F.Sound.BeginResident();
                 F.Sound.Cue(Sound.SoundCue.Cast);
                 // 0x28703–0x28745: 0x257E(cell 0x12), the moving icon from the current character's square to the

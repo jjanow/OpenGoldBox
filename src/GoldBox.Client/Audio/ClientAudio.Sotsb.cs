@@ -32,8 +32,9 @@ public sealed partial class ClientAudio
         lock (_lock)
         {
             _title = null;
-            // The Amiga port's title (h0:21c18) sends word 14: track 0 of SECRET.MX, which the next sound word stops, not
-            // the title's end (docs/re/sound.md section 10.1). False: the title's waits keep their own clock.
+            // The Amiga port's title (h0:21c18) sends word 14: track 0 of SECRET.MX, stopped (255) when the title screen
+            // is left for the game (h0:176a6; docs/re/sound.md section 10.1, read s173): StopTitleMusic. False: the
+            // title's waits keep their own clock.
             if (_device == ClientSoundDevice.Amiga && _cotab is SotsbAmigaSound amiga)
             {
                 Log("amiga sotsb 14");
@@ -53,11 +54,17 @@ public sealed partial class ClientAudio
         }
     }
 
-    /// <summary>The title's end (function 3): the song stops where it is.</summary>
+    /// <summary>The title's end (function 3): the song stops where it is. On the Amiga port, word 255 as the title screen
+    /// is left for the game (h0:176a6; after the demo h0:17746): track 0 stops.</summary>
     public void StopTitleMusic()
     {
         lock (_lock)
         {
+            if (_device == ClientSoundDevice.Amiga && _cotab is SotsbAmigaSound amiga)
+            {
+                Log("amiga sotsb 255");
+                amiga.Command(255);
+            }
             _title?.Stop();
             _title = null;
         }

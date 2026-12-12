@@ -5,11 +5,11 @@ public delegate void SampleRender(Span<float> buffer);
 
 /// <summary>
 /// Places sound calls made on the logic thread in an audio stream rendered ahead in buffers, so the gap between two
-/// calls in the stream is never shorter than their gap in time (docs/re/sound.md §6.3, Curse). An output renders a
+/// calls in the stream is never shorter than their gap in time (docs/re/sound.md section 6.3, Curse). An output renders a
 /// buffer whenever its queue runs low, two or three buffers ahead of what is heard, and a call applied at once lands
 /// at that render cursor: two calls 33 ms apart can come out 16.7 ms apart when the queue is one buffer shorter at
 /// the second, and Curse's step tune restarted inside the last one's first 8 ticks sounds as a broken pulse (the
-/// speaker's gate still on, sound.md §6.3 "D, the demo fight"). Here a call made within <see cref="Fresh"/> of the last one is applied
+/// speaker's gate still on, sound.md section 6.3 "D, the demo fight"). Here a call made within <see cref="Fresh"/> of the last one is applied
 /// that many samples after it, never before the cursor and never more than <see cref="MaxLead"/> samples past it; a
 /// call after a longer pause, or the first, is applied at the cursor (as before). The calls stay in their order.
 /// </summary>

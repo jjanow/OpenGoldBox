@@ -297,9 +297,14 @@ public class PartyMenuScreenTests
         r.Act(GameAction.Confirm);               // YES
         r.Act(GameAction.MenuLeft);
         r.Act(GameAction.Confirm);               // YES, sure
+        // START 0x2233: the farewell on row 24 in green for the game-speed pause, then the member leaves.
+        var farewell = Assert.IsType<DelayRequest>(r.Runner.Pending);
+        Assert.Equal(TextWindow.ScriptColour, farewell.BottomLine!.Value.Colour);
+        Assert.Single(r.Flow.Party.Members);
+        WaitPause(r);
         var after = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Empty(r.Flow.Party.Members);
-        Assert.NotNull(after.Notice);
+        Assert.Null(after.Notice);
     }
 
     [PorFact]
@@ -1475,7 +1480,7 @@ public class PartyMenuScreenTests
     }
 
     /// <summary>
-    /// Curse's start menu under the Amiga keys (its key hook h0:17230, s164, cotab-amiga-art.md §7.2): keypad 7 / 1
+    /// Curse's start menu under the Amiga keys (its key hook h0:17230, s164, cotab-amiga-art.md section 7.2): keypad 7 / 1
     /// (0x107 / 0x105) answer the previous / next member, the digits' row nothing, J free training with no word; the
     /// Client's member keys stay. Under DOS's keys the digits' row 7 / 1 pick as before (0x19C77's keypad flag, s60).
     /// </summary>

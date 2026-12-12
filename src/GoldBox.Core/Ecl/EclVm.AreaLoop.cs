@@ -242,7 +242,7 @@ public sealed partial class EclVm
     /// <summary>
     /// A key while Curse's Search / Look cell $7ECA (<see cref="EclAreaLoopRules.SearchModeCell"/>; the command read's L
     /// ORs in 2) is above 1 (OVR 0x4184–0x4302; the same code shape and +0x1100 shift as PoR's Look path 0x4132 on
-    /// $6DCA): DS:8B79 = $7ECA AND 1, $7ECA = 1, <c>tpov_010d_00ba</c> (host `[?]`),
+    /// $6DCA): DS:8B79 = $7ECA AND 1, $7ECA = 1, the view redraw <c>tpov_010d_00ba</c> (run by the caller, <c>AreaLoop</c>'s Redraw before this call),
     /// vector 1, the switch after a NEWECL, then $7ECA = DS:8B79. The command read before it is the caller's; the next
     /// read is not a top-of-loop read (pass <c>topOfLoopRead: false</c> to <see cref="RunStepCommand"/>).
     /// </summary>

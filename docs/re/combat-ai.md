@@ -72,7 +72,7 @@ combat-menu.md "Entries", read whole). Headless: no key.
 1 (forced-flee message), done. Creatures with 0x84 ≤ 0x7F (party members, non-NPCs) skip the rest. Then:
 
 - m = 2 × (0x84 AND 0x7F) as a byte; above 102 → 0; into DS:6825; trigger 0x11. Steady when m ≠ 0 and m ≥ 100 −
-  HP% (HP 0x11B × 100, 16-bit, signed div max HP 0x32; signed compare). `[?]` max HP 0 would divide by zero.
+  HP% (HP 0x11B × 100, 16-bit, signed div max HP 0x32; signed compare). Max HP 0 would divide by zero; rule (b): a halt in the original, Core takes 0 %.
 - DS:6825 = DS:6E2F; trigger 0x11. Steady when DS:6825 ≠ 0, DS:6825 ≥ 100 − $6DC6 (unsigned word) and the creature
   is hostile (0x10E ≠ 0).
 - Otherwise: when the fastest enemy in play (0x15103: max of movement 0x1291E shr 1) is no faster than its own
@@ -184,7 +184,7 @@ the interrupt table filled with 0x00 and then 0xA5 under a read hook on 0000–0
 direction both times; `NilTargetProgramTests`. Not
 reached in play: 0xB6FC calls 0xB3B2 only in its flee loop or after a target search 0x15FDF that found one, which
 sets +0x0A; the key check 0xBB81 does not touch it; a target cell off the arena would never end the direction loop,
-since the cone test 0x300CD refuses every direction there, but such a cell does not occur `[?]`); when fleeing
+since the cone test 0x300CD refuses every direction there, but such a cell does not occur; rule (b): Core returns 8, `CombatMap.DirectionToward`); when fleeing
 **+0x15 = 1d2** and d = f − ((f + 2) mod 4) shr 1 from the area facing f = DS:6AAF (0, 2, 4, 6), byte; on
 the party side + 4; mod 8. (Facing 0 → 7, 2 → 2, 4 → 3, 6 → 6 for monsters.)
 

@@ -8,6 +8,7 @@ dis GAMEDIR ECL5 53`` (its table bytes are read from the listing's ``db`` lines)
     cotab_block53_check.py cover GEOJSON ECL PART x,y,f,lvl,bx,by   every state reachable from the start: big squares
                                                                     (per level and over all levels) held by two squares
     cotab_block53_check.py walk  GEOJSON ECL PART x,y,f,lvl,bx,by KEYS   replay keys (U step, L / R turn), each state
+    cotab_block53_check.py route GEOJSON ECL PART x,y,f,lvl,bx,by x,y,lvl   the fewest keys to that square and level
     --no-dest0 (either mode): the doors to destination 0 are left out
 
 PART 0-2 ($4C08), lvl = $4C07, f 0-3 (N E S W), bx, by = the pair $4C04 / $4C03. Modelled from the listing: vector 0
@@ -120,6 +121,30 @@ if mode == 'walk':
             print('U', kind, st)
         else:
             st = st[:2] + ((st[2] + (3 if k == 'L' else 1)) % 4,) + st[3:]
+    sys.exit(0)
+if mode == 'route':
+    goal = tuple(map(int, sys.argv[5].split(',')))
+    prev = {start: None}
+    q = collections.deque([start])
+    while q:
+        st = q.popleft()
+        if (st[0], st[1], st[3]) == goal:
+            keys = []
+            while prev[st] is not None:
+                st, k = prev[st]
+                keys.append(k)
+            print(''.join(reversed(keys)))
+            break
+        for k in 'ULR':
+            if k == 'U':
+                n, _ = step(st)
+            else:
+                n = st[:2] + ((st[2] + (3 if k == 'L' else 1)) % 4,) + st[3:]
+            if n is not None and n not in prev and len(prev) < 400000:
+                prev[n] = (st, k)
+                q.append(n)
+    else:
+        print('not reached')
     sys.exit(0)
 seen = {start}
 q = collections.deque([start])

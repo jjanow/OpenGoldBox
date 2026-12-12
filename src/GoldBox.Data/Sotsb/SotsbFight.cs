@@ -15,7 +15,7 @@ namespace GoldBox.Data.Sotsb;
 /// <remarks>
 /// SotSB has no turning (no Turn in its combat menu, sotsb-program-tables.md §5): the kit has no turn-undead table.
 /// Without <c>rules/aiSteps.json</c> the kit is null rather than built on zeros. Not carried yet: the item handler's slot rows, the class table and the experience
-/// rows Curse's kit adds `[?]`.
+/// rows Curse's kit adds (a build gap of the kit, not an open question about the program).
 /// </remarks>
 public static class SotsbFight
 {

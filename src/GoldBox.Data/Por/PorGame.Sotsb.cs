@@ -9,11 +9,13 @@ namespace GoldBox.Data.Por;
 /// (<see cref="SotsbSaveGame"/>, <c>tpov_00f8:2813</c>) and the new game's start (<c>tpov_00a1:07c2</c>), then the area
 /// loop's entry on the VM's SotSB handlers (<c>tpov_0050:3db9</c>; script $4BF2 reloaded by id, no script bytes are
 /// saved). The chain is PoR's (VM → encounter host → area host → the player's host), as for Curse; what SotSB's screens
-/// draw (the entry's redraws, the pictures) is not wired here `[?]`, and no SotSB NPC loader exists on the host side yet.
+/// draw (the entry's redraws, the pictures) is the Client's (rule (b): this host keeps state, the Client draws it from
+/// that state, <c>SotsbPictures</c>); the monsters come through <c>SotsbNpcLoader</c> (<see cref="PorGame"/>'s
+/// encounter loader).
 /// </summary>
 public sealed partial class PorGame
 {
-    /// <summary>SotSB's difficulty level: the globals word $4CF4 (docs/re/sotsb-difficulty.md §1), set by the camp's
+    /// <summary>SotSB's difficulty level: the globals word $4CF4 (docs/re/sotsb-difficulty.md section 1), set by the camp's
     /// Alter > Level and read by LOADMON's scaling.</summary>
     public const int SotsbLevelCell = 0x4CF4;
 
@@ -75,7 +77,7 @@ public sealed partial class PorGame
     /// <summary>
     /// The loader <c>tpov_00f8:2813</c> up to the area loop: the memory, the party (LoadChar and the join per member),
     /// the wall-set slots as saved, then the map and wall sets it reads (<see cref="SotsbSaveGame.Load"/>; BIGPIC 121 for
-    /// $4BE6 = 0 is display and not loaded here `[?]`). The roster files it erases are in <see cref="SotsbLoad"/> (the
+    /// $4BE6 = 0 is display, the Client's draw, not this loader's: rule (b)). The roster files it erases are in <see cref="SotsbLoad"/> (the
     /// caller's, under ROSTER DELETES). Nothing runs.
     /// </summary>
     public static PorGame LoadSotsbSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed)
@@ -105,8 +107,8 @@ public sealed partial class PorGame
     /// $4BE6 = 1 and $4BF2 = 0 (so the area loop starts script 17 on disk 2, or the demo's script 3 on disk 1), the party
     /// square DS:89D7 = 7, 13 facing 2, the wall-set slots (0, 1), (−1, −1), (−1, −1), the game speed DS:67D6 = 4, the
     /// disk DS:7420 = 1, DS:67E7 = 4, DS:67E8 = 0; then the menu's party with $7F3E. <paramref name="demo"/> sets the demo
-    /// flag DS:67E9 (<see cref="EclVm.NewGameAlternate"/>; START also sets the speed 9 then, sotsb-party.md §4). The
-    /// other globals the routine clears are the program's screens and lists `[?]` (not modelled). Nothing runs:
+    /// flag DS:67E9 (<see cref="EclVm.NewGameAlternate"/>; START also sets the speed 9 then, sotsb-party.md section 4). The
+    /// other globals the routine clears are the program's screens and lists (rule (b): the Client builds its own). Nothing runs:
     /// <see cref="RunSotsbBegin"/>.
     /// </summary>
     public static PorGame SotsbNewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed,
@@ -158,7 +160,7 @@ public sealed partial class PorGame
     /// <summary>
     /// START's main loop into the area loop <c>tpov_0050:3db9</c>: after a Load as a load (<see cref="EclVm.RunLoadedGame"/>),
     /// else as a new game (<see cref="EclVm.RunAreaEntry"/>: $4BF2 = 0 starts script 17, or 3 in the demo). The entry's
-    /// redraws are SotSB's screens, not wired `[?]`.
+    /// redraws are SotSB's screens, drawn by the Client from the state (rule (b)).
     /// </summary>
     public void RunSotsbBegin()
     {

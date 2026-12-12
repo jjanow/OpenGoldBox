@@ -249,7 +249,7 @@ attacks and terrain).
   reads DS:27CB + 1..4) = `FightRules.IsHelpless`.
 - **The movement** `:0124`: PoR's 0x1291E (`FightRules.CreatureMovement`) on +0x1A5 with the party's modifier from
   the word [DS:4FB6] + 0x6E4 (VM $7F72: the $7C00 region's cell $7C00 + n is the word at [DS:4FB6] + 2n,
-  `cotab-ecl.md` §3; `FightRules.CotabPartyMoveCell`; PoR $6E72, the same offset), trigger 0x12 through Curse's
+  `cotab-ecl.md` section 3; `FightRules.CotabPartyMoveCell`; PoR $6E72, the same offset), trigger 0x12 through Curse's
   lists. `:2e8f`, the fastest enemy in play, = PoR's 0x15103.
 - **Attacks left** `:0dd4` = PoR's 0x1351E (`FightRules.RecalcAttacksLeft`, with the rate of fire at DS:5D15 + 16 ×
   type) save one test: the ammunition's count (+0x39) caps the attacks **only when it is not 0** (PoR: at least 1
@@ -263,7 +263,7 @@ attacks and terrain).
     effect (`tpov_00e3:0d03` over the first list), then put back. Failed: nausea 0x1F for 1d4 + 1 minutes (param 0xFF,
     no removal call, save does not negate), then its handler with the record a search for 0x1F finds. Saved:
     coughing 0x1E for 1 minute, its handler with a nil record (the out pointer of the last 0x7D search).
-  - then on 0x1C (the cloudkill) and still in play, by the byte +0xE5 (signed; read as the program reads it, the byte's name aside): 0–4 die; 5 a
+  - then on 0x1C (the cloudkill) and still in play, by the byte +0xE5 (signed), the highest class level (monsters: hit dice; cotab-character-format.md `level_highest`, named s173): 0–4 die; 5 a
     saving throw (type 0, modifier −4), 6 (type 0, modifier 0), failed die; others nothing. To die: the poisoned
     message (row 10, pause), effect 0x37 (0 minutes, param 0xFF), status 6 with the killed message.
   - The caster search `0d03` pairs cell i's flag with the direction DS:27DA + i, one on from the clouds' own
@@ -511,9 +511,9 @@ unchanged.
 | `:19db` the attack | 0x1407F | DS:7600 / DS:75FF = 1 (display); DS:75A8 = round + 15; the defender turns toward the attacker when attacked fewer than **2** times this turn (+0x0F; PoR 3) and not from behind; the missile's flight `:2bf1` with the ammunition, and with the readied weapon when its type is 0x2F **or 0x65**; with attacks left: the attacker current, `:14eb`, the spent ammunition (count − DS:75F1; at 0: unlinked `tpov_00ed:159c`, or with a throwable weapon (`tpov_00ed:3027`) and +0x3E ≠ 0x89 a copy (+0x34 = 0) at the head of the treasure list DS:6FA6 and in DS:6528), the recalculation `tpov_00ed:0c20`; done → the end of actions `tpov_00ed:27e4` |
 | `:14eb` the attacks | 0x13C01 | the defender's recalculation `tpov_00ed:0c20` before trigger 0x0B; the backstab against the rear AC − **4** (PoR − 2); from behind (+0x0F > 1, the attacker in the defender's facing by `:29bc`, +0x12 > 4) the rear AC; after each hit an attacker out of play (a hit handler) loses that phase's attacks; an ammunition item of count 0 and type 0x64 takes both phases' attacks; an attacker out of play is done |
 | `:0192` the damage | 0x1298C | the backstab multiplier: ((thief level + old thief level × `tpov_00fe:13d1`) − 1, as an unsigned word, shr 2, low byte) + 2 (level 0 → 1); triggers 4 / 5 |
-| `:0318` the hit | 0x12AF4 | damage > 0 clears the defender's cast allowed and removes the spell it was casting from **the defender's** 84 memorised slots (`tpov_00ed:1520`; PoR removes it from the current creature, the attacker); a dropped creature loses the 19 effects at DS:0A32 (`tpov_00e3:15ab`; PoR 16), and with effect 0x4D and NPC byte 0xB3 goes to the party side (+0x197 = 0): 0x4D's handler `tpov_0064:17b3` is the only one that pairs the two (it turns its carrier on its own side in a fight, hostile XOR 1, and gives an NPC byte below 0x80, a party member's, 0xB3; `cotab-spells.md` §10), so this is a party member who dropped while turned: back on the party's side for the fight's end (`tpov_00e3:15ab` read s117; a monster's or an NPC's byte becomes 0xB2 and stays); trigger 0x0D; the map removal `tpov_0121:0e6f` only while still out of play |
+| `:0318` the hit | 0x12AF4 | damage > 0 clears the defender's cast allowed and removes the spell it was casting from **the defender's** 84 memorised slots (`tpov_00ed:1520`; PoR removes it from the current creature, the attacker); a dropped creature loses the 19 effects at DS:0A32 (`tpov_00e3:15ab`; PoR 16), and with effect 0x4D and NPC byte 0xB3 goes to the party side (+0x197 = 0): 0x4D's handler `tpov_0064:17b3` is the only one that pairs the two (it turns its carrier on its own side in a fight, hostile XOR 1, and gives an NPC byte below 0x80, a party member's, 0xB3; `cotab-spells.md` section 10), so this is a party member who dropped while turned: back on the party's side for the fight's end (`tpov_00e3:15ab` read s117; a monster's or an NPC's byte becomes 0xB2 and stays); trigger 0x0D; the map removal `tpov_0121:0e6f` only while still out of play |
 | `:28d7` the backstab | 0x14D6F | the old thief level counts with the second class active; **no off-hand test**; type 0x61 also allowed; the defender's size (+0xDE AND 0x7F) under 2; the direction `:29bc` |
-| `tpov_00e3:1245` the roll | 0x2BBA1 | the modifier cells $7F71 (party side) / $7F70 (`Fight.CotabPartyThac0Cell`); the cast's touch roll `tpov_00c2:0f7f` calls it too (`FightSpells.Resolve` takes `AttackRollCotab` on Curse). The path around it read whole (s117) and it is Core's order: per target the save (only with the table's save byte +8 set), then for a spell whose fixed range +2 is 0xFF (the entry of the spell being cast, DS:6FB1, not the routine's own id) the target's recalculation `tpov_00ed:0c20`, trigger 0x0B, the roll against the target's AC byte +0x19A with the current creature DS:6520 as attacker; a miss zeroes the damage for this **and every later** target and counts as saved; then the damage `1fba` and the effect `22e1`. Run under emulation by the spell oracle's `routine` / `cast` kinds (the roll and its cells for real, `cotab-spells.md` §11, §13) |
+| `tpov_00e3:1245` the roll | 0x2BBA1 | the modifier cells $7F71 (party side) / $7F70 (`Fight.CotabPartyThac0Cell`); the cast's touch roll `tpov_00c2:0f7f` calls it too (`FightSpells.Resolve` takes `AttackRollCotab` on Curse). The path around it read whole (s117) and it is Core's order: per target the save (only with the table's save byte +8 set), then for a spell whose fixed range +2 is 0xFF (the entry of the spell being cast, DS:6FB1, not the routine's own id) the target's recalculation `tpov_00ed:0c20`, trigger 0x0B, the roll against the target's AC byte +0x19A with the current creature DS:6520 as attacker; a miss zeroes the damage for this **and every later** target and counts as saved; then the damage `1fba` and the effect `22e1`. Run under emulation by the spell oracle's `routine` / `cast` kinds (the roll and its cells for real, `cotab-spells.md` section 11, section 13) |
 
 **The helpless defender** (`tpov_00ed:0bdb`: any of the four effects DS:27CC): the attacker's phase byte (combat +4)
 steps down while the attacker's attacks byte +0x19B + phase is 0, with no lower bound (`:14eb`'s else branch, read
@@ -574,7 +574,7 @@ cursor keys at its menu (Core `FightMenu.Cotab.cs`). **Run under the oracle s124
   (0xFF, 1, 0, 1). The cast's aim `:201c` passes attack mode 0 and creature target = spell ≠ 0x53. With 0, the Aim
   menu `:3027` offers no Target outside attack mode, and the walk `:3395` offers none on a creature (a bare square in
   square mode still is). Core: `FightMenu._cotabAimTakesCreature`, set by `AimSpell`. 0x53 is 83, Dimension Door
-  (`cotab-spells.md` §15).
+  (`cotab-spells.md` section 15).
 - The key dispatch (`FightMenu.CotabAimKey`): N, P, M, T, C as PoR's. An extended key in the set CS:0x3B05 (the eight
   cursor scan codes, and so the digits 1–4 and 6–9 through DS:279F) goes to the walk. The walk then starts on the
   candidate and reads its own keys; the key is not a step. The loop ends on a key in CS:0x3AE5 (Escape, E). The
@@ -696,9 +696,9 @@ and leave the same done, result, records, combat records, arena, items, effects,
   while DS:759C is set (`CotabItemHandler`). No difference from Core found. (With DS:4FD3 ≠ 5 the oracle's death
   leaves the map as it is: the removal is the fight's.)
 - Curse's handler table (DS:6FC4, built by `tpov_0064:2ad8`) is read whole and matched under emulation
-  (`cotab-spells.md` §10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
+  (`cotab-spells.md` section 10, `cotab_handler_oracle.py`): every id runs Curse's own routine, or Core's PoR handler where
   Curse runs the same code; the eight ids `tpov_0064:2ad8` leaves alone are the monsters' specials that
-  `tpov_00c2:658f` sets, ported with the rays 0x57 (s110, §10 "The specials").
+  `tpov_00c2:658f` sets, ported with the rays 0x57 (s110, section 10 "The specials").
 - (Settled since.) What fills the cloud lists: Curse's own Stinking Cloud and Cloud Kill, ported (`cotab-spells.md`
-  §14, §15; `EffectHandlers.CotabClouds` / `CotabClouds2`). Handler 40 still ends a cloud as PoR's when Curse's list
+  section 14, section 15; `EffectHandlers.CotabClouds` / `CotabClouds2`). Handler 40 still ends a cloud as PoR's when Curse's list
   has no match.

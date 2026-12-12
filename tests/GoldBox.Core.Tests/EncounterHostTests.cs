@@ -417,6 +417,22 @@ public class EncounterHostTests
         Assert.Equal(4, s.Monsters.Count); // CLRMON does not remove them
     }
 
+    [Fact]
+    public void Script_init_sets_the_icon_slot_back_to_8()
+    {
+        // GAME.OVR 0x76C3 (script init 0x7689): DS:6F83 := 8, the same store as CLRMON's, so a run without CLRMON
+        // starts its icons at slot 8 again.
+        var rig = new Rig(new EclAsm()
+            .Op(EclOpcodes.LoadMon, Imm8(2), Imm8(0), Imm8(5))
+            .Op(EclOpcodes.Exit));
+        for (int i = 0; i < 5; i++)
+            rig.Inner.RandomValues.Enqueue(0);
+        rig.Run();
+        Assert.Equal(9, rig.Host.State.IconSlot);
+        rig.Vm.InitScript();
+        Assert.Equal(8, rig.Host.State.IconSlot);
+    }
+
     /// <summary>A vault that leaves money in the pool (<c>vault.dat</c> loaded into DS:87AC).</summary>
     private sealed class VaultRunner : ICombatRunner
     {
@@ -702,7 +718,7 @@ public class EncounterHostTests
     [Fact]
     public void Sotsbs_combat_cuts_the_sound_around_its_unit_loads_as_curses_does()
     {
-        // tpov_0050:1a60 (s154, sound.md §9.3): the same command 255 / install CS:00CB brackets as Curse's COMBAT.
+        // tpov_0050:1a60 (s154, sound.md section 9.3): the same command 255 / install CS:00CB brackets as Curse's COMBAT.
         var sotsb = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13);
         var log = new GoldBox.Core.Sound.SoundLog();
         sotsb.Host.Sound = log;
@@ -782,7 +798,7 @@ public class EncounterHostTests
     [Fact]
     public void Picture_sets_the_close_up_flag_and_255_rearms_the_animation_only_when_it_redraws()
     {
-        // DS:84E0 / 84E1 (por-art-formats.md §3): PICTURE sets 84E0 (0x15F8); a head + body clears 84E1 (0x79E7);
+        // DS:84E0 / 84E1 (por-art-formats.md section 3): PICTURE sets 84E0 (0x15F8); a head + body clears 84E1 (0x79E7);
         // PICTURE 255 redraws, clears 84E0 and sets 84E1 only while a picture or the sprite is up (0x1667–0x1684).
         var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit));
         var m = rig.Memory;

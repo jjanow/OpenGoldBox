@@ -27,8 +27,8 @@ public sealed partial class FightSpells
     /// (the human dual-class's old class counts, 0 or 1). Cleric (+0x109) and magic-user (+0x10E) 0, paladin (+0x10C)
     /// under 9 and ranger (+0x10D) under 8 → 6. Else by casting class: 0 → the larger of cleric + old cleric × a and
     /// paladin + old paladin × a − 8; 1 → ranger + old ranger × a − 7, below 1 → 0; 2 → the larger of magic-user + old
-    /// magic-user × a and ranger + old ranger × a − 8; 3 → 12; another class → 0 [?] (the program leaves its local
-    /// unset; no table entry has one). With an item in use (DS:757D) any class but 3 → 6.
+    /// magic-user × a and ranger + old ranger × a − 8; 3 → 12; another class → 0 (rule (b) stack residue: the program
+    /// leaves its local unset; no table entry has one, so play never meets it). With an item in use (DS:757D) any class but 3 → 6.
     /// </summary>
     public static byte CotabCasterLevel(EclCharacter? cur, byte castClass, bool usingItem)
     {

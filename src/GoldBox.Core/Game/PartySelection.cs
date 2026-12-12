@@ -17,7 +17,7 @@ public static class PartySelection
     /// current member (nil) that is the last member (its link is nil); a current member not in the list ends the walk
     /// on nil, so none is current. End (0x4F): the current member's next, or the head when it is the last. Any other
     /// key: the head (the camp, Magic, Alter, Order, the HMENU helper and the command line pass every extended key).
-    /// [?] End with no current member reads the link at 0000:0104 (the interrupt table): not modelled, nothing changes.
+    /// (b) degenerate: End with no current member reads the link at 0000:0104 (the interrupt table): not modelled, nothing changes.
     /// </summary>
     public static void Select(EclParty party, byte key)
     {

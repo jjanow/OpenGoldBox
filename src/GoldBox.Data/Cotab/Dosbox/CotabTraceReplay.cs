@@ -9,12 +9,12 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Data.Cotab.Dosbox;
 
 /// <summary>
-/// A forward-step key in Curse's command loop (cotab-ecl.md §7): vector 0, then the program's step to
+/// A forward-step key in Curse's command loop (cotab-ecl.md section 7): vector 0, then the program's step to
 /// (<see cref="X"/>, <see cref="Y"/>, <see cref="Facing"/>) (the square seen on screen after the key; the step itself
 /// is program code), then vector 1. A refused step gives the square the party stood on. The wall ahead and the event
 /// byte come from the current map (<c>GEO&lt;disk&gt;</c> block $4BC5). <see cref="LeavesMap"/> sets the edge cell
 /// $7ED5 before vector 0. The command loop is the engine's (<see cref="EclVm.RunStepCommand"/>). Curse's step
-/// (<c>tpov_0099:0b80</c>) and edge rule (<c>:0765</c>, <see cref="EclVm.ForwardKey"/>) are read (cotab-ecl.md §7); the
+/// (<c>tpov_0099:0b80</c>) and edge rule (<c>:0765</c>, <see cref="EclVm.ForwardKey"/>) are read (cotab-ecl.md section 7); the
 /// scenario still gives the square and the edge, as the trace shows them.
 /// </summary>
 public sealed record CotabStepAction(byte X, byte Y, byte Facing, bool LeavesMap = false) : CaptureAction;
@@ -25,7 +25,7 @@ public sealed record CotabTurnAction(byte Facing) : CaptureAction;
 /// <summary>
 /// The camp key (Encamp) through the engine's command loop (<see cref="EclVm.RunCampCommand"/>): vector 2, the camp
 /// (program code: <see cref="Interrupted"/> says whether a rest was interrupted), then vector 3 when it was. A NEWECL
-/// there is followed as <c>tpov_003c:3758</c> does: at the next key (cotab-ecl.md §7).
+/// there is followed as <c>tpov_003c:3758</c> does: at the next key (cotab-ecl.md section 7).
 /// </summary>
 public sealed record CotabCampAction(bool Interrupted) : CaptureAction;
 
@@ -168,8 +168,8 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
         {
             if (afterInit)
                 map = Map(memory) ?? map;
-            // [?] No map read yet (a save whose Load skipped the map): the map buffer's content was not read; the
-            // traces (mapless_35) show an event byte with bit 7 clear there, so 0 is used.
+            // No map read yet (a save whose Load skipped the map): the map buffer holds what was there before (rule
+            // (b), a test tool's stale buffer); the traces (mapless_35) show an event byte with bit 7 clear there, so 0 is used.
             return map is null ? (byte)0 : (byte)map.Event(memory.Position.X, memory.Position.Y);
         };
         int next = 0;
@@ -229,7 +229,8 @@ public sealed class CotabTraceReplay(string fixturesDir, PorGameDirectory game)
                             mem.Position.X = st.X;
                             mem.Position.Y = st.Y;
                             mem.Position.Facing = st.Facing;
-                            // The map in memory (none after a Load that skipped it: walls and events read 0 [?]).
+                            // The map in memory (none after a Load that skipped it: walls and events read 0, rule (b) stale
+                            // buffer of the trace tool).
                             mem.Position.WallAhead = (byte)(map?.Wall(st.X, st.Y, st.Facing) ?? 0);
                             mem.Position.EventByte = (byte)(map?.Event(st.X, st.Y) ?? 0);
                         }, st.LeavesMap); // $7ED5 from the trace (the rule: EclVm.ForwardKey)

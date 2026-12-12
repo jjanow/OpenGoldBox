@@ -117,6 +117,24 @@ public class CotabFightViewTests
     }
 
     [Fact]
+    public void A_por_ai_step_keeps_the_cursor_box_unless_the_icons_side_changes()
+    {
+        // PoR 0xB3B2 → 0x31232(0, 0, new facing) (read s173): the footprint's ground (and the box on it) is drawn again
+        // only when old facing shr 2 differs from the new one's; else the icon is drawn over the cell as it is.
+        var r = new Rig();
+        r.PutDragon(5, 5);
+        r.Chooser.Attach(r.Fight);
+        r.View.ViewX = 2;
+        r.View.ViewY = 2;
+        r.Fight.Record(r.Dragon)[CombatRecord.Facing] = 2;
+        r.View.Cursor = (5, 5);
+        r.Fight.State.StepFaced!(r.Dragon, 0);   // 0 → 2: the same side
+        Assert.Equal((5, 5), r.View.Cursor);
+        r.Fight.State.StepFaced!(r.Dragon, 6);   // 6 → 2: the side changed
+        Assert.Null(r.View.Cursor);
+    }
+
+    [Fact]
     public void A_curse_ai_step_is_held_for_its_machine_time_seen_or_not()
     {
         // No wait in the program and none in its sound command: each step of an AI creature takes the step's

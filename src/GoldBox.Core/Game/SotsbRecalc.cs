@@ -15,7 +15,7 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public sealed class SotsbRecalc
 {
-    /// <summary>DS offsets of the tables the routines read (docs/re/sotsb-program-tables.md §4).</summary>
+    /// <summary>DS offsets of the tables the routines read (docs/re/sotsb-program-tables.md section 4).</summary>
     public const int Thac0 = 0x4C0C, ClassItemBits = 0x4C92, ThiefBase = 0x4CAD, ThiefRace = 0x4D3D, ThiefDex = 0x4D48,
         ClericGain = 0x50A1, PaladinGain = 0x52D2, RangerGain = 0x538D, MageGain = 0x5448, Saves = 0x5592,
         SavesSecond = 0x57AE, Spells = 0x449D, SpellCount = 0x75, ItemTable = 0x7524, ItemTableSize = 0x800;
@@ -77,7 +77,7 @@ public sealed class SotsbRecalc
         {
             if (c.Record.Length == EclCharacter.SotsbRecordSize)
                 return true;
-            vm.Diagnostics.Add($"[?] {routine} skipped: {c.Name} has a {c.Record.Length}-byte record, not SotSB's 439");
+            vm.Diagnostics.Add($"(b) not a SotSB record (a test or another game's record): {routine} skipped: {c.Name} has a {c.Record.Length}-byte record, not SotSB's 439");
             return false;
         }
         vm.SotsbStatRecalc = c =>
@@ -237,7 +237,8 @@ public sealed class SotsbRecalc
         r[0x1AB] = (byte)(f[0] + f[1] + f[2] + f[3] + f[4]);
         r[0x1AC] = (byte)(f[4] + f[2] + f[3] - 2);
         if ((S(r[0x113]) < 1 && S(r[0x114]) < 1 && S(r[0x115]) < 1
-             // the program tests 0x11A three times (not 0x11A, 0x11B, 0x11C) [?] a slip in the source
+             // the program tests 0x11A three times (not 0x11A, 0x11B, 0x11C), a slip in the
+             // source: names only, ported as computed (matched under the recalculation oracle)
              && (S(r[0x11A]) < 1 || !SecondClassActive(r)))
             || r[0x6B] == 0 || r[0x6B] == 7)
             r[0xE6] = 1;
@@ -343,8 +344,8 @@ public sealed class SotsbRecalc
         _ => 0,
     };
 
-    /// <summary><c>tpov_0151:11fe</c>, the strength code (<see cref="Carrying.StrengthCode"/>; `[?]` the stray stack
-    /// byte for Str above 25 or exceptional Str above 100: 0 here).</summary>
+    /// <summary><c>tpov_0151:11fe</c>, the strength code (<see cref="Carrying.StrengthCode"/>; the stray stack
+    /// byte for Str above 25 or exceptional Str above 100: rule (b) stack residue, 0 here).</summary>
     private static int Code(EclCharacter c) => Carrying.StrengthCode(c) ?? 0;
 
     /// <summary><c>tpov_0151:1296</c>: the to-hit bonus of Strength, 0 unless 0x12A ≠ 0.</summary>
@@ -606,7 +607,7 @@ public sealed class SotsbRecalc
 
     /// <summary><c>tpov_0164:07f9</c>: the five saves 0xE8..0xEC = the lowest table value (DS:5592 + 0x5A k + 5 level +
     /// save) over the classes with a level above 0, and the thief row DS:57AE at the level 0x11E when 0x11E &lt; 0x117
-    /// `[?]`; the first save gets the Constitution bonus (Con 4..6 +1, 7..10 +2, 11..13 +3, 14..17 +4, 18 +5) when a
+    /// (names only, ported as computed: the test's intent unread, matched under the oracle); the first save gets the Constitution bonus (Con 4..6 +1, 7..10 +2, 11..13 +3, 14..17 +4, 18 +5) when a
     /// readied item has special 0x86 (+0x3E above 0x80, low bits 6; the first such item decides), and +1..+4 for Con
     /// 19..25.</summary>
     internal void SavesOf(EclCharacter c)

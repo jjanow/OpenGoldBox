@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// The data of PoR's PC-speaker / Tandy sound driver (docs/re/sound.md §2), as the importer reads it from the player's
+/// The data of PoR's PC-speaker / Tandy sound driver (docs/re/sound.md section 2), as the importer reads it from the player's
 /// START.EXE: the driver's data bytes (song tables, note tables, LFO waveforms, tune streams and envelopes) placed at
 /// their offset in the driver's code segment, plus the offsets the driver's code uses. Stream, envelope and LFO
 /// pointers inside the bytes are offsets in that segment, so the bytes are kept as they are, like ECL bytecode.

@@ -313,7 +313,10 @@ Escape. View then comes back on Items (the cell is 1) and only the money lines a
 its old encumbrance. **D** (3000 cycles): camp (save A, Encamp; V, I, Return, End, Home, keypad End, '.',
 Escape, D, Escape, D, Return, 1, Return, Escape, E) every page frame equal, 14 of 27
 Client frames in all (the misses are the camp screen's help lines and fire phase and one Client frame between the camp
-menu and the page); party menu (`unstarted` slot C, the same keys bar the camp's) 13 of 13; shop (slot F: V, I, '.', End, Escape, D,
+menu and the page; the fire's phase: only the menu routine 0x2CC8C animates (439c:03bd, read s173: the clock is taken at its entry,
+the frame index DS:6ABF is a global it steps), so a typed message or a page holds the current frame and the next menu
+keeps it and restarts the clock; the Client does the same (`PictureAnimation`: it ticks only under an animating menu,
+restarts the clock at each one, and the camp picture stays the same object while camping, so the frame is kept)); party menu (`unstarted` slot C, the same keys bar the camp's) 13 of 13; shop (slot F: V, I, '.', End, Escape, D,
 Escape, E; Ready Trade Drop Halve Join Sell Id Exit) 7
 of 10 (help lines twice, the same transient). Client: `TradeContext.ItemsPage` / `Coins` (`PartyMenuFlow.ItemsPage` /
 `Coins`, `CharacterPageRequest`, drawn by `PartyMenuScreen` with `PageChrome`, the fight's page code; `ItemsPages`
@@ -530,8 +533,10 @@ W): an item not readied → the must-be-readied message on row 24 (START 0x2233)
 0x3D > 0 with kind 0x3E < 0x80 → the item use 0x22AC4 with the page's done (0 here); afterwards done := 0 (0x22351), so
 the Items page stays. 0x22AC4: DS:6DBF := 0; a scroll: DS:6B80 := the item and the spell from its list (0x239D6
 mode 2, action Cast; the row's byte AND 0x7F; none → nothing); else power item: DS:6DBF := 1, spell = power (above
-0x38: − 0x17), then its message: START 0x16EC(user, the uses-an-item words, 10, no pause), the item label and name
-through START 0xFE2 at row 22 `[?]` (exact placing not read), PauseOnly, START 0x2383. Then DS:6DBF := 1 and the cast
+0x38: − 0x17), then its message: START 0x228C(0, 10, the uses-an-item words, user) (START 0x16EC's line), the item's name
+(read s173, 3886:1a8a: outside a fight no label, START 0xFE2(draw, row 22, column 1,
+colour 10); in a fight the label GAME.OVR 0x22ABE at (23, 0) through START 0x76B6 and the name at (23, 5)), PauseOnly,
+START 0x2383. Then DS:6DBF := 1 and the cast
 0x27C38(spell, the user's 0x10F, announce 0, var done), DS:6DBF := 0. Done → a scroll loses the spell (0x2A2A2), a
 charged stack one item, a single item one charge (none left: it leaves the list, START 0x20A9). Casting level 6, no
 memorised copy used. Core `CampCast.UseItem`; Client `CampScreens.UseItem` from `CharacterView`'s Items page.
@@ -571,8 +576,10 @@ the pause is the game-speed delay with rows 18–22 cleared after it, never a ke
 while DS:4A00 is set, which in the camp means after the start-up or a fight with no PRINT or ENCMENU since (view3d.md
 "Typing state"); the Client's camp prints through `ClientPlayer.Text`, which follows it. A camp cast's damage and effect
 texts go through 0x2B8B, whose out-of-fight branch is START 0x228C(creature, text cut to 40, colour 10, pause 1) and
-nothing else (run under emulation: `MessageProgramTests`). `[?]` The other messages of a camp cast (healing, the spells'
-own) are still listed in our words.
+nothing else (run under emulation: `MessageProgramTests`). The other messages of a camp cast, read s173: Cure Light
+Wounds' healed words through START 0x2EEA (**D** below), spells 58 and 62 their own copy of the healed words (GAME.OVR
+0x29E5B, 0x29FDE) through START 0x2B8B, as the 0x2C540 texts (Core `EffectHandlers.EffectMessage`, test
+`CampCastTests.Spells_58_and_62_…`); the routines' own lines are the program's texts (`CombatText.SpellMessage`).
 **D** (save A in camp, Brother Sean's Bless at speed 4 with DS:4A00 set; rows 17–23 compared pixel for pixel
 with the Client, every distinct frame): the spell list page stays up and the text box's frame is drawn over it at row
 17 (the redraw of START 0x16EC's camp branch); the cast message shows the caster's name (cyan) and the casts word
@@ -587,8 +594,8 @@ the one before, both wrapping (00BA:2D29, 2D57); E or Escape (0) clears the pick
 the set 00BA:2C1F (0x0D, 0x1B, 'E', 'S'), which the menu's Escape (0) is not: **Escape clears the pick and the menu
 comes again** with nobody lit (Select then ends with no target, Cast does nothing). With no pick, Home walks from the
 first member to the one whose next pointer is nil (the last); End reads the next pointer of a nil record, 0000:0104 (the
-INT 41h vector): no member, nobody lit, and a Select would cast on that address `[?]` (not tried; the Client keeps no
-pick there). DS:5D92 does not change. **D** (Brother Sean's Cure Light Wounds, End, End, S on Phineas): as read.
+INT 41h vector): no member, nobody lit, and a Select would cast on that address (not tried; settled by rule (b): a nil
+read of the vector table; the Client keeps no pick there). DS:5D92 does not change. **D** (Brother Sean's Cure Light Wounds, End, End, S on Phineas): as read.
 **D** (the same spell from save A's camp): Escape left the menu up with Brother Sean no longer lit; End then lit
 nobody; Escape, Home lit Phineas. Client: `CampScreens.PickTarget` (Escape: `CampScreens.Escaped`, the pick cleared
 and the menu again; test `CampEffectMessageTests.The_target_picks_escape_clears_the_pick_and_the_menu_goes_on`).
@@ -749,10 +756,13 @@ program writes DS:49FA, the view mode (0x1FF9D; `save-format.md`); `PorSaveGame.
 it from `EclMemory.ViewMode` and $49FC from `EclMemory.GameSpeed`; the Client's camp Save uses it. The bytes after
 each stem and unused name slots are written as zero (leftover memory in the program).
 
+## Camp screens and messages (s173)
+
+**D** (s173, cells of the camp's messages): save A, Encamp, Alter, Speed, Faster, Slower, Exit, Pics, Exit, Drop (the leaving message, the question), No (the relief message), Exit, Magic, Display, Exit, Exit, Save, Escape (the quit question), No; DOSBox-X `START STING`, EGA, 3000 cycles, the Client `--save A`, the same keys (`fight_frames.py grab`, one key list): all 214 Client frames are among DOSBox-X's once the camp picture (25–111, 27–111) is masked; 182 unmasked, the 32 others only the campfire's two-picture animation in the other phase (from the Drop's typing on).
+
 ## Open `[?]`
 
-- The camp Cast's other messages (healing, the spells' own; the damage texts are settled, "Effect messages outside a
-  fight").
-- Cell positions of the camp's messages other than the rest's (the Client keeps its own frame).
+- Settled s173: the cell positions of the camp's messages (walk above, "Camp screens and messages").
+- The campfire picture's two-frame animation phase after a typed message (seen in the s173 walk; timing, not read).
 - DOS's one-frame transients (the box frame drawn edge by edge, rows blanked before a name is typed, the camp screen
   drawn in bands by START 0x3379; 10–50 ms) are not reproduced.

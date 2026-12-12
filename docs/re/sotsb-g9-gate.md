@@ -190,7 +190,9 @@ and music items.
   flight; the grab's length is machine time (b).
 - **The scroll read's "oops!" line** (a 1d100 roll): the roll and the line are ported (`CampCast.UseItemSotsb`,
   `CombatPlayer`: CS:27B0); only the frame was not caught. Display.
-- **Memorize's list frame** (the list routine's argument 2, root:1d8e): not read; the Client keeps the rule. Display.
+- **Memorize's list frame** (the list routine's argument 2, root:1d8e): read s173: root:1ec1's frame plus the row-16
+  divider root:1a90(0x10), no row-2 rule; only Memorize's book list (`tpov_00e1:0e3d` :0f38) passes 2. Ported
+  (`SpellLists.NoTitleRule`). Display.
 - **Spell routines that push several lines** (or a bare "is "): keep Curse's text keys. Text, not play.
 - **Saves** (`sotsb-save.md`): the writer's gate `tpov_00f8:04f3` read (the disk gate: the save path's file test,
   insert-disk prompt, DOS error lines; machine side (b)); the camp save's game mode: the camp menu sets DS:67E7 = 2
@@ -297,7 +299,7 @@ s160: the clock (`IEclHost`, `AreaHost`), the save writer and roster stem (`Sots
 class bits, `CotabItemHandler`'s SotSB note, the HUD's next level. The rest left in Part B's files are, by class:
 
 - **Display**: `SotsbPictures` (layout branches DS:A4B8, root:19d0, CLEARBOX's flags), `AreaLoop`'s 88 × 88 view
-  draw, `PorGame.Sotsb`'s draws not wired, `Program.cs`'s lit entry, the menu-list frame (`PartyMenuFlow`), the
+  draw, `PorGame.Sotsb`'s draws not wired, (`Program.cs`'s lit entry: read s173, `cotab-frame.md`), the menu-list frame (`PartyMenuFlow`), the
   heal-list names' fallback (`VenueScreens.Sotsb`), `SotsbImporter`'s derived views (area names done s169) (the VM runs the
   scripts; the automap's stitched areas are a QoL item), the importer's "maps may miss what it loads" note.
 - **Sound and timing**: `SotsbMusic` / `ClientAudio.Sotsb` (CMS, Innovation, Covox: no synthesis; the AdLib ported s169), `SotsbTitle`'s

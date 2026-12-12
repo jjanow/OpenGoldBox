@@ -5,7 +5,7 @@ using GoldBox.Core.Tests.Support;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The cone's range word on the whole cast (docs/re/cotab-spells.md §15 step 3): the oracle kind "playercone" of
+/// The cone's range word on the whole cast (docs/re/cotab-spells.md section 15 step 3): the oracle kind "playercone" of
 /// <c>cotab/playercone-oracle.json</c> (<c>tools/scripts/cotab_spell_oracle.py --only playercone</c>) casts Fear (84),
 /// Cone of Cold (92) and item power 98 through <c>tpov_00c2:12e1</c> with the fight's pick <c>tpov_008d:2231</c> and its
 /// aim run for real (the player's Aim with scripted keys, or the computer's), the cast's flight too, and logs the word
@@ -54,7 +54,7 @@ public partial class CotabSpellProgramTests
             var places = k.GetProperty("places");
             if (aim == (places[0][0].GetInt32(), places[0][1].GetInt32()))
             {
-                own++; // aimed at the caster's own square: the empty path's stack byte (§15 step 2, [?]), not compared
+                own++; // aimed at the caster's own square: the empty path's stack byte (section 15 step 2; rule (b) stack residue), not compared
                 continue;
             }
             var r = Build(k, all => ConeMap(k, places, all));
@@ -70,7 +70,7 @@ public partial class CotabSpellProgramTests
             if ((ushort)(want * 2 + 1) < 0x100)
                 limited++;
             // the side direction's byte (the cone's BP − 0x76) as the flight left it, read with no creature on the
-            // middle line (§15 step 5)
+            // middle line (section 15 step 5)
             int wantDir = log.First(e => e[0].GetString() == "coneDir")[1].GetInt32();
             if (sp != 98 && r.Spells.CotabConeSideResidueAfterFlight(sp) != wantDir)
                 fails.Add($"{what}: side direction byte {r.Spells.CotabConeSideResidueAfterFlight(sp)} vs {wantDir}");
@@ -106,7 +106,7 @@ public partial class CotabSpellProgramTests
         Assert.All(new[] { 84, 92, 98 }, s => Assert.True(perSpell.GetValueOrDefault(s) >= 8, $"spell {s}: {perSpell.GetValueOrDefault(s)} cases"));
         Assert.True(limited > 0 && differ > 0, $"limited {limited}, differ with the fix {differ}");
         Assert.True(n >= 80, $"{n} cases ({own} aimed at the caster's square)");
-        // The side lines' direction with no creature on the middle line (§15 step 5): the program's stale byte is
+        // The side lines' direction with no creature on the middle line (section 15 step 5): the program's stale byte is
         // modelled and every such case compared above; the fix (the middle line's last step) changes some of them.
         Assert.True(unsetDir >= 20 && unsetFixDiffers > 0, $"side direction unset in {unsetDir} cases, the fix differs in {unsetFixDiffers}");
     }
@@ -115,7 +115,7 @@ public partial class CotabSpellProgramTests
         CotabData.Fixtures is { } d ? Path.Combine(d, "selfcone-oracle.json") : null;
 
     /// <summary>
-    /// A cone aimed at the caster's own square (docs/re/cotab-spells.md §15 step 2; oracle kind "selfcone", Aim >
+    /// A cone aimed at the caster's own square (docs/re/cotab-spells.md section 15 step 2; oracle kind "selfcone", Aim >
     /// Manual with the cursor on the caster): the path is empty, so the program walks the aim on with the bytes of
     /// its unset path, which the cast's zero-step flight left as 8 (no step): the aim stays, the middle line is
     /// empty, and the side lines go from the caster to the side points of the stale direction byte.

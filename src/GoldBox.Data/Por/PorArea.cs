@@ -27,7 +27,8 @@ public sealed class PorArea
     public EclRunResult EntryRun { get; }
     /// <summary>Host calls of the entry vector, as logged by the scripted host.</summary>
     public IReadOnlyList<string> EntryCalls { get; }
-    /// <summary>True when the script loaded no map and the map id was taken from the script id [?].</summary>
+    /// <summary>True when the script loaded no map and the map id was taken from the script id (this loader's fallback,
+    /// not the program's: it marks the guess for callers).</summary>
     public bool MapGuessed { get; }
     /// <summary>The party records the save names (null when entered without a save or the files are missing).</summary>
     public EclParty? Roster { get; }

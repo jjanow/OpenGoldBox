@@ -2,8 +2,8 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// SotSB's Delayed Blast Fireball (id 115, tpov_0113:5d90) and its third cloud list DS:8D8D (docs/re/sotsb-spells.md §10,
-// sotsb-party.md §4b), confirmed by sotsb_cast_oracle.py's fight cases (SotsbSpellProgramTests).
+// SotSB's Delayed Blast Fireball (id 115, tpov_0113:5d90) and its third cloud list DS:8D8D (docs/re/sotsb-spells.md section 10,
+// sotsb-party.md section 4b), confirmed by sotsb_cast_oracle.py's fight cases (SotsbSpellProgramTests).
 public sealed partial class FightSpells
 {
     /// <summary>[Test seam] The delay numbers the cast asks (<c>tpov_013c:02cc</c>), in order; the oracle answers them
@@ -11,7 +11,8 @@ public sealed partial class FightSpells
     public Queue<int>? SotsbNumbers { get; set; }
 
     /// <summary>The front end's number entry for Delayed Blast Fireball's delay, 0..50 tenths of a round
-    /// (<c>tpov_013c:02cc(10, prompt, 50)</c>); null: 0 `[?]` (the fireball goes off at once).</summary>
+    /// (<c>tpov_013c:02cc(10, prompt, 50)</c>); null (a host without a front end, rule (b); the
+    /// Client sets it): 0, the fireball goes off at once.</summary>
     public Func<EclCharacter, int>? SotsbAskDelay { get; set; }
 
     /// <summary>[Test seam] The bead as the program makes it (<see cref="SotsbDelayedBlast"/>'s original bugs): its
@@ -29,7 +30,7 @@ public sealed partial class FightSpells
             return 0;
         if (SotsbAskDelay is { } ask)
             return Math.Clamp(ask(caster), 0, 50);
-        Diag("[?] Delayed Blast Fireball: no delay entry wired; 0 taken");
+        Diag("(b) a host without that part (play wires it): Delayed Blast Fireball: no delay entry wired; 0 taken");
         return 0;
     }
 
@@ -69,7 +70,7 @@ public sealed partial class FightSpells
         EffectHandlers.AddEffect(cur, 0x64, (ushort)rounds, (byte)(low + number * 16), true);
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Delayed Blast Fireball needs the combat map");
+            Diag("(b) a host without that part (play wires it): Delayed Blast Fireball needs the combat map; skipped");
             return;
         }
         var (x, y) = bead.Cell(EffectHandlers.SotsbCloud3Cells, 1);

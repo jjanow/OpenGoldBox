@@ -234,6 +234,48 @@ public class HandlerMessageTests
     // ---- s30: revive 0x2C753, put-out-of-play 0x2BDF0, handler texts once raised as Other -----------------------
 
     [PorFact]
+    public void Unlinking_first_gives_the_program_order_result_for_every_id_that_path_removes()
+    {
+        // spells-effects.md "Removal" (audit s173): FightRules.RemoveFirstEffect unlinks before the handler runs, the
+        // program (0x2AF10) after it. For the ids of 0x2BEF4 (DS:0C14), the morale pair (0x2BF2B) and invisibility
+        // (0x2BEBC) no removal handler reads its own record, so both orders leave the same creature, list and messages.
+        // A second record of the id stays behind the first, so a handler looking up its own id would see a difference.
+        // The drop's ids run on a dropped creature (out of play: dead 6, unconscious 4, dying 5), the others on one in
+        // play. 0x20 only on a dead one: only an animated creature carries it, and the attack leaves it dead whenever it
+        // drops (START 0x2DC8). (Handler 32 on a creature not yet dead with two 0x20 records would differ: there the
+        // original frees the first record twice, the boar's runtime error 204.)
+        var cases = FightRules.DroppedEffects.SelectMany(id => new byte[] { 6, 4, 5 }
+                .Where(s => s == 6 || id != 0x20).Select(s => (id, s)))
+            .Concat(MonsterAi.MoraleEffects.Append(FightRules.InvisibilityEffect).Select(id => (id, (byte)0)));
+        foreach (var (id, status) in cases)
+            {
+                bool dropped = status != 0;
+                (byte[] Record, string Effects, string Log) Run(bool unlinkFirst)
+                {
+                    var r = Setup(new Script(), 0x01, 11);
+                    if (dropped)
+                        (r.B[FightRules.InPlay], r.B[FightRules.Status]) = (0, status);
+                    r.B[0x14] = 16; // Constitution, for handler 7
+                    EffectHandlers.AddEffect(r.B, id, 30, 0x11, true);
+                    EffectHandlers.AddEffect(r.B, 0x0E, 0, 0, false);
+                    EffectHandlers.AddEffect(r.B, id, 40, 0x22, true);
+                    r.Log.Clear();
+                    if (unlinkFirst)
+                        FightRules.RemoveFirstEffect(r.B, id, r.Fx);
+                    else
+                        r.Fx.RemoveEffect(r.B, id);
+                    return ((byte[])r.B.Record.Clone(), string.Join(";", r.B.Effects.Select(Convert.ToHexString)),
+                        string.Join(";", r.Log));
+                }
+                var first = Run(true);
+                var program = Run(false);
+                Assert.True(first.Record.AsSpan().SequenceEqual(program.Record), $"id {id} status {status}: record");
+                Assert.Equal(program.Effects, first.Effects);
+                Assert.Equal(program.Log, first.Log);
+            }
+    }
+
+    [PorFact]
     public void A_wild_boar_gets_back_up_once_then_falls_dead_when_its_borrowed_time_ends()
     {
         // MON6SPC / MON8SPC block 120 (the wild boar) carries 0x63 permanently, the only source of 0x63 (s30). Handler 99

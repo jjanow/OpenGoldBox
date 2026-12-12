@@ -138,7 +138,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 || (!viewPages && r is TextRequest or ChoiceRequest or KeyRequest && _background is not null and not IconRequest)
                 // the hall's View → Trade: the pick on START 0x3379 case 0 (the party list only, no hall menu under it;
                 // DOSBox-X s68, the hall of slot C), drawn here as on the party menu
-                || (flow.PickScreen && r is ChoiceRequest { PartySelect: true } or DelayRequest or KeyRequest))
+                || (flow.PickScreen && r is ChoiceRequest { PartySelect: true } or DelayRequest or KeyRequest)
+                // the hall's timed lines (Train's "Congratulations..." over the "will become" page, its refusals): the
+                // start menu's own screen (DOSBox-X s173, Curse's hall in Tilverton), not the area's view under it
+                || (r is DelayRequest && flow.Hall.Message is not null))
                 return false;
             _switched = true;
             host.Pop();
@@ -1052,7 +1055,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     }
 
     /// <summary>SotSB's character page <c>tpov_0100:0041</c> in its frame <c>root:1e40</c> (<see cref="SotsbSheet"/>);
-    /// no portrait window `[?]` (the routine draws none).</summary>
+    /// no portrait window: the routine draws none (run whole under the s157 oracle, sotsb-town.md Y2; its frame has no
+    /// portrait box, sotsb-start-menu.md's frame table).</summary>
     private void DrawSotsbSheet(IndexedFrame f, GoldBox.Data.Module.LineFrameDocument line, EclCharacter c, int? field, bool hideName)
     {
         SotsbFrame.CharacterPage(f, line);

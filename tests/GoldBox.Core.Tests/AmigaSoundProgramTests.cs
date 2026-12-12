@@ -152,6 +152,60 @@ public class AmigaSoundProgramTests
         Assert.Equal(2, d.Cues[^1]); // the battle song
     }
 
+    /// <summary>Keeps each channel's last AUDxLC and AUDxLEN.</summary>
+    private sealed class SampleRanges : IPaulaRegisters
+    {
+        public readonly int[] Start = [-1, -1, -1, -1], Words = new int[4];
+
+        public void Word(int register, int value)
+        {
+            if (register is >= 0xA0 and < 0xE0 && (register & 0xF) == 4)
+                Words[(register - 0xA0) >> 4] = value & 0xFFFF;
+        }
+
+        public void Long(int register, int address)
+        {
+            if (register is >= 0xA0 and < 0xE0 && (register & 0xF) == 0)
+                Start[(register - 0xA0) >> 4] = address;
+        }
+    }
+
+    /// <summary>
+    /// Every sample a song points Paula at lies inside the music data hunk (sound.md section 5), but the one-shot
+    /// instruments' repeat part of voices 1..3: a one-word loop at chip address 0 or 2 (the program's silence pointer
+    /// indexed by voice × 4). Those two bytes of low memory are zeros under Kickstart 1.3
+    /// in FS-UAE, and the player plays them as 0 (<see cref="AmigaMusicPlayer.SampleAt"/>): rule (b).
+    /// </summary>
+    [AmigaOracleFact]
+    public void Every_songs_samples_lie_in_the_data_hunk()
+    {
+        int length = Image.Value.Music.Length;
+        var outside = new SortedSet<string>();
+        for (int song = 1; song <= 7; song++)
+        {
+            var regs = new SampleRanges();
+            var p = new AmigaMusicPlayer(Image.Value, regs);
+            p.PlaySong(song);
+            for (int t = 0; t < 50 * 180; t++)
+            {
+                p.Tick();
+                for (int ch = 0; ch < 4; ch++)
+                {
+                    if (regs.Start[ch] < 0)
+                        continue;
+                    int o = regs.Start[ch] - AmigaMusicPlayer.Base;
+                    if (o < 0)
+                        outside.Add($"{regs.Start[ch]:x}+{regs.Words[ch]}");
+                    else
+                        Assert.True(o + 2 * regs.Words[ch] <= length,
+                            $"song {song} tick {t} channel {ch}: {o:x} + {regs.Words[ch]} words");
+                }
+            }
+        }
+        Assert.NotEmpty(outside);
+        Assert.All(outside, x => Assert.Contains(x, new[] { "0+1", "2+1" }));
+    }
+
     [AmigaOracleFact]
     public void Every_song_writes_what_the_program_writes()
     {

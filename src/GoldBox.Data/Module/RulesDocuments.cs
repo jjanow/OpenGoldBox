@@ -1,6 +1,6 @@
 namespace GoldBox.Data.Module;
 
-// The decoded rules tables (docs/module-format.md §12): one file per table group, each a named-field view of a byte
+// The decoded rules tables (docs/module-format.md section 12): one file per table group, each a named-field view of a byte
 // range of the program's data segment. Every file names its rules profile and, per table, the DS offset the program
 // indexes it from (the "base"; cells sit at base + the program's index arithmetic). A file owns only the cells whose
 // meaning is settled; the rest of the data segment stays in rules/program.json, which the engine reads first and then
@@ -61,9 +61,11 @@ public sealed record SpellEntry
 
 /// <summary>
 /// <c>rules/experience.json</c>: experience needed for each level (DS:409B in v1.3, class × 0x38 + level × 4, signed
-/// dwords). Only levels 2..9 are decoded: the program reads the table for levels above 1, the cells of levels 0 and 1 are
-/// other data `[?]`, and a class's cells for levels 10..13 hold other tables (the cleric and magic-user spell slots in
-/// <c>levelStats.json</c>) and stay in <c>program.json</c>. −1 marks a level the class does not reach in PoR `[?]`.
+/// dwords). Only levels 2..9 are decoded: the program reads the table for levels above 1 only, so the cells of levels 0
+/// and 1 are never read as experience, and a class's cells for levels 10..13 hold other tables (the cleric and magic-user
+/// spell slots in <c>levelStats.json</c>) and stay in <c>program.json</c>. −1 is the stored value past PoR's level
+/// limits (cleric and magic-user above 6, fighter above 8) and for the classes PoR gives no player (druid, paladin,
+/// ranger, monk): the v1.3 table read s173.
 /// </summary>
 public sealed record ExperienceDocument : IRulesDocument
 {
@@ -87,7 +89,8 @@ public sealed record ExperienceClass
 /// <summary>
 /// <c>rules/levelStats.json</c>: the tables of the level-stats routine GAME.OVR 0x2AA87 (docs/re/spells-effects.md
 /// "Level stats"). Each table keeps the base the routine indexes from; the decoded rows are the ones PoR's classes,
-/// levels and races reach. Rows outside them read other tables' bytes, as the program does `[?]`.
+/// levels and races reach. Rows outside them read other tables' bytes, as the program does (a machine read past the
+/// table, rule (b); no PoR class, level or race reaches them).
 /// </summary>
 public sealed record LevelStatsDocument : IRulesDocument
 {
@@ -97,7 +100,7 @@ public sealed record LevelStatsDocument : IRulesDocument
     /// Curse DS:3E3A, class × 13, levels 0..12).</summary>
     public required Thac0Table Thac0 { get; init; }
     /// <summary>Cleric spell slots (DS:40BC, level × 3 + spell level 1..3): levels 2..6. Null for a game whose slot
-    /// tables are not PoR's (Curse: four tables of increments, docs/re/cotab-program-tables.md `[?]`).</summary>
+    /// tables are not PoR's (Curse: four tables of increments, decoded s117 in docs/re/cotab-program-tables.md).</summary>
     public SpellSlotTable? ClericSlots { get; init; }
     /// <summary>Magic-user spell slots (DS:41D4, as the cleric's): levels 2..6; null as <see cref="ClericSlots"/>.</summary>
     public SpellSlotTable? MageSlots { get; init; }
@@ -118,7 +121,7 @@ public sealed record LevelStatsDocument : IRulesDocument
     /// <summary>Curse's spell-slot tables (the level-stats routine <c>tpov_00fe:000f</c>): per casting class the slots
     /// gained at each level (DS offset + level × 5 + spell level 1..5; the routine adds the rows of every level up to
     /// the class level to the record's slot counts). Null for PoR (its tables are totals: <see cref="ClericSlots"/>).
-    /// docs/re/cotab-program-tables.md §4.</summary>
+    /// docs/re/cotab-program-tables.md section 4.</summary>
     public List<SlotGainTable>? SlotGains { get; init; }
     /// <summary>Curse's magic-user slot rows DS:44AB as its item handler <c>tpov_00af:1b04</c> reads them (kind 1
     /// unreadied: row = level × 5, columns 1..5, increments; 641 bytes, every row a signed level reaches, so the bytes
@@ -351,7 +354,7 @@ public sealed record RandomItemEntry
 /// <summary>
 /// <c>rules/creation.json</c> (Curse, SotSB): the race / class list the character creation and the training hall index
 /// with the record's race (base + race × 14: a count, then that many class-combination ids; docs/re/cotab-program-tables.md
-/// §4, sotsb-program-tables.md §3). Races <see cref="FirstRace"/>..<see cref="LastRace"/> (Curse) or the profile's
+/// section 4, sotsb-program-tables.md section 3). Races <see cref="FirstRace"/>..<see cref="LastRace"/> (Curse) or the profile's
 /// <c>CreationLastRace</c> (SotSB 6), in the game's own race codes (SotSB 1 = Elf, Curse 1 = Dwarf); race 0's row is
 /// other data.
 /// </summary>
@@ -405,7 +408,7 @@ public sealed record TempleEntry
 /// <c>rules/combatMap.json</c>: the combat map's tables (docs/re/combat-map.md "Tables"; Core <c>CombatTables</c>), at
 /// the v1.3 DS offsets the code uses. PoR: terrain entries 64 and 65 (read by the program) are icon size 0's cells, which
 /// no caller reads; both stay in <c>program.json</c>. Curse (<c>cotab-1.3</c>): terrain 0..65, since its wilderness
-/// arena plots the fords 64 and 65 (docs/re/cotab-program-tables.md §3), and the two tables only Curse's arena builders
+/// arena plots the fords 64 and 65 (docs/re/cotab-program-tables.md section 3), and the two tables only Curse's arena builders
 /// read, <see cref="FeatureSteps"/> and <see cref="WildernessClasses"/>. The wilderness terrain (DS:3648) is the overland
 /// tile table, owned by <c>rules/overland.json</c> (<see cref="OverlandDocument"/>), so it is not repeated here.
 /// </summary>

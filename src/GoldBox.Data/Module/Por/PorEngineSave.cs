@@ -9,7 +9,7 @@ using GoldBox.Data.Games;
 namespace GoldBox.Data.Module.Por;
 
 /// <summary>
-/// Pool of Radiance's original save files ↔ the engine save (docs/module-format.md §15). The engine save mirrors
+/// Pool of Radiance's original save files ↔ the engine save (docs/module-format.md section 15). The engine save mirrors
 /// <c>SAVGAMx.DAT</c> and the <c>CHRDATxn.SAV/.ITM/.SPC</c> files without loss: the VM regions the profile marks as
 /// saved, the position, the disk, location type, interface state and party size bytes, the name slots raw (they hold
 /// leftover memory), and each member's records with its file stem. <see cref="ToOriginalFiles"/> writes the original
@@ -181,7 +181,7 @@ public static class PorEngineSave
     /// (refused when it differs). A different module version is refused too when both sides name one (user decision,
     /// s21); a save or content with no version (a game folder) is not compared. A different content hash with the same
     /// version is not refused (a re-import by a newer importer changes it; the save holds its own script, maps and
-    /// records are read from the module) and is returned as a note [?].
+    /// records are read from the module) and is returned as a note.
     /// </summary>
     public static List<string> Check(EngineSaveDocument save, EclProfile profile, SaveModuleRef? module)
     {
@@ -208,7 +208,7 @@ public static class PorEngineSave
             if (save.Module.Version is { } sv && module.Version is { } mv && sv != mv)
                 throw new FormatException($"engine save is for module {save.Module.Id} version {sv}, not {mv}");
             if (save.Module.ContentHash is { } h && module.ContentHash is { } h2 && h != h2)
-                notes.Add("[?] save made with other module content (hash differs); the saved script is used, maps and records come from this module");
+                notes.Add("save made with other module content (hash differs); the saved script is used, maps and records come from this module");
         }
         return notes;
     }

@@ -16,7 +16,7 @@ namespace GoldBox.Core.Explore;
 public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false, bool PartyListOver = false);
 
 /// <summary>
-/// Curse's two picture stores and its big-picture routines (docs/re/cotab-ecl.md §5b; <c>tpov_0110</c>, <c>tpov_010d</c>):
+/// Curse's two picture stores and its big-picture routines (docs/re/cotab-ecl.md section 5b; <c>tpov_0110</c>, <c>tpov_010d</c>):
 /// the PIC set's id DS:72A4 (<see cref="EclMemory.LoadedPicture"/>), the big picture's id DS:72AA
 /// (<see cref="EclMemory.BigPicture"/>), the redraw request DS:759A (<see cref="EclMemory.BigPictureRedraw"/>). What is
 /// on the screen is <see cref="EclMemory.BigPictureShown"/>, which the Client draws.
@@ -207,7 +207,7 @@ public static class CotabPictures
     /// <c>root:1466</c> (rows 1–22 cleared, the frame, column 16, divider row 16 and the gold view box), the party list
     /// <c>tpov_00ed:0798</c> and the position line <c>:2b66</c> (both skipped while DS:4FD3 = 3), the loaded set's first
     /// frame at cell (3, 3) (<c>tpov_0110:000a</c> on DS:7246; nothing when the set was freed: <c>:0556</c> zeroes it, so
-    /// after a big picture none), the position line again, then DS:8B88 := 0 and DS:8B7A := 1 `[?]` (not read). So no
+    /// after a big picture none), the position line again, then DS:8B88 := 0 (the loop's "layout owed" byte, <see cref="EclMemory.EntryLayoutDue"/>) and DS:8B7A := 1 (four writes in the program, no read: nothing to port). So no
     /// big picture stays on the screen: <see cref="EclMemory.BigPictureShown"/> := null. Returns the loaded set whose
     /// first frame goes to (3, 3), a PIC or an encounter sprite set (<see cref="SpriteFile"/>): the frame draw takes
     /// whatever DS:7246 holds (<see cref="FrameDraw"/>, flag 1); null when none is loaded.

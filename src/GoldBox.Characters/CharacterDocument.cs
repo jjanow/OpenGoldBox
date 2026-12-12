@@ -111,7 +111,8 @@ public sealed record Drain
 
 public sealed record NpcInfo
 {
-    /// <summary>The low seven bits of PoR's NPC byte (morale per Lee; `[?]` how they are read back).</summary>
+    /// <summary>The low seven bits of PoR's NPC byte: morale, read back by the AI's morale check 0xBC97 as 2 × the
+    /// bits (character-format.md, 0x84).</summary>
     public int Morale { get; init; }
     /// <summary>Share of the treasure the NPC takes (PoR 0x85 bits 0–2).</summary>
     public int TreasureShare { get; init; }

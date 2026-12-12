@@ -206,6 +206,36 @@ public class ItemsPageCommandTests
         Assert.Equal(1, pauses);
     }
 
+    /// <summary>A death by the item handler outside a fight (handler 32's 0xECB3) ends in CreatureDowned's out-of-fight
+    /// branch 0x31560: the body cue DS:261E (docs/re/sound.md section 2.4), then the pauses.</summary>
+    [Fact]
+    public void A_death_by_the_item_handler_outside_a_fight_plays_the_body_cue()
+    {
+        var c = new EclCharacter { Name = "Anna" };
+        c[0x10] = 12;
+        var p = new EclParty();
+        p.Members.Add(c);
+        p.CurrentIndex = 0;
+        var cues = new List<GoldBox.Core.Sound.SoundCue>();
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(_ => null, new TextWindow()),
+            Text = new GameText(),
+            Party = p,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            Memory = new EclMemory { GameSpeed = 2 },
+            Effects = new EffectHandlers(_ => 0) { List = () => p.Members, CurrentCharacter = () => p.Current },
+            ItemEffects = () => new EffectHandlers(_ => 0) { List = () => p.Members, CurrentCharacter = () => p.Current },
+            Cue = cues.Add,
+        };
+        var g = Item(Ring);
+        g[ItemCommands.Kind] = 32;
+        t.ItemHandler!(c, g, false);
+        Assert.Equal([GoldBox.Core.Sound.SoundCue.Body], cues);
+    }
+
     /// <summary>Curse's Ready outside a fight (tpov_00af:1ed6) runs its item handler tpov_00af:1b04, not PoR's
     /// 0x2AEEA: kind 0x81 readied doubles the magic-user slots (PoR's handler 0x81 is something else).</summary>
     [Fact]

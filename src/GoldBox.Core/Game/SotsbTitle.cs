@@ -25,7 +25,7 @@ public enum SotsbTitleStep
 /// is 5, the music (song 0) starts; the pages follow with the waits <c>tpov_0047:0000(n)</c> (n × 100 hundredths of
 /// DOS time); a key during any wait ends the title at once (<c>tpov_0047:006f</c>: the screen cleared, the music
 /// stopped, DS:67C5 = 1). The DOS clock runs four times fast while the music's timer rate is set (PIT divisor 4000h:
-/// 72.8 Hz against 18.2), so with the music on the waits last n / 4 seconds (sound.md section 9.5) `[?]`: read, not measured
+/// 72.8 Hz against 18.2), so with the music on the waits last n / 4 seconds (sound.md section 9.5): read, not measured (machine timing, rule (b) s126)
 /// (the DOSBox-X run of s156 was silent: there the waits are n seconds).
 /// </summary>
 public sealed class SotsbTitle

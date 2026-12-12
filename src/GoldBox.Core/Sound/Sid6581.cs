@@ -8,14 +8,23 @@ namespace GoldBox.Core.Sound;
 /// 8-bit ADSR envelope with the chip's rate-counter periods (9, 32, 63 .. 31251 cycles: the data sheet's attack times at
 /// 1 MHz over 255 steps, rounded as measured on real chips) and its piecewise-exponential decay and release (the step
 /// period ×2, 4, 8, 16, 30 below levels 93, 54, 26, 14, 6) and the noise register's taps and output bits: not in the
-/// data sheet; published chip measurements (C64 community documentation of the 6581), taken as facts `[?]`; the filter as a two-pole state-variable
-/// filter (low, band and high pass, resonance), its cutoff linear in the 11-bit register from 30 Hz to 12 kHz as the
-/// data sheet gives it for the typical capacitors `[?]` (real 6581s vary a lot), and the 4-bit master volume.
-/// Approximations `[?]`: two waveforms at once give their bitwise AND (the chip's combined waveforms are analogue and
-/// differ, and noise with another waveform can empty its shift register); the ADSR delay bug, the waveform and
-/// volume DC offsets and the filter's distortion are not modelled. Clocked in steps of <see cref="Step"/> cycles.
-/// What SotSB's title song needs (s171, docs/re/sound.md section 9.6): one cutoff, register value 5FFh (9.0 kHz on the
-/// linear curve; DOSBox-X's reSID at quality 3 measures about 13 kHz there `[?]`), low pass, resonance 0;
+/// data sheet; published chip measurements (C64 community documentation of the 6581), taken as the chip's facts (the
+/// title song's sawtooth notes and envelopes match DOSBox-X's SID within the spectra below); the filter as a two-pole
+/// state-variable
+/// filter (low, band and high pass, resonance), its cutoff the curve measured on DOSBox-X's reSID (s171, the reference
+/// emulator: real 6581s vary a lot, so the project follows the one DOSBox-X plays; see <see cref="CutoffHz"/>), and
+/// the 4-bit master volume.
+/// Simplifications, settled by rule (b) as outside what the game plays (s173): two waveforms at once give their bitwise
+/// AND (the chip's combined waveforms are analogue and differ, and noise with another waveform can empty its shift
+/// register): SotSB's played parts set one waveform each (sawtooth;
+/// <c>SotsbMusicTests</c> checks every control write), combined ones occur only on the as-program
+/// comparison path of the part reader's original bug; the ADSR delay bug (an envelope start delayed by the rate
+/// counter's phase: machine timing), the waveform and volume DC offsets (constant levels: the
+/// driver writes the volume register once, at its init, 1Fh) and the filter's distortion (analogue, chip to chip) are not modelled. Against DOSBox-X's reSID the title
+/// song's semitone bands correlate 0.991 at 0.5 dB (sound.md section 9.6, "Card check"). Clocked in steps of
+/// <see cref="Step"/> cycles.
+/// What SotSB's title song needs (s171, docs/re/sound.md section 9.6): one cutoff, register value 5FFh (12.9 kHz on
+/// the measured curve, where the data sheet's linear one gave 9.0 kHz), low pass, resonance 0;
 /// combined waveforms only on the as-program comparison path (the engine's parts play sawtooth alone).
 /// </summary>
 public sealed class Sid6581Chip
@@ -42,6 +51,32 @@ public sealed class Sid6581Chip
 
     private readonly Voice[] _v = [new(), new(), new()];
     private readonly double _clock;
+    // The filter's cutoff (Hz) at register values 000h, 080h .. 580h, 5FFh, 680h, 7FFh: DOSBox-X 2026.01.02's reSID
+    // (`[innova]` quality 3, 48 kHz), the −3 dB point of a low-passed noise voice (docs/re/sound.md section 9.6, "Card
+    // synthesis"). 680h and above measured 13.5–14.8 kHz at the capture's own ceiling (48 kHz output): kept as those
+    // two ends.
+    private static readonly (int Reg, double Hz)[] CutoffCurve =
+    [
+        (0x000, 211), (0x080, 211), (0x100, 223), (0x180, 258), (0x200, 398), (0x280, 680), (0x300, 1465),
+        (0x380, 2871), (0x400, 3703), (0x480, 5719), (0x500, 8074), (0x580, 10641), (0x5FF, 12914), (0x680, 13500),
+        (0x7FF, 14800),
+    ];
+
+    /// <summary>The cutoff (Hz) of the 11-bit register value: the measured curve, linear between its points.</summary>
+    public static double CutoffHz(int register)
+    {
+        register = Math.Clamp(register, 0, 0x7FF);
+        for (int i = 1; i < CutoffCurve.Length; i++)
+        {
+            var (r1, h1) = CutoffCurve[i];
+            if (register > r1)
+                continue;
+            var (r0, h0) = CutoffCurve[i - 1];
+            return h0 + (h1 - h0) * (register - r0) / (r1 - r0);
+        }
+        return CutoffCurve[^1].Hz;
+    }
+
     private int _cutoff, _resFilt, _modeVol;
     private double _low, _band;
 
@@ -206,7 +241,7 @@ public sealed class Sid6581Chip
                 direct += s;
         }
         // the state-variable filter
-        double fc = 30 + _cutoff * (12000.0 - 30) / 2047;
+        double fc = CutoffHz(_cutoff);
         double rate = _clock / Step;
         double f = 2 * Math.Sin(Math.PI * Math.Min(fc, rate / 6) / rate);
         double damping = 1.0 / (0.707 + (_resFilt >> 4) * (1.7 - 0.707) / 15);

@@ -24,7 +24,8 @@ public enum ItemNotice
     CannotHalve,
     /// <summary>0x2250A refusals: cursed, wrong class, slot taken (the item passed is the one in the slot), hands full.</summary>
     Cursed, WrongClass, SlotTaken, HandsFull,
-    /// <summary>An entry whose routine is not read here (Trade, Sell, Id) [?].</summary>
+    /// <summary>An entry Core does not run (Trade, Sell, Id): never offered in a fight; outside one the Client runs the
+    /// program's pages (camp.md "Which View commands run where"), so only scripted hosts see it.</summary>
     NotModelled,
 }
 
@@ -58,7 +59,8 @@ public interface IItemScreenChooser
 
 /// <summary>
 /// The View (0x21AED) and Items (0x21F32) screens in a fight (<see cref="IFightItemScreens"/>); the entry lists also for
-/// the other places the program opens them (DS:49F3: 1 shop, 2–4 [?], 5 fight, 6 [?]).
+/// the other places the program opens them (DS:49F3: 0 party menu / hall, 1 shop or temple, 2 camp, 3 / 4 exploring, 5 fight, 6 loot; camp.md; 7 is set
+/// at tpov_0082:02cb, not an items-screen caller read here).
 /// </summary>
 public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<EclCharacter, byte[], bool>? itemHandler = null)
     : IFightItemScreens
@@ -192,7 +194,7 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
                     DropMoney(c, InFight, null);
                     break;
                 case ViewEntry.Trade:
-                    Chooser.Notice(ItemNotice.NotModelled, c, null); // 0x23190 [?]
+                    Chooser.Notice(ItemNotice.NotModelled, c, null); // 0x23190: not offered in a fight (ViewEntries)
                     break;
             }
             if (!done && RedrawsViewPage(pick))
@@ -269,7 +271,7 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
                 case ItemsEntry.Join:
                     Join(c, item);
                     break;
-                default: // Trade 0x2276E, Sell 0x22D28, Id 0x22F8C: not shown in a fight; not read here [?]
+                default: // Trade 0x2276E, Sell 0x22D28, Id 0x22F8C: not shown in a fight (the Client runs them outside one)
                     Chooser.Notice(ItemNotice.NotModelled, c, item);
                     break;
             }
@@ -309,7 +311,7 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
             return false;
         if (fight.Spells is not FightSpells spells)
         {
-            fight.Diagnostics.Add("[?] item use needs FightSpells");
+            fight.Diagnostics.Add("item use without FightSpells (tests: FightKit always sets it): refused");
             return false;
         }
         int scrollSpell = FightSpells.IsScroll(fight.Items, item) ? Chooser.ChooseScrollSpell(c, item) : 0;

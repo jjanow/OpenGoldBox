@@ -5,7 +5,7 @@ using GoldBox.Data.Dax;
 namespace GoldBox.Data.Module.Cotab;
 
 /// <summary>
-/// Curse of the Azure Bonds v1.3's monster loader <c>tpov_00a1:329c(record, id)</c> (docs/re/cotab-ecl.md §7, ADDNPC):
+/// Curse of the Azure Bonds v1.3's monster loader <c>tpov_00a1:329c(record, id)</c> (docs/re/cotab-ecl.md section 7, ADDNPC):
 /// from the disk byte DS:5C08 it reads block <c>id</c> of <c>MON&lt;disk&gt;CHA.DAX</c> through the DAX lookup
 /// <c>0000:64a8</c> (size 0 when the file or the block is missing) and copies 0x1A6 bytes into the record; a missing
 /// block shows a message and halts (<c>0000:561a</c>, <c>0000:6700</c>). It then zeroes the record's four far-pointer
@@ -39,7 +39,8 @@ public static class CotabNpcLoader
     {
         if (cha is not { Length: > 0 })
             return null;
-        // [?] A block shorter than 0x1A6 bytes: the program copies past its end (heap bytes); zero here.
+        // (b) heap residue: a block shorter than 0x1A6 bytes makes the program copy past its
+        // end; zero here.
         var record = new byte[RecordSize];
         cha.AsSpan(0, Math.Min(cha.Length, RecordSize)).CopyTo(record);
         foreach (int o in (int[])[0x14D, 0x14F, 0xF2, 0xF4, 0x189, 0x18B, 0x18D, 0x18F])
@@ -56,7 +57,8 @@ public static class CotabNpcLoader
     /// <summary>
     /// The loader's chain: a record of <paramref name="size"/> bytes at every multiple of <paramref name="size"/> below
     /// the block size, its next-pointer (4 bytes at <paramref name="link"/>) zeroed as the loader zeroes it before
-    /// linking the next one (the list order stands for the links here). `[?]` A partial last record reads past the block (heap bytes); the missing bytes are zero here.
+    /// linking the next one (the list order stands for the links here). A partial last record reads past the block (rule (b) heap
+    /// residue): the missing bytes are zero here.
     /// </summary>
     private static IEnumerable<byte[]> Chain(byte[]? block, int size, int link)
     {

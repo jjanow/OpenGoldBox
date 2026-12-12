@@ -7,14 +7,15 @@ namespace GoldBox.Client.Play;
 /// <summary>
 /// The overland view's art under the art setting (<see cref="ClientArt"/>): the DOS art of
 /// <see cref="PorOverlandArt.Load"/> (SQRPACI blocks 1 and 2, BACPAC block 1, ICON blocks 0–2 and 128–130), or each
-/// file's variant (the Amiga overlay has its own SQRPACI, BACPAC and ICON, por-art-formats.md §3) with its palette run,
+/// file's variant (the Amiga overlay has its own SQRPACI, BACPAC and ICON, por-art-formats.md section 3) with its palette run,
 /// DOS where the variant has none or fewer tiles than DOS.
 /// <para>
 /// The Amiga sets are taken tile for tile in the DOS order (the tile bytes of the overland table number DOS's sheets;
-/// the Amiga land's recovery numbers its sheets the same way, s60: hunk 13 +0x2914; [?] the Amiga view's own tile
-/// lookup, hunk 25 +0x1AD6, not compared table for table). [?] The Amiga marker frames are drawn with colour 0
+/// the Amiga land's recovery numbers its sheets the same way, s60: hunk 13 +0x2914; the Amiga view's own tile lookup,
+/// hunk 25 +0x1AD6, uses DOS's grid and site records byte for byte, s173, its broken site rules 4, 5 and 7 an original
+/// bug not copied, docs/re/original-bugs.md). The Amiga marker frames are drawn with colour 0
 /// see-through and no recolouring: the DOS ICON load's light magenta → black remap (DS:0CD2 → 0CF2) is DOS-palette
-/// specific, and the Amiga program's icon handling is not read.
+/// specific, and the Amiga loads ICON through its icon loader hunk 22 +0x193A, which maps no colour (read s173).
 /// </para>
 /// </summary>
 public sealed class OverlandArt
@@ -125,7 +126,8 @@ public sealed class OverlandArt
     public static List<OverlandPicture?> SameOrDos(List<OverlandPicture?> chosen, List<OverlandPicture?> dos) =>
         chosen.Count >= dos.Count ? chosen.GetRange(0, dos.Count) : dos;
 
-    /// <summary>A variant marker frame: colour 0 see-through, the rest moved to the palette run (no recolouring [?]).</summary>
+    /// <summary>A variant marker frame: colour 0 see-through, the rest moved to the palette run (no recolouring: the
+    /// Amiga icon loader maps no colour).</summary>
     public static OverlandPicture Marker(byte[] px, int paletteBase)
     {
         var o = new byte[px.Length];

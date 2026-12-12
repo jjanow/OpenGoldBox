@@ -63,7 +63,7 @@ public sealed partial class EffectHandlers
         int i = cls * 14 + level;
         if (ExperienceTable is { } t && i >= 0 && i < t.Length)
             return t[i];
-        Diag("[?] the experience table (DS:409B) is not loaded");
+        Diag("the experience table (DS:409B) not loaded (tests: the game's hosts pass it): 0");
         return 0;
     }
 
@@ -72,7 +72,7 @@ public sealed partial class EffectHandlers
         if (LevelStats is { } f)
             f(c);
         else
-            Diag("[?] level stats 0x2AA87 not modelled");
+            Diag("level stats 0x2AA87 not wired (tests: FightKit.WireLevels sets them): skipped");
     }
 
     private CombatMap? Map => Geometry as CombatMap;
@@ -84,7 +84,7 @@ public sealed partial class EffectHandlers
             return 0;
         if (Map is { } m)
             return m.Slot(c);
-        Diag("[?] combat slots need the combat map");
+        Diag("combat slots without a combat map (tests): slot 0");
         return 0;
     }
 
@@ -181,7 +181,7 @@ public sealed partial class EffectHandlers
         if (_attached is { } f)
             f.MakeAttack(attacker, defender, noTurn);
         else
-            Diag("[?] handler attacks (0x1407F) need the fight");
+            Diag("handler attacks (0x1407F) outside an attached fight (tests): skipped");
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public sealed partial class EffectHandlers
         Emit(c, EffectEvent.AirClears); // 0xF9A4: START 0x1693 (row 24) with CS:0CA8
         var map = Map;
         if (map is null)
-            Diag("[?] stinking cloud cells need the combat map");
+            Diag("stinking cloud cells without a combat map (tests): skipped");
         for (int i = 1; i <= 4 && map is not null; i++)
         {
             if (!cloud.Used[i])
@@ -414,7 +414,7 @@ public sealed partial class EffectHandlers
         Cells.Other = o;
         if (_attached is not { } f)
         {
-            Diag("[?] handler 84 needs the fight (target check 0x13880)");
+            Diag("handler 84 outside an attached fight (tests: no target check 0x13880): skipped");
             return;
         }
         if (!FightMoves.CanTarget(f, c, o)) // 0x10B1D: 0x13880(gazer, DS:6826)
@@ -428,7 +428,7 @@ public sealed partial class EffectHandlers
                 return;
         }
         else
-            Diag("[?] handler 84's line of sight (0x2FF74) needs the combat map");
+            Diag("handler 84's line of sight (0x2FF74) without a combat map (tests): taken as clear");
         Emit(c, EffectEvent.CharmGazes); // 0x10B6F: START 0x16EC from row 10, no pause
         Fly(c, o, FlightAnimation.Gaze); // 0x10B84–0x10BC6
         Cells.Spell = 0x0A;
@@ -454,7 +454,7 @@ public sealed partial class EffectHandlers
         if (_attached is { Spells: FightSpells spells } f)
             spells.LightningBreath(f, c);
         else
-            Diag("[?] handler 88's breath needs the fight's spells (FightSpells)");
+            Diag("handler 88's breath without the fight's spells (tests: FightSpells): skipped");
         if (node[3] > 0xFD)
             node[3]--;
         else
@@ -476,7 +476,7 @@ public sealed partial class EffectHandlers
             return;
         if (Geometry is null)
         {
-            Diag("[?] handler 121's distance needs the combat map");
+            Diag("handler 121's distance without a combat map (tests): skipped");
             return;
         }
         if (Geometry.Distance(c, o) >= 4)
@@ -494,7 +494,7 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// 0x10D7D (handlers 85, 86): the drained message (<see cref="EffectEvent.Drained"/>), then an animated creature (status 1) is destroyed (0xECB3 status 8, max HP 0).
     /// Else per level, unless already gone (status 8): drained count 0x74 + 1; n = max HP ÷ the sum of the eight class
-    /// levels 0x96..0x9D; n times max HP, rolled HP 0xB1 and HP − 1 (not below 0) and HP drained 0x75 + 1. Hit-dice byte
+    /// levels 0x96..0x9D (a byte sum; 0 halts the original with run-time error 200: an original bug, here n = 0); n times max HP, rolled HP 0xB1 and HP − 1 (not below 0) and HP drained 0x75 + 1. Hit-dice byte
     /// 0x73 below 2 → gone (status 8, max HP 0), and with two levels drained its top class level becomes 0. Else the top
     /// class (0x10C5D) loses a level, HP 0 and not dead → dead (status 6), level stats (0x2AA87). Then 0x73 = the top
     /// class's level, experience 0xAC = that level's threshold (DS:409B), and the stats are recalculated (START 0x1758).
@@ -519,7 +519,7 @@ public sealed partial class EffectHandlers
                 total += t[ClassLevels + i];
             int per = 0;
             if (total == 0)
-                Diag("[?] level drain with no class levels divides by 0");
+                Diag("level drain with no class levels: the original divides by 0 (run-time error 200); no HP lost");
             else
                 per = (byte)(t[HpMax] / total);
             for (int j = 1; j <= per; j++)

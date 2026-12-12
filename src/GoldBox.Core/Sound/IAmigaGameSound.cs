@@ -2,7 +2,7 @@ namespace GoldBox.Core.Sound;
 
 /// <summary>
 /// An Amiga port's own sound dispatcher, by its program's sound words (Curse's <see cref="CotabAmigaSound"/>, docs/re/sound.md
-/// §8; SotSB's <see cref="SotsbAmigaSound"/>, §10): what the Client's Amiga device plays for the DOS cues and the
+/// section 8; SotSB's <see cref="SotsbAmigaSound"/>, section 10): what the Client's Amiga device plays for the DOS cues and the
 /// Amiga-only calls. Not thread-safe.
 /// </summary>
 public interface IAmigaGameSound

@@ -32,10 +32,10 @@ public sealed class PorAmigaReport
 }
 
 /// <summary>
-/// The Amiga art overlay of a PoR module (docs/module-format.md §10, PLAN §4.3): the Ubi Soft Amiga v1.0 data files
+/// The Amiga art overlay of a PoR module (docs/module-format.md section 10, PLAN section 4.3): the Ubi Soft Amiga v1.0 data files
 /// (<c>pic.dax</c>, <c>head.dax</c>, … on disk B) become <c>art/amiga/&lt;container&gt;/0/&lt;id&gt;</c>, with the
 /// palette each file is drawn with taken from the player's <c>program</c> (hunk #23, five 16-colour tables;
-/// docs/re/por-art-formats.md §4). Amiga files have no disk digit, so the overlay uses bank 0 and serves every DOS bank
+/// docs/re/por-art-formats.md section 4). Amiga files have no disk digit, so the overlay uses bank 0 and serves every DOS bank
 /// of the same container. Items stored as two tiles side by side are split to DOS's item shape; other shapes stay as
 /// the Amiga stores them. Only art is read: the Amiga's scripts, maps, records and WALLDEF are not used (DOS is the
 /// rules reference).
@@ -44,19 +44,20 @@ public static class PorAmigaArt
 {
     public const string Variant = "amiga";
 
-    /// <summary>The hunk of <c>program</c> whose data starts with the five palette tables (docs/re/por-art-formats.md §4).</summary>
+    /// <summary>The hunk of <c>program</c> whose data starts with the five palette tables (docs/re/por-art-formats.md section 4).</summary>
     public const int PaletteHunk = 23;
     public const int PaletteTables = 5;
 
-    /// <summary>Tiles per item in the packed files (docs/re/por-art-formats.md §3: 16×8 and 48×24 items).</summary>
+    /// <summary>Tiles per item in the packed files (docs/re/por-art-formats.md section 3: 16×8 and 48×24 items).</summary>
     private const int PackedPerItem = 2;
 
     /// <summary>
     /// The picture files of the overlay: which palette table the program sets before it draws them, the width of the
     /// tiles packed side by side in one item (0 = none), and the art category <c>module.json</c>'s
-    /// <c>art.defaults</c> uses. Tables from docs/re/por-art-formats.md §4: PIC → 4 (FINAL block 2 → 4, the other
+    /// <c>art.defaults</c> uses. Tables from docs/re/por-art-formats.md section 4: PIC → 4 (FINAL block 2 → 4, the other
     /// FINAL blocks → 3); SPRIT and the 3D view → 3. HEAD/BODY → 2 (the View page loads it before the portrait, hunk 10
-    /// +0x4900, s41); ICON → 2 [?]. CPIC/CHEAD/CBODY/COMSPR and the combat grounds → 0: the combat screen's set-up loads table 0 after
+    /// +0x4900, s41); ICON → 3 (read s173: the overland redraw hunk 7 +0x396A loads table 3 at +0x3B0C, draws the view
+    /// hunk 25 +0x1AD6 at +0x3B20 and the marker hunk 7 +0x37B6 at +0x3B24, so the marker frames show in table 3). CPIC/CHEAD/CBODY/COMSPR and the combat grounds → 0: the combat screen's set-up loads table 0 after
     /// its two windows (hunk 13 +0x5F0E, s39), and nothing in the fight loads another; tables 0 and 3 differ only in
     /// entry 0 (table 0's is not black: the combat screen's dark ground, as DOS's swapped colour 0).
     /// </summary>
@@ -72,7 +73,7 @@ public static class PorAmigaArt
         ["chead"] = (0, 0, "icon"),
         ["cbody"] = (0, 0, "icon"),
         ["comspr"] = (0, 0, "icon"),
-        ["icon"] = (2, 0, "icon"),
+        ["icon"] = (3, 0, "icon"),
         ["sqrpaci"] = (0, 24, "combatGround"),
         ["bacpac"] = (0, 24, "combatGround"),
         ["dungcom"] = (0, 24, "combatGround"),
@@ -81,7 +82,7 @@ public static class PorAmigaArt
     };
 
     /// <summary>
-    /// Amiga blocks left out, so the DOS asset is used (docs/re/por-art-formats.md §6; PLAN: DOS fills what the Amiga
+    /// Amiga blocks left out, so the DOS asset is used (docs/re/por-art-formats.md section 6; PLAN: DOS fills what the Amiga
     /// lacks). SPRIT 1 and 9 are placeholders (a line of text naming the block, no figure). SPRIT 120 has only its near frame drawn (the
     /// far frames are 8×1 stubs) while DOS has all three; a sprite is drawn with one palette, so DOS serves all of it.
     /// SPRIT 10, 67, 74, 113, 116 and 119 also have stub far frames, but their DOS blocks are blank, so the Amiga's
@@ -90,7 +91,7 @@ public static class PorAmigaArt
     private static readonly HashSet<(string, int)> LeftOut = [("sprit", 1), ("sprit", 9), ("sprit", 120)];
 
     /// <summary>
-    /// The title painting from disk A's <c>intro</c> (docs/re/por-art-formats.md §5) is written as
+    /// The title painting from disk A's <c>intro</c> (docs/re/por-art-formats.md section 5) is written as
     /// <c>art/amiga/intro/0/1</c>, category <c>title</c>. DOS has no such asset (its TITLE.DAX screens are other pictures).
     /// </summary>
     /// <summary>
@@ -108,7 +109,7 @@ public static class PorAmigaArt
         _ => null,
     };
 
-    // ---- party icons (docs/re/por-art-formats.md §4 "Party icons") ----
+    // ---- party icons (docs/re/por-art-formats.md section 4 "Party icons") ----
 
     /// <summary>The hunk and offset of the Amiga program's six colour-pair bytes (byte k at +k, k = 1..6).</summary>
     public const int IconPairsHunk = 31, IconPairsAt = 0x210E;
@@ -121,7 +122,7 @@ public static class PorAmigaArt
     private static readonly (int Hunk, int At)[] IconPairReaders = [(16, 0x3D6), (10, 0xAA8), (10, 0x3A16)];
 
     /// <summary>The DOS art's colour pairs: colour byte k (0xC1 + k) paints index <c>DosIconPairs[k]</c> with its low
-    /// nibble and that index + 8 with its high nibble (DS:3CF5[1..6] in v1.3; docs/re/start-menu.md §3).</summary>
+    /// nibble and that index + 8 with its high nibble (DS:3CF5[1..6] in v1.3; docs/re/start-menu.md section 3).</summary>
     public static readonly int[] DosIconPairs = [1, 2, 3, 4, 6, 7];
 
     /// <summary>
@@ -143,8 +144,8 @@ public static class PorAmigaArt
     }
 
     /// <summary>
-    /// [?] The table-3 pen the Amiga party-icon art uses where the DOS art has EGA colour <paramref name="ega"/>, or
-    /// null. Not in the program (the Amiga never reads a DOS character): the Client's move, from the art itself (DOS CHEAD/CBODY against the Amiga ones, same id, pixel by pixel; the most common
+    /// The table-3 pen the Amiga party-icon art uses where the DOS art has EGA colour <paramref name="ega"/>, or
+    /// null. Not in either program (nothing to read; the Client's own move for DOS records) (the Amiga never reads a DOS character): the Client's move, from the art itself (DOS CHEAD/CBODY against the Amiga ones, same id, pixel by pixel; the most common
     /// Amiga index per DOS index: 0 → 0, 1 → 1, 2 → 2, 3 → 3, 4 → 6, 7 → 14, 8 → 4, 9 → 9, 10 → 10, 11 → 11,
     /// 12 → 7, 15 → 15; 6 → 5 and 14 → 8 are rare in the art and taken from the backdrop's move, <see cref="BackdropPen"/>,
     /// which they match). The default colours confirm it: DOS Create's bytes paint each pair with its own colours, the
@@ -235,7 +236,7 @@ public static class PorAmigaArt
     public const int TitleId = 1;
 
     /// <summary>
-    /// The intro's credits panels (docs/re/por-art-formats.md §5) are <c>art/amiga/intro/0/2</c>–<c>/9</c>, in the order
+    /// The intro's credits panels (docs/re/por-art-formats.md section 5) are <c>art/amiga/intro/0/2</c>–<c>/9</c>, in the order
     /// the intro shows them, each a whole 320×200 screen as it stands once faded in (the panel's rows at their screen
     /// row, index 0 elsewhere), with the colours its fade reads.
     /// </summary>
@@ -250,7 +251,7 @@ public static class PorAmigaArt
         : container.Equals(PorAmigaFrame.Container, StringComparison.OrdinalIgnoreCase) ? PorAmigaFrame.Category
         : Files.TryGetValue(container.ToLowerInvariant(), out var f) ? f.Category : null;
 
-    /// <summary>The categories and the variant the "Best" mix uses for each (PLAN §4.3: Amiga, decided s5; DOS fills the gaps).</summary>
+    /// <summary>The categories and the variant the "Best" mix uses for each (PLAN section 4.3: Amiga, decided s5; DOS fills the gaps).</summary>
     public static Dictionary<string, string> BestDefaults() =>
         Files.Values.Select(f => f.Category).Append(TitleCategory).Append(PorAmigaRunes.Category).Distinct().Order(StringComparer.Ordinal)
             .ToDictionary(c => c, _ => Variant);
@@ -421,7 +422,7 @@ public static class PorAmigaArt
                 AmigaOverlandRecoveryDocument.From(recovery));
             report.OverlandRecovery = true;
         }
-        // The music and effect players' data (docs/re/sound.md §5), found through their code.
+        // The music and effect players' data (docs/re/sound.md section 5), found through their code.
         if (PorAmigaSound.Read(programBytes) is { } sound)
         {
             ModuleJson.Write(Path.Combine(moduleRoot, AmigaSoundDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar)),
@@ -450,7 +451,7 @@ public static class PorAmigaArt
                 [DaxPicture.Create(PorAmigaRunes.Cell, PorAmigaRunes.Cell, 0, 0, cells)], false, rgb, null, 0);
             report.RuneFont = true;
         }
-        // The text font and its pens (docs/re/por-art-formats.md §4 "Text font"), from disk A's fonts folder when present.
+        // The text font and its pens (docs/re/por-art-formats.md section 4 "Text font"), from disk A's fonts folder when present.
         if (LocateTextFont(amigaDir, programBytes) is var (textPath, text) && TextFontCells(textPath) is { } textCells)
         {
             report.Inputs.Add(new ModuleInput { File = $"amiga/fonts/{PorAmigaText.Container}/{text.YSize}", Sha256 = Sha256(File.ReadAllBytes(textPath)) });
@@ -467,7 +468,7 @@ public static class PorAmigaArt
                 });
             report.TextFont = true;
         }
-        // The window frame (docs/re/por-art-formats.md §4 "Window frame"), from the program's own bitmaps.
+        // The window frame (docs/re/por-art-formats.md section 4 "Window frame"), from the program's own bitmaps.
         if (PorAmigaFrame.Read(programBytes) is { } frame)
         {
             for (int i = 0; i < frame.Length; i++)

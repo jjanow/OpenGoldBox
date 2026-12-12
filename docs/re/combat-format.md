@@ -100,8 +100,9 @@ For every creature in list order, before the first pick (the loop then sets VM $
 6. Movement (0x1291E) into +6: 0x11C, plus VM $6E72 (low byte of the sum) on the party side (hostile 0); outside
    1–96 it becomes 1; DS:681A = 2 × that, DS:681D = 1, effects with trigger 0x12, DS:681D = 0; the result is DS:681A.
 
-**Draws:** exactly one (the 1d6) per creature in play, in list order; nothing else in the round start draws (the
-effect handlers excepted `[?]`). With the picks (0x9938) that gives the RNG contract of a round's start.
+**Draws:** exactly one (the 1d6) per creature in play, in list order; nothing else in the round start draws (read s173: the
+only handlers it runs are trigger 0x12's, 39 Haste 0xF8A6, 42 Slow 0xFD1C and 58 0x100AD, and none of them reaches
+Random START 0xC140 or the dice 0x2BCCD in its call tree; 42 and 58 call nothing). With the picks (0x9938) that gives the RNG contract of a round's start.
 
 **DOSBox** (`fight_rounds/`, a random goblin encounter in the Slums from save A: 6 party + 6 goblin guards,
 the party surprised them, $6DCB = 2): states at the first player menu of rounds 0–4. Stepping the captured RandSeed
@@ -148,15 +149,17 @@ Throwable (START 0x39E6): ranged and flags AND 0x14 = 0x14.
 calls inside unit 0x68, e.g. the guards 0x12E22, not listed): the defender notes the attack (0x13FF1: +0x0F + 1; angle =
 (direction from the defender to the attacker − facing +9, + 8) mod 8, folded to 8 − angle when > 4; +0x12 = (+0x12 +
 angle) mod 8), then MakeAttack (0x1407F): a defender with +0x0F < 3, not attacked from behind, turns to face the
-attacker; the attacker faces the defender (0x31232 `[?]`) and +0x0A = the defender; if 0x113 or 0x114 > 0 the attacker
+attacker; the attacker faces the defender (0x31232: +9 := the direction, then the redraw; read s173) and +0x0A = the defender; if 0x113 or 0x114 > 0 the attacker
 becomes current and the attack routine runs; then the thrown-weapon rule; stats recalculated; actions done →
 START 0x31D7 (initiative, +0, +7, +6 = 0). MakeAttack reads the THAC0 cells $6E70 / $6E71 (word [DS:49D6] + 0x6E0) and
 indexes DS:6822 + the attack phase (0x13EED); a defender it drops goes through the map removal 0x3154B.
 
 **Attack routine** (0x13C01): DS:6823/6824 (hits per phase), DS:6E2D/6E2E (attacks per phase), DS:6818 (damage) = 0;
 attacker +8 = 1.
-- Helpless defender (START 0x1713: carries effect 0x33, 0x34, 0x35 or 0x1F, list DS:286C; which spells `[?]`): the
-  phase (+4) steps down while 0x112 + phase is 0 (no lower bound `[?]`), one attack counted, the defender takes
+- Helpless defender (START 0x1713: carries effect 0x33, 0x34, 0x35 or 0x1F, list DS:286C; read s173 from the spell table's effect byte DS:31FA + 16·id + 10: 0x35 Sleep (21), 0x34 Hold
+Person (23, 49) and power 61, 0x33 Snake Charm (27); 0x34 also from handlers 67–69, 81, 82, 0x1F from the stinking
+cloud's nausea 0x2BB1A): the
+  phase (+4) steps down while 0x112 + phase is 0 (no lower bound; rule (b): below 0 it would read past the attack counts, the Client stops at 0), one attack counted, the defender takes
   HP + 5 (with the slay-helpless message), invisibility goes, 0x113 = 0x114 = 0, actions done. **No draw.**
 - Else: with a weapon and a defender whose size byte 0x6C is above 0x80 or has (0x6C AND 7) > 1, the phase-1 damage
   becomes the weapon's large dice: 0x115 = base byte 2, 0x117 = byte 3, 0x119 = 0x119 − byte 11 + byte 4 (signed).
@@ -177,7 +180,7 @@ defender; hit when roll ≥ 0 and roll + THAC0 byte 0x110 + m ≥ defense byte, 
 VM $6E71 (party side) or $6E70 (hostile side), signed. In the 60 − x encoding of both bytes this is exactly "1d20 ≥
 THAC0 − AC − m", with 1 always a miss and 20 always a hit unless the defense is above 100 + 0x110 + m. The roll
 without an attacker (0x2BB39;
-callers not read `[?]`): roll + given value **>** the defender's 0x111 (strictly).
+its one caller is the ECL DAMAGE handler 0x34BB, xrefs read s173; ecl-format.md "DAMAGE"): roll + given value **>** the defender's 0x111 (strictly).
 
 **Damage** (0x1298C, phase p): dice count 0x114 + p (DS:681C) of sides 0x116 + p (0x2BD18), plus the signed bonus
 0x118 + p, **as a byte**: the program's "below 0 → 0" test is an unsigned compare and never fires, so 1d2 − 2
@@ -190,7 +193,8 @@ facing direction (0x14E38 = +9).
 
 **Range penalty** (0x14319): d = distance (START 0x30FB); band = (weapon range − 1) div 3 with a ranged weapon, else
 d; if d − band > 0: d −= band, defense + 2; if again d − band > 0: defense + 3. So melee adds nothing; a ranged weapon
-of range ≤ 3 adds both at any distance > 0. `[?]` A ranged weapon with range 0 would be a divide overflow; none.
+of range ≤ 3 adds both at any distance > 0. A ranged weapon with range 0 would be a divide overflow; rule (b): none is
+in the table.
 
 **What a hit does** (0x12AF4, the non-message part; START 0x2DC8): over = damage − HP when damage > HP, else remain =
 HP − damage. Over > 9, or remain 0 on an animated (1) creature → dead (6); else over > 0 → dying (5) and, in combat
@@ -199,7 +203,8 @@ HP − damage. Over > 9, or remain 0 on an animated (1) creature → dead (6); e
 any damage > 0: the defender's +1 (cast allowed) = 0 and a spell it was casting is lost: START 0x202B (call at
 0x12D2C) removes the first memorised copy of that spell from the **current** character (DS:5D92, the attacker while
 it attacks), then +0 = 0. A defender out of play loses the first instance of each effect in DS:0C14 (7, 11, 30, 31,
-32, 51, 52, 53, 54, 58, 59, 95, 98, 137, 74, 75; 0x2BEF4, their removal handlers run `[?]`), runs trigger 0x0D, and if
+32, 51, 52, 53, 54, 58, 59, 95, 98, 137, 74, 75; 0x2BEF4 calls the remove routine 0x2AF10(0, 0, id, creature) for each, which runs a record's removal handler when its
++4 is set, read s173; Core `FightRules.RemoveFirstEffect` → `IFightEffects.Removed`), runs trigger 0x0D, and if
 still out of play leaves the map (0x3154B).
 
 **Thrown weapons and DS:5D9A** (0x141DF–0x14280): after an attack made with an ammunition item, its count 0x39 (when
@@ -256,7 +261,7 @@ loot sees, DS:49FF / 84DA / 84D6, the VM cells cleared, RandSeed.
    treasure list DS:6810 is **not** freed.
 5. DS:4A00 = 1; VM $6E70, $6E71, $6E72, $6DE3 and $6DE6 = 0.
 
-With DS:49FF set the ECL run and the game loop 0x403E end and the program quits to DOS (start-menu.md §8: no return
+With DS:49FF set the ECL run and the game loop 0x403E end and the program quits to DOS (start-menu.md section 8: no return
 to the party menu in v1.3).
 
 **D** (`fight_casts` q33 → q34_the_end): "won" and "destroyed" are separate tests and can both hold. The won
@@ -294,7 +299,9 @@ items on every page, so nothing differs in play); an item is taken if its value 
 fewer than 8 were taken, on 1d10 ≤ 3 (the roll is made only then); with VM $6DE3 = 1 no item is taken. The item loop
 for the plus bonus stops at the item DS:5D9A points to (nil at the fight start; the last thrown weapon a fight
 dropped, see "Thrown weapons"). The divisor is ($6E3E − DS:84D5) as an unsigned word; 0 would halt in the long
-division (run-time error 200; Core returns 0 with a diagnostic) `[?]`. The pool experience is summed as signed
+division (run-time error 200) when the party wins with every member out of play (each animated or with 0x196 = 0):
+an original bug, fixed as in Curse (`original-bugs.md`): the share is 0, with a diagnostic
+(`AfterCombatProgramTests`). The pool experience is summed as signed
 longints (`CombatRules.PoolExperience`). Mirror duel (DS:84D4 and $6DE6 ≠ 0): the current character's 0x73 (signed) ×
 100, 16-bit product sign-extended.
 
@@ -322,8 +329,8 @@ other creature's combat record is freed and its pointer cleared. Then the head o
 character. DOSBox: `combat_win` ends with $6DC8 = 9 (8 goblin guards + the leader, all killed), $6DC7 = 0.
 
 **Without a fight** (COMBAT with no monsters, shop or temple): 0x6AA5 still runs. The combat record pointers were
-cleared by the previous removal step, so the +0x13 tests read byte 0000:0013 (the interrupt vector table) `[?]`
-(machine-dependent; when it is not 1 every member counts as party). The share then comes from the treasure pool
+cleared by the previous removal step, so the +0x13 tests read byte 0000:0013 (the interrupt vector table; settled by rule (b), machine-dependent: Core
+takes it as not 1, so every member counts as party). The share then comes from the treasure pool
 alone (TREASURE money), which is how a script gives experience for treasure. The code takes "not 1".
 
 **NPC treasure share** (0x6866), P: runs after the removal, so over the party. NPCs (0x84 > 0x7F) with status
@@ -520,7 +527,7 @@ The handler subtracts 0x7FFF from the raw operand address and compares:
 | $2C90 | 0x3A44 | event byte DS:6AB1 read again (0x2EE71; modelled); with DS:4431 set and any redraw flag (84E0/84E3/84E5/84E6/84E8) set, redraw the view and clear the flags |
 | $8000 / $8001 | 0x8F42(1 / 0) | duel set-up (`character-format.md` "XP award"); with 1 the copy also gets in play = 1, 0x10F = 1, 0xBF = DS:6F83, the name from the program's Pascal string at GAME.OVR 0x8F3D (text key `Duel.CopyName`, s148), no effect list, and combat icon `CPIC` 11 is loaded into slot DS:6F83 (DS:6F83 not advanced) |
 | $BA03 | 0x3AC6 | sound by DS:84CC (8 or 10) |
-| **$C01E** | **0x8EAE** | **one square forward**: facing 0: y − 1 (0 → 15), 2: x + 1 (15 → 0), 4: y + 1 (15 → 0), 6: x − 1 (0 → 15), other facings no move; then the event byte DS:6AB1 (0x2EE71) and the wall type ahead DS:6AB0 (0x2ED72) are read again. Nothing is drawn: the window keeps the old square's view (and the position line its old square) until the next redraw (DOSBox-X s130, `cotab-ecl.md` §7 row $C01E) |
+| **$C01E** | **0x8EAE** | **one square forward**: facing 0: y − 1 (0 → 15), 2: x + 1 (15 → 0), 4: y + 1 (15 → 0), 6: x − 1 (0 → 15), other facings no move; then the event byte DS:6AB1 (0x2EE71) and the wall type ahead DS:6AB0 (0x2ED72) are read again. Nothing is drawn: the window keeps the old square's view (and the position line its old square) until the next redraw (DOSBox-X s130, `cotab-ecl.md` section 7 row $C01E) |
 | $C018 | 0x3AFA | in the 3D view (DS:49FA = 1) the wall type ahead DS:6AB0 is read again |
 
 DOSBox (`edge_exit_east`): from save A facing east at 15,4, one step off the edge left the party at 0,4 (one
@@ -539,5 +546,5 @@ CALL $2C90 and the search vector. The `encmenu_flee` capture is replayed with no
   are read in `combat-map.md`; the menu, sweep and turn undead in `combat-menu.md`; the AI in its own spec.
 - Spells (0x14C0F, 0x27C38); the effect handlers (0x2B1E4 triggers); the stat recalculation's effect on THAC0/AC
   during a fight.
-- Summary screen (0x5E94): byte 0000:0013 in the no-fight case (rows settled: "Summary").
+- Summary screen (0x5E94): byte 0000:0013 in the no-fight case settled by rule (b) s173 ("Without a fight").
 - Shop/temple: see `shop-format.md` "Open".

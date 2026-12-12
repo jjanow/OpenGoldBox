@@ -13,7 +13,7 @@ using GoldBox.Data.Games;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The PoR importer on the player's v1.3 files (docs/module-format.md §16–§17): every block rebuilds from the
+/// The PoR importer on the player's v1.3 files (docs/module-format.md sections 16–17): every block rebuilds from the
 /// module, and the engine runs the same scripts and areas from the module as from the DAX files. Skipped without
 /// <c>GOLDBOX_POR_DIR</c>. The totals are the v1.3 release's: both sides read <see cref="PorData.ReleaseDir"/>, so extra
 /// saves in the folder (the test saves B–I of <c>tools/scripts/por_test_saves.py</c>, a played game's) do not count.
@@ -168,19 +168,19 @@ public class PorModuleTests(ITestOutputHelper output)
         Assert.True(Area(0).NoWrapOffMap);
         Assert.True(Area(10).NoWrapOffMap);
         Assert.False(Area(24).NoWrapOffMap);
-        Assert.Contains("[?]", Area(5).Notes);                    // the hedge maze: $9AD8 reads a cell set only behind IFs
+        Assert.Contains("may miss", Area(5).Notes);                   // the hedge maze: $9AD8 reads a cell set only behind IFs
         // Computed operands the code before them fixes: a facing table (3), 3 + Random(4) (5), a facing table that
         // also leaves for areas 14 and 26 after switching the disk (24).
         Assert.Equal([3, 5], Area(3).Maps);
         Assert.Equal([3, 4, 5, 6], Area(5).Maps);
         Assert.Equal([14, 24, 26, 31], Area(24).Maps);
-        Assert.DoesNotContain("[?]", Area(24).Notes);
+        Assert.DoesNotContain("may miss", Area(24).Notes);
         // The engine reads the flag from the area: the same squares wrap as under the program's rule.
         var dir = PorData.OpenRelease();
         Assert.All(Enumerable.Range(0, 30), id => Assert.Equal(dir.NoWrapOffMap(id), m.NoWrapOffMap(id)));
     }
 
-    /// <summary>The importer names the areas (docs/module-format.md §6): our own short names, not game text.</summary>
+    /// <summary>The importer names the areas (docs/module-format.md section 6): our own short names, not game text.</summary>
     [PorFact]
     public void Areas_carry_the_importers_names()
     {
@@ -396,7 +396,7 @@ public class PorModuleTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// docs/module-format.md §15: a game loaded from the module's engine save (<c>saves/a.json</c>) is the game loaded
+    /// docs/module-format.md section 15: a game loaded from the module's engine save (<c>saves/a.json</c>) is the game loaded
     /// from the original files in the game folder: the same VM state, party records, program variables and entry run,
     /// and the same states over a walk.
     /// </summary>

@@ -148,7 +148,7 @@ public static class CotabPorImport
     // ---- the recalculations (LoadChar: tpov_00ed:0c20, then tpov_00fe:03c6) -----------------------------------------
 
     /// <summary>The Strength code of 4cb5:127f from current Str 0x11 and current exceptional Str 0x1C (null: the
-    /// routine's unset result `[?]`).</summary>
+    /// routine's unset result, (b) an uninitialised local; the callers take it as no bonus).</summary>
     public static int? StrengthCode(byte[] r)
     {
         int s = r[0x11];

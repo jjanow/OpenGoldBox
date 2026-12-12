@@ -78,7 +78,10 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
     public void Show(string message, bool clear = true, byte colour = TextWindow.ScriptColour) =>
         Text.Print(message, clear, colour);
 
-    /// <summary>Print, then wait for a key. [?] Where the program pauses after its messages is not read for each one.</summary>
+    /// <summary>Print, then wait for a key: the Client's own notices (a command not built, no spell table, a failed save
+    /// write) and the fallback items page used without the program's (<see cref="CharacterView.Items"/>). Program
+    /// messages pause as the program does instead (audit s173: the Items page's row-24 messages and PauseOnly,
+    /// <c>CharacterView.RowMessage</c>; Appraise with no gems in the three games' row-24 message).</summary>
     public void Say(string message, bool clear = true, byte colour = TextWindow.ScriptColour)
     {
         Show(message, clear, colour);

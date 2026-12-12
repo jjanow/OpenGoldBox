@@ -119,7 +119,8 @@ public sealed partial class TextFont
 
     /// <summary>
     /// The Amiga string routine (hunk 25 +0xC3C): the whole string in pass 1 in JAM2 (unset bits of each 8 × 8 cell in
-    /// <paramref name="background"/>, the rastport's background pen, which the program never sets `[?]`), then pass 2
+    /// <paramref name="background"/>, the rastport's background pen: pen 0, as OpenWindow leaves it, the program having no
+    /// SetBPen call (s173 read; FS-UAE's row 24 shows pen 0)), then pass 2
     /// one pixel right in JAM1. <paramref name="colour"/> below 16 is a DOS colour (the face's pens), 16–31 an
     /// interface pen. False without a face that knows the colour (nothing drawn).
     /// </summary>
@@ -189,13 +190,15 @@ public sealed partial class TextFont
 
     /// <summary>
     /// The menu routine's prompt (hunk 19 +0x4EEE–0x4F6A): with the face, in the pass-2 pen at x + 3 first, then in the
-    /// pen at x + 4 (set bits; the first pass's JAM2 background `[?]`); without it as <see cref="Draw"/>. A colour of 16–30
+    /// pen at x + 4 (set bits); the first pass is JAM2, so its cells (x + 3 to x + 3 + 8 · length, 8 rows) are first filled
+    /// with the background pen 0 (no SetBPen call in the program, s173 read); without a face as <see cref="Draw"/>. A colour of 16–30
     /// is an interface pen (the pass-2 pen the next one).
     /// </summary>
     public void DrawMenuPrompt(IndexedFrame f, int x, int y, string text, byte colour)
     {
         if (Face is { } face && colour < face.Pens.Length)
         {
+            FillCells(f, x + 3, y, text.Length, 0);
             Pass(face, f, x + 3, y, text, face.Shadows[colour]);
             Pass(face, f, x + 4, y, text, face.Pens[colour]);
             return;
@@ -203,11 +206,19 @@ public sealed partial class TextFont
         // An interface pen the caller passes itself (16–30, e.g. the yes/no warnings' 24).
         if (Face is { InterfaceBase: >= 0 } own && colour is >= 16 and <= 30)
         {
+            FillCells(f, x + 3, y, text.Length, 0);
             Pass(own, f, x + 3, y, text, (byte)(own.InterfaceBase + colour - 15));
             Pass(own, f, x + 4, y, text, (byte)(own.InterfaceBase + colour - 16));
             return;
         }
         Draw(f, x, y, text, colour);
+    }
+
+    private static void FillCells(IndexedFrame f, int x, int y, int cells, byte pen)
+    {
+        for (int i = 0; i < 8 * cells; i++)
+            for (int r = 0; r < 8; r++)
+                Put(f, x + i, y + r, pen);
     }
 
     private void Pass(TwoPassFace face, IndexedFrame f, int x, int y, string text, byte pen)
@@ -241,7 +252,7 @@ public sealed partial class TextFont
     private void DrawTwoPass(TwoPassFace face, IndexedFrame f, int x, int y, string text, byte colour, byte? background)
     {
         // Pass 1 (JAM2 in the string routine, JAM1 in the glyph routine; the Client's background stands for the
-        // former's background pen, which the program never sets [?]).
+        // former's background pen: pen 0, which OpenWindow leaves and the program never changes, s173 read).
         for (int i = 0; i < text.Length; i++)
         {
             char ch = text[i];

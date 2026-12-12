@@ -10,7 +10,9 @@ public sealed record PartyMenuRequest(IReadOnlyList<(string Name, PartyMenuItem 
 {
     /// <summary>The bottom line's prompt (colour 13).</summary>
     public string Prompt { get; init; } = "";
-    /// <summary>A message on the line above the prompt (the program prints Drop's farewell on the bottom line; [?] where).</summary>
+    /// <summary>A message drawn in the prompt's place on the bottom line, in yellow, until the next key. PoR's Drop prints
+    /// its messages through START 0x2233 instead (a timed row-24 message in colour 10, <c>PartyMenuFlow.RowMessage</c>);
+    /// Curse's and SotSB's menus keep this line.</summary>
     public string? Notice { get; init; }
 }
 
@@ -249,7 +251,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public static readonly object OtherKey = new();
 
     /// <summary>An answer to Curse's start menu under the Amiga keys: J / j, which its key hook <c>h0:17230</c> takes with
-    /// no command-word test (read s164, docs/re/cotab-amiga-art.md §7.2): free training on / off.</summary>
+    /// no command-word test (read s164, docs/re/cotab-amiga-art.md section 7.2): free training on / off.</summary>
     public static readonly object CotabAmigaFreeTraining = new();
 
     /// <summary>The hotkeys of the menu routine's line DS:05F0 (v1.3): the eleven entries' letters and J.</summary>
@@ -899,11 +901,20 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return;
         if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
         {
-            _notice = c[PartyMenu.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
-            PartyMenu.RemoveCurrent(Party, Globals);
+            RowMessage(c[PartyMenu.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name));
+            PartyMenu.RemoveCurrent(Party, Globals); // tpov_0078:3291 after the message
         }
         else
-            _notice = texts.SighOfRelief(c.Name);
+            RowMessage(texts.SighOfRelief(c.Name));
+    }
+
+    /// <summary>START 0x2233 (read s173 from Drop, 0x1B8B6): row 24 cleared, the text at column 0 in colour 10, PauseOnly
+    /// (<see cref="AmigaView.MessagePause(int)"/>: speed × 225 ms, the Amiga's × 100), row 24 cleared again. Speed 0 waits
+    /// nothing, so nothing is seen.</summary>
+    private void RowMessage(string text)
+    {
+        if (AmigaView.MessagePause((GameMemory ?? _loaded?.Memory)?.GameSpeed ?? 1) is { Ticks: > 0 } pause)
+            ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 
     /// <summary>

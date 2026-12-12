@@ -81,10 +81,10 @@ Field names in this document and in the JSON are ours.
 | 0xA5 | 2 | `attacks.*.sides` | Base damage die sides, primary / secondary | |
 | 0xA7 | 2 | `attacks.*.bonus` | Base damage bonus (s8), primary / secondary | |
 | 0xA9 | 1 | `ac_base` | Base armour class, 60−x | |
-| 0xAA | 1 | `attacks.str_bonus_allowed` | Non-zero: strength to-hit/damage bonus applies | Lee, talonius. Data: of the itemless records with 0xAA = 1 and STR ≥ 17, Lee lists a STR to-hit bonus only for the two human (race 7) ones; four race-0 monsters with the flag and 18/xx show none. Whether the monster recalculation applies 0xAA is `[?]` |
-| 0xAB | 1 | `byte_0xAB` | Random byte set at character creation; the roster uses (name, this byte) to detect duplicates | talonius (`chargen.pas`); Lee: "randomized combat icon, not believed used"; DrEvil: unknown. `[?]`. 255 in every monster, varied in PCs |
+| 0xAA | 1 | `attacks.str_bonus_allowed` | Non-zero: strength to-hit/damage bonus applies | Lee, talonius. Data: of the itemless records with 0xAA = 1 and STR ≥ 17, Lee lists a STR to-hit bonus only for the two human (race 7) ones; four race-0 monsters with the flag and 18/xx show none. Settled by the existing read ("Stat recalculation", s173 pointer): there is one recalculation, START 0x1758, for members and monsters alike, and it applies 0xAA ("Stat recalculation" below, `StatRecalcProgramTests`: 720 creatures with 0xAA varied); Lee's lists are not the program |
+| 0xAB | 1 | `byte_0xAB` | Random byte set at character creation; the roster uses (name, this byte) to detect duplicates | talonius (`chargen.pas`); Lee: "randomized combat icon, not believed used"; DrEvil: unknown. Settled by code read: creation sets Random(256) (`CharacterCreation`), the party menu's Add (0x1CAA2–0x1CBC5) matches members on name and this byte (`PartyMenu.TryAdd`). 255 in every monster, varied in PCs |
 | 0xAC | 4 | `xp` | Experience points (u32) | |
-| 0xB0 | 1 | `item_usability_mask` | Class bits for "can use item": bit 0 magic-user, 1 cleric, 2 thief, 3 fighter (other bits for druid/paladin/ranger/monk unconfirmed `[?]`) | DrEvil code reading; data: equals the bits of the class code (0x2F) on 179 of 184 records; the 5 exceptions are monster records whose class byte does not match their levels (e.g. class cleric with fighter levels) |
+| 0xB0 | 1 | `item_usability_mask` | Class bits for "can use item": bit 0 magic-user, 1 cleric, 2 thief, 3 fighter (bits 4–7, read s173: the readers AND the byte with the item's base byte 13, the ready check (`ItemCommands`) and the AI's item pick (`MonsterAi`); every v1.3 record holds 0x01–0x0B (12 saved characters, 172 MON*CHA records), so the items' bits 4–6 never match in PoR) | DrEvil code reading; data: equals the bits of the class code (0x2F) on 179 of 184 records; the 5 exceptions are monster records whose class byte does not match their levels (e.g. class cleric with fighter levels) |
 | 0xB1 | 1 | `hp.rolled` | Max HP without CON bonus (and without changes made by the Modify menu) | Lee, talonius. Code writers: character creation (OVR 0x1B6C0, 0x1B774), level-up (0x1C959), energy drain (0x10EEB), drain restore (0x29CB0); none in the monster loader, so monsters keep the disk value. Used by the XP award |
 | 0xB2 | 6 | `spells.slots` | Spells per day: cleric levels 1-3, then magic-user levels 1-3 | |
 | 0xB8 | 2 | `monster.xp_base` | Experience awarded for defeating this creature (u16) | |
@@ -92,7 +92,7 @@ Field names in this document and in the JSON are ours.
 | 0xBB | 1 | `portrait.head` | Portrait head picture number (HEAD?.DAX) | |
 | 0xBC | 1 | `portrait.body` | Portrait body picture number (BODY?.DAX) | |
 | 0xBD | 1 | `icon.head` | Combat icon head part (CHEAD.DAX) | Lee range 0..13 |
-| 0xBE | 1 | `icon.body` | Combat icon body/weapon part (CBODY.DAX) | Lee calls it "weapon" with range 0..15, but PCs hold values up to 29 here; talonius `iconBody`. `[?]` exact mapping |
+| 0xBE | 1 | `icon.body` | Combat icon body/weapon part (CBODY.DAX) | Lee calls it "weapon" with range 0..15, but PCs hold values up to 29 here; talonius `iconBody`. Settled by code read: the CBODY block id the icon build loads into slot 0xBF (0x1E468 → 0x31C34, start-menu.md "Pictures"; T adds 0x40) |
 | 0xBF | 1 | `icon.order` | Combat-icon animation slot, assigned when the creature joins | not meaningful on disk (PCs hold their party position 0..5, monsters 0) |
 | 0xC0 | 1 | `icon.size` | 1 = short icon, 2 = tall icon | for monsters the loader overwrites it (see MONxCHA) |
 | 0xC1 | 6 | `icon.colors` | 6 bytes, one colour pair (two nibbles) each for the icon's parts | PC default `91 A2 B3 C4 E6 F7`; monsters are recoloured on load |
@@ -270,7 +270,7 @@ combat record. The other call sites are listed under "Stat recalculation" above.
 **Strength code** (START 0x1D8A, one far pointer argument): Str (0x10) 0..17 → the same number; Str 18 → by
 exceptional strength (0x16): 0 → 18, 1–50 → 19, 51–75 → 20, 76–90 → 21, 91–99 → 22, 100 → 23; Str 19..25 → Str + 5
 (24..30). For Str above 25, or Str 18 with an exceptional value above 100, the routine returns a stack byte it never
-wrote `[?]` (the Client takes code 0).
+wrote (settled by rule (b), stack residue: the Client takes code 0).
 
 **Carrying allowance** in coins (START 0x1F4B, by strength code): 1–3 → −350, 4–5 → −250, 6–7 → −150, 12–13 → 100,
 14–15 → 200, 16 → 350, 17–21 → 500 + 250 × (code − 17), 22–26 → 2000 + 1000 × (code − 22), 27 → 7500, 28–30 → 9000 +
@@ -393,8 +393,7 @@ v1.1 too.
    monster; 0x86/0x87 = 0 everywhere; undead turn index non-zero exactly for type 4; usability mask = class bits
    on 179 of 184; all monster equipment pointers zero.
 
-Not verified (`[?]`): meaning of 0xAB; icon body range at 0xBE; item
-usability bits 4-7; creature-type codes beyond the ones the spells test (no routine reads them: they change nothing in play). Settled by code read: the morale bits of 0x84 (2 × low 7 bits, 0xBC97); XP multiplier
+Settled s173: 0xAB (the duplicate key of Add), 0xBE (the CBODY block id). Usability bits 4–7 settled s173 (above). Not verified: creature-type codes beyond the ones the spells test (no routine reads them: they change nothing in play). Settled by code read: the morale bits of 0x84 (2 × low 7 bits, 0xBC97); XP multiplier
 (0xB1), 0x101 (saving-throw bonus), the 7 movement differences (ADD NPC recalculation); by DOSBox-X: combat monsters
 get the movement recalculation.
 None of these needs an emulator to stay parity-safe as long as the importer copies the byte.

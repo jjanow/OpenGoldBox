@@ -309,10 +309,11 @@ public static class PorRecordFields
     ]);
 
     /// <summary>
-    /// Secret of the Silver Blades' 439-byte creature record (docs/re/sotsb-party.md §1), with Curse's keys
+    /// Secret of the Silver Blades' 439-byte creature record (docs/re/sotsb-party.md section 1), with Curse's keys
     /// (<see cref="CotabCreature"/>) wherever the program's import of a Curse character (<c>tpov_00f8:13c3</c>) or a read
     /// routine places the field. Seven class levels (no monk). Left out (raw only): the stale far pointers 0xFB, 0x161,
-    /// 0x165–0x198, 0x19D, 0x1A1, and the bytes no routine pins yet `[?]`: 0x69, 0x6D, 0xD5–0xE5 (known spells past id
+    /// 0x165–0x198, 0x19D, 0x1A1, and the bytes no routine read so far names (kept raw; the engine's routines read the
+    /// record bytes themselves, so only a name is missing): 0x69, 0x6D, 0xD5–0xE5 (known spells past id
     /// 100), 0xF2, 0x137–0x138, 0x13E–0x146, 0x14C–0x14D, 0x15D–0x160, 0x1A5.
     /// </summary>
     public static RecordFieldCodec SotsbCreature { get; } = new(0x1B7,

@@ -97,13 +97,13 @@ public sealed partial class FightSpells
                 BoltHit(Aim.X, Aim.Y, (byte)(Dice(1, 6) + 0x14), 4);
                 Bolt(3, 0x14, 4, false);
                 return true;
-            case 62: // 0x29FE8: the first target healed 2d4 + 2 (no bypass); message when healed
+            case 62: // 0x29FE8: the first target healed 2d4 + 2 (no bypass); its healed words through START 0x2B8B
             {
                 // The program does not test the count DS:6C94: the 2d4 is drawn and DS:6C95 healed even with no
                 // target (a stale pointer then; read s52). Core draws and heals nobody (original bug, fixed s53).
                 byte heal = (byte)(Dice(2, 4) + 2);
                 if (First is { } t62 && Effects.RestoreHitPoints(t62, heal, false))
-                    Event?.Invoke(t62, spell, EffectEvent.Healed);
+                    Effects.EffectMessage(t62, EffectTexts.HealedBy62);
                 return true;
             }
             case 65: // 0x2A070: damage 2d4 + 2 (count to DS:681C), element 8
@@ -147,7 +147,7 @@ public sealed partial class FightSpells
         Effects.Clouds.Add(cloud);
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Stinking Cloud needs the combat map");
+            Diag("Stinking Cloud without a combat map (tests): no cells");
             return;
         }
         var slots = new int[5];
@@ -191,8 +191,8 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// 0x28F59: gain = 1d4 for a magic-user level (0x9B) above 0, then 1d6 for a cleric (0x96) or thief (0x9C) level,
-    /// then 1d8 for a fighter level (0x98), each roll replacing the last ([?] with none of them the gain is an
-    /// uninitialised byte; 0 here). Strength + gain above 18: a fighter gets 18 / ((Str + gain − 18) × 10 + its
+    /// then 1d8 for a fighter level (0x98), each roll replacing the last (with none of them the gain is an
+    /// uninitialised byte: stack residue, rule (b), 0 here). Strength + gain above 18: a fighter gets 18 / ((Str + gain − 18) × 10 + its
     /// exceptional Strength, at most 100), others 18 / 0. 0x2C046 raises the first target (message when it rose); effect
     /// 0x26 for the duration with the returned code, removal on.
     /// </summary>
@@ -218,7 +218,7 @@ public sealed partial class FightSpells
             rolled = true;
         }
         if (!rolled)
-            Diag("[?] Strength on a creature with no class level adds an uninitialised byte; 0 taken");
+            Diag("Strength on a creature with no class level: the original adds stack residue; 0 taken (rule (b))");
         byte str = (byte)(t[EffectHandlers.Str] + gain);
         byte exc = 0;
         if (str > 0x12)
@@ -331,7 +331,7 @@ public sealed partial class FightSpells
         {
             if (First is not { } t)
             {
-                Diag("[?] Dispel Magic with a dropped first target reads a nil pointer");
+                Diag("Dispel Magic with a dropped first target: the original reads through a nil pointer; skipped (rule (b))");
                 return;
             }
             bool any = DispelWalk(t, rec =>
@@ -455,7 +455,7 @@ public sealed partial class FightSpells
                     Targets.Add(map.SlotCreature(tg.Slot));
             }
             else
-                Diag("[?] Fireball's range-2 target list (0x3045B) needs the combat map");
+                Diag("Fireball's range-2 target list (0x3045B) without a combat map (tests): skipped");
         }
         F.DamageDice = dice;
         byte d = Dice(dice, 6);
@@ -507,7 +507,7 @@ public sealed partial class FightSpells
     {
         if (_fight?.Geometry is not CombatMap map)
         {
-            Diag("[?] Lightning Bolt needs the combat map");
+            Diag("Lightning Bolt without a combat map (tests): skipped");
             return false;
         }
         var (slot, terrain) = map.Contents(x, y);
@@ -538,7 +538,7 @@ public sealed partial class FightSpells
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {
-            Diag("[?] Lightning Bolt needs the combat map");
+            Diag("Lightning Bolt without a combat map (tests): skipped");
             return;
         }
         var (sx, sy) = map.Position(cur);
@@ -605,14 +605,14 @@ public sealed partial class FightSpells
     /// invisibility off (0x2BEBC); the moving icon (0x257E(cell 0x13), 4 frames, 50 ms, 0x2A1E4) from the breather to
     /// the aim; <see cref="BoltHit"/> on the aim and the bolt (<see cref="Bolt"/>, length 10, no rebound bonus), both
     /// with damage = the breather's byte 0x32 and save type 3. The bolt starts from the current creature (DS:5D92).
-    /// [?] When the pick aims nowhere the aim stays on the breather: the bolt hit lands on its own slot (as read).
+    /// When the pick aims nowhere the aim stays on the breather: the bolt hit lands on its own slot (as read, P).
     /// </summary>
     internal void LightningBreath(Fight fight, EclCharacter c)
     {
         Bind(fight);
         if (fight.Geometry is not CombatMap map || !map.OnMap(c))
         {
-            Diag("[?] handler 88's breath needs the combat map");
+            Diag("handler 88's breath without a combat map (tests): skipped");
             return;
         }
         var (px, py) = map.Position(c);
@@ -729,13 +729,13 @@ public sealed partial class FightSpells
         if (Effects.LevelStats is { } ls)
             ls(t);
         else
-            Diag("[?] level stats 0x2AA87 not modelled");
+            Diag("level stats 0x2AA87 not wired (tests: FightKit.WireLevels sets them): skipped");
         Event?.Invoke(t, spell, EffectEvent.SpellLevelRestored);
     }
 
     private bool NoRaceLimit()
     {
-        Diag("[?] the race level limit (START 0x3AF7) not modelled; no class stopped");
+        Diag("the race level limit (START 0x3AF7) not wired (tests: FightKit.WireLevels sets it): no class stopped");
         return false;
     }
 
@@ -769,7 +769,7 @@ public sealed partial class FightSpells
         if (CureDisease())
             return;
         if (Effects.RestoreHitPoints(t, (byte)(Dice(1, 4) + 8), false))
-            Event?.Invoke(t, 58, EffectEvent.Healed);
+            Effects.EffectMessage(t, EffectTexts.HealedBy58); // START 0x2B8B(GAME.OVR 0x29E5B, 1, target), read s173
     }
 }
 

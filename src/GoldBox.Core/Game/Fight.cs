@@ -466,7 +466,7 @@ public sealed partial class Fight
     /// <summary>
     /// A melee attack as the menu's move-into and the AI make it: <see cref="NoteAttackDirection"/>, then MakeAttack
     /// (0x1407F): a defender attacked fewer than 3 times this turn (and not from behind) turns to face the attacker; the
-    /// attacker faces the defender ([?] facing via 0x31232, taken as +9) and records it (+0x0A); with attacks left in
+    /// attacker faces the defender (0x31232: +9 := the direction, then the redraw; combat-format.md, read s173) and records it (+0x0A); with attacks left in
     /// either phase the attack routine runs (<see cref="FightRules.RollAttacks"/>), and with
     /// <paramref name="ammo"/> the thrown-weapon rule (<see cref="FightRules.DropSpentWeapon"/>). Actions done →
     /// <see cref="EndActions"/>.
@@ -578,7 +578,8 @@ public sealed partial class Fight
         // 0x14155–0x1417E: a second 0x14EAB, whatever the ammunition (melee too), when the attacker's weapon (+0xCC)
         // has type 0x2F, with the weapon as the missile. With no weapon the program reads type byte 0000:002E, the low
         // byte of INT 0Bh's segment: 0x00 for the BIOS vector (DOSBox-X, a stock machine; MS-DOS STACKS leaves it) →
-        // no flight, taken here. [?] An IRQ 3 driver's segment ending in 0x2F would give a flight (combat-menu.md).
+        // no flight, taken here. An IRQ 3 driver's segment ending in 0x2F would give a flight: a machine artifact,
+        // rule (b) (combat-menu.md).
         if (FightRules.Equipment(attacker, Items)[FightRules.SlotWeapon] is { Length: > 0x2E } weapon && weapon[0x2E] == 0x2F)
             MissileFlight(attacker, defender, weapon);
         if (attacker[CreatureField.Attacks] > 0 || attacker[CreatureField.Attacks + 1] > 0)

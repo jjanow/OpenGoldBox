@@ -33,6 +33,9 @@ public sealed partial class ClientPlayer
         string? path = SaveFolder is { } f ? Path.Combine(f, GoldBox.Data.Module.Sotsb.SotsbVault.FileName) : null;
         if (Trade(state) is not { } t)
             return;
+        // The Amiga port enters the vault from its area loop (h0:1f51e: ECL $4CFC, its word 0x99F8 = 1) with word 255
+        // first (h0:1f564), then the vault h0:3d8aa: a playing track stops.
+        CotabAmigaCommand?.Invoke(255);
         byte[]? bytes = null;
         try
         {

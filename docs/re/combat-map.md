@@ -94,7 +94,7 @@ times in 300 on the central map, 0x86 and 0xFD, Core's arena and draw count diff
 draws apart.)
 
 Beyond the VM bookkeeping already in `EncounterHost` ($6E33, $6DC6, DS:5D9A): DS:6E30 (quick magic) = 0, DS:6DE3 (round
-counter) = 0 (settles `FightState.RoundCounter`'s `[?]`), DS:6822 = 0, DS:6715 (bodies) = 0, DS:6DBB = nil, the 8 body
+counter) = 0 (settles `FightState.RoundCounter`'s open point), DS:6822 = 0, DS:6715 (bodies) = 0, DS:6DBB = nil, the 8 body
 entries DS:66DD cleared; 0xD815 (arena); 0xD8B2 (records: also facing = DS:02F2[party facing ÷ 2], + 4 mod 8 for hostile
 1); 0xDFC6 (placement); the moving-icon picture; view upper-left = first creature's cell − 3; the combat screen; for
 every creature the trigger-8 effects; enemy HP % (0x15074); DS:49F3 = 5.
@@ -105,7 +105,8 @@ CS:0x1E1E (the battle-start text, GAME.OVR 0xE3EF, one fixed string) through 0x7
 row 24, colour 10. 0x76B6 draws each glyph through 0x726F itself, never through the typing path (0x7737 / 0x777B), so
 the line is **not typed** whatever DS:4A00 holds. **No pause follows**: the fight start goes on (arena, records,
 placement, the moving-icon picture, COMSPR loads 0xEADC) and the combat screen replaces the area screen. So the blank
-pause comes first and the line stays up only for the time of those loads and builds `[?]` (machine and disk time; no
+pause comes first and the line stays up only for the time of those loads and builds (settled by rule (b): machine and
+disk time, the Client holds it one update; no
 code timing: the static call trees from the line to the combat screen, 0xD815, 0xD8B2, 0xDFC6, START 0x464:0x248E and
 START 0x3728, hold no Delay, PauseOnly, key wait or BIOS-tick read; a user decision if the line should stay longer).
 **Every fight** shows it: 0x9881 is the only caller of 0xE402 (stub 0x3B:0x25, call at 0x9899), and the text comes
@@ -117,7 +118,7 @@ second): the line appears whole in one frame (not typed) on the area screen's bl
 No draws come between the line and the arena build, so the Client, which builds the fight first (`FightKit.Create`),
 shows it afterwards with the same result: `CombatChooser.BattleBegins` (from `ClientPlayer.Fight`, before the combat
 screen attaches): the blank row-24 pause (measured 0.92 s), then the line (imported as `CombatMsg.BattleBegins`) for
-one Client update. The Amiga plays song 2 with this line (sound.md §5.3; not in the Client).
+one Client update. The Amiga plays song 2 with this line (sound.md section 5.3; not in the Client).
 
 The trigger-8 effects run after the combat screen is drawn: DOSBox-X showed Tyranithraxus's fear aura as one message
 per party member (paralysis / unaffected texts, with the effect frames) on the combat screen before the first turn.
@@ -162,8 +163,10 @@ after it).
   far (ties: the later; costs start at 1).
 - **Bodies** (0x3154B in a fight, the non-drawing part): a party member (+0x13 = 0) leaves a body: entry DS:66D6 + 7·n
   (pointer, x, y, terrain under it), the cell becomes 0x1F unless it is 0x1E; the icon leaves the map (size 0); combat
-  record initiative, movement, spell, guard = 0. `[?]` Its first test reads body entry DS:70C7 (a drawing index), not
-  each entry. Only 8 entries are cleared at the start; a 9th would overwrite DS:6715 and the arena pointer `[?]`.
+  record initiative, movement, spell, guard = 0. Its first test reads body entry DS:70C7 (a drawing index), not
+  each entry; settled by rule (b) as residue: the Client always lays the body (`CombatMap.Downed`). Only 8
+  entries are cleared at the start; a 9th would overwrite DS:6715 and the arena pointer (rule (b): memory overrun, the
+  Client's list just grows).
 - **0x317E1** (put a creature at x, y; used by the move menu's undo; run under emulation, `por_handler_oracle.py`
   "place", 80 cases: in a fight or not, bodies, moving, not-party, every instruction): size = 0x6C AND 0x7F, probe in place; another
   creature, terrain 0 or cost 255 → size 0, false; else true, and when moving a party member its bodies are cleared and
@@ -182,7 +185,7 @@ distance.
 **Cone 0x300CD** (is t in the 90° cone of direction d from s?): false when either cell is off the arena; d = 255 means
 8 (always true); true when t = s or t is the next cell n in direction d; else two half-planes per direction, e.g. d = 0:
 (tx ≥ nx and ty ≤ ny + nx − tx) or (tx ≤ nx and ty ≤ ny + tx − nx). Other values of d (9–254) match no arm (stack
-residue `[?]`).
+residue; settled by rule (b): no caller passes them, the Client returns false).
 
 **Target list 0x3045B** (x, y, range, cone filter, own size): for every slot with a size, over each pair of its cells
 (outer) and our cells (inner) inside the cone, a walk within range; a slot with any clear walk is listed with its
@@ -196,12 +199,14 @@ other straight.
 Range 1 = the adjacent enemies (one step, distance 2 or 3) with a clear line; 255 = every enemy in sight.
 
 **Direction 0x14E38**: the first d = 0, 1, … whose cone (from cell to cell) holds the other creature; the same cell
-gives 0. `[?]` With a cell off the arena no cone holds and the loop never ends (the emulator confirms it runs away).
+gives 0. With a cell off the arena no cone holds and the loop never ends (the emulator confirms it runs away);
+settled by rule (b): no caller passes such a cell, the Client returns 8 instead of hanging.
 
 **Distance START 0x30FB** (a, b): the 216 bytes of target entries are saved, line mode 1, target list from a's cell with
 range 255 and no cone, line mode 0; the result is the distance of b's entry shr 1 (so straight squares count 1, a
 diagonal 1.5, rounded down over the line); the entries are put back **but not their count** (DS:671A keeps the new
-count). When b is not listed the search stops at the last entry and uses its distance `[?]`. So the range penalty
+count). When b is not listed the search stops at the last entry and uses its distance (read; the Client does the
+same, `CombatMap.Distance`; with an empty list the old first entry is residue, rule (b)). So the range penalty
 (0x14319) sees 1 for an adjacent diagonal, 4 for three diagonal squares.
 
 ## Moves (stub 0x68) — P, E; D for plain steps
@@ -250,7 +255,11 @@ and its messages. With `Fight.StepDrawing` / `StepDrawn` / `GuardAttacking` 738 
 DOSBox-X's (the guard sequence all found); without the three step states 737 of 742. The compare looks each Client frame up among DOSBox-X's; it does not check
 their order. Showing the first half as a frame of its own gives a frame DOSBox-X never shows. Misses, the same with and without the step states: the first frame,
 the panel's name box three times, and one frame with the cursor box on an orc after a step where DOSBox-X's same scene
-has none `[?]` (not traced).
+had none. **Rerun s173** (the same save and 60 keys, both sides booted without draws before the fight: DOSBox-X
+`START STING` with the Randomize patch, the Client `--save A --seed 0`, EGA, 3000 cycles; the rule `GUARD=g` before
+Done / Quit): 603 of 604 Client frames found, the one miss an AI turn-start panel intermediate (rows 3–5); the box
+frame did not come again, with the AI step's facing draw ported as read (`FightState.StepFaced`: 0xB3B2's
+0x31232(0, 0, facing) redraws the ground, and the box, only when the icon's side changed) and without it (605 of 606).
 
 **Free attacks 0x130AD** (before a move; run under emulation, `por_round_oracle.py` "free", 200 cases, MakeAttack
 trapped and logged with phase and attacks, test `Free_attacks_match_0x130AD`; the facing cone's
@@ -304,9 +313,11 @@ No random draws.
 
 ## Open `[?]`
 
-- The area-spell list DS:6DBB; the 9th body; body test via DS:70C7.
-- Direction to or from a cell off the arena (endless loop); distance to a creature not on the map; the class of an
-  unlisted wilderness code (residue).
+- The area-spell list DS:6DBB: described above and in spells-effects.md (spell 34, handler 40; `EffectHandlers.Clouds`), nothing open here.
+- Settled by rule (b) s173: the 9th body, the body test via DS:70C7, direction to or from a cell off the arena (endless
+  loop), distance to a creature not on the map, the class of an unlisted wilderness code (residue): each line above
+  says what the Client does.
+- One frame of the guard-attack compare with the cursor box on a stepped orc (above): not traced.
 - The menu's undo (0x317E1) and the AI's own step choice are left to their callers (`CombatMap.TryPlace`).
 - The drawing: view scrolling 0x310D0 is read (combat-menu.md "View scrolling", Client `CombatView.Scroll`); icons
   0x31232 are not modelled in Core.

@@ -4,7 +4,7 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// Secret of the Silver Blades v1.3's Aim <c>tpov_00c9:37db</c> and its cursor walk <c>:302d</c> (read s156, lanes X
-/// and F3; docs/re/sotsb-party.md §8 "Aim", "The cursor walk"), taken when <see cref="Fight.Sotsb"/> is set
+/// and F3; docs/re/sotsb-party.md section 8 "Aim", "The cursor walk"), taken when <see cref="Fight.Sotsb"/> is set
 /// (<see cref="AimAt"/>). Checked: <c>sotsb_round_oracle.py --aim</c> (SotsbAimProgramTests).
 /// </summary>
 public sealed partial class FightMenu
@@ -239,7 +239,7 @@ public sealed partial class FightMenu
                 _cotabAimTakesCreature = true;
             }
         };
-        fs.SotsbPickRepeated = (who, _) => Notice(FightNotice.AlreadyTargeted, who);
+        fs.SotsbPickRepeated = (who, self) => Notice(self ? FightNotice.SotsbCannotTargetSelf : FightNotice.AlreadyTargeted, who);
         try
         {
             bool found = fs.SotsbPick(Fight, c, spell, ai: false);

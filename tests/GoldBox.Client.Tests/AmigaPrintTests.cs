@@ -35,6 +35,21 @@ public class AmigaPrintTests
         Assert.Equal(TimeSpan.FromMilliseconds(120), TextWindow.AmigaWordDelay(3));
     }
 
+    /// <summary>
+    /// The Amiga print has no cursor check and its glyph routine (hunk 25 +0xA76) draws any cell with column &lt; 40 and
+    /// row &lt; 25 (read s173): a word wider than the box wraps once, then spills past the right edge, drawn there.
+    /// </summary>
+    [Fact]
+    public void The_amiga_print_draws_a_too_wide_word_past_the_box()
+    {
+        var amiga = new TextWindow(1, 17, 10, 18) { Amiga = true };
+        amiga.Print("ABCDEFGHIJKLMN", true);
+        Assert.Equal('A', amiga.Cell(18, 1).Char);   // wrapped once (count 16 > right + 1)
+        Assert.Equal('K', amiga.Cell(18, 11).Char);  // outside the box, drawn
+        Assert.Equal('N', amiga.Cell(18, 14).Char);
+        Assert.Equal('\0', amiga.Cell(18, 15).Char);
+    }
+
     /// <summary>The panel's weapon name on the Amiga (hunk 13 +0x3F3E: the print into (23, 7)–(38, 9)) shows word by
     /// word: the cells after each wait, the name's trailing space making the last wait the NUL's.</summary>
     [Fact]

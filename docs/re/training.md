@@ -56,7 +56,7 @@ word (byte-identical copies) is compared with ParamStr(1) by GetKey (START 0x89E
 quits; view3d.md "Keys while the program is busy"), by Alt-X in a fight (combat-menu.md; its copy at GAME.OVR 0x16374 is
 inferred from the bytes and its place just before the routine 0x1638E, the unit's CS:0x3B79 was not resolved) and at
 start-up (START 0x10C, string at the main unit's CS:0: equal skips the two overlay calls 0019:0025 and 001C:0025, the
-introduction and the code wheel, start-menu.md §1; **D**: `START STING` boots straight to the party menu). No game text:
+introduction and the code wheel, start-menu.md section 1; **D**: `START STING` boots straight to the party menu). No game text:
 the Client reads the word by offset (`PorTextCatalog` `Hall.Password`).
 
 Client: the word after `START` is the Client's start word: `--param WORD` (remembered in client.json as
@@ -122,7 +122,8 @@ each stem's `.sav` read into a new record and joined (hunk 16 +0x7FE, +0xEDE); e
 load's refresh); with $C1 < 2 the map $49C5 read (hunk 25 +0x382E); with $C1 > 1 **ICON block 0 into icon slot 11**
 (hunk 22 +0x193A, the marker's third slot: geo-format.md "A hall Load on the overland"), else the three wall sets
 from $4AFA–$4AFF as DOS (+0x14AC–0x1532, hunk 25 +0x359E); with $4AA2 ≠ 0 hunk 13 +0x2872 with 0 (DOS 0x82:0x2A with
-0, at the same point; not decoded `[?]`, it plays no marker or view draw); the IDCMP queue flushed (hunk 25 +0xA08) and
+0, at the same point: the land's recovery in its still mode, which recolours the overland sheets and draws nothing,
+geo-format.md "Amiga" under the land's recovery, the game Load's call hunk 16 +0x1544; s173); the IDCMP queue flushed (hunk 25 +0xA08) and
 row 24 cleared (hunk 19 +0x58A8). No draw of the view or the marker anywhere in it. DOS's Load (0x1F5E8–0x1FC9D) has
 the same tail in the same order (0x1FBB3 map, 0x1FBC9 ICON 0 → slot 11, 0x1FBEE walls, 0x1FC89 the $344 call).
 Client: `PorGame.ApplyInHall` / `ReloadSavedMap`. Slot 11 left holding ICON 0 after a hall Load is an

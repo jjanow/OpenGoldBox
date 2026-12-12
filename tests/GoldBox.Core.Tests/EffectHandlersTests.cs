@@ -375,4 +375,22 @@ public class EffectHandlersTests
             inv = unchecked(inv * (2 - TurboPascalRandom.Multiplier * inv));
         return inv;
     }
+
+    /// <summary>
+    /// The original bug (docs/re/original-bugs.md): 0x10D7D divides max HP by the sum of the class levels 0x96..0x9D; with
+    /// every class level 0 the program halts (run-time error 200). The engine drains no HP for that level and goes on:
+    /// hit dice 0x73 below 2, so the creature is gone (status 8, max HP 0).
+    /// </summary>
+    [Fact]
+    public void Level_drain_with_no_class_levels_takes_no_hp_instead_of_halting()
+    {
+        var c = Creature(hp: 12);
+        var fx = new EffectHandlers(_ => 0);
+        fx.LevelDrain(c, 1);
+        Assert.Equal(1, c[CreatureField.DrainLevels]);
+        Assert.Equal(0, c[CreatureField.DrainHp]);
+        Assert.Equal(8, c[FightRules.Status]);
+        Assert.Equal(0, c[FightRules.HpMax]);
+        Assert.Contains(fx.Diagnostics, d => d.Contains("divides by 0"));
+    }
 }

@@ -20,9 +20,30 @@ public class SotsbSpellTextTests
     [Fact]
     public void Routines_with_several_lines_keep_curses_key()
     {
-        // Charm Person tpov_0113:20d1 pushes "is Charmed" and "is Unaffected": not mapped [?]
-        Assert.Equal(EffectTexts.ForSpell(10), SotsbEffectTexts.ForSpell(10));
-        Assert.False(SotsbEffectTexts.BySpell.ContainsKey(10));
+        // Bless-shaped routines with no SotSB text at all keep Curse's / PoR's key (none here: 3 has neither)
+        Assert.Null(SotsbEffectTexts.ForSpell(3));
+    }
+
+    [Fact]
+    public void The_cs_string_resolution_texts_are_sotsbs_own()
+    {
+        // s173 byte scan of each routine's pushes before call :1046 (sotsb13)
+        Assert.Equal("EffectMsg.SotsbFalls+EffectMsg.SotsbAsleep", SotsbEffectTexts.ForSpell(21));            // :24c8
+        Assert.Equal("EffectMsg.SotsbIs+EffectMsg.SotsbInvisibleWord", SotsbEffectTexts.ForSpell(30));       // :28a4
+        Assert.Equal(SotsbEffectTexts.ForSpell(30), SotsbEffectTexts.ForSpell(50));
+        Assert.Equal("EffectMsg.SotsbKnockKnock", SotsbEffectTexts.ForSpell(31));                            // :28e9
+        Assert.Equal("EffectMsg.SotsbHasBeenCursed", SotsbEffectTexts.ForSpell(44));                         // :3881
+        Assert.Equal("EffectMsg.SotsbIs+EffectMsg.SotsbParalyzedWord", SotsbEffectTexts.ForSpell(61));       // :4111
+        Assert.Equal("EffectMsg.SotsbIs+EffectMsg.SotsbProtectedWord", SotsbEffectTexts.ForSpell(85));       // :4bc9
+    }
+
+    [Fact]
+    public void Charm_person_passes_is_charmed_to_the_resolution()
+    {
+        // tpov_0113:20d1 and :56ff (96) build DS:1B4D + DS:23C9 before call :1046; their other lines
+        // are tpov_0151:173f messages of the other branch (s173 byte scan).
+        Assert.Equal("EffectMsg.SotsbIs+EffectMsg.SotsbCharmed", SotsbEffectTexts.ForSpell(10));
+        Assert.Equal(SotsbEffectTexts.ForSpell(10), SotsbEffectTexts.ForSpell(96));
     }
 
     [Fact]

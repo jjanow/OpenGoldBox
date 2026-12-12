@@ -28,8 +28,9 @@ public sealed record CotabEndKey(bool ClearRow) : EndGameStep;
 /// DS:0AAA[i] (<see cref="CotabEndGame.SpiritRecolour"/>), a pixel at a time with chance 1 in 4 (Random(4) = 0, the
 /// "1" argument), then draws it through the buffer (<c>root:2c23</c>, <c>:3548</c>) instead of <c>root:3347</c>; and the
 /// menu wait <c>tpov_0104:03d8</c>, which animates the loaded PIC while $4CFF ≠ 0 (<c>:0511</c>) and then steps a frame
-/// on every pass, not on its delay (<c>:058a</c>), and clears $4CFF when a key is chosen (<c>:07b7</c>). [?] The
-/// recolour is not drawn by the Client (the spirit shows in its own colours).
+/// on every pass, not on its delay (<c>:058a</c>), and clears $4CFF when a key is chosen (<c>:07b7</c>). The
+/// Client draws the recolour (s173 read: stale line; <c>CotabRecolouredPicture</c> in the Client runs
+/// <see cref="CotabRecolour.Spirit"/> once per draw of the loop).
 /// </summary>
 public sealed record CotabEndAnimation(byte Pic, int Loops, bool AreaFlag) : EndGameStep;
 
@@ -48,8 +49,8 @@ public sealed record CotabEndBigPicture(byte Id) : EndGameStep;
 /// steps, each a <c>root:868c(15)</c> wait), the burst set-up <c>:00b8</c> at its end, the same path again with the
 /// sparks <c>:085e(1, 60, …)</c>, then <c>:079b</c> puts the picture back under every spark. The key is polled
 /// (<c>root:86eb</c>, read <c>:86fd</c>) <b>only after a burst</b> (<c>:0b45</c>), so a key waits for the next burst
-/// to end. [?] The rocket and spark drawing (<c>:0000</c>, <c>:0030</c>, <c>:04f7</c>) and <c>:00b8</c>'s Real (6-byte)
-/// trigonometry are not ported: the Client waits for a key over the picture.
+/// to end. The rocket and spark drawing (<c>:0000</c>, <c>:0030</c>, <c>:04f7</c>) and <c>:00b8</c>'s Real (6-byte)
+/// trigonometry are ported in <see cref="CotabFireworks"/> (read s116; tests <c>CotabFireworksProgramTests</c>).
 /// </summary>
 public sealed record CotabEndBursts : EndGameStep
 {
@@ -64,7 +65,7 @@ public sealed record CotabEndBursts : EndGameStep
     /// null when Random(10000) ≠ 0 (no burst; 1 draw). Else DS:4AFB..4AFD := 1, the group count DS:4B0B :=
     /// Random(2) + 1, each group's size Random(5) + 2 into DS:4AFB + i, then the speeds DS:4B03 := Random(20) + 35 and
     /// DS:4B05 := −(Random(5) + 50). The rest of the burst draws from the same generator (<c>:00b8</c>, <c>:085e</c>'s
-    /// colours) and is not modelled [?].
+    /// colours): <see cref="CotabFireworks"/>.
     /// </summary>
     public static Burst? Launch(Ecl.TurboPascalRandom random)
     {
@@ -89,8 +90,8 @@ public sealed record CotabEndBursts : EndGameStep
 
 /// <summary>
 /// Curse of the Azure Bonds DOS v1.3: the end game, <c>tpov_00ac:111c</c>, run by PROGRAM 8 (<c>tpov_003c:30fe</c>)
-/// before the HP / status writes, the hall's <c>tpov_00a7:01cc</c>, the save question and the halt (cotab-ecl.md §6,
-/// §5b "The end game"). Read s114 from the program; the texts are the unit's constants (never copied here).
+/// before the HP / status writes, the hall's <c>tpov_00a7:01cc</c>, the save question and the halt (cotab-ecl.md section 6,
+/// section 5b "The end game"). Read s114 from the program; the texts are the unit's constants (never copied here).
 /// </summary>
 public static class CotabEndGame
 {

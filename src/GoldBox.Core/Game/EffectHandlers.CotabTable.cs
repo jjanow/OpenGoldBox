@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// Curse's effect handlers (table DS:6FC4, docs/re/cotab-spells.md §10) new in Curse or not PoR's handler of the same
+// Curse's effect handlers (table DS:6FC4, docs/re/cotab-spells.md section 10) new in Curse or not PoR's handler of the same
 // number, read whole from tpov_0064 and matched under emulation (tools/scripts/cotab_handler_oracle.py,
 // CotabHandlerTableTests). The calls out: tpov_00e3:010a RemoveEffect, :22e1 AddEffectWithMessage, :12f1 SavingThrow,
 // :1fba NonWeaponDamage, :0014 the drop (InflictStatus), :0019 Nullify, :00c7 CallHandler, tpov_00ed:2708 the
@@ -71,7 +71,7 @@ public sealed partial class EffectHandlers
                 return true;
             case 0x0D: // tpov_0064:0379 (new): suffocating: param 0 → dies (status 6), else param − 1
                 if (node is not { Length: > 3 })
-                    Diag("[?] handler 0x0D with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: handler 0x0D with a nil record reads 0000:0003; nothing done");
                 else if (node[3] == 0)
                     CotabDies(c, 6, EffectTexts.CotabSuffocates);
                 else
@@ -89,7 +89,7 @@ public sealed partial class EffectHandlers
             case 0x31: // tpov_0064:11c9 Prayer (PoR 49): the carrier's side (param bit 4) gets tpov_0064:0087 (save + 1,
                        // attack + 1; PoR's 35 routine, Curse's 0x23 is Confusion), the other side attack − 1, save − 1
                 if (node is not { Length: > 3 })
-                    Diag("[?] handler 0x31 with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: handler 0x31 with a nil record reads 0000:0003; nothing done");
                 else if (c[Hostile] == (node[3] & 0x10) >> 4)
                 {
                     Cells.SaveRoll++;
@@ -105,7 +105,7 @@ public sealed partial class EffectHandlers
                 if (node is { Length: > 4 })
                     node[4] = 0;
                 else
-                    Diag("[?] handler 0x5F with a nil record writes 0000:0004");
+                    Diag("(b) degenerate: handler 0x5F with a nil record writes 0000:0004; that write skipped");
                 if (c[InPlay] != 0)
                     InflictStatus(c, 6, EffectEvent.FallsDead); // text CS:1DFB
                 return true;
@@ -191,7 +191,7 @@ public sealed partial class EffectHandlers
                 F.DamageDice = 2;
                 byte d = Dice(2, 8);
                 if (o7b is null)
-                    Diag("[?] handler 0x7B with no other creature reads 0000:xxxx");
+                    Diag("(b) degenerate: handler 0x7B with no other creature reads 0000:xxxx; nothing done");
                 else
                     NonWeaponDamage(o7b, d, 0, false);
                 return true;
@@ -270,12 +270,12 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>DS:6FBD = the combat record's other creature (+0x0A), as the handlers read it; null: the program reads
-    /// through a nil pointer `[?]`.</summary>
+    /// through a nil pointer (rule (b), degenerate); Core returns none and the caller does nothing.</summary>
     private EclCharacter? CotabOther(EclCharacter c)
     {
         Cells.Other = F.Record(c).Other;
         if (Cells.Other is null)
-            Diag("[?] a Curse handler with no other creature reads 0000:xxxx");
+            Diag("(b) degenerate: a Curse handler with no other creature reads 0000:xxxx; none returned");
         return Cells.Other;
     }
 
@@ -291,7 +291,7 @@ public sealed partial class EffectHandlers
     {
         if (SpellTable is null)
         {
-            Diag("[?] handler 0x52 needs the spell table");
+            Diag("(b) a host without that part (play wires it): handler 0x52 needs the spell table; skipped");
             return 0;
         }
         return SpellTable[spell].Save;
@@ -320,7 +320,7 @@ public sealed partial class EffectHandlers
         {
             if (o is null)
             {
-                Diag("[?] handler 0x39 with no other creature reads 0000:0196");
+                Diag("(b) degenerate: handler 0x39 with no other creature reads 0000:0196; nothing done");
                 return;
             }
             if (o[InPlay] == 0 || FindEffect(o, 0x3A) is not null || FindEffect(o, 0x0D) is not null)
@@ -331,7 +331,7 @@ public sealed partial class EffectHandlers
             Cells.Other = o;
             if (o is null)
             {
-                Diag("[?] handler 0x60 with no other creature reads 0000:xxxx");
+                Diag("(b) degenerate: handler 0x60 with no other creature reads 0000:xxxx; nothing done");
                 return;
             }
         }
@@ -365,14 +365,14 @@ public sealed partial class EffectHandlers
     {
         if (node is not { Length: > 4 })
         {
-            Diag($"[?] handler 0x{id:X2} with a nil record reads 0000:0003");
+            Diag($"(b) degenerate: handler 0x{id:X2} with a nil record reads 0000:0003; nothing done");
             return;
         }
         var o = SlotCreature(node[3]);
         Cells.Other = o;
         if (o is null)
         {
-            Diag($"[?] handler 0x{id:X2}: no creature in slot {node[3]}");
+            Diag($"(b) degenerate: handler 0x{id:X2}: no creature in slot {node[3]}; nothing done");
             return;
         }
         void Free()
@@ -430,7 +430,7 @@ public sealed partial class EffectHandlers
         rec.Other = null;
         if (Geometry is not CombatMap map)
         {
-            Diag("[?] handler 0x4D needs the combat map (tpov_011c:08d8)");
+            Diag("(b) a host without that part (play wires it): handler 0x4D needs the combat map (tpov_011c:08d8); skipped");
             return;
         }
         rec.Other = map.SecondListed(c);
@@ -441,12 +441,12 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>The level byte (+1) of a spell's entry, signed as the program compares it (<c>tpov_0064:13ca</c>).
-    /// [?] Ids past the table read other data in the program; here 0.</summary>
+    /// Ids past the table read other data in the program; here 0 (rule (b), a read past the table).</summary>
     private sbyte CotabSpellLevel(int spell)
     {
         if (SpellTable is null)
         {
-            Diag("[?] Minor Globe needs the spell table");
+            Diag("(b) a host without that part (play wires it): Minor Globe needs the spell table; skipped");
             return 0;
         }
         return (sbyte)SpellTable[spell].Level;
@@ -506,7 +506,7 @@ public sealed partial class EffectHandlers
             if (node is { Length: > 3 })
                 c[Hostile] = node[3];
             else
-                Diag("[?] handler 0x89's removal with a nil record reads 0000:0003");
+                Diag("(b) degenerate: handler 0x89's removal with a nil record reads 0000:0003; nothing done");
             return;
         }
         c[CreatureField.AutoCombat] = 1;
@@ -515,14 +515,14 @@ public sealed partial class EffectHandlers
         rec.Other = null;
         if (Geometry is not CombatMap map)
         {
-            Diag("[?] handler 0x89 needs the combat map (tpov_011c:08d8)");
+            Diag("(b) a host without that part (play wires it): handler 0x89 needs the combat map (tpov_011c:08d8); skipped");
             return;
         }
         rec.Other = map.SecondListed(c);
         if (rec.Other is { } o)
             c[Hostile] = (byte)(o[Hostile] ^ 1);
         else
-            Diag("[?] handler 0x89: no creature in the list's second entry");
+            Diag("(b) degenerate: handler 0x89: no creature in the list's second entry; nothing done");
     }
 
     /// <summary>
@@ -537,7 +537,7 @@ public sealed partial class EffectHandlers
             return;
         if (Geometry is null)
         {
-            Diag("[?] Fire Shield needs the distance (IFightGeometry)");
+            Diag("(b) a host without that part (play wires it): Fire Shield needs the distance (IFightGeometry); skipped");
             return;
         }
         if (Geometry.Distance(a, c) >= 2)
@@ -563,7 +563,7 @@ public sealed partial class EffectHandlers
         Cells.Other = other;
         if (other is null)
         {
-            Diag("[?] handler 0x91 with no other creature reads 0000:014B");
+            Diag("(b) degenerate: handler 0x91 with no other creature reads 0000:014B; nothing done");
             return;
         }
         if ((other[CreatureField.CreatureTypeFlags] & 1) != 0 && !SavingThrow(other, 4, 0))

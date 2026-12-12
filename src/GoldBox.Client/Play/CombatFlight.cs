@@ -252,8 +252,9 @@ public sealed partial class CombatChooser
                 View.Scroll(toX + ox, toY + oy, 255);
                 int r1 = (toX - View.ViewX) * 3, r2 = (toY - View.ViewY) * 3;
                 step = last;
-                // [?] A start inside the target's view would walk the byte index below 0 into the stack above the
-                // path (BP − 0x95 …); not reached by the both-in-view and distance tests in practice; stopped here.
+                // (b) stack residue: a start inside the target's view would walk the byte index below 0 into the stack
+                // above the path (BP − 0x95 …); the both-in-view and distance tests keep it from happening, so the walk
+                // stops at step 0 here.
                 while (step >= 0)
                 {
                     int dx = Dx(step), dy = Dy(step);

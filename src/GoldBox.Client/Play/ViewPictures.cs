@@ -17,7 +17,7 @@ public enum ViewPictureKind
     /// <summary>A <c>SPRIT&lt;disk&gt;</c> frame over the 3D view (the monster at distance 1–2).</summary>
     Sprite,
     /// <summary>A <c>SPRIT&lt;disk&gt;</c> set's first frame as Curse's frame draw <c>tpov_0110:000a</c> puts it after
-    /// CLEARBOX: unmasked, at its own size, its top-left at the view box's corner (cotab-ecl.md §5).</summary>
+    /// CLEARBOX: unmasked, at its own size, its top-left at the view box's corner (cotab-ecl.md section 5).</summary>
     SpriteSetFrame,
 }
 
@@ -37,13 +37,13 @@ public sealed record ViewPicture(ViewPictureKind Kind, int Id, int? Head, int Di
 /// with its own palette moved into a <see cref="ScreenPalette"/> run, DOS where the variant has no such block).
 /// docs/re/ecl-format.md (SETUPMON): at distance 0 the close-up, from PIC or head + body; at distance 1–2 the sprite.
 /// An animated PIC is drawn at the frame <see cref="PictureAnimation"/> picks: the later frames are XOR deltas against
-/// the first (the loader 0x2E170 XORs them in, read s19; the Amiga loader does the same, hunk 19 +0x13D6). [?] Amiga
-/// timing: its program changes frames every 3000 polls of the menu wait (CPU speed), not by the stored delay; the
-/// Client uses the delay with the DOS rule. The sprite frame follows the view mode and encounter distance. Its place
+/// the first (the loader 0x2E170 XORs them in, read s19; the Amiga loader does the same, hunk 19 +0x13D6). Amiga
+/// timing: its program changes frames every 3000 polls of the menu wait, a speed set by the CPU (a machine artifact,
+/// rule (b)), not by the stored delay; the Client uses the delay with the DOS rule. The sprite frame follows the view mode and encounter distance. Its place
 /// comes from the frame's block x, y in 8-pixel units inside the window. A
 /// portrait draws both parts from one variant (one palette): when the variant lacks either part, both are DOS. The
 /// Amiga HEAD is 56 px wide with no position; the program blits it two cells into the window (x = 16; hunk 19 +0x113C,
-/// por-art-formats.md §3).
+/// por-art-formats.md section 3).
 /// </summary>
 public sealed class ViewPictures
 {

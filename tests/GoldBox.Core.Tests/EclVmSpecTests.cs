@@ -547,7 +547,7 @@ public class EclVmOpenItemTests
             .Op(EclOpcodes.Print, Imm16(0xFFFF)));
         Assert.Equal(["PrintClear 12345", "Print 5", "Print 65535"], rig.Host.Calls.Where(c => c.StartsWith("Print")));
         Assert.Equal("65535", rig.Vm.StringSlot(1));
-        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("[?]"));
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("(b)") || d.Contains("[?]"));
     }
 
     [Fact]

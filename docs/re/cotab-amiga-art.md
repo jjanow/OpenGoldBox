@@ -276,7 +276,7 @@ CotabAmigaMemberAnswer` on every Curse menu that passes keys to the pick, under 
 `ChoiceRequest.CotabOverlandHelper` from `ClientPlayer.MenuHelperLoop` in game mode 3): keypad 7 / 1 previous / next,
 keypad 3 / 9, Tab, Backspace and backtick the head, nothing else, none on the overland. The s50 rule keeps the keys
 with a Client meaning: the arrows and keypad 8 / 2 / 4 / 6 (bound to Forward and the turns; on these horizontal menus
-they do nothing), Return and Escape; Ctrl-letters are read as letters `[?]`. The Client's Home / End, the pad's
+they do nothing), Return and Escape. Ctrl-letters give the head, as in the program (s173 read; ported s173: `ExploreScreen.CtrlLetter` in `CotabAmigaMemberAnswer` / `CotabAmigaCommandPick`, tests `CotabAmigaMemberKeysTests`, `CotabAmigaCommandLineTests`). The Client's Home / End, the pad's
 shoulders and PoR's left Shift / left Alt (`ActionInput.AmigaMemberKeys`; a bare qualifier gives Curse nothing) stay
 Client keys, on the overland too (SotSB's rule, s162). The 3D command line: section 7.2 (s164). Test: `CotabAmigaMemberKeysTests`. Game mode = `-0x42a8(a4)` (writers h0:1782, 191c, 2a42, 5644,
 ced4 …; 3 the overland per Lane C s163).
@@ -414,7 +414,11 @@ Read with capstone over the same image; not run in FS-UAE.
   37–39, DOSBox-X s165, test save `cotab_test_save.py GAME GAME/SAVE B --script 33 --pos 0,0,0 --vector 4=0x8EC7`, Load
   B, Begin); the Amiga shortened it so "Select Exit" fits. **Client**: the WHO is the DOS one (`ClientPlayer.PickCharacter`);
   Curse's menu line now cuts a word at column 40 as DOS (`ExploreScreen.DrawLine`; it dropped it), the same screen as
-  DOSBox-X on that save; under the Amiga keys E ends the pick with the member kept (`ChoiceRequest.EndsOnE`,
+  DOSBox-X on that save (the Amiga's own menu line differs at the edge, read s173: each word is one `ALWAYS.TLB` button,
+  tile 0x20 + 2 · length, 0x58 / 0x5A for 19–22 / longer, + 1 lit, its text centred in the button clipped to the clip
+  box (at its own column until the box passes x 320), so a word ending at column 39 or later moves left and a word
+  from column 41 is not drawn; `shop-format.md` "Past
+  column 39"; not built, the Amiga interface art is not imported); under the Amiga keys E ends the pick with the member kept (`ChoiceRequest.EndsOnE`,
   `CotabAmigaShopKeysTests.Who_ends_on_e_with_the_pick_kept_under_the_amiga_keys_only`). The Amiga's wording is not
   imported (Curse's Amiga import reads no program text: every Curse text is DOS's).
 - **Client** (under the Amiga keys, Curse): `ExploreScreen.CotabAmigaVenueAnswer` on these six menus (keypad 7 / 1

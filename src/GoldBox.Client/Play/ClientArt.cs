@@ -68,7 +68,11 @@ public sealed class ClientArt
         Overland.UseArt(choice, Palette.Base);
         Runes = RuneGlyphs.Load(_content, choice, Palette.Base);
         if (_view is not null)
+        {
             _view.Font.Face = AmigaText.Load(_content, choice, Palette.Base);
+            // SotSB Amiga's own glyphs (SECRET.FON) under the Amiga art; the DOS glyphs otherwise.
+            _view.Font.AmigaOwnGlyphs = choice == PorArtChoice.Amiga ? _content?.SotsbAmigaFont() : null;
+        }
         Frame = AmigaFrame.Load(_content, choice, Palette.Base);
         Gadget = AmigaGadget.Load(_content, choice, Palette.Base);
     }

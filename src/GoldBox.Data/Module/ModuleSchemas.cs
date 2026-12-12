@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace GoldBox.Data.Module;
 
 /// <summary>
-/// JSON schemas of the module documents (docs/module-format.md §17.5), generated from the document types with the
+/// JSON schemas of the module documents (docs/module-format.md section 17.5), generated from the document types with the
 /// options the importer writes with. They are kept in <c>src/GoldBox.Data/Module/Schemas/</c>; a test checks that the
 /// files match the types and that the importer's output reads strictly (no unknown members) into them.
 /// <c>goldbox-import schemas DIR</c> writes them again after a change.
@@ -50,6 +50,7 @@ public static class ModuleSchemas
         ("music.schema.json", typeof(MusicDocument)),
         ("amiga-icon-colours.schema.json", typeof(AmigaIconColoursDocument)),
         ("cotab-amiga-palettes.schema.json", typeof(CotabAmigaPalettesDocument)),
+        ("sotsb-amiga-font.schema.json", typeof(SotsbAmigaFontDocument)),
         ("amiga-text-pens.schema.json", typeof(AmigaTextPensDocument)),
         ("amiga-overland-recovery.schema.json", typeof(AmigaOverlandRecoveryDocument)),
         ("transfer.schema.json", typeof(TransferDocument)),

@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// Curse's monster specials (docs/re/cotab-spells.md §10 "The specials"): the eight DS:6FC4 entries tpov_00c2:658f sets
+// Curse's monster specials (docs/re/cotab-spells.md section 10 "The specials"): the eight DS:6FC4 entries tpov_00c2:658f sets
 // (0x53, 0x56, 0x58, 0x5A, 0x7E, 0x80, 0x83, 0x84; tpov_0064:2ad8 leaves them alone) and the rays 0x57
 // (tpov_008d:42f2). They run in a fight (class 14, the monster's turn; 0x57 class 3 too) and outside one when a handler
 // call reaches them there (an item power 0x93 whose effect +0x3D is one of them: no shipped item, s125). They pick
@@ -59,7 +59,7 @@ public sealed partial class EffectHandlers
             return (f, s);
         if (!InCombat && CampSpells is { } cs)
             return (null, cs);
-        Diag($"[?] Curse's special 0x{id:X2} needs the spells (FightSpells)");
+        Diag($"(b) a host without that part (play wires it): Curse's special 0x{id:X2} needs the spells (FightSpells); skipped");
         return null;
     }
 
@@ -86,14 +86,14 @@ public sealed partial class EffectHandlers
     {
         if (Current is not { } cur)
         {
-            Diag("[?] a Curse special's pick with no current character reads DS:6520 = nil");
+            Diag("(b) degenerate: a Curse special's pick with no current character reads DS:6520 = nil; nothing done");
             return false;
         }
         if (!InCombat)
             return CampCast.PickFor(s, spell, cur, List(), CampHooks?.PickMember);
         if (f is null)
         {
-            Diag("[?] a Curse special's pick in a fight needs the fight");
+            Diag("(b) a host without that part (play wires it): a Curse special's pick in a fight needs the fight; skipped");
             return false;
         }
         return s.PickAuto(f, cur, spell);
@@ -159,7 +159,7 @@ public sealed partial class EffectHandlers
         byte roll = Dice(1, 100);
         if (o is null)
         {
-            Diag("[?] a Curse spit or bite with no other creature: the distance reads 0000:xxxx");
+            Diag("(b) degenerate: a Curse spit or bite with no other creature: the distance reads 0000:xxxx; nothing done");
             return;
         }
         // outside a fight the distance reads the nil arena (the bite first tests its roll): stopped there (fixed)
@@ -167,7 +167,7 @@ public sealed partial class EffectHandlers
             return;
         if (Geometry is null)
         {
-            Diag("[?] a Curse spit or bite needs the distance (IFightGeometry)");
+            Diag("(b) a host without that part (play wires it): a Curse spit or bite needs the distance (IFightGeometry); skipped");
             return;
         }
         if (kind == CombatSpit.Acid)
@@ -211,7 +211,7 @@ public sealed partial class EffectHandlers
         var map = Geometry as CombatMap;
         if (!CotabArenaNil && (map is null || !map.OnMap(c)))
         {
-            Diag("[?] Curse's lightning breath needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's lightning breath needs the combat map; skipped");
             return;
         }
         F.DamageFlags = 0x24;
@@ -238,7 +238,7 @@ public sealed partial class EffectHandlers
         s.CotabBoltHit(ref rebound, 0, 3, c[HpMax], s.Aim.X, s.Aim.Y);
         s.CotabBolt(false, 3, c[HpMax], 10);
         if (node is not { Length: > 3 })
-            Diag("[?] handler 0x58 with a nil record reads 0000:0003");
+            Diag("(b) degenerate: handler 0x58 with a nil record reads 0000:0003; nothing done");
         else if (node[3] > 0xFD)
             node[3]--;
         else
@@ -259,7 +259,7 @@ public sealed partial class EffectHandlers
         byte id = enemiesOnly ? (byte)0x5A : (byte)0x80;
         if (node is not { Length: > 3 })
         {
-            Diag($"[?] handler 0x{id:X2} with a nil record reads 0000:0003");
+            Diag($"(b) degenerate: handler 0x{id:X2} with a nil record reads 0000:0003; nothing done");
             return;
         }
         if (CotabSpecialFight(id) is not var (f, s))
@@ -277,7 +277,7 @@ public sealed partial class EffectHandlers
         {
             if (origin is not { } o0)
             {
-                Diag($"[?] Curse's breath 0x{id:X2} needs the combat map");
+                Diag($"(b) a host without that part (play wires it): Curse's breath 0x{id:X2} needs the combat map; skipped");
                 return;
             }
             s.CotabCone(length, width, o0);
@@ -319,7 +319,7 @@ public sealed partial class EffectHandlers
         var map = Geometry as CombatMap;
         if (!CotabArenaNil && (map is null || !map.OnMap(c)))
         {
-            Diag("[?] Curse's thrown lightning needs the combat map");
+            Diag("(b) a host without that part (play wires it): Curse's thrown lightning needs the combat map; skipped");
             return;
         }
         CotabLine(c, EffectTexts.CotabThrowsLightning, 10, true);
@@ -392,7 +392,7 @@ public sealed partial class EffectHandlers
         }
         if (Geometry is null || fight is not { } f)
         {
-            Diag("[?] handler 0x57 needs the combat map (the search and the distance)");
+            Diag("(b) a host without that part (play wires it): handler 0x57 needs the combat map (the search and the distance); skipped");
             return;
         }
         var rec = F.Record(c);

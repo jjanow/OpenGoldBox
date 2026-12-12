@@ -89,8 +89,8 @@ public sealed partial class FightMoves
     }
 
     /// <summary>The arena byte at <c>[DS:6EAC] + 7 + y × 50 + x</c> as the program reads it (signed x and y); a read
-    /// outside the arena's 0x4E9 bytes gives 0 `[?]` (the program reads whatever lies there; the callers' tests keep the
-    /// square on the arena).</summary>
+    /// outside the arena's 0x4E9 bytes gives 0 (rule (b), unreachable: the program reads whatever lies there, but the
+    /// callers' tests keep the square on the arena).</summary>
     private byte RawCell(int x, int y)
     {
         int i = CombatArena.HeaderSize + y * CombatArena.Width + x;

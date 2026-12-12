@@ -86,7 +86,7 @@ public sealed class CombatTables
 
     /// <summary>
     /// Curse <c>tpov_005d:0991</c>: DS:0354[kind], the wilderness feature class (bits as <see cref="ArenaBuilder.TerrainClass"/>).
-    /// [?] A kind past 31 reads the bytes after the table (the turn-undead table's row 0 and on); none of Curse's
+    /// Rule (b): a kind past 31 reads the bytes after the table (the turn-undead table's row 0 and on); none of Curse's
     /// scripts sets one, and 0 is returned here.
     /// </summary>
     public byte WildClassOf(int kind)
@@ -126,7 +126,7 @@ public sealed class CombatTables
             return false;
         int o = ((byte)size << 3) + (idx << 1);
         if (o + 1 >= IconDeltaBytes.Length)
-            return false; // [?] sizes past 7 read beyond the table; the callers mask with 7 or 0x7F
+            return false; // sizes past 7 read beyond the table: not reached, the callers mask with 7 or 0x7F
         dx = (sbyte)IconDeltaBytes[o];
         dy = (sbyte)IconDeltaBytes[o + 1];
         return dx >= 0;
@@ -139,7 +139,8 @@ public sealed class CombatTables
     public int RowBandLo(int grid, int row) => (sbyte)RowBand[grid * 12 + row * 2];
     public int RowBandHi(int grid, int row) => (sbyte)RowBand[grid * 12 + row * 2 + 1];
 
-    /// <summary>DS:3648: the wilderness terrain code at (x, y), or 0 without the map. [?] no bounds check in the program.</summary>
+    /// <summary>DS:3648: the wilderness terrain code at (x, y), or 0 without the map. No bounds check in the
+    /// program: a square outside the map reads whatever follows the buffer (rule (b): 0 here).</summary>
     public byte WildTerrain(int x, int y)
     {
         if (WildMap is null)

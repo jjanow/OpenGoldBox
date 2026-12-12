@@ -337,7 +337,7 @@ public sealed class ExploreScreen : IScreen
         {
             _player.PositionLineErased = false;
             _player.ForgetPagePrompt(); // the command line is drawn again over the bottom row
-            _player.CommandRedrawn(); // [?] PROTECT's glyphs on the frame go with the redraw (ClientPlayer.ScreenGlyphs)
+            _player.CommandRedrawn(); // PROTECT's glyphs on the frame go with the redraw (ClientPlayer.ScreenGlyphs)
             _staleLine = null;
             _lineAtCommand = StatusLine(_game, _player.CampingLine);
             _scriptAtCommand = _game.Vm.CurrentScript;
@@ -742,7 +742,10 @@ public sealed class ExploreScreen : IScreen
     /// (0x2D502); ',' / '.' (Left / Right) move the lit word; any other key the menu returns (Return, space) picks the
     /// highlighted entry, and so does Escape: 0x2D669 then returns no entry, but VMENU stores the position it leaves
     /// (0x1D9E). Other letters, E included, are no hotkey and do nothing (DOSBox-X s44). The pad pages with its
-    /// shoulders / triggers as the spell lists (user s30). [?] The Amiga's list routine is not read: the same there.
+    /// shoulders / triggers as the spell lists (user s30). The Amiga's list routine (hunk 13 +0x2B76, keys +0x2E88–0x2F44,
+    /// read s173; ecl-format.md VMENU, FS-UAE) moves the highlight with keypad 8 / 2 instead of 7 / 1 (which do nothing
+    /// there), pages with keypad 9 / 3 and N / P the same, and Escape (or an Exit word's E) ends it, VMENU storing the
+    /// position all the same: under Amiga the Client takes keypad 8 / 2 (and its Up / Down) and not Home / End.
     /// </summary>
     private Reply? ListAnswer(ChoiceRequest c, ActionInput input)
     {
@@ -750,9 +753,15 @@ public sealed class ExploreScreen : IScreen
         var words = ListWords(c);
         bool keys = input.LastDevice == InputDevice.Keyboard, pad = input.LastDevice == InputDevice.Gamepad;
         byte? digit = ListWindowRoutine.DigitRowKey(input);   // the digits' row 7 / 1 / 9 / 3 as the keypad's (s60)
-        if (n > 0 && (input.Pressed(GameAction.MenuUp) || (keys && input.Pressed(GameAction.StepUpLeft)) || digit == ListWindowRoutine.HomeCode))
+        bool amiga = AmigaView.On;   // keypad 8 / 2 on the Amiga (hunk 13 +0x2EBA), 7 / 1 on DOS
+        // The Amiga compares the characters '8' / '2', so the top row's digits move too.
+        char? amigaDigit = amiga && keys && input.NewInput is (InputDevice.Keyboard, "D8" or "D2") && !input.NewShiftHeld
+            ? input.NewInput.Value.Name[1] : null;
+        if (n > 0 && (input.Pressed(GameAction.MenuUp) || (keys && input.Pressed(amiga ? GameAction.Forward : GameAction.StepUpLeft))
+                || (!amiga && digit == ListWindowRoutine.HomeCode) || amigaDigit == '8'))
             _selected = ListWindowSteps.Step(_selected, _listTop, rows, n, down: false);
-        if (n > 0 && (input.Pressed(GameAction.MenuDown) || (keys && input.Pressed(GameAction.StepDownLeft)) || digit == ListWindowRoutine.EndCode))
+        if (n > 0 && (input.Pressed(GameAction.MenuDown) || (keys && input.Pressed(amiga ? GameAction.TurnAround : GameAction.StepDownLeft))
+                || (!amiga && digit == ListWindowRoutine.EndCode) || amigaDigit == '2'))
             _selected = ListWindowSteps.Step(_selected, _listTop, rows, n, down: true);
         if (words.Count > 0 && input.Pressed(GameAction.MenuLeft))
             _listWord = (ListWord(c) + words.Count - 1) % words.Count;
@@ -1130,7 +1139,8 @@ public sealed class ExploreScreen : IScreen
     /// previous member, 0x85 (keypad 1) as the next and any other as the head. So keypad 3 / 9, Tab, Backspace and
     /// backtick give the head, keypad 5 / 0 nothing, the digits' row no member (a plain digit). Keys with a Client
     /// meaning keep it (the s50 rule: the arrows, keypad 8 / 2 / 4 / 6 (Forward and the turns), Return, Escape). Ctrl
-    /// with a letter (codes 1–0x1A) is not given: the Client reads it as the letter `[?]`.
+    /// with a letter (codes 1–0x1A, through the filter, flagged) gives the head too (cotab-amiga-art.md section 7,
+    /// s173), unless the Client binds that chord.
     /// </summary>
     private static int? CotabAmigaMemberAnswer(ActionInput input, string name)
     {
@@ -1140,6 +1150,7 @@ public sealed class ExploreScreen : IScreen
             "NumPad1" => ChoiceRequest.NextMember,
             "NumPad2" or "NumPad3" or "NumPad4" or "NumPad6" or "NumPad8" or "NumPad9" or "Tab" or "Back" or "OemTilde"
                 => ChoiceRequest.FirstMember,
+            _ when CtrlLetter(name) => ChoiceRequest.FirstMember,
             _ => null,
         };
         if (answer is null)
@@ -1213,6 +1224,10 @@ public sealed class ExploreScreen : IScreen
         _ => null,
     };
 
+    /// <summary>Ctrl with a letter alone (the Amiga keymap's control codes 1–0x1A).</summary>
+    internal static bool CtrlLetter(string name) =>
+        name.Length == 6 && name.StartsWith("Ctrl+", StringComparison.Ordinal) && name[5] is >= 'A' and <= 'Z';
+
     /// <summary>
     /// Curse's Amiga 3D command line (h0:2bcc4, read s164, docs/re/cotab-amiga-art.md section 7.2): the menu routine h0:291fe
     /// registers the key filter h0:2819c (0x101–0x108, Escape, backtick, 1–0x1A) and flags them; the switch h0:2bf4e
@@ -1220,7 +1235,7 @@ public sealed class ExploreScreen : IScreen
     /// the pick h0:237a2 (h0:2bf30; DOS's shape: 0x87 the previous, 0x85 the next, any other the head). So keypad 7 /
     /// 1 previous / next, keypad 3 / 9, Tab, Backspace and backtick the head; keypad 5 / 0 and the digits' row nothing.
     /// Keypad 8 / 2 / 4 / 6 never pick here, even rebound. Keys with a Client meaning keep it (the s50 rule: Escape,
-    /// Return, the bound keys); Ctrl with a letter is read as the letter `[?]`. Null for any other key.
+    /// Return, the bound keys); Ctrl with a letter (codes 1–0x1A) the head too (s173). Null for any other key.
     /// </summary>
     private static byte? CotabAmigaCommandPick(ActionInput input)
     {
@@ -1231,6 +1246,7 @@ public sealed class ExploreScreen : IScreen
             "NumPad7" => GoldBox.Core.Game.PartySelection.Home,
             "NumPad1" => GoldBox.Core.Game.PartySelection.End,
             "NumPad3" or "NumPad9" or "Tab" or "Back" or "OemTilde" => 0,
+            _ when CtrlLetter(name) => 0,
             _ => null,
         };
         if (code is null)
@@ -1892,7 +1908,7 @@ public sealed class ExploreScreen : IScreen
                 if (!(overlandLayout && (c, r) == (16, 16))) // the overland interface's text box frame runs through it (AreaLoop.OverlandLayout)
                     Chrome.BraidCell(f, c, r, true);
         }
-        if (_player.TextBoxFramed && Chrome.AmigaFrame is null) // [?] the Amiga camp keeps the view window's (16, 16) corner (FS-UAE s39)
+        if (_player.TextBoxFramed && Chrome.AmigaFrame is null) // the Amiga camp keeps the view window's (16, 16) corner (seen in FS-UAE s39, por-art-formats.md section 4)
             Chrome.Box(f, 0, 16, 39, 23); // START 0x16EC's camp branch drew the box's frame again (D s33: the joint goes)
 
         DrawView(f, font);
@@ -2402,8 +2418,10 @@ public sealed class ExploreScreen : IScreen
         {
             // On another disk only: the program's loader finds no block and draws nothing, so the window keeps what it
             // showed: the view, or the picture drawn before (DOSBox-X s24: PICTURE 2, then PICTURE 3, which only PIC4
-            // holds, leaves picture 2 up; the step's redraw then shows the view). [?] Whether the kept picture animates
-            // in a later menu is not checked; it stays on the frame last drawn.
+            // holds, leaves picture 2 up; the step's redraw then shows the view). The kept picture does not animate
+            // in a later menu: the loader (tpov_03d0:00a2) first empties the frame table for the new block (:048f
+            // frees the frames and zeroes the 0x42 bytes, the count included), finds no block and loads nothing, so the
+            // menu has no frame to draw (read s173); it stays on the frame last drawn.
             if (_pictureOnScreen is { } kept && kept.Redraws == Volatile.Read(ref _viewRedraws))
                 _art.Pictures.Draw(f, ViewX, ViewY, kept.Picture, kept.Frame);
         }
@@ -2447,8 +2465,10 @@ public sealed class ExploreScreen : IScreen
         if (gadget is not null)
             selected = -1;
         // The Amiga menu routine draws the program's words as they are, each capital or digit in the hotkey pen and every
-        // other character in the words' pen (hunk 19 +0x4FF6–0x5048). Script menus (upper case on both machines) keep
-        // the DOS look [?] (not seen in FS-UAE).
+        // other character in the words' pen (hunk 19 +0x4FF6–0x5048; the routine has no script case, read s173). The
+        // area script's HMENU reaches it only through the '~' helper (hunk 4 +0x1910: capitals lowered, the hotkey
+        // raised; AmigaView.HmenuCase with its pens), so no script line is drawn all in the hotkey pen; scriptText comes
+        // only with VMENU's list (ClientPlayer.VerticalMenu), which is not drawn here.
         bool amiga = AmigaView.On && !scriptText;
         if (amiga)
             items = AmigaView.MenuCase(items);

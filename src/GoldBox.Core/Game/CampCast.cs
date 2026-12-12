@@ -17,7 +17,8 @@ public sealed class CampCast
         /// <summary>No target picked, or a target mode the handler does not take (not 1, 2 or 4): nothing happens.</summary>
         NoTarget,
         Cast,
-        /// <summary>[?] The spell's routine is not modelled in Core yet: nothing is cast and the spell stays.</summary>
+        /// <summary>(b) degenerate: no routine for the id (outside the game's table, or Curse's Restoration without the
+        /// experience table, a module from before s116): nothing is cast and the spell stays.</summary>
         NotModelled,
         /// <summary>Curse (tpov_00c2:12e1): the caster carries effect 0x4A and 1d2 gave 1: the miscast message, nothing
         /// cast, the spell kept.</summary>

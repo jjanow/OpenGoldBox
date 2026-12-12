@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace GoldBox.Data.Module;
 
-/// <summary>Resource kinds (docs/module-format.md §2). The spec name is what paths and JSON keys use.</summary>
+/// <summary>Resource kinds (docs/module-format.md section 2). The spec name is what paths and JSON keys use.</summary>
 public enum ResourceKind
 {
     Script,
@@ -17,7 +17,7 @@ public enum ResourceKind
     Tile,
     Monster,
     ItemList,
-    /// <summary>PoR's placed treasure (<c>ITEM&lt;d&gt;.DAX</c>): its ids collide with the monster item lists (§16).</summary>
+    /// <summary>PoR's placed treasure (<c>ITEM&lt;d&gt;.DAX</c>): its ids collide with the monster item lists (section 16).</summary>
     TreasureList,
     EffectList,
     ItemTemplate,
@@ -29,7 +29,7 @@ public enum ResourceKind
 }
 
 /// <summary>
-/// A resource address (kind, bank, id) (docs/module-format.md §2). The bank is a namespace for ids the original reuses
+/// A resource address (kind, bank, id) (docs/module-format.md section 2). The bank is a namespace for ids the original reuses
 /// (PoR: the disk digit of <c>MON&lt;d&gt;…</c>, <c>ITEM&lt;d&gt;</c>, <c>WALLDEF&lt;d&gt;</c>); 0 everywhere else.
 /// </summary>
 public readonly record struct ResourceKey(ResourceKind Kind, int Bank, int Id)
@@ -55,8 +55,9 @@ public readonly record struct ResourceKey(ResourceKind Kind, int Bank, int Id)
             : throw new FormatException($"unknown resource kind '{name}'");
 
     /// <summary>
-    /// The folder of a kind inside a module (§3). Areas have no bank level (<c>areas/&lt;id&gt;.json</c>).
-    /// [?] art kinds sit under <c>art/&lt;variant&gt;/…</c> and are not resolved by this method yet.
+    /// The folder of a kind inside a module (section 3). Areas have no bank level (<c>areas/&lt;id&gt;.json</c>).
+    /// Art kinds sit under <c>art/&lt;variant&gt;/…</c> (module-format.md section 10) and are resolved by the art loaders,
+    /// not by this method.
     /// </summary>
     public static string Folder(ResourceKind kind) => kind switch
     {
@@ -68,7 +69,7 @@ public readonly record struct ResourceKey(ResourceKind Kind, int Bank, int Id)
         ResourceKind.ItemList => "records/itemLists",
         ResourceKind.TreasureList => "records/treasureLists",
         ResourceKind.EffectList => "records/effectLists",
-        _ => throw new NotSupportedException($"no module folder for {KindName(kind)} yet [?]"),
+        _ => throw new NotSupportedException($"no module folder for {KindName(kind)} here (art kinds: art/<variant>/, module-format.md section 10)"),
     };
 
     private static bool Unbanked(ResourceKind kind) => kind is ResourceKind.Area or ResourceKind.Events;

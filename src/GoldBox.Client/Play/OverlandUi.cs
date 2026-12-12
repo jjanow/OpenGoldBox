@@ -37,7 +37,7 @@ public static class OverlandUi
     /// overland). A sprite (SPRIT, an encounter's monsters) is drawn over the overland tiles with no box (DOSBox-X: giant
     /// snakes at 0,0 of block 25; s39: SETUPMON and APPROACH at 10,20 of block 26). The stand-in text
     /// (<see cref="ClientPlayer.ViewOverlay"/>, kept beside every encounter picture for missing art) boxes only with no
-    /// picture. [?] CALL $0806 is not read.
+    /// picture. CALL $0806 has no case in the CALL handler 0x3A15: no effect in v1.3 (geo-format.md).
     /// </summary>
     public static bool Boxed(ClientPlayer player) =>
         player.ViewPicture is { Kind: not ViewPictureKind.Sprite }

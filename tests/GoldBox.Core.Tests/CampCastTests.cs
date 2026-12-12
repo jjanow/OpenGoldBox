@@ -275,6 +275,30 @@ public class CampCastTests
         Assert.Equal(18, m.SpellGlobals.Ds4844);
         Assert.NotEqual(18, budget); // the budget was Sleep's own
     }
+    /// <summary>Spells 58 (0x29E65) and 62 (0x29FE8) pass their own healed words to START 0x2B8B (GAME.OVR 0x29E5B /
+    /// 0x29FDE, read s173): the effect message path, not CLW's START 0x2EEA words.</summary>
+    [Theory]
+    [InlineData(58, "EffectMsg.HealedBy58")]
+    [InlineData(62, "EffectMsg.HealedBy62")]
+    public void Spells_58_and_62_show_their_healed_words_as_an_effect_message(int spell, string key)
+    {
+        var (_, p, a) = Make();
+        var t = new EclCharacter { Name = "T" };
+        t[FightRules.HpMax] = 40;
+        t[FightRules.Hp] = 1;
+        var fx = new EffectHandlers(_ => 0) { List = () => p.Members, CurrentCharacter = () => p.Current, InCombat = false };
+        var spells = new FightSpells(Table, fx, _ => 0) { Globals = new EclMemory().SpellGlobals };
+        var seen = new List<(EclCharacter, string?)>();
+        var spellEvents = new List<EffectEvent>();
+        fx.Event += (c, _) => seen.Add((c, fx.EffectText));
+        spells.Event += (_, _, e) => spellEvents.Add(e);
+        spells.Targets.Add(t);
+        spells.Routine(spell, a);
+        Assert.True(t[FightRules.Hp] > 1);
+        Assert.Contains((t, (string?)key), seen);
+        Assert.DoesNotContain(EffectEvent.Healed, spellEvents);
+    }
+
     /// <summary>
     /// DS:6DB5 (the remembered target) is a program global: 0x27AA9 defaults it to the caster only when it is nil
     /// (0x27AAF–0x27AC2) and the member pick writes its answer back through the pointer (0x27B11 → START 0x37E8). A second

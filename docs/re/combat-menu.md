@@ -351,7 +351,7 @@ that the spell is for camping only, nothing else). Casting time = byte 6 div 3:
 **The player's aim for a spell** (0x27C38 → target pick 0x148BE with ai = 0 → 0x14611) — P, D (Sleep):
 
 - 0x27C38 in a fight loops on the pick: picked → the cast; not picked → for the player a yes/no question whether to
-  abort (0x27EF2): yes → message, the memorised copy is removed (START 0x202B), no cast; no → the pick (and the aim) runs
+  abort (0x27EF2): yes → message on row 24 (START 0x2233), the memorised copy is removed (START 0x202B), no cast; no → the pick (and the aim) runs
   again. The AI (ai ≠ 0) loses the spell at once.
 - Pick mode = spell table byte 6 AND 0x0F: 0 → the caster, no aim; 0x0F → one aim with square mode 0; 8–0x0E → one aim
   with square mode 1, the target list around DS:6DB9/6DBA; 1–7 → (byte 6 AND 3) + 1 aims (0x14AD1): an aim left without
@@ -572,14 +572,19 @@ The replay rests on the player's spell aim above and the caster's facing after t
 with `IFightSpells.ContinueCasting` (not `Cast`, which with a casting time would only begin it again). Which candidate
 Darkstar's aim showed after Next is not dumped; a stack word at DS:C4FE that holds the aimed square in m09 (27,13,
 Thrender) and m10 (27,12, the goblin) holds 28,13 in r01, Bakshi's square, as the replay shows (a stack slot, so only a
-hint `[?]`).
+hint). Settled by rule (b): which candidate the aim shows is not state; the candidates come from the ported target list
+0x3045B in its order, and all 22 states match.
 
 ## View / Use (0x21AED, 0x21F32) — P; checked under emulation in part
 
 Code: `src/GoldBox.Core/Game/FightItemScreens.cs` (`FightItemScreens :
 IFightItemScreens`, asking an `IItemScreenChooser`; `FightKit` uses it when the menu's chooser also implements that
 interface). Both screens work on the current creature (DS:5D92; View copies it to DS:471A and its redraw 0x21084 to
-DS:4716). DS:49F3 tells where the screen is open: 1 shop, 5 fight (2, 3, 4, 6 other places `[?]`). "NPC in play"
+DS:4716). DS:49F3 tells where the screen is open (every write read s173, por13): 0 the party menu (0x19AE0, put back
+after), 1 shop and temple (0x7212, 0x5280), 2 camp (0x196A0, put back after), and handler 131 in a fight sets 2 around its
+message and 5 again after it (0x11BB2: START 0x228C then draws the out-of-fight box, the item-effect box seen in a
+fight), 3 overland and 4 the 3D area (COMBAT 0x24E1, the area loops 0x3EFA / 0x403E, START 0x36FE), 5 fight (0x9881,
+0xE402), 6 after combat (0x6AA5), 7 the ending (0x20941, put back after); View and Use test only 1 and 5. "NPC in play"
 below means 0x84 ≥ 0x80, in play (0x10D ≠ 0) and status ≠ 1.
 
 **View** (0x21AED, var done; read whole): in a fight (DS:49F3 = 5) 0x3083F on entry and 0x3081D on exit; key := ' ',
@@ -643,7 +648,8 @@ View's menu (0x21CD1, keypad flag 0) and the Items page (0x2D669 at 0x222C9) tak
 neither loop acts on, so the Client's fight View and Items ignore it (`CombatScreen.DecidePage`; the pad's A and a
 click still take the lit word); ',' / '.' move the lit word; the coin list takes the row on Return. Drop's amount
 (0x24F1D) is drawn as DOSBox-X showed it in the camp: the question green, a space, the digits white, no cursor, the
-coin rows unlit. `[?]` Not seen in a DOSBox-X fight itself.
+coin rows unlit. Not seen in a DOSBox-X fight itself: the fight runs the same 0x24F1D (no test of DS:49F3 there), so
+the camp's sight stands for it (settled by read, s173).
 
 **Checked under emulation** (`tools/scripts/por_ai_oracle.py`, `AiCastProgramTests`): Halve and Join on 160
 generated item lists match the program item for item; the item use 0x22AC4 on 120 cases (`combat-ai.md`).
@@ -668,7 +674,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   weapon); then (read, START 0x1588–0x15E4, the Amiga's hunk 13 +0x3F46 alike) on the row after the weapon the status
   word (DS:0x1047, 13 bytes per status 0x10C) in colour 15 when the creature is out of play (0x10D = 0), else
   "(HELPLESS)" when 0x15EF finds one of the four effects of DS:286C–286F, drawn by the Client too
-  (`CombatScreen.DrawPanel`, "The panel's text"; not seen in DOSBox-X `[?]`); attack messages from row 10. Row 23: Aim's
+  (`CombatScreen.DrawPanel`, "The panel's text"; read, not seen in DOSBox-X); attack messages from row 10. Row 23: Aim's
   range line; row 24: the menu, or Move's prompt in green. A screen square (c, r) shows arena cell (view x + c, view y +
   r): no skew in the drawing.
 - **Palette**: EGA colours 0 and 8 are swapped for the whole screen (ground, panel and menu background
@@ -736,8 +742,13 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   the goblins off the screen). The six party icons all
   start at facing 6, yet one faces left and five right: their stored pictures face opposite ways. The drawer takes the
   picture by the creature's icon slot (+0xBF, table DS:5E5A, two pictures a slot), so a **charmed member** (NPC byte
-  0xB3) keeps the party icon (**D**; the Client draws it so). The party's attack pose (+ 128) is from the art only
-  `[?]`; DOSBox-X drew a creature that had just stepped with the sword raised (the other pose?) `[?]`.
+  0xB3) keeps the party icon (**D**; the Client draws it so). The pose (read s173, the drawer 0x3E9:0x04FC under
+  0x31232): frame f takes the slot's picture DS:5E5A + 8 · slot + 4 · f, so the attack pose is the slot's second
+  picture, the one the icon load puts there (the Client's + 128). The AI's step 0xB3B2 draws 0x31232(0, 0, direction):
+  frame 0, the standing pose (read), and the footprint's ground (with the cursor box) is drawn again only when the
+  icon's side changed (`FightState.StepFaced`). So the sword-raised picture DOSBox-X showed after a step is that icon's
+  frame 0: in the s173 walk (combat-map.md, four orcs stepping) every Client frame of the steps, drawn in frame 0, is
+  among DOSBox-X's.
 - **Cursor box**: the box sprite (icon cell 25 = COMSPR 25) painted into the view by DrawCursorCell through ScrollView
   0x310D0 while the arena's cursor flag (+4) is set, on every cell of the footprint in +5 (0x319D2 sets the creature's
   icon size; the aim cursor size 1); fill colour 7, top row and left two columns white, right two columns and bottom row
@@ -921,7 +932,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     hands used** (the shield branch's "different item" flag `[bp−0x1C]` starts at 1 and only an off-hand item that is
     the best shield or cursed clears it; 0xC4BC sets `[bp−0x1D]` even when nothing moves). START 0x1583 clears the panel
     and types the weapon again. **D**: after Quick, row 24 clears, ~0.23 s later (machine time between 0xABCF's start
-    and 0xC4D7, no Delay read `[?]`) the panel is cleared and drawn again with the weapon typed from an empty line, for
+    and 0xC4D7, no Delay on the path: settled by rule (b) as drawing time; the Client redraws at once) the panel is cleared and drawn again with the weapon typed from an empty line, for
     Darkstar (darts, no off-hand: the shield branch 0xC46C–0xC4BC), Phineas (dagger unreadied → readied, 0xC336–0xC3C3)
     and Thrender (flail, no shield: the shield branch); **not** for Bakshi (two-handed sword: the chosen weapon is the
     readied one, so 0xC32D skips the weapon branch, and START 0x1758 at 0xC3CD rebuilds 0x100 to 2, so neither the > 2
@@ -937,8 +948,8 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     size DS:5F2A (read before 0x31772 takes the creature off the map), drawing COMSPR 11 at (DS:604A + dx, DS:6092 + dy)
     × 3 for every cell of the footprint (combat-map.md: size 1 one cell, 2 two down, 3 two right, 4 a 2 × 2 block).
     Client: `CombatView.HitMarkerSize` (the size remembered with the square), drawn on each `IconCell` in view
-    (`CombatTests.The_downed_picture_covers_every_cell_…`). `[?]` a footprint cell outside the view: the loop does not
-    clip (0x315CD scrolls the creature wholly into view first), the Client draws cells in view only.
+    (`CombatTests.The_downed_picture_covers_every_cell_…`). A footprint cell outside the view does not occur: the loop does not
+    clip, but 0x315CD scrolls the creature wholly into view first (read); the Client draws cells in view only.
   - **"Runtime error 204 at 00B0:013A"** is a real bug of the original, not of the test set-up: the boar's 0x5F record
     is freed twice when it runs out while the boar is in play (spells-effects.md, handler 95, "The original crashes
     there"); the 1-HP patch only brought the revive sooner (the boar is revived and carries 0x5F before it falls). The
@@ -1022,7 +1033,8 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
     ended the fight in both); flee 129 of 130 (the help lines), with: the **guard message** (START 0x3226: its word at
     START CS:0x321D through the nested START 0x2233, read: row 24 cleared, the word at column 0 in colour 10, PauseOnly,
     row 24 cleared; called from the Done menu at GAME.OVR 0xA787 and the AI's finish at 0xBB5D; DOSBox-X: on row 24 for
-    0.906 s at speed 3, the PauseOnly's 675 ms plus drawing time `[?]`), the **stepping creature's cell redrawn by its
+    0.906 s at speed 3, the PauseOnly's 675 ms plus drawing time; settled by rule (b): the rest is machine time, the
+    Client holds the PauseOnly alone), the **stepping creature's cell redrawn by its
     facing** (0x31232 in 0xB3B2) before the attacks of opportunity (its cursor box goes), and the **mover's panel drawn
     again after each attack of opportunity** (0x13418–0x13429, START 0x1583 while it is in play).
   - The **AI panel's draw-clear-draw**: read — the second draw is the weapon readying 0xBF8A's START 0x1583 at 0xC4D7,
@@ -1079,11 +1091,17 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   dying colour, equal to the Client `--art amiga` (DOS save A alike, the dying Darkstar under 11 DARTS) pixel for pixel
   in columns 23–38 but the name and weapon. The item-effect box (handler 131) seen too (por-art-formats.md "The fight's
   panel and item-effect box"). The other status words (unconscious, dead, stoned, fled, gone) not seen in either
-  emulator `[?]`. **Amiga effect lines** (FS-UAE, the city watch fight after a rest on disk A's save A, Sleep cast by
+  emulator; DOS: the same read lookup (DS:0x1047 + 13 · status, colour 15, START 0x1588–0x15E4) as the dying word seen,
+  so settled by the read (s173); the Amiga's words likewise: hunk 13 +0x3F46–0x3FB4 looks every status up in the one
+  table (hunk 31 +0x323, 0x10F as the index) and draws it through the string routine in pen 16, as the "Dying" seen (s173 read). **Amiga effect lines** (FS-UAE, the city watch fight after a rest on disk A's save A, Sleep cast by
   Goldleaf and Conly): "Laurann / falls asleep" and "Goldleaf / is unaffected", name and text in pen 28 at rows 10 / 11;
   the Client `--art amiga` (a DOS fight save, Rhiannon's Sleep) draws "is unaffected" and "falls asleep" on row 11 equal
-  pixel for pixel (896 of 896 each), the name rows in the same pens. Other effect and status-change texts not seen on
-  the Amiga `[?]`.
+  pixel for pixel (896 of 896 each), the name rows in the same pens. The other effect and status-change texts go the same
+  way (s173 read): the creature message routine hunk 13 +0x4970 (DOS root:228c's copy) takes any text: in a fight
+  (DS 0x775AA = 5) the rows (23, row)–(38, 21) blanked (hunk 25 +0x19A2), the name at (23, row) (+0x4AD4), the text
+  through the print hunk 25 +0x10EC into (23, row + 1)–(38, 21) in pen 28, then with the pause flag the pause and the
+  clear; outside a fight the name on row 18 or 19 and the text below it, as DOS. Only the words differ per text, and they are the
+  program's (the catalogue, `AmigaCombatTextTests`), so the two seen cover the layout.
   While DS:4A00 is set 0x77F8 types each character with Delay(DS:49E2 × 10) (**D**: seen in the panel). 0x7737 draws
   each glyph then, when DS:4A00 ≠ 0 (START 0x777B), Delay(DS:49E2 × 10) (0x778D); spaces too, nothing for a word-wrap's
   skipped spaces. The only writers of DS:4A00 (every direct-address write form searched in START.EXE and
@@ -1169,7 +1187,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   The fight start (0xEADC) loads COMSPR i into icon cell i + 13. Each spell routine passes its own effect text to
   0x278DB (33 call sites in the unit at 0x27018); 0x2C540 shows it only when not empty, then START 0x2383 clears rows
   10–21 (the spell → string table in `spells-effects.md` "Effect messages"; Client `EffectTextMessage`, not checked in
-  DOSBox-X `[?]`).
+  DOSBox-X; read, settled s173).
 - **Pauses** (read): PauseOnly START 0x709:0x0DBE = Delay(DS:49E2 × 225) ms. Every Delay call site
   (`9a 9c 02 40 0a`): GAME.OVR 0x848–0x898 (150/100/50 ms, not combat), 0x37BB (3000), 0x9C7D and 0x9D82 (200: Alt-Q and
   Quick), 0x14132 (100, attack pose); START 0x2884 / 0x2B4A (the moving icon's pace), 0x2CCB (70, hit frames), 0x778D
@@ -1401,4 +1419,7 @@ called once in `ScriptRunner.Ask` for every `DelayRequest` tagged `Animation`).
 
 ## Open `[?]`
 
-- The abort question's wording and what it shows (0x27EF2); the 1–7 mode's repeat message (0x14B7F).
+- Nothing open for DOS v1.3. Settled s173 (por13): the abort question (0x27EF2) is the yes/no menu with GAME.OVR
+  0x27C1C in colour 14, and a yes shows 0x27C2A through START 0x2233 (row 24, the game-speed pause); the 1–7 mode's
+  repeat (0x14B7F) shows 0x148A8 the same way (Client: `CombatChooser.ConfirmAbortSpell`, the AlreadyTargeted notice,
+  `CombatMessageTests`).

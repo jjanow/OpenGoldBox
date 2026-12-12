@@ -168,4 +168,17 @@ public class SotsbAmigaArtTests
         Assert.All(f.Items[0].Take(5 * 24).Concat(f.Items[0].Skip(20 * 24)), b => Assert.Equal(13, b));
         Assert.Contains(f.Items[0].Skip(5 * 24).Take(15 * 24), b => b != 13);
     }
+
+    [SotsbAmigaFact(dos: true)]
+    public void The_import_carries_secret_fons_own_glyphs()
+    {
+        // SECRET.FON (DISK1, 768 bytes: 0x20-0x7F) has its own glyphs where CURSE.FON has DOS's (sotsb-amiga-art.md
+        // section 1, s173): the module keeps its bytes for the Client's Amiga text.
+        var (dir, report) = Module();
+        var module = GameModule.Open(dir);
+        var fon = File.ReadAllBytes(CotabAmigaArtImport.SotsbFont(SotsbAmigaData.Dir!)!.Value.Path);
+        Assert.Equal("SECRET.FON", Path.GetFileName(CotabAmigaArtImport.SotsbFont(SotsbAmigaData.Dir!)!.Value.Path).ToUpperInvariant());
+        Assert.Equal(fon, module.SotsbAmigaFont());
+        Assert.Contains(report.Inputs, i => i.File == "amiga/DISK1/SECRET.FON");
+    }
 }

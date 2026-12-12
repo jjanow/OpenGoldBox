@@ -59,6 +59,7 @@ public sealed class EncounterHost : IEclHost
         Ui = ui;
         CombatRunner = combat;
         Data = data;
+        memory.ScriptInitialised += () => State.IconSlot = EncounterState.FirstMonsterIconSlot;
     }
 
     public EclMemory Memory { get; }
@@ -73,8 +74,8 @@ public sealed class EncounterHost : IEclHost
 
     /// <summary>
     /// Curse's bracket "if DS:5C06: command 255; unit head; if not DS:5C06: install CS:00D4" around each unit read in
-    /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md §6.2). PoR's COMBAT has none. SotSB's
-    /// COMBAT (<c>tpov_0050:1a60</c>, sound.md §9.3) has the same brackets around its units (DS:741C, install CS:00CB).
+    /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md section 6.2). PoR's COMBAT has none. SotSB's
+    /// COMBAT (<c>tpov_0050:1a60</c>, sound.md section 9.3) has the same brackets around its units (DS:741C, install CS:00CB).
     /// </summary>
     private void OverlayLoad()
     {
@@ -187,7 +188,7 @@ public sealed class EncounterHost : IEclHost
     }
 
     /// <summary>
-    /// Curse's encounter draw <c>tpov_004c:0580</c>(state DS:8B62, distance, picture, sprite) (cotab-ecl.md §5b), on
+    /// Curse's encounter draw <c>tpov_004c:0580</c>(state DS:8B62, distance, picture, sprite) (cotab-ecl.md section 5b), on
     /// DS:8B62 (<see cref="EclMemory.EncounterSpriteUp"/>), DS:8B63 (<see cref="EclMemory.CloseUpUp"/>), DS:8B86
     /// (<see cref="EclMemory.CloseUpHead"/>), DS:7228 (<see cref="EclMemory.AreaMapShown"/>):
     /// <list type="number">
@@ -417,7 +418,7 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public void Combat()
     {
-        // Curse tpov_003c:17e4 reads its units in overlay-load brackets (sound.md §6.2): one before the shop, temple,
+        // Curse tpov_003c:17e4 reads its units in overlay-load brackets (sound.md section 6.2): one before the shop, temple,
         // after-combat step or fight, one after it; in the fight branch the after-combat step itself runs inside the
         // second bracket (timer out: a cue there never ticks, the install's tune 0 replaces it) and the third follows it.
         if (Explore.SotsbPictures.Applies(Memory))
@@ -512,8 +513,8 @@ public sealed class EncounterHost : IEclHost
     /// <summary>
     /// The parts of the fight start (GAME.OVR 0xE402) that later rules read: $6E33 = 0, $6DC6 limited to 100, and per
     /// creature (0xD8B2) the combat-record flag +0x13 for list positions past $6E3E; a friendly creature past the
-    /// party whose morale (0x84 AND 0x7F) is 0 or above 102 becomes an NPC with 0x84 = $6DC6 + 0x80. [?] The rest
-    /// (stat recalculation, facing, placement, the arena) belongs to the fight.
+    /// party whose morale (0x84 AND 0x7F) is 0 or above 102 becomes an NPC with 0x84 = $6DC6 + 0x80. The rest
+    /// (stat recalculation, facing, placement, the arena) is the fight's (FightKit, FightPlacement).
     /// </summary>
     private void StartFight() => StartFight(Memory, State);
 
@@ -569,7 +570,7 @@ public sealed class EncounterHost : IEclHost
     {
         if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
         {
-            AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md §3)
+            AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md section 3)
             return;
         }
         var step = new AfterCombat(Memory, State, Random, Diagnostics);
@@ -618,7 +619,7 @@ public sealed class EncounterHost : IEclHost
             CombatRunner.PartyDestroyed(State);
         step.Finish(outcome);
         if (Explore.SotsbPictures.Applies(Memory))
-            Memory.Cells4900[0x4CF5 - 0x4B00] = 0; // SotSB's step clears $4CF5 at its end too (survey-sotsb.md §11e): the summary's no-experience flag (AfterCombat.SotsbNoExperienceCell)
+            Memory.Cells4900[0x4CF5 - 0x4B00] = 0; // SotSB's step clears $4CF5 at its end too (survey-sotsb.md section 11e): the summary's no-experience flag (AfterCombat.SotsbNoExperienceCell)
         if (Vm is not null)
             Vm.LeaveArea = outcome.PartyDefeated;
         if (outcome.PartyDefeated)
@@ -722,9 +723,10 @@ public sealed class EncounterHost : IEclHost
                 // Curse's DS:47FB test) the view tpov_0174:0034 and the position line tpov_0151:316a are drawn, the
                 // flags cleared and the wall ahead DS:89DA ($C04E) read again (tpov_017e:0697). A SAVE to $C04B-$C04D
                 // raises the position flag (DS:A4CC, tpov_007d:0ec7; EclMemory.Write), so a script that moved the party
-                // sees both fresh after it (survey-sotsb.md §3.3). The accessors :0697 / :079a are PoR's 0x2ED72 /
+                // sees both fresh after it (survey-sotsb.md section 3.3). The accessors :0697 / :079a are PoR's 0x2ED72 /
                 // 0x2EE71 on the map (on the map: the same bytes); off the map they wrap unless DS:A4C2 is 0 or 0x50
-                // (PoR: block 0 or 10) [?] off-map squares as the host's accessors give them. Inside the test (read
+                // (PoR: block 0 or 10); EventAt and EncounterRules.WallAt do both (read s173: off the map 0, else past 15 → 0,
+                // below 0 → 15). Inside the test (read
                 // s156): DS:A4AC / A4AD zeroed (root:73b4), DS:8DB6 := 1 and the view redraw tpov_0174:0034
                 // (SotsbPictures.ViewRedraw: outdoors the big picture again, else the 3D view).
                 Memory.Position.EventByte = EventByteHere();
@@ -799,9 +801,25 @@ public sealed class EncounterHost : IEclHost
     /// <summary>The event byte of the party's square on <see cref="Map"/> (accessor 0x2EE71), e.g. for <see cref="EclVm.ScriptSwitchEventByte"/>.</summary>
     public byte EventByteHere() => EventAt((sbyte)Memory.Position.X, (sbyte)Memory.Position.Y);
 
-    /// <summary>The event accessor 0x2EE71 for an on-map square: plane 2 of the map. [?] Null map or no plane 2: 0.</summary>
-    private byte EventAt(int x, int y) =>
-        Map is MapPlanes { Planes.Length: >= 768 } m && x is >= 0 and <= 15 && y is >= 0 and <= 15 ? m.Planes[512 + y * 16 + x] : (byte)0;
+    /// <summary>
+    /// The event accessor 0x2EE71 (SotSB <c>tpov_017e:079a</c>, read s173): plane 2 of the map, with the wall
+    /// accessor's edge rules (<see cref="EncounterRules.WallAt"/>): a square off the map gives 0 in a block without
+    /// wrapping (PoR 0 or 10, SotSB 0 or 0x50: <see cref="NoWrapOffMap"/>), else x or y past 15 reads 0 and below 0
+    /// reads 15 (signed bytes). A null map or one without plane 2 (a test host) gives 0.
+    /// </summary>
+    private byte EventAt(int x, int y)
+    {
+        x = (sbyte)(byte)x;
+        y = (sbyte)(byte)y;
+        int block = CurrentBlock();
+        if (!(x is >= 0 and <= 15 && y is >= 0 and <= 15) && (NoWrapOffMap?.Invoke(block) ?? block is 0 or 10))
+            return 0;
+        if (x > 15) x = 0;
+        if (x < 0) x = 15;
+        if (y > 15) y = 0;
+        if (y < 0) y = 15;
+        return Map is MapPlanes { Planes.Length: >= 768 } m ? m.Planes[512 + y * 16 + x] : (byte)0;
+    }
 
     /// <summary>
     /// CALL $8000 / $8001 (GAME.OVR 0x8F42, docs/re/character-format.md "XP award"): DS:84D4 = 1 (the next COMBAT
@@ -907,7 +925,8 @@ public sealed class EncounterHost : IEclHost
     /// <summary>
     /// The type a random TREASURE's first item gets when its second roll is 48 or 49: stack residue in the program,
     /// left by whatever ran before (docs/re/item-format.md "Random treasure"). DOSBox-X read 0 at all seven v1.3 sites
-    /// on every sample (Slums s18, wilderness s24); 0 makes a blank item of type 0. [?] Only for modules.
+    /// on every sample (Slums s18, wilderness s24); 0 makes a blank item of type 0. Modules get 0 too:
+    /// stack residue, rule (b) (s173).
     /// </summary>
     public byte FirstItemTypeResidue { get; set; }
 
@@ -945,7 +964,7 @@ public sealed class EncounterHost : IEclHost
     }
 
     /// <summary>
-    /// Curse's PICTURE <c>tpov_003c:0873</c> (cotab-ecl.md §5b), on its DS bytes (DS:8B7C / 8B7D / 8B7F / 8B62 / 8B63 =
+    /// Curse's PICTURE <c>tpov_003c:0873</c> (cotab-ecl.md section 5b), on its DS bytes (DS:8B7C / 8B7D / 8B7F / 8B62 / 8B63 =
     /// <see cref="EclMemory.PictureShown"/>, <see cref="EclMemory.PictureArmed"/>, the sprite's
     /// <see cref="EncounterState.SpriteShown"/>, <see cref="EclMemory.EncounterSpriteUp"/>, <see cref="EclMemory.CloseUpUp"/>):
     /// <list type="bullet">
@@ -1033,6 +1052,7 @@ public sealed class EncounterHost : IEclHost
     public void PrintReturn() => Inner.PrintReturn();
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
+    public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);
     public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Inner.VerticalMenu(prompt, choices);
     public ushort HorizontalMenu(IReadOnlyList<string> choices) => Inner.HorizontalMenu(choices);
     public int InputNumber() => Inner.InputNumber();

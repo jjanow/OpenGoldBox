@@ -26,7 +26,7 @@ public static class ModuleJson
     }
 }
 
-/// <summary>A module this one layers on (§4 <c>dependsOn</c>).</summary>
+/// <summary>A module this one layers on (section 4 <c>dependsOn</c>).</summary>
 public sealed record ModuleDependency
 {
     public required string Id { get; init; }
@@ -64,7 +64,7 @@ public sealed record ModuleSource
     public List<ModuleInput> Inputs { get; init; } = [];
 }
 
-/// <summary><c>module.json</c> (docs/module-format.md §4).</summary>
+/// <summary><c>module.json</c> (docs/module-format.md section 4).</summary>
 public sealed record ModuleManifest
 {
     public const string FileName = "module.json";
@@ -84,7 +84,9 @@ public sealed record ModuleManifest
     public string? Game { get; init; }
     public string? Rules { get; init; }
     public string? Vm { get; init; }
-    /// <summary>[?] what the engine passes to the start-up script; not written by the PoR importer yet (§18).</summary>
+    /// <summary>The new-game position, informational for the imported games: each one's start-up is the engine's (PoR
+    /// start-menu.md section 1, Curse's and SotSB's new game). What an authored module's start means is settled with
+    /// module format 1.0 (backlog step 11; module-format.md section 18).</summary>
     public ModuleStart? Start { get; init; }
     public List<ModuleDependency> DependsOn { get; init; } = [];
     public ModuleArt? Art { get; init; }

@@ -39,7 +39,8 @@ public sealed record CombatPicture(int Width, int Height, byte[] Pixels, bool[]?
 public sealed class CombatArt
 {
     /// <summary>COMSPR block of the marker drawn on a creature that is hit (DOSBox-X: a skull on red over the defender;
-    /// [?] block 11 is that picture, which of 11 / 139 the program draws when is not read).</summary>
+    /// block 11: CreatureDowned 0x315FE–0x31682 draws icon cell 24, which start-up fills from COMSPR 11 (COMSPR 0–11 into
+    /// cells 13–24, start-menu.md); PoR never draws 139, the alternate picture Curse's removal shows, cotab-fight.md).</summary>
     public const int HitMarker = 11;
 
     private readonly IGameContent? _dir;
@@ -74,7 +75,7 @@ public sealed class CombatArt
     /// <summary>Takes the pictures from <paramref name="choice"/>'s art from now on (the caches are emptied).</summary>
     public void UseArt(PorArtChoice choice, Func<byte[], int>? paletteBase)
     {
-        // Curse's Amiga art: the program sets ALWAYS.TLB's fight palette (entry 87, h0:35476) for the fight, so the pictures drawn here take it in place of the game palette they carry (docs/re/cotab-amiga-art.md §3).
+        // Curse's Amiga art: the program sets ALWAYS.TLB's fight palette (entry 87, h0:35476) for the fight, so the pictures drawn here take it in place of the game palette they carry (docs/re/cotab-amiga-art.md section 3).
         if (paletteBase is { } pb && _dir?.CotabAmigaPalettes() is { } cp)
             paletteBase = rgb => pb(rgb.AsSpan(0, Math.Min(48, rgb.Length)).SequenceEqual(cp.Game) ? cp.Fight : rgb);
         _choice = choice;
@@ -177,7 +178,8 @@ public sealed class CombatArt
     /// A monster icon: CPIC block <paramref name="picture"/> (+ 128 for the attack pose) from the first CPIC file that
     /// has it (the disks hold byte-identical copies, por-art-formats.md). The icon loader (GAME.OVR 0x31C34, read s19)
     /// recolours a CPIC picture on load through the tables DS:0CD2 → DS:0CE2: colour 13 (light magenta) becomes 8 (dark
-    /// grey, black on the combat palette); the DOS art only ([?] what the Amiga art needs is not checked).
+    /// grey, black on the combat palette); the DOS art only: the Amiga loads CPIC (hunk 4 +0x1E54, hunk 16 +0x20BA) through
+/// its icon loader hunk 22 +0x193A, which reads the block (hunk 25 +0) and maps no colour (read s173).
     /// </summary>
     /// <param name="disk">The disk byte DS:5376 when the picture was loaded (LOADMON): 0x31C34 reads CPIC&lt;disk&gt;, and
     /// the files are not all alike (CPIC3 and CPIC4 block 24 differ; ecl-format.md "LOADMON", IconLoadProgramTests). That disk's file
@@ -196,7 +198,7 @@ public sealed class CombatArt
                 var s = Single(_dir, $"CPIC{d}", id, _choice, _paletteBase);
                 p = One(s);
                 // SotSB: DOS's load recolour, also on its Amiga art (laid out as DOS's, drawn the DOS way as the party
-                // icons' build is; s160, sotsb-amiga-art.md §6), in the picture's palette run.
+                // icons' build is; s160, sotsb-amiga-art.md section 6), in the picture's palette run.
                 if (p is not null && s is (_, var sb) && SotsbColours)
                     p = SotsbIcon(p, sb);
                 else if (p is not null && s is (_, 0) && !CotabColours)
@@ -324,7 +326,7 @@ public sealed class CombatArt
     }
 
     /// <summary>
-    /// A party icon from the Amiga art (docs/re/por-art-formats.md §4 "Party icons", read in the Amiga program): the
+    /// A party icon from the Amiga art (docs/re/por-art-formats.md section 4 "Party icons", read in the Amiga program): the
     /// loader (hunk 22 +0x193A) takes CHEAD / CBODY block id + 0x40 for icon size 2 (the size letter T); the action
     /// picture is CBODY id + 0x80 but the same CHEAD id. The builder (hunk 16 +0x2D0) ORs the head's planes into the
     /// body's top rows (hunk 16 +0x210: indices ORed, not replaced as on DOS), then recolours both pictures through

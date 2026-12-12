@@ -426,6 +426,8 @@ public static class PorTextCatalog
         ["EffectMsg.CharmGaze"] = 0x10AC7,
         ["EffectMsg.Coughs"] = 0x2B9A5,
         ["EffectMsg.Nausea"] = 0x2B9B5,
+        ["EffectMsg.HealedBy58"] = 0x29E5B,
+        ["EffectMsg.HealedBy62"] = 0x29FDE,
         // The party menu (CharGen unit 0x1997F) and the load menu (0x1F5E8), s19: PartyMsg.* (docs/re/start-menu.md).
         ["PartyMsg.ChooseFunction"] = 0x19A62,
         ["PartyMsg.QuitToDos"] = 0x19AB5,
@@ -515,7 +517,7 @@ public static class PorTextCatalog
         ["End.11"] = 0x20925,
         ["End.12"] = 0x20938,
         ["End.File"] = 0x20812,
-        // The introduction's credits page (0x2DA, unit 0xD4; docs/re/start-menu.md §1a): its 29 strings in the order
+        // The introduction's credits page (0x2DA, unit 0xD4; docs/re/start-menu.md section 1a): its 29 strings in the order
         // the routine first draws them (Core Intro.CreditLines holds the positions).
         ["Intro.0"] = 0x11F,
         ["Intro.1"] = 0x134,

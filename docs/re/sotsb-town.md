@@ -61,7 +61,7 @@ run SotSB's handlers, of which only class 12's are ported (`sotsb-party.md` sect
 **Magic** `:1757`: the line DS:0400 "Cast Memorize Scribe Display Rest Exit", empty prompt, DS:8A61 kept around each
 entry; C `:09d1` (the cast menu, the command line's C), M `:0e3d`, S `:10a7`, D `:158d`, R the camp's Rest. Memorize
 and Scribe are Curse's `:0955` / `:0bab` in their flow (the listing differences are the prompts' string building and
-the spell table DS:449D for Curse's DS:37DC); Display `:158d` is shorter than Curse's `:103a` (not compared `[?]`: display only, G9 s160).
+the spell table DS:449D for Curse's DS:37DC); Display `:158d` is shorter than Curse's `:103a`; read s173 (sotsb13): per member the name (a label), then every effect of its list (+0xFB) named by its own table DS:2227 + 38·id (string[37]; an empty name left out, no spell-table lookup), each after the one-space string CS:1574, else the none line CS:1576 (its own wording), a blank entry; the frame root:19d0(1) and the list `tpov_016b:13ee` with the empty title CS:158C. **Ported** s173 (`CampScreens.Display` under SotSB, the names as `EffectLabel.SotsbN` from `SotsbProgram.EffectNames`; test `SotsbCampDisplayTests`).
 The Client refuses Cast (lane U) and the spell pages while the camp has no SotSB spell table (no program and no module table: a degenerate setup, G9 s160).
 
 **Alter** `:2054`: the line DS:0429 "Order Drop Speed Icon Level Exit", empty prompt (DS:07E5); DS:67EB and DS:67ED
@@ -418,8 +418,20 @@ Oracle: `tools/scripts/sotsb_train_oracle.py` (hall and Create modes, the UI tra
 dice real; SotSB's RandSeed DS:599C) → `train.json`: 1200 runs (2 stop at the division) and 300 learn lists equal
 (`SotsbTrainingTests`). The Client: `PartyMenuFlow.SotsbTrain` on Curse's hall screens with SotSB's `Hall.*` texts;
 it reads the data segment: the game folder's program or a module's rebuilt one (`sotsb-start-menu.md` section 5; a module imported before s156 refuses Train). DOSBox-X frames
-of the hall: compared s157 (save H = A with $7EA8 = 255; the start menu with Train and H, the gate, "We don't train that class here", the "will become" page and its question, the class list of H) equal after one fix: SotSB's question `tpov_016b:1885` leaves the shared highlight (lit Yes after the gate; Curse's sets No). Hit points differ only by the dice (seed). The Congratulations page and the learn list were not caught on a frame `[?]` (display only: the learn list's logic is
-oracle-checked above, G9 s160).
+of the hall: compared s157 (save H = A with $7EA8 = 255; the start menu with Train and H, the gate, "We don't train that class here", the "will become" page and its question, the class list of H) equal after one fix: SotSB's question `tpov_016b:1885` leaves the shared highlight (lit Yes after the gate; Curse's sets No). Hit points differ only by the dice (seed). The Congratulations page and the learn list: compared s173 (save I of `tests/fixtures-private/sotsb/dosbox-v1.3/saves`:
+B with $7EA8 = 255 and MORGAINE, magic-user 9, at 260,000 XP; Load, Train, Up to her, Select, Y; EGA, 10000 cycles)
+equal after two fixes. "Congratulations..." (green, row 24) replaces the question **over the "will become" page**,
+which stays (the Client had cleared it and shown the start menu behind the line). Then the learn list
+`tpov_0100:3b5a(.., 4, 4)`: its first call draws the window `root:1ec1` (`root:1ee9(0x10, 0x26, 1, 1)`, then `root:1b26`) and clears it (one frame of
+the empty frame in DOSBox-X, drawn and filled at once by the Client), with **no rule under the title** (the Client had
+PoR's row-2 rule), the name at (1, 1) and "'S SPELLS " + kind 4's word **"to Choose"** (CS:3b32; the Client had the
+fallback "TO PICK FROM"), the rows from the window's last row lit (Bestow Curse), "CHOOSE SPELL: Learn Next"; Next
+pages by one (Next becomes Prev, Feeblemind lit), Learn takes the lit spell and the start menu comes back with the
+new hit points (dice: 39 in DOSBox-X). Frames reduced to EGA cells and compared by script: the question, the
+Congratulations page, both list pages equal; the menu after equal but the hit points. Client:
+`PartyMenuFlow.SotsbHall.cs` (`Congratulated` keeps the page, `Learn` passes the word and `NoTitleRule`), test
+`SotsbHallFlowTests.A_magic_users_level_up_keeps_the_page_and_titles_the_learn_list`. The Amiga hall shares the
+Client code; its frames were not taken.
 
 
 ## 9. DOSBox-X frame checks (s156)

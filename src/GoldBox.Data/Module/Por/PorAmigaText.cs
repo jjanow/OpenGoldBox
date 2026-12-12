@@ -5,7 +5,7 @@ using GoldBox.Data.Dax;
 namespace GoldBox.Data.Module.Por;
 
 /// <summary>
-/// The Amiga v1.0 text font and its pens (docs/re/por-art-formats.md §4 "Text font"; P, read s39 in the Amiga
+/// The Amiga v1.0 text font and its pens (docs/re/por-art-formats.md section 4 "Text font"; P, read s39 in the Amiga
 /// <c>program</c>, hunks numbered from 0 in file order; no emulator run). Start-up opens the font from the TextAttr at
 /// hunk 2 +0x4E (hunk 1 +0x1C4: OpenDiskFont, kept at hunk 32 +0x20) and sets it on the window's rastport (hunk 1
 /// +0x35A–0x366: SetFont(hunk 32 +0x24, hunk 32 +0x20)); the rune routine puts it back after each rune (hunk 25 +0xC22).
@@ -22,7 +22,7 @@ namespace GoldBox.Data.Module.Por;
 /// on: 28, 24, 18); the menu routine's three colours (DOS 0x2CC8C: prompt 13, words 10, hotkey 15; the area menu's call,
 /// hunk 19 +0x27B2–0x27BC: 26, 28, 16, as every other menu and the list routine pass); row 24's key prompt (DOS START
 /// 0x7C85: 13; hunk 19 +0x1038: 26). Colours 0–9 have no matching site (the Client draws none of them as game text but
-/// its own grey 7) and take the glyph routine's rule <c>[?]</c>.</para>
+/// its own grey 7) and take the glyph and string routines' own rule (hunk 25 +0xA76 / +0xC5E, read).</para>
 /// <para>The import writes the font as <c>art/amiga/poolrad/0/8</c> (category <c>font</c>): 256 items of 8 × 8, item c
 /// being character c as Text draws it at that position, 1 where a bit is set and 0 elsewhere; the PNG's palette is
 /// registers 16–31. The pens go to <c>art/amiga/text-pens.json</c> (<see cref="AmigaTextPensDocument"/>). Nothing of the
@@ -237,7 +237,7 @@ public static class PorAmigaText
     }
 
     /// <summary>
-    /// The Amiga-only call-site facts read s43 (docs/re/por-art-formats.md §4 "Text font"): pens a few callers pass
+    /// The Amiga-only call-site facts read s43 (docs/re/por-art-formats.md section 4 "Text font"): pens a few callers pass
     /// where DOS passes another colour, and strings the Amiga words otherwise than DOS.
     /// </summary>
     /// <param name="Pens">By name: <see cref="KeyPagePen"/>, <see cref="KeyDamagePen"/>, <see cref="DamageLinePen"/>, <see cref="PortraitPromptPen"/>,
@@ -297,8 +297,8 @@ public static class PorAmigaText
     /// +0x2364–0x236E before a hit line when the box is full: pen 28; DOS 0x34BB / 0x959F: colour 15).</summary>
     public const string KeyDamagePen = "keyDamage";
     /// <summary>DAMAGE's hit / dies line (hunk 4 +0x2384–0x239E: the text window's print, hunk 25 +0x10EC, in the box
-    /// (1, 17)–(38, 22) with pen 24; DOS 0x959F: colour 15, white, whose usual pen would be 30). Read s45, not seen in
-    /// FS-UAE [?].</summary>
+    /// (1, 17)–(38, 22) with pen 24; DOS 0x959F: colour 15, white, whose usual pen would be 30). Read s45 at the call;
+    /// not run in FS-UAE.</summary>
     public const string DamageLinePen = "damageLine";
 
     /// <summary>Creation's portrait menu (hunk 10 +0x3778–0x3790, the menu routine hunk 19 +0x4DD6):
@@ -761,7 +761,7 @@ public static class PorAmigaText
         }
     }
 
-    /// <summary>The DOS colours whose pen was read from a call site (the others follow the glyph routine's rule, <c>[?]</c>).</summary>
+    /// <summary>The DOS colours whose pen was read from a call site (the others follow the glyph routine's own rule, hunk 25 +0xA76).</summary>
     public static IReadOnlyList<int> ReadColours { get; } = [.. PenSites.Select(s => s.Dos).Distinct().Order()];
 
     /// <summary>

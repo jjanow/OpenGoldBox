@@ -549,7 +549,7 @@ public class CotabVmTests(ITestOutputHelper output)
         rig.Run();
         Assert.Equal(["CreateNpc 3", "LoadNpcIcon 3 1", "DamageEnd killed"],
             rig.Host.Calls.Where(c => !c.StartsWith("Random", StringComparison.Ordinal)));
-        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("was not read for its 422-byte record"));
+        Assert.DoesNotContain(rig.AllDiagnostics, d => d.Contains("no handler set for its 422-byte record"));
         Assert.True(rig.Vm.LeaveArea);
     }
 
@@ -562,7 +562,7 @@ public class CotabVmTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The shipped SAVGAMA.DAT (cotab-ecl.md §7): disk byte, the three word areas, the script, the position, the mode
+    /// The shipped SAVGAMA.DAT (cotab-ecl.md section 7): disk byte, the three word areas, the script, the position, the mode
     /// bytes, the wall-set slots, the party count and 41-byte member names; the party from CHRDATA1–6.SAV / .FX.
     /// </summary>
     private static void ApplyShippedSave(EclMemory m, string dir)

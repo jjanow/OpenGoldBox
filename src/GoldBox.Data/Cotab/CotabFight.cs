@@ -109,26 +109,4 @@ public static class CotabFight
         stats is { ClassLevels: { } t } && stats.Profile == profile.Name && t.DsOffset == CotabAbilities.ClassLevelsDs
             && t.Levels.Length == CotabAbilities.ClassLevelsLength && t.Levels.All(v => v is >= 0 and <= 255)
             ? [.. t.Levels.Select(v => (byte)v)] : null;
-
-    /// <summary>
-    /// Restoration's experience rows (DS:4293, 8 × 0x63 bytes, <see cref="FightSpells.CotabExperienceRows"/>) rebuilt
-    /// from <c>rules/experience.json</c> (levels 2–12 under <c>cotab-1.3</c>); null without that file. The bytes the file
-    /// does not carry read 0 `[?]`: levels 0 and 1 (Restoration reads level + 1, so never these) and the flag bytes
-    /// after level 12, which the program reads as the next level's longint for a class at level 12 or 13 (0 here: no
-    /// such class is chosen; docs/re/cotab-program-tables.md §4).
-    /// </summary>
-    public static byte[]? ExperienceRows(ExperienceDocument? xp, PorRulesProfile profile)
-    {
-        if (xp is null || xp.Profile != profile.Name || profile.ExperienceStride != FightSpells.CotabExperienceStride)
-            return null;
-        var rows = new byte[8 * FightSpells.CotabExperienceStride];
-        foreach (var c in xp.Classes)
-            for (int i = 0; i < c.Levels.Length; i++)
-            {
-                int at = FightSpells.CotabExperienceStride * c.Class + 4 * (ExperienceDocument.FirstLevel + i);
-                if (c.Class is >= 0 and < 8 && at + 4 <= FightSpells.CotabExperienceStride * (c.Class + 1))
-                    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(rows.AsSpan(at), c.Levels[i]);
-            }
-        return rows;
-    }
 }

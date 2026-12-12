@@ -154,7 +154,7 @@ public static class EncounterRules
     /// <summary>
     /// Text shown at distance <paramref name="distance"/> (GAME.OVR 0x2DB9): the first non-empty of slot d+1, d+2, …,
     /// wrapping to slot 1 (so a missing text falls back to the next farther one; Lee says the nearer one). Null when
-    /// all three are empty. [?] Distances above 2 leave the program's buffer unset; null here.
+    /// all three are empty. Distances above 2 leave the program's buffer unset (stack residue, rule (b)); null here.
     /// </summary>
     public static string? PickText(IReadOnlyList<string> texts, int distance)
     {
@@ -267,7 +267,7 @@ public static class EncounterRules
             if (r2 is >= 91 and <= 94) return 73;
             if (r2 is >= 95 and <= 97) return 93;
             if (r2 >= 98) return 77;
-            return previous; // 48, 49: [?] unset in the program (previous item's type, or stack residue for the first)
+            return previous; // 48, 49: unset in the program: the previous item's type, or stack residue for the first (rule (b))
         }
         if (r1 <= 85) return 61;
         if (r1 <= 92) return 62;

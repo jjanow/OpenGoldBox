@@ -200,7 +200,7 @@ public static class StatRecalc
     };
 
     /// <summary>0x1E22: Str to-hit when byte 0xAA ≠ 0, by strength code: 1–3 → −3, 4–5 → −2, 6–7 → −1, 17–19 → 1,
-    /// 20–22 → 2, 23–25 → 3, 26–27 → 4, 28–30 → code − 23. [?] An undefined strength code is taken as 0.</summary>
+    /// 20–22 → 2, 23–25 → 3, 26–27 → 4, 28–30 → code − 23. An undefined strength code (stack residue) is taken as 0: rule (b).</summary>
     public static sbyte StrHit(EclCharacter c)
     {
         if (c[StrBonusFlag] == 0)
@@ -221,7 +221,7 @@ public static class StatRecalc
     }
 
     /// <summary>0x1EC5: Str damage when byte 0xAA ≠ 0: 1–2 → −2, 3–5 → −1, 16 → 1, 17–19 → code − 16, 20–29 →
-    /// code − 17, 30 → 14. [?] An undefined strength code is taken as 0.</summary>
+    /// code − 17, 30 → 14. An undefined strength code (stack residue) is taken as 0: rule (b).</summary>
     public static sbyte StrDamage(EclCharacter c)
     {
         if (c[StrBonusFlag] == 0)

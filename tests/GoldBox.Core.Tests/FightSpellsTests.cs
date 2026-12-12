@@ -290,6 +290,30 @@ public class FightSpellsTests
 
     private static uint _expectedSeed;
 
+    /// <summary>Dispel Magic taking Animate Dead's 0x20 from a living animated creature (DS:681F = 0): handler 32 runs
+    /// before the unlink and kills it (0xECB3, status 6), whose drop 0x2BEF4 frees the same record; the original then
+    /// frees it a second time and stops with runtime error 204 (docs/re/original-bugs.md "Dispel Magic on an animated
+    /// creature"). Fixed: the creature falls dead, the record goes once and the spell goes on.</summary>
+    [PorFact]
+    public void Dispel_magic_on_a_living_animated_creature_kills_it_and_frees_its_record_once()
+    {
+        foreach (byte status in new byte[] { 0, 1 })
+        {
+            var caster = Creature("caster");
+            var target = Creature("target");
+            target[FightRules.Status] = status;
+            target.Effects.Add([0x20, 0, 0, 0x01, 1, 0, 0, 0, 0]); // permanent, level 1, removal on
+            target.Effects.Add([0x01, 5, 0, 0x01, 0, 0, 0, 0, 0]);
+            var (fight, spells, _) = Setup(new Area(), new Rng(), caster, target);
+            fight.State.Current = caster;
+            spells.Range(fight, caster, 1);
+            spells.Targets.Add(target);
+            spells.Routine(41, caster);
+            Assert.Equal((6, 0), (target[FightRules.Status], target[FightRules.InPlay]));
+            Assert.False(target.HasEffect(0x20));
+        }
+    }
+
     /// <summary>Dispel Magic over a record whose removal handler takes out the next one (handler 22 removes 0x0F): the
     /// program goes on to the freed record and tests it (a draw); with the fix (docs/re/original-bugs.md "Dispel Magic
     /// and a freed record") the walk goes on with the record after it.</summary>

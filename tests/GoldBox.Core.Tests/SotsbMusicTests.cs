@@ -97,6 +97,29 @@ public class SotsbMusicTests
         Assert.All(Enum.GetValues<SotsbMusicDevice>(), d => Assert.True(m.Has(d)));
     }
 
+    /// <summary>s173: the Covox's period table (DS:0083, shifted right by the octave − 2) plays the notes the speaker's
+    /// (PIT counts, shifted by the octave − 5), the CMS's (SAA1099 octave and frequency of note + 3) and the AdLib's
+    /// (F-number, block the octave − 1) tables play, at <see cref="CovoxSynth.Clock"/> = 3.579545 MHz (within a
+    /// quarter semitone, octaves 3..7); at 1.789773 MHz it would be the lone output an octave below.</summary>
+    [SotsbFact]
+    public void The_Covox_clock_plays_the_other_outputs_pitches()
+    {
+        var m = Image.Value;
+        for (int note = 36; note < 96; note++)
+        {
+            int o = note / 12 - 5;
+            int count = o < 0 ? m.SpeakerPitches[note % 12] << -o : m.SpeakerPitches[note % 12] >> o;
+            double speaker = 1193182.0 / count;
+            int n2 = note + 3;
+            int octave = Math.Clamp(n2 / 12 - 2, 1, 7);
+            double cms = CmsSynth.Clock / 512 * (1 << octave) / (511 - m.Cms!.Freqs[n2 % 12]);
+            double adlib = m.AdLib!.Fnums[note % 12] * 49716.0 / (1 << (20 - Math.Clamp(note / 12 - 1, 0, 7)));
+            double covox = CovoxSynth.Clock / (16.0 * (m.Covox!.Periods[note % 12] >> (note / 12 - 2)));
+            foreach (double other in new[] { speaker, cms, adlib })
+                Assert.InRange(12 * Math.Log2(covox / other), -0.25, 0.25);
+        }
+    }
+
     [SotsbTheory]
     [InlineData("psnd", SotsbMusicDevice.Speaker)]
     [InlineData("tsnd", SotsbMusicDevice.Tandy)]
@@ -223,6 +246,65 @@ public class SotsbMusicTests
             d.Stop();
             Assert.Equal(stop.GetProperty("writes").GetString(), log.Take());
             Assert.Equal(stop.GetProperty("hooked").GetBoolean(), d.Installed);
+        }
+    }
+
+    /// <summary>
+    /// The played (fixed) parts on the Innovation set at most one waveform bit in every SID control write, so the
+    /// SID core's combined-waveform simplification (Sid6581.cs) is never heard in play.
+    /// </summary>
+    [SotsbFact]
+    public void The_innovation_parts_play_one_waveform_at_a_time()
+    {
+        var log = new Log();
+        var d = new SotsbMusicDriver(Image.Value, SotsbMusicDevice.Innovation, log);
+        d.Init();
+        d.Play(0);
+        for (int n = 0; n < 20_000 && !(d.Counter % 2 == 0 && !d.Busy && n > 0); n++)
+            d.Interrupt();
+        int controls = 0;
+        foreach (var w in log.Writes)
+        {
+            var parts = w.Split(':');
+            int reg = Convert.ToInt32(parts[0], 16) - 0x280, value = Convert.ToInt32(parts[1], 16);
+            if (reg is 4 or 11 or 18)
+            {
+                controls++;
+                Assert.True(System.Numerics.BitOperations.PopCount((uint)value >> 4) <= 1, w);
+            }
+        }
+        Assert.True(controls > 100);
+    }
+
+    /// <summary>
+    /// The branches settled by rule (b) as unreachable (sound.md section 9.5 / 9.6: tables read past their end, a
+    /// missing part, a card's fourth voice or channel, a negative Covox octave) are never run by the title song, on any
+    /// output, with the parts read as the program reads them or as the fixed reader reads them.
+    /// </summary>
+    [SotsbTheory]
+    [InlineData(SotsbMusicDevice.Speaker)]
+    [InlineData(SotsbMusicDevice.Tandy)]
+    [InlineData(SotsbMusicDevice.AdLib)]
+    [InlineData(SotsbMusicDevice.Cms)]
+    [InlineData(SotsbMusicDevice.Innovation)]
+    [InlineData(SotsbMusicDevice.Covox)]
+    public void The_song_never_runs_the_unreachable_branches(SotsbMusicDevice device)
+    {
+        foreach (bool asOracle in new[] { true, false })
+        {
+            var d = new SotsbMusicDriver(Image.Value, device, new Log(), partsAsOracle: asOracle);
+            d.Init();
+            d.Play(0);
+            int n = 0;
+            while (n++ < 20_000)
+            {
+                d.Interrupt();
+                if (d.Counter % 2 == 0 && !d.Busy)
+                    break;
+            }
+            Assert.InRange(n, 1000, 19_999); // the song ran and ended
+            d.Stop();
+            Assert.Equal(0, d.UnreachedBranches);
         }
     }
 

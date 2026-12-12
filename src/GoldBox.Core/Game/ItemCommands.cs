@@ -39,8 +39,8 @@ public static class ItemCommands
     /// are full!" except in a fight (5) for a creature with 0x10F ≠ 0 (computer-controlled: no message).</item>
     /// </list>
     /// The equipment slots are the record's pointers START 0x1758 set (<see cref="FightRules.Equipment"/>, from the
-    /// readied items, as the recalculation leaves them). [?] The program's 0x2AEEA gets the creature DS:5D92; the
-    /// Client passes the item's owner, which the page always makes current.
+    /// readied items, as the recalculation leaves them). The program's 0x2AEEA gets the current creature DS:5D92; the
+    /// Client passes the item's owner, the same creature (the page always makes the owner current).
     /// </summary>
     /// <remarks>SotSB's Ready <c>tpov_0100:1c0f</c> (read s156) is the same routine on its record (hands 0x199, slots
     /// 0x165 + 4k, the second ring slot 0x18D, class mask 0x130, computer-controlled 0x1A9: the layout's fields) with its

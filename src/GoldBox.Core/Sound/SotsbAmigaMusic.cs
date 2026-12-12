@@ -377,8 +377,8 @@ public sealed class SotsbMxPlayer
                 }
                 else
                 {
-                    // h0:4b56c, a tempo ramp over the event's length [?]: no track of SECRET.MX has one (not run under
-                    // the oracle); ported as read.
+                    // h0:4b56c, a tempo ramp over the event's length: no track of SECRET.MX has one, so it is never
+                    // run in the game (rule (b), unused by the shipped data); ported as read.
                     _rampFrom = _tempo;
                     _rampBy = ((t[e + 1] << 4) - _rampFrom) & 0xFFFF;
                     _rampLength = length << 8;
@@ -395,7 +395,8 @@ public sealed class SotsbMxPlayer
         }
     }
 
-    /// <summary><c>h0:4b72a</c> [?] (not reached by SECRET.MX): the tempo moved linearly over the ramp's length.</summary>
+    /// <summary><c>h0:4b72a</c>: the tempo moved linearly over the ramp's length, ported as read; no SECRET.MX track
+    /// starts a ramp, so the game never runs it (rule (b)).</summary>
     private void Ramp()
     {
         _rampAt += _inc;
@@ -435,7 +436,8 @@ public sealed class SotsbMxPlayer
     {
         if (velocity == 0 || c.Ins is not { Blocks.Length: > 0 } ins)
             return;
-        // the mono / portamento path h0:4af86 (channel bit 1) is not set by any SECRET.MX event [?]
+        // the mono / portamento path h0:4af86 (channel bit 1): no SECRET.MX event sets the bit, so the game never takes
+        // it (rule (b), not ported)
         var v = Allocate(c.Flags & 1, priority);
         if (v is null)
             return;
@@ -538,7 +540,7 @@ public sealed class SotsbMxPlayer
         var c = v.Chan!;
         var ins = v.Ins!;
         v.Period = 0;
-        // the portamento part (voice bit 1, h0:4a384) is not set by any SECRET.MX event [?]
+        // the portamento part (voice bit 1, h0:4a384): no SECRET.MX event sets the bit (rule (b), never run, not ported)
         int d2 = (short)c.BendOffset;
         d2 += v.Note << 8;
         d2 += (short)((ins.Fine << 8) / 24);

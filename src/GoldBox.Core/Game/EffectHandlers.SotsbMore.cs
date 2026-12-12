@@ -19,7 +19,7 @@ public sealed partial class EffectHandlers
 
 
     /// <summary>SotSB's spell table (DS:449D + 16·id, 16-byte entries; byte 1 the level), for handlers 0x39 and 0x3F.
-    /// Null: those two read level 0 `[?]` (the host has not handed it the table).</summary>
+    /// Null (a host that has not handed it the table; play does, ClientPlayer): those two read level 0 (rule (b)).</summary>
     public byte[]? SotsbSpellTable { get; set; }
 
     /// <summary>The ids <see cref="SotsbMoreHandler"/> ports.</summary>
@@ -135,7 +135,7 @@ public sealed partial class EffectHandlers
             case 0x27: // tpov_00a4:1002 Haste (PoR's 39): the first time (param bit 4 clear) param + 0x10, the message,
                        // the age word 0x6E + 1 and DS:7D44 := 1; both rate bytes doubled
                 if (node is not { Length: > 3 })
-                    Diag("[?] SotSB handler 0x27 with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: SotSB handler 0x27 with a nil record reads 0000:0003; nothing done");
                 else if ((node[3] & 0x10) == 0)
                 {
                     node[3] = (byte)(node[3] + 0x10);
@@ -196,7 +196,7 @@ public sealed partial class EffectHandlers
             case 0x59: // tpov_00a4:2b94: the round counter DS:8DC7 and the attack roll both 0 → param's high nibble cleared; else the first
                        // time (param bit 4 clear) attack 0xFF and param bit 4 set
                 if (node is not { Length: > 3 })
-                    Diag("[?] SotSB handler 0x59 with a nil record reads 0000:0003");
+                    Diag("(b) degenerate: SotSB handler 0x59 with a nil record reads 0000:0003; nothing done");
                 else if (F.RoundCounter == 0 && F.AttackRoll == 0) // DS:8DC7, the round counter
                     node[3] &= 0x0F;
                 else if ((node[3] & 0x10) == 0)
@@ -262,7 +262,7 @@ public sealed partial class EffectHandlers
     {
         if (node is not { Length: > 3 })
         {
-            Diag("[?] SotSB handler 0x0B with a nil record reads 0000:0003");
+            Diag("(b) degenerate: SotSB handler 0x0B with a nil record reads 0000:0003; nothing done");
             return;
         }
         if (removed)
@@ -299,7 +299,7 @@ public sealed partial class EffectHandlers
     {
         Cells.Other = F.Record(c).Other;
         if (Cells.Other is null)
-            Diag("[?] SotSB handler: no other creature (the program reads through a nil pointer)");
+            Diag("(b) degenerate: SotSB handler: no other creature (the program reads through a nil pointer); none returned");
         return Cells.Other;
     }
 
@@ -333,14 +333,14 @@ public sealed partial class EffectHandlers
     /// 16·spell; signed bytes, f = <see cref="EclMemory.SotsbSecondClassActive"/>): 6 when levels 0x111 and 0x116 are 0
     /// and 0x115 &lt; 8; else class 0 the larger of 0x111 + 0x118·f and 0x114 + 0x11B·f, 1 0x115 + 0x11C·f − 7 (below 1:
     /// 0), 3 the larger of 0x116 + 0x11D·f and 0x115 + 0x11C·f − 8, 4 12. Then DS:8D99 set and class not 4 → 6.
-    /// Another class byte (only spells past 0x75 have one) leaves the result unset (stack residue) `[?]`: null.
+    /// Another class byte (only spells past 0x75 have one) leaves the result unset (rule (b) stack residue): null.
     /// </summary>
     internal sbyte? SotsbCastingLevel(byte spell)
     {
         var a = Current;
         if (a is null)
         {
-            Diag("[?] SotSB casting level with no current character (DS:7D38 nil)");
+            Diag("(b) degenerate: SotSB casting level with no current character (DS:7D38 nil); nothing done");
             return null;
         }
         var r = a.Record;
@@ -377,7 +377,7 @@ public sealed partial class EffectHandlers
         if (SotsbCell8D99 != 0 && cls != 4)
             level = 6;
         if (level is null)
-            Diag($"[?] SotSB casting level of spell {spell} (class byte {cls}) is stack residue");
+            Diag($"(b) stack residue: SotSB casting level of spell {spell} (class byte {cls}) is stack residue; null returned (no id 1..117 has such a class byte)");
         return level;
     }
 

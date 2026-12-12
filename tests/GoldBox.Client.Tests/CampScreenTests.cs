@@ -453,6 +453,42 @@ public class CampScreenTests
         Assert.Equal(chargesLeft, wand[0x3C]);
         Assert.Equal(0, s.Left);
     }
+    /// <summary>PoR DOS 0x22AC4 outside a fight (read s173): the power item's name through START 0xFE2 at row 22,
+    /// column 1, with no label (the fight's label at GAME.OVR 0x22ABE is drawn only in a fight).</summary>
+    [Fact]
+    public void A_power_item_used_in_camp_shows_its_name_on_row_22_without_the_label()
+    {
+        var a = Member("ANNA");
+        var types = new byte[BaseItemTable.EntrySize * BaseItemTable.Count];
+        types[7 * BaseItemTable.EntrySize + BaseItemTable.Slot] = 2;
+        var wand = new byte[63];
+        (wand[0x2E], wand[0x34], wand[0x3D], wand[0x3C], wand[0x39]) = (7, 1, 15, 2, 1);
+        a.Items.Add(wand);
+        var s = new Script(null, 1); // the item message's pause, Use it? No
+        var window = new TextWindow();
+        string? row22 = null;
+        var p = new EclParty();
+        p.Members.Add(a);
+        p.CurrentIndex = 0;
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(r => { row22 ??= window.Lines[22 - TextWindow.Top]; return s.Ask(r); }, window),
+            Text = new GameText(),
+            Party = p,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = n => 0,
+            ItemTypes = new BaseItemTable(types),
+            Memory = new EclMemory { GameSpeed = 0 },
+        };
+        var camp = Camp(t);
+        CampScreens.UseItem(camp, a, wand);
+        string label = camp.Resources.CombatTexts[CombatMsg.ItemLabel];
+        Assert.False(string.IsNullOrWhiteSpace(row22));
+        Assert.Equal(t.ItemName(wand), row22!.Trim());
+        Assert.DoesNotContain(label.Trim(), row22);
+    }
+
     /// <summary>
     /// DS:6DB5, the remembered target, is a program global (read s51: written only by the start-up 0x2A42B, the Cast menu
     /// 0x17CE3, the camp's end 0x197E9, 0x27AA9 and the member pick it hands it to). The command line's View builds a

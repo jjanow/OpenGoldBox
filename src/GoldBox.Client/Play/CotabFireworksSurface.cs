@@ -75,7 +75,11 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
             ask(new DelayRequest(TimeSpan.FromMilliseconds(20)));
     }
 
-    /// <summary>[?] Outside the screen the BIOS reads and writes elsewhere in video memory; here a read gives 0 and a write is dropped.</summary>
+    /// <summary>Outside the screen the BIOS would read and write elsewhere in video memory; here a read gives 0 and a
+    /// write is dropped. Rule (b), unreachable: y stays on the screen (<c>InRange</c> gates the draws on
+    /// 9..64 and a step moves y by at most 2), and x stays inside 0..319 (the
+    /// rocket starts at x = 65 with vx 35..54 for 60 steps, about 130..166; the sparks' x speed, at most about ±103 / 32
+    /// and losing 1 a step, moves them under 115 pixels).</summary>
     public byte GetPixel(int x, int y)
     {
         _owed += CotabFireworks.MachineTime(CotabFireworks.PixelCallInstructions);
@@ -174,7 +178,8 @@ public sealed class CotabFireworksSurface(Func<PlayerRequest, object?> ask) : IF
 /// <summary>
 /// The spirit's frames as the program leaves them: <c>tpov_0110:000a</c> with $4CFF ≠ 0 recolours the frame in place
 /// on every draw (<see cref="CotabRecolour.Spirit"/>), so the red grows with each redraw of <c>tpov_00ac:0b79</c>'s loop.
-/// The Client recolours from its own generator [?] (the program's draws move RandSeed by a CPU-set amount), once per
+/// The Client recolours from its own generator (rule (b) machine artifact: the program's draws move RandSeed by a
+/// CPU-set amount), once per
 /// draw the program's loop made (<see cref="Stepped"/>, <see cref="NextDraw"/>): the end game's spirit and the menu
 /// wait under a script's own $4CFF (<see cref="StartPasses"/>), a pass every <see cref="CotabEndGame.SpiritPassTime"/>;
 /// without <see cref="Stepped"/> once per frame the Client draws. <see cref="Frozen"/>: $4CFF is cleared (the menu's key)

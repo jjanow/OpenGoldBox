@@ -138,7 +138,7 @@ public static class CotabItemHandler
     {
         if ((item[0x3E] & 0x7F) == 1 && mageSlotRows is null)
         {
-            effects.Diagnostics.Add("[?] Curse item handler kind 1: the magic-user slot rows DS:44AB are not carried");
+            effects.Diagnostics.Add("(b) a module without the table: Curse item handler kind 1: the magic-user slot rows DS:44AB are not carried; not run");
             return null;
         }
         return Run(c, item, !removed, calls ?? new CotabItemCalls(effects), spells, mageSlotRows ?? []);
@@ -181,7 +181,7 @@ public static class CotabItemHandler
 /// <see cref="EffectHandlers.RemoveEffect"/>, the recalculation <c>tpov_00e3:18d9</c>
 /// <see cref="EffectHandlers.CotabRecalculate"/>. The thief skills <c>tpov_00fe:0aea</c> are GoldBox.Characters'
 /// (<see cref="EffectHandlers.CotabThiefSkills"/>); without Curse's program they are reported in
-/// <see cref="EffectHandlers.Diagnostics"/> `[?]`.
+/// <see cref="EffectHandlers.Diagnostics"/> and skipped (rule (b): play attaches the program).
 /// </summary>
 public sealed class CotabItemCalls(EffectHandlers effects) : ICotabItemCalls
 {
@@ -194,7 +194,7 @@ public sealed class CotabItemCalls(EffectHandlers effects) : ICotabItemCalls
         if (effects.CotabThiefSkills is { } t)
             t(c);
         else
-            effects.Diagnostics.Add("[?] Curse item handler: the thief skills tpov_00fe:0aea need Curse's program (--cotab DIR)");
+            effects.Diagnostics.Add("(b) a host without that part (play wires it): Curse item handler: the thief skills tpov_00fe:0aea need Curse's program (--cotab DIR); skipped");
     }
 
     public void Damage(EclCharacter c, byte damage) => effects.NonWeaponDamage(c, damage, 0, false);
