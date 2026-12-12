@@ -29,8 +29,8 @@ public sealed class MainMenuScreen : IScreen
 {
     private const int FirstRow = 4, NoteRow = 17, NoteRows = 7, Width = 36;
 
-    /// <summary>The games the library lists, in the series' order.</summary>
-    public static IReadOnlyList<GameProfile> Listed => GameProfiles.All;
+    /// <summary>The games the library lists, in the series' order: those the importer takes (the next one shows as <see cref="Coming"/>).</summary>
+    public static IReadOnlyList<GameProfile> Listed { get; } = [.. GameProfiles.All.Where(g => g.Importable)];
 
     /// <summary>The next game, shown as coming (not selectable).</summary>
     public const string Coming = "POOLS OF DARKNESS";

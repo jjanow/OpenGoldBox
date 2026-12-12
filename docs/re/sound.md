@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance; Curse of the Azure Bonds section 6, its Amiga version section 8; Secret of the Silver Blades section 9, its Amiga version section 10)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds section 6, its Amiga version section 8; Secret of the Silver Blades section 9, its Amiga version section 10; Pools of Darkness section 11)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -1629,3 +1629,46 @@ paths (section 10.3): unused by the game, not open. Track lengths to the end eve
     correlation per 20 ms window with a local shift of ±1 ms; drift as the envelope lag of each 10 s piece within
     ±200 ms; sample onsets (5 ms RMS from below 0.002 to above 0.01) matched against each word's render over its
     first 200 ms with a shift of ±10 ms.
+
+## 11. Pools of Darkness DOS v1.10 (P, data only)
+
+Read in a session (s175 lane), not run: no oracle and no synthesis. The data is imported raw by
+`PodProgramImport.Import` (`PodSound`, `src/GoldBox.Data/Module/Pod/PodSound.cs`) into `audio/dos/music/driver0.com`
+(MUSIC.DAX block 0), `audio/dos/music/songN.glbr`, `audio/dos/effects/effectN.8svx` / `.raw` and the list
+`audio/dos/podSound.json` (`PodSoundDocument`); `PodSound.Restore` gives every block's bytes back and the import's
+round trip compares all 20 ("SOUND"). Nothing in Core plays them yet `[?]`.
+
+**Drivers.** No PoR-style effects driver was found in `GAME.EXE` (its effects are digitised and go through DigPak;
+not searched further `[?]`). The folder holds `SOUND.COM` (12,528 bytes; the music
+driver: "Invalid Parts File", "Song out of range"; SotSB's title-music driver's family, section 9.5) and five DigPak drivers (John W. Ratcliff's
+"The Audio Solution", 1991): `SBLASTER.COM` (Sound Blaster), `ADLIB.COM`, `IBMSND.COM`, `TANEXTX.COM`, `TANSLTL.COM`.
+`START.BAT` runs `snd` before and `snd U` after `control`: `STARTUP.EXE` (the set-up) copies the chosen DigPak driver
+to `SND.COM`, which stays resident and is called through `int 66h` `[?]` (the copy itself not read). There is no
+`SND.COM` in a fresh folder.
+
+**Sound unit** (`GAME.EXE` root code, image 0x5A00..0x6E00, P):
+
+- `root:5a31(song)`: unless DS:92A8 is 5 (the sound mode, 5 = off as SotSB's `[?]`), stops an effect (state DS:92C0 = 1), stops
+  the song if another one plays (state 2), and with state 0 loads `MUSIC.DAX` block `song` (`root:5b8f`: a 0x1800-byte
+  buffer) and starts it in the music driver (`root:6baf`: state 2, a far call through DS:92CB = the driver's
+  segment:0x100, `root:6b90`). The driver itself is `MUSIC.DAX` block 0 (the same 12,528 bytes as `SOUND.COM`),
+  loaded as a `.COM` image ("unable to load com file").
+- `root:6c90(effect)`: effects 2..12 only; waits for DigPak (`int 66h`, `root:6d8f` / `:6d85`) and plays the
+  sample from a run-time table DS:FB1A + 6·(effect − 1) (length word, far pointer: the loaded `ZOUNDS.DAX` blocks
+  `[?]`, effect − 1 = block 1..11 presumed).
+- Callers: `tpov_003d:00fc` and an ECL handler `tpov_0040:24cd` (an operand over 0x7F plays song `operand & 0x7F`;
+  the other branch not read `[?]`).
+
+**MUSIC.DAX** (9 blocks, RLE as every DAX): block 0 the driver (above); blocks 1..8 songs in SSI's `GLBR` part format
+(header `GLBR 00 00 01 BC FF FF 00 20 …`, SotSB's `SOUND.DAX` title song is the same format, section 9), 5,562 / 1,660
+/ 1,794 / 682 / 760 / 878 / 1,490 / 696 bytes. `P1.SMS` and `P3.SMS` are byte for byte blocks 1 and 3 (checked;
+loaded by `VACE.EXE`'s intro and ending `[?]`). The format is SotSB's (section 9.5: magic, u32 size, word −1, part count, the parts' sizes); PoD's header holds
+size 1BCh and 32 parts (SotSB's title song 1B2h and 31). The driver is another build of SotSB's `SOUND.DAX` block 1
+(12,528 bytes against 11,964, the same messages; not compared routine by routine `[?]`), so whether Core's port
+(`SotsbMusic`, `MusicDocument`) plays PoD's songs is not checked `[?]`; the songs are kept as files rather than in
+`audio/dos/music.json` until it is.
+
+**ZOUNDS.DAX** (blocks 1..11): every byte is the stored file's byte + 0x80 (XOR 0x80: signed samples made unsigned for
+the DAC, the header included). Undone, blocks 1–3 and 5–11 are IFF `FORM … 8SVX` files (`VHDR`, `BODY`; FORM length =
+block size − 8); block 4 (4,956 bytes) has no header: signed 8-bit samples, rate `[?]`. Which game event plays which
+effect is not read `[?]`.

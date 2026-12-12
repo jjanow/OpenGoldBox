@@ -328,6 +328,73 @@
         "wallSets"
       ]
     },
+    "pod": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "slot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previousMode": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "wallSetBlock": {
+          "type": "integer"
+        },
+        "wallSetArgument": {
+          "type": "integer"
+        },
+        "partySize": {
+          "type": "integer"
+        },
+        "nameSlots": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vault": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "platinum": {
+              "type": "integer"
+            },
+            "gems": {
+              "type": "integer"
+            },
+            "jewelry": {
+              "type": "integer"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/party/items/properties/items/items"
+              }
+            },
+            "itemsTrailing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ]
+        }
+      }
+    },
     "source": {
       "type": [
         "object",

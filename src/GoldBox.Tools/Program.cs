@@ -19,7 +19,8 @@ namespace GoldBox.Tools;
 /// </code>
 /// ecl-run loads script SCRIPT (a block id of ECL1..8.DAX; its disk is found by id), optionally on top of a save
 /// game's VM state, runs the vector(s) headless with the scripted host and writes the JSONL trace (stdout by default).
-/// ecl-check decodes every ECL block of GAMEDIR with the VM profile PROFILE (default ecl-por-1.3; ecl-sotsb-1.3 reads a
+/// With <c>--vm ecl-pod-1.10</c> it runs a Pools of Darkness block (ECL1.DAX); <c>--cell</c> writes a byte there.
+/// ecl-check decodes every ECL block of GAMEDIR with the VM profile PROFILE (default ecl-por-1.3; ecl-pod-1.10 reads a Pools of Darkness folder; ecl-sotsb-1.3 reads a
 /// Secret of the Silver Blades folder, ecl-cotab-1.3 a Curse of the Azure Bonds one).
 /// </summary>
 public static class Program
@@ -209,6 +210,14 @@ public static class Program
                 specBytes += cov.Speculative;
                 Console.WriteLine($"ECL{disk} block {e.Id,2}: {an.Instructions.Count,5} instructions, bytes hard {cov.Hard,5} " +
                                   $"spec {cov.Speculative,5} unreached {cov.Unreached,4}, {an.HardErrors.Count()} hard errors, {an.Overlaps.Count} overlaps");
+                var block = file.Decode(e);
+                foreach (var (off, reach) in an.Unhandled)
+                {
+                    Console.WriteLine($"  unhandled opcode {block[off]:X2} at {profile.OffsetToAddress(off):X4} ({reach}); before it:");
+                    foreach (var ins in an.Instructions.Values.Where(i => i.Offset < off).OrderBy(i => i.Offset).TakeLast(6))
+                        Console.WriteLine($"    {ins.Address:X4} {ins.Mnemonic} " + string.Join(", ", ins.Operands.Select(o =>
+                            o.Text is { } t ? $"\"{(t.Length > 24 ? t[..24] + "…" : t)}\"" : $"{o.Type:X2}:{(o.Word ?? o.Lo):X}")));
+                }
             }
         }
         Console.WriteLine($"blocks {blocks}, instructions {insns}, hard errors {hardErr}, speculative errors {specErr}, " +

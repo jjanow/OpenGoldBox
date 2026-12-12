@@ -30,6 +30,27 @@
         ]
       }
     },
+    "increments": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "perLevel": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "required": [
+        "dsOffset",
+        "perLevel"
+      ]
+    },
     "source": {
       "type": [
         "object",

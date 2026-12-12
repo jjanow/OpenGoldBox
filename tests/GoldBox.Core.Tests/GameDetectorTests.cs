@@ -1,3 +1,4 @@
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module.Por;
@@ -33,6 +34,7 @@ public sealed class GameDetectorTests : IDisposable
         Assert.Equal(GameProfiles.Cotab, GameDetector.Detect(Folder("cotab", "ECL1.DAX", "TILES.DAX")).Game);
         Assert.Equal(GameProfiles.Cotab, GameDetector.Detect(Folder("cotabexe", "ECL1.DAX", "START.EXE")).Game);
         Assert.Equal(GameProfiles.Sotsb, GameDetector.Detect(Folder("sotsb", "ECL1.DAX", "SOUND.DAX")).Game);
+        Assert.Equal(GameProfiles.Pod, GameDetector.Detect(Folder("pod", "ECL1.DAX", "INTRO.BMA", "VACE.EXE")).Game);
         var mixed = GameDetector.Detect(Folder("mixed", "ECL1.DAX", "ICON.DAX", "TILES.DAX"));
         Assert.Null(mixed.Game);
         Assert.Contains("mixes", mixed.Reason);
@@ -45,6 +47,16 @@ public sealed class GameDetectorTests : IDisposable
         Assert.Equal(GameProfiles.Por, GameProfiles.ById(null));
         Assert.Equal(GameProfiles.Cotab, GameProfiles.ById("cotab"));
         Assert.Null(GameProfiles.ById("frua"));
+    }
+
+    [PodFact]
+    public void The_pod_folder_is_pod_v110_by_its_game_exe()
+    {
+        var d = GameDetector.Detect(PodData.Dir!);
+        Assert.Equal(GameProfiles.Pod, d.Game);
+        Assert.Equal("1.10", d.Release);
+        Assert.False(d.Game!.Importable);
+        Assert.Same(EclProfiles.Pod110, d.Game.VmProfile);
     }
 
     [PorFact]

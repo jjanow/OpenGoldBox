@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PodSoundDocument",
+  "type": "object",
+  "properties": {
+    "driver": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "block": {
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "container",
+        "block",
+        "file",
+        "format",
+        "bytes"
+      ]
+    },
+    "songs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string"
+          },
+          "block": {
+            "type": "integer"
+          },
+          "file": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "container",
+          "block",
+          "file",
+          "format",
+          "bytes"
+        ]
+      }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/properties/songs/items"
+      }
+    }
+  }
+}

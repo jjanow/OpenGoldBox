@@ -11,7 +11,8 @@ public sealed class UnknownEclProfileException(string name)
 
 /// <summary>
 /// A VM profile the engine knows but a game host cannot run: the PoR module host (<c>GameModule</c>) and its
-/// encounter, combat and rules code are PoR's; the SotSB handler set runs only in the headless VM so far.
+/// encounter, combat and rules code are PoR's, Curse's and SotSB's; the PoD handler set (<see cref="EclHandlerSet.Pod"/>)
+/// runs only in the headless VM so far (<c>GameModule.Playable</c>).
 /// </summary>
 public sealed class EclProfileNotRunnableException(EclProfile profile)
     : NotSupportedException($"VM profile {profile.Name}: handler set {profile.Handlers} runs in the headless VM " +
@@ -341,11 +342,99 @@ public static class EclProfiles
         },
     };
 
+    public const string Pod110Name = "ecl-pod-1.10";
+
+    /// <summary>
+    /// Pools of Darkness DOS v1.10 (docs/re/pod-ecl.md; survey-pod.md section 3; v1.00 has the same tables). A redesigned
+    /// VM: the script at $8000, a 1,024-byte global area $0001–$0400 of byte cells read and written 1 or 2 bytes wide as
+    /// the handler's type byte says, the current character's 510-byte record at $0401–$0800, unmapped reads 0, its own
+    /// opcode meanings and IF-skip table. The cells, CALL / PROGRAM ids and area loop rules are pod-ecl.md section 5.
+    /// Offsets are PoD v1.10 GAME.OVR file offsets; <c>tpov_NNNN:off</c> are the pod110 Ghidra project's.
+    /// </summary>
+    public static EclProfile Pod110 { get; } = new()
+    {
+        Name = Pod110Name,
+        // Loader tpov_0055:02be (OVR 0x68A9) clears the 0x1E00-byte buffer DS:87FC and copies the block from offset 2;
+        // init tpov_0055:01c1 (OVR 0x67AC) reads five vectors into DS:8800–8808 (vector 4 = $8014 in every block).
+        ScriptBase = 0x8000,
+        ScriptPrefix = 2,
+        ScriptAreaSize = 0x1E00,
+        VectorCount = 5,
+        InitVector = 4,
+        // Classifier OVR 0x6B9E, reader OVR 0x6F14, writer OVR 0x6D51 (pod-ecl.md section 1). The save keeps only the
+        // global area (section 4.1).
+        Regions =
+        [
+            new("globals", 0x0001, 0x0400, 8, Saved: true),
+            new("record", 0x0401, 0x0800, 8, Saved: false),
+            new("script", 0x8000, 0x9DFF, 8, Saved: false),
+        ],
+        OperandWidth = EclOperandWidthRule.FromOperandType,
+        UnmappedRead = EclUnmappedRead.Zero,
+        Opcodes = EclOpcodes.Pod,
+        ReturnOnEmptyStack = EclReturnOnEmptyStack.Exits,      // RETURN OVR 0xCE8 calls the EXIT handler
+        // CALL tpov_0040:1e4a (OVR 0x2090) takes the raw field as the id (pod-ecl.md section 3.3).
+        CallIds = new Dictionary<ushort, string>
+        {
+            [1] = "view refresh tpov_0055:16b9: event byte read again; redraw when a redraw flag is set, then the wall ahead",
+            [2] = "one square forward tpov_0055:1285, wrapping inside 0..15; event byte and wall ahead read again",
+            [3] = "picture animation: the next frame of the loaded picture at (3, 3), then a delay of $0012 x 100 ms",
+        }.ToFrozenDictionary(),
+        // PROGRAM tpov_0040:1f1f (OVR 0x2165) compares the value's low byte.
+        ProgramIds = new Dictionary<ushort, string>
+        {
+            [0] = "tpov_0075:011f, the start / character menu, then a redraw outdoors with $0024 = 1",
+            [1] = "save to slot Z (tpov_006e:2989 pushed (0, 1)), then quit to DOS with exit code 23",
+            [2] = "quit to DOS (root:6700(0))",
+            [9] = "camp tpov_0040:1ec2 (vector 2, the camp menu, vector 3 if interrupted), then EXIT only while $0024 = 1",
+        }.ToFrozenDictionary(),
+        ProgramIdsThatExit = new HashSet<ushort> { 9 }.ToFrozenSet(),
+        ProgramExitGuardCell = 0x0024, // global byte 0x23
+        ProgramExitGuardValue = 1,
+        EndsRun = new HashSet<byte> { 0x23 }.ToFrozenSet(), // CLEARTEXT OVR 0x26F4 ends with the EXIT handler
+        CharacterView = EclCharacterView.PodRecordWindow,
+        Handlers = EclHandlerSet.Pod,
+        Cells = new EclCells
+        {
+            OldScriptId = 0x0016,      // global byte 0x15: NEWECL tpov_0040:0c04 and the area loop (section 2.3, 2.4)
+            ViewFlag = 0x0022,         // global byte 0x21: 0 = outdoors (game mode 3), else 3D (4); writer case (1.4)
+            MapId = 0x0013,            // LOADFILES tpov_0040:0c58: global byte 0x12
+            MapLoadedClear = 0x0003,   // LOADFILES: global byte 0x02 := 0 after a map load
+            WallFlags = [],            // LOADPIECES is gone (0x37 = FINDNAME); LOADFILES loads one WALLDEF block
+            PartySize = 0x0020,        // global byte 0x1F (the save loader, DAMAGE's random member)
+            SurpriseResult = 0x0000,   // SURPRISE is gone (0x23 = CLEARTEXT): unused
+            InitWrites = [(0x002B, 0), (0x002C, 0)], // init tpov_0055:01c1 step 4: global bytes 0x2A, 0x2B
+            InitSetsViewFlag = false,  // no view-flag write in the init (section 2.1)
+            InitClears = [(0x0097, 0x00C8)], // step 6: 50 bytes at global byte 0x96 unless DS:8811 (a .pty just loaded)
+            CharacterView = 0x0401,
+        },
+        RecordSize = 0x1FE,
+        ScriptBytesSaved = false,      // the save holds the global area only; the area loop reloads the script by $0016
+        DiskCell = null,               // one file per kind, digit fixed (ECL1, GEO1, WALLDEF1): no disks
+        BankedKinds = new HashSet<string>().ToFrozenSet(),
+        DiskCheckedKinds = new HashSet<string>().ToFrozenSet(),
+        // pod-ecl.md sections 2.3–2.5: the area loop tpov_0040:2a30 (OVR 0x2C76) and the switch tpov_0040:2960 (OVR 0x2BA6).
+        AreaLoop = new EclAreaLoopRules
+        {
+            // The switch: vector 4; without a NEWECL $0016 := the running id, the redraw, vector 0, vector 1, then the
+            // saved current character back (Curse's shape; the redraw test is PoD's own, EclVm.FollowScriptChangeCotab).
+            ScriptSwitch = EclScriptSwitchShape.Cotab,
+            NewGameScript = 16,                  // $0016 = 0 at area-loop entry: script 16 (and tpov_00ec:07c0)
+            NewGameAlternateScript = 4,          // the demo (DS:880E): script 4, vector 4 only, then the party removed
+            EntryGameModes = (4, 3),             // DS:880C := 4, then 3 while $0022 = 0 (steps 1, 3)
+            CombatEndGameModes = (3, 4),         // COMBAT tpov_0040:11fd: DS:880C := 3 while $0022 = 0, else 4
+            StepFromCells = (0x0017, 0x0018),    // step 8: global bytes 0x16 / 0x17 := DS:A9F3 / A9F4 before the step tpov_0068:0664
+            InitKeepsLoadingFlag = true,         // DS:8811 is cleared by the area loop after its first pass (tpov_0040:2b43)
+            ClockFirstCell = null,               // the seven byte counters $0005–$000B: GameClock's word cells do not fit; CLOCK goes to the host (not ported)
+        },
+    };
+
     private static readonly Dictionary<string, EclProfile> All = new(StringComparer.Ordinal)
     {
         [Por13.Name] = Por13,
         [Sotsb13.Name] = Sotsb13,
         [Cotab13.Name] = Cotab13,
+        [Pod110.Name] = Pod110,
     };
 
     /// <summary>

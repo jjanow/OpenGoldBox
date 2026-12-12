@@ -317,6 +317,8 @@ public sealed partial class EclVm
         Memory.Ds84D2 = false; // 0x7699 (SotSB OVR 0x923C: DS:A4B6, A4B7)
         Memory.Ds84D3 = false;
         Array.Clear(Flags);
+        if (PodHandlers)
+            PodIconSlot = 8; // PoD init tpov_0055:01c1 step 3: DS:B029 := 8
         Memory.SpecialWriteValues[0xC059] = 0x41;
         Memory.SpecialWriteValues[0xC05F] = 0x09;
         Memory.ViewRedrawFlags |= ViewRedraw.Backdrop; // 0x76AD: DS:84E5 := 1 (SotSB OVR 0x9250: DS:A4CB)
@@ -776,6 +778,8 @@ public sealed partial class EclVm
 
         if (info.Variadic == EclVariadic.None)
             LoadOperands(1, info.FixedCount);
+        if (PodHandlers)
+            return ExecutePod(op, info); // EclVm.Pod.cs
 
         switch (op)
         {
@@ -1381,7 +1385,7 @@ public sealed partial class EclVm
                     GameEnded = true; // START 0x6700: the program halts
                     return null;
                 }
-                if (Profile.ProgramIdsThatExit.Contains(v) && (Profile.ProgramExitGuardCell is not { } guard || Memory.Read(guard) == 0))
+                if (Profile.ProgramIdsThatExit.Contains(v) && (Profile.ProgramExitGuardCell is not { } guard || Memory.Read(guard) == Profile.ProgramExitGuardValue))
                     DoExit(); // P: camp (0x3B56), then EXIT (0x3BBC): the run ends (SotSB: only while the guard cell is 0)
                 return null;
             }
@@ -1954,6 +1958,8 @@ public sealed partial class EclVm
             Memory.Position.EventByte = ev;
         if (Profile.AreaLoop.EdgeStepCell is { } edge)
             Memory.Write(edge, 0); // $7ED5 (area offset 0x5AA)
+        if (PodHandlers)
+            Memory.StoreRaw(0x0021, 0); // PoD tpov_0040:2960: global byte 0x20 := 0 each pass
         var saved = Memory.Party?.Current;
         var last = RunVector(Profile.InitVector, maxSteps);
         ok = Ok(last);
@@ -1964,7 +1970,13 @@ public sealed partial class EclVm
         byte before = Memory.PreviousGameMode, now = Memory.GameMode; // DS:4FD4, DS:4FD3
         // The redraw itself does nothing while DS:4FE0 is set (a vector 4 that ran PROGRAM 3 or destroyed the party):
         // no sky store, no view (tpov_010d:00ba; EclAreaLoopRules.RedrawSkippedOnLeaveArea).
-        if ((((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
+        if (PodHandlers)
+        {
+            // PoD tpov_0040:2960: the redraw when DS:880D ≠ 4 or DS:880C = 4 (display only).
+            if (before != 4 || now == 4)
+                ScriptSwitchRedrawn?.Invoke();
+        }
+        else if ((((before != 4 || now == 4) && Memory.FilesLoadedSinceSwitch) || (before == 4 && now == 4))
             && !(LeaveArea && Profile.AreaLoop.RedrawSkippedOnLeaveArea))
         {
             Explore.CotabBackdrop.LatchSky(Memory); // DS:7224, kept through vectors 0 and 1 until the next redraw
@@ -1980,7 +1992,7 @@ public sealed partial class EclVm
         LoadPending();
         if (ok && !ScriptChanged && Memory.Party is { } party)
             party.SetCurrent(saved);
-        if (ok && !ScriptChanged)
+        if (ok && !ScriptChanged && !PodHandlers)
             Explore.CotabPictures.SwitchEndPartyList(Memory); // tpov_00ed:0798 on the restored character (:3741)
         return last;
     }

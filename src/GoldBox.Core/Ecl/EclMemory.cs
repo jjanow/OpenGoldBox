@@ -22,9 +22,10 @@ public sealed class EclPartyPosition
 /// ($6B00 area in PoR, $7C00 in SotSB) go through the redirection list (PoR routine 0x7C8F, SotSB OVR 0x9830) first;
 /// writes always store the cell, then apply the side effects (PoR 0x7F47, SotSB OVR 0x9D20). The areas and the
 /// dialect's cases come from the <see cref="Profile"/>: the members named after PoR's areas (<see cref="Cells4900"/>
-/// …) hold the same-role area of another dialect (SotSB: $4B00, $7C00, $7A00).
+/// …) hold the same-role area of another dialect (SotSB: $4B00, $7C00, $7A00). PoD's byte-addressed model is its own
+/// (EclMemory.Pod.cs): every public access branches to it first.
 /// </summary>
-public sealed class EclMemory
+public sealed partial class EclMemory
 {
     public const ushort Area4900 = 0x4900, Area4900End = 0x4CFF;
     public const ushort Area6B00 = 0x6B00, Area6B00End = 0x6EFF;
@@ -291,6 +292,17 @@ public sealed class EclMemory
         Profile = profile ?? EclProfiles.Default;
         _sotsb = Profile.Handlers == EclHandlerSet.Sotsb;
         _cotab = Profile.Handlers == EclHandlerSet.Cotab;
+        _pod = Profile.Handlers == EclHandlerSet.Pod;
+        if (_pod)
+        {
+            // PoD (EclMemory.Pod.cs): byte areas only; the word-cell arrays stay empty.
+            _globals = _view = _third = _scriptRegion = Profile.Regions[0];
+            _cells4900 = _cells6B00 = _cells9700 = [];
+            _script = new byte[Profile.ScriptAreaSize];
+            _podGlobals = new byte[PodGlobalSize + 1];
+            Disk = 1; // no disks: every script is in ECL1.DAX (the loader tpov_0055:02be names the file fixed)
+            return;
+        }
         var words = Profile.Regions.Where(r => r.CellBits == 16).ToList();
         static bool In(EclMemoryRegion r, ushort a) => a >= r.Start && a <= r.End;
         _view = words.Single(r => In(r, Profile.Cells.CharacterView));
@@ -465,6 +477,8 @@ public sealed class EclMemory
     /// <summary>The stored cell (or script byte) without redirection; null for special addresses.</summary>
     public ushort? Cell(ushort a)
     {
+        if (_pod)
+            return PodCell(a);
         if (a >= _globals.Start && a <= _globals.End)
             return _cells4900[a - _globals.Start];
         if (InView(a))
@@ -479,6 +493,8 @@ public sealed class EclMemory
     /// <summary>VM read (PoR GAME.OVR 0x82DF; SotSB OVR 0xA0F1).</summary>
     public ushort Read(ushort a)
     {
+        if (_pod)
+            return ReadTyped(a, 0);
         if (InView(a) && (_sotsb ? TryRedirectReadSotsb(a, out var r)
                 : _cotab ? TryRedirectReadCotab(a, out r)
                 : TryRedirectRead(a, out r)))
@@ -527,6 +543,11 @@ public sealed class EclMemory
     /// </summary>
     public void Write(ushort a, ushort value)
     {
+        if (_pod)
+        {
+            WriteTyped(a, value, 0);
+            return;
+        }
         if (Profile.AreaLoop.ViewFlagGameModes is { } modes && a == Profile.Cells.ViewFlag && _cells4900[a - _globals.Start] != value)
         {
             // OVR 0x9F68: a changed $4BE6 keeps the game mode in DS:67E8 and sets DS:67E7 = 4 (before the store).
@@ -596,7 +617,7 @@ public sealed class EclMemory
     /// Stores a cell without the writer's cases (the program writing the area array directly, as Curse's script init
     /// does). False for special addresses.
     /// </summary>
-    public bool StoreRaw(ushort a, ushort value) => StoreCell(a, value);
+    public bool StoreRaw(ushort a, ushort value) => _pod ? PodStoreRaw(a, value) : StoreCell(a, value);
 
     /// <summary>Stores a cell (word areas: 16 bits; script area: low byte). False for special addresses.</summary>
     private bool StoreCell(ushort a, ushort value)
@@ -1182,6 +1203,8 @@ public sealed class EclMemory
     /// </summary>
     public string ReadText(ushort a)
     {
+        if (_pod)
+            return PodReadText(a);
         ushort view = Profile.Cells.CharacterView;
         if (a == view && Party?.Current is { } ch)
             return ch.Name;
@@ -1228,6 +1251,11 @@ public sealed class EclMemory
     /// </summary>
     public void WriteText(ushort a, string text)
     {
+        if (_pod)
+        {
+            PodWriteText(a, text);
+            return;
+        }
         if (a == Profile.Cells.CharacterView)
         {
             if (CurrentCharacter(a) is { } ch)

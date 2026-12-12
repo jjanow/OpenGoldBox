@@ -74,7 +74,7 @@ if (options.ModuleDirectory is null)
     else if (options.Last || options.Save is not null || options.Area is not null || options.Characters)
     {
         playId = settings.LastGame is { } l && settings.Games.TryGetValue(l, out var le) && le.Folder is not null ? l
-            : GameProfiles.All.FirstOrDefault(g => settings.ReadyFolder(g.Id) is not null)?.Id;
+            : GameProfiles.All.FirstOrDefault(g => g.Importable && settings.ReadyFolder(g.Id) is not null)?.Id;
         gameDir = playId is not null ? settings.Games[playId].Folder : Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
         if (playId is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir))
             playId = GameDetector.Detect(gameDir).Game?.Id;

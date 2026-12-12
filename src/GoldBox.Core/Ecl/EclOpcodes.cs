@@ -12,6 +12,8 @@ public enum EclVariadic
     On,
     /// <summary>HMENU (0x2B): count = 2nd fixed operand; the extra operands are menu texts.</summary>
     HMenu,
+    /// <summary>PoD's TREASURE (0x27): count = 4th fixed operand; the extra operands are item ids.</summary>
+    Treasure,
 }
 
 /// <summary>Where the opcode's effect is taken from: the program (P) or Lee's FAQ only (L).</summary>
@@ -39,6 +41,7 @@ public sealed record EclOpcodeInfo(byte Op, string Mnemonic, string[] Operands, 
     {
         EclVariadic.Menu => 2,
         EclVariadic.On or EclVariadic.HMenu => 1,
+        EclVariadic.Treasure => 3,
         _ => -1,
     };
 
@@ -49,6 +52,7 @@ public sealed record EclOpcodeInfo(byte Op, string Mnemonic, string[] Operands, 
         {
             EclVariadic.On => "target",
             EclVariadic.Menu or EclVariadic.HMenu => "choice",
+            EclVariadic.Treasure => "item",
             _ => "?",
         };
 }
@@ -93,6 +97,13 @@ public static class EclOpcodes
     /// v1.2 (dispatcher OVR 0x3BEF, IF-skip OVR 0xA1C2) has the same table.
     /// </summary>
     public static EclOpcodeTable Cotab { get; } = BuildCotabTable();
+
+    /// <summary>
+    /// The Pools of Darkness table (v1.00 and v1.10, docs/re/survey-pod.md section 3.5; <see cref="EclProfiles.Pod110"/>):
+    /// dispatcher GAME.OVR 0x28CB covers 0x00–0x41, 0x1F included; eleven rows change count or meaning (0C, 1D, 1F, 21,
+    /// 22, 23, 27, 29, 2C, 31, 37). The IF-skip counts are the chain at OVR 0x7A4F, given here as the program has them.
+    /// </summary>
+    public static EclOpcodeTable Pod { get; } = BuildPodTable();
 
     /// <summary>Handler info, or null for an opcode with no handler (0x1F, ≥ 0x3E).</summary>
     public static EclOpcodeInfo? Get(byte op) => Por13.Get(op);
@@ -183,6 +194,44 @@ public static class EclOpcodes
         Skip(8, 0x27);
         Skip(14, 0x29);
         return new EclOpcodeTable(t, skip, new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F" });
+    }
+
+    private static EclOpcodeTable BuildPodTable()
+    {
+        const EclEffectSource P = EclEffectSource.Program;
+        var t = Build();
+        EclOpcodeInfo R(byte op, string name, params string[] ops) => new(op, name, ops, EclVariadic.None, ops.Length, P);
+        // Handler offsets are GAME.OVR v1.10 (survey-pod.md section 3.5); meanings not yet read in full are `[?]` there.
+        t[SetupMon] = R(SetupMon, "SETUPMON", "sprite", "distance", "picture", "extra"); // 0x529: 4th → DS:AEE8 [?]
+        t[PartyStr] = R(PartyStr, "WAITKEY");                       // 0x1887: a one-item "continue" menu
+        t[Undefined1F] = R(Undefined1F, "JOURNAL", "entry");        // 0x2643: prints the line naming journal entry n
+        t[LoadFiles] = R(LoadFiles, "LOADFILES", "map", "wallset"); // 0xE9E: GEO map o1 (< 127, 3D), WALLDEF block o2
+        t[PSurprise] = R(PSurprise, "YESNO");                       // 0x18BD: the "Yes No" menu, "=" on Yes
+        t[Surprise] = R(Surprise, "CLEARTEXT");                     // 0x26F4: clear the text window, view refresh, EXIT
+        t[Treasure] = new EclOpcodeInfo(Treasure, "TREASURE", ["platinum", "gems", "jewelry", "count"],
+            EclVariadic.Treasure, 0, P);                            // 0x1626: adds 3 money dwords, then n item ids
+        t[EncMenu] = R(EncMenu, "ENCMENU");                         // 0x275C: no-op (PC + 1)
+        t[Parley] = R(Parley, "SOUND", "sound");                    // 0x2713: v >= 0x80 music v & 0x7F, 2–14 a sound effect
+        t[SpriteOff] = new EclOpcodeInfo(SpriteOff, "HMENUWIN", ["dst", "count"], EclVariadic.HMenu, 0, P); // 0x1227 flag 1
+        t[Clock] = R(Clock, "CLOCK", "amount", "unit");             // 0x1D69, Curse's two operands
+        t[LoadPieces] = R(LoadPieces, "FINDNAME", "name", "dst");   // 0x1ECA: party member by name (NPC records)
+        t[Protect] = R(Protect, "SHOP", "set");                    // 0x2765: opens shop stock set 1–11 (pod-ecl.md section 3.1)
+        t[Dump] = R(Dump, "DUMP");                                  // 0x222C, Curse's
+        t[FindSpecial] = R(FindSpecial, "FINDSPECIAL", "effect");   // 0x225B
+        t[DestroyItems] = R(DestroyItems, "DESTROYITEMS", "item_type"); // 0x22AC
+        t[AddEp] = R(AddEp, "ADDEXP", "who", "amount");            // 0x2405: who (0 = current), amount × 100 (pod-ecl.md 3.1)
+
+        // IF-skip, OVR 0x7A4F (compare chain; anything not listed skips the opcode byte only). Read s175: equal to the
+        // survey's column.
+        var skip = new int[256];
+        void Skip(int n, params byte[] ops) { foreach (var op in ops) skip[op] = n; }
+        Skip(1, 0x01, 0x02, 0x0A, 0x0E, 0x11, 0x12, 0x1F, 0x20, 0x2C, 0x2D, 0x32, 0x34, 0x36, 0x38, 0x39, 0x3C, 0x3F, 0x40);
+        Skip(2, 0x03, 0x08, 0x09, 0x0F, 0x10, 0x41, 0x21, 0x37);
+        Skip(3, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x28, 0x2A, 0x2F, 0x30, 0x35, 0x3B);
+        Skip(4, 0x0C, 0x14);
+        Skip(5, 0x2E);
+        Skip(6, 0x1E);
+        return new EclOpcodeTable(t, skip);
     }
 
     private static EclOpcodeInfo?[] Build()

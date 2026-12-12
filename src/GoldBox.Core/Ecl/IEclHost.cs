@@ -242,4 +242,74 @@ public interface IEclHost
     /// hold; read s173 in sotsb13). No key is asked. Display only.
     /// </summary>
     void ExperienceMessage(string? memberName) { }
+    // ---- PoD (docs/re/pod-ecl.md section 3; defaults keep the other games' hosts working) ---------------------------------
+    /// <summary>PoD WAITKEY (0x1D, <c>tpov_0040:1641</c>) and JOURNAL's tail: the one-item "Press button or enter" menu.</summary>
+    void WaitKey() { }
+
+    /// <summary>PoD JOURNAL (0x1F, <c>tpov_0040:23fd</c>): "This is recorded as journal entry n." in the text window.</summary>
+    void Journal(byte entry) { }
+
+    /// <summary>
+    /// PoD YESNO (0x22, <c>tpov_0040:1677</c>): the "Yes No" menu with the prompt DS:278C (whatever was last put there
+    /// `[?]`). True for Yes. Default: the horizontal menu's first choice.
+    /// </summary>
+    bool YesNo() => HorizontalMenu(["Yes", "No"]) == 0;
+
+    /// <summary>PoD CLEARTEXT (0x23, <c>tpov_0040:24ae</c>): the text window (1, 0x11)–(0x26, 0x16) cleared. Display only.</summary>
+    void ClearTextWindow() { }
+
+    /// <summary>
+    /// PoD SOUND (0x2C, <c>tpov_0040:24cd</c>): <paramref name="music"/> = piece n (<c>root:5a31</c>, v &gt;= 0x80, n = v &amp;
+    /// 0x7F), else sound effect n (<c>root:5a00</c>, 2 &lt;= v &lt;= 14). Which routine is music is read from their shape `[?]`.
+    /// </summary>
+    void Sound(bool music, byte number) { }
+
+    /// <summary>
+    /// PoD 0x3C's stock: the item ids of shop set <paramref name="set"/> (GAME.EXE data DS:0017 + j for j from DS:[0001 + set]
+    /// to DS:[000C + set]; pod-ecl.md section 3.1). Default none.
+    /// </summary>
+    IReadOnlyList<byte> PodShopStock(byte set) => [];
+
+    /// <summary>PoD 0x3C (<c>tpov_0040:251f</c>): the shop screen <c>tpov_0052:071e</c> on stock set 1–11 (the VM resets the treasure pool before and after).</summary>
+    void Shop(byte set) { }
+
+    /// <summary>
+    /// PoD COMBAT (0x24, <c>tpov_0040:11fd</c>): the screen it hands over to: "vault" (<c>tpov_0046:000e</c>), "temple"
+    /// (<c>tpov_004c:0b3c</c>), "treasure" (<c>tpov_004f:145f</c>) or "fight" (<c>tpov_005f:010e</c>, then the treasure
+    /// screen). Default: <see cref="Combat"/>.
+    /// </summary>
+    void PodCombat(string screen) => Combat();
+
+    /// <summary>
+    /// PoD LOADMON (0x0B): the monster loader <c>tpov_0055:0367</c> (record, items, effects of monster
+    /// <paramref name="monster"/>) and the combat icon <c>CPIC</c> <paramref name="picture"/> into slot
+    /// <paramref name="iconSlot"/>. Null: no record (nothing is appended).
+    /// </summary>
+    EclCharacter? PodLoadMonster(byte monster, byte picture, int iconSlot) => null;
+
+    /// <summary>
+    /// PoD TREASURE (0x27) and the shop list: the 17-byte item template of id <paramref name="id"/> (the far table DS:9CFF,
+    /// (id − 1) × 17), or for 255 a random item (<c>tpov_0055:1abe</c>). Null: no item.
+    /// </summary>
+    byte[]? PodItemTemplate(byte id) => null;
+
+    /// <summary>PoD DAMAGE's saving throw <c>tpov_00e2:12c9</c> pushed (member, bonus, type). True: made.</summary>
+    bool PodSavingThrow(EclCharacter member, int bonus, int type) => false;
+
+    /// <summary>PoD DAMAGE's attack <c>tpov_00e2:112c</c> pushed (member, g). True: a hit.</summary>
+    bool PodAttackHits(EclCharacter member, int attack) => true;
+
+    /// <summary>
+    /// PoD DAMAGE's apply <c>tpov_0055:157f</c> (OVR 0x7B6A) on a member in play: the line and the hit. Default: the HP
+    /// byte (0x1FC) lowered, floored at 0; what the routine does at 0 is not read `[?]`.
+    /// </summary>
+    void PodApplyDamage(EclCharacter member, int damage) =>
+        member[CreatureField.Hp] = (byte)Math.Max(0, member[CreatureField.Hp] - damage);
+
+    /// <summary>PoD ADD EXP: <c>tpov_00ec:38fa(member)</c>, the "can train" byte (record 0x1EC). Default 0.</summary>
+    byte PodCanTrain(EclCharacter member) => 0;
+
+    /// <summary>PoD SETUPMON: <c>tpov_0055:03d7</c> pushed (x, y, facing), the free distance ahead (capped by the VM). Default 255.</summary>
+    byte PodDistanceAhead() => 255;
 }
+

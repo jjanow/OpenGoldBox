@@ -375,6 +375,7 @@ Tests: `SotsbCampFixProgramTests.Fix_matches_the_program` (600 oracle cases, the
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
 | SotSB human thieves get the Half-Orc's skills | SotSB reorders the races of Curse's thief race table (its rows 1..5 hold Curse's rows of the same race), but row 6, SotSB's Human, still holds Curse's Half-Orc row instead of Curse's Human row (all 0). A human thief's skills are raised and lowered by the Half-Orc's adjustments. | A human gets no race adjustment, as in Curse. | tpov_0164:0ac6, the table DS:4D3D (s160) | `sotsb-program-tables.md` |
+| PoD human thieves get the Half-Orc's skills | The same row in PoD: its thief race table (races 0..5, elf first) holds the Half-Orc's adjustments (−5, +5, +5, 0, 0, +5, +5, −10) in row 5, PoD's Human. | A human gets no race adjustment, as in SotSB's fix; to apply when PoD's recalculation is ported (the rules file keeps the program's bytes). | tpov_0102:0970, the table DS:6E73 (s175) | `pod-program-tables.md` |
 
 Test: `SotsbRecalcTests.A_human_thief_gets_no_race_adjustment_unless_faithful`; the program oracles (recalculation,
 creation, training, class change) run with `FaithfulHumanThiefRow`.

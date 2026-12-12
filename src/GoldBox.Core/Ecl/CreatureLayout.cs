@@ -208,6 +208,7 @@ public sealed class CreatureLayout
         0x11D => Por,
         0x1A6 => Cotab,
         0x1B7 => Sotsb,
+        0x1FE => Pod,
         _ => null,
     };
 
@@ -468,5 +469,85 @@ public sealed class CreatureLayout
         [CreatureField.DamageBonus] = S(0x1B3, 2),    // :014c (0x1B2 + phase); import: Curse 0x1A2
         [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119; import: Curse 0x1A4
         [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B; import: Curse 0x1A5
+    });
+
+    /// <summary>
+    /// Pools of Darkness v1.10, 510 bytes (docs/re/pod-records.md section 1). Pinned by the program's import of a Silver
+    /// Blades character, <c>tpov_006e:10ba</c> (GAME.OVR 0x11903): thirteen block copies SotSB offset → PoD offset
+    /// (<c>:1289</c>–<c>:13e8</c>), so each field below is <see cref="Sotsb"/>'s field moved; the rest by the cast
+    /// (<c>tpov_00ec:186d</c>: memorised spells) and the monster loader (<c>tpov_006e:1cf0</c>: the item list). Fields
+    /// the import does not copy and no read routine places are absent: money (three words, platinum / gems / jewelry,
+    /// not the seven coin kinds <see cref="CreatureField.Money"/> indexes), the drain bytes, the strength-bonus byte,
+    /// the sweep level (SotSB 0xE6 lands on 0x128, inside the known spells), the portraits, the monster XP fields, the
+    /// undead-turn byte 0x13A <c>[?]</c>.
+    /// </summary>
+    public static CreatureLayout Pod { get; } = new("PoD", 0x1FE, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x000, 16),          // import: SotSB 0x00–0x1D → 0x00 (30 bytes)
+        [CreatureField.AbilitiesPermanent] = S(0x010, 6, 2),
+        [CreatureField.Abilities] = S(0x011, 6, 2),
+        [CreatureField.StrengthExceptional] = S(0x01C),
+        [CreatureField.StrengthExceptionalPermanent] = S(0x01D),
+        [CreatureField.SpellsMemorised] = S(0x01E, 141), // the cast tpov_00ec:186d: 0x1E + i, i = 0..0x8C (not copied by the import)
+        [CreatureField.SpellPrepHours] = S(0x0AB),    // import: SotSB 0x69–0xE6 → 0xAB (0x7E bytes)
+        [CreatureField.Thac0Base] = S(0x0AC),         // import: SotSB 0x6A
+        [CreatureField.Race] = S(0x0AD),              // import: SotSB 0x6B, then − 1 (PoD's numbering: 5 = human, :1476)
+        [CreatureField.Class] = S(0x0AE),             // import: SotSB 0x6C
+        [CreatureField.CureDiseaseUses] = S(0x0AF),   // import: SotSB 0x6D
+        [CreatureField.Age] = S(0x0B0, 2),            // import: SotSB 0x6E
+        [CreatureField.HpMax] = S(0x0B2),             // import: SotSB 0x70; the import's HP recount reads 0xB2 (:14c4)
+        [CreatureField.SpellsKnown] = S(0x0B2, 0x76), // spell i at 0xB2 + i, i = 1..0x75 (import: SotSB 0x70 + i); GBC runs it to 0x130 [?]
+        [CreatureField.Size] = S(0x131),              // import: SotSB 0xE7–0xEF → 0x131 (9 bytes)
+        [CreatureField.Saves] = S(0x132, 5),          // import: SotSB 0xE8
+        [CreatureField.MovementBase] = S(0x137),      // import: SotSB 0xED
+        [CreatureField.LevelHighest] = S(0x138),      // import: SotSB 0xEE
+        [CreatureField.LevelAtChange] = S(0x139),     // import: SotSB 0xEF; a human's is set to the highest old level (:146d)
+        [CreatureField.ThiefSkills] = S(0x13B, 8),    // import: SotSB 0xF2–0x102 → 0x13A (17 bytes)
+        [CreatureField.EffectListPointer] = S(0x143, 4), // import: zeroed (:1411)
+        [CreatureField.Npc] = S(0x147),               // import: SotSB 0xFF
+        [CreatureField.TreasureShare] = S(0x148),     // import: SotSB 0x100
+        [CreatureField.Reserved86] = S(0x149, 2),     // import: SotSB 0x101
+        [CreatureField.Levels] = S(0x151, 7),         // import: SotSB 0x10B–0x11E → 0x14B (20 bytes: money words, levels, old levels)
+        [CreatureField.LevelsOld] = S(0x158, 7),      // import: SotSB 0x118; the human test reads 0x158 + i, i = 0..6
+        [CreatureField.Gender] = S(0x166),            // import: SotSB 0x11F–0x129 → 0x166 (11 bytes)
+        [CreatureField.Alignment] = S(0x167),
+        [CreatureField.BaseAttacks] = S(0x168, 2),
+        [CreatureField.BaseDice] = S(0x16A, 2),
+        [CreatureField.BaseSides] = S(0x16C, 2),
+        [CreatureField.BaseBonus] = S(0x16E, 2),
+        [CreatureField.AcBase] = S(0x170),
+        [CreatureField.RandomByte] = S(0x171),        // import: SotSB 0x12B–0x12F → 0x171 (5 bytes)
+        [CreatureField.Experience] = S(0x172, 4),
+        [CreatureField.ItemUsability] = S(0x17B),     // import: SotSB 0x130–0x138 → 0x17B (9 bytes)
+        [CreatureField.HpRolled] = S(0x17C),          // the import adds the HP recount's loss here (:1503)
+        [CreatureField.ClericSlots] = S(0x17D, 7),    // SotSB 0x132, 5 + levels 6 / 7 (0x137–0x138)
+        [CreatureField.DruidSlots] = S(0x186, 5),     // import: SotSB 0x139–0x13F → 0x186 (7 bytes)
+        [CreatureField.MageSlots] = S(0x18F, 7),      // import: SotSB 0x147–0x14E → 0x18F (8 bytes; 0x196 = SotSB 0x14E [?])
+        [CreatureField.IconHead] = S(0x19A),          // import: SotSB 0x153–0x15E → 0x19A (12 bytes)
+        [CreatureField.IconBody] = S(0x19B),
+        [CreatureField.IconOrder] = S(0x19C),
+        [CreatureField.IconSize] = S(0x19D),
+        [CreatureField.IconColours] = S(0x19E, 6),
+        [CreatureField.ItemCount] = S(0x1A6),         // import: SotSB 0x160–0x1A5 → 0x1A6 (70 bytes)
+        [CreatureField.ItemListPointer] = S(0x1A7, 4), // monster loader tpov_006e:1cfc; import: zeroed
+        [CreatureField.ReadiedPointers] = S(0x1AB, 52),
+        [CreatureField.HandsUsed] = S(0x1DF),
+        [CreatureField.SaveBonus] = S(0x1E0),
+        [CreatureField.Encumbrance] = S(0x1E1, 2),
+        [CreatureField.NextPointer] = S(0x1E3, 4),    // import: zeroed
+        [CreatureField.CombatPointer] = S(0x1E7, 4),  // import: zeroed
+        [CreatureField.Status] = S(0x1ED),            // import: SotSB 0x1A6–0x1B6 → 0x1ED (17 bytes)
+        [CreatureField.InPlay] = S(0x1EE),
+        [CreatureField.Hostile] = S(0x1EF),
+        [CreatureField.AutoCombat] = S(0x1F0),
+        [CreatureField.Thac0] = S(0x1F1),
+        [CreatureField.Ac] = S(0x1F2),
+        [CreatureField.AcRear] = S(0x1F3),
+        [CreatureField.Attacks] = S(0x1F4, 2),
+        [CreatureField.Dice] = S(0x1F6, 2),
+        [CreatureField.Sides] = S(0x1F8, 2),
+        [CreatureField.DamageBonus] = S(0x1FA, 2),
+        [CreatureField.Hp] = S(0x1FC),
+        [CreatureField.Movement] = S(0x1FD),
     });
 }

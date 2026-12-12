@@ -156,6 +156,20 @@ public sealed class ScriptedEclHost : IEclHost
     public void ExperienceMessage(string? memberName) => Log($"ExperienceMessage {memberName ?? "(party)"}");
     public void Call(ushort routine) => Log($"Call {routine:X4}");
     public void Program(ushort program) => Log($"Program {program}");
+    public void WaitKey() => Log("WaitKey");
+    public void Journal(byte entry) => Log($"Journal {entry}");
+    public bool YesNo() { var r = HorizontalMenu(["Yes", "No"]) == 0; Log($"YesNo {(r ? "yes" : "no")}"); return r; }
+    public void ClearTextWindow() => Log("ClearTextWindow");
+    public void Sound(bool music, byte number) => Log($"{(music ? "Music" : "Sound")} {number}");
+    public void Shop(byte set) => Log($"Shop {set}");
+    public void PodCombat(string screen) => Log($"Combat {screen}");
+    /// <summary>PoD LOADMON's record builder for tests (null: no record).</summary>
+    public Func<byte, EclCharacter?>? PodMonsterFactory { get; set; }
+    public EclCharacter? PodLoadMonster(byte monster, byte picture, int iconSlot)
+    {
+        Log($"LoadMonster {monster} {picture} {iconSlot}");
+        return PodMonsterFactory?.Invoke(monster);
+    }
     /// <summary>PROGRAM 9's camp answers: whether a rest was interrupted (none queued: not interrupted).</summary>
     public Queue<bool> CampInterrupted { get; } = new();
     public bool ProgramCamp()

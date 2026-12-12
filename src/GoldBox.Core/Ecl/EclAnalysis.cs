@@ -160,7 +160,7 @@ public sealed class EclAnalysis
             }
             return outs;
         }
-        if (Terminators.Contains(ins.Op))
+        if (Terminators.Contains(ins.Op) || Profile.EndsRun.Contains(ins.Op))
             return outs;
         if (ins.Op == EclOpcodes.Gosub)
             outs.Add((next, "after-gosub", true));

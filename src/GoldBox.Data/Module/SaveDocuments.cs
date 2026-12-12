@@ -2,11 +2,11 @@ using System.Text.Json.Nodes;
 
 namespace GoldBox.Data.Module;
 
-// The engine save (docs/module-format.md §15): one JSON file per saved game. byte[] properties are base64.
-// Raw is authoritative, as in the module's records (§11): the VM regions and the record bytes are what a load uses;
+// The engine save (docs/module-format.md section 15): one JSON file per saved game. byte[] properties are base64.
+// Raw is authoritative, as in the module's records (section 11): the VM regions and the record bytes are what a load uses;
 // `clock` and the records' `fields` are read-only views for tools and people.
 
-/// <summary>The module a save was made with (§15): the manifest's id and version, and its content hash.</summary>
+/// <summary>The module a save was made with (section 15): the manifest's id and version, and its content hash.</summary>
 public sealed record SaveModuleRef
 {
     public required string Id { get; init; }
@@ -16,7 +16,7 @@ public sealed record SaveModuleRef
 }
 
 /// <summary>
-/// One VM memory region the VM profile marks as saved (§5.1 <c>Regions</c>): its name, first address, cell width and
+/// One VM memory region the VM profile marks as saved (section 5.1 <c>Regions</c>): its name, first address, cell width and
 /// cells. 16-bit cells are little-endian words (2 bytes per address); 8-bit cells one byte per address.
 /// </summary>
 public sealed record SavedRegion
@@ -65,7 +65,7 @@ public sealed record SaveClock
     public int Minute { get; init; }
 }
 
-/// <summary>One party member: the character record, its item and effect records (§11 shapes).</summary>
+/// <summary>One party member: the character record, its item and effect records (section 11 shapes).</summary>
 public sealed record SavedCharacter
 {
     /// <summary>The file stem the member was stored under in the original save (PoR <c>CHRDATA1</c>), kept for the round trip.</summary>
@@ -157,7 +157,42 @@ public sealed record SotsbSaveLayout
 }
 
 /// <summary>
-/// An engine save (docs/module-format.md §15): the module it belongs to, the VM profile, the saved VM regions, the
+/// What Pools of Darkness' <c>SAVGAMx.PTY</c> holds besides the global area and the position (docs/re/pod-save.md), kept so
+/// the original files can be written again byte for byte, and the slot's vault (<c>VAULTx.DAT</c>, one per slot).
+/// </summary>
+public sealed record PodSaveLayout
+{
+    /// <summary>The save slot letter (A..J, or Z for the automatic save) the files were (or would be) named after.</summary>
+    public string? Slot { get; init; }
+    /// <summary>Byte 1029: DS:880D, the previous game mode.</summary>
+    public int PreviousMode { get; init; }
+    /// <summary>Byte 1030: DS:880C, the game mode.</summary>
+    public int Mode { get; init; }
+    /// <summary>Bytes 1031–1032: DS:A9F8, the loaded wall-set block.</summary>
+    public int WallSetBlock { get; init; }
+    /// <summary>Bytes 1033–1034: DS:A9FA, the wall-set loader's second argument ([?] meaning).</summary>
+    public int WallSetArgument { get; init; }
+    /// <summary>Byte 1035: the member count as written.</summary>
+    public int PartySize { get; init; }
+    /// <summary>Bytes 1036–1363: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
+    public byte[]? NameSlots { get; init; }
+    /// <summary>The slot's vault; null when the save has no vault file.</summary>
+    public PodVaultDocument? Vault { get; init; }
+}
+
+/// <summary>A PoD vault file (<c>VAULTx.DAT</c>): three money dwords, then 63-byte items in list order.</summary>
+public sealed record PodVaultDocument
+{
+    public uint Platinum { get; init; }
+    public uint Gems { get; init; }
+    public uint Jewelry { get; init; }
+    public required List<RecordDocument> Items { get; init; }
+    /// <summary>Bytes after the last whole item (none in the shipped vault; the reader ignores them).</summary>
+    public byte[]? ItemsTrailing { get; init; }
+}
+
+/// <summary>
+/// An engine save (docs/module-format.md section 15): the module it belongs to, the VM profile, the saved VM regions, the
 /// position, the current script and the party. <see cref="Por"/> holds the rest of PoR's original layout, <see cref="Cotab"/> Curse's.
 /// </summary>
 public sealed record EngineSaveDocument
@@ -167,7 +202,7 @@ public sealed record EngineSaveDocument
 
     public required string FormatVersion { get; init; }
     public required SaveModuleRef Module { get; init; }
-    /// <summary>The VM profile the memory belongs to (§5.1); a load refuses another.</summary>
+    /// <summary>The VM profile the memory belongs to (section 5.1); a load refuses another.</summary>
     public required string Vm { get; init; }
     public required List<SavedRegion> Memory { get; init; }
     public required SavedPosition Position { get; init; }
@@ -180,6 +215,8 @@ public sealed record EngineSaveDocument
     public CotabSaveLayout? Cotab { get; init; }
     /// <summary>The rest of SotSB's original layout (VM profile <c>ecl-sotsb-1.3</c>); null for other games.</summary>
     public SotsbSaveLayout? Sotsb { get; init; }
+    /// <summary>The rest of PoD's original layout and its vault (VM profile <c>ecl-pod-1.10</c>); null for other games.</summary>
+    public PodSaveLayout? Pod { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

@@ -94,7 +94,7 @@ control bytes. Differences that matter:
 
 - All 56 scripts are blocks of `ECL1.DAX` (ids 1–86). Raw sizes are 596–7,680 bytes.
 - **Block layout as in PoR, base moved:** a u16 prefix `0x1388` (all 56 blocks), then the script, **loaded at VM
-  $8000** (Curse uses the same base, `cotab-ecl.md` §1). The maximum is 7,680 bytes ($8000–$9DFF), the same window size as PoR.
+  $8000** (Curse uses the same base, `cotab-ecl.md` section 1). The maximum is 7,680 bytes ($8000–$9DFF), the same window size as PoR.
   The script reader indexes the buffer at DS:87FC with `address − 0x8000` (loader OVR 0x65EB).
 - **Five entry vectors** at $8000–$8013, the same shape as PoR (`01 01 lo hi`). The script init (OVR 0x67AC) sets
   PC = $8000 and reads five operands into DS:8800–8808. In every block vector 4 (init) is $8014, the first byte after
@@ -136,7 +136,7 @@ Region classifier OVR 0x6B9E, reader OVR 0x6F14, writer OVR 0x6D51:
   So PoR's rules "types 1 and 3 fetch the same" and "destinations ignore the type" do **not** hold in PoD. Type 3
   appears on 49 operands, type 1 on 21,290.
 - PoR's four word areas ($4900, $6B00, $9700, $9900) and Curse's three ($4B00, $7A00, $7C00 + script,
-  `cotab-ecl.md` §3) are all replaced. PoR's redirection table into the character record ($6B18 … $6C1B) is gone. The
+  `cotab-ecl.md` section 3) are all replaced. PoR's redirection table into the character record ($6B18 … $6C1B) is gone. The
   record is mapped whole instead, so **every character field has a VM address** ($401 + offset).
 - **Special cells moved into the global area.** The read/write switches compare `addr − 1`, so the address is the
   case value + 1:
@@ -163,10 +163,10 @@ Region classifier OVR 0x6B9E, reader OVR 0x6F14, writer OVR 0x6D51:
   presumably PoR's hang `[?]`.
 - **IF-skip** (OVR 0x7A4F) keeps its own operand-count table, as in PoR. In PoD it **mis-sizes** 0x15, 0x25, 0x26, 0x27,
   0x2B and 0x31 (opcode byte only), and 0x34 and 0x36 (1 operand of 2). PoR's 0x0C mis-skip is fixed (since Curse;
-  `survey-sotsb.md` §3.4: 0x27 and 0x31 are PoD's new mis-skips, 0x34 dates from Curse, the rest from PoR). No IF in the
+  `survey-sotsb.md` section 3.4: 0x27 and 0x31 are PoD's new mis-skips, 0x34 dates from Curse, the rest from PoR). No IF in the
   scripts is followed by one of these (decoder check), but a VM must still reproduce them.
 - **RETURN with an empty GOSUB stack now ends the run** (the handler, OVR 0xCE8, calls the EXIT handler). PoR falls
-  through; Curse and SotSB already exit (`survey-sotsb.md` §3.4).
+  through; Curse and SotSB already exit (`survey-sotsb.md` section 3.4).
 - Variadic opcodes: VMENU (0x15, count = operand 3), ON GOTO/GOSUB (0x25/0x26, count = operand 2), HMENU (0x2B and
   0x31, count = operand 2) and **TREASURE (0x27, count = operand 4, new)**. In each the count is read through the
   value fetch, the PC is stepped back one byte, and the loader is called again (PoR's scheme).
@@ -181,7 +181,7 @@ and 0x37 would be mis-sized, and 0x1F and 0x3E–0x41 would stop the decoder (no
 ### 3.5 Opcode table: PoR → Curse → PoD
 
 "Ops" = operands loaded by the handler (PoR from `ecl-format.md`; Curse from coab's handlers, matching the
-program, `cotab-ecl.md` §5; PoD read from each
+program, `cotab-ecl.md` section 5; PoD read from each
 handler in `GAME.OVR`). "+n" = variadic tail. "Skip" = PoD IF-skip count. "Uses" = decoded instructions in v1.10.
 Status: **same** = same operand count and the handler does the PoR/Curse job (checked by structure: helpers called,
 fields touched); **checked** = the PoD handler was read for the stated effect; **changed** = different operands or
@@ -249,7 +249,7 @@ Summary: PoR has 61 opcodes (0x00–0x3D without 0x1F). **49 keep PoR's operand 
 flow, arithmetic, compare, tables, text) is all among them, though the memory model under it changed, and RETURN,
 CALL ids and the LOADMON cap differ in detail. **11 change** count or meaning: 0C, 1D, 21, 22, 23, 27, 29, 2C, 31 and
 37, plus CLOCK 34 (changed already in Curse). 0x3C is unknown. **5 are added**: 1F (journal, now handled), 3E/3F/40
-from Curse, and 41, new in Silver Blades. The Silver Blades survey (`survey-sotsb.md` §8) dates the rest: SotSB still
+from Curse, and 41, new in Silver Blades. The Silver Blades survey (`survey-sotsb.md` section 8) dates the rest: SotSB still
 has PoR's count and job for 0C, 1D, 21, 22, 23, 27, 29, 2C, 31 and 37, so those changes are PoD's own; 0x3C is already
 a stub in SotSB, and CLOCK's second operand is Curse's. The encounter menu (29), parley (2C) and surprise (22/23) left the
 VM in favour of UI opcodes (wait-for-key, yes/no, journal, menu-in-window). Where the encounter logic lives now is
@@ -265,6 +265,8 @@ here:
   (320×200, 256 colours) and `8X8D0` block 202.
 - `8X8D1` wall-tile blocks: 256 tiles of 8×8, colours 32–143. Each block is 28 bytes longer than that header
   predicts `[?]`. `8X8D0` block 201 has a different header (a font `[?]`).
+- Decoded from the program since: `pod-art.md` (the remap table, the 4- / 32-byte tail that makes 8X8D1 longer,
+  block 201 the font, the PIC / SPRIT animation layout).
 - `WALLDEF1`: 780-byte sets of tile indices, as in PoR (5 walls × 156 `[?]` not re-checked).
 - Palette ranges per family (survey): pictures 32–255, icons 144–255, combat bodies 96–143, sprites 64–95,
   backdrops 144–175, colours 0–15 = EGA set. The module format must keep **per-asset palette ranges** and compose
@@ -275,7 +277,7 @@ here:
 | Record | PoR | Curse | Silver Blades | PoD | Where checked |
 |---|---|---|---|---|---|
 | Character / monster | 285 | 422 | 439 | **510** (0x1FE) | `CHRDATAn.SAV` and every `MON1CHA` block = 510; VM reader copies 0x1FE (OVR 0x6BEA); GBC `formats.zip` |
-| Item, in memory and in `.THG` | 63 | 63 (`cotab-character-format.md`) | 63 (`survey-sotsb.md` §5) | 63 (name 0x00–0x29, next 0x2A, type 0x2E …) | `.THG` sizes 315/378/441 = 5–7 × 63 |
+| Item, in memory and in `.THG` | 63 | 63 (`cotab-character-format.md`) | 63 (`survey-sotsb.md` section 5) | 63 (name 0x00–0x29, next 0x2A, type 0x2E …) | `.THG` sizes 315/378/441 = 5–7 × 63 |
 | Item, in DAX (`MON1ITM`, `ITEM0`) | 63 | | | **17** = record bytes 0x2E–0x3E, no name, no pointer | block sizes all multiples of 17; `Move` of 0x11 bytes in the monster loader (OVR 0x12575) and the item loader (OVR 0x19FE1) |
 | Effect | 9 | | | 9 (`.EFX`, `MON1SPC`) | sizes |
 
@@ -289,7 +291,7 @@ here:
   loader (OVR ≈0x11A40) reads a **439-byte** (0x1B7, Silver Blades size) record into a buffer and builds a 510-byte one
   from it. The save loader has a second branch that opens a `.dat` save and seeks to offset 5,140 (0x1414) for the party
   name list (OVR 0x12C6A): the Silver Blades `SAVGAMx.DAT` (confirmed: its party count sits at 5,140, `survey-sotsb.md`
-  §6). So the chain is PoR → Curse → SSB → PoD, and PoD converts only the immediately previous game's record. The field
+  section 6). So the chain is PoR → Curse → SSB → PoD, and PoD converts only the immediately previous game's record. The field
   mapping was not read `[?]`. Roster files use a `.PC` extension plus `.THG`/`.EFX` (strings at OVR 0x1122E) `[?]`.
 
 **Save game** (writer ≈OVR 0x13460, loader ≈OVR 0x12866):

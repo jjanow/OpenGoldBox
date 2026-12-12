@@ -387,6 +387,103 @@ public static class PorRecordFields
         U8("derived.movement", 0x1B6),
     ]);
 
+    /// <summary>
+    /// Pools of Darkness' 510-byte creature record (docs/re/pod-records.md section 1), with SotSB's keys
+    /// (<see cref="SotsbCreature"/>) wherever the program's import of a Silver Blades character (<c>tpov_006e:10ba</c>)
+    /// moves the field, the memorised spells from the cast (<c>tpov_00ec:186d</c>). Keys under <c>gbc.</c> are placed
+    /// only by Gold Box Companion's layout (not pinned from the program, <c>[?]</c>). Raw only: the stale far pointers
+    /// 0x143, 0x1A7–0x1DE, 0x1E3, 0x1E7, and the bytes nothing names: 0x184–0x185, 0x18B–0x18E, 0x196–0x197, 0x1A4–0x1A5
+    /// (the import sets both to 2), 0x13A.
+    /// </summary>
+    public static RecordFieldCodec PodCreature { get; } = new(0x1FE,
+    [
+        new("name", 0x00, FieldType.PString, 16),
+        U8("abilities.base.str", 0x10), U8("abilities.str", 0x11), U8("abilities.base.int", 0x12), U8("abilities.int", 0x13),
+        U8("abilities.base.wis", 0x14), U8("abilities.wis", 0x15), U8("abilities.base.dex", 0x16), U8("abilities.dex", 0x17),
+        U8("abilities.base.con", 0x18), U8("abilities.con", 0x19), U8("abilities.base.cha", 0x1A), U8("abilities.cha", 0x1B),
+        U8("abilities.str_exc", 0x1C), U8("abilities.base.str_exc", 0x1D),
+        new("spells.memorized", 0x1E, FieldType.Bytes, 141),
+        U8("spells.camp_hours_code", 0xAB),
+        new("thac0_base", 0xAC, FieldType.Sixty),
+        U8("race", 0xAD), U8("class", 0xAE), U8("cure_disease_uses", 0xAF),
+        new("age", 0xB0, FieldType.U16),
+        U8("hp.max", 0xB2),
+        new("spells.known", 0xB3, FieldType.Bytes, 0x75),   // spells 1..0x75 (import: SotSB 0x71–0xE5)
+        new("gbc.spells.known_tail", 0x128, FieldType.Bytes, 9), // 0x128 = SotSB's sweep level in the import; GBC: spells [?]
+        U8("size", 0x131),
+        U8("saves.paralyzation_poison_death", 0x132), U8("saves.petrification_polymorph", 0x133),
+        U8("saves.rod_staff_wand", 0x134), U8("saves.breath_weapon", 0x135), U8("saves.spell", 0x136),
+        U8("movement_base", 0x137),
+        U8("level_highest", 0x138),
+        U8("level_at_change", 0x139),
+        U8("thief_skills.pick_pockets", 0x13B), U8("thief_skills.open_locks", 0x13C),
+        U8("thief_skills.find_remove_traps", 0x13D), U8("thief_skills.move_silently", 0x13E),
+        U8("thief_skills.hide_in_shadows", 0x13F), U8("thief_skills.hear_noise", 0x140),
+        U8("thief_skills.climb_walls", 0x141), U8("thief_skills.read_languages", 0x142),
+        U8("npc.raw", 0x147),
+        U8("npc.share_raw", 0x148),
+        new("reserved", 0x149, FieldType.Bytes, 2),
+        new("money.platinum", 0x14B, FieldType.U16), new("money.gems", 0x14D, FieldType.U16),
+        new("money.jewelry", 0x14F, FieldType.U16),
+        S8("levels.cleric", 0x151), S8("levels.druid", 0x152), S8("levels.fighter", 0x153), S8("levels.paladin", 0x154),
+        S8("levels.ranger", 0x155), S8("levels.magic-user", 0x156), S8("levels.thief", 0x157),
+        S8("levels_old.cleric", 0x158), S8("levels_old.druid", 0x159), S8("levels_old.fighter", 0x15A),
+        S8("levels_old.paladin", 0x15B), S8("levels_old.ranger", 0x15C), S8("levels_old.magic-user", 0x15D),
+        S8("levels_old.thief", 0x15E),
+        new("gbc.levels_highest", 0x15F, FieldType.Bytes, 7),
+        U8("gender", 0x166),
+        U8("alignment", 0x167),
+        U8("attacks.primary.attacks_x2", 0x168), U8("attacks.secondary.attacks_x2", 0x169),
+        U8("attacks.primary.dice", 0x16A), U8("attacks.secondary.dice", 0x16B),
+        U8("attacks.primary.sides", 0x16C), U8("attacks.secondary.sides", 0x16D),
+        S8("attacks.primary.bonus", 0x16E), S8("attacks.secondary.bonus", 0x16F),
+        new("ac_base", 0x170, FieldType.Sixty),
+        U8("byte_0xAB", 0x171),
+        new("xp", 0x172, FieldType.U32),
+        new("gbc.xp_highest", 0x176, FieldType.U32),
+        U8("gbc.hp_highest", 0x17A),
+        U8("item_usability_mask", 0x17B),
+        U8("hp.rolled", 0x17C),
+        new("spells.slots.cleric", 0x17D, FieldType.Bytes, 7), new("spells.slots.druid", 0x186, FieldType.Bytes, 5),
+        new("spells.slots.magic-user", 0x18F, FieldType.Bytes, 7),
+        new("gbc.monster.xp_base", 0x198, FieldType.U16),
+        U8("icon.head", 0x19A), U8("icon.body", 0x19B), U8("icon.order", 0x19C), U8("icon.size", 0x19D),
+        new("icon.colors", 0x19E, FieldType.Bytes, 6),
+        U8("item_count", 0x1A6),
+        U8("derived.hands_used", 0x1DF), S8("derived.save_bonus", 0x1E0),
+        new("derived.encumbrance", 0x1E1, FieldType.U16),
+        U8("gbc.magic_resistance", 0x1EB),
+        U8("gbc.able_to_train", 0x1EC),
+        U8("combat.status", 0x1ED), U8("combat.in_play", 0x1EE), S8("combat.hostile", 0x1EF),
+        U8("combat.autocombat", 0x1F0),
+        new("derived.thac0", 0x1F1, FieldType.Sixty), new("derived.ac", 0x1F2, FieldType.Sixty),
+        new("derived.ac_rear", 0x1F3, FieldType.Sixty),
+        U8("derived.attacks.primary.attacks_x2", 0x1F4), U8("derived.attacks.secondary.attacks_x2", 0x1F5),
+        U8("derived.attacks.primary.dice", 0x1F6), U8("derived.attacks.secondary.dice", 0x1F7),
+        U8("derived.attacks.primary.sides", 0x1F8), U8("derived.attacks.secondary.sides", 0x1F9),
+        S8("derived.attacks.primary.bonus", 0x1FA), S8("derived.attacks.secondary.bonus", 0x1FB),
+        U8("hp.current", 0x1FC),
+        U8("derived.movement", 0x1FD),
+    ]);
+
+    /// <summary>
+    /// Pools of Darkness' 17-byte item record in the DAX files (<c>MON1ITM</c>, <c>ITEM0</c>): bytes 0x2E–0x3E of the
+    /// 63-byte item, no name and no pointer. The monster loader (<c>tpov_006e:1d23</c>) moves the 17 bytes to +0x2E of a
+    /// new 63-byte item and clears 0x29–0x2D; the template loader (<c>tpov_0079:0024</c>) copies ITEM0's records 1..254
+    /// into one table. Field names as <see cref="Item"/>'s, 0x2E lower (the meanings are PoR's, not re-read <c>[?]</c>).
+    /// </summary>
+    public static RecordFieldCodec PodItem { get; } = new(17,
+    [
+        U8("type", 0x00),
+        U8("words.2f", 0x01), U8("words.30", 0x02), U8("words.31", 0x03),
+        S8("plus", 0x04), S8("save_bonus", 0x05),
+        U8("equipped", 0x06), U8("hidden_mask", 0x07), U8("cursed", 0x08),
+        new("weight", 0x09, FieldType.U16),
+        U8("count", 0x0B),
+        new("value", 0x0C, FieldType.U16),
+        new("props", 0x0E, FieldType.Bytes, 3),
+    ]);
+
     /// <summary>The 63-byte item record (item-format.md "Item record"); the stale <c>next</c> pointer is raw only.</summary>
     public static RecordFieldCodec Item { get; } = new(63,
     [

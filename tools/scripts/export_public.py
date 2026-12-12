@@ -99,6 +99,10 @@ DENY = [
     "tools/scripts/cotab_dosbox_game.py",
     # Same for SotSB: holds byte patterns of the journal-word check and the ECL run loop.
     "tools/scripts/sotsb_dosbox_game.py",
+    # Same for PoD: holds byte patterns of the journal-word check and the ECL run loop.
+    "tools/scripts/pod_dosbox_game.py",
+    # Its recorder calls pod_dosbox_game.py, so it only works in the private repo.
+    "tools/scripts/pod_trace_record.sh",
     # The full test run and its data builder: they build from the master images (reverse-engineering/) and call
     # por_dosbox_game.py, so they only work in the private repo.
     "tools/scripts/test_all.sh",

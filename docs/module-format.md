@@ -394,6 +394,13 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   (`WALLDEF<d>` wall-set records and the 8X8D1 font block 201). A block is written as a picture only when it encodes
   back to the same bytes. Engine side: `IGameContent.Picture(file, id)` / `ArtData(file, id)`. Kind names
   (`picture`, `sprite`, …) below are the long-term plan; the container names stand in for them in 0.x.
+- **As built for PoD DOS (256 colours, `PodArtImport.Import(gameDir, moduleDir)`):** `art/dos/<container>/<bank>/<id>`
+  split from the file name as for PoR (`PIC1` → `pic/1`, `8X8D0` → `8x8d/0`). PNG palettes have 256 entries: the block's own colours at their screen entries (6-bit v as `v << 2 | v >> 4`),
+  the EGA colours at 0–15 outside the range, black elsewhere; pixels are screen indices. Sidecar: `format`
+  (`vga-still`, `vga-animation`, `font`), `paletteRange`, `egaFallback` (EGA colour per owned colour), `paletteTail`
+  (the bytes the loaders skip `[?]`); PIC/SPRIT also `delta: "xor"`, `baseFrame`, `loopFrame` and per frame `delay`,
+  one PNG per stored frame (the base whole, the others XOR deltas). `8X8D0` 201 is the font (177 glyphs, 0/1).
+  WALLDEF1 stays `raw`. Formats: docs/re/pod-art.md.
 - **Indexed PNG, never flattened to RGB.** The palette stays the palette, so colour cycling and palette swaps keep
   working. 16-colour EGA art is a 16-entry PNG. A 256-colour picture carries the colours it owns, and the JSON says
   where they sit in the 256-entry screen palette.
@@ -784,6 +791,14 @@ module; `a.json` … `j.json` in the Client's save folder).
   5126 / 5127, DS:67E8 / 67E7), `wallSets`, `partySize`, `nameSlots`. Layout: `re/sotsb-save.md`. The importer
   writes them with `SotsbEngineSave.WriteShipped`; the game host loads one with `PorGame.FromSotsbSave` (tests only:
   the module still refuses play, section 5.1).
+- **PoD** (`vm: ecl-pod-1.10`, `PodEngineSave`): the same document with the one saved region `globals` (8-bit cells
+  $0001–$0400, the 1,024-byte global area) and no script region (`script.key` = global byte 0x15, $0016; `script.disk`
+  0; `matchesModule` null), no `clock`, members from `.SAV` (510 bytes, `PorRecordFields.PodCreature` fields, raw
+  kept), `.THG` (63-byte items) and `.EFX` (9-byte effects), and the rest of `SAVGAMx.PTY` in `pod`: `slot` (A..J,
+  Z = the automatic save), `previousMode` / `mode` (bytes 1029 / 1030, DS:880D / 880C), `wallSetBlock` /
+  `wallSetArgument` (DS:A9F8 / A9FA), `partySize`, `nameSlots`, and `vault` (the slot's `VAULTx.DAT`: `platinum`,
+  `gems`, `jewelry`, `items`, `itemsTrailing`; null when absent). Layout: `re/pod-save.md`. The importer writes
+  `saves/a.json` with `PodEngineSave.WriteShipped`; nothing loads it yet.
 - The importer writes `saves/a.json` and `saves/j.json` after the manifest. It does not copy the original files into
   `saves/` (from importer 0.7.8): they are manifest inputs only, and the engine saves rebuild them exactly
   (`PorRoundTrip` kind `ENGINE SAVE`). DOSBox-X checks and `gbchar.py` take the originals from the game folder.

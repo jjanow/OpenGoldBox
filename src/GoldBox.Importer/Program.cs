@@ -6,10 +6,11 @@ const string usage = """
     usage: goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import cotab GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import sotsb GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import pod GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR or Curse)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR or Curse, by size)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse or PoD)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR, Curse or PoD SAVGAMx.PTY, by size)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
@@ -21,6 +22,9 @@ const string usage = """
       sotsb  Secret of the Silver Blades (DOS), core part: scripts, maps, areas, monsters, item / effect / treasure
              lists, the DOS art and the item table (no engine save, program tables or sound yet; the notes say so).
              AMIGADIR holds the unpacked Amiga v1.0 disks (DISK1, DISK2): their art is added as the Amiga overlay.
+      pod    Pools of Darkness (DOS v1.10), records part: scripts, maps, areas, monsters, item / effect lists, the
+             item templates (ITEM0), the item table, the VGA art, the program's tables and texts and the sound
+             data (raw blocks). Content only (not playable yet); no save yet.
              Each importer refuses another game's folder and names it.
     """;
 
@@ -36,7 +40,9 @@ if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4
     try
     {
         var engineSave = PorEngineSave.Read(saveJson);
-        var files = GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(engineSave)
+        var files = GoldBox.Data.Module.Pod.PodEngineSave.IsPod(engineSave)
+            ? GoldBox.Data.Module.Pod.PodEngineSave.ToOriginalFiles(engineSave, letter)
+            : GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(engineSave)
             ? GoldBox.Data.Module.Cotab.CotabEngineSave.ToOriginalFiles(engineSave, letter)
             : PorEngineSave.ToOriginalFiles(engineSave, letter);
         Directory.CreateDirectory(exportDir);
@@ -60,6 +66,20 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
     try
     {
         var bytes = File.ReadAllBytes(savgam);
+        if (bytes.Length == GoldBox.Data.Module.Pod.PodSaveGame.Size)
+        {
+            // A PoD SAVGAMx.PTY (+ CHRDAT and VAULT files beside it): the module is opened as content (PoD does not play yet).
+            var podModule = GameModule.OpenContent(moduleDir);
+            if (podModule.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Pod110)
+                throw new FormatException($"{savgam} is a PoD save; the module runs {podModule.VmProfile.Name}");
+            var podSave = GoldBox.Data.Module.Pod.PodEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(podModule.Modules),
+                Path.GetDirectoryName(Path.GetFullPath(savgam))!);
+            if (File.Exists(outJson))
+                throw new IOException($"{outJson} exists");
+            PorEngineSave.Write(outJson, podSave);
+            Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({podSave.Party?.Count ?? 0} members; script {podSave.Script.Key.Id})");
+            return 0;
+        }
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
         // Opened as content: a Curse save goes into whichever module the caller names, checked by profile below.
         var target = cotabSave ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
@@ -159,6 +179,34 @@ if (args.Length >= 3 && args[0] == "sotsb")
     if (sotsbAmiga is not null)
         sotsbCheck.Add(GoldBox.Data.Module.Cotab.CotabAmigaArtImport.Check(sotsbAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(sotsbCheck);
+}
+if (args.Length >= 3 && args[0] == "pod")
+{
+    bool podVerify = true;
+    for (int i = 3; i < args.Length; i++)
+    {
+        if (args[i] != "--no-verify")
+        {
+            Console.Error.WriteLine(usage);
+            return 2;
+        }
+        podVerify = false;
+    }
+    PorImportReport pod;
+    try
+    {
+        pod = GoldBox.Data.Module.Pod.PodImporter.Import(args[1], args[2]);
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
+    PrintReport(pod, args[2]);
+    if (!podVerify)
+        return 0;
+    // No art yet (PodArtImport, another part of the build): the round trip skips the art blocks.
+    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.PodGameDirectory(args[1]), GameModule.OpenContent(args[2]), art: false));
 }
 if (args is ["schemas", var schemaDir])
 {

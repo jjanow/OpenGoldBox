@@ -16,6 +16,13 @@ public enum EclOperandWidthRule
 {
     /// <summary>PoR: from the address region (16-bit cell areas, byte script area), never from the operand type.</summary>
     FromAddressRegion,
+
+    /// <summary>
+    /// PoD: from a type byte each handler passes to the reader / writer (GAME.OVR 0x6F14 / 0x6D51): type &lt;= 1 is one
+    /// byte, any other two (little-endian, overlapping); usually the destination operand's type, operand 1's for
+    /// SAVETABLE and FINDCHAR (docs/re/survey-pod.md section 3.3).
+    /// </summary>
+    FromOperandType,
 }
 
 /// <summary>What a read of an address outside every region and special-address list returns.</summary>
@@ -26,6 +33,9 @@ public enum EclUnmappedRead
     /// (or the COMPARE residue it models) and logs the read.
     /// </summary>
     StackResidue,
+
+    /// <summary>PoD: 0 (the reader zeroes its result first, GAME.OVR 0x6F38); writes there are ignored.</summary>
+    Zero,
 }
 
 /// <summary>What RETURN does when the GOSUB stack is empty.</summary>
@@ -58,6 +68,12 @@ public enum EclCharacterView
     /// docs/re/cotab-ecl.md section 4). The case list is code in <see cref="EclMemory"/>.
     /// </summary>
     Cotab7C00Redirection,
+
+    /// <summary>
+    /// PoD: the current character's 510-byte record mapped whole at $0401–$0800 (byte addr − $401; reader GAME.OVR
+    /// 0x6BEA), writes through a per-field whitelist (OVR 0x6C3F; docs/re/survey-pod.md section 3.3).
+    /// </summary>
+    PodRecordWindow,
 }
 
 /// <summary>The opcode handlers (code). A profile names its set; the VM runs only the sets it has.</summary>
@@ -81,6 +97,14 @@ public enum EclHandlerSet
     /// the 422-byte record (EclVm, EclPartyRules: tpov_003c handlers); the host hooks are only the no-party fallback.
     /// </summary>
     Cotab,
+
+    /// <summary>
+    /// Pools of Darkness v1.00–v1.10 (docs/re/pod-ecl.md, survey-pod.md section 3): a redesigned VM (byte-addressed
+    /// globals with the width from the operand type, the record window, unmapped reads 0) and its own opcode meanings.
+    /// <see cref="EclMemory"/> (its PoD model) and <see cref="EclVm"/> (<c>EclVm.Pod.cs</c>) run it headless; the game
+    /// host does not play it yet (<c>GameModule.Playable</c>).
+    /// </summary>
+    Pod,
 }
 
 /// <summary>
@@ -158,10 +182,20 @@ public sealed class EclProfile
     /// <summary>PROGRAM ids after which the run ends like EXIT (subject to <see cref="ProgramExitGuardCell"/>).</summary>
     public required IReadOnlySet<ushort> ProgramIdsThatExit { get; init; }
     /// <summary>
-    /// When set, a PROGRAM id of <see cref="ProgramIdsThatExit"/> ends the run only while this VM cell is 0 (SotSB:
-    /// $4C38, OVR 0x422E). Null: it always does (PoR).
+    /// When set, a PROGRAM id of <see cref="ProgramIdsThatExit"/> ends the run only while this VM cell holds
+    /// <see cref="ProgramExitGuardValue"/> (SotSB: $4C38 = 0, OVR 0x422E; PoD: $0024 = 1, <c>tpov_0040:1f1f</c>). Null: it
+    /// always does (PoR).
     /// </summary>
     public ushort? ProgramExitGuardCell { get; init; }
+
+    /// <summary>The value <see cref="ProgramExitGuardCell"/> must hold for the exit (SotSB 0, PoD 1).</summary>
+    public ushort ProgramExitGuardValue { get; init; }
+
+    /// <summary>
+    /// Opcodes beyond EXIT / GOTO / RETURN / NEWECL whose handler always ends the run (PoD: 0x23, GAME.OVR 0x26F4, calls
+    /// the EXIT handler). The flow analysis stops there; empty for PoR, Curse and SotSB.
+    /// </summary>
+    public IReadOnlySet<byte> EndsRun { get; init; } = new HashSet<byte>();
 
     public required EclCharacterView CharacterView { get; init; }
     public required EclHandlerSet Handlers { get; init; }

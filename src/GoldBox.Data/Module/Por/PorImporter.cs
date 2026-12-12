@@ -57,9 +57,12 @@ public static class PorImporter
     /// <summary>Program rule (GAME.OVR 0x2EC5D): while script 0 or 10 runs, off-map squares read 0 instead of wrapping.</summary>
     private static readonly int[] NoWrapScripts = [0, 10];
 
-    /// <summary>DAX files that are not art (imported as scripts, maps and records above): name + disk digit.</summary>
+    /// <summary>
+    /// DAX files that are not art (imported as scripts, maps and records above): name + disk digit. PoD adds ITEM0 (its
+    /// item templates, records) and MUSIC / ZOUNDS (its sound, imported by <c>PodProgramImport</c>); no other game has them.
+    /// </summary>
     private static readonly System.Text.RegularExpressions.Regex NotArt =
-        new(@"^(ECL[1-8]|GEO[1-8]|ITEM[1-8]|MON[1-8](CHA|ITM|SPC))$");
+        new(@"^(ECL[1-8]|GEO[1-8]|ITEM[0-8]|MON[1-8](CHA|ITM|SPC)|MUSIC|ZOUNDS)$");
 
     /// <summary>True for a DAX name (no extension) imported as scripts, maps or records rather than art.</summary>
     public static bool IsNotArt(string name) => NotArt.IsMatch(name);

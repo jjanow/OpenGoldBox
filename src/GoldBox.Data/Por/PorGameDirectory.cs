@@ -87,6 +87,9 @@ public abstract class DaxGameDirectory : IGameContent
 
     public int? MapDisk(int id) => PorGeo.DiskOf(this, id);
 
+    /// <summary>The item record of the DAX item lists (PoR's 63 bytes; PoD's 17, <see cref="PodGameDirectory"/>).</summary>
+    protected virtual int ItemRecordSize => EclCharacter.ItemRecordSize;
+
     private static List<byte[]> Records(byte[]? block, int size)
     {
         var list = new List<byte[]>();
@@ -106,14 +109,14 @@ public abstract class DaxGameDirectory : IGameContent
         if (cha is null)
             return null;
         return new MonsterData(cha,
-            Records(Dax($"MON{disk}ITM.DAX")?.Block(id), EclCharacter.ItemRecordSize),
+            Records(Dax($"MON{disk}ITM.DAX")?.Block(id), ItemRecordSize),
             Records(Dax($"MON{disk}SPC.DAX")?.Block(id), EclCharacter.EffectRecordSize));
     }
 
     public IReadOnlyList<byte[]>? TreasureList(int disk, int id)
     {
         var b = Dax($"ITEM{disk}.DAX")?.Block(id);
-        return b is null ? null : Records(b, EclCharacter.ItemRecordSize);
+        return b is null ? null : Records(b, ItemRecordSize);
     }
 
     public BaseItemTable? ItemTypes() =>

@@ -43,7 +43,7 @@ loop's first instruction to hook, and patch test code into a save's script area.
   `CONF_EXTRA` holding the save-state lines above, drive it with `dosbox_xvfb.sh key`; F12+S is xdotool
   `keydown F12 key s keyup F12` on the focused window.
 - **Booting to a slot.** Return on the logo stays in the key buffer, so the title, credits and code wheel go past
-  (start-menu.md §1a); then L, the slot letter, and Up (one step: vector 0 runs the test code). The slower path is
+  (start-menu.md section 1a); then L, the slot letter, and Up (one step: vector 0 runs the test code). The slower path is
   three Returns for the intro and the code wheel, L, the letter (about 15 s at 3000 cycles). The Client gets
   `--game GAMEDIR --save X` on the same folder (its module is imported from it) and the same Up. To start on the
   party menu instead, give both the debug word: DOSBox-X `START STING`, the Client `--param STING` (the introduction
@@ -53,7 +53,7 @@ loop's first instruction to hook, and patch test code into a save's script area.
   and ionice idle: set `DEADLINE` to the run's length.
 - **Timing.** Use the script's default 3000 cycles for anything timed: Turbo Pascal's Delay is calibrated by a loop
   at start-up, and at `cycles=max` Delay(3000) took about 0.3 s; at 3000 cycles it measured 3.0 s. The intro's
-  lightning rate also scales with the cycles (start-menu.md §1a).
+  lightning rate also scales with the cycles (start-menu.md section 1a).
 - **Keys.** In the cast list the arrow keys did not move the highlight in DOSBox-X; **Home** (keypad 7) moves it up
   one. Quick (Q) at each member's combat menu lets a fight run alone; pressing D and then Q at the combat menu
   dropped the game to DOS.
@@ -232,11 +232,11 @@ The same per-opcode trace for Curse (`cotab-ecl.md`):
   answers as indices (s151: `encmenu`, `encmenu_overland`, `camp_newecl`, whose CALL $2E10 reads the event byte
   again). Rolls are searched as for PoR. The disk byte is compared before
   each instruction. Fixtures and keys: `tests/fixtures-private/cotab/dosbox-v1.3/README.md`; results in
-  `cotab-ecl.md` §8.
+  `cotab-ecl.md` section 8.
 
 ## Secret of the Silver Blades (v1.3)
 
-The same trace for SotSB (s154; `survey-sotsb.md` §3, §6, §10):
+The same trace for SotSB (s154; `survey-sotsb.md` sections 3, 6, 10):
 
 - **Hook.** The run loop `tpov_0050:3bf2` (GAME.OVR 0x47FD) starts its body at **0x4822** with the copy of the
   opcode DS:8F63 into DS:8F62 (`A0 63 8F A2 62 8F`). `tools/scripts/sotsb_dosbox_game.py IMAGE OUTDIR --trace`
@@ -253,6 +253,79 @@ The same trace for SotSB (s154; `survey-sotsb.md` §3, §6, §10):
   reads set when the square agrees with the VM's), turns and the camp; rolls searched. Keys, saves and results:
   `tests/fixtures-private/sotsb/dosbox-v1.3/README.md`. Test saves: `tools/scripts/sotsb_test_save.py` ($4BF2, the
   disk, the map, the position, cells; SotSB saves no script bytes, so a save cannot point a vector at test code).
+
+## Pools of Darkness (v1.10)
+
+The same kit for PoD (s175; `survey-pod.md` sections 3, 5, 7). Game folder: the unpacked v1.10 files
+(`GOLDBOX_POD_DIR`); GAME.OVR offsets, overlay units as in the `pod110` Ghidra project (unit = OVR offset minus the
+unit's file offset, e.g. `tpov_0040` starts at OVR 0x246); DS = image paragraph 0x9E7.
+
+**Cells** (all DS offsets; read from the run loop, the dispatcher, LOADCHAR, the IF handler and the area loop):
+
+| Cell | DS | Where it was read |
+|---|---|---|
+| ECL run loop | entry `tpov_0040:290d` (OVR 0x2B53), arg = start PC | `PC = arg; DS:7DE6 = 0; while !7DE6 && !8814 && !C594 { B024 = B025; B025 = buf[PC]; dispatch }` |
+| Hook site | `tpov_0040:2938` (OVR **0x2B7E**): `A0 25 B0 A2 24 B0` (mov al,[B025]; mov [B024],al) | first instruction pair of the loop body |
+| PC | 880A (word) | loop |
+| Script buffer | far ptr 87FC; byte at VM address A = `buf + A - 0x8000` | loop, loader OVR 0x65EB |
+| Opcode / previous opcode | B025 / B024 | loop; dispatcher OVR 0x28CB compares B025 |
+| Compare flags | B01E–B023 (= ≠ < > ≤ ≥), one byte each | IF handler OVR 0xE2B: `B01D + (op − 0x15)` |
+| Running script id | C580 | area loop `tpov_0040:2a30` |
+| Vectors | 8800–8809 (5 words; roles as PoR's `[?]`: the area loop runs 8808 once on entry, 8802 after a step, 8800 per turn of its loop; 8804/8806 not seen) | filled by the script init OVR 0x67AC (survey 3.1); used in the area loop `tpov_0040:2a30` |
+| Run stop flags | 7DE6 (presumably set by EXIT `[?]` handler not read), 8814, C594 | loop |
+| Game mode | 880C (3 or 4), 880D | survey 3.3; area loop sets 880C = 4, 3 when global byte 0x21 = 0 |
+| 880E | non-zero: the area loop starts script 4; presumably the demo flag `[?]` | area loop |
+| Position | A9F3 x, A9F4 y, A9F5 facing, A9F6/A9F7 view bytes | survey 3.3 |
+| Wall set | A9F8 (word), A9FA (word, `[?]`) | survey 5 |
+| Global area | far ptr 87F8, 1,024 bytes, cell = VM address − 1 | survey 3.3 |
+| Party list head | far ptr 9CF2; next = record + 0x1E3 | LOADCHAR OVR 0x49F |
+| Current member | far ptr 9CEE (= the VM's record window $0401–$05FE) | LOADCHAR |
+| Effects list | record + 0x143 (far ptr); node 9 bytes, next at +5 | effect walk OVR 0x6F47; dump = `.EFX` bytes 0–4 |
+| Items list | record + 0x1A7 (far ptr); item 63 bytes, next at +0x2A | dump = `.THG` bytes but the pointer |
+
+- **Script id on load.** The area loop (`tpov_0040:2a30`) starts the script whose id is in **global byte 0x15 (VM
+  $0016)**; 0 gives script 16 (city of Phlan), or 4 when DS:880E is non-zero (the demo `[?]`). So survey section 5's open "how the script id comes
+  back" is closed: $0016 is the running script's id (written back after each run), not only NEWECL's "previous id".
+- **Hook.** `tools/scripts/pod_dosbox_game.py GAMEDIR OUTDIR --trace` replaces the 6 bytes at OVR 0x2B7E with
+  `CD 65 90 90 90 90` (**INT 65h**, not SotSB's 66h: the root sound unit (image 0x6D78) and the SND.COM drivers use
+  INT 66h; nothing in GAME.EXE, GAME.OVR or the drivers uses INT 65h) and builds `ECLTRACE.COM` from
+  `tools/dosbox/ecltrace_pod.s` into the copy. The same script writes POOL4.CFG and patches the journal-word question.
+- **POOL4.CFG** (written by STARTUP.EXE; START.BAT runs STARTUP, SND, CONTROL; CONTROL runs `vace INTRO 1`, GAME.EXE
+  and `vace FINAL 1`). Captured from STARTUP with the answers 6, 1, 3, default, default: 81 bytes of CRLF lines `6`
+  (sound: 1 Sound Blaster, 2 AdLib, 3 Tandy EX/TX/SX/HX, 4 Tandy SL/TL, 5 PC, 6 silent), `E` (graphics; T/V for
+  Tandy/VGA `[?]` not checked), `N` (input: neither; joystick/mouse letters `[?]`), `C:\SAVE\`, `C:\SECRET\SAVE\` (the
+  Silver Blades save path for the character transfer), `F`, fourteen `0` (joystick calibration `[?]`). STARTUP
+  does not create the SAVE folder; the script does and copies slot A into it. GAME.EXE runs directly (no intro).
+- **Journal word.** Unit `tpov_0049` (entry OVR 0x3603, prompt strings at OVR 0x35B5): after the typed word is
+  compared with the answer (StrCmp of DS:7EEE and DS:7DEE), `je` at OVR 0x37F6 (`tpov_0049:02e7`) becomes `jmp` and the final
+  `jne` at OVR 0x380F (`tpov_0049:0300`) two NOPs, so any word is accepted on the first try. The question is still shown. The command-line
+  switches from Simeon Pilgrim's posts were not tried.
+- **Handler output.** `E pppp oo ff ss mm` (PC, opcode at PC, flags as bits 0–5 in = ≠ < > ≤ ≥ order, C580, and
+  880C in the SotSB disk byte's place: PoD has one disk). Before the session's first instruction one dump:
+  `B:` 26 bytes (880D 880C A9F3–A9F7 A9F8 A9F9 A9FA A9FB C580 8800–8809 7DE6 8814 C594 880E), `Gaaaa:` the global
+  area in 16 lines of 64 bytes (aaaa = VM address of the line's first byte, 0001, 0041, …), per member `Cnn:oooo:`
+  the 510-byte record in 64-byte lines, `Unn` for the current member, `Fnn:` effects, `Inn:` items, then `Z`.
+  `P:` + A9F3–A9F7 before an `E` line whenever they changed. List walks stop after 16 members / 64 nodes (guards
+  only). No `Q:` line (SotSB's stitched-area cells do not exist here).
+- **Dump checked** against the files (s175, every trace): `G` = the PTY's first 1,024 bytes, except **$00C6**, which
+  the load path sets to the map id before the first instruction when the save has $0016 ≠ 0 (16 or 17 in the test
+  saves; it is 0 in the shipped slot A) `[?]` which routine. Each `C` record = `CHRDATAn.SAV` except the far pointers
+  (0x143 effects, 0x1A7/0x1AB/0x1AF/0x1B3, 0x1CF or 0x1D7, 0x1E3 next) and byte 0x1FA (members 4 and 5) `[?]`;
+  `F` = `.EFX` (count and bytes 0–4), `I` = `.THG` (count and bytes but 0x2A–0x2D). Every `E` line's opcode equals
+  the byte at PC in ECL1.DAX block `ss` (1,163 instructions, both NEWECL traces included): C580 is the running
+  script id. The OVR offsets above were mapped to units with `retrore address-map --export pod110.export
+  GAME.OVR@OFFSET`.
+- **Overland.** In script 17 the `P:` x and y do not change while the party moves: the overland position is global
+  bytes 0x24/0x25 (**$0025/$0026**). The step `tpov_0068:0664` in game mode 3 (unless global byte 0x02 = 0xFF) calls
+  `tpov_0068:0153`: $0017/$0018 := $0025/$0026, then x += DS:3EAC[facing], y += DS:3EB5[facing] (the 8-way tables
+  `0 1 1 1 0 -1 -1 -1 0` / `-1 -1 0 1 1 1 0 -1 0`), x clamped to 0-37 and y to 0-14, then drawing (`tpov_00ff:0000`).
+  The arrow sets the facing (DS:A9F5, which the `P:` lines do show; scripts read it as $0023).
+- **Recording.** `tools/scripts/pod_trace_record.sh NAME :N [SAVEDIR] -- KEYS` (boot keys in its header; one
+  traced copy per run; `MACHINE=ega CYCLES=10000`); test saves from `tools/scripts/pod_test_save.py` (writes global
+  bytes, position, mode and wall set into a copy of SAVGAMA.PTY; slot A's CHRDATA files are kept). A run without
+  random rolls repeats byte for byte (the temple trace re-recorded identically). Traces, keys and saves:
+  `tests/fixtures-private/pod/dosbox-v1.10/README.md`. `tools/scripts/ecl.py dis GAMEDIR 1 BLOCK --vm pod`
+  disassembles the scripts (PoD table, CLRTEXT_EXIT 0x23 as a terminator; `check --vm pod` decodes all 56 blocks with 0 errors and 0 unhandled opcodes: 33,721 instructions, 5,510 strings, the survey's figures).
 
 ## Stack residue probe
 
@@ -299,7 +372,7 @@ side byte [bp−0x76], the range word [bp−0x78]. Patch the test copy's GAME.OV
 = true` and a `[log] logfile` in `CONF_EXTRA`. Breath fights: `cotab_test_save.py COPY COPY/SAVE E --script 82 --pos
 0,0,0 --code 0x9D80=09000001e64b0b00350001003524 --vector 4=0x9D80 --cell 0x7EC6=100` (one Black Dragon, monster 53
 of MON1; `…0b003c0001003c24` for the Dracolich, 60); Load, Begin, then Done > Guard (`d`, `g`) for every member: the
-dragon closes and breathes within three or four rounds. Results: `cotab-spells.md` §15 step 5.
+dragon closes and breathes within three or four rounds. Results: `cotab-spells.md` section 15 step 5.
 
 ## Aim residue probe (PoR and Curse)
 
@@ -336,7 +409,7 @@ start routine returns; the trap's and the hooks' own frames land below SP, so a 
 word from the plain probe). The probe `coneprobe_cotab.s` now also dumps the 160 bytes under the cone's frame (`S`
 line): dead frames there name the last routines by their return addresses. Start path in DOSBox-X (the title menu
 must be answered, or D starts the demo): space ×3, `p`, any letter and Return (the code wheel), `l`, the slot, `b`.
-Result: `cotab-spells.md` §15 step 5.
+Result: `cotab-spells.md` section 15 step 5.
 
 ## Item handler frame probe (Curse)
 
@@ -348,7 +421,7 @@ GAME.OVR at 0x28B6A: `8B 16 22 65` → `CD 66 90 90` (the handler redoes the loa
 debug port e9 = true\n[log]\nlogfile = LOG' dosbox_xvfb.sh start :N COPY $'IPROBE\nSTART'`. A member's items for the
 test: `SAVE/CHRDATA1.SWG` = MON3ITM.DAX block 24 record 0 (the Ioun Stone, +0x3E = 0x88) with the next pointer
 +0x2A..+0x2D and the readied byte +0x34 zeroed. Keys: View `v`, Items `i`, Ready `r` on the lit first row. Measured
-s125 (`MACHINE=ega CYCLES=20000`; save A for the start menu, the area menu and the camp, the `cotab-after-combat.md` §8
+s125 (`MACHINE=ega CYCLES=20000`; save A for the start menu, the area menu and the camp, the `cotab-after-combat.md` section 8
 save E for the fight and the loot): start menu 3A2E, area menu 3A0E, camp 3A3A, fight View 39F8, fight Use 3B34, loot
 View 37D2; s127: the shop's View 39AA, the temple's View 39B8, the hall's View 38E6. The resident probe does not move the program's stack (the values are offsets in its own stack segment).
 
@@ -469,7 +542,7 @@ both sides show the saved ones (the Client re-reads them, Load 0x1FBEE).
 
 ## Audio captures
 
-Sound checks (`sound.md` §2.4, §3) record each side from its own PulseAudio null sink with `parec`: DOSBox-X through
+Sound checks (`sound.md` sections 2.4, 3) record each side from its own PulseAudio null sink with `parec`: DOSBox-X through
 `dosbox_xvfb.sh` (PC speaker, or `[speaker] tandy=on` with `POOL.CFG` line 2 = T for Tandy; `machine=pcjr` plays the
 early SN76496 chip), the Client with `client_xvfb.sh audio`, same save and seed. Where no sink is wanted, SDL's dummy
 audio driver plus DOSBox-X's own mixer WAV capture (F12+W) gives the samples. Compare edges and pulse lengths in the

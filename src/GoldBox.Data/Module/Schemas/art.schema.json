@@ -68,6 +68,54 @@
         "null"
       ]
     },
+    "format": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "paletteRange": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "egaFallback": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "paletteTail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "delta": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "baseFrame": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "loopFrame": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "source": {
       "type": [
         "object",

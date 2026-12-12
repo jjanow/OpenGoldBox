@@ -316,7 +316,7 @@ public sealed record ArtFrame
     public int X { get; init; }
     public int Y { get; init; }
     /// <summary>The animation wrapper's delay, in units of 100 ms (PoR's menu routine 0x2CC8C, por-art-formats.md
-    /// section 3), when the block is an animation.</summary>
+    /// section 3), when the block is an animation. PoD: the frame's delay byte (unit not traced, docs/re/pod-art.md).</summary>
     public uint? Delay { get; init; }
     /// <summary>The DOS header's CGA colour map (8 bytes), kept for the round trip.</summary>
     public byte[]? Cga { get; init; }
@@ -345,6 +345,24 @@ public sealed record ArtDocument
     /// art, section 10). Null: the variant's own layout (PoR's Amiga art).
     /// </summary>
     public string? Layout { get; init; }
+    /// <summary>
+    /// A 256-colour block's layout on disk, for the round trip (PoD, docs/re/pod-art.md): <c>vga-still</c>,
+    /// <c>vga-animation</c> or <c>font</c>. Null: the EGA layout of PoR, Curse and SotSB.
+    /// </summary>
+    public string? Format { get; init; }
+    /// <summary>256-colour art: the first and last entry of the 256-entry screen palette the asset owns (its PNG holds
+    /// them there; the pixels are screen indices and may use colours outside the range).</summary>
+    public int[]? PaletteRange { get; init; }
+    /// <summary>256-colour art: the EGA colour the EGA / Tandy modes draw colour <c>paletteRange[0]</c> + i with.</summary>
+    public int[]? EgaFallback { get; init; }
+    /// <summary>PoD: the bytes after the EGA remap that the loaders skip (4, or 32 in the 8X8D1 wall tiles) <c>[?]</c>.</summary>
+    public byte[]? PaletteTail { get; init; }
+    /// <summary><c>xor</c>: every frame but <see cref="BaseFrame"/> is stored as its XOR against the base frame.</summary>
+    public string? Delta { get; init; }
+    /// <summary>PoD animations: the frame stored whole, which the others are XOR deltas against.</summary>
+    public int? BaseFrame { get; init; }
+    /// <summary>PoD animations: the frame the animation goes on from after its last.</summary>
+    public int? LoopFrame { get; init; }
     public SourceRef? Source { get; init; }
 
     /// <summary>The module-relative path of an art resource without extension (<c>art/dos/cpic/3/12</c>).</summary>

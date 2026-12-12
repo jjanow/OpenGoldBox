@@ -36,11 +36,13 @@ public static class PorRoundTrip
     /// <summary>
     /// Checks <paramref name="module"/> against <paramref name="game"/>'s files. A game whose importer does not carry
     /// <c>ITEMS</c> yet (Curse: <see cref="Cotab.CotabImporter"/>) skips that check; Curse's shipped saves are checked
-    /// through <see cref="Cotab.CotabEngineSave"/>.
+    /// through <see cref="Cotab.CotabEngineSave"/>. <paramref name="art"/> false skips the art blocks (PoD's import has
+    /// no art yet).
     /// </summary>
-    public static RoundTripReport Check(DaxGameDirectory game, GameModule module)
+    public static RoundTripReport Check(DaxGameDirectory game, GameModule module, bool art = true)
     {
-        bool por = game.Game == GameProfiles.Por;
+        bool por = game.Game == GameProfiles.Por, pod = game.Game == GameProfiles.Pod;
+        var itemCodec = pod ? PorRecordFields.PodItem : PorRecordFields.Item;
         var r = new RoundTripReport();
         var m = module.Modules.Main;
         // The module's bank of a kind: the disk when the VM profile banks it, else 0 (SotSB's monsters, always MON1).
@@ -101,14 +103,15 @@ public static class PorRoundTrip
             Compare($"MON{d}CHA block {e.Id}", doc?.Raw, b, "MONCHA");
             if (doc is not null)
                 Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature
-                    : game.Game == GameProfiles.Sotsb ? PorRecordFields.SotsbCreature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
+                    : game.Game == GameProfiles.Sotsb ? PorRecordFields.SotsbCreature
+                    : pod ? PorRecordFields.PodCreature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
             Compare($"MON{d}CHA block {e.Id} via GameModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
         Each("MON{0}ITM.DAX", (d, _, e, b) =>
         {
             var doc = Read<RecordListDocument>(ResourceKey.ItemList(Bank("itemList", d), e.Id));
             Compare($"MON{d}ITM block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "MONITM");
-            List($"MON{d}ITM block {e.Id}", doc, PorRecordFields.Item);
+            List($"MON{d}ITM block {e.Id}", doc, itemCodec);
             var mon = module.Monster(d, e.Id);
             Compare($"MON{d}ITM block {e.Id} via GameModule", mon is null ? null : [.. mon.Items.SelectMany(x => x)], b, "MONITM (engine)");
         });
@@ -124,11 +127,18 @@ public static class PorRoundTrip
         {
             var doc = Read<RecordListDocument>(ResourceKey.TreasureList(Bank("treasureList", d), e.Id));
             Compare($"ITEM{d} block {e.Id}", doc is null ? null : PorModuleCodec.Block(doc), b, "ITEM");
-            List($"ITEM{d} block {e.Id}", doc, PorRecordFields.Item);
+            List($"ITEM{d} block {e.Id}", doc, itemCodec);
             var list = module.TreasureList(d, e.Id);
             Compare($"ITEM{d} block {e.Id} via GameModule", list is null ? null : [.. list.SelectMany(x => x)], b, "ITEM (engine)");
         });
-        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb) && game.Find("ITEMS") is { } items)
+        // PoD's item templates (ITEM0 block 1, Pod.PodImporter.ItemTemplatesPath).
+        if (game is PodGameDirectory podDir && podDir.ItemTemplates() is { } templates)
+        {
+            var doc = m.File(Pod.PodImporter.ItemTemplatesPath) is { } tp ? ModuleJson.Read<RecordListDocument>(tp) : null;
+            Compare("ITEM0 block 1", doc is null ? null : PorModuleCodec.Block(doc), templates, "ITEM0");
+            List("ITEM0 block 1", doc, itemCodec);
+        }
+        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -136,8 +146,22 @@ public static class PorRoundTrip
             foreach (var t in doc?.Types ?? [])
                 Fields($"ITEMS type {t.Type}", PorRecordFields.ItemType, t.Fields, t.Raw);
         }
+        // ---- PoD's sound data: every MUSIC.DAX / ZOUNDS.DAX block from audio/dos (PodSound; sound.md section 11) ----
+        if (pod)
+        {
+            var sound = m.File(Pod.PodSoundDocument.RelativePath) is { } sp ? ModuleJson.Read<Pod.PodSoundDocument>(sp) : null;
+            var files = sound is null ? [] : sound.Songs.Concat(sound.Effects).Concat(sound.Driver is { } d ? [d] : []).ToList();
+            foreach (var name in new[] { "MUSIC.DAX", "ZOUNDS.DAX" })
+                if (game.Dax(name) is { } f)
+                    foreach (var e in f.Entries)
+                    {
+                        var sf = files.FirstOrDefault(x => x.Container == name && x.Block == e.Id);
+                        var rebuilt = sf is not null && m.File(sf.File) is { } fp ? Pod.PodSound.Restore(sf, File.ReadAllBytes(fp)) : null;
+                        Compare($"{name[..^4]} block {e.Id}", rebuilt, f.Decode(e), "SOUND");
+                    }
+        }
         // ---- art: every block of every art DAX file, as bytes and as the engine's pictures ----
-        foreach (var path in Directory.EnumerateFiles(game.Root).Order(StringComparer.Ordinal))
+        foreach (var path in art ? Directory.EnumerateFiles(game.Root).Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
         {
             var file = Path.GetFileName(path).ToUpperInvariant();
             if (!file.EndsWith(".DAX", StringComparison.Ordinal) || PorImporter.IsNotArt(file[..^4]))
@@ -251,6 +275,32 @@ public static class PorRoundTrip
             .ToDictionary(f => Path.GetFileName(f).ToUpperInvariant(), f => f, StringComparer.Ordinal);
         foreach (var (file, path) in gameFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
+            if (Pod.PodSaveGame.SlotOfFile(file) is { } podSlot)
+            {
+                // PoD's SAVGAMx.PTY: the engine save writes back the .PTY, the member files and the slot's vault.
+                var podJson = module.SaveFolder is { } psf ? Path.Combine(psf, PorEngineSave.FileName(podSlot)) : null;
+                if (podJson is null || !File.Exists(podJson))
+                {
+                    r.Count("ENGINE SAVE");
+                    r.Mismatches.Add($"engine save of {file}: missing in the module");
+                    continue;
+                }
+                var podRebuilt = Pod.PodEngineSave.ToOriginalFiles(PorEngineSave.Read(podJson));
+                foreach (var (name, bytes) in podRebuilt)
+                    Compare($"engine save {Path.GetFileName(podJson)} → {name}", bytes,
+                        gameFiles.TryGetValue(name, out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
+                var podPty = File.ReadAllBytes(path);
+                if (podPty.Length == Pod.PodSaveGame.Size)
+                {
+                    IEnumerable<string> expected = new Pod.PodSaveGame(podPty).PartyFileStems.SelectMany(stem =>
+                        new[] { Pod.PodSaveGame.RecordExtension, Pod.PodSaveGame.ItemExtension, Pod.PodSaveGame.EffectExtension }
+                            .Select(ext => stem + ext));
+                    foreach (var name in expected.Append(Pod.PodVault.FileName(podSlot)))
+                        if (gameFiles.ContainsKey(name) && !podRebuilt.Any(f => f.Name == name))
+                            r.Mismatches.Add($"engine save {Path.GetFileName(podJson)}: {name} not written back");
+                }
+                continue;
+            }
             if (!(file.StartsWith("SAVGAM", StringComparison.Ordinal) && file.EndsWith(".DAT", StringComparison.Ordinal)
                   && file.Length == "SAVGAMA.DAT".Length && file[6] is >= 'A' and <= 'J'))
                 continue;

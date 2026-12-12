@@ -167,15 +167,44 @@ COTAB_UNHANDLED_NAME = {0x1F: "UNDEF1F", 0x41: "OP_41"}
 COTAB_SKIP = {k: v for k, v in SOTSB_SKIP.items() if k != 0x41}
 
 
+# Pools of Darkness v1.00-v1.10 (docs/re/survey-pod.md 3.4-3.5; GAME.OVR v1.10 offsets): SotSB's rows with PoD's
+# changes. TREASURE is variadic (3 money amounts + count, then that many item ids); 0x31 is an HMENU variant.
+# IF-skip: survey-pod.md 3.4 (0x15, 0x25-0x27, 0x2B, 0x31 opcode byte only; 0x34 and 0x36 one operand).
+POD_OPS = dict(SOTSB_OPS)
+POD_OPS.update({
+    0x0C: ("SETUPMON", ("monster", "distance", "picture", "aee8"), None),
+    0x1D: ("WAITKEY", (), None),
+    0x1F: ("JOURNAL", ("entry",), None),
+    0x21: ("LOADFILES", ("map", "walldef"), None),
+    0x22: ("YESNO", (), None),
+    0x23: ("CLRTEXT_EXIT", (), None),
+    0x27: ("TREASURE", ("platinum", "gems", "jewelry", "count"), "treasure"),
+    0x29: ("NOP29", (), None),
+    0x2B: ("HMENU", ("dst", "count"), "hmenu"),
+    0x2C: ("SOUND", ("sound",), None),
+    0x31: ("HMENUWIN", ("dst", "count"), "hmenu"),
+    0x37: ("FINDCHAR", ("name", "dst"), None),
+    0x3C: ("PROTECT", ("unknown",), None),
+})
+POD_UNHANDLED_NAME = {}
+POD_SKIP = dict(SOTSB_SKIP)
+for _o in (0x15, 0x25, 0x26, 0x27, 0x2B, 0x31, 0x1D, 0x22, 0x23, 0x29):
+    POD_SKIP.pop(_o, None)
+POD_SKIP.update({0x0C: 4, 0x1F: 1, 0x21: 2, 0x2C: 1, 0x34: 1, 0x36: 1, 0x37: 2, 0x3C: 1})
+
+
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por", "sotsb" or "cotab")."""
-    global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME
+    """Switch the module's tables to another dialect ("por", "sotsb", "cotab" or "pod")."""
+    global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS
     if name == "sotsb":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
     elif name == "cotab":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, COTAB_OPS, COTAB_SKIP, COTAB_UNHANDLED_NAME
+    elif name == "pod":
+        BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, POD_OPS, POD_SKIP, POD_UNHANDLED_NAME
+        TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (handler OVR 0x26F4)
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb, cotab)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab, pod)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -285,7 +314,7 @@ class Insn:
         fixed = spec[1]
         if i < len(fixed):
             return fixed[i]
-        return {"menu": "choice", "hmenu": "choice", "on": "target"}[spec[2]]
+        return {"menu": "choice", "hmenu": "choice", "on": "target", "treasure": "item"}[spec[2]]
 
 
 def decode_insn(b, off):
@@ -305,7 +334,7 @@ def decode_insn(b, off):
         sizes.append(o.size)
         p += o.size
     if var:
-        cnt_op = ins.operands[2 if var == "menu" else 1]
+        cnt_op = ins.operands[{"menu": 2, "treasure": 3}.get(var, 1)]
         if cnt_op.type != 0:
             # The handler reads the count through the value getter; a memory/16-bit count
             # cannot be decoded statically.

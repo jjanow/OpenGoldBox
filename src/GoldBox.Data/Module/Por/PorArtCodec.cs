@@ -69,9 +69,11 @@ public static class PorArtCodec
     }
 
     /// <summary>The frames of an art document whose JSON is at <paramref name="jsonPath"/>, or null for a raw block.</summary>
+    /// <remarks>A 256-colour document (<see cref="ArtDocument.Format"/> set, PoD) is not EGA frames: null (read it with
+    /// <see cref="Pod.PodArtImport"/>).</remarks>
     public static IReadOnlyList<DaxPicture>? ReadFrames(ArtDocument doc, string jsonPath)
     {
-        if (doc.Frames is not { } frames)
+        if (doc.Frames is not { } frames || doc.Format is not null)
             return null;
         var rel = jsonPath[..^".json".Length];
         var list = new List<DaxPicture>(frames.Count);
@@ -100,6 +102,8 @@ public static class PorArtCodec
     {
         if (doc.Raw is { } raw)
             return raw;
+        if (doc.Format is not null)
+            return Pod.PodArtImport.Block(doc, jsonPath);
         var frames = ReadFrames(doc, jsonPath)!;
         return doc.Animation ? DaxPicture.EncodeAnimation(frames) : frames[0].Encode();
     }

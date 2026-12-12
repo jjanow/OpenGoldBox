@@ -124,11 +124,14 @@ public static class PorModuleCodec
 
     // ---- item types (§11) ------------------------------------------------------------------------------------------
 
-    /// <summary>The <c>ITEMS</c> file → item types: 2-byte header (never read by the program), then 128 × 16.</summary>
-    public static ItemTypesDocument ItemTypes(byte[] file)
+    /// <summary>
+    /// The <c>ITEMS</c> file → item types: <paramref name="headerSize"/> bytes of header (PoR's 2, never read by the
+    /// program; PoD's file has none: 2,048 bytes read whole), then 16-byte entries.
+    /// </summary>
+    public static ItemTypesDocument ItemTypes(byte[] file, int headerSize = 2)
     {
         var codec = PorRecordFields.ItemType;
-        int size = codec.RecordSize, head = Math.Min(2, file.Length);
+        int size = codec.RecordSize, head = Math.Min(headerSize, file.Length);
         int whole = (file.Length - head) / size * size;
         var types = new List<ItemTypeDocument>();
         for (int k = 0; k < whole; k += size)

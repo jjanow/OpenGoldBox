@@ -76,7 +76,17 @@ public sealed record ExperienceDocument : IRulesDocument
     public required int DsOffset { get; init; }
     /// <summary>Classes 0..7 (0 cleric, 1 druid, 2 fighter, 3 paladin, 4 ranger, 5 magic-user, 6 thief, 7 monk).</summary>
     public required List<ExperienceClass> Classes { get; init; }
+    /// <summary>PoD: the experience per level past the table's last level (levels 12..40 = level 11's + (level − 11) ×
+    /// the class's increment; <c>tpov_0102:12d1</c>); null for the games that table every level.</summary>
+    public ExperienceIncrements? Increments { get; init; }
     public SourceRef? Source { get; init; }
+}
+
+/// <summary>Signed dwords per class from <see cref="DsOffset"/> (class × 4).</summary>
+public sealed record ExperienceIncrements
+{
+    public required int DsOffset { get; init; }
+    public required int[] PerLevel { get; init; }
 }
 
 public sealed record ExperienceClass

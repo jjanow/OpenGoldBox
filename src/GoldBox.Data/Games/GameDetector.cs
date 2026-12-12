@@ -56,9 +56,12 @@ public static class GameDetector
             return new GameDetection(null, null, $"{folder} mixes games' files: " +
                 string.Join("; ", signs.Select(kv => $"{kv.Key.Title} ({string.Join(", ", kv.Value)})")));
         var (game, why) = signs.First();
-        string? release = exe is null ? null : game.KnownReleases.GetValueOrDefault(Convert.ToHexStringLower(SHA256.HashData(exe)));
+        byte[]? releaseExe = game.ReleaseFile == "START.EXE" ? exe
+            : files.TryGetValue(game.ReleaseFile, out var releasePath) ? File.ReadAllBytes(releasePath) : null;
+        string? release = releaseExe is null ? null
+            : game.KnownReleases.GetValueOrDefault(Convert.ToHexStringLower(SHA256.HashData(releaseExe)));
         return new GameDetection(game, release, $"{game.Title}: {string.Join(", ", why)}" +
-                                                (release is null ? " (release not known by its START.EXE)" : $" (v{release})"));
+                                                (release is null ? $" (release not known by its {game.ReleaseFile})" : $" (v{release})"));
     }
 
     /// <summary>

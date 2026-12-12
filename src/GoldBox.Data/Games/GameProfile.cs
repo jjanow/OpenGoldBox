@@ -35,13 +35,16 @@ public sealed record GameProfile
     /// <summary>The creature record (party member and monster) in bytes.</summary>
     public required int RecordSize { get; init; }
 
-    /// <summary>The size of <c>SAVGAMx.DAT</c>.</summary>
+    /// <summary>The size of the save file (<c>SAVGAMx.DAT</c>; PoD's <c>SAVGAMx.PTY</c>).</summary>
     public required int SaveSize { get; init; }
 
     /// <summary>The script a new game starts with and its disk (null where the program's start-up picks it itself).</summary>
     public (int Script, int Disk)? NewGameStart { get; init; }
 
-    /// <summary>START.EXE's SHA-256 per known release (recorded as the module's <c>source.release</c>; never a gate).</summary>
+    /// <summary>The program file whose hash names the release (START.EXE; PoD has none and uses GAME.EXE).</summary>
+    public string ReleaseFile { get; init; } = "START.EXE";
+
+    /// <summary><see cref="ReleaseFile"/>'s SHA-256 per known release (recorded as the module's <c>source.release</c>; never a gate).</summary>
     public IReadOnlyDictionary<string, string> KnownReleases { get; init; } = new Dictionary<string, string>();
 
     /// <summary>True when <c>goldbox-import</c> can turn a folder of this game into a module.</summary>
@@ -115,7 +118,33 @@ public static class GameProfiles
         Importable = true,
     };
 
-    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb];
+    /// <summary>
+    /// Pools of Darkness (DOS v1.10; docs/re/survey-pod.md): detected, its scripts decode (<c>ecl-pod-1.10</c>);
+    /// <c>goldbox-import pod</c> writes the records part (<see cref="Module.Pod.PodImporter"/>, content only). Importable
+    /// stays false: it lists the game in the Client's library (MainMenuScreen.Listed, whose tests then fail) while the
+    /// module has no art and does not play.
+    /// </summary>
+    public static GameProfile Pod { get; } = new()
+    {
+        Id = "pod",
+        Title = "Pools of Darkness",
+        Vm = EclProfiles.Pod110Name,
+        Disks = 1,                 // one file per kind, digit fixed (ECL1, GEO1, WALLDEF1; survey section 1)
+        ConfigFile = "POOL4.CFG",  // STARTUP.EXE writes it; an unpacked folder has none until setup runs
+        // What PoD ships and Treasures of the Savage Frontier (the same engine generation) does not: the VACE intro and
+        // ending, the loose music files, the setup's config.
+        MarkerFiles = ["INTRO.BMA", "FINAL.BMA", "VACE.EXE", "P1.SMS", "POOL4.CFG"],
+        RecordSize = 0x1FE,
+        SaveSize = 1364,           // SAVGAMx.PTY: the global area, position, modes, party file names (survey section 5)
+        ReleaseFile = "GAME.EXE",  // no START.EXE: START.BAT runs STARTUP, SND.COM, CONTROL
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["35ad635e558852925b7028a921aacafc2df8e84be24a8a1136c6267471948d69"] = "1.10",
+        },
+        Importable = false,
+    };
+
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod];
 
     /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
     public static GameProfile? ById(string? id) =>

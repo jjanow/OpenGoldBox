@@ -92,10 +92,12 @@ internal sealed class DaxImport
     /// <summary>
     /// <c>records/</c>: the monsters with their item and effect lists, and the placed treasure, banked by disk. A
     /// monster whose block is not <paramref name="creature"/>'s size (or every monster, without a field set) is kept
-    /// raw only, with a note.
+    /// raw only, with a note. <paramref name="item"/> is the item record of the lists (PoR's 63 bytes by default; PoD's
+    /// 17-byte <see cref="PorRecordFields.PodItem"/>).
     /// </summary>
-    public void Records(RecordFieldCodec? creature)
+    public void Records(RecordFieldCodec? creature, RecordFieldCodec? item = null)
     {
+        item ??= PorRecordFields.Item;
         int rawOnly = 0;
         // A kind the VM profile does not bank (SotSB's monsters: always MON1) is keyed under bank 0, as GameModule reads it.
         int Bank(string kind, int d) => Game.VmProfile.BankedKinds.Contains(kind) ? d : 0;
@@ -112,7 +114,7 @@ internal sealed class DaxImport
                 foreach (var e in itm.Entries)
                 {
                     ModuleJson.Write(Out(ResourceKey.ItemList(Bank("itemList", d), e.Id).RelativePath(".json")),
-                        PorModuleCodec.RecordList(itm.Decode(e), PorRecordFields.Item, new SourceRef { Container = $"MON{d}ITM.DAX", Block = e.Id }));
+                        PorModuleCodec.RecordList(itm.Decode(e), item, new SourceRef { Container = $"MON{d}ITM.DAX", Block = e.Id }));
                     Report.ItemLists++;
                 }
             if (spc is not null)
@@ -147,7 +149,7 @@ internal sealed class DaxImport
                 {
                     var block = treasure.Decode(e);
                     ModuleJson.Write(Out(ResourceKey.TreasureList(Bank("treasureList", d), e.Id).RelativePath(".json")),
-                        PorModuleCodec.RecordList(block, PorRecordFields.Item, new SourceRef { Container = $"ITEM{d}.DAX", Block = e.Id }));
+                        PorModuleCodec.RecordList(block, item, new SourceRef { Container = $"ITEM{d}.DAX", Block = e.Id }));
                     Report.TreasureLists++;
                     if (itmIds.Contains(e.Id))
                     {
