@@ -38,7 +38,7 @@ The main menu, the Client's first screen: pick a game, add games, move character
 
 ## Status
 
-**3.1: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
+**3.2: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
 introduction to the ending, with the character manager and the quality-of-life options, all reached from one main
 menu that finds your games (3.1). Later Gold Box games follow one at a time, each in its own release (Pools of
 Darkness next).
