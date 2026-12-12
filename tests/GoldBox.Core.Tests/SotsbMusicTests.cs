@@ -248,4 +248,34 @@ public class SotsbMusicTests
         Assert.False(p.Playing);
         Assert.False(p.Driver.Installed);
     }
+
+    /// <summary>
+    /// The CMS in stereo (s171): the driver puts each channel on one side through its amplitude nibbles (low = left, as
+    /// DOSBox-X's Game Blaster plays them), so the two sides differ; their mean is the mono render scaled by the
+    /// stereo gain. The other devices are mono: the same on both sides, equal to the mono render.
+    /// </summary>
+    [SotsbTheory]
+    [InlineData(SotsbMusicDevice.Cms)]
+    [InlineData(SotsbMusicDevice.Innovation)]
+    public void The_stereo_render_is_the_mono_render_split_by_side(SotsbMusicDevice device)
+    {
+        var mono = new SotsbMusicPlayer(Image.Value, device);
+        var stereo = new SotsbMusicPlayer(Image.Value, device);
+        mono.Start();
+        stereo.Start();
+        int n = 44100 * 4;
+        var m = new float[n];
+        var l = new float[n];
+        var r = new float[n];
+        mono.Render(m);
+        stereo.Render(l, r);
+        float scale = device == SotsbMusicDevice.Cms ? SotsbMusicPlayer.CmsGain / SotsbMusicPlayer.CmsStereoGain : 1;
+        for (int i = 0; i < n; i++)
+            Assert.True(Math.Abs((l[i] + r[i]) / 2 * scale - m[i]) < 1e-4, $"sample {i}");
+        double diff = Math.Sqrt(Enumerable.Range(0, n).Average(i => (double)(l[i] - r[i]) * (l[i] - r[i])));
+        if (device == SotsbMusicDevice.Cms)
+            Assert.True(diff > 0.05, $"sides differ by {diff}");
+        else
+            Assert.Equal(0, diff);
+    }
 }

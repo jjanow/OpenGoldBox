@@ -65,6 +65,32 @@ public sealed class SotsbProgramImportTests
     }
 
     [SotsbFact]
+    public void Items_types_with_bit_7_that_no_record_uses()
+    {
+        // ITEMS types 60, 67, 87, 88, 94 and 101 carry byte 7 bit 7 (s170) but no item record of the data has them (s171):
+        // every block of ITEM1–3 (placed treasure) and MON1ITM (monster items), 63-byte records, type +0x2E.
+        int[] unused = [60, 67, 87, 88, 94, 101];
+        var dir = SotsbData.Dir!;
+        var items = File.ReadAllBytes(Directory.EnumerateFiles(dir)
+            .First(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase)));
+        Assert.All(unused, t => Assert.NotEqual(0, items[2 + 16 * t + 7] & 0x80));
+        var used = new HashSet<int>();
+        foreach (var f in Directory.EnumerateFiles(dir, "*.DAX").Where(f =>
+                     Path.GetFileName(f).ToUpperInvariant() is var n && (n.StartsWith("ITEM") || n.StartsWith("MON1ITM"))))
+        {
+            var d = GoldBox.Data.Dax.DaxFile.Open(f);
+            foreach (var e in d.Entries)
+            {
+                var b = d.Decode(e);
+                for (int i = 0; i + 0x3F <= b.Length; i += 0x3F)
+                    used.Add(b[i + 0x2E]);
+            }
+        }
+        Assert.Contains(8, used); // a mace: the scan reads records
+        Assert.Empty(unused.Where(used.Contains));
+    }
+
+    [SotsbFact]
     public void The_combat_map_tables_sit_where_their_readers_say()
     {
         Assert.Equal(CombatMapOffsets.Sotsb13, Blades.Value.Offsets.CombatMap);

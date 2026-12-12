@@ -96,7 +96,10 @@ Same layout on disk (`.ITM`, `MON?ITM`, `ITEM?`) and in memory (a singly linked 
 Data survey (all 681 records): every charged item has `3E` = 0; every `3E` ≥ 128 record has `3C` = 0. One
 record breaks Lee's grouping: the long sword with props (0, 22, 0) (Lee's Flame Tongue) has `3E` < 0x80 and
 `3D` > 0, so by the code it is a usable item that casts spell 22 with no charge cost, and never confers an
-effect. Whether the Use menu (OVR 0x2D669) offers it is not read `[?]`.
+effect. The Items page (OVR 0x21F32) offers it: its Use entry depends only on the character and the screen (in play
+0x10D, $49E5, DS:49F3, the combat record's +2), never on the item under the cursor, and Use on a readied (+0x34) item with `3D` > 0 and `3E` <
+0x80 calls the item use 0x22AC4 (code read, `por13`; Core `FightSpells.IsUsable` the same test). So a readied Flame
+Tongue casts spell 22 at every Use, with `3C` = 0 never spent.
 
 ## Amiga item record (65 bytes; Amiga v1.0)
 
@@ -239,7 +242,7 @@ are never used. Lookups are `DS:5582 + 16·type + j`.
 | 2–4 | `dmg_large` | dice count, sides, signed bonus vs. large | verified vs Lee 9.2 |
 | 5 | `rof_x2` | missile rate of fire in half-attacks per round | verified vs Lee 9.2 |
 | 6 | `ac_code` | ≥ 178: body armour/bracers, AC = 10 − (code − 178); 128..177: other AC bonus = code − 128; < 128: none | verified vs Lee 9.2.2 |
-| 7 | `weapon_kind` | 0 slashing, 1 piercing, 128 bashing (Lee notes several types look swapped) | Lee; SotSB v1.30's table holds 128 on exactly its blunt hand weapons (club, hammer, mace, morning star, quarter staff, sling, sling staff), which SotSB's effect 0x5A (the giant slug) reads as "blunt" (s170, `info-panels.md`); PoR's own reader not looked for |
+| 7 | `weapon_kind` | 0 slashing, 1 piercing, 128 bashing (Lee notes several types look swapped) | Lee; SotSB v1.30's table holds 128 on exactly its blunt hand weapons (club, hammer, mace, morning star, quarter staff, sling, sling staff), which SotSB's effect 0x5A (the giant slug) reads as "blunt" (s170, `info-panels.md`); also on the boulders 55–57, the flails 70 and on types 60, 67, 87, 88, 94, 101, which are **unused** (s171): main-hand rows (slot 0, damage dice) that no item record of the data holds (every block of ITEM1–3, the placed treasure, and MON1ITM, type +0x2E; test `SotsbProgramImportTests.Items_types_with_bit_7_that_no_record_uses`), that the random roll never makes (`SotsbTreasureMaker.RollType`, tpov_0050:1e3d), that no script names (FINDITEM / DESTROYITEMS only 54; TREASURE's literal ids are ITEM blocks or random counts); a Curse character comes over without its items (`sotsb-start-menu.md`, the transfer), so Curse's own types 60, 94 and 101 (its ITEM / MON*ITM data holds them) never reach SotSB; the item word table (START.EXE, stride 21, 125 words) does not name them: its words at 60, 67, 87, 88, 94, 101 are other items' name parts (a race, a property, a gem, a wand's spell, "Extra", a scroll's count), word n = type n holds only for the hand weapons 1–30; PoR's own reader not looked for |
 | 8 | `byte8` | 0x80 on most weapons, else 0. **No reader in the program** (v1.3, settled by an exhaustive search). Every access to the table uses a displacement 0x5582–0x5591; a byte search of START.EXE (unpacked) and GAME.OVR for all of them finds no 0x558A. The 0x5582 sites are the loader (OVR 0xEBA0), ten reads of byte 0 with index `type shl 4` and nothing added (OVR 0xB05B, 0xC09E, 0xC157, 0x225C4, 0x274A1, 0x2A272, 0x2A288; START 0xDAD, 0xE5E, 0x1822), and two copies of a whole entry to the stack (OVR 0xBE62 AI weapon scoring, 0x13D33 damage vs large) whose copy of byte 8 is never read | unused by v1.3 |
 | 9–11 | `dmg_small_medium` | dice count, sides, signed bonus vs. small/medium | verified vs Lee 9.2 |
 | 12 | `range` | missile/throw range, exclusive (Lee's long range + 1) | verified vs Lee 9.2 |
@@ -256,9 +259,15 @@ range 60) that no data file uses.
 **Holy water** (type 85; verified by code read): the table gives 1d1−1. The special damage is the handler of
 effect 117 ("vulnerable to holy water", Lee), OVR 0x1177B (handler table index 117): when it runs for a
 defender that has effect 117 and the attacker (DS:5D92) has a type-85 item in its main-hand slot (creature
-+0CCh), the weapon damage (DS:6818) is **replaced by 1d6 + 1** (2..7; Lee says 1d6). Lee puts 117 in trigger
-class 5 (defender took weapon damage); the class lists themselves were not read `[?]`. Against creatures without
-effect 117 the table damage applies; what 1d1−1 = 0 finally does after the other modifiers is not traced `[?]`.
++0CCh), the weapon damage (DS:6818) is **replaced by 1d6 + 1** (2..7; Lee says 1d6). 117 is the last id of trigger
+class 5 (weapon damage, defender; the dispatcher 0x2B1E4's lists, `spells-effects.md` "Triggers"), so it replaces
+whatever the earlier class-5 handlers left. Against creatures without effect 117 the weapon damage routine 0x1298C
+(`combat-format.md` "Damage", Core `FightRules.WeaponDamage`) gives 1d1 plus the attacker's signed phase bonus
+(creature 0x118 + phase) as a byte. The stat recalculation's weapon part (0x0BA0, Core `StatRecalc.Weapon`) sets that
+bonus to the type's −1, adds Strength only for flag bit 2 and adds the item's plus; type 85's flags are 0x1A (Dexterity
+to hit, no Strength), so a plain holy water hits for 1 − 1 = **0** (START 0x2DC8 takes nothing off, and a cast in
+progress is not lost, which needs damage > 0). Code read; the base table row from the player's START.EXE
+(`gbitem.py basetable`).
 In the data effect 117 is on 11 monster blocks (MON2SPC/MON4SPC; undead such as set 4 id 105). The combat AI
 scores holy water at 8 against targets with a non-zero turn-undead index (OVR 0xBEC4); that is scoring, not damage.
 
@@ -482,8 +491,6 @@ All found by code patterns, not fixed addresses (works on v1.1, v1.2 and v1.3):
 
 ## Open `[?]`
 
-- Whether the Use menu offers the Flame Tongue (props 0, 22, 0) as a usable item.
-- Holy water: trigger-class lists not read; final damage of 1d1−1 against ordinary targets.
 - `byte29`; `weapon_kind` oddities.
 - Effect id 0 record in `MON4SPC.DAX` block 105.
 - The type of a random TREASURE's first item when its second roll is 48/49 in a module whose TREASURE follows other
@@ -491,5 +498,6 @@ All found by code patterns, not fixed addresses (works on v1.1, v1.2 and v1.3):
   "Random treasure").
 
 Settled by code read: base `byte8` is never read; consumable vs worn (`3E`) and the handler codes; `save_bonus`; scroll
-self-identification (+96h = cleric level); holy water 1d6 + 1 against effect-117 creatures; the random item maker
+self-identification (+96h = cleric level); holy water 1d6 + 1 against effect-117 creatures and 0 against the rest; the Use entry for the
+Flame Tongue; the random item maker
 0x25C99 in full (weights, value multipliers, draw order, naming pass).

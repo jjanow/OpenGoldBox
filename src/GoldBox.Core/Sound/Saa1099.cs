@@ -223,26 +223,34 @@ public sealed class Saa1099Chip
 /// <summary>
 /// The Creative Music System (Game Blaster) as SotSB's driver addresses it at 220h: chip 1 data / register at
 /// 220h / 221h, chip 0 at 222h / 223h, both clocked at 7.15909 MHz (the ISA bus's 14.31818 MHz / 2, as DOSBox-X's
-/// <c>gameblaster.cpp</c> clocks them). Mono: left and right summed, the DC blocked (the card's output capacitors),
-/// resampled linearly to the output rate.
+/// <c>gameblaster.cpp</c> clocks them). Stereo (s171): the card's left output is both chips' left amplitudes (the
+/// low nibbles), its right output the high nibbles, as the driver sets them per channel (the title song places
+/// every channel on one side: 888 left-only and 609 right-only amplitude writes, none on both). The DC blocked on
+/// each side (the card's output capacitors), resampled linearly to the output rate. The mono render is the two
+/// sides' mean (tools and the comparisons against mono captures).
 /// </summary>
 public sealed class CmsSynth
 {
     public const double Clock = 7159090;
     private readonly Saa1099Chip[] _chips = [new(), new()];
     private readonly double _step;
-    private readonly DcBlocker _dc;
+    private readonly DcBlocker _dcLeft, _dcRight;
     private double _pos = 1;
-    private float _prev, _next;
+    private float _prevL, _nextL, _prevR, _nextR;
 
     public CmsSynth(int sampleRate)
     {
         _step = Clock / 256 / sampleRate;
-        _dc = new DcBlocker(Clock / 256);
+        _dcLeft = new DcBlocker(Clock / 256);
+        _dcRight = new DcBlocker(Clock / 256);
     }
 
-    /// <summary>The output level of a full-scale sample (both chips' 12 channels at amplitude 15 on both sides).</summary>
+    /// <summary>The output level of a full-scale sample on one side (both chips' 6 channels of that side at
+    /// amplitude 15); the mono render's full scale is the same with both sides at 15.</summary>
     public float Gain { get; set; } = 1.0f;
+
+    /// <summary>The stereo render's level of a full-scale sample on one side (default: <see cref="Gain"/>).</summary>
+    public float? StereoGain { get; set; }
 
     public void Out(int port, byte value)
     {
@@ -255,6 +263,17 @@ public sealed class CmsSynth
         }
     }
 
+    private void Step()
+    {
+        _prevL = _nextL;
+        _prevR = _nextR;
+        var (l0, r0) = _chips[0].Generate();
+        var (l1, r1) = _chips[1].Generate();
+        _nextL = _dcLeft.Next(l0 + l1);
+        _nextR = _dcRight.Next(r0 + r1);
+    }
+
+    /// <summary>Renders <paramref name="n"/> samples, the mean of the two sides, added to <paramref name="buffer"/>.</summary>
     public void Render(Span<float> buffer, int n)
     {
         for (int i = 0; i < n; i++)
@@ -262,12 +281,29 @@ public sealed class CmsSynth
             while (_pos >= 1)
             {
                 _pos -= 1;
-                _prev = _next;
-                var (l0, r0) = _chips[0].Generate();
-                var (l1, r1) = _chips[1].Generate();
-                _next = _dc.Next((l0 + r0 + l1 + r1) / 2);
+                Step();
             }
-            buffer[i] += (_prev + (_next - _prev) * (float)_pos) * Gain;
+            float t = (float)_pos;
+            buffer[i] += (_prevL + (_nextL - _prevL) * t + _prevR + (_nextR - _prevR) * t) / 2 * Gain;
+            _pos += _step;
+        }
+    }
+
+    /// <summary>Renders <paramref name="n"/> stereo samples, added to <paramref name="left"/> and
+    /// <paramref name="right"/>.</summary>
+    public void Render(Span<float> left, Span<float> right, int n)
+    {
+        float gain = StereoGain ?? Gain;
+        for (int i = 0; i < n; i++)
+        {
+            while (_pos >= 1)
+            {
+                _pos -= 1;
+                Step();
+            }
+            float t = (float)_pos;
+            left[i] += (_prevL + (_nextL - _prevL) * t) * gain;
+            right[i] += (_prevR + (_nextR - _prevR) * t) * gain;
             _pos += _step;
         }
     }

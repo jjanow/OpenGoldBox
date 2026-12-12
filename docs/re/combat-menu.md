@@ -380,8 +380,9 @@ when all of:
    opposite side, in the search's order) with 0x73 = 0 number more than 0x113.
 
 Then: count = min(that number, +5); a message that the attacker sweeps; the defender is put first in the list (its
-place and the first entry swap; `[?]` a defender that is not in the list, e.g. an ally, writes the old first entry
-to an index the program never set); then for each list entry in order, while count > 0 and the entry's 0x73 = 0:
+place and the first entry swap; a defender that is not in the list, e.g. an ally, writes the old first entry to an
+index the program never set, its local BP − 5: an original bug, fixed, the defender simply replaces the first entry,
+`original-bugs.md` "Sweep on a creature outside the enemy list", `SweepAttack.Try`); then for each list entry in order, while count > 0 and the entry's 0x73 = 0:
 note the attack direction (0x13FF1), 0x113 = 1, MakeAttack (0x1407F, no ammunition), count − 1. So each swept
 creature gets one phase-1 attack (and the phase-2 attacks left 0x114 go to the first one, as the attack routine
 runs phase 2 first). No draws besides the attacks'.
@@ -546,7 +547,11 @@ Run under emulation: `por_spell_oracle.py` "turn" (90 cases on a combat map, 0x3
 every instruction of 0x13965 and the target search 0x13B4C.
 
 The status 8 of a destroyed undead is not one of the dying / dead values the damage code uses (6 dead); the
-after-combat step treats it as "not okay" `[?]` (not checked in a capture).
+after-combat step never meets it where it matters: turn undead only hits creatures with a turn row (in the shipped data type 4, never a
+player character), which are past the party in the list, so the party loop of the results (status 0 / 1 / 3 / 4 / 5)
+does not see them; the XP share 0x557E counts every hostile creature whose status is not 3, so a destroyed undead
+gives its XP as a killed one; the removal 0x672A does not look at the status (`combat-format.md` "Results", "Removal
+of the monsters"; `character-format.md` "XP award"; read s171).
 
 **D** (`fight_moves` t01, a cleric's Turn with no undead on the map): +0x11 = 1 and the actions ended (DS:6E31 = 1);
 the pick that followed (a sleeping goblin guard before another guard of the same initiative) matches two draws for
@@ -1113,7 +1118,7 @@ and Speed menus, an AI attack at game speed 9). Code: `src/GoldBox.Client/Screen
   at 0x30AB7). So between the pose and the end 0x142C5 the attacker stands again only when a ScrollView rebuilds the
   view or names its cell. A cast's pose has no Delay at all (PoR 0x27E00, Curse `0b3f`, SotSB `tpov_0113:1647`): the
   flight's first ScrollView(…, 255) rebuilds at once, so it shows only for the machine's drawing time and the Client
-  holds it 0 ms (SotSB read s158: `sotsb-spells.md` §16):
+  holds it 0 ms (SotSB read s158: `sotsb-spells.md` section 16):
   - **A missile** (0x14EAB at 0x14152 / 0x1417E, after the Delay(100)): the moving icon's first ScrollView(…, 255)
     always rebuilds, so the thrower stands for the whole flight and the messages after it (**D**: the darts of
     Darkstar and Phineas under Quick, ~30 frames per throw). A sling's flight the same.
@@ -1371,7 +1376,7 @@ The program's game speed (DS:49E2, 0–9, Done > Speed here, camp Alter > Speed)
 rounds). It **never scales** the fixed delays: the moving icon's Delay (each flight's own ms, START 0x25C9), the hit and
 effect picture frames (Delay(70), START 0x2CCB), the attack pose (Delay(100), 0x1412E); an AI creature's steps and turn
 start have no wait of the program's own (the Client shows each for one update; the step's pace is the auto-stop sound's
-busy-wait, sound.md §2). So the Client's **ANIMATION** setting (controls screen; `--anim-speed`; remembered in the
+busy-wait, sound.md section 2). So the Client's **ANIMATION** setting (controls screen; `--anim-speed`; remembered in the
 settings, not in the save) is a QoL option, default **ORIGINAL** (= the program's timings, untouched): SLOWEST ×3,
 SLOWER ×2, FASTER ×0.5, FASTEST ×0.25, INSTANT (skipped). Code: `Play/AnimationSpeed.cs` (`AnimationTiming.Apply`,
 called once in `ScriptRunner.Ask` for every `DelayRequest` tagged `Animation`).
@@ -1397,6 +1402,3 @@ called once in `ScriptRunner.Ask` for every `DelayRequest` tagged `Animation`).
 ## Open `[?]`
 
 - The abort question's wording and what it shows (0x27EF2); the 1–7 mode's repeat message (0x14B7F).
-- Sweep with a defender missing from the adjacent-enemy list.
-- Turn undead against real undead (no capture; s127 ran it in DOSBox-X against orcs given a turn row, "Turn undead" D).
-- Status 8 after turn undead in the after-combat step.

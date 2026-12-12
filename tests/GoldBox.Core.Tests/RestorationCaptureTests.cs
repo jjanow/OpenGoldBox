@@ -39,6 +39,7 @@ public class RestorationCaptureTests(ITestOutputHelper output)
         Assert.Equal(255, goblin[0x74]);
         Assert.Equal(0, goblin[0x9E]);
         var spells = (FightSpells)s.Fight.Spells;
+        spells.RestorationAsProgram = true; // the DOSBox record: the program's way (the engine fixes it)
         spells.Targets.Clear();
         spells.Targets.Add(goblin);
         spells.Routine(56, sean);

@@ -505,7 +505,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
                 }
                 else
                     Array.Clear(_samples);
-                Array.Copy(_samples, _right, Chunk); // the DOS devices are mono: the same on both sides
+                Array.Copy(_samples, _right, Chunk); // the DOS effects are mono: the same on both sides (the CMS title music is stereo)
                 if (_device is not null)
                     _music?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
                 if (_device == ClientSoundDevice.Amiga)

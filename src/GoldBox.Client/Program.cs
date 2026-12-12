@@ -255,7 +255,6 @@ else
         amigaIconPairs = content.AmigaIconPairs();
         Chrome.FrameSymbols = art.Symbols;
         Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's by Curse's program [?] (not read)
-        AmigaView.MenuEdgeCut = curse; // Curse's and SotSB's Amiga character routine skips column 40 on (s170)
         if (sotsb)
             EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
         else if (curse)
@@ -419,10 +418,9 @@ else
                 GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, cl.ErasedFiles); // Curse's tpov_00a1:0c90
             else if (g.SotsbLoad is { } sl)
             {
-                // SotSB's tpov_00f8:0c33; the Amiga's load and save delete no roster file (its one delete is Drop's,
-                // h0:26856, read s170), so under the Amiga keys nothing goes.
-                if (settings.RosterDeletes && !SotsbAmigaKeys())
-                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, sl.ErasedFiles);
+                // SotSB's tpov_00f8:0c33; under the Amiga keys nothing goes (the Amiga's load deletes no roster file).
+                GoldBox.Data.Por.CotabRosterFiles.SotsbLoadSaveErase(settings.RosterDeletes, SotsbAmigaKeys(), cotabRoster,
+                    sl.ErasedFiles);
             }
             else if (settings.RosterDeletes && g.Memory.Party is { } party)
                 roster.RemoveLoaded(party.Members);
@@ -524,8 +522,9 @@ else
             var sotsbMenuRecalc = sotsbFolderRecalc;
             player.SotsbSaved = files =>
             {
-                if (settings.RosterDeletes && !SotsbAmigaKeys()) // the writer's tpov_00f8:0c33; the Amiga's save deletes none (s170)
-                    GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles);
+                // The writer's tpov_00f8:0c33; the Amiga's save deletes none (s170).
+                GoldBox.Data.Por.CotabRosterFiles.SotsbLoadSaveErase(settings.RosterDeletes, SotsbAmigaKeys(), cotabRoster,
+                    files.ErasedFiles);
             };
             var sotsbTexts = new PartyMenuTexts(program, player.Resources);
             var sotsbModuleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();

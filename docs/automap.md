@@ -197,17 +197,49 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
   edge, NEWECL 80: 3,5 W, pair 48,87), Return, Up × 2 (47 and 46,87), Up (wall 5 at 1,5: 12,6, pair 45,87, `$4C6B` 1),
   Left × 2, Up (back to 1,5, 46,87); G: Up, Up, Left, Up, Right, Up, Left, Up, Right, Up (5,9 E, 69,83), Up (wall 5:
   1,7, 70,83); F: Up × 2 (4,3 and 5,3: 51 and 52,50), Up (wall 1: 5,12, 53,50), Left × 2, Up (5,3, 52,50), Right × 2,
-  Up (5,12, 53,50); in the program one step command before these ran vector 0 on the lift without moving (51,50, then
-  the lift's vector 1 put 50,50 back): the script switch's own vector 0 / vector 1 pass after block 49's init (the
-  trace runs `$80A0` and `$8260` straight after the init's EXIT, with no key; the same pass clears block 80's `$4C01`). Every pair is the one-square step by facing before the square changes, and each matches the static
+  Up (5,12, 53,50); before the first key the program ran vector 0 on the lift without moving (51,50, then 50,50
+  again): the script switch's own vector 0 / vector 1 pass after block 49's init (the trace runs `$80A0` and `$8260`
+  straight after the init's EXIT, with no key; the same pass clears block 80's `$4C01`). Vector 0's step routine
+  (`L9846`) counts the wall ahead, and block 49's own vector 1 puts 50,50 back for the lift square's event 61
+  (`L8412`). The host's switch runs the same pass: 51 then 50 written to `$4CFD` before the first command, the
+  automap party on 50,50 (s171, `SotsbStitchedWalkTests`). Every pair is the one-square step by facing before the square changes, and each matches the static
   search. `SotsbStitchedWalkTests` runs the same saves and keys on the host: after each step the host's square, facing
   and pair are the program's next state, the automap's party stands on the pair and no big square stood on changes its
   faces. Saves D and E are F with `--cell 4C70=1` (level 9 needs it, block 48 `$81AB`): D, 5 at the lift (NEWECL 50,
   map 48), Up × 2, Up (wall 1: 2,15, 53,50), Left × 2, Up (5,3, 52,50), Right × 2, Up; E, 9 (NEWECL 51, map 49), Up × 3
-  (4,3 to 6,3: 51–53,50), Up (wall 1: 7,6, 54,50). Not walked: the other levels, the temple and block 51's computed
-  entries (`$80D6`, `$8122`, from blocks 52 / 64); by script no level of 49, 50 or 51 has a big square reached from two
-  small squares. Block 80's 0 / 99 wrap was not walked either (its entry 0,38 from block 32 is the exit face 1,11 W,
-  wall 10); the static search crosses it (x 0–99).
+  (4,3 to 6,3: 51–53,50), Up (wall 1: 7,6, 54,50). By script no level of 49, 50 or 51 has a big square reached from two small squares.
+- **Walked s171 (every level, the temple, block 51's computed entries, block 80's wrap):** the lift's menu is driven by
+  Right and Return (index = level + 1: SURFACE, TEMPLE, 1–9, B = 10; the digit keys picked other entries in DOSBox-X).
+  Each walk takes the shortest route to one table move and four new squares past it (`sotsb_stitch_check.py route … 1
+  4`); traces `trace_stitch_mines1`, `_mines3`, `_mines4`, `_mines6`, `_mines7`, `_mines8`, `_mines10`, `_temple`,
+  `_templelink`, `_temple52`, `_mines10hole`, `_80wrap` (keys in the fixtures README). Every one ended where the static search says,
+  and `SotsbStitchedWalkTests` replays each on the host with the program's states after every step. Level 10 from the
+  lift (save D, menu B) lost its keys at a text after the table move (6,3 → 11,0, 54,50).
+  - **The temple level** (block 51, `$4C69` = 0, `$4C05` = 2, `L84EA`, which compares the event less 1, `$845C`): a
+    wall-1 face moves only for events 27 (to the square of table entry 49) and 49 (entry 27), with `$4C6B` = 0, a link
+    both ways; events 2, 13 and 14 cancel the step ("THE MINE DEAD ENDS HERE"), others leave the face to the step,
+    which every wall-1 face of map 49 refuses (barrier 0). Wall 9 is the temple's doors (NEWECL 52). By script the lift
+    and block 52's doors reach the same 26 squares, none under two squares: the link joins them, and the lift's route
+    reaches 5,15 at 50,57 as the walk from the doors does. DOSBox-X from the lift: Left, Up × 7: 3,2 to 3,0 N (50,49 to
+    50,47, event 2's dead end); Right, Up × 4: 3,4 to 3,6 S, then the link 3,6 S → 5,12 (50,54), later keys lost at a
+    text (`trace_stitch_templelink`); from the doors 5,13 is 50,55, one square on.
+  - **From block 52 (the temple, `L80D0`):** block 52's north doors (7,0 and 8,0, wall 1, an edge step with `$7ED5`
+    = 1) NEWECL 51; the init writes x − 3, y 15 and the pair x − 3 + 45, 57. DOSBox-X (saves-stitch2 C): 4,15 N at
+    49,57, then Up Up, Right, Up, Right, Up Up: 5,15 S at 50,57.
+  - **From block 64 (the hole, `L8122`):** block 64's hole (0,12–0,15 W, event 1) stores `$4C88` = y − 11 and NEWECL
+    51 with `$7F12` = 3; the init writes 15, `$4C88` + 10 and the pair 97, y + 60, level 10. DOSBox-X (saves-stitch2
+    D): 15,11 W at 97,71, then Left, Up × 4, Right, Up × 2: 13,15 W at 95,75. By script the lift's level 10 reaches the
+    same squares with the same pairs (`cover` from both entries: 284 big squares, none under two squares); so does
+    level 9 from the lift and from the teleport (13,3 at 58,30, `L818B`: 400). The save's disk byte is 2 (4 asks for
+    GEO4.DAX, which SotSB does not have).
+  - **Block 80's wrap** (saves-stitch2 E: 13,14 W at 0,79, `$4CA7` = 4 so 13,14's frost giant ambush is done): Up
+    12,14 (99,79), Up 11,14 (98,79), Left × 2, Up Up (back to 0,79), Up 14,14 (1,79). The automap's big map wraps at
+    100 the same way.
+  - **The square's event byte at a load** (s171): the trace's `P:` line shows the map's event byte after the init's
+    EXIT and before vector 0's first instruction (a test save holds 0; block 64's hole is event 1). The host read only
+    the wall ahead there; `PorGame.RunSotsbBegin` now reads the event byte too. A save written by the program holds it
+    already. (The `P:` line shows wall ahead 0 at that point while the host holds the map's wall; nothing in these walks
+    read it before the step.)
 - **Fan map:** not compared: a short search by curl (DuckDuckGo, Bing, GameBanshee, the CRPG Addict's blog) returned
   nothing usable, likely blocked pages rather than proof that none exists.
 ### Curse's stitched areas (read s169, built s170)
@@ -249,6 +281,32 @@ big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `
   with the pair 5,17, so each round lays the same rooms 8 squares further west; 1,5 is reached with 6,15 one way and
   1,12 another. The offline walk finds thousands of big squares under several squares in parts 1 and 3 (the pair
   unbounded); part 2 is nearly a map (five big squares under two). Block 53 keeps its 16 × 16 record.
+- **Block 53's part 2 (s171): a map per level, not built `[?]`.** `tools/scripts/cotab_block53_check.py` models vector
+  0 (doors on walls 15 and up, stairs on walls 9 and 14 with their pair, `$4C05` and level tables, level changes
+  through destinations 64–127) and vector 1; it gives the end square and pair of all three DOSBox-X walks of part 1 (J:
+  1,5 W at 1,12; E: 1,5 S at 6,15; the loop: 2,8 E at 5,17), all on level 0 with no stairs. Part 2 (`$4C08` = 1, "A
+  DARK PIT", entry 2,4 N at 3,10, `$4C05` = 10) has two levels on the same pair: level 0 is a clean map (112 squares,
+  none under two, no door to destination 0); level 1 has 181 squares, five under two, and two doors (1,5 E and 1,7 E)
+  to destination 0, square 0,0, after which the pair runs without bound (4,000 squares and more), the same defects
+  as block 69 part 1, which is stitched; 66 big squares hold squares of both levels. So part 2 can be stitched only
+  with a key of script, `$4C08` and `$4C07` (the mines' key has one cell) and a part filter so that parts 1 and 3
+  keep the 16 × 16 record (Curse has no outside value to fall back on). Not built in s171; before building, one
+  DOSBox-X walk in part 2 through a stair and back should confirm the model's stair tables (not walked yet). Parts 1
+  and 3 are unbounded with or without the destination-0 doors.
+- **The position line after a cancelled step (read and seen s171):** Curse's step `tpov_0099:0b80` calls the line's
+  draw `tpov_00ed:2b66` only inside its `$7EC9 (area 0x592) < 255` branch (after the face test, refused steps
+  included), as SotSB's `tpov_00d6:0c3b`. So a door move (which cancels the step) leaves the line as last drawn. In
+  blocks 21 and 69 the line has no x,y and the clock does not run on a door move, so it reads the same either way:
+  DOSBox-X's block 21 walk (save B, 31 keys) keeps the line at the four door moves (keys 9, 17, 25, 31), as the Client.
+  A test save with x,y shows it (save L, script 1 at 7,13 E, vector 0 = SAVE #9, [$C04B]; SAVE #255, [$7EC9]; EXIT):
+  DOSBox-X Up, Right, Up: "7,13 E", "7,13 E" (the party is on 9,13), "9,13 S", "9,13 S". The Client now keeps the
+  line for Curse as for SotSB (`ExploreScreen.ShownStatusLine`, `CotabStepLineTests`); before, it showed "9,13 E".
+  The real door moves call `$2E10` before cancelling, and `$2E10` draws the line itself: save M (the same code with
+  CALL $2E10 between the SAVEs, at $9DD0 past script 1's end) shows "9,13 E" after the Up in DOSBox-X and the Client
+  (then 9,13's sign event waits on its HMENU, "PRESS <ENTER>/<RETURN> TO CONTINUE", on both).
+- **On the Client screen (s171, Xvfb):** save B with MAP EVERYWHERE, the 31 keys of DOSBox-X's block 21 walk (four
+  door moves), then M: "AREA 21 PART 1", "PARTY 8,39 S", the walked squares in blue in the window's column and the
+  party's arrow in the yellow cursor box (scripted frame check plus one look); DOSBox-X's walk ended at 8,39 too.
 - **Checked against DOSBox-X (s170)**, traced copy, saves and keys in `tests/fixtures-private/cotab/stitched/README.md`;
   each walk ended in the program's own save, at the square and pair the offline walk predicted:
   - block 21 part 1 from its entry, 31 keys (26 steps, four door moves): 11,2 S, pair 8,39; the trace counts each

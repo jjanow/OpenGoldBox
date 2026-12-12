@@ -6,7 +6,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// SotSB's camp Fix against the program itself: the private fixture <c>sotsb/program-v1.30/fix.json</c>
-/// (<c>tools/scripts/sotsb_fix_oracle.py</c>, docs/re/sotsb-town.md §2) holds made-up parties, effect sets, RandSeeds,
+/// (<c>tools/scripts/sotsb_fix_oracle.py</c>, docs/re/sotsb-town.md section 2) holds made-up parties, effect sets, RandSeeds,
 /// rest times and rest answers run through <c>tpov_00e1:2f86</c>. <see cref="SotsbCampFix"/> must make the same calls
 /// (effect searches, removals with the lock, rests with their rest time, messages, redraws) and leave the same records,
 /// flag, RandSeed and rest time.
@@ -170,5 +170,35 @@ public class SotsbCampFixProgramTests
         }
         else
             Assert.True(log.Count(l => l.EndsWith("regains sight")) == 0); // b was treated by the disease cure
+    }
+    /// <summary>The engine's fix of the raise's max HP (as the temple's, <c>SotsbTemple.RaiseDeadMaxHp</c>): a level-5
+    /// fighter raised from Constitution 17 to 16 loses the 5 HP the point gave (the program: 1).</summary>
+    [Theory]
+    [InlineData(false, 45)]
+    [InlineData(true, 49)]
+    public void Raise_dead_takes_off_what_the_lost_constitution_point_gave(bool asProgram, int hpMax)
+    {
+        var cleric = new EclCharacter(null, EclCharacter.SotsbRecordSize);
+        cleric[CreatureField.HpMax] = 20;
+        cleric[CreatureField.Hp] = 20;
+        cleric[CreatureField.InPlay] = 1;
+        cleric[0x1E] = 0x4B; // Raise Dead
+        var dead = new EclCharacter(null, EclCharacter.SotsbRecordSize);
+        dead[CreatureField.Status] = 6;
+        dead[CreatureField.Abilities + 4] = 17;
+        dead[CreatureField.AbilitiesPermanent + 4] = 17;
+        dead[CreatureField.Levels + 2] = 5;
+        dead[CreatureField.HpRolled] = 35;
+        dead[CreatureField.HpMax] = 50;
+        var party = new List<EclCharacter> { cleric, dead };
+        var log = new List<string>();
+        var calls = new Calls(party, [new(), new()], new Queue<int>([0, 1]), new ushort[7], 0,
+            new EffectHandlers(_ => 0) { Sotsb = true }, log);
+        new SotsbCampFix(_ => 0, calls, party, new ushort[7])
+        {
+            AsProgram = asProgram, Current = cleric, ClassLevels = [10, 10, 10, 10, 10, 10, 10],
+        }.Run();
+        Assert.Contains(log, l => l.EndsWith("has been raised from the dead"));
+        Assert.Equal(hpMax, dead[CreatureField.HpMax]);
     }
 }

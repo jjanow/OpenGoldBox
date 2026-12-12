@@ -7,7 +7,7 @@ namespace GoldBox.Core.Explore;
 public readonly record struct OverlandSite(ushort X, ushort Y, ushort Tile);
 
 /// <summary>
-/// PoR's overland (the wilderness tile map; docs/module-format.md §6, docs/re/geo-format.md): a grid of 1-based tile
+/// PoR's overland (the wilderness tile map; docs/module-format.md section 6, docs/re/geo-format.md): a grid of 1-based tile
 /// numbers, row-major (x east, y south), plus the special locations in their stored order (the rules key them by their
 /// 1-based index). The values are stored as the program holds them; the draw subtracts 1 (GAME.OVR 0x2DE87).
 /// </summary>
@@ -38,7 +38,8 @@ public sealed class OverlandMap
     /// The tile index the overland view draws at (x, y) (GAME.OVR 0x2DE39, the 5 × 5 window): the table's value − 1,
     /// replaced by a special location's tile − 1 when the location is on (x, y) and its rule holds; the locations are
     /// tried in index order 1–9 and a later one wins. The rules read VM cells (<paramref name="cell"/>, 16-bit) as
-    /// traced; what the cells mean is `[?]`:
+    /// traced. The cells are script globals ($4A00–$4AFF, written by the scripts' SAVE); what each stands for is the
+    /// scripts' own (a name only: the rules read the same cells as the program, s171):
     /// <list type="bullet">
     /// <item>1, 2: never (the routine has no arm for them);</item>
     /// <item>3: $4A8C ≠ 0xFF;</item>

@@ -31,11 +31,11 @@ public sealed partial class EclVm
 
     /// <summary>
     /// The area loop's entry up to the first command read, for a profile with <see cref="EclAreaLoopRules.NewGameScript"/>
-    /// (Curse <c>tpov_003c:3758</c>, OVR 0x4061; cotab-ecl.md §7). Set <see cref="EclVm.LoadingSave"/> (DS:4FDB) first
+    /// (Curse <c>tpov_003c:3758</c>, OVR 0x4061; cotab-ecl.md section 7). Set <see cref="EclVm.LoadingSave"/> (DS:4FDB) first
     /// for a loaded game (<see cref="EclVm.RunLoadedGame"/> does).
     /// <list type="number">
     /// <item>The game mode is stored straight: DS:4FD3 = 4, then 3 while $4BE6 = 0 (<see cref="EclAreaLoopRules.EntryGameModes"/>).</item>
-    /// <item>The script is $4BF2; 0 is a new game: script 1, or 82 with <see cref="NewGameAlternate"/>. `[?]` With 1
+    /// <item>The script is $4BF2; 0 is a new game: script 1, or 82 with <see cref="NewGameAlternate"/>. With 1
     /// the program first calls <c>tpov_00ed_0798</c> on the current character (the party list redrawn, display only:
     /// <see cref="IEclHost.ShowPartyList"/>).</item>
     /// <item>The script is loaded by id from the current disk unless a save is being loaded and $4BF2 ≠ 0 (then the saved
@@ -125,7 +125,7 @@ public sealed partial class EclVm
     }
 
     /// <summary>
-    /// The area loop's redraw after vector 4 and its switch (<c>tpov_003c:3852</c>–<c>:3876</c>; cotab-ecl.md §7), only
+    /// The area loop's redraw after vector 4 and its switch (<c>tpov_003c:3852</c>–<c>:3876</c>; cotab-ecl.md section 7), only
     /// in a loaded game (DS:4FDB ≠ 0) outside the overland (DS:4FD3 ≠ 3): with DS:8B88 = 1 the redraw
     /// <c>tpov_00ed:2a29</c> (<see cref="EntryInterfaceDue"/>: in mode 4 the 3D layout, the view, the party list and the
     /// position line, DS:8B88 := 0); then DS:759A := 1 and the view redraw <c>tpov_010d:00ba</c>
@@ -164,7 +164,7 @@ public sealed partial class EclVm
     public event Action? EntryLayoutDrawn;
 
     /// <summary>
-    /// One forward-step key in Curse's command loop (OVR 0x4184–0x4302; cotab-ecl.md §7), after the command read
+    /// One forward-step key in Curse's command loop (OVR 0x4184–0x4302; cotab-ecl.md section 7), after the command read
     /// (<see cref="EclVm.CommandRead(bool)"/>; <paramref name="topOfLoopRead"/> false for a key read after a camp or a
     /// <see cref="RunLookCommand"/>):
     /// <list type="number">
@@ -200,8 +200,10 @@ public sealed partial class EclVm
         if (leavesMap is { } edge && rules.EdgeStepCell is { } cell)
             Memory.Write(cell, (ushort)(edge ? 1 : 0));
         var none = new EclRunResult(EclStopReason.Exit, 0);
-        // [?] With DS:4FE0 set the program still runs a pending switch (tpov_003c:3677 outside the DS:4FE0 test);
-        // the run loop then dispatches nothing. Not modelled: the loop just ends.
+        // With DS:4FE0 set the program still runs a pending switch (tpov_003c:3677 outside the DS:4FE0 test): the PIC
+        // set freed (drawing), $4BF2 := DS:8B78, DS:729B / DS:72A5 / DS:4FD4 reset; the run loop dispatches nothing and
+        // the view redraw tests DS:4FE0. Everything it writes is cleared by the reset tpov_0060:06e5 that follows the
+        // area loop (cotab13 s171, LeaveArea), so the loop just ends here.
         if (LeaveArea)
             return End(none, false, false);
         var last = RunVector(0, maxSteps);

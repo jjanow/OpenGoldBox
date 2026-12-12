@@ -227,7 +227,8 @@ public sealed partial class FightSpells
         0x1E3A, 0x1E74, 0x1EB3, 0x2284, 0x24A7, 0x24E0, 0x26D4, 0x270D, 0x27A6, 0x300A, 0x371B, 0x3754, 0x408B, 0x411C,
     ];
 
-    /// <summary>Curse routines Core runs (<see cref="CotabRoutine"/>); the others are `[?]` (cotab-spells.md).</summary>
+    /// <summary>Curse routines Core runs (<see cref="CotabRoutine"/>): every routine of the table (cotab-spells.md "every
+    /// routine in the table ... matched the program"), so false means an id outside 1..100.</summary>
     public bool CotabModelled(int spell) => spell is >= 1 and <= 100 && CotabModelledRoutine(CotabRoutines[spell]);
 
     /// <summary>Whether Core runs the Curse routine at <paramref name="r"/> (tpov_00c2 offset).</summary>
@@ -276,7 +277,7 @@ public sealed partial class FightSpells
         }
         if (CotabHighRoutine(r, spell, caster))
             return;
-        Diag($"[?] Curse spell routine {spell} (tpov_00c2:{r:x4}) not ported");
+        Diag($"Curse spell routine {spell} (tpov_00c2:{r:x4}): no routine (every one of the table is ported)");
     }
 
     /// <summary>

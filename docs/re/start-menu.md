@@ -16,7 +16,7 @@ No game text is quoted here: strings are named by their catalogue keys (`PartyMs
 START's main program (entry START 0x0006, read whole): the unit inits (START 0x0006–0x00F1, one far call per unit,
 among them the configuration START 0x4354 at START 0x2E and the HeapError set-up 0x00B4 at START 0xF1, below), then
 its body (image 0x00F6): start-up 0xE600; unless the first argument is the debug word, the introduction
-(0x06FB, §1a) and the code wheel (0x0AA9); then the party menu 0x19AE0; the view colours (0x2EA4C); the game loop 0x403E.
+(0x06FB, section 1a) and the code wheel (0x0AA9); then the party menu 0x19AE0; the view colours (0x2EA4C); the game loop 0x403E.
 Its only branch is START 0x116: ParamStr(1) (START 0xC63C) compared with the Pascal string at START CS:0000 (START
 0xBB90), a third copy of the word, byte-equal to the hall's J word and Alt-X's (GAME.OVR 0x16374; catalogue keys
 `Hall.Password`, `Fight.Password`). The view colours are 0x2EA4C(11, 0, 7, 6) (START 0x12C–0x138: DS:6A60 sky 11,
@@ -38,9 +38,9 @@ the compare run; `MainProgramProgramTests`, against `HallScreens.IsProgramWord`)
   DS:4A1E := 2, mode 9, the heap end lowered 0x400 paragraphs; anything else → DS:4A1E := 0, mode 4 (CGA); the mode
   on entry is kept in DS:4A1C / 4A1D (INT 10h AH 0Fh). The overlay buffer is set to 0x18800 bytes when MaxAvail covers
   0x18800 − the current buffer, else an out-of-memory line and Halt (a non-zero OvrResult too). Line 2, sound: `T` →
-  DS:5372 := 0, `P` → 1, else 2, case-sensitive (`PcSoundConfig.FromLetter`; sound.md §1). The heap end is lowered 0x400
+  DS:5372 := 0, `P` → 1, else 2, case-sensitive (`PcSoundConfig.FromLetter`; sound.md section 1). The heap end is lowered 0x400
   paragraphs (again for Tandy); sound suspend (0x8C5B) silences both devices once. Line 3 → DS:547C (data path), line 4
-  → DS:537A (save path). Line 5: `F` → DS:49D1 := 1 (the full introduction, §1a), else 0. The Client: EGA always, the
+  → DS:537A (save path). Line 5: `F` → DS:49D1 := 1 (the full introduction, section 1a), else 0. The Client: EGA always, the
   sound device from its settings (`--sound`), the introduction as with `F`; the paths, memory and disk checks are N
   (module format, .NET); CGA and Tandy video are not modelled.
 
@@ -48,7 +48,7 @@ the compare run; `MainProgramProgramTests`, against `HallScreens.IsProgramWord`)
   logged, DS poisoned) allocates and zeroes the VM zones, sets the party square DS:6AAD/6AAE/6AAF := 15, 1, 6 (west),
   the disk byte DS:5376 := 1, the game speed DS:49E2 := 1, the location type DS:49F9/49FA := 1, the party lists
   DS:5D92/5D96 := nil, $6E3E := 0, DS:6B1C := 0xFF and others (0xE965–0xEA30), then loads the start-up art and
-  ITEMS with the loading message (GAME.OVR 0xE5D4) on row 24 (the Amiga does this after its intro: §1a, "After the
+  ITEMS with the loading message (GAME.OVR 0xE5D4) on row 24 (the Amiga does this after its intro: section 1a, "After the
   intro"; the Client draws the message on neither). The load order is 8X8D twice, SQRPACI twice, 13 icons, ITEMS;
   the start-up state and that order match the engine's new game (run under emulation, `StartupProgramTests`).
 - **The party menu 0x19AE0** sets DS:5376 := 3 (the character disk) and DS:49F3 := 0, then loops (section 2). Begin
@@ -57,7 +57,7 @@ the compare run; `MainProgramProgramTests`, against `HallScreens.IsProgramWord`)
   DS:49F8 = 0 it loads `ECL<DS:5376>` block id (0x7814), so a new game runs **ECL3 block 0**, then the script init
   0x7689 and the entry vector. Checked in DOSBox-X: after Create, Add, Begin the screen shows "15,1 W 00:00" and the
   area's first text and close-up portrait. `PorGame.NewGame` + `RunNewGameEntry` do this: fresh VM memory, the party
-  and $6E3E, the square, disk 3, script 0 (init, then vector 4). This settles module-format §18's start-up `[?]` for
+  and $6E3E, the square, disk 3, script 0 (init, then vector 4). This settles module-format section 18's start-up `[?]` for
   PoR: the manifest's `start` is not used by the PoR VM profile.
 - Load from the party menu runs the program's Load (0x1F5E8), which reads the interface state DS:49F3 back from the
   save (0x1F87B); the menu goes on to the game loop only when it is not 0 (0x19D8A, then DS:49F8 := 1). A save made at
@@ -86,7 +86,7 @@ oracle's start at 10:57 held the logo until its key at 30 s (the minute slip bel
 with the palette and delay routines trapped, 12 generator seeds, bursts of Random(3) + 2 flashes as read). **D**
 (DOSBox-X `svga_s3`, window grabs about 175 a second): the three pages, the flash colours and order, the key and the lightning's rate; the Client's
 logo, title and credits pages equal DOSBox-X's pixel for pixel. A sound capture found the intro and title silent
-(sound.md §2.4), and the routine calls no sound routine.
+(sound.md section 2.4), and the routine calls no sound routine.
 
 - **Where:** the main program calls 0019:0025 (START 0x11D) and 001C:0025 (0x122) unless ParamStr(1) is the debug word
   (START 0x116). Those are overlay stubs: unit GAME.OVR 0xD4 (size 0x80E, stub segment 0x19) entry 0x627 = **0x6FB**
@@ -155,7 +155,7 @@ logo, title and credits pages equal DOSBox-X's pixel for pixel. A sound capture 
 
 **Amiga v1.0 intro (read from disk A's `intro`, decrunched; hunk 4; P).** The program
 (`program`, hunk 10 +0x556) first runs the code wheel (hunk 25 +0x4576), starts song 1 (hunk 27 +0x6E54;
-played by the Client under Best / Amiga, sound.md §5; stopped after `intro` returns, hunk 10 +0x59A), then Executes
+played by the Client under Best / Amiga, sound.md section 5; stopped after `intro` returns, hunk 10 +0x59A), then Executes
 disk A's `intro`. The intro (hunk 1) finds the program's screen (by its title; it stores the screen's plane pointers,
 which hunk 4 never reads), runs hunk 4 +0 and then Delays 150 ticks with the system display back (+0x26C puts the
 system copper list, GfxBase+0x26, back). dos.library ticks are 50 a second on PAL and NTSC: **3 s**, with song 1
@@ -246,7 +246,7 @@ menu after the intro is 0 pixels off at the Client's origin. The Client draws th
 
 **After the intro: hunk 25 +0x12A8 (P, read, not run).** The program calls it right after `intro`
 returns (hunk 10 +0x594) and before PlaySong(0) (+0x59A), so song 1 plays on through it. It is the Amiga's copy of
-DOS's start-up 0xE600 (§1), moved after the intro: the same seven allocations (0x800, 0x800, 0x400, 0x1E00, 0x588,
+DOS's start-up 0xE600 (section 1), moved after the intro: the same seven allocations (0x800, 0x800, 0x400, 0x1E00, 0x588,
 0x924, 0x400), the same zeroed zones and start values (0x9900 at hunk 32 +0xB4 = DS:49ED, 0xE8 / 0xDB = DS:6F69 /
 6F68, the square 15, 1, 6 at hunk 32 +0x176F, the speed 1 at +0xA8), the same loads (8X8D 0xC9 into the 0x588
 buffer, hunk 25 +0xD9C; blocks 0xCA → slot 4 and 0xCB → slot 0, hunk 22 +0x1616 as DOS 0x428:0x25; sqrpaci 1 and 2;
@@ -259,7 +259,7 @@ prefix `poolgame:` (hunk 31 +0x18EA) is saved, emptied for the loads and put bac
   then the message is drawn at column 0, row 24 by the text routine hunk 25 +0xC3C with colour 24: SetDrMd JAM2,
   Move(8·x, 8·y + 6), SetAPen 24, Text; then Move one pixel right, SetAPen 25, SetDrMd JAM1, Text again (a colour
   under 16 would become pen 16 + c − c mod 2 and the next one). Pens 24 and 25 are interface colours (registers
-  16–31, loaded once from hunk 2 +0, §4 of por-art-formats.md), not black, so the message shows on the black screen
+  16–31, loaded once from hunk 2 +0, section 4 of por-art-formats.md), not black, so the message shows on the black screen
   the code wheel left. After the loads row 24 is cleared again (+0x16BE), then the routine returns and the music
   stops. How long the message stays up is the floppy's load time `[?]` (no code timing). DOS draws the same message
   through 0x709:0x626 at column 0, row 24, colour 10 (0xEA5E–0xEA76; that routine's arguments as in combat-map.md
@@ -479,7 +479,7 @@ random walks through the menus with Keep, Exit, Escape and No; `IconEditorProgra
   character added: `BAKSHI.CHA` / `.ITM` / `.SPC` copied from `CHRDATA2.*` and named in `CHARLIST.TXT`, the Client's
   copy in its `por-saves/characters/`; Add, View): View, Items, Ready, Trade (the unready warning, the pick, Escape, Select), Drop (No, Yes), Join,
   Exit: every still screen 0 px. The pages take their pauses from the game speed; before a game is loaded it is the
-  start-up's DS:49E2 = 1 (§1), so Halve's refusal stands on row 24 for about 0.22 s at 3000 cycles. Client:
+  start-up's DS:49E2 = 1 (section 1), so Halve's refusal stands on row 24 for about 0.22 s at 3000 cycles. Client:
   `TradeContext.GameSpeed` is the game's or 1 (`PreGameSpeedTests`). **Keys** (P + D): View calls the menu routine at
   0x21CD1 with colours 13 / 10 / 15 and keypad flag 0, so Return returns 13 and space ' ' (0x2CE81, 0x2CEFB), which the
   loop ignores (exit set CS:0A4C = {0, E}, redraw set CS:0A93 = {I, S, T}; D redraws only the money lines, 0x21547);
@@ -580,7 +580,7 @@ names marked, appends the name, writes the unmarked lines (so party members drop
 Checked in DOSBox-X: after Create the list holds the name and `NAME.CHA` / `NAME.SPC` exist; after Add the list is empty.
 
 Engine (`PorRoster`, the Client's `por-saves/characters/`): the same list file; each character one JSON file in a
-save's party-entry shape (`SavedCharacter`, module-format §15). A DOS `NAME.CHA` (+ `.ITM`, `.SPC`) is read when no
+save's party-entry shape (`SavedCharacter`, module-format section 15). A DOS `NAME.CHA` (+ `.ITM`, `.SPC`) is read when no
 JSON file has the name. The program's file name (START 0x8445 / 0x8376): the ten characters of DS:0D1A
 (`" .*,?/\:;|"`) removed one by one (a match right after a removed one is kept), 8 characters kept, a..z upper case;
 `PorRoster.DosStem` finds DOS files by it. The JSON file names keep letters, digits, '-' and '_'.
@@ -629,8 +629,10 @@ a key wait (START 0x7C85), and again. Not ported by design (disks and paths): th
   menu's party), not a new game: engine `PorGame.SaveAtPartyMenu` on the loaded game (a training-hall save, also
   state 0, keeps its flags, clock and script; `SaveWriteTests`). (**D**: a save made there equals it but for the
   stem; Begin starts the new game, 15,1 W 00:00 and the area's first text). The program's Load also re-reads map
-  $49C5 = 0 (location type 1) and wall set 0 into slot 1 (0x1FBB3, 0x1FBEE) `[?]`; the engine notes a missing map 0
-  as a diagnostic, and the block's init loads its own.
+  $49C5 = 0 (location type 1) and wall set 0 into slot 1 (0x1FBB3, 0x1FBEE); nothing at the party menu draws them,
+  and Begin (the only way into play from there) starts the new game, whose area entry loads its own map and walls
+  (**D** above: 15,1 W 00:00 and the area's first text), so the re-read changes nothing in play; the engine notes a
+  missing map 0 as a diagnostic, and the block's init loads its own.
   **D**: the re-read uses the save's disk byte: a scratch save with disk 3 and map 20 (no GEO3 block 20) stops the
   program at the Load with a DOS-screen "unable to load geo" message; disk 3 with map 0 (the training hall's own,
   ECL3 block 11) loads. A hall save (state 0, disk 3, $6DA8 = 0xFF) loaded at the start-up menu kept the menu up with
@@ -669,7 +671,6 @@ before it uses them (`PorProgramData.CreationTables`). `[?]` Not decoded into a 
 ## 7. Open `[?]`
 
 - The drop message's line and how long it stays.
-- Load at the party menu of a state-0 save: what the program's re-read of map $49C5 = 0 and wall set 0 gives.
 
 ## 8. After the game loop: the party destroyed (0x403E, START 0x013D) — P, D
 
@@ -723,7 +724,7 @@ v1.3 does **not** go back to the party menu: the program ends (D: both paths end
 The party menu's loop (GAME.OVR 0x19C8D…, `por13` `3171:0394`'s function) calls the menu routine 0x2CC8C
 (`tpov_03c5:03bd`) with both word colours 0 and prompt colour 13. In the routine Return (13) ends the loop only when
 one of the two word colours is not 0 (its flag at `[bp-0x8f]`); with both 0 the key is dropped and the loop goes on.
-So Return is no key on PoR's party menu either, as on Curse's (`cotab-start-menu.md` §3). The Client's menu took
+So Return is no key on PoR's party menu either, as on Curse's (`cotab-start-menu.md` section 3). The Client's menu took
 the first entry on a keyboard Return until s122 (`PartyMenuScreen`); the pad's A and a click still take the pointed
 entry. Not run in DOSBox-X.
 

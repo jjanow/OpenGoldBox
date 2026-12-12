@@ -6,7 +6,7 @@ namespace GoldBox.Core.Game;
 // (built by tpov_0064:2ad8 at DS:6FC4, 4 bytes per id from id 1; 139 ids set of 1..147) gives each id the routine
 // paired with PoR's handler of the same number (docs/re/cotab-routine-ledger.md), so the layout-only changes come
 // through CreatureField. DS cells: 6FAC save roll, 6FAE damage, 6FAF element mask, 6FB5 no-target, 6FB9 attack roll,
-// 6FBD/6FBF other creature, 6FC2 the last saving throw's result (as PoR's cells + 0x796; docs/re/cotab-ecl.md §5a).
+// 6FBD/6FBF other creature, 6FC2 the last saving throw's result (as PoR's cells + 0x796; docs/re/cotab-ecl.md section 5a).
 public sealed partial class EffectHandlers
 {
     /// <summary>Curse: run the Curse effect lists and handlers (<see cref="CotabClasses"/>, <see cref="CotabHandler"/>).</summary>
@@ -79,7 +79,7 @@ public sealed partial class EffectHandlers
             // docs/re/cotab-spells.md "Effect handlers"). PoR's 0xF115 / 0xF231 would rewrite Strength / Charisma here.
             case 0x05 or 0x0C or 0x0E or 0x10 or 0x13 or 0x18 or 0x26 or 0x37 or 0x5C or 0x7F or 0x8C or 0x92:
                 return true;
-            case 0x1C: // tpov_0064:073f Mirror Image (cotab-spells.md §14)
+            case 0x1C: // tpov_0064:073f Mirror Image (cotab-spells.md section 14)
                 CotabMirrorImage(c, node);
                 return true;
             case 0x20: // tpov_0064:089e Animated: PoR's 0xF776 with the old fighter level counted
@@ -102,8 +102,8 @@ public sealed partial class EffectHandlers
             case 23: // tpov_0064:0583 Spiritual Hammer: PoR's 0xF43B with kind 0xA0 and Ready
                 CotabSpiritualHammer(c, removed);
                 return true;
-            case 40: // tpov_0064:0c1d: the first cloud list's cloud ends (PoR's 0xF91E on Curse's nodes). [?] Until Curse's
-                     // cloud spells fill CotabClouds, a cloud only in PoR's list (PoR's spell 34 routine) ends as PoR's.
+            case 40: // tpov_0064:0c1d: the first cloud list's cloud ends (PoR's 0xF91E on Curse's nodes; Curse's cloud
+                     // spells fill CotabClouds, FightSpells.CotabLow).
                 return CotabCloudGone(CotabClouds, c, node);
             case 0x53 or 0x56 or 0x58 or 0x5A or 0x7E or 0x80 or 0x83 or 0x84:
                 // the monsters' specials: DS:6FC4's entries set by tpov_00c2:658f (EffectHandlers.CotabSpecials.cs)
@@ -111,7 +111,7 @@ public sealed partial class EffectHandlers
             case >= 128 when node is not { Length: >= 0x3F }:
                 // Curse's lists run ids 0x80–0x93 as effects (9-byte records); PoR's 128 and up are item handlers that
                 // read the item's +0x3D: every one Curse sets is ported (EffectHandlers.CotabTable.cs)
-                Diag($"[?] Curse effect handler {id} (an effect, not an item) not read");
+                Diag($"Curse effect handler {id} (an effect, not an item): no such effect id"); // unreachable
                 return true;
             case 91: // tpov_0064:1ab9 (PoR's 91 is Magic Missile's): the second cloud list's cloud ends
                 CotabCloudGone(CotabClouds2, c, node);

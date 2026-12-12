@@ -24,6 +24,9 @@ public sealed class CotabSaveTests
         d[0] = 3;                                                        // DS:5C08
         Word(1 + 2 * (0x4BF2 - 0x4B00), 0x2A);                           // $4BF2: script 42
         Word(1 + 2 * (0x4BC5 - 0x4B00), 0x07);                           // $4BC5: map 7
+        int[] clock = [0, 7, 3, 14, 21, 5, 2];                           // $4BC6-$4BCC: 14:37, day 21, month 5, year 2
+        for (int i = 0; i < 7; i++)
+            Word(1 + 2 * (0x4BC6 + i - 0x4B00), clock[i]);
         Word(2049 + 2 * (0x7F12 - 0x7C00), 3);                           // $7F12 (the $7C00 area comes second)
         Word(4097 + 2 * (0x7A10 - 0x7A00), 0xBEEF);                      // $7A10 (the $7A00 area third)
         for (int i = 0; i < 0x1E00; i++)
@@ -64,7 +67,7 @@ public sealed class CotabSaveTests
         var c = save.Cotab!;
         Assert.Equal(("E", 3, 4, 3, 2), (c.Slot, c.Disk, c.PreviousMode, c.Mode, c.PartySize));
         Assert.Equal([(12, 1), (13, 2), (-1, -1)], c.WallSets.Select(w => (w.Id, w.Slot)));
-        Assert.Null(save.Clock);                         // [?] Curse's clock cell order not read
+        Assert.Equal((2, 5, 21, 14, 37), (save.Clock!.Year, save.Clock.Month, save.Clock.Day, save.Clock.Hour, save.Clock.Minute)); // PoR's order (tpov_00b6:03fa)
         Assert.Null(save.Party);
 
         // Through JSON (strict) and back to the same bytes.

@@ -36,16 +36,20 @@ public static class AmigaView
     /// </summary>
     public static bool GridOffText { get; set; }
 
-    /// <summary>
-    /// Whether a menu word that runs past the screen's edge is cut there under the Amiga pages, as on DOS: Curse's and
-    /// SotSB's Amiga programs draw a menu word as a text gadget whose characters go through one routine that skips
-    /// x &gt; 312, column 40 on (read s170: SotSB h0:296f2 → class h0:4772e → h0:3e042 → h0:3e00e → h0:43568, the fight
-    /// menu's builder the same h0:29bc4; Curse h0:28348 → class h0:42b8a → h0:39f7a → h0:39f2a → h0:3ec64). Set for the
-    /// Curse program. The lit gadget's box over a cut word (drawn per cell through h0:3ff36) is not read: the Client
-    /// complements the cut word only `[?]`. PoR's Amiga menu drawing is not read (its string routine clamps to
-    /// 39 − column, hunk 19 +0xCD8): there the word is dropped `[?]`.
-    /// </summary>
-    public static bool MenuEdgeCut { get; set; }
+    // Menu edge: a menu word that runs past the screen's edge is cut there under the Amiga pages, as on DOS
+    // (ExploreScreen.DrawLine, CombatScreen's lines), in all three programs. PoR (read s171): the menu routine hunk 19
+    // +0x4DD6 (every caller found: its callers in hunk 19 and the stubs of hunks 1, 4, 10, 13, 16, 22 and 25, the HMENU / yes-no
+    // wrapper hunk 4 +0x1910 among them) draws the prompt with Text() and each word character by character through hunk
+    // 25 +0xA4E, which draws nothing at a column of 0x28 or more or a row of 0x19 or more (+0xA92–0xA9E, unsigned byte
+    // compares); each word's gadget box is 8 · length + 2 wide with no edge test, and its complement is clipped by the
+    // screen, so it covers the drawn part (AmigaGadget.Entry with the cut word draws the same). Curse and SotSB (read
+    // s170): the word is a text gadget whose characters pass one routine that skips x &gt; 312 (SotSB h0:296f2 → class
+    // h0:4772e → h0:3e042 → h0:3e00e → h0:43568, the fight menu's builder the same h0:29bc4; Curse h0:28348 → class
+    // h0:42b8a → h0:39f7a → h0:39f2a → h0:3ec64). Their lit word's box is not settled `[?]` (read s171, SotSB: the
+    // word gadget sets no tile field, which would mean the class h0:4772e's one-tile branch, but that branch centres the
+    // text in the tile, which does not fit the words' columns; the per-cell loop h0:47806 needs a negative tile field;
+    // docs/re/shop-format.md "Past column 39"). The Client draws no gadget for Curse or SotSB (their modules hold no Amiga
+    // interface art, so On and Chrome.AmigaGadget stay off there).
 
     public const int NameRow = 2, NpcTagRow = 1;
     /// <summary>The requester's MaxChars for Rename (hunk 10 +0x551A: 16, the end mark included).</summary>

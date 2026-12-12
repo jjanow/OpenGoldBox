@@ -307,7 +307,7 @@ class bits, `CotabItemHandler`'s SotSB note, the HUD's next level. The rest left
   `VenueScreens.Sotsb`'s no-engine fallbacks, the recalculation without its data segment in `PorGame`), the
   spell routines' nil records, stack residue and "needs the fight / combat map" diagnostics (`FightSpells.Sotsb*`;
   their fight-side rules are Part A's).
-- **Names only (ported as computed)**: `SotsbTemple`'s Raise rule, `SotsbRecalc`'s 0x11A slip and DS:64DA,
+- **Names only (ported as computed)**: (`SotsbTemple`'s Raise rule: fixed s171 as Curse's, original-bugs.md), `SotsbRecalc`'s 0x11A slip and DS:64DA,
   `SotsbSaveGame.LevelTest`.
 
 ### Left marked in the specs (36 lines, s160)

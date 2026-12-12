@@ -42,7 +42,7 @@ public sealed partial class MonsterAi : IFightController
     public static readonly byte[] CrossingEffects = [0x20, 0x1E, 0x6F, 0x7D];
     /// <summary>Trigger classes of the AI's 0x2B1E4 calls.</summary>
     public const int TriggerTargetDefender = 1, TriggerTargetAttacker = 0, TriggerMoveAttack = 0x0E, TriggerMorale = 0x11;
-    /// <summary>VM cells: $49E5 (word [DS:49D2]+0x1CA; ≠ 0 = no item use, [?] meaning), the morale threshold $6DC6.</summary>
+    /// <summary>VM cells: $49E5 (word [DS:49D2]+0x1CA; ≠ 0 = no magic and no item use here; set only by ECL8 block 16, Lizardman Keep), the morale threshold $6DC6.</summary>
     public const ushort NoItemUseCell = 0x49E5, MoraleThresholdCell = 0x6DC6;
     /// <summary>Curse's no-item-use cell: $4BE5, the word at 0x1CA of the area DS:4FB2 points to (<c>tpov_005a:04aa</c>).</summary>
     public const ushort NoItemUseCellCotab = 0x4BE5;

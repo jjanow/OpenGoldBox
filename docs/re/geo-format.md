@@ -260,8 +260,12 @@ All other bits are a convention of each area's script. Checked: the engine store
 engine makes on it is the bit-7 sky test; plane 2 is read only by the event accessor 0x2EE71. Lee's location numbers
 match the **low 6 bits** on 407 of the 448 numbered squares we compared (see "Verification"). Valjevo Castle uses its
 own numbering, which accounts for most of the misses. Lee notes that the top 1–3 bits "are often flags". Prior art
-reports that scripts test 0x20 and 0x40 around random encounters `[?]`. An importer must hand the raw byte to the
-script.
+reports that scripts test 0x20 and 0x40 around random encounters. The v1.3 scripts (all 29 blocks disassembled, s171)
+do: `AND [$C04F], #64` in ECL2 blocks 9 and 15 and ECL5 blocks 3–6 (0x40 set: the vector exits or skips before arming
+the rest interruption $6DD2 / $6DD3 or an encounter table), `AND [$C04F], #32` in blocks 3, 4, 6 and 9, and masks
+#31 / #127 for the location number. These are the scripts' own tests, which the VM runs unchanged, and the program
+makes no other test on the byte, so nothing in the engine depends on their meaning. An importer must hand the raw
+byte to the script.
 
 ## Wall sets: how a map gets its graphics
 
@@ -376,11 +380,11 @@ GAME.OVR (traced; v1.3 offsets):
 - The view reads them with a 1-based index (`[di+0C30h]`, `[di+0C32h]`, `[di+0C34h]` with di = 6 × index, 0x2DE94–
   0x2DFF8). For every square of the window it tries indices 1–9 in order; a record on that square whose rule holds
   replaces the tile (its tile − 1), and a later index wins. The rules are code, per index; they read VM cells (zone 0
-  + 2 × (cell − $4900), as `[DS:49D2]+0x1CC` is $49E6). What the cells mean is `[?]`:
+  + 2 × (cell − $4900), as `[DS:49D2]+0x1CC` is $49E6); what they mean is below the table:
 
   | Index | Shown when |
   |---|---|
-  | 1, 2 | never (no arm in 0x2DE39) `[?]` used elsewhere: no other reader of DS:0C30–0C3B was found |
+  | 1, 2 | never (no arm in 0x2DE39). A byte scan of START and GAME.OVR for DS:0C30–0C40 as an address or a displacement finds only the view's reads (0x2DEA2–0x2DFF3), so these two records are dead data |
   | 3 | $4A8C ≠ 0xFF |
   | 4 | $4AD2 ≠ 0, or $4A7C bit 3 set, or $4A9F = 0 |
   | 5 | $4AA0 bit 1 clear |
@@ -399,7 +403,7 @@ GAME.OVR (traced; v1.3 offsets):
   Keep / the kobold caves are found (ECL8 block 27 $9B4A / $9CE0), so sites 7 and 5 hide them until found; $4AB3 =
   254 is set in Yarash's pyramid (ECL7 block 23 $AC53), so sites 8 and 9 change the pyramid island and Phlan's square
   once Yarash is beaten. Site 6 (33,23) always shows its tile.
-- The module holds both tables in `rules/overland.json` (module-format.md §6); the round trip rebuilds the 1,584 and 54
+- The module holds both tables in `rules/overland.json` (module-format.md section 6); the round trip rebuilds the 1,584 and 54
   bytes.
 
 ### Overland view, move and entry (program read; Core `Overland`, Data `PorOverlandArt`)
@@ -522,7 +526,7 @@ Look, Encamp and back with Escape, every screen 0 px outside the Client's key hi
     editor's slot-11 load (below) is not changed.
   The draw (0x2DC18–0x2DC30) takes icon slot 9 + counter / 2, frame counter % 2; the interface load puts ICON 0, 1, 2
   into slots 9, 10, 11 (0x17285–0x172D5, each slot block b and b + 128). The camp's Alter Icon on the overland ends by
-  loading ICON 0 into slot 11 (and 1 into slot 12; icon editor 0x1D84A, start-menu.md §3), so until the next interface
+  loading ICON 0 into slot 11 (and 1 into slot 12; icon editor 0x1D84A, start-menu.md section 3), so until the next interface
   load counters 4 and 5 draw blocks 0 and 128 (**D**: script 26 at 10,20 N, Encamp, Alter, Icon, Exit, Yes, out of
   camp, then E S W N E S: blocks 0, 128, 0, 128, 1, 129, 0 for counters 4, 5, 0, 1, 2, 3, 4; a program bug, kept).
   Load does the same with location type > 1 (0x1FBC9–0x1FBE6, above).
@@ -583,7 +587,7 @@ Look, Encamp and back with Escape, every screen 0 px outside the Client's key hi
 The routine's call sequence, still and animated (recolours by sheet, flag, tile and map; views; redraws; pauses), runs
 under emulation against `OverlandRecovery.Run` on the importer's tables (`por_recovery_oracle.py`,
 `RecoveryProgramTests`; the recolour 0x649C, 0x2DE38, START 0x6192 and 0x7E4E trapped).
-The lists, maps and squares below are the module's (`rules/overland.json` "recovery", `module-format.md` §6): the
+The lists, maps and squares below are the module's (`rules/overland.json` "recovery", `module-format.md` section 6): the
 importer finds them through 0x20D50's code (`PorOverlandRecovery`: the lists' sheet tests `80 BD imm 7F` with the two
 maps pushed after them, the loop ends `cmp [bp-1], 0Ah / 11h` for the counts, the pan's `push word [di+imm]` pair and
 the frame loop's `cmp [bp-2], 8`, the squares before and after the frames as `mov ax, imm` pairs; as bytes: the four
@@ -796,5 +800,5 @@ the numbers below test the shipped code.
 **Not checked yet:** the WALLDEF piece layout.
 
 Settled by static reading: ECL5 block 3 loads GEO 3 or 5 by facing (table at $9C24); block 5 loads 3 + Random(4) =
-3–6 at $9CD4, and at $9AD8 a facing table per current map 3–6 (module-format.md §6); the overland tile file
+3–6 at $9CD4, and at $9AD8 a facing table per current map 3–6 (module-format.md section 6); the overland tile file
 (SQRPACI, BACPAC) and what the special-location cells mean (above).

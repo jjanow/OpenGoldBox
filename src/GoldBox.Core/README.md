@@ -1,7 +1,7 @@
 # GoldBox.Core: ECL virtual machine
 
 A headless VM for the event scripts (ECL) of Pool of Radiance, DOS v1.3, described below. Built from our own spec,
-`docs/re/ecl-format.md`, only. The SotSB and Curse dialects run through VM profiles (`docs/module-format.md` §5.1). Code lives in `Ecl/`.
+`docs/re/ecl-format.md`, only. The SotSB and Curse dialects run through VM profiles (`docs/module-format.md` section 5.1). Code lives in `Ecl/`.
 
 ## What it covers
 
@@ -63,7 +63,7 @@ A headless VM for the event scripts (ECL) of Pool of Radiance, DOS v1.3, describ
 | Game-side host (`Game/EncounterHost`, P) | SETUPMON, APPROACH, LOADMON, CLRMON, ENCMENU, COMBAT entry, TREASURE, PARLEY, PICTURE, SPRITEOFF |
 | No handler | 0x1F, ≥ 0x3E: the original hangs; the VM logs it and stops with the PC on the byte (or spins, by policy) |
 
-Host opcodes taken from Lee alone carry a `[?]` comment that points to their row in the spec. PARTYSTR, PSURPRISE
+Every host opcode's effect is program-checked (the spec's opcode table, From P; none is from Lee alone). PARTYSTR, PSURPRISE
 and FINDITEM fall back to the host when no party is attached (test hook).
 
 ## Game-side encounter host (`Game/`)
@@ -198,7 +198,7 @@ use `TestImportCache`, not a new GUID folder per run.
 ## Doors (`Doors/`)
 
 `DoorRules` and `DoorMap` model the door menu of the 3D view (`docs/re/geo-format.md` "Door menu"; Curse's
-differences in `DoorRuleSet.Cotab`, carried by the profile's `EclAreaLoopRules.Doors`, `docs/re/cotab-ecl.md` §7 "Doors"): which choices
+differences in `DoorRuleSet.Cotab`, carried by the profile's `EclAreaLoopRules.Doors`, `docs/re/cotab-ecl.md` section 7 "Doors"): which choices
 it offers, the Bash / Pick / Knock rolls (same generator and draw order as the program, so a capture's RandSeed
 reproduces them), the menu flags, and the plane-3 edits (open both faces, seal one face). `DoorMap` also holds the
 step test that reads only the party's own face (one-way walls). `DoorRulesTests` replays the `door_pick_fail` and

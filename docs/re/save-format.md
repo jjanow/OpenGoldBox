@@ -14,7 +14,7 @@ Character record: `docs/re/character-format.md`. Item and effect records: `docs/
   Format", 12.4.1 "Script Flag List", 12.4.2 "Other Script Addresses".
 - talonius/pool-of-radiance, `src/saveload.pas` (`SaveGame`, `LoadGame`, `SaveChar`, `LoadChar`), `src/types.pas`
   (`TGbvmZone0State`, `TPartyPosition`), `src/includes/c_area.pas`, `c_ifc.pas`. No license: read only.
-- DrEvil-TitaniumHelix/pool-of-radiance-remake, `decode/data/SAVES.md` §1-2 (overlay 17 routines). No license in
+- DrEvil-TitaniumHelix/pool-of-radiance-remake, `decode/data/SAVES.md` section 1-2 (overlay 17 routines). No license in
   tree: read only.
 - `scratch-priorart/survey/key-facts.txt` (cross-checked sizes, incl. the Amiga ones from the wish docs).
 
@@ -153,7 +153,7 @@ Loading `SAVGAMx.DAT` (talonius `LoadGame`, DrEvil `ov17_1602`):
    `.SAV` files are skipped. Each join (0x1F9C9 → 0x1F42C) assigns the first free icon slot (record byte 0xBF) and
    calls the full level-stat routine (0x1F55A → 0x2AA87). This refreshes base THAC0, the highest-level floor and
    fighter attacks, and the applicable spell slots, known cleric spells, saving throws and thief skills
-   (`spells-effects.md` "Level stats"). After loading the party icons, DS:5D92 points to the first member (0x1FB99).
+   (`spells-effects.md` "Level stats"). After loading the party icons, DS:5D92 points to the first member (0x1FB99–0x1FBA3: DS:5D92 := the list head DS:5D96, read s171), which is the current character the scripts see after a Load; the VM does the same.
    The engine applies the icon and level-stat updates when loading a legacy save into play. Converted saves retain
    their source bytes for export and native engine saves retain the stored party state.
 3. Load the combat icons of each member; reload the current 3D map (`GEOn` block `map_id`) when the location type
@@ -349,7 +349,7 @@ Run: `python3 -I tools/scripts/gbchar.py check <gamedir>` repeats checks 1-3 and
 
 ## Engine save
 
-The engine keeps saves in its own JSON form (docs/module-format.md §15, `PorEngineSave`). It mirrors this layout
+The engine keeps saves in its own JSON form (docs/module-format.md section 15, `PorEngineSave`). It mirrors this layout
 without loss: the four VM areas, the position, the disk / location type / interface state / party size bytes, the 328
 name-slot bytes raw (leftover memory included), and each member's `.SAV` record with its `.ITM` / `.SPC` records
 (absent file = null). Both shipped sets (A, J) convert and write back all 36 files byte for byte.

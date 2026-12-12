@@ -14,6 +14,9 @@ namespace GoldBox.Core.Sound;
 /// Approximations `[?]`: two waveforms at once give their bitwise AND (the chip's combined waveforms are analogue and
 /// differ, and noise with another waveform can empty its shift register); the ADSR delay bug, the waveform and
 /// volume DC offsets and the filter's distortion are not modelled. Clocked in steps of <see cref="Step"/> cycles.
+/// What SotSB's title song needs (s171, docs/re/sound.md section 9.6): one cutoff, register value 5FFh (9.0 kHz on the
+/// linear curve; DOSBox-X's reSID at quality 3 measures about 13 kHz there `[?]`), low pass, resonance 0;
+/// combined waveforms only on the as-program comparison path (the engine's parts play sawtooth alone).
 /// </summary>
 public sealed class Sid6581Chip
 {

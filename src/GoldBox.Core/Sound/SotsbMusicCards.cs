@@ -87,9 +87,15 @@ public sealed partial class SotsbMusicDriver
         CmsChannel(c + 2, note, volume);
     }
 
-    // What the oracle's stack holds at 1D2E's [bp-4] (the amplitude) when a record's mode byte is not −1, 0 or 1:
-    // the driver writes that word unset. Only the part reader's bug gives such records (the AdLib's part 0 bytes).
-    private const int CmsStaleAmplitude = 1; // `[?]` on a real machine: whatever the stack held
+    // What the oracle's stack holds at 1D2E's [bp-4] (the amplitude) when a record's side byte is not −1, 0 or 1:
+    // the driver writes that word unset (1E7F jumps past the three stores at 1E81 / 1E8C / 1E99). Read s171: no code in
+    // the handler's pass writes the slot first; the oracle's 1 is the argument push at CS:1C93 left by the first
+    // interrupt (every oracle interrupt starts at the same SP). On a real machine INT 1Ch runs on the interrupted
+    // program's stack, so the slot holds whatever the game left there: a stack leftover, not copied (decisions:
+    // machine artifacts). Only the part reader's bug gives such records (the AdLib's part 0 bytes); with the parts
+    // read as the engine reads them (the default, and the oracle's --fixed-parts) the branch is never taken (traced
+    // over the whole song). Kept at the oracle's 1 for the as-program comparisons.
+    private const int CmsStaleAmplitude = 1;
 
     // 1D2E: channel c (0..11; chip 1 for 0..5) plays note (volume < 0: off). Record: +0 noise, +1 level (signed; < 0:
     // no tone), +2 side (−1: amplitude in the high nibble, 0: both, 1: the low nibble), +3 detune, +4 semitones added,

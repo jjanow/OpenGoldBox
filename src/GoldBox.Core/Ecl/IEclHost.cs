@@ -10,7 +10,7 @@ public sealed class EclAwaitingInput(string request) : Exception("awaiting input
 /// <summary>Result of CHKPARTY (0x1E): written to the four destination addresses (program read, GAME.OVR 0x217B).</summary>
 public readonly record struct EclPartyCheck(ushort Min, ushort Max, ushort Average, ushort Any);
 
-/// <summary>Arguments of ENCMENU (0x29), operand values as fetched. [?] Lee only: meanings of every field.</summary>
+/// <summary>Arguments of ENCMENU (0x29), operand values as fetched. Fields program-checked (ecl-format.md "Encounters", row 29 P).</summary>
 public sealed record EclEncounterMenu(
     ushort Monster, ushort Distance, ushort Picture, ushort DestinationAddress,
     ushort[] Reactions, string[] DistanceTexts, ushort Move1, ushort Move2);
@@ -18,12 +18,12 @@ public sealed record EclEncounterMenu(
 /// <summary>
 /// Everything an ECL script needs from the rest of the game (UI, combat, shops, files, sound, the party). The VM
 /// passes decoded operand values and destination addresses and writes back only what a method returns, so no game
-/// rule lives in the VM. Opcodes whose effect is from Lee only ("L" rows) are marked <c>[?]</c> with their spec row.
+/// rule lives in the VM. Every host opcode's effect is program-checked (ecl-format.md opcode table, From P).
 /// </summary>
 public interface IEclHost
 {
     // ---- Text box -----------------------------------------------------------------------------------------------
-    /// <summary>PRINT (0x11) / PRINTCLR (0x12, <paramref name="clearFirst"/>). [?] L row 11/12.</summary>
+    /// <summary>PRINT (0x11) / PRINTCLR (0x12, <paramref name="clearFirst"/>). Row 11/12: P.</summary>
     void Print(string text, bool clearFirst);
     /// <summary>PRINTRET (0x33): text cursor to column 1 of the next line (P, 0x3831).</summary>
     void PrintReturn();
@@ -50,7 +50,7 @@ public interface IEclHost
     string InputString();
     /// <summary>WHO (0x39): called by the default <see cref="PickCharacter"/> (display only).</summary>
     void Who(string prompt);
-    /// <summary>PARLEY (0x2C): returns the value stored at dst. [?] L row 2C.</summary>
+    /// <summary>PARLEY (0x2C): returns the value stored at dst. Row 2C: P.</summary>
     ushort Parley(ushort haughty, ushort sly, ushort nice, ushort meek, ushort abusive);
     /// <summary>
     /// ENCMENU (0x29): returns the value stored at the destination, or null for no write (P, GAME.OVR 0x2C3E: a
@@ -62,13 +62,13 @@ public interface IEclHost
     // ---- Party, monsters, encounters ----------------------------------------------------------------------------
     /// <summary>LOADCHAR (0x0A) when no party is attached (the VM applies the program's rule itself when one is).</summary>
     void LoadCharacter(ushort index);
-    /// <summary>LOADMON (0x0B). [?] L row 0B.</summary>
+    /// <summary>LOADMON (0x0B). Row 0B: P.</summary>
     void LoadMonster(ushort monster, ushort count, ushort picture);
-    /// <summary>SETUPMON (0x0C). [?] L row 0C.</summary>
+    /// <summary>SETUPMON (0x0C). Row 0C: P.</summary>
     void SetupMonster(ushort monster, ushort distance, ushort picture);
-    /// <summary>APPROACH (0x0D). [?] L row 0D.</summary>
+    /// <summary>APPROACH (0x0D). Row 0D: P.</summary>
     void Approach();
-    /// <summary>CLRMON (0x1C). [?] L row 1C.</summary>
+    /// <summary>CLRMON (0x1C). Row 1C: P.</summary>
     void ClearMonsters();
     /// <summary>
     /// PARTYSTR (0x1D) when no party is attached to the VM memory (the VM computes the program's formula from the
@@ -77,15 +77,15 @@ public interface IEclHost
     ushort PartyStrength();
     /// <summary>CHKPARTY (0x1E) when no party is attached (the VM computes it when one is).</summary>
     EclPartyCheck CheckParty(ushort field, ushort effect);
-    /// <summary>COMBAT (0x24). [?] L row 24.</summary>
+    /// <summary>COMBAT (0x24). Row 24: P (entry).</summary>
     void Combat();
-    /// <summary>TREASURE (0x27): eight values. [?] L row 27.</summary>
+    /// <summary>TREASURE (0x27): eight values. Row 27: P (partly).</summary>
     void Treasure(IReadOnlyList<ushort> values);
     /// <summary>ROB (0x28) when no party is attached (the VM applies it when one is).</summary>
     void Rob(ushort wholeParty, ushort moneyPercent, ushort itemChance);
     /// <summary>DAMAGE (0x2E) when no party is attached (the VM applies it when one is).</summary>
     void Damage(ushort attack, ushort dice, ushort sides, ushort bonus, ushort extra);
-    /// <summary>SPRITEOFF (0x31). [?] L row 31.</summary>
+    /// <summary>SPRITEOFF (0x31). Row 31: P.</summary>
     void SpriteOff();
     /// <summary>
     /// FINDITEM (0x32) when no party is attached (the VM searches the item records itself when one is): true when
@@ -98,7 +98,7 @@ public interface IEclHost
     (ushort Slot, ushort Character)? Spell(ushort spell);
 
     // ---- World, files, programs ---------------------------------------------------------------------------------
-    /// <summary>PICTURE (0x0E). [?] L row 0E.</summary>
+    /// <summary>PICTURE (0x0E). Row 0E: P (shape).</summary>
     void Picture(ushort picture);
     /// <summary>LOADFILES (0x21), 3D view: load map <c>GEO&lt;disk&gt;.DAX</c> block <paramref name="map"/> (P; the VM has set $49C5).</summary>
     void LoadMap(int map);
@@ -210,10 +210,10 @@ public interface IEclHost
     /// </summary>
     void ShowPartyList(EclCharacter? current) { }
 
-    // ---- SotSB (docs/re/survey-sotsb.md §10; default implementations keep PoR hosts working) --------------------
+    // ---- SotSB (docs/re/survey-sotsb.md section 10; default implementations keep PoR hosts working) --------------------
     /// <summary>
     /// SotSB CLOCK (0x34, OVR 0x3D37): the low bytes of both operands go to the clock routine OVR 0x2BA0D as
-    /// (amount, unit) = <c>tpov_010c:033b</c>(unit, count), read s155 / s157 (sotsb-party.md §4, the clock):
+    /// (amount, unit) = <c>tpov_010c:033b</c>(unit, count), read s155 / s157 (sotsb-party.md section 4, the clock):
     /// <see cref="GameClock"/> with SotSB's limits and year carry, then the effect timeout. Curse (OVR 0x35E3 → tpov_00b6:03fa, read s93):
     /// the clock word $4BC6 + unit is counted up <paramref name="amount"/> times, each step carried by tpov_00b6:0317
     /// over the seven words $4BC6–$4BCC (PoR's order and limits), then the effect timeout tpov_00b6:001e(unit, amount)

@@ -328,6 +328,15 @@ public static class CotabRosterFiles
             File.WriteAllBytes(Path.Combine(rosterFolder, s + Path.GetExtension(name)), bytes);
     }
 
+    /// <summary>
+    /// SotSB's roster erase of a game load or save (the writer's and loader's <c>tpov_00f8:0c33</c>) behind the Client's
+    /// ROSTER DELETES (<paramref name="rosterDeletes"/>, off = none): under the Amiga keys (<paramref name="amigaKeys"/>)
+    /// nothing goes, as the Amiga program's load and save delete no roster file (its one delete is Drop's, h0:26856,
+    /// read s170). Returns the files removed.
+    /// </summary>
+    public static int SotsbLoadSaveErase(bool rosterDeletes, bool amigaKeys, string rosterFolder, IEnumerable<string> names) =>
+        rosterDeletes && !amigaKeys ? Erase(rosterFolder, names) : 0;
+
     /// <summary>Erases each named file (<c>stem.GUY / .SWG / .FX</c>) found directly in <paramref name="rosterFolder"/>
     /// (any case), each only when present, as the program does. Returns the files removed.</summary>
     public static int Erase(string rosterFolder, IEnumerable<string> names)

@@ -230,7 +230,7 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   "=" means result = 0, "≠" result ≠ 0, "<" result ≠ 0, ">" never, "≤" always, "≥" result = 0. The byte result is
   then written to a.
 - **FINDITEM** (0x33B0) clears all flags and sets "≠"; if any item of any party member has item-record byte 0x2E (in
-  memory; presumably the item type `[?]`) equal to the low byte of v, it sets "=" and clears "≠". The other four flags
+  memory; the item type, the base item table index, item-format.md byte 0x2E) equal to the low byte of v, it sets "=" and clears "≠". The other four flags
   stay 0.
 - **GOSUB / RETURN.** GOSUB pushes the PC (already on the next instruction) onto a linked-list stack (DS:6F70; no
   depth limit) and jumps. RETURN steps the PC past its opcode, then, if the stack is non-empty, pops the PC. **RETURN
@@ -279,7 +279,12 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
     map `GEO<d>.DAX` block o1 is loaded (0x2F9BE) and $6DC9 = 0. If o3 ≠ 255 and $49E6 = 0 (outdoors), a fixed
     picture is loaded from `BACPAC.DAX` (0x31A8E, constant arguments; the operand values are not passed). o2 is
     not used. So ids 4/5/6/127/255 load a GEO block only when $49E6 ≠ 0 at that point; the wilderness scripts
-    write $49E6 themselves (0 and 1 in ECL6 block 25 and ECL7 block 26).
+    write $49E6 themselves (0 and 1 in ECL6 block 25, ECL7 block 26 and ECL8 block 27). Per site (all 29 blocks
+    disassembled; the script init sets $49E6 = 1 on every load and only blocks 25–27 write it): each `LOADFILES #4,
+    #4, #0` / `#5, #5, #0` / `#6, #6, #0` (blocks 25 / 26 / 27, two sites each but block 27's one) follows a `SAVE #0,
+    [$49E6]` with no label between, so no GEO block loads and BACPAC does; each `LOADFILES #127, #127, #127` follows a
+    `SAVE #1, [$49E6]`, so nothing loads; the `#255, #16, #255` and `#255, #2, #255` forms load nothing at any value;
+    block 0's two `#255, #255, #127` run with the init's 1 (block 0 never writes it), so nothing loads either.
   - LOADPIECES: o1 = 127 loads wall set 0 into slot 1 only. Else, if $49E7 and $49E8 are both non-zero, o1 goes to
     slot 1 and o3 to slot 3 (o2 skipped). Else for each slot k = 1..3: o_k ≠ 255 loads `WALLDEF<d>.DAX` set o_k
     into slot k (0x2F6FF), o_k = 255 empties the slot: only its cache words (DS:6AAE / 6AB0 + 4k) become 0xFFFF, the
@@ -294,14 +299,16 @@ area loop 0x403E (checks at 0x4118–0x423B), which clears it on exit (0x4245); 
   (START 0x830B: Reset, IOResult 0 and a non-empty name) nothing more. Otherwise the menu routine with an empty prompt,
   keypad flag 0 and the line of the save-and-exit word and the insert-disk word with the disk number DS:5376; a
   non-extended S moves the party one square back (DS:6AAD −= DS:2736[facing], DS:6AAE −= DS:273F[facing], the forward
-  steps; below 0 → 15, above 15 → 0), swaps disks (START 0x897D), saves (0x1FD3E) and quits (START 0x8990); any other
+  steps; below 0 → 15, above 15 → 0), goes back to the previous disk (START 0x897D: DS:5376 := DS:5377), saves (0x1FD3E) and quits (START 0x8990); any other
   answer returns and the load goes on. Not ported by design: a module holds every script, so the file is never missing.
 - **PARTYSTR** (0x200C): sum over party members of (HP + 5·max(AC byte − 60, 0) + 5·max(THAC0 byte − 39, 0)
   + 8·magic-user level + 4·cleric level) / 10 (integer, per member), using record bytes 0x11B, 0x111, 0x110, 0x9B,
   0x96 (`character-format.md`); the byte total is written to a. Checked by the DOSBox comparison ("Verification" 9).
 - **SURPRISE** (0x240F), values b1..b4 (low bytes): X = b4 + 2 − b1, Y = b2 + 2 − b3 (signed bytes); r1, r2 = 1d6
   each. Result = 2 if r2 ≤ Y; else 1 if r1 ≤ X; else 0. Written to $6DCB. (The code stores 3 when both hold but
-  overwrites it with 2, so 3 never occurs.) Which side each value describes is Lee's reading `[?]`. Roll order
+  overwrites it with 2, so 3 never occurs.) Which side each value describes is Lee's reading, a name only: the
+  handler computes from the four operands the script passes, and the port computes the same (s171; Curse and SotSB
+  write the result to $02CB, lost, cotab-ecl.md). Roll order
   r1 then r2: confirmed by DOSBox (interrupted rest: from the captured seed, r1 = 1 and r2 = 3 give the captured
   $6DCB = 1; the other order would give 2).
 - **CLOCK** (0x3807) loads its one operand, then fetches the amount with an uninitialised local byte as the operand
@@ -526,7 +533,8 @@ one by one (so they end up in reverse order; a missing file quits to DOS). 128�
 is rolled with 1d100 (≤ 60: a second 1d100 gives the type directly for 1–47 and 50–59, 45 becomes 59, 60–90 a 1d10
 picks 34–38, 91–94 → 73, 95–97 → 93, 98–100 → 77; 48 and 49 leave the variable unset (stack residue: 0 on the sampled
 v1.3 paths, `item-format.md`); 61–85 → 61; 86–92 → 62; 93–98 a 1d16 picks 67/70/71/78/79/84/92; 99–100 → 69), the item
-itself is made by 0x25C99 (not read, `[?]` its draws), and afterwards START 00BA:0442 runs on every treasure item:
+itself is made by 0x25C99 (read in full: weights, value multipliers, draw order and naming, `item-format.md` "Random
+treasure"), and afterwards START 00BA:0442 runs on every treasure item:
 that is the item naming routine (`item-format.md`, image 0x0FE2), which writes the cached name. 255: no items.
 
 **PARLEY v1..v5 a** (0x3311): five-item menu (haughty, sly, nice, meek, abusive), low byte of the chosen value
@@ -535,7 +543,7 @@ written to a.
 **PICTURE v** (0x159C): v ≠ 255 shows `PIC` block v when $6DE1 = 255, else head $6DE1 + body v (0x79E4); outdoors the
 window is cleared first; DS:84E0 := 1 (0x15F8), and a head + body clears DS:84E1 (0x79E7). v = 255 redraws the view
 if a picture or the sprite is shown (DS:84E0 / 84E3), in the 3D view or with DS:49F9 > 1 (0x1659–0x1675), and then
-clears both and sets DS:84E1 (0x1684, the picture animation's arm, por-art-formats.md §3). Display only; no VM cell. The
+clears both and sets DS:84E1 (0x1684, the picture animation's arm, por-art-formats.md section 3). Display only; no VM cell. The
 block is read from `PIC<disk>` (0x3D0:2A into DS:6ABE, drawn at cell (3, 3) by 0x3D0:25) of the current disk only:
 a block that file lacks draws nothing and the window keeps what it showed (DOSBox-X; Client `ViewPictures.Find`,
 also for HEAD/BODY/SPRIT). DOSBox-X (save A, disk 2): PICTURE 3 (only in PIC4) over the 3D view leaves the view; PICTURE 2
@@ -559,7 +567,9 @@ had selected (DS:4436) DS:4430 is cleared; the current character is **removed fr
 (0, 1)): unlinked, its combat icon slot freed (0x31BBA with record 0xBF), the record freed, the predecessor (or the
 new head when it was first) becomes current, and $6E3E (party size) − 1; then START.EXE 0x1307 (the party list
 draw, = 00BA:0767; see WHO) and DS:84D2 / DS:84D3 are cleared. So bit 0x80 is "dismiss this NPC" (the v1.3 scripts write
-`SAVE #0 [$6B00]`, `SAVE #0 [$6C00]`, then `LOADCHAR n+128`); Lee's "add monster v−128 as an ally" is wrong.
+`SAVE #0 [$6B00]`, `SAVE #0 [$6C00]`, then `LOADCHAR n+128`). A byte scan of START and GAME.OVR for operands
+DS:84CF–84D3 finds the two reads of this gate (OVR 0x10AE, 0x10B5), its clears (0x10EC, 0x10F1), the init's clears
+(0x7699, 0x769E) and the sets in 0x7F47 (0x7F64, 0x806C), nothing else: no other screen looks at them. Lee's "add monster v−128 as an ally" is wrong.
 Without both flags bit 0x80 only selects (e.g. ECL1 block 18 $AD24, after editing a loaded monster).
 - DS:4436 is set to the current character each time the area loop reads a command (0x40EA, 0x4188). **EXIT
   (0xDAC) and PROGRAM (0x3B5C) restore** the current character from DS:4436 when DS:4430 is set, and clear it;
@@ -613,7 +623,7 @@ list member, $6E3E + 1, then the level stats 0x2AA87, spells-effects.md "Level s
 `LevelStatsProgramTests`), then 0x1E468 (read whole: the combat icon build, CHEAD and CBODY into the record's slot
 0xBF through the scratch slot 11, with 1: recoloured; no random draws in it; combat-menu.md "Icons"). Then, whether or
 not a record was added: current record 0x84 (morale) = (low byte of v2 / 2) OR 0x80, record 0x10E (hostile) = 1 if m =
-24 else 0, and START.EXE 0x1758 (`[?]` not read) and START.EXE 0x1307 (the party list draw, called after most
+24 else 0, and START.EXE 0x1758 (the stat recalculation, read and modelled: `StatRecalc`) and START.EXE 0x1307 (the party list draw, called after most
 changes to a character; see WHO). With a full party the morale lands on whoever is current.
 
 **SPELL v, a1, a2** (0x3949). Lee: "no-op in practice"; the program shows why. Both destinations are taken as the
@@ -675,11 +685,12 @@ door) writes to $007D / $007E, so $6E7D keeps its value (0 from the script init 
   and the **position line on row 15 is gone** until the next redraw point (the step after the vector, a command).
   **Every DAMAGE** then ends (0x37C0) with DS:5D92 restored and the white press-enter line (colour 15, row 24) and a
   key, wipe or not; with the party killed the window, the message and the 3-second pause come first (start-menu.md
-  §8). DOSBox-X: test saves whose step runs `DAMAGE 0xE0, 1, 1, 0, 0` (1 point to all six: lines of two, one and two
+  section 8). DOSBox-X: test saves whose step runs `DAMAGE 0xE0, 1, 1, 0, 0` (1 point to all six: lines of two, one and two
   rows fill rows 18–22, the page prompt, the other three from row 17, the white line) and `DAMAGE 0xE0, 1, 1, 200, 0`
   (six death lines, the wipe). Client: `ClientPlayer.DamageReport` / `DamageEnd` (host call `DamageEnd` after the
   opcode), pixel-equal on every screen of both runs.
-- `[?]` The effect handlers of the two trigger classes (not read; they live with the combat code).
+- The effect handlers of the two trigger classes are the fight's: classes 0x0C and 0x10 of the dispatcher 0x2B1E4,
+  their lists and handlers read and ported (`spells-effects.md` "Triggers"; the VM calls `EffectHandlers.EclTrigger`).
 
 **ROB v1, v2, v3** (0x2AF7). v1 = 0: the current character; else every list member. Money: each of the seven
 words 0x88, 0x8A, …, 0x94 = Trunc(word × r), r = Real(100 − low(v2)) / 100.0 (six-byte Real, START.EXE 0xC11A /
@@ -691,12 +702,12 @@ also when c = 0. The Real arithmetic is not always floor(word · (100 − v2) / 
 to a 40-bit mantissa, and the RTL multiply's short path (a 16-bit mantissa times r) drops the low byte of the word's
 mantissa times r's low byte before rounding at bit 7, so 47,520 × 0.9 gives 42,767 (`EclPartyRules.RobMoney`).
 Checked under emulation against this program's own routines (0xC11A, 0xC10C, 0xC106, 0xC11E) and Curse's on 5,049
-(word, v2) pairs, every v2 included (`cotab-ecl.md` §5a). DOSBox (`party_opcodes`) ROB #0, #10 took 10 copper to 9, 5 silver to 4 and 2 platinum to 1,
+(word, v2) pairs, every v2 included (`cotab-ecl.md` section 5a). DOSBox (`party_opcodes`) ROB #0, #10 took 10 copper to 9, 5 silver to 4 and 2 platinum to 1,
 with one roll per item (RandSeed).
 
 **PRINTRET** (0x3831) and **CLEARBOX** (0x385A) load no operands (they step the PC themselves).
 - The text cursor is DS:5E24 (column) / DS:5E25 (line); EXIT puts it at column 1, line 17 and clears DS:84DE; it
-  also clears DS:84C8/84C9 and the close-up flag DS:84E0 (0xDC6–0xDD7; por-art-formats.md §3).
+  also clears DS:84C8/84C9 and the close-up flag DS:84E0 (0xDC6–0xDD7; por-art-formats.md section 3).
 - PRINTRET: column 1, line + 1, DS:84DF = 0.
 - CLEARBOX: clears the **picture window** (1,1)–(15,15) (not the text box) and sets DS:84DE = 1.
 - **PROTECT a** (0x3BC3) is not a copy-protection check: it draws a line of glyphs. 84C8/84C9 and 84E0 cleared; if
@@ -752,13 +763,13 @@ with one roll per item (RandSeed).
   24, and per glyph does SetAPen, Move(column · 8, row · 8 + 6), SetDrMd(0) and Text(character, 1): **JAM1**, so
   only the glyph's set bits are drawn and the cell's other pixels stay as they were (DOS draws the cell whole), then
   it puts `poolrad.font` back. The font (8 × 8, baseline 6, not proportional, characters 32–255) holds the DOS
-  glyphs 65–139 redrawn, all but four bit for bit (docs/re/por-art-formats.md §4 "Runes"). **Client**: the importer
+  glyphs 65–139 redrawn, all but four bit for bit (docs/re/por-art-formats.md section 4 "Runes"). **Client**: the importer
   reads the font from the player's disk A (optional, like `intro`) and the pen and colours from `program`
   (`PorAmigaRunes`, module `art/amiga/protect/0/8`, category `font`); under Best / Amiga `ClientArt.Runes`
   (`RuneGlyphs`) draws PROTECT's glyphs with it, set bits only, in the text box, the picture window and elsewhere
   (`ExploreScreen`); Original DOS, or a module without the font, keeps the DOS font's glyphs in colour 15. The line
   still ends on 0 or 255 (DOS is the rules reference); the text around it is the Amiga text font under Amiga only
-  (docs/re/por-art-formats.md §4 "Text font"). Tests: `PorAmigaArtTests` (the reading, the font against DOS block 201),
+  (docs/re/por-art-formats.md section 4 "Text font"). Tests: `PorAmigaArtTests` (the reading, the font against DOS block 201),
   `AmigaRuneTests`. `[?]` Not seen in an Amiga emulator.
   **Amiga CLEARBOX and EXIT's redraw** (P): CLEARBOX (0x3D: hunk 16 +0x4FC4 → +0x47AE) adds 1 to the VM's PC (hunk
   32 +0xB4, the opcode's step, as DELAY in the opcode table), blanks (1, 1)–(15, 15) through the box blank (hunk
@@ -766,11 +777,11 @@ with one roll per item (RandSeed).
   84DE, as on DOS. EXIT (hunk 16 +0x1AD8) with 84E2 (hunk 32 +0x2F79) set draws the window (1, 1)–(15, 15), and with
   the 3D view's flag (hunk 32 +0x98 → +0x1CC) (3, 3)–(13, 13), through the window routine (hunk 25 +0x19F4: colour
   15, style 0, an empty title), which blanks (x0, y0)–(x1 + 1, y1 + 1) the same way and then blits its frame over the
-  blank's extra row and column (por-art-formats.md §4 "Window frame"). Pen 0 is black in start-up's colours and in
+  blank's extra row and column (por-art-formats.md section 4 "Window frame"). Pen 0 is black in start-up's colours and in
   palette tables 2–4, which the explore screen sets (table 0, whose entry 0 is not black, is the combat screen's, hunk
   13 +0x5F0E, and the character screens'; the 3D view's redraw loads table 3 again, hunk 7 +0x3890): the fill is the
   Client's colour 0 under every setting, no change. The frame is the Amiga's own art, drawn under Amiga
-  (por-art-formats.md §4 "Window frame").
+  (por-art-formats.md section 4 "Window frame").
   **D** (DOSBox-X frame by frame, save A on disk 2 with a test script of our own: PRINTCLR, CLEARBOX, the three glyph
   lines of ECL4 block 21 copied into the script area, with PRINTRET between, PRINTCLR, a one-word HMENU): CLEARBOX blanks cells (1, 1)–(15, 15) (the view's box too), the runes
   land at (2, 5), (1, 7), (1, 9), the text box below unchanged: the Client's frame at the menu equal but for its own
@@ -812,7 +823,7 @@ value from before the switch (0x3F28).
     Before vector 4, when DS:49F9 > 1 and DS:49FA = 1, a message is printed (0x3F9E–0x3FCD). Modelled in
     `EclVm.FollowScriptChanges`.
   - **On the screen: the old view under vector 4** (DOSBox-X s124). Vector 4 runs before the redraw, so the window
-    keeps the old script's 3D view through whatever vector 4 prints or asks, as on Curse (`cotab-ecl.md` §7). No
+    keeps the old script's 3D view through whatever vector 4 prints or asks, as on Curse (`cotab-ecl.md` section 7). No
     shipped script shows it: every vector 4 that prints with the 3D view up runs CALL $2C90 first (Sokal Keep's
     $9AAA) or prints from another vector. Seen with a test script. Recipe: `por_dosbox_game.py IMAGE DIR`, then
     `por_test_saves.py DIR B=entry-page` (save A, the Slums at 15,4 W; vector 0 = NEWECL 98, a block the tool adds to
@@ -914,7 +925,7 @@ the program, **L** = Lee 12.3.3 only. `[?]` = unknown or unconfirmed.
 | 2B | HMENU | HORIZONTAL MENU | 2+n | **0** | a n, s×n | Bottom-line menu, choice → a | P (shape) | 204 |
 | 2C | PARLEY | PARLAY | 6 | 6 | v×5 a | Five-item menu; low byte of the chosen value → a | P | 41 |
 | 2D | CALL | CALL | 1 | 1 | a | Run a built-in routine chosen by the raw address ($2C90, $8000, $8001, $BA03, $C018, $C01E; else nothing). $8000 = mirror duel (a copy of the current character as the enemy, the others out of the fight), $8001 = solo fight; both GAME.OVR 0x8F42, which sets DS:84D4 (so the next COMBAT fights) and $6DE6. $C01E = one square forward with edge wrap (0x8EAE; the town scripts' edge exit, not the encounter flee). Table in `combat-format.md` "CALL ids" | P | 180 |
-| 2E | DAMAGE | DAMAGE | 5 | 5 | v×5 | Damage n d s + b to a random member, the current one or the whole party, with a saving throw (f bit 0x80) or f to-hit rolls; party wiped sets DS:49FF | P (effect hooks `[?]`) | 48 |
+| 2E | DAMAGE | DAMAGE | 5 | 5 | v×5 | Damage n d s + b to a random member, the current one or the whole party, with a saving throw (f bit 0x80) or f to-hit rolls; party wiped sets DS:49FF | P | 48 |
 | 2F | AND | AND | 3 | 3 | v v a | a = low byte of v1 AND v2; "=" when the result is 0 | P | 356 |
 | 30 | OR | OR | 3 | 3 | v v a | a = low byte of v1 OR v2; flags as AND | P | 208 |
 | 31 | SPRITEOFF | SPRITE OFF | 0 | 0 | – | If the encounter sprite is shown: redraw the view, clear the sprite/picture flags | P | 56 |
@@ -998,7 +1009,7 @@ a read case returns the record value, not what was written, unless it also has a
 
 | Address | Read (0x7C8F) | Write side effect (0x7F47) |
 |---|---|---|
-| $6B00 | cell | value 0 sets DS:84D3 (LOADCHAR's dismiss gate; other readers `[?]`) |
+| $6B00 | cell | value 0 sets DS:84D3 (LOADCHAR's dismiss gate, its only reader) |
 | $6B18 | record 0x14, byte | – |
 | $6B20–$6B70 | cell | low byte to record 0x18 + (A − $6B20) (0x18..0x68) |
 | $6B9B | record 0x6E, byte | – |
@@ -1009,7 +1020,7 @@ a read case returns the record value, not what was written, unless it also has a
 | $6BD8 | record 0xA0, signed byte | – |
 | $6BF7 | record 0xB8, word | word to record 0xB8 |
 | $6BF9 | record 0xBA, byte | low byte to record 0xBA |
-| $6C00 | 1 if record 0x10D ≠ 0, else 0x80 | value ≥ 0x80: record 0x10D = 0, and 0x87 also sets record 0x10C = 7; value 0 sets DS:84D2 (LOADCHAR's dismiss gate; other readers `[?]`) |
+| $6C00 | 1 if record 0x10D ≠ 0, else 0x80 | value ≥ 0x80: record 0x10D = 0, and 0x87 also sets record 0x10C = 7; value 0 sets DS:84D2 (LOADCHAR's dismiss gate, its only reader) |
 | $6C0C | 0x80 if record 0x10E = 0 and 0x10F ≠ 0; 0x81 if 0x10E = 1; else 0 | 0: 0x10E = 0x10F = 0; 0x80: 0x10E = 0, 0x10F = 1; 0x81: both 1 |
 | $6C0D | undefined (case present, value never set) | – |
 | $6C1B | record 0x11C, byte | – |
@@ -1158,7 +1169,17 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
 5. **IF-skip hazard:** no IF is followed by 0C, 15, 25, 26, 2B or 36 on any reached path.
 6. **Disk of NEWECL targets:** of 73 immediate NEWECL operands, 32 are preceded (within 5 instructions) by
    `SAVE #d, [$6E12]`, and in all 32 block *n* is in `ECL<d>.DAX`; 40 others target a block in the same file; one
-   (ECL2 block 9 → 6) sets $6E12 elsewhere `[?]`.
+   (ECL2 block 9 → 6, `NEWECL #6` at $A5A0, after the alarm `GOSUB L9BE2` at $A58A) does not set it: both ways into
+   block 9 (ECL1 block 18 $99E6, ECL5 block 6 $9B79) store `SAVE #2, [$6E12]` and block 9 never writes 5 on that path,
+   so the program looks for block 6 in `ECL2.DAX`, which has only blocks 9, 15 and 20. The path is a flight: both
+   fights there (`COMBAT` at $A602 and $AD91) go to $A58A when $6DC7 = 0x81 (fled), and the bugbears' ENCMENU's third
+   answer goes there too ($AD64). The loader 0x7814 shows its loading line and loops while the block read
+   (START 0x8736: size 0 when the id is not in the file) returns under 2 bytes; the loop body is only the row-24 clear
+   (`tpov_03c5:06fb` = 0x767B on row 24), that line and the read, so the original hangs (program read, not run in
+   DOSBox-X). Fixed
+   (`original-bugs.md` "Fleeing at Stojanow Gate"): `EclVm.LoadScript` takes a script missing from the current disk
+   from the one other disk that holds it and switches the disk as a `SAVE #5, [$6E12]` would
+   (`PorScriptTests.A_script_missing_from_the_current_disk_loads_from_its_own`).
 7. **Save cross-check:** both shipped saves (`SAVGAMA`, `SAVGAMJ`) hold block 20 of `ECL2.DAX` from block offset 2,
    7,677/7,677 bytes equal, the last 3 bytes of the 7,680-byte area zero (also `save-format.md` check 3). Block
    offset 0 instead of 2 does not match.
@@ -1197,18 +1218,14 @@ Run: `python3 -I tools/scripts/ecl.py check <gamedir>` on PoR DOS v1.3 (files as
   `item-format.md`).
 - The icon slot DS:6F83 before the first CLRMON.
 - COMBAT's $6DC1 limit is not discriminated by a capture (the distance was already within the view).
-- DAMAGE's effect handlers (trigger classes 12 and 16).
 - Program-side random draws: the rest loop and the door menu follow their read rules (door model
   `GoldBox.Core.Doors`, `geo-format.md`); the comparison harness still searches the door draw counts.
 - PARTYSTR reads the level bytes as signed in the record; whether the routine treats −1 as −1 is not read (the VM
   reads them unsigned; party members never hold −1).
-- Which character is current right after a save is loaded (DS:5D92) `[?]`; the VM uses the first member.
 - The forward-step key sets $6DD5 only when the face ahead is not impassable (0x16D58, "Steps, doors and script
   switches", `DoorMap.LeavesMap`); the comparison harness applies it from the map planes. Not checked in
   DOSBox (no capture steps into an edge wall); program read only.
-- T: Which value $49E6 has at each wilderness LOADFILES 4/5/6/127/255 (scripts write it; not followed per path).
-- Readers of DS:84D2 / DS:84D3 (set by writes of 0 to $6C00 / $6B00) other than LOADCHAR's dismiss gate, and the
-  meanings of the record bytes in the redirection table that `character-format.md` names differently from Lee.
+- The meanings of the record bytes in the redirection table that `character-format.md` names differently from Lee.
 - CLOCK when the previous handler is not GOSUB: the operand index is other stack residue `[?]` (never in v1.3).
 - Stack residue outside COMPARE: what an undefined read returns in other handlers (e.g. block 10's `SAVE [$C059]`,
   after LOADFILES/LOADPIECES) and what an unknown operand type's value fetch returns. The VM uses

@@ -20,7 +20,7 @@ Tool: `tools/scripts/gbchar.py` (`char`, `monsters`, `check`). Save-game files: 
 - talonius/pool-of-radiance, `src/types.pas` (`TCharRecord`), `src/saveload.pas` (`LoadCreatureData`, `LoadChar`),
   `src/postcbt.pas` (experience award), `src/includes/c_*.pas` (enum constants). Turbo Pascal reconstruction that
   claims byte-identical v1.3 builds. **No license: read only, nothing copied.**
-- DrEvil-TitaniumHelix/pool-of-radiance-remake, `decode/data/SAVES.md` §3 and `MONSTERS.md` (field table with code
+- DrEvil-TitaniumHelix/pool-of-radiance-remake, `decode/data/SAVES.md` section 3 and `MONSTERS.md` (field table with code
   addresses from the v1.3 overlays). No license in tree: read only.
 - Our own decode of the files (this document's "Verification").
 
@@ -67,13 +67,13 @@ Field names in this document and in the JSON are ours.
 | 0x77 | 8 | `thief_skills.*` | Percentages incl. all modifiers: pick pockets, open locks, find/remove traps, move silently, hide in shadows, hear noise, climb walls, read languages | Lee, talonius; a level-1 halfling thief PC has 45 45 30 35 35 15 70 0 |
 | 0x7F | 4 | – | Far pointer to the effect list | **stale** |
 | 0x83 | 1 | `reserved["0x83"]` | Unused | 0 in PCs, 255 in all monsters |
-| 0x84 | 1 | `npc` | Bit 7 set = not a player character. Low bits: morale | Lee: morale = (value − 128) / 2; talonius: low 7 bits. Code: the ECL ADD NPC command stores `0x80 | (operand / 2)` (OVR 0x38E9–0x390A; the scripts pass 99 or 100, giving 0xB1/0xB2). How the low bits are read back is `[?]`; seen: 0 (PCs), 255 (163 monsters), 0xB2 (9 monsters) |
+| 0x84 | 1 | `npc` | Bit 7 set = not a player character. Low bits: morale | Lee: morale = (value − 128) / 2; talonius: low 7 bits. Code: the ECL ADD NPC command stores `0x80 | (operand / 2)` (OVR 0x38E9–0x390A; the scripts pass 99 or 100, giving 0xB1/0xB2). Read back by the AI's morale check 0xBC97 as m = 2 × (0x84 AND 0x7F), a byte, above 102 → 0 (`combat-ai.md` "Morale"); at the fight start a non-player with low bits 0 or above 102 gets $6DC6 + 0x80 (`combat-format.md`). So ADD NPC's 99 / 100 give m = 98 / 100. Seen: 0 (PCs), 255 (163 monsters), 0xB2 (9 monsters) |
 | 0x85 | 1 | `npc.treasure_share` | bits 0-2: share of treasure an NPC party member takes; bits 3-7 unused | Lee, talonius. 1 in all PCs |
 | 0x86 | 2 | `reserved` | Unused | 0 everywhere |
 | 0x88 | 14 | `money.*` | 7 × u16: copper, silver, electrum, gold, platinum, gems, jewelry | all sources |
 | 0x96 | 8 | `levels.*` | s8 level per base class: cleric, druid, fighter, paladin, ranger, magic-user, thief, monk | |
 | 0x9E | 1 | `gender` | enum, see below | |
-| 0x9F | 1 | `monster.creature_type` | Category used by spells (charm/hold need humanoid, snake charm needs snake, animate dead sets undead …) | codes from Lee; meaning of each code partly `[?]` (Lee notes miscategorised monsters) |
+| 0x9F | 1 | `monster.creature_type` | Category used by spells (charm/hold need humanoid, snake charm needs snake, animate dead sets undead …) | codes from Lee (he notes miscategorised monsters). The program gives a code meaning only through its tests, all found by a byte scan of START and GAME.OVR for +0x9F (s171): 0 or 1 may be charmed / held (Charm Person 0x281F5, Hold Person 0x28670: > 1 unaffected); 1 is the type handlers 18, 26, 47 and 48 name-check; 4 undead (handler 3; Animate Dead 0x29087 takes only type 0 bodies and writes 4, handler 32 writes 0 back); 9 / 0x0A / 0x0C / 4 grade handler 6's bonus; 0x0E snakes (Snake Charm 0x28927). No other code is read anywhere, so the rest only name the monster |
 | 0xA0 | 1 | `alignment` | enum, see below | checked against Lee's bestiary on all 172 |
 | 0xA1 | 1 | `attacks.primary.attacks_x2` | Base primary attacks per round × 2 | |
 | 0xA2 | 1 | `attacks.secondary.attacks_x2` | Base secondary attacks per round × 2 | Lee: secondary attacks are used before primary ones |
@@ -393,8 +393,8 @@ v1.1 too.
    monster; 0x86/0x87 = 0 everywhere; undead turn index non-zero exactly for type 4; usability mask = class bits
    on 179 of 184; all monster equipment pointers zero.
 
-Not verified (`[?]`): how the morale bits of 0x84 are read; meaning of 0xAB; icon body range at 0xBE; item
-usability bits 4-7; creature-type codes beyond the ones the spells test. Settled by code read: XP multiplier
+Not verified (`[?]`): meaning of 0xAB; icon body range at 0xBE; item
+usability bits 4-7; creature-type codes beyond the ones the spells test (no routine reads them: they change nothing in play). Settled by code read: the morale bits of 0x84 (2 × low 7 bits, 0xBC97); XP multiplier
 (0xB1), 0x101 (saving-throw bonus), the 7 movement differences (ADD NPC recalculation); by DOSBox-X: combat monsters
 get the movement recalculation.
 None of these needs an emulator to stay parity-safe as long as the importer copies the byte.

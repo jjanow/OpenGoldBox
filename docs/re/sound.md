@@ -322,7 +322,8 @@ supported, not a QoL change.
 - **Client**: `--sound speaker|tandy|amiga|off` (settings `Sound`, default speaker), also selectable on the SOUND
   row in Controls. Ctrl-S mutes or restores the configured device for the session. With Amiga selected, the
   Client uses the module's sampled effects if available and falls back to the PC speaker otherwise. Output is
-  44.1 kHz stereo (the DOS devices on both sides, the Amiga's channels as on the machine, section 5.6). The logic
+  44.1 kHz stereo (the DOS devices on both sides, SotSB's CMS title music as the driver places its channels, section
+  9.6, the Amiga's channels as on the machine, section 5.6). The logic
   thread waits out a DOS auto-stop sound while the UI thread services the stream (timing: "ECL sound in a load's
   vector 4" below). A resident bracket's length is the program's animation. The missile, spell and Hold Person
   flights are drawn inside it (`FightState.Flight`, combat-menu.md "Moving icon"), so their tune sounds for the
@@ -826,9 +827,9 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   tick is the 68000's run time (section 5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
 - Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, section 6; SotSB: the same
   driver, 13 tunes, tune 12 new, section 9.2).
-- SotSB (section 9): the title music's card models (section 9.6 "Card synthesis": the Covox Sound Master's clock and
-  duty, the SID's filter curve and combined waveforms); the CMS's stereo (the instruments place layers left or right
-  through the side byte; the engine sums them to mono, as the Client's title music is mono); the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
+- SotSB (section 9): the title music's card models (section 9.6 "Card synthesis": the Covox Sound Master's clock
+  (two candidates, an octave apart) and duty after the expanded-mode switch, the SID's cutoff at register value 5FFh);
+  the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
   missile cue's place against the flight; the two `tpov_00a4` cue callers.
 - SotSB Amiga (section 10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events,
   tempo ramps, portamento, the API's sample voices) are unused by the game (s169); the no-MX fallback (read s169) is a
@@ -1144,7 +1145,8 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   probes' card tests are answered "found" (CS:26A0, the SID test per base 280h..2E0h: base 280h; CS:2790, the Covox
   register test per port of DS:0266: its first port), the cards' read-backs themselves not being modelled `[?]`.
   The Innovation then writes the SID registers at 280h–29Ch, the Covox an index / data pair at 220h / 221h (an
-  AY-style chip, registers 7, 0Dh–0Fh at its init: what the card is exactly is not read `[?]`). Fixtures
+  AY-style chip, registers 7, 0Dh–0Fh at its init: the Covox Sound Master's AY-3-8930, read s170, "Covox output"
+  below). Fixtures
   `sotsb/program-v1.30/title_music.json` (hashes per 25 interrupts and the stops) and **`title_music_full.json`**
   (s156: every interrupt's port writes, `--full`) for all six outputs, 6151 interrupts each.
 - The title `tpov_0047:0571` (called from root:01B6 at the start, root:03AE later): command 255 (the effects' timer
@@ -1187,8 +1189,14 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   octave n / 12 − 2 kept in 1..7 (nibble pairs DS:01E0, registers 10h..12h); level = record +1 × (volume − record +5 ×
   (octave − 3), kept in 0..7Fh) >> 7, placed by +2; the tone bit when +1 ≥ 0 (register 14h: chip 1 the bits & FFh,
   chip 0 the bits >> 6), the noise bit when +0 ≠ 0 (15h). Off: both bits cleared, 14h and 15h written. A side byte
-  other than −1, 0, 1 writes 1D2E's unset local (`[bp-4]`; 1 under the oracle): only the part reader's bug gives such
-  records (the AdLib's part 0 read as CMS), `[?]` on a real machine.
+  other than −1, 0, 1 writes 1D2E's unset local (`[bp-4]`; 1E7F jumps past the three stores). Read s171: nothing in
+  the handler's pass writes that slot first; the oracle's 1 is an argument push (CS:1C93) left by its first interrupt,
+  since every oracle interrupt starts at the same SP. The handler (CS:2993) never switches stacks, so on a real machine
+  it runs on the interrupted program's stack and the slot holds whatever the game left there: a stack leftover
+  (machine artifact), kept at the oracle's 1 for the as-program comparisons. Only the part reader's bug gives such
+  records (the AdLib's part 0 read as CMS); with the parts read as the engine reads them (and the oracle's
+  `--fixed-parts`) the branch is never taken over the whole song (traced under unicorn). Each record places its
+  channel on one side: the fixed-parts stream holds 888 left-only and 609 right-only amplitude writes, none on both.
 - **Innovation output** (read s170; E as the CMS): a SID at DS:039E (280h), voice v's registers at 7v (CS:15F6). Init
   CS:164F: each voice's frequency 0, pulse width 800h, control 10h (DS:0198), envelope 0; 15h = 7, 16h = BFh, 17h = 0,
   18h = 1Fh. All-off (and shutdown) CS:1625: each control without its gate. Instrument records of 7 bytes at DS:03A0
@@ -1258,8 +1266,12 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   machine time). The Client capture's sound after the title (s169: 110–128 s) is not music: re-run s170 (CMS
   setting), the title music ends at the title's end and then, after the menu's timeout, the attract demo runs
   (root:03A5 loop, `tpov_016b:03c9` with 1000 hundredths, answer `D`) and its effects go to the PC speaker as under
-  the AdLib setting; what the capture holds there is the speaker synthesis's level held high (constant samples,
-  a DC offset with steps), not a tone.
+  the AdLib setting. Its constant samples (s171, Client captures on the speaker and CMS settings, 140 s each): every
+  constant non-zero run is 27 ms at full deflection (9830 = 0.3 × 32767): a divisor-0 tick, which the step cue
+  reproduces offline (the Client log names no cues), half a period (32,768 PIT clocks, 27.46 ms) with the speaker held high, as DOSBox-X plays it (`SoundRenderTests`); between
+  sounds the output is exactly 0 (63–108 s silent, and the demo's gaps). The speaker is unipolar, so a
+  tone has a mean level too. The program's own pulse, not a synthesis fault: no change
+  (`SotsbSoundTests.A_step_is_one_held_pulse_then_exact_silence`).
 
 ### 9.6 Module and engine
 
@@ -1290,17 +1302,59 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   fed the same script: identical for 22,000 samples and for the whole title stream, 1,024,500 samples).
 - **Card synthesis** (s170): `CmsSynth` (`Sound/Saa1099.cs`): two `Saa1099Chip`, a C# port of MAME's SAA1099
   (BSD-3, notice in the file and in `THIRD-PARTY-NOTICES.md`; the core DOSBox-X's Game Blaster uses), clocked at
-  7.15909 MHz (DOSBox-X's `gameblaster.cpp`), a sample at clock / 256, left and right summed. `SidSynth`
+  7.15909 MHz (DOSBox-X's `gameblaster.cpp`), a sample at clock / 256. Stereo (s171): the card's left output is both
+  chips' low amplitude nibbles, its right output the high nibbles (DOSBox-X's Game Blaster, checked with a test
+  program writing 0Fh then F0h to channel 0's amplitude at 220h: the tone on the left, then on the right). The Client
+  plays the title music in stereo (`SotsbMusicPlayer.Render(left, right)`, `sotsb-music --stereo`) at
+  `CmsStereoGain` = 1.9 / sqrt(2), which keeps the sides' mean power at the mono render's (tool, 70 s: RMS left
+  0.148, right 0.087, against the mono 0.122 and the AdLib's 0.121); the mono render is the sides' mean at `CmsGain`
+  (tools, comparisons). Client capture (`--sound cms`, stereo, 40 s) against `--cms --stereo`: band correlation
+  0.998 / 0.999 per side, 0.4 / 0.2 dB, sides uncorrelated (0.01). `SidSynth`
   (`Sound/Sid6581.cs`): the project's own 6581 from the data sheet (no third-party code; reSID, DOSBox-X's core, is
   GPL): oscillators, waveforms, ADSR with the chip's rate periods and exponential decay, a state-variable filter
-  with the data sheet's 30 Hz – 12 kHz cutoff range `[?]`, combined waveforms as an AND `[?]` (noise with another
-  waveform empties the shift register), clocked at 894,886 Hz (DOSBox-X's `innova.cpp`), 8 cycles a step.
+  with the data sheet's 30 Hz – 12 kHz cutoff range, combined waveforms as an AND (noise with another waveform
+  empties the shift register), clocked at 894,886 Hz (DOSBox-X's `innova.cpp`), 8 cycles a step. What the song uses
+  (s171, both fixtures enumerated): the filter is set once by the init (cutoff 15h = 7, 16h = BFh: register value
+  5FFh, never changed; 17h resonance 0; 18h = 1Fh low pass, volume 15) and used: with the parts read as the engine
+  reads them, 17h = 04h (voice 3 low-passed) or 0; as the program leaves them (the part reader's bug), 7 (all three).
+  The controls are 20h / 21h (sawtooth) with the fixed parts, B0h / B1h (noise + sawtooth + triangle) only as the
+  program leaves them: **combined waveforms never play in the Client** (the comparison path alone needs them; s170's
+  lock-up model gave it 0.985). Cutoff measured s171 on DOSBox-X 2026.01.02's `[innova]` (reSID, a model of one
+  measured 6581; Xvfb, its null sink recorded at 48 kHz): a test program at 280h plays voice 3 noise (frequency
+  F000h, sustain 15), 2 s unfiltered, then low-passed (17h = 04h, 18h = 1Fh) at 16 register values for 1.54 s each,
+  then 2 s unfiltered; the cutoff is where the spectrum ratio filtered / unfiltered (4096-point FFT, smoothed over
+  7 bins) first falls below −3 dB. With `[innova]` at its defaults (quality 0) 400h, 5FFh and 7FFh all gave
+  3.7–3.9 kHz (a ceiling of that playback mode); with `quality=3`, `samplerate=48000` they separate. Measured (Hz,
+  register value: this capture / the data sheet's linear curve): 000h 211 / 30, 080h 211 / 778, 100h 223 / 1527,
+  180h 258 / 2275, 200h 398 / 3024, 280h 680 / 3772, 300h 1465 / 4521, 380h 2871 / 5269, 400h 3703 / 6018, 480h
+  5719 / 6766, 500h 8074 / 7515, 580h 10641 / 8263, **5FFh 12914 / 9006** (a second capture: 13.3 kHz), 680h and
+  above 13.5–14.8 kHz (the capture's top: 48 kHz output, a ceiling again). So reSID's 6581 is far from linear: below
+  the data sheet's curve up to about 480h, above it from 500h. At 5FFh, the one value the song uses, it low-passes
+  the filtered voice at about 13 kHz where the engine's linear curve gives 9.0 kHz (−1.0 dB at 10 kHz, −1.9 at 12 kHz
+  in the capture). The engine keeps the data sheet's curve `[?]` (real 6581s vary widely, reSID models one chip); the
+  measured table above is the evidence for a fit if one is wanted (only the 5FFh point matters for SotSB).
+  The s170 band comparisons stop at B7 (3.95 kHz), so they do not test this cutoff.
   `CovoxSynth` (`Sound/Ay8930.cs`): the AY-3-8930 expanded-mode tone and level parts ported from MAME's AY-3-8910
-  device (BSD-3): 16-bit periods, the 32-step duty cycles (the driver never writes the duty registers, which entering
-  the expanded mode clears: 3.125 % pulses, MAME's reading of the data sheet `[?]`), the 5-bit level through MAME's
-  YM2149 table; noise and envelopes left out (the records never enable them). Clocked at 3.579545 MHz `[?]`: the
-  card's clock was not found in a document; it is the clock at which the driver's period table plays the speaker's
-  pitches (f = clock / (16 × period)). Each output's DC blocked at 10 Hz (a card's output capacitor). Gains
+  device (BSD-3): 16-bit periods, the 32-step duty cycles (the driver never writes the duty registers, B6–B8), the
+  5-bit level through MAME's YM2149 table; noise and envelopes left out (the records never enable them). Checked
+  s171 against Microchip's AY8930 data sheet (DS50010C, 1990): the duty codes (0000 = 3.125 %, … 1000 and above =
+  96.875 %) and the output period 16 × TP × the clock period in the expanded mode are the data sheet's; "switching
+  modes causes loss of all register data … all registers will be initialized except for the Mode Select code", but
+  its reset table gives R6B–R8B's duty bits as don't-care, so the duty after the init's switch (0Dh = AEh) stays
+  MAME's reading, code 0 = 3.125 % `[?]`. Registers 0Eh / 0Fh are the chip's two 8-bit parallel I/O ports (A, B),
+  outputs when register 7's bits 6 / 7 are set; they play no part in the sound. The init writes 7 = FFh, 0Dh = AEh
+  (which clears register 7: ports inputs), 0Eh = 44h, 0Fh = F0h, and every later register-7 write (F8h–FFh; each repeated
+  10 times under the oracle, its read-back answers) sets both bits, so the ports drive 44h / F0h from the first note on; what they are wired to on the card
+  is not documented `[?]` (no effect on the synthesis). Clock `[?]`, two candidates an octave apart: 3.579545 MHz
+  (now; the clock at which the driver's period table plays the other outputs' pitches, f = clock / (16 × period):
+  note 48 is 131.0 Hz against the CMS's 130.7 Hz) or 1.789773 MHz. For the second: the data sheet allows at most
+  2 MHz after its divider (pin 26 Select low: input up to 4 MHz, divided by 2); the card's reverse-engineering
+  thread (VOGONS, "Covox Sound Master Reverse Engineering / Replica", read only through search summaries: the forum
+  refuses automated reads) describes the ISA 14.318 MHz divided by 4 into the chip with Select low, and a replica
+  with an AY-3-8910 (no divider) playing an octave higher; an unfinished PCem fork's Sound Master
+  (roybaer/pcem, branch covox-sound-master, an AY-3-8910 model with no expanded mode) clocks its chip at 1,789,773
+  Hz. At 1.79 MHz SotSB's Covox title music would play an octave below the other outputs. No schematic or card was
+  read, so the constant stays; settling it needs the card's clock wiring. Each output's DC blocked at 10 Hz (a card's output capacitor). Gains
   (`SotsbMusicPlayer.CmsGain` 1.9, `SidGain` 0.75, `CovoxGain` 0.55) put each near the AdLib's level (RMS 0.12 / 0.12
   / 0.10 against 0.12).
 - **Card check** (s170): DOSBox-X 2026.01.02 on Xvfb as in "AdLib check", `BLADES.CFG` sound `P`, the AdLib off

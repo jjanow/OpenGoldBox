@@ -3,7 +3,7 @@ using GoldBox.Core.Game;
 
 namespace GoldBox.Client.Play;
 
-// Secret of the Silver Blades' temple on the Client (docs/re/sotsb-town.md §5).
+// Secret of the Silver Blades' temple on the Client (docs/re/sotsb-town.md section 5).
 public static partial class VenueScreens
 {
     /// <summary>Our names for SotSB's heal list when the module carries none `[?]` (the program's DS:0123 + 41·k).</summary>
@@ -39,7 +39,7 @@ public static partial class VenueScreens
             try
             {
                 if (!Seam(t, "CURE", a.Row))
-                    new SotsbTemple(t.Random, new SotsbTempleScreen(t)).Run((SotsbTemple.Cure)a.Row, c);
+                    new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)a.Row, c);
             }
             finally
             {
@@ -49,7 +49,7 @@ public static partial class VenueScreens
     }
 
     /// <summary>
-    /// SotSB's after-combat summary <c>tpov_0072:09d7</c> (docs/re/sotsb-town.md §9 Y1): the full-screen window
+    /// SotSB's after-combat summary <c>tpov_0072:09d7</c> (docs/re/sotsb-town.md section 9 Y1): the full-screen window
     /// (<c>root:19d0</c>(1)), in colour 10 at column 1: the result on row 3 only after a fight
     /// (<see cref="AfterCombat.SotsbSummary"/>: won or fled), "each character receives" and the share on row 5 and
     /// "experience points" on row 7 while $4CF5 = 0, then on row 10 "the party has found treasure!" with "no " between
@@ -123,7 +123,10 @@ public static partial class VenueScreens
             c.Refuse?.Invoke("the camp's Fix");
             return false;
         }
-        var fix = new SotsbCampFix(random, new SotsbFixScreen(c), c.Party.Members, c.Rest.State.RestTime);
+        var fix = new SotsbCampFix(random, new SotsbFixScreen(c), c.Party.Members, c.Rest.State.RestTime)
+        {
+            ClassLevels = c.Effects?.SotsbClassLevels,
+        };
         if (fix.Missing() == 0)
             return false; // tpov_00e1:2f86: nothing at all, the text box untouched
         var shown = c.OutsideMessages(resting: true);

@@ -78,7 +78,10 @@ creature with the **carrier's** record. Handler call 0x2AEEA: (id, creature, rec
 **Removal** (0x2AF10, creature, id, record or nil): nil → the first record with the id; none → nothing. When the
 record's byte 4 is set the handler runs with "removed" **before** unlinking; then it is unlinked and freed.
 `FightRules.RemoveFirstEffect` unlinks first and then calls `IFightEffects.Removed`; the handler only runs when byte 4
-is set (`[?]` the order differs for handlers that look at the list).
+is set. The order is deliberate: it is the fix of the wild boar double free (below, "Routines"; user, s39), where
+handler 95's removal drops the creature and 0x2BEF4 frees the same record again. It differs from the program only for
+a removal handler that looks for its own record in the creature's list; no such handler has been found, but the
+removal branches were not audited one by one `[?]`.
 
 **Add** (0x2BD3C): a new record at the **end** of the list: id, minutes, param, byte 4 = "removal runs the handler".
 **Add with message** (0x2C540, creature, id, minutes, param, removal flag, "save negates", saved, message): DS:6817 =
@@ -88,7 +91,7 @@ permanent (0); otherwise both stay. Then the record is added and the message sho
 
 **Dropped creature** (0x2BEF4): the first record of each id in DS:0C14 (7, 11, 30, 31, 32, 51, 52, 53, 54, 58, 59,
 95, 98, 137, 74, 75) is removed. **Invisibility** (0x2BEBC): **every** 0x19 record is removed, one after the other
-(`FightRules.AttackRoll` removes only the first `[?]` — the handlers' own path removes all).
+(Core `FightRules.RemoveInvisibility`, which the attack roll and the attack routine call, removes all as well).
 
 ## Rolls, damage, healing — P
 
@@ -269,7 +272,7 @@ the program's data; `PorSpellData.Names` reads them from the player's program.
 | 88 | 0x2A0F1 | lightning breath (P; the entry DS:6988 is written at 0x2A7B9 by the spell table builder 0x2A42B, not by 0x11DFD; MON5 id 66 carries it with byte 3 = 0xFF): round counter DS:6DE3 ≠ 0 and 1d100 ≤ 50 → nothing. Else message (CS:0x30CF, START 0x16EC from row 10 with the pause), the target pick DS:6B84 (0x148BE) for spell 0x33 with ai = 1 (its picked flag DS:70C6 not read); the aim DS:6DB9/6DBA := the breather's square + sign(aim − square) (0x2FB52) per axis, then + 1 more on an axis where it is square + 1 (so two squares toward +x / +y, one toward −x / −y, as read); invisibility off (0x2BEBC); the moving icon 0x257E(cell 0x13), breather → aim, 4 frames, 50 ms (0x2A1E4); bolt hit 0x298D4 on the aim and the bolt 0x29973 (length 10, no rebound bonus), damage = the breather's byte 0x32, save type 3; byte 3 > 0xFD → byte 3 − 1, else the record goes (so 0xFF breathes three times); actions end (START 0x2637). When the pick aims nowhere the aim stays on the breather's square: the flight draws nothing, 0x298D4 hits the breather's own slot (by execution: the record and cells as the program leave them). 0x298D4's rebound flag (the handler's [bp−1]) is written 0 first, so no residue there. **E** (whole routine, the pick scripted). **D** (DOSBox-X): Tyranithraxus breathed on his first turn of round 0 (message, the pause, the flight to the nudged aim, the bolt's flights, 80 damage to the first member hit), the Client matched it to the next menu with the same seed. Its fear aura 81 ran at the fight start before it: the paralysis / unaffected messages on the combat screen, one per party member with the effect frames. Core: `EffectHandlers.LightningBreath`, `FightSpells.LightningBreath` |
 | 121 | 0x11877 | acid breath: 1d100 ≤ 25 and the target nearer than 4 (START 0x30FB): actions end, message (breather, row 10, with the pause), 8d4 (count to 681C), save vs. 3 (after the dice), non-weapon damage halved when saved (element left as it was); this record and the first 0x50 go |
 
-## The stat recalculation — `[?]`
+## The stat recalculation
 
 The program recalculates a creature's derived bytes (START 0x1758) right before class 0x0B (the attack routine and
 the spell resolution) and inside handlers 23 and 30; handlers 30 and 33 then lower the AC bytes. The recalculation is
@@ -765,10 +768,11 @@ at least 0; without a rebound the same line goes on, else a new line. DS:6820 = 
 
 ## Open `[?]`
 
-- The stat recalculation (above); START 0x2197 (where a created item goes, 0xC7); the spell menu's screen (0x239D6;
-  its pick is settled under "Combat cast"; the camp's out-of-combat cast and 0x27AA9 are in camp.md); the map target
-  list 0x3045B (implemented by the map code through `IFightTargetList` / `IFightAuraRange`; without it auras in a
-  fight are not found and area spells fall back to the map distance with a diagnostic).
+- The spell menu's screen (0x239D6; its pick is settled under "Combat cast"; the camp's out-of-combat cast and 0x27AA9
+  are in camp.md). Settled (s171): the stat recalculation is modelled (`StatRecalc`); START 0x2197 appends a copy at
+  the list's end and leaves 0xC7 to the next recalculation (routine-ledger W, `EffectHandlers.SpiritualHammer`); the
+  map target list 0x3045B is the combat map's (`CombatMap`, with its sort 0x2FB80; `MonsterAiCaptureTests`); the
+  fallbacks without a map (a diagnostic, map distance) serve unit-test grids only.
 - Handlers 90 / 97's residue byte varies (only reached with Constitution outside 4..20; handler 84's range word:
   "Handlers 40, 84, 88, 90, 97 under emulation").
 - Everything else here is **P**; the Sleep cast and Restoration's no-class index below are **D**; the routines under
@@ -818,7 +822,9 @@ reads 0 past its row; classes 1, 3, 4 and 7 hold −1 from level 2 up). For a dr
   (DOSBox-X: 8 → gender 0x9E + 1, so a male becomes female and a female shows "COPPER"; seen on two party members),
   and experience below 10,000,000 becomes 10,000,000. 0x2AA87 still runs (nothing changes for the unchanged levels
   unless those bytes were stale). The same happens at a class's top level for any race (a human cleric 6, fighter 8,
-  magic-user 6, thief 9).
+  magic-user 6, thief 9). An original bug, fixed as Curse's (`original-bugs.md` "Restoration with no class to
+  restore", s171): the engine gives the hit points back and changes no level, gender or experience
+  (`FightSpells.RestorationAsProgram` keeps the program's way for the oracle and DOSBox-X comparisons).
 - **Multi-class with one class at its limit**: that class is skipped and another gains the level (the scan in class
   order takes a class whose level is not above the pick's and whose next threshold is strictly lower), e.g. a half-elf
   cleric 5 / fighter 6 with Strength 17 or 18 → fighter 7 (with Strength 16 the fighter's 6 is a limit row too and the
@@ -832,11 +838,12 @@ reads 0 past its row; classes 1, 3, 4 and 7 hold −1 from level 2 up). For a dr
   class.
 - No maximum-HP roll, Constitution bonus or stat recalculation (0x110 THAC0, AC) in the routine.
 
-`[?]` Whether a drained character at its limit is reachable in normal play. Level drain (− 1 level, 0x74 + 1),
+Reach: a drained character meets the case only off the usual path. Level drain (− 1 level, 0x74 + 1),
 training (`training.md`: + 1 level, 0x74 − 1, and a class the race stops is refused) and a Restoration that finds a
 class all keep level + 0x74 constant, so a single-class character meets its limit row with drain left only when the
 row moves (0x10 is the Strength byte as it is now) or, for a multi-class, when drain and raise land on different
-classes. `[?]` What writes the 8 (residue, sampled on three paths).
+classes; a drained monster (all levels 0, drain bytes 255) always does. With the fix neither the reach nor the
+residue 8 (a machine artifact, sampled on three paths) changes play.
 
 **E**: `tools/scripts/por_restore_oracle.py` runs 0x29C5B with the real START 0x3AF7 and 0x2AA87 (only the message
 trapped; the residue slot seeded with DOSBox-X's 8 after the prologue) on a grid of 691 records: every limit row at,
@@ -861,7 +868,7 @@ and for i < 6 + DS:3D4E[Dexterity × 5 + i] (signed), all byte sums. The tables 
 `FightKit.WireLevels` into the fight's and `PorGame`'s effect engines and the VM's (`EclVm.Effects`, for ADDNPC).
 
 **Layout in v1.3's data segment** (read from the bytes; decoded in a module's `rules/levelStats.json` and
-`rules/experience.json`, module-format.md §12): the experience table DS:409B is 0x38 bytes per class, of which levels
+`rules/experience.json`, module-format.md section 12): the experience table DS:409B is 0x38 bytes per class, of which levels
 2..9 hold experience (−1 past the class's top level in PoR); the cleric slot rows (levels 2..6) are class 0's cells for
 levels 10..13 and the magic-user's (levels 2..6) class 5's. THAC0 rows hold levels 0..10, saves rows levels 1..9 (a
 class's level 9 + 1 is the next class's level 0). The thief level rows run 1..9; race 0's adjustment row is thief level

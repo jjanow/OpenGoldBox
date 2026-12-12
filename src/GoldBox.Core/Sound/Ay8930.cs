@@ -145,7 +145,10 @@ public sealed class Ay8930Chip
 /// <summary>
 /// The Covox Sound Master as SotSB's driver addresses it: its AY-3-8930's index at 220h, data at 221h (read back by
 /// the driver after each write). Clocked at 3.579545 MHz `[?]` (the card's clock is not read: the colour-burst clock
-/// that makes the driver's period table, DS:0083, play the speaker's pitches). The DC blocked, resampled linearly.
+/// that makes the driver's period table, DS:0083, play the speaker's pitches). The other candidate (s171,
+/// docs/re/sound.md section 9.6 "Card synthesis"): 1.789773 MHz, the ISA clock / 4 halved by the chip's Select pin,
+/// as the card's reverse-engineering notes describe it; it would put the music an octave lower. The DC blocked,
+/// resampled linearly.
 /// </summary>
 public sealed class CovoxSynth
 {

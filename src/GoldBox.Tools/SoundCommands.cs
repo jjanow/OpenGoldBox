@@ -181,22 +181,23 @@ public static class SoundCommands
     /// 16-bit mono WAV on the speaker, the Tandy, the AdLib, the CMS, the Innovation (SID) or the Covox (AY-3-8930), from
     /// the start (function 0, then 1) until the song ends or <c>--seconds</c>. Prints when it ends. <c>--as-program</c>:
     /// the instruments as the program leaves them (every one read at GLBR part 0's offset, as DOSBox-X plays it;
-    /// docs/re/original-bugs.md), for comparisons.
+    /// docs/re/original-bugs.md), for comparisons. <c>--stereo</c>: a stereo WAV, as the Client plays it (the CMS's two
+    /// sides as the driver places each channel; the other devices the same on both sides).
     /// <code>
-    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ]
+    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ]
     /// </code>
     /// </summary>
     public static int SotsbMusicRender(string[] a)
     {
         if (a.Length < 2)
         {
-            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ]");
+            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ]");
             return 2;
         }
         int rate = 44100;
         double seconds = 120;
         var device = SotsbMusicDevice.Speaker;
-        bool asProgram = false;
+        bool asProgram = false, stereo = false;
         for (int i = 2; i < a.Length; i++)
         {
             switch (a[i])
@@ -207,6 +208,7 @@ public static class SoundCommands
                 case "--innov": device = SotsbMusicDevice.Innovation; break;
                 case "--covox": device = SotsbMusicDevice.Covox; break;
                 case "--as-program": asProgram = true; break;
+                case "--stereo": stereo = true; break;
                 case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 default: throw new ArgumentException("unknown option " + a[i]);
@@ -219,14 +221,23 @@ public static class SoundCommands
         var player = new SotsbMusicPlayer(image, device, rate, partsAsProgram: asProgram);
         player.Start();
         var buf = new float[rate / 100];
+        var right = new float[rate / 100];
+        int channels = stereo ? 2 : 1;
         var samples = new List<short>();
-        while (samples.Count < seconds * rate && player.Playing)
+        while (samples.Count < seconds * rate * channels && player.Playing)
         {
-            player.Render(buf);
-            foreach (var f in buf)
-                samples.Add((short)Math.Round(Math.Clamp(f, -1f, 1f) * 32767));
+            if (stereo)
+                player.Render(buf, right);
+            else
+                player.Render(buf);
+            for (int k = 0; k < buf.Length; k++)
+            {
+                samples.Add((short)Math.Round(Math.Clamp(buf[k], -1f, 1f) * 32767));
+                if (stereo)
+                    samples.Add((short)Math.Round(Math.Clamp(right[k], -1f, 1f) * 32767));
+            }
         }
-        Console.WriteLine($"{(player.Playing ? "still playing" : "ended")} at {samples.Count / (double)rate:F2} s");
+        Console.WriteLine($"{(player.Playing ? "still playing" : "ended")} at {samples.Count / (double)channels / rate:F2} s");
         player.Stop();
         using var outFile = File.Create(a[1]);
         using var w = new BinaryWriter(outFile);
@@ -235,10 +246,10 @@ public static class SoundCommands
         w.Write("WAVEfmt "u8);
         w.Write(16);
         w.Write((short)1);
-        w.Write((short)1);
+        w.Write((short)channels);
         w.Write(rate);
-        w.Write(rate * 2);
-        w.Write((short)2);
+        w.Write(rate * 2 * channels);
+        w.Write((short)(2 * channels));
         w.Write((short)16);
         w.Write("data"u8);
         w.Write(samples.Count * 2);

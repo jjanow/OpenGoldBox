@@ -161,7 +161,8 @@ public class CombatSheetTests
     public void Gender_2_reads_past_the_gender_table_as_the_program_does()
     {
         var d = PorData.Dir!;
-        // Restoration at the race limit adds 1 to the gender byte (spells-effects.md); DOSBox-X's View showed a female
+        // The program's Restoration at the race limit adds 1 to the gender byte (spells-effects.md; the engine fixes that,
+        // original-bugs.md); DOSBox-X's View showed a female
         // elf after it as "COPPER ELF" (fixture restoration_limit): entry 2 of the 7-byte table at DS:0FEC is the
         // first coin name.
         var c = Fighter();
@@ -175,7 +176,7 @@ public class CombatSheetTests
     [Fact]
     public void A_modules_engine_saves_count_as_the_load_menus_slots()
     {
-        // A module keeps its shipped saves only as engine saves (saves/a.json, j.json; docs/module-format.md §15).
+        // A module keeps its shipped saves only as engine saves (saves/a.json, j.json; docs/module-format.md section 15).
         var tmp = Directory.CreateTempSubdirectory("goldbox-loadmenu-");
         try
         {

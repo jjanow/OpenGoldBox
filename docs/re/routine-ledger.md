@@ -79,9 +79,9 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 
 | Routine | St | Why |
 |---|---|---|
-| 0x004A | N | HeapError handler (out of memory), installed by 0x00B4 through DS:4414; .NET has no fixed heap (start-menu.md §1, s49) |
-| 0x00B4 | N | installs the HeapError handler 0x004A (start-menu.md §1, s49) |
-| 0x00D4 | W | read whole s52 (view3d.md "START screen, text and key helpers"); before s52: Intro.cs waits read from the program (start-menu.md §1a) |
+| 0x004A | N | HeapError handler (out of memory), installed by 0x00B4 through DS:4414; .NET has no fixed heap (start-menu.md section 1, s49) |
+| 0x00B4 | N | installs the HeapError handler 0x004A (start-menu.md section 1, s49) |
+| 0x00D4 | W | read whole s52 (view3d.md "START screen, text and key helpers"); before s52: Intro.cs waits read from the program (start-menu.md section 1a) |
 | 0x02DA | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | 0x06FB | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | 0x0AA9 | N | skipped by design (Program.cs: straight to the party menu) |
@@ -129,7 +129,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0xD815 | W | read whole s52 (arena header and builder choice; ground pictures pres) |
 | 0xD8B2 | W | read whole s52 (FightPlacement.InitRecords, EncounterHost.StartFight) |
 | 0xE402 | W | read whole s52 (FightPlacement.Start, EncounterHost.StartFight) |
-| 0xE600 | W | read whole s52 (start-menu.md §1) |
+| 0xE600 | W | read whole s52 (start-menu.md section 1) |
 | 0xF2A2 | W | read whole s52 (spells-effects.md "Every handler under emulation"): handler 16, empty (push bp / pop bp / retf 0xA) |
 | 0xFFB0 | W | read whole s52 (spells-effects.md "Every handler under emulation"): handler 54, empty |
 | 0xFFB7 | W | read whole s52 (spells-effects.md "Every handler under emulation"): handler 55, empty |
@@ -161,13 +161,13 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x1B8B6 | W | read whole s52 (PartyMenuFlow.Drop) |
 | 0x1C9EC | W | read whole s52 (PartyMenu.TryAdd); the unset first-pick count is recounted (original bug, fixed s53/s54) |
 | 0x1CD66 | W | read whole s52 (PartyMenuFlow.Portrait); s66: keypad flag 0, Left does not leave (s52 note wrong); colours 0 / 15 / 10 and the portrait-only redraw fixed, seen 0 px (start-menu.md "3. Create") |
-| 0x1CE5E | W | read whole s60 (start-menu.md §3 "Pictures"), seen (editor frames from COMSPR 25 / 153, 0 px) |
-| 0x1CF3D | W | read whole s60 (start-menu.md §3 "Pictures"), seen (editor screen 0 px) |
+| 0x1CE5E | W | read whole s60 (start-menu.md section 3 "Pictures"), seen (editor frames from COMSPR 25 / 153, 0 px) |
+| 0x1CF3D | W | read whole s60 (start-menu.md section 3 "Pictures"), seen (editor screen 0 px) |
 | 0x1DFF6 | W | read whole s52 (PorRoster.Entries) |
 | 0x1E19E | W | read whole s52 (PorRoster.WriteEntries) |
-| 0x1E294 | N | save directory MkDir and save-disk prompt (start-menu.md §5, s49) |
-| 0x1E315 | W | read whole s60 (start-menu.md §3 "Pictures"), seen (pixel 46,113 = 4 | 2) |
-| 0x1E468 | W | read whole s60 (start-menu.md §3 "Pictures"), seen (icon editor, DOSBox-X 0 px); head ORed (CombatArt.Party) |
+| 0x1E294 | N | save directory MkDir and save-disk prompt (start-menu.md section 5, s49) |
+| 0x1E315 | W | read whole s60 (start-menu.md section 3 "Pictures"), seen (pixel 46,113 = 4 | 2) |
+| 0x1E468 | W | read whole s60 (start-menu.md section 3 "Pictures"), seen (icon editor, DOSBox-X 0 px); head ORed (CombatArt.Party) |
 | 0x1E684 | W | read whole s52 (PorRoster.Save; JSON files by design) |
 | 0x1EAD2 | W | read whole s52 (PorRoster.Load) |
 | 0x1EEAA | W | read whole s52 (EncounterHost.LoadMonsterRecord) |
@@ -251,7 +251,7 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x3F10 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | START 0x4047 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | START 0x41F8 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
-| START 0x4354 | W | read whole s60 (start-menu.md §1 "Configuration": five POOL.CFG lines; the Client: EGA, --sound, full introduction) |
+| START 0x4354 | W | read whole s60 (start-menu.md section 1 "Configuration": five POOL.CFG lines; the Client: EGA, --sound, full introduction) |
 | START 0x4640 | W | read branch by branch s60 (por-art-formats.md "The program's picture routines"); the visible effect matches the importer and renderer |
 | START 0x46BB | W | s64: runs only in CGA mode (por-art-formats.md "DOS drawing primitives"); ported as OverlandRecovery.CgaValue and run inside 0x649C's CGA cases (geo-format.md "The land recovers"); the engine draws EGA |
 | START 0x470F | N | s64 (por-art-formats.md "DOS drawing primitives"): BIOS video mode set; no game state or pixels, MonoGame owns the display |
@@ -293,17 +293,17 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | START 0x89E9 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | START 0x8A94 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
 | START 0x8AB2 | W | read whole s52 (view3d.md "START screen, text and key helpers") |
-| START 0x8AE0 | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
-| START 0x8B4C | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
+| START 0x8AE0 | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
+| START 0x8B4C | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
 | START 0x8BBC | W | read whole s52 (view3d.md "START screen, text and key helpers") |
-| START 0x8C5B | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
-| START 0x8C85 | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
-| START 0x9E91 | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
+| START 0x8C5B | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
+| START 0x8C85 | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
+| START 0x9E91 | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
 | START 0x9F57 | W | s52: run by por_sound_oracle.py through the timer interrupt; port writes compared (SoundDriverProgramTests) |
 | START 0x9FCC | W | s52: as 0x9F57 |
 | START 0xA05A | W | s52: as 0x9F57 |
 | START 0xA0EB | W | s52: as 0x9F57 |
-| START 0xA2FA | W | read s60 (sound.md §2.1); Core brackets every auto-stop caller |
+| START 0xA2FA | W | read s60 (sound.md section 2.1); Core brackets every auto-stop caller |
 
 ## ECL opcode handlers (dispatcher 0x3C73)
 
@@ -525,7 +525,7 @@ Library segments (status L, not listed one by one):
 | START 0x8707 | [?] not read; called by START 0x8736 | N | pres | — | — | — |
 | START 0x8736 | see `por-art-formats.md` DOS block (…, coab `DaxBlock.cs`) | N | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Sv End | spec | — |
 | START 0x896A | disk number set (DS:5376 / 5377) | N | play | Pm Ecl Enc Sv | spec | — |
-| START 0x897D | [?] disk helper | N | play | Pm Ecl Sv | spec | — |
+| START 0x897D | read s171: DS:5376 := DS:5377 (back to the previous disk) | N | play | Pm Ecl Sv | spec | — |
 | START 0x8988 | empty routine (unit init or empty handler) | N | pres | Su | — | — |
 
 #### Segment 0899: disk number, keys while busy, sound stop (5 routines: W 5 (5 by execution))
@@ -697,14 +697,14 @@ Library segments (status L, not listed one by one):
 | 0x7609 | see `ecl-format.md` Operand encoding | W | play | Ecl Enc Sh Tl Kd | golden, C#, spec | EclVm.NormaliseInput |
 | 0x7689 | script init | W | play | Ecl | golden, C#, spec | GameClock.BackdropRule, EclVm.InitScript, EclCells.InitWrites |
 | 0x7814 | script file loader (ECL<d>) | W | play | Ecl | golden, C#, spec | PorGame.RunNewGameEntry, TextWindow.PrintDos, ClientPlayer.ScriptChanging |
-| 0x78E4 | [?] not read; called by 0x1196 | W | play | Enc | golden, spec (inside) | — |
+| 0x78E4 | read s171: GetMem 0x11D for a creature record, the monster record loader 0x1EEAA fills it, then returns its item-list head (+0xC8) and effect-list head (+0x7F); called by 0x1196 | W | play | Enc | golden, spec (inside) | — |
 | 0x7955 | see `ecl-format.md` View distance | W | play | Enc Cb | golden, C#, spec | EncounterHost.ViewDistance, EncounterHost.Combat, EncounterRules.ViewDistance |
 | 0x79E4 | see `combat-format.md` Shop | W | play | Ecl Enc | golden, C#, spec | ViewPictures.DrawVenuePortrait, ClientPlayer.ShowEncounter, ClientPlayer.ShowPicture |
 | 0x7A21 | encounter draw | W | pres | Enc | golden, C#, spec | EncounterHost.Draw, IEncounterUi, EclMemory.EncounterSpriteUp |
 | 0x7B82 | lo/hi → word | W | play | Ecl Enc Sh Tl Kd | golden, C#, spec | DosLineInput.Ends |
 | 0x7BA6 | see `ecl-format.md` Operand encoding | W | play | Ecl Enc Sh Tl Kd | golden, C#, spec | DosLineInput.Finish |
 | 0x7BCE | see `ecl-format.md` VM memory map | W | play | Ecl Enc Sh Tl Kd | golden, C#, spec | DosLineInput.Finish |
-| 0x7C29 | [?] not read; called by 0x7C8F | W | play | Ecl Enc Sh Tl Kd | golden | — |
+| 0x7C29 | read s171: 0-based position of a record in the party list (from DS:5D96 along +0x104; the list length when absent), low byte; called by 0x7C8F | W | play | Ecl Enc Sh Tl Kd | golden | — |
 | 0x7C8F | see `ecl-format.md` Where the scripts live | W | play | Ecl Enc Sh Tl Kd | golden, C#, spec | EclPartyPosition.EclMemory, EclMemory.StoreCell, EclCharacterView |
 | 0x7F47 | see `ecl-format.md` Where the scripts live | W | play | Ecl Enc | golden, C#, spec | EclPartyPosition.EclMemory, EclMemory.StoreCell, EclCharacterView |
 | 0x814A | see `ecl-format.md` Other handlers read in the program (2026-11-17) | W | play | Ecl Enc | golden, C#, spec | IEclHost, EclMemory.SpecialWrites, EclMemory.SpecialNoOpWrites |
@@ -720,7 +720,7 @@ Library segments (status L, not listed one by one):
 | 0x8E24 | GOSUB push | W | play | Ecl | golden, C# (inside), spec | EclMemory, EclProfiles |
 | 0x8EAE | see `combat-format.md` CALL ids (handler | W | play | Sh | golden, C#, spec | EncounterHost.StepForward |
 | 0x8F42 | 1 / 0) | W | play | Sh | golden, C#, spec | EncounterState.Duel, EncounterHost.SetUpDuel |
-| 0x9196 | [?] not read; called by 0x2AF7 | W | play | Ecl | golden, C# (inside) | EclVm, EclProfiles |
+| 0x9196 | read s171: ROB's money step, the seven words 0x88–0x94 each := Trunc(word × the Real factor) (`ecl-format.md` ROB, `EclPartyRules`); called by 0x2AF7 | W | play | Ecl | golden, C# (inside) | EclVm, EclProfiles |
 | 0x92C3 | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | W | play | Ecl | golden, C#, spec | EclPartyRules.Rob |
 | 0x9379 | see `ecl-format.md` Instructions and control flow | W | play | Ecl | golden, C#, spec | EclVm.SkipNextInstruction, EclOpcodes.Por13, EclOpcodes.SkipCount |
 | 0x9484 | see `ecl-format.md` Encounters (program read 2026-11-17) | W | play | Enc | golden, C#, spec | EncounterRules.EffectDoubleMove, EncounterRules.PartySpeed, EclCharacter.Effects |
@@ -1288,7 +1288,7 @@ Library segments (status L, not listed one by one):
 | 0x2D594 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | SpellPageLayout.ListPaging, ListWindowRoutine, ExploreScreen.ListAnswer |
 | 0x2D669 | vertical list / item list window | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec, `[?]`×1 | PartyMenuFlow, ScriptRunner |
 | 0x2D9A0 | yes / no question | W | pres | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | Calls.YesNoWarnPen, HallTrainer.YesNo, CombatChooser.YesNo |
-| 0x2DA0F | [?] not read; called by 0x19EEB, 0x1C4E | W | play | Pm Ecl Sh | oracle (caller) | — |
+| 0x2DA0F | read s171: builds a chain of n (at least 1) cleared 46-byte list nodes (text byte 0, +0x29 = 0, link +0x2A nil) for the list window; called by 0x19EEB, 0x1C4E | W | play | Pm Ecl Sh | oracle (caller) | — |
 | 0x2DAC2 | see `camp.md` Magic menu | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle (caller), C#, spec | RestUi.sp |
 | 0x2DB14 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
@@ -1334,7 +1334,7 @@ Library segments (status L, not listed one by one):
 | 0x2EA4C | view colours: backdrop bytes DS:6A60–6A63 | W | pres | Su | oracle (caller), C#, spec | Program, GameClock.BackdropRule |
 | 0x2EA6B | 3D view: backdrop (sky / ground colours DS:6A60–6A63) | W | pres | Ex | oracle (caller), spec | — |
 | 0x2EB08 | 3D view: DrawWallPiece | W | pres | Ex | oracle (caller), spec | — |
-| 0x2EC16 | [?] not read; called by 0x2EC47, 0x2ED72 | W | play | Ex Enc Cb Sh | oracle (caller), C# | EncounterRules.ViewDistance |
+| 0x2EC16 | read s171: 1 when both signed coordinates are within 0–15, else 0 (the map-bounds test); called by 0x2EC47, 0x2ED72 | W | play | Ex Enc Cb Sh | oracle (caller), C# | EncounterRules.ViewDistance |
 | 0x2EC47 | see `combat-map.md` The wall between two squares | W | play | Ex Cb | oracle (caller), C#, spec | AreaMap, ArenaBuilder.WallBetween, DoorMap.FaceBarrier |
 | 0x2ED72 | see `combat-format.md` CALL ids (handler | W | play | Ex Enc Cb Sh | oracle (caller), C#, spec | AreaLoop.ViewDrawn, AreaMap, EncounterHost.Call |
 | 0x2EE71 | see `combat-format.md` CALL ids (handler | W | play | Ex Sh | oracle (caller), C#, spec | AreaLoop.EventHere, AreaMap, EncounterHost.StepForward |

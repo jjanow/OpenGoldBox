@@ -19,7 +19,7 @@ public enum EclEffectSource
 {
     /// <summary>Checked in the game program (column "From" = P).</summary>
     Program,
-    /// <summary>Only from Lee 12.3.3 (column "From" = L): every use in code carries a <c>// [?]</c> marker.</summary>
+    /// <summary>Only from Lee 12.3.3 (column "From" = L). No v1.3 opcode is one now: every row is program-checked (s171).</summary>
     Lee,
 }
 
@@ -69,7 +69,7 @@ public static class EclOpcodes
         SpriteOff = 0x31, FindItem = 0x32, PrintRet = 0x33, Clock = 0x34, SaveTable = 0x35, AddNpc = 0x36,
         LoadPieces = 0x37, Program = 0x38, Who = 0x39, Delay = 0x3A, Spell = 0x3B, Protect = 0x3C, ClearBox = 0x3D;
 
-    /// <summary>Opcodes of the later dialects (Curse / SotSB, docs/re/survey-sotsb.md §3.5); PoR has no handler for them.</summary>
+    /// <summary>Opcodes of the later dialects (Curse / SotSB, docs/re/survey-sotsb.md section 3.5); PoR has no handler for them.</summary>
     public const byte Dump = 0x3E, FindSpecial = 0x3F, DestroyItems = 0x40, AddEp = 0x41;
 
     /// <summary>
@@ -80,7 +80,7 @@ public static class EclOpcodes
     public static EclOpcodeTable Por13 { get; } = BuildTable();
 
     /// <summary>
-    /// The Secret of the Silver Blades table (v1.00–v1.30, docs/re/survey-sotsb.md §3.4–3.5; <see cref="EclProfiles.Sotsb"/>):
+    /// The Secret of the Silver Blades table (v1.00–v1.30, docs/re/survey-sotsb.md section 3.4–3.5; <see cref="EclProfiles.Sotsb"/>):
     /// PoR's rows with CLOCK taking a second operand, 0x3C a stub, and 3E–41 added; dispatcher OVR 0x458B covers
     /// 0x00–0x41 except 0x1F. The IF-skip counts are the chain at OVR 0xAFB0, given here as the program has them.
     /// </summary>
@@ -126,15 +126,15 @@ public static class EclOpcodes
         // CLOCK (0x3D37) loads 2 operands; the IF-skip still takes 1 (the mis-skip Curse introduced).
         t[Clock] = new EclOpcodeInfo(Clock, "CLOCK", ["amount", "unit"], EclVariadic.None, 1, P);
         // 0x3C: the handler (0x4248) is an empty frame: it loads nothing and does not move the PC, so it is no handler
-        // here. [?] at run time (assumed to hang like an unhandled opcode; not run in DOSBox). No script uses it.
+        // here: the run loop fetches the same byte forever, a hang (read, sotsb-party.md section 5). No script uses it.
         t[Protect] = null;
         // New rows. 3E–40 from Curse (names from the program's debug list, OVR 0x431CE), 41 new in SotSB.
-        // DUMP (0x424F): PC + 1, then the current character is removed from the party (OVR 0x20E40, survey §10.4).
+        // DUMP (0x424F): PC + 1, then the current character is removed from the party (OVR 0x20E40, survey section 10.4).
         t[Dump] = new EclOpcodeInfo(Dump, "DUMP", [], EclVariadic.None, 0, P);
         // FIND SPECIAL (0x4282): "=" if the current character has effect v, else "≠".
         t[FindSpecial] = new EclOpcodeInfo(FindSpecial, "FINDSPECIAL", ["effect"], EclVariadic.None, 1, P);
         // DESTROY ITEMS (0x42D3): every member's items whose byte +0x2E equals the operand are removed (readied ones
-        // unreadied first). +0x2E is the byte FINDITEM tests (the item type [?], as in PoR).
+        // unreadied first). +0x2E is the byte FINDITEM tests (the item type, item-format.md, as in PoR).
         t[DestroyItems] = new EclOpcodeInfo(DestroyItems, "DESTROYITEMS", ["item_type"], EclVariadic.None, 1, P);
         // ADD EP (0x43FF): o1 = 0 current character, else every member; o2 = amount, split over the member's classes.
         t[AddEp] = new EclOpcodeInfo(AddEp, "ADDEP", ["who", "amount"], EclVariadic.None, 2, P);
@@ -188,7 +188,7 @@ public static class EclOpcodes
     private static EclOpcodeInfo?[] Build()
     {
         var t = new EclOpcodeInfo?[256];
-        const EclEffectSource P = EclEffectSource.Program, L = EclEffectSource.Lee;
+        const EclEffectSource P = EclEffectSource.Program;
 
         void Row(byte op, string name, EclEffectSource src, int skip, params string[] ops) =>
             t[op] = new EclOpcodeInfo(op, name, ops, EclVariadic.None, skip, src);
@@ -206,15 +206,15 @@ public static class EclOpcodes
         Row(Mul, "MUL", P, 3, "a", "b", "dst");
         Row(Random, "RANDOM", P, 2, "max", "dst");
         Row(Save, "SAVE", P, 2, "src", "dst");
-        Row(LoadChar, "LOADCHAR", L, 1, "index");
-        Row(LoadMon, "LOADMON", L, 3, "monster", "count", "picture");
-        Row(SetupMon, "SETUPMON", L, 2, "monster", "distance", "picture"); // skip 2 of 3
-        Row(Approach, "APPROACH", L, 0);
-        Row(Picture, "PICTURE", L, 1, "picture");
+        Row(LoadChar, "LOADCHAR", P, 1, "index");
+        Row(LoadMon, "LOADMON", P, 3, "monster", "count", "picture");
+        Row(SetupMon, "SETUPMON", P, 2, "monster", "distance", "picture"); // skip 2 of 3
+        Row(Approach, "APPROACH", P, 0);
+        Row(Picture, "PICTURE", P, 1, "picture");
         Row(InputNum, "INPUTNUM", P, 2, "digits", "dst");
         Row(InputStr, "INPUTSTR", P, 2, "length", "dst");
-        Row(Print, "PRINT", L, 1, "text");
-        Row(PrintClr, "PRINTCLR", L, 1, "text");
+        Row(Print, "PRINT", P, 1, "text");
+        Row(PrintClr, "PRINTCLR", P, 1, "text");
         Row(Return, "RETURN", P, 0);
         Row(CmpAnd, "CMPAND", P, 4, "a1", "b1", "a2", "b2");
         RowVar(VMenu, "VMENU", P, EclVariadic.Menu, "dst", "prompt", "count");
@@ -224,40 +224,40 @@ public static class EclOpcodes
         Row(IfGt, "IFGT", P, 0);
         Row(IfLe, "IFLE", P, 0);
         Row(IfGe, "IFGE", P, 0);
-        Row(ClrMon, "CLRMON", L, 0);
+        Row(ClrMon, "CLRMON", P, 0);
         Row(PartyStr, "PARTYSTR", P, 1, "dst");
-        Row(ChkParty, "CHKPARTY", L, 6, "field", "effect", "dst_min", "dst_max", "dst_avg", "dst_any");
+        Row(ChkParty, "CHKPARTY", P, 6, "field", "effect", "dst_min", "dst_max", "dst_avg", "dst_any");
         Row(NewEcl, "NEWECL", P, 1, "script");
         Row(LoadFiles, "LOADFILES", P, 3, "map", "unused", "picture");
         Row(PSurprise, "PSURPRISE", P, 2, "dst_party", "dst_mon");
         Row(Surprise, "SURPRISE", P, 4, "party1", "party2", "mon1", "mon2");
-        Row(Combat, "COMBAT", L, 0);
+        Row(Combat, "COMBAT", P, 0);
         RowVar(OnGoto, "ONGOTO", P, EclVariadic.On, "select", "count");
         RowVar(OnGosub, "ONGOSUB", P, EclVariadic.On, "select", "count");
-        Row(Treasure, "TREASURE", L, 8, "cp", "sp", "ep", "gp", "pp", "gems", "jewelry", "items");
-        Row(Rob, "ROB", L, 3, "whole_party", "money_pct", "item_chance");
-        Row(EncMenu, "ENCMENU", L, 14, "monster", "distance", "picture", "dst", "r_combat", "r_wait", "r_flee",
+        Row(Treasure, "TREASURE", P, 8, "cp", "sp", "ep", "gp", "pp", "gems", "jewelry", "items");
+        Row(Rob, "ROB", P, 3, "whole_party", "money_pct", "item_chance");
+        Row(EncMenu, "ENCMENU", P, 14, "monster", "distance", "picture", "dst", "r_combat", "r_wait", "r_flee",
             "r_advance", "r_parley", "msg0", "msg1", "msg2", "move1", "move2");
         Row(GetTable, "GETTABLE", P, 3, "table", "index", "dst");
         RowVar(HMenu, "HMENU", P, EclVariadic.HMenu, "dst", "count");
-        Row(Parley, "PARLEY", L, 6, "haughty", "sly", "nice", "meek", "abusive", "dst");
+        Row(Parley, "PARLEY", P, 6, "haughty", "sly", "nice", "meek", "abusive", "dst");
         Row(Call, "CALL", P, 1, "routine");
-        Row(Damage, "DAMAGE", L, 5, "attack", "dice", "sides", "bonus", "extra");
+        Row(Damage, "DAMAGE", P, 5, "attack", "dice", "sides", "bonus", "extra");
         Row(And, "AND", P, 3, "a", "b", "dst");
         Row(Or, "OR", P, 3, "a", "b", "dst");
-        Row(SpriteOff, "SPRITEOFF", L, 0);
+        Row(SpriteOff, "SPRITEOFF", P, 0);
         Row(FindItem, "FINDITEM", P, 1, "item");
-        Row(PrintRet, "PRINTRET", L, 0);
+        Row(PrintRet, "PRINTRET", P, 0);
         Row(Clock, "CLOCK", P, 1, "minutes");
         Row(SaveTable, "SAVETABLE", P, 3, "src", "table", "index");
-        Row(AddNpc, "ADDNPC", L, 1, "monster", "morale"); // skip 1 of 2
+        Row(AddNpc, "ADDNPC", P, 1, "monster", "morale"); // skip 1 of 2
         Row(LoadPieces, "LOADPIECES", P, 3, "walldef1", "walldef2", "walldef3");
         Row(Program, "PROGRAM", P, 1, "program");
-        Row(Who, "WHO", L, 1, "prompt");
+        Row(Who, "WHO", P, 1, "prompt");
         Row(Delay, "DELAY", P, 0);
-        Row(Spell, "SPELL", L, 3, "spell", "dst_slot", "dst_char");
-        Row(Protect, "PROTECT", L, 1, "src");
-        Row(ClearBox, "CLEARBOX", L, 0);
+        Row(Spell, "SPELL", P, 3, "spell", "dst_slot", "dst_char");
+        Row(Protect, "PROTECT", P, 1, "src");
+        Row(ClearBox, "CLEARBOX", P, 0);
         return t;
     }
 }

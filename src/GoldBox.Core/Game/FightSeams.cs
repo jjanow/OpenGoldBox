@@ -10,7 +10,7 @@ namespace GoldBox.Core.Game;
 /// <summary>The combat map as the fight sees it: squares, who stands where. Implemented by the combat-map code.</summary>
 public interface IFightMap : IFightGeometry
 {
-    /// <summary>The creature's square on the combat map. [?] coordinates as the program stores them.</summary>
+    /// <summary>The creature's square on the combat map (CombatMap: the program's coordinates, combat-map.md).</summary>
     (int X, int Y) Position(EclCharacter c);
     /// <summary>The creature standing on a square, or null.</summary>
     EclCharacter? At(int x, int y);
@@ -27,27 +27,29 @@ public interface IFightMap : IFightGeometry
     /// <summary>
     /// The area search GAME.OVR 0x3045B from <paramref name="from"/>'s square: the creatures on the map within
     /// <paramref name="range"/> squares, both sides, in the search's order (START 0x2FD3 filters it to enemies for
-    /// sweeps and turn undead; Aim 0x15AE1 walks it with range 0x7F). [?] Default: <paramref name="from"/> first, then
-    /// the other creatures on the map that are in play, by <see cref="IFightGeometry.Distance(EclCharacter, EclCharacter)"/>,
-    /// ties in list order — not the program's order.
+    /// sweeps and turn undead; Aim 0x15AE1 walks it with range 0x7F). The combat map implements the program's search
+    /// (<c>CombatMap</c>, 0x3045B and its sort 0x2FB80). Default, for geometries without the map (unit-test grids only):
+    /// <paramref name="from"/> first, then the other creatures on the map that are in play, by
+    /// <see cref="IFightGeometry.Distance(EclCharacter, EclCharacter)"/>, ties in list order.
     /// </summary>
     IReadOnlyList<EclCharacter> Search(Fight fight, EclCharacter from, int range) =>
         FightSearch.DefaultSearch(fight, from, range, OnMap);
 
     /// <summary>0x313F3's ground byte 0: the square is off the map (the menu's move asks the flee question).
-    /// [?] Default: never.</summary>
+    /// Default (a stand-in): never.</summary>
     bool IsOffMap(int x, int y) => false;
 
     /// <summary>0x317E1: put a creature on a square (the menu's move undo on Escape). False when it can't stand
-    /// there. [?] Default: not supported (false).</summary>
+    /// there. Default (a stand-in): not supported (false).</summary>
     bool Place(EclCharacter c, int x, int y) => false;
 
-    // Added for the monster AI (docs/re/combat-ai.md); the defaults are stand-ins [?] until the map code overrides them.
+    // Added for the monster AI (docs/re/combat-ai.md). The defaults are stand-ins for test maps only: in play CombatMap,
+    // FightMoves and FightSpells implement every member (s171).
 
     /// <summary>
     /// 0x2FF74: a line from one square towards another, at most 2 × range + 1 long (program units; the AI compares
     /// length / 2 with a range in squares). True when it reached the target; <paramref name="length"/> = its length.
-    /// Default [?]: 2 × distance, no obstacles.
+    /// Default (a stand-in): 2 × distance, no obstacles.
     /// </summary>
     bool Line(Fight fight, int fromX, int fromY, int toX, int toY, int range, out int length)
     {
@@ -58,7 +60,7 @@ public interface IFightMap : IFightGeometry
 
     /// <summary>
     /// 0x313F3: the square one step from the creature in <paramref name="direction"/>: its ground type (0 off the
-    /// map; the highest-cost type over the footprint, 0x1E wins) and another creature there, or null. Default [?]:
+    /// map; the highest-cost type over the footprint, 0x1E wins) and another creature there, or null. Default (a stand-in):
     /// ground 1, occupant from <see cref="At"/>.
     /// </summary>
     (byte Ground, EclCharacter? Occupant) Look(EclCharacter c, int direction)
@@ -70,15 +72,15 @@ public interface IFightMap : IFightGeometry
     }
 
     /// <summary>DS:2744 + 4 × ground, byte 0: the movement cost of a ground type (the step needs 2 or, diagonally,
-    /// 3 × cost on combat record +6). Default 1 [?].</summary>
+    /// 3 × cost on combat record +6). Default 1 (a stand-in).</summary>
     byte MoveCost(byte ground) => 1;
 
-    /// <summary>0x3154B: take a creature off the map (destroyed by turn undead, dropped). [?] Default: nothing.</summary>
+    /// <summary>0x3154B: take a creature off the map (destroyed by turn undead, dropped). Default (a stand-in): nothing.</summary>
     void Remove(EclCharacter c) { }
 
     /// <summary>
     /// The icon size byte of the creature's slot := 0 and nothing else (DS:5F2A + 4 × slot, as 0x1638E writes it): no
-    /// grid rebuild, no body, no sound. Default: <see cref="Remove"/> [?] (a map without slots).
+    /// grid rebuild, no body, no sound. Default: <see cref="Remove"/> (a stand-in) (a map without slots).
     /// </summary>
     void ClearIconSize(EclCharacter c) => Remove(c);
 }
@@ -150,11 +152,11 @@ public interface IFightSpells
     // Cast / CastOn with what was aimed at, or ContinueCasting for a spell begun earlier.
 
     /// <summary>Spell table byte 5 (DS:3200 + 16 × spell + 5) ≠ 0: the spell can be cast in a fight (else the menu
-    /// shows a "camp only" message). [?] Default: true.</summary>
+    /// shows a "camp only" message). Default (a stand-in): true.</summary>
     bool UsableInCombat(int spell) => true;
 
     /// <summary>Casting time in initiative steps: spell table byte 6 (DS:3206 + 16 × spell) div 3. 0 = cast at once.
-    /// [?] Default: 0.</summary>
+    /// Default (a stand-in): 0.</summary>
     int CastingTime(int spell) => 0;
 
     // ---- Added for the monster AI (docs/re/combat-ai.md) ----

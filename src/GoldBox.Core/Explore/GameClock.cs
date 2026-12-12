@@ -40,7 +40,7 @@ public static class GameClock
     public static void Advance(EclMemory memory, int unit, int count)
     {
         if (First(memory) is not { } first)
-            return; // [?] the dialect's clock was not read
+            return; // a profile without a clock (PoR, Curse and SotSB all set one)
         var t = new ushort[Cells];
         for (int i = 0; i < Cells; i++)
             t[i] = memory.Read((ushort)(first + i));
@@ -146,7 +146,7 @@ public static class BackdropRule
     {
         // PoR $49FD / $49FE; Curse's redraw tpov_010d:00ba reads $4BFD / $4BFE (area words 0x1FA / 0x1FC).
         // Curse adds the word to DS:0A8A with no bound; the shipped scripts store 8–13 only, and the bytes after the
-        // list are not carried, so 4 bits are kept (cotab-program-tables.md §4b).
+        // list are not carried, so 4 bits are kept (cotab-program-tables.md section 4b).
         // Curse's draw reads DS:7224, the colour its last redraw took (EclMemory.SkyLatched), not the cells.
         int index = memory.SkyLatched ?? memory.Read((ushort)(memory.SkyCell + (eventByte >= 0x80 ? 1 : 0)));
         byte c059 = (byte)(memory.SpecialWriteValues.TryGetValue(0xC059, out var a) ? a : InitC059);

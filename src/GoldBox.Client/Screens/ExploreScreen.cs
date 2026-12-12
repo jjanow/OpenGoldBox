@@ -2170,11 +2170,12 @@ public sealed class ExploreScreen : IScreen
             _staleLine = _lineAtCommand;
         // While a command runs, the line as the program last drew it (ClientPlayer.DrawnPositionLine): a script's own
         // writes to the position or the clock show at the next draw point only (DOSBox-X / FS-UAE s68, block 26).
-        // SotSB: a step command whose step was not taken ($7EC9 ≥ 255 from vector 0, or another game mode) draws no line:
-        // tpov_00d6:0c3b calls tpov_0151:316a only inside its `$7EC9 < 255` branch (read s170), so the line stays as last
-        // drawn (AreaLoop.StepSkipped; DOSBox-X s169, block 32's door move: "1,13 N"). Curse's tpov_0099:0b80 not read
-        // for this `[?]`: left as before.
-        bool held = _runner.Busy || (_game.Loop.StepSkipped && _game.Vm.Profile.AreaLoop.AreaMapOnCell is not null);
+        // Curse and SotSB: a step command whose step was not taken ($7EC9 ≥ 255 from vector 0, or another game mode)
+        // draws no line: SotSB's tpov_00d6:0c3b calls tpov_0151:316a only inside its `$7EC9 < 255` branch (read s170),
+        // Curse's tpov_0099:0b80 calls tpov_00ed:2b66 only inside its `$7EC9 (area 0x592) < 255` branch, refused steps
+        // included (read s171), so the line stays as last drawn (AreaLoop.StepSkipped; DOSBox-X s169, block 32's door
+        // move: "1,13 N"). PoR has no VM step (no StepGameMode), so StepSkipped stays false there.
+        bool held = _runner.Busy || _game.Loop.StepSkipped;
         var line = _staleLine ?? (held ? _player.DrawnPositionLine : null) ?? StatusLine(_game, _player.CampingLine);
         if (!_player.PositionLineHeld)
         {
@@ -2467,11 +2468,9 @@ public sealed class ExploreScreen : IScreen
                 // The DOS menu lines draw character by character and the character routine skips a column past 39
                 // (PoR 0x2CAA9 → root:726f, Curse's, SotSB tpov_016b:01d0 → root:55e7: column < 0x28 and row < 0x19,
                 // read s169), so a word is cut at the screen's edge (DOSBox-X s165, Curse: a WHO with a 36-character
-                // prompt (ECL4 block 33) then Select, lit, shows "SEL" in columns 37–39). Curse's and SotSB's Amiga
-                // programs cut the same way (AmigaView.MenuEdgeCut, s170); PoR's Amiga menu is not read: the word is
-                // dropped there `[?]`.
-                if (AmigaView.On && !AmigaView.MenuEdgeCut)
-                    break;
+                // prompt (ECL4 block 33) then Select, lit, shows "SEL" in columns 37–39). The three Amiga programs cut
+                // the same way (read s170 for Curse and SotSB; s171 for PoR: hunk 19 +0x4DD6 draws each word's
+                // characters through hunk 25 +0xA4E, which skips a column of 0x28 on: AmigaView.cs, "Menu edge").
                 w = w[..(40 - col)];
             }
             placed?.Add((col, col + k, w));

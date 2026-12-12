@@ -137,7 +137,7 @@ public sealed class EclMemory
     public bool FilesLoadedSinceSwitch { get; set; }
 
     /// <summary>
-    /// DS:84E0, a close-up is up (docs/re/por-art-formats.md §3 "Playback"): set by PICTURE (0x15F8, a PIC or a head +
+    /// DS:84E0, a close-up is up (docs/re/por-art-formats.md section 3 "Playback"): set by PICTURE (0x15F8, a PIC or a head +
     /// body) and by the encounter close-up (0x7B09); cleared by EXIT (0xDD7), the script init (0x768F), PROTECT
     /// (0x3BDA), COMBAT (0x2630), SPRITEOFF (0x3800), PICTURE 255 and CALL $2C90 when they redraw (0x167A, 0x3A97), the
     /// step's pass before vector 1 (0x421E) and the start-up (0xE9F7). With <see cref="PictureArmed"/> it makes HMENU
@@ -147,7 +147,7 @@ public sealed class EclMemory
     public bool PictureShown { get; set; }
 
     /// <summary>
-    /// DS:84E1, the picture animation's arm (por-art-formats.md §3): set by the step's pass before vector 1 (0x4223) and
+    /// DS:84E1, the picture animation's arm (por-art-formats.md section 3): set by the step's pass before vector 1 (0x4223) and
     /// by PICTURE 255 when it redraws (0x1684); cleared by the head + body loader 0x79E4 (0x79E7, PICTURE with $6DE1 ≠
     /// 255 and the encounter close-up with a head, which clears it again at 0x7B77). Nothing else writes it: not the
     /// start-up, not Load (0x1F5E8), so a load keeps the value it had. Its start value is the program's uninitialised
@@ -266,13 +266,14 @@ public sealed class EclMemory
     /// </summary>
     public byte? SkyLatched { get; set; }
 
-    /// <summary>Raised on writes to $49FD/$49FE (sky/ceiling colour: "extra handling in the writer" `[?]`).</summary>
+    /// <summary>Raised on writes to $49FD/$49FE (sky/ceiling colour). The writer's extra handling is the redraw flag
+    /// (PoR 0x8182: DS:84E8 := 1; SotSB OVR 0x9F61: DS:A4CE := 1; ecl-format.md "Writes to $49FD/$49FE"), set below.</summary>
     public event Action<ushort, ushort>? SkyCeilingWritten;
     /// <summary>A write of v &gt; 0x80 to $6E22/$6E24/$6E26 loads wall set (v AND 0x7F) into slot 1/2/3 (0x2F6FF).</summary>
     public event Action<int, int>? WallSetRequested;
 
     /// <summary>
-    /// The VM profile (docs/module-format.md §5.1). This class is the memory map, reader, writer and character view of
+    /// The VM profile (docs/module-format.md section 5.1). This class is the memory map, reader, writer and character view of
     /// the <see cref="EclHandlerSet.Por13"/> handler set: it takes only profiles of that set.
     /// </summary>
     public EclProfile Profile { get; }
@@ -305,8 +306,13 @@ public sealed class EclMemory
 
     /// <summary>
     /// SotSB DS:67E7, the game mode, and DS:67E8, the mode before it: a write to $4BE6 that changes its value sets the
-    /// mode to 4 and keeps the old one (writer OVR 0x9F68). [?] The other writers and the start value were not read
-    /// (survey-sotsb.md §2). PoR has no such write case. Curse DS:4FD3 / DS:4FD4 (writer GAME.OVR 0x8E2A): the mode
+    /// mode to 4 and keeps the old one (writer OVR 0x9F68). The start value is 4, with DS:67E8 = 0: the new-game resets
+    /// <c>tpov_00a1:0027</c> / <c>:07c2</c> write them (sotsb13 s171), as <c>PorGame.Sotsb</c>'s new game. The other writers (sotsb13 xrefs, s171) are the screens' own mode sets: <c>tpov_0050:1a60</c>,
+    /// <c>:3db9</c>, <c>tpov_0066:0060</c>, <c>tpov_006c:0c89</c>, <c>tpov_0072:17b8</c>, <c>tpov_0079:0804</c>,
+    /// <c>tpov_007d:0ec7</c>, <c>tpov_0089:011d</c>, <c>tpov_0097:1564</c>, <c>tpov_00a1:0027</c> / <c>:07c2</c>,
+    /// <c>tpov_00e1:30df</c>, <c>tpov_00ef:01a1</c>, <c>tpov_00f8:2813</c> (DS:67E8 written only by <c>tpov_0050:3c5c</c>,
+    /// <c>tpov_007d:0ec7</c>, <c>tpov_00a1</c> and <c>tpov_00f8:2813</c>). The engine keeps the cell where the save and the
+    /// party menu read it; the screens' sets (values not read one by one) are not mirrored. PoR has no such write case. Curse DS:4FD3 / DS:4FD4 (writer GAME.OVR 0x8E2A): the mode
     /// becomes 3 for a value of 0, else 4; the area loop sets 4 and then 3 while $4BE6 = 0 (OVR 0x4061).
     /// </summary>
     public byte GameMode { get; set; }
@@ -314,7 +320,7 @@ public sealed class EclMemory
     public byte PreviousGameMode { get; set; }
 
     /// <summary>
-    /// Curse DS:72A4, the id of the loaded PIC set (<see cref="Explore.CotabPictures"/>; cotab-ecl.md §5b): 0xFF at the
+    /// Curse DS:72A4, the id of the loaded PIC set (<see cref="Explore.CotabPictures"/>; cotab-ecl.md section 5b): 0xFF at the
     /// start-up and the new-game init, after a free (<c>tpov_0110:0556</c>, also inside the big-picture load). Not saved.
     /// </summary>
     public byte LoadedPicture { get; set; } = 0xFF;
@@ -479,7 +485,8 @@ public sealed class EclMemory
             case 0x033D: return Position.Facing;
             // P: DS:6F6E / DS:6F6A / DS:6F6C, which no program code writes (DOSBox: 0, also after a
             // script wrote these addresses). Their writes are ignored. SotSB: DS:8F52 / 8F4E / 8F50 (OVR 0xA1AC),
-            // which no byte of GAME.OVR or START.EXE writes either; 0 as in PoR [?] (not run).
+            // which no byte of GAME.OVR or START.EXE writes either (sotsb13 xrefs, s171: one read each, all in
+            // tpov_007d:107e, no write): the start-up value 0, as in PoR.
             case 0x00B1 or 0x00FB or 0x00FC: return 0;
         }
         return UndefinedRead(a == 0x035F || a == 0xC059
@@ -770,7 +777,7 @@ public sealed class EclMemory
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // SotSB $7C00-area redirection (survey-sotsb.md §10.2: reader OVR 0x9830, writer OVR 0x9D20)
+    // SotSB $7C00-area redirection (survey-sotsb.md section 10.2: reader OVR 0x9830, writer OVR 0x9D20)
     // -----------------------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -957,7 +964,7 @@ public sealed class EclMemory
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Curse $7C00-area redirection (cotab-ecl.md §4: reader GAME.OVR 0x88BC, writer OVR 0x8C27)
+    // Curse $7C00-area redirection (cotab-ecl.md section 4: reader GAME.OVR 0x88BC, writer OVR 0x8C27)
     // -----------------------------------------------------------------------------------------------------------------
 
     /// <summary>

@@ -758,8 +758,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public ushort Parley(ushort haughty, ushort sly, ushort nice, ushort meek, ushort abusive) => 0; // EncounterHost answers
     public ushort? EncounterMenu(EclEncounterMenu menu) => null;                                       // EncounterHost answers
 
-    // ---- Opcodes the encounter host or the VM answers; the rest are Lee-only stand-ins ----------------------------
-    public void LoadCharacter(ushort index) => Log.Add($"LOADCHAR {index} [?]");
+    // ---- Opcodes the encounter host or the VM answers ------------------------------------------------------------
+    // LOADCHAR, CHKPARTY, ROB, DAMAGE and ADDNPC run in the VM's EclPartyRules (PoR, Curse, SotSB); the VM calls these
+    // hooks only with no party attached (EclVm.PartyRulesFor), which play never meets: every game start and load of
+    // the three games attaches one, empty or not (PorGame, CotabNewGame, the Curse and SotSB save loaders); only
+    // replays, tools and a save document without a party list run without one (s171).
+    public void LoadCharacter(ushort index) => Log.Add($"LOADCHAR {index}: no party attached");
     public void LoadMonster(ushort monster, ushort count, ushort picture) { }
     public void SetupMonster(ushort monster, ushort distance, ushort picture) { }
     public void Approach() { }
@@ -767,17 +771,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public ushort PartyStrength() => 0;
     public EclPartyCheck CheckParty(ushort field, ushort effect)
     {
-        Log.Add($"CHKPARTY {field} {effect} [?] answered 0");
+        Log.Add($"CHKPARTY {field} {effect}: no party attached, answered 0");
         return default;
     }
     public void Combat() { }
     public void Treasure(IReadOnlyList<ushort> values) { }
-    public void Rob(ushort wholeParty, ushort moneyPercent, ushort itemChance) => Log.Add($"ROB {wholeParty} {moneyPercent} {itemChance} [?] not applied");
+    public void Rob(ushort wholeParty, ushort moneyPercent, ushort itemChance) => Log.Add($"ROB {wholeParty} {moneyPercent} {itemChance}: no party attached");
     public void Damage(ushort attack, ushort dice, ushort sides, ushort bonus, ushort extra) =>
-        Log.Add($"DAMAGE {attack} {dice}d{sides}+{bonus} {extra} [?] not applied");
+        Log.Add($"DAMAGE {attack} {dice}d{sides}+{bonus} {extra}: no party attached");
     public void SpriteOff() { }
     public bool FindItem(ushort item) => false;
-    public void AddNpc(ushort monster, ushort morale) => Log.Add($"ADDNPC {monster} {morale} [?] not applied");
+    public void AddNpc(ushort monster, ushort morale) => Log.Add($"ADDNPC {monster} {morale}: no party attached");
     public (ushort Slot, ushort Character)? Spell(ushort spell) => null;
     public void Picture(ushort picture) { }
     public void LoadMap(int map) { }
@@ -2302,8 +2306,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // SotSB Amiga v1.0's camp Load (h0:2516); DOS's camp has none
             SotsbLoadQuestion = IsSotsb() && AmigaView.On && SotsbCampLoad is not null ? SotsbLoadQuestion : null,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
-            // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130); what its scratch slots
-            // leave for Curse's overland marker is [?].
+            // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130) and needs none: Curse's
+            // overland marker is no icon but an 8 x 8 cell of colour 15 (DS:8C90, tpov_0109; cotab-ecl.md "The
+            // overland marker"), so the editor's scratch slots leave it as it was (s171).
             EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab()) game?.Loop.IconEditorDone(); } : null,
             Effects = effects,
             Cue = cue => Sound.Cue(cue),

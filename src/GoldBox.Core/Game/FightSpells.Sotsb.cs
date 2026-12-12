@@ -171,7 +171,7 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// SotSB routines that are Curse's routine for the same id, instruction for instruction (operands aside: the
-    /// unit's own resolution, DS cells, record offsets, the message strings; docs/re/sotsb-spells.md §6), each run
+    /// unit's own resolution, DS cells, record offsets, the message strings; docs/re/sotsb-spells.md section 6), each run
     /// through Curse's port on SotSB's table and record layout and confirmed under the cast oracle. SotSB → Curse
     /// (tpov_00c2) offset.
     /// </summary>
@@ -195,7 +195,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// The SotSB routines Core runs: the empty one and those of <see cref="SotsbAsCotab"/> that Core models for Curse,
     /// (a touch spell, range byte 255, rolls SotSB's <c>tpov_0145:103a</c> in the resolution: <see cref="SotsbTouch"/>).
-    /// The others are `[?]` (docs/re/sotsb-spells.md §7).
+    /// That is every id 1..117 (<c>SotsbSpellProgramTests.The_modelled_spells_are_pinned</c>), so false means an id
+    /// outside the table.
     /// </summary>
     public bool SotsbModelled(int spell)
     {
@@ -221,7 +222,7 @@ public sealed partial class FightSpells
             CotabRoutineAt(c, spell, caster);
             return;
         }
-        Diag($"[?] SotSB spell routine {spell} (tpov_0113:{r:x4}) not ported");
+        Diag($"SotSB spell routine {spell} (tpov_0113:{r:x4}): no routine (every id of the table is modelled)");
     }
 
     /// <summary>The text a spell routine passes to the resolution: SotSB's own line (<see cref="SotsbEffectTexts.ForSpell"/>,

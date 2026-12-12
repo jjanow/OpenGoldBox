@@ -93,7 +93,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public static bool CotabSlots(EclCharacter c) => c.Layout?.Count(CreatureField.ClericSlots) >= 5;
 
     /// <summary>SotSB's record (<see cref="CreatureLayout.Sotsb"/>): seven spell levels per class, 7 bytes apart from
-    /// +0x132 (docs/re/sotsb-spells.md §8).</summary>
+    /// +0x132 (docs/re/sotsb-spells.md section 8).</summary>
     public static bool SotsbSlots(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Sotsb);
 
     // ---- Checks (0x17B9D) -----------------------------------------------------------------------------------------
@@ -614,7 +614,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>
     /// The scroll-spell removal the scribing calls (far 0096:0043): the last byte of the three whose id (bit 7 off)
     /// is the spell becomes 0 and the item's name word 0x30 (0xD1 + spell count) goes down by one; below 0xD2 the item
-    /// leaves the character. [?] The item removal routine (START) is not read beyond unlinking the item.
+    /// leaves the character (START 0x20A9, read: unlinked, its own link cleared, freed; the count and the stats wait for the
+    /// next recalculation).
     /// </summary>
     public static void RemoveFromScroll(EclCharacter c, byte[] item, int spell)
     {

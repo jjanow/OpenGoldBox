@@ -7,12 +7,12 @@ namespace GoldBox.Client.Audio;
 /// <c>SOUND.DAX</c>'s driver (function 0, then 1) unless the sound mode is 5 (none), and its end <c>tpov_0047:006f</c>
 /// stops it (function 3). On the speaker setting the speaker part, on the Tandy settings the Tandy parts, on the AdLib
 /// setting the AdLib parts on the OPL2, on the CMS, Innovation and Covox settings those cards' parts (s170); the Amiga
-/// setting has no SotSB DOS music (the Amiga title plays its own).
+/// setting has no SotSB DOS music (the Amiga title plays its own). The CMS plays in stereo (s171).
 /// </summary>
 public sealed partial class ClientAudio
 {
     private SotsbMusicPlayer? _title;
-    private float[] _titleBuffer = new float[Chunk];
+    private float[] _titleBuffer = new float[Chunk], _titleRight = new float[Chunk];
 
     /// <summary>The title music's device for a sound setting, or null when the setting plays none.</summary>
     public static SotsbMusicDevice? TitleMusicDevice(ClientSoundDevice? device) => device switch
@@ -73,19 +73,24 @@ public sealed partial class ClientAudio
         }
     }
 
-    /// <summary>Adds the title song to both sides (the DOS devices are mono); called under the lock.</summary>
+    /// <summary>Adds the title song to the two sides (the CMS in stereo as the driver places its channels, the other
+    /// DOS devices mono, the same on both sides); called under the lock.</summary>
     private void RenderTitleMusic(Span<float> left, Span<float> right)
     {
         if (_title is not { } t || _device is null)
             return;
         if (_titleBuffer.Length < left.Length)
-            _titleBuffer = new float[left.Length];
-        var buf = _titleBuffer.AsSpan(0, left.Length);
-        t.Render(buf);
-        for (int i = 0; i < buf.Length; i++)
         {
-            left[i] += buf[i];
-            right[i] += buf[i];
+            _titleBuffer = new float[left.Length];
+            _titleRight = new float[left.Length];
+        }
+        var l = _titleBuffer.AsSpan(0, left.Length);
+        var r = _titleRight.AsSpan(0, left.Length);
+        t.Render(l, r);
+        for (int i = 0; i < l.Length; i++)
+        {
+            left[i] += l[i];
+            right[i] += r[i];
         }
         if (!t.Playing)
             _title = null;

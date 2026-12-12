@@ -78,7 +78,7 @@ highlight, Enter, the extended byte) is in `shop-format.md` "The menu routine".
 
 The camp's V (0x197B3), the shop's (0x730D), the temple's (0x5341) and the loot menu's (0x65B4) are all the far call
 0085:0039, the overlay stub of 0x21AED: the same page (0x21084) and View menu as the party menu's
-(`start-menu.md` §4 View, with its keys: ',' / '.' move the lit word, Return, space, Home, End and the arrows do
+(`start-menu.md` section 4 View, with its keys: ',' / '.' move the lit word, Return, space, Home, End and the arrows do
 nothing, I S T D E and Escape act). 0x21AED and the Items page 0x21F32 call no member selection (no 0x23819 in unit
 0x2103A): Home / End pick members only on the venue's own menu. The page's portrait window follows 0x21530 (portraits
 on and disk byte 3), so in the city (save A, slots F / G / E of `por_test_saves.py`) there is none. The cell DS:6B2B
@@ -379,7 +379,7 @@ The program polls the keyboard on every tick (0x24B1D) and the loop has no wait 
 `tpov_008c:0c9a`: no Delay call; the interruption's message alone is held). **Its pace, s125** (DOSBox-X EGA at 3000
 cycles, save A, Encamp, Rest, Left ×2, Inc = 01:00:00, Rest, `fight_frames.py grab`, the frames where row 17
 changed): a rest-time line on every screen refresh, nine lines 13–25 ms apart (16.6 ms on average), 48 ticks in 0.16 s
-= 3 ms a tick, as Curse's (`cotab-spells.md` §18), until the Slums' encounter ended that rest at 14:50; its message
+= 3 ms a tick, as Curse's (`cotab-spells.md` section 18), until the Slums' encounter ended that rest at 14:50; its message
 stood 0.90 s. The Client took one update a tick (4.8 s a rested day at 60 Hz, s40); since s125 it takes one per
 rest-time line it draws, as on Curse (`CampScreens.RestUi.StopAsked`: a day's 57 lines in 57 frames, 0.95 s), so a
 key is answered at the frame after a line, at most four ticks (12 ms of the program's time) late, and the clock stops
@@ -448,8 +448,12 @@ minutes) per level, after the base hours.
   returns that spell's level (table byte 1). 0 when none follows.
 - **0x247B3** (scribe): the readable items' scroll bytes above **0x80**; finishing one sets record 0x32 + id := 1
   (known), takes it off the scroll (far 0096:0043: the byte := 0, item word 0x30 − 1, below 0xD2 the item leaves the
-  character; the scan goes on over the removed item's bytes), then its message (0x247A7). `[?]` The item removal routine
-  (START) is not read beyond unlinking.
+  character; the scan goes on over the removed item's bytes), then its message (0x247A7). The item removal START 0x20A9
+  (read whole): a nil item, or one not in the character's list, only shows a row-24 line (START 0x7C85); else the item is
+  unlinked (the head moved on, or the predecessor's link +0x2A/+0x2C set to the item's), its own link cleared to nil
+  and its 63 bytes freed; the count 0xC7 and the stats are left to the next recalculation. So the scan's next step
+  reads the nil link and ends, as in Curse (`original-bugs.md` "Scribing finish after a used-up scroll", fixed in
+  Core for both games).
 
 **Effect timeout 0x23DCC** (called by the clock advance 0x241A1, count and unit): outside camp (DS:49F3 ≠ 2) all 72
 flags := 1; in camp nothing happens unless a flag of positions 1..$6E3E is set. The duration in minutes (count × the
@@ -666,7 +670,7 @@ and the flag +0x29 from its byte argument (1 for the name, 0 for the others). No
 than 40 characters (a name at most 15; the spell names DS:28E9 + 41 × id at most 32 for ids 1..56; the fixed effect
 texts 0x186F1–0x187D0 at most 37; the id text 7 + 3 digits), so the raw 40-byte move (not a string assign: a longer text
 would keep its length byte and show what follows) never matters; out of memory goes to the HeapError handler 0x004A
-(start-menu.md §1, not ported by design). The list's head (the empty entry, flag 0) is built the same way inline
+(start-menu.md section 1, not ported by design). The list's head (the empty entry, flag 0) is built the same way inline
 (0x187F4–0x18833). One window START 03F1:02E8 (1, 1, 38, 22, colour 15, the title centred on row 1), then 0x2D669
 (overlay stub 03C5:0034) with empty prompt and word, colours 11 / 10 / 15, keypad flag 1, the window (1, 4)–(38, 22) (19
 rows: the empty entry on row 4, the first name on row 5) and the Exit flag; START 03C5:0043 frees the list and START
@@ -681,7 +685,7 @@ with them 0 px; with the effects it runs to two pages, and Next, End through the
 **The camp picture after a redraw:** START 0x3379 case 2 only loads the camp picture (the loader 0x2E170 on PIC 29 into
 DS:6ABE) and draws nothing there; the loader skips a picture already loaded, which keeps its current frame DS:6ABF; the
 next camp menu (animate flag 1) draws the current frame on its first pass and counts the first hold from its opening
-(por-art-formats.md §3). Client: `PictureAnimation` keeps `Frame` across menus and restarts the clock in
+(por-art-formats.md section 3). Client: `PictureAnimation` keeps `Frame` across menus and restarts the clock in
 `MenuOpened`. Checked in DOSBox-X (Magic menu, Display, its exit): both sides come back on the frame they left, the
 next frame about 0.19 s later; which frame that is depends on when the key came. DOSBox-X shows the window blank for
 0.29 s while START 0x3379 draws the camp screen (machine time); the Client draws it at once.
@@ -713,7 +717,7 @@ Menu DS:055A (Order, Drop, Speed, Icon, Pics, Exit), prompt 0x19441; extended ke
   (QoL, default ORIGINAL = the program's timings; combat-menu.md "Animation speed") does, and game speed 0 plus INSTANT
   is the fastest play.
 - **Icon** (0x1951F): the icon editor 0x1D1AC (far 0078:002F; character creation's routine, start-menu.md
-  §3, Core `IconEditor`) on the current character (DS:5D92), then the screen redrawn for the interface state (START
+  section 3, Core `IconEditor`) on the current character (DS:5D92), then the screen redrawn for the interface state (START
   0x3379, 00BA:27D9). Client: `CampContext.EditIcon` runs the party menu's editor (`PartyMenuFlow.EditIcon`); the
   explore screen puts its icon page over the camp (keys, pad, mouse) and closes it when the Alter menu asks again.
   On the overland (DS:49FA > 1) the editor's end loads ICON blocks 0 and 1 into icon slots 11 and 12 (0x1D84A); slot 11

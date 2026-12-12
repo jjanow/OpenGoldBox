@@ -211,6 +211,43 @@ public class VenueTests
     }
 
     [Fact]
+    public void Sotsbs_member_pick_moves_on_down_and_up()
+    {
+        // tpov_0151:36a2 (sotsb13 s171): Down / Up (0x50 / 0x48) the next / previous member; Home / End stay the Client's.
+        var a = Member("ANNA");
+        var b = Member("BORIS");
+        var s = new Script(ChoiceRequest.NextMember, 0);
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(s.Ask, new TextWindow()), Text = new GameText(), Party = Party(a, b), Pool = new uint[7],
+            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = true,
+        };
+        Assert.Same(b, MemberPick.Run(t, "Heal whom?", a, "Select Exit"));
+        var menu = Assert.IsType<ChoiceRequest>(s.Asked[0]);
+        Assert.Equal(ChoiceRequest.NextMember, menu.DownAnswer);
+        Assert.Equal(ChoiceRequest.PreviousMember, menu.UpAnswer);
+        Assert.Equal(ChoiceRequest.NextMember, menu.ExtendedKeys!(0x50));
+        Assert.Equal(ChoiceRequest.NextMember, menu.ExtendedKeys!(0x4F));
+        Assert.Null(menu.ExtendedKeys!(0x4B));
+        Assert.Null(menu.ConfirmAnswer);                 // Return answers the lit word (Exit lit: no pick)
+        // Escape clears the pick only with Exit shown; on a Select-only line it does nothing
+        var e = new Script(-10, 0);
+        var only = new TradeContext
+        {
+            Dialog = new Dialog(e.Ask, new TextWindow()), Text = new GameText(), Party = Party(a, b), Pool = new uint[7],
+            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = true,
+        };
+        Assert.Same(a, MemberPick.Run(only, "Select whom?", a, "Select"));
+        var p = new Script(0);
+        var (por, _) = Context(p, Party(a, b));
+        MemberPick.Run(por, "Heal whom?", a, "Select Exit");
+        var porMenu = Assert.IsType<ChoiceRequest>(p.Asked[0]);
+        Assert.Null(porMenu.DownAnswer);
+        Assert.Equal(ChoiceRequest.NextMember, porMenu.ExtendedKeys!(0x4F));
+        Assert.Equal(0, porMenu.ConfirmAnswer);
+    }
+
+    [Fact]
     public void Temple_heals_after_payment()
     {
         var c = Member("ANNA", gp: 3, pp: 20);           // 103 gold

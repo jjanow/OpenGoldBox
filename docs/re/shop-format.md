@@ -611,11 +611,30 @@ h0:3e00e), which draws nothing at y > 192 or x > 312: a column of 40 or more. Th
 (no graphics `Text()` call). Every SotSB menu routine (h0:2a632, h0:2a70e, h0:2a81a, the fight's h0:2a1c4 …: the
 builder's seven callers) builds its line so. Curse's Amiga program draws its menu words the same way (the word gadget
 registered at h0:28348, class h0:42b8a, its text through h0:39f7a → h0:39f54 → put-character h0:39f2a → h0:3ec64, the
-same x > 312 test, its only caller). So on both a word past the edge is cut as on DOS (the lit gadget's box over the
-cut word, drawn per cell through h0:3ff36, not read: the Client complements the cut part `[?]`); the Client does so under the Amiga pages for the Curse program
-(`AmigaView.MenuEdgeCut`, test `CampPlayTests.Curses_and_sotsbs_amiga_menu_lines_cut_a_word_at_the_edge_pors_drops_it`).
-PoR's Amiga menu drawing (hunk 19 +0x4DD6, through the string routine that clamps to 39 − column) is not read: there
-the word is still dropped `[?]`. Not compared in FS-UAE: no SotSB script menu reaches the edge (178 HMENU and WHO lines of the 22 scripts checked
+same x > 312 test, its only caller). So on both a word past the edge is cut as on DOS. **The lit word** (read s171,
+SotSB, capstone; not settled): the word gadget's tag list (h0:296f2 → the gadget maker h0:482e2: type 1, row code
+0x1f9e, column code, text, tags 0x24 length (+0x18, the per-cell loop's count), 0x20 / 0x21 keys, 0x14 / 0x15 flag bits
+4 and 5) holds no tile tag (0x25 → +0x1A), and no write to +0x1A was found on the path (h0:2978e, h0:29382, the maker's
+entries h0:482cc / h0:484bc), which would put the word in the class h0:4772e's one-tile branch (tile 14 of library 0,
+15 when lit, through h0:3ff36). But that branch places the text from the tile's box (h0:3ff82: half its extent less 2
+per character), not at the gadget's own column (h0:47884, taken only for a negative +0x1A or flag bit 6), which does
+not fit the words' registered columns; the per-cell loop (h0:47806: left piece, alternating middles, right piece, for a
++0x1A below −1) is the s170 reading. So which branch draws the lit word's box is open `[?]`. Read either way: the word
+is drawn in pen 0x19 when lit (flags bit 0), else 0x10 with its first character again in pen 4 (flag bit 5); the tile
+drawer h0:3fbec clips to the clip box. Curse's class h0:42b8a not read. The Client draws no gadget for Curse or SotSB:
+their modules hold no Amiga interface art (`cotab-amiga-art.md`: ALWAYS.TLB's interface and CURSE.FON not imported), so
+the Amiga pages stay off for them. **PoR's Amiga** (read s171): the menu routine hunk 19 +0x4DD6 (every
+caller found: its hunk-19 callers and the stubs in hunks 1, 4, 10, 13, 16, 22 and 25; the HMENU / yes-no wrapper hunk 4
++0x1910 calls it) draws the prompt with `Text()` from column 0 and each word, from column = the prompt's length + the
+word's index in the line, character by character through hunk 25 +0xA4E, which draws nothing at a column of 0x28 or
+more or a row of 0x19 or more (+0xA92–0xA9E); the word's BOOLGADGET (Flags 0, GADGHCOMP) is 8 · length + 2 wide with no
+edge test, its complement clipped by the screen. So PoR's Amiga cuts the word at column 40 as well. The "clamps to 39 −
+column" routine named before is not on this path (s170 cited hunk 19 +0xCD8, which is inside the treasure menu +0xA42).
+The Client cuts on every Amiga menu line (`ExploreScreen.DrawLine`, `CombatScreen`'s lines; test
+`CampPlayTests.Amiga_menu_lines_cut_a_word_at_the_edge`). PoR scripts reach the edge (`ecl.py dis` over the 29 blocks,
+210 HMENU / WHO lines): two WHO prompts, the buccaneer's challenge (33 characters) and the lock picking one (30), whose
+SELECT EXIT words run past column 39 (by the DOS layout, prompt + " SELECT EXIT": 45 and 42 columns); every HMENU line ends by column 38.
+Not compared in FS-UAE. SotSB (s170): no script menu reaches the edge (178 HMENU and WHO lines of the 22 scripts checked
 with `ecl.py --vm sotsb dis`: the widest, "PICK LOCKS BASH TOSS AN OBJECT LEAVE", ends at column 36 from column 1; a WHO
 prompt is at most 25 characters, + " SELECT EXIT" ends at column 37), so the cut is not seen in play there. So a lit entry runs from its capital to two cells before the
 next capital; where every word starts with its capital and one space separates the words, that is the whole word. Only

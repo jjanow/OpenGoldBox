@@ -10,6 +10,12 @@ namespace GoldBox.Client.Play;
 /// on with nobody lit; Return and S end with the pick, E with nobody. With no pick, Home walks to the last member
 /// (00BA:2CBE); End reads the next pointer of a nil record: nobody (a Select then would act on that address `[?]`; the
 /// Client keeps no pick, so Select ends there like Exit). A click on a name picks it (ours).
+/// SotSB DOS's pick <c>tpov_0151:36a2</c> (sotsb13 s171) ends on the same keys, its set constant CS:3679 being
+/// {Return, Escape, E, S} (the menu answers Escape with 0, which clears the pick and goes on when Exit is shown, else
+/// does nothing; Return answers the lit word's hotkey, so Return on Exit ends with none), but moves on the
+/// extended Down / Up (0x50 / 0x48: the next member, wrapping to the head; the previous, the head wrapping to the last
+/// and no pick giving the last) and on no other extended key (<see cref="ChoiceRequest.SotsbMembers"/>); Home / End stay
+/// the Client's member keys there too (decisions-log s157).
 /// </summary>
 public static class MemberPick
 {
@@ -29,6 +35,7 @@ public static class MemberPick
         var party = t.Party;
         var (items, keys) = CampScreens.ParseMenu(menu ?? "Select Exit");
         var pick = start;
+        bool sotsb = t.Sotsb && !AmigaView.On;
         while (true)
         {
             t.RosterDrawnLit(pick);
@@ -41,14 +48,21 @@ public static class MemberPick
                 Hotkeys = keys,
                 // Return gives 13, which ends the loop with the pick whatever word is lit (DOSBox-X s42: Exit lit from
                 // the shared cell, Return traded); the pad's A is Return. A click on a word or its hotkey is that word.
-                ConfirmAnswer = 0,
+                // SotSB's menu answers Return with the lit word's hotkey (sotsb-party.md "The menu routine"): Exit lit, no pick.
+                ConfirmAnswer = sotsb ? null : 0,
                 // The menu runs with the keypad flag (START 0x38A5) and 0x37E8 takes only Home / End's codes (0x38C9,
                 // 0x38F7): the keypad's and the digits' row 7 / 1 move the pick as Home / End (s60).
-                ExtendedKeys = scan => scan switch { 0x47 => ChoiceRequest.PreviousMember, 0x4F => ChoiceRequest.NextMember, _ => null },
-            }) is int x ? x : items.Count - 1;
+                ExtendedKeys = sotsb
+                    ? scan => scan switch { 0x48 or 0x47 => ChoiceRequest.PreviousMember, 0x50 or 0x4F => ChoiceRequest.NextMember, _ => null }
+                    : scan => scan switch { 0x47 => ChoiceRequest.PreviousMember, 0x4F => ChoiceRequest.NextMember, _ => null },
+            }.SotsbMembers(sotsb)) is int x ? x : items.Count - 1;
             int n = party.Members.Count;
             if (a == Escaped)
-                pick = null; // 00BA:2DD6, and the loop goes on
+            {
+                // 00BA:2DD6, and the loop goes on; SotSB's :36a2 clears it only when Exit is shown, else Escape does nothing
+                if (!sotsb || items.Count > 1)
+                    pick = null;
+            }
             else if (a == ChoiceRequest.NextMember)
                 pick = n == 0 || pick is null ? null : party.Members[(party.Members.IndexOf(pick) + 1) % n];
             else if (a == ChoiceRequest.PreviousMember)

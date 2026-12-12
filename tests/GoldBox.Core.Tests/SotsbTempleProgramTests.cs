@@ -6,7 +6,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// SotSB's temple entries against the program itself: the private fixture <c>sotsb/program-v1.30/temple.json</c>
-/// (<c>tools/scripts/sotsb_temple_oracle.py</c>, docs/re/sotsb-town.md §5) holds made-up members, effect sets and
+/// (<c>tools/scripts/sotsb_temple_oracle.py</c>, docs/re/sotsb-town.md section 5) holds made-up members, effect sets and
 /// RandSeeds run through each entry of <c>tpov_006c</c>. <see cref="SotsbTemple"/> must make the same calls (effect
 /// searches, removals with the lock, recalculations, messages) and leave the same record and RandSeed.
 /// </summary>
@@ -142,6 +142,34 @@ public class SotsbTempleProgramTests
         new SotsbTemple(_ => 0, new Calls([], log)).Run(SotsbTemple.Cure.RaiseDead, d);
         Assert.Equal(11, d[CreatureField.Abilities + 4]);
         Assert.Equal(11, d[CreatureField.AbilitiesPermanent + 4]);
+    }
+
+    [Fact]
+    public void Raise_dead_takes_off_what_the_lost_constitution_point_gave()
+    {
+        // A fighter of level 5 with Constitution 17: SotSB's own rule (16c0, DS:4CA9) gives 3 HP a level at 17, 2 at 16.
+        static EclCharacter Dead()
+        {
+            var d = new EclCharacter(null, EclCharacter.SotsbRecordSize);
+            d[CreatureField.Status] = 6;
+            d[CreatureField.Abilities + 4] = 17;
+            d[CreatureField.AbilitiesPermanent + 4] = 17;
+            d[CreatureField.Levels + 2] = 5;
+            d[CreatureField.HpRolled] = 35;
+            d[CreatureField.HpMax] = 50;
+            return d;
+        }
+        byte[] table = [10, 10, 10, 10, 10, 10, 10];
+        var log = new List<string>();
+        var fixedRaise = Dead();
+        new SotsbTemple(_ => 0, new Calls([], log)) { ClassLevels = table }.Run(SotsbTemple.Cure.RaiseDead, fixedRaise);
+        Assert.Equal(45, fixedRaise[CreatureField.HpMax]); // 15 - 10 (the five levels' point)
+        var program = Dead();
+        new SotsbTemple(_ => 0, new Calls([], log)) { AsProgram = true }.Run(SotsbTemple.Cure.RaiseDead, program);
+        Assert.Equal(49, program[CreatureField.HpMax]); // tpov_006c:04c7: (50 - 35) div ((16 - 14) x 5) = 1
+        var noTable = Dead();
+        new SotsbTemple(_ => 0, new Calls([], log)).Run(SotsbTemple.Cure.RaiseDead, noTable);
+        Assert.Equal(50, noTable[CreatureField.HpMax]);
     }
 
     [Fact]

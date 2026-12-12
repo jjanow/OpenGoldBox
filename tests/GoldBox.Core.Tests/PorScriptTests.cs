@@ -199,6 +199,40 @@ public class PorScriptTests(ITestOutputHelper output)
         return (ushort)(pc + ins.Size);
     }
 
+    /// <summary>
+    /// ECL2 block 9's NEWECL #6 at $A5A0 (fleeing a fight there) runs with $6E12 = 2, and ECL2.DAX has no block 6: the
+    /// program's loader 0x7814 retries forever (docs/re/original-bugs.md "Fleeing at Stojanow Gate"). The Client takes
+    /// block 6 from its own disk, 5, and switches the disk as a SAVE #5, [$6E12] would.
+    /// </summary>
+    [PorFact]
+    public void A_script_missing_from_the_current_disk_loads_from_its_own()
+    {
+        var dir = PorData.Open();
+        Assert.Null(dir.LoadBlock(2, 6));
+        Assert.NotNull(dir.LoadBlock(5, 6));
+        var vm = new EclVm(new EclMemory(), new ScriptedEclHost()) { Scripts = dir };
+        vm.Memory.Write(0x6E12, 2);
+        vm.LoadScript(9);
+        vm.LoadScript(6);
+        Assert.Equal(6, vm.CurrentScript);
+        Assert.Equal(5, vm.CurrentDisk);
+        Assert.Equal(5, vm.Memory.Disk);
+        Assert.Equal(2, vm.Memory.PreviousDisk);
+
+        // The flight's own path: block 9 entered on disk 2, run from $A58A (the alarm, then NEWECL #6).
+        var fled = new EclVm(new EclMemory(), new ScriptedEclHost()) { Scripts = dir };
+        fled.Memory.Write(0x6E12, 2);
+        fled.LoadScript(9);
+        var r = fled.RunFrom(0xA58A, 5000);
+        Assert.Equal(EclStopReason.NewScript, r.Reason);
+        Assert.Equal(6, fled.CurrentScript);
+        Assert.Equal(5, fled.Memory.Disk);
+
+        // Only PoR's profile takes the script's own disk; another game's VM still faults on a missing script.
+        var cotab = new EclVm(new EclMemory(profile: Ecl.Profiles.EclProfiles.Cotab13), new ScriptedEclHost()) { Scripts = dir };
+        Assert.Throws<EclVmFault>(() => cotab.LoadScript(6, null));
+    }
+
     /// <summary>The script switch path (NEWECL → init, move, search) over every block, following the chain.</summary>
     [PorFact]
     public void Script_switches_load_and_run_without_faults()

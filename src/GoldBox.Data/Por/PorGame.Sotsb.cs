@@ -168,6 +168,11 @@ public sealed partial class PorGame
             m.Bounded = Content.NoWrapOffMap(Vm.CurrentScript);
             var p = Memory.Position;
             p.WallAhead = (byte)m.Wall(p.X, p.Y, p.Facing);
+            // The square's event byte, read from the map before the first command: DOSBox-X s171 (a test save with
+            // event byte 0 at block 64's hole, 0,12): the trace's P: line shows the map's 0x81 after the init's EXIT and
+            // before vector 0's first instruction, and vector 0 takes the hole (event 1). A save written by the program
+            // holds the byte already.
+            p.EventByte = (byte)m.Event(p.X, p.Y);
         }
     }
 

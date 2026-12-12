@@ -2,14 +2,14 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// Secret of the Silver Blades v1.30: the effect engine (docs/re/sotsb-party.md §6). The handler table DS:87E6 + 4·id
+// Secret of the Silver Blades v1.30: the effect engine (docs/re/sotsb-party.md section 6). The handler table DS:87E6 + 4·id
 // (built by tpov_00a4:3969; ids 0x53 and 0x68 by the spell-table builder tpov_0113:67a1; 1..113 and 120 set, the rest
 // null), the class dispatcher tpov_0145:0466, the per-id trigger tpov_0145:0287 (PoR's 0x2B04A with the same aura set
 // and ranges) and the caller tpov_0145:0423 (DS:89C6 = tpov_00a4:3908, the item-effect routine, while DS:8DB8 is set).
 // Read under emulation: tools/scripts/sotsb_handler_oracle.py, SotsbEffectHandlerTests. The DS cells are PoR's with one
 // byte inserted at DS:87D7 (the movement): 87D2 save roll, 87D3 pending effect, 87D4 damage, 87D5 element mask, 87D6 rate,
 // 87D8 spell, 87D9 damage dice, 87DF attack roll, 87E2 morale, 87E7 save type, 87E8 the last save (1 saved).
-// Every id of SotSB's table is ported or empty (sotsb-party.md §6's table, s156); an id outside it is reported in
+// Every id of SotSB's table is ported or empty (sotsb-party.md section 6's table, s156); an id outside it is reported in
 // Diagnostics and does nothing (unreachable with SotSB's table: G9 s160).
 public sealed partial class EffectHandlers
 {
@@ -93,9 +93,9 @@ public sealed partial class EffectHandlers
         }
         if (removed)
         {
-            // Every ported handler acts only when not run for a removal (its first test).
+            // Every ported handler acts only when not run for a removal (its first test), so a removal runs nothing here.
             if (!SotsbClass12Handlers.Contains(id) && id != 0x42)
-                Diag($"[?] SotSB effect handler 0x{id:X2} not ported");
+                Diag($"SotSB effect handler 0x{id:X2}: removal, nothing to run");
             return;
         }
         switch (id)
@@ -225,7 +225,9 @@ public sealed partial class EffectHandlers
                 return;
             }
             default:
-                Diag($"[?] SotSB effect handler 0x{id:X2} not ported");
+                // An id with no case here: sotsb-party.md "Ported s156" counts every handler SotSB sets as ported (38
+                // outside class 12), so none is expected.
+                Diag($"SotSB effect handler 0x{id:X2}: no case here");
                 return;
         }
     }

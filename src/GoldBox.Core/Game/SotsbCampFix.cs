@@ -27,7 +27,7 @@ public interface ISotsbFixCalls
 }
 
 /// <summary>
-/// Secret of the Silver Blades v1.30's camp Fix (<c>tpov_00e1:2f86</c>, docs/re/sotsb-town.md §2 "Fix"), ported whole.
+/// Secret of the Silver Blades v1.30's camp Fix (<c>tpov_00e1:2f86</c>, docs/re/sotsb-town.md section 2 "Fix"), ported whole.
 /// Not Curse's FIX: two rests. The first heals HP as Curse's does (the memorised cures rolled, a rest as long as the
 /// cleric slots say, the slot cures rolled, the pool handed out) and also spends the memorised Heal, Neutralize Poison,
 /// Raise Dead, Remove Curse, Stone to Flesh, Cure Blindness and Cure Disease on the members who need them; the second
@@ -42,12 +42,16 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
     /// [Test seam] The program's way where the engine fixes original bugs (docs/re/original-bugs.md): the cure capacity
     /// starts at <see cref="CapacityLeftover"/> (fixed: 0) and a member who cannot cast re-uses the slot times of the one
     /// before (fixed: counts nothing), as Curse's FIX; the memorised Heal's disease removals run without the lock (fixed:
-    /// locked, as the temple's); Raise Dead keeps the permanent Constitution (fixed: −1 with the current one); Cure
+    /// locked, as the temple's); Raise Dead keeps the permanent Constitution (fixed: −1 with the current one) and takes max HP by the temple's rule
+    /// (fixed as the temple's, <see cref="SotsbTemple.RaiseDeadMaxHp"/>); Cure
     /// Disease's count never goes down (fixed: one per member cured); Cure Blindness tests the member but cures and names
     /// the current character DS:7D38 and its count never goes down (fixed: the member, one per member). The oracle test
     /// sets it.
     /// </summary>
     public bool AsProgram { get; init; }
+
+    /// <summary>The class table DS:4CA9 for the fixed Raise Dead's max HP (<see cref="SotsbTemple.ClassLevels"/>).</summary>
+    public byte[]? ClassLevels { get; init; }
 
     /// <summary>The stack word the capacity starts from in the program: the count of the Move just before (14).</summary>
     public const int CapacityLeftover = 14;
@@ -342,17 +346,24 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
 
     /// <summary>The raise in <c>:28fe</c>: effect 0x37 removed under the lock, HP 1, status 0, in play 1, Constitution
     /// − 1 when above 0; above 13 the max HP above the rolled HP divided by the class-level sum over 0x111–0x117 (seven
-    /// levels; the temple's reads eight) is taken off max HP on the temple's condition.</summary>
+    /// levels; the temple's reads eight) is taken off max HP on the temple's condition. Fixed as the temple's
+    /// (<see cref="SotsbTemple.RaiseDeadMaxHp"/>) unless <see cref="AsProgram"/>.</summary>
     private void RaiseDead(EclCharacter c)
     {
         calls.RemoveEffect(c, 0x37, true);
         c[Hp] = 1;
         c[Status] = 0;
         c[InPlay] = 1;
+        byte oldCon = c[Con];
         if (c[Con] != 0)
             c[Con]--;
         if (!AsProgram && c[ConPermanent] != 0)
             c[ConPermanent]--; // original bug fixed (as the temple's): the program keeps the permanent score
+        if (!AsProgram)
+        {
+            SotsbTemple.RaiseDeadMaxHp(c, oldCon, ClassLevels); // original bug fixed, as the temple's
+            return;
+        }
         byte bonus = c[HpRolled] < c[HpMax] ? (byte)(c[HpMax] - c[HpRolled]) : (byte)0;
         if (c[Con] <= 13)
             return;

@@ -4,9 +4,10 @@ namespace GoldBox.Data.Games;
 
 /// <summary>
 /// The player's Curse of the Azure Bonds (DOS) folder (docs/re/survey-cotab.md): disks 1–6 through the shared DAX
-/// access, scripts under <c>ecl-cotab-1.3</c> (docs/re/cotab-ecl.md). The program's tables, texts and sound are not
-/// located yet (survey §8.10 `[?]`), so <see cref="Program"/> answers null, and with it the overland. The sound is
-/// read from START.EXE (<see cref="Module.Cotab.CotabSound"/>, docs/re/sound.md §6).
+/// access, scripts under <c>ecl-cotab-1.3</c> (docs/re/cotab-ecl.md). The program's tables are read through Curse's
+/// own readers (<see cref="Module.Cotab.CotabProgramImport"/>, docs/re/cotab-program-tables.md: the rules, the view
+/// tables), not PoR's <see cref="Program"/>, which answers null here. The sound is read from START.EXE
+/// (<see cref="Module.Cotab.CotabSound"/>, docs/re/sound.md section 6).
 /// </summary>
 public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Cotab), IGameContent
 {
@@ -105,8 +106,8 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
 
     /// <summary>
     /// The 3D view's tables from START.EXE, found by structure as PoR's (<see cref="PorStartExe"/>): Curse's wall-piece
-    /// layout is PoR's, value for value (cotab-program-tables.md §4). `[?]` The sky list read 102 bytes before it is
-    /// PoR's position; Curse's redraw reads its sky list at DS:0A8A (cotab-program-tables.md §4b), not compared with it.
+    /// layout is PoR's, value for value (cotab-program-tables.md section 4); the sky list is Curse's own at DS:0A8A
+    /// (<see cref="Module.Cotab.CotabProgramImport.SkyColours"/>, section 4b), PoR's position only as a fallback.
     /// Null without START.EXE or the table.
     /// </summary>
     public PorViewTables? ViewTables()
@@ -133,6 +134,6 @@ public sealed class CotabGameDirectory(string root) : DaxGameDirectory(root, Gam
         return _sound;
     }
 
-    /// <summary>Curse has no no-wrap script set (survey-cotab.md §2, read; PoR's is 0 and 10, SotSB's 0 and 80): every script wraps.</summary>
+    /// <summary>Curse has no no-wrap script set (survey-cotab.md section 2, read; PoR's is 0 and 10, SotSB's 0 and 80): every script wraps.</summary>
     public override bool NoWrapOffMap(int script) => false;
 }

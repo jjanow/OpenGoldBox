@@ -16,8 +16,10 @@ public static class FightSearch
         fight.Map is { } map ? map.Search(fight, from, range) : DefaultSearch(fight, from, range, _ => true);
 
     /// <summary>
-    /// [?] A stand-in for the area search 0x3045B (its order is not read): <paramref name="from"/> first, then the
-    /// other creatures in play on the map within <paramref name="range"/>, nearest first, ties in list order.
+    /// A stand-in for the area search 0x3045B, used only by a geometry without the combat map (unit-test grids): the
+    /// program's search, read and ported, is <c>CombatMap</c>'s (0x3045B with the sort 0x2FB80). Here
+    /// <paramref name="from"/> first, then the other creatures in play on the map within <paramref name="range"/>,
+    /// nearest first, ties in list order.
     /// </summary>
     public static IReadOnlyList<EclCharacter> DefaultSearch(Fight fight, EclCharacter from, int range,
         Func<EclCharacter, bool> onMap)

@@ -41,7 +41,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// readied item before removing it (<see cref="EclVm.SotsbReady"/>, set with it).</summary>
     public Func<EclCharacter, byte[], Game.ReadyResult>? SotsbReady { get; set; }
 
-    /// <summary>Curse's handlers (docs/re/cotab-ecl.md §5), which branch off PoR's where they differ.</summary>
+    /// <summary>Curse's handlers (docs/re/cotab-ecl.md section 5), which branch off PoR's where they differ.</summary>
     private bool Cotab => Memory.Profile.Handlers == Profiles.EclHandlerSet.Cotab;
 
     /// <summary>SotSB's handlers (docs/re/sotsb-party.md), which branch off PoR's and Curse's where they differ.</summary>
@@ -52,8 +52,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     public Func<int, int> Random { get; } = random;
 
     /// <summary>
-    /// [?] The effect handlers of trigger classes 12 and 16 (not read): (creature, class, roll) → roll. Null: the roll
-    /// is left as it is, and a creature carrying one of the listed effects is reported through <see cref="Diagnostic"/>.
+    /// The effect handlers of trigger classes 12 and 16 (0x0C saving throw, 0x10 attack roll, the dispatcher 0x2B1E4's
+    /// lists, read; spells-effects.md "Triggers"): (creature, class, roll) → roll; the game wires
+    /// <c>EffectHandlers.EclTrigger</c> for all three games. Null (tests without the fight kit): the roll is left as it
+    /// is, and a creature carrying one of the listed effects is reported through <see cref="Diagnostic"/>.
     /// </summary>
     public Func<EclCharacter, int, int, int>? EffectTrigger { get; set; }
 
@@ -117,7 +119,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     /// Removes the current character from the list (PoR 0x1CC10; SotSB OVR 0x20E40, called with (0, 1) by LOADCHAR
     /// and DUMP): the predecessor becomes current; when the head went, the new head (or none); the party size cell
     /// ($6E3E / $7F3E) − 1. A current record that is not listed stays. Returns the removed record, if any. SotSB
-    /// also frees the icon slot 0x155 first (<c>tpov_0195:014e</c>, sotsb-party.md §4: display memory only).
+    /// also frees the icon slot 0x155 first (<c>tpov_0195:014e</c>, sotsb-party.md section 4: display memory only).
     /// </summary>
     /// <param name="countDown">False for Curse's <c>tpov_00a7:3a25</c> with p2 = 1 (the demo's removal): the party size
     /// cell is left as it is.</param>
@@ -183,7 +185,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             return layout.Offset(CreatureField.ThiefSkills + (k - 0xA5));
         if (k == 0x9F)
             return layout.Offset(CreatureField.Movement);
-        int view = selector - 0x7C00; // the fix: the $7C00 view cell of the field (cotab-ecl.md §4)
+        int view = selector - 0x7C00; // the fix: the $7C00 view cell of the field (cotab-ecl.md section 4)
         if (view is >= 0xA5 and <= 0xAC)
             return layout.Offset(CreatureField.ThiefSkills + (view - 0xA5));
         if (view == 0x11B)
@@ -676,7 +678,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             if (SotsbEffectTrigger is { } sotsbHook)
                 return sotsbHook(m, cls, roll);
             if (m.Effects.Any(e => e.Length > 0 && SotsbSaveTriggerEffects.Contains(e[0])))
-                Diagnostic?.Invoke($"[?] SotSB effect handlers of trigger class 12 not wired ({m.Name})");
+                Diagnostic?.Invoke($"SotSB effect handlers of trigger class 12 not wired ({m.Name})");
             return roll;
         }
         if (Cotab)
@@ -693,7 +695,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         if (EffectTrigger is { } hook)
             return hook(m, cls, roll);
         if (m.Effects.Any(e => e.Length > 0 && ids.Contains(e[0])))
-            Diagnostic?.Invoke($"[?] effect handlers of trigger class {cls} not modelled ({m.Name})");
+            Diagnostic?.Invoke($"effect handlers of trigger class {cls} not wired ({m.Name})");
         return roll;
     }
 

@@ -30,6 +30,15 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
         }
     }
 
+    public sealed class StitchTheoryAttribute : TheoryAttribute
+    {
+        public StitchTheoryAttribute()
+        {
+            if (!SotsbData.Present || Fixtures is null)
+                Skip = SotsbData.SkipReason + " and tests/fixtures-private/sotsb/dosbox-v1.3";
+        }
+    }
+
     private sealed class NoUi : IAreaUi
     {
         public GoldBox.Core.Doors.DoorAction? ChooseDoorAction(GoldBox.Core.Doors.DoorBarrier barrier,
@@ -66,16 +75,18 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
         return list;
     }
 
-    private (PorGame Game, AutomapTracker Tracker) Start(char slot, Action<ScriptedEclHost>? answers = null)
+    private (PorGame Game, AutomapTracker Tracker) Start(char slot, Action<ScriptedEclHost>? answers = null,
+        Action<PorGame>? beforeBegin = null, string saves = "saves-stitch")
     {
         var content = new SotsbContent(SotsbData.Dir!);
         var art = PorViewArt.Load(content);
         var host = new ScriptedEclHost { RandomOverride = r => (ushort)Math.Max(0, r - 1) }; // no encounter rolls
         answers?.Invoke(host);
         var player = new PorPlayer(host, new ScriptedEncounterUi(), new RecordingCombatRunner(), new NoUi());
-        var g = PorGame.LoadSotsbSave(content, art, Path.Combine(Fixtures!, "saves-stitch", $"SAVGAM{slot}.DAT"), player, 1);
+        var g = PorGame.LoadSotsbSave(content, art, Path.Combine(Fixtures!, saves, $"SAVGAM{slot}.DAT"), player, 1);
         var tracker = new AutomapTracker(new AutomapState(), () => true);
         tracker.Attach(g.Loop);
+        beforeBegin?.Invoke(g);
         g.RunSotsbBegin();
         return (g, tracker);
     }
@@ -158,6 +169,23 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
     }
 
     [StitchFact]
+    public void The_switch_pass_after_block_49s_init_counts_a_step_and_puts_the_lift_pair_back()
+    {
+        // DOSBox-X (trace_stitch_mines, before any key): after block 49's init EXIT ($8054) the script switch runs
+        // vector 0 ($80A0: the step routine L9846 counts 51,50 for the wall ahead, Q:3332) and then vector 1 ($8260):
+        // the lift square's event 61 (L8412) writes 50,50 back (Q:3232). The host's switch runs the same pass.
+        var xs = new List<int>();
+        var (g, t) = Start('F', h => h.MenuChoices.Enqueue(3),
+            game => game.Memory.Written += w => { if (w.Address == 0x4CFD) xs.Add(w.New & 0xFF); });
+        Assert.Equal(49, g.Vm.CurrentScript);
+        Assert.True(xs.Count >= 2, string.Join(" ", xs));
+        Assert.Equal([51, 50], xs.TakeLast(2));
+        Assert.Equal(50, g.Memory.Read(0x4CFE) & 0xFF);
+        t.RecordNow();
+        Assert.Equal((49002, 50, 50), (t.StitchedParty!.Value.Area, t.StitchedParty.Value.X, t.StitchedParty.Value.Y));
+    }
+
+    [StitchFact]
     public void Mine_level_5_from_the_wheel_lift()
     {
         // Save D (save F's cells with $4C70 = 1): the lift's 5 (HMENU index 6), NEWECL 50 ($4C69 = 5, $4C05 = 0, map 48).
@@ -180,6 +208,95 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
         Walk(g, t, "trace_stitch_mines9", 51009, AreaCommand.Forward, AreaCommand.Forward, AreaCommand.Forward,
             AreaCommand.Forward);
     }
+
+    /// <summary>The other mine levels from the lift (DOSBox-X s171, save F, or D for level 10; HMENU index = level + 1):
+    /// each walk goes through one table move and on to squares past it, by the shortest route
+    /// (`sotsb_stitch_check.py route … 1 4`).</summary>
+    [StitchTheory]
+    [InlineData('F', 1, 49, "trace_stitch_mines1", "LUUUUUUU")]   // north, the table move at 3,1 N → 0,10 (50,47); ends 0,6 (50,43)
+    [InlineData('F', 3, 49, "trace_stitch_mines3", "UUUUURUU")]   // the table move at 5,3 → 8,11 (53,50); ends 10,13 S (55,52)
+    [InlineData('F', 4, 49, "trace_stitch_mines4", "UUUUUUU")]    // the table move at 5,3 → 5,1 ($4C6B 1, 53,50); ends 9,1 (57,50)
+    [InlineData('F', 6, 50, "trace_stitch_mines6", "LUUUUUUU")]   // north, the table move at 3,1 N → 0,15 (50,47); ends 0,11 (50,43)
+    [InlineData('F', 7, 50, "trace_stitch_mines7", "UUUUUUU")]    // the table move at 5,3 → 5,0 ($4C6B 1, 53,50); ends 9,0 (57,50)
+    [InlineData('F', 8, 50, "trace_stitch_mines8", "UUUUURULU")]  // the table move at 5,3 → 11,9 (53,50); ends 14,10 E (56,51)
+    [InlineData('D', 10, 51, "trace_stitch_mines10", "UUUU")]     // block 51 level 10 ($4C05 1): 6,3 → 11,0 (54,50); later keys lost at a text
+    public void Mine_level_from_the_wheel_lift(char slot, int level, int script, string trace, string keys)
+    {
+        var (g, t) = Start(slot, h => h.MenuChoices.Enqueue((ushort)(level + 1)));
+        Assert.Equal(script, g.Vm.CurrentScript);
+        Assert.Equal(level, g.Memory.Read(0x4C69) & 0xFF);
+        Walk(g, t, trace, script * 1000 + level, Keys(keys));
+    }
+
+    [StitchFact]
+    public void The_temple_level_from_the_wheel_lift()
+    {
+        // Save F, the lift's TEMPLE (HMENU index 1): NEWECL 51 with $4C69 = 0, $4C05 = 2 (block 51 L80A8). Left, Up × 7:
+        // 3,2 to 3,0 N (50,49 to 50,47), then event 2's dead end (block 51 L84EA compares the event less 1).
+        var (g, t) = Start('F', h => h.MenuChoices.Enqueue(1));
+        Assert.Equal(51, g.Vm.CurrentScript);
+        Assert.Equal(2, g.Memory.Read(0x4C05) & 0xFF);
+        Walk(g, t, "trace_stitch_temple", 51000, Keys("LUUUUUUU"));
+    }
+
+    [StitchFact]
+    public void Block_80_across_the_0_99_wrap()
+    {
+        // saves-stitch2 E (sotsb_test_save.py from B: --script 80 --disk 3 --map 80 --pos 13,14,6 --no-walls --cell 4CFD=0
+        // --cell 4CFE=79 --cell 4CFF=0 --cell 4BFB=1 --cell 4C05=0 --cell 4C6B=1 --cell 4C01=0 --cell 4C71=129 --cell
+        // 4BE9=1 --cell 4CA7=4, wall slot 0 = set 3; $4CA7 bit 2 marks 13,14's frost giant ambush done): 13,14 W at 0,79.
+        // DOSBox-X s171: Up 12,14 (99,79), Up 11,14 (98,79), Left × 2, Up, Up: back to 13,14 at 0,79, Up: 14,14 (1,79)
+        // (block 80's step routine L85DA wraps x 0 - 1 to 99 and 99 + 1 to 0).
+        var (g, t) = Start('E', saves: "saves-stitch2");
+        Assert.Equal(80, g.Vm.CurrentScript);
+        var r = Walk(g, t, "trace_stitch_80wrap", 80, Keys("UULLUUU"));
+        Assert.True(r.Visited(0, 79) && r.Visited(99, 79) && r.Visited(98, 79) && r.Visited(1, 79));
+    }
+
+    [StitchFact]
+    public void The_temple_levels_link_from_the_lift_toward_the_doors()
+    {
+        // Save F, the lift's TEMPLE. Right, Up × 4: 3,4 to 3,6 S (50,51 to 50,53), then the wall-1 face at 3,6 S, event 27:
+        // the link to table entry 49, 5,12 (50,54), on the way to the temple doors (5,15 at 50,57 from both sides by
+        // script; DOSBox-X s171, later keys lost at a text).
+        var (g, t) = Start('F', h => h.MenuChoices.Enqueue(1));
+        var r = Walk(g, t, "trace_stitch_templelink", 51000, Keys("RUUUU"));
+        Assert.Equal((5, 12), (g.Memory.Position.X, g.Memory.Position.Y));
+        Assert.Equal(FaceCode.Passable, r.Face(50, 53, Facing.South)); // the link's face drawn as walked through
+    }
+
+    [StitchFact]
+    public void The_temple_level_from_block_52s_doors()
+    {
+        // saves-stitch2 C (from B: --script 52 --disk 2 --map 50 --pos 7,0,0 --no-walls --cell 4BFB=0 --cell 4BE9=0 --cell
+        // 4CFD=255 --cell 4C6A=0, wall slot 0 = set 6): the temple's north door. Up: block 52's edge step, NEWECL 51,
+        // whose init (L80D0, $4BF2 = 52) writes the square 7 - 3, 15 and the pair 45 + 4, 57 (DOSBox-X s171: 4,15 N,
+        // 49,57), then Up Up (4,13, 49,55), Right, Up (5,13), Right, Up Up (5,15 S, 50,57).
+        var (g, t) = Start('C', saves: "saves-stitch2");
+        Assert.Equal(52, g.Vm.CurrentScript);
+        Walk(g, t, "trace_stitch_temple52", 51000, Keys("UUURURUU"));
+        Assert.Equal(51, g.Vm.CurrentScript);
+    }
+
+    [StitchFact]
+    public void Mine_level_10_from_block_64s_hole()
+    {
+        // saves-stitch2 D (from B: --script 64 --disk 2 --pos 0,12,6 --no-walls --cell 4BFB=1 --cell 4BE9=0 --cell
+        // 4CFD=255, wall slot 0 = set 15): block 64's hole at 0,12 W. Up: $4C88 = 12 - 11, NEWECL 51, whose init (L8122,
+        // $4BF2 = 64) writes 15, $4C88 + 10 and the pair 97, 71 (DOSBox-X s171: 15,11 W, 97,71; level 10, $4C05 1).
+        // Left, Up × 4 (15,15 S, 97,75), Right, Up × 2 (13,15 W, 95,75; later keys lost at a text). By script the
+        // lift's level 10 reaches the same squares with the same pairs (sotsb_stitch_check.py cover, both entries).
+        var (g, t) = Start('D', saves: "saves-stitch2");
+        Assert.Equal(64, g.Vm.CurrentScript);
+        Walk(g, t, "trace_stitch_mines10hole", 51010, Keys("ULUUUURUU"));
+        Assert.Equal(51, g.Vm.CurrentScript);
+    }
+
+    private static AreaCommand[] Keys(string keys) => [.. keys.Select(k => k switch
+    {
+        'U' => AreaCommand.Forward, 'L' => AreaCommand.TurnLeft, 'R' => AreaCommand.TurnRight,
+        _ => throw new ArgumentException(keys),
+    })];
 
     [Fact]
     public void A_step_cancelled_by_vector_0_is_marked_skipped()

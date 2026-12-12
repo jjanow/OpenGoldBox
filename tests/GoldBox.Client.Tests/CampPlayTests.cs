@@ -448,12 +448,12 @@ public class CampPlayTests
     }
 
     [Fact]
-    public void Curses_and_sotsbs_amiga_menu_lines_cut_a_word_at_the_edge_pors_drops_it()
+    public void Amiga_menu_lines_cut_a_word_at_the_edge()
     {
-        // Read s170: Curse's (h0:3ec64) and SotSB's (h0:43568) one character routine skips x > 312, so a menu word (a text
-        // gadget) is cut at column 40 as on DOS; PoR's Amiga menu drawing is not read: the word is dropped [?].
+        // All three Amiga programs skip a character at column 40 on: PoR's hunk 25 +0xA4E (read s171, its menu routine
+        // hunk 19 +0x4DD6 draws each word's characters through it), Curse's h0:3ec64 and SotSB's h0:43568 (read s170).
         var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
-        bool on = AmigaView.On, cut = AmigaView.MenuEdgeCut;
+        bool on = AmigaView.On;
         static int Lit(IndexedFrame f, int col)
         {
             int n = 0;
@@ -465,18 +465,13 @@ public class CampPlayTests
         try
         {
             AmigaView.On = true;
-            foreach (bool curse in new[] { true, false })
-            {
-                AmigaView.MenuEdgeCut = curse;
-                var f = new IndexedFrame(320, 200);
-                ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
-                Assert.All(new[] { 37, 38, 39 }, c => Assert.Equal(curse, Lit(f, c) > 0));
-            }
+            var f = new IndexedFrame(320, 200);
+            ExploreScreen.DrawLine(f, font, ["SELECT", "EXIT"], -1, 37, _ => 'S');
+            Assert.All(new[] { 37, 38, 39 }, c => Assert.True(Lit(f, c) > 0));
         }
         finally
         {
             AmigaView.On = on;
-            AmigaView.MenuEdgeCut = cut;
         }
     }
 

@@ -4,11 +4,11 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Data.Module.Cotab;
 
 /// <summary>
-/// Curse of the Azure Bonds' original save files ↔ the engine save (docs/module-format.md §15, §16.1): the four VM
+/// Curse of the Azure Bonds' original save files ↔ the engine save (docs/module-format.md section 15, section 16.1): the four VM
 /// regions <c>ecl-cotab-1.3</c> saves, the position, the script key ($4BF2), the party (422-byte <c>.SAV</c>, items from
 /// <c>.SWG</c>, effects from <c>.FX</c>) and the rest of <c>SAVGAMx.DAT</c> in <see cref="EngineSaveDocument.Cotab"/>.
-/// <see cref="ToOriginalFiles"/> writes the original files again byte for byte. No clock view: the order of the
-/// clock cells $4BC6–$4BCC is not read for Curse [?].
+/// <see cref="ToOriginalFiles"/> writes the original files again byte for byte. The clock view reads $4BC6–$4BCC in
+/// PoR's order (Curse's clock <c>tpov_00b6:03fa</c>, read s93; <see cref="GoldBox.Core.Explore.GameClock"/>).
 /// </summary>
 public static class CotabEngineSave
 {
@@ -56,6 +56,10 @@ public static class CotabEngineSave
             ?? (sg.PartyFileStems.FirstOrDefault() is { Length: 8 } s && s.StartsWith("CHRDAT", StringComparison.Ordinal)
                 && s[6] is >= 'A' and <= 'J' ? s[6].ToString() : null);
         var p = sg.Position;
+        const ushort clock = 0x4BC6; // GameClock.First for Curse's profile: minute segment, minutes, ten minutes, hour, day, month, year
+        var clockRegion = profile.Regions.Single(r => r.CellBits == 16 && clock >= r.Start && clock + 6 <= r.End);
+        var clockBytes = sg.Region(clockRegion.Name);
+        int Cell(int a) => BitConverter.ToUInt16(clockBytes, (a - clockRegion.Start) * 2);
         return new EngineSaveDocument
         {
             FormatVersion = EngineSaveDocument.CurrentFormatVersion,
@@ -66,7 +70,11 @@ public static class CotabEngineSave
             Position = new SavedPosition { X = p[0], Y = p[1], Facing = p[2], WallAhead = p[3], EventByte = p[4] },
             Script = new SavedScript { Key = KeyRef.Of(ResourceKey.Script(sg.ScriptId)), Disk = sg.Disk, MatchesModule = matches },
             Party = party,
-            Clock = null,
+            Clock = new SaveClock
+            {
+                Year = Cell(clock + 6), Month = Cell(clock + 5), Day = Cell(clock + 4),
+                Hour = Cell(clock + 3), Minute = Cell(clock + 2) * 10 + Cell(clock + 1),
+            },
             Cotab = new CotabSaveLayout
             {
                 Slot = slot,

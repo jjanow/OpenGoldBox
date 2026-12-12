@@ -36,10 +36,10 @@ public sealed class EclVmFault(string message) : Exception(message);
 
 /// <summary>
 /// Headless ECL virtual machine for Pool of Radiance (DOS v1.3), built from docs/re/ecl-format.md, and for Secret of
-/// the Silver Blades (the <see cref="EclHandlerSet.Sotsb"/> branches, docs/re/survey-sotsb.md §10). Instructions are
+/// the Silver Blades (the <see cref="EclHandlerSet.Sotsb"/> branches, docs/re/survey-sotsb.md section 10). Instructions are
 /// decoded at run time from the live script area at the PC (scripts may write into it). Operand slots and string
 /// slots persist from one instruction to the next as in the program, so a type-0 operand used as an address keeps
-/// the previous high byte. Every effect taken from Lee only is marked <c>[?]</c> with its opcode row; the choices
+/// the previous high byte. Every opcode's effect is program-checked (ecl-format.md opcode table, From P); the choices
 /// the spec leaves open live in <see cref="EclVmPolicy"/>. The dialect's data (script layout, opcode and IF-skip
 /// tables, PROGRAM ids that end the run, the fixed cells) comes from the <see cref="Profile"/>; the handlers here are
 /// the <see cref="EclHandlerSet.Por13"/> code with the SotSB handlers branching off where the program differs.
@@ -73,7 +73,7 @@ public sealed partial class EclVm
     public EclMemory Memory { get; }
     public IEclHost Host { get; }
     public EclVmPolicy Policy => Memory.Policy;
-    /// <summary>The VM profile (docs/module-format.md §5.1): the memory's, so the two never disagree.</summary>
+    /// <summary>The VM profile (docs/module-format.md section 5.1): the memory's, so the two never disagree.</summary>
     public EclProfile Profile => Memory.Profile;
     public IEclScriptSource? Scripts { get; set; }
     public IEclTraceSink? Trace { get; set; }
@@ -145,7 +145,11 @@ public sealed partial class EclVm
     /// <summary>
     /// Curse DS:4FE0, set by PROGRAM 3 (OVR 0x3A07): the run loop (tpov_003c:3607, OVR 0x3F10) dispatches only while
     /// it is 0, so every later run executes nothing, and the area loop (OVR 0x4061) ends and clears it. The host clears
-    /// it when it leaves the area loop. `[?]` What the caller does next was not read.
+    /// it when it leaves the area loop. The caller (the main loop in <c>entry</c>, <c>root:0292</c>; cotab13 s171) then
+    /// resets the whole game state (<c>tpov_0060:06e5</c>: the VM areas zeroed, position 7, 13 facing 2, DS:4FE0 = 0,
+    /// mode 4) and goes back to the start menu (<c>tpov_00a7:0000</c> / <c>:01cc</c>); the Client leaves to its start
+    /// menu there (<c>ExploreScreen.AfterCommand</c>'s CotabMenu, <c>Program.CotabMenuAfter</c>: the reset's start state, then
+    /// the start menu).
     /// </summary>
     public bool LeaveArea { get; set; }
 
@@ -248,9 +252,35 @@ public sealed partial class EclVm
         int d = disk ?? DiskForLoad();
         if (Scripts is null)
             throw new EclVmFault($"no script source to load script {script}");
-        var block = Scripts.LoadBlock(d, script)
-            ?? throw new EclVmFault($"no script {script} on disk {d}");
+        var block = Scripts.LoadBlock(d, script);
+        if (block is null && disk is null && Profile.Name == EclProfiles.Por13Name && OwnDisk(script) is { } own)
+        {
+            // Original bug (docs/re/original-bugs.md "Fleeing at Stojanow Gate"): PoR's ECL2 block 9 switches to
+            // block 6 (ECL5) without setting $6E12, and the program's loader 0x7814 retries its load
+            // forever. The script's own disk is taken instead, as a SAVE #d, [$6E12] before the NEWECL would (PoR only:
+            // $6E12 is PoR's disk cell; the other games still fault).
+            Memory.Write(0x6E12, (ushort)own);
+            d = own;
+            block = Scripts.LoadBlock(d, script);
+        }
+        if (block is null)
+            throw new EclVmFault($"no script {script} on disk {d}");
         LoadScriptBlock(block, script, d);
+    }
+
+    /// <summary>The one disk (1–8) other than the current that holds <paramref name="script"/>, or null.</summary>
+    private int? OwnDisk(int script)
+    {
+        int? found = null;
+        for (int k = 1; k <= 8; k++)
+        {
+            if (k == Memory.Disk || Scripts!.LoadBlock(k, script) is null)
+                continue;
+            if (found is not null)
+                return null;
+            found = k;
+        }
+        return found;
     }
 
     /// <summary>Copies a block (minus its prefix) to $9900 and runs the script init (<see cref="InitScript"/>).</summary>
@@ -706,12 +736,12 @@ public sealed partial class EclVm
     private bool PorHandlers => Profile.Handlers == EclHandlerSet.Por13;
     /// <summary>True for Curse's handler set (docs/re/cotab-ecl.md), which branches off PoR's and SotSB's where it differs.</summary>
     private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
-    /// <summary>True for SotSB's handler set (docs/re/survey-sotsb.md §10, docs/re/sotsb-party.md).</summary>
+    /// <summary>True for SotSB's handler set (docs/re/survey-sotsb.md section 10, docs/re/sotsb-party.md).</summary>
     private bool SotsbHandlers => Profile.Handlers == EclHandlerSet.Sotsb;
 
     /// <summary>
     /// The party opcodes run on the attached party for PoR, Curse (read for the 422-byte record, docs/re/cotab-ecl.md
-    /// §5) and SotSB (read for the 439-byte record, docs/re/sotsb-party.md; each opcode has its SotSB branch); without
+    /// section 5) and SotSB (read for the 439-byte record, docs/re/sotsb-party.md; each opcode has its SotSB branch); without
     /// a party they go to the host, with a diagnostic.
     /// </summary>
     private bool PartyRulesFor(string opcode)
@@ -947,7 +977,7 @@ public sealed partial class EclVm
                 if (PartyRulesFor("PSURPRISE"))
                     ranger = (ushort)(Memory.Party!.Members.Any(m => m[CreatureField.Class] is 4 or 10) ? 1 : 0);
                 else
-                    Diag("[?] PSURPRISE: no ranger assumed");
+                    Diag("PSURPRISE with no party attached: no ranger"); // no-party fallback, not met in play
                 Memory.Write(DestWord(1), ranger);
                 Memory.Write(DestWord(2), 0);
                 return null;
@@ -955,7 +985,7 @@ public sealed partial class EclVm
             case EclOpcodes.Surprise:
             {
                 // P (0x240F): X = b4 + 2 − b1, Y = b2 + 2 − b3 (signed bytes), r1, r2 = 1d6; 2 if r2 ≤ Y, else 1 if
-                // r1 ≤ X, else 0, written to $6DCB. [?] Which side each value describes is Lee's reading.
+                // r1 ≤ X, else 0, written to $6DCB. Which side each value describes is Lee's reading (a name only).
                 var b = Values(1, 4).Select(x => x & 0xFF).ToArray();
                 int x = (sbyte)(byte)(b[3] + 2 - b[0]);
                 int y = (sbyte)(byte)(b[1] + 2 - b[2]);
@@ -1031,11 +1061,11 @@ public sealed partial class EclVm
                 return null;
             }
 
-            // ---- Host-delegated, Lee only (each row [?] in ecl-format.md) ------------------------------------------
+            // ---- Host-delegated (effects program-checked: ecl-format.md opcode table, From P) ------------------------
             case EclOpcodes.Print:
             case EclOpcodes.PrintClr:
             {
-                // [?] op 11/12 (L) for the display. P (0x174F): an operand of type < 0x80 is fetched as a number,
+                // Op 11/12: P (layout: view3d.md "Text window"). P (0x174F): an operand of type < 0x80 is fetched as a number,
                 // converted with Str (START.EXE 0x1C13: unsigned 16-bit, decimal, no padding) into string slot 1,
                 // and printed from there (DOSBox: PRINTCLR 12345 then PRINT 5 shows "123455").
                 string text;
@@ -1052,10 +1082,10 @@ public sealed partial class EclVm
                 return null;
             }
             case EclOpcodes.PrintRet:
-                HostCall("PrintReturn", [], null, Host.PrintReturn); // [?] op 33 (L)
+                HostCall("PrintReturn", [], null, Host.PrintReturn); // op 33: P, ecl-format.md
                 return null;
             case EclOpcodes.ClearBox:
-                HostCall("ClearBox", [], null, Host.ClearBox); // [?] op 3D (L)
+                HostCall("ClearBox", [], null, Host.ClearBox); // op 3D: P, ecl-format.md
                 if (CotabHandlers)
                     Memory.EntryLayoutDue = false; // tpov_003c:2d73, DS:8B88 := 0 (DS:8B7A := 1 has no reader)
                 return null;
@@ -1086,7 +1116,7 @@ public sealed partial class EclVm
             }
             case EclOpcodes.Parley:
             {
-                // [?] op 2C (L)
+                // Op 2C: P (ecl-format.md "Encounters")
                 var v = Values(1, 5);
                 var dst = DestWord(6);
                 ushort r = 0;
@@ -1096,7 +1126,7 @@ public sealed partial class EclVm
             }
             case EclOpcodes.EncMenu:
             {
-                // [?] op 29 (L): every field meaning from Lee.
+                // Op 29: P (ecl-format.md "Encounters").
                 var menu = new EclEncounterMenu(Value16(1), Value16(2), Value16(3), DestWord(4), Values(5, 5),
                     [Text(10), Text(11), Text(12)], Value16(13), Value16(14));
                 ushort? r = null;
@@ -1128,21 +1158,21 @@ public sealed partial class EclVm
             }
             case EclOpcodes.LoadMon:
             {
-                var v = Values(1, 3); // [?] op 0B (L)
+                var v = Values(1, 3); // op 0B: P, ecl-format.md
                 HostCall("LoadMonster", v.Select(Num).ToArray(), null, () => Host.LoadMonster(v[0], v[1], v[2]));
                 return null;
             }
             case EclOpcodes.SetupMon:
             {
-                var v = Values(1, 3); // [?] op 0C (L)
+                var v = Values(1, 3); // op 0C: P, ecl-format.md
                 HostCall("SetupMonster", v.Select(Num).ToArray(), null, () => Host.SetupMonster(v[0], v[1], v[2]));
                 return null;
             }
             case EclOpcodes.Approach:
-                HostCall("Approach", [], null, Host.Approach); // [?] op 0D (L)
+                HostCall("Approach", [], null, Host.Approach); // op 0D: P, ecl-format.md
                 return null;
             case EclOpcodes.ClrMon:
-                HostCall("ClearMonsters", [], null, Host.ClearMonsters); // [?] op 1C (L)
+                HostCall("ClearMonsters", [], null, Host.ClearMonsters); // op 1C: P, ecl-format.md
                 return null;
             case EclOpcodes.ChkParty:
             {
@@ -1184,11 +1214,11 @@ public sealed partial class EclVm
                 return null;
             }
             case EclOpcodes.Combat:
-                HostCall("Combat", [], null, Host.Combat); // [?] op 24 (L)
+                HostCall("Combat", [], null, Host.Combat); // op 24: P (entry), ecl-format.md
                 return null;
             case EclOpcodes.Treasure:
             {
-                var v = Values(1, 8); // [?] op 27 (L)
+                var v = Values(1, 8); // op 27: P (partly), ecl-format.md
                 HostCall("Treasure", v.Select(Num).ToArray(), null, () => Host.Treasure(v));
                 return null;
             }
@@ -1227,7 +1257,7 @@ public sealed partial class EclVm
                 return null;
             }
             case EclOpcodes.SpriteOff:
-                HostCall("SpriteOff", [], null, Host.SpriteOff); // [?] op 31 (L)
+                HostCall("SpriteOff", [], null, Host.SpriteOff); // op 31: P, ecl-format.md
                 return null;
             case EclOpcodes.AddNpc:
                 DoAddNpc();
@@ -1264,7 +1294,7 @@ public sealed partial class EclVm
             }
             case EclOpcodes.Picture:
             {
-                var v = Value16(1); // [?] op 0E (L)
+                var v = Value16(1); // op 0E: P (shape), ecl-format.md
                 HostCall("Picture", [Num(v)], null, () => Host.Picture(v));
                 return null;
             }
@@ -1376,7 +1406,7 @@ public sealed partial class EclVm
                 return null;
             }
 
-            // ---- Curse / SotSB opcodes 3E–41 (survey-sotsb.md §10.4) -----------------------------------------------
+            // ---- Curse / SotSB opcodes 3E–41 (survey-sotsb.md section 10.4) -----------------------------------------------
             case EclOpcodes.Dump:
                 DoDump();
                 return null;
@@ -1497,7 +1527,7 @@ public sealed partial class EclVm
     /// text cursor goes to column 1, row 17 and the message is shown (<see cref="IEclHost.ExperienceMessage"/>). who ≠
     /// 0: every party member, else the current character. For each, the share is amount div (number of record bytes
     /// 0x111–0x117 that are &gt; 0 as signed bytes), unsigned; a member with none is a divide fault (8086 div by zero).
-    /// When record byte 0x1A7 (in play, docs/re/sotsb-party.md §1) ≠ 0 the share is added to the dword at record 0x12C.
+    /// When record byte 0x1A7 (in play, docs/re/sotsb-party.md section 1) ≠ 0 the share is added to the dword at record 0x12C.
     /// </summary>
     private void DoAddEp()
     {
@@ -1564,7 +1594,7 @@ public sealed partial class EclVm
         }
         if (CotabHandlers || SotsbHandlers)
         {
-            DoAddNpcCotab(party, monster); // SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md §3)
+            DoAddNpcCotab(party, monster); // SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md section 3)
             return;
         }
         if (ReadMem(EclPartyRules.PartySizeCell) <= 7)
@@ -1868,7 +1898,7 @@ public sealed partial class EclVm
             Memory.Write(Profile.Cells.MapLoadedClear, 0);
         }
         // tpov_003c:0c41: the big-picture load tpov_0110:080c(0x79) (load only; the redraw draws it), unless PIC 80 is
-        // the loaded PIC (DS:72A4 = 0x50; cotab-ecl.md §5b).
+        // the loaded PIC (DS:72A4 = 0x50; cotab-ecl.md section 5b).
         if (o3 != 255 && ReadMem(Profile.Cells.ViewFlag) == 0 && Memory.LoadedPicture != Explore.CotabPictures.KeepsScreen)
         {
             Explore.CotabPictures.Load(Memory, Explore.CotabPictures.Overland);

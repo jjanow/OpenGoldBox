@@ -4,12 +4,15 @@
 Run with ``python3 -I``; inputs are untrusted data. GEOJSON = ``geo.py dump GEO?.DAX --json``, ECL = ``ecl.py --vm sotsb
 dis`` of the block (its table bytes are read from the listing's ``db`` lines).
 
-    sotsb_stitch_check.py route GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by [N]   shortest keys (U step, L / R turn) to N
-                                                                              table moves, with each state
-    sotsb_stitch_check.py cover GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by       every state reachable: big squares, and
-                                                                              those reached from two small squares
+    sotsb_stitch_check.py route GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by [N [K]]   shortest keys (U step, L / R turn)
+                                                                              to N table moves and then K plain steps
+                                                                              onto squares not stood on before, with each state
+    sotsb_stitch_check.py wrap GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by        shortest keys to a step across 0 / 99
+    sotsb_stitch_check.py cover GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by [...]  every state reachable (from each start
+                                                                              given): big squares, and those reached
+                                                                              from two small squares
 
-CFG 80, 82, or the mines' 49, 50 (lvl = $4C05, 0-3: levels 1-4 / 5-8, map 48) and 51 (lvl 0-1: levels 9, 10, map 49); f 0-3 (N E S W); side = $4C6B. Steps counted as the scripts' step
+CFG 80, 82, or the mines' 49, 50 (lvl = $4C05, 0-3: levels 1-4 / 5-8, map 48) and 51 (lvl 0-2: levels 9, 10 and the temple, map 49); f 0-3 (N E S W); side = $4C6B. Steps counted as the scripts' step
 vectors do (80 / 82: walls 0, 4, 6, 8; mines 0, 2, 3, 4, 10), the table wall (5; mines 1) moves by the event byte's
 table entry. Not modelled: the step guards $4C01 / $4C02 (cleared at the arrival), events, exits. No game data here.
 """
@@ -37,6 +40,10 @@ def step(st):
     nb = ((bx+dx)%100, (by+dy)%100)
     if w == CFG['table']:
         e = (s['event'] & 63) - 1
+        if cfg == '51' and e == 61: return None, 'hole'   # event 62: block 51's hole (NEWECL 64), not a table
+        if cfg == '51' and lvl == 2:   # the temple level, block 51 L84EA (after the SUB #1): events 27 / 49 to table
+            if e not in (26, 48): return None, 'wall'   # entries 49 / 27; events 2 / 13 / 14 dead ends
+            return (mem[CFG['sq'][0]+(49 if e == 26 else 27)], mem[CFG['sq'][1]+(49 if e == 26 else 27)], f, lvl, 0) + nb, 'table'
         dt, st_, lv = CFG['T'][(lvl,side)]
         d, ns = mem[dt+e], mem[st_+e]
         if ns >= 128: return None, 'rubble'
@@ -48,8 +55,9 @@ def step(st):
         return (nx,ny,f,lvl,side)+nb, 'step'
     return None, 'wall'
 start = tuple(map(int, sys.argv[5].split(',')))
-if mode == 'cover':
-    seen = {start}; q = collections.deque([start]); big = collections.defaultdict(set)
+if mode == 'cover':   # several start states may be given (entries sharing one big map): searched together
+    starts = [tuple(map(int, a.split(','))) for a in sys.argv[5:]]
+    seen = set(starts); q = collections.deque(starts); big = collections.defaultdict(set)
     while q:
         st = q.popleft(); big[(st[5], st[6])].add((st[0], st[1]))
         for f in range(4):
@@ -60,20 +68,38 @@ if mode == 'cover':
     two = {k: v for k, v in big.items() if len(v) > 1}
     print('states', len(seen), 'big squares', len(big), 'from two small squares', len(two), sorted(two.items())[:8])
     sys.exit(0)
+if mode == 'wrap':   # shortest keys to a step across the pair's 0 / 99 wrap (blocks 80 / 82)
+    q = collections.deque([(start, '')]); seen = {start}
+    while q:
+        st, keys = q.popleft()
+        for k, ns in (('L', st[:2]+((st[2]+3)%4,)+st[3:]), ('R', st[:2]+((st[2]+1)%4,)+st[3:]), ('U', step(st)[0])):
+            if ns is None or ns in seen: continue
+            if k == 'U' and (abs(ns[5]-st[5]) == 99 or abs(ns[6]-st[6]) == 99):
+                print('keys', keys + 'U', len(keys) + 1, 'from', st, 'to', ns); sys.exit(0)
+            seen.add(ns); q.append((ns, keys + k))
+    print('no wrap reached'); sys.exit(0)
 want = int(sys.argv[6]) if len(sys.argv) > 6 else 2   # table moves wanted
-# BFS over (state, tablemoves) for shortest keys
-q = collections.deque([(start, 0, '')]); seen = {(start,0)}
+more = int(sys.argv[7]) if len(sys.argv) > 7 else 0   # then plain steps onto new squares
+# BFS over (state, tablemoves, new steps after them) for shortest keys
+def new_square(keys, ns):   # ns's big square not stood on along keys
+    st = start; stood = {st[5:7]}
+    for k in keys:
+        if k == 'U': st = step(st)[0]; stood.add(st[5:7])
+        else: st = st[:2]+(((st[2]+(3 if k=='L' else 1))%4),)+st[3:]
+    return ns[5:7] not in stood
+q = collections.deque([(start, 0, 0, '')]); seen = {(start,0,0)}
 while q:
-    st, n, keys = q.popleft()
-    if n >= want:
+    st, n, m, keys = q.popleft()
+    if n >= want and m >= more:
         print('keys', keys, len(keys)); break
     x,y,f = st[:3]
     for k, ns in (('L', st[:2]+((f+3)%4,)+st[3:]), ('R', st[:2]+((f+1)%4,)+st[3:])):
-        if (ns,n) not in seen: seen.add((ns,n)); q.append((ns,n,keys+k))
+        if (ns,n,m) not in seen: seen.add((ns,n,m)); q.append((ns,n,m,keys+k))
     ns, kind = step(st)
     if ns is not None:
         nn = n + (kind == 'table')
-        if (ns,nn) not in seen: seen.add((ns,nn)); q.append((ns,nn,keys+'U'))
+        nm = m + (n >= want and kind == 'step' and new_square(keys, ns))
+        if (ns,nn,nm) not in seen: seen.add((ns,nn,nm)); q.append((ns,nn,nm,keys+'U'))
 # replay route printing states
 st = start; print(st)
 for k in keys:

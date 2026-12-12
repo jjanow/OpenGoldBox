@@ -638,7 +638,8 @@ public sealed partial class FightSpells
     /// next level's experience (DS:409B, level + 1) is above 0 and below the lowest so far (from 10,000,000), and that the
     /// race allows (START 0x3AF7), is chosen; it gains a level and experience 0xAC rises to that threshold when below.
     /// Level stats (0x2AA87) and a message. With no class chosen (a monster: all levels 0, drain bytes 255) the routine
-    /// adds 1 at its uninitialised index [bp−0xC] (and experience below 10,000,000 still rises to it). DOSBox-X showed
+    /// adds 1 at its uninitialised index [bp−0xC] (and experience below 10,000,000 still rises to it): an original bug,
+    /// fixed (no level, no experience change; <see cref="RestorationAsProgram"/> keeps the program's way). DOSBox-X showed
     /// that index as 8 in all three samples (a scroll used in a fight on a party member and on a goblin guard, and
     /// outside a fight), so record 0x9E (gender) + 1: <see cref="RestorationResidueIndex"/>. A party member at its race
     /// limit (START 0x3AF7 is an equality on the current level) or its class's top level takes the same path; checked
@@ -652,6 +653,10 @@ public sealed partial class FightSpells
     /// Signed in the program (cwde), so any value would address 0x16..0x115.
     /// </summary>
     public const int RestorationResidueIndex = 8;
+
+    /// <summary>[Test seam] Restoration with no class to raise the program's way (the residue index and 10,000,000
+    /// experience) instead of the fix (<see cref="RestoreLevel"/>).</summary>
+    internal bool RestorationAsProgram { get; set; }
 
     private void Restoration(int spell)
     {
@@ -710,14 +715,17 @@ public sealed partial class FightSpells
             cls = k;
             min = thr;
         }
-        // No class: the program's index is stack residue; DOSBox gave 8 on every sampled path (sampled, not proven
-        // for every path; spells-effects.md "Restoration").
-        // The residue index (8) is past the level bytes: the program's array write lands on the byte after them (PoR
-        // 0x9E, gender), so it is made by offset from the levels, not through the field.
-        t[t.OffsetOf(EffectHandlers.ClassLevels) + (cls < 0 ? RestorationResidueIndex : cls)]++;
-        int xp = (int)t.DWord(CreatureField.Experience); // 0xAC
-        if (xp < min)
-            t.SetDWord(CreatureField.Experience, (uint)min);
+        // No class: the program raises the byte at a stack-residue index (8 on every DOSBox-X path: gender 0x9E, the
+        // byte after the levels) and lifts the experience to 10,000,000, the search's start. An original bug, fixed as
+        // Curse's (docs/re/original-bugs.md "Restoration with no class to restore"): no level, no experience change;
+        // the hit points, the level stats and the message as the program. RestorationAsProgram keeps the program's way.
+        if (cls >= 0 || RestorationAsProgram)
+        {
+            t[t.OffsetOf(EffectHandlers.ClassLevels) + (cls < 0 ? RestorationResidueIndex : cls)]++;
+            int xp = (int)t.DWord(CreatureField.Experience); // 0xAC
+            if (xp < min)
+                t.SetDWord(CreatureField.Experience, (uint)min);
+        }
         if (Effects.LevelStats is { } ls)
             ls(t);
         else

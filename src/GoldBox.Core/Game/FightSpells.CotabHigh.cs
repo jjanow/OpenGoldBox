@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // Curse of the Azure Bonds v1.3: the spell routines of ids 65 and up (tpov_00c2:414a … :57f1, the routine table DS:72BA
-// built by tpov_00c2:658f; docs/re/cotab-spells.md §8 and §14). Each was read in the cotab13 project (the arguments
+// built by tpov_00c2:658f; docs/re/cotab-spells.md section 8 and section 14). Each was read in the cotab13 project (the arguments
 // from the push sequences) and confirmed under emulation (cotab_spell_oracle.py, kind "highroutine";
 // CotabHighSpellTests). Dimension Door and Cloud Kill are in FightSpells.CotabMap.cs.
 public sealed partial class FightSpells
@@ -222,7 +222,7 @@ public sealed partial class FightSpells
     /// tpov_00c2:451a Raise Dead, on DS:744F: dead (status 6) or 1, a permanent Constitution +0x18 above 0 and not an elf
     /// (race 2): DS:6FB6 = 1, 0x20 and 0x37 removed, DS:6FB6 = 0; status 0, in play 1; the <b>permanent</b> Constitution
     /// − 1 and Constitution recalculated (<c>tpov_00e3:18d9(4)</c>: current Constitution, max HP by Curse's rule and HP
-    /// follow); HP 1; the raised message. Unlike the temple (cotab-shops.md §4) the spell lowers the permanent score and
+    /// follow); HP 1; the raised message. Unlike the temple (cotab-shops.md section 4) the spell lowers the permanent score and
     /// rebuilds max HP by the recalculation, so neither of the temple's Raise Dead bugs is here.
     /// </summary>
     private void CotabRaiseDead(int spell)
@@ -276,7 +276,7 @@ public sealed partial class FightSpells
     /// (<c>tpov_00e3:22e1</c>, param 0, no removal call, a save negates). The program asks the duration of "spell" 0x88,
     /// the effect id, past the end of the table (DS:37DC + 16 × 0x88 = DS:405C: casting class 6, duration 6 + 3 per
     /// level): 24 minutes for a caster with no casting class (the level 6 rule), else 6 + 3 × a level the casting-level
-    /// routine leaves unset `[?]` (stack residue; 771 minutes under emulation). <b>Original bug, fixed:</b> the duration
+    /// routine leaves unset (stack residue, rule (b); 771 minutes under emulation). <b>Original bug, fixed:</b> the duration
     /// is Entangle's own (spell 78: 10 minutes).
     /// </summary>
     private void CotabEntangle(int spell)

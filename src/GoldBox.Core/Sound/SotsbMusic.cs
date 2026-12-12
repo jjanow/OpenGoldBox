@@ -783,7 +783,7 @@ public sealed class SotsbMusicPlayer : ISoundPorts
         if (device == SotsbMusicDevice.AdLib)
             _opl = new Opl2Synth(sampleRate) { Gain = AdLibGain };
         else if (device == SotsbMusicDevice.Cms)
-            _cms = new CmsSynth(sampleRate) { Gain = CmsGain };
+            _cms = new CmsSynth(sampleRate) { Gain = CmsGain, StereoGain = CmsStereoGain };
         else if (device == SotsbMusicDevice.Innovation)
             _sid = new SidSynth(sampleRate) { Gain = SidGain };
         else if (device == SotsbMusicDevice.Covox)
@@ -801,6 +801,12 @@ public sealed class SotsbMusicPlayer : ISoundPorts
 
     /// <summary>The CMS's, the SID's and the AY-3-8930's levels, set near the AdLib's loudness on the title song.</summary>
     public const float CmsGain = 1.9f, SidGain = 0.75f, CovoxGain = 0.55f;
+
+    /// <summary>The CMS's level in stereo: the title song puts every channel on one side, so each side carries twice
+    /// the mono mix's amplitude of its channels; 1.9 / sqrt(2) keeps the two sides' mean power at the mono render's
+    /// (s171: tool render over 70 s, RMS left 0.148 / right 0.087 against the mono 0.122 and the AdLib's 0.121;
+    /// at 1.9 the sides were 0.210 / 0.123, peak 0.83).</summary>
+    public const float CmsStereoGain = 1.9f / 1.41421356f;
 
     /// <summary>Sees every port write (tests).</summary>
     public ISoundPorts? Tap { get; set; }
@@ -843,10 +849,27 @@ public sealed class SotsbMusicPlayer : ISoundPorts
     // The Covox's register read-backs (the driver writes each register until it reads back): the chip's registers.
     byte ISoundPorts.In(int port) => _covox?.In(port) ?? 0xFF;
 
-    /// <summary>Renders <paramref name="buffer"/>.Length samples of mono audio, running the handler in time.</summary>
-    public void Render(Span<float> buffer)
+    /// <summary>Renders <paramref name="buffer"/>.Length samples of mono audio, running the handler in time (the CMS's
+    /// two sides averaged).</summary>
+    public void Render(Span<float> buffer) => Render(buffer, default, false);
+
+    /// <summary>
+    /// Renders <paramref name="left"/>.Length samples of stereo audio, running the handler in time: the CMS's two sides
+    /// as the driver places each channel (s171), every other device (mono) the same on both sides.
+    /// <paramref name="right"/> must be as long as <paramref name="left"/>.
+    /// </summary>
+    public void Render(Span<float> left, Span<float> right)
+    {
+        if (right.Length != left.Length)
+            throw new ArgumentException("the two sides differ in length", nameof(right));
+        Render(left, right, true);
+    }
+
+    private void Render(Span<float> buffer, Span<float> right, bool stereo)
     {
         buffer.Clear();
+        if (stereo)
+            right.Clear();
         int done = 0;
         while (done < buffer.Length)
         {
@@ -863,9 +886,16 @@ public sealed class SotsbMusicPlayer : ISoundPorts
             if (_driver.Device == SotsbMusicDevice.Tandy)
                 _tandy.Render(slice, n);
             _opl?.Render(slice, n);
-            _cms?.Render(slice, n);
             _sid?.Render(slice, n);
             _covox?.Render(slice, n);
+            if (stereo)
+            {
+                var r = right.Slice(done, n);
+                slice.CopyTo(r); // the mono devices on both sides
+                _cms?.Render(slice, r, n);
+            }
+            else
+                _cms?.Render(slice, n);
             done += n;
             _sampleDebt = _driver.Installed ? _sampleDebt - n : 0;
         }

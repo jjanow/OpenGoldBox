@@ -36,8 +36,9 @@ public class RestorationProgramTests
         return (PorSpellData.Spells(p)!, PorSpellData.ExperienceTable(p)!, PorSpellData.LevelTables(p)!);
     });
 
-    /// <summary>Runs spell 56 on <paramref name="target"/> with the seams wired as the game wires them.</summary>
-    private static void Restore(EclCharacter target)
+    /// <summary>Runs spell 56 on <paramref name="target"/> with the seams wired as the game wires them; the program's
+    /// way unless <paramref name="asProgram"/> is false (the fix of "Restoration with no class to restore").</summary>
+    private static void Restore(EclCharacter target, bool asProgram = true)
     {
         var (table, xp, levels) = Program.Value;
         var caster = new EclCharacter { Name = "CASTER" };
@@ -47,7 +48,7 @@ public class RestorationProgramTests
         FightKit.WireLevels(fx, levels);
         var fight = new Fight(memory, new EncounterState(), new BaseItemTable([]), _ => 0, new EndActionsController(),
             new GridGeometry(), fx);
-        var spells = new FightSpells(table, fx, _ => 0);
+        var spells = new FightSpells(table, fx, _ => 0) { RestorationAsProgram = asProgram };
         fight.Spells = spells;
         spells.Range(fight, caster, 1); // binds the engine to the fight
         fx.InCombat = false;
@@ -133,6 +134,16 @@ public class RestorationProgramTests
         Assert.Equal(10_000_000, Xp(at));
         Assert.Equal(36, at[EffectHandlers.HpMax]);
         Assert.Equal(0, at[0x74]);
+
+        // The engine (original bug fixed, original-bugs.md "Restoration with no class to restore"): the hit points
+        // come back, the level, the gender byte and the experience stay.
+        var fixedAt = Drained(2, 18, Fighter, 7, 50_000);
+        Restore(fixedAt, asProgram: false);
+        Assert.Equal(7, fixedAt[EffectHandlers.ClassLevels + Fighter]);
+        Assert.Equal(0, fixedAt[0x9E]);
+        Assert.Equal(50_000, Xp(fixedAt));
+        Assert.Equal(36, fixedAt[EffectHandlers.HpMax]);
+        Assert.Equal(0, fixedAt[0x74]);
 
         // Half-elf (4) cleric 5 (stopped) / fighter 6: the fighter gains the level.
         var multi = Drained(4, 17, Cleric, 5, 0, Fighter, 6);

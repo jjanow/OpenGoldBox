@@ -22,7 +22,7 @@ public interface ISotsbTempleCalls
 }
 
 /// <summary>
-/// Secret of the Silver Blades v1.30's temple (<c>tpov_006c</c>, docs/re/sotsb-town.md §5), ported whole. Unlike PoR's
+/// Secret of the Silver Blades v1.30's temple (<c>tpov_006c</c>, docs/re/sotsb-town.md section 5), ported whole. Unlike PoR's
 /// and Curse's it is **free**: no prices, no pay question, no "cure anyway" question; eleven rows (the cures, then
 /// Exit). Confirmed under emulation: <c>tools/scripts/sotsb_temple_oracle.py</c>, <c>SotsbTempleProgramTests</c>.
 /// </summary>
@@ -32,9 +32,14 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
     /// [Test seam] The program's way where the engine fixes original bugs (docs/re/original-bugs.md, as Curse's
     /// <see cref="CotabVenues"/>): Heal's amount wraps near full HP (fixed: no less than 0); Heal's disease removals run
     /// without the effect lock (fixed: locked, as the disease entry); Raise Dead keeps the permanent Constitution
-    /// (fixed: it drops by one with the current one). The oracle test sets it.
+    /// (fixed: it drops by one with the current one); Raise Dead's max HP rule (fixed: <see cref="RaiseDeadMaxHp"/>).
+    /// The oracle test sets it.
     /// </summary>
     public bool AsProgram { get; init; }
+
+    /// <summary>The ability recalculation's class table DS:4CA9 (<see cref="SotsbAbilities"/>), for the fixed Raise
+    /// Dead's max HP; null: max HP is left as it is.</summary>
+    public byte[]? ClassLevels { get; init; }
 
     /// <summary>The rows of the heal list <c>tpov_006c:09c5</c> (names DS:0123 + 41·k, k = 1..11).</summary>
     public enum Cure
@@ -207,8 +212,10 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
     /// Constitution above 13, the max HP above the rolled HP (0x70 − 0x131, 0 when not above) is divided by the sum over
     /// the class levels 0x111–0x118 (eight bytes: the eighth is the first old level, the program's) of (Con − 14) × level
     /// for classes 2–4 and level (Con below 16) or 2 × level for the others, and taken off max HP unless the Constitution
-    /// is above 16, the class-2 level is 0 or less and that level is not above 0xEF; the stat recalculation follows.
-    /// `[?]` what the rule stands for (it reads like a Constitution bonus per level); ported as the program computes it.
+    /// is above 16, the class-2 level is 0 or less and that level is not above 0xEF; the stat recalculation follows
+    /// (read again s171, sotsb13). The rule is PoR's and Curse's: it matches no rule of the game. <b>Original bug, fixed
+    /// as Curse's (user, s61):</b> max HP loses what the lost point gave by SotSB's own Constitution rule
+    /// (<see cref="RaiseDeadMaxHp"/>); <see cref="AsProgram"/> keeps the program's rule.
     /// </summary>
     public void RaiseDead(EclCharacter c)
     {
@@ -226,10 +233,19 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
         c[Hp] = 1;
         c[Status] = 0;
         c[InPlay] = 1;
+        byte oldCon = c[Con];
         if (c[Con] != 0)
             c[Con]--;
         if (!AsProgram && c[ConPermanent] != 0)
             c[ConPermanent]--; // original bug fixed: the program keeps the permanent score (a later recalculation gives the point back)
+        if (!AsProgram)
+        {
+            RaiseDeadMaxHp(c, oldCon, ClassLevels);
+            if (c[Con] > 13)
+                calls.Recalculate(c);
+            calls.Message(c, Said.Resurrected, 0);
+            return;
+        }
         byte bonus = c[HpRolled] < c[HpMax] ? (byte)(c[HpMax] - c[HpRolled]) : (byte)0;
         if (c[Con] > 13)
         {
@@ -255,6 +271,18 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             calls.Recalculate(c);
         }
         calls.Message(c, Said.Resurrected, 0);
+    }
+
+    /// <summary>
+    /// The fixed Raise Dead's max HP (temple and camp FIX): max HP loses what the point from <paramref name="oldCon"/> to
+    /// the current Constitution gave by SotSB's own rule (<see cref="SotsbAbilities.ConstitutionHitPoints"/>, the
+    /// class table DS:4CA9), never below 1. Without the table (or with no class level) max HP is left as it is.
+    /// </summary>
+    internal static void RaiseDeadMaxHp(EclCharacter c, byte oldCon, byte[]? classLevels)
+    {
+        if (SotsbAbilities.ConstitutionHitPoints(c, oldCon, classLevels) is { } before
+            && SotsbAbilities.ConstitutionHitPoints(c, c[Con], classLevels) is { } after && before > after)
+            c[HpMax] = (byte)Math.Max(1, c[HpMax] - (before - after));
     }
 
     /// <summary><c>:0732</c>: with effect 0x37, HP 0 becomes 1, then 0x37, 0x16 and 0x0F removed under the lock, in play

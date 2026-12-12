@@ -10,7 +10,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// SotSB's sound effects (docs/re/sound.md §9) against its own program: <c>tools/scripts/por_sound_oracle.py</c> run on
+/// SotSB's sound effects (docs/re/sound.md section 9) against its own program: <c>tools/scripts/por_sound_oracle.py</c> run on
 /// SotSB's files (private fixtures <c>sotsb/program-v1.30/sound_driver.json</c> and <c>sound_commands.json</c>). The
 /// driver read by <see cref="SotsbSound"/> must write what SotSB's driver writes on every tick, and
 /// <see cref="PcSoundPlayer"/> under <see cref="PcSoundCommandUnit.Cotab13"/> what SotSB's sound unit writes.
@@ -202,7 +202,7 @@ public class SotsbSoundTests
     }
 
     /// <summary>Command 14 (tune 13) reads past the 13-tune song table, as the program would; it has no caller
-    /// (sound.md §9.3), and the player must not fail on it.</summary>
+    /// (sound.md section 9.3), and the player must not fail on it.</summary>
     [SotsbFact]
     public void Command_14_past_the_song_table_does_not_fail()
     {
@@ -216,6 +216,33 @@ public class SotsbSoundTests
             player.Cue(SoundCue.Stop);
             Assert.False(player.Installed);
         }
+    }
+
+    /// <summary>
+    /// The constant samples seen in the s170 Client capture of the attract demo (s171): the step cue's first tick holds
+    /// the speaker high for one half period of divisor 0 (32,768 PIT clocks, 27.46 ms) at full deflection, as DOSBox-X
+    /// plays it (<c>SoundRenderTests</c>); afterwards the output is exactly 0. Not a DC fault of the synthesis.
+    /// </summary>
+    [SotsbFact]
+    public void A_step_is_one_held_pulse_then_exact_silence()
+    {
+        var player = Read.Value.Sound.Player(PcSoundDevice.Speaker);
+        player.StartUp();
+        var buf = new float[44100];
+        player.Cue(SoundCue.Step);
+        player.Render(buf);
+        int longest = 0, run = 0, last = -1;
+        for (int i = 0; i < buf.Length; i++)
+        {
+            run = i > 0 && buf[i] == buf[i - 1] && buf[i] != 0 ? run + 1 : buf[i] != 0 ? 1 : 0;
+            longest = Math.Max(longest, run);
+            if (buf[i] != 0)
+                last = i;
+        }
+        Assert.InRange(longest * 1000.0 / 44100, 27.0, 28.0);
+        Assert.Equal(0.3f, buf.Max(), 3);
+        Assert.InRange(last * 1000.0 / 44100, 27.0, 200.0); // the tune ends; then nothing but zeros
+        Assert.All(buf.AsSpan(last + 1).ToArray(), x => Assert.Equal(0f, x));
     }
 
     [SotsbFact]

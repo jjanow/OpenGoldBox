@@ -19,7 +19,9 @@ for 0x3045B, and for the AI `Line`, `Look`, `MoveCost`), `IFightMoves` (`Step`, 
 
 - **Combat record** (22 bytes, `combat-format.md`): +0 spell begun, +1 cast allowed, +2 item use allowed, +3
   initiative, +6 movement (half squares), +7 guarding, +9 facing, +0x0A target (far pointer), **+0x10** turned
-  (set by turn undead 0x13965; the AI treats it as "forced to flee"), **+0x11** tried turning (set by 0x13965; the AI
+  (set to 1 by turn undead 0x13965 at 0x13A84 and by blood drain's handler 75 at 0x10462 when both creatures are in
+  play; otherwise only the zeroed allocation at the fight start: a byte scan of START and GAME.OVR for stores to
+  +0x10 through the 0x108 pointer finds no others; the AI treats it as "forced to flee"), **+0x11** tried turning (set by 0x13965; the AI
   then does not try again). AI-only: **+0x14** fleeing, **+0x15** step pattern row (1–6).
 - **Step pattern table** DS:02AE, indexed 5 × row + attempt (attempts 1–5; 0xB56D also reads attempt 6, past the
   row, but only when the result is not used). Each entry is a direction offset (1–8; 8 ≡ straight on). Rows 1–4 try
@@ -29,7 +31,13 @@ for 0x3045B, and for the AI `Line`, `Look`, `MoveCost`), `IFightMoves` (`Step`, 
 - DS cells: 6825 morale value (seen by trigger-0x11 effects), 681E target refused (set by trigger 1/0 effects),
   6E30 quick magic (0 at the fight start 0xE457), 6E2F enemy-side HP % (0x15074, end of round), 443C last step
   direction, 443D blocked count, arena (DS:6716) byte +6 "lines ignore obstacles" (read by the line routine
-  0x2FF74). VM: $49E5 (word [DS:49D2]+0x1CA; ≠ 0 blocks item use, meaning `[?]`), $6DC6 morale threshold.
+  0x2FF74). VM: $49E5 (word [DS:49D2]+0x1CA; ≠ 0 blocks item use), $6DC6 morale threshold. $49E5 is the area's "no magic"
+  cell: the script init 0x7689 clears it, and the only v1.3 writer is ECL8 block 16 (Lizardman Keep, maps 16 / 30), whose
+  initial-entry vector does `SAVE #1, [$49E5]` at $9BEE (all 29 blocks disassembled). A byte scan of START and GAME.OVR
+  for word [DS:49D2]+0x1CA finds the init's clear (OVR 0x771C) and four readers: the combat menu build 0x9E6D's Cast
+  entry (0x9F5A), this item pick (0xAFF7), the camp's cast check 0x17B9D (0x17BB3) and the Items page 0x21F32's Use
+  (0x21FD7). So there the menu offers no Cast, the camp refuses casting, Use is not offered and the AI uses no items,
+  but the AI's own spell choice does not read it: monsters, and party members on Quick, still cast.
 - Sides: START 0x2F57 returns 1 for a creature with hostile 0x10E = 0, else 0: "the enemy side" value. A creature
   is an enemy when its 0x10E equals that value. Team counts DS:6814/6815 are indexed by it.
 
@@ -103,8 +111,10 @@ state above; neither side's quick Darkstar cast, so handler 40's body branch was
   (`StatusChangeScroll`). Core `MonsterAi.Surrender` checks in play before raising the message.
 - **D** (DOSBox-X frame by frame, combat-menu.md "s30 DOSBox-X checks"): save A with $6DC6 = 0 (limit 100) and
   monster records at half HP in the copied `MON2CHA.DAX` (side HP % 50 from the placement): goblin guards (Int 10,
-  movement 6) and aides (Int 14, movement 12; they surrendered, so their movement after the fight start's
-  recalculation was below the party's fastest `[?]` not read from a state) surrendered at their first turn, each with
+  movement 6) and aides (Int 14, movement 12; they surrendered, so by the rule above the party's fastest
+  movement 0x1291E shr 1 beat theirs after the fight start's recalculation; no state was read for the bytes, but the
+  Client, running Core's 0x1291E and morale on the same set-up, made the same choice for every creature, frames
+  equal below, so the rule and its inputs agree) surrendered at their first turn, each with
   the message typed from row 10 and the pause, then the continue-battle question (opens on No; No ends the fight); two
   spectres (movement 30) showed the panic message, stepped away (Bakshi's attack of opportunity on the way) and ended
   with the guard message (0xBB0F → START 0x3226). Client frames equal: 99 of 100 and 129 of 130 (the misses: the
@@ -392,7 +402,6 @@ of the 600 turns (the program found a target through obstacles, Core none).
 
 ## Open `[?]`
 
-- Other writers of combat record +0x10 (effects?); the meaning of $49E5.
 - No DOSBox state capture of an AI item use: its rules ("Item use") are run under emulation, and its screens were
   checked in DOSBox-X frame by frame (a wand, "Casts by the AI"). AI casts were checked in DOSBox-X: Sleep and Stinking
   Cloud ("Spell" above).

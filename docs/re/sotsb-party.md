@@ -295,7 +295,8 @@ Against Curse's:
 - The picture that keeps the screen is **PIC 9** (DS:8A52, the loaded set's id; Curse PIC 80 in DS:72A4), and the
   redraw request is DS:8DB6 (Curse DS:759A).
 - The outdoor branch needs **both $4BE6 = 0 and $4C38 = 0**: a script that sets $4C38 gets the 3D view with $4BE6
-  clear. Curse tests $4BE6 alone. `[?]` $4C38's writers and meaning were not searched; the engine tests $4BE6 only.
+  clear. Curse tests $4BE6 alone. Ported s156 (`EclAreaLoopRules.SecondViewFlag`, `SotsbViewRedrawTests`); $4C38's
+  writers are the scripts' (a VM cell), its meaning beyond "draw the 3D view" a name only (sotsb-g9-gate.md:175-177).
 - The area map is switched off unless **$4CFD = 255** (Curse: only by $4BFB). Engine: `EclAreaLoopRules.AreaMapOnCell`
   in `AreaLoop.Redraw` (s157, read, not confirmed on DOSBox-X: save A's area holds 255); A itself tests only $4BFB.
 - The backdrop: one colour routine `tpov_0174:0000` on DS:8F4D and the constants 3, 3 (Curse: three nested
@@ -315,8 +316,8 @@ The loop has **two menus**, switched by DS:A4D4 (cleared by the area loop before
   13, words, "")`, Curse's menu call; DS:8A88 = 1 before it, DS:8A61 saved before the branches and restored after):
   - **M**: `tpov_016b:0d08` (`root:5712(0x28, 0, 0x18, 0)`, row 24 cleared) and DS:A4D4 = 1.
   - A: with $4BFB = 0 the map flag DS:89D6 toggles and the view is drawn (`tpov_017e:0815`); else a string test
-    (`root:dc9e`, then a compare with the string at DS:A5E6) lets the map through, `[?]` not read (a debug or
-    parameter test by its shape); failing it, "Not Here" (`root:5f9d(0, 14, …)`) and the position line
+    (`root:dc9e`, Turbo Pascal's ParamStr, compared with the developer's word at DS:A5E6) lets the map through: a
+    debug mode, not play (sotsb-g9-gate.md:171-174); failing it, "Not Here" (`root:5f9d(0, 14, …)`) and the position line
     `tpov_0151:316a`.
   - C: DS:8A88 = 0; when the current record's byte 0x1A6 is 0, DS:8A61 = 1 and the cast menu `tpov_00e1:09d1`.
   - V: DS:8A88 = 0, DS:8A61 = 1, `tpov_0100:0d0f`.
@@ -337,8 +338,11 @@ So walking in SotSB is behind **M** (Curse walks from the command line), the lin
 and DS:A4D4 stays set between reads: after a step the next read opens on the move line again.
 
 Engine: the profile's `CommandLineGameMode`, `RedrawSkippedOnLeaveArea`, `ViewModeDraws3D` and `NoAreaMapCell`
-($4BFB) follow this reading (s127). `[?]` Not built: the two-menu command line (the Client has no SotSB explore
-screen yet), the $4C38 test, the string test of A. `AreaMapOnCell` ($4CFD) follows it since s157.
+($4BFB) follow this reading (s127). Not built **by decision** (user, s156: "Do whatever the last Gold Box game
+does"): the two-menu command line; the Client drops MOVE and walks on the arrows as FRUA, PoR and Curse
+(`ExploreScreen.ExploreLine`, section 4a). The $4C38 test is ported (`EclAreaLoopRules.SecondViewFlag`, s156) and
+the string test of A is the developer's word (sotsb-g9-gate.md:171-174, not play). `AreaMapOnCell` ($4CFD) follows
+it since s157.
 
 ## 5. Opcodes 0x1F and 0x3C at run time
 
@@ -1401,10 +1405,10 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   ("Range = 1", Target) equal the Client's pixels (0 differing at 320 × 200); Down at Aim's menu changed nothing
   (extended keys dropped); Escape from the walk came back with **Target offered and no creature** (the original bug
   above; the Client, fixed, shows no Target there). The Items page from the turn menu's U opens on Use in the Client
-  (DS:8A61 = 2; `tpov_016b:13ee` does not reset the cell) — not checked on DOSBox-X (the DOS party had no items) `[?]`.
+  (DS:8A61 = 2; `tpov_016b:13ee` does not reset the cell) — not checked on DOSBox-X (the DOS party had no items) `[?]` (the lit word only, display, s171).
   Spells and item spells from the menu take SotSB's pick `:1fa1` (`FightMenu.SotsbAimSpell`): a spell with several
   picks asks for each (Exit ends them), as `:1fa1` does; the "already listed" line is the engine's one notice for the
-  program's two (CS:1F74 another, CS:1F8A the caster) `[?]`.
+  program's two (CS:1F74 another, CS:1F8A the caster) `[?]` (the notice's wording only, display, s171).
 - **View `tpov_0100:0d0f`** (read s156, lane X; `FightItemScreens.ViewEntriesSotsb`): Curse's entries and keys with
   SotSB's tests: Spells over slots 0..0x4A; **Trade without the status-1 clause** ((NPC 0xFF &lt; 0x80 or out of play),
   money, not a fight); the money word "Deposit " in mode 8 (vault), else "Drop " (same key D: DS:8A61 := 1, `:3616`,
@@ -1438,8 +1442,12 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   *var (shown with `tpov_0151:07c4`): the menu routine with extended keys, the prompt + words "Exit" (CS:3673, when
   exit), the menu's first argument 1 in modes 2 and 6, DS:A601 = 1 in modes 0 and 2 (restored after); Down (0x50,
   extended) the next member (wrapping to the head), Up (0x48) the previous (the head wraps to the last; with the mouse
-  on, DS:7D38 or DS:8A5B), E or Escape (not extended) none; the loop's key set (a CS constant) not decoded `[?]`. The
-  Client's `MemberPick.Run` is that pick.
+  on, DS:7D38 or DS:8A5B), E (not extended, with Exit shown) none; Escape (the menu's 0) clears the pick when Exit is
+  shown and the loop goes on (no Exit: nothing). The loop runs until a key of the set CS:3679 = {Return, Escape, E, S}
+  (decoded s171, sotsb13; Escape never arrives as 27, and the menu answers Return with the lit word's hotkey), so S
+  (or Return on Select) ends with the pick, E (or Return on Exit) with none; SotSB's Down / Up for moving.
+  The Client's `MemberPick.Run` is that pick (SotSB DOS: Down / Up, Return on the lit word, Escape only with Exit, s171,
+  `VenueTests`; Home / End stay the Client's member keys, decisions-log s157).
 - **Items `tpov_0100:136a`** (read s156, lane X; `ItemsEntriesSotsb`): Ready; Use (in play, $4BE5 = 0, mode 2 or 4 or
   a fight with +2; **not mode 3**, Curse's takes it); Trade ((NPC &lt; 0x80 or out of play), not a fight; no status-1
   clause); Drop ("Deposit" in mode 8); Halve (&lt; 16 items); Join; Sell ((NPC &lt; 0x80 or out of play) in a shop); Id
@@ -1471,8 +1479,10 @@ types, 0x42, 5, 7, 0x0C, 0x1E one arrow picture (cell 0x0D + block by direction)
 (`tpov_0151:1a11`(0x10)), 50 ms; 0x1C, 0x1D COMSPR 8 (cell 0x15, two pictures), 10 ms; others COMSPR 7 (0x14), 20 ms;
 the flight `tpov_0151:1a5e`(delay, frames, …). Curse's group COMSPR 4 (0x55, 0x56) is gone.
 
-Left `[?]` (Part B of the G9 gate): the View and Use screens `tpov_0100:0d0f` / `:136a` (sizes 828 / 1721 against
-Curse's 769 / 1409, not compared). Aim and the step's callees are settled (above; section 4b).
+The View and Items screens `tpov_0100:0d0f` / `:136a` (sizes 828 / 1721 against Curse's 769 / 1409) were read
+whole in s156 (lane X, "View" and "Items" above: their entries and tests against Curse's, `ViewEntriesSotsb`,
+`ItemsEntriesSotsb`); sotsb-g9-gate.md:213-215 names `:0d0f` among the routines compared. Aim and the step's callees
+are settled (above; section 4b).
 
 ## 9. The fight screen against DOSBox-X (s156)
 
