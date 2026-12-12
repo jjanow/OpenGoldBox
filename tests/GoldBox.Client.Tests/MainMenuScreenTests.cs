@@ -125,6 +125,21 @@ public class MainMenuScreenTests : IDisposable
     }
 
     [Fact]
+    public void A_known_game_the_client_cannot_host_yet_is_not_matched_and_not_listed()
+    {
+        var pod = Game("gog/pools", "pool4.cfg"); // Pools of Darkness: detected, not importable yet (step 3)
+        var scan = GameLibraryScan.Scan(_root);
+        Assert.Empty(scan.Found);
+        var (folder, why) = Assert.Single(scan.NotMatched);
+        Assert.Equal(pod, folder);
+        Assert.Contains("not playable yet", why);
+        Assert.DoesNotContain(MainMenuScreen.Listed, g => g.Id == "pod");
+        var s = new ClientSettings();
+        GameLibraryScan.Apply(scan, s);
+        Assert.Null(s.ReadyFolder("pod"));
+    }
+
+    [Fact]
     public void A_second_copy_of_a_game_is_reported_not_used()
     {
         var first = Game("a", "pool.cfg");

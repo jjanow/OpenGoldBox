@@ -67,6 +67,12 @@ if (options.ModuleDirectory is null)
     if (options.GameDirectory is { } given)
     {
         gameDir = Path.GetFullPath(given);
+        if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet)
+        {
+            // A game the engine knows but cannot host yet (Pools of Darkness, step 3): refused, not taken as PoR's.
+            Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
+            return 1;
+        }
         playId = Directory.Exists(gameDir) ? GameDetector.Detect(gameDir).Game?.Id : null;
         if (playId is not null)
             settings.Entry(playId).Folder = gameDir;
@@ -77,7 +83,14 @@ if (options.ModuleDirectory is null)
             : GameProfiles.All.FirstOrDefault(g => g.Importable && settings.ReadyFolder(g.Id) is not null)?.Id;
         gameDir = playId is not null ? settings.Games[playId].Folder : Environment.GetEnvironmentVariable("GOLDBOX_POR_DIR");
         if (playId is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir))
+        {
+            if (GameDetector.Detect(gameDir).Game is { Importable: false } notYetEnv)
+            {
+                Console.Error.WriteLine($"{gameDir} is {notYetEnv.Title}: this version cannot play it yet");
+                return 1;
+            }
             playId = GameDetector.Detect(gameDir).Game?.Id;
+        }
     }
     if (options.AmigaDirectory is { } amigaGiven)
     {

@@ -81,7 +81,7 @@ public sealed partial class ClientSettings
     public bool MigrateLibrary(Func<string, string?> amigaGame)
     {
         bool moved = false;
-        if (GameDirectory is { Length: > 0 } dos && Directory.Exists(dos) && GameDetector.Detect(dos).Game is { } g)
+        if (GameDirectory is { Length: > 0 } dos && Directory.Exists(dos) && GameDetector.Detect(dos).Game is { Importable: true } g)
         {
             var e = Entry(g.Id);
             e.Folder ??= dos;
